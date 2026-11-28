@@ -160,7 +160,8 @@ export function guitarFinish(seed: number, look: GearLook = gearLook()): GearLoo
  * lines about a millimetre across, wandering as they run up, fading to their average where they are too fine to see. */
 function maple(): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0xe0bd83, roughness: 0.45 });
-  m.defines = { ...m.defines, USE_UV: "" };
+  // three reads the UVs only for a map; this asks for them without one
+  Object.assign(m, { defines: { STANDARD: "", USE_UV: "" } });
   m.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
   float gAt = vUv.x * 800.0 + 2.5 * sin(vUv.y * 21.0 + vUv.x * 90.0);
