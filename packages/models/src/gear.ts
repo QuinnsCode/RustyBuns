@@ -23,7 +23,7 @@
 //
 // Geometry is built once per id (and stand height) and shared by every copy; each call makes new meshes only.
 import * as THREE from "three";
-import { clamp } from "@rustybuns/util";
+import { clamp, mulberry32 } from "@rustybuns/util";
 import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
 import { mergeGeometries, mergeVertices, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { ConnectorType, Gender } from "@rustybuns/util/connectors";
@@ -108,14 +108,14 @@ const FRAME_PICKUP = -0.07;
 /** How far below the hook part's origin (the chain's end) its bite is. */
 const MOTOR_BITE = 0.143;
 
-const SLOTS = ["paint", "grille", "metal", "rubber", "panel", "lid", "tolex", "body", "chrome", "knob", "light", "shell", "badge", "ink", "mesh", "coat", "cheek", "glow", "horn", "grime", "plug", "violet", "satin", "facet", "shade", "cavity", "turbo", "pcblue", "pcgrey"] as const;
+const SLOTS = ["paint", "grille", "metal", "rubber", "panel", "lid", "tolex", "body", "chrome", "knob", "light", "shell", "badge", "ink", "mesh", "coat", "cheek", "glow", "horn", "grime", "plug", "violet", "satin", "facet", "shade", "cavity", "turbo", "pcblue", "pcgrey", "lacquer", "guard", "neck"] as const;
 export type GearSlot = (typeof SLOTS)[number];
 /** A material per slot: paint (cabinets), grille, metal (frames, poles), rubber (feet, wheels, ramp), panel (jack
- * plates), lid (the ramp's yellow lid), tolex (guitar amps), body (the guitar), chrome, knob, light (LEDs), shell (the
+ * plates), lid (the ramp's yellow lid), tolex (guitar amps), body (red paint: the jerry can), chrome, knob, light (LEDs), shell (the
  * sculpted array's moulded composite), badge (a plain label plate), ink (the white print on a control face); and a hung line array box's own:
  * mesh (its black grille, backed nearly solid), coat (its shell's even pebble coat), cheek (its paler side panels); glow (a
  * lit key's orange, the Qone mixer's one accent); and the dance stack's own: horn (the pale painted lining of
- * its mid and high horns), grime (that lining gone dark with dust deep in a throat), plug (the bronze phase plug in a mid horn's throat), violet (its cabinets' dark violet paint), satin (the Res2 top's own coat: a smooth near-black navy with a satin sheen), facet (the Res2's mid horn lining, glossier, each flat face a step lighter or darker by where it faces: see `facets`), shade (that paint down a horn cell, darkened per vertex as the light falls off toward the throat: see `fade`) and cavity (that paint deep inside a bass mouth, where the sky's light hardly reaches: the light from the room round it is cut to a sixth, as the box would shade it); and the tri-amp rig's turbo (the Flashlight's TurboBlue, a near-black blue, semi-matt and textured); and the connectors' pcblue and pcgrey (powerCON's blue power-in and grey power-out housings). */
+ * its mid and high horns), grime (that lining gone dark with dust deep in a throat), plug (the bronze phase plug in a mid horn's throat), violet (its cabinets' dark violet paint), satin (the Res2 top's own coat: a smooth near-black navy with a satin sheen), facet (the Res2's mid horn lining, glossier, each flat face a step lighter or darker by where it faces: see `facets`), shade (that paint down a horn cell, darkened per vertex as the light falls off toward the throat: see `fade`) and cavity (that paint deep inside a bass mouth, where the sky's light hardly reaches: the light from the room round it is cut to a sixth, as the box would shade it); and the tri-amp rig's turbo (the Flashlight's TurboBlue, a near-black blue, semi-matt and textured); and the connectors' pcblue and pcgrey (powerCON's blue power-in and grey power-out housings); and the guitar's lacquer (its body paint), guard (its pickguard) and neck (pale maple). */
 export type GearLook = Record<GearSlot, THREE.Material>;
 
 /** A ramp from black to white along u, read as the `facet` lining's ambient occlusion at the `uv1` that `facets` writes:
@@ -130,6 +130,49 @@ export const RAMP = (() => {
   return t;
 })();
 
+/** A `w` by `h` rectangle centred at (x, y), its corners rounded `r`. */
+function rounded2(x: number, y: number, w: number, h: number, r: number): THREE.Shape {
+  const s = new THREE.Shape(), a = x - w / 2, b = y - h / 2, c = x + w / 2, d = y + h / 2;
+  s.moveTo(a + r, b).lineTo(c - r, b).quadraticCurveTo(c, b, c, b + r).lineTo(c, d - r).quadraticCurveTo(c, d, c - r, d);
+  s.lineTo(a + r, d).quadraticCurveTo(a, d, a, d - r).lineTo(a, b + r).quadraticCurveTo(a, b, a + r, b);
+  return s;
+}
+
+/** The guitar's paint jobs: a gloss body colour and the pickguard against it. `gearLook()` has the first. */
+export const GUITAR_FINISHES = [
+  { name: "butterscotch", body: 0xc98a2e, guard: 0x151312 },
+  { name: "seafoam", body: 0x7fc4ae, guard: 0xf0ece0 },
+  { name: "candy red", body: 0x9c101c, guard: 0xf0ece0 },
+  { name: "lake blue", body: 0x1f5788, guard: 0xf0ece0 },
+  { name: "jet", body: 0x101012, guard: 0xe8e3d4 },
+] as const;
+type Finish = (typeof GUITAR_FINISHES)[number];
+const lacquered = (color: number) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.06 });
+const guarded = (color: number) => new THREE.MeshStandardMaterial({ color, roughness: 0.3 });
+
+/** `look` with the guitar painted as `seed` picks: the same seed, the same paint job. */
+export function guitarFinish(seed: number, look: GearLook = gearLook()): GearLook {
+  const f: Finish = GUITAR_FINISHES[Math.floor(mulberry32(seed)() * GUITAR_FINISHES.length)]!;
+  return { ...look, lacquer: lacquered(f.body), guard: guarded(f.guard) };
+}
+
+/** Pale satin maple, its grain drawn by the shader from the neck pieces' metre UVs (so no texture, in any quality):
+ * lines about a millimetre across, wandering as they run up, fading to their average where they are too fine to see. */
+function maple(): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ color: 0xe0bd83, roughness: 0.45 });
+  // three reads the UVs only for a map; this asks for them without one
+  Object.assign(m, { defines: { STANDARD: "", USE_UV: "" } });
+  m.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+  float gAt = vUv.x * 800.0 + 2.5 * sin(vUv.y * 21.0 + vUv.x * 90.0);
+  float gLine = fract(sin(floor(gAt) * 12.9898) * 43758.5453);
+  float gDark = mix(0.25, gLine * gLine * gLine, clamp(1.5 - fwidth(gAt), 0.0, 1.0));
+  diffuseColor.rgb *= 1.0 - gDark * vec3(0.16, 0.26, 0.38);`);
+  };
+  m.customProgramCacheKey = () => "maple";
+  return m;
+}
+
 export function gearLook(): GearLook {
   const std = (color: number, roughness: number, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
   return {
@@ -142,6 +185,8 @@ export function gearLook(): GearLook {
     horn: std(0x7a7e75, 0.7), grime: std(0x4a4a42, 0.85), plug: std(0x6e5636, 0.5, 0.55), violet: std(0x160a2b, 0.86), satin: std(0x15142a, 0.4), facet: Object.assign(std(0x7a7e75, 0.5), { vertexColors: true, aoMap: RAMP }), shade: Object.assign(std(0x160a2b, 0.86), { vertexColors: true }), turbo: std(0x0e1422, 0.82),
     pcblue: std(0x1f63c4, 0.42), pcgrey: std(0xa3a8ae, 0.5),
     cavity: new THREE.MeshStandardMaterial({ color: 0x050409, roughness: 1, envMapIntensity: 0.02 }),
+    lacquer: lacquered(GUITAR_FINISHES[0].body), guard: guarded(GUITAR_FINISHES[0].guard),
+    neck: maple(),
   };
 }
 
@@ -906,16 +951,124 @@ function micCondenser(): Build {
   return b;
 }
 
-/** An electric guitar standing on its end: a double-bout body, a neck and a headstock. The front faces +z. */
+/** A flat piece cut to `shape` (x, y) from z0 to z1, its edges rounded over `round` in `steps`, its curves in `curve`
+ * runs; its outline keeps its size and its two faces stay flat to the light. */
+function cut(slot: GearSlot, shape: THREE.Shape, z0: number, z1: number, round = 0, curve = 3, steps = 1): Piece {
+  const flat = new THREE.ExtrudeGeometry(shape, { depth: z1 - z0 - 2 * round, bevelEnabled: round > 0, bevelThickness: round, bevelSize: round, bevelOffset: -round, bevelSegments: steps, curveSegments: curve });
+  flat.translate(0, 0, z0 + round);
+  const geo = toCreasedNormals(flat, 0.7), p = geo.getAttribute("position"), n = geo.getAttribute("normal");
+  for (let i = 0; i < p.count; i++) {
+    const z = p.getZ(i - (i % 3));
+    if (p.getZ(i - (i % 3) + 1) === z && p.getZ(i - (i % 3) + 2) === z) n.setXYZ(i, 0, 0, z > (z0 + z1) / 2 ? 1 : -1);
+  }
+  return { geo, slot };
+}
+
+/** A closed outline from its first point: [x, y] is a straight run, [c1x, c1y, c2x, c2y, x, y] a curve. */
+function traced([[x, y], ...runs]: [[number, number], ...number[][]]): THREE.Shape {
+  const s = new THREE.Shape().moveTo(x, y);
+  for (const r of runs) if (r.length === 2) s.lineTo(r[0]!, r[1]!); else s.bezierCurveTo(r[0]!, r[1]!, r[2]!, r[3]!, r[4]!, r[5]!);
+  return s;
+}
+
+/** A bar with round ends from a to b, `r` to each side. */
+function pill([ax, ay]: [number, number], [bx, by]: [number, number], r: number): THREE.Shape {
+  const t = Math.atan2(by - ay, bx - ax), s = new THREE.Shape();
+  s.absarc(bx, by, r, t - Math.PI / 2, t + Math.PI / 2, false);
+  s.absarc(ax, ay, r, t + Math.PI / 2, t + Math.PI * 1.5, false);
+  return s;
+}
+
+/** An electric guitar standing on its end: a single-cutaway slab body, a bolt-on maple neck with 21 frets and six
+ * tuners in a line, two single-coil pickups, a bridge with six saddles, and a control plate (a switch, two knobs). The
+ * front faces +z, the bass strings at -x. It marks `body`, `neck`, `pickup-neck`, `pickup-bridge`, `string-1..6` (at
+ * the saddles) and `tuner-1..6` (their posts); the neck is where fm-daw's fingers.ts `NECK` has it. */
 function guitar(): Build {
-  const [w, h, d] = GEAR_SIZES.guitar, b: Build = { pieces: [], marks: [] }, lower = w / 2, mid = d / 2;
-  b.pieces.push(disc("body", lower, d * 0.8, "z", [0, lower * Math.cos(Math.PI / 12), 0], 12), disc("body", 0.125, d * 0.8, "z", [0.01, 0.38, 0], 10));
-  b.pieces.push(box("paint", [0.05, 0.47, 0.022], [0, 0.66, 0.004]), box("paint", [0.085, 0.12, 0.016], [0, h - 0.06, 0]));
-  for (let i = 0; i < 6; i++) b.pieces.push(disc("chrome", 0.005, 0.02, "x", [(i < 3 ? -1 : 1) * 0.05, h - 0.1 + (i % 3) * 0.032, 0], 4));
-  for (const y of [0.23, 0.34]) b.pieces.push(box("knob", [0.075, 0.022, 0.006], [0, y, d * 0.4 + 0.002]));
-  b.pieces.push(box("chrome", [0.08, 0.018, 0.008], [0, 0.15, d * 0.4 + 0.002]));
-  for (const [x, y] of [[0.09, 0.12], [0.12, 0.18]]) b.pieces.push(disc("knob", 0.011, 0.012, "z", [x, y, d * 0.4 + 0.005], 6));
+  const b: Build = { pieces: [], marks: [] }, mid = GEAR_SIZES.guitar[2] / 2;
+  const back = -0.019, face = 0.016, board = 0.0185, nut = 0.895, scale = 0.64, saddle = nut - scale;
+  const add = (...p: Piece[]) => b.pieces.push(...p);
+  const screws = (at: [number, number][], z: number, out: 1 | -1 = 1) => at.forEach(([x, y]) => add(disc("chrome", 0.0026, 0.0014, "z", [x, y, z + out * 0.0007], 5)));
+
+  // the body: a flat slab with its edges rounded over, a strap button at each end
+  const body = traced([[0, 0.006],
+    [0.09, 0.006, 0.165, 0.045, 0.165, 0.115], [0.165, 0.185, 0.12, 0.205, 0.118, 0.255], [0.116, 0.295, 0.14, 0.31, 0.138, 0.355],
+    [0.137, 0.395, 0.128, 0.427, 0.106, 0.427], [0.086, 0.427, 0.094, 0.39, 0.072, 0.377], [0.055, 0.367, 0.029, 0.372, 0.029, 0.398],
+    [0.029, 0.44], [-0.045, 0.455], [-0.09, 0.47, -0.137, 0.45, -0.137, 0.39], [-0.137, 0.34, -0.114, 0.305, -0.115, 0.26],
+    [-0.116, 0.21, -0.165, 0.185, -0.165, 0.115], [-0.165, 0.045, -0.09, 0.006, 0, 0.006]]);
+  add(cut("lacquer", body, back, face, 0.006, 9, 2));
+  add(disc("chrome", 0.006, 0.007, "y", [0, 0.0035, -0.001], 10), disc("chrome", 0.006, 0.008, "y", [-0.096, 0.461, -0.001], 10));
+
+  // the pickguard, from under the neck down to the bridge
+  add(cut("guard", traced([[-0.034, 0.445],
+    [-0.08, 0.457, -0.11, 0.44, -0.107, 0.395], [-0.104, 0.355, -0.07, 0.345, -0.062, 0.3], [0.05, 0.3],
+    [0.08, 0.305, 0.112, 0.312, 0.114, 0.342], [0.114, 0.362, 0.085, 0.362, 0.065, 0.36], [0.045, 0.358, 0.031, 0.365, 0.031, 0.39],
+    [0.031, 0.44]]), face, face + 0.0018, 0, 7));
+  screws([[-0.092, 0.428], [-0.088, 0.372], [-0.056, 0.312], [0.098, 0.336], [0.05, 0.35], [-0.045, 0.438]], face + 0.0018);
+
+  // the neck: rounded behind, flat on the face, widening to the body; its heel and the plate that bolts it on behind
+  add(loft("neck", [R(0.435, 0.028, 0.01225, { cz: board - 0.01225 }), R(nut, 0.0215, 0.01225, { cz: board - 0.01225 })], { seg: 16, p: 4, smooth: false }));
+  add(cut("neck", rounded2(0, 0.404, 0.06, 0.078, 0.022), back - 0.0012, back + 0.001));
+  add(cut("chrome", rounded2(0, 0.404, 0.048, 0.062, 0.007), back - 0.003, back - 0.001, 0.0006));
+  screws([[-0.016, 0.381], [0.016, 0.381], [-0.016, 0.427], [0.016, 0.427]], back - 0.003, -1);
+
+  // frets by the scale's own spacing, the dots between them
+  const fretAt = (n: number) => nut - scale * (1 - 2 ** (-n / 12)), wide = (y: number) => 0.056 - ((y - 0.435) / (nut - 0.435)) * 0.013;
+  for (let n = 1; n <= 21; n++) add(box("chrome", [wide(fretAt(n)) - 0.003, 0.0022, 0.0013], [0, fretAt(n), board + 0.0005]));
+  for (const n of [3, 5, 7, 9, 12, 15, 17, 19]) for (const x of n === 12 ? [-0.012, 0.012] : [0]) add(disc("knob", 0.0033, 0.0006, "z", [x, (fretAt(n - 1) + fretAt(n)) / 2, board], 8));
+  add(box("badge", [0.044, 0.005, 0.0065], [0, nut + 0.0025, 0.018]));
+
+  // the headstock, its six tuners in a line down the bass side
+  add(cut("neck", traced([[-0.0215, nut - 0.004], [0.0215, nut - 0.004],
+    [0.022, 0.924, 0.009, 0.93, 0.01, 0.945], [0.011, 0.972, 0.032, 0.965, 0.032, 0.985], [0.032, 0.996, 0.022, 1, 0.01, 1],
+    [-0.008, 1, -0.028, 0.999, -0.028, 0.978], [-0.028, 0.915], [-0.028, 0.906, -0.0215, 0.908, -0.0215, 0.898]]), -0.003, 0.0165, 0.002, 6));
+  const post = (i: number): [number, number] => [-0.0155 + i * 0.0022, 0.912 + i * 0.0153];
+  for (let i = 0; i < 6; i++) {
+    const [x, y] = post(i);
+    add(disc("chrome", 0.0048, 0.0018, "z", [x, y, 0.0138], 8), disc("chrome", 0.0022, 0.009, "z", [x, y, 0.0175], 6));
+    add(disc("chrome", 0.0062, 0.005, "z", [x, y, -0.0042], 6), rod("chrome", [-0.027, y, -0.003], [-0.04, y, -0.003], 0.0017, 5));
+    add(box("chrome", [0.008, 0.0125, 0.0055], [-0.0435, y, -0.003], { bevel: 0.0024 }));
+    mark(b, `tuner-${i + 1}`, [x, y, 0.022], [0, 0, 1]);
+  }
+
+  // the bridge plate with its side lips, six saddles, and the slanted pickup set in it
+  add(cut("chrome", traced([[-0.043, 0.224], [0.043, 0.224], [0.043, 0.31], [0.039, 0.315], [-0.039, 0.315], [-0.043, 0.31]]), face + 0.0012, face + 0.0028, 0.0005));
+  for (const x of [-0.0415, 0.0415]) add(box("chrome", [0.003, 0.046, 0.006], [x, 0.248, face + 0.0045], { bevel: 0.001 }));
+  screws([[-0.034, 0.23], [-0.012, 0.228], [0.012, 0.228], [0.034, 0.23]], face + 0.0028);
+  const stringX = (i: number, half: number) => -half + (i * half * 2) / 5;
+  for (let i = 0; i < 6; i++) add(box("chrome", [0.0092, 0.011, 0.004], [stringX(i, 0.0265), saddle - 0.002, face + 0.0045], { bevel: 0.0014 }));
+
+  // the pickups: a chrome-covered one by the neck, a black one with its pole pieces slanted at the bridge
+  add(cut("chrome", pill([-0.028, 0.405], [0.028, 0.405], 0.0095), face, face + 0.0058, 0.002));
+  add(cut("knob", pill([-0.031, 0.296], [0.031, 0.284], 0.0095), face, face + 0.0055, 0.0012));
+  for (let i = 0; i < 6; i++) { const x = stringX(i, 0.025); add(disc("chrome", 0.0025, 0.0008, "z", [x, 0.29 - x * (0.012 / 0.062), face + 0.0058], 8)); }
+
+  // the control plate down the treble side: the switch, then two knurled knobs
+  const from: [number, number] = [0.074, 0.232], to: [number, number] = [0.106, 0.112];
+  const on = (t: number): [number, number] => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+  add(cut("chrome", pill(from, to, 0.017), face, face + 0.0022, 0.0006));
+  screws([on(-0.08), on(1.08)], face + 0.0022);
+  const [sx, sy] = on(0.12);
+  add(box("knob", [0.004, 0.022, 0.0006], [sx, sy, face + 0.0024], { rot: [0, 0, 0.265] }), rod("chrome", [sx, sy, face], [sx + 0.001, sy + 0.005, 0.0255], 0.0016, 6), disc("knob", 0.0045, 0.005, "z", [sx + 0.001, sy + 0.0055, 0.0257], 8));
+  for (const t of [0.52, 0.9]) {
+    const [x, y] = on(t);
+    add(disc("chrome", 0.0105, 0.009, "z", [x, y, face + 0.0065], 12), disc("metal", 0.0085, 0.0012, "z", [x, y, face + 0.0115], 12), box("knob", [0.0016, 0.007, 0.0006], [x, y + 0.004, face + 0.0122]));
+  }
+
+  // six strings, heavy at -x: from the plate over the saddles and the nut to their posts
+  for (let i = 0; i < 6; i++) {
+    const r = 0.00075 - i * 0.00008, over: THREE.Vector3Tuple = [stringX(i, 0.0265), saddle, 0.0232], [px, py] = post(i);
+    const at: THREE.Vector3Tuple = [stringX(i, 0.0178), nut + 0.002, 0.0218];
+    add(rod("metal", [over[0], 0.232, face + 0.003], over, r, 4), rod("metal", over, at, r, 4), rod("metal", at, [px, py, 0.02], r, 4));
+    mark(b, `string-${i + 1}`, over, [0, 0, 1]);
+  }
+
+  // the output jack in its cup, where it has always been
+  add(disc("chrome", 0.0135, 0.004, "z", [0.11, 0.07, face + 0.0015], 12));
   jacks(b, ["line-out"], "front", [0.11, 0.07, mid * 0.8], [0, 0, 0], 0.009);
+  mark(b, "body", [0, 0.18, face], [0, 0, 1]);
+  mark(b, "neck", [0, 0.665, board], [0, 0, 1]);
+  mark(b, "pickup-neck", [0, 0.405, face + 0.006], [0, 0, 1]);
+  mark(b, "pickup-bridge", [0, 0.29, face + 0.006], [0, 0, 1]);
   mark(b, "grab", [0, 0.68, 0.02], [0, 0, 1]);
   return b;
 }
