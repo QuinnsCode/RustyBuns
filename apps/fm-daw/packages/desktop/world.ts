@@ -9,7 +9,8 @@ import { applyStudio, boardsIn, decodeStudioClient, emptyStudio, letGo, sanitize
 import { applyLantern, decodeLanternClient, dropLanterns, noLanterns, sanitizeLanterns, type LanternClient, type Lanterns, type LanternServer } from "../../src/lanterns.ts";
 import { Sockets, type RoomCtx, type RoomSocket } from "@rustybuns/util/room";
 import { TokenBucket } from "@rustybuns/util/limits";
-import { arr, check, int, maybe, obj, oneOf, raw, rec, str } from "@rustybuns/util/guard";
+import { arr, bool, check, int, maybe, num, obj, oneOf, opt, raw, rec, str } from "@rustybuns/util/guard";
+import { closesAt, Session, tier as tierRow, tierNamed, type Tier } from "../../src/tiers.ts";
 import { decodeGrantClient, floorCans, voice, grant, handOn, isMuted, mute, needs, noGrants, trackOf, sanitizeGrants, type Can, type GrantClient, type Grants, type GrantServer } from "../../src/grants.ts";
 import { act, guestList, GuestList, type GuestAct } from "@rustybuns/util/guests";
 import { EventDoor } from "@rustybuns/util/events";
@@ -53,7 +54,10 @@ const REFUSED: Record<Full, string> = {
   room: "this room is full", rooms: "every room is taken", closed: "the maker closed this sesh", code: "this sesh needs its code", tries: "too many wrong codes", blocked: "you can't come in here",
   rsvp: "this event lets in those who RSVPed", invite: "this event is invite only", unchecked: "the event's list couldn't be read",
   over: "this event's time is up", busy: "the maker's other event is open",
+  time: "this room's time is up", day: "today's practice rooms are used",
 };
+/** The Lobby's answer to a room checking in: no, with why and the cap it met when a tier turned it away (src/tiers.ts). */
+const Admit = obj({ ok: bool(), why: opt(oneOf(["rooms", "day"] as const)), n: opt(num(0, 1e9)) });
 
 interface Stub { fetch(url: string, init?: RequestInit): Promise<Response> }
 interface Bucket {
@@ -137,6 +141,8 @@ export default class World {
   private lobby: Stub | null;
   private bucket: Bucket | null;
   private seats: number;
+  /** Online, the room's time in the tier of whoever opened it (src/tiers.ts): its seats and when it closes. Null on the desktop and in an event's room. */
+  private session: Session | null = null;
   /** Online, the room's name (the Worker says it), which names its backup. */
   private room = "";
   private backupDirty = false;
@@ -207,6 +213,7 @@ export default class World {
       this.spin = sanitizeSpin(await ctx.storage.get("spin"));
       const kept = check(GuestList, await ctx.storage.get("guests"));
       this.guests = kept && withNewPerms(kept);
+      this.session = check(Session, await ctx.storage.get("session")) ?? null;
       this.takes = check(TakeIndex, await ctx.storage.get("takes")) ?? {};
       this.ladder = check(LadderGuard, await ctx.storage.get("ladder")) ?? this.ladder;
       this.ladderTakes = this.offTracks(await this.ladderTakeIds());
@@ -230,7 +237,11 @@ export default class World {
     if (hash && !this.host) { this.host = hash; this.backupDirty = true; await this.ctx.storage.put("host", hash); }
     const host = !!hash && hash === this.host;
     if (this.floor === "closed" && !host) return this.refuse(userId, "closed");
-    if (this.sockets.open().length - stale.length >= this.seats) return this.refuse(userId, "room");
+    let here = this.sockets.open().length - stale.length;
+    // a tiered room past its time (its alarm closes it; this is the late case): the next one in opens it again
+    if (this.session && Date.now() >= this.session.until) { await this.timeUp(); here = 0; }
+    const seats = this.session ? Math.min(this.seats, this.session.people) : this.seats;
+    if (here >= seats) return this.refuse(userId, "room", this.session ? seats : undefined);
     // the maker never needs the code; checked before the Lobby, so a wrong one never holds an edge room open
     const locked = !host && room ? await this.locked(room, request) : null;
     if (locked) return this.refuse(userId, locked);
@@ -249,12 +260,26 @@ export default class World {
     }
     const door = !host && room && this.event ? await this.eventDoor(this.event, token) : null;
     if (door?.why) return this.refuse(userId, door.why);
-    if (this.lobby && !(await this.admitted(this.lobby, room))) return this.refuse(userId, "rooms");
+    // online, a room that isn't an event's opens in the tier of whoever walks into it empty, and stays in it until its
+    // last one leaves or its time is up (src/tiers.ts). An event's room has no tier, so anyone the event lets in walks
+    // in; its maker opening it signed out still gets a guest's, or naming an event would be the way round the guest tier.
+    const tier = tierNamed(request.headers.get("X-Tier"));
+    const tiered = !this.event || (host && tier?.name === "guest");
+    const opening = tier && tiered && !this.session && !here ? tier : null;
+    const away = this.lobby ? await this.admitted(this.lobby, room, opening, request.headers.get("X-Addr")) : null;
+    if (away) return this.refuse(userId, away.why, away.n);
     // an event's four hours, and one event at a time: the Lobby keeps both (online only)
     const late = door && !door.gone && this.lobby ? await this.eventSlot(this.lobby, room) : null;
     if (late) {
       if (!this.sockets.open().length) void this.release(room);
       return this.refuse(userId, late);
+    }
+    if (opening) {
+      const at = Date.now();
+      this.session = { tier: opening.name, people: opening.people, at, until: closesAt(opening, at) };
+      await this.ctx.storage.put("session", this.session);
+      // a save that is waiting has the alarm; it hands it on to the room's closing time when it is done
+      if (!this.dirty && !this.chatDirty && !this.studioDirty) await this.ctx.storage.setAlarm(this.session.until);
     }
     const idle = Number(request.headers.get("X-Room-Idle-Ms"));
     if (idle > 0) this.idleMs = idle;
@@ -269,6 +294,7 @@ export default class World {
     this.sockets.send(server, { t: "snapshot", project: this.project });
     if (this.host) this.sockets.send(server, { t: "floor", state: this.floor, host });
     if (room) this.sockets.send(server, { t: "lock", on: !!this.lock });
+    if (this.session) this.sockets.send(server, { t: "session", ...this.session });
     void this.sendTakes(soundIds(this.project), [server]);
     // the boards first, so the patch's bench boxes are pedals by the time it comes
     for (const board of this.boards) this.sockets.send(server, { t: "studio-board", board } satisfies StudioServer);
@@ -427,20 +453,38 @@ export default class World {
   }
 
   /** A browser can't read why an upgrade failed, so the answer goes down the socket before it closes. */
-  private refuse(userId: string, why: Full): Response {
+  private refuse(userId: string, why: Full, n?: number): Response {
     const { server, response } = this.sockets.upgrade({ userId, peer: 0, room: "", host: false });
-    this.sockets.send(server, { t: "full", why });
+    this.sockets.send(server, { t: "full", why, ...(n ? { n } : {}) });
     try { server.close(CLOSE_FULL, REFUSED[why]); } catch { /* closing */ }
     return response;
   }
 
-  /** Online, the Lobby says whether a room may open (or stay open: each arrival renews its lease). */
-  private async admitted(lobby: Stub, room: string): Promise<boolean> {
+  /**
+   * Online, the Lobby says whether a room may open (or stay open: each arrival renews its lease): null, or why not.
+   * `opening`: the tier an empty room opens in, with a guest's address hash, so the Lobby holds it to that tier's caps.
+   */
+  private async admitted(lobby: Stub, room: string, opening: Tier | null, addr: string | null): Promise<{ why: Full; n?: number } | null> {
     try {
-      const r = await lobby.fetch("https://lobby/admit", { method: "POST", body: JSON.stringify({ room }) });
-      const v: unknown = await r.json();
-      return typeof v === "object" && v !== null && "ok" in v && v.ok === true;
-    } catch { return true; }                         // a Lobby hiccup doesn't lock everyone out
+      const ask = { room, ...(opening ? { tier: opening.name } : {}), ...(opening?.name === "guest" && addr ? { addr } : {}) };
+      const r = await lobby.fetch("https://lobby/admit", { method: "POST", body: JSON.stringify(ask) });
+      const v = check(Admit, await r.json());
+      return v?.ok ? null : { why: v?.why ?? "rooms", n: v?.n };
+    } catch { return null; }                         // a Lobby hiccup doesn't lock everyone out
+  }
+
+  /** A tiered room's time is up: everyone hears why and is let out. Its groove stays, and whoever comes next opens it again. */
+  private async timeUp() {
+    const was = this.session;
+    if (!was) return;
+    this.session = null;
+    await this.ctx.storage.delete("session");
+    for (const ws of this.sockets.open()) {
+      if (!this.sockets.who(ws)?.peer) continue;
+      this.sockets.send(ws, { t: "full", why: "time", n: tierRow(was.tier).hours });
+      try { ws.close(CLOSE_FULL, REFUSED.time); } catch { /* closing */ }
+    }
+    if (this.room) void this.release(this.room);
   }
 
   webSocketMessage(ws: RoomSocket, raw: string | ArrayBuffer) {
@@ -957,6 +1001,7 @@ export default class World {
     this.broadcastPeers();
     if (this.sockets.open().some((w) => w !== ws)) return;
     // the last one out: save now, start the idle clock, and give the room's slot back
+    if (this.session) { this.session = null; void this.ctx.storage.delete("session"); }
     void this.alarm(true);
     void this.release(seat.room);
   }
@@ -996,6 +1041,12 @@ export default class World {
     if (lastOut) {
       this.ladderTakes = this.offTracks(await this.ladderTakeIds());
       await this.dropTakes(new Set([...soundIds(this.project), ...this.ladderTakes]));
+    }
+    // a tiered room with people in it: this alarm is its closing time, or a save that now hands the alarm back to it
+    if (this.session && this.sockets.open().length) {
+      if (Date.now() >= this.session.until) await this.timeUp();
+      else if (!this.dirty && !this.chatDirty && !this.studioDirty) await s.setAlarm(this.until ? Math.min(this.until, this.session.until) : this.session.until);
+      return;
     }
     if (this.sockets.open().length) this.wake();
     if (!this.idleMs || this.sockets.open().length) return;

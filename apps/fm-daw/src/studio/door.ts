@@ -8,12 +8,18 @@ import { yours } from "./builder.ts";
 import type { StudioDef } from "./room.ts";
 import type { HubFriend, HubNote } from "@rustybuns/util/eqosys";
 import type { Full } from "../project.ts";
+import { GUEST_ROOMS_A_DAY } from "../tiers.ts";
 
 /** A studio as the pickers show it: its id, name, a line on what it is, and the room itself (for its shot). */
 /** Why an event's room turned this page away or sent it out (world.ts eventDoor and endEvent, #6428, #6554), in plain words for the entry panel; null for
  *  any other reason (the password has its own field). Signed out, the way in is to sign in so the event knows who you are. */
-export function turnedAway(full: Full | undefined, signedIn: boolean): string | null {
+export function turnedAway(full: Full | undefined, signedIn: boolean, n?: number): string | null {
   const who = signedIn ? "" : " Sign in with eqosys so it knows who you are.";
+  // the room's tier (src/tiers.ts): its seats are taken, its time is up, or a guest has had today's rooms
+  const more = signedIn ? "" : " Sign in for a bigger, longer room.";
+  if (full === "room" && n) return `This room holds ${n} people, and they're all here.${more}`;
+  if (full === "time") return `This room's ${n === 1 ? "hour is" : n ? `${n} hours are` : "time is"} up. Its groove is kept.${more}`;
+  if (full === "day") return `Without an account it's one room at a time, ${GUEST_ROOMS_A_DAY} a day. Sign in for more.`;
   if (full === "rsvp") return `This event lets in people who RSVPed, and you're not on its list yet.${who}`;
   if (full === "invite") return `This event is invite only, and you're not on its list.${signedIn ? " Ask whoever is hosting it." : who}`;
   if (full === "blocked") return "You can't come in to this room.";

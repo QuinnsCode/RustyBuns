@@ -11,6 +11,7 @@ import { DeskEdit, emptySeshDesk, plainSeshDesk, SeshDesk, withDeskEdit, type Ch
 import { TrackPlugin } from "./plugin-track.ts";
 import { ClipGuard, MAX_CLIPS, MAX_TAKES, MIN_CLIP_FRAMES, TAKE_RATE, TakeBytesGuard, clipsOf, soundIds, spanOf, takeRef, windowed, type Clip, type TakeBytes, type TakeRef } from "./take.ts";
 import { ROOM_M } from "./studio.ts";
+import { TierNameGuard, type Session } from "./tiers.ts";
 import { Instrument, MAX_MADE } from "./studio/made.ts";
 import { cleanAvatar, type Avatar } from "@rustybuns/util/avatar";
 import { SYSTEM_IDS, TOPS_ON, type SystemId, type TopsOn } from "@rustybuns/gear";
@@ -480,8 +481,10 @@ const FLOOR = oneOf(["free", "held", "closed"]);
  * closed it, the sesh is private and the code was missing or wrong, this address got it wrong too often lately, or the
  * room is an event's and the event lets in only those who RSVPed or were invited (`unchecked`: its list couldn't be read, #6428),
  * its four hours are up (`over`), or its maker has another event open (`busy`, #6554).
+ * Online a room has a tier (src/tiers.ts): `time` is its time running out, `day` a guest's address with a room open or
+ * today's rooms used, and `room` and `time` bring the cap they met as `n` (seats, hours).
  */
-export const FULL = ["room", "rooms", "closed", "code", "tries", "blocked", "rsvp", "invite", "unchecked", "over", "busy"] as const;
+export const FULL = ["room", "rooms", "closed", "code", "tries", "blocked", "rsvp", "invite", "unchecked", "over", "busy", "time", "day"] as const;
 export type Full = (typeof FULL)[number];
 /** A private sesh's code: what the maker types and every joiner types after. */
 export const CODE = str(32, { min: 4 });
@@ -501,7 +504,8 @@ export type ClientMsg = TakeBytes | { t: "init"; project: Project } | { t: "op";
 export type ServerMsg =
   | TakeBytes
   | { t: "snapshot"; project: Project | null } | { t: "op"; op: Op } | { t: "peers"; n: number }
-  | { t: "live"; from: number; e: Live } | { t: "gone"; from: number } | { t: "full"; why: Full }
+  | { t: "live"; from: number; e: Live } | { t: "gone"; from: number } | { t: "full"; why: Full; n?: number }
+  | ({ t: "session" } & Session)
   | { t: "floor"; state: Floor; host: boolean } | { t: "lock"; on: boolean; code?: string }
   | { t: "rewound"; ago: Rung; at: number; project: Project | null };
 const PEER = int(1, Infinity);
@@ -510,7 +514,8 @@ const CLIENT: Guard<ClientMsg>[] = [TakeBytesGuard, obj({ t: tag("init"), projec
 const SERVER: Guard<ServerMsg>[] = [
   TakeBytesGuard,
   obj({ t: tag("snapshot"), project: (v: unknown) => sanitize(v) }), obj({ t: tag("op"), op: OP }), obj({ t: tag("peers"), n: int(0, Infinity) }),
-  obj({ t: tag("live"), from: PEER, e: LIVE_EVENT }), obj({ t: tag("gone"), from: PEER }), obj({ t: tag("full"), why: oneOf(FULL) }),
+  obj({ t: tag("live"), from: PEER, e: LIVE_EVENT }), obj({ t: tag("gone"), from: PEER }), obj({ t: tag("full"), why: oneOf(FULL), n: opt(num(0, 1e9)) }),
+  obj({ t: tag("session"), tier: TierNameGuard, people: int(1, 1000), at: num(0, 1e15), until: num(0, 1e15) }),
   obj({ t: tag("floor"), state: FLOOR, host: bool() }), obj({ t: tag("lock"), on: bool(), code: opt(str(32, { min: 0 })) }),
   obj({ t: tag("rewound"), ago: RUNG, at: int(0, Infinity), project: nul(PROJ) }),
 ];

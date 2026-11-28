@@ -12,6 +12,7 @@
 import { arr, bool, int, num, obj, oneOf, opt, rec, str, type Guard, type Of } from "@rustybuns/util/guard";
 import { json, readJson } from "@rustybuns/util/http";
 import { LISTS, type List } from "./signup-wire.ts";
+import { admit, emptyLedger, readLedger, release, sweep, TierNameGuard, TierTotal } from "./tiers.ts";
 
 /** A room that never checked out (its Durable Object was reset mid-jam) frees its slot after this. */
 export const LEASE_MS = 6 * 60 * 60 * 1000;
@@ -33,7 +34,8 @@ export const EVENT_MS = 4 * HOUR_MS;
 /** Once over, the same event gets a new four hours only this long after the last ones began: a rehearsal the day before doesn't use up the night. */
 export const EVENT_REST_MS = 24 * HOUR_MS;
 
-const ROOM = obj({ room: str(64) });
+/** A room checking in or out; online it names its tier, and a guest's room its address's hash. */
+const ROOM = obj({ room: str(64), tier: opt(TierNameGuard), addr: opt(str(64, { re: /^[0-9a-f]{64}$/ })) });
 const SIGNUP = obj({ email: str(254, { min: 3, re: /^[^\s@]+@[^\s@]+$/ }), room: str(64, { min: 0, dflt: "" }), list: opt(oneOf(LISTS)) });
 const SAVED_ROOMS: Guard<Record<string, number>> = (v) => {
   const out: Record<string, number> = {};
@@ -70,7 +72,8 @@ export const SetEnded = obj({ dj: HASH, ip: HASH, set: str(10), rec: UsageRecord
 export const MonthTotal = obj({ sets: int(0, 1e9), hours: num(0, 1e9), chunks: int(0, 1e15), ears: int(0, 1e12), peakEars: int(0, 100_000), byLimit: int(0, 1e9) });
 export type MonthTotal = Of<typeof MonthTotal>;
 /** GET /usage: the totals by month ("2026-11"), and the last USAGE_KEPT records. */
-export const UsageReply = obj({ totals: rec(MonthTotal, 1000), records: arr(UsageRecord, USAGE_KEPT) });
+/** `rooms`: each month's rooms and room-hours per tier (src/tiers.ts). */
+export const UsageReply = obj({ totals: rec(MonthTotal, 1000), records: arr(UsageRecord, USAGE_KEPT), rooms: opt(rec(rec(TierTotal, 100), 1000)) });
 export type UsageReply = Of<typeof UsageReply>;
 
 /** The calendar month (UTC) a time falls in: "2026-11". */
@@ -104,6 +107,8 @@ export default class Lobby {
   private events = new Map<string, Of<typeof RUN>>();
   /** DJ key hashes live now. */
   private live = new Map<string, Of<typeof LIVE_SET>>();
+  /** The tiered rooms open now and what each tier used (src/tiers.ts). */
+  private ledger = emptyLedger();
   private max: number;
   private maxKept: number;
   private freeHours: number;
@@ -117,6 +122,7 @@ export default class Lobby {
       for (const [k, at] of Object.entries(SAVED_ROOMS(await ctx.storage.get("kept")))) this.kept.set(k, at);
       try { for (const [k, v] of Object.entries(RUNS(await ctx.storage.get("events") ?? {}))) this.events.set(k, v); } catch { /* none kept */ }
       try { for (const [k, v] of Object.entries(LIVE(await ctx.storage.get("live") ?? {}))) this.live.set(k, v); } catch { /* none kept */ }
+      this.ledger = readLedger(await ctx.storage.get("tiers"));
     });
   }
 
@@ -186,6 +192,13 @@ export default class Lobby {
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url), path = url.pathname, now = Date.now();
     for (const [r, at] of this.rooms) if (now - at > LEASE_MS) this.rooms.delete(r);
+    // a tiered room whose World never checked out: its slot comes back once its time is well past
+    const swept = sweep(this.ledger, now);
+    if (swept !== this.ledger) {
+      for (const r of Object.keys(this.ledger.open)) if (!swept.open[r]) this.rooms.delete(r);
+      this.ledger = swept;
+      await this.ctx.storage.put("tiers", swept);
+    }
     for (const [r, at] of this.kept) if (now - at > IDLE_MS && !this.rooms.has(r)) this.kept.delete(r);
     const status = (): Status => ({ open: this.rooms.size, max: this.max, kept: this.kept.size, maxKept: this.maxKept });
     if (req.method === "GET" && path === "/status") return json(status());
@@ -194,7 +207,7 @@ export default class Lobby {
       const rows = await this.ctx.storage.list<Signup>({ prefix: listPrefix(list) });
       return json([...rows.values()].sort((a, b) => a.place - b.place));
     }
-    if (req.method === "GET" && path === "/usage") return json((await this.usage()) satisfies UsageReply);
+    if (req.method === "GET" && path === "/usage") return json({ ...(await this.usage()), rooms: this.ledger.months } satisfies UsageReply);
     if (req.method !== "POST") return json({ error: "not found" }, 404);
     if (path === "/signup") {
       const s = await readJson(req, SIGNUP);
@@ -229,11 +242,19 @@ export default class Lobby {
       // a room already open always gets its next player; a new one needs a free slot, and a new sesh room in storage
       const full = !this.rooms.has(r.room) && (this.rooms.size >= this.max || (!this.kept.has(r.room) && this.kept.size >= this.maxKept));
       if (full) return json({ ok: false, ...status() });
+      if (r.tier && !this.rooms.has(r.room)) {
+        // its tier's own caps (rooms at once, hours a month, a guest address's rooms a day); a turn-away is counted too
+        const a = admit(this.ledger, { room: r.room, tier: r.tier, addr: r.addr }, now);
+        this.ledger = a.ledger;
+        await this.ctx.storage.put("tiers", a.ledger);
+        if (a.why) return json({ ok: false, why: a.why, n: a.n, ...status() });
+      }
       this.rooms.set(r.room, now);
       this.kept.set(r.room, now);
       await this.ctx.storage.put("kept", Object.fromEntries(this.kept));
     } else if (path === "/release") {
       this.rooms.delete(r.room);
+      if (this.ledger.open[r.room]) { this.ledger = release(this.ledger, r.room, now); await this.ctx.storage.put("tiers", this.ledger); }
       // an emptied room's event is not the one open now; its clock runs on
       for (const [k, run] of this.events) if (run.room === r.room) this.events.set(k, { ...run, open: false });
       await this.saveEvents();

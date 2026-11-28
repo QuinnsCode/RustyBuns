@@ -187,6 +187,14 @@
 /* why an event's room turned this page away (door.ts turnedAway) */
 #menu .entry-why { margin: 4px 0 0; color: #f0c674; font-size: 15px; max-width: 46ch; }
 #menu .entry-why[hidden] { display: none; }
+/* the room's tier (src/tiers.ts): its seats and a clock counting down to when it closes, and a guest's way to more */
+#menu .entry-tier { margin: 6px 0 0; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; color: var(--soft); font-size: 15px; }
+#menu .entry-tier[hidden], #menu .tier-facts[hidden], #room-clock[hidden] { display: none; }
+#menu .tier-facts { display: inline-flex; align-items: center; gap: 6px; }
+#menu .tier-facts b + svg { margin-left: 10px; }
+.tick { font-variant-numeric: tabular-nums; min-width: 5ch; display: inline-block; }
+#room-clock { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); margin: 0; display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #0009; color: var(--soft); font-size: 14px; pointer-events: auto; }
+#room-clock.soon { color: #f0c674; }
 /* the room's password, asked on the entry panel only when the room has one (main.ts gated), and set in Settings */
 #menu .entry-code { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 4px 0 0; }
 #menu .entry-code[hidden] { display: none; }
