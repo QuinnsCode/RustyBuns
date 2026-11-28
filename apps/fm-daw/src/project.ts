@@ -112,6 +112,8 @@ export type Op =
   | { t: "rig"; id: SystemId }
   /** The owner changes the gathering's setup in Settings: what the tops sit on. */
   | { t: "setup"; tops: Tops }
+  /** The room's light desk as it's set now (src/studio/stage-lights.ts): for whoever holds the lights grant. */
+  | { t: "lights"; lights: StageLights }
   /** The PA's amp channels (an amp's DSP moved, mix), or null to put them back to the preset. */
   | { t: "crossover"; amps: Amps | null }
   /** The room's light desk as it's set now (src/studio/stage-lights.ts): for whoever holds the lights grant. */
@@ -380,6 +382,7 @@ const OPS: Guard<Op>[] = [
   obj({ t: tag("studio"), id: STUDIO_ID, built: opt(Studio) }),
   obj({ t: tag("rig"), id: oneOf(SYSTEM_IDS) }),
   obj({ t: tag("setup"), tops: oneOf(TOPS) }),
+  obj({ t: tag("lights"), lights: StageLights }),
   obj({ t: tag("crossover"), amps: nul((v: unknown) => AMPS(v)) }),
   obj({ t: tag("lights"), lights: StageLights }),
   obj({ t: tag("song"), chain: nul(Chain) }),
@@ -620,6 +623,10 @@ export function apply(p: Project, op: Op): Project {
       return op.id === p.rig ? p : { ...p, rig: op.id };
     case "setup":
       return op.tops === p.tops ? p : { ...p, tops: op.tops };
+    case "lights": {
+      const was = p.lights;
+      return was && was.level === op.lights.level && was.beam === op.lights.beam && was.lasers === op.lights.lasers ? p : { ...p, lights: op.lights };
+    }
     case "crossover": {
       const { crossover: _, ...rest } = p;
       return { ...rest, ...ampsOf(op.amps) };
