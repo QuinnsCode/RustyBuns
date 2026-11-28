@@ -100,6 +100,16 @@ test("a run past its budget is killed, process tree and all, and exits 124", asy
   expect(Date.now() - started).toBeLessThan(10_000);
 });
 
+// What a bailed browser run does: bun is gone, and the dev server it started still holds stderr.
+test("a command that exited is not waited on for what it left running, and keeps its exit code", async () => {
+  const started = Date.now();
+  const p = Bun.spawn(["bun", join(import.meta.dir, "ci-test-count.ts"), "sleep 30 >&2 & exit 3"], { stdout: "pipe", stderr: "pipe", env: { ...process.env, GITHUB_STEP_SUMMARY: "", LANE: "" } });
+  const out = await new Response(p.stdout).text();
+  expect(await p.exited).toBe(3);
+  expect(out).toContain("::warning title=left running::The command exited 3");
+  expect(Date.now() - started).toBeLessThan(15_000);
+}, 20_000);
+
 // #5920: a red lane names the file that failed first; a group job's files sit under their app's folder.
 test("names the first file that failed, or the last one started when it threw before a test", () => {
   const rows: [string, string | undefined][] = [
