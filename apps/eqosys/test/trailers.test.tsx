@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
-import { launchChrome, load, openTab } from "../../../scripts/chrome.ts";
+import { launchChrome, load, openTab, until } from "../../../scripts/chrome.ts";
 import { Document } from "../src/app/Document.tsx";
 import { AppPage, Home } from "../src/app/pages.tsx";
 import { APPS } from "../src/apps.ts";
@@ -44,10 +44,9 @@ test("a tile starts its clip when the pointer rests on it and drops it when the 
   await load(chrome.cdp, tab, `http://127.0.0.1:${srv.port}/`, 800);
   const at = await tab.eval<{ x: number; y: number }>(`(() => { const e = document.querySelector(".game [data-clip]"); e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
   await tab.call("Input.dispatchMouseEvent", { type: "mouseMoved", ...at });
-  await Bun.sleep(1500);
-  expect(await tab.eval<unknown>(`(() => { const v = document.querySelector(".game video.clip"); return v ? { playing: !v.paused, src: new URL(v.src).pathname === v.closest("[data-clip]").dataset.clip } : null; })()`)).toEqual({ playing: true, src: true });
+  // waited for, not slept for: the 450 ms rest and the video's start run late on a busy runner (hourly run 46140587785)
+  await until(tab, `(() => { const v = document.querySelector(".game video.clip"); return !!v && !v.paused && new URL(v.src).pathname === v.closest("[data-clip]").dataset.clip; })()`, "the resting tile playing its own clip", 15_000);
   await tab.call("Input.dispatchMouseEvent", { type: "mouseMoved", x: 2, y: 2 });
-  await Bun.sleep(200);
-  expect(await tab.eval<number>(`document.querySelectorAll("video.clip").length`)).toBe(0);
+  await until(tab, `document.querySelectorAll("video.clip").length === 0`, "the clip dropped once the pointer left", 15_000);
   await tab.close();
 });
