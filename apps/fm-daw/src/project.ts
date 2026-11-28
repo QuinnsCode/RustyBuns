@@ -116,8 +116,6 @@ export type Op =
   | { t: "lights"; lights: StageLights }
   /** The PA's amp channels (an amp's DSP moved, mix), or null to put them back to the preset. */
   | { t: "crossover"; amps: Amps | null }
-  /** The room's light desk as it's set now (src/studio/stage-lights.ts): for whoever holds the lights grant. */
-  | { t: "lights"; lights: StageLights }
   /** Song mode: the patterns each slot plays (the first time, the loop as it is becomes pattern A), or null to leave it (the notes stay). */
   | { t: "song"; chain: number[] | null }
   | { t: "replace"; project: Project };
@@ -384,7 +382,6 @@ const OPS: Guard<Op>[] = [
   obj({ t: tag("setup"), tops: oneOf(TOPS) }),
   obj({ t: tag("lights"), lights: StageLights }),
   obj({ t: tag("crossover"), amps: nul((v: unknown) => AMPS(v)) }),
-  obj({ t: tag("lights"), lights: StageLights }),
   obj({ t: tag("song"), chain: nul(Chain) }),
   obj({ t: tag("replace"), project: PROJ }),
 ];
@@ -630,10 +627,6 @@ export function apply(p: Project, op: Op): Project {
     case "crossover": {
       const { crossover: _, ...rest } = p;
       return { ...rest, ...ampsOf(op.amps) };
-    }
-    case "lights": {
-      const was = p.lights;
-      return was && was.level === op.lights.level && was.beam === op.lights.beam && was.lasers === op.lights.lasers ? p : { ...p, lights: op.lights };
     }
     case "replace": {
       // an undo or a loaded groove keeps the room where the leader put it and its lights as the light desk has them
