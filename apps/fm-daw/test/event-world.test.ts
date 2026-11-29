@@ -64,8 +64,14 @@ test.skipIf(!hasChrome)("an event's room: two guests see each other and the perf
   const press = (word: string) => performer.page(`([...document.querySelector("#people .cans").children].find((b) => b.textContent === ${JSON.stringify(word)}).click(), 1)`);
   await press("Lights");
   await waitFor(performer.tab, "a guest given the lights", `Object.values(qjam.state().grants.others).some((m) => m.as === "Lights")`, 30_000);
-  let lighting = ada!, other = bo!;
-  if (!(await ada!.state()).grants.may.lights) { await bo!.until("the lights granted", "qjam.state().grants.may.lights"); lighting = bo!; other = ada!; }
+  // the performer's page shows the grant before the guest's has it, so one look at one guest can't say which got it
+  const lit = async () => { for (const g of guests) if ((await g.state()).grants.may.lights) return g; };
+  let lighting = await lit();
+  for (const end = Date.now() + 90_000; !lighting; lighting = await lit()) {
+    if (Date.now() > end) throw new Error("the lights reached neither guest in 90 s");
+    await Bun.sleep(100);
+  }
+  const other = lighting === ada ? bo! : ada!;
   expect((await lighting.state()).grants.may).toMatchObject({ play: false, mix: false, lights: true });
   await lighting.page(`qjam.lights({ level: "dim" })`);
   for (const p of [performer, other]) await p.until("the room dimmed", `qjam.state().lights.level === "dim"`);
