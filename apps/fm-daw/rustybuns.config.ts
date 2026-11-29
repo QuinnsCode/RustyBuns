@@ -35,6 +35,9 @@ export default defineConfig({
     // Reads the sign-up lists and the live sets' usage (GET /signups, /signups?list=paid, /usage with
     // "Authorization: Bearer <token>"). Missing, nobody can.
     SIGNUPS_TOKEN: { type: "secret", op: "op://fm-daw/signups/password", optional: true },
+    // Where a room tier passing one of its usage marks is pushed (src/tiers.ts): an ntfy topic URL
+    // (https://ntfy.sh/<a long private topic>). Missing, usage is still counted (GET /usage) and nothing is pushed.
+    ALERT_NTFY: { type: "secret", op: "op://fm-daw/alert-ntfy/password", optional: true },
     // Cloudflare Realtime's TURN key, so two players behind strict networks still hear each other's guitar (GET /ice,
     // src/worker.ts). Billed per GB relayed. Missing, a guitar call gets STUN alone.
     TURN_KEY_ID: { type: "secret", op: "op://fm-daw/turn-key-id/password", optional: true },
