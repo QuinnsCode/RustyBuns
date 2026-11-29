@@ -1,0 +1,62 @@
+/* The pedal rack: a plugin window over Q Amp. Dark like the stage in both looks (it is gear); the pedal, knob and
+   footswitch faces are amp.css's own. */
+.rack-window {
+  --ink: #eceef1; --dim: #9aa1ab; --warn: #ffb000; --edge: rgba(255, 255, 255, 0.22); --glass: rgba(255, 255, 255, 0.06);
+  position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; overflow: auto; overscroll-behavior: contain;
+  padding: 0 max(16px, env(safe-area-inset-right)) 64px max(16px, env(safe-area-inset-left));
+  background: radial-gradient(ellipse 70% 50% at 50% 40%, #1c2027, #090a0d 75%) #090a0d; color: var(--ink); color-scheme: dark;
+}
+/* the page under it needn't draw */
+.rack-open body { overflow: hidden; }
+.rack-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+.rack-bar h2 { margin: 0; font: 400 1.15rem/1 var(--q-thick); letter-spacing: 0.06em; text-transform: uppercase; }
+.rack-window .icon-btn, .rack-window .pill { color: var(--ink); border-color: rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.06); }
+.rack-window .icon-btn[aria-pressed="true"] { border-color: var(--warn); color: var(--warn); }
+.rack-window .devices { border-color: rgba(255, 255, 255, 0.16); background: #111317; color: var(--ink); }
+.rack-save { display: flex; gap: 6px; }
+.rack-name { width: 150px; height: 34px; padding: 0 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.16); background: #111317; color: var(--ink); }
+.rack-power { padding: 7px 18px; font-size: 0.95rem; }
+.rack-floor { display: flex; flex-wrap: wrap; align-items: stretch; align-content: center; justify-content: center; gap: 22px 12px; flex: 1; padding: 20px 0; }
+.rack-floor.sorting { cursor: grabbing; user-select: none; }
+.rack-floor .slot { grid-template-rows: auto 1fr; }
+.rack-floor .slot-top { min-height: 34px; }
+.rack-floor .slot-top .icon-btn { width: 28px; height: 28px; min-width: 28px; padding: 0; border: 0; background: none; color: var(--dim); }
+.rack-floor .grip { width: 34px; height: 34px; }
+.rack-floor .pedal { width: auto; min-width: 128px; height: 100%; min-height: 220px; align-content: space-between; cursor: pointer; }
+.rack-floor .pedal:not(.lit) { filter: saturate(0.25) brightness(0.65); }
+.rack-floor .footswitch { width: 46px; height: 46px; }
+.rack-knobs { display: flex; justify-content: center; gap: 6px; cursor: default; }
+.rack-knobs .knob.small .knob-value { display: block; }
+.rack-end, .rack-head {
+  display: grid; justify-items: center; align-content: space-between; gap: 10px; padding: 12px 12px 14px; border-radius: 12px;
+  background: linear-gradient(170deg, #23262d, #121419); border: 1px solid var(--edge); box-shadow: 0 14px 26px rgba(0, 0, 0, 0.6);
+}
+/* In first, the tiles at their place on the board, then Add, the cab and Out. */
+.rack-end { margin-top: 40px; min-width: 72px; order: -1; }
+.rack-end.cab { order: 901; }
+.rack-end.out { order: 902; }
+.rack-head { height: 100%; min-width: 220px; max-width: 260px; }
+.rack-head .rack-knobs { flex-wrap: wrap; row-gap: 10px; }
+.rack-sub { font: 500 11px/1 var(--mono); color: var(--dim); }
+.rack-meter { position: relative; width: 14px; height: 140px; border-radius: 7px; overflow: hidden; background: #05060a; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
+.rack-meter i { position: absolute; inset: auto 0 0; height: 0; background: linear-gradient(to top, #4fd18b, #4fd18b 70%, #ffb000); background-size: 100% 140px; background-position: bottom; }
+.rack-cones { display: flex; gap: 8px; }
+.rack-cones i { width: 48px; height: 48px; border-radius: 50%; background: radial-gradient(circle, #3a3d43 0 18%, #15161a 20% 62%, #2b2e34 64% 100%); }
+.rack-add {
+  order: 900; display: grid; place-content: center; justify-items: center; gap: 6px; margin-top: 40px; min-width: 84px; min-height: 120px;
+  border-radius: 12px; border: 1px dashed var(--edge); background: none; color: var(--dim); font: 600 0.85rem/1 var(--q-thin); text-transform: uppercase; letter-spacing: 0.08em;
+}
+.rack-add:hover { color: var(--ink); border-color: var(--warn); }
+.rack-picker {
+  position: fixed; left: 50%; top: 50%; translate: -50% -50%; width: min(640px, 94vw); max-height: 76vh; overflow: auto; z-index: 1;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; padding: 14px; border-radius: 16px;
+  background: #16181d; border: 1px solid var(--edge); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+}
+.rack-choice { display: grid; gap: 4px; padding: 10px 12px; text-align: left; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.05); color: var(--ink); }
+.rack-choice:hover, .rack-choice:focus-visible { border-color: var(--warn); }
+.rack-choice span { font-size: 12px; color: var(--dim); }
+@media (max-width: 640px) {
+  .rack-floor { gap: 14px 8px; }
+  .rack-floor .pedal { min-width: 124px; }
+  .rack-name { width: 120px; }
+}

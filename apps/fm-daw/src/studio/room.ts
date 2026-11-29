@@ -5,8 +5,8 @@ import type { Material } from "./sound.ts";
 import { banks, heightMap, highest, type Bank, type GeneratorId, type Ground, type HeightMap, type Row, type SystemId, type Terrain, type TopsOn } from "@rustybuns/gear";
 import type { PolyKind } from "@rustybuns/models/polysynth";
 
-/** What a spot is for. `keys`, `bass` and `drums` play a track; `desk` and `couch` are a seat to listen from; `dj` is a DJ booth (two decks and a mixer on a table). */
-export type SpotKind = "keys" | "drums" | "bass" | "desk" | "booth" | "couch" | "dj";
+/** What a spot is for. `keys`, `bass` and `drums` play a track; `desk` and `couch` are a seat to listen from; `dj` is a DJ booth (two decks and a mixer on a table); `piano` plays a track; `guitar`, `aux` (a line input) and `rack` (plugins) are sources you stand at (sources.ts). */
+export type SpotKind = "keys" | "drums" | "bass" | "desk" | "booth" | "couch" | "dj" | "piano" | "guitar" | "aux" | "rack";
 
 export interface Spot {
   /** Lowercase letters, digits and dashes: it goes on the wire as the seat someone is in. */

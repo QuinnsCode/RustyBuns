@@ -60,6 +60,9 @@ import { madeSpot } from "./instrument.ts";
 import { bassReach, bassSynth, keysKind, keysSynth, madeKind, seedOf } from "./gear-models.ts";
 import { mountSeatBar, type SeatState } from "./seat-bar.ts";
 import { designDesk } from "./design-desk.ts";
+import { designList } from "./design-list.ts";
+import { heardDesigns, type Design } from "./designs.ts";
+import { myDesigns } from "./my-designs.ts";
 import { DESK_REACH, deskPlace } from "./design-place.ts";
 import { BoardRig, newBoard } from "../amp/board-rig.ts";
 import { baleSeat } from "./bales.ts";
@@ -90,6 +93,7 @@ import { gearKit, gearKitLook } from "./gear-kit.ts";
 import { Keys, Kit, lowC, partOf, type Part } from "./played.ts";
 import { drumKit } from "@rustybuns/models/drums";
 import { GuitarLine, askIce } from "./guitar-line.ts";
+import { openRack } from "../rack/open.ts";
 import { fadeSlice, mountTune } from "./hear.ts";
 import { mountSocial } from "./social.ts";
 import type { ToWorklet } from "../engine/messages.ts";
@@ -112,8 +116,11 @@ import { type Mark, Lessons, markAt } from "./lessons.ts";
 import { classOf, lessonLine } from "./class.ts";
 import { mountClassCard } from "./class-card.ts";
 import { keysTable } from "./actions.ts";
-import { TABS, type LaneModel, type Tab } from "./lane-model.ts";
+import { TABS, type LaneModel, type Seat, type Tab } from "./lane-model.ts";
 import { mountDesk } from "./desk-panel.ts";
+import { mountSources } from "./source-apps.ts";
+import { sourceModel } from "./source-models.ts";
+import { sourceAt, sourceChannels, SOURCES, type SourceId } from "./sources.ts";
 import { mountDecks, type DecksPanel, type Dj } from "../dj/panel.ts";
 import { Booth, farView, waveFrom, type DeckView } from "../dj/booth.ts";
 import type { Side } from "../dj/engine.ts";
@@ -360,10 +367,12 @@ function thing(s: Spot): THREE.Group {
       const a = m.at, drop = v(a.x * 0.9, 0.004, a.z - 0.06);
       cable([[a.x, a.y, a.z], [a.x, a.y - 0.08, a.z - 0.02], [drop.x, Math.max(0.05, a.y * 0.3), drop.z], [drop.x, 0.004, drop.z - 0.05], [(drop.x + 0.95) / 2, 0.004, -0.72 + i * 0.012], ...plug(i)]);
     });
-  } else if (s.kind === "keys") {
+  } else if (s.kind === "guitar" || s.kind === "aux" || s.kind === "rack") {
+    inFront.add(sourceModel(s));
+  } else if (s.kind === "keys" || s.kind === "piano") {
     // one of the classic families (@rustybuns/models/polysynth: an analog poly, an FM slab, a drawbar or combo organ, a
     // tine piano, a string machine), the room's or its section's (gear-models.ts keysKind), its keys where the palms go
-    const { synth, keys } = keysSynth(s, keysKind(s, keysAsked, def.keys));
+    const { synth, keys } = keysSynth(s, s.kind === "piano" ? "tine-ep" : keysKind(s, keysAsked, def.keys));
     inFront.add(synth.group);
     played.set(s.id, { keys });
     wheeled.set(s.id, synth.group);
@@ -697,8 +706,12 @@ let lags = new Map<number, Lag>();
  * I, or the room page's button: plug your guitar (the computer's audio input) in, or pull it out. With `want` (the
  * symbols, seat-bar.ts) that input goes in, in place of the other, or comes out if it's the one in.
  */
-async function guitar(want?: Input): Promise<void> {
-  if (myGuitar !== null && want && want !== myInput) await guitar();
+/** Your line is an aux input (a line, an interface, a tab): routed as a mic is, straight in, but it takes the play grant. */
+let myAux = false;
+/** You hear your own input here (the sources' "Hear myself"). */
+let monitor = true;
+async function guitar(want?: Input, aux?: () => Promise<MediaStream>): Promise<void> {
+  if (myGuitar !== null && want && (want !== myInput || myAux !== !!aux)) await guitar();
   if (myGuitar !== null) {
     onBoard = false;
     guitars?.unplug(); myGuitar = null; live({ t: "guitar", track: null }); deskSync(); recorder.unplugged(0);
@@ -709,12 +722,12 @@ async function guitar(want?: Input): Promise<void> {
   // standing in the vocal booth it's the mic, anywhere else your guitar: the same line either way. Someone who may
   // speak but not play gets their mic wherever they stand
   const allow = may(player), seat = spotOf(jam, jam.me.seat), input = want ?? (allow.play ? inputAt(seat?.kind) : "mic");
-  if (input === "mic" ? !allow.speak : !allow.play) return void say({ ok: false, why: allow.play ? "The leader hasn't let you speak to the room" : "Listen only: the leader hasn't let you play or speak. H raises your hand" });
+  if (input === "mic" && !aux ? !allow.speak : !allow.play) return void say({ ok: false, why: allow.play ? "The leader hasn't let you speak to the room" : "Listen only: the leader hasn't let you play or speak. H raises your hand" });
   await startAudio();
   if (!guitars) return;
   let stream: MediaStream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: capture(input) });
+    stream = await (aux ? aux() : navigator.mediaDevices.getUserMedia({ audio: capture(input) }));
   } catch (e) {
     refused = (e as Error).name === "NotAllowedError" ? `Your browser refused the ${input === "mic" ? "mic" : "audio input"}. Allow the microphone for this site (by the address bar), then press again` : `No ${input}: ${(e as Error).message}`;
     return void say({ ok: false, why: refused });
@@ -723,7 +736,9 @@ async function guitar(want?: Input): Promise<void> {
   onBoard = want === "guitar";
   const track = inputTrack(input, project, seat && seat.kind !== "drums" ? trackFor(seat, project) : -1);
   myInput = input;
+  myAux = !!aux;
   await guitars.plugIn(stream);
+  guitars.level("me", monitor ? 1 : 0);
   myGuitar = track;
   deskSync();
   if (opusEncoder) opusOut = new OpusOut(opusEncoder, live, () => project.bpm, () => myGuitar);
@@ -735,6 +750,7 @@ async function guitar(want?: Input): Promise<void> {
     out.send({ t: "send", on: true, inLatency: (got.latency ?? 0) + out.ctx.baseLatency });
   }
   live(guitarLive());
+  if (aux) return void say({ ok: false, why: "Your aux input is in, straight to everyone" });
   if (input === "mic") return void say({ ok: false, why: "Your mic is in, straight to everyone. Headphones keep the band out of it. I pulls it out" });
   say({ ok: false, why: track >= 0 ? `Your guitar is in, through ${project.tracks[track].name}'s amp. I pulls it out` : "Your guitar is in, straight (no track has an amp). I pulls it out" });
 }
@@ -971,7 +987,7 @@ const marksOf = (who: string | undefined) => marks(lastGrants, status.floor?.sta
 /** A grant taken back stops what it let out: your mic or guitar comes out, your set comes off the PA. */
 function enforce() {
   const allow = may(player);
-  if (myGuitar !== null && !(myInput === "mic" ? allow.speak : allow.play)) void guitar();
+  if (myGuitar !== null && !(myInput === "mic" && !myAux ? allow.speak : allow.play)) void guitar();
   if (myPa && !allow.play) void playToRoom(null);
   lightDesk();
 }
@@ -1236,7 +1252,21 @@ function seatState(): SeatState {
   const sat = !!keysSpot && jam.me.seat === keysSpot.id, kind = sat ? voiceKind(project.tracks[trackFor(keysSpot, project)]?.params) : null;
   return { keys: sat ? (kind === "tine-ep" || kind === "fm-slab" ? "piano" : "synth") : null, input: myGuitar === null ? null : myInput, refused, board: myBoard, design: atDesign() };
 }
-const seatBar = mountSeatBar(document.body, seatState, { keys: switchKeys, plug: (input) => void guitar(input), board: setBoard });
+/** The pedal rack over the room. It plays through its own amp, so your guitar's chain here goes quiet for you until it closes. */
+let shutRack: (() => void) | null = null;
+function pedalRack() {
+  releaseAll();
+  document.exitPointerLock?.();
+  guitars?.level("me", 0);
+  shutRack = openRack({ source: myGuitar !== null && myInput === "guitar" ? "guitar" : undefined, onClose: () => { shutRack = null; guitars?.level("me", 1); } });
+}
+let studioDesigns: Design[] = [];
+const shelves = designList({
+  studio: () => (here ? studioDesigns : null),
+  send: (m) => net?.design(m),
+  mine: myDesigns(location.origin, token, localStorage),
+});
+const seatBar = mountSeatBar(document.body, seatState, { keys: switchKeys, plug: (input) => void guitar(input), board: setBoard, rack: pedalRack, designs: shelves });
 /** `: let go of the mouse for the symbols, and back again. */
 function freeMouse() {
   if (viewHeld) return lock();
@@ -1244,6 +1274,7 @@ function freeMouse() {
   document.exitPointerLock?.();
 }
 addCommands([
+  { group: "Studio", name: "studio_pedal_rack", title: "Pedal rack", description: "Open the pedal rack over the room: Q Amp's board as flat pedals with presets; the rack_* commands are in its window", execute: () => { pedalRack(); return "The pedal rack is open"; } },
   { group: "Studio", name: "studio_design_desk", title: "Design desk", description: "Open the Design desk's choice (event space, sound design, speaker stack); walks you up to it", execute: () => { freeMouse(); releaseAll(); stand(jam); jam.me.x = deskAt.x; jam.me.z = deskAt.z; seatBar.sync(true); seatBar.design(); return "The Design desk is open"; } },
 ]);
 
@@ -1319,20 +1350,60 @@ const show = here ? mountShow({
 if (show) { addCommands(show.commands); $("show-open").addEventListener("click", () => show.open()); }
 mountPalette({ button: true, placeholder: "Sit, stand, graphics…" });
 // Tab, seated: the track's lane over the room (lane.tsx), its edits over the sesh as the player's
+/** A source's lane opened without sitting at it (the source list, sources.ts). */
+let sourceSeat: Seat | null = null;
 lane = mountLane({
   project: () => project, edit: player.edit, may: () => may(player),
-  seat: () => { const s = spotOf(jam, jam.me.seat); return s && phase === "play" ? { label: s.label, drums: s.kind === "drums", track: trackFor(s, project) } : null; },
+  seat: () => { if (sourceSeat) return phase === "play" ? sourceSeat : null; const s = spotOf(jam, jam.me.seat); return s && phase === "play" ? { label: s.label, drums: s.kind === "drums", track: trackFor(s, project) } : null; },
   audition: (track) => { const midi = project.tracks[track]?.root ?? 60; noteOn("lane", { track, midi }, 0.8); setTimeout(() => noteOff("lane"), 220); },
-  onToggle: (open) => { if (open) document.exitPointerLock?.(); else if (phase === "play") lock(); },
+  onToggle: (open) => { if (open) document.exitPointerLock?.(); else { sourceSeat = null; if (phase === "play") lock(); } },
 });
 // the full desk over the room (desk-panel.ts): the button, Tab standing, or sitting at the control room's desk
 const desk = mountDesk({
   project: () => project, edit: player.edit, may: () => may(player), ready: () => phase === "play" && !!here,
-  players: () => heardPlayers().map((h) => ({ who: h.who, name: h.peer === 0 ? "You: guitar" : jam.others.get(h.peer)?.name || "Player" })),
+  // your own channel is there before you plug in: the vocal, guitar and aux sources are all it
+  players: () => [...heardPlayers().filter((h) => h.peer !== 0).map((h) => ({ who: h.who, name: jam.others.get(h.peer)?.name || "Player" })), ...(rights.me ? [{ who: rights.me, name: "You: mic, guitar, aux" }] : [])],
+  tags: () => {
+    const out: Record<string, string> = {};
+    for (const s of sources.state().list) for (const c of s.id === "console" ? [] : sourceChannelIds(s.id)) out[c] = out[c] ? `${out[c]}, ${s.name}` : s.name;
+    return out;
+  },
   atDesk: () => phase === "play" && spotOf(jam, jam.me.seat)?.kind === "desk",
   cabled: (aux) => (aux === 2 ? auxGear(gearRoom.patch).label : ""),
   onToggle: (open) => { if (open) { lane?.close(); document.exitPointerLock?.(); } else if (phase === "play") lock(); },
 });
+// every sound source and its 2D app (sources.ts): the list, the button by the thing, Cmd+K and WebMCP
+const sourceChannelIds = (id: SourceId) => sourceChannels(id, project, jam.def.spots, rights.me);
+const sources = mountSources({
+  project: () => project, spots: () => jam.def.spots, me: () => rights.me, ready: () => phase === "play" && !!here, desk,
+  here: () => ({ seat: jam.me.seat, near: jam.me.seat ? null : nearSpot(jam)?.id ?? null }),
+  openLane: (seat) => { sourceSeat = seat; lane?.refresh(); const open = !!lane?.open(); if (!open) sourceSeat = null; return open; },
+  closeLane: () => lane?.close(),
+  rack: { open: pedalRack, close: () => shutRack?.(), isOpen: () => !!shutRack },
+  laneSource: () => (lane?.isOpen() ? SOURCES.find((x) => x.name === sourceSeat?.label)?.id ?? sourceAt(spotOf(jam, jam.me.seat)?.kind)?.id ?? null : null),
+  busy: () => !!lane?.isOpen() || desk.isOpen() || !!decks?.isOpen() || help.isOpen() || !!settings?.isOpen() || seatBar.isOpen(),
+  input: {
+    on: () => (myGuitar === null ? null : myAux ? "aux" : myInput === "mic" ? "vocal" : "guitar"),
+    plug: (id, from) => {
+      if (id !== "aux") return guitar(id === "vocal" ? "mic" : "guitar");
+      return guitar("mic", async () => {
+        const raw = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+        if (from !== "tab") return navigator.mediaDevices.getUserMedia({ audio: from ? { ...raw, deviceId: { exact: from } } : raw });
+        // a tab's sound only comes with its picture: the picture is dropped at once
+        const shared = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: raw });
+        for (const t of shared.getVideoTracks()) t.stop();
+        if (!shared.getAudioTracks().length) throw new Error("that tab shared no sound (tick Share tab audio)");
+        return new MediaStream(shared.getAudioTracks());
+      });
+    },
+    level: () => guitarLevel("me") ?? 0,
+    monitor: (on) => { if (on !== undefined) { monitor = on; guitars?.level("me", on ? 1 : 0); } return monitor; },
+  },
+  voicing: (track) => far.voicing(track).map((v) => jam.others.get(v.peer)?.name || "someone"),
+  daw: () => (here ? `/?room=${encodeURIComponent(here.room)}` : "/"),
+  onToggle: (open) => { if (open) { releaseAll(); document.exitPointerLock?.(); } else if (phase === "play") lock(); },
+});
+addCommands(sources.commands);
 // the DJ decks (src/dj/): two decks and a mixer for music you load yourself, over the room. Its button, or J standing;
 // made the first time, on the room's own audio, so what you play comes out with everything else here
 let decks: DecksPanel | null = null;
@@ -1469,6 +1540,7 @@ if (here) net = connect({
     deskSync();
   },
   onLanterns: (m) => lit.heard(m),
+  onDesign(m) { studioDesigns = heardDesigns(studioDesigns, m); shelves.draw(); },
   onRtc: (m) => void (m.line === "pa-out" || m.line === "pa-in" ? pa?.signal(m) : guitars?.signal(m)),
   onClock(m) { const r = band.onClock(m); if (r) net?.clock(r); },
   onSnapshot(p) {
@@ -1509,7 +1581,7 @@ const lock = () => { viewHeld = false; void Promise.resolve(canvas.requestPointe
 let viewHeld = false;
 function holdView(on = !viewHeld) {
   const k = spotOf(jam, jam.me.seat)?.kind;
-  if (!on || (k !== "keys" && k !== "bass")) return lock();
+  if (!on || (k !== "keys" && k !== "bass" && k !== "piano")) return lock();
   viewHeld = true;
   document.exitPointerLock?.();
   flash = { text: "View held: drag the wheels with the mouse. Q or a click on the room looks about again", until: performance.now() + 2600 };
@@ -1547,6 +1619,7 @@ function tapRoom(x: number, y: number) {
   if (phase !== "play") return;
   if (lane?.isOpen()) return lane.close();
   if (desk.isOpen()) return desk.close();
+  if (sources.isOpen()) return sources.close();
   if (touchDecks({ clientX: x, clientY: y })) return;
   if (jam.me.seat) return; // seated, Stand gets you up
   if (atWall.wants(jam)) return void say(atWall.click(jam));
@@ -1616,9 +1689,13 @@ function keyDown(code: string, shift = false) {
   if (code === "KeyK" && !jam.me.seat) return openModules(!!$("modules").hidden);
   if (code === "KeyL" && !jam.me.seat) return classCard.toggle();
   if (code === "KeyB") { const p = facing(jam); if (p === null) return void say({ ok: false, why: "Look at someone to mute them" }); mutePerson(p); flash = { text: `${jam.others.get(p)?.name || "Someone"} ${mutes.peers.has(p) ? "muted, for you" : "unmuted"}`, until: performance.now() + 1800 }; return; }
+  if (code === "KeyO" && !jam.me.seat) return void say(sources.openNear());
   if (code === "Tab") {
+    if (sources.isOpen()) return sources.close();
     if (desk.isOpen()) return desk.close();
     if (lane?.isOpen()) return lane.close();
+    const at = sourceAt(spotOf(jam, jam.me.seat)?.kind);
+    if (at) return void say(sources.open(at.id, jam.me.seat));
     if (jam.me.seat && lane?.open()) return;
     return desk.open();
   }
@@ -1650,6 +1727,8 @@ function keyDown(code: string, shift = false) {
 }
 document.addEventListener("keydown", (e) => {
   if (decks?.isOpen()) return; // the decks have the keys (src/dj/panel.ts)
+  // a source's panel or the list has the keys too: Tab closes it, and the rest are its own (a slider, a select)
+  if (sources.isOpen() && e.code !== "Tab") return;
   if (e.code === "Space" || e.code === "Tab") e.preventDefault();
   keys.add(e.code);
   if (!e.repeat) keyDown(e.code, e.shiftKey);
@@ -1669,7 +1748,7 @@ function openModules(open: boolean) {
 }
 $("modules-close").addEventListener("click", () => openModules(false));
 /** Something over the room has the mouse: a panel, the decks, the help card, the module list. */
-const panelOpen = () => viewHeld || !!settings?.isOpen() || character.isOpen() || !$("modules").hidden || !!lane?.isOpen() || help.isOpen() || desk.isOpen() || !!decks?.isOpen() || !!social?.isOpen();
+const panelOpen = () => viewHeld || !!settings?.isOpen() || character.isOpen() || !$("modules").hidden || !!lane?.isOpen() || help.isOpen() || desk.isOpen() || !!decks?.isOpen() || !!social?.isOpen() || sources.isOpen();
 /** Esc in the menu takes you back into the room; out of it, Esc steps back out of whatever is over the room, one at a time. */
 document.addEventListener("keydown", (e) => {
   if (e.code !== "Escape" || e.repeat) return;
@@ -1681,6 +1760,7 @@ document.addEventListener("keydown", (e) => {
   if (phase === "menu" && here && !$("door-room").hidden) return play();
   if (phase !== "play") return;
   if (social?.isOpen()) return void social.open(false);
+  if (sources.isOpen()) return sources.close();
   if (lane?.isOpen()) return lane.close();
   if (desk.isOpen()) return desk.close();
   if (seatBar.isOpen()) return seatBar.close();
@@ -2204,6 +2284,8 @@ const harness = {
   help: (open?: boolean) => { if (open !== undefined) (open ? help.open() : help.close()); return help.state(); },
   /** The lane (Tab, seated): open or closed (left out: as it is), on a tab; then its state. */
   lane: (open?: boolean, tab?: Tab) => { if (tab && TABS.includes(tab)) lane?.setTab(tab); if (open !== undefined) (open ? lane?.open() : lane?.close()); return lane?.state() ?? null; },
+  /** Every sound source (sources.ts): with an id, open its app; `close` shuts what is up. Then the list (id, name, app, inRoom, channels, mute, solo), whether it's up and the open one. */
+  sources: (id?: SourceId | "close") => { const a = id === "close" ? (sources.close(), lane?.close(), desk.close(), { ok: true }) : id ? sources.open(id) : { ok: true }; return { ...a, ...sources.state() }; },
   /** The mixer (Tab standing, its button, or sitting at the desk): open or closed (left out: as it is), then its state (open, readOnly, refused, desk: channels and returns). */
   desk: (open?: boolean) => { if (open !== undefined) (open ? desk.open() : desk.close()); return desk.state(); },
   /** A mixer channel's controls, an aux send (0 to 1), or a return's fader; then whether the sesh took it. */

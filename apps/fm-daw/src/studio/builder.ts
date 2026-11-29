@@ -22,7 +22,7 @@ export const SEAT_ROOM = 0.8;
 export const WALL_ROOM = 0.3;
 
 const SIDES = ["front", "back", "left", "right"] as const;
-const KINDS = ["keys", "drums", "bass", "desk", "booth", "couch", "dj"] as const satisfies readonly SpotKind[];
+const KINDS = ["keys", "drums", "bass", "desk", "booth", "couch", "dj", "piano", "guitar", "aux", "rack"] as const satisfies readonly SpotKind[];
 const ID = str(32, { re: /^[a-z0-9][a-z0-9-]*$/ });
 const MAT = oneOf(MATERIAL_IDS);
 const XZ = (v: unknown): [number, number] => { const [x, z] = arr(num(-100, 100), 2, { min: 2 })(v); return [x, z]; };
@@ -268,6 +268,10 @@ const THINGS: Record<SpotKind, Pick<Spot, "label" | "thing" | "track">> = {
   couch: { label: "the couch", thing: { w: 2, d: 0.8, h: 0.45, ahead: -0.15, color: "#6b4a2c" } },
   // Load In's booth table (95 cm, 1.8 by 0.75 m): two media decks either side of a four-channel mixer
   dj: { label: "the decks", thing: { w: 1.8, d: 0.75, h: 0.95, ahead: 0.55, color: "#141518" } },
+  piano: { label: "the piano", thing: { w: 1.4, d: 0.45, h: 0.82, ahead: 0.48, color: "#16191c" }, track: "piano" },
+  guitar: { label: "the guitar rig", thing: { w: 1.3, d: 0.6, h: 1.05, ahead: 0.8, color: "#141414" } },
+  aux: { label: "the aux input", thing: { w: 0.5, d: 0.4, h: 0.75, ahead: 0.55, color: "#2a2d32" } },
+  rack: { label: "the plugin rack", thing: { w: 0.65, d: 0.65, h: 0.7, ahead: 0.65, color: "#1c1d20" } },
 };
 export function newSpot(id: string, kind: SpotKind, at: [number, number]): Spot {
   const t = THINGS[kind];
