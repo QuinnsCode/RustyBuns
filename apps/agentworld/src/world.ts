@@ -31,15 +31,18 @@ export const WORLD_CSP = [
 /** What a world's frame says to the page, under this key: it started, it loaded, or something went wrong. */
 export const SAID_KEY = "agentworld_world";
 
-// Runs first in the frame. Errors with the file they came from (each inlined file carries a sourceURL), loads the
-// frame wouldn't make, and console.error, each cut to a line.
+// Runs first in the frame. Errors with the file they came from (each file carries a sourceURL, which a module's
+// syntax error only has inside its data: URL), loads the frame wouldn't make, and console.error, each cut to a line.
 const REPORTER = `(() => {
   const say = (kind, text) => { try { parent.postMessage({ ${SAID_KEY}: true, kind, text: String(text).slice(0, 400) }, "*"); } catch {} };
   say("start", "");
   addEventListener("load", () => say("loaded", ""));
   addEventListener("error", (e) => {
     if (e.target && e.target !== window) return say("error", "couldn't load " + (e.target.src || e.target.href || e.target.tagName));
-    const at = e.filename ? " (" + e.filename.split("/").pop() + ":" + e.lineno + ")" : "";
+    let f = e.filename;
+    if (f && f.startsWith("data:")) f = decodeURIComponent(f).split("//# sourceURL=").pop();
+    if (f && f.includes("://")) f = f.split("/").pop();
+    const at = f ? " (" + f + ":" + e.lineno + ")" : "";
     say("error", (e.message || "error") + at);
   }, true);
   addEventListener("unhandledrejection", (e) => say("error", "unhandled: " + ((e.reason && e.reason.message) || e.reason)));
@@ -68,15 +71,18 @@ const bareImports = (files: Page["files"], from: string, text: string) =>
     return p ? `${lead}${q}@world/${p}${q}` : m;
   });
 
-/** The document the frame opens: index.html, its own scripts and styles put inline, sealed and reporting. */
+/** A script as a `data:` URL named `path`: a document of its own, so an error's line is the file's line. */
+const dataScript = (text: string, path: string) => `data:text/javascript;charset=utf-8,${encodeURIComponent(`${text}\n//# sourceURL=${path}`)}`;
+
+/** The document the frame opens: index.html with its own scripts and styles carried in it, sealed and reporting. */
 export function worldDoc(page: Page): string {
   const files = page.files;
   const index = files["index.html"];
   if (index === undefined) return `<!doctype html><meta charset="utf-8"><body style="margin:0;background:#05060f;color:#9aa0c4;font:14px ui-monospace,monospace;display:grid;place-items:center;height:100vh">No index.html yet: ask your AI to write one.`;
   const scripts = Object.keys(files).filter((p) => /\.m?js$/.test(p));
-  const imports: Record<string, string> = Object.fromEntries(scripts.map((p) => [`@world/${p}`, `data:text/javascript;charset=utf-8,${encodeURIComponent(`${bareImports(files, p, files[p]!)}\n//# sourceURL=${p}`)}`]));
+  const imports: Record<string, string> = Object.fromEntries(scripts.map((p) => [`@world/${p}`, dataScript(bareImports(files, p, files[p]!), p)]));
   // The kit's bare name has no extension, so no file of the world's (its own kit.js is `@world/kit.js`) can take it.
-  imports["@world/kit"] = `data:text/javascript;charset=utf-8,${encodeURIComponent(`${KIT}\n//# sourceURL=@world/kit`)}`;
+  imports["@world/kit"] = dataScript(KIT, "@world/kit");
   let html = index
     .replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi, (m, attrs: string, body: string) => {
       const src = attr(attrs, "src");
@@ -89,8 +95,11 @@ export function worldDoc(page: Page): string {
       const p = src === null ? null : own(files, "", src);
       if (p === null) return type === "module" && body.trim() ? m.replace(body, safeIn(bareImports(files, "index.html", body), "script")) : m;
       const rest = attrs.replace(/\bsrc\s*=\s*(["']).*?\1/i, "");
-      const text = type === "module" ? bareImports(files, p, files[p]!) : files[p]!;
-      return `<script${rest}>${safeIn(text, "script")}\n//# sourceURL=${p}</script>`;
+      // A module imports its entry in the map, so a file that's also imported by another runs once, as on a server.
+      if (type === "module" && `@world/${p}` in imports) return `<script${rest}>import ${safeIn(JSON.stringify(`@world/${p}`), "script")}</script>`;
+      if (type === null || /^(|(text|application)\/javascript)$/i.test(type)) return `<script${rest} src="${dataScript(files[p]!, p)}"></script>`;
+      // Any other type (a shader, a template) is text the world reads off the tag: it stays inline.
+      return `<script${rest}>${safeIn(files[p]!, "script")}</script>`;
     })
     .replace(/<link\b[^>]*>/gi, (m) => {
       const href = attr(m, "href");
