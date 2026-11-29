@@ -24,7 +24,7 @@ export interface Strum { guitar: THREE.Object3D; fret: number; pick: number }
 
 /** The guitar model's neck (@rustybuns/models/gear `guitar`, metres in its frame): the nut's height, the scale length
  *  (nut to bridge), the neck's middle off the body's face, and where the pick crosses the strings. */
-export const NECK = { nut: 0.895, scale: 0.64, z: 0.004, pickY: 0.3, face: 0.03 };
+export const NECK = { nut: 0.795, scale: 0.655, z: 0.004, pickY: 0.21, face: 0.03 };
 /** How far the fist round the neck reaches past the grip toward the headstock with its index (metres, before the build's scale). */
 const INDEX_SPAN = 0.026;
 /** How far up the neck (its frame's y) a finger frets `fret`: just behind the fret wire, as a player presses. */

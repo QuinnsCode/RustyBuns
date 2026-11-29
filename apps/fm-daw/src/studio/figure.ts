@@ -239,8 +239,8 @@ export function figure(a: Avatar, name: string | null, far = false): Figure {
     g.visible = true;
     g.quaternion.setFromRotationMatrix(along);
     bn.hips.getWorldPosition(hipAt); group.worldToLocal(hipAt);
-    // the body's middle (0.25 up it) in front of the belly, a touch to the figure's right
-    g.position.set(0.05, hipAt.y + 0.06, hipAt.z - 0.17).sub(a1.set(0.02, 0.25, 0).applyMatrix4(along));
+    // the body's middle (0.19 up it) in front of the belly, a touch to the figure's right
+    g.position.set(0.05, hipAt.y + 0.06, hipAt.z - 0.17).sub(a1.set(0.02, 0.19, 0).applyMatrix4(along));
     const dt = lastStrum < 0 ? 0 : clamp(t - lastStrum, 0, 0.25);
     lastStrum = t;
     if (level > HEARD) phase += dt * Math.PI * 2 * STRUMS;

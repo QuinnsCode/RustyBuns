@@ -980,70 +980,72 @@ function pill([ax, ay]: [number, number], [bx, by]: [number, number], r: number)
 }
 
 /** An electric guitar standing on its end: a single-cutaway slab body, a bolt-on maple neck with 21 frets and six
- * tuners in a line, two single-coil pickups, a bridge with six saddles, and a control plate (a switch, two knobs). The
+ * tuners three to a side of a flared head with a dipped crest, two single-coil pickups, a bridge with three barrel saddles, and a control plate (a switch, two knobs). The
  * front faces +z, the bass strings at -x. It marks `body`, `neck`, `pickup-neck`, `pickup-bridge`, `string-1..6` (at
  * the saddles) and `tuner-1..6` (their posts); the neck is where fm-daw's fingers.ts `NECK` has it. */
 function guitar(): Build {
   const b: Build = { pieces: [], marks: [] }, mid = GEAR_SIZES.guitar[2] / 2;
-  const back = -0.019, face = 0.016, board = 0.0185, nut = 0.895, scale = 0.64, saddle = nut - scale;
+  const back = -0.019, face = 0.016, board = 0.0185, nut = 0.795, scale = 0.655, saddle = nut - scale;
   const add = (...p: Piece[]) => b.pieces.push(...p);
-  const screws = (at: [number, number][], z: number, out: 1 | -1 = 1) => at.forEach(([x, y]) => add(disc("chrome", 0.0026, 0.0014, "z", [x, y, z + out * 0.0007], 5)));
+  const screws = (at: [number, number][], z: number, out: 1 | -1 = 1) => at.forEach(([x, y]) => add(disc("chrome", 0.0026, 0.0014, "z", [x, y, z + out * 0.0007], 4)));
 
   // the body: a flat slab with its edges rounded over, a strap button at each end
   const body = traced([[0, 0.006],
-    [0.09, 0.006, 0.165, 0.045, 0.165, 0.115], [0.165, 0.185, 0.12, 0.205, 0.118, 0.255], [0.116, 0.295, 0.14, 0.31, 0.138, 0.355],
-    [0.137, 0.395, 0.128, 0.427, 0.106, 0.427], [0.086, 0.427, 0.094, 0.39, 0.072, 0.377], [0.055, 0.367, 0.029, 0.372, 0.029, 0.398],
-    [0.029, 0.44], [-0.045, 0.455], [-0.09, 0.47, -0.137, 0.45, -0.137, 0.39], [-0.137, 0.34, -0.114, 0.305, -0.115, 0.26],
-    [-0.116, 0.21, -0.165, 0.185, -0.165, 0.115], [-0.165, 0.045, -0.09, 0.006, 0, 0.006]]);
-  add(cut("lacquer", body, back, face, 0.006, 9, 2));
-  add(disc("chrome", 0.006, 0.007, "y", [0, 0.0035, -0.001], 10), disc("chrome", 0.006, 0.008, "y", [-0.096, 0.461, -0.001], 10));
+    [0.09, 0.006, 0.162, 0.03, 0.162, 0.112], [0.162, 0.172, 0.12, 0.193, 0.119, 0.238], [0.118, 0.275, 0.14, 0.29, 0.14, 0.318],
+    [0.14, 0.343, 0.128, 0.355, 0.112, 0.353], [0.095, 0.35, 0.098, 0.324, 0.078, 0.31], [0.062, 0.3, 0.03, 0.303, 0.03, 0.33],
+    [0.03, 0.392], [-0.03, 0.408], [-0.09, 0.416, -0.137, 0.406, -0.14, 0.362], [-0.143, 0.31, -0.118, 0.283, -0.118, 0.238],
+    [-0.119, 0.193, -0.162, 0.172, -0.162, 0.112], [-0.162, 0.03, -0.09, 0.006, 0, 0.006]]);
+  add(cut("lacquer", body, back, face, 0.006, 8, 2));
+  add(disc("chrome", 0.006, 0.007, "y", [0, 0.0035, -0.001], 10), disc("chrome", 0.006, 0.008, "y", [-0.088, 0.41, -0.001], 10));
 
-  // the pickguard, from under the neck down to the bridge
-  add(cut("guard", traced([[-0.034, 0.445],
-    [-0.08, 0.457, -0.11, 0.44, -0.107, 0.395], [-0.104, 0.355, -0.07, 0.345, -0.062, 0.3], [0.05, 0.3],
-    [0.08, 0.305, 0.112, 0.312, 0.114, 0.342], [0.114, 0.362, 0.085, 0.362, 0.065, 0.36], [0.045, 0.358, 0.031, 0.365, 0.031, 0.39],
-    [0.031, 0.44]]), face, face + 0.0018, 0, 7));
-  screws([[-0.092, 0.428], [-0.088, 0.372], [-0.056, 0.312], [0.098, 0.336], [0.05, 0.35], [-0.045, 0.438]], face + 0.0018);
+  // the pickguard, from under the neck down to the bridge, its wing out under the cutaway
+  add(cut("guard", traced([[-0.032, 0.398],
+    [-0.08, 0.405, -0.118, 0.396, -0.118, 0.362], [-0.118, 0.33, -0.096, 0.318, -0.09, 0.285], [-0.083, 0.248, -0.066, 0.212, -0.047, 0.19],
+    [0.047, 0.19], [0.048, 0.222, 0.058, 0.25, 0.086, 0.262], [0.112, 0.274, 0.12, 0.292, 0.108, 0.299], [0.097, 0.307, 0.077, 0.29, 0.056, 0.29],
+    [0.04, 0.291, 0.031, 0.3, 0.031, 0.32], [0.031, 0.39]]), face, face + 0.0018, 0, 6));
+  screws([[-0.1, 0.384], [-0.088, 0.322], [-0.058, 0.222], [0.098, 0.288], [0.046, 0.274], [-0.045, 0.39]], face + 0.0018);
 
   // the neck: rounded behind, flat on the face, widening to the body; its heel and the plate that bolts it on behind
-  add(loft("neck", [R(0.435, 0.028, 0.01225, { cz: board - 0.01225 }), R(nut, 0.0215, 0.01225, { cz: board - 0.01225 })], { seg: 16, p: 4, smooth: false }));
-  add(cut("neck", rounded2(0, 0.404, 0.06, 0.078, 0.022), back - 0.0012, back + 0.001));
-  add(cut("chrome", rounded2(0, 0.404, 0.048, 0.062, 0.007), back - 0.003, back - 0.001, 0.0006));
-  screws([[-0.016, 0.381], [0.016, 0.381], [-0.016, 0.427], [0.016, 0.427]], back - 0.003, -1);
+  add(loft("neck", [R(0.325, 0.028, 0.01225, { cz: board - 0.01225 }), R(nut, 0.0215, 0.01225, { cz: board - 0.01225 })], { seg: 16, p: 4, smooth: false }));
+  add(cut("neck", rounded2(0, 0.358, 0.06, 0.076, 0.022), back - 0.0012, back + 0.001));
+  add(cut("chrome", rounded2(0, 0.358, 0.048, 0.062, 0.007), back - 0.003, back - 0.001, 0.0006));
+  screws([[-0.016, 0.335], [0.016, 0.335], [-0.016, 0.381], [0.016, 0.381]], back - 0.003, -1);
 
   // frets by the scale's own spacing, the dots between them
-  const fretAt = (n: number) => nut - scale * (1 - 2 ** (-n / 12)), wide = (y: number) => 0.056 - ((y - 0.435) / (nut - 0.435)) * 0.013;
+  const fretAt = (n: number) => nut - scale * (1 - 2 ** (-n / 12)), wide = (y: number) => 0.056 - ((y - 0.325) / (nut - 0.325)) * 0.013;
   for (let n = 1; n <= 21; n++) add(box("chrome", [wide(fretAt(n)) - 0.003, 0.0022, 0.0013], [0, fretAt(n), board + 0.0005]));
   for (const n of [3, 5, 7, 9, 12, 15, 17, 19]) for (const x of n === 12 ? [-0.012, 0.012] : [0]) add(disc("knob", 0.0033, 0.0006, "z", [x, (fretAt(n - 1) + fretAt(n)) / 2, board], 8));
   add(box("badge", [0.044, 0.005, 0.0065], [0, nut + 0.0025, 0.018]));
 
-  // the headstock, its six tuners in a line down the bass side
-  add(cut("neck", traced([[-0.0215, nut - 0.004], [0.0215, nut - 0.004],
-    [0.022, 0.924, 0.009, 0.93, 0.01, 0.945], [0.011, 0.972, 0.032, 0.965, 0.032, 0.985], [0.032, 0.996, 0.022, 1, 0.01, 1],
-    [-0.008, 1, -0.028, 0.999, -0.028, 0.978], [-0.028, 0.915], [-0.028, 0.906, -0.0215, 0.908, -0.0215, 0.898]]), -0.003, 0.0165, 0.002, 6));
-  const post = (i: number): [number, number] => [-0.0155 + i * 0.0022, 0.912 + i * 0.0153];
+  // the headstock: flared, its crest dipped between two shoulders, a black face; three tuners down each side
+  const head = traced([[-0.0215, nut - 0.004], [0.0215, nut - 0.004],
+    [0.023, 0.81, 0.03, 0.815, 0.031, 0.832], [0.043, 0.975], [0.044, 0.99, 0.039, 0.999, 0.029, 1], [0.018, 0.999, 0.007, 0.994, 0, 0.985],
+    [-0.007, 0.994, -0.018, 0.999, -0.029, 1], [-0.039, 0.999, -0.044, 0.99, -0.043, 0.975], [-0.031, 0.832], [-0.03, 0.815, -0.023, 0.81, -0.0215, nut - 0.002]]);
+  add(cut("neck", head, -0.003, 0.0158, 0.002, 6), cut("knob", head, 0.0158, 0.0168, 0, 6));
+  // strings 1 to 3 go up the bass side, 4 to 6 come down the treble side
+  const post = (i: number): [number, number] => { const k = i < 3 ? i : 5 - i; return [(i < 3 ? -1 : 1) * (0.019 + k * 0.0035), 0.852 + k * 0.047]; };
   for (let i = 0; i < 6; i++) {
-    const [x, y] = post(i);
-    add(disc("chrome", 0.0048, 0.0018, "z", [x, y, 0.0138], 8), disc("chrome", 0.0022, 0.009, "z", [x, y, 0.0175], 6));
-    add(disc("chrome", 0.0062, 0.005, "z", [x, y, -0.0042], 6), rod("chrome", [-0.027, y, -0.003], [-0.04, y, -0.003], 0.0017, 5));
-    add(box("chrome", [0.008, 0.0125, 0.0055], [-0.0435, y, -0.003], { bevel: 0.0024 }));
-    mark(b, `tuner-${i + 1}`, [x, y, 0.022], [0, 0, 1]);
+    const [x, y] = post(i), side = Math.sign(x), edge = 0.031 + (y - 0.832) * 0.084;
+    add(disc("chrome", 0.0052, 0.0018, "z", [x, y, 0.0176], 8), disc("chrome", 0.0022, 0.007, "z", [x, y, 0.0198], 6));
+    add(disc("chrome", 0.0075, 0.006, "z", [x, y, -0.0048], 7), rod("chrome", [side * (edge - 0.002), y, -0.003], [side * (edge + 0.01), y, -0.003], 0.0019, 5));
+    add(loft("chrome", [R(-0.0085, 0.003, 0.0018), R(-0.0048, 0.0062, 0.003), R(0.0048, 0.0062, 0.003), R(0.0085, 0.003, 0.0018)], { seg: 8, m: new THREE.Matrix4().makeTranslation(side * (edge + 0.0145), y, -0.003) }));
+    mark(b, `tuner-${i + 1}`, [x, y, 0.023], [0, 0, 1]);
   }
 
-  // the bridge plate with its side lips, six saddles, and the slanted pickup set in it
-  add(cut("chrome", traced([[-0.043, 0.224], [0.043, 0.224], [0.043, 0.31], [0.039, 0.315], [-0.039, 0.315], [-0.043, 0.31]]), face + 0.0012, face + 0.0028, 0.0005));
-  for (const x of [-0.0415, 0.0415]) add(box("chrome", [0.003, 0.046, 0.006], [x, 0.248, face + 0.0045], { bevel: 0.001 }));
-  screws([[-0.034, 0.23], [-0.012, 0.228], [0.012, 0.228], [0.034, 0.23]], face + 0.0028);
+  // the bridge plate with its side lips, three barrel saddles, and the slanted pickup set in it
+  add(cut("chrome", traced([[-0.043, 0.108], [0.043, 0.108], [0.043, 0.197], [0.039, 0.202], [-0.039, 0.202], [-0.043, 0.197]]), face + 0.0012, face + 0.0028, 0.0005));
+  for (const x of [-0.0415, 0.0415]) add(box("chrome", [0.003, 0.05, 0.007], [x, 0.133, face + 0.0048], { bevel: 0.001 }));
+  screws([[-0.034, 0.195], [0.034, 0.195]], face + 0.0028);
   const stringX = (i: number, half: number) => -half + (i * half * 2) / 5;
-  for (let i = 0; i < 6; i++) add(box("chrome", [0.0092, 0.011, 0.004], [stringX(i, 0.0265), saddle - 0.002, face + 0.0045], { bevel: 0.0014 }));
+  for (const x of [-0.0212, 0, 0.0212]) add(disc("chrome", 0.0042, 0.019, "x", [x, saddle, face + 0.0030], 10));
 
   // the pickups: a chrome-covered one by the neck, a black one with its pole pieces slanted at the bridge
-  add(cut("chrome", pill([-0.028, 0.405], [0.028, 0.405], 0.0095), face, face + 0.0058, 0.002));
-  add(cut("knob", pill([-0.031, 0.296], [0.031, 0.284], 0.0095), face, face + 0.0055, 0.0012));
-  for (let i = 0; i < 6; i++) { const x = stringX(i, 0.025); add(disc("chrome", 0.0025, 0.0008, "z", [x, 0.29 - x * (0.012 / 0.062), face + 0.0058], 8)); }
+  add(cut("chrome", pill([-0.027, 0.297], [0.027, 0.297], 0.0095), face, face + 0.0058, 0.002));
+  add(cut("knob", pill([-0.031, 0.178], [0.031, 0.166], 0.0095), face, face + 0.0055, 0.0012));
+  for (let i = 0; i < 6; i++) { const x = stringX(i, 0.025); add(disc("chrome", 0.0025, 0.0008, "z", [x, 0.172 - x * (0.012 / 0.062), face + 0.0058], 8)); }
 
   // the control plate down the treble side: the switch, then two knurled knobs
-  const from: [number, number] = [0.074, 0.232], to: [number, number] = [0.106, 0.112];
+  const from: [number, number] = [0.07, 0.212], to: [number, number] = [0.103, 0.108];
   const on = (t: number): [number, number] => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
   add(cut("chrome", pill(from, to, 0.017), face, face + 0.0022, 0.0006));
   screws([on(-0.08), on(1.08)], face + 0.0022);
@@ -1056,19 +1058,19 @@ function guitar(): Build {
 
   // six strings, heavy at -x: from the plate over the saddles and the nut to their posts
   for (let i = 0; i < 6; i++) {
-    const r = 0.00075 - i * 0.00008, over: THREE.Vector3Tuple = [stringX(i, 0.0265), saddle, 0.0232], [px, py] = post(i);
+    const r = 0.00075 - i * 0.00008, over: THREE.Vector3Tuple = [stringX(i, 0.0265), saddle, 0.0234], [px, py] = post(i);
     const at: THREE.Vector3Tuple = [stringX(i, 0.0178), nut + 0.002, 0.0218];
-    add(rod("metal", [over[0], 0.232, face + 0.003], over, r, 4), rod("metal", over, at, r, 4), rod("metal", at, [px, py, 0.02], r, 4));
+    add(rod("metal", [over[0], 0.117, face + 0.003], over, r, 4), rod("metal", over, at, r, 4), rod("metal", at, [px, py, 0.022], r, 4));
     mark(b, `string-${i + 1}`, over, [0, 0, 1]);
   }
 
   // the output jack in its cup, where it has always been
   add(disc("chrome", 0.0135, 0.004, "z", [0.11, 0.07, face + 0.0015], 12));
   jacks(b, ["line-out"], "front", [0.11, 0.07, mid * 0.8], [0, 0, 0], 0.009);
-  mark(b, "body", [0, 0.18, face], [0, 0, 1]);
-  mark(b, "neck", [0, 0.665, board], [0, 0, 1]);
-  mark(b, "pickup-neck", [0, 0.405, face + 0.006], [0, 0, 1]);
-  mark(b, "pickup-bridge", [0, 0.29, face + 0.006], [0, 0, 1]);
+  mark(b, "body", [0, 0.07, face], [0, 0, 1]);
+  mark(b, "neck", [0, 0.56, board], [0, 0, 1]);
+  mark(b, "pickup-neck", [0, 0.297, face + 0.006], [0, 0, 1]);
+  mark(b, "pickup-bridge", [0, 0.172, face + 0.006], [0, 0, 1]);
   mark(b, "grab", [0, 0.68, 0.02], [0, 0, 1]);
   return b;
 }
