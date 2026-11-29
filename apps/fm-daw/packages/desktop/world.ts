@@ -303,7 +303,7 @@ export default class World {
     // the boards first, so the patch's bench boxes are pedals by the time it comes
     for (const board of this.boards) this.sockets.send(server, { t: "studio-board", board } satisfies StudioServer);
     if (this.studioUsed()) this.sockets.send(server, this.studioAll(server));
-    this.sockets.send(server, { t: "designs", designs: this.designs } satisfies DesignServer);
+    if (this.designs.length) this.sockets.send(server, { t: "designs", designs: this.designs } satisfies DesignServer);
     if (Object.keys(this.lanterns.moved).length) this.sockets.send(server, this.lanternsMsg(server));
     this.broadcastPeers();
     return response;

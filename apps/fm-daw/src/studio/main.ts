@@ -1552,6 +1552,8 @@ if (here) net = connect({
   onLive,
   onGone,
   onStatus(s) {
+    // a new socket: the studio's designs come again if it has any
+    if (s.state === "connecting" && studioDesigns.length) { studioDesigns = []; shelves.draw(); }
     // someone new came in: say who you are again, so they see you before you next move
     if (s.state === "online" && s.peers > status.peers) wear();
     // online again: ask for the sesh's gear, and which hand at the wall is yours
