@@ -133,7 +133,7 @@ export function mountSources(host: SourceHost) {
     return el("label", { class: "sa-knob" }, el("span", {}, label), input, out);
   }
 
-  /** The guitar's app. #6663: when the 2D pedalboard rack lands, call its `openRack()` here instead of framing Q Amp. */
+  /** The guitar's app. #6663: once the 2D pedalboard rack is on main, `openRack()` from "../rack/open.ts" (its own full-screen window) replaces this Q Amp frame. */
   const guitarApp = () => el("iframe", { class: "sa-frame", src: "/amp.html", title: "Q Amp", allow: "microphone; autoplay" });
 
   function mount(s: Source) {
