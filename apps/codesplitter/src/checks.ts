@@ -257,6 +257,8 @@ export async function updateRun(env: Env, run: CheckRun, u: { status?: Status; l
     else if (run.runner !== "github") await postStatus(env, after).catch(() => null);
     // A merge-train car that went red splits to find whose it is (train.ts, #3323).
     if (status === "failed" && run.ref.startsWith("train:")) await (await import("./train.ts")).carFinished(env, after).catch(() => null);
+    // A push-out mirror waits on main's checks here before it sends main up: one finished, so it looks again now.
+    if (DONE.has(status) && run.ref === "main" && run.runner !== "github") await (await import("./mirror.ts")).kickMirror(env, run.owner, run.repo).catch(() => null);
   }
   return after;
 }
