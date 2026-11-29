@@ -358,7 +358,7 @@ h2 { font: 600 1.2rem/1.1 var(--silk); margin: 0; }
 .person-name { display: inline-flex; align-items: center; gap: 4px; flex: 1 1 8em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .person-cans, .person-ask { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .person-ask button { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-.person-cans .ms { width: auto; padding: 0 6px; display: inline-flex; align-items: center; }
+.person-cans .ms { width: auto; min-width: 28px; min-height: 28px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; }
 .person-tracks { display: flex; flex-wrap: wrap; gap: 2px; flex-basis: 100%; }
 .person-tracks .ms { width: auto; min-width: 1.6em; padding: 0 4px; font-size: .75rem; }
 

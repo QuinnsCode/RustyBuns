@@ -125,3 +125,35 @@ test("make and change an event, picture it, take 600 RSVPs, then remove, block a
   await handle(new Request(`${ORIGIN}/q/events/${id}`, { method: "DELETE", headers: { origin: PARK, authorization: `Bearer ${ada.token}` } }), conf);
   expect(await conf.DB.prepare("SELECT COUNT(*) AS n FROM event_pictures").first<number>("n")).toBe(0);
 });
+
+test("a guest reports an event, the admin takes it down and puts it back, and the host deletes it from their page", async () => {
+  const hal = await signUp("Hal"), cy = await signUp("Cy"), admin = await signUp("Root");
+  conf.SUPER_ADMIN_EMAIL = "root@example.com";
+  const id = /^\/e\/([\w-]+)\/host/.exec((await send("/events", hal, { kind: "party", name: "Loud Night", start: "2027-07-01T20:00", start_at: "" })).to)![1]!;
+  await send(`/e/${id}/picture`, hal, { picture: new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1]) as BlobPart], "p.jpg") });
+  const picture = async (who?: Person) => (await handle(req(`/e/${id}/picture`, who), conf))!.status;
+  const mine = async (who: Person) => renderToStaticMarkup(<MyEvents v={(await mineView(req("/events", who), conf))!} />);
+
+  expect((await send(`/e/${id}/report`, cy, { why: "the picture isn't theirs" })).to).toBe(`/e/${id}?said=reported`);
+  expect(await mine(admin)).toContain("1 report");
+  expect(await mine(cy)).not.toContain("Reported");
+  expect(await page(id, admin)).toContain("the picture isn&#x27;t theirs");
+  expect(await page(id, cy)).not.toContain("the picture isn");
+
+  expect((await send(`/e/${id}/moderate`, hal, { t: "down" })).status).toBe(403);
+  expect((await send(`/e/${id}/moderate`, admin, { t: "down" })).to).toContain("said=takendown");
+  expect(await page(id, cy)).not.toContain("Loud Night");
+  expect(await picture()).toBe(404);
+  expect((await send(`/e/${id}/rsvp`, cy, {})).to).toContain("said=gone");
+  // The host still sees it, and is told.
+  expect(await picture(hal)).toBe(200);
+  expect(await host(id, hal)).toContain("was taken down");
+  expect((await send(`/e/${id}/moderate`, admin, { t: "up" })).to).toContain("said=putback");
+  expect(await page(id, cy)).toContain("Loud Night");
+
+  expect((await send(`/e/${id}/delete`, cy, {})).status).toBe(403);
+  expect(await host(id, hal)).toContain("Yes, delete Loud Night");
+  expect((await send(`/e/${id}/delete`, hal, {})).to).toBe("/events?said=deleted");
+  expect(await eventRow(conf, id)).toBeNull();
+  expect(await conf.DB.prepare("SELECT COUNT(*) AS n FROM event_reports").first<number>("n")).toBe(0);
+});

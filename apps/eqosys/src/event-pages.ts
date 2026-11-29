@@ -5,14 +5,15 @@ import { Answers, type Event } from "@rustybuns/util/events";
 import { can, isIn, rankOf } from "@rustybuns/util/guests";
 import { hostPost, newEvent, pictureFile, pictureUrl } from "./event-host.ts";
 import { qrSvg } from "@rustybuns/util/qr";
-import { authOn, meOf, type Me } from "./auth.ts";
+import { authOn, isAdmin, meOf, type Me } from "./auth.ts";
+import { answerEvent, isDown, reportEvent, whyOf } from "./event-reports.ts";
 import { issuer } from "./door.ts";
 import { crossSite, json, type Env } from "./env.ts";
 import { icsOf } from "./ics.ts";
-import { eventRow, listWith } from "./qollab/events.ts";
+import { deleteEvent, eventRow, listWith } from "./qollab/events.ts";
 import { cancel, countIn, guestCsv, invite, inviteRole, joinCrew, look, rsvp, rsvpOf, scan, taken, ticketsOf } from "./qollab/rsvp.ts";
 
-const PATH = /^\/e\/([\w-]{1,40})(?:\/(event\.ics|list\.csv|signin|rsvp|cancel|join|invite|scan|edit|picture|guest))?$/;
+const PATH = /^\/e\/([\w-]{1,40})(?:\/(event\.ics|list\.csv|signin|rsvp|cancel|join|invite|scan|edit|picture|guest|delete|report|moderate))?$/;
 
 /** The event this browser was RSVPing to, kept half an hour while its person signs in or makes an account. */
 const BACK = "eqosys.event";
@@ -26,11 +27,15 @@ export function eventBack(req: Request): string | null {
   return `/e/${id}${code ? `?invite=${code}` : ""}`;
 }
 
+/** Who still reads a taken-down event: the admin, and the crew who can change what was wrong with it. */
+const seesDown = (e: Event, me: Me | null, conf: Env) => !!me && (isAdmin(me, conf) || can(e.guests, me.id, "edit"));
+
 /** What a public page may show: never the guest list, the plan's link or the crew's day. */
 export async function eventView(req: Request, conf: Env, id: string) {
   const e = (await eventRow(conf, id))?.event;
   if (!e) return null;
   const me = await meOf(req, conf), url = `${issuer(req, conf)}/e/${e.id}`, q = new URL(req.url).searchParams;
+  const admin = isAdmin(me, conf), down = await isDown(conf, id);
   const code = q.get("invite")?.match(/^[\w-]{4,40}$/)?.[0] ?? "";
   const role = code ? inviteRole(e.guests, code) : null;
   const on = !!me && isIn(await listWith(conf, e, me.id), me.id), mine = me ? await rsvpOf(conf, id, me.id) : null;
@@ -45,6 +50,7 @@ export async function eventView(req: Request, conf: Env, id: string) {
       when: { doors: e.when.doors, start: e.when.start, curfew: e.when.curfew, sets: e.when.sets },
     },
     url, qr: qrSvg(url), picture: await pictureUrl(conf, id), dated: (e.when.start ?? e.when.doors) !== undefined, taken: await taken(conf, id),
+    down, hidden: down && !seesDown(e, me, conf), admin: admin ? { why: await whyOf(conf, id) } : null,
     me: me ? { name: me.name } : null, said: q.get("said") ?? "", answers: mine, tickets,
     /** The invite this link carries, and whether it hands out a place on the crew. */
     code: role ? code : "", crewRole: role && role !== "guest" && !(me && isIn(e.guests, me.id)) ? e.guests.roles.find((r) => r.id === role)?.name ?? null : null,
@@ -88,6 +94,8 @@ export async function eventPaths(req: Request, conf: Env): Promise<Response | nu
   if (post && crossSite(req, conf)) return json({ error: "cross-site request refused" }, 403);
   const e: Event | undefined = (await eventRow(conf, id))?.event;
   if (!e) return json({ error: "there's no event with that id" }, 404);
+  if (!post && (what === "event.ics" || what === "picture") && await isDown(conf, id) && !seesDown(e, authOn(conf) ? await meOf(req, conf) : null, conf))
+    return json({ error: "this event's page was taken down" }, 404);
   if (what === "event.ics") {
     const file = icsOf(e, `${issuer(req, conf)}${page}`);
     return file ? text(file, "text/calendar", "event.ics") : json({ error: "this event has no date yet" }, 404);
@@ -108,6 +116,18 @@ export async function eventPaths(req: Request, conf: Env): Promise<Response | nu
   const field = (k: string) => String(form.get(k) ?? "");
   const code = field("invite").match(/^[\w-]{4,40}$/)?.[0] ?? "";
   const back = (said: string) => to(`${page}?said=${said}${code ? `&invite=${code}` : ""}`);
+  if (what === "delete") {
+    if (e.guests.owner !== me.id) return new Response("only its owner deletes an event", { status: 403 });
+    await deleteEvent(conf, id);
+    return to("/events?said=deleted");
+  }
+  if (what === "moderate") {
+    if (!isAdmin(me, conf)) return new Response("only the admin does that", { status: 403 });
+    return back(await answerEvent(conf, id, field("t")) ?? "gone");
+  }
+  if (what === "report") return back(await reportEvent(conf, id, me.id, field("why")));
+  // Nobody new comes to a page that is down; leaving still works.
+  if ((what === "rsvp" || what === "join" || what === "invite") && await isDown(conf, id) && !seesDown(e, me, conf)) return back("gone");
   if (what === "rsvp") {
     const answers = Answers({ plus: field("plus") === "yes", food: field("food").slice(0, 200), song: field("song").slice(0, 120) });
     return back(await rsvp(conf, id, me, answers, code) ?? "coming");
