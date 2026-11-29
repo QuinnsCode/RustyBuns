@@ -57,6 +57,8 @@ Everything on the desk is one list of controls, with the room's level, the setup
 
 **Stage Builder:** on `/rooms.html`, press **Stage Builder** to plan a show like building a level. **New** takes you through an arena (a room or open ground), a stage and a speaker stack of up to three boxes; then place them on the isometric view (press where each goes; press a set one to move it). **Test it** shows the coverage and plays a test set from where you tap. Every change saves itself, so **Undo** and **History** go back. **Lock in** keeps the build under **Old**, where it opens as the event to play live. Builds and orders are kept in this browser, and signed in with eqosys on your account too, so they open on another device; the last device to save wins.
 
+**Design desk:** in a studio, walk up to the table marked **Design**. **Yours** lists the room you built on `/rooms.html` and your Stage Builder builds (signed in with eqosys they come with you; signed out they stay in this browser). The arrow up pins a copy to **This studio**, where everyone in the room sees it, renames it or bins it, live. The arrow down takes a copy of a studio's design into yours.
+
 **Light or dark:** the room pill at the top right of every page (the one that names where you are) ends in three icons: follow your computer, light, or dark. The pick is kept in this browser and every page reads it; the 3D rooms, the field at dusk, the screens and the gear keep their own colours.
 
 **Scope:** the wave button at the top of every page that makes sound (and Cmd+K, **Scope on or off**) floats an oscilloscope of what that page plays; a YouTube deck is not in it.
