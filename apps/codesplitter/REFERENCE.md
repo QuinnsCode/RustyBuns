@@ -765,7 +765,7 @@ These keep growth to whole lines, which merge as plain inserts (#935):
 | `src/agent-run.ts` | runs an agent on a file: snapshot, edit in a sandbox, diff, post, re-run on conflicts |
 | `src/archive.ts` | Artifacts: trees (cached), files, first-open materializing, catalogue pushes |
 | `src/audit.ts` | the security audit log: tokens, crews, invites, visibility, webhooks, deploy keys and repo deletes, append-only |
-| `src/backups.ts` | backup copies: the repo's git pushed to two or three more places (a disk, another Mac) after each commit, never forced |
+| `src/backups.ts` | backup copies: a repo's git, pushed to two or three more places after each commit (desktop) |
 | `src/beam.ts` | beams: a git or codeSplitter branch's stack cleaned of noise and squashed into one commit at `refs/beams/<id>`, its page, patch and inbox |
 | `src/branches.ts` | branches: forking a file onto one, review, merge |
 | `src/budget.ts` | agent budgets (#1077): what a run reads, when it's cut short, and the caveman-terse note fresh eyes start from |

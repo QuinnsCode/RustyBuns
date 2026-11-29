@@ -95,7 +95,7 @@ export function mountRack(host: RackHost, parent: HTMLElement, framed: (() => vo
     }) : [h("p", "", "Every pedal is on the rack.")]));
     picker.querySelector("button")?.focus();
   };
-  add.addEventListener("click", () => pick(picker.hidden));
+  add.addEventListener("click", () => pick(!!picker.hidden));
   const floor = h("div", "rack-floor", input, add, cabEnd, output);
   const el = h("div", "rack-window", bar, note, floor, picker);
   el.hidden = true;
@@ -190,7 +190,7 @@ export function mountRack(host: RackHost, parent: HTMLElement, framed: (() => vo
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
     const n = Number(e.key), pedals = host.state().tiles.filter((t) => t.id !== AMP_SLOT);
     if (e.key === "Escape") { if (picker.hidden) close(); else pick(false); }
-    else if (e.key === "a" || e.key === "A") pick(picker.hidden);
+    else if (e.key === "a" || e.key === "A") pick(!!picker.hidden);
     else if (e.key === "[") host.step(-1);
     else if (e.key === "]") host.step(1);
     else if (Number.isInteger(n) && n >= 1 && n <= pedals.length) host.toggle(pedals[n - 1]!.id);
