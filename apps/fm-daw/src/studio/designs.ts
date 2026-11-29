@@ -26,7 +26,8 @@ export const copyOf = (d: Design, now = Date.now()): Design => ({ ...structuredC
 export const DesignPut = obj({ t: oneOf(["design-put"]), design: Design });
 export const DesignBin = obj({ t: oneOf(["design-bin"]), id: ID });
 export type DesignClient = Of<typeof DesignPut> | Of<typeof DesignBin>;
-/** World to page: all of them (on joining, or to put a page back in step when the world said no), then each change. */
+/** World to page: all of them (on joining a studio that has some, or to put a page back in step when the world said
+ *  no), then each change. A page empties its list as it connects. */
 const All = obj({ t: oneOf(["designs"]), designs: arr(Design, MAX_STUDIO_DESIGNS, { drop: true }) });
 export type DesignServer = Of<typeof All> | DesignClient;
 export const decodeDesignClient = (v: unknown): DesignClient | null => check(DesignPut, v) ?? check(DesignBin, v);
