@@ -7,6 +7,7 @@ import { apply, decodeClient, lettingGo, sanitize, type Floor, type Full, type P
 import { decodeChatClient, empty, personId, rename, sanitizeChat, say, unsay, type Chat, type ChatClient, type ChatServer } from "../../src/chat.ts";
 import { applyStudio, boardsIn, decodeStudioClient, emptyStudio, letGo, sanitizeBoards, sanitizePatch, withBoard, type Board, type Studio, type StudioOp, type StudioServer } from "../../src/studio.ts";
 import { applyLantern, decodeLanternClient, dropLanterns, noLanterns, sanitizeLanterns, type LanternClient, type Lanterns, type LanternServer } from "../../src/lanterns.ts";
+import { decodeDesignClient, MAX_STUDIO_DESIGNS, putDesign, sanitizeDesigns, type Design, type DesignClient, type DesignServer } from "../../src/studio/designs.ts";
 import { Sockets, type RoomCtx, type RoomSocket } from "@rustybuns/util/room";
 import { TokenBucket } from "@rustybuns/util/limits";
 import { arr, bool, check, int, maybe, num, obj, oneOf, opt, raw, rec, str } from "@rustybuns/util/guard";
@@ -76,7 +77,7 @@ export const MAX_BOUNCE_BYTES = 24 * 2 ** 20;
 const EVENT = /^[\w-]{1,40}$/;
 const HASH = str(64, { re: /^[0-9a-f]{64}$/ });
 /** The bucket copy: the groove, its maker's key hash, the floor, the room code's hash, the studio's patch, who may do what and the wind-back ladder. An older copy is the project alone. */
-const Backup = obj({ project: raw, host: maybe(HASH), floor: maybe(oneOf(["free", "held", "closed"])), lock: maybe(HASH), event: maybe(str(40, { re: EVENT })), studio: raw, boards: raw, grants: raw, spin: maybe(raw), guests: maybe(raw), ladder: raw });
+const Backup = obj({ project: raw, host: maybe(HASH), floor: maybe(oneOf(["free", "held", "closed"])), lock: maybe(HASH), event: maybe(str(40, { re: EVENT })), studio: raw, boards: raw, designs: maybe(raw), grants: raw, spin: maybe(raw), guests: maybe(raw), ladder: raw });
 /** One rung of the wind-back ladder in storage: the groove at the start of that minute (src/rewind.ts). */
 const snapKey = (minute: number) => `snap:${minute}`;
 // Takes kept at once, used or not: the ones on tracks, plus what undo may bring back until the room empties.
@@ -126,7 +127,7 @@ interface Ctx extends RoomCtx {
 export default class World {
   private project: Project | null = null;
   private dirty = false;
-  private sockets: Sockets<Seat, ServerMsg | ChatServer | StudioServer | GrantServer | SpinServer | RtcServer | ClockServer | LanternServer | GuestServer>;
+  private sockets: Sockets<Seat, ServerMsg | ChatServer | StudioServer | GrantServer | SpinServer | RtcServer | ClockServer | LanternServer | GuestServer | DesignServer>;
   /** The studio in this sesh: its patch is saved with the groove, who holds what only lives while they're in. */
   private studio: Studio = emptyStudio();
   private studioDirty = false;
@@ -135,6 +136,8 @@ export default class World {
   private stood = new Map<number, [number, number]>();
   /** The bench pedals' boards (src/studio.ts): what circuit each bench box in the patch is, for everyone who comes in. */
   private boards: Board[] = [];
+  /** The studio's own designs (src/studio/designs.ts): everyone in it sees them and changes them live. */
+  private designs: Design[] = [];
   private chat: Chat = empty();
   private chatDirty = false;
   private talk = new WeakMap<RoomSocket, TokenBucket>();
@@ -198,6 +201,7 @@ export default class World {
       this.chat = sanitizeChat(await ctx.storage.get("chat"));
       this.studio = { patch: sanitizePatch(await ctx.storage.get("studio")), held: {} };
       this.boards = sanitizeBoards(await ctx.storage.get("boards"));
+      this.designs = sanitizeDesigns(await ctx.storage.get("designs"));
       this.lanterns = sanitizeLanterns(await ctx.storage.get("lanterns"));
       this.room = String((await ctx.storage.get("room")) ?? "");
       this.idleMs = Number(await ctx.storage.get("idleMs")) || 0;
@@ -299,6 +303,7 @@ export default class World {
     // the boards first, so the patch's bench boxes are pedals by the time it comes
     for (const board of this.boards) this.sockets.send(server, { t: "studio-board", board } satisfies StudioServer);
     if (this.studioUsed()) this.sockets.send(server, this.studioAll(server));
+    this.sockets.send(server, { t: "designs", designs: this.designs } satisfies DesignServer);
     if (Object.keys(this.lanterns.moved).length) this.sockets.send(server, this.lanternsMsg(server));
     this.broadcastPeers();
     return response;
@@ -347,6 +352,7 @@ export default class World {
         this.boards = boardsIn(sanitizeBoards(b.boards), this.studio.patch);
         this.saveStudio();
       }
+      if (b?.designs && !this.designs.length) { this.designs = sanitizeDesigns(b.designs); await this.ctx.storage.put("designs", this.designs); }
       if (!p || this.project) return;
       this.project = p;
       this.save();
@@ -496,6 +502,8 @@ export default class World {
       if (ck) { this.onClock(ws, ck); return; }
       const rtc = decodeRtcClient(frame.value);
       if (rtc) { this.onRtc(ws, rtc); return; }
+      const dz = decodeDesignClient(frame.value);
+      if (dz) { void this.onDesign(ws, dz); return; }
       const st = decodeStudioClient(frame.value);
       if (st) { if (st.t === "studio") this.onStudio(ws, st.op); else this.onBoard(ws, st.board); return; }
       const lan = decodeLanternClient(frame.value);
@@ -705,6 +713,18 @@ export default class World {
     const leader = this.sockets.open().find((w) => w !== ws && this.sockets.who(w)?.host && this.sockets.who(w)?.peer);
     if (leader && !seat.host) this.sockets.send(leader, { t: "tick", from: seat.peer, n: m.n, sent: m.sent } satisfies ClockServer);
     else this.sockets.send(ws, { t: "tock", n: m.n, sent: m.sent, at: Date.now(), by: "world" } satisfies ClockServer);
+  }
+
+  /** One design kept or binned, by anyone who may play here; turned down (or no room), the sender gets the list again. */
+  private async onDesign(ws: RoomSocket, m: DesignClient) {
+    const seat = this.sockets.who(ws);
+    if (!seat?.peer) return;
+    const next = !this.may(seat, "play") ? null : m.t === "design-bin" ? this.designs.filter((d) => d.id !== m.id) : putDesign(this.designs, m.design, MAX_STUDIO_DESIGNS);
+    if (!next) { this.sockets.send(ws, { t: "designs", designs: this.designs } satisfies DesignServer); return; }
+    this.designs = next;
+    this.saveStudio();
+    this.broadcast(m satisfies DesignServer);
+    await this.ctx.storage.put("designs", next);
   }
 
   private onStudio(ws: RoomSocket, op: StudioOp) {
@@ -1034,7 +1054,7 @@ export default class World {
         const snaps: { at: number; project: unknown }[] = [];
         for (const at of this.ladder.snaps) { const p = await s.get(snapKey(at)); if (p) snaps.push({ at, project: p }); }
         const ladder = snaps.length ? { edited: this.ladder.edited, snaps } : undefined;
-        await this.bucket.put(backupKey(this.room), JSON.stringify({ project: this.project, host: this.host, floor: this.floor, lock: this.lock || undefined, event: this.event || undefined, studio: this.studioUsed() ? this.studio.patch : undefined, boards: this.boards.length ? this.boards : undefined, grants: this.grants, spin: this.spin, guests: this.guests ?? undefined, ladder }));
+        await this.bucket.put(backupKey(this.room), JSON.stringify({ project: this.project, host: this.host, floor: this.floor, lock: this.lock || undefined, event: this.event || undefined, studio: this.studioUsed() ? this.studio.patch : undefined, boards: this.boards.length ? this.boards : undefined, designs: this.designs.length ? this.designs : undefined, grants: this.grants, spin: this.spin, guests: this.guests ?? undefined, ladder }));
       } catch { this.backupDirty = true; }
     }
     // the last one out: undo goes with them, so only the takes on tracks and on the ladder are kept
@@ -1055,13 +1075,14 @@ export default class World {
       await s.deleteAlarm();
       await this.dropTakes(new Set());
       this.ladderTakes.clear();
-      for (const k of ["project", "chat", "studio", "boards", "lanterns", "idleMs", "idleAt", "room", "host", "floor", "lock", "event", "eventBy", "eventUntil", "grants", "spin", "guests", "ladder", ...this.ladder.snaps.map(snapKey)]) await s.delete(k);
+      for (const k of ["project", "chat", "studio", "boards", "designs", "lanterns", "idleMs", "idleAt", "room", "host", "floor", "lock", "event", "eventBy", "eventUntil", "grants", "spin", "guests", "ladder", ...this.ladder.snaps.map(snapKey)]) await s.delete(k);
       this.ladder = { snaps: [], edited: 0 };
       if (this.bucket && this.room) for (const k of [backupKey(this.room), bounceKey(this.room)]) await this.bucket.delete(k).catch(() => {});
       this.project = null;
       this.chat = empty();
       this.studio = emptyStudio();
       this.boards = [];
+      this.designs = [];
       this.lanterns = noLanterns("");
       this.idleAt = 0;
       this.host = "";
@@ -1076,7 +1097,7 @@ export default class World {
       this.asks = {};
       return;
     }
-    if (!this.project && !this.studioUsed()) return; // nothing stored, nothing to clean up
+    if (!this.project && !this.studioUsed() && !this.designs.length) return; // nothing stored, nothing to clean up
     if (lastOut || !this.idleAt) {
       this.idleAt = Date.now() + this.idleMs;
       await s.put("idleMs", this.idleMs);
@@ -1106,7 +1127,7 @@ export default class World {
     void this.ctx.storage.setAlarm(Date.now() + SAVE_AFTER_MS);
   }
 
-  private broadcast(m: ServerMsg | ChatServer | StudioServer | GrantServer | SpinServer, except?: RoomSocket) { this.sockets.broadcast(m, except); }
+  private broadcast(m: ServerMsg | ChatServer | StudioServer | GrantServer | SpinServer | DesignServer, except?: RoomSocket) { this.sockets.broadcast(m, except); }
 
   private broadcastPeers() {
     this.broadcast({ t: "peers", n: this.sockets.open().length });

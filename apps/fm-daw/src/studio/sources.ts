@@ -18,15 +18,15 @@ export interface Source {
   icon: string;
   /** The spots that are this source in the room; the builder adds the first. */
   spots: readonly [SpotKind, ...SpotKind[]];
-  /** Its 2D app: your live input's setup, the track's lane, Q Amp, the plugin rack, or the master console. */
-  app: "input" | "lane" | "amp" | "plugins" | "desk";
+  /** Its 2D app: your live input's setup, the track's lane, the pedal rack, the plugin rack, or the master console. */
+  app: "input" | "lane" | "pedals" | "plugins" | "desk";
 }
 
 export const SOURCES: readonly Source[] = [
   { id: "vocal", name: "Vocal", icon: "mic", spots: ["booth"], app: "input" },
   { id: "synth", name: "Synth", icon: "audio-waveform", spots: ["keys", "bass"], app: "lane" },
   { id: "piano", name: "Piano", icon: "keyboard-music", spots: ["piano"], app: "lane" },
-  { id: "guitar", name: "Guitar", icon: "guitar", spots: ["guitar"], app: "amp" },
+  { id: "guitar", name: "Guitar", icon: "guitar", spots: ["guitar"], app: "pedals" },
   { id: "drums", name: "Drums", icon: "circle-dot", spots: ["drums"], app: "lane" },
   { id: "aux", name: "Aux in", icon: "download", spots: ["aux"], app: "input" },
   { id: "plugins", name: "Plugins", icon: "cpu", spots: ["rack"], app: "plugins" },

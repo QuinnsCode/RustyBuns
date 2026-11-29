@@ -60,6 +60,9 @@ import { madeSpot } from "./instrument.ts";
 import { bassReach, bassSynth, keysKind, keysSynth, madeKind, seedOf } from "./gear-models.ts";
 import { mountSeatBar, type SeatState } from "./seat-bar.ts";
 import { designDesk } from "./design-desk.ts";
+import { designList } from "./design-list.ts";
+import { heardDesigns, type Design } from "./designs.ts";
+import { myDesigns } from "./my-designs.ts";
 import { DESK_REACH, deskPlace } from "./design-place.ts";
 import { BoardRig, newBoard } from "../amp/board-rig.ts";
 import { baleSeat } from "./bales.ts";
@@ -1250,13 +1253,20 @@ function seatState(): SeatState {
   return { keys: sat ? (kind === "tine-ep" || kind === "fm-slab" ? "piano" : "synth") : null, input: myGuitar === null ? null : myInput, refused, board: myBoard, design: atDesign() };
 }
 /** The pedal rack over the room. It plays through its own amp, so your guitar's chain here goes quiet for you until it closes. */
+let shutRack: (() => void) | null = null;
 function pedalRack() {
   releaseAll();
   document.exitPointerLock?.();
   guitars?.level("me", 0);
-  openRack({ source: myGuitar !== null && myInput === "guitar" ? "guitar" : undefined, onClose: () => guitars?.level("me", 1) });
+  shutRack = openRack({ source: myGuitar !== null && myInput === "guitar" ? "guitar" : undefined, onClose: () => { shutRack = null; guitars?.level("me", 1); } });
 }
-const seatBar = mountSeatBar(document.body, seatState, { keys: switchKeys, plug: (input) => void guitar(input), board: setBoard, rack: pedalRack });
+let studioDesigns: Design[] = [];
+const shelves = designList({
+  studio: () => (here ? studioDesigns : null),
+  send: (m) => net?.design(m),
+  mine: myDesigns(location.origin, token, localStorage),
+});
+const seatBar = mountSeatBar(document.body, seatState, { keys: switchKeys, plug: (input) => void guitar(input), board: setBoard, rack: pedalRack, designs: shelves });
 /** `: let go of the mouse for the symbols, and back again. */
 function freeMouse() {
   if (viewHeld) return lock();
@@ -1369,6 +1379,7 @@ const sources = mountSources({
   here: () => ({ seat: jam.me.seat, near: jam.me.seat ? null : nearSpot(jam)?.id ?? null }),
   openLane: (seat) => { sourceSeat = seat; lane?.refresh(); const open = !!lane?.open(); if (!open) sourceSeat = null; return open; },
   closeLane: () => lane?.close(),
+  rack: { open: pedalRack, close: () => shutRack?.(), isOpen: () => !!shutRack },
   laneSource: () => (lane?.isOpen() ? SOURCES.find((x) => x.name === sourceSeat?.label)?.id ?? sourceAt(spotOf(jam, jam.me.seat)?.kind)?.id ?? null : null),
   busy: () => !!lane?.isOpen() || desk.isOpen() || !!decks?.isOpen() || help.isOpen() || !!settings?.isOpen() || seatBar.isOpen(),
   input: {
@@ -1529,6 +1540,7 @@ if (here) net = connect({
     deskSync();
   },
   onLanterns: (m) => lit.heard(m),
+  onDesign(m) { studioDesigns = heardDesigns(studioDesigns, m); shelves.draw(); },
   onRtc: (m) => void (m.line === "pa-out" || m.line === "pa-in" ? pa?.signal(m) : guitars?.signal(m)),
   onClock(m) { const r = band.onClock(m); if (r) net?.clock(r); },
   onSnapshot(p) {

@@ -1,6 +1,7 @@
 // The sources' 2D apps over the jam room (#6664): the sidebar that lists every source (sources.ts), the button by the
 // thing you walked up to, and each app. A played source's app is its track's lane and the console's is the desk, both
-// as they were; your live input's setup, the guitar's and the plugin rack are panels here.
+// as they were, and the guitar's is the pedal rack's window (../rack/open.ts); your live input's setup and the plugin
+// rack are panels here.
 import { str, oneOf, obj, opt, bool, check } from "@rustybuns/util/guard";
 import type { Command } from "@rustybuns/util/commands";
 import { withChannel, withSend, type Channel } from "../desk.ts";
@@ -37,6 +38,8 @@ export interface SourceHost {
   /** The track's lane, as if you sat there; false when there's no such track. */
   openLane(seat: Seat): boolean;
   closeLane(): void;
+  /** The pedal rack's window over the room, the guitar's app. */
+  rack: { open(): void; close(): void; isOpen(): boolean };
   /** The source whose lane is up, if one is. */
   laneSource(): SourceId | null;
   /** Something else is over the room (a lane, the decks, a card): the button by a source stays out of its way. */
@@ -64,7 +67,7 @@ const button = (attrs: Record<string, string>, press: () => void, ...kids: (Node
 const named = (v: unknown) => check(oneOf(SOURCE_IDS), v);
 
 export function mountSources(host: SourceHost) {
-  /** The panel of ours that is up: your input's, the guitar's or the plugin rack's. */
+  /** The panel of ours that is up: your input's or the plugin rack's. */
   let panel: SourceId | null = null, listing = false, drawn = "";
   let devices: { id: string; name: string }[] = [], device = "";
 
@@ -78,7 +81,7 @@ export function mountSources(host: SourceHost) {
   const strips = (id: SourceId) => { const d = host.desk.desk(); return channels(id).flatMap((c) => d.channels.find((x) => x.id === c) ?? []); };
 
   /** Which source's app is up, whoever drew it. */
-  const showing = (): SourceId | null => panel ?? host.laneSource() ?? (host.desk.isOpen() ? "console" : null);
+  const showing = (): SourceId | null => panel ?? (host.rack.isOpen() ? "guitar" : null) ?? host.laneSource() ?? (host.desk.isOpen() ? "console" : null);
   const list = () => SOURCES.map((s) => {
     const on = strips(s.id);
     return {
@@ -89,6 +92,7 @@ export function mountSources(host: SourceHost) {
   });
 
   function close() {
+    host.rack.close();
     if (panel) { panel = null; box.replaceChildren(); host.onToggle(false); }
     draw();
   }
@@ -96,10 +100,11 @@ export function mountSources(host: SourceHost) {
     if (!host.ready()) return { ok: false, why: "Walk into the room first" };
     const s = sourceOf(id);
     listing = false;
-    if (panel) close();
+    if (panel || host.rack.isOpen()) close();
     host.closeLane();
     host.desk.close();
     if (s.app === "desk") host.desk.open();
+    else if (s.app === "pedals") host.rack.open();
     else if (s.app === "lane") {
       const track = sourceTrack(id, host.project(), host.spots(), from);
       if (!host.openLane({ label: s.name, drums: id === "drums", track })) { draw(); return { ok: false, why: `This groove has no track for the ${s.name.toLowerCase()}` }; }
@@ -133,9 +138,6 @@ export function mountSources(host: SourceHost) {
     return el("label", { class: "sa-knob" }, el("span", {}, label), input, out);
   }
 
-  /** The guitar's app. #6663: once the 2D pedalboard rack is on main, `openRack()` from "../rack/open.ts" (its own full-screen window) replaces this Q Amp frame. */
-  const guitarApp = () => el("iframe", { class: "sa-frame", src: "/amp.html", title: "Q Amp", allow: "microphone; autoplay" });
-
   function mount(s: Source) {
     box.dataset.source = s.id;
     box.setAttribute("aria-label", `${s.name}'s app`);
@@ -146,11 +148,6 @@ export function mountSources(host: SourceHost) {
   function body(s: Source) {
     const into = box.querySelector<HTMLElement>(".sa-body")!;
     meter = null;
-    if (s.app === "amp") {
-      const on = host.input.on() === "guitar";
-      into.replaceChildren(button({ class: "sa-plug", "aria-pressed": `${on}` }, () => void host.input.plug("guitar"), icon("guitar"), on ? "Unplug from the room" : "Plug my guitar into the room"), guitarApp());
-      return;
-    }
     if (s.app === "plugins") {
       const p = host.project();
       const rows = p.tracks.flatMap((t, i) => [t.plugin, t.insert].flatMap((plug) => (plug ? [el("li", {}, el("b", {}, plug.name), el("span", {}, ` on ${t.name}${host.voicing(i).length ? `, played by ${host.voicing(i).join(", ")}` : ""}`))] : [])));
@@ -254,7 +251,7 @@ export function mountSources(host: SourceHost) {
     open: show,
     close: () => { if (listing) toggle(false); close(); },
     /** The sidebar or a panel of ours is up. */
-    isOpen: () => listing || !!panel,
+    isOpen: () => listing || !!panel || host.rack.isOpen(),
     /** O, standing by a source: its app. */
     openNear: () => { const n = nearby(); return n ? show(n.id, n.spot) : { ok: false as const, why: "Walk up to a sound source" }; },
     state: () => ({ list: list(), listing, open: showing() }),

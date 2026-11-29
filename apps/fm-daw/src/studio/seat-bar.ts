@@ -24,6 +24,8 @@ export interface SeatActs {
   board(b: BoardRig): void;
   /** The pedal rack's window (../rack/open.ts). */
   rack(): void;
+  /** The desk's shelves of designs (design-list.ts); `open` reads them again. */
+  designs: { el: HTMLElement; open(): void };
 }
 type Panel = "pedals" | "amp" | "design" | null;
 
@@ -63,7 +65,7 @@ export function mountSeatBar(parent: HTMLElement, state: () => SeatState, acts: 
     b.addEventListener("click", () => { b.blur(); act(); });
     return b;
   };
-  const show = (p: Panel) => { open = open === p ? null : p; adding = false; draw(); };
+  const show = (p: Panel) => { open = open === p ? null : p; adding = false; if (open === "design") acts.designs.open(); draw(); };
   const change = (b: BoardRig) => { adding = false; acts.board(b); draw(); };
 
   /** The chain left to right: your pedals, a plus, the amp. A drag from one pedal to another loops it back. */
@@ -138,7 +140,7 @@ export function mountSeatBar(parent: HTMLElement, state: () => SeatState, acts: 
       a.innerHTML = `${svg(d.icon, 40)}<span>${d.say}</span>`;
       el.append(a);
     }
-    panel.append(el);
+    panel.append(el, acts.designs.el);
   }
 
   function draw() {
@@ -171,7 +173,7 @@ export function mountSeatBar(parent: HTMLElement, state: () => SeatState, acts: 
       if (visible && JSON.stringify([state(), open, adding]) !== drawn) draw();
     },
     /** Open the Design desk's choice (E at the desk, or its command). */
-    design() { open = "design"; draw(); },
+    design() { open = "design"; acts.designs.open(); draw(); },
     isOpen: () => !panel.hidden && !root.hidden,
     close() { open = null; draw(); },
   };
