@@ -17,6 +17,7 @@ import { decodeStudioServer, type Board, type StudioClient, type StudioOp, type 
 import { decodeLanternServer, type LanternClient, type LanternServer } from "../lanterns.ts";
 import { decodeGuestServer, type GuestClient, type GuestServer } from "../guest-list.ts";
 import type { Acted, GuestAct, GuestList } from "@rustybuns/util/guests";
+import { decodeDesignServer, type DesignClient, type DesignServer } from "../studio/designs.ts";
 
 /** `locked`: the sesh is private (it has a code). */
 export type NetStatus = { state: "connecting" | "online" | "offline" | "full"; peers: number; full?: Full; fullN?: number; floor?: FloorState; locked?: boolean };
@@ -53,6 +54,8 @@ export interface Net {
   studio(op: StudioOp): void;
   /** A bench pedal's board for everyone in the gear room (src/studio.ts), sent before the step that brings its box in. */
   board(board: Board): void;
+  /** Keep or bin one of the studio's designs (src/studio/designs.ts); dropped while offline (the list is sent whole on the way back in). */
+  design(m: DesignClient): void;
   /** Take an open-air room's lantern or set yours down (src/lanterns.ts); dropped while offline. */
   lantern(m: LanternClient): void;
   close(): void;
@@ -123,6 +126,8 @@ export function connect(opts: {
   onClock?(m: ClockServer): void;
   /** The sesh's gear room: its bench pedals' boards and all of it on joining, then each thing someone does in it (src/studio.ts). */
   onStudio?(m: StudioServer): void;
+  /** The studio's designs: all of them on joining, then each change (src/studio/designs.ts). */
+  onDesign?(m: DesignServer): void;
   /** An open-air room's lanterns: who carries each, or where it stands (src/lanterns.ts). */
   onLanterns?(m: LanternServer): void;
   /** Online, the room's tier as it stands (src/tiers.ts): its seats and when it closes. */
@@ -154,14 +159,14 @@ export function connect(opts: {
   let full: Full | null = null;
   let fullN: number | undefined;
   opts.onStatus({ state: "connecting", peers });
-  const link = connectSocket<ServerMsg | ChatServer | GrantServer | SpinServer | RtcServer | ClockServer | StudioServer | LanternServer | GuestServer, ClientMsg | ChatClient | GrantClient | GuestClient | SpinClient | RtcClient | ClockClient | StudioClient | LanternClient>(() => {
+  const link = connectSocket<ServerMsg | ChatServer | GrantServer | SpinServer | RtcServer | ClockServer | StudioServer | LanternServer | GuestServer | DesignServer, ClientMsg | ChatClient | GrantClient | GuestClient | SpinClient | RtcClient | ClockClient | StudioClient | LanternClient | DesignClient>(() => {
     const t = opts.token?.();
     if (!t) return url;
     const signed = new URL(url);
     signed.searchParams.set("token", t);
     return signed;
   }, {
-    decode: (v) => decodeServer(v) ?? decodeChatServer(v) ?? decodeGrantServer(v) ?? decodeSpinServer(v) ?? decodeRtcServer(v) ?? decodeClockServer(v) ?? decodeStudioServer(v) ?? decodeLanternServer(v) ?? decodeGuestServer(v), queue: 200,
+    decode: (v) => decodeServer(v) ?? decodeChatServer(v) ?? decodeGrantServer(v) ?? decodeSpinServer(v) ?? decodeRtcServer(v) ?? decodeClockServer(v) ?? decodeStudioServer(v) ?? decodeLanternServer(v) ?? decodeGuestServer(v) ?? decodeDesignServer(v), queue: 200,
     onMessage: (m) => {
       if (m.t === "snapshot") { opts.onSnapshot(m.project); opts.onStatus({ state: "online", peers, floor, locked }); }
       else if (m.t === "op") opts.onOp(m.op);
@@ -179,6 +184,7 @@ export function connect(opts: {
       else if (m.t === "tick" || m.t === "tock") opts.onClock?.(m);
       else if (m.t === "studio-all" || m.t === "studio-op" || m.t === "studio-board") opts.onStudio?.(m);
       else if (m.t === "lanterns") opts.onLanterns?.(m);
+      else if (m.t === "designs" || m.t === "design-put" || m.t === "design-bin") opts.onDesign?.(m);
       else if (m.t === "guests") opts.onGuests?.(m.list);
       else if (m.t === "guest-said") asked.shift()?.(m.ok && m.list ? { ok: true, list: m.list } : { ok: false, why: m.why ?? "That didn't go through." });
       else if (m.t === "lock") {
@@ -219,6 +225,7 @@ export function connect(opts: {
     clock: (m) => { if (link.open) link.send(m); },
     studio: (step) => { if (link.open) link.send({ t: "studio", op: step }); },
     board: (board) => { if (link.open) link.send({ t: "studio-board", board }); },
+    design: (m) => { if (link.open) link.send(m); },
     lantern: (m) => { if (link.open) link.send(m); },
     close: () => link.close(),
   };

@@ -60,6 +60,9 @@ import { madeSpot } from "./instrument.ts";
 import { bassReach, bassSynth, keysKind, keysSynth, madeKind, seedOf } from "./gear-models.ts";
 import { mountSeatBar, type SeatState } from "./seat-bar.ts";
 import { designDesk } from "./design-desk.ts";
+import { designList } from "./design-list.ts";
+import { heardDesigns, type Design } from "./designs.ts";
+import { myDesigns } from "./my-designs.ts";
 import { DESK_REACH, deskPlace } from "./design-place.ts";
 import { BoardRig, newBoard } from "../amp/board-rig.ts";
 import { baleSeat } from "./bales.ts";
@@ -1210,7 +1213,13 @@ function seatState(): SeatState {
   const sat = !!keysSpot && jam.me.seat === keysSpot.id, kind = sat ? voiceKind(project.tracks[trackFor(keysSpot, project)]?.params) : null;
   return { keys: sat ? (kind === "tine-ep" || kind === "fm-slab" ? "piano" : "synth") : null, input: myGuitar === null ? null : myInput, refused, board: myBoard, design: atDesign() };
 }
-const seatBar = mountSeatBar(document.body, seatState, { keys: switchKeys, plug: (input) => void guitar(input), board: setBoard });
+let studioDesigns: Design[] = [];
+const shelves = designList({
+  studio: () => (here ? studioDesigns : null),
+  send: (m) => net?.design(m),
+  mine: myDesigns(location.origin, token, localStorage),
+});
+const seatBar = mountSeatBar(document.body, seatState, { keys: switchKeys, plug: (input) => void guitar(input), board: setBoard, designs: shelves });
 /** `: let go of the mouse for the symbols, and back again. */
 function freeMouse() {
   if (viewHeld) return lock();
@@ -1443,6 +1452,7 @@ if (here) net = connect({
     deskSync();
   },
   onLanterns: (m) => lit.heard(m),
+  onDesign(m) { studioDesigns = heardDesigns(studioDesigns, m); shelves.draw(); },
   onRtc: (m) => void (m.line === "pa-out" || m.line === "pa-in" ? pa?.signal(m) : guitars?.signal(m)),
   onClock(m) { const r = band.onClock(m); if (r) net?.clock(r); },
   onSnapshot(p) {
