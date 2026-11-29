@@ -307,8 +307,9 @@ The Worker runs for `/` and `/r/*` too, to write the link preview into the page.
 
 - `src/page.ts`: the world (its files) and each tool's arguments as Effect Schemas, and `apply`, the one pure
   function that changes it. A tool's JSON Schema for the agent comes from the same Schema that checks its call.
-- `src/world.ts`: the sealed frame's document: `index.html` with the world's own scripts and styles put inline, its
-  modules' imports of each other through an import map, the policy and the reporter first. `src/starter.ts`: the
+- `src/world.ts`: the sealed frame's document: `index.html` with the world's own styles put inline and its scripts
+  carried as `data:` URLs (so an error's line is the file's line), modules through an import map, the policy and the
+  reporter first. `src/starter.ts`: the
   starter desert's two files (`src/rain-city.ts` is the Rainy city try-one world). `src/kit.ts`: `@world/kit`'s
   source, a string the frame's import map carries.
 - `src/account.ts`: "Create your world": eqosys sign-in (`@rustybuns/util/eqosys`), the token the page sends

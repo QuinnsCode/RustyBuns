@@ -5,6 +5,7 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
 import { freePort, launchChrome, load, openTab, waitFor } from "../../../scripts/chrome.ts";
+import { worldDoc } from "../src/world.ts";
 import { enterSigned, fakeEqosys, type Person, signIn } from "./eqosys-kit.ts";
 
 setDefaultTimeout(120_000); // Bun bundles the page cold
@@ -103,6 +104,26 @@ describe("in the page", () => {
     await waitFor(tab, "the lock to go", `!document.querySelector("[data-galaxy-lock]")`, 15_000);
     const s = await enterSigned<{ in: boolean; me: { id: string } | null; locked?: string }>(tab);
     expect([s.in, s.locked, typeof s.me?.id]).toEqual([true, undefined, "string"]);
+  });
+
+  test("the frame's errors name the world's file and the line in that file", async () => {
+    const tab = await openTab(chrome.cdp, { w: 400, h: 300 });
+    await load(chrome.cdp, tab, `${base}/about`, 0);
+    const said = (files: Record<string, string>) => tab.eval<string[]>(`new Promise((done) => {
+      const out = [], frame = document.createElement("iframe");
+      frame.setAttribute("sandbox", "allow-scripts");
+      addEventListener("message", (e) => {
+        if (e.source !== frame.contentWindow) return;
+        if (e.data.kind === "error") out.push(e.data.text);
+        if (e.data.kind === "loaded") setTimeout(() => done(out), 100);
+      });
+      frame.srcdoc = ${JSON.stringify(worldDoc({ files }))};
+      document.body.append(frame);
+    })`);
+    const page = (tags: string) => `<!doctype html>\n<body>\n\n${tags}`;
+    expect(await said({ "index.html": page(`<script src="leak.js"></script>`), "leak.js": "nope();" })).toEqual([expect.stringContaining("(leak.js:1)")]);
+    expect(await said({ "index.html": page(`<script type="module" src="world.js"></script>`), "world.js": `import "./lib/n.js";`, "lib/n.js": "// a\nnope();" })).toEqual([expect.stringContaining("(lib/n.js:2)")]);
+    expect(await said({ "index.html": page(`<script type="module" src="world.js"></script>`), "world.js": "// a\nlet = ;" })).toEqual([expect.stringContaining("(world.js:2)")]);
   });
 
   test("signed in on a second browser, you land in the same world, its files from the server", async () => {
