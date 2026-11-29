@@ -14,6 +14,9 @@ import { hear } from "../scope-tap.ts";
 import "../brand.css";
 import "./rooms.css";
 import { esc } from "@rustybuns/util";
+import { addCommands } from "@rustybuns/util/commands";
+import { mountPalette } from "@rustybuns/util/palette";
+import { SOURCES } from "./sources.ts";
 import { check, oneOf } from "@rustybuns/util/guard";
 import { boothMiddle, builtLink, DECOR, DECOR_KINDS, OUTDOOR_DECOR, type DecorKind, Edit, edit, furnish, newSpot, type Surface, venueSrc, yours, YOURS } from "./builder.ts";
 import { BuildView, type Hit, type WallsMode } from "./build-view.ts";
@@ -240,7 +243,7 @@ const TOOLS: { id: Tool; name: string; icon: string }[] = [
   { id: "remove", name: "Remove: click a seat, a piece, a wall, a booth, a stack or a bank", icon: `<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>` },
 ];
 const icon = (paths: string) => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
-const NAMES: Record<SpotKind, string> = { keys: "keys", drums: "kit", bass: "bass synth", desk: "desk", booth: "mic", couch: "couch", dj: "decks" };
+const NAMES: Record<SpotKind, string> = { keys: "keys", drums: "kit", bass: "bass synth", desk: "master console", booth: "mic", couch: "couch", dj: "decks", piano: "piano", guitar: "guitar rig", aux: "aux in", rack: "plugin rack" };
 let painting: Material = "carpet", decorating: DecorKind = "plant";
 let tool: Tool = "move", placing: SpotKind = "keys", view: "3d" | "plan" = "3d", walls: WallsMode = "cutaway";
 const canvas = $("view") as HTMLCanvasElement;
@@ -516,7 +519,7 @@ function renderTools() {
   canvas.hidden = view !== "3d"; plan.toggleAttribute("hidden", view !== "plan");
 }
 const KEYS_NAMES: Record<(typeof POLY_KINDS)[number], string> = { "wood-poly": "Analog poly", "fm-slab": "FM slab", drawbar: "Drawbar organ", "tine-ep": "Tine piano", combo: "Combo organ", strings: "String machine" };
-const KINDS_ALL: SpotKind[] = ["keys", "drums", "bass", "dj", "desk", "booth", "couch"];
+const KINDS_ALL: SpotKind[] = ["keys", "drums", "bass", "piano", "guitar", "aux", "rack", "dj", "desk", "booth", "couch"];
 const DECOR_NAMES: Record<DecorKind, string> = { shelf: "shelf", lamp: "lamp", plant: "plant", rug: "rug", rack: "rack", piano: "grand piano", micStand: "mic stand", table: "table", cabinet: "cabinet", books: "books", drumMachine: "drum machine", modular: "modular", monitor: "monitor", wedge: "floor wedge", riser: "stage riser", van: "camper van", firePit: "fire pit" };
 let decorThumbs: Partial<Record<DecorKind, string>> = {};
 const swatches = new Map<Material, string>();
@@ -765,15 +768,7 @@ function renderEdit() {
   for (const b of q<HTMLButtonElement>("[data-unpanel]")) b.addEventListener("click", () => apply({ t: "unpanel", index: Number(b.dataset.unpanel) }));
   for (const b of q<HTMLButtonElement>("[data-unbooth]")) b.addEventListener("click", () => apply({ t: "unbooth", id: b.dataset.unbooth }));
   $("add-panel").addEventListener("click", () => apply({ t: "panel", wall: ($("pw") as HTMLSelectElement).value, material: ($("pm") as HTMLSelectElement).value, m2: Number(($("pa") as HTMLInputElement).value) }));
-  $("add-spot").addEventListener("click", () => {
-    const kind = check(oneOf(KINDS), ($("sk") as HTMLSelectElement).value) ?? "keys";
-    const id = free(kind, (x) => room.spots.some((s) => s.id === x));
-    // The first free place on a half-metre grid from the middle outward.
-    const at = grid().find((p) => edit(room, { t: "spot", id, kind, at: p }).ok);
-    if (!at) { why = "no room left for another seat"; return render(); }
-    picked = id;
-    apply({ t: "spot", id, kind, at });
-  });
+  $("add-spot").addEventListener("click", () => void addSpot(check(oneOf(KINDS), ($("sk") as HTMLSelectElement).value) ?? "keys"));
   document.getElementById("del-spot")?.addEventListener("click", () => { if (picked && apply({ t: "unspot", id: picked })) { picked = room.spots[0]?.id; render(); } });
   $("turn-gear").addEventListener("click", () => apply({ t: "moveGear", at: gearPlace(room).at, turns: 1 }));
   $("keys-kind").addEventListener("change", (e) => apply({ t: "instruments", keys: (e.target as HTMLSelectElement).value }));
@@ -1026,6 +1021,17 @@ const harness = {
   lesson: (id?: string | null) => { if (id === null) lesson.leave(); else if (id === PLAN_LESSON.id) lesson.start(); lessonCard?.frame(); return { lesson: lesson.state(), finished: lesson.finished }; },
 };
 window.qrooms = harness;
+/** A seat or source of `kind`, in the first free place on a half-metre grid from the middle outward. */
+function addSpot(kind: SpotKind): boolean {
+  const id = free(kind, (x) => room.spots.some((s) => s.id === x));
+  const at = grid().find((p) => edit(room, { t: "spot", id, kind, at: p }).ok);
+  if (!at) { why = "no room left for another seat"; render(); return false; }
+  picked = id;
+  return apply({ t: "spot", id, kind, at });
+}
+// every sound source (sources.ts), added from Cmd+K or by an agent
+addCommands(SOURCES.map((s) => ({ group: "Sources", name: `rooms_add_${s.id}`, title: `Add ${s.name.toLowerCase()} to the room`, description: `Put a ${s.name.toLowerCase()} in the studio being built, in the first free place.`, execute: () => ({ ok: addSpot(s.spots[0]), why }) })));
+mountPalette({ placeholder: "Add a source…" });
 if (askedFor(location.search, PLAN_LESSON.id)) lesson.start();
 render();
 // the front door's The Event (#6440) opens on the Party panel, where Open as event takes the plan live

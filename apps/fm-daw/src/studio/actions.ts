@@ -23,7 +23,7 @@ export type Action = {
   table?: string;
 };
 
-const PLAYED: SpotKind[] = ["keys", "bass"];
+const PLAYED: SpotKind[] = ["keys", "bass", "piano"];
 export const ACTIONS: Action[] = [
   { key: "WASD", does: "Walk (or the left stick)", icon: "move", where: "walk", table: "Walk" },
   { key: "Mouse", does: "Look (or the right stick)", icon: "eye", where: "walk", table: "Look" },
@@ -36,6 +36,8 @@ export const ACTIONS: Action[] = [
   { key: "Q", does: "Picture quality, high or low", icon: "monitor", where: "walk" },
   { key: "L", does: "Your class: everyone's setup lesson and the steps they've done", icon: "users", where: "walk" },
   { key: "Tab", does: "The instrument's panel: patch, EQ, mixer strip, notes", icon: "sliders-horizontal", where: "seat", at: [...PLAYED, "drums"], strip: 1, short: "the instrument's panel" },
+  { key: "Tab", does: "This source's app", icon: "sliders-horizontal", where: "seat", at: ["booth", "guitar", "aux", "rack"], strip: 1, short: "its app" },
+  { key: "O", does: "Open the app of the sound source you're standing at (Sources lists them all)", icon: "list", where: "walk" },
   { key: "Tab", does: "The full mixer: a channel per track and per player, and the returns (sitting at the desk opens it too)", icon: "sliders-horizontal", where: "walk" },
   { key: "A to '", does: "Play notes; Shift plays louder", icon: "keyboard-music", where: "seat", at: PLAYED },
   { key: "A to L", does: "The drums, kick first", icon: "keyboard-music", where: "seat", at: ["drums"] },

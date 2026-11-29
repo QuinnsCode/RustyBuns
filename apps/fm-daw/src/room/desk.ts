@@ -134,7 +134,7 @@ export function drawDesk(host: HTMLElement, desk: Desk, cabled: string[], change
   if (master && shape) {
     const s = el("div", "desk-strip desk-master");
     head(s, { master: true }, master);
-    s.append(el("p", "desk-what", "Everything, after the returns"));
+    s.append(el("p", "desk-what", "Everything, after the returns, into the limiter"));
     host.append(s);
   }
 }
