@@ -108,17 +108,17 @@ const FRAME_PICKUP = -0.07;
 /** How far below the hook part's origin (the chain's end) its bite is. */
 const MOTOR_BITE = 0.143;
 
-const SLOTS = ["paint", "grille", "metal", "rubber", "panel", "lid", "tolex", "body", "chrome", "knob", "light", "shell", "badge", "ink", "mesh", "coat", "cheek", "glow", "horn", "grime", "plug", "violet", "satin", "facet", "shade", "cavity", "turbo", "pcblue", "pcgrey", "lacquer", "guard", "neck"] as const;
+const SLOTS = ["paint", "grille", "metal", "rubber", "panel", "lid", "tolex", "body", "chrome", "knob", "light", "shell", "badge", "ink", "mesh", "coat", "cheek", "glow", "horn", "grime", "plug", "violet", "satin", "facet", "hollow", "shade", "cavity", "turbo", "pcblue", "pcgrey", "lacquer", "guard", "neck"] as const;
 export type GearSlot = (typeof SLOTS)[number];
 /** A material per slot: paint (cabinets), grille, metal (frames, poles), rubber (feet, wheels, ramp), panel (jack
  * plates), lid (the ramp's yellow lid), tolex (guitar amps), body (red paint: the jerry can), chrome, knob, light (LEDs), shell (the
  * sculpted array's moulded composite), badge (a plain label plate), ink (the white print on a control face); and a hung line array box's own:
  * mesh (its black grille, backed nearly solid), coat (its shell's even pebble coat), cheek (its paler side panels); glow (a
  * lit key's orange, the Qone mixer's one accent); and the dance stack's own: horn (the pale painted lining of
- * its mid and high horns), grime (that lining gone dark with dust deep in a throat), plug (the bronze phase plug in a mid horn's throat), violet (its cabinets' dark violet paint), satin (the Res2 top's own coat: a smooth near-black navy with a satin sheen), facet (the Res2's mid horn lining, glossier, each flat face a step lighter or darker by where it faces: see `facets`), shade (that paint down a horn cell, darkened per vertex as the light falls off toward the throat: see `fade`) and cavity (that paint deep inside a bass mouth, where the sky's light hardly reaches: the light from the room round it is cut to a sixth, as the box would shade it); and the tri-amp rig's turbo (the Flashlight's TurboBlue, a near-black blue, semi-matt and textured); and the connectors' pcblue and pcgrey (powerCON's blue power-in and grey power-out housings); and the guitar's lacquer (its body paint), guard (its pickguard) and neck (pale maple). */
+ * its mid and high horns), grime (that lining gone dark with dust deep in a throat), plug (the bronze phase plug in a mid horn's throat), violet (its cabinets' dark violet paint), satin (the Res2 top's own coat: a smooth near-black navy with a satin sheen), facet (the Res2's horn lining, glossier, its soft shade baked into each vertex: see `shaded`), hollow (satin shaded the same way, down its bass mouth), shade (that paint down a horn cell, darkened per vertex as the light falls off toward the throat: see `fade`) and cavity (that paint deep inside a bass mouth, where the sky's light hardly reaches: the light from the room round it is cut to a sixth, as the box would shade it); and the tri-amp rig's turbo (the Flashlight's TurboBlue, a near-black blue, semi-matt and textured); and the connectors' pcblue and pcgrey (powerCON's blue power-in and grey power-out housings); and the guitar's lacquer (its body paint), guard (its pickguard) and neck (pale maple). */
 export type GearLook = Record<GearSlot, THREE.Material>;
 
-/** A ramp from black to white along u, read as the `facet` lining's ambient occlusion at the `uv1` that `facets` writes:
+/** A ramp from black to white along u, read as the `facet` and `hollow` linings' ambient occlusion at the `uv1` that `shaded` writes:
  * the sky's image light ignores vertex colours' darkness in its sheen, so a face turned away is darkened here too. */
 export const RAMP = (() => {
   const px = new Uint8Array(256 * 4);
@@ -182,7 +182,7 @@ export function gearLook(): GearLook {
     shell: std(0x1f6f78, 0.32, 0.1), badge: std(0xd9d6cf, 0.5), ink: std(0xe4e2dc, 0.7),
     mesh: std(0x141518, 0.6, 0.4), coat: std(0x1d1e20, 0.9), cheek: std(0x55574f, 0.92),
     glow: new THREE.MeshStandardMaterial({ color: 0xee6a1f, emissive: 0xee6a1f, emissiveIntensity: 0.7, roughness: 0.5 }),
-    horn: std(0x7a7e75, 0.7), grime: std(0x4a4a42, 0.85), plug: std(0x6e5636, 0.5, 0.55), violet: std(0x160a2b, 0.86), satin: std(0x15142a, 0.4), facet: Object.assign(std(0x7a7e75, 0.5), { vertexColors: true, aoMap: RAMP }), shade: Object.assign(std(0x160a2b, 0.86), { vertexColors: true }), turbo: std(0x0e1422, 0.82),
+    horn: std(0xb6babd, 0.55), grime: std(0x4a4a42, 0.85), plug: std(0x6e5636, 0.5, 0.55), violet: std(0x160a2b, 0.86), satin: std(0x15142a, 0.4), facet: Object.assign(std(0xb6babd, 0.45), { vertexColors: true, aoMap: RAMP }), hollow: Object.assign(std(0x15142a, 0.5), { vertexColors: true, aoMap: RAMP }), shade: Object.assign(std(0x160a2b, 0.86), { vertexColors: true }), turbo: std(0x0e1422, 0.82),
     pcblue: std(0x1f63c4, 0.42), pcgrey: std(0xa3a8ae, 0.5),
     cavity: new THREE.MeshStandardMaterial({ color: 0x050409, roughness: 1, envMapIntensity: 0.02 }),
     lacquer: lacquered(GUITAR_FINISHES[0].body), guard: guarded(GUITAR_FINISHES[0].guard),
@@ -1692,26 +1692,57 @@ function fade(p: Piece, lit: number, dark: number, floor = 0.12, k = 2): Piece {
   return { geo: p.geo, slot: "shade" };
 }
 
-/** A piece in the `facet` lining: each flat face painted a step lighter or darker by how square it faces `key` (the
- * photo's studio light, high on the left and in front), down to `lo` of the colour for a face turned away, and the
- * lot falling to `deep` of that toward `dark` (the throat), as the real horn's folds read as pale and dark facets. */
-function facets(p: Piece, key: THREE.Vector3, lit: number, dark: number, lo = 0.72, deep = 0.78): Piece {
-  const geo = p.geo.index ? p.geo.toNonIndexed() : p.geo, pos = geo.getAttribute("position"), col = new Float32Array(pos.count * 3), uv1 = new Float32Array(pos.count * 2).fill(0.5);
-  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), L = key.clone().normalize();
-  for (let i = 0; i + 2 < pos.count; i += 3) {
-    a.fromBufferAttribute(pos, i); b.fromBufferAttribute(pos, i + 1); c.fromBufferAttribute(pos, i + 2);
-    const n = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
-    if (n.z < 0) n.negate(); // every face here looks out of the mouth
-    const face = lo + (1 - lo) * Math.max(0, n.dot(L)) ** 2;
-    for (let j = 0; j < 3; j++) {
-      const s = clamp((pos.getZ(i + j) - dark) / (lit - dark), 0, 1), v = face * (deep + (1 - deep) * s);
-      col.fill(v, (i + j) * 3, (i + j) * 3 + 3);
-      uv1[(i + j) * 2] = v;
+/** A hollow's lining with its soft shade baked in. `pieces` are split until no edge is over `edge` (the same cuts
+ * from both sides of a shared edge, so no cracks), and each vertex is shaded by how much of the room it sees: the share
+ * of 48 cosine-weighted rays that clear `walls`. That gives the dark in the creases, the plug's shadow on the walls and
+ * the fall-off into a throat. With a `key`, each flat face also goes a step lighter or darker by how square it faces
+ * it, so the folds read. The shade goes in the vertex colours and in `uv1` for `RAMP`, which the sky's light obeys. */
+function shaded(slot: "facet" | "hollow", pieces: Piece[], walls: Piece[], { key, floor, gamma, tint = 1, edge = 0.045 }: { key?: THREE.Vector3; floor: number; gamma: number; tint?: number; edge?: number }): Piece[] {
+  const corners = (p: Piece) => {
+    const geo = p.geo.index ? p.geo.toNonIndexed() : p.geo, pos = geo.getAttribute("position");
+    return Array.from({ length: pos.count / 3 }, (_, i) => [0, 1, 2].map((j) => new THREE.Vector3().fromBufferAttribute(pos, i * 3 + j)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3]);
+  };
+  const blockers = walls.flatMap(corners), ray = new THREE.Ray(), hit = new THREE.Vector3(), L = key?.clone().normalize();
+  const rays = Array.from({ length: 48 }, (_, i) => { const r = Math.sqrt((i + 0.5) / 48), q = i * 2.39996; return new THREE.Vector3(r * Math.cos(q), r * Math.sin(q), Math.sqrt(1 - r * r)); });
+  return pieces.map((p) => {
+    const tris: { v: THREE.Vector3[]; n: THREE.Vector3 }[] = [];
+    const split = (v: [THREE.Vector3, THREE.Vector3, THREE.Vector3], n: THREE.Vector3) => {
+      const len = [0, 1, 2].map((j) => v[j]!.distanceTo(v[(j + 1) % 3]!)), j = len.indexOf(Math.max(...len));
+      if (len[j]! <= edge) return void tris.push({ v, n });
+      const [a, b, c] = [v[j]!, v[(j + 1) % 3]!, v[(j + 2) % 3]!], m = a.clone().add(b).multiplyScalar(0.5);
+      split([a, m, c], n);
+      split([m, b, c], n);
+    };
+    for (const v of corners(p)) split(v, v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])).normalize());
+    // a vertex's sight, averaged over the triangles of one flat face that meet there (so no seam between them), each
+    // looked from a few millimetres in toward its middle (a point on a crease would otherwise see only the next wall)
+    const at = (v: THREE.Vector3, n: THREE.Vector3) => [...v.toArray(), ...n.toArray()].map((x) => Math.round(x * 1e4)).join();
+    const seen = new Map<string, { sum: number; n: number }>();
+    for (const { v, n } of tris) {
+      const middle = v[0]!.clone().add(v[1]!).add(v[2]!).divideScalar(3), turn = new THREE.Quaternion().setFromUnitVectors(Z, n);
+      for (const q of v) {
+        ray.origin.copy(q).lerp(middle, Math.min(1, 0.006 / Math.max(1e-6, q.distanceTo(middle)))).addScaledVector(n, 0.001);
+        let clear = 0;
+        for (const d of rays) {
+          ray.direction.copy(d).applyQuaternion(turn);
+          if (!blockers.some(([a, b, c]) => ray.intersectTriangle(a, b, c, false, hit))) clear++;
+        }
+        const k = at(q, n), was = seen.get(k) ?? { sum: 0, n: 0 };
+        seen.set(k, { sum: was.sum + clear / rays.length, n: was.n + 1 });
+      }
     }
-  }
-  geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  geo.setAttribute("uv1", new THREE.BufferAttribute(uv1, 2));
-  return { geo, slot: "facet" };
+    const pos: number[] = [], nor: number[] = [], col: number[] = [], uv1: number[] = [];
+    for (const { v, n } of tris) {
+      const face = L ? 0.74 + 0.26 * Math.max(0, n.dot(L)) ** 2 : 1;
+      for (const q of v) {
+        const s = seen.get(at(q, n))!, light = face * (floor + (1 - floor) * Math.min(1, s.sum / s.n / 0.7) ** gamma), c = light ** tint;
+        pos.push(...q.toArray()); nor.push(...n.toArray()); col.push(c, c, c); uv1.push(light, 0.5);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    for (const [name, data, size] of [["position", pos, 3], ["normal", nor, 3], ["color", col, 3], ["uv1", uv1, 2]] as const) geo.setAttribute(name, new THREE.Float32BufferAttribute(data, size));
+    return { geo, slot };
+  });
 }
 
 /** A thin box cut into `rows` along z (so `fade` has vertices to grade across), centred at `at`. */
@@ -1842,13 +1873,11 @@ function res2Pieces(): Record<string, Build> {
       walls.push([Mt, C, Q], [Mt, Q, S], [Q, R, S], [C, P, Q], [Q, P, R], [R, P, T]);
     }
   }
-  // the walls in the glossier `facet` lining, each face a step lighter or darker, so the folds read as the photo's do
-  const key = new THREE.Vector3(-0.5, -0.2, 0.85);
-  mid.pieces.push(facets(faces("horn", walls), key, f - 0.02, zt));
   // behind the opening it is black back to the driver: the octagon round the cone, flat top and sides
   const oct = (r: number) => Array.from({ length: 8 }, (_, i) => { const q = ((i + 0.5) / 8) * Math.PI * 2, k = r / Math.cos(Math.PI / 8); return [Math.cos(q) * k, mcy + Math.sin(q) * k]; });
   const opening = [[111, 37.5], [69, 82], [-69, 82], [-111, 37.5], [-111, -37.5], [-69, -82], [69, -82], [111, -37.5]].map(([u, v]) => M(u!, v!, v === 82 || v === -82 ? 147 : 150));
-  mid.pieces.push(ringWalls("cavity", [opening, oct(mm(92)).map(([x, y]) => new THREE.Vector3(x!, y!, zt))]));
+  const neck = ringWalls("cavity", [opening, oct(mm(92)).map(([x, y]) => new THREE.Vector3(x!, y!, zt))]);
+  mid.pieces.push(neck);
   mid.pieces.push(frontPlate("knob", oct(mm(92)), [oct(mm(66))], zt + 0.012, 0.012, 0.003), frontPlate("cavity", oct(mm(94)), [], zt - 0.002, 0.006));
 
   // ---- the plug: the arrowhead across the throat, as the same photo solves it: a blunt cap on the left, a flat ridge,
@@ -1859,7 +1888,11 @@ function res2Pieces(): Record<string, Build> {
   const back = [[-50, 44], [50, 44], [96, 0], [50, -44], [-50, -44], [-82, -20], [-82, 20]].map(([u, v]) => M(u!, v!, 215));
   const skin = [[TL, TR, B], [TL, B, A], [A, B, BR], [A, BR, BL], [TR, tip, B], [B, tip, BR], [TL, A, L1], [L1, A, L2], [L2, A, BL]];
   front.forEach((a, i) => { const j = (i + 1) % front.length; skin.push([a, front[j]!, back[i]!], [front[j]!, back[j]!, back[i]!]); });
-  plugB.pieces.push(facets(faces("horn", skin), key, f - 0.118, zt, 0.75, 0.9));
+  // both in the glossier `facet` lining, shaded by each other: the plug's shadow lies on the walls behind it
+  const key = new THREE.Vector3(-0.5, -0.2, 0.85), lining = faces("horn", walls), head = faces("horn", skin);
+  const throat = [lining, head, neck, frontPlate("cavity", oct(mm(94)), [], zt - 0.002, 0.006)], silver = { key, floor: 0.3, gamma: 0.9, tint: 0.5 };
+  mid.pieces.push(...shaded("facet", [lining], throat, silver));
+  plugB.pieces.push(...shaded("facet", [head], throat, silver));
 
   // ---- driver: the 8" cone behind the plug, its black roll surround and dark paper cone
   drv.pieces.push(lathe("knob", [[0, drR, drR], [0.006, drR * 0.9, drR * 0.9], [0.003, drR * 0.8, drR * 0.8]], { seg: 24, m: new THREE.Matrix4().makeTranslation(0, mcy, zt) }));
@@ -1867,7 +1900,9 @@ function res2Pieces(): Record<string, Build> {
 
   // ---- hf horn: straight walls from its mouth to the compression driver's round throat
   const hz = f - 0.016, hd = 0.19;
-  hf.pieces.push(ringWalls("horn", [ring8(0, hcy, f - 0.002, hA + 0.008, hC + 0.008), ring8(0, hcy, hz, hA, hC), ring8(0, hcy, hz - hd, 0.016, 0.012)]));
+  const flare = ringWalls("horn", [ring8(0, hcy, hz, hA, hC), ring8(0, hcy, hz - hd, 0.016, 0.012)]);
+  hf.pieces.push(ringWalls("horn", [ring8(0, hcy, f - 0.002, hA + 0.008, hC + 0.008), ring8(0, hcy, hz, hA, hC)]));
+  hf.pieces.push(...shaded("facet", [flare], [flare], { key: new THREE.Vector3(-0.5, -0.2, 0.85), floor: 0.34, gamma: 0.8, tint: 0.5 }));
   hf.pieces.push(disc("grime", 0.013, 0.004, "z", [0, hcy, hz - hd + 0.002], 14), disc("horn", 0.008, 0.012, "z", [0, hcy, hz - hd + 0.006], 12));
 
   // ---- band: the violet face between the panel and the bass mouth, round the panel
@@ -1875,11 +1910,12 @@ function res2Pieces(): Record<string, Build> {
 
   // ---- bass horn: the mouth to the floor, its walls closing on the throat, the strut, a bracket, the corner fillets
   const by0 = t, by1 = top(551), ty0 = top(811), ty1 = top(655), tA = mm(141.5), bdeep = 0.36;
-  // the walls painted violet just at the mouth, going to the near-black of a deep hollow an eighth in, as the light dies
-  const mouthB = [-pw, pw, by0, by1], throatB = [-tA, tA, ty0, ty1], k = 0.12, part = mouthB.map((v, i) => v + (throatB[i]! - v) * k);
-  bass.pieces.push(frustum("satin", mouthB, part, f - 0.004, bdeep * k), frustum("cavity", part, throatB, f - 0.004 - bdeep * k, bdeep * (1 - k)));
-  bass.pieces.push(box("knob", [tA * 2, ty1 - ty0, 0.006], [0, (ty0 + ty1) / 2, f - 0.004 - bdeep - 0.003]));
-  bass.pieces.push(rod("violet", [0, by0, f - 0.04], [0, ty1, f - 0.004 - bdeep + 0.02], 0.012, 6));
+  // the walls in the cabinet's coat at the mouth, going near-black as the hollow shades itself; the divider is a board
+  // standing on edge down the middle, its front edge running from the floor at the mouth up and back to the throat
+  const zb = f - 0.004 - bdeep, rear = box("cavity", [tA * 2, ty1 - ty0, 0.006], [0, (ty0 + ty1) / 2, zb - 0.003]);
+  const hollow = frustum("satin", [-pw, pw, by0, by1], [-tA, tA, ty0, ty1], f - 0.004, bdeep);
+  const board = prism("satin", [[f - 0.04, by0], [zb + 0.02, ty1], [zb + 0.02, ty0]], 0.022, 0);
+  bass.pieces.push(...shaded("hollow", [hollow, board], [hollow, board, rear], { floor: 0.04, gamma: 1.6, edge: 0.08 }), rear);
   bass.pieces.push(box("knob", [0.028, 0.05, 0.006], [0.02, (ty0 + by0) / 2 + 0.03, f - 0.2], { bevel: 0.002 }));
   for (const s of [-1, 1]) bass.pieces.push(prism("satin", [[f - 0.004, by0], [f - 0.004, by0 + 0.034], [f - 0.045, by0]], 0.034, s * (pw - 0.017)));
 
