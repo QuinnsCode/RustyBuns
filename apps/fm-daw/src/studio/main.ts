@@ -89,6 +89,7 @@ import { gearKit, gearKitLook } from "./gear-kit.ts";
 import { Keys, Kit, lowC, partOf, type Part } from "./played.ts";
 import { drumKit } from "@rustybuns/models/drums";
 import { GuitarLine, askIce } from "./guitar-line.ts";
+import { openRack } from "../rack/open.ts";
 import { fadeSlice, mountTune } from "./hear.ts";
 import { mountSocial } from "./social.ts";
 import type { ToWorklet } from "../engine/messages.ts";
@@ -1210,7 +1211,14 @@ function seatState(): SeatState {
   const sat = !!keysSpot && jam.me.seat === keysSpot.id, kind = sat ? voiceKind(project.tracks[trackFor(keysSpot, project)]?.params) : null;
   return { keys: sat ? (kind === "tine-ep" || kind === "fm-slab" ? "piano" : "synth") : null, input: myGuitar === null ? null : myInput, refused, board: myBoard, design: atDesign() };
 }
-const seatBar = mountSeatBar(document.body, seatState, { keys: switchKeys, plug: (input) => void guitar(input), board: setBoard });
+/** The pedal rack over the room. It plays through its own amp, so your guitar's chain here goes quiet for you until it closes. */
+function pedalRack() {
+  releaseAll();
+  document.exitPointerLock?.();
+  guitars?.level("me", 0);
+  openRack({ source: myGuitar !== null && myInput === "guitar" ? "guitar" : undefined, onClose: () => guitars?.level("me", 1) });
+}
+const seatBar = mountSeatBar(document.body, seatState, { keys: switchKeys, plug: (input) => void guitar(input), board: setBoard, rack: pedalRack });
 /** `: let go of the mouse for the symbols, and back again. */
 function freeMouse() {
   if (viewHeld) return lock();
@@ -1218,6 +1226,7 @@ function freeMouse() {
   document.exitPointerLock?.();
 }
 addCommands([
+  { group: "Studio", name: "studio_pedal_rack", title: "Pedal rack", description: "Open the pedal rack over the room: Q Amp's board as flat pedals with presets; the rack_* commands are in its window", execute: () => { pedalRack(); return "The pedal rack is open"; } },
   { group: "Studio", name: "studio_design_desk", title: "Design desk", description: "Open the Design desk's choice (event space, sound design, speaker stack); walks you up to it", execute: () => { freeMouse(); releaseAll(); stand(jam); jam.me.x = deskAt.x; jam.me.z = deskAt.z; seatBar.sync(true); seatBar.design(); return "The Design desk is open"; } },
 ]);
 
