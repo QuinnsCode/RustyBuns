@@ -3,6 +3,7 @@
 // (a request is answered on eqosys's own page), and the chat is the sesh's own (src/chat.ts), as the sesh page keeps it.
 // Signed out, the link and the chat still work, and one line says what needs signing in.
 import "./social.css";
+import { permSvg } from "../perms.ts";
 import type { HubView, hub } from "@rustybuns/util/eqosys";
 import { heard, LINE_MAX, nameOf, noChat, type ChatServer } from "../chat.ts";
 import { friendOrder, invitesIn } from "./door.ts";
@@ -23,6 +24,12 @@ export interface SocialDeps {
   asked: ReadonlyMap<string, string>;
   send(text: string): void;
   online(): boolean;
+  /** Whether you hold the Speak grant: without it the World passes on no line of yours. */
+  maySpeak(): boolean;
+  /** Everyone else in the room, a row each, with their grants. */
+  roster(): Node[];
+  /** Raised hands waiting on your answer. */
+  hands(): number;
   /** The panel is opening: the room lets go of the mouse and any held notes. */
   opened(): void;
 }
@@ -60,7 +67,8 @@ export function mountSocial(d: SocialDeps) {
   const button = el("button", { type: "button", id: "social-open", className: "hud-symbol", title: "People: invite, chat, friends", hidden: true, innerHTML: svg("users") });
   button.setAttribute("aria-label", button.title);
   button.setAttribute("aria-expanded", "false");
-  button.append(badge);
+  const hand = el("span", { className: "social-hand", hidden: true, innerHTML: permSvg("hand", 14) });
+  button.append(badge, hand);
 
   const note = el("p", { className: "social-note" });
   note.setAttribute("role", "status");
@@ -73,6 +81,8 @@ export function mountSocial(d: SocialDeps) {
   const signIn = symbol("signIn", "Sign in with eqosys", () => d.signIn(), "social-sign-in");
   invite.append(myLink, signIn);
 
+  const here = el("ul", { className: "social-here" });
+  here.setAttribute("aria-label", "In this room");
   const people = el("ul", { className: "social-people" });
   const log = el("ol", { className: "social-log" });
   log.setAttribute("aria-live", "polite");
@@ -83,13 +93,13 @@ export function mountSocial(d: SocialDeps) {
   const form = el("form", { className: "social-say" }, input, send);
   form.addEventListener("submit", (e) => {
     e.preventDefault();
-    if (!input.value.trim() || !d.online() || !chat.you) return;
+    if (!input.value.trim() || input.disabled) return;
     d.send(input.value);
     input.value = "";
   });
   const panel = el("section", { id: "social", hidden: true },
     el("header", {}, invite, symbol("x", "Close", () => set(false))),
-    note, people, log, form);
+    note, here, people, log, form);
   panel.setAttribute("aria-label", "People");
   // what you type here is words, not the room's keys (WASD, Space); a browser or menu shortcut still gets through
   for (const type of ["keydown", "keyup"] as const) panel.addEventListener(type, (e) => {
@@ -130,10 +140,17 @@ export function mountSocial(d: SocialDeps) {
     }
     people.replaceChildren(...rows);
   }
+  /** The room's people and a hand waiting, as the last grants have them. */
+  function redraw() {
+    hand.hidden = !d.hands();
+    if (!open) return;
+    here.replaceChildren(...d.roster());
+    drawChat();
+  }
   function drawChat() {
-    const online = d.online() && !!chat.you;
+    const online = d.online() && !!chat.you && d.maySpeak();
     input.disabled = send.disabled = !online;
-    input.placeholder = online ? "Say something" : "Chat comes with the room";
+    input.placeholder = online ? "Say something" : d.online() && chat.you ? "Listen only: no Speak grant" : "Chat comes with the room";
     log.replaceChildren(...chat.lines.filter((l) => !l.deleted).slice(-60).map((l) =>
       el("li", { className: l.from === chat.you ? "mine" : "" }, el("b", {}, l.from === chat.you ? "You" : nameOf(chat, l.from)), " ", l.text)));
     log.scrollTop = log.scrollHeight;
@@ -147,7 +164,7 @@ export function mountSocial(d: SocialDeps) {
     if (!open) { input.blur(); return open; }
     d.opened();
     unread = 0; note.textContent = "";
-    drawBadge(); drawPeople(); drawChat();
+    drawBadge(); drawPeople(); redraw();
     void d.refresh().then(drawPeople);
     return open;
   }
@@ -163,6 +180,7 @@ export function mountSocial(d: SocialDeps) {
     },
     /** The symbol is on the HUD only while you're in the room. */
     show(to: boolean) { button.hidden = !to; if (!to) set(false); },
+    redraw,
     open: set,
     isOpen: () => open,
     state: () => ({ open, unread, lines: chat.lines.filter((l) => !l.deleted).map((l) => ({ who: nameOf(chat, l.from), mine: l.from === chat.you, text: l.text })) }),
