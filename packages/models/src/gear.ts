@@ -2710,7 +2710,7 @@ function hornShell(rim: number, lip: number, rt: number, len: number, k: number,
  * frame, each driver in a round can behind its horn, gloss teal (a custom colour; Void's own are red, black and white).
  * Seen from the front, right-handed: the 12" LF horn on the left, the 8" MF on the right, the 1.5" HF above, between
  * them. `hand` -1 is the left-handed one (Air-Motion-Line-Drawing-LH), the same box mirrored left to right with the
- * same connector plate. Measured off the front and side views (about 10 mm), the frame off all six views:
+ * same connector plate. Measured off the front and side views (about 10 mm), the frame and hoses off all six views:
  * - lf horn: rim 537 across, lip 485, throat 220, centre 268 from the left and 269 up; it runs back to its can, 380
  *   across and 246 deep, whose back is the box's back
  * - mf horn: rim 299, lip 257, throat 134, centre 703 from the left and 269 up, 229 long; can 282 across, 190 deep
@@ -2720,7 +2720,7 @@ function hornShell(rim: number, lip: number, rt: number, len: number, k: number,
  *   on each of those horns, a riser from the spine's front up and forward to the HF horn, and a clamp block with the
  *   fixing hole. Nothing reaches the floor: the box stands on its horns' rims
  * - jacks: the two NL4s under the MF can (the real ones sit round toward the LF side of it; these are dead under it)
- * - cables: the armoured hoses from the HF unit to the LF and MF cans
+ * - cables: the armoured hoses from the LF can to the MF can, and from the MF can to the HF unit
  * - badge: the plain oval on the HF horn, where the real one carries the maker's name
  */
 function airMotionPieces(hand: 1 | -1): Record<string, Build> {
@@ -2761,9 +2761,13 @@ function airMotionPieces(hand: 1 | -1): Record<string, Build> {
   mark(frame, "grab", [X(502), mm(467), Z(175)]);
   mark(frame, "pole-cup", [X(503), mm(249), Z(297)], [0, -1, 0]);
   socketPanel(jack, "sculpted-3way", "bottom", [X(703), mm(149), Z(327)], [0.12, 0.08]);
-  // the hoses from the HF unit to the two cans, each in two runs
-  const hoses: THREE.Vector3Tuple[][] = [[[X(583), 0.465, 0.13], [hand * 0.06, 0.45, -0.02], [hand * -0.08, 0.44, -0.16]], [[X(583) + hand * 0.02, 0.465, 0.12], [hand * 0.22, 0.43, 0.06], [hand * 0.24, 0.4, 0.03]]];
-  for (const run of hoses)
+  // the hoses, [from the left, up, behind the front] in mm off the back and top views: LF can to MF can behind the
+  // frame at the horns' centres, and MF can up to the back of the HF can
+  const hoses: [number, number, number][][] = [
+    [[450, 269, 485], [514, 269, 493], [560, 269, 455], [562, 269, 415], [606, 269, 375]],
+    [[629, 376, 308], [575, 430, 320], [540, 480, 300], [540, 497, 262], [555, 511, 222]],
+  ];
+  for (const run of hoses.map((h) => h.map(([x, y, behind]): THREE.Vector3Tuple => [X(x), mm(y), Z(behind)])))
     for (let i = 0; i + 1 < run.length; i++) cables.pieces.push(rod("metal", run[i]!, run[i + 1]!, 0.006));
   badge.pieces.push(box("badge", [0.046, 0.002, 0.018], [X(583), mm(541) - 0.094, plane - 0.02], { rot: [0.95, 0, 0] }));
   return { "lf-horn": lf, "mf-horn": mf, "hf-horn": hf, cans, plug, frame, jacks: jack, cables, badge };
