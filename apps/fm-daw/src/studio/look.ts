@@ -567,8 +567,9 @@ class Focus extends Pass {
         uniform sampler2D tDiffuse; uniform sampler2D tDepth; uniform float near; uniform float far; uniform vec2 px; uniform float size;
         varying vec2 vUv;
         float dist(vec2 uv) { return -perspectiveDepthToViewZ(texture2D(tDepth, uv).x, near, far); }
-        // how many pixels across a point at distance z blurs to, focused at f
-        float coc(float z, float f) { return min(size * abs(1.0 - f / z) * 1.4, size * 2.0); }
+        // how many pixels across a point at distance z blurs to, focused at f. A small room through a wide lens is sharp
+        // nearly all the way back (round 20): only what is well off the focus softens, so the surfaces keep their grain
+        float coc(float z, float f) { return clamp(size * (abs(1.0 - f / z) * 1.4 - 0.6), 0.0, size * 2.0); }
         void main() {
           float f = 1e4;
           for (int i = 0; i < 5; i++) { vec2 o = vec2(i == 1 ? 1.0 : i == 2 ? -1.0 : 0.0, i == 3 ? 1.0 : i == 4 ? -1.0 : 0.0) * 0.03; f = min(f, dist(vec2(0.5) + o)); }
@@ -593,7 +594,7 @@ class Focus extends Pass {
     u.tDiffuse!.value = readBuffer.texture; u.tDepth!.value = readBuffer.depthTexture;
     u.near!.value = this.camera.near; u.far!.value = this.camera.far;
     u.px!.value.set(1 / readBuffer.width, 1 / readBuffer.height);
-    u.size!.value = readBuffer.height / 360; // about 2 px of blur at 720 for something twice as far as the focus
+    u.size!.value = readBuffer.height / 360; // sharp from about two thirds of the focus to twice it; at half the focus, 1.6 px at 720
     renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
     this.quad.render(renderer);
   }
@@ -900,6 +901,7 @@ function flatten(root: THREE.Object3D): THREE.Group {
 
 /** The windows' glass (windows()): hidden while the room bakes its own reflections, so the panes don't reflect themselves. */
 let glassFace: THREE.MeshPhysicalMaterial | null = null;
+let satin: THREE.MeshStandardMaterial | null = null;
 
 /**
  * The control room's window as a window: every glass wall gets a satin frame with rounded edges that catch the light,
@@ -959,8 +961,68 @@ function windows(def: StudioDef, group: THREE.Group) {
       // and the smudges and streaks it catches, faint now the reflection carries it
       const st = new THREE.Mesh(pane, sheenMat); st.position.set(0, y, 0); g.add(st);
       group.add(flatten(g));
+      group.add(wainscot(p, def.colors.walls));
     }
   }
+}
+
+/**
+ * The wall under a window, panelled both sides (round 20): flat paint 0.9 m high and the room long read as a grey card.
+ * A scuffed rubber base along the foot, a rail under the sill and stiles about every metre, a few millimetres proud in a
+ * satin coat of the wall's colour, each with a dark shadow line where it meets the panel.
+ */
+function wainscot(p: ReturnType<typeof wallPieces>[number], walls: string): THREE.Group {
+  const g = new THREE.Group(); g.position.set(p.cx, 0, p.cz); g.rotation.y = p.turn; g.name = "wainscot";
+  satin ??= new THREE.MeshStandardMaterial({ color: new THREE.Color(walls).multiplyScalar(1.25), roughness: 0.42, name: "wainscot-satin" });
+  const base = surface("rubber", "#17181a"), line = jointMat(), len = p.hw * 2, bays = Math.max(1, Math.round(len / 1.1));
+  for (const k of [-1, 1]) {
+    // `proud` out from the sill's face, which stands 1 cm off the wall's own
+    const box = (bw: number, bh: number, x: number, y: number, proud: number, m: THREE.Material) => {
+      const geo = new RoundedBoxGeometry(bw, bh, proud, 1, Math.min(proud / 2.5, bw / 2.5, bh / 2.5));
+      g.add(at(new THREE.Mesh(metreUV(geo), m), x, y, k * (p.hd + 0.01 + proud / 2)));
+    };
+    box(len, 0.11, 0, 0.055, 0.014, base);
+    box(len, 0.075, 0, 0.838, 0.009, satin);
+    box(len, 0.007, 0, 0.797, 0.002, line);
+    for (let i = 0; i <= bays; i++) {
+      const x = Math.max(-p.hw + 0.035, Math.min(p.hw - 0.035, -p.hw + (i / bays) * len));
+      box(0.07, 0.69, x, 0.455, 0.008, satin);
+      for (const side of [-1, 1]) if (Math.abs(x + side * 0.04) < p.hw) box(0.006, 0.69, x + side * 0.038, 0.455, 0.002, line);
+    }
+  }
+  return flatten(g);
+}
+
+/**
+ * A suspended ceiling's metal grid (round 20): white T-bars on the seams of the tile photo (every 60 cm, in the
+ * ceiling's own metres), a few millimetres under the tiles so each catches the light along one side, and a few tiles
+ * not like the rest: yellowed with age, one with the brown ring a leak left.
+ */
+function grid(def: StudioDef, group: THREE.Group) {
+  if (def.materials?.ceiling !== "ceilingTile") return;
+  const { w, d, h } = def.size, T = 0.6, bars = new THREE.Group(); bars.name = "ceiling-grid";
+  const tee = new THREE.MeshStandardMaterial({ color: "#c4c2ba", roughness: 0.38, metalness: 0.15, name: "ceiling-tee" });
+  const bar = (bw: number, bd: number, x: number, z: number) => bars.add(at(new THREE.Mesh(new THREE.BoxGeometry(bw, 0.007, bd), tee), x, h - 0.0035, z));
+  for (let x = Math.ceil(-w / 2 / T) * T; x < w / 2; x += T) bar(0.022, d, x, 0);
+  for (let z = Math.ceil(-d / 2 / T) * T; z < d / 2; z += T) bar(w, 0.022, 0, z);
+  const rnd = mulberry32(6397);
+  const age = (opacity: number) => new THREE.MeshBasicMaterial({ color: "#5a4420", transparent: true, opacity, depthWrite: false });
+  const ages = [age(0.1), age(0.18)];
+  const ring = new THREE.MeshBasicMaterial({ color: "#4a3314", transparent: true, depthWrite: false, map: canvasTex(128, (g) => {
+    for (const [r, a, lw] of [[40, 0.3, 2], [33, 0.14, 12], [20, 0.1, 18]] as const) {
+      g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = lw; g.beginPath();
+      for (let i = 0; i <= 24; i++) { const t = (i / 24) * Math.PI * 2, k = r * (1 + Math.sin(t * 3 + 1) * 0.12 + Math.sin(t * 5) * 0.07); g.lineTo(64 + Math.cos(t) * k, 64 + Math.sin(t) * k * 0.8); }
+      g.closePath(); g.stroke();
+    }
+  }, false) });
+  const tile = (m: THREE.Material) => {
+    const x = (Math.floor((rnd() - 0.5) * (w - 2 * T) / T) + 0.5) * T, z = (Math.floor((rnd() - 0.5) * (d - 2 * T) / T) + 0.5) * T;
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(T - 0.022, T - 0.022), m);
+    q.rotation.x = Math.PI / 2; bars.add(at(q, x, h - 0.002, z));
+  };
+  for (let i = 0; i < Math.round((w * d) / 5); i++) tile(ages[i % 2]!);
+  tile(ring);
+  group.add(flatten(bars));
 }
 
 /**
@@ -1687,6 +1749,7 @@ export function dress(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera:
   warmth(def, group);
   walls(def, group);
   windows(def, group);
+  if (!def.venue) grid(def, group);
   lived(def, group);
   used(def, group, taken);
   strewn(def, group);
@@ -1801,16 +1864,21 @@ export function dress(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera:
     if (g.bloom) composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.18, 0.35, 4));
     composer.addPass(new OutputPass());
     film = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, t: { value: 0 } },
+      uniforms: { tDiffuse: { value: null }, t: { value: 0 }, px: { value: new THREE.Vector2(1 / 1280, 1 / 720) } },
       vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-      fragmentShader: `uniform sampler2D tDiffuse; uniform float t; varying vec2 vUv;
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float t; uniform vec2 px; varying vec2 vUv;
         float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + t) * 43758.5453); }
         void main() {
           vec2 q = vUv - 0.5;
           vec4 c = texture2D(tDiffuse, vUv);
           // a real lens fringes a little toward its edges: red and blue land a hair apart, nothing at the middle
-          c.r = texture2D(tDiffuse, vUv + q * 0.0025).r;
-          c.b = texture2D(tDiffuse, vUv - q * 0.0025).b;
+          c.r = texture2D(tDiffuse, vUv + q * 0.001).r;
+          c.b = texture2D(tDiffuse, vUv - q * 0.001).b;
+          // a camera sharpens what it took (round 20): each pixel pushed off its four neighbours' average, so seams,
+          // grain and scuffs read; capped, so a hard edge gets no bright halo
+          vec3 near = (texture2D(tDiffuse, vUv + vec2(px.x, 0.0)).rgb + texture2D(tDiffuse, vUv - vec2(px.x, 0.0)).rgb
+            + texture2D(tDiffuse, vUv + vec2(0.0, px.y)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, px.y)).rgb) * 0.25;
+          c.rgb += clamp((texture2D(tDiffuse, vUv).rgb - near) * 0.6, -0.06, 0.06);
           c.rgb *= 1.0 - dot(q, q) * 0.55;            // the lens darkens toward its corners
           c.rgb += (hash(vUv * 977.0) - 0.5) * 0.025; // film grain
           gl_FragColor = c;
@@ -1862,6 +1930,7 @@ export function dress(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera:
     resize(wpx, hpx) {
       renderer.setSize(wpx, hpx, false);
       if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(wpx, hpx); }
+      (film?.uniforms.px!.value as THREE.Vector2 | undefined)?.set(1 / (wpx * renderer.getPixelRatio()), 1 / (hpx * renderer.getPixelRatio()));
     },
     state: () => ({ quality, lights: lights.length + lamps.length + lampLights.length + 1, shadows: shadowers.length, post, tone: g.tone ? "aces" : "none", exposure: renderer.toneMappingExposure, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, fps, ground: bake, env: high ? "room" : "generated" }),
   };
