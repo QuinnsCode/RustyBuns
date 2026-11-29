@@ -20,6 +20,8 @@ export interface DeskHost {
   atDesk(): boolean;
   /** In the room and playing: the mixer button shows (left out: always). */
   ready?(): boolean;
+  /** Which sources (sources.ts) each channel carries, by channel id, in words. */
+  tags?(): Record<string, string>;
   /** What is cabled into aux `aux`'s return, in words ("" for nothing). */
   cabled?(aux: number): string;
   /** The audio's sample rate, for the Shape editor's curve (left out: 48 kHz). */

@@ -10,6 +10,7 @@ import { gear } from "@rustybuns/models/gear";
 import { bassSynth, keysKind, keysSynth } from "./gear-models.ts";
 import { footprint } from "./gear-wall.ts";
 import { metreUV, surface, wallSurface } from "./look.ts";
+import { sourceModel } from "./source-models.ts";
 import { deckHeight, inStage, thingBox, wallPieces, type Prop, type Side, type Spot, type StudioDef, type Wall } from "./room.ts";
 import { stageModel } from "./stage-model.ts";
 import type { Crowd } from "./stage-build.ts";
@@ -63,7 +64,9 @@ export function spotModel(s: Spot, bass?: StudioDef["bass"], keys?: StudioDef["k
   const box = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number) => {
     const o = new THREE.Mesh(metreUV(new THREE.BoxGeometry(w, h, d)), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o;
   };
-  if (s.kind === "keys") g.add(keysSynth(s, keysKind(s, undefined, keys)).synth.group);
+  if (s.kind === "guitar" || s.kind === "aux" || s.kind === "rack") g.add(sourceModel(s));
+  else if (s.kind === "piano") g.add(keysSynth(s, "tine-ep").synth.group);
+  else if (s.kind === "keys") g.add(keysSynth(s, keysKind(s, undefined, keys)).synth.group);
   else if (s.kind === "bass") g.add(bassSynth(s, bass).synth.group);
   else if (s.kind === "drums") g.add(drumKit({ shell: t.color, quality: "low" }).group);
   else if (s.kind === "booth") g.add(gear("mic-stand"));
