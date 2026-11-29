@@ -1912,7 +1912,7 @@ function res2Pieces(): Record<string, Build> {
   const zb = f - 0.004 - bdeep, rear = box("cavity", [tA * 2, ty1 - ty0, 0.006], [0, (ty0 + ty1) / 2, zb - 0.003]);
   const hollow = frustum("satin", [-pw, pw, by0, by1], [-tA, tA, ty0, ty1], f - 0.004, bdeep);
   const board = prism("satin", [[f - 0.04, by0], [zb + 0.02, ty1], [zb + 0.02, ty0]], 0.022, 0);
-  bass.pieces.push(...shaded("hollow", [hollow, board], [hollow, board, rear], { floor: 0.035, gamma: 1.9, edge: 0.08 }), ...shaded("hollow", [{ ...rear, slot: "cavity" }], [hollow, board, rear], { floor: 0, gamma: 3, edge: 0.3 }));
+  bass.pieces.push(...shaded("hollow", [hollow], [hollow, board, rear], { floor: 0.035, gamma: 1.9, edge: 0.08 }), ...shaded("hollow", [board], [hollow, board, rear], { floor: 0.35, gamma: 1, edge: 0.08 }), ...shaded("hollow", [{ ...rear, slot: "cavity" }], [hollow, board, rear], { floor: 0, gamma: 3, edge: 0.3 }));
   bass.pieces.push(box("knob", [0.028, 0.05, 0.006], [0.02, (ty0 + by0) / 2 + 0.03, f - 0.2], { bevel: 0.002 }));
   for (const s of [-1, 1]) bass.pieces.push(prism("satin", [[f - 0.004, by0], [f - 0.004, by0 + 0.034], [f - 0.045, by0]], 0.034, s * (pw - 0.017)));
 
