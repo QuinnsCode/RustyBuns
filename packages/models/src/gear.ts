@@ -182,7 +182,7 @@ export function gearLook(): GearLook {
     shell: std(0x1f6f78, 0.32, 0.1), badge: std(0xd9d6cf, 0.5), ink: std(0xe4e2dc, 0.7),
     mesh: std(0x141518, 0.6, 0.4), coat: std(0x1d1e20, 0.9), cheek: std(0x55574f, 0.92),
     glow: new THREE.MeshStandardMaterial({ color: 0xee6a1f, emissive: 0xee6a1f, emissiveIntensity: 0.7, roughness: 0.5 }),
-    horn: std(0xb6babd, 0.55), grime: std(0x4a4a42, 0.85), plug: std(0x6e5636, 0.5, 0.55), violet: std(0x160a2b, 0.86), satin: std(0x15142a, 0.4), facet: Object.assign(std(0xb6babd, 0.45), { vertexColors: true, aoMap: RAMP }), hollow: Object.assign(std(0x15142a, 0.5), { vertexColors: true, aoMap: RAMP }), shade: Object.assign(std(0x160a2b, 0.86), { vertexColors: true }), turbo: std(0x0e1422, 0.82),
+    horn: std(0xa8abae, 0.55), grime: std(0x4a4a42, 0.85), plug: std(0x6e5636, 0.5, 0.55), violet: std(0x160a2b, 0.86), satin: std(0x15142a, 0.4), facet: Object.assign(std(0xa8abae, 0.45), { vertexColors: true, aoMap: RAMP }), hollow: Object.assign(std(0x15142a, 0.5), { vertexColors: true, aoMap: RAMP }), shade: Object.assign(std(0x160a2b, 0.86), { vertexColors: true }), turbo: std(0x0e1422, 0.82),
     pcblue: std(0x1f63c4, 0.42), pcgrey: std(0xa3a8ae, 0.5),
     cavity: new THREE.MeshStandardMaterial({ color: 0x050409, roughness: 1, envMapIntensity: 0.02 }),
     lacquer: lacquered(GUITAR_FINISHES[0].body), guard: guarded(GUITAR_FINISHES[0].guard),
@@ -1714,28 +1714,25 @@ function shaded(slot: "facet" | "hollow", pieces: Piece[], walls: Piece[], { key
       split([m, b, c], n);
     };
     for (const v of corners(p)) split(v, v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])).normalize());
-    // a vertex's sight, averaged over the triangles of one flat face that meet there (so no seam between them), each
-    // looked from a few millimetres in toward its middle (a point on a crease would otherwise see only the next wall)
-    const at = (v: THREE.Vector3, n: THREE.Vector3) => [...v.toArray(), ...n.toArray()].map((x) => Math.round(x * 1e4)).join();
-    const seen = new Map<string, { sum: number; n: number }>();
+    // each vertex's sight is looked once per flat face (so no seam between its triangles), from a few millimetres in
+    // toward a triangle's middle (a point on a crease would otherwise see only the next wall)
+    const seen = new Map<string, number>(), pos: number[] = [], nor: number[] = [], col: number[] = [], uv1: number[] = [];
     for (const { v, n } of tris) {
       const middle = v[0]!.clone().add(v[1]!).add(v[2]!).divideScalar(3), turn = new THREE.Quaternion().setFromUnitVectors(Z, n);
-      for (const q of v) {
-        ray.origin.copy(q).lerp(middle, Math.min(1, 0.006 / Math.max(1e-6, q.distanceTo(middle)))).addScaledVector(n, 0.001);
-        let clear = 0;
-        for (const d of rays) {
-          ray.direction.copy(d).applyQuaternion(turn);
-          if (!blockers.some(([a, b, c]) => ray.intersectTriangle(a, b, c, false, hit))) clear++;
-        }
-        const k = at(q, n), was = seen.get(k) ?? { sum: 0, n: 0 };
-        seen.set(k, { sum: was.sum + clear / rays.length, n: was.n + 1 });
-      }
-    }
-    const pos: number[] = [], nor: number[] = [], col: number[] = [], uv1: number[] = [];
-    for (const { v, n } of tris) {
       const face = L ? 0.74 + 0.26 * Math.max(0, n.dot(L)) ** 2 : 1;
       for (const q of v) {
-        const s = seen.get(at(q, n))!, light = face * (floor + (1 - floor) * Math.min(1, s.sum / s.n / 0.7) ** gamma), c = light ** tint;
+        const k = [...q.toArray(), ...n.toArray()].map((x) => Math.round(x * 1e4)).join();
+        let sight = seen.get(k);
+        if (sight === undefined) {
+          ray.origin.copy(q).lerp(middle, Math.min(1, 0.006 / Math.max(1e-6, q.distanceTo(middle)))).addScaledVector(n, 0.001);
+          let clear = 0;
+          for (const d of rays) {
+            ray.direction.copy(d).applyQuaternion(turn);
+            if (!blockers.some(([a, b, c]) => ray.intersectTriangle(a, b, c, false, hit))) clear++;
+          }
+          seen.set(k, (sight = clear / rays.length));
+        }
+        const light = face * (floor + (1 - floor) * Math.min(1, sight / 0.7) ** gamma), c = light ** tint;
         pos.push(...q.toArray()); nor.push(...n.toArray()); col.push(c, c, c); uv1.push(light, 0.5);
       }
     }
@@ -1915,7 +1912,7 @@ function res2Pieces(): Record<string, Build> {
   const zb = f - 0.004 - bdeep, rear = box("cavity", [tA * 2, ty1 - ty0, 0.006], [0, (ty0 + ty1) / 2, zb - 0.003]);
   const hollow = frustum("satin", [-pw, pw, by0, by1], [-tA, tA, ty0, ty1], f - 0.004, bdeep);
   const board = prism("satin", [[f - 0.04, by0], [zb + 0.02, ty1], [zb + 0.02, ty0]], 0.022, 0);
-  bass.pieces.push(...shaded("hollow", [hollow, board], [hollow, board, rear], { floor: 0.04, gamma: 1.6, edge: 0.08 }), rear);
+  bass.pieces.push(...shaded("hollow", [hollow, board], [hollow, board, rear], { floor: 0.035, gamma: 1.9, edge: 0.08 }), ...shaded("hollow", [{ ...rear, slot: "cavity" }], [hollow, board, rear], { floor: 0, gamma: 3, edge: 0.3 }));
   bass.pieces.push(box("knob", [0.028, 0.05, 0.006], [0.02, (ty0 + by0) / 2 + 0.03, f - 0.2], { bevel: 0.002 }));
   for (const s of [-1, 1]) bass.pieces.push(prism("satin", [[f - 0.004, by0], [f - 0.004, by0 + 0.034], [f - 0.045, by0]], 0.034, s * (pw - 0.017)));
 
