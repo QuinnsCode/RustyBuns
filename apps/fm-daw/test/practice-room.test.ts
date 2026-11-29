@@ -14,7 +14,7 @@ const addr = (c: string) => c.repeat(64);
 const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 
 /** The edge's Lobby, shared by every room built with it. */
-async function edge() {
+async function edge(env: ConstructorParameters<typeof Lobby>[1] = {}) {
   const store = new Map<string, unknown>();
   const ctx = {
     storage: {
@@ -23,7 +23,7 @@ async function edge() {
     },
     gate: Promise.resolve() as Promise<unknown>, blockConcurrencyWhile: (f: () => Promise<unknown>) => (ctx.gate = f()),
   };
-  const lobby = new Lobby(ctx, {});
+  const lobby = new Lobby(ctx, env);
   await ctx.gate;
   const worldEnv: WorldEnv = { LOBBY: { idFromName: () => "lobby", get: () => ({ fetch: (url, init) => lobby.fetch(new Request(url, init)) }) } };
   const usage = async () => UsageReply(await (await lobby.fetch(new Request("https://lobby/usage"))).json()).rooms ?? {};
@@ -100,6 +100,26 @@ test("an event's room has no tier, and a guest naming an event keeps a guest's",
   expect(host.sent.some((m) => m.t === "session")).toBe(false);
   const sly = await setup(worldEnv, "sly-room-abcd");
   expect((await sly.join(guest(), key, "event=ev_made_up")).ws.sent).toContainEqual({ t: "session", tier: "guest", people: 4, at: T0, until: T0 + HOUR });
+});
+
+test("a tier's totals turn nobody away: past half of its rooms-at-once mark the owner's phone hears once, and past the mark rooms still open", async () => {
+  setSystemTime(new Date(T0));
+  const pushes: { url: string; body: string }[] = [], real = globalThis.fetch;
+  globalThis.fetch = Object.assign(async (url: string | URL | Request, init?: RequestInit) => { pushes.push({ url: String(url), body: String(init?.body) }); return new Response("ok"); }, { preconnect: real.preconnect });
+  try {
+    const { worldEnv, usage } = await edge({ ALERT_NTFY: "https://ntfy.test/a-private-topic" });
+    const mark = tier("guest").open, opened = [];
+    for (let i = 0; i < mark + 1; i++) {
+      const r = await setup(worldEnv, `room-${i}-abcd`);
+      opened.push((await r.join(guest(addr("abcdef0123456789"[i]!)))).ws.closed);
+      if (i === mark / 2 - 2) expect(pushes).toEqual([]);
+      if (i === mark / 2 - 1) expect(pushes).toEqual([{ url: "https://ntfy.test/a-private-topic", body: `${mark / 2} open at once, the mark is ${mark}. Nobody is turned away.` }]);
+    }
+    expect(opened).toEqual(opened.map(() => null));
+    // half, 80% and all of it: three pushes, none twice
+    expect(pushes.length).toBe(3);
+    expect((await usage())["2026-11"]!.guest).toMatchObject({ rooms: mark + 1, turnedAway: 0 });
+  } finally { globalThis.fetch = real; }
 });
 
 test("the Lobby turns away a check-in whose tier it doesn't know", async () => {

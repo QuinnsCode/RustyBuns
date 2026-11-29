@@ -4,7 +4,7 @@
 import { next } from "./bacron.ts";
 import type { Job, Run } from "./api.ts";
 import type { Store } from "./store.ts";
-import { push } from "./live.ts";
+import { push } from "@rustybuns/util/ntfy";
 
 const MINUTE = 60_000;
 const SETTLE_MS = 250;
@@ -39,7 +39,7 @@ export function withPush(send: Deliver, topic: string): Deliver {
   return async (job, scheduledAt, firedAt) => {
     const out = await send(job, scheduledAt, firedAt);
     if (job.action.kind !== "remind") return out;
-    const error = await push(topic, `${job.app}: ${job.name}`, job.why || job.note);
+    const error = await push(topic, `${job.app}: ${job.name}`, job.why || job.note, { tags: "alarm_clock", agent: "cron-swanson" });
     return error ? { ...out, error } : out;
   };
 }

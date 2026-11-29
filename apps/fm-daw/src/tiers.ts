@@ -1,12 +1,13 @@
-// What a room gets online, by who opened it (#6624): how many people, for how long, how many such rooms are open at
-// once and how many room-hours a month. A new tier is a row in TIERS. Nobody signed in is a `guest` (a practice room);
+// What a room gets online, by who opened it (#6624): how many people and for how long. A tier's totals (`open` rooms
+// at once, `monthHours` room-hours a month) turn nobody away: they are marks, and the owner's phone hears as a tier
+// passes half, 80% and all of one, then each time it doubles again (`marks`), and limits it by hand. A new tier is a row in TIERS. Nobody signed in is a `guest` (a practice room);
 // an eqosys account is an `account`; an account the owner gave a role on eqosys's People tab (it rides in the token's
 // `access`) gets the last row whose `tag` it carries. The Worker names the tier (src/worker.ts), the World holds its
 // room to it (packages/desktop/world.ts), and the Lobby keeps the ledger below and counts what was used (GET /usage).
 // An event's room has no tier: anyone the event lets in walks in.
 //
-// The price behind the caps: a room is one Durable Object, about 1 cent an hour while people are in it, so a tier's
-// worst month is its `monthHours` cents.
+// The price behind the marks: a room is one Durable Object, about 1 cent an hour while people are in it, so a tier
+// at its `monthHours` mark has cost that many cents. The Lobby's MAX_ROOMS (every room, tiered or not) is the hard stop.
 import { int, num, obj, oneOf, opt, rec, str, type Of } from "@rustybuns/util/guard";
 
 export const TIERS = [
@@ -48,11 +49,13 @@ export type TierAsk = Of<typeof TierAsk>;
 /** A month's use of one tier: rooms opened, room-hours run, rooms that ran to their time, and rooms turned away. */
 export const TierTotal = obj({ rooms: int(0, 1e9), hours: num(0, 1e9), byLimit: int(0, 1e9), turnedAway: int(0, 1e9) });
 export type TierTotal = Of<typeof TierTotal>;
+/** The highest step of each mark the owner was told about, in percent. */
+const Told = obj({ open: opt(int(0, 1e9)), hours: opt(int(0, 1e9)) });
 const Open = obj({ tier: TierNameGuard, at: num(0, 1e15), addr: opt(HASH) });
 /** The Lobby's book of tiered rooms: the open ones, today's rooms per guest address, and each month's totals per tier. */
 export const Ledger = obj({
   open: rec(Open, 10_000), day: str(10, { min: 0 }), today: rec(int(0, 1e6), 100_000),
-  months: rec(rec(TierTotal, 100), 1000),
+  months: rec(rec(TierTotal, 100), 1000), told: opt(rec(rec(Told, 100), 1000)),
 });
 export type Ledger = Of<typeof Ledger>;
 export const emptyLedger = (): Ledger => ({ open: {}, day: "", today: {}, months: {} });
@@ -90,23 +93,45 @@ export function sweep(l: Ledger, now: number): Ledger {
   return out;
 }
 
-/** Why a tier has no room for this ask: its rooms are all open or its month is used up (`rooms`), or a guest's address has one open or had today's (`day`). */
-export type TierFull = "rooms" | "day";
 /**
- * A room asks to open in its tier. One already open stays open. `why` set, it is turned away and `n` is the cap it met.
- * Hours count when a room closes, so a month can run over by what is open at the time: at most `open` x `hours`.
+ * A room asks to open in its tier. One already open stays open. `why` set, it is turned away (a guest's address has a
+ * room open, or had today's) and `n` is the cap it met. A tier's totals turn nobody away: see `marks`.
  */
-export function admit(l0: Ledger, ask: TierAsk, now: number): { ledger: Ledger; why: TierFull | null; n: number } {
+export function admit(l0: Ledger, ask: TierAsk, now: number): { ledger: Ledger; why: "day" | null; n: number } {
   const l = sweep(l0, now);
   if (l.open[ask.room]) return { ledger: l, why: null, n: 0 };
-  const t = tier(ask.tier), away = (why: TierFull, n: number) => ({ ledger: count(l, now, t.name, { turnedAway: 1 }), why, n });
-  const open = Object.values(l.open);
-  if (open.filter((o) => o.tier === t.name).length >= t.open) return away("rooms", t.open);
-  if (total(l, monthOf(now), t.name).hours >= t.monthHours) return away("rooms", t.monthHours);
-  const guest = t.name === "guest" ? ask.addr : undefined;
-  if (guest && (open.some((o) => o.addr === guest) || (l.today[guest] ?? 0) >= GUEST_ROOMS_A_DAY)) return away("day", GUEST_ROOMS_A_DAY);
+  const t = tier(ask.tier), guest = t.name === "guest" ? ask.addr : undefined;
+  if (guest && (Object.values(l.open).some((o) => o.addr === guest) || (l.today[guest] ?? 0) >= GUEST_ROOMS_A_DAY)) {
+    return { ledger: count(l, now, t.name, { turnedAway: 1 }), why: "day", n: GUEST_ROOMS_A_DAY };
+  }
   const next: Ledger = { ...l, open: { ...l.open, [ask.room]: { tier: t.name, at: now, ...(guest ? { addr: guest } : {}) } }, today: guest ? { ...l.today, [guest]: (l.today[guest] ?? 0) + 1 } : l.today };
   return { ledger: count(next, now, t.name, { rooms: 1 }), why: null, n: 0 };
+}
+
+/** A tier passed a step of one of its marks: `n` of `of` rooms open at once, or room-hours this month. */
+export type Mark = { tier: TierName; what: "open" | "hours"; n: number; of: number; step: number };
+/** Half, 80%, all of it, then every further 100%. */
+const stepOf = (n: number, of: number) => { const p = (n / of) * 100; return p >= 100 ? Math.floor(p / 100) * 100 : p >= 80 ? 80 : p >= 50 ? 50 : 0; };
+/** The marks passed since the owner was last told, each step once a month. Hours count when a room closes. */
+export function marks(l: Ledger, now: number): { ledger: Ledger; passed: Mark[] } {
+  const month = monthOf(now), told = { ...l.told?.[month] }, passed: Mark[] = [];
+  for (const t of TIERS) {
+    const open = Object.values(l.open).filter((o) => o.tier === t.name).length, hours = total(l, month, t.name).hours;
+    for (const m of [{ what: "open", n: open, of: t.open }, { what: "hours", n: Math.round(hours), of: t.monthHours }] as const) {
+      const step = stepOf(m.n, m.of);
+      if (step <= (told[t.name]?.[m.what] ?? 0)) continue;
+      told[t.name] = { ...told[t.name], [m.what]: step };
+      passed.push({ tier: t.name, ...m, step });
+    }
+  }
+  return passed.length ? { ledger: { ...l, told: { [month]: told } }, passed } : { ledger: l, passed };
+}
+/** A passed mark as the push's title and body. */
+export function markLine(m: Mark): { title: string; body: string } {
+  const title = `FM DAW ${m.tier} rooms at ${m.step}%`;
+  return m.what === "open"
+    ? { title, body: `${m.n} open at once, the mark is ${m.of}. Nobody is turned away.` }
+    : { title, body: `${m.n} room-hours this month, the mark is ${m.of}: about $${(m.n / 100).toFixed(2)} so far. Nobody is turned away.` };
 }
 
 /** What the door says about a tier, in a few words: "4 people, 1 hour". */

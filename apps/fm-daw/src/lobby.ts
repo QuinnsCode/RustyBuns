@@ -11,8 +11,9 @@
 // real averages (GET /usage).
 import { arr, bool, int, num, obj, oneOf, opt, rec, str, type Guard, type Of } from "@rustybuns/util/guard";
 import { json, readJson } from "@rustybuns/util/http";
+import { push } from "@rustybuns/util/ntfy";
 import { LISTS, type List } from "./signup-wire.ts";
-import { admit, emptyLedger, readLedger, release, sweep, TierNameGuard, TierTotal } from "./tiers.ts";
+import { admit, emptyLedger, markLine, marks, readLedger, release, sweep, TierNameGuard, TierTotal, type Ledger } from "./tiers.ts";
 
 /** A room that never checked out (its Durable Object was reset mid-jam) frees its slot after this. */
 export const LEASE_MS = 6 * 60 * 60 * 1000;
@@ -88,8 +89,9 @@ interface Ctx {
     list<T>(o: { prefix: string }): Promise<Map<string, T>>;
   };
   blockConcurrencyWhile(f: () => Promise<void>): void;
+  waitUntil?(p: Promise<unknown>): void;
 }
-interface Env { MAX_ROOMS?: string; MAX_SESHES?: string; FREE_SET_HOURS?: string }
+interface Env { MAX_ROOMS?: string; MAX_SESHES?: string; FREE_SET_HOURS?: string; ALERT_NTFY?: string }
 
 /** A live set: its link, when its lease runs out, its address hash and planned length (absent on one saved before them). */
 const LIVE_SET = obj({ set: str(10), until: num(0, 1e15), ip: opt(HASH), ms: opt(num(0, 1e9)) });
@@ -112,8 +114,11 @@ export default class Lobby {
   private max: number;
   private maxKept: number;
   private freeHours: number;
+  /** The owner's ntfy topic URL: where a tier passing one of its marks is pushed. Unset, nothing is. */
+  private alertTo: string;
 
   constructor(private ctx: Ctx, env: Env) {
+    this.alertTo = env.ALERT_NTFY ?? "";
     this.max = Number(env.MAX_ROOMS) > 0 ? Number(env.MAX_ROOMS) : DEFAULT_MAX_ROOMS;
     this.maxKept = Number(env.MAX_SESHES) > 0 ? Number(env.MAX_SESHES) : DEFAULT_MAX_SESHES;
     this.freeHours = Number(env.FREE_SET_HOURS) > 0 ? Number(env.FREE_SET_HOURS) : DEFAULT_FREE_SET_HOURS;
@@ -189,6 +194,17 @@ export default class Lobby {
     return { ok: true, until: since + EVENT_MS };
   }
 
+  /** Keeps the tiers' ledger, and pushes each mark a tier just passed to the owner's phone. */
+  private async book(ledger: Ledger, now: number): Promise<void> {
+    const m = this.alertTo ? marks(ledger, now) : { ledger, passed: [] };
+    this.ledger = m.ledger;
+    await this.ctx.storage.put("tiers", m.ledger);
+    for (const p of m.passed) {
+      const line = markLine(p), sent = push(this.alertTo, line.title, line.body, { tags: "chart_with_upwards_trend", agent: "fm-daw" });
+      this.ctx.waitUntil?.(sent);
+    }
+  }
+
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url), path = url.pathname, now = Date.now();
     for (const [r, at] of this.rooms) if (now - at > LEASE_MS) this.rooms.delete(r);
@@ -196,8 +212,7 @@ export default class Lobby {
     const swept = sweep(this.ledger, now);
     if (swept !== this.ledger) {
       for (const r of Object.keys(this.ledger.open)) if (!swept.open[r]) this.rooms.delete(r);
-      this.ledger = swept;
-      await this.ctx.storage.put("tiers", swept);
+      await this.book(swept, now);
     }
     for (const [r, at] of this.kept) if (now - at > IDLE_MS && !this.rooms.has(r)) this.kept.delete(r);
     const status = (): Status => ({ open: this.rooms.size, max: this.max, kept: this.kept.size, maxKept: this.maxKept });
@@ -243,10 +258,9 @@ export default class Lobby {
       const full = !this.rooms.has(r.room) && (this.rooms.size >= this.max || (!this.kept.has(r.room) && this.kept.size >= this.maxKept));
       if (full) return json({ ok: false, ...status() });
       if (r.tier && !this.rooms.has(r.room)) {
-        // its tier's own caps (rooms at once, hours a month, a guest address's rooms a day); a turn-away is counted too
+        // a guest address's rooms a day turn it away (counted too); its tier's totals only tell the owner
         const a = admit(this.ledger, { room: r.room, tier: r.tier, addr: r.addr }, now);
-        this.ledger = a.ledger;
-        await this.ctx.storage.put("tiers", a.ledger);
+        await this.book(a.ledger, now);
         if (a.why) return json({ ok: false, why: a.why, n: a.n, ...status() });
       }
       this.rooms.set(r.room, now);
@@ -254,7 +268,7 @@ export default class Lobby {
       await this.ctx.storage.put("kept", Object.fromEntries(this.kept));
     } else if (path === "/release") {
       this.rooms.delete(r.room);
-      if (this.ledger.open[r.room]) { this.ledger = release(this.ledger, r.room, now); await this.ctx.storage.put("tiers", this.ledger); }
+      if (this.ledger.open[r.room]) await this.book(release(this.ledger, r.room, now), now);
       // an emptied room's event is not the one open now; its clock runs on
       for (const [k, run] of this.events) if (run.room === r.room) this.events.set(k, { ...run, open: false });
       await this.saveEvents();

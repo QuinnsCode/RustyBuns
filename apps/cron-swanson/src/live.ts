@@ -63,19 +63,3 @@ export function relay(base: string, token: string | undefined, log: (e: unknown)
   };
 }
 
-/** Where a reminder goes to reach the phone: an ntfy topic URL (https://ntfy.sh/<a long private topic>). */
-export async function push(topic: string, title: string, body: string): Promise<string> {
-  try {
-    const res = await fetch(topic, {
-      method: "POST",
-      // A header is ASCII; ntfy reads an RFC 2047 encoded word, so a name with an accent or an emoji arrives whole.
-      headers: { title: `=?UTF-8?B?${btoa(String.fromCharCode(...new TextEncoder().encode(title.slice(0, 200))))}?=`, tags: "alarm_clock", "user-agent": "cron-swanson" },
-      body: body || title,
-      signal: AbortSignal.timeout(10_000),
-    });
-    await res.body?.cancel();
-    return res.ok ? "" : `push: ${res.status}`;
-  } catch (e) {
-    return `push: ${e instanceof Error ? e.message : String(e)}`.slice(0, 500);
-  }
-}
