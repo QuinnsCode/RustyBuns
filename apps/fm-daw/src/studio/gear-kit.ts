@@ -32,7 +32,7 @@ const ROOM: Record<string, RoomSurface> = {
   floorboards: { dir: "floorboards", tile: 1.5, rough: 0.5, color: true, normal: 0.8, shade: 0.32, tone: 0.16, wear: 1, grime: 0.5, coat: 0.55 },
   foam: { dir: "foam", tile: 1.2, rough: 1, color: false, normal: 0.9 },
   ceilingTile: { dir: "ceilingTile", tile: 3.6, rough: 1, color: true, normal: 1.2, tone: 0.05 },
-  drywall: { dir: "drywall", tile: 2.5, rough: 1, color: true, normal: 0.3, tone: 0.07, grime: 0.18 },
+  drywall: { dir: "drywall", tile: 2.5, rough: 1, color: true, normal: 0.55, tone: 0.07, grime: 0.18 },
   plaster: { dir: "drywall", tile: 2.5, rough: 1, color: true, normal: 1, tone: 0.08, grime: 0.25 },
   concrete: { dir: "concrete", tile: 2.5, rough: 1, color: true, normal: 0.8, tone: 0.12, wear: 0.5, grime: 0.45 },
   // old red brick laid in courses 7.5 cm high: one copy is twelve bricks across and nineteen courses up
