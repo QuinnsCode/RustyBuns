@@ -61,7 +61,7 @@ test.skipIf(!hasChrome)("an event's room: two guests see each other and the perf
   expect((await performer.state()).lights.level).toBe("full");
 
   // "just lights": the performer presses Lights beside one guest, who then dims the room for everyone
-  const press = (word: string) => performer.page(`([...document.querySelector("#people .cans").children].find((b) => b.textContent === ${JSON.stringify(word)}).click(), 1)`);
+  const press = (word: string) => performer.page(`([...document.querySelector("#people .cans").children].find((b) => b.ariaLabel === ${JSON.stringify(word)}).click(), 1)`);
   await press("Lights");
   await waitFor(performer.tab, "a guest given the lights", `Object.values(qjam.state().grants.others).some((m) => m.as === "Lights")`, 30_000);
   // the performer's page shows the grant before the guest's has it, so one look at one guest can't say which got it
@@ -76,9 +76,19 @@ test.skipIf(!hasChrome)("an event's room: two guests see each other and the perf
   await lighting.page(`qjam.lights({ level: "dim" })`);
   for (const p of [performer, other]) await p.until("the room dimmed", `qjam.state().lights.level === "dim"`);
 
+  // the other guest raises a hand; the performer's social symbol marks it, and one press of Yes lets them play
+  await other.page("qjam.raise()");
+  await waitFor(performer.tab, "a hand on the social symbol", `!document.querySelector("#social-open .social-hand").hidden`, 30_000);
+  await performer.page(`(qjam.social(true), document.querySelector('#social .social-here button[aria-label^="Yes"]').click(), 1)`);
+  await other.until("let to play", "qjam.state().grants.may.play");
+  await lighting.page("qjam.social(true)");
+  expect(await lighting.page<boolean>(`document.querySelector("#social .social-say input").disabled`)).toBe(false);
+
   // listen only: that same row's switch takes speaking away too
   await press("Listen only");
   await lighting.until("listen only", "!qjam.state().grants.may.speak && !qjam.state().grants.may.lights");
+  // and with no Speak grant the panel's chat box is off
+  await lighting.until("the chat box off", `document.querySelector("#social .social-say input").disabled`);
 
   for (const p of everyone) await p.tab.close();
   await shell.stop();
