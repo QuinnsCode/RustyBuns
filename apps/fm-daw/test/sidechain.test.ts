@@ -1,7 +1,9 @@
 // The sidechain in the engine: the bass and the pad ducked under the kick, Rust and TS alike, and the pad pumping.
 // Its own file so engine.test.ts's heavy Rust renders keep their own time budget.
 import { test, expect } from "bun:test";
+import { existsSync, readFileSync } from "node:fs";
 import { TsEngine, type FmEngine } from "../src/engine/engine.ts";
+import { WasmEngine, instantiateFm } from "../src/engine/wasm.ts";
 import { createNativeEngine } from "../src/engine/native.ts";
 import { renderPattern, type Sequencer } from "../src/engine/sequencer.ts";
 import { TRACKS, P } from "../src/engine/params.ts";
@@ -36,6 +38,34 @@ test("rust matches ts on the sidechain (the bass and the pad ducking under the k
   for (let i = 0; i < a.length; i++) maxDiff = Math.max(maxDiff, Math.abs(a[i] - b[i]));
   console.log(`  cdylib, sidechain: max |rust - ts| = ${maxDiff.toExponential(2)} over ${a.length / 2} frames`);
   expect(maxDiff).toBeLessThan(1e-4);
+}, HEAVY);
+
+test("rust matches ts on a sidechain driven from outside the engine (keys), cdylib and wasm", async () => {
+  const f = new URL("../public/fm_daw.wasm", import.meta.url);
+  const rusts: [string, FmEngine | null][] = [
+    ["cdylib", await createNativeEngine(SR)],
+    ["wasm", existsSync(f) ? new WasmEngine(await instantiateFm(readFileSync(f)), SR) : null],
+  ];
+  const q = pumped(), p = { ...q, tracks: q.tracks.map((t, i) => (i === 0 ? { ...t, notes: [] } : t)) };
+  // a thump twice a second on the kick's track, which plays nothing itself
+  const render = (e: FmEngine) => {
+    let at = 0;
+    return renderPattern(e, SR, 4, load(e, p), undefined, undefined, false, undefined, (n) => {
+      const keys = new Float32Array(n * TRACKS);
+      for (let i = 0; i < n; i++, at++) keys[i * TRACKS] = 0.5 * Math.exp(-(at % (SR / 2)) / (SR * 0.06));
+      return keys;
+    });
+  };
+  const ts = render(new TsEngine(SR));
+  for (const [name, rust] of rusts) {
+    if (!rust) { console.log(`  (skipped: ${name} not built; run \`bun run build:native\`)`); continue; }
+    const a = render(rust);
+    rust.free?.();
+    let maxDiff = 0;
+    for (let i = 0; i < a.length; i++) maxDiff = Math.max(maxDiff, Math.abs(a[i] - ts[i]));
+    console.log(`  ${name}, keys: max |rust - ts| = ${maxDiff.toExponential(2)}`);
+    expect(maxDiff).toBeLessThan(1e-4);
+  }
 }, HEAVY);
 
 test("a track ducked under the kick dips on every kick and comes back between them", () => {

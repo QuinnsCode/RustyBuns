@@ -437,9 +437,11 @@ impl Engine {
 
     /// Interleaved stereo into `out`; with `send`, also the Space send bus
     /// (each track times its SEND, after pan, its insert and master), and with `send2` the desk's
-    /// aux 2 bus the same way (each track times its SEND2).
-    pub fn render(&mut self, out: &mut [f32], mut send: Option<&mut [f32]>, mut taps: Option<&mut [f32]>, mut send2: Option<&mut [f32]>, frames: usize) {
+    /// aux 2 bus the same way (each track times its SEND2). `keys` (laid out as `taps`) is each track's sound the
+    /// engine doesn't play, for the sidechain's follower only.
+    pub fn render(&mut self, out: &mut [f32], mut send: Option<&mut [f32]>, mut taps: Option<&mut [f32]>, mut send2: Option<&mut [f32]>, keys: Option<&[f32]>, frames: usize) {
         let mut n = frames.min(out.len() / 2);
+        if let Some(s) = keys { n = n.min(s.len() / TRACKS); }
         if let Some(s) = send.as_deref() { n = n.min(s.len() / 2); }
         if let Some(s) = send2.as_deref() { n = n.min(s.len() / 2); }
         if let Some(s) = taps.as_deref() { n = n.min(s.len() / TRACKS); }
@@ -707,7 +709,7 @@ impl Engine {
                     if tr.hp_on { let k = tr.hp_k; let (band, low) = svf(&k, &mut tr.hp_s, mono); mono = mono - SQRT2 * band - low; }
                     mono *= tr.gain_now;
                     // the sidechain (engine.ts): this track's level to its follower; ducked under another, it drops by that one's
-                    let lvl = mono.abs();
+                    let lvl = match keys { Some(k) => (mono + k[(at + j) * TRACKS + t] as f64).abs(), None => mono.abs() };
                     let from = tr.params[P_DUCK_FROM] as usize;
                     if from >= 1 && from - 1 != t { mono *= 1.0 - tr.params[P_DUCK] * (self.duck_env[from - 1] * DUCK_SENS).min(1.0); }
                     let de = self.duck_env[t];
@@ -898,16 +900,17 @@ pub extern "C" fn fm_panic(e: *mut Engine) { with!(e, e.panic()) }
 pub extern "C" fn fm_click(e: *mut Engine, accent: u32) { with!(e, e.click(accent != 0)) }
 
 /// # Safety
-/// `out`, and `send` and `send2` unless null, must point to at least `frames * 2` f32s; `taps` unless null to
-/// `frames * TRACKS`.
+/// `out`, and `send` and `send2` unless null, must point to at least `frames * 2` f32s; `taps` and `keys` unless
+/// null to `frames * TRACKS`.
 #[no_mangle]
-pub unsafe extern "C" fn fm_render(e: *mut Engine, out: *mut f32, send: *mut f32, taps: *mut f32, send2: *mut f32, frames: u32) {
+pub unsafe extern "C" fn fm_render(e: *mut Engine, out: *mut f32, send: *mut f32, taps: *mut f32, send2: *mut f32, keys: *const f32, frames: u32) {
     if out.is_null() { return; }
     let buf = std::slice::from_raw_parts_mut(out, frames as usize * 2);
     let snd = if send.is_null() { None } else { Some(std::slice::from_raw_parts_mut(send, frames as usize * 2)) };
     let tp = if taps.is_null() { None } else { Some(std::slice::from_raw_parts_mut(taps, frames as usize * TRACKS)) };
     let snd2 = if send2.is_null() { None } else { Some(std::slice::from_raw_parts_mut(send2, frames as usize * 2)) };
-    with!(e, e.render(buf, snd, tp, snd2, frames as usize))
+    let ks = if keys.is_null() { None } else { Some(std::slice::from_raw_parts(keys, frames as usize * TRACKS)) };
+    with!(e, e.render(buf, snd, tp, snd2, ks, frames as usize))
 }
 
 #[no_mangle]

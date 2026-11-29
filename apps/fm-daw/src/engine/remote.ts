@@ -15,6 +15,8 @@ export interface RemoteLine {
   push(beat: number, samples: Float32Array): void;
   /** Add `frames` into mono `out`: frame f is heard on beat `beat0 + f * bpf`. */
   mix(out: Float32Array, frames: number, beat0: number, bpf: number, gain: number): void;
+  /** `mix` at unity for a listener (the sidechain): nothing it reads counts as late. */
+  peek(out: Float32Array, frames: number, beat0: number, bpf: number): void;
   readonly late: number;
   free?(): void;
 }
@@ -57,6 +59,12 @@ export class TsRemote implements RemoteLine {
     this.anchorIdx = idx;
     this.anchorBeat = beat;
     this.spb = this.nominal;
+  }
+
+  peek(out: Float32Array, frames: number, beat0: number, bpf: number) {
+    const was = this.late;
+    this.mix(out, frames, beat0, bpf, 1);
+    this.late = was;
   }
 
   mix(out: Float32Array, frames: number, beat0: number, bpf: number, gain: number) {

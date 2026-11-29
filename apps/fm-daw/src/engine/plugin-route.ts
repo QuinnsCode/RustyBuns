@@ -133,7 +133,7 @@ export class PluginRoute {
       setTrackBand: (...a) => engine.setTrackBand(...a),
       setTap: (t, on) => engine.setTap(t, on),
       // the sequencer renders between its events (QUANTUM frames at a time), so the clock is where each one falls
-      render: (out, frames, send, taps, send2) => { engine.render(out, frames, send, taps, send2); this.now += frames; },
+      render: (out, frames, send, taps, send2, keys) => { engine.render(out, frames, send, taps, send2, keys); this.now += frames; },
       meter: (out) => engine.meter(out),
       free: () => engine.free?.(),
     };
@@ -160,6 +160,18 @@ export class PluginRoute {
 
   /** Track `t`'s notes not asked with yet, each `at` the frame it was played on since the route began (the bounce's score). */
   score(t: number): PluginEvent[] { return this.lanes[t]?.events ?? []; }
+
+  /** Adds the next `frames` of track `t`'s queued sound into `mono` at `gain`, leaving it for `mix` to play: the sidechain hears it first. */
+  peek(t: number, mono: Float32Array, frames: number, gain: number) {
+    const l = this.lanes[t];
+    if (!l) return;
+    for (let n = 0, b = 0, at = l.at; n < frames && b < l.blocks.length; n++) {
+      const block = l.blocks[b];
+      mono[n] += ((block[at] + block[at + 1]) / 2) * gain;
+      at += 2;
+      if (at >= block.length) { b++; at = 0; }
+    }
+  }
 
   /** A block came back (`ok` false: the plugin failed, and from then on the track is silent). */
   push(t: number, pcm: Float32Array, ok: boolean) {
