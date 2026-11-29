@@ -14,7 +14,9 @@ import { partyOwner, PARTIES_MAX } from "./party-store.ts";
 import { STAGE_MAX } from "./stage-store.ts";
 import { personId } from "./chat.ts";
 import { RoomMintGate } from "@rustybuns/util/limits";
-import { whoIs } from "@rustybuns/util/token";
+import { peek, whoIs } from "@rustybuns/util/token";
+import { sha256 } from "@rustybuns/util/bytes";
+import { tierOf } from "./tiers.ts";
 import { APP, EQOSYS } from "./account.ts";
 import { browserIce, STUN, type IceReply } from "./guitar.ts";
 import { privateJson } from "@rustybuns/util/http";
@@ -89,13 +91,22 @@ export default {
       headers.delete("X-User-Name");
       // an event's room asks eqosys whether the event lets this guest in, with their own token (world.ts eventDoor)
       headers.delete("X-Eqosys-Token");
+      // the tier a room opens in when this person is first into it (src/tiers.ts): a guest's, an account's, or the one
+      // a role on their account names. A guest's rooms are counted by their address, hashed.
+      headers.delete("X-Addr");
+      let tier = tierOf(null);
       if (url.searchParams.has("token")) {
         const who = await whoIs(url, { app: APP, eqosys: env.EQOSYS_URL ?? EQOSYS, fallbackName: "Someone" });
         if (who instanceof Response) return who;
         headers.set("X-User-Id", who.uid);
         headers.set("X-User-Name", who.name);
         headers.set("X-Eqosys-Token", url.searchParams.get("token") ?? "");
-      } else headers.set("X-User-Id", crypto.randomUUID());
+        tier = tierOf(peek(url.searchParams.get("token") ?? "")?.access ?? []);   // whoIs checked its signature
+      } else {
+        headers.set("X-User-Id", crypto.randomUUID());
+        if (ip) headers.set("X-Addr", await sha256(`room ${ip}`));
+      }
+      headers.set("X-Tier", tier);
       headers.set("X-Room", room);
       headers.set("X-Room-Idle-Ms", String(IDLE_MS));
       // a private sesh's code, as the page sent it; only the World knows whether it's right

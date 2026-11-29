@@ -6,6 +6,7 @@ import { connectSocket } from "@rustybuns/util/socket";
 import { seshFromPath } from "../sesh.ts";
 import { decodeServer, type ClientMsg, type Floor, type Full, type Live, type Op, type Project, type ServerMsg } from "../project.ts";
 import type { TakeBytes } from "../take.ts";
+import type { Session } from "../tiers.ts";
 import type { Rung } from "../rewind.ts";
 import { decodeChatServer, type ChatClient, type ChatServer } from "../chat.ts";
 import { decodeGrantServer, type GrantClient, type GrantServer } from "../grants.ts";
@@ -18,7 +19,7 @@ import { decodeGuestServer, type GuestClient, type GuestServer } from "../guest-
 import type { Acted, GuestAct, GuestList } from "@rustybuns/util/guests";
 
 /** `locked`: the sesh is private (it has a code). */
-export type NetStatus = { state: "connecting" | "online" | "offline" | "full"; peers: number; full?: Full; floor?: FloorState; locked?: boolean };
+export type NetStatus = { state: "connecting" | "online" | "offline" | "full"; peers: number; full?: Full; fullN?: number; floor?: FloorState; locked?: boolean };
 /** Who may change the sesh, and whether that's you. None on the desktop or in a sesh with no maker. */
 export type FloorState = { state: Floor; host: boolean };
 
@@ -124,6 +125,8 @@ export function connect(opts: {
   onStudio?(m: StudioServer): void;
   /** An open-air room's lanterns: who carries each, or where it stands (src/lanterns.ts). */
   onLanterns?(m: LanternServer): void;
+  /** Online, the room's tier as it stands (src/tiers.ts): its seats and when it closes. */
+  onSession?(s: Session): void;
   /** Who this is, said on every open so the room knows the chat's people. */
   hello(): { key: string; name: string };
   /** An eqosys token, asked on every try (it lasts minutes): the Worker seats you under your eqosys id. Null plays as a guest. */
@@ -149,6 +152,7 @@ export function connect(opts: {
   let floor: FloorState | undefined;
   let locked = false;
   let full: Full | null = null;
+  let fullN: number | undefined;
   opts.onStatus({ state: "connecting", peers });
   const link = connectSocket<ServerMsg | ChatServer | GrantServer | SpinServer | RtcServer | ClockServer | StudioServer | LanternServer | GuestServer, ClientMsg | ChatClient | GrantClient | GuestClient | SpinClient | RtcClient | ClockClient | StudioClient | LanternClient>(() => {
     const t = opts.token?.();
@@ -165,7 +169,8 @@ export function connect(opts: {
       else if (m.t === "gone") opts.onGone(m.from);
       else if (m.t === "peers") { peers = m.n; opts.onStatus({ state: "online", peers, floor, locked }); }
       else if (m.t === "floor") { floor = { state: m.state, host: m.host }; opts.onStatus({ state: "online", peers, floor, locked }); }
-      else if (m.t === "full") full = m.why;
+      else if (m.t === "full") { full = m.why; fullN = m.n; }
+      else if (m.t === "session") opts.onSession?.(m);
       else if (m.t === "takeBytes") opts.onTakeBytes(m);
       else if (m.t === "grants") opts.onGrants?.(m);
       else if (m.t === "spin") opts.onSpin?.(m);
@@ -187,7 +192,7 @@ export function connect(opts: {
     onClose: (e) => {
       for (const r of asked.splice(0)) r({ ok: false, why: "The connection dropped: try again." });
       // turned away: stay closed until the player asks again
-      if (full) { opts.onStatus({ state: "full", peers: 0, full }); return null; }
+      if (full) { opts.onStatus({ state: "full", peers: 0, full, fullN }); return null; }
       opts.onStatus({ state: "offline", peers: 0 });
       // a few quick retries (host restarting), then back off; no world just stays offline
       return Math.min(1000 * 2 ** (e.tries - 1), 30000);

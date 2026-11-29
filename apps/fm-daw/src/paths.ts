@@ -43,10 +43,10 @@ export interface Lesson { id: string; name: string; does: string; href: string; 
 export const LESSON_GROUPS: readonly { say: string; lessons: readonly Lesson[] }[] = [
   { say: "At the gear wall", lessons: [
     { id: "guitar", name: "Guitar to amp", does: "Guitar, through a pedal, into an amp and its cab, with the gain set so it doesn't fizz.", href: "/studio.html?lesson=guitar", on: "learn", signIn: false },
-    { id: "voice", name: "Patch a synth", does: "On the sound wall: an oscillator through a filter and a level into Q Out.", href: "/jam.html?lesson=voice", on: "learn", signIn: true },
-    { id: "pa", name: "Set up a PA", does: "Place two speakers, aim them, cable a mic through a mixer, and power on in order.", href: "/jam.html?lesson=pa", on: "learn", signIn: true },
-    { id: "plugs", name: "XLR plugs", does: "What an XLR carries and its pins: a mic into the mixer, a speaker's combo input, its thru on to the next box.", href: "/jam.html?lesson=plugs", on: "learn", signIn: true },
-    { id: "rack", name: "Run an amp rack", does: "Mains off a distro, the mixer into the amps, out to two passive speakers, and the power kept off the signal.", href: "/jam.html?lesson=rack", on: "learn", signIn: true },
+    { id: "voice", name: "Patch a synth", does: "On the sound wall: an oscillator through a filter and a level into Q Out.", href: "/jam.html?lesson=voice", on: "learn", signIn: false },
+    { id: "pa", name: "Set up a PA", does: "Place two speakers, aim them, cable a mic through a mixer, and power on in order.", href: "/jam.html?lesson=pa", on: "learn", signIn: false },
+    { id: "plugs", name: "XLR plugs", does: "What an XLR carries and its pins: a mic into the mixer, a speaker's combo input, its thru on to the next box.", href: "/jam.html?lesson=plugs", on: "learn", signIn: false },
+    { id: "rack", name: "Run an amp rack", does: "Mains off a distro, the mixer into the amps, out to two passive speakers, and the power kept off the signal.", href: "/jam.html?lesson=rack", on: "learn", signIn: false },
   ] },
   { say: "On the tools", lessons: [
     { id: "beat", name: "Make a beat", does: "A kick on every beat, a snare on 2 and 4, hats between, then play it.", href: "/desk?lesson=beat", on: "daw", signIn: false },

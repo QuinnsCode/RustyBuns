@@ -21,6 +21,7 @@ import { FOLLOW_MS, invitedWords, LiveParty, partyFollow, partyFrom } from "./pa
 import { getJson } from "@rustybuns/util/http";
 import { invitedBy } from "@rustybuns/util/lobby";
 import { FIRST_STUDIO } from "./door.ts";
+import type { Session } from "../tiers.ts";
 import { doorWords, turnedAway, follow, friendOrder, fromLink, inviteLink, inviteNote, invitesIn, loadRecent, remember, roomId, saveRecent, studios } from "./door.ts";
 import { sideways } from "./picker.ts";
 import { mountSettings } from "./settings.ts";
@@ -184,6 +185,8 @@ let ctl: Settings = DEFAULTS;
 let flash = { text: "", until: 0 };
 let octave = 0;
 let status: NetStatus = { state: "connecting", peers: 0 };
+/** Online, the room's tier as the World last said it (src/tiers.ts): its seats and when it closes. */
+let session: Session | null = null;
 /** The room's line in a word, quiet: a drop isn't a stop, the music here plays on while the socket finds its way back. */
 const netWords = (s: NetStatus) => s.state === "online" ? `${s.peers} in the sesh` : s.state === "offline" ? "Reconnecting, the music plays on" : s.state === "connecting" ? "Connecting" : "Not let in";
 // the keys track sounds like the instrument at the keys seat (keys-voice.ts)
@@ -1458,13 +1461,15 @@ if (here) net = connect({
     const gateWas = gated();
     status = s;
     enforce();
-    // turned away from an event's room, or sent out when its time is up: the entry panel says why
-    const away = s.state === "full" && !!turnedAway(s.full, signedIn());
+    // turned away from an event's room or by the room's tier (its seats, a guest's rooms), or sent out when its time is up: the entry panel says why
+    const away = s.state === "full" && !!turnedAway(s.full, signedIn(), s.fullN);
+    if (s.state === "full") session = null;
     if (away && phase === "play") { phase = "menu"; releaseAll(); document.exitPointerLock?.(); menu(); }
     if (away || gated() !== gateWas) door();
     settings?.render();
   },
   onChat(m) { if (m.t === "chat") rights.me = m.you; social?.heard(m); },
+  onSession(s) { session = s; tierChip(); },
   onTakeBytes(m) { if (takes.add(m)) syncTakes(project); },
   hello: () => ({ key: myKey(), name }),
   token,
@@ -1720,8 +1725,25 @@ function hereLine() {
 }
 /** This room's link to hand a friend, signed with your name when you're signed in ("Ada invited you" on their door). */
 const shareLink = () => here ? inviteLink(location.origin, here.room, here.studio, here.name, signedIn() ? name : "") : location.href;
+/** The room's tier on the door and in the room (src/tiers.ts): its seats, and a clock counting down to when it closes. */
+function tierChip() {
+  const left = session ? Math.max(0, session.until - Date.now()) : 0, s = Math.ceil(left / 1000);
+  const clock = session ? `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ""}${String(Math.floor(s / 60) % 60).padStart(s >= 3600 ? 2 : 1, "0")}:${String(s % 60).padStart(2, "0")}` : "";
+  const more = !signedIn() && eq.canSignIn();
+  $("door-tier").hidden = !here || (!session && !more);
+  $("tier-facts").hidden = !session;
+  $("tier-people").textContent = session ? String(session.people) : "";
+  $("tier-time").textContent = clock;
+  $("sign-in-room").hidden = !more;
+  $("room-clock").hidden = !session || phase !== "play";
+  $("room-clock-time").textContent = clock;
+  $("room-clock").classList.toggle("soon", !!session && left < 5 * 60_000);
+}
+setInterval(tierChip, 1000);
 function door() {
-  const out = !signedIn() && eq.canSignIn();
+  // signed out, a room's link walks you in as a guest (a practice room, src/tiers.ts); the sign-in door is for making one from the lobby
+  const out = !signedIn() && eq.canSignIn() && !here;
+  tierChip();
   $("door-out").hidden = !out;
   $("door-lobby").hidden = out || !!here;
   $("door-room").hidden = out || !here;
@@ -1739,7 +1761,7 @@ function door() {
   if (gate && here) $("code-why").textContent = status.full === "tries" ? "Too many wrong passwords from here. Wait a minute, then try again."
     : savedCode(here.room) ? "That isn't the password. Ask whoever made the room." : "This room has a password.";
   // an event's room that turned this page away (#6428): the plain reason, and Enter doesn't walk in alone
-  const away = here && status.state === "full" ? turnedAway(status.full, signedIn()) : null;
+  const away = here && status.state === "full" ? turnedAway(status.full, signedIn(), status.fullN) : null;
   $("door-why").hidden = !away;
   $("door-why").textContent = away ?? "";
   $("play").toggleAttribute("disabled", !!away);
@@ -1776,11 +1798,11 @@ $("make").addEventListener("submit", (e) => {
 });
 // the front door's "Walk in and play" (paths.ts STUDIO_START, ?start=keys): no form. A room of your own in the live room,
 // where the keys, the drums, the bass, the booth and the desk all stand in view, and Enter sits you at what `start`
-// names. Signed out where eqosys is on, the door asks for the sign-in first, and its reload lands here again.
+// names. Signed out, it is a practice room: the guest tier's seats and hour (src/tiers.ts), no sign-in first (#6624).
 const startAsked = new URLSearchParams(location.search).get("start");
 // a lesson's link from the door's Learn card (paths.ts LESSON_GROUPS, ?lesson=guitar) makes the same room and starts that lesson on Enter
 let lessonAsked = new URLSearchParams(location.search).get("lesson");
-if (!here && (startAsked || lessonAsked) && (signedIn() || !eq.canSignIn())) {
+if (!here && (startAsked || lessonAsked)) {
   const room = roomId("My studio");
   saveRecent(remember(loadRecent(), { room, name: "My studio", studio: LIVE_ROOM.id, mine: true, at: Date.now() }));
   location.replace(`${inviteLink(location.origin, room, LIVE_ROOM.id, "My studio")}${startAsked ? `&sit=${encodeURIComponent(startAsked)}` : ""}${lessonAsked ? `&lesson=${encodeURIComponent(lessonAsked)}` : ""}`);
@@ -1790,6 +1812,7 @@ let sitAsked = new URLSearchParams(location.search).get("sit");
 // eqosys opens in a small window beside the room (sign in, or make an account there), and the page stays on this
 // invite. The login back, the same address opens fresh, so the room's socket carries the token. A blocked window
 // makes the whole-page trip instead, which comes back to this address too (`finishSignIn` below).
+$("sign-in-room").addEventListener("click", () => $("sign-in").click());
 $("sign-in").addEventListener("click", () => {
   $("door-error").hidden = true;
   void eq.signInHere(location.search).then((r) => {
@@ -2092,7 +2115,7 @@ declare global { interface Window { qjam?: typeof harness } }
 const harness = {
   /** The show desk (show.ts): drive and learn controls, feed it a controller's bytes, connect the bridge or OBS. */
   show: () => show,
-  state: () => ({ studio: { here: pick, sesh: project.studio ?? null }, door: { signedIn: signedIn(), name, room: here?.room ?? null, look: lookFrom, rooms: loadRecent() }, me: { avatar: look, wearing: drawnLook("me") }, character: character.isOpen() ? character.picker()?.state() ?? "loading" : null, phase, net: status.state, peers: status.peers, octave, viewHeld, audio: !!out, picture: picture.state(), holding: [...holding.values()], clock: player.clock?.() ?? null, dust: boothGear.dust(), ...snapshot(jam, project),
+  state: () => ({ studio: { here: pick, sesh: project.studio ?? null }, door: { signedIn: signedIn(), name, room: here?.room ?? null, tier: session, look: lookFrom, rooms: loadRecent() }, me: { avatar: look, wearing: drawnLook("me") }, character: character.isOpen() ? character.picker()?.state() ?? "loading" : null, phase, net: status.state, peers: status.peers, octave, viewHeld, audio: !!out, picture: picture.state(), holding: [...holding.values()], clock: player.clock?.() ?? null, dust: boothGear.dust(), ...snapshot(jam, project),
     muted: { room: mutes.room, peers: [...mutes.peers], forEveryone: [...jam.others.keys()].filter(leaderMuted), you: !!rights.grants && isMuted(rights.grants, rights.me ?? undefined), lead: iLead() },
     grants: { me: marksOf(rights.me ?? undefined), may: may(player), asked: rights.asked, others: Object.fromEntries([...jam.others.keys()].map((p) => [p, marksOf(peerIds[p])])), hands: handsUp(lastGrants), badges: [...badges].filter(([, b]) => b.sprite).map(([id]) => id) },
     lights: project.lights ?? HOUSE_LIGHTS,
