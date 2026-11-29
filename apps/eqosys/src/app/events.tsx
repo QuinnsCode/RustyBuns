@@ -10,8 +10,10 @@ const SAID: Record<string, string> = {
   uninvited: "Invite link cancelled.", cantuninvite: "You can't cancel that invite.",
   full: "Sorry, this event is full: the cap is reached.", noplus: "There's no room left for a plus-one.", invite: "This event is invite only. Ask the host for an invite link.",
   blocked: "The host isn't taking an RSVP from this account.", list: "The guest list is full.", busy: "Lots of people at once. Try again.", cantinvite: "You can't make that invite.", gone: "This event is gone.",
+  reported: "Thank you. The admin will look at it.", nowhy: "Say what is wrong with it first.", enough: "That's enough reports for today.",
+  takendown: "Taken down.", putback: "Put back.", cleared: "Reports cleared.",
 };
-const GOOD = new Set(["coming", "cancelled", "joined", "invited", "uninvited"]);
+const GOOD = new Set(["reported", "takendown", "putback", "cleared", "coming", "cancelled", "joined", "invited", "uninvited"]);
 
 /** In UTC from here; the page's script turns each into the reader's own time. */
 export const Time = ({ at }: { at: number }) => (
@@ -48,8 +50,35 @@ function Rsvp({ v }: { v: EventView }) {
   );
 }
 
+/** The admin's strip: what was said, and the three answers. */
+function Moderate({ v, path }: { v: EventView; path: string }) {
+  if (!v.admin) return null;
+  const act = (t: string, label: string) => <button className={btn()} type="submit" name="t" value={t}>{label}</button>;
+  return (
+    <section className="card" id="moderate" style={{ marginBottom: "1rem" }}>
+      <h2>Admin</h2>
+      {v.down && <p className="bad">Taken down.</p>}
+      {v.admin.why.length ? <ul>{v.admin.why.map((w, i) => <li key={i} style={{ overflowWrap: "anywhere" }}>{w}</li>)}</ul> : <p className="mut">No reports.</p>}
+      <form className="row" method="post" action={`${path}/moderate`}>{v.down ? act("up", "Put it back") : act("down", "Take it down")}{v.admin.why.length > 0 && act("clear", "Clear reports")}</form>
+    </section>
+  );
+}
+
+function Report({ v, path }: { v: EventView; path: string }) {
+  return (
+    <details style={{ margin: "1rem 0" }}>
+      <summary className="mut">Report this page or its picture</summary>
+      {v.me
+        ? <form method="post" action={`${path}/report`}><p><label>What is wrong?<br /><input name="why" required maxLength={500} /></label></p><button className={btn()} type="submit">Send report</button></form>
+        : <p><a href={`${path}/signin`}>Sign in to report it</a></p>}
+    </details>
+  );
+}
+
 export function EventPage({ v }: { v: EventView }) {
   const { event: e, host } = v, path = `/e/${e.id}`, w = e.when;
+  const said = v.said && SAID[v.said] && <p role="status" className={GOOD.has(v.said) ? undefined : "bad"}>{SAID[v.said]}</p>;
+  if (v.hidden) return <><h1>This event's page was taken down</h1>{said}<p><a href="/">eqosys</a></p></>;
   return (
     <>
       {v.picture
@@ -57,7 +86,8 @@ export function EventPage({ v }: { v: EventView }) {
         : <figure className="card mut" style={{ margin: "0 0 1rem", minHeight: "9rem", display: "grid", placeItems: "center" }}>A picture goes here</figure>}
       <h1>{e.name}</h1>
       <p className="mut">{[e.line, `Hosted by ${e.host}`].filter(Boolean).join(" · ")}</p>
-      {v.said && SAID[v.said] && <p role="status" className={GOOD.has(v.said) ? undefined : "bad"}>{SAID[v.said]}</p>}
+      {said}
+      <Moderate v={v} path={path} />
       <div className="two">
         <section className="card">
           <h2>When</h2>
@@ -112,6 +142,7 @@ export function EventPage({ v }: { v: EventView }) {
           </section>
         </>
       )}
+      {!host.owner && <Report v={v} path={path} />}
     </>
   );
 }

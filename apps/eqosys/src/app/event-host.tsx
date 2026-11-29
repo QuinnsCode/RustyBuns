@@ -10,9 +10,9 @@ const SAID: Record<string, string> = {
   made: "Your event is made. Fill in the rest, then share its page.", saved: "Saved.", pictured: "Picture saved.", unpictured: "Picture taken off.",
   removed: "Taken off the event.", blockedthem: "Blocked: they can't RSVP again.", unblocked: "Unblocked.",
   badform: "That didn't save: check the name, the times (a set needs who and when), the pin (both numbers) and the plan's link.",
-  badpicture: "That isn't a JPEG, PNG or WebP picture.", bigpicture: "That picture is too big: 500 KB at most.", cant: "Your role can't do that to them.", many: "That's 50 events on your account: delete an old one first.",
+  badpicture: "That isn't a JPEG, PNG or WebP picture.", bigpicture: "That picture is too big: 500 KB at most.", cant: "Your role can't do that to them.", deleted: "Event deleted.", many: "That's 50 events on your account: delete an old one first.",
 };
-const GOOD = new Set(["made", "saved", "pictured", "unpictured", "removed", "blockedthem", "unblocked"]);
+const GOOD = new Set(["deleted", "made", "saved", "pictured", "unpictured", "removed", "blockedthem", "unblocked"]);
 const Said = ({ said }: { said: string }) => SAID[said] ? <p role="status" className={GOOD.has(said) ? undefined : "bad"}>{SAID[said]}</p> : null;
 
 const WORDS: Record<string, string> = {
@@ -50,6 +50,12 @@ export function MyEvents({ v }: { v: MineView }) {
         {v.events.length === 0 && <p className="mut">None yet.</p>}
         {v.events.map((e) => <div key={e.id}><b className="grow"><a href={`/e/${e.id}`}>{e.name}</a></b><span className="mut">{WORDS[e.kind]}{e.at !== undefined && <> · <Time at={e.at} /></>}</span><a href={`/e/${e.id}/host`}>Manage</a></div>)}
       </section>
+      {v.reported.length > 0 && (
+        <>
+          <h2>Reported</h2>
+          <section className="card list">{v.reported.map((e) => <div key={e.id}><b className="grow"><a href={`/e/${e.id}#moderate`}>{e.name}</a></b><span className="mut">{[e.reports > 0 && `${e.reports} report${e.reports > 1 ? "s" : ""}`, e.down && "taken down"].filter(Boolean).join(" · ")}</span></div>)}</section>
+        </>
+      )}
       <h2>New event</h2>
       <section className="card">
         <form method="post" action="/events">
@@ -152,6 +158,7 @@ export function HostPage({ v }: { v: HostView }) {
       <p className="row"><a href="/events">Your events</a> <a href={path}>The event's page</a></p>
       <h1>Hosting: {v.name}</h1>
       <Said said={v.said} />
+      {v.down && <p role="status" className="bad">This event's page was taken down after a report. Only you and your crew can see it.</p>}
       {v.event && <Edit id={v.id} e={v.event} picture={v.picture} />}
       {g && (
         <>
@@ -171,6 +178,14 @@ export function HostPage({ v }: { v: HostView }) {
           <h2>Blocked</h2>
           <section className="card list">{v.blocked.map((b) => <div key={b.id}><b className="grow">{b.name}</b>{act("unblock", b.id, "Unblock", b.name)}</div>)}</section>
         </>
+      )}
+      {v.owner && (
+        // Opening it is the first press, the button inside the second: a confirm with no script.
+        <details className="card" style={{ marginTop: "1rem" }}>
+          <summary>Delete this event</summary>
+          <p>Its page, picture, guest list, RSVPs and tickets go for good.</p>
+          <form method="post" action={`${path}/delete`}><button className={btn()} type="submit">Yes, delete {v.name}</button></form>
+        </details>
       )}
     </>
   );
