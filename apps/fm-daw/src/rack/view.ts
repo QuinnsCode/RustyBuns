@@ -144,7 +144,7 @@ export function mountRack(host: RackHost, parent: HTMLElement, framed: (() => vo
     if (select.dataset.list !== key) { select.dataset.list = key; select.replaceChildren(...list.map(([v, label]) => new Option(label, v))); }
     select.value = value;
   };
-  let drawn = "";
+  let drawn = "", frames = 0;
   function draw() {
     const s = host.state(), key = JSON.stringify(s);
     if (key === drawn) return;
@@ -211,7 +211,8 @@ export function mountRack(host: RackHost, parent: HTMLElement, framed: (() => vo
     isOpen: () => !el.hidden,
     frame() {
       if (el.hidden) return;
-      draw();
+      // a few times a second is enough to follow what changed elsewhere; the meters move every frame
+      if (++frames % 6 === 0) draw();
       const m = host.meters();
       inMeter.set(m.in);
       outMeter.set(m.out);

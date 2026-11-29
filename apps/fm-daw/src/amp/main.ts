@@ -596,6 +596,7 @@ function build() {
     bbdMode.textContent = loopOf().bbd.mode;
     micAt.set(S.micAt);
     micAngle.set(S.micAngle);
+    for (const { key } of KNOB_NAMES) knobs[key].set((S.knobs[S.amp] ?? ampOf(S.amp).knobs)[key]);
     level.value = String(S.level);
   };
   root.append(bar, note, screensEl, stageEl, rig, floor, patchUi.el, board.el, sheet.el, startCard);
@@ -745,8 +746,8 @@ ui.devices.hidden = S.source !== "guitar";
 /** The page's controls take up the state's values and the audio thread gets them. */
 function redraw() {
   ui.syncKnobs();
-  setAmp(S.amp);
   showPedals();
+  send();
 }
 const peak = (wave: Float32Array) => wave.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 const host = rackHost({
