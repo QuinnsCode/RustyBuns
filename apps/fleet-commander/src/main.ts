@@ -114,7 +114,7 @@ function playLevel(i: number, seed = ui.seed) {
 const CLEARED = "fleet-commander.levels";
 const cleared = () => new Set((localStorage.getItem(CLEARED) ?? "").split(",").filter(Boolean));
 /** The keys the level list answers to, in order. */
-const LEVEL_KEYS = "1234567890QWE";
+const LEVEL_KEYS = "1234567890QWERT";
 function drawLevels() {
   const done = cleared();
   $("level-rows").innerHTML = LEVELS.map((l, i) => {

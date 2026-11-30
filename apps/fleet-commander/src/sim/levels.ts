@@ -192,6 +192,42 @@ export const LEVELS: Level[] = [
     plan: (w) => { if (Math.round(w.t * 10) % 30 === 0 && rimAir(w)) runPlay(w, "man", myWings(w)); },
   },
   {
+    id: "drive-first", name: "Drive First", stars: 3,
+    teaches: "The drive sits at the stern. Her shields outlast the bar from ahead: hammer and anvil (E) puts the Mauls in astern, then break her.",
+    build: (seed) => {
+      const w = level(seed, 300, "loss", "The cruiser spools its drive and jumps clear.");
+      navy(w, ["bomber", "bomber", "escort"]);
+      const c = rim(w, "cruiser", "Stonebreak", 900, 0, { auto: false, wings: ["escort"] });
+      // Shields deep enough that nothing from ahead breaks them before the bar fills.
+      c.shield = c.shieldMax = 4000;
+      quarry(c, 75, 0);
+      say(w, "navy", "Tactical", "A cruiser, shields to us, spooling. Its drive sits at the stern.");
+      return w;
+    },
+    plan: (w) => strike(w, "hammer-anvil", rimShips(w)[0]),
+  },
+  {
+    id: "cornered-cat", name: "Cornered Cat", stars: 3,
+    teaches: "Kill a carrier's engines and she throws her whole deck at you. When Tactical warns, call Zone (U) and hold until she breaks.",
+    build: (seed) => {
+      const w = level(seed, 300, "loss", "The carrier spools its drive and slips away.");
+      weaken(navy(w, ["bomber", "bomber", "interceptor", "interceptor"]), 0.15, 0.2);
+      const c = rim(w, "carrier", "Last Harvest", 900, 0, { auto: false });
+      quarry(c, 240);
+      // Nothing flying, and a deck of Lancers kept back for the end: four flights, the first to ram.
+      c.core!.surge = ["bomber", "bomber", "bomber", "bomber"];
+      say(w, "navy", "Tactical", "A carrier, nothing flying. Break her engines and her whole deck comes for us.");
+      return w;
+    },
+    plan: (w) => {
+      const c = rimShips(w).find((s) => s.kind === "carrier");
+      // The Mauls alone on the carrier, the Darts home; once Tactical warns, the Darts into the zones.
+      if (c && w.t > 6 && bombersFree(w) && Math.round(w.t * 10) % 50 === 0) runPlay(w, "torpedo-run", myWings(w).filter((g) => g.role === "bomber"), c.id);
+      const fighters = myWings(w).filter((g) => g.role !== "bomber");
+      if (c?.core && (c.core.diesAt || c.core.engine <= 0) && !fighters.some((g) => g.order.k === "zone")) runPlay(w, "zone", fighters);
+    },
+  },
+  {
     id: "split-shields", name: "Split Shields", stars: 2,
     teaches: "Shields hold best ahead. Strike a bulwark from both flanks at once with a pincer (W) and its shields split.",
     build: (seed) => {

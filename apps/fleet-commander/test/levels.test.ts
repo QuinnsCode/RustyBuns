@@ -11,7 +11,7 @@ setDefaultTimeout(30_000);
 const play = (w: World, brain?: Brain) => { while (!w.outcome) { brain?.(w); step(w, levelBrains(w)); } return w.outcome; };
 
 test("each level: the intended play wins it, doing nothing loses it", () => {
-  expect(LEVELS.length).toBeGreaterThanOrEqual(13);
+  expect(LEVELS.length).toBeGreaterThanOrEqual(15);
   for (const l of LEVELS) for (const seed of [1, 2]) {
     expect([l.id, seed, play(startLevel(l, seed), l.plan)]).toEqual([l.id, seed, "win"]);
     expect([l.id, seed, play(startLevel(l, seed))]).toEqual([l.id, seed, "loss"]);
@@ -39,6 +39,12 @@ test("the mechanic levels: the intended play wins and the obvious wrong one lose
     ["draw-it", "the plain torpedo run", call("torpedo-run", (w) => w.t > 6 && every(5)(w) && bombersHome(w))],
     ["hold-the-zone", "everyone man", call("man", (w) => every(3)(w) && rimAir(w))],
     ["shadow", "everyone zone", call("zone", (w) => w.t === 2)],
+    ["drive-first", "the plain torpedo run, at its bow", call("torpedo-run", (w) => w.t > 6 && every(5)(w) && bombersHome(w))],
+    // The plan's strike, Mauls alone, but the Darts stay on the destroyer when the deck empties.
+    ["cornered-cat", "no zone when Tactical warns", (w) => {
+      const c = w.ships.find((s) => s.side === "rim" && !s.dead);
+      if (c && w.t > 6 && every(5)(w) && bombersHome(w)) runPlay(w, "torpedo-run", wingsOf(w, w.flagship).filter((g) => g.role === "bomber"), c.id);
+    }],
     ["slingshot", "straight there", toGate(0)],
     ["slingshot", "wide round the well", toGate(1500)],
     // The plan, but the scouts are never sent: they stay on their picket at the start.
