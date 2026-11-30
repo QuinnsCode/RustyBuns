@@ -15,7 +15,7 @@ import { READY } from "./worlds.ts";
 import { ProfilePage, undoAsks } from "./ProfilePage.ts";
 import { newRoom, ROOM, TAB } from "./tools.ts";
 import { getJson } from "@rustybuns/util/http";
-import { backFromSignIn, login, mine, worldBuilder } from "./account.ts";
+import { backFromSignIn, login, mine, ready, worldBuilder } from "./account.ts";
 import { galaxyLock, lockLine } from "./lock.ts";
 import { Made } from "./saved.ts";
 import { startGalaxy } from "./galaxyView.ts";
@@ -23,6 +23,8 @@ import { startGalaxy } from "./galaxyView.ts";
 // Back from signing in with eqosys (account.ts): the person's own world opens, landing passed.
 const back = location.pathname === "/" ? await backFromSignIn() : null;
 // Signed in already and back at the root: your world, under the landing, with My world to open it.
+// login() is null until the kept login is back from IndexedDB (`ready`), so wait for it, or a signed-in person looks signed out.
+if (location.pathname === "/" && back === null) await ready.catch(() => undefined);
 const returning = location.pathname === "/" && back === null && login() ? mine() : null;
 // The room's link is its key, so it stays out of the address bar (owner, 2026-11-29: people stream this page): the page
 // shows as /world, and this tab keeps its room (sessionStorage), so a reload opens the same world. A /r/<room> link
