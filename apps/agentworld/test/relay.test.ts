@@ -10,14 +10,16 @@ const links = linksFor("http://localhost:4799", "testroom0001");
 
 /** A relay whose page answers each call as `answer` says (null: the page is closed). */
 function room(answer: ((name: string, args: unknown) => { ok: boolean; result?: unknown; error?: string }) | null, waitMs = 1000) {
+  const hellos: unknown[] = [];
   const relay: Relay = new Relay(() => answer && ((frame) => {
     const m = JSON.parse(frame);
+    if (m.t === "hello") { hellos.push(m); return; }
     const r = answer(m.name, m.args);
     queueMicrotask(() => relay.heard({ t: "reply", id: m.id, ok: r.ok, result: r.result ?? null, error: r.error }));
   }), waitMs);
   const post = (path: string, body: unknown) => relay.http(new Request(`${links.api}${path}`, { method: "POST", body: JSON.stringify(body) }), path, links);
   const rpc = async (method: string, params?: unknown) => (await (await post("/mcp", { jsonrpc: "2.0", id: 7, method, params })).json());
-  return { relay, post, rpc };
+  return { relay, post, rpc, hellos };
 }
 
 const page = (name: string, args: unknown) =>
@@ -50,9 +52,13 @@ describe("an agent over HTTP", () => {
 
 describe("an agent over MCP", () => {
   test("initializes, lists the tools and calls one", async () => {
-    const { rpc, post } = room(page);
-    const init = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } });
+    const { rpc, post, hellos } = room(page);
+    const init = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "claude-code", version: "2" } });
     expect(init.result).toMatchObject({ protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "agentworld" } });
+    // Connecting is the page's "Connected": it hears who, by a name it knows, before any call.
+    expect(hellos).toEqual([{ t: "hello", agent: "Claude Code" }]);
+    await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "<b>evil</b>", version: "1" } });
+    expect(hellos.at(-1)).toEqual({ t: "hello", agent: "Your agent" });
     expect((await post("/mcp", { jsonrpc: "2.0", method: "notifications/initialized" })).status).toBe(202);
     // Listed: the build door and the status line. The older tools still answer by name (page_write_file, below).
     expect((await rpc("tools/list")).result.tools).toEqual(slimTools());

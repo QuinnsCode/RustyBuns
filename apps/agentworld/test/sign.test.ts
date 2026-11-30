@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
 import { freePort, launchChrome, load, openTab, waitFor } from "../../../scripts/chrome.ts";
-import { fakeEqosys, type Person, scrawlOnPad, signIn } from "./eqosys-kit.ts";
+import { fakeEqosys, type Person, ROAM_OPEN, scrawlOnPad, signIn } from "./eqosys-kit.ts";
 
 setDefaultTimeout(120_000); // Bun bundles the page cold
 
@@ -53,7 +53,7 @@ async function person(who: Person, room: string, phone: boolean) {
   eqosys.as(who);
   await signIn(tab, eqosys.url);
   await tab.eval(`__commands.run("page_write_file", { path: "index.html", text: "<!doctype html><canvas></canvas>" })`);
-  await waitFor(tab, "the world made", `!document.querySelector("[data-galaxy-lock]")`, 15_000);
+  await waitFor(tab, "the world made", ROAM_OPEN, 15_000);
   const enter = () => tab.eval<State>(`agentGalaxy.enter()`);
   const done = async () => {
     await tab.eval(`document.querySelector(".sign-done").click()`);

@@ -8,7 +8,7 @@ import { check, field } from "@rustybuns/util/guard";
 import { json, parseJson } from "@rustybuns/util/http";
 import { NOTE_KEY, NOTE_TOLD } from "./answers.ts";
 import { buildLine, kitSheet, skill, statusLine } from "./doors.ts";
-import { asking, Checked, FromPage, listTools, slimTools, type ToPage, toolNames } from "./tools.ts";
+import { artistOf, asking, Checked, FromPage, type Hello, listTools, slimTools, type ToPage, toolNames } from "./tools.ts";
 
 export interface Links { page: string; api: string; mcp: string }
 export type Answer = { ok: true; result: unknown } | { ok: false; error: string; status: number };
@@ -112,6 +112,8 @@ export class Relay {
     if (id === undefined) return new Response(null, { status: 202 }); // a notification: nothing to answer
     switch (method) {
       case "initialize": {
+        // The agent started with this room's MCP line: the page says it's connected before anything is asked.
+        this.page()?.(JSON.stringify({ t: "hello", agent: artistOf(field(field(params, "clientInfo"), "name")) } satisfies Hello));
         const asked = field(params, "protocolVersion");
         return reply({
           protocolVersion: typeof asked === "string" && VERSIONS.includes(asked) ? asked : VERSIONS[1],

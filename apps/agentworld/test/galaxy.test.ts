@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "
 import { join } from "node:path";
 import { type Cdp, freePort, launchChrome, load, openTab, waitFor } from "../../../scripts/chrome.ts";
 import { cellOf, keptFree, spiral } from "../src/galaxy.ts";
-import { enterSigned, fakeEqosys, signIn } from "./eqosys-kit.ts";
+import { enterSigned, fakeEqosys, ROAM_OPEN, signIn } from "./eqosys-kit.ts";
 import { triangle } from "./session.ts";
 
 setDefaultTimeout(120_000); // Bun bundles the page cold, then two tabs walk it
@@ -57,7 +57,7 @@ async function open(cdp: Cdp, room: string, who: string) {
   eqosys.as({ id: `u_${who}`, email: `${who}@example.com`, name: who });
   await signIn(tab, eqosys.url);
   await page(`__commands.run("page_write_file", { path: "index.html", text: "<!doctype html><canvas></canvas>" })`);
-  await waitFor(tab, "the world made", `!document.querySelector("[data-galaxy-lock]")`, 15_000);
+  await waitFor(tab, "the world made", ROAM_OPEN, 15_000);
   const until = (what: string, expr: string) => waitFor(tab, what, expr, 15_000, "agentGalaxy.state()", 50);
   return {
     room, tab, page, until,
@@ -160,7 +160,7 @@ describe("two rooms in Agent Galaxy", () => {
     await waitFor(tab, "the picker gone", `!document.querySelector("[data-land]")`, 15_000);
     // An edit counts as the AI's write: the world is made.
     expect(await tab.eval<boolean>(`__commands.run("page_edit_file", { path: "world.js", find: "flyers(9)", replace: "flyers(8)" }).then((r) => r.ok)`)).toBe(true);
-    await waitFor(tab, "the world made", `!document.querySelector("[data-galaxy-lock]")`, 90_000);
+    await waitFor(tab, "the world made", ROAM_OPEN, 90_000);
     const mine = (await enterSigned<Galaxy>(tab)).me!;
     await waitFor(tab, "rain on my own land", `agentGalaxy.state().air?.weather === "rain"`, 45_000, "agentGalaxy.state().air");
     await tab.eval("agentGalaxy.leave().then(() => 1)");

@@ -59,13 +59,13 @@ export async function fakeEqosys() {
 }
 
 /** A page on the landing presses "Create your world" with eqosys at `eqosys`, signed in there as whoever it names,
- *  and comes back on `/r/<world>`: the room it answers. */
+ *  and comes back on `/world` (main.ts keeps the room out of the address bar): the room it answers, from the tab. */
 export async function signIn(tab: Tab, eqosys: string): Promise<string> {
   // The page's mount is forked: window.agentGalaxy can be up before the landing is drawn.
   await waitFor(tab, "the Create your world button", `!!document.querySelector(".l-create")`, 30_000);
   await tab.eval(`localStorage.setItem("agentworld.eqosys",${JSON.stringify(eqosys)}), document.querySelector(".l-create").click()`);
-  await waitFor(tab, "back from signing in", `location.pathname.startsWith("/r/") && !!window.agentGalaxy && !!document.querySelector(".dock")`, 30_000);
-  return tab.eval<string>(`location.pathname.slice(3)`);
+  await waitFor(tab, "back from signing in", `location.pathname === "/world" && !!window.agentGalaxy && !!document.querySelector(".dock")`, 30_000);
+  return tab.eval<string>(`sessionStorage.getItem("agentworld:tab")`);
 }
 
 /** Draw a scrawl on the signature pad that is up, with real mouse or touch input. */
@@ -85,6 +85,10 @@ export async function scrawlOnPad(tab: Tab, touch = false): Promise<void> {
   for (const p of rest) await mouse("mouseMoved", p);
   await mouse("mouseReleased", rest.at(-1)!);
 }
+
+/** Your world is made, as the console shows it at every stage: the Roam tile is open. (The lock line under it is not in
+ *  the first stage, so its absence says nothing.) */
+export const ROAM_OPEN = `!!document.querySelector("[data-galaxy-tile].next")`;
 
 /** `agentGalaxy.enter()`, signing at the pad first when it asks (a first visit). */
 export async function enterSigned<T>(tab: Tab): Promise<T> {
