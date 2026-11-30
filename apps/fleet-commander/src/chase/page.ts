@@ -68,7 +68,7 @@ export interface Chasing {
   state(): Chase | null;
 }
 
-export function mountChase(screen: HTMLElement, hud: HTMLElement, deps: { fight: (w: World, line: string) => void; menu: () => void; show: () => void }): Chasing {
+export function mountChase(screen: HTMLElement, hud: HTMLElement, deps: { fight: (w: World, line: string) => void; menu: () => void; show: () => void; opened?: () => void; jumped?: (from: number, to: number) => void }): Chasing {
   let c: Chase | null = null, picked: number | null = null;
   const strip = Object.assign(document.createElement("div"), { id: "chase-hud", hidden: true });
   hud.append(strip);
@@ -92,10 +92,10 @@ export function mountChase(screen: HTMLElement, hud: HTMLElement, deps: { fight:
   };
 
   const self: Chasing = {
-    open(seed = Date.now() >>> 0) { c = newChase(seed); picked = null; deps.show(); },
+    open(seed = Date.now() >>> 0) { c = newChase(seed); picked = null; deps.show(); deps.opened?.(); },
     draw,
     engage() { if (c && !c.between && !c.outcome) deps.fight(phaseWorld(c), PHASE[PHASES[c.phase]].goal); },
-    wait(t) { if (!c?.between) return; jump(c, t ?? picked ?? Math.round(mark(c) * 7) / 10); picked = null; draw(); },
+    wait(t) { if (!c?.between) return; const from = c.system; jump(c, t ?? picked ?? Math.round(mark(c) * 7) / 10); picked = null; draw(); deps.jumped?.(from, c.system); },
     ended(w) {
       if (!c) return "";
       const r = report(w, c.fleet), name = PHASE[PHASES[c.phase]].name;

@@ -104,6 +104,25 @@ anchors, takes, and events such as lines, cards, dips and game cues), played by 
 `/?scene=hail` (add `&t=6` to hold a second), or from Cmd+K. `window.__scenes` has `list`, `play(name, t)` and
 `state`.
 
+The game plays each scene once a run at its moment (`beat()` in `src/story/mount.ts`; a new chase is a new run):
+
+| Scene | When |
+| --- | --- |
+| `bridge-establish` | the chase opens |
+| `hail` | before a system's anchorage, its captain (`RIVAL_CAPTAIN` in `src/names.ts`) speaking |
+| `launch-reveal` | a battle with a Compact carrier starts |
+| `film-study` | the Table opens |
+| `drive-kill` | the first jump drive killed |
+| `cornered-cat` | a carrier's engines die |
+| `jump-out` | a capital ship jumps clear |
+| `director-audience` | the jump from the second system to the third |
+
+Any key or a click skips. The battle waits under a scene: no time builds up while it plays, and
+`fleetCommander.run()` stops where one starts. One that would start while another plays waits for its next moment.
+Cmd+K "Story scenes: on or off" is the setting (kept in `localStorage`); a page under automation starts with them
+off, and `?scenes=on` or `?scenes=off` wins over both. `fleetCommander.scenes(on?)` reads or sets it, with what
+has played. Test: `test/beats.test.ts`.
+
 ```
 bun run scene list fleet-commander
 bun run scene check apps/fleet-commander/scenes/hail.json      # shape, names, anchors, assets, cues
