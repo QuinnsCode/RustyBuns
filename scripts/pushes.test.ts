@@ -7,13 +7,14 @@ import { serve, type Gh } from "./pushes.ts";
 setDefaultTimeout(30_000);
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3600e3).toISOString();
+// A commit that must count as "today" is stamped hoursAgo(0): any earlier is yesterday just after midnight.
 type Run = { status: string; conclusion: string | null; name: string };
 const pass = (name: string): Run => ({ status: "completed", conclusion: "success", name });
 // Repos as gh would answer: one passing with 150 commits in the last hour (two pages), one with a
 // workflow still running, one where one of two workflows failed, one archived. Anything else is a
 // repo gh can't find.
 const repos: Record<string, { archived?: boolean; runs: Run[]; commits: string[] }> = {
-  "me/live": { runs: [pass("typecheck"), pass("apps")], commits: Array.from({ length: 150 }, () => hoursAgo(0.2)) },
+  "me/live": { runs: [pass("typecheck"), pass("apps")], commits: Array.from({ length: 150 }, () => hoursAgo(0)) },
   "me/testing": { runs: [pass("typecheck"), { status: "in_progress", conclusion: null, name: "apps" }], commits: [] },
   "me/broken": { runs: [pass("typecheck"), { status: "completed", conclusion: "failure", name: "apps" }], commits: [hoursAgo(30)] },
   "me/gone": { archived: true, runs: [pass("ci")], commits: [] },
