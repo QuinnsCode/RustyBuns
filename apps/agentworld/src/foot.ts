@@ -9,6 +9,8 @@ export const FOOT_LINKS: readonly (readonly [string, string])[] = [
   ["Rusty Buns", "https://github.com/QuinnsCode/RustyBuns"],
 ];
 export const MAKER = { name: "QNTBR", href: "https://qntbr.com" };
+/** The owner's contact, as plain words to put off scanners: never a mailto link or an @-joined address (owner). */
+export const CONTACT = "theqntbr@gmail dot com";
 export const TAGLINE = "You connect. Your AI is the artist.";
 /** Always this year. */
 export const copyright = () => `© ${new Date().getFullYear()}`;

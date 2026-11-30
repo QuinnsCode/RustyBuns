@@ -18,7 +18,7 @@ import { CLAUDE_INSTALL, claudeStart, linksFor, prompt } from "./doors.ts";
 import * as flows from "./flow.ts";
 import { type Asked, step } from "./run.ts";
 import { sizeWords, isoBlocks, wrote, type Wrote } from "./site.ts";
-import { copyright, FOOT_LINKS, MAKER, TAGLINE } from "./foot.ts";
+import { CONTACT, copyright, FOOT_LINKS, MAKER, TAGLINE } from "./foot.ts";
 import { listTools } from "./tools.ts";
 import { WorldFrame } from "./world-frame.ts";
 import { worldDoc } from "./world.ts";
@@ -368,6 +368,7 @@ const footView = Def.fragment((h) => h.footer.class("site-foot").children(
   h.p(TAGLINE),
   h.nav.children(...FOOT_LINKS.map(([text, href]) => h.a.key(href).attr("href", href).children(text))),
   h.span.children("created by ", h.a.attr("href", MAKER.href).children(MAKER.name), ` · ${copyright()}`),
+  h.span.children(`Contact: ${CONTACT}`),
 ));
 /** The three things you do, the landing's pictures: five words or less each (owner, 2026-11-28). */
 const STEPS: readonly (readonly [Icon, string, string])[] = [
