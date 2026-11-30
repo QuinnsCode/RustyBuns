@@ -4,7 +4,8 @@
 // vocabulary at every level of command.
 import type { Role } from "../names.ts";
 import { flyCard } from "./playbook.ts";
-import { COMMS_LAG, ZONE, alive, approachPoint, nearestShip, say, sees, ship, wing, type Approach, type Formation, type Ship, type Stance, type Wing, type World, type WingOrder } from "./world.ts";
+import { LINE_WORD, dangerMan, defenseOf, nudgeLine, shapeZones } from "./shape.ts";
+import { COMMS_LAG, alive, approachPoint, flagship, nearestShip, say, sees, ship, wing, type Approach, type Formation, type Ship, type Stance, type Wing, type World, type WingOrder } from "./world.ts";
 
 export type PlayId = "torpedo-run" | "pincer" | "hammer-anvil" | "screen" | "hunt" | "feint" | "zone" | "man" | "recall";
 
@@ -126,13 +127,14 @@ export function runPlay(w: World, id: PlayId, wings: Wing[], target = 0): string
   }
 }
 
-/** Spread `fighters` into zones round `home`: anchors a third of a turn apart (closer past three), centred on the
- *  threat axis (the bearing to the nearest enemy ship), every lobe stretched along it. */
-function zones(w: World, fighters: Wing[], home: Ship) {
+/** Put `fighters` in the side's defense round `home`, on the threat axis (the bearing to the nearest enemy ship),
+ *  every lobe stretched along it. No shape: anchors a third of a turn apart (closer past three). A shape: its bands
+ *  down the axis, and the danger man on their bombers from its band. See `shape.ts`. */
+export function zones(w: World, fighters: Wing[], home: Ship) {
   const foe = nearestShip(w, home.side === "navy" ? "rim" : "navy", home.x, home.z);
   const axis = foe ? Math.atan2(foe.z - home.z, foe.x - home.x) : home.a;
-  const gap = (Math.PI * 2) / Math.max(3, fighters.length);
-  fighters.forEach((g, i) => order(g, { k: "zone", a: axis + (i - (fighters.length - 1) / 2) * gap, out: ZONE.out, axis, on: 0 }, "neutral", "screen"));
+  const d = defenseOf(w, home.side), at = shapeZones(d, fighters, axis), danger = d.danger ? dangerMan(fighters) : undefined;
+  fighters.forEach((g, i) => order(g, g === danger ? { ...at[i], danger: true } : at[i], "neutral", "screen"));
 }
 
 export const wingsOf = (w: World, shipId: number) => w.wings.filter((g) => g.home === shipId);
@@ -173,7 +175,9 @@ export function runFleetPlay(w: World, id: PlayId, ships: Ship[], target = 0): s
 export type Pending =
   | { at: number; k: "play"; id: PlayId; wings: number[]; ships: number[]; target: number; fleet: boolean }
   | { at: number; k: "route"; wings: number[]; route: { x: number; z: number }[]; end: WingOrder; group: number }
-  | { at: number; k: "card"; card: string; target: number };
+  | { at: number; k: "card"; card: string; target: number }
+  /** The line one step deeper (-1) or higher (+1): every wing holding a zone moves with it. */
+  | { at: number; k: "line"; by: -1 | 1 };
 
 /** When an order given now lands: `lag` s from now (the radio's `COMMS_LAG`; a saved card's is shorter), or at once
  *  under Command Voice. Rounded as the clock is, so it lands on its tick. */
@@ -197,6 +201,7 @@ const ACK = ["Copy.", "Wilco.", "Understood, moving.", "On our way.", "Heard you
 
 function deliver(w: World, p: Pending) {
   if (p.k === "card") return flyCard(w, p.card, p.target);
+  if (p.k === "line") return moveLine(w, p.by);
   const ws = p.wings.map((id) => wing(w, id)).filter((g): g is Wing => !!g);
   if (p.k === "route") { runRoute(w, ws, p.route, p.end, p.group); }
   else if (p.fleet) { runFleetPlay(w, p.id, p.ships.map((id) => ship(w, id)).filter((s): s is Ship => !!s), p.target); return; }
@@ -223,4 +228,15 @@ export function runRoute(w: World, wings: Wing[], route: { x: number; z: number 
       g.groupAt = pts.length ? 1e9 : w.t;
     } else { g.waypoint = null; g.staged = true; g.group = 0; g.route = pts; }
   }
+}
+
+/** Move your line: the defense steps deeper or higher, and the wings holding a zone (or out on a press) take their
+ *  new bands. */
+export function moveLine(w: World, by: -1 | 1) {
+  const home = flagship(w);
+  const d = nudgeLine(defenseOf(w, "navy"), by);
+  w.defense = { ...w.defense, navy: d };
+  const held = home ? wingsOf(w, home.id).filter((g) => g.state === "out" && (g.order.k === "zone" || (g.order.k === "man" && g.order.back))) : [];
+  if (home && held.length) zones(w, held, home);
+  say(w, "navy", "Tactical", `Line ${LINE_WORD[d.line]}.`);
 }

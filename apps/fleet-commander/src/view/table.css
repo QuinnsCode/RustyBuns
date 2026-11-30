@@ -27,6 +27,8 @@
 #table input { flex: 1; min-width: 0; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--edge); background: transparent; color: var(--ink); font: 600 16px var(--face); }
 #table .icon.on { color: var(--navy); background: rgba(159, 216, 255, 0.18); }
 #table .icon.doomed { color: var(--bad); border-color: var(--bad); }
+#table .defense { display: flex; flex-wrap: wrap; gap: 6px; flex: none; }
+#table .defense .grp { display: flex; gap: 4px; padding: 4px; border-radius: 9px; border: 1px solid var(--edge); background: var(--glass); }
 #table .result:empty { display: none; }
 #table .result { display: flex; justify-content: space-around; gap: 8px; padding: 8px; border-radius: 8px; border: 1px solid var(--edge); background: var(--glass); font-size: 18px; }
 #table .result span { display: flex; align-items: center; gap: 6px; }

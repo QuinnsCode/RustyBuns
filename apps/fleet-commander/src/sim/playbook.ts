@@ -2,10 +2,11 @@
 // stored from the target's bow, so a card works on any ship from any side. Calling one sends a codeword (card id,
 // target id, tick: all a lockstep game has to carry, given both ends hold the hand) that the wings hear in `CARD_LAG`
 // s, half a sketch's radio time. The arms wait for each other and strike together, as drawn routes do. No DOM here.
-import { Bad, arr, num, obj, oneOf, str, type Of } from "@rustybuns/util/guard";
+import { Bad, arr, maybe, num, obj, oneOf, str, type Of } from "@rustybuns/util/guard";
 import type { Role } from "../names.ts";
 import { brains } from "./ai.ts";
-import { landsAt, runRoute, send, wingsOf } from "./plays.ts";
+import { landsAt, runRoute, send, wingsOf, zones } from "./plays.ts";
+import { Defense } from "./shape.ts";
 import { DT, addShip, addWing, alive, emptyWorld, flagship, nextCall, say, ship, step, type Ship, type Wing, type World } from "./world.ts";
 
 declare module "./world.ts" {
@@ -29,16 +30,18 @@ const MAX_POINTS = 64;
 
 const Local = obj({ f: num(-20_000, 20_000), s: num(-20_000, 20_000) });
 const Arm = obj({ role: oneOf(ARM_ROLES), pts: arr(Local, MAX_POINTS, { min: 1 }) });
-export const Card = obj({ id: str(24), name: str(24), arms: arr(Arm, MAX_ARMS, { min: 1 }) });
+/** A card can carry a defense (its shape, line and triggers): the wings it leaves behind hold it. A bad one is left off. */
+export const Card = obj({ id: str(24), name: str(24), arms: arr(Arm, MAX_ARMS, { min: 1 }), defense: maybe(Defense) });
 /** A point from the target: `f` toward its bow, `s` toward its starboard. */
 export type Local = Of<typeof Local>;
 export type Arm = Of<typeof Arm>;
 export type Card = Of<typeof Card>;
 
-/** Every card you have kept, and the ids of the ones in your hand (keys 7 8 9 0, in order). */
-export interface Book { cards: Card[]; hand: string[] }
+/** Every card you have kept, the ids of the ones in your hand (keys 7 8 9 0, in order), and the defense last set at
+ *  the Table (what Zone puts out). */
+export interface Book { cards: Card[]; hand: string[]; defense?: Defense }
 
-const Stored = obj({ cards: arr(Card, MAX_CARDS, { drop: true }), hand: arr(str(24), HAND_SIZE, { drop: true }) });
+const Stored = obj({ cards: arr(Card, MAX_CARDS, { drop: true }), hand: arr(str(24), HAND_SIZE, { drop: true }), defense: maybe(Defense) });
 
 /** The book as stored text. Anything unreadable is an empty book; a bad card is left out and the rest kept. */
 export function readBook(text: string | null): Book {
@@ -46,7 +49,7 @@ export function readBook(text: string | null): Book {
   try { raw = JSON.parse(text ?? "null"); } catch { return { cards: [], hand: [] }; }
   try {
     const b = Stored(raw);
-    return { cards: b.cards, hand: b.hand.filter((id, i) => b.hand.indexOf(id) === i && b.cards.some((c) => c.id === id)) };
+    return { cards: b.cards, hand: b.hand.filter((id, i) => b.hand.indexOf(id) === i && b.cards.some((c) => c.id === id)), defense: b.defense };
   } catch (e) {
     if (!(e instanceof Bad)) throw e;
     return { cards: [], hand: [] };
@@ -60,7 +63,7 @@ export function keep(b: Book, card: Card): Book {
   const c = Card(card), had = b.cards.some((o) => o.id === c.id);
   const cards = had ? b.cards.map((o) => (o.id === c.id ? c : o)) : [...b.cards, c].slice(-MAX_CARDS);
   const hand = !had && b.hand.length < HAND_SIZE ? [...b.hand, c.id] : b.hand;
-  return { cards, hand: hand.filter((id) => cards.some((o) => o.id === id)) };
+  return { ...b, cards, hand: hand.filter((id) => cards.some((o) => o.id === id)) };
 }
 
 /** A name and an id no card in the book has yet. */
@@ -157,6 +160,14 @@ export function flyCard(w: World, id: string, target: number) {
   if (!arms.length) return say(w, "navy", "Tactical", `${card.name}: no wings to fly it.`);
   const group = ++w.groupN;
   for (const a of arms) runRoute(w, a.wings, a.pts, { k: "attack", target, targetIs: "ship" }, group);
+  // Its defense: the fighters it leaves behind take the shape.
+  const home = flagship(w);
+  if (card.defense && home) {
+    w.defense = { ...w.defense, navy: card.defense };
+    const flying = new Set(arms.flatMap((a) => a.wings));
+    const rest = wingsOf(w, home.id).filter((g) => (g.role === "escort" || g.role === "interceptor") && !flying.has(g) && g.state === "out");
+    if (rest.length) zones(w, rest, home);
+  }
   say(w, "navy", arms[0].wings[0].name, `${card.name}. Going.`);
 }
 

@@ -2,7 +2,7 @@
 // orders: pick wings or ships, mark a Compact ship, call a play, set stance and formation, order the flagship to
 // broadside or rake. `window.fleetCommander` is the harness (scripts/probe.ts HANDLES): state() says what is on the
 // table, and its moves play the game without a mouse.
-import { Star, Check, Crosshair, Eye, Sparkles, Megaphone, PenLine, LogOut, Layers, Shield, Swords, Scale, Triangle, Rows3, Shuffle, Flame, Magnet, Anchor, Target, Split, Hammer, Rocket, Undo2, Radar, Ghost, CircleDashed, Footprints, Flag, Telescope, RadioTower, Thermometer, NotebookPen, ArrowLeft, CircleHelp, Hourglass, House, ListOrdered, Map as MapIcon, MoveRight, Orbit, Navigation, Pause, PlaneLanding, PlaneTakeoff, Radio, Route, Ship as ShipGlyph, ShieldHalf, ShieldOff, Timer, Warehouse, type IconNode } from "lucide";
+import { ArrowDownToLine, ArrowUpToLine, Star, Check, Crosshair, Eye, Sparkles, Megaphone, PenLine, LogOut, Layers, Shield, Swords, Scale, Triangle, Rows3, Shuffle, Flame, Magnet, Anchor, Target, Split, Hammer, Rocket, Undo2, Radar, Ghost, CircleDashed, Footprints, Flag, Telescope, RadioTower, Thermometer, NotebookPen, ArrowLeft, CircleHelp, Hourglass, House, ListOrdered, Map as MapIcon, MoveRight, Orbit, Navigation, Pause, PlaneLanding, PlaneTakeoff, Radio, Route, Ship as ShipGlyph, ShieldHalf, ShieldOff, Timer, Warehouse, type IconNode } from "lucide";
 import { addCommands, howToPlay } from "@rustybuns/util/commands";
 import { field } from "@rustybuns/util/guard";
 import { mountPalette } from "@rustybuns/util/palette";
@@ -75,7 +75,9 @@ const ui = {
 
 function startBattle(w: World, kind: typeof ui.kind) {
   ui.w = w; ui.kind = kind; ui.sel.clear(); ui.target = 0; ui.paused = false; ui.acc = 0;
-  w.hand = handCards(loadBook()); ui.sketches = []; ui.ghost = "";
+  const book = loadBook();
+  w.hand = handCards(book); ui.sketches = []; ui.ghost = "";
+  if (book.defense) w.defense = { ...w.defense, navy: book.defense };
   bridge.reset();
   const fl = flagship(w)!;
   // A tall screen sees less across: pull back and keep the flagship in frame.
@@ -217,6 +219,13 @@ function remember(t: Ship, route: { x: number; z: number }[], wings: Wing[], gro
 
 const selWings = (w: World) => [...ui.sel].map((id) => wing(w, id)).filter((g): g is Wing => !!g && g.side === "navy");
 const selShips = (w: World) => [...ui.sel].map((id) => ship(w, id)).filter((s): s is Ship => !!s && s.side === "navy");
+
+/** Step the line deeper or higher, over the radio like any order. */
+function callLine(by: -1 | 1) {
+  const w = ui.w; if (!w) return;
+  send(w, { at: landsAt(w), k: "line", by });
+  bark(by < 0 ? "Drop the line." : "Push the line up.");
+}
 
 function callPlay(id: PlayId) {
   const w = ui.w; if (!w) return;
@@ -484,6 +493,8 @@ document.addEventListener("keydown", (e) => {
     case ";": buy("bomber"); break;
     case "'": buy("escort"); break;
     case "h": callPlay("recall"); break;
+    case "-": case "_": callLine(-1); break;
+    case "=": case "+": callLine(1); break;
     case "a": setStance("attack"); break;
     case "s": setStance("neutral"); break;
     case "d": setStance("defend"); break;
@@ -550,7 +561,11 @@ function buildPlays() {
     control({ glyph: RadioTower, name: "Ping", more: `Sensor ship: everything within ${PING.reach / 1000}k shows for ${PING.lasts} s, rifts, heat shear and mines too; the Compact hears it for ${PING.loud} s. Every ${PING.every} s.`, key: "K", attrs: `data-act="ping"`, cls: "ord" }),
     control({ glyph: Thermometer, name: "Thermal sensors", more: `Every ship sees into the rifts, and scouts into the star's heat shear: ${BUY.sensors} supply.`, key: BUY_KEY.sensors, attrs: `data-buy="sensors"`, cls: "ord buy" }).replace("</button>", `<small class="num">${BUY.sensors}</small></button>`),
   ) + group(...buys) : "";
-  $("orders").innerHTML = group(pen) + group(...stance) + group(...form) + group(...shipOrders) + field;
+  const line = group(
+    control({ glyph: ArrowDownToLine, name: "Deeper line", more: "Your zones drop back toward the flagship: safe, but the middle is theirs.", key: "-", attrs: `data-line="down"`, cls: "ord" }),
+    control({ glyph: ArrowUpToLine, name: "Higher line", more: "Your zones push out toward them: catches them early, leaves space behind.", key: "=", attrs: `data-line="up"`, cls: "ord" }),
+  );
+  $("orders").innerHTML = group(pen) + group(...stance) + group(...form) + line + group(...shipOrders) + field;
   dress($("foresight"), { glyph: Eye, name: POWER_NAME.foresight, more: `${FOCUS.foresight} focus: see the Compact admiral's next move for ${FOCUS.foresightS} s, and hit their shields' weak arcs harder.`, key: "Space", size: 18 });
   dress($("trance"), { glyph: Sparkles, name: POWER_NAME.trance, more: `${FOCUS.trance} focus: for ${FOCUS.tranceS} s your pilots hit a third harder and theirs fly worse.`, key: "M", size: 18 });
   dress($("voice"), { glyph: Megaphone, name: POWER_NAME.voice, more: `${FOCUS.voice} focus: for ${FOCUS.voiceS} s your orders reach the wings at once, not ${COMMS_LAG} s later.`, key: "N", size: 18 });
@@ -564,6 +579,7 @@ document.addEventListener("click", (e) => {
   if (b.dataset.card) { if (touchMode && ui.ghost !== b.dataset.card) ghost(b.dataset.card); else playCard(b.dataset.card); }
   if (b.dataset.stance) setStance(b.dataset.stance as Stance);
   if (b.dataset.form) setFormation(b.dataset.form as Formation);
+  if (b.dataset.line) callLine(b.dataset.line === "up" ? 1 : -1);
   if (b.dataset.ship === "lane") laneOrder();
   else if (b.dataset.ship) flagshipOrder(b.dataset.ship as "broadside" | "rake");
   if (b.id === "pen") togglePen();
@@ -578,13 +594,13 @@ const bar = (v: number, cls: string) => `<span class="meter ${cls}"><i style="wi
 function wingDoing(w: World, g: Wing): [IconNode, string] {
   if (g.state === "launching") return w.t < g.launchAt ? [Warehouse, "in the hangar"] : [PlaneTakeoff, "launching"];
   if (g.state === "returning") return [PlaneLanding, "heading home"];
-  if (w.pending.some((p) => p.k !== "card" && p.wings.includes(g.id))) return [Radio, "orders on the radio"];
+  if (w.pending.some((p) => (p.k === "play" || p.k === "route") && p.wings.includes(g.id))) return [Radio, "orders on the radio"];
   if (g.later) return [Hourglass, `waiting ${Math.ceil(g.later.at - w.t)} s`];
   if (g.route.length) return [Route, "flying your route"];
   if (g.waypoint) return [Navigation, "to its flank"];
   const o = g.order;
   if (o.k === "zone") return [CircleDashed, "holding a zone"];
-  if (o.k === "man") return [Footprints, `shadowing ${wing(w, o.target)?.name ?? "?"}`];
+  if (o.k === "man") return [Footprints, `${o.back ? (o.back.danger ? "danger man on" : "pressing") : "shadowing"} ${wing(w, o.target)?.name ?? "?"}`];
   if (o.k === "attack") return [Crosshair, o.targetIs === "ship" ? `attacking ${ship(w, o.target)?.name ?? "?"}` : `hunting ${wing(w, o.target)?.name ?? "?"}`];
   if (o.k === "escort") return [Shield, o.targetIs === "ship" ? `guarding ${ship(w, o.target)?.name ?? "?"}` : `escorting ${wing(w, o.target)?.name ?? "?"}`];
   if (o.k === "patrol") return [Orbit, "patrolling"];

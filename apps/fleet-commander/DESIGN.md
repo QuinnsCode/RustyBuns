@@ -128,6 +128,14 @@ under both.
   table shows each field as a faint glow.
 - **Man** (I): each fighter wing shadows one enemy wing, bombers first; once its side can't see that wing (or it is
   gone) it holds a zone where it is.
+- **The shape** (`src/sim/shape.ts`), set at the Table and carried on a card, puts Zone in bands down the threat
+  axis, the soccer way. A formation number (`2-1`, `1-2`, `1-1-1`; none is the old ring) puts wings in the back,
+  middle and front bands (`BAND`); the **line** (deep, mid, high; **-** and **=** in battle) moves every band nearer
+  or further. High catches them early and leaves space behind it: against a bomber flood fanning in from three
+  carriers, a high `1-1-1` loses the carrier where a deep one keeps it. **Press triggers** send a band's wing to
+  man-mark for `PRESS.len` s and then back to its band: a bomber in its band, an enemy wing there alone, a flight just
+  off their carrier's deck. The **danger man** (an interceptor if you have one) marks their bombers all the time
+  while the rest hold the shape. No shape and a mid line is the old Zone, to the tick.
 
 How much each idea matters, from the intended play against the obvious wrong one over four seeds: Draw It, Hold the
 Zone and Shadow are won by their move and lost, in that order, by the plain torpedo run, by calling Man over and over, and by Zone;
