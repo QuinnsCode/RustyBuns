@@ -2,10 +2,12 @@
 // up on a tall screen): right-drag a line (or the pen and a drag), pick who flies it, Shift for another arm; name it,
 // keep it, put up to four in your hand, and Test it over a few seeded drills. The cards themselves are the sim's
 // (sim/playbook.ts); this is the board, and where the book is kept (localStorage).
-import { ArrowLeft, BookmarkPlus, Check, Eraser, FlaskConical, Heart, PenLine, Play, Rocket, Save, Shield, Target, Timer, Trash2, Trophy, Undo2, type IconNode } from "lucide";
+import { ArrowDownToLine, ArrowUpToLine, ArrowLeft, BookmarkPlus, Check, CircleDashed, Eraser, Footprints, Minus, PlaneTakeoff, UserX, FlaskConical, Heart, PenLine, Play, Rocket, Save, Shield, Target, Timer, Trash2, Trophy, Undo2, type IconNode } from "lucide";
 import { esc } from "@rustybuns/util";
 import { control, icon, keycap, retip, tip } from "./hud.ts";
 import { CRAFT_NAME } from "../names.ts";
+import { LINES, RING, SHAPES, nudgeLine, type Defense, type ShapeId } from "../sim/shape.ts";
+import { TRIGGERS, type Trigger } from "../sim/world.ts";
 import { ARM_ROLES, DRILL_SEEDS, HAND_KEYS, HAND_SIZE, MAX_ARMS, armsFrom, drill, fresh, keep, readBook, thinRoute, trimToTarget, type Arm, type ArmRole, type Book, type Card } from "../sim/playbook.ts";
 import "./table.css";
 
@@ -73,6 +75,8 @@ export function testCard(card: Card): TestResult {
 const state = {
   /** The card on the board; `id` is empty until it is kept. */
   draft: { id: "", name: "", arms: [] as Arm[] },
+  /** The defense on the board: what a kept card carries, and what Zone puts out in battle. */
+  def: RING as Defense,
   role: "bomber" as ArmRole,
   pen: false,
   stroke: null as Point[] | null,
@@ -104,6 +108,7 @@ function build(el: HTMLElement) {
     <aside>
       <div class="name"><input maxlength="24" aria-label="Card name" placeholder="Name this play">${button("save", Save, "Keep this card", "↵")}${button("test", FlaskConical, "Test", "T", `Fly it ${DRILL_SEEDS.length} times against a screened carrier.`)}</div>
       <div class="result" aria-live="polite"></div>
+      <div class="defense" aria-label="Your defense"></div>
       <ol class="hand" aria-label="Your hand"></ol>
       <ul class="book" aria-label="Your cards"></ul>
     </aside>`;
@@ -152,6 +157,10 @@ function build(el: HTMLElement) {
     else if (act === "undo") { state.draft.arms.pop(); state.result = null; draw(); }
     else if (act === "clear") { state.draft = { id: "", name: "", arms: [] }; state.result = null; draw(); }
     else if (act === "save") save();
+    else if (b.dataset.shape !== undefined) setDef({ ...state.def, shape: SHAPES.find((s) => s === b.dataset.shape) });
+    else if (b.dataset.line) setDef({ ...state.def, line: LINES.find((l) => l === b.dataset.line) ?? state.def.line });
+    else if (b.dataset.press) togglePress(TRIGGERS.find((t) => t === b.dataset.press));
+    else if (act === "danger") setDef({ ...state.def, danger: !state.def.danger });
     else if (act === "test") test();
   });
   q<HTMLInputElement>("input").addEventListener("input", () => { state.draft.name = q<HTMLInputElement>("input").value; });
@@ -167,6 +176,11 @@ function build(el: HTMLElement) {
     else if (e.key.toLowerCase() === "t") return test();
     else if (e.key.toLowerCase() === "g") return void state.next?.run();
     else if (e.key.toLowerCase() === "c") { state.draft = { id: "", name: "", arms: [] }; state.result = null; }
+    else if (e.key.toLowerCase() === "f") return setDef({ ...state.def, shape: SHAPE_PICKS[(SHAPE_PICKS.indexOf(state.def.shape) + 1) % SHAPE_PICKS.length] });
+    else if (e.key === "-" || e.key === "_") return setDef(nudgeLine(state.def, -1));
+    else if (e.key === "=" || e.key === "+") return setDef(nudgeLine(state.def, 1));
+    else if (n >= 4 && n <= 6) return togglePress(TRIGGERS[n - 4]);
+    else if (e.key.toLowerCase() === "d") return setDef({ ...state.def, danger: !state.def.danger });
     else return;
     draw();
   });
@@ -189,7 +203,7 @@ function save() {
   const book = loadBook(), made = fresh(book);
   d.id ||= made.id;
   d.name = d.name.trim() || made.name;
-  keepCard({ id: d.id, name: d.name, arms: d.arms });
+  keepCard({ id: d.id, name: d.name, arms: d.arms, defense: plain(state.def) ? undefined : state.def });
   const key = HAND_KEYS[loadBook().hand.indexOf(d.id)];
   state.note = key ? `Kept. Key ${key} calls it.` : "Kept. Your hand is full.";
   draw();
@@ -199,6 +213,7 @@ function open(id: string) {
   const c = loadBook().cards.find((c) => c.id === id);
   if (!c) return;
   state.draft = { id: c.id, name: c.name, arms: c.arms.map((a) => ({ ...a })) };
+  if (c.defense) { state.def = c.defense; storeBook({ ...loadBook(), defense: c.defense }); }
   state.result = null;
   draw();
 }
@@ -214,7 +229,7 @@ function toggleHand(id: string) {
 function remove(id: string) {
   if (state.doomed !== id) { state.doomed = id; return draw(); }
   const b = loadBook();
-  storeBook({ cards: b.cards.filter((c) => c.id !== id), hand: b.hand.filter((h) => h !== id) });
+  storeBook({ ...b, cards: b.cards.filter((c) => c.id !== id), hand: b.hand.filter((h) => h !== id) });
   state.doomed = "";
   if (state.draft.id === id) state.draft = { id: "", name: "", arms: [] };
   draw();
@@ -254,16 +269,55 @@ function draw() {
       + `<button type="button" class="icon${slot >= 0 ? " on" : ""}" data-hand="${esc(c.id)}" ${slot >= 0 ? tip("Take it out of your hand", "", HAND_KEYS[slot]) : tip("Put it in your hand")}>${slot >= 0 ? keycap(HAND_KEYS[slot]) : icon(BookmarkPlus)}</button>`
       + `<button type="button" class="icon${doomed ? " doomed" : ""}" data-bin="${esc(c.id)}" ${tip(doomed ? "Tap again to delete" : "Delete")}>${icon(Trash2)}</button></li>`;
   }).join("");
+  drawDefense();
   const go = q('[data-act="go"]');
   go.hidden = !state.next;
   retip(go, state.next?.label ?? "Fight", "", "G");
   state.note = "";
 }
 
+// ---------------------------------------------------------------- the defense
+
+/** The shapes in the order F steps through them; none is the ring round the flagship. */
+const SHAPE_PICKS: (ShapeId | undefined)[] = [undefined, ...SHAPES];
+/** A shape as its drawing: a dot a wing, the back band at the bottom (your flagship's side), the front at the top. */
+const shapeGlyph = (s: ShapeId): IconNode => s.split("-").flatMap((n, band) =>
+  Array.from({ length: Number(n) }, (_, i): IconNode[number] => ["circle", { cx: 12 + (i - (Number(n) - 1) / 2) * 7, cy: 19 - band * 7, r: 2.6, fill: "currentColor" }]));
+const LINE_ICON = { deep: ArrowDownToLine, mid: Minus, high: ArrowUpToLine } as const;
+const LINE_MORE = { deep: "Close to the flagship: safe, but the middle is theirs.", mid: "Halfway out.", high: "Out toward them: catches them early, leaves space behind." } as const;
+const PRESS_ICON: Record<Trigger, IconNode> = { bomber: Target, alone: UserX, launch: PlaneTakeoff };
+const PRESS_NAME: Record<Trigger, [string, string]> = {
+  bomber: ["Press bombers", "A wing chases a bomber that flies into its band."],
+  alone: ["Press the loner", "A wing chases an enemy wing in its band with no friend near it."],
+  launch: ["Press the launch", "A wing chases a flight just off their carrier's deck."],
+};
+/** A plain ring at a mid line with nothing on is no defense to carry: a card keeps its old meaning. */
+const plain = (d: Defense) => !d.shape && d.line === "mid" && !d.press.length && !d.danger;
+
+function setDef(d: Defense) {
+  state.def = d;
+  storeBook({ ...loadBook(), defense: d });
+  draw();
+}
+function togglePress(t: Trigger | undefined) {
+  if (!t) return;
+  setDef({ ...state.def, press: state.def.press.includes(t) ? state.def.press.filter((p) => p !== t) : [...state.def.press, t] });
+}
+
+function drawDefense() {
+  const d = state.def, on = (b: boolean) => (b ? "ord on" : "ord");
+  const shapes = SHAPE_PICKS.map((s) => control({ glyph: s ? shapeGlyph(s) : CircleDashed, name: s ? `Shape ${s}` : "No shape", more: s ? "Your fighter wings in bands from the flagship out: back, middle, front." : "Your fighter wings spread round the flagship.", key: "F", cls: on(d.shape === s), attrs: `data-shape="${s ?? ""}"` }));
+  const lines = LINES.map((l) => control({ glyph: LINE_ICON[l], name: `${l[0].toUpperCase()}${l.slice(1)} line`, more: LINE_MORE[l], key: l === "deep" ? "-" : l === "high" ? "=" : "", cls: on(d.line === l), attrs: `data-line="${l}"` }));
+  const press = TRIGGERS.map((t, i) => control({ glyph: PRESS_ICON[t], name: PRESS_NAME[t][0], more: `${PRESS_NAME[t][1]} A few seconds, then back to its band.`, key: String(4 + i), cls: on(d.press.includes(t)), attrs: `data-press="${t}"` }));
+  const danger = control({ glyph: Footprints, name: "Danger man", more: "One wing marks their bombers all the time; the rest hold the shape.", key: "D", cls: on(d.danger), attrs: `data-act="danger"` });
+  q(".defense").innerHTML = [shapes, lines, [...press, danger]].map((g) => `<div class="grp">${g.join("")}</div>`).join("");
+}
+
 /** Show the Table. `next` is the battle waiting behind it (none from the menu). */
 export function showTable(el: HTMLElement, opts: { next: { label: string; run: () => void } | null; back: () => void }) {
   if (!root) build(el);
   state.next = opts.next; state.back = opts.back; state.stroke = null; state.doomed = "";
+  state.def = loadBook().defense ?? RING;
   draw();
 }
 

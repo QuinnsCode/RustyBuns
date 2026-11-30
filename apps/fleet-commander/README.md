@@ -62,7 +62,7 @@ drags it, wheel to zoom. Every battle, desktop: **1-6** pick a wing (Shift adds)
 mark it, right-click to order the selection there, right-drag to draw it a route (Shift adds an arm; **P** is the pen
 for a plain drag). **Q W E R T Y** call plays (torpedo run, pincer, hammer and anvil,
 screen, hunt, feint), **U** zone defense (each fighter wing covers a field of space, the faint glow on the table, and picks up what flies into it: fast where the field is thick, slow or never at its edges and seams), **I** man
-defense (each shadows one enemy wing, and holds where it is if it loses sight of it), **H** recalls. **A S D** stance (attack, steady, defend), **Z X C** formation (tight, screen,
+defense (each shadows one enemy wing, and holds where it is if it loses sight of it), **-** and **=** drop or push up the line your zones hold, **H** recalls. **A S D** stance (attack, steady, defend), **Z X C** formation (tight, screen,
 loose). **Space** Foresight, **M** Fleet Trance, **N** Command Voice. The camera rides your flagship: drag or arrows to
 look further out, **F** back on it, wheel to zoom, **L** holo table or cinema, **.** speed, **Tab** next target. · Phone: tap a card to pick it, tap a Compact ship to mark it, tap a play; with a
 wing picked, tap open space to send it there; the pen button, then a drag, draws a route (a second route onto the same ship within 10 s is another arm). Drag to pan, pinch to zoom.
@@ -74,6 +74,11 @@ codeword in half a second (a line sketched live still takes 2 s). The flask flie
 carrier and says how many it won, how fast, and what was left of your hull. The debrief lists what you sketched in that
 battle; one tap keeps it. On a phone: the pen button, then drag (each line is another arm); in battle, tap a card to see
 it and tap again to call it. Cards are kept in this browser.
+
+**Your defense, at the Table:** a shape (**F**: none, or `2-1`, `1-2`, `1-1-1`, your fighter wings in bands from
+the back out), a line (**-** deep, **=** high), press triggers (**4** bombers in a band, **5** a wing caught alone, **6** a
+launch off their carrier: a wing chases it a few seconds, then goes back) and **D** the danger man, one wing on their
+bombers all the time. Zone (**U**) puts it out; a card you keep carries it, and calling the card sets it.
 
 **The screens:** controls are symbols. Hover one (or hold a finger on it) for its name, what it does and its key,
 which also sits on a small keycap. A play card is its drawing. A wing's card shows its name, its craft left and a symbol
