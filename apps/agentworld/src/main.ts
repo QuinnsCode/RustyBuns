@@ -3,7 +3,7 @@
 // change that never got there), ask whether that world is made (lock.ts), and mount the page with the agents' doors up.
 import { devtools } from "#devtools";
 import { BrowserHost } from "@effect/ui/html";
-import { Effect, Layer, Option, Schema } from "effect";
+import { Effect, Layer, Option, Queue, Schema } from "effect";
 import { layer as agent, savedKey, unsavedKey } from "./agent.ts";
 import { Page, starter } from "./page.ts";
 import { exportGif, shareView, startPictures } from "./pictures.ts";
@@ -12,24 +12,23 @@ import { mountPalette } from "@rustybuns/util/palette";
 import { startCity } from "./city.ts";
 import { claudeStart, linksFor, prompt } from "./doors.ts";
 import { READY } from "./worlds.ts";
-import { ProfilePage } from "./ProfilePage.ts";
-import { ROOM } from "./tools.ts";
+import { ProfilePage, undoAsks } from "./ProfilePage.ts";
+import { newRoom, ROOM, TAB } from "./tools.ts";
 import { getJson } from "@rustybuns/util/http";
-import { backFromSignIn, login, mine, worldBuilder } from "./account.ts";
+import { backFromSignIn, login, mine, ready, worldBuilder } from "./account.ts";
 import { galaxyLock, lockLine } from "./lock.ts";
 import { Made } from "./saved.ts";
 import { startGalaxy } from "./galaxyView.ts";
 
-const newRoom = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
-
 // Back from signing in with eqosys (account.ts): the person's own world opens, landing passed.
 const back = location.pathname === "/" ? await backFromSignIn() : null;
-// Signed in already and back at the root: straight to your world, no landing.
+// Signed in already and back at the root: your world, under the landing, with My world to open it.
+// login() is null until the kept login is back from IndexedDB (`ready`), so wait for it, or a signed-in person looks signed out.
+if (location.pathname === "/" && back === null) await ready.catch(() => undefined);
 const returning = location.pathname === "/" && back === null && login() ? mine() : null;
 // The room's link is its key, so it stays out of the address bar (owner, 2026-11-29: people stream this page): the page
 // shows as /world, and this tab keeps its room (sessionStorage), so a reload opens the same world. A /r/<room> link
 // still opens it; /world in a new tab opens your own world, or a new one.
-const TAB = "agentworld:tab";
 const tabRoom = () => { try { return sessionStorage.getItem(TAB); } catch { return null; } };
 const here = back ?? returning ?? location.pathname.match(/^\/r\/([^/]+)\/?$/)?.[1] ?? (location.pathname === "/world" ? tabRoom() ?? mine() : null);
 const room = here && ROOM.test(here) ? here : newRoom();
@@ -53,7 +52,7 @@ if (who && made && room === mine()) void worldBuilder();
 // Before the page mounts, so the first world's load is seen.
 startPictures(room);
 
-const Main = BrowserHost.mount(ProfilePage, { room, origin: location.origin, initial, full: new URLSearchParams(location.search).has("full"), landing: kept === null && fromServer === null && back === null && returning === null, who, made, back: back !== null }, document.getElementById("app")!)
+const Main = BrowserHost.mount(ProfilePage, { room, origin: location.origin, initial, full: new URLSearchParams(location.search).has("full"), landing: back === null && (returning !== null || (kept === null && fromServer === null)), who, made, back: back !== null, mine: returning !== null }, document.getElementById("app")!)
   .pipe(Layer.provide(agent(room, initial)), Layer.provide(devtools()));
 
 // What follows reads the page, so it waits until the mount is up: with DevTools (dev) that isn't at once.
@@ -80,6 +79,9 @@ addCommands([
     description: "Puts the Terminal line that connects Claude Code to this room on the clipboard.", execute: () => copyAs("line", claudeLine) },
   { name: "page_copy_prompt", title: "Copy the prompt for any AI", group: "Connect", agent: false, answers: true,
     description: "Puts the paste-into-any-agent prompt for this room on the clipboard.", execute: () => copyAs("prompt", prompt(linksFor(location.origin, room))) },
+  // The console's Undo, here too: a made world's console shows only Edit it and the galaxy.
+  { name: "page_undo_last", title: "Undo the last change", group: "World", agent: false,
+    description: "Takes back the last change to your world, as the console's Undo does.", execute: () => { Queue.offerUnsafe(undoAsks, undefined); } },
   { name: "page_export_gif", title: "Export GIF", group: "Share", agent: false, answers: true,
     description: "Records three seconds of the world and downloads an animated GIF.", execute: () => exportGif(room) },
   { name: "page_copy_view_link", title: "Copy the view link", group: "Share", agent: false, answers: true,

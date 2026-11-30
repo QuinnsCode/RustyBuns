@@ -8,7 +8,7 @@ import { Command, Component, Subscription, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Effect, Queue, Schema, Stream } from "effect";
 import { runCommand } from "@rustybuns/util/commands";
-import { Agent, Call, Seen } from "./agent.ts";
+import { Agent, Call, savedKey, Seen } from "./agent.ts";
 import { NOTE_MAX } from "./answers.ts";
 import { ASKS } from "./asks.ts";
 import { DragConsole } from "./dragMount.ts";
@@ -19,13 +19,17 @@ import * as flows from "./flow.ts";
 import { type Asked, step } from "./run.ts";
 import { sizeWords, isoBlocks, wrote, type Wrote } from "./site.ts";
 import { CONTACT, copyright, FOOT_LINKS, MAKER, TAGLINE } from "./foot.ts";
-import { listTools } from "./tools.ts";
+import { listTools, newRoom, TAB } from "./tools.ts";
 import { WorldFrame } from "./world-frame.ts";
 import { worldDoc } from "./world.ts";
 import { LANDS } from "./lands.ts";
 import { READY } from "./worlds.ts";
 import { galaxyAsks, preloadGalaxy, ShowGalaxy } from "./galaxyView.ts";
 import { galaxyLock, lockLine, SIGN_IN_FIRST } from "./lock.ts";
+import { countParts, type Part as KitPart } from "./parts.ts";
+
+/** A person's Undo from Cmd+K (main.ts), for a made world whose console has no Undo button: the button's own message. */
+export const undoAsks = Effect.runSync(Queue.unbounded<void>());
 
 export const PageMessage = UiSchema.TaggedEnum({
   ReceivedAgentCall: { call: Call },
@@ -110,6 +114,17 @@ export const FocusNext = Command.make("agentworld/FocusNext", { args: { step: Sc
       // On to the Galaxy tile only from Copy, or from nothing: never away from something else you were using.
       : (idle || at === copy) && find("[data-galaxy-tile].next");
     if (to) to.focus({ preventScroll: true });
+  }).pipe(Effect.as(Component.noop)));
+
+/** A ready-made world tried from a signed-in person's landing: this tab moves to a new room holding it, so their own
+ *  saved world is never replaced (main.ts opens the tab's room at /world). */
+export const TryElsewhere = Command.make("agentworld/TryElsewhere", { args: { name: Schema.String } }, ({ name }) =>
+  Effect.sync(() => {
+    const w = READY.find((r) => r.name === name);
+    if (!w) return;
+    const room = newRoom();
+    try { localStorage.setItem(savedKey(room), JSON.stringify({ files: w.files })); sessionStorage.setItem(TAB, room); } catch { return; }
+    location.assign("/world");
   }).pipe(Effect.as(Component.noop)));
 
 /** Record the world as a GIF (pictures.ts); how it goes comes back as ChangedGif. */
@@ -207,8 +222,9 @@ const handedOut = (page: Page) => [starter, ...READY, ...LANDS].some((w) => hold
 const choosing = (who: string | null, m: Pick<Model, "page" | "picked" | "made">) => who !== null && !m.picked && !m.made && holds(m.page, starter.files);
 
 /** `who`: the eqosys name this browser is signed in as (account.ts), or null. `made`: the server says this room's world is.
+ *  `mine`: this room is the signed-in person's own world, so the landing has a My world button that opens it.
  *  `back`: the person just came back from signing in, so the next step takes the focus (FocusNext). */
-const Props = Schema.Struct({ room: Schema.String, origin: Schema.String, initial: Page, full: Schema.Boolean, landing: Schema.Boolean, who: Schema.NullOr(Schema.String), made: Schema.Boolean, back: Schema.Boolean });
+const Props = Schema.Struct({ room: Schema.String, origin: Schema.String, initial: Page, full: Schema.Boolean, landing: Schema.Boolean, who: Schema.NullOr(Schema.String), made: Schema.Boolean, back: Schema.Boolean, mine: Schema.Boolean });
 
 const Def = Html.component({ name: "ProfilePage", props: Props, model: Model, message: PageMessage });
 
@@ -289,6 +305,21 @@ const ICONS = {
   back: ["m12 19-7-7 7-7", "M19 12H5"],
   lock: ["M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z", "M7 11V7a5 5 0 0 1 10 0v4"],
   eye: ["M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z", "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"],
+  house: ["M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8", "M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"],
+  tree: ["m17 14 3 3.3a1 1 0 0 1-.7 1.7H4.7a1 1 0 0 1-.7-1.7L7 14h-.3a1 1 0 0 1-.7-1.7L9 9h-.2A1 1 0 0 1 8 7.3L12 3l4 4.3a1 1 0 0 1-.8 1.7H15l3 3.3a1 1 0 0 1-.7 1.7H17Z", "M12 22v-3"],
+  sprout: ["M7 20h10", "M10 20c5.5-2.5.8-6.4 3-10", "M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z", "M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"],
+  mountain: ["m8 3 4 8 5-5 5 15H2L8 3z"],
+  leaf: ["M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z", "M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"],
+  flower: ["M12 7.5a4.5 4.5 0 1 1 4.5 4.5M12 7.5A4.5 4.5 0 1 0 7.5 12M12 7.5V9m-4.5 3a4.5 4.5 0 1 0 4.5 4.5M7.5 12H9m7.5 0a4.5 4.5 0 1 1-4.5 4.5m4.5-4.5H15m-3 4.5V15", "M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0"],
+  plane: ["M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"],
+  bulb: ["M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5", "M9 18h6", "M10 22h4"],
+  waves: ["M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1", "M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1", "M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"],
+  route: ["M3 19a3 3 0 1 0 6 0a3 3 0 1 0-6 0", "M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15", "M15 5a3 3 0 1 0 6 0a3 3 0 1 0-6 0"],
+  grid: ["M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z", "M3 9h18", "M3 15h18", "M9 3v18", "M15 3v18"],
+  signpost: ["M12 13v8", "M12 3v3", "M18 6a2 2 0 0 1 1.387.56l2.307 2.22a1 1 0 0 1 0 1.44l-2.307 2.22A2 2 0 0 1 18 13H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z"],
+  bird: ["M16 7h.01", "M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20", "m20 7 2 .5-2 .5", "M10 18v3", "M14 17.75V21", "M7 18a6 6 0 0 0 3.84-10.61"],
+  cloud: ["M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"],
+  pencil: ["M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z", "m15 5 4 4"],
   eyeOff: ["M10.7 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a13 13 0 0 1-1.7 2.7", "M6.6 6.6A13 13 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6", "M9.9 9.9a3 3 0 0 0 4.2 4.2", "m2 2 20 20"],
 } as const;
 type Icon = keyof typeof ICONS;
@@ -306,10 +337,9 @@ const SIGNS: readonly (readonly [string, Icon, string, string])[] = [
 
 /** On each screen, in a few words, what each part is doing right there. */
 type Part = readonly [string, string, string];
-const AT: Readonly<Record<"connected" | "building" | "made", readonly Part[]>> = {
+const AT: Readonly<Record<"connected" | "building", readonly Part[]>> = {
   connected: [["Effect", "carries each call here", DOCS.effect], ["WebMCP", "has the same tools", DOCS.webmcp]],
   building: [["Effect UI", "redraws this live", DOCS.ui], ["Effect", "checks each write", DOCS.effect], ["Artifacts", "commits it", DOCS.artifacts]],
-  made: [["Artifacts", "keeps every version", DOCS.artifacts], ["Effect UI", "runs this page", DOCS.ui]],
 };
 const creditsView = Def.fragment((h, parts: readonly Part[]) => h.p.class("credits").children(
   ...parts.map(([name, does, href]) => h.span.key(name).children(h.a.attrs(out(href)).children(name), ` ${does}`))));
@@ -381,10 +411,10 @@ const icon = Def.fragment((h, name: Icon) => h.i.class("l-i").attrs({ "aria-hidd
 
 /** Every Copy button. Pressed, it keeps its label and so its width: the icon becomes a green check and the button is
  *  greyed and off until CoolCopy brings it back. `name`: what it copies. */
-const copyButton = Def.fragment((h, p: { what: string; text: string; name: string; copied: boolean; look: readonly string[] }) =>
+const copyButton = Def.fragment((h, p: { what: string; text: string; name: string; copied: boolean; look: readonly string[]; label?: string; mark?: Icon }) =>
   h.button.attr("type", "button").class("copy-btn", ...p.look).disabled(p.copied)
     .attrs({ "data-copy": p.what, "aria-label": p.copied ? "Copied" : `Copy ${p.name}` })
-    .on("click", PageMessage.ClickedCopy({ what: p.what, text: p.text })).children(icon(h, p.copied ? "check" : "copy"), "Copy"));
+    .on("click", PageMessage.ClickedCopy({ what: p.what, text: p.text })).children(icon(h, p.copied ? "check" : p.mark ?? "copy"), p.label ?? "Copy"));
 
 /** Always there once you're in the studio, bottom right: is your agent's MCP connected? Press it for the line that
  *  connects, or the one that brings your agent back. */
@@ -475,6 +505,22 @@ const landPicker = Def.fragment((h) => h.div.class("pick").attrs({ role: "group"
   h.button.attr("type", "button").class("pick-keep").on("click", PageMessage.ClickedLand({ name: "" })).children("Keep the desert"),
 ));
 
+/** Each kit part's picture, and its word for one and for more (parts.ts counts them). */
+const PART_LOOK: Readonly<Record<KitPart, readonly [Icon, string, string]>> = {
+  building: ["house", "building", "buildings"], trees: ["tree", "tree", "trees"], cactus: ["sprout", "cactus", "cacti"], rocks: ["mountain", "rock", "rocks"],
+  grass: ["leaf", "tuft", "tufts"], flowers: ["flower", "flower", "flowers"], flyers: ["plane", "flyer", "flyers"], lamp: ["bulb", "lamp", "lamps"],
+  water: ["waves", "pool", "pools"], path: ["route", "path", "paths"], streets: ["grid", "crossroads", "crossroads"], sign: ["signpost", "sign", "signs"],
+  creature: ["bird", "creature", "creatures"], box: ["box", "box", "boxes"], voxels: ["box", "voxel shape", "voxel shapes"], sprite: ["sparkles", "sprite", "sprites"],
+  model: ["bot", "model", "models"], smoke: ["cloud", "smoke", "smokes"],
+};
+const partsView = Def.fragment((h, parts: readonly { part: KitPart; count: number }[]) => h.ul.class("parts").attr("aria-label", "The kit parts in your world").children(
+  ...parts.map(({ part, count }) => {
+    const [i, one, many] = PART_LOOK[part], word = count === 1 ? one : many;
+    return h.li.key(part).attrs({ title: `${count} ${word}` }).children(icon(h, i), h.b(count.toLocaleString("en")), h.small(word));
+  })));
+/** What Edit it copies, for the person to finish in their agent's chat. */
+const EDIT_ASK = "Change my world: ";
+
 /** Export GIF: its own button, which shows how far along it is. */
 const exportButton = Def.fragment((h, gif: GifState) => h.button.attr("type", "button").class("tile", "export").disabled(gif.busy)
   .attrs({ "aria-label": gif.busy ? gif.says : "Export GIF", title: "Export GIF: three seconds of your world" })
@@ -483,7 +529,7 @@ const exportButton = Def.fragment((h, gif: GifState) => h.button.attr("type", "b
 // The landing: one screen over the night city (city.ts), no scrolling. The sign, the pitch, the three things you do
 // as pictures, one bright button (Create your world), the ready-made worlds, and a small row: Skip to the page, How
 // it's built (opens under it), Cmd+K. Connecting your AI waits in the console, where it is the next step.
-const landingView = Def.fragment((h, explain: boolean, who: string | null) => h.div.class("l-wrap").children(
+const landingView = Def.fragment((h, explain: boolean, who: string | null, mine: boolean) => h.div.class("l-wrap").children(
   h.section.class("landing").attr("aria-label", "Agent World").children(
     h.div.class("l-sign").attr("aria-hidden", "true").children("エージェント"),
     h.div.class("l-stage").children(
@@ -497,6 +543,9 @@ const landingView = Def.fragment((h, explain: boolean, who: string | null) => h.
       h.div.class("l-go-row").children(
         h.button.attr("type", "button").class("l-create", "bright").on("click", PageMessage.ClickedCreate())
           .children(icon(h, "sparkles"), "Create your world"),
+        // Signed in and back at the root: the page is already on your world, so this only puts the landing away.
+        mine && h.button.attr("type", "button").class("l-create", "l-mine").on("click", PageMessage.ClickedLeaveLanding())
+          .children(icon(h, "globe"), "My world"),
         h.span.class("l-who").children(who ? `Signed in as ${who}` : "Free, with an eqosys sign-in"),
       ),
       h.div.class("l-try").children(h.span.class("l-alt").children("Or try one:"), tryView(h)),
@@ -525,8 +574,9 @@ export const ProfilePageNoDeps = Def.make({
       case "Left": return $.evolve({ flow: flows.next($.model.flow, { type: "left", now: message.now }) });
       case "Heard": {
         const flow = flows.next($.model.flow, { type: "heard", now: message.now, ago: message.ago, live: message.live, agent: message.agent });
-        // A call tells of itself too (ReceivedAgentCall); only a hello from an agent that is here takes the landing down.
-        return $.evolve({ flow, landing: $.model.landing && !(message.agent !== null && flows.mcp(flow) === "on") });
+        // A call tells of itself too (ReceivedAgentCall); only a hello from an agent that is here takes the landing down,
+        // except a signed-in person's: My world is theirs to press.
+        return $.evolve({ flow, landing: $.model.landing && ($.props.mine || !(message.agent !== null && flows.mcp(flow) === "on")) });
       }
       case "Ticked": {
         // A new idea every IDEA_MS once connected, so the first one is there to meet you; a "Copied" goes with the old one.
@@ -573,6 +623,8 @@ export const ProfilePageNoDeps = Def.make({
       case "FailedCopy": return $.evolve({ copied: `failed: ${message.what}`, sending: null, flow: copiedFlow($.model.flow, message.what) });
       case "ClickedFull": return $.evolve({ full: !$.model.full });
       case "ClickedLeaveLanding": return $.evolve({ landing: false });
+      // On your own world's landing, a ready-made world opens in a room of its own, never over yours.
+      case "ClickedTry": if ($.props.mine && $.model.landing) return $.run(TryElsewhere.make({ name: message.name })); break;
       case "ClickedExplain": return $.evolve({ explain: !$.model.explain });
       case "ClickedCreate": return $.run(CreateWorld.make({ room: $.props.room }));
       case "ClickedLand": {
@@ -643,6 +695,7 @@ export const ProfilePageNoDeps = Def.make({
       Effect.sync(() => watchGif((s) => Queue.offerUnsafe(queue, s))), (off) => Effect.sync(off))).pipe(
       Stream.map((s) => PageMessage.ChangedGif(s)))),
     // Cmd+K and window.agentGalaxy ask for the galaxy here, so every door goes through the same two messages.
+    Subscription.make("undo", Stream.fromQueue(undoAsks).pipe(Stream.map(() => PageMessage.ClickedUndo()))),
     Subscription.make("galaxy", Stream.fromQueue(galaxyAsks).pipe(Stream.map((on) => (on ? PageMessage.ClickedGalaxy() : PageMessage.ClickedBack())))),
   ],
   view: (h, { page, past, log, online, draft, waiting, copied, gif, full, landing, galaxy, explain, flow, made, picked, other, reveal, pill, big, idea }) => {
@@ -652,14 +705,14 @@ export const ProfilePageNoDeps = Def.make({
     // here only the way back.
     if (galaxy) return h.div.class("galaxy-mode").key("galaxy").attr("data-galaxy", "on").onMount(ShowGalaxy({ room })).children(
       h.button.attr("type", "button").class("galaxy-back").on("click", PageMessage.ClickedBack()).children(icon(h, "back"), "Back to my world"));
-    if (landing) return landingView(h, explain, who);
+    if (landing) return landingView(h, explain, who, h.props.mine);
     const asks = ideasFor(page), links = linksFor(origin, room);
     const line = claudeStart(links), promptText = prompt(links);
     const { state, agent: artist } = flow, inside = flows.connected(flow), past_gate = inside || state === "lost";
     // Which agent this is, for the words that bring it back: Claude Code's terminal, or any other's chat.
     const claude = flow.via === "line" || (flow.via === null && (artist === null || artist === "Claude Code"));
     // Only this screen's own copy buttons (and the pill's) leave a line to select by hand.
-    const here = inside ? [{ what: "idea", text: asks[idea % asks.length]! }] : [{ what: "line", text: line }, { what: "prompt", text: promptText }, { what: "install", text: CLAUDE_INSTALL }];
+    const here = inside ? [{ what: "idea", text: asks[idea % asks.length]! }, { what: "edit", text: EDIT_ASK }] : [{ what: "line", text: line }, { what: "prompt", text: promptText }, { what: "install", text: CLAUDE_INSTALL }];
     // What the pill offers: the same line as screen one, or the prompt once an agent that isn't Claude Code has left.
     const back = state === "lost" && !claude ? promptText : line;
     const failed = [...here, { what: "reconnect", text: back }].find((c) => copied === `failed: ${c.what}`)?.text;
@@ -673,12 +726,13 @@ export const ProfilePageNoDeps = Def.make({
     const eye = h.button.attr("type", "button").class("eye").attrs({ "aria-pressed": reveal ? "true" : "false", "aria-label": reveal ? "Hide the secret link" : "Show the secret link", title: "Your room's link is its key: hidden while you stream" })
       .on("click", PageMessage.ClickedReveal()).children(icon(h, reveal ? "eyeOff" : "eye"));
     const hide = h.button.attr("type", "button").class("hide").attr("title", "Put the console away to see your world").on("click", PageMessage.ClickedFull()).children("Hide");
-    const galaxyTile = (extra?: string) => h.button.attr("type", "button").class("tile", extra, locked ? "locked" : "next").attrs({ "data-galaxy-tile": "", "aria-label": locked ? `Agent Galaxy: ${locked}` : "Agent Galaxy", title: locked ?? "Roam: your land next to everyone's" }).attr("aria-disabled", locked ? "true" : undefined)
-      .on("click", PageMessage.ClickedGalaxy()).children(icon(h, locked ? "lock" : "globe"), "Roam");
+    const galaxyTile = (extra?: string, label = "Roam") => h.button.attr("type", "button").class("tile", extra, locked ? "locked" : "next").attrs({ "data-galaxy-tile": "", "aria-label": locked ? `Agent Galaxy: ${locked}` : "Agent Galaxy", title: locked ?? "Roam: your land next to everyone's" }).attr("aria-disabled", locked ? "true" : undefined)
+      .on("click", PageMessage.ClickedGalaxy()).children(icon(h, locked ? "lock" : "globe"), label);
     const lockView = h.p.class("lock-line").attr("data-galaxy-lock", locked ?? "").children(icon(h, "lock"), locked ?? "");
     const lastError = log.find((l) => l.kind === "call" || l.kind === "say" || l.error !== null)?.error ?? null;
     const mcp = flows.mcp(flow);
     const mins = flow.at === null ? 0 : Math.round((flow.now - flow.at) / 60_000);
+    const built = state === "made" ? countParts(page.files["world.js"] ?? "") : [];
     const files = (state === "building" || state === "made") && filesView(h, { files: listing(page), log, busy: state === "building" && mcp === "on" });
     // A line to copy, masked like every place the room could show.
     const pasteLine = (what: string, text: string, name: string, label: string, isBig = true) =>
@@ -778,11 +832,16 @@ export const ProfilePageNoDeps = Def.make({
           state === "made" && h.section.class("stage", "won").key(state).attr("aria-label", "Your world is made").children(
             linkCard(h, { artist, state: mcp, mins }),
             h.p.class("badge").children(icon(h, "sparkles"), "World builder"),
-            galaxyTile("big-tile"),
+            h.h4.class("built-head").children("How your land is built"),
+            built.length > 0 && partsView(h, built),
+            files,
+            h.p.class("kept").children(icon(h, "box"), h.a.attrs(out(DOCS.artifacts)).children("Every version kept in Cloudflare Artifacts")),
+            // Its two buttons, and nothing else: Edit it keeps its label pressed, so nothing moves.
+            h.div.class("tiles", "made-acts").children(
+              copyButton(h, { what: "edit", text: EDIT_ASK, name: "a change for your agent", copied: copied === "edit", look: ["tile", "big-tile"], label: "Edit it", mark: "pencil" }),
+              galaxyTile("big-tile", "Explore the galaxy")),
             locked && lockView,
             byHand,
-            thread,
-            files,
           ),
           state === "lost" && h.section.class("stage").key(state).attr("aria-label", "Your agent left").children(
             h.h3.class("stage-title").children("Your agent left"),
@@ -794,9 +853,9 @@ export const ProfilePageNoDeps = Def.make({
             flow.world === "made" && galaxyTile("big-tile"),
             flow.world === "made" && locked && lockView,
           ),
-          inside && acts,
+          inside && state !== "made" && acts,
           inside && state !== "made" && locked && lockView,
-          inside && creditsView(h, AT[state as keyof typeof AT]),
+          (state === "connected" || state === "building") && creditsView(h, AT[state]),
           !gif.busy && gif.says !== "" && h.p.class("muted").attr("role", "status").children(gif.says),
         ),
       ),
