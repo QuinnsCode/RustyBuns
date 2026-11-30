@@ -17,6 +17,8 @@ export default defineConfig({
   bindings: {
     // protect: a destroy keeps the campaigns played so far.
     CAMPAIGN: { type: "durable_object", className: "CampaignRoom", protect: true },
+    // eqosys's public keys over a service binding when it is deployed beside this app, else over the internet.
+    EQOSYS: { type: "service", app: "eqosys", optional: true },
   },
   targets: {
     // adopt: takes over the two-fronts Worker an earlier `wrangler deploy` made, campaigns and all.

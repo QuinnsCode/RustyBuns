@@ -13,6 +13,8 @@ export default defineConfig({
   // The edge's World. The desktop runs the very same class in-process (desktop.world).
   bindings: {
     WORLD: { type: "durable_object", className: "World" },
+    // eqosys's public keys over a service binding when it is deployed beside this app, else over the internet.
+    EQOSYS: { type: "service", app: "eqosys", optional: true },
   },
   targets: {
     // The URL is hippo-tycoon.<subdomain>.workers.dev, the play link apps/playground/public/apps.json gets.

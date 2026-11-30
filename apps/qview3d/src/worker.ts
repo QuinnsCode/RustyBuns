@@ -76,6 +76,8 @@ export interface Env extends SettingsEnv {
   BILLING_TEST?: string;
   /** The eqosys whose tokens sign people in (orgs.ts); https://eqosys.qntbr.com unless set. */
   EQOSYS_URL?: string;
+  /** eqosys's Worker, bound when it is deployed beside this one. */
+  EQOSYS?: import("@rustybuns/util/token").EqosysBinding;
   /** The Shopify app's client id and secret (shopify.ts). Without them its routes answer 503. SHOPIFY_API_BASE points elsewhere (tests). */
   SHOPIFY_API_KEY?: string;
   SHOPIFY_API_SECRET?: string;

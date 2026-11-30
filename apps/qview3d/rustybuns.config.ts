@@ -24,6 +24,8 @@ export default defineConfig({
     cpuMs: 300_000,
   },
   bindings: {
+    // eqosys's public keys over a service binding when it is deployed beside this app, else over the internet.
+    EQOSYS: { type: "service", app: "eqosys", optional: true },
     // orgs/<org>/{originals/, textures/, snapshots/, designs/, models/, ...}: the files. See src/layout.ts.
     BUCKET: { type: "r2", bucketName: "qview3d", protect: true },
     // Org and product settings (src/settings.ts). The migrations make the tables and seed the public demo org. Free tier.

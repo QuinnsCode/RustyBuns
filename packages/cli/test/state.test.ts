@@ -3,7 +3,8 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { RustyBunsConfig } from "../src/config.ts";
-import { adoptNote, alchemyStage, bootstrapped, deployedIn, linkReferencedStates, linkSharedState, lockState, sharedStateBase, unexportedClasses, unlinkSharedState } from "../src/state.ts";
+import { adoptNote, alchemyStage, bootstrapped, deployedIn, linkReferencedStates, linkSharedState, lockState, sharedStateBase, unexportedClasses, unlinkSharedState, withoutAbsentOptional } from "../src/state.ts";
+import { generateWrangler } from "../src/gen/wrangler.ts";
 
 function repoWithWorktree() {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "rb-state-")));
@@ -114,6 +115,17 @@ test("bootstrap: a new stage of two apps that bind each other leaves out the oth
   const second = bootstrapped(cfg, (app) => deployedIn(eqosys, app, "preview"));
   expect(second.waiting).toEqual([]);
   expect(Object.keys(second.cfg.bindings)).toEqual(["DB", "HUB", "QOLLAB"]);
+});
+
+test("optional service binding: bound once the other app is deployed in the stage, never in wrangler.jsonc", () => {
+  const cfg: RustyBunsConfig = { name: "game", targets: { edge: { provider: "cloudflare" } }, worker: { main: "w.ts", compatibilityDate: "2026-09-01", compatibilityFlags: [] }, bindings: {
+    EQOSYS: { type: "service", app: "eqosys", optional: true },
+    MUST: { type: "service", app: "qollab" },
+  } };
+  const away = withoutAbsentOptional(cfg, () => false);
+  expect([Object.keys(away.cfg.bindings!), away.absent]).toEqual([["MUST"], ["eqosys"]]);
+  expect(Object.keys(withoutAbsentOptional(cfg, () => true).cfg.bindings!)).toEqual(["EQOSYS", "MUST"]);
+  expect(JSON.parse(generateWrangler(cfg, null).replace(/^\s*\/\/.*$/gm, "")).services).toEqual([{ binding: "MUST", service: "qollab" }]);
 });
 
 test("cross-app refs: an app that binds another reads that app's stack, each stage, through a link in its own state", () => {

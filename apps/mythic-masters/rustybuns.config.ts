@@ -12,6 +12,8 @@ export default defineConfig({
   bindings: {
     REGION: { type: "durable_object", className: "Region" },
     DUEL: { type: "durable_object", className: "Duel" },
+    // eqosys's public keys over a service binding when it is deployed beside this app, else over the internet.
+    EQOSYS: { type: "service", app: "eqosys", optional: true },
   },
   targets: {
     edge: { provider: "cloudflare", adopt: true, workerName: "mythic-masters" },
