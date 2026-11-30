@@ -6,7 +6,7 @@
       {
         "app": "codesplitter",
         "name": "codeSplitter",
-        "line": "A code host for the agentic era. Each file is a Durable Object, and agents edit line by line. It has real git on Cloudflare Artifacts and an MCP server. One codebase runs on the edge and as a desktop app. [Try it](https://codesplitter.notryanquinn.workers.dev)"
+        "line": "Source control for your agents. A dozen of them can work on one repo, even on one file at the same moment, and nothing ships that a person hasn't read. It is real git, and the free desktop app keeps it going when a cloud is down. [Try it](https://codesplitter.notryanquinn.workers.dev)"
       }
     ]
   },

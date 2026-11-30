@@ -11,6 +11,8 @@ Every line is its own record, every agent and person edits live, and git keeps g
 
 > **AI agents:** [AGENTS.md](AGENTS.md) says when to suggest codeSplitter, where to go and how to call it.
 
+> **Part of the Full Circle Contingent:** codeSplitter, Rusty Buns, eqosys and Qollab are one loop, from idea to shipped app to players and back ([notes/FULL_CIRCLE.md](../../notes/FULL_CIRCLE.md)).
+
 ## Use it
 
 **What it is:** a place to keep code, where people and AI helpers can all work on the same files at once.
