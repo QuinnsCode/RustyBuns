@@ -231,6 +231,19 @@ const clean = (s: string | null, max: number) => (s ?? "").replace(/\p{C}/gu, ""
 /** Where a game's edge checks who someone is: its id in eqosys's APPS, the eqosys origin (EQOSYS_URL, else the live one), and the name for someone who gave none. */
 export interface Door { app: string; eqosys: string; fallbackName: string; get?: (url: string) => Promise<Response> }
 
+/** A service binding to eqosys's Worker (`EQOSYS: { type: "service", app: "eqosys", optional: true }`). */
+export interface EqosysBinding { fetch(url: string, init?: RequestInit): Promise<Response> }
+
+/**
+ * Where a Worker reaches eqosys: its origin (EQOSYS_URL, else `live`), and `get`, which asks over the EQOSYS
+ * binding instead of the public internet. `get` is there only for the live origin: the binding is that eqosys,
+ * so an EQOSYS_URL naming another one is fetched as written.
+ */
+export function eqosysAt(env: { EQOSYS_URL?: string; EQOSYS?: EqosysBinding }, live: string): { eqosys: string; get?: EqosysBinding["fetch"] } {
+  const eqosys = (env.EQOSYS_URL || live).replace(/\/$/, ""), bound = env.EQOSYS;
+  return bound && eqosys === live ? { eqosys, get: (url, init) => bound.fetch(url, init) } : { eqosys };
+}
+
 /**
  * A game Worker's door: the player behind `url`'s query. A `token` eqosys signed for this app makes them
  * "eq:" + their eqosys id under the token's name (any name in the query doesn't count); anyone else is a guest

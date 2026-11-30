@@ -3,7 +3,7 @@
 // is a guest. The door strips identity headers the client sent and vouches its own.
 import { RoomMintGate } from "@rustybuns/util/limits";
 import { seatDoor } from "@rustybuns/util/seats";
-import type { Door } from "@rustybuns/util/token";
+import { eqosysAt, type Door, type EqosysBinding } from "@rustybuns/util/token";
 import { APP, EQOSYS } from "../eqosys.ts";
 import { World } from "./world.ts";
 export { World };
@@ -12,6 +12,8 @@ interface Env {
   ASSETS: { fetch(r: Request): Promise<Response> };
   /** The eqosys that signs players' tokens; the live one when unset. */
   EQOSYS_URL?: string;
+  /** eqosys's Worker, bound when it is deployed beside this one. */
+  EQOSYS?: EqosysBinding;
   WORLD: { idFromName(n: string): unknown; get(id: unknown): { fetch(r: Request): Promise<Response> } };
 }
 
@@ -20,7 +22,7 @@ const LEVEL = /^[a-z0-9-]{1,32}$/;
 /** Per isolate, keyed by CF-Connecting-IP, which Cloudflare sets and a client cannot. */
 const mintGate = new RoomMintGate();
 
-const door = (env: { EQOSYS_URL?: string }): Door => ({ app: APP, eqosys: env.EQOSYS_URL || EQOSYS, fallbackName: "Roadie" });
+const door = (env: Pick<Env, "EQOSYS_URL" | "EQOSYS">): Door => ({ app: APP, ...eqosysAt(env, EQOSYS), fallbackName: "Roadie" });
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {

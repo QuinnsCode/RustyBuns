@@ -13,7 +13,7 @@
 //   (a sandbox, a test shop handed out with one link and no sign-in, is sandboxes.ts)
 import { b64url, sha256 } from "@rustybuns/util/bytes";
 import { privateJson, readJson } from "@rustybuns/util/http";
-import { checkerFor, type Claims } from "@rustybuns/util/token";
+import { checkerFor, eqosysAt, type Claims } from "@rustybuns/util/token";
 import { ID } from "./layout.ts";
 import { APP, EQOSYS, Org, OrgSetup, Product, ShopStart, Sites, slug, zonesOf, type KeyReply, type Mine, type Shop } from "./api.ts";
 import { getOrg, getProduct, listProducts, orgOfStudio, putOrg, putProduct } from "./settings.ts";
@@ -31,7 +31,8 @@ export const STARTER = { id: "my-tee", product: { name: "My tee", model: "tee", 
 /** The person behind `authorization: Bearer <eqosys token>`, or null (no token, a key, or one eqosys didn't sign for us). */
 export async function signedIn(req: Request, env: Env): Promise<Claims | null> {
   const m = (req.headers.get("authorization") ?? "").match(/^Bearer (\S+\.\S+\.\S+)$/);
-  return m ? checkerFor(env.EQOSYS_URL || EQOSYS, APP).check(m[1]!) : null;
+  const at = eqosysAt(env, EQOSYS);
+  return m ? checkerFor(at.eqosys, APP, at.get).check(m[1]!) : null;
 }
 
 const runs = (c: Claims | null, studio: string | undefined) =>

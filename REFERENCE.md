@@ -416,6 +416,8 @@ export default defineConfig({
 
 **`state`** is where Alchemy keeps what it deployed. `"shared"` (the default) makes `.alchemy/state` a symlink to `<repo>/.git/rustybuns/alchemy/<app path>/state`, so the main checkout and every git worktree of the repo share one state per app, and removing a worktree doesn't lose it. A state dir already in the app moves there on the next `plan`, `deploy`, `destroy` or `dev`, unless the shared one has state too, in which case it stops and asks you to keep one. Only one of those commands runs against the shared state at a time; a second one stops with the pid and directory of the first. Two worktrees on different branches still deploy to the same stage, one after the other. `"project"` keeps the state in the app's own `.alchemy/state`, as before. Outside git it always stays there.
 
+**One app calling another.** `{ type: "service", app: "other" }` is a [service binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/) to another app's Worker in the same stage: `env.NAME.fetch(url)` reaches it inside Cloudflare, not over the internet. Deploy that app first. Add `optional: true` when the Worker can also reach it by a public URL: it is bound only when the other app has a Worker in the stage's state (else `deploy` says it was left out), and never in `dev` or `wrangler.jsonc`, so someone without that app still deploys and `env.NAME` is undefined.
+
 Four desktop keys are for apps that aren't Workers apps at all, like [splat-desktop](apps/splat-desktop/README.md):
 
 - **`host`** is a module whose default export is `{ fetch(req, ctx) }`. It's your backend routes (files, native calls, exports) without pretending to be a Worker. Return `null` to fall through.

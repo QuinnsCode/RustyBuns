@@ -96,8 +96,11 @@ export type Binding =
   /**
    * Another rustybuns app's Worker (its `name`) as a service binding: `env.NAME.fetch(req)`, or RPC on its
    * `entrypoint` (a named `WorkerEntrypoint` export). Deploy that app first. Off the edge it has no twin.
+   * `optional`: for a faster road to something that also answers over the internet. It is bound only when the
+   * other app is deployed in the same stage (else left out, with a line saying so), and never in `dev` or
+   * wrangler.jsonc, so `env.NAME` may be undefined and the Worker falls back to a plain `fetch`.
    */
-  | { type: "service"; app: string; entrypoint?: string }
+  | { type: "service"; app: string; entrypoint?: string; optional?: boolean }
   /** Cloudflare Artifacts: git repos created at runtime. Locally, bare repos served over git HTTP. */
   | { type: "artifacts"; namespace: string }
   /**
@@ -885,6 +888,7 @@ export type EnvOf<C extends { bindings: Record<string, { type: string }> }, Shap
   -readonly [K in keyof C["bindings"]]: C["bindings"][K] extends { type: "var" } ? string
     : C["bindings"][K] extends { type: "secret"; optional: true } ? string | undefined
     : C["bindings"][K] extends { type: "secret" } ? string
+    : C["bindings"][K] extends { type: "service"; optional: true } ? (Shapes extends { service: infer S } ? S : unknown) | undefined
     : C["bindings"][K]["type"] extends keyof Shapes ? Shapes[C["bindings"][K]["type"]] : unknown;
 };
 

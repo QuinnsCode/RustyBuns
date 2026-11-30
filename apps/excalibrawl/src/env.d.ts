@@ -19,6 +19,8 @@ declare namespace Cloudflare {
     DAILY_CALLS?: string;
     /** Where eqosys is, for the cron's read of the prompt posts (src/board.ts). Unset, the live one. */
     EQOSYS_URL?: string;
+    /** eqosys's Worker, bound when it is deployed beside this one. */
+    EQOSYS?: import("@rustybuns/util/token").EqosysBinding;
   }
 }
 

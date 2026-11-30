@@ -146,7 +146,8 @@ export function generateWrangler(c: RustyBunsConfig, previous: string | null = n
       dos.push({ name, class_name: b.className, ...(host ? { script_name: host } : {}) });
       if (!host) sqliteClasses.push(b.className);
     }
-    if (b.type === "service") services.push({ binding: name, service: b.app, ...(b.entrypoint ? { entrypoint: b.entrypoint } : {}) });
+    // An optional one is left out: wrangler refuses a deploy whose service isn't there, and local dev has no twin of it.
+    if (b.type === "service" && !b.optional) services.push({ binding: name, service: b.app, ...(b.entrypoint ? { entrypoint: b.entrypoint } : {}) });
     if (b.type === "var") vars[name] = b.value;
     if (b.type === "artifacts") artifacts.push({ binding: name, namespace: b.namespace });
     // Wrangler takes one Images binding, as an object.

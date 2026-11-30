@@ -14,6 +14,8 @@ export default defineConfig({
   // The edge's World. The desktop runs the same class in-process (desktop.world).
   bindings: {
     WORLD: { type: "durable_object", className: "World" },
+    // eqosys (its public keys, an event's door) over a service binding when it is deployed beside this app, else over the internet.
+    EQOSYS: { type: "service", app: "eqosys", optional: true },
     // Online only: counts the open rooms and keeps the sign-up list (src/lobby.ts).
     LOBBY: { type: "durable_object", className: "Lobby" },
     // Online only: one per person, their chat name and chat layout (src/profile.ts).

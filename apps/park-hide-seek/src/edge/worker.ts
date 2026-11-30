@@ -15,7 +15,7 @@ import { RoomMintGate, originAllowed } from "@rustybuns/util/limits";
 import { tooOld } from "@rustybuns/util/protocol";
 import { seatDoor } from "@rustybuns/util/seats";
 import { APP, EQOSYS, MIN_PROTOCOL, REPORT_REASONS, ROOM, STORE_URL } from "../api.ts";
-import { whoIs, type Door } from "@rustybuns/util/token";
+import { eqosysAt, whoIs, type Door, type EqosysBinding } from "@rustybuns/util/token";
 import { Matchmaker, type DONamespace } from "./match.ts";
 import { ParkRequests } from "./requests.ts";
 import { zoneReply } from "./zone.ts";
@@ -28,6 +28,8 @@ interface Env {
   PARKS: DONamespace;
   /** The eqosys that signs players' tokens; the live one when unset (wrangler.jsonc). */
   EQOSYS_URL?: string;
+  /** eqosys's Worker, bound when it is deployed beside this one. */
+  EQOSYS?: EqosysBinding;
 }
 
 /** Per isolate. Keyed by CF-Connecting-IP, which Cloudflare sets and a client cannot. */
@@ -42,7 +44,7 @@ const reportGate = new RoomMintGate(5);
 const voter = async (uid: string) => (await sha256(`park-vote:${uid}`)).slice(0, 24);
 
 /** Who a request is from: a signed-in player's eqosys token, else the guest uid their browser made (@rustybuns/util/token). */
-const door = (env: { EQOSYS_URL?: string }): Door => ({ app: APP, eqosys: env.EQOSYS_URL || EQOSYS, fallbackName: "Camper" });
+const door = (env: Pick<Env, "EQOSYS_URL" | "EQOSYS">): Door => ({ app: APP, ...eqosysAt(env, EQOSYS), fallbackName: "Camper" });
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {

@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { render, route } from "rwsdk/router";
 import { defineApp } from "rwsdk/worker";
 import { MATCH_ID } from "./archive.ts";
+import { eqosysAt } from "@rustybuns/util/token";
 import { EQOSYS, fightPrompt } from "./board.ts";
 import { Document } from "./app/Document.tsx";
 import { setCommonHeaders } from "./app/headers.ts";
@@ -48,7 +49,8 @@ export default {
   // On the hour: the fight, on the last hour's most reacted prompt post (or the list's). Cron can run a few minutes late; the arena copes.
   async scheduled() {
     const now = Date.now();
-    const { prompt, post } = await fightPrompt(env.EQOSYS_URL || EQOSYS, now);
+    const at = eqosysAt(env, EQOSYS);
+    const { prompt, post } = await fightPrompt(at.eqosys, now, at.get);
     console.log("hourly fight", post ? `posted by ${post.by.name}` : "from the list", await arena().start(now, prompt));
   },
 };

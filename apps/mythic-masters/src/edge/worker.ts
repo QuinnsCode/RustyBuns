@@ -6,7 +6,7 @@
 // name, strips any identity headers the client sent, and vouches its own.
 import { RoomMintGate, originAllowed } from "@rustybuns/util/limits";
 import { refuseSocket } from "@rustybuns/util/room";
-import { whoIs, type Door } from "@rustybuns/util/token";
+import { eqosysAt, whoIs, type Door, type EqosysBinding } from "@rustybuns/util/token";
 import { APP, EQOSYS } from "../account.ts";
 import { DUEL_CODE } from "../net/duel.ts";
 import { Duel } from "./duel.ts";
@@ -19,6 +19,8 @@ interface Env {
   ASSETS: { fetch(r: Request): Promise<Response> };
   /** The eqosys that signs players' tokens; the live one when unset. */
   EQOSYS_URL?: string;
+  /** eqosys's Worker, bound when it is deployed beside this one. */
+  EQOSYS?: EqosysBinding;
   /** "1" lets a guest in with the uid its browser made (scripts/party.ts, for dev and tests). Unset, every join carries an eqosys token. */
   GUESTS?: string;
   REGION: Rooms;
@@ -35,7 +37,7 @@ const CLOSE_SIGN_IN = 4401;
 const mintGate = new RoomMintGate();
 
 /** Who a request is from: a signed-in player's eqosys token, else the guest uid their browser made (@rustybuns/util/token). */
-const door = (env: { EQOSYS_URL?: string }): Door => ({ app: APP, eqosys: env.EQOSYS_URL || EQOSYS, fallbackName: "Wanderer" });
+const door = (env: Pick<Env, "EQOSYS_URL" | "EQOSYS">): Door => ({ app: APP, ...eqosysAt(env, EQOSYS), fallbackName: "Wanderer" });
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {

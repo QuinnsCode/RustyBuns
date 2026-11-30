@@ -69,7 +69,7 @@ import { installCommand, applyOverrides, workspaceRoot, deployDeps, ownDeploySet
 import { workspacePrebuild } from "./glue/workspace-build.ts";
 import { Profiler } from "./profile.ts";
 import { adoptProblem, adoptQuestion, confirmAdopt, forceFresh, isolationFlags, ISOLATION_ARGS, modeLine, stateHoldsAdopted } from "./isolation.ts";
-import { adoptNote, alchemyStage, bootstrapped, deployedIn, linkReferencedStates, linkSharedState, lockState, noteChild, transferNote, unexportedClasses, unlinkSharedState } from "./state.ts";
+import { adoptNote, alchemyStage, bootstrapped, deployedIn, linkReferencedStates, linkSharedState, lockState, noteChild, transferNote, unexportedClasses, unlinkSharedState, withoutAbsentOptional } from "./state.ts";
 import { runScoped, spawnScoped, spawnScopedTee, step } from "./lifecycle.ts";
 import { noPlanNote } from "./no-plan.ts";
 import { formatPlanSummary, losses, readPlanRows, type PlanRow } from "./plan-summary.ts";
@@ -748,7 +748,7 @@ function wranglerLosses(): string[] {
 }
 
 /** The stack for `stage` (the config as written when unset); wrangler.jsonc, local dev's, always from the config as written. */
-async function generate(opts: { adopt: boolean; stage?: string }) {
+async function generate(opts: { adopt: boolean; stage?: string; dev?: boolean }) {
   const raw = await loadRawConfig();
   const cfg = forStage(raw, opts.stage ?? "");
   let stack = cfg;
@@ -757,6 +757,9 @@ async function generate(opts: { adopt: boolean; stage?: string }) {
     stack = b.cfg;
     if (b.waiting.length) console.log(`stage ${opts.stage} (bootstrap): ${b.waiting.join(", ")} not deployed in it yet, so its bindings into them are left out. Deploy ${b.waiting.join(", ")} --stage ${opts.stage}, then this app again.`);
   }
+  const optional = withoutAbsentOptional(stack, (app) => !opts.dev && opts.stage !== undefined && deployedIn(process.cwd(), app, opts.stage));
+  stack = optional.cfg;
+  if (optional.absent.length && opts.stage !== undefined && !opts.dev) console.log(`optional service binding left out: ${optional.absent.join(", ")} has no Worker in stage ${opts.stage}'s state, so this app reaches it over the public internet.`);
   // The checked-in wrangler.jsonc only feeds the Vite plugin and local dev; a stage build reads just `main`
   // back from vite's output (builtEntry), and Alchemy binds from alchemy.run.ts, so no stage writes into it (#3905).
   const local = forStage(raw, "");
@@ -1102,7 +1105,7 @@ const alchemy = (sub: string, rawArgs: string[]) => runScoped(Effect.gen(functio
   const sandboxed = wantsSandbox(flagged.filter((a) => a !== "--force" && a !== "--allow-delete" && a !== "--offline" && a !== "--repair" && !ISOLATION_ARGS.includes(a)));
   const sandbox = sandboxed.on || offline, args = sandboxed.args;
   const prof = new Profiler(sub);
-  yield* step(() => prof.step("generate", () => generate({ adopt: false, stage })));
+  yield* step(() => prof.step("generate", () => generate({ adopt: false, stage, dev: sub === "dev" })));
   let lockBase: string | null = null;
   // --offline reads no state, so it neither links nor locks one.
   if (cfg.state === "project") { if (!offline) unlinkSharedState(process.cwd()); }

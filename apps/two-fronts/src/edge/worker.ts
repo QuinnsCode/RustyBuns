@@ -5,7 +5,7 @@ import { CampaignRoom, warsOf } from "./campaign.ts";
 import { allowStart } from "./limits.ts";
 import { EQOSYS_HEADER, PartyAsk, TICKET_SEAT_HEADER } from "./view.ts";
 import { APP, EQOSYS } from "../account.ts";
-import { startTicket, whoIs, type Door } from "@rustybuns/util/token";
+import { eqosysAt, startTicket, whoIs, type Door, type EqosysBinding } from "@rustybuns/util/token";
 import { check } from "@rustybuns/util/guard";
 // workerd takes only handlers and Durable Object classes from this module, so nothing else goes out.
 export { CampaignRoom };
@@ -21,10 +21,12 @@ interface Env {
   CAMPAIGN: DONamespace;
   /** Another eqosys than the live one (a local one, or a test's). */
   EQOSYS_URL?: string;
+  /** eqosys's Worker, bound when it is deployed beside this one. */
+  EQOSYS?: EqosysBinding;
 }
 
 /** Who a party's ask is from: the eqosys account its token was signed for (@rustybuns/util/token). */
-const door = (e: Env): Door => ({ app: APP, eqosys: e.EQOSYS_URL || EQOSYS, fallbackName: "Commander" });
+const door = (e: Env): Door => ({ app: APP, ...eqosysAt(e, EQOSYS), fallbackName: "Commander" });
 
 // Cloudflare's ids are 64 hex characters; the in-process host's are 32 (a named one 16).
 const ID = /^[0-9a-f]{16,64}$/;
@@ -59,7 +61,7 @@ export default {
       let ask: PartyAsk | null = null;
       try { ask = check(PartyAsk, JSON.parse(text)); } catch { /* not JSON: the room says what it wanted */ }
       // Knowing the code isn't being in the party: the ticket the party handed this account on start says which seat it was given.
-      const ticket = ask?.ticket ? await startTicket(door(env).eqosys, APP, ask.ticket) : null;
+      const ticket = ask?.ticket ? await startTicket(door(env).eqosys, APP, ask.ticket, door(env).get) : null;
       const seat = ticket && `eq:${ticket.sub}` === who.uid && ticket.room === party[1] && ticket.seat === ask?.seat ? String(ticket.seat) : null;
       const id = env.CAMPAIGN.idFromName(`party:${party[1]}`);
       // The room trusts X-User-Id and the ticket's seat only from here: the Worker builds this request, so no client sets them.
