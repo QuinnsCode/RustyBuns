@@ -3,6 +3,7 @@
 // captain AI calls the same plays for its own wings, and an admiral calls ship plays for its captains: one
 // vocabulary at every level of command.
 import type { Role } from "../names.ts";
+import { flyCard } from "./playbook.ts";
 import { COMMS_LAG, ZONE, alive, approachPoint, nearestShip, say, sees, ship, wing, type Approach, type Formation, type Ship, type Stance, type Wing, type World, type WingOrder } from "./world.ts";
 
 export type PlayId = "torpedo-run" | "pincer" | "hammer-anvil" | "screen" | "hunt" | "feint" | "zone" | "man" | "recall";
@@ -171,10 +172,12 @@ export function runFleetPlay(w: World, id: PlayId, ships: Ship[], target = 0): s
  *  (ids and points), so a lockstep game can send it as it is. */
 export type Pending =
   | { at: number; k: "play"; id: PlayId; wings: number[]; ships: number[]; target: number; fleet: boolean }
-  | { at: number; k: "route"; wings: number[]; route: { x: number; z: number }[]; end: WingOrder; group: number };
+  | { at: number; k: "route"; wings: number[]; route: { x: number; z: number }[]; end: WingOrder; group: number }
+  | { at: number; k: "card"; card: string; target: number };
 
-/** When an order given now lands: `COMMS_LAG` s from now, or at once under Command Voice. */
-export const landsAt = (w: World) => (w.t < w.voiceUntil ? w.t : w.t + COMMS_LAG);
+/** When an order given now lands: `lag` s from now (the radio's `COMMS_LAG`; a saved card's is shorter), or at once
+ *  under Command Voice. Rounded as the clock is, so it lands on its tick. */
+export const landsAt = (w: World, lag = COMMS_LAG) => (w.t < w.voiceUntil ? w.t : Math.round((w.t + lag) * 1000) / 1000);
 
 /** Put an order on the radio. One that lands now (Command Voice) runs at once. */
 export function send(w: World, p: Pending) {
@@ -193,6 +196,7 @@ export function courier(w: World) {
 const ACK = ["Copy.", "Wilco.", "Understood, moving.", "On our way.", "Heard you, going."];
 
 function deliver(w: World, p: Pending) {
+  if (p.k === "card") return flyCard(w, p.card, p.target);
   const ws = p.wings.map((id) => wing(w, id)).filter((g): g is Wing => !!g);
   if (p.k === "route") { runRoute(w, ws, p.route, p.end, p.group); }
   else if (p.fleet) { runFleetPlay(w, p.id, p.ships.map((id) => ship(w, id)).filter((s): s is Ship => !!s), p.target); return; }
