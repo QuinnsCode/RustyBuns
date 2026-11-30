@@ -10,7 +10,7 @@ import { json, parseJson } from "@rustybuns/util/http";
 import { NOTE_KEY, NOTE_TOLD } from "./answers.ts";
 import { connectInfo, kitSheet, type Links, linksFor, prompt, skill } from "./doors.ts";
 import type { Done, Home } from "./home.ts";
-import { allTools, artistOf, type Built, Checked, FromPage, type Hello, listTools, REMEMBER_MS, roomToolNames, slimTools, type ToPage, toolNames, Upload } from "./tools.ts";
+import { allTools, artistOf, type Built, type Bye, Checked, FromPage, type Hello, listTools, REMEMBER_MS, roomToolNames, slimTools, type ToPage, toolNames, Upload } from "./tools.ts";
 
 export { type Links, linksFor, prompt };
 export type Answer = Done;
@@ -30,6 +30,11 @@ const INSTRUCTIONS = `The person watches the world you code live. Tell them you'
 const plain = (text: string, status = 200) => new Response(`${text}\n`, { status, headers: { "content-type": "text/plain; charset=utf-8" } });
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const WAIT_MS = 20_000;
+/** How often an open stream is written to. workerd only notices a client is gone on the second write after it left, so
+ *  this is what makes "bye" take seconds (5 s: at most about 10). */
+const PING_MS = 5_000;
+/** The most MCP streams a room holds at once. An agent over this is still heard by its calls. */
+export const STREAMS_MAX = 2;
 /** Calls that say the whole of what they want: sent twice they leave the same world. */
 const WHOLE = new Set(["world_build", "page_write_file"]);
 /** The newest page socket's send; `drop` closes it, for one that stopped answering. */
@@ -38,20 +43,53 @@ export type Send = ((frame: string) => void) & { drop?: () => void };
 export class Relay {
   private next = 1;
   private waiting = new Map<number, (r: FromPage) => void>();
+  /** The open MCP streams, each as the way to let it go. */
+  private streams = new Set<() => void>();
   /** `page`: the newest open page socket's send, or null when no page is open. `home`: what the room does by itself. */
-  constructor(private page: () => Send | null, private waitMs = WAIT_MS, private home: Home | null = null) {}
+  constructor(private page: () => Send | null, private waitMs = WAIT_MS, private home: Home | null = null, private pingMs = PING_MS) {}
 
   /** An agent was heard over MCP or HTTP: remember it, and tell an open page (a call tells it by itself). */
   private async noticed(agent?: Hello["agent"], tell = true) {
     const heard = await this.home?.hear(agent);
-    if (tell) this.page()?.(JSON.stringify({ t: "hello", agent: heard?.agent ?? agent ?? "Your agent", ago: 0 } satisfies Hello));
+    if (tell) this.page()?.(JSON.stringify(this.hello(heard?.agent ?? agent ?? "Your agent", 0)));
+  }
+  private hello(agent: Hello["agent"], ago: number): Hello { return { t: "hello", agent, ago, live: this.streams.size > 0 }; }
+
+  /** `GET /mcp`: the stream an MCP client holds for as long as it runs, so its closing says the agent has gone. */
+  private async listen(req: Request): Promise<Response> {
+    // 405 is the spec's "no stream here": a client takes it quietly.
+    if (this.streams.size >= STREAMS_MAX) return new Response(null, { status: 405, headers: { Allow: "POST" } });
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const close = () => {
+      if (!this.streams.delete(close)) return;
+      clearInterval(timer);
+      if (!this.streams.size) void this.left();
+    };
+    this.streams.add(close);
+    await this.noticed();
+    const bytes = new TextEncoder().encode(": ping\n\n");
+    const body = new ReadableStream<Uint8Array>({
+      start: (c) => {
+        c.enqueue(bytes);
+        timer = setInterval(() => { try { c.enqueue(bytes); } catch { close(); } }, this.pingMs);
+      },
+      cancel: close,
+    });
+    req.signal.addEventListener("abort", close, { once: true });
+    if (req.signal.aborted) close();
+    return new Response(body, { headers: { "content-type": "text/event-stream", "cache-control": "no-store" } });
+  }
+
+  private async left() {
+    await this.home?.gone();
+    if (!this.streams.size) this.page()?.(JSON.stringify({ t: "bye" } satisfies Bye));
   }
 
   /** A page socket just opened: tell it of the agent heard before it came, and of a world built without it. */
   async greet(send: (frame: string) => void) {
     const heard = await this.home?.heard();
     const ago = heard ? Math.max(0, Date.now() - heard.at) : REMEMBER_MS;
-    if (heard && ago < REMEMBER_MS) send(JSON.stringify({ t: "hello", agent: heard.agent, ago } satisfies Hello));
+    if (heard && (this.streams.size || ago < REMEMBER_MS)) send(JSON.stringify(this.hello(heard.agent, ago)));
     const built = await this.home?.waiting();
     if (built) send(JSON.stringify({ t: "built", page: built } satisfies Built));
   }
@@ -128,11 +166,13 @@ export class Relay {
       return a.ok ? json({ ok: true, ...(typeof a.result === "object" && a.result !== null ? a.result : { result: a.result }) }) : json({ ok: false, error: a.error }, a.status);
     }
     if (rest === "/mcp" && req.method === "POST") return this.mcp(parseJson(await req.text()), links, new URL(req.url).searchParams.has("all"));
-    if (rest === "/mcp") return new Response(null, { status: 405, headers: { Allow: "POST" } });
+    if (rest === "/mcp" && req.method === "GET") return this.listen(req);
+    if (rest === "/mcp") return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
     return json({ error: `nothing at ${rest}: try GET ${links.api}/tools` }, 404);
   }
 
-  /** MCP over streamable HTTP, stateless: each request answered with one JSON reply, no session and no stream. */
+  /** MCP over streamable HTTP, stateless: each POST answered with one JSON reply. The session id given out is never
+   *  asked for back: some clients (Codex's SDK) open their GET stream only when they have one. */
   async mcp(body: unknown, links: Links, all = false): Promise<Response> {
     const id = field(body, "id"), method = field(body, "method"), params = field(body, "params");
     const reply = (result: unknown) => json({ jsonrpc: "2.0", id, result });
@@ -144,12 +184,14 @@ export class Relay {
         // The agent started with this room's MCP line: the page says it's connected before anything is asked.
         await this.noticed(artistOf(field(field(params, "clientInfo"), "name")));
         const asked = field(params, "protocolVersion");
-        return reply({
+        const hi = reply({
           protocolVersion: typeof asked === "string" && VERSIONS.includes(asked) ? asked : VERSIONS[1],
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: "agentworld", title: "Agent World", version: "0.1.0" },
           instructions: `${INSTRUCTIONS} The page: ${links.page}`,
         });
+        hi.headers.set("Mcp-Session-Id", crypto.randomUUID());
+        return hi;
       }
       case "ping": await this.noticed(); return reply({});
       case "tools/list": await this.noticed(); return reply({ tools: all ? allTools() : slimTools() });

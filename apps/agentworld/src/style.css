@@ -387,6 +387,10 @@ world-frame { display: contents; }
 /* Connected: a compact card. */
 .link-card { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; padding: 8px 12px; border: 2px solid var(--t-ok); border-radius: 12px; box-shadow: 0 0 14px color-mix(in srgb, var(--t-ok) 35%, transparent); font-size: 13px; }
 .link-card .l-i { width: 18px; height: 18px; color: var(--t-ok); }
+.link-card.quiet { border-color: #ffb547; box-shadow: none; }
+.link-card.quiet .l-i { color: #ffb547; }
+.link-card.off { border-color: #7d84a8; box-shadow: none; }
+.link-card.off .l-i { color: #7d84a8; }
 
 /* An example ask: all of it, wrapped, and its Copy. */
 .idea { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--t-line); border-radius: 12px; background: var(--t-bg); }

@@ -42,10 +42,17 @@ and `/privacy`.
 The console is one stage at a time: your agent on one side, AgentWorld on the other. **Hide** puts it away, **Show**
 brings it back.
 
-**The MCP pill**, bottom right on every stage (and over the full-screen terminal): green **MCP: active** when an agent
-was heard in the last 10 minutes, amber **MCP: connected, idle** after that, grey **MCP: not connected** before any.
-Press it for the line that connects; the same line reconnects any time. The room remembers the last agent heard, so an
-agent that started before the page was open still shows as connected.
+**The MCP pill**, bottom right on every stage (and over the full-screen terminal): green **MCP: active** while an agent
+holds its MCP stream open (`GET <room>/mcp`) or was heard in the last 2 minutes, amber **MCP: last seen N min ago** after
+that, grey **MCP: not connected** after 15 minutes, before any agent, or as soon as the last stream closes (the agent
+quit). The small "agent and AgentWorld" card takes the same colour. Press the pill for the line that connects; the same
+line reconnects any time. The room remembers the last agent heard, so a page that opens later hears of it.
+
+By their SDKs' source (not yet run live), Claude Code and opencode open that stream after `initialize`, and Codex opens
+it when the server gave it a session id, which this one does. A room holds 2 streams at most; one more gets a 405 and is
+known by its calls. An open stream keeps the room's Durable Object awake: 128 MB at $12.50 per million GB-s is about
+$0.0058 an hour for each room with an agent connected (about $4.20 a month if left open all the time), after the plan's
+included 400,000 GB-s a month.
 
 1. **Paste this into your agent's chat**, in the middle: the prompt, one big Copy, for Claude Code, Codex or any agent
    that can run commands; one already open is fine, and nothing is installed. The prompt asks the agent to say it is

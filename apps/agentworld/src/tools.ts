@@ -136,13 +136,17 @@ export const artistOf = (raw: unknown): typeof ARTISTS[number] => {
   const n = typeof raw === "string" ? raw.toLowerCase() : "";
   return n.includes("claude") ? "Claude Code" : n.includes("codex") ? "Codex" : n.includes("opencode") ? "opencode" : n.includes("t3") ? "T3 Code" : "Your agent";
 };
-/** The relay to the page: an agent was heard from over MCP (it connected, or pinged), `ago` milliseconds back. Sent
- *  live, and again when a page opens, so an agent that started first still shows as connected. */
-export const Hello = obj({ t: str(8, { re: /^hello$/ }), agent: oneOf(ARTISTS), ago: int(0, Number.MAX_SAFE_INTEGER) });
+/** The relay to the page: an agent was heard from over MCP (it connected, or pinged), `ago` milliseconds back, and
+ *  `live` while it holds its MCP stream open. Sent as it happens, and again when a page opens. */
+export const Hello = obj({ t: str(8, { re: /^hello$/ }), agent: oneOf(ARTISTS), ago: int(0, Number.MAX_SAFE_INTEGER), live: bool() });
 export type Hello = Of<typeof Hello>;
-/** An agent counts as connected this long after it was last heard from: MCP over HTTP holds nothing open. */
-export const HEARD_MS = 10 * 60_000;
-/** A page that opens is still told of an agent heard this recently, to show it as quiet. */
+/** The relay to the page: the last MCP stream closed, so the agent is gone. */
+export const Bye = obj({ t: str(8, { re: /^bye$/ }) });
+export type Bye = Of<typeof Bye>;
+/** With no stream held: an agent is "active" this long after it was last heard from, then "last seen" until GONE_MS. */
+export const ACTIVE_MS = 2 * 60_000;
+export const GONE_MS = 15 * 60_000;
+/** A page that opens is still told of an agent heard this recently, to name it. */
 export const REMEMBER_MS = 24 * 3600_000;
 /** The relay to a page that just opened: the world was built while no page was open, and this is it. */
 export const Built = obj({ t: str(8, { re: /^built$/ }), page: raw });
