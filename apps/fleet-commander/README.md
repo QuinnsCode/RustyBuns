@@ -68,6 +68,24 @@ bun test                        # the battles and the campaign, played by the te
 
 Jump links: `/?battle=theater` (or `quick`, `armada`, `campaign`, `levels`), `/?battle=level&level=escort-run` (an id or a number), `&seed=4`, `&look=holo`.
 
+## Story scenes
+
+The story's cutscenes are data: [`scenes/*.json`](scenes) are shot lists (`@rustybuns/util/lab/shotlist`: a cast of
+anchors, takes, and events such as lines, cards, dips and game cues), played by the shared Director. Watch one at
+`/?scene=hail` (add `&t=6` to hold a second), or from Cmd+K. `window.__scenes` has `list`, `play(name, t)` and
+`state`.
+
+```
+bun run scene list fleet-commander
+bun run scene check apps/fleet-commander/scenes/hail.json      # shape, names, anchors, assets, cues
+bun run scene contact apps/fleet-commander/scenes/hail.json    # nine frames on one PNG
+```
+
+The takes' seconds must add up to the scene's. The anchors and cues a scene may name are in `src/story/anchors.ts`
+(a moving anchor starts from a cue, so the file owns the timing); asset ids are in `src/story/assets.json`. Every
+character, set and ship is a placeholder until a GLB named after its id lands in
+[`public/assets/`](public/assets/README.md).
+
 ## What's in it
 
 | File | What it does |

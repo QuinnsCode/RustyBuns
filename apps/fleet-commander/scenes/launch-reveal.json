@@ -1,0 +1,21 @@
+{
+  "id": "launch-reveal",
+  "about": "Hangar doors open and our wings stream out; their carrier does the same; then both mixes.",
+  "seconds": 14,
+  "order": 3,
+  "cast": { "mouth": "hangar.mouth", "ours": "launch.wing", "theirs": "launch.theirs", "carrier": "launch.carrier", "middle": "launch.middle" },
+  "assets": { "set.hangar": "hangar.floor", "prop.door-l": "hangar.door-l", "prop.door-r": "hangar.door-r", "wing.ours": "launch.wing", "ship.carrier": "launch.carrier", "wing.compact": "launch.theirs" },
+  "takes": [
+    { "shot": "dolly", "seconds": 3, "from": [ -11, 9.5, -39 ], "to": [ -6, 9, -33 ], "look": "mouth", "lens": 52 },
+    { "shot": "track", "seconds": 3.5, "subject": "ours", "offset": [ 11, 5, -24 ], "lag": 0.25, "lens": 55, "speed": 0.4 },
+    { "shot": "dolly", "seconds": 3.5, "from": [ 34, 20, 80 ], "to": [ 44, 14, 92 ], "look": "theirs", "lookTo": "theirs", "lens": 50 },
+    { "shot": "dolly", "seconds": 4, "from": [ 190, 55, 40 ], "to": [ 215, 75, 25 ], "look": "middle", "lens": 46, "into": { "flash": 0.3 } }
+  ],
+  "events": [
+    { "at": 0.4, "cue": "hangar.open" },
+    { "at": 2.4, "cue": "launch.go" },
+    { "at": 6.5, "cue": "carrier.launch" },
+    { "at": 2.6, "line": { "who": "Flight", "text": "All wings away." }, "seconds": 2.4 },
+    { "at": 10.4, "card": { "text": "Both mixes", "sub": "Yours and theirs, on the table" }, "seconds": 3 }
+  ]
+}

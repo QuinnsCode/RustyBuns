@@ -16,6 +16,7 @@ import { LEVELS, startLevel } from "./sim/levels.ts";
 import { BUY, PING, eyes, ping, requisition, theater, theaterBrains, type Buy } from "./sim/theater.ts";
 import { Bridge, shipAt as anyShipAt, type Look, type Overlay } from "./view/scene.ts";
 import { Minimap } from "./view/minimap.ts";
+import { mountStory } from "./story/mount.ts";
 import { coreBars, drawTakedown } from "./view/takedown.ts";
 import { LANES, SYSTEMS, jump, neighbours, newSector, refit, refitCost, settle, sys, threatAt, type Sector } from "./sector.ts";
 
@@ -812,6 +813,7 @@ addCommands([
   { name: `${PREFIX}_state`, title: "Look at the battle", group: "Play", description: "The battle now: time, outcome, focus, the planet's base, every ship and wing with its order, the Compact admiral's temper and doctrine, and the campaign sector.", annotations: { readOnlyHint: true }, execute: () => harness.state() },
 ]);
 mountPalette();
+mountStory(); // ?scene=<name>&t=<s> and window.__scenes (src/story/)
 
 async function boot() {
   const back = await finishSignIn();

@@ -1,0 +1,23 @@
+{
+  "set.bridge": {"glb":"assets/set.bridge.glb","placeholder":{"shape":"bridge","size":[10,6,28],"color":"#2b3a4f"}},
+  "set.flagbridge": {"glb":"assets/set.flagbridge.glb","placeholder":{"shape":"flagbridge","size":[18,10,48],"color":"#2a2433"}},
+  "set.hangar": {"glb":"assets/set.hangar.glb","placeholder":{"shape":"hangar","size":[48,14,40],"color":"#3a475a"}},
+  "cast.commander": {"glb":"assets/cast.commander.glb","placeholder":{"shape":"figure","size":[0.7,1.8,0.5],"color":"#8fb4d8"},"fit":"y"},
+  "cast.captain": {"glb":"assets/cast.captain.glb","placeholder":{"shape":"figure","size":[0.7,1.8,0.5],"color":"#ffb36b"},"fit":"y","look":"hologram"},
+  "cast.director": {"glb":"assets/cast.director.glb","placeholder":{"shape":"figure","size":[0.9,2.1,0.6],"color":"#c9b8e8"},"fit":"y"},
+  "prop.holotable": {"glb":"assets/prop.holotable.glb","placeholder":{"shape":"table","size":[2.6,1,2.6],"color":"#3d7fb8"}},
+  "prop.hands": {"glb":"assets/prop.hands.glb","placeholder":{"shape":"hands","size":[0.5,0.12,0.16],"color":"#e9c7a8"}},
+  "prop.hailring": {"glb":"assets/prop.hailring.glb","placeholder":{"shape":"ring","size":[2,0.1,2],"color":"#7fd8ff"}},
+  "prop.ghostlines": {"glb":"assets/prop.ghostlines.glb","placeholder":{"shape":"ghostlines","size":[2.2,0.8,2.2],"color":"#ffb36b"}},
+  "prop.door-l": {"glb":"assets/prop.door-l.glb","placeholder":{"shape":"box","size":[12,12,0.8],"color":"#55657a"}},
+  "prop.door-r": {"glb":"assets/prop.door-r.glb","placeholder":{"shape":"box","size":[12,12,0.8],"color":"#4d5c70"}},
+  "prop.torpedo": {"glb":"assets/prop.torpedo.glb","placeholder":{"shape":"torpedo","size":[0.8,0.8,4],"color":"#ffe9a8"}},
+  "prop.jumpbar": {"glb":"assets/prop.jumpbar.glb","placeholder":{"shape":"bar","size":[24,1.4,0.4],"color":"#7fd8ff"}},
+  "prop.engine-glow": {"glb":"assets/prop.engine-glow.glb","placeholder":{"shape":"glow","size":[10,6,2],"color":"#ff8a3d"}},
+  "ship.carrier": {"glb":"assets/ship.carrier.glb","placeholder":{"shape":"ship","size":[26,12,62],"color":"#8a5a3a"},"origin":"center","yaw":3.14159},
+  "ship.enemy": {"glb":"assets/ship.enemy.glb","placeholder":{"shape":"ship","size":[18,10,62],"color":"#7d5236"},"origin":"center"},
+  "ship.ours": {"glb":"assets/ship.ours.glb","placeholder":{"shape":"ship","size":[22,11,70],"color":"#c9d6e2"},"origin":"center"},
+  "wing.ours": {"glb":"assets/wing.ours.glb","placeholder":{"shape":"swarm","size":[14,5,24],"color":"#bfe4ff"},"origin":"center"},
+  "wing.compact": {"glb":"assets/wing.compact.glb","placeholder":{"shape":"swarm","size":[14,5,24],"color":"#ffad66"},"origin":"center"},
+  "fleet.compact": {"glb":"assets/fleet.compact.glb","placeholder":{"shape":"fleet","size":[90,30,90],"color":"#9a6844"},"origin":"center"}
+}
