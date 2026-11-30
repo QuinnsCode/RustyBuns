@@ -16,7 +16,8 @@ afterAll(() => { chrome?.stop(); vite?.stop(); });
 test("Esc twice in a chase battle shows the debrief, and the chase has the retreat", async () => {
   const tab = await openTab(chrome.cdp, { w: 1000, h: 700 });
   await load(chrome.cdp, tab, vite.url, 0);
-  await waitFor(tab, "the game", "!!window.fleetCommander", 60_000);
+  // The handle is there before boot() is done; the menu's backdrop battle comes after the chase is mounted and the keys are wired.
+  await waitFor(tab, "the game", "!!window.fleetCommander?.state().battle", 60_000);
   const press = async (key: string, code: string, vk: number) => {
     await tab.call("Input.dispatchKeyEvent", { type: "rawKeyDown", key, code, windowsVirtualKeyCode: vk });
     await tab.call("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: vk });
