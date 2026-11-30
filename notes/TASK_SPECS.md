@@ -2,7 +2,7 @@
 
 Every worker is hired with a task. The owner steers it when it drifts, and its PR merges or doesn't.
 `bun scripts/task-specs.ts` reads those runs from the session transcripts and sets each task's detail beside what
-happened. The rules in AGENTS.md ("Hiring a worker") and the one-time nudge in `.claude/hooks/thin-hire.ts` come
+happened. The rules in AGENTS.md ("Hiring") and the one-time nudge in `.claude/hooks/thin-hire.ts` come
 from it.
 
 ## How a run is read
@@ -48,3 +48,12 @@ from it.
 - Transcripts last about 30 days, so a run only covers the last month.
 
 `--out rows.json` writes one row per session with only counts and outcomes: no prompt text, names, branches or paths.
+
+## Hiring a worker: what the task says
+
+From the office's own runs ([notes/TASK_SPECS.md](TASK_SPECS.md), `bun scripts/task-specs.ts`):
+- Point the worker at an issue, or write down what the task must and must not do, a file to start in, and how to check the work.
+  One-line tasks merged 60% of the time and needed the owner 2.1 times per run. Tasks with their decisions written down merged 77%
+  and needed the owner 0.7 times. A task under 50 words with no issue is turned away once (`.claude/hooks/thin-hire.ts`); sent again, it goes through.
+- A new job gets a fresh worker. Runs past 12 hours, or steered 10 or more times, merge far less often (64% and 53%) and cost
+  up to four times as much per merge. Rehire with a sharper task rather than steering on.

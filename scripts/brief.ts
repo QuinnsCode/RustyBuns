@@ -78,7 +78,7 @@ export function brief(app: string, root = ROOT, full = false): string {
     lines.push("", "Notes:");
     for (const f of notes) lines.push(`- ${rel}/${f}: ${cut(firstLine(read(path.join(dir, f))), 110)}`);
   }
-  if (/License|PolyForm|QNTBR/i.test(agents)) lines.push("", "License: not the repo's Apache-2.0; read its AGENTS.md before copying code out.");
+  if (/PolyForm|QNTBR/i.test(agents)) lines.push("", "License: not the repo's Apache-2.0; read its AGENTS.md before copying code out.");
 
   const pkg: unknown = JSON.parse(read(path.join(dir, "package.json")) || "{}");
   const scripts = isRecord(pkg) && isRecord(pkg.scripts) ? Object.keys(pkg.scripts) : [];

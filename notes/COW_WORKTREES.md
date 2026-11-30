@@ -45,3 +45,16 @@ Then paste this into that repo's `AGENTS.md` or `CLAUDE.md`:
 - Git LFS has not been tried. For LFS files alone, `git lfs dedup` is the built-in way.
 - Windows block cloning (ReFS) has not been tried.
 - `cp -c` and `COPYFILE_FICLONE_FORCE` really clone. Bun 1.4.4's plain `COPYFILE_FICLONE` copied small files.
+
+## In this repo: already installed
+
+The office's hire step runs `bun install --frozen-lockfile` in a new worktree before the agent's first turn (#3167),
+so `bun test` works right away. Only re-run it (`bun install --frozen-lockfile >/dev/null 2>&1`, on its own line)
+after pulling when the lockfile moved, or if `node_modules` is missing (`Cannot find package 'effect'`).
+
+## In this repo: copy-on-write
+
+Make a worktree with `bun scripts/cow-worktree.ts add <path> <commit>`, not a bare `git worktree add`: its tracked
+files are clones that take no disk until changed. `dedupe` does the same for worktrees that exist; it is a dry run
+until `--go`, and `--go` rewrites files in other people's folders, so it needs the owner's yes.
+The rule for any repo, and how to copy it: [notes/COW_WORKTREES.md](COW_WORKTREES.md).
