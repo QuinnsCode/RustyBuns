@@ -154,7 +154,10 @@ describe("two rooms in Agent Galaxy", () => {
     await load(chrome.cdp, tab, `${base}/r/${room}`, 0);
     await waitFor(tab, "the galaxy handle", "!!window.agentGalaxy");
     eqosys.as({ id: "u_cy", email: "cy@example.com", name: "cy" });
-    await signIn(tab, eqosys.url);
+    expect(await signIn(tab, eqosys.url)).toBe(room);
+    // The picker comes once an agent is in.
+    await waitFor(tab, "the relay", `!!document.querySelector(".live.on")`, 20_000);
+    expect((await fetch(`${base}/api/r/${room}/status`, { method: "POST", body: "connected" })).ok).toBe(true);
     await waitFor(tab, "the land picker", `!!document.querySelector('[data-land="Neon city"]')`, 15_000);
     await tab.eval(`document.querySelector('[data-land="Neon city"]').click()`);
     await waitFor(tab, "the picker gone", `!document.querySelector("[data-land]")`, 15_000);

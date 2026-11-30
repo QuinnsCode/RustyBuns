@@ -48,18 +48,17 @@ test("landing to world to galaxy: one bright next step on each screen, and the g
   expect(await tab.eval<boolean>(`location.href.includes(${JSON.stringify(room)}) || document.body.innerText.includes(${JSON.stringify(room)})`)).toBe(false);
   expect(await tab.eval<boolean>(`!!document.querySelector(".landing")`)).toBe(false);
 
-  // Signed in, world not made: the tile is locked, and pointing at it gets nothing ready.
-  await pointAt(tab);
-  await Bun.sleep(1500);
-  expect(await galaxyFetches(tab)).toEqual([]);
-  expect([...eqosys.unlocked]).toEqual([]);
-
   // The agent starts with the room's MCP line: Claude Code's initialize, and the console says Connected, by name.
   await waitFor(tab, "the relay", `!!document.querySelector(".live.on")`, 20_000);
   const mcp = await fetch(`${base}/api/r/${room}/mcp`, { method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "claude-code", version: "2" } } }) });
   expect(mcp.ok).toBe(true);
   await waitFor(tab, "Connected", `document.querySelector(".dock").dataset.state === "connected" && document.querySelector(".link-card")?.textContent.includes("Claude Code")`);
+  // Signed in, world not made: the tile is there now, locked, and pointing at it gets nothing ready.
+  await pointAt(tab);
+  await Bun.sleep(1500);
+  expect(await galaxyFetches(tab)).toEqual([]);
+  expect([...eqosys.unlocked]).toEqual([]);
   // Connected: Pick your land is offered; the desert kept.
   await waitFor(tab, "Pick your land", `!!document.querySelector(".pick-keep")`);
   await tab.eval(`document.querySelector(".pick-keep").click()`);
