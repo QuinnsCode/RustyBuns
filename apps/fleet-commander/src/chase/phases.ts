@@ -7,7 +7,7 @@ import { brains, sharpMicro } from "../sim/ai.ts";
 import { runPlay, wingsOf, type PlayId } from "../sim/plays.ts";
 import type { Fleet } from "../sim/scenarios.ts";
 import { HULL, addShip, addWing, alive, boardable, emptyWorld, flagship, fx, hitCraft, hitShip, nextCall, say, ship, spool, step, type Brain, type Ship, type Wave, type World } from "../sim/world.ts";
-import { CORE, CHAIN, PHASES, finishPhase, type Chase, type PhaseId, type PhaseReport, type Quarry } from "./campaign.ts";
+import { CORE, CHAIN, PHASES, finishPhase, type Chase, type PhaseId, type PhaseReport, type Prize, type Quarry } from "./campaign.ts";
 
 export const PHASE: Record<PhaseId, { name: string; goal: string; limit: number; window: number }> = {
   picket: { name: "Picket", goal: "Break their screen. Leave it alive and its scouts warn the anchorage.", limit: 150, window: 45 },
@@ -39,6 +39,8 @@ export interface PhaseState {
   mines: { x: number; z: number }[];
   redoubt: { x: number; z: number };
   running: boolean; adrift: number;
+  /** Your prizes in this battle. */
+  prizes: number[];
 }
 
 const phases = new WeakMap<World, PhaseState>();
@@ -72,8 +74,15 @@ export function phaseWorld(c: Chase): World {
   w.lane = { x: -150, z: 1250 };
   w.focus = Math.min(100, w.focus + c.bonus);
   muster(w, c.fleet);
+  // Your prizes: low in the water and no hangar, they keep station on the flagship.
+  const prizes = c.prizes.map((z, i) => {
+    const s = addShip(w, "navy", z.kind, z.name, -1200, -340 - i * 220, 0, false);
+    s.hull = s.hullMax * z.hull;
+    s.order = { k: "guard", target: w.flagship };
+    return s.id;
+  });
 
-  const p: PhaseState = { id, system: c.system, goal: [], quarry: 0, from: c.clock, waves: c.waves, patches: Math.floor(c.clock / PATCH_EVERY), mines: [], redoubt, running: false, adrift: 0 };
+  const p: PhaseState = { id, system: c.system, goal: [], quarry: 0, from: c.clock, waves: c.waves, patches: Math.floor(c.clock / PATCH_EVERY), mines: [], redoubt, running: false, adrift: 0, prizes };
   let n = 0;
   const name = () => NAMES[n++ % NAMES.length] + (n > NAMES.length ? " II" : "");
   const add = (kind: ShipKind, x: number, z: number, wings: Role[] = [], auto = true) => theirs(w, kind, name(), x, z, wings, auto);
@@ -175,14 +184,15 @@ export const rules: Brain = (w) => {
   if (Math.floor((p.from + w.t) / PATCH_EVERY) > p.patches) { p.patches++; patch(w); }
   mines(w, p);
   if (p.id === "picket" && fl) for (const s of w.ships) {
-    if (s.dead || !p.goal.includes(s.id)) continue;
+    if (s.dead || s.side !== "rim" || !p.goal.includes(s.id)) continue;
     // Scouts: they shoot what comes close and fall back before a gun line.
     const d = Math.hypot(fl.x - s.x, fl.z - s.z);
     s.focus = fl.id;
     s.order = d < 420 ? { k: "move", x: s.x + 400, z: s.z } : { k: "engage", target: fl.id, broadside: false };
   }
   const q = p.quarry ? w.ships.find((s) => s.id === p.quarry) : undefined;
-  if (q && !q.dead && !boardable(q)) {
+  const taken = (id: number) => w.taken.includes(id);
+  if (q && !q.dead && !boardable(q) && !taken(q.id)) {
     // Kiting: hurt but still mobile, she runs for the redoubt, where her shields come back under fire.
     if (!p.running && (q.shield < q.shieldMax * 0.5 || q.hull < q.hullMax * 0.8)) {
       p.running = true;
@@ -194,13 +204,16 @@ export const rules: Brain = (w) => {
   if (w.outcome) return;
   const done = (outcome: "win" | "draw", why: string) => { w.outcome = outcome; w.why = why; };
   if (p.id === "anchorage" && q) {
+    if (taken(q.id)) return done("win", `${q.name} is boarded and ours. Caught.`);
     if (q.core!.jumped) return done("draw", `${q.name} has jumped.`);
     if (boardable(q)) p.adrift ||= w.t;
     if (q.dead) return done("win", `${q.name} is broken. Caught.`);
-    if (p.adrift && w.t - p.adrift > BOARD) return done("win", `${q.name} is dead in the water and boarded. Caught.`);
+    // Left adrift with no marines on the way, her crew scuttles her: caught, and gone.
+    const boarding = w.capture?.target === q.id || w.boarders.some((b) => !b.dead && b.target === q.id);
+    if (p.adrift && !boarding && w.t - p.adrift > BOARD) return done("win", `${q.name} is dead in the water. Her crew scuttles her. Caught.`);
     if (w.t >= spec.limit) return done("draw", "They have held you off long enough to slip away.");
   } else {
-    if (p.goal.every((id) => !ship(w, id))) return done("win", p.id === "picket" ? "The picket is broken." : "Through the line.");
+    if (p.goal.every((id) => !ship(w, id) || taken(id))) return done("win", p.id === "picket" ? "The picket is broken." : "Through the line.");
     if (w.t >= spec.limit) return done("draw", p.id === "picket" ? "You push past the picket. Their scouts are away." : "You force the line. What's left falls back.");
   }
 };
@@ -221,8 +234,12 @@ export function report(w: World, fleet: Fleet): PhaseReport {
   return {
     seconds: w.t, waves: w.waves.filter((v) => v.done).length, cleared, inWindow: cleared && w.t <= PHASE[p.id].window,
     fleet: carry(w, fleet), fallback, quarry, caught: p.id === "anchorage" && cleared, lost: !fl,
+    prizes: afloat(w, p.prizes), taken: afloat(w, w.taken),
   };
 }
+
+/** The hulls of these that are still afloat, as prizes. */
+const afloat = (w: World, ids: number[]): Prize[] => ids.map((id) => ship(w, id)).filter((s): s is Ship => !!s).map((s) => ({ kind: s.kind, name: s.name, hull: s.hull / s.hullMax }));
 
 /** The fleet as it leaves: the flagship's hull and the wings' living craft, in the campaign's six slots. */
 function carry(w: World, before: Fleet): Fleet {
@@ -241,7 +258,7 @@ const bombersFree = (w: World) => wingsOf(w, w.flagship).filter((g) => g.role ==
 function objective(w: World): Ship | undefined {
   const p = phases.get(w)!, fl = flagship(w)!;
   const d = (s: Ship) => Math.hypot(s.x - fl.x, s.z - fl.z);
-  return p.goal.map((id) => ship(w, id)).filter((s): s is Ship => !!s).sort((a, b) => d(a) - d(b))[0];
+  return p.goal.map((id) => ship(w, id)).filter((s): s is Ship => !!s && s.side === "rim").sort((a, b) => d(a) - d(b))[0];
 }
 
 /** A plain commander, as autoCommander plays a quick battle: a play on the objective when the bombers are free, the

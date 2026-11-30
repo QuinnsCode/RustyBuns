@@ -178,7 +178,13 @@ export interface World {
   field: Field | null;
   /** A level's own rule (`src/sim/levels.ts`); null in the other battles. */
   goal: Goal | null;
+  /** Boarding: the shuttles still in your destroyer's hangar, those on their way or docked, the capture clock running
+   *  (null: none), and the Compact hulls you have taken. See `board`. */
+  shuttles: number; boarders: Shuttle[]; capture: { target: number; from: number } | null; taken: number[];
 }
+
+/** A boarding shuttle full of marines: slow, thin-skinned, and docked once it reaches its ship. */
+export interface Shuttle { id: number; x: number; z: number; hp: number; target: number; docked: boolean; dead: boolean; chasedBy: number[] }
 
 /** A level's rule: what the clock running out means (a strike you were too slow for is lost, a last stand you outlast
  *  is won), and a ship of yours that must reach a point alive. A ship that jumps away (`spool`) loses it too. */
@@ -284,7 +290,7 @@ export function emptyWorld(seed: number, mode: World["mode"] = "flagship"): Worl
     rimTemper: "zealot", rimDoctrine: "steady", rimIntent: "", rimNext: 0,
     flagship: 0, limit: 480,
     stats: { navyCraftLost: 0, rimCraftLost: 0, torpsShot: 0, torpsHit: 0, splits: 0, shipsLost: { navy: 0, rim: 0 }, dealt: { navy: { guns: 0, torps: 0, craft: 0, rake: 0, mines: 0 }, rim: { guns: 0, torps: 0, craft: 0, rake: 0, mines: 0 } } },
-    groupN: 0, field: null, goal: null,
+    groupN: 0, field: null, goal: null, shuttles: BOARD.shuttles, boarders: [], capture: null, taken: [],
   };
 }
 
@@ -308,6 +314,88 @@ export const spooling = (w: World) => w.ships.find((s) => !s.dead && s.core?.spo
 /** Dead in the water: engines gone, so it can't move. It can be broken, and this is where boarding shuttles will hook
  *  in once there are any: a boardable ship is one they can take. */
 export const boardable = (s: Ship) => !s.dead && !!s.core && s.core.engine <= 0 && !s.core.diesAt;
+/** Boarding a ship dead in the water: a destroyer flagship's `shuttles` fly at `speed` with `hp` each, and take fire
+ *  from Compact craft within `gun` (fighter wings within `spot` turn onto them) and point defence. Docked (within `dock` of its hull), the capture runs `clock`
+ *  seconds; any Compact craft flying within `guard` of her breaks it, and so does any flight of her own still up (a
+ *  carrier boarded mid-surge is a trap). A ship taken flies your colours. */
+export const BOARD = { shuttles: 2, speed: 80, hp: 90, gun: 90, spot: 600, dock: 30, clock: 12, guard: 700 };
+
+/** Send the shuttles in the hangar at a boardable ship. Answers why not, or "". */
+export function board(w: World, target: number): string {
+  const fl = flagship(w), s = ship(w, target);
+  if (!fl || fl.kind !== "destroyer") return "Only a destroyer carries boarding shuttles.";
+  if (!s || s.side === fl.side || !boardable(s)) return "Board: mark a Compact ship dead in the water.";
+  if (w.boarders.some((b) => !b.dead) || w.capture) return "The shuttles are already out.";
+  if (!w.shuttles) return "No shuttles left.";
+  for (let i = 0; i < w.shuttles; i++) w.boarders.push({ id: w.nextId++, x: fl.x + (i - 0.5) * 40, z: fl.z + (i - 0.5) * 40, hp: BOARD.hp, target, docked: false, dead: false, chasedBy: [] });
+  w.shuttles = 0;
+  say(w, "navy", "Marines", ownFlights(w, s) ? `Shuttles away for the ${s.name}. Her flights are still up, sir: they'll come back for her.` : `Shuttles away for the ${s.name}.`);
+  return "";
+}
+
+/** A ship's own flights still in the air. */
+const ownFlights = (w: World, s: Ship) => w.wings.some((g) => g.home === s.id && g.state === "out" && alive(g).length > 0);
+
+/** The wings that chased a shuttle gone or docked go back to their ship. */
+function unchase(w: World, b: Shuttle) {
+  for (const id of b.chasedBy) { const g = wing(w, id); if (g?.order.k === "patrol") g.order = { k: "escort", target: g.home, targetIs: "ship" }; }
+  b.chasedBy = [];
+}
+
+/** The shuttles' flight, the fire they take, and the capture clock. */
+function stepBoarding(w: World, dt: number) {
+  for (const b of w.boarders) {
+    if (b.dead || b.docked) continue;
+    const s = ship(w, b.target);
+    // Their ship gone (sunk or jumped): the marines turn for home.
+    if (!s || !boardable(s)) { b.dead = true; w.shuttles++; unchase(w, b); continue; }
+    const d = dist(b.x, b.z, s.x, s.z), k = Math.min(1, (BOARD.speed * dt) / Math.max(1, d));
+    b.x += (s.x - b.x) * k; b.z += (s.z - b.z) * k;
+    for (const g of w.wings) {
+      if (g.side !== "rim" || g.state !== "out" || g.role === "scout" || g.role === "bomber" || g.dive || !alive(g).length) continue;
+      // A fighter wing that sees a shuttle near it goes after it.
+      if (g.order.k === "patrol" && b.chasedBy.includes(g.id) || dist(g.x, g.z, b.x, b.z) < BOARD.spot) {
+        g.order = { k: "patrol", x: b.x, z: b.z };
+        if (!b.chasedBy.includes(g.id)) b.chasedBy.push(g.id);
+      }
+      for (const c of alive(g)) if (dist(c.x, c.z, b.x, b.z) < BOARD.gun) b.hp -= CRAFT[g.role].dps * dt;
+    }
+    // Point defence, at its usual rate of hits.
+    for (const o of w.ships) if (!o.dead && o.side === "rim" && dist(o.x, o.z, b.x, b.z) < HULL[o.kind].pdRange + HULL[o.kind].r) b.hp -= HULL[o.kind].pd * 0.16 * 14 * dt;
+    if (b.hp <= 0) { b.dead = true; unchase(w, b); fx(w, "boom", "navy", b.x, b.z); say(w, "navy", "Marines", "Shuttle down!"); continue; }
+    if (dist(b.x, b.z, s.x, s.z) < HULL[s.kind].r + BOARD.dock) {
+      b.docked = true; unchase(w, b);
+      if (!w.capture) { w.capture = { target: s.id, from: w.t }; say(w, "navy", "Marines", `Aboard the ${s.name}. Keep their fighters off us.`); }
+    }
+  }
+  const cap = w.capture, s = cap && w.ships.find((o) => o.id === cap.target);
+  if (!cap || !s) return;
+  const lose = (why: string) => { w.capture = null; for (const b of w.boarders) if (b.docked) b.dead = true; say(w, "navy", "Marines", why); };
+  if (s.dead || !boardable(s)) return lose(`We've lost the ${s.name}.`);
+  const near = w.wings.some((g) => g.side === "rim" && g.state === "out" && alive(g).some((c) => dist(c.x, c.z, s.x, s.z) < BOARD.guard));
+  if (near || ownFlights(w, s)) return lose(`They've retaken the ${s.name}. The boarders are gone.`);
+  if (w.t - cap.from < BOARD.clock) return;
+  w.capture = null;
+  for (const b of w.boarders) if (b.docked) b.dead = true;
+  take(w, s);
+}
+
+/** A boarded ship strikes her colours: yours now, engines dead, her hangar empty. */
+function take(w: World, s: Ship) {
+  w.taken.push(s.id);
+  w.stats.shipsLost.rim++;
+  s.side = "navy"; s.core = null; s.auto = false; s.reserve = 0; s.focus = 0; s.post = null;
+  s.order = { k: "hold" };
+  for (const g of w.wings) if (g.home === s.id) { g.state = "docked"; g.craft = []; }
+  say(w, "navy", "Marines", `The ${s.name} is ours.`);
+}
+
+/** The capture clock running now, for the bar on the HUD: whose, and how far along (0 to 1). */
+export const capturing = (w: World) => {
+  const s = w.capture && ship(w, w.capture.target);
+  return s ? { ship: s, done: (w.t - w.capture!.from) / BOARD.clock, left: BOARD.clock - (w.t - w.capture!.from) } : null;
+};
+
 /** Craft a side fields by role: every flight in the air or below, a carrier's surge flights among them. */
 export function mix(w: World, side: Side) {
   const n: Record<Role, number> = { interceptor: 0, bomber: 0, escort: 0, scout: 0 };
@@ -780,12 +868,13 @@ const ENGAGE: Record<Stance, number> = { attack: 360, neutral: 250, defend: 170 
 
 function stepWing(w: World, g: Wing, dt: number) {
   if (g.state === "docked") return;
-  if (g.state === "launching") return launch(w, g);
+  // A hangar with marines in it launches nothing.
+  if (g.state === "launching") return w.capture?.target === g.home ? undefined : launch(w, g);
   const live = alive(g);
   if (!live.length) {
     // A wing wiped out is rebuilt from its ship's spare craft 20 s later, while the ship lives.
     const home = ship(w, g.home);
-    if (home && home.reserve >= 2 && g.craft.length && w.t - g.wipedAt > (boardable(home) ? TAKEDOWN.rebuild : 20)) {
+    if (home && home.reserve >= 2 && w.capture?.target !== home.id && g.craft.length && w.t - g.wipedAt > (boardable(home) ? TAKEDOWN.rebuild : 20)) {
       g.size = Math.min(g.size, home.reserve); home.reserve -= g.size;
       g.craft = []; g.state = "launching"; g.launchAt = w.t + 2; g.waypoint = null; g.later = null; g.route = [];
       g.order = { k: "escort", target: home.id, targetIs: "ship" };
@@ -979,6 +1068,7 @@ export function step(w: World, brains: Brain[] = []) {
   for (const s of w.ships) if (!s.dead && s.core) stepCore(w, s, dt);
   for (const g of w.wings) stepWing(w, g, dt);
   stepTorps(w, dt);
+  if (w.boarders.length) stepBoarding(w, dt);
   judge(w);
 }
 

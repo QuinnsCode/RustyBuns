@@ -387,6 +387,13 @@ export class Bridge {
     // Torpedoes: a hot point and a long drive plume.
     const torpC = new THREE.Color(0xbfe4ff);
     for (const t of w.torps) seg(t.x, 10, t.z, t.x - t.vx * 0.7, 10, t.z - t.vz * 0.7, t.side === "navy" ? torpC : eng.rim, 1.4);
+    // Boarding shuttles: a slow, fat plume toward their ship.
+    for (const b of w.boarders) {
+      const s = !b.dead && !b.docked && w.ships.find((o) => o.id === b.target);
+      if (!s) continue;
+      const d = Math.max(1, Math.hypot(s.x - b.x, s.z - b.z));
+      seg(b.x, 16, b.z, b.x - ((s.x - b.x) / d) * 40, 16, b.z - ((s.z - b.z) / d) * 40, eng.navy, 2);
+    }
     // Capital drive plumes.
     for (const s of w.ships) {
       if (s.dead || s.kind === "station" || s.v < 1 || !shown(s.side, s.id)) continue;
