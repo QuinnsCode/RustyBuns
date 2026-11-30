@@ -208,6 +208,8 @@ world-frame { display: contents; }
 .landing .tries { margin: 0; }
 .landing .tries button { font: 600 14px var(--l-body); color: #fff; padding: 11px 18px; border-radius: 12px; cursor: pointer; background: #14122e; border: 1px solid var(--cyan); box-shadow: 0 0 14px color-mix(in srgb, var(--cyan) 35%, transparent); }
 .landing .tries button:hover { background: #221f4a; }
+/* Four names are two rows of two on a phone. */
+@media (max-width: 480px) { .landing .tries { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-self: stretch; } .landing .tries button { padding: 10px 6px; font-size: 13px; } }
 
 /* Agent Galaxy (galaxyView.ts): the 3D land in its own layer over the page. */
 .galaxy-back .l-i { filter: none; }

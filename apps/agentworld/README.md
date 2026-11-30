@@ -27,7 +27,7 @@ signs you in with eqosys and opens your world: the server keeps one per account 
 first signed in from, so signing in on another browser lands you in the same world, its files from the server. Signed
 in already, it goes straight there, and where eqosys can't be reached (local dev) it says so in one line. Signed out,
 everything but the galaxy works, in a room this browser keeps; sign in later and that room becomes your world. Once your AI has built it, your eqosys account keeps
-the **World builder** achievement (built signed out, it is sent when you sign in). Under Create your world, three ready-made worlds (rainy city, solar system, fish tank; `src/worlds.ts`) load in
+the **World builder** achievement (built signed out, it is sent when you sign in). Under Create your world, four ready-made 3D worlds (harbour town, coral reef, autumn orchard, windmill valley; `src/worlds.ts`) load in
 one click with no AI connected, on the landing (and in Cmd+K while you are on it), each with one thing to ask your AI next.
 When your AI first reads the page or changes it, the landing gives way to your world; "Skip to the page" does it by
 hand. Connecting your AI is in the console, where it is the next step. **How it's built** opens the longer story under
@@ -402,7 +402,8 @@ The Worker runs for `/` and `/r/*` too, to write the link preview into the page.
 - `src/world.ts`: the sealed frame's document: `index.html` with the world's own styles put inline and its scripts
   carried as `data:` URLs (so an error's line is the file's line), modules through an import map, the policy and the
   reporter first. `src/starter.ts`: the
-  starter desert's two files (`src/rain-city.ts` is the Rainy city try-one world). `src/kit.ts`: `@world/kit`'s
+  starter desert's two files (`src/harbour.ts`, `reef.ts`, `orchard.ts` and `windmills.ts` are the ready-made worlds,
+  with `showcase.ts` for what they share). `src/kit.ts`: `@world/kit`'s
   source, a string the frame's import map carries.
 - `src/account.ts`: "Create your world": eqosys sign-in (`@rustybuns/util/eqosys`), the token the page sends
   (`bearer`) and your world as the server keeps it (`myWorld`). `src/who.ts`: the server's side, the token checked
