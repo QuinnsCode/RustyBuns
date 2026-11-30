@@ -5,7 +5,8 @@ import { defineConfig } from "@rustybuns/cli/config";
 export default defineConfig({
   name: "git-recon",
   source: { dir: "src", aliases: {} },
-  bindings: {},
+  // eqosys's public keys over a service binding when it is deployed beside this app, else over the internet.
+  bindings: { EQOSYS: { type: "service", app: "eqosys", optional: true } },
   targets: {
     desktop: {
       mode: "spa",

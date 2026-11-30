@@ -235,6 +235,20 @@ export function bootstrapped<C extends Pick<RustyBunsConfig, "bindings">>(cfg: C
 }
 
 /**
+ * `cfg` with each `optional` service binding left out unless its app is deployed (`deployed`; the caller says no
+ * for every app in `dev`), and the apps left out. Without it the Worker still works, over the public internet.
+ */
+export function withoutAbsentOptional<C extends Pick<RustyBunsConfig, "bindings">>(cfg: C, deployed: (app: string) => boolean): { cfg: C; absent: string[] } {
+  const absent = new Set<string>();
+  const bindings = Object.fromEntries(Object.entries(cfg.bindings ?? {}).filter(([, b]) => {
+    if (b.type !== "service" || !b.optional || deployed(b.app)) return true;
+    absent.add(b.app);
+    return false;
+  }));
+  return { cfg: { ...cfg, bindings }, absent: [...absent].sort() };
+}
+
+/**
  * Alchemy's plan says `create` for a Worker whose Durable Objects come over from another app (`transferredFrom`):
  * whether they move is only decided at upload, from what the account hosts. Say what will happen, and where the
  * deploy says it did, so the plan isn't read as empty classes. Null once this stage's Worker is in state.

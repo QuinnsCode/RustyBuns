@@ -6,7 +6,7 @@
 // world (with ONLINE set) lets whoever picks the battle first own the room. /__rb/info tells the
 // page it's online, so the battle menu deals in room codes instead of addresses.
 import World from "../net/world.ts";
-import type { Door } from "@rustybuns/util/token";
+import { eqosysAt, type Door, type EqosysBinding } from "@rustybuns/util/token";
 import { seatDoor } from "@rustybuns/util/seats";
 import { APP, EQOSYS } from "../eqosys.ts";
 import { RoomMintGate } from "@rustybuns/util/limits";
@@ -20,6 +20,8 @@ interface Env {
   ONLINE?: string;
   /** The eqosys that signs players' tokens; the live one when unset. */
   EQOSYS_URL?: string;
+  /** eqosys's Worker, bound when it is deployed beside this one. */
+  EQOSYS?: EqosysBinding;
 }
 
 /** A room code: what the page makes, and what a friend types in. */
@@ -28,7 +30,7 @@ export const ROOM = /^[A-Z0-9]{4,8}$/;
 const mintGate = new RoomMintGate();
 
 /** Who a request is from: a signed-in player's eqosys token, else the guest uid their browser made (@rustybuns/util/token). */
-const door = (env: { EQOSYS_URL?: string }): Door => ({ app: APP, eqosys: env.EQOSYS_URL || EQOSYS, fallbackName: "soldier" });
+const door = (env: Pick<Env, "EQOSYS_URL" | "EQOSYS">): Door => ({ app: APP, ...eqosysAt(env, EQOSYS), fallbackName: "soldier" });
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {

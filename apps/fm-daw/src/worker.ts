@@ -15,7 +15,7 @@ import { DESIGN_MAX } from "./studio/designs.ts";
 import { STAGE_MAX } from "./stage-store.ts";
 import { personId } from "./chat.ts";
 import { RoomMintGate } from "@rustybuns/util/limits";
-import { peek, whoIs } from "@rustybuns/util/token";
+import { eqosysAt, peek, whoIs } from "@rustybuns/util/token";
 import { sha256 } from "@rustybuns/util/bytes";
 import { tierOf } from "./tiers.ts";
 import { APP, EQOSYS } from "./account.ts";
@@ -97,7 +97,7 @@ export default {
       headers.delete("X-Addr");
       let tier = tierOf(null);
       if (url.searchParams.has("token")) {
-        const who = await whoIs(url, { app: APP, eqosys: env.EQOSYS_URL ?? EQOSYS, fallbackName: "Someone" });
+        const who = await whoIs(url, { app: APP, ...eqosysAt(env, EQOSYS), fallbackName: "Someone" });
         if (who instanceof Response) return who;
         headers.set("X-User-Id", who.uid);
         headers.set("X-User-Name", who.name);
@@ -168,7 +168,7 @@ export default {
     if ((url.pathname === "/parties" || url.pathname === "/stage-builds" || designs) && (req.method === "GET" || req.method === "PUT" || (designs && req.method === "DELETE"))) {
       // your Qevent parties (#5932) and Stage Builder builds (#6583) and designs (#6623) on your eqosys account: only with a token (a bare uid is a guest's, and a guest has none)
       if (!url.searchParams.has("token")) return new Response("sign in with eqosys", { status: 401 });
-      const who = await whoIs(url, { app: APP, eqosys: env.EQOSYS_URL ?? EQOSYS, fallbackName: "Someone" });
+      const who = await whoIs(url, { app: APP, ...eqosysAt(env, EQOSYS), fallbackName: "Someone" });
       if (who instanceof Response) return who;
       const owner = await partyOwner(who.uid);
       if (req.method !== "GET" && ip && !partyGate.allow(ip, crypto.randomUUID(), Date.now())) return new Response("try again in a minute", { status: 429, headers: { "Retry-After": "60" } });

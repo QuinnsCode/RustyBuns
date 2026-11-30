@@ -16,6 +16,7 @@ import { decodeGrantClient, floorCans, voice, grant, handOn, isMuted, mute, need
 import { act, guestList, GuestList, type GuestAct } from "@rustybuns/util/guests";
 import { EventDoor } from "@rustybuns/util/events";
 import { EQOSYS } from "../../src/account.ts";
+import { eqosysAt, type EqosysBinding } from "@rustybuns/util/token";
 import { EventSlot } from "../../src/lobby.ts";
 import { decodeGuestClient, eventCans, listFor, mayHere, STUDIO_ROLES, withNewPerms, type GuestServer } from "../../src/guest-list.ts";
 import { applySpin, decodeSpinClient, leave as leaveSpin, mayDeck, noSpin, onNow, sanitizeSpin, stepUp, type Spin, type SpinOp, type SpinServer } from "../../src/spin.ts";
@@ -101,6 +102,8 @@ export interface WorldEnv {
   LEAVE_GRACE_MS?: string;
   /** Where eqosys is, whose event an event's room follows at its door (#6428); unset, the live one. */
   EQOSYS_URL?: string;
+  /** eqosys's Worker, bound when it is deployed beside this one. */
+  EQOSYS?: EqosysBinding;
 }
 /** `peer` numbers a socket for the live line; 0 is one that was turned away. `host`: it's the sesh's maker. */
 /** A deck someone's machine plays, as the World last heard it. */
@@ -174,7 +177,7 @@ export default class World {
   private by = "";
   /** When the event's four hours end (the Lobby says, at the first guest): everyone but the maker is sent out then. 0: not running. */
   private until = 0;
-  private eqosys: string;
+  private eqosys: ReturnType<typeof eqosysAt>;
   /** When each address last got the code wrong. */
   private wrong = new Map<string, number[]>();
   /** Every whole take in storage, id to how many chunks it is. */
@@ -195,7 +198,7 @@ export default class World {
     this.lobby = env.LOBBY ? env.LOBBY.get(env.LOBBY.idFromName("lobby")) : null;
     this.bucket = env.BACKUP ?? null;
     this.seats = Number(env.ROOM_SEATS) > 0 ? Number(env.ROOM_SEATS) : MAX_SOCKETS;
-    this.eqosys = env.EQOSYS_URL ?? EQOSYS;
+    this.eqosys = eqosysAt(env, EQOSYS);
     ctx.blockConcurrencyWhile(async () => {
       this.project = sanitize(await ctx.storage.get("project"));
       this.chat = sanitizeChat(await ctx.storage.get("chat"));
@@ -403,7 +406,8 @@ export default class World {
    * eqosys out of reach shuts the door rather than opening an invite-only event to anyone.
    */
   private async eventDoor(id: string, token: string | null): Promise<{ why?: Full; role?: string; gone?: boolean }> {
-    const r = await fetch(`${this.eqosys}/q/events/${encodeURIComponent(id)}/door`, { headers: token ? { authorization: `Bearer ${token}` } : {} }).catch(() => null);
+    const { eqosys, get = fetch } = this.eqosys;
+    const r = await get(`${eqosys}/q/events/${encodeURIComponent(id)}/door`,{ headers: token ? { authorization: `Bearer ${token}` } : {} }).catch(() => null);
     if (r?.status === 404) { await this.setUntil(0); return { gone: true }; }
     const d = r?.ok ? check(EventDoor, await r.json().catch(() => null)) : null;
     if (!d) return { why: "unchecked" };

@@ -119,6 +119,9 @@ tell the owner what it cost against the alternative. See [WEBMCP.md](../../WEBMC
    again for a key id it doesn't know), or `verify(token, jwks, { iss, aud })` with a JWKS you hold. `token` is null until
    `EQOSYS_SIGNING_KEY` is set (`bun scripts/keygen.ts` makes one). Park Hide & Seek is the worked example
    (`apps/park-hide-seek/src/ui/eqosys.ts` is the page's side, `src/edge/worker.ts` the Worker's, through `whoIs` from `@rustybuns/util/token`).
+   A Worker on the same Cloudflare account asks over a [service binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/)
+   instead of the public internet: bind `EQOSYS: { type: "service", app: "eqosys", optional: true }` and pass
+   `eqosysAt(env, EQOSYS)` (`{ eqosys, get }`) to `whoIs`, `startTicket` or `checkerFor`.
    Staying signed in: send `keep: true` to `/api/exchange` and the answer also has `refresh`, a month-long one-use token that
    `POST /oauth/token { grant_type: "refresh_token", client_id, refresh_token }` trades for the next token and the next refresh
    (signing out on the eqosys page ends it). Add `prompt=none` to `/login` to check without a page: a code for someone signed in
