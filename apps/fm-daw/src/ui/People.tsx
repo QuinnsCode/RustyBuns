@@ -59,7 +59,7 @@ export function People(props: {
             return (
               <div className="person" key={id}>
                 <span className="person-name">
-                  {isLead && <span title="Leads this sesh"><Icon name="crown" /></span>}
+                  {isLead && <span title="Leads this sesh"><Icon name="lead" /></span>}
                   {nameOf(props.chat, id)}{mine ? " (you)" : ""}
                   {asked && <span className="warn-text" title={`Asks to ${asked}`}><Icon name="hand" /></span>}
                 </span>
@@ -71,8 +71,8 @@ export function People(props: {
                       props.onGrant({ t: "grant", who: id, can: has ? now.filter((x) => x !== c) : [...now, c] });
                     };
                     return lead && !mine && id !== grants.maker && !listed
-                      ? <button key={c} className={has ? "ms on" : "ms"} aria-pressed={has} title={TIP[c]} onClick={toggle}>{WORD[c]}</button>
-                      : <span key={c} className={has ? "ms on" : "ms"} title={TIP[c]}>{WORD[c]}</span>;
+                      ? <button key={c} className={has ? "ms on" : "ms"} aria-pressed={has} aria-label={WORD[c]} title={`${WORD[c]}: ${TIP[c]}`} onClick={toggle}><Icon name={c} /></button>
+                      : <span key={c} className={has ? "ms on" : "ms"} role="img" aria-label={has ? WORD[c] : `No ${WORD[c]}`} title={`${WORD[c]}: ${TIP[c]}`}><Icon name={c} /></span>;
                   })}
                 </span>
                 {!isLead && !can(id, "play") && (lead && !mine && id !== grants.maker || playTracks(grants, id)) && (() => {
@@ -92,9 +92,9 @@ export function People(props: {
                   );
                 })()}
                 {lead && asked && !mine && <span className="person-ask">
-                  <span>Asks to {asked}</span>
-                  <button className="ghost" onClick={() => props.onGrant({ t: "answer", who: id, yes: true })}>Yes</button>
-                  <button className="ghost" onClick={() => props.onGrant({ t: "answer", who: id, yes: false })}>No</button>
+                  <span role="img" aria-label={`Asks to ${asked}`} title={`Asks to ${asked}`}><Icon name="hand" /> <Icon name={asked} /></span>
+                  <button className="ghost" aria-label="Yes" title={`Yes, let them ${asked}`} onClick={() => props.onGrant({ t: "answer", who: id, yes: true })}><Icon name="yes" /></button>
+                  <button className="ghost" aria-label="No" title="No" onClick={() => props.onGrant({ t: "answer", who: id, yes: false })}><Icon name="no" /></button>
                 </span>}
                 {blocker && !mine && id !== props.guests?.owner && <button className="ghost tiny" title={`Block ${nameOf(props.chat, id)}: they leave now and can't come back`}
                   onClick={() => void props.onGuest({ t: "block", who: id })}><Icon name="ban" /></button>}
@@ -102,8 +102,8 @@ export function People(props: {
                   onClick={() => props.onGrant({ t: "handOn", who: id })}>Hand on</button>}
                 {mine && !lead && <span className="person-ask">
                   {CANS.filter((c) => !can(id, c) && c !== asked).map((c) => (
-                    <button key={c} className="ghost tiny" title={`Raise your hand to ${c}`} onClick={() => props.onGrant({ t: "ask", can: c })}>
-                      <Icon name="hand" /> {WORD[c]}
+                    <button key={c} className="ghost tiny" aria-label={`Raise your hand to ${c}`} title={`Raise your hand to ${c}`} onClick={() => props.onGrant({ t: "ask", can: c })}>
+                      <Icon name="hand" /> <Icon name={c} />
                     </button>
                   ))}
                   {asked && <span className="dim">Asked to {asked}</span>}

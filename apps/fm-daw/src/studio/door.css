@@ -162,7 +162,9 @@
 /* what each person may do (the leader's switches) and the light desk: a pressed one is filled. The name keeps room to be read */
 #settings #people li > span { flex: 1 1 120px; }
 #settings #people .cans { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 6px; font-size: 14px; }
-#settings .set-sound .cans button { min-height: 36px; padding: 4px 10px; font-size: 14px; }
+#settings .set-sound .cans button, #settings .set-sound .answer button { min-width: 40px; min-height: 40px; padding: 4px; display: grid; place-items: center; }
+#settings #people .answer { display: flex; align-items: center; gap: 6px; }
+#settings #people .answer > span { flex: none; display: flex; }
 #settings .set-sound .cans button[aria-pressed="true"], #settings .set-sound [id^="light-"] button[aria-pressed="true"] { background: var(--hot); color: #1d1f23; border-color: var(--hot); }
 #settings #people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 #settings #people li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; background: var(--well); border: 1px solid var(--line); border-radius: 10px; }

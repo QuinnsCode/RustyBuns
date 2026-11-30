@@ -17,5 +17,10 @@
 .seat-chain > button { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; }
 .seat-list button { padding: 8px 10px; }
 .seat-cards button, .seat-cards a { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; min-width: 96px; }
+.seat-designs, .seat-shelf { display: flex; flex-direction: column; gap: 6px; width: min(300px, 100%); }
+.seat-shelf h4 { margin: 4px 0 0; font-size: 12px; color: #a9adb4; text-transform: uppercase; letter-spacing: 0.06em; }
+.seat-design { display: flex; align-items: center; gap: 6px; }
+.seat-design > :first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seat-design input { background: #15171b; color: inherit; border: 1px solid #3a3e45; border-radius: 8px; padding: 5px 8px; font: inherit; }
 .seat-how { display: flex; gap: 5px; align-items: center; margin: 0; color: #a9adb4; font-size: 12px; }
 @media (max-width: 520px) { #seat { top: 108px; } .seat-pedal { width: 100px; } .seat-cards button, .seat-cards a { min-width: 78px; font-size: 12px; } .seat-cards svg { max-width: 62px; } }

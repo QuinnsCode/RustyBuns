@@ -208,6 +208,24 @@ test.each(["sculpted-3way", "sculpted-3way-lh"] as const)("%s's frame is up at t
   expect(side("jacks")).toBe(side("mf-horn"));
 });
 
+// #6064: the hoses go LF to MF (low, behind the frame) and MF to HF; none runs from the HF unit to the LF can.
+test.each([["sculpted-3way", 1], ["sculpted-3way-lh", -1]] as const)("%s's hoses join the LF and HF cans to the MF can", (id, hand) => {
+  const group = gearPieces(id)!.find((p) => p.name === "cables")!.group;
+  group.updateMatrixWorld(true);
+  const points: THREE.Vector3[] = [];
+  group.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const at = o.geometry.getAttribute("position");
+    for (let i = 0; i < at.count; i++) points.push(new THREE.Vector3().fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld));
+  });
+  // x toward the MF side of the box's middle, whichever hand
+  const toMf = (ps: THREE.Vector3[]) => ps.map((p) => p.x * hand);
+  const low = points.filter((p) => p.y < 0.3), high = points.filter((p) => p.y > 0.35);
+  expect(Math.min(...toMf(low))).toBeLessThan(0.05);
+  expect(Math.max(...toMf(low))).toBeGreaterThan(0.15);
+  expect(Math.min(...toMf(high))).toBeGreaterThan(0.08);
+});
+
 test.each([["triple-21-sub", 0.0075], ["arc-sub-18", 0.015]] as const)("%s stands on %f m skids inside its published height", (id, skid) => {
   const box = (name: string) => new THREE.Box3().setFromObject(gearPieces(id)!.find((p) => p.name === name)!.group);
   expect(box("skids").min.y).toBeCloseTo(0, 6);

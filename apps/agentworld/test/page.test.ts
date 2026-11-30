@@ -76,7 +76,7 @@ describe("an agent's write", () => {
 describe("the sealed frame's document", () => {
   const world = (files: Record<string, string>) => worldDoc({ files });
 
-  test("puts the world's own files inline, after the policy and the reporter", () => {
+  test("carries the world's own files with it, after the policy and the reporter", () => {
     const doc = world({
       "index.html": `<!doctype html><html><head><link rel="stylesheet" href="style.css"><script type="importmap">{"imports":{"three":"https://esm.sh/three@0.170.0"}}</script></head><body><script type="module" src="./main.js"></script><script src="https://unpkg.com/x.js"></script></body></html>`,
       "style.css": "body{color:red}",
@@ -86,11 +86,10 @@ describe("the sealed frame's document", () => {
     });
     expect(doc.startsWith(`<!doctype html><meta http-equiv="Content-Security-Policy" content="${WORLD_CSP}"><script>`)).toBe(true);
     expect(doc).toContain("<style>body{color:red}</style>");
-    expect(doc).toContain(`from "@world/lib/noise.js"`);
-    expect(doc).toContain("<\\/script>");
     expect(doc).toContain(`<script src="https://unpkg.com/x.js"></script>`);
     const map = JSON.parse(doc.match(/<script type="importmap">(.*?)<\/script>/)![1]!).imports;
     expect(map.three).toBe("https://esm.sh/three@0.170.0");
+    expect(decodeURIComponent(map["@world/main.js"])).toContain(`from "@world/lib/noise.js"`);
     expect(decodeURIComponent(map["@world/lib/noise.js"])).toContain(`from "@world/k.js"`);
     expect(doc.match(/type="importmap"/g)).toHaveLength(1);
   });

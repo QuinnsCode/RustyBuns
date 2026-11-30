@@ -4,7 +4,8 @@
 import { type Event } from "@rustybuns/util/events";
 import { check } from "@rustybuns/util/guard";
 import { can, GuestAct, nameOf, powers } from "@rustybuns/util/guests";
-import { meOf } from "./auth.ts";
+import { isAdmin, meOf } from "./auth.ts";
+import { isDown, reportedEvents } from "./event-reports.ts";
 import type { Env } from "./env.ts";
 import { editEvent, eventRow, eventsOf, makeEvent } from "./qollab/events.ts";
 import { hostAct } from "./qollab/rsvp.ts";
@@ -145,7 +146,7 @@ export async function hostView(req: Request, conf: Env, id: string) {
   if (!me || (!edit && !manage)) return { id, name: e.name, allowed: false as const, signedIn: !!me };
   const find = (q.get("q") ?? "").slice(0, 60), page = Math.max(0, Math.min(10_000, Math.trunc(Number(q.get("page")) || 0)));
   return {
-    id, name: e.name, allowed: true as const, said: q.get("said") ?? "", find, page,
+    id, name: e.name, owner: e.guests.owner === me.id, down: await isDown(conf, id), allowed: true as const, said: q.get("said") ?? "", find, page,
     event: edit ? { kind: e.kind, name: e.name, line: e.line, when: e.when, where: e.where, who: e.who, there: e.there } : null,
     picture: edit ? await pictureUrl(conf, id) : null,
     guests: manage ? await guestsOf(conf, e, me.id, find, page) : null,
@@ -158,6 +159,6 @@ export type HostView = NonNullable<Awaited<ReturnType<typeof hostView>>>;
 export async function mineView(req: Request, conf: Env) {
   const me = await meOf(req, conf);
   if (!me) return null;
-  return { said: new URL(req.url).searchParams.get("said") ?? "", events: (await eventsOf(conf, me.id)).map((e) => ({ id: e.id, name: e.name, kind: e.kind, at: e.when.start ?? e.when.doors })) };
+  return { reported: isAdmin(me, conf) ? await reportedEvents(conf) : [], said: new URL(req.url).searchParams.get("said") ?? "", events: (await eventsOf(conf, me.id)).map((e) => ({ id: e.id, name: e.name, kind: e.kind, at: e.when.start ?? e.when.doors })) };
 }
 export type MineView = NonNullable<Awaited<ReturnType<typeof mineView>>>;

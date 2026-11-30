@@ -6,6 +6,7 @@ import { heard, nameOf, noChat, NAME_MAX, LINE_MAX, type ChatServer, type ChatVi
 import { CHAT_MAX_H, CHAT_MIN_H, type ChatLayout, type Me } from "../profile.ts";
 import { fetchMe, localMe, myKey, saveMe } from "./me.ts";
 import type { Net } from "./net.ts";
+import { PERM_PATHS } from "../perms.ts";
 
 /** The chat's state for App: feed it the room's chat messages, and say hello with it on each open. */
 export function useChat() {
@@ -50,6 +51,7 @@ export function ChatDock({ chat, net, online, quiet }: { chat: ReturnType<typeof
 }
 
 const ICONS = {
+  ...PERM_PATHS,
   chat: ["M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"],
   x: ["M18 6 6 18", "m6 6 12 12"],
   trash: ["M3 6h18", "M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6", "M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2", "M10 11v6", "M14 11v6"],
@@ -57,8 +59,6 @@ const ICONS = {
   narrow: ["M4 14h6v6", "M20 10h-6V4", "M14 10l7-7", "M3 21l7-7"],
   send: ["m22 2-7 20-4-9-9-4Z", "M22 2 11 13"],
   users: ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0", "M22 21v-2a4 4 0 0 0-3-3.87", "M16 3.13a4 4 0 0 1 0 7.75"],
-  hand: ["M18 11V6a2 2 0 0 0-4 0", "M14 10V4a2 2 0 0 0-4 0v2", "M10 10.5V6a2 2 0 0 0-4 0v8", "M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"],
-  crown: ["M11.56 3.27a.5.5 0 0 1 .88 0l2.95 5.6a1 1 0 0 0 1.52.29l4.27-3.66a.5.5 0 0 1 .82.5l-2.83 10.25a1 1 0 0 1-.96.75H5.8a1 1 0 0 1-.96-.75L2.02 6a.5.5 0 0 1 .82-.5l4.27 3.66a1 1 0 0 0 1.52-.29z", "M5 21h14"],
   ban: ["M4.93 4.93l14.14 14.14", "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0"],
 } as const;
 export function Icon({ name }: { name: keyof typeof ICONS }) {

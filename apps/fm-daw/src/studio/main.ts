@@ -60,6 +60,9 @@ import { madeSpot } from "./instrument.ts";
 import { bassReach, bassSynth, keysKind, keysSynth, madeKind, seedOf } from "./gear-models.ts";
 import { mountSeatBar, type SeatState } from "./seat-bar.ts";
 import { designDesk } from "./design-desk.ts";
+import { designList } from "./design-list.ts";
+import { heardDesigns, type Design } from "./designs.ts";
+import { myDesigns } from "./my-designs.ts";
 import { DESK_REACH, deskPlace } from "./design-place.ts";
 import { BoardRig, newBoard } from "../amp/board-rig.ts";
 import { baleSeat } from "./bales.ts";
@@ -77,6 +80,7 @@ import { check } from "@rustybuns/util/guard";
 import { mayCue, runs as runsDecks, Spin, type SpinServer } from "../spin.ts";
 import { spinCard } from "./spin-card.ts";
 import { handsUp, marks, words, type Marks } from "./hands.ts";
+import { permSvg, type PermIcon } from "../perms.ts";
 import { badge, dropBadge } from "./badge.ts";
 import { prop, chaseSteps, tickProps } from "./props.ts";
 import { cotton, drape, tabletop, tapestry } from "./tapestry.ts";
@@ -1018,8 +1022,24 @@ function toggle(name: string, on: boolean, act: () => void) {
   b.addEventListener("click", act);
   return b;
 }
-/** The words on the leader's switches for each person: what they may do, none of them on being listen only. */
+/** The leader's switches for each person: what they may do, a symbol each, none of them on being listen only. */
 const SWITCHES: [Can, string][] = [["play", "Instruments"], ["edit", "Groove"], ["mix", "Console"], ["lights", "Lights"], ["speak", "Speak"]];
+/** A button that is a grant's symbol, its word for a screen reader and a hover. */
+function symbol(icon: PermIcon, word: string, act: () => void, on?: boolean) {
+  const b = toggle("", !!on, act);
+  b.innerHTML = permSvg(icon); b.title = word; b.setAttribute("aria-label", word);
+  if (on === undefined) b.removeAttribute("aria-pressed");
+  return b;
+}
+/** A raised hand as the leader answers it: what they ask for, then Yes and No. */
+function answers(who: string, hand: Can, name: string) {
+  const row = document.createElement("div"), asks = document.createElement("span");
+  row.className = "answer";
+  asks.innerHTML = permSvg("hand") + permSvg(hand); asks.title = `${name} asks ${hand === "lights" ? "for the lights" : `to ${hand}`}`;
+  asks.setAttribute("role", "img"); asks.setAttribute("aria-label", asks.title);
+  row.append(asks, ...[true, false].map((yes) => symbol(yes ? "yes" : "no", yes ? `Yes, ${name}` : `No, ${name}`, () => net?.grant({ t: "answer", who, yes }))));
+  return row;
+}
 function switches(who: string, name: string) {
   const has = (c: Can) => mayHere(rights.guests, rights.grants!, status.floor?.state ?? "free", who, false, c);
   const row = document.createElement("div");
@@ -1030,8 +1050,8 @@ function switches(who: string, name: string) {
     return row;
   }
   const now = () => SWITCHES.map(([c]) => c).filter(has);
-  for (const [c, word] of SWITCHES) row.append(toggle(word, has(c), () => net?.grant({ t: "grant", who, can: has(c) ? now().filter((x) => x !== c) : [...now(), c] })));
-  row.append(toggle("Listen only", !now().length, () => net?.grant({ t: "grant", who, can: [] })));
+  for (const [c, word] of SWITCHES) row.append(symbol(c, word, () => net?.grant({ t: "grant", who, can: has(c) ? now().filter((x) => x !== c) : [...now(), c] }), has(c)));
+  row.append(symbol("listen", "Listen only", () => net?.grant({ t: "grant", who, can: [] }), !now().length));
   return row;
 }
 /** H, or the button on the room's page: raise your hand to play. */
@@ -1048,6 +1068,19 @@ function mutePerson(peer: number, on?: boolean) { letGo(mutePeer(mutes, jam, pee
 function muteAll(on?: boolean) { letGo(muteRoom(mutes, jam, on)); people(); }
 /** The leader mutes this person for everyone (the World checks it's the leader). */
 function muteForAll(peer: number, on: boolean) { const who = peerIds[peer]; if (who) net?.grant({ t: "mute", who, on }); }
+/** Everyone else in the room for the social panel: their grants as symbols (switches for the leader), and a raised hand. */
+function roster() {
+  const lead = iLead();
+  return [...jam.others].map(([peer, o]) => {
+    const who = peerIds[peer], m = marksOf(who), name = o.name || "Someone";
+    const li = document.createElement("li"), n = document.createElement("span");
+    n.textContent = [name, ...words(m)].join(", ");
+    li.append(n);
+    if (lead && who && m.hand) li.append(answers(who, m.hand, name));
+    if (lead && who && !leaders(rights.grants!).includes(who)) li.append(switches(who, name));
+    return li;
+  });
+}
 /** The people list on the room's page: each one with your mute, and the leader's mute for everyone. */
 function people() {
   const list = $("people"), lead = iLead();
@@ -1071,17 +1104,13 @@ function people() {
       all.type = "button"; all.className = "ghost"; all.textContent = was ? "Unmute for everyone" : "Mute for everyone";
       all.addEventListener("click", () => muteForAll(peer, !was));
       li.append(all);
-      if (m.hand && who) for (const yes of [true, false]) {
-        const a = document.createElement("button");
-        a.type = "button"; a.className = "ghost"; a.textContent = yes ? `Yes, ${m.hand}` : "No";
-        a.addEventListener("click", () => net?.grant({ t: "answer", who, yes }));
-        li.append(a);
-      }
+      if (m.hand && who) li.append(answers(who, m.hand, o.name || "Someone"));
       if (who && rights.grants && !leaders(rights.grants).includes(who)) li.append(switches(who, o.name || "Someone"));
     }
     list.append(li);
   }
   $("people-none").hidden = jam.others.size > 0;
+  social?.redraw();
   hereLine();
   const me = marksOf(rights.me ?? undefined);
   $("me-may").textContent = !lastGrants ? "" : me.lead ? "You lead" : me.listen ? (me.hand === "play" ? "Hand up" : me.as) : "You play";
@@ -1210,7 +1239,13 @@ function seatState(): SeatState {
   const sat = !!keysSpot && jam.me.seat === keysSpot.id, kind = sat ? voiceKind(project.tracks[trackFor(keysSpot, project)]?.params) : null;
   return { keys: sat ? (kind === "tine-ep" || kind === "fm-slab" ? "piano" : "synth") : null, input: myGuitar === null ? null : myInput, refused, board: myBoard, design: atDesign() };
 }
-const seatBar = mountSeatBar(document.body, seatState, { keys: switchKeys, plug: (input) => void guitar(input), board: setBoard });
+let studioDesigns: Design[] = [];
+const shelves = designList({
+  studio: () => (here ? studioDesigns : null),
+  send: (m) => net?.design(m),
+  mine: myDesigns(location.origin, token, localStorage),
+});
+const seatBar = mountSeatBar(document.body, seatState, { keys: switchKeys, plug: (input) => void guitar(input), board: setBoard, designs: shelves });
 /** `: let go of the mouse for the symbols, and back again. */
 function freeMouse() {
   if (viewHeld) return lock();
@@ -1443,6 +1478,7 @@ if (here) net = connect({
     deskSync();
   },
   onLanterns: (m) => lit.heard(m),
+  onDesign(m) { studioDesigns = heardDesigns(studioDesigns, m); shelves.draw(); },
   onRtc: (m) => void (m.line === "pa-out" || m.line === "pa-in" ? pa?.signal(m) : guitars?.signal(m)),
   onClock(m) { const r = band.onClock(m); if (r) net?.clock(r); },
   onSnapshot(p) {
@@ -1454,6 +1490,8 @@ if (here) net = connect({
   onLive,
   onGone,
   onStatus(s) {
+    // a new socket: the studio's designs come again if it has any
+    if (s.state === "connecting" && studioDesigns.length) { studioDesigns = []; shelves.draw(); }
     // someone new came in: say who you are again, so they see you before you next move
     if (s.state === "online" && s.peers > status.peers) wear();
     // online again: ask for the sesh's gear, and which hand at the wall is yours
@@ -1903,7 +1941,7 @@ $("share").addEventListener("click", () => {
 // the one social panel on the HUD (social.ts), and its symbol and the stage's in the palette
 const social = here ? mountSocial({
   app: APP, hub: friendHub, view: () => hubView, refresh: () => refreshHub(true), link: shareLink, signedIn, canSignIn: () => eq.canSignIn(),
-  signIn: () => $("sign-in").click(), invite: inviteFriend, asked, send: (text) => net?.chat({ t: "say", text }), online: () => status.state === "online",
+  signIn: () => $("sign-in").click(), invite: inviteFriend, asked, roster, hands: () => (iLead() ? handsUp(lastGrants).length : 0), maySpeak: () => may(player).speak, send: (text) => net?.chat({ t: "say", text }), online: () => status.state === "online",
   opened: () => { releaseAll(); keys.clear(); document.exitPointerLock?.(); },
 }) : null;
 addCommands([
