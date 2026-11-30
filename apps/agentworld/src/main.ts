@@ -94,6 +94,9 @@ addCommands([
   { name: "page_robot", title: "My robot", group: "Galaxy", agent: false, answers: false,
     description: "Build your robot, the body you walk the galaxy in: its paint, head, eyes, top and feet.",
     execute: () => galaxyLock.why ?? void galaxy.robot() },
+  { name: "page_passport", title: "My passport", group: "Galaxy", agent: false, answers: false,
+    description: "The worlds you have visited in the galaxy, signed in: N of M, and a button that clears them.",
+    execute: () => galaxyLock.why ?? void galaxy.passport() },
   { name: "page_galaxy_back", title: "Back to my world", group: "Galaxy", agent: false,
     description: "Leave the galaxy and go back to your world and its console.", execute: () => { void galaxy.leave(); } },
 ]);
