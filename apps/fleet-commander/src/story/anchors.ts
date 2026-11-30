@@ -6,6 +6,7 @@
 import type { Place, SceneStage } from "@rustybuns/util/lab/shotlist";
 import { smoothstep } from "@rustybuns/util";
 import ASSETS from "./assets.json";
+import { faults, wardrobe } from "./wardrobe.ts";
 
 const at = (x: number, y: number, z: number) => ({ x, y, z });
 /** From `a` to `b` over `seconds` of the world, once `cue` fires. */
@@ -69,4 +70,5 @@ export const STORY: SceneStage = {
   resolve: (name) => (Object.hasOwn(ANCHORS, name) ? ANCHORS[name] : undefined),
   assets: Object.keys(ASSETS),
   cues: CUES,
+  faults: () => faults(wardrobe),
 };
