@@ -3,7 +3,8 @@
 // doctrines from its temper and what you are doing: rake its world and a zealot throws hulls in the way, a
 // pragmatist turns every gun on your flagship. Foresight shows you its next call before it makes it.
 import { CRAFT, HULL, alive, flagship, nearestShip, say, sees, ship, type Doctrine, type Ship, type Wing, type World } from "./world.ts";
-import { courier, runPlay, wingsOf, type PlayId } from "./plays.ts";
+import { courier, holding, runPlay, wingsOf, zones, type PlayId } from "./plays.ts";
+import { captainDefense } from "./shape.ts";
 
 const THINK = 3;
 /** How far from its hiding place an ambusher will chase what it sees. */
@@ -41,14 +42,31 @@ export function captain(w: World, s: Ship) {
       s.order = { k: "engage", target: focus.id, broadside: s.doctrine === "press" };
     }
   }
+  // A Compact captain's shape is its temper's, and it drops the line deep the moment its ship is hurt.
+  if (s.side === "rim") {
+    const d = captainDefense(w.rimTemper, s), moved = !!s.defense && s.defense.line !== d.line;
+    s.defense = d;
+    if (moved) { const held = holding(w, s); if (held.length) zones(w, held, s); }
+  }
   // The wings, once every THINK seconds per ship (staggered by id so captains don't all think on one tick).
   if (Math.floor((w.t + s.id * 0.7) / THINK) === Math.floor((w.t + s.id * 0.7 - 0.1) / THINK)) return;
   // A cornered carrier's rammers have their own mind.
   const ws = wingsOf(w, s.id).filter((g) => !g.dive && (alive(g).length || !g.craft.length));
   if (!ws.length) return;
+  const bombersOut = ws.some((g) => g.role === "bomber" && g.state === "out" && g.order.k === "attack");
+  // A Compact captain plays its shape when its fighters have no strike to fly with: steady with its bombers already
+  // away (on their way in or striking), or with none and wings enough to make bands (a lone wing rides out), or
+  // shielding with no station to screen. The fighters hold their bands, and its press triggers send them out.
+  const station = w.ships.some((o) => !o.dead && o.side === "rim" && o.kind === "station");
+  const strike = ws.some((g) => g.role === "bomber"), bands = ws.filter((g) => g.role !== "bomber").length >= 2;
+  if (s.side === "rim" && ((s.doctrine === "steady" && (bombersOut || (!strike && bands))) || (s.doctrine === "shield" && !station))) {
+    const fighters = ws.filter((g) => g.role !== "bomber" && !(g.order.k === "man" && g.order.back));
+    if (fighters.some((g) => g.order.k !== "zone")) runPlay(w, "zone", fighters);
+    if (s.doctrine === "shield") runPlay(w, "recall", ws.filter((g) => g.role === "bomber" && g.state === "out"));
+    return;
+  }
   const busy = ws.some((g) => g.waypoint || g.later);
   if (busy) return;
-  const bombersOut = ws.some((g) => g.role === "bomber" && g.state === "out" && g.order.k === "attack");
   const play: PlayId | null =
     s.doctrine === "shield" ? "screen"
     : s.doctrine === "press" ? (bombersOut ? null : w.t % 30 < 15 ? "pincer" : "torpedo-run")

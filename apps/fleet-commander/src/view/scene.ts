@@ -26,7 +26,7 @@ export interface Overlay {
   lines: { x1: number; z1: number; x2: number; z2: number; color: number }[];
   rings: { x: number; z: number; r: number; color: number }[];
   /** Soft ovals on the table with no edge (a zone's field): half-lengths `along` and `across` the heading `axis`. */
-  glows: { x: number; z: number; along: number; across: number; axis: number }[];
+  glows: { x: number; z: number; along: number; across: number; axis: number; side: Side }[];
   /** In the theater: the Compact ships, wings and mines your side sees. The rest are not drawn. */
   sees?: Set<number>;
 }
@@ -54,7 +54,10 @@ export class Bridge {
   private overlayMesh: THREE.LineSegments;
   private glowMeshes: THREE.Mesh[] = [];
   private glowGeo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
-  private glowMat = new THREE.MeshBasicMaterial({ map: dotTexture(), color: 0x2f8fd0, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending });
+  private glowMat: Record<Side, THREE.MeshBasicMaterial> = {
+    navy: new THREE.MeshBasicMaterial({ map: dotTexture(), color: 0x2f8fd0, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }),
+    rim: new THREE.MeshBasicMaterial({ map: dotTexture(), color: 0xd06a2a, transparent: true, opacity: 0.14, depthWrite: false, blending: THREE.AdditiveBlending }),
+  };
   private seenFx = 0;
   private holoMats = new Map<string, THREE.Material>();
   private clock = 0;
@@ -363,11 +366,11 @@ export class Bridge {
   }
 
   private drawGlows(glows: Overlay["glows"]) {
-    while (this.glowMeshes.length < glows.length) { const m = new THREE.Mesh(this.glowGeo, this.glowMat); this.glowMeshes.push(m); this.scene.add(m); }
+    while (this.glowMeshes.length < glows.length) { const m = new THREE.Mesh(this.glowGeo, this.glowMat.navy); this.glowMeshes.push(m); this.scene.add(m); }
     this.glowMeshes.forEach((m, i) => {
       const g = glows[i];
       m.visible = !!g;
-      if (g) { m.position.set(g.x, 1, g.z); m.rotation.y = -g.axis; m.scale.set(g.along, 1, g.across); }
+      if (g) { m.material = this.glowMat[g.side]; m.position.set(g.x, 1, g.z); m.rotation.y = -g.axis; m.scale.set(g.along, 1, g.across); }
     });
   }
 
