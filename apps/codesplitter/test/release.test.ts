@@ -28,6 +28,13 @@ describe("checkPlan", () => {
     expect(checkPlan(plan("Plan: 1 to adopted", "[DB] adopted"), plain).stop).toContain("[DB] adopted");
   });
 
+  test("the charts bucket may be made; another bucket, or taking one over, may not", () => {
+    const first = plan("Plan: 1 to create, 3 to update", "[Build] update", "[CHARTS] create", "[DB] update", "[Worker] update", "[Worker/CHARTS] create", "[Worker/EQOSYS_ISSUER] create");
+    expect(checkPlan(first, plain).stop).toBeNull();
+    for (const row of ["[LEVEL_CHUNKS] create", "[CHARTS] adopted"])
+      expect(checkPlan(plan("Plan: 1 to create", row), plain).stop).toContain(row);
+  });
+
   test("deletes, replaces, orphans, unbinds and drops stop it", () => {
     for (const row of ["[FILES] delete", "[Worker] replace", "[JOBS] orphaned", "[Worker/CI_RUNNER] unbind", "[Migrate] drop [action]"])
       expect(checkPlan(plan("Plan: 1 to update", row), plain).stop).toContain(row);
