@@ -7,7 +7,8 @@
 
 import { betterAuth } from "better-auth";
 import { genericOAuth } from "better-auth/plugins";
-import { check, obj, opt, str, bool } from "@rustybuns/util/guard";
+import { check, obj } from "@rustybuns/util/guard";
+import { eqosysAt, eqosysSignIn } from "@rustybuns/util/token";
 import { b64url, error, esc, json, NAME, named, need, sha256, type Env } from "./env.ts";
 import type { Ctx } from "./orgs.ts";
 
@@ -39,38 +40,18 @@ async function mail(env: Env, to: string, subject: string, line: string, link: s
   catch (e) { console.error("qCRM: account email failed", String((e as Error)?.message ?? e)); }
 }
 
-/** What eqosys's /oauth/userinfo answers (apps/eqosys/src/oauth.ts): who, and whether eqosys has seen them prove the email. */
-export const EqosysUser = obj({ sub: str(200), email: str(320), email_verified: opt(bool()), name: opt(str(200, { min: 0 })) });
+/** Where the live eqosys is: the EQOSYS binding stands in for it alone. */
+const EQOSYS_LIVE = "https://eqosys.qntbr.com";
 
 /**
- * "Sign in with eqosys": eqosys is an OpenID provider and qCRM a public client (id "qcrm" in eqosys's APPS, PKCE, no
- * secret). The endpoints are written out rather than discovered, since an auth is made per request and discovery
- * would fetch on every one. Who it is comes from userinfo, which says live whether the email is verified: a verified
- * one links to a verified qCRM account with that email (Better Auth's own linking), and a new one gets a fresh account.
- * An unverified qCRM account is never taken over that way: its owner signs in with the password and connects eqosys
- * from Settings (/api/auth/link-social), which proves both halves.
+ * "Sign in with eqosys" (`eqosysSignIn`, id "qcrm" in eqosys's APPS), over the EQOSYS binding when eqosys is deployed
+ * beside qCRM. A verified email links to a verified qCRM account with that email (Better Auth's own linking), and a
+ * new one gets a fresh account. An unverified qCRM account is never taken over that way: its owner signs in with the
+ * password and connects eqosys from Settings (/api/auth/link-social), which proves both halves.
  */
-const eqosysProvider = (url: string) => {
-  const base = url.replace(/\/+$/, "");
-  return genericOAuth({
-    config: [{
-      providerId: "eqosys",
-      clientId: "qcrm",
-      tokenEndpointAuth: { method: "none" },
-      authorizationUrl: `${base}/oauth/authorize`,
-      tokenUrl: `${base}/oauth/token`,
-      userInfoUrl: `${base}/oauth/userinfo`,
-      scopes: ["openid", "email", "profile"],
-      pkce: true,
-      getUserInfo: async (tokens) => {
-        const r = await fetch(`${base}/oauth/userinfo`, { headers: { authorization: `Bearer ${tokens.accessToken}` } });
-        if (!r.ok) return null;
-        const u = check(EqosysUser, await r.json().catch(() => null));
-        return u && { id: u.sub, email: u.email, emailVerified: u.email_verified === true, name: u.name || u.email.split("@")[0]! };
-      },
-    }],
-  });
-};
+const eqosysProvider = (env: Env) => genericOAuth({
+  config: [{ providerId: "eqosys", clientId: "qcrm", ...eqosysSignIn(eqosysAt(env, EQOSYS_LIVE), "qcrm") }],
+});
 
 const make = (env: Env, origin: string) => betterAuth({
   database: env.DB,
@@ -103,7 +84,7 @@ const make = (env: Env, origin: string) => betterAuth({
     ...(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET ? { github: { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET } } : {}),
     ...(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } } : {}),
   },
-  plugins: env.EQOSYS_URL ? [eqosysProvider(env.EQOSYS_URL)] : [],
+  plugins: env.EQOSYS_URL ? [eqosysProvider(env)] : [],
 });
 // One instance per request, never per isolate: Better Auth's D1 queries share one connection
 // mutex, and a request cancelled while holding it would hang every later sign-in in the isolate.

@@ -188,6 +188,8 @@ export default defineConfig({
     GOOGLE_CLIENT_SECRET: op("google-oauth/client-secret"),
     // "Continue with eqosys" (src/identity.ts). A public PKCE client, so no secret; empty turns the button off.
     EQOSYS_ISSUER: { type: "var", value: "https://eqosys.qntbr.com" },
+    // eqosys over a service binding when it is deployed beside this app, else over the internet.
+    EQOSYS: { type: "service", app: "eqosys", optional: true },
     // Handles allowed to excavate levels once accounts are on. "quinn" is short,
     // so nobody can pick it; it goes to whoever signs in with ADMIN_EMAIL, verified.
     ADMINS: { type: "var", value: "quinn" },

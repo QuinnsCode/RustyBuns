@@ -28,3 +28,10 @@ test("a product with no size is named, and a wrong store key is a bad gateway, n
   // A body that isn't a cart object is a 400, whatever JSON it is.
   for (const body of [null, 5, "cart", [1], {}]) expect((await pack(body)).status).toBe(400);
 });
+
+test("a store bound to GeoBoxQ's Worker asks it there, not over GEOBOXQ_URL", async () => {
+  const { fetch: _, ...rest } = env;
+  const GEOBOXQ = { fetch: (url: string, init?: RequestInit) => upstream(url, init) };
+  const res = await pack({ items: [{ variant_id: 11, title: "Soap" }] }, { ...rest, GEOBOXQ_URL: "https://unreachable.invalid", GEOBOXQ } as never);
+  expect(await res.json()).toMatchObject({ fits: true, box: { id: "gid://shopify/Box/1" } });
+});

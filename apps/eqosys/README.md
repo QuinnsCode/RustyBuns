@@ -121,7 +121,9 @@ tell the owner what it cost against the alternative. See [WEBMCP.md](../../WEBMC
    (`apps/park-hide-seek/src/ui/eqosys.ts` is the page's side, `src/edge/worker.ts` the Worker's, through `whoIs` from `@rustybuns/util/token`).
    A Worker on the same Cloudflare account asks over a [service binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/)
    instead of the public internet: bind `EQOSYS: { type: "service", app: "eqosys", optional: true }` and pass
-   `eqosysAt(env, EQOSYS)` (`{ eqosys, get }`) to `whoIs`, `startTicket` or `checkerFor`.
+   `eqosysAt(env, EQOSYS)` (`{ eqosys, get }`) to `whoIs`, `startTicket` or `checkerFor`. A site with its own Better Auth accounts
+   spreads `eqosysSignIn(eqosysAt(env, EQOSYS), "<client>")` into its `genericOAuth` config (qCRM and codeSplitter do): the endpoints written
+   out, and the code trade and userinfo over the binding.
    Staying signed in: send `keep: true` to `/api/exchange` and the answer also has `refresh`, a month-long one-use token that
    `POST /oauth/token { grant_type: "refresh_token", client_id, refresh_token }` trades for the next token and the next refresh
    (signing out on the eqosys page ends it). Add `prompt=none` to `/login` to check without a page: a code for someone signed in
