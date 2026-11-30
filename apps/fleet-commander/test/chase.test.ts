@@ -38,7 +38,7 @@ test("slow on the picket: the plain commander lets her jump, sharp micro still c
 
 test("what one phase leaves behind is what the next one fights", () => {
   const c = newChase(1);
-  const base: PhaseReport = { seconds: 150, waves: 1, cleared: false, inWindow: false, fleet: c.fleet, fallback: ["corvette"], quarry: { hull: 1, drive: 1, engine: 1 }, caught: false, lost: false };
+  const base: PhaseReport = { seconds: 150, waves: 1, cleared: false, inWindow: false, fleet: c.fleet, fallback: ["corvette"], quarry: { hull: 1, drive: 1, engine: 1 }, caught: false, lost: false, prizes: [], taken: [] };
   finishPhase(c, base);
   const line = phaseWorld(c);
   expect([c.warned, line.ships.some((s) => s.kind === "station"), line.ships.filter((s) => s.kind === "corvette").length]).toEqual([true, true, 2]);

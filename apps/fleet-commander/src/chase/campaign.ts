@@ -23,6 +23,10 @@ export type Result = "caught" | "crippled" | "escaped";
 
 /** The Compact carrier's hull, drive and engines as shares of full: what a crippled one carries to the next system. */
 export interface Quarry { hull: number; drive: number; engine: number }
+/** A Compact hull your marines took: it sails with you from the next system on, at `hull` (a share of full). */
+export interface Prize { kind: ShipKind; name: string; hull: number }
+/** A prize joins at this share of her hull, her hangar empty. */
+export const PRIZE_HULL = 0.3;
 const WHOLE: Quarry = { hull: 1, drive: 1, engine: 1 };
 
 export interface Chase {
@@ -32,6 +36,8 @@ export interface Chase {
   /** Reinforcement waves this system has already sent (or that you made them skip). */
   waves: number;
   fleet: Fleet; quarry: Quarry;
+  /** Prizes sailing with you, and those taken in this system (they join at the next). */
+  prizes: Prize[]; taken: Prize[];
   /** How strong the Compact has rallied. No ceiling: it adds hulls, mines and shields to every system still ahead. */
   rally: number;
   /** Their scouts got away from the picket: the jump bar at the anchorage starts early. */
@@ -57,7 +63,7 @@ export interface Chase {
 
 export function newChase(seed: number): Chase {
   return {
-    seed, system: 0, phase: 0, clock: 0, waves: 0, fleet: structuredClone(FULL_FLEET), quarry: { ...WHOLE }, rally: 0,
+    seed, system: 0, phase: 0, clock: 0, waves: 0, fleet: structuredClone(FULL_FLEET), quarry: { ...WHOLE }, prizes: [], taken: [], rally: 0,
     warned: false, unready: false, fallback: [], bonus: 0, between: false, last: null, record: [], slips: [], ending: null, outcome: null, log: ["The Compact is running for the Core."],
   };
 }
@@ -75,6 +81,8 @@ export interface PhaseReport {
   caught: boolean;
   /** Your flagship is gone. */
   lost: boolean;
+  /** Your prizes still afloat, and the hulls your marines took in this phase. */
+  prizes: Prize[]; taken: Prize[];
   /** The Director's phase only: what you chose, and whether you kept the star-side zone if you covered. */
   pass?: { choice: Pass; kept: boolean };
 }
@@ -93,7 +101,9 @@ export function finishPhase(c: Chase, r: PhaseReport) {
   if (c.outcome) return;
   const here = CHAIN[c.system], phase = phasesAt(c.system)[c.phase];
   c.clock += r.seconds; c.waves += r.waves; c.fleet = r.fleet; c.fallback = r.fallback; c.bonus = 0;
+  c.prizes = r.prizes; c.taken.push(...r.taken);
   const note = (s: string) => c.log.unshift(`${here}: ${s}`);
+  for (const p of r.taken) note(`boarded the ${p.name}. She joins you in the next system.`);
   if (r.lost) { c.outcome = "lost"; note("the flagship is gone."); return; }
   const slip = (s: string) => c.slips.push(`${here}: ${s}`);
   if (phase === "director") {
@@ -173,6 +183,8 @@ export function jump(c: Chase, t: number) {
   const q = c.quarry;
   c.quarry = { hull: Math.min(1, q.hull + REPAIR.hull * wait), drive: Math.min(1, q.drive + REPAIR.drive * wait), engine: Math.min(1, q.engine + REPAIR.engine * wait) };
   c.rally += RALLY * wait;
+  c.prizes.push(...c.taken.map((p) => ({ ...p, hull: PRIZE_HULL })));
+  c.taken = [];
   c.system = next(c);
   c.phase = 0; c.clock = 0; c.waves = 0; c.warned = false; c.unready = false; c.fallback = []; c.bonus = 0; c.between = false;
   // The Core has no picket to warn it: its line goes up in a hurry, as one is caught unready, and the fleet comes in

@@ -30,7 +30,7 @@ export function slowPicket(c: Chase) {
   if (c.system === CORE) { Object.assign(c, { unready: false, bonus: 0, warned: true, fallback: ["corvette", "corvette", "corvette"] }); return; }
   const seconds = PHASE.picket.limit;
   const waves = [0, 1, 2, 3].filter((i) => waveAt(i) <= seconds).length;
-  finishPhase(c, { seconds, waves, cleared: false, inWindow: false, fleet: c.fleet, fallback: ["corvette", "corvette", "corvette"], quarry: { hull: 1, drive: 1, engine: 1 }, caught: false, lost: false });
+  finishPhase(c, { seconds, waves, cleared: false, inWindow: false, fleet: c.fleet, fallback: ["corvette", "corvette", "corvette"], quarry: { hull: 1, drive: 1, engine: 1 }, caught: false, lost: false, prizes: c.prizes, taken: [] });
 }
 
 /** Fight one system's three phases with a plan; true if the carrier was caught there. */

@@ -2,14 +2,14 @@
 // orders: pick wings or ships, mark a Compact ship, call a play, set stance and formation, order the flagship to
 // broadside or rake. `window.fleetCommander` is the harness (scripts/probe.ts HANDLES): state() says what is on the
 // table, and its moves play the game without a mouse.
-import { ArrowDownToLine, ArrowUpToLine, Star, Check, Crosshair, Eye, Sparkles, Megaphone, PenLine, LogOut, Layers, Shield, Swords, Scale, Triangle, Rows3, Shuffle, Flame, Magnet, Anchor, Target, Split, Hammer, Rocket, Undo2, Radar, Ghost, CircleDashed, Footprints, Flag, Telescope, RadioTower, Thermometer, NotebookPen, ArrowLeft, CircleHelp, Hourglass, House, ListOrdered, Map as MapIcon, MoveRight, Orbit, Navigation, Pause, PlaneLanding, PlaneTakeoff, Radio, Route, Ship as ShipGlyph, ShieldHalf, ShieldOff, Timer, Warehouse, type IconNode } from "lucide";
+import { ArrowDownToLine, ArrowUpToLine, Star, Check, Crosshair, Eye, Sparkles, Megaphone, PenLine, LogOut, Layers, Shield, Swords, Scale, Triangle, Rows3, Shuffle, Flame, Magnet, Anchor, Target, Split, Hammer, Rocket, Undo2, Radar, Ghost, CircleDashed, Footprints, Flag, Telescope, RadioTower, Thermometer, NotebookPen, ArrowLeft, CircleHelp, Hourglass, House, ListOrdered, Map as MapIcon, MoveRight, Orbit, Navigation, Pause, PlaneLanding, PlaneTakeoff, Radio, Route, Ship as ShipGlyph, ShieldHalf, ShieldOff, Timer, Warehouse, HandGrab, type IconNode } from "lucide";
 import { addCommands, howToPlay } from "@rustybuns/util/commands";
 import { field } from "@rustybuns/util/guard";
 import { mountPalette } from "@rustybuns/util/palette";
 import { esc } from "@rustybuns/util";
 import { accountChip, finishSignIn } from "./eqosys.ts";
 import { CRAFT_NAME, POWER_NAME, RIVAL_CAPTAIN, SHIP_NAME, type Role } from "./names.ts";
-import { COMMS_LAG, DT, FOCUS, HULL, alive, flagship, ship, step, usePower, wing, boardable, zoneCentre, zoneGlow, type Formation, type Power, type Ship, type Stance, type Wing, type WingOrder, type World } from "./sim/world.ts";
+import { BOARD, COMMS_LAG, DT, FOCUS, HULL, alive, board, flagship, ship, step, usePower, wing, boardable, zoneCentre, zoneGlow, type Formation, type Power, type Ship, type Stance, type Wing, type WingOrder, type World } from "./sim/world.ts";
 import { PLAYS, landsAt, playById, send, wingsOf, type PlayId } from "./sim/plays.ts";
 import { autoCommander, brains } from "./sim/ai.ts";
 import { armada, quick } from "./sim/scenarios.ts";
@@ -184,6 +184,8 @@ function endBattle(w: World) {
     [Timer, clock(w.t), "Time", ""],
     [Rocket, `${w.stats.navyCraftLost} / ${w.stats.rimCraftLost}`, "Fighters lost", "Ours / theirs"],
     [ShipGlyph, `${lost.navy} / ${lost.rim}`, "Ships lost", "Ours / theirs"],
+    // Taken alive or broken: the debrief says which.
+    ...(w.taken.length ? [[HandGrab, String(w.taken.length), "Boarded", w.taken.map((id) => w.ships.find((s) => s.id === id)!.name).join(", ")] as [IconNode, string, string, string]] : []),
     [Swords, sum(d), "Our damage", `Guns ${k(d.guns)}, torpedoes ${k(d.torps)}, fighters ${k(d.craft)}, on the land ${k(d.rake)}`],
     [ShieldHalf, sum(r), "Their damage", `Guns ${k(r.guns)}, torpedoes ${k(r.torps)}, fighters ${k(r.craft)}, mines ${k(r.mines)}`],
     [Crosshair, `${w.stats.torpsHit} / ${w.stats.torpsShot}`, "Torpedoes", "Hit / shot down"],
@@ -332,10 +334,13 @@ function setStance(st: Stance) {
 }
 function setFormation(f: Formation) { const w = ui.w; if (w) for (const g of selWings(w)) g.formation = f; }
 
-function flagshipOrder(k: "broadside" | "rake" | "hold") {
+function flagshipOrder(k: "broadside" | "rake" | "hold" | "board") {
   const w = ui.w; if (!w) return;
   const fl = flagship(w); if (!fl) return;
-  if (k === "broadside") {
+  if (k === "board") {
+    const why = board(w, ui.target);
+    flash(why || `Shuttles away for the ${ship(w, ui.target)?.name ?? ""}.`);
+  } else if (k === "broadside") {
     const t = ship(w, ui.target);
     if (!t) return flash("Broadside: mark a Compact ship first.");
     fl.order = { k: "engage", target: t.id, broadside: true };
@@ -536,6 +541,7 @@ document.addEventListener("keydown", (e) => {
     case "c": setFormation("loose"); break;
     case "b": flagshipOrder("broadside"); break;
     case "v": flagshipOrder("rake"); break;
+    case "o": flagshipOrder("board"); break;
     case "g": { const w = ui.w; const fr = w?.ships.find((s) => s.side === "navy" && s.kind === "frigate" && !s.dead); if (fr) { ui.sel.clear(); ui.sel.add(fr.id); if (e.shiftKey) laneOrder(); } break; }
     case "f": { const w = ui.w; if (w) { ui.sel.clear(); ui.sel.add(w.flagship); ui.ride = { dx: innerHeight > innerWidth ? 350 : 700, dz: 100, on: true }; } break; }
     case " ": e.preventDefault(); power("foresight"); break;
@@ -586,6 +592,7 @@ function buildPlays() {
   const shipOrders = [
     control({ glyph: Anchor, name: "Broadside", more: "The flagship turns its guns on the marked ship.", key: "B", attrs: `data-ship="broadside"`, cls: "ord" }),
     control({ glyph: Flame, name: "Rake", more: "The flagship rakes the world's base from low orbit. Guns on the land are not on ships.", key: "V", attrs: `data-ship="rake"`, cls: "ord" }),
+    control({ glyph: HandGrab, name: "Board", more: `Shuttles at the marked ship, once she's dead in the water. Clear her fighters first: the marines need ${BOARD.clock} s aboard. Taken, she sails with you.`, key: "O", attrs: `data-ship="board"`, cls: "ord" }).replace("</button>", `<small class="num" data-shuttles></small></button>`),
     control({ glyph: Magnet, name: "Hold the lane", more: "The Anchor interdictor sits on the hyperspace lane. Reinforcements are dragged out on top of it, shields down.", key: "⇧G", attrs: `data-ship="lane"`, cls: "ord" }),
   ];
   const pen = control({ glyph: PenLine, name: "Draw a play", more: "Drag a route for the picked wings (or right-drag) and end it on a ship to attack. Shift adds an arm that strikes with the last.", key: "P", attrs: `id="pen"`, cls: ui.pen ? "ord on" : "ord" });
@@ -616,7 +623,7 @@ document.addEventListener("click", (e) => {
   if (b.dataset.form) setFormation(b.dataset.form as Formation);
   if (b.dataset.line) callLine(b.dataset.line === "up" ? 1 : -1);
   if (b.dataset.ship === "lane") laneOrder();
-  else if (b.dataset.ship) flagshipOrder(b.dataset.ship as "broadside" | "rake");
+  else if (b.dataset.ship) flagshipOrder(b.dataset.ship as "broadside" | "rake" | "board");
   if (b.id === "pen") togglePen();
   if (b.dataset.act === "ping") doPing();
   if (b.dataset.buy) buy(b.dataset.buy as Buy);
@@ -681,6 +688,13 @@ function drawHud(w: World) {
   $("voice").classList.toggle("live", w.t < w.voiceUntil);
   $("foresight").classList.toggle("live", w.t < w.foresightUntil);
   $("trance").classList.toggle("live", w.t < w.tranceUntil);
+  const bb = document.querySelector<HTMLButtonElement>('#orders [data-ship="board"]'), mk = ship(w, ui.target);
+  if (bb) {
+    bb.hidden = fl.kind !== "destroyer";
+    bb.disabled = !w.shuttles || !mk || mk.side === "navy" || !boardable(mk);
+    const n = bb.querySelector("[data-shuttles]");
+    if (n && n.textContent !== String(w.shuttles)) n.textContent = String(w.shuttles);
+  }
   const list = rosterList(w);
   let html = shipCard(w, fl, "F");
   const fr = w.ships.find((s) => s.side === "navy" && s.kind === "frigate");
@@ -921,6 +935,8 @@ const harness = {
   stance: (s: Stance) => setStance(s),
   formation: (f: Formation) => setFormation(f),
   flagship: (o: "broadside" | "rake" | "hold") => flagshipOrder(o),
+  /** Send the boarding shuttles at a ship dead in the water (O). Answers why not, or "". */
+  board: (id: number) => { const w = ui.w; return w ? board(w, id) : "no battle"; },
   lane: () => laneOrder(),
   /** Order the selection at a sim point (what a right-click does). */
   orderAt: (x: number, z: number) => orderAt(x, z),
