@@ -106,7 +106,7 @@ import { playWalkSet } from "./walk-set.ts";
 import { stageModel } from "./stage-model.ts";
 import { NightAir } from "./night-air.ts";
 import { turnWheels } from "@rustybuns/models/monosynth";
-import { Dancers } from "./dancers.ts";
+import { crowdFront, Dancers } from "./dancers.ts";
 import { RoomTubes } from "../dj/room-tube.ts";
 import { capture, guitarSettings, inputAt, inputTrack, lagWords, type Input, type Lag, boardSettings } from "../guitar.ts";
 import { mountLane } from "./lane.tsx";
@@ -513,8 +513,8 @@ const drawnLook = (id: number | "me") => drawn.get(id)?.avatar ?? null;
 /** Whoever is playing, for everyone else to look at (null: nobody is). */
 let watched: THREE.Vector3 | null = null;
 // step dust off the floor: thick on an open-air room's sand, a faint scuff indoors
-// out of doors, a crowd on the dance floor facing the stacks, dancing to the groove (dancers.ts)
-const dancers = here && def.outdoor ? new Dancers(def, gfx.crowd) : null; // fewer on a phone (the low preset)
+// a crowd on the dance floor facing the stacks, the stage or the PA, dancing to the groove (dancers.ts): out of doors, and indoors in a room with a stage or a PA
+const dancers = here && crowdFront(def) ? new Dancers(def, gfx.crowd) : null; // fewer on a phone (the low preset)
 if (dancers) scene.add(dancers.group);
 const dust = new Dust(scene, def.outdoor ? 1.6 : 0.6, `#${new THREE.Color(def.colors.floor).lerp(new THREE.Color("#d8cbb4"), 0.6).getHexString()}`);
 const palm = new THREE.Vector3();
