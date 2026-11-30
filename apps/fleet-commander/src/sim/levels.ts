@@ -4,7 +4,8 @@
 // before a level starts. DESIGN.md "Levels" has the list and why each is there.
 import type { Role, ShipKind } from "../names.ts";
 import { brains } from "./ai.ts";
-import { runPlay, runRoute, wingsOf, type PlayId } from "./plays.ts";
+import { moveLine, runPlay, runRoute, wingsOf, type PlayId } from "./plays.ts";
+import { Defense, defenseOf } from "./shape.ts";
 import { newField, sensors, theaterBrains } from "./theater.ts";
 import { addShip, addWing, alive, emptyWorld, flagship, nextCall, say, spool, type Brain, type Ship, type World } from "./world.ts";
 
@@ -190,6 +191,67 @@ export const LEVELS: Level[] = [
       return w;
     },
     plan: (w) => { if (Math.round(w.t * 10) % 30 === 0 && rimAir(w)) runPlay(w, "man", myWings(w)); },
+  },
+  {
+    id: "drive-first", name: "Drive First", stars: 3,
+    teaches: "The drive sits at the stern. Her shields outlast the bar from ahead: hammer and anvil (E) puts the Mauls in astern, then break her.",
+    build: (seed) => {
+      const w = level(seed, 300, "loss", "The cruiser spools its drive and jumps clear.");
+      navy(w, ["bomber", "bomber", "escort"]);
+      const c = rim(w, "cruiser", "Stonebreak", 900, 0, { auto: false, wings: ["escort"] });
+      // Shields deep enough that nothing from ahead breaks them before the bar fills.
+      c.shield = c.shieldMax = 4000;
+      quarry(c, 75, 0);
+      say(w, "navy", "Tactical", "A cruiser, shields to us, spooling. Its drive sits at the stern.");
+      return w;
+    },
+    plan: (w) => strike(w, "hammer-anvil", rimShips(w)[0]),
+  },
+  {
+    id: "cornered-cat", name: "Cornered Cat", stars: 3,
+    teaches: "Kill a carrier's engines and she throws her whole deck at you. When Tactical warns, call Zone (U) and hold until she breaks.",
+    build: (seed) => {
+      const w = level(seed, 300, "loss", "The carrier spools its drive and slips away.");
+      weaken(navy(w, ["bomber", "bomber", "interceptor", "interceptor"]), 0.15, 0.2);
+      const c = rim(w, "carrier", "Last Harvest", 900, 0, { auto: false });
+      quarry(c, 240);
+      // Nothing flying, and a deck of Lancers kept back for the end: four flights, the first to ram.
+      c.core!.surge = ["bomber", "bomber", "bomber", "bomber"];
+      say(w, "navy", "Tactical", "A carrier, nothing flying. Break her engines and her whole deck comes for us.");
+      return w;
+    },
+    plan: (w) => {
+      const c = rimShips(w).find((s) => s.kind === "carrier");
+      // The Mauls alone on the carrier, the Darts home; once Tactical warns, the Darts into the zones.
+      if (c && w.t > 6 && bombersFree(w) && Math.round(w.t * 10) % 50 === 0) runPlay(w, "torpedo-run", myWings(w).filter((g) => g.role === "bomber"), c.id);
+      const fighters = myWings(w).filter((g) => g.role !== "bomber");
+      if (c?.core && (c.core.diesAt || c.core.engine <= 0) && !fighters.some((g) => g.order.k === "zone")) runPlay(w, "zone", fighters);
+    },
+  },
+  {
+    id: "the-press", name: "The Press", stars: 4,
+    teaches: "Catch the flood high: at the Table set a shape (F) and the bomber press (4), call Zone (U) on a high line (=). When Lancers get through, drop the line deep (-).",
+    build: (seed) => {
+      const w = level(seed, 110, "win", "The flood is spent. The destroyer is still here.");
+      weaken(navy(w, ["escort", "interceptor", "interceptor"]), 0.12, 0.2);
+      const c = carriers(w, [["Hearthfire", 1700, 1200], ["Open Hand", 2100, 0], ["Last Harvest", 1700, -1200]]);
+      // Four floods sixteen seconds apart, two Lancer flights off every deck each time.
+      raids(w, c, "bomber", 5, [6, 22, 38, 54].map((at) => [at, 0, 1, 2, 0, 1, 2]));
+      say(w, "navy", "Sensors", "Three carriers ahead, their decks full of Lancers. They'll come in a flood.");
+      return w;
+    },
+    plan: (w) => {
+      const fighters = myWings(w);
+      // The shape set at the Table, put out on a high line.
+      if (w.t > 2 && !fighters.some((g) => g.order.k === "zone" || g.order.k === "man")) {
+        w.defense = { ...w.defense, navy: Defense({ shape: "1-1-1", line: "high", press: ["bomber"] }) };
+        runPlay(w, "zone", fighters);
+      }
+      // Lancers inside the back band: drop the line, a step a second, until it is deep.
+      const fl = flagship(w)!;
+      const through = w.wings.some((g) => g.side === "rim" && g.role === "bomber" && g.state === "out" && alive(g).length && Math.hypot(g.x - fl.x, g.z - fl.z) < 700);
+      if (through && defenseOf(w, "navy").line !== "deep" && Math.round(w.t * 10) % 10 === 0) moveLine(w, -1);
+    },
   },
   {
     id: "split-shields", name: "Split Shields", stars: 2,

@@ -50,11 +50,13 @@ pincer on it, **Shift+G** to send your Anchor interdictor to the lane, **B** to 
 bastion falls, **V** rakes the base. Or draw a play: right-drag a route from your wings round to a ship, and Shift+right-drag a
 second arm; the arms wait for each other and strike together. Orders to wings take 2 s on the radio (Command Voice, **N**,
 makes them instant), and there is no pause. *Campaign* is **Chase to the Core** (below); *Armada* puts you on a
-dreadnought whose three destroyers run their own wings. New to it? *Levels* is thirteen short battles, each
+dreadnought whose three destroyers run their own wings. New to it? *Levels* is sixteen short battles, each
 teaching one idea; hover a level in the list to read what it teaches. The first six start with three craft a side
 (your Darts, Mauls and Wardens against their Hornets, Lancers and Shrikes) and add one thing at a time: **Q** a torpedo
 run with Mauls alone, **T** Wardens to clear their Hornets, Darts to hunt their Lancers, your first drawn two-arm play,
-then the two defenses, **U** zone and **I** man.
+then the two defenses, **U** zone and **I** man. Then the takedown: **E** hammer and anvil puts the Mauls astern
+to kill a cruiser's drive before it jumps (Drive First), and a carrier whose engines you kill throws its whole deck at
+you, so zone the Darts when Tactical warns (Cornered Cat). Then the shape: catch a Lancer flood high with a shape and the bomber press, and drop the line deep when they get through (The Press).
 
 **Controls:** Theater, desktop: drag a box to pick, right-click to move or attack, right-drag a route, **K** ping,
 the minimap (click to look, right-click to order) and the screen edges or arrows move the view, the middle button
@@ -84,7 +86,7 @@ bombers all the time. Zone (**U**) puts it out; a card you keep carries it, and 
 which also sits on a small keycap. A play card is its drawing. A wing's card shows its name, its craft left and a symbol
 for what it is doing. "Fleet Commander" alone is the battle system: drawing plays and calling them.
 
-**Menu keys:** **1-6** pick a mode, **?** how to play. In the level list **1-9, 0, Q, W, E** start a level and **Esc**
+**Menu keys:** **1-6** pick a mode, **?** how to play. In the level list **1-9, 0, Q, W, E, R, T, Y** start a level and **Esc**
 goes back. On the chase screen **Enter** is the big button (Engage, Jump, New chase), **← →** set the wait and **Esc**
 goes to the menu. At the debrief **Enter** goes to the Table and **Esc** to the menu. At the Table **1-3** pick who draws, **P**
 pen, **Backspace** take back, **C** wipe, **Enter** keep, **T** test, **G** fight. In battle **Esc** twice leaves; in the
