@@ -7,8 +7,8 @@ import { BUILD_TOOLS, decode, decodeReadFile, inputSchema, type Request, TOOLS }
 import { apply, FILE_MAX, listing, type Page, starter, WORLD_MAX } from "../src/page.ts";
 import { worldDoc, WORLD_CSP } from "../src/world.ts";
 import { CopyText, CreateWorld, FocusNext, MarkMade, PageMessage, ProfilePageNoDeps, ReportPage } from "../src/ProfilePage.ts";
-import { connectLines, linksFor } from "../src/doors.ts";
 import { ASKS } from "../src/asks.ts";
+import { connectLines, linksFor, prompt } from "../src/doors.ts";
 import { clampSpot } from "../src/drag.ts";
 import { DragConsole } from "../src/dragMount.ts";
 import { step } from "../src/run.ts";
@@ -112,26 +112,24 @@ test("world_build on a ready-made world gives it an index.html that runs a modul
   expect(step(built.model, { _tag: "Undo" }).model.page).toEqual(page);
 });
 
-test("connecting is two steps, each with its own Copy; the room never shows until the eye is pressed", () =>
+test("connecting is the prompt to paste, the tool line folded under it; the room never shows until the eye is pressed", () =>
   run(Effect.gen(function* () {
-    const claude = connectLines(linksFor(props.origin, props.room))[0]!;
-    // Safe to run twice: the old entry goes first, quietly, when there is one.
-    expect(claude.text).toBe("claude mcp remove agentworld >/dev/null 2>&1; claude mcp add --transport http agentworld http://localhost/api/r/testroom0001/mcp");
+    const links = linksFor(props.origin, props.room), whole = prompt(links), tool = connectLines(links)[0]!.text;
+    // The agent is asked to say it's connected before anything else, with curl alone.
+    expect(whole.split("\n")[1]).toContain(`curl -sd 'connected' ${links.api}/status`);
     const s = yield* HtmlScene.make(ProfilePageNoDeps, props);
     s.expect(Locator.text(props.room, { exact: false })).toBeAbsent()
-      .click(HtmlLocator.role("button", { name: "Copy the mcp add line" }))
-      .expectExact(CopyText)
+      .click(HtmlLocator.role("button", { name: "Copy the prompt" }))
+      .expectExact(CopyText.make({ what: "prompt", text: whole }))
+      .resolve(CopyText, PageMessage.CompletedCopy({ what: "prompt" }))
+      .expect(HtmlLocator.role("button", { name: "Copied the prompt" })).toExist()
+      .expect(HtmlLocator.role("button", { name: "Copy the tool line" })).toBeAbsent()
+      .click(HtmlLocator.role("button", { name: "Use Claude Code a lot? Add AgentWorld as a tool" }))
+      .click(HtmlLocator.role("button", { name: "Copy the tool line" }))
+      .expectExact(CopyText.make({ what: "line", text: tool }))
       .resolve(CopyText, PageMessage.CompletedCopy({ what: "line" }))
-      .expect(HtmlLocator.role("button", { name: "Copied: Copy the mcp add line" })).toExist()
-      .click(HtmlLocator.role("button", { name: "Copy the start command" }))
-      .expectExact(CopyText)
-      .resolve(CopyText, PageMessage.CompletedCopy({ what: "run" }))
-      .expect(HtmlLocator.role("button", { name: "Copied: Copy the start command" })).toExist()
-      .expect(Locator.text("Type /exit, then run claude --continue", { exact: false })).toExist()
-      .expect(Locator.text(`Seeing "already exists"? Past you already did this. Skip to Step 2.`)).toExist()
-      .expect(Locator.text("Refreshed the page? Your agent is still connected: just keep chatting.")).toExist()
       .click(HtmlLocator.role("button", { name: "Show the secret link" }))
-      .expect(Locator.text(claude.text)).toExist()
+      .expect(Locator.text(tool)).toExist()
       .click(HtmlLocator.role("button", { name: "Hide the secret link" }))
       .expect(Locator.text(props.room, { exact: false })).toBeAbsent();
   })));
@@ -321,4 +319,20 @@ test("suggestions are one place: no ask bubble once connected, and a ready-made 
       .expect(Locator.text(level.ask)).toExist()
       .click(HtmlLocator.role("button", { name: "Shuffle: another idea" }))
       .expect(Locator.text(level.ask)).toBeAbsent();
+  })));
+
+test("a minute after the prompt is copied with nothing heard, the console says what to check", () =>
+  run(Effect.gen(function* () {
+    const help = Locator.text("Not connected yet?", { exact: false });
+    const s = yield* HtmlScene.make(ProfilePageNoDeps, props);
+    // Waiting only starts with a Copy, however long the page has been open.
+    s.subscription("clock", PageMessage.Ticked({ now: 500_000 }))
+      .expect(help).toBeAbsent()
+      .click(HtmlLocator.role("button", { name: "Copy the prompt" }))
+      .resolve(CopyText, PageMessage.CompletedCopy({ what: "prompt" }))
+      .subscription("clock", PageMessage.Ticked({ now: 505_000 }))
+      .subscription("clock", PageMessage.Ticked({ now: 564_000 }))
+      .expect(help).toBeAbsent()
+      .subscription("clock", PageMessage.Ticked({ now: 565_000 }))
+      .expect(help).toExist();
   })));

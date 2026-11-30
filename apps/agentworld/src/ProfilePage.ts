@@ -54,8 +54,8 @@ export const PageMessage = UiSchema.TaggedEnum({
   ClickedBig: {},
   /** Another example ask, now. */
   ClickedShuffle: {},
-  /** Which artist the person says they have: its connect line shows. */
-  PickedArtist: { name: Schema.String },
+  /** "Add AgentWorld as a tool": the MCP line shows, or goes. */
+  ClickedAsTool: {},
   /** The eye: show the room's secret link in the console, or hide it again. */
   ClickedReveal: {},
   TypedNote: { value: Schema.String },
@@ -173,12 +173,14 @@ const Model = Schema.Struct({
   pill: Schema.Boolean,
   /** The construction site fills the window. */
   big: Schema.Boolean,
-  /** The connect step to do next (1 or 2; 3 when both are copied), and the ask a copy is taking to the thread. */
-  copyStep: Schema.Number, sending: Schema.NullOr(Schema.String),
+  /** The ask a copy is taking to the thread. */
+  sending: Schema.NullOr(Schema.String),
   /** Which example ask shows (asks.ts), and when it last changed. */
   idea: Schema.Number, ideaAt: Schema.Number,
-  /** The artist the person picked, for its connect line. */
-  pick: Schema.String,
+  /** "Add AgentWorld as a tool" is open. */
+  asTool: Schema.Boolean,
+  /** Waiting to hear from the agent since the prompt was copied (-1 until the next tick says when); `stuck` after STUCK_MS. */
+  since: Schema.NullOr(Schema.Number), stuck: Schema.Boolean,
   /** The room's link shows in the console: only after the eye is pressed. */
   reveal: Schema.Boolean,
   /** Agent Galaxy: the dock drops away and the map takes the window (galaxyView.ts draws it). */
@@ -426,26 +428,10 @@ export const stageOf = (s: Model["steps"], made: boolean): Stage => (s.up || mad
 /** A secret never shows until the person asks (owner, 2026-11-29: streamers show this page): the room in any line. */
 export const masked = (text: string, room: string, reveal: boolean) => (reveal ? text : text.replaceAll(room, "••••••"));
 
-/** Each agent: the line that connects it to this room, the command that starts it (`start` says it in words), what to
- *  do when it is already running, and how to get it. Claude Code and opencode keep the server with the folder the line
- *  ran in. None documents loading a newly added server into a running session, so the way is to restart and resume
- *  (code.claude.com/docs/en/mcp and /cli-usage, developers.openai.com/codex, opencode.ai/docs/mcp-servers and /cli).
- *  T3 Code runs Claude Code or Codex underneath; "Other" is any agent that can run curl, with the paste-in prompt. */
-export const artistLines = (origin: string, room: string) => {
-  const [claude, codex, opencode] = connectLines(linksFor(origin, room));
-  return [
-    { name: "Claude Code", line: claude!.text, run: "claude", start: "Start Claude Code in the same folder", get: "npm i -g @anthropic-ai/claude-code",
-      running: "Type /exit, then run claude --continue in the same folder: your chat comes back with AgentWorld added." },
-    { name: "Codex", line: codex!.text, run: "codex", start: "Start Codex", get: "npm i -g @openai/codex",
-      running: "Type /quit, then run codex resume --last in the same folder: your chat comes back with AgentWorld added." },
-    { name: "opencode", line: opencode!.text, run: "opencode", start: "Start opencode in the same folder", get: "npm i -g opencode-ai",
-      running: "Quit it, then run opencode --continue in the same folder to pick your chat back up." },
-    { name: "T3 Code", line: claude!.text, run: "claude", start: "Start the agent T3 Code runs", get: null,
-      running: "Start a new session, so the Claude Code or Codex underneath loads AgentWorld." },
-    { name: "Other", line: null, run: null, start: null, get: null,
-      running: "Nothing to restart: paste the prompt into the chat you have open." },
-  ] as const;
-};
+/** How long after the prompt is copied, with nothing heard, before the console says what to check. */
+const STUCK_MS = 60_000;
+/** Copying the prompt (even by hand, when the clipboard says no) starts the wait; copying again doesn't restart it. */
+const waitingFrom = (since: number | null, what: string) => since ?? (what === "prompt" ? -1 : null);
 
 /** Your agent and AgentWorld, not yet joined: a dashed, unplugged wire. */
 const linkView = Def.fragment((h, artist: string | null) => h.div.class("link").attrs({ role: "img", "aria-label": "Your agent isn't connected yet" }).children(
@@ -536,8 +522,8 @@ export const ProfilePageNoDeps = Def.make({
   init: ($) => {
     const model = { page: $.props.initial, past: [], log: [], online: false, draft: "", waiting: "", copied: null, gif: { busy: false, says: "" }, full: $.props.full, landing: $.props.landing, galaxy: false, made: $.props.made,
       mcpAt: null, now: 0, pill: false, big: false,
-      marking: false, explain: false, picked: false, steps: { here: false, asked: false, wrote: false, clean: true, up: false }, status: null, artist: null, pick: "Claude Code", reveal: false,
-      copyStep: 1, sending: null, idea: 0, ideaAt: 0 };
+      marking: false, explain: false, picked: false, steps: { here: false, asked: false, wrote: false, clean: true, up: false }, status: null, artist: null, asTool: false, since: null, stuck: false, reveal: false,
+      sending: null, idea: 0, ideaAt: 0 };
     return $.props.back ? $.set(model).run(FocusNext.make({ step: lockLine($.props.who !== null, model.made) === null ? "galaxy" : "first" })) : model;
   },
   update: ($, message) => {
@@ -554,7 +540,10 @@ export const ProfilePageNoDeps = Def.make({
       }
       case "Ticked": {
         // A new idea every IDEA_MS once connected, so the first one is there to meet you; a "Copied" goes with the old one.
-        if (stageOf($.model.steps, $.model.made) === "connect") return $.evolve({ now: message.now, ideaAt: message.now });
+        if (stageOf($.model.steps, $.model.made) === "connect") {
+          const since = $.model.since === -1 ? message.now : $.model.since;
+          return $.evolve({ now: message.now, ideaAt: message.now, since, stuck: since !== null && message.now - since >= STUCK_MS });
+        }
         if (message.now - $.model.ideaAt < IDEA_MS) return $.evolve({ now: message.now });
         return $.evolve({ now: message.now, ideaAt: message.now, idea: ($.model.idea + 1) % ideasFor($.model.page).length, copied: $.model.copied === "idea" ? null : $.model.copied });
       }
@@ -569,7 +558,7 @@ export const ProfilePageNoDeps = Def.make({
           log: logged(model.log, { kind: "call", tool: "built while this page was closed", error: null, wrote: wrote($.model.page, model.page) }) })
           .run(ReportPage.make({ call: 0, error: null, page: model.page }));
       }
-      case "PickedArtist": return $.evolve({ pick: message.name, copyStep: 1 });
+      case "ClickedAsTool": return $.evolve({ asTool: !$.model.asTool });
       case "ClickedReveal": return $.evolve({ reveal: !$.model.reveal });
       case "TypedNote": return $.evolve({ draft: message.value });
       case "SubmittedNote": return $.model.draft.trim() ? $.set({ ...$.model, draft: "" }).run(SendNote.make({ text: $.model.draft })) : $.model;
@@ -586,13 +575,12 @@ export const ProfilePageNoDeps = Def.make({
         return $.set({ ...$.model, sending }).run(CopyText.make({ what: message.what, text: message.text }));
       }
       case "CompletedCopy": {
-        const { sending, copyStep, log } = $.model;
-        // Copying a step moves the light on; copying an idea puts it in the thread, as what you are sending.
-        const at = message.what === "line" || message.what === "prompt" ? Math.max(copyStep, 2) : message.what === "run" ? 3 : copyStep;
+        const { sending, log } = $.model;
+        // Copying an idea puts it in the thread, as what you are sending.
         const said = sending !== null && (log[0]?.kind !== "copied" || log[0].tool !== sending);
-        return $.evolve({ copied: message.what, copyStep: at, sending: null, log: said ? logged(log, { kind: "copied", tool: sending, error: null, wrote: [] }) : log });
+        return $.evolve({ copied: message.what, sending: null, since: waitingFrom($.model.since, message.what), log: said ? logged(log, { kind: "copied", tool: sending, error: null, wrote: [] }) : log });
       }
-      case "FailedCopy": return $.evolve({ copied: `failed: ${message.what}`, sending: null });
+      case "FailedCopy": return $.evolve({ copied: `failed: ${message.what}`, sending: null, since: waitingFrom($.model.since, message.what) });
       case "ClickedFull": return $.evolve({ full: !$.model.full });
       case "ClickedLeaveLanding": return $.evolve({ landing: false });
       case "ClickedExplain": return $.evolve({ explain: !$.model.explain });
@@ -676,7 +664,7 @@ export const ProfilePageNoDeps = Def.make({
     // Cmd+K and window.agentGalaxy ask for the galaxy here, so every door goes through the same two messages.
     Subscription.make("galaxy", Stream.fromQueue(galaxyAsks).pipe(Stream.map((on) => (on ? PageMessage.ClickedGalaxy() : PageMessage.ClickedBack())))),
   ],
-  view: (h, { page, past, log, online, draft, waiting, copied, gif, full, landing, galaxy, explain, steps, made, picked, artist, pick, reveal, mcpAt, now, pill, big, copyStep, idea }) => {
+  view: (h, { page, past, log, online, draft, waiting, copied, gif, full, landing, galaxy, explain, steps, made, picked, artist, asTool, stuck, reveal, mcpAt, now, pill, big, idea }) => {
     const { room, origin, who } = h.props;
     const locked = lockLine(who !== null, made);
     // The map is drawn by galaxyView.ts in its own layer over the page, up for as long as this element is (its mount);
@@ -686,30 +674,14 @@ export const ProfilePageNoDeps = Def.make({
     if (landing) return landingView(h, explain, who);
     const on = levelOn(page), asks = ideasFor(page);
     const promptText = prompt(linksFor(origin, room));
-    const artists = artistLines(origin, room);
-    const sel = artists.find((a) => a.name === pick) ?? artists[0];
-    const failed = [{ what: "prompt", text: promptText }, { what: "idea", text: asks[idea % asks.length]! }, { what: "line", text: sel.line ?? "" }, { what: "run", text: sel.run ?? "" }, { what: "get", text: sel.get ?? "" }]
+    const sel = { line: connectLines(linksFor(origin, room))[0]!.text };
+    const failed = [{ what: "prompt", text: promptText }, { what: "idea", text: asks[idea % asks.length]! }, { what: "line", text: sel.line }]
       .concat({ what: "reconnect", text: sel.line ?? promptText }).find((c) => copied === `failed: ${c.what}`)?.text;
     const doc = worldDoc(page);
     // A signed-in person whose world is still the untouched starter: one tap says what it starts as.
     const choose = choosing(who, { page, picked, made });
     const stage = stageOf(steps, made);
     const copyIcon = (what: string) => icon(h, copied === what ? "check" : "copy");
-    // The two steps while connecting: the next one to do is lit, with the one bright Copy; a done one goes quiet.
-    const stepView = (n: 1 | 2, says: string, line: string | null, what: string | null, label: string | null, text = line ?? "") => {
-      const state = n < copyStep ? "done" : n === copyStep && !choose ? "now" : "later";
-      return h.li.class("step", state).key(`${sel.name}-${n}`).attrs({ "data-step": String(n), "aria-current": state === "now" ? "step" : "false" }).children(
-        h.p.class("step-says").children(h.span.class("tp-mark").attr("aria-hidden", "true").children(state === "done" ? icon(h, "check") : String(n)), h.span(`Step ${n}. ${says}`)),
-        n === 1 && line !== null && h.p.class("step-hint").children(`Seeing "already exists"? Past you already did this. Skip to Step 2.`),
-        (line !== null || what !== null) && h.div.class("term-pic").children(
-          h.div.class("tp-bar").attr("aria-hidden", "true").children(h.i(), h.i(), h.i()),
-          h.p.class("tp-line").children(
-            line !== null && h.code(masked(line, room, reveal)),
-            what !== null && h.button.attr("type", "button").class("big", state !== "now" && "quiet").attr("aria-label", copied === what ? `Copied: ${label}` : label!)
-              .on("click", PageMessage.ClickedCopy({ what, text })).children(copyIcon(what), copied === what ? "Copied" : "Copy")),
-        ),
-      );
-    };
     // Only when the clipboard says no is there a line to read: the one to select by hand (the person asked to copy it).
     const byHand = failed !== undefined && h.p.class("by-hand").attr("role", "alert").children("Select and copy:", h.code(failed));
     const title = h.h2.children(h.span.class("t-dot", "live", online && "on").attrs({ role: "img", "aria-label": online ? "AgentWorld is open" : "Opening AgentWorld" }), "agentworld",
@@ -722,7 +694,7 @@ export const ProfilePageNoDeps = Def.make({
     const lockView = h.p.class("lock-line").attr("data-galaxy-lock", locked ?? "").children(icon(h, "lock"), locked ?? "");
     const lastError = log.find((l) => l.kind === "call" || l.kind === "say" || l.error !== null)?.error ?? null;
     const mcp = mcpState(mcpAt, now);
-    const connectText = sel.line ?? promptText;
+    const connectText = sel.line;
     const files = stage !== "connect" && filesView(h, { files: listing(page), log, busy: stage === "build" && mcp === "on" });
     const gotNote = log.find((l) => l.kind === "sub" && l.tool.startsWith(GOT_NOTE))?.tool;
     // The thread with your agent: what you send as your lines, what it says and does as its replies, and the input line.
@@ -772,22 +744,29 @@ export const ProfilePageNoDeps = Def.make({
             ),
         h.div.class("stage-body").children(
           stage === "connect" && h.section.class("stage").attr("aria-label", "Connect your agent").children(
-            h.h3.class("stage-title").children("Connect your agent"),
+            h.h3.class("stage-title").children("Paste this into your agent's chat"),
             linkView(h, null),
             h.p.class("not-yet").attr("role", "status").children("Not connected"),
-            h.div.class("picker").attrs({ role: "group", "aria-label": "Your agent" }).children(
-              ...artists.map((a) => h.button.attr("type", "button").key(a.name).attrs({ "aria-pressed": a.name === sel.name ? "true" : "false", "data-artist": a.name })
-                .on("click", PageMessage.PickedArtist({ name: a.name })).children(a.name))),
-            h.ol.class("steps").attr("aria-label", `Two steps for ${sel.name}`).children(
-              sel.line !== null ? stepView(1, "Add AgentWorld: run this in a terminal", sel.line, "line", "Copy the mcp add line")
-                : stepView(1, "Copy the prompt (any agent that can run curl)", null, "prompt", "Copy the prompt", promptText),
-              sel.line !== null ? stepView(2, sel.start, sel.run, "run", "Copy the start command")
-                : stepView(2, "Paste it into your agent's chat", null, null, null)),
-            h.p.class("running").children("Refreshed the page? Your agent is still connected: just keep chatting."),
-            h.p.class("running").children(h.b("Already running? "), sel.running),
+            h.p.class("running").children("Claude Code, Codex, any agent that can run commands. Already open is fine."),
+            h.div.class("term-pic", "one").attrs({ role: "group", "aria-label": "The prompt" }).children(
+              h.div.class("tp-bar").attr("aria-hidden", "true").children(h.i(), h.i(), h.i()),
+              h.p.class("tp-line").children(
+                h.code(`${masked(promptText.split("\n")[0]!, room, reveal)} …`),
+                h.button.attr("type", "button").class("big", choose && "quiet").attr("aria-label", copied === "prompt" ? "Copied the prompt" : "Copy the prompt")
+                  .on("click", PageMessage.ClickedCopy({ what: "prompt", text: promptText })).children(copyIcon("prompt"), copied === "prompt" ? "Copied" : "Copy")),
+            ),
+            stuck && h.p.class("help").attr("role", "status").children("Not connected yet? Make sure you pasted it into the agent's chat, and allow it to run curl when it asks."),
             byHand,
-            sel.get !== null && h.p.class("no-artist").children(h.span("No agent yet?"), h.code(sel.get),
-              h.button.attr("type", "button").class("mini").attrs({ "aria-label": "Copy the install line" }).on("click", PageMessage.ClickedCopy({ what: "get", text: sel.get })).children(copyIcon("get"))),
+            h.p.class("running").children("Refreshed the page? Your agent is still connected: just keep chatting."),
+            h.button.attr("type", "button").class("other-link").attr("aria-expanded", asTool ? "true" : "false").on("click", PageMessage.ClickedAsTool()).children("Use Claude Code a lot? Add AgentWorld as a tool"),
+            asTool && h.div.class("term-pic", "one").attrs({ role: "group", "aria-label": "AgentWorld as a tool" }).children(
+              h.div.class("tp-bar").attr("aria-hidden", "true").children(h.i(), h.i(), h.i()),
+              h.p.class("tp-line").children(
+                h.code(masked(sel.line, room, reveal)),
+                h.button.attr("type", "button").class("big", "quiet").attr("aria-label", copied === "line" ? "Copied the tool line" : "Copy the tool line")
+                  .on("click", PageMessage.ClickedCopy({ what: "line", text: sel.line })).children(copyIcon("line"), copied === "line" ? "Copied" : "Copy")),
+              h.p.class("running").children("Run it in your terminal, then start Claude from that folder."),
+            ),
             // A peek at what an agent makes here, until yours connects: a level replaces the world (Undo brings it back).
             h.div.class("tease").children(icon(h, "eye"), levelCards(h, on?.name)),
             factsView(h),
