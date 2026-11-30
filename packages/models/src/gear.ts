@@ -1976,7 +1976,7 @@ function res2Pieces(): Record<string, Build> {
  * The mid-bass, as the Funktion-One F215 MkII is drawn on its sheets (F215_MK2-F1-TD=T0200-01, DD=T0201-01) and built,
  * piece by piece (no maker's name): stood upright as a stack has it, 590 wide, 845 tall and 603 deep in 15 mm birch
  * ply and textured violet paint. Every number is the drawing's, in metres from the box's centre line, floor and front.
- * - cabinet: the open-fronted shell, the shelf splitting it into two horn cells, the back
+ * - cabinet: the open-fronted shell in one piece with its shelf, splitting it into two horn cells, and the back
  * - horn walls: in each cell a curved ply wall sweeping from the front corner on the horn side back to the throat, near
  *   parallel to the box's axis at the back and flaring at the mouth
  * - braces: a 76 mm ply plate standing 342 mm in from the horn side, three 95 x 45 ovals through it, a fin behind it
@@ -1988,30 +1988,40 @@ function f215Pieces(): Record<string, Build> {
   const [w, h, d] = GEAR_SIZES["stack-mid-bass"], t = 0.015, f = d / 2, back = 0.03, zb = -d / 2 + back, mm = (v: number) => v / 1000;
   const P = (): Build => ({ pieces: [], marks: [] }), cab = P(), walls = P(), braces = P(), chans = P(), hw = P();
   const mid = h / 2, bx = -w / 2 + mm(342), bw = mm(76), cx0 = bx + bw / 2;
-  well(cab, "violet", [w, h, d], d - back, t);
-  // the light dies down each cell toward its throat: the shelf, the horn walls, the fins and a liner on the box's
-  // floor and roof go from the paint's full colour at the mouth to near black at the back (`fade`)
-  const mouth = f - 0.04, hx0 = -w / 2 + t, hx1 = bx - bw / 2, deepZ = (f - 0.003 + zb) / 2, deepL = f - 0.003 - zb;
-  cab.pieces.push(fade(sheet([w - 2 * t, t, d - back], [0, mid, back / 2]), mouth, zb, 0.05, 4));
+  // the shell is one piece, as the photo's front reads: the sides, top, floor and shelf a single flush frame front to
+  // back, every edge rounded so it catches a line of light (no seams, steps or corner nubs where panels meet)
+  const round = 0.005, cells = [[t, mid - t / 2], [mid + t / 2, h - t]].map(([y0, y1]) => rect(0, (y0! + y1!) / 2, w - 2 * t, y1! - y0!));
+  const shell = new THREE.Shape(rect(0, h / 2, w, h).map(([x, y]) => new THREE.Vector2(x, y)));
+  for (const c of cells) shell.holes.push(new THREE.Path(c.map(([x, y]) => new THREE.Vector2(x, y))));
+  const shellGeo = new THREE.ExtrudeGeometry(shell, { depth: d - 2 * round, bevelEnabled: true, bevelThickness: round, bevelSize: round, bevelOffset: -round, bevelSegments: 2 });
+  cab.pieces.push({ geo: toCreasedNormals(shellGeo.translate(0, 0, -d / 2 + round), 0.3), slot: "violet" });
+  cab.pieces.push(box("violet", [w - 2 * t, h - 2 * t, back], [0, h / 2, -d / 2 + back / 2]));
+  // the light dies down each cell toward its throat: a liner on the shelf, the horn walls, the fins and a liner on the
+  // box's floor and roof go from the paint's full colour at the mouth to near black at the back (`fade`); each starts
+  // behind the shell's rounded front edge
+  // the slot behind each brace and the channels' backs: the same violet, as dark as a black hole would read
+  const dusk = (p: Piece) => fade(p, 1e3, 1e3 - 1, 0.06);
+  const lip = f - round - 0.002, mouth = f - 0.04, hx0 = -w / 2 + t, hx1 = bx - bw / 2, deepZ = (lip + zb) / 2, deepL = lip - zb;
+  for (const y of [mid - t / 2 - 0.001, mid + t / 2 + 0.001]) cab.pieces.push(fade(sheet([w - 2 * t - 0.004, 0.002, deepL], [0, y, deepZ]), mouth, zb, 0.05, 4));
   for (const y of [t + 0.001, h - t - 0.001]) cab.pieces.push(fade(sheet([hx1 - hx0, 0.002, deepL], [(hx0 + hx1) / 2, y, deepZ]), mouth, zb, 0.05, 4));
   for (const [y0, y1] of [[t, mid - t / 2], [mid + t / 2, h - t]]) {
     const ch = y1 - y0, cy = (y0 + y1) / 2;
     // the horn wall: a curve x(s) = throat + (mouth - throat) s^2 from the back (s = 0) to the front (s = 1)
-    const xf = -w / 2 + t, xt = bx - bw / 2 - mm(50), z0 = zb + 0.005, z1 = f - 0.002, n = 10;
+    const xf = -w / 2 + t, xt = bx - bw / 2 - mm(50), z0 = zb + 0.005, z1 = lip, n = 10;
     const curve = Array.from({ length: n + 1 }, (_, i) => { const s = i / n; return [xt + (xf - xt) * s * s, z0 + (z1 - z0) * s]; });
     walls.pieces.push(fade(slab("violet", [...curve, ...[...curve].reverse().map(([x, z]) => [x! - t, z!])], y0, y1), mouth, zb, 0.05, 6));
     // the brace: set 20 mm back from the front and turned a little toward the channel (the photo sees it near face on,
     // its edge a dark strip down one side), three tall ovals through it, 52 x 95 as the drawing's front view has them,
     // their rims chamfered so each catches a thin line of light, and the fin behind its horn-side edge to the back
     braces.pieces.push(brace(bx, cy, f - 0.02, bw, ch, [-1, 0, 1].map((k) => k * ch * 0.29), [mm(52), mm(95)], F215_BRACE_TURN, 0.003));
-    // behind the brace's holes the channel is a dark slot: a black sheet just behind the plate, so each hole reads as
+    // behind the brace's holes the channel is a dark slot: a near-black violet sheet just behind the plate, so each hole reads as
     // a lit ply edge round a deep oval rather than a flat circle
     const slot = brace(bx, cy, f - 0.02 - 0.03, bw, ch - 0.01, [], 0, F215_BRACE_TURN);
-    braces.pieces.push({ geo: slot.geo, slot: "cavity" });
+    braces.pieces.push(dusk(slot));
     braces.pieces.push(fade(sheet([t, ch, f - 0.038 - zb], [bx - bw / 2 + t / 2, cy, (f - 0.038 + zb) / 2]), mouth, zb, 0.05, 4));
     // the driver channel: near black at its back, a fixing block in its outer corner by the shelf
-    chans.pieces.push(box("cavity", [w / 2 - t - cx0, ch, 0.004], [(w / 2 - t + cx0) / 2, cy, zb + 0.003]));
-    chans.pieces.push(box("cavity", [bx - bw / 2 - xt, ch, 0.004], [(bx - bw / 2 + xt) / 2, cy, zb + 0.003]));
+    chans.pieces.push(dusk(sheet([w / 2 - t - cx0, ch, 0.004], [(w / 2 - t + cx0) / 2, cy, zb + 0.003])));
+    chans.pieces.push(dusk(sheet([bx - bw / 2 - xt, ch, 0.004], [(bx - bw / 2 + xt) / 2, cy, zb + 0.003])));
     // the channel's walls, floor and roof lit only at its mouth, falling to near black a fifth of a metre in, as the
     // photo shows it behind the brace
     const fin = bx - bw / 2 + t, cw = w / 2 - t - fin, dim = (p: Piece) => fade(p, f - 0.03, f - 0.22, 0.1);
