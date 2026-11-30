@@ -7,7 +7,7 @@ import { arr, bool, check, maybe, obj, raw, rec, str, type Of } from "@rustybuns
 import { mountPalette } from "@rustybuns/util/palette";
 import { mountDoor } from "./door.client.ts";
 import { mountEventForms } from "./event-forms.client.ts";
-import { mountFolds } from "./folds.client.ts";
+import { mountClosers, mountFolds } from "./folds.client.ts";
 import { mountSpaces } from "./spaces.client.ts";
 import { mountReel, mountTiles } from "./trailers.client.ts";
 
@@ -73,6 +73,7 @@ if (typeof document !== "undefined") {
   mountPalette({ foot: "Every command here is an eqosys tool an agent in the browser can call too." });
   void startCommands();
   mountFolds(document);
+  mountClosers(document);
   // An event's times (app/events.tsx) in the reader's own zone, and the door's camera.
   for (const t of document.querySelectorAll<HTMLTimeElement>("time[data-local]")) t.textContent = new Date(t.dateTime).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
   mountEventForms(document);

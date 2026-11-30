@@ -10,8 +10,11 @@ import type { Draft, State } from "../listings.ts";
 import { GENRES, ourApp } from "../apps.ts";
 import { btn } from "./Glass.tsx";
 import { proofOf, SSO_CALLBACK } from "../sso.ts";
+import { NOTE_MAX, PLACES, PLAYERS, type Ask, type Asked } from "../host-asks.ts";
 
 type Unlocks = Map<string, Map<string, number>>;
+/** The hosting asks (host-asks.ts): `all` for the super admin only, `mine` for the forms, `said` the game just asked about. */
+export interface Hosting { all: Ask[] | null; mine: Asked[]; said: string }
 
 export const STUDIO_CSS = `
 .home .studio header{display:flex;flex-wrap:wrap;align-items:baseline;gap:.4rem .8rem;margin-bottom:.8rem}
@@ -39,11 +42,84 @@ export const STUDIO_CSS = `
 .home .studio .people form{display:inline-flex;margin:0;align-self:center}
 .home .people button{display:inline-grid;place-items:center;width:1.4rem;height:1.4rem;padding:0;border:0;border-radius:999px;background:none;color:var(--mut);cursor:pointer}
 .home .people button:hover{color:var(--ink);background:color-mix(in oklab,var(--rim) 60%,transparent)}.home .people button svg{width:.9rem;height:.9rem}
+.home .shipit{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:flex-start;gap:.4rem}
+.home .shelf .shipit details{flex:0 1 auto}.home .shelf .shipit details[open]{flex-basis:100%}
+.home .shelf .shipit summary{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;list-style:none;width:auto}.home .shipit summary::-webkit-details-marker{display:none}
+.home .shipit .pill{color:var(--ink)}
+.home .studio .shipit textarea{padding:.68rem .85rem;border-radius:12px;background:var(--field);border:1px solid var(--rim);color:var(--ink)}
+.home .studio .shipit fieldset{display:flex;flex-wrap:wrap;gap:.7rem;margin:0;padding:0;border:0;font-size:.82rem}.home .studio .shipit fieldset input{flex:none}
+.home .shipit .said{flex:1 1 100%;margin:0;font-size:.82rem}
+.home .nextstep{flex:1 1 100%;display:flex;align-items:center;justify-content:space-between;gap:.6rem;font-size:.82rem}.home .nextstep[hidden]{display:none}
+.home .nextstep a{color:var(--ink)}
+.home .nextstep button{display:inline-grid;place-items:center;flex:none;width:1.6rem;height:1.6rem;padding:0;border:0;border-radius:999px;background:none;color:var(--mut);cursor:pointer}
+.home .nextstep button svg{width:.9rem;height:.9rem}
 `;
 
 // Lucide's user-minus (ISC).
 const UserMinus = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
   <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 11h-6" /></svg>;
+
+// Lucide's x (ISC).
+const Close = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>;
+
+/** Where the Rusty Buns guide deploys to a person's own Cloudflare (until #3978 makes it a button), and where Qollab is. */
+const OWN_CLOUD = "https://github.com/QuinnsCode/RustyBuns/blob/main/GETTING_STARTED.md#3-cloudflare";
+const QOLLAB = "https://github.com/QuinnsCode/RustyBuns/tree/main/apps/qollab#readme";
+
+/** The Ship door's two choices, under a studio's own game: your own cloud, or ask us to host it (host-asks.ts). */
+function ShipIt({ game, name, mine, said }: { game: string; name: string; mine?: Asked; said: boolean }) {
+  return (
+    <div className="shipit" aria-label={`Ship ${name}`}>
+      <a className="pill" href={OWN_CLOUD}>Deploy to my own Cloudflare</a>
+      <details>
+        <summary><span className="pill">Host it for me</span><span>Want us to host your game? Talk with us.</span></summary>
+        <form method="post" action="/do/studio-host" aria-label={`Ask us to host ${name}`}>
+          <input type="hidden" name="game" value={game} />
+          <input value={name} readOnly aria-label="Game" />
+          <select name="players" defaultValue={mine?.players ?? PLAYERS[0][0]} aria-label="Roughly how many players">{PLAYERS.map(([id, words]) => <option key={id} value={id}>{words} players</option>)}</select>
+          <fieldset aria-label="Where it plays">{PLACES.map((p) => <label key={p}><input type="checkbox" name="places" value={p} defaultChecked={mine ? mine.places.includes(p) : p === "web"} /> {p}</label>)}</fieldset>
+          <textarea name="note" maxLength={NOTE_MAX} placeholder="anything we should know" aria-label="A note" defaultValue={mine?.note} />
+          <button className={btn(true)} type="submit">{mine ? "Send again" : "Send"}</button>
+        </form>
+      </details>
+      {said && <p className="said" role="status">Thanks, we'll be in touch.</p>}
+    </div>
+  );
+}
+
+/** Everyone who asked us to host a game, for the super admin. */
+function HostingAsks({ asks }: { asks: Ask[] }) {
+  return (
+    <section className="card studio" aria-label="Hosting asks">
+      <header><b>Hosting asks</b><span className="pill">{asks.length}</span></header>
+      {asks.length === 0 ? <span className="mut">Nobody has asked yet.</span> : (
+        <div className="inbox">
+          {asks.map((a) => (
+            <div key={`${a.email} ${a.game}`}>
+              <span><b>{a.title}</b> <span className="mut">· {a.studio}</span></span>
+              <span>{a.name} · <a href={`mailto:${a.email}`}>{a.email}</a></span>
+              {a.note && <p>{a.note}</p>}
+              <small>{[PLAYERS.find(([id]) => id === a.players)?.[1] ?? a.players, ...a.places, shippedAt(a.at)].join(" · ")}</small>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** A new game from the starter: codeSplitter makes it, signed in with this eqosys account (`signin`). */
+function NewGame() {
+  return (
+    <form method="get" action={`${CODESPLITTER}/`} aria-label="A new game from the starter" title="Opens codeSplitter: a game of yours with the engine, an eqosys sign-in, a Qollab party and a state() harness">
+      <input name="starter" placeholder="its id, like rocket-golf" pattern="[a-z0-9]+(-[a-z0-9]+)*" minLength={3} maxLength={40} required />
+      <input name="title" placeholder="its name" maxLength={60} />
+      <input type="hidden" name="signin" value="eqosys" />
+      <button className={btn(true)} type="submit">Make it in codeSplitter</button>
+    </form>
+  );
+}
 
 /** When a deploy went out, in UTC: "2026-11-06 14:02". */
 const shippedAt = (t: number) => new Date(t).toISOString().slice(0, 16).replace("T", " ");
@@ -64,7 +140,7 @@ const runs = (s: Shelf) => s.role === "owner" || s.role === "admin";
 /** codeSplitter, where New game makes a repo from the starter game (its /?starter=<id>&title=<name> asks, then POST /api/github/starter). */
 const CODESPLITTER = ourApp("codesplitter")?.origins[0] ?? "https://codesplitter.notryanquinn.workers.dev";
 /** A new game's repo from the starter, under this id and name. */
-const starterUrl = (id: string, name?: string) => `${CODESPLITTER}/?${new URLSearchParams({ starter: id, ...(name ? { title: name } : {}) })}`;
+const starterUrl = (id: string, name?: string) => `${CODESPLITTER}/?${new URLSearchParams({ starter: id, ...(name ? { title: name } : {}), signin: "eqosys" })}`;
 
 /** One app's four doors. */
 function Doors({ a, unlocks }: { a: Shelf["apps"][number]; unlocks: Unlocks }) {
@@ -73,7 +149,7 @@ function Doors({ a, unlocks }: { a: Shelf["apps"][number]; unlocks: Unlocks }) {
     <span className="doors">
       {a.play ? <a className="pill" href={a.play} title={`Play ${a.name}`}>Play</a> : <span className="pill" title="No site yet">Play</span>}
       <a className="pill" href={`/app/${a.id}`} title="Your unlocks and saves in it">Keep{kept ? ` ${kept}` : ""}</a>
-      {a.make ? <span className="pill" title={`Its code: ${a.make}`}>Make</span> : a.state ? <a className="pill" href={starterUrl(a.id, a.name)} title="No repo yet: make one in codeSplitter from the starter game">Make</a> : <span className="pill" title="No codeSplitter repo linked yet">Make</span>}
+      {a.make ? <span className="pill" title={`Its code: ${a.make}`}>Make</span> : a.state ? <a className="pill" href={starterUrl(a.id, a.name)} title="Nothing made yet: start it in codeSplitter from the starter game">Make</a> : <span className="pill" title="No codeSplitter repo linked yet">Make</span>}
       <span className={a.ship === "live" ? "pill on" : "pill"} title={a.shipped ? `${a.shipped.stage} ${a.shipped.version}, ${shippedAt(a.shipped.at)}` : a.ship === "live" ? "Live (no deploy reported yet)" : "Not deployed yet"}>{a.ship === "live" ? "Live" : "Not shipped"}</span>
       {a.shipped && <span className="shipped">{a.shipped.stage} {a.shipped.version} · {shippedAt(a.shipped.at)}</span>}
     </span>
@@ -155,10 +231,15 @@ function CompanySignIn({ s, origin }: { s: Shelf; origin: string }) {
   );
 }
 
-export function Studios({ studios, invites = [], unlocks, origin = "" }: { studios: Shelf[]; invites?: Invite[]; unlocks: Unlocks; origin?: string }) {
+const makes = (s: Shelf) => runs(s) && s.kind !== "business";
+
+export function Studios({ studios, invites = [], unlocks, origin = "", hosting, making }: { studios: Shelf[]; invites?: Invite[]; unlocks: Unlocks; origin?: string; hosting?: Hosting; making?: boolean }) {
+  // Home's "Want to make an app?" lands here with New game open: the first studio's, or one of its own with no studio to hold it.
+  const opened = making ? studios.find(makes)?.id : undefined;
   return (
     <>
       <h2>Studios</h2>
+      {making && !opened && <section className="card studio" aria-label="New game"><header><b>New game</b></header><NewGame /></section>}
       {invites.map((i) => (
         <section key={i.studio} className="card studio" aria-label={`Invite to ${i.name}`}>
           <header><b>{i.name}</b><span className="pill">{i.kind}</span><span className="pill on">asks you: {ROLE_WORD[i.role]}</span></header>
@@ -189,16 +270,16 @@ export function Studios({ studios, invites = [], unlocks, origin = "" }: { studi
               <div key={a.id}><b>{a.name}</b>{a.state && <span className={a.state === "listed" ? "pill on" : "pill"} title={a.note ?? STATE_TIP[a.state]}>{a.state}</span>}<Doors a={a} unlocks={unlocks} />
                 {a.note && a.state === "refused" && <span className="note">{a.note}</span>}
                 {a.draft && runs(s) && a.state !== "pulled" && <details><summary>Change it</summary><GameForm studio={s.id} draft={a.draft} state={a.state} /></details>}
-                {a.reports && a.reports.length > 0 && <Inbox reports={a.reports} />}</div>
+                {a.reports && a.reports.length > 0 && <Inbox reports={a.reports} />}
+                {a.state && a.state !== "pulled" && <>
+                  <ShipIt game={a.id} name={a.name} mine={hosting?.mine.find((m) => m.game === a.id)} said={hosting?.said === a.id} />
+                  <p className="nextstep" data-closable={`qollab:${a.id}`}><a href={QOLLAB}>Add friends and parties in one call: Qollab</a>
+                    <button type="button" title="Close" aria-label="Close"><Close /></button></p>
+                </>}</div>
             ))}
           </div>
           {runs(s) && <details className="add"><summary className="pill">Add a game</summary><GameForm studio={s.id} /></details>}
-          {runs(s) && s.kind !== "business" && <details className="add"><summary className="pill">New game</summary>
-            <form method="get" action={`${CODESPLITTER}/`} aria-label="A new game from the starter" title="Opens codeSplitter: a repo of yours with the engine, an eqosys sign-in, a Qollab party and a state() harness">
-              <input name="starter" placeholder="its id, like rocket-golf" pattern="[a-z0-9]+(-[a-z0-9]+)*" minLength={3} maxLength={40} required />
-              <input name="title" placeholder="its name" maxLength={60} />
-              <button className={btn(true)} type="submit">Make its repo</button>
-            </form></details>}
+          {makes(s) && <details className="add" open={s.id === opened}><summary className="pill">New game</summary><NewGame /></details>}
           {s.space ? <p><a className="pill" href="/spaces">The studio's space</a></p> : runs(s) && (
             <form method="post" action="/do/studio-space" aria-label={`Make ${s.name}'s space`}>
               <input type="hidden" name="studio" value={s.id} />
@@ -217,6 +298,7 @@ export function Studios({ studios, invites = [], unlocks, origin = "" }: { studi
           )}
         </section>
       ))}
+      {hosting?.all && <HostingAsks asks={hosting.all} />}
       <form className="card row" method="post" action="/do/studio-make" aria-label="Make a studio">
         <input name="name" placeholder="a new studio's name" maxLength={60} required />
         <select name="kind" defaultValue="solo">{KINDS.map((k) => <option key={k} value={k}>{k}</option>)}</select>
