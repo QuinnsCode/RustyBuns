@@ -27,6 +27,17 @@ wings and thermal sensors (the buttons at the right of the bar). Hold all four f
 or break every Compact hull to win. Watch for mines round what the Compact holds, and for ambushers that wait in the
 dark and give themselves away when they fire.
 
+**Chase to the Core (the campaign):** the Compact is running down a chain of five systems to its Core. Each system is one
+battle in three phases: the **picket** (their scouts; leave them alive and the last phase knows you're coming), **the
+line** (a station, a bulwark, mines) and the **anchorage** (their carrier, spooling its jump; hurt, it runs for a
+redoubt to buy time). Finish a phase inside its window for a reward. Two clocks run through all three: *patch* (their
+shields come back, then hull and engines, the drive last) and *reinforce* (a wave up the lane). Press **Engage** for the
+next phase. Break the carrier or leave it dead in the water and you've **caught** them, which cuts a system out of the
+chase; let it jump hurt (**crippled**) and the damage goes with it; let it jump whole (**escaped**) and the next system
+is stronger. Between systems you choose how long to wait: your refit rises fast then slows, less the deeper you are,
+and their rally rises without limit. Jump in before the mark. Not caught at the Core, the chase is lost. A chase isn't
+saved: leaving the page ends it.
+
 **Taking a capital ship down:** a Compact carrier, cruiser or bulwark has three stages under its guns. Strip the
 shields, then the jump drive, then the engines. The drive sits at the stern, so a torpedo run from astern (**E**, hammer
 and anvil) hits it with the shields still up. When there's a jump bar at the top, the ship leaves when it fills, damage
@@ -38,7 +49,7 @@ ships, so fall back into your zones. Every battle opens with each side's craft a
 pincer on it, **Shift+G** to send your Anchor interdictor to the lane, **B** to broadside the marked ship. When the orbital
 bastion falls, **V** rakes the base. Or draw a play: right-drag a route from your wings round to a ship, and Shift+right-drag a
 second arm; the arms wait for each other and strike together. Orders to wings take 2 s on the radio (Command Voice, **N**,
-makes them instant), and there is no pause. *Campaign* is a sector of worlds to take turn by turn; *Armada* puts you on a
+makes them instant), and there is no pause. *Campaign* is **Chase to the Core** (below); *Armada* puts you on a
 dreadnought whose three destroyers run their own wings. New to it? *Levels* is thirteen short battles, each
 teaching one idea; the list says what each one teaches before you start it. The first six start with three craft a side
 (your Darts, Mauls and Wardens against their Hornets, Lancers and Shrikes) and add one thing at a time: **Q** a torpedo
@@ -106,19 +117,21 @@ character, set and ship is a placeholder until a GLB named after its id lands in
 | `src/sim/theater.ts` | the Theater: sensors and the fog (rifts, heat shear, pings, firing gives you away outside a rift), mines, strongpoints and supply, requisitions, the Pyre system. Gravity wells are `wellAt` in `world.ts`. |
 | `src/view/fog.ts`, `minimap.ts` | the fog of war over the table (explored, seen, the veils) and the minimap |
 | `src/sim/scenarios.ts` | the battles: the assault on a base, a picket, a strike on a half-built base, the Armada |
-| `src/sector.ts` | the campaign map: worlds, lanes, supply, bases that spread, refits |
+| `src/chase/campaign.ts` | Chase to the Core between battles: the chain of systems, caught, crippled and escaped, what carries over, and the race (`refitAt`, `rallyAt`, `mark`). Plain data |
+| `src/chase/phases.ts` | a system's three phases as data on the sim (`PHASE`, `phaseWorld`), the patch and reinforce clocks, mines, the kite, and two commanders (`commander`, `sharp`) that the tests play it with |
+| `src/chase/page.ts`, `chase.css` | the campaign screen and the phase strip over a battle |
 | `src/view/scene.ts`, `models.ts` | the view: tracer streams, bolts, drive plumes, explosions, the orders overlay, holo and cinema looks |
 | `src/view/sheets.ts`, `ships.ts`, `rim-ships.ts` | the hull drawing sheets (our own: size in metres and every named piece) and each of the ten hulls built from its sheet, with a cheap far level for the Theater; `piece.ts` is the shared kit. See them on `/ships.html?ship=destroyer` (`~exploded`, `~<piece>`, `~far`; `&view=three\|top\|side\|front\|below\|stern`) |
 | `src/view/craft-sheets.ts`, `craft.ts` | the eight craft's sheets, each baked to one vertex-painted geometry of a few hundred triangles so a wing stays one instanced draw. `/ships.html?ship=rim-scout`, or `?ship=craft` for all eight |
-| `src/main.ts` | the page: input, the HUD, the sector screen, the harness |
+| `src/main.ts` | the page: input, the HUD, the harness |
 | `src/view/takedown.ts` | the takedown on the HUD: the launch reveal, their jump bar, the cornered warning, drive and engine bars. The rules are in `world.ts` (`TAKEDOWN`, `Core`, `boardable`: where boarding shuttles will hook in); jump times are in `scenarios.ts` (`JUMP`) and each level |
 | `src/names.ts` | every faction, hull and wing name the player reads |
 
 ## The harness
 
 `window.fleetCommander.state()` returns the screen, the battle (time, outcome, focus, the base, every ship and wing
-with its order, the Compact admiral's temper and doctrine) and the campaign. `quick(seed)`, `armada(seed)`, `campaign()`
-and `go(world)` start things, and `theater(seed)` the Theater (`ping()`, `buy(what)`, `box(x1, y1, x2, y2)` there; its state
+with its order, the Compact admiral's temper and doctrine) and the campaign chase. `quick(seed)`, `armada(seed)`, `campaign(seed)`,
+`engage()` (fight the phase) and `jump(watches)` (between systems) start things, and `theater(seed)` the Theater (`ping()`, `buy(what)`, `box(x1, y1, x2, y2)` there; its state
 has `field`: supply, strongpoints, what you see and last saw); `select(...ids)`, `mark(id)`, `play(id)`, `stance(s)`, `formation(f)`,
 `flagship('broadside' | 'rake' | 'hold')`, `lane()`, `orderAt(x, z)`, `power(p)` command; for cards, `table()`, `cards()`,
 `save(name, arms)` (arms: `{role, pts: [toBow, toStarboard][]}`), `call(card, target?)` and `test(card)`; `run(seconds)` plays the
