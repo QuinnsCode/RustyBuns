@@ -1,7 +1,7 @@
 // The whole walk, as a person takes it, through the running app (scripts/dev.ts, a stand-in eqosys, headless Chrome):
 // land on the one-screen landing, Create your world, sign in, back on your world (at /world, the room's link never in
-// the address bar) with Pick your land focused (keep the desert, and Copy has the focus), your artist connects over MCP
-// and the console says Connected, it says what it is doing and edits the starter (an edit alone makes the world, as a
+// the address bar) with Copy focused, your artist connects over MCP and the console says Connected (Pick your land is
+// offered; keep the desert), it says what it is doing and edits the starter (an edit alone makes the world, as a
 // write does), the world is up, the
 // Galaxy tile unlocks and is the bright one, pointing at it gets the galaxy ready before any click, you sign for your
 // land and walk east onto the next plot; on the next visit the page gets it ready by itself with your plot, and the
@@ -37,31 +37,31 @@ test("landing to world to galaxy: one bright next step on each screen, and the g
   await waitFor(tab, "the landing", `!!document.querySelector(".landing")`, 60_000);
   expect(await tab.eval<string[]>(`[...document.querySelectorAll(".landing .bright")].map((b) => b.textContent)`)).toEqual([expect.stringContaining("Create your world")]);
 
-  // Create your world, signed in at the stand-in eqosys: back on your world, and the next step has the focus: Pick your
-  // land (Copy quiet under it), then, the desert kept, Copy: the prompt.
+  // Create your world, signed in at the stand-in eqosys: back on your world, on the first screen, Copy focused, and
+  // no Roam tile yet.
   eqosys.as({ id: "u_ada", email: "ada@example.com", name: "Ada" });
   const room = await signIn(tab, eqosys.url);
-  await waitFor(tab, "Pick your land focused", `document.activeElement?.matches(".pick [data-land]")`);
-  expect(await tab.eval<string>(`document.querySelector(".dock").dataset.stage`)).toBe("connect");
-  expect(await tab.eval<boolean>(`document.querySelector(".dock button.big").classList.contains("quiet")`)).toBe(true);
+  await waitFor(tab, "Copy focused", `document.activeElement?.matches(".dock button.big")`);
+  expect(await tab.eval<string>(`document.querySelector(".dock").dataset.state`)).toBe("need-agent");
+  expect(await tab.eval<boolean>(`!!document.querySelector("[data-galaxy-tile], .pick")`)).toBe(false);
   // Streaming this: the room shows nowhere on screen or in the address bar until the eye is pressed.
   expect(await tab.eval<boolean>(`location.href.includes(${JSON.stringify(room)}) || document.body.innerText.includes(${JSON.stringify(room)})`)).toBe(false);
-  await tab.eval(`document.querySelector(".pick-keep").click()`);
-  await waitFor(tab, "Copy focused", `document.activeElement?.matches(".dock button.big:not(.quiet)")`);
   expect(await tab.eval<boolean>(`!!document.querySelector(".landing")`)).toBe(false);
-
-  // Signed in, world not made: the tile is locked, and pointing at it gets nothing ready.
-  await pointAt(tab);
-  await Bun.sleep(1500);
-  expect(await galaxyFetches(tab)).toEqual([]);
-  expect([...eqosys.unlocked]).toEqual([]);
 
   // The agent starts with the room's MCP line: Claude Code's initialize, and the console says Connected, by name.
   await waitFor(tab, "the relay", `!!document.querySelector(".live.on")`, 20_000);
   const mcp = await fetch(`${base}/api/r/${room}/mcp`, { method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "claude-code", version: "2" } } }) });
   expect(mcp.ok).toBe(true);
-  await waitFor(tab, "Connected", `document.querySelector(".dock").dataset.stage === "ask" && document.querySelector(".link-card")?.textContent.includes("Claude Code")`);
+  await waitFor(tab, "Connected", `document.querySelector(".dock").dataset.state === "connected" && document.querySelector(".link-card")?.textContent.includes("Claude Code")`);
+  // Signed in, world not made: the tile is there now, locked, and pointing at it gets nothing ready.
+  await pointAt(tab);
+  await Bun.sleep(1500);
+  expect(await galaxyFetches(tab)).toEqual([]);
+  expect([...eqosys.unlocked]).toEqual([]);
+  // Connected: Pick your land is offered; the desert kept.
+  await waitFor(tab, "Pick your land", `!!document.querySelector(".pick-keep")`);
+  await tab.eval(`document.querySelector(".pick-keep").click()`);
   // Then it looks, says what it's doing, and changes the starter with one edit (no whole-file write).
   await tool(tab, "page_read", {});
   await tool(tab, "page_status", { text: "Asking about your world" });
@@ -77,11 +77,11 @@ test("landing to world to galaxy: one bright next step on each screen, and the g
   await waitFor(tab, "the galaxy unlocked", `!!document.querySelector("[data-galaxy-tile].next")`, 45_000);
   // The focus goes on to Roam, the next step.
   await waitFor(tab, "the Galaxy tile focused", `document.activeElement?.matches("[data-galaxy-tile].next")`);
-  expect(await tab.eval<string>(`document.querySelector(".dock").dataset.stage`)).toBe("made");
+  expect(await tab.eval<string>(`document.querySelector(".dock").dataset.state`)).toBe("made");
   // Made, it is kept on the eqosys account, and eqosys's toast says so.
   await waitFor(tab, "the achievement toast", `document.querySelector(".eq-toasts")?.textContent.includes("world-builder")`);
   expect([...eqosys.unlocked]).toEqual(["played", "world-builder"]);
-  expect(await tab.eval<boolean>(`!document.querySelector(".dock button.big:not(.quiet)")`)).toBe(true);
+  expect(await tab.eval<boolean>(`!document.querySelector(".dock button.big")`)).toBe(true);
 
   // Pointing at it gets the galaxy ready. Not signed for your land yet, so no plot is claimed, but three.js, the scene
   // and your own land are ready before any click.
@@ -137,7 +137,7 @@ test("an agent that started first shows as connected, and a bot's build with the
   await fetch(`${api}/mcp`, { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { clientInfo: { name: "codex-mcp-client" } } }) });
   const tab = await openTab(chrome.cdp, { w: 1280, h: 800 }, false, true);
   await load(chrome.cdp, tab, `${base}/r/${room}`, 0);
-  await waitFor(tab, "Connected", `document.querySelector(".dock")?.dataset.stage === "ask" && document.querySelector(".link-card")?.textContent.includes("Codex")`, 60_000);
+  await waitFor(tab, "Connected", `document.querySelector(".dock")?.dataset.state === "connected" && document.querySelector(".link-card")?.textContent.includes("Codex")`, 60_000);
   expect(await tab.eval<string>(`document.querySelector(".mcp-pill").textContent`)).toBe("MCP: active");
   // The console is a window now: the arrow keys on its title bar move it, and this tab keeps the spot.
   const left = () => tab.eval<number>(`document.querySelector(".dock").getBoundingClientRect().left`);
@@ -167,6 +167,9 @@ test("signed out, pointing at or touching the Galaxy tile gets nothing ready", a
   await load(chrome.cdp, tab, base, 0);
   await waitFor(tab, "the landing", `!!document.querySelector(".l-skip")`, 60_000);
   await tab.eval(`document.querySelector(".l-skip").click()`);
+  await waitFor(tab, "the relay", `!!document.querySelector(".live.on")`, 20_000);
+  const room = await tab.eval<string>(`sessionStorage.getItem("agentworld:tab")`);
+  await fetch(`${base}/api/r/${room}/status`, { method: "POST", body: "connected" });
   await waitFor(tab, "the console", `!!document.querySelector("[data-galaxy-tile].locked")`);
   await tab.eval(`document.querySelector("[data-galaxy-tile]").dispatchEvent(new Event("touchstart", { bubbles: true }))`);
   await pointAt(tab);
@@ -183,5 +186,5 @@ test("a pasted prompt needs no setup: the agent's first curl says it is connecte
   await tab.eval(`document.querySelector(".l-skip")?.click()`);
   await waitFor(tab, "the relay", `!!document.querySelector(".live.on")`, 20_000);
   expect((await fetch(`${base}/api/r/${room}/status`, { method: "POST", body: "connected" })).ok).toBe(true);
-  await waitFor(tab, "Connected", `document.querySelector(".dock").dataset.stage === "ask" && document.querySelector(".feed .t-say")?.textContent.includes("connected")`);
+  await waitFor(tab, "Connected", `document.querySelector(".dock").dataset.state === "connected" && document.querySelector(".feed .t-say")?.textContent.includes("connected")`);
 });

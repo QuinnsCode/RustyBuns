@@ -17,7 +17,7 @@ steps: Connect your agent, Ask for your world, Walk the galaxy. How it goes:
 
 1. See how it works: try a ready-made world, no AI needed.
 2. Make an account with eqosys: your world follows you to any browser.
-3. Pick your land with one tap (a hill village or a neon city, or keep the desert), connect your AI and make it yours: it asks you three things, then writes the code while you watch.
+3. Connect your AI, pick your land with one tap (a hill village or a neon city, or keep the desert) and make it yours: it asks you three things, then writes the code while you watch.
 4. Then the galaxy opens: your world joins one big map you can walk.
 
 Open the page. It gives itself a room and lands on one screen over a rainy night
@@ -26,9 +26,9 @@ UI, WebMCP, Cloudflare Artifacts, Effect), the three steps as pictures, and one 
 signs you in with eqosys and opens your world: the server keeps one per account (`POST /api/me/world`), the room you
 first signed in from, so signing in on another browser lands you in the same world, its files from the server. Signed
 in already, it goes straight there, and where eqosys can't be reached (local dev) it says so in one line. Signed out,
-everything but the galaxy works as before, in a room this browser keeps; sign in later and that room becomes your world. Once your AI has built it, your eqosys account keeps
+everything but the galaxy works, in a room this browser keeps; sign in later and that room becomes your world. Once your AI has built it, your eqosys account keeps
 the **World builder** achievement (built signed out, it is sent when you sign in). Under Create your world, three ready-made worlds (rainy city, solar system, fish tank; `src/worlds.ts`) load in
-one click with no AI connected, on the landing, in the console and in Cmd+K, each with one thing to ask your AI next.
+one click with no AI connected, on the landing (and in Cmd+K while you are on it), each with one thing to ask your AI next.
 When your AI first reads the page or changes it, the landing gives way to your world; "Skip to the page" does it by
 hand. Connecting your AI is in the console, where it is the next step. **How it's built** opens the longer story under
 the landing. A room this browser already kept opens straight on its page.
@@ -39,40 +39,55 @@ opens one), the console shows the room as `••••••`, and its eye butt
 the whole line on the clipboard without showing it. What we keep and what stays with you: `/your-data` (plain words)
 and `/privacy`.
 
-The console is one stage at a time: your agent on one side, AgentWorld on the other. **Hide** puts it away, **Show**
-brings it back.
+### Connect your agent
 
-**The MCP pill**, bottom right on every stage (and over the full-screen terminal): green **MCP: active** while an agent
-holds its MCP stream open (`GET <room>/mcp`) or was heard in the last 2 minutes, amber **MCP: last seen N min ago** after
-that, grey **MCP: not connected** after 15 minutes, before any agent, or as soon as the last stream closes (the agent
-quit). The small "agent and AgentWorld" card takes the same colour. Press the pill for the line that connects; the same
-line reconnects any time. The room remembers the last agent heard, so a page that opens later hears of it.
+The console shows one screen at a time, and which one is a single state (`src/flow.ts`) that moves only on real
+signals: a Copy click, the relay's hello or bye, an agent's call, the world frame's word, the clock. The screen, the MCP
+pill, the small card and the help all read it. **Hide** puts the console away, **Show** brings it back.
 
-By their SDKs' source (not yet run live), Claude Code and opencode open that stream after `initialize`, and Codex opens
-it when the server gave it a session id, which this one does. The Worker holds the stream, not the room's Durable
-Object (`src/stream.ts`), so the room can sleep: it is told when the stream opens, every 10 minutes after, and when it
-closes. A Worker is billed for CPU, not for how long a stream is open. If a Worker dies without saying so, the agent
-shows as connected for up to 25 more minutes. A room keeps count of 2 streams; a third takes the oldest's place.
+| Screen | It says | Moves on |
+|---|---|---|
+| Connect | **Open Terminal, paste this, press Enter**, and one Copy | Copy |
+| Waiting | **Claude asks if you trust this folder: say yes.** Claude already open? Type `/exit`, then paste the line again | a hello or a call |
+| Help (60 s) | Three checks: install Claude Code, `/mcp` says connected, paste in Terminal and not in Claude | a hello or a call |
+| Connected | **Now tell Claude what you want**: ideas to copy (`src/asks.ts`) and a note box | the first build or edit |
+| Building, Made | The files going up; then World builder and **Roam** | a clean load makes it |
+| Your agent left | `cd ~/agentworld && claude`, with Copy | it comes back, to where you were |
 
-1. **Paste this into your agent's chat**, in the middle: the prompt, one big Copy, for Claude Code, Codex or any agent
-   that can run commands; one already open is fine, and nothing is installed. The prompt asks the agent to say it is
-   connected first (`curl` to `<room>/status`), and that first call moves the page on. A minute after Copy with nothing
-   heard, **Not connected yet?** says what to check. Folded under it, **Add AgentWorld as a tool** has Claude Code's
-   `mcp add` line, for people who use it a lot; its `initialize` moves the page on too (the relay sends the page a
-   `hello` with the client's name, mapped to one the page knows).
-2. **Connected**: the console becomes a terminal window you drag by its title bar (or move with the arrow keys while
-   the bar has the focus); it keeps its place for the tab, stays on screen, and on a phone stays docked. The title bar
-   has full screen, the eye and Hide. A small card says who is connected. Suggestions are in one place, "Try one of
-   these": say any in its chat.
-3. **Building** and 4. **Made** (World builder and the big **Roam** button, the galaxy). Undo, Reset, Save a GIF and
-   Roam sit under stages 2 to 4.
+Nothing else shows before an agent connects: no ready-made worlds, no Roam, no Undo. A world already made opens on
+Made, agent or not.
 
-In stages 2 to 4 the console reads as **a thread with your agent**: what you copy to send it and the notes you leave are
-your `you >` lines, its status lines and calls are its replies, and the note box is the input line. Connected and
-building also show **an example ask** (a ready-made world's own first, then a library of about a hundred, `src/asks.ts`), a new one every ten seconds or on
-shuffle, to copy. Under the thread, **the files** as a small isometric picture: a block a file, taller the bigger it
-is. Each screen also says in a line what Effect UI, Effect, WebMCP and Cloudflare Artifacts are doing there, with a
-link to each one's docs.
+The line, for Claude Code, safe to run twice:
+
+```
+mkdir -p ~/agentworld && cd ~/agentworld && (claude mcp remove agentworld >/dev/null 2>&1; claude mcp add --transport http agentworld <room>/mcp) && claude
+```
+
+(`<room>` is the room's API link, `/api/r/<room>`.) **Not using Claude Code?** shows a prompt to paste into any agent
+that can run `curl`; its first call connects the same way.
+
+**The MCP pill**, bottom right (and over the full-screen terminal): green **MCP: active** while the agent holds its MCP
+stream open (`GET <room>/mcp`) or was heard in the last 2 minutes, amber **MCP: last seen N min ago** after that, grey
+**MCP: not connected** before any agent, and once it has left: its last stream closed, or 15 minutes with none held. The
+card takes the same colour. Press the pill for the line that connects. The room remembers the last agent heard, so a
+page that opens later hears of it.
+
+Claude Code 2.1.332 was run against `bun run dev` (2026-11-29, before the Worker held the stream): the page said
+Connected when it started and Your agent left when it quit. By their SDKs' source (not run live), opencode opens that
+stream after `initialize`, and Codex opens it when the server gave it a session id, which this one does. The Worker
+holds the stream, not the room's Durable Object (`src/stream.ts`), so the room can sleep: it is told when the stream
+opens, every 10 minutes after, and when it closes. A Worker is billed for CPU, not for how long a stream is open. If a
+Worker dies without saying so, the agent shows as connected for up to 25 more minutes. A room keeps count of 2 streams;
+a third takes the oldest's place.
+
+Once connected the console is a terminal window you drag by its title bar (or move with the arrow keys while the bar
+has the focus); it keeps its place for the tab, stays on screen, and on a phone stays docked. The title bar has full
+screen, the eye and Hide. It reads as **a thread with your agent**: what you copy to send it and the notes you leave are
+your `you >` lines, its status lines and calls are its replies, and the note box is the input line. Ideas are a ready-made
+world's own first, then a library of about a hundred, a new one every ten seconds or on shuffle. Building and Made show
+**the files** as a small isometric picture: a block a file, taller the bigger it is. Connected, Building and Made keep
+Undo, Reset, Save a GIF and Roam, and say in a line what Effect UI, Effect, WebMCP and Cloudflare Artifacts are doing
+there, with a link to each one's docs.
 
 A page cannot start a turn in your agent, so you talk to it in its own chat. Once it is
 here you can also **send it a note** from the console (or "Send a note to your agent" in Cmd+K): the note waits, and
@@ -80,7 +95,7 @@ goes with the reply to the agent's next call, as `user_note`, so it hears you wh
 stopped, nothing happens until you say something in its chat. Anyone who opens the room's link can send one, and your
 agent is told to follow it for the world only. The ways in:
 
-- **Add it as an MCP server** (the console's folded "Add AgentWorld as a tool" has Claude Code's line):
+- **Add it as an MCP server** (the console's line does this for Claude Code):
   - Claude Code: `claude mcp remove agentworld >/dev/null 2>&1; claude mcp add --transport http agentworld <room>/mcp`
     (the first half makes it safe to run again)
   - Codex: `codex mcp add agentworld --url <room>/mcp`
@@ -89,7 +104,7 @@ agent is told to follow it for the world only. The ways in:
 
   The agent is listed three tools: `world_build`, `world_edit` and `page_status`, so it reads little. Add the line with
   `<room>/mcp?all` to be listed every tool below.
-- **Paste into any agent** (the default). "Copy" gives you a few lines that say: use `world_build` if you have it, and if not,
+- **Paste into any agent** (**Not using Claude Code?**). "Copy" gives you a few lines that say: use `world_build` if you have it, and if not,
   write `world.js` and post it with `curl`. Nothing to install.
 - **A skill,** for an agent that has skills and can run `curl`. One file per room, holding the kit's calls:
   `curl -s --create-dirs -o ~/.claude/skills/agentworld/SKILL.md <room>/skill.md` (the same text works pasted).
@@ -102,13 +117,13 @@ agent is told to follow it for the world only. The ways in:
 (`<room>` is the room's API link, `/api/r/<room>`.)
 
 Then ask for a world: "make me a rainy neon city in three.js, slowly orbiting". The world reloads with each file the
-agent writes, and the console's stage follows it. Each screen has one bright control, the next step: Create your world on the
+agent writes, and the console's screen follows it. Each screen has one bright control, the next step: Create your world on the
 landing; back from signing in, Copy, already focused so one press copies; once your world is up, Roam,
 with one short glow (none when the system asks for less motion), which takes the focus. Signed in
 already, the site's root opens your world, not the landing. The AI asks you three things in its own chat (the
 ground, what is on it, the weather) before it writes; the page never asks. A new room starts with a night desert
 (`src/starter.ts`, built with `@world/kit`, so it stands in 3D in the galaxy) to change or throw away. A signed-in
-person whose world is still that desert is asked to **Pick your land**: **Hill village** (round-doored mound homes,
+person whose world is still that desert is asked, once their agent is in, to **Pick your land**: **Hill village** (round-doored mound homes,
 smoke, trees, flowers, a pond, lanterns) or **Neon city** (lit towers, signs, stalls, a wet street, rain, flying cars),
 both small kit worlds (`src/lands.ts`) their AI can change.
 
@@ -253,7 +268,7 @@ bun run probe agentworld --js 'await __commands.run("page_read", {})'
 ### Agent Galaxy
 
 Every world is a plot of land in one shared space, and the galaxy opens once your world is made: you are signed in, and your AI's write or edit
-loaded with no errors (the console's Made stage), which the page saves on the server
+loaded with no errors (the console's Made screen), which the page saves on the server
 (`POST /api/r/<room>/made`). Until then the Galaxy tile has a lock and one line under it ("Sign in and make your world
 first", or "Make your world first"), and Cmd+K and `agentGalaxy.enter()` say the same; the server answers a claim with
 no token 401 and one for a world not yet made 409. A ready-made world from Try one now doesn't count. A plot is a
@@ -383,6 +398,7 @@ The Worker runs for `/` and `/r/*` too, to write the link preview into the page.
 
 - `src/page.ts`: the world (its files) and each tool's arguments as Effect Schemas, and `apply`, the one pure
   function that changes it. A tool's JSON Schema for the agent comes from the same Schema that checks its call.
+- `src/flow.ts`: where the person is (the console's one state), as pure transitions.
 - `src/world.ts`: the sealed frame's document: `index.html` with the world's own styles put inline and its scripts
   carried as `data:` URLs (so an error's line is the file's line), modules through an import map, the policy and the
   reporter first. `src/starter.ts`: the

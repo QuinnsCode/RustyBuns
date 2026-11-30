@@ -7,10 +7,10 @@ import { Effect, Layer, Option, Schema } from "effect";
 import { layer as agent, savedKey, unsavedKey } from "./agent.ts";
 import { Page, starter } from "./page.ts";
 import { exportGif, shareView, startPictures } from "./pictures.ts";
-import { addCommands } from "@rustybuns/util/commands";
+import { addCommands, buttonCommand } from "@rustybuns/util/commands";
 import { mountPalette } from "@rustybuns/util/palette";
 import { startCity } from "./city.ts";
-import { connectLines, linksFor, prompt } from "./doors.ts";
+import { claudeStart, linksFor, prompt } from "./doors.ts";
 import { READY } from "./worlds.ts";
 import { ProfilePage } from "./ProfilePage.ts";
 import { ROOM } from "./tools.ts";
@@ -64,21 +64,22 @@ const galaxy = startGalaxy(room);
 
 // Cmd+K: the page's own tools (agent.ts puts them up) and, for a person only, the two lines that connect an AI.
 const copy = (text: string) => navigator.clipboard.writeText(text).then(() => "Copied", () => "The clipboard said no: copy it from the console.");
-const claudeLine = connectLines(linksFor(location.origin, room))[0]!.text;
+const claudeLine = claudeStart(linksFor(location.origin, room));
+// The console's own Copy when it is on screen, so the page starts waiting for the agent as a click would.
+const copyAs = (what: string, text: string) => {
+  const b = document.querySelector<HTMLButtonElement>(`[data-copy="${what}"]`);
+  if (!b) return copy(text);
+  b.click();
+  return "Copied";
+};
 addCommands([
-  // The same buttons a person sees, on the landing and in the dock.
-  // The levels are on the landing and in the console until your agent connects; after that this says so.
-  ...READY.map((w) => ({ name: `page_try_${w.name.toLowerCase().replaceAll(" ", "_")}`, title: `Try the ${w.name.toLowerCase()}`, group: "Try one", agent: false, answers: true,
-    description: "Loads this ready-made world. Undo takes it back.", execute: () => {
-      const b = document.querySelector<HTMLButtonElement>(`[data-try="${w.name}"]`);
-      if (!b) return "The levels are shown before your agent connects, on a world not made yet.";
-      b.click();
-      return `Loaded the ${w.name.toLowerCase()}`;
-    } })),
+  // The landing's own buttons: listed while they are on screen.
+  ...READY.map((w) => buttonCommand(`[data-try="${w.name}"]`, { name: `page_try_${w.name.toLowerCase().replaceAll(" ", "_")}`, title: `Try the ${w.name.toLowerCase()}`, group: "Try one", agent: false,
+    description: "Loads this ready-made world. Undo takes it back." })),
   { name: "page_copy_claude_line", title: "Copy the Claude Code line", group: "Connect", agent: false, answers: true,
-    description: "Puts this room's claude mcp add line on the clipboard.", execute: () => copy(claudeLine) },
+    description: "Puts the Terminal line that connects Claude Code to this room on the clipboard.", execute: () => copyAs("line", claudeLine) },
   { name: "page_copy_prompt", title: "Copy the prompt for any AI", group: "Connect", agent: false, answers: true,
-    description: "Puts the paste-into-any-agent prompt for this room on the clipboard.", execute: () => copy(prompt(linksFor(location.origin, room))) },
+    description: "Puts the paste-into-any-agent prompt for this room on the clipboard.", execute: () => copyAs("prompt", prompt(linksFor(location.origin, room))) },
   { name: "page_export_gif", title: "Export GIF", group: "Share", agent: false, answers: true,
     description: "Records three seconds of the world and downloads an animated GIF.", execute: () => exportGif(room) },
   { name: "page_copy_view_link", title: "Copy the view link", group: "Share", agent: false, answers: true,

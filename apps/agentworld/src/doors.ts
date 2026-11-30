@@ -21,6 +21,14 @@ export const connectLines = (l: Links) => [
   { what: "opencode", text: `opencode mcp add agentworld --url ${l.mcp}` },
 ];
 
+/** What a person with Claude Code pastes into Terminal: its own folder, the room's tools, then Claude. Safe to run
+ *  again. */
+export const claudeStart = (l: Links) => `mkdir -p ~/agentworld && cd ~/agentworld && (${connectLines(l)[0]!.text}) && claude`;
+/** Back to the same Claude later: the folder keeps the room's tools. */
+export const CLAUDE_AGAIN = "cd ~/agentworld && claude";
+/** Claude Code's own install line (code.claude.com/docs/en/setup, checked 2026-11-29). */
+export const CLAUDE_INSTALL = "curl -fsSL https://claude.ai/install.sh | bash";
+
 export const statusLine = (api: string, says = "few words") => `curl -sd '${says}' ${api}/status`;
 export const buildLine = (api: string) => `curl -sS --data-binary @world.js ${api}/build`;
 
