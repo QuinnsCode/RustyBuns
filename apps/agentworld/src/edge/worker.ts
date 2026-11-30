@@ -2,14 +2,15 @@
 // Object per room that relays agents' calls to the page open in someone's browser (../relay.ts). /api/r/<room>/socket
 // is the page's socket; /tools and /mcp are the agents' doors; /picture and the page's link preview are share.ts;
 // /world is the room's saved world and /made marks it made (../saved.ts), each change kept in the room's Artifacts
-// repo (../keep.ts) by the object's alarm; /files are the files beside it (../files.ts); what all rooms together may
-// put in Artifacts is counted by the Galaxy (../budget.ts). /api/galaxy is Agent Galaxy, one Durable
+// repo (../keep.ts) by the object's alarm; /files are the models beside it, in R2 (../files.ts); what all rooms
+// together may store is counted by the Galaxy (../budget.ts). /api/galaxy is Agent Galaxy, one Durable
 // Object for the whole map (./galaxy.ts), which also keeps each signed-in person's world (/api/me/world). `bun run deploy`.
 import { type RoomCtx, type RoomSocket, Sockets } from "@rustybuns/util/room";
 import { json } from "@rustybuns/util/http";
-import { type Spend, spendAt } from "../budget.ts";
-import { fileBucket, filesHttp } from "../files.ts";
+import { roomSpend, type Spend, spendAt } from "../budget.ts";
+import { type Bucket, filesHttp, type Models } from "../files.ts";
 import type { Kv } from "../galaxy.ts";
+import { Home } from "../home.ts";
 import type { Repos } from "../keep.ts";
 import { fromPage, linksFor, Relay } from "../relay.ts";
 import { KEEP_AFTER_MS, Saved } from "../saved.ts";
@@ -27,6 +28,8 @@ interface Env {
   EQOSYS_URL?: string;
   /** One repo per room (../keep.ts). */
   ARTIFACTS?: Repos;
+  /** The models beside the worlds (../files.ts). */
+  MODELS?: Bucket;
 }
 
 /** /api/r/<room><rest>: the room and the rest of the path, or null. */
@@ -69,39 +72,55 @@ export class Room {
   private uploads = pictureBucket();
   private saved: Saved;
   private repos: Repos | null;
-  private files = fileBucket();
   private spend: Spend;
+  private models: Models | null;
+  private kv: Kv;
+  /** What each room name does with no page open (one object, one name: made at its first request). */
+  private home: Home | null = null;
   constructor(ctx: RoomCtx & { storage: Storage & Kv }, env: Env) {
+    this.kv = ctx.storage;
     this.pictures = { get: () => ctx.storage.get<Uint8Array<ArrayBuffer>>("picture"), put: (bytes) => ctx.storage.put("picture", bytes) };
-    // A page only answers calls: a few frames a second, each at most a page's worth of JSON.
-    this.sockets = new Sockets(ctx, { maxBytes: 256_000, rate: 20, burst: 40 });
+    // A page only answers calls: a few frames a second, each at most one file's worth of JSON.
+    this.sockets = new Sockets(ctx, { maxBytes: 8_000_000, rate: 20, burst: 40 });
     this.repos = env.ARTIFACTS ?? null;
-    this.spend = spendAt((req) => env.GALAXY.get(env.GALAXY.idFromName("galaxy")).fetch(req));
+    const galaxy = (req: Request) => env.GALAXY.get(env.GALAXY.idFromName("galaxy")).fetch(req);
+    this.spend = roomSpend(ctx.storage, spendAt(galaxy));
+    this.models = env.MODELS ? { bucket: env.MODELS, repos: this.repos, spend: roomSpend(ctx.storage, spendAt(galaxy, "/spend-models"), "r:models") } : null;
     // One alarm at a time: a change while one is set goes out with it.
     const later = async () => { if ((await ctx.storage.getAlarm()) === null) await ctx.storage.setAlarm(Date.now() + KEEP_AFTER_MS); };
     this.saved = new Saved(ctx.storage, this.repos && { repos: this.repos, spend: this.spend, later });
-    this.relay = new Relay(() => {
+    this.relay = this.relayFor(null);
+  }
+  private relayFor(home: Home | null) {
+    return new Relay(() => {
       const newest = this.sockets.open().sort((a, b) => (this.sockets.who(b)?.at ?? 0) - (this.sockets.who(a)?.at ?? 0))[0];
-      return newest ? (frame) => newest.send(frame) : null;
-    });
+      return newest ? Object.assign((frame: string) => newest.send(frame), { drop: () => newest.close(4000, "not answering") }) : null;
+    }, undefined, home);
   }
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
     const r = roomOf(url.pathname);
     if (!r) return json({ error: "not a room" }, 404);
+    if (!this.home) {
+      this.home = new Home(this.kv, this.saved, r.room, this.models);
+      this.relay = this.relayFor(this.home);
+    }
     if (r.rest === "/socket") {
       if (req.headers.get("Upgrade") !== "websocket") return json({ error: "this is the page's socket" }, 426);
       if (!fromPage(req)) return json({ error: "only this site's page may hold the room" }, 403);
-      return this.sockets.upgrade({ at: Date.now() }).response;
+      const { server, response } = this.sockets.upgrade({ at: Date.now() });
+      await this.relay.greet((frame) => server.send(frame));
+      return response;
     }
     if (r.rest === "/picture") return pictureHttp(req, this.pictures, this.uploads);
     if (r.rest === "/world") return this.saved.http(req);
     if (r.rest === "/made") return this.saved.http(req, true);
-    if (r.rest === "/files" || r.rest.startsWith("/files/")) return filesHttp(req, this.repos, this.spend, this.files, r.room, r.rest);
+    if (r.rest === "/files" || r.rest.startsWith("/files/")) return filesHttp(req, this.models, this.home.uploads, r.room, r.rest);
     return this.relay.http(req, r.rest, linksFor(url.origin, r.room));
   }
   /** A throw is retried by the runtime, and the next change sets the alarm again. */
   alarm() { return this.saved.keep(); }
+  /** An answer to a call from before the object slept finds nothing waiting, and is dropped. */
   webSocketMessage(ws: RoomSocket, raw: string | ArrayBuffer) {
     const f = this.sockets.frame(ws, raw);
     if (f) this.relay.heard(f.value);

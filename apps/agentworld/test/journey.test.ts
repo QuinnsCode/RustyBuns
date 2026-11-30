@@ -131,6 +131,31 @@ test("landing to world to galaxy: one bright next step on each screen, and the g
   expect(tab.noise.filter((n) => !n.startsWith("HTTP "))).toEqual([]);
 });
 
+test("an agent that started first shows as connected, and a bot's build with the page closed is there when it opens", async () => {
+  const room = "headlessroom2345", api = `${base}/api/r/${room}`;
+  // The agent connects before any page is open.
+  await fetch(`${api}/mcp`, { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { clientInfo: { name: "codex-mcp-client" } } }) });
+  const tab = await openTab(chrome.cdp, { w: 1280, h: 800 }, false, true);
+  await load(chrome.cdp, tab, `${base}/r/${room}`, 0);
+  await waitFor(tab, "Connected", `document.querySelector(".dock")?.dataset.stage === "ask" && document.querySelector(".link.on")?.textContent.includes("Codex")`, 60_000);
+  expect(await tab.eval<string>(`document.querySelector(".mcp-pill").dataset.mcp`)).toBe("on");
+  // A write while you watch lands on the construction site: its tower and its line.
+  await fetch(`${api}/tools/page_write_file`, { method: "POST", body: JSON.stringify({ path: "notes.txt", text: "a pond to the east" }) });
+  await waitFor(tab, "the site", `document.querySelector(".feed")?.textContent.includes("+ notes.txt 18 B") && [...document.querySelectorAll(".tower small")].some((t) => t.textContent === "notes.txt")`);
+  // The page keeps what it has on the server a second later.
+  for (let i = 0; i < 100 && !(await fetch(`${api}/world`).then((r) => r.ok)); i++) await Bun.sleep(100);
+
+  // Closed: a bot builds with curl, on its schedule.
+  await load(chrome.cdp, tab, "about:blank", 0);
+  await Bun.sleep(300);
+  const built = await fetch(`${api}/build`, { method: "POST", body: `document.body.textContent = "the bot was here";` });
+  expect(await built.text()).toContain("ok\nnote: no page is open");
+  await load(chrome.cdp, tab, `${base}/r/${room}`, 0);
+  await waitFor(tab, "the bot's build", `__commands.run("page_read_file", { path: "world.js" }).then((r) => r.text?.includes("the bot was here"))`, 30_000);
+  expect(await tab.eval<string>(`__commands.run("world_connect", {}).then((r) => r.mcp)`)).toBe(`${api}/mcp`);
+  expect(tab.noise.filter((n) => !n.startsWith("HTTP "))).toEqual([]);
+});
+
 test("signed out, pointing at or touching the Galaxy tile gets nothing ready", async () => {
   const tab = await openTab(chrome.cdp, { w: 390, h: 844 }, true, true);
   await load(chrome.cdp, tab, base, 0);

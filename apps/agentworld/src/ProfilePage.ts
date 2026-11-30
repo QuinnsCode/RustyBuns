@@ -9,11 +9,13 @@ import { Command, Component, Subscription, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Effect, Queue, Schema, Stream } from "effect";
 import { runCommand } from "@rustybuns/util/commands";
-import { Agent, Call, type Request, Seen } from "./agent.ts";
+import { Agent, Call, Seen } from "./agent.ts";
 import { NOTE_MAX } from "./answers.ts";
-import { apply, backdropUrl, Page, starter } from "./page.ts";
+import { backdropUrl, listing, Page, starter } from "./page.ts";
 import { exportGif, type GifState, watchGif } from "./pictures.ts";
-import { linksFor, prompt } from "./relay.ts";
+import { connectLines, linksFor, prompt } from "./doors.ts";
+import { type Asked, step } from "./run.ts";
+import { type Mcp, mcpState, sizeWords, towerHeight, wrote, type Wrote } from "./site.ts";
 import { copyright, FOOT_LINKS, MAKER, TAGLINE } from "./foot.ts";
 import { listTools } from "./tools.ts";
 import { WorldFrame } from "./world-frame.ts";
@@ -37,8 +39,17 @@ export const PageMessage = UiSchema.TaggedEnum({
   ClickedLeaveLanding: {},
   CompletedReportPage: {},
   ChangedRelay: { online: Schema.Boolean },
-  /** An agent's MCP client connected to this room (agent.ts's hello): the artist is here. */
-  ArtistHere: { agent: Schema.String },
+  /** An agent was heard from, `ago` milliseconds before `now` (agent.ts): the MCP pill, and the artist is here. */
+  Heard: { agent: Schema.NullOr(Schema.String), ago: Schema.Number, now: Schema.Number },
+  /** The clock, so the pill says when an agent has gone quiet. */
+  Ticked: { now: Schema.Number },
+  /** A world built while no page was open (a bot's build). */
+  ArrivedBuilt: { page: Page },
+  /** A line for the construction site (agent.ts). */
+  Said: { text: Schema.String, bad: Schema.Boolean },
+  ClickedPill: {},
+  /** The construction site fills the window, or goes back to its card. */
+  ClickedBig: {},
   /** Which artist the person says they have: its connect line shows. */
   PickedArtist: { name: Schema.String },
   /** The eye: show the room's secret link in the console, or hide it again. */
@@ -110,7 +121,10 @@ export const CopyText = Command.make("agentworld/CopyText", { args: { what: Sche
     onFailure: () => PageMessage.FailedCopy({ what }),
   })));
 
-const Logged = Schema.Struct({ call: Schema.Number, tool: Schema.String, error: Schema.NullOr(Schema.String) });
+/** One line of the construction site: `n` keys it, `call` is the agent's call (0 a person's, -1 a line about one). */
+const Logged = Schema.Struct({ n: Schema.Number, call: Schema.Number, tool: Schema.String, error: Schema.NullOr(Schema.String),
+  wrote: Schema.Array(Schema.Struct({ path: Schema.String, bytes: Schema.Number, how: Schema.Literals(["new", "changed", "gone"]) })) });
+type Logged = typeof Logged.Type;
 
 /** Tell the agent (and page_read) what the page is now. */
 export class ReportPage extends Command.Service<ReportPage>()("agentworld/ReportPage", {
@@ -148,6 +162,12 @@ const Model = Schema.Struct({
   status: Schema.NullOr(Schema.String),
   /** Who connected (ArtistHere), or "Your agent" once a call comes with no hello first; null until then. */
   artist: Schema.NullOr(Schema.String),
+  /** When an agent was last heard from, and the time now: the MCP pill. */
+  mcpAt: Schema.NullOr(Schema.Number), now: Schema.Number,
+  /** The pill's card is open. */
+  pill: Schema.Boolean,
+  /** The construction site fills the window. */
+  big: Schema.Boolean,
   /** The artist the person picked, for its connect line. */
   pick: Schema.String,
   /** The room's link shows in the console: only after the eye is pressed. */
@@ -174,23 +194,10 @@ const Props = Schema.Struct({ room: Schema.String, origin: Schema.String, initia
 
 const Def = Html.component({ name: "ProfilePage", props: Props, model: Model, message: PageMessage });
 
-// A world is up to 400 KB of text, so its history keeps the last 20, not more.
-const HISTORY = 20, LOG = 8;
+const LOG = 40;
 
-/** A tool's request, or a person loading a ready-made world (worlds.ts), which no tool does. */
-type Asked = Request | { readonly _tag: "Load"; readonly files: Page["files"] };
-
-/** One request on the Model: the next Model and the error to report, if it couldn't be done. */
-export function step<M extends Pick<Model, "page" | "past">>(m: M, r: Asked): { model: M; error: string | null } {
-  if (r._tag === "Undo") {
-    const [page, ...past] = m.past;
-    return page ? { model: { ...m, page, past }, error: null } : { model: m, error: "nothing to undo" };
-  }
-  if (r._tag === "Status") return { model: { ...m, status: r.text }, error: null };
-  const out = r._tag === "Load" ? { page: { ...m.page, files: r.files } } : apply(m.page, r);
-  if ("error" in out) return { model: m, error: out.error };
-  return { model: { ...m, page: out.page, past: [m.page, ...m.past].slice(0, HISTORY) }, error: null };
-}
+/** `line` on top of the site's feed, numbered. */
+const logged = (log: readonly Logged[], line: Omit<Logged, "n">) => [{ n: (log[0]?.n ?? 0) + 1, ...line }, ...log].slice(0, LOG);
 
 /** Who asked for what: the agent's call, or a person's click (call 0, which no tool call waits on). */
 const asked = (m: typeof PageMessage.Type): [number, string, Asked] | null => {
@@ -211,15 +218,6 @@ const asked = (m: typeof PageMessage.Type): [number, string, Asked] | null => {
   }
 };
 
-/** The connect lines, one per agent: what each copy button copies. */
-export const connectLines = (origin: string, room: string) => {
-  const l = linksFor(origin, room);
-  return [
-    { what: "Claude Code", text: `claude mcp add --transport http agentworld ${l.mcp}` },
-    { what: "Codex", text: `codex mcp add agentworld --url ${l.mcp}` },
-    { what: "opencode", text: `opencode mcp add agentworld --url ${l.mcp}` },
-  ];
-};
 
 /** One button per ready-made world; the one on screen is pressed. */
 const tryView = Def.fragment((h, on: string | undefined) => h.div.class("tries").attrs({ role: "group", "aria-label": "Try a world" }).children(
@@ -240,6 +238,8 @@ const ICONS = {
   hourglass: ["M5 22h14", "M5 2h14", "M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22", "M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"],
   ask: ["M7.9 20A9 9 0 1 0 4 16.1L2 22Z", "M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3", "M12 17h.01"],
   code: ["m16 18 6-6-6-6", "m8 6-6 6 6 6"],
+  max: ["M8 3H5a2 2 0 0 0-2 2v3", "M21 8V5a2 2 0 0 0-2-2h-3", "M3 16v3a2 2 0 0 0 2 2h3", "M16 21h3a2 2 0 0 0 2-2v-3"],
+  min: ["M8 3v3a2 2 0 0 1-2 2H3", "M21 8h-3a2 2 0 0 1-2-2V3", "M3 16h3a2 2 0 0 1 2 2v3", "M16 21v-3a2 2 0 0 1 2-2h3"],
   info: ["M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20Z", "M12 16v-4", "M12 8h.01"],
   sparkles: ["M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0Z"],
   download: ["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "m7 10 5 5 5-5", "M12 15V3"],
@@ -261,9 +261,27 @@ const ICONS = {
 } as const;
 type Icon = keyof typeof ICONS;
 
-const SIGNS: readonly (readonly [string, Icon, string])[] = [
-  ["Effect UI", "layers", "cyan"], ["WebMCP", "plug", "pink"], ["Cloudflare Artifacts", "box", "amber"], ["Effect", "zap", "violet"],
+/** The four parts it's made of, and where to read about each (owner, 2026-11-29: they are the point). */
+export const DOCS = {
+  ui: "https://ui.effect.website/", webmcp: "https://webmachinelearning.github.io/webmcp/",
+  artifacts: "https://developers.cloudflare.com/artifacts/", effect: "https://effect.website/",
+} as const;
+const out = (href: string) => ({ href, target: "_blank", rel: "noreferrer" });
+
+const SIGNS: readonly (readonly [string, Icon, string, string])[] = [
+  ["Effect UI", "layers", "cyan", DOCS.ui], ["WebMCP", "plug", "pink", DOCS.webmcp], ["Cloudflare Artifacts", "box", "amber", DOCS.artifacts], ["Effect", "zap", "violet", DOCS.effect],
 ];
+
+/** On each screen, in a few words, what each part is doing right there. */
+type Part = readonly [string, string, string];
+const AT: Readonly<Record<Stage, readonly Part[]>> = {
+  connect: [["Effect UI", "draws this card", DOCS.ui], ["WebMCP", "gives the page your tools", DOCS.webmcp], ["Artifacts", "will keep your world", DOCS.artifacts]],
+  ask: [["Effect", "carries each call here", DOCS.effect], ["WebMCP", "has the same tools", DOCS.webmcp]],
+  build: [["Effect UI", "redraws this live", DOCS.ui], ["Effect", "checks each write", DOCS.effect], ["Artifacts", "commits it", DOCS.artifacts]],
+  made: [["Artifacts", "keeps every version", DOCS.artifacts], ["Effect UI", "runs this page", DOCS.ui]],
+};
+const creditsView = Def.fragment((h, parts: readonly Part[]) => h.p.class("credits").children(
+  ...parts.map(([name, does, href]) => h.span.key(name).children(h.a.attrs(out(href)).children(name), ` ${does}`))));
 
 /** How it's built, for whoever scrolls past the landing: one card per piece, its words and a small picture of the idea. */
 type Show =
@@ -280,7 +298,7 @@ const PIECES: readonly { c: string; tag: string; title: string; says: string; sh
     show: { kind: "flow", items: [["index.html", "your AI wrote it"], ["Sealed frame", "scripts only"], ["Your world", "this tab"]] } },
   { c: "violet", tag: "Effect · Schema", title: "The bouncer",
     says: "The page checks every file before it lands. If one is wrong, your AI is told why and can fix it.",
-    show: { kind: "door", rows: [[true, 'path: "world.js"', "let in"], [false, 'path: "../secrets"', "bounced: a file name like world.js"], [false, "text: 3 MB", "bounced: a file is 100,000 characters at most"]] } },
+    show: { kind: "door", rows: [[true, 'path: "world.js"', "let in"], [false, 'path: "../secrets"', "bounced: a file name like world.js"], [false, "text: 30 MB", "bounced: a file is 1,000,000 characters at most"]] } },
   { c: "cyan", tag: "Effect UI", title: "The screen",
     says: "Each change reloads your world right away, so you watch it being built. Undo takes a change back.",
     show: { kind: "flow", loop: true, items: [["Your files", ""], ["A write arrives", ""], ["Work out what's next", ""], ["Reload the frame", ""]] } },
@@ -332,6 +350,46 @@ const icon = Def.fragment((h, name: Icon) => h.i.class("l-i").attrs({ "aria-hidd
 /** The console's one thing to do now (owner, 2026-11-29: "we are the art studio, you bring the artist"): bring your
  *  artist (connect it over MCP: the gate), ask for your world, watch it build, then roam. */
 export type Stage = "connect" | "ask" | "build" | "made";
+
+/** Always there once you're in the studio, bottom right: is your agent's MCP connected? Press it for the line that
+ *  connects, which reconnects any time. */
+const pillView = Def.fragment((h, p: { state: Mcp; open: boolean; artist: string | null; mins: number; line: string; shown: string; copied: boolean }) => {
+  const words = p.state === "on" ? "MCP" : p.state === "quiet" ? "MCP quiet" : "MCP not connected";
+  const who = p.artist ?? "your agent";
+  return h.div.class("mcp", p.state).children(
+    p.open && h.div.class("mcp-card").attrs({ role: "group", "aria-label": "MCP connection" }).children(
+      h.p(p.state === "on" ? `Connected: heard from ${who}.` : p.state === "quiet" ? `Nothing from ${who} for ${p.mins} min.` : "No agent has connected yet."),
+      h.p.class("muted").children("This line reconnects any time:"),
+      h.code(p.shown),
+      h.button.attr("type", "button").class("mini-line").on("click", PageMessage.ClickedCopy({ what: "reconnect", text: p.line })).children(icon(h, p.copied ? "check" : "copy"), p.copied ? "Copied" : "Copy"),
+    ),
+    h.button.attr("type", "button").class("mcp-pill").attrs({ "data-mcp": p.state, "aria-expanded": p.open ? "true" : "false", title: "Your agent's connection" })
+      .on("click", PageMessage.ClickedPill()).children(h.i.attr("aria-hidden", "true"), words),
+  );
+});
+
+/** The construction site: a tower for each file, as tall as it is big, and the agent's calls as they happen. */
+const siteView = Def.fragment((h, s: { files: { path: string; bytes: number }[]; log: readonly Logged[]; busy: boolean; big: boolean }) => {
+  const last = s.log.find((l) => l.wrote.length > 0);
+  const fresh = new Map((last?.wrote ?? []).map((w) => [w.path, last!.n]));
+  return h.div.class("site", s.busy && "working").children(
+    h.div.class("site-head").children(
+      h.span(`${s.files.length} ${s.files.length === 1 ? "file" : "files"} · ${sizeWords(s.files.reduce((n, f) => n + f.bytes, 0))}`),
+      h.button.attr("type", "button").class("big-toggle").attrs({ "aria-pressed": s.big ? "true" : "false", "aria-label": s.big ? "Back to the card" : "Full screen terminal", title: s.big ? "Back to the card" : "Full screen terminal" })
+        .on("click", PageMessage.ClickedBig()).children(icon(h, s.big ? "min" : "max")),
+    ),
+    h.div.class("skyline").attrs({ role: "img", "aria-label": `Your world's files: ${s.files.map((f) => `${f.path} ${sizeWords(f.bytes)}`).join(", ")}` }).children(
+      // A write keys its towers anew, so each one it touched drops in again.
+      ...s.files.slice(0, 24).map((f) => h.span.key(`${f.path}:${fresh.get(f.path) ?? 0}`).class("tower", fresh.has(f.path) && "new")
+        .attrs({ style: `--h:${towerHeight(f.bytes)}`, title: `${f.path} · ${sizeWords(f.bytes)}` }).children(h.i(), h.small(f.path.split("/").pop()!)))),
+    h.ol.class("feed").attrs({ "aria-label": "What your agent is doing", "aria-live": "polite" }).children(
+      ...s.log.map((l) => h.li.key(String(l.n)).class(l.error !== null && "bad", l.call === -1 && "sub").children(
+        h.span.class("what").children(l.tool),
+        ...l.wrote.slice(0, 6).map((w: Wrote) => h.span.key(w.path).class("wrote", w.how).children(`${w.how === "gone" ? "-" : w.how === "new" ? "+" : "~"} ${w.path}${w.how === "gone" ? "" : ` ${sizeWords(w.bytes)}`}`)),
+        l.error !== null && l.error !== l.tool && h.span.class("why").children(l.error),
+      ))),
+  );
+});
 export const stageOf = (s: Model["steps"], made: boolean): Stage => (s.up || made ? "made" : s.wrote ? "build" : s.here ? "ask" : "connect");
 /** The first thing to say once connected: the agent was told the rest when it connected (relay.ts). */
 export const FIRST_ASK = "Build my world";
@@ -342,7 +400,7 @@ export const masked = (text: string, room: string, reveal: boolean) => (reveal ?
 /** Each artist: the line that connects it to this room, the command that starts it, and how to get it. T3 Code runs
  *  Claude Code or Codex underneath; "Other" is any agent that can run curl, with the paste-in prompt. */
 export const artistLines = (origin: string, room: string) => {
-  const [claude, codex, opencode] = connectLines(origin, room);
+  const [claude, codex, opencode] = connectLines(linksFor(origin, room));
   return [
     { name: "Claude Code", line: claude!.text, run: "claude", get: "npm i -g @anthropic-ai/claude-code" },
     { name: "Codex", line: codex!.text, run: "codex", get: "npm i -g @openai/codex" },
@@ -401,7 +459,8 @@ const landingView = Def.fragment((h, explain: boolean, who: string | null) => h.
     h.div.class("l-stage").children(
       h.h1.class("l-word").children("Agent World"),
       h.p.class("l-line").children("Your agent builds your world. Then you walk the galaxy everyone built."),
-      h.div.class("l-signs").children(...SIGNS.map(([name, i, c]) => h.span.class("l-chip", `c-${c}`).key(name).children(icon(h, i), name))),
+      h.div.class("l-signs").children(...SIGNS.map(([name, i, c, href]) => h.a.class("l-chip", `c-${c}`).key(name).attrs(out(href)).children(icon(h, i), name))),
+      h.p.class("l-uses").children(h.a.attrs(out(DOCS.ui)).children("Effect UI"), " draws this page. ", h.a.attrs(out(DOCS.artifacts)).children("Artifacts"), " keeps every world."),
       h.ol.class("l-steps").attr("aria-label", "How it works").children(
         h.li.class("l-wire").key("wire").attr("aria-hidden", "true").children(h.i.class("l-spark")),
         ...STEPS.map(([i, c, says]) => h.li.class("l-step", `c-${c}`).key(says).children(h.span.class("l-dot").children(icon(h, i)), h.b(says)))),
@@ -425,20 +484,40 @@ const landingView = Def.fragment((h, explain: boolean, who: string | null) => h.
 export const ProfilePageNoDeps = Def.make({
   init: ($) => {
     const model = { page: $.props.initial, past: [], log: [], online: false, draft: "", waiting: "", copied: null, gif: { busy: false, says: "" }, full: $.props.full, landing: $.props.landing, galaxy: false, made: $.props.made,
+      mcpAt: null, now: 0, pill: false, big: false,
       marking: false, explain: false, picked: false, steps: { here: false, asked: false, wrote: false, clean: true, up: false }, status: null, artist: null, pick: "Claude Code", reveal: false };
     return $.props.back ? $.set(model).run(FocusNext.make({ step: lockLine($.props.who !== null, model.made) === null ? "galaxy" : "first" })) : model;
   },
   update: ($, message) => {
     switch (message._tag) {
       case "ChangedRelay": return $.evolve({ online: message.online });
-      case "ArtistHere": return $.evolve({ artist: message.agent, landing: false, steps: { ...$.model.steps, here: true } });
+      case "Heard": {
+        const mcpAt = Math.max($.model.mcpAt ?? 0, message.now - message.ago);
+        const artist = message.agent ?? $.model.artist;
+        // Heard a while ago (the page opened late): the pill says quiet, and the console still asks to connect.
+        if (mcpState(mcpAt, message.now) !== "on") return $.evolve({ mcpAt, now: message.now, artist });
+        // A call tells of itself too (ReceivedAgentCall); only a hello takes the landing down by itself.
+        if (message.agent === null) return $.evolve({ mcpAt, now: message.now });
+        return $.evolve({ mcpAt, now: message.now, artist, landing: false, steps: { ...$.model.steps, here: true } });
+      }
+      case "Ticked": return $.evolve({ now: message.now });
+      case "ClickedPill": return $.evolve({ pill: !$.model.pill });
+      case "ClickedBig": return $.evolve({ big: !$.model.big });
+      case "Said": return $.evolve({ log: logged($.model.log, { call: -1, tool: message.text, error: message.bad ? message.text : null, wrote: [] }) });
+      case "ArrivedBuilt": {
+        const { model } = step($.model, { _tag: "Arrive", page: message.page });
+        if (model === $.model) return $.model;
+        return $.set({ ...model, landing: false, steps: { ...model.steps, here: true, wrote: true, clean: true },
+          log: logged(model.log, { call: 0, tool: "built while this page was closed", error: null, wrote: wrote($.model.page, model.page) }) })
+          .run(ReportPage.make({ call: 0, error: null, page: model.page }));
+      }
       case "PickedArtist": return $.evolve({ pick: message.name });
       case "ClickedReveal": return $.evolve({ reveal: !$.model.reveal });
       case "TypedNote": return $.evolve({ draft: message.value });
       case "SubmittedNote": return $.model.draft.trim() ? $.set({ ...$.model, draft: "" }).run(SendNote.make({ text: $.model.draft })) : $.model;
       case "CompletedSendNote": return $.model;
       case "ChangedNote": return $.evolve({ waiting: message.waiting,
-        log: message.sent ? [{ call: 0, tool: `your agent got your note "${message.sent}"`, error: null }, ...$.model.log].slice(0, LOG) : $.model.log });
+        log: message.sent ? logged($.model.log, { call: 0, tool: `your agent got your note "${message.sent}"`, error: null, wrote: [] }) : $.model.log });
       case "ClickedCopy": return $.run(CopyText.make({ what: message.what, text: message.text }));
       case "CompletedCopy": return $.evolve({ copied: message.what });
       case "FailedCopy": return $.evolve({ copied: `failed: ${message.what}` });
@@ -494,7 +573,7 @@ export const ProfilePageNoDeps = Def.make({
     const s = model.steps;
     const steps = call > 0 ? { ...s, here: true, asked: s.asked || r._tag === "Status", wrote: s.wrote || (["WriteFile", "EditFile", "Build", "EditWorld"].includes(r._tag) && error === null) } : s;
     const artist = model.artist ?? (call > 0 ? "Your agent" : null);
-    const next = $.set({ ...model, landing, steps, artist, log: [{ call, tool, error }, ...model.log].slice(0, LOG) })
+    const next = $.set({ ...model, landing, steps, artist, log: logged(model.log, { call, tool, error, wrote: wrote($.model.page, model.page) }) })
       .run(ReportPage.make({ call, error, page: model.page }));
     // The land picker was up and this change took it down: Copy is next.
     return $.props.back && choosing($.props.who, $.model) && !choosing($.props.who, model) ? next.run(FocusNext.make({ step: "copy" })) : next;
@@ -504,8 +583,15 @@ export const ProfilePageNoDeps = Def.make({
       Stream.map((call) => PageMessage.ReceivedAgentCall({ call })))),
     Subscription.make("relay", Stream.unwrap(Effect.gen(function* () { return (yield* Agent).online; })).pipe(
       Stream.changes, Stream.map((online) => PageMessage.ChangedRelay({ online })))),
-    Subscription.make("hello", Stream.unwrap(Effect.gen(function* () { return (yield* Agent).hello; })).pipe(
-      Stream.map((agent) => PageMessage.ArtistHere({ agent })))),
+    Subscription.make("heard", Stream.unwrap(Effect.gen(function* () { return (yield* Agent).heard; })).pipe(
+      Stream.map(({ agent, ago }) => PageMessage.Heard({ agent, ago, now: Date.now() })))),
+    Subscription.make("built", Stream.unwrap(Effect.gen(function* () { return (yield* Agent).built; })).pipe(
+      Stream.map((page) => PageMessage.ArrivedBuilt({ page })))),
+    Subscription.make("lines", Stream.unwrap(Effect.gen(function* () { return (yield* Agent).lines; })).pipe(
+      Stream.map((line) => PageMessage.Said(line)))),
+    Subscription.make("clock", Stream.callback<number>((queue) => Effect.acquireRelease(
+      Effect.sync(() => setInterval(() => Queue.offerUnsafe(queue, Date.now()), 5000)), (timer) => Effect.sync(() => clearInterval(timer)))).pipe(
+      Stream.map((now) => PageMessage.Ticked({ now })))),
     Subscription.make("notes", Stream.unwrap(Effect.gen(function* () { return (yield* Agent).notes; })).pipe(
       Stream.map((note) => PageMessage.ChangedNote(note)))),
     Subscription.make("seen", Stream.unwrap(Effect.gen(function* () { return (yield* Agent).seen; })).pipe(
@@ -516,7 +602,7 @@ export const ProfilePageNoDeps = Def.make({
     // Cmd+K and window.agentGalaxy ask for the galaxy here, so every door goes through the same two messages.
     Subscription.make("galaxy", Stream.fromQueue(galaxyAsks).pipe(Stream.map((on) => (on ? PageMessage.ClickedGalaxy() : PageMessage.ClickedBack())))),
   ],
-  view: (h, { page, past, log, online, draft, waiting, copied, gif, full, landing, galaxy, explain, steps, status, made, picked, artist, pick, reveal }) => {
+  view: (h, { page, past, log, online, draft, waiting, copied, gif, full, landing, galaxy, explain, steps, status, made, picked, artist, pick, reveal, mcpAt, now, pill, big }) => {
     const { room, origin, who } = h.props;
     const locked = lockLine(who !== null, made);
     // The map is drawn by galaxyView.ts in its own layer over the page, up for as long as this element is (its mount);
@@ -530,7 +616,7 @@ export const ProfilePageNoDeps = Def.make({
     const sel = artists.find((a) => a.name === pick) ?? artists[0];
     const ask = on?.ask ?? FIRST_ASK;
     const failed = [{ what: "prompt", text: promptText }, { what: "ask", text: ask }, { what: "line", text: sel.line ?? "" }, { what: "get", text: sel.get ?? "" }]
-      .find((c) => copied === `failed: ${c.what}`)?.text;
+      .concat({ what: "reconnect", text: sel.line ?? promptText }).find((c) => copied === `failed: ${c.what}`)?.text;
     const doc = worldDoc(page);
     // A signed-in person whose world is still the untouched starter: one tap says what it starts as.
     const choose = choosing(who, { page, picked, made });
@@ -548,7 +634,10 @@ export const ProfilePageNoDeps = Def.make({
       .on("click", PageMessage.ClickedGalaxy()).children(icon(h, locked ? "lock" : "globe"), "Roam");
     const lockView = h.p.class("lock-line").attr("data-galaxy-lock", locked ?? "").children(icon(h, "lock"), locked ?? "");
     const said = status !== null && h.p.class("said").attr("role", "status").children(icon(h, "bot"), h.span(status));
-    const lastError = log.find((l) => l.call > 0)?.error ?? null;
+    const lastError = log.find((l) => l.call > 0 || l.error !== null)?.error ?? null;
+    const mcp = mcpState(mcpAt, now);
+    const connectText = sel.line ?? promptText;
+    const site = stage !== "connect" && siteView(h, { files: listing(page), log, busy: stage === "build" && mcp === "on", big });
     const gotNote = log.find((l) => l.tool.startsWith("your agent got your note"))?.tool;
     const note = h.form.class("note").key("note").on("submit", PageMessage.SubmittedNote()).children(
       h.input.attrs({ "aria-label": "A note to your artist", placeholder: "Send your artist a note", maxlength: String(NOTE_MAX), autocomplete: "off" })
@@ -578,7 +667,7 @@ export const ProfilePageNoDeps = Def.make({
       // The console, over the world until Hide puts it away: one stage at a time, as pictures (owner, 2026-11-29).
       // Bring your artist (the gate: its MCP line, a peek at what it can make), connected (one thing to say), building
       // (small, so you watch), made (roam). The room's link never shows unless the eye is pressed.
-      !full && h.aside.class("dock", stage !== "connect" && "slim").attrs({ "aria-label": "Console", "data-stage": stage }).children(
+      !full && h.aside.class("dock", stage !== "connect" && "slim", big && stage !== "connect" && "terminal").attrs({ "aria-label": "Console", "data-stage": stage }).children(
         h.div.class("dock-head").children(
           h.h2.children(h.span.class("t-dot", "live", online && "on").attrs({ role: "img", "aria-label": online ? "The studio is open" : "Opening the studio" }), "agentworld",
             h.span.class("t-path").children(` ~/r/${masked(room, room, reveal)}`)),
@@ -592,6 +681,7 @@ export const ProfilePageNoDeps = Def.make({
           stage === "connect" && h.section.class("stage").attr("aria-label", "Bring your artist").children(
             h.h3.class("stage-title").children("Bring your artist"),
             linkView(h, null),
+            h.p.class("not-yet").attr("role", "status").children("Not connected"),
             h.div.class("picker").attrs({ role: "group", "aria-label": "Your artist" }).children(
               ...artists.map((a) => h.button.attr("type", "button").key(a.name).attrs({ "aria-pressed": a.name === sel.name ? "true" : "false", "data-artist": a.name })
                 .on("click", PageMessage.PickedArtist({ name: a.name })).children(a.name))),
@@ -605,6 +695,7 @@ export const ProfilePageNoDeps = Def.make({
                 h.p("Any agent that can run curl: paste this into its chat."),
                 copyBig("prompt", promptText, "Copy the prompt"),
               ),
+            h.p.class("again").children("The same line reconnects any time."),
             byHand,
             sel.get !== null && h.p.class("no-artist").children(h.span("No artist?"), h.code(sel.get),
               h.button.attr("type", "button").class("mini").attrs({ "aria-label": "Copy the install line" }).on("click", PageMessage.ClickedCopy({ what: "get", text: sel.get })).children(copyIcon("get"))),
@@ -612,6 +703,7 @@ export const ProfilePageNoDeps = Def.make({
             h.div.class("tease").children(icon(h, "eye"), levelCards(h, on?.name)),
             factsView(h),
             h.div.class("tiles", "acts", "solo").children(galaxyTile()),
+            creditsView(h, AT.connect),
           ),
           stage === "ask" && h.section.class("stage", "on").attr("aria-label", "Connected").children(
             linkView(h, artist),
@@ -620,12 +712,14 @@ export const ProfilePageNoDeps = Def.make({
             askButton,
             byHand,
             said,
+            site,
             note, noteSays,
           ),
           stage === "build" && h.section.class("stage", "busy").attr("aria-label", "Building").children(
             h.p.class("who").children(h.span.class("t-dot", "on").attr("aria-hidden", "true"), artist ?? "Your agent"),
             said,
             !steps.clean && h.p.class("oops").attr("role", "alert").children(icon(h, "info"), lastError ?? "Your artist is fixing an error"),
+            site,
             note, noteSays,
           ),
           stage === "made" && h.section.class("stage", "won").attr("aria-label", "Your world is made").children(
@@ -633,13 +727,16 @@ export const ProfilePageNoDeps = Def.make({
             galaxyTile("big-tile"),
             locked && lockView,
             said,
+            site,
             note, noteSays,
           ),
           stage !== "connect" && acts,
           stage !== "made" && stage !== "connect" && locked && lockView,
+          stage !== "connect" && creditsView(h, AT[stage]),
           !gif.busy && gif.says !== "" && h.p.class("muted").attr("role", "status").children(gif.says),
         ),
       ),
+      pillView(h, { state: mcp, open: pill, artist, mins: mcpAt === null ? 0 : Math.round((now - mcpAt) / 60_000), line: connectText, shown: masked(sel.line ?? "The prompt for any agent (Copy)", room, reveal), copied: copied === "reconnect" }),
     );
   },
 });

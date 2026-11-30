@@ -7,8 +7,13 @@ import { check, int, nul, obj, str } from "@rustybuns/util/guard";
 import { json, readJson } from "@rustybuns/util/http";
 import type { Kv } from "./galaxy.ts";
 
-/** At $0.50 per GB-month, ALL_BYTES is $2.50 a month at most: $2 if the account's free GB is all this app's. */
-export const DAY_BYTES = 100_000_000, ALL_BYTES = 5_000_000_000;
+/** At $0.50 per GB-month, ALL_BYTES in Artifacts is $4.50 a month at most (its first GB is free), and the Rooms' own
+ *  copies of big worlds are inside the same count (saved.ts): about $6 a month with everything full. */
+export const DAY_BYTES = 2_000_000_000, ALL_BYTES = 10_000_000_000;
+/** One room's share of a day, so one room (or one bot on a loop) can't spend everyone's. */
+export const ROOM_DAY_BYTES = 300_000_000;
+/** Models are in R2 ($0.015 per GB-month, 10 GB free), counted apart: about $1.35 a month when full. */
+export const MODELS_MAX = { day: 5_000_000_000, all: 100_000_000_000 };
 /** What a push costs beyond its files (the commit, its trees, a new repo), so an empty one is not free. */
 export const PUSH_BYTES = 4096;
 
@@ -49,9 +54,28 @@ export class Budget {
 }
 
 /** `Spend` against a Budget behind `fetch`. An answer that makes no sense throws: nothing is stored uncounted. */
-export const spendAt = (fetch: (req: Request) => Promise<Response>): Spend => async (bytes) => {
-  const res = await fetch(new Request("https://galaxy/spend", { method: "POST", body: JSON.stringify({ bytes }) }));
+export const spendAt = (fetch: (req: Request) => Promise<Response>, pot: "/spend" | "/spend-models" = "/spend"): Spend => async (bytes) => {
+  const res = await fetch(new Request(`https://galaxy${pot}`, { method: "POST", body: JSON.stringify({ bytes }) }));
   const answer = check(Answer, await res.json());
   if (!answer) throw new Error(`the storage budget answered ${res.status}`);
   return answer.refused;
 };
+
+/** `spend` behind a room's own daily share, counted in the room's storage. */
+export function roomSpend(kv: Kv, spend: Spend, key: "r:day" | "r:models" = "r:day", max = ROOM_DAY_BYTES, now = Date.now): Spend {
+  // One at a time, so a world and a model asked together are both counted.
+  let chain: Promise<unknown> = Promise.resolve();
+  return (bytes) => {
+    const run = chain.then(async () => {
+      const day = new Date(now()).toISOString().slice(0, 10);
+      const had = check(Day, (await kv.get([key])).get(key));
+      const today = (had?.day === day ? had.bytes : 0) + bytes + PUSH_BYTES;
+      if (today > max) return "this world has stored all it may today: try again after midnight UTC";
+      const refused = await spend(bytes);
+      if (!refused) await kv.put({ [key]: { day, bytes: today } });
+      return refused;
+    });
+    chain = run.catch(() => undefined);
+    return run;
+  };
+}

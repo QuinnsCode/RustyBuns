@@ -19,8 +19,9 @@ import privacy from "../privacy.html";
 import yourData from "../your-data.html";
 import { Galaxy, type FromGalaxy, type Hub, joined, left, memoryKv, walked, type Walker } from "../src/galaxy.ts";
 import { fromPage, linksFor, Relay } from "../src/relay.ts";
-import { Budget } from "../src/budget.ts";
-import { fileBucket, filesHttp } from "../src/files.ts";
+import { Budget, MODELS_MAX, roomSpend } from "../src/budget.ts";
+import { filesHttp, memoryBucket } from "../src/files.ts";
+import { Home } from "../src/home.ts";
 import { KEEP_AFTER_MS, Saved } from "../src/saved.ts";
 import { pictureBucket, pictureHttp, type Pictures, withCard } from "../src/share.ts";
 import { ROOM } from "../src/tools.ts";
@@ -41,8 +42,10 @@ const artifacts = new LocalArtifacts(repoDir, "agentworld");
 const git = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: (req) => gitHttp(req, [artifacts]) });
 artifacts.remoteBase = `http://127.0.0.1:${git.port}`;
 // The Galaxy's count of what has been stored, for every room.
-const budget = new Budget(memoryKv());
-const rooms = new Map<string, { relay: Relay; saved: Saved; pages: ServerWebSocket<Tag>[]; pictures: Pictures; uploads: ReturnType<typeof pictureBucket>; files: ReturnType<typeof fileBucket> }>();
+const budget = new Budget(memoryKv()), modelBudget = new Budget(memoryKv(), MODELS_MAX);
+// The R2 bucket, in memory.
+const bucket = memoryBucket();
+const rooms = new Map<string, { relay: Relay; saved: Saved; home: Home; pages: ServerWebSocket<Tag>[]; pictures: Pictures; uploads: ReturnType<typeof pictureBucket> }>();
 const roomFor = (id: string) => {
   let r = rooms.get(id);
   if (!r) {
@@ -52,8 +55,10 @@ const roomFor = (id: string) => {
     // The Durable Object's alarm: one timer at a time.
     let timer: ReturnType<typeof setTimeout> | undefined;
     const later = () => { timer ??= setTimeout(() => { timer = undefined; void saved.keep().catch((e: unknown) => console.warn(`keeping ${id}: ${e}`)); }, KEEP_AFTER_MS); };
-    const saved: Saved = new Saved(memoryKv(), { repos: artifacts, spend: budget.spend, later });
-    r = { pages, pictures, uploads: pictureBucket(), files: fileBucket(), saved, relay: new Relay(() => { const p = pages.at(-1); return p ? (frame) => p.send(frame) : null; }) };
+    const kv = memoryKv(), spend = roomSpend(kv, budget.spend);
+    const saved: Saved = new Saved(kv, { repos: artifacts, spend, later });
+    const home = new Home(kv, saved, id, { bucket, repos: artifacts, spend: roomSpend(kv, modelBudget.spend, "r:models") });
+    r = { pages, pictures, uploads: pictureBucket(), saved, home, relay: new Relay(() => { const p = pages.at(-1); return p ? Object.assign((frame: string) => { p.send(frame); }, { drop: () => p.close(4000, "not answering") }) : null; }, undefined, home) };
     rooms.set(id, r);
   }
   return r;
@@ -76,7 +81,7 @@ const roomHttp = (req: Request, room: string, rest: string) => {
   if (rest === "/picture") return pictureHttp(req, r.pictures, r.uploads);
   if (rest === "/world") return r.saved.http(req);
   if (rest === "/made") return r.saved.http(req, true);
-  if (rest === "/files" || rest.startsWith("/files/")) return filesHttp(req, artifacts, budget.spend, r.files, room, rest);
+  if (rest === "/files" || rest.startsWith("/files/")) return filesHttp(req, r.home.models, r.home.uploads, room, rest);
   return r.relay.http(req, rest, linksFor(new URL(req.url).origin, room));
 };
 
@@ -107,7 +112,7 @@ const { server, moved } = onPortOrFree(port, (p) => Bun.serve<Tag>({
   websocket: {
     open(ws) {
       const w = ws.data.walker;
-      if (!w) { roomFor(ws.data.room).pages.push(ws); return; }
+      if (!w) { const r = roomFor(ws.data.room); r.pages.push(ws); void r.relay.greet((frame) => ws.send(frame)); return; }
       // One socket per player: another tab of the same room takes the character over.
       for (const o of walkers) if (o.data.walker?.id === w.id) { walkers.delete(o); o.close(4001, "replaced"); }
       walkers.add(ws);

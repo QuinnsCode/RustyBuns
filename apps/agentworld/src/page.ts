@@ -14,8 +14,8 @@ export const plain = (message: string, ...checks: ((says: { message: string }) =
 /** A file of the world: a plain name or one folder deep (`world.js`, `lib/noise.js`), a text type. */
 export const Path = plain("a file name like world.js or lib/noise.js: one folder deep at most, text types only",
   (says) => Schema.isPattern(/^([a-z0-9][a-z0-9_-]{0,40}\/)?[a-z0-9][a-z0-9._-]{0,60}\.(html|js|mjs|css|json|svg|txt|glsl)$/i, says));
-/** One file's text, and the whole world's: a page's worth, so a save fits the browser and a reply fits the socket. */
-export const FILE_MAX = 100_000, WORLD_MAX = 400_000, FILES_MAX = 30;
+/** One file's text, and the whole world's: room to be creative, and each file still one Durable Object value. */
+export const FILE_MAX = 1_000_000, WORLD_MAX = 5_000_000, FILES_MAX = 200;
 const A_FILE = `a file is text, ${FILE_MAX.toLocaleString("en")} characters at most`;
 const Text = plain(A_FILE, (says) => Schema.isMaxLength(FILE_MAX, says));
 const Find = plain(`the exact text to replace, like sky("day"): 1 to ${FILE_MAX.toLocaleString("en")} characters`,
