@@ -115,7 +115,8 @@ test("world_build on a ready-made world gives it an index.html that runs a modul
 test("connecting is two steps, each with its own Copy; the room never shows until the eye is pressed", () =>
   run(Effect.gen(function* () {
     const claude = connectLines(linksFor(props.origin, props.room))[0]!;
-    expect(claude.text).toBe("claude mcp add --transport http agentworld http://localhost/api/r/testroom0001/mcp");
+    // Safe to run twice: the old entry goes first, quietly, when there is one.
+    expect(claude.text).toBe("claude mcp remove agentworld >/dev/null 2>&1; claude mcp add --transport http agentworld http://localhost/api/r/testroom0001/mcp");
     const s = yield* HtmlScene.make(ProfilePageNoDeps, props);
     s.expect(Locator.text(props.room, { exact: false })).toBeAbsent()
       .click(HtmlLocator.role("button", { name: "Copy the mcp add line" }))
@@ -127,6 +128,8 @@ test("connecting is two steps, each with its own Copy; the room never shows unti
       .resolve(CopyText, PageMessage.CompletedCopy({ what: "run" }))
       .expect(HtmlLocator.role("button", { name: "Copied: Copy the start command" })).toExist()
       .expect(Locator.text("Type /exit, then run claude --continue", { exact: false })).toExist()
+      .expect(Locator.text(`Seeing "already exists"? Past you already did this. Skip to Step 2.`)).toExist()
+      .expect(Locator.text("Refreshed the page? Your agent is still connected: just keep chatting.")).toExist()
       .click(HtmlLocator.role("button", { name: "Show the secret link" }))
       .expect(Locator.text(claude.text)).toExist()
       .click(HtmlLocator.role("button", { name: "Hide the secret link" }))
@@ -307,3 +310,15 @@ test("the console you dragged stays on screen when the window shrinks", () => {
   expect(clampSpot({ x: 900, y: 500 }, 400, 600, 800, 700)).toEqual({ x: 392, y: 92 });
   expect(clampSpot({ x: -50, y: -9 }, 400, 600, 800, 700)).toEqual({ x: 8, y: 8 });
 });
+
+test("suggestions are one place: no ask bubble once connected, and a ready-made world's own ask comes first", () =>
+  run(Effect.gen(function* () {
+    const level = READY[0]!;
+    const s = yield* HtmlScene.make(ProfilePageNoDeps, { ...props, initial: { ...starter, files: level.files } });
+    s.subscription("heard", PageMessage.Heard({ agent: "Claude Code", ago: 0, now: 1000 }))
+      .expectMount(DragConsole({ room: props.room }))
+      .expect(Locator.text("Say this in its chat:")).toBeAbsent()
+      .expect(Locator.text(level.ask)).toExist()
+      .click(HtmlLocator.role("button", { name: "Shuffle: another idea" }))
+      .expect(Locator.text(level.ask)).toBeAbsent();
+  })));

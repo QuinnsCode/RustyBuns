@@ -203,6 +203,11 @@ const Props = Schema.Struct({ room: Schema.String, origin: Schema.String, initia
 
 const Def = Html.component({ name: "ProfilePage", props: Props, model: Model, message: PageMessage });
 
+/** The ready-made world on screen, if one is. */
+const levelOn = (page: Page) => READY.find((w) => holds(page, w.files));
+/** The asks that take turns: the level on screen has its own one first. */
+const ideasFor = (page: Page): readonly string[] => { const on = levelOn(page); return on ? [on.ask, ...ASKS] : ASKS; };
+
 const LOG = 40;
 /** How long an example ask shows, and how far Shuffle jumps (prime to the library's size, so it reaches them all). */
 const IDEA_MS = 10_000;
@@ -417,8 +422,6 @@ const threadView = Def.fragment((h, s: { log: readonly Logged[]; who: string }) 
   s.log.length === 0 && h.li.key("none").class("t-sub").children("Say something in its chat: what it says and does shows here."),
 ));
 export const stageOf = (s: Model["steps"], made: boolean): Stage => (s.up || made ? "made" : s.wrote ? "build" : s.here ? "ask" : "connect");
-/** The first thing to say once connected: the agent was told the rest when it connected (relay.ts). */
-export const FIRST_ASK = "Build my world";
 
 /** A secret never shows until the person asks (owner, 2026-11-29: streamers show this page): the room in any line. */
 export const masked = (text: string, room: string, reveal: boolean) => (reveal ? text : text.replaceAll(room, "••••••"));
@@ -454,22 +457,22 @@ const linkView = Def.fragment((h, artist: string | null) => h.div.class("link").
 const linkCard = Def.fragment((h, artist: string | null) => h.div.class("link-card", "on").attrs({ role: "img", "aria-label": `${artist ?? "Your agent"} is connected to AgentWorld` }).children(
   icon(h, "bot"), h.b(artist ?? "Your agent"), icon(h, "swap"), h.b("AgentWorld"), icon(h, "globe")));
 
-/** One of the example asks, a new one every IDEA_MS or on Shuffle, to copy into the agent's chat. */
-const ideaView = Def.fragment((h, p: { title: string; i: number; copied: boolean }) => h.section.class("idea").attr("aria-label", p.title).children(
+/** One of the asks (a level's own, then the examples), a new one every IDEA_MS or on Shuffle, to copy into the agent's chat. */
+const ideaView = Def.fragment((h, p: { title: string; text: string; copied: boolean }) => h.section.class("idea").attr("aria-label", p.title).children(
   h.div.class("idea-head").children(
     h.h4(p.title),
     h.button.attr("type", "button").class("mini").attrs({ "aria-label": "Shuffle: another idea", title: "Another idea" }).on("click", PageMessage.ClickedShuffle()).children(icon(h, "shuffle")),
   ),
-  h.p.class("idea-text").children(ASKS[p.i]!),
+  h.p.class("idea-text").children(p.text),
   h.button.attr("type", "button").class("idea-copy").attr("aria-label", p.copied ? "Copied the idea" : "Copy the idea")
-    .on("click", PageMessage.ClickedCopy({ what: "idea", text: ASKS[p.i]! })).children(icon(h, p.copied ? "check" : "copy"), p.copied ? "Copied" : "Copy"),
+    .on("click", PageMessage.ClickedCopy({ what: "idea", text: p.text })).children(icon(h, p.copied ? "check" : "copy"), p.copied ? "Copied" : "Copy"),
 ));
 
 /** What runs where, in three small badges, each a link to the plain-words page about your data. */
 const FACTS: readonly (readonly [Icon, string, string])[] = [
   ["bot", "Runs on your AI plan", "/your-data#plan"],
   ["wrench", "Uses Agent World's tools", "/your-data#tools"],
-  ["box", "Sends us code + models", "/your-data#sent"],
+  ["box", "Sends us your code", "/your-data#sent"],
 ];
 const factsView = Def.fragment((h) => h.nav.class("facts").attr("aria-label", "Your data").children(
   ...FACTS.map(([i, says, href]) => h.a.key(href).attr("href", href).children(icon(h, i), says))));
@@ -550,11 +553,12 @@ export const ProfilePageNoDeps = Def.make({
         return $.evolve({ mcpAt, now: message.now, artist, landing: false, steps: { ...$.model.steps, here: true } });
       }
       case "Ticked": {
-        // A new idea every IDEA_MS; a "Copied" said of the old one goes with it.
+        // A new idea every IDEA_MS once connected, so the first one is there to meet you; a "Copied" goes with the old one.
+        if (stageOf($.model.steps, $.model.made) === "connect") return $.evolve({ now: message.now, ideaAt: message.now });
         if (message.now - $.model.ideaAt < IDEA_MS) return $.evolve({ now: message.now });
-        return $.evolve({ now: message.now, ideaAt: message.now, idea: (($.model.idea + 1) % ASKS.length), copied: $.model.copied === "idea" ? null : $.model.copied });
+        return $.evolve({ now: message.now, ideaAt: message.now, idea: ($.model.idea + 1) % ideasFor($.model.page).length, copied: $.model.copied === "idea" ? null : $.model.copied });
       }
-      case "ClickedShuffle": return $.evolve({ idea: ($.model.idea + SHUFFLE_BY) % ASKS.length, ideaAt: $.model.now, copied: $.model.copied === "idea" ? null : $.model.copied });
+      case "ClickedShuffle": return $.evolve({ idea: ($.model.idea + SHUFFLE_BY) % ideasFor($.model.page).length, ideaAt: $.model.now, copied: $.model.copied === "idea" ? null : $.model.copied });
       case "ClickedPill": return $.evolve({ pill: !$.model.pill });
       case "ClickedBig": return $.evolve({ big: !$.model.big });
       case "Said": return $.evolve({ log: logged($.model.log, { kind: "sub", tool: message.text, error: message.bad ? message.text : null, wrote: [] }) });
@@ -578,12 +582,12 @@ export const ProfilePageNoDeps = Def.make({
         return $.evolve({ waiting: message.waiting, log: message.sent ? logged(log, { kind: "sub", tool: `${GOT_NOTE} "${message.sent}"`, error: null, wrote: [] }) : log });
       }
       case "ClickedCopy": {
-        const sending = message.what === "ask" || message.what === "idea" ? message.text : null;
+        const sending = message.what === "idea" ? message.text : null;
         return $.set({ ...$.model, sending }).run(CopyText.make({ what: message.what, text: message.text }));
       }
       case "CompletedCopy": {
         const { sending, copyStep, log } = $.model;
-        // Copying a step moves the light on; copying an ask puts it in the thread, as what you are sending.
+        // Copying a step moves the light on; copying an idea puts it in the thread, as what you are sending.
         const at = message.what === "line" || message.what === "prompt" ? Math.max(copyStep, 2) : message.what === "run" ? 3 : copyStep;
         const said = sending !== null && (log[0]?.kind !== "copied" || log[0].tool !== sending);
         return $.evolve({ copied: message.what, copyStep: at, sending: null, log: said ? logged(log, { kind: "copied", tool: sending, error: null, wrote: [] }) : log });
@@ -680,12 +684,11 @@ export const ProfilePageNoDeps = Def.make({
     if (galaxy) return h.div.class("galaxy-mode").key("galaxy").attr("data-galaxy", "on").onMount(ShowGalaxy({ room })).children(
       h.button.attr("type", "button").class("galaxy-back").on("click", PageMessage.ClickedBack()).children(icon(h, "back"), "Back to my world"));
     if (landing) return landingView(h, explain, who);
-    const on = READY.find((w) => Object.entries(w.files).every(([path, text]) => page.files[path] === text));
+    const on = levelOn(page), asks = ideasFor(page);
     const promptText = prompt(linksFor(origin, room));
     const artists = artistLines(origin, room);
     const sel = artists.find((a) => a.name === pick) ?? artists[0];
-    const ask = on?.ask ?? FIRST_ASK;
-    const failed = [{ what: "prompt", text: promptText }, { what: "ask", text: ask }, { what: "idea", text: ASKS[idea]! }, { what: "line", text: sel.line ?? "" }, { what: "run", text: sel.run ?? "" }, { what: "get", text: sel.get ?? "" }]
+    const failed = [{ what: "prompt", text: promptText }, { what: "idea", text: asks[idea % asks.length]! }, { what: "line", text: sel.line ?? "" }, { what: "run", text: sel.run ?? "" }, { what: "get", text: sel.get ?? "" }]
       .concat({ what: "reconnect", text: sel.line ?? promptText }).find((c) => copied === `failed: ${c.what}`)?.text;
     const doc = worldDoc(page);
     // A signed-in person whose world is still the untouched starter: one tap says what it starts as.
@@ -697,6 +700,7 @@ export const ProfilePageNoDeps = Def.make({
       const state = n < copyStep ? "done" : n === copyStep && !choose ? "now" : "later";
       return h.li.class("step", state).key(`${sel.name}-${n}`).attrs({ "data-step": String(n), "aria-current": state === "now" ? "step" : "false" }).children(
         h.p.class("step-says").children(h.span.class("tp-mark").attr("aria-hidden", "true").children(state === "done" ? icon(h, "check") : String(n)), h.span(`Step ${n}. ${says}`)),
+        n === 1 && line !== null && h.p.class("step-hint").children(`Seeing "already exists"? Past you already did this. Skip to Step 2.`),
         (line !== null || what !== null) && h.div.class("term-pic").children(
           h.div.class("tp-bar").attr("aria-hidden", "true").children(h.i(), h.i(), h.i()),
           h.p.class("tp-line").children(
@@ -708,9 +712,6 @@ export const ProfilePageNoDeps = Def.make({
     };
     // Only when the clipboard says no is there a line to read: the one to select by hand (the person asked to copy it).
     const byHand = failed !== undefined && h.p.class("by-hand").attr("role", "alert").children("Select and copy:", h.code(failed));
-    const askButton = h.button.attr("type", "button").class("say").attrs({ "aria-label": `Copy "${ask}" to say to your agent` })
-      .on("click", PageMessage.ClickedCopy({ what: "ask", text: ask }))
-      .children(icon(h, "chat"), h.span(`"${ask}"`), copyIcon("ask"));
     const title = h.h2.children(h.span.class("t-dot", "live", online && "on").attrs({ role: "img", "aria-label": online ? "AgentWorld is open" : "Opening AgentWorld" }), "agentworld",
       h.span.class("t-path").children(` ~/r/${masked(room, room, reveal)}`));
     const eye = h.button.attr("type", "button").class("eye").attrs({ "aria-pressed": reveal ? "true" : "false", "aria-label": reveal ? "Hide the secret link" : "Show the secret link", title: "Your room's link is its key: hidden while you stream" })
@@ -755,7 +756,7 @@ export const ProfilePageNoDeps = Def.make({
       ),
       choose && landPicker(h),
       // The console, over the world until Hide puts it away: one stage at a time, as pictures (owner, 2026-11-29).
-      // Bring your artist (the gate: its MCP line, a peek at what it can make), connected (one thing to say), building
+      // Bring your artist (the gate: its MCP line, a peek at what it can make), connected (ideas to say), building
       // (small, so you watch), made (roam). Once connected the console is a terminal window you drag by its title bar
       // (drag.ts). The room's link never shows unless the eye is pressed.
       !full && h.aside.class("dock", stage !== "connect" && "slim", big && stage !== "connect" && "terminal").attrs({ "aria-label": "Console", "data-stage": stage }).children(
@@ -782,6 +783,7 @@ export const ProfilePageNoDeps = Def.make({
                 : stepView(1, "Copy the prompt (any agent that can run curl)", null, "prompt", "Copy the prompt", promptText),
               sel.line !== null ? stepView(2, sel.start, sel.run, "run", "Copy the start command")
                 : stepView(2, "Paste it into your agent's chat", null, null, null)),
+            h.p.class("running").children("Refreshed the page? Your agent is still connected: just keep chatting."),
             h.p.class("running").children(h.b("Already running? "), sel.running),
             byHand,
             sel.get !== null && h.p.class("no-artist").children(h.span("No agent yet?"), h.code(sel.get),
@@ -794,11 +796,9 @@ export const ProfilePageNoDeps = Def.make({
           ),
           stage === "ask" && h.section.class("stage", "on").attr("aria-label", "Connected").children(
             linkCard(h, artist),
-            h.p.class("say-it").children("Say this in its chat:"),
-            askButton,
             byHand,
             thread,
-            ideaView(h, { title: "Try one of these", i: idea, copied: copied === "idea" }),
+            ideaView(h, { title: "Try one of these", text: asks[idea % asks.length]!, copied: copied === "idea" }),
             files,
           ),
           stage === "build" && h.section.class("stage", "busy").attr("aria-label", "Building").children(
@@ -806,7 +806,7 @@ export const ProfilePageNoDeps = Def.make({
             !steps.clean && h.p.class("oops").attr("role", "alert").children(icon(h, "info"), lastError ?? "Your agent is fixing an error"),
             byHand,
             thread,
-            ideaView(h, { title: "Ideas", i: idea, copied: copied === "idea" }),
+            ideaView(h, { title: "Ideas", text: asks[idea % asks.length]!, copied: copied === "idea" }),
             files,
           ),
           stage === "made" && h.section.class("stage", "won").attr("aria-label", "Your world is made").children(

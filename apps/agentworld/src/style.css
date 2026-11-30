@@ -69,7 +69,6 @@ body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: #fafafa; col
 .link-wire { position: relative; height: 3px; margin-bottom: 26px; background: repeating-linear-gradient(90deg, var(--t-dim) 0 10px, transparent 10px 18px); }
 .link .plug { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--t-dim); background: var(--t-bg); }
 .link .plug .l-i { width: 16px; height: 16px; color: var(--t-dim); }
-.say-it { text-align: center; color: var(--t-dim); }
 
 /* Which artist, then its line in a picture of a terminal: 1 the MCP line (hidden room) and Copy, 2 start it. */
 .picker { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
@@ -105,9 +104,6 @@ body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: #fafafa; col
 .dock .tiles.solo .tile .l-i { width: 18px; height: 18px; }
 
 /* Connected, building, made: small, at the side. What the artist says, an error if any, a note to it. */
-.dock .say { justify-content: center; padding: 14px 16px; font-size: 18px; border: 2px solid var(--t-cmd); border-radius: 18px 18px 18px 4px; color: #ffe2b0; }
-.dock .say .l-i { width: 22px; height: 22px; color: var(--t-cmd); }
-.dock .say span { flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; white-space: normal; }
 .oops { display: flex; gap: 8px; color: var(--t-bad); font-size: 12px; overflow-wrap: anywhere; }
 .oops .l-i { width: 16px; height: 16px; flex: none; }
 .stage.won .badge { display: inline-flex; align-items: center; gap: 6px; align-self: center; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--t-bg); background: var(--t-cmd); }
@@ -136,7 +132,7 @@ button:disabled { opacity: .5; cursor: default; }
 .dock .tile.big-tile .l-i { width: 22px; height: 22px; }
 
 /* The buttons, in the terminal's colors: one big copy, and picture tiles for undo, reset, GIF and roam. */
-.dock button.big, .dock .tile, .dock .say { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.dock button.big, .dock .tile { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .dock button.big { padding: 14px; font-size: 16px; font-weight: 600; border-radius: 14px; background: var(--t-call); border-color: var(--t-call); color: var(--t-bg); }
 .dock button.big .l-i { width: 20px; height: 20px; }
 .by-hand { font-size: 12px; }
@@ -391,6 +387,7 @@ world-frame { display: contents; }
 .step.now { border-color: var(--t-call); box-shadow: 0 0 22px color-mix(in srgb, var(--t-call) 35%, transparent); }
 .step.done { opacity: .55; }
 .step-says { display: flex; align-items: center; gap: 10px; margin: 0; font-weight: 600; }
+.step-hint { margin: 0; font-size: 11.5px; color: var(--t-dim); }
 .step.now .tp-mark { background: var(--t-call); color: var(--t-bg); }
 .step.done .tp-mark .l-i { width: 12px; height: 12px; }
 .step .term-pic { padding-bottom: 10px; }
