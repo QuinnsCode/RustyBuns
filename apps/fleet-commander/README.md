@@ -49,6 +49,14 @@ loose). **Space** Foresight, **M** Fleet Trance, **N** Command Voice. The camera
 look further out, **F** back on it, wheel to zoom, **L** holo table or cinema, **.** speed, **Tab** next target. · Phone: tap a card to pick it, tap a Compact ship to mark it, tap a play; with a
 wing picked, tap open space to send it there; the pen button, then a drag, draws a route (a second route onto the same ship within 10 s is another arm). Drag to pan, pinch to zoom.
 
+**The Table:** from the menu, and after every battle. Right-drag a line round the dummy target (pick Maul, Warden or
+Dart first, or tap the line's badge to change it; Shift adds an arm), name it and keep it. Four cards ride in your hand
+on **7 8 9 0**: mark a Compact ship, hover a card to see its lines round it, press the key, and the wings hear the
+codeword in half a second (a line sketched live still takes 2 s). The flask flies the card five times against a screened
+carrier and says how many it won, how fast, and what was left of your hull. The debrief lists what you sketched in that
+battle; one tap keeps it. On a phone: the pen button, then drag (each line is another arm); in battle, tap a card to see
+it and tap again to call it. Cards are kept in this browser.
+
 **Account:** not needed.
 
 ## Run it
@@ -66,7 +74,8 @@ Jump links: `/?battle=theater` (or `quick`, `armada`, `campaign`, `levels`), `/?
 | File | What it does |
 | --- | --- |
 | `src/sim/world.ts` | the battle: ships, wings, torpedoes, shields by arc, broadsides, point defence, the rake, the lane, one `step`. No DOM. |
-| `src/sim/plays.ts` | the playbook: wing plays (`runPlay`) and the same plays for a fleet of destroyers (`runFleetPlay`) |
+| `src/sim/plays.ts` | the playbook: wing plays (`runPlay`), the same plays for a fleet of destroyers (`runFleetPlay`), and the radio |
+| `src/sim/playbook.ts`, `src/view/table.ts` | saved cards (arms from the target's bow, who flies each, the 0.5 s call, the stored book's guard, the drill) and the Table screen |
 | `src/sim/ai.ts` | the Compact admiral and its tempers, the captains that run a ship and its wings, and `autoCommander` (a by-the-book player for tests, the menu and an empty seat) |
 | `src/sim/levels.ts` | the levels: each one a battle built as data, the line it teaches, and its intended play as a brain (the test plays it to a win, and a fleet with no orders to a loss) |
 | `src/sim/theater.ts` | the Theater: sensors and the fog (rifts, heat shear, pings, firing gives you away outside a rift), mines, strongpoints and supply, requisitions, the Pyre system. Gravity wells are `wellAt` in `world.ts`. |
@@ -85,6 +94,7 @@ Jump links: `/?battle=theater` (or `quick`, `armada`, `campaign`, `levels`), `/?
 with its order, the Compact admiral's temper and doctrine) and the campaign. `quick(seed)`, `armada(seed)`, `campaign()`
 and `go(world)` start things, and `theater(seed)` the Theater (`ping()`, `buy(what)`, `box(x1, y1, x2, y2)` there; its state
 has `field`: supply, strongpoints, what you see and last saw); `select(...ids)`, `mark(id)`, `play(id)`, `stance(s)`, `formation(f)`,
-`flagship('broadside' | 'rake' | 'hold')`, `lane()`, `orderAt(x, z)`, `power(p)` command; `run(seconds)` plays the
+`flagship('broadside' | 'rake' | 'hold')`, `lane()`, `orderAt(x, z)`, `power(p)` command; for cards, `table()`, `cards()`,
+`save(name, arms)` (arms: `{role, pts: [toBow, toStarboard][]}`), `call(card, target?)` and `test(card)`; `run(seconds)` plays the
 battle ahead at once. In the Rusty Buns repo, `bun run probe fleet-commander "/?battle=quick"` reads it from headless
 Chrome.

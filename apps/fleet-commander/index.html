@@ -33,6 +33,7 @@
       <aside id="roster" aria-label="Your fleet"></aside>
       <aside id="comms" aria-label="Comms"></aside>
       <footer id="deck">
+        <div id="hand" aria-label="Your cards"></div>
         <div id="plays" aria-label="Plays"></div>
         <div id="orders" aria-label="Orders for the selection"></div>
       </footer>
@@ -51,6 +52,7 @@
         <button id="campaign" type="button"><b data-copy="campaign"></b><small data-copy="campaignSub"></small></button>
         <button id="armada" type="button"><b data-copy="armada"></b><small data-copy="armadaSub"></small></button>
         <button id="levels" type="button"><b data-copy="levels"></b><small data-copy="levelsSub"></small></button>
+        <button id="open-table" type="button"><b data-copy="table"></b><small data-copy="tableSub"></small></button>
       </div>
       <p id="how"><span id="desktop" data-copy="computer"></span> <span id="phone" data-copy="phone"></span></p>
       <div id="account"></div>
@@ -72,10 +74,13 @@
       <div class="modes"><button id="levels-back" type="button">Menu</button></div>
     </section>
 
+    <section id="table" aria-label="The Table" hidden></section>
+
     <section id="report" hidden>
       <h2 id="report-title"></h2>
       <p id="report-why"></p>
       <dl id="report-stats"></dl>
+      <div id="sketches" hidden></div>
       <div class="modes"><button id="again" type="button" class="primary"></button><button id="to-menu" type="button">Menu</button></div>
     </section>
   </main>
