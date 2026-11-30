@@ -42,7 +42,9 @@ export const PageMessage = UiSchema.TaggedEnum({
   CompletedReportPage: {},
   ChangedRelay: { online: Schema.Boolean },
   /** An agent was heard from, `ago` milliseconds before `now` (agent.ts): the MCP pill, and the artist is here. */
-  Heard: { agent: Schema.NullOr(Schema.String), ago: Schema.Number, now: Schema.Number },
+  Heard: { agent: Schema.NullOr(Schema.String), ago: Schema.Number, now: Schema.Number, live: Schema.NullOr(Schema.Boolean) },
+  /** The agent's last MCP stream closed: it has gone. */
+  Left: { now: Schema.Number },
   /** The clock, so the pill says when an agent has gone quiet. */
   Ticked: { now: Schema.Number },
   /** A world built while no page was open (a bot's build). */
@@ -169,6 +171,8 @@ const Model = Schema.Struct({
   artist: Schema.NullOr(Schema.String),
   /** When an agent was last heard from, and the time now: the MCP pill. */
   mcpAt: Schema.NullOr(Schema.Number), now: Schema.Number,
+  /** The agent holds its MCP stream open. */
+  held: Schema.Boolean,
   /** The pill's card is open. */
   pill: Schema.Boolean,
   /** The construction site fills the window. */
@@ -373,12 +377,13 @@ export type Stage = "connect" | "ask" | "build" | "made";
 
 /** Always there once you're in the studio, bottom right: is your agent's MCP connected? Press it for the line that
  *  connects, which reconnects any time. */
-const pillView = Def.fragment((h, p: { state: Mcp; open: boolean; artist: string | null; mins: number; line: string; shown: string; copied: boolean }) => {
-  const words = p.state === "on" ? "MCP: active" : p.state === "quiet" ? "MCP: connected, idle" : "MCP: not connected";
+const pillView = Def.fragment((h, p: { state: Mcp; open: boolean; artist: string | null; held: boolean; mins: number | null; line: string; shown: string; copied: boolean }) => {
+  const words = p.state === "on" ? "MCP: active" : p.state === "quiet" ? `MCP: last seen ${p.mins} min ago` : "MCP: not connected";
   const who = p.artist ?? "your agent";
   return h.div.class("mcp", p.state).children(
     p.open && h.div.class("mcp-card").attrs({ role: "group", "aria-label": "MCP connection" }).children(
-      h.p(p.state === "on" ? `Heard from ${who} in the last 10 minutes.` : p.state === "quiet" ? `Nothing from ${who} for ${p.mins} min.` : "No agent has connected yet."),
+      h.p(p.held ? `${who} is connected.` : p.state === "on" ? `Heard from ${who} just now.` : p.mins !== null ? `Nothing from ${who} for ${p.mins} min.` : "No agent is connected."),
+      p.state !== "on" && h.p("Start your agent again in the same folder."),
       h.p.class("muted").children("This line reconnects any time:"),
       h.code(p.shown),
       h.button.attr("type", "button").class("mini-line").on("click", PageMessage.ClickedCopy({ what: "reconnect", text: p.line })).children(icon(h, p.copied ? "check" : "copy"), p.copied ? "Copied" : "Copy"),
@@ -453,9 +458,13 @@ const linkView = Def.fragment((h, artist: string | null) => h.div.class("link").
   h.div.class("link-wire").children(h.span.class("plug").children(icon(h, "plug"))),
   h.div.class("node").children(h.span.class("disc").children(icon(h, "globe")), h.b("AgentWorld")),
 ));
-/** Connected: the same two, in a card half the size. */
-const linkCard = Def.fragment((h, artist: string | null) => h.div.class("link-card", "on").attrs({ role: "img", "aria-label": `${artist ?? "Your agent"} is connected to AgentWorld` }).children(
-  icon(h, "bot"), h.b(artist ?? "Your agent"), icon(h, "swap"), h.b("AgentWorld"), icon(h, "globe")));
+/** Once connected: the same two, in a card half the size, in the pill's colour. */
+const linkCard = Def.fragment((h, p: { artist: string | null; state: Mcp; mins: number }) => {
+  const who = p.artist ?? "Your agent";
+  const says = p.state === "on" ? `${who} is connected to AgentWorld` : p.state === "quiet" ? `${who} was last seen ${p.mins} min ago` : `${who} is not connected to AgentWorld`;
+  return h.div.class("link-card", p.state).attrs({ role: "img", "aria-label": says }).children(
+    icon(h, "bot"), h.b(who), icon(h, "swap"), h.b("AgentWorld"), icon(h, "globe"));
+});
 
 /** One of the asks (a level's own, then the examples), a new one every IDEA_MS or on Shuffle, to copy into the agent's chat. */
 const ideaView = Def.fragment((h, p: { title: string; text: string; copied: boolean }) => h.section.class("idea").attr("aria-label", p.title).children(
@@ -535,22 +544,25 @@ const landingView = Def.fragment((h, explain: boolean, who: string | null) => h.
 export const ProfilePageNoDeps = Def.make({
   init: ($) => {
     const model = { page: $.props.initial, past: [], log: [], online: false, draft: "", waiting: "", copied: null, gif: { busy: false, says: "" }, full: $.props.full, landing: $.props.landing, galaxy: false, made: $.props.made,
-      mcpAt: null, now: 0, pill: false, big: false,
+      mcpAt: null, now: 0, held: false, pill: false, big: false,
       marking: false, explain: false, picked: false, steps: { here: false, asked: false, wrote: false, clean: true, up: false }, status: null, artist: null, pick: "Claude Code", reveal: false,
       copyStep: 1, sending: null, idea: 0, ideaAt: 0 };
     return $.props.back ? $.set(model).run(FocusNext.make({ step: lockLine($.props.who !== null, model.made) === null ? "galaxy" : "first" })) : model;
   },
   update: ($, message) => {
     switch (message._tag) {
-      case "ChangedRelay": return $.evolve({ online: message.online });
+      // With the room out of reach, nothing says the stream is still held; the room says again when it is back.
+      case "ChangedRelay": return $.evolve({ online: message.online, held: message.online && $.model.held });
+      case "Left": return $.evolve({ held: false, mcpAt: null, now: message.now });
       case "Heard": {
         const mcpAt = Math.max($.model.mcpAt ?? 0, message.now - message.ago);
         const artist = message.agent ?? $.model.artist;
-        // Heard a while ago (the page opened late): the pill says quiet, and the console still asks to connect.
-        if (mcpState(mcpAt, message.now) !== "on") return $.evolve({ mcpAt, now: message.now, artist });
+        const held = message.live ?? $.model.held;
+        // Heard a while ago (the page opened late): the pill says so, and the console still asks to connect.
+        if (mcpState(mcpAt, message.now, held) !== "on") return $.evolve({ mcpAt, now: message.now, held, artist });
         // A call tells of itself too (ReceivedAgentCall); only a hello takes the landing down by itself.
         if (message.agent === null) return $.evolve({ mcpAt, now: message.now });
-        return $.evolve({ mcpAt, now: message.now, artist, landing: false, steps: { ...$.model.steps, here: true } });
+        return $.evolve({ mcpAt, now: message.now, held, artist, landing: false, steps: { ...$.model.steps, here: true } });
       }
       case "Ticked": {
         // A new idea every IDEA_MS once connected, so the first one is there to meet you; a "Copied" goes with the old one.
@@ -658,7 +670,7 @@ export const ProfilePageNoDeps = Def.make({
     Subscription.make("relay", Stream.unwrap(Effect.gen(function* () { return (yield* Agent).online; })).pipe(
       Stream.changes, Stream.map((online) => PageMessage.ChangedRelay({ online })))),
     Subscription.make("heard", Stream.unwrap(Effect.gen(function* () { return (yield* Agent).heard; })).pipe(
-      Stream.map(({ agent, ago }) => PageMessage.Heard({ agent, ago, now: Date.now() })))),
+      Stream.map((h) => (h === "left" ? PageMessage.Left({ now: Date.now() }) : PageMessage.Heard({ ...h, now: Date.now() }))))),
     Subscription.make("built", Stream.unwrap(Effect.gen(function* () { return (yield* Agent).built; })).pipe(
       Stream.map((page) => PageMessage.ArrivedBuilt({ page })))),
     Subscription.make("lines", Stream.unwrap(Effect.gen(function* () { return (yield* Agent).lines; })).pipe(
@@ -676,7 +688,7 @@ export const ProfilePageNoDeps = Def.make({
     // Cmd+K and window.agentGalaxy ask for the galaxy here, so every door goes through the same two messages.
     Subscription.make("galaxy", Stream.fromQueue(galaxyAsks).pipe(Stream.map((on) => (on ? PageMessage.ClickedGalaxy() : PageMessage.ClickedBack())))),
   ],
-  view: (h, { page, past, log, online, draft, waiting, copied, gif, full, landing, galaxy, explain, steps, made, picked, artist, pick, reveal, mcpAt, now, pill, big, copyStep, idea }) => {
+  view: (h, { page, past, log, online, draft, waiting, copied, gif, full, landing, galaxy, explain, steps, made, picked, artist, pick, reveal, mcpAt, now, held, pill, big, copyStep, idea }) => {
     const { room, origin, who } = h.props;
     const locked = lockLine(who !== null, made);
     // The map is drawn by galaxyView.ts in its own layer over the page, up for as long as this element is (its mount);
@@ -721,7 +733,8 @@ export const ProfilePageNoDeps = Def.make({
       .on("click", PageMessage.ClickedGalaxy()).children(icon(h, locked ? "lock" : "globe"), "Roam");
     const lockView = h.p.class("lock-line").attr("data-galaxy-lock", locked ?? "").children(icon(h, "lock"), locked ?? "");
     const lastError = log.find((l) => l.kind === "call" || l.kind === "say" || l.error !== null)?.error ?? null;
-    const mcp = mcpState(mcpAt, now);
+    const mcp = mcpState(mcpAt, now, held);
+    const mins = mcpAt === null ? 0 : Math.round((now - mcpAt) / 60_000);
     const connectText = sel.line ?? promptText;
     const files = stage !== "connect" && filesView(h, { files: listing(page), log, busy: stage === "build" && mcp === "on" });
     const gotNote = log.find((l) => l.kind === "sub" && l.tool.startsWith(GOT_NOTE))?.tool;
@@ -783,7 +796,7 @@ export const ProfilePageNoDeps = Def.make({
                 : stepView(1, "Copy the prompt (any agent that can run curl)", null, "prompt", "Copy the prompt", promptText),
               sel.line !== null ? stepView(2, sel.start, sel.run, "run", "Copy the start command")
                 : stepView(2, "Paste it into your agent's chat", null, null, null)),
-            h.p.class("running").children("Refreshed the page? Your agent is still connected: just keep chatting."),
+            h.p.class("running").children("Refreshed the page? If your agent is still running, just keep chatting."),
             h.p.class("running").children(h.b("Already running? "), sel.running),
             byHand,
             sel.get !== null && h.p.class("no-artist").children(h.span("No agent yet?"), h.code(sel.get),
@@ -795,14 +808,14 @@ export const ProfilePageNoDeps = Def.make({
             creditsView(h, AT.connect),
           ),
           stage === "ask" && h.section.class("stage", "on").attr("aria-label", "Connected").children(
-            linkCard(h, artist),
+            linkCard(h, { artist, state: mcp, mins }),
             byHand,
             thread,
             ideaView(h, { title: "Try one of these", text: asks[idea % asks.length]!, copied: copied === "idea" }),
             files,
           ),
           stage === "build" && h.section.class("stage", "busy").attr("aria-label", "Building").children(
-            linkCard(h, artist),
+            linkCard(h, { artist, state: mcp, mins }),
             !steps.clean && h.p.class("oops").attr("role", "alert").children(icon(h, "info"), lastError ?? "Your agent is fixing an error"),
             byHand,
             thread,
@@ -810,7 +823,7 @@ export const ProfilePageNoDeps = Def.make({
             files,
           ),
           stage === "made" && h.section.class("stage", "won").attr("aria-label", "Your world is made").children(
-            linkCard(h, artist),
+            linkCard(h, { artist, state: mcp, mins }),
             h.p.class("badge").children(icon(h, "sparkles"), "World builder"),
             galaxyTile("big-tile"),
             locked && lockView,
@@ -823,7 +836,7 @@ export const ProfilePageNoDeps = Def.make({
           !gif.busy && gif.says !== "" && h.p.class("muted").attr("role", "status").children(gif.says),
         ),
       ),
-      pillView(h, { state: mcp, open: pill, artist, mins: mcpAt === null ? 0 : Math.round((now - mcpAt) / 60_000), line: connectText, shown: masked(sel.line ?? "The prompt for any agent (Copy)", room, reveal), copied: copied === "reconnect" }),
+      pillView(h, { state: mcp, open: pill, artist, held, mins: mcpAt === null ? null : mins, line: connectText, shown: masked(sel.line ?? "The prompt for any agent (Copy)", room, reveal), copied: copied === "reconnect" }),
     );
   },
 });

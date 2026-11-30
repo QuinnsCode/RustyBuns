@@ -107,6 +107,8 @@ const { server, moved } = onPortOrFree(port, (p) => Bun.serve<Tag>({
     const [, room, rest = ""] = m;
     if (rest === "/socket" && !fromPage(req)) return json({ error: "only this site's page may hold the room" }, 403);
     if (rest === "/socket") return srv.upgrade(req, { data: { room: room! } }) ? undefined : json({ error: "this is the page's socket" }, 426);
+    // An agent's open stream is quiet between pings: Bun's idle timeout would cut it.
+    if (rest === "/mcp" && req.method === "GET") srv.timeout(req, 0);
     return roomHttp(req, room!, rest);
   },
   websocket: {

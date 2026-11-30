@@ -13,7 +13,7 @@ import { Context, Effect, Layer, Option, Queue, Schema, Stream } from "effect";
 import { changed, checked, fileRead, looked, noteBox, refused } from "./answers.ts";
 import { Page } from "./page.ts";
 import { FROM_PAGE } from "./relay.ts";
-import { Built, BUILD_TOOLS, decode, decodeReadFile, type FromPage, Hello, inputSchema, READ, READ_FILE, Request, ROOM_TOOLS, ToPage, type Tool, TOOLS } from "./tools.ts";
+import { Built, BUILD_TOOLS, Bye, decode, decodeReadFile, type FromPage, Hello, inputSchema, READ, READ_FILE, Request, ROOM_TOOLS, ToPage, type Tool, TOOLS } from "./tools.ts";
 import { SAID_KEY, worldDoc } from "./world.ts";
 
 export { Request };
@@ -33,8 +33,9 @@ export class Agent extends Context.Service<Agent, {
   /** Whether the room's relay is connected: agents in a terminal can reach the page while it is. */
   readonly online: Stream.Stream<boolean>;
   /** An agent was heard from: over MCP (relay.ts's hello, by the name the page shows, maybe before this page opened)
-   *  or with a call. `ago`: how long back, in milliseconds. */
-  readonly heard: Stream.Stream<{ agent: string | null; ago: number }>;
+   *  or with a call. `ago`: how long back, in milliseconds. `live`: it holds its stream open (null: a call, which
+   *  doesn't say). "left": its last stream closed. */
+  readonly heard: Stream.Stream<Heard>;
   /** A world built while no page was open, as the server has it. */
   readonly built: Stream.Stream<Page>;
   /** Lines for the construction site: what an agent read, and what the frame said of a build. */
@@ -80,10 +81,12 @@ const PALETTE: Readonly<Record<string, { ask?: string }>> = {
   page_reset: {},
 };
 
+export type Heard = { agent: string | null; ago: number; live: boolean | null } | "left";
+
 export const layer = (room: string, initial: Page) => Layer.effect(Agent, Effect.gen(function* () {
   const queue = yield* Queue.unbounded<Call>();
   const online = yield* Queue.unbounded<boolean>();
-  const heardFrom = yield* Queue.unbounded<{ agent: string | null; ago: number }>();
+  const heardFrom = yield* Queue.unbounded<Heard>();
   const arrivals = yield* Queue.unbounded<Page>();
   const lines = yield* Queue.unbounded<{ text: string; bad: boolean }>();
   const line = (text: string, bad = false) => Queue.offerUnsafe(lines, { text: text.slice(0, 300), bad });
@@ -179,16 +182,17 @@ export const layer = (room: string, initial: Page) => Layer.effect(Agent, Effect
     ...BUILD_TOOLS.map((t): Command => ({ name: t.name, title: t.title, group: "Page", description: t.description, inputSchema: inputSchema(t.schema),
       palette: false, execute: (args) => built(t, args) })),
   ] satisfies Command[]).map(carrying));
-  const connect = () => connectSocket<ToPage | Hello | Built, FromPage>(() => socketUrl(room), {
-    decode: (v) => check(ToPage, v) ?? check(Hello, v) ?? check(Built, v),
+  const connect = () => connectSocket<ToPage | Hello | Built | Bye, FromPage>(() => socketUrl(room), {
+    decode: (v) => check(ToPage, v) ?? check(Hello, v) ?? check(Built, v) ?? check(Bye, v),
     onMessage: (m) => {
-      if ("agent" in m) { Queue.offerUnsafe(heardFrom, { agent: m.agent, ago: m.ago }); return; }
+      if ("agent" in m) { Queue.offerUnsafe(heardFrom, { agent: m.agent, ago: m.ago, live: m.live }); return; }
       if (!("name" in m)) {
+        if (!("page" in m)) { Queue.offerUnsafe(heardFrom, "left"); return; }
         const built = Option.getOrNull(Schema.decodeUnknownOption(Page)(m.page));
         if (built) Queue.offerUnsafe(arrivals, built);
         return;
       }
-      Queue.offerUnsafe(heardFrom, { agent: null, ago: 0 });
+      Queue.offerUnsafe(heardFrom, { agent: null, ago: 0, live: null });
       runCommand(m.name, m.args, "agent").then((r) => replyOf(m.id, r), (e: unknown) => ({ t: "reply" as const, id: m.id, ok: false, result: null, error: e instanceof Error ? e.message : String(e) }))
         .then((frame) => link.send(frame));
     },

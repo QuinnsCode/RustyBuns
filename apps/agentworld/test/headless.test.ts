@@ -11,7 +11,7 @@ import { Home, UNCHECKED } from "../src/home.ts";
 import { Page, starter } from "../src/page.ts";
 import { linksFor, Relay } from "../src/relay.ts";
 import { Saved } from "../src/saved.ts";
-import { Built, Hello, HEARD_MS } from "../src/tools.ts";
+import { ACTIVE_MS, Built, Bye, Hello } from "../src/tools.ts";
 
 const links = linksFor("http://localhost:4799", "testroom0001");
 
@@ -64,11 +64,43 @@ describe("an agent that started before the page", () => {
     await r.mcp("initialize", { clientInfo: { name: "claude-code" } });
     const first = check(Hello, (await r.opening())[0]);
     expect(first).toMatchObject({ agent: "Claude Code" });
-    expect(first!.ago).toBeLessThan(HEARD_MS);
+    expect(first!.ago).toBeLessThan(ACTIVE_MS);
     // A ping is hearing it again, still by name.
     r.wait(1000);
     await r.mcp("ping");
     expect(check(Hello, (await r.opening())[0])).toMatchObject({ agent: "Claude Code" });
+  });
+});
+
+describe("an agent's MCP stream", () => {
+  test("says the agent is here while open, and that it has gone the moment it closes", async () => {
+    const frames: unknown[] = [];
+    const kv = memoryKv(), home = new Home(kv, new Saved(kv), "testroom0001", null);
+    const relay = new Relay(() => (f) => { frames.push(parseJson(f)); }, 100, home, 5);
+    const get = () => { const quit = new AbortController(); return { quit, res: relay.http(new Request(`${links.api}/mcp`, { signal: quit.signal }), "/mcp", links) }; };
+    const init = await relay.mcp({ jsonrpc: "2.0", id: 1, method: "initialize", params: { clientInfo: { name: "claude-code" } } }, links);
+    expect(init.headers.get("Mcp-Session-Id")).toBeTruthy();
+
+    const first = get(), second = get();
+    const res = await first.res;
+    expect(res.headers.get("content-type")).toBe("text/event-stream");
+    expect(new TextDecoder().decode((await res.body!.getReader().read()).value)).toBe(": ping\n\n");
+    await second.res;
+    expect(check(Hello, frames.at(-1))).toMatchObject({ agent: "Claude Code", live: true });
+    // A room holds two.
+    expect((await get().res).status).toBe(405);
+
+    // One of two closing says nothing; the last one says bye, and a page opening later isn't told it is here.
+    const sent = frames.length;
+    first.quit.abort();
+    await Bun.sleep(10);
+    expect(frames.length).toBe(sent);
+    second.quit.abort();
+    await Bun.sleep(10);
+    expect(check(Bye, frames.at(-1))).toBeDefined();
+    const opening: unknown[] = [];
+    await relay.greet((f) => opening.push(parseJson(f)));
+    expect(opening).toEqual([]);
   });
 });
 
