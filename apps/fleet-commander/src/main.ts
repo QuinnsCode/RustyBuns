@@ -2,13 +2,13 @@
 // orders: pick wings or ships, mark a Compact ship, call a play, set stance and formation, order the flagship to
 // broadside or rake. `window.fleetCommander` is the harness (scripts/probe.ts HANDLES): state() says what is on the
 // table, and its moves play the game without a mouse.
-import { createElement, Star, Check, Crosshair, Eye, Sparkles, Megaphone, PenLine, LogOut, Layers, Shield, Swords, Scale, Triangle, Rows3, Shuffle, Flame, Magnet, Anchor, Target, Split, Hammer, Rocket, Undo2, Radar, Ghost, Telescope, RadioTower, Thermometer, Map as MapIcon, type IconNode } from "lucide";
+import { createElement, Star, Check, Crosshair, Eye, Sparkles, Megaphone, PenLine, LogOut, Layers, Shield, Swords, Scale, Triangle, Rows3, Shuffle, Flame, Magnet, Anchor, Target, Split, Hammer, Rocket, Undo2, Radar, Ghost, CircleDashed, Footprints, Telescope, RadioTower, Thermometer, Map as MapIcon, type IconNode } from "lucide";
 import { addCommands, howToPlay } from "@rustybuns/util/commands";
 import { mountPalette } from "@rustybuns/util/palette";
 import { esc } from "@rustybuns/util";
 import { accountChip, finishSignIn } from "./eqosys.ts";
 import { CRAFT_NAME, POWER_NAME, SHIP_NAME, type Role } from "./names.ts";
-import { COMMS_LAG, DT, FOCUS, HULL, alive, flagship, ship, step, usePower, wing, type Formation, type Power, type Ship, type Stance, type Wing, type WingOrder, type World } from "./sim/world.ts";
+import { COMMS_LAG, DT, FOCUS, HULL, alive, flagship, ship, step, usePower, wing, zoneCentre, zoneGlow, type Formation, type Power, type Ship, type Stance, type Wing, type WingOrder, type World } from "./sim/world.ts";
 import { PLAYS, landsAt, playById, send, wingsOf, type PlayId } from "./sim/plays.ts";
 import { autoCommander, brains } from "./sim/ai.ts";
 import { armada, battle, quick, type Fleet } from "./sim/scenarios.ts";
@@ -457,7 +457,7 @@ function cycleSpeed() { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 4 : 1; 
 const ROLE_ICON: Record<Role, IconNode> = { interceptor: Rocket, bomber: Target, escort: Shield, scout: Telescope };
 const STANCE_ICON: Record<Stance, IconNode> = { attack: Swords, neutral: Scale, defend: Shield };
 const FORM_ICON: Record<Formation, IconNode> = { tight: Triangle, screen: Rows3, loose: Shuffle };
-const PLAY_ICON: Record<PlayId, IconNode> = { "torpedo-run": Crosshair, pincer: Split, "hammer-anvil": Hammer, screen: Shield, hunt: Radar, feint: Ghost, recall: Undo2 };
+const PLAY_ICON: Record<PlayId, IconNode> = { "torpedo-run": Crosshair, pincer: Split, "hammer-anvil": Hammer, screen: Shield, hunt: Radar, feint: Ghost, zone: CircleDashed, man: Footprints, recall: Undo2 };
 const STANCE_WORD: Record<Stance, string> = { attack: "Attack", neutral: "Steady", defend: "Defend" };
 const FORM_WORD: Record<Formation, string> = { tight: "Tight", screen: "Screen", loose: "Loose" };
 
@@ -505,6 +505,8 @@ function orderWord(w: World, g: Wing): string {
   if (g.route.length) return "flying your route";
   if (g.waypoint) return "to its flank";
   const o = g.order;
+  if (o.k === "zone") return "holding a zone";
+  if (o.k === "man") return `shadowing ${wing(w, o.target)?.name ?? "?"}`;
   if (o.k === "attack") return o.targetIs === "ship" ? `attacking ${ship(w, o.target)?.name ?? "?"}` : `hunting ${wing(w, o.target)?.name ?? "?"}`;
   if (o.k === "escort") return o.targetIs === "ship" ? `guarding ${ship(w, o.target)?.name ?? "?"}` : `escorting ${wing(w, o.target)?.name ?? "?"}`;
   if (o.k === "patrol") return "patrolling";
@@ -577,13 +579,15 @@ function drawHud(w: World) {
 }
 
 function overlay(w: World): Overlay {
-  const o: Overlay = { selected: ui.sel, target: visible(w, "rim", ui.target) ? ui.target : 0, lines: [], rings: [], sees: w.field?.sees.navy };
+  const o: Overlay = { selected: ui.sel, target: visible(w, "rim", ui.target) ? ui.target : 0, lines: [], rings: [], glows: [], sees: w.field?.sees.navy };
+  // Your zones: each field as a faint glow on the table, no edge to it.
+  for (const g of w.wings) if (g.side === "navy" && g.state === "out" && g.order.k === "zone" && alive(g).length) o.glows.push(zoneGlow(w, g, g.order));
   const stanceC: Record<Stance, number> = { attack: 0xff6a4a, neutral: 0x9fd8ff, defend: 0x7dffb0 };
   const lineFor = (g: Wing, color: number) => {
     const live = alive(g); if (!live.length || g.state === "launching") return;
     let from: { x: number; z: number } = g;
     for (const p of g.route) { o.lines.push({ x1: from.x, z1: from.z, x2: p.x, z2: p.z, color }); from = p; }
-    const to = g.waypoint ?? (g.order.k === "patrol" ? g.order : g.order.k === "return" ? ship(w, g.home) : g.order.targetIs === "ship" ? ship(w, g.order.target) : wing(w, g.order.target));
+    const to = g.waypoint ?? (g.order.k === "patrol" ? g.order : g.order.k === "return" ? ship(w, g.home) : g.order.k === "zone" ? zoneCentre(w, g, g.order) : g.order.k === "man" ? wing(w, g.order.target) : g.order.targetIs === "ship" ? ship(w, g.order.target) : wing(w, g.order.target));
     if (to) o.lines.push({ x1: from.x, z1: from.z, x2: to.x, z2: to.z, color });
     if (g.waypoint && g.order.k === "attack") { const t = ship(w, g.order.target); if (t) o.lines.push({ x1: g.waypoint.x, z1: g.waypoint.z, x2: t.x, z2: t.z, color: 0x445566 }); }
   };
@@ -701,7 +705,7 @@ function frame(now: number) {
     while (ui.acc >= DT) { if (w.outcome || w.field) { ui.w = quick((Math.random() * 1e9) >>> 0); for (let i = 0; i < 300; i++) { autoCommander(ui.w); step(ui.w, brains); } bridge.reset(); } autoCommander(ui.w!); step(ui.w!, brains); ui.acc -= DT; }
     bridge.view.yaw = Math.sin(now / 20000) * 0.4; bridge.view.x = 250 + Math.sin(now / 13000) * 300;
   } else bridge.view.yaw = 0;
-  if (w) bridge.draw(w, 0, w ? overlay(w) : { selected: ui.sel, target: 0, lines: [], rings: [] }, real);
+  if (w) bridge.draw(w, 0, w ? overlay(w) : { selected: ui.sel, target: 0, lines: [], rings: [], glows: [] }, real);
   requestAnimationFrame(frame);
 }
 

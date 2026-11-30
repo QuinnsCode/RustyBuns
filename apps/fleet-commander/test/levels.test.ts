@@ -3,6 +3,7 @@
 // wrong play.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { LEVELS, levelBrains, levelById, startLevel } from "../src/sim/levels.ts";
+import { runPlay, wingsOf, type PlayId } from "../src/sim/plays.ts";
 import { flagship, nearestShip, step, type Brain, type World } from "../src/sim/world.ts";
 
 setDefaultTimeout(30_000);
@@ -10,7 +11,7 @@ setDefaultTimeout(30_000);
 const play = (w: World, brain?: Brain) => { while (!w.outcome) { brain?.(w); step(w, levelBrains(w)); } return w.outcome; };
 
 test("each level: the intended play wins it, doing nothing loses it", () => {
-  expect(LEVELS.length).toBeGreaterThanOrEqual(9);
+  expect(LEVELS.length).toBeGreaterThanOrEqual(13);
   for (const l of LEVELS) for (const seed of [1, 2]) {
     expect([l.id, seed, play(startLevel(l, seed), l.plan)]).toEqual([l.id, seed, "win"]);
     expect([l.id, seed, play(startLevel(l, seed))]).toEqual([l.id, seed, "loss"]);
@@ -24,9 +25,20 @@ const toGate = (R: number): Brain => (w) => {
   if (fl.order.k !== "move") fl.order = { k: "move", x: gate.x, z: gate.z, via };
 };
 
+/** A play called with every wing, on the first Compact ship, whenever `when` says. */
+const call = (id: PlayId, when: (w: World) => boolean): Brain => (w) => {
+  if (when(w)) runPlay(w, id, wingsOf(w, w.flagship), w.ships.find((s) => s.side === "rim" && !s.dead)?.id ?? 0);
+};
+const every = (s: number) => (w: World) => Math.round(w.t * 10) % (s * 10) === 0;
+const bombersHome = (w: World) => wingsOf(w, w.flagship).filter((g) => g.role === "bomber").every((g) => !g.later && (g.state !== "out" || g.order.k !== "attack"));
+const rimAir = (w: World) => w.wings.some((g) => g.side === "rim" && g.state === "out");
+
 test("the mechanic levels: the intended play wins and the obvious wrong one loses, over four seeds", () => {
   const plan = (id: string) => levelById(id)!.plan;
   const wrong: [string, string, Brain][] = [
+    ["draw-it", "the plain torpedo run", call("torpedo-run", (w) => w.t > 6 && every(5)(w) && bombersHome(w))],
+    ["hold-the-zone", "everyone man", call("man", (w) => every(3)(w) && rimAir(w))],
+    ["shadow", "everyone zone", call("zone", (w) => w.t === 2)],
     ["slingshot", "straight there", toGate(0)],
     ["slingshot", "wide round the well", toGate(1500)],
     // The plan, but the scouts are never sent: they stay on their picket at the start.

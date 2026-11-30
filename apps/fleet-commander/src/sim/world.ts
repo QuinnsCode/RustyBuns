@@ -34,6 +34,12 @@ export type WingOrder =
   | { k: "attack"; target: number; targetIs: "ship" | "wing" }
   | { k: "escort"; target: number; targetIs: "ship" | "wing" }
   | { k: "patrol"; x: number; z: number }
+  /** Zone defense: put out a field of coverage from an anchor `out` from the flagship on bearing `a` (it rides with
+   *  the flagship), a lobe stretched along the threat `axis`. `on` is the enemy wing the field has picked up (0:
+   *  none). See `coverage`. */
+  | { k: "zone"; a: number; out: number; axis: number; on: number }
+  /** Man defense: shadow one enemy wing wherever it goes. Lost from sight (or gone), it holds a zone where it is. */
+  | { k: "man"; target: number }
   | { k: "return" };
 
 export interface Ship {
@@ -178,6 +184,11 @@ export const CRAFT: Record<Role, { speed: number; hp: number; dps: number; vs: R
 
 export const TORP = { speed: 190, dmg: 240, ttl: 9, bypass: 0.3, launch: 340 };
 export const DT = 0.1;
+/** Zone defense. Its anchor sits `out` from the flagship. A wing's reach is its gun range (`gun`) plus what its speed
+ *  covers in `react` seconds (a keener stance reacts sooner), `stretch` times that along the threat axis. Its field is
+ *  1 at the anchor and falls off like a cloud: under `floor` the wing picks nothing up, and above it the chance of a
+ *  pick-up each second is `rate` times the field squared (twice that for the prey it is built for). */
+export const ZONE = { out: 520, gun: 70, react: { attack: 3.5, neutral: 3, defend: 2.5 }, stretch: 1.6, floor: 0.15, rate: 2 };
 export const FOCUS = { foresight: 40, trance: 60, voice: 25, foresightS: 25, tranceS: 15, voiceS: 40 };
 /** Seconds an order to the wings spends on the radio before they act on it; Command Voice makes it none. */
 export const COMMS_LAG = 2;
@@ -287,6 +298,44 @@ function pos(w: World, id: number, is: "ship" | "wing"): { x: number; z: number 
   if (is === "ship") return ship(w, id) ?? null;
   const g = wing(w, id);
   return g && g.state === "out" && alive(g).length ? g : null;
+}
+
+/** The middle of a wing's zone: off its home ship (the side's flagship once that is gone). */
+export function zoneCentre(w: World, g: Wing, o: { a: number; out: number }) {
+  const s = ship(w, g.home) ?? flagshipOf(w, g.side) ?? g;
+  return { x: s.x + Math.cos(o.a) * o.out, z: s.z + Math.sin(o.a) * o.out };
+}
+
+/** A wing's reach in a zone, across its lobe. */
+const zoneReach = (g: Wing) => ZONE.gun + CRAFT[g.role].speed * ZONE.react[g.stance];
+/** A zone's lobe as a shape to draw: its anchor, half-lengths along and across `axis`. */
+export const zoneGlow = (w: World, g: Wing, o: Extract<WingOrder, { k: "zone" }>) => ({ ...zoneCentre(w, g, o), along: zoneReach(g) * ZONE.stretch, across: zoneReach(g), axis: o.axis });
+
+/** One zone wing's field at a point. */
+function lobe(w: World, g: Wing, o: Extract<WingOrder, { k: "zone" }>, x: number, z: number) {
+  const c = zoneCentre(w, g, o), reach = zoneReach(g);
+  const dx = x - c.x, dz = z - c.z;
+  const along = (dx * Math.cos(o.axis) + dz * Math.sin(o.axis)) / (reach * ZONE.stretch), across = (dz * Math.cos(o.axis) - dx * Math.sin(o.axis)) / reach;
+  return Math.exp(-(along * along + across * across));
+}
+
+/** How well `side`'s zones cover a point: their fields added up, so overlaps are strong and a seam between two lobes
+ *  is thin. */
+export function coverage(w: World, side: Side, x: number, z: number) {
+  let sum = 0;
+  for (const g of w.wings) if (g.side === side && g.state === "out" && g.order.k === "zone" && alive(g).length) sum += lobe(w, g, g.order, x, z);
+  return sum;
+}
+
+/** A zone wing's next target: it keeps the one it has while that stays inside its own field, else takes its chance at
+ *  each enemy wing there, the best covered first. */
+function zonePick(w: World, g: Wing, o: Extract<WingOrder, { k: "zone" }>, dt: number) {
+  const inField = (f: Wing | undefined): f is Wing => !!f && f.side !== g.side && f.state === "out" && alive(f).length > 0 && sees(w, g.side, f.id) && lobe(w, g, o, f.x, f.z) >= ZONE.floor;
+  if (inField(wing(w, o.on))) return;
+  o.on = 0;
+  const found = w.wings.filter(inField).map((f) => ({ f, v: coverage(w, g.side, f.x, f.z) * (f.role === preyOf(g) ? 1.4 : 1) })).sort((a, b) => b.v - a.v);
+  const got = found.find((c) => rand(w) < ZONE.rate * c.v * c.v * dt);
+  if (got) o.on = got.f.id;
 }
 
 // ---------------------------------------------------------------- damage
@@ -552,6 +601,8 @@ function wingGoal(w: World, g: Wing): { x: number; z: number } | null {
   if (o.k === "return") return home ?? null;
   if (g.route.length) return g.route[0];
   if (o.k === "patrol") return o;
+  if (o.k === "zone") return (o.on ? pos(w, o.on, "wing") : null) ?? zoneCentre(w, g, o);
+  if (o.k === "man") return pos(w, o.target, "wing");
   const t = pos(w, o.target, o.targetIs);
   if (!t) return null;
   if (o.k === "escort") {
@@ -593,12 +644,14 @@ function launch(w: World, g: Wing) {
   say(w, g.side, g.name, g.side === "navy" ? `${g.name} wing, launching.` : `${g.name} flight is up.`);
 }
 
-function nearestFoeCraft(w: World, g: Wing, x: number, z: number, r: number, prefer?: Role) {
+const preyOf = (g: Wing): Role | undefined => (g.role === "interceptor" ? "bomber" : undefined);
+
+function nearestFoeCraft(w: World, g: Wing, x: number, z: number, r: number, prefer?: Role, ok: (c: Craft) => boolean = () => true) {
   let best: { g: Wing; c: Craft } | null = null, bd = r;
   for (const o of w.wings) {
     if (o.side === g.side || o.state !== "out" || !sees(w, g.side, o.id)) continue;
     for (const c of o.craft) {
-      if (c.dead) continue;
+      if (c.dead || !ok(c)) continue;
       const d = dist(x, z, c.x, c.z) * (prefer && o.role === prefer ? 0.6 : 1);
       if (d < bd) { bd = d; best = { g: o, c }; }
     }
@@ -623,6 +676,13 @@ function stepWing(w: World, g: Wing, dt: number) {
     return;
   }
   const st = CRAFT[g.role];
+  // A shadow that loses its man (out of sight, home or dead) holds the space it is in.
+  if (g.state === "out" && g.order.k === "man" && !(pos(w, g.order.target, "wing") && sees(w, g.side, g.order.target))) {
+    const s = ship(w, g.home) ?? flagshipOf(w, g.side) ?? g;
+    const a = Math.atan2(g.z - s.z, g.x - s.x);
+    g.order = { k: "zone", a, out: dist(s.x, s.z, g.x, g.z), axis: a, on: 0 };
+  }
+  if (g.state === "out" && g.order.k === "zone") zonePick(w, g, g.order, dt);
   // Out of torpedoes: bombers go home to rearm.
   if (g.role === "bomber" && g.state === "out" && live.every((c) => c.torps === 0) && ship(w, g.home)) {
     g.state = "returning";
@@ -664,7 +724,13 @@ function stepWing(w: World, g: Wing, dt: number) {
     c.cd -= dt;
     // Who to fight: dogfights inside the stance's radius (round the charge when escorting).
     const centre = chargePos && g.stance === "defend" ? chargePos : c;
-    let foe = g.state === "out" && g.role !== "bomber" && g.role !== "scout" ? nearestFoeCraft(w, g, centre.x, centre.z, ENGAGE[g.stance], g.role === "interceptor" ? "bomber" : undefined) : null;
+    const fights = g.state === "out" && g.role !== "bomber" && g.role !== "scout";
+    // A zone or a shadow goes only for its mark (and whatever is already under its guns); anything else, what comes
+    // inside its stance's reach.
+    const mark = o.k === "man" ? o.target : o.k === "zone" ? o.on : null;
+    let foe = !fights ? null
+      : mark === null ? nearestFoeCraft(w, g, centre.x, centre.z, ENGAGE[g.stance], preyOf(g))
+      : nearestFoeCraft(w, g, c.x, c.z, 420, undefined, (f) => !!wing(w, mark)?.craft.includes(f)) ?? (o.k === "zone" ? nearestFoeCraft(w, g, c.x, c.z, ZONE.gun) : null);
     if (o.k === "attack" && o.targetIs === "wing" && g.role !== "bomber") {
       const tg = wing(w, o.target);
       const tc = tg && alive(tg).sort((p, q) => dist(c.x, c.z, p.x, p.z) - dist(c.x, c.z, q.x, q.z))[0];

@@ -5,9 +5,51 @@ import type { Role, ShipKind } from "../src/names.ts";
 import { brains } from "../src/sim/ai.ts";
 import { runPlay, wingsOf } from "../src/sim/plays.ts";
 import { sensors, theaterBrains } from "../src/sim/theater.ts";
-import { addShip, addWing, emptyWorld, nextCall, step, type Brain, type Field, type Ship, type World } from "../src/sim/world.ts";
+import { ZONE, addShip, addWing, coverage, emptyWorld, nextCall, step, zoneCentre, type Brain, type Field, type Ship, type World, type WingOrder } from "../src/sim/world.ts";
 
 setDefaultTimeout(30_000);
+
+test("a zone is a field: thick at an anchor, stretched along the threat axis, thin in a seam, and fields add up", () => {
+  const w = world(1, 100);
+  const fl = navy(w, ["escort", "escort"], 0, 0);
+  rim(w, "carrier", 6000, 0).auto = false;
+  for (let i = 0; i < 30; i++) step(w, []);
+  const [a, b] = mine(w);
+  runPlay(w, "zone", [a!]);
+  // One wing: its anchor is 520 out toward the carrier.
+  const at = (x: number, z: number) => coverage(w, "navy", fl.x + x, fl.z + z);
+  const one = at(520, 0);
+  expect(one).toBeCloseTo(1, 1);
+  expect(at(1020, 0)).toBeGreaterThan(at(520, 500));
+  expect(at(-1500, 0)).toBeLessThan(ZONE.floor);
+  // A second wing on the same anchor doubles it; side by side as the play spreads them, between them is thinner than either.
+  b!.order = { ...a!.order }; b!.state = "out";
+  expect(at(520, 0)).toBeCloseTo(2 * one, 1);
+  runPlay(w, "zone", [a!, b!]);
+  const anchor = (g: typeof a) => zoneCentre(w, g!, g!.order as Extract<WingOrder, { k: "zone" }>);
+  const p = anchor(a), q = anchor(b);
+  expect(coverage(w, "navy", (p.x + q.x) / 2, (p.z + q.z) / 2)).toBeLessThan(coverage(w, "navy", p.x, p.z));
+});
+
+test("man defense shadows its wing, and holds a zone where it is once it loses sight of it", () => {
+  const w = world(1, 100);
+  w.field = field();
+  const fl = navy(w, ["interceptor"], 0, 0), carrier = rim(w, "carrier", 6000, 0);
+  carrier.auto = false;
+  const foe = addWing(w, carrier, "bomber", "Gold", 4, 0), mineWing = mine(w)[0]!;
+  const run = (s: number) => { for (let i = 0; i < s * 10; i++) step(w, []); };
+  run(3);
+  w.field.sees.navy.add(foe.id);
+  runPlay(w, "man", mine(w));
+  expect(mineWing.order).toEqual({ k: "man", target: foe.id });
+  run(5);
+  expect(mineWing.x).toBeGreaterThan(fl.x + 300);
+  w.field.sees.navy.delete(foe.id);
+  const x = mineWing.x;
+  run(5);
+  expect(mineWing.order.k).toBe("zone");
+  expect(Math.abs(mineWing.x - x)).toBeLessThan(60);
+});
 
 const field = (): Field => ({
   wide: 4500, deep: 3000, wells: [], veils: [], mines: [], points: [], supply: { navy: 0, rim: 0 }, sees: { navy: new Set(), rim: new Set() },
