@@ -14,7 +14,7 @@ import { Home } from "../home.ts";
 import type { Repos } from "../keep.ts";
 import { fromPage, linksFor, Relay } from "../relay.ts";
 import { KEEP_AFTER_MS, Saved } from "../saved.ts";
-import { pictureBucket, pictureHttp, type Pictures, withCard } from "../share.ts";
+import { pictureBucket, pictureHttp, type Pictures, shareHttp, viewHttp, withCard } from "../share.ts";
 import { ROOM } from "../tools.ts";
 
 export { Galaxy } from "./galaxy.ts";
@@ -38,23 +38,40 @@ const roomOf = (path: string) => {
   return m && ROOM.test(m[1]!) ? { room: m[1]!, rest: m[2] ?? "" } : null;
 };
 
+/** A view link's read: the `view:<view>` object knows the room. No outside path reaches that object (a room's name
+ *  has no colon), and only the method goes on to the room. */
+const viewing = (req: Request, env: Env) => {
+  const { origin } = new URL(req.url);
+  const object = (name: string) => env.ROOM.get(env.ROOM.idFromName(name));
+  return viewHttp(req, async (view) => {
+    const r = await object(`view:${view}`).fetch(new Request(`${origin}/view-of`));
+    return r.ok ? r.text() : undefined;
+  }, (room, rest) => object(room).fetch(new Request(`${origin}/api/r/${room}${rest}`, { method: req.method })));
+};
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     // An MCP client asks whether it must sign in first (OAuth discovery): no.
     if (url.pathname.startsWith("/.well-known/")) return json({ error: "no sign-in: the room's link is its key" }, 404);
     if (url.pathname === "/api/galaxy" || url.pathname.startsWith("/api/galaxy/") || url.pathname === "/api/me/world") return env.GALAXY.get(env.GALAXY.idFromName("galaxy")).fetch(req);
+    if (url.pathname.startsWith("/api/view/")) return viewing(req, env);
     if (url.pathname.startsWith("/api/")) {
       const r = roomOf(url.pathname);
       return r ? env.ROOM.get(env.ROOM.idFromName(r.room)).fetch(req) : json({ error: "not a room: /api/r/<room>/tools" }, 404);
     }
-    // `/` and `/r/<room>`: the built page, with its link preview written into its head.
+    // `/`, `/r/<room>` and `/v/<view>` (the viewer's own page): the built page, with its link preview written into its head.
     const headers = new Headers(req.headers);
     headers.delete("if-none-match");
     headers.delete("if-modified-since");
-    const page = await env.ASSETS.fetch(new Request(req, { headers }));
-    if (url.pathname !== "/" && !url.pathname.startsWith("/r/")) return page;
-    return withCard(page, url, async (room) => (await env.ROOM.get(env.ROOM.idFromName(room)).fetch(new Request(`${url.origin}/api/r/${room}/picture`, { method: "HEAD" }))).ok);
+    const view = url.pathname.startsWith("/v/");
+    const page = await env.ASSETS.fetch(new Request(view ? new URL("/view", url) : url, { method: req.method, headers }));
+    if (url.pathname !== "/" && !url.pathname.startsWith("/r/") && !view) return page;
+    return withCard(page, url, async (picture) => {
+      const head = new Request(`${url.origin}${picture}`, { method: "HEAD" });
+      const room = roomOf(picture)?.room;
+      return (room ? await env.ROOM.get(env.ROOM.idFromName(room)).fetch(head) : await viewing(head, env)).ok;
+    });
   },
 };
 
@@ -75,10 +92,14 @@ export class Room {
   private spend: Spend;
   private models: Models | null;
   private kv: Kv;
+  private store: Storage;
+  private rooms: Env["ROOM"];
   /** What each room name does with no page open (one object, one name: made at its first request). */
   private home: Home | null = null;
   constructor(ctx: RoomCtx & { storage: Storage & Kv }, env: Env) {
     this.kv = ctx.storage;
+    this.store = ctx.storage;
+    this.rooms = env.ROOM;
     this.pictures = { get: () => ctx.storage.get<Uint8Array<ArrayBuffer>>("picture"), put: (bytes) => ctx.storage.put("picture", bytes) };
     // A page only answers calls: a few frames a second, each at most one file's worth of JSON.
     this.sockets = new Sockets(ctx, { maxBytes: 8_000_000, rate: 20, burst: 40 });
@@ -99,6 +120,12 @@ export class Room {
   }
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
+    // This object as `view:<view>`: which room that view shows. Only the Worker and a room ask.
+    if (url.pathname === "/view-of") {
+      if (req.method === "PUT") await this.store.put("of", await req.text());
+      const of = await this.store.get<string>("of");
+      return of ? new Response(of) : new Response(null, { status: 404 });
+    }
     const r = roomOf(url.pathname);
     if (!r) return json({ error: "not a room" }, 404);
     if (!this.home) {
@@ -112,6 +139,10 @@ export class Room {
       await this.relay.greet((frame) => server.send(frame));
       return response;
     }
+    if (r.rest === "/share") return shareHttp(req, () => this.store.get<string>("view"), async (view) => {
+      await this.rooms.get(this.rooms.idFromName(`view:${view}`)).fetch(new Request(`${url.origin}/view-of`, { method: "PUT", body: r.room }));
+      await this.store.put("view", view);
+    });
     if (r.rest === "/picture") return pictureHttp(req, this.pictures, this.uploads);
     if (r.rest === "/world") return this.saved.http(req);
     if (r.rest === "/made") return this.saved.http(req, true);

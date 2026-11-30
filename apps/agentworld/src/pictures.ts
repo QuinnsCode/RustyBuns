@@ -5,6 +5,7 @@
 import { unb64url } from "@rustybuns/util/bytes";
 import { check, field, obj, opt, str } from "@rustybuns/util/guard";
 import { encodeGif } from "./gif.ts";
+import { Shared } from "./share.ts";
 import { SAID_KEY } from "./world.ts";
 
 const SECONDS = 3, FPS = 10;
@@ -45,6 +46,20 @@ export function startPictures(room: string) {
     clearTimeout(due);
     due = setTimeout(() => { if (!failed) ask({ ask: "picture" }); }, DRAWN_MS);
   }, true);
+}
+
+/** Copy this world's view link (share.ts): safe to hand anyone, unlike the room's. Says how it went where Export GIF
+ *  does, with the link itself when the clipboard says no. */
+export async function shareView(room: string): Promise<string> {
+  const res = await fetch(`/api/r/${room}/share`, { method: "POST" }).catch(() => null);
+  const shared = res?.ok ? check(Shared, await res.json()) : null;
+  let says = "Couldn't make the view link: try again";
+  if (shared) {
+    const link = `${location.origin}/v/${shared.view}`;
+    says = await navigator.clipboard.writeText(link).then(() => "View link copied: people can look, not change it", () => `View link: ${link}`);
+  }
+  tell(false, says);
+  return says;
 }
 
 export interface GifState { busy: boolean; says: string }
