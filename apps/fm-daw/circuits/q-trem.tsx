@@ -21,7 +21,7 @@ const BUFFER = amp("U1"), LFO = lfo({
 });
 
 export default qBox({
-  drive: { ohms: "500k", part: "Alpha 16mm 500k A" },
+  drive: { ohms: "500k", part: "Alpha 16mm 500k C" },
   opamps: ["U1", "U3"],
   parts: <>
     <capacitor name="C1" capacitance="1uF" footprint={FILM} />
