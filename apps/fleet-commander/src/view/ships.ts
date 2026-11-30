@@ -238,7 +238,7 @@ function dreadnoughtPieces(s: DreadnoughtSheet): Record<string, Piece> {
   };
 }
 
-/** The Warden interdictor's pieces: the well projectors are what sets it apart. */
+/** The Anchor interdictor's pieces: the well projectors are what sets it apart. */
 function interdictorPieces(s: InterdictorSheet): Record<string, Piece> {
   const form = wedgeForm(s), rand = mulberry32(s.seed);
   const wells = new Piece(), coils = new Piece();

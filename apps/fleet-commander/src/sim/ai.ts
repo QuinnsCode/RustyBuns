@@ -43,7 +43,8 @@ export function captain(w: World, s: Ship) {
   }
   // The wings, once every THINK seconds per ship (staggered by id so captains don't all think on one tick).
   if (Math.floor((w.t + s.id * 0.7) / THINK) === Math.floor((w.t + s.id * 0.7 - 0.1) / THINK)) return;
-  const ws = wingsOf(w, s.id).filter((g) => alive(g).length || !g.craft.length);
+  // A cornered carrier's rammers have their own mind.
+  const ws = wingsOf(w, s.id).filter((g) => !g.dive && (alive(g).length || !g.craft.length));
   if (!ws.length) return;
   const busy = ws.some((g) => g.waypoint || g.later);
   if (busy) return;

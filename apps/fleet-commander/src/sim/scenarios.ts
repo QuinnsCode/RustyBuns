@@ -3,7 +3,7 @@
 // through. The quick battle is the assault on a Compact base; the Armada puts you a level up, on a dreadnought whose
 // destroyers each run their own wings.
 import type { Role } from "../names.ts";
-import { addShip, addWing, emptyWorld, nextCall, rand, say, type Wave, type World } from "./world.ts";
+import { addShip, addWing, emptyWorld, nextCall, rand, say, spool, type Wave, type World } from "./world.ts";
 
 /** What the fleet brings in from the campaign: the flagship's hull (0..1) and its wings' craft. */
 /** `reserve`: spare craft in the flagship's hangar, to rebuild a wing that is wiped out. */
@@ -18,6 +18,9 @@ export const FULL_FLEET: Fleet = {
     { role: "escort", craft: 5 }, { role: "escort", craft: 5 },
   ],
 };
+
+/** Seconds before the Compact flagship (its first carrier) can jump. */
+export const JUMP = { battle: 300, armada: 360 };
 
 export type BattleKind = "assault" | "seize" | "strike";
 
@@ -46,7 +49,7 @@ export function battle(spec: BattleSpec): World {
   fl.hull = fl.hullMax * fleet.hull;
   fl.reserve = fleet.reserve;
   w.flagship = fl.id;
-  const fr = addShip(w, "navy", "frigate", "Warden", -1250, 320, 0, false);
+  const fr = addShip(w, "navy", "frigate", "Anchor", -1250, 320, 0, false);
   fr.order = { k: "hold" };
   fleet.wings.forEach((f, i) => { if (f.craft > 0) addWing(w, fl, f.role, nextCall(w, "navy"), f.craft, 1 + i * 1.5); });
 
@@ -61,6 +64,7 @@ export function battle(spec: BattleSpec): World {
   if (st >= 2 || spec.kind !== "strike") {
     const carrier = addShip(w, "rim", "carrier", "Hearthfire", 1080, 480, Math.PI, true);
     carrier.reserve = 6 * st;
+    spool(carrier, JUMP.battle);
     addWing(w, carrier, "interceptor", nextCall(w, "rim"), 5, 5);
     addWing(w, carrier, "bomber", nextCall(w, "rim"), 4, 9);
     if (st >= 3) addWing(w, carrier, "bomber", nextCall(w, "rim"), 4, 14);
@@ -100,7 +104,7 @@ export function armada(seed: number): World {
     d.boss = sov.id; d.doctrine = "steady"; d.reserve = 6;
     (["interceptor", "bomber", "escort"] as Role[]).forEach((r, j) => addWing(w, d, r, nextCall(w, "navy"), r === "bomber" ? 5 : 5, 3 + i + j * 1.5));
   });
-  const fr = addShip(w, "navy", "frigate", "Warden", -1600, 900, 0, false);
+  const fr = addShip(w, "navy", "frigate", "Anchor", -1600, 900, 0, false);
   fr.order = { k: "hold" };
 
   const bastion = addShip(w, "rim", "station", "Bastion of Corvanth", 1400, -520, Math.PI, true);
@@ -113,6 +117,7 @@ export function armada(seed: number): World {
   [[1500, 600], [1650, -700]].forEach(([x, z], i) => {
     const c = addShip(w, "rim", "carrier", ["Hearthfire", "Open Hand"][i], x, z, Math.PI, true);
     c.reserve = 12;
+    if (!i) spool(c, JUMP.armada);
     addWing(w, c, "interceptor", nextCall(w, "rim"), 5, 5 + i);
     addWing(w, c, "bomber", nextCall(w, "rim"), 4, 9 + i);
     addWing(w, c, "bomber", nextCall(w, "rim"), 4, 15 + i);

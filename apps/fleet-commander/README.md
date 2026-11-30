@@ -27,8 +27,15 @@ wings and thermal sensors (the buttons at the right of the bar). Hold all four f
 or break every Compact hull to win. Watch for mines round what the Compact holds, and for ambushers that wait in the
 dark and give themselves away when they fire.
 
+**Taking a capital ship down:** a Compact carrier, cruiser or bulwark has three stages under its guns. Strip the
+shields, then the jump drive, then the engines. The drive sits at the stern, so a torpedo run from astern (**E**, hammer
+and anvil) hits it with the shields still up. When there's a jump bar at the top, the ship leaves when it fills, damage
+and all; a dead drive stops it. With its engines gone a ship is dead in the water: break it. A carrier that loses its
+engines goes cornered cat: you get a few seconds' warning, then it launches everything and its first flight rams your
+ships, so fall back into your zones. Every battle opens with each side's craft as symbols with counts (not in the fog).
+
 **How to play a quick battle:** press *Quick battle*. Your six wings start selected and the Compact carrier is marked: press **W** for a
-pincer on it, **Shift+G** to send your interdictor to the lane, **B** to broadside the marked ship. When the orbital
+pincer on it, **Shift+G** to send your Anchor interdictor to the lane, **B** to broadside the marked ship. When the orbital
 bastion falls, **V** rakes the base. Or draw a play: right-drag a route from your wings round to a ship, and Shift+right-drag a
 second arm; the arms wait for each other and strike together. Orders to wings take 2 s on the radio (Command Voice, **N**,
 makes them instant), and there is no pause. *Campaign* is a sector of worlds to take turn by turn; *Armada* puts you on a
@@ -40,7 +47,7 @@ then the two defenses, **U** zone and **I** man.
 
 **Controls:** Theater, desktop: drag a box to pick, right-click to move or attack, right-drag a route, **K** ping,
 the minimap (click to look, right-click to order) and the screen edges or arrows move the view, the middle button
-drags it, wheel to zoom. Every battle, desktop: **1-6** pick a wing (Shift adds), **F** the flagship, **G** the interdictor; click a Compact ship to
+drags it, wheel to zoom. Every battle, desktop: **1-6** pick a wing (Shift adds), **F** the flagship, **G** the Anchor interdictor; click a Compact ship to
 mark it, right-click to order the selection there, right-drag to draw it a route (Shift adds an arm; **P** is the pen
 for a plain drag). **Q W E R T Y** call plays (torpedo run, pincer, hammer and anvil,
 screen, hunt, feint), **U** zone defense (each fighter wing covers a field of space, the faint glow on the table, and picks up what flies into it: fast where the field is thick, slow or never at its edges and seams), **I** man
@@ -86,6 +93,7 @@ Jump links: `/?battle=theater` (or `quick`, `armada`, `campaign`, `levels`), `/?
 | `src/view/sheets.ts`, `ships.ts`, `rim-ships.ts` | the hull drawing sheets (our own: size in metres and every named piece) and each of the ten hulls built from its sheet, with a cheap far level for the Theater; `piece.ts` is the shared kit. See them on `/ships.html?ship=destroyer` (`~exploded`, `~<piece>`, `~far`; `&view=three\|top\|side\|front\|below\|stern`) |
 | `src/view/craft-sheets.ts`, `craft.ts` | the eight craft's sheets, each baked to one vertex-painted geometry of a few hundred triangles so a wing stays one instanced draw. `/ships.html?ship=rim-scout`, or `?ship=craft` for all eight |
 | `src/main.ts` | the page: input, the HUD, the sector screen, the harness |
+| `src/view/takedown.ts` | the takedown on the HUD: the launch reveal, their jump bar, the cornered warning, drive and engine bars. The rules are in `world.ts` (`TAKEDOWN`, `Core`, `boardable`: where boarding shuttles will hook in); jump times are in `scenarios.ts` (`JUMP`) and each level |
 | `src/names.ts` | every faction, hull and wing name the player reads |
 
 ## The harness
