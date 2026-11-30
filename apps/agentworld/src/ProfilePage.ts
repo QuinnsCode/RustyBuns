@@ -140,8 +140,6 @@ const Model = Schema.Struct({
   landing: Schema.Boolean,
   /** The landing's "How it's built" is open under it. */
   explain: Schema.Boolean,
-  /** "Create your world" found no eqosys to sign in with (local dev). */
-  noSignIn: Schema.Boolean,
   /** A new person said to keep the desert, so the land picker stays away. */
   picked: Schema.Boolean,
   /** How far the agent has got, for the console's stage: it is here, it asked, it wrote, the frame since its last load. */
@@ -397,7 +395,7 @@ const exportButton = Def.fragment((h, gif: GifState) => h.button.attr("type", "b
 // The landing: one screen over the night city (city.ts), no scrolling. The sign, the pitch, the three things you do
 // as pictures, one bright button (Create your world), the ready-made worlds, and a small row: Skip to the page, How
 // it's built (opens under it), Cmd+K. Connecting your AI waits in the console, where it is the next step.
-const landingView = Def.fragment((h, explain: boolean, noSignIn: boolean, who: string | null) => h.div.class("l-wrap").children(
+const landingView = Def.fragment((h, explain: boolean, who: string | null) => h.div.class("l-wrap").children(
   h.section.class("landing").attr("aria-label", "Agent World").children(
     h.div.class("l-sign").attr("aria-hidden", "true").children("エージェント"),
     h.div.class("l-stage").children(
@@ -413,7 +411,6 @@ const landingView = Def.fragment((h, explain: boolean, noSignIn: boolean, who: s
         h.span.class("l-who").children(who ? `Signed in as ${who}` : "Free, with an eqosys sign-in"),
       ),
       h.div.class("l-try").children(h.span.class("l-alt").children("Or try one:"), tryView(h, undefined)),
-      noSignIn && h.p.class("l-alt").attr("role", "alert").children("Sign-in isn't reachable here. Skip to the page to build in this browser."),
       h.p.class("l-foot").children(
         h.button.attr("type", "button").class("l-skip").on("click", PageMessage.ClickedLeaveLanding()).children("Skip to the page"),
         h.button.attr("type", "button").class("l-skip").attrs({ "aria-expanded": explain ? "true" : "false", "aria-controls": "how" })
@@ -428,7 +425,7 @@ const landingView = Def.fragment((h, explain: boolean, noSignIn: boolean, who: s
 export const ProfilePageNoDeps = Def.make({
   init: ($) => {
     const model = { page: $.props.initial, past: [], log: [], online: false, draft: "", waiting: "", copied: null, gif: { busy: false, says: "" }, full: $.props.full, landing: $.props.landing, galaxy: false, made: $.props.made,
-      marking: false, explain: false, noSignIn: false, picked: false, steps: { here: false, asked: false, wrote: false, clean: true, up: false }, status: null, artist: null, pick: "Claude Code", reveal: false };
+      marking: false, explain: false, picked: false, steps: { here: false, asked: false, wrote: false, clean: true, up: false }, status: null, artist: null, pick: "Claude Code", reveal: false };
     return $.props.back ? $.set(model).run(FocusNext.make({ step: lockLine($.props.who !== null, model.made) === null ? "galaxy" : "first" })) : model;
   },
   update: ($, message) => {
@@ -453,7 +450,8 @@ export const ProfilePageNoDeps = Def.make({
         if (message.name === "") return $.props.back && choosing($.props.who, $.model) ? $.evolve({ picked: true }).run(FocusNext.make({ step: "copy" })) : $.evolve({ picked: true });
         break;
       }
-      case "CreatedWorld": return message.went === "here" ? $.evolve({ landing: false }) : $.evolve({ noSignIn: message.went === "off" });
+      // No eqosys to sign in with (local dev, or it is down): open the studio in this browser rather than look dead.
+      case "CreatedWorld": return message.went === "away" ? $.model : $.evolve({ landing: false });
       case "Saw": {
         // The frame's word on its last load: up once it loaded with no error after the agent's write.
         const s = $.model.steps;
@@ -518,14 +516,14 @@ export const ProfilePageNoDeps = Def.make({
     // Cmd+K and window.agentGalaxy ask for the galaxy here, so every door goes through the same two messages.
     Subscription.make("galaxy", Stream.fromQueue(galaxyAsks).pipe(Stream.map((on) => (on ? PageMessage.ClickedGalaxy() : PageMessage.ClickedBack())))),
   ],
-  view: (h, { page, past, log, online, draft, waiting, copied, gif, full, landing, galaxy, explain, noSignIn, steps, status, made, picked, artist, pick, reveal }) => {
+  view: (h, { page, past, log, online, draft, waiting, copied, gif, full, landing, galaxy, explain, steps, status, made, picked, artist, pick, reveal }) => {
     const { room, origin, who } = h.props;
     const locked = lockLine(who !== null, made);
     // The map is drawn by galaxyView.ts in its own layer over the page, up for as long as this element is (its mount);
     // here only the way back.
     if (galaxy) return h.div.class("galaxy-mode").key("galaxy").attr("data-galaxy", "on").onMount(ShowGalaxy({ room })).children(
       h.button.attr("type", "button").class("galaxy-back").on("click", PageMessage.ClickedBack()).children(icon(h, "back"), "Back to my world"));
-    if (landing) return landingView(h, explain, noSignIn, who);
+    if (landing) return landingView(h, explain, who);
     const on = READY.find((w) => Object.entries(w.files).every(([path, text]) => page.files[path] === text));
     const promptText = prompt(linksFor(origin, room));
     const artists = artistLines(origin, room);
