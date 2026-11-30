@@ -14,6 +14,8 @@
 // a new head starts a fresh run (`gh pr update-branch <n> --rebase`).
 // A head that is the after workflow's merge of main (scripts/after.ts, committed as `rustybuns-after`) gets no run at
 // all while after.yml pushes with its own token (#5733): it says so and that any push of your own starts CI.
+// A lane of a split app that stopped because a sibling failed first (#5920) reads as failed on GitHub, which can't cancel
+// one job of a run. It is told by its `stopped` annotation (scripts/ci-test-count.ts) and only counted, in one line.
 // A red `apps` run on a worker's PR (office/<name>) costs that worker trust on the builder's dial (#5605, `learn` in ci-tier.ts).
 import { classify, learn } from "./ci-tier.ts";
 import { arr, bool, check, num, obj, oneOf, opt, str, type Of } from "../packages/util/src/guard.ts";
@@ -102,8 +104,23 @@ export const needRuns = (pr: Pr) => pr.state === "OPEN" && (unattached(pr) || ou
 
 const dur = (s?: number) => (s === undefined ? "" : s >= 60 ? ` ${Math.floor(s / 60)}m${s % 60}s` : ` ${s}s`);
 
+/** `gh api .../check-runs/<job>/annotations`. */
+export const Annotations = arr(obj({ title: text(200) }), 100, { drop: true });
+export type Annotations = Of<typeof Annotations>;
+
+/** The URLs of the failed lanes ("test fm-daw 1/6") that only stopped because another lane failed first. A lane whose
+ * annotations can't be read stays a failure. */
+export async function stoppedLanes(pr: Pr, annotationsOf: (job: string) => Promise<Annotations>): Promise<Set<string>> {
+  const lanes = outcomes(pr).filter((o) => o.outcome === "fail" && /^test .+ \d+\/\d+$/.test(o.name));
+  const hits = await Promise.all(lanes.map(async (o) => {
+    const job = o.url && jobOf(o.url)?.job;
+    return job && (await annotationsOf(job)).some((a) => a.title === "stopped") ? [o.url!] : [];
+  }));
+  return new Set(hits.flat());
+}
+
 /** The summary: a header line, then one line per outcome kind (pass, skip, pending, fail) with the checks on it. */
-export function summarize(pr: Pr, now = Date.now(), runs: Runs = []): string[] {
+export function summarize(pr: Pr, now = Date.now(), runs: Runs = [], stopped: Set<string> = new Set()): string[] {
   const merge = pr.state === "OPEN" ? ` ${pr.mergeStateStatus.toLowerCase()}${pr.isDraft ? " draft" : ""}` : "";
   const out = [`#${pr.number} ${pr.state}${merge} ${pr.baseRefName} <- ${pr.headRefName} ${pr.headRefOid.slice(0, 7)}  ${pr.title}`];
   const os = outcomes(pr), byKind = (k: Outcome["outcome"]) => os.filter((o) => o.outcome === k);
@@ -117,7 +134,9 @@ export function summarize(pr: Pr, now = Date.now(), runs: Runs = []): string[] {
     if (xs.length) out.push(`  ${label.padEnd(7)} ${xs.map((o) => o.name + (kind === "pass" ? dur(o.seconds) : "")).join(" | ")}`);
   }
   if (jammed.length) out.push(`  STUCK   ${jammed.map((o) => o.name).join(" | ")}  its run finished but the check still says running, so the PR can't merge (#5391). A new head clears it: gh pr update-branch ${pr.number} --rebase`);
-  for (const o of byKind("fail")) out.push(`  FAIL    ${o.name}${dur(o.seconds)}  ${o.url ?? ""}`.trimEnd());
+  const halted = byKind("fail").filter((o) => stopped.has(o.url ?? ""));
+  if (halted.length) out.push(`  stopped ${halted.length} lane${halted.length > 1 ? "s" : ""}, not failures: another lane of the app failed first`);
+  for (const o of byKind("fail").filter((o) => !stopped.has(o.url ?? ""))) out.push(`  FAIL    ${o.name}${dur(o.seconds)}  ${o.url ?? ""}`.trimEnd());
   if (os.length && missedRun(pr, now, runs)) out.push(`  no typecheck or apps run attached: ${missFix(pr)}`);
   return out;
 }
@@ -163,6 +182,13 @@ export async function view(n: number): Promise<Pr> {
   return pr;
 }
 
+/** A job's annotations (empty when gh can't say). */
+async function annotationsOf(job: string): Promise<Annotations> {
+  const r = await sh("gh", "api", `repos/{owner}/{repo}/check-runs/${job}/annotations`);
+  if (r.code) return [];
+  try { return check(Annotations, JSON.parse(r.out)) ?? []; } catch { return []; }
+}
+
 /** The failed step's log tail for one failed check (empty when the check isn't an Actions job). */
 export async function failedLog(url: string | undefined, keep = 40): Promise<string[]> {
   const ids = url && jobOf(url);
@@ -179,10 +205,11 @@ if (import.meta.main) {
   const look = async () => (needRuns(pr) ? runsOn(pr.headRefOid) : []);
   let runs = await look();
   while (wait && !settled(pr, Date.now(), runs) && Date.now() < until) { await Bun.sleep(20_000); pr = await view(n); runs = await look(); }
-  console.log(summarize(pr, Date.now(), runs).join("\n"));
+  const stopped = await stoppedLanes(pr, annotationsOf);
+  console.log(summarize(pr, Date.now(), runs, stopped).join("\n"));
   // GitHub hasn't started the checks: the test swarm (apps/test-swarm) can run them on our own Macs instead.
   if (pr.state === "OPEN" && unattached(pr) && process.env.SWARM_URL) console.log("  GitHub is slow: `bun run builder queue` from the PR's branch sends its suites to the test swarm");
-  for (const o of outcomes(pr).filter((o) => o.outcome === "fail")) { const log = await failedLog(o.url); if (log.length) console.log(`--- ${o.name}\n${log.join("\n")}`); }
+  for (const o of outcomes(pr).filter((o) => o.outcome === "fail" && !stopped.has(o.url ?? ""))) { const log = await failedLog(o.url); if (log.length) console.log(`--- ${o.name}\n${log.join("\n")}`); }
   const red = appsRed(pr);
   if (red) {
     const diff = await sh("gh", "pr", "diff", String(n), "--name-only");
