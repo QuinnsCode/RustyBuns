@@ -14,7 +14,7 @@ import { ASKS } from "./asks.ts";
 import { DragConsole } from "./dragMount.ts";
 import { backdropUrl, listing, Page, starter } from "./page.ts";
 import { exportGif, type GifState, shareView, watchGif } from "./pictures.ts";
-import { CLAUDE_AGAIN, CLAUDE_INSTALL, claudeStart, linksFor, prompt } from "./doors.ts";
+import { CLAUDE_INSTALL, claudeStart, linksFor, prompt } from "./doors.ts";
 import * as flows from "./flow.ts";
 import { type Asked, step } from "./run.ts";
 import { sizeWords, isoBlocks, wrote, type Wrote } from "./site.ts";
@@ -407,14 +407,14 @@ const filesView = Def.fragment((h, s: { files: { path: string; bytes: number }[]
   );
 });
 
-/** The thread, newest at the bottom (the list is reversed by style.css): your lines, then its replies. */
+/** The thread, newest at the bottom (the list is reversed by style.css): your lines, then its replies. An ask you only
+ *  copied isn't one of your lines: it is on the clipboard, not sent, and says so. */
 const threadView = Def.fragment((h, s: { log: readonly Logged[]; who: string }) => h.ol.class("feed").attrs({ "aria-label": "Your thread with your agent", "aria-live": "polite" }).children(
   ...s.log.map((l) => {
-    const mine = l.kind === "you" || l.kind === "copied";
     return h.li.key(String(l.n)).class(`t-${l.kind}`, l.error !== null && "bad").children(
-      l.kind !== "sub" && h.b.class("by").children(mine ? "you >" : `${s.who} >`),
+      l.kind !== "sub" && l.kind !== "copied" && h.b.class("by").children(l.kind === "you" ? "you >" : `${s.who} >`),
+      l.kind === "copied" && h.small(`copied · paste it into ${s.who === "Claude Code" ? "Claude" : "your agent"}`),
       h.span.class("what").children(l.tool),
-      l.kind === "copied" && h.small("copied: paste it in its chat"),
       ...l.wrote.slice(0, 6).map((w: Wrote) => h.span.key(w.path).class("wrote", w.how).children(`${w.how === "gone" ? "-" : w.how === "new" ? "+" : "~"} ${w.path}${w.how === "gone" ? "" : ` ${sizeWords(w.bytes)}`}`)),
       l.error !== null && l.error !== l.tool && h.span.class("why").children(l.error),
     );
@@ -643,11 +643,11 @@ export const ProfilePageNoDeps = Def.make({
     const { state, agent: artist } = flow, inside = flows.connected(flow), past_gate = inside || state === "lost";
     // Which agent this is, for the words that bring it back: Claude Code's terminal, or any other's chat.
     const claude = flow.via === "line" || (flow.via === null && (artist === null || artist === "Claude Code"));
-    const again = claude ? CLAUDE_AGAIN : promptText;
     // Only this screen's own copy buttons (and the pill's) leave a line to select by hand.
-    const here = inside ? [{ what: "idea", text: asks[idea % asks.length]! }] : state === "lost" ? [{ what: "again", text: again }]
-      : [{ what: "line", text: line }, { what: "prompt", text: promptText }, { what: "install", text: CLAUDE_INSTALL }];
-    const failed = [...here, { what: "reconnect", text: state === "lost" ? again : line }].find((c) => copied === `failed: ${c.what}`)?.text;
+    const here = inside ? [{ what: "idea", text: asks[idea % asks.length]! }] : [{ what: "line", text: line }, { what: "prompt", text: promptText }, { what: "install", text: CLAUDE_INSTALL }];
+    // What the pill offers: the same line as screen one, or the prompt once an agent that isn't Claude Code has left.
+    const back = state === "lost" && !claude ? promptText : line;
+    const failed = [...here, { what: "reconnect", text: back }].find((c) => copied === `failed: ${c.what}`)?.text;
     const doc = worldDoc(page);
     // A signed-in person whose world is still the untouched starter, once their agent is in: one tap says what it starts as.
     const choose = inside && choosing(who, { page, picked, made });
@@ -770,8 +770,9 @@ export const ProfilePageNoDeps = Def.make({
           ),
           state === "lost" && h.section.class("stage").key(state).attr("aria-label", "Your agent left").children(
             h.h3.class("stage-title").children("Your agent left"),
-            h.p.class("tell").children(claude ? "In Terminal:" : "Paste this into its chat again:"),
-            pasteLine("again", again, claude ? "the line" : "the prompt", claude ? "Start Claude again" : "The prompt for any agent"),
+            h.p.class("tell").children(claude ? "Open Terminal, paste this, press Enter" : "Paste this into its chat again:"),
+            // The whole line, not just `cd && claude`: the agent may have connected from another folder.
+            claude ? pasteLine("line", line, "the line", "The line for Terminal") : pasteLine("prompt", promptText, "the prompt", "The prompt for any agent"),
             byHand,
             // A made world is still yours to roam with the agent gone.
             flow.world === "made" && galaxyTile("big-tile"),
@@ -783,7 +784,7 @@ export const ProfilePageNoDeps = Def.make({
           !gif.busy && gif.says !== "" && h.p.class("muted").attr("role", "status").children(gif.says),
         ),
       ),
-      pillView(h, { state: mcp, open: pill, artist, held: flow.held, mins: flow.at === null ? null : mins, line: state === "lost" ? again : line, shown: masked(state === "lost" && !claude ? "The prompt for any agent (Copy)" : state === "lost" ? again : line, room, reveal), copied: copied === "reconnect" }),
+      pillView(h, { state: mcp, open: pill, artist, held: flow.held, mins: flow.at === null ? null : mins, line: back, shown: masked(back === line ? line : "The prompt for any agent (Copy)", room, reveal), copied: copied === "reconnect" }),
     );
   },
 });

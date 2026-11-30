@@ -369,9 +369,12 @@ world-frame { display: contents; }
 .feed li { overflow-wrap: anywhere; white-space: pre-wrap; animation: line-in .25s ease-out 1; }
 .feed li > * + * { margin-left: 8px; }
 .feed .by { color: var(--t-call); font-weight: 600; }
-.feed .t-you .by, .feed .t-copied .by, .prompt-mark { color: var(--t-cmd); font-weight: 600; }
+.feed .t-you .by, .prompt-mark { color: var(--t-cmd); font-weight: 600; }
 .feed small { color: var(--t-dim); }
 .feed .t-sub { color: var(--t-dim); }
+.feed .t-copied { color: var(--t-dim); }
+.feed .t-copied small { display: block; font-style: italic; }
+.feed .t-copied .what { margin-left: 0; }
 .feed .wrote { color: var(--t-ok); }
 .feed .wrote.changed { color: var(--t-call); }
 .feed .wrote.gone, .feed .bad, .feed .why { color: var(--t-bad); }
@@ -415,3 +418,11 @@ world-frame { display: contents; }
 ol.help { display: grid; gap: 10px; padding-left: 28px; }
 ol.help .term-pic { margin-top: 8px; }
 .help { margin: 0; padding: 10px 12px; border: 1px solid var(--t-line); border-radius: 12px; font-size: 12px; overflow-wrap: anywhere; }
+
+/* Your agent and AgentWorld, joined: a small card in the colour of the MCP pill. */
+.link-card { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; padding: 8px 12px; border: 2px solid var(--t-ok); border-radius: 12px; box-shadow: 0 0 14px color-mix(in srgb, var(--t-ok) 35%, transparent); font-size: 13px; }
+.link-card .l-i { width: 18px; height: 18px; color: var(--t-ok); }
+.link-card.quiet { border-color: #ffb547; box-shadow: none; }
+.link-card.quiet .l-i { color: #ffb547; }
+.link-card.off { border-color: #7d84a8; box-shadow: none; }
+.link-card.off .l-i { color: #7d84a8; }
