@@ -10,8 +10,7 @@ import { exportGif, startPictures } from "./pictures.ts";
 import { addCommands } from "@rustybuns/util/commands";
 import { mountPalette } from "@rustybuns/util/palette";
 import { startCity } from "./city.ts";
-import { connectLines } from "./ProfilePage.ts";
-import { linksFor, prompt } from "./relay.ts";
+import { connectLines, linksFor, prompt } from "./doors.ts";
 import { READY } from "./worlds.ts";
 import { ProfilePage } from "./ProfilePage.ts";
 import { ROOM } from "./tools.ts";
@@ -65,7 +64,7 @@ const galaxy = startGalaxy(room);
 
 // Cmd+K: the page's own tools (agent.ts puts them up) and, for a person only, the two lines that connect an AI.
 const copy = (text: string) => navigator.clipboard.writeText(text).then(() => "Copied", () => "The clipboard said no: copy it from the console.");
-const claudeLine = connectLines(location.origin, room)[0]!.text;
+const claudeLine = connectLines(linksFor(location.origin, room))[0]!.text;
 addCommands([
   // The same buttons a person sees, on the landing and in the dock.
   // The levels are on the landing and in the console until your agent connects; after that this says so.

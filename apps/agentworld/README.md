@@ -42,6 +42,16 @@ and `/privacy`.
 The console is one stage at a time, as pictures (we are the studio, you bring the artist). **Hide** puts it away,
 **Show** brings it back.
 
+**The MCP pill**, bottom right on every stage (and over the full-screen terminal): green **MCP** when an agent was heard
+in the last 10 minutes, amber **MCP quiet** after that, grey **MCP not connected** before any. Press it for the line
+that connects; the same line reconnects any time. The room remembers the last agent heard, so an agent that started
+before the page was open still shows as connected.
+
+**The construction site** shows under stages 2 to 4: a tower for each file, as tall as it is big, a new or changed one
+dropping in, and under it each call as it happens: files written and their sizes, reads, status lines, errors. Its
+corner button fills the window with it. Each screen also says in a line what Effect UI, Effect, WebMCP and Cloudflare
+Artifacts are doing there, with a link to each one's docs.
+
 1. **Bring your artist**, in the middle: your artist and the studio joined by an unplugged wire; pick Claude Code,
    Codex, opencode, T3 Code or Other; a picture of a terminal with 1, the artist's `mcp add` line and **Copy**, and 2,
    the command that starts it (Other: Copy the prompt, for any agent that can run curl). Under it the install line,
@@ -67,14 +77,16 @@ agent is told to follow it for the world only. The ways in:
   - opencode: `opencode mcp add agentworld --url <room>/mcp`
   - T3 Code runs Claude Code or Codex underneath, so add the server to whichever one it runs.
 
-  The agent is listed three tools: `world_build`, `world_edit` and `page_status`.
+  The agent is listed three tools: `world_build`, `world_edit` and `page_status`, so it reads little. Add the line with
+  `<room>/mcp?all` to be listed every tool below.
 - **Paste into any agent.** "Copy prompt" gives you a few lines that say: use `world_build` if you have it, and if not,
   write `world.js` and post it with `curl`. Nothing to install.
 - **A skill,** for an agent that has skills and can run `curl`. One file per room, holding the kit's calls:
   `curl -s --create-dirs -o ~/.claude/skills/agentworld/SKILL.md <room>/skill.md` (the same text works pasted).
 - **A CLI line:** `curl -sS --data-binary @world.js <room>/build` answers `ok`, or each error on a line.
   `<room>/kit.txt` is the kit's calls as plain text, and `curl -sd 'few words' <room>/status` says what it's doing.
-- **The full tool list,** every tool below: listed at `GET <room>/tools`, and each answers by name over MCP and HTTP.
+- **The full tool list,** every tool below: listed at `GET <room>/tools` and `<room>/mcp?all`, and each answers by
+  name over MCP, over HTTP (`curl -sd '<arguments as JSON>' <room>/tools/<name>`) and on the page over WebMCP.
 - **In the browser:** an agent with WebMCP (`document.modelContext`) sees all of them on the page itself.
 
 (`<room>` is the room's API link, `/api/r/<room>`.)
@@ -101,6 +113,9 @@ both small kit worlds (`src/lands.ts`) their AI can change.
 | `page_set_backdrop` | A codeSplitter handle whose profile page (their public `page` repo) fills the window behind the world; `""` takes it away |
 | `page_undo`, `page_reset` | Take back the last change, or go back to the starter desert |
 | `page_status` | A few words (80 characters at most) on what the AI is doing, shown in the console. Changes no file, nothing to undo |
+| `world_files` | The `.glb` models kept beside the world |
+| `world_upload` | Keep a model: `name` and its bytes in base64 as `data` (`""` takes it away). With curl, `PUT` the bytes to `<room>/files/<name>` |
+| `world_connect` | This room's links, `mcp add` lines, curl lines and prompt |
 
 A write or an edit answers with the files (paths and sizes, not their text), or why it couldn't be done. The Undo and
 Start over buttons do the same as the tools. This browser keeps each room's world for the next visit. `?full` on the
@@ -114,8 +129,32 @@ shows that picture; a room with none shows Agent World sign. A world with no can
 on.
 
 The room's link is its key (signing in names you, it doesn't lock the room), so share it only with agents you want
-building your world. The page
-has to stay open: it holds the world, and an agent that calls while no tab is open is told to ask you to open it.
+building your world.
+
+### Build while the page is closed
+
+With the page open, the page holds the world and runs every call. With no page open, the room's server makes the same
+change to the saved world itself (the same Schema, `apply` and undo, `src/run.ts`), and the next page opened is given
+it. Nothing runs the code there, so the reply says so instead of reporting errors:
+
+```
+$ curl -sS --data-binary @world.js <room>/build
+ok
+note: no page is open: saved, but not run, so errors can't be checked
+```
+
+So a bot can build on a schedule. This builds a new world every night (`make-world.sh` is whatever writes `world.js`:
+your script, or an agent run headless):
+
+```
+# crontab -e. Keep the room's link in a file only you can read: it is the room's key.
+0 3 * * *  cd ~/my-world && ./make-world.sh && curl -sS --fail --data-binary @world.js "$(cat room)/build"
+```
+
+An agent or a computer-use bot can use any door the same way: MCP, `curl` or the tools by name. With no page, one
+Undo takes back the last build made that way, a status line is shown to nobody, and a room takes 20 changes in a row,
+then one every two seconds. A page that is open but not answering (a laptop asleep) is let go after 20 s: a
+`world_build` is then built without it, and anything else says to send it again.
 
 What keeps it safe, in short:
 
@@ -124,7 +163,7 @@ What keeps it safe, in short:
   scripts and libraries only from esm.sh, jsDelivr, unpkg and cdnjs, no `fetch` or sockets out, no forms. A reporter
   in the frame sends its errors and blocked loads to the page, and `page_read` hands them to the agent.
 - **The bouncer**: each write is checked by its Schema first: a file name like `world.js` (one folder deep at most,
-  text types only), 100,000 characters a file, 400,000 and 30 files a world.
+  text types only), 1,000,000 characters a file, 5,000,000 and 200 files a world.
 - Only a page this server served can hold a room's socket (its `Origin` must match), so another site that learns the
   link can't take the agent's calls. `bun run dev` listens on 127.0.0.1 only, not your Wi-Fi.
 - The same check guards the picture's `PUT`, which takes a JPEG of 150 KB at most, a few a minute. The world's own code
@@ -263,7 +302,9 @@ backdrop. Opening a room reads them back from the repo (from the Room's own stor
 if Artifacts can't be reached). A browser holding a change that never reached the server keeps its own copy and sends
 it again.
 
-An agent can keep a model beside the world, a character say. A file is a `.glb` of 4 MB at most, 8 a room:
+An agent can keep a model beside the world, a character say. A file is a `.glb` of 25 MB at most, 24 a room and
+100 MB together, kept in the app's R2 bucket (`agentworld-models`; models kept in a room's repo before the bucket are
+still read from there):
 
 ```
 curl -X PUT --data-binary @hero.glb <origin>/api/r/<room>/files/hero.glb
@@ -289,7 +330,7 @@ becomes its average colour, and a model stands still, as posed when your land wa
 (`GET /api/galaxy/file/<id>/hero.glb`), never by your room's link, so once you hold a plot your models are as public
 as your world.
 
-`bun run dev` keeps the same repos in a temp folder (it needs `git`) until it stops.
+`bun run dev` keeps the same repos in a temp folder (it needs `git`) and the models in memory until it stops.
 
 **About** (`/about`, `about.html`) says it for a person: what the page is, what it keeps, and what a world costs an AI,
 with the before and after. Its numbers are written in by hand with their date. The landing and About end in the same
@@ -297,7 +338,8 @@ links (`src/foot.ts`).
 
 ## Deploy it
 
-`bun run deploy` builds the page and ships it with the relay as one Worker (`wrangler.jsonc`). It has one small
+`bun run deploy` builds the page and ships it with the relay as one Worker (`wrangler.jsonc`). The R2 bucket has to
+exist first (`bunx wrangler r2 bucket create agentworld-models`, once). It has one small
 Durable Object per room, which keeps one picture (150 KB at most) and the room's saved world (a key per file) in its
 storage, and one `Galaxy` Durable Object for the whole map, and no AI.
 
@@ -307,11 +349,20 @@ A commit is about one to two operations (the push, plus reads at 100 to 1 and a 
 only what it stores. git keeps every version, so what a room stores only grows (1 GB a repo at most). What limits
 one room: a push each 10 seconds at most, and 5 uploads in a row then one each half minute.
 
-The number of rooms has no limit, so what all of them together put into Artifacts does (`src/budget.ts`): 100 MB a day
-and 5 GB ever, $2.50 a month of storage at most ($2 if the account's free GB is all its own). The `Galaxy` object keeps the count, of bytes as sent plus 4 KB a push.
+The number of rooms has no limit, so what all of them together store does (`src/budget.ts`):
+
+| What | A day | Ever | Storage a month at most |
+| --- | --- | --- | --- |
+| Worlds, in Artifacts ($0.50 per GB-month, 1 GB free) | 2 GB | 10 GB | $4.50 |
+| The Rooms' own copies of worlds over 400 KB ($0.20 per GB-month, 5 GB free), inside the same 10 GB | | | $1.00 |
+| Models, in R2 ($0.015 per GB-month, 10 GB free) | 5 GB | 100 GB | $1.35 |
+
+About $7 a month with everything full. One room may store 300 MB of world changes and 300 MB of models a day. The
+`Galaxy` object keeps the counts, of bytes as sent plus 4 KB a push.
 Past either, an upload is refused with a 507 that says why, and a changed world is not pushed: it stays in its Room's
 storage and opens as before. No repo is ever deleted, since a world is kept for good, and the count never goes down:
-once it is full, the owner raises `ALL_BYTES`. The limits cover stored bytes, not operations.
+once it is full, the owner raises `ALL_BYTES` (models: `MODELS_MAX`, which counts what was ever uploaded, taken away
+or not). The limits cover stored bytes, not operations.
 The Worker runs for `/` and `/r/*` too, to write the link preview into the page.
 
 ## How it's put together
@@ -328,7 +379,9 @@ The Worker runs for `/` and `/r/*` too, to write the link preview into the page.
   against eqosys's keys (`EQOSYS_URL`) for app `agentworld`. `src/lock.ts`: when the galaxy opens, and its two lines.
 - `src/answers.ts`: what the tools answer, shared by the page and the tests' stand-in for it (`test/app-kit.ts`).
 - `src/tools.ts`: the tool list every door shares (WebMCP, HTTP, MCP), the kit's calls as an agent is told them, and
-  the frames between the relay and the page. `src/doors.ts`: the skill, the kit sheet and the `curl` lines.
+  the frames between the relay and the page. `src/doors.ts`: the skill, the kit sheet, the `curl` and `mcp add` lines.
+- `src/run.ts`: one call against a world, shared by the page, the server and the tests. `src/home.ts`: what a room
+  does with no page open: remember the agent, build, models. `src/site.ts`: the construction site's numbers.
 - `src/agent.ts`: the `Agent` service in the page. Its Layer puts the WebMCP tools up (`@rustybuns/util/commands`)
   and keeps a socket to the room's relay while the page is mounted. A call from either becomes a message on a queue
   and waits for the page's report.
@@ -348,7 +401,7 @@ The Worker runs for `/` and `/r/*` too, to write the link preview into the page.
   moves (each to the same and touching plots only) and the wire guards both ends import. `src/edge/galaxy.ts` runs it
   in a Durable Object; `scripts/dev.ts` runs it in memory. `src/saved.ts`: a room's saved world, the same way.
   `src/keep.ts`: a room's Artifacts repo, written by codeSplitter's git push (`apps/codesplitter/src/git.ts`).
-  `src/files.ts`: the files routes. `src/budget.ts`: what all rooms together may store.
+  `src/files.ts`: the models in R2 and their routes. `src/budget.ts`: what a room and all of them together may store.
   `src/galaxyView.ts`: walking and the players in the page. `src/land3d.ts`: the one 3D scene (three.js, loaded when
   the galaxy opens), and `src/air.ts` its sky, light, bloom, weather, smoke and cars. `src/land.ts`: a plot's land and
   mood as data, and what is left out of it.
@@ -358,7 +411,8 @@ The Worker runs for `/` and `/r/*` too, to write the link preview into the page.
 
 - `test/page.test.ts`: the Schema checks, `apply`, the frame's document, a `Story` of an agent's writes through
   `update`, and `Scene`s of a person's clicks. `test/relay.test.ts`: HTTP and MCP calls to a fake page, a refusal, a
-  missing page, a timeout. `test/pictures.test.ts`: in headless Chrome, a world's picture, its link preview and Export
+  missing page, a timeout. `test/headless.test.ts`: building with no page, the remembered agent, every tool over HTTP
+  and MCP. `test/journey.test.ts`: the whole walk in headless Chrome. `test/pictures.test.ts`: in headless Chrome, a world's picture, its link preview and Export
   GIF. `test/tokens.test.ts`: what each door costs, and the budget. `test/kit.test.ts`: the dev server and headless Chrome, an edit seen in
   the frame and a kit world running there.
 
@@ -373,7 +427,7 @@ The Worker runs for `/` and `/r/*` too, to write the link preview into the page.
 | Messages and `update` | `PageMessage`. Agent calls and clicks go through the same `step`. |
 | Commands | `ReportPage` (a `Command.Service`, `mode: "queue"`), `CreateWorld`, `MarkMade`, `ExportGif`, `CopyText`, `FocusNext` (where the focus goes after sign-in). All but the first use the default mode, `concurrent`; `update` keeps `MarkMade` to one at a time. |
 | Mounts | `ShowGalaxy` (`src/galaxyView.ts`): Agent Galaxy's layer is up as long as the page's `data-galaxy` element is. |
-| Subscriptions | The agent's calls, the relay's state, what the frame said, GIF progress, galaxy asks. |
+| Subscriptions | The agent's calls, when it was heard, a world built while the page was closed, the construction site's lines, a clock, the relay's state, what the frame said, GIF progress, galaxy asks. |
 | Services and Layers | `Agent` (`src/agent.ts`), given at mount; `ReportPage.layer` through `Component.provide`. |
 | Tests | `Story` and `HtmlScene` in `test/page.test.ts`; `Story.explore` in `test/overlap.test.ts`, which tries agent calls, a person's Undo and Start over, frame loads and Command results in every order. Both on `ProfilePageNoDeps`. |
 | DevTools | The overlay and, when asked for, its MCP server, in `bun run dev` only (below). |

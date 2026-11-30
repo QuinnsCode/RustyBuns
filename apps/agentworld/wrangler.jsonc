@@ -17,6 +17,8 @@
   "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }, { "name": "GALAXY", "class_name": "Galaxy" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["Galaxy"] }],
   "artifacts": [{ "binding": "ARTIFACTS", "namespace": "agentworld" }],
+  // The .glb models beside the worlds (src/files.ts). The bucket has to exist before a deploy.
+  "r2_buckets": [{ "binding": "MODELS", "bucket_name": "agentworld-models" }],
   "vars": { "EQOSYS_URL": "https://eqosys.qntbr.com" },
   "observability": { "enabled": true }
 }

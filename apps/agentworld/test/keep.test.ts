@@ -6,8 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gitHttp, LocalArtifacts } from "../../../packages/shell-bun/src/bindings/artifacts.ts";
 import { Budget, PUSH_BYTES, spendAt } from "../src/budget.ts";
-import { fileBucket, filesHttp } from "../src/files.ts";
+import { fileBucket, filesHttp, memoryBucket } from "../src/files.ts";
 import { memoryKv } from "../src/galaxy.ts";
+import { keepFile } from "../src/keep.ts";
 import type { Page } from "../src/page.ts";
 import { Saved } from "../src/saved.ts";
 
@@ -54,11 +55,16 @@ describe("a room's world", () => {
   });
 
   test("keeps a player's model beside it, through later changes", async () => {
-    const bucket = fileBucket();
-    const files = (rest: string, init?: RequestInit) => filesHttp(new Request(API + rest, init), repos, budget.spend, bucket, ROOM, rest);
+    const uploads = fileBucket(), models = { bucket: memoryBucket(), repos, spend: budget.spend };
+    const files = (rest: string, init?: RequestInit) => filesHttp(new Request(API + rest, init), models, uploads, ROOM, rest);
     const glb = new Uint8Array([...new TextEncoder().encode("glTF"), 2, 0, 0, 0, 0, 255, 128]);
     expect((await files("/files/hero.glb", { method: "PUT", body: "not a model" })).status).toBe(400);
     expect(await (await files("/files/hero.glb", { method: "PUT", body: glb })).json()).toEqual({ ok: true, name: "hero.glb", bytes: glb.length });
+    // A model kept in the repo before the bucket is still listed, read and taken away.
+    await keepFile(repos, ROOM, "old.glb", glb);
+    expect(new Uint8Array(await (await files("/files/old.glb")).arrayBuffer())).toEqual(glb);
+    expect(await (await files("/files")).json()).toEqual({ files: ["hero.glb", "old.glb"] });
+    expect((await files("/files/old.glb", { method: "DELETE" })).status).toBe(200);
     await send(first);
     await saved.keep();
     expect(await (await files("/files")).json()).toEqual({ files: ["hero.glb"] });
@@ -76,7 +82,8 @@ describe("what every room together may store", () => {
   // The Room's way to the Galaxy's count: room for two uploads a day, three ever.
   const galaxy = new Budget(memoryKv(), { day: 2 * push, all: 3 * push }, () => now);
   const spend = spendAt((req) => galaxy.http(req));
-  const put = (room: string) => filesHttp(new Request(`http://localhost/api/r/${room}/files/hero.glb`, { method: "PUT", body: glb }), repos, spend, fileBucket(), room, "/files/hero.glb");
+  const bucket = memoryBucket();
+  const put = (room: string) => filesHttp(new Request(`http://localhost/api/r/${room}/files/hero.glb`, { method: "PUT", body: glb }), { bucket, repos, spend }, fileBucket(), room, "/files/hero.glb");
   const answer = async (res: Response) => `${res.status} ${await res.text()}`;
 
   test("past the day's bytes an upload is refused in plain words, and the next day takes it", async () => {

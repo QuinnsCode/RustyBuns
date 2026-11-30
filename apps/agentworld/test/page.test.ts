@@ -6,7 +6,9 @@ import { Effect } from "effect";
 import { BUILD_TOOLS, decode, decodeReadFile, inputSchema, type Request, TOOLS } from "../src/tools.ts";
 import { apply, FILE_MAX, listing, type Page, starter, WORLD_MAX } from "../src/page.ts";
 import { worldDoc, WORLD_CSP } from "../src/world.ts";
-import { step, connectLines, CopyText, CreateWorld, FocusNext, MarkMade, PageMessage, ProfilePageNoDeps, ReportPage } from "../src/ProfilePage.ts";
+import { CopyText, CreateWorld, FocusNext, MarkMade, PageMessage, ProfilePageNoDeps, ReportPage } from "../src/ProfilePage.ts";
+import { connectLines, linksFor } from "../src/doors.ts";
+import { step } from "../src/run.ts";
 import { READY } from "../src/worlds.ts";
 
 const tool = (name: string) => TOOLS.find((t) => t.name === name)!;
@@ -109,7 +111,7 @@ test("world_build on a ready-made world gives it an index.html that runs a modul
 
 test("the artist's MCP line copies whole, but the room never shows until the eye is pressed", () =>
   run(Effect.gen(function* () {
-    const claude = connectLines(props.origin, props.room)[0]!;
+    const claude = connectLines(linksFor(props.origin, props.room))[0]!;
     expect(claude.text).toBe("claude mcp add --transport http agentworld http://localhost/api/r/testroom0001/mcp");
     const s = yield* HtmlScene.make(ProfilePageNoDeps, props);
     s.expect(Locator.text(props.room, { exact: false })).toBeAbsent()
@@ -141,7 +143,7 @@ test("one stage at a time: bring your artist, connected the moment its MCP conne
     const s = yield* HtmlScene.make(ProfilePageNoDeps, { ...props, who: "Ada" });
     s.expect(stage("Bring your artist")).toExist()
       // The agent started with the MCP line: connected, by name, before it has called anything.
-      .subscription("hello", PageMessage.ArtistHere({ agent: "Claude Code" }))
+      .subscription("heard", PageMessage.Heard({ agent: "Claude Code", ago: 0, now: 1000 }))
       .expect(stage("Bring your artist")).toBeAbsent()
       .expect(stage("Connected")).toExist()
       .expect(HtmlLocator.role("img", { name: "Claude Code is connected to the studio" })).toExist()

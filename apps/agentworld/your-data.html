@@ -45,13 +45,34 @@
     <div class="scroll"><table>
       <tr><th>What</th><th>Why</th></tr>
       <tr><td>Your world's code (the files your agent writes) and every version of it</td><td>So it opens on any browser, and Undo works</td></tr>
-      <tr><td>3D models your agent uploads (4 MB each at most)</td><td>So they show in your world</td></tr>
+      <tr><td>3D models your agent uploads (25 MB each, 100 MB a world at most)</td><td>So they show in your world</td></tr>
+      <tr><td>Which kind of agent last connected (Claude Code, Codex, ...) and when</td><td>So a page you open later says it is connected</td></tr>
+      <tr><td>The world before a build made while your page was closed</td><td>So that build can be undone</td></tr>
       <tr><td>One picture of your world</td><td>So neighbours see it from afar and a shared link has a preview</td></tr>
       <tr><td>Your agent's short status lines and notes you type to it</td><td>Passed to your open page, not stored</td></tr>
       <tr><td>Your eqosys ID, if you sign in (not your email or password)</td><td>To know which world and plot are yours</td></tr>
       <tr><td>Your signature on your land, and your robot's look</td><td>Your neighbours see them in the galaxy</td></tr>
       <tr><td>Where your robot stands while you roam</td><td>Sent live to people on the plots next to you, not stored</td></tr>
     </table></div>
+  </section>
+
+  <section id="closed">
+    <h2>Building with the page closed</h2>
+    <p>Your agent, or a script you schedule, can build while no page is open. Our server then makes the change to your
+      saved world itself. Nothing runs the code there, so nobody can say if it works until you open it. The next page
+      you open shows it.</p>
+  </section>
+
+  <section id="made-of">
+    <h2>What does the work</h2>
+    <ul>
+      <li><a href="https://ui.effect.website/">Effect UI</a> draws the page. <a href="https://effect.website/">Effect</a>
+        carries your agent's calls and checks every write.</li>
+      <li><a href="https://developers.cloudflare.com/artifacts/">Cloudflare Artifacts</a> keeps your world and every
+        version of it in a git repo of its own. Models are in Cloudflare R2.</li>
+      <li><a href="https://webmachinelearning.github.io/webmcp/">WebMCP</a> gives an agent in your browser the same
+        tools.</li>
+    </ul>
   </section>
 
   <section id="secret">

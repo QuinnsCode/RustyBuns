@@ -1,13 +1,14 @@
 // A room's world, kept on the server so someone walking the galaxy onto its plot can run it: the page sends its files
 // after each change that lands (`PUT /api/r/<room>/world`) and anyone may read them back (`GET`, 404 when none). The
 // body is checked with the same Page Schema and limits as an agent's write. One storage key per file, so no value is
-// bigger than a file (100,000 characters). No platform here: the Room Durable Object and scripts/dev.ts hand it storage.
+// bigger than a file (1,000,000 characters). No platform here: the Room Durable Object and scripts/dev.ts hand it storage.
+// A world that grows past FREE_BYTES takes its growth from the budget before it is stored at all.
 // `POST /api/r/<room>/made` saves the same way and marks the world made (an AI wrote it and it loaded clean, lock.ts),
 // for good; `GET` there says whether it is. Agent Galaxy hands a plot only to a world that is made.
 // With Artifacts (keep.ts), each change is also kept in the room's repo, and a `GET` reads it from there. A push waits
 // a few seconds, so an agent writing several files in a row makes one; until it lands, storage is the newer copy. A push
 // the app's budget refuses (budget.ts) never lands: the world stays in storage, and the next change asks again.
-import { arr, bool, check, obj, opt, str, type Of } from "@rustybuns/util/guard";
+import { arr, bool, check, int, obj, opt, str, type Of } from "@rustybuns/util/guard";
 import { json } from "@rustybuns/util/http";
 import { TokenBucket } from "@rustybuns/util/limits";
 import { Option, Schema } from "effect";
@@ -27,11 +28,29 @@ export interface Keeper { repos: Repos; spend: Spend; later(): unknown }
 /** GET /api/r/<room>/made: whether this room's world is made. */
 export const Made = obj({ made: bool() });
 export type Made = Of<typeof Made>;
+/** A world this small is stored without asking the budget (it was the cap once): a push of it is still counted. */
+export const FREE_BYTES = 400_000;
+/** A build made with no page open (home.ts), which no page has taken yet: a page's save takes it. */
+export const FRESH = "h:fresh";
+/** How much changed since the last push, which is what a push adds to the repo. */
+const DIRTY = "w:dirty";
 const fileKey = (path: string) => `w:f:${path}`;
-const Index = obj({ paths: arr(str(120), FILES_MAX), backdrop: opt(str(40)) });
+const Count = int(0, Number.MAX_SAFE_INTEGER);
+const Index = obj({ paths: arr(str(120), FILES_MAX), backdrop: opt(str(40)), bytes: opt(Count) });
+const bytesOf = (text: string) => new TextEncoder().encode(text).length;
+/** Durable Object storage takes 128 keys a call. */
+const batches = <T>(all: readonly T[]) => Array.from({ length: Math.ceil(all.length / 128) }, (_, i) => all.slice(i * 128, i * 128 + 128));
+const getAll = async (kv: Kv, keys: string[]) => new Map((await Promise.all(batches(keys).map((b) => kv.get(b)))).flatMap((m) => [...m]));
+/** `kv` with every key under `prefix`: a second world kept beside the first. */
+export const prefixed = (kv: Kv, prefix: string): Kv => ({
+  get: async (keys) => new Map([...(await kv.get(keys.map((k) => prefix + k)))].map(([k, v]) => [k.slice(prefix.length), v])),
+  put: (entries) => kv.put(Object.fromEntries(Object.entries(entries).map(([k, v]) => [prefix + k, v]))),
+  delete: (keys) => kv.delete(keys.map((k) => prefix + k)),
+});
 const decodePage = Schema.decodeUnknownOption(Schema.fromJsonString(Page));
 /** A world's JSON: its text, escaped (a quote or a newline is two characters), and the keys around it. */
-const BODY_MAX = WORLD_MAX * 2 + 16_000;
+const BODY_MAX = WORLD_MAX * 2 + 64_000;
+const TOO_BIG = `a world is ${FILES_MAX} files and ${WORLD_MAX.toLocaleString("en")} characters at most`;
 
 export class Saved {
   // A page sends after each change, a second or so apart: room for an agent writing several files in a row.
@@ -55,7 +74,7 @@ export class Saved {
   private async stored(): Promise<Page | null> {
     const index = check(Index, (await this.kv.get([INDEX])).get(INDEX));
     if (!index) return null;
-    const got = await this.kv.get(index.paths.map(fileKey));
+    const got = await getAll(this.kv, index.paths.map(fileKey));
     const files: Record<string, string> = {};
     for (const p of index.paths) { const t = got.get(fileKey(p)); if (typeof t === "string") files[p] = t; }
     return { files, ...(index.backdrop ? { backdrop: index.backdrop } : {}) };
@@ -64,30 +83,42 @@ export class Saved {
   /** Push what storage holds to the room's repo. A throw leaves it unpushed, to be tried again. */
   async keep() {
     if (!this.keeper) return;
-    const s = await this.kv.get([REV, KEPT, NAME]), rev = s.get(REV), room = s.get(NAME);
+    const s = await this.kv.get([REV, KEPT, NAME, DIRTY]), rev = s.get(REV), room = s.get(NAME);
     if (typeof room !== "string" || rev === s.get(KEPT)) return;
     const page = await this.stored();
+    const dirty = check(Count, s.get(DIRTY)) ?? 0;
     if (page) {
-      const sizes = Object.values(page.files).map((text) => new TextEncoder().encode(text).length);
-      const refused = await this.keeper.spend(sizes.reduce((a, b) => a + b, 0));
+      const refused = await this.keeper.spend(dirty);
       if (refused) return console.warn(`agentworld: ${room} not pushed: ${refused}`);
       await keepWorld(this.keeper.repos, room, page);
     }
-    // The count read before the push: a change that came during it is still unpushed.
-    await this.kv.put({ [KEPT]: rev });
+    // The counts read before the push: a change that came during it is still unpushed.
+    const since = (check(Count, (await this.kv.get([DIRTY])).get(DIRTY)) ?? 0) - dirty;
+    await this.kv.put({ [KEPT]: rev, [DIRTY]: Math.max(0, since) });
   }
 
-  /** Keep this world: the files it no longer has go. */
-  async write(page: Page, room?: string) {
+  /** Keep this world: the files it no longer has go. Null once kept, or why the budget wouldn't take it. */
+  async write(page: Page, room?: string): Promise<string | null> {
     const old = check(Index, (await this.kv.get([INDEX])).get(INDEX));
     const paths = Object.keys(page.files);
+    const had = await getAll(this.kv, (old?.paths ?? []).map(fileKey));
+    const changed = paths.filter((p) => had.get(fileKey(p)) !== page.files[p]);
+    const bytes = paths.reduce((n, p) => n + bytesOf(page.files[p]!), 0);
+    const grew = bytes - Math.max(FREE_BYTES, old?.bytes ?? 0);
+    if (this.keeper && grew > 0) {
+      const refused = await this.keeper.spend(grew);
+      if (refused) return refused;
+    }
     const gone = (old?.paths ?? []).filter((p) => !(p in page.files)).map(fileKey);
-    if (gone.length) await this.kv.delete(gone);
-    await this.kv.put({ ...Object.fromEntries(paths.map((p) => [fileKey(p), page.files[p]!])), [INDEX]: { paths, ...(page.backdrop ? { backdrop: page.backdrop } : {}) } });
-    if (!this.keeper || !room) return;
-    const rev = (await this.kv.get([REV])).get(REV);
-    await this.kv.put({ [REV]: typeof rev === "number" ? rev + 1 : 1, [NAME]: room });
+    for (const b of batches(gone)) await this.kv.delete(b);
+    for (const b of batches(changed)) await this.kv.put(Object.fromEntries(b.map((p) => [fileKey(p), page.files[p]!])));
+    await this.kv.put({ [INDEX]: { paths, bytes, ...(page.backdrop ? { backdrop: page.backdrop } : {}) } });
+    if (!this.keeper || !room) return null;
+    const s = await this.kv.get([REV, DIRTY]), rev = s.get(REV);
+    const added = changed.reduce((n, p) => n + bytesOf(page.files[p]!), 0);
+    await this.kv.put({ [REV]: typeof rev === "number" ? rev + 1 : 1, [NAME]: room, [DIRTY]: (check(Count, s.get(DIRTY)) ?? 0) + added });
     await this.keeper.later();
+    return null;
   }
 
   /** `/api/r/<room>/world` (PUT saves), or with `made` `/api/r/<room>/made` (POST saves and marks it made). */
@@ -101,14 +132,17 @@ export class Saved {
     if (req.method !== write) return new Response(null, { status: 405, headers: { Allow: `GET, ${write}` } });
     if (!fromPage(req)) return json({ error: "only this site's page may save the room's world" }, 403);
     if (!this.bucket.take(Date.now())) return json({ error: "saving too often: wait a second" }, 429);
-    if (Number(req.headers.get("content-length") ?? 0) > BODY_MAX) return json({ error: "a world is 400,000 characters at most" }, 413);
+    if (Number(req.headers.get("content-length") ?? 0) > BODY_MAX) return json({ error: TOO_BIG }, 413);
     const text = await req.text();
-    if (text.length > BODY_MAX) return json({ error: "a world is 400,000 characters at most" }, 413);
+    if (text.length > BODY_MAX) return json({ error: TOO_BIG }, 413);
     const page = Option.getOrNull(decodePage(text));
     if (!page) return json({ error: "send the world as { files: { path: text } }, each path like world.js" }, 400);
     const files = Object.values(page.files);
-    if (files.length > FILES_MAX || files.reduce((n, t) => n + t.length, 0) > WORLD_MAX) return json({ error: `a world is ${FILES_MAX} files and ${WORLD_MAX.toLocaleString("en")} characters at most` }, 413);
-    await this.write(page, new URL(req.url).pathname.split("/")[3]);
+    if (files.length > FILES_MAX || files.reduce((n, t) => n + t.length, 0) > WORLD_MAX) return json({ error: TOO_BIG }, 413);
+    const refused = await this.write(page, new URL(req.url).pathname.split("/")[3]);
+    if (refused) return json({ error: refused }, 507);
+    // The page has the world now: nothing built without it is waiting.
+    await this.kv.delete([FRESH]);
     if (made) await this.kv.put({ [MADE]: true });
     return json({ ok: true, files: files.length });
   }

@@ -1,0 +1,102 @@
+// What a room can do with no page open, kept beside its relay (relay.ts): remember when an agent was last heard from
+// (so a page that opens later still says Connected), run a call against the saved world (saved.ts) so a bot can build
+// on a schedule, and keep the models beside the world (files.ts). A build made here is flagged until a page takes it.
+// The page's own `PUT /files` goes to files.ts too, so the two share one rate limit (`uploads`).
+// No platform: the Room Durable Object and scripts/dev.ts hand it storage.
+import { sha256 } from "@rustybuns/util/bytes";
+import { check, int, obj, oneOf, type Of } from "@rustybuns/util/guard";
+import { TokenBucket } from "@rustybuns/util/limits";
+import { fileBucket, listModels, type Models, putModel } from "./files.ts";
+import type { Kv } from "./galaxy.ts";
+import { type Page, starter } from "./page.ts";
+import { answer } from "./run.ts";
+import { FRESH, prefixed, Saved } from "./saved.ts";
+import { ARTISTS, BUILD_TOOLS, READ, READ_FILE, type Upload } from "./tools.ts";
+
+/** When an agent was last heard from, and which. */
+export const Heard = obj({ agent: oneOf(ARTISTS), at: int(0, Number.MAX_SAFE_INTEGER) });
+export type Heard = Of<typeof Heard>;
+
+/** Said with every answer made here: nothing ran the code, so nothing can say whether it works. */
+export const UNCHECKED = "no page is open: saved, but not run, so errors can't be checked";
+
+const HEARD = "h:heard", AFTER = "h:after";
+const hashOf = (page: Page) => sha256(JSON.stringify([page.backdrop ?? "", Object.entries(page.files).sort(([a], [b]) => (a < b ? -1 : 1))]));
+
+export type Done = { ok: true; result: unknown } | { ok: false; error: string; status: number };
+
+export class Home {
+  // One call at a time, so two builds never start from the same world.
+  private chain: Promise<unknown> = Promise.resolve();
+  // A bot or a script: a burst of 20 changes, then one every two seconds.
+  private bucket: TokenBucket;
+  readonly uploads = fileBucket();
+  /** The world before the last build made here, for one Undo. */
+  private before: Saved;
+
+  constructor(private kv: Kv, private saved: Saved, private room: string, readonly models: Models | null, private now = Date.now) {
+    this.before = new Saved(prefixed(kv, "u:"));
+    this.bucket = new TokenBucket(0.5, 20, now());
+  }
+
+  async heard(): Promise<Heard | null> {
+    return check(Heard, (await this.kv.get([HEARD])).get(HEARD)) ?? null;
+  }
+  /** An agent was heard from. With no name (a ping, a call), whoever was last. */
+  async hear(agent?: Heard["agent"]): Promise<Heard> {
+    const heard: Heard = { agent: agent ?? (await this.heard())?.agent ?? "Your agent", at: this.now() };
+    await this.kv.put({ [HEARD]: heard });
+    return heard;
+  }
+
+  /** A world built here that no page has taken yet. */
+  async waiting(): Promise<Page | null> {
+    return (await this.kv.get([FRESH])).get(FRESH) === true ? this.saved.read() : null;
+  }
+
+  /** A call with no page open: the same check and change the page makes, on the saved world. */
+  alone(name: string, args: unknown): Promise<Done> {
+    const run = this.chain.then(() => this.run(name, args));
+    this.chain = run.catch(() => undefined);
+    return run;
+  }
+
+  private async run(name: string, args: unknown): Promise<Done> {
+    const reads = name === READ.name || name === READ_FILE.name;
+    if (!reads && name !== "page_status" && !this.bucket.take(this.now())) return { ok: false, status: 429, error: "too many builds with no page open: wait a few seconds" };
+    const page = (await this.saved.read()) ?? starter;
+    // Only a build made here can be taken back here: a page's own changes since are its own to undo.
+    const mine = (await this.kv.get([AFTER])).get(AFTER) === (await hashOf(page));
+    const previous = mine ? await this.before.read() : null;
+    let a: ReturnType<typeof answer>;
+    try { a = answer({ page, past: previous ? [previous] : [] }, name, args, [UNCHECKED]); }
+    catch (e) { return { ok: false, status: 422, error: e instanceof Error ? e.message : String(e) }; }
+    if (!a.ok) return { ok: false, status: 422, error: a.error ?? "refused" };
+    const next = a.model.page;
+    if (next !== page) {
+      const refused = await this.saved.write(next, this.room);
+      if (refused) return { ok: false, status: 507, error: refused };
+      await this.before.write(page);
+      await this.kv.put({ [FRESH]: true, [AFTER]: await hashOf(next) });
+    }
+    const result = typeof a.result === "object" && a.result !== null ? a.result : {};
+    // A world_build or world_edit that couldn't be done says why in its errors: nothing was saved to note.
+    const failed = next === page && BUILD_TOOLS.some((t) => t.name === name) && "ok" in result && result.ok === false;
+    return { ok: true, result: reads || failed ? result : { ...result, note: name === "page_status" ? "no page is open: nobody sees this" : UNCHECKED } };
+  }
+
+  /** `world_files`: the models beside the world. */
+  async files(): Promise<Done> {
+    if (!this.models) return { ok: false, status: 501, error: "this server keeps no files" };
+    return { ok: true, result: { files: await listModels(this.models, this.room) } };
+  }
+
+  /** `world_upload`: the same keeping as `PUT /files/<name>`; `data` "" takes the file away. */
+  async upload({ name, data }: Upload): Promise<Done> {
+    let bytes: Uint8Array<ArrayBuffer> | null;
+    try { bytes = data === "" ? null : Uint8Array.from(atob(data), (c) => c.charCodeAt(0)); }
+    catch { return { ok: false, status: 400, error: "data: the .glb file's bytes in base64" }; }
+    const done = await putModel(this.models, this.uploads, this.room, name, bytes);
+    return done.status === 200 ? { ok: true, result: done.body } : { ok: false, status: done.status, error: String(done.body.error) };
+  }
+}

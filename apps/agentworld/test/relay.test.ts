@@ -56,9 +56,9 @@ describe("an agent over MCP", () => {
     const init = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "claude-code", version: "2" } });
     expect(init.result).toMatchObject({ protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "agentworld" } });
     // Connecting is the page's "Connected": it hears who, by a name it knows, before any call.
-    expect(hellos).toEqual([{ t: "hello", agent: "Claude Code" }]);
+    expect(hellos).toEqual([{ t: "hello", agent: "Claude Code", ago: 0 }]);
     await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "<b>evil</b>", version: "1" } });
-    expect(hellos.at(-1)).toEqual({ t: "hello", agent: "Your agent" });
+    expect(hellos.at(-1)).toEqual({ t: "hello", agent: "Your agent", ago: 0 });
     expect((await post("/mcp", { jsonrpc: "2.0", method: "notifications/initialized" })).status).toBe(202);
     // Listed: the build door and the status line. The older tools still answer by name (page_write_file, below).
     expect((await rpc("tools/list")).result.tools).toEqual(slimTools());

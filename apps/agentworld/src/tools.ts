@@ -37,7 +37,7 @@ const HOW = [
   `A module may import "@world/kit" (${PLOT}; kit worlds stand in 3D among neighbours): ${KIT_CALLS}`,
   "Sealed: no fetch, sockets, storage or forms; draw images and sounds in code or data: URLs.",
   ASK,
-  `Limits: ${FILE_MAX / 1000}k characters a file, ${WORLD_MAX / 1000}k and ${FILES_MAX} files a world.`,
+  `Limits: ${FILE_MAX / 1_000_000}M characters a file, ${WORLD_MAX / 1_000_000}M and ${FILES_MAX} files a world.`,
 ].join(" ");
 
 export const TOOLS: readonly Tool[] = [
@@ -99,15 +99,33 @@ export const decode = (tool: Tool, args: unknown): Request =>
 /** The same check for page_read_file, which asks for nothing to change. */
 export const decodeReadFile = (args: unknown) => read(ReadFile, args);
 
+/** The room's own tools, answered by its server (home.ts), page open or not: the models beside the world, and how to
+ *  connect. */
+export const Upload = obj({ name: str(64), data: str(35_000_000) });
+export type Upload = Of<typeof Upload>;
+const NOTHING = { type: "object", properties: {} } satisfies InputSchema;
+export const ROOM_TOOLS = [
+  { name: "world_files", title: "List models", description: "The .glb models kept beside the world.",
+    inputSchema: NOTHING, annotations: { readOnlyHint: true } satisfies Hints },
+  { name: "world_upload", title: "Upload a model", description: "Keep a .glb beside the world (25 MB at most): `data` is its bytes in base64, \"\" removes it. With curl, PUT the bytes to /files/<name> instead. Show it with the kit's model(name, { x, z, h }).",
+    inputSchema: { type: "object", properties: { name: { type: "string" }, data: { type: "string" } }, required: ["name", "data"] } satisfies InputSchema, annotations: {} satisfies Hints },
+  { name: "world_connect", title: "How to connect", description: "This room's links, MCP lines, curl lines and prompt. They are its key: don't show them to others.",
+    inputSchema: NOTHING, annotations: { readOnlyHint: true } satisfies Hints },
+];
+export const roomToolNames: ReadonlySet<string> = new Set(ROOM_TOOLS.map((t) => t.name));
+
+const told = (t: Tool) => ({ name: t.name, title: t.title, description: t.description, inputSchema: inputSchema(t.schema), annotations: t.hints ?? {} });
 /** Every tool as an agent is told of it: name, title, description, inputSchema and annotations. */
-export const listTools = () => [READ, READ_FILE, ...TOOLS.map((t) => ({ name: t.name, title: t.title, description: t.description, inputSchema: inputSchema(t.schema), annotations: t.hints ?? {} }))];
+export const listTools = () => [READ, READ_FILE, ...TOOLS.map(told), ...ROOM_TOOLS];
+/** The list for an MCP client that asked for everything (`/mcp?all`): the build tools and every other one. */
+export const allTools = () => [...BUILD_TOOLS.map(told), ...listTools()];
 /** What `tools/list` over MCP answers: the default door and page_status, each argument just a string (the Schema still
  *  checks its limits when it's called; telling them costs tokens). */
 export const slimTools = () => [...BUILD_TOOLS, ...TOOLS.filter((t) => t.name === "page_status")].map(({ name, title, description, schema }) => {
   const args = Object.keys(schema.fields).filter((k) => k !== "_tag");
   return { name, title, description, inputSchema: { type: "object", properties: Object.fromEntries(args.map((k) => [k, { type: "string" }])), required: args } satisfies InputSchema };
 });
-export const toolNames = new Set([...listTools(), ...BUILD_TOOLS].map((t) => t.name));
+export const toolNames: ReadonlySet<string> = new Set(allTools().map((t) => t.name));
 
 /** The relay to the page: run this tool with these arguments. */
 export const ToPage = obj({ t: str(8, { re: /^call$/ }), id: int(1, Number.MAX_SAFE_INTEGER), name: str(64), args: raw });
@@ -120,9 +138,17 @@ export const artistOf = (raw: unknown): typeof ARTISTS[number] => {
   const n = typeof raw === "string" ? raw.toLowerCase() : "";
   return n.includes("claude") ? "Claude Code" : n.includes("codex") ? "Codex" : n.includes("opencode") ? "opencode" : n.includes("t3") ? "T3 Code" : "Your agent";
 };
-/** The relay to the page: an agent's MCP client just connected (initialize), before it has called anything. */
-export const Hello = obj({ t: str(8, { re: /^hello$/ }), agent: oneOf(ARTISTS) });
+/** The relay to the page: an agent was heard from over MCP (it connected, or pinged), `ago` milliseconds back. Sent
+ *  live, and again when a page opens, so an agent that started first still shows as connected. */
+export const Hello = obj({ t: str(8, { re: /^hello$/ }), agent: oneOf(ARTISTS), ago: int(0, Number.MAX_SAFE_INTEGER) });
 export type Hello = Of<typeof Hello>;
+/** An agent counts as connected this long after it was last heard from: MCP over HTTP holds nothing open. */
+export const HEARD_MS = 10 * 60_000;
+/** A page that opens is still told of an agent heard this recently, to show it as quiet. */
+export const REMEMBER_MS = 24 * 3600_000;
+/** The relay to a page that just opened: the world was built while no page was open, and this is it. */
+export const Built = obj({ t: str(8, { re: /^built$/ }), page: raw });
+export type Built = Of<typeof Built>;
 /** The page to the relay: what came of call `id`. */
 export const FromPage = obj({ t: str(8, { re: /^reply$/ }), id: int(1, Number.MAX_SAFE_INTEGER), ok: bool(), result: raw, error: opt(str(2000)) });
 export type FromPage = Of<typeof FromPage>;
