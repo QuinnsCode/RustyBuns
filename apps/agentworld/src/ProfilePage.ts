@@ -469,7 +469,7 @@ const ideaView = Def.fragment((h, p: { title: string; i: number; copied: boolean
 const FACTS: readonly (readonly [Icon, string, string])[] = [
   ["bot", "Runs on your AI plan", "/your-data#plan"],
   ["wrench", "Uses Agent World's tools", "/your-data#tools"],
-  ["box", "Sends us code + models", "/your-data#sent"],
+  ["box", "Sends us your code", "/your-data#sent"],
 ];
 const factsView = Def.fragment((h) => h.nav.class("facts").attr("aria-label", "Your data").children(
   ...FACTS.map(([i, says, href]) => h.a.key(href).attr("href", href).children(icon(h, i), says))));

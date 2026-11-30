@@ -115,8 +115,6 @@ both small kit worlds (`src/lands.ts`) their AI can change.
 | `page_set_backdrop` | A codeSplitter handle whose profile page (their public `page` repo) fills the window behind the world; `""` takes it away |
 | `page_undo`, `page_reset` | Take back the last change, or go back to the starter desert |
 | `page_status` | A few words (80 characters at most) on what the AI is doing, shown in the console. Changes no file, nothing to undo |
-| `world_files` | The `.glb` models kept beside the world |
-| `world_upload` | Keep a model: `name` and its bytes in base64 as `data` (`""` takes it away). With curl, `PUT` the bytes to `<room>/files/<name>` |
 | `world_connect` | This room's links, `mcp add` lines, curl lines and prompt |
 
 A write or an edit answers with the files (paths and sizes, not their text), or why it couldn't be done. The Undo and
@@ -220,18 +218,18 @@ prompt once and every reply; written is every call's arguments, the world's code
 
 | Door | Read | Written | Total | Round trips |
 |---|---|---|---|---|
-| A: the full MCP tool list (how it was) | 1,325 | 196 | 1,521 | 8 |
-| **B: code mode, `world_build` and `world_edit` (the default)** | 482 | 173 | **655** | **3** |
-| C: the skill and `curl` | 379 | 248 | 627 | 3 |
-| D: write the file, `curl` it to `/build` | 510 | 269 | 779 | 6 |
+| A: the full MCP tool list (how it was) | 1,369 | 196 | 1,565 | 8 |
+| **B: code mode, `world_build` and `world_edit` (the default)** | 476 | 173 | **649** | **3** |
+| C: the skill and `curl` | 375 | 248 | 623 | 3 |
+| D: write the file, `curl` it to `/build` | 454 | 269 | 723 | 6 |
 
-C's estimate is 28 tokens (4%) under B's, a tie within 5 percent with the same calls on paper. Real Claude Code runs
+C's estimate is 26 tokens (4%) under B's, a tie within 5 percent with the same calls on paper. Real Claude Code runs
 (Sonnet, one run each, 2026-11-27) broke it: B took 3 calls (loading the tools, build, edit), 13 s and 1,307 output
 tokens; C took 6 (two of them refused: code inside a `curl` line trips its shell checks), 31 s and 4,100.
 
 `test/tokens.test.ts` fails when the default door passes the budget in `test/tokens.json`, or stops being tied for
 cheapest. The budget only goes down, with one exception: it rose from 625 to 655 when the kit gained a land's air
-(`mood`, `smoke`, `flyers`, `grass`, `flowers`, `glow`, about 30 tokens an AI has to be told). For Claude's own count on a live room: `apps/codesplitter/scripts/tool-tokens.ts`.
+(`mood`, `smoke`, `flyers`, `grass`, `flowers`, `glow`, about 30 tokens an AI has to be told), then came down to 649 when the line about models went. For Claude's own count on a live room: `apps/codesplitter/scripts/tool-tokens.ts`.
 
 From a script or the console, the same tools are on `window.__commands`:
 
@@ -304,7 +302,8 @@ backdrop. Opening a room reads them back from the repo (from the Room's own stor
 if Artifacts can't be reached). A browser holding a change that never reached the server keeps its own copy and sends
 it again.
 
-An agent can keep a model beside the world, a character say. A file is a `.glb` of 25 MB at most, 24 a room and
+A world needs no models, and nothing an agent reads mentions them: `world_files` and `world_upload` answer by name
+but are not listed. A model can still be kept beside the world, a character say. A file is a `.glb` of 25 MB at most, 24 a room and
 100 MB together, kept in the app's R2 bucket (`agentworld-models`; models kept in a room's repo before the bucket are
 still read from there):
 

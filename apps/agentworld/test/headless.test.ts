@@ -72,10 +72,10 @@ describe("an agent that started before the page", () => {
   });
 });
 
-test("every action answers over HTTP, and over MCP on the full list: models and how to connect too", async () => {
+test("every action answers over HTTP, and over MCP on the full list, how to connect too; the unlisted file tools by name", async () => {
   const r = room();
   const names = (await r.mcp("tools/list", undefined, true)).result.tools.map((t: { name: string }) => t.name);
-  expect(names).toEqual(["world_build", "world_edit", "page_read", "page_read_file", "page_write_file", "page_edit_file", "page_set_backdrop", "page_undo", "page_reset", "page_status", "world_files", "world_upload", "world_connect"]);
+  expect(names).toEqual(["world_build", "world_edit", "page_read", "page_read_file", "page_write_file", "page_edit_file", "page_set_backdrop", "page_undo", "page_reset", "page_status", "world_connect"]);
   const glb = btoa("glTF-a-little-model");
   expect(await r.tool("world_upload", { name: "hero.glb", data: glb })).toMatchObject({ ok: true, name: "hero.glb" });
   expect(await r.tool("world_files")).toMatchObject({ files: ["hero.glb"] });

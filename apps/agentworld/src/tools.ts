@@ -25,7 +25,7 @@ export interface Tool { name: string; title: string; description: string; schema
 
 const PLOT = "three.js; plot 200x200 around 0, x east, z south";
 /** `@world/kit`'s calls by name: every door's only copy of them. */
-export const KIT_CALLS = "world({orbit}) has {scene}; ground({type:flat|dunes|hills|grass}), sky(day|night|dusk), weather(rain|snow|fireflies|fog), mood({top,low,fog,bloom}), smoke(x,y,z), flyers(n), grass|flowers(n), water({y,x,z,width,depth}), trees|cactus|rocks(n,{area}), lamp({x,y,z,color}), building({x,z,w,d,h,color,roof:peak|flat}), box({x,z,w,h,d,color}); voxels(layers,palette,{x,z,size}) and sprite(rows,palette,{x,z,size}) draw text rows, a letter per cube|pixel ([rows,rows] animates); streets() is 4 blocks {x,z,w,d}; path([[x,z]...]), sign(text,{x,z}), creature({sprite|voxels,palette,area,flee,follow}), near(x,z,r,onEnter,onLeave), block(x,z,w,d), glow:2 lights box|voxels|sign, onPlayer(cb), every(f), heightAt(x,z), model(\"a.glb\",{x,z,h}), THREE.";
+export const KIT_CALLS = "world({orbit}) has {scene}; ground({type:flat|dunes|hills|grass}), sky(day|night|dusk), weather(rain|snow|fireflies|fog), mood({top,low,fog,bloom}), smoke(x,y,z), flyers(n), grass|flowers(n), water({y,x,z,width,depth}), trees|cactus|rocks(n,{area}), lamp({x,y,z,color}), building({x,z,w,d,h,color,roof:peak|flat}), box({x,z,w,h,d,color}); voxels(layers,palette,{x,z,size}) and sprite(rows,palette,{x,z,size}) draw text rows, a letter per cube|pixel ([rows,rows] animates); streets() is 4 blocks {x,z,w,d}; path([[x,z]...]), sign(text,{x,z}), creature({sprite|voxels,palette,area,flee,follow}), near(x,z,r,onEnter,onLeave), block(x,z,w,d), glow:2 lights box|voxels|sign, onPlayer(cb), every(f), heightAt(x,z), THREE.";
 /** What a world is, for the doors that say nothing else: where it runs and what it imports. */
 export const ABOUT = `module in a sealed frame (no fetch/storage). import from "@world/kit" (${PLOT}): ${KIT_CALLS}`;
 export const LIBRARIES = `Libraries: pinned versions from ${LIBRARY_HOSTS.map((h) => h.slice("https://".length)).join(", ")}.`;
@@ -99,20 +99,18 @@ export const decode = (tool: Tool, args: unknown): Request =>
 /** The same check for page_read_file, which asks for nothing to change. */
 export const decodeReadFile = (args: unknown) => read(ReadFile, args);
 
-/** The room's own tools, answered by its server (home.ts), page open or not: the models beside the world, and how to
- *  connect. */
+/** The room's own tools, answered by its server (home.ts), page open or not: how to connect, and the files kept beside
+ *  the world. The files two answer by name only: nothing lists them or tells of them, since a world is made with the
+ *  kit and code alone (owner, 2026-11-29: few people have 3D models). */
 export const Upload = obj({ name: str(64), data: str(35_000_000, { min: 0 }) });
 export type Upload = Of<typeof Upload>;
 const NOTHING = { type: "object", properties: {} } satisfies InputSchema;
 export const ROOM_TOOLS = [
-  { name: "world_files", title: "List models", description: "The .glb models kept beside the world.",
-    inputSchema: NOTHING, annotations: { readOnlyHint: true } satisfies Hints },
-  { name: "world_upload", title: "Upload a model", description: "Keep a .glb beside the world (25 MB at most): `data` is its bytes in base64, \"\" removes it. With curl, PUT the bytes to /files/<name> instead. Show it with the kit's model(name, { x, z, h }).",
-    inputSchema: { type: "object", properties: { name: { type: "string" }, data: { type: "string" } }, required: ["name", "data"] } satisfies InputSchema, annotations: {} satisfies Hints },
   { name: "world_connect", title: "How to connect", description: "This room's links, MCP lines, curl lines and prompt. They are its key: don't show them to others.",
     inputSchema: NOTHING, annotations: { readOnlyHint: true } satisfies Hints },
 ];
-export const roomToolNames: ReadonlySet<string> = new Set(ROOM_TOOLS.map((t) => t.name));
+const UNLISTED = ["world_files", "world_upload"];
+export const roomToolNames: ReadonlySet<string> = new Set([...ROOM_TOOLS.map((t) => t.name), ...UNLISTED]);
 
 const told = (t: Tool) => ({ name: t.name, title: t.title, description: t.description, inputSchema: inputSchema(t.schema), annotations: t.hints ?? {} });
 /** Every tool as an agent is told of it: name, title, description, inputSchema and annotations. */
@@ -125,7 +123,7 @@ export const slimTools = () => [...BUILD_TOOLS, ...TOOLS.filter((t) => t.name ==
   const args = Object.keys(schema.fields).filter((k) => k !== "_tag");
   return { name, title, description, inputSchema: { type: "object", properties: Object.fromEntries(args.map((k) => [k, { type: "string" }])), required: args } satisfies InputSchema };
 });
-export const toolNames: ReadonlySet<string> = new Set(allTools().map((t) => t.name));
+export const toolNames: ReadonlySet<string> = new Set([...allTools().map((t) => t.name), ...UNLISTED]);
 
 /** The relay to the page: run this tool with these arguments. */
 export const ToPage = obj({ t: str(8, { re: /^call$/ }), id: int(1, Number.MAX_SAFE_INTEGER), name: str(64), args: raw });

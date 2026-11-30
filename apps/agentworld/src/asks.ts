@@ -1,6 +1,7 @@
 // Example asks for the console's "Try one of these" and its ideas while your agent builds: plain data. Each is a whole
 // paragraph, the way a real world gets asked for: ground, what is on it, weather, light, motion and mood. All our own
-// ideas; no commercial game, film or book is named.
+// ideas; no commercial game, film or book is named. Each is something the kit and three.js code make on their own, with
+// no model file.
 export const ASKS: readonly string[] = [
   "Build a harbour town on a rocky shore: stone quays, leaning timber houses and a red lighthouse. Light drizzle, a grey-blue dusk and warm windows. Fishing boats rock on their ropes, gulls circle, and the lamp sweeps round. Make it feel like the end of a long day.",
   "Make a desert oasis at noon: rippled gold dunes around a clear round pool ringed with palms and striped canvas tents. No clouds, a hard white sun and short shadows. A camel train plods past the far ridge and the water shimmers. Quiet, hot and patient.",
