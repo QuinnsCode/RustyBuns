@@ -241,7 +241,7 @@ export function theater(seed: number): World {
   fl.reserve = 10;
   w.flagship = fl.id;
   addShip(w, "navy", "destroyer", "Vigil", -6350, -520, 0, false);
-  addShip(w, "navy", "frigate", "Warden", -6500, 520, 0, false);
+  addShip(w, "navy", "frigate", "Anchor", -6500, 520, 0, false);
   addShip(w, "navy", "sensor", "Argus", -6650, 0, 0, false);
   (["scout", "interceptor", "interceptor", "bomber", "bomber", "escort"] as Role[]).forEach((r, i) => {
     const g = addWing(w, fl, r, nextCall(w, "navy"), r === "scout" ? 3 : r === "bomber" ? 5 : r === "escort" ? 5 : 6, 1 + i * 1.5);

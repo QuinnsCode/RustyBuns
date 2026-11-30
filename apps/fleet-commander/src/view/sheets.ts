@@ -113,7 +113,7 @@ export const SOVEREIGN: DreadnoughtSheet = {
   lights: { count: 240, size: 10 },
 };
 
-/** The Warden interdictor's sheet: a short, broad wedge that carries its gravity wells on its back: four projector
+/** The Anchor interdictor's sheet: a short, broad wedge that carries its gravity wells on its back: four projector
  *  domes ringed by emitter coils, each a little tower of its own, with a low bridge between them. */
 export type InterdictorSheet = WedgeSheet & {
   /** The well projectors, `[x, z, radius]` each, mirrored; `coils` studs round each dome's ring. */
@@ -123,7 +123,7 @@ export type InterdictorSheet = WedgeSheet & {
 
 export const WARDEN: InterdictorSheet = {
   id: "frigate",
-  title: "Warden interdictor",
+  title: "Anchor interdictor",
   side: "navy",
   length: 720, beam: 420, height: 170,
   gameLength: 90,
