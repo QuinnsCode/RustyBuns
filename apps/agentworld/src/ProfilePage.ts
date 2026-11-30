@@ -298,7 +298,7 @@ const PIECES: readonly { c: string; tag: string; title: string; says: string; sh
     show: { kind: "flow", items: [["index.html", "your AI wrote it"], ["Sealed frame", "scripts only"], ["Your world", "this tab"]] } },
   { c: "violet", tag: "Effect · Schema", title: "The bouncer",
     says: "The page checks every file before it lands. If one is wrong, your AI is told why and can fix it.",
-    show: { kind: "door", rows: [[true, 'path: "world.js"', "let in"], [false, 'path: "../secrets"', "bounced: a file name like world.js"], [false, "text: 3 MB", "bounced: a file is 100,000 characters at most"]] } },
+    show: { kind: "door", rows: [[true, 'path: "world.js"', "let in"], [false, 'path: "../secrets"', "bounced: a file name like world.js"], [false, "text: 30 MB", "bounced: a file is 1,000,000 characters at most"]] } },
   { c: "cyan", tag: "Effect UI", title: "The screen",
     says: "Each change reloads your world right away, so you watch it being built. Undo takes a change back.",
     show: { kind: "flow", loop: true, items: [["Your files", ""], ["A write arrives", ""], ["Work out what's next", ""], ["Reload the frame", ""]] } },
