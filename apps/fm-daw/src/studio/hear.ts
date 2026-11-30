@@ -1,7 +1,8 @@
 // What you hear by where you stand (#6551). People fade with distance: a guitar or mic heard "now" is placed by
 // guitar-line.ts's panner with NEAR, and out on the grounds one heard a loop late (stamped slices, which have no
-// panner) is faded here by the same curve. The stage is the one thing you can tune in to: then the set is heard as
-// from the floor's middle, at the level it was played, wherever you stand.
+// panner) is faded here by the same curve. A stage is the one thing you can tune in to: then its set is heard as
+// from its floor's middle, at the level it was played, wherever you stand. On grounds with several stages (#6622) the
+// symbol steps through them, and while you're tuned in to one the others fall silent.
 import type { ToWorklet } from "../engine/messages.ts";
 import { floorMiddle, type Ears, type Speaker } from "./pa-room.ts";
 
@@ -24,24 +25,38 @@ export function fadeSlice(m: ToWorklet, from: readonly [number, number] | undefi
 // lucide's radio (ISC)
 const RADIO = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg>';
 
-/** The tune-in button on the HUD (none in a room with no speakers: its set plays everywhere already). */
-export function mountTune(speakers: readonly Speaker[]) {
-  const floor = speakers.length ? floorMiddle(speakers) : null;
-  let on = false, shown = false;
+/** Which stage a press of the tune-in symbol goes to from `on`: the next one that has speakers, then none. */
+export function nextTune(on: number | null, heard: readonly boolean[]): number | null {
+  for (let i = on === null ? 0 : on + 1; i < heard.length; i++) if (heard[i]) return i;
+  return null;
+}
+
+/** The tune-in button on the HUD, given each stage's speakers, the main stage first (none in a room with no speakers:
+ *  its set plays everywhere already). */
+export function mountTune(stages: readonly (readonly Speaker[])[]) {
+  const floors = stages.map((sp) => (sp.length ? floorMiddle(sp) : null)), heard = floors.map((f) => !!f), many = stages.length > 1;
+  let on: number | null = null, shown = false;
   const b = document.createElement("button");
   b.id = "tune-in"; b.type = "button"; b.className = "hud-symbol"; b.innerHTML = RADIO; b.hidden = true;
+  const name = (i: number) => (many ? `stage ${i + 1}` : "the stage");
   const draw = () => {
-    const words = on ? "Tuned in to the stage: back to hearing it from where you stand" : "Tune in to the stage";
-    b.title = words; b.setAttribute("aria-label", words); b.setAttribute("aria-pressed", String(on));
-    b.hidden = !shown || !floor;
+    const next = nextTune(on, heard);
+    const words = on === null ? `Tune in to ${name(next ?? 0)}` : next === null ? `Tuned in to ${name(on)}: back to hearing ${many ? "the stages" : "it"} from where you stand` : `Tuned in to ${name(on)}: next, ${name(next)}`;
+    b.title = words; b.setAttribute("aria-label", words); b.setAttribute("aria-pressed", String(on !== null));
+    b.hidden = !shown || !heard.some(Boolean);
   };
-  const set = (to = !on) => { on = !!floor && to; draw(); return on; };
+  /** Tune in to stage `to` (true: the main one; false or null: none), or with nothing given, step to the next. */
+  const set = (to: number | boolean | null = nextTune(on, heard)) => {
+    const i = to === true ? 0 : to === false ? null : to;
+    on = i !== null && heard[i] ? i : null; draw(); return on;
+  };
   b.addEventListener("click", () => { set(); b.blur(); });
   draw();
   document.body.append(b);
   return {
-    /** Where the stage is heard from: your own ears, or the floor's middle while tuned in. */
-    ears: (me: Ears): Ears => (on && floor ? floor : { x: me.x, z: me.z, yaw: me.yaw }),
+    /** Where stage `i` is heard from: your own ears, its floor's middle while tuned in to it, or null (silent) while
+     *  tuned in to another. */
+    ears: (me: Ears, i = 0): Ears | null => (on === null ? { x: me.x, z: me.z, yaw: me.yaw } : on === i ? floors[i]! : null),
     set,
     on: () => on,
     show: (to: boolean) => { shown = to; draw(); },
