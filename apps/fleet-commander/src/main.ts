@@ -2,7 +2,7 @@
 // orders: pick wings or ships, mark a Compact ship, call a play, set stance and formation, order the flagship to
 // broadside or rake. `window.fleetCommander` is the harness (scripts/probe.ts HANDLES): state() says what is on the
 // table, and its moves play the game without a mouse.
-import { ArrowDownToLine, ArrowUpToLine, Star, Check, Crosshair, Eye, Sparkles, Megaphone, PenLine, LogOut, Layers, Shield, Swords, Scale, Triangle, Rows3, Shuffle, Flame, Magnet, Anchor, Target, Split, Hammer, Rocket, Undo2, Radar, Ghost, CircleDashed, Footprints, Flag, Telescope, RadioTower, Thermometer, NotebookPen, ArrowLeft, CircleHelp, Hourglass, House, ListOrdered, Map as MapIcon, MoveRight, Orbit, Navigation, Pause, PlaneLanding, PlaneTakeoff, Radio, Route, Ship as ShipGlyph, ShieldHalf, ShieldOff, Timer, Warehouse, HandGrab, type IconNode } from "lucide";
+import { ArrowDownToLine, ArrowUpToLine, Star, Check, Crosshair, Eye, Sparkles, Megaphone, PenLine, LogOut, Layers, Shield, Swords, Scale, Triangle, Rows3, Shuffle, Flame, Magnet, Anchor, Target, Split, Rocket, CircleDashed, Footprints, Flag, Telescope, RadioTower, Thermometer, NotebookPen, ArrowLeft, CircleHelp, Hourglass, House, ListOrdered, Map as MapIcon, MoveRight, Orbit, Navigation, Pause, PlaneLanding, PlaneTakeoff, Radio, Route, Ship as ShipGlyph, ShieldHalf, ShieldOff, Timer, Warehouse, HandGrab, type IconNode } from "lucide";
 import { addCommands, howToPlay } from "@rustybuns/util/commands";
 import { field } from "@rustybuns/util/guard";
 import { mountPalette } from "@rustybuns/util/palette";
@@ -24,6 +24,8 @@ import { brainsFor, drawOver, mountChase, type Chasing } from "./chase/page.ts";
 import { phaseOf } from "./chase/phases.ts";
 import { HAND_KEYS, MAX_ARMS, Card, armsFrom, callCard, fresh, handCards, routesOn, thinRoute, trimToTarget, type Arm } from "./sim/playbook.ts";
 import { ARM_COLOR, keepCard, loadBook, showTable, sketchList, tableState, testCard, thumb } from "./view/table.ts";
+import { PLAY_ICON, allOpen, clearLevel, cleared, earnCard, openNow, opener, playKey, setAllOpen } from "./view/earned.ts";
+import { newOn, type Open } from "./sim/earned.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const params = new URLSearchParams(location.search);
@@ -48,6 +50,8 @@ const ui = {
   kind: "quick" as "quick" | "armada" | "campaign" | "theater" | "level",
   /** The level being fought (an index into LEVELS), when `kind` is "level". */
   level: 0,
+  /** The plays your keys and buttons can call this battle: the ones won, and what a level lends (sim/earned.ts). */
+  open: openNow() as Open,
   seed: 1,
   sel: new Set<number>(),
   target: 0,
@@ -97,6 +101,7 @@ function startBattle(w: World, kind: typeof ui.kind) {
   else for (const s of w.ships) if (s.side === "navy" && s.auto) ui.sel.add(s.id);
   const first = w.ships.find((s) => s.side === "rim" && s.kind === "carrier" && visible(w, s.side, s.id)) ?? w.ships.find((s) => s.side === "rim" && visible(w, s.side, s.id));
   if (first) ui.target = first.id;
+  ui.open = openNow(kind === "level" ? LEVELS[ui.level].id : undefined);
   buildPlays();
   buildHand(w);
   flash(w.field ? (touchMode ? "The board is dark. Tap the scouts, then the black." : "The board is dark. Send the scouts (3).") : w.mode === "armada" ? "Your captains wait for orders." : `Over ${w.planet.name}. Call a play.`);
@@ -138,8 +143,6 @@ function playLevel(i: number, seed = ui.seed) {
   flash(l.teaches, 10000);
 }
 
-const CLEARED = "fleet-commander.levels";
-const cleared = () => new Set((localStorage.getItem(CLEARED) ?? "").split(",").filter(Boolean));
 /** The keys the level list answers to, in order. */
 const LEVEL_KEYS = "1234567890QWERTY";
 function drawLevels() {
@@ -186,7 +189,11 @@ function endBattle(w: World) {
   ];
   $("report-stats").innerHTML = rows.map(([glyph, value, name, more]) => `<li tabindex="0" ${tip(name, more)} aria-label="${esc(`${name}: ${value}`)}">${icon(glyph)}<b class="num">${esc(value)}</b></li>`).join("");
   const next = ui.kind === "level" && o === "win" && ui.level + 1 < LEVELS.length;
-  if (ui.kind === "level" && o === "win") localStorage.setItem(CLEARED, [...cleared().add(LEVELS[ui.level].id)].join(","));
+  // A level won opens what it taught: the new plays come up as cards.
+  const won = ui.kind === "level" && o === "win" ? newOn(openNow(), LEVELS[ui.level].id) : [];
+  if (ui.kind === "level" && o === "win") clearLevel(LEVELS[ui.level].id);
+  $("earned").hidden = !won.length;
+  $("earned").innerHTML = won.map((e) => earnCard(e, "new")).join("");
   // Every battle ends here, and the Table is next: its Go button is the battle after.
   sketchList($("sketches"), ui.sketches.map((s) => s.arms));
   $("again").dataset.next = next ? "1" : "";
@@ -514,7 +521,7 @@ document.addEventListener("keydown", (e) => {
   if (card) { playCard(card.id); return; }
   if (n >= 1 && n <= 9) { selectIndex(n - 1, e.shiftKey); return; }
   const play = PLAYS.find((p) => p.key.toLowerCase() === key);
-  if (play && key !== "x") { callPlay(play.id); return; }
+  if (play && key !== "x") { if (ui.open.plays.has(play.id)) callPlay(play.id); else flash(`${play.name}: win ${opener({ k: "play", id: play.id })} to open it.`); return; }
   switch (key) {
     // Taken here: leaving can change the screen, and the next listener would press that screen's Esc too.
     case "escape": e.preventDefault(); if (ui.pen) togglePen(); else if (performance.now() < leaveUntil) leave(); else { leaveUntil = performance.now() + 3000; flash("Esc again to leave."); } break;
@@ -568,7 +575,6 @@ function cycleSpeed() { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 4 : 1; 
 const ROLE_ICON: Record<Role, IconNode> = { interceptor: Rocket, bomber: Target, escort: Shield, scout: Telescope };
 const STANCE_ICON: Record<Stance, IconNode> = { attack: Swords, neutral: Scale, defend: Shield };
 const FORM_ICON: Record<Formation, IconNode> = { tight: Triangle, screen: Rows3, loose: Shuffle };
-const PLAY_ICON: Record<PlayId, IconNode> = { "torpedo-run": Crosshair, pincer: Split, "hammer-anvil": Hammer, screen: Shield, hunt: Radar, feint: Ghost, zone: CircleDashed, man: Footprints, recall: Undo2 };
 const STANCE_WORD: Record<Stance, string> = { attack: "Attack", neutral: "Steady", defend: "Defend" };
 const FORM_WORD: Record<Formation, string> = { tight: "Tight", screen: "Screen", loose: "Loose" };
 /** The keys that requisition, in the theater. */
@@ -579,7 +585,7 @@ const group = (...buttons: string[]) => `<div class="grp">${buttons.join("")}</d
 function buildPlays() {
   const w = ui.w;
   const fleet = w?.mode === "armada";
-  $("plays").innerHTML = PLAYS.map((p) => control({ glyph: PLAY_ICON[p.id], name: p.name, more: p.steps, key: p.id === "recall" ? "H" : p.key, attrs: `data-play="${p.id}"`, cls: "play", size: 24 })).join("");
+  $("plays").innerHTML = PLAYS.filter((p) => ui.open.plays.has(p.id)).map((p) => control({ glyph: PLAY_ICON[p.id], name: p.name, more: p.steps, key: playKey(p.id), attrs: `data-play="${p.id}"`, cls: "play", size: 24 })).join("");
   const stance = (["attack", "neutral", "defend"] as Stance[]).map((s, i) => control({ glyph: STANCE_ICON[s], name: fleet ? `${["Press", "Steady", "Shield"][i]} doctrine` : `${STANCE_WORD[s]} stance`, key: "ASD"[i], attrs: `data-stance="${s}"`, cls: "ord" }));
   const form = (["tight", "screen", "loose"] as Formation[]).map((f, i) => control({ glyph: FORM_ICON[f], name: `${FORM_WORD[f]} formation`, key: "ZXC"[i], attrs: `data-form="${f}"`, cls: "ord" }));
   const shipOrders = [
@@ -904,6 +910,10 @@ const harness = {
   test: (card: string) => { const c = loadBook().cards.find((c) => c.id === card || c.name === card); return c ? testCard(c) : "no such card"; },
   /** A level, by its number (1 is the first) or id; state().level says which and what it teaches. */
   level: (n: number | string = 1, seed = 1) => { const i = typeof n === "number" ? n - 1 : LEVELS.findIndex((l) => l.id === n); playLevel(i, seed); return harness.state(); },
+  /** What the player has opened: plays, shapes and press triggers, and whether the testing switch has opened all. */
+  earned: () => { const o = openNow(); return { plays: [...o.plays], shapes: [...o.shapes], press: [...o.press], all: allOpen() }; },
+  /** The testing switch: every play open (`false` puts back what was won). */
+  unlockAll: (on = true) => { setAllOpen(on); ui.open = openNow(ui.kind === "level" ? LEVELS[ui.level].id : undefined); if (ui.w) buildPlays(); return harness.earned(); },
   levels: () => LEVELS.map((l, i) => ({ n: i + 1, id: l.id, name: l.name, stars: l.stars, teaches: l.teaches, cleared: cleared().has(l.id) })),
   armada: (seed = 1) => { startArmada(seed); return harness.state(); },
   /** The theater: the whole Pyre system in the fog. */
@@ -936,7 +946,8 @@ const harness = {
   /** Draw a play through sim points [x, z][] for the picked wings (what a right-drag does); `join` adds an arm. */
   draw: (pts: [number, number][], join = false) => { drawnPlay(pts.map(([x, z]) => ({ x, z })), join); return ui.banner.text; },
   /** Run the battle `seconds` ahead at once (paused or not); it stops where a story scene starts. */
-  run: (seconds: number) => { const w = ui.w; if (!w) return null; for (let i = 0; i < seconds / DT && !w.outcome && !story.busy; i++) { step(w, brainsOf(w)); battleBeats(w); } drawHud(w); chase.hud(w); return harness.state().battle; },
+  /** `plan`: in a level, its intended play flies it (what the level test runs). */
+  run: (seconds: number, plan = false) => { const w = ui.w; if (!w) return null; const own = plan && ui.kind === "level" ? [LEVELS[ui.level].plan] : []; for (let i = 0; i < seconds / DT && !w.outcome && !story.busy; i++) { step(w, [...own, ...brainsOf(w)]); battleBeats(w); } drawHud(w); chase.hud(w); return harness.state().battle; },
   /** The story scenes: on or off (`on` sets it), which have played this run, and the one playing. */
   scenes: (on?: boolean) => { if (on !== undefined) story.on = on; return story.state(); },
   look: (l: Look) => bridge.setLook(l),
@@ -957,6 +968,7 @@ addCommands([
   { name: `${PREFIX}_table`, title: "Open the Table", group: "Playbook", description: "Open the playbook screen: draw a play round a dummy target, keep it, test it. Answers what is on the board.", execute: () => harness.table() },
   { name: `${PREFIX}_cards`, title: "List play cards", group: "Playbook", description: "Every kept play card, the ids in your hand (keys 7 8 9 0) and this battle's sketches.", annotations: { readOnlyHint: true }, execute: () => harness.cards() },
   { name: `${PREFIX}_call`, title: "Call a play card", group: "Playbook", description: "Call a card in your hand, by name or id, on the marked Compact ship. The wings hear it in half a second.", ask: "Card name", inputSchema: { type: "object", properties: { card: { type: "string" } }, required: ["card"] }, execute: (args) => { const c = field(args, "card"); return typeof c === "string" ? harness.call(c) : "which card?"; } },
+  { name: `${PREFIX}_unlock_all`, title: "Unlock every play (testing)", group: "Playbook", description: "Open every play, shape and press trigger, whatever levels were won. Run it again to put back what was won.", execute: () => harness.unlockAll(!allOpen()) },
   { name: `${PREFIX}_keep_sketch`, title: "Keep the last sketch as a card", group: "Playbook", description: "Save the last route drawn onto a ship in this battle as a play card.", execute: () => { const s = ui.sketches[ui.sketches.length - 1]; if (!s) return "nothing sketched"; const made = fresh(loadBook()); keepCard({ ...made, arms: s.arms }); return made.name; } },
 ]);
 mountPalette();
