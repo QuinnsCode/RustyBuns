@@ -86,6 +86,10 @@ export async function scrawlOnPad(tab: Tab, touch = false): Promise<void> {
   await mouse("mouseReleased", rest.at(-1)!);
 }
 
+/** Your world is made, as the console shows it at every stage: the Roam tile is open. (The lock line under it is not in
+ *  the first stage, so its absence says nothing.) */
+export const ROAM_OPEN = `!!document.querySelector("[data-galaxy-tile].next")`;
+
 /** `agentGalaxy.enter()`, signing at the pad first when it asks (a first visit). */
 export async function enterSigned<T>(tab: Tab): Promise<T> {
   const enter = () => tab.eval<T & { signing?: boolean }>(`agentGalaxy.enter()`);

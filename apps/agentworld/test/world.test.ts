@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "
 import { join } from "node:path";
 import { freePort, launchChrome, load, openTab, waitFor } from "../../../scripts/chrome.ts";
 import { worldDoc } from "../src/world.ts";
-import { enterSigned, fakeEqosys, type Person, signIn } from "./eqosys-kit.ts";
+import { enterSigned, ROAM_OPEN, fakeEqosys, type Person, signIn } from "./eqosys-kit.ts";
 
 setDefaultTimeout(120_000); // Bun bundles the page cold
 
@@ -94,14 +94,15 @@ describe("in the page", () => {
     eqosys.as({ ...ada, id: "u_ada_page" });
     expect(await signIn(tab, eqosys.url)).toBe(roomA);
     expect(await locked()).toBe("Make your world first");
-    expect(await tab.eval<string | null>(`document.querySelector("[data-galaxy-lock]")?.textContent ?? null`)).toBe("Make your world first");
+    // The Roam button on screen says why it is shut.
+    expect(await tab.eval<string | null>(`document.querySelector("[data-galaxy-tile].locked")?.getAttribute("aria-label") ?? null`)).toBe("Agent Galaxy: Make your world first");
     // A person's click on a ready-made world loads it clean, and the galaxy stays shut.
     await tab.eval(`document.querySelector("[data-try]").click()`);
     await Bun.sleep(1500);
     expect(await locked()).toBe("Make your world first");
     // The AI writes; the frame loads it clean; the page saves it as made.
     await tab.eval(`__commands.run("page_write_file", { path: "index.html", text: "<!doctype html><canvas></canvas><p>Ada's world</p>" })`);
-    await waitFor(tab, "the lock to go", `!document.querySelector("[data-galaxy-lock]")`, 15_000);
+    await waitFor(tab, "Roam to open", ROAM_OPEN, 15_000);
     const s = await enterSigned<{ in: boolean; me: { id: string } | null; locked?: string }>(tab);
     expect([s.in, s.locked, typeof s.me?.id]).toEqual([true, undefined, "string"]);
   });

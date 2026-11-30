@@ -208,14 +208,17 @@ test("the landing is one screen: the three steps and Create your world; How it's
       .click(how).expect(HtmlLocator.role("region", { name: "How it's built" })).toBeAbsent();
   })));
 
-test("Create your world signs in, or says in one line that it can't, and Skip to the page still works", () =>
+test("Create your world signs in, or opens the studio when it can't, and Skip to the page does too", () =>
   run(Effect.gen(function* () {
     const s = yield* HtmlScene.make(ProfilePageNoDeps, { ...props, landing: true });
     const create = HtmlLocator.role("button", { name: /Create your world/ });
     s.click(create).expectExact(CreateWorld);
     expect(s.pending[0]!.command.args).toEqual({ room: props.room });
+    // No sign-in to reach: the studio opens in this browser, at the first stage, Roam still shut.
     s.resolve(CreateWorld, PageMessage.CreatedWorld({ went: "off" }))
-      .expect(Locator.text("Sign-in isn't reachable", { exact: false })).toExist()
+      .expect(HtmlLocator.role("region", { name: "Bring your artist" })).toExist()
+      .expect(HtmlLocator.role("button", { name: "Agent Galaxy: Sign in and make your world first" })).toExist();
+    (yield* HtmlScene.make(ProfilePageNoDeps, { ...props, landing: true }))
       .click(HtmlLocator.role("button", { name: "Skip to the page" }))
       .expect(HtmlLocator.role("complementary", { name: "Console" })).toExist();
     // Signed in already: the card opens this browser's world.
