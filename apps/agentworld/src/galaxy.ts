@@ -21,6 +21,7 @@ import { TokenBucket } from "@rustybuns/util/limits";
 import { MAKE_FIRST } from "./lock.ts";
 import { fromPage } from "./relay.ts";
 import { Made } from "./saved.ts";
+import { Passports } from "./passport.ts";
 import { SIGN_FIRST, type SignReply, Signs } from "./sign.ts";
 import { ROOM } from "./tools.ts";
 import { MODEL_NAME } from "./world.ts";
@@ -138,8 +139,24 @@ export class Galaxy {
   // A burst of claims (a script making rooms) can't fill the map: a few a second.
   private claims = new TokenBucket(3, 30, Date.now());
   /** `who`: the person behind a request, `eq:<sub>`, or null (who.ts, with the platform's eqosys origin). */
-  constructor(private kv: Kv, private who: (req: Request) => Promise<string | null> = async () => null) { this.signs = new Signs(kv); }
+  constructor(private kv: Kv, private who: (req: Request) => Promise<string | null> = async () => null) {
+    this.signs = new Signs(kv);
+    this.passports = new Passports(kv, {
+      mine: async (person) => (await this.mine(person))?.id ?? null,
+      held: async (id) => (await this.roomOf(id)) !== null,
+      count: () => this.held(),
+    });
+  }
   private signs: Signs;
+  private passports: Passports;
+
+  /** How many plots are held: every cell the spiral handed out, less those kept free. */
+  async held(): Promise<number> {
+    const next = (await this.kv.get(["next"])).get("next");
+    let n = 0;
+    for (let c = 1; c < (typeof next === "number" ? next : 1); c++) if (!keptFree(c)) n++;
+    return n;
+  }
 
   /** The plot at the cell `key` points to (`o:<owner>` or `r:<room>`), or null. */
   private async plotAt(key: string): Promise<Claimed | null> {
@@ -290,6 +307,12 @@ export class Galaxy {
       const person = await this.who(req);
       if (!person) return json({ error: "Sign in with eqosys first: a sign is a signed-in person's." }, 401);
       return this.signs.http(req, person);
+    }
+    if (rest === "/passport") {
+      if (req.method !== "GET" && !fromPage(req)) return json({ error: "only this site's page may stamp your passport" }, 403);
+      const person = await this.who(req);
+      if (!person) return json({ error: "Sign in with eqosys first: a passport is a signed-in person's." }, 401);
+      return this.passports.http(req, person);
     }
     const sign = rest.match(/^\/sign\/([a-z0-9]{1,32})$/);
     if (sign && req.method === "GET") return json({ strokes: await this.signOn(sign[1]!) } satisfies SignReply);

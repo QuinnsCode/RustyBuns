@@ -25,6 +25,7 @@ import { bearer } from "./account.ts";
 import { galaxyLock } from "./lock.ts";
 import { type GallerySigns, gallerySigns } from "./signs.ts";
 import { SignReply } from "./sign.ts";
+import { passportState, type PassportView, passportView } from "./passportView.ts";
 
 /** Asks for the galaxy (true) or the way back (false), from Cmd+K and window.agentGalaxy: ProfilePage listens. */
 export const galaxyAsks = Effect.runSync(Queue.unbounded<boolean>());
@@ -42,6 +43,8 @@ interface G {
   link: Link<ToGalaxy> | null; keys: Set<string>; stick: { x: number; z: number };
   raf: number; sentAt: number; sent: string; token: number; moving: Promise<void>;
   signs: GallerySigns; done: boolean;
+  /** Your passport's button and card (passportView.ts). */
+  passport: PassportView;
   /** Your robot, the builder when it is up, and whether it should open by itself (you've never built one). */
   look: Look | null; shop: RobotShop | null; fresh: boolean;
   off: (() => void)[];
@@ -234,6 +237,8 @@ async function onPlot(g: G, ready?: readonly Plot[]) {
     g.live = page ? { kind: "neighbour", id: here.id, files: listing(page) } : { kind: "picture", id: here.id, files: [] };
   } else g.live = { kind: "empty", id: null, files: [] };
   g.where.textContent = WHERE[g.live.kind];
+  // A neighbour's world, never yours, the town or open land: it goes in your passport.
+  if (g.live.id && (g.live.kind === "neighbour" || g.live.kind === "picture")) void g.passport.stamp(g.live.id);
 }
 
 /** Walk by (dx, dz) plots: off an edge, onto the plot next door from its opposite edge. */
@@ -343,7 +348,7 @@ function mount(room: string) {
     layer, canvas, where, three: null, scene: null, lift: 0, since: performance.now(), me: null, error: null, ready: Promise.resolve(),
     plot: { x: 0, y: 0 }, pos: { x: 0.5, z: 0.5 }, cam: null, plots: new Map(), players: new Map(),
     live: { kind: "empty", id: null, files: [] }, link: null, keys: new Set(), stick: { x: 0, z: 0 },
-    raf: 0, sentAt: 0, sent: "", token: 0, moving: Promise.resolve(), look: null, shop: null, fresh: false, off: [], signs: gallerySigns(layer), done: false,
+    raf: 0, sentAt: 0, sent: "", token: 0, moving: Promise.resolve(), look: null, shop: null, fresh: false, off: [], signs: gallerySigns(layer), done: false, passport: passportView(layer),
   };
   dress.addEventListener("click", () => openShop(s));
   const on = (t: EventTarget, type: string, f: (e: Event) => void) => { t.addEventListener(type, f); s.off.push(() => t.removeEventListener(type, f)); };
@@ -425,6 +430,7 @@ function mount(room: string) {
       asked.set(me.id, w.early.land.then((land) => { lands.set(me.id, land); return land; }));
     }
     s.signs.start(s.scene!, me.id);
+    void s.passport.load();
     await onPlot(s, w?.me ? w.around ?? undefined : undefined);
     if (g !== s) return;
     s.link = connectSocket<FromGalaxy, ToGalaxy>(() => `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/galaxy/socket?room=${room}`, {
@@ -470,7 +476,7 @@ const until = async (ok: () => boolean, ms = 10_000) => {
 export function galaxyState() {
   // Got ready before the click: how far, whose lands are read (by plot id), and whether your own is (before a plot).
   const ready = { now: preload, lands: [...lands].filter(([, l]) => l !== null).map(([id]) => id), early: warm?.early !== undefined && warm.early !== null };
-  if (!g) return { preload: ready, in: false, ready: false, look: null, building: false, error: null, me: null, plot: null, pos: null, plots: [], players: [], live: null, shows: {}, signing: false, signs: {}, air: null };
+  if (!g) return { preload: ready, in: false, ready: false, look: null, building: false, error: null, me: null, plot: null, pos: null, plots: [], players: [], live: null, shows: {}, signing: false, signs: {}, air: null, passport: passportState(null) };
   const s = g;
   return {
     preload: ready,
@@ -480,6 +486,7 @@ export function galaxyState() {
     live: { ...s.live, files: s.live.files.map((f) => ({ ...f })) },
     shows: s.scene?.shows() ?? {},
     signing: s.signs.signing(), signs: s.signs.state(),
+    passport: passportState(s.passport),
     air: s.scene?.air() ?? null,
   };
 }
@@ -523,6 +530,14 @@ export function startGalaxy(room: string) {
       if (g) openShop(g);
       return g ? galaxyState() : state;
     },
+    /** Your passport: up to the galaxy when you're not in, and its card open. */
+    passport: async () => {
+      const state = g?.me ? galaxyState() : await agentGalaxy.enter();
+      if (g?.me) { closeShop(g); g.passport.open(); }
+      return g ? galaxyState() : state;
+    },
+    /** Clear every stamp in your passport. */
+    clearPassport: async () => { await g?.passport.clear(); return galaxyState(); },
     /** Walk by (dx, dz) plots at once (off an edge is the plot next door), once the plot you land on has loaded. */
     walk: async (dx: number, dz: number) => {
       const s = g;

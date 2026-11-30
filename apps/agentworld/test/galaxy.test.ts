@@ -143,6 +143,8 @@ describe("two rooms in Agent Galaxy", () => {
     expect(s.plot).toEqual({ x: meA.x, y: meA.y });
     expect(s.live).toMatchObject({ kind: "neighbour", id: meA.id });
     expect(s.live!.files.map((f) => f.path)).toContain("a.js");
+    // Signed in, the neighbour's plot went in B's passport.
+    await b.until("A's plot in B's passport", `agentGalaxy.state().passport.visited.includes(${JSON.stringify(meA.id)})`);
     expect([...a.errors(), ...b.errors()]).toEqual([]);
   });
 
