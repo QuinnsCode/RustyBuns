@@ -2,7 +2,7 @@
 // orders: pick wings or ships, mark a Compact ship, call a play, set stance and formation, order the flagship to
 // broadside or rake. `window.fleetCommander` is the harness (scripts/probe.ts HANDLES): state() says what is on the
 // table, and its moves play the game without a mouse.
-import { createElement, Star, Check, Crosshair, Eye, Sparkles, Megaphone, PenLine, LogOut, Layers, Shield, Swords, Scale, Triangle, Rows3, Shuffle, Flame, Magnet, Anchor, Target, Split, Hammer, Rocket, Undo2, Radar, Ghost, CircleDashed, Footprints, Telescope, RadioTower, Thermometer, Map as MapIcon, type IconNode } from "lucide";
+import { createElement, Star, Check, Crosshair, Eye, Sparkles, Megaphone, PenLine, LogOut, Layers, Shield, Swords, Scale, Triangle, Rows3, Shuffle, Flame, Magnet, Anchor, Target, Split, Hammer, Rocket, Undo2, Radar, Ghost, CircleDashed, Footprints, Telescope, RadioTower, Thermometer, type IconNode } from "lucide";
 import { addCommands, howToPlay } from "@rustybuns/util/commands";
 import { mountPalette } from "@rustybuns/util/palette";
 import { esc } from "@rustybuns/util";
@@ -11,13 +11,13 @@ import { CRAFT_NAME, POWER_NAME, SHIP_NAME, type Role } from "./names.ts";
 import { COMMS_LAG, DT, FOCUS, HULL, alive, flagship, ship, step, usePower, wing, boardable, zoneCentre, zoneGlow, type Formation, type Power, type Ship, type Stance, type Wing, type WingOrder, type World } from "./sim/world.ts";
 import { PLAYS, landsAt, playById, send, wingsOf, type PlayId } from "./sim/plays.ts";
 import { autoCommander, brains } from "./sim/ai.ts";
-import { armada, battle, quick, type Fleet } from "./sim/scenarios.ts";
+import { armada, battle, quick } from "./sim/scenarios.ts";
 import { LEVELS, startLevel } from "./sim/levels.ts";
 import { BUY, PING, eyes, ping, requisition, theater, theaterBrains, type Buy } from "./sim/theater.ts";
 import { Bridge, shipAt as anyShipAt, type Look, type Overlay } from "./view/scene.ts";
 import { Minimap } from "./view/minimap.ts";
 import { coreBars, drawTakedown } from "./view/takedown.ts";
-import { LANES, SYSTEMS, jump, neighbours, newSector, refit, refitCost, settle, sys, threatAt, type Sector } from "./sector.ts";
+import { brainsFor, drawOver, mountChase, type Chasing } from "./chase/page.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const icon = (n: IconNode, size = 18) => { const e = createElement(n); e.setAttribute("width", String(size)); e.setAttribute("height", String(size)); return e.outerHTML; };
@@ -28,7 +28,7 @@ const bridge = new Bridge(canvas, 7);
 const minimap = new Minimap($<HTMLCanvasElement>("minimap"));
 
 /** The brains a battle runs: the theater adds its sensors, mines and strongpoints in front of the usual ones. */
-const brainsOf = (w: World) => (w.field ? theaterBrains : brains);
+const brainsOf = (w: World) => brainsFor(w) ?? (w.field ? theaterBrains : brains);
 /** In the theater you only see (and so only click) the Compact ships your sensors have. */
 const visible = (w: World, side: "navy" | "rim", id: number) => side === "navy" || !w.field || w.field.sees.navy.has(id);
 const shipAt = (w: World, x: number, z: number, slop: number) => {
@@ -59,7 +59,6 @@ const ui = {
   speed: 1,
   acc: 0,
   banner: { text: "", until: 0 },
-  sector: null as Sector | null,
   hudAt: 0,
   fogAt: 0,
 };
@@ -120,17 +119,11 @@ function show(s: Screen) {
   $("sector").hidden = s !== "sector";
   $("report").hidden = s !== "report";
   $("level-list").hidden = s !== "levels";
-  if (s === "sector") drawSector();
+  if (s === "sector") chase.draw();
   if (s === "levels") drawLevels();
 }
 
 function flash(text: string) { ui.banner = { text, until: performance.now() + 4500 }; $("banner").textContent = text; $("banner").classList.add("on"); }
-
-/** The fleet as it leaves a battle: the flagship's hull and its wings' living craft. */
-function fleetAfter(w: World): Fleet {
-  const fl = w.ships.find((s) => s.id === w.flagship)!;
-  return { hull: Math.max(0.2, fl.hull / fl.hullMax), reserve: fl.reserve, wings: wingsOf(w, fl.id).map((g) => ({ role: g.role, craft: alive(g).length })) };
-}
 
 function endBattle(w: World) {
   const o = w.outcome!;
@@ -149,9 +142,9 @@ function endBattle(w: World) {
   $("report-stats").innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join("");
   const next = ui.kind === "level" && o === "win" && ui.level + 1 < LEVELS.length;
   if (ui.kind === "level" && o === "win") localStorage.setItem(CLEARED, [...cleared().add(LEVELS[ui.level].id)].join(","));
-  $("again").textContent = ui.kind === "campaign" ? "Back to the sector" : next ? `Next: ${LEVELS[ui.level + 1].name}` : ui.kind === "level" ? "Try again" : "Again";
+  $("again").textContent = ui.kind === "campaign" ? "Continue the chase" : next ? `Next: ${LEVELS[ui.level + 1].name}` : ui.kind === "level" ? "Try again" : "Again";
   $("again").dataset.next = next ? "1" : "";
-  if (ui.kind === "campaign" && ui.sector) settle(ui.sector, o, fleetAfter(w));
+  if (ui.kind === "campaign") $("report-title").textContent = chase.ended(w);
   show("report");
 }
 
@@ -493,7 +486,6 @@ document.addEventListener("click", (e) => {
   if (b.dataset.act === "ping") doPing();
   if (b.dataset.buy) buy(b.dataset.buy as Buy);
   if (b.dataset.pick) { const id = Number(b.dataset.pick); if (!(e as MouseEvent).shiftKey) ui.sel.clear(); ui.sel.add(id); }
-  if (b.dataset.sys && ui.sector) goSystem(b.dataset.sys);
 });
 
 const bar = (v: number, cls: string) => `<span class="meter ${cls}"><i style="width:${Math.round(Math.max(0, Math.min(1, v)) * 100)}%"></i></span>`;
@@ -623,6 +615,7 @@ function overlay(w: World): Overlay {
   // A point one of your ships has to reach (a level's relay or gate), drawn as a double ring.
   const goal = w.goal?.escort;
   if (goal) for (const k of [1, 0.6]) o.rings.push({ x: goal.x, z: goal.z, r: goal.r * k, color: 0x7dffb0 });
+  drawOver(w, o);
   // The lane's mouth, always.
   o.rings.push({ x: w.lane.x, z: w.lane.z, r: 320, color: 0x6a5acd });
   // A ping going out: the ring of its reach.
@@ -630,40 +623,10 @@ function overlay(w: World): Overlay {
   return o;
 }
 
-// ---------------------------------------------------------------- the sector
+// ---------------------------------------------------------------- the campaign: the chase to the Core
 
-function drawSector() {
-  const s = ui.sector; if (!s) return;
-  const svg = $("sector-map");
-  const lanes = LANES.map(([a, b]) => { const p = sys(a), q = sys(b); const live = (a === s.at && true) || b === s.at; return `<line x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" class="lane${live ? " live" : ""}"/>`; }).join("");
-  const near = neighbours(s.at);
-  const worlds = SYSTEMS.map((w) => {
-    const base = s.bases[w.id], forming = s.forming[w.id], held = s.held.includes(w.id);
-    const cls = [w.kind, held ? "held" : "", base ? "base" : "", forming !== undefined ? "forming" : "", w.id === s.at ? "here" : "", near.includes(w.id) ? "near" : ""].join(" ");
-    const tag = base ? `base ${"I".repeat(base)}` : forming !== undefined ? `building, ${forming} turns` : held ? "ours" : w.kind === "resource" ? "unclaimed mine" : "";
-    return `<g class="sys ${cls}" data-sys="${w.id}" transform="translate(${w.x} ${w.y})"><circle r="${w.kind === "core" ? 3.4 : 2.6}"/>${w.id === s.at ? `<circle class="fleet" r="5"/>` : ""}<text y="-4.4">${esc(w.name)}</text><text class="tag" y="6.6">${esc(tag)}</text></g>`;
-  }).join("");
-  svg.innerHTML = lanes + worlds;
-  const here = sys(s.at), rc = refitCost(s);
-  const canRefit = s.held.includes(s.at) && rc.cost > 0;
-  $("sector-stats").textContent = `Turn ${s.turn} · Supply ${s.supply} · Hull ${Math.round(s.fleet.hull * 100)}% · Craft ${s.fleet.wings.reduce((a, g) => a + g.craft, 0)}/32 + ${s.fleet.reserve} spare · Bases ${Object.keys(s.bases).length}`;
-  const moves = near.map((id) => { const t = threatAt(s, id); const what = t ? (t.kind === "assault" ? `assault a base (strength ${t.strength})` : t.kind === "strike" ? "strike before the base is done" : "seize the mine from its picket") : "a quiet jump"; return `<button type="button" class="jump" data-sys="${id}"><b>${esc(sys(id).name)}</b><small>${esc(what)}</small></button>`; }).join("");
-  $("sector-here").innerHTML = s.outcome
-    ? `<h3>${s.outcome === "won" ? "The sector is yours" : "The sector is lost"}</h3><p>${s.outcome === "won" ? "Command gives you the Sovereign: try the Armada." : "Start again from the menu."}</p>`
-    : `<h3>${esc(here.name)}</h3><p>${esc(here.blurb)}</p><div class="jumps">${moves}</div>${canRefit ? `<button type="button" id="refit" class="primary">Refit (${rc.craft} craft, ${rc.hull * 5}% hull): ${rc.cost} supply</button>` : ""}`;
-  $("sector-log").innerHTML = s.log.slice(0, 12).map((l) => `<li>${esc(l)}</li>`).join("");
-  $("refit")?.addEventListener("click", () => { refit(s); drawSector(); });
-}
-
-function goSystem(id: string) {
-  const s = ui.sector; if (!s || s.outcome) return;
-  if (!neighbours(s.at).includes(id)) return;
-  const spec = jump(s, id);
-  if (!spec) return drawSector();
-  startBattle(battle(spec), "campaign");
-}
-
-function startCampaign() { ui.sector = newSector(Date.now() >>> 0); ui.kind = "campaign"; show("sector"); }
+let chase: Chasing;
+function startCampaign() { chase.open(); }
 
 // ---------------------------------------------------------------- the loop
 
@@ -699,7 +662,7 @@ function frame(now: number) {
     // The camera rides the flagship (T8), easing after it so the table doesn't jitter.
     const fl = flagship(w);
     if (ui.ride.on && fl) { const k = Math.min(1, real * 3); bridge.view.x += (fl.x + ui.ride.dx - bridge.view.x) * k; bridge.view.z += (fl.z + ui.ride.dz - bridge.view.z) * k; }
-    if (now - ui.hudAt > 120) { ui.hudAt = now; drawHud(w); }
+    if (now - ui.hudAt > 120) { ui.hudAt = now; drawHud(w); chase.hud(w); }
     if (w.outcome && !ui.paused) { ui.paused = true; setTimeout(() => w.outcome && ui.screen === "battle" && endBattle(w), 2500); }
   }
   // Behind the menu, a battle plays itself under a slow drifting camera.
@@ -762,7 +725,7 @@ const harness = {
           sees: [...w.field.sees.navy], known: [...w.field.known.navy.keys()], mines: { all: w.field.mines.length, seen: w.field.mines.filter((m) => w.field!.sees.navy.has(m.id)).length },
         } : null,
       } : null,
-      sector: ui.sector ? { turn: ui.sector.turn, at: ui.sector.at, supply: ui.sector.supply, held: ui.sector.held, bases: ui.sector.bases, forming: ui.sector.forming, fleet: ui.sector.fleet, outcome: ui.sector.outcome, moves: neighbours(ui.sector.at) } : null,
+      chase: chase.state(),
     };
   },
   quick: (seed = 1) => { startQuick(seed); return harness.state(); },
@@ -778,10 +741,12 @@ const harness = {
   buy: (what: Buy) => { const w = ui.w; return w ? requisition(w, "navy", what) : "no battle"; },
   /** Pick what a drag box over these screen pixels would. */
   box: (x1: number, y1: number, x2: number, y2: number) => { boxSelect(x1, y1, x2, y2, false); return [...ui.sel]; },
-  campaign: () => { startCampaign(); return harness.state().sector; },
-  /** Jump the campaign fleet to a neighbouring world (a battle starts if one waits there). */
-  go: (id: string) => { goSystem(id); return harness.state().sector; },
-  refit: () => { if (ui.sector) refit(ui.sector); drawSector(); return harness.state().sector; },
+  /** A new chase to the Core, on its screen. */
+  campaign: (seed = 1) => { chase.open(seed); return chase.state(); },
+  /** Fight the phase the chase is at (picket, line, anchorage). */
+  engage: () => { chase.engage(); return harness.state(); },
+  /** Between systems: wait so many watches (the "jump in before here" mark by default), then jump. */
+  jump: (watches?: number) => { chase.wait(watches); return chase.state(); },
   /** Pick wings or ships by id (state().battle.wings / ships). */
   select: (...ids: number[]) => { ui.sel = new Set(ids); return [...ui.sel]; },
   mark: (id: number) => { ui.target = id; },
@@ -796,7 +761,7 @@ const harness = {
   /** Draw a play through sim points [x, z][] for the picked wings (what a right-drag does); `join` adds an arm. */
   draw: (pts: [number, number][], join = false) => { drawnPlay(pts.map(([x, z]) => ({ x, z })), join); return ui.banner.text; },
   /** Run the battle `seconds` ahead at once (paused or not). */
-  run: (seconds: number) => { const w = ui.w; if (!w) return null; for (let i = 0; i < seconds / DT && !w.outcome; i++) step(w, brainsOf(w)); drawHud(w); return harness.state().battle; },
+  run: (seconds: number) => { const w = ui.w; if (!w) return null; for (let i = 0; i < seconds / DT && !w.outcome; i++) step(w, brainsOf(w)); drawHud(w); chase.hud(w); return harness.state().battle; },
   look: (l: Look) => bridge.setLook(l),
   pause: (on = true) => { ui.paused = on; },
   /** Point the camera at a sim point, `dist` out. */
@@ -817,6 +782,11 @@ async function boot() {
   const back = await finishSignIn();
   if (back?.error) $("note").textContent = back.error;
   accountChip($("account"), {});
+  chase = mountChase($("sector"), $("hud"), {
+    fight: (w, line) => { startBattle(w, "campaign"); flash(line); },
+    menu: () => show("menu"),
+    show: () => show("sector"),
+  });
   $("play").addEventListener("click", () => startQuick(Date.now() >>> 0));
   $("armada").addEventListener("click", () => startArmada(Date.now() >>> 0));
   $("theater").addEventListener("click", () => startTheater(Date.now() >>> 0));
@@ -826,8 +796,7 @@ async function boot() {
   $("level-rows").addEventListener("click", (e) => { const b = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-level]") : null; if (b) playLevel(Number(b.dataset.level), 1); });
   $("again").addEventListener("click", () => (ui.kind === "level" ? playLevel(ui.level + ($("again").dataset.next ? 1 : 0), 1) : ui.kind === "campaign" ? show("sector") : ui.kind === "armada" ? startArmada(ui.seed + 1) : ui.kind === "theater" ? startTheater(ui.seed + 1) : startQuick(ui.seed + 1)));
   $("to-menu").addEventListener("click", () => show("menu"));
-  $("quit").addEventListener("click", () => { if (ui.kind === "campaign" && ui.w && ui.sector) { ui.w.outcome = "loss"; ui.w.why = "You ordered the retreat."; endBattle(ui.w); } else show("menu"); });
-  $("sector-quit").addEventListener("click", () => show("menu"));
+  $("quit").addEventListener("click", () => { if (ui.kind === "campaign" && ui.w) { ui.w.outcome = "loss"; ui.w.why = "You ordered the retreat."; endBattle(ui.w); } else show("menu"); });
   $("speed").addEventListener("click", cycleSpeed);
   $("look").addEventListener("click", toggleLook);
   $("foresight").addEventListener("click", () => power("foresight"));
@@ -835,7 +804,6 @@ async function boot() {
   $("voice").addEventListener("click", () => power("voice"));
   $("look").innerHTML = icon(Layers);
   $("quit").innerHTML = icon(LogOut);
-  $("sector-quit").innerHTML = icon(MapIcon);
   const look = (params.get("look") ?? localStorage.getItem("fleet-commander.look")) as Look | null;
   if (look === "holo" || look === "cinema") bridge.setLook(look);
   fit();

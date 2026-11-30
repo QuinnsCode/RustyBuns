@@ -73,7 +73,7 @@ kbd { font-family: var(--mono); font-size: 11px; color: var(--dim); border: 1px 
 .ord { display: grid; place-items: center; width: 36px; height: 32px; border-radius: 7px; border: 1px solid transparent; background: transparent; }
 .ord.on { background: rgba(159, 216, 255, 0.18); border-color: var(--edge); color: var(--navy); }
 
-/* ---- menu, sector, report */
+/* ---- menu, report */
 #menu, #report, #level-list { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; background: radial-gradient(ellipse at center, rgba(2, 6, 12, 0.35), rgba(2, 3, 6, 0.85)); }
 #menu[hidden], #report[hidden], #level-list[hidden], #sector[hidden], #hud[hidden], #intent[hidden], #box[hidden], #supply[hidden] { display: none; }
 
@@ -96,9 +96,9 @@ body.theater #roster { max-height: calc(100vh - 190px); }
 #how { max-width: 720px; color: var(--dim); font-size: 13.5px; }
 #how span { display: block; margin-top: 4px; }
 .modes { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
-.modes button, .jump, #refit { display: flex; flex-direction: column; gap: 2px; min-width: 190px; padding: 12px 18px; border-radius: 12px; border: 1px solid var(--edge); background: var(--glass); font-size: 20px; font-weight: 700; }
-.modes button small, .jump small { font-size: 13px; font-weight: 500; color: var(--dim); }
-.modes .primary, #refit { background: linear-gradient(180deg, rgba(90, 150, 255, 0.35), rgba(40, 80, 160, 0.35)); border-color: rgba(159, 216, 255, 0.6); }
+.modes button { display: flex; flex-direction: column; gap: 2px; min-width: 190px; padding: 12px 18px; border-radius: 12px; border: 1px solid var(--edge); background: var(--glass); font-size: 20px; font-weight: 700; }
+.modes button small { font-size: 13px; font-weight: 500; color: var(--dim); }
+.modes .primary, .chase .primary { background: linear-gradient(180deg, rgba(90, 150, 255, 0.35), rgba(40, 80, 160, 0.35)); border-color: rgba(159, 216, 255, 0.6); }
 #note { color: var(--bad); min-height: 1em; }
 #report h2 { font-family: "Cinzel", serif; font-size: 48px; margin: 0; }
 #level-list h2 { font-family: "Cinzel", serif; font-size: 40px; margin: 0; }
@@ -116,33 +116,6 @@ body.theater #roster { max-height: calc(100vh - 190px); }
 #report dt { color: var(--dim); }
 #report dd { margin: 0; font-family: var(--mono); }
 
-#sector { position: fixed; inset: 0; display: grid; grid-template-columns: 1fr 340px; grid-template-rows: auto 1fr; background: radial-gradient(ellipse at 60% 40%, #0b1a2c, #020306 70%); }
-#sector header { grid-column: 1 / -1; display: flex; gap: 16px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--edge); }
-#sector h2 { margin: 0; font-family: "Cinzel", serif; }
-#sector-stats { flex: 1; color: var(--navy); }
-#sector-map { width: 100%; height: 100%; padding: 20px; }
-#sector-map .lane { stroke: rgba(120, 190, 255, 0.25); stroke-width: 0.35; stroke-dasharray: 1 0.8; }
-#sector-map .lane.live { stroke: rgba(159, 216, 255, 0.8); }
-#sector-map .sys circle { fill: #2a3a4c; stroke: var(--dim); stroke-width: 0.4; }
-#sector-map .sys text { font-size: 2.6px; fill: var(--ink); text-anchor: middle; font-family: var(--face); font-weight: 600; }
-#sector-map .sys text.tag { font-size: 2px; fill: var(--dim); font-weight: 500; }
-#sector-map .sys.resource circle { fill: #4a5a2a; }
-#sector-map .sys.held circle { fill: #2f6fb0; stroke: var(--navy); }
-#sector-map .sys.base circle { fill: #b0542a; stroke: var(--rim); }
-#sector-map .sys.base text.tag, #sector-map .sys.forming text.tag { fill: var(--rim); }
-#sector-map .sys.forming circle { fill: #6a4a2a; stroke: var(--rim); stroke-dasharray: 0.6 0.4; }
-#sector-map .sys.near { cursor: pointer; }
-#sector-map .sys.near circle { stroke-width: 0.8; }
-#sector-map .fleet { fill: none !important; stroke: var(--navy) !important; stroke-width: 0.5 !important; animation: ping 2s infinite; }
-@keyframes ping { 50% { opacity: 0.3; } }
-#sector-side { padding: 14px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; border-left: 1px solid var(--edge); }
-#sector-side h3 { margin: 0; font-size: 24px; }
-#sector-side p { margin: 4px 0 10px; color: var(--dim); }
-.jumps { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
-.jump { min-width: 0; font-size: 17px; text-align: left; }
-#refit { font-size: 15px; min-width: 0; }
-#sector-log { list-style: none; padding: 0; margin: 0; font-size: 13.5px; color: var(--dim); display: flex; flex-direction: column; gap: 4px; }
-#sector-log li:first-child { color: var(--ink); }
 
 /* ---- middling screens: the three gifts show their icons and keys; the names are in the tooltips */
 @media (max-width: 1560px) {
@@ -171,9 +144,6 @@ body.theater #roster { max-height: calc(100vh - 190px); }
   .ord { width: 34px; height: 30px; }
   #banner { top: auto; bottom: 120px; font-size: 14px; }
   #intent { top: 128px; font-size: 13px; }
-  #sector { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; }
-  #sector header { flex-wrap: wrap; gap: 6px; }
-  #sector-side { border-left: 0; border-top: 1px solid var(--edge); max-height: 45vh; }
 }
 
 /* ---- the takedown: launch reveal, their jump spool, the cornered warning, drive and engines (view/takedown.ts) ---- */

@@ -26,7 +26,7 @@ Worlds Compact** (welded industrial hulls, rust and ochre, orange fire). Every w
 3. **Heavy hulls, light craft.** Capital ships are slow, tough and decisive at the end; fighters decide who gets there.
 4. **The land matters.** Bases sit on planets in gravity wells. Guns on the land are guns not on ships, and the
    defender chooses between shielding the world and fighting back.
-5. **The same game at every scale.** A wing, a ship and a fleet take the same orders. Win a sector and you command
+5. **The same game at every scale.** A wing, a ship and a fleet take the same orders. Win a campaign and you command
    destroyers the way you commanded wings (the fractal).
 
 ## The primitives (what survives any taste call)
@@ -53,7 +53,7 @@ These are the bones. Every taste option below changes how they look or are named
 | Focus | The commander's meter: fills with time and kills. Spent on Foresight (see their next move, weak arcs hit harder), Fleet Trance (your pilots better, theirs worse) or Command Voice (orders land at once). | `usePower`, `FOCUS` |
 | The radio | Orders to wings are data on the radio (`Pending`: a play or a route, ids and points) and land `COMMS_LAG` (2 s) later; ships on your own bridge obey at once. The same data is what a lockstep game will send. | `send`, `courier` |
 | Drawn route | A play you draw: points to fly through, then an order where the stroke ends. Routes with one group wait for each other at their ends, so two strokes make your own pincer. | `runRoute`, `Wing.route` |
-| Sector | Worlds joined by lanes; one jump a turn; mines pay supply; bases spread and raid; refit spends supply. | `src/sector.ts` |
+| Chase to the Core | A chain of systems; each is one battle in phases with a patch and a reinforce clock; caught, crippled or escaped carries over; between systems your refit races their rally. | `src/chase/` |
 | Gravity well | Round a star, a planet or a rift: a hull or craft inside falls along it, its path bent inward. Going round it is fastest low down near the rim (up to 2.4x), falling in is a little faster, climbing out slower, and a hull flown into a body grinds along its rim and bleeds speed (`WELL`). So a route drawn round the rim (the slingshot) beats both the straight line through the planet and the wide berth round it. Only in the Theater. | `Well`, `wellAt` |
 | Sensors and the fog | Every hull and wing sees so far (`SENSOR`), and a held strongpoint listens. Rifts hide what is in them from all but scouts and the sensor ship; the star's heat shear from all but the sensor ship. Point blank, anything shows; firing gives a ship away for 4 s, except in a rift, which swallows the flash. An ambusher sees into the veil it hides in, a mine in a veil shows only to an eye that sees into it, and guns the target can't see hit harder and mostly past its shields (`DARK`): go into a rift blind and you are shot from the dark. What you lost sight of stays as a last-known ring. | `sensors`, `Veil`, `Field.sees`, `Field.known` |
 | Ping | The sensor ship lights up everything within 4.2k for 8 s, veils and mines too; the Compact hears it from anywhere for 15 s. Every 35 s. | `ping` |
@@ -83,7 +83,7 @@ Compact is in the system, not where, and you hunt it like a hunted submarine: se
   minute, burning Hollow's base, or breaking every Compact hull.
 
 Next on this line: the Compact hunting you too (its own scouts, decoys that read as hulls), mining your routes, a
-dreadnought in the Theater (the Armada's captains on a big board), a co-op seat per destroyer, and the sector map
+dreadnought in the Theater (the Armada's captains on a big board), a co-op seat per destroyer, and the campaign map
 itself as a Theater (real time, not turns).
 
 ## Levels (2026-11-26, #6062; the first six rebuilt 2026-11-29)
@@ -156,14 +156,14 @@ interdictor fighting in the gun line.
 | Stage | You command | What it adds | State |
 | --- | --- | --- | --- |
 | Quick battle | One destroyer, an interdictor, six wings | The whole battle loop | **Built** |
-| Campaign: the sector | The same fleet across nine worlds | Mines and supply, bases that spread and raid, strikes on half-built bases, refits, three defeats and you're out | **Built (first cut)** |
-| Campaign: bigger sectors | The same, with two more sectors | New Compact hulls (a battlecarrier, minelayers), new craft for you (boarding shuttles, drone swarms), a bonus mission in the middle (a convoy, a rescue) and an end battle | Next |
+| Campaign: Chase to the Core | The same fleet down a chain of five systems | Phases, two clocks, the jump spool and the kite, the race between systems | **Built (first cut)** |
+| Campaign: more chases | The same, with other chains | New Compact hulls (a battlecarrier), new craft for you (boarding shuttles, drone swarms), a bonus mission in the middle (a convoy, a rescue) | Next |
 | Drawn plays | Routes you draw on the table | Right-drag a route for the picked wings; Shift adds an arm that strikes with the last | **Built** |
 | Playbook | Your own plays | Save a drawn play as a card of its own (its arms by role, relative to the target), plus earned plays that unlock as you win | Next |
 | Levels | One idea per battle | Thirteen short battles, each with the line it teaches; a fleet with no orders loses every one | **Built** |
 | Armada | A dreadnought, three destroyers with captains, its own wings | The fractal: plays and doctrines now go to captains, who call plays for their own wings | **Built (quick battle)** |
 | Theater | The fleet, two destroyers, the interdictor and a sensor ship, over a whole star system | Fog of war, gravity wells, rifts and heat shear, scouts, pings, mines, strongpoints and supply, box select and a minimap | **Built (first cut)** |
-| Admiral | Several armadas over a sector | One level further: sector plays (a pincer of two fleets on one system, a feint on a mine), battles you can fight or let your captains settle by doctrine | Later |
+| Admiral | Several armadas over a sector | One level further: campaign plays (a pincer of two fleets on one system, a feint on a mine), battles you can fight or let your captains settle by doctrine | Later |
 
 ## The fractal
 
@@ -175,29 +175,27 @@ The same five words at every level: **target, play, stance (doctrine), formation
   screen its charge. `captain` in `src/sim/ai.ts`.
 - A **fleet** (the Armada) takes the same plays from you: a pincer of destroyers swings two ships round the flanks
   (`runFleetPlay`). The Compact admiral runs the same code on its side.
-- An **armada of armadas** (Admiral) is the next level: the sector map's battles become plays too.
+- An **armada of armadas** (Admiral) is the next level: a campaign's systems become plays too.
 
-## Logistics (the RTS layer)
+## The chase (the campaign)
 
-The sector map is where the strategy lives: you can't be everywhere.
+The strategy is time: catch them before they get where they're going.
 
-- **Mines** (resource worlds) pay 3 supply a turn while you hold them. Seizing one is a picket fight.
-- **Compact bases** grow stronger and spread: every few turns a base starts building on a free world next door. A base
-  being built is a **strike**: an easier fight with no bastion, if you get there in time.
-- **Raids**: a base next to one of your mines may take it back while your fleet is away.
-- **Refit** at a world you hold: 1 supply a craft, 1 per 5% hull, half price at the yard.
-- **Lose** at six Compact bases or three defeats; **win** when no base is left.
-
-Next on this layer: the sector in real time (the fleet moves while the Compact moves, an RTS map and not turns),
-detachments (send the interdictor or a destroyer alone to hold a lane), and hyperspace lanes as the thing you fight
-over (block a lane and the Compact can't reinforce down it).
+- **A system is phases**: picket, the line, the anchorage. What you leave alive falls back to the next one; a picket
+  that gets away starts the jump bar early; a fast picket finds the line not set up.
+- **Two clocks** run through them: patch (shields, then hull and engines, the drive last) and reinforce.
+- **Three endings**: caught cuts a system out of the chain, crippled carries the damage on, escaped adds to their rally.
+- **The race** between systems: your refit is fast then slow, and slower the deeper you are; their rally has no
+  ceiling. The screen marks where waiting stops paying.
+- **Hands count**: a plain commander loses a late anchorage that stern strikes on the drive still win
+  (`test/chase.test.ts`).
 
 ## Modes
 
 | Mode | Shape | Notes |
 | --- | --- | --- |
-| Solo campaign | The sector, then more | Built: one sector |
-| Co-op campaign | Each player a destroyer under one dreadnought (the host), or each on their own front of the sector | The Armada is already this battle: each destroyer a seat. A bonus mission mid-campaign, an end battle at the end |
+| Solo campaign | Chase to the Core, then more | Built: one chase |
+| Co-op campaign | Each player a destroyer under one dreadnought (the host), or each on their own front of the chase | The Armada is already this battle: each destroyer a seat. A bonus mission mid-campaign, an end battle at the end |
 | Co-op battle | Two to four players against the Compact | Quick battle with seats |
 | Versus | Directorate against Compact | The Compact gets its own playbook: hit and run, decoys, suicide rams, hiding in the planet's shadow |
 
