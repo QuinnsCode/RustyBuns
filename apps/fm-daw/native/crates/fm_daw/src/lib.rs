@@ -1271,7 +1271,7 @@ mod tests {
         let mut e = Engine::new(48000.0);
         let mut out = vec![0f32; 1024];
         e.note_on(0, 1, 60.0, 1.0);
-        e.render(&mut out, None, None, None, 512);
+        e.render(&mut out, None, None, None, None, 512);
         assert!(out.iter().all(|x| *x == 0.0));
         for t in 0..TRACKS {
             e.set_param(t, P_GAIN, 1e9);
@@ -1280,6 +1280,6 @@ mod tests {
             for k in 0..VOICES as u32 { e.note_on(t, k, 30.0 + k as f64, 1.0); }
         }
         e.set_master(1.0);
-        for _ in 0..200 { e.render(&mut out, None, None, None, 512); assert!(out.iter().all(|x| x.abs() as f64 <= CEILING + 1e-6)); }
+        for _ in 0..200 { e.render(&mut out, None, None, None, None, 512); assert!(out.iter().all(|x| x.abs() as f64 <= CEILING + 1e-6)); }
     }
 }
