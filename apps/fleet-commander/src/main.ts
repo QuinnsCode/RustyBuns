@@ -476,7 +476,8 @@ document.addEventListener("keydown", (e) => {
   const play = PLAYS.find((p) => p.key.toLowerCase() === key);
   if (play && key !== "x") { callPlay(play.id); return; }
   switch (key) {
-    case "escape": if (ui.pen) togglePen(); else if (performance.now() < leaveUntil) leave(); else { leaveUntil = performance.now() + 3000; flash("Esc again to leave."); } break;
+    // Taken here: leaving can change the screen, and the next listener would press that screen's Esc too.
+    case "escape": e.preventDefault(); if (ui.pen) togglePen(); else if (performance.now() < leaveUntil) leave(); else { leaveUntil = performance.now() + 3000; flash("Esc again to leave."); } break;
     case "j": buy("sensors"); break;
     case "[": buy("scout"); break;
     case "]": buy("interceptor"); break;
@@ -920,7 +921,7 @@ function buildMenu() {
 
 // The keys of the screens that aren't a battle (the Table has its own).
 document.addEventListener("keydown", (e) => {
-  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || (e.target instanceof Element && e.target.closest(".rb-pal, input"))) return;
+  if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.repeat || (e.target instanceof Element && e.target.closest(".rb-pal, input"))) return;
   const key = e.key.toUpperCase(), press = (el: Element | null | undefined) => { if (el instanceof HTMLElement) { e.preventDefault(); el.click(); } };
   if (ui.screen === "menu") { const m = MENU.find((m) => m[2] === key); press(m ? $(m[0]) : key === "?" ? $("help") : null); }
   else if (ui.screen === "levels") { const i = key.length === 1 ? LEVEL_KEYS.indexOf(key) : -1; press(key === "ESCAPE" ? $("levels-back") : $("level-rows").querySelectorAll("button")[i]); }
