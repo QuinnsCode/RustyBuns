@@ -1,0 +1,18 @@
+{
+  "id": "director-audience",
+  "about": "A long walk up to the Director, a low angle on the Director, a high angle on you.",
+  "seconds": 15,
+  "order": 8,
+  "cast": { "director": "audience.director", "commander": "audience.commander" },
+  "assets": { "set.flagbridge": "audience.floor", "cast.director": "audience.director", "cast.commander": "audience.commander" },
+  "takes": [
+    { "shot": "track", "seconds": 7, "subject": "commander", "offset": [ 0.7, 2.3, 4.6 ], "lag": 0.15, "look": 1.5, "lens": 44 },
+    { "shot": "still", "seconds": 4, "from": { "on": "director", "offset": [ 1.3, 0.35, 4.6 ] }, "at": { "on": "director", "offset": [ 0, 1.75, 0 ] }, "lens": 40 },
+    { "shot": "dolly", "seconds": 4, "from": { "on": "director", "offset": [ 1, 4.2, 0.4 ] }, "to": { "on": "director", "offset": [ 0.6, 3.8, 1.4 ] }, "look": { "on": "commander", "offset": [ 0, 0.9, 0 ] }, "lens": 36 }
+  ],
+  "events": [
+    { "at": 0, "cue": "walk.go" },
+    { "at": 8, "line": { "who": "Director", "text": "You let a fleet leave." }, "seconds": 2.8 },
+    { "at": 12, "line": { "who": "Director", "text": "Explain it to me as if I could be persuaded." }, "seconds": 2.8 }
+  ]
+}

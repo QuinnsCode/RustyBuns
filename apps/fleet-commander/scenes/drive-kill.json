@@ -1,0 +1,19 @@
+{
+  "id": "drive-kill",
+  "about": "A stern torpedo hit, a flash, and the jump bar cracks in slow motion.",
+  "seconds": 10,
+  "order": 5,
+  "cast": { "torpedo": "drive.torpedo", "stern": "drive.stern", "bar": "drive.bar" },
+  "assets": { "ship.enemy": "drive.ship", "prop.torpedo": "drive.torpedo", "prop.jumpbar": "drive.bar" },
+  "takes": [
+    { "shot": "track", "seconds": 2.2, "subject": "torpedo", "offset": [ 4, 2, -11 ], "lag": 0.08, "lens": 55, "speed": 0.7 },
+    { "shot": "dolly", "seconds": 3, "from": [ 34, 8, -66 ], "to": [ 24, 6, -56 ], "look": "stern", "lens": 44, "slow": 0.25 },
+    { "shot": "dolly", "seconds": 4.8, "into": { "blend": 0.5 }, "from": [ 30, 18, -52 ], "to": [ 22, 17, -44 ], "look": { "on": "bar", "offset": [ 0, -4.5, 2 ] }, "lens": 56, "slow": 0.4 }
+  ],
+  "events": [
+    { "at": 0.5, "cue": "torpedo.fire" },
+    { "at": 3.4, "cue": "drive.hit" },
+    { "at": 3.35, "look": "flash", "seconds": 0.5 },
+    { "at": 5.2, "line": { "who": "Sensors", "text": "Her drive is gone. She is staying." }, "seconds": 3.5 }
+  ]
+}

@@ -38,6 +38,7 @@
     "new-game": "bun scripts/new-game.ts",
     "preview": "bun scripts/preview.ts",
     "shots": "bun scripts/shots.ts",
+    "scene": "bun scripts/scene.ts",
     "card-shots": "bun scripts/card-shots.ts",
     "outline": "bun scripts/outline.ts",
     "brief": "bun scripts/brief.ts",

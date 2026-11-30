@@ -1,0 +1,72 @@
+// Where things are in Fleet Commander's story scenes (scenes/*.json), with no DOM and no three.js, so `bun run scene
+// check` and the tests ask the same questions the page does. Metres, y up. Each set sits near the origin: a scene
+// only builds the assets it lists. A moving anchor starts from a cue, so the scene file owns the timing.
+//
+// A new anchor or cue is a line here; a new asset id is a line in assets.json.
+import type { Place, SceneStage } from "@rustybuns/util/lab/shotlist";
+import { smoothstep } from "@rustybuns/util";
+import ASSETS from "./assets.json";
+
+const at = (x: number, y: number, z: number) => ({ x, y, z });
+/** From `a` to `b` over `seconds` of the world, once `cue` fires. */
+const move = (cue: string, seconds: number, a: [number, number, number], b: [number, number, number], ease = smoothstep): Place => (_t, since) => {
+  const k = ease(since(cue) / seconds);
+  return at(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k);
+};
+
+/** Seconds of the world the torpedo flies before it reaches the stern. */
+export const TORPEDO_FLIGHT = 2;
+
+export const ANCHORS: { [name: string]: Place } = {
+  // The bridge: the door at +z, the holo table and the Commander behind it at -z.
+  "bridge.floor": at(0, 0, 0),
+  "bridge.door": at(0, 1.7, 11),
+  "bridge.table": at(0, 0, -6),
+  "bridge.commander": at(0, 0, -7.4),
+  "bridge.hands": (_t, since) => {
+    const s = since("hands.move");
+    return at(0.35 * Math.sin(s * 1.9), 1.12, -6.6 + 0.12 * Math.sin(s * 3.1));
+  },
+  // The hail: the ring on the deck, the captain standing in it.
+  "hail.ring": at(0, 0, -2.6),
+  "hail.captain": at(0, 0.1, -2.6),
+
+  // The launch: our hangar's mouth at z 0 facing +z, their carrier off to one side facing back.
+  "hangar.floor": at(0, 0, -20),
+  "hangar.mouth": at(0, 5, 0),
+  "hangar.door-l": move("hangar.open", 2, [-6, 0, 0], [-18, 0, 0]),
+  "hangar.door-r": move("hangar.open", 2, [6, 0, 0], [18, 0, 0]),
+  "launch.wing": move("launch.go", 5, [0, 3.5, -18], [6, 8, 55]),
+  "launch.carrier": at(80, 4, 172),
+  "launch.theirs": move("carrier.launch", 5, [80, 4, 140], [52, 8, 82]),
+  "launch.middle": at(36, 4, 76),
+
+  // The drive kill: their ship at the origin, nose +z.
+  "drive.ship": at(0, 0, 0),
+  "drive.stern": at(0, 0, -31),
+  "drive.bar": at(0, 13, -14),
+  "drive.torpedo": move("torpedo.fire", TORPEDO_FLIGHT, [34, 9, -130], [0, 0, -31], (u) => Math.min(1, Math.max(0, u))),
+
+  // The cornered cat: their carrier's bay faces -z, toward us; the engines burn at +z.
+  "cat.carrier": at(0, 0, 0),
+  "cat.engine": at(0, 0, 33),
+  "cat.swarm": move("swarm.launch", 6, [0, 0, -26], [-8, 6, -150]),
+  "cat.ours": at(14, -4, -200),
+
+  // The jump out.
+  "jump.fleet": move("jump.go", 0.9, [0, 0, 0], [0, 0, -900]),
+  "jump.where": at(0, 0, -30),
+
+  // The Director's audience on the flag bridge: the dais at the far end.
+  "audience.floor": at(0, 0, -6),
+  "audience.director": at(0, 1, -22),
+  "audience.commander": move("walk.go", 7, [0, 0, 14], [0, 0, -14]),
+};
+
+export const CUES = ["hands.move", "hail.open", "hangar.open", "launch.go", "carrier.launch", "ghost.replay", "torpedo.fire", "drive.hit", "engine.die", "swarm.launch", "jump.go", "walk.go"] as const;
+
+export const STORY: SceneStage = {
+  resolve: (name) => (Object.hasOwn(ANCHORS, name) ? ANCHORS[name] : undefined),
+  assets: Object.keys(ASSETS),
+  cues: CUES,
+};

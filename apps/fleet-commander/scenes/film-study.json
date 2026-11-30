@@ -1,0 +1,16 @@
+{
+  "id": "film-study",
+  "about": "The Commander alone, replaying the enemy captain’s past battles as ghost lines.",
+  "seconds": 12,
+  "order": 4,
+  "cast": { "table": "bridge.table" },
+  "assets": { "set.bridge": "bridge.floor", "prop.holotable": "bridge.table", "cast.commander": "bridge.commander", "prop.ghostlines": "bridge.table" },
+  "takes": [
+    { "shot": "orbit", "seconds": 12, "focus": "table", "radius": 4.4, "height": 2.7, "turns": 0.38, "start": -1.2, "look": 1.35, "lens": 44 }
+  ],
+  "events": [
+    { "at": 0.6, "cue": "ghost.replay" },
+    { "at": 2, "line": { "text": "Three battles. The same hook to port every time." }, "seconds": 4 },
+    { "at": 7.5, "line": { "text": "Not the same captain twice. The same habit." }, "seconds": 3.5 }
+  ]
+}

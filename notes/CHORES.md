@@ -26,6 +26,7 @@ Dexter counts code-mode programs and tool calls per reply: a session at 0 progra
   working tree) and pastes the `Before / after` markdown it prints into its body. The pictures go to the `shots` branch
   of the private manual-run repo, so only people who can read it see them (owner's pick, #5951): shoot no secrets. A new game gets a handle on
   `window` with a `state()` and a row in `HANDLES` (`scripts/probe.ts`), so the next agent asks instead of screenshots.
+- `bun run scene list|check|play|contact|schema`: a game's cutscenes as JSON shot lists (`apps/<app>/scenes/`, `@rustybuns/util/lab/shotlist`): what is wrong with a file by path, one second as a PNG, or a contact sheet.
 - `bun run blender add <script.py> [args] --out <dir>`: a Blender job queued for Bob, who runs them one at a time in order
   (`bun run blender` lists them, `bun run blender wait <id>` brings the output back). Blender never runs on this Mac:
   `runBlender` and the guard turn it away, and a build script's first line `await queued()` (`scripts/blender-queue.ts`) sends the whole script through the queue;

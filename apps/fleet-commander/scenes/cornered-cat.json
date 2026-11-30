@@ -1,0 +1,19 @@
+{
+  "id": "cornered-cat",
+  "about": "An engine dies, a beat of silence, then their hangar empties in a swarm.",
+  "seconds": 13,
+  "order": 6,
+  "cast": { "carrier": "cat.carrier", "engine": "cat.engine", "swarm": "cat.swarm" },
+  "assets": { "ship.carrier": "cat.carrier", "prop.engine-glow": "cat.engine", "wing.compact": "cat.swarm", "ship.ours": "cat.ours" },
+  "takes": [
+    { "shot": "dolly", "seconds": 3, "from": [ 34, 11, 80 ], "to": [ 26, 8, 68 ], "look": "engine", "lens": 46 },
+    { "shot": "dolly", "seconds": 2, "from": [ 62, 20, -64 ], "to": [ 60, 19, -61 ], "look": "carrier", "lens": 46 },
+    { "shot": "track", "seconds": 4, "into": { "whip": 0.45 }, "subject": "swarm", "offset": [ 30, 11, 6 ], "lag": 0.35, "lens": 56, "speed": 0.8 },
+    { "shot": "dolly", "seconds": 4, "into": { "whip": 0.35 }, "from": [ 110, 45, -190 ], "to": [ 96, 38, -215 ], "look": "swarm", "lens": 50 }
+  ],
+  "events": [
+    { "at": 1.5, "cue": "engine.die" },
+    { "at": 4.9, "cue": "swarm.launch" },
+    { "at": 5.4, "line": { "who": "Sensors", "text": "Cornered. Everything she has is coming out." }, "seconds": 3.5 }
+  ]
+}
