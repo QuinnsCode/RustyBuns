@@ -8,7 +8,7 @@ import { field } from "@rustybuns/util/guard";
 import { mountPalette } from "@rustybuns/util/palette";
 import { esc } from "@rustybuns/util";
 import { accountChip, finishSignIn } from "./eqosys.ts";
-import { CRAFT_NAME, POWER_NAME, SHIP_NAME, type Role } from "./names.ts";
+import { CRAFT_NAME, POWER_NAME, RIVAL_CAPTAIN, SHIP_NAME, type Role } from "./names.ts";
 import { COMMS_LAG, DT, FOCUS, HULL, alive, flagship, ship, step, usePower, wing, boardable, zoneCentre, zoneGlow, type Formation, type Power, type Ship, type Stance, type Wing, type WingOrder, type World } from "./sim/world.ts";
 import { PLAYS, landsAt, playById, send, wingsOf, type PlayId } from "./sim/plays.ts";
 import { autoCommander, brains } from "./sim/ai.ts";
@@ -21,6 +21,7 @@ import { mountStory } from "./story/mount.ts";
 import { coreBars, drawTakedown } from "./view/takedown.ts";
 import { control, dress, icon, mountTips, put, retip, tip } from "./view/hud.ts";
 import { brainsFor, drawOver, mountChase, type Chasing } from "./chase/page.ts";
+import { phaseOf } from "./chase/phases.ts";
 import { HAND_KEYS, MAX_ARMS, Card, armsFrom, callCard, fresh, handCards, routesOn, thinRoute, trimToTarget, type Arm } from "./sim/playbook.ts";
 import { ARM_COLOR, keepCard, loadBook, showTable, sketchList, tableState, testCard, thumb } from "./view/table.ts";
 
@@ -97,6 +98,30 @@ function startBattle(w: World, kind: typeof ui.kind) {
   buildPlays();
   buildHand(w);
   flash(w.field ? (touchMode ? "The board is dark. Tap the scouts, then the black." : "The board is dark. Send the scouts (3).") : w.mode === "armada" ? "Your captains wait for orders." : `Over ${w.planet.name}. Call a play.`);
+  cores = new Map(w.ships.map((s) => [s.id, coreMarks(s)]));
+  // Before an anchorage, its captain hails you; a battle with a carrier in it opens on her launch.
+  if (phaseOf(w)?.id === "anchorage") story.beat("hail", { "Compact captain": RIVAL_CAPTAIN[chase.state()?.system ?? 0] });
+  if (w.ships.some((s) => s.side === "rim" && s.kind === "carrier")) story.beat("launch-reveal");
+}
+
+// ---------------------------------------------------------------- the story's beats in a battle
+
+/** What a Compact capital ship had last tick: its drive, its engines, and whether it had jumped. */
+const coreMarks = (s: Ship) => ({ drive: !s.core || s.core.drive > 0, engine: !s.core || s.core.engine > 0, jumped: !!s.core?.jumped });
+let cores = new Map<number, ReturnType<typeof coreMarks>>();
+/** After a tick: the first drive kill, a carrier's engines dying and a capital ship jumping clear each have a scene
+ *  (src/story/mount.ts plays each once a run). True if one started, so the battle stops ticking under it. */
+function battleBeats(w: World): boolean {
+  let started = false;
+  for (const s of w.ships) {
+    if (s.side !== "rim" || !s.core) continue;
+    const was = cores.get(s.id) ?? { drive: true, engine: true, jumped: false }, now = coreMarks(s);
+    cores.set(s.id, now);
+    if (was.drive && !now.drive) started = story.beat("drive-kill") || started;
+    if (was.engine && !now.engine && s.kind === "carrier") started = story.beat("cornered-cat") || started;
+    if (!was.jumped && now.jumped) started = story.beat("jump-out") || started;
+  }
+  return started;
 }
 
 function startTheater(seed = ui.seed) { ui.seed = seed; startBattle(theater(seed), "theater"); }
@@ -182,6 +207,7 @@ function nextBattle(): { label: string; run: () => void } {
 function openTable(from: "menu" | "report") {
   const next = from === "report" ? nextBattle() : null;
   show("table");
+  story.beat("film-study");
   showTable($("table"), { next, back: () => show(from) });
 }
 
@@ -733,9 +759,10 @@ function frame(now: number) {
   last = now;
   const w = ui.w;
   if (w && ui.screen === "battle") {
-    if (!ui.paused) {
+    // The battle waits while a story scene plays: no time builds up behind it, so no tick is lost or rushed.
+    if (!ui.paused && !story.busy) {
       ui.acc += real * ui.speed;
-      while (ui.acc >= DT && !w.outcome) { step(w, brainsOf(w)); ui.acc -= DT; }
+      while (ui.acc >= DT && !w.outcome) { step(w, brainsOf(w)); ui.acc -= DT; if (battleBeats(w)) break; }
     }
     // The theater: the mouse at a screen edge pans, and the fog and the minimap redraw a few times a second.
     if (w.field && mouse.over && !touchMode && !drag.on) {
@@ -823,6 +850,7 @@ const harness = {
         } : null,
       } : null,
       chase: chase.state(),
+      story: story.state(),
     };
   },
   quick: (seed = 1) => { startQuick(seed); return harness.state(); },
@@ -873,8 +901,10 @@ const harness = {
   power: (p: Power) => power(p),
   /** Draw a play through sim points [x, z][] for the picked wings (what a right-drag does); `join` adds an arm. */
   draw: (pts: [number, number][], join = false) => { drawnPlay(pts.map(([x, z]) => ({ x, z })), join); return ui.banner.text; },
-  /** Run the battle `seconds` ahead at once (paused or not). */
-  run: (seconds: number) => { const w = ui.w; if (!w) return null; for (let i = 0; i < seconds / DT && !w.outcome; i++) step(w, brainsOf(w)); drawHud(w); chase.hud(w); return harness.state().battle; },
+  /** Run the battle `seconds` ahead at once (paused or not); it stops where a story scene starts. */
+  run: (seconds: number) => { const w = ui.w; if (!w) return null; for (let i = 0; i < seconds / DT && !w.outcome && !story.busy; i++) { step(w, brainsOf(w)); battleBeats(w); } drawHud(w); chase.hud(w); return harness.state().battle; },
+  /** The story scenes: on or off (`on` sets it), which have played this run, and the one playing. */
+  scenes: (on?: boolean) => { if (on !== undefined) story.on = on; return story.state(); },
   look: (l: Look) => bridge.setLook(l),
   pause: (on = true) => { ui.paused = on; },
   /** Point the camera at a sim point, `dist` out. */
@@ -896,7 +926,8 @@ addCommands([
   { name: `${PREFIX}_keep_sketch`, title: "Keep the last sketch as a card", group: "Playbook", description: "Save the last route drawn onto a ship in this battle as a play card.", execute: () => { const s = ui.sketches[ui.sketches.length - 1]; if (!s) return "nothing sketched"; const made = fresh(loadBook()); keepCard({ ...made, arms: s.arms }); return made.name; } },
 ]);
 mountPalette();
-mountStory(); // ?scene=<name>&t=<s> and window.__scenes (src/story/)
+// ?scene=<name>&t=<s>, window.__scenes, and each scene at its beat (src/story/). The battle's banner comes back after one.
+const story = mountStory(() => { if (ui.screen === "battle" && ui.banner.text) flash(ui.banner.text); });
 
 /** The menu's buttons: each its symbol and key; the line that says what it is goes in the tooltip. */
 const MENU: [id: string, glyph: IconNode, key: string][] = [
@@ -941,6 +972,10 @@ async function boot() {
     fight: (w, line) => { startBattle(w, "campaign"); flash(line); },
     menu: () => show("menu"),
     show: () => show("sector"),
+    // A new chase is a new run: every scene may play once more, the bridge first.
+    opened: () => { story.newRun(); story.beat("bridge-establish"); },
+    // The Director calls you in between the second system and the third.
+    jumped: (from, to) => { if (from < 2 && to >= 2) story.beat("director-audience"); },
   });
   $("play").addEventListener("click", () => startQuick(Date.now() >>> 0));
   $("armada").addEventListener("click", () => startArmada(Date.now() >>> 0));

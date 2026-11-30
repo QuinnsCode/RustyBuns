@@ -21,6 +21,10 @@ export const SHIP_NAME: Record<ShipKind, string> = {
   minelayer: "Sower minelayer",
 };
 
+/** The Compact captain holding each system of the chase (CHAIN, src/chase/campaign.ts), who hails you before its
+ *  anchorage. Invented names, one a system. */
+export const RIVAL_CAPTAIN = ["Captain Isra Venn", "Captain Tobiah Marsh", "Captain Odile Carro", "Captain Rook Haldane", "Commodore Sabine Achterberg"] as const;
+
 /** A wing's craft by side: what the navy flies, and what the Compact flies in the same job. */
 export const CRAFT_NAME: Record<Side, Record<Role, string>> = {
   navy: { interceptor: "Dart", bomber: "Maul", escort: "Warden", scout: "Kite" },
