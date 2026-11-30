@@ -10,8 +10,9 @@ import { memoryKv } from "../src/galaxy.ts";
 import { Home, UNCHECKED } from "../src/home.ts";
 import { Page, starter } from "../src/page.ts";
 import { linksFor, Relay } from "../src/relay.ts";
+import { agentStream } from "../src/stream.ts";
 import { Saved } from "../src/saved.ts";
-import { ACTIVE_MS, Built, Bye, Hello } from "../src/tools.ts";
+import { ACTIVE_MS, Built, Bye, Hello, STALE_MS } from "../src/tools.ts";
 
 const links = linksFor("http://localhost:4799", "testroom0001");
 
@@ -73,34 +74,55 @@ describe("an agent that started before the page", () => {
 });
 
 describe("an agent's MCP stream", () => {
-  test("says the agent is here while open, and that it has gone the moment it closes", async () => {
-    const frames: unknown[] = [];
-    const kv = memoryKv(), home = new Home(kv, new Saved(kv), "testroom0001", null);
-    const relay = new Relay(() => (f) => { frames.push(parseJson(f)); }, 100, home, 5);
-    const get = () => { const quit = new AbortController(); return { quit, res: relay.http(new Request(`${links.api}/mcp`, { signal: quit.signal }), "/mcp", links) }; };
-    const init = await relay.mcp({ jsonrpc: "2.0", id: 1, method: "initialize", params: { clientInfo: { name: "claude-code" } } }, links);
-    expect(init.headers.get("Mcp-Session-Id")).toBeTruthy();
+  /** A room whose object can be put to sleep: a new Relay on the same storage, as the Durable Object wakes. */
+  function held() {
+    const frames: unknown[] = [], kv = memoryKv();
+    let now = Date.now();
+    const wake = () => new Relay(() => (f) => { frames.push(parseJson(f)); }, 100, new Home(kv, new Saved(kv), "testroom0001", null, () => now));
+    let relay = wake();
+    const get = async () => {
+      const quit = new AbortController();
+      const res = await agentStream(new Request(`${links.api}/mcp`, { signal: quit.signal }),
+        (id, open) => (open ? relay.hold(id) : relay.release(id)), () => {}, { ping: 5, check: 20 });
+      return { quit, res };
+    };
+    const opening = async () => { const got: unknown[] = []; await relay.greet((f) => got.push(parseJson(f))); return got.map((f) => check(Hello, f)); };
+    return { frames, get, opening, relay: () => relay, sleep: () => { relay = wake(); }, wait: (ms: number) => { now += ms; } };
+  }
+  const byes = (frames: unknown[]) => frames.filter((f) => check(Bye, f)).length;
 
-    const first = get(), second = get();
-    const res = await first.res;
-    expect(res.headers.get("content-type")).toBe("text/event-stream");
-    expect(new TextDecoder().decode((await res.body!.getReader().read()).value)).toBe(": ping\n\n");
-    await second.res;
-    expect(check(Hello, frames.at(-1))).toMatchObject({ agent: "Claude Code", live: true });
-    // A room holds two.
-    expect((await get().res).status).toBe(405);
+  test("says the agent is here while open, through the room sleeping, and that it has gone when it closes", async () => {
+    const r = held();
+    const init = await r.relay().mcp({ jsonrpc: "2.0", id: 1, method: "initialize", params: { clientInfo: { name: "claude-code" } } }, links);
+    expect(init.headers.get("Mcp-Session-Id")).toBeTruthy();
+    const first = await r.get(), second = await r.get();
+    expect(first.res.headers.get("content-type")).toBe("text/event-stream");
+    expect(new TextDecoder().decode((await first.res.body!.getReader().read()).value)).toBe(": ping\n\n");
+
+    r.sleep();
+    expect((await r.opening())[0]).toMatchObject({ agent: "Claude Code", live: true });
+    // It checks in by itself.
+    const sent = r.frames.length;
+    await Bun.sleep(50);
+    expect(r.frames.length).toBeGreaterThan(sent);
 
     // One of two closing says nothing; the last one says bye, and a page opening later isn't told it is here.
-    const sent = frames.length;
     first.quit.abort();
     await Bun.sleep(10);
-    expect(frames.length).toBe(sent);
+    expect(byes(r.frames)).toBe(0);
     second.quit.abort();
     await Bun.sleep(10);
-    expect(check(Bye, frames.at(-1))).toBeDefined();
-    const opening: unknown[] = [];
-    await relay.greet((f) => opening.push(parseJson(f)));
-    expect(opening).toEqual([]);
+    expect(byes(r.frames)).toBe(1);
+    expect(await r.opening()).toEqual([]);
+  });
+
+  test("that never said it closed stops counting after a while", async () => {
+    const r = held();
+    await r.relay().hold("lost");
+    r.wait(STALE_MS - 1000);
+    expect((await r.opening())[0]).toMatchObject({ live: true });
+    r.wait(2000);
+    expect((await r.opening())[0]).toMatchObject({ live: false });
   });
 });
 

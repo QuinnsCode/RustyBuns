@@ -30,11 +30,6 @@ const INSTRUCTIONS = `The person watches the world you code live. Tell them you'
 const plain = (text: string, status = 200) => new Response(`${text}\n`, { status, headers: { "content-type": "text/plain; charset=utf-8" } });
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const WAIT_MS = 20_000;
-/** How often an open stream is written to. workerd only notices a client is gone on the second write after it left, so
- *  this is what makes "bye" take seconds (5 s: at most about 10). */
-const PING_MS = 5_000;
-/** The most MCP streams a room holds at once. An agent over this is still heard by its calls. */
-export const STREAMS_MAX = 2;
 /** Calls that say the whole of what they want: sent twice they leave the same world. */
 const WHOLE = new Set(["world_build", "page_write_file"]);
 /** The newest page socket's send; `drop` closes it, for one that stopped answering. */
@@ -43,53 +38,35 @@ export type Send = ((frame: string) => void) & { drop?: () => void };
 export class Relay {
   private next = 1;
   private waiting = new Map<number, (r: FromPage) => void>();
-  /** The open MCP streams, each as the way to let it go. */
-  private streams = new Set<() => void>();
   /** `page`: the newest open page socket's send, or null when no page is open. `home`: what the room does by itself. */
-  constructor(private page: () => Send | null, private waitMs = WAIT_MS, private home: Home | null = null, private pingMs = PING_MS) {}
+  constructor(private page: () => Send | null, private waitMs = WAIT_MS, private home: Home | null = null) {}
 
   /** An agent was heard over MCP or HTTP: remember it, and tell an open page (a call tells it by itself). */
   private async noticed(agent?: Hello["agent"], tell = true) {
     const heard = await this.home?.hear(agent);
-    if (tell) this.page()?.(JSON.stringify(this.hello(heard?.agent ?? agent ?? "Your agent", 0)));
+    if (tell) this.page()?.(JSON.stringify(await this.hello(heard?.agent ?? agent ?? "Your agent", 0)));
   }
-  private hello(agent: Hello["agent"], ago: number): Hello { return { t: "hello", agent, ago, live: this.streams.size > 0 }; }
+  private async hello(agent: Hello["agent"], ago: number): Promise<Hello> {
+    return { t: "hello", agent, ago, live: (await this.home?.holding()) ?? false };
+  }
 
-  /** `GET /mcp`: the stream an MCP client holds for as long as it runs, so its closing says the agent has gone. */
-  private async listen(req: Request): Promise<Response> {
-    // 405 is the spec's "no stream here": a client takes it quietly.
-    if (this.streams.size >= STREAMS_MAX) return new Response(null, { status: 405, headers: { Allow: "POST" } });
-    let timer: ReturnType<typeof setInterval> | undefined;
-    const close = () => {
-      if (!this.streams.delete(close)) return;
-      clearInterval(timer);
-      if (!this.streams.size) void this.left();
-    };
-    this.streams.add(close);
+  /** An agent's stream opened or checked in (stream.ts). */
+  async hold(id: string) {
+    await this.home?.hold(id);
     await this.noticed();
-    const bytes = new TextEncoder().encode(": ping\n\n");
-    const body = new ReadableStream<Uint8Array>({
-      start: (c) => {
-        c.enqueue(bytes);
-        timer = setInterval(() => { try { c.enqueue(bytes); } catch { close(); } }, this.pingMs);
-      },
-      cancel: close,
-    });
-    req.signal.addEventListener("abort", close, { once: true });
-    if (req.signal.aborted) close();
-    return new Response(body, { headers: { "content-type": "text/event-stream", "cache-control": "no-store" } });
   }
-
-  private async left() {
+  /** It closed: with none left, the agent has gone. */
+  async release(id: string) {
+    if (!(await this.home?.release(id))) return;
     await this.home?.gone();
-    if (!this.streams.size) this.page()?.(JSON.stringify({ t: "bye" } satisfies Bye));
+    this.page()?.(JSON.stringify({ t: "bye" } satisfies Bye));
   }
 
   /** A page socket just opened: tell it of the agent heard before it came, and of a world built without it. */
   async greet(send: (frame: string) => void) {
     const heard = await this.home?.heard();
     const ago = heard ? Math.max(0, Date.now() - heard.at) : REMEMBER_MS;
-    if (heard && (this.streams.size || ago < REMEMBER_MS)) send(JSON.stringify(this.hello(heard.agent, ago)));
+    if (heard && ago < REMEMBER_MS) send(JSON.stringify(await this.hello(heard.agent, ago)));
     const built = await this.home?.waiting();
     if (built) send(JSON.stringify({ t: "built", page: built } satisfies Built));
   }
@@ -166,7 +143,7 @@ export class Relay {
       return a.ok ? json({ ok: true, ...(typeof a.result === "object" && a.result !== null ? a.result : { result: a.result }) }) : json({ ok: false, error: a.error }, a.status);
     }
     if (rest === "/mcp" && req.method === "POST") return this.mcp(parseJson(await req.text()), links, new URL(req.url).searchParams.has("all"));
-    if (rest === "/mcp" && req.method === "GET") return this.listen(req);
+    // GET, the agent's stream, never gets this far: stream.ts holds it.
     if (rest === "/mcp") return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
     return json({ error: `nothing at ${rest}: try GET ${links.api}/tools` }, 404);
   }

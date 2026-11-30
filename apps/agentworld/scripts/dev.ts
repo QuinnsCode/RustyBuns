@@ -25,6 +25,7 @@ import { filesHttp, memoryBucket } from "../src/files.ts";
 import { Home } from "../src/home.ts";
 import { KEEP_AFTER_MS, Saved } from "../src/saved.ts";
 import { pictureBucket, pictureHttp, type Pictures, shareHttp, viewHttp, withCard } from "../src/share.ts";
+import { agentStream } from "../src/stream.ts";
 import { ROOM } from "../src/tools.ts";
 import { EQOSYS, whoSent } from "../src/who.ts";
 
@@ -117,7 +118,11 @@ const { server, moved } = onPortOrFree(port, (p) => Bun.serve<Tag>({
     if (rest === "/socket" && !fromPage(req)) return json({ error: "only this site's page may hold the room" }, 403);
     if (rest === "/socket") return srv.upgrade(req, { data: { room: room! } }) ? undefined : json({ error: "this is the page's socket" }, 426);
     // An agent's open stream is quiet between pings: Bun's idle timeout would cut it.
-    if (rest === "/mcp" && req.method === "GET") srv.timeout(req, 0);
+    if (rest === "/mcp" && req.method === "GET") {
+      srv.timeout(req, 0);
+      const { relay } = roomFor(room!);
+      return agentStream(req, (id, open) => (open ? relay.hold(id) : relay.release(id)));
+    }
     return roomHttp(req, room!, rest);
   },
   websocket: {

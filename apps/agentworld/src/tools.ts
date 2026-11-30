@@ -146,6 +146,10 @@ export type Bye = Of<typeof Bye>;
 /** With no stream held: an agent is "active" this long after it was last heard from, then "last seen" until GONE_MS. */
 export const ACTIVE_MS = 2 * 60_000;
 export const GONE_MS = 15 * 60_000;
+/** A held stream checks in with its room this often (stream.ts), and counts as held this long after the last one: a
+ *  Worker that dies without saying so is forgotten. */
+export const CHECK_MS = 10 * 60_000;
+export const STALE_MS = 25 * 60_000;
 /** A page that opens is still told of an agent heard this recently, to name it. */
 export const REMEMBER_MS = 24 * 3600_000;
 /** The relay to a page that just opened: the world was built while no page was open, and this is it. */

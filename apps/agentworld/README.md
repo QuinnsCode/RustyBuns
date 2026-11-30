@@ -49,10 +49,10 @@ quit). The small "agent and AgentWorld" card takes the same colour. Press the pi
 line reconnects any time. The room remembers the last agent heard, so a page that opens later hears of it.
 
 By their SDKs' source (not yet run live), Claude Code and opencode open that stream after `initialize`, and Codex opens
-it when the server gave it a session id, which this one does. A room holds 2 streams at most; one more gets a 405 and is
-known by its calls. An open stream keeps the room's Durable Object awake: 128 MB at $12.50 per million GB-s is about
-$0.0058 an hour for each room with an agent connected (about $4.20 a month if left open all the time), after the plan's
-included 400,000 GB-s a month.
+it when the server gave it a session id, which this one does. The Worker holds the stream, not the room's Durable
+Object (`src/stream.ts`), so the room can sleep: it is told when the stream opens, every 10 minutes after, and when it
+closes. A Worker is billed for CPU, not for how long a stream is open. If a Worker dies without saying so, the agent
+shows as connected for up to 25 more minutes. A room keeps count of 2 streams; a third takes the oldest's place.
 
 1. **Paste this into your agent's chat**, in the middle: the prompt, one big Copy, for Claude Code, Codex or any agent
    that can run commands; one already open is fine, and nothing is installed. The prompt asks the agent to say it is
