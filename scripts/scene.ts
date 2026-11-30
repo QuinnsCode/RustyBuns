@@ -25,6 +25,7 @@ import { help } from "./help.ts";
 
 const ROOT = resolve(import.meta.dir, "..");
 const SIZE = { w: 1280, h: 720 };
+const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export interface Args { verb: string; rest: string[]; t?: number; out?: string; url?: string; frames: number }
 export function parse(argv: string[]): Args {
@@ -60,7 +61,7 @@ async function stageOf(app: string): Promise<SceneStage> {
 }
 
 async function read(file: string): Promise<unknown> {
-  try { return await Bun.file(file).json(); } catch (e) { throw new Error(`${relative(ROOT, file)}: ${(e as Error).message}`); }
+  try { return await Bun.file(file).json(); } catch (e) { throw new Error(`${relative(ROOT, file)}: ${said(e)}`); }
 }
 
 /** One line for each thing wrong with `file`, a name that isn't its id among them. */
@@ -159,5 +160,5 @@ async function main(a: Args): Promise<number> {
 if (import.meta.main) {
   help(import.meta.path);
   try { process.exit(await main(parse(process.argv.slice(2)))); }
-  catch (e) { console.error((e as Error).message); process.exit(1); }
+  catch (e) { console.error(said(e)); process.exit(1); }
 }
