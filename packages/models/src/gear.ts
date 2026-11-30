@@ -625,17 +625,18 @@ function holeStrap(s: number, x: number, y: number, z: number, w: number, h: num
 }
 
 /** A ball-lock pin seated in a side face at `x`: its collar and button head, the ring pull hanging `hang` (1 up, -1
- * down) from it, and a wire lanyard sagging from the ring to an eye screwed to the face at `eye` (y, z). */
-function quickPin(s: number, x: number, y: number, z: number, hang: 1 | -1, eye: [number, number]): Piece[] {
-  const at = (k: number): THREE.Vector3Tuple => [x + s * k, y, z], R0 = 0.0105;
+ * down) from it, and a wire lanyard sagging from the ring to an eye screwed to the face at `eye` (y, z). `proud` scales
+ * how far it all stands off the face, for a box whose published width ends close to that face. */
+function quickPin(s: number, x: number, y: number, z: number, hang: 1 | -1, eye: [number, number], proud = 1): Piece[] {
+  const at = (k: number): THREE.Vector3Tuple => [x + s * k * proud, y, z], R0 = 0.0105;
   const ring = new THREE.TorusGeometry(R0, 0.0017, 4, 10).toNonIndexed().rotateY(Math.PI / 2);
-  ring.translate(x + s * 0.0105, y + hang * (R0 + 0.004), z);
-  const from = new THREE.Vector3(x + s * 0.0105, y + hang * (2 * R0 + 0.004), z), to = new THREE.Vector3(x + s * 0.003, eye[0], eye[1]);
+  ring.translate(x + s * 0.0105 * proud, y + hang * (R0 + 0.004), z);
+  const from = new THREE.Vector3(x + s * 0.0105 * proud, y + hang * (2 * R0 + 0.004), z), to = new THREE.Vector3(x + s * 0.003, eye[0], eye[1]);
   // the wire's belly hangs below both ends and stands off the face
-  const belly = new THREE.Vector3(x + s * 0.022, Math.max(0.004, Math.min(from.y, to.y) - 0.03), (from.z + to.z) / 2 - 0.012);
+  const belly = new THREE.Vector3(x + s * 0.022 * proud, Math.max(0.004, Math.min(from.y, to.y) - 0.03), (from.z + to.z) / 2 - 0.012);
   const wire = new THREE.QuadraticBezierCurve3(from, belly, to).getPoints(5);
   return [
-    disc("chrome", 0.0085, 0.003, "x", at(0.0015), 8), disc("knob", 0.0095, 0.008, "x", at(0.007), 10), disc("chrome", 0.0042, 0.005, "x", at(0.0135), 6),
+    disc("chrome", 0.0075, 0.003 * proud, "x", at(0.0015), 8), disc("knob", 0.008, 0.008 * proud, "x", at(0.007), 10), disc("chrome", 0.0042, 0.005 * proud, "x", at(0.0135), 6),
     { geo: ring, slot: "metal" },
     ...wire.slice(1).map((p, i) => rod("metal", wire[i]!.toArray(), p.toArray(), 0.0009, 3)),
     ...capScrew(s, x, eye[0], eye[1], 0.0045),
@@ -3353,10 +3354,10 @@ function la108Pieces(): Record<string, Build> {
     const x = s * (cw / 2 + 0.0075), out = s * (cw / 2 + 0.015), side = s * (cw / 2);
     rig.pieces.push(box("panel", [0.015, h - 0.004, 0.03], [x, yc, pz], { bevel: 0.003 }));
     rig.pieces.push(...holeStrap(s, out, (top + bottom) / 2, pz, 0.024, top - bottom - 0.07, 7, 0.0042));
-    rig.pieces.push(...quickPin(s, out, top, pz, -1, [top - 0.07, pz - 0.008]), ...quickPin(s, out, bottom, pz, 1, [bottom + 0.075, pz + 0.007]));
+    rig.pieces.push(...quickPin(s, out, top, pz, -1, [top - 0.07, pz - 0.008], 0.6), ...quickPin(s, out, bottom, pz, 1, [bottom + 0.075, pz + 0.007], 0.6));
     rig.pieces.push(box("panel", [0.015, 0.05, 0.045], [x, rb + 0.01, rz], { bevel: 0.003 }));
     rig.pieces.push(...holeStrap(s, side, rb + 0.1, rz, 0.032, 0.135, 5, 0.0048));
-    rig.pieces.push(...quickPin(s, out, rb, rz, 1, [rb + 0.062, rz - 0.012]));
+    rig.pieces.push(...quickPin(s, out, rb, rz, 1, [rb + 0.062, rz - 0.012], 0.6));
     for (const [y, z] of [[yc - 0.085, mm(-45)], [yc + 0.085, mm(-45)], [yc - 0.085, mm(80)], [yc + 0.085, mm(80)], [h - 0.035, pz - 0.04], [0.025, pz - 0.04]] as const)
       cups.pieces.push(...capScrew(s, side, y, z, 0.0065));
     cups.pieces.push(...label(["WLL 360 KG", "USE 2 PINS"], 0.095, 0.04, s > 0 ? "right" : "left", [side, yc + 0.093, mm(18)]));
