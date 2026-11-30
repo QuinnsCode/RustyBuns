@@ -8,7 +8,7 @@
 // third of the craft gone), the Compact rallied half a step per system so far, then a jump at 0.7 of the mark.
 //
 //   bun apps/fleet-commander/scripts/balance.ts [--seeds 20] [--from 1] [--system 0..4] [--json]
-import { CHAIN, finishPhase, jump, mark, newChase, type Chase } from "../src/chase/campaign.ts";
+import { CHAIN, CORE, finishPhase, jump, mark, newChase, type Chase } from "../src/chase/campaign.ts";
 import { PHASE, commander, fight, sharp, waveAt } from "../src/chase/phases.ts";
 
 export type Plan = "good" | "bad" | "bad+sharp";
@@ -24,8 +24,10 @@ export function arrive(seed: number, system: number): Chase {
   return c;
 }
 
-/** The picket left to run out its clock: what the campaign files when you push past it unbroken. */
+/** The picket left to run out its clock: what the campaign files when you push past it unbroken. The Core has no
+ *  picket: slow there is a line that had the time to set, and a flagship that knows you are coming. */
 export function slowPicket(c: Chase) {
+  if (c.system === CORE) { Object.assign(c, { unready: false, bonus: 0, warned: true, fallback: ["corvette", "corvette", "corvette"] }); return; }
   const seconds = PHASE.picket.limit;
   const waves = [0, 1, 2, 3].filter((i) => waveAt(i) <= seconds).length;
   finishPhase(c, { seconds, waves, cleared: false, inWindow: false, fleet: c.fleet, fallback: ["corvette", "corvette", "corvette"], quarry: { hull: 1, drive: 1, engine: 1 }, caught: false, lost: false, prizes: c.prizes, taken: [] });
