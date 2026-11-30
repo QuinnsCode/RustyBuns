@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { SCENES } from "../src/swarm-story.ts";
+import { closeView, openView } from "./webview.ts";
 
 setDefaultTimeout(30_000);
 
@@ -19,10 +20,9 @@ beforeAll(async () => {
       ? new Response(js, { headers: { "content-type": "text/javascript" } })
       : new Response(`<!doctype html><body><div id="app"></div><script type="module">import { mount } from "/stage.js"; mount(document.getElementById("app"), { mode: "story" }); window.ready = true;</script></body>`, { headers: { "content-type": "text/html" } }),
   });
-  view = new Bun.WebView({ width: 1100, height: 800 });
-  await view.navigate(`http://localhost:${server.port}/`);
+  view = await openView(`http://localhost:${server.port}/`);
 });
-afterAll(() => { if (browser) { view?.close(); server?.stop(true); } });
+afterAll(() => { if (browser) { closeView(view); server?.stop(true); } });
 
 const ev = (js: string) => view.evaluate(js);
 /** Wait for the caption's title to be `title` (it fades out and back in on a change). */

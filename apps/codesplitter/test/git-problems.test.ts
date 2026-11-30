@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { buildLucide } from "../src/lucide-subset.ts";
 import { SCENES } from "../src/swarm-story.ts";
 import { local } from "./app-kit.ts";
+import { closeView, openView } from "./webview.ts";
 
 setDefaultTimeout(30_000);
 
@@ -40,10 +41,9 @@ beforeAll(async () => {
       return call(null, pathname + new URL(req.url).search, { method: req.method, headers: req.headers, body: req.body });
     },
   });
-  view = new Bun.WebView({ width: 1100, height: 800 });
-  await view.navigate(`http://localhost:${server.port}/#/demos`);
+  view = await openView(`http://localhost:${server.port}/#/demos`);
 });
-afterAll(() => { if (browser) { view?.close(); server?.stop(true); rmSync(scratch, { recursive: true, force: true }); } });
+afterAll(() => { if (browser) { closeView(view); server?.stop(true); rmSync(scratch, { recursive: true, force: true }); } });
 
 const ev = (js: string) => view.evaluate(js);
 async function until(js: string, what: string, ms = 10_000) {
