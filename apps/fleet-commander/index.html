@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Fleet Commander</title>
+  <title>Fleet Commander: Chase to the Core</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&family=Cinzel:wght@600;800&display=swap">
@@ -14,18 +14,18 @@
     <canvas id="stage" aria-label="Fleet Commander: the battle"></canvas>
     <div id="hud" hidden>
       <header id="top">
-        <span id="clock" class="num" title="Battle time and the limit"></span>
-        <span id="supply" class="num" title="Supply: strongpoints you hold pay it. It buys wings and thermal sensors." hidden></span>
-        <div id="focus" title="Focus: your read on the battle. It fills with time and kills.">
-          <div class="bar"><i id="focus-fill"></i></div>
+        <span id="clock" class="num" data-tip="Battle time" data-more="And the limit."></span>
+        <span id="supply" class="num" data-tip="Supply" data-more="Strongpoints you hold pay it. It buys wings and thermal sensors." hidden></span>
+        <div id="focus">
+          <div class="bar" data-tip="Focus" data-more="Your read on the battle. It fills with time and kills."><i id="focus-fill"></i></div>
           <button id="foresight" type="button" class="power"></button>
           <button id="trance" type="button" class="power"></button>
           <button id="voice" type="button" class="power"></button>
         </div>
         <div id="view-btns">
-          <button id="look" type="button" class="icon" title="Holo table or cinema (L)" aria-label="Holo table or cinema"></button>
-          <button id="speed" type="button" class="icon num" title="Battle speed (.)" aria-label="Battle speed">1x</button>
-          <button id="quit" type="button" class="icon" title="Leave the battle" aria-label="Leave the battle"></button>
+          <button id="look" type="button" class="icon"></button>
+          <button id="speed" type="button" class="icon num">1x</button>
+          <button id="quit" type="button" class="icon"></button>
         </div>
       </header>
       <div id="jump" hidden></div>
@@ -35,28 +35,27 @@
       <aside id="roster" aria-label="Your fleet"></aside>
       <aside id="comms" aria-label="Comms"></aside>
       <footer id="deck">
-        <div id="hand" aria-label="Your cards"></div>
-        <div id="plays" aria-label="Plays"></div>
+        <div id="calls"><div id="hand" aria-label="Your cards"></div><div id="plays" aria-label="Plays"></div></div>
         <div id="orders" aria-label="Orders for the selection"></div>
       </footer>
-      <div id="tip" hidden></div>
       <canvas id="minimap" aria-label="Minimap: click to look there, right-click to order the picked ships there"></canvas>
       <div id="box" hidden></div>
     </div>
 
     <section id="menu">
-      <h1 data-copy="title"></h1>
+      <h1><span data-copy="title"></span> <em data-copy="chase"></em></h1>
       <p class="kicker" data-copy="kicker"></p>
-      <p id="goal" data-copy="goal"></p>
-      <div class="modes">
-        <button id="theater" type="button" class="primary"><b data-copy="theater"></b><small data-copy="theaterSub"></small></button>
-        <button id="play" type="button"><b data-copy="play"></b><small data-copy="playSub"></small></button>
-        <button id="campaign" type="button"><b data-copy="campaign"></b><small data-copy="campaignSub"></small></button>
-        <button id="armada" type="button"><b data-copy="armada"></b><small data-copy="armadaSub"></small></button>
-        <button id="levels" type="button"><b data-copy="levels"></b><small data-copy="levelsSub"></small></button>
-        <button id="open-table" type="button"><b data-copy="table"></b><small data-copy="tableSub"></small></button>
+      <p id="goal" data-copy="goal" hidden></p>
+      <div class="tiles">
+        <button id="theater" type="button" class="primary"><b data-copy="theater"></b><small data-copy="theaterSub" hidden></small></button>
+        <button id="play" type="button"><b data-copy="play"></b><small data-copy="playSub" hidden></small></button>
+        <button id="campaign" type="button"><b data-copy="campaign"></b><small data-copy="campaignSub" hidden></small></button>
+        <button id="armada" type="button"><b data-copy="armada"></b><small data-copy="armadaSub" hidden></small></button>
+        <button id="levels" type="button"><b data-copy="levels"></b><small data-copy="levelsSub" hidden></small></button>
+        <button id="open-table" type="button"><b data-copy="table"></b><small data-copy="tableSub" hidden></small></button>
       </div>
-      <p id="how"><span id="desktop" data-copy="computer"></span> <span id="phone" data-copy="phone"></span></p>
+      <p id="how" hidden><span id="desktop" data-copy="computer"></span> <span id="phone" data-copy="phone"></span></p>
+      <button id="help" type="button" class="ib" data-press></button>
       <div id="account"></div>
       <p id="note"></p>
     </section>
@@ -73,7 +72,7 @@
     <section id="level-list" hidden>
       <h2 data-copy="levels"></h2>
       <ol id="level-rows"></ol>
-      <div class="modes"><button id="levels-back" type="button">Menu</button></div>
+      <button id="levels-back" type="button" class="ib"></button>
     </section>
 
     <section id="table" aria-label="The Table" hidden></section>
@@ -81,9 +80,9 @@
     <section id="report" hidden>
       <h2 id="report-title"></h2>
       <p id="report-why"></p>
-      <dl id="report-stats"></dl>
+      <ul id="report-stats"></ul>
       <div id="sketches" hidden></div>
-      <div class="modes"><button id="again" type="button" class="primary"></button><button id="to-menu" type="button">Menu</button></div>
+      <div class="row"><button id="again" type="button" class="ib primary"></button><button id="to-menu" type="button" class="ib"></button></div>
     </section>
   </main>
   <script type="module" src="/src/main.ts"></script>
