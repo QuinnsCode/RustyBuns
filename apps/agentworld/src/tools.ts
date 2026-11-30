@@ -101,7 +101,7 @@ export const decodeReadFile = (args: unknown) => read(ReadFile, args);
 
 /** The room's own tools, answered by its server (home.ts), page open or not: the models beside the world, and how to
  *  connect. */
-export const Upload = obj({ name: str(64), data: str(35_000_000) });
+export const Upload = obj({ name: str(64), data: str(35_000_000, { min: 0 }) });
 export type Upload = Of<typeof Upload>;
 const NOTHING = { type: "object", properties: {} } satisfies InputSchema;
 export const ROOM_TOOLS = [
