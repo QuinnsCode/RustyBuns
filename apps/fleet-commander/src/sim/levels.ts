@@ -4,7 +4,8 @@
 // before a level starts. DESIGN.md "Levels" has the list and why each is there.
 import type { Role, ShipKind } from "../names.ts";
 import { brains } from "./ai.ts";
-import { runPlay, runRoute, wingsOf, type PlayId } from "./plays.ts";
+import { moveLine, runPlay, runRoute, wingsOf, type PlayId } from "./plays.ts";
+import { Defense, defenseOf } from "./shape.ts";
 import { newField, sensors, theaterBrains } from "./theater.ts";
 import { addShip, addWing, alive, emptyWorld, flagship, nextCall, say, spool, type Brain, type Ship, type World } from "./world.ts";
 
@@ -225,6 +226,31 @@ export const LEVELS: Level[] = [
       if (c && w.t > 6 && bombersFree(w) && Math.round(w.t * 10) % 50 === 0) runPlay(w, "torpedo-run", myWings(w).filter((g) => g.role === "bomber"), c.id);
       const fighters = myWings(w).filter((g) => g.role !== "bomber");
       if (c?.core && (c.core.diesAt || c.core.engine <= 0) && !fighters.some((g) => g.order.k === "zone")) runPlay(w, "zone", fighters);
+    },
+  },
+  {
+    id: "the-press", name: "The Press", stars: 4,
+    teaches: "Catch the flood high: at the Table set a shape (F) and the bomber press (4), call Zone (U) on a high line (=). When Lancers get through, drop the line deep (-).",
+    build: (seed) => {
+      const w = level(seed, 110, "win", "The flood is spent. The destroyer is still here.");
+      weaken(navy(w, ["escort", "interceptor", "interceptor"]), 0.12, 0.2);
+      const c = carriers(w, [["Hearthfire", 1700, 1200], ["Open Hand", 2100, 0], ["Last Harvest", 1700, -1200]]);
+      // Four floods sixteen seconds apart, two Lancer flights off every deck each time.
+      raids(w, c, "bomber", 5, [6, 22, 38, 54].map((at) => [at, 0, 1, 2, 0, 1, 2]));
+      say(w, "navy", "Sensors", "Three carriers ahead, their decks full of Lancers. They'll come in a flood.");
+      return w;
+    },
+    plan: (w) => {
+      const fighters = myWings(w);
+      // The shape set at the Table, put out on a high line.
+      if (w.t > 2 && !fighters.some((g) => g.order.k === "zone" || g.order.k === "man")) {
+        w.defense = { ...w.defense, navy: Defense({ shape: "1-1-1", line: "high", press: ["bomber"] }) };
+        runPlay(w, "zone", fighters);
+      }
+      // Lancers inside the back band: drop the line, a step a second, until it is deep.
+      const fl = flagship(w)!;
+      const through = w.wings.some((g) => g.side === "rim" && g.role === "bomber" && g.state === "out" && alive(g).length && Math.hypot(g.x - fl.x, g.z - fl.z) < 700);
+      if (through && defenseOf(w, "navy").line !== "deep" && Math.round(w.t * 10) % 10 === 0) moveLine(w, -1);
     },
   },
   {
