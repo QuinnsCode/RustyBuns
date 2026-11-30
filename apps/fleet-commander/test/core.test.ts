@@ -4,7 +4,6 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { CORE, jump, mark, newChase, phasesAt, finishPhase, type Chase, type Pass } from "../src/chase/campaign.ts";
 import { COVER_AT, choose, endingCard } from "../src/chase/core.ts";
 import { advance, chaseBrains, commander, phaseOf, phaseWorld, report } from "../src/chase/phases.ts";
-import { wingsOf } from "../src/sim/plays.ts";
 import { ship, step } from "../src/sim/world.ts";
 
 setDefaultTimeout(60_000);
