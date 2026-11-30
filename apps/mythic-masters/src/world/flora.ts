@@ -289,7 +289,7 @@ function scrub(leaves: number): THREE.BufferGeometry {
     tri(pos, col, [-w, 0, 0], [w, 0, 0], [Math.cos(t) * 0.28, 0.75, Math.sin(t) * 0.28], dark, dark, stem);
   }
   // fewer leaves, each bigger, so the far mound covers as much; near, the scrub oak's and huckleberry's leaves are small
-  const big = Math.sqrt(40 / leaves) * (leaves >= SCRUB_LEAVES[0] ? 0.9 : 1);
+  const big = Math.sqrt(40 / leaves) * (leaves >= SCRUB_LEAVES[0] ? 0.78 : 1);
   for (let l = 0; l < leaves; l++) {
     const a = r() * Math.PI * 2, e = Math.asin(0.15 + 0.85 * r()), lump = 0.8 + 0.3 * Math.sin(a * 3 + 1.7);
     const ox = Math.cos(a) * Math.cos(e), oy = Math.sin(e), oz = Math.sin(a) * Math.cos(e), k = (0.75 + 0.25 * r()) * lump;
@@ -306,7 +306,7 @@ function scrub(leaves: number): THREE.BufferGeometry {
   return coloured(pos, col);
 }
 /** Leaves on a scrub mound in the near grass ring and in the far one (about 2 triangles a leaf). */
-const SCRUB_LEAVES = [64, 7] as const;
+const SCRUB_LEAVES = [40, 7] as const;
 /** A cap on a stem. */
 function mushroom(): THREE.BufferGeometry {
   const stem = new THREE.CylinderGeometry(0.1, 0.13, 0.55, 6), cap = new THREE.SphereGeometry(0.42, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2);
