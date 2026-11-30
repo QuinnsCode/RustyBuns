@@ -43,7 +43,7 @@ the minimap (click to look, right-click to order) and the screen edges or arrows
 drags it, wheel to zoom. Every battle, desktop: **1-6** pick a wing (Shift adds), **F** the flagship, **G** the interdictor; click a Compact ship to
 mark it, right-click to order the selection there, right-drag to draw it a route (Shift adds an arm; **P** is the pen
 for a plain drag). **Q W E R T Y** call plays (torpedo run, pincer, hammer and anvil,
-screen, hunt, feint), **U** zone defense (each fighter wing takes whatever enters its own piece of space), **I** man
+screen, hunt, feint), **U** zone defense (each fighter wing covers a field of space, the faint glow on the table, and picks up what flies into it: fast where the field is thick, slow or never at its edges and seams), **I** man
 defense (each shadows one enemy wing, and holds where it is if it loses sight of it), **H** recalls. **A S D** stance (attack, steady, defend), **Z X C** formation (tight, screen,
 loose). **Space** Foresight, **M** Fleet Trance, **N** Command Voice. The camera rides your flagship: drag or arrows to
 look further out, **F** back on it, wheel to zoom, **L** holo table or cinema, **.** speed, **Tab** next target. · Phone: tap a card to pick it, tap a Compact ship to mark it, tap a play; with a

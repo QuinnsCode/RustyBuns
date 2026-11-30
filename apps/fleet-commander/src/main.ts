@@ -8,7 +8,7 @@ import { mountPalette } from "@rustybuns/util/palette";
 import { esc } from "@rustybuns/util";
 import { accountChip, finishSignIn } from "./eqosys.ts";
 import { CRAFT_NAME, POWER_NAME, SHIP_NAME, type Role } from "./names.ts";
-import { COMMS_LAG, DT, FOCUS, HULL, alive, flagship, ship, step, usePower, wing, zoneCentre, type Formation, type Power, type Ship, type Stance, type Wing, type WingOrder, type World } from "./sim/world.ts";
+import { COMMS_LAG, DT, FOCUS, HULL, alive, flagship, ship, step, usePower, wing, zoneCentre, zoneGlow, type Formation, type Power, type Ship, type Stance, type Wing, type WingOrder, type World } from "./sim/world.ts";
 import { PLAYS, landsAt, playById, send, wingsOf, type PlayId } from "./sim/plays.ts";
 import { autoCommander, brains } from "./sim/ai.ts";
 import { armada, battle, quick, type Fleet } from "./sim/scenarios.ts";
@@ -579,7 +579,9 @@ function drawHud(w: World) {
 }
 
 function overlay(w: World): Overlay {
-  const o: Overlay = { selected: ui.sel, target: visible(w, "rim", ui.target) ? ui.target : 0, lines: [], rings: [], sees: w.field?.sees.navy };
+  const o: Overlay = { selected: ui.sel, target: visible(w, "rim", ui.target) ? ui.target : 0, lines: [], rings: [], glows: [], sees: w.field?.sees.navy };
+  // Your zones: each field as a faint glow on the table, no edge to it.
+  for (const g of w.wings) if (g.side === "navy" && g.state === "out" && g.order.k === "zone" && alive(g).length) o.glows.push(zoneGlow(w, g, g.order));
   const stanceC: Record<Stance, number> = { attack: 0xff6a4a, neutral: 0x9fd8ff, defend: 0x7dffb0 };
   const lineFor = (g: Wing, color: number) => {
     const live = alive(g); if (!live.length || g.state === "launching") return;
@@ -703,7 +705,7 @@ function frame(now: number) {
     while (ui.acc >= DT) { if (w.outcome || w.field) { ui.w = quick((Math.random() * 1e9) >>> 0); for (let i = 0; i < 300; i++) { autoCommander(ui.w); step(ui.w, brains); } bridge.reset(); } autoCommander(ui.w!); step(ui.w!, brains); ui.acc -= DT; }
     bridge.view.yaw = Math.sin(now / 20000) * 0.4; bridge.view.x = 250 + Math.sin(now / 13000) * 300;
   } else bridge.view.yaw = 0;
-  if (w) bridge.draw(w, 0, w ? overlay(w) : { selected: ui.sel, target: 0, lines: [], rings: [] }, real);
+  if (w) bridge.draw(w, 0, w ? overlay(w) : { selected: ui.sel, target: 0, lines: [], rings: [], glows: [] }, real);
   requestAnimationFrame(frame);
 }
 

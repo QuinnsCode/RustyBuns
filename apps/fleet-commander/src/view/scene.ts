@@ -25,6 +25,8 @@ export interface Overlay {
   /** Lines from a thing to where it is going, in sim coordinates, with a colour. */
   lines: { x1: number; z1: number; x2: number; z2: number; color: number }[];
   rings: { x: number; z: number; r: number; color: number }[];
+  /** Soft ovals on the table with no edge (a zone's field): half-lengths `along` and `across` the heading `axis`. */
+  glows: { x: number; z: number; along: number; across: number; axis: number }[];
   /** In the theater: the Compact ships, wings and mines your side sees. The rest are not drawn. */
   sees?: Set<number>;
 }
@@ -50,6 +52,9 @@ export class Bridge {
   private lineMesh: THREE.LineSegments;
   private overlayGeo = new THREE.BufferGeometry();
   private overlayMesh: THREE.LineSegments;
+  private glowMeshes: THREE.Mesh[] = [];
+  private glowGeo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+  private glowMat = new THREE.MeshBasicMaterial({ map: dotTexture(), color: 0x2f8fd0, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending });
   private seenFx = 0;
   private holoMats = new Map<string, THREE.Material>();
   private clock = 0;
@@ -193,6 +198,7 @@ export class Bridge {
     this.takeFx(w, now);
     this.drawFx(now);
     this.drawLines(w, overlay, now);
+    this.drawGlows(overlay.glows);
     this.renderer.render(this.scene, this.camera);
     void alpha;
   }
@@ -354,6 +360,15 @@ export class Bridge {
       fm.setMatrixAt(m, d.matrix); fm.setColorAt(m, tmp.copy(f.color).multiplyScalar(1 - k)); m++;
     }
     fm.count = m; fm.instanceMatrix.needsUpdate = true; if (fm.instanceColor) fm.instanceColor.needsUpdate = true;
+  }
+
+  private drawGlows(glows: Overlay["glows"]) {
+    while (this.glowMeshes.length < glows.length) { const m = new THREE.Mesh(this.glowGeo, this.glowMat); this.glowMeshes.push(m); this.scene.add(m); }
+    this.glowMeshes.forEach((m, i) => {
+      const g = glows[i];
+      m.visible = !!g;
+      if (g) { m.position.set(g.x, 1, g.z); m.rotation.y = -g.axis; m.scale.set(g.along, 1, g.across); }
+    });
   }
 
   private drawLines(w: World, o: Overlay, now: number) {

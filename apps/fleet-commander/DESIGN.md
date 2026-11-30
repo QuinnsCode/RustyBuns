@@ -1,5 +1,14 @@
 # Fleet Commander: the design
 
+## Owner's rulings (2026-11-29)
+
+- The full title is "Fleet Commander: Chase to the Core". "Fleet Commander" on its own is the battle system: drawing
+  and calling plays as a fleet's commander.
+- Three craft a side to start (Dart, Maul, Warden against Hornet, Lancer, Shrike), and one new thing per level.
+- Screen text: no more than the plan artifact shows (a short line under each picture). Controls and concepts are symbol
+  buttons (Lucide icons), not words.
+- Desktop and web first; the phone stays playable but comes second.
+
 You stand on the bridge of a wedge destroyer and run a battle the way a cold, patient admiral would: you read the
 enemy, call plays for your wings of fighters, and pick when your guns go on their ships and when they go on the land.
 The battle is chaotic and real-time (an RTS), but every order is a play from a short playbook, so the chaos is yours to
@@ -106,11 +115,18 @@ ship, the interdictor, bulwarks, mines) comes after.
 | 12 | Guns or Land | 4 | Rake vs ships | Two bulwarks and a cruiser over a small base, a short clock. Their shields outlast it; the base doesn't. Rake. |
 | 13 | Last Stand | 5 | Focus fire and broadsides | A hurt flagship, three cruisers and bomber waves, three minutes until relief. Break the gun line one cruiser at a time. |
 
-**Defense** is two wing orders (`src/sim/plays.ts`, `WingOrder` in `world.ts`). **Zone** (U): each fighter wing owns a
-circle placed off the flagship and the threat axis (the bearing to the nearest enemy ship), the spreads a third of a
-turn apart, and takes whatever enemy craft flies in; it works blind, and two flights in one circle are too many.
-**Man** (I): each fighter wing shadows one enemy wing, bombers first; once its side can't see that wing (or it is gone)
-it holds a zone where it is. Bombers keep doing what they were doing under both.
+**Defense** is two wing orders (`src/sim/plays.ts`, `WingOrder` in `world.ts`). Bombers keep doing what they were doing
+under both.
+
+- **Zone** (U) is a field, not a region with an edge: think of an electron's probability cloud. Each fighter wing puts
+  out coverage that falls off from an anchor placed off the flagship, in a lobe stretched along the threat axis (the
+  bearing to the nearest enemy ship). Its reach is what the wing can do: gun range plus what its speed covers in its
+  reaction time (`ZONE`; a keener stance reacts sooner). `coverage(world, side, x, z)` adds the lobes up, so overlaps are
+  strong and a seam is the thin gap between two. A wing's chance of picking an enemy up grows with the coverage where
+  that enemy is: sure and fast in the thick of it, and at an edge or in a seam it can slip through. It works blind. The
+  table shows each field as a faint glow.
+- **Man** (I): each fighter wing shadows one enemy wing, bombers first; once its side can't see that wing (or it is
+  gone) it holds a zone where it is.
 
 How much each idea matters, from the intended play against the obvious wrong one over four seeds: Draw It, Hold the
 Zone and Shadow are won by their move and lost, in that order, by the plain torpedo run, by calling Man over and over, and by Zone;
