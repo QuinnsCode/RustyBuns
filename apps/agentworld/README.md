@@ -144,6 +144,11 @@ A write or an edit answers with the files (paths and sizes, not their text), or 
 Start over buttons do the same as the tools. This browser keeps each room's world for the next visit. `?full` on the
 link opens with the console put away.
 
+**The view link.** **Share** (in the console once your world is made, and Cmd+K's **Copy the view link**) copies
+`/v/<view>`: anyone can look at your world running, and nobody can change it. It is not the room's name and never gives
+it away. Its link preview is the world's picture (below). The link keeps showing the world as you change it, and there
+is no way to turn it off yet.
+
 **Pictures.** A moment after the world loads with no errors, the page takes a picture of its largest `<canvas>` and
 keeps it on the room, at `GET <room>/picture` (the `/api/r/<room>` link). Share your `/r/<room>` link and the preview
 shows that picture; a room with none shows Agent World sign. A world with no canvas has no picture of its own.

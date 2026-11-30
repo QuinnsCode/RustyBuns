@@ -6,7 +6,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Chrome, launchChrome, load, openTab, type Tab, waitFor } from "../../../scripts/chrome.ts";
-import { PICTURE_MAX } from "../src/share.ts";
+import { check } from "@rustybuns/util/guard";
+import { PICTURE_MAX, Shared } from "../src/share.ts";
 
 setDefaultTimeout(120_000);
 
@@ -83,6 +84,18 @@ test("an agent's world gets a picture, its link previews it, and Export GIF hand
   expect(await card(`/r/${room}`)).toMatchObject({ "og:image": `${url}/api/r/${room}/picture`, "twitter:card": "summary_large_image", "og:title": "Agent World" });
   expect((await card("/"))["og:image"]).toBe(`${url}/og.jpg`);
   expect((await fetch(`${url}/og.jpg`)).headers.get("content-type")).toBe("image/jpeg");
+
+  // The view link previews and reads the world, changes nothing, and never names the room.
+  const share = await fetch(`${url}/api/r/${room}/share`, { method: "POST", headers: { origin: url } });
+  const view = check(Shared, await share.json())!.view;
+  expect(await card(`/v/${view}`)).toMatchObject({ "og:image": `${url}/api/view/${view}/picture`, "og:title": "Come see my world" });
+  expect(new Uint8Array(await (await fetch(`${url}/api/view/${view}/picture`)).arrayBuffer())).toEqual(kept);
+  const seenWorld = await (await fetch(`${url}/api/view/${view}/world`)).text();
+  expect(seenWorld).toContain("#102060");
+  expect(seenWorld).not.toContain(room);
+  expect((await fetch(`${url}/api/view/${view}/world`, { method: "PUT", body: "{}" })).status).toBe(405);
+  expect((await fetch(`${url}/api/view/${view}/tools/page_read`, { method: "POST" })).status).toBe(404);
+  expect((await fetch(`${url}/api/r/${room}/share`, { method: "POST" })).status).toBe(403);
 
   // A world that failed as it loaded keeps the old picture.
   await write(room, world("#a01010", "throw new Error('broken');"));

@@ -13,7 +13,7 @@ import { NOTE_MAX } from "./answers.ts";
 import { ASKS } from "./asks.ts";
 import { DragConsole } from "./dragMount.ts";
 import { backdropUrl, listing, Page, starter } from "./page.ts";
-import { exportGif, type GifState, watchGif } from "./pictures.ts";
+import { exportGif, type GifState, shareView, watchGif } from "./pictures.ts";
 import { CLAUDE_AGAIN, CLAUDE_INSTALL, claudeStart, linksFor, prompt } from "./doors.ts";
 import * as flows from "./flow.ts";
 import { type Asked, step } from "./run.ts";
@@ -71,6 +71,7 @@ export const PageMessage = UiSchema.TaggedEnum({
   ClickedCreate: {},
   CreatedWorld: { went: Schema.Literals(["here", "away", "off"]) },
   ClickedExportGif: {},
+  ClickedShare: {},
   ChangedGif: { busy: Schema.Boolean, says: Schema.String },
   CompletedExportGif: {},
   ClickedGalaxy: {},
@@ -112,6 +113,10 @@ export const FocusNext = Command.make("agentworld/FocusNext", { args: { step: Sc
 /** Record the world as a GIF (pictures.ts); how it goes comes back as ChangedGif. */
 export const ExportGif = Command.make("agentworld/ExportGif", { args: { room: Schema.String } }, ({ room }) =>
   Effect.promise(() => exportGif(room)).pipe(Effect.as(PageMessage.CompletedExportGif())));
+
+/** Copy the view link (pictures.ts); how it went shows where Export GIF's does. */
+export const ShareView = Command.make("agentworld/ShareView", { args: { room: Schema.String } }, ({ room }) =>
+  Effect.promise(() => shareView(room)).pipe(Effect.as(PageMessage.CompletedExportGif())));
 
 /** Leave a note for the agent, by the same command Cmd+K runs. */
 export const SendNote = Command.make("agentworld/SendNote", { args: { text: Schema.String } }, ({ text }) =>
@@ -264,6 +269,7 @@ const ICONS = {
   download: ["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "m7 10 5 5 5-5", "M12 15V3"],
   copy: ["M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2Z", "M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"],
   check: ["M20 6 9 17l-5-5"],
+  share: ["M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8", "m16 6-4-4-4 4", "M12 2v13"],
   x: ["M18 6 6 18", "m6 6 12 12"],
   key: ["m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4", "m21 2-9.6 9.6", "M7.5 10a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z"],
   undo: ["M3 7v6h6", "M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"],
@@ -569,6 +575,7 @@ export const ProfilePageNoDeps = Def.make({
           ? $.set({ ...$.model, flow, marking: true }).run(MarkMade.make({ room: $.props.room, page: $.model.page, signedIn: $.props.who !== null }))
           : $.evolve({ flow });
       }
+      case "ClickedShare": return $.run(ShareView.make({ room: $.props.room }));
       case "ClickedExportGif": return $.run(ExportGif.make({ room: $.props.room }));
       case "ChangedGif": return $.evolve({ gif: { busy: message.busy, says: message.says } });
       case "CompletedExportGif": return $.model;
@@ -678,7 +685,9 @@ export const ProfilePageNoDeps = Def.make({
       h.button.attr("type", "button").class("tile").attr("aria-label", "Undo").disabled(past.length === 0).on("click", PageMessage.ClickedUndo()).children(icon(h, "undo"), "Undo"),
       h.button.attr("type", "button").class("tile").attrs({ "aria-label": "Start over", title: "Start over" }).on("click", PageMessage.ClickedReset()).children(icon(h, "reset"), "Reset"),
       exportButton(h, gif),
-      state !== "made" && galaxyTile(),
+      // Once made, Share takes the Galaxy tile's place here (Cmd+K has it at every stage).
+      state !== "made" ? galaxyTile() : h.button.attr("type", "button").class("tile").attrs({ "aria-label": "Share", title: "Copy a view link: people can look, not change it" })
+        .on("click", PageMessage.ClickedShare()).children(icon(h, "share"), "Share"),
     );
     return h.div.class("shell", full && "full").children(
       // Someone's codeSplitter page behind everything: its own sandbox (opaque origin, scripts only), no referrer.
