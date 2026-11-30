@@ -186,6 +186,8 @@ export default defineConfig({
     GITHUB_CLIENT_SECRET: op("github-oauth/client-secret"),
     GOOGLE_CLIENT_ID: op("google-oauth/client-id"),
     GOOGLE_CLIENT_SECRET: op("google-oauth/client-secret"),
+    // "Continue with eqosys" (src/identity.ts). A public PKCE client, so no secret; empty turns the button off.
+    EQOSYS_ISSUER: { type: "var", value: "https://eqosys.qntbr.com" },
     // Handles allowed to excavate levels once accounts are on. "quinn" is short,
     // so nobody can pick it; it goes to whoever signs in with ADMIN_EMAIL, verified.
     ADMINS: { type: "var", value: "quinn" },
@@ -229,6 +231,8 @@ export default defineConfig({
         AUTH_LIMIT: { namespaceId: "6471" },
         BETTER_AUTH_URL: { value: "https://codesplitter-office-preview.notryanquinn.workers.dev" },
         TURNSTILE_SITE_KEY: { value: "" },
+        // eqosys only hands a sign-in back to the live address.
+        EQOSYS_ISSUER: { value: "" },
         // The Agent Office floor (src/office.ts, #3423 slice 1): one SQLite-backed object per floor, here and not live.
         OFFICE: { type: "durable_object", className: "OfficeFloor" },
       },

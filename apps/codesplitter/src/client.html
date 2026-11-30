@@ -1635,6 +1635,14 @@ document.addEventListener("click", (e) => {
   showTheme(t);
   if (me()) api("/me/settings", { theme: t }, "PUT").catch(() => {});
 });
+// Closing the "List it on eqosys" card (listCard).
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.("[data-list-close]");
+  if (!b) return;
+  try { localStorage.setItem(listKey(b.dataset.listClose), "1"); } catch {}
+  // Removed after the click is done, so a pop-out it sits in doesn't take it for a click outside.
+  setTimeout(() => b.closest(".list-card")?.remove());
+});
 // An invite you left to sign in (#/i/:token): where signing in, picking a handle or a verified email brings you back to.
 const INVITE_KEY = "cs_invite";
 const heldInvite = () => { try { return localStorage.getItem(INVITE_KEY); } catch { return null; } };
@@ -1799,9 +1807,25 @@ async function botCheck(el) {
   return () => { const t = turnstile.getResponse(id); turnstile.reset(id); return t ? { "x-turnstile": t } : {}; };
 }
 
+/** Off to a provider's sign-in, coming back to `callbackURL`. */
+async function socialSignIn(provider, callbackURL) {
+  const r = await api("/auth/sign-in/social", { provider, callbackURL });
+  location.href = r.url;
+}
+
+// Sign in from a link: ?signin=eqosys, which eqosys's Make links add.
+/** Null without it. Else the same address without it (`clean`), and whether to start: only with nobody signed in. */
+function signinLink(href, session) {
+  const url = new URL(href);
+  if (url.searchParams.get("signin") !== "eqosys") return null;
+  url.searchParams.delete("signin");
+  // `pick`: signed in already, with a handle still to choose.
+  return { clean: url.href, start: !session.user && !session.pick && !!session.providers?.includes("eqosys") };
+}
+
 function signInDrawer(mode = "in") {
   const up = mode === "up";
-  const social = { github: `${icon("github")}Continue with GitHub`, google: `${GOOGLE}Continue with Google` };
+  const social = { github: `${icon("github")}Continue with GitHub`, google: `${GOOGLE}Continue with Google`, eqosys: `${icon("orbit")}Continue with eqosys` };
   const providers = session.providers.filter((p) => social[p]);
   drawer.open("Account", `
     <h2 id="drawer-title">${up ? "Make an account" : "Welcome back"}</h2>
@@ -1821,10 +1845,7 @@ function signInDrawer(mode = "in") {
   $("#forgot")?.addEventListener("click", (e) => { e.preventDefault(); forgotDrawer($("#email").email.value); });
   for (const b of $("#drawer-body").querySelectorAll("[data-mode]")) b.addEventListener("click", () => signInDrawer(b.dataset.mode));
   for (const b of $("#drawer-body").querySelectorAll("[data-provider]"))
-    b.addEventListener("click", async () => {
-      try { const r = await api("/auth/sign-in/social", { provider: b.dataset.provider, callbackURL: location.origin + "/#/me" }); location.href = r.url; }
-      catch (err) { $("#authmsg").textContent = String(err.message || err); }
-    });
+    b.addEventListener("click", () => socialSignIn(b.dataset.provider, location.origin + "/#/me").catch((err) => { $("#authmsg").textContent = String(err.message || err); }));
   const bot = up ? botCheck($("#email .bot")) : null;
   $("#email").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -2963,7 +2984,17 @@ const wireInfra = (box, g) => {
 };
 /** A stage's teardown (POST .../deploy/destroy) and a preview, as step rows. */
 const TEARDOWN = [["clone", "git-branch", "clone"], ["install", "package", "install"], ["destroy", "trash-2", "tear down"]];
-const PREVIEW_STEPS = [["clone", "git-branch", "clone"], ["install", "package", "install"], ["deploy", "rocket", "deploy"], ["check", "activity", "check"], ["destroy", "trash-2", "destroy"]];
+// After a deploy succeeds: one card with the loop's next step (#6703). Closed, it stays closed for that repo.
+const listKey = (repo) => `cs_list_closed:${repo}`;
+function listCard(repo, run) {
+  const shipped = run?.done && run.steps.some((x) => x.key === "deploy") && run.steps.every((x) => x.status === "done" || x.status === "skipped");
+  let closed = false;
+  try { closed = !!localStorage.getItem(listKey(repo)); } catch {}
+  return !shipped || closed ? "" : `<div class="imap-note list-card"><div class="row" style="justify-content:space-between"><b>List it on eqosys</b>
+    <button type="button" class="btn ghost icon-only" data-list-close="${esc(repo)}" aria-label="Close">${icon("x")}</button></div>
+    <span class="muted">Players find your app, keep it and play it.</span>
+    <div><a class="btn" href="https://eqosys.qntbr.com/?tab=studio" target="_blank" rel="noopener">${icon("orbit")}Open the Studio</a></div></div>`;
+}const PREVIEW_STEPS = [["clone", "git-branch", "clone"], ["install", "package", "install"], ["deploy", "rocket", "deploy"], ["check", "activity", "check"], ["destroy", "trash-2", "destroy"]];
 const flowRow = (steps, by, sel) => `<div class="flow">${steps.map(([k, ic, label], i) => `${i ? `<span class="ln${by[steps[i - 1][0]]?.status === "done" ? " done" : ""}"></span>` : ""}<button type="button" data-step="${k}" class="${by[k]?.status ?? "waiting"}${sel === k ? " sel" : ""}" title="${by[k]?.status ?? "waiting"}${by[k]?.ms ? ` · ${(by[k].ms / 1000).toFixed(1)}s` : ""}"><span class="dot">${icon(by[k]?.status === "done" ? "check" : by[k]?.status === "failed" ? "x" : ic)}</span>${label}</button>`).join("")}</div>`;
 /** Delete a repo here, once its name is typed back; then home to its owner's page. */
 const deleteRepo = async (owner, repo, typed) => {
@@ -4898,6 +4929,7 @@ const views = {
       $("#dp-run").innerHTML = `${run ? flowRow(run.steps.some((x) => x.key === "destroy") ? TEARDOWN : STEPS, by, sel) : ""}${runTicker(run)}
         ${run?.url ? `<p style="font-size:12px"><a href="${esc(run.url)}" target="_blank" rel="noopener">${esc(run.url)}</a></p>` : ""}
         ${run?.note ? `<p class="muted" style="font-size:12px">${esc(run.note)}</p>` : ""}
+        ${listCard(`${owner}/${repo}`, run)}
         ${runFix(run, `deploy ${owner}/${repo} to ${run?.stage}`)}
         ${shown ? `<pre style="max-height:220px;overflow:auto;font:400 11.5px/1.45 var(--mono);white-space:pre-wrap;color:var(--muted);margin:4px 0">${esc(shown.out || "(waiting)")}</pre>` : ""}
         ${runLog(d.history)}`;
@@ -5091,7 +5123,7 @@ const views = {
       }
       const r = d?.run, s = d?.settings ?? {};
       const needs = !!sp?.can_run && !armed();
-      return `${flowRow(r?.steps.some((x) => x.key === "destroy") ? TEARDOWN : SHIP, by(r), sel)}${runTicker(r)}${r?.url ? `<p style="font-size:12px"><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url)}</a></p>` : ""}${r?.note ? `<p class="muted" style="font-size:12px">${esc(r.note)}</p>` : ""}${runFix(r, `deploy ${owner}/${repo} to ${s.stage ?? "prod"}`)}${sel ? log(r, sel) : ""}
+      return `${flowRow(r?.steps.some((x) => x.key === "destroy") ? TEARDOWN : SHIP, by(r), sel)}${runTicker(r)}${r?.url ? `<p style="font-size:12px"><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url)}</a></p>` : ""}${r?.note ? `<p class="muted" style="font-size:12px">${esc(r.note)}</p>` : ""}${listCard(`${owner}/${repo}`, r)}${runFix(r, `deploy ${owner}/${repo} to ${s.stage ?? "prod"}`)}${sel ? log(r, sel) : ""}
         ${g ? `<div class="imap-note${g.nodes.some((n) => n.protected) ? " kept" : ""}"><span>${icon("rocket")} Ships to <b>${esc(s.stage ?? "prod")}</b> as ${s.production || g.environment === "real" ? "<b>REAL</b>" : "<b>EPHEMERAL</b>"}: ${g.nodes.length} resource${g.nodes.length === 1 ? "" : "s"}, <b>${g.nodes.filter((n) => n.protected).length} protected</b> from destroy, ${g.nodes.filter((n) => INFRA_DATA.has(n.kind) && !n.protected).length} not.</span></div>` : ""}
         ${stagePlan(s)}
         ${deployFlags(g, d?.settings)}
@@ -8973,7 +9005,15 @@ function starterLink() {
   d.open();
   return true;
 }
-refreshSession().then(() => { header(); noticeBar(); if (!jump(location.search)) route(); mailedLink(); if (!starterLink()) askUsageModal(); });
+/** Follows ?signin=eqosys; true when the page is on its way to eqosys, to come back to this same address. */
+function followSignin() {
+  const link = signinLink(location.href, session);
+  if (!link) return false;
+  history.replaceState(null, "", link.clean);
+  if (link.start) socialSignIn("eqosys", link.clean).catch((err) => toast(String(err.message || err)));
+  return link.start;
+}
+refreshSession().then(() => { const leaving = followSignin(); header(); noticeBar(); if (!jump(location.search)) route(); mailedLink(); if (!leaving && !starterLink()) askUsageModal(); });
 icons();
 </script>
 </body>
