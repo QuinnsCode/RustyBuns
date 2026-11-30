@@ -37,3 +37,26 @@ earns its keep, move it up to `src/`, give it a side, and it is a normal module.
 
 CI runs `bun scripts/util-api.ts`: every module has exactly one side, imports go the right way, nothing outside lab
 imports lab, and the stable exports match API.lock.
+
+## Cut before you add
+
+Grep before writing a helper. If it exists twice, pull it up and delete the copies in the same PR.
+A PR that deletes more than it adds is the goal. codeSplitter's own helpers are in [its AGENTS.md](../../apps/codesplitter/AGENTS.md).
+
+- Every app with a page has a Cmd+K menu (owner, 2026-11-27): `mountPalette({ button: true })` from `@rustybuns/util/palette`,
+  over the same `addCommands` list its WebMCP tools use, so what an agent can call a person can press. A new app
+  starts with one. A command that is a button the page has is `buttonCommand(selector, ...)` from
+  `@rustybuns/util/commands`: listed while that button is on screen. Agent Office keeps its own Cmd+K. The framework
+  samples (`apps/frameworks/*`) have no menu, on purpose (owner, 2026-11-27): don't add one. The parked
+  tscircuit-desktop gets one when it is brought back.
+- `clamp`, `clamp01`, `lerp`, `esc`, `mulberry32` and `nextRandom` (a seeded stream kept on a sim's own state) are in
+  `@rustybuns/util`: import them. A game world's `TokenBucket`, `RoomMintGate` and `originAllowed` are `@rustybuns/util/limits`; its socket type,
+  `WebSocketPair`, upgrade, attachment and fan-out are `Sockets` in `@rustybuns/util/room` (no `declare const WebSocketPair`, no `ws: any`);
+  a page's socket (queue until open, decode every frame, retry after a close) is `connectSocket` in `@rustybuns/util/socket`.
+  A JSON reply is `json` (or `privateJson`, which no cache may keep) in `@rustybuns/util/http`; a client's unchecked body is
+  `readBody` there, and a body or reply read through a guard is `readJson` / `getJson`. A local server's default port
+  is a row in `PORTS` (`@rustybuns/util/ports`), one number per service; `portArg` reads `--port 4790` or `--port manual`. `hex`, `b64url`, `digest` and `sha256`
+  are `@rustybuns/util/bytes`. Don't write a local `const json = ...` again.
+- What a route answers is one guard that both the server and the page import (`apps/park-hide-seek/src/api.ts`,
+  `CheckoutReply` in skate-tech-park's `shop.ts`): the server writes `json(x satisfies Reply)`, the page reads
+  `getJson(url, Reply)`. Never a `Record<string, unknown>` or an `as { ... }` on each side of the wire.

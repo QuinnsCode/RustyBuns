@@ -1,7 +1,7 @@
 # Effect: patterns and rulings
 
 When to reach for `effect` in this repo, with patterns taken from three codebases that use it well. The short
-rule lives in [AGENTS.md](AGENTS.md#effect-where-it-fits): use it at the edges, where something must be cleaned up,
+rule lives in [AGENTS.md](AGENTS.md#effect): use it at the edges, where something must be cleaned up,
 cancelled, retried, or can lose state, and the right answer to a failure depends on which failure it is. This page is
 the long version.
 
@@ -176,3 +176,11 @@ client, and `packages/shell-bun`'s scheduler. Ranked by what a failure costs now
 | `apps/codesplitter/src/git.ts`, `levels.ts`, other Worker code | retry loops | **plain**: Worker code (ruling 9) | stays |
 | `packages/shell-bun/src/bindings/workflow.ts` | step retries with backoff | **plain**: it copies Cloudflare Workflows' own retry rules | stays |
 | Game sims, `for (let tries...)` placement loops, page sockets | seeded placement tries; `connectSocket` covers sockets | not Effect | stays |
+
+## Where it fits
+
+Reach for `effect` where something must be cleaned up, cancelled, retried, or can lose state (child processes, sockets,
+saves, deploys, CI and agent runs), and the right answer to a failure depends on which failure it is. Keep it out of
+per-tick and per-frame code, the sim, and anything pure or size-sensitive, and use it at the edges (`runScoped` and
+`spawnScoped` in `packages/cli` first) so plain functions never import it. If a plain `try/finally` or `AbortController`
+already covers it, leave it plain; read the rest as a lean, not a law.

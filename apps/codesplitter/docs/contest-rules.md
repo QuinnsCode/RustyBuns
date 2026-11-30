@@ -5,7 +5,7 @@ judges can cite a section without leaving the repo. The canonical copy is the
 [PDF on cloudflare.com](https://www.cloudflare.com/documents/build-next-gen-git-platform-competition-terms.pdf);
 if the two differ, the PDF wins.
 
-What this means for codeSplitter day to day is in [AGENTS.md](../../../AGENTS.md#codesplitter-is-the-cloudflare-git-competition-entry).
+What this means for codeSplitter day to day is in [codeSplitter's AGENTS.md](../AGENTS.md#codesplitter-is-the-cloudflare-git-competition-entry).
 The sections that constrain the code are 2 (dates), 4 (Submission Criteria) and 6 (judging weights).
 
 ---
