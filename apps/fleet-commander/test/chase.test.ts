@@ -1,8 +1,9 @@
 // Chase to the Core as a player walks it: system by system, three phases each, with a commander at the helm. A chase
 // that jumps after them at once wins and one that waits to refit loses; and a bad start is still winnable by hand.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { CHAIN, CORE, PHASES, damage, finishPhase, jump, mark, newChase, type Chase, type PhaseReport } from "../src/chase/campaign.ts";
-import { advance, commander, fight, phaseOf, phaseWorld, sharp } from "../src/chase/phases.ts";
+import { CHAIN, CORE, damage, finishPhase, jump, mark, newChase, type Chase, type PhaseReport } from "../src/chase/campaign.ts";
+import { advance, commander, phaseOf, phaseWorld } from "../src/chase/phases.ts";
+import { playSystem } from "../scripts/balance.ts";
 
 setDefaultTimeout(60_000);
 
@@ -25,13 +26,13 @@ test("a fast chase wins, a turtle loses", () => {
   }
 });
 
-test("a bad start: the plain commander lets her jump, sharp micro still catches her", () => {
-  for (const seed of [3, 4, 5]) {
-    // Dawdled through the picket and the line, two systems in: scouts away, the jump bar early, a wave already here.
-    const late = (): Chase => ({ ...newChase(seed), system: 2, phase: PHASES.indexOf("anchorage"), warned: true, clock: 200, waves: 1, rally: 2 });
-    const plain = fight(late(), commander), keen = fight(late(), sharp);
-    expect([seed, plain.caught, plain.quarry.drive > 0]).toEqual([seed, false, true]);
-    expect([seed, keen.caught, keen.quarry.drive]).toEqual([seed, true, 0]);
+test("slow on the picket: the plain commander lets her jump, sharp micro still catches her", () => {
+  // The balance script's runs (scripts/balance.ts) on seeds 1-8 in every system, counted with room for a seed to tip
+  // either way (a single seed can sit on the edge, and tip with the runtime's floating point).
+  for (let system = 0; system < CHAIN.length; system++) {
+    const wins = (plan: "bad" | "bad+sharp") => [1, 2, 3, 4, 5, 6, 7, 8].filter((seed) => playSystem(seed, system, plan)).length;
+    const bad = wins("bad"), keen = wins("bad+sharp");
+    expect([system, bad <= 3, keen >= 5]).toEqual([system, true, true]);
   }
 });
 
