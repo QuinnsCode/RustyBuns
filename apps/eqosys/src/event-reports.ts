@@ -1,20 +1,28 @@
 // Reporting a Qollab event's page and picture, and the admin's answer (#6617): anyone signed in says what is wrong, the
 // admin reads it on /events and on the event's page, and takes the page down, puts it back or clears the reports.
-// Nothing leaves eqosys: an event's words are not for the public issue tracker.
+// The report's words never leave eqosys: an event's first report (since the admin last cleared them) only tells the owner's
+// phone the event's name and where to look (ALERT_NTFY), as a full room tier does in FM DAW (#6671).
+import { push } from "@rustybuns/util/ntfy";
 import type { Env } from "./env.ts";
 import { PER_DAY } from "./reports.ts";
 
 export const WHY_MAX = 500;
 
-/** Keep one account's report of an event (said again, it replaces the first), a few events a day. */
-export async function reportEvent(conf: Env, id: string, userId: string, why: string, now = Date.now()): Promise<"reported" | "nowhy" | "enough"> {
+/** Keep one account's report of an event (said again, it replaces the first), a few events a day. `page` is the event's link, for the alert. */
+export async function reportEvent(conf: Env, id: string, userId: string, why: string, page: string, now = Date.now()): Promise<"reported" | "nowhy" | "enough"> {
   const text = why.trim().slice(0, WHY_MAX);
   if (!text) return "nowhy";
+  const first = !(await conf.DB.prepare("SELECT 1 AS y FROM event_reports WHERE event_id = ? LIMIT 1").bind(id).first<number>("y"));
   const kept = await conf.DB.prepare(`INSERT INTO event_reports (event_id, user_id, why, at) SELECT ?1, ?2, ?3, ?4
     WHERE (SELECT COUNT(*) FROM event_reports WHERE user_id = ?2 AND event_id != ?1 AND at > ?4 - 86400000) < ?5
     ON CONFLICT (event_id, user_id) DO UPDATE SET why = excluded.why, at = excluded.at RETURNING at`)
     .bind(id, userId, text, now, PER_DAY).first<number>("at");
-  return kept === null ? "enough" : "reported";
+  if (kept === null) return "enough";
+  if (first && conf.ALERT_NTFY) {
+    const name = await conf.DB.prepare("SELECT json_extract(body, '$.name') AS name FROM events WHERE id = ?").bind(id).first<string>("name");
+    await push(conf.ALERT_NTFY, "Qollab event reported", `${name ?? id} was reported. Read it and answer on ${page}`, { tags: "warning", agent: "eqosys" });
+  }
+  return "reported";
 }
 
 export const isDown = async (conf: Env, id: string) => (await conf.DB.prepare("SELECT down_at FROM events WHERE id = ?").bind(id).first<number | null>("down_at")) != null;
