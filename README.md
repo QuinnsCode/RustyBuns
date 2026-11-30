@@ -90,6 +90,8 @@ pnpm exec rustybuns deploy           # Cloudflare, plus a Hetzner or Railway box
 
 > **Alpha, `0.1.12`.** You need Bun 1.4+ to build. Your users need nothing. [Getting started](GETTING_STARTED.md) has the full steps.
 
+Then edit it in codeSplitter and list it on eqosys: [the loop](notes/FULL_CIRCLE.md).
+
 ## See it work
 
 Each example is one codebase that runs as a desktop binary. The multiplayer examples also run on Cloudflare from the same code.

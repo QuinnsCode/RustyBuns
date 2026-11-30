@@ -11,6 +11,7 @@ import { phaseAt } from "./app/Sky.tsx";
 import { THEME_SCRIPT } from "./app/Theme.tsx";
 import { appOf, appsOf, mayUse } from "./listings.ts";
 import { Document } from "./app/Document.tsx";
+import { hostAsks, myHostAsks } from "./host-asks.ts";
 import { authOn, isAdmin, meOf, onApple, providers, waysOf } from "./auth.ts";
 import { askOf, atHome, handle, invitedBy, knownCookie, knownHere, opensOn } from "./handle.ts";
 import { edge } from "./codemode.ts";
@@ -100,11 +101,14 @@ const app = defineApp([
       const ways = tab === "account" ? await waysOf(request, conf) : null;
       const shown = hub && !("error" in hub) ? hub : null;
       // The super admin's own visits stay out of the counts; the Visitors tab is theirs alone.
-      const [counts, visitors, studios, apps, invites] = await Promise.all([countsOf(conf, shown?.friends.map((f) => f.id) ?? []),
+      const [counts, visitors, studios, apps, invites, asks, myAsks] = await Promise.all([countsOf(conf, shown?.friends.map((f) => f.id) ?? []),
         everyone ? markStaff(conf, request).then(() => tab === "visitors" ? visitorsOf(conf, Number(new URL(request.url).searchParams.get("days")) || 7) : null) : null,
-        tab === "studio" ? studiosOf(conf, me.id) : null, appsOf(conf), tab === "studio" ? invitesOf(conf, me.id) : null]);
+        tab === "studio" ? studiosOf(conf, me.id) : null, appsOf(conf), tab === "studio" ? invitesOf(conf, me.id) : null,
+        tab === "studio" ? hostAsks(conf, me) : null, tab === "studio" ? myHostAsks(conf, me.id) : []]);
+      const query = new URL(request.url).searchParams;
       return <Home ways={ways} social={providers(conf)} invite={invite} origin={new URL(request.url).origin} apps={apps} visitors={visitors} counts={counts} t0={phaseAt(new URL(request.url).searchParams.get("at"))} me={me} mine={mine} hub={shown} side={side} everyone={everyone} unlocks={unlocks}
-        error={new URL(request.url).searchParams.get("e") ?? undefined} tab={tab} studios={studios} invites={invites}
+        error={query.get("e") ?? undefined} tab={tab} studios={studios} invites={invites}
+        hosting={{ all: asks, mine: myAsks, said: query.get("asked") ?? "" }} making={query.get("new") === "1"}
         scale={everyone && tab === "scale" ? loadOf(new URL(request.url).searchParams) : null} />;
     }),
     route("/spaces", async ({ request, response }) => {
