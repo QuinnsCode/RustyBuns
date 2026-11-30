@@ -51,7 +51,7 @@ pill, the small card and the help all read it. **Hide** puts the console away, *
 | Help (60 s) | Three checks: install Claude Code, `/mcp` says connected, paste in Terminal and not in Claude | a hello or a call |
 | Connected | **Now tell Claude what you want**: ideas to copy (`src/asks.ts`) and a note box | the first build or edit |
 | Building | The files going up | a clean load makes it |
-| Made | **How your land is built**: the kit parts `world.js` calls, each an icon with its count (`src/parts.ts`), the files and their size, every version kept in Cloudflare Artifacts; two buttons, **Edit it** (copies `Change my world: `) and **Explore the galaxy** | |
+| Made | **How your land is built**: the kit parts `world.js` calls, each an icon with its count (`src/parts.ts`), the files and their size, every version kept in Cloudflare Artifacts; two buttons, **Edit it** (copies `Change my world: `) and **Explore the galaxy** (Undo stays in Cmd+K) | |
 | Your agent left | The same line as Connect, so it works from any folder (the prompt, for another agent) | it comes back, to where you were |
 
 Nothing else shows before an agent connects: no ready-made worlds, no Roam, no Undo. A world already made opens on

@@ -106,7 +106,8 @@ test("Undo pressed before the agent's world has loaded: world_build says the wor
   await tab.eval(`(() => { const seen = new MutationObserver(() => {
     if (!document.querySelector("iframe.world")?.srcdoc.includes("undoneworld")) return;
     seen.disconnect();
-    document.querySelector('button[aria-label="Undo"]').click();
+    // A made world's console has no Undo button: a person's Undo is in Cmd+K.
+    void __commands.run("page_undo_last", {});
   }); seen.observe(document.body, { subtree: true, childList: true, attributes: true }); })()`);
   expect(await call("world_build", { code: "// undoneworld" })).toMatchObject({ ok: false, errors: [expect.stringContaining("the world changed before this loaded")] });
 });

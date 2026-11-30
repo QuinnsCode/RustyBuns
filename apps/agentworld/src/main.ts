@@ -3,7 +3,7 @@
 // change that never got there), ask whether that world is made (lock.ts), and mount the page with the agents' doors up.
 import { devtools } from "#devtools";
 import { BrowserHost } from "@effect/ui/html";
-import { Effect, Layer, Option, Schema } from "effect";
+import { Effect, Layer, Option, Queue, Schema } from "effect";
 import { layer as agent, savedKey, unsavedKey } from "./agent.ts";
 import { Page, starter } from "./page.ts";
 import { exportGif, shareView, startPictures } from "./pictures.ts";
@@ -12,7 +12,7 @@ import { mountPalette } from "@rustybuns/util/palette";
 import { startCity } from "./city.ts";
 import { claudeStart, linksFor, prompt } from "./doors.ts";
 import { READY } from "./worlds.ts";
-import { ProfilePage } from "./ProfilePage.ts";
+import { ProfilePage, undoAsks } from "./ProfilePage.ts";
 import { newRoom, ROOM, TAB } from "./tools.ts";
 import { getJson } from "@rustybuns/util/http";
 import { backFromSignIn, login, mine, worldBuilder } from "./account.ts";
@@ -77,6 +77,9 @@ addCommands([
     description: "Puts the Terminal line that connects Claude Code to this room on the clipboard.", execute: () => copyAs("line", claudeLine) },
   { name: "page_copy_prompt", title: "Copy the prompt for any AI", group: "Connect", agent: false, answers: true,
     description: "Puts the paste-into-any-agent prompt for this room on the clipboard.", execute: () => copyAs("prompt", prompt(linksFor(location.origin, room))) },
+  // The console's Undo, here too: a made world's console shows only Edit it and the galaxy.
+  { name: "page_undo_last", title: "Undo the last change", group: "World", agent: false,
+    description: "Takes back the last change to your world, as the console's Undo does.", execute: () => { Queue.offerUnsafe(undoAsks, undefined); } },
   { name: "page_export_gif", title: "Export GIF", group: "Share", agent: false, answers: true,
     description: "Records three seconds of the world and downloads an animated GIF.", execute: () => exportGif(room) },
   { name: "page_copy_view_link", title: "Copy the view link", group: "Share", agent: false, answers: true,

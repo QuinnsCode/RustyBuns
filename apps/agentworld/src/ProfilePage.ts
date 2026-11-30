@@ -28,6 +28,9 @@ import { galaxyAsks, preloadGalaxy, ShowGalaxy } from "./galaxyView.ts";
 import { galaxyLock, lockLine, SIGN_IN_FIRST } from "./lock.ts";
 import { countParts, type Part as KitPart } from "./parts.ts";
 
+/** A person's Undo from Cmd+K (main.ts), for a made world whose console has no Undo button: the button's own message. */
+export const undoAsks = Effect.runSync(Queue.unbounded<void>());
+
 export const PageMessage = UiSchema.TaggedEnum({
   ReceivedAgentCall: { call: Call },
   ClickedTry: { name: Schema.String },
@@ -691,6 +694,7 @@ export const ProfilePageNoDeps = Def.make({
       Effect.sync(() => watchGif((s) => Queue.offerUnsafe(queue, s))), (off) => Effect.sync(off))).pipe(
       Stream.map((s) => PageMessage.ChangedGif(s)))),
     // Cmd+K and window.agentGalaxy ask for the galaxy here, so every door goes through the same two messages.
+    Subscription.make("undo", Stream.fromQueue(undoAsks).pipe(Stream.map(() => PageMessage.ClickedUndo()))),
     Subscription.make("galaxy", Stream.fromQueue(galaxyAsks).pipe(Stream.map((on) => (on ? PageMessage.ClickedGalaxy() : PageMessage.ClickedBack())))),
   ],
   view: (h, { page, past, log, online, draft, waiting, copied, gif, full, landing, galaxy, explain, flow, made, picked, other, reveal, pill, big, idea }) => {
