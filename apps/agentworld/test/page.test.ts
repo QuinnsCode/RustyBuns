@@ -310,3 +310,15 @@ test("the console you dragged stays on screen when the window shrinks", () => {
   expect(clampSpot({ x: 900, y: 500 }, 400, 600, 800, 700)).toEqual({ x: 392, y: 92 });
   expect(clampSpot({ x: -50, y: -9 }, 400, 600, 800, 700)).toEqual({ x: 8, y: 8 });
 });
+
+test("suggestions are one place: no ask bubble once connected, and a ready-made world's own ask comes first", () =>
+  run(Effect.gen(function* () {
+    const level = READY[0]!;
+    const s = yield* HtmlScene.make(ProfilePageNoDeps, { ...props, initial: { ...starter, files: level.files } });
+    s.subscription("heard", PageMessage.Heard({ agent: "Claude Code", ago: 0, now: 1000 }))
+      .expectMount(DragConsole({ room: props.room }))
+      .expect(Locator.text("Say this in its chat:")).toBeAbsent()
+      .expect(Locator.text(level.ask)).toExist()
+      .click(HtmlLocator.role("button", { name: "Shuffle: another idea" }))
+      .expect(Locator.text(level.ask)).toBeAbsent();
+  })));

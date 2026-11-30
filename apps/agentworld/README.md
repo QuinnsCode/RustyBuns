@@ -55,14 +55,14 @@ agent that started before the page was open still shows as connected.
    client's name, mapped to one the page knows), or at its first call for an agent that came in by curl.
 2. **Connected**: the console becomes a terminal window you drag by its title bar (or move with the arrow keys while
    the bar has the focus); it keeps its place for the tab, stays on screen, and on a phone stays docked. The title bar
-   has full screen, the eye and Hide. A small card says who is connected, then one thing to say in its chat, "Build my
-   world" (or a level's ask).
+   has full screen, the eye and Hide. A small card says who is connected. Suggestions are in one place, "Try one of
+   these": say any in its chat.
 3. **Building** and 4. **Made** (World builder and the big **Roam** button, the galaxy). Undo, Reset, Save a GIF and
    Roam sit under stages 2 to 4.
 
 In stages 2 to 4 the console reads as **a thread with your agent**: what you copy to send it and the notes you leave are
 your `you >` lines, its status lines and calls are its replies, and the note box is the input line. Connected and
-building also show **an example ask** (a library of about a hundred, `src/asks.ts`), a new one every ten seconds or on
+building also show **an example ask** (a ready-made world's own first, then a library of about a hundred, `src/asks.ts`), a new one every ten seconds or on
 shuffle, to copy. Under the thread, **the files** as a small isometric picture: a block a file, taller the bigger it
 is. Each screen also says in a line what Effect UI, Effect, WebMCP and Cloudflare Artifacts are doing there, with a
 link to each one's docs.
