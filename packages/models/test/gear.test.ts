@@ -25,8 +25,9 @@ test.each(GEAR_IDS)("%s builds at its size, on the floor, with its jacks facing 
   size.forEach((s, i) => expect(Math.abs(s - GEAR_SIZES[id][i]) / GEAR_SIZES[id][i]).toBeLessThan(0.1));
   expect(Math.abs(box.min.y)).toBeLessThan(0.005);
   // the DJ table's mixer is seen from 40 cm under the DJ's hands, every control of the decks page's Qone face on it
-  // and the touring rack carries its amps' real fronts
-  expect(triangles(g)).toBeLessThan(id === "mixer-club-4" || id === "amp-rack-12u" ? 7000 : 5000);
+  // and the touring rack carries its amps' real fronts; a hung line array box carries its rigging pins, lanyards,
+  // holed straps and screws
+  expect(triangles(g)).toBeLessThan(id.startsWith("line-array") ? 10000 : id === "mixer-club-4" || id === "amp-rack-12u" ? 7000 : 5000);
 
   const jacks = gearJacks(g);
   expect([...jacks.keys()].sort()).toEqual(jackNames(book.get(id)!).sort());
