@@ -6,7 +6,7 @@ import type { Role, ShipKind } from "../names.ts";
 import { brains } from "./ai.ts";
 import { runPlay, runRoute, wingsOf, type PlayId } from "./plays.ts";
 import { newField, sensors, theaterBrains } from "./theater.ts";
-import { addShip, addWing, alive, emptyWorld, flagship, nextCall, say, type Brain, type Ship, type World } from "./world.ts";
+import { addShip, addWing, alive, emptyWorld, flagship, nextCall, say, spool, type Brain, type Ship, type World } from "./world.ts";
 
 export interface Level {
   id: string; name: string;
@@ -64,6 +64,12 @@ function raid(w: World, from: Ship, role: Role, size: number, at: number) {
   g.stance = "attack";
 }
 
+/** The ship you're hunting: it jumps in `seconds`, and keeps `flights` below for when its engines go. */
+function quarry(s: Ship, seconds: number, flights = 3) {
+  spool(s, seconds);
+  s.core!.surge = Array.from({ length: flights }, (_, i) => (i % 2 ? "bomber" : "interceptor"));
+}
+
 /** A destroyer caught hurt: `hull` of its hull left, its shields down to `shield` of full. */
 function weaken(fl: Ship, hull: number, shield: number) {
   fl.hull = fl.hullMax * hull;
@@ -96,10 +102,10 @@ export const LEVELS: Level[] = [
     id: "torpedo-run", name: "Torpedo Run", stars: 1,
     teaches: "Call a play: your Mauls are bombers, and bombers break ships. The carrier is marked: call a torpedo run (Q).",
     build: (seed) => {
-      const w = level(seed, 240, "loss", "The carrier spools its drive and slips away.");
+      const w = level(seed, 600, "loss", "The carrier spools its drive and slips away.");
       navy(w, ["bomber", "bomber", "bomber"]);
-      rim(w, "carrier", "Hearthfire", 900, 200, { auto: false });
-      say(w, "navy", "Tactical", "A lone carrier, its drive cold, nothing flying round it. Four minutes before it can jump.");
+      quarry(rim(w, "carrier", "Hearthfire", 900, 200, { auto: false }), 240, 4);
+      say(w, "navy", "Tactical", "A lone carrier, spooling its drive. Break it, or kill the drive, before the bar fills.");
       return w;
     },
     plan: (w) => strike(w, "torpedo-run", rimShips(w)[0]),
@@ -108,9 +114,9 @@ export const LEVELS: Level[] = [
     id: "the-screen", name: "The Screen", stars: 1,
     teaches: "Escorts beat fighters. Their Hornets eat your Mauls: pick the Wardens and hunt (T), then send the Mauls (Q).",
     build: (seed) => {
-      const w = level(seed, 300, "loss", "The carrier's screen held. It jumps out.");
+      const w = level(seed, 600, "loss", "The carrier's screen held. It jumps out.");
       navy(w, ["escort", "escort", "bomber", "bomber"]);
-      rim(w, "carrier", "Open Hand", 900, -150, { auto: false, wings: ["interceptor", "interceptor", "interceptor"] });
+      quarry(rim(w, "carrier", "Open Hand", 900, -150, { auto: false, wings: ["interceptor", "interceptor", "interceptor"] }), 300, 4);
       say(w, "navy", "Tactical", "Three Hornet flights round that carrier. Mauls alone won't get through them.");
       return w;
     },
@@ -137,11 +143,12 @@ export const LEVELS: Level[] = [
     id: "draw-it", name: "Draw It", stars: 2,
     teaches: "Draw your first play. Pick wings 1 and 3 and right-drag a route round one side onto the carrier; pick 2 and 4 and Shift+right-drag round the other. Both arms strike together and split its shields.",
     build: (seed) => {
-      const w = level(seed, 175, "loss", "The carrier's shields held. It jumps out.");
+      const w = level(seed, 600, "loss", "The carrier's shields held. It jumps out.");
       navy(w, ["bomber", "bomber", "escort", "escort"]);
       const c = rim(w, "carrier", "Open Hand", 900, 0, { auto: false, wings: ["escort", "escort"] });
       // Refitted for the fight: more hull and far deeper shields than any one run can chew through.
       c.hull = c.hullMax = 3000; c.shield = c.shieldMax = 3500;
+      quarry(c, 175);
       say(w, "navy", "Tactical", "Shrikes round the carrier, its shields turned our way. Come at it from both sides.");
       return w;
     },
@@ -281,11 +288,11 @@ export const LEVELS: Level[] = [
   },
   {
     id: "hold-the-lane", name: "Hold the Lane", stars: 4,
-    teaches: "Their help comes through the lane. Park the interdictor on it (Shift+G) and it drops out dazed, shields down.",
+    teaches: "Their help comes through the lane. Park the Anchor interdictor on it (Shift+G) and it drops out dazed, shields down.",
     build: (seed) => {
       const w = level(seed, 360, "loss", "The Compact holds the system. We pull back.");
       navy(w, ["interceptor", "bomber", "bomber", "escort"], undefined, 0.5);
-      const fr = addShip(w, "navy", "frigate", "Warden", -1250, 320, 0, false);
+      const fr = addShip(w, "navy", "frigate", "Anchor", -1250, 320, 0, false);
       fr.order = { k: "hold" };
       w.lane = { x: -100, z: 1250 };
       rim(w, "corvette", "Free Wind", 700, -200, { wings: ["interceptor"] });

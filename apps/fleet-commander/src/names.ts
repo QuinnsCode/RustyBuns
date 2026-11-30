@@ -11,7 +11,7 @@ export const SIDE_NAME: Record<Side, string> = { navy: "The Directorate", rim: "
 export const SHIP_NAME: Record<ShipKind, string> = {
   dreadnought: "Sovereign-class dreadnought",
   destroyer: "Lance-class destroyer",
-  frigate: "Warden interdictor",
+  frigate: "Anchor interdictor",
   sensor: "Argus sensor ship",
   corvette: "Compact corvette",
   cruiser: "Bastion cruiser",

@@ -63,6 +63,22 @@ export interface Ship {
   loudUntil: number;
   /** Where an ambusher waits (the theater): it goes back there when nothing it can see is close. */
   post: { x: number; z: number } | null;
+  /** A Compact capital ship's drive and engines, the stages under its shields; null on every other hull. */
+  core: Core | null;
+}
+
+/** Under the shields of a Compact capital ship: the hyperdrive at the stern, then the engines, each with its own hit
+ *  points. See `inside`, `stepCore` and `cornered`. */
+export interface Core {
+  drive: number; driveMax: number; engine: number; engineMax: number;
+  /** Seconds the jump drive takes to spool (0: this ship isn't going anywhere) and how far along it is. */
+  spool: number; spooled: number;
+  /** It has jumped out of the battle, damage and all. */
+  jumped: boolean;
+  /** A carrier whose engines are going: when they die and it goes cornered cat (0: not failing). */
+  diesAt: number;
+  /** The flights a carrier keeps below for that moment. */
+  surge: Role[];
 }
 
 export interface Craft { id: number; x: number; z: number; vx: number; vz: number; hp: number; dead: boolean; torps: number; cd: number; foe: number }
@@ -85,6 +101,8 @@ export interface Wing {
   saidAt: number;
   /** When its last craft died. */
   wipedAt: number;
+  /** A cornered carrier's rammers: they fly into the ship they attack. */
+  dive: boolean;
 }
 
 export interface Torp { id: number; side: Side; x: number; z: number; vx: number; vz: number; target: number; ttl: number; dead: boolean }
@@ -152,7 +170,7 @@ export interface World {
 }
 
 /** A level's rule: what the clock running out means (a strike you were too slow for is lost, a last stand you outlast
- *  is won), and a ship of yours that must reach a point alive. */
+ *  is won), and a ship of yours that must reach a point alive. A ship that jumps away (`spool`) loses it too. */
 export interface Goal {
   onTime: "win" | "loss"; why: string;
   escort?: { ship: number; x: number; z: number; r: number; why: string };
@@ -184,6 +202,11 @@ export const CRAFT: Record<Role, { speed: number; hp: number; dps: number; vs: R
 
 export const TORP = { speed: 190, dmg: 240, ttl: 9, bypass: 0.3, launch: 340 };
 export const DT = 0.1;
+const GATHER = 45;
+/** A capital ship's takedown: the drive and engines as shares of its hull. A carrier's engines take `warn` seconds to
+ *  die once shot through (its hull no lower than `holds` of full until then), and then it goes cornered cat: every flight off the deck, a wiped one back after `rebuild`
+ *  seconds, the first flight ramming for `dive` damage a craft. */
+export const TAKEDOWN = { drive: 0.2, engine: 0.25, warn: 6, holds: 0.15, flight: 5, rebuild: 6, dive: 110 };
 /** Zone defense. Its anchor sits `out` from the flagship. A wing's reach is its gun range (`gun`) plus what its speed
  *  covers in `react` seconds (a keener stance reacts sooner), `stretch` times that along the threat axis. Its field is
  *  1 at the anchor and falls off like a cloud: under `floor` the wing picks nothing up, and above it the chance of a
@@ -259,9 +282,27 @@ export function addShip(w: World, side: Side, kind: ShipKind, name: string, x: n
   const s: Ship = {
     id: w.nextId++, side, kind, name, x, z, a, v: 0, hull: h.hull, hullMax: h.hull, shield: h.shield, shieldMax: h.shield,
     lastHit: -99, hits: [], splitUntil: 0, order: { k: "hold" }, gunCd: rand(w) * 2, dead: false, auto, doctrine: "steady", focus: 0, boss: 0, stunUntil: 0, reserve: 0, loudUntil: 0, post: null,
+    core: side === "rim" && (kind === "carrier" || kind === "cruiser" || kind === "bulwark")
+      ? { drive: h.hull * TAKEDOWN.drive, driveMax: h.hull * TAKEDOWN.drive, engine: h.hull * TAKEDOWN.engine, engineMax: h.hull * TAKEDOWN.engine, spool: 0, spooled: 0, jumped: false, diesAt: 0, surge: kind === "carrier" ? ["interceptor", "bomber", "interceptor"] : [] }
+      : null,
   };
   w.ships.push(s);
   return s;
+}
+
+/** Start the jump drive: `seconds` from now the ship is gone, unless the drive dies first. */
+export function spool(s: Ship, seconds: number) { if (s.core) s.core.spool = seconds; }
+/** The ship now spooling to jump (or whose spool a dead drive stopped), for the bar on the HUD. */
+export const spooling = (w: World) => w.ships.find((s) => !s.dead && s.core?.spool);
+/** Dead in the water: engines gone, so it can't move. It can be broken, and this is where boarding shuttles will hook
+ *  in once there are any: a boardable ship is one they can take. */
+export const boardable = (s: Ship) => !s.dead && !!s.core && s.core.engine <= 0 && !s.core.diesAt;
+/** Craft a side fields by role: every flight in the air or below, a carrier's surge flights among them. */
+export function mix(w: World, side: Side) {
+  const n: Record<Role, number> = { interceptor: 0, bomber: 0, escort: 0, scout: 0 };
+  for (const g of w.wings) if (g.side === side) n[g.role] += g.size;
+  for (const s of w.ships) if (s.side === side && !s.dead && s.core && !boardable(s)) for (const r of s.core.surge) n[r] += TAKEDOWN.flight;
+  return n;
 }
 
 /** A wing in `home`'s hangar, launched at `at` seconds (docked until then). */
@@ -269,7 +310,7 @@ export function addWing(w: World, home: Ship, role: Role, name: string, size: nu
   const g: Wing = {
     id: w.nextId++, side: home.side, role, name, home: home.id, craft: [], stance: "neutral", formation: role === "bomber" ? "tight" : "screen",
     order: { k: "escort", target: home.id, targetIs: "ship" }, approach: "direct", x: home.x, z: home.z,
-    state: "launching", launchAt: at, group: 0, groupAt: 0, staged: true, waypoint: null, later: null, route: [], size, saidAt: -99, wipedAt: 0,
+    state: "launching", launchAt: at, group: 0, groupAt: 0, staged: true, waypoint: null, later: null, route: [], size, saidAt: -99, wipedAt: 0, dive: false,
   };
   w.wings.push(g);
   return g;
@@ -365,8 +406,51 @@ export function hitShip(w: World, s: Ship, dmg: number, fromX: number, fromZ: nu
   s.shield -= soaked;
   onShield -= soaked;
   s.hull -= through + onShield;
+  if (s.core) systems(w, s, through + onShield, src === "torps" && off >= (3 * Math.PI) / 4 ? dmg * bypass : 0);
   s.lastHit = w.t;
   if (s.hull <= 0) sink(w, s);
+}
+
+/** What a hit past a capital ship's shields does to its systems, on top of the hull: with the shields down it wears the
+ *  drive and then the engines. While they hold, the drive sits at the stern, so what a torpedo from astern slips past
+ *  them (`stern`) hits it directly. A carrier whose engines are going holds together until it has gone cornered. */
+function systems(w: World, s: Ship, dmg: number, stern: number) {
+  const c = s.core!, before = { drive: c.drive, engine: c.engine };
+  const take = (part: "drive" | "engine", most: number) => { const n = Math.min(c[part], most); c[part] -= n; dmg -= n; };
+  if (s.shield <= 0) { take("drive", dmg); if (!c.drive) take("engine", dmg); }
+  else take("drive", Math.min(stern, dmg));
+  if (before.drive > 0 && c.drive <= 0) say(w, "navy", "Tactical", c.spool ? `${s.name}'s drive is dead. She isn't jumping anywhere.` : `${s.name}'s drive is dead.`);
+  if (before.engine > 0 && c.engine <= 0) {
+    if (c.surge.length) { c.diesAt = w.t + TAKEDOWN.warn; say(w, "navy", "Tactical", `${s.name}'s engines are going. She'll throw everything at us: get back into your zones.`); }
+    else say(w, "navy", "Tactical", `${s.name} is dead in the water.`);
+  }
+  if (c.diesAt) s.hull = Math.max(s.hull, s.hullMax * TAKEDOWN.holds);
+}
+
+/** The jump spool, and the moment a carrier's engines die. */
+function stepCore(w: World, s: Ship, dt: number) {
+  const c = s.core!;
+  if (c.diesAt && w.t >= c.diesAt) { c.diesAt = 0; cornered(w, s); }
+  if (!c.spool || c.drive <= 0) return;
+  c.spooled += dt;
+  if (c.spooled < c.spool) return;
+  c.jumped = true; s.dead = true;
+  fx(w, "jump", s.side, s.x + Math.cos(s.a) * 600, s.z + Math.sin(s.a) * 600, s.x, s.z);
+  say(w, "navy", "Sensors", `${s.name} has jumped.`);
+  // What was still aboard went with her.
+  for (const g of w.wings) if (g.home === s.id && g.state !== "out") { g.state = "docked"; g.craft = []; }
+}
+
+/** A cornered carrier: the hangar empties at once at your flagship, the first flight to ram it. */
+function cornered(w: World, s: Ship) {
+  say(w, s.side, s.name, "Nowhere left to run. Everything off the deck, and take them with us!");
+  for (const g of w.wings) if (g.home === s.id && g.state === "launching") g.launchAt = w.t;
+  s.core!.surge.forEach((role, i) => {
+    const g = addWing(w, s, role, nextCall(w, s.side), TAKEDOWN.flight, w.t);
+    g.order = { k: "attack", target: w.flagship, targetIs: "ship" };
+    g.stance = "attack";
+    g.dive = i === 0;
+  });
 }
 
 function sink(w: World, s: Ship) {
@@ -440,6 +524,7 @@ export function orbitPoint(w: World, s: { x: number; z: number }) {
 }
 
 function moveShip(w: World, s: Ship, dt: number) {
+  if (boardable(s)) { s.v = 0; return; }
   const o = s.order;
   if (o.k === "hold") return steerShip(w, s, s.x, s.z, null, dt);
   if (o.k === "move") {
@@ -668,10 +753,11 @@ function stepWing(w: World, g: Wing, dt: number) {
   if (!live.length) {
     // A wing wiped out is rebuilt from its ship's spare craft 20 s later, while the ship lives.
     const home = ship(w, g.home);
-    if (home && home.reserve >= 2 && g.craft.length && w.t - g.wipedAt > 20) {
+    if (home && home.reserve >= 2 && g.craft.length && w.t - g.wipedAt > (boardable(home) ? TAKEDOWN.rebuild : 20)) {
       g.size = Math.min(g.size, home.reserve); home.reserve -= g.size;
       g.craft = []; g.state = "launching"; g.launchAt = w.t + 2; g.waypoint = null; g.later = null; g.route = [];
       g.order = { k: "escort", target: home.id, targetIs: "ship" };
+      g.dive = false;
     }
     return;
   }
@@ -709,7 +795,8 @@ function stepWing(w: World, g: Wing, dt: number) {
     // On a drawn route: past this point, on to the next. The group's clock starts once the route is flown.
     if (g.route.length && goal === g.route[0] && dist(g.x, g.z, goal.x, goal.z) < 40) { g.route.shift(); if (!g.route.length) g.groupAt = w.t; }
     if (g.state === "returning" && d < 60) {
-      g.state = "launching"; g.launchAt = w.t + 6;
+      const home = ship(w, g.home);
+      g.state = "launching"; g.launchAt = w.t + (home && boardable(home) ? 2 : 6);
       g.order = { k: "escort", target: g.home, targetIs: "ship" }; g.waypoint = null; g.route = [];
       for (const c of live) { c.torps = st.torps; c.hp = st.hp; }
       return;
@@ -724,7 +811,7 @@ function stepWing(w: World, g: Wing, dt: number) {
     c.cd -= dt;
     // Who to fight: dogfights inside the stance's radius (round the charge when escorting).
     const centre = chargePos && g.stance === "defend" ? chargePos : c;
-    const fights = g.state === "out" && g.role !== "bomber" && g.role !== "scout";
+    const fights = g.state === "out" && g.role !== "bomber" && g.role !== "scout" && !g.dive;
     // A zone or a shadow goes only for its mark (and whatever is already under its guns); anything else, what comes
     // inside its stance's reach.
     const mark = o.k === "man" ? o.target : o.k === "zone" ? o.on : null;
@@ -779,6 +866,11 @@ function stepWing(w: World, g: Wing, dt: number) {
       }
       return;
     }
+    // A rammer: the craft is the warhead.
+    if (g.dive && d < HULL[ts.kind].r) {
+      hitShip(w, ts, TAKEDOWN.dive, c.x, c.z, 0.3, g.side, "craft");
+      return hitCraft(w, g, c, c.hp);
+    }
     // Fighters strafing a hull: small, but it adds up and draws the point defence.
     if (d < HULL[ts.kind].r + 60) {
       hitShip(w, ts, st.dps * st.vsShip * atk * tranceMul * dt, c.x, c.z, 0.2, g.side, "craft");
@@ -809,12 +901,13 @@ function stepTorps(w: World, dt: number) {
 }
 
 /** A play's waiting arms: once every wing of a group is at its waypoint they all go at once (a pincer lands both
- *  arms together). A group whose other arm is lost or stuck goes anyway after 25 s. */
+ *  arms together). A group whose other arm is lost or stuck goes anyway after `GATHER` s: long enough for bombers to
+ *  get round to a stern from across the table. */
 export function releaseGroups(w: World) {
   const groups = new Map<number, Wing[]>();
   for (const g of w.wings) if (g.group && g.waypoint && alive(g).length && g.state === "out") groups.set(g.group, [...(groups.get(g.group) ?? []), g]);
   for (const [, gs] of groups) {
-    const ready = gs.every((g) => dist2(g, g.waypoint!) < 3600) || w.t - Math.min(...gs.map((g) => g.groupAt)) > 18;
+    const ready = gs.every((g) => dist2(g, g.waypoint!) < 3600) || w.t - Math.min(...gs.map((g) => g.groupAt)) > GATHER;
     if (!ready) continue;
     for (const g of gs) { g.waypoint = null; g.staged = true; }
     const lead = gs[0];
@@ -847,6 +940,7 @@ export function step(w: World, brains: Brain[] = []) {
   releaseGroups(w);
   for (const wave of w.waves) if (!wave.done && w.t >= wave.at) arrive(w, wave);
   for (const s of w.ships) if (!s.dead) { moveShip(w, s, dt); shipGuns(w, s, dt); }
+  for (const s of w.ships) if (!s.dead && s.core) stepCore(w, s, dt);
   for (const g of w.wings) stepWing(w, g, dt);
   stepTorps(w, dt);
   judge(w);
@@ -901,7 +995,9 @@ function judge(w: World) {
   }
   if (w.planet.base <= 0) { w.outcome = "win"; w.why = `The Compact base on ${w.planet.name} burns.`; return; }
   const rimLeft = w.ships.some((s) => !s.dead && s.side === "rim") || w.waves.some((v) => !v.done);
-  if (!rimLeft) { w.outcome = "win"; w.why = `Every Compact hull over ${w.planet.name} is broken. The base is yours to take.`; return; }
+  const away = w.ships.find((s) => s.core?.jumped);
+  if (away && w.goal) { w.outcome = "loss"; w.why = w.goal.why; return; }
+  if (!rimLeft) { w.outcome = away ? "draw" : "win"; w.why = away ? `The ${away.name} jumped clear. Nothing else of theirs is left.` : `Every Compact hull over ${w.planet.name} is broken. The base is yours to take.`; return; }
   if (w.t >= w.limit) {
     if (w.goal) { w.outcome = w.goal.onTime; w.why = w.goal.why; }
     else { w.outcome = "draw"; w.why = "Time: the Compact holds on long enough to evacuate."; }
