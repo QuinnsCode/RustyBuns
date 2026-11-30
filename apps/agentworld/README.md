@@ -54,12 +54,12 @@ known by its calls. An open stream keeps the room's Durable Object awake: 128 MB
 $0.0058 an hour for each room with an agent connected (about $4.20 a month if left open all the time), after the plan's
 included 400,000 GB-s a month.
 
-1. **Connect your agent**, in the middle: pick Claude Code, Codex, opencode, T3 Code or Other, then two steps, each
-   with its own Copy: the agent's `mcp add` line, and the command that starts it (Other: copy the prompt, then paste it
-   into your agent). The next one to do is lit. Under them, what to do when the agent is already running (restart and
-   resume it: none of them documents loading a newly added server into a running session). Connecting is the gate: the
-   page moves on when the agent's MCP client connects (its `initialize`: the relay sends the page a `hello` with the
-   client's name, mapped to one the page knows), or at its first call for an agent that came in by curl.
+1. **Paste this into your agent's chat**, in the middle: the prompt, one big Copy, for Claude Code, Codex or any agent
+   that can run commands; one already open is fine, and nothing is installed. The prompt asks the agent to say it is
+   connected first (`curl` to `<room>/status`), and that first call moves the page on. A minute after Copy with nothing
+   heard, **Not connected yet?** says what to check. Folded under it, **Add AgentWorld as a tool** has Claude Code's
+   `mcp add` line, for people who use it a lot; its `initialize` moves the page on too (the relay sends the page a
+   `hello` with the client's name, mapped to one the page knows).
 2. **Connected**: the console becomes a terminal window you drag by its title bar (or move with the arrow keys while
    the bar has the focus); it keeps its place for the tab, stays on screen, and on a phone stays docked. The title bar
    has full screen, the eye and Hide. A small card says who is connected. Suggestions are in one place, "Try one of
@@ -80,7 +80,7 @@ goes with the reply to the agent's next call, as `user_note`, so it hears you wh
 stopped, nothing happens until you say something in its chat. Anyone who opens the room's link can send one, and your
 agent is told to follow it for the world only. The ways in:
 
-- **Add it as an MCP server** (the default: step 1's Copy, for the agent picked):
+- **Add it as an MCP server** (the console's folded "Add AgentWorld as a tool" has Claude Code's line):
   - Claude Code: `claude mcp remove agentworld >/dev/null 2>&1; claude mcp add --transport http agentworld <room>/mcp`
     (the first half makes it safe to run again)
   - Codex: `codex mcp add agentworld --url <room>/mcp`
@@ -89,7 +89,7 @@ agent is told to follow it for the world only. The ways in:
 
   The agent is listed three tools: `world_build`, `world_edit` and `page_status`, so it reads little. Add the line with
   `<room>/mcp?all` to be listed every tool below.
-- **Paste into any agent.** "Copy prompt" gives you a few lines that say: use `world_build` if you have it, and if not,
+- **Paste into any agent** (the default). "Copy" gives you a few lines that say: use `world_build` if you have it, and if not,
   write `world.js` and post it with `curl`. Nothing to install.
 - **A skill,** for an agent that has skills and can run `curl`. One file per room, holding the kit's calls:
   `curl -s --create-dirs -o ~/.claude/skills/agentworld/SKILL.md <room>/skill.md` (the same text works pasted).

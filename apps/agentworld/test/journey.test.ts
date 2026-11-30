@@ -38,7 +38,7 @@ test("landing to world to galaxy: one bright next step on each screen, and the g
   expect(await tab.eval<string[]>(`[...document.querySelectorAll(".landing .bright")].map((b) => b.textContent)`)).toEqual([expect.stringContaining("Create your world")]);
 
   // Create your world, signed in at the stand-in eqosys: back on your world, and the next step has the focus: Pick your
-  // land (Copy quiet under it), then, the desert kept, Copy prompt.
+  // land (Copy quiet under it), then, the desert kept, Copy: the prompt.
   eqosys.as({ id: "u_ada", email: "ada@example.com", name: "Ada" });
   const room = await signIn(tab, eqosys.url);
   await waitFor(tab, "Pick your land focused", `document.activeElement?.matches(".pick [data-land]")`);
@@ -173,4 +173,15 @@ test("signed out, pointing at or touching the Galaxy tile gets nothing ready", a
   await Bun.sleep(1500);
   expect(await galaxyFetches(tab)).toEqual([]);
   expect(await tab.eval<string>(`agentGalaxy.state().preload.now`)).toBe("none");
+});
+
+test("a pasted prompt needs no setup: the agent's first curl says it is connected", async () => {
+  const room = "pastedroom234567";
+  const tab = await openTab(chrome.cdp, { w: 1280, h: 800 }, false, true);
+  await load(chrome.cdp, tab, `${base}/r/${room}`, 0);
+  await waitFor(tab, "the page", `!!document.querySelector(".l-skip, .dock")`, 60_000);
+  await tab.eval(`document.querySelector(".l-skip")?.click()`);
+  await waitFor(tab, "the relay", `!!document.querySelector(".live.on")`, 20_000);
+  expect((await fetch(`${base}/api/r/${room}/status`, { method: "POST", body: "connected" })).ok).toBe(true);
+  await waitFor(tab, "Connected", `document.querySelector(".dock").dataset.stage === "ask" && document.querySelector(".feed .t-say")?.textContent.includes("connected")`);
 });
