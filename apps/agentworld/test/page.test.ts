@@ -6,7 +6,7 @@ import { Effect } from "effect";
 import { BUILD_TOOLS, decode, decodeReadFile, inputSchema, type Request, TOOLS } from "../src/tools.ts";
 import { apply, FILE_MAX, listing, type Page, starter, WORLD_MAX } from "../src/page.ts";
 import { worldDoc, WORLD_CSP } from "../src/world.ts";
-import { CopyText, CreateWorld, FocusNext, MarkMade, PageMessage, ProfilePageNoDeps, ReportPage } from "../src/ProfilePage.ts";
+import { CoolCopy, CopyText, CreateWorld, FocusNext, MarkMade, PageMessage, ProfilePageNoDeps, ReportPage } from "../src/ProfilePage.ts";
 import { ASKS } from "../src/asks.ts";
 import { claudeStart, CLAUDE_INSTALL, linksFor, prompt } from "../src/doors.ts";
 import { clampSpot } from "../src/drag.ts";
@@ -131,6 +131,7 @@ test("screen one is the Terminal line, with the prompt for other agents behind a
       .click(HtmlLocator.role("button", { name: "Copy the line" }))
       .expectExact(CopyText.make({ what: "line", text: line }))
       .resolve(CopyText, PageMessage.CompletedCopy({ what: "line" }))
+      .resolve(CoolCopy, PageMessage.CooledCopy({ what: "line" }))
       .expect(HtmlLocator.role("region", { name: "Waiting for your agent" })).toExist()
       .expect(Locator.text("Claude asks if you trust this folder: say yes.")).toExist();
   })));
@@ -287,7 +288,8 @@ test("the thread: a copied ask and a note each get a line, the agent's status is
     const lines = () => s.model.log.map((l) => [l.kind, l.tool]).reverse();
     s.send(PageMessage.Heard({ agent: "Claude Code", ago: 0, now: 1000, live: false }));
     s.send(PageMessage.ClickedCopy({ what: "idea", text: ASKS[0]! }));
-    s.resolve(CopyText, PageMessage.CompletedCopy({ what: "idea" }));
+    s.resolve(CopyText, PageMessage.CompletedCopy({ what: "idea" }))
+      .resolve(CoolCopy, PageMessage.CooledCopy({ what: "idea" }));
     s.send(PageMessage.ReceivedAgentCall({ call: { call: 1, tool: "page_status", request: { _tag: "Status", text: "Asking about the ground" } } }));
     s.resolve(ReportPage, PageMessage.CompletedReportPage());
     // Two notes wait together: each is its own line, once.
@@ -326,7 +328,8 @@ test("the pill, the card and the screen agree: a held stream, a bye, then only t
     const line = claudeStart(linksFor(props.origin, props.room));
     s.click(HtmlLocator.role("button", { name: "Copy the line" }))
       .expectExact(CopyText.make({ what: "line", text: line }))
-      .resolve(CopyText, PageMessage.CompletedCopy({ what: "line" }));
+      .resolve(CopyText, PageMessage.CompletedCopy({ what: "line" }))
+      .resolve(CoolCopy, PageMessage.CooledCopy({ what: "line" }));
     // Back, with no stream: only the time since it was heard.
     s.subscription("heard", heard(false)).subscription("clock", min(1));
     shows("MCP: active", "Connected", connected);
@@ -349,9 +352,25 @@ test("an idea you copied is shown as not sent yet, never as one of your \"you >\
       .expectMount(DragConsole({ room: props.room }))
       .click(HtmlLocator.role("button", { name: "Copy the idea" }))
       .resolve(CopyText, PageMessage.CompletedCopy({ what: "idea" }))
+      .resolve(CoolCopy, PageMessage.CooledCopy({ what: "idea" }))
       .expect(inThread("copied · paste it into Claude")).toExist()
       .expect(inThread(ASKS[0]!)).toExist()
       .expect(inThread("you >")).toBeAbsent();
+  })));
+
+test("a pressed Copy keeps its label and is off until it comes back", () =>
+  run(Effect.gen(function* () {
+    const s = yield* HtmlScene.make(ProfilePageNoDeps, props);
+    const button = (name: string) => HtmlLocator.role("button", { name });
+    s.click(button("Copy the line"))
+      .expect(button("Copied")).toBeDisabled()
+      .expect(button("Copied")).toHaveText("Copy")
+      .resolve(CopyText, PageMessage.CompletedCopy({ what: "line" }))
+      // Copying the line moved to Waiting, whose own Copy is still off.
+      .expect(button("Copied")).toBeDisabled()
+      .resolve(CoolCopy, PageMessage.CooledCopy({ what: "line" }))
+      .expect(button("Copy the line")).toBeDisabled(false)
+      .expect(button("Copy the line")).toHaveText("Copy");
   })));
 
 test("suggestions are one place: no ask bubble once connected, and a ready-made world's own ask comes first", () =>
@@ -375,6 +394,7 @@ test("a minute after Copy with nothing heard, the console says what to check", (
       .expect(help).toBeAbsent()
       .click(HtmlLocator.role("button", { name: "Copy the line" }))
       .resolve(CopyText, PageMessage.CompletedCopy({ what: "line" }))
+      .resolve(CoolCopy, PageMessage.CooledCopy({ what: "line" }))
       .subscription("clock", PageMessage.Ticked({ now: 505_000 }))
       .subscription("clock", PageMessage.Ticked({ now: 564_000 }))
       .expect(help).toBeAbsent()
