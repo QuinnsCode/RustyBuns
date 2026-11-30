@@ -24,8 +24,7 @@ Open the page. It gives itself a room and lands on one screen over a rainy night
 city, all of it on one screen with no scrolling: the sign, the pitch, the four parts it's built from (Effect
 UI, WebMCP, Cloudflare Artifacts, Effect), the three steps as pictures, and one bright button. **Create your world**
 signs you in with eqosys and opens your world: the server keeps one per account (`POST /api/me/world`), the room you
-first signed in from, so signing in on another browser lands you in the same world, its files from the server. Signed
-in already, it goes straight there, and where eqosys can't be reached (local dev) it says so in one line. Signed out,
+first signed in from, so signing in on another browser lands you in the same world, its files from the server. Signed in already and back at `/`, the same landing shows over your own world, with a **My world** button that opens it (back from signing in, it opens at once); where eqosys can't be reached (local dev) it says so in one line. Signed out,
 everything but the galaxy works, in a room this browser keeps; sign in later and that room becomes your world. Once your AI has built it, your eqosys account keeps
 the **World builder** achievement (built signed out, it is sent when you sign in). Under Create your world, four ready-made 3D worlds (harbour town, coral reef, autumn orchard, windmill valley; `src/worlds.ts`) load in
 one click with no AI connected, on the landing (and in Cmd+K while you are on it), each with one thing to ask your AI next.
@@ -51,7 +50,8 @@ pill, the small card and the help all read it. **Hide** puts the console away, *
 | Waiting | **Claude asks if you trust this folder: say yes.** Claude already open? Type `/exit`, then paste the line again | a hello or a call |
 | Help (60 s) | Three checks: install Claude Code, `/mcp` says connected, paste in Terminal and not in Claude | a hello or a call |
 | Connected | **Now tell Claude what you want**: ideas to copy (`src/asks.ts`) and a note box | the first build or edit |
-| Building, Made | The files going up; then World builder and **Roam** | a clean load makes it |
+| Building | The files going up | a clean load makes it |
+| Made | **How your land is built**: the kit parts `world.js` calls, each an icon with its count (`src/parts.ts`), the files and their size, every version kept in Cloudflare Artifacts; two buttons, **Edit it** (copies `Change my world: `) and **Explore the galaxy** | |
 | Your agent left | The same line as Connect, so it works from any folder (the prompt, for another agent) | it comes back, to where you were |
 
 Nothing else shows before an agent connects: no ready-made worlds, no Roam, no Undo. A world already made opens on
@@ -85,7 +85,7 @@ has the focus); it keeps its place for the tab, stays on screen, and on a phone 
 screen, the eye and Hide. It reads as **a thread with your agent**: the notes you leave are your `you >` lines, an ask you
 copied shows dim as not sent yet, its status lines and calls are its replies, and the note box is the input line. Ideas are a ready-made
 world's own first, then a library of about a hundred, a new one every ten seconds or on shuffle. Building and Made show
-**the files** as a small isometric picture: a block a file, taller the bigger it is. Connected, Building and Made keep
+**the files** as a small isometric picture: a block a file, taller the bigger it is. Connected and Building keep
 Undo, Reset, Save a GIF and Roam, and say in a line what Effect UI, Effect, WebMCP and Cloudflare Artifacts are doing
 there, with a link to each one's docs.
 

@@ -83,6 +83,14 @@ body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: #fafafa; col
 .oops { display: flex; gap: 8px; color: var(--t-bad); font-size: 12px; overflow-wrap: anywhere; }
 .oops .l-i { width: 16px; height: 16px; flex: none; }
 .stage.won .badge { display: inline-flex; align-items: center; gap: 6px; align-self: center; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--t-bg); background: var(--t-cmd); }
+.stage.won .parts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.stage.won .parts li { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; font-size: 12px; color: var(--t-dim); background: rgba(255, 255, 255, .06); }
+.stage.won .parts li b { color: #fff; font-variant-numeric: tabular-nums; }
+.stage.won .parts .l-i, .stage.won .kept .l-i { width: 15px; height: 15px; color: var(--t-call); }
+.stage.won .built-head { margin: 0; text-align: center; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--t-dim); }
+.stage.won .kept { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; font-size: 12px; }
+.stage.won .kept a { color: var(--t-call); text-underline-offset: 3px; }
+.stage.won .made-acts { grid-template-columns: 1fr 1fr; }
 .stage.won .badge .l-i { width: 14px; height: 14px; }
 @media (max-width: 640px) {
   .dock, .dock.slim { left: 8px; right: 8px; bottom: 8px; top: auto; transform: none; width: auto; max-height: 86vh; }
@@ -293,6 +301,8 @@ world-frame { display: contents; }
 .landing button.l-create { display: inline-flex; align-items: center; gap: 10px; font: 600 clamp(15px, 1.5vw, 18px) var(--l-body); letter-spacing: .04em; padding: 14px 26px; border-radius: 14px; border: 0; cursor: pointer; color: var(--night); background: var(--pink); box-shadow: 0 0 28px color-mix(in srgb, var(--pink) 60%, transparent); }
 .landing button.l-create:hover { background: color-mix(in srgb, var(--pink) 85%, #fff); }
 .landing button.l-create .l-i { width: 20px; height: 20px; filter: none; }
+.landing button.l-create.l-mine { color: var(--pink); background: transparent; box-shadow: inset 0 0 0 2px var(--pink); }
+.landing button.l-create.l-mine:hover { background: color-mix(in srgb, var(--pink) 14%, transparent); }
 .l-go-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
 .l-who { font-size: 12px; color: var(--l-dim); }
 .l-try { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }

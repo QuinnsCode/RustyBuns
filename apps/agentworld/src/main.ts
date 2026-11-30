@@ -24,7 +24,7 @@ const newRoom = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b)
 
 // Back from signing in with eqosys (account.ts): the person's own world opens, landing passed.
 const back = location.pathname === "/" ? await backFromSignIn() : null;
-// Signed in already and back at the root: straight to your world, no landing.
+// Signed in already and back at the root: your world, under the landing, with My world to open it.
 const returning = location.pathname === "/" && back === null && login() ? mine() : null;
 // The room's link is its key, so it stays out of the address bar (owner, 2026-11-29: people stream this page): the page
 // shows as /world, and this tab keeps its room (sessionStorage), so a reload opens the same world. A /r/<room> link
@@ -53,7 +53,7 @@ if (who && made && room === mine()) void worldBuilder();
 // Before the page mounts, so the first world's load is seen.
 startPictures(room);
 
-const Main = BrowserHost.mount(ProfilePage, { room, origin: location.origin, initial, full: new URLSearchParams(location.search).has("full"), landing: kept === null && fromServer === null && back === null && returning === null, who, made, back: back !== null }, document.getElementById("app")!)
+const Main = BrowserHost.mount(ProfilePage, { room, origin: location.origin, initial, full: new URLSearchParams(location.search).has("full"), landing: back === null && (returning !== null || (kept === null && fromServer === null)), who, made, back: back !== null, mine: returning !== null }, document.getElementById("app")!)
   .pipe(Layer.provide(agent(room, initial)), Layer.provide(devtools()));
 
 // What follows reads the page, so it waits until the mount is up: with DevTools (dev) that isn't at once.

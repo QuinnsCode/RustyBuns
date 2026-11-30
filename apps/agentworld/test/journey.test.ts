@@ -124,10 +124,14 @@ test("landing to world to galaxy: one bright next step on each screen, and the g
     expect(await tab.eval<number>(`document.querySelectorAll(".galaxy-layer").length`)).toBe(1);
   }
 
-  // Back at the root another day, signed in: straight to your world, no landing.
+  // Back at the root another day, signed in: the landing, on your world's room, and My world opens it.
   await load(chrome.cdp, tab, base, 0);
-  await waitFor(tab, "your world", `location.pathname === "/world" && sessionStorage.getItem("agentworld:tab") === "${room}" && !!document.querySelector(".dock")`, 30_000);
-  expect(await tab.eval<boolean>(`!!document.querySelector(".landing")`)).toBe(false);
+  await waitFor(tab, "the landing", `location.pathname === "/world" && sessionStorage.getItem("agentworld:tab") === "${room}" && !!document.querySelector(".landing .l-mine")`, 30_000);
+  await tab.eval(`document.querySelector(".landing .l-mine").click()`);
+  await waitFor(tab, "your world", `!document.querySelector(".landing") && document.querySelector(".dock")?.dataset.state === "made"`);
+  // Made: how it is built, and exactly two buttons, Edit it and the galaxy.
+  expect(await tab.eval<number>(`document.querySelectorAll(".stage.won .parts li").length`)).toBeGreaterThan(0);
+  expect(await tab.eval<string[]>(`[...document.querySelectorAll(".stage.won button")].map((b) => b.dataset.copy ?? (b.hasAttribute("data-galaxy-tile") ? "galaxy" : "other"))`)).toEqual(["edit", "galaxy"]);
   expect(tab.noise.filter((n) => !n.startsWith("HTTP "))).toEqual([]);
 });
 
