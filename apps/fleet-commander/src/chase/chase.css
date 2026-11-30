@@ -7,7 +7,6 @@
 .chase h3.caught { color: #57d68f; }
 .chase h3.escaped { color: var(--rim); }
 .chase p { margin: 0; color: var(--dim); text-align: center; }
-.chase button { display: inline-flex; align-items: center; gap: 8px; }
 .chase-chain { width: min(900px, 100%); height: auto; flex: none; overflow: visible; }
 .chase-chain > path { stroke: rgba(120, 190, 255, 0.25); stroke-width: 5; }
 .chase-chain text { fill: var(--ink); font: 700 19px var(--face); text-anchor: middle; }
@@ -25,9 +24,13 @@
 .chase-phases li.now { color: #05080f; background: var(--navy); border-color: var(--navy); }
 .chase-phases li.done { color: #57d68f; }
 .chase-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
-.chase-acts .primary { padding: 10px 22px; border-radius: 12px; font-size: 18px; }
+.chase-acts .primary { width: 84px; }
+.chase-wait { display: inline-flex; align-items: center; gap: 6px; }
 .chase-acts input { width: 220px; }
-.chase-acts output { min-width: 17ch; }
+.chase-stats { display: flex; gap: 18px; margin: 0; padding: 0; list-style: none; }
+.chase-stats li { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); }
+.chase-stats b { color: var(--ink); }
+.chase-acts .chase-stats b { min-width: 4ch; }
 .chase-race { width: 100%; height: auto; }
 .chase-race path { fill: none; stroke-width: 4; }
 .chase-race .axis { stroke: var(--edge); stroke-width: 2; }

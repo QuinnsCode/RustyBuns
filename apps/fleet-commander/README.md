@@ -80,7 +80,8 @@ which also sits on a small keycap. A play card is its drawing. A wing's card sho
 for what it is doing. "Fleet Commander" alone is the battle system: drawing plays and calling them.
 
 **Menu keys:** **1-6** pick a mode, **?** how to play. In the level list **1-9, 0, Q, W, E** start a level and **Esc**
-goes back. At the debrief **Enter** goes to the Table and **Esc** to the menu. At the Table **1-3** pick who draws, **P**
+goes back. On the chase screen **Enter** is the big button (Engage, Jump, New chase), **← →** set the wait and **Esc**
+goes to the menu. At the debrief **Enter** goes to the Table and **Esc** to the menu. At the Table **1-3** pick who draws, **P**
 pen, **Backspace** take back, **C** wipe, **Enter** keep, **T** test, **G** fight. In battle **Esc** twice leaves; in the
 Theater **[ ] ; '** requisition a wing and **J** buys thermal sensors.
 
