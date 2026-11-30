@@ -1,4 +1,4 @@
-import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,14 +6,19 @@ import { serve, type Gh } from "./pushes.ts";
 
 setDefaultTimeout(30_000);
 
+// A Wednesday noon: "today" and "this week" turn over at midnight, so on the real clock a commit from
+// minutes ago counts as yesterday's, and just into a Monday as last week's (#6675).
+setSystemTime(new Date(2026, 10, 25, 12));
+
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3600e3).toISOString();
+// A commit that must count as "today" is stamped hoursAgo(0): any earlier is yesterday just after midnight.
 type Run = { status: string; conclusion: string | null; name: string };
 const pass = (name: string): Run => ({ status: "completed", conclusion: "success", name });
 // Repos as gh would answer: one passing with 150 commits in the last hour (two pages), one with a
 // workflow still running, one where one of two workflows failed, one archived. Anything else is a
 // repo gh can't find.
 const repos: Record<string, { archived?: boolean; runs: Run[]; commits: string[] }> = {
-  "me/live": { runs: [pass("typecheck"), pass("apps")], commits: Array.from({ length: 150 }, () => hoursAgo(0.2)) },
+  "me/live": { runs: [pass("typecheck"), pass("apps")], commits: Array.from({ length: 150 }, () => hoursAgo(0)) },
   "me/testing": { runs: [pass("typecheck"), { status: "in_progress", conclusion: null, name: "apps" }], commits: [] },
   "me/broken": { runs: [pass("typecheck"), { status: "completed", conclusion: "failure", name: "apps" }], commits: [hoursAgo(30)] },
   "me/gone": { archived: true, runs: [pass("ci")], commits: [] },
@@ -41,7 +46,7 @@ const dir = mkdtempSync(join(tmpdir(), "pushes-"));
 const file = join(dir, "pushes.json");
 const server = serve({ port: 0, file, gh, ping: async () => true });
 const base = `http://localhost:${server.port}`;
-afterAll(() => { server.stop(true); rmSync(dir, { recursive: true, force: true }); });
+afterAll(() => { setSystemTime(); server.stop(true); rmSync(dir, { recursive: true, force: true }); });
 
 type Data = { scanning: boolean; repos: string[]; scan: { rows: { repo: string; light: string; why: string; run: string | null; today: number; week: number; days: number[]; last: { subject: string } | null }[] } | null };
 async function data(): Promise<Data> {

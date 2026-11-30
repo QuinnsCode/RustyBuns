@@ -603,6 +603,56 @@ function grillePlate(b: Build, m: THREE.Matrix4) {
   b.pieces.push(...onto(m, [box("metal", [0.05, 0.014, 0.003], [0, 0, 0.0015], { bevel: 0.001 })]));
 }
 
+// ---- rigging hardware, on a side face looking along s * x ----------------------------------------------------------
+
+/** A socket-head screw in a washer on a side face at `x`, looking along `s` * x. */
+function capScrew(s: number, x: number, y: number, z: number, r = 0.0075): Piece[] {
+  const at = (k: number): THREE.Vector3Tuple => [x + s * k, y, z];
+  return [disc("metal", r, 0.0016, "x", at(0.0008), 8), disc("knob", r * 0.62, 0.003, "x", at(0.0026), 6), disc("cavity", r * 0.3, 0.0004, "x", at(0.0042), 4)];
+}
+
+/** A flat steel rigging strap `w` along z and `h` tall on a side face at `x`, a column of holes cut through it at
+ * `col` (z from its middle), so each shows the dark behind; a screw near each end. */
+function holeStrap(s: number, x: number, y: number, z: number, w: number, h: number, holes: number, r: number, col = 0): Piece[] {
+  const t = 0.003, ys = Array.from({ length: holes }, (_, i) => ((i + 0.5) / holes - 0.5) * (h - 0.05));
+  // built facing +z (its x runs to -z or +z once turned to face the side)
+  const u = -s * col;
+  const strap = frontPlate("panel", rect(0, 0, w, h), ys.map((v) => circle(u, v, r, 8)), t, t);
+  strap.geo.applyMatrix4(new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationY((s * Math.PI) / 2)));
+  // one dark strip behind the holes, the strap covering it between them
+  return [strap, box("cavity", [0.0004, h - 0.05, r * 2.3], [x + s * 0.0004, y, z + col], { bevel: 0 }),
+    ...[-1, 1].flatMap((k) => capScrew(s, x + s * t, y + k * (h / 2 - 0.012), z + col, Math.min(0.0065, w * 0.2)))];
+}
+
+/** A ball-lock pin seated in a side face at `x`: its collar and button head, the ring pull hanging `hang` (1 up, -1
+ * down) from it, and a wire lanyard sagging from the ring to an eye screwed to the face at `eye` (y, z). `proud` scales
+ * how far it all stands off the face, for a box whose published width ends close to that face. */
+function quickPin(s: number, x: number, y: number, z: number, hang: 1 | -1, eye: [number, number], proud = 1): Piece[] {
+  const at = (k: number): THREE.Vector3Tuple => [x + s * k * proud, y, z], R0 = 0.0105;
+  const ring = new THREE.TorusGeometry(R0, 0.0017, 4, 10).toNonIndexed().rotateY(Math.PI / 2);
+  ring.translate(x + s * 0.0105 * proud, y + hang * (R0 + 0.004), z);
+  const from = new THREE.Vector3(x + s * 0.0105 * proud, y + hang * (2 * R0 + 0.004), z), to = new THREE.Vector3(x + s * 0.003, eye[0], eye[1]);
+  // the wire's belly hangs below both ends and stands off the face
+  const belly = new THREE.Vector3(x + s * 0.022 * proud, Math.max(0.004, Math.min(from.y, to.y) - 0.03), (from.z + to.z) / 2 - 0.012);
+  const wire = new THREE.QuadraticBezierCurve3(from, belly, to).getPoints(5);
+  return [
+    disc("chrome", 0.0075, 0.003 * proud, "x", at(0.0015), 8), disc("knob", 0.008, 0.008 * proud, "x", at(0.007), 10), disc("chrome", 0.0042, 0.005 * proud, "x", at(0.0135), 6),
+    { geo: ring, slot: "metal" },
+    ...wire.slice(1).map((p, i) => rod("metal", wire[i]!.toArray(), p.toArray(), 0.0009, 3)),
+    ...capScrew(s, x, eye[0], eye[1], 0.0045),
+  ];
+}
+
+/** A printed label: a black plate `w` by `h` with its lines of pale print (the stroke letters of `print`), stuck on a
+ * face looking along +x, -x or -z at `at`. */
+function label(lines: string[], w: number, h: number, face: "left" | "right" | "back", at: THREE.Vector3Tuple): Piece[] {
+  const row = h / (lines.length + 0.4), size = Math.min(row * 0.62, w / (Math.max(...lines.map((l) => l.length)) + 1));
+  const flat = [box("knob", [w, 0.001, h], [0, 0.0005, 0]), ...lines.flatMap((l, i) => print(l, 0, 0.0013, (i - (lines.length - 1) / 2) * row, size))];
+  // `print` lies flat facing +y with its top toward -z: stand it up, its top toward +y, facing out of the face
+  const n = new THREE.Vector3(...NORMAL[face]), reads = new THREE.Vector3(0, 1, 0).cross(n);
+  return onto(new THREE.Matrix4().makeBasis(reads, n, new THREE.Vector3(0, -1, 0)).setPosition(...at), flat);
+}
+
 function ampHead(): Build {
   const [w, h] = GEAR_SIZES["amp-head"], d = GEAR_SIZES["amp-head"][2] - 0.03, b: Build = { pieces: [], marks: [] }, body = h - 0.03;
   b.pieces.push(box("tolex", [w, body - 0.012, d], [0, 0.012 + (body - 0.012) / 2, 0], { bevel: 0.012 }));
@@ -2390,11 +2440,9 @@ function a12Pieces(): Record<string, Build> {
   drivers.pieces.push(...horn(mm(230), mm(270), 0.05, new THREE.Matrix4().makeTranslation(0, h / 2, floor + 0.052), 12));
   // the rigging: a steel plate along the front and back edges of each side, the lugs and their pins
   const px = (s: number) => s * (inner / 2 + (w - inner) / 4), pw = (w - inner) / 2;
-  // a quick-release pin through a lug, its ring head outside and its lanyard running in toward the box's middle
-  const pin = (s: number, y: number, z: number, hang: 1 | -1) => {
-    const x = px(s);
-    rig.pieces.push(disc("chrome", 0.0065, pw + 0.02, "x", [x, y, z], 8), disc("chrome", 0.008, 0.008, "x", [x + s * (pw / 2 + 0.014), y, z], 8));
-    rig.pieces.push(rod("metal", [x + s * (pw / 2 + 0.014), y, z], [x + s * (pw / 2 + 0.01), y + hang * 0.03, z - 0.01], 0.0012, 3));
+  // a ball-lock pin through a lug, its head outboard of the side's face, its lanyard's eye `eye` (y, z) on that face
+  const pin = (s: number, y: number, z: number, hang: 1 | -1, eye: [number, number]) => {
+    rig.pieces.push(disc("chrome", 0.0065, pw, "x", [px(s), y, z], 8), ...quickPin(s, s * (w / 2), y, z, hang, eye));
   };
   // a hang stacks boxes `h` apart: the top pin is the bottom pin's height over the top, so box to box they meet
   const fz = f - mm(17), hingeZ = fz - mm(81), rz = fz - mm(466), py = lug - 0.004;
@@ -2405,18 +2453,27 @@ function a12Pieces(): Record<string, Build> {
     // the lugs: the front one at the top corner, the rear one at the back's top, each standing up past the top
     for (const z of [fz, rz]) rig.pieces.push(box("panel", [pw - 0.002, 0.04, mm(34)], [x, top(z) + lug - 0.02, z], { bevel: 0.006 }));
     rig.pieces.push(disc("panel", mm(10), pw - 0.002, "x", [x, h - mm(1.5) - 0.004, hingeZ], 10));
-    pin(s, h + py, fz, -1);
-    pin(s, py, fz, 1);
-    pin(s, taper + mm(14), rz, 1);
+    pin(s, h + py, fz, -1, [h - 0.085, fz - 0.03]);
+    pin(s, py, fz, 1, [0.095, fz - 0.025]);
+    pin(s, taper + mm(14), rz, 1, [0.11, rz + 0.012]);
+    // the rear rigging strap, its column of angle holes, and a front strap between the pins
+    rig.pieces.push(...holeStrap(s, s * (w / 2), h / 2, back + mm(31), mm(54), top(back) - taper - 0.02, 9, 0.0065, 0.011));
+    rig.pieces.push(...holeStrap(s, s * (w / 2), h / 2, f - mm(48), mm(34), h - 0.13, 4, 0.005));
     // the angle bar in its pocket: two rows of five pins (0.25 to 10 degrees)
     for (let i = 0; i < 5; i++) for (const k of [-1, 1]) rig.pieces.push(disc("chrome", 0.006, 0.006, "x", [s * (inner / 2 - 0.026), ay + k * mm(42), az + (i - 2) * mm(26)], 6));
     rig.pieces.push(box("metal", [0.006, mm(18), mm(120)], [s * (inner / 2 - 0.027), ay, az], { bevel: 0.002 }));
   }
-  // the hardware: the side screws (the bar between the handle's two cups is its grip), the input plate on the back
+  // the hardware: the screws at the side panels' corners and round the handle (the bar between its two cups is its
+  // grip), the printed labels, the plain badge on the grille, the input plate on the back
   for (const s of [-1, 1]) {
-    for (const [y, z] of [[0.04, f - mm(70)], [h - 0.04, f - mm(70)], [0.04, f - mm(290)], [h - 0.045, f - mm(290)], [0.045, back + mm(70)], [h - 0.05, back + mm(70)]])
-      hw.pieces.push(...screw([s * (inner / 2 + 0.001), y, z], "x", 0.006, "knob", 8));
+    const corners: [number, number][] = [[0.03, f - mm(86)], [h - 0.03, f - mm(86)], [0.035, back + mm(78)], [h - 0.04, back + mm(78)]];
+    for (const y of [-0.108, 0.108]) for (const z of [-0.093, 0.093]) corners.push([hy + y, hz + z]);
+    for (const [y, z] of corners) hw.pieces.push(...capScrew(s, s * (inner / 2), y, z));
+    const face = s > 0 ? "right" : "left";
+    hw.pieces.push(...label(["WLL 680 KG", "USE 2 PINS", "ANGLE 0-10"], 0.1, 0.052, face, [s * (inner / 2), h - 0.058, az + 0.024]));
+    hw.pieces.push(...label(["CAUTION", "SERIAL 00416"], 0.13, 0.045, "back", [s * 0.33, h / 2, back - 0.0003]));
   }
+  grillePlate(grille, new THREE.Matrix4().makeTranslation(0, 0.035, f + 0.001));
   plate(hw, mm(200), mm(90), [0, h / 2, back - 0.004]);
   socketPanel(hw, "line-array-box", "back", [0, h / 2, back - 0.008], [mm(200), mm(90)]);
   mark(hw, "hinge-top", [0, h + py, fz], [1, 0, 0]);
@@ -2745,7 +2802,7 @@ function hornShell(rim: number, lip: number, rt: number, len: number, k: number,
  * frame, each driver in a round can behind its horn, gloss teal (a custom colour; Void's own are red, black and white).
  * Seen from the front, right-handed: the 12" LF horn on the left, the 8" MF on the right, the 1.5" HF above, between
  * them. `hand` -1 is the left-handed one (Air-Motion-Line-Drawing-LH), the same box mirrored left to right with the
- * same connector plate. Measured off the front and side views (about 10 mm), the frame off all six views:
+ * same connector plate. Measured off the front and side views (about 10 mm), the frame and hoses off all six views:
  * - lf horn: rim 537 across, lip 485, throat 220, centre 268 from the left and 269 up; it runs back to its can, 380
  *   across and 246 deep, whose back is the box's back
  * - mf horn: rim 299, lip 257, throat 134, centre 703 from the left and 269 up, 229 long; can 282 across, 190 deep
@@ -2755,7 +2812,7 @@ function hornShell(rim: number, lip: number, rt: number, len: number, k: number,
  *   on each of those horns, a riser from the spine's front up and forward to the HF horn, and a clamp block with the
  *   fixing hole. Nothing reaches the floor: the box stands on its horns' rims
  * - jacks: the two NL4s under the MF can (the real ones sit round toward the LF side of it; these are dead under it)
- * - cables: the armoured hoses from the HF unit to the LF and MF cans
+ * - cables: the armoured hoses from the LF can to the MF can, and from the MF can to the HF unit
  * - badge: the plain oval on the HF horn, where the real one carries the maker's name
  */
 function airMotionPieces(hand: 1 | -1): Record<string, Build> {
@@ -2796,9 +2853,13 @@ function airMotionPieces(hand: 1 | -1): Record<string, Build> {
   mark(frame, "grab", [X(502), mm(467), Z(175)]);
   mark(frame, "pole-cup", [X(503), mm(249), Z(297)], [0, -1, 0]);
   socketPanel(jack, "sculpted-3way", "bottom", [X(703), mm(149), Z(327)], [0.12, 0.08]);
-  // the hoses from the HF unit to the two cans, each in two runs
-  const hoses: THREE.Vector3Tuple[][] = [[[X(583), 0.465, 0.13], [hand * 0.06, 0.45, -0.02], [hand * -0.08, 0.44, -0.16]], [[X(583) + hand * 0.02, 0.465, 0.12], [hand * 0.22, 0.43, 0.06], [hand * 0.24, 0.4, 0.03]]];
-  for (const run of hoses)
+  // the hoses, [from the left, up, behind the front] in mm off the back and top views: LF can to MF can behind the
+  // frame at the horns' centres, and MF can up to the back of the HF can
+  const hoses: [number, number, number][][] = [
+    [[450, 269, 485], [514, 269, 493], [560, 269, 455], [562, 269, 415], [606, 269, 375]],
+    [[629, 376, 308], [575, 430, 320], [540, 480, 300], [540, 497, 262], [555, 511, 222]],
+  ];
+  for (const run of hoses.map((h) => h.map(([x, y, behind]): THREE.Vector3Tuple => [X(x), mm(y), Z(behind)])))
     for (let i = 0; i + 1 < run.length; i++) cables.pieces.push(rod("metal", run[i]!, run[i + 1]!, 0.006));
   badge.pieces.push(box("badge", [0.046, 0.002, 0.018], [X(583), mm(541) - 0.094, plane - 0.02], { rot: [0.95, 0, 0] }));
   return { "lf-horn": lf, "mf-horn": mf, "hf-horn": hf, cans, plug, frame, jacks: jack, cables, badge };
@@ -3325,16 +3386,22 @@ function la108Pieces(): Record<string, Build> {
   grille.pieces.push({ ...sheet, slot: "mesh" }, { ...edge, slot: "knob" });
   const at = (x: number) => new THREE.Matrix4().makeTranslation(x, yc, f - 0.012), deep = cave - 0.02;
   drv.pieces.push(...cone(mm(88), deep, at(mm(106))), ...horn(mm(150), mm(225), deep, at(mm(-90))));
-  // the rigging: each pin a steel pin through its bracket, its head outboard
+  // the rigging: each a ball-lock pin through its bracket on a lanyard, a holed strap along the front and one up from
+  // the rear bracket, then the side's screws and its label, and the plain badge on the grille
   const pz = f - mm(15), top = h - 0.014, bottom = top - mm(247), rz = pz - mm(275), rb = foot(rz) + 0.012;
-  const pin = (x: number, y: number, z: number, s: number) => rig.pieces.push(disc("chrome", mm(6.4) / 2 + 0.002, 0.02, "x", [x, y, z], 8), disc("knob", 0.01, 0.006, "x", [x + s * 0.008, y, z], 8));
   for (const s of [-1, 1]) {
-    const x = s * (cw / 2 + 0.0075);
+    const x = s * (cw / 2 + 0.0075), out = s * (cw / 2 + 0.015), side = s * (cw / 2);
     rig.pieces.push(box("panel", [0.015, h - 0.004, 0.03], [x, yc, pz], { bevel: 0.003 }));
-    pin(x, top, pz, s); pin(x, bottom, pz, s);
+    rig.pieces.push(...holeStrap(s, out, (top + bottom) / 2, pz, 0.024, top - bottom - 0.07, 7, 0.0042));
+    rig.pieces.push(...quickPin(s, out, top, pz, -1, [top - 0.07, pz - 0.008], 0.6), ...quickPin(s, out, bottom, pz, 1, [bottom + 0.075, pz + 0.007], 0.6));
     rig.pieces.push(box("panel", [0.015, 0.05, 0.045], [x, rb + 0.01, rz], { bevel: 0.003 }));
-    pin(x, rb, rz, s);
+    rig.pieces.push(...holeStrap(s, side, rb + 0.1, rz, 0.032, 0.135, 5, 0.0048));
+    rig.pieces.push(...quickPin(s, out, rb, rz, 1, [rb + 0.062, rz - 0.012], 0.6));
+    for (const [y, z] of [[yc - 0.085, mm(-45)], [yc + 0.085, mm(-45)], [yc - 0.085, mm(80)], [yc + 0.085, mm(80)], [h - 0.035, pz - 0.04], [0.025, pz - 0.04]] as const)
+      cups.pieces.push(...capScrew(s, side, y, z, 0.0065));
+    cups.pieces.push(...label(["WLL 360 KG", "USE 2 PINS"], 0.095, 0.04, s > 0 ? "right" : "left", [side, yc + 0.093, mm(18)]));
   }
+  grillePlate(grille, new THREE.Matrix4().makeTranslation(0.17, 0.032, f + 0.0042));
   mark(rig, "hinge-top", [0, top, pz], [1, 0, 0]);
   mark(rig, "hinge-bottom", [0, bottom, pz], [1, 0, 0]);
   mark(rig, "grab", [0, h, 0]);

@@ -49,7 +49,7 @@ export interface Figure {
  * the keys pose while a note sounds, and hands free.
  */
 export function handsOn(kind: SpotKind | undefined, note: boolean, guitar = false): Play | null {
-  if (kind === "keys" || kind === "bass" || kind === "dj") return "keys";
+  if (kind === "keys" || kind === "bass" || kind === "piano" || kind === "dj") return "keys";
   if (guitar && kind !== "drums") return "strings";
   if (!note) return null;
   return kind === "drums" ? "sticks" : "keys";

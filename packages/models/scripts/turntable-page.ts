@@ -12,6 +12,7 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { GEAR_IDS, GEAR_SIZES, type GearId, gear, gearLook, gearPieces } from "../src/gear.ts";
 import { surface, gearSurfaces } from "../src/surfaces.ts";
 import { plugPieces, socketPieces } from "../src/sockets.ts";
+import { PANELS } from "../src/panels.ts";
 import { CONNECTOR_TYPES, CONNECTORS, type ConnectorType, type Gender } from "@rustybuns/util/connectors";
 import type { Piece } from "../src/shapes.ts";
 
@@ -65,13 +66,14 @@ if (hdri) {
     scene.environment = pmrem.fromEquirectangular(light).texture;
     scene.background = place ?? light;
     scene.backgroundBlurriness = place ? 0.06 : 0.35;
-    scene.backgroundIntensity = place ? 1.3 : 0.45;
+    // under the sky the light on the piece is turned up (below), so the place behind is held where it was
+    scene.backgroundIntensity = place ? (sky ? 1.1 : 1.3) : 0.45;
   });
 } else {
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.background = new THREE.Color(0x3b3d40);
 }
-scene.environmentIntensity = sky ? 0.95 : 0.8;
+scene.environmentIntensity = sky ? 1.35 : 0.8;
 const key = new THREE.DirectionalLight(0xfff4e8, sky ? 1.0 : 1.8);
 key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048);
@@ -80,7 +82,10 @@ key.shadow.blurSamples = 24;
 key.shadow.bias = sky ? -0.0002 : -0.0004;
 key.shadow.normalBias = 0.01;
 const rim = new THREE.DirectionalLight(sky ? 0xffffff : 0xdfe8ff, sky ? 0.35 : 0.9);
-scene.add(key, key.target, rim, rim.target);
+// the photographer's fill, from just over the camera: a black box in the open reads as dark grey, not as a hole cut
+// out of a bright sky
+const fill = new THREE.DirectionalLight(0xffffff, sky ? 0.9 : 0);
+scene.add(key, key.target, rim, rim.target, fill, fill.target);
 
 // The contact shadow: under overcast sky the darkest thing in a photo is the thin band where a box meets the floor. A
 // soft dark pad the size of the piece's footprint, fading out over a few centimetres past it, laid just above the deck.
@@ -154,7 +159,8 @@ function deckFor(box: THREE.Box3, margin: number) {
 }
 const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 60);
 
-const composer = new EffectComposer(renderer);
+// multisampled, as a photo has no stair steps: a lanyard's wire and a label's print are about a pixel wide
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(size, size, { samples: 4, type: THREE.HalfFloatType }));
 composer.setPixelRatio(1);
 composer.setSize(size, size);
 composer.addPass(new RenderPass(scene, camera));
@@ -202,6 +208,35 @@ function pieces(name: string): THREE.Group {
 /** Pieces as meshes, a mesh per piece in the look's material for its slot. */
 const meshes = (ps: Piece[]) => ps.map((p) => { const m = new THREE.Mesh(p.geo, look[p.slot as keyof typeof look]); m.castShadow = m.receiveShadow = true; return m; });
 
+/** A cable plugged into each input a box takes (its speaker, signal and mains ins), dropping to the deck behind it,
+ * running along it and over its edge, `margin` past the piece. The turntable's dressing only: the games plug their own cables. */
+function cabled(g: THREE.Group, id: GearId, margin: number): THREE.Group {
+  g.updateMatrixWorld(true);
+  const inputs = (PANELS[id]?.sockets ?? []).filter((s) => s.jack?.endsWith("-in")), wires = new THREE.Group();
+  const foot = new THREE.Box3().setFromObject(g), edge = foot.max.x + margin;
+  for (const [i, s] of inputs.entries()) {
+    const jack = g.getObjectByName(`jack:${s.jack}`);
+    if (!jack) continue;
+    const out = new THREE.Vector3(0, 0, 1).applyQuaternion(jack.quaternion), plug = new THREE.Group();
+    plug.add(...meshes(plugPieces(s.type, s.gender)));
+    plug.position.copy(jack.position).addScaledVector(out, -0.008);
+    plug.quaternion.copy(jack.quaternion);
+    const tail = jack.position.clone().addScaledVector(out, 0.05), side = i % 2 ? -1 : 1, back = Math.min(tail.z, foot.min.z), y = 0.007;
+    const run = new THREE.CatmullRomCurve3([
+      tail, tail.clone().addScaledVector(out, 0.05).add(new THREE.Vector3(0, -0.02, 0)),
+      new THREE.Vector3(tail.x + side * 0.03, tail.y * 0.35, back - 0.07), new THREE.Vector3(tail.x + side * 0.09, y, back - 0.08),
+      new THREE.Vector3(foot.max.x * 0.65 + i * 0.03, y, back - 0.05 - i * 0.02), new THREE.Vector3(edge - 0.06, y, back + 0.05 + i * 0.04),
+      // over the frame: along the top to just past it, then hanging clear
+      new THREE.Vector3(edge, y + 0.003, back + 0.07 + i * 0.04), new THREE.Vector3(edge + 0.025, y, back + 0.08 + i * 0.04),
+      new THREE.Vector3(edge + 0.04, -0.07, back + 0.085 + i * 0.04), new THREE.Vector3(edge + 0.04, -0.4, back + 0.09 + i * 0.04),
+    ], false, "centripetal");
+    const cable = new THREE.Mesh(new THREE.TubeGeometry(run, 96, 0.0055, 8), look.rubber);
+    cable.castShadow = cable.receiveShadow = true;
+    wires.add(plug, cable);
+  }
+  return new THREE.Group().add(g, wires);
+}
+
 /** `connectors`: every connector (@rustybuns/util/connectors) on a panel plate standing up, each socket with its cable's
  * plug under it turned nose-first toward you (its pins or holes and its latch showing), a row per kind (speaker, signal, mains and the rest), so the close shot can be
  * read against the makers' photos. An XLR shows both genders. */
@@ -235,15 +270,16 @@ const PIECE_IDS = GEAR_IDS.flatMap((id) => { const p = gearPieces(id); return p 
 async function show(id: string, angle: Angle) {
   if (shown) scene.remove(shown);
   shown = id === "dance-stack" ? danceStack() : id === "connectors" ? connectorBoard() : id.includes("~") ? pieces(id) : gear(id as GearId, { look, height: 1.6 });
-  scene.add(shown);
-  shown.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(shown), c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2;
+  // frame, deck and shadow are sized to the piece alone; its cables then hang off it
+  const piece = shown;
+  piece.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(piece), c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2;
   const view = angle === "panel" && id === "connectors" ? "straight" : angle;
   const [az, el] = [ANGLES[view][0], (sky ? LEVEL[view] : undefined) ?? ANGLES[view][1]].map((d) => (d * Math.PI) / 180) as [number, number];
   const far = (r / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2))) * 1.02;
   let dist = angle === "close" ? far * 0.4 : far;
   // the panel shot aims at the middle of the jacks (or the board's face) from 40 cm
-  const jacks = shown.children.filter((o) => o.name.startsWith("jack:")), panelAt = jacks.length ? jacks.reduce((a, o) => a.add(o.position), new THREE.Vector3()).divideScalar(jacks.length) : c;
+  const jacks = piece.children.filter((o) => o.name.startsWith("jack:")), panelAt = jacks.length ? jacks.reduce((a, o) => a.add(o.position), new THREE.Vector3()).divideScalar(jacks.length) : c;
   if (angle === "panel") dist = id === "connectors" ? far * 0.75 : 0.4;
   const aim = angle === "close" ? c.clone().lerp(box.max, 0.62) : angle === "panel" ? panelAt : c;
   camera.position.set(aim.x + Math.sin(az) * Math.cos(el) * dist, aim.y + Math.sin(el) * dist, aim.z + Math.cos(az) * Math.cos(el) * dist);
@@ -257,7 +293,8 @@ async function show(id: string, angle: Angle) {
   rim.target.position.copy(c);
   const s = key.shadow.camera as THREE.OrthographicCamera;
   s.left = s.bottom = -r * 2; s.right = s.top = r * 2; s.near = 0.1; s.far = r * 20; s.updateProjectionMatrix();
-  deckFor(box, Math.max(0.15, r * 0.3));
+  const margin = Math.max(0.15, r * 0.3);
+  deckFor(box, margin);
   // the pad covers the footprint, and only when the piece stands on the deck
   const foot = box.getSize(new THREE.Vector3());
   contact.visible = sky && box.min.y < 0.02;
@@ -265,6 +302,10 @@ async function show(id: string, angle: Angle) {
   contact.scale.set(foot.x + 2 * REACH, foot.z + 2 * REACH, 1);
   contact.position.x = c.x;
   contact.position.z = c.z;
+  fill.position.copy(camera.position).add(new THREE.Vector3(0, r * 2, 0));
+  fill.target.position.copy(c);
+  if (id.startsWith("line-array")) shown = cabled(piece as THREE.Group, id as GearId, margin);
+  scene.add(shown);
   ao.updateGtaoMaterial({ radius: Math.max(0.05, r * 0.25) });
   await Promise.all([ready, lit, deckLook.ready]);
   // count the gear's own triangles and draws on a plain render, then take the picture through the AO

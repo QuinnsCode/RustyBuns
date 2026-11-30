@@ -63,6 +63,11 @@ export async function editEvent(conf: Env, e: Event, sent: unknown, now = Date.n
   return { id, ...draft, guests, at, edited };
 }
 
+/** Delete an event and everything kept for it: the API's DELETE and the host's button are both this. Its owner's alone. */
+export async function deleteEvent(conf: Env, id: string): Promise<void> {
+  await conf.DB.batch(["event_rsvps WHERE event_id", "event_scans WHERE event_id", "event_pictures WHERE event_id", "event_reports WHERE event_id", "events WHERE id"].map((t) => conf.DB.prepare(`DELETE FROM ${t} = ?`).bind(id)));
+}
+
 /** The list as `me` may read it. Anyone may RSVP their way onto it, so a plain guest sees only their own line: never the
  *  other guests, and never an invite code (a crew one would put them on the door). Those who `revoke` run the whole list,
  *  those who `edit` see who is on it, and everyone else sees only the invites they made. */
@@ -122,7 +127,7 @@ export async function events(req: Request, conf: Env): Promise<Response> {
   }
   if (req.method === "DELETE") {
     if (e.guests.owner !== me) return json({ error: "only its owner deletes an event" }, 403, head);
-    await conf.DB.batch(["event_rsvps WHERE event_id", "event_scans WHERE event_id", "event_pictures WHERE event_id", "events WHERE id"].map((t) => conf.DB.prepare(`DELETE FROM ${t} = ?`).bind(id)));
+    await deleteEvent(conf, id);
     return json({ ok: true }, 200, head);
   }
   return json({ error: "GET, PUT or DELETE an event" }, 405, head);
