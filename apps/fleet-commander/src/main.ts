@@ -709,8 +709,8 @@ function drawHud(w: World) {
 
 function overlay(w: World): Overlay {
   const o: Overlay = { selected: ui.sel, target: visible(w, "rim", ui.target) ? ui.target : 0, lines: [], rings: [], glows: [], sees: w.field?.sees.navy };
-  // Your zones: each field as a faint glow on the table, no edge to it.
-  for (const g of w.wings) if (g.side === "navy" && g.state === "out" && g.order.k === "zone" && alive(g).length) o.glows.push(zoneGlow(w, g, g.order));
+  // Every zone as a faint glow on the table, no edge to it: yours blue, the Compact's orange where your sensors see them.
+  for (const g of w.wings) if (g.state === "out" && g.order.k === "zone" && alive(g).length && visible(w, g.side, g.id)) o.glows.push({ ...zoneGlow(w, g, g.order), side: g.side });
   const stanceC: Record<Stance, number> = { attack: 0xff6a4a, neutral: 0x9fd8ff, defend: 0x7dffb0 };
   const lineFor = (g: Wing, color: number) => {
     const live = alive(g); if (!live.length || g.state === "launching") return;
