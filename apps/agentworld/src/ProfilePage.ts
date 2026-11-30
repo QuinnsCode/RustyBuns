@@ -574,8 +574,9 @@ export const ProfilePageNoDeps = Def.make({
       case "Left": return $.evolve({ flow: flows.next($.model.flow, { type: "left", now: message.now }) });
       case "Heard": {
         const flow = flows.next($.model.flow, { type: "heard", now: message.now, ago: message.ago, live: message.live, agent: message.agent });
-        // A call tells of itself too (ReceivedAgentCall); only a hello from an agent that is here takes the landing down.
-        return $.evolve({ flow, landing: $.model.landing && !(message.agent !== null && flows.mcp(flow) === "on") });
+        // A call tells of itself too (ReceivedAgentCall); only a hello from an agent that is here takes the landing down,
+        // except a signed-in person's: My world is theirs to press.
+        return $.evolve({ flow, landing: $.model.landing && ($.props.mine || !(message.agent !== null && flows.mcp(flow) === "on")) });
       }
       case "Ticked": {
         // A new idea every IDEA_MS once connected, so the first one is there to meet you; a "Copied" goes with the old one.
