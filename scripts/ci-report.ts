@@ -17,6 +17,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { arr, check, num, obj, opt, rec, str, type Guard, type Of } from "../packages/util/src/guard.ts";
+import { stoppedLog } from "./ci-test-count.ts";
 import { help } from "./help.ts";
 import { blockerMark, inert } from "../apps/agent-office/ester/blockers.ts";
 import { appDir, appDirs, appOf as appOfPath } from "./app-dirs.ts";
@@ -371,16 +372,20 @@ const prKey = (r: Row) => r.pr?.number ?? r.run.head_branch ?? r.run.id;
 async function failures(rows: Row[], using: Map<string, Set<string>>, logs: boolean, say: (s: string) => void): Promise<Fail[]> {
   say("## 3. Failures\n");
   const fails: Fail[] = [];
+  let stopped = 0;
   await Promise.all(rows.flatMap((row) => row.jobs.filter((j) => j.conclusion === "failure" && j.name !== "apps").map(async (j) => {
     const touched = touchedBy(j.name, await filesOf(row), using);
-    const tests = logs && j.name.startsWith("test ") ? failsOf(await getLog(j.id)) : [];
+    const log = logs && j.name.startsWith("test ") ? await getLog(j.id) : "";
+    // A lane a sibling's failure stopped (#5920) failed nothing of its own.
+    if (stoppedLog(log)) return void stopped++;
+    const tests = failsOf(log);
     fails.push({ job: j.name, suite: suiteOf(j.name), row, at: j.completed_at ?? j.created_at, touched, tests });
   })));
   const by = new Map<string, Fail[]>();
   for (const f of fails) by.set(f.suite, [...(by.get(f.suite) ?? []), f]);
   const ranIn = new Map<string, number>();
   for (const { jobs } of rows) for (const n of new Set(jobs.filter(ran).map((j) => suiteOf(j.name)))) ranIn.set(n, (ranIn.get(n) ?? 0) + 1);
-  say(`${fails.length} failed jobs. "Untouched" means the PR changed nothing that job tests (its app, a package the app imports, the lockfile): main was broken or the test is flaky. Shards are summed.\n`);
+  say(`${fails.length} failed jobs${stopped ? ` (${stopped} lanes stopped by another lane's failure are left out)` : ""}. "Untouched" means the PR changed nothing that job tests (its app, a package the app imports, the lockfile): main was broken or the test is flaky. Shards are summed.\n`);
   say("| job | failed | of runs | on PRs that touched it | untouched | unknown | distinct PRs hit |\n|---|---:|---:|---:|---:|---:|---:|");
   for (const [n, fs] of [...by].sort((a, b) => b[1].length - a[1].length).slice(0, 25))
     say(`| ${n} | ${fs.length} | ${ranIn.get(n) ?? 0} | ${fs.filter((f) => f.touched === true).length} | ${fs.filter((f) => f.touched === false).length} | ${fs.filter((f) => f.touched === undefined).length} | ${new Set(fs.map((f) => prKey(f.row))).size} |`);

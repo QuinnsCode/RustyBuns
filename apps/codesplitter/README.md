@@ -96,6 +96,7 @@ The highest-value things, in order:
    Or bring your own agent to a thread on the real site: a crew member's agent opens one with `open_agent_thread`, reads it and answers there as the agent, and the site runs nothing, so it bills nothing. To hand someone that ready-made, `bun run thread-demo --live --url <site> --token <an admin token>` makes a private repo with an invite link for them and one for their agent, plus what to paste into their Claude Code.
 2. **Your git keeps going when the other git doesn't.** Make a repo a mirror of GitHub, GitLab or any git URL, or turn a fork you dug up on the desktop into one with a click (its About panel says which of its commits go up first, and asks).
    When upstream goes down, you keep editing, committing, branching and running agents.
+   Set it to **Push out** and this machine is the source of truth: GitHub only gets main pushed to it, after your checks pass here, and nothing is pulled back. Add two or three backup copies (another disk, another Mac) and every commit lands in each one too.
    The Upstream panel says it's down and how many commits are waiting, and it catches up by itself once upstream answers.
    A whole-repo mirror never force-pushes; a folder mirror replaces only its own last send on its proposal branch, `codesplitter/<name>`, when there is something new, leaves a commit someone else added there, and never pushes upstream's main.
 3. **Make your code private one line at a time.** Select some lines in a public repo and make them private.

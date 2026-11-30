@@ -15,6 +15,11 @@
 // come from bun's file headers ("test/foo.test.ts:"): one file at a time, the last header is the hung file;
 // with --parallel, it's the last file to report plus the test files that never reported at all.
 //
+// A command that has exited is finished, whatever it left running. `bun test --bail` skips afterAll, so a dev server
+// or `wrangler dev` it started lives on holding the output pipe, and the step used to wait out its whole budget on a
+// run that went red in its first minute. Now the pipes get 5 s to close, then the leftovers are killed, a
+// `::warning title=left running::` says so, and the command's own exit code stands.
+//
 // A test that passes near its time limit times out on the next slower runner (room-setup.test.ts merged at 239 s of
 // 240 and then timed out on every fm-daw PR, #5893). So each test's time ("(pass) a > b [1205.70ms]") is held up to
 // its limit, read from its file: a timeout argument on the test, else the file's setDefaultTimeout, else the
@@ -25,8 +30,12 @@
 //
 // Fail fast (#5920): a red run names its first failing file in a `::error title=first failure::` annotation. With LANE
 // set (a split app's job name, "test fm-daw 2/6") and a GH_TOKEN that can read the run's jobs, it checks every 15 s
-// whether another lane of the same app failed, and if so kills its tests and fails with `::error title=stopped::`.
-// apps.yml's `apps` job reads both titles back to say which lane and file went red first.
+// whether another lane of the same app failed, and if so kills its tests and exits 1 with `::notice title=stopped::`.
+// A notice, not an error: the lane is no failure of its own, and only the real one should show red text. GitHub has no way
+// to cancel one job of a run, so its check still reads failed; it must not pass, or "re-run failed jobs" would skip it.
+// A lane that had printed a "(fail)" of its own before the stop is a real failure and says so as usual.
+// apps.yml's `apps` job reads both titles back to say which lane and file went red first, `bun run pr` leaves stopped
+// lanes off its FAIL lines, and scripts/ci-report.ts leaves them out of its failure counts.
 import { appendFileSync, existsSync, readFileSync, statSync } from "node:fs";
 import { join, normalize, relative } from "node:path";
 import { MARK } from "./ci-group.ts";
@@ -207,6 +216,10 @@ export function failedSibling(jobs: Jobs, lane: string): string | undefined {
   return jobs.find((j) => j.name !== lane && sibling.test(j.name) && (j.conclusion === "failure" || j.steps.some((s) => s.conclusion === "failure")))?.name;
 }
 
+/** What a stopped lane says, and how to know one by its job log, where the annotation's title is gone. */
+export const stoppedSaid = (sibling: string, lane: string) => `stopped, not failed: ${sibling} failed first, so ${lane} stopped`;
+export const stoppedLog = (log: string) => /##\[(?:notice|error)\].*\bfailed first, so .+ stopped/.test(log);
+
 /** Polls the run's jobs every `everyMs` until `onFailed` gets a failed sibling of `lane`. Quiet and gone on any error,
  * or when the token's API allowance runs low: a lane never fails for want of the watch. Returns the stop function. */
 function watchSiblings(lane: string, onFailed: (sibling: string) => void, everyMs = Number(process.env.LANE_POLL_MS) || 15_000): () => void {
@@ -276,15 +289,24 @@ if (import.meta.main) {
   const lane = process.env.LANE ?? "";
   const unwatch = watchSiblings(lane, (sibling) => { stoppedBy = sibling; kill(); });
   const add = (text: string) => { out += text; };
-  await Promise.all([pump(child.stdout, process.stdout, add), pump(child.stderr, process.stderr, add)]);
+  const pumped = Promise.all([pump(child.stdout, process.stdout, add), pump(child.stderr, process.stderr, add)]);
   const code = await child.exited;
+  const closed = (ms: number) => Promise.race([pumped.then(() => true), Bun.sleep(ms).then(() => false)]);
+  if (!(await closed(5000))) {
+    console.log(`::warning title=left running::The command exited ${code}, but something it started still held its output after 5 s. Killed it.`);
+    kill();
+    // A child in a group of its own outlives that kill: stop listening, and the runner ends it with the job.
+    await closed(1000);
+  }
   clearTimeout(budget);
   unwatch();
+  // Its own test had already failed when the stop landed: that is a real failure, not a stopped lane.
+  if (/^\(fail\) /m.test(strip(out))) stoppedBy = "";
   const say = (line: string) => process.env.GITHUB_STEP_SUMMARY && appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${line}\n`);
   if (stoppedBy) {
     // apps.yml's `apps` job reads these two titles back off each failed lane to name the first failure.
-    console.log(`::error title=stopped::${stoppedBy} failed first, so ${lane} stopped`);
-    say(`Stopped: ${stoppedBy} failed first`);
+    console.log(`::notice title=stopped::${stoppedSaid(stoppedBy, lane)}`);
+    say(`Stopped, not failed: ${stoppedBy} failed first`);
   } else if (code && !timedOut) {
     const f = firstFailure(out), file = f && relative(join(import.meta.dir, ".."), join(process.cwd(), f));
     if (file) { console.log(`::error file=${file},title=first failure::${file}`); say(`First failure: ${file}`); }

@@ -32,7 +32,7 @@ export async function gitState(env: Env, owner: string, repo: string) {
     : null;
   return {
     mirror: mirror && {
-      url: mirror.url, branch: mirror.branch, state: mirror.state, pullOnly: mirror.pullOnly, primary: mirror.primary, held: mirror.state === "held",
+      url: mirror.url, branch: mirror.branch, state: mirror.state, pullOnly: mirror.pullOnly, pushOut: mirror.pushOut, primary: mirror.primary, held: mirror.state === "held",
       ahead: mirror.ahead, behind: mirror.behind, syncedAt: mirror.syncedAt, downSince: mirror.downSince, error: mirror.error,
     },
     dug,

@@ -607,6 +607,8 @@ async function route(req: Request, env: Env): Promise<Response> {
     // A private repo you can't see looks the same as one that doesn't exist.
     if (!a.read) return fail("NoSuchRepo", "not found");
 
+    // GET|POST|DELETE /api/repos/:o/:r/backups  backup copies of the repo's git on this machine or another (backups.ts)
+    if (p[4] === "backups" && !p[5]) return (await import("./backups.ts")).backupRoute(req, env, owner, repo, user);
     // GET /api/repos/:o/:r
     if (!p[4] && req.method === "GET") {
       const r = await repoRow(env, owner, repo, "owner, name, visibility, level, branch, upstream, upstream_commit, upstream_tip, upstream_behind, upstream_heard_at, created_at, expires_at, mirror_url IS NOT NULL AS mirror, mirror_pull_only IS 1 AS pullOnly");

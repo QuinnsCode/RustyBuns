@@ -246,7 +246,8 @@ jobs:
       checks: read
     steps:
       # Which lane went red and on which file: each failed lane's `first failure` or `stopped` annotation
-      # (scripts/ci-test-count.ts), the earliest finished first. Lanes another lane stopped come last.
+      # (scripts/ci-test-count.ts), the earliest finished first. Lanes another lane stopped are no failure of their
+      # own: one line at the end names them all.
       - if: contains(needs.*.result, 'failure')
         env: { GH_TOKEN: "${{ github.token }}", REPO: "${{ github.repository }}", RUN: "${{ github.run_id }}", ATTEMPT: "${{ github.run_attempt }}" }
         run: |
@@ -256,7 +257,7 @@ jobs:
             said=$(gh api "repos/$REPO/check-runs/$id/annotations" \
               -q '.[] | select(.title == "first failure" or .title == "stopped") | "\(.title): \(.message)"' | head -1)
             echo "$name	${said:-failed}"
-          done | awk -F'\t' '$2 !~ /^stopped/ { print "- " $1 ": " $2 } $2 ~ /^stopped/ { s = s "- " $1 ": " $2 "\n" } END { printf "%s", s }' |
+          done | awk -F'\t' '$2 !~ /^stopped/ { print "- " $1 ": " $2 } $2 ~ /^stopped/ { n++; s = s (n > 1 ? ", " : "") $1 } END { if (n) print "- stopped, not failed (" n "): " s }' |
             { echo '### Failed first'; cat; } | tee -a "$GITHUB_STEP_SUMMARY"
       - env: { RESULTS: "${{ join(needs.*.result, ' ') }}" }
         run: |
