@@ -13,7 +13,7 @@
 
 # Rusty Buns: write your app logic once, ship it everywhere
 
-**Use TypeScript to get first-class web and server interop across manywhere. Use Rust when you want it or need it: client, desktop, edge, cloud, server.**
+**Use TypeScript to get first-class web and server interop across manywhere. Use Rust when you want it or need it: client, desktop, [iPhone and Android](#on-phones-too-iphone-and-android), edge, cloud, server.**
 
 Rusty Buns is a dev dependency. Your code stays yours, and `git rm` takes it out.
 
@@ -32,6 +32,26 @@ Every web app with a backend is five parts. Write against each one once:
 That is the whole idea. The same app then runs as a desktop file, a Worker, a server and a phone page.
 
 **Rust when you need it.** One crate runs through `bun:ffi` on the desktop and the server, and as wasm in the page and on the edge. Each Rust engine has a TypeScript twin that gives the same answer. [More](FEATURES.md#rust-when-you-need-it-typescript-always)
+
+## On phones too: iPhone and Android
+
+Mobile is a real target, and the easy road needs no rewrite. Your deployed page installs on the home screen, opens full screen and loads with no signal. No Mac, no developer account, no store review:
+
+```ts
+// vite.config.ts, in your browser build
+import { installable } from "@rustybuns/cli/installable";
+
+export default { plugins: [installable({ name: "My App", background: "#08100d", icon: () => [255, 140, 0] })] };
+```
+
+| You want | What you do | Where it stands |
+|---|---|---|
+| An app icon on **iPhone** | add `installable`, deploy, Add to Home Screen | works; [Hippo Tycoon](apps/hippo-tycoon/README.md) uses it |
+| An app on **Android** | the same plugin; Chrome installs it | early; [Pocket Dice](apps/pwa-example/README.md) is the smallest example. No Play Store wrapper yet |
+| Your app inside an **iOS shell** | `bun run ios <url>`, from a clone of this repo on a Mac with Xcode | early; a [SwiftUI web view](native/ios/README.md), opened in the simulator |
+| **Native iOS** screens on the same backend | SwiftUI, with [RustyBunsKit](packages/ios-kit/README.md) for sign-in and friends | you write the screens; [Park Hide & Seek](apps/park-hide-seek/README.md#on-iphone-and-ipad) is the first |
+
+Offline covers what is in the build. Calls to your backend still need a connection. `installable` ships in the next npm release (0.1.12); until then it is in this repo. App Store signing is not done for you.
 
 ## But why not just TypeScript? Why not just Rust?
 

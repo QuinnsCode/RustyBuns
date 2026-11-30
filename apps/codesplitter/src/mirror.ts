@@ -70,7 +70,8 @@ import { asGit, endsOf, fileDoc, fileIds, MAX_BYTES, MAX_LINES, materialize, toF
 import { fromDisk } from "./agent-run.ts";
 import { GIT_BOT, GIT_EMAIL_DOMAIN, NOTES_REF } from "./git.ts";
 import { branchAndPath, githubToken, parseFolder, parseRepo } from "./github.ts";
-import { branchEdited, postOrder, startChecks, upstreamMoved, upstreamTaken } from "./checks.ts";
+import { branchEdited, checkSettings, DONE, postOrder, refChecks, startChecks, upstreamMoved, upstreamTaken } from "./checks.ts";
+import { backupsOf, backupSoon, runBackups } from "./backups.ts";
 import { carries, diffToOps, merge3 } from "./sync.ts";
 import { branchNameError, fail, json, NAME, need, type Env, readBody } from "./env.ts";
 import type { ErrorTag } from "./openapi.ts";
@@ -158,15 +159,18 @@ export async function mirrorIdentity(env: Env, owner: string, repo: string) {
   return r?.mirror_url ? gitIdentity() : null;
 }
 
-interface Row { owner: string; name: string; artifact: string; branch: string | null; crew_artifact: string | null; mirror_push_crew: number | null; mirror_primary: string | null; mirror_pull_only: number | null; mirror_path: string | null; mirror_url: string; mirror_fails: number | null; mirror_down_since: number | null; upstream_commit: string | null }
+interface Row { owner: string; name: string; artifact: string; branch: string | null; crew_artifact: string | null; mirror_push_crew: number | null; mirror_primary: string | null; mirror_pull_only: number | null; mirror_push_out: number | null; mirror_path: string | null; mirror_url: string; mirror_fails: number | null; mirror_down_since: number | null; upstream_commit: string | null }
 const row = (env: Env, owner: string, repo: string) =>
-  repoRow<Row>(env, owner, repo, "owner, name, artifact, branch, crew_artifact, mirror_push_crew, mirror_primary, mirror_pull_only, mirror_path, mirror_url, mirror_fails, mirror_down_since, upstream_commit", { mirrored: true });
+  repoRow<Row>(env, owner, repo, "owner, name, artifact, branch, crew_artifact, mirror_push_crew, mirror_primary, mirror_pull_only, mirror_push_out, mirror_path, mirror_url, mirror_fails, mirror_down_since, upstream_commit", { mirrored: true });
 
 type State = "ok" | "down" | "refused" | "clash" | "held" | "rewritten";
 export type Resolve = "mine" | "upstream" | "rebase";
 export const PRIMARIES = ["upstream", "here"] as const;
 export type Primary = typeof PRIMARIES[number];
 const primaryOf = (v: unknown): Primary => v === "here" ? "here" : "upstream";
+/** How a mirror moves commits: "out" pushes and never pulls (push-out), "both" is two-way, "pull" pulls and never pushes. */
+export const MODES = ["out", "both", "pull"] as const;
+export type Mode = typeof MODES[number];
 export const TRUTHS = ["ask", "codesplitter", "artifact", "github"] as const;
 export type Truth = typeof TRUTHS[number];
 
@@ -201,6 +205,30 @@ const PUSH_SAYS = {
 const REFUSED = /\b40[13]\b|denied|permission|not allowed|protected branch|authentication|forbidden/i;
 /** A push that failed: refused or down, with git's own words along for the log only. */
 const turnedAway = (said: string) => ({ state: REFUSED.test(said) ? "refused" as const : "down" as const, git: said });
+
+/** A push-out mirror's push turned away because upstream has commits this copy doesn't: it never pulls them by itself. */
+const PUSH_OUT_MOVED = (who: string) =>
+  `${who} has commits this copy doesn't, so it didn't take the push. Push-out never pulls: switch to two-way for one sync to take them, then back`;
+
+/**
+ * Why main's `tip` can't go out yet, or null when it can (push-out mirrors): with checks running on this
+ * machine, every one of ours on that commit has to have passed. None yet? They're started, and it waits.
+ * Checks not run here: nothing to wait for (the Upstream panel says it goes out untested).
+ */
+async function checksGate(env: Env, owner: string, repo: string, tip: string): Promise<string | null> {
+  const s = await checkSettings(env, owner, repo);
+  if (!s.here) return null;
+  const c = await refChecks(env, owner, repo, "main"), short = tip.slice(0, 7);
+  const ours = c.sha === tip ? c.runs.filter((x) => x.runner !== "github") : [];
+  if (!ours.length) {
+    await startChecks(env, owner, repo, "main", tip, owner);
+    return `waiting for this machine's checks on ${short} before it goes out`;
+  }
+  const red = ours.filter((x) => DONE.has(x.status) && x.status !== "passed").map((x) => x.name);
+  if (red.length) return `${red.join(", ")} failed here on ${short}, so it doesn't go out: the next commit that passes does`;
+  if (ours.some((x) => !DONE.has(x.status))) return `waiting for this machine's checks on ${short} before it goes out`;
+  return null;
+}
 
 /**
  * A try that didn't work: say why, and back off (1, 2, 4… minutes, up to MAX_WAIT). `error` is what the person reads, a plain
@@ -250,19 +278,25 @@ function serial<T>(owner: string, repo: string, run: () => Promise<T>): Promise<
 export function syncMirror(env: Env, owner: string, repo: string, o: { resolve?: Resolve; ask?: boolean } = {}): Promise<State | null> {
   return serial(owner, repo, async () => {
     const state = await step(env, owner, repo, o);
-    if (state === "ok" || state === "held") {
+    // Push-out never hears from upstream, its branches included.
+    const out = !!(await row(env, owner, repo))?.mirror_push_out;
+    if ((state === "ok" || state === "held") && !out) {
       await openPullBranches(env, owner, repo).catch(() => {});
       await followBranches(env, owner, repo).catch(() => {});
     }
     const { pruneWorktrees } = await import("./worktrees.ts");
     await pruneWorktrees(env, owner, repo).catch(() => {});
+    // What the sync took in, the backups get too.
+    await runBackups(env, owner, repo).catch(() => {});
     return state;
   });
 }
 
-/** After a commit: try to hand it upstream now, without making the caller wait. */
+/** After a commit: copy it to the backups and try to hand it upstream now, without making the caller wait. */
 export async function kickMirror(env: Env, owner: string, repo: string) {
-  if (mirrorsOn(env) && await row(env, owner, repo)) syncMirror(env, owner, repo).catch(() => {});
+  if (!mirrorsOn(env)) return;
+  if (await row(env, owner, repo)) syncMirror(env, owner, repo).catch(() => {});
+  else backupSoon(env, owner, repo);
 }
 
 /** The cron: every mirror whose turn has come, one after another. */
@@ -311,6 +345,19 @@ async function step(env: Env, owner: string, repo: string, o: { resolve?: Resolv
   try {
     // Commits pushed to this git from outside reach the files open here first (#773).
     if (!crew) await landPushes(env, owner, repo);
+    // Push-out: this machine leads and upstream only receives. Nothing is fetched or merged, ever.
+    if (r.mirror_push_out && !held && !crew && !r.mirror_path) {
+      const tip = await must(["rev-parse", heads], dir), last = (await git(["rev-parse", "--verify", "--quiet", up], dir)).out.trim();
+      const known = last || r.upstream_commit || tip;
+      if (last === tip) return settled(env, r, tip);
+      const wait = await checksGate(env, owner, repo, tip);
+      if (wait) return settled(env, r, known, "held", wait);
+      const { sent, pushed } = await stamp(tip, last);
+      const p = await push(sent);
+      if (!p) { await pushed(); return settled(env, r, sent); }
+      if (p === "moved") return settled(env, r, known, "held", PUSH_OUT_MOVED(hostName(r.mirror_url)));
+      return failed(env, r, p.state, PUSH_SAYS[p.state], [], p.git);
+    }
     // This copy leads: commits waiting on top of what upstream last had go up before anything's fetched.
     // Upstream moved meanwhile? The push is turned away, and the usual fetch, merge and push follow.
     if (primaryOf(r.mirror_primary) === "here" && !held && !crew && !r.mirror_pull_only && !r.mirror_path) {
@@ -785,19 +832,20 @@ export function upstreamLag(m: { url: string; state: string; ahead: number; behi
 }
 
 /** The columns mirrorStatus reads. */
-type StatusRow = Parameters<typeof crewSynced>[1] & Pick<Row, "mirror_primary" | "mirror_pull_only" | "mirror_path" | "branch" | "mirror_url" | "mirror_down_since"> & {
+type StatusRow = Parameters<typeof crewSynced>[1] & Pick<Row, "mirror_primary" | "mirror_pull_only" | "mirror_push_out" | "mirror_path" | "branch" | "mirror_url" | "mirror_down_since"> & {
   mirror_state: string | null; mirror_error: string | null; mirror_clash: string | null; mirror_synced_at: number | null; mirror_next_at: number | null;
 };
 
 /** Where a mirror stands: its state, and how far ahead and behind it was at the last fetch. */
 export async function mirrorStatus(env: Env, owner: string, repo: string) {
-  const r = await repoRow<StatusRow>(env, owner, repo, "artifact, crew_artifact, mirror_push_crew, mirror_primary, mirror_pull_only, mirror_path, branch, mirror_url, mirror_state, mirror_error, mirror_clash, mirror_down_since, mirror_synced_at, mirror_next_at, upstream_commit", { mirrored: true });
+  const r = await repoRow<StatusRow>(env, owner, repo, "artifact, crew_artifact, mirror_push_crew, mirror_primary, mirror_pull_only, mirror_push_out, mirror_path, branch, mirror_url, mirror_state, mirror_error, mirror_clash, mirror_down_since, mirror_synced_at, mirror_next_at, upstream_commit", { mirrored: true });
   const lg = localGit(env);
   if (!r || !lg) return null;
   const branch = (r.branch ?? "main") as string;
   const counts = await git(["rev-list", "--left-right", "--count", `refs/heads/${branch}...refs/upstream/${branch}`], await syncedDir(lg, r));
   const [ahead, behind] = counts.code ? [0, 0] : counts.out.trim().split(/\s+/).map(Number);
   const state = (r.mirror_state ?? "ok") as State, pullOnly = !!r.mirror_pull_only, url = String(r.mirror_url);
+  const pushOut = !!r.mirror_push_out, mode: Mode = pushOut ? "out" : pullOnly ? "pull" : "both";
   return {
     // Upstream's side, said plainly (#2954): how far behind and ahead of this copy GitHub is.
     upstream: upstreamLag({ url, state, ahead: ahead ?? 0, behind: behind ?? 0, pullOnly }),
@@ -811,6 +859,10 @@ export async function mirrorStatus(env: Env, owner: string, repo: string) {
     primary: primaryOf(r.mirror_primary),
     // One-way (#1009): it pulls, and nothing it does pushes.
     pullOnly,
+    // Push-out: this copy leads and upstream only receives, once checks here pass. `mode` says which of the three it is.
+    pushOut, mode, gated: pushOut && (await checkSettings(env, owner, repo)).here,
+    // Backup copies of its git, beside the mirror (backups.ts).
+    backups: await backupsOf(env, owner, repo),
     // A folder mirror (folder-mirror.ts): the folder of upstream it mirrors, and the branch its work goes up as.
     path: (r.mirror_path ?? null) as string | null, sends: r.mirror_path ? sendBranch(repo) : null,
     // The workspace packages outside the folder it depends on, read-only at refs/folder-deps/<branch>.
@@ -822,11 +874,16 @@ export async function mirrorStatus(env: Env, owner: string, repo: string) {
 export async function mirrorRepoRoute(req: Request, env: Env, owner: string, repo: string, user: string | null) {
   if (req.method === "POST") {
     if (user !== owner) return fail("OwnerOnly", "owner only");
-    const b = need(await readBody(req), obj({ resolve: opt(oneOf(["mine", "upstream", "rebase"])), pushCrew: opt(bool()), pullOnly: opt(bool()), primary: opt(oneOf(PRIMARIES)) }));
+    const b = need(await readBody(req), obj({ resolve: opt(oneOf(["mine", "upstream", "rebase"])), pushCrew: opt(bool()), pullOnly: opt(bool()), primary: opt(oneOf(PRIMARIES)), mode: opt(oneOf(MODES)) }));
     if (b instanceof Response) return b;
     if (b.primary === "here" && await folderOf(env, owner, repo)) return fail("FolderMirror", "a folder mirror can't lead: upstream's main takes its work through a pull request");
     if (b.primary !== undefined) await env.DB.prepare("UPDATE repos SET mirror_primary = ? WHERE owner = ? AND name = ? AND mirror_url IS NOT NULL").bind(b.primary === "here" ? "here" : null, owner, repo).run();
     if (b.pullOnly !== undefined) await env.DB.prepare("UPDATE repos SET mirror_pull_only = ? WHERE owner = ? AND name = ? AND mirror_url IS NOT NULL").bind(b.pullOnly ? 1 : null, owner, repo).run();
+    // One of three, said at once: push-out leads here and never pulls; two-way and pull-only turn push-out off.
+    if (b.mode === "out" && await folderOf(env, owner, repo)) return fail("FolderMirror", "a folder mirror can't lead: upstream's main takes its work through a pull request");
+    if (b.mode !== undefined) await env.DB.prepare("UPDATE repos SET mirror_push_out = ?, mirror_pull_only = ?, mirror_primary = CASE WHEN ? THEN 'here' ELSE mirror_primary END WHERE owner = ? AND name = ? AND mirror_url IS NOT NULL")
+      .bind(b.mode === "out" ? 1 : null, b.mode === "pull" ? 1 : null, b.mode === "out" ? 1 : 0, owner, repo).run();
+    if (b.pullOnly) await env.DB.prepare("UPDATE repos SET mirror_push_out = NULL WHERE owner = ? AND name = ? AND mirror_url IS NOT NULL").bind(owner, repo).run();
     if (b.pushCrew !== undefined) await env.DB.prepare("UPDATE repos SET mirror_push_crew = ? WHERE owner = ? AND name = ? AND mirror_url IS NOT NULL").bind(b.pushCrew ? 1 : null, owner, repo).run();
     await syncMirror(env, owner, repo, { resolve: b.resolve });
   }

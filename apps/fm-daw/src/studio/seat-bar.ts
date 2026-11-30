@@ -22,6 +22,8 @@ export interface SeatActs {
   keys(): void;
   plug(input: "mic" | "guitar"): void;
   board(b: BoardRig): void;
+  /** The pedal rack's window (../rack/open.ts). */
+  rack(): void;
   /** The desk's shelves of designs (design-list.ts); `open` reads them again. */
   designs: { el: HTMLElement; open(): void };
 }
@@ -36,6 +38,7 @@ const ICON = {
   guitar: '<path d="m11.9 12.1 4.514-4.514"/><path d="M20.1 2.3a1 1 0 0 0-1.4 0l-1.114 1.114A2 2 0 0 0 17 4.828v1.344a2 2 0 0 1-.586 1.414A2 2 0 0 1 17.828 7h1.344a2 2 0 0 0 1.414-.586L21.7 5.3a1 1 0 0 0 0-1.4z"/><path d="m6 16 2 2"/><path d="M8.23 9.85A3 3 0 0 1 11 8a5 5 0 0 1 5 5 3 3 0 0 1-1.85 2.77l-.92.38A2 2 0 0 0 12 18a4 4 0 0 1-4 4 6 6 0 0 1-6-6 4 4 0 0 1 4-4 2 2 0 0 0 1.85-1.23z"/>',
   pedals: '<rect x="5" y="2" width="14" height="20" rx="2"/><circle cx="12" cy="7" r="2"/><circle cx="12" cy="16" r="3"/>',
   amp: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><circle cx="7" cy="7.5" r="0.5"/><circle cx="12" cy="7.5" r="0.5"/><circle cx="17" cy="7.5" r="0.5"/>',
+  rack: '<path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/>',
   design: '<path d="m12.99 6.74 1.93 3.44"/><path d="M19.136 12a10 10 0 0 1-14.271 0"/><path d="m21 21-2.16-3.84"/><path d="m3 21 8.02-14.26"/><circle cx="12" cy="5" r="2"/>',
   plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
@@ -154,7 +157,7 @@ export function mountSeatBar(parent: HTMLElement, state: () => SeatState, acts: 
       return b;
     };
     bar.append(input("mic", s.input === "mic" ? "Mic is in: press to pull it out" : "Put your mic in"), input("guitar", s.input === "guitar" ? "Guitar is in: press to pull it out" : "Plug in a guitar"));
-    if (s.input === "guitar") bar.append(button("pedals", "Pedal board", svg(ICON.pedals), () => show("pedals")), button("amp", "Amp and cabinet", svg(ICON.amp), () => show("amp")));
+    if (s.input === "guitar") bar.append(button("pedals", "Pedal board", svg(ICON.pedals), () => show("pedals")), button("amp", "Amp and cabinet", svg(ICON.amp), () => show("amp")), button("rack", "Pedal rack", svg(ICON.rack), acts.rack));
     if (s.design) bar.append(button("design", "Design", svg(ICON.design), () => show("design")));
     if (matchMedia("(pointer: fine)").matches) bar.insertAdjacentHTML("beforeend", '<kbd title="The ` key frees the mouse for these">`</kbd>');
     note.textContent = s.refused;

@@ -36,7 +36,14 @@ import { AMP_LESSON } from "./lesson.ts";
 import { mountLessonCard } from "../studio/lesson-card.ts";
 import { oneAtATime, PageLesson } from "../studio/page-lesson.ts";
 import { BUILD_LESSON, clipperNow } from "./build-lesson.ts";
-import { AMP_SLOT, freshOrder, grip, isMachine, loadChip, moveTo, tidyOrder, type MachineId } from "./pedalboard.ts";
+import { AMP_SLOT, freshOrder, grip, isMachine, loadChip, MACHINES, moveTo, tidyOrder, type MachineId } from "./pedalboard.ts";
+import { freshLoop, KnobsGuard, LoopGuard } from "./loop-state.ts";
+import { addCommands } from "@rustybuns/util/commands";
+import { mountPalette } from "@rustybuns/util/palette";
+import { rackHost } from "../rack/host.ts";
+import { mountRack } from "../rack/view.ts";
+import { rackCommands } from "../rack/commands.ts";
+import { RackClose } from "../rack/open.ts";
 
 const KEY = "q-amp";
 const KNOB_NAMES: { key: keyof Knobs; label: string }[] = [
@@ -50,17 +57,6 @@ const MODE_IDS = MODES.map((m) => m.id);
 
 const EndGuard = (v: unknown): End => { const [item, jack] = arr(str(20), 2, { min: 2 })(v); return [item, jack]; };
 const CableGuard = obj({ from: EndGuard, to: EndGuard, kind: opt(oneOf(["instrument", "speaker", "xlr", "power"])) });
-const KnobsGuard = obj({ gain: num(0, 10, 5), bass: num(0, 10, 5), mid: num(0, 10, 5), treble: num(0, 10, 5), master: num(0, 10, 5), noise: num(0, 10, 3), rate: num(0, 10, 5), depth: num(0, 10, 0) });
-const on = oneOf([0, 1], 0);
-const LoopGuard = obj({
-  spring: obj({ on, dwell: num(0, 10, 5), mix: num(0, 10, 4) }),
-  tape: obj({ on, time: num(0, 10, 4), repeats: num(0, 10, 4), mix: num(0, 10, 4) }),
-  bbd: obj({ on, mode: oneOf(["chorus", "flanger", "delay"], "chorus"), rate: num(0, 10, 3), depth: num(0, 10, 5) }),
-});
-type Loop = ReturnType<typeof LoopGuard>;
-const freshLoop = (): Loop => ({
-  spring: { on: 0, dwell: 5, mix: 4 }, tape: { on: 0, time: 4, repeats: 4, mix: 4 }, bbd: { on: 0, mode: "chorus", rate: 3, depth: 5 },
-});
 const Saved = obj({
   amp: str(20, { dflt: "lead" }),
   knobs: rec(KnobsGuard, 10),
@@ -90,8 +86,12 @@ const Saved = obj({
   order: opt(arr(str(20), 32, { drop: true })),
   /** The pedals switched on, any number of them; left out is the one `pedal` of a page saved before the board. */
   lit: opt(arr(str(20), 32, { drop: true })),
+  /** The tiles on the pedal rack (../rack/), bypassed ones too; one that is on is there whatever this says. */
+  racked: opt(arr(str(20), 32, { drop: true })),
+  /** The board preset last loaded or saved, by name. */
+  preset: opt(str(40)),
 });
-type State = Omit<ReturnType<typeof Saved>, "cables" | "order" | "lit"> & { cables: Cable[]; order: string[]; lit: string[] };
+type State = Omit<ReturnType<typeof Saved>, "cables" | "order" | "lit" | "racked" | "preset"> & { cables: Cable[]; order: string[]; lit: string[]; racked: string[]; preset: string };
 
 function loadState(): State {
   const fresh: State = {
@@ -99,7 +99,7 @@ function loadState(): State {
     drive: { ...DEFAULT_DRIVE }, bypass: 0, source: "riff", layout: "split", modes: ["analog", "focus"], level: -12, quality: "hq", board: 0, stage: 1, swaps: {}, micAt: 3, micAngle: 0, cc: 11,
     loop: freshLoop(),
     cables: [...STAGE.cables],
-    order: freshOrder(), lit: [],
+    order: freshOrder(), lit: [], racked: [], preset: "",
   };
   // The knobs and swaps are parts-store's: its copy wins over the one in an older save here.
   const parts = readParts();
@@ -110,7 +110,7 @@ function loadState(): State {
       const order = tidyOrder(saved.order ?? fresh.order);
       // A page saved when the pedalboard was one box: its pedals cabled in a row in the order its tiles were.
       const cables = saved.cables?.every((c) => [c.from, c.to].every(([item]) => GEAR[item])) ? saved.cables : relay(order, fresh.cables);
-      return { ...saved, drive: parts.drive, swaps: parts.swaps, knobs: { ...fresh.knobs, ...saved.knobs }, loop: saved.loop ?? fresh.loop, cables, order, lit: saved.lit ?? (saved.pedal ? [saved.pedal] : []) };
+      return { ...saved, drive: parts.drive, swaps: parts.swaps, knobs: { ...fresh.knobs, ...saved.knobs }, loop: saved.loop ?? fresh.loop, cables, order, lit: saved.lit ?? (saved.pedal ? [saved.pedal] : []), racked: saved.racked ?? [], preset: saved.preset ?? "" };
     }
   } catch { /* private window or bad JSON: start fresh */ }
   return { ...fresh, drive: parts.drive, swaps: parts.swaps };
@@ -119,9 +119,21 @@ const S = loadState();
 /** Q Builder's added, removed and rewired parts, by pedal: read here, never written (parts-store.ts). */
 let edits = readParts().edits;
 /** The page's store, and the knobs and swaps into parts-store only if they changed (so a save never undoes Q Builder's). */
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* not kept, fine */ } keepParts({ drive: S.drive, swaps: S.swaps }); };
+const save = () => {
+  if (following) return;
+  // whatever is switched on is on the rack, and stays there when it is bypassed
+  for (const id of [...S.lit, ...MACHINES.filter((m) => loopOf()[m].on)]) if (!S.racked.includes(id)) S.racked.push(id);
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* not kept, fine */ }
+  keepParts({ drive: S.drive, swaps: S.swaps });
+};
+/** Taking up another window's save: nothing is written back, or the two would answer each other for ever. */
+let following = false;
 const loopOf = () => (S.loop ??= freshLoop());
 const ampOf = (id: string): AmpDef => AMPS.find((a) => a.id === id) ?? AMPS[0];
+
+/** Another page's window onto the rack (../rack/open.ts), and the source it asked to start on. */
+const asked = new URLSearchParams(location.search).get("rack");
+const framed = asked !== null && window.parent !== window;
 
 // ---- audio ----
 let ctx: AudioContext | null = null;
@@ -132,6 +144,9 @@ let out: GainNode | null = null;
 let analyser: AnalyserNode | null = null;
 let riffNode: AudioBufferSourceNode | null = null;
 let mic: { stream: MediaStream; node: MediaStreamAudioSourceNode } | null = null;
+/** What comes in, for the rack's input meter. */
+let inMeter: AnalyserNode | null = null;
+const inWave = new Float32Array(2048);
 let meter: FromAmp = { t: "meter", levels: [], out: 0, load: 0, misses: 0 };
 const dbToGain = (db: number) => (db <= -60 ? 0 : 10 ** (db / 20));
 
@@ -324,6 +339,7 @@ async function start() {
   out = new GainNode(ctx, { gain: sound.audible ? dbToGain(S.level) : 0 });
   analyser = new AnalyserNode(ctx, { fftSize: 16384, smoothingTimeConstant: 0.6, minDecibels: -110, maxDecibels: -10 });
   node.connect(analyser);
+  inMeter = new AnalyserNode(ctx, { fftSize: inWave.length });
   node.connect(out).connect(ctx.destination);
   hear(out);
   send();
@@ -349,6 +365,7 @@ async function setSource(src: "riff" | "guitar", deviceId?: string) {
     buf.copyToChannel(data, 0);
     riffNode = new AudioBufferSourceNode(ctx, { buffer: buf, loop: true });
     riffNode.connect(node);
+    if (inMeter) riffNode.connect(inMeter);
     riffNode.start();
     ui.note.textContent = "";
     return;
@@ -357,6 +374,7 @@ async function setSource(src: "riff" | "guitar", deviceId?: string) {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: deviceId ? { exact: deviceId } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     mic = { stream, node: new MediaStreamAudioSourceNode(ctx, { mediaStream: stream }) };
     mic.node.connect(node);
+    if (inMeter) mic.node.connect(inMeter);
     ui.note.textContent = "";
     await listDevices(stream.getAudioTracks()[0]?.getSettings().deviceId);
   } catch (e) {
@@ -416,6 +434,7 @@ function build() {
   hop.hidden = true;
   const stageBtn = iconButton("box", "Stage: the amp in 3D, the screens as LED walls behind it, or the flat page", () => { S.stage = S.stage ? 0 : 1; void showStage(); save(); });
   const boardBtn = iconButton("circuit-board", "Board view: the circuit you're playing. Click a diode or capacitor to swap it, a trace to scope it", () => { S.board = S.board ? 0 : 1; showBoard(); save(); });
+  const rackBtn = iconButton("sliders-horizontal", "Pedal rack: the board as flat faces, with presets", () => rack.open());
   const layout = iconButton(S.layout === "split" ? "columns-2" : "rectangle-horizontal", "Screens: one wide or two half", () => {
     S.layout = S.layout === "split" ? "wide" : "split";
     layout.replaceChildren(icon(S.layout === "split" ? "columns-2" : "rectangle-horizontal"));
@@ -426,7 +445,7 @@ function build() {
   const bar = h("header", "bar",
     h("div", "brand", h("span", "q", "Q"), h("span", "", "AMP")),
     h("div", "group", ...sourceButtons, devices), bypass,
-    h("label", "group", icon("volume-2", 16), level), load, hop, latency, h("span", "spacer"), stageBtn, boardBtn, layout);
+    h("label", "group", icon("volume-2", 16), level), load, hop, latency, h("span", "spacer"), rackBtn, stageBtn, boardBtn, layout);
 
   // Screens.
   const screens: Screen[] = [];
@@ -476,9 +495,9 @@ function build() {
     h("div", "panel", h("div", "badge", h("span", "q", "Q"), modelName, h("span", "jewel")), models, knobRow));
   const cones = [h("div", "cone"), h("div", "cone")];
   // The mic on the cab: across the cone, and turned off axis.
-  const micKnobs = h("div", "mic-knobs",
-    knob("Mic", S.micAt, 3, (v) => { S.micAt = v; send(); }, "small").el,
-    knob("Angle", S.micAngle, 0, (v) => { S.micAngle = v; send(); }, "small").el);
+  const micAt = knob("Mic", S.micAt, 3, (v) => { S.micAt = v; send(); }, "small");
+  const micAngle = knob("Angle", S.micAngle, 0, (v) => { S.micAngle = v; send(); }, "small");
+  const micKnobs = h("div", "mic-knobs", micAt.el, micAngle.el);
   micKnobs.title = "Where the mic sits: on the centre cap it is bright, out at the cone's edge and turned off axis it is darker";
   const cab = h("div", "cab clear", ...cones.map((c) => h("div", "speaker", c)), micKnobs);
   const rig = h("div", "rig", head, cab, modelBlurb);
@@ -523,40 +542,41 @@ function build() {
   const sheetBtn = iconButton("download", "Build sheet: the parts with your swaps, the board files, and the kit to download", () => void openSheet());
   board.tool(sheetBtn);
   // The machines: any of them on at once, anywhere on the board (after the amp, in its loop, is where they're made for).
-  const L = loopOf();
   type LoopKnob = { label: string; get: () => number; put: (v: number) => void; dflt: number };
   const loopPedal = (kind: "spring" | "tape" | "bbd", name: string, blurb: string, knobsOf: LoopKnob[], extra: HTMLElement[] = []) => {
     const led = h("span", "pedal-led");
-    const row = h("div", "pedal-knobs", ...knobsOf.map((k) => knob(k.label, k.get(), k.dflt, (v) => { k.put(v); send(); }, "small").el));
+    const turns = knobsOf.map((k) => ({ get: k.get, k: knob(k.label, k.get(), k.dflt, (v) => { k.put(v); send(); }, "small") }));
+    const row = h("div", "pedal-knobs", ...turns.map((t) => t.k.el));
     const sw = h("button", "footswitch");
     sw.type = "button"; sw.title = `${name} on or off`; sw.setAttribute("aria-label", `${name} on or off`);
     const el = h("div", `pedal wide ${kind}`, led, row, ...extra, h("span", "pedal-name", name), sw);
     el.title = blurb;
-    sw.addEventListener("click", () => { L[kind].on = L[kind].on ? 0 : 1; showPedals(); send(); });
+    sw.addEventListener("click", () => { const l = loopOf()[kind]; l.on = l.on ? 0 : 1; showPedals(); send(); });
     slot(kind, name, el);
-    return { id: kind, el };
+    return { id: kind, el, sync: () => { for (const t of turns) t.k.set(t.get()); } };
   };
-  const bbdMode = h("button", "pill mode", L.bbd.mode);
+  const bbdMode = h("button", "pill mode", loopOf().bbd.mode);
   bbdMode.type = "button"; bbdMode.title = "Chorus, flanger or delay";
   bbdMode.addEventListener("click", () => {
     const modes = ["chorus", "flanger", "delay"] as const;
-    L.bbd.mode = modes[(modes.indexOf(L.bbd.mode) + 1) % modes.length];
-    bbdMode.textContent = L.bbd.mode;
+    const bbd = loopOf().bbd;
+    bbd.mode = modes[(modes.indexOf(bbd.mode) + 1) % modes.length];
+    bbdMode.textContent = bbd.mode;
     send();
   });
   const loopEls = [
     loopPedal("bbd", "Q Bucket", "A bucket-brigade chip: 1024 or 4096 capacitors passing the sound along, clocked by an LFO. Chorus, flanger, or a dark delay. Stereo: a second chip on the right, its LFO half a turn behind, and everything after it runs once per side.", [
-      { label: "Rate", get: () => L.bbd.rate, put: (v) => { L.bbd.rate = v; }, dflt: 3 },
-      { label: "Depth", get: () => L.bbd.depth, put: (v) => { L.bbd.depth = v; }, dflt: 5 },
+      { label: "Rate", get: () => loopOf().bbd.rate, put: (v) => { loopOf().bbd.rate = v; }, dflt: 3 },
+      { label: "Depth", get: () => loopOf().bbd.depth, put: (v) => { loopOf().bbd.depth = v; }, dflt: 5 },
     ], [bbdMode]),
     loopPedal("tape", "Q Tape", "A tape loop: record head, two playback heads, wow and flutter. Turn Time and the echoes slide as the motor changes speed. Repeats past 8 runs away and saturates.", [
-      { label: "Time", get: () => L.tape.time, put: (v) => { L.tape.time = v; }, dflt: 4 },
-      { label: "Repeats", get: () => L.tape.repeats, put: (v) => { L.tape.repeats = v; }, dflt: 4 },
-      { label: "Mix", get: () => L.tape.mix, put: (v) => { L.tape.mix = v; }, dflt: 4 },
+      { label: "Time", get: () => loopOf().tape.time, put: (v) => { loopOf().tape.time = v; }, dflt: 4 },
+      { label: "Repeats", get: () => loopOf().tape.repeats, put: (v) => { loopOf().tape.repeats = v; }, dflt: 4 },
+      { label: "Mix", get: () => loopOf().tape.mix, put: (v) => { loopOf().tape.mix = v; }, dflt: 4 },
     ]),
     loopPedal("spring", "Q Spring", "A 12AT7 drives two springs, a 12AX7 reads them back. Dwell pushes the driver; high, a loud chord crashes the tank.", [
-      { label: "Dwell", get: () => L.spring.dwell, put: (v) => { L.spring.dwell = v; }, dflt: 5 },
-      { label: "Mix", get: () => L.spring.mix, put: (v) => { L.spring.mix = v; }, dflt: 4 },
+      { label: "Dwell", get: () => loopOf().spring.dwell, put: (v) => { loopOf().spring.dwell = v; }, dflt: 5 },
+      { label: "Mix", get: () => loopOf().spring.mix, put: (v) => { loopOf().spring.mix = v; }, dflt: 4 },
     ]),
   ];
 
@@ -570,9 +590,18 @@ function build() {
   // The three.js stage (stage3d.ts) goes in here when it's on.
   const stageEl = h("div", "stage3d");
   stageEl.hidden = true;
+  const syncKnobs = () => {
+    for (const p of pedalEls) p.knob.set(S.drive[p.id] ?? 5);
+    for (const p of loopEls) p.sync();
+    bbdMode.textContent = loopOf().bbd.mode;
+    micAt.set(S.micAt);
+    micAngle.set(S.micAngle);
+    for (const { key } of KNOB_NAMES) knobs[key].set((S.knobs[S.amp] ?? ampOf(S.amp).knobs)[key]);
+    level.value = String(S.level);
+  };
   root.append(bar, note, screensEl, stageEl, rig, floor, patchUi.el, board.el, sheet.el, startCard);
   document.body.append(root);
-  return { root, bar, stageBtn, stageEl, boardBtn, board, sheet, sheetBtn, patch: patchUi, screens, screensEl, tubes, modelName, modelBlurb, models, knobs, cones, pedalEls, bench, loopEls, floor, loadEls, ampName, sourceButtons, devices, load, hop, latency, note, startCard };
+  return { root, bar, stageBtn, stageEl, boardBtn, board, sheet, sheetBtn, patch: patchUi, screens, screensEl, tubes, modelName, modelBlurb, models, knobs, cones, pedalEls, bench, loopEls, floor, loadEls, ampName, sourceButtons, devices, load, hop, latency, note, startCard, syncKnobs };
 }
 
 const ui = build();
@@ -614,6 +643,7 @@ function stageWalls() {
 }
 /** Puts the amp on the 3D stage or back on the flat page, as S.stage says (the 3D code loads the first time). */
 async function showStage() {
+  if (framed) return; // the rack's window over another page: nothing under it to see
   if (S.stage && !stage3d && webgl !== false) {
     stageLoading ??= import("./stage3d.ts").then(({ mountStage }) => {
       ui.stageEl.hidden = false; // the host needs its size before the renderer takes it
@@ -712,6 +742,48 @@ ui.patch.show(patch(), compiled.problems);
 ui.sourceButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.src === S.source)));
 ui.devices.hidden = S.source !== "guitar";
 
+// ---- the pedal rack (../rack/): flat faces over this same board ----
+/** The page's controls take up the state's values and the audio thread gets them. */
+function redraw() {
+  ui.syncKnobs();
+  showPedals();
+  send();
+}
+const peak = (wave: Float32Array) => wave.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+const host = rackHost({
+  state: S,
+  footswitch,
+  move: moveSlot,
+  redraw,
+  relay: () => { ui.syncKnobs(); setCables(relay(S.order, S.cables)); showPedals(); },
+  setAmp,
+  setSource: (src, device) => setSource(src, device),
+  setLevel: (db) => { S.level = Math.round(Math.max(-60, Math.min(0, db))); ui.syncKnobs(); setLevel(); save(); },
+  start,
+  started: () => !!ctx,
+  devices: () => [...ui.devices.options].map((o) => ({ id: o.value, label: o.text, on: o.selected })),
+  bench: () => { const b = ui.bench.state(); return b?.ok ? b.name : null; },
+  meters: () => {
+    inMeter?.getFloatTimeDomainData(inWave);
+    return { in: peak(inWave), out: ctx ? meter.out : 0 };
+  },
+});
+const rack = mountRack(host, document.body, framed ? () => window.parent.postMessage({ type: "q-rack-close" } satisfies ReturnType<typeof RackClose>, location.origin) : null);
+addCommands(rackCommands(host, rack));
+mountPalette({ button: true, placeholder: "Add a pedal, load a board…" });
+// The same board in another window (a Q Amp tab beside the rack over Qollab Studio): its changes land here as they happen.
+window.addEventListener("storage", (e) => {
+  if (e.key !== KEY || !e.newValue) return;
+  const { amp, knobs, pedal, drive, swaps, loop, cables, order, lit, racked, preset, micAt, micAngle } = loadState();
+  Object.assign(S, { amp, knobs, pedal, drive, swaps, loop, cables, order, lit, racked, preset, micAt, micAngle });
+  following = true;
+  try { ui.syncKnobs(); setAmp(S.amp); setCables(S.cables); showPedals(); } finally { following = false; }
+});
+if (asked !== null) {
+  if (asked === "guitar") S.source = "guitar";
+  rack.open();
+}
+
 // ---- every frame: screens, tube glow, cones ----
 /** A stage's swing as a glow, 0 to 1 (log scale, 150 V is full). */
 const glowOf = (swing: number) => Math.min(1, Math.log10(1 + swing) / Math.log10(151));
@@ -719,6 +791,7 @@ let db = new Float32Array(8192).fill(-Infinity), wave = new Float32Array(16384);
 let push = 0;
 let lessonTick = 0;
 function frame() {
+  rack.frame();
   if (++lessonTick % 10 === 0) lessonCard.frame(); // a few times a second: the steps read the knobs, the board and the cables
   if (analyser) {
     if (db.length !== analyser.frequencyBinCount) { db = new Float32Array(analyser.frequencyBinCount); wave = new Float32Array(analyser.fftSize); }
@@ -742,7 +815,7 @@ function frame() {
   }
   push += (meter.out - push) * 0.35;
   for (const c of ui.cones) c.style.setProperty("--push", push.toFixed(3));
-  if (stage3d && S.stage) {
+  if (stage3d && S.stage && !rack.isOpen()) {
     const pre = ampOf(S.amp).stages.map((_, i) => glowOf(meter.levels[offset + i] ?? 0));
     stage3d.update({ pre, power: glowOf(meter.out * 150), push, ...(analyser ? lightLevels(db, fr.sampleRate) : { lowMid: 0, high: 0 }) });
     stage3d.render();
@@ -804,6 +877,8 @@ Object.assign(window, {
       patch: { cables: S.cables, chains: compiled.chains, problems: compiled.problems, audible: sound.audible, pedals: sound.pedals },
       scope: probe && { ...probe, ...probeSwing },
     }),
+    /** The pedal rack as it stands (../rack/host.ts), and whether it is open; its controls are the rack_* commands. */
+    rack: () => ({ open: rack.isOpen(), ...host.state() }),
     /**
      * The Scope screen on a net of a playing pedal's board (`"fuzz", "D3"`'s node name) or a control its LFO or
      * envelope moves (`"GATE"`), as you play; null for the output again. False when that pedal isn't playing or has no such net.

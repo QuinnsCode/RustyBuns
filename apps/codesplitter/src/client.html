@@ -4199,6 +4199,7 @@ const views = {
     const lag = m?.primary === "here" && !m.pullOnly ? m.upstream : null;
     if (lag) pill(lag.behind || lag.ahead || m.state !== "ok" ? "warn" : "ok", "cloud", esc(lag.line), `${lag.says}. This copy leads; ${m.url} is its mirror${m.syncedAt ? `, checked ${ago(m.syncedAt)}` : ""}. Sync now sends and takes what's waiting.`, jump("mirror"));
     // Pushing out?
+    if (m?.pushOut) pill("ok", "upload", "Push-out", `This machine is the source of truth. ${m.url} only gets main pushed to it, never pulled from`, jump("mirror"));
     if (m?.pullOnly) pill("ok", "lock", "Pull-only", "Syncs hear from upstream and nothing goes back up", jump("mirror"));
     else if (m && !lag) pill(m.ahead ? "warn" : "ok", "arrow-up", m.ahead ? `<b>${n(m.ahead, "commit")}</b> to push` : "Nothing to push", m.ahead ? "Commits here that upstream doesn't have yet. Sync now sends them." : "Upstream has everything committed here", jump("mirror"));
     if (g.waitingForGit.length) pill("warn", "hourglass", `<b>${n(g.waitingForGit.length, "file")}</b> waiting for git`, `Committed here, and land with the next push that does: ${g.waitingForGit.join(", ")}`);
@@ -4325,7 +4326,8 @@ const views = {
       ok: `<span class="tag ok">in step</span> with <code>${esc(m.url)}</code> ${esc(m.branch)}, checked ${m.syncedAt ? ago(m.syncedAt) : "never"}.`,
       down: `<span class="tag fail">upstream down</span> since ${new Date(m.downSince).toLocaleString()}. Keep working: ${waiting}, ${retry}.`,
       refused: `<span class="tag fail">upstream said no</span> to the push. Your work stays here: ${waiting}, ${retry}.`,
-      held: `<span class="tag">held</span> Pulling, not pushing: this repo has private lines, which its git holds blank.`,
+      held: m.pushOut ? `<span class="tag">waiting</span> ${esc(m.error ?? "nothing goes out yet")}.`
+        : `<span class="tag">held</span> Pulling, not pushing: this repo has private lines, which its git holds blank.`,
       rewritten: `<span class="tag fail">rewritten</span> Upstream's history was force-pushed${clashed}. Nothing moved yet: pick one.`,
       clash: `<span class="tag fail">clash</span> Both sides changed the same lines${clashed}. Nothing moved yet: pick whose lines win.`,
     }[m.state] ?? esc(m.state);
@@ -4343,15 +4345,27 @@ const views = {
     const lead = m.primary === "here"
       ? `<p class="muted" style="font-size:12px">${icon("hard-drive")}This copy leads${note(`<code>${esc(m.url)}</code> is the mirror. <b>${esc(m.upstream.says)}</b>${m.syncedAt ? ` as of ${ago(m.syncedAt)}` : ""}. Syncs push first.`)} <a href="#" data-primary="upstream">Let upstream lead</a></p>`
       : `<p class="muted" style="font-size:12px">${icon("cloud")}Upstream leads${note("Syncs hear from it, then push.")} <a href="#" data-primary="here">Make this copy the source of truth</a></p>`;
-    // Pull-only (#1009): one-way, for a mirror kept for local CI.
-    const pull = m.pullOnly
-      ? `<p class="muted" style="font-size:12px">${icon("download")}Pull-only${note("Syncs hear from upstream and nothing goes back up.")} <a href="#" data-pull="0">Push too</a></p>`
-      : `<p class="muted" style="font-size:12px"><a href="#" data-pull="1" title="syncs only pull; branch and tag pushes are turned away">${icon("download")}Make it pull-only</a></p>`;
     const who = m.pullOnly ? "" : m.identity ? `Commits go up as <b>${esc(m.identity.name)}</b> &lt;${esc(m.identity.email)}&gt;.` : `No git identity on this machine: set <code>git config --global user.name</code> and <code>user.email</code>.`;
+    // The setup, said before anything else: where the truth is, which way commits move, what gates them, where the spares are.
+    const host = m.upstream?.who ?? "upstream";
+    const modes = [["out", "upload", "Push out", `This machine leads. ${host} only gets main pushed to it, never pulled from`], ["both", "repeat", "Two-way", `Both sides send and take commits`], ["pull", "download", "Pull only", `${host} leads. Nothing goes back up`]];
+    const truthLine = m.mode === "pull" ? `${icon("cloud")}<b>${esc(host)}</b> is the source of truth. This machine keeps a copy.`
+      : m.mode === "out" || m.primary === "here" ? `${icon("hard-drive")}<b>This machine</b> is the source of truth: <code>~/.codesplitters</code>.` : `${icon("cloud")}<b>${esc(host)}</b> leads. This machine follows and pushes back.`;
+    const flowLine = { out: `${icon("arrow-up")}Commits go <b>out</b> to <code>${esc(m.url)}</code>. Nothing comes back in. If ${esc(host)} is gone, work goes on and catches up later.`,
+      both: `${icon("repeat")}Commits go <b>both ways</b> with <code>${esc(m.url)}</code>.`, pull: `${icon("arrow-down")}Commits come <b>in</b> from <code>${esc(m.url)}</code>. Nothing goes up.` }[m.mode];
+    const gateLine = m.mode !== "out" ? "" : m.gated ? `<li>${icon("shield-check")}Checks run <b>here first</b>. Main goes out only after they pass on that commit.</li>`
+      : `<li>${icon("shield-alert")}Checks don't run here, so main goes out <b>untested</b>. <a href="#" data-checks-here="1">Run checks here first</a></li>`;
+    const backs = m.backups ?? [];
+    const backRows = backs.map((b) => `<li>${icon(b.error ? "alert-triangle" : "archive")}<code>${esc(b.shown)}</code> ${b.error ? `<span class="tag fail">${esc(b.error)}</span>` : b.lastAt ? `<span class="muted">copied ${ago(b.lastAt)}${b.lastSha ? ` at <code>${esc(b.lastSha.slice(0, 7))}</code>` : ""}</span>` : `<span class="muted">not copied yet</span>`} <a href="#" data-backup-off="${esc(b.target)}" title="Stop copying there. The copy itself stays">${icon("x")}</a></li>`).join("");
+    const backAdd = backs.length < 3 ? `<form id="backup-add" class="row" style="gap:6px;margin-top:4px"><input name="where" aria-label="Where the backup goes" placeholder="/Volumes/Spare/${esc(repo)}.git, ~/backups/${esc(repo)}.git or ssh://bob/~/${esc(repo)}.git" style="flex:1;min-width:0"><button class="btn">${icon("plus")}Add a backup</button></form>` : "";
+    const setup = `<div class="setup-card" style="border:1px solid var(--border, #d0d7de);border-radius:10px;padding:10px 12px;margin-bottom:10px">
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">${modes.map(([k, ic, label, tip]) => `<button class="btn${m.mode === k ? " primary" : ""}" data-mode="${k}" title="${esc(tip)}" aria-pressed="${m.mode === k}">${icon(ic)}${label}</button>`).join("")}</div>
+      <ul style="list-style:none;padding:0;margin:0;display:grid;gap:4px;font-size:13px"><li>${truthLine}</li><li>${flowLine}</li>${gateLine}
+      <li>${icon("copy")}<b>${backs.length ? `${backs.length} backup${backs.length === 1 ? "" : "s"}` : "No backups yet"}</b>${note("Every commit is copied to each backup: branches, tags and notes, never forced. Put one on another disk and one on another machine. Then a lockout or a dead disk loses nothing.")}</li>${backRows}</ul>${backAdd}</div>`;
     el.dataset.pics = "";
-    el.innerHTML = `<p>${head}</p>${m.state !== "ok" && m.state !== "held" && !(m.state === "rewritten" && !m.error?.includes(": ")) ? said : ""}
+    el.innerHTML = `${setup}<p>${head}</p>${m.state !== "ok" && m.state !== "held" && !(m.state === "rewritten" && !m.error?.includes(": ")) ? said : ""}
       <div class="gitpic-slot" data-pic="${esc(JSON.stringify(first))}">${gitPic(first)}</div>
-      <div class="row" style="gap:6px;flex-wrap:wrap">${pickSide}<button class="btn" id="mirror-sync"${sync}>${icon("refresh-cw")}Sync now</button>${m.pushCrew ? "" : crew}</div>${m.pushCrew ? crew : ""}${m.pullOnly ? "" : lead}${pull}
+      <div class="row" style="gap:6px;flex-wrap:wrap">${pickSide}<button class="btn" id="mirror-sync"${sync}>${icon("refresh-cw")}Sync now</button>${m.pushCrew ? "" : crew}</div>${m.pushCrew ? crew : ""}${m.mode === "both" ? lead : ""}
       <p class="muted" style="font-size:12px">${m.truth && m.truth !== "ask" ? `${esc(TRUTHS[m.truth]?.[0] ?? m.truth)} wins clashes` : "Clashes wait for you"}${note(`${who} <a href="#/u/${esc(me())}">Where git truth lives</a>: your history never goes extinct either way.`)}</p><div id="mirror-branches"></div>`;
     icons();
     $("#mirror-sync").addEventListener("click", (e) => {
@@ -4362,8 +4376,29 @@ const views = {
     el.querySelectorAll("[data-primary]").forEach((b) => b.addEventListener("click", (e) => {
       e.preventDefault(); el.querySelector("p").textContent = "syncing…"; views.wireMirror(owner, repo, { primary: b.dataset.primary });
     }));
-    el.querySelectorAll("[data-pull]").forEach((b) => b.addEventListener("click", (e) => {
-      e.preventDefault(); el.querySelector("p").textContent = "syncing…"; views.wireMirror(owner, repo, { pullOnly: b.dataset.pull === "1" });
+    el.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", (e) => {
+      e.preventDefault();
+      if (b.dataset.mode === m.mode) return;
+      // Leaving push-out lets upstream's commits in on the next sync: the first click says so, the second does it.
+      if (m.mode === "out" && !b.dataset.sure) { b.dataset.sure = "1"; b.innerHTML = `${icon("alert-triangle")}Sure? ${esc(host)}'s commits come in`; icons(); return; }
+      b.disabled = true; views.wireMirror(owner, repo, { mode: b.dataset.mode });
+    }));
+    el.querySelector("[data-checks-here]")?.addEventListener("click", async (e) => {
+      e.preventDefault();
+      try { await api(`/repos/${owner}/${repo}/checks/settings`, { where: "here" }, "PUT"); toast("Checks run here first now"); views.wireMirror(owner, repo, {}); } catch (err) { toast(err.message); }
+    });
+    $("#backup-add")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const form = e.currentTarget, t = form.elements.namedItem("where").value.trim();
+      if (!t) return;
+      form.querySelector("button").disabled = true;
+      try { await api(`/repos/${owner}/${repo}/backups`, { target: t }); toast("Backup added, and copied"); } catch (err) { toast(err.message); }
+      views.wireMirror(owner, repo);
+    });
+    el.querySelectorAll("[data-backup-off]").forEach((b) => b.addEventListener("click", async (e) => {
+      e.preventDefault();
+      try { await api(`/repos/${owner}/${repo}/backups`, { target: b.dataset.backupOff }, "DELETE"); toast("Stopped copying there. The copy stays"); } catch (err) { toast(err.message); }
+      views.wireMirror(owner, repo);
     }));
     el.querySelectorAll("[data-crew]").forEach((b) => b.addEventListener("click", (e) => {
       e.preventDefault();

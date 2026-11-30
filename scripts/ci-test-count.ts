@@ -15,6 +15,11 @@
 // come from bun's file headers ("test/foo.test.ts:"): one file at a time, the last header is the hung file;
 // with --parallel, it's the last file to report plus the test files that never reported at all.
 //
+// A command that has exited is finished, whatever it left running. `bun test --bail` skips afterAll, so a dev server
+// or `wrangler dev` it started lives on holding the output pipe, and the step used to wait out its whole budget on a
+// run that went red in its first minute. Now the pipes get 5 s to close, then the leftovers are killed, a
+// `::warning title=left running::` says so, and the command's own exit code stands.
+//
 // A test that passes near its time limit times out on the next slower runner (room-setup.test.ts merged at 239 s of
 // 240 and then timed out on every fm-daw PR, #5893). So each test's time ("(pass) a > b [1205.70ms]") is held up to
 // its limit, read from its file: a timeout argument on the test, else the file's setDefaultTimeout, else the
@@ -276,8 +281,15 @@ if (import.meta.main) {
   const lane = process.env.LANE ?? "";
   const unwatch = watchSiblings(lane, (sibling) => { stoppedBy = sibling; kill(); });
   const add = (text: string) => { out += text; };
-  await Promise.all([pump(child.stdout, process.stdout, add), pump(child.stderr, process.stderr, add)]);
+  const pumped = Promise.all([pump(child.stdout, process.stdout, add), pump(child.stderr, process.stderr, add)]);
   const code = await child.exited;
+  const closed = (ms: number) => Promise.race([pumped.then(() => true), Bun.sleep(ms).then(() => false)]);
+  if (!(await closed(5000))) {
+    console.log(`::warning title=left running::The command exited ${code}, but something it started still held its output after 5 s. Killed it.`);
+    kill();
+    // A child in a group of its own outlives that kill: stop listening, and the runner ends it with the job.
+    await closed(1000);
+  }
   clearTimeout(budget);
   unwatch();
   const say = (line: string) => process.env.GITHUB_STEP_SUMMARY && appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${line}\n`);

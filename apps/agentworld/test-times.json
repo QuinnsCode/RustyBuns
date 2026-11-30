@@ -1,0 +1,15 @@
+{
+  "test/account.test.ts": 169,
+  "test/galaxy.test.ts": 79590,
+  "test/journey.test.ts": 36408,
+  "test/keep.test.ts": 461,
+  "test/kit.test.ts": 27126,
+  "test/land.test.ts": 19,
+  "test/overlap.test.ts": 349,
+  "test/page.test.ts": 91,
+  "test/pictures.test.ts": 15607,
+  "test/relay.test.ts": 26,
+  "test/sign.test.ts": 35994,
+  "test/tokens.test.ts": 80,
+  "test/world.test.ts": 12313
+}
