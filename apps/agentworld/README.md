@@ -52,7 +52,7 @@ pill, the small card and the help all read it. **Hide** puts the console away, *
 | Help (60 s) | Three checks: install Claude Code, `/mcp` says connected, paste in Terminal and not in Claude | a hello or a call |
 | Connected | **Now tell Claude what you want**: ideas to copy (`src/asks.ts`) and a note box | the first build or edit |
 | Building, Made | The files going up; then World builder and **Roam** | a clean load makes it |
-| Your agent left | `cd ~/agentworld && claude`, with Copy | it comes back, to where you were |
+| Your agent left | The same line as Connect, so it works from any folder (the prompt, for another agent) | it comes back, to where you were |
 
 Nothing else shows before an agent connects: no ready-made worlds, no Roam, no Undo. A world already made opens on
 Made, agent or not.

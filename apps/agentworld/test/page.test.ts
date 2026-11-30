@@ -8,7 +8,7 @@ import { apply, FILE_MAX, listing, type Page, starter, WORLD_MAX } from "../src/
 import { worldDoc, WORLD_CSP } from "../src/world.ts";
 import { CopyText, CreateWorld, FocusNext, MarkMade, PageMessage, ProfilePageNoDeps, ReportPage } from "../src/ProfilePage.ts";
 import { ASKS } from "../src/asks.ts";
-import { claudeStart, CLAUDE_AGAIN, CLAUDE_INSTALL, linksFor, prompt } from "../src/doors.ts";
+import { claudeStart, CLAUDE_INSTALL, linksFor, prompt } from "../src/doors.ts";
 import { clampSpot } from "../src/drag.ts";
 import { DragConsole } from "../src/dragMount.ts";
 import { step } from "../src/run.ts";
@@ -322,7 +322,11 @@ test("the pill, the card and the screen agree: a held stream, a bye, then only t
     s.subscription("heard", PageMessage.Heard({ agent: "Claude Code", ago: 0, now: 60 * 60_000, live: true }));
     s.subscription("heard", PageMessage.Left({ now: 61 * 60_000 }));
     shows("MCP: not connected", "Your agent left");
-    s.expect(Locator.text(CLAUDE_AGAIN)).toExist();
+    // Gone, from whatever folder it was in: Copy gives the whole line screen one does.
+    const line = claudeStart(linksFor(props.origin, props.room));
+    s.click(HtmlLocator.role("button", { name: "Copy the line" }))
+      .expectExact(CopyText.make({ what: "line", text: line }))
+      .resolve(CopyText, PageMessage.CompletedCopy({ what: "line" }));
     // Back, with no stream: only the time since it was heard.
     s.subscription("heard", heard(false)).subscription("clock", min(1));
     shows("MCP: active", "Connected", connected);

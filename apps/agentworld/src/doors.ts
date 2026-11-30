@@ -22,10 +22,8 @@ export const connectLines = (l: Links) => [
 ];
 
 /** What a person with Claude Code pastes into Terminal: its own folder, the room's tools, then Claude. Safe to run
- *  again. */
+ *  again, from any folder, so it also brings back an agent that left. */
 export const claudeStart = (l: Links) => `mkdir -p ~/agentworld && cd ~/agentworld && (${connectLines(l)[0]!.text}) && claude`;
-/** Back to the same Claude later: the folder keeps the room's tools. */
-export const CLAUDE_AGAIN = "cd ~/agentworld && claude";
 /** Claude Code's own install line (code.claude.com/docs/en/setup, checked 2026-11-29). */
 export const CLAUDE_INSTALL = "curl -fsSL https://claude.ai/install.sh | bash";
 
