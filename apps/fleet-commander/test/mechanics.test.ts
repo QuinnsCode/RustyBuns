@@ -9,6 +9,26 @@ import { addShip, addWing, emptyWorld, nextCall, step, type Brain, type Field, t
 
 setDefaultTimeout(30_000);
 
+test("man defense shadows its wing, and holds a zone where it is once it loses sight of it", () => {
+  const w = world(1, 100);
+  w.field = field();
+  const fl = navy(w, ["interceptor"], 0, 0), carrier = rim(w, "carrier", 6000, 0);
+  carrier.auto = false;
+  const foe = addWing(w, carrier, "bomber", "Gold", 4, 0), mineWing = mine(w)[0]!;
+  const run = (s: number) => { for (let i = 0; i < s * 10; i++) step(w, []); };
+  run(3);
+  w.field.sees.navy.add(foe.id);
+  runPlay(w, "man", mine(w));
+  expect(mineWing.order).toEqual({ k: "man", target: foe.id });
+  run(5);
+  expect(mineWing.x).toBeGreaterThan(fl.x + 300);
+  w.field.sees.navy.delete(foe.id);
+  const x = mineWing.x;
+  run(5);
+  expect(mineWing.order.k).toBe("zone");
+  expect(Math.abs(mineWing.x - x)).toBeLessThan(60);
+});
+
 const field = (): Field => ({
   wide: 4500, deep: 3000, wells: [], veils: [], mines: [], points: [], supply: { navy: 0, rim: 0 }, sees: { navy: new Set(), rim: new Set() },
   tier: { navy: 0, rim: 0 }, ping: { x: 0, z: 0, until: 0, ready: 0 }, heldSince: 0, known: { navy: new Map(), rim: new Map() },

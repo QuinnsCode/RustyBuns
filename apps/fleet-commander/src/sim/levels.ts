@@ -4,7 +4,7 @@
 // before a level starts. DESIGN.md "Levels" has the list and why each is there.
 import type { Role, ShipKind } from "../names.ts";
 import { brains } from "./ai.ts";
-import { runPlay, wingsOf, type PlayId } from "./plays.ts";
+import { runPlay, runRoute, wingsOf, type PlayId } from "./plays.ts";
 import { newField, sensors, theaterBrains } from "./theater.ts";
 import { addShip, addWing, alive, emptyWorld, flagship, nextCall, say, type Brain, type Ship, type World } from "./world.ts";
 
@@ -57,6 +57,25 @@ function level(seed: number, limit: number, onTime: "win" | "loss", why: string,
   return w;
 }
 
+/** A Compact flight off `from`'s deck at `at` seconds, sent at your destroyer. */
+function raid(w: World, from: Ship, role: Role, size: number, at: number) {
+  const g = addWing(w, from, role, nextCall(w, "rim"), size, at);
+  g.order = { k: "attack", target: w.flagship, targetIs: "ship" };
+  g.stance = "attack";
+}
+
+/** A destroyer caught hurt: `hull` of its hull left, its shields down to `shield` of full. */
+function weaken(fl: Ship, hull: number, shield: number) {
+  fl.hull = fl.hullMax * hull;
+  fl.shield = fl.shieldMax = fl.shieldMax * shield;
+}
+/** Compact carriers with nothing aboard but what a level sends off them. */
+const carriers = (w: World, at: [name: string, x: number, z: number][]) => at.map(([name, x, z]) => rim(w, "carrier", name, x, z, { auto: false }));
+/** Waves of raids: at each time, a flight off each of the carriers numbered. */
+function raids(w: World, from: Ship[], role: Role, size: number, waves: [at: number, ...decks: number[]][]) {
+  for (const [at, ...decks] of waves) for (const d of decks) raid(w, from[d]!, role, size, at);
+}
+
 const rimShips = (w: World) => w.ships.filter((s) => s.side === "rim" && !s.dead);
 const myWings = (w: World) => { const fl = flagship(w); return fl ? wingsOf(w, fl.id) : []; };
 /** Whether the bombers are home or loafing, so a new strike can go (the same test autoCommander uses). */
@@ -75,30 +94,95 @@ const GATE = { x: 2600, z: 300, r: 200 };
 export const LEVELS: Level[] = [
   {
     id: "torpedo-run", name: "Torpedo Run", stars: 1,
-    teaches: "Bombers break ships. Mark the carrier and call a torpedo run (Q).",
+    teaches: "Call a play: your Mauls are bombers, and bombers break ships. The carrier is marked: call a torpedo run (Q).",
     build: (seed) => {
       const w = level(seed, 240, "loss", "The carrier spools its drive and slips away.");
-      navy(w, ["bomber", "bomber", "escort"]);
-      rim(w, "carrier", "Hearthfire", 900, 200, { auto: false, wings: ["interceptor"] });
-      say(w, "navy", "Tactical", "A lone carrier, its drive cold. Four minutes before it can jump.");
+      navy(w, ["bomber", "bomber", "bomber"]);
+      rim(w, "carrier", "Hearthfire", 900, 200, { auto: false });
+      say(w, "navy", "Tactical", "A lone carrier, its drive cold, nothing flying round it. Four minutes before it can jump.");
       return w;
     },
     plan: (w) => strike(w, "torpedo-run", rimShips(w)[0]),
   },
   {
-    id: "through-the-screen", name: "Through the Screen", stars: 1,
-    teaches: "Interceptors eat bombers, escorts eat interceptors. Hunt (T) their fighters first, then send the bombers.",
+    id: "the-screen", name: "The Screen", stars: 1,
+    teaches: "Escorts beat fighters. Their Hornets eat your Mauls: pick the Wardens and hunt (T), then send the Mauls (Q).",
     build: (seed) => {
       const w = level(seed, 300, "loss", "The carrier's screen held. It jumps out.");
       navy(w, ["escort", "escort", "bomber", "bomber"]);
       rim(w, "carrier", "Open Hand", 900, -150, { auto: false, wings: ["interceptor", "interceptor", "interceptor"] });
-      say(w, "navy", "Tactical", "Three interceptor flights round that carrier. Bombers alone won't get through them.");
+      say(w, "navy", "Tactical", "Three Hornet flights round that carrier. Mauls alone won't get through them.");
       return w;
     },
     plan: (w) => {
       if (w.t > 6 && Math.round(w.t * 10) % 50 === 0 && rimAir(w)) { runPlay(w, "hunt", myWings(w).filter((g) => g.role === "escort")); return; }
       if (!rimAir(w)) strike(w, "torpedo-run", rimShips(w)[0]);
     },
+  },
+  {
+    id: "incoming", name: "Incoming", stars: 2,
+    teaches: "Interceptors beat bombers. Their Lancers are coming for your destroyer: send the Darts to hunt (T) them.",
+    build: (seed) => {
+      const w = level(seed, 125, "win", "Their racks are spent. The destroyer is still here.");
+      weaken(navy(w, ["interceptor", "interceptor", "escort"]), 0.15, 0.2);
+      const c = carriers(w, [["Hearthfire", 1100, 900], ["Last Harvest", 1100, -900]]);
+      // Two flights at a time, one side then the other.
+      raids(w, c, "bomber", 6, [[4, 0, 0], [34, 1, 1], [64, 0, 0], [94, 1, 1]]);
+      say(w, "navy", "Sensors", "Lancers off both carriers, all of them for us. Hold two minutes.");
+      return w;
+    },
+    plan: (w) => { if (Math.round(w.t * 10) % 30 === 0 && rimAir(w)) runPlay(w, "hunt", myWings(w)); },
+  },
+  {
+    id: "draw-it", name: "Draw It", stars: 2,
+    teaches: "Draw your first play. Pick wings 1 and 3 and right-drag a route round one side onto the carrier; pick 2 and 4 and Shift+right-drag round the other. Both arms strike together and split its shields.",
+    build: (seed) => {
+      const w = level(seed, 200, "loss", "The carrier's shields held. It jumps out.");
+      navy(w, ["bomber", "bomber", "escort", "escort"]);
+      const c = rim(w, "carrier", "Open Hand", 900, 0, { auto: false, wings: ["escort", "escort"] });
+      // Refitted for the fight: more hull and far deeper shields than any one run can chew through.
+      c.hull = c.hullMax = 3000; c.shield = c.shieldMax = 2500;
+      say(w, "navy", "Tactical", "Shrikes round the carrier, its shields turned our way. Come at it from both sides.");
+      return w;
+    },
+    plan: (w) => {
+      const t = rimShips(w)[0];
+      if (!t || w.t < 6 || Math.round(w.t * 10) % 50 !== 0 || !bombersFree(w)) return;
+      const ws = myWings(w), group = ++w.groupN;
+      // Two arms drawn wide, one past each flank.
+      [-750, 750].forEach((z, arm) => runRoute(w, ws.filter((_, i) => i % 2 === arm), [{ x: t.x - 500, z }, { x: t.x, z }], { k: "attack", target: t.id, targetIs: "ship" }, group));
+    },
+  },
+  {
+    id: "hold-the-zone", name: "Hold the Zone", stars: 3,
+    teaches: "Zone defense: each fighter wing owns a piece of space and takes whatever flies into it. Waves are coming from all round: call Zone (U) and hold.",
+    build: (seed) => {
+      const w = level(seed, 66, "win", "No more waves. The zones held.");
+      weaken(navy(w, ["interceptor", "interceptor", "escort"]), 0.2, 0.7);
+      // A carrier on each side of you: north, south, astern and ahead.
+      const c = carriers(w, [["Hearthfire", -1300, 2000], ["Open Hand", -1300, -2000], ["Last Harvest", -3300, 0], ["Unbowed", 700, 0]]);
+      raids(w, c, "bomber", 5, [[6, 2, 2, 3], [12, 3, 2, 0], [22, 2], [20, 2, 0], [28, 0, 0], [30, 3]]);
+      say(w, "navy", "Sensors", "Carriers on every side, Lancers by turns. Hold until their decks are empty.");
+      return w;
+    },
+    plan: (w) => { if (w.t > 2 && !myWings(w).some((g) => g.order.k === "zone")) runPlay(w, "zone", myWings(w)); },
+  },
+  {
+    id: "shadow", name: "Shadow", stars: 3,
+    teaches: "Man defense: each fighter wing follows one enemy wing anywhere. A few fast strikes are coming: call Man (I) as each one shows.",
+    build: (seed) => {
+      const w = level(seed, 106, "win", "Their last strike is gone. Nothing got through.");
+      weaken(navy(w, ["interceptor", "interceptor", "escort"]), 0.15, 1);
+      const c = carriers(w, [["Hearthfire", -800, 870], ["Last Harvest", -800, -870], ["Open Hand", -300, 0]]);
+      // Three strikes, close in and quick, a carrier each: two Lancer flights, the Hornets just behind.
+      c.forEach((deck, i) => {
+        const at = 4 + i * 24;
+        raid(w, deck, "bomber", 6, at); raid(w, deck, "bomber", 6, at); raid(w, deck, "interceptor", 6, at + 4);
+      });
+      say(w, "navy", "Sensors", "Fast strikes, close in, Hornets riding with the Lancers.");
+      return w;
+    },
+    plan: (w) => { if (Math.round(w.t * 10) % 30 === 0 && rimAir(w)) runPlay(w, "man", myWings(w)); },
   },
   {
     id: "split-shields", name: "Split Shields", stars: 2,

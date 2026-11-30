@@ -32,16 +32,19 @@ pincer on it, **Shift+G** to send your interdictor to the lane, **B** to broadsi
 bastion falls, **V** rakes the base. Or draw a play: right-drag a route from your wings round to a ship, and Shift+right-drag a
 second arm; the arms wait for each other and strike together. Orders to wings take 2 s on the radio (Command Voice, **N**,
 makes them instant), and there is no pause. *Campaign* is a sector of worlds to take turn by turn; *Armada* puts you on a
-dreadnought whose three destroyers run their own wings. New to it? *Levels* is nine short battles, easiest first, each
-teaching one idea (a torpedo run, the role triangle, split shields, an escort, the fog, the lane, the rake, a last stand);
-the list says what each one teaches before you start it.
+dreadnought whose three destroyers run their own wings. New to it? *Levels* is thirteen short battles, easiest first, each
+teaching one idea; the list says what each one teaches before you start it. The first six start with three craft a side
+(your Darts, Mauls and Wardens against their Hornets, Lancers and Shrikes) and add one thing at a time: **Q** a torpedo
+run with Mauls alone, **T** Wardens to clear their Hornets, Darts to hunt their Lancers, your first drawn two-arm play,
+then the two defenses, **U** zone and **I** man.
 
 **Controls:** Theater, desktop: drag a box to pick, right-click to move or attack, right-drag a route, **K** ping,
 the minimap (click to look, right-click to order) and the screen edges or arrows move the view, the middle button
 drags it, wheel to zoom. Every battle, desktop: **1-6** pick a wing (Shift adds), **F** the flagship, **G** the interdictor; click a Compact ship to
 mark it, right-click to order the selection there, right-drag to draw it a route (Shift adds an arm; **P** is the pen
 for a plain drag). **Q W E R T Y** call plays (torpedo run, pincer, hammer and anvil,
-screen, hunt, feint), **H** recalls. **A S D** stance (attack, steady, defend), **Z X C** formation (tight, screen,
+screen, hunt, feint), **U** zone defense (each fighter wing takes whatever enters its own piece of space), **I** man
+defense (each shadows one enemy wing, and holds where it is if it loses sight of it), **H** recalls. **A S D** stance (attack, steady, defend), **Z X C** formation (tight, screen,
 loose). **Space** Foresight, **M** Fleet Trance, **N** Command Voice. The camera rides your flagship: drag or arrows to
 look further out, **F** back on it, wheel to zoom, **L** holo table or cinema, **.** speed, **Tab** next target. · Phone: tap a card to pick it, tap a Compact ship to mark it, tap a play; with a
 wing picked, tap open space to send it there; the pen button, then a drag, draws a route (a second route onto the same ship within 10 s is another arm). Drag to pan, pinch to zoom.

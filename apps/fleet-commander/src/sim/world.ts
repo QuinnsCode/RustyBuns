@@ -34,6 +34,11 @@ export type WingOrder =
   | { k: "attack"; target: number; targetIs: "ship" | "wing" }
   | { k: "escort"; target: number; targetIs: "ship" | "wing" }
   | { k: "patrol"; x: number; z: number }
+  /** Zone defense: own a circle `r` across, `out` from the flagship on bearing `a` (set off the threat axis when
+   *  called; it rides with the flagship), and go for any enemy craft inside it. */
+  | { k: "zone"; a: number; out: number; r: number }
+  /** Man defense: shadow one enemy wing wherever it goes. Lost from sight (or gone), it holds a zone where it is. */
+  | { k: "man"; target: number }
   | { k: "return" };
 
 export interface Ship {
@@ -178,6 +183,8 @@ export const CRAFT: Record<Role, { speed: number; hp: number; dps: number; vs: R
 
 export const TORP = { speed: 190, dmg: 240, ttl: 9, bypass: 0.3, launch: 340 };
 export const DT = 0.1;
+/** A zone's size: how far from the flagship its middle sits, and how wide it watches. */
+export const ZONE = { out: 520, r: 460 };
 export const FOCUS = { foresight: 40, trance: 60, voice: 25, foresightS: 25, tranceS: 15, voiceS: 40 };
 /** Seconds an order to the wings spends on the radio before they act on it; Command Voice makes it none. */
 export const COMMS_LAG = 2;
@@ -287,6 +294,12 @@ function pos(w: World, id: number, is: "ship" | "wing"): { x: number; z: number 
   if (is === "ship") return ship(w, id) ?? null;
   const g = wing(w, id);
   return g && g.state === "out" && alive(g).length ? g : null;
+}
+
+/** The middle of a wing's zone: off its home ship (the side's flagship once that is gone). */
+export function zoneCentre(w: World, g: Wing, o: { a: number; out: number }) {
+  const s = ship(w, g.home) ?? flagshipOf(w, g.side) ?? g;
+  return { x: s.x + Math.cos(o.a) * o.out, z: s.z + Math.sin(o.a) * o.out };
 }
 
 // ---------------------------------------------------------------- damage
@@ -552,6 +565,11 @@ function wingGoal(w: World, g: Wing): { x: number; z: number } | null {
   if (o.k === "return") return home ?? null;
   if (g.route.length) return g.route[0];
   if (o.k === "patrol") return o;
+  if (o.k === "zone") {
+    const c = zoneCentre(w, g, o);
+    return nearestFoeCraft(w, g, g.x, g.z, Infinity, preyOf(g), (f) => dist(c.x, c.z, f.x, f.z) <= o.r)?.c ?? c;
+  }
+  if (o.k === "man") return pos(w, o.target, "wing");
   const t = pos(w, o.target, o.targetIs);
   if (!t) return null;
   if (o.k === "escort") {
@@ -593,12 +611,14 @@ function launch(w: World, g: Wing) {
   say(w, g.side, g.name, g.side === "navy" ? `${g.name} wing, launching.` : `${g.name} flight is up.`);
 }
 
-function nearestFoeCraft(w: World, g: Wing, x: number, z: number, r: number, prefer?: Role) {
+const preyOf = (g: Wing): Role | undefined => (g.role === "interceptor" ? "bomber" : undefined);
+
+function nearestFoeCraft(w: World, g: Wing, x: number, z: number, r: number, prefer?: Role, ok: (c: Craft) => boolean = () => true) {
   let best: { g: Wing; c: Craft } | null = null, bd = r;
   for (const o of w.wings) {
     if (o.side === g.side || o.state !== "out" || !sees(w, g.side, o.id)) continue;
     for (const c of o.craft) {
-      if (c.dead) continue;
+      if (c.dead || !ok(c)) continue;
       const d = dist(x, z, c.x, c.z) * (prefer && o.role === prefer ? 0.6 : 1);
       if (d < bd) { bd = d; best = { g: o, c }; }
     }
@@ -623,6 +643,11 @@ function stepWing(w: World, g: Wing, dt: number) {
     return;
   }
   const st = CRAFT[g.role];
+  // A shadow that loses its man (out of sight, home or dead) holds the space it is in.
+  if (g.state === "out" && g.order.k === "man" && !(pos(w, g.order.target, "wing") && sees(w, g.side, g.order.target))) {
+    const s = ship(w, g.home) ?? flagshipOf(w, g.side) ?? g;
+    g.order = { k: "zone", a: Math.atan2(g.z - s.z, g.x - s.x), out: dist(s.x, s.z, g.x, g.z), r: ZONE.r };
+  }
   // Out of torpedoes: bombers go home to rearm.
   if (g.role === "bomber" && g.state === "out" && live.every((c) => c.torps === 0) && ship(w, g.home)) {
     g.state = "returning";
@@ -660,11 +685,17 @@ function stepWing(w: World, g: Wing, dt: number) {
   const atk = g.stance === "attack" ? 1.25 : g.stance === "defend" ? 0.85 : 1;
   const o = g.order;
   const chargePos = o.k === "escort" ? pos(w, o.target, o.targetIs) : null;
+  const zone = o.k === "zone" ? zoneCentre(w, g, o) : null;
   live.forEach((c, i) => {
     c.cd -= dt;
     // Who to fight: dogfights inside the stance's radius (round the charge when escorting).
     const centre = chargePos && g.stance === "defend" ? chargePos : c;
-    let foe = g.state === "out" && g.role !== "bomber" && g.role !== "scout" ? nearestFoeCraft(w, g, centre.x, centre.z, ENGAGE[g.stance], g.role === "interceptor" ? "bomber" : undefined) : null;
+    const fights = g.state === "out" && g.role !== "bomber" && g.role !== "scout";
+    // A zone fights only what is inside it; a shadow only its man; anything else, what comes inside its stance's reach.
+    let foe = !fights || o.k === "man" ? null
+      : o.k === "zone" ? nearestFoeCraft(w, g, c.x, c.z, Infinity, preyOf(g), (f) => dist(zone!.x, zone!.z, f.x, f.z) <= o.r)
+      : nearestFoeCraft(w, g, centre.x, centre.z, ENGAGE[g.stance], preyOf(g));
+    if (fights && o.k === "man") foe = nearestFoeCraft(w, g, c.x, c.z, 420, undefined, (f) => !!wing(w, o.target)?.craft.includes(f));
     if (o.k === "attack" && o.targetIs === "wing" && g.role !== "bomber") {
       const tg = wing(w, o.target);
       const tc = tg && alive(tg).sort((p, q) => dist(c.x, c.z, p.x, p.z) - dist(c.x, c.z, q.x, q.z))[0];

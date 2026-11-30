@@ -76,32 +76,48 @@ Next on this line: the Compact hunting you too (its own scouts, decoys that read
 dreadnought in the Theater (the Armada's captains on a big board), a co-op seat per destroyer, and the sector map
 itself as a Theater (real time, not turns).
 
-## Levels (2026-11-26, #6062)
+## Levels (2026-11-26, #6062; the first six rebuilt 2026-11-29)
 
 Short battles, each built round one idea, easiest first. The list (menu, *Levels*) shows each one's line before it
 starts, and the banner says it again as it does. Each level is data on the seeded sim (`src/sim/levels.ts`): who is
-where, and a `goal` that says what the clock running out means (most: you were too slow and lose; the last stand:
-you held and win) and, for an escort, which ship must reach where. Each also carries `plan`, its intended play as a
-brain. `test/levels.test.ts` plays every level with its plan (it wins) and with no orders (it loses), and the
-levels built on a mechanic (Slingshot, Into the Rift, Hold the Lane) with the obvious wrong play (it loses too).
+where, and a `goal` that says what the clock running out means (a strike too slow is lost; a defense you outlast is
+won) and, for an escort, which ship must reach where. Each also carries `plan`, its intended play as a brain.
+`test/levels.test.ts` plays every level with its plan (it wins) and with no orders (it loses), and the levels built on
+a choice (Draw It, Hold the Zone, Shadow, Slingshot, Into the Rift, Hold the Lane) with the obvious wrong play (it
+loses too).
+
+The first six start small: three craft a side that beat each other in a circle (Dart, Maul, Warden against Hornet,
+Lancer, Shrike), your destroyer and their carriers, and one new thing a level. Everything else (scouts, the sensor
+ship, the interdictor, bulwarks, mines) comes after.
 
 | # | Level | Stars | The idea | What it is |
 | --- | --- | --- | --- | --- |
-| 1 | Torpedo Run | 1 | Bombers break ships | A lone carrier, drive cold, four minutes before it jumps. Two bomber wings and an escort. |
-| 2 | Through the Screen | 1 | The role triangle | A carrier behind three interceptor flights. Hunt them with escorts first, then the bombers go in. |
-| 3 | Split Shields | 2 | Shield arcs and the pincer | A bulwark whose deep forward shields soak a straight run. A pincer from both flanks splits them. |
-| 4 | Escort Run | 2 | Guarding a ship that isn't yours to fly | The Argus flies itself to a relay while bomber waves come for it from both sides. Fighters on it, hunt the bombers. |
-| 5 | Slingshot | 2 | Gravity as a drive | A gate past a planet closes at 4:50. A destroyer with no wings: only a route round the rim gets there. |
-| 6 | Into the Rift | 3 | Fog and scouts | Two cruisers and a bulwark posted round a relay in a rift, mines across its mouth. The scouts wait at the start until sent. |
-| 7 | Hold the Lane | 4 | The interdictor | A destroyer at half hull, two waves of three through the lane. The interdictor on its mouth drags them out torn and dazed. |
-| 8 | Guns or Land | 4 | Rake vs ships | Two bulwarks and a cruiser over a small base, a short clock. Their shields outlast it; the base doesn't. Rake. |
-| 9 | Last Stand | 5 | Focus fire and broadsides | A hurt flagship, three cruisers and bomber waves, three minutes until relief. Break the gun line one cruiser at a time. |
+| 1 | Torpedo Run | 1 | Call a play | Three Maul wings and a lone carrier with nothing flying, four minutes before it jumps. |
+| 2 | The Screen | 1 | Escort beats fighter | A carrier behind three Hornet flights. Hunt them with the Wardens, then the Mauls go in. |
+| 3 | Incoming | 2 | Interceptor beats bomber | Lancers off two carriers come for a hurt destroyer. Two Dart wings hunt them. Hold two minutes. |
+| 4 | Draw It | 2 | Draw your first play | A deep-shielded carrier in a Shrike screen. Two drawn arms split its shields; the plain torpedo run does not break it. |
+| 5 | Hold the Zone | 3 | Zone defense | A carrier on each side of you, Lancers by turns and in twos and threes. Call Zone and hold. Man leaves gaps. |
+| 6 | Shadow | 3 | Man defense | Three quick strikes, two Lancer flights and a Hornet flight each. Call Man on each. Zones are too thin. |
+| 7 | Split Shields | 2 | Shield arcs and the pincer | A bulwark whose deep forward shields soak a straight run. A pincer from both flanks splits them. |
+| 8 | Escort Run | 2 | Guarding a ship that isn't yours to fly | The Argus flies itself to a relay while bomber waves come for it from both sides. Fighters on it, hunt the bombers. |
+| 9 | Slingshot | 2 | Gravity as a drive | A gate past a planet closes at 4:50. A destroyer with no wings: only a route round the rim gets there. |
+| 10 | Into the Rift | 3 | Fog and scouts | Two cruisers and a bulwark posted round a relay in a rift, mines across its mouth. The scouts wait at the start until sent. |
+| 11 | Hold the Lane | 4 | The interdictor | A destroyer at half hull, two waves of three through the lane. The interdictor on its mouth drags them out torn and dazed. |
+| 12 | Guns or Land | 4 | Rake vs ships | Two bulwarks and a cruiser over a small base, a short clock. Their shields outlast it; the base doesn't. Rake. |
+| 13 | Last Stand | 5 | Focus fire and broadsides | A hurt flagship, three cruisers and bomber waves, three minutes until relief. Break the gun line one cruiser at a time. |
 
-How much each idea matters, from the intended play against the obvious wrong one over four seeds: hunting first wins
-Through the Screen where a straight torpedo run loses three times in four; the pincer wins Split Shields in 86 s where
-torpedo runs take 230 s or lose; the escort, the rake and the last stand are lost without their move. Round the rim
-reaches the Slingshot gate at 268 s of 290; straight through and wide round are both still short when it closes. Into
-the Rift with the scouts never sent is lost, and so is Hold the Lane with the interdictor fighting in the gun line.
+**Defense** is two wing orders (`src/sim/plays.ts`, `WingOrder` in `world.ts`). **Zone** (U): each fighter wing owns a
+circle placed off the flagship and the threat axis (the bearing to the nearest enemy ship), the spreads a third of a
+turn apart, and takes whatever enemy craft flies in; it works blind, and two flights in one circle are too many.
+**Man** (I): each fighter wing shadows one enemy wing, bombers first; once its side can't see that wing (or it is gone)
+it holds a zone where it is. Bombers keep doing what they were doing under both.
+
+How much each idea matters, from the intended play against the obvious wrong one over four seeds: Draw It, Hold the
+Zone and Shadow are won by their move and lost by the plain torpedo run, by calling Man over and over, and by Zone;
+the pincer wins Split Shields in 86 s where torpedo runs take 230 s or lose; the escort, the rake and the last stand
+are lost without their move. Round the rim reaches the Slingshot gate at 268 s of 290; straight through and wide round
+are both still short when it closes. Into the Rift with the scouts never sent is lost, and so is Hold the Lane with the
+interdictor fighting in the gun line.
 
 ## The battle, minute to minute
 

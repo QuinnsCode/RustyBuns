@@ -3,9 +3,9 @@
 // captain AI calls the same plays for its own wings, and an admiral calls ship plays for its captains: one
 // vocabulary at every level of command.
 import type { Role } from "../names.ts";
-import { COMMS_LAG, alive, approachPoint, nearestShip, say, ship, wing, type Approach, type Formation, type Ship, type Stance, type Wing, type World, type WingOrder } from "./world.ts";
+import { COMMS_LAG, ZONE, alive, approachPoint, nearestShip, say, sees, ship, wing, type Approach, type Formation, type Ship, type Stance, type Wing, type World, type WingOrder } from "./world.ts";
 
-export type PlayId = "torpedo-run" | "pincer" | "hammer-anvil" | "screen" | "hunt" | "feint" | "recall";
+export type PlayId = "torpedo-run" | "pincer" | "hammer-anvil" | "screen" | "hunt" | "feint" | "zone" | "man" | "recall";
 
 export interface Play {
   id: PlayId; key: string; name: string; needsTarget: boolean;
@@ -22,6 +22,8 @@ export const PLAYS: Play[] = [
   { id: "screen", key: "R", name: "Screen", needsTarget: false, blurb: "Every fighter home, a wall in front of the flagship.", steps: "Interceptors and escorts escort the flagship in defend stance, screen formation. Bombers return to rearm." },
   { id: "hunt", key: "T", name: "Hunt", needsTarget: false, blurb: "Fighters off the leash: kill their bombers first.", steps: "Interceptors and escorts attack the nearest enemy wings, bombers first, in attack stance and loose formation." },
   { id: "feint", key: "Y", name: "Feint", needsTarget: true, blurb: "A loud attack on the wrong ship, then the real one.", steps: "Escorts hit the nearest other enemy ship hard and loud. Twelve seconds later, bombers and interceptors strike the real target from the rear." },
+  { id: "zone", key: "U", name: "Zone", needsTarget: false, blurb: "Each fighter wing owns a piece of space.", steps: "Interceptors and escorts spread round the flagship, the first spread facing the enemy, and attack whatever flies into their own circle. Works without seeing far; two flights in one circle are too many for it." },
+  { id: "man", key: "I", name: "Man", needsTarget: false, blurb: "Each fighter wing shadows one enemy wing.", steps: "Interceptors and escorts each take an enemy wing, bombers first, and follow it anywhere. One that loses sight of its wing holds a zone where it is. Beats fast strikes; chases wherever its wing leads." },
   { id: "recall", key: "X", name: "Recall", needsTarget: false, blurb: "All wings home to rearm and repair.", steps: "Every wing returns to its ship's hangar, rearms and relaunches." },
 ];
 
@@ -100,11 +102,36 @@ export function runPlay(w: World, id: PlayId, wings: Wing[], target = 0): string
       }
       return `Feint on the ${decoy.name}; the real blow lands on the ${t!.name} in twelve.`;
     }
+    case "zone": {
+      const fighters = [...escorts, ...inters];
+      if (!fighters.length || !home) return "No fighters to hold a zone.";
+      zones(w, fighters, home);
+      return "Zone: hold your own space.";
+    }
+    case "man": {
+      const fighters = [...inters, ...escorts];
+      if (!fighters.length || !home) return "No fighters to shadow anyone.";
+      const near = (o: Wing) => Math.hypot(o.x - home.x, o.z - home.z);
+      const foes = w.wings.filter((o) => o.side !== home.side && o.state === "out" && alive(o).length && sees(w, home.side, o.id))
+        .sort((a, b) => Number(b.role === "bomber") - Number(a.role === "bomber") || near(a) - near(b));
+      if (!foes.length) { zones(w, fighters, home); return "Nothing to shadow; holding zones."; }
+      fighters.forEach((g, i) => order(g, { k: "man", target: foes[i % foes.length].id }, "neutral", "screen"));
+      return "Man up: one each, stay on them.";
+    }
     case "recall": {
       for (const g of ws) if (g.state === "out") { order(g, { k: "return" }, g.stance, g.formation); g.state = "returning"; }
       return "All wings, return to the hangar.";
     }
   }
+}
+
+/** Spread `fighters` into zones round `home`: a third of a turn apart (closer past three), centred on the threat
+ *  axis, the bearing to the nearest enemy ship. */
+function zones(w: World, fighters: Wing[], home: Ship) {
+  const foe = nearestShip(w, home.side === "navy" ? "rim" : "navy", home.x, home.z);
+  const axis = foe ? Math.atan2(foe.z - home.z, foe.x - home.x) : home.a;
+  const gap = (Math.PI * 2) / Math.max(3, fighters.length);
+  fighters.forEach((g, i) => order(g, { k: "zone", a: axis + (i - (fighters.length - 1) / 2) * gap, out: ZONE.out, r: ZONE.r }, "neutral", "screen"));
 }
 
 export const wingsOf = (w: World, shipId: number) => w.wings.filter((g) => g.home === shipId);
@@ -132,6 +159,8 @@ export function runFleetPlay(w: World, id: PlayId, ships: Ship[], target = 0): s
       ss.forEach((s, i) => (i === 0 ? press(s, "press", decoy.id) : flank(s, "rear")));
       return `${ss[0].name} makes noise at the ${decoy.name}; the others slip round to the ${t!.name}.`;
     }
+    case "zone": for (const s of ss) s.order = { k: "guard", target: boss?.id ?? 0 }; return "Destroyers, take your stations round the Sovereign.";
+    case "man": for (const s of ss) { const near = nearestShip(w, s.side === "navy" ? "rim" : "navy", s.x, s.z); if (near) { s.focus = near.id; s.order = { k: "engage", target: near.id, broadside: false }; } } return "Captains, one each. Stay on them.";
     case "recall":
       for (const s of ss) for (const g of wingsOf(w, s.id)) if (g.state === "out") { g.order = { k: "return" }; g.state = "returning"; }
       return "All wings, home to your decks.";
