@@ -56,16 +56,16 @@ test("landing to world to galaxy: one bright next step on each screen, and the g
   expect(await galaxyFetches(tab)).toEqual([]);
   expect([...eqosys.unlocked]).toEqual([]);
 
-  // The artist starts with the room's MCP line: Claude Code's initialize, and the console says Connected, by name.
+  // The agent starts with the room's MCP line: Claude Code's initialize, and the console says Connected, by name.
   await waitFor(tab, "the relay", `!!document.querySelector(".live.on")`, 20_000);
   const mcp = await fetch(`${base}/api/r/${room}/mcp`, { method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "claude-code", version: "2" } } }) });
   expect(mcp.ok).toBe(true);
-  await waitFor(tab, "Connected", `document.querySelector(".dock").dataset.stage === "ask" && document.querySelector(".link.on")?.textContent.includes("Claude Code")`);
+  await waitFor(tab, "Connected", `document.querySelector(".dock").dataset.stage === "ask" && document.querySelector(".link-card")?.textContent.includes("Claude Code")`);
   // Then it looks, says what it's doing, and changes the starter with one edit (no whole-file write).
   await tool(tab, "page_read", {});
   await tool(tab, "page_status", { text: "Asking about your world" });
-  expect(await tab.eval<string>(`document.querySelector(".dock .said")?.textContent`)).toContain("Asking about your world");
+  expect(await tab.eval<string>(`document.querySelector(".feed .t-say")?.textContent`)).toContain("Asking about your world");
   // A note typed in the console goes to the agent with the reply to its next call.
   await tab.eval(`(() => { const i = document.querySelector(".note input"); i.value = "add a pond"; i.dispatchEvent(new Event("input", { bubbles: true })); })()`);
   await tab.eval(`document.querySelector(".note button").click()`);
@@ -137,11 +137,17 @@ test("an agent that started first shows as connected, and a bot's build with the
   await fetch(`${api}/mcp`, { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { clientInfo: { name: "codex-mcp-client" } } }) });
   const tab = await openTab(chrome.cdp, { w: 1280, h: 800 }, false, true);
   await load(chrome.cdp, tab, `${base}/r/${room}`, 0);
-  await waitFor(tab, "Connected", `document.querySelector(".dock")?.dataset.stage === "ask" && document.querySelector(".link.on")?.textContent.includes("Codex")`, 60_000);
-  expect(await tab.eval<string>(`document.querySelector(".mcp-pill").dataset.mcp`)).toBe("on");
-  // A write while you watch lands on the construction site: its tower and its line.
+  await waitFor(tab, "Connected", `document.querySelector(".dock")?.dataset.stage === "ask" && document.querySelector(".link-card")?.textContent.includes("Codex")`, 60_000);
+  expect(await tab.eval<string>(`document.querySelector(".mcp-pill").textContent`)).toBe("MCP: active");
+  // The console is a window now: the arrow keys on its title bar move it, and this tab keeps the spot.
+  const left = () => tab.eval<number>(`document.querySelector(".dock").getBoundingClientRect().left`);
+  const was = await left();
+  await tab.eval(`document.querySelector(".term-bar").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }))`);
+  expect(await left()).toBeLessThan(was);
+  expect(await tab.eval<string>(`sessionStorage.getItem("agentworld:console:${room}")`)).toStartWith(`${Math.round(await left())},`);
+  // A write while you watch lands on the construction site: its block and its line.
   await fetch(`${api}/tools/page_write_file`, { method: "POST", body: JSON.stringify({ path: "notes.txt", text: "a pond to the east" }) });
-  await waitFor(tab, "the site", `document.querySelector(".feed")?.textContent.includes("+ notes.txt 18 B") && [...document.querySelectorAll(".tower small")].some((t) => t.textContent === "notes.txt")`);
+  await waitFor(tab, "the site", `document.querySelector(".feed")?.textContent.includes("+ notes.txt 18 B") && !!document.querySelector('.block[title^="notes.txt "]')`);
   // The page keeps what it has on the server a second later.
   for (let i = 0; i < 100 && !(await fetch(`${api}/world`).then((r) => r.ok)); i++) await Bun.sleep(100);
 

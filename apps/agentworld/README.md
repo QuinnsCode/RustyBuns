@@ -39,31 +39,33 @@ opens one), the console shows the room as `••••••`, and its eye butt
 the whole line on the clipboard without showing it. What we keep and what stays with you: `/your-data` (plain words)
 and `/privacy`.
 
-The console is one stage at a time, as pictures (we are the studio, you bring the artist). **Hide** puts it away,
-**Show** brings it back.
+The console is one stage at a time: your agent on one side, AgentWorld on the other. **Hide** puts it away, **Show**
+brings it back.
 
-**The MCP pill**, bottom right on every stage (and over the full-screen terminal): green **MCP** when an agent was heard
-in the last 10 minutes, amber **MCP quiet** after that, grey **MCP not connected** before any. Press it for the line
-that connects; the same line reconnects any time. The room remembers the last agent heard, so an agent that started
-before the page was open still shows as connected.
+**The MCP pill**, bottom right on every stage (and over the full-screen terminal): green **MCP: active** when an agent
+was heard in the last 10 minutes, amber **MCP: connected, idle** after that, grey **MCP: not connected** before any.
+Press it for the line that connects; the same line reconnects any time. The room remembers the last agent heard, so an
+agent that started before the page was open still shows as connected.
 
-**The construction site** shows under stages 2 to 4: a tower for each file, as tall as it is big, a new or changed one
-dropping in, and under it each call as it happens: files written and their sizes, reads, status lines, errors. Its
-corner button fills the window with it. Each screen also says in a line what Effect UI, Effect, WebMCP and Cloudflare
-Artifacts are doing there, with a link to each one's docs.
+1. **Connect your agent**, in the middle: pick Claude Code, Codex, opencode, T3 Code or Other, then two steps, each
+   with its own Copy: the agent's `mcp add` line, and the command that starts it (Other: copy the prompt, then paste it
+   into your agent). The next one to do is lit. Under them, what to do when the agent is already running (restart and
+   resume it: none of them documents loading a newly added server into a running session). Connecting is the gate: the
+   page moves on when the agent's MCP client connects (its `initialize`: the relay sends the page a `hello` with the
+   client's name, mapped to one the page knows), or at its first call for an agent that came in by curl.
+2. **Connected**: the console becomes a terminal window you drag by its title bar (or move with the arrow keys while
+   the bar has the focus); it keeps its place for the tab, stays on screen, and on a phone stays docked. The title bar
+   has full screen, the eye and Hide. A small card says who is connected, then one thing to say in its chat, "Build my
+   world" (or a level's ask).
+3. **Building** and 4. **Made** (World builder and the big **Roam** button, the galaxy). Undo, Reset, Save a GIF and
+   Roam sit under stages 2 to 4.
 
-1. **Bring your artist**, in the middle: your artist and the studio joined by an unplugged wire; pick Claude Code,
-   Codex, opencode, T3 Code or Other; a picture of a terminal with 1, the artist's `mcp add` line and **Copy**, and 2,
-   the command that starts it (Other: Copy the prompt, for any agent that can run curl). Under it the install line,
-   a peek at what an artist makes here (the ready-made worlds; a level replaces your world, Undo brings it back), and
-   three badges about your data. Connecting is the gate: the page moves on when the artist's MCP client connects
-   (its `initialize`: the relay sends the page a `hello` with the client's name, mapped to one the page knows), before
-   anything is asked, or at its first call for an agent that came in by curl.
-2. **Connected**, a card at the side so you see your world: the wire lit green, the artist's name, and one thing to
-   say in its chat, "Build my world" (or a level's ask), to copy.
-3. **Building**: what the artist says it is doing, an error if the frame reports one, and a note box.
-4. **Made**: World builder and the big **Roam** button (the galaxy). Undo, Reset, Save a GIF and Roam sit under
-   stages 2 to 4.
+In stages 2 to 4 the console reads as **a thread with your agent**: what you copy to send it and the notes you leave are
+your `you >` lines, its status lines and calls are its replies, and the note box is the input line. Connected and
+building also show **an example ask** (a library of about a hundred, `src/asks.ts`), a new one every ten seconds or on
+shuffle, to copy. Under the thread, **the files** as a small isometric picture: a block a file, taller the bigger it
+is. Each screen also says in a line what Effect UI, Effect, WebMCP and Cloudflare Artifacts are doing there, with a
+link to each one's docs.
 
 A page cannot start a turn in your agent, so you talk to it in its own chat. Once it is
 here you can also **send it a note** from the console (or "Send a note to your agent" in Cmd+K): the note waits, and
@@ -71,7 +73,7 @@ goes with the reply to the agent's next call, as `user_note`, so it hears you wh
 stopped, nothing happens until you say something in its chat. Anyone who opens the room's link can send one, and your
 agent is told to follow it for the world only. The ways in:
 
-- **Add it as an MCP server** (the default: Bring your artist's Copy, by the artist picked):
+- **Add it as an MCP server** (the default: step 1's Copy, for the agent picked):
   - Claude Code: `claude mcp add --transport http agentworld <room>/mcp`
   - Codex: `codex mcp add agentworld --url <room>/mcp`
   - opencode: `opencode mcp add agentworld --url <room>/mcp`
@@ -381,7 +383,8 @@ The Worker runs for `/` and `/r/*` too, to write the link preview into the page.
 - `src/tools.ts`: the tool list every door shares (WebMCP, HTTP, MCP), the kit's calls as an agent is told them, and
   the frames between the relay and the page. `src/doors.ts`: the skill, the kit sheet, the `curl` and `mcp add` lines.
 - `src/run.ts`: one call against a world, shared by the page, the server and the tests. `src/home.ts`: what a room
-  does with no page open: remember the agent, build, models. `src/site.ts`: the construction site's numbers.
+  does with no page open: remember the agent, build, models. `src/site.ts`: the files picture's numbers. `src/asks.ts`: the
+  example asks. `src/drag.ts`: the console as a window you drag (`src/dragMount.ts` puts it on the title bar).
 - `src/agent.ts`: the `Agent` service in the page. Its Layer puts the WebMCP tools up (`@rustybuns/util/commands`)
   and keeps a socket to the room's relay while the page is mounted. A call from either becomes a message on a queue
   and waits for the page's report.

@@ -22,3 +22,23 @@ export const towerHeight = (bytes: number) => Math.round(Math.min(100, Math.max(
 export type Mcp = "off" | "on" | "quiet";
 /** Never heard, heard within the window, or silent since. */
 export const mcpState = (at: number | null, now: number): Mcp => (at === null ? "off" : now - at < HEARD_MS ? "on" : "quiet");
+
+/** A block's width on screen in the isometric view; its top is a 2:1 diamond. */
+const ISO_W = 34;
+/** The floor a block stands on: wider than the block, so they stand apart. */
+const CELL = 68;
+
+/** The world's files as blocks seen from the isometric angle, laid out on a square floor in `listing` order: `left`
+ *  is from the middle of the picture, `tall` the block's height (by its size), `z` which is in front. */
+export function isoBlocks(files: readonly { path: string; bytes: number }[]) {
+  const cols = Math.max(1, Math.ceil(Math.sqrt(files.length)));
+  const placed = files.map((f, i) => {
+    const gx = i % cols, gy = Math.floor(i / cols);
+    return { ...f, x: gx - gy, y: gx + gy, tall: Math.round(towerHeight(f.bytes) * 0.7) };
+  });
+  const mid = (Math.min(0, ...placed.map((p) => p.x)) + Math.max(0, ...placed.map((p) => p.x))) / 2;
+  const rise = Math.max(0, ...placed.map((p) => p.tall - (p.y * CELL) / 4));
+  const blocks = placed.map((p) => ({ path: p.path, bytes: p.bytes, tall: p.tall, z: p.y,
+    left: Math.round(((p.x - mid) * CELL) / 2 - ISO_W / 2), top: Math.round(rise + (p.y * CELL) / 4 - p.tall) }));
+  return { height: Math.max(0, ...blocks.map((b) => b.top + b.tall + ISO_W / 2)), blocks };
+}
