@@ -9,11 +9,12 @@ import type { Compiled } from "@rustybuns/util/lab/shotlist";
 import type { SceneShot } from "@rustybuns/util/director";
 import { arr, num, obj, oneOf, opt, rec, str } from "@rustybuns/util/guard";
 import ASSETS from "./assets.json";
+import { dressOf, personOf, wardrobe, type Slots, type Wardrobe } from "./wardrobe.ts";
 
 const SHAPES = ["bridge", "flagbridge", "hangar", "box", "figure", "table", "hands", "ring", "ghostlines", "torpedo", "bar", "glow", "ship", "swarm", "fleet"] as const;
 const Asset = obj({
   glb: str(200),
-  placeholder: obj({ shape: oneOf(SHAPES), size: arr(num(0.01, 1000), 3, { min: 3 }), color: str(7, { re: /^#[0-9a-f]{6}$/i }) }),
+  placeholder: obj({ shape: oneOf(SHAPES), size: arr(num(0.01, 1000), 3, { min: 3 }), color: opt(str(7, { re: /^#[0-9a-f]{6}$/i })) }),
   /** Which side of the model sits at the anchor (default: its base). */
   origin: opt(oneOf(["base", "center"])),
   /** The axis a GLB is scaled by to match the placeholder's size (default: its longest). */
@@ -66,10 +67,49 @@ function room(g: THREE.Group, w: number, h: number, d: number, color: string, gl
   for (const x of [-w * 0.18, w * 0.18]) box(g, 0.1, 0.04, d - 1, light, x, 0.01, 0);
 }
 
-function build(spec: AssetSpec): THREE.Group {
+type Dress = NonNullable<ReturnType<typeof dressOf>>;
+
+/** A person as their uniform: the body in its colour, a long coat if it is one, the collar tab (navy) or armband
+ *  (Compact) in its mark colour, a pip for each chevron or ring, and an officer's department band at the shoulders' ends. */
+function figure(g: THREE.Group, w: number, h: number, d: number, color: string, dress?: Dress): void {
+  const u = dress?.uniform, body = mat(u?.body ?? color);
+  mesh(g, new THREE.CapsuleGeometry(w * 0.36, h * 0.48, 4, 12), body, 0, h * 0.46, 0).name = "uniform";
+  box(g, w, h * 0.09, d * 0.7, body, 0, h * 0.74, 0);
+  mesh(g, new THREE.SphereGeometry(h * 0.085, 14, 10), mat("#d9b79a"), 0, h * 0.9, 0);
+  box(g, h * 0.1, h * 0.022, h * 0.02, lit("#101820"), 0, h * 0.91, h * 0.083);
+  if (!u) return;
+  if (u.coat) mesh(g, new THREE.CylinderGeometry(w * 0.37, w * 0.5, h * 0.4, 12, 1, true), mat(u.body, { side: THREE.DoubleSide }), 0, h * 0.28, 0);
+  const mark = mat(u.mark), front = w * 0.36 + 0.005;
+  if (u.side === "navy") box(g, w * 0.34, h * 0.07, 0.03, mark, 0, h * 0.66, front).name = "mark";
+  else box(g, w * 0.2, h * 0.055, d * 0.8, mark, w * 0.43, h * 0.63, 0).name = "mark";
+  const pip = mat(u.side === "navy" ? (u.id === "uni.navy.state" ? "#7a5a14" : "#1c2a55") : "#ffd877");
+  for (let i = 0; i < u.insignia; i++) {
+    if (u.side === "navy") box(g, w * 0.22, h * 0.011, 0.02, pip, 0, h * (0.64 + i * 0.018), front + 0.02);
+    else mesh(g, new THREE.SphereGeometry(h * 0.012, 8, 6), pip, w * (0.14 + i * 0.1), h * 0.74, d * 0.37);
+  }
+  if (dress.band) for (const x of [-0.46, 0.46]) box(g, w * 0.14, h * 0.04, d * 0.74, mat(dress.band), x * w, h * 0.68, 0).name = "band";
+}
+
+/** What stands in for `id` until a GLB does, with whoever fills it dressed as the wardrobe says. */
+export function placeholder(id: string, w: Wardrobe = wardrobe, slots: Slots = {}): THREE.Group | null {
+  const spec = manifest[id];
+  if (!spec) return null;
+  const who = personOf(w, id, slots), g = build(spec, who && dressOf(w, who));
+  if (spec.look === "hologram") hologram(g, spec.placeholder.color ?? "#7fd8ff");
+  return g;
+}
+
+/** The files that may stand in for `id`, best first: the person's own GLB, then their uniform's mannequin. */
+export function glbs(id: string, w: Wardrobe = wardrobe, slots: Slots = {}): string[] {
+  const spec = manifest[id], who = personOf(w, id, slots);
+  if (!spec) return [];
+  return who ? [`assets/${who.id}.glb`, `assets/${who.wears}.glb`] : [spec.glb];
+}
+
+function build(spec: AssetSpec, dress?: Dress): THREE.Group {
   const g = new THREE.Group();
   const [w, h, d] = [spec.placeholder.size[0]!, spec.placeholder.size[1]!, spec.placeholder.size[2]!];
-  const color = spec.placeholder.color, body = mat(color);
+  const color = spec.placeholder.color ?? "#8a93a2", body = mat(color);
   switch (spec.placeholder.shape) {
     case "bridge": room(g, w, h, d, color, "#6fb8ff"); break;
     case "flagbridge": {
@@ -97,13 +137,7 @@ function build(spec: AssetSpec): THREE.Group {
       for (let y = 1.5; y < h; y += 3) box(g, w * 0.9, 0.15, d + 0.05, lit("#e8c66a"), 0, y, 0);
       break;
     }
-    case "figure": {
-      mesh(g, new THREE.CapsuleGeometry(w * 0.36, h * 0.48, 4, 12), body, 0, h * 0.46, 0);
-      box(g, w, h * 0.09, d * 0.7, body, 0, h * 0.74, 0);
-      mesh(g, new THREE.SphereGeometry(h * 0.085, 14, 10), mat("#d9b79a"), 0, h * 0.9, 0);
-      box(g, h * 0.1, h * 0.022, h * 0.02, lit("#101820"), 0, h * 0.91, h * 0.083);
-      break;
-    }
+    case "figure": figure(g, w, h, d, color, dress); break;
     case "table": {
       mesh(g, new THREE.CylinderGeometry(w * 0.18, w * 0.3, h * 0.9, 10), mat("#273447"), 0, h * 0.45, 0);
       mesh(g, new THREE.CylinderGeometry(w / 2, w / 2, h * 0.1, 40), mat("#162333"), 0, h * 0.95, 0);
@@ -205,6 +239,8 @@ export class Stage {
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 9000);
   private pieces = new Map<string, Piece>();
+  /** Who fills each slot in the scene now loading or playing. */
+  private slots: Slots = {};
   private loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
   constructor(private canvas: HTMLCanvasElement, private base: string) {
@@ -226,34 +262,38 @@ export class Stage {
   }
 
   private piece(id: string): Piece | null {
-    const had = this.pieces.get(id), spec = manifest[id];
+    // One piece per asset and who fills it: a slot filled by someone else is a new figure.
+    const key = this.key(id), had = this.pieces.get(key), spec = manifest[id];
     if (had || !spec) return had ?? null;
-    const root = new THREE.Group(), inner = build(spec);
-    if (spec.look === "hologram") hologram(inner, spec.placeholder.color);
-    root.add(inner);
+    const root = new THREE.Group();
+    root.add(placeholder(id, wardrobe, this.slots)!);
     root.visible = false;
     this.scene.add(root);
     const made: Piece = { root, from: "placeholder", ready: Promise.resolve() };
     made.ready = (async () => {
-      const bytes = await glbBytes(this.base + spec.glb);
+      let bytes: ArrayBuffer | null = null;
+      for (const file of glbs(id, wardrobe, this.slots)) if ((bytes = await glbBytes(this.base + file))) break;
       if (!bytes) return;
       const gltf = await this.loader.parseAsync(bytes, this.base + "assets/");
-      if (spec.look === "hologram") hologram(gltf.scene, spec.placeholder.color);
+      if (spec.look === "hologram") hologram(gltf.scene, spec.placeholder.color ?? "#7fd8ff");
       root.clear();
       root.add(fitted(gltf.scene, spec));
       made.from = "glb";
     })().catch((e: unknown) => console.warn(`story asset ${id}: ${e instanceof Error ? e.message : String(e)}`));
-    this.pieces.set(id, made);
+    this.pieces.set(key, made);
     return made;
   }
 
+  private key(id: string): string { return `${id} ${personOf(wardrobe, id, this.slots)?.id ?? ""}`; }
+
   /** Every asset `c` lists, built, with its GLB loaded where there is one. */
-  async load(c: Compiled): Promise<void> {
+  async load(c: Compiled, slots: Slots = {}): Promise<void> {
+    this.slots = slots;
     await Promise.all(Object.keys(c.list.assets ?? {}).map((id) => this.piece(id)?.ready));
   }
   /** What each of `c`'s assets is drawn from. */
   from(c: Compiled): { [id: string]: string } {
-    return Object.fromEntries(Object.keys(c.list.assets ?? {}).map((id) => [id, this.pieces.get(id)?.from ?? "none"]));
+    return Object.fromEntries(Object.keys(c.list.assets ?? {}).map((id) => [id, this.pieces.get(this.key(id))?.from ?? "none"]));
   }
 
   draw(c: Compiled, t: number, shot: SceneShot | null): void {
@@ -325,7 +365,7 @@ export class Stage {
           const side = o.name === "left" ? -1 : 1, size = spec.placeholder.size[0]!;
           o.position.set(side * (size / 4 + 1.6 * k), -0.9 * k * (side > 0 ? 1 : 0.3), 0);
           o.rotation.z = side * -0.16 * k;
-          if (o.material instanceof THREE.MeshBasicMaterial) o.material.color.set(cracked ? "#ff5a3c" : spec.placeholder.color);
+          if (o.material instanceof THREE.MeshBasicMaterial) o.material.color.set(cracked ? "#ff5a3c" : spec.placeholder.color ?? "#7fd8ff");
         });
         break;
       }

@@ -120,6 +120,9 @@ anchors, takes, and events such as lines, cards, dips and game cues), played by 
 
 The game plays each scene once a run at its moment (`beat()` in `src/story/mount.ts`; a new chase is a new run):
 
+People are dressed from `src/story/wardrobe.json`, one uniform per rank per side
+([how to re-dress someone](public/assets/README.md#wardrobe)).
+
 | Scene | When |
 | --- | --- |
 | `bridge-establish` | the chase opens |
