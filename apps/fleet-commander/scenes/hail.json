@@ -1,0 +1,20 @@
+{
+  "id": "hail",
+  "about": "The hail ring lights and the Compact captain appears. Over the shoulder both ways, then the Commander’s face.",
+  "seconds": 14,
+  "order": 2,
+  "cast": { "commander": "bridge.commander", "captain": "hail.captain", "ring": "hail.ring" },
+  "assets": { "set.bridge": "bridge.floor", "prop.holotable": "bridge.table", "cast.commander": "bridge.commander", "cast.captain": "hail.captain", "prop.hailring": "hail.ring" },
+  "takes": [
+    { "shot": "push", "seconds": 2.5, "subject": "ring", "far": 5, "near": 3.8, "toward": -0.8, "height": 2.1, "look": 0.9 },
+    { "shot": "overShoulder", "seconds": 3.5, "subject": "commander", "look": "captain" },
+    { "shot": "overShoulder", "seconds": 4, "subject": "captain", "look": "commander" },
+    { "shot": "push", "seconds": 4, "subject": "commander", "far": 2.6, "near": 1.25, "toward": 0, "height": 1.66, "look": 1.6, "lens": [ 36, 32 ], "slow": 0.8 }
+  ],
+  "events": [
+    { "at": 0.6, "cue": "hail.open" },
+    { "at": 2.8, "line": { "who": "Compact captain", "text": "You are a long way from your lane, Commander." }, "seconds": 3 },
+    { "at": 6.4, "line": { "who": "Compact captain", "text": "Turn round, and nobody has to be remembered." }, "seconds": 3.2 },
+    { "at": 11.2, "line": { "who": "Commander", "text": "I remember all of them." }, "seconds": 2.6 }
+  ]
+}

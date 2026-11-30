@@ -1,0 +1,22 @@
+/* A story scene over the whole window: the stage, letterbox bars, what is said, cards, and the looks. */
+#story { position: fixed; inset: 0; z-index: 50; background: #02040a; overflow: hidden; }
+#story[hidden], #story .story-line[hidden] { display: none; }
+#story canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#story > div { position: absolute; pointer-events: none; }
+.story-bar { left: 0; right: 0; height: 8vh; background: #000; }
+.story-bar.top { top: 0; }
+.story-bar.bottom { bottom: 0; }
+.story-line { left: 50%; transform: translateX(-50%); bottom: 11vh; width: min(760px, 92vw); text-align: center; font-size: clamp(17px, 2.4vw, 24px); font-weight: 600; text-shadow: 0 1px 8px #000, 0 0 2px #000; }
+.story-line b { display: block; font-size: 0.7em; letter-spacing: 0.14em; text-transform: uppercase; color: var(--rim); }
+.story-cards { left: 4vw; top: 12vh; display: grid; gap: 10px; }
+.story-card h2 { margin: 0; font: 800 clamp(24px, 4vw, 44px) "Cinzel", serif; letter-spacing: 0.06em; text-shadow: 0 2px 14px #000; }
+.story-card p { margin: 2px 0 0; font-family: var(--mono); color: var(--navy); text-shadow: 0 1px 6px #000; }
+.story-photos { right: 4vw; top: 14vh; display: grid; gap: 10px; }
+.story-photo { padding: 10px 12px 14px; background: #e9eef4; color: #111; border-radius: 4px; box-shadow: 0 8px 30px #000a; font-weight: 600; }
+.story-photo p { margin: 0; }
+.story-speed { inset: 0; opacity: 0; background: repeating-conic-gradient(from 0deg, transparent 0 2.2deg, #ffffff55 2.4deg, transparent 2.7deg 7deg); mask-image: radial-gradient(circle, transparent 45%, #000 85%); }
+.story-dip, .story-flash { inset: 0; opacity: 0; }
+.story-dip { background: #000; }
+.story-flash { background: #fff; }
+.story-skip { position: absolute; right: 16px; bottom: calc(8vh + 10px); display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--edge); background: var(--glass); white-space: nowrap; }
+.story-skip svg { width: 16px; height: 16px; }
