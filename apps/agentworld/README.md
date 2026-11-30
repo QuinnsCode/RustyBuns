@@ -357,7 +357,9 @@ Agent Galaxy shows them too, for you and your neighbours, as the rest of your la
 becomes its average colour, and a model stands still, as posed when your land was read. A mesh over 20,000 vertices or
 40,000 triangles stays home. A neighbour's browser gets a model by your plot's public id
 (`GET /api/galaxy/file/<id>/hero.glb`), never by your room's link, so once you hold a plot your models are as public
-as your world.
+as your world. Walking past someone else's plot loads 12 MB of their models at most (`NEIGHBOUR_BYTES`,
+`src/land3d.ts`), so a phone doesn't pull down a room's 100 MB: a model past that stays empty there. Your own plot
+loads all of yours.
 
 `bun run dev` keeps the same repos in a temp folder (it needs `git`) and the models in memory until it stops.
 
@@ -389,9 +391,9 @@ The number of rooms has no limit, so what all of them together store does (`src/
 About $7 a month with everything full. One room may store 300 MB of world changes and 300 MB of models a day. The
 `Galaxy` object keeps the counts, of bytes as sent plus 4 KB a push.
 Past either, an upload is refused with a 507 that says why, and a changed world is not pushed: it stays in its Room's
-storage and opens as before. No repo is ever deleted, since a world is kept for good, and the count never goes down:
-once it is full, the owner raises `ALL_BYTES` (models: `MODELS_MAX`, which counts what was ever uploaded, taken away
-or not). The limits cover stored bytes, not operations.
+storage and opens as before. No repo is ever deleted, since a world is kept for good, and the worlds' count never goes down:
+once it is full, the owner raises `ALL_BYTES`. Models are the exception: R2 frees a model taken away or replaced, so
+its bytes go back to `MODELS_MAX`'s count of all (never to the day's, so a delete-and-upload loop still runs out). The limits cover stored bytes, not operations.
 The Worker runs for `/` and `/r/*` too, to write the link preview into the page.
 
 ## How it's put together

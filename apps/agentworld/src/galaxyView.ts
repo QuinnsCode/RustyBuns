@@ -184,7 +184,7 @@ function read(id: string, three: NonNullable<G["three"]>): Promise<Land | null> 
     await idle();
     const page = id === myPlot ? currentPage() : await savedWorld(id);
     // Your own models by your room, anyone else's by their plot's public id: never by their room.
-    const land = page ? await three.landOf(page, id === myPlot ? `/api/r/${home}/files/` : `/api/galaxy/file/${id}/`) : null;
+    const land = page ? await (id === myPlot ? three.landOf(page, `/api/r/${home}/files/`) : three.landOf(page, `/api/galaxy/file/${id}/`, three.NEIGHBOUR_BYTES)) : null;
     if (asked.get(id) === next) lands.set(id, land);
     return land;
   }).catch(() => null);

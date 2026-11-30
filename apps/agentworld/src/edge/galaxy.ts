@@ -39,6 +39,7 @@ export class Galaxy {
     const url = new URL(req.url);
     if (url.pathname === "/spend") return this.budget.http(req);
     if (url.pathname === "/spend-models") return this.modelBudget.http(req);
+    if (url.pathname === "/free-models") return this.modelBudget.http(req, true);
     const rest = url.pathname === "/api/me/world" ? "/me/world" : url.pathname.replace(/^\/api\/galaxy/, "");
     if (rest === "/socket") {
       const p = await this.plots.seat(req);
