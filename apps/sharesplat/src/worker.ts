@@ -10,7 +10,7 @@
 // at most MAX_PER_PERSON products of MAX_BYTES each.
 import { hex, sha256 } from "@rustybuns/util/bytes";
 import { privateJson } from "@rustybuns/util/http";
-import { checkerFor } from "@rustybuns/util/token";
+import { checkerFor, eqosysAt, type EqosysBinding } from "@rustybuns/util/token";
 import { APP, EQOSYS, ID, MAX_BYTES, MAX_PER_PERSON, type Hosted, type Problem } from "./api.ts";
 
 type Stored = {
@@ -35,6 +35,8 @@ export interface Env {
   ASSETS?: { fetch(req: Request): Promise<Response> };
   /** The eqosys whose tokens sign sellers in; the live one unless set. */
   EQOSYS_URL?: string;
+  /** eqosys's Worker, bound when it is deployed beside this one. */
+  EQOSYS?: EqosysBinding;
 }
 
 const IMMUTABLE = "public, max-age=31536000, immutable";
@@ -55,7 +57,8 @@ const isSpz = (b: Uint8Array) =>
 
 async function seller(req: Request, env: Env): Promise<string | null> {
   const m = (req.headers.get("authorization") ?? "").match(/^Bearer (\S+\.\S+\.\S+)$/);
-  const claims = m ? await checkerFor(env.EQOSYS_URL || EQOSYS, APP).check(m[1]!) : null;
+  const at = eqosysAt(env, EQOSYS);
+  const claims = m ? await checkerFor(at.eqosys, APP, at.get).check(m[1]!) : null;
   return claims?.sub ?? null;
 }
 

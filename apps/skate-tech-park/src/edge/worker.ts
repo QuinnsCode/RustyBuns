@@ -4,7 +4,7 @@
 import { RoomMintGate } from "@rustybuns/util/limits";
 import { seatDoor } from "@rustybuns/util/seats";
 import { Purchases, handlePay, type PayEnv } from "./pay.ts";
-import type { Door } from "@rustybuns/util/token";
+import { eqosysAt, type Door, type EqosysBinding } from "@rustybuns/util/token";
 import { APP, EQOSYS } from "../eqosys.ts";
 import { World } from "./world.ts";
 export { World, Purchases };
@@ -13,6 +13,8 @@ interface Env extends PayEnv {
   ASSETS: { fetch(r: Request): Promise<Response> };
   /** The eqosys that signs riders' tokens; the live one when unset. */
   EQOSYS_URL?: string;
+  /** eqosys's Worker, bound when it is deployed beside this one. */
+  EQOSYS?: EqosysBinding;
   WORLD: { idFromName(n: string): unknown; get(id: unknown): { fetch(r: Request): Promise<Response> } };
 }
 
@@ -22,7 +24,7 @@ const LEVEL = /^[a-z0-9-]{1,32}$/;
 const mintGate = new RoomMintGate();
 
 /** Who a request is from: a signed-in player's eqosys token, else the guest uid their browser made (@rustybuns/util/token). */
-const door = (env: { EQOSYS_URL?: string }): Door => ({ app: APP, eqosys: env.EQOSYS_URL || EQOSYS, fallbackName: "Skater" });
+const door = (env: Pick<Env, "EQOSYS_URL" | "EQOSYS">): Door => ({ app: APP, ...eqosysAt(env, EQOSYS), fallbackName: "Skater" });
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {

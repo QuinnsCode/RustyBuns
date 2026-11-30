@@ -2,13 +2,13 @@
 // orders: pick wings or ships, mark a Compact ship, call a play, set stance and formation, order the flagship to
 // broadside or rake. `window.fleetCommander` is the harness (scripts/probe.ts HANDLES): state() says what is on the
 // table, and its moves play the game without a mouse.
-import { Star, Check, Crosshair, Eye, Sparkles, Megaphone, PenLine, LogOut, Layers, Shield, Swords, Scale, Triangle, Rows3, Shuffle, Flame, Magnet, Anchor, Target, Split, Hammer, Rocket, Undo2, Radar, Ghost, CircleDashed, Footprints, Flag, Telescope, RadioTower, Thermometer, NotebookPen, ArrowLeft, CircleHelp, Hourglass, House, ListOrdered, Map as MapIcon, MoveRight, Orbit, Navigation, Pause, PlaneLanding, PlaneTakeoff, Radio, Route, Ship as ShipGlyph, ShieldHalf, ShieldOff, Timer, Warehouse, type IconNode } from "lucide";
+import { ArrowDownToLine, ArrowUpToLine, Star, Check, Crosshair, Eye, Sparkles, Megaphone, PenLine, LogOut, Layers, Shield, Swords, Scale, Triangle, Rows3, Shuffle, Flame, Magnet, Anchor, Target, Split, Hammer, Rocket, Undo2, Radar, Ghost, CircleDashed, Footprints, Flag, Telescope, RadioTower, Thermometer, NotebookPen, ArrowLeft, CircleHelp, Hourglass, House, ListOrdered, Map as MapIcon, MoveRight, Orbit, Navigation, Pause, PlaneLanding, PlaneTakeoff, Radio, Route, Ship as ShipGlyph, ShieldHalf, ShieldOff, Timer, Warehouse, type IconNode } from "lucide";
 import { addCommands, howToPlay } from "@rustybuns/util/commands";
 import { field } from "@rustybuns/util/guard";
 import { mountPalette } from "@rustybuns/util/palette";
 import { esc } from "@rustybuns/util";
 import { accountChip, finishSignIn } from "./eqosys.ts";
-import { CRAFT_NAME, POWER_NAME, SHIP_NAME, type Role } from "./names.ts";
+import { CRAFT_NAME, POWER_NAME, RIVAL_CAPTAIN, SHIP_NAME, type Role } from "./names.ts";
 import { COMMS_LAG, DT, FOCUS, HULL, alive, flagship, ship, step, usePower, wing, boardable, zoneCentre, zoneGlow, type Formation, type Power, type Ship, type Stance, type Wing, type WingOrder, type World } from "./sim/world.ts";
 import { PLAYS, landsAt, playById, send, wingsOf, type PlayId } from "./sim/plays.ts";
 import { autoCommander, brains } from "./sim/ai.ts";
@@ -21,6 +21,7 @@ import { mountStory } from "./story/mount.ts";
 import { coreBars, drawTakedown } from "./view/takedown.ts";
 import { control, dress, icon, mountTips, put, retip, tip } from "./view/hud.ts";
 import { brainsFor, drawOver, mountChase, type Chasing } from "./chase/page.ts";
+import { phaseOf } from "./chase/phases.ts";
 import { HAND_KEYS, MAX_ARMS, Card, armsFrom, callCard, fresh, handCards, routesOn, thinRoute, trimToTarget, type Arm } from "./sim/playbook.ts";
 import { ARM_COLOR, keepCard, loadBook, showTable, sketchList, tableState, testCard, thumb } from "./view/table.ts";
 
@@ -75,7 +76,9 @@ const ui = {
 
 function startBattle(w: World, kind: typeof ui.kind) {
   ui.w = w; ui.kind = kind; ui.sel.clear(); ui.target = 0; ui.paused = false; ui.acc = 0;
-  w.hand = handCards(loadBook()); ui.sketches = []; ui.ghost = "";
+  const book = loadBook();
+  w.hand = handCards(book); ui.sketches = []; ui.ghost = "";
+  if (book.defense) w.defense = { ...w.defense, navy: book.defense };
   bridge.reset();
   const fl = flagship(w)!;
   // A tall screen sees less across: pull back and keep the flagship in frame.
@@ -97,6 +100,30 @@ function startBattle(w: World, kind: typeof ui.kind) {
   buildPlays();
   buildHand(w);
   flash(w.field ? (touchMode ? "The board is dark. Tap the scouts, then the black." : "The board is dark. Send the scouts (3).") : w.mode === "armada" ? "Your captains wait for orders." : `Over ${w.planet.name}. Call a play.`);
+  cores = new Map(w.ships.map((s) => [s.id, coreMarks(s)]));
+  // Before an anchorage, its captain hails you; a battle with a carrier in it opens on her launch.
+  if (phaseOf(w)?.id === "anchorage") story.beat("hail", { "Compact captain": RIVAL_CAPTAIN[chase.state()?.system ?? 0] });
+  if (w.ships.some((s) => s.side === "rim" && s.kind === "carrier")) story.beat("launch-reveal");
+}
+
+// ---------------------------------------------------------------- the story's beats in a battle
+
+/** What a Compact capital ship had last tick: its drive, its engines, and whether it had jumped. */
+const coreMarks = (s: Ship) => ({ drive: !s.core || s.core.drive > 0, engine: !s.core || s.core.engine > 0, jumped: !!s.core?.jumped });
+let cores = new Map<number, ReturnType<typeof coreMarks>>();
+/** After a tick: the first drive kill, a carrier's engines dying and a capital ship jumping clear each have a scene
+ *  (src/story/mount.ts plays each once a run). True if one started, so the battle stops ticking under it. */
+function battleBeats(w: World): boolean {
+  let started = false;
+  for (const s of w.ships) {
+    if (s.side !== "rim" || !s.core) continue;
+    const was = cores.get(s.id) ?? { drive: true, engine: true, jumped: false }, now = coreMarks(s);
+    cores.set(s.id, now);
+    if (was.drive && !now.drive) started = story.beat("drive-kill") || started;
+    if (was.engine && !now.engine && s.kind === "carrier") started = story.beat("cornered-cat") || started;
+    if (!was.jumped && now.jumped) started = story.beat("jump-out") || started;
+  }
+  return started;
 }
 
 function startTheater(seed = ui.seed) { ui.seed = seed; startBattle(theater(seed), "theater"); }
@@ -182,6 +209,7 @@ function nextBattle(): { label: string; run: () => void } {
 function openTable(from: "menu" | "report") {
   const next = from === "report" ? nextBattle() : null;
   show("table");
+  story.beat("film-study");
   showTable($("table"), { next, back: () => show(from) });
 }
 
@@ -217,6 +245,13 @@ function remember(t: Ship, route: { x: number; z: number }[], wings: Wing[], gro
 
 const selWings = (w: World) => [...ui.sel].map((id) => wing(w, id)).filter((g): g is Wing => !!g && g.side === "navy");
 const selShips = (w: World) => [...ui.sel].map((id) => ship(w, id)).filter((s): s is Ship => !!s && s.side === "navy");
+
+/** Step the line deeper or higher, over the radio like any order. */
+function callLine(by: -1 | 1) {
+  const w = ui.w; if (!w) return;
+  send(w, { at: landsAt(w), k: "line", by });
+  bark(by < 0 ? "Drop the line." : "Push the line up.");
+}
 
 function callPlay(id: PlayId) {
   const w = ui.w; if (!w) return;
@@ -484,6 +519,8 @@ document.addEventListener("keydown", (e) => {
     case ";": buy("bomber"); break;
     case "'": buy("escort"); break;
     case "h": callPlay("recall"); break;
+    case "-": case "_": callLine(-1); break;
+    case "=": case "+": callLine(1); break;
     case "a": setStance("attack"); break;
     case "s": setStance("neutral"); break;
     case "d": setStance("defend"); break;
@@ -550,7 +587,11 @@ function buildPlays() {
     control({ glyph: RadioTower, name: "Ping", more: `Sensor ship: everything within ${PING.reach / 1000}k shows for ${PING.lasts} s, rifts, heat shear and mines too; the Compact hears it for ${PING.loud} s. Every ${PING.every} s.`, key: "K", attrs: `data-act="ping"`, cls: "ord" }),
     control({ glyph: Thermometer, name: "Thermal sensors", more: `Every ship sees into the rifts, and scouts into the star's heat shear: ${BUY.sensors} supply.`, key: BUY_KEY.sensors, attrs: `data-buy="sensors"`, cls: "ord buy" }).replace("</button>", `<small class="num">${BUY.sensors}</small></button>`),
   ) + group(...buys) : "";
-  $("orders").innerHTML = group(pen) + group(...stance) + group(...form) + group(...shipOrders) + field;
+  const line = group(
+    control({ glyph: ArrowDownToLine, name: "Deeper line", more: "Your zones drop back toward the flagship: safe, but the middle is theirs.", key: "-", attrs: `data-line="down"`, cls: "ord" }),
+    control({ glyph: ArrowUpToLine, name: "Higher line", more: "Your zones push out toward them: catches them early, leaves space behind.", key: "=", attrs: `data-line="up"`, cls: "ord" }),
+  );
+  $("orders").innerHTML = group(pen) + group(...stance) + group(...form) + line + group(...shipOrders) + field;
   dress($("foresight"), { glyph: Eye, name: POWER_NAME.foresight, more: `${FOCUS.foresight} focus: see the Compact admiral's next move for ${FOCUS.foresightS} s, and hit their shields' weak arcs harder.`, key: "Space", size: 18 });
   dress($("trance"), { glyph: Sparkles, name: POWER_NAME.trance, more: `${FOCUS.trance} focus: for ${FOCUS.tranceS} s your pilots hit a third harder and theirs fly worse.`, key: "M", size: 18 });
   dress($("voice"), { glyph: Megaphone, name: POWER_NAME.voice, more: `${FOCUS.voice} focus: for ${FOCUS.voiceS} s your orders reach the wings at once, not ${COMMS_LAG} s later.`, key: "N", size: 18 });
@@ -564,6 +605,7 @@ document.addEventListener("click", (e) => {
   if (b.dataset.card) { if (touchMode && ui.ghost !== b.dataset.card) ghost(b.dataset.card); else playCard(b.dataset.card); }
   if (b.dataset.stance) setStance(b.dataset.stance as Stance);
   if (b.dataset.form) setFormation(b.dataset.form as Formation);
+  if (b.dataset.line) callLine(b.dataset.line === "up" ? 1 : -1);
   if (b.dataset.ship === "lane") laneOrder();
   else if (b.dataset.ship) flagshipOrder(b.dataset.ship as "broadside" | "rake");
   if (b.id === "pen") togglePen();
@@ -578,13 +620,13 @@ const bar = (v: number, cls: string) => `<span class="meter ${cls}"><i style="wi
 function wingDoing(w: World, g: Wing): [IconNode, string] {
   if (g.state === "launching") return w.t < g.launchAt ? [Warehouse, "in the hangar"] : [PlaneTakeoff, "launching"];
   if (g.state === "returning") return [PlaneLanding, "heading home"];
-  if (w.pending.some((p) => p.k !== "card" && p.wings.includes(g.id))) return [Radio, "orders on the radio"];
+  if (w.pending.some((p) => (p.k === "play" || p.k === "route") && p.wings.includes(g.id))) return [Radio, "orders on the radio"];
   if (g.later) return [Hourglass, `waiting ${Math.ceil(g.later.at - w.t)} s`];
   if (g.route.length) return [Route, "flying your route"];
   if (g.waypoint) return [Navigation, "to its flank"];
   const o = g.order;
   if (o.k === "zone") return [CircleDashed, "holding a zone"];
-  if (o.k === "man") return [Footprints, `shadowing ${wing(w, o.target)?.name ?? "?"}`];
+  if (o.k === "man") return [Footprints, `${o.back ? (o.back.danger ? "danger man on" : "pressing") : "shadowing"} ${wing(w, o.target)?.name ?? "?"}`];
   if (o.k === "attack") return [Crosshair, o.targetIs === "ship" ? `attacking ${ship(w, o.target)?.name ?? "?"}` : `hunting ${wing(w, o.target)?.name ?? "?"}`];
   if (o.k === "escort") return [Shield, o.targetIs === "ship" ? `guarding ${ship(w, o.target)?.name ?? "?"}` : `escorting ${wing(w, o.target)?.name ?? "?"}`];
   if (o.k === "patrol") return [Orbit, "patrolling"];
@@ -733,9 +775,10 @@ function frame(now: number) {
   last = now;
   const w = ui.w;
   if (w && ui.screen === "battle") {
-    if (!ui.paused) {
+    // The battle waits while a story scene plays: no time builds up behind it, so no tick is lost or rushed.
+    if (!ui.paused && !story.busy) {
       ui.acc += real * ui.speed;
-      while (ui.acc >= DT && !w.outcome) { step(w, brainsOf(w)); ui.acc -= DT; }
+      while (ui.acc >= DT && !w.outcome) { step(w, brainsOf(w)); ui.acc -= DT; if (battleBeats(w)) break; }
     }
     // The theater: the mouse at a screen edge pans, and the fog and the minimap redraw a few times a second.
     if (w.field && mouse.over && !touchMode && !drag.on) {
@@ -823,6 +866,7 @@ const harness = {
         } : null,
       } : null,
       chase: chase.state(),
+      story: story.state(),
     };
   },
   quick: (seed = 1) => { startQuick(seed); return harness.state(); },
@@ -873,8 +917,10 @@ const harness = {
   power: (p: Power) => power(p),
   /** Draw a play through sim points [x, z][] for the picked wings (what a right-drag does); `join` adds an arm. */
   draw: (pts: [number, number][], join = false) => { drawnPlay(pts.map(([x, z]) => ({ x, z })), join); return ui.banner.text; },
-  /** Run the battle `seconds` ahead at once (paused or not). */
-  run: (seconds: number) => { const w = ui.w; if (!w) return null; for (let i = 0; i < seconds / DT && !w.outcome; i++) step(w, brainsOf(w)); drawHud(w); chase.hud(w); return harness.state().battle; },
+  /** Run the battle `seconds` ahead at once (paused or not); it stops where a story scene starts. */
+  run: (seconds: number) => { const w = ui.w; if (!w) return null; for (let i = 0; i < seconds / DT && !w.outcome && !story.busy; i++) { step(w, brainsOf(w)); battleBeats(w); } drawHud(w); chase.hud(w); return harness.state().battle; },
+  /** The story scenes: on or off (`on` sets it), which have played this run, and the one playing. */
+  scenes: (on?: boolean) => { if (on !== undefined) story.on = on; return story.state(); },
   look: (l: Look) => bridge.setLook(l),
   pause: (on = true) => { ui.paused = on; },
   /** Point the camera at a sim point, `dist` out. */
@@ -896,7 +942,8 @@ addCommands([
   { name: `${PREFIX}_keep_sketch`, title: "Keep the last sketch as a card", group: "Playbook", description: "Save the last route drawn onto a ship in this battle as a play card.", execute: () => { const s = ui.sketches[ui.sketches.length - 1]; if (!s) return "nothing sketched"; const made = fresh(loadBook()); keepCard({ ...made, arms: s.arms }); return made.name; } },
 ]);
 mountPalette();
-mountStory(); // ?scene=<name>&t=<s> and window.__scenes (src/story/)
+// ?scene=<name>&t=<s>, window.__scenes, and each scene at its beat (src/story/). The battle's banner comes back after one.
+const story = mountStory(() => { if (ui.screen === "battle" && ui.banner.text) flash(ui.banner.text); });
 
 /** The menu's buttons: each its symbol and key; the line that says what it is goes in the tooltip. */
 const MENU: [id: string, glyph: IconNode, key: string][] = [
@@ -941,6 +988,10 @@ async function boot() {
     fight: (w, line) => { startBattle(w, "campaign"); flash(line); },
     menu: () => show("menu"),
     show: () => show("sector"),
+    // A new chase is a new run: every scene may play once more, the bridge first.
+    opened: () => { story.newRun(); story.beat("bridge-establish"); },
+    // The Director calls you in between the second system and the third.
+    jumped: (from, to) => { if (from < 2 && to >= 2) story.beat("director-audience"); },
   });
   $("play").addEventListener("click", () => startQuick(Date.now() >>> 0));
   $("armada").addEventListener("click", () => startArmada(Date.now() >>> 0));

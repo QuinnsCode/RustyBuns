@@ -19,6 +19,8 @@ export default defineConfig({
     crons: ["0 * * * *"],
   },
   bindings: {
+    // The hourly prompt post is read from eqosys over a service binding when it is deployed beside this app, else over the internet.
+    EQOSYS: { type: "service", app: "eqosys", optional: true },
     // Clef, Clef Flash, the planner and the two pen fighters. Measured: a Clef turn ~$0.0005, a Flash turn ~$0.00003,
     // a plan ~$0.0015, a pen turn ~$0.0002-0.0003, so ~$0.017 a Clef fight and ~$0.005 a pen fight, judging included;
     // Workers AI has no spend cap of its own, hence DAILY_CALLS.

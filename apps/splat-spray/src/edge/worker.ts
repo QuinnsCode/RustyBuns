@@ -8,7 +8,7 @@ import { seatDoor } from "@rustybuns/util/seats";
 import type { DONamespace } from "@rustybuns/util/matchmaker";
 import { Matchmaker } from "./match.ts";
 import { ROOM } from "../api.ts";
-import { whoIs, type Door } from "@rustybuns/util/token";
+import { eqosysAt, whoIs, type Door, type EqosysBinding } from "@rustybuns/util/token";
 import { APP, EQOSYS } from "../eqosys.ts";
 import { Signups } from "./signups.ts";
 export { World, Matchmaker, Signups };
@@ -20,6 +20,8 @@ interface Env {
   SIGNUPS: DONamespace;
   /** The eqosys that signs players' tokens; the live one when unset. */
   EQOSYS_URL?: string;
+  /** eqosys's Worker, bound when it is deployed beside this one. */
+  EQOSYS?: EqosysBinding;
 }
 
 /** Per isolate. Keyed by CF-Connecting-IP, which Cloudflare sets and a client cannot. */
@@ -31,7 +33,7 @@ const matchGate = new RoomMintGate(6);
 const signupGate = new RoomMintGate(5);
 
 /** Who a request is from: a signed-in player's eqosys token, else the guest uid their browser made (@rustybuns/util/token). */
-const door = (env: { EQOSYS_URL?: string }): Door => ({ app: APP, eqosys: env.EQOSYS_URL || EQOSYS, fallbackName: "Spy" });
+const door = (env: Pick<Env, "EQOSYS_URL" | "EQOSYS">): Door => ({ app: APP, ...eqosysAt(env, EQOSYS), fallbackName: "Spy" });
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {

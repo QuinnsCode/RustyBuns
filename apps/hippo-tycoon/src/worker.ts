@@ -10,7 +10,7 @@
 import { RoomMintGate, originAllowed } from "@rustybuns/util/limits";
 import { tooOld } from "@rustybuns/util/protocol";
 import { MIN_PROTOCOL, STORE_URL } from "./protocol.ts";
-import { whoIs, type Door } from "@rustybuns/util/token";
+import { eqosysAt, whoIs, type Door, type EqosysBinding } from "@rustybuns/util/token";
 import { APP, EQOSYS } from "./eqosys.ts";
 import { World } from "./room-do.ts";
 export { World };
@@ -18,6 +18,8 @@ export { World };
 interface Env {
   /** The eqosys that signs players' tokens; the live one when unset. */
   EQOSYS_URL?: string;
+  /** eqosys's Worker, bound when it is deployed beside this one. */
+  EQOSYS?: EqosysBinding;
   ASSETS: { fetch(r: Request): Promise<Response> };
   WORLD: { idFromName(n: string): unknown; get(id: unknown): { fetch(r: Request): Promise<Response> } };
 }
@@ -27,7 +29,7 @@ const ROOM = /^[A-Z0-9]{3,8}$/;
 export const mintGate = new RoomMintGate();
 
 /** Who a request is from: a signed-in player's eqosys token, else the guest uid their browser made (@rustybuns/util/token). */
-const door = (env: { EQOSYS_URL?: string }): Door => ({ app: APP, eqosys: env.EQOSYS_URL || EQOSYS, fallbackName: "Tycoon" });
+const door = (env: Pick<Env, "EQOSYS_URL" | "EQOSYS">): Door => ({ app: APP, ...eqosysAt(env, EQOSYS), fallbackName: "Tycoon" });
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
