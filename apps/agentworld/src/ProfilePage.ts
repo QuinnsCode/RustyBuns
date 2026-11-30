@@ -2,9 +2,8 @@
 // last calls), messages for what happened (an agent called a tool, a person clicked undo or start over), and a view:
 // the world in its sealed frame (world.ts) with the console over it, and the landing before it.
 // Every change, the agent's or a person's, goes through `update` and ends by reporting the page (ReportPage), which
-// answers the agent's waiting tool call and keeps page_read current. The console says where the agent is (the step
-// strip) and how to connect one: a prompt to paste into any agent that can run curl, or one `mcp add` line for each
-// terminal agent.
+// answers the agent's waiting tool call and keeps page_read current. The console is one screen per state of flow.ts:
+// paste the line, wait for Claude, tell it what you want, watch it build, roam, or start your agent again.
 import { Command, Component, Subscription, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Effect, Queue, Schema, Stream } from "effect";
@@ -15,18 +14,16 @@ import { ASKS } from "./asks.ts";
 import { DragConsole } from "./dragMount.ts";
 import { backdropUrl, listing, Page, starter } from "./page.ts";
 import { exportGif, type GifState, watchGif } from "./pictures.ts";
-import { connectLines, linksFor, prompt } from "./doors.ts";
+import { CLAUDE_AGAIN, CLAUDE_INSTALL, claudeStart, linksFor, prompt } from "./doors.ts";
+import * as flows from "./flow.ts";
 import { type Asked, step } from "./run.ts";
-import { type Mcp, mcpState, sizeWords, isoBlocks, wrote, type Wrote } from "./site.ts";
+import { sizeWords, isoBlocks, wrote, type Wrote } from "./site.ts";
 import { copyright, FOOT_LINKS, MAKER, TAGLINE } from "./foot.ts";
 import { listTools } from "./tools.ts";
 import { WorldFrame } from "./world-frame.ts";
 import { worldDoc } from "./world.ts";
 import { LANDS } from "./lands.ts";
 import { READY } from "./worlds.ts";
-import cityShot from "./levels/city.jpg";
-import fishShot from "./levels/fish.jpg";
-import spaceShot from "./levels/space.jpg";
 import { galaxyAsks, preloadGalaxy, ShowGalaxy } from "./galaxyView.ts";
 import { galaxyLock, lockLine, SIGN_IN_FIRST } from "./lock.ts";
 
@@ -56,8 +53,8 @@ export const PageMessage = UiSchema.TaggedEnum({
   ClickedBig: {},
   /** Another example ask, now. */
   ClickedShuffle: {},
-  /** "Add AgentWorld as a tool": the MCP line shows, or goes. */
-  ClickedAsTool: {},
+  /** "Not using Claude Code?": the prompt for any agent shows, or goes. */
+  ClickedOther: {},
   /** The eye: show the room's secret link in the console, or hide it again. */
   ClickedReveal: {},
   TypedNote: { value: Schema.String },
@@ -98,15 +95,15 @@ export const MarkMade = Command.make("agentworld/MarkMade", { args: { room: Sche
       return PageMessage.MadeWorld({ made });
     })));
 
-/** Back from signing in (main.ts), the next step takes the focus: "first" as you arrive (Pick your land when it is up,
- *  else Copy, so one press copies), "copy" once your land is picked, "galaxy" once your world is made. A Command
- *  starts after its update has rendered, so the button is there. Only "first" moves the focus off something in use. */
-export const FocusNext = Command.make("agentworld/FocusNext", { args: { step: Schema.Literals(["first", "copy", "galaxy"]) } }, ({ step }) =>
+/** Back from signing in (main.ts), the next step takes the focus: "first" as you arrive (Copy, so one press copies),
+ *  "ask" once your land is picked (the idea's Copy), "galaxy" once your world is made. A Command starts after its
+ *  update has rendered, so the button is there. */
+export const FocusNext = Command.make("agentworld/FocusNext", { args: { step: Schema.Literals(["first", "ask", "galaxy"]) } }, ({ step }) =>
   Effect.sync(() => {
     const find = (selector: string) => document.querySelector<HTMLButtonElement>(selector);
     const at = document.activeElement, idle = !at || at === document.body, copy = find(".dock button.big");
-    const to = step === "first" ? find(".pick [data-land]") ?? copy
-      : step === "copy" ? idle && copy
+    const to = step === "first" ? copy
+      : step === "ask" ? find(".dock .idea-copy")
       // On to the Galaxy tile only from Copy, or from nothing: never away from something else you were using.
       : (idle || at === copy) && find("[data-galaxy-tile].next");
     if (to) to.focus({ preventScroll: true });
@@ -163,16 +160,12 @@ const Model = Schema.Struct({
   explain: Schema.Boolean,
   /** A new person said to keep the desert, so the land picker stays away. */
   picked: Schema.Boolean,
-  /** How far the agent has got, for the console's stage: it is here, it asked, it wrote, the frame since its last load. */
-  steps: Schema.Struct({ here: Schema.Boolean, asked: Schema.Boolean, wrote: Schema.Boolean, clean: Schema.Boolean, up: Schema.Boolean }),
+  /** Where the person is (flow.ts): the console's screen, the MCP pill, the card and the help all read it. */
+  flow: Schema.Struct({ state: Schema.Literals(["need-agent", "waiting", "help", "connected", "building", "made", "lost"]),
+    world: Schema.Literals(["none", "building", "made"]), via: Schema.NullOr(Schema.Literals(["line", "prompt"])), agent: Schema.NullOr(Schema.String),
+    at: Schema.NullOr(Schema.Number), now: Schema.Number, held: Schema.Boolean, since: Schema.NullOr(Schema.Number), clean: Schema.Boolean }),
   /** The agent's last page_status. */
   status: Schema.NullOr(Schema.String),
-  /** Who connected (ArtistHere), or "Your agent" once a call comes with no hello first; null until then. */
-  artist: Schema.NullOr(Schema.String),
-  /** When an agent was last heard from, and the time now: the MCP pill. */
-  mcpAt: Schema.NullOr(Schema.Number), now: Schema.Number,
-  /** The agent holds its MCP stream open. */
-  held: Schema.Boolean,
   /** The pill's card is open. */
   pill: Schema.Boolean,
   /** The construction site fills the window. */
@@ -181,10 +174,8 @@ const Model = Schema.Struct({
   sending: Schema.NullOr(Schema.String),
   /** Which example ask shows (asks.ts), and when it last changed. */
   idea: Schema.Number, ideaAt: Schema.Number,
-  /** "Add AgentWorld as a tool" is open. */
-  asTool: Schema.Boolean,
-  /** Waiting to hear from the agent since the prompt was copied (-1 until the next tick says when); `stuck` after STUCK_MS. */
-  since: Schema.NullOr(Schema.Number), stuck: Schema.Boolean,
+  /** "Not using Claude Code?" is open. */
+  other: Schema.Boolean,
   /** The room's link shows in the console: only after the eye is pressed. */
   reveal: Schema.Boolean,
   /** Agent Galaxy: the dock drops away and the map takes the window (galaxyView.ts draws it). */
@@ -215,6 +206,9 @@ const levelOn = (page: Page) => READY.find((w) => holds(page, w.files));
 const ideasFor = (page: Page): readonly string[] => { const on = levelOn(page); return on ? [on.ask, ...ASKS] : ASKS; };
 
 const LOG = 40;
+const WRITES: readonly string[] = ["WriteFile", "EditFile", "Build", "EditWorld"];
+/** Copying a line that connects (even by hand, when the clipboard says no) starts the wait. */
+const copiedFlow = (flow: flows.Flow, what: string) => (what === "line" || what === "prompt" ? flows.next(flow, { type: "copied", via: what }) : flow);
 /** How long an example ask shows, and how far Shuffle jumps (prime to the library's size, so it reaches them all). */
 const IDEA_MS = 10_000;
 const SHUFFLE_BY = 37;
@@ -243,10 +237,9 @@ const asked = (m: typeof PageMessage.Type): [number, string, Asked] | null => {
 };
 
 
-/** One button per ready-made world; the one on screen is pressed. */
-const tryView = Def.fragment((h, on: string | undefined) => h.div.class("tries").attrs({ role: "group", "aria-label": "Try a world" }).children(
-  ...READY.map((w) => h.button.key(w.name).attrs({ type: "button", "data-try": w.name, "aria-pressed": w.name === on ? "true" : "false" })
-    .on("click", PageMessage.ClickedTry({ name: w.name })).children(w.name))));
+/** One button per ready-made world. */
+const tryView = Def.fragment((h) => h.div.class("tries").attrs({ role: "group", "aria-label": "Try a world" }).children(
+  ...READY.map((w) => h.button.key(w.name).attrs({ type: "button", "data-try": w.name }).on("click", PageMessage.ClickedTry({ name: w.name })).children(w.name))));
 
 // The landing: one screen over the night city (city.ts). The sign, the four parts it's made of, one line to copy,
 // and four pictures of what that line does, in words a middle schooler reads at a glance.
@@ -300,10 +293,9 @@ const SIGNS: readonly (readonly [string, Icon, string, string])[] = [
 
 /** On each screen, in a few words, what each part is doing right there. */
 type Part = readonly [string, string, string];
-const AT: Readonly<Record<Stage, readonly Part[]>> = {
-  connect: [["Effect UI", "draws this card", DOCS.ui], ["WebMCP", "gives the page your tools", DOCS.webmcp], ["Artifacts", "will keep your world", DOCS.artifacts]],
-  ask: [["Effect", "carries each call here", DOCS.effect], ["WebMCP", "has the same tools", DOCS.webmcp]],
-  build: [["Effect UI", "redraws this live", DOCS.ui], ["Effect", "checks each write", DOCS.effect], ["Artifacts", "commits it", DOCS.artifacts]],
+const AT: Readonly<Record<"connected" | "building" | "made", readonly Part[]>> = {
+  connected: [["Effect", "carries each call here", DOCS.effect], ["WebMCP", "has the same tools", DOCS.webmcp]],
+  building: [["Effect UI", "redraws this live", DOCS.ui], ["Effect", "checks each write", DOCS.effect], ["Artifacts", "commits it", DOCS.artifacts]],
   made: [["Artifacts", "keeps every version", DOCS.artifacts], ["Effect UI", "runs this page", DOCS.ui]],
 };
 const creditsView = Def.fragment((h, parts: readonly Part[]) => h.p.class("credits").children(
@@ -373,20 +365,15 @@ const STEPS: readonly (readonly [Icon, string, string])[] = [
 const maskOf = (name: Icon) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name].map((d) => `<path d="${d}"/>`).join("")}</svg>`)}")`;
 const icon = Def.fragment((h, name: Icon) => h.i.class("l-i").attrs({ "aria-hidden": "true", style: `--icon:${maskOf(name)}` }));
 
-/** The console's one thing to do now (owner, 2026-11-29: "we are the art studio, you bring the artist"): bring your
- *  artist (connect it over MCP: the gate), ask for your world, watch it build, then roam. */
-export type Stage = "connect" | "ask" | "build" | "made";
-
 /** Always there once you're in the studio, bottom right: is your agent's MCP connected? Press it for the line that
- *  connects, which reconnects any time. */
-const pillView = Def.fragment((h, p: { state: Mcp; open: boolean; artist: string | null; held: boolean; mins: number | null; line: string; shown: string; copied: boolean }) => {
+ *  connects, or the one that brings your agent back. */
+const pillView = Def.fragment((h, p: { state: flows.Mcp; open: boolean; artist: string | null; held: boolean; mins: number | null; line: string; shown: string; copied: boolean }) => {
   const words = p.state === "on" ? "MCP: active" : p.state === "quiet" ? `MCP: last seen ${p.mins} min ago` : "MCP: not connected";
   const who = p.artist ?? "your agent";
   return h.div.class("mcp", p.state).children(
     p.open && h.div.class("mcp-card").attrs({ role: "group", "aria-label": "MCP connection" }).children(
-      h.p(p.held && p.state === "on" ? `${who} is connected.` : p.state === "on" ? `Heard from ${who} just now.` : p.mins !== null ? `Nothing from ${who} for ${p.mins} min.` : "No agent is connected."),
-      p.state !== "on" && h.p("Start your agent again in the same folder."),
-      h.p.class("muted").children("This line reconnects any time:"),
+      h.p(p.state === "off" ? "No agent is connected." : p.held && p.state === "on" ? `${who} is connected.` : p.state === "on" ? `Heard from ${who} just now.` : `Nothing from ${who} for ${p.mins} min.`),
+      h.p.class("muted").children("This line connects again any time:"),
       h.code(p.shown),
       h.button.attr("type", "button").class("mini-line").on("click", PageMessage.ClickedCopy({ what: "reconnect", text: p.line })).children(icon(h, p.copied ? "check" : "copy"), p.copied ? "Copied" : "Copy"),
     ),
@@ -428,24 +415,11 @@ const threadView = Def.fragment((h, s: { log: readonly Logged[]; who: string }) 
   }),
   s.log.length === 0 && h.li.key("none").class("t-sub").children("Say something in its chat: what it says and does shows here."),
 ));
-export const stageOf = (s: Model["steps"], made: boolean): Stage => (s.up || made ? "made" : s.wrote ? "build" : s.here ? "ask" : "connect");
-
 /** A secret never shows until the person asks (owner, 2026-11-29: streamers show this page): the room in any line. */
 export const masked = (text: string, room: string, reveal: boolean) => (reveal ? text : text.replaceAll(room, "••••••"));
 
-/** How long after the prompt is copied, with nothing heard, before the console says what to check. */
-const STUCK_MS = 60_000;
-/** Copying the prompt (even by hand, when the clipboard says no) starts the wait; copying again doesn't restart it. */
-const waitingFrom = (since: number | null, what: string) => since ?? (what === "prompt" ? -1 : null);
-
-/** Your agent and AgentWorld, not yet joined: a dashed, unplugged wire. */
-const linkView = Def.fragment((h, artist: string | null) => h.div.class("link").attrs({ role: "img", "aria-label": "Your agent isn't connected yet" }).children(
-  h.div.class("node").children(h.span.class("disc").children(icon(h, "bot")), h.b(artist ?? "Your agent")),
-  h.div.class("link-wire").children(h.span.class("plug").children(icon(h, "plug"))),
-  h.div.class("node").children(h.span.class("disc").children(icon(h, "globe")), h.b("AgentWorld")),
-));
-/** Once connected: the same two, in a card half the size, in the pill's colour. */
-const linkCard = Def.fragment((h, p: { artist: string | null; state: Mcp; mins: number }) => {
+/** Your agent and AgentWorld, joined: a small card in the pill's colour. */
+const linkCard = Def.fragment((h, p: { artist: string | null; state: flows.Mcp; mins: number }) => {
   const who = p.artist ?? "Your agent";
   const says = p.state === "on" ? `${who} is connected to AgentWorld` : p.state === "quiet" ? `${who} was last seen ${p.mins} min ago` : `${who} is not connected to AgentWorld`;
   return h.div.class("link-card", p.state).attrs({ role: "img", "aria-label": says }).children(
@@ -463,24 +437,15 @@ const ideaView = Def.fragment((h, p: { title: string; text: string; copied: bool
     .on("click", PageMessage.ClickedCopy({ what: "idea", text: p.text })).children(icon(h, p.copied ? "check" : "copy"), p.copied ? "Copied" : "Copy"),
 ));
 
-/** What runs where, in three small badges, each a link to the plain-words page about your data. */
-const FACTS: readonly (readonly [Icon, string, string])[] = [
-  ["bot", "Runs on your AI plan", "/your-data#plan"],
-  ["wrench", "Uses Agent World's tools", "/your-data#tools"],
-  ["box", "Sends us your code", "/your-data#sent"],
-];
-const factsView = Def.fragment((h) => h.nav.class("facts").attr("aria-label", "Your data").children(
-  ...FACTS.map(([i, says, href]) => h.a.key(href).attr("href", href).children(icon(h, i), says))));
-
-
-/** The ready-made worlds as levels to look at: a photo of each (src/levels, shot from the world itself) and its name. */
-const LEVELS: Readonly<Record<string, readonly [string, string]>> = { "Rainy city": [cityShot, "City"], "Solar system": [spaceShot, "Space"], "Fish tank": [fishShot, "Fish"] };
-const levelCards = Def.fragment((h, on: string | undefined) => h.div.class("levels").attrs({ role: "group", "aria-label": "Choose a level to see" }).children(
-  ...READY.map((w) => {
-    const [shot, says] = LEVELS[w.name] ?? ["", w.name];
-    return h.button.key(w.name).class("level").attrs({ type: "button", "data-try": w.name, "aria-label": w.name, title: w.name, "aria-pressed": w.name === on ? "true" : "false" })
-      .on("click", PageMessage.ClickedTry({ name: w.name })).children(h.img.attrs({ src: shot, alt: "", width: "320", height: "200" }), h.b(says));
-  })));
+/** A line to paste, in a picture of a terminal, with its one Copy: big for the screen's next step. */
+const lineView = Def.fragment((h, p: { label: string; what: string; name: string; text: string; shown: string; copied: boolean; big: boolean }) =>
+  h.div.class("term-pic", "one").attrs({ role: "group", "aria-label": p.label }).children(
+    h.div.class("tp-bar").attr("aria-hidden", "true").children(h.i(), h.i(), h.i()),
+    h.p.class("tp-line").children(
+      h.code(p.shown),
+      h.button.attr("type", "button").class("big", !p.big && "quiet").attrs({ "data-copy": p.what, "aria-label": p.copied ? `Copied ${p.name}` : `Copy ${p.name}` })
+        .on("click", PageMessage.ClickedCopy({ what: p.what, text: p.text })).children(icon(h, p.copied ? "check" : "copy"), p.copied ? "Copied" : "Copy")),
+  ));
 
 /** "Pick your land": two big buttons for a new person, and a small way to keep the desert. */
 const PICTURES: Readonly<Record<string, Icon>> = { "Hill village": "hill", "Neon city": "city" };
@@ -515,7 +480,7 @@ const landingView = Def.fragment((h, explain: boolean, who: string | null) => h.
           .children(icon(h, "sparkles"), "Create your world"),
         h.span.class("l-who").children(who ? `Signed in as ${who}` : "Free, with an eqosys sign-in"),
       ),
-      h.div.class("l-try").children(h.span.class("l-alt").children("Or try one:"), tryView(h, undefined)),
+      h.div.class("l-try").children(h.span.class("l-alt").children("Or try one:"), tryView(h)),
       h.p.class("l-foot").children(
         h.button.attr("type", "button").class("l-skip").on("click", PageMessage.ClickedLeaveLanding()).children("Skip to the page"),
         h.button.attr("type", "button").class("l-skip").attrs({ "aria-expanded": explain ? "true" : "false", "aria-controls": "how" })
@@ -530,47 +495,39 @@ const landingView = Def.fragment((h, explain: boolean, who: string | null) => h.
 export const ProfilePageNoDeps = Def.make({
   init: ($) => {
     const model = { page: $.props.initial, past: [], log: [], online: false, draft: "", waiting: "", copied: null, gif: { busy: false, says: "" }, full: $.props.full, landing: $.props.landing, galaxy: false, made: $.props.made,
-      mcpAt: null, now: 0, held: false, pill: false, big: false,
-      marking: false, explain: false, picked: false, steps: { here: false, asked: false, wrote: false, clean: true, up: false }, status: null, artist: null, asTool: false, since: null, stuck: false, reveal: false,
+      flow: flows.begin($.props.made), pill: false, big: false,
+      marking: false, explain: false, picked: false, status: null, other: false, reveal: false,
       sending: null, idea: 0, ideaAt: 0 };
     return $.props.back ? $.set(model).run(FocusNext.make({ step: lockLine($.props.who !== null, model.made) === null ? "galaxy" : "first" })) : model;
   },
   update: ($, message) => {
     switch (message._tag) {
-      // With the room out of reach, nothing says the stream is still held; the room says again when it is back.
-      case "ChangedRelay": return $.evolve({ online: message.online, held: message.online && $.model.held });
-      case "Left": return $.evolve({ held: false, mcpAt: null, now: message.now });
+      case "ChangedRelay": return $.evolve({ online: message.online, flow: message.online ? $.model.flow : flows.next($.model.flow, { type: "offline" }) });
+      case "Left": return $.evolve({ flow: flows.next($.model.flow, { type: "left", now: message.now }) });
       case "Heard": {
-        const mcpAt = Math.max($.model.mcpAt ?? 0, message.now - message.ago);
-        const artist = message.agent ?? $.model.artist;
-        const held = message.live ?? $.model.held;
-        // Heard a while ago (the page opened late): the pill says so, and the console still asks to connect.
-        if (mcpState(mcpAt, message.now, held) !== "on") return $.evolve({ mcpAt, now: message.now, held, artist });
-        // A call tells of itself too (ReceivedAgentCall); only a hello takes the landing down by itself.
-        if (message.agent === null) return $.evolve({ mcpAt, now: message.now });
-        return $.evolve({ mcpAt, now: message.now, held, artist, landing: false, steps: { ...$.model.steps, here: true } });
+        const flow = flows.next($.model.flow, { type: "heard", now: message.now, ago: message.ago, live: message.live, agent: message.agent });
+        // A call tells of itself too (ReceivedAgentCall); only a hello from an agent that is here takes the landing down.
+        return $.evolve({ flow, landing: $.model.landing && !(message.agent !== null && flows.mcp(flow) === "on") });
       }
       case "Ticked": {
         // A new idea every IDEA_MS once connected, so the first one is there to meet you; a "Copied" goes with the old one.
-        if (stageOf($.model.steps, $.model.made) === "connect") {
-          const since = $.model.since === -1 ? message.now : $.model.since;
-          return $.evolve({ now: message.now, ideaAt: message.now, since, stuck: since !== null && message.now - since >= STUCK_MS });
-        }
-        if (message.now - $.model.ideaAt < IDEA_MS) return $.evolve({ now: message.now });
-        return $.evolve({ now: message.now, ideaAt: message.now, idea: ($.model.idea + 1) % ideasFor($.model.page).length, copied: $.model.copied === "idea" ? null : $.model.copied });
+        const flow = flows.next($.model.flow, { type: "tick", now: message.now });
+        if (!flows.connected(flow)) return $.evolve({ flow, ideaAt: message.now });
+        if (message.now - $.model.ideaAt < IDEA_MS) return $.evolve({ flow });
+        return $.evolve({ flow, ideaAt: message.now, idea: ($.model.idea + 1) % ideasFor($.model.page).length, copied: $.model.copied === "idea" ? null : $.model.copied });
       }
-      case "ClickedShuffle": return $.evolve({ idea: ($.model.idea + SHUFFLE_BY) % ideasFor($.model.page).length, ideaAt: $.model.now, copied: $.model.copied === "idea" ? null : $.model.copied });
+      case "ClickedShuffle": return $.evolve({ idea: ($.model.idea + SHUFFLE_BY) % ideasFor($.model.page).length, ideaAt: $.model.flow.now, copied: $.model.copied === "idea" ? null : $.model.copied });
       case "ClickedPill": return $.evolve({ pill: !$.model.pill });
       case "ClickedBig": return $.evolve({ big: !$.model.big });
       case "Said": return $.evolve({ log: logged($.model.log, { kind: "sub", tool: message.text, error: message.bad ? message.text : null, wrote: [] }) });
       case "ArrivedBuilt": {
         const { model } = step($.model, { _tag: "Arrive", page: message.page });
         if (model === $.model) return $.model;
-        return $.set({ ...model, landing: false, steps: { ...model.steps, here: true, wrote: true, clean: true },
+        return $.set({ ...model, landing: false, flow: flows.next(model.flow, { type: "wrote" }),
           log: logged(model.log, { kind: "call", tool: "built while this page was closed", error: null, wrote: wrote($.model.page, model.page) }) })
           .run(ReportPage.make({ call: 0, error: null, page: model.page }));
       }
-      case "ClickedAsTool": return $.evolve({ asTool: !$.model.asTool });
+      case "ClickedOther": return $.evolve({ other: !$.model.other });
       case "ClickedReveal": return $.evolve({ reveal: !$.model.reveal });
       case "TypedNote": return $.evolve({ draft: message.value });
       case "SubmittedNote": return $.model.draft.trim() ? $.set({ ...$.model, draft: "" }).run(SendNote.make({ text: $.model.draft })) : $.model;
@@ -590,34 +547,27 @@ export const ProfilePageNoDeps = Def.make({
         const { sending, log } = $.model;
         // Copying an idea puts it in the thread, as what you are sending.
         const said = sending !== null && (log[0]?.kind !== "copied" || log[0].tool !== sending);
-        return $.evolve({ copied: message.what, sending: null, since: waitingFrom($.model.since, message.what), log: said ? logged(log, { kind: "copied", tool: sending, error: null, wrote: [] }) : log });
+        return $.evolve({ copied: message.what, sending: null, flow: copiedFlow($.model.flow, message.what), log: said ? logged(log, { kind: "copied", tool: sending, error: null, wrote: [] }) : log });
       }
-      case "FailedCopy": return $.evolve({ copied: `failed: ${message.what}`, sending: null, since: waitingFrom($.model.since, message.what) });
+      case "FailedCopy": return $.evolve({ copied: `failed: ${message.what}`, sending: null, flow: copiedFlow($.model.flow, message.what) });
       case "ClickedFull": return $.evolve({ full: !$.model.full });
       case "ClickedLeaveLanding": return $.evolve({ landing: false });
       case "ClickedExplain": return $.evolve({ explain: !$.model.explain });
       case "ClickedCreate": return $.run(CreateWorld.make({ room: $.props.room }));
       case "ClickedLand": {
-        if (message.name === "") return $.props.back && choosing($.props.who, $.model) ? $.evolve({ picked: true }).run(FocusNext.make({ step: "copy" })) : $.evolve({ picked: true });
+        if (message.name === "") return $.props.back && choosing($.props.who, $.model) ? $.evolve({ picked: true }).run(FocusNext.make({ step: "ask" })) : $.evolve({ picked: true });
         break;
       }
       // No eqosys to sign in with (local dev, or it is down): open the studio in this browser rather than look dead.
       case "CreatedWorld": return message.went === "away" ? $.model : $.evolve({ landing: false });
       case "Saw": {
-        // The frame's word on its last load: up once it loaded with no error after the agent's write.
-        const s = $.model.steps;
-        switch (message.what) {
-          case "read": return $.evolve({ landing: false, steps: { ...s, here: true } });
-          case "start": return $.evolve({ steps: { ...s, clean: true, up: false } });
-          case "error": return $.evolve({ steps: { ...s, clean: false, up: false } });
-          case "loaded": {
-            const steps = { ...s, up: s.wrote && s.clean };
-            // Once at a time, and only for the AI's work: after Start over or Undo what loads may be the page's own.
-            return steps.up && !$.model.made && !$.model.marking && !handedOut($.model.page)
-              ? $.set({ ...$.model, steps, marking: true }).run(MarkMade.make({ room: $.props.room, page: $.model.page, signedIn: $.props.who !== null }))
-              : $.evolve({ steps });
-          }
-        }
+        if (message.what === "read") return $.evolve({ landing: false, flow: flows.next($.model.flow, { type: "call" }) });
+        const flow = flows.next($.model.flow, { type: "frame", what: message.what });
+        // The agent's world loaded clean: save it as made. Once at a time, and only for the AI's work: after Start over
+        // or Undo what loads may be the page's own.
+        return message.what === "loaded" && flow.clean && flow.world === "made" && !$.model.made && !$.model.marking && !handedOut($.model.page)
+          ? $.set({ ...$.model, flow, marking: true }).run(MarkMade.make({ room: $.props.room, page: $.model.page, signedIn: $.props.who !== null }))
+          : $.evolve({ flow });
       }
       case "ClickedExportGif": return $.run(ExportGif.make({ room: $.props.room }));
       case "ChangedGif": return $.evolve({ gif: { busy: message.busy, says: message.says } });
@@ -641,16 +591,13 @@ export const ProfilePageNoDeps = Def.make({
     const { model, error } = step($.model, r);
     // The agent's first change that lands, or a world the person picks, takes the landing down.
     const landing = model.landing && !((call > 0 || r._tag === "Load") && error === null);
-    // An agent's call says it is here; its page_status that it is asking; its first write or edit that lands that it is writing.
-    const s = model.steps;
-    const steps = call > 0 ? { ...s, here: true, asked: s.asked || r._tag === "Status", wrote: s.wrote || (["WriteFile", "EditFile", "Build", "EditWorld"].includes(r._tag) && error === null) } : s;
-    const artist = model.artist ?? (call > 0 ? "Your agent" : null);
+    // A write or edit that lands is building; a status says the agent is here. A person's Cmd+K tool says neither.
+    const wroteNow = call > 0 && WRITES.includes(r._tag) && error === null;
+    const flow = wroteNow ? flows.next(model.flow, { type: "wrote" }) : call > 0 && r._tag === "Status" ? flows.next(model.flow, { type: "call" }) : model.flow;
     // A status is the agent talking; its other calls are what it does; a person's click is your own line.
     const kind = call === 0 ? "you" : r._tag === "Status" ? "say" : "call";
-    const next = $.set({ ...model, landing, steps, artist, log: logged(model.log, { kind, tool, error, wrote: wrote($.model.page, model.page) }) })
+    return $.set({ ...model, landing, flow, log: logged(model.log, { kind, tool, error, wrote: wrote($.model.page, model.page) }) })
       .run(ReportPage.make({ call, error, page: model.page }));
-    // The land picker was up and this change took it down: Copy is next.
-    return $.props.back && choosing($.props.who, $.model) && !choosing($.props.who, model) ? next.run(FocusNext.make({ step: "copy" })) : next;
   },
   subscriptions: () => [
     Subscription.make("agent", Stream.unwrap(Effect.gen(function* () { return (yield* Agent).calls; })).pipe(
@@ -676,7 +623,7 @@ export const ProfilePageNoDeps = Def.make({
     // Cmd+K and window.agentGalaxy ask for the galaxy here, so every door goes through the same two messages.
     Subscription.make("galaxy", Stream.fromQueue(galaxyAsks).pipe(Stream.map((on) => (on ? PageMessage.ClickedGalaxy() : PageMessage.ClickedBack())))),
   ],
-  view: (h, { page, past, log, online, draft, waiting, copied, gif, full, landing, galaxy, explain, steps, made, picked, artist, asTool, stuck, reveal, mcpAt, now, held, pill, big, idea }) => {
+  view: (h, { page, past, log, online, draft, waiting, copied, gif, full, landing, galaxy, explain, flow, made, picked, other, reveal, pill, big, idea }) => {
     const { room, origin, who } = h.props;
     const locked = lockLine(who !== null, made);
     // The map is drawn by galaxyView.ts in its own layer over the page, up for as long as this element is (its mount);
@@ -684,16 +631,19 @@ export const ProfilePageNoDeps = Def.make({
     if (galaxy) return h.div.class("galaxy-mode").key("galaxy").attr("data-galaxy", "on").onMount(ShowGalaxy({ room })).children(
       h.button.attr("type", "button").class("galaxy-back").on("click", PageMessage.ClickedBack()).children(icon(h, "back"), "Back to my world"));
     if (landing) return landingView(h, explain, who);
-    const on = levelOn(page), asks = ideasFor(page);
-    const promptText = prompt(linksFor(origin, room));
-    const sel = { line: connectLines(linksFor(origin, room))[0]!.text };
-    const failed = [{ what: "prompt", text: promptText }, { what: "idea", text: asks[idea % asks.length]! }, { what: "line", text: sel.line }]
-      .concat({ what: "reconnect", text: sel.line ?? promptText }).find((c) => copied === `failed: ${c.what}`)?.text;
+    const asks = ideasFor(page), links = linksFor(origin, room);
+    const line = claudeStart(links), promptText = prompt(links);
+    const { state, agent: artist } = flow, inside = flows.connected(flow), past_gate = inside || state === "lost";
+    // Which agent this is, for the words that bring it back: Claude Code's terminal, or any other's chat.
+    const claude = flow.via === "line" || (flow.via === null && (artist === null || artist === "Claude Code"));
+    const again = claude ? CLAUDE_AGAIN : promptText;
+    // Only this screen's own copy buttons (and the pill's) leave a line to select by hand.
+    const here = inside ? [{ what: "idea", text: asks[idea % asks.length]! }] : state === "lost" ? [{ what: "again", text: again }]
+      : [{ what: "line", text: line }, { what: "prompt", text: promptText }, { what: "install", text: CLAUDE_INSTALL }];
+    const failed = [...here, { what: "reconnect", text: state === "lost" ? again : line }].find((c) => copied === `failed: ${c.what}`)?.text;
     const doc = worldDoc(page);
-    // A signed-in person whose world is still the untouched starter: one tap says what it starts as.
-    const choose = choosing(who, { page, picked, made });
-    const stage = stageOf(steps, made);
-    const copyIcon = (what: string) => icon(h, copied === what ? "check" : "copy");
+    // A signed-in person whose world is still the untouched starter, once their agent is in: one tap says what it starts as.
+    const choose = inside && choosing(who, { page, picked, made });
     // Only when the clipboard says no is there a line to read: the one to select by hand (the person asked to copy it).
     const byHand = failed !== undefined && h.p.class("by-hand").attr("role", "alert").children("Select and copy:", h.code(failed));
     const title = h.h2.children(h.span.class("t-dot", "live", online && "on").attrs({ role: "img", "aria-label": online ? "AgentWorld is open" : "Opening AgentWorld" }), "agentworld",
@@ -705,13 +655,15 @@ export const ProfilePageNoDeps = Def.make({
       .on("click", PageMessage.ClickedGalaxy()).children(icon(h, locked ? "lock" : "globe"), "Roam");
     const lockView = h.p.class("lock-line").attr("data-galaxy-lock", locked ?? "").children(icon(h, "lock"), locked ?? "");
     const lastError = log.find((l) => l.kind === "call" || l.kind === "say" || l.error !== null)?.error ?? null;
-    const mcp = mcpState(mcpAt, now, held);
-    const mins = mcpAt === null ? 0 : Math.round((now - mcpAt) / 60_000);
-    const connectText = sel.line ?? promptText;
-    const files = stage !== "connect" && filesView(h, { files: listing(page), log, busy: stage === "build" && mcp === "on" });
+    const mcp = flows.mcp(flow);
+    const mins = flow.at === null ? 0 : Math.round((flow.now - flow.at) / 60_000);
+    const files = (state === "building" || state === "made") && filesView(h, { files: listing(page), log, busy: state === "building" && mcp === "on" });
+    // A line to copy, masked like every place the room could show.
+    const pasteLine = (what: string, text: string, name: string, label: string, isBig = true) =>
+      lineView(h, { label, what, name, text, shown: masked(text.split("\n")[0]! + (text.includes("\n") ? " …" : ""), room, reveal), copied: copied === what, big: isBig });
     const gotNote = log.find((l) => l.kind === "sub" && l.tool.startsWith(GOT_NOTE))?.tool;
     // The thread with your agent: what you send as your lines, what it says and does as its replies, and the input line.
-    const thread = stage !== "connect" && h.div.class("thread").key("thread").children(
+    const thread = inside && h.div.class("thread").key("thread").children(
       threadView(h, { log, who: artist ?? "Your agent" }),
       h.form.class("note").key("note").on("submit", PageMessage.SubmittedNote()).children(
         h.span.class("prompt-mark").attr("aria-hidden", "true").children("you >"),
@@ -726,7 +678,7 @@ export const ProfilePageNoDeps = Def.make({
       h.button.attr("type", "button").class("tile").attr("aria-label", "Undo").disabled(past.length === 0).on("click", PageMessage.ClickedUndo()).children(icon(h, "undo"), "Undo"),
       h.button.attr("type", "button").class("tile").attrs({ "aria-label": "Start over", title: "Start over" }).on("click", PageMessage.ClickedReset()).children(icon(h, "reset"), "Reset"),
       exportButton(h, gif),
-      stage !== "made" && galaxyTile(),
+      state !== "made" && galaxyTile(),
     );
     return h.div.class("shell", full && "full").children(
       // Someone's codeSplitter page behind everything: its own sandbox (opaque origin, scripts only), no referrer.
@@ -740,12 +692,11 @@ export const ProfilePageNoDeps = Def.make({
         full && h.button.attr("type", "button").class("full-toggle").attr("title", "Show the console").on("click", PageMessage.ClickedFull()).children("Show"),
       ),
       choose && landPicker(h),
-      // The console, over the world until Hide puts it away: one stage at a time, as pictures (owner, 2026-11-29).
-      // Bring your artist (the gate: its MCP line, a peek at what it can make), connected (ideas to say), building
-      // (small, so you watch), made (roam). Once connected the console is a terminal window you drag by its title bar
-      // (drag.ts). The room's link never shows unless the eye is pressed.
-      !full && h.aside.class("dock", stage !== "connect" && "slim", big && stage !== "connect" && "terminal").attrs({ "aria-label": "Console", "data-stage": stage }).children(
-        stage === "connect" ? h.div.class("dock-head").key("head").children(title, h.div.class("head-btns").children(eye, hide))
+      // The console, over the world until Hide puts it away: one screen per state (flow.ts), and nothing else until an
+      // agent has connected (owner, 2026-11-30). Then it is a terminal window you drag by its title bar (drag.ts). The
+      // room's link never shows unless the eye is pressed.
+      !full && h.aside.class("dock", past_gate && "slim", big && past_gate && "terminal").attrs({ "aria-label": "Console", "data-state": state }).children(
+        !past_gate ? h.div.class("dock-head").key("head").children(title, h.div.class("head-btns").children(eye, hide))
           : h.div.class("dock-head", "term-bar").key("term-bar").attrs({ role: "group", tabindex: "0", "aria-label": "Console title bar: drag it, or move the console with the arrow keys" })
             .onMount(DragConsole({ room })).children(
               h.span.class("tp-bar").attr("aria-hidden", "true").children(h.i(), h.i(), h.i()),
@@ -756,66 +707,74 @@ export const ProfilePageNoDeps = Def.make({
                 eye, hide),
             ),
         h.div.class("stage-body").children(
-          stage === "connect" && h.section.class("stage").attr("aria-label", "Connect your agent").children(
-            h.h3.class("stage-title").children("Paste this into your agent's chat"),
-            linkView(h, null),
-            h.p.class("not-yet").attr("role", "status").children("Not connected"),
-            h.p.class("running").children("Claude Code, Codex, any agent that can run commands. Already open is fine."),
-            h.div.class("term-pic", "one").attrs({ role: "group", "aria-label": "The prompt" }).children(
-              h.div.class("tp-bar").attr("aria-hidden", "true").children(h.i(), h.i(), h.i()),
-              h.p.class("tp-line").children(
-                h.code(`${masked(promptText.split("\n")[0]!, room, reveal)} …`),
-                h.button.attr("type", "button").class("big", choose && "quiet").attr("aria-label", copied === "prompt" ? "Copied the prompt" : "Copy the prompt")
-                  .on("click", PageMessage.ClickedCopy({ what: "prompt", text: promptText })).children(copyIcon("prompt"), copied === "prompt" ? "Copied" : "Copy")),
-            ),
-            stuck && h.p.class("help").attr("role", "status").children("Not connected yet? Make sure you pasted it into the agent's chat, and allow it to run curl when it asks."),
+          state === "need-agent" && h.section.class("stage").key(state).attr("aria-label", "Connect your agent").children(
+            h.h3.class("stage-title").children("Open Terminal, paste this, press Enter"),
+            pasteLine("line", line, "the line", "The line for Terminal"),
+            h.button.attr("type", "button").class("other-link").attr("aria-expanded", other ? "true" : "false").on("click", PageMessage.ClickedOther()).children("Not using Claude Code?"),
+            other && h.p.class("running").children("Paste this into your agent's chat. Any agent that can run curl."),
+            other && pasteLine("prompt", promptText, "the prompt", "The prompt for any agent", false),
             byHand,
-            h.p.class("running").children("Refreshed the page? If your agent is still running, just keep chatting."),
-            h.button.attr("type", "button").class("other-link").attr("aria-expanded", asTool ? "true" : "false").on("click", PageMessage.ClickedAsTool()).children("Use Claude Code a lot? Add AgentWorld as a tool"),
-            asTool && h.div.class("term-pic", "one").attrs({ role: "group", "aria-label": "AgentWorld as a tool" }).children(
-              h.div.class("tp-bar").attr("aria-hidden", "true").children(h.i(), h.i(), h.i()),
-              h.p.class("tp-line").children(
-                h.code(masked(sel.line, room, reveal)),
-                h.button.attr("type", "button").class("big", "quiet").attr("aria-label", copied === "line" ? "Copied the tool line" : "Copy the tool line")
-                  .on("click", PageMessage.ClickedCopy({ what: "line", text: sel.line })).children(copyIcon("line"), copied === "line" ? "Copied" : "Copy")),
-              h.p.class("running").children("Run it in your terminal, then start Claude from that folder."),
-            ),
-            // A peek at what an agent makes here, until yours connects: a level replaces the world (Undo brings it back).
-            h.div.class("tease").children(icon(h, "eye"), levelCards(h, on?.name)),
-            factsView(h),
-            h.div.class("tiles", "acts", "solo").children(galaxyTile()),
-            creditsView(h, AT.connect),
           ),
-          stage === "ask" && h.section.class("stage", "on").attr("aria-label", "Connected").children(
+          state === "waiting" && h.section.class("stage").key(state).attr("aria-label", "Waiting for your agent").children(
+            h.h3.class("stage-title").children(claude ? "Claude asks if you trust this folder: say yes." : "Paste it into your agent's chat. Let it run curl."),
+            claude && h.p.class("running").children("Claude already open? Type /exit, then paste the line again."),
+            claude ? pasteLine("line", line, "the line", "The line for Terminal", false) : pasteLine("prompt", promptText, "the prompt", "The prompt for any agent", false),
+            byHand,
+          ),
+          state === "help" && h.section.class("stage").key(state).attr("aria-label", "Not connected yet").children(
+            h.h3.class("stage-title").children("Not connected yet?"),
+            claude
+              ? h.ol.class("help").children(
+                h.li.key("found").children("\"command not found\"? Install Claude Code:", pasteLine("install", CLAUDE_INSTALL, "the install line", "Install Claude Code", false)),
+                h.li.key("mcp").children("In Claude, type /mcp: agentworld should say connected."),
+                h.li.key("where").children("Paste the line in Terminal, not inside Claude."))
+              : h.ol.class("help").children(
+                h.li.key("chat").children("Paste the prompt into your agent's chat."),
+                h.li.key("curl").children("Let it run curl when it asks.")),
+            claude ? pasteLine("line", line, "the line", "The line for Terminal", false) : pasteLine("prompt", promptText, "the prompt", "The prompt for any agent", false),
+            byHand,
+          ),
+          state === "connected" && h.section.class("stage", "on").key(state).attr("aria-label", "Connected").children(
             linkCard(h, { artist, state: mcp, mins }),
+            h.h3.class("stage-title").children(icon(h, "check"), "Connected"),
+            h.p.class("tell").children(`Now tell ${artist === null || artist === "Claude Code" ? "Claude" : artist === "Your agent" ? "your agent" : artist} what you want`),
+            ideaView(h, { title: "Try one of these", text: asks[idea % asks.length]!, copied: copied === "idea" }),
             byHand,
             thread,
-            ideaView(h, { title: "Try one of these", text: asks[idea % asks.length]!, copied: copied === "idea" }),
-            files,
           ),
-          stage === "build" && h.section.class("stage", "busy").attr("aria-label", "Building").children(
+          state === "building" && h.section.class("stage", "busy").key(state).attr("aria-label", "Building").children(
             linkCard(h, { artist, state: mcp, mins }),
-            !steps.clean && h.p.class("oops").attr("role", "alert").children(icon(h, "info"), lastError ?? "Your agent is fixing an error"),
+            !flow.clean && h.p.class("oops").attr("role", "alert").children(icon(h, "info"), lastError ?? "Your agent is fixing an error"),
             byHand,
             thread,
             ideaView(h, { title: "Ideas", text: asks[idea % asks.length]!, copied: copied === "idea" }),
             files,
           ),
-          stage === "made" && h.section.class("stage", "won").attr("aria-label", "Your world is made").children(
+          state === "made" && h.section.class("stage", "won").key(state).attr("aria-label", "Your world is made").children(
             linkCard(h, { artist, state: mcp, mins }),
             h.p.class("badge").children(icon(h, "sparkles"), "World builder"),
             galaxyTile("big-tile"),
             locked && lockView,
+            byHand,
             thread,
             files,
           ),
-          stage !== "connect" && acts,
-          stage !== "made" && stage !== "connect" && locked && lockView,
-          stage !== "connect" && creditsView(h, AT[stage]),
+          state === "lost" && h.section.class("stage").key(state).attr("aria-label", "Your agent left").children(
+            h.h3.class("stage-title").children("Your agent left"),
+            h.p.class("tell").children(claude ? "In Terminal:" : "Paste this into its chat again:"),
+            pasteLine("again", again, claude ? "the line" : "the prompt", claude ? "Start Claude again" : "The prompt for any agent"),
+            byHand,
+            // A made world is still yours to roam with the agent gone.
+            flow.world === "made" && galaxyTile("big-tile"),
+            flow.world === "made" && locked && lockView,
+          ),
+          inside && acts,
+          inside && state !== "made" && locked && lockView,
+          inside && creditsView(h, AT[state as keyof typeof AT]),
           !gif.busy && gif.says !== "" && h.p.class("muted").attr("role", "status").children(gif.says),
         ),
       ),
-      pillView(h, { state: mcp, open: pill, artist, held, mins: mcpAt === null ? null : mins, line: connectText, shown: masked(sel.line ?? "The prompt for any agent (Copy)", room, reveal), copied: copied === "reconnect" }),
+      pillView(h, { state: mcp, open: pill, artist, held: flow.held, mins: flow.at === null ? null : mins, line: state === "lost" ? again : line, shown: masked(state === "lost" && !claude ? "The prompt for any agent (Copy)" : state === "lost" ? again : line, room, reveal), copied: copied === "reconnect" }),
     );
   },
 });

@@ -60,15 +60,6 @@ body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: #fafafa; col
 .stage-title { text-align: center; font: 400 clamp(20px, 4vw, 30px)/1.1 "Audiowide", "Arial Black", system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #ffe2b0; text-shadow: 0 0 14px var(--t-cmd); }
 
 /* Your artist, the wire, the studio: dashed and unplugged until the artist connects, then lit green. */
-.link { display: grid; grid-template-columns: auto minmax(40px, 1fr) auto; align-items: center; gap: 10px; }
-.link .node { display: grid; justify-items: center; gap: 6px; font-size: 13px; }
-.link .disc { display: grid; place-items: center; width: 74px; height: 74px; border-radius: 22px; border: 2px solid var(--t-cmd); background: var(--t-panel); box-shadow: 0 0 22px color-mix(in srgb, var(--t-cmd) 35%, transparent); }
-.link .node:last-child .disc { border-color: var(--t-call); box-shadow: 0 0 22px color-mix(in srgb, var(--t-call) 35%, transparent); }
-.link .disc .l-i { width: 38px; height: 38px; color: var(--t-cmd); }
-.link .node:last-child .disc .l-i { color: var(--t-call); }
-.link-wire { position: relative; height: 3px; margin-bottom: 26px; background: repeating-linear-gradient(90deg, var(--t-dim) 0 10px, transparent 10px 18px); }
-.link .plug { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--t-dim); background: var(--t-bg); }
-.link .plug .l-i { width: 16px; height: 16px; color: var(--t-dim); }
 
 /* Which artist, then its line in a picture of a terminal: 1 the MCP line (hidden room) and Copy, 2 start it. */
 .term-pic { display: grid; gap: 10px; padding: 0 0 14px; border-radius: 12px; border: 2px solid var(--t-cmd); background: #05060c; overflow: hidden; }
@@ -87,17 +78,6 @@ body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: #fafafa; col
 .dock button.mini { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; }
 .dock button.mini .l-i { width: 14px; height: 14px; }
 
-/* The peek: what an artist makes here, until yours connects. Then three badges about your data. */
-.tease { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; }
-.tease > .l-i { width: 20px; height: 20px; color: var(--t-dim); }
-.tease .levels { margin: 0; }
-.facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.facts a { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--t-line); color: var(--t-ink); font-size: 11.5px; text-decoration: none; }
-.facts a:hover { border-color: var(--t-call); color: #fff; }
-.facts .l-i { width: 14px; height: 14px; color: var(--t-call); }
-.dock .tiles.solo { grid-template-columns: 1fr; }
-.dock .tiles.solo .tile { flex-direction: row; padding: 10px; }
-.dock .tiles.solo .tile .l-i { width: 18px; height: 18px; }
 
 /* Connected, building, made: small, at the side. What the artist says, an error if any, a note to it. */
 .oops { display: flex; gap: 8px; color: var(--t-bad); font-size: 12px; overflow-wrap: anywhere; }
@@ -106,11 +86,7 @@ body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: #fafafa; col
 .stage.won .badge .l-i { width: 14px; height: 14px; }
 @media (max-width: 640px) {
   .dock, .dock.slim { left: 8px; right: 8px; bottom: 8px; top: auto; transform: none; width: auto; max-height: 86vh; }
-  .link .disc { width: 56px; height: 56px; border-radius: 16px; }
-  .link .disc .l-i { width: 28px; height: 28px; }
   .tp-line { flex-wrap: wrap; }
-  .tease { grid-template-columns: 1fr; }
-  .tease > .l-i { display: none; }
 }
 .dock .l-i { filter: none; }
 .muted { color: var(--muted); }
@@ -119,11 +95,6 @@ button { font: inherit; padding: 6px 14px; border-radius: 999px; border: 1px sol
 .dock button.copy, .dock .row button { border-radius: 8px; }
 button:disabled { opacity: .5; cursor: default; }
 
-.levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 4px; }
-.dock .level { display: grid; gap: 0; padding: 0; overflow: hidden; border-radius: 12px; font-size: 12px; }
-.level img { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; object-fit: cover; }
-.level b { padding: 6px 4px; }
-.dock .level[aria-pressed="true"] { border-color: var(--t-call); color: var(--t-call); }
 .dock .tile.big-tile { flex-direction: row; padding: 14px; font-size: 16px; font-weight: 600; }
 .dock .tile.big-tile .l-i { width: 22px; height: 22px; }
 
@@ -340,7 +311,6 @@ world-frame { display: contents; }
 .l-chip:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
 .credits { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; margin: 0; font-size: 11px; color: var(--t-dim); }
 .credits a { color: var(--t-call); text-underline-offset: 3px; }
-.not-yet { margin: 0; text-align: center; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--t-dim); }
 
 /* The files, as a small isometric picture. */
 .site { display: grid; gap: 8px; min-width: 0; padding: 8px 10px; border: 1px solid var(--t-line); border-radius: 12px; background: #05060c; }
@@ -385,12 +355,6 @@ world-frame { display: contents; }
 .dock button.other-link { align-self: center; padding: 2px 4px; border: 0; background: none; color: var(--t-dim); text-decoration: underline; }
 
 /* Connected: a compact card. */
-.link-card { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; padding: 8px 12px; border: 2px solid var(--t-ok); border-radius: 12px; box-shadow: 0 0 14px color-mix(in srgb, var(--t-ok) 35%, transparent); font-size: 13px; }
-.link-card .l-i { width: 18px; height: 18px; color: var(--t-ok); }
-.link-card.quiet { border-color: #ffb547; box-shadow: none; }
-.link-card.quiet .l-i { color: #ffb547; }
-.link-card.off { border-color: #7d84a8; box-shadow: none; }
-.link-card.off .l-i { color: #7d84a8; }
 
 /* An example ask: all of it, wrapped, and its Copy. */
 .idea { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--t-line); border-radius: 12px; background: var(--t-bg); }
@@ -445,4 +409,9 @@ world-frame { display: contents; }
 /* A phone: the line gets the terminal's whole width, its Copy under it. */
 @media (max-width: 640px) { .term-pic.one .tp-line code { flex-basis: 100%; } }
 /* A minute after Copy with nothing heard: what to check. */
+/* "Connected" and "Your agent left": the one thing to do, said under the title. */
+.stage-title .l-i { display: inline-block; width: .9em; height: .9em; margin-right: .35em; vertical-align: -.1em; }
+.tell { margin: 0; text-align: center; font-size: 14px; }
+ol.help { display: grid; gap: 10px; padding-left: 28px; }
+ol.help .term-pic { margin-top: 8px; }
 .help { margin: 0; padding: 10px 12px; border: 1px solid var(--t-line); border-radius: 12px; font-size: 12px; overflow-wrap: anywhere; }
