@@ -1,11 +1,13 @@
 // What a room shows the outside world: its latest picture (`PUT` and `GET /api/r/<room>/picture`), its view link
-// (`/v/<view>`, which can look and nothing else) and the link preview tags on its pages. No platform here, as in relay.ts: the Worker (edge/worker.ts, the picture in the Room
+// (`/v/<view>`, which can look and nothing else, and can be turned off) and the link preview tags on its pages. No platform here, as in relay.ts: the Worker (edge/worker.ts, the picture in the Room
 // Durable Object's storage) and the local dev server (scripts/dev.ts, in memory) both use it.
 import { esc } from "@rustybuns/util";
 import { json } from "@rustybuns/util/http";
 import { obj, str, type Of } from "@rustybuns/util/guard";
+import type { Kv } from "./galaxy.ts";
 import { TokenBucket } from "@rustybuns/util/limits";
 import { fromPage } from "./relay.ts";
+import { PICTURE_DUE } from "./saved.ts";
 import { ROOM } from "./tools.ts";
 
 export const PICTURE_MAX = 150_000;
@@ -16,7 +18,19 @@ export const DEFAULT_PICTURE = "/og.jpg";
 export interface Pictures {
   get(): Promise<Uint8Array<ArrayBuffer> | undefined>;
   put(bytes: Uint8Array<ArrayBuffer>): Promise<void>;
+  /** Whether a build made with no page open came after the latest picture (home.ts marks it, `put` clears it). */
+  due(): Promise<boolean>;
 }
+
+/** A room's pictures: the bytes where `bytes` keeps them, whether one is due in the room's `kv`. */
+export const roomPictures = (bytes: Pick<Pictures, "get" | "put">, kv: Kv): Pictures => ({
+  get: () => bytes.get(),
+  put: async (b) => { await bytes.put(b); await kv.delete([PICTURE_DUE]); },
+  due: async () => (await kv.get([PICTURE_DUE])).get(PICTURE_DUE) === true,
+});
+
+/** Set by viewHttp on a picture a view link's page sends. Sent from outside it only narrows what is taken. */
+const FROM_VIEW = "x-agentworld-view";
 
 /** One room's allowance of uploads: the page sends one per quiet write. */
 export const pictureBucket = () => new TokenBucket(0.5, 10, Date.now());
@@ -29,6 +43,8 @@ export async function pictureHttp(req: Request, pictures: Pictures, bucket: Toke
   }
   if (req.method !== "PUT") return json({ error: "GET the picture, or PUT it" }, 405);
   if (!fromPage(req)) return json({ error: "only this site's page may set the picture" }, 403);
+  // A view link's page only fills in for a build made with the page closed: one picture per such build.
+  if (req.headers.has(FROM_VIEW) && !(await pictures.due())) return json({ ok: true, kept: false });
   if (!bucket.take(Date.now())) return json({ error: "too many pictures: wait a moment" }, 429);
   const tooBig = () => json({ error: `a picture is ${PICTURE_MAX / 1000} KB at most` }, 413);
   if (Number(req.headers.get("content-length")) > PICTURE_MAX) return tooBig();
@@ -46,23 +62,34 @@ export const Shared = obj({ view: str(16, { re: VIEW }) });
 export type Shared = Of<typeof Shared>;
 const newView = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
 
-/** `POST /api/r/<room>/share`: this room's view name, made the first time. `keep` remembers which room it is. */
-export async function shareHttp(req: Request, had: () => Promise<string | undefined>, keep: (view: string) => Promise<void>): Promise<Response> {
-  if (req.method !== "POST") return json({ error: "POST to get the view link" }, 405);
+/** `POST /api/r/<room>/share`: this room's view name, made the first time. `keep` remembers which room it is.
+ *  `DELETE` turns it off (`drop` forgets both ways): its link finds no world, and the next POST makes a new one. */
+export async function shareHttp(req: Request, had: () => Promise<string | undefined>, keep: (view: string) => Promise<void>, drop: (view: string) => Promise<void>): Promise<Response> {
+  if (req.method !== "POST" && req.method !== "DELETE") return json({ error: "POST to get the view link, DELETE to turn it off" }, 405);
   if (!fromPage(req)) return json({ error: "only this site's page may share the world" }, 403);
   let view = await had();
+  if (req.method === "DELETE") {
+    if (view) await drop(view);
+    return json({ ok: true, off: view !== undefined });
+  }
   if (!view) await keep(view = newView());
   return json({ view } satisfies Shared);
 }
 
-/** `/api/view/<view>/world`, `/picture` and `/files/<name>`: reads only, passed on to the room that `of` names.
- *  Nothing else of a room is reachable, and the room's name never comes back. */
-export async function viewHttp(req: Request, of: (view: string) => Promise<string | undefined>, ask: (room: string, rest: string) => Response | Promise<Response>): Promise<Response> {
+/** `/api/view/<view>/world`, `/picture` and `/files/<name>`: reads, passed on to the room that `of` names. The one
+ *  write is the picture, which the room takes only when one is due (pictureHttp). Nothing else of a room is reachable,
+ *  and the room's name never comes back. `ask` sends `init` to the room's `/api/r/<room><rest>`. */
+export async function viewHttp(req: Request, of: (view: string) => Promise<string | undefined>, ask: (room: string, rest: string, init: RequestInit) => Response | Promise<Response>): Promise<Response> {
   const [, view, rest] = new URL(req.url).pathname.match(/^\/api\/view\/([^/]+)(\/world|\/picture|\/files\/[^/]+)$/) ?? [];
   if (!view || !rest || !VIEW.test(view)) return json({ error: "a view link reads /world, /picture and /files/<name>" }, 404);
-  if (req.method !== "GET" && req.method !== "HEAD") return json({ error: "a view link only looks" }, 405);
+  const put = req.method === "PUT" && rest === "/picture";
+  if (req.method !== "GET" && req.method !== "HEAD" && !put) return json({ error: "a view link only looks" }, 405);
   const room = await of(view);
-  return room ? ask(room, rest) : json({ error: "no world at this link" }, 404);
+  if (!room) return json({ error: "no world at this link" }, 404);
+  if (!put) return ask(room, rest, { method: req.method });
+  if (Number(req.headers.get("content-length")) > PICTURE_MAX) return json({ error: `a picture is ${PICTURE_MAX / 1000} KB at most` }, 413);
+  const headers = { origin: req.headers.get("origin") ?? "", "content-type": req.headers.get("content-type") ?? "", [FROM_VIEW]: "1" };
+  return ask(room, rest, { method: "PUT", headers, body: await req.arrayBuffer() });
 }
 
 /** The page served at `url` (`/`, `/r/<room>` or `/v/<view>`) with its link preview in the head: that world's picture

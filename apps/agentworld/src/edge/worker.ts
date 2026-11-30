@@ -14,7 +14,7 @@ import { Home } from "../home.ts";
 import type { Repos } from "../keep.ts";
 import { fromPage, linksFor, Relay } from "../relay.ts";
 import { KEEP_AFTER_MS, Saved } from "../saved.ts";
-import { pictureBucket, pictureHttp, type Pictures, shareHttp, viewHttp, withCard } from "../share.ts";
+import { pictureBucket, pictureHttp, type Pictures, roomPictures, shareHttp, viewHttp, withCard } from "../share.ts";
 import { agentStream } from "../stream.ts";
 import { ROOM } from "../tools.ts";
 
@@ -40,14 +40,14 @@ const roomOf = (path: string) => {
 };
 
 /** A view link's read: the `view:<view>` object knows the room. No outside path reaches that object (a room's name
- *  has no colon), and only the method goes on to the room. */
+ *  has no colon), and only what viewHttp lets through goes on to the room. */
 const viewing = (req: Request, env: Env) => {
   const { origin } = new URL(req.url);
   const object = (name: string) => env.ROOM.get(env.ROOM.idFromName(name));
   return viewHttp(req, async (view) => {
     const r = await object(`view:${view}`).fetch(new Request(`${origin}/view-of`));
     return r.ok ? r.text() : undefined;
-  }, (room, rest) => object(room).fetch(new Request(`${origin}/api/r/${room}${rest}`, { method: req.method })));
+  }, (room, rest, init) => object(room).fetch(new Request(`${origin}/api/r/${room}${rest}`, init)));
 };
 
 export default {
@@ -89,7 +89,7 @@ const HELD = "/held";
 
 /** What the room's object keeps (its latest picture), and its alarm. */
 interface Storage {
-  get<T>(key: string): Promise<T | undefined>; put(key: string, value: unknown): Promise<void>;
+  get<T>(key: string): Promise<T | undefined>; put(key: string, value: unknown): Promise<void>; delete(key: string): Promise<boolean>;
   getAlarm(): Promise<number | null>; setAlarm(at: number): Promise<void>;
 }
 
@@ -112,7 +112,7 @@ export class Room {
     this.kv = ctx.storage;
     this.store = ctx.storage;
     this.rooms = env.ROOM;
-    this.pictures = { get: () => ctx.storage.get<Uint8Array<ArrayBuffer>>("picture"), put: (bytes) => ctx.storage.put("picture", bytes) };
+    this.pictures = roomPictures({ get: () => ctx.storage.get<Uint8Array<ArrayBuffer>>("picture"), put: (bytes) => ctx.storage.put("picture", bytes) }, ctx.storage);
     // A page only answers calls: a few frames a second, each at most one file's worth of JSON.
     this.sockets = new Sockets(ctx, { maxBytes: 8_000_000, rate: 20, burst: 40 });
     this.repos = env.ARTIFACTS ?? null;
@@ -132,9 +132,10 @@ export class Room {
   }
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
-    // This object as `view:<view>`: which room that view shows. Only the Worker and a room ask.
+    // This object as `view:<view>`: which room that view shows, if it's still on. Only the Worker and a room ask.
     if (url.pathname === "/view-of") {
       if (req.method === "PUT") await this.store.put("of", await req.text());
+      if (req.method === "DELETE") await this.store.delete("of");
       const of = await this.store.get<string>("of");
       return of ? new Response(of) : new Response(null, { status: 404 });
     }
@@ -157,9 +158,13 @@ export class Room {
       await this.relay.greet((frame) => server.send(frame));
       return response;
     }
+    const viewOf = (view: string, init: RequestInit) => this.rooms.get(this.rooms.idFromName(`view:${view}`)).fetch(new Request(`${url.origin}/view-of`, init));
     if (r.rest === "/share") return shareHttp(req, () => this.store.get<string>("view"), async (view) => {
-      await this.rooms.get(this.rooms.idFromName(`view:${view}`)).fetch(new Request(`${url.origin}/view-of`, { method: "PUT", body: r.room }));
+      await viewOf(view, { method: "PUT", body: r.room });
       await this.store.put("view", view);
+    }, async (view) => {
+      await viewOf(view, { method: "DELETE" });
+      await this.store.delete("view");
     });
     if (r.rest === "/picture") return pictureHttp(req, this.pictures, this.uploads);
     if (r.rest === "/world") return this.saved.http(req);

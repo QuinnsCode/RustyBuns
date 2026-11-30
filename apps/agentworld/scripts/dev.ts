@@ -24,7 +24,7 @@ import { Budget, MODELS_MAX, roomSpend } from "../src/budget.ts";
 import { filesHttp, memoryBucket } from "../src/files.ts";
 import { Home } from "../src/home.ts";
 import { KEEP_AFTER_MS, Saved } from "../src/saved.ts";
-import { pictureBucket, pictureHttp, type Pictures, shareHttp, viewHttp, withCard } from "../src/share.ts";
+import { pictureBucket, pictureHttp, type Pictures, roomPictures, shareHttp, viewHttp, withCard } from "../src/share.ts";
 import { agentStream } from "../src/stream.ts";
 import { ROOM } from "../src/tools.ts";
 import { EQOSYS, whoSent } from "../src/who.ts";
@@ -53,11 +53,11 @@ const roomFor = (id: string) => {
   if (!r) {
     const pages: ServerWebSocket<Tag>[] = [];
     let picture: Uint8Array<ArrayBuffer> | undefined;
-    const pictures: Pictures = { get: async () => picture, put: async (bytes) => { picture = bytes; } };
     // The Durable Object's alarm: one timer at a time.
     let timer: ReturnType<typeof setTimeout> | undefined;
     const later = () => { timer ??= setTimeout(() => { timer = undefined; void saved.keep().catch((e: unknown) => console.warn(`keeping ${id}: ${e}`)); }, KEEP_AFTER_MS); };
     const kv = memoryKv(), spend = roomSpend(kv, budget.spend);
+    const pictures = roomPictures({ get: async () => picture, put: async (bytes) => { picture = bytes; } }, kv);
     const saved: Saved = new Saved(kv, { repos: artifacts, spend, later });
     const home = new Home(kv, saved, id, { bucket, repos: artifacts, spend: roomSpend(kv, modelBudget.spend, "r:models") });
     r = { pages, pictures, uploads: pictureBucket(), saved, home, relay: new Relay(() => { const p = pages.at(-1); return p ? Object.assign((frame: string) => { p.send(frame); }, { drop: () => p.close(4000, "not answering") }) : null; }, undefined, home) };
@@ -86,7 +86,7 @@ const hub: Hub<ServerWebSocket<Tag>> = {
 /** A room's own doors: its picture, its saved world, the agents' tools. The Galaxy asks the first two for a plot. */
 const roomHttp = (req: Request, room: string, rest: string) => {
   const r = roomFor(room);
-  if (rest === "/share") return shareHttp(req, async () => shared.get(room), async (view) => { shared.set(room, view); views.set(view, room); });
+  if (rest === "/share") return shareHttp(req, async () => shared.get(room), async (view) => { shared.set(room, view); views.set(view, room); }, async (view) => { shared.delete(room); views.delete(view); });
   if (rest === "/picture") return pictureHttp(req, r.pictures, r.uploads);
   if (rest === "/world") return r.saved.http(req);
   if (rest === "/made") return r.saved.http(req, true);
@@ -111,7 +111,7 @@ const { server, moved } = onPortOrFree(port, (p) => Bun.serve<Tag>({
       }
       return galaxy.http(req, rest, (room, path) => roomHttp(new Request(`${url.origin}/api/r/${room}${path}`), room, path));
     }
-    if (url.pathname.startsWith("/api/view/")) return viewHttp(req, async (view) => views.get(view), (room, rest) => roomHttp(new Request(`${url.origin}/api/r/${room}${rest}`, { method: req.method }), room, rest));
+    if (url.pathname.startsWith("/api/view/")) return viewHttp(req, async (view) => views.get(view), (room, rest, init) => roomHttp(new Request(`${url.origin}/api/r/${room}${rest}`, init), room, rest));
     const m = url.pathname.match(/^\/api\/r\/([^/]+)(\/.*)?$/);
     if (!m || !ROOM.test(m[1]!)) return json({ error: "not a room: /api/r/<room>/tools" }, 404);
     const [, room, rest = ""] = m;

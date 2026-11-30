@@ -146,12 +146,14 @@ link opens with the console put away.
 
 **The view link.** **Share** (in the console once your world is made, and Cmd+K's **Copy the view link**) copies
 `/v/<view>`: anyone can look at your world running, and nobody can change it. It is not the room's name and never gives
-it away. Its link preview is the world's picture (below). The link keeps showing the world as you change it, and there
-is no way to turn it off yet.
+it away. Its link preview is the world's picture (below). The link keeps showing the world as you change it. Cmd+K's
+**Turn off the view link** stops it: the old link finds no world, and the next Share makes a new one.
 
 **Pictures.** A moment after the world loads with no errors, the page takes a picture of its largest `<canvas>` and
 keeps it on the room, at `GET <room>/picture` (the `/api/r/<room>` link). Share your `/r/<room>` link and the preview
-shows that picture; a room with none shows Agent World sign. A world with no canvas has no picture of its own.
+shows that picture; a room with none shows Agent World sign. A world with no canvas has no picture of its own. When an
+agent builds with the page closed, the next person to open the view link sends the new picture instead (one picture per
+such build, so a view link can't keep replacing it), and the page sends its own when it next opens.
 **Export GIF** (in the console and in Cmd+K) records three seconds of the canvas and downloads them as an animated GIF,
 `<room>.gif`. Keep the tab in front while it records. The file's name is the room's key, so rename it before you pass it
 on.

@@ -1,10 +1,12 @@
 // A view link (`/v/<view>`, share.ts): someone's world, running in the same sealed frame, to look at. It reads the
-// world and its models and has no way to change either: it never learns the room.
+// world and its models and has no way to change either: it never learns the room. After a build made with the room's
+// page closed, it sends the world's picture, so the link's preview catches up (share.ts).
 import { addCommands } from "@rustybuns/util/commands";
 import { field } from "@rustybuns/util/guard";
 import { mountPalette } from "@rustybuns/util/palette";
 import { Option, Schema } from "effect";
 import { backdropUrl, Page } from "./page.ts";
+import { startPictures } from "./pictures.ts";
 import { VIEW } from "./share.ts";
 import { hand } from "./world-frame.ts";
 import { SAID_KEY, worldDoc } from "./world.ts";
@@ -20,13 +22,14 @@ async function show(host: HTMLElement) {
   const res = VIEW.test(view) ? await fetch(`/api/view/${view}/world`).catch(() => null) : null;
   const page = res?.ok ? Option.getOrNull(Schema.decodeUnknownOption(Page)(await res.json())) : null;
   if (!page) { host.textContent = "There is no world at this link."; return; }
-  const world = frame({ sandbox: "allow-scripts allow-pointer-lock", title: "The world", allow: "fullscreen" });
+  const world = frame({ sandbox: "allow-scripts allow-pointer-lock", title: "The world", allow: "fullscreen", class: "world" });
   addEventListener("message", (e) => {
     if (!world.contentWindow || e.source !== world.contentWindow || field(e.data, SAID_KEY) !== true || field(e.data, "kind") !== "file") return;
     void hand(world.contentWindow, `/api/view/${view}/files/`, String(field(e.data, "name")));
   });
   world.srcdoc = worldDoc(page);
   const behind = page.backdrop ? [frame({ src: backdropUrl(page.backdrop), sandbox: "allow-scripts", title: "Backdrop", "aria-hidden": "true", tabindex: "-1" })] : [];
+  startPictures(`/api/view/${view}/picture`);
   host.replaceChildren(...behind, world);
 }
 
