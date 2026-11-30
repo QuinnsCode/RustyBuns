@@ -1,4 +1,4 @@
-# Fleet Commander
+# Fleet Commander: Chase to the Core
 
 > **What it proves:** a real-time fleet battle in three.js from one seeded sim with no DOM in it, where the player
 > and the AI captains call plays from the same playbook, so the same game runs one level up (a dreadnought commanding
@@ -51,7 +51,7 @@ bastion falls, **V** rakes the base. Or draw a play: right-drag a route from you
 second arm; the arms wait for each other and strike together. Orders to wings take 2 s on the radio (Command Voice, **N**,
 makes them instant), and there is no pause. *Campaign* is **Chase to the Core** (below); *Armada* puts you on a
 dreadnought whose three destroyers run their own wings. New to it? *Levels* is thirteen short battles, each
-teaching one idea; the list says what each one teaches before you start it. The first six start with three craft a side
+teaching one idea; hover a level in the list to read what it teaches. The first six start with three craft a side
 (your Darts, Mauls and Wardens against their Hornets, Lancers and Shrikes) and add one thing at a time: **Q** a torpedo
 run with Mauls alone, **T** Wardens to clear their Hornets, Darts to hunt their Lancers, your first drawn two-arm play,
 then the two defenses, **U** zone and **I** man.
@@ -74,6 +74,15 @@ codeword in half a second (a line sketched live still takes 2 s). The flask flie
 carrier and says how many it won, how fast, and what was left of your hull. The debrief lists what you sketched in that
 battle; one tap keeps it. On a phone: the pen button, then drag (each line is another arm); in battle, tap a card to see
 it and tap again to call it. Cards are kept in this browser.
+
+**The screens:** controls are symbols. Hover one (or hold a finger on it) for its name, what it does and its key,
+which also sits on a small keycap. A play card is its drawing. A wing's card shows its name, its craft left and a symbol
+for what it is doing. "Fleet Commander" alone is the battle system: drawing plays and calling them.
+
+**Menu keys:** **1-6** pick a mode, **?** how to play. In the level list **1-9, 0, Q, W, E** start a level and **Esc**
+goes back. At the debrief **Enter** goes to the Table and **Esc** to the menu. At the Table **1-3** pick who draws, **P**
+pen, **Backspace** take back, **C** wipe, **Enter** keep, **T** test, **G** fight. In battle **Esc** twice leaves; in the
+Theater **[ ] ; '** requisition a wing and **J** buys thermal sensors.
 
 **Account:** not needed.
 
@@ -124,6 +133,7 @@ character, set and ship is a placeholder until a GLB named after its id lands in
 | `src/view/sheets.ts`, `ships.ts`, `rim-ships.ts` | the hull drawing sheets (our own: size in metres and every named piece) and each of the ten hulls built from its sheet, with a cheap far level for the Theater; `piece.ts` is the shared kit. See them on `/ships.html?ship=destroyer` (`~exploded`, `~<piece>`, `~far`; `&view=three\|top\|side\|front\|below\|stern`) |
 | `src/view/craft-sheets.ts`, `craft.ts` | the eight craft's sheets, each baked to one vertex-painted geometry of a few hundred triangles so a wing stays one instanced draw. `/ships.html?ship=rim-scout`, or `?ship=craft` for all eight |
 | `src/main.ts` | the page: input, the HUD, the harness |
+| `src/view/hud.ts` | the symbol buttons, their keycaps and the one tooltip (`data-tip`, `data-more`, `data-key`) |
 | `src/view/takedown.ts` | the takedown on the HUD: the launch reveal, their jump bar, the cornered warning, drive and engine bars. The rules are in `world.ts` (`TAKEDOWN`, `Core`, `boardable`: where boarding shuttles will hook in); jump times are in `scenarios.ts` (`JUMP`) and each level |
 | `src/names.ts` | every faction, hull and wing name the player reads |
 

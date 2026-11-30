@@ -2,8 +2,9 @@
 // up on a tall screen): right-drag a line (or the pen and a drag), pick who flies it, Shift for another arm; name it,
 // keep it, put up to four in your hand, and Test it over a few seeded drills. The cards themselves are the sim's
 // (sim/playbook.ts); this is the board, and where the book is kept (localStorage).
-import { createElement, ArrowLeft, BookmarkPlus, Check, Eraser, FlaskConical, Heart, PenLine, Play, Rocket, Save, Shield, Target, Timer, Trash2, Trophy, Undo2, type IconNode } from "lucide";
+import { ArrowLeft, BookmarkPlus, Check, Eraser, FlaskConical, Heart, PenLine, Play, Rocket, Save, Shield, Target, Timer, Trash2, Trophy, Undo2, type IconNode } from "lucide";
 import { esc } from "@rustybuns/util";
+import { control, icon, keycap, retip, tip } from "./hud.ts";
 import { CRAFT_NAME } from "../names.ts";
 import { ARM_ROLES, DRILL_SEEDS, HAND_KEYS, HAND_SIZE, MAX_ARMS, armsFrom, drill, fresh, keep, readBook, thinRoute, trimToTarget, type Arm, type ArmRole, type Book, type Card } from "../sim/playbook.ts";
 import "./table.css";
@@ -17,11 +18,6 @@ export const keepCard = (card: Card) => storeBook(keep(loadBook(), card));
 export const ARM_COLOR: Record<ArmRole, number> = { bomber: 0x7dffb0, escort: 0x9fd8ff, interceptor: 0xe8c66a };
 const ROLE_ICON: Record<ArmRole, IconNode> = { bomber: Target, escort: Shield, interceptor: Rocket };
 const hex = (r: ArmRole) => `#${ARM_COLOR[r].toString(16).padStart(6, "0")}`;
-const icon = (n: IconNode, size = 18, attrs: Record<string, string | number> = {}) => {
-  const e = createElement(n);
-  for (const [k, v] of Object.entries({ width: size, height: size, ...attrs })) e.setAttribute(k, String(v));
-  return e.outerHTML;
-};
 const roleName = (r: ArmRole) => `${CRAFT_NAME.navy[r]} (${r})`;
 
 type Point = { x: number; z: number };
@@ -45,21 +41,23 @@ function chalk(arms: Arm[], chips: boolean, turn = 0): string {
 
 /** A card as a small picture. */
 export function thumb(arms: Arm[]): string {
-  const far = Math.max(700, ...arms.flatMap((a) => a.pts.map((p) => Math.max(Math.abs(p.f), Math.abs(p.s))))) + 150;
-  return `<svg class="thumb" viewBox="${-far} ${-far} ${far * 2} ${far * 2}" aria-hidden="true"><path class="dummy" d="${HULL}"/>${chalk(arms, false)}</svg>`;
+  // Framed on the drawing and the target, so the lines are as big as the card allows.
+  const pts = [...arms.flatMap((a) => a.pts), { f: -230, s: -90 }, { f: 230, s: 90 }];
+  const fs = pts.map((p) => p.f), ss = pts.map((p) => p.s), x = Math.min(...fs) - 90, y = Math.min(...ss) - 90;
+  return `<svg class="thumb" viewBox="${x} ${y} ${Math.max(...fs) + 90 - x} ${Math.max(...ss) + 90 - y}" aria-hidden="true"><path class="dummy" d="${HULL}"/>${chalk(arms, false)}</svg>`;
 }
 
-const roleIcons = (arms: Arm[]) => arms.map((a) => `<span style="color:${hex(a.role)}" title="${roleName(a.role)}">${icon(ROLE_ICON[a.role], 16)}</span>`).join("");
+const roleIcons = (arms: Arm[]) => arms.map((a) => `<span style="color:${hex(a.role)}" ${tip(roleName(a.role))}>${icon(ROLE_ICON[a.role], 16)}</span>`).join("");
 
 /** The debrief's list: the routes sketched live, each one tap from being a card. */
 export function sketchList(el: HTMLElement, sketches: Arm[][]) {
   el.hidden = !sketches.length;
-  el.innerHTML = sketches.length ? `<h3>Your sketches</h3><ul>${sketches.map((arms, i) => `<li>${thumb(arms)}<span class="roles">${roleIcons(arms)}</span><button type="button" class="icon" data-sketch="${i}" title="Keep this sketch as a card" aria-label="Keep sketch ${i + 1} as a card">${icon(BookmarkPlus)}</button></li>`).join("")}</ul>` : "";
+  el.innerHTML = sketches.length ? `<ul aria-label="Your sketches">${sketches.map((arms, i) => `<li>${thumb(arms)}<span class="roles">${roleIcons(arms)}</span><button type="button" class="icon" data-sketch="${i}" ${tip(`Keep sketch ${i + 1}`, "Keep this route as a card.")}>${icon(BookmarkPlus)}</button></li>`).join("")}</ul>` : "";
   el.onclick = (e) => {
     const b = e.target instanceof Element ? e.target.closest<HTMLButtonElement>("[data-sketch]") : null;
     if (!b || b.disabled) return;
     keepCard({ ...fresh(loadBook()), arms: sketches[Number(b.dataset.sketch)].slice(0, MAX_ARMS) });
-    b.disabled = true; b.innerHTML = icon(Check); b.title = "Kept. It's at the Table.";
+    b.disabled = true; b.innerHTML = icon(Check); retip(b, "Kept", "It's at the Table.");
   };
 }
 
@@ -90,21 +88,21 @@ const state = {
 let root: HTMLElement;
 const q = <T extends Element>(s: string) => root.querySelector<T & HTMLElement>(s)!;
 
-const button = (act: string, glyph: IconNode, title: string, extra = "") => `<button type="button" class="icon" data-act="${act}" title="${title}" aria-label="${title}" ${extra}>${icon(glyph)}</button>`;
+const button = (act: string, glyph: IconNode, name: string, key: string, more = "", cls = "icon") => control({ glyph, name, more, key, cls, attrs: `data-act="${act}"`, size: 18 });
 
 function build(el: HTMLElement) {
   root = el;
-  root.innerHTML = `<header>${button("back", ArrowLeft, "Back (Esc)")}<h2>The Table</h2><span class="note" role="status"></span><button type="button" class="go" data-act="go">${icon(Play)}<span></span></button></header>
+  root.innerHTML = `<header>${button("back", ArrowLeft, "Back", "Esc")}<h2>The Table</h2><span class="note" role="status"></span>${button("go", Play, "Fight", "G", "", "icon go")}</header>
     <div class="board">
       <svg class="chalk" aria-label="The chalkboard: draw lines round the target"></svg>
       <div class="tools">
-        <div class="grp">${ARM_ROLES.map((r, i) => `<button type="button" class="ord" data-role="${r}" title="The next line is flown by your ${CRAFT_NAME.navy[r]}s (${i + 1})" aria-label="${roleName(r)}" style="color:${hex(r)}">${icon(ROLE_ICON[r])}</button>`).join("")}</div>
-        <div class="grp">${button("pen", PenLine, "Pen: drag to draw (P). Or right-drag.")}${button("undo", Undo2, "Take back the last line (Backspace)")}${button("clear", Eraser, "Wipe the board")}</div>
+        <div class="grp">${ARM_ROLES.map((r, i) => control({ glyph: ROLE_ICON[r], name: roleName(r), more: `Your ${CRAFT_NAME.navy[r]}s fly the next line.`, key: String(i + 1), cls: "ord", attrs: `data-role="${r}" style="color:${hex(r)}"` })).join("")}</div>
+        <div class="grp">${button("pen", PenLine, "Pen", "P", "Drag to draw. Or right-drag.")}${button("undo", Undo2, "Take back a line", "⌫")}${button("clear", Eraser, "Wipe the board", "C")}</div>
       </div>
-      <p class="hint">Right-drag a line to the target. Shift adds an arm.</p>
+      <p class="hint">Draw a line to the target.</p>
     </div>
     <aside>
-      <div class="name"><input maxlength="24" aria-label="Card name" placeholder="Name this play">${button("save", Save, "Keep this card (Enter)")}${button("test", FlaskConical, `Test: fly it ${DRILL_SEEDS.length} times against a screened carrier`)}</div>
+      <div class="name"><input maxlength="24" aria-label="Card name" placeholder="Name this play">${button("save", Save, "Keep this card", "↵")}${button("test", FlaskConical, "Test", "T", `Fly it ${DRILL_SEEDS.length} times against a screened carrier.`)}</div>
       <div class="result" aria-live="polite"></div>
       <ol class="hand" aria-label="Your hand"></ol>
       <ul class="book" aria-label="Your cards"></ul>
@@ -165,6 +163,10 @@ function build(el: HTMLElement) {
     else if (e.key.toLowerCase() === "p") state.pen = !state.pen;
     else if (e.key === "Backspace") { state.draft.arms.pop(); state.result = null; }
     else if (e.key === "Escape") return state.back();
+    else if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) return save();
+    else if (e.key.toLowerCase() === "t") return test();
+    else if (e.key.toLowerCase() === "g") return void state.next?.run();
+    else if (e.key.toLowerCase() === "c") { state.draft = { id: "", name: "", arms: [] }; state.result = null; }
     else return;
     draw();
   });
@@ -221,7 +223,7 @@ function remove(id: string) {
 function test() {
   if (!state.draft.arms.length) { state.note = "Draw a line first."; return draw(); }
   const card = { id: "test", name: state.draft.name.trim().slice(0, 24) || "Test", arms: state.draft.arms };
-  q(".result").innerHTML = `<span class="busy">${icon(FlaskConical)} Flying…</span>`;
+  q(".result").innerHTML = `<span class="busy" aria-label="Flying">${icon(FlaskConical)}…</span>`;
   // A beat first, so the word is on screen before the drills hold the page.
   setTimeout(() => { state.result = testCard(card); draw(); }, 30);
 }
@@ -240,21 +242,21 @@ function draw() {
   if (input.value !== d.name) input.value = d.name;
   q(".note").textContent = state.note;
   const r = state.result;
-  const stat = (glyph: IconNode, value: string, title: string) => `<span title="${title}">${icon(glyph, 16)}<b class="num">${value}</b></span>`;
+  const stat = (glyph: IconNode, value: string, name: string) => `<span ${tip(name)}>${icon(glyph, 16)}<b class="num">${value}</b></span>`;
   q(".result").innerHTML = r ? stat(Trophy, `${r.wins}/${r.of}`, "Drills won") + stat(Timer, r.time === null ? "–" : `${r.time} s`, "Average time to win") + stat(Heart, `${r.hull}%`, "Your destroyer's hull left, on average") : "";
   q(".hand").innerHTML = HAND_KEYS.map((key, i) => {
     const c = book.cards.find((c) => c.id === book.hand[i]);
-    return c ? `<li data-load="${esc(c.id)}" title="${esc(c.name)}"><kbd>${key}</kbd>${thumb(c.arms)}<span>${esc(c.name)}</span></li>` : `<li class="empty"><kbd>${key}</kbd></li>`;
+    return c ? `<li data-load="${esc(c.id)}" ${tip(c.name, "Put it on the board.", key)}><kbd>${key}</kbd>${thumb(c.arms)}</li>` : `<li class="empty"><kbd>${key}</kbd></li>`;
   }).join("");
   q(".book").innerHTML = book.cards.map((c) => {
     const slot = book.hand.indexOf(c.id), doomed = state.doomed === c.id;
-    return `<li class="${c.id === d.id ? "on" : ""}"><button type="button" class="pick" data-load="${esc(c.id)}" title="Put it on the board">${thumb(c.arms)}<span>${esc(c.name)}</span></button>`
-      + `<button type="button" class="icon${slot >= 0 ? " on" : ""}" data-hand="${esc(c.id)}" title="${slot >= 0 ? `In your hand on key ${HAND_KEYS[slot]}: take it out` : "Put it in your hand"}" aria-label="Hand">${slot >= 0 ? `<kbd>${HAND_KEYS[slot]}</kbd>` : icon(BookmarkPlus)}</button>`
-      + `<button type="button" class="icon${doomed ? " doomed" : ""}" data-bin="${esc(c.id)}" title="${doomed ? "Tap again to delete" : "Delete"}" aria-label="Delete">${icon(Trash2)}</button></li>`;
+    return `<li class="${c.id === d.id ? "on" : ""}"><button type="button" class="pick" data-load="${esc(c.id)}" ${tip(c.name, "Put it on the board.")}>${thumb(c.arms)}</button>`
+      + `<button type="button" class="icon${slot >= 0 ? " on" : ""}" data-hand="${esc(c.id)}" ${slot >= 0 ? tip("Take it out of your hand", "", HAND_KEYS[slot]) : tip("Put it in your hand")}>${slot >= 0 ? keycap(HAND_KEYS[slot]) : icon(BookmarkPlus)}</button>`
+      + `<button type="button" class="icon${doomed ? " doomed" : ""}" data-bin="${esc(c.id)}" ${tip(doomed ? "Tap again to delete" : "Delete")}>${icon(Trash2)}</button></li>`;
   }).join("");
   const go = q('[data-act="go"]');
   go.hidden = !state.next;
-  go.querySelector("span")!.textContent = state.next?.label ?? "";
+  retip(go, state.next?.label ?? "Fight", "", "G");
   state.note = "";
 }
 
