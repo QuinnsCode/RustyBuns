@@ -935,7 +935,8 @@ async function boot() {
   accountChip($("account"), {});
   mountTips();
   buildMenu();
-  new ResizeObserver(() => $("hud").style.setProperty("--deck-h", `${$("deck").offsetHeight + 8}px`)).observe($("deck"));
+  const sizes = new ResizeObserver(() => { for (const id of ["top", "deck", "roster"]) $("hud").style.setProperty(`--${id}-h`, `${$(id).offsetHeight + 8}px`); });
+  for (const id of ["top", "deck", "roster"]) sizes.observe($(id));
   chase = mountChase($("sector"), $("hud"), {
     fight: (w, line) => { startBattle(w, "campaign"); flash(line); },
     menu: () => show("menu"),
