@@ -35,13 +35,23 @@ shields come back, then hull and engines, the drive last) and *reinforce* (a wav
 next phase. Break the carrier or leave it dead in the water and you've **caught** them, which cuts a system out of the
 chase; let it jump hurt (**crippled**) and the damage goes with it; let it jump whole (**escaped**) and the next system
 is stronger. Between systems you choose how long to wait: your refit rises fast then slows, less the deeper you are,
-and their rally rises without limit. Jump in before the mark. Not caught at the Core, the chase is lost. A chase isn't
-saved: leaving the page ends it.
+and their rally rises without limit. Jump in before the mark. A chase isn't saved: leaving the page ends it.
+
+**The Core** is the last system, and its own three phases: **the line** (thrown up in a hurry, with no picket to warn
+it), **the Speaker** (the Speaker's flagship in an anchorage: not caught, the chase is lost) and **the Director**. Mid
+battle the Director drops in by the star in the *Sovereign* dreadnought and orders a close pass, for the show. The
+battle holds until you answer (keys 1 2 3): **Obey** (your flagship flies the pass on the Sovereign's beam, through the
+star's heat shear), **Cover it** (keep a ship or a wing in the star-side zone, the blue ring, for 20 s of the pass) or
+**Refuse** (the Director flies it alone). The shear strips shields and then burns plating, either side; a strike comes
+out of the glare behind the star, and a minute into the pass the Compact gets its shot. Whatever you answer, the
+Director dies. The ending card is your record: every slip on the way (scouts away, a line forced, a carrier that jumped
+whole, a dropped cover, leaving the pass) is on it, and one slip is enough to be **blamed**; none and you are left
+**in command**. `src/chase/core.ts`; test: `test/core.test.ts`.
 
 **Chase balance:** planning pays, and sharp micro can still save a bad start. `bun apps/fleet-commander/scripts/balance.ts`
 plays each system over 20 seeds and prints how often the carrier is caught there: a good plan with the plain
 commander (target 70% or more), the same commander slow on the picket (30% or less: scouts away, the jump bar 80 s
-early), and the slow start with the sharp-micro brain (`sharpMicro` in `src/sim/ai.ts`: stern drive kills once the
+early; at the Core, which has no picket, a line that had time to set), and the slow start with the sharp-micro brain (`sharpMicro` in `src/sim/ai.ts`: stern drive kills once the
 flagship covers the run, zones on a flood, fighters home to patch up; 50% or more). Retune the Chase constants
 (`SPOOL`, `BULWARK_RALLY` in `phases.ts`) against it; `test/chase.test.ts` pins both ends of a slow start on fixed seeds.
 
@@ -147,6 +157,8 @@ People are dressed from `src/story/wardrobe.json`, one uniform per rank per side
 | `cornered-cat` | a carrier's engines die |
 | `jump-out` | a capital ship jumps clear |
 | `director-audience` | the jump from the second system to the third |
+| `core-arrival` | the Sovereign drops in at the Core |
+| `the-pass` | the Sovereign is gone after the pass |
 
 Any key or a click skips. The battle waits under a scene: no time builds up while it plays, and
 `fleetCommander.run()` stops where one starts. One that would start while another plays waits for its next moment.
@@ -179,7 +191,8 @@ character, set and ship is a placeholder until a GLB named after its id lands in
 | `src/sim/scenarios.ts` | the battles: the assault on a base, a picket, a strike on a half-built base, the Armada |
 | `src/chase/campaign.ts` | Chase to the Core between battles: the chain of systems, caught, crippled and escaped, what carries over, and the race (`refitAt`, `rallyAt`, `mark`). Plain data |
 | `src/chase/phases.ts` | a system's three phases as data on the sim (`PHASE`, `phaseWorld`), the patch and reinforce clocks, mines, the kite, and two commanders (`commander`, `sharp` on `sharpMicro`) that the tests and `scripts/balance.ts` play it with |
-| `src/chase/page.ts`, `chase.css` | the campaign screen and the phase strip over a battle |
+| `src/chase/core.ts` | the Core's last phase: the Director's arrival, the pass through the heat shear, the Compact's shot, the ending cards (`endingCard`) |
+| `src/chase/page.ts`, `chase.css` | the campaign screen, the phase strip over a battle, the Director's order and the ending card |
 | `src/view/scene.ts`, `models.ts` | the view: tracer streams, bolts, drive plumes, explosions, the orders overlay, holo and cinema looks |
 | `src/view/sheets.ts`, `ships.ts`, `rim-ships.ts` | the hull drawing sheets (our own: size in metres and every named piece) and each of the ten hulls built from its sheet, with a cheap far level for the Theater; `piece.ts` is the shared kit. See them on `/ships.html?ship=destroyer` (`~exploded`, `~<piece>`, `~far`; `&view=three\|top\|side\|front\|below\|stern`) |
 | `src/view/craft-sheets.ts`, `craft.ts` | the eight craft's sheets, each baked to one vertex-painted geometry of a few hundred triangles so a wing stays one instanced draw. `/ships.html?ship=rim-scout`, or `?ship=craft` for all eight |
@@ -192,7 +205,7 @@ character, set and ship is a placeholder until a GLB named after its id lands in
 
 `window.fleetCommander.state()` returns the screen, the battle (time, outcome, focus, the base, every ship and wing
 with its order, the Compact admiral's temper and doctrine) and the campaign chase. `quick(seed)`, `armada(seed)`, `campaign(seed)`,
-`engage()` (fight the phase) and `jump(watches)` (between systems) start things, and `theater(seed)` the Theater (`ping()`, `buy(what)`, `box(x1, y1, x2, y2)` there; its state
+`engage()` (fight the phase), `jump(watches)` (between systems) and `pass('obey' | 'cover' | 'refuse')` (the Director's order at the Core) start things, and `theater(seed)` the Theater (`ping()`, `buy(what)`, `box(x1, y1, x2, y2)` there; its state
 has `field`: supply, strongpoints, what you see and last saw); `select(...ids)`, `mark(id)`, `play(id)`, `stance(s)`, `formation(f)`,
 `flagship('broadside' | 'rake' | 'hold')`, `board(id)` (the shuttles, at a ship dead in the water), `lane()`, `orderAt(x, z)`, `power(p)` command; for cards, `table()`, `cards()`,
 `save(name, arms)` (arms: `{role, pts: [toBow, toStarboard][]}`), `call(card, target?)` and `test(card)`; `run(seconds)` plays the
