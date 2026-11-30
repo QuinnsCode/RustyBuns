@@ -697,6 +697,7 @@ export const ProfilePageNoDeps = Def.make({
       const state = n < copyStep ? "done" : n === copyStep && !choose ? "now" : "later";
       return h.li.class("step", state).key(`${sel.name}-${n}`).attrs({ "data-step": String(n), "aria-current": state === "now" ? "step" : "false" }).children(
         h.p.class("step-says").children(h.span.class("tp-mark").attr("aria-hidden", "true").children(state === "done" ? icon(h, "check") : String(n)), h.span(`Step ${n}. ${says}`)),
+        n === 1 && line !== null && h.p.class("step-hint").children(`Seeing "already exists"? Past you already did this. Skip to Step 2.`),
         (line !== null || what !== null) && h.div.class("term-pic").children(
           h.div.class("tp-bar").attr("aria-hidden", "true").children(h.i(), h.i(), h.i()),
           h.p.class("tp-line").children(
@@ -782,6 +783,7 @@ export const ProfilePageNoDeps = Def.make({
                 : stepView(1, "Copy the prompt (any agent that can run curl)", null, "prompt", "Copy the prompt", promptText),
               sel.line !== null ? stepView(2, sel.start, sel.run, "run", "Copy the start command")
                 : stepView(2, "Paste it into your agent's chat", null, null, null)),
+            h.p.class("running").children("Refreshed the page? Your agent is still connected: just keep chatting."),
             h.p.class("running").children(h.b("Already running? "), sel.running),
             byHand,
             sel.get !== null && h.p.class("no-artist").children(h.span("No agent yet?"), h.code(sel.get),

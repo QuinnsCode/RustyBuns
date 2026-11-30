@@ -12,9 +12,11 @@ export const linksFor = (origin: string, room: string): Links => ({
   page: `${origin}/r/${room}`, api: `${origin}/api/r/${room}`, mcp: `${origin}/api/r/${room}/mcp`,
 });
 
-/** The connect lines, one per agent: what each copy button copies. */
+/** The connect lines, one per agent: what each copy button copies. Each is safe to run twice: `claude mcp add` refuses
+ *  a name it already has, so that one takes it away first; `codex mcp add` writes over it; opencode has no remove
+ *  command. */
 export const connectLines = (l: Links) => [
-  { what: "Claude Code", text: `claude mcp add --transport http agentworld ${l.mcp}` },
+  { what: "Claude Code", text: `claude mcp remove agentworld >/dev/null 2>&1; claude mcp add --transport http agentworld ${l.mcp}` },
   { what: "Codex", text: `codex mcp add agentworld --url ${l.mcp}` },
   { what: "opencode", text: `opencode mcp add agentworld --url ${l.mcp}` },
 ];

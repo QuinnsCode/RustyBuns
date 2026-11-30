@@ -115,7 +115,8 @@ test("world_build on a ready-made world gives it an index.html that runs a modul
 test("connecting is two steps, each with its own Copy; the room never shows until the eye is pressed", () =>
   run(Effect.gen(function* () {
     const claude = connectLines(linksFor(props.origin, props.room))[0]!;
-    expect(claude.text).toBe("claude mcp add --transport http agentworld http://localhost/api/r/testroom0001/mcp");
+    // Safe to run twice: the old entry goes first, quietly, when there is one.
+    expect(claude.text).toBe("claude mcp remove agentworld >/dev/null 2>&1; claude mcp add --transport http agentworld http://localhost/api/r/testroom0001/mcp");
     const s = yield* HtmlScene.make(ProfilePageNoDeps, props);
     s.expect(Locator.text(props.room, { exact: false })).toBeAbsent()
       .click(HtmlLocator.role("button", { name: "Copy the mcp add line" }))
@@ -127,6 +128,8 @@ test("connecting is two steps, each with its own Copy; the room never shows unti
       .resolve(CopyText, PageMessage.CompletedCopy({ what: "run" }))
       .expect(HtmlLocator.role("button", { name: "Copied: Copy the start command" })).toExist()
       .expect(Locator.text("Type /exit, then run claude --continue", { exact: false })).toExist()
+      .expect(Locator.text(`Seeing "already exists"? Past you already did this. Skip to Step 2.`)).toExist()
+      .expect(Locator.text("Refreshed the page? Your agent is still connected: just keep chatting.")).toExist()
       .click(HtmlLocator.role("button", { name: "Show the secret link" }))
       .expect(Locator.text(claude.text)).toExist()
       .click(HtmlLocator.role("button", { name: "Hide the secret link" }))

@@ -74,7 +74,8 @@ stopped, nothing happens until you say something in its chat. Anyone who opens t
 agent is told to follow it for the world only. The ways in:
 
 - **Add it as an MCP server** (the default: step 1's Copy, for the agent picked):
-  - Claude Code: `claude mcp add --transport http agentworld <room>/mcp`
+  - Claude Code: `claude mcp remove agentworld >/dev/null 2>&1; claude mcp add --transport http agentworld <room>/mcp`
+    (the first half makes it safe to run again)
   - Codex: `codex mcp add agentworld --url <room>/mcp`
   - opencode: `opencode mcp add agentworld --url <room>/mcp`
   - T3 Code runs Claude Code or Codex underneath, so add the server to whichever one it runs.
