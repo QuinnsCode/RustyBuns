@@ -110,7 +110,14 @@ export function renderProject(engine: FmEngine, p: Project, sampleRate: number, 
   const param = (t: number, i: number) => now[t]?.[i] ?? 0;
   const duck = (t: number) => ducks.gain(t);
   const strip = { gain: (t: number) => (hears[t] ? param(t, P.GAIN) * masterGain : 0), pan: (t: number) => param(t, P.PAN), send: (t: number) => param(t, P.SEND), duck };
-  let at = 0;
+  let at = 0, keys: Float32Array | undefined;
+  const pos = () => (at / sampleRate) * (p.bpm / 60);
+  // what the engine doesn't play of a track something ducks under, before the engine renders the block
+  const hear = (n: number) => (keys = ducks.hear(n, (t, mono) => {
+    if (!hears[t]) return;
+    deck.one(t, mono, n, pos(), p.bpm, beats, 1);
+    route.peek(t, mono, n, param(t, P.GAIN));
+  }));
   const all = renderPattern(route.any || ducks.any ? route.wrap(engine, (t, i, v) => { const row = now[t]; if (row) row[i] = v; }) : engine, sampleRate, (frames + late) / sampleRate, (seq) => {
     p.tracks.forEach((t, ti) => { t.params.forEach((v, i) => engine.setParam(ti, i, v)); seq.setNotes(ti, t.notes); seq.setAuto(ti, t.auto ?? []); engine.setTap(ti, tapOf(ti)); });
     // each track's Shape plays from the first sample, not fading in
@@ -120,8 +127,8 @@ export function renderProject(engine: FmEngine, p: Project, sampleRate: number, 
     seq.setEqAuto(p.eqAuto ?? []);
     seq.onEq = (i, v) => { const d = withEqLane(played, i, v); if (d !== played) { played = d; eq.set(d); } };
   }, send, (block, n, taps) => {
-    if (ducks.any && taps) { ducks.set(param); ducks.run(taps, n); }
-    if (deck.any || tapping) amps.mix(deck, block, n, (at / sampleRate) * (p.bpm / 60), p.bpm, beats, (t) => hears[t], masterGain, true, undefined, taps, undefined, duck);
+    if (ducks.any && taps) { ducks.set(param); ducks.run(taps, n, keys); }
+    if (deck.any || tapping) amps.mix(deck, block, n, pos(),p.bpm, beats, (t) => hears[t], masterGain, true, undefined, taps, undefined, duck);
     if (rig && send2) {
       for (let f = 0; f < n; f++) bus[f] = (send2[(at + f) * 2] + send2[(at + f) * 2 + 1]) * 0.5;
       rig.process(bus, wet, n);
@@ -134,7 +141,7 @@ export function renderProject(engine: FmEngine, p: Project, sampleRate: number, 
     rets.forEach(([l, r], t) => returns.mix(t, l, r, at, block, n, { gain: () => masterGain, pan: (tr) => param(tr, P.PAN), send: (tr) => param(tr, P.SEND) }, send.subarray(at * 2, (at + n) * 2)));
     at += n;
     eq.process(block, n);
-  }, tapping, send2);
+  }, tapping, send2, hear);
   // the send skips the EQ, so it is already on time: the trimmed mix lines up with its start
   const out = all.slice(late * 2, (late + frames) * 2), sent = send.subarray(0, frames * 2);
   const squash = new Squash(sampleRate);

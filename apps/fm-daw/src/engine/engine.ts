@@ -128,8 +128,10 @@ export interface FmEngine {
    * With `taps` (length >= frames * TRACKS), each tapped track's mono chunk at
    * `taps[f * TRACKS + t]` (0 for a track not tapped), left out of `out` and `send`.
    * With `send2`, the desk's aux 2 bus the same way as `send`: each track times its SEND2.
+   * With `keys` (laid out as `taps`), each track's sound the engine doesn't play (its clips, a plugin, a player): the
+   * sidechain's follower hears it with the track's own voices, so it can drive a duck. It isn't mixed in.
    */
-  render(out: Float32Array, frames: number, send?: Float32Array, taps?: Float32Array, send2?: Float32Array): void;
+  render(out: Float32Array, frames: number, send?: Float32Array, taps?: Float32Array, send2?: Float32Array, keys?: Float32Array): void;
   /** [peakL, peakR, lowest limiter gain, NaN resets] since the last call. */
   meter(out: Float32Array): void;
   free?(): void;
@@ -375,8 +377,8 @@ export class TsEngine implements FmEngine {
 
   setTap(track: number, on: Tap) { if (track >= 0 && track < TRACKS) this.tapped[track | 0] = tapCode(on); }
 
-  render(out: Float32Array, frames: number, send?: Float32Array, taps?: Float32Array, send2?: Float32Array) {
-    const n = Math.min(frames, out.length >> 1, send ? send.length >> 1 : Infinity, taps ? (taps.length / TRACKS) | 0 : Infinity, send2 ? send2.length >> 1 : Infinity);
+  render(out: Float32Array, frames: number, send?: Float32Array, taps?: Float32Array, send2?: Float32Array, keys?: Float32Array) {
+    const n = Math.min(frames, out.length >> 1, send ? send.length >> 1 : Infinity, taps ? (taps.length / TRACKS) | 0 : Infinity, send2 ? send2.length >> 1 : Infinity, keys ? (keys.length / TRACKS) | 0 : Infinity);
     const sr = this.sr;
     const beatInc = this.tempo / 60 / sr;
     const { tb, mix, snd, snd2 } = this;
@@ -628,7 +630,7 @@ export class TsEngine implements FmEngine {
           mono *= this.gainNow[t];
           // the sidechain: what this track sounds like now goes to its follower; ducked under another, it drops by
           // that one's (a track before this one is this frame's, after it the last frame's: one sample, unheard)
-          const lvl = Math.abs(mono);
+          const lvl = Math.abs(keys ? mono + keys[(at + j) * TRACKS + t] : mono);
           const from = (this.params[p + P.DUCK_FROM] | 0) - 1;
           if (from >= 0 && from !== t) mono *= 1 - this.params[p + P.DUCK] * Math.min(this.duckEnv[from] * DUCK_SENS, 1);
           const de = this.duckEnv[t];

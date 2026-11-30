@@ -20,7 +20,7 @@ export interface Exports {
   fm_all_off(e: number): void;
   fm_panic(e: number): void;
   fm_click(e: number, accent: number): void;
-  fm_render(e: number, out: number, send: number, taps: number, send2: number, frames: number): void;
+  fm_render(e: number, out: number, send: number, taps: number, send2: number, keys: number, frames: number): void;
   fm_set_tap(e: number, track: number, on: number): void;
   fm_meter(e: number, out: number): void;
   fm_track_eq_set(e: number, track: number, band: number, kind: number, freq: number, gain: number, width: number, slope: number, on: number): void;
@@ -81,6 +81,7 @@ export class WasmEngine implements FmEngine {
   private readonly snd: number;
   private readonly snd2: number;
   private readonly tap: number;
+  private readonly key: number;
   private readonly met: number;
   constructor(private readonly x: Exports, sampleRate: number) {
     this.h = x.fm_new(sampleRate);
@@ -89,6 +90,7 @@ export class WasmEngine implements FmEngine {
     this.snd = x.fm_alloc(CHUNK * 2);
     this.snd2 = x.fm_alloc(CHUNK * 2);
     this.tap = x.fm_alloc(CHUNK * TRACKS);
+    this.key = x.fm_alloc(CHUNK * TRACKS);
     this.met = x.fm_alloc(4);
   }
   setParam(t: number, i: number, v: number) { this.x.fm_set_param(this.h, t >>> 0, i >>> 0, v); }
@@ -104,11 +106,12 @@ export class WasmEngine implements FmEngine {
   click(accent: boolean) { this.x.fm_click(this.h, accent ? 1 : 0); }
   setTrackBand(t: number, i: number, k: number, f: number, g: number, q: number, sl: number, on: boolean) { this.x.fm_track_eq_set(this.h, t >>> 0, i >>> 0, k >>> 0, f, g, q, sl, on ? 1 : 0); }
   setTap(t: number, on: Tap) { this.x.fm_set_tap(this.h, t >>> 0, tapCode(on)); }
-  render(out: Float32Array, frames: number, send?: Float32Array, taps?: Float32Array, send2?: Float32Array) {
-    const n = Math.min(frames, out.length >> 1, send ? send.length >> 1 : Infinity, taps ? (taps.length / TRACKS) | 0 : Infinity, send2 ? send2.length >> 1 : Infinity);
+  render(out: Float32Array, frames: number, send?: Float32Array, taps?: Float32Array, send2?: Float32Array, keys?: Float32Array) {
+    const n = Math.min(frames, out.length >> 1, send ? send.length >> 1 : Infinity, taps ? (taps.length / TRACKS) | 0 : Infinity, send2 ? send2.length >> 1 : Infinity, keys ? (keys.length / TRACKS) | 0 : Infinity);
     for (let at = 0; at < n; at += CHUNK) {
       const k = Math.min(CHUNK, n - at);
-      this.x.fm_render(this.h, this.buf, send ? this.snd : 0, taps ? this.tap : 0, send2 ? this.snd2 : 0, k);
+      if (keys) new Float32Array(this.x.memory.buffer, this.key, k * TRACKS).set(keys.subarray(at * TRACKS, (at + k) * TRACKS));
+      this.x.fm_render(this.h, this.buf, send ? this.snd : 0, taps ? this.tap : 0, send2 ? this.snd2 : 0, keys ? this.key : 0, k);
       // a fresh view each time: memory.grow detaches old ones
       out.set(new Float32Array(this.x.memory.buffer, this.buf, k * 2), at * 2);
       if (send) send.set(new Float32Array(this.x.memory.buffer, this.snd, k * 2), at * 2);
@@ -120,7 +123,7 @@ export class WasmEngine implements FmEngine {
     this.x.fm_meter(this.h, this.met);
     out.set(new Float32Array(this.x.memory.buffer, this.met, 4));
   }
-  free() { this.x.fm_dealloc(this.buf, CHUNK * 2); this.x.fm_dealloc(this.snd, CHUNK * 2); this.x.fm_dealloc(this.tap, CHUNK * TRACKS); this.x.fm_dealloc(this.met, 4); this.x.fm_free(this.h); }
+  free() { this.x.fm_dealloc(this.buf, CHUNK * 2); this.x.fm_dealloc(this.snd, CHUNK * 2); this.x.fm_dealloc(this.tap, CHUNK * TRACKS); this.x.fm_dealloc(this.key, CHUNK * TRACKS); this.x.fm_dealloc(this.met, 4); this.x.fm_free(this.h); }
 }
 
 /** Shape, the master EQ, in Rust: the same instance as the engine, so one wasm file holds both. */
@@ -177,6 +180,13 @@ export class WasmRemote implements RemoteLine {
       out.set(new Float32Array(this.x.memory.buffer, this.buf, k), at);
     }
   }
-  get late() { return this.x.fm_remote_late(this.h); }
+  /** Late frames `peek` ran into: `mix` counts them again when it plays them. */
+  private peeked = 0;
+  peek(out: Float32Array, frames: number, beat0: number, bpf: number) {
+    const was = this.x.fm_remote_late(this.h);
+    this.mix(out, frames, beat0, bpf, 1);
+    this.peeked += this.x.fm_remote_late(this.h) - was;
+  }
+  get late() { return this.x.fm_remote_late(this.h) - this.peeked; }
   free() { this.x.fm_dealloc(this.buf, PUSH); this.x.fm_remote_free(this.h); }
 }

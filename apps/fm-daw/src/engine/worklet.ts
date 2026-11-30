@@ -419,6 +419,21 @@ class FmProcessor extends AudioWorkletProcessor {
     if (this.ducks.set((t, i) => this.params[t * NPARAMS + i])) for (let t = 0; t < TRACKS; t++) this.engine.setTap(t, this.tapOf(t));
   }
 
+  /**
+   * What the engine doesn't play of track `t` this block, added into `mono` for the sidechain (src/engine/duck.ts): its
+   * take, its plugin (hosted: what's queued; in the page: its return) and the players on it. Heard before it's mixed.
+   */
+  private outside(t: number, mono: Float32Array, frames: number, pos: number, beat0: number, bpf: number, back: Float32Array[] | undefined) {
+    if (this.muted[t]) return;
+    if (this.seq.playing) this.deck.one(t, mono, frames, pos, this.seq.bpm, this.seq.loopBeats, 1);
+    if (this.plugins.has(t)) {
+      this.plugins.peek(t, mono, frames, this.params[t * NPARAMS + P.GAIN]);
+      const l = back?.[2 * t], r = back?.[2 * t + 1] ?? l;
+      if (l && r && !this.amps.has(t)) for (let f = 0; f < frames; f++) mono[f] += (l[f] + r[f]) / 2;
+    }
+    for (const r of this.remotes.values()) if (r.track === t) r.line.peek(mono, frames, beat0, bpf);
+  }
+
   /** Which channel's sound goes to the third output (src/ui/audio.ts `heard`). */
   private listen(at: ShapeAt | null) {
     const was = this.listenTrack;
@@ -528,8 +543,9 @@ class FmProcessor extends AudioWorkletProcessor {
       // with no amp or web effect on any track, and no track's Shape open, no taps: every track stays in the engine's sum
       this.syncDucks();
       const taps = this.amps.any || this.inserts.size || this.listenTrack >= 0 || this.ducks.any ? this.taps : undefined;
-      this.seq.process(this.buf, frames, this.send, taps, this.rig ? this.send2 : undefined);
-      if (taps && this.ducks.any) this.ducks.run(taps, frames);
+      const keys = this.ducks.hear(frames, (t, mono) => this.outside(t, mono, frames, pos, abs0, bpf, inputs[4]));
+      this.seq.process(this.buf, frames, this.send, taps, this.rig ? this.send2 : undefined, keys);
+      if (taps && this.ducks.any) this.ducks.run(taps, frames, keys);
       const hear = this.monitor && this.armed >= 0 && this.amps.has(this.armed) ? { track: this.armed, input: this.downmix(inputs[0], frames) } : undefined;
       this.blockBeat = abs0; this.blockBpf = bpf;
       this.amps.mix(this.deck, this.buf, frames, pos, this.seq.bpm, this.seq.loopBeats, (t) => !this.muted[t], this.master, playing, hear, taps, this.remotes.size ? this.remoteIn : undefined, this.duck);
