@@ -36,11 +36,22 @@ export type WingOrder =
   | { k: "patrol"; x: number; z: number }
   /** Zone defense: put out a field of coverage from an anchor `out` from the flagship on bearing `a` (it rides with
    *  the flagship), a lobe stretched along the threat `axis`. `on` is the enemy wing the field has picked up (0:
-   *  none). See `coverage`. */
-  | { k: "zone"; a: number; out: number; axis: number; on: number }
-  /** Man defense: shadow one enemy wing wherever it goes. Lost from sight (or gone), it holds a zone where it is. */
-  | { k: "man"; target: number }
+   *  none). See `coverage`. A band of a shape (see `shape.ts`) also has the `press` triggers that send it chasing,
+   *  not before `rest`, and the danger man marks their bombers from it. */
+  | ZoneOrder
+  /** Man defense: shadow one enemy wing wherever it goes. Lost from sight (or gone), it holds a zone where it is.
+   *  A press (or the danger man) has its band to go `back` to, at `until` at the latest. */
+  | { k: "man"; target: number; back?: ZoneOrder; until?: number }
   | { k: "return" };
+
+/** What sends a zonal wing out of its band to chase for `PRESS.len` s: an enemy bomber in its band, an enemy wing
+ *  in its band with no friend near it, a wing just off their carrier's deck. */
+export const TRIGGERS = ["bomber", "alone", "launch"] as const;
+export type Trigger = (typeof TRIGGERS)[number];
+export type ZoneOrder = { k: "zone"; a: number; out: number; axis: number; on: number; press?: Trigger[]; rest?: number; danger?: boolean };
+/** A press lasts `len` s, then `rest` s in the band before the next. Alone is no friend within `alone`; a launch is
+ *  pressed for `fresh` s after it, by a wing within `reach` of it. */
+export const PRESS = { len: 6, rest: 4, alone: 400, fresh: 4, reach: 3000 };
 
 export interface Ship {
   id: number; side: Side; kind: ShipKind; name: string;
@@ -377,6 +388,27 @@ function zonePick(w: World, g: Wing, o: Extract<WingOrder, { k: "zone" }>, dt: n
   const found = w.wings.filter(inField).map((f) => ({ f, v: coverage(w, g.side, f.x, f.z) * (f.role === preyOf(g) ? 1.4 : 1) })).sort((a, b) => b.v - a.v);
   const got = found.find((c) => rand(w) < ZONE.rate * c.v * c.v * dt);
   if (got) o.on = got.f.id;
+}
+
+/** A band's wing leaves it: the danger man for any bomber it sees (for as long as it sees it), any other for
+ *  `PRESS.len` s when one of its triggers fires. One chaser a foe. */
+function pressPick(w: World, g: Wing, o: ZoneOrder) {
+  if (!o.danger && (!o.press?.length || w.t < (o.rest ?? 0))) return;
+  const chased = new Set(w.wings.flatMap((m) => (m.side === g.side && m.order.k === "man" ? [m.order.target] : [])));
+  const foes = w.wings.filter((f) => f.side !== g.side && f.state === "out" && alive(f).length > 0 && sees(w, g.side, f.id) && !chased.has(f.id));
+  const inBand = (f: Wing) => lobe(w, g, o, f.x, f.z) >= ZONE.floor;
+  const near = (f: Wing) => dist(g.x, g.z, f.x, f.z);
+  const byNear = (fs: Wing[]) => fs.sort((a, b) => near(a) - near(b))[0];
+  if (o.danger) {
+    const b = byNear(foes.filter((f) => f.role === "bomber"));
+    if (b) g.order = { k: "man", target: b.id, back: { ...o, on: 0 }, until: 1e9 };
+    return;
+  }
+  const has = (t: Trigger) => o.press!.includes(t);
+  const f = (has("bomber") ? byNear(foes.filter((f) => f.role === "bomber" && inBand(f))) : undefined)
+    ?? (has("alone") ? byNear(foes.filter((f) => inBand(f) && !w.wings.some((m) => m !== f && m.side === f.side && m.state === "out" && dist(m.x, m.z, f.x, f.z) < PRESS.alone))) : undefined)
+    ?? (has("launch") ? byNear(foes.filter((f) => w.t - f.launchAt < PRESS.fresh && ship(w, f.home)?.kind === "carrier" && near(f) < PRESS.reach)) : undefined);
+  if (f) g.order = { k: "man", target: f.id, back: { ...o, on: 0 }, until: w.t + PRESS.len };
 }
 
 // ---------------------------------------------------------------- damage
@@ -762,13 +794,17 @@ function stepWing(w: World, g: Wing, dt: number) {
     return;
   }
   const st = CRAFT[g.role];
+  // A press over (or its man lost) goes back to its band, to rest there before the next.
+  if (g.state === "out" && g.order.k === "man" && g.order.back && (w.t >= (g.order.until ?? 1e9) || !(pos(w, g.order.target, "wing") && sees(w, g.side, g.order.target)))) {
+    g.order = { ...g.order.back, rest: g.order.back.danger ? 0 : w.t + PRESS.rest };
+  }
   // A shadow that loses its man (out of sight, home or dead) holds the space it is in.
   if (g.state === "out" && g.order.k === "man" && !(pos(w, g.order.target, "wing") && sees(w, g.side, g.order.target))) {
     const s = ship(w, g.home) ?? flagshipOf(w, g.side) ?? g;
     const a = Math.atan2(g.z - s.z, g.x - s.x);
     g.order = { k: "zone", a, out: dist(s.x, s.z, g.x, g.z), axis: a, on: 0 };
   }
-  if (g.state === "out" && g.order.k === "zone") zonePick(w, g, g.order, dt);
+  if (g.state === "out" && g.order.k === "zone") { pressPick(w, g, g.order); if (g.order.k === "zone") zonePick(w, g, g.order, dt); }
   // Out of torpedoes: bombers go home to rearm.
   if (g.role === "bomber" && g.state === "out" && live.every((c) => c.torps === 0) && ship(w, g.home)) {
     g.state = "returning";
