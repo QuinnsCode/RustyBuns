@@ -62,7 +62,8 @@ async function card(path: string) {
   return tags;
 }
 
-const click = (tab: Tab, label: string) => tab.eval(`document.querySelector('button[aria-label="${label}"]').click()`);
+// A made world's console has only Edit it and the galaxy: Export GIF is a Cmd+K command, pressed here as a person would.
+const exportGif = (tab: Tab) => tab.eval(`void __commands.run("page_export_gif", {})`);
 
 test("an agent's world gets a picture, its link previews it, and Export GIF hands over a moving one", async () => {
   const room = "picturesroom01";
@@ -104,7 +105,7 @@ test("an agent's world gets a picture, its link previews it, and Export GIF hand
 
   await write(room, world("#106030"));
   await until("the new world's picture", async () => Buffer.compare(await jpegOf(room), kept) !== 0);
-  await click(tab, "Export GIF");
+  await exportGif(tab);
   const file = join(downloads, `${room}.gif`);
   await until("the GIF", async () => existsSync(file));
   const gif = readFileSync(file);
@@ -125,7 +126,7 @@ test("an agent's world gets a picture, its link previews it, and Export GIF hand
 
   await write(room, "<!doctype html><body><h1>words only</h1>");
   await Bun.sleep(500);
-  await click(tab, "Export GIF");
+  await exportGif(tab);
   await waitFor(tab, "the one line about no canvas", `document.querySelector(".dock").textContent.includes("No canvas in this world")`);
   await tab.close();
 });

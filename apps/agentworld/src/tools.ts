@@ -161,3 +161,7 @@ export type FromPage = Of<typeof FromPage>;
 
 /** A room's id: what the page's address and the relay's routes carry. Lowercase letters and digits, hard to guess. */
 export const ROOM = /^[a-z0-9]{10,32}$/;
+/** A new room's id. */
+export const newRoom = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
+/** The sessionStorage key for this tab's room (main.ts). */
+export const TAB = "agentworld:tab";

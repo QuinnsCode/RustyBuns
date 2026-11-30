@@ -8,7 +8,7 @@ import { starter } from "../src/page.ts";
 import { MarkMade, PageMessage, ProfilePageNoDeps, ReportPage } from "../src/ProfilePage.ts";
 import { READY } from "../src/worlds.ts";
 
-const props = { room: "testroom0001", origin: "http://localhost", initial: starter, full: false, landing: false, who: "Ada", made: false, back: false };
+const props = { room: "testroom0001", origin: "http://localhost", initial: starter, full: false, landing: false, who: "Ada", made: false, back: false, mine: false };
 
 const call = (n: number, request: Parameters<typeof PageMessage.ReceivedAgentCall>[0]["call"]["request"]) => PageMessage.ReceivedAgentCall({ call: { call: n, tool: "agent", request } });
 const write = call(1, { _tag: "WriteFile", path: "world.js", text: "// the agent's dunes" });
