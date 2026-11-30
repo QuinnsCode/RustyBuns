@@ -129,7 +129,7 @@ test("connecting is two steps, each with its own Copy; the room never shows unti
       .expect(HtmlLocator.role("button", { name: "Copied: Copy the start command" })).toExist()
       .expect(Locator.text("Type /exit, then run claude --continue", { exact: false })).toExist()
       .expect(Locator.text(`Seeing "already exists"? Past you already did this. Skip to Step 2.`)).toExist()
-      .expect(Locator.text("Refreshed the page? Your agent is still connected: just keep chatting.")).toExist()
+      .expect(Locator.text("Refreshed the page? If your agent is still running, just keep chatting.")).toExist()
       .click(HtmlLocator.role("button", { name: "Show the secret link" }))
       .expect(Locator.text(claude.text)).toExist()
       .click(HtmlLocator.role("button", { name: "Hide the secret link" }))
@@ -154,7 +154,7 @@ test("one stage at a time: connect your agent, connected the moment its MCP conn
     const s = yield* HtmlScene.make(ProfilePageNoDeps, { ...props, who: "Ada" });
     s.expect(stage("Connect your agent")).toExist()
       // The agent started with the MCP line: connected, by name, before it has called anything.
-      .subscription("heard", PageMessage.Heard({ agent: "Claude Code", ago: 0, now: 1000 }))
+      .subscription("heard", PageMessage.Heard({ agent: "Claude Code", ago: 0, now: 1000, live: false }))
       .expect(stage("Connect your agent")).toBeAbsent()
       .expect(stage("Connected")).toExist()
       .expect(HtmlLocator.role("img", { name: "Claude Code is connected to AgentWorld" })).toExist()
@@ -287,7 +287,7 @@ test("the thread: a copied ask and a note are your lines, the agent's status is 
   run(Effect.gen(function* () {
     const s = yield* Story.make(ProfilePageNoDeps, props);
     const lines = () => s.model.log.map((l) => [l.kind, l.tool]).reverse();
-    s.send(PageMessage.Heard({ agent: "Claude Code", ago: 0, now: 1000 }));
+    s.send(PageMessage.Heard({ agent: "Claude Code", ago: 0, now: 1000, live: false }));
     s.send(PageMessage.ClickedCopy({ what: "idea", text: ASKS[0]! }));
     s.resolve(CopyText, PageMessage.CompletedCopy({ what: "idea" }));
     s.send(PageMessage.ReceivedAgentCall({ call: { call: 1, tool: "page_status", request: { _tag: "Status", text: "Asking about the ground" } } }));
@@ -306,6 +306,28 @@ test("the thread: a copied ask and a note are your lines, the agent's status is 
     expect(seen.size).toBe(ASKS.length);
   })));
 
+test("the pill and the card never say connected from silence: a held stream does, then it ages, and a bye ends it", () =>
+  run(Effect.gen(function* () {
+    const s = yield* HtmlScene.make(ProfilePageNoDeps, props);
+    const heard = (live: boolean) => PageMessage.Heard({ agent: "Claude Code", ago: 0, now: 0, live });
+    const shows = (pill: string, card: string) => s
+      .expect(HtmlLocator.role("button", { name: pill })).toExist()
+      .expect(HtmlLocator.role("img", { name: card })).toExist();
+    const min = (n: number) => PageMessage.Ticked({ now: n * 60_000 });
+    const connected = "Claude Code is connected to AgentWorld", gone = "Claude Code is not connected to AgentWorld";
+    s.subscription("heard", heard(true)).expectMount(DragConsole({ room: props.room })).subscription("clock", min(60));
+    shows("MCP: active", connected);
+    s.subscription("heard", PageMessage.Left({ now: 61 * 60_000 }));
+    shows("MCP: not connected", gone);
+    // No stream: only the time since it was heard.
+    s.subscription("heard", heard(false)).subscription("clock", min(1));
+    shows("MCP: active", connected);
+    s.subscription("clock", min(5));
+    shows("MCP: last seen 5 min ago", "Claude Code was last seen 5 min ago");
+    s.subscription("clock", min(16));
+    shows("MCP: not connected", gone);
+  })));
+
 test("the console you dragged stays on screen when the window shrinks", () => {
   expect(clampSpot({ x: 900, y: 500 }, 400, 600, 800, 700)).toEqual({ x: 392, y: 92 });
   expect(clampSpot({ x: -50, y: -9 }, 400, 600, 800, 700)).toEqual({ x: 8, y: 8 });
@@ -315,7 +337,7 @@ test("suggestions are one place: no ask bubble once connected, and a ready-made 
   run(Effect.gen(function* () {
     const level = READY[0]!;
     const s = yield* HtmlScene.make(ProfilePageNoDeps, { ...props, initial: { ...starter, files: level.files } });
-    s.subscription("heard", PageMessage.Heard({ agent: "Claude Code", ago: 0, now: 1000 }))
+    s.subscription("heard", PageMessage.Heard({ agent: "Claude Code", ago: 0, now: 1000, live: false }))
       .expectMount(DragConsole({ room: props.room }))
       .expect(Locator.text("Say this in its chat:")).toBeAbsent()
       .expect(Locator.text(level.ask)).toExist()

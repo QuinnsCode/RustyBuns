@@ -49,6 +49,12 @@ export class Home {
     return heard;
   }
 
+  /** The agent's stream closed: keep who it was, drop when, so a page that opens later doesn't say it is here. */
+  async gone() {
+    const heard = await this.heard();
+    if (heard) await this.kv.put({ [HEARD]: { ...heard, at: 0 } satisfies Heard });
+  }
+
   /** A world built here that no page has taken yet. */
   async waiting(): Promise<Page | null> {
     return (await this.kv.get([FRESH])).get(FRESH) === true ? this.saved.read() : null;
