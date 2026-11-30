@@ -1,7 +1,9 @@
 // The jam room's show desk (#6474): the room's lights as DMX fixtures, a few faders and scenes, and the four doors
 // into one control map (../control/map.ts): MIDI, OSC (through the local bridge, scripts/show-bridge.ts), the desk's
 // own buttons with Cmd+K and WebMCP, and OBS, which the same controls switch. DMX goes out through the bridge
-// (Art-Net, sACN) or a USB dongle (Web Serial). The lights are this browser's: others in the room don't see the desk.
+// (Art-Net, sACN) or a USB dongle (Web Serial). The lamps go to the room too, on its light desk's setting
+// (stage-lights.ts) behind the Lights grant, so everyone sees what the desk sets; the room's Full, Dim and Dark are
+// controls here as well, and dim only the lamps the desk leaves alone (fixtures.ts).
 // Opened with ?view=stream (an OBS browser source), it only mirrors the lights another desk sends through the bridge.
 import "./show.css";
 import { hex } from "@rustybuns/util/bytes";
@@ -19,7 +21,10 @@ import { connectObs, OBS_URL, type Obs } from "../control/obs.ts";
 import { readWire, type Wire } from "../control/wire.ts";
 import { MASTER_MIN } from "../project.ts";
 import { LESSONS } from "./lessons.ts";
+import { BEAM_WORDS, LIGHT_LEVELS, type StageLights } from "./stage-lights.ts";
 
+/** The room hears a moving fader at most this often. */
+const SHARE_MS = 100;
 const BRIDGE_URL = `ws://127.0.0.1:${PORTS.showBridge}`;
 
 /** Web Serial, as far as a DMX dongle needs it. */
@@ -34,6 +39,8 @@ export interface ShowDeps {
   master: { value(): number; set(db: number): string | null };
   /** Start a setup lesson, or leave it (null): why not, or null. */
   lesson(id: string | null): string | null;
+  /** The room's light desk: its level, and a change to it (the desk's lamps among them), why not or null. */
+  lights: { level(): StageLights["level"]; set(change: Partial<StageLights>): string | null; truss: boolean };
   say(text: string): void;
   onOpen(): void;
 }
@@ -64,12 +71,40 @@ export function mountShow(o: ShowDeps) {
     });
   }
   const channels = () => universe.slice(0, lamps().length * FOOTPRINT);
-  function out() {
+  /** To the lamps here and whatever this browser has plugged in. */
+  function send() {
     apply();
     if (!lamps().length) return;
     const data = channels();
     bridge?.send({ t: "dmx", data: [...data] });
     void serial?.write(enttecFrame(data)).catch(() => { serial = null; o.say("The DMX dongle stopped answering"); paint(); });
+  }
+  /** The universe as the room last had it, to go back to when a change of ours isn't let through. */
+  const room = new Uint8Array(UNIVERSE);
+  // a fader moves many times a second: the room hears at most one change each SHARE_MS, and the last one always
+  let pending: ReturnType<typeof setTimeout> | null = null, dirty = false;
+  function share(): string | null {
+    if (pending) { dirty = true; return null; }
+    const data = channels(), why = o.lights.set({ lamps: data.some(Boolean) ? [...data] : undefined });
+    if (why) { universe.set(room); send(); return why; }
+    room.set(universe);
+    pending = setTimeout(() => { pending = null; if (dirty) { dirty = false; const w = share(); if (w) { o.say(w); paint(); } } }, SHARE_MS);
+    return null;
+  }
+  /** A change of ours: out here, and to the room. */
+  function out(): string | null {
+    send();
+    return share();
+  }
+  /** The room's lamps, as someone's desk (or ours) set them: none means every lamp is the room's own again. */
+  function follow(data: readonly number[] | undefined) {
+    // a change of ours still on its way wins over an older copy
+    if (dirty) return;
+    const next = new Uint8Array(UNIVERSE);
+    next.set(data ?? []);
+    room.set(next);
+    if (next.some((v, i) => v !== universe[i])) { universe.set(next); send(); paint(); }
+    else apply();
   }
   /** The first touch of a fixture starts it at full, in its own colour, pointed straight ahead. */
   function take(i: number) {
@@ -77,7 +112,7 @@ export function mountShow(o: ShowDeps) {
   }
   function setChannel(which: number[], ch: Channel, v: number) {
     for (const i of which) { take(i); universe[slot(i, ch)] = Math.round(v * 255); }
-    out();
+    return out();
   }
   function scene(name: Scene) {
     lamps().forEach((f, i) => {
@@ -87,14 +122,14 @@ export function mountShow(o: ShowDeps) {
       const colour = SCENES[name] ?? (name === "full" ? f.home : null);
       if (colour) universe.set(colour, slot(i, "red"));
     });
-    out();
+    return out();
   }
 
   // ---- what can be driven
 
   const level = (id: string, label: string, drive: (v: number) => string | null, value: () => number): Control => ({ id, label, kind: "level", drive, value });
   const press = (id: string, label: string, drive: () => string | null): Control => ({ id, label, kind: "press", drive: () => drive() });
-  const lightControls = (prefix: string, label: string, which: number[]) => CHANNELS.map((ch) => level(`${prefix}.${ch}`, `${label}: ${ch}`, (v) => { setChannel(which, ch, v); return null; },
+  const lightControls = (prefix: string, label: string, which: number[]) => CHANNELS.map((ch) => level(`${prefix}.${ch}`, `${label}: ${ch}`, (v) => setChannel(which, ch, v),
       () => (litAt(universe, which[0]!) ? universe[slot(which[0]!, ch)]! / 255 : ch === "dimmer" ? 1 : ch === "pan" || ch === "tilt" ? 0.5 : lamps()[which[0]!]!.home[COLOURS.indexOf(ch)]! / 255)));
   const obsDo = (type: string, data?: Record<string, string>) => () => (obs ? (obs.send(type, data), null) : "OBS isn't connected: the show desk connects it");
 
@@ -104,7 +139,14 @@ export function mountShow(o: ShowDeps) {
       ...(l.length ? [
         ...lightControls("lights", "All lights", all),
         ...l.flatMap((f, i) => lightControls(`light.${i + 1}`, f.name, [i])),
-        ...(Object.keys(SCENES) as Scene[]).map((s) => press(`scene.${s}`, `Lights: ${cap(s)}`, () => { scene(s); return null; })),
+        ...(Object.keys(SCENES) as Scene[]).map((s) => press(`scene.${s}`, `Lights: ${cap(s)}`, () => scene(s))),
+      ] : []),
+      // the room's own light desk, the same setting its buttons change: dims what the desk above leaves alone
+      ...LIGHT_LEVELS.map((v) => press(`room.lights.${v}`, `Room lights: ${cap(v)}`, () => o.lights.set({ level: v }))),
+      ...(o.lights.truss ? [
+        ...["Mixed", ...BEAM_WORDS].map((name, i) => press(`room.heads.${name.toLowerCase()}`, `Moving heads: ${name}`, () => o.lights.set({ beam: i - 1 }))),
+        press("room.lasers.on", "Lasers: on", () => o.lights.set({ lasers: true })),
+        press("room.lasers.off", "Lasers: off", () => o.lights.set({ lasers: false })),
       ] : []),
       level("room.level", "Room level", (v) => o.master.set(Math.round(MASTER_MIN * (1 - v))), () => 1 - o.master.value() / MASTER_MIN),
       ...LESSONS.map((x) => press(`lesson.${x.id}`, `Lesson: ${x.title}`, () => o.lesson(x.id))),
@@ -172,7 +214,7 @@ export function mountShow(o: ShowDeps) {
           if (m.t === "osc") { if (!o.stream) door(oscSignal(m)); }
           else if (o.stream) { universe.fill(0); universe.set(m.data); apply(); }
         },
-        onOpen() { bridgeUp = true; done(true); if (!o.stream && shown.some(Boolean)) out(); paint(); },
+        onOpen() { bridgeUp = true; done(true); if (!o.stream && shown.some(Boolean)) send(); paint(); },
         onClose({ seen, tries }) {
           bridgeUp = false;
           done(false);
@@ -192,7 +234,7 @@ export function mountShow(o: ShowDeps) {
       await port.open({ baudRate: 57600 });
       serial = port.writable?.getWriter() ?? null;
     } catch { return "The dongle didn't open"; }
-    out();
+    send();
     paint();
     return serial ? "DMX dongle connected" : "The dongle didn't open";
   }
@@ -238,7 +280,7 @@ export function mountShow(o: ShowDeps) {
     return input;
   }
 
-  const lightRows = el("div"), pick = el("select"), pairs = el("ul"), obsLive = el("div");
+  const lightRows = el("div"), roomLights = el("div", { className: "sd-row" }), pick = el("select"), pairs = el("ul"), obsLive = el("div");
   const learnButton = button("Learn", () => { map.arm(map.armed() ? null : pick.value); paint(); });
   const bridgeUrl = el("input", { type: "text", value: BRIDGE_URL, spellcheck: false });
   bridgeUrl.setAttribute("aria-label", "Bridge address");
@@ -251,7 +293,7 @@ export function mountShow(o: ShowDeps) {
   const box = el("section", { id: "show-desk", hidden: true },
     el("header", {}, el("h2", {}, "Show desk"), close),
     lightRows,
-    el("h3", {}, "Room"), row(el("span", {}, "Level"), fader("room.level", "Room level")),
+    el("h3", {}, "Room"), row(el("span", {}, "Level"), fader("room.level", "Room level")), roomLights,
     el("h3", {}, "From outside"),
     row(button("MIDI", () => void connectMidi().then(note)), button("USB DMX", () => void connectSerial().then(note))),
     row(bridgeUrl, button("Bridge", () => void connectBridge(bridgeUrl.value).then((ok) => note(ok ? "Bridge connected: OSC, Art-Net and sACN go through it" : "No bridge there: bun scripts/show-bridge.ts in apps/fm-daw")))),
@@ -294,6 +336,7 @@ export function mountShow(o: ShowDeps) {
     const at = (id: string) => all.find((c) => c.id === id)?.value?.() ?? 0;
     for (const f of faders) if (document.activeElement !== f.input) f.input.value = String(at(f.id));
     for (const s of swatches) s.input.value = `#${hex(Uint8Array.from(COLOURS, (c) => Math.round(at(`${s.prefix}.${c}`) * 255)))}`;
+    roomLights.replaceChildren(el("span", {}, "Lights"), ...LIGHT_LEVELS.map((v) => { const b = button(cap(v), () => drive(`room.lights.${v}`)); b.setAttribute("aria-pressed", String(o.lights.level() === v)); return b; }));
     learnButton.textContent = map.armed() ? "Move a control…" : "Learn";
     learnButton.setAttribute("aria-pressed", String(!!map.armed()));
     pairs.replaceChildren(...Object.entries(learned.all()).flatMap(([source, keys]) => Object.entries(keys).map(([key, id]) => {
@@ -349,7 +392,7 @@ export function mountShow(o: ShowDeps) {
   }
 
   return {
-    commands, open, drive, midi, connectBridge, obsConnect,
+    commands, open, drive, midi, connectBridge, obsConnect, follow,
     learn: (id: string | null) => { const armed = map.arm(id); paint(); return armed; },
     /** The fixtures as they burn, the channels as sent, the pairings and what's connected. */
     state: () => ({ fixtures: lamps().map((f) => ({ name: f.name, ...f.seen() })), dmx: [...channels()], learned: structuredClone(learned.all()), armed: map.armed(), bridge: bridgeUp, obs: obs ? { scenes: obs.scenes(), current: obs.current() } : null }),
