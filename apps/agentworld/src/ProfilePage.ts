@@ -407,14 +407,14 @@ const filesView = Def.fragment((h, s: { files: { path: string; bytes: number }[]
   );
 });
 
-/** The thread, newest at the bottom (the list is reversed by style.css): your lines, then its replies. */
+/** The thread, newest at the bottom (the list is reversed by style.css): your lines, then its replies. An ask you only
+ *  copied isn't one of your lines: it is on the clipboard, not sent, and says so. */
 const threadView = Def.fragment((h, s: { log: readonly Logged[]; who: string }) => h.ol.class("feed").attrs({ "aria-label": "Your thread with your agent", "aria-live": "polite" }).children(
   ...s.log.map((l) => {
-    const mine = l.kind === "you" || l.kind === "copied";
     return h.li.key(String(l.n)).class(`t-${l.kind}`, l.error !== null && "bad").children(
-      l.kind !== "sub" && h.b.class("by").children(mine ? "you >" : `${s.who} >`),
+      l.kind !== "sub" && l.kind !== "copied" && h.b.class("by").children(l.kind === "you" ? "you >" : `${s.who} >`),
+      l.kind === "copied" && h.small(`copied · paste it into ${s.who === "Claude Code" ? "Claude" : "your agent"}`),
       h.span.class("what").children(l.tool),
-      l.kind === "copied" && h.small("copied: paste it in its chat"),
       ...l.wrote.slice(0, 6).map((w: Wrote) => h.span.key(w.path).class("wrote", w.how).children(`${w.how === "gone" ? "-" : w.how === "new" ? "+" : "~"} ${w.path}${w.how === "gone" ? "" : ` ${sizeWords(w.bytes)}`}`)),
       l.error !== null && l.error !== l.tool && h.span.class("why").children(l.error),
     );

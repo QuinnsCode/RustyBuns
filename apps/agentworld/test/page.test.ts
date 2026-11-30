@@ -281,7 +281,7 @@ test("back from signing in, the focus is sent on at each step: as you arrive, pa
     expect(other.pending).toHaveLength(0);
   })));
 
-test("the thread: a copied ask and a note are your lines, the agent's status is its reply; ideas turn over and shuffle", () =>
+test("the thread: a copied ask and a note each get a line, the agent's status is its reply; ideas turn over and shuffle", () =>
   run(Effect.gen(function* () {
     const s = yield* Story.make(ProfilePageNoDeps, props);
     const lines = () => s.model.log.map((l) => [l.kind, l.tool]).reverse();
@@ -340,6 +340,19 @@ test("the console you dragged stays on screen when the window shrinks", () => {
   expect(clampSpot({ x: 900, y: 500 }, 400, 600, 800, 700)).toEqual({ x: 392, y: 92 });
   expect(clampSpot({ x: -50, y: -9 }, 400, 600, 800, 700)).toEqual({ x: 8, y: 8 });
 });
+
+test("an idea you copied is shown as not sent yet, never as one of your \"you >\" lines", () =>
+  run(Effect.gen(function* () {
+    const s = yield* HtmlScene.make(ProfilePageNoDeps, props);
+    const inThread = (says: string) => Locator.inside(Locator.attr("aria-label", "Your thread with your agent"), Locator.text(says));
+    s.subscription("heard", PageMessage.Heard({ agent: "Claude Code", ago: 0, now: 1000, live: false }))
+      .expectMount(DragConsole({ room: props.room }))
+      .click(HtmlLocator.role("button", { name: "Copy the idea" }))
+      .resolve(CopyText, PageMessage.CompletedCopy({ what: "idea" }))
+      .expect(inThread("copied · paste it into Claude")).toExist()
+      .expect(inThread(ASKS[0]!)).toExist()
+      .expect(inThread("you >")).toBeAbsent();
+  })));
 
 test("suggestions are one place: no ask bubble once connected, and a ready-made world's own ask comes first", () =>
   run(Effect.gen(function* () {

@@ -369,9 +369,12 @@ world-frame { display: contents; }
 .feed li { overflow-wrap: anywhere; white-space: pre-wrap; animation: line-in .25s ease-out 1; }
 .feed li > * + * { margin-left: 8px; }
 .feed .by { color: var(--t-call); font-weight: 600; }
-.feed .t-you .by, .feed .t-copied .by, .prompt-mark { color: var(--t-cmd); font-weight: 600; }
+.feed .t-you .by, .prompt-mark { color: var(--t-cmd); font-weight: 600; }
 .feed small { color: var(--t-dim); }
 .feed .t-sub { color: var(--t-dim); }
+.feed .t-copied { color: var(--t-dim); }
+.feed .t-copied small { display: block; font-style: italic; }
+.feed .t-copied .what { margin-left: 0; }
 .feed .wrote { color: var(--t-ok); }
 .feed .wrote.changed { color: var(--t-call); }
 .feed .wrote.gone, .feed .bad, .feed .why { color: var(--t-bad); }

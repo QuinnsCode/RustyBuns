@@ -82,8 +82,8 @@ a third takes the oldest's place.
 
 Once connected the console is a terminal window you drag by its title bar (or move with the arrow keys while the bar
 has the focus); it keeps its place for the tab, stays on screen, and on a phone stays docked. The title bar has full
-screen, the eye and Hide. It reads as **a thread with your agent**: what you copy to send it and the notes you leave are
-your `you >` lines, its status lines and calls are its replies, and the note box is the input line. Ideas are a ready-made
+screen, the eye and Hide. It reads as **a thread with your agent**: the notes you leave are your `you >` lines, an ask you
+copied shows dim as not sent yet, its status lines and calls are its replies, and the note box is the input line. Ideas are a ready-made
 world's own first, then a library of about a hundred, a new one every ten seconds or on shuffle. Building and Made show
 **the files** as a small isometric picture: a block a file, taller the bigger it is. Connected, Building and Made keep
 Undo, Reset, Save a GIF and Roam, and say in a line what Effect UI, Effect, WebMCP and Cloudflare Artifacts are doing
