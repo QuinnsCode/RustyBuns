@@ -141,9 +141,9 @@ export const RIG_CROSSOVERS: Readonly<Record<string, readonly Band[]>> = {
     { box: "synergy-horn", way: "synergy horn", dsp: ch({ hp: lr24(100) }), range: { name: "synergy horn", lowHz: 50, highHz: 18000 }, ref: "SH50 sheet: 50 Hz-18 kHz +/-3 dB, passive network inside", guess: "the 100 Hz LR24 high-pass is ours" },
   ],
   // Void's Air Motion user guide (UG10519): the LF section 140 to 600 Hz, the 8" and 1.5" above that through its own
-  // 1.7 kHz passive network. The Incubus guide leaves its crossover to the amps' presets.
+  // 1.7 kHz passive network. The Incubus guide (UG10570-3.0) gives it 25 Hz up and leaves its crossover to Void's preset.
   sculpted: [
-    { box: "triple-21-sub", way: "triple 21", dsp: ch({ hp: bw24(25), lp: lr24(140) }), range: { name: "triple 21 sub", lowHz: 25, highHz: 150 }, ref: "Incubus guide UG10570 2.1: the crossover point is preset in a dedicated processor", guess: "25 Hz HP and the 140 Hz LR24 low-pass meeting the Air Motion's LF are ours" },
+    { box: "triple-21-sub", way: "triple 21", dsp: ch({ hp: bw24(25), lp: lr24(140) }), range: { name: "triple 21 sub", lowHz: 25, highHz: 150 }, ref: "Incubus guide UG10570-3.0: usable from 25 Hz (-10 dB), its crossover in Void's one preset", guess: "the high-pass sits on the guide's 25 Hz; its slope and the 140 Hz LR24 low-pass meeting the Air Motion's LF are ours" },
     { box: "sculpted-3way", way: '12" LF', dsp: ch({ hp: lr24(140), lp: lr24(600) }), range: { name: '12" LF', lowHz: 135, highHz: 600 }, ref: "Air Motion guide UG10519: LF section 140 Hz and 600 Hz", guess: "slopes not given: LR24" },
     { box: "sculpted-3way", way: '8" and 1.5" (passive 1.7 kHz)', dsp: ch({ hp: lr24(600) }), range: { name: '8" and 1.5"', lowHz: 600, highHz: 20000 }, ref: "Air Motion guide UG10519: MHF from 600 Hz, 1.7 kHz passive", guess: "slope not given: LR24" },
   ],
@@ -253,7 +253,7 @@ export const BOX_CROSSOVERS: Readonly<Record<string, BoxCrossover>> = {
   "sculpted-3way": airMotion,
   "sculpted-3way-lh": airMotion,
   "arc-sub-18": oneWay("Arcline 118 sheet TD10753-2.0"),
-  "triple-21-sub": oneWay("Incubus guide UG10570"),
+  "triple-21-sub": oneWay("Incubus guide UG10570-3.0"),
   "synergy-horn": { drive: "passive", says: "passive: three ways on one amp channel through its own network (points not published)", ref: "SH50 sheet" },
   "tapped-horn-18": oneWay("TH118 sheet: high-pass it at 30 Hz, 24 dB Butterworth"),
   "tri-amp-top": { drive: "passive", says: 'tri-amped: three amp channels (12", 6.5", 1"), no network inside; split at 1.3 and 8 kHz in the drive rack', ref: "Turbosound Flashlight manual, issue 1.4" },
