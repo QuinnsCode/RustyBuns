@@ -38,6 +38,13 @@ is stronger. Between systems you choose how long to wait: your refit rises fast 
 and their rally rises without limit. Jump in before the mark. Not caught at the Core, the chase is lost. A chase isn't
 saved: leaving the page ends it.
 
+**Chase balance:** planning pays, and sharp micro can still save a bad start. `bun apps/fleet-commander/scripts/balance.ts`
+plays each system over 20 seeds and prints how often the carrier is caught there: a good plan with the plain
+commander (target 70% or more), the same commander slow on the picket (30% or less: scouts away, the jump bar 80 s
+early), and the slow start with the sharp-micro brain (`sharpMicro` in `src/sim/ai.ts`: stern drive kills once the
+flagship covers the run, zones on a flood, fighters home to patch up; 50% or more). Retune the Chase constants
+(`SPOOL`, `BULWARK_RALLY` in `phases.ts`) against it; `test/chase.test.ts` pins both ends of a slow start on fixed seeds.
+
 **Taking a capital ship down:** a Compact carrier, cruiser or bulwark has three stages under its guns. Strip the
 shields, then the jump drive, then the engines. The drive sits at the stern, so a torpedo run from astern (**E**, hammer
 and anvil) hits it with the shields still up. When there's a jump bar at the top, the ship leaves when it fills, damage
@@ -157,7 +164,7 @@ character, set and ship is a placeholder until a GLB named after its id lands in
 | `src/view/fog.ts`, `minimap.ts` | the fog of war over the table (explored, seen, the veils) and the minimap |
 | `src/sim/scenarios.ts` | the battles: the assault on a base, a picket, a strike on a half-built base, the Armada |
 | `src/chase/campaign.ts` | Chase to the Core between battles: the chain of systems, caught, crippled and escaped, what carries over, and the race (`refitAt`, `rallyAt`, `mark`). Plain data |
-| `src/chase/phases.ts` | a system's three phases as data on the sim (`PHASE`, `phaseWorld`), the patch and reinforce clocks, mines, the kite, and two commanders (`commander`, `sharp`) that the tests play it with |
+| `src/chase/phases.ts` | a system's three phases as data on the sim (`PHASE`, `phaseWorld`), the patch and reinforce clocks, mines, the kite, and two commanders (`commander`, `sharp` on `sharpMicro`) that the tests and `scripts/balance.ts` play it with |
 | `src/chase/page.ts`, `chase.css` | the campaign screen and the phase strip over a battle |
 | `src/view/scene.ts`, `models.ts` | the view: tracer streams, bolts, drive plumes, explosions, the orders overlay, holo and cinema looks |
 | `src/view/sheets.ts`, `ships.ts`, `rim-ships.ts` | the hull drawing sheets (our own: size in metres and every named piece) and each of the ten hulls built from its sheet, with a cheap far level for the Theater; `piece.ts` is the shared kit. See them on `/ships.html?ship=destroyer` (`~exploded`, `~<piece>`, `~far`; `&view=three\|top\|side\|front\|below\|stern`) |

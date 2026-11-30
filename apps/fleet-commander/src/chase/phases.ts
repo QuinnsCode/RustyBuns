@@ -3,7 +3,7 @@
 // then hull and engines, the drive last), and REINFORCE, when a wave comes up the lane. At the anchorage their carrier
 // spools its jump drive, and once hurt it runs for the redoubt to buy spool time.
 import type { Role, ShipKind } from "../names.ts";
-import { brains } from "../sim/ai.ts";
+import { brains, sharpMicro } from "../sim/ai.ts";
 import { runPlay, wingsOf, type PlayId } from "../sim/plays.ts";
 import type { Fleet } from "../sim/scenarios.ts";
 import { HULL, addShip, addWing, alive, boardable, emptyWorld, flagship, fx, hitCraft, hitShip, nextCall, say, ship, spool, step, type Brain, type Ship, type Wave, type World } from "../sim/world.ts";
@@ -19,11 +19,13 @@ export const PATCH_EVERY = 70;
 export const REINFORCE = { first: 110, every: 80 };
 export const waveAt = (n: number) => REINFORCE.first + REINFORCE.every * n;
 /** Seconds the carrier takes to spool, and the head start a warning gives it. */
-export const SPOOL = { time: 170, warned: 45 };
+export const SPOOL = { time: 180, warned: 80 };
 /** How long after her engines die (and the cornered cat has had its say) a drifting carrier counts as taken. */
 const BOARD = 25;
 /** How much tougher the carrier you chase is than a line carrier: her hull and shields (her drive is no bigger). */
 const TUNE = { hull: 2, shield: 3 };
+/** The rally at which a bulwark stands over the anchorage. */
+const BULWARK_RALLY = 3;
 const MINE = { dmg: 380, bypass: 0.45, trigger: 80, craft: 0.6 };
 
 export interface PhaseState {
@@ -107,7 +109,7 @@ export function phaseWorld(c: Chase): World {
     p.quarry = q.id;
     p.goal.push(q.id);
     if (!core) add("cruiser", 620, -320, ["escort"]);
-    if (rally >= 2) add("bulwark", 1500, -80, ["interceptor"]);
+    if (rally >= BULWARK_RALLY) add("bulwark", 1500, -80, ["interceptor"]);
     if (core) { const keep = theirs(w, "station", "The Core", redoubt.x, redoubt.z + 260, ["interceptor"]); keep.hull = keep.hullMax *= 0.6; keep.shield = keep.shieldMax *= 0.6; }
     for (let i = 0; i < Math.floor(rally / 3); i++) add("cruiser", 900 + i * 90, 480 - i * 300, ["bomber"]);
     for (let i = 0; i < Math.floor(rally / 2); i++) p.mines.push({ x: 1150 + (i % 3) * 90, z: -260 + ((i * 170) % 520) });
@@ -256,10 +258,8 @@ export function commander(w: World, play: PlayId = "torpedo-run") {
   if (fl.order.k !== "engage" || fl.order.target !== pick.id) fl.order = { k: "engage", target: pick.id, broadside: true };
 }
 
-/** Sharp micro: every strike at the carrier from astern, where the drive is, while the shields are still up. */
-export function sharp(w: World) {
-  commander(w, phases.get(w)!.id === "anchorage" ? "hammer-anvil" : "torpedo-run");
-}
+/** Sharp micro on the phase's objective (src/sim/ai.ts): stern drive kills, zones on a flood, recalls on time. */
+export const sharp: Brain = (w) => sharpMicro(w, objective(w));
 
 /** Fight the current phase to its end with `brain` at the helm. */
 export function fight(c: Chase, brain: Brain = commander): PhaseReport {
