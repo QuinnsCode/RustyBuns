@@ -1,4 +1,4 @@
-// The levels: short battles, each built round one idea the player learns, easiest first. Each is data on the seeded
+// The levels: short battles, each built round one idea the player learns: the starter six first, then the rest. Each is data on the seeded
 // sim (who is where, what the clock means) plus `plan`, the intended play as a brain: the test runs it and wins, runs
 // nothing and loses, so every level is proven winnable and proven to need its idea's move. The page shows `teaches`
 // before a level starts. DESIGN.md "Levels" has the list and why each is there.
@@ -12,7 +12,7 @@ export interface Level {
   id: string; name: string;
   /** One line, shown before the level starts: the idea, and the key that plays it. */
   teaches: string;
-  /** 1 to 5: how hard it is, for the list. The levels are in order of it. */
+  /** 1 to 5: how hard it is, for the list. The first six are the starter run, then the rest, each part easiest first. */
   stars: number;
   build: (seed: number) => World;
   /** The intended play, run once a tick before the sim's own brains. */

@@ -78,7 +78,7 @@ itself as a Theater (real time, not turns).
 
 ## Levels (2026-11-26, #6062; the first six rebuilt 2026-11-29)
 
-Short battles, each built round one idea, easiest first. The list (menu, *Levels*) shows each one's line before it
+Short battles, each built round one idea: the starter six, then the rest. The list (menu, *Levels*) shows each one's line before it
 starts, and the banner says it again as it does. Each level is data on the seeded sim (`src/sim/levels.ts`): who is
 where, and a `goal` that says what the clock running out means (a strike too slow is lost; a defense you outlast is
 won) and, for an escort, which ship must reach where. Each also carries `plan`, its intended play as a brain.
@@ -113,7 +113,7 @@ turn apart, and takes whatever enemy craft flies in; it works blind, and two fli
 it holds a zone where it is. Bombers keep doing what they were doing under both.
 
 How much each idea matters, from the intended play against the obvious wrong one over four seeds: Draw It, Hold the
-Zone and Shadow are won by their move and lost by the plain torpedo run, by calling Man over and over, and by Zone;
+Zone and Shadow are won by their move and lost, in that order, by the plain torpedo run, by calling Man over and over, and by Zone;
 the pincer wins Split Shields in 86 s where torpedo runs take 230 s or lose; the escort, the rake and the last stand
 are lost without their move. Round the rim reaches the Slingshot gate at 268 s of 290; straight through and wide round
 are both still short when it closes. Into the Rift with the scouts never sent is lost, and so is Hold the Lane with the
@@ -143,7 +143,7 @@ interdictor fighting in the gun line.
 | Campaign: bigger sectors | The same, with two more sectors | New Compact hulls (a battlecarrier, minelayers), new craft for you (boarding shuttles, drone swarms), a bonus mission in the middle (a convoy, a rescue) and an end battle | Next |
 | Drawn plays | Routes you draw on the table | Right-drag a route for the picked wings; Shift adds an arm that strikes with the last | **Built** |
 | Playbook | Your own plays | Save a drawn play as a card of its own (its arms by role, relative to the target), plus earned plays that unlock as you win | Next |
-| Levels | One idea per battle | Nine short battles, easiest first, each with the line it teaches; a fleet with no orders loses every one | **Built** |
+| Levels | One idea per battle | Thirteen short battles, each with the line it teaches; a fleet with no orders loses every one | **Built** |
 | Armada | A dreadnought, three destroyers with captains, its own wings | The fractal: plays and doctrines now go to captains, who call plays for their own wings | **Built (quick battle)** |
 | Theater | The fleet, two destroyers, the interdictor and a sensor ship, over a whole star system | Fog of war, gravity wells, rifts and heat shear, scouts, pings, mines, strongpoints and supply, box select and a minimap | **Built (first cut)** |
 | Admiral | Several armadas over a sector | One level further: sector plays (a pincer of two fleets on one system, a feint on a mine), battles you can fight or let your captains settle by doctrine | Later |
