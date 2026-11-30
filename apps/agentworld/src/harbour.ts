@@ -59,7 +59,7 @@ many(CUBE, "#30384c", dim);
 many(CUBE, "#4a362c", beams);
 
 // The lighthouse on its own rock, the lamp sweeping round.
-const L = { x: 64, z: 14 };
+const L = { x: -72, z: 34 };
 many(ROCK, "#4c4b57", Array.from({ length: 34 }, () => [L.x + rnd(-13, 13), rnd(-1, 3), L.z + rnd(-13, 13), rnd(4, 8), rnd(3, 6), rnd(4, 8), rnd(0, 6)]));
 put(new THREE.CylinderGeometry(9, 11, 4, 12), "#77747c", L.x, 6, L.z);
 for (let i = 0; i < 5; i++) put(new THREE.CylinderGeometry(5.4 - (i + 1) * 0.5, 5.4 - i * 0.5, 7, 16), i % 2 ? "#efe6da" : "#c9362f", L.x, 11.5 + i * 7, L.z);
@@ -79,7 +79,7 @@ every((t) => (lamp.rotation.y = t * 0.7));
 
 // Fishing boats rocking on their ropes.
 const hull = new THREE.CylinderGeometry(1, 0.6, 1, 8, 1, false, 0, Math.PI * 2);
-const boats = [[-62, 18, "#2f6f8f"], [-28, 4, "#c0573c"], [-26, 34, "#d8a23a"], [-8, 14, "#3d7a5c"], [24, 12, "#8a4a78"], [22, 52, "#c0573c"], [-70, 56, "#d9d2c4"]].map(([x, z, c], i) => {
+const boats = [[52, 30, "#2f6f8f"], [-28, 4, "#c0573c"], [-26, 34, "#d8a23a"], [-8, 14, "#3d7a5c"], [24, 12, "#8a4a78"], [22, 52, "#c0573c"], [58, 58, "#d9d2c4"]].map(([x, z, c], i) => {
   const b = group(x, 0.8, z, rnd(-0.4, 0.4));
   put(hull, c, 0, 0.4, 0, { to: b, size: [3.4, 2.4, 8] });
   put(CUBE, "#e8ddc8", 0, 1.8, 0, { to: b, size: [5, 0.5, 11] });
