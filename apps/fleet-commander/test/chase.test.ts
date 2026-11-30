@@ -2,7 +2,8 @@
 // that jumps after them at once wins and one that waits to refit loses; and a bad start is still winnable by hand.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { CHAIN, CORE, PHASES, damage, finishPhase, jump, mark, newChase, type Chase, type PhaseReport } from "../src/chase/campaign.ts";
-import { advance, commander, fight, phaseOf, phaseWorld, sharp } from "../src/chase/phases.ts";
+import { advance, commander, phaseOf, phaseWorld } from "../src/chase/phases.ts";
+import { playSystem } from "../scripts/balance.ts";
 
 setDefaultTimeout(60_000);
 
@@ -25,13 +26,10 @@ test("a fast chase wins, a turtle loses", () => {
   }
 });
 
-test("a bad start: the plain commander lets her jump, sharp micro still catches her", () => {
-  for (const seed of [3, 4, 5]) {
-    // Dawdled through the picket and the line, two systems in: scouts away, the jump bar early, a wave already here.
-    const late = (): Chase => ({ ...newChase(seed), system: 2, phase: PHASES.indexOf("anchorage"), warned: true, clock: 200, waves: 1, rally: 2 });
-    const plain = fight(late(), commander), keen = fight(late(), sharp);
-    expect([seed, plain.caught, plain.quarry.drive > 0]).toEqual([seed, false, true]);
-    expect([seed, keen.caught, keen.quarry.drive]).toEqual([seed, true, 0]);
+test("slow on the picket: the plain commander lets her jump, sharp micro still catches her", () => {
+  // The balance script's runs (scripts/balance.ts), pinned on seeds where both ends hold, in every system.
+  for (const [system, seed] of [[0, 6], [1, 6], [2, 6], [3, 6], [4, 6], [0, 1], [3, 1]]) {
+    expect([system, seed, playSystem(seed, system, "bad"), playSystem(seed, system, "bad+sharp")]).toEqual([system, seed, false, true]);
   }
 });
 

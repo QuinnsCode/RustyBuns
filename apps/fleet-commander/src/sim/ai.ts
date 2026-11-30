@@ -2,7 +2,7 @@
 // doctrine (press, steady, shield) by calling plays from the same playbook you use. The Compact admiral sets its captains'
 // doctrines from its temper and what you are doing: rake its world and a zealot throws hulls in the way, a
 // pragmatist turns every gun on your flagship. Foresight shows you its next call before it makes it.
-import { HULL, alive, flagship, nearestShip, say, sees, ship, type Doctrine, type Ship, type World } from "./world.ts";
+import { CRAFT, HULL, alive, flagship, nearestShip, say, sees, ship, type Doctrine, type Ship, type Wing, type World } from "./world.ts";
 import { courier, runPlay, wingsOf, type PlayId } from "./plays.ts";
 
 const THINK = 3;
@@ -129,4 +129,57 @@ export function autoCommander(w: World, play: PlayId = "torpedo-run") {
   const guns = rim.find((s) => s.kind === "cruiser") ?? rim.find((s) => s.kind === "corvette") ?? bastion;
   if (!bastion && (!guns || fl.hull / fl.hullMax > 0.5)) { if (fl.order.k !== "rake") fl.order = { k: "rake" }; }
   else if (guns && (fl.order.k === "hold" || fl.order.k === "rake")) fl.order = { k: "engage", target: guns.id, broadside: true };
+}
+
+/** How near the flagship has to be before the sharp brain strikes: its guns cover the bombers' way in. */
+const REACH = 1400;
+/** What is left of a wing's armour, across the craft still flying. */
+const armour = (g: Wing) => { const live = alive(g); return live.length ? live.reduce((a, c) => a + c.hp, 0) / (live.length * CRAFT[g.role].hp) : 1; };
+
+/** Sharp micro, as a cracked player flies it: what autoCommander does with its hands, done on time.
+ *  - Stern drive kills: while a carrier's drive lives, every strike on it is a hammer and anvil, bombers in from
+ *    astern where torpedoes slip past the shields to the drive, sent once the flagship's guns cover their way in.
+ *    With the drive dead, straight torpedo runs.
+ *  - Zone on a flood: when a carrier's engines go (the cornered-cat warning), its rammers come, or three bomber
+ *    wings close, the fighters spread into zones round the flagship and the bombers come home out of the way.
+ *  - Timely recalls: a wing whose craft are shot to under half their armour goes home to patch up before it is
+ *    wiped, not after (the hangar mends craft; it can't replace the dead).
+ *  `pick` is what to go for (the nearest Compact carrier, else autoCommander's choice, when left out). */
+export function sharpMicro(w: World, pick?: Ship) {
+  const fl = flagship(w);
+  if (!fl) return;
+  const rim = w.ships.filter((s) => s.side === "rim" && !s.dead);
+  const t = pick ?? rim.find((s) => s.kind === "carrier") ?? rim.find((s) => s.kind === "station") ?? rim[0];
+  if (!t) return;
+  const ws = wingsOf(w, fl.id), tick = Math.round(w.t * 10);
+  const near = (g: { x: number; z: number }, r: number) => Math.hypot(g.x - fl.x, g.z - fl.z) < r;
+  const foes = w.wings.filter((g) => g.side === "rim" && g.state === "out" && alive(g).length);
+  const flood = rim.some((s) => s.core?.diesAt) || foes.some((g) => g.dive) || foes.filter((g) => g.role === "bomber" && near(g, 800)).length >= 3;
+  if (flood) {
+    const fighters = ws.filter((g) => g.role !== "bomber" && g.state === "out");
+    if (fighters.some((g) => g.order.k !== "zone")) runPlay(w, "zone", fighters);
+    for (const g of ws) if (g.role === "bomber" && g.state === "out" && g.order.k !== "return") runPlay(w, "recall", [g]);
+  } else {
+    // Hurt wings home before they are gone; the hangar repairs and relaunches them.
+    for (const g of ws) if (g.role !== "bomber" && g.state === "out" && !near(g, 300) && armour(g) < 0.5) runPlay(w, "recall", [g]);
+    const bombers = ws.filter((g) => g.role === "bomber");
+    const free = bombers.every((g) => !g.later && (g.state !== "out" || g.order.k !== "attack"));
+    const astern = !!t.core && t.core.drive > 0;
+    // Out of the flagship's reach a strike dies in her screen: the bombers wait until its guns cover their way in.
+    if (w.t > 6 && free && tick % 50 === 0 && near(t, REACH)) {
+      const up = ws.filter((g) => g.state !== "returning");
+      runPlay(w, astern ? "hammer-anvil" : "torpedo-run", up, t.id);
+      // The hammer goes in escorted: escorts ride with the bombers round her stern, interceptors hunt what rises.
+      const hammer = bombers.filter((g) => alive(g).length || !g.craft.length);
+      if (astern && hammer.length) {
+        up.filter((g) => g.role === "escort").forEach((g, i) => { g.order = { k: "escort", target: hammer[i % hammer.length].id, targetIs: "wing" }; g.stance = "defend"; });
+        runPlay(w, "hunt", up.filter((g) => g.role === "interceptor"));
+      }
+    }
+    const threat = foes.some((g) => g.role === "bomber" && near(g, 900));
+    if (threat && tick % 30 === 1) runPlay(w, "hunt", ws.filter((g) => g.role === "interceptor" && g.state === "out"));
+  }
+  const warden = w.ships.find((s) => s.side === "navy" && s.kind === "frigate" && !s.dead);
+  if (warden && warden.order.k === "hold") warden.order = { k: "lane" };
+  if (fl.order.k !== "engage" || fl.order.target !== t.id) fl.order = { k: "engage", target: t.id, broadside: true };
 }
