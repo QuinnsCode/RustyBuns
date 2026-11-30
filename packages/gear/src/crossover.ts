@@ -122,14 +122,16 @@ const ch = (o: Partial<ChannelDsp>): ChannelDsp => ({ gainDb: 0, delayMs: 0, pol
 
 /** Every rig's crossover (packages/gear systems.ts ids), its bands low to high. */
 export const RIG_CROSSOVERS: Readonly<Record<string, readonly Band[]>> = {
-  // Funktion-One's "Res2 Active with F121/F221" preset (their crossover-settings page, archived 2025-01-22): 21" 28 Hz
-  // (24 dB Butterworth) to 85, +8 dB; the Res2's 15" 85 to 250, +7 dB; its 8" and 1" together (the passive mid-high
-  // pair, as the "Res2 with BR221" preset runs them) from 250, 3.268 ms late. Their 32 kHz top is past the amp's 20 kHz:
-  // left open. No preset has the F215 between them: it shares the 15"'s band (its sheet's 55-250 Hz takes it).
+  // Funktion-One's "RES 2 with BR121/BR221" preset (their crossover-settings page, read 2026-11-30): 21" 25 Hz (24 dB
+  // Butterworth) to 80, 3 ms late, +8 dB; the Res2's 15" 80 to 250, +7 dB; its 8" and 1" together (the passive
+  // mid-high pair) from 250, 3.268 ms late. Every filter 24 dB, the rest Linkwitz-Riley. Their 32 kHz top is past the
+  // amp's 20 kHz: left open. F1 publishes no Res2 row with an F121/F221 horn under it (the page's F121/F221 rows are all
+  // Evo and Res 3-5 tops; no snapshot back to 2023 has one), so the F221 takes the BR221's 21" band. No preset has the
+  // F215 between them either: it shares the 15"'s band (its sheet's 55-250 Hz takes it).
   "dance-stack": [
-    { box: "horn-sub-21", way: '21" bass horns', dsp: ch({ hp: bw24(28), lp: lr24(85), gainDb: 8 }), range: { name: '21" bass horn', lowHz: 25, highHz: 125 }, ref: "F1 crossover settings, Res2 Active with F121/F221; F221 sheet 25-125 Hz" },
-    { box: "stack-mid-bass", way: '15" mid-bass horns', dsp: ch({ hp: lr24(85), lp: lr24(250), gainDb: 7 }), range: { name: '15" mid-bass horn', lowHz: 55, highHz: 250 }, ref: "F215 MkII sheet 55-250 Hz", guess: "no F1 preset has an F215 with a Res2 and F221: it runs on the Res2 15\"'s band" },
-    { box: "stack-mid-high", way: '15" of the Res2', dsp: ch({ hp: lr24(85), lp: lr24(250), gainDb: 7 }), range: { name: 'Res2 15"', lowHz: 35, highHz: 250 }, ref: "F1 crossover settings, Res2 Active with F121/F221; Res2 sheet 35-250 Hz" },
+    { box: "horn-sub-21", way: '21" bass horns', dsp: ch({ hp: bw24(25), lp: lr24(80), gainDb: 8, delayMs: 3 }), range: { name: '21" bass horn', lowHz: 25, highHz: 125 }, ref: "F1 crossover settings, RES 2 with BR121/BR221; F221 sheet 25-125 Hz", guess: "F1 gives no Res2 row with an F221: it runs on the BR221's 21\" band, 3 ms delay and all" },
+    { box: "stack-mid-bass", way: '15" mid-bass horns', dsp: ch({ hp: lr24(80), lp: lr24(250), gainDb: 7 }), range: { name: '15" mid-bass horn', lowHz: 55, highHz: 250 }, ref: "F215 MkII sheet 55-250 Hz", guess: "no F1 preset has an F215 with a Res2 and a 21\": it runs on the Res2 15\"'s band" },
+    { box: "stack-mid-high", way: '15" of the Res2', dsp: ch({ hp: lr24(80), lp: lr24(250), gainDb: 7 }), range: { name: 'Res2 15"', lowHz: 35, highHz: 250 }, ref: "F1 crossover settings, RES 2 with BR121/BR221; Res2 sheet 35-250 Hz" },
     { box: "stack-mid-high", way: '8" and 1" of the Res2', dsp: ch({ hp: lr24(250), delayMs: 3.268 }), range: { name: 'Res2 8" and 1"', lowHz: 250, highHz: 20000 }, ref: "F1 crossover settings, Res2 with BR221: 8\"+1\" 250-32k, 3.268 ms" },
   ],
   // Danley: the TH118 sheet asks for a 30 Hz high-pass, 24 dB Butterworth; the SH50 is three ways on one channel through
