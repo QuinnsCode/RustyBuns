@@ -47,8 +47,8 @@ export function eyes(w: World, side: Side) {
   return out;
 }
 
-/** How deep the veils are at a point: 0 in open space. */
-export function veilDepth(f: Field, x: number, z: number) {
+/** How deep the veils are at a point: 0 in open space. The chase's Core asks it of its one star (src/chase/core.ts). */
+export function veilDepth(f: Pick<Field, "veils">, x: number, z: number) {
   let d = 0;
   for (const v of f.veils) if (dist(v.x, v.z, x, z) < v.r) d = Math.max(d, v.depth);
   return d;

@@ -101,6 +101,7 @@ function startBattle(w: World, kind: typeof ui.kind) {
   buildHand(w);
   flash(w.field ? (touchMode ? "The board is dark. Tap the scouts, then the black." : "The board is dark. Send the scouts (3).") : w.mode === "armada" ? "Your captains wait for orders." : `Over ${w.planet.name}. Call a play.`);
   cores = new Map(w.ships.map((s) => [s.id, coreMarks(s)]));
+  coreSeen = { arrived: false, lost: false };
   // Before an anchorage, its captain hails you; a battle with a carrier in it opens on her launch.
   if (phaseOf(w)?.id === "anchorage") story.beat("hail", { "Compact captain": RIVAL_CAPTAIN[chase.state()?.system ?? 0] }, { "cast.captain": `cast.${w.rimTemper}` });
   if (w.ships.some((s) => s.side === "rim" && s.kind === "carrier")) story.beat("launch-reveal");
@@ -111,6 +112,7 @@ function startBattle(w: World, kind: typeof ui.kind) {
 /** What a Compact capital ship had last tick: its drive, its engines, and whether it had jumped. */
 const coreMarks = (s: Ship) => ({ drive: !s.core || s.core.drive > 0, engine: !s.core || s.core.engine > 0, jumped: !!s.core?.jumped });
 let cores = new Map<number, ReturnType<typeof coreMarks>>();
+let coreSeen = { arrived: false, lost: false };
 /** After a tick: the first drive kill, a carrier's engines dying and a capital ship jumping clear each have a scene
  *  (src/story/mount.ts plays each once a run). True if one started, so the battle stops ticking under it. */
 function battleBeats(w: World): boolean {
@@ -123,6 +125,11 @@ function battleBeats(w: World): boolean {
     if (was.engine && !now.engine && s.kind === "carrier") started = story.beat("cornered-cat") || started;
     if (!was.jumped && now.jumped) started = story.beat("jump-out") || started;
   }
+  // The Core: the Director drops in, and the pass ends with the Sovereign gone.
+  const k = phaseOf(w)?.core;
+  if (k?.arrived && !coreSeen.arrived) started = story.beat("core-arrival") || started;
+  if (k?.lostAt && !coreSeen.lost) started = story.beat("the-pass") || started;
+  coreSeen = { arrived: !!k?.arrived, lost: !!k?.lostAt };
   return started;
 }
 
@@ -778,9 +785,10 @@ function frame(now: number) {
   const w = ui.w;
   if (w && ui.screen === "battle") {
     // The battle waits while a story scene plays: no time builds up behind it, so no tick is lost or rushed.
-    if (!ui.paused && !story.busy) {
+    // So does the Director's order at the Core, until you answer it.
+    if (!ui.paused && !story.busy && !chase.holding(w)) {
       ui.acc += real * ui.speed;
-      while (ui.acc >= DT && !w.outcome) { step(w, brainsOf(w)); ui.acc -= DT; if (battleBeats(w)) break; }
+      while (ui.acc >= DT && !w.outcome) { step(w, brainsOf(w)); ui.acc -= DT; if (battleBeats(w) || chase.holding(w)) break; }
     }
     // The theater: the mouse at a screen edge pans, and the fog and the minimap redraw a few times a second.
     if (w.field && mouse.over && !touchMode && !drag.on) {
@@ -920,7 +928,9 @@ const harness = {
   /** Draw a play through sim points [x, z][] for the picked wings (what a right-drag does); `join` adds an arm. */
   draw: (pts: [number, number][], join = false) => { drawnPlay(pts.map(([x, z]) => ({ x, z })), join); return ui.banner.text; },
   /** Run the battle `seconds` ahead at once (paused or not); it stops where a story scene starts. */
-  run: (seconds: number) => { const w = ui.w; if (!w) return null; for (let i = 0; i < seconds / DT && !w.outcome && !story.busy; i++) { step(w, brainsOf(w)); battleBeats(w); } drawHud(w); chase.hud(w); return harness.state().battle; },
+  run: (seconds: number) => { const w = ui.w; if (!w) return null; for (let i = 0; i < seconds / DT && !w.outcome && !story.busy && !chase.holding(w); i++) { step(w, brainsOf(w)); battleBeats(w); } drawHud(w); chase.hud(w); return harness.state().battle; },
+  /** Answer the Director's order at the Core ("obey", "cover" or "refuse"): false if nothing is asked. */
+  pass: (choice: "obey" | "cover" | "refuse") => chase.pass(choice),
   /** The story scenes: on or off (`on` sets it), which have played this run, and the one playing. */
   scenes: (on?: boolean) => { if (on !== undefined) story.on = on; return story.state(); },
   look: (l: Look) => bridge.setLook(l),
