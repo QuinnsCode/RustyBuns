@@ -60,7 +60,7 @@ export const READ = {
  *  with page_status; the tools above stay callable by name. */
 export const BUILD_TOOLS: readonly Tool[] = [
   { name: "world_build", title: "Build the world", schema: Build, description: `Run \`code\` as world.js, a ${ABOUT} Replies {ok,errors}. ${ASK}` },
-  { name: "world_edit", title: "Change the world", schema: EditWorld, description: "Replace the one exact `find` in world.js; replies like world_build." },
+  { name: "world_edit", title: "Change the world", schema: EditWorld, description: "Replace the one exact `find` in world.js (page_read_file it first if you didn't write it); replies like world_build." },
 ];
 /** What world_build and world_edit answer: whether the frame loaded clean, and each thing it said if not. */
 export const Checked = obj({ ok: bool(), errors: arr(str(2000), 40) });
@@ -117,12 +117,16 @@ const told = (t: Tool) => ({ name: t.name, title: t.title, description: t.descri
 export const listTools = () => [READ, READ_FILE, ...TOOLS.map(told), ...ROOM_TOOLS];
 /** The list for an MCP client that asked for everything (`/mcp?all`): the build tools and every other one. */
 export const allTools = () => [...BUILD_TOOLS.map(told), ...listTools()];
-/** What `tools/list` over MCP answers: the default door and page_status, each argument just a string (the Schema still
- *  checks its limits when it's called; telling them costs tokens). */
-export const slimTools = () => [...BUILD_TOOLS, ...TOOLS.filter((t) => t.name === "page_status")].map(({ name, title, description, schema }) => {
-  const args = Object.keys(schema.fields).filter((k) => k !== "_tag");
-  return { name, title, description, inputSchema: { type: "object", properties: Object.fromEntries(args.map((k) => [k, { type: "string" }])), required: args } satisfies InputSchema };
-});
+/** What `tools/list` over MCP answers: the default door, page_read_file (so a new session can read a world it didn't
+ *  write) and page_status, each argument just a string (the Schema still checks its limits when it's called; telling
+ *  them costs tokens). */
+export const slimTools = () => [
+  ...[...BUILD_TOOLS, ...TOOLS.filter((t) => t.name === "page_status")].map(({ name, title, description, schema }) => {
+    const args = Object.keys(schema.fields).filter((k) => k !== "_tag");
+    return { name, title, description, inputSchema: { type: "object", properties: Object.fromEntries(args.map((k) => [k, { type: "string" }])), required: args } satisfies InputSchema };
+  }),
+  { ...READ_FILE, description: "One file's whole text, like world.js: what's there before you change a world you didn't write." },
+];
 export const toolNames: ReadonlySet<string> = new Set([...allTools().map((t) => t.name), ...UNLISTED]);
 
 /** The relay to the page: run this tool with these arguments. */

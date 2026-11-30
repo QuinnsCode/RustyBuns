@@ -107,7 +107,7 @@ describe("in the page", () => {
     expect([s.in, s.locked, typeof s.me?.id]).toEqual([true, undefined, "string"]);
   });
 
-  test("the frame's errors name the world's file and the line in that file", async () => {
+  test("the frame's errors name the world's file and the line in that file, index.html's own scripts too", async () => {
     const tab = await openTab(chrome.cdp, { w: 400, h: 300 });
     await load(chrome.cdp, tab, `${base}/about`, 0);
     const said = (files: Record<string, string>) => tab.eval<string[]>(`new Promise((done) => {
@@ -125,6 +125,10 @@ describe("in the page", () => {
     expect(await said({ "index.html": page(`<script src="leak.js"></script>`), "leak.js": "nope();" })).toEqual([expect.stringContaining("(leak.js:1)")]);
     expect(await said({ "index.html": page(`<script type="module" src="world.js"></script>`), "world.js": `import "./lib/n.js";`, "lib/n.js": "// a\nnope();" })).toEqual([expect.stringContaining("(lib/n.js:2)")]);
     expect(await said({ "index.html": page(`<script type="module" src="world.js"></script>`), "world.js": "// a\nlet = ;" })).toEqual([expect.stringContaining("(world.js:2)")]);
+    // index.html's own scripts count index.html's lines, though a stylesheet carried in above them adds lines of its own.
+    const styled = (tag: string) => page(`<link rel="stylesheet" href="s.css">\n${tag}`);
+    expect(await said({ "index.html": styled("<script>\n\nnope();</script>"), "s.css": "a {}\nb {}\nc {}" })).toEqual([expect.stringContaining("(index.html:7)")]);
+    expect(await said({ "index.html": styled(`<script type="module">\nlet = ;</script>`), "s.css": "a {}\nb {}" })).toEqual([expect.stringContaining("(index.html:6)")]);
   });
 
   test("signed in on a second browser, you land in the same world, its files from the server", async () => {

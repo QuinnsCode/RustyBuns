@@ -41,6 +41,16 @@ describe("with no page open", () => {
     expect((await r.saved.read())?.files["world.js"]).toBe("// a bot's night city");
   });
 
+  test("a new MCP session is told how to read the world someone else built, and reads it", async () => {
+    const r = room();
+    await r.post("/build", "// the first session's harbour");
+    await r.mcp("initialize", { clientInfo: { name: "codex-mcp-client" } });
+    const listed = (await r.mcp("tools/list")).result.tools.map((t: { name: string }) => t.name);
+    expect(listed).toContain("page_read_file");
+    const read = await r.mcp("tools/call", { name: "page_read_file", arguments: { path: "world.js" } });
+    expect(JSON.parse(read.result.content[0].text)).toMatchObject({ text: "// the first session's harbour" });
+  });
+
   test("a page that opens afterwards is given the world that was built, until it saves it", async () => {
     const r = room();
     expect(await r.opening()).toEqual([]);

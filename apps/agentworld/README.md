@@ -102,7 +102,7 @@ agent is told to follow it for the world only. The ways in:
   - opencode: `opencode mcp add agentworld --url <room>/mcp`
   - T3 Code runs Claude Code or Codex underneath, so add the server to whichever one it runs.
 
-  The agent is listed three tools: `world_build`, `world_edit` and `page_status`, so it reads little. Add the line with
+  The agent is listed four tools: `world_build`, `world_edit`, `page_status` and `page_read_file` (so a new session can read a world it didn't write), so it reads little. Add the line with
   `<room>/mcp?all` to be listed every tool below.
 - **Paste into any agent** (**Not using Claude Code?**). "Copy" gives you a few lines that say: use `world_build` if you have it, and if not,
   write `world.js` and post it with `curl`. Nothing to install.
@@ -234,7 +234,7 @@ kit's scene, so anything that hands the scene's shapes on carries them too. Thin
 | `sign(text, { x, z, size, turn })` | A wooden sign with pixel letters the kit draws itself (A to Z, 0 to 9, `. , ! ? ' - : /`, `\n`), 60 characters, readable from both sides |
 | `creature({ sprite or voxels, palette, area, speed, wander, flee, follow })` | Something alive that roams its area, runs from a visitor within `flee`, or comes to one within `follow` |
 | `near(x, z, radius, onEnter, onLeave)` | Something that happens when a visitor walks up, and when they walk away |
-| `block(x, z, w, d)` | Nobody walks there: a 32 by 32 grid over the plot, posted to the page as `{ agentworld_world: true, kind: "solid", grid }` (1024 of `0` and `1`, north row first). Buildings, tall boxes and voxels mark their own; the middle of each edge stays open |
+| `block(x, z, w, d)` | Nobody walks there, in the galaxy too: a 32 by 32 grid over the plot, sent with the land as `solid` (1024 of `0` and `1`, north row first). Buildings, tall boxes and voxels mark their own; the middle of each edge stays open. A walker slides along a wall, and one standing inside a wall can walk out |
 
 `test/fixtures/rain-city.js` is a whole rainy neon town by a river in 20 lines of it: streets, lit buildings, a sign and a cat.
 
@@ -309,7 +309,9 @@ and whose lands are read. Signed out, the locked tile is the way to sign in.
 **You sign for your land.** Before your first visit a card-reader pad comes up: scrawl on the X with a finger or a
 mouse, **Clear** to start over, **Done** (greyed out until something is drawn). Your scrawl then stands as a wooden sign
 on your land, and your neighbours see it. **Sign again** (top right, or "Sign for your land" in Cmd+K) replaces it.
-Every other person's sign has a **Hide this** button: it goes for you only, and this browser keeps it hidden.
+Every other person's sign has a **Hide this** button: it goes from your view at once, and this browser keeps it hidden.
+Once three different signed-in people have hidden it (`POST /api/galaxy/sign/<id>/hide`), it comes down for everyone;
+its owner is asked to sign again on their next visit, and a new sign starts the count over.
 
 - Only the pen strokes are saved (points on a 600 by 300 pad, at most 60 strokes and 1,500 points), never a picture,
   and no text or upload is taken. `POST /api/galaxy/sign` writes the signed-in sender's own, a few at a time;
@@ -400,7 +402,7 @@ The Worker runs for `/` and `/r/*` too, to write the link preview into the page.
   function that changes it. A tool's JSON Schema for the agent comes from the same Schema that checks its call.
 - `src/flow.ts`: where the person is (the console's one state), as pure transitions.
 - `src/world.ts`: the sealed frame's document: `index.html` with the world's own styles put inline and its scripts
-  carried as `data:` URLs (so an error's line is the file's line), modules through an import map, the policy and the
+  carried as `data:` URLs (so an error's line is the file's line; `index.html`'s own scripts count `index.html`'s lines), modules through an import map, the policy and the
   reporter first. `src/starter.ts`: the
   starter desert's two files (`src/harbour.ts`, `reef.ts`, `orchard.ts` and `windmills.ts` are the ready-made worlds,
   with `showcase.ts` for what they share). `src/kit.ts`: `@world/kit`'s
