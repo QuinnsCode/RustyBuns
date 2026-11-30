@@ -24,7 +24,7 @@ Open the page. It gives itself a room and lands on one screen over a rainy night
 city, all of it on one screen with no scrolling: the sign, the pitch, the four parts it's built from (Effect
 UI, WebMCP, Cloudflare Artifacts, Effect), the three steps as pictures, and one bright button. **Create your world**
 signs you in with eqosys and opens your world: the server keeps one per account (`POST /api/me/world`), the room you
-first signed in from, so signing in on another browser lands you in the same world, its files from the server. Signed in already and back at `/`, the same landing shows over your own world, with a **My world** button that opens it (back from signing in, it opens at once); where eqosys can't be reached (local dev) it says so in one line. Signed out,
+first signed in from, so signing in on another browser lands you in the same world, its files from the server. Signed in already and back at `/`, the same landing shows over your own world, with a **My world** button that opens it (back from signing in, it opens at once); a ready-made world tried from there opens in a room of its own, never over yours; where eqosys can't be reached (local dev) it says so in one line. Signed out,
 everything but the galaxy works, in a room this browser keeps; sign in later and that room becomes your world. Once your AI has built it, your eqosys account keeps
 the **World builder** achievement (built signed out, it is sent when you sign in). Under Create your world, four ready-made 3D worlds (harbour town, coral reef, autumn orchard, windmill valley; `src/worlds.ts`) load in
 one click with no AI connected, on the landing (and in Cmd+K while you are on it), each with one thing to ask your AI next.

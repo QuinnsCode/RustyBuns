@@ -13,14 +13,12 @@ import { startCity } from "./city.ts";
 import { claudeStart, linksFor, prompt } from "./doors.ts";
 import { READY } from "./worlds.ts";
 import { ProfilePage } from "./ProfilePage.ts";
-import { ROOM } from "./tools.ts";
+import { newRoom, ROOM, TAB } from "./tools.ts";
 import { getJson } from "@rustybuns/util/http";
 import { backFromSignIn, login, mine, worldBuilder } from "./account.ts";
 import { galaxyLock, lockLine } from "./lock.ts";
 import { Made } from "./saved.ts";
 import { startGalaxy } from "./galaxyView.ts";
-
-const newRoom = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
 
 // Back from signing in with eqosys (account.ts): the person's own world opens, landing passed.
 const back = location.pathname === "/" ? await backFromSignIn() : null;
@@ -29,7 +27,6 @@ const returning = location.pathname === "/" && back === null && login() ? mine()
 // The room's link is its key, so it stays out of the address bar (owner, 2026-11-29: people stream this page): the page
 // shows as /world, and this tab keeps its room (sessionStorage), so a reload opens the same world. A /r/<room> link
 // still opens it; /world in a new tab opens your own world, or a new one.
-const TAB = "agentworld:tab";
 const tabRoom = () => { try { return sessionStorage.getItem(TAB); } catch { return null; } };
 const here = back ?? returning ?? location.pathname.match(/^\/r\/([^/]+)\/?$/)?.[1] ?? (location.pathname === "/world" ? tabRoom() ?? mine() : null);
 const room = here && ROOM.test(here) ? here : newRoom();

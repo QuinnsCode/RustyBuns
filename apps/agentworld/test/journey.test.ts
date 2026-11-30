@@ -126,7 +126,15 @@ test("landing to world to galaxy: one bright next step on each screen, and the g
 
   // Back at the root another day, signed in: the landing, on your world's room, and My world opens it.
   await load(chrome.cdp, tab, base, 0);
-  await waitFor(tab, "the landing", `location.pathname === "/world" && sessionStorage.getItem("agentworld:tab") === "${room}" && !!document.querySelector(".landing .l-mine")`, 30_000);
+  const atRoot = `location.pathname === "/world" && sessionStorage.getItem("agentworld:tab") === "${room}" && !!document.querySelector(".landing .l-mine")`;
+  await waitFor(tab, "the landing", atRoot, 30_000);
+  // A ready-made world tried from it opens in a room of its own: your saved world stays as it was.
+  const theirs = await fetch(`${base}/api/r/${room}/world`).then((r) => r.text());
+  await tab.eval(`document.querySelector(".landing [data-try]").click()`);
+  await waitFor(tab, "the sample in its own room", `!!sessionStorage.getItem("agentworld:tab") && sessionStorage.getItem("agentworld:tab") !== "${room}" && !!document.querySelector(".dock")`, 30_000);
+  expect(await fetch(`${base}/api/r/${room}/world`).then((r) => r.text())).toBe(theirs);
+  await load(chrome.cdp, tab, base, 0);
+  await waitFor(tab, "the landing again", atRoot, 30_000);
   await tab.eval(`document.querySelector(".landing .l-mine").click()`);
   await waitFor(tab, "your world", `!document.querySelector(".landing") && document.querySelector(".dock")?.dataset.state === "made"`);
   // Made: how it is built, and exactly two buttons, Edit it and the galaxy.

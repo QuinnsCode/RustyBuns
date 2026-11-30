@@ -8,7 +8,7 @@ import { Command, Component, Subscription, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Effect, Queue, Schema, Stream } from "effect";
 import { runCommand } from "@rustybuns/util/commands";
-import { Agent, Call, Seen } from "./agent.ts";
+import { Agent, Call, savedKey, Seen } from "./agent.ts";
 import { NOTE_MAX } from "./answers.ts";
 import { ASKS } from "./asks.ts";
 import { DragConsole } from "./dragMount.ts";
@@ -19,7 +19,7 @@ import * as flows from "./flow.ts";
 import { type Asked, step } from "./run.ts";
 import { sizeWords, isoBlocks, wrote, type Wrote } from "./site.ts";
 import { CONTACT, copyright, FOOT_LINKS, MAKER, TAGLINE } from "./foot.ts";
-import { listTools } from "./tools.ts";
+import { listTools, newRoom, TAB } from "./tools.ts";
 import { WorldFrame } from "./world-frame.ts";
 import { worldDoc } from "./world.ts";
 import { LANDS } from "./lands.ts";
@@ -111,6 +111,17 @@ export const FocusNext = Command.make("agentworld/FocusNext", { args: { step: Sc
       // On to the Galaxy tile only from Copy, or from nothing: never away from something else you were using.
       : (idle || at === copy) && find("[data-galaxy-tile].next");
     if (to) to.focus({ preventScroll: true });
+  }).pipe(Effect.as(Component.noop)));
+
+/** A ready-made world tried from a signed-in person's landing: this tab moves to a new room holding it, so their own
+ *  saved world is never replaced (main.ts opens the tab's room at /world). */
+export const TryElsewhere = Command.make("agentworld/TryElsewhere", { args: { name: Schema.String } }, ({ name }) =>
+  Effect.sync(() => {
+    const w = READY.find((r) => r.name === name);
+    if (!w) return;
+    const room = newRoom();
+    try { localStorage.setItem(savedKey(room), JSON.stringify({ files: w.files })); sessionStorage.setItem(TAB, room); } catch { return; }
+    location.assign("/world");
   }).pipe(Effect.as(Component.noop)));
 
 /** Record the world as a GIF (pictures.ts); how it goes comes back as ChangedGif. */
@@ -608,6 +619,8 @@ export const ProfilePageNoDeps = Def.make({
       case "FailedCopy": return $.evolve({ copied: `failed: ${message.what}`, sending: null, flow: copiedFlow($.model.flow, message.what) });
       case "ClickedFull": return $.evolve({ full: !$.model.full });
       case "ClickedLeaveLanding": return $.evolve({ landing: false });
+      // On your own world's landing, a ready-made world opens in a room of its own, never over yours.
+      case "ClickedTry": if ($.props.mine && $.model.landing) return $.run(TryElsewhere.make({ name: message.name })); break;
       case "ClickedExplain": return $.evolve({ explain: !$.model.explain });
       case "ClickedCreate": return $.run(CreateWorld.make({ room: $.props.room }));
       case "ClickedLand": {
