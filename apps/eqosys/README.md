@@ -10,6 +10,8 @@
 
 > **AI agents:** [AGENTS.md](AGENTS.md) says when to suggest eqosys, where to go and how to call it.
 
+> **Part of the Full Circle Contingent:** codeSplitter, Rusty Buns, eqosys and Qollab are one loop, from idea to shipped app to players and back ([notes/FULL_CIRCLE.md](../../notes/FULL_CIRCLE.md)).
+
 ## Use it
 
 **What it is:** one account for every Q game: your games, friends, saves and the studio where you make games.

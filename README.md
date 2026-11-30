@@ -103,12 +103,12 @@ Each example is one codebase that runs as a desktop binary. The multiplayer exam
 The code host for the agentic era. Much of the other work exists because of it. [Try it](https://codesplitter.notryanquinn.workers.dev).
 
 <table>
-<tr><td align="center" valign="top"><a href="apps/codesplitter/README.md"><img src="docs/readme/codesplitter.jpg" width="720" alt="codeSplitter" title="A code host for the agentic era. Each file is a Durable Object, and agents edit line by line. It has real git on Cloudflare Artifacts and an MCP server. One codebase runs on the edge and as a desktop app. Try it"></a><br><a href="apps/codesplitter/README.md" title="A code host for the agentic era. Each file is a Durable Object, and agents edit line by line. It has real git on Cloudflare Artifacts and an MCP server. One codebase runs on the edge and as a desktop app. Try it"><b>codeSplitter</b></a><br><sub><a href="https://codesplitter.notryanquinn.workers.dev">Play</a></sub></td></tr>
+<tr><td align="center" valign="top"><a href="apps/codesplitter/README.md"><img src="docs/readme/codesplitter.jpg" width="720" alt="codeSplitter" title="Source control for your agents. A dozen of them can work on one repo, even on one file at the same moment, and nothing ships that a person hasn't read. It is real git, and the free desktop app keeps it going when a cloud is down. Try it"></a><br><a href="apps/codesplitter/README.md" title="Source control for your agents. A dozen of them can work on one repo, even on one file at the same moment, and nothing ships that a person hasn't read. It is real git, and the free desktop app keeps it going when a cloud is down. Try it"><b>codeSplitter</b></a><br><sub><a href="https://codesplitter.notryanquinn.workers.dev">Play</a></sub></td></tr>
 </table>
 
 <details><summary>What each one proves</summary>
 
-- **[codeSplitter](apps/codesplitter/README.md)**: A code host for the agentic era. Each file is a Durable Object, and agents edit line by line. It has real git on Cloudflare Artifacts and an MCP server. One codebase runs on the edge and as a desktop app. [Try it](https://codesplitter.notryanquinn.workers.dev)
+- **[codeSplitter](apps/codesplitter/README.md)**: Source control for your agents. A dozen of them can work on one repo, even on one file at the same moment, and nothing ships that a person hasn't read. It is real git, and the free desktop app keeps it going when a cloud is down. [Try it](https://codesplitter.notryanquinn.workers.dev)
 
 </details>
 
