@@ -37,6 +37,13 @@ chase; let it jump hurt (**crippled**) and the damage goes with it; let it jump 
 is stronger. Between systems you choose how long to wait: your refit rises fast then slows, less the deeper you are,
 and their rally rises without limit. Jump in before the mark. A chase isn't saved: leaving the page ends it.
 
+**The bonus mission:** once, on the screen after your second system, two cards offer a side battle before the jump
+(keys 1 2, or 0 / Jump to skip it). Either one costs a watch: the Compact rallies half a point while you're at it.
+**Raid their convoy** (three laden supply haulers and an escort run for the lane out; each one you kill takes half a
+watch off their rally on the next wait) or **rescue the Steadfast** (a destroyer of yours, adrift with her guns and
+engines out, and four Compact corvettes closing; break them and she sails with you from the next system on, at the hull
+she has left). About two minutes each, seeded. `src/chase/mission.ts`; test: `test/mission.test.ts`.
+
 **The Core** is the last system, and its own three phases: **the line** (thrown up in a hurry, with no picket to warn
 it), **the Speaker** (the Speaker's flagship in an anchorage: not caught, the chase is lost) and **the Director**. Mid
 battle the Director drops in by the star in the *Sovereign* dreadnought and orders a close pass, for the show. The
@@ -54,6 +61,10 @@ commander (target 70% or more), the same commander slow on the picket (30% or le
 early; at the Core, which has no picket, a line that had time to set), and the slow start with the sharp-micro brain (`sharpMicro` in `src/sim/ai.ts`: stern drive kills once the
 flagship covers the run, zones on a flood, fighters home to patch up; 50% or more). Retune the Chase constants
 (`SPOOL`, `BULWARK_RALLY` in `phases.ts`) against it; `test/chase.test.ts` pins both ends of a slow start on fixed seeds.
+`--mission` plays the bonus mission instead: skipped, won (the plain commander) and lost (nobody at the helm), then the
+next system and the rest of the chase. On 12 seeds a won convoy cuts their rally at the next system from 1.1 to 0.2, a
+won rescue lifts the next catch from 75% to 83%, and either takes chases won from 75% to 100%; a lost one costs half a
+point of rally.
 
 **Taking a capital ship down:** a Compact carrier, cruiser or bulwark has three stages under its guns. Strip the
 shields, then the jump drive, then the engines. The drive sits at the stern, so a torpedo run from astern (**E**, hammer
@@ -191,6 +202,7 @@ character, set and ship is a placeholder until a GLB named after its id lands in
 | `src/sim/scenarios.ts` | the battles: the assault on a base, a picket, a strike on a half-built base, the Armada |
 | `src/chase/campaign.ts` | Chase to the Core between battles: the chain of systems, caught, crippled and escaped, what carries over, and the race (`refitAt`, `rallyAt`, `mark`). Plain data |
 | `src/chase/phases.ts` | a system's three phases as data on the sim (`PHASE`, `phaseWorld`), the patch and reinforce clocks, mines, the kite, and two commanders (`commander`, `sharp` on `sharpMicro`) that the tests and `scripts/balance.ts` play it with |
+| `src/chase/mission.ts` | the bonus mission between systems: the convoy raid and the rescue, their rules and what they leave (`missionSetup`, `missionRules`) |
 | `src/chase/core.ts` | the Core's last phase: the Director's arrival, the pass through the heat shear, the Compact's shot, the ending cards (`endingCard`) |
 | `src/chase/page.ts`, `chase.css` | the campaign screen, the phase strip over a battle, the Director's order and the ending card |
 | `src/view/scene.ts`, `models.ts` | the view: tracer streams, bolts, drive plumes, explosions, the orders overlay, holo and cinema looks |

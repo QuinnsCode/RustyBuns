@@ -190,6 +190,8 @@ export interface Shuttle { id: number; x: number; z: number; hp: number; target:
  *  is won), and a ship of yours that must reach a point alive. A ship that jumps away (`spool`) loses it too. */
 export interface Goal {
   onTime: "win" | "loss"; why: string;
+  /** What the report says when every Compact hull is gone, in place of the base being yours. */
+  cleared?: string;
   escort?: { ship: number; x: number; z: number; r: number; why: string };
 }
 
@@ -1123,7 +1125,7 @@ function judge(w: World) {
   const rimLeft = w.ships.some((s) => !s.dead && s.side === "rim") || w.waves.some((v) => !v.done);
   const away = w.ships.find((s) => s.core?.jumped);
   if (away && w.goal) { w.outcome = "loss"; w.why = w.goal.why; return; }
-  if (!rimLeft) { w.outcome = away ? "draw" : "win"; w.why = away ? `The ${away.name} jumped clear. Nothing else of theirs is left.` : `Every Compact hull over ${w.planet.name} is broken. The base is yours to take.`; return; }
+  if (!rimLeft) { w.outcome = away ? "draw" : "win"; w.why = away ? `The ${away.name} jumped clear. Nothing else of theirs is left.` : w.goal?.cleared ?? `Every Compact hull over ${w.planet.name} is broken. The base is yours to take.`; return; }
   if (w.t >= w.limit) {
     if (w.goal) { w.outcome = w.goal.onTime; w.why = w.goal.why; }
     else { w.outcome = "draw"; w.why = "Time: the Compact holds on long enough to evacuate."; }

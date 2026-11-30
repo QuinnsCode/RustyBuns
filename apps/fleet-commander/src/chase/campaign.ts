@@ -11,7 +11,10 @@ export const CORE = CHAIN.length - 1;
 export const PHASES = ["picket", "line", "anchorage"] as const;
 /** The Core's phases: no picket, the Speaker's flagship in the anchorage, and the Director last. */
 export const CORE_PHASES = ["line", "anchorage", "director"] as const;
-export type PhaseId = (typeof PHASES)[number] | (typeof CORE_PHASES)[number];
+/** The bonus missions offered once between systems (src/chase/mission.ts). */
+export const MISSIONS = ["convoy", "rescue"] as const;
+export type MissionId = (typeof MISSIONS)[number];
+export type PhaseId = (typeof PHASES)[number] | (typeof CORE_PHASES)[number] | MissionId;
 /** The phases of a system, in order. */
 export const phasesAt = (system: number): readonly PhaseId[] => (system === CORE ? CORE_PHASES : PHASES);
 /** The Director's order at the Core: fly the close pass by the star with them, cover it from the star side, or not. */
@@ -23,7 +26,8 @@ export type Result = "caught" | "crippled" | "escaped";
 
 /** The Compact carrier's hull, drive and engines as shares of full: what a crippled one carries to the next system. */
 export interface Quarry { hull: number; drive: number; engine: number }
-/** A Compact hull your marines took: it sails with you from the next system on, at `hull` (a share of full). */
+/** A hull sailing with you from the next system on, at `hull` (a share of full): one your marines took, or one you
+ *  rescued. */
 export interface Prize { kind: ShipKind; name: string; hull: number }
 /** A prize joins at this share of her hull, her hangar empty. */
 export const PRIZE_HULL = 0.3;
@@ -55,6 +59,12 @@ export interface Chase {
   record: Result[];
   /** What went wrong on the way, one short line each: the record the Directorate reads after the Core. */
   slips: string[];
+  /** The bonus mission taken and not yet fought. */
+  mission: MissionId | null;
+  /** The bonus mission has been offered and settled (fought or skipped). */
+  missionDone: boolean;
+  /** Rally their convoy lost: the next wait gains them this much less. */
+  cut: number;
   /** Set once the Director is dead. */
   ending: Ending | null;
   outcome: null | "won" | "lost";
@@ -64,7 +74,7 @@ export interface Chase {
 export function newChase(seed: number): Chase {
   return {
     seed, system: 0, phase: 0, clock: 0, waves: 0, fleet: structuredClone(FULL_FLEET), quarry: { ...WHOLE }, prizes: [], taken: [], rally: 0,
-    warned: false, unready: false, fallback: [], bonus: 0, between: false, last: null, record: [], slips: [], ending: null, outcome: null, log: ["The Compact is running for the Core."],
+    warned: false, unready: false, fallback: [], bonus: 0, between: false, last: null, record: [], slips: [], mission: null, missionDone: false, cut: 0, ending: null, outcome: null, log: ["The Compact is running for the Core."],
   };
 }
 
@@ -85,6 +95,8 @@ export interface PhaseReport {
   prizes: Prize[]; taken: Prize[];
   /** The Director's phase only: what you chose, and whether you kept the star-side zone if you covered. */
   pass?: { choice: Pass; kept: boolean };
+  /** A bonus mission only: haulers killed, and the stray if she came out alive. */
+  mission?: { kills: number; saved: Prize | null };
 }
 
 /** Slips a chase can carry and still leave you in command: none. A clean chase is a clean one. */
@@ -99,6 +111,7 @@ const DAMAGE_CONTROL = 0.15;
 /** Fold a finished phase into the campaign. */
 export function finishPhase(c: Chase, r: PhaseReport) {
   if (c.outcome) return;
+  if (c.mission) return finishMission(c, r);
   const here = CHAIN[c.system], phase = phasesAt(c.system)[c.phase];
   c.clock += r.seconds; c.waves += r.waves; c.fleet = r.fleet; c.fallback = r.fallback; c.bonus = 0;
   c.prizes = r.prizes; c.taken.push(...r.taken);
@@ -170,9 +183,42 @@ export const rallyAt = (t: number) => THEIR_RATE * t;
 /** "Jump in before here": past this many watches they gain more by waiting than you do. */
 export const mark = (c: Chase) => Math.max(0, Math.min(WAIT_MAX, Math.log(reach(next(c)) / THEIR_RATE)));
 
+// ---------------------------------------------------------------- the bonus mission between systems
+
+/** The bonus mission is offered once you have fought this many systems. */
+export const MISSION_AFTER = 2;
+/** Rally each convoy hauler you kill takes off their next wait: half a watch of it. */
+export const CONVOY_CUT = 0.5;
+/** Between systems, with a bonus mission yours to take or skip. */
+export const offered = (c: Chase) => c.between && !c.outcome && !c.mission && !c.missionDone && c.record.length >= MISSION_AFTER;
+
+/** Take the bonus mission: it costs a watch, one more tick of their rally before the next system. */
+export function takeMission(c: Chase, id: MissionId) {
+  if (!offered(c)) return false;
+  c.mission = id; c.rally += RALLY;
+  c.log.unshift(id === "convoy" ? "After their convoy. They get a watch to rally." : "After the stray. They get a watch to rally.");
+  return true;
+}
+export function skipMission(c: Chase) { if (offered(c)) c.missionDone = true; }
+
+function finishMission(c: Chase, r: PhaseReport) {
+  const id = c.mission!, m = r.mission ?? { kills: 0, saved: null };
+  c.mission = null; c.missionDone = true;
+  c.fleet = r.fleet; c.prizes = r.prizes; c.taken.push(...r.taken);
+  if (r.lost) { c.outcome = "lost"; c.log.unshift("The flagship is gone."); return; }
+  if (id === "convoy") {
+    c.cut = CONVOY_CUT * m.kills;
+    c.log.unshift(m.kills ? `${m.kills} of their haulers caught. Their rally slows.` : "The convoy made the lane.");
+  } else if (m.saved) {
+    c.prizes.push(m.saved);
+    c.log.unshift(`The ${m.saved.name} is ours again. She sails with you.`);
+  } else c.log.unshift("The stray is lost.");
+}
+
 /** Wait `t` watches, then jump after them. */
 export function jump(c: Chase, t: number) {
-  if (!c.between || c.outcome) return;
+  if (!c.between || c.outcome || c.mission) return;
+  skipMission(c);
   const wait = Math.max(0, Math.min(WAIT_MAX, t)), k = refitAt(c, wait), toward = (v: number, full: number) => v + (full - v) * k;
   const f = c.fleet;
   c.fleet = {
@@ -182,7 +228,7 @@ export function jump(c: Chase, t: number) {
   };
   const q = c.quarry;
   c.quarry = { hull: Math.min(1, q.hull + REPAIR.hull * wait), drive: Math.min(1, q.drive + REPAIR.drive * wait), engine: Math.min(1, q.engine + REPAIR.engine * wait) };
-  c.rally += RALLY * wait;
+  c.rally = Math.max(0, c.rally + RALLY * wait - c.cut); c.cut = 0;
   c.prizes.push(...c.taken.map((p) => ({ ...p, hull: PRIZE_HULL })));
   c.taken = [];
   c.system = next(c);
@@ -195,6 +241,7 @@ export function jump(c: Chase, t: number) {
 
 /** Break off: whatever phase you are in, they have the time to jump. */
 export function retreat(c: Chase, r: PhaseReport) {
+  if (c.mission) return finishMission(c, { ...r, cleared: false, mission: { kills: r.mission?.kills ?? 0, saved: null } });
   // Leaving the Director's pass: the Compact still gets them, and the record says you left.
   if (phasesAt(c.system)[c.phase] === "director") return finishPhase(c, { ...r, cleared: false });
   const at = phasesAt(c.system).indexOf("anchorage"), q = c.phase === at ? r.quarry : c.quarry;
