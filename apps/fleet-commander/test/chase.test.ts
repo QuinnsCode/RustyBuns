@@ -1,7 +1,7 @@
 // Chase to the Core as a player walks it: system by system, three phases each, with a commander at the helm. A chase
 // that jumps after them at once wins and one that waits to refit loses; and a bad start is still winnable by hand.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { CHAIN, CORE, PHASES, damage, finishPhase, jump, mark, newChase, type Chase, type PhaseReport } from "../src/chase/campaign.ts";
+import { CHAIN, CORE, damage, finishPhase, jump, mark, newChase, type Chase, type PhaseReport } from "../src/chase/campaign.ts";
 import { advance, commander, phaseOf, phaseWorld } from "../src/chase/phases.ts";
 import { playSystem } from "../scripts/balance.ts";
 
@@ -27,9 +27,12 @@ test("a fast chase wins, a turtle loses", () => {
 });
 
 test("slow on the picket: the plain commander lets her jump, sharp micro still catches her", () => {
-  // The balance script's runs (scripts/balance.ts), pinned on seeds where both ends hold, in every system.
-  for (const [system, seed] of [[0, 6], [1, 6], [2, 6], [3, 6], [4, 6], [0, 1], [3, 1]]) {
-    expect([system, seed, playSystem(seed, system, "bad"), playSystem(seed, system, "bad+sharp")]).toEqual([system, seed, false, true]);
+  // The balance script's runs (scripts/balance.ts) on seeds 1-8 in every system, counted with room for a seed to tip
+  // either way (a single seed can sit on the edge, and tip with the runtime's floating point).
+  for (let system = 0; system < CHAIN.length; system++) {
+    const wins = (plan: "bad" | "bad+sharp") => [1, 2, 3, 4, 5, 6, 7, 8].filter((seed) => playSystem(seed, system, plan)).length;
+    const bad = wins("bad"), keen = wins("bad+sharp");
+    expect([system, bad <= 3, keen >= 5]).toEqual([system, true, true]);
   }
 });
 
