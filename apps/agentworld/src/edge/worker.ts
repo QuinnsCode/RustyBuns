@@ -15,6 +15,7 @@ import type { Repos } from "../keep.ts";
 import { fromPage, linksFor, Relay } from "../relay.ts";
 import { KEEP_AFTER_MS, Saved } from "../saved.ts";
 import { pictureBucket, pictureHttp, type Pictures, withCard } from "../share.ts";
+import { agentStream } from "../stream.ts";
 import { ROOM } from "../tools.ts";
 
 export { Galaxy } from "./galaxy.ts";
@@ -39,13 +40,21 @@ const roomOf = (path: string) => {
 };
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
     const url = new URL(req.url);
     // An MCP client asks whether it must sign in first (OAuth discovery): no.
     if (url.pathname.startsWith("/.well-known/")) return json({ error: "no sign-in: the room's link is its key" }, 404);
     if (url.pathname === "/api/galaxy" || url.pathname.startsWith("/api/galaxy/") || url.pathname === "/api/me/world") return env.GALAXY.get(env.GALAXY.idFromName("galaxy")).fetch(req);
     if (url.pathname.startsWith("/api/")) {
       const r = roomOf(url.pathname);
+      // An agent's stream is held here, so the room it belongs to can sleep (../stream.ts).
+      if (r?.rest === "/mcp" && req.method === "GET") {
+        const stub = env.ROOM.get(env.ROOM.idFromName(r.room));
+        return agentStream(req, async (id, open) => {
+          const res = await stub.fetch(new Request(`https://room${HELD}?room=${r.room}&id=${id}`, { method: open ? "PUT" : "DELETE" }));
+          if (!res.ok) throw new Error(`the room said ${res.status}`);
+        }, (p) => ctx.waitUntil(p));
+      }
       return r ? env.ROOM.get(env.ROOM.idFromName(r.room)).fetch(req) : json({ error: "not a room: /api/r/<room>/tools" }, 404);
     }
     // `/` and `/r/<room>`: the built page, with its link preview written into its head.
@@ -57,6 +66,9 @@ export default {
     return withCard(page, url, async (room) => (await env.ROOM.get(env.ROOM.idFromName(room)).fetch(new Request(`${url.origin}/api/r/${room}/picture`, { method: "HEAD" }))).ok);
   },
 };
+
+/** The Worker's word to a room about a stream it holds. Not under /api/, so nothing from outside reaches it. */
+const HELD = "/held";
 
 /** What the room's object keeps (its latest picture), and its alarm. */
 interface Storage {
@@ -99,11 +111,17 @@ export class Room {
   }
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
-    const r = roomOf(url.pathname);
+    const held = url.pathname === HELD;
+    const r = held ? { room: url.searchParams.get("room") ?? "", rest: HELD } : roomOf(url.pathname);
     if (!r) return json({ error: "not a room" }, 404);
     if (!this.home) {
       this.home = new Home(this.kv, this.saved, r.room, this.models);
       this.relay = this.relayFor(this.home);
+    }
+    if (held) {
+      const id = url.searchParams.get("id") ?? "";
+      await (req.method === "PUT" ? this.relay.hold(id) : this.relay.release(id));
+      return new Response(null, { status: 204 });
     }
     if (r.rest === "/socket") {
       if (req.headers.get("Upgrade") !== "websocket") return json({ error: "this is the page's socket" }, 426);

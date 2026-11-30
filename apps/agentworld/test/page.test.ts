@@ -313,8 +313,11 @@ test("the pill and the card never say connected from silence: a held stream does
       .expect(HtmlLocator.role("img", { name: card })).toExist();
     const min = (n: number) => PageMessage.Ticked({ now: n * 60_000 });
     const connected = "Claude Code is connected to AgentWorld", gone = "Claude Code is not connected to AgentWorld";
-    s.subscription("heard", heard(true)).expectMount(DragConsole({ room: props.room })).subscription("clock", min(60));
+    // Held, with no check-in for a while: still connected, until the check-ins are long overdue.
+    s.subscription("heard", heard(true)).expectMount(DragConsole({ room: props.room })).subscription("clock", min(20));
     shows("MCP: active", connected);
+    s.subscription("clock", min(26));
+    shows("MCP: not connected", gone);
     s.subscription("heard", PageMessage.Left({ now: 61 * 60_000 }));
     shows("MCP: not connected", gone);
     // No stream: only the time since it was heard.

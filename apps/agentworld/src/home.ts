@@ -4,14 +4,14 @@
 // The page's own `PUT /files` goes to files.ts too, so the two share one rate limit (`uploads`).
 // No platform: the Room Durable Object and scripts/dev.ts hand it storage.
 import { sha256 } from "@rustybuns/util/bytes";
-import { check, int, obj, oneOf, type Of } from "@rustybuns/util/guard";
+import { arr, check, int, obj, oneOf, str, type Of } from "@rustybuns/util/guard";
 import { TokenBucket } from "@rustybuns/util/limits";
 import { fileBucket, listModels, type Models, putModel } from "./files.ts";
 import type { Kv } from "./galaxy.ts";
 import { type Page, starter } from "./page.ts";
 import { answer } from "./run.ts";
 import { FRESH, prefixed, Saved } from "./saved.ts";
-import { ARTISTS, BUILD_TOOLS, READ, READ_FILE, type Upload } from "./tools.ts";
+import { ARTISTS, BUILD_TOOLS, READ, READ_FILE, STALE_MS, type Upload } from "./tools.ts";
 
 /** When an agent was last heard from, and which. */
 export const Heard = obj({ agent: oneOf(ARTISTS), at: int(0, Number.MAX_SAFE_INTEGER) });
@@ -20,7 +20,11 @@ export type Heard = Of<typeof Heard>;
 /** Said with every answer made here: nothing ran the code, so nothing can say whether it works. */
 export const UNCHECKED = "no page is open: saved, but not run, so errors can't be checked";
 
-const HEARD = "h:heard", AFTER = "h:after";
+/** The agents' open streams (stream.ts), each by when it last checked in: the newest HELD_MAX. */
+const Holds = arr(obj({ id: str(64), at: int(0, Number.MAX_SAFE_INTEGER) }), 8, { drop: true });
+const HELD_MAX = 2;
+
+const HEARD = "h:heard", AFTER = "h:after", HELD = "h:held";
 const hashOf = (page: Page) => sha256(JSON.stringify([page.backdrop ?? "", Object.entries(page.files).sort(([a], [b]) => (a < b ? -1 : 1))]));
 
 export type Done = { ok: true; result: unknown } | { ok: false; error: string; status: number };
@@ -47,6 +51,24 @@ export class Home {
     const heard: Heard = { agent: agent ?? (await this.heard())?.agent ?? "Your agent", at: this.now() };
     await this.kv.put({ [HEARD]: heard });
     return heard;
+  }
+
+  private async holds() {
+    return (check(Holds, (await this.kv.get([HELD])).get(HELD)) ?? []).filter((h) => this.now() - h.at < STALE_MS);
+  }
+  /** Whether an agent holds a stream open. Kept in storage: the room sleeps while one does. */
+  async holding() { return (await this.holds()).length > 0; }
+  /** A stream opened, or checked in. Over HELD_MAX the oldest is dropped, so one never closed can't block a new one. */
+  async hold(id: string) {
+    const others = (await this.holds()).filter((h) => h.id !== id);
+    await this.kv.put({ [HELD]: [...others, { id, at: this.now() }].slice(-HELD_MAX) });
+  }
+  /** A stream closed. True when it was the last one held. */
+  async release(id: string) {
+    const held = await this.holds(), left = held.filter((h) => h.id !== id);
+    if (left.length === held.length) return false;
+    await this.kv.put({ [HELD]: left });
+    return left.length === 0;
   }
 
   /** The agent's stream closed: keep who it was, drop when, so a page that opens later doesn't say it is here. */
