@@ -11,7 +11,7 @@ import { CRAFT_NAME, POWER_NAME, SHIP_NAME, type Role } from "./names.ts";
 import { COMMS_LAG, DT, FOCUS, HULL, alive, flagship, ship, step, usePower, wing, boardable, zoneCentre, zoneGlow, type Formation, type Power, type Ship, type Stance, type Wing, type WingOrder, type World } from "./sim/world.ts";
 import { PLAYS, landsAt, playById, send, wingsOf, type PlayId } from "./sim/plays.ts";
 import { autoCommander, brains } from "./sim/ai.ts";
-import { armada, battle, quick } from "./sim/scenarios.ts";
+import { armada, quick } from "./sim/scenarios.ts";
 import { LEVELS, startLevel } from "./sim/levels.ts";
 import { BUY, PING, eyes, ping, requisition, theater, theaterBrains, type Buy } from "./sim/theater.ts";
 import { Bridge, shipAt as anyShipAt, type Look, type Overlay } from "./view/scene.ts";
