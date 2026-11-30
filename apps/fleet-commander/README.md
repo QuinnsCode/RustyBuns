@@ -52,6 +52,13 @@ and all; a dead drive stops it. With its engines gone a ship is dead in the wate
 engines goes cornered cat: you get a few seconds' warning, then it launches everything and its first flight rams your
 ships, so fall back into your zones. Every battle opens with each side's craft as symbols with counts (not in the fog).
 
+**Boarding:** a ship dead in the water can be taken alive. Mark it and press **O**: your destroyer's two shuttles fly
+out slowly, and Compact fighters near them turn to shoot them down, as does point defence. Once they dock, a capture
+clock runs under the jump bar. Any Compact fighter near her breaks it, and so does any flight of her own still in the air,
+so a carrier boarded while her last launch is up is a trap. Left adrift with no marines on the way, the chase's quarry
+scuttles herself after a while. In the chase a captured carrier or cruiser sails with you from the next system, at
+30% hull with an empty hangar, and the debrief counts it under *Boarded*. A ship you break is just gone.
+
 **How to play a quick battle:** press *Quick battle*. Your six wings start selected and the Compact carrier is marked: press **W** for a
 pincer on it, **Shift+G** to send your Anchor interdictor to the lane, **B** to broadside the marked ship. When the orbital
 bastion falls, **V** rakes the base. Or draw a play: right-drag a route from your wings round to a ship, and Shift+right-drag a
@@ -178,7 +185,7 @@ character, set and ship is a placeholder until a GLB named after its id lands in
 | `src/view/craft-sheets.ts`, `craft.ts` | the eight craft's sheets, each baked to one vertex-painted geometry of a few hundred triangles so a wing stays one instanced draw. `/ships.html?ship=rim-scout`, or `?ship=craft` for all eight |
 | `src/main.ts` | the page: input, the HUD, the harness |
 | `src/view/hud.ts` | the symbol buttons, their keycaps and the one tooltip (`data-tip`, `data-more`, `data-key`) |
-| `src/view/takedown.ts` | the takedown on the HUD: the launch reveal, their jump bar, the cornered warning, drive and engine bars. The rules are in `world.ts` (`TAKEDOWN`, `Core`, `boardable`: where boarding shuttles will hook in); jump times are in `scenarios.ts` (`JUMP`) and each level |
+| `src/view/takedown.ts` | the takedown on the HUD: the launch reveal, their jump bar, the cornered warning, drive and engine bars. The rules are in `world.ts` (`TAKEDOWN`, `Core`, `boardable`, and `BOARD`/`board` for the shuttles and the capture clock); jump times are in `scenarios.ts` (`JUMP`) and each level |
 | `src/names.ts` | every faction, hull and wing name the player reads |
 
 ## The harness
@@ -187,7 +194,7 @@ character, set and ship is a placeholder until a GLB named after its id lands in
 with its order, the Compact admiral's temper and doctrine) and the campaign chase. `quick(seed)`, `armada(seed)`, `campaign(seed)`,
 `engage()` (fight the phase) and `jump(watches)` (between systems) start things, and `theater(seed)` the Theater (`ping()`, `buy(what)`, `box(x1, y1, x2, y2)` there; its state
 has `field`: supply, strongpoints, what you see and last saw); `select(...ids)`, `mark(id)`, `play(id)`, `stance(s)`, `formation(f)`,
-`flagship('broadside' | 'rake' | 'hold')`, `lane()`, `orderAt(x, z)`, `power(p)` command; for cards, `table()`, `cards()`,
+`flagship('broadside' | 'rake' | 'hold')`, `board(id)` (the shuttles, at a ship dead in the water), `lane()`, `orderAt(x, z)`, `power(p)` command; for cards, `table()`, `cards()`,
 `save(name, arms)` (arms: `{role, pts: [toBow, toStarboard][]}`), `call(card, target?)` and `test(card)`; `run(seconds)` plays the
 battle ahead at once. In the Rusty Buns repo, `bun run probe fleet-commander "/?battle=quick"` reads it from headless
 Chrome.

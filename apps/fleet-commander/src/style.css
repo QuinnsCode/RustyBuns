@@ -212,6 +212,8 @@ body.theater #deck { left: 268px; }
 #jump b { min-width: 4ch; text-align: right; }
 #jump .spool.stopped { color: var(--good); }
 #jump .spool.stopped .meter.jmp i { background: var(--dim); }
+#jump .capture { color: var(--good); border-color: var(--good); }
+#jump .meter.cap i { background: var(--good); }
 #jump .cornered { color: var(--bad); border-color: var(--bad); animation: cornered 0.8s ease-in-out infinite alternate; }
 #jump .cornered b { min-width: 2ch; }
 @keyframes cornered { to { box-shadow: 0 0 14px var(--bad); } }
