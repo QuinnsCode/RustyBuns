@@ -8,6 +8,9 @@ import { apply, FILE_MAX, listing, type Page, starter, WORLD_MAX } from "../src/
 import { worldDoc, WORLD_CSP } from "../src/world.ts";
 import { CopyText, CreateWorld, FocusNext, MarkMade, PageMessage, ProfilePageNoDeps, ReportPage } from "../src/ProfilePage.ts";
 import { connectLines, linksFor } from "../src/doors.ts";
+import { ASKS } from "../src/asks.ts";
+import { clampSpot } from "../src/drag.ts";
+import { DragConsole } from "../src/dragMount.ts";
 import { step } from "../src/run.ts";
 import { READY } from "../src/worlds.ts";
 
@@ -109,16 +112,21 @@ test("world_build on a ready-made world gives it an index.html that runs a modul
   expect(step(built.model, { _tag: "Undo" }).model.page).toEqual(page);
 });
 
-test("the artist's MCP line copies whole, but the room never shows until the eye is pressed", () =>
+test("connecting is two steps, each with its own Copy; the room never shows until the eye is pressed", () =>
   run(Effect.gen(function* () {
     const claude = connectLines(linksFor(props.origin, props.room))[0]!;
     expect(claude.text).toBe("claude mcp add --transport http agentworld http://localhost/api/r/testroom0001/mcp");
     const s = yield* HtmlScene.make(ProfilePageNoDeps, props);
     s.expect(Locator.text(props.room, { exact: false })).toBeAbsent()
-      .click(HtmlLocator.role("button", { name: "Copy" }))
+      .click(HtmlLocator.role("button", { name: "Copy the mcp add line" }))
       .expectExact(CopyText)
       .resolve(CopyText, PageMessage.CompletedCopy({ what: "line" }))
-      .expect(HtmlLocator.role("button", { name: "Copied" })).toExist()
+      .expect(HtmlLocator.role("button", { name: "Copied: Copy the mcp add line" })).toExist()
+      .click(HtmlLocator.role("button", { name: "Copy the start command" }))
+      .expectExact(CopyText)
+      .resolve(CopyText, PageMessage.CompletedCopy({ what: "run" }))
+      .expect(HtmlLocator.role("button", { name: "Copied: Copy the start command" })).toExist()
+      .expect(Locator.text("Type /exit, then run claude --continue", { exact: false })).toExist()
       .click(HtmlLocator.role("button", { name: "Show the secret link" }))
       .expect(Locator.text(claude.text)).toExist()
       .click(HtmlLocator.role("button", { name: "Hide the secret link" }))
@@ -136,17 +144,19 @@ test("Hide puts the console away, Show brings it back, and ?full opens with it p
     full.expect(HtmlLocator.role("button", { name: "Show" })).toExist();
   })));
 
-test("one stage at a time: bring your artist, connected the moment its MCP connects, building, then made; a frame error stops short", () =>
+test("one stage at a time: connect your agent, connected the moment its MCP connects, building, then made; a frame error stops short", () =>
   run(Effect.gen(function* () {
     const stage = (name: string) => HtmlLocator.role("region", { name });
     const call = (n: number, request: Request) => PageMessage.ReceivedAgentCall({ call: { call: n, tool: "agent", request } });
     const s = yield* HtmlScene.make(ProfilePageNoDeps, { ...props, who: "Ada" });
-    s.expect(stage("Bring your artist")).toExist()
+    s.expect(stage("Connect your agent")).toExist()
       // The agent started with the MCP line: connected, by name, before it has called anything.
       .subscription("heard", PageMessage.Heard({ agent: "Claude Code", ago: 0, now: 1000 }))
-      .expect(stage("Bring your artist")).toBeAbsent()
+      .expect(stage("Connect your agent")).toBeAbsent()
       .expect(stage("Connected")).toExist()
-      .expect(HtmlLocator.role("img", { name: "Claude Code is connected to the studio" })).toExist()
+      .expect(HtmlLocator.role("img", { name: "Claude Code is connected to AgentWorld" })).toExist()
+      // Connected, the console is a window with its title bar to drag.
+      .expectMount(DragConsole({ room: props.room }))
       .subscription("agent", call(1, { _tag: "Status", text: "Asking about the ground" }))
       .resolve(ReportPage, PageMessage.CompletedReportPage())
       .expect(Locator.text("Asking about the ground")).toExist()
@@ -177,7 +187,12 @@ test("the Galaxy is locked until your world is made: a ready-made world doesn't 
       [null, true, "Agent Galaxy: Sign in and make your world first"],
       ["Ada", false, "Agent Galaxy: Make your world first"],
       ["Ada", true, "Agent Galaxy"],
-    ] as const) (yield* HtmlScene.make(ProfilePageNoDeps, { ...props, who, made })).expect(HtmlLocator.role("button", { name })).toExist();
+    ] as const) {
+      const scene = yield* HtmlScene.make(ProfilePageNoDeps, { ...props, who, made });
+      scene.expect(HtmlLocator.role("button", { name })).toExist();
+      // Made, the console is the draggable window.
+      if (made) scene.expectMount(DragConsole({ room: props.room }));
+    }
 
     const s = yield* Story.make(ProfilePageNoDeps, { ...props, who: "Ada" });
     const loads = () => { s.send(PageMessage.Saw({ what: "start" })); s.send(PageMessage.Saw({ what: "loaded" })); };
@@ -218,7 +233,7 @@ test("Create your world signs in, or opens the studio when it can't, and Skip to
     expect(s.pending[0]!.command.args).toEqual({ room: props.room });
     // No sign-in to reach: the studio opens in this browser, at the first stage, Roam still shut.
     s.resolve(CreateWorld, PageMessage.CreatedWorld({ went: "off" }))
-      .expect(HtmlLocator.role("region", { name: "Bring your artist" })).toExist()
+      .expect(HtmlLocator.role("region", { name: "Connect your agent" })).toExist()
       .expect(HtmlLocator.role("button", { name: "Agent Galaxy: Sign in and make your world first" })).toExist();
     (yield* HtmlScene.make(ProfilePageNoDeps, { ...props, landing: true }))
       .click(HtmlLocator.role("button", { name: "Skip to the page" }))
@@ -264,3 +279,31 @@ test("back from signing in, the focus is sent on at each step: as you arrive, pa
     other.send(PageMessage.ClickedLand({ name: "" }));
     expect(other.pending).toHaveLength(0);
   })));
+
+test("the thread: a copied ask and a note are your lines, the agent's status is its reply; ideas turn over and shuffle", () =>
+  run(Effect.gen(function* () {
+    const s = yield* Story.make(ProfilePageNoDeps, props);
+    const lines = () => s.model.log.map((l) => [l.kind, l.tool]).reverse();
+    s.send(PageMessage.Heard({ agent: "Claude Code", ago: 0, now: 1000 }));
+    s.send(PageMessage.ClickedCopy({ what: "idea", text: ASKS[0]! }));
+    s.resolve(CopyText, PageMessage.CompletedCopy({ what: "idea" }));
+    s.send(PageMessage.ReceivedAgentCall({ call: { call: 1, tool: "page_status", request: { _tag: "Status", text: "Asking about the ground" } } }));
+    s.resolve(ReportPage, PageMessage.CompletedReportPage());
+    // Two notes wait together: each is its own line, once.
+    s.send(PageMessage.ChangedNote({ waiting: "add a pond", sent: "" }));
+    s.send(PageMessage.ChangedNote({ waiting: "add a pond / and a duck", sent: "" }));
+    expect(lines()).toEqual([["copied", ASKS[0]!], ["say", "Asking about the ground"], ["you", "add a pond"], ["you", "and a duck"]]);
+
+    s.send(PageMessage.Ticked({ now: 60_000 }));
+    expect(s.model.idea).toBe(1);
+    s.send(PageMessage.Ticked({ now: 65_000 }));
+    expect(s.model.idea).toBe(1);
+    const seen = new Set<number>();
+    for (let i = 0; i < ASKS.length; i++) { s.send(PageMessage.ClickedShuffle()); seen.add(s.model.idea); }
+    expect(seen.size).toBe(ASKS.length);
+  })));
+
+test("the console you dragged stays on screen when the window shrinks", () => {
+  expect(clampSpot({ x: 900, y: 500 }, 400, 600, 800, 700)).toEqual({ x: 392, y: 92 });
+  expect(clampSpot({ x: -50, y: -9 }, 400, 600, 800, 700)).toEqual({ x: 8, y: 8 });
+});

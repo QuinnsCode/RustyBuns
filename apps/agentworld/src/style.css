@@ -47,8 +47,8 @@ body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: #fafafa; col
 
 /* One stage at a time, as pictures (owner, 2026-11-29). Bring your artist fills the middle; once it is connected the
    console slims down to a card at the side, so you watch your world being built. */
-.dock { grid-template-rows: auto minmax(0, 1fr); width: min(760px, calc(100vw - 24px)); }
-.dock.slim { left: auto; right: 16px; top: 16px; bottom: auto; transform: none; width: min(400px, calc(100vw - 24px)); max-height: calc(100dvh - 76px); }
+.dock { grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); width: min(760px, calc(100vw - 24px)); }
+.dock.slim { left: auto; right: 16px; top: 16px; bottom: auto; transform: none; width: min(400px, calc(100vw - 24px)); max-height: min(calc(100dvh - 76px), 700px); }
 .head-btns { display: flex; gap: 8px; }
 .dock .eye { display: grid; place-items: center; width: 36px; padding: 6px; }
 .dock .eye .l-i { width: 16px; height: 16px; }
@@ -69,12 +69,6 @@ body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: #fafafa; col
 .link-wire { position: relative; height: 3px; margin-bottom: 26px; background: repeating-linear-gradient(90deg, var(--t-dim) 0 10px, transparent 10px 18px); }
 .link .plug { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--t-dim); background: var(--t-bg); }
 .link .plug .l-i { width: 16px; height: 16px; color: var(--t-dim); }
-.link.on .disc, .link.on .node:last-child .disc { border-color: var(--t-ok); box-shadow: 0 0 26px color-mix(in srgb, var(--t-ok) 45%, transparent); }
-.link.on .disc .l-i, .link.on .node:last-child .disc .l-i { color: var(--t-ok); }
-.link.on .link-wire { background: var(--t-ok); box-shadow: 0 0 12px var(--t-ok); }
-.link.on .plug { border-color: var(--t-ok); background: var(--t-ok); }
-.link.on .plug .l-i { color: var(--t-bg); }
-.connected { text-align: center; font: 400 26px/1 "Audiowide", "Arial Black", system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #9dffc9; text-shadow: 0 0 14px var(--t-ok); }
 .say-it { text-align: center; color: var(--t-dim); }
 
 /* Which artist, then its line in a picture of a terminal: 1 the MCP line (hidden room) and Copy, 2 start it. */
@@ -113,10 +107,7 @@ body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: #fafafa; col
 /* Connected, building, made: small, at the side. What the artist says, an error if any, a note to it. */
 .dock .say { justify-content: center; padding: 14px 16px; font-size: 18px; border: 2px solid var(--t-cmd); border-radius: 18px 18px 18px 4px; color: #ffe2b0; }
 .dock .say .l-i { width: 22px; height: 22px; color: var(--t-cmd); }
-.dock .say span { flex: none; }
-.said { display: flex; align-items: center; gap: 8px; color: var(--t-cmd); }
-.said .l-i { width: 16px; height: 16px; flex: none; }
-.who { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.dock .say span { flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; white-space: normal; }
 .oops { display: flex; gap: 8px; color: var(--t-bad); font-size: 12px; overflow-wrap: anywhere; }
 .oops .l-i { width: 16px; height: 16px; flex: none; }
 .stage.won .badge { display: inline-flex; align-items: center; gap: 6px; align-self: center; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--t-bg); background: var(--t-cmd); }
@@ -358,37 +349,17 @@ world-frame { display: contents; }
 .credits { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; margin: 0; font-size: 11px; color: var(--t-dim); }
 .credits a { color: var(--t-call); text-underline-offset: 3px; }
 .not-yet { margin: 0; text-align: center; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--t-dim); }
-.again { margin: 0; text-align: center; font-size: 11.5px; color: var(--t-dim); }
 
-/* The construction site: a tower a file, as tall as it is big, a new or changed one dropping in; under it the agent's
-   calls, newest at the bottom, as a terminal runs. */
+/* The files, as a small isometric picture. */
 .site { display: grid; gap: 8px; min-width: 0; padding: 8px 10px; border: 1px solid var(--t-line); border-radius: 12px; background: #05060c; }
 .site-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--t-dim); }
-.dock .big-toggle { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; }
-.skyline { display: flex; align-items: flex-end; gap: 6px; height: 64px; flex: none; overflow-x: auto; overflow-y: hidden; border-bottom: 2px solid var(--t-cmd); }
-.tower { flex: 0 0 34px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; }
-.tower i { width: 100%; height: calc((100% - 15px) * var(--h) / 100); min-height: 8px; border-radius: 3px 3px 0 0; background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--t-call) 55%, transparent) 0 6px, transparent 6px 8px); }
-.tower small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9px; color: var(--t-dim); }
-.tower.new i { background: repeating-linear-gradient(0deg, var(--t-ok) 0 6px, transparent 6px 8px); transform-origin: bottom; animation: drop-in .7s cubic-bezier(.2, 1.4, .4, 1) 1; }
-.site.working .tower.new i { animation: drop-in .7s cubic-bezier(.2, 1.4, .4, 1) 1, hammer 1.2s ease-in-out .7s infinite; }
 @keyframes drop-in { from { transform: translateY(-60px) scaleY(.2); opacity: 0; } }
 @keyframes hammer { 50% { filter: brightness(1.6); } }
-.dock .feed { display: flex; flex-direction: column-reverse; flex: none; gap: 2px; margin: 0; padding: 0; list-style: none; max-height: 132px; overflow-y: auto; font-size: 11.5px; line-height: 1.5; }
-.feed li { overflow-wrap: anywhere; animation: line-in .25s ease-out 1; }
-.feed li::before { content: "> "; color: var(--t-dim); }
-.feed li > span + span { margin-left: 10px; }
-.feed .sub { color: var(--t-dim); }
-.feed .wrote { color: var(--t-ok); }
-.feed .wrote.changed { color: var(--t-call); }
-.feed .wrote.gone, .feed .bad, .feed .why { color: var(--t-bad); }
 @keyframes line-in { from { opacity: 0; transform: translateY(6px); } }
-@media (prefers-reduced-motion: reduce) { .tower.new i, .site.working .tower.new i, .feed li { animation: none; } }
 
 /* The site filling the window. */
 .dock.slim.terminal { left: 8px; right: 8px; top: 8px; bottom: 8px; width: auto; max-height: none; transform: none; }
 .dock.terminal .stage-body { padding-bottom: 64px; }
-.dock.terminal .skyline { height: min(30vh, 260px); }
-.dock.terminal .feed { max-height: 38vh; font-size: 13px; }
 
 /* Is your agent's MCP connected? Bottom right, beside the Cmd+K button, always. */
 .mcp { position: fixed; z-index: 3; right: 60px; bottom: 14px; display: grid; justify-items: end; gap: 8px; font: 400 11.5px/1.5 "Martian Mono", ui-monospace, Menlo, monospace; color: #d9def2; }
@@ -413,3 +384,75 @@ world-frame { display: contents; }
 .full-toggle { z-index: 3; }
 .l-uses { margin: -10px 0 0; font-size: 11.5px; color: var(--l-dim); text-shadow: 0 1px 8px #000; }
 .l-uses a { color: var(--l-ink); text-underline-offset: 3px; }
+
+/* Connect: two steps, each its own terminal. The next one to do is lit; a done one goes quiet. */
+.steps { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.step { display: grid; gap: 8px; padding: 10px; border: 2px solid transparent; border-radius: 16px; }
+.step.now { border-color: var(--t-call); box-shadow: 0 0 22px color-mix(in srgb, var(--t-call) 35%, transparent); }
+.step.done { opacity: .55; }
+.step-says { display: flex; align-items: center; gap: 10px; margin: 0; font-weight: 600; }
+.step.now .tp-mark { background: var(--t-call); color: var(--t-bg); }
+.step.done .tp-mark .l-i { width: 12px; height: 12px; }
+.step .term-pic { padding-bottom: 10px; }
+.step .tp-line code { white-space: pre-wrap; }
+.step .tp-line button.big { margin-left: auto; }
+.dock .step button.big.quiet { background: var(--t-panel); border-color: var(--t-line); color: var(--t-ink); }
+.running { margin: 0; font-size: 12px; color: var(--t-dim); overflow-wrap: anywhere; }
+.running b { color: var(--t-ink); }
+
+/* Connected: a compact card. */
+.link-card { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; padding: 8px 12px; border: 2px solid var(--t-ok); border-radius: 12px; box-shadow: 0 0 14px color-mix(in srgb, var(--t-ok) 35%, transparent); font-size: 13px; }
+.link-card .l-i { width: 18px; height: 18px; color: var(--t-ok); }
+
+/* An example ask: all of it, wrapped, and its Copy. */
+.idea { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--t-line); border-radius: 12px; background: var(--t-bg); }
+.idea-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.idea h4 { margin: 0; font-size: 12px; color: var(--t-cmd); }
+.idea-text { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
+.dock .idea-copy { display: flex; align-items: center; justify-content: center; gap: 6px; justify-self: end; }
+.idea-copy .l-i { width: 14px; height: 14px; }
+
+.thread { display: grid; gap: 8px; min-width: 0; padding: 8px 10px; border: 1px solid var(--t-line); border-radius: 12px; background: #05060c; }
+.dock .feed { display: flex; flex-direction: column-reverse; gap: 4px; margin: 0; padding: 0; list-style: none; max-height: 170px; overflow-y: auto; font-size: 11.5px; line-height: 1.5; }
+.feed li { overflow-wrap: anywhere; white-space: pre-wrap; animation: line-in .25s ease-out 1; }
+.feed li > * + * { margin-left: 8px; }
+.feed .by { color: var(--t-call); font-weight: 600; }
+.feed .t-you .by, .feed .t-copied .by, .prompt-mark { color: var(--t-cmd); font-weight: 600; }
+.feed small { color: var(--t-dim); }
+.feed .t-sub { color: var(--t-dim); }
+.feed .wrote { color: var(--t-ok); }
+.feed .wrote.changed { color: var(--t-call); }
+.feed .wrote.gone, .feed .bad, .feed .why { color: var(--t-bad); }
+.thread .note { align-items: center; }
+.prompt-mark { flex: none; font-size: 12px; }
+.thread .note-says { margin: 0; }
+
+.iso { position: relative; max-width: 100%; margin-bottom: 4px; }
+.block { position: absolute; width: 34px; height: calc(var(--tall) + 17px); --face: var(--t-call); }
+.block i { position: absolute; inset: 0; background: var(--face); }
+.block i:nth-child(1) { height: 17px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); filter: brightness(1.25); }
+.block i:nth-child(2) { clip-path: polygon(0 8.5px, 50% 17px, 50% 100%, 0 calc(100% - 8.5px)); filter: brightness(.7); }
+.block i:nth-child(3) { clip-path: polygon(50% 17px, 100% 8.5px, 100% calc(100% - 8.5px), 50% 100%); filter: brightness(.45); }
+.block.new { --face: var(--t-ok); animation: drop-in .7s cubic-bezier(.2, 1.4, .4, 1) 1; }
+.site.working .block.new { animation: drop-in .7s cubic-bezier(.2, 1.4, .4, 1) 1, hammer 1.2s ease-in-out .7s infinite; }
+.iso-key { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; padding: 0; list-style: none; font-size: 10.5px; color: var(--t-dim); overflow-wrap: anywhere; }
+.iso-key .new { color: var(--t-ok); }
+@media (prefers-reduced-motion: reduce) { .block.new, .site.working .block.new, .feed li { animation: none; } }
+
+/* Once connected the console is that same terminal window (.term-pic), moved by its title bar (drag.ts). */
+.dock.slim { background: #05060c; border: 2px solid var(--t-cmd); border-radius: 12px; }
+.term-bar { justify-content: flex-start; gap: 10px; }
+.term-bar .tp-bar { flex: none; padding: 0; background: none; }
+.term-bar h2 { flex: 1; overflow: hidden; }
+.term-bar .head-btns { gap: 6px; }
+.dock .term-bar .big-toggle { display: grid; place-items: center; width: 36px; padding: 6px; }
+.term-bar .big-toggle .l-i { width: 16px; height: 16px; }
+.term-bar:focus-visible { outline: 2px solid var(--t-call); outline-offset: -2px; }
+@media (min-width: 641px) {
+  .term-bar { cursor: move; touch-action: none; user-select: none; }
+  .dock.slim.moved:not(.terminal) { left: var(--win-x); top: var(--win-y); right: auto; bottom: auto; }
+}
+.dock.terminal .feed { max-height: 50vh; font-size: 13px; }
+.shell.dragging iframe { pointer-events: none; }
+/* A phone: the line gets the step's whole width, its Copy under it. */
+@media (max-width: 640px) { .step .tp-line code { flex-basis: 100%; } }
