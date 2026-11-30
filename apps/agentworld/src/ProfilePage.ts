@@ -384,7 +384,7 @@ const pillView = Def.fragment((h, p: { state: Mcp; open: boolean; artist: string
   const who = p.artist ?? "your agent";
   return h.div.class("mcp", p.state).children(
     p.open && h.div.class("mcp-card").attrs({ role: "group", "aria-label": "MCP connection" }).children(
-      h.p(p.held ? `${who} is connected.` : p.state === "on" ? `Heard from ${who} just now.` : p.mins !== null ? `Nothing from ${who} for ${p.mins} min.` : "No agent is connected."),
+      h.p(p.held && p.state === "on" ? `${who} is connected.` : p.state === "on" ? `Heard from ${who} just now.` : p.mins !== null ? `Nothing from ${who} for ${p.mins} min.` : "No agent is connected."),
       p.state !== "on" && h.p("Start your agent again in the same folder."),
       h.p.class("muted").children("This line reconnects any time:"),
       h.code(p.shown),
