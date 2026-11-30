@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { countOf, failedSibling, firstFailure, hung, limits, limitOf, notice, reported, slow, testFiles, unfinished } from "./ci-test-count.ts";
+import { countOf, failedSibling, firstFailure, hung, limits, limitOf, notice, reported, slow, testFiles, unfinished, stoppedLog, stoppedSaid } from "./ci-test-count.ts";
 
 const parallelOut = "bun test v1.4.3 8x PARALLEL\n\ntest/a.test.ts:\n(pass) a1\n\n\x1b[1mtest/d.test.ts:\x1b[0m\n(pass) d1\n";
 
@@ -140,7 +140,10 @@ test("a lane whose sibling failed stops its tests and says which lane went red f
     const p = Bun.spawn(["bun", join(import.meta.dir, "ci-test-count.ts"), "sleep 30"], { stdout: "pipe", stderr: "pipe", env });
     const out = await new Response(p.stdout).text();
     expect(await p.exited).toBe(1);
-    expect(out).toContain("::error title=stopped::test fm-daw 2/6 failed first, so test fm-daw 1/6 stopped");
+    expect(out).toContain("::notice title=stopped::stopped, not failed: test fm-daw 2/6 failed first, so test fm-daw 1/6 stopped");
+    expect(out).not.toContain("::error");
+    // How the runner writes it into the job's log, which is all ci-report has.
+    expect(stoppedLog(`2026-11-29T10:00:00Z ##[notice]${stoppedSaid("test fm-daw 2/6", "test fm-daw 1/6")}`)).toBe(true);
     expect(Date.now() - started).toBeLessThan(10_000);
   } finally { api.stop(true); }
 });

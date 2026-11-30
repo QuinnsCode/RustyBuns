@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dial, learn, readVerdicts } from "./ci-tier.ts";
-import { MISS_AFTER, STUCK_AFTER, appsRed, headRuns, jobOf, missedRun, outcomes, settled, summarize, trimLog, type Pr, type Runs } from "./pr.ts";
+import { MISS_AFTER, STUCK_AFTER, appsRed, headRuns, jobOf, missedRun, outcomes, settled, stoppedLanes, summarize, trimLog, type Pr, type Runs } from "./pr.ts";
 
 const now = Date.parse("2026-11-01T10:00:00Z");
 const run = (name: string, conclusion: string | undefined, status = "COMPLETED", workflowName = "apps") =>
@@ -112,4 +112,14 @@ test("a worker's red apps run costs it the targeted run once, however often `bun
   } finally {
     delete process.env.BUILDER_TRUST;
   }
+});
+
+test("a lane another lane stopped is counted, not listed as a failure", async () => {
+  const lane = (name: string, job: number) => ({ ...run(name, "FAILURE"), detailsUrl: `https://github.com/o/r/actions/runs/1/job/${job}` });
+  const red = pr({ statusCheckRollup: [lane("test fm-daw 1/3", 1), lane("test fm-daw 2/3", 2), lane("test fm-daw 3/3", 3), lane("apps", 4)] });
+  // Job 2 is the real failure; job 3's annotations can't be read, so it stays listed.
+  const stopped = await stoppedLanes(red, async (job) => (job === "1" ? [{ title: "stopped" }] : job === "2" ? [{ title: "first failure" }] : []));
+  const said = summarize(red, now, [], stopped).join("\n");
+  expect(said).toContain("stopped 1 lane, not failures");
+  expect(said.match(/FAIL {4}.*?(?=  http)/g)?.map((l) => l.replace(/^FAIL +/, "").replace(/ \d+(m\d+)?s$/, ""))).toEqual(["test fm-daw 2/3", "test fm-daw 3/3", "apps"]);
 });
