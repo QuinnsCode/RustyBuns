@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { gitHttp, LocalArtifacts } from "../../../packages/shell-bun/src/bindings/artifacts.ts";
 import about from "../about.html";
 import index from "../index.html";
+import viewer from "../view.html";
 import privacy from "../privacy.html";
 import yourData from "../your-data.html";
 import { Galaxy, type FromGalaxy, type Hub, joined, left, memoryKv, walked, type Walker } from "../src/galaxy.ts";
@@ -23,7 +24,7 @@ import { Budget, MODELS_MAX, roomSpend } from "../src/budget.ts";
 import { filesHttp, memoryBucket } from "../src/files.ts";
 import { Home } from "../src/home.ts";
 import { KEEP_AFTER_MS, Saved } from "../src/saved.ts";
-import { pictureBucket, pictureHttp, type Pictures, withCard } from "../src/share.ts";
+import { pictureBucket, pictureHttp, type Pictures, shareHttp, viewHttp, withCard } from "../src/share.ts";
 import { agentStream } from "../src/stream.ts";
 import { ROOM } from "../src/tools.ts";
 import { EQOSYS, whoSent } from "../src/who.ts";
@@ -65,9 +66,15 @@ const roomFor = (id: string) => {
   return r;
 };
 
+/** Each view link's room, and each shared room's view. */
+const views = new Map<string, string>(), shared = new Map<string, string>();
+
 /** The bundled page (at /__page) with its link preview, as the Worker serves the built one. */
 const card = async (req: Request, srv: { url: URL }) =>
-  withCard(await fetch(new URL("/__page", srv.url)), new URL(req.url), async (room) => (await rooms.get(room)?.pictures.get()) !== undefined);
+  withCard(await fetch(new URL(new URL(req.url).pathname.startsWith("/v/") ? "/__view" : "/__page", srv.url)), new URL(req.url), async (picture) => {
+    const [, api, id = ""] = picture.match(/^\/api\/(r|view)\/([^/]+)/) ?? [];
+    return (await rooms.get((api === "view" ? views.get(id) : id) ?? "")?.pictures.get()) !== undefined;
+  });
 
 const galaxy = new Galaxy(memoryKv(), (req) => whoSent(req, process.env.EQOSYS_URL || EQOSYS));
 const walkers = new Set<ServerWebSocket<Tag>>();
@@ -79,6 +86,7 @@ const hub: Hub<ServerWebSocket<Tag>> = {
 /** A room's own doors: its picture, its saved world, the agents' tools. The Galaxy asks the first two for a plot. */
 const roomHttp = (req: Request, room: string, rest: string) => {
   const r = roomFor(room);
+  if (rest === "/share") return shareHttp(req, async () => shared.get(room), async (view) => { shared.set(room, view); views.set(view, room); });
   if (rest === "/picture") return pictureHttp(req, r.pictures, r.uploads);
   if (rest === "/world") return r.saved.http(req);
   if (rest === "/made") return r.saved.http(req, true);
@@ -90,7 +98,7 @@ const { server, moved } = onPortOrFree(port, (p) => Bun.serve<Tag>({
   port: p,
   // This Mac only: the room link is the key, so other machines on the same Wi-Fi shouldn't get a door at all.
   hostname: "127.0.0.1",
-  routes: { "/about": about, "/privacy": privacy, "/your-data": yourData, "/__page": index, "/": card, "/r/:room": card, "/world": card, "/og.jpg": () => new Response(Bun.file(new URL("../public/og.jpg", import.meta.url))) },
+  routes: { "/about": about, "/privacy": privacy, "/your-data": yourData, "/__page": index, "/__view": viewer, "/v/:view": card, "/": card, "/r/:room": card, "/world": card, "/og.jpg": () => new Response(Bun.file(new URL("../public/og.jpg", import.meta.url))) },
   async fetch(req, srv) {
     const url = new URL(req.url);
     if (url.pathname.startsWith("/.well-known/")) return json({ error: "no sign-in: the room's link is its key" }, 404);
@@ -103,6 +111,7 @@ const { server, moved } = onPortOrFree(port, (p) => Bun.serve<Tag>({
       }
       return galaxy.http(req, rest, (room, path) => roomHttp(new Request(`${url.origin}/api/r/${room}${path}`), room, path));
     }
+    if (url.pathname.startsWith("/api/view/")) return viewHttp(req, async (view) => views.get(view), (room, rest) => roomHttp(new Request(`${url.origin}/api/r/${room}${rest}`, { method: req.method }), room, rest));
     const m = url.pathname.match(/^\/api\/r\/([^/]+)(\/.*)?$/);
     if (!m || !ROOM.test(m[1]!)) return json({ error: "not a room: /api/r/<room>/tools" }, 404);
     const [, room, rest = ""] = m;

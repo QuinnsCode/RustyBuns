@@ -25,8 +25,8 @@ export const camera = (key: string) => `(() => {
     const c = largest();
     if (!c) return;
     let data = "";
-    // 80,000 characters of base64 is 60 KB of picture.
-    for (const quality of [0.82, 0.65, 0.5, 0.35, 0.2]) { data = shot(c, 640, 360, quality); if (data.length <= 80000) break; }
+    // 180,000 characters of base64 is 135 KB of picture, under share.ts's limit.
+    for (const quality of [0.82, 0.65, 0.5, 0.35, 0.2]) { data = shot(c, 1200, 675, quality); if (data.length <= 180000) break; }
     post("picture", data);
   });
   const frames = (seconds, fps) => {

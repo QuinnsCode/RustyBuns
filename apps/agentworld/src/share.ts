@@ -1,8 +1,9 @@
-// What a room shows the outside world: its latest picture (`PUT` and `GET /api/r/<room>/picture`) and the link
-// preview tags on its page. No platform here, as in relay.ts: the Worker (edge/worker.ts, the picture in the Room
+// What a room shows the outside world: its latest picture (`PUT` and `GET /api/r/<room>/picture`), its view link
+// (`/v/<view>`, which can look and nothing else) and the link preview tags on its pages. No platform here, as in relay.ts: the Worker (edge/worker.ts, the picture in the Room
 // Durable Object's storage) and the local dev server (scripts/dev.ts, in memory) both use it.
 import { esc } from "@rustybuns/util";
 import { json } from "@rustybuns/util/http";
+import { obj, str, type Of } from "@rustybuns/util/guard";
 import { TokenBucket } from "@rustybuns/util/limits";
 import { fromPage } from "./relay.ts";
 import { ROOM } from "./tools.ts";
@@ -38,16 +39,43 @@ export async function pictureHttp(req: Request, pictures: Pictures, bucket: Toke
   return json({ ok: true });
 }
 
-/** The page served at `url` (`/` or `/r/<room>`) with its link preview in the head: that room's picture when it
- *  `has` one, else the default. Anything but HTML passes as it is. */
-export async function withCard(page: Response, url: URL, has: (room: string) => Promise<boolean>): Promise<Response> {
+/** A world's public name. It is not the room's: the room's link is its key, and a view link only looks. */
+export const VIEW = /^[a-z0-9]{16}$/;
+/** What `POST /api/r/<room>/share` answers. */
+export const Shared = obj({ view: str(16, { re: VIEW }) });
+export type Shared = Of<typeof Shared>;
+const newView = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
+
+/** `POST /api/r/<room>/share`: this room's view name, made the first time. `keep` remembers which room it is. */
+export async function shareHttp(req: Request, had: () => Promise<string | undefined>, keep: (view: string) => Promise<void>): Promise<Response> {
+  if (req.method !== "POST") return json({ error: "POST to get the view link" }, 405);
+  if (!fromPage(req)) return json({ error: "only this site's page may share the world" }, 403);
+  let view = await had();
+  if (!view) await keep(view = newView());
+  return json({ view } satisfies Shared);
+}
+
+/** `/api/view/<view>/world`, `/picture` and `/files/<name>`: reads only, passed on to the room that `of` names.
+ *  Nothing else of a room is reachable, and the room's name never comes back. */
+export async function viewHttp(req: Request, of: (view: string) => Promise<string | undefined>, ask: (room: string, rest: string) => Response | Promise<Response>): Promise<Response> {
+  const [, view, rest] = new URL(req.url).pathname.match(/^\/api\/view\/([^/]+)(\/world|\/picture|\/files\/[^/]+)$/) ?? [];
+  if (!view || !rest || !VIEW.test(view)) return json({ error: "a view link reads /world, /picture and /files/<name>" }, 404);
+  if (req.method !== "GET" && req.method !== "HEAD") return json({ error: "a view link only looks" }, 405);
+  const room = await of(view);
+  return room ? ask(room, rest) : json({ error: "no world at this link" }, 404);
+}
+
+/** The page served at `url` (`/`, `/r/<room>` or `/v/<view>`) with its link preview in the head: that world's picture
+ *  when it `has` one, else the default. Anything but HTML passes as it is. */
+export async function withCard(page: Response, url: URL, has: (picture: string) => Promise<boolean>): Promise<Response> {
   if (!page.headers.get("content-type")?.includes("text/html")) return page;
-  const room = url.pathname.match(/^\/r\/([^/]+)\/?$/)?.[1];
-  const image = room && ROOM.test(room) && await has(room) ? `/api/r/${room}/picture` : DEFAULT_PICTURE;
+  const [, kind, id = ""] = url.pathname.match(/^\/(r|v)\/([^/]+)\/?$/) ?? [];
+  const picture = kind === "r" && ROOM.test(id) ? `/api/r/${id}/picture` : kind === "v" && VIEW.test(id) ? `/api/view/${id}/picture` : null;
+  const image = picture && await has(picture) ? picture : DEFAULT_PICTURE;
   const meta = (key: "property" | "name", name: string, content: string) => `<meta ${key}="${name}" content="${esc(content)}">`;
   const tags = [
-    meta("property", "og:title", "Agent World"),
-    meta("property", "og:description", "Your AI writes your world. You watch it light up."),
+    meta("property", "og:title", kind === "v" ? "Come see my world" : "Agent World"),
+    meta("property", "og:description", kind === "v" ? "An AI built this world in Agent World." : "Your AI writes your world. You watch it light up."),
     meta("property", "og:image", `${url.origin}${image}`),
     meta("name", "twitter:card", "summary_large_image"),
   ].join("");

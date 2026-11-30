@@ -6,7 +6,7 @@ import { BrowserHost } from "@effect/ui/html";
 import { Effect, Layer, Option, Schema } from "effect";
 import { layer as agent, savedKey, unsavedKey } from "./agent.ts";
 import { Page, starter } from "./page.ts";
-import { exportGif, startPictures } from "./pictures.ts";
+import { exportGif, shareView, startPictures } from "./pictures.ts";
 import { addCommands } from "@rustybuns/util/commands";
 import { mountPalette } from "@rustybuns/util/palette";
 import { startCity } from "./city.ts";
@@ -81,6 +81,8 @@ addCommands([
     description: "Puts the paste-into-any-agent prompt for this room on the clipboard.", execute: () => copy(prompt(linksFor(location.origin, room))) },
   { name: "page_export_gif", title: "Export GIF", group: "Share", agent: false, answers: true,
     description: "Records three seconds of the world and downloads an animated GIF.", execute: () => exportGif(room) },
+  { name: "page_copy_view_link", title: "Copy the view link", group: "Share", agent: false, answers: true,
+    description: "A link where anyone can look at this world, previewed with its picture. They can't change it.", execute: () => shareView(room) },
   // The dock's Agent Galaxy button and window.agentGalaxy.enter() send the same message.
   { name: "page_galaxy", title: "Agent Galaxy", group: "Galaxy", agent: false,
     description: "Walk the galaxy as your robot: your land next to everyone's, once your world is made.", answers: true,
