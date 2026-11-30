@@ -18,6 +18,7 @@ import { sha256 } from "@rustybuns/util/bytes";
 import { arr, bool, check, int, nul, num, obj, oneOf, opt, str, type Of } from "@rustybuns/util/guard";
 import { json, readJson } from "@rustybuns/util/http";
 import { TokenBucket } from "@rustybuns/util/limits";
+import { AGENT_MCP, type AgentKey, keyHash, mintKey } from "./agentKey.ts";
 import { MAKE_FIRST } from "./lock.ts";
 import { fromPage } from "./relay.ts";
 import { Made } from "./saved.ts";
@@ -138,6 +139,8 @@ export class Galaxy {
   private chain: Promise<unknown> = Promise.resolve();
   // A burst of claims (a script making rooms) can't fill the map: a few a second.
   private claims = new TokenBucket(3, 30, Date.now());
+  // New keys: five at once, then one a minute, each person.
+  private keyBuckets = new Map<string, TokenBucket>();
   /** `who`: the person behind a request, `eq:<sub>`, or null (who.ts, with the platform's eqosys origin). */
   constructor(private kv: Kv, private who: (req: Request) => Promise<string | null> = async () => null) {
     this.signs = new Signs(kv);
@@ -199,6 +202,26 @@ export class Galaxy {
     });
     this.chain = run.catch(() => undefined);
     return run;
+  }
+
+  /** A new key for this person's agents, opening `room`: the one they had stops working. Only its hash is kept. */
+  newKey(person: string, room: string): Promise<string> {
+    const run = this.chain.then(async () => {
+      const old = (await this.kv.get([`kp:${person}`])).get(`kp:${person}`);
+      if (typeof old === "string") await this.kv.delete([`k:${old}`]);
+      const key = mintKey(), hash = await keyHash(key);
+      await this.kv.put({ [`k:${hash}`]: room, [`kp:${person}`]: hash });
+      return key;
+    });
+    this.chain = run.catch(() => undefined);
+    return run;
+  }
+
+  /** The room a key opens, or null for a wrong or thrown-away one. */
+  async keyRoom(key: string): Promise<string | null> {
+    const k = `k:${await keyHash(key)}`;
+    const room = (await this.kv.get([k])).get(k);
+    return typeof room === "string" && ROOM.test(room) ? room : null;
   }
 
   /** The plot this owner already has, or the next free cell of the spiral. One plot per owner. */
@@ -276,6 +299,17 @@ export class Galaxy {
       const body = await readJson(req, RoomBody);
       if (!body) return json({ error: "send { room }: the room this browser is in" }, 400);
       return json({ room: await this.myWorld(person, body.room) } satisfies MyWorld);
+    }
+    if (rest === "/me/key" && req.method === "POST") {
+      if (!fromPage(req)) return json({ error: "only this site's page may make a key" }, 403);
+      const person = await this.who(req);
+      if (!person) return json({ error: "Sign in with eqosys first: a key opens your own world." }, 401);
+      const room = await this.worldOf(person);
+      if (!room) return json({ error: "Open your world first: a key opens it." }, 409);
+      const bucket = this.keyBuckets.get(person) ?? new TokenBucket(1 / 60, 5, Date.now());
+      this.keyBuckets.set(person, bucket);
+      if (!bucket.take(Date.now())) return json({ error: "That's a lot of new keys: try again in a minute." }, 429);
+      return json({ key: await this.newKey(person, room), mcp: `${url.origin}${AGENT_MCP}` } satisfies AgentKey);
     }
     if (rest === "/robot" && (req.method === "GET" || req.method === "PUT")) {
       if (req.method === "PUT" && !fromPage(req)) return json({ error: "only this site's page may change your robot" }, 403);

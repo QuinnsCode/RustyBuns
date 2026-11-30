@@ -159,6 +159,14 @@ on.
 The room's link is its key (signing in names you, it doesn't lock the room), so share it only with agents you want
 building your world.
 
+**The keyed door** (#6696, step 1 of the agent folder). Signed in, `POST /api/me/key` from the page gives a key for your
+world, shown once, and `/api/agent/mcp`, the same address for everyone. An agent sends `Authorization: Bearer <key>`
+on every request (the GET stream too); a wrong or old key gets a 401 that says to press New key. Through this door no
+reply names the room: the page is `<site>/world`, `world_connect` and `?all` aren't offered, and a call whose
+arguments hold the key is refused, so the key can't end up in the world. Posting again makes a new key and throws the
+old one away (five at once, then one a minute). The Galaxy keeps only a hash of the key (`src/agentKey.ts`). The room
+link still works as before. No screen offers it yet; the agent folder that carries it comes next.
+
 ### Build while the page is closed
 
 With the page open, the page holds the world and runs every call. With no page open, the room's server makes the same
