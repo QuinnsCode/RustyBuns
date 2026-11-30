@@ -104,8 +104,8 @@ describe("the sealed frame's document", () => {
   });
 });
 
-test("world_build on a ready-made world gives it an index.html that runs a module, and one undo takes both back", () => {
-  const page = { files: READY[0]!.files };
+test("world_build on a plain-script page gives it an index.html that runs a module, and one undo takes both back", () => {
+  const page = { files: { "index.html": `<canvas></canvas><script src="world.js"></script>`, "world.js": "" } };
   const built = step({ page, past: [] }, { _tag: "Build", code: "// mine" });
   expect(built.model.page.files["world.js"]).toBe("// mine");
   expect(built.model.page.files["index.html"]).toBe(starter.files["index.html"]!);
@@ -250,7 +250,7 @@ test("Create your world signs in, or opens the studio when it can't, and Skip to
 test("a person tries a ready-made world from the landing, no AI connected, and Undo takes it back", () =>
   run(Effect.gen(function* () {
     const story = yield* Story.make(ProfilePageNoDeps, { ...props, landing: true });
-    story.send(PageMessage.ClickedTry({ name: "Fish tank" }));
+    story.send(PageMessage.ClickedTry({ name: "Coral reef" }));
     expect(story.model.landing).toBe(false);
     expect(story.model.page.files["world.js"]).toContain("fish");
     story.resolve(ReportPage, PageMessage.CompletedReportPage());

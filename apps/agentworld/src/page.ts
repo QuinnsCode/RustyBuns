@@ -97,7 +97,7 @@ export function apply(page: Page, a: Action): { page: Page } | { error: string }
     case "Reset":
       return { page: starter };
     case "Build": {
-      // An index.html that wouldn't run world.js (none, or a ready-made world's plain script) makes way: one undo.
+      // An index.html that wouldn't run world.js (none, or a plain script) makes way: one undo.
       const opens = OPENS_WORLD.test(page.files["index.html"] ?? "");
       const base = opens ? { page } : apply(page, { _tag: "WriteFile", path: "index.html", text: STARTER_FILES["index.html"]! });
       return "error" in base ? base : apply(base.page, { _tag: "WriteFile", path: "world.js", text: a.code });
