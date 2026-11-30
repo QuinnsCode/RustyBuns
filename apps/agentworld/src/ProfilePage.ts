@@ -37,6 +37,12 @@ export const PageMessage = UiSchema.TaggedEnum({
   ClickedLeaveLanding: {},
   CompletedReportPage: {},
   ChangedRelay: { online: Schema.Boolean },
+  /** An agent's MCP client connected to this room (agent.ts's hello): the artist is here. */
+  ArtistHere: { agent: Schema.String },
+  /** Which artist the person says they have: its connect line shows. */
+  PickedArtist: { name: Schema.String },
+  /** The eye: show the room's secret link in the console, or hide it again. */
+  ClickedReveal: {},
   TypedNote: { value: Schema.String },
   SubmittedNote: {},
   CompletedSendNote: {},
@@ -45,7 +51,7 @@ export const PageMessage = UiSchema.TaggedEnum({
   ClickedCopy: { what: Schema.String, text: Schema.String },
   CompletedCopy: { what: Schema.String },
   FailedCopy: { what: Schema.String },
-  /** An agent read the page, or the world's frame started, loaded or went wrong (agent.ts): the step strip moves. */
+  /** An agent read the page, or the world's frame started, loaded or went wrong (agent.ts): the console's stage moves. */
   Saw: { what: Seen },
   ClickedExplain: {},
   ClickedCreate: {},
@@ -76,7 +82,7 @@ export const MarkMade = Command.make("agentworld/MarkMade", { args: { room: Sche
     })));
 
 /** Back from signing in (main.ts), the next step takes the focus: "first" as you arrive (Pick your land when it is up,
- *  else Copy prompt, so one press copies), "copy" once your land is picked, "galaxy" once your world is made. A Command
+ *  else Copy, so one press copies), "copy" once your land is picked, "galaxy" once your world is made. A Command
  *  starts after its update has rendered, so the button is there. Only "first" moves the focus off something in use. */
 export const FocusNext = Command.make("agentworld/FocusNext", { args: { step: Schema.Literals(["first", "copy", "galaxy"]) } }, ({ step }) =>
   Effect.sync(() => {
@@ -138,10 +144,16 @@ const Model = Schema.Struct({
   noSignIn: Schema.Boolean,
   /** A new person said to keep the desert, so the land picker stays away. */
   picked: Schema.Boolean,
-  /** How far the agent has got, for the step strip: it is here, it asked, it wrote, the frame since its last load. */
+  /** How far the agent has got, for the console's stage: it is here, it asked, it wrote, the frame since its last load. */
   steps: Schema.Struct({ here: Schema.Boolean, asked: Schema.Boolean, wrote: Schema.Boolean, clean: Schema.Boolean, up: Schema.Boolean }),
   /** The agent's last page_status. */
   status: Schema.NullOr(Schema.String),
+  /** Who connected (ArtistHere), or "Your agent" once a call comes with no hello first; null until then. */
+  artist: Schema.NullOr(Schema.String),
+  /** The artist the person picked, for its connect line. */
+  pick: Schema.String,
+  /** The room's link shows in the console: only after the eye is pressed. */
+  reveal: Schema.Boolean,
   /** Agent Galaxy: the dock drops away and the map takes the window (galaxyView.ts draws it). */
   galaxy: Schema.Boolean,
   /** The world is made (its AI's write loaded clean and the server keeps it): with a sign-in, the galaxy opens. */
@@ -211,30 +223,6 @@ export const connectLines = (origin: string, room: string) => {
   ];
 };
 
-/** The console's terminal: what happened, as a command line shows it, oldest first. `$` a command, `..` waiting,
- *  `ok` done, `>` a call (the agent's or yours), `!!` something went wrong, `->` your turn (always the last line). */
-type Line = readonly ["cmd" | "dim" | "ok" | "call" | "bad" | "you", string];
-
-/** What the person has to do in their own agent (a note typed here waits for its next call), or null while it is busy. */
-const yourTurn = (online: boolean, s: Model["steps"]): string | null =>
-  !online ? null : s.up ? "to change it, type what you want into your agent" : !s.here ? "waiting for you: paste the prompt into your agent"
-    : !s.wrote ? "waiting for you: type what you want into your agent" : null;
-export const termLines = (room: string, online: boolean, steps: Model["steps"], log: Model["log"]): Line[] => {
-  const turn = yourTurn(online, steps);
-  return [
-  ["cmd", `agentworld open ${room}`],
-  online ? ["ok", "connected to the relay: your AI can reach this page"] : ["dim", "connecting to the relay…"],
-  ...(steps.here ? [["ok", "connected: your agent is here"] as const] : []),
-  ...[...log].reverse().flatMap((l): Line[] => l.error === null ? [["call", `${l.tool}  ok`]] : [["call", l.tool], ["bad", l.error]]),
-  ...(steps.up ? [["ok", "your world is up"] as const] : steps.wrote && !steps.clean ? [["bad", "the frame reported an error: page_read says what"] as const] : []),
-  ...(turn ? [["you", turn] as const] : []),
-  ];
-};
-const MARK = { cmd: "$", dim: "..", ok: "ok", call: ">", bad: "!!", you: "->" } as const;
-const termView = Def.fragment((h, lines: Line[]) => h.div.class("term-out").attrs({ role: "log", "aria-label": "What happened" }).children(
-  ...lines.map(([k, text], i) => h.p.key(`${i}-${text}`).class(`t-${k}`).children(h.span.class("t-mark").attr("aria-hidden", "true").children(MARK[k]), text)),
-));
-
 /** One button per ready-made world; the one on screen is pressed. */
 const tryView = Def.fragment((h, on: string | undefined) => h.div.class("tries").attrs({ role: "group", "aria-label": "Try a world" }).children(
   ...READY.map((w) => h.button.key(w.name).attrs({ type: "button", "data-try": w.name, "aria-pressed": w.name === on ? "true" : "false" })
@@ -270,6 +258,8 @@ const ICONS = {
   globe: ["M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0", "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20", "M2 12h20"],
   back: ["m12 19-7-7 7-7", "M19 12H5"],
   lock: ["M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z", "M7 11V7a5 5 0 0 1 10 0v4"],
+  eye: ["M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z", "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"],
+  eyeOff: ["M10.7 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a13 13 0 0 1-1.7 2.7", "M6.6 6.6A13 13 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6", "M9.9 9.9a3 3 0 0 0 4.2 4.2", "m2 2 20 20"],
 } as const;
 type Icon = keyof typeof ICONS;
 
@@ -341,47 +331,45 @@ const STEPS: readonly (readonly [Icon, string, string])[] = [
 const maskOf = (name: Icon) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name].map((d) => `<path d="${d}"/>`).join("")}</svg>`)}")`;
 const icon = Def.fragment((h, name: Icon) => h.i.class("l-i").attrs({ "aria-hidden": "true", style: `--icon:${maskOf(name)}` }));
 
-/** The step strip's five steps, and which one the agent is on. */
-const STRIP: readonly (readonly [Icon, string])[] = [
-  ["hourglass", "Waiting for your AI"], ["bot", "Your AI is here"], ["ask", "Asking you about your world"], ["code", "Writing the code"], ["globe", "Your world is up"],
+/** The console's one thing to do now (owner, 2026-11-29: "we are the art studio, you bring the artist"): bring your
+ *  artist (connect it over MCP: the gate), ask for your world, watch it build, then roam. */
+export type Stage = "connect" | "ask" | "build" | "made";
+export const stageOf = (s: Model["steps"], made: boolean): Stage => (s.up || made ? "made" : s.wrote ? "build" : s.here ? "ask" : "connect");
+/** The first thing to say once connected: the agent was told the rest when it connected (relay.ts). */
+export const FIRST_ASK = "Build my world";
+
+/** A secret never shows until the person asks (owner, 2026-11-29: streamers show this page): the room in any line. */
+export const masked = (text: string, room: string, reveal: boolean) => (reveal ? text : text.replaceAll(room, "••••••"));
+
+/** Each artist: the line that connects it to this room, the command that starts it, and how to get it. T3 Code runs
+ *  Claude Code or Codex underneath; "Other" is any agent that can run curl, with the paste-in prompt. */
+export const artistLines = (origin: string, room: string) => {
+  const [claude, codex, opencode] = connectLines(origin, room);
+  return [
+    { name: "Claude Code", line: claude!.text, run: "claude", get: "npm i -g @anthropic-ai/claude-code" },
+    { name: "Codex", line: codex!.text, run: "codex", get: "npm i -g @openai/codex" },
+    { name: "opencode", line: opencode!.text, run: "opencode", get: "npm i -g opencode-ai" },
+    { name: "T3 Code", line: claude!.text, run: "claude", get: null },
+    { name: "Other", line: null, run: null, get: null },
+  ] as const;
+};
+
+/** Your artist and the studio, joined by a wire: dashed and unplugged until the artist connects, then lit. */
+const linkView = Def.fragment((h, artist: string | null) => h.div.class("link", artist !== null && "on").attrs({ role: "img", "aria-label": artist ? `${artist} is connected to the studio` : "Your artist isn't connected yet" }).children(
+  h.div.class("node").children(h.span.class("disc").children(icon(h, "bot")), h.b(artist ?? "Your artist")),
+  h.div.class("link-wire").children(h.span.class("plug").children(icon(h, artist ? "check" : "plug"))),
+  h.div.class("node").children(h.span.class("disc").children(icon(h, "globe")), h.b("The studio")),
+));
+
+/** What runs where, in three small badges, each a link to the plain-words page about your data. */
+const FACTS: readonly (readonly [Icon, string, string])[] = [
+  ["bot", "Runs on your AI plan", "/your-data#plan"],
+  ["wrench", "Uses Agent World's tools", "/your-data#tools"],
+  ["box", "Sends us code + models", "/your-data#sent"],
 ];
-const stepOf = (s: Model["steps"]) => (s.up ? 4 : s.wrote ? 3 : s.asked ? 2 : s.here ? 1 : 0);
-/** The console's one thing to do now: connect your agent, then say what you want, then (your world made) the galaxy. */
-export const stageOf = (s: Model["steps"], made: boolean): "connect" | "ask" | "made" => (s.up || made ? "made" : s.here ? "ask" : "connect");
-const EXAMPLE_ASK = "make me a rainy city with neon signs and a river";
-/** What happens next, under the strip, in a few words: picking your land while the picker is up, then one per step,
- *  and the galaxy's once the world is up. */
-export const nextLine = (steps: Model["steps"], locked: string | null, choose = false): string => choose ? "Next: pick your land" : [
-  "Next: copy the prompt and paste it into your agent",
-  "Next: type what you want into your agent",
-  "Next: answer in your agent's chat, then it writes",
-  steps.clean ? "Next: your world loads" : "Next: your AI fixes the error",
-  locked === null ? "Next: open the galaxy" : locked === SIGN_IN_FIRST ? "Next: press Galaxy to sign in" : "Saving your world…",
-][stepOf(steps)]!;
-const stripView = Def.fragment((h, steps: Model["steps"], status: string | null, locked: string | null, choose: boolean) => {
-  const now = stepOf(steps);
-  return h.section.class("strip").attr("aria-label", "Where your AI is").children(
-    h.ol.children(...STRIP.map(([i, says], n) => h.li.key(says).class(n < now && "done", n === now && "now").attr("aria-current", n === now ? "step" : undefined)
-      .children(icon(h, i), h.span(says)))),
-    h.p.class("next").attr("role", "status").children(nextLine(steps, locked, choose)),
-    status !== null && h.p.class("said").children(h.b("Your AI: "), status),
-  );
-});
+const factsView = Def.fragment((h) => h.nav.class("facts").attr("aria-label", "Your data").children(
+  ...FACTS.map(([i, says, href]) => h.a.key(href).attr("href", href).children(icon(h, i), says))));
 
-// The dock is pictures and buttons: what to do (copy, paste, watch), then one button for each thing.
-
-/** What to do, as three pictures: copy, paste into your AI, watch. Done steps turn dark; each call from the AI sends a
- *  dot down the wires (keyed by the call, so a new call starts it again), green when the page took it, red when not. */
-const stepsView = Def.fragment((h, copied: boolean, here: boolean, up: boolean, last: typeof Logged.Type | undefined) => {
-  const done = [copied || here, here, up];
-  const now = done.indexOf(false);
-  const step = (n: number, name: Icon, says: string) => h.div.class("step", done[n] && "done", n === now && "now").key(says).attr("aria-current", n === now ? "step" : undefined)
-    .children(h.span.class("dot").children(icon(h, name)), h.b(`${n + 1}. ${says}`));
-  const wire = (n: number) => h.div.class("wire").key(`wire${n}`).attr("aria-hidden", "true").children(
-    last && h.i.class("pulse", `w${n}`, last.error !== null && "bad").key(`p${last.call}-${n}`));
-  return h.div.class("go").attrs({ role: "group", "aria-label": "Copy, paste into your agent, then watch" }).children(
-    step(0, "copy", "Copy the prompt"), wire(1), step(1, "chat", "Paste into your agent"), wire(2), step(2, "screen", "Watch it build"));
-});
 
 /** The ready-made worlds as levels to look at: a photo of each (src/levels, shot from the world itself) and its name. */
 const LEVELS: Readonly<Record<string, readonly [string, string]>> = { "Rainy city": [cityShot, "City"], "Solar system": [spaceShot, "Space"], "Fish tank": [fishShot, "Fish"] };
@@ -440,12 +428,15 @@ const landingView = Def.fragment((h, explain: boolean, noSignIn: boolean, who: s
 export const ProfilePageNoDeps = Def.make({
   init: ($) => {
     const model = { page: $.props.initial, past: [], log: [], online: false, draft: "", waiting: "", copied: null, gif: { busy: false, says: "" }, full: $.props.full, landing: $.props.landing, galaxy: false, made: $.props.made,
-      marking: false, explain: false, noSignIn: false, picked: false, steps: { here: false, asked: false, wrote: false, clean: true, up: false }, status: null };
+      marking: false, explain: false, noSignIn: false, picked: false, steps: { here: false, asked: false, wrote: false, clean: true, up: false }, status: null, artist: null, pick: "Claude Code", reveal: false };
     return $.props.back ? $.set(model).run(FocusNext.make({ step: lockLine($.props.who !== null, model.made) === null ? "galaxy" : "first" })) : model;
   },
   update: ($, message) => {
     switch (message._tag) {
       case "ChangedRelay": return $.evolve({ online: message.online });
+      case "ArtistHere": return $.evolve({ artist: message.agent, landing: false, steps: { ...$.model.steps, here: true } });
+      case "PickedArtist": return $.evolve({ pick: message.name });
+      case "ClickedReveal": return $.evolve({ reveal: !$.model.reveal });
       case "TypedNote": return $.evolve({ draft: message.value });
       case "SubmittedNote": return $.model.draft.trim() ? $.set({ ...$.model, draft: "" }).run(SendNote.make({ text: $.model.draft })) : $.model;
       case "CompletedSendNote": return $.model;
@@ -504,9 +495,10 @@ export const ProfilePageNoDeps = Def.make({
     // An agent's call says it is here; its page_status that it is asking; its first write or edit that lands that it is writing.
     const s = model.steps;
     const steps = call > 0 ? { ...s, here: true, asked: s.asked || r._tag === "Status", wrote: s.wrote || (["WriteFile", "EditFile", "Build", "EditWorld"].includes(r._tag) && error === null) } : s;
-    const next = $.set({ ...model, landing, steps, log: [{ call, tool, error }, ...model.log].slice(0, LOG) })
+    const artist = model.artist ?? (call > 0 ? "Your agent" : null);
+    const next = $.set({ ...model, landing, steps, artist, log: [{ call, tool, error }, ...model.log].slice(0, LOG) })
       .run(ReportPage.make({ call, error, page: model.page }));
-    // The land picker was up and this change took it down: Copy prompt is next.
+    // The land picker was up and this change took it down: Copy is next.
     return $.props.back && choosing($.props.who, $.model) && !choosing($.props.who, model) ? next.run(FocusNext.make({ step: "copy" })) : next;
   },
   subscriptions: () => [
@@ -514,6 +506,8 @@ export const ProfilePageNoDeps = Def.make({
       Stream.map((call) => PageMessage.ReceivedAgentCall({ call })))),
     Subscription.make("relay", Stream.unwrap(Effect.gen(function* () { return (yield* Agent).online; })).pipe(
       Stream.changes, Stream.map((online) => PageMessage.ChangedRelay({ online })))),
+    Subscription.make("hello", Stream.unwrap(Effect.gen(function* () { return (yield* Agent).hello; })).pipe(
+      Stream.map((agent) => PageMessage.ArtistHere({ agent })))),
     Subscription.make("notes", Stream.unwrap(Effect.gen(function* () { return (yield* Agent).notes; })).pipe(
       Stream.map((note) => PageMessage.ChangedNote(note)))),
     Subscription.make("seen", Stream.unwrap(Effect.gen(function* () { return (yield* Agent).seen; })).pipe(
@@ -524,7 +518,7 @@ export const ProfilePageNoDeps = Def.make({
     // Cmd+K and window.agentGalaxy ask for the galaxy here, so every door goes through the same two messages.
     Subscription.make("galaxy", Stream.fromQueue(galaxyAsks).pipe(Stream.map((on) => (on ? PageMessage.ClickedGalaxy() : PageMessage.ClickedBack())))),
   ],
-  view: (h, { page, past, log, online, draft, waiting, copied, gif, full, landing, galaxy, explain, noSignIn, steps, status, made, picked }) => {
+  view: (h, { page, past, log, online, draft, waiting, copied, gif, full, landing, galaxy, explain, noSignIn, steps, status, made, picked, artist, pick, reveal }) => {
     const { room, origin, who } = h.props;
     const locked = lockLine(who !== null, made);
     // The map is drawn by galaxyView.ts in its own layer over the page, up for as long as this element is (its mount);
@@ -534,27 +528,43 @@ export const ProfilePageNoDeps = Def.make({
     if (landing) return landingView(h, explain, noSignIn, who);
     const on = READY.find((w) => Object.entries(w.files).every(([path, text]) => page.files[path] === text));
     const promptText = prompt(linksFor(origin, room));
-    const lines = connectLines(origin, room).map((c) => [c, c.what === "Claude Code" ? "Claude" : c.what] as const);
-    const failed = [{ what: "prompt", text: promptText }, { what: "ask", text: on?.ask ?? "" }, ...connectLines(origin, room)]
+    const artists = artistLines(origin, room);
+    const sel = artists.find((a) => a.name === pick) ?? artists[0];
+    const ask = on?.ask ?? FIRST_ASK;
+    const failed = [{ what: "prompt", text: promptText }, { what: "ask", text: ask }, { what: "line", text: sel.line ?? "" }, { what: "get", text: sel.get ?? "" }]
       .find((c) => copied === `failed: ${c.what}`)?.text;
     const doc = worldDoc(page);
     // A signed-in person whose world is still the untouched starter: one tap says what it starts as.
     const choose = choosing(who, { page, picked, made });
     const stage = stageOf(steps, made);
-    const copyPrompt = (quiet: boolean) => h.button.attr("type", "button").class("big", quiet && "quiet").on("click", PageMessage.ClickedCopy({ what: "prompt", text: promptText }))
-      .attr("title", "Paste it into Claude Code, Codex, opencode or T3 Code")
-      .children(icon(h, copied === "prompt" ? "check" : "copy"), copied === "prompt" ? "Copied" : "Copy prompt");
-    const chips = h.div.class("chips").attrs({ role: "group", "aria-label": "Or add it as an MCP server" }).children(
-      ...lines.map(([c, short]) => h.button.attr("type", "button").key(c.what).attrs({ "aria-label": `${copied === c.what ? "Copied" : "Copy"} the ${c.what} line`, title: c.text })
-        .on("click", PageMessage.ClickedCopy({ what: c.what, text: c.text })).children(icon(h, copied === c.what ? "check" : "plug"), short)));
-    // Only when the clipboard says no is there a line to read: the one to select by hand.
+    const copyIcon = (what: string) => icon(h, copied === what ? "check" : "copy");
+    // The one bright button while connecting: the artist's MCP line, or the paste-in prompt for any other agent.
+    const copyBig = (what: string, text: string, says: string) => h.button.attr("type", "button").class("big", choose && "quiet").on("click", PageMessage.ClickedCopy({ what, text }))
+      .children(copyIcon(what), copied === what ? "Copied" : says);
+    // Only when the clipboard says no is there a line to read: the one to select by hand (the person asked to copy it).
     const byHand = failed !== undefined && h.p.class("by-hand").attr("role", "alert").children("Select and copy:", h.code(failed));
-    const askButton = (ask: string) => h.button.attr("type", "button").class("say").attrs({ "aria-label": "Copy the ask", title: "Then ask your AI this" })
+    const askButton = h.button.attr("type", "button").class("say").attrs({ "aria-label": `Copy "${ask}" to say to your artist` })
       .on("click", PageMessage.ClickedCopy({ what: "ask", text: ask }))
-      .children(icon(h, "chat"), h.span(h.b("Tell your agent: "), ask), icon(h, copied === "ask" ? "check" : "copy"));
-    const galaxyTile = (extra?: string) => h.button.attr("type", "button").class("tile", extra, locked ? "locked" : "next").attrs({ "data-galaxy-tile": "", "aria-label": locked ? `Agent Galaxy: ${locked}` : "Agent Galaxy", title: locked ?? "Walk the galaxy: your land next to everyone's" }).attr("aria-disabled", locked ? "true" : undefined)
-      .on("click", PageMessage.ClickedGalaxy()).children(icon(h, locked ? "lock" : "globe"), "Walk galaxy");
+      .children(icon(h, "chat"), h.span(`"${ask}"`), copyIcon("ask"));
+    const galaxyTile = (extra?: string) => h.button.attr("type", "button").class("tile", extra, locked ? "locked" : "next").attrs({ "data-galaxy-tile": "", "aria-label": locked ? `Agent Galaxy: ${locked}` : "Agent Galaxy", title: locked ?? "Roam: your land next to everyone's" }).attr("aria-disabled", locked ? "true" : undefined)
+      .on("click", PageMessage.ClickedGalaxy()).children(icon(h, locked ? "lock" : "globe"), "Roam");
     const lockView = h.p.class("lock-line").attr("data-galaxy-lock", locked ?? "").children(icon(h, "lock"), locked ?? "");
+    const said = status !== null && h.p.class("said").attr("role", "status").children(icon(h, "bot"), h.span(status));
+    const lastError = log.find((l) => l.call > 0)?.error ?? null;
+    const gotNote = log.find((l) => l.tool.startsWith("your agent got your note"))?.tool;
+    const note = h.form.class("note").key("note").on("submit", PageMessage.SubmittedNote()).children(
+      h.input.attrs({ "aria-label": "A note to your artist", placeholder: "Send your artist a note", maxlength: String(NOTE_MAX), autocomplete: "off" })
+        .value(draft).on("input", ({ value }) => PageMessage.TypedNote({ value })),
+      h.button.attr("type", "submit").children("Send"),
+    );
+    const noteSays = (waiting || gotNote) && h.p.class("note-says").key("note-says").attr("role", "status").children(
+      waiting ? `Waiting for its next step: "${waiting}"` : `Your agent got your note${gotNote!.slice("your agent got your note".length)}`);
+    const acts = h.div.class("tiles", "acts").children(
+      h.button.attr("type", "button").class("tile").attr("aria-label", "Undo").disabled(past.length === 0).on("click", PageMessage.ClickedUndo()).children(icon(h, "undo"), "Undo"),
+      h.button.attr("type", "button").class("tile").attrs({ "aria-label": "Start over", title: "Start over" }).on("click", PageMessage.ClickedReset()).children(icon(h, "reset"), "Reset"),
+      exportButton(h, gif),
+      stage !== "made" && galaxyTile(),
+    );
     return h.div.class("shell", full && "full").children(
       // Someone's codeSplitter page behind everything: its own sandbox (opaque origin, scripts only), no referrer.
       page.backdrop && h.iframe.class("backdrop").key(`bd-${page.backdrop}`).attrs({
@@ -567,77 +577,69 @@ export const ProfilePageNoDeps = Def.make({
         full && h.button.attr("type", "button").class("full-toggle").attr("title", "Show the console").on("click", PageMessage.ClickedFull()).children("Show"),
       ),
       choose && landPicker(h),
-      // The console: a terminal window in the middle, over the world, until Hide puts it away. Its title bar, the
-      // step strip, then what happened as a command line shows it (left) beside the buttons (right).
-      !full && h.aside.class("dock").attr("aria-label", "Console").children(
+      // The console, over the world until Hide puts it away: one stage at a time, as pictures (owner, 2026-11-29).
+      // Bring your artist (the gate: its MCP line, a peek at what it can make), connected (one thing to say), building
+      // (small, so you watch), made (roam). The room's link never shows unless the eye is pressed.
+      !full && h.aside.class("dock", stage !== "connect" && "slim").attrs({ "aria-label": "Console", "data-stage": stage }).children(
         h.div.class("dock-head").children(
-          h.h2.children(h.span.class("t-dot", online && "on").attr("aria-hidden", "true"), "agentworld", h.span.class("t-path").children(` ~/r/${room}`)),
-          h.button.attr("type", "button").class("hide").attr("title", "Put the console away to see your world").on("click", PageMessage.ClickedFull()).children("Hide"),
-        ),
-        stripView(h, steps, status, locked, choose),
-        h.div.class("term-body").children(
-          termView(h, termLines(room, online, steps, log)),
-          h.div.class("term-side").children(
-            // Are we connected? Said here, and by your agent in its own chat (relay.ts asks it to).
-            h.p.class("conn", steps.here && "on").attr("role", "status").children(
-              h.span.class("live", online && "on").children(!online ? "Connecting" : steps.here ? "Connected: your agent is here" : "Ready for your agent"),
-              h.span.class("secret").attr("title", "Anyone with this page's link can change your world").children(icon(h, "key"), "Link is secret"),
-            ),
-            // The flow first: copy, paste, watch.
-            stepsView(h, copied !== null && copied !== "ask" && !copied.startsWith("failed"), steps.here, steps.up, log.find((l) => l.call > 0)),
-            // Then one thing to do now, and only that (owner, 2026-11-27): connect your agent; connected, say what
-            // you want; your world made, the achievement and the galaxy we all build together.
-            stage === "connect" && h.section.class("now-card").attrs({ "data-stage": "connect", "aria-label": "Connect your agent" }).children(
-              h.h3.children(icon(h, "plug"), "Connect your agent"),
-              h.p("Copy the prompt and paste it into your agent's chat. It connects over MCP and says so."),
-              copyPrompt(choose),
-              chips,
-              byHand,
-              // What's possible, once, at the start: a yes opens the levels.
-              h.details.class("see").children(
-                h.summary.children(icon(h, "sparkles"), "Want to see what is possible first?"),
-                h.p.class("warn").children(icon(h, "info"), "A level replaces your world. Undo brings it back until you reload."),
-                levelCards(h, on?.name),
-                on && askButton(on.ask),
-              ),
-            ),
-            stage === "ask" && h.section.class("now-card", "on").attrs({ "data-stage": "ask", "aria-label": "Tell your agent what you want" }).children(
-              h.h3.children(icon(h, "check"), "Connected! Now explain what you want"),
-              h.p("Type it into your agent's chat, in your own words. Like this:"),
-              askButton(on?.ask ?? EXAMPLE_ASK),
-            ),
-            stage === "made" && h.section.class("now-card", "won").attrs({ "data-stage": "made", "aria-label": "Achievement" }).children(
-              h.p.class("badge").children(icon(h, "sparkles"), "Achievement unlocked: World builder"),
-              h.h3("Now let's build our galaxy, as a group!"),
-              h.p("Your land goes next to everyone else's. Walk over, see what they made, and keep changing yours."),
-              galaxyTile("big-tile"),
-              locked && lockView,
-            ),
-            // Once your agent is here: a note it picks up with the reply to its next call.
-            steps.here && h.form.class("note").key("note").on("submit", PageMessage.SubmittedNote()).children(
-              h.input.attrs({ "aria-label": "A note to your agent", placeholder: "Send your agent a note", maxlength: String(NOTE_MAX), autocomplete: "off" })
-                .value(draft).on("input", ({ value }) => PageMessage.TypedNote({ value })),
-              h.button.attr("type", "submit").children("Send"),
-            ),
-            steps.here && h.p.class("note-says").key("note-says").attr("role", "status").children(
-              waiting ? `Waiting for its next step: "${waiting}". If it has stopped, say anything in its chat.` : "It reads this with its next step."),
-            h.h3.class("or").children("Your world"),
-            h.div.class("tiles", "acts", stage === "made" && "three").children(
-              h.button.attr("type", "button").class("tile").attr("aria-label", "Undo").disabled(past.length === 0).on("click", PageMessage.ClickedUndo()).children(icon(h, "undo"), "Undo"),
-              h.button.attr("type", "button").class("tile").attrs({ "aria-label": "Start over", title: "Start over" }).on("click", PageMessage.ClickedReset()).children(icon(h, "reset"), "Reset"),
-              exportButton(h, gif),
-              stage !== "made" && galaxyTile(),
-            ),
-            stage !== "made" && locked && lockView,
-            !gif.busy && gif.says !== "" && h.p.class("muted").attr("role", "status").children(gif.says),
-            // Connected, the prompt stays at hand, small, for a second agent or a new chat.
-            stage !== "connect" && h.details.class("again").children(
-              h.summary.children(icon(h, "plug"), "Connect another agent"),
-              copyPrompt(true),
-              chips,
-              byHand,
-            ),
+          h.h2.children(h.span.class("t-dot", "live", online && "on").attrs({ role: "img", "aria-label": online ? "The studio is open" : "Opening the studio" }), "agentworld",
+            h.span.class("t-path").children(` ~/r/${masked(room, room, reveal)}`)),
+          h.div.class("head-btns").children(
+            h.button.attr("type", "button").class("eye").attrs({ "aria-pressed": reveal ? "true" : "false", "aria-label": reveal ? "Hide the secret link" : "Show the secret link", title: "Your room's link is its key: hidden while you stream" })
+              .on("click", PageMessage.ClickedReveal()).children(icon(h, reveal ? "eyeOff" : "eye")),
+            h.button.attr("type", "button").class("hide").attr("title", "Put the console away to see your world").on("click", PageMessage.ClickedFull()).children("Hide"),
           ),
+        ),
+        h.div.class("stage-body").children(
+          stage === "connect" && h.section.class("stage").attr("aria-label", "Bring your artist").children(
+            h.h3.class("stage-title").children("Bring your artist"),
+            linkView(h, null),
+            h.div.class("picker").attrs({ role: "group", "aria-label": "Your artist" }).children(
+              ...artists.map((a) => h.button.attr("type", "button").key(a.name).attrs({ "aria-pressed": a.name === sel.name ? "true" : "false", "data-artist": a.name })
+                .on("click", PageMessage.PickedArtist({ name: a.name })).children(a.name))),
+            sel.line !== null
+              ? h.div.class("term-pic").attrs({ role: "group", "aria-label": `In your terminal, for ${sel.name}` }).children(
+                h.div.class("tp-bar").attr("aria-hidden", "true").children(h.i(), h.i(), h.i()),
+                h.p.class("tp-line").children(h.span.class("tp-mark").attr("aria-hidden", "true").children("1"), h.code(masked(sel.line, room, reveal)), copyBig("line", sel.line, "Copy")),
+                h.p.class("tp-line").children(h.span.class("tp-mark").attr("aria-hidden", "true").children("2"), h.code(`$ ${sel.run}`), h.span.class("tp-caret").attr("aria-hidden", "true")),
+              )
+              : h.div.class("term-pic", "other").children(
+                h.p("Any agent that can run curl: paste this into its chat."),
+                copyBig("prompt", promptText, "Copy the prompt"),
+              ),
+            byHand,
+            sel.get !== null && h.p.class("no-artist").children(h.span("No artist?"), h.code(sel.get),
+              h.button.attr("type", "button").class("mini").attrs({ "aria-label": "Copy the install line" }).on("click", PageMessage.ClickedCopy({ what: "get", text: sel.get })).children(copyIcon("get"))),
+            // A peek at what an artist makes here, until yours connects: a level replaces the world (Undo brings it back).
+            h.div.class("tease").children(icon(h, "eye"), levelCards(h, on?.name)),
+            factsView(h),
+            h.div.class("tiles", "acts", "solo").children(galaxyTile()),
+          ),
+          stage === "ask" && h.section.class("stage", "on").attr("aria-label", "Connected").children(
+            linkView(h, artist),
+            h.p.class("connected").attr("role", "status").children("Connected"),
+            h.p.class("say-it").children("Say this in its chat:"),
+            askButton,
+            byHand,
+            said,
+            note, noteSays,
+          ),
+          stage === "build" && h.section.class("stage", "busy").attr("aria-label", "Building").children(
+            h.p.class("who").children(h.span.class("t-dot", "on").attr("aria-hidden", "true"), artist ?? "Your agent"),
+            said,
+            !steps.clean && h.p.class("oops").attr("role", "alert").children(icon(h, "info"), lastError ?? "Your artist is fixing an error"),
+            note, noteSays,
+          ),
+          stage === "made" && h.section.class("stage", "won").attr("aria-label", "Your world is made").children(
+            h.p.class("badge").children(icon(h, "sparkles"), "World builder"),
+            galaxyTile("big-tile"),
+            locked && lockView,
+            said,
+            note, noteSays,
+          ),
+          stage !== "connect" && acts,
+          stage !== "made" && stage !== "connect" && locked && lockView,
+          !gif.busy && gif.says !== "" && h.p.class("muted").attr("role", "status").children(gif.says),
         ),
       ),
     );

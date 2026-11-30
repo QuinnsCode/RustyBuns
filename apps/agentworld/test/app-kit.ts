@@ -1,6 +1,7 @@
 // `local()`: the app in this process, no browser and no network. The real relay (the MCP and HTTP doors) with a
 // stand-in page behind it that does what the open page does with a call: the same check (decode), the same change and
 // undo history (step), the same answers (answers.ts). The sealed frame doesn't run, so page_read hears no errors.
+import { check } from "@rustybuns/util/guard";
 import { parseJson } from "@rustybuns/util/http";
 import { changed, checked, fileRead, looked, noteBox } from "../src/answers.ts";
 import { type Page, starter } from "../src/page.ts";
@@ -27,7 +28,8 @@ export function local() {
   };
   const notes = noteBox();
   const relay: Relay = new Relay(() => (frame) => {
-    const m = ToPage(parseJson(frame));
+    const m = check(ToPage, parseJson(frame));
+    if (!m) return; // a hello (an agent connected): no call to answer
     queueMicrotask(() => { const a = answer(m.name, m.args); relay.heard({ t: "reply", id: m.id, ...a, result: notes.carry(a.result) }); });
   });
   let id = 0;

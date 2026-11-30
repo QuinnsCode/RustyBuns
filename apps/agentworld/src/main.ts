@@ -1,4 +1,4 @@
-// The browser entry: find this page's room (its address, /r/<room>, or a new one), bring back its world (what the
+// The browser entry: find this page's room (a /r/<room> link, this tab's, or a new one), bring back its world (what the
 // server keeps, so every browser sees the same one; this browser's copy when the server has none, or when it holds a
 // change that never got there), ask whether that world is made (lock.ts), and mount the page with the agents' doors up.
 import { devtools } from "#devtools";
@@ -27,9 +27,15 @@ const newRoom = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b)
 const back = location.pathname === "/" ? await backFromSignIn() : null;
 // Signed in already and back at the root: straight to your world, no landing.
 const returning = location.pathname === "/" && back === null && login() ? mine() : null;
-const here = back ?? returning ?? location.pathname.match(/^\/r\/([^/]+)\/?$/)?.[1];
+// The room's link is its key, so it stays out of the address bar (owner, 2026-11-29: people stream this page): the page
+// shows as /world, and this tab keeps its room (sessionStorage), so a reload opens the same world. A /r/<room> link
+// still opens it; /world in a new tab opens your own world, or a new one.
+const TAB = "agentworld:tab";
+const tabRoom = () => { try { return sessionStorage.getItem(TAB); } catch { return null; } };
+const here = back ?? returning ?? location.pathname.match(/^\/r\/([^/]+)\/?$/)?.[1] ?? (location.pathname === "/world" ? tabRoom() ?? mine() : null);
 const room = here && ROOM.test(here) ? here : newRoom();
-if (location.pathname !== `/r/${room}`) history.replaceState(null, "", `/r/${room}${location.search}`);
+try { sessionStorage.setItem(TAB, room); } catch { /* storage off: a reload makes a new room */ }
+if (location.pathname !== "/world") history.replaceState(null, "", `/world${location.search}`);
 
 const kept = (() => { try { return localStorage.getItem(savedKey(room)); } catch { return null; } })();
 const unsent = (() => { try { return localStorage.getItem(unsavedKey(room)) !== null; } catch { return false; } })();

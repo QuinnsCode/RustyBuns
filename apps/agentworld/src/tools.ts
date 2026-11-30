@@ -1,7 +1,7 @@
 // The world's tools as one list, for every door: WebMCP in the page (agent.ts), and HTTP and MCP in the relay
 // (relay.ts), for an agent in a terminal (Claude Code, Codex, opencode). No DOM or Bun here: the Worker, the
 // local dev server and the page all import it. The frames between the relay and the page are here too.
-import { arr, bool, obj, opt, raw, int, str, type Of } from "@rustybuns/util/guard";
+import { arr, bool, obj, oneOf, opt, raw, int, str, type Of } from "@rustybuns/util/guard";
 import type { Hints, InputSchema } from "@rustybuns/util/commands";
 import { Schema, SchemaIssue } from "effect";
 import { Build, EditFile, EditWorld, FILE_MAX, FILES_MAX, Path, plain, Reset, SetBackdrop, WORLD_MAX, WriteFile } from "./page.ts";
@@ -112,6 +112,17 @@ export const toolNames = new Set([...listTools(), ...BUILD_TOOLS].map((t) => t.n
 /** The relay to the page: run this tool with these arguments. */
 export const ToPage = obj({ t: str(8, { re: /^call$/ }), id: int(1, Number.MAX_SAFE_INTEGER), name: str(64), args: raw });
 export type ToPage = Of<typeof ToPage>;
+/** The agents the page knows by name; any other is "Your agent". */
+export const ARTISTS = ["Claude Code", "Codex", "opencode", "T3 Code", "Your agent"] as const;
+/** An MCP client's own name (clientInfo.name: "claude-code", "codex-mcp-client", "opencode") as the page shows it. Never
+ *  the raw string: it comes from outside. */
+export const artistOf = (raw: unknown): typeof ARTISTS[number] => {
+  const n = typeof raw === "string" ? raw.toLowerCase() : "";
+  return n.includes("claude") ? "Claude Code" : n.includes("codex") ? "Codex" : n.includes("opencode") ? "opencode" : n.includes("t3") ? "T3 Code" : "Your agent";
+};
+/** The relay to the page: an agent's MCP client just connected (initialize), before it has called anything. */
+export const Hello = obj({ t: str(8, { re: /^hello$/ }), agent: oneOf(ARTISTS) });
+export type Hello = Of<typeof Hello>;
 /** The page to the relay: what came of call `id`. */
 export const FromPage = obj({ t: str(8, { re: /^reply$/ }), id: int(1, Number.MAX_SAFE_INTEGER), ok: bool(), result: raw, error: opt(str(2000)) });
 export type FromPage = Of<typeof FromPage>;

@@ -11,7 +11,7 @@ import { connectSocket } from "@rustybuns/util/socket";
 import { Context, Effect, Layer, Queue, Schema, Stream } from "effect";
 import { changed, checked, fileRead, looked, noteBox, refused } from "./answers.ts";
 import type { Page } from "./page.ts";
-import { BUILD_TOOLS, decode, decodeReadFile, type FromPage, inputSchema, READ, READ_FILE, Request, ToPage, type Tool, TOOLS } from "./tools.ts";
+import { BUILD_TOOLS, decode, decodeReadFile, type FromPage, Hello, inputSchema, READ, READ_FILE, Request, ToPage, type Tool, TOOLS } from "./tools.ts";
 import { SAID_KEY, worldDoc } from "./world.ts";
 
 export { Request };
@@ -19,7 +19,7 @@ export const Call = Schema.Struct({ call: Schema.Number, tool: Schema.String, re
 export type Call = typeof Call.Type;
 
 export interface Report { readonly call: number; readonly error: string | null; readonly page: Page }
-/** An agent's page_read, and what the world's frame said (world.ts), for the page's step strip. */
+/** An agent's page_read, and what the world's frame said (world.ts), for the console's stage. */
 export const Seen = Schema.Literals(["read", "start", "loaded", "error"]);
 export type Seen = typeof Seen.Type;
 
@@ -30,6 +30,8 @@ export class Agent extends Context.Service<Agent, {
   readonly seen: Stream.Stream<Seen>;
   /** Whether the room's relay is connected: agents in a terminal can reach the page while it is. */
   readonly online: Stream.Stream<boolean>;
+  /** An agent's MCP client connected to this room (relay.ts's hello), by the name the page shows. */
+  readonly hello: Stream.Stream<string>;
   /** The person's note for the agent (page_send_note): what is waiting, and what a reply just took. */
   readonly notes: Stream.Stream<Note>;
   /** What came of a call (0 for a person's click): answers the agent waiting on it. */
@@ -74,6 +76,7 @@ const PALETTE: Readonly<Record<string, { ask?: string }>> = {
 export const layer = (room: string, initial: Page) => Layer.effect(Agent, Effect.gen(function* () {
   const queue = yield* Queue.unbounded<Call>();
   const online = yield* Queue.unbounded<boolean>();
+  const hello = yield* Queue.unbounded<string>();
   const seen = yield* Queue.unbounded<Seen>();
   const notes = yield* Queue.unbounded<Note>();
   const box = noteBox((n) => Queue.offerUnsafe(notes, n));
@@ -155,9 +158,10 @@ export const layer = (room: string, initial: Page) => Layer.effect(Agent, Effect
     ...BUILD_TOOLS.map((t): Command => ({ name: t.name, title: t.title, group: "Page", description: t.description, inputSchema: inputSchema(t.schema),
       palette: false, execute: (args) => built(t, args) })),
   ] satisfies Command[]).map(carrying));
-  const link = connectSocket<ToPage, FromPage>(() => socketUrl(room), {
-    decode: (v) => check(ToPage, v),
+  const link = connectSocket<ToPage | Hello, FromPage>(() => socketUrl(room), {
+    decode: (v) => check(ToPage, v) ?? check(Hello, v),
     onMessage: (m) => {
+      if ("agent" in m) { Queue.offerUnsafe(hello, m.agent); return; }
       runCommand(m.name, m.args, "agent").then((r) => replyOf(m.id, r), (e: unknown) => ({ t: "reply" as const, id: m.id, ok: false, result: null, error: e instanceof Error ? e.message : String(e) }))
         .then((frame) => link.send(frame));
     },
@@ -168,6 +172,7 @@ export const layer = (room: string, initial: Page) => Layer.effect(Agent, Effect
   return Agent.of({
     calls: Stream.fromQueue(queue),
     online: Stream.fromQueue(online),
+    hello: Stream.fromQueue(hello),
     seen: Stream.fromQueue(seen),
     notes: Stream.fromQueue(notes),
     report: (r) => Effect.sync(() => {

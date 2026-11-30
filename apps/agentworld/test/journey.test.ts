@@ -1,7 +1,8 @@
 // The whole walk, as a person takes it, through the running app (scripts/dev.ts, a stand-in eqosys, headless Chrome):
-// land on the one-screen landing, Create your world, sign in, back on your world with Pick your land focused (keep the
-// desert, and Copy prompt has the focus), your AI reads,
-// says what it is doing and edits the starter (an edit alone makes the world, as a write does), the world is up, the
+// land on the one-screen landing, Create your world, sign in, back on your world (at /world, the room's link never in
+// the address bar) with Pick your land focused (keep the desert, and Copy has the focus), your artist connects over MCP
+// and the console says Connected, it says what it is doing and edits the starter (an edit alone makes the world, as a
+// write does), the world is up, the
 // Galaxy tile unlocks and is the bright one, pointing at it gets the galaxy ready before any click, you sign for your
 // land and walk east onto the next plot; on the next visit the page gets it ready by itself with your plot, and the
 // click only shows it; back at the root you go straight to your world. Plus: signed out, a locked tile gets nothing ready.
@@ -41,8 +42,10 @@ test("landing to world to galaxy: one bright next step on each screen, and the g
   eqosys.as({ id: "u_ada", email: "ada@example.com", name: "Ada" });
   const room = await signIn(tab, eqosys.url);
   await waitFor(tab, "Pick your land focused", `document.activeElement?.matches(".pick [data-land]")`);
-  expect(await tab.eval<string>(`document.querySelector(".strip .next").textContent`)).toBe("Next: pick your land");
+  expect(await tab.eval<string>(`document.querySelector(".dock").dataset.stage`)).toBe("connect");
   expect(await tab.eval<boolean>(`document.querySelector(".dock button.big").classList.contains("quiet")`)).toBe(true);
+  // Streaming this: the room shows nowhere on screen or in the address bar until the eye is pressed.
+  expect(await tab.eval<boolean>(`location.href.includes(${JSON.stringify(room)}) || document.body.innerText.includes(${JSON.stringify(room)})`)).toBe(false);
   await tab.eval(`document.querySelector(".pick-keep").click()`);
   await waitFor(tab, "Copy focused", `document.activeElement?.matches(".dock button.big:not(.quiet)")`);
   expect(await tab.eval<boolean>(`!!document.querySelector(".landing")`)).toBe(false);
@@ -53,27 +56,32 @@ test("landing to world to galaxy: one bright next step on each screen, and the g
   expect(await galaxyFetches(tab)).toEqual([]);
   expect([...eqosys.unlocked]).toEqual([]);
 
-  // The AI: looks, says what it's doing, then changes the starter with one edit (no whole-file write).
+  // The artist starts with the room's MCP line: Claude Code's initialize, and the console says Connected, by name.
   await waitFor(tab, "the relay", `!!document.querySelector(".live.on")`, 20_000);
+  const mcp = await fetch(`${base}/api/r/${room}/mcp`, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "claude-code", version: "2" } } }) });
+  expect(mcp.ok).toBe(true);
+  await waitFor(tab, "Connected", `document.querySelector(".dock").dataset.stage === "ask" && document.querySelector(".link.on")?.textContent.includes("Claude Code")`);
+  // Then it looks, says what it's doing, and changes the starter with one edit (no whole-file write).
   await tool(tab, "page_read", {});
   await tool(tab, "page_status", { text: "Asking about your world" });
-  expect(await tab.eval<string>(`document.querySelector(".strip .said")?.textContent`)).toContain("Asking about your world");
+  expect(await tab.eval<string>(`document.querySelector(".dock .said")?.textContent`)).toContain("Asking about your world");
   // A note typed in the console goes to the agent with the reply to its next call.
   await tab.eval(`(() => { const i = document.querySelector(".note input"); i.value = "add a pond"; i.dispatchEvent(new Event("input", { bubbles: true })); })()`);
   await tab.eval(`document.querySelector(".note button").click()`);
   await waitFor(tab, "the note waiting", `document.querySelector(".note-says")?.textContent.includes("add a pond")`);
   expect(await tool(tab, "page_edit_file", { path: "world.js", find: "cactus(18,", replace: "cactus(30," })).toMatchObject({ ok: true, user_note: "add a pond" });
-  await waitFor(tab, "the note taken", `document.querySelector(".term-out").textContent.includes("your agent got your note")`);
+  await waitFor(tab, "the note taken", `document.querySelector(".note-says")?.textContent.includes("got your note")`);
 
-  // The world is up: the Galaxy tile unlocks and is the one bright control; the strip says what's next.
+  // The world is up: the console says made, and Roam unlocks and is the one bright control.
   await waitFor(tab, "the galaxy unlocked", `!!document.querySelector("[data-galaxy-tile].next")`, 45_000);
-  // The focus goes on from Copy to the Galaxy tile, the next step.
+  // The focus goes on to Roam, the next step.
   await waitFor(tab, "the Galaxy tile focused", `document.activeElement?.matches("[data-galaxy-tile].next")`);
-  expect(await tab.eval<string>(`document.querySelector(".strip .next").textContent`)).toBe("Next: open the galaxy");
+  expect(await tab.eval<string>(`document.querySelector(".dock").dataset.stage`)).toBe("made");
   // Made, it is kept on the eqosys account, and eqosys's toast says so.
   await waitFor(tab, "the achievement toast", `document.querySelector(".eq-toasts")?.textContent.includes("world-builder")`);
   expect([...eqosys.unlocked]).toEqual(["played", "world-builder"]);
-  expect(await tab.eval<boolean>(`document.querySelector(".dock button.big").classList.contains("quiet")`)).toBe(true);
+  expect(await tab.eval<boolean>(`!document.querySelector(".dock button.big:not(.quiet)")`)).toBe(true);
 
   // Pointing at it gets the galaxy ready. Not signed for your land yet, so no plot is claimed, but three.js, the scene
   // and your own land are ready before any click.
@@ -118,7 +126,7 @@ test("landing to world to galaxy: one bright next step on each screen, and the g
 
   // Back at the root another day, signed in: straight to your world, no landing.
   await load(chrome.cdp, tab, base, 0);
-  await waitFor(tab, "your world", `location.pathname === "/r/${room}" && !!document.querySelector(".dock")`, 30_000);
+  await waitFor(tab, "your world", `location.pathname === "/world" && sessionStorage.getItem("agentworld:tab") === "${room}" && !!document.querySelector(".dock")`, 30_000);
   expect(await tab.eval<boolean>(`!!document.querySelector(".landing")`)).toBe(false);
   expect(tab.noise.filter((n) => !n.startsWith("HTTP "))).toEqual([]);
 });

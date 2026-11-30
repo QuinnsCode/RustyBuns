@@ -6,7 +6,7 @@ import { Effect } from "effect";
 import { BUILD_TOOLS, decode, decodeReadFile, inputSchema, type Request, TOOLS } from "../src/tools.ts";
 import { apply, FILE_MAX, listing, type Page, starter, WORLD_MAX } from "../src/page.ts";
 import { worldDoc, WORLD_CSP } from "../src/world.ts";
-import { step, termLines, connectLines, CopyText, CreateWorld, FocusNext, MarkMade, PageMessage, ProfilePageNoDeps, ReportPage } from "../src/ProfilePage.ts";
+import { step, connectLines, CopyText, CreateWorld, FocusNext, MarkMade, PageMessage, ProfilePageNoDeps, ReportPage } from "../src/ProfilePage.ts";
 import { READY } from "../src/worlds.ts";
 
 const tool = (name: string) => TOOLS.find((t) => t.name === name)!;
@@ -107,24 +107,20 @@ test("world_build on a ready-made world gives it an index.html that runs a modul
   expect(step(built.model, { _tag: "Undo" }).model.page).toEqual(page);
 });
 
-test("a person's Start over shows in the agent's log", () =>
-  run(Effect.gen(function* () {
-    const s = yield* HtmlScene.make(ProfilePageNoDeps, props);
-    s.click(HtmlLocator.role("button", { name: "Start over" }))
-      .expectExact(ReportPage)
-      .resolve(ReportPage, PageMessage.CompletedReportPage())
-      .expect(Locator.text("start over (you)")).toExist();
-  })));
-
-test("a copy button copies its agent's line for this room, and says so", () =>
+test("the artist's MCP line copies whole, but the room never shows until the eye is pressed", () =>
   run(Effect.gen(function* () {
     const claude = connectLines(props.origin, props.room)[0]!;
     expect(claude.text).toBe("claude mcp add --transport http agentworld http://localhost/api/r/testroom0001/mcp");
     const s = yield* HtmlScene.make(ProfilePageNoDeps, props);
-    s.click(HtmlLocator.role("button", { name: "Copy the Claude Code line" }))
+    s.expect(Locator.text(props.room, { exact: false })).toBeAbsent()
+      .click(HtmlLocator.role("button", { name: "Copy" }))
       .expectExact(CopyText)
-      .resolve(CopyText, PageMessage.CompletedCopy({ what: "Claude Code" }))
-      .expect(HtmlLocator.role("button", { name: "Copied the Claude Code line" })).toExist();
+      .resolve(CopyText, PageMessage.CompletedCopy({ what: "line" }))
+      .expect(HtmlLocator.role("button", { name: "Copied" })).toExist()
+      .click(HtmlLocator.role("button", { name: "Show the secret link" }))
+      .expect(Locator.text(claude.text)).toExist()
+      .click(HtmlLocator.role("button", { name: "Hide the secret link" }))
+      .expect(Locator.text(props.room, { exact: false })).toBeAbsent();
   })));
 
 test("Hide puts the console away, Show brings it back, and ?full opens with it put away", () =>
@@ -138,58 +134,39 @@ test("Hide puts the console away, Show brings it back, and ?full opens with it p
     full.expect(HtmlLocator.role("button", { name: "Show" })).toExist();
   })));
 
-test("the step strip follows the agent: read, status, write, and a clean load is \"Your world is up\"; a frame error stops short", () =>
+test("one stage at a time: bring your artist, connected the moment its MCP connects, building, then made; a frame error stops short", () =>
   run(Effect.gen(function* () {
-    const now = (says: string) => Locator.inside(Locator.attr("aria-current", "step"), Locator.text(says));
+    const stage = (name: string) => HtmlLocator.role("region", { name });
     const call = (n: number, request: Request) => PageMessage.ReceivedAgentCall({ call: { call: n, tool: "agent", request } });
-    const s = yield* HtmlScene.make(ProfilePageNoDeps, props);
-    s.expect(now("Waiting for your AI")).toExist()
-      .subscription("seen", PageMessage.Saw({ what: "read" })).expect(now("Your AI is here")).toExist()
+    const s = yield* HtmlScene.make(ProfilePageNoDeps, { ...props, who: "Ada" });
+    s.expect(stage("Bring your artist")).toExist()
+      // The agent started with the MCP line: connected, by name, before it has called anything.
+      .subscription("hello", PageMessage.ArtistHere({ agent: "Claude Code" }))
+      .expect(stage("Bring your artist")).toBeAbsent()
+      .expect(stage("Connected")).toExist()
+      .expect(HtmlLocator.role("img", { name: "Claude Code is connected to the studio" })).toExist()
       .subscription("agent", call(1, { _tag: "Status", text: "Asking about the ground" }))
       .resolve(ReportPage, PageMessage.CompletedReportPage())
-      .expect(now("Asking you about your world")).toExist()
       .expect(Locator.text("Asking about the ground")).toExist()
       .subscription("agent", call(2, { _tag: "WriteFile", path: "world.js", text: "// dunes" }))
       .resolve(ReportPage, PageMessage.CompletedReportPage())
-      .expect(now("Writing the code")).toExist()
+      .expect(stage("Building")).toExist()
       .subscription("seen", PageMessage.Saw({ what: "start" }))
       .subscription("seen", PageMessage.Saw({ what: "error" }))
       .subscription("seen", PageMessage.Saw({ what: "loaded" }))
-      .expect(now("Writing the code")).toExist()
+      .expect(stage("Building")).toExist()
       .subscription("seen", PageMessage.Saw({ what: "start" }))
       .subscription("seen", PageMessage.Saw({ what: "loaded" }))
-      .expect(now("Your world is up")).toExist()
+      .expect(stage("Your world is made")).toExist()
       // Up after the AI's write: the page saves the world as made.
-      .resolve(MarkMade, PageMessage.MadeWorld({ made: true }));
+      .resolve(MarkMade, PageMessage.MadeWorld({ made: true }))
+      .expect(HtmlLocator.role("button", { name: "Agent Galaxy" })).toExist();
     // A status changes no file and leaves nothing to undo.
     const story = yield* Story.make(ProfilePageNoDeps, props);
     story.send(call(1, { _tag: "Status", text: "Asking about the weather" }));
     expect([story.model.status, story.model.past.length, story.model.page]).toEqual(["Asking about the weather", 0, starter]);
     story.resolve(ReportPage, PageMessage.CompletedReportPage());
   })));
-
-test("the console is one thread: connect (the levels offered once), then say what you want, then the achievement and the galaxy", () =>
-  run(Effect.gen(function* () {
-    const card = (name: string) => HtmlLocator.role("region", { name });
-    const peek = Locator.text("Want to see what is possible first?");
-    const s = yield* HtmlScene.make(ProfilePageNoDeps, { ...props, who: "Ada" });
-    s.expect(card("Connect your agent")).toExist().expect(peek).toExist()
-      .subscription("seen", PageMessage.Saw({ what: "read" }))
-      .expect(card("Connect your agent")).toBeAbsent().expect(peek).toBeAbsent()
-      .expect(card("Tell your agent what you want")).toExist();
-    const made = yield* HtmlScene.make(ProfilePageNoDeps, { ...props, who: "Ada", made: true });
-    made.expect(card("Achievement")).toExist().expect(Locator.text("Achievement unlocked: World builder", { exact: false })).toExist()
-      .expect(HtmlLocator.role("button", { name: "Agent Galaxy" })).toExist();
-  })));
-
-test("the console ends on what to do in your agent, and says nothing while the agent is writing", () => {
-  const none = { here: false, asked: false, wrote: false, clean: true, up: false };
-  const last = (s: Partial<typeof none>) => termLines("r", true, { ...none, ...s }, []).at(-1);
-  expect(last({})).toEqual(["you", "waiting for you: paste the prompt into your agent"]);
-  expect(last({ here: true, asked: true })).toEqual(["you", "waiting for you: type what you want into your agent"]);
-  expect(last({ here: true, wrote: true })?.[0]).not.toBe("you");
-  expect(last({ here: true, wrote: true, up: true })).toEqual(["you", "to change it, type what you want into your agent"]);
-});
 
 test("the Galaxy is locked until your world is made: a ready-made world doesn't make it, your AI's clean write does", () =>
   run(Effect.gen(function* () {

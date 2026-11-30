@@ -1,8 +1,10 @@
-// The links at the bottom of the landing (ProfilePage.ts) and of the About page (about.ts): one list for both.
+// The links at the bottom of the landing (ProfilePage.ts) and of the About, Your data and Privacy pages (about.ts): one
+// list for all.
 export const FOOT_LINKS: readonly (readonly [string, string])[] = [
   ["Home", "/"],
   ["About", "/about"],
-  ["What we keep", "/about#kept"],
+  ["Your data", "/your-data"],
+  ["Privacy", "/privacy"],
   ["Source on GitHub", "https://github.com/QuinnsCode/RustyBuns/tree/main/apps/agentworld"],
   ["Rusty Buns", "https://github.com/QuinnsCode/RustyBuns"],
 ];

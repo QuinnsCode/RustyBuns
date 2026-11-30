@@ -20,7 +20,7 @@ steps: Connect your agent, Ask for your world, Walk the galaxy. How it goes:
 3. Pick your land with one tap (a hill village or a neon city, or keep the desert), connect your AI and make it yours: it asks you three things, then writes the code while you watch.
 4. Then the galaxy opens: your world joins one big map you can walk.
 
-Open the page. It gives itself a room (`/r/<room>` in the address bar) and lands on one screen over a rainy night
+Open the page. It gives itself a room and lands on one screen over a rainy night
 city, all of it on one screen with no scrolling: the sign, the pitch, the four parts it's built from (Effect
 UI, WebMCP, Cloudflare Artifacts, Effect), the three steps as pictures, and one bright button. **Create your world**
 signs you in with eqosys and opens your world: the server keeps one per account (`POST /api/me/world`), the room you
@@ -31,23 +31,37 @@ the **World builder** achievement (built signed out, it is sent when you sign in
 one click with no AI connected, on the landing, in the console and in Cmd+K, each with one thing to ask your AI next.
 When your AI first reads the page or changes it, the landing gives way to your world; "Skip to the page" does it by
 hand. Connecting your AI is in the console, where it is the next step. **How it's built** opens the longer story under
-the landing. A room this browser already kept opens straight on its page. The console is a terminal window in the middle of
-the screen (**Hide** puts it away, **Show** brings it back): on the left what happened, the way a command line shows it
-(connecting to the relay, connected, each call and how it went), ending in what you have to do in your own agent
-("type what you want into your agent": a note typed in the console waits for its next call). On the right: whether your agent is connected (it also
-says so in its own chat); the flow (copy the prompt, paste into your agent, watch it build); then one card with the one
-thing to do now. First **Connect your agent** (Copy prompt and the MCP lines), with **Want to see what is possible
-first?** folded under it: the ready-made worlds as photo cards (a level replaces your world; Undo brings it back until
-you reload), offered only until your agent connects. Connected, **Now explain what you want**, with an ask to copy.
-Your world made, **Achievement unlocked: World builder** and **Now let's build our galaxy, as a group!** with Walk
-galaxy as the big button. Under the card, **Your world** (Undo, Reset, Save a GIF) and, once connected, **Connect
-another agent** folded away. A page cannot start a turn in your agent, so you talk to it in its own chat. Once it is
+the landing. A room this browser already kept opens straight on its page.
+
+**The room's link is its key, so it never shows unless you ask** (people stream this page). The address bar says
+`/world` (this tab keeps its room in `sessionStorage`, so a reload opens the same world; a `/r/<room>` link still
+opens one), the console shows the room as `••••••`, and its eye button shows it until pressed again. Copy buttons put
+the whole line on the clipboard without showing it. What we keep and what stays with you: `/your-data` (plain words)
+and `/privacy`.
+
+The console is one stage at a time, as pictures (we are the studio, you bring the artist). **Hide** puts it away,
+**Show** brings it back.
+
+1. **Bring your artist**, in the middle: your artist and the studio joined by an unplugged wire; pick Claude Code,
+   Codex, opencode, T3 Code or Other; a picture of a terminal with 1, the artist's `mcp add` line and **Copy**, and 2,
+   the command that starts it (Other: Copy the prompt, for any agent that can run curl). Under it the install line,
+   a peek at what an artist makes here (the ready-made worlds; a level replaces your world, Undo brings it back), and
+   three badges about your data. Connecting is the gate: the page moves on when the artist's MCP client connects
+   (its `initialize`: the relay sends the page a `hello` with the client's name, mapped to one the page knows), before
+   anything is asked, or at its first call for an agent that came in by curl.
+2. **Connected**, a card at the side so you see your world: the wire lit green, the artist's name, and one thing to
+   say in its chat, "Build my world" (or a level's ask), to copy.
+3. **Building**: what the artist says it is doing, an error if the frame reports one, and a note box.
+4. **Made**: World builder and the big **Roam** button (the galaxy). Undo, Reset, Save a GIF and Roam sit under
+   stages 2 to 4.
+
+A page cannot start a turn in your agent, so you talk to it in its own chat. Once it is
 here you can also **send it a note** from the console (or "Send a note to your agent" in Cmd+K): the note waits, and
 goes with the reply to the agent's next call, as `user_note`, so it hears you while it is still working. If it has
 stopped, nothing happens until you say something in its chat. Anyone who opens the room's link can send one, and your
-agent is told to follow it for the world only. Under Copy prompt, a button for each way in:
+agent is told to follow it for the world only. The ways in:
 
-- **Add it as an MCP server** (the default: the landing's line, and the Claude, Codex and opencode buttons copy these):
+- **Add it as an MCP server** (the default: Bring your artist's Copy, by the artist picked):
   - Claude Code: `claude mcp add --transport http agentworld <room>/mcp`
   - Codex: `codex mcp add agentworld --url <room>/mcp`
   - opencode: `opencode mcp add agentworld --url <room>/mcp`
@@ -66,12 +80,9 @@ agent is told to follow it for the world only. Under Copy prompt, a button for e
 (`<room>` is the room's API link, `/api/r/<room>`.)
 
 Then ask for a world: "make me a rainy neon city in three.js, slowly orbiting". The world reloads with each file the
-agent writes, and the console lists its calls. A step strip there shows where your AI is: Waiting for your AI, Your
-AI is here (its first `page_read`), Asking you about your world (a `page_status`), Writing the code (its first write
-or edit), Your world is up (the frame loaded with no errors after a write or an edit). Under it, one line says what
-happens next ("Next: open the galaxy"). Each screen has one bright control, the next step: Create your world on the
-landing; back from signing in, Copy prompt, already focused so one press copies; once your world is up, the Galaxy
-tile, with one short glow (none when the system asks for less motion), which takes the focus on from Copy. Signed in
+agent writes, and the console's stage follows it. Each screen has one bright control, the next step: Create your world on the
+landing; back from signing in, Copy, already focused so one press copies; once your world is up, Roam,
+with one short glow (none when the system asks for less motion), which takes the focus. Signed in
 already, the site's root opens your world, not the landing. The AI asks you three things in its own chat (the
 ground, what is on it, the weather) before it writes; the page never asks. A new room starts with a night desert
 (`src/starter.ts`, built with `@world/kit`, so it stands in 3D in the galaxy) to change or throw away. A signed-in
@@ -89,7 +100,7 @@ both small kit worlds (`src/lands.ts`) their AI can change.
 | `page_edit_file` | Swap the one exact match of `find` in a file for `replace`, so a small change doesn't resend the file. No match, or more than one, is refused with the count |
 | `page_set_backdrop` | A codeSplitter handle whose profile page (their public `page` repo) fills the window behind the world; `""` takes it away |
 | `page_undo`, `page_reset` | Take back the last change, or go back to the starter desert |
-| `page_status` | A few words (80 characters at most) on what the AI is doing, shown in the console and the step strip. Changes no file, nothing to undo |
+| `page_status` | A few words (80 characters at most) on what the AI is doing, shown in the console. Changes no file, nothing to undo |
 
 A write or an edit answers with the files (paths and sizes, not their text), or why it couldn't be done. The Undo and
 Start over buttons do the same as the tools. This browser keeps each room's world for the next visit. `?full` on the
@@ -190,7 +201,7 @@ bun run probe agentworld --js 'await __commands.run("page_read", {})'
 ### Agent Galaxy
 
 Every world is a plot of land in one shared space, and the galaxy opens once your world is made: you are signed in, and your AI's write or edit
-loaded with no errors (the step strip's "Your world is up"), which the page saves on the server
+loaded with no errors (the console's Made stage), which the page saves on the server
 (`POST /api/r/<room>/made`). Until then the Galaxy tile has a lock and one line under it ("Sign in and make your world
 first", or "Make your world first"), and Cmd+K and `agentGalaxy.enter()` say the same; the server answers a claim with
 no token 401 and one for a world not yet made 409. A ready-made world from Try one now doesn't count. A plot is a
