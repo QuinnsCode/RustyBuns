@@ -22,6 +22,7 @@ import { appleEvents } from "./apple.ts";
 import { Kind, makeStudio, Role, STUDIO_NAME } from "./studios.ts";
 import { recordDeploy } from "./deploys.ts";
 import { file } from "./reports.ts";
+import { askToHost, PLACES } from "./host-asks.ts";
 import { shownFor, unlock, unlocksOf } from "./achievements.ts";
 import { AGENTS_TEXT, callTool, catalog, type Ctx } from "./tools.ts";
 import { jwksOf, sign } from "@rustybuns/util/token";
@@ -452,6 +453,13 @@ export async function handle(req: Request, conf: Env): Promise<Response | null> 
   if (act === "studio-remove") {
     const r = await studioRemove(conf, field(form, "studio"), me.id, field(form, "email"));
     return see(r.ok ? "/?tab=studio" : "/?tab=studio&e=studio");
+  }
+  // "Want us to host your game?" (host-asks.ts): a form sends its lines as \r\n, which would count twice against the note's 500.
+  if (act === "studio-host") {
+    const note = field(form, "note").replace(/\r\n/g, "\n").trim(), game = field(form, "game");
+    const status = await askToHost(conf, me.id, { game, players: field(form, "players"), places: form.getAll("places"), ...(note ? { note } : {}) });
+    if (status !== 200) return json({ error: status === 400 ? `send game, players, places (${PLACES.join(", ")}) and a note of up to 500 characters` : "that game isn't your studio's" }, status);
+    return see(`/?tab=studio&asked=${encodeURIComponent(game)}`);
   }
   // The studio's own Qollab space (space.ts): its owner or admin makes it once; its members are the studio's.
   if (act === "studio-space") {

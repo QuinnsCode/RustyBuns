@@ -23,6 +23,9 @@ Add friends on the Friends tab; any Q game you sign in to then knows who you are
 
 **Account:** this is the account. You only need it to save, play with friends or make games.
 
+**Make a game:** on Home, press *Want to make an app in the eqoverse?*, name it, and it opens in codeSplitter. On the Studio tab,
+your own game can then be deployed to your own Cloudflare, or you can press *Host it for me* and we'll be in touch.
+
 eqosys is who you are; [Qollab](../qollab/README.md) is who you are with. eqosys holds the account and the home: sign-in, your
 library, saves and achievements, and the studio. Qollab is the live part it ships with (friends online, parties, rooms and
 spaces), and is its own product too ([QOLLAB.md](QOLLAB.md)). Every Q game gets both. The words the pages use are in

@@ -16,7 +16,7 @@ import { CONTACT_EMAIL, contactHref } from "@rustybuns/util/report";
 import type { Visitors as Counts } from "../visitors.ts";
 import type { Load } from "../scale.ts";
 import { SCALE_CSS, Scale } from "./Scale.tsx";
-import { STUDIO_CSS, Studios } from "./Studio.tsx";
+import { STUDIO_CSS, Studios, type Hosting } from "./Studio.tsx";
 import type { Invite, Studio } from "../studios.ts";
 import { clipsOf } from "../trailers.ts";
 
@@ -218,6 +218,9 @@ const HOME_CSS = `
 .home .feature .cap{display:grid;align-content:center;gap:.5rem;padding:1.1rem 1.4rem}
 .home .feature b{font-family:Lexend,system-ui,sans-serif;font-weight:600;font-size:1.9rem;line-height:1.05;letter-spacing:-.03em;text-wrap:balance}
 .home .feature .blurb{font-size:.95rem;line-height:1.4;opacity:.85;text-wrap:pretty}
+.home .eqoverse{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.9rem 1.4rem;color:var(--ink);text-decoration:none}
+.home .eqoverse b{font-family:Lexend,system-ui,sans-serif;font-weight:600;font-size:1.1rem;text-wrap:balance}.home .eqoverse svg{flex:none;width:1.2rem;height:1.2rem}
+.home .eqoverse:hover{border-color:color-mix(in oklab,var(--acc) 60%,transparent)}
 .home .feature .facts{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;color:var(--mut);font-size:.82rem}
 /* Pick up where you left off: the last few you played, a small picture and a Play button each. */
 .home .recent{display:grid;grid-template-columns:repeat(auto-fill,minmax(17rem,1fr));gap:.8rem}
@@ -590,6 +593,7 @@ function Library({ apps, mine, unlocks, hub, side }: { apps: QApp[]; mine: Membe
     <div className="lib">
       <div className="main">
         <Feature app={top} mine={used.get(top.id)} unlocks={unlocks} />
+        <a className="glass eqoverse" href="/?tab=studio&new=1"><b>Want to make an app in the eqoverse?</b><Out /></a>
         {last.length > 0 && (
           <section aria-label="Pick up where you left off">
             <h2>Pick up where you left off</h2>
@@ -751,7 +755,7 @@ function Visitors({ v }: { v: Counts }) {
 export type Tab = (typeof TABS)[number][0];
 export const tabOf = (v: unknown): Tab => TABS.find(([k]) => k === v)?.[0] ?? "library";
 
-export function Home({ apps = APPS, me, mine, hub, side, everyone, unlocks, counts, error, t0, tab, visitors, scale, studios, invites, invite, origin = "", ways, social = [] }: { /** The Account tab: how they sign in now, and the providers switched on here. */ ways?: Way[] | null; social?: string[]; invite?: { id: string; name: string; game?: string | null } | null; origin?: string; apps?: QApp[]; side?: Side | null; visitors?: Counts | null; scale?: Load | null; studios?: Studio[] | null; invites?: Invite[] | null; counts: Map<string, number>; me: Me; mine: Member | undefined; hub: HubState | null; everyone: Member[] | null; unlocks: Unlocks; error?: string; t0: number; tab: Tab }) {
+export function Home({ apps = APPS, me, mine, hub, side, everyone, unlocks, counts, error, t0, tab, visitors, scale, studios, invites, invite, origin = "", ways, social = [], hosting, making }: { hosting?: Hosting; /** Came to make a game: the Studio tab's New game form is open. */ making?: boolean; /** The Account tab: how they sign in now, and the providers switched on here. */ ways?: Way[] | null; social?: string[]; invite?: { id: string; name: string; game?: string | null } | null; origin?: string; apps?: QApp[]; side?: Side | null; visitors?: Counts | null; scale?: Load | null; studios?: Studio[] | null; invites?: Invite[] | null; counts: Map<string, number>; me: Me; mine: Member | undefined; hub: HubState | null; everyone: Member[] | null; unlocks: Unlocks; error?: string; t0: number; tab: Tab }) {
     const tabs = TABS.filter(([k]) => !ADMIN_TABS.has(k) || everyone);
   const asked = hub?.incoming.length ?? 0;
   return (
@@ -776,7 +780,7 @@ export function Home({ apps = APPS, me, mine, hub, side, everyone, unlocks, coun
 
         {tab === "friends" && (hub ? <Friends hub={hub} counts={counts} invite={invite} origin={origin} /> : <p className="card mut">{MESSAGES.nohub}</p>)}
 
-        {tab === "studio" && studios && <Studios studios={studios} invites={invites ?? []} unlocks={unlocks} origin={origin} />}
+        {tab === "studio" && studios && <Studios studios={studios} invites={invites ?? []} unlocks={unlocks} origin={origin} hosting={hosting} making={making} />}
 
         {tab === "people" && everyone && (
           <>
