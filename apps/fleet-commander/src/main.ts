@@ -17,6 +17,7 @@ import { LEVELS, startLevel } from "./sim/levels.ts";
 import { BUY, PING, eyes, ping, requisition, theater, theaterBrains, type Buy } from "./sim/theater.ts";
 import { Bridge, shipAt as anyShipAt, type Look, type Overlay } from "./view/scene.ts";
 import { Minimap } from "./view/minimap.ts";
+import { mountStory } from "./story/mount.ts";
 import { coreBars, drawTakedown } from "./view/takedown.ts";
 import { brainsFor, drawOver, mountChase, type Chasing } from "./chase/page.ts";
 import { HAND_KEYS, MAX_ARMS, Card, armsFrom, callCard, fresh, handCards, routesOn, thinRoute, trimToTarget, type Arm } from "./sim/playbook.ts";
@@ -865,6 +866,7 @@ addCommands([
   { name: `${PREFIX}_keep_sketch`, title: "Keep the last sketch as a card", group: "Playbook", description: "Save the last route drawn onto a ship in this battle as a play card.", execute: () => { const s = ui.sketches[ui.sketches.length - 1]; if (!s) return "nothing sketched"; const made = fresh(loadBook()); keepCard({ ...made, arms: s.arms }); return made.name; } },
 ]);
 mountPalette();
+mountStory(); // ?scene=<name>&t=<s> and window.__scenes (src/story/)
 
 async function boot() {
   const back = await finishSignIn();

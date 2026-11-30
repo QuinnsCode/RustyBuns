@@ -1,0 +1,16 @@
+{
+  "id": "bridge-establish",
+  "about": "A slow dolly down the bridge to the holo table, then onto the Commander’s hands.",
+  "seconds": 12,
+  "order": 1,
+  "cast": { "table": "bridge.table", "commander": "bridge.commander", "hands": "bridge.hands" },
+  "assets": { "set.bridge": "bridge.floor", "prop.holotable": "bridge.table", "cast.commander": "bridge.commander", "prop.hands": "bridge.hands" },
+  "takes": [
+    { "shot": "dolly", "seconds": 7, "from": [ 0.4, 3.2, 11.5 ], "to": [ 0.2, 2.5, -1.5 ], "look": { "on": "table", "offset": [ 0, 1.2, 0 ] }, "lens": [ 46, 40 ] },
+    { "shot": "dolly", "seconds": 5, "into": { "blend": 1.4 }, "from": [ 1.7, 2.4, -3.9 ], "to": [ 0.6, 1.9, -5.4 ], "look": "hands", "lens": [ 38, 30 ] }
+  ],
+  "events": [
+    { "at": 0.8, "card": { "text": "The Table", "sub": "Directorate flag destroyer, middle watch" }, "seconds": 4 },
+    { "at": 5, "cue": "hands.move" }
+  ]
+}
