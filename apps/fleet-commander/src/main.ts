@@ -418,7 +418,7 @@ function doPing() {
 
 function buy(what: Buy) {
   const w = ui.w; if (!w) return;
-  const why = requisition(w, "navy", what);
+  const why = w.field && !w.field.points.length ? "Nothing to requisition here." : requisition(w, "navy", what);
   flash(why || (what === "sensors" ? "Thermal sensors fitted." : `A ${CRAFT_NAME.navy[what as Role]} wing is on the deck.`));
 }
 
@@ -583,10 +583,12 @@ function buildPlays() {
   ];
   const pen = control({ glyph: PenLine, name: "Draw a play", more: "Drag a route for the picked wings (or right-drag) and end it on a ship to attack. Shift adds an arm that strikes with the last.", key: "P", attrs: `id="pen"`, cls: ui.pen ? "ord on" : "ord" });
   const buys = (["scout", "interceptor", "bomber", "escort"] as const).map((r) => control({ glyph: ROLE_ICON[r], name: `Requisition ${CRAFT_NAME.navy[r]}s`, more: `A ${r} wing from the flagship's hangar: ${BUY[r]} supply.`, key: BUY_KEY[r], attrs: `data-buy="${r}"`, cls: "ord buy" }).replace("</button>", `<small class="num">${BUY[r]}</small></button>`));
+  // Supply comes from strongpoints: with none on the board there is nothing to buy.
+  const paid = !!w?.field?.points.length;
   const field = w?.field ? group(
     control({ glyph: RadioTower, name: "Ping", more: `Sensor ship: everything within ${PING.reach / 1000}k shows for ${PING.lasts} s, rifts, heat shear and mines too; the Compact hears it for ${PING.loud} s. Every ${PING.every} s.`, key: "K", attrs: `data-act="ping"`, cls: "ord" }),
-    control({ glyph: Thermometer, name: "Thermal sensors", more: `Every ship sees into the rifts, and scouts into the star's heat shear: ${BUY.sensors} supply.`, key: BUY_KEY.sensors, attrs: `data-buy="sensors"`, cls: "ord buy" }).replace("</button>", `<small class="num">${BUY.sensors}</small></button>`),
-  ) + group(...buys) : "";
+    ...(paid ? [control({ glyph: Thermometer, name: "Thermal sensors", more: `Every ship sees into the rifts, and scouts into the star's heat shear: ${BUY.sensors} supply.`, key: BUY_KEY.sensors, attrs: `data-buy="sensors"`, cls: "ord buy" }).replace("</button>", `<small class="num">${BUY.sensors}</small></button>`)] : []),
+  ) + (paid ? group(...buys) : "") : "";
   const line = group(
     control({ glyph: ArrowDownToLine, name: "Deeper line", more: "Your zones drop back toward the flagship: safe, but the middle is theirs.", key: "-", attrs: `data-line="down"`, cls: "ord" }),
     control({ glyph: ArrowUpToLine, name: "Higher line", more: "Your zones push out toward them: catches them early, leaves space behind.", key: "=", attrs: `data-line="up"`, cls: "ord" }),
@@ -679,7 +681,7 @@ function drawHud(w: World) {
   html += list.map((it, i) => (it.kind === "ship" ? shipCard(w, w.ships.find((s) => s.id === it.id)!, String(i + 1)) : wingCard(w, w.wings.find((g) => g.id === it.id)!, String(i + 1)))).join("");
   // The planet's base, and the marked target.
   const f = w.field;
-  $("supply").hidden = !f;
+  $("supply").hidden = !f?.points.length;
   if (f) {
     $("supply").textContent = `Supply ${Math.floor(f.supply.navy)}`;
     for (const b of document.querySelectorAll<HTMLButtonElement>("#orders [data-buy]")) b.disabled = f.supply.navy < BUY[b.dataset.buy as Buy] || (b.dataset.buy === "sensors" && f.tier.navy > 0);

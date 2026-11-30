@@ -169,6 +169,10 @@ body.theater #deck { left: 268px; }
   #banner { top: auto; bottom: calc(var(--deck-h, 110px) + 8px); width: max-content; font-size: 14px; }
   #intent { top: calc(var(--top-h, 50px) + var(--roster-h, 120px) + 42px); font-size: 13px; width: max-content; }
 }
+/* An upright phone: the minimap keeps its corner and the banner sits above it, so a lesson is never under it. */
+@media (max-width: 820px) and (min-height: 501px) {
+  body.theater #banner { bottom: calc(var(--deck-h, 180px) + 134px); }
+}
 /* The theater has the most hulls: two to a row, so they all stay above the minimap. */
 @media (min-width: 821px) and (min-height: 501px) {
   body.theater #roster { width: 250px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; }
