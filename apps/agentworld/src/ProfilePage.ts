@@ -64,6 +64,8 @@ export const PageMessage = UiSchema.TaggedEnum({
   ChangedNote: { waiting: Schema.String, sent: Schema.String },
   ClickedCopy: { what: Schema.String, text: Schema.String },
   CompletedCopy: { what: Schema.String },
+  /** A pressed Copy button comes back. */
+  CooledCopy: { what: Schema.String },
   FailedCopy: { what: Schema.String },
   /** An agent read the page, or the world's frame started, loaded or went wrong (agent.ts): the console's stage moves. */
   Saw: { what: Seen },
@@ -129,6 +131,11 @@ export const CopyText = Command.make("agentworld/CopyText", { args: { what: Sche
     onFailure: () => PageMessage.FailedCopy({ what }),
   })));
 
+/** How long a pressed Copy button stays greyed with its check. */
+const COPY_MS = 2000;
+export const CoolCopy = Command.make("agentworld/CoolCopy", { args: { what: Schema.String } }, ({ what }) =>
+  Effect.sleep(COPY_MS).pipe(Effect.as(PageMessage.CooledCopy({ what }))));
+
 /** One line of the thread: `n` keys it; `kind` is who: yours (`you`, or an ask you `copied`), the agent talking
  *  (`say`) or doing (`call`), or a line about one (`sub`). */
 const Logged = Schema.Struct({ n: Schema.Number, kind: Schema.Literals(["you", "copied", "say", "call", "sub"]), tool: Schema.String, error: Schema.NullOr(Schema.String),
@@ -153,7 +160,7 @@ const Model = Schema.Struct({
   online: Schema.Boolean,
   /** The note box: what is typed, and what waits for the agent's next call. */
   draft: Schema.String, waiting: Schema.String,
-  /** What the last copy button put on the clipboard ("failed: ..." when it couldn't). */
+  /** The Copy button just pressed, until it comes back ("failed: ..." when the clipboard said no). */
   copied: Schema.NullOr(Schema.String),
   /** Export GIF: running or not, and what it last said. */
   gif: Schema.Struct({ busy: Schema.Boolean, says: Schema.String }),
@@ -371,6 +378,13 @@ const STEPS: readonly (readonly [Icon, string, string])[] = [
 const maskOf = (name: Icon) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name].map((d) => `<path d="${d}"/>`).join("")}</svg>`)}")`;
 const icon = Def.fragment((h, name: Icon) => h.i.class("l-i").attrs({ "aria-hidden": "true", style: `--icon:${maskOf(name)}` }));
 
+/** Every Copy button. Pressed, it keeps its label and so its width: the icon becomes a green check and the button is
+ *  greyed and off until CoolCopy brings it back. `name`: what it copies. */
+const copyButton = Def.fragment((h, p: { what: string; text: string; name: string; copied: boolean; look: readonly string[] }) =>
+  h.button.attr("type", "button").class("copy-btn", ...p.look).disabled(p.copied)
+    .attrs({ "data-copy": p.what, "aria-label": p.copied ? "Copied" : `Copy ${p.name}` })
+    .on("click", PageMessage.ClickedCopy({ what: p.what, text: p.text })).children(icon(h, p.copied ? "check" : "copy"), "Copy"));
+
 /** Always there once you're in the studio, bottom right: is your agent's MCP connected? Press it for the line that
  *  connects, or the one that brings your agent back. */
 const pillView = Def.fragment((h, p: { state: flows.Mcp; open: boolean; artist: string | null; held: boolean; mins: number | null; line: string; shown: string; copied: boolean }) => {
@@ -381,7 +395,7 @@ const pillView = Def.fragment((h, p: { state: flows.Mcp; open: boolean; artist: 
       h.p(p.state === "off" ? "No agent is connected." : p.held && p.state === "on" ? `${who} is connected.` : p.state === "on" ? `Heard from ${who} just now.` : `Nothing from ${who} for ${p.mins} min.`),
       h.p.class("muted").children("This line connects again any time:"),
       h.code(p.shown),
-      h.button.attr("type", "button").class("mini-line").on("click", PageMessage.ClickedCopy({ what: "reconnect", text: p.line })).children(icon(h, p.copied ? "check" : "copy"), p.copied ? "Copied" : "Copy"),
+      copyButton(h, { what: "reconnect", text: p.line, name: "the line from the pill", copied: p.copied, look: ["mini-line"] }),
     ),
     h.button.attr("type", "button").class("mcp-pill").attrs({ "data-mcp": p.state, "aria-expanded": p.open ? "true" : "false", title: "Your agent's connection" })
       .on("click", PageMessage.ClickedPill()).children(h.i.attr("aria-hidden", "true"), words),
@@ -439,8 +453,7 @@ const ideaView = Def.fragment((h, p: { title: string; text: string; copied: bool
     h.button.attr("type", "button").class("mini").attrs({ "aria-label": "Shuffle: another idea", title: "Another idea" }).on("click", PageMessage.ClickedShuffle()).children(icon(h, "shuffle")),
   ),
   h.p.class("idea-text").children(p.text),
-  h.button.attr("type", "button").class("idea-copy").attr("aria-label", p.copied ? "Copied the idea" : "Copy the idea")
-    .on("click", PageMessage.ClickedCopy({ what: "idea", text: p.text })).children(icon(h, p.copied ? "check" : "copy"), p.copied ? "Copied" : "Copy"),
+  copyButton(h, { what: "idea", text: p.text, name: "the idea", copied: p.copied, look: ["idea-copy"] }),
 ));
 
 /** A line to paste, in a picture of a terminal, with its one Copy: big for the screen's next step. */
@@ -449,8 +462,7 @@ const lineView = Def.fragment((h, p: { label: string; what: string; name: string
     h.div.class("tp-bar").attr("aria-hidden", "true").children(h.i(), h.i(), h.i()),
     h.p.class("tp-line").children(
       h.code(p.shown),
-      h.button.attr("type", "button").class("big", !p.big && "quiet").attrs({ "data-copy": p.what, "aria-label": p.copied ? `Copied ${p.name}` : `Copy ${p.name}` })
-        .on("click", PageMessage.ClickedCopy({ what: p.what, text: p.text })).children(icon(h, p.copied ? "check" : "copy"), p.copied ? "Copied" : "Copy")),
+      copyButton(h, { what: p.what, text: p.text, name: p.name, copied: p.copied, look: p.big ? ["big"] : ["big", "quiet"] })),
   ));
 
 /** "Pick your land": two big buttons for a new person, and a small way to keep the desert. */
@@ -547,14 +559,16 @@ export const ProfilePageNoDeps = Def.make({
       }
       case "ClickedCopy": {
         const sending = message.what === "idea" ? message.text : null;
-        return $.set({ ...$.model, sending }).run(CopyText.make({ what: message.what, text: message.text }));
+        return $.set({ ...$.model, sending, copied: message.what }).run(CopyText.make({ what: message.what, text: message.text }));
       }
       case "CompletedCopy": {
         const { sending, log } = $.model;
         // Copying an idea puts it in the thread, as what you are sending.
         const said = sending !== null && (log[0]?.kind !== "copied" || log[0].tool !== sending);
-        return $.evolve({ copied: message.what, sending: null, flow: copiedFlow($.model.flow, message.what), log: said ? logged(log, { kind: "copied", tool: sending, error: null, wrote: [] }) : log });
+        return $.set({ ...$.model, copied: message.what, sending: null, flow: copiedFlow($.model.flow, message.what), log: said ? logged(log, { kind: "copied", tool: sending, error: null, wrote: [] }) : log })
+          .run(CoolCopy.make({ what: message.what }));
       }
+      case "CooledCopy": return $.model.copied === message.what ? $.evolve({ copied: null }) : $.model;
       case "FailedCopy": return $.evolve({ copied: `failed: ${message.what}`, sending: null, flow: copiedFlow($.model.flow, message.what) });
       case "ClickedFull": return $.evolve({ full: !$.model.full });
       case "ClickedLeaveLanding": return $.evolve({ landing: false });
@@ -755,8 +769,9 @@ export const ProfilePageNoDeps = Def.make({
             linkCard(h, { artist, state: mcp, mins }),
             !flow.clean && h.p.class("oops").attr("role", "alert").children(icon(h, "info"), lastError ?? "Your agent is fixing an error"),
             byHand,
-            thread,
+            // Over the thread, which grows by the line a Copy adds: under it, the button would jump.
             ideaView(h, { title: "Ideas", text: asks[idea % asks.length]!, copied: copied === "idea" }),
+            thread,
             files,
           ),
           state === "made" && h.section.class("stage", "won").key(state).attr("aria-label", "Your world is made").children(

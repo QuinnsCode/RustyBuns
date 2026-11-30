@@ -426,3 +426,7 @@ ol.help .term-pic { margin-top: 8px; }
 .link-card.quiet .l-i { color: #ffb547; }
 .link-card.off { border-color: #7d84a8; box-shadow: none; }
 .link-card.off .l-i { color: #7d84a8; }
+
+/* A Copy just pressed: greyed and off for a moment, its check green. Same label, same size. */
+.dock button.copy-btn:disabled, .mcp-card button.copy-btn:disabled { background: #121528; border-color: rgba(255, 255, 255, .12); color: #7d84a8; opacity: 1; cursor: default; }
+.copy-btn:disabled .l-i { color: #3dffa8; }
