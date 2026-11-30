@@ -2,8 +2,9 @@
 // orders: pick wings or ships, mark a Compact ship, call a play, set stance and formation, order the flagship to
 // broadside or rake. `window.fleetCommander` is the harness (scripts/probe.ts HANDLES): state() says what is on the
 // table, and its moves play the game without a mouse.
-import { createElement, Star, Check, Crosshair, Eye, Sparkles, Megaphone, PenLine, LogOut, Layers, Shield, Swords, Scale, Triangle, Rows3, Shuffle, Flame, Magnet, Anchor, Target, Split, Hammer, Rocket, Undo2, Radar, Ghost, CircleDashed, Footprints, Telescope, RadioTower, Thermometer, type IconNode } from "lucide";
+import { createElement, Star, Check, Crosshair, Eye, Sparkles, Megaphone, PenLine, LogOut, Layers, Shield, Swords, Scale, Triangle, Rows3, Shuffle, Flame, Magnet, Anchor, Target, Split, Hammer, Rocket, Undo2, Radar, Ghost, CircleDashed, Footprints, Telescope, RadioTower, Thermometer, NotebookPen, type IconNode } from "lucide";
 import { addCommands, howToPlay } from "@rustybuns/util/commands";
+import { field } from "@rustybuns/util/guard";
 import { mountPalette } from "@rustybuns/util/palette";
 import { esc } from "@rustybuns/util";
 import { accountChip, finishSignIn } from "./eqosys.ts";
@@ -18,6 +19,8 @@ import { Bridge, shipAt as anyShipAt, type Look, type Overlay } from "./view/sce
 import { Minimap } from "./view/minimap.ts";
 import { coreBars, drawTakedown } from "./view/takedown.ts";
 import { brainsFor, drawOver, mountChase, type Chasing } from "./chase/page.ts";
+import { HAND_KEYS, MAX_ARMS, Card, armsFrom, callCard, fresh, handCards, routesOn, thinRoute, trimToTarget, type Arm } from "./sim/playbook.ts";
+import { ARM_COLOR, keepCard, loadBook, showTable, sketchList, tableState, testCard, thumb } from "./view/table.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const icon = (n: IconNode, size = 18) => { const e = createElement(n); e.setAttribute("width", String(size)); e.setAttribute("height", String(size)); return e.outerHTML; };
@@ -36,7 +39,7 @@ const shipAt = (w: World, x: number, z: number, slop: number) => {
   return s && visible(w, s.side, s.id) ? s : undefined;
 };
 
-type Screen = "menu" | "battle" | "sector" | "report" | "levels";
+type Screen = "menu" | "battle" | "sector" | "report" | "levels" | "table";
 const ui = {
   screen: "menu" as Screen,
   w: null as World | null,
@@ -59,6 +62,10 @@ const ui = {
   speed: 1,
   acc: 0,
   banner: { text: "", until: 0 },
+  /** Routes drawn onto a ship in this battle, for the debrief to keep as cards. */
+  sketches: [] as { group: number; arms: Arm[] }[],
+  /** The card in the hand whose lines are shown on the marked ship. */
+  ghost: "",
   hudAt: 0,
   fogAt: 0,
 };
@@ -67,6 +74,7 @@ const ui = {
 
 function startBattle(w: World, kind: typeof ui.kind) {
   ui.w = w; ui.kind = kind; ui.sel.clear(); ui.target = 0; ui.paused = false; ui.acc = 0;
+  w.hand = handCards(loadBook()); ui.sketches = []; ui.ghost = "";
   bridge.reset();
   const fl = flagship(w)!;
   // A tall screen sees less across: pull back and keep the flagship in frame.
@@ -86,6 +94,7 @@ function startBattle(w: World, kind: typeof ui.kind) {
   const first = w.ships.find((s) => s.side === "rim" && s.kind === "carrier" && visible(w, s.side, s.id)) ?? w.ships.find((s) => s.side === "rim" && visible(w, s.side, s.id));
   if (first) ui.target = first.id;
   buildPlays();
+  buildHand(w);
   flash(w.field ? (touchMode ? "The board is dark. Tap the scouts card (3), then tap the black to send them." : "The board is dark. Send the scouts (key 3) into the black, drag a box to pick ships, right-click to move.") : w.mode === "armada" ? "You hold the Sovereign. Your captains wait for orders." : `Over ${w.planet.name}. Wings selected, the Compact carrier marked: call a play.`);
 }
 
@@ -119,6 +128,8 @@ function show(s: Screen) {
   $("sector").hidden = s !== "sector";
   $("report").hidden = s !== "report";
   $("level-list").hidden = s !== "levels";
+  $("table").hidden = s !== "table";
+  ui.ghost = "";
   if (s === "sector") chase.draw();
   if (s === "levels") drawLevels();
 }
@@ -142,7 +153,9 @@ function endBattle(w: World) {
   $("report-stats").innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join("");
   const next = ui.kind === "level" && o === "win" && ui.level + 1 < LEVELS.length;
   if (ui.kind === "level" && o === "win") localStorage.setItem(CLEARED, [...cleared().add(LEVELS[ui.level].id)].join(","));
-  $("again").textContent = ui.kind === "campaign" ? "Continue the chase" : next ? `Next: ${LEVELS[ui.level + 1].name}` : ui.kind === "level" ? "Try again" : "Again";
+  // Every battle ends here, and the Table is next: its Go button is the battle after.
+  $("again").innerHTML = `${icon(NotebookPen)}The Table`;
+  sketchList($("sketches"), ui.sketches.map((s) => s.arms));
   $("again").dataset.next = next ? "1" : "";
   if (ui.kind === "campaign") $("report-title").textContent = chase.ended(w);
   show("report");
@@ -150,6 +163,51 @@ function endBattle(w: World) {
 
 const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n)));
 const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+
+// ---------------------------------------------------------------- the Table and the cards
+
+/** The battle waiting behind the Table after a debrief: the same choice the debrief used to offer. */
+function nextBattle(): { label: string; run: () => void } {
+  const next = !!$("again").dataset.next;
+  if (ui.kind === "level") return { label: next ? `Next: ${LEVELS[ui.level + 1].name}` : "Try again", run: () => playLevel(ui.level + (next ? 1 : 0), 1) };
+  if (ui.kind === "campaign") return { label: "Back to the chase", run: () => show("sector") };
+  const start = ui.kind === "armada" ? startArmada : ui.kind === "theater" ? startTheater : startQuick;
+  return { label: "Again", run: () => start(ui.seed + 1) };
+}
+
+function openTable(from: "menu" | "report") {
+  const next = from === "report" ? nextBattle() : null;
+  show("table");
+  showTable($("table"), { next, back: () => show(from) });
+}
+
+function buildHand(w: World) {
+  $("hand").innerHTML = (w.hand ?? []).map((c, i) => `<button type="button" class="play" data-card="${esc(c.id)}" title="${esc(c.name)} (${HAND_KEYS[i]}): mark a Compact ship; the wings hear it in half a second">${thumb(c.arms)}<span>${esc(c.name)}</span><kbd>${HAND_KEYS[i]}</kbd></button>`).join("");
+}
+
+/** Show a card's lines on the marked ship (nothing for ""). */
+function ghost(id: string) {
+  ui.ghost = id;
+  for (const b of document.querySelectorAll<HTMLElement>("#hand [data-card]")) b.classList.toggle("ghost", b.dataset.card === id);
+}
+
+/** Call a card from the hand (its id or name) on the marked ship. */
+function playCard(which: string) {
+  const w = ui.w; if (!w) return;
+  const c = w.hand?.find((c) => c.id === which || c.name === which);
+  const why = callCard(w, c?.id ?? which, ui.target);
+  ghost("");
+  flash(why || (w.t < w.voiceUntil ? `${c?.name}: now.` : `${c?.name}: on the codeword.`));
+}
+
+/** A route drawn onto a ship, remembered with the roles that flew it. A joined arm goes on the same sketch. */
+function remember(t: Ship, route: { x: number; z: number }[], wings: Wing[], group: number) {
+  const arms = armsFrom(t, route, wings.map((g) => g.role));
+  if (!arms.length) return;
+  const last = ui.sketches.find((s) => s.group === group);
+  if (last) last.arms = [...last.arms, ...arms].slice(0, MAX_ARMS);
+  else ui.sketches.push({ group, arms });
+}
 
 // ---------------------------------------------------------------- selection and orders
 
@@ -206,19 +264,15 @@ function drawnPlay(stroke: { x: number; z: number }[], join: boolean) {
   if (!ws.length) return flash("No wings to fly it.");
   const o = orderFor(w, end.x, end.z);
   // Every 220 units of the stroke is a point to pass. An attack drops the end (the target itself).
-  const pts: { x: number; z: number }[] = [stroke[0]];
-  let acc = 0;
-  for (let i = 1; i < stroke.length; i++) {
-    acc += Math.hypot(stroke[i].x - stroke[i - 1].x, stroke[i].z - stroke[i - 1].z);
-    if (acc >= 220) { pts.push(stroke[i]); acc = 0; }
-  }
-  if (o.k === "attack" && o.targetIs === "ship") { const t = ship(w, o.target)!; while (pts.length > 1 && Math.hypot(pts[pts.length - 1].x - t.x, pts[pts.length - 1].z - t.z) < 260) pts.pop(); ui.target = t.id; }
-  else pts.push(end);
+  const aimed = o.k === "attack" && o.targetIs === "ship" ? ship(w, o.target) : undefined;
+  const pts = aimed ? trimToTarget(thinRoute(stroke), aimed) : [...thinRoute(stroke), end];
+  if (aimed) ui.target = aimed.id;
   const onShip = o.k === "attack" && o.targetIs === "ship" ? o.target : 0;
   if (touchMode && onShip && ui.lastDraw.target === onShip && w.t - ui.lastDraw.t < 10) join = true;
   ui.lastDraw = { t: w.t, target: onShip };
   const group = join && ui.drawGroup ? ui.drawGroup : ++w.groupN;
   ui.drawGroup = group;
+  if (aimed?.side === "rim") remember(aimed, pts, ws, group);
   send(w, { at: landsAt(w), k: "route", wings: ws.map((g) => g.id), route: pts, end: o, group });
   const what = o.k === "attack" ? (o.targetIs === "ship" ? `on the ${ship(w, o.target)?.name}` : `on ${wing(w, o.target)?.name}`) : o.k === "escort" ? `to the ${ship(w, o.target)?.name}` : "to that point";
   bark(`${ws.length > 1 ? `${ws.length} wings` : ws[0].name} by your route ${what}${join ? ", a second arm" : ""}.`);
@@ -411,6 +465,9 @@ document.addEventListener("keydown", (e) => {
   held.add(e.key);
   const key = e.key.toLowerCase();
   const n = Number(e.key);
+  // 7 8 9 0 call the cards in your hand; an empty place leaves the key picking, as before.
+  const card = ui.w?.hand?.[HAND_KEYS.indexOf(key)];
+  if (card) { playCard(card.id); return; }
   if (n >= 1 && n <= 9) { selectIndex(n - 1, e.shiftKey); return; }
   const play = PLAYS.find((p) => p.key.toLowerCase() === key);
   if (play && key !== "x") { callPlay(play.id); return; }
@@ -478,6 +535,8 @@ document.addEventListener("click", (e) => {
   const b = (e.target as HTMLElement).closest("button");
   if (!b) return;
   if (b.dataset.play) callPlay(b.dataset.play as PlayId);
+  // A finger has no hover: the first tap shows the card's lines, the second calls it.
+  if (b.dataset.card) { if (touchMode && ui.ghost !== b.dataset.card) ghost(b.dataset.card); else playCard(b.dataset.card); }
   if (b.dataset.stance) setStance(b.dataset.stance as Stance);
   if (b.dataset.form) setFormation(b.dataset.form as Formation);
   if (b.dataset.ship === "lane") laneOrder();
@@ -493,7 +552,7 @@ const bar = (v: number, cls: string) => `<span class="meter ${cls}"><i style="wi
 function orderWord(w: World, g: Wing): string {
   if (g.state === "launching") return w.t < g.launchAt ? "in the hangar" : "launching";
   if (g.state === "returning") return "heading home";
-  if (w.pending.some((p) => p.wings.includes(g.id))) return "orders on the radio";
+  if (w.pending.some((p) => p.k !== "card" && p.wings.includes(g.id))) return "orders on the radio";
   if (g.later) return `waiting ${Math.ceil(g.later.at - w.t)} s`;
   if (g.route.length) return "flying your route";
   if (g.waypoint) return "to its flank";
@@ -602,6 +661,13 @@ function overlay(w: World): Overlay {
   }
   // Foresight: the Compact's wings show where they are going.
   if (w.t < w.foresightUntil) for (const g of w.wings) if (g.side === "rim" && visible(w, g.side, g.id)) lineFor(g, 0xff9a3d);
+  // A card under the pointer: its lines round the marked ship, before you commit.
+  const mark = ui.ghost ? ship(w, ui.target) : undefined, ghosted = w.hand?.find((c) => c.id === ui.ghost);
+  if (mark && ghosted) for (const a of routesOn(ghosted, mark)) {
+    const pts = [...a.pts, mark], color = ARM_COLOR[a.role];
+    for (let i = 1; i < pts.length; i++) o.lines.push({ x1: pts[i - 1].x, z1: pts[i - 1].z, x2: pts[i].x, z2: pts[i].z, color });
+    o.rings.push({ x: a.pts[0].x, z: a.pts[0].z, r: 60, color }, { x: a.pts[a.pts.length - 1].x, z: a.pts[a.pts.length - 1].z, r: 40, color });
+  }
   // The stroke being drawn, and drawn routes still on the radio.
   const path = (pts: { x: number; z: number }[], color: number) => { for (let i = 1; i < pts.length; i++) o.lines.push({ x1: pts[i - 1].x, z1: pts[i - 1].z, x2: pts[i].x, z2: pts[i].z, color }); };
   if (ui.stroke) path(ui.stroke, 0xf2f6ff);
@@ -671,7 +737,7 @@ function frame(now: number) {
     while (ui.acc >= DT) { if (w.outcome || w.field) { ui.w = quick((Math.random() * 1e9) >>> 0); for (let i = 0; i < 300; i++) { autoCommander(ui.w); step(ui.w, brains); } bridge.reset(); } autoCommander(ui.w!); step(ui.w!, brains); ui.acc -= DT; }
     bridge.view.yaw = Math.sin(now / 20000) * 0.4; bridge.view.x = 250 + Math.sin(now / 13000) * 300;
   } else bridge.view.yaw = 0;
-  if (w) bridge.draw(w, 0, w ? overlay(w) : { selected: ui.sel, target: 0, lines: [], rings: [], glows: [] }, real);
+  if (w && ui.screen !== "table") bridge.draw(w, 0, w ? overlay(w) : { selected: ui.sel, target: 0, lines: [], rings: [], glows: [] }, real);
   requestAnimationFrame(frame);
 }
 
@@ -729,6 +795,22 @@ const harness = {
     };
   },
   quick: (seed = 1) => { startQuick(seed); return harness.state(); },
+  /** The Table, as the menu opens it; answers what is on its board. */
+  table: () => { openTable("menu"); return tableState(); },
+  /** Every kept card, which are in the hand, and this battle's sketches. */
+  cards: () => ({ ...loadBook(), sketches: ui.sketches.map((s) => s.arms) }),
+  /** Keep a card: its arms are a role and points [toward the target's bow, to its starboard]. Answers its id. */
+  save: (name: string, arms: { role: string; pts: [number, number][] }[]) => {
+    const card = Card({ id: fresh(loadBook()).id, name, arms: arms.map((a) => ({ role: a.role, pts: a.pts.map(([f, s]) => ({ f, s })) })) });
+    keepCard(card);
+    // Mid-battle, the new hand is there at once.
+    if (ui.w && ui.screen === "battle") { ui.w.hand = handCards(loadBook()); buildHand(ui.w); }
+    return card.id;
+  },
+  /** Call a card in the hand (id or name) on a ship, as its key does. */
+  call: (card: string, target?: number) => { if (target) ui.target = target; playCard(card); return ui.banner.text; },
+  /** Fly a kept card through the Test button's drills. */
+  test: (card: string) => { const c = loadBook().cards.find((c) => c.id === card || c.name === card); return c ? testCard(c) : "no such card"; },
   /** A level, by its number (1 is the first) or id; state().level says which and what it teaches. */
   level: (n: number | string = 1, seed = 1) => { const i = typeof n === "number" ? n - 1 : LEVELS.findIndex((l) => l.id === n); playLevel(i, seed); return harness.state(); },
   levels: () => LEVELS.map((l, i) => ({ n: i + 1, id: l.id, name: l.name, stars: l.stars, teaches: l.teaches, cleared: cleared().has(l.id) })),
@@ -776,6 +858,12 @@ addCommands([
   { name: `${PREFIX}_start`, title: "Start a quick battle", group: "Play", description: "Start the quick battle (one destroyer, six wings, a Compact base). Answers with the state.", execute: () => harness.quick(1) },
   { name: `${PREFIX}_state`, title: "Look at the battle", group: "Play", description: "The battle now: time, outcome, focus, the planet's base, every ship and wing with its order, the Compact admiral's temper and doctrine, and the campaign sector.", annotations: { readOnlyHint: true }, execute: () => harness.state() },
 ]);
+addCommands([
+  { name: `${PREFIX}_table`, title: "Open the Table", group: "Playbook", description: "Open the playbook screen: draw a play round a dummy target, keep it, test it. Answers what is on the board.", execute: () => harness.table() },
+  { name: `${PREFIX}_cards`, title: "List play cards", group: "Playbook", description: "Every kept play card, the ids in your hand (keys 7 8 9 0) and this battle's sketches.", annotations: { readOnlyHint: true }, execute: () => harness.cards() },
+  { name: `${PREFIX}_call`, title: "Call a play card", group: "Playbook", description: "Call a card in your hand, by name or id, on the marked Compact ship. The wings hear it in half a second.", ask: "Card name", inputSchema: { type: "object", properties: { card: { type: "string" } }, required: ["card"] }, execute: (args) => { const c = field(args, "card"); return typeof c === "string" ? harness.call(c) : "which card?"; } },
+  { name: `${PREFIX}_keep_sketch`, title: "Keep the last sketch as a card", group: "Playbook", description: "Save the last route drawn onto a ship in this battle as a play card.", execute: () => { const s = ui.sketches[ui.sketches.length - 1]; if (!s) return "nothing sketched"; const made = fresh(loadBook()); keepCard({ ...made, arms: s.arms }); return made.name; } },
+]);
 mountPalette();
 
 async function boot() {
@@ -792,9 +880,12 @@ async function boot() {
   $("theater").addEventListener("click", () => startTheater(Date.now() >>> 0));
   $("campaign").addEventListener("click", startCampaign);
   $("levels").addEventListener("click", () => show("levels"));
+  $("open-table").addEventListener("click", () => openTable("menu"));
+  $("hand").addEventListener("pointerover", (e) => { const b = e.pointerType === "mouse" && e.target instanceof Element ? e.target.closest<HTMLElement>("[data-card]") : null; if (b) ghost(b.dataset.card!); });
+  $("hand").addEventListener("pointerout", (e) => { if (e.pointerType === "mouse") ghost(""); });
   $("levels-back").addEventListener("click", () => show("menu"));
   $("level-rows").addEventListener("click", (e) => { const b = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-level]") : null; if (b) playLevel(Number(b.dataset.level), 1); });
-  $("again").addEventListener("click", () => (ui.kind === "level" ? playLevel(ui.level + ($("again").dataset.next ? 1 : 0), 1) : ui.kind === "campaign" ? show("sector") : ui.kind === "armada" ? startArmada(ui.seed + 1) : ui.kind === "theater" ? startTheater(ui.seed + 1) : startQuick(ui.seed + 1)));
+  $("again").addEventListener("click", () => openTable("report"));
   $("to-menu").addEventListener("click", () => show("menu"));
   $("quit").addEventListener("click", () => { if (ui.kind === "campaign" && ui.w) { ui.w.outcome = "loss"; ui.w.why = "You ordered the retreat."; endBattle(ui.w); } else show("menu"); });
   $("speed").addEventListener("click", cycleSpeed);

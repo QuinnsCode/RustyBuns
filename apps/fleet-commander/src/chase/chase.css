@@ -51,3 +51,5 @@
 #chase-hud .t b { min-width: 4ch; color: var(--ink); font-variant-numeric: tabular-nums; }
 #chase-hud .t.good b { color: #57d68f; }
 #chase-hud .t.gone b { color: var(--dim); text-decoration: line-through; }
+/* A hand of saved cards sits above the plays: the strip rides above it. */
+@media (min-width: 821px) { #hud:has(#hand [data-card]) #chase-hud { bottom: 190px; } }
