@@ -71,7 +71,7 @@ export const APPS: QApp[] = [
   { id: "qntbr", name: "QNTBR", kind: "suite", origins: ["https://qntbr.com"], returns: ["https://qntbr.com/api/auth/callback/eqosys"], starts: ["member"], shot: true, genre: "Business" },
   // A packing helper for qCRM, not a game: listed with the suites, at the bottom.
   { id: "geoboxq", name: "GeoBoxQ", kind: "suite", origins: ["https://geoboxq-worker-live-ryanquinn-tjhne4lpmumy6kz5.notryanquinn.workers.dev", "https://geoboxq.qntbr.com"], starts: ["play"], shot: true, genre: "Business" },
-  { id: "codesplitter", name: "codeSplitter", kind: "suite", origins: ["https://codesplitter.notryanquinn.workers.dev"], starts: ["member"], shot: true, genre: "Productivity", maturity: "beta", featured: true, hero: true },
+  { id: "codesplitter", name: "codeSplitter", kind: "suite", origins: ["https://codesplitter.notryanquinn.workers.dev"], returns: ["https://codesplitter.notryanquinn.workers.dev/", "https://codesplitter.notryanquinn.workers.dev/api/auth/callback/eqosys"], starts: ["member"], shot: true, genre: "Productivity", maturity: "beta", featured: true, hero: true },
   { id: "playground", name: "Playground", kind: "suite", origins: ["https://rustybuns-playground.notryanquinn.workers.dev"], starts: ["member"], shot: true, genre: "Productivity" },
   { id: "hello-world", name: "Hello World", kind: "suite", origins: ["https://hello-world.notryanquinn.workers.dev"], starts: ["member"], shot: true, genre: "Productivity" },
   // Agent World (apps/agentworld): "Create your world" signs in from its root. Listed as soon until the owner registers it live.

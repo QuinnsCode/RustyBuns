@@ -98,6 +98,11 @@ export const HOLDERS: Holder<Subject>[] = [
     export: ({ conf, me }) => rows(conf, "SELECT s.id, s.name, s.kind, m.role, m.at FROM studio_members m JOIN studios s ON s.id = m.studio_id WHERE m.user_id = ?", me.id),
   },
   {
+    id: "hosting", what: "The games you asked us to host, with how many players, where they play and your note", why: "So we can write back to you about hosting them",
+    basis: "consent", keep: UNTIL,
+    export: ({ conf, me }) => rows(conf, "SELECT app, players, places, note, at FROM host_asks WHERE user_id = ?", me.id),
+  },
+  {
     id: "events", what: "The events you host and their pictures, the ones you are on, your name and RSVP answers (a plus-one, food needs, a song), when your tickets were scanned and what you said when you reported an event",
     why: "So hosts know who is coming and the door can let you in", basis: "contract", keep: `${UNTIL}, or the host deletes the event`,
     export: async ({ conf, me }) => ({

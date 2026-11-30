@@ -310,7 +310,7 @@ export async function deleteAccount(conf: Env, userId: string, iss: string) {
     // Their posts go with the reactions others pressed on them, then their own reactions.
     conf.DB.prepare("DELETE FROM reactions WHERE ref IN (SELECT 'post:' || id FROM posts WHERE user_id = ?)").bind(userId), gone("posts"), gone("reactions"),
     // Who they blocked, and anyone's block on them.
-    gone("blocks"), gone("blocks", "blocked_id"),
+    gone("blocks"), gone("blocks", "blocked_id"), gone("host_asks"),
     // The events they own (QOLLAB.md "Events"), with those events' RSVPs and tickets used; then their own RSVPs elsewhere.
     ...["event_rsvps", "event_scans", "event_pictures", "event_reports"].map((t) => conf.DB.prepare(`DELETE FROM ${t} WHERE event_id IN (SELECT id FROM events WHERE owner_id = ?)`).bind(userId)),
     gone("events", "owner_id"), gone("event_rsvps"), gone("event_scans"), gone("event_reports"),

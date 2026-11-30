@@ -19,3 +19,12 @@ export function mountFolds(doc: Document, post: (body: FormData) => Promise<unkn
   for (const d of rows) d.addEventListener("toggle", save);
   return rows.length;
 }
+
+/** A line with a close button (`data-closable="<key>"`) stays closed on this browser once closed. */
+export function mountClosers(doc: Document, kept: Pick<Storage, "getItem" | "setItem"> = localStorage) {
+  for (const line of doc.querySelectorAll<HTMLElement>("[data-closable]")) {
+    const key = `closed:${line.dataset.closable}`;
+    if (kept.getItem(key)) line.hidden = true;
+    line.querySelector("button")?.addEventListener("click", () => { line.hidden = true; kept.setItem(key, "1"); });
+  }
+}

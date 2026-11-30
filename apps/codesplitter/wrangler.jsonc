@@ -182,6 +182,7 @@
   ],
   "vars": {
     "BETTER_AUTH_URL": "https://codesplitter.notryanquinn.workers.dev",
+    "EQOSYS_ISSUER": "https://eqosys.qntbr.com",
     "ADMINS": "quinn",
     "TURNSTILE_SITE_KEY": "0x4AAAAAAFTyaxcLpAqRT0pg"
   },

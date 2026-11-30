@@ -219,6 +219,7 @@ export function studioErase(conf: Env, userId: string) {
     conf.DB.prepare(`DELETE FROM spaces WHERE studio_id IS NOT NULL AND studio_id NOT IN (SELECT id FROM studios)`),
     conf.DB.prepare(`DELETE FROM studio_sso WHERE studio_id NOT IN (SELECT id FROM studios)`),
     conf.DB.prepare(`DELETE FROM studio_invites WHERE studio_id NOT IN (SELECT id FROM studios)`),
+    conf.DB.prepare(`DELETE FROM host_asks WHERE studio_id NOT IN (SELECT id FROM studios)`),
     conf.DB.prepare("DELETE FROM studio_members WHERE user_id = ?").bind(userId),
   ];
 }

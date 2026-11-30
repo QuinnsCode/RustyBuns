@@ -181,6 +181,8 @@ export interface Env {
   GITHUB_CLIENT_SECRET?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  /** eqosys's address: with it, "Continue with eqosys" is on (identity.ts). A public client, so there is no secret. */
+  EQOSYS_ISSUER?: string;
   /** A GitHub token for listing and digging up repos. Without it: the caller's GitHub sign-in, else `gh auth token`. */
   GITHUB_TOKEN?: string;
   /** How many visitors' GitHub digs may be live at once (default 20); past it the oldest goes. */
