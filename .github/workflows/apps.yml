@@ -28,6 +28,7 @@ jobs:
       skins: ${{ steps.p.outputs.skins }}
       hooks: ${{ steps.p.outputs.hooks }}
       scripts: ${{ steps.p.outputs.scripts }}
+      scriptLanes: ${{ steps.p.outputs.scriptLanes }}
       tests: ${{ steps.p.outputs.tests }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -68,10 +69,18 @@ jobs:
       - env: { CHANGED_TESTS: "${{ needs.plan.outputs.tests }}" }
         run: bun scripts/ci-test-count.ts "bun test ./.claude/hooks"
 
-  # The root scripts' tests (scripts/*.test.ts): no app row runs them.
+  # The root scripts' tests (scripts/*.test.ts): no app row runs them. Two lanes by their files' times, failing fast
+  # and stopping each other like an app's (SCRIPTS in scripts/ci-apps.ts, #6640).
   scripts:
     needs: plan
     if: needs.plan.outputs.scripts == 'true' || github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.scriptLanes) }}
+    name: scripts ${{ matrix.shard }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -80,8 +89,11 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with: { bun-version: "1.4.3" }
       - run: bun install --frozen-lockfile
-      - env: { CHANGED_TESTS: "${{ needs.plan.outputs.tests }}" }
-        run: bun scripts/ci-test-count.ts "bun test ./scripts"
+      - env:
+          CHANGED_TESTS: "${{ needs.plan.outputs.tests }}"
+          LANE: "scripts ${{ matrix.shard }}"
+          GH_TOKEN: "${{ github.token }}"
+        run: bun scripts/ci-test-count.ts "${{ matrix.test }}"
 
   # Do the PR's new tests bite? Report only, never a gate (a refactor's tests pass on the old code on purpose), and not
   # in the `apps` check below: the test files the PR adds or edits run once more on the base's source, and the job

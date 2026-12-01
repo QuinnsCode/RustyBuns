@@ -4,13 +4,14 @@
 //   bun scripts/test-times.ts                  every app with tests, from the newest green run of each in the last 100 apps.yml runs
 //   bun scripts/test-times.ts mythic-masters   just these apps
 //   bun scripts/test-times.ts --runs 300       look further back (an app nobody touched lately)
+//   bun scripts/test-times.ts scripts          the root scripts' own lanes (the `scripts 1/2` jobs, SCRIPTS in ci-apps.ts)
 //
-// Writes <app dir>/test-times.json (scripts/app-dirs.ts): { "test/foo.test.ts": ms }. A file's time is its tests' own times added up, or the
+// Writes <app dir>/test-times.json (scripts/app-dirs.ts): { "test/foo.test.ts": ms }, and scripts/test-times.json. A file's time is its tests' own times added up, or the
 // wall time from its header to the next one when that is longer (a slow beforeAll, a browser launch), since bun runs
 // files one after another. Files that no longer exist are dropped; one missing from the record is weighed by its size.
 // A group job ("test borg+qcrm", #5564) gives each of its apps its own part of the log (scripts/ci-group.ts).
 import { appDir } from "./app-dirs.ts";
-import { APPS } from "./ci-apps.ts";
+import { APPS, SCRIPTS } from "./ci-apps.ts";
 import { section } from "./ci-group.ts";
 import { testFiles } from "./ci-test-count.ts";
 import { help } from "./help.ts";
@@ -49,8 +50,10 @@ const Jobs = obj({ jobs: arr(obj({ id: int(1, Number.MAX_SAFE_INTEGER), name: st
 if (import.meta.main) {
   const argv = process.argv.slice(2);
   const ri = argv.indexOf("--runs"), runs = ri < 0 ? 100 : Number(argv.splice(ri, 2)[1]);
-  const want = new Set(argv.length ? argv : Object.keys(APPS).filter((a) => APPS[a]!.test));
-  for (const a of want) if (!APPS[a]?.test) throw new Error(`no tests for app "${a}"`);
+  const want = new Set(argv.length ? argv : [...Object.keys(APPS).filter((a) => APPS[a]!.test), "scripts"]);
+  for (const a of want) if (a !== "scripts" && !APPS[a]?.test) throw new Error(`no tests for app "${a}"`);
+  // Where each one's tests run from, and where its times go: the scripts lanes run from the repo root.
+  const where = (a: string) => a === "scripts" ? { dir: ".", test: SCRIPTS.test, file: SCRIPTS.times } : { dir: appDir(a), test: APPS[a]!.test!, file: `${appDir(a)}/test-times.json` };
   const repo = (await Bun.$`gh repo view --json nameWithOwner -q .nameWithOwner`.text()).trim();
   const list = check(Runs, await Bun.$`gh run list --workflow apps.yml --limit ${runs} --json databaseId`.json()) ?? [];
   const found = new Map<string, { id: number; group: boolean }[]>();
@@ -59,11 +62,11 @@ if (import.meta.main) {
     const jobs = check(Jobs, await Bun.$`gh api ${`repos/${repo}/actions/runs/${databaseId}/jobs?per_page=100`}`.quiet().nothrow().json().catch(() => null))?.jobs ?? [];
     const byApp = new Map<string, { ids: { id: number; group: boolean }[]; green: boolean; of: number }>();
     for (const j of jobs) {
-      const m = j.name.match(/^test (\S+)(?: (\d+)\/(\d+))?$/);
-      const apps = m?.[1]!.split("+") ?? [];
+      const m = j.name.match(/^(?:test (\S+)|(scripts))(?: (\d+)\/(\d+))?$/);
+      const apps = m ? (m[1] ?? m[2]!).split("+") : [];
       for (const app of apps) {
         if (!want.has(app) || found.has(app)) continue;
-        const g = byApp.get(app) ?? { ids: [], green: true, of: Number(m![3] ?? 1) };
+        const g = byApp.get(app) ?? { ids: [], green: true, of: Number(m![4] ?? 1) };
         g.ids.push({ id: j.id, group: apps.length > 1 });
         g.green &&= j.conclusion === "success";
         byApp.set(app, g);
@@ -77,10 +80,11 @@ if (import.meta.main) {
       const log = await Bun.$`gh api --allow-escape-sequences ${`repos/${repo}/actions/jobs/${id}/logs`}`.quiet().text();
       Object.assign(times, timesFromLog(group ? section(log, appDir(app)) : log));
     }
-    const live = new Set(testFiles(APPS[app]!.test!, appDir(app)));
+    const { dir, test, file } = where(app);
+    const live = new Set(testFiles(test, dir));
     const kept = Object.fromEntries(Object.entries(times).filter(([f]) => live.has(f)).sort(([a], [b]) => a.localeCompare(b)));
     if (!Object.keys(kept).length) continue;
-    await Bun.write(`${appDir(app)}/test-times.json`, JSON.stringify(kept, null, 2) + "\n");
+    await Bun.write(file, JSON.stringify(kept, null, 2) + "\n");
     console.log(`${app}: ${Object.keys(kept).length} files, ${Math.round(Object.values(kept).reduce((a, b) => a + b, 0) / 1000)} s, from ${ids.length} job(s)`);
   }
   const missing = [...want].filter((a) => !found.has(a));

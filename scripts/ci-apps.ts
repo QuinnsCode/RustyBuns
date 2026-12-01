@@ -153,9 +153,8 @@ export function laneCommands(test: string, files: { name: string; ms: number }[]
 
 // An app's test files and their weights. A file's weight is its recorded ms (<app dir>/test-times.json, written by
 // scripts/test-times.ts from CI's own logs), or its size when it has none, so a new file still lands somewhere sensible.
-async function weighed(app: string, test: string): Promise<{ name: string; ms: number }[]> {
-  const dir = appDir(app);
-  const times = check(rec(num(0, Infinity)), await Bun.file(`${dir}/test-times.json`).json().catch(() => null)) ?? {};
+async function weighed(app: string, test: string, dir = appDir(app), timesFile = `${dir}/test-times.json`): Promise<{ name: string; ms: number }[]> {
+  const times = check(rec(num(0, Infinity)), await Bun.file(timesFile).json().catch(() => null)) ?? {};
   return testFiles(test, dir).map((name) => ({ name, ms: times[name] ?? Math.round(Bun.file(`${dir}/${name}`).size / 20) }));
 }
 
@@ -176,6 +175,15 @@ async function shardedTests(app: string, test: string, n: number, changed = new 
   const files = await weighed(app, test), mine = (name: string) => changed.has(`${appDir(app)}/${name}`);
   if (!oneLane(APPS[app] ?? { test }, files)) return laneCommands(test, files, n, mine);
   return files.some((f) => mine(f.name)) ? laneCommands(test, files, 1, mine) : [bail(test)];
+}
+// The root scripts' own tests (preflight, pr, docs, ...), which no app row covers: lanes like a long app's, run from the
+// repo root, their times in scripts/test-times.json (scripts/test-times.ts). One lane was the last job of 42 in 175 PR
+// runs (#6640); two, since how-to-play.test.ts alone is a third of the suite.
+export const SCRIPTS = { test: "bun test ./scripts", shards: 2, times: "scripts/test-times.json" };
+/** The scripts job's lanes, each failing fast with the PR's `changed` test files (repo-relative) first. */
+export async function scriptLanes(changed = new Set<string>()) {
+  const lanes = laneCommands(SCRIPTS.test, await weighed("scripts", SCRIPTS.test, ".", SCRIPTS.times), SCRIPTS.shards, (f) => changed.has(f));
+  return { include: lanes.map((test, i, all) => ({ test, shard: `${i + 1}/${all.length}` })) };
 }
 const filters = (apps: string[]) => apps.map((n) => `--filter ./${appDir(n)}`).join(" ");
 
@@ -389,8 +397,9 @@ if (cmd === "drop") {
   out("skins", changed.some((f) => /^apps\/(two-fronts|mythic-masters|skate-tech-park)\/src\/(eqosys|account)\.ts$|^apps\/(two-fronts|skate-tech-park)\/src\/styles\.css$|^apps\/mythic-masters\/src\/tome\.css$/.test(f)));
   // bun test skips dot directories, so the agent guard hook's tests (.claude/hooks) get their own job.
   out("hooks", shared || deps || changed.some((f) => f.startsWith(".claude/")));
-  // The root scripts' own tests (preflight, pr, docs, ...): no app row covers them.
+  // The root scripts' own tests (SCRIPTS above), and their lanes.
   out("scripts", shared || deps || changed.some((f) => f.startsWith("scripts/")));
+  out("scriptLanes", await scriptLanes(own));
   // The test files this PR adds or changes, space-separated: ci-test-count.ts fails a test there over 80% of its limit.
   console.log(`tests=${changed.filter((f) => /[._](test|spec)\.[cm]?[jt]sx?$/.test(f)).join(" ")}`);
 } else if (cmd === "lanes") {
