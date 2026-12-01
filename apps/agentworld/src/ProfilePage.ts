@@ -15,6 +15,7 @@ import { DragConsole } from "./dragMount.ts";
 import { backdropUrl, listing, Page, starter } from "./page.ts";
 import { exportGif, type GifState, shareView, watchGif } from "./pictures.ts";
 import { CLAUDE_INSTALL, claudeStart, linksFor, prompt } from "./doors.ts";
+import { connectCheck } from "./connect.ts";
 import * as flows from "./flow.ts";
 import { type Asked, step } from "./run.ts";
 import { sizeWords, isoBlocks, wrote, type Wrote } from "./site.ts";
@@ -28,8 +29,13 @@ import { galaxyAsks, preloadGalaxy, ShowGalaxy } from "./galaxyView.ts";
 import { galaxyLock, lockLine, SIGN_IN_FIRST } from "./lock.ts";
 import { countParts, type Part as KitPart } from "./parts.ts";
 
-/** A person's Undo from Cmd+K (main.ts), for a made world whose console has no Undo button: the button's own message. */
-export const undoAsks = Effect.runSync(Queue.unbounded<void>());
+/** A person's Undo or Start over from Cmd+K (main.ts), for a made world whose console has neither button: the buttons' own messages. */
+export const consoleAsks = Effect.runSync(Queue.unbounded<"undo" | "reset">());
+
+/** Where connecting stands, as the connect check says (connect.ts). */
+const Verdict = Schema.Literals(["room", "line", "claude", "ok"]);
+/** How often "Not connected yet?" asks the room again. */
+const CHECK_MS = 10_000;
 
 export const PageMessage = UiSchema.TaggedEnum({
   ReceivedAgentCall: { call: Call },
@@ -82,6 +88,8 @@ export const PageMessage = UiSchema.TaggedEnum({
   CompletedExportGif: {},
   ClickedGalaxy: {},
   ClickedBack: {},
+  /** The connect check came back (CheckConnect). */
+  Checked: { verdict: Verdict },
   /** The world was saved as made (MarkMade), or the server said no: the galaxy opens to a signed-in person. */
   MadeWorld: { made: Schema.Boolean },
 });
@@ -101,6 +109,10 @@ export const MarkMade = Command.make("agentworld/MarkMade", { args: { room: Sche
       if (made && signedIn) setTimeout(() => void preloadGalaxy(), 600);
       return PageMessage.MadeWorld({ made });
     })));
+
+/** "Not connected yet?" asks the room which steps it has heard since the line was copied `within` ms ago (connect.ts). */
+export const CheckConnect = Command.make("agentworld/CheckConnect", { args: { room: Schema.String, within: Schema.Number } }, ({ room, within }) =>
+  connectCheck(room, within).pipe(Effect.map((verdict) => PageMessage.Checked({ verdict }))));
 
 /** Back from signing in (main.ts), the next step takes the focus: "first" as you arrive (Copy, so one press copies),
  *  "ask" once your land is picked (the idea's Copy), "galaxy" once your world is made. A Command starts after its
@@ -211,6 +223,8 @@ const Model = Schema.Struct({
   made: Schema.Boolean,
   /** MarkMade is out: a frame that loads again meanwhile doesn't send another. */
   marking: Schema.Boolean,
+  /** What the connect check last said on "Not connected yet?" (connect.ts), and when it was last asked. */
+  checked: Schema.NullOr(Verdict), checkAt: Schema.Number,
 });
 type Model = typeof Model.Type;
 
@@ -564,6 +578,7 @@ export const ProfilePageNoDeps = Def.make({
   init: ($) => {
     const model = { page: $.props.initial, past: [], log: [], online: false, draft: "", waiting: "", copied: null, gif: { busy: false, says: "" }, full: $.props.full, landing: $.props.landing, galaxy: false, made: $.props.made,
       flow: flows.begin($.props.made), pill: false, big: false,
+      checked: null, checkAt: 0,
       marking: false, explain: false, picked: false, status: null, other: false, reveal: false,
       sending: null, idea: 0, ideaAt: 0 };
     return $.props.back ? $.set(model).run(FocusNext.make({ step: lockLine($.props.who !== null, model.made) === null ? "galaxy" : "first" })) : model;
@@ -581,6 +596,11 @@ export const ProfilePageNoDeps = Def.make({
       case "Ticked": {
         // A new idea every IDEA_MS once connected, so the first one is there to meet you; a "Copied" goes with the old one.
         const flow = flows.next($.model.flow, { type: "tick", now: message.now });
+        // Stuck after Claude Code's line: ask the room which step it heard, now and every CHECK_MS.
+        if (flow.state === "help" && flow.via === "line" && message.now - $.model.checkAt >= CHECK_MS) {
+          return $.evolve({ flow, ideaAt: message.now, checkAt: message.now })
+            .run(CheckConnect.make({ room: $.props.room, within: message.now - (flow.since ?? message.now) }));
+        }
         if (!flows.connected(flow)) return $.evolve({ flow, ideaAt: message.now });
         if (message.now - $.model.ideaAt < IDEA_MS) return $.evolve({ flow });
         return $.evolve({ flow, ideaAt: message.now, idea: ($.model.idea + 1) % ideasFor($.model.page).length, copied: $.model.copied === "idea" ? null : $.model.copied });
@@ -596,6 +616,7 @@ export const ProfilePageNoDeps = Def.make({
           log: logged(model.log, { kind: "call", tool: "built while this page was closed", error: null, wrote: wrote($.model.page, model.page) }) })
           .run(ReportPage.make({ call: 0, error: null, page: model.page }));
       }
+      case "Checked": return $.evolve({ checked: message.verdict });
       case "ClickedOther": return $.evolve({ other: !$.model.other });
       case "ClickedReveal": return $.evolve({ reveal: !$.model.reveal });
       case "TypedNote": return $.evolve({ draft: message.value });
@@ -695,10 +716,10 @@ export const ProfilePageNoDeps = Def.make({
       Effect.sync(() => watchGif((s) => Queue.offerUnsafe(queue, s))), (off) => Effect.sync(off))).pipe(
       Stream.map((s) => PageMessage.ChangedGif(s)))),
     // Cmd+K and window.agentGalaxy ask for the galaxy here, so every door goes through the same two messages.
-    Subscription.make("undo", Stream.fromQueue(undoAsks).pipe(Stream.map(() => PageMessage.ClickedUndo()))),
+    Subscription.make("console", Stream.fromQueue(consoleAsks).pipe(Stream.map((a) => (a === "undo" ? PageMessage.ClickedUndo() : PageMessage.ClickedReset())))),
     Subscription.make("galaxy", Stream.fromQueue(galaxyAsks).pipe(Stream.map((on) => (on ? PageMessage.ClickedGalaxy() : PageMessage.ClickedBack())))),
   ],
-  view: (h, { page, past, log, online, draft, waiting, copied, gif, full, landing, galaxy, explain, flow, made, picked, other, reveal, pill, big, idea }) => {
+  view: (h, { page, past, log, online, draft, waiting, copied, gif, full, landing, galaxy, explain, flow, made, picked, other, reveal, pill, big, idea, checked }) => {
     const { room, origin, who } = h.props;
     const locked = lockLine(who !== null, made);
     // The map is drawn by galaxyView.ts in its own layer over the page, up for as long as this element is (its mount);
@@ -801,7 +822,20 @@ export const ProfilePageNoDeps = Def.make({
           ),
           state === "help" && h.section.class("stage").key(state).attr("aria-label", "Not connected yet").children(
             h.h3.class("stage-title").children("Not connected yet?"),
-            claude
+            // The connect check's answer, once it has one: the step that failed and what to do (connect.ts).
+            claude && checked === "room" ? h.ol.class("help").children(
+              h.li.key("room").children("This page can't reach Agent World. Check your internet, then reload."))
+            : claude && checked === "line" ? h.ol.class("help").children(
+              h.li.key("line").children("The line hasn't run yet. Paste it in Terminal, not inside Claude."),
+              h.li.key("open").children("Claude already open? Type /exit, then paste the line again."),
+              h.li.key("found").children("\"command not found\"? Install Claude Code:", pasteLine("install", CLAUDE_INSTALL, "the install line", "Install Claude Code", false)))
+            : claude && checked === "claude" ? h.ol.class("help").children(
+              h.li.key("ran").children(icon(h, "check"), "The line ran."),
+              h.li.key("trust").children("Claude hasn't connected. Did it ask if you trust this folder? Say yes."),
+              h.li.key("mcp").children("In Claude, type /mcp: agentworld should say connected."))
+            : claude && checked === "ok" ? h.ol.class("help").children(
+              h.li.key("ok").children(icon(h, "check"), "Agent World hears your agent. Reload this page."))
+            : claude
               ? h.ol.class("help").children(
                 h.li.key("found").children("\"command not found\"? Install Claude Code:", pasteLine("install", CLAUDE_INSTALL, "the install line", "Install Claude Code", false)),
                 h.li.key("mcp").children("In Claude, type /mcp: agentworld should say connected."),

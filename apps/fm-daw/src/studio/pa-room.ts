@@ -13,7 +13,7 @@
 import { clamp } from "@rustybuns/util";
 import { airAbsorption, levelAt, MILD_FIELD, screenPath, gear, isTop, rowsSize, source, speedOfSound, stackRows, stackSources, system, systemSound, type Field, type RigPlan, type Source, type StackPlace, type System } from "@rustybuns/gear";
 import { BODY_HZ } from "./jam.ts";
-import { roomLand, thingBox, type Outdoor, type RoomPa, type StudioDef } from "./room.ts";
+import { roomLand, stagesOf, thingBox, type Outdoor, type RoomPa, type StudioDef } from "./room.ts";
 import { AIR, impulse } from "./sound.ts";
 import { crossover, type Crossover } from "@rustybuns/gear/crossover-audio";
 import { boxCrossover, heardBands, placed, rigCrossover, type Band, type ChannelDsp } from "@rustybuns/gear/crossover";
@@ -49,6 +49,24 @@ export function roomField(def: StudioDef): Field | undefined {
 
 /** The PA you placed: an open-air party's, else an indoor room's own (none: the club stacks either side of the decks). */
 export const roomPa = (def: StudioDef): RoomPa | undefined => def.outdoor ?? def.pa;
+
+/**
+ * The grounds as one stage's PA hears them (#6622): that stage alone, and the stacks standing nearer it than any other
+ * stage. The first stage keeps the room's seats (its decks play the sesh's set); the others have no club-stack fallback.
+ * A room with one stage or none is itself.
+ */
+export function stagePa(def: StudioDef, i: number): StudioDef {
+  const all = stagesOf(def), st = all[i];
+  if (all.length < 2 || !st) return def;
+  const near = (at: [number, number]) => all.reduce((best, s, k) => (Math.hypot(at[0] - s.at[0], at[1] - s.at[1]) < Math.hypot(at[0] - all[best]!.at[0], at[1] - all[best]!.at[1]) ? k : best), 0) === i;
+  const pa = roomPa(def), mine = pa && { ...pa, stacks: pa.stacks.filter((s) => near(s.at)) };
+  const out: StudioDef = { ...def, stage: st, stages: undefined, spots: i ? def.spots.filter((s) => s.kind !== "dj") : def.spots };
+  if (def.outdoor && mine) out.outdoor = { ...def.outdoor, ...mine };
+  else if (mine) out.pa = mine;
+  return out;
+}
+/** Each stage's PA (stagePa), the main one first: one for a room with one stage or none. */
+export const stagePas = (def: StudioDef): StudioDef[] => stagesOf(def).length > 1 ? stagesOf(def).map((_, i) => stagePa(def, i)) : [def];
 
 /** The room's rig, if it has stacks: the rig asked for, else the horn stack. */
 export function roomRig(def: StudioDef): System {
@@ -342,6 +360,15 @@ export class PaRoom {
   /** Stand the sub `metres` in front of the tops: it is heard that much early until its delay takes it back. */
   setSubAhead(metres: number) { this.ahead = metres; this.play(); }
   private play() { this.xo?.set(heardBands(placed(this.set, this.ahead), this.preset)); }
+
+  /** Silence the whole PA (tuned in to another stage, hear.ts), or bring it back. */
+  mute(silent: boolean) {
+    if (silent === this.silent) return;
+    this.silent = silent; this.input.gain.setTargetAtTime(silent ? 0 : 1, this.ctx.currentTime, 0.02);
+  }
+  /** Whether it is silenced now. */
+  muted(): boolean { return this.silent; }
+  private silent = false;
 
   /** The speakers as you hear them now, for the harness. */
   state() {

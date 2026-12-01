@@ -14,7 +14,7 @@
 
 import { betterAuth } from "better-auth";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
-import { check, obj, str } from "@rustybuns/util/guard";
+import { eqosysAt, eqosysSignIn } from "@rustybuns/util/token";
 import { fail, json, NAME, type Env, readBody } from "./env.ts";
 import { esc } from "./util.ts";
 import { privacyNotice } from "./privacy.ts";
@@ -41,23 +41,16 @@ export function providers(env: Env) {
   return out;
 }
 
-const SocialAsk = obj({ provider: str(32) });
+/** Where the live eqosys is: the EQOSYS binding stands in for it alone. */
+const EQOSYS_LIVE = "https://eqosys.qntbr.com";
 
 /**
- * Whether this request is one of the two that need eqosys: starting its sign-in, or coming back from it. The plugin
- * reads eqosys's discovery as it is built, and an instance is built per request, so no other request may carry it:
- * every session check would fetch it, and eqosys being down would slow codeSplitter's own sign-in.
+ * eqosys as an OpenID provider (`eqosysSignIn`, codeSplitter's id in its APPS). Its endpoints are written out, so
+ * building it per request fetches nothing; the code trade and userinfo go over the EQOSYS binding when eqosys is
+ * deployed beside codeSplitter.
  */
-async function wantsEqosys(req: Request) {
-  const { pathname } = new URL(req.url);
-  if (pathname === "/api/auth/callback/eqosys") return true;
-  return pathname === "/api/auth/sign-in/social" && check(SocialAsk, await req.clone().json().catch(() => null))?.provider === "eqosys";
-}
-
-/** eqosys as an OpenID provider (apps/eqosys/src/oauth.ts): PKCE, no secret, and codeSplitter's id in its APPS. */
-const eqosys = (issuer: string) => genericOAuth({ config: [{
-  providerId: "eqosys", clientId: "codesplitter", scopes: ["openid", "email", "profile"],
-  discoveryUrl: `${issuer.replace(/\/+$/, "")}/.well-known/openid-configuration`,
+const eqosys = (env: Env, issuer: string) => genericOAuth({ config: [{
+  providerId: "eqosys", clientId: "codesplitter", ...eqosysSignIn(eqosysAt({ EQOSYS_URL: issuer, EQOSYS: env.EQOSYS }, EQOSYS_LIVE), "codesplitter"),
 }] });
 
 /** EMAIL and EMAIL_FROM are both set: verification and reset links go out. */
@@ -74,8 +67,8 @@ export async function mail(env: Env, to: string, subject: string, lines: string[
   catch (e) { console.error("codeSplitter: account email failed", (e as { code?: string }).code ?? "", String((e as Error)?.message ?? e)); }
 }
 
-const make = (env: Env, origin: string, withEqosys = false) => betterAuth({
-  ...(withEqosys && env.EQOSYS_ISSUER ? { plugins: [eqosys(env.EQOSYS_ISSUER)] } : {}),
+const make = (env: Env, origin: string) => betterAuth({
+  ...(env.EQOSYS_ISSUER ? { plugins: [eqosys(env, env.EQOSYS_ISSUER)] } : {}),
   database: env.DB,
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.BETTER_AUTH_URL ?? origin,
@@ -116,9 +109,9 @@ const make = (env: Env, origin: string, withEqosys = false) => betterAuth({
 // Kysely connection mutex (SQLite "supports one connection"), and on Workers a request that
 // is cancelled while holding it never lets go, so every later sign-in in that isolate hung (#333).
 const auths = new WeakMap<Request, ReturnType<typeof make>>();
-function authFor(req: Request, env: Env, withEqosys = false) {
+function authFor(req: Request, env: Env) {
   let auth = auths.get(req);
-  if (!auth) { auth = make(env, new URL(req.url).origin, withEqosys); auths.set(req, auth); }
+  if (!auth) { auth = make(env, new URL(req.url).origin); auths.set(req, auth); }
   return auth;
 }
 
@@ -340,7 +333,7 @@ const tierStamp = async (env: Env, user: string | null) => { const tier = await 
 export async function identityRoutes(req: Request, env: Env, p: string[]): Promise<Response | null> {
   const grants = await grantRoutes(req, env, p);
   if (grants) return grants;
-  if (p[1] === "auth") return accountsOn(env) ? authFor(req, env, await wantsEqosys(req)).handler(req) : fail("NoSuchRoute", "accounts are off; this app uses aliases");
+  if (p[1] === "auth") return accountsOn(env) ? authFor(req, env).handler(req) : fail("NoSuchRoute", "accounts are off; this app uses aliases");
   if (p[1] === "session") {
     // privacy: who to write to about your data, on the #/privacy page. notice: a change to it that's coming.
     const notice = privacyNotice(env.PRIVACY_NOTICE);

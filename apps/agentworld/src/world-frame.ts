@@ -30,14 +30,22 @@ async function show(host: Element, doc: string) {
 }
 
 /** A world asked for a model its room keeps (kit.ts's model): fetched here from `files`, as its sealed frame has no
- *  network, and only its bytes handed in. The room's link is its key, so nothing sent in names the room. */
-export async function hand(to: Window, files: string, name: string) {
+ *  network, and only its bytes handed in. The room's link is its key, so nothing sent in names the room. With `share`,
+ *  what all its models may weigh together: each one's bytes come off it, and one past what is left isn't handed in. */
+export async function hand(to: Pick<Window, "postMessage">, files: string, name: string, share?: { left: number }) {
   const answer = (more: { bytes: ArrayBuffer } | { error: string }) => to.postMessage({ agentworld: true, file: name, ...more }, "*");
   if (!MODEL_NAME.test(name)) return answer({ error: "a model is a .glb with a plain lowercase name, like hero.glb" });
   try {
     const res = await fetch(`${files}${name}`);
     if (!res.ok) return answer({ error: res.status === 404 ? `the room keeps no ${name}` : `couldn't load it (${res.status})` });
-    answer({ bytes: await res.arrayBuffer() });
+    const tooBig = () => answer({ error: `${name} is more than a neighbour's plot may load (${share!.left / 1e6} MB left)` });
+    // Turned away by its declared size before the body comes down, where it says one.
+    const said = Number(res.headers.get("content-length") ?? 0);
+    if (share && said > share.left) { void res.body?.cancel(); return tooBig(); }
+    const bytes = await res.arrayBuffer();
+    if (share && bytes.byteLength > share.left) return tooBig();
+    if (share) share.left -= bytes.byteLength;
+    answer({ bytes });
   } catch { answer({ error: "couldn't load it: no connection" }); }
 }
 

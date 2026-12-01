@@ -17,6 +17,7 @@ noncommercial purpose (hobby, study, research, nonprofits); commercial use needs
 | `STORE_DIMS` | JSON map of variant id to `{ l, w, h, wall? }`. A variant with no size gets a 422 naming it |
 | `GEOBOXQ_URL` | The GeoBoxQ host |
 | `GEOBOXQ_KEY` | This store's key, sent as `Authorization: Bearer`. GeoBoxQ checks it against its `GEOBOXQ_API_KEYS` (comma-separated); when that is unset the endpoint stays open |
+| `GEOBOXQ` | Optional [service binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/) to GeoBoxQ's Worker, for a store on the same Cloudflare account as its GeoBoxQ: add `"services": [{ "binding": "GEOBOXQ", "service": "<its Worker name>" }]` to `wrangler.jsonc` and `/api/solve` is asked inside Cloudflare instead of over `GEOBOXQ_URL`. Left out, it goes over the internet, so a store elsewhere needs nothing |
 
 `bun run serve` runs it on Bun; `wrangler.jsonc` runs it as a Worker. `bun test test` runs the journey
 against the real GeoBoxQ handler with keys on.

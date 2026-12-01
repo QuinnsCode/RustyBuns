@@ -17,8 +17,11 @@ export async function unseal(sealed: Uint8Array, key: string): Promise<Uint8Arra
   return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: sealed.slice(0, 12) }, await aes(key, "decrypt"), sealed.slice(12)));
 }
 
-/** `license` is the deployment's own license (qCRM and GeoBoxQ each keep theirs under their own env name). `host` and `version` are only told to artstewengine, so the owner can see where a license is running. */
-export interface LeaseEnv { ARTSTEW_URL?: string; license?: string; host?: string; version?: string }
+/** A service binding to artstewengine's Worker (`ARTSTEW: { type: "service", app: "artstewengine", optional: true }`). */
+export interface ArtstewBinding { fetch(url: string, init?: RequestInit): Promise<Response> }
+
+/** `license` is the deployment's own license (qCRM and GeoBoxQ each keep theirs under their own env name). `host` and `version` are only told to artstewengine, so the owner can see where a license is running. `ARTSTEW`, when bound, is asked instead of ARTSTEW_URL over the public internet. */
+export interface LeaseEnv { ARTSTEW_URL?: string; ARTSTEW?: ArtstewBinding; license?: string; host?: string; version?: string }
 
 /** A lease is trusted this long past its end when artstewengine can't be reached. Being unpaid is never forgiven. */
 export const OUTAGE_GRACE_MS = 24 * 3600_000;
@@ -29,11 +32,12 @@ let held: { key: string; until: number } | undefined;
  * The engine key, or null when this deployment hasn't paid (or has no license set). Asks artstewengine
  * once per lease; a network failure rides the last lease for a day, a 402 ends it at once.
  */
-export async function engineKey(conf: LeaseEnv, fetcher: typeof fetch = fetch, now = Date.now()): Promise<string | null> {
+export async function engineKey(conf: LeaseEnv, fetcher?: (url: string, init: RequestInit) => Promise<Response>, now = Date.now()): Promise<string | null> {
   if (!conf.ARTSTEW_URL || !conf.license) return null;
   if (held && now < held.until) return held.key;
   try {
-    const res = await fetcher(new URL("/lease", conf.ARTSTEW_URL), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ license: conf.license, host: conf.host, version: conf.version }) });
+    const bound = conf.ARTSTEW, get = fetcher ?? (bound ? (u: string, i: RequestInit) => bound.fetch(u, i) : fetch);
+    const res = await get(new URL("/lease", conf.ARTSTEW_URL).href, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ license: conf.license, host: conf.host, version: conf.version }) });
     if (res.status === 402) { held = undefined; return null; }
     const sent: unknown = await res.json();
     const body = (sent && typeof sent === "object" ? sent : {}) as { ok?: unknown; key?: unknown; seconds?: unknown };

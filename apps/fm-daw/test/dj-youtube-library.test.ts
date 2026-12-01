@@ -1,6 +1,7 @@
 // YouTube links in the QDJs library (src/dj/youtube.ts, panel.ts): a DJ pastes links onto the decks page mid-set, and
 // with both decks playing they wait in the library instead of knocking a deck off; they are still there next visit,
-// once each, and × forgets one. No network needed: nothing here loads YouTube's player (both decks are busy).
+// once each, and × forgets one. No network needed: nothing here loads YouTube's player (both decks are busy), and
+// YouTube's titles are held here and come only after the last paste, as a slow reply does, renaming rows in place.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
@@ -23,6 +24,9 @@ test.skipIf(!hasChrome)("links pasted mid-set wait in the library, once each, an
   await page("qdecks.start()");
   await until("the demo tracks on both decks", "qdecks.state().decks.every((d) => d.name)");
   const names = await page<string[]>("qdecks.state().decks.map((d) => d.name)");
+  await page(`(() => { const real = window.fetch, held = []; window.releaseTitles = () => held.splice(0).forEach((go) => go());
+    window.fetch = (u, init) => { const m = /oembed.*v%3D([\\w-]{11})/.exec(String(u)); if (!m) return real(u, init);
+      return new Promise((ok) => held.push(() => ok(Response.json({ title: "Title " + m[1] })))); }; return true; })()`);
 
   await paste("https://www.youtube.com/watch?v=M7lc1UVf-VE&t=42s");
   await paste("https://youtu.be/dQw4w9WgXcQ?si=share");
@@ -32,6 +36,10 @@ test.skipIf(!hasChrome)("links pasted mid-set wait in the library, once each, an
   // both decks kept what they had
   expect(await page<string[]>("qdecks.state().decks.map((d) => d.name)")).toEqual(names);
   expect(await page<unknown[]>("qdecks.state().tubes")).toEqual([null, null]);
+  // the titles come late, after the last paste: each renames its row and moves nothing
+  await page("window.releaseTitles()");
+  await until("the titles", `qdecks.state().shelf.every((s) => s.title.startsWith("Title "))`);
+  expect((await shelf()).map((s) => s.id)).toEqual(["M7lc1UVf-VE", "dQw4w9WgXcQ"]);
 
   // next visit: still in the library, and its row's x forgets one
   await load(chrome.cdp, tab, `${vite.url}/decks.html`, 0);

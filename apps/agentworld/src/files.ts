@@ -6,7 +6,7 @@
 // there, never written. R2 and not git for these: a repo is 1 GB at most and keeps every version.
 import { json } from "@rustybuns/util/http";
 import { TokenBucket } from "@rustybuns/util/limits";
-import type { Spend } from "./budget.ts";
+import type { Free, Spend } from "./budget.ts";
 import { keepFile, keptFile, keptFiles, type Repos } from "./keep.ts";
 import { MODEL_NAME, ROOM_FILES } from "./world.ts";
 
@@ -36,18 +36,21 @@ export function memoryBucket(): Bucket {
 }
 
 /** Where a room's models are: the bucket they go to, and the repo older ones are still in. */
-export interface Models { bucket: Bucket; repos: Repos | null; spend: Spend }
+export interface Models { bucket: Bucket; repos: Repos | null; spend: Spend; free?: Free }
 
 /** A room's uploads: a few in a row, then one every half minute. */
 export const fileBucket = () => new TokenBucket(1 / 30, 5, Date.now());
 
 /** Every model beside the world and its size, from both places. */
 async function held({ bucket, repos }: Models, room: string) {
-  const sizes = new Map<string, number>();
+  const sizes = new Map<string, number>(), inBucket = new Map<string, number>();
   const old = repos ? await keptFiles(repos, room) : [];
   for (const name of old) sizes.set(name, OLD_BYTES);
-  for (const o of (await bucket.list({ prefix: `${room}/` })).objects) sizes.set(o.key.slice(room.length + 1), o.size);
-  return { sizes, old: new Set(old) };
+  for (const o of (await bucket.list({ prefix: `${room}/` })).objects) {
+    sizes.set(o.key.slice(room.length + 1), o.size);
+    inBucket.set(o.key.slice(room.length + 1), o.size);
+  }
+  return { sizes, inBucket, old: new Set(old) };
 }
 
 /** The names of the models beside the world. */
@@ -66,12 +69,15 @@ export async function putModel(models: Models | null, uploads: TokenBucket, room
   if (!models) return no(501, "this server keeps no files");
   if (!MODEL_NAME.test(name)) return no(400, "a file is a .glb model with a plain lowercase name, like hero.glb");
   if (!uploads.take(Date.now())) return no(429, "too many uploads: wait half a minute");
-  const { sizes, old } = await held(models, room);
+  const { sizes, inBucket, old } = await held(models, room);
+  /** What R2 frees goes back to the models' count; one kept in the repo was counted there, which never frees. */
+  const given = async () => { const was = inBucket.get(name); if (was !== undefined) await models.free?.(was); };
   /** Out of the repo, so a stale copy there never comes back. */
   const dropOld = async () => { if (models.repos && old.has(name)) await keepFile(models.repos, room, name, null); };
   if (bytes === null) {
     if (!sizes.has(name)) return no(404, `the room keeps no ${name}`);
     await models.bucket.delete(`${room}/${name}`);
+    await given();
     await dropOld();
     return { status: 200, body: { ok: true } };
   }
@@ -83,6 +89,7 @@ export async function putModel(models: Models | null, uploads: TokenBucket, room
   const refused = await models.spend(bytes.length);
   if (refused) return no(507, refused);
   await models.bucket.put(`${room}/${name}`, bytes);
+  await given();
   await dropOld();
   return { status: 200, body: { ok: true, name, bytes: bytes.length } };
 }

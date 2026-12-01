@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gitHttp, LocalArtifacts } from "../../../packages/shell-bun/src/bindings/artifacts.ts";
-import { Budget, PUSH_BYTES, spendAt } from "../src/budget.ts";
+import { Budget, freeAt, PUSH_BYTES, spendAt } from "../src/budget.ts";
 import { fileBucket, filesHttp, memoryBucket } from "../src/files.ts";
 import { memoryKv } from "../src/galaxy.ts";
 import { keepFile } from "../src/keep.ts";
@@ -81,9 +81,9 @@ describe("what every room together may store", () => {
   let now = Date.parse("2026-11-27T12:00:00Z");
   // The Room's way to the Galaxy's count: room for two uploads a day, three ever.
   const galaxy = new Budget(memoryKv(), { day: 2 * push, all: 3 * push }, () => now);
-  const spend = spendAt((req) => galaxy.http(req));
+  const spend = spendAt((req) => galaxy.http(req)), free = freeAt((req) => galaxy.http(req, true));
   const bucket = memoryBucket();
-  const put = (room: string) => filesHttp(new Request(`http://localhost/api/r/${room}/files/hero.glb`, { method: "PUT", body: glb }), { bucket, repos, spend }, fileBucket(), room, "/files/hero.glb");
+  const put = (room: string, method = "PUT") => filesHttp(new Request(`http://localhost/api/r/${room}/files/hero.glb`, { method, body: method === "PUT" ? glb : null }), { bucket, repos, spend, free }, fileBucket(), room, "/files/hero.glb");
   const answer = async (res: Response) => `${res.status} ${await res.text()}`;
 
   test("past the day's bytes an upload is refused in plain words, and the next day takes it", async () => {
@@ -102,5 +102,10 @@ describe("what every room together may store", () => {
     await full.keep();
     expect(await full.read()).toEqual(world);
     await expect(repos.get(room)).rejects.toThrow();
+  });
+
+  test("a model taken away gives its bytes back, so the full store takes another", async () => {
+    expect((await put("budgetroom01", "DELETE")).status).toBe(200);
+    expect((await put("budgetroom04")).status).toBe(200);
   });
 });

@@ -84,7 +84,7 @@ export function worldDoc(page: Page): string {
   // The kit's bare name has no extension, so no file of the world's (its own kit.js is `@world/kit.js`) can take it.
   imports["@world/kit"] = dataScript(KIT, "@world/kit");
   let html = index
-    .replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi, (m, attrs: string, body: string) => {
+    .replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi, (m, attrs: string, body: string, at: number) => {
       const src = attr(attrs, "src");
       const type = attr(attrs, "type");
       if (type === "importmap") {
@@ -93,11 +93,18 @@ export function worldDoc(page: Page): string {
         return "";
       }
       const p = src === null ? null : own(files, "", src);
-      if (p === null) return type === "module" && body.trim() ? m.replace(body, safeIn(bareImports(files, "index.html", body), "script")) : m;
       const rest = attrs.replace(/\bsrc\s*=\s*(["']).*?\1/i, "");
+      const js = type === null || /^(|(text|application)\/javascript)$/i.test(type);
+      if (p === null) {
+        if (src !== null || !body.trim() || !(js || type === "module")) return m;
+        // index.html's own script, as a file named index.html whose code starts on its line there: an error's line is
+        // index.html's line, whatever was carried in or taken out above it.
+        const above = "\n".repeat(index.slice(0, at + m.indexOf(">") + 1).split("\n").length - 1);
+        return `<script${rest} src="${dataScript(above + (type === "module" ? bareImports(files, "index.html", body) : body), "index.html")}"></script>`;
+      }
       // A module imports its entry in the map, so a file that's also imported by another runs once, as on a server.
       if (type === "module" && `@world/${p}` in imports) return `<script${rest}>import ${safeIn(JSON.stringify(`@world/${p}`), "script")}</script>`;
-      if (type === null || /^(|(text|application)\/javascript)$/i.test(type)) return `<script${rest} src="${dataScript(files[p]!, p)}"></script>`;
+      if (js) return `<script${rest} src="${dataScript(files[p]!, p)}"></script>`;
       // Any other type (a shader, a template) is text the world reads off the tag: it stays inline.
       return `<script${rest}>${safeIn(files[p]!, "script")}</script>`;
     })

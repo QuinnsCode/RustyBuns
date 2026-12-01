@@ -4,12 +4,16 @@
 // No shape is the old zone: wings spread round the flagship. No DOM here.
 import { arr, bool, obj, oneOf, opt, or, type Of } from "@rustybuns/util/guard";
 import type { Side } from "../names.ts";
-import { TRIGGERS, ZONE, type Wing, type World, type ZoneOrder } from "./world.ts";
+import { TRIGGERS, ZONE, type Ship, type Wing, type World, type ZoneOrder } from "./world.ts";
 
 declare module "./world.ts" {
   interface World {
     /** Each side's defense, what Zone (U) puts out. None: the old ring. */
     defense?: Partial<Record<Side, Defense>>;
+  }
+  interface Ship {
+    /** A captain's own defense, over its side's: what a Compact captain's temper gives it. */
+    defense?: Defense;
   }
 }
 
@@ -61,5 +65,19 @@ export const dangerMan = (fighters: Wing[]) => fighters.find((g) => g.role === "
 export const nudgeLine = (d: Defense, by: -1 | 1): Defense => ({ ...d, line: LINES[Math.max(0, Math.min(LINES.length - 1, LINES.indexOf(d.line) + by))] });
 
 export const defenseOf = (w: World, side: Side): Defense => w.defense?.[side] ?? RING;
+
+/** The Compact calls the same plays, so its captains hold shapes too, one a temper: a zealot a high line pressing on
+ *  everything, a pragmatist a mid line pressing only on bombers, a cagey one deep, with a danger man on your bombers,
+ *  pressing on a wing caught alone. */
+export const TEMPER_DEFENSE: Record<World["rimTemper"], Defense> = {
+  zealot: { shape: "1-1-1", line: "high", press: ["bomber", "alone", "launch"], danger: false },
+  pragmatist: { shape: "1-2", line: "mid", press: ["bomber"], danger: false },
+  cagey: { shape: "2-1", line: "deep", press: ["alone"], danger: true },
+};
+/** Under this much of its hull a captain drops its line deep. */
+export const HURT = 0.5;
+/** A Compact captain's defense now: its temper's, dropped deep once its own ship is hurt. */
+export const captainDefense = (temper: World["rimTemper"], s: Ship): Defense =>
+  s.hull / s.hullMax < HURT ? { ...TEMPER_DEFENSE[temper], line: "deep" } : TEMPER_DEFENSE[temper];
 
 export const LINE_WORD: Record<Line, string> = { deep: "deep", mid: "in the middle", high: "high" };

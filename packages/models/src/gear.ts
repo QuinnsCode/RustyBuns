@@ -1746,34 +1746,89 @@ function fade(p: Piece, lit: number, dark: number, floor = 0.12, k = 2): Piece {
  * from both sides of a shared edge, so no cracks), and each vertex is shaded by how much of the room it sees: the share
  * of 48 cosine-weighted rays that clear `walls`. That gives the dark in the creases, the plug's shadow on the walls and
  * the fall-off into a throat. With a `key`, each flat face also goes a step lighter or darker by how square it faces
- * it, so the folds read. The shade goes in the vertex colours and in `uv1` for `RAMP`, which the sky's light obeys. */
-function shaded(slot: "facet" | "hollow", pieces: Piece[], walls: Piece[], { key, floor, gamma, tint = 1, edge = 0.045 }: { key?: THREE.Vector3; floor: number; gamma: number; tint?: number; edge?: number }): Piece[] {
+ * it, so the folds read. The shade goes in the vertex colours and in `uv1` for `RAMP`, which the sky's light obeys.
+ * With `round`, the folds are bevelled as a moulding's are: each face is drawn in `round` from every edge it shares, a
+ * strip spans each fold and a fan closes each corner, their normals turning from one face's to the next, so a fold is
+ * a soft bend `round` wide each side rather than a razor crease (the faces themselves stay flat; the open rim stays). */
+function shaded(slot: "facet" | "hollow", pieces: Piece[], walls: Piece[], { key, floor, gamma, tint = 1, edge = 0.045, round = 0 }: { key?: THREE.Vector3; floor: number; gamma: number; tint?: number; edge?: number; round?: number }): Piece[] {
+  type Tri = [THREE.Vector3, THREE.Vector3, THREE.Vector3];
+  type Face = { v: Tri; vn: Tri };
   const corners = (p: Piece) => {
     const geo = p.geo.index ? p.geo.toNonIndexed() : p.geo, pos = geo.getAttribute("position");
-    return Array.from({ length: pos.count / 3 }, (_, i) => [0, 1, 2].map((j) => new THREE.Vector3().fromBufferAttribute(pos, i * 3 + j)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3]);
+    return Array.from({ length: pos.count / 3 }, (_, i) => [0, 1, 2].map((j) => new THREE.Vector3().fromBufferAttribute(pos, i * 3 + j)) as Tri);
   };
-  const blockers = walls.flatMap(corners), ray = new THREE.Ray(), hit = new THREE.Vector3(), L = key?.clone().normalize();
-  const rays = Array.from({ length: 48 }, (_, i) => { const r = Math.sqrt((i + 0.5) / 48), q = i * 2.39996; return new THREE.Vector3(r * Math.cos(q), r * Math.sin(q), Math.sqrt(1 - r * r)); });
-  return pieces.map((p) => {
-    const tris: { v: THREE.Vector3[]; n: THREE.Vector3 }[] = [];
-    const split = (v: [THREE.Vector3, THREE.Vector3, THREE.Vector3], n: THREE.Vector3) => {
+  const normal = (v: Tri) => v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])).normalize();
+  const flat = (v: Tri): Face => { const n = normal(v); return { v, vn: [n, n, n] }; };
+  const at = (q: THREE.Vector3) => q.toArray().map((x) => Math.round(x * 1e5)).join();
+  const bevel = (tris: Tri[]): Face[] => {
+    const id = (q: THREE.Vector3) => at(q), key2 = (a: string, b: string) => (a < b ? a + "/" + b : b + "/" + a);
+    const share = new Map<string, number[]>();
+    tris.forEach((v, i) => { for (let j = 0; j < 3; j++) { const k = key2(id(v[j]), id(v[(j + 1) % 3]!)); share.set(k, [...(share.get(k) ?? []), i]); } });
+    const ns = tris.map(normal);
+    // each corner drawn in: `round` off each edge it shares, as far along the other edge as that takes (capped so a
+    // thin corner does not run past its face's middle)
+    const inset = tris.map((v) => v.map((x, j) => {
+      const y = v[(j + 1) % 3]!, z = v[(j + 2) % 3]!, u = y.clone().sub(x), w = z.clone().sub(x);
+      const sin = Math.max(0.2, u.clone().normalize().cross(w.clone().normalize()).length());
+      const off = (a: THREE.Vector3, b: THREE.Vector3) => ((share.get(key2(id(a), id(b)))?.length ?? 1) > 1 ? round : 0);
+      const mid = x.clone().add(y).add(z).divideScalar(3), p = x.clone().addScaledVector(u.normalize(), off(x, z) / sin).addScaledVector(w.normalize(), off(x, y) / sin);
+      return p.distanceTo(x) > mid.distanceTo(x) * 0.35 ? x.clone().lerp(mid, 0.35) : p;
+    }) as Tri);
+    const out: Face[] = inset.map((v, i) => ({ v, vn: [ns[i]!, ns[i]!, ns[i]!] }));
+    const push = (v: Tri, vn: Tri, up: THREE.Vector3) => { if (normal(v).dot(up) < 0) { v = [v[0], v[2], v[1]]; vn = [vn[0], vn[2], vn[1]]; } if (v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])).lengthSq() > 1e-12) out.push({ v, vn }); };
+    const corner = (i: number, q: THREE.Vector3) => tris[i]!.findIndex((x) => id(x) === id(q));
+    // the strip over each shared edge
+    for (const [, [a, b]] of share) {
+      if (b === undefined || a === undefined) continue;
+      const va = tris[a]!, ja = va.findIndex((x, j) => share.get(key2(id(x), id(va[(j + 1) % 3]!)))?.includes(b));
+      const P = va[ja]!, Q = va[(ja + 1) % 3]!, up = ns[a]!.clone().add(ns[b]!);
+      const [ap, aq, bp, bq] = [inset[a]![ja]!, inset[a]![(ja + 1) % 3]!, inset[b]![corner(b, P)]!, inset[b]![corner(b, Q)]!];
+      push([ap, aq, bq], [ns[a]!, ns[a]!, ns[b]!], up); push([ap, bq, bp], [ns[a]!, ns[b]!, ns[b]!], up);
+    }
+    // the fan closing each corner: round an inside point, its centre the corners' middle, its normal their mean; on the
+    // rim, the point itself
+    const at3 = new Map<string, number[]>();
+    tris.forEach((v, i) => v.forEach((x) => at3.set(id(x), [...(at3.get(id(x)) ?? []), i])));
+    for (const [, [a, b]] of share) {
+      if (b === undefined || a === undefined) continue;
+      for (const q of tris[a]!.filter((x) => tris[b]!.some((y) => id(y) === id(x)))) {
+        const round3 = at3.get(id(q))!, rim = round3.some((i) => tris[i]!.some((x) => x !== q && id(x) !== id(q) && (share.get(key2(id(q), id(x)))?.length ?? 0) === 1));
+        const c = rim ? q : round3.reduce((m, i) => m.add(inset[i]![corner(i, q)]!), new THREE.Vector3()).divideScalar(round3.length);
+        const cn = round3.reduce((m, i) => m.add(ns[i]!), new THREE.Vector3()).normalize();
+        push([c, inset[a]![corner(a, q)]!, inset[b]![corner(b, q)]!], [rim ? ns[a]! : cn, ns[a]!, ns[b]!], ns[a]!.clone().add(ns[b]!));
+      }
+    }
+    return out;
+  };
+  const cut = (faces: Face[]) => {
+    const tris: Face[] = [];
+    const split = ({ v, vn }: Face) => {
       const len = [0, 1, 2].map((j) => v[j]!.distanceTo(v[(j + 1) % 3]!)), j = len.indexOf(Math.max(...len));
-      if (len[j]! <= edge) return void tris.push({ v, n });
-      const [a, b, c] = [v[j]!, v[(j + 1) % 3]!, v[(j + 2) % 3]!], m = a.clone().add(b).multiplyScalar(0.5);
-      split([a, m, c], n);
-      split([m, b, c], n);
+      if (len[j]! <= edge) return void tris.push({ v, vn });
+      const k = (j + 1) % 3, l = (j + 2) % 3, m = v[j]!.clone().add(v[k]!).multiplyScalar(0.5), mn = vn[j]!.clone().add(vn[k]!).normalize();
+      split({ v: [v[j]!, m, v[l]!], vn: [vn[j]!, mn, vn[l]!] });
+      split({ v: [m, v[k]!, v[l]!], vn: [mn, vn[k]!, vn[l]!] });
     };
-    for (const v of corners(p)) split(v, v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])).normalize());
-    // each vertex's sight is looked once per flat face (so no seam between its triangles), from a few millimetres in
-    // toward a triangle's middle (a point on a crease would otherwise see only the next wall)
+    faces.forEach(split);
+    return tris;
+  };
+  const cuts = pieces.map((p) => cut(round ? bevel(corners(p)) : corners(p).map(flat)));
+  // a bevelled piece shades itself as bevelled; the rest of the room is as given
+  const blockers = walls.flatMap((w) => { const i = pieces.indexOf(w); return round && i >= 0 ? cuts[i]!.map(({ v }) => v) : corners(w); });
+  const ray = new THREE.Ray(), hit = new THREE.Vector3(), L = key?.clone().normalize();
+  const rays = Array.from({ length: 48 }, (_, i) => { const r = Math.sqrt((i + 0.5) / 48), q = i * 2.39996; return new THREE.Vector3(r * Math.cos(q), r * Math.sin(q), Math.sqrt(1 - r * r)); });
+  return cuts.map((tris) => {
+    // each vertex's sight is looked once per normal it shades with (so no seam between triangles of one face, nor
+    // across a bevel), from a few millimetres in toward a triangle's middle (a point on a crease would otherwise see
+    // only the next wall)
     const seen = new Map<string, number>(), pos: number[] = [], nor: number[] = [], col: number[] = [], uv1: number[] = [];
-    for (const { v, n } of tris) {
-      const middle = v[0]!.clone().add(v[1]!).add(v[2]!).divideScalar(3), turn = new THREE.Quaternion().setFromUnitVectors(Z, n);
-      const face = L ? 0.74 + 0.26 * Math.max(0, n.dot(L)) ** 2 : 1;
-      for (const q of v) {
-        const k = [...q.toArray(), ...n.toArray()].map((x) => Math.round(x * 1e4)).join();
+    for (const { v, vn } of tris) {
+      const middle = v[0].clone().add(v[1]).add(v[2]).divideScalar(3);
+      v.forEach((q, j) => {
+        const n = vn[j]!, k = at(q) + "|" + n.toArray().map((x) => Math.round(x * 1e3)).join();
         let sight = seen.get(k);
         if (sight === undefined) {
+          const turn = new THREE.Quaternion().setFromUnitVectors(Z, n);
           ray.origin.copy(q).lerp(middle, Math.min(1, 0.006 / Math.max(1e-6, q.distanceTo(middle)))).addScaledVector(n, 0.001);
           let clear = 0;
           for (const d of rays) {
@@ -1782,9 +1837,10 @@ function shaded(slot: "facet" | "hollow", pieces: Piece[], walls: Piece[], { key
           }
           seen.set(k, (sight = clear / rays.length));
         }
+        const face = L ? 0.64 + 0.36 * Math.max(0, n.dot(L)) ** 2 : 1;
         const light = face * (floor + (1 - floor) * Math.min(1, sight / 0.7) ** gamma), c = light ** tint;
         pos.push(...q.toArray()); nor.push(...n.toArray()); col.push(c, c, c); uv1.push(light, 0.5);
-      }
+      });
     }
     const geo = new THREE.BufferGeometry();
     for (const [name, data, size] of [["position", pos, 3], ["normal", nor, 3], ["color", col, 3], ["uv1", uv1, 2]] as const) geo.setAttribute(name, new THREE.Float32BufferAttribute(data, size));
@@ -1938,7 +1994,7 @@ function res2Pieces(): Record<string, Build> {
   // both in the glossier `facet` lining, shaded by each other: the plug's shadow lies on the walls behind it
   const key = new THREE.Vector3(-0.5, -0.2, 0.85), lining = faces("horn", walls), head = faces("horn", skin);
   const throat = [lining, head, neck, frontPlate("cavity", oct(mm(94)), [], zt - 0.002, 0.006)], silver = { key, floor: 0.3, gamma: 0.9, tint: 0.5 };
-  mid.pieces.push(...shaded("facet", [lining], throat, silver));
+  mid.pieces.push(...shaded("facet", [lining], throat, { ...silver, round: 0.006 }));
   plugB.pieces.push(...shaded("facet", [head], throat, silver));
 
   // ---- driver: the 8" cone behind the plug, its black roll surround and dark paper cone

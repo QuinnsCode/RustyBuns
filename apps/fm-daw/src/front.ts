@@ -14,7 +14,9 @@ import { mountShelf, type ShelfItem } from "./front-shelf.ts";
 import { eqosys } from "@rustybuns/util/eqosys";
 import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { SKIN } from "./guest-list.ts";
-import { DEMOS, FLOWS, ICON, iconSvg, LESSON_GROUPS, LESSONS, PATHS, pathOf, SECTORS, type PathId, type Sector, type SectorId } from "./paths.ts";
+import { DEMOS, FLOWS, ICON, iconSvg, LESSON_GROUPS, LESSONS, PATHS, pathOf, SECTORS, stepHref, type PathId, type Sector, type SectorId } from "./paths.ts";
+import { myDesigns } from "./studio/my-designs.ts";
+import { newest } from "./studio/designs.ts";
 import { joinTarget } from "./join.ts";
 import { addCommands } from "@rustybuns/util/commands";
 import { mountPalette } from "@rustybuns/util/palette";
@@ -187,6 +189,10 @@ read();
 // the foot of the door, in pictures: the whole walk from nothing to the show, a row for each kind of person, every step
 // a link that opens its tool; then what is live under each lane. The sentence a step had is its hover tip.
 const flows = document.getElementById("flows")!;
+/** Each step's link and the step, to point again at your newest design once your account answers. */
+const stepLinks: [HTMLAnchorElement, (typeof FLOWS)[number]["steps"][number]][] = [];
+/** Your newest saved design's id, signed in (none: every step opens its tool's first step). */
+let newestDesign: string | null = null;
 for (const f of FLOWS) {
   const row = document.createElement("div"), who = document.createElement("span"), steps = document.createElement("ol");
   row.className = "flow"; row.dataset.flow = f.id; row.style.setProperty("--tone", TONES[pathOf(f.icon).sector]);
@@ -196,9 +202,10 @@ for (const f of FLOWS) {
   f.steps.forEach((s, i) => {
     const p = pathOf(s.path), li = document.createElement("li");
     li.style.setProperty("--tone", TONES[p.sector]);
-    li.innerHTML = `<a href="${s.href ?? p.href}" data-step="${i + 1}"><span class="node">${iconSvg(p.icon, 26)}</span><b></b></a>`;
+    li.innerHTML = `<a href="${stepHref(s)}" data-step="${i + 1}"><span class="node">${iconSvg(p.icon, 26)}</span><b></b></a>`;
     li.querySelector("b")!.textContent = s.say;
     li.querySelector("a")!.title = s.does;
+    stepLinks.push([li.querySelector("a")!, s]);
     steps.append(li);
   });
   row.append(who, steps); flows.append(row);
@@ -223,7 +230,14 @@ const eq = eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-s
 const chips = [...document.querySelectorAll<HTMLElement>(".account")];
 const drawChips = (note?: string) => { for (const c of chips) eq.accountChip(c, { ...(note ? { note } : {}), onSignIn: () => drawChips(), onSignOut: () => drawChips() }); };
 drawChips();
-void eq.finishSignIn().then((back) => { if (back) drawChips(back.error); }); // back from eqosys with ?code=&state=
+// signed in, a step opens your own setup (#6623): the newest design on your Profile, where the step's tool can open one
+const token = () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; };
+async function aimSteps() {
+  const mine = token() ? await myDesigns(location.origin, token, localStorage).list() : null;
+  newestDesign = mine ? newest(mine.map((m) => m.design))?.id ?? null : null;
+  for (const [a, s] of stepLinks) a.href = stepHref(s, newestDesign);
+}
+void eq.finishSignIn().then((back) => { if (back) drawChips(back.error); }).then(() => eq.ready).then(aimSteps); // back from eqosys with ?code=&state=
 
 // "Not sure? Try a demo": one button under the title, four things that make a sound in one click, or no thanks
 const demo = document.querySelector<HTMLDialogElement>("#demo")!;
@@ -263,7 +277,7 @@ const offers = () => ({
     apps: appsOf(s.id).map((p) => ({ id: p.id, name: p.name, does: p.does, href: p.href, needsSignIn: p.signIn })),
   })),
   demos: DEMOS.map((d) => ({ id: d.id, say: d.say, href: pathOf(d.path).href })),
-  flows: FLOWS.map((f) => ({ id: f.id, who: f.who, steps: f.steps.map((s) => ({ say: s.say, does: s.does, href: s.href ?? pathOf(s.path).href })) })),
+  flows: FLOWS.map((f) => ({ id: f.id, who: f.who, steps: f.steps.map((s) => ({ say: s.say, does: s.does, href: stepHref(s, newestDesign) })) })),
   lessons: LESSONS.map((l) => ({ id: `lesson-${l.id}`, name: l.name, does: l.does, href: l.href, needsSignIn: l.signIn })),
 });
 const Pick = obj({ id: str(40) });

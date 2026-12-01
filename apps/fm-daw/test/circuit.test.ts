@@ -121,8 +121,20 @@ const pedalOut = (net: Netlist, x = sine(220, 0.2, 0.6)) => runRig({ inputVolts:
 test("every board plays like its voicing", () => {
   // Small enough that the fuzz isn't clipping yet, where the knob is heard most.
   const germKnob = (t: number) => gainDb(boardToNetlist(qGerm, { leaveOut: ["J1", "J2", "J3", "J4", "LED1", "D1", "R11"], supplies: { V9: 9 }, ...germaniumAt(25), knobs: { RV1: t, RV2: 1 } }), 220, 48000, 0.001);
+  // The LFO's rate is the current net.SQUARE pushes through RV1 and the stop resistor into the integrator (read into 1k).
+  const lfoRate = (json: unknown, stop: string, t: number) => {
+    const parts = readBoard(json, { leaveOut: ["J1", "J2", "J3", "J4", "LED1", "LED2"] }).parts;
+    const rv = parts.find((p) => p.name === "RV1"), r = parts.find((p) => p.name === stop);
+    if (rv?.kind !== "Pot" || r?.kind !== "R") throw new Error(`no Rate pot or ${stop}`);
+    const inn = r.a === rv.w ? r.b : r.a;
+    return new Circuit({ parts: [{ ...rv, at: t }, r, { kind: "R", a: inn, b: "gnd", ohms: 1e3 }], input: "SQUARE", output: inn }, SR).settle(1);
+  };
   for (const [what, v, lo, hi] of [
     ["Q Germ: the Fuzz knob turned up gives more gain (dB, full over none)", germKnob(1) - germKnob(0), 5, 10],
+    // The ranges in each board's header: 0.7 to 13 Hz, 0.08 to 6 Hz, 0.35 to 10 Hz.
+    ["Q Trem: the Rate knob turned up runs the LFO faster (full over none)", lfoRate(qTrem, "R3", 1) / lfoRate(qTrem, "R3", 0), 15, 25],
+    ["Q Phase: the Rate knob turned up runs the LFO faster (full over none)", lfoRate(qPhase, "R20", 1) / lfoRate(qPhase, "R20", 0), 60, 90],
+    ["Q Vibe: the Speed knob turned up runs the LFO faster (full over none)", lfoRate(qVibe, "R14", 1) / lfoRate(qVibe, "R14", 0), 25, 35],
     // x101 on a 0.3 V input would be 30 V; the diodes hold it under a volt.
     ["Q Dist: diodes to ground flatten the tops (peak, V)", peak(pedalOut(hardClip()), SR / 10), 0.3, 1],
     ["Q Drive: the mids get more gain than the lows (dB, 800 Hz over 80 Hz)", gainDb(overdrive(0.5), 800, 192000, 0.001) - gainDb(overdrive(0.5), 80, 192000, 0.001), 6, 20],

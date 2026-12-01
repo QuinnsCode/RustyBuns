@@ -58,6 +58,8 @@ export interface Env extends SocialEnv {
   BETTER_AUTH_URL?: string;
   /** Where eqosys is: set, the sign-in page offers "Continue with eqosys" (auth.ts). Its callback is registered in eqosys's APPS. */
   EQOSYS_URL?: string;
+  /** eqosys's Worker, bound when it is deployed beside this one: sign-in asks it instead of the public internet. */
+  EQOSYS?: import("@rustybuns/util/token").EqosysBinding;
   /** The one account above every org: sees every org, grants admins, never a member of any. */
   SUPER_ADMIN_EMAIL?: string;
   /** Cloudflare Email Sending. With EMAIL_FROM it turns on verification and reset links (auth.ts). */
@@ -65,6 +67,8 @@ export interface Env extends SocialEnv {
   EMAIL_FROM?: string;
   /** artstewengine's address and this deployment's license: together they ask "have you paid?" (seal.ts). */
   ARTSTEW_URL?: string;
+  /** artstewengine's Worker, bound when it is deployed beside this one: the lease asks it instead of the public internet. */
+  ARTSTEW?: import("@rustybuns/seal").ArtstewBinding;
   QCRM_LICENSE?: string;
 }
 

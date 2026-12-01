@@ -151,7 +151,7 @@ type Amp = ReturnType<typeof amp>;
 
 /**
  * A triangle LFO on two op-amps, for the pedals whose sim moves a part off the board (Q Trem's LED, Q Phase's gates,
- * Q Vibe's lamp). `int` integrates `cmp`'s square wave through `stop` and the Rate pot RV1 (a rheostat) into `cap`;
+ * Q Vibe's lamp). `int` integrates `cmp`'s square wave through `stop` and the Rate pot RV1 (a rheostat, 0 Ω full up) into `cap`;
  * `cmp` flips each time the triangle crosses its hysteresis, set by `ra` from the triangle and `rb` from the square.
  * Both swing round the 4.5 V bias, the triangle on net.LFO, at f = (rb / ra) / (4 · (stop + RV1) · cap).
  */
@@ -167,9 +167,9 @@ export function lfo(o: { int: Amp; cmp: Amp; cap: [string, string]; stop: [strin
     </>,
     traces: <>
       <trace from={o.cmp.OUT} to="net.SQUARE" />
-      <trace from=".RV1 > .pin1" to="net.SQUARE" />
+      <trace from=".RV1 > .pin3" to="net.SQUARE" />
       <trace from=".RV1 > .pin2" to={`.${stop} > .pin1`} />
-      <trace from=".RV1 > .pin3" to={`.${stop} > .pin1`} />
+      <trace from=".RV1 > .pin1" to={`.${stop} > .pin1`} />
       <trace from={`.${stop} > .pin2`} to={o.int.INN} />
       <trace from={`.${cap} > .pin1`} to={o.int.INN} />
       <trace from={`.${cap} > .pin2`} to="net.LFO" />

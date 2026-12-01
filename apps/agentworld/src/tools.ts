@@ -117,12 +117,16 @@ const told = (t: Tool) => ({ name: t.name, title: t.title, description: t.descri
 export const listTools = () => [READ, READ_FILE, ...TOOLS.map(told), ...ROOM_TOOLS];
 /** The list for an MCP client that asked for everything (`/mcp?all`): the build tools and every other one. */
 export const allTools = () => [...BUILD_TOOLS.map(told), ...listTools()];
-/** What `tools/list` over MCP answers: the default door and page_status, each argument just a string (the Schema still
- *  checks its limits when it's called; telling them costs tokens). */
-export const slimTools = () => [...BUILD_TOOLS, ...TOOLS.filter((t) => t.name === "page_status")].map(({ name, title, description, schema }) => {
-  const args = Object.keys(schema.fields).filter((k) => k !== "_tag");
-  return { name, title, description, inputSchema: { type: "object", properties: Object.fromEntries(args.map((k) => [k, { type: "string" }])), required: args } satisfies InputSchema };
-});
+/** What `tools/list` over MCP answers: the default door, page_read_file (so a new session can read a world it didn't
+ *  write) and page_status, each argument just a string (the Schema still checks its limits when it's called; telling
+ *  them costs tokens). */
+export const slimTools = () => [
+  ...[...BUILD_TOOLS, ...TOOLS.filter((t) => t.name === "page_status")].map(({ name, title, description, schema }) => {
+    const args = Object.keys(schema.fields).filter((k) => k !== "_tag");
+    return { name, title, description, inputSchema: { type: "object", properties: Object.fromEntries(args.map((k) => [k, { type: "string" }])), required: args } satisfies InputSchema };
+  }),
+  { name: READ_FILE.name, description: "A file's text: read world.js before editing one you didn't write.", inputSchema: READ_FILE.inputSchema },
+];
 export const toolNames: ReadonlySet<string> = new Set([...allTools().map((t) => t.name), ...UNLISTED]);
 
 /** The relay to the page: run this tool with these arguments. */

@@ -40,6 +40,8 @@ export default defineConfig({
     BETTER_AUTH_URL: { type: "var", value: "https://qcrm.qntbr.com" },
     // Sign in with eqosys: eqosys sends people back only to https://qcrm.qntbr.com/api/auth/callback/eqosys (its apps.ts).
     EQOSYS_URL: { type: "var", value: "https://eqosys.qntbr.com" },
+    // eqosys over a service binding when it is deployed beside this app, else over the internet.
+    EQOSYS: { type: "service", app: "eqosys", optional: true },
     // Optional social sign-in: a button shows once both halves of a provider are set (src/auth.ts).
     GITHUB_CLIENT_ID: { type: "secret", op: "op://qcrm/github-client-id/password", optional: true },
     GITHUB_CLIENT_SECRET: { type: "secret", op: "op://qcrm/github-client-secret/password", optional: true },
@@ -49,6 +51,8 @@ export default defineConfig({
     SUPER_ADMIN_EMAIL: { type: "secret", op: "op://qcrm/admin/password", optional: true },
     // The sealed engine asks artstewengine "have you paid?" with this license (src/seal.ts). Either unset: the engine stays locked.
     ARTSTEW_URL: { type: "var", value: "https://artstewengine.qntbr.com" },
+    // The lease over a service binding when artstewengine is deployed beside this app, else over the internet.
+    ARTSTEW: { type: "service", app: "artstewengine", optional: true },
     QCRM_LICENSE: { type: "secret", op: "op://qcrm/engine-license/password", optional: true },
     ...(mailFrom ? {
       EMAIL: { type: "send_email", allowedSenderAddresses: [mailFrom] } as const,
