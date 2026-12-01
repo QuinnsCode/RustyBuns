@@ -117,7 +117,7 @@ export function graphicsCommands(d: GraphicsDeps): Command[] {
       inputSchema: { type: "object", properties: { lights: { type: "integer" } }, required: ["lights"] },
       execute: (a) => take(LightArgs, a, (v) => tweak(g(), { lights: v.lights })) },
     { name: "studio_crowd", title: "Crowd size", group, icon: "users", ask: "dancers, 0 to 24",
-      description: "How many dancers stand on an open-air floor, 0 to 24.",
+      description: "How many dancers stand on the floor in front of the stacks or the stage (open air, or a room with a stage or a PA), 0 to 24.",
       inputSchema: { type: "object", properties: { crowd: { type: "integer" } }, required: ["crowd"] },
       execute: (a) => take(CrowdArgs, a, (v) => tweak(g(), { crowd: v.crowd })) },
     { name: "studio_frame_cap", title: "Frame cap", group, icon: "gauge", ask: "30, 60 or 0 (uncapped)",
