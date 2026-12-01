@@ -168,10 +168,10 @@ interdictor fighting in the gun line.
 | --- | --- | --- | --- |
 | Quick battle | One destroyer, an interdictor, six wings | The whole battle loop | **Built** |
 | Campaign: Chase to the Core | The same fleet down a chain of five systems | Phases, two clocks, the jump spool and the kite, the race between systems | **Built (first cut)** |
-| Campaign: more chases | The same, with other chains | New Compact hulls (a battlecarrier), new craft for you (boarding shuttles, drone swarms), a bonus mission in the middle (a convoy, a rescue) | Next |
+| Campaign: more chases | The same, with other chains | New Compact hulls (a battlecarrier), new craft for you (drone swarms). Built: boarding, a bonus mission in the middle (a convoy raid or a rescue, `src/chase/mission.ts`) | Next |
 | Drawn plays | Routes you draw on the table | Right-drag a route for the picked wings; Shift adds an arm that strikes with the last | **Built** |
 | The Table (playbook) | Your own plays | A drawn play kept as a card (its arms by role, from the target's bow), four in your hand, a drill to test it, and the debrief to keep what you sketched live. A card is a codeword: it lands in 0.5 s, a sketch in 2 s | **Built** |
-| Earned plays | Your own plays | Plays that unlock as you win | Next |
+| Earned plays | Your own plays | Four plays to start; each level won opens the play or shape it taught, shown as a card on the debrief and locked on the Table until then | **Built** |
 | Levels | One idea per battle | Sixteen short battles, each with the line it teaches; a fleet with no orders loses every one | **Built** |
 | Armada | A dreadnought, three destroyers with captains, its own wings | The fractal: plays and doctrines now go to captains, who call plays for their own wings | **Built (quick battle)** |
 | Theater | The fleet, two destroyers, the interdictor and a sensor ship, over a whole star system | Fog of war, gravity wells, rifts and heat shear, scouts, pings, mines, strongpoints and supply, box select and a minimap | **Built (first cut)** |
@@ -197,6 +197,8 @@ The strategy is time: catch them before they get where they're going.
   that gets away starts the jump bar early; a fast picket finds the line not set up.
 - **Two clocks** run through them: patch (shields, then hull and engines, the drive last) and reinforce.
 - **Three endings**: caught cuts a system out of the chain, crippled carries the damage on, escaped adds to their rally.
+- **A bonus mission**, once, after the second system: a convoy raid (their rally slows) or a rescue (a destroyer joins
+  you), for a watch of their rally. Skip it and the timing is the old one.
 - **The race** between systems: your refit is fast then slow, and slower the deeper you are; their rally has no
   ceiling. The screen marks where waiting stops paying.
 - **Hands count**: a plain commander loses a late anchorage that stern strikes on the drive still win

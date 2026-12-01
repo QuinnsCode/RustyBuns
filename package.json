@@ -39,6 +39,7 @@
     "preview": "bun scripts/preview.ts",
     "shots": "bun scripts/shots.ts",
     "scene": "bun scripts/scene.ts",
+    "wardrobe": "bun apps/fleet-commander/scripts/wardrobe.ts",
     "card-shots": "bun scripts/card-shots.ts",
     "outline": "bun scripts/outline.ts",
     "brief": "bun scripts/brief.ts",
