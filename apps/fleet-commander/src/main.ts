@@ -625,7 +625,7 @@ function buildPlays() {
   ) + (paid ? group(...buys) : "") : "";
   const layer = group(
     control({ glyph: ChevronsUp, name: "Climb", more: `The picked wings climb a layer (${LAYER.shift} s). High sees further. Craft only fight in their own layer, or one apart at half.`, key: "/", attrs: `data-layer="up"`, cls: "ord" }),
-    control({ glyph: ChevronsDown, name: "Dive", more: "The picked wings dive a layer. A torpedo run from low slips under half a ship's point defence. A zone covers its layer, and half the next.", key: ",", attrs: `data-layer="down"`, cls: "ord" }),
+    control({ glyph: ChevronsDown, name: "Dive", more: "The picked wings dive a layer. A torpedo run from low slips under half a carrier's point defence. A zone covers its layer, and half the next.", key: ",", attrs: `data-layer="down"`, cls: "ord" }),
   );
   const line = group(
     control({ glyph: ArrowDownToLine, name: "Deeper line", more: "Your zones drop back toward the flagship: safe, but the middle is theirs.", key: "-", attrs: `data-line="down"`, cls: "ord" }),

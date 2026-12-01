@@ -21,7 +21,7 @@ export const layerName = (l: number): LayerName => (l < 0 ? "low" : l > 0 ? "hig
 /** The layers' rules, one a line:
  *  - craft dogfight in their own layer, or one layer apart at half effect (`touch`);
  *  - a zone covers its own layer, and half of the layers next to it (`touch` again);
- *  - a torpedo from low, under a hull's belly, slips past `belly` of its point defence;
+ *  - a torpedo from low, under a carrier's belly, slips past `belly` of her point defence;
  *  - a high wing's sensors reach `sees` times as far.
  *  A wing takes `shift` s to climb or dive one layer. */
 export const LAYER = { shift: 2, belly: 0.5, sees: 1.25 };
@@ -802,8 +802,8 @@ function pointDefence(w: World, s: Ship, dt: number) {
     const t = w.torps.find((t) => !t.dead && t.side === foe && dist(s.x, s.z, t.x, t.z) < h.pdRange);
     if (t) {
       fx(w, "pdc", s.side, s.x, s.z, t.x, t.z);
-      // A torpedo run from low comes in under the belly, where half the mounts can't bear.
-      if (rand(w) < 0.32 * (t.alt < -0.5 ? LAYER.belly : 1)) { t.dead = true; w.stats.torpsShot++; fx(w, "boom", foe, t.x, t.z, t.x, t.z, t.alt); }
+      // A torpedo run from low comes in under a carrier's belly, where half her mounts can't bear.
+      if (rand(w) < 0.32 * (t.alt < -0.5 && s.kind === "carrier" ? LAYER.belly : 1)) { t.dead = true; w.stats.torpsShot++; fx(w, "boom", foe, t.x, t.z, t.x, t.z, t.alt); }
       continue;
     }
     const g = w.wings.find((g) => g.side === foe && g.state === "out" && alive(g).some((c) => dist(s.x, s.z, c.x, c.z) < h.pdRange));

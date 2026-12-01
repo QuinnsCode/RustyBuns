@@ -70,7 +70,7 @@ point of rally.
 it. Capital ships sit at level, and every wing starts there. Pick wings and press **/** to climb or **,** to dive (about
 2 s a layer); a wing out of level wears a chevron on its card. Each rule is one line (`LAYER` in `src/sim/world.ts`):
 craft only dogfight in their own layer, or one apart at half effect; a zone or a band covers its own layer and half of
-the ones next to it, so a high-and-low split is a hole to plug; a torpedo run from low, under a ship's belly, slips
+the ones next to it, so a high-and-low split is a hole to plug; a torpedo run from low, under a carrier's belly, slips
 past half its point defence; a high wing's sensors reach a quarter further. A shadow (man) follows its mark's layer
 and an escort its charge's. On a wide screen wings fly above or below the table with a faint drop line to their
 shadow, and the zone glows sit in three thin layers; on a phone (under 600 px) everything stays on the table and a
