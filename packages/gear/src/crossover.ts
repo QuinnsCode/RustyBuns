@@ -122,14 +122,16 @@ const ch = (o: Partial<ChannelDsp>): ChannelDsp => ({ gainDb: 0, delayMs: 0, pol
 
 /** Every rig's crossover (packages/gear systems.ts ids), its bands low to high. */
 export const RIG_CROSSOVERS: Readonly<Record<string, readonly Band[]>> = {
-  // Funktion-One's "Res2 Active with F121/F221" preset (their crossover-settings page, archived 2025-01-22): 21" 28 Hz
-  // (24 dB Butterworth) to 85, +8 dB; the Res2's 15" 85 to 250, +7 dB; its 8" and 1" together (the passive mid-high
-  // pair, as the "Res2 with BR221" preset runs them) from 250, 3.268 ms late. Their 32 kHz top is past the amp's 20 kHz:
-  // left open. No preset has the F215 between them: it shares the 15"'s band (its sheet's 55-250 Hz takes it).
+  // Funktion-One's "RES 2 with BR121/BR221" preset (their crossover-settings page, read 2026-11-30): 21" 25 Hz (24 dB
+  // Butterworth) to 80, 3 ms late, +8 dB; the Res2's 15" 80 to 250, +7 dB; its 8" and 1" together (the passive
+  // mid-high pair) from 250, 3.268 ms late. Every filter 24 dB, the rest Linkwitz-Riley. Their 32 kHz top is past the
+  // amp's 20 kHz: left open. F1 publishes no Res2 row with an F121/F221 horn under it (the page's F121/F221 rows are all
+  // Evo and Res 3-5 tops; no snapshot back to 2023 has one), so the F221 takes the BR221's 21" band. No preset has the
+  // F215 between them either: it shares the 15"'s band (its sheet's 55-250 Hz takes it).
   "dance-stack": [
-    { box: "horn-sub-21", way: '21" bass horns', dsp: ch({ hp: bw24(28), lp: lr24(85), gainDb: 8 }), range: { name: '21" bass horn', lowHz: 25, highHz: 125 }, ref: "F1 crossover settings, Res2 Active with F121/F221; F221 sheet 25-125 Hz" },
-    { box: "stack-mid-bass", way: '15" mid-bass horns', dsp: ch({ hp: lr24(85), lp: lr24(250), gainDb: 7 }), range: { name: '15" mid-bass horn', lowHz: 55, highHz: 250 }, ref: "F215 MkII sheet 55-250 Hz", guess: "no F1 preset has an F215 with a Res2 and F221: it runs on the Res2 15\"'s band" },
-    { box: "stack-mid-high", way: '15" of the Res2', dsp: ch({ hp: lr24(85), lp: lr24(250), gainDb: 7 }), range: { name: 'Res2 15"', lowHz: 35, highHz: 250 }, ref: "F1 crossover settings, Res2 Active with F121/F221; Res2 sheet 35-250 Hz" },
+    { box: "horn-sub-21", way: '21" bass horns', dsp: ch({ hp: bw24(25), lp: lr24(80), gainDb: 8, delayMs: 3 }), range: { name: '21" bass horn', lowHz: 25, highHz: 125 }, ref: "F1 crossover settings, RES 2 with BR121/BR221; F221 sheet 25-125 Hz", guess: "F1 gives no Res2 row with an F221: it runs on the BR221's 21\" band, 3 ms delay and all" },
+    { box: "stack-mid-bass", way: '15" mid-bass horns', dsp: ch({ hp: lr24(80), lp: lr24(250), gainDb: 7 }), range: { name: '15" mid-bass horn', lowHz: 55, highHz: 250 }, ref: "F215 MkII sheet 55-250 Hz", guess: "no F1 preset has an F215 with a Res2 and a 21\": it runs on the Res2 15\"'s band" },
+    { box: "stack-mid-high", way: '15" of the Res2', dsp: ch({ hp: lr24(80), lp: lr24(250), gainDb: 7 }), range: { name: 'Res2 15"', lowHz: 35, highHz: 250 }, ref: "F1 crossover settings, RES 2 with BR121/BR221; Res2 sheet 35-250 Hz" },
     { box: "stack-mid-high", way: '8" and 1" of the Res2', dsp: ch({ hp: lr24(250), delayMs: 3.268 }), range: { name: 'Res2 8" and 1"', lowHz: 250, highHz: 20000 }, ref: "F1 crossover settings, Res2 with BR221: 8\"+1\" 250-32k, 3.268 ms" },
   ],
   // Danley: the TH118 sheet asks for a 30 Hz high-pass, 24 dB Butterworth; the SH50 is three ways on one channel through
@@ -139,9 +141,9 @@ export const RIG_CROSSOVERS: Readonly<Record<string, readonly Band[]>> = {
     { box: "synergy-horn", way: "synergy horn", dsp: ch({ hp: lr24(100) }), range: { name: "synergy horn", lowHz: 50, highHz: 18000 }, ref: "SH50 sheet: 50 Hz-18 kHz +/-3 dB, passive network inside", guess: "the 100 Hz LR24 high-pass is ours" },
   ],
   // Void's Air Motion user guide (UG10519): the LF section 140 to 600 Hz, the 8" and 1.5" above that through its own
-  // 1.7 kHz passive network. The Incubus guide leaves its crossover to the amps' presets.
+  // 1.7 kHz passive network. The Incubus guide (UG10570-3.0) gives it 25 Hz up and leaves its crossover to Void's preset.
   sculpted: [
-    { box: "triple-21-sub", way: "triple 21", dsp: ch({ hp: bw24(25), lp: lr24(140) }), range: { name: "triple 21 sub", lowHz: 25, highHz: 150 }, ref: "Incubus guide UG10570 2.1: the crossover point is preset in a dedicated processor", guess: "25 Hz HP and the 140 Hz LR24 low-pass meeting the Air Motion's LF are ours" },
+    { box: "triple-21-sub", way: "triple 21", dsp: ch({ hp: bw24(25), lp: lr24(140) }), range: { name: "triple 21 sub", lowHz: 25, highHz: 150 }, ref: "Incubus guide UG10570-3.0: usable from 25 Hz (-10 dB), its crossover in Void's one preset", guess: "the high-pass sits on the guide's 25 Hz; its slope and the 140 Hz LR24 low-pass meeting the Air Motion's LF are ours" },
     { box: "sculpted-3way", way: '12" LF', dsp: ch({ hp: lr24(140), lp: lr24(600) }), range: { name: '12" LF', lowHz: 135, highHz: 600 }, ref: "Air Motion guide UG10519: LF section 140 Hz and 600 Hz", guess: "slopes not given: LR24" },
     { box: "sculpted-3way", way: '8" and 1.5" (passive 1.7 kHz)', dsp: ch({ hp: lr24(600) }), range: { name: '8" and 1.5"', lowHz: 600, highHz: 20000 }, ref: "Air Motion guide UG10519: MHF from 600 Hz, 1.7 kHz passive", guess: "slope not given: LR24" },
   ],
@@ -251,7 +253,7 @@ export const BOX_CROSSOVERS: Readonly<Record<string, BoxCrossover>> = {
   "sculpted-3way": airMotion,
   "sculpted-3way-lh": airMotion,
   "arc-sub-18": oneWay("Arcline 118 sheet TD10753-2.0"),
-  "triple-21-sub": oneWay("Incubus guide UG10570"),
+  "triple-21-sub": oneWay("Incubus guide UG10570-3.0"),
   "synergy-horn": { drive: "passive", says: "passive: three ways on one amp channel through its own network (points not published)", ref: "SH50 sheet" },
   "tapped-horn-18": oneWay("TH118 sheet: high-pass it at 30 Hz, 24 dB Butterworth"),
   "tri-amp-top": { drive: "passive", says: 'tri-amped: three amp channels (12", 6.5", 1"), no network inside; split at 1.3 and 8 kHz in the drive rack', ref: "Turbosound Flashlight manual, issue 1.4" },
