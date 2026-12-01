@@ -51,6 +51,7 @@ kbd { font-family: var(--mono); font-size: 11px; color: var(--dim); border: 1px 
 .card.sel { border-color: var(--navy); box-shadow: 0 0 0 1px var(--navy) inset, 0 0 12px rgba(159, 216, 255, 0.35); }
 .card.dead { opacity: 0.35; }
 .card .doing { display: flex; align-items: center; gap: 2px; color: var(--navy); }
+.card .doing .lay { display: inline-flex; color: var(--ink); opacity: 0.85; }
 .card .meter, .card .pips { grid-column: 1 / -1; }
 .card.world, .card.target { grid-template-columns: auto minmax(0, 1fr); }
 .card.target { border-color: rgba(255, 106, 74, 0.55); }
@@ -169,6 +170,10 @@ body.theater #deck { left: 268px; }
   #banner { top: auto; bottom: calc(var(--deck-h, 110px) + 8px); width: max-content; font-size: 14px; }
   #intent { top: calc(var(--top-h, 50px) + var(--roster-h, 120px) + 42px); font-size: 13px; width: max-content; }
 }
+/* An upright phone: the minimap keeps its corner and the banner sits above it, so a lesson is never under it. */
+@media (max-width: 820px) and (min-height: 501px) {
+  body.theater #banner { bottom: calc(var(--deck-h, 180px) + 134px); }
+}
 /* The theater has the most hulls: two to a row, so they all stay above the minimap. */
 @media (min-width: 821px) and (min-height: 501px) {
   body.theater #roster { width: 250px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; }
@@ -208,6 +213,8 @@ body.theater #deck { left: 268px; }
 #jump b { min-width: 4ch; text-align: right; }
 #jump .spool.stopped { color: var(--good); }
 #jump .spool.stopped .meter.jmp i { background: var(--dim); }
+#jump .capture { color: var(--good); border-color: var(--good); }
+#jump .meter.cap i { background: var(--good); }
 #jump .cornered { color: var(--bad); border-color: var(--bad); animation: cornered 0.8s ease-in-out infinite alternate; }
 #jump .cornered b { min-width: 2ch; }
 @keyframes cornered { to { box-shadow: 0 0 14px var(--bad); } }
