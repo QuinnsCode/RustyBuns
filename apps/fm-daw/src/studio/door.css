@@ -197,6 +197,8 @@
 .tick { font-variant-numeric: tabular-nums; min-width: 5ch; display: inline-block; }
 #room-clock { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); margin: 0; display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #0009; color: var(--soft); font-size: 14px; pointer-events: auto; }
 #room-clock.soon { color: #f0c674; }
+/* a phone: the way pill and the scope button beside it reach the middle of the top, so the clock takes the empty top-left (#6671) */
+@media (max-width: 640px) { #room-clock { left: calc(12px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); transform: none; } }
 /* the room's password, asked on the entry panel only when the room has one (main.ts gated), and set in Settings */
 #menu .entry-code { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 4px 0 0; }
 #menu .entry-code[hidden] { display: none; }

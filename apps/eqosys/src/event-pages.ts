@@ -125,7 +125,7 @@ export async function eventPaths(req: Request, conf: Env): Promise<Response | nu
     if (!isAdmin(me, conf)) return new Response("only the admin does that", { status: 403 });
     return back(await answerEvent(conf, id, field("t")) ?? "gone");
   }
-  if (what === "report") return back(await reportEvent(conf, id, me.id, field("why")));
+  if (what === "report") return back(await reportEvent(conf, id, me.id, field("why"), `${issuer(req, conf)}${page}`));
   // Nobody new comes to a page that is down; leaving still works.
   if ((what === "rsvp" || what === "join" || what === "invite") && await isDown(conf, id) && !seesDown(e, me, conf)) return back("gone");
   if (what === "rsvp") {
