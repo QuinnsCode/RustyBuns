@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dial, learn, readVerdicts } from "./ci-tier.ts";
-import { MISS_AFTER, STUCK_AFTER, appsRed, headRuns, jobOf, missedRun, outcomes, settled, stoppedLanes, summarize, trimLog, type Pr, type Runs } from "./pr.ts";
+import { MISS_AFTER, STUCK_AFTER, appsRed, headRuns, jobOf, missedRun, outcomes, repoDown, settled, stoppedLanes, summarize, trimLog, type Pr, type Runs } from "./pr.ts";
 
 const now = Date.parse("2026-11-01T10:00:00Z");
 const run = (name: string, conclusion: string | undefined, status = "COMPLETED", workflowName = "apps") =>
@@ -38,6 +38,18 @@ test("a head minutes old with no typecheck or apps run is the GitHub miss, and a
   expect(settled(stale, now)).toBe(true);
   expect(summarize(stale, now)[1]).toContain("#2828");
   expect(settled(pr({ state: "MERGED", statusCheckRollup: [run("typecheck", undefined, "IN_PROGRESS")] }), now)).toBe(true);
+});
+
+test("when main's head has gone minutes with no run too, Actions is down repo-wide and a rebase won't help (#6651)", () => {
+  const ago = (s: number) => new Date(now - s * 1000).toISOString();
+  const main = { sha: "6c4457c22", date: ago(MISS_AFTER + 600) };
+  expect(repoDown(main, [], now)).toBe(true);
+  expect(repoDown(main, [{ workflowName: "typecheck", status: "completed", conclusion: "success" }], now)).toBe(false);
+  expect(repoDown({ ...main, date: ago(30) }, [], now)).toBe(false);
+  const stale = pr({ statusCheckRollup: [], commits: [{ committedDate: ago(MISS_AFTER + 60) }] });
+  const said = summarize(stale, now, [], new Set(), true)[1];
+  expect(said).toContain("#6651");
+  expect(said).not.toContain("force-with-lease");
 });
 
 test("a head that is the after workflow's merge of main says a push of your own starts CI, not a rebase (#5733)", () => {
