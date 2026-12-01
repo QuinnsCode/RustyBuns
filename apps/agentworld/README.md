@@ -256,8 +256,8 @@ C's estimate is 26 tokens (4%) under B's, a tie within 5 percent with the same c
 tokens; C took 6 (two of them refused: code inside a `curl` line trips its shell checks), 31 s and 4,100.
 
 `test/tokens.test.ts` fails when the default door passes the budget in `test/tokens.json`, or stops being tied for
-cheapest. The budget only goes down, with one exception: it rose from 625 to 655 when the kit gained a land's air
-(`mood`, `smoke`, `flyers`, `grass`, `flowers`, `glow`, about 30 tokens an AI has to be told), then came down to 649 when the line about models went. For Claude's own count on a live room: `apps/codesplitter/scripts/tool-tokens.ts`.
+cheapest (within 15%). The budget only goes down, with two exceptions: it rose from 625 to 655 when the kit gained a land's air
+(`mood`, `smoke`, `flyers`, `grass`, `flowers`, `glow`, about 30 tokens an AI has to be told), then came down to 649 when the line about models went, and rose to 699 (2026-12-01, the owner's call) when `page_read_file` joined the MCP list so a new session can read a world it didn't write, which put code mode 12% over the skill. For Claude's own count on a live room: `apps/codesplitter/scripts/tool-tokens.ts`.
 
 From a script or the console, the same tools are on `window.__commands`:
 

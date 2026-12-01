@@ -60,7 +60,7 @@ export const READ = {
  *  with page_status; the tools above stay callable by name. */
 export const BUILD_TOOLS: readonly Tool[] = [
   { name: "world_build", title: "Build the world", schema: Build, description: `Run \`code\` as world.js, a ${ABOUT} Replies {ok,errors}. ${ASK}` },
-  { name: "world_edit", title: "Change the world", schema: EditWorld, description: "Replace the one exact `find` in world.js (page_read_file it first if you didn't write it); replies like world_build." },
+  { name: "world_edit", title: "Change the world", schema: EditWorld, description: "Replace the one exact `find` in world.js; replies like world_build." },
 ];
 /** What world_build and world_edit answer: whether the frame loaded clean, and each thing it said if not. */
 export const Checked = obj({ ok: bool(), errors: arr(str(2000), 40) });
@@ -125,7 +125,7 @@ export const slimTools = () => [
     const args = Object.keys(schema.fields).filter((k) => k !== "_tag");
     return { name, title, description, inputSchema: { type: "object", properties: Object.fromEntries(args.map((k) => [k, { type: "string" }])), required: args } satisfies InputSchema };
   }),
-  { ...READ_FILE, description: "One file's whole text, like world.js: what's there before you change a world you didn't write." },
+  { name: READ_FILE.name, description: "A file's text: read world.js before editing one you didn't write.", inputSchema: READ_FILE.inputSchema },
 ];
 export const toolNames: ReadonlySet<string> = new Set([...allTools().map((t) => t.name), ...UNLISTED]);
 
