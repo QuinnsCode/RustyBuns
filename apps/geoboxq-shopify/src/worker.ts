@@ -6,7 +6,10 @@ import { privateJson as json } from "@rustybuns/util/http";
 
 export interface StoreBox { id: string; name: string; l: number; w: number; h: number }
 export interface Dims { l: number; w: number; h: number; wall?: number }
-export interface Env { GEOBOXQ_URL?: string; GEOBOXQ_KEY?: string; STORE_BOXES?: string; STORE_DIMS?: string; fetch?: typeof fetch }
+export interface Env {
+  /** GeoBoxQ's Worker, when this one is on the same Cloudflare account and binds it (README): asked instead of GEOBOXQ_URL over the internet. */
+  GEOBOXQ?: { fetch(url: string, init?: RequestInit): Promise<Response> };
+  GEOBOXQ_URL?: string; GEOBOXQ_KEY?: string; STORE_BOXES?: string; STORE_DIMS?: string; fetch?: typeof fetch }
 interface Line { variant_id?: number | string; title?: string; quantity?: number }
 
 
@@ -43,7 +46,8 @@ export async function handle(req: Request, env: Env): Promise<Response> {
   if (missing.length) return json({ error: "no size for these products", missing }, 422);
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (env.GEOBOXQ_KEY) headers.authorization = `Bearer ${env.GEOBOXQ_KEY}`;
-  const res = await (env.fetch ?? fetch)(`${env.GEOBOXQ_URL ?? "https://geoboxq.qntbr.com"}/api/solve`, {
+  const bound = env.GEOBOXQ, get = env.fetch ?? (bound ? (url: string, init?: RequestInit) => bound.fetch(url, init) : fetch);
+  const res = await get(`${env.GEOBOXQ_URL ?? "https://geoboxq.qntbr.com"}/api/solve`, {
     method: "POST", headers, body: JSON.stringify({ boxes: boxes.map(({ name, l, w, h }) => ({ name, l, w, h })), items }),
   });
   const sent: unknown = await res.json().catch(() => null);
