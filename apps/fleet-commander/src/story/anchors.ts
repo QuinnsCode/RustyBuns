@@ -62,9 +62,22 @@ export const ANCHORS: { [name: string]: Place } = {
   "audience.floor": at(0, 0, -6),
   "audience.director": at(0, 1, -22),
   "audience.commander": move("walk.go", 7, [0, 0, 14], [0, 0, -14]),
+
+  // The Core: the Sovereign drops out of hyperspace by the star, off the flag bridge's bow (x 400, clear of the set).
+  "arrival.star": at(400, 0, -320),
+  "arrival.sovereign": move("sovereign.arrive", 1, [400, 12, 900], [400, 12, 40]),
+  "arrival.where": at(400, 12, 30),
+  "arrival.director": at(0, 1, -22),
+  "arrival.commander": at(0, 0, -11),
+
+  // The pass: the star at the origin; the Sovereign crosses its face, close, and a strike comes out of the glare.
+  "pass.star": at(0, 0, 0),
+  "pass.sovereign": move("pass.go", 10, [-190, 8, 125], [190, 8, 125], (u) => Math.min(1, Math.max(0, u))),
+  "pass.strike": move("strike.go", 3, [-30, 40, -10], [60, 10, 125]),
+  "pass.where": at(40, 8, 125),
 };
 
-export const CUES = ["hands.move", "hail.open", "hangar.open", "launch.go", "carrier.launch", "ghost.replay", "torpedo.fire", "drive.hit", "engine.die", "swarm.launch", "jump.go", "walk.go"] as const;
+export const CUES = ["hands.move", "hail.open", "hangar.open", "launch.go", "carrier.launch", "ghost.replay", "torpedo.fire", "drive.hit", "engine.die", "swarm.launch", "jump.go", "walk.go", "sovereign.arrive", "pass.go", "strike.go", "sovereign.lost"] as const;
 
 export const STORY: SceneStage = {
   resolve: (name) => (Object.hasOwn(ANCHORS, name) ? ANCHORS[name] : undefined),
