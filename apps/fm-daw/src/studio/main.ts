@@ -131,6 +131,7 @@ import { Dust } from "./dust.ts";
 import { gear as gearModel } from "@rustybuns/models/gear";
 import { SKIN } from "../guest-list.ts";
 import { mountShow } from "./show.ts";
+import { fixtureOf } from "../control/fixtures.ts";
 import { masterOp } from "../remote/remote.ts";
 
 const CONTROLS = "qollab-studio:controls";
@@ -1007,14 +1008,20 @@ function enforce() {
 /** The room's lamps and the truss as the light desk has them (stage-lights.ts), and the desk's own buttons. */
 const lampBase = new WeakMap<THREE.Light, number>();
 let lit0: number | null = null, lightsWere = "";
+/** The show desk's lamps as the room has them, handed to the desk once it's up (show.ts follow). */
+let showLamps: (data: readonly number[] | undefined) => void = () => {};
 function lightRoom() {
-  const l = project.lights ?? HOUSE_LIGHTS, key = JSON.stringify(l);
+  const l = project.lights ?? HOUSE_LIGHTS, { lamps, ...room } = l, key = JSON.stringify(room);
+  showLamps(lamps);
   // a room nobody has touched the desk of is left as it was built
   if (key === lightsWere || (!lightsWere && !project.lights)) return lightDesk();
   lightsWere = key;
   const gain = LEVEL_GAIN[l.level];
   scene.traverse((o) => {
     if (!(o instanceof THREE.Light)) return;
+    // a fixture follows the room only while the show desk leaves it alone
+    const f = fixtureOf(o);
+    if (f) return f.dim(gain);
     const base = lampBase.get(o) ?? o.intensity;
     lampBase.set(o, base);
     o.intensity = base * gain;
@@ -1357,10 +1364,15 @@ const show = here ? mountShow({
   scene, stream: streamView,
   master: { value: () => project.master ?? 0, set: (db) => { if (!may(player).mix) return "The console isn't yours: the leader grants it"; player.edit(masterOp(db)); return null; } },
   lesson: (id) => { if (id === null) { lessons.leave(); return null; } const a = say(lessons.start(id, jam)); return a.ok ? null : a.why; },
+  lights: {
+    level: () => (project.lights ?? HOUSE_LIGHTS).level,
+    set: (change) => { const a = setLights(change); return a.ok ? null : a.why; },
+    truss: !!def.outdoor?.truss,
+  },
   say: (text) => { flash = { text, until: performance.now() + 2500 }; },
   onOpen: () => { document.exitPointerLock?.(); },
 }) : null;
-if (show) { addCommands(show.commands); $("show-open").addEventListener("click", () => show.open()); }
+if (show) { addCommands(show.commands); $("show-open").addEventListener("click", () => show.open()); showLamps = show.follow; show.follow(project.lights?.lamps); }
 mountPalette({ button: true, placeholder: "Sit, stand, graphics…" });
 // Tab, seated: the track's lane over the room (lane.tsx), its edits over the sesh as the player's
 /** A source's lane opened without sitting at it (the source list, sources.ts). */
