@@ -245,9 +245,11 @@ const live = (s: Spot) => s.state !== "merged" && s.state !== "pulled";
 
 // --- the real gh ---
 
+// A running check run comes as `conclusion: ""`: it must read as pending, not fail the guard and drop out (#6797).
+const said = opt(str(40, { min: 0 }));
 const Rollup = arr(obj({
   name: opt(str(200)), context: opt(str(200)),
-  status: opt(str(40)), conclusion: opt(str(40)), state: opt(str(40)),
+  status: said, conclusion: said, state: said,
 }), 500, { drop: true });
 const PrView = obj({
   state: oneOf(["OPEN", "MERGED", "CLOSED"]),

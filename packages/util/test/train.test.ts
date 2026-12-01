@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { type PrNow, Train, type TrainGh } from "../src/train.ts";
+import { ghTrain, type PrNow, Train, type TrainGh } from "../src/train.ts";
 
 // The journey of two PRs that pass alone but break together runs through the office: apps/agent-office/test/train.test.ts.
 import { fakeGitHub } from "./fake-gh.ts";
@@ -85,4 +85,18 @@ test("a summary check that only shows once its lanes finish isn't a GitHub miss 
   for (const [min, now] of table) seen.push(await look(min, now));
   expect(seen).toEqual(table.map((r) => r[2]));
   expect(merged).toEqual([1]);
+});
+
+test("gh's rollup reads as the train's checks: a running check run (conclusion \"\") is pending, never dropped (#6797)", async () => {
+  const view = (rollup: object[]) => async () => JSON.stringify({ state: "OPEN", headRefOid: "h1", baseRefName: "main", mergeable: "MERGEABLE", statusCheckRollup: rollup });
+  // [what gh sends for one check, what the train makes of it]
+  const table: [object, PrNow["checks"][number]][] = [
+    [{ name: "lane", status: "IN_PROGRESS", conclusion: "" }, { name: "lane", state: "pending" }],
+    [{ name: "queued", status: "QUEUED", conclusion: "" }, { name: "queued", state: "pending" }],
+    [{ name: "typecheck", status: "COMPLETED", conclusion: "SUCCESS" }, { name: "typecheck", state: "pass" }],
+    [{ name: "apps", status: "COMPLETED", conclusion: "FAILURE" }, { name: "apps", state: "fail" }],
+    [{ context: "deploy", state: "PENDING" }, { name: "deploy", state: "pending" }],
+  ];
+  const { checks } = await ghTrain(view(table.map((r) => r[0])), "o/r").pr(1);
+  expect(checks).toEqual(table.map((r) => r[1]));
 });
