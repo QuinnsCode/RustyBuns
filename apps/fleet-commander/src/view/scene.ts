@@ -425,7 +425,7 @@ export class Bridge {
 
     const op: number[] = [], oc: number[] = [];
     const tc = new THREE.Color();
-    const line = (x1: number, z1: number, x2: number, z2: number, c: number) => { tc.set(c); op.push(x1, 3, z1, x2, 3, z2); oc.push(tc.r, tc.g, tc.b, tc.r, tc.g, tc.b); };
+    const line = (x1: number, z1: number, x2: number, z2: number, c: number, y = 3) => { tc.set(c); op.push(x1, y, z1, x2, y, z2); oc.push(tc.r, tc.g, tc.b, tc.r, tc.g, tc.b); };
     const ring = (x: number, z: number, r: number, c: number) => { for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2, b = ((i + 1) / 40) * Math.PI * 2; line(x + Math.cos(a) * r, z + Math.sin(a) * r, x + Math.cos(b) * r, z + Math.sin(b) * r, c); } };
     for (const l of o.lines) line(l.x1, l.z1, l.x2, l.z2, l.color);
     for (const r of o.rings) ring(r.x, r.z, r.r, r.color);
@@ -436,10 +436,15 @@ export class Bridge {
     for (const g of w.wings) {
       const l = Math.round(g.alt);
       if (!l || g.state === "docked" || g.state === "launching" || !shown(g.side, g.id) || !alive(g).length) continue;
-      const c = g.side === "navy" ? 0x63e6ff : 0xff9a4d;
-      if (this.tall) { ring(g.x, g.z, 26, c); continue; }
-      const u = this.unitsPerPixel(this.renderer.domElement.clientHeight || 1) * 7, tip = g.z - u * 3 - l * u;
-      line(g.x - u, g.z - u * 3, g.x, tip, c); line(g.x, tip, g.x + u, g.z - u * 3, c);
+      if (this.tall) { ring(g.x, g.z, 26, g.side === "navy" ? 0x63e6ff : 0xff9a4d); continue; }
+      // Two chevrons, as the HUD's icon, in white: over the wing pointing up for high, under it pointing down for low.
+      const u = this.unitsPerPixel(this.renderer.domElement.clientHeight || 1) * 9, c = g.side === "navy" ? 0xffffff : 0xffd2a8;
+      const ux = Math.sin(this.view.yaw), uz = -Math.cos(this.view.yaw), at = (a: number, b: number) => [g.x + ux * a + uz * -b, g.z + uz * a + ux * b] as const;
+      for (const k of [0, 0.8]) {
+        const base = l * u * (3 + k), tip = base + l * u;
+        const [lx, lz] = at(base, -u), [tx, tz] = at(tip, 0), [rx, rz] = at(base, u);
+        line(lx, lz, tx, tz, c, 40); line(tx, tz, rx, rz, c, 40);
+      }
     }
     if (this.look === "holo") for (const s of w.ships) if (!s.dead && shown(s.side, s.id)) ring(s.x, s.z, HULL[s.kind].r * 1.2, s.side === "navy" ? 0x2aa8c8 : 0xc86a2a);
     // The theater: gravity contours round each well, and each strongpoint's ring with an arc for how far it is held.

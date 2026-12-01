@@ -894,7 +894,7 @@ window.addEventListener("resize", fit);
 
 declare global { interface Window { fleetCommander: typeof harness } }
 const shipState = (w: World, s: Ship) => ({ id: s.id, side: s.side, kind: s.kind, name: s.name, x: Math.round(s.x), z: Math.round(s.z), hull: Math.round(s.hull), shield: Math.round(s.shield), order: shipDoing(w, s)[1], doctrine: s.auto ? s.doctrine : null, dead: s.dead, core: s.core ? { drive: Math.round(s.core.drive), engine: Math.round(s.core.engine), spool: s.core.spool, spooled: Math.round(s.core.spooled), jumped: s.core.jumped, cornered: !!s.core.diesAt, boardable: boardable(s) } : null });
-const wingState = (w: World, g: Wing) => ({ id: g.id, side: g.side, role: g.role, name: g.name, craft: alive(g).length, of: g.size, state: g.state, stance: g.stance, formation: g.formation, order: wingDoing(w, g)[1] });
+const wingState = (w: World, g: Wing) => ({ id: g.id, side: g.side, role: g.role, name: g.name, craft: alive(g).length, of: g.size, state: g.state, stance: g.stance, formation: g.formation, layer: layerName(g.layer), alt: Math.round(g.alt * 100) / 100, order: wingDoing(w, g)[1] });
 /** The harness (scripts/probe.ts HANDLES): what is on the table, and moves that play without a mouse. */
 const harness = {
   state: () => {
@@ -965,6 +965,8 @@ const harness = {
   play: (id: PlayId, target?: number) => { if (target) ui.target = target; callPlay(id); return ui.banner.text; },
   stance: (s: Stance) => setStance(s),
   formation: (f: Formation) => setFormation(f),
+  /** Climb (1) or dive (-1) the picked wings a layer, as / and , do. */
+  layer: (by: -1 | 1) => setLayers(by),
   flagship: (o: "broadside" | "rake" | "hold") => flagshipOrder(o),
   /** Send the boarding shuttles at a ship dead in the water (O). Answers why not, or "". */
   board: (id: number) => { const w = ui.w; return w ? board(w, id) : "no battle"; },
