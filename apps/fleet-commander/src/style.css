@@ -51,6 +51,7 @@ kbd { font-family: var(--mono); font-size: 11px; color: var(--dim); border: 1px 
 .card.sel { border-color: var(--navy); box-shadow: 0 0 0 1px var(--navy) inset, 0 0 12px rgba(159, 216, 255, 0.35); }
 .card.dead { opacity: 0.35; }
 .card .doing { display: flex; align-items: center; gap: 2px; color: var(--navy); }
+.card .doing .lay { display: inline-flex; color: var(--ink); opacity: 0.85; }
 .card .meter, .card .pips { grid-column: 1 / -1; }
 .card.world, .card.target { grid-template-columns: auto minmax(0, 1fr); }
 .card.target { border-color: rgba(255, 106, 74, 0.55); }

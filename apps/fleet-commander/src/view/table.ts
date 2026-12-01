@@ -2,12 +2,12 @@
 // up on a tall screen): right-drag a line (or the pen and a drag), pick who flies it, Shift for another arm; name it,
 // keep it, put up to four in your hand, and Test it over a few seeded drills. The cards themselves are the sim's
 // (sim/playbook.ts); this is the board, and where the book is kept (localStorage).
-import { ArrowDownToLine, ArrowUpToLine, ArrowLeft, BookmarkPlus, Check, CircleDashed, Eraser, Footprints, Lock, Minus, FlaskConical, Heart, PenLine, Play, Rocket, Save, Shield, Target, Timer, Trash2, Trophy, Undo2, type IconNode } from "lucide";
+import { ArrowDownToLine, ArrowUpToLine, ArrowLeft, BookmarkPlus, Check, ChevronsDown, ChevronsUp, CircleDashed, Eraser, Footprints, Lock, Minus, FlaskConical, Heart, PenLine, Play, Rocket, Save, Shield, Target, Timer, Trash2, Trophy, Undo2, type IconNode } from "lucide";
 import { esc } from "@rustybuns/util";
 import { control, icon, keycap, retip, tip } from "./hud.ts";
 import { CRAFT_NAME } from "../names.ts";
 import { LINES, RING, SHAPES, nudgeLine, type Defense, type ShapeId } from "../sim/shape.ts";
-import { TRIGGERS, type Trigger } from "../sim/world.ts";
+import { LAYERS, TRIGGERS, type LayerName, type Trigger } from "../sim/world.ts";
 import { ARM_ROLES, DRILL_SEEDS, HAND_KEYS, HAND_SIZE, MAX_ARMS, armsFrom, drill, fresh, keep, readBook, thinRoute, trimToTarget, type Arm, type ArmRole, type Book, type Card } from "../sim/playbook.ts";
 import { PLAYS } from "../sim/plays.ts";
 import type { Open } from "../sim/earned.ts";
@@ -24,6 +24,12 @@ export const ARM_COLOR: Record<ArmRole, number> = { bomber: 0x7dffb0, escort: 0x
 const ROLE_ICON: Record<ArmRole, IconNode> = { bomber: Target, escort: Shield, interceptor: Rocket };
 const hex = (r: ArmRole) => `#${ARM_COLOR[r].toString(16).padStart(6, "0")}`;
 const roleName = (r: ArmRole) => `${CRAFT_NAME.navy[r]} (${r})`;
+/** The layer an arm flies in: its icon, and the key that steps to it (level sits between). */
+const LAYER_PICK: Record<LayerName, { glyph: IconNode; name: string; more: string; key: string }> = {
+  high: { glyph: ChevronsUp, name: "High", more: "The next line flies high: it sees further.", key: "/" },
+  level: { glyph: Minus, name: "Level", more: "The next line flies level, with the ships.", key: "" },
+  low: { glyph: ChevronsDown, name: "Low", more: "The next line flies low: torpedoes from under her belly slip half her point defence.", key: "," },
+};
 
 type Point = { x: number; z: number };
 const ORIGIN = { x: 0, z: 0, a: 0 };
@@ -36,11 +42,11 @@ function chalk(arms: Arm[], chips: boolean, turn = 0): string {
   return arms.map((a, i) => {
     const pts = a.pts.map((p) => `${Math.round(p.f)},${Math.round(p.s)}`).join(" ");
     const first = a.pts[0], last = a.pts[a.pts.length - 1], d = Math.hypot(last.f, last.s) || 1, k = Math.min(1, 250 / d);
-    const line = `<polyline class="arm" points="${pts}" stroke="${hex(a.role)}"/><line class="run" x1="${last.f}" y1="${last.s}" x2="${last.f * k}" y2="${last.s * k}" stroke="${hex(a.role)}"/>`;
+    const line = `<polyline class="arm" data-height="${a.layer}" points="${pts}" stroke="${hex(a.role)}"/><line class="run" x1="${last.f}" y1="${last.s}" x2="${last.f * k}" y2="${last.s * k}" stroke="${hex(a.role)}"/>`;
     if (!chips) return `${line}<circle cx="${first.f}" cy="${first.s}" r="90" fill="${hex(a.role)}"/>`;
     const up = (p: { f: number; s: number }) => `translate(${p.f} ${p.s}) rotate(${-turn})`;
     return `${line}<g class="wait" transform="${up(last)}"><circle r="52"/><text y="22">1</text></g>`
-      + `<g class="chip" data-arm="${i}" transform="${up(first)}" style="color:${hex(a.role)}"><title>${roleName(a.role)}: tap to change</title><circle r="92"/>${icon(ROLE_ICON[a.role], 104, { x: -52, y: -52 })}</g>`;
+      + `<g class="chip" data-arm="${i}" transform="${up(first)}" style="color:${hex(a.role)}"><title>${roleName(a.role)}, ${a.layer}: tap to change</title><circle r="92"/>${icon(ROLE_ICON[a.role], 104, { x: -52, y: -52 })}</g>`;
   }).join("");
 }
 
@@ -81,6 +87,7 @@ const state = {
   /** The defense on the board: what a kept card carries, and what Zone puts out in battle. */
   def: RING as Defense,
   role: "bomber" as ArmRole,
+  layer: "level" as LayerName,
   pen: false,
   stroke: null as Point[] | null,
   join: false,
@@ -106,6 +113,7 @@ function build(el: HTMLElement) {
       <svg class="chalk" aria-label="The chalkboard: draw lines round the target"></svg>
       <div class="tools">
         <div class="grp">${ARM_ROLES.map((r, i) => control({ glyph: ROLE_ICON[r], name: roleName(r), more: `Your ${CRAFT_NAME.navy[r]}s fly the next line.`, key: String(i + 1), cls: "ord", attrs: `data-role="${r}" style="color:${hex(r)}"` })).join("")}</div>
+        <div class="grp">${LAYERS.slice().reverse().map((l) => control({ ...LAYER_PICK[l], cls: "ord", attrs: `data-height="${l}"` })).join("")}</div>
         <div class="grp">${button("pen", PenLine, "Pen", "P", "Drag to draw. Or right-drag.")}${button("undo", Undo2, "Take back a line", "⌫")}${button("clear", Eraser, "Wipe the board", "C")}</div>
       </div>
       <p class="hint">Draw a line to the target.</p>
@@ -152,8 +160,9 @@ function build(el: HTMLElement) {
   root.addEventListener("click", (e) => {
     const b = e.target instanceof Element ? e.target.closest<HTMLElement>("button, [data-load]") : null;
     if (!b) return;
-    const { act, role, load, hand, bin } = b.dataset;
+    const { act, role, load, hand, bin, height } = b.dataset;
     if (role) { state.role = ARM_ROLES.find((r) => r === role) ?? state.role; draw(); }
+    else if (height) { state.layer = LAYERS.find((l) => l === height) ?? state.layer; draw(); }
     else if (hand) toggleHand(hand);
     else if (bin) remove(bin);
     else if (load) open(load);
@@ -176,6 +185,7 @@ function build(el: HTMLElement) {
     const n = Number(e.key);
     if (n >= 1 && n <= ARM_ROLES.length) state.role = ARM_ROLES[n - 1];
     else if (e.key.toLowerCase() === "p") state.pen = !state.pen;
+    else if (e.key === "/" || e.key === ",") { e.preventDefault(); state.layer = LAYERS[Math.max(0, Math.min(2, LAYERS.indexOf(state.layer) + (e.key === "/" ? 1 : -1)))]; }
     else if (e.key === "Backspace") { state.draft.arms.pop(); state.result = null; }
     else if (e.key === "Escape") return state.back();
     else if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) return save();
@@ -196,7 +206,7 @@ function build(el: HTMLElement) {
 function addArm(stroke: Point[], join: boolean) {
   const far = stroke.some((p) => Math.hypot(p.x - stroke[0].x, p.z - stroke[0].z) > 150);
   if (!far) return draw();
-  const [arm] = armsFrom(ORIGIN, trimToTarget(thinRoute(stroke), ORIGIN), [state.role]);
+  const [arm] = armsFrom(ORIGIN, trimToTarget(thinRoute(stroke), ORIGIN), [state.role], state.layer);
   if (join && state.draft.arms.length >= MAX_ARMS) state.note = `A card holds ${MAX_ARMS} lines.`;
   else state.draft.arms = join ? [...state.draft.arms, arm] : [arm];
   state.result = null;
@@ -257,6 +267,7 @@ function draw() {
   svg.innerHTML = `<g class="field" transform="rotate(${turn})"><circle class="ring" r="650"/><circle class="ring" r="1250"/><path class="dummy" d="${HULL}"/>`
     + `<g transform="translate(300 0) rotate(${-turn})"><text class="bow">bow</text></g>${chalk(d.arms, true, turn)}<polyline class="arm live" points="" stroke="${hex(state.role)}"/></g>`;
   for (const b of root.querySelectorAll<HTMLElement>("[data-role]")) b.classList.toggle("on", b.dataset.role === state.role);
+  for (const b of root.querySelectorAll<HTMLElement>("button[data-height]")) b.classList.toggle("on", b.dataset.height === state.layer);
   q('[data-act="pen"]').classList.toggle("on", state.pen);
   q(".hint").hidden = d.arms.length > 0;
   const input = q<HTMLInputElement>("input");
