@@ -591,6 +591,8 @@ document.addEventListener("keydown", (e) => {
 let leaveUntil = 0;
 /** Leave the battle: in the campaign that is a retreat, and a loss. */
 function leave() {
+  // The window closes on leaving, so the first Esc of the next battle asks again.
+  leaveUntil = 0;
   if (ui.kind === "campaign" && ui.w) { ui.w.outcome = "loss"; ui.w.why = "You ordered the retreat."; endBattle(ui.w); } else show("menu");
 }
 
