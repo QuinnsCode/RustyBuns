@@ -3,7 +3,7 @@
 // then hull and engines, the drive last), and REINFORCE, when a wave comes up the lane. At the anchorage their carrier
 // spools its jump drive, and once hurt it runs for the redoubt to buy spool time.
 import type { Role, ShipKind } from "../names.ts";
-import { brains, sharpMicro } from "../sim/ai.ts";
+import { brains, sharpMicro, strikeIn } from "../sim/ai.ts";
 import { runPlay, wingsOf, type PlayId } from "../sim/plays.ts";
 import type { Fleet } from "../sim/scenarios.ts";
 import { HULL, addShip, addWing, alive, boardable, emptyWorld, flagship, fx, hitCraft, hitShip, nextCall, say, ship, spool, step, type Brain, type Ship, type Wave, type World } from "../sim/world.ts";
@@ -79,6 +79,7 @@ export function phaseWorld(c: Chase): World {
   const id = c.mission ?? phasesAt(c.system)[c.phase], spec = phaseSpec(c.system, id), rally = Math.floor(c.rally), core = c.system === CORE;
   const w = emptyWorld((c.seed + c.system * 977 + (c.mission ? 7919 : c.phase * 131)) >>> 0);
   w.rimTemper = "cagey";
+  w.layers = true;
   w.limit = spec.limit + 60;
   const redoubt = { x: 2100, z: -150 };
   // The planet is only scenery here, and the point their captains fall back round: it has no base worth raking.
@@ -290,7 +291,7 @@ function objective(w: World): Ship | undefined {
 export function commander(w: World, play: PlayId = "torpedo-run") {
   const fl = flagship(w), pick = fl && objective(w);
   if (!fl || !pick) return;
-  if (w.t > 6 && Math.round(w.t * 10) % 50 === 0 && bombersFree(w)) runPlay(w, play, wingsOf(w, fl.id), pick.id);
+  if (w.t > 6 && Math.round(w.t * 10) % 50 === 0 && bombersFree(w)) { strikeIn(w, wingsOf(w, fl.id), fl, pick); runPlay(w, play, wingsOf(w, fl.id), pick.id); }
   // Their bombers close on the ship: the Darts peel off after them.
   const threat = w.wings.some((g) => g.side === "rim" && g.role === "bomber" && g.state === "out" && alive(g).length && Math.hypot(g.x - fl.x, g.z - fl.z) < 900);
   if (threat && Math.round(w.t * 10) % 30 === 1) runPlay(w, "hunt", wingsOf(w, fl.id).filter((g) => g.role === "interceptor"));
