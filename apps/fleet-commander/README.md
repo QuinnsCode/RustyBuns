@@ -117,6 +117,13 @@ the back out), a line (**-** deep, **=** high), press triggers (**4** bombers in
 launch off their carrier: a wing chases it a few seconds, then goes back) and **D** the danger man, one wing on their
 bombers all the time. Zone (**U**) puts it out; a card you keep carries it, and calling the card sets it.
 
+**Earned plays:** a new save has torpedo run, screen, zone and recall, and the plain ring. Each level won opens what it
+taught: Hold the Zone the `2-1` shape, Shadow man and hunt, Drive First hammer and anvil, Cornered Cat `1-2`, The Press
+`1-1-1` and the press triggers, Split Shields the pincer, Into the Rift the feint (`EARNS` in `src/sim/earned.ts`). A level
+lends what its lesson calls while you fight it. The debrief shows what you opened as a card; the Table shows the rest dim,
+with a lock and the level that opens each. Only your keys and buttons ask: the Compact, the tests and the balance script
+call every play. Won levels are kept in the browser; **Unlock every play (testing)** in Cmd+K opens them all.
+
 **Their defense:** the Compact's captains hold shapes too, each by its temper (`TEMPER_DEFENSE` in `src/sim/shape.ts`):
 a zealot `1-1-1` on a high line pressing on everything, a pragmatist `1-2` mid pressing on bombers, a cagey one `2-1`
 deep with a danger man, pressing on a wing caught alone. A captain drops its line deep once its ship is under half its
@@ -196,6 +203,7 @@ character, set and ship is a placeholder until a GLB named after its id lands in
 | `src/sim/plays.ts` | the playbook: wing plays (`runPlay`), the same plays for a fleet of destroyers (`runFleetPlay`), and the radio |
 | `src/sim/playbook.ts`, `src/view/table.ts` | saved cards (arms from the target's bow, who flies each, the 0.5 s call, the stored book's guard, the drill) and the Table screen |
 | `src/sim/ai.ts` | the Compact admiral and its tempers, the captains that run a ship and its wings (the Compact's in their temper's shape), and `autoCommander` (a by-the-book player for tests, the menu and an empty seat) |
+| `src/sim/earned.ts`, `src/view/earned.ts` | earned plays: what each level opens and lends, the save, and each play as a card (open, locked, new) |
 | `src/sim/levels.ts` | the levels: each one a battle built as data, the line it teaches, and its intended play as a brain (the test plays it to a win, and a fleet with no orders to a loss) |
 | `src/sim/theater.ts` | the Theater: sensors and the fog (rifts, heat shear, pings, firing gives you away outside a rift), mines, strongpoints and supply, requisitions, the Pyre system. Gravity wells are `wellAt` in `world.ts`. |
 | `src/view/fog.ts`, `minimap.ts` | the fog of war over the table (explored, seen, the veils) and the minimap |
@@ -220,6 +228,6 @@ with its order, the Compact admiral's temper and doctrine) and the campaign chas
 `engage()` (fight the phase), `jump(watches)` (between systems) and `pass('obey' | 'cover' | 'refuse')` (the Director's order at the Core) start things, and `theater(seed)` the Theater (`ping()`, `buy(what)`, `box(x1, y1, x2, y2)` there; its state
 has `field`: supply, strongpoints, what you see and last saw); `select(...ids)`, `mark(id)`, `play(id)`, `stance(s)`, `formation(f)`,
 `flagship('broadside' | 'rake' | 'hold')`, `board(id)` (the shuttles, at a ship dead in the water), `lane()`, `orderAt(x, z)`, `power(p)` command; for cards, `table()`, `cards()`,
-`save(name, arms)` (arms: `{role, pts: [toBow, toStarboard][]}`), `call(card, target?)` and `test(card)`; `run(seconds)` plays the
-battle ahead at once. In the Rusty Buns repo, `bun run probe fleet-commander "/?battle=quick"` reads it from headless
+`save(name, arms)` (arms: `{role, pts: [toBow, toStarboard][]}`), `call(card, target?)` and `test(card)`; `earned()` and `unlockAll(on)` for earned plays (`play(id)` is never
+refused); `run(seconds, plan?)` plays the battle ahead at once, with a level's own plan flying it when `plan` is true. In the Rusty Buns repo, `bun run probe fleet-commander "/?battle=quick"` reads it from headless
 Chrome.
