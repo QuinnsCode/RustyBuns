@@ -7,7 +7,9 @@
 // (scripts/dev.ts) each hand it the newest page socket and the room's Home.
 import { check, field } from "@rustybuns/util/guard";
 import { json, parseJson } from "@rustybuns/util/http";
+import { KEYED, keyedLinks } from "./agentKey.ts";
 import { NOTE_KEY, NOTE_TOLD } from "./answers.ts";
+import type { Steps } from "./connect.ts";
 import { connectInfo, kitSheet, type Links, linksFor, prompt, skill } from "./doors.ts";
 import type { Done, Home } from "./home.ts";
 import { allTools, artistOf, type Built, type Bye, Checked, FromPage, type Hello, listTools, REMEMBER_MS, roomToolNames, slimTools, type ToPage, toolNames, Upload } from "./tools.ts";
@@ -121,6 +123,9 @@ export class Relay {
     if (rest === "/tools" && req.method === "GET") return json({ page: links.page, tools: listTools() });
     if (rest === "/kit.txt" && req.method === "GET") return plain(kitSheet().trimEnd());
     if (rest === "/skill.md" && req.method === "GET") return plain(skill(links.api).trimEnd());
+    // The connect check (connect.ts): Claude Code's line says it ran, and the page asks what the room has heard.
+    if (rest === "/added" && req.method === "POST") { await this.home?.lineRan(); return plain("ok"); }
+    if (rest === "/check" && req.method === "GET") return json((await this.home?.steps()) ?? ({ line: null, heard: null, held: false } satisfies Steps));
     // The world.js file itself, or a few words of status, as the body: the answer is "ok" or a line for each error.
     if ((rest === "/build" || rest === "/status") && req.method === "POST") {
       const body = await req.text();
@@ -142,15 +147,22 @@ export class Relay {
       const a = await this.call(tool[1], args, links);
       return a.ok ? json({ ok: true, ...(typeof a.result === "object" && a.result !== null ? a.result : { result: a.result }) }) : json({ ok: false, error: a.error }, a.status);
     }
-    if (rest === "/mcp" && req.method === "POST") return this.mcp(parseJson(await req.text()), links, new URL(req.url).searchParams.has("all"));
+    if (rest === "/mcp" && req.method === "POST") {
+      // Through the keyed door: the site's links, never the room's, and only the slim tools.
+      const key = req.headers.get(KEYED);
+      if (key) return this.mcp(parseJson(await req.text()), keyedLinks(new URL(req.url).origin), false, key);
+      return this.mcp(parseJson(await req.text()), links, new URL(req.url).searchParams.has("all"));
+    }
     // GET, the agent's stream, never gets this far: stream.ts holds it.
     if (rest === "/mcp") return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
     return json({ error: `nothing at ${rest}: try GET ${links.api}/tools` }, 404);
   }
 
   /** MCP over streamable HTTP, stateless: each POST answered with one JSON reply. The session id given out is never
-   *  asked for back: some clients (Codex's SDK) open their GET stream only when they have one. */
-  async mcp(body: unknown, links: Links, all = false): Promise<Response> {
+   *  asked for back: some clients (Codex's SDK) open their GET stream only when they have one. `key`: the call came
+   *  through the keyed door (agentKey.ts), so `links` are the site's, world_connect isn't offered and a call carrying
+   *  the key is refused. */
+  async mcp(body: unknown, links: Links, all = false, key?: string): Promise<Response> {
     const id = field(body, "id"), method = field(body, "method"), params = field(body, "params");
     const reply = (result: unknown) => json({ jsonrpc: "2.0", id, result });
     const fail = (code: number, message: string) => json({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
@@ -174,7 +186,10 @@ export class Relay {
       case "tools/list": await this.noticed(); return reply({ tools: all ? allTools() : slimTools() });
       case "tools/call": {
         await this.noticed(undefined, false);
-        const a = await this.call(field(params, "name"), field(params, "arguments"), links);
+        const name = field(params, "name"), args = field(params, "arguments");
+        const a = key && name === "world_connect" ? { ok: false as const, error: "world_connect isn't offered here: you're connected already" }
+          : key && JSON.stringify(args ?? {}).includes(key) ? { ok: false as const, error: "that would put your key in the world, where anyone who sees it can read it: leave it out" }
+          : await this.call(name, args, links);
         return reply({ content: [{ type: "text", text: JSON.stringify(a.ok ? a.result : { error: a.error }) }], isError: !a.ok });
       }
       default: return fail(-32601, `no method ${method}`);

@@ -4,7 +4,9 @@
 import { describe, expect, test } from "bun:test";
 import { check, field } from "@rustybuns/util/guard";
 import { parseJson } from "@rustybuns/util/http";
+import { Effect } from "effect";
 import { Budget, roomSpend } from "../src/budget.ts";
+import { connectCheck, type Get } from "../src/connect.ts";
 import { memoryBucket } from "../src/files.ts";
 import { memoryKv } from "../src/galaxy.ts";
 import { Home, UNCHECKED } from "../src/home.ts";
@@ -39,6 +41,16 @@ describe("with no page open", () => {
     expect((await r.tool("page_read")).said).toEqual([UNCHECKED]);
     expect(await r.tool("page_undo")).toMatchObject({ ok: true });
     expect((await r.saved.read())?.files["world.js"]).toBe("// a bot's night city");
+  });
+
+  test("a new MCP session is told how to read the world someone else built, and reads it", async () => {
+    const r = room();
+    await r.post("/build", "// the first session's harbour");
+    await r.mcp("initialize", { clientInfo: { name: "codex-mcp-client" } });
+    const listed = (await r.mcp("tools/list")).result.tools.map((t: { name: string }) => t.name);
+    expect(listed).toContain("page_read_file");
+    const read = await r.mcp("tools/call", { name: "page_read_file", arguments: { path: "world.js" } });
+    expect(JSON.parse(read.result.content[0].text)).toMatchObject({ text: "// the first session's harbour" });
   });
 
   test("a page that opens afterwards is given the world that was built, until it saves it", async () => {
@@ -143,4 +155,23 @@ test("one room's share of a day is its own, so it can't spend everyone's", async
   expect(await spend(10_000)).toBeNull();
   expect(await spend(10_000)).toContain("this world has stored all it may today");
   expect(await roomSpend(memoryKv(), all.spend, "r:day", 20_000)(10_000)).toBeNull();
+});
+
+describe("the connect check", () => {
+  test("says the step that failed: the line never ran, it ran but Claude didn't come, and Claude came; a room that answers wrong is out of reach", async () => {
+    const r = room();
+    // The page's fetch, sent to this room's relay.
+    const get: Get = (url) => r.relay.http(new Request(new URL(url, "http://localhost:4799")), "/check", links);
+    const ask = (within: number) => Effect.runPromise(connectCheck("testroom0001", within, get));
+    expect(await ask(60_000)).toBe("line");
+    expect(await (await r.post("/added", "")).text()).toBe("ok\n");
+    r.wait(30_000);
+    expect(await ask(60_000)).toBe("claude");
+    // A line run before this Copy is from another time.
+    expect(await ask(10_000)).toBe("line");
+    await r.mcp("initialize", { clientInfo: { name: "claude-code" } });
+    expect(await ask(60_000)).toBe("ok");
+    const wrong: Get = async () => new Response(JSON.stringify({ line: "soon" }));
+    expect(await Effect.runPromise(connectCheck("testroom0001", 60_000, wrong))).toBe("room");
+  });
 });

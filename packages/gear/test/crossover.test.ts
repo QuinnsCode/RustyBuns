@@ -19,8 +19,8 @@ test("every rig has a preset whose bands the amp's DSP can run and whose drivers
 });
 
 test.each([
-  // Funktion-One's Res2 Active with F121/F221: the 21" 28 Hz Butterworth to 85, +8 dB; the Res2's 8"+1" from 250, 3.268 ms
-  ["the F221 under a Res2", band("dance-stack", "horn-sub-21"), ["bw24 28", "lr24 85", 8, 0, 1]],
+  // Funktion-One's RES 2 with BR121/BR221: the 21" 25 Hz Butterworth to 80, 3 ms late, +8 dB; the Res2's 8"+1" from 250, 3.268 ms
+  ["the F221 under a Res2", band("dance-stack", "horn-sub-21"), ["bw24 25", "lr24 80", 8, 3, 1]],
   ["the Res2's mid-high pair", band("dance-stack", "stack-mid-high", 1), ["lr24 250", "-", 0, 3.268, 1]],
   // Danley's TH118: 30 Hz high-pass, 24 dB Butterworth
   ["the TH118's high-pass", band("synergy", "tapped-horn-18"), ["bw24 30", "lr24 100", 0, 0, 1]],

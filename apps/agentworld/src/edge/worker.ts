@@ -7,6 +7,7 @@
 // Object for the whole map (./galaxy.ts), which also keeps each signed-in person's world (/api/me/world). `bun run deploy`.
 import { type RoomCtx, type RoomSocket, Sockets } from "@rustybuns/util/room";
 import { json } from "@rustybuns/util/http";
+import { AGENT_MCP, KEY_ROOM, keyedRoom, toRoom } from "../agentKey.ts";
 import { freeAt, roomSpend, type Spend, spendAt } from "../budget.ts";
 import { type Bucket, filesHttp, type Models } from "../files.ts";
 import type { Kv } from "../galaxy.ts";
@@ -55,18 +56,27 @@ export default {
     const url = new URL(req.url);
     // An MCP client asks whether it must sign in first (OAuth discovery): no.
     if (url.pathname.startsWith("/.well-known/")) return json({ error: "no sign-in: the room's link is its key" }, 404);
-    if (url.pathname === "/api/galaxy" || url.pathname.startsWith("/api/galaxy/") || url.pathname === "/api/me/world") return env.GALAXY.get(env.GALAXY.idFromName("galaxy")).fetch(req);
+    const galaxy = env.GALAXY.get(env.GALAXY.idFromName("galaxy"));
+    if (url.pathname === "/api/galaxy" || url.pathname.startsWith("/api/galaxy/") || url.pathname === "/api/me/world" || url.pathname === "/api/me/key") return galaxy.fetch(req);
     if (url.pathname.startsWith("/api/view/")) return viewing(req, env);
+    // An agent's stream is held here, so the room it belongs to can sleep (../stream.ts).
+    const hold = (room: string) => {
+      const stub = env.ROOM.get(env.ROOM.idFromName(room));
+      return agentStream(req, async (id, open) => {
+        const res = await stub.fetch(new Request(`https://room${HELD}?room=${room}&id=${id}`, { method: open ? "PUT" : "DELETE" }));
+        if (!res.ok) throw new Error(`the room said ${res.status}`);
+      }, (p) => ctx.waitUntil(p));
+    };
+    // The keyed door: every request's key is looked up, the stream's too (../agentKey.ts).
+    if (url.pathname === AGENT_MCP) {
+      const k = await keyedRoom(req, async (key) => (await (await galaxy.fetch(new Request(`https://galaxy${KEY_ROOM}`, { method: "POST", body: key }))).text()) || null);
+      if (k instanceof Response) return k;
+      if (req.method === "GET") return hold(k.room);
+      return env.ROOM.get(env.ROOM.idFromName(k.room)).fetch(await toRoom(req, k.room, k.key));
+    }
     if (url.pathname.startsWith("/api/")) {
       const r = roomOf(url.pathname);
-      // An agent's stream is held here, so the room it belongs to can sleep (../stream.ts).
-      if (r?.rest === "/mcp" && req.method === "GET") {
-        const stub = env.ROOM.get(env.ROOM.idFromName(r.room));
-        return agentStream(req, async (id, open) => {
-          const res = await stub.fetch(new Request(`https://room${HELD}?room=${r.room}&id=${id}`, { method: open ? "PUT" : "DELETE" }));
-          if (!res.ok) throw new Error(`the room said ${res.status}`);
-        }, (p) => ctx.waitUntil(p));
-      }
+      if (r?.rest === "/mcp" && req.method === "GET") return hold(r.room);
       return r ? env.ROOM.get(env.ROOM.idFromName(r.room)).fetch(req) : json({ error: "not a room: /api/r/<room>/tools" }, 404);
     }
     // `/`, `/r/<room>` and `/v/<view>` (the viewer's own page): the built page, with its link preview written into its head.

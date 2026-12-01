@@ -30,9 +30,19 @@ export const DAY: Mood = {
   sun: "#fff0d0", power: 1.8, sky: "#dfeaff", dirt: "#6b6a45", fill: 1.2, bloom: 0.25, weather: "clear",
 };
 
-export const Land = obj({ parts: arr(Part, 300), mood: opt(Mood) });
+/** The kit's walls: a WALLS by WALLS grid over the plot, row by row from the north-west, "1" where nobody walks. */
+export const WALLS = 32;
+const Solid = str(WALLS * WALLS, { min: WALLS * WALLS, re: /^[01]+$/ });
+export const Land = obj({ parts: arr(Part, 300), mood: opt(Mood), solid: opt(Solid) });
 export type Land = Of<typeof Land>;
-const Said = obj({ parts: arr(Part, 300), mood: opt(raw) });
+const Said = obj({ parts: arr(Part, 300), mood: opt(raw), solid: opt(raw) });
+
+/** Whether a walker may stand at (x, z) on this land, each from 0 to 1 across the plot (x east, z south). */
+export const walkable = (land: Land | null | undefined, x: number, z: number) => {
+  if (!land?.solid) return true;
+  const cell = (v: number) => Math.max(0, Math.min(WALLS - 1, Math.floor(v * WALLS)));
+  return land.solid[cell(z) * WALLS + cell(x)] !== "1";
+};
 
 /** Most triangles one plot may put in the shared scene. */
 const TRIANGLES = 250_000;
@@ -54,7 +64,7 @@ function reach({ p, m }: Part) {
 }
 
 /** The land from what a frame said, or null: only what stays on its own plot (nobody's shape covers a neighbour), up to
- *  a plot's worth of triangles. A mood that doesn't check out is left behind; the shapes still stand. */
+ *  a plot's worth of triangles. A mood or walls that don't check out are left behind; the shapes still stand. */
 export function landFrom(said: unknown): Land | null {
   const land = check(Said, said);
   if (!land) return null;
@@ -68,8 +78,8 @@ export function landFrom(said: unknown): Land | null {
     return left >= 0;
   });
   if (!parts.length) return null;
-  const mood = check(Mood, land.mood);
-  return mood ? { parts, mood } : { parts };
+  const mood = check(Mood, land.mood), solid = check(Solid, land.solid);
+  return { parts, ...(mood ? { mood } : {}), ...(solid ? { solid } : {}) };
 }
 
 /** A part that covers most of the plot: its ground. */

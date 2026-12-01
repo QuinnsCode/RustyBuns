@@ -6,7 +6,7 @@ import { Effect } from "effect";
 import { BUILD_TOOLS, decode, decodeReadFile, inputSchema, type Request, TOOLS } from "../src/tools.ts";
 import { apply, FILE_MAX, listing, type Page, starter, WORLD_MAX } from "../src/page.ts";
 import { worldDoc, WORLD_CSP } from "../src/world.ts";
-import { CoolCopy, CopyText, CreateWorld, FocusNext, MarkMade, PageMessage, ProfilePageNoDeps, ReportPage } from "../src/ProfilePage.ts";
+import { CheckConnect, CoolCopy, CopyText, CreateWorld, FocusNext, MarkMade, PageMessage, ProfilePageNoDeps, ReportPage } from "../src/ProfilePage.ts";
 import { ASKS } from "../src/asks.ts";
 import { claudeStart, CLAUDE_INSTALL, linksFor, prompt } from "../src/doors.ts";
 import { clampSpot } from "../src/drag.ts";
@@ -115,7 +115,7 @@ test("world_build on a plain-script page gives it an index.html that runs a modu
 test("screen one is the Terminal line, with the prompt for other agents behind a link; the room never shows until the eye", () =>
   run(Effect.gen(function* () {
     const links = linksFor(props.origin, props.room), whole = prompt(links), line = claudeStart(links);
-    expect(line).toBe(`mkdir -p ~/agentworld && cd ~/agentworld && (claude mcp remove agentworld >/dev/null 2>&1; claude mcp add --transport http agentworld ${links.mcp}) && claude`);
+    expect(line).toBe(`mkdir -p ~/agentworld && cd ~/agentworld && (claude mcp remove agentworld >/dev/null 2>&1; claude mcp add --transport http agentworld ${links.mcp}) && (curl -sm5 -o /dev/null -X POST ${links.api}/added; claude)`);
     // The other agent is asked to say it's connected before anything else, with curl alone.
     expect(whole.split("\n")[1]).toContain(`curl -sd 'connected' ${links.api}/status`);
     const s = yield* HtmlScene.make(ProfilePageNoDeps, props);
@@ -400,5 +400,18 @@ test("a minute after Copy with nothing heard, the console says what to check", (
       .expect(help).toBeAbsent()
       .subscription("clock", PageMessage.Ticked({ now: 565_000 }))
       .expect(help).toExist()
+      .expect(Locator.text(CLAUDE_INSTALL)).toExist()
+      // It asks the room what it heard since the Copy, and says the step that failed.
+      .expectExact(CheckConnect.make({ room: props.room, within: 60_000 }))
+      .resolve(CheckConnect, PageMessage.Checked({ verdict: "claude" }))
+      .expect(Locator.text("The line ran.")).toExist()
+      .expect(Locator.text("In Claude, type /mcp: agentworld should say connected.")).toExist()
+      .expect(Locator.text(CLAUDE_INSTALL)).toBeAbsent()
+      // Not again until CHECK_MS has gone by; then the room says the line never ran.
+      .subscription("clock", PageMessage.Ticked({ now: 570_000 }))
+      .subscription("clock", PageMessage.Ticked({ now: 575_000 }))
+      .expectExact(CheckConnect.make({ room: props.room, within: 70_000 }))
+      .resolve(CheckConnect, PageMessage.Checked({ verdict: "line" }))
+      .expect(Locator.text("The line hasn't run yet. Paste it in Terminal, not inside Claude.")).toExist()
       .expect(Locator.text(CLAUDE_INSTALL)).toExist();
   })));

@@ -2,8 +2,9 @@
 // doctrine (press, steady, shield) by calling plays from the same playbook you use. The Compact admiral sets its captains'
 // doctrines from its temper and what you are doing: rake its world and a zealot throws hulls in the way, a
 // pragmatist turns every gun on your flagship. Foresight shows you its next call before it makes it.
-import { CRAFT, HULL, alive, flagship, nearestShip, say, sees, ship, type Doctrine, type Ship, type Wing, type World } from "./world.ts";
-import { courier, runPlay, wingsOf, type PlayId } from "./plays.ts";
+import { CRAFT, HULL, alive, coverage, flagship, nearestShip, say, sees, setLayer, ship, type Doctrine, type Layer, type Ship, type Wing, type World } from "./world.ts";
+import { courier, holding, runPlay, wingsOf, zones, type PlayId } from "./plays.ts";
+import { captainDefense } from "./shape.ts";
 
 const THINK = 3;
 /** How far from its hiding place an ambusher will chase what it sees. */
@@ -11,6 +12,38 @@ const LEASH = 3200;
 const plays = new WeakMap<World, Map<number, PlayId>>();
 const lastPlays = (w: World) => plays.get(w) ?? plays.set(w, new Map()).get(w)!;
 
+
+/** Each Compact temper flies its strikes in its own layer, a zealot high and loud, a cagey captain low under your
+ *  belly; its bands hold the layers it watches, one a band in turn. */
+export const TEMPER_LAYERS: Record<World["rimTemper"], { strike: Layer; bands: Layer[] }> = {
+  zealot: { strike: 1, bands: [1, 0] },
+  pragmatist: { strike: 0, bands: [0] },
+  cagey: { strike: -1, bands: [0, -1] },
+};
+
+function temperLayers(w: World, ws: Wing[]) {
+  const t = TEMPER_LAYERS[w.rimTemper];
+  let i = 0;
+  for (const g of ws) if (g.role === "bomber") setLayer(g, t.strike); else if (g.order.k === "zone") setLayer(g, t.bands[i++ % t.bands.length]);
+}
+
+/** Coverage this close between two layers is a tie. */
+const EVEN = 0.15;
+/** The layer a strike from `from` on `t` flies: the one `t`'s side covers least on the way in. A tie goes to `tie`:
+ *  level for a plain hand, low (under her belly) for a sharp one. */
+export function strikeLayer(w: World, from: { x: number; z: number }, t: Ship, tie: Layer = 0): Layer {
+  const on = (l: Layer) => [0.25, 0.5, 0.75, 1].reduce((a, k) => a + coverage(w, t.side, from.x + (t.x - from.x) * k, from.z + (t.z - from.z) * k, l), 0);
+  const cost = new Map(([-1, 0, 1] as const).map((l) => [l, on(l)]));
+  const best = Math.min(...cost.values());
+  return cost.get(tie)! <= best + EVEN ? tie : [...cost].find(([, c]) => c === best)![0];
+}
+
+/** Your bombers into the strike's layer, when the battle flies layers. */
+export function strikeIn(w: World, ws: Wing[], from: { x: number; z: number }, t: Ship, tie: Layer = 0) {
+  if (!w.layers) return;
+  const l = strikeLayer(w, from, t, tie);
+  for (const g of ws) if (g.role === "bomber") setLayer(g, l);
+}
 
 /** One captain's turn: move the ship and call a play for its wings, every few seconds. */
 export function captain(w: World, s: Ship) {
@@ -41,14 +74,32 @@ export function captain(w: World, s: Ship) {
       s.order = { k: "engage", target: focus.id, broadside: s.doctrine === "press" };
     }
   }
+  // A Compact captain's shape is its temper's, and it drops the line deep the moment its ship is hurt.
+  if (s.side === "rim") {
+    const d = captainDefense(w.rimTemper, s), moved = !!s.defense && s.defense.line !== d.line;
+    s.defense = d;
+    if (moved) { const held = holding(w, s); if (held.length) zones(w, held, s); }
+  }
   // The wings, once every THINK seconds per ship (staggered by id so captains don't all think on one tick).
   if (Math.floor((w.t + s.id * 0.7) / THINK) === Math.floor((w.t + s.id * 0.7 - 0.1) / THINK)) return;
   // A cornered carrier's rammers have their own mind.
   const ws = wingsOf(w, s.id).filter((g) => !g.dive && (alive(g).length || !g.craft.length));
   if (!ws.length) return;
+  if (w.layers && s.side === "rim") temperLayers(w, ws);
+  const bombersOut = ws.some((g) => g.role === "bomber" && g.state === "out" && g.order.k === "attack");
+  // A Compact captain plays its shape when its fighters have no strike to fly with: steady with its bombers already
+  // away (on their way in or striking), or with none and wings enough to make bands (a lone wing rides out), or
+  // shielding with no station to screen. The fighters hold their bands, and its press triggers send them out.
+  const station = w.ships.some((o) => !o.dead && o.side === "rim" && o.kind === "station");
+  const strike = ws.some((g) => g.role === "bomber"), bands = ws.filter((g) => g.role !== "bomber").length >= 2;
+  if (s.side === "rim" && ((s.doctrine === "steady" && (bombersOut || (!strike && bands))) || (s.doctrine === "shield" && !station))) {
+    const fighters = ws.filter((g) => g.role !== "bomber" && !(g.order.k === "man" && g.order.back));
+    if (fighters.some((g) => g.order.k !== "zone")) runPlay(w, "zone", fighters);
+    if (s.doctrine === "shield") runPlay(w, "recall", ws.filter((g) => g.role === "bomber" && g.state === "out"));
+    return;
+  }
   const busy = ws.some((g) => g.waypoint || g.later);
   if (busy) return;
-  const bombersOut = ws.some((g) => g.role === "bomber" && g.state === "out" && g.order.k === "attack");
   const play: PlayId | null =
     s.doctrine === "shield" ? "screen"
     : s.doctrine === "press" ? (bombersOut ? null : w.t % 30 < 15 ? "pincer" : "torpedo-run")
@@ -123,7 +174,7 @@ export function autoCommander(w: World, play: PlayId = "torpedo-run") {
   const pick = rim.find((s) => s.kind === "carrier") ?? bastion ?? rim.find((s) => s.kind === "cruiser") ?? rim[0];
   const ws = wingsOf(w, fl.id);
   const free = ws.filter((g) => g.role === "bomber").every((g) => !g.later && (g.state !== "out" || g.order.k !== "attack"));
-  if (pick && w.t > 8 && free && Math.round(w.t * 10) % 50 === 0) runPlay(w, play, ws, pick.id);
+  if (pick && w.t > 8 && free && Math.round(w.t * 10) % 50 === 0) { strikeIn(w, ws, fl, pick); runPlay(w, play, ws, pick.id); }
   const warden = w.ships.find((s) => s.side === "navy" && s.kind === "frigate" && !s.dead);
   if (warden && warden.order.k === "hold") warden.order = { k: "lane" };
   const guns = rim.find((s) => s.kind === "cruiser") ?? rim.find((s) => s.kind === "corvette") ?? bastion;
@@ -168,6 +219,7 @@ export function sharpMicro(w: World, pick?: Ship) {
     // Out of the flagship's reach a strike dies in her screen: the bombers wait until its guns cover their way in.
     if (w.t > 6 && free && tick % 50 === 0 && near(t, REACH)) {
       const up = ws.filter((g) => g.state !== "returning");
+      strikeIn(w, up, fl, t, -1);
       runPlay(w, astern ? "hammer-anvil" : "torpedo-run", up, t.id);
       // The hammer goes in escorted: escorts ride with the bombers round her stern, interceptors hunt what rises.
       const hammer = bombers.filter((g) => alive(g).length || !g.craft.length);

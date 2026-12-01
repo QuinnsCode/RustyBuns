@@ -134,8 +134,16 @@ test("a guest reports an event, the admin takes it down and puts it back, and th
   const picture = async (who?: Person) => (await handle(req(`/e/${id}/picture`, who), conf))!.status;
   const mine = async (who: Person) => renderToStaticMarkup(<MyEvents v={(await mineView(req("/events", who), conf))!} />);
 
-  expect((await send(`/e/${id}/report`, cy, { why: "the picture isn't theirs" })).to).toBe(`/e/${id}?said=reported`);
-  expect(await mine(admin)).toContain("1 report");
+  // The first report tells the owner's phone the event's name and link, never what was said; a second one doesn't push again.
+  const pushes: { url: string; body: string }[] = [], real = globalThis.fetch;
+  globalThis.fetch = Object.assign(async (url: string | URL | Request, init?: RequestInit) => { pushes.push({ url: String(url), body: String(init?.body) }); return new Response("ok"); }, { preconnect: real.preconnect });
+  conf.ALERT_NTFY = "https://ntfy.test/a-private-topic";
+  try {
+    expect((await send(`/e/${id}/report`, cy, { why: "the picture isn't theirs" })).to).toBe(`/e/${id}?said=reported`);
+    expect((await send(`/e/${id}/report`, hal, { why: "mine, but still" })).to).toBe(`/e/${id}?said=reported`);
+  } finally { globalThis.fetch = real; delete conf.ALERT_NTFY; }
+  expect(pushes).toEqual([{ url: "https://ntfy.test/a-private-topic", body: `Loud Night was reported. Read it and answer on ${ORIGIN}/e/${id}` }]);
+  expect(await mine(admin)).toContain("2 reports");
   expect(await mine(cy)).not.toContain("Reported");
   expect(await page(id, admin)).toContain("the picture isn&#x27;t theirs");
   expect(await page(id, cy)).not.toContain("the picture isn");

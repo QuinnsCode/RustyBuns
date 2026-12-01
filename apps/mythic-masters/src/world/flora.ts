@@ -71,7 +71,10 @@ const CROOKED: Partial<Record<Kind, number>> = { "pitch-pine": 0.3 };
  * pole with a tuft on top, and an Atlantic white cedar is a narrow dark spire, not a round crown. */
 const GIRTH: Partial<Record<Kind, number>> = { "pitch-pine": 1.4, "white-cedar": 0.55 };
 /** Share of the trees along a stream that are its bank kind: the Pine Barrens' streams run through cedar swamp. */
-const SWAMP = 0.75;
+const SWAMP = 0.9;
+/** Share of the spots along a stream that the groves would leave empty where the bank kind stands anyway, so the cedars
+ * crowd the water as a wall, not a row of strays. */
+const WALL = 0.85;
 const CAP = 3200;      // instances a kind can show at once, near
 const FAR_CAP = 9000;  // far cards a kind can show at once
 const GRID = 5;        // metres between candidate spots, near
@@ -130,7 +133,7 @@ export const FLORA: Record<Biome, { density: number; kinds: Plant[] }> = {
  * default CLUMP) how much it gathers into tussocks with bare ground between instead of an even carpet. `scrub`: the ground
  * is low leafy shrubs (huckleberry, low blueberry, scrub oak) in place of grass blades, each tuft a wide knee-high mound. */
 export const TURF: Record<Biome, { cover: number; colour: number; height: number; clump?: number; scrub?: boolean }> = {
-  "pine-barrens": { cover: 0.85, colour: 0x7c7442, height: 1.0, clump: 0.85, scrub: true }, forest: { cover: 0.55, colour: 0x5f8a3c, height: 0.4 }, rainforest: { cover: 0.6, colour: 0x4d8040, height: 0.5 },
+  "pine-barrens": { cover: 1, colour: 0x7c7442, height: 0.9, clump: 0.25, scrub: true }, forest: { cover: 0.55, colour: 0x5f8a3c, height: 0.4 }, rainforest: { cover: 0.6, colour: 0x4d8040, height: 0.5 },
   lake: { cover: 0.7, colour: 0x7a9a48, height: 0.4 }, desert: { cover: 0.12, colour: 0xc0a868, height: 0.3, clump: 1 }, swamp: { cover: 0.75, colour: 0x6a8a3a, height: 0.6 },
   plains: { cover: 0.9, colour: 0x9ab050, height: 0.55 }, highlands: { cover: 0.6, colour: 0x8a9a50, height: 0.3 }, jungle: { cover: 0.5, colour: 0x4f8a3a, height: 0.6 },
   island: { cover: 0.5, colour: 0x8ab058, height: 0.35 }, mountains: { cover: 0.35, colour: 0x8a9460, height: 0.22, clump: 0.7 }, river: { cover: 0.8, colour: 0x80a850, height: 0.5 },
@@ -163,7 +166,8 @@ export function clumped(clump: number, x: number, z: number): { chance: number; 
   return { chance: 1 - clump + clump * patch * 1.6, size: 1 - clump * 0.35 + clump * 0.7 * patch };
 }
 /** How much of the ground at (x, z) the biome's grass covers, 0 to 1: what scatterTurf lays and the ground is tinted by. */
-export const turfAt = (biome: Biome, x: number, z: number) => Math.min(1, TURF[biome].cover * (glade(x, z) > GLADE ? 1.3 : 1) * (0.5 + 0.7 * grove(x + 37, z - 51)));
+/** Scrub barely thins between the groves: under the pines and between them it is the same knee-high carpet. */
+export const turfAt = (biome: Biome, x: number, z: number) => Math.min(1, TURF[biome].cover * (glade(x, z) > GLADE ? 1.3 : 1) * (TURF[biome].scrub ? 0.85 + 0.3 * grove(x + 37, z - 51) : 0.5 + 0.7 * grove(x + 37, z - 51)));
 
 export interface Flora {
   group: THREE.Group;
@@ -488,13 +492,16 @@ export function scatterFlora(f: Flora, cx: number, cz: number, radius: number, r
       if (Math.hypot(x - cx, z - cz) > radius) continue;
       const g = regionOf(x, z);
       if (!g) continue;
-      const spec = FLORA[g.biome], open = glade(x, z) > GLADE;
-      if (hash(gx, gz, 3) > spec.density * (0.25 + 0.95 * grove(x, z))) continue;
+      const spec = FLORA[g.biome], open = glade(x, z) > GLADE, bank = spec.kinds.find((k) => BANKS.has(k[0]));
+      // A spot the groves leave empty still grows the bank kind along a stream, most times: the cedars stand as a wall there.
+      const thin = hash(gx, gz, 3) > spec.density * (0.25 + 0.95 * grove(x, z));
+      const wall = thin && !!bank && hash(gx, gz, 16) < WALL && streamside(waterAt, x, z);
+      if (thin && !wall) continue;
       const pad = w.pads.get(g.n);
       if (pad && Math.hypot(x - pad.x, z - pad.z) < 24) continue; // the arena stands in a clearing
       const y = yAt(x, z);
       if (y > BARE) continue;
-      let [kind, , lo, hi] = draw(spec, hash(gx, gz, 4));
+      let [kind, , lo, hi] = wall ? bank! : draw(spec, hash(gx, gz, 4));
       // The water's edge grows reeds and nothing else; reeds grow nowhere else.
       const above = y - waterAt(x, z);
       const wet = spec.kinds.find((k) => k[0] === "reed") ?? spec.kinds.find((k) => WET.has(k[0]));
@@ -502,11 +509,11 @@ export function scatterFlora(f: Flora, cx: number, cz: number, radius: number, r
       if (!WET.has(kind) && above < 0.3 && above > -0.3 && wet && hash(gx, gz, 14) < 0.8) [kind, , lo, hi] = wet;
       if (WET.has(kind) ? above < -0.3 || above > WATER_EDGE : above < 0.3) continue;
       // White cedar keeps to the stream banks, and there it is most of the trees; away from water its spot goes to the pines.
-      const bank = spec.kinds.find((k) => BANKS.has(k[0])), side = bank && TALL.has(kind) && streamside(waterAt, x, z);
+      const side = bank && TALL.has(kind) && (wall || streamside(waterAt, x, z));
       if (BANKS.has(kind) && !side) [kind, , lo, hi] = spec.kinds[0]!;
       else if (side && hash(gx, gz, 15) < SWAMP) [kind, , lo, hi] = bank;
-      // In a glade the trees stand back: a tree there is a flower or grass instead, twice as often.
-      if (open && TALL.has(kind)) { if (hash(gx, gz, 13) > 0.5) continue; [kind, , lo, hi] = spec.kinds.find((k) => k[0] === "flower") ?? spec.kinds.find((k) => k[0] === "sage") ?? ["grass", 1, 0.4, 0.7]; }
+      // In a glade the trees stand back: a tree there is a flower or grass instead, twice as often. A cedar swamp has no glades.
+      if (open && TALL.has(kind) && !(side && BANKS.has(kind))) { if (hash(gx, gz, 13) > 0.5) continue; [kind, , lo, hi] = spec.kinds.find((k) => k[0] === "flower") ?? spec.kinds.find((k) => k[0] === "sage") ?? ["grass", 1, 0.4, 0.7]; }
       // Above the treeline, and on steep faces, only rock stands.
       const slope = slopeAt(yAt, x, z, y);
       if ((y > TREELINE && TALL.has(kind)) || (slope > 0.6 && kind !== "rock")) { if (hash(gx, gz, 6) > 0.3) continue; kind = "rock"; lo = 0.5; hi = 2; }
@@ -574,8 +581,11 @@ export function scatterFar(f: Flora, cx: number, cz: number, inner: number, oute
       const g = regionOf(x, z);
       if (!g) continue;
       const spec = FLORA[g.biome];
-      if (glade(x, z) > GLADE || hash(gx, gz, 23) > spec.density * (0.25 + 0.95 * grove(x, z))) continue;
-      let [kind, , lo, hi] = draw(spec, hash(gx, gz, 24));
+      const bank = spec.kinds.find((k) => BANKS.has(k[0]));
+      const thin = glade(x, z) > GLADE || hash(gx, gz, 23) > spec.density * (0.25 + 0.95 * grove(x, z));
+      const wall = !!bank && (thin ? hash(gx, gz, 28) < WALL : hash(gx, gz, 29) < SWAMP) && streamside(waterAt, x, z);
+      if (thin && !wall) continue;
+      let [kind, , lo, hi] = wall ? bank! : draw(spec, hash(gx, gz, 24));
       if (!TALL.has(kind)) continue;
       if (BANKS.has(kind) && !streamside(waterAt, x, z)) [kind, , lo, hi] = spec.kinds[0]!;
       const y = yAt(x, z);
