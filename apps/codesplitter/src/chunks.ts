@@ -94,10 +94,13 @@ export async function importChunks(env: Env, bucket: R2Like, p: {
 }
 
 /** Delete every chunk a level has. */
-export async function dropChunks(bucket: R2Like, slug: string) {
+export const dropChunks = (bucket: R2Like, slug: string) => dropPrefix(bucket, prefix(slug));
+
+/** Delete every object under `key` (end it with a slash, or `page/ana` takes `page/anabel/` too). */
+export async function dropPrefix(bucket: R2Like, key: string) {
   let cursor: string | undefined;
   do {
-    const page = await bucket.list({ prefix: prefix(slug), cursor });
+    const page = await bucket.list({ prefix: key, cursor });
     if (page.objects.length) await bucket.delete(page.objects.map((o) => o.key));
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);

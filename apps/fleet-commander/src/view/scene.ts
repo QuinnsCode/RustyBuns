@@ -11,6 +11,11 @@ import { Fog } from "./fog.ts";
 
 export type Look = "cinema" | "holo";
 
+/** How far a layer sits above (or below) the table, in world units. Under `FLAT_PX` of screen width the layers would
+ *  crowd it: everything is drawn on the table, and a wing out of level wears a chevron badge instead. */
+export const LIFT = 240;
+const FLAT_PX = 600;
+
 const FIRE: Record<Side, { gun: number; bolt: number; pdc: number }> = {
   navy: { gun: 0xbfe0ff, bolt: 0x7fbfff, pdc: 0xf0f7ff },
   rim: { gun: 0xff7a2a, bolt: 0xffa04a, pdc: 0xffe0b0 },
@@ -18,6 +23,8 @@ const FIRE: Record<Side, { gun: number; bolt: number; pdc: number }> = {
 
 interface Streak { x1: number; z1: number; x2: number; z2: number; born: number; life: number; len: number; width: number; color: THREE.Color; y: number }
 interface Flash { x: number; z: number; y: number; born: number; life: number; size: number; color: THREE.Color }
+const GLOW: Record<Side, number> = { navy: 0x2f8fd0, rim: 0xd06a2a };
+const glowMat = (side: Side, opacity: number) => new THREE.MeshBasicMaterial({ map: dotTexture(), color: GLOW[side], transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending });
 
 export interface Overlay {
   selected: Set<number>;
@@ -26,7 +33,7 @@ export interface Overlay {
   lines: { x1: number; z1: number; x2: number; z2: number; color: number }[];
   rings: { x: number; z: number; r: number; color: number }[];
   /** Soft ovals on the table with no edge (a zone's field): half-lengths `along` and `across` the heading `axis`. */
-  glows: { x: number; z: number; along: number; across: number; axis: number; side: Side }[];
+  glows: { x: number; z: number; along: number; across: number; axis: number; side: Side; alt: number }[];
   /** In the theater: the Compact ships, wings and mines your side sees. The rest are not drawn. */
   sees?: Set<number>;
 }
@@ -54,10 +61,12 @@ export class Bridge {
   private overlayMesh: THREE.LineSegments;
   private glowMeshes: THREE.Mesh[] = [];
   private glowGeo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
-  private glowMat: Record<Side, THREE.MeshBasicMaterial> = {
-    navy: new THREE.MeshBasicMaterial({ map: dotTexture(), color: 0x2f8fd0, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }),
-    rim: new THREE.MeshBasicMaterial({ map: dotTexture(), color: 0xd06a2a, transparent: true, opacity: 0.14, depthWrite: false, blending: THREE.AdditiveBlending }),
-  };
+  /** A zone's field in its own layer, and the half it lends the layers next to it. */
+  private glowMat: Record<Side, [THREE.MeshBasicMaterial, THREE.MeshBasicMaterial]> = { navy: [glowMat("navy", 0.22), glowMat("navy", 0.09)], rim: [glowMat("rim", 0.14), glowMat("rim", 0.06)] };
+  /** The layers drawn as heights (else flat, with badges). */
+  private tall = true;
+  /** A height in layers as world y. */
+  private lift(alt: number) { return this.tall ? alt * LIFT : 0; }
   private seenFx = 0;
   private holoMats = new Map<string, THREE.Material>();
   private clock = 0;
@@ -187,6 +196,7 @@ export class Bridge {
     this.camera.position.set(v.x - Math.sin(v.yaw) * back, cy, v.z + Math.cos(v.yaw) * back);
     this.camera.lookAt(v.x, 0, v.z);
     this.camera.near = Math.max(5, v.dist / 200); this.camera.updateProjectionMatrix();
+    this.tall = this.renderer.domElement.clientWidth >= FLAT_PX;
 
     const p = w.planet;
     this.planet.position.set(p.x, -p.r * 0.55, p.z); this.planet.scale.setScalar(p.r);
@@ -292,7 +302,7 @@ export class Bridge {
       let n = counts.get(key) ?? 0;
       for (const c of alive(g)) {
         if (n >= 200) break;
-        this.dummy.position.set(c.x, 12 + (c.id % 7) * 3, c.z);
+        this.dummy.position.set(c.x, 12 + (c.id % 7) * 3 + this.lift(g.alt), c.z);
         this.dummy.rotation.set(0, -Math.atan2(c.vz, c.vx), 0);
         this.dummy.scale.setScalar(k);
         this.dummy.updateMatrix();
@@ -316,7 +326,8 @@ export class Bridge {
     const c = FIRE[f.side];
     const col = (n: number) => new THREE.Color(n);
     const d = Math.hypot(f.x2 - f.x1, f.z2 - f.z1);
-    if (f.k === "gun") this.streaks.push({ ...f, born: now, life: 0.18, len: 16, width: 2.2, color: col(c.gun), y: 14 });
+    const up = this.lift(f.y);
+    if (f.k === "gun") this.streaks.push({ ...f, born: now, life: 0.18, len: 16, width: 2.2, color: col(c.gun), y: 14 + up });
     else if (f.k === "pdc") {
       // A PDC stream: a line of tracers walking out, one after another.
       for (let i = 0; i < 5; i++) this.streaks.push({ x1: f.x1, z1: f.z1, x2: f.x2, z2: f.z2, born: now + i * 0.04, life: Math.max(0.2, d / 900), len: 9, width: 1.6, color: col(c.pdc), y: 8 });
@@ -326,7 +337,7 @@ export class Bridge {
       // The surface under the shot: the planet sits half below the battle plane.
       const p = this.p, dd = Math.hypot(f.x2 - p.x, f.z2 - p.z), y = -p.r * 0.55 + Math.sqrt(Math.max(0, p.r * p.r - dd * dd));
       this.flashes.push({ x: f.x2, z: f.z2, y, born: now + 0.5, life: 2.2, size: 140, color: col(0xff7a2a) });
-    } else if (f.k === "boom") this.flashes.push({ x: f.x1, z: f.z1, y: 14, born: now, life: 0.5, size: 40, color: col(0xffc070) });
+    } else if (f.k === "boom") this.flashes.push({ x: f.x1, z: f.z1, y: 14 + up, born: now, life: 0.5, size: 40, color: col(0xffc070) });
     else if (f.k === "torphit") { this.flashes.push({ x: f.x1, z: f.z1, y: 10, born: now, life: 0.9, size: 130, color: col(0xfff0d0) }); this.flashes.push({ x: f.x1, z: f.z1, y: 10, born: now, life: 1.4, size: 70, color: col(0xff6a20) }); }
     else if (f.k === "bigboom") {
       const r = f.x2;
@@ -365,12 +376,18 @@ export class Bridge {
     fm.count = m; fm.instanceMatrix.needsUpdate = true; if (fm.instanceColor) fm.instanceColor.needsUpdate = true;
   }
 
+  /** The coverage cloud as three thin layers: each zone full in its own layer, half in the ones next to it. Flat, just
+   *  the one on the table. */
   private drawGlows(glows: Overlay["glows"]) {
-    while (this.glowMeshes.length < glows.length) { const m = new THREE.Mesh(this.glowGeo, this.glowMat.navy); this.glowMeshes.push(m); this.scene.add(m); }
+    const sheets = glows.flatMap((g) => {
+      const own = Math.round(g.alt);
+      return this.tall ? [-1, 0, 1].filter((l) => Math.abs(l - own) <= 1).map((l) => ({ g, l, half: l !== own })) : [{ g, l: 0, half: false }];
+    });
+    while (this.glowMeshes.length < sheets.length) { const m = new THREE.Mesh(this.glowGeo, this.glowMat.navy[0]); this.glowMeshes.push(m); this.scene.add(m); }
     this.glowMeshes.forEach((m, i) => {
-      const g = glows[i];
-      m.visible = !!g;
-      if (g) { m.material = this.glowMat[g.side]; m.position.set(g.x, 1, g.z); m.rotation.y = -g.axis; m.scale.set(g.along, 1, g.across); }
+      const s = sheets[i];
+      m.visible = !!s;
+      if (s) { m.material = this.glowMat[s.g.side][s.half ? 1 : 0]; m.position.set(s.g.x, 1 + this.lift(s.l), s.g.z); m.rotation.y = -s.g.axis; m.scale.set(s.g.along, 1, s.g.across); }
     });
   }
 
@@ -382,11 +399,21 @@ export class Bridge {
     const shown = (side: Side, id: number) => !o.sees || side === "navy" || o.sees.has(id);
     for (const g of w.wings) {
       if ((g.state !== "out" && g.state !== "returning") || !shown(g.side, g.id)) continue;
-      for (const c of alive(g)) { const y = 12 + (c.id % 7) * 3; seg(c.x, y, c.z, c.x - c.vx * 0.35, y, c.z - c.vz * 0.35, eng[g.side], 0.8); }
+      const up = this.lift(g.alt);
+      // Off the table: a faint drop line from the wing to its shadow on the table, where you pick it.
+      if (up) seg(g.x, up, g.z, g.x, 0, g.z, eng[g.side], 0.25);
+      for (const c of alive(g)) { const y = 12 + (c.id % 7) * 3 + up; seg(c.x, y, c.z, c.x - c.vx * 0.35, y, c.z - c.vz * 0.35, eng[g.side], 0.8); }
     }
     // Torpedoes: a hot point and a long drive plume.
     const torpC = new THREE.Color(0xbfe4ff);
-    for (const t of w.torps) seg(t.x, 10, t.z, t.x - t.vx * 0.7, 10, t.z - t.vz * 0.7, t.side === "navy" ? torpC : eng.rim, 1.4);
+    for (const t of w.torps) seg(t.x, 10 + this.lift(t.alt), t.z, t.x - t.vx * 0.7, 10 + this.lift(t.alt), t.z - t.vz * 0.7, t.side === "navy" ? torpC : eng.rim, 1.4);
+    // Boarding shuttles: a slow, fat plume toward their ship.
+    for (const b of w.boarders) {
+      const s = !b.dead && !b.docked && w.ships.find((o) => o.id === b.target);
+      if (!s) continue;
+      const d = Math.max(1, Math.hypot(s.x - b.x, s.z - b.z));
+      seg(b.x, 16, b.z, b.x - ((s.x - b.x) / d) * 40, 16, b.z - ((s.z - b.z) / d) * 40, eng.navy, 2);
+    }
     // Capital drive plumes.
     for (const s of w.ships) {
       if (s.dead || s.kind === "station" || s.v < 1 || !shown(s.side, s.id)) continue;
@@ -398,13 +425,27 @@ export class Bridge {
 
     const op: number[] = [], oc: number[] = [];
     const tc = new THREE.Color();
-    const line = (x1: number, z1: number, x2: number, z2: number, c: number) => { tc.set(c); op.push(x1, 3, z1, x2, 3, z2); oc.push(tc.r, tc.g, tc.b, tc.r, tc.g, tc.b); };
+    const line = (x1: number, z1: number, x2: number, z2: number, c: number, y = 3) => { tc.set(c); op.push(x1, y, z1, x2, y, z2); oc.push(tc.r, tc.g, tc.b, tc.r, tc.g, tc.b); };
     const ring = (x: number, z: number, r: number, c: number) => { for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2, b = ((i + 1) / 40) * Math.PI * 2; line(x + Math.cos(a) * r, z + Math.sin(a) * r, x + Math.cos(b) * r, z + Math.sin(b) * r, c); } };
     for (const l of o.lines) line(l.x1, l.z1, l.x2, l.z2, l.color);
     for (const r of o.rings) ring(r.x, r.z, r.r, r.color);
     // The marked target: a ring that breathes.
     const t = w.ships.find((s) => s.id === o.target && !s.dead);
     if (t) ring(t.x, t.z, HULL[t.kind].r * (1.35 + Math.sin(now * 5) * 0.05), 0xff5a4a);
+    // Each wing out of level: its shadow on the table, or flat, a chevron badge over it (up for high, down for low).
+    for (const g of w.wings) {
+      const l = Math.round(g.alt);
+      if (!l || g.state === "docked" || g.state === "launching" || !shown(g.side, g.id) || !alive(g).length) continue;
+      if (this.tall) { ring(g.x, g.z, 26, g.side === "navy" ? 0x63e6ff : 0xff9a4d); continue; }
+      // Two chevrons, as the HUD's icon, in white: over the wing pointing up for high, under it pointing down for low.
+      const u = this.unitsPerPixel(this.renderer.domElement.clientHeight || 1) * 9, c = g.side === "navy" ? 0xffffff : 0xffd2a8;
+      const ux = Math.sin(this.view.yaw), uz = -Math.cos(this.view.yaw), at = (a: number, b: number) => [g.x + ux * a + uz * -b, g.z + uz * a + ux * b] as const;
+      for (const k of [0, 0.8]) {
+        const base = l * u * (3 + k), tip = base + l * u;
+        const [lx, lz] = at(base, -u), [tx, tz] = at(tip, 0), [rx, rz] = at(base, u);
+        line(lx, lz, tx, tz, c, 40); line(tx, tz, rx, rz, c, 40);
+      }
+    }
     if (this.look === "holo") for (const s of w.ships) if (!s.dead && shown(s.side, s.id)) ring(s.x, s.z, HULL[s.kind].r * 1.2, s.side === "navy" ? 0x2aa8c8 : 0xc86a2a);
     // The theater: gravity contours round each well, and each strongpoint's ring with an arc for how far it is held.
     if (w.field) {

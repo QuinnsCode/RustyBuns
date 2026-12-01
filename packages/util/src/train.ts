@@ -26,6 +26,8 @@ export interface Spot {
   deleteBranch: boolean;
   /** When `head` was first seen, so a head CI never reports on doesn't hold the line for ever. */
   since?: number;
+  /** When a check on `head` was last seen running: the quiet time counts from here, not from `since` (#6797). */
+  busy?: number;
   /** How many times GitHub turned the merge of `head` away. */
   refused?: number;
 }
@@ -147,7 +149,7 @@ export class Train {
     if (p.conflicts) return this.pull(s, "conflicts with main", `#${s.pr} conflicts with main, so the merge train took it out. ` +
       `Merge main into it (the rebuild-pr skill), push, and press Merge when ready again.`);
     const fresh = p.head !== s.head;
-    if (fresh) Object.assign(s, { head: p.head, since: this.now(), refused: 0 });
+    if (fresh) Object.assign(s, { head: p.head, since: this.now(), busy: undefined, refused: 0 });
     const b = await gh.behind(p.head, p.base);
     if (b.by > 0) {
       // update-branch makes a new head; until it shows, the old one is still behind
@@ -170,8 +172,11 @@ export class Train {
     // a required check that hasn't shown up on this head is pending, never passed (#6004)
     const seen = new Set(p.checks.map((c) => c.name));
     const missing = (await gh.required?.(p.base) ?? []).filter((n) => !seen.has(n));
-    const quiet = this.now() - (s.since ?? 0) >= (this.deps.quietMs ?? 5 * 60_000);
-    if (missing.length && quiet) return this.pull(s, `${missing.join(", ")} never started on ${p.head.slice(0, 9)}`,
+    // a summary check (apps) only shows once its lanes finish, which can take longer than quietMs: a missing check is
+    // GitHub's miss only once nothing on the head has run for the quiet time (#6797)
+    if (pending) s.busy = this.now();
+    const quiet = this.now() - Math.max(s.since ?? 0, s.busy ?? 0) >= (this.deps.quietMs ?? 5 * 60_000);
+    if (missing.length && quiet && !pending) return this.pull(s, `${missing.join(", ")} never started on ${p.head.slice(0, 9)}`,
       `#${s.pr}'s head ${p.head.slice(0, 9)} got no ${missing.join(", ")} run, which ${p.base} requires, so the merge train took it out. ` +
       `That is a GitHub miss (#2828): rebase onto ${p.base}, push with --force-with-lease, and press Merge when ready again.`);
     if (pending || missing.length || (!p.checks.length && !quiet)) {
@@ -240,9 +245,11 @@ const live = (s: Spot) => s.state !== "merged" && s.state !== "pulled";
 
 // --- the real gh ---
 
+// A running check run comes as `conclusion: ""`: it must read as pending, not fail the guard and drop out (#6797).
+const said = opt(str(40, { min: 0 }));
 const Rollup = arr(obj({
   name: opt(str(200)), context: opt(str(200)),
-  status: opt(str(40)), conclusion: opt(str(40)), state: opt(str(40)),
+  status: said, conclusion: said, state: said,
 }), 500, { drop: true });
 const PrView = obj({
   state: oneOf(["OPEN", "MERGED", "CLOSED"]),

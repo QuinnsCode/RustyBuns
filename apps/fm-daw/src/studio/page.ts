@@ -38,6 +38,7 @@ import { SKIN } from "../guest-list.ts";
 import { mountLessonCard } from "./lesson-card.ts";
 import { askedFor, PageLesson } from "./page-lesson.ts";
 import { mountStage } from "./stage-page.ts";
+import { myDesigns } from "./my-designs.ts";
 import { PLAN_LESSON, PLAN_ROOM } from "./plan-lesson.ts";
 
 const $ = (id: string) => { const el = document.getElementById(id); if (!el) throw new Error(`#${id} missing`); return el; };
@@ -926,9 +927,21 @@ select.innerHTML = `<option value="">Yours</option>${ROOM_LIST.map((r) => `<opti
 function load(id: string) {
   const r = ROOM_LIST.find((x) => x.id === id);
   if (!r) return false;
-  undos.push(room); redos.length = 0;
-  room = structuredClone(r); picked = room.spots[0]?.id; why = ""; save(); render();
+  take(r);
   return true;
+}
+/** Lay `def` out here, one step to undo. */
+function take(def: StudioDef) {
+  undos.push(room); redos.length = 0;
+  room = structuredClone(def); picked = room.spots[0]?.id; why = ""; save(); render();
+}
+/** `?design=` (the front door's flow steps, #6623): one of your saved designs opens here, out of any open party. */
+async function openDesign(id: string) {
+  const mine = await myDesigns(location.origin, token, localStorage).list();
+  const d = mine?.find((m) => m.design.id === id)?.design;
+  if (!d) { why = mine ? "That design isn't in yours any more" : "Your account didn't answer: this is the room you had"; render(); return; }
+  if (parties.open) partyDo(open(parties, undefined));
+  take(d.def);
 }
 select.addEventListener("change", () => load(select.value));
 
@@ -1044,4 +1057,4 @@ void eq.ready.then(() => sync.pull()).then(async (got) => {
   if (mine.ok) myEvents = mine.value;
   if (got.store.parties.length) partyDo({ ok: true, store: got.store });
   else { sync.push(parties); render(); }
-});
+}).then(() => { const id = new URLSearchParams(location.search).get("design"); if (id) return openDesign(id); });

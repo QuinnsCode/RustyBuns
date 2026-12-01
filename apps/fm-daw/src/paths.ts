@@ -178,6 +178,16 @@ export const FLOWS: readonly Flow[] = [
   ] },
 ];
 
+/** A flow step's tool that can open one of your saved designs (#6623): the Event Planner opens a room you laid out.
+ *  The pedal board, the speaker stack and the set join this as each is kept on your Profile. */
+const DESIGN_OPENS: Partial<Record<PathId, (id: string) => string>> = {
+  planner: (id) => `/rooms.html?design=${encodeURIComponent(id)}`,
+};
+/** Where a flow step goes: its own link (a lesson, a seat), else your newest saved design of its kind when there is
+ *  one (signed in), else its tool's first step. */
+export const stepHref = (s: Flow["steps"][number], newest: string | null = null): string =>
+  s.href ?? (newest ? DESIGN_OPENS[s.path]?.(newest) : undefined) ?? pathOf(s.path).href;
+
 // lucide (ISC): thermometer, droplets, mountain, play, pause, headphones, arrow-right, check
 export const ICON = {
   thermometer: '<path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/>',
