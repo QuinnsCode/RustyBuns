@@ -3,7 +3,7 @@
 // out through a wall, a booth sticking out of the room. An edit is data (checked by `Edit`), so a sesh or an agent's
 // tool can send them like the room's other ops later.
 import { arr, Bad, bool, check, int, nul, num, obj, oneOf, opt, str, type Guard } from "@rustybuns/util/guard";
-import { inStage, onStage, PROP_KINDS, propBlocks, propBox, stageCorners, STAGE_SIZE, thingBox, type Prop, type Side, type Spot, type SpotKind, type StudioDef, type Venue, type Wall } from "./room.ts";
+import { inStage, onStage, stagesOf, PROP_KINDS, propBlocks, propBox, stageCorners, STAGE_SIZE, thingBox, type Prop, type Side, type Spot, type SpotKind, type StudioDef, type Venue, type Wall } from "./room.ts";
 import { footprint, inFootprint } from "./gear-wall.ts";
 import { MAX_LANTERNS } from "../lanterns.ts";
 import { MATERIAL_IDS, MATERIALS, type Material, PLAIN } from "./sound.ts";
@@ -17,6 +17,8 @@ export const MAX_WALLS = 32;
 export const MAX_PANELS = 12;
 export const MAX_PROPS = 160;
 export const MAX_STACKS = 16;
+/** Stages on one grounds, the main one too (#6622): a small festival's. */
+export const MAX_STAGES = 4;
 /** How close two seats can be, and a seat to the outside walls, metres. */
 export const SEAT_ROOM = 0.8;
 export const WALL_ROOM = 0.3;
@@ -34,6 +36,8 @@ export const BOXES = [...new Set([...PREMADES.flatMap((p) => p.rows.map((r) => r
 const ROWS = arr(obj({ box: oneOf(BOXES), across: int(1, 4) }), 8, { min: 1 });
 /** A rig's stacks, indoors or out (room.ts Outdoor stacks). */
 const STACKS = arr(obj({ at: XZ, yaw: num(-7, 7), splay: opt(num(-1, 1)), pins: opt(PINS), rows: opt(ROWS) }), MAX_STACKS);
+/** A ready-made stage (room.ts StagePiece). */
+const STAGE = obj({ at: XZ, yaw: num(-7, 7), w: num(STAGE_SIZE.w[0], STAGE_SIZE.w[1]), d: num(STAGE_SIZE.d[0], STAGE_SIZE.d[1]) });
 /** The air a field's panel takes: -10 to 40 C, 10 to 100 % (ISO 9613-1 holds well across it). */
 const TEMP_C = num(-10, 40), HUMIDITY = num(10, 100);
 /** A bank: up to 40 m long, 0.3 to 6 m high. */
@@ -107,7 +111,8 @@ export const Studio: Guard<StudioDef> = obj({
   bass: opt(oneOf(["mono", "box"] as const)),
   keys: opt(oneOf(POLY_KINDS)),
   venue: opt(VENUE),
-  stage: opt(obj({ at: XZ, yaw: num(-7, 7), w: num(STAGE_SIZE.w[0], STAGE_SIZE.w[1]), d: num(STAGE_SIZE.d[0], STAGE_SIZE.d[1]) })),
+  stage: opt(STAGE),
+  stages: opt(arr(STAGE, MAX_STAGES - 1)),
   pa: opt(obj({ stacks: STACKS, rig: opt(oneOf(SYSTEM_IDS)), mono: opt(bool()) })),
   outdoor: opt(obj({
     stacks: STACKS,
@@ -196,7 +201,8 @@ export type Edit =
   | { t: "window"; side: Side; along: number }
   | { t: "moveDoor"; at: [number, number] }
   | { t: "instruments"; keys?: (typeof POLY_KINDS)[number]; bass?: "mono" | "box"; rig?: SystemId }
-  | { t: "stage"; at: [number, number]; yaw: number; w: number; d: number }
+  /** Put the main stage down (or move it); with `index` 1 or more, another stage on the same grounds (#6622): one past the last adds it. */
+  | { t: "stage"; at: [number, number]; yaw: number; w: number; d: number; index?: number }
   | { t: "stack"; at: [number, number]; yaw?: number; rows?: Row[] }
   | { t: "premade"; id: string }
   | { t: "moveStack"; index: number; at: [number, number]; yaw?: number }
@@ -238,7 +244,7 @@ const EDITS: Guard<Edit>[] = [
   obj({ t: tag("stack"), at: XZ, yaw: opt(num(-7, 7)), rows: opt(ROWS) }),
   obj({ t: tag("premade"), id: oneOf(PREMADES.map((p) => p.id)) }),
   obj({ t: tag("moveStack"), index: int(0, MAX_STACKS - 1), at: XZ, yaw: opt(num(-7, 7)) }),
-  obj({ t: tag("stage"), at: XZ, yaw: num(-7, 7), w: num(STAGE_SIZE.w[0], STAGE_SIZE.w[1]), d: num(STAGE_SIZE.d[0], STAGE_SIZE.d[1]) }),
+  obj({ t: tag("stage"), at: XZ, yaw: num(-7, 7), w: num(STAGE_SIZE.w[0], STAGE_SIZE.w[1]), d: num(STAGE_SIZE.d[0], STAGE_SIZE.d[1]), index: opt(int(0, MAX_STAGES - 1)) }),
   obj({ t: tag("aimStack"), index: int(0, MAX_STACKS - 1), yaw: opt(num(-7, 7)), splay: opt(num(-1, 1)), pins: opt(PINS) }),
   obj({ t: tag("unstack"), index: int(0, MAX_STACKS - 1) }),
   obj({ t: tag("generator"), set: oneOf([...GENERATOR_IDS, "auto"] as const) }),
@@ -322,9 +328,13 @@ export function problems(def: StudioDef): string[] {
   if (!inRoom(def.door.at, WALL_ROOM)) out.push("the way in is outside the room");
   (def.outdoor ?? def.pa)?.stacks.forEach((st, i) => {
     if (!inRoom(st.at, 0.5)) out.push(`stack ${i + 1} is off the ground`);
-    else if (def.stage && inStage(def.stage, st.at[0], st.at[1], 0.3)) out.push(`stack ${i + 1} is inside the stage`);
+    else if (stagesOf(def).some((x) => inStage(x, st.at[0], st.at[1], 0.3))) out.push(`stack ${i + 1} is inside a stage`);
   });
-  if (def.stage && !stageCorners(def.stage).every((p) => inRoom(p, 0))) out.push("the stage sticks out of the arena");
+  const stages = stagesOf(def), called = (i: number) => (stages.length > 1 ? `stage ${i + 1}` : "the stage");
+  stages.forEach((st, i) => {
+    if (!stageCorners(st).every((p) => inRoom(p, 0))) out.push(`${called(i)} sticks out of the arena`);
+    for (let j = 0; j < i; j++) if ([...stageCorners(st), st.at].some(([x, z]) => inStage(stages[j]!, x, z)) || [...stageCorners(stages[j]!), stages[j]!.at].some(([x, z]) => inStage(st, x, z))) out.push(`${called(j)} and ${called(i)} overlap`);
+  });
   out.push(...gearProblems(def));
   return out;
 }
@@ -342,7 +352,7 @@ function clearOfStage(def: StudioDef) {
     for (const door of doors) {
       def.gear = { at, yaw: 0 };
       def.door = { at: door, yaw: was.door.yaw };
-      const clash = def.stage && footprint(def).some(([x, z]) => inStage(def.stage!, x, z, 0));
+      const clash = footprint(def).some(([x, z]) => stagesOf(def).some((st) => inStage(st, x, z, 0)));
       if (!clash && !gearProblems(def).length) return;
     }
   }
@@ -545,8 +555,17 @@ export function edit(def: StudioDef, e: Edit): Built {
       break;
     }
     case "stage": {
-      // one piece: deck, roof, lights and the booth, the decks (the "dj" spot) standing on it
+      // one piece: deck, roof, lights and the booth, the decks (the "dj" spot) standing on the main one
       const yaw = Math.atan2(Math.sin(e.yaw), Math.cos(e.yaw));
+      if (e.index) {
+        // another stage on the grounds: its own PA is the stacks nearest it (pa-room.ts stagePa), the sesh's decks stay on the main one
+        const more = next.stages ?? [];
+        if (!next.stage) return no("put the main stage down first");
+        if (e.index > more.length + 1) return no("there is no such stage");
+        more[e.index - 1] = { at: e.at, yaw, w: e.w, d: e.d };
+        next.stages = more;
+        break;
+      }
       next.stage = { at: e.at, yaw, w: e.w, d: e.d };
       const dj = newSpot("dj", "dj", onStage(next.stage, 0, -e.d / 2 + Math.max(0.6, e.d * 0.25)));
       dj.yaw = Math.atan2(Math.sin(yaw + Math.PI), Math.cos(yaw + Math.PI));

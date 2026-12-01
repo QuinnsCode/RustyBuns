@@ -49,7 +49,7 @@ import { localMe, myKey, saveLook, savedLook } from "../ui/me.ts";
 import { type Answer, BODY_HZ, DRUM_KEYS, SIT_REACH, sitter, blendShot, body, cameraPose, orbitPose, gone, hear, hop, keyNote, nearSpot, newJam, sit, snapshot, spotOf, stand, step, toggleCam, trackFor, walkTo } from "./jam.ts";
 import { figure, handsOn, type Figure } from "./figure.ts";
 import type { Aim } from "./fingers.ts";
-import { floorAt, keysReach, thingBox, wallPieces, type Spot, type StudioDef } from "./room.ts";
+import { floorAt, keysReach, stagesOf, thingBox, wallPieces, type Spot, type StudioDef } from "./room.ts";
 import { VenueSplat } from "./venue-splat.ts";
 import { SYSTEMS, system } from "@rustybuns/gear";
 import { ROOMS, LIVE_ROOM } from "./rooms/index.ts";
@@ -98,7 +98,7 @@ import { fadeSlice, mountTune } from "./hear.ts";
 import { mountSocial } from "./social.ts";
 import type { ToWorklet } from "../engine/messages.ts";
 import { PaLine } from "./pa-line.ts";
-import { paBoxes, PaRoom, roomCrossover, paSpeakers, rigStacks, roomLevel, roomRig } from "./pa-room.ts";
+import { paBoxes, PaRoom, roomCrossover, paSpeakers, rigStacks, roomLevel, roomRig, stagePas } from "./pa-room.ts";
 import { crossoverCommands, crossoverState, resetCrossover, setCrossover, type CrossoverDeps } from "./crossover-commands.ts";
 import { crossoverPanel } from "@rustybuns/gear/crossover-panel";
 import { CROSSOVER_STEPS } from "@rustybuns/gear/crossover-lesson";
@@ -256,8 +256,8 @@ function buildRoom() {
   }
   // every doorway in a drawn wall: the wall over it, a casing, and a studio door standing open (doors.ts)
   scene.add(doorways(def, h, { wallOf: (wl) => surface(wallSurface(wl.material ?? "drywall"), wl.material ? undefined : def.colors.walls), casing: surface("wood", def.colors.trim), leaf: surface("wood", "#6e5034"), lever: surface("metal", "#b9bcc0"), glass }));
-  // the Stage Builder's stage (#6053), as it was placed
-  if (def.stage) scene.add(stageModel(def.stage));
+  // the Stage Builder's stages (#6053, #6622), as they were placed
+  for (const st of stagesOf(def)) scene.add(stageModel(st));
   // a seat on a riser stands on its deck, and so does what's played there
   for (const s of def.spots) { const t = thing(s); t.position.y = floorAt(def, s.at[0], s.at[1]); scene.add(t); }
   for (const p of def.props ?? []) { const o = prop(p, surface); scene.add(o); if (o.userData.tick) moving.push(o); }
@@ -274,9 +274,12 @@ const boothGear = new BoothGear();
 const booth = new Booth();
 /** Someone's YouTube deck, played in a hidden player here on the room's clock (src/dj/room-tube.ts): the PA can't carry it. */
 const roomTubes = new RoomTubes();
-const tubeSpeakers = paSpeakers(def);
-/** Tuned in to the stage (hear.ts): the set heard as from the floor's middle, wherever you stand. */
-const tune = mountTune(tubeSpeakers);
+/** Each stage's PA, the main one first (pa-room.ts stagePas): one in a room with one stage or none. The sesh's set
+ *  plays on the main one; out on grounds with several, the walk-through plays each its own test set (#6622). */
+const stagesPa = stagePas(def);
+const tubeSpeakers = paSpeakers(stagesPa[0]!);
+/** Tuned in to a stage (hear.ts): its set heard as from its floor's middle, wherever you stand, and the others silent. */
+const tune = mountTune(stagesPa.map(paSpeakers));
 addEventListener("pointerdown", () => roomTubes.pressed(), true);
 addEventListener("keydown", () => roomTubes.pressed(), true);
 /** Each instrument's keys or drums, by spot id, to show what's played on them. */
@@ -644,12 +647,17 @@ async function startAudio() {
     guitars.ceiling(peerDb());
     guitars.sendsTo(out.node, CALL_SENDS, AUXES);
     for (const peer of plugged.keys()) guitars.ask(peer);
-    paRoom = new PaRoom(out.ctx, def, out.speakers);
+    const { ctx, speakers } = out;
+    paRoom = new PaRoom(ctx, stagesPa[0]!, speakers);
+    farStages = stagesPa.slice(1).map((d) => new PaRoom(ctx, d, speakers));
     ampsOver();
     // out of doors, the night itself under the music: wind, crickets, the generator as you near it (night-air.ts)
     if (def.outdoor) nightAir = new NightAir(out.ctx, bus?.crowd ?? out.speakers, def.outdoor.generator?.at, def.outdoor.seed, def.outdoor.fire?.at, dancers?.count ?? 0);
     // the client walk-through (?walk=1, #6020): the planned PA plays a test set, here alone, to walk the site by
-    if (walking && !walkSet) walkSet = playWalkSet(out.ctx, paRoom.input);
+    if (walking && !walkSet) {
+      const sets = [paRoom, ...farStages].map((r, i) => playWalkSet(ctx, r.input, i));
+      walkSet = { stop: () => sets.forEach((x) => x.stop()) };
+    }
     pa = new PaLine(out.ctx, paRoom.input, (to, line, sig) => net?.rtc(to, line, sig), () => askIce().then((r) => r.iceServers));
     pa.ceiling(peerDb());
     for (const [peer, n] of paOn) pa.heardSay(peer, true, n);
@@ -758,6 +766,8 @@ async function guitar(want?: Input, aux?: () => Promise<MediaStream>): Promise<v
 let pa: PaLine | null = null;
 /** The room's speakers every set plays out of, heard from where you stand (src/studio/pa-room.ts). */
 let paRoom: PaRoom | null = null;
+/** The other stages' PAs, each its own set (#6622). */
+let farStages: PaRoom[] = [];
 let nightAir: NightAir | null = null;
 /** A client walk-through (/jam.html?walk=1, from the Event Planner's Client walk-through): the site before the show. */
 const walking = new URLSearchParams(location.search).get("walk") === "1";
@@ -785,8 +795,11 @@ let mySource: MediaStreamAudioSourceNode | null = null;
 /** Each guitar through its track's amp, at your mutes, where its player stands; you, where you are. */
 function hearGuitars() {
   // a set on the PA follows your mutes and the leader's, as a guitar does
-  const stage = tune.ears(jam.me);
-  paRoom?.listen(stage.x, stage.z, stage.yaw);
+  [paRoom, ...farStages].forEach((r, i) => {
+    const ears = tune.ears(jam.me, i);
+    r?.mute(!ears);
+    if (ears) r?.listen(ears.x, ears.z, ears.yaw);
+  });
   nightAir?.listen(jam.me.x, jam.me.z, mutes.room, musicOn());
   if (pa) for (const peer of paOn.keys()) pa.level(peer, paLevel(peer));
   if (!guitars) return;
@@ -2193,7 +2206,7 @@ function frame(now: number) {
   hearGuitars();
   hearWall();
   // a YouTube deck as loud as the PA is where you stand, at your mutes and the leader's
-  const tubeAt = roomLevel(tubeSpeakers, tune.ears(jam.me));
+  const tubeEars = tune.ears(jam.me), tubeAt = tubeEars ? roomLevel(tubeSpeakers, tubeEars) : 0;
   roomTubes.follow(booth.sides, roomNow(), (peer) => tubeLevel(peer, tubeAt));
   camera.position.set(...c.at);
   camera.rotation.set(c.pitch, c.yaw, 0);
@@ -2229,10 +2242,12 @@ const harness = {
     lights: project.lights ?? HOUSE_LIGHTS,
     gear: atWall.state(jam), lanterns: lit.state(jam), venue: venue.state, levels: harness.levels(),
     /** The PA as planned (the same boxes as the builder's qrooms.pa().sources), the walk-through, and each stack as heard here. */
-    pa: { stacks: rigStacks(def), sources: paBoxes(def), walk: walking, testSet: !!walkSet, heard: paRoom?.state() ?? null } }),
+    pa: { stacks: rigStacks(def), sources: paBoxes(def), walk: walking, testSet: !!walkSet, heard: paRoom?.state() ?? null,
+      /** Each stage's PA, the main one first (#6622): whether it's silent now (tuned in to another) and its stacks as heard here. */
+      stages: [paRoom, ...farStages].map((r) => ({ muted: r?.muted() ?? false, heard: r?.state() ?? null })), tuned: tune.on() } }),
   /** What you hear (levels.ts): MUSIC and CROWD as set and as their buses play, each person's level, and each of their lines as heard now. */
   levels: () => {
-    const at = roomLevel(tubeSpeakers, tune.ears(jam.me)), peers = [...jam.others.keys()];
+    const ears = tune.ears(jam.me), at = ears ? roomLevel(tubeSpeakers, ears) : 0, peers = [...jam.others.keys()];
     const each = (f: (p: number) => number) => Object.fromEntries(peers.map((p) => [p, Math.round(f(p) * 1000) / 1000]));
     return {
       music: levels.music, crowd: levels.crowd, buses: bus ? { music: bus.music.gain.value, crowd: bus.crowd.gain.value } : null,
@@ -2308,8 +2323,8 @@ const harness = {
   muteRoom: (on?: boolean) => { muteAll(on); return harness.state().muted; },
   /** The social panel (social.ts): open or close it (left out: as it is), then the chat as this page has it. */
   social: (open?: boolean) => { if (open !== undefined) social?.open(open); return social?.state() ?? null; },
-  /** Tune in to the stage or back out (hear.ts; left out: as it is); then whether you're tuned in. */
-  tune: (on?: boolean) => { if (on !== undefined) tune.set(on); return tune.on(); },
+  /** Tune in to a stage by number from 0 (true: the main one), or back out (false; left out: as it is); then the stage tuned in to, or null. */
+  tune: (on?: boolean | number) => { if (on !== undefined) tune.set(on); return tune.on(); },
   muteForAll: (peer: number, on = true) => muteForAll(peer, on),
   /** Raise your hand to play (H). */
   raise: () => { raise(); return harness.state().grants; },
