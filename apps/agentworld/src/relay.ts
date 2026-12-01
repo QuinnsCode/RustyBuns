@@ -9,6 +9,7 @@ import { check, field } from "@rustybuns/util/guard";
 import { json, parseJson } from "@rustybuns/util/http";
 import { KEYED, keyedLinks } from "./agentKey.ts";
 import { NOTE_KEY, NOTE_TOLD } from "./answers.ts";
+import type { Steps } from "./connect.ts";
 import { connectInfo, kitSheet, type Links, linksFor, prompt, skill } from "./doors.ts";
 import type { Done, Home } from "./home.ts";
 import { allTools, artistOf, type Built, type Bye, Checked, FromPage, type Hello, listTools, REMEMBER_MS, roomToolNames, slimTools, type ToPage, toolNames, Upload } from "./tools.ts";
@@ -122,6 +123,9 @@ export class Relay {
     if (rest === "/tools" && req.method === "GET") return json({ page: links.page, tools: listTools() });
     if (rest === "/kit.txt" && req.method === "GET") return plain(kitSheet().trimEnd());
     if (rest === "/skill.md" && req.method === "GET") return plain(skill(links.api).trimEnd());
+    // The connect check (connect.ts): Claude Code's line says it ran, and the page asks what the room has heard.
+    if (rest === "/added" && req.method === "POST") { await this.home?.lineRan(); return plain("ok"); }
+    if (rest === "/check" && req.method === "GET") return json((await this.home?.steps()) ?? ({ line: null, heard: null, held: false } satisfies Steps));
     // The world.js file itself, or a few words of status, as the body: the answer is "ok" or a line for each error.
     if ((rest === "/build" || rest === "/status") && req.method === "POST") {
       const body = await req.text();
