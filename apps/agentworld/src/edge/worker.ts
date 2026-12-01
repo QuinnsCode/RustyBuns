@@ -8,7 +8,7 @@
 import { type RoomCtx, type RoomSocket, Sockets } from "@rustybuns/util/room";
 import { json } from "@rustybuns/util/http";
 import { AGENT_MCP, KEY_ROOM, keyedRoom, toRoom } from "../agentKey.ts";
-import { roomSpend, type Spend, spendAt } from "../budget.ts";
+import { freeAt, roomSpend, type Spend, spendAt } from "../budget.ts";
 import { type Bucket, filesHttp, type Models } from "../files.ts";
 import type { Kv } from "../galaxy.ts";
 import { Home } from "../home.ts";
@@ -128,7 +128,7 @@ export class Room {
     this.repos = env.ARTIFACTS ?? null;
     const galaxy = (req: Request) => env.GALAXY.get(env.GALAXY.idFromName("galaxy")).fetch(req);
     this.spend = roomSpend(ctx.storage, spendAt(galaxy));
-    this.models = env.MODELS ? { bucket: env.MODELS, repos: this.repos, spend: roomSpend(ctx.storage, spendAt(galaxy, "/spend-models"), "r:models") } : null;
+    this.models = env.MODELS ? { bucket: env.MODELS, repos: this.repos, spend: roomSpend(ctx.storage, spendAt(galaxy, "/spend-models"), "r:models"), free: freeAt(galaxy) } : null;
     // One alarm at a time: a change while one is set goes out with it.
     const later = async () => { if ((await ctx.storage.getAlarm()) === null) await ctx.storage.setAlarm(Date.now() + KEEP_AFTER_MS); };
     this.saved = new Saved(ctx.storage, this.repos && { repos: this.repos, spend: this.spend, later });
