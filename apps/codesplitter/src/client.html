@@ -4874,7 +4874,7 @@ const views = {
             <datalist id="deploy-dirs"></datalist></div>
           <label><input type="checkbox" name="on_commit"${s.on_commit ? " checked" : ""}> Ship when I commit to main ${note("Only your own commits; crew and agents never start a deploy, and their code waits for you to approve it.")}</label>
           ${envChoice(s.production)}
-          <div><button class="btn">Save</button> <button class="btn primary" type="button" id="deploy-run"></button></div>
+          <div><button class="btn">Save</button> <button class="btn primary" type="button" id="deploy-run"></button> <a class="btn" id="deploy-infra" href="/map.html?repo=${encodeURIComponent(`${owner}/${repo}`)}" title="Each deployed app: its resources, health, Redeploy and Roll back">${icon("server")}Infra</a></div>
         </form>`;
       fill();
       $("#deploy-form").addEventListener("submit", async (e) => {
@@ -7692,6 +7692,7 @@ async function commands() {
     if (c.view !== "m") add("This repo", "smartphone", "Phone view: agents and branches", `GET /api/repos/${c.owner}/${c.repo}/agents`, () => (location.hash = `#/m/${c.owner}/${c.repo}`));
     if (u) add("This repo", "gauge", "Show this repo's limits", `GET /api/repos/${c.owner}/${c.repo}/limits`, () => { const b = $("#limits"); if (b) { b.click(); } });
     if (c.clone) add("This repo", "terminal", "Copy the git clone command", `GET /api/repos/${c.owner}/${c.repo}`, () => copy(c.clone, "Clone command copied"));
+    if (c.isOwner) add("This repo", "server", "Open the infra page: deployed apps, health, roll back", `GET /api/repos/${c.owner}/${c.repo}/deploy/infra`, () => (location.href = `/map.html?repo=${encodeURIComponent(`${c.owner}/${c.repo}`)}`));
     add("This repo", "gamepad-2", "Play this repo's backrooms", `WS /api/game/r/${c.owner}/${c.repo}/ws`, () => (location.href = `/play.html#r/${c.owner}/${c.repo}`));
   }
   if (c.view === "l" && c.level?.status === "ready") {

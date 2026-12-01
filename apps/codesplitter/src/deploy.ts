@@ -34,6 +34,9 @@
 //                                  by cookie only; a diff cut short needs {approve_unseen: true} too;
 //                                  {allow_delete: true} / {force: true}: the CLI's --allow-delete / --force, for this deploy only
 //                                  {plan: id}: deploy only the commit that stage plan ran on (409 once main moved past it)
+//                                  {commit: sha}: Redeploy or Roll back, a commit an earlier deploy here shipped
+//   GET  /api/repos/:o/:r/deploy/infra    the infra page (map.html?repo=o/r): each deployed stage, its resources,
+//                                  bindings, live and previous deploy, and health now
 //   GET  /api/repos/:o/:r/deploy/review   what a deploy waits on, with the diff since the last approval
 //   GET  /api/repos/:o/:r/deploy/plan     the last plan against the stage (desktop only)
 //   POST /api/repos/:o/:r/deploy/plan     plan main against the stage, with its kept Alchemy state: its rows
@@ -56,6 +59,7 @@ import { check } from "@rustybuns/util/guard";
 import { repoRow } from "./repos.ts";
 import { charge } from "./limits.ts";
 import { rollbacks } from "./watchdog.ts";
+import { appCards, healthOf, type DeployRow } from "./deploy-map.ts";
 
 export interface Settings { stage: string; dir: string; on_commit: boolean; production: boolean }
 const DEFAULTS: Settings = { stage: "prod", dir: "", on_commit: false, production: false };
@@ -115,7 +119,9 @@ export async function finish(env: Env, run: Run) {
 const hostedStub = (env: Env, owner: string, repo: string) => env.DEPLOY_RUNNER!.get(env.DEPLOY_RUNNER!.idFromName(`${owner}/${repo}`));
 
 /** The CLI's `--allow-delete` and `--force`, for one deploy only: never saved with the settings, never passed on a commit-triggered ship. */
-export interface DeployFlags { allowDelete?: boolean; force?: boolean }
+export interface DeployFlags { allowDelete?: boolean; force?: boolean;
+  /** Redeploy or roll back (#6803): ship this commit, one an earlier deploy here shipped, instead of main's tip. It passed the review when it first went, so it doesn't wait on main's. */
+  commit?: string }
 /** A start, or why not: `tag` names a refusal (#3940), and one without a tag (a runner's answer that didn't read) goes out untagged with `status`. */
 type Started = { run?: Run; queued?: boolean; error?: string; tag?: ErrorTag; status?: number; review?: Review; warning?: string };
 
@@ -149,7 +155,7 @@ async function start(env: Env, owner: string, repo: string, by: string, trigger:
     if (why) return { error: why, tag: "NoHostedDeploys" };
     if (!Object.values(await keysInfo(env, owner, repo)).some((k) => k.set)) return { error: "set a deploy key first", tag: "NoDeployKey" };
     // The runner checks again before it unseals the keys; this answers the panel with what's waiting.
-    const held = await gate(env, owner, repo, approved, unseen);
+    const held = flags.commit ? { tip: flags.commit } : await gate(env, owner, repo, approved, unseen);
     if ("error" in held) return held;
     const res = await hostedStub(env, owner, repo).fetch(new Request("http://deploy/start", { method: "POST", body: JSON.stringify({ owner, repo, by, trigger, ...flags }) }));
     const said = check(StartReply, await res.json().catch(() => null));
@@ -169,7 +175,7 @@ async function start(env: Env, owner: string, repo: string, by: string, trigger:
   }
   const remote = await remoteFor(env, owner, repo);
   if (!remote) return { error: "this repo's files aren't committed yet: commit them first", tag: "NoGit" };
-  const held = await gate(env, owner, repo, approved, unseen);
+  const held = flags.commit ? { tip: flags.commit } : await gate(env, owner, repo, approved, unseen);
   if ("error" in held) return held;
   // Armed by a plan against the stage: only the commit that plan ran on ships.
   if (plan) {
@@ -233,7 +239,7 @@ const refusal = (r: Started & { error: string }) => r.tag ? fail(r.tag, r.error,
 export async function deployRoutes(req: Request, env: Env, p: string[], user: string | null): Promise<Response | null> {
   if (!(p[1] === "repos" && p[2] && p[3] && p[4] === "deploy")) return null;
   if (p[5] === "key" && !p[7]) return deployKeyRoutes(req, env, p, user);
-  if (p[5] && !((p[5] === "review" || p[5] === "plan" || p[5] === "destroy") && !p[6])) return null;
+  if (p[5] && !((p[5] === "review" || p[5] === "plan" || p[5] === "destroy" || p[5] === "infra") && !p[6])) return null;
   const [owner, repo] = [p[2], p[3]];
   // It ships with this machine's logins and shows the repo's output: the owner's alone.
   if (!user || user !== owner || user.startsWith("agent-")) return fail("OwnerOnly", "only the repo's owner can deploy it");
@@ -248,6 +254,7 @@ export async function deployRoutes(req: Request, env: Env, p: string[], user: st
   }
 
   if (p[5] === "plan" || p[5] === "destroy") return stageRoutes(req, env, owner, repo, user, p[5]);
+  if (p[5] === "infra") return req.method === "GET" ? json(await infraPage(env, owner, repo)) : null;
 
   if (req.method === "GET") {
     const desktop = !!runnerFor(env), why = desktop ? null : hostedWhy(env, user);
@@ -271,10 +278,13 @@ export async function deployRoutes(req: Request, env: Env, p: string[], user: st
     return json(await settings(env, owner, repo));
   }
   if (req.method === "POST") {
-    const { approve: sha, approve_unseen, allow_delete, force, plan } = await readBody<"approve" | "approve_unseen" | "allow_delete" | "force" | "plan">(req);
+    const { approve: sha, approve_unseen, allow_delete, force, plan, commit } = await readBody<"approve" | "approve_unseen" | "allow_delete" | "force" | "plan" | "commit">(req);
     // An approval is a person reading the diff: a token (a prompt-injected agent may hold one) can't give it.
     if (sha !== undefined && byToken(req)) return fail("PersonOnly", "API tokens can't approve a deploy: approve it in the Deploy panel, signed in on the site");
-    const r = await start(env, owner, repo, user, "button", typeof sha === "string" ? sha : undefined, { ...(allow_delete === true && { allowDelete: true }), ...(force === true && { force: true }) }, approve_unseen === true, typeof plan === "string" ? plan : undefined);
+    // Redeploy and Roll back name a commit: only one an earlier deploy here shipped.
+    if (commit !== undefined && !(typeof commit === "string" && /^[0-9a-f]{40}$/.test(commit) && await shippedHere(env, owner, repo, commit)))
+      return fail("BadInput", "commit: one an earlier deploy of this repo shipped");
+    const r = await start(env, owner, repo, user, "button", typeof sha === "string" ? sha : undefined, { ...(allow_delete === true && { allowDelete: true }), ...(force === true && { force: true }), ...(typeof commit === "string" && { commit }) }, approve_unseen === true, typeof plan === "string" ? plan : undefined);
     return r.error ? refusal({ ...r, error: r.error }) : json({ run: r.run, ...(r.warning && { warning: r.warning }) }, 202);
   }
   return null;
@@ -311,4 +321,38 @@ async function stageRoutes(req: Request, env: Env, owner: string, repo: string, 
     .catch((e: Error) => { run.note = `failed: ${e.message}`; run.done = true; })
     .then(() => kind === "destroy" ? finish(env, run) : undefined);
   return json({ run }, 202);
+}
+
+/** Whether an earlier deploy of this repo (not a preview) shipped `commit`: what Redeploy and Roll back may name. */
+export async function shippedHere(env: Env, owner: string, repo: string, commit: string) {
+  return !!(await env.DB.prepare("SELECT 1 FROM deploys WHERE owner = ? AND repo = ? AND trigger IN ('button', 'commit') AND status = 'done' AND commit_hash = ? LIMIT 1").bind(owner, repo, commit).first());
+}
+
+/** One timed GET of a deployed URL: its ms, or null when it failed, answered 5xx or took over 4 s. */
+async function sample(get: (u: string) => Promise<{ status: number }>, url: string): Promise<number | null> {
+  const t = Date.now();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((r) => { timer = setTimeout(() => r(null), 4000); });
+  const res = await Promise.race([get(url).catch(() => null), late]).finally(() => clearTimeout(timer));
+  return res && res.status < 500 ? Date.now() - t : null;
+}
+
+/**
+ * GET /api/repos/:o/:r/deploy/infra (#6803): each deployed stage as a card (its resources and service
+ * bindings from the graph its deploy kept, the live deploy and the one before), and its health from three
+ * GETs of its URL now. The page's Redeploy and Roll back POST /deploy {commit}: the same runner as Deploy.
+ */
+async function infraPage(env: Env, owner: string, repo: string) {
+  const s = await settings(env, owner, repo), runner = runnerFor(env);
+  const { results } = await env.DB.prepare("SELECT id, stage, by, trigger, status, commit_hash, url, at, infra FROM deploys WHERE owner = ? AND repo = ? AND trigger != 'preview' ORDER BY at DESC LIMIT 50")
+    .bind(owner, repo).all<DeployRow>();
+  const get = runner ? runner.fetch : (u: string) => fetch(u, { redirect: "manual" });
+  const apps = await Promise.all(appCards(results, s.stage).map(async (c) => {
+    if (!c.url || !/^https:\/\//.test(c.url)) return c;
+    const samples: (number | null)[] = [];
+    for (let i = 0; i < 3; i++) samples.push(await sample(get, c.url));
+    return { ...c, health: healthOf(samples, c.url) };
+  }));
+  const can_run = !!runner || (!!env.DEPLOY_RUNNER && !hostedWhy(env, owner) && Object.values(await keysInfo(env, owner, repo)).some((k) => k.set));
+  return { stage: s.stage, can_run, apps };
 }

@@ -123,6 +123,7 @@ The highest-value things, in order:
    codesplitter triage    # something broke? your coding agent asks what, digs in, drafts the issue
    ```
 6. **Deploy it.** Every repo says how easily [Rusty Buns](../../README.md) could ship it, then ships it: to Cloudflare, to a Railway or Hetzner box, from your desktop or from the site with a write-only, sealed deploy key.
+   The **Infra** page (the Deploy panel's Infra button, or ⌘K "Open the infra page") shows each deployed app: its Workers, D1, R2, KV and Durable Objects, its bindings to other apps, who shipped which commit when, and its health now (up, degraded or down, p50 and p95). **Redeploy** ships the live commit again, **Roll back** ships the one before, both through the same runner as Deploy; **Open** goes to its URL.
 
 ## Git here, git there, git everywhere
 

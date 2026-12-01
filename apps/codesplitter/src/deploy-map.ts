@@ -6,6 +6,7 @@
 // ("aws:eu-west-1", "hetzner:fsn1") or "lat,lon". Nodes with none are listed, not drawn.
 
 import type { LaneStep } from "./mervin-replay.ts";
+import { arr, check, obj, opt, str, type Of } from "@rustybuns/util/guard";
 
 export interface MapNode {
   id: string; kind: string; label: string; name?: string; note?: string;
@@ -153,3 +154,72 @@ export function deploySteps(graphs: MapGraph[]): LaneStep[] {
     ? [{ lane: "deploy" as const, name: `${g.app}/${n.label}${n.health.status === "up" ? "" : ` ${n.health.status}`}`, state: n.health.status === "up" ? "ok" as const : "fail" as const }]
     : []));
 }
+
+// ---- the infra page (#6803): each deployed stage as an app card, from the deploy log -------------
+
+/** The stack graph a deploy logged (`rustybuns infra --json`): read back from D1 through this, never cast. */
+const InfraNode = obj({ id: str(200), kind: str(60), label: str(200), name: opt(str(200)), note: opt(str(500)), app: opt(str(200)) });
+export const InfraGraph = obj({ app: str(200), stage: opt(str(200, { min: 0 })), nodes: arr(InfraNode, 500, { drop: true }), edges: opt(arr(obj({ from: str(200), to: str(200), label: opt(str(200)) }), 1000, { drop: true })) });
+export type InfraGraph = Of<typeof InfraGraph>;
+
+/** One logged deploy, as the infra page reads it (deploys table). */
+export interface DeployRow { id: string; stage: string; by: string; trigger: string; status: string; commit_hash: string | null; url: string | null; at: number; infra: string | null }
+/** A deploy on a card: who shipped what, when. */
+export interface Shipped { id: string; by: string; at: number; commit: string | null; trigger: string; status: string }
+export type Health = NonNullable<MapNode["health"]>;
+/** A deployed app at one stage: its resources, its bindings to other apps, what is live and what was before. */
+export interface AppCard {
+  stage: string; app: string; url: string | null;
+  /** The deploy now serving: the newest one that finished. */
+  live: Shipped;
+  /** The deploy before it, of another commit: what Roll back ships. */
+  previous: Shipped | null;
+  /** The newest attempt, when it isn't the live one (failed, or running now). */
+  latest: Shipped | null;
+  nodes: MapNode[];
+  /** Service bindings: this app's binding name and the app it reaches. */
+  bindings: { binding: string; app: string }[];
+  health?: Health;
+  /** The stage Deploy ships to now: only its card can Redeploy or Roll back. */
+  current: boolean;
+}
+
+const shipped = (r: DeployRow): Shipped => ({ id: r.id, by: r.by, at: r.at, commit: r.commit_hash, trigger: r.trigger, status: r.status });
+const graphOf = (s: string | null): InfraGraph | null => { if (!s) return null; try { return check(InfraGraph, JSON.parse(s)); } catch { return null; } };
+
+/**
+ * The cards, from a repo's deploy log (previews left out), newest first. A stage whose newest finished
+ * run is a teardown is gone, so it has no card. `stage` is the one the deploy settings ship to.
+ */
+export function appCards(rows: DeployRow[], stage: string): AppCard[] {
+  const sorted = [...rows].filter((r) => r.trigger !== "preview").sort((a, b) => b.at - a.at), cards: AppCard[] = [];
+  for (const s of [...new Set(sorted.map((r) => r.stage))]) {
+    const mine = sorted.filter((r) => r.stage === s), done = mine.filter((r) => r.status === "done");
+    const live = done[0];
+    if (!live || live.trigger === "destroy") continue;
+    const before = done.slice(1).find((r) => r.trigger !== "destroy" && r.commit_hash && r.commit_hash !== live.commit_hash);
+    // A teardown between the two means the earlier one isn't what was live before.
+    const torn = before && done.slice(1, done.indexOf(before)).some((r) => r.trigger === "destroy");
+    const latest = mine[0] && mine[0].id !== live.id && mine[0].trigger !== "destroy" ? mine[0] : null;
+    const g = graphOf(live.infra);
+    cards.push({
+      stage: s, app: g?.app ?? s, url: live.url, live: shipped(live), previous: before && !torn ? shipped(before) : null, latest: latest ? shipped(latest) : null,
+      nodes: (g?.nodes ?? []).map(({ id, kind, label, name, note }) => ({ id, kind, label, ...(name && { name }), ...(note && { note }) })),
+      bindings: (g?.nodes ?? []).flatMap((n) => n.kind === "service" && n.app ? [{ binding: n.label, app: n.app }] : []),
+      current: s === stage,
+    });
+  }
+  return cards;
+}
+
+/** A health check's samples (ms, or null for one that failed or answered 5xx) as up, degraded or down, with p50/p95. */
+export function healthOf(samples: (number | null)[], url?: string): Health {
+  const ok = samples.filter((x): x is number => x !== null).sort((a, b) => a - b), errors = samples.length - ok.length;
+  const pct = (p: number) => ok[Math.min(ok.length - 1, Math.floor(p * ok.length))]!;
+  const status = !ok.length ? "down" : errors || pct(0.95) > 2000 ? "degraded" : "up";
+  return { status, errors, ...(ok.length && { p50: pct(0.5), p95: pct(0.95) }), ...(url && { url }) };
+}
+
+/** The cards as map graphs: the app's health rides on its Worker (or its first node). */
+export const cardGraphs = (cards: AppCard[]): MapGraph[] => cards.map((c) => ({ app: c.app, stage: c.stage,
+  nodes: c.nodes.map((n, i) => c.health && (n.kind === "worker" || (i === 0 && !c.nodes.some((m) => m.kind === "worker"))) ? { ...n, health: c.health } : n) }));

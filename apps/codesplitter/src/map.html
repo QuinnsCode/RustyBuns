@@ -6,6 +6,7 @@
 <title>codeSplitter deploy map</title>
 <link href="/fonts/geist.css" rel="stylesheet">
 <script src="/vendor/lucide.min.js"></script>
+<script src="/commands.js"></script>
 <style>
   /* White ocean, light gray land, the night side a darker shadow; dark theme inverts it. Rusty orange marks where assets live. */
   :root { --bg: #fff; --ocean: #fff; --land: #e4e4e4; --night: rgba(0,0,0,.09); --fg: #0a0a0a; --muted: #6b6b6b; --border: #cfcfcf; --paper: #fcfbf8; --accent: #e8590c;
@@ -28,12 +29,27 @@
   #card { min-height: 84px; padding: 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--paper); font-size: 13px; }
   #card b { font-weight: 600; } .muted { color: var(--muted); }
   #card a { color: var(--accent); }
+  /* The infra page (?repo=owner/name): one card per deployed stage, with its actions. */
+  .sub { margin: -8px 0 14px; color: var(--muted); font-size: 13px; } .sub a { color: var(--fg); }
+  #apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; margin-top: 12px; }
+  .app { border: 1px solid var(--border); border-radius: 6px; background: var(--paper); padding: 12px; display: grid; gap: 8px; font-size: 13px; }
+  .app h2 { margin: 0; font: 600 16px/1.2 var(--sans); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .chip { font: 11px var(--mono); border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; color: var(--muted); }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
+  .rows { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; } .rows dt { color: var(--muted); } .rows dd { margin: 0; overflow-wrap: anywhere; }
+  code { font: 12px var(--mono); }
+  .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .act { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; font: 13px var(--sans); color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 5px; cursor: pointer; text-decoration: none; }
+  .act svg { width: 15px; height: 15px; } .act.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .act[disabled] { opacity: .45; cursor: not-allowed; }
+  #msg:empty { display: none; } #msg { margin-top: 10px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; }
   textarea { width: 100%; height: 90px; margin-top: 12px; font: 12px var(--mono); background: var(--paper); color: var(--fg); border: 1px solid var(--border); border-radius: 5px; padding: 8px; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>Deploy <em>map</em></h1>
+  <p class="sub" id="sub" hidden></p>
   <div class="bar" role="toolbar" aria-label="Colour by">
     <button class="btn" data-mode="locale" title="Colour by locale"><i data-lucide="map-pin"></i></button>
     <button class="btn" data-mode="app" title="Colour by app"><i data-lucide="layers"></i></button>
@@ -44,10 +60,12 @@
   <div id="stage"><canvas id="c" aria-label="World map of deployed resources. Drag sideways to turn it."></canvas></div>
   <div class="legend" id="legend"></div>
   <div id="card" class="muted">Drag the map sideways; it wraps. Click a dot for its health.</div>
+  <div id="msg" role="status"></div>
+  <div id="apps"></div>
   <textarea id="src" spellcheck="false" aria-label="rustybuns infra --json output, with a location on each node"></textarea>
 </div>
 <script type="module">
-import { landCells, layout, project, wrapX, isNight, readGraphs, MODES, STATUS_COLOUR, LAT_TOP, LAT_BOTTOM, STEP } from "/deploy-map.js";
+import { landCells, layout, project, wrapX, isNight, readGraphs, cardGraphs, MODES, STATUS_COLOUR, LAT_TOP, LAT_BOTTOM, STEP } from "/deploy-map.js";
 const $ = (id) => document.getElementById(id), canvas = $("c"), ctx = canvas.getContext("2d");
 const SAMPLE = [
   { app: "codesplitter", stage: "prod", nodes: [
@@ -111,7 +129,106 @@ $("theme").addEventListener("click", () => { const t = document.documentElement.
 $("src").value = JSON.stringify(SAMPLE, null, 1);
 $("src").addEventListener("input", () => { try { graphs = readGraphs(JSON.parse($("src").value)); draw(); } catch {} });
 addEventListener("resize", draw);
-lucide.createIcons(); sync(); draw();
+
+// The infra page (#6803), on ?repo=owner/name: the repo's deployed stages from GET .../deploy/infra, drawn on the
+// map and as cards with Redeploy, Roll back and Open. Both actions are POST .../deploy {commit}, the Deploy button's
+// own runner. The sample and its textarea are for a page with no repo.
+const repo = new URLSearchParams(location.search).get("repo");
+let page = null, busy = false;
+const api = (path, init) => fetch(`/api/repos/${repo.split("/").map(encodeURIComponent).join("/")}/deploy${path}`, { credentials: "same-origin", ...init });
+const say = (text) => { $("msg").textContent = text; };
+const ago = (t) => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 90 ? "just now" : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 129600 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} d ago`; };
+const short = (c) => c ? c.slice(0, 7) : "?";
+const how = { button: "pressed deploy", commit: "committed" };
+function shipped(d) { return `<code>${esc(short(d.commit))}</code> by @${esc(d.by)}, ${esc(how[d.trigger] ?? d.trigger)}, ${esc(ago(d.at))}`; }
+function healthLine(h) {
+  if (!h) return `<span class="muted">no URL to check</span>`;
+  return `<span class="dot" style="background:${STATUS_COLOUR[h.status]}"></span>${esc(h.status)} · ${h.errors} of 3 checks failed${h.p50 != null ? ` · p50 ${h.p50} ms · p95 ${h.p95} ms` : ""}`;
+}
+function cardHtml(c, i) {
+  const can = page.can_run && c.current && !busy, why = !page.can_run ? "Deploys need the desktop app or a deploy key" : !c.current ? `Deploy ships to ${page.stage}: switch the stage in the Deploy panel to act on ${c.stage}` : "";
+  const nodes = c.nodes.filter((n) => n.kind !== "service");
+  return `<article class="app" data-stage="${esc(c.stage)}">
+    <h2>${esc(c.app)} <span class="chip">${esc(c.stage)}</span>${c.current ? `<span class="chip">Deploy ships here</span>` : ""}</h2>
+    <dl class="rows">
+      <dt>Health</dt><dd>${healthLine(c.health)}</dd>
+      <dt>Live</dt><dd>${shipped(c.live)}</dd>
+      <dt>Before</dt><dd>${c.previous ? shipped(c.previous) : `<span class="muted">nothing to roll back to</span>`}</dd>
+      ${c.latest ? `<dt>Latest</dt><dd>${esc(c.latest.status === "running" ? "shipping now" : "the last try didn't ship")}: <code>${esc(short(c.latest.commit))}</code>, ${esc(ago(c.latest.at))}</dd>` : ""}
+      <dt>Resources</dt><dd>${nodes.length ? nodes.map((n) => `${esc(n.kind)} <code>${esc(n.label)}</code>`).join(", ") : `<span class="muted">none kept for this deploy</span>`}</dd>
+      ${c.bindings.length ? `<dt>Bindings</dt><dd>${c.bindings.map((b) => `<code>${esc(b.binding)}</code> → ${esc(b.app)}`).join(", ")}</dd>` : ""}
+    </dl>
+    <div class="acts">
+      <button class="act primary" data-act="redeploy" data-i="${i}"${can ? "" : " disabled"} title="${esc(why || `Ship ${short(c.live.commit)} again`)}"><i data-lucide="refresh-cw"></i>Redeploy</button>
+      <button class="act" data-act="rollback" data-i="${i}"${can && c.previous ? "" : " disabled"} title="${esc(why || (c.previous ? `Ship ${short(c.previous.commit)} again` : "No earlier deploy of another commit"))}"><i data-lucide="undo-2"></i>Roll back</button>
+      ${/^https:/.test(c.url ?? "") ? `<a class="act" href="${esc(c.url)}" target="_blank" rel="noopener"><i data-lucide="external-link"></i>Open</a>` : ""}
+    </div>
+  </article>`;
+}
+function render() {
+  graphs = readGraphs(cardGraphs(page.apps));
+  $("apps").innerHTML = page.apps.length ? page.apps.map(cardHtml).join("") : `<p class="muted">Nothing deployed yet. Ship from the repo's Deploy panel and it shows here.</p>`;
+  for (const b of document.querySelectorAll("[data-act]")) b.addEventListener("click", () => act(b.dataset.act, page.apps[+b.dataset.i]));
+  lucide.createIcons(); draw(); commands();
+}
+async function load() {
+  const res = await api("/infra").catch(() => null);
+  if (!res?.ok) { say(res?.status === 403 ? "Only the repo's owner sees its infra page." : "The infra page couldn't load. Try again in a moment."); return; }
+  page = await res.json(); if (!busy) say(""); render();
+}
+/** Redeploy or Roll back one card, then wait for the run and show what's live. */
+async function act(kind, c) {
+  const commit = kind === "rollback" ? c?.previous?.commit : c?.live.commit;
+  if (!c || !commit || busy) return false;
+  busy = true; render(); say(`${kind === "rollback" ? "Rolling back" : "Redeploying"} ${c.stage} to ${short(commit)}…`);
+  try {
+    const res = await api("", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ commit }) });
+    if (!res.ok) { const b = await res.json().catch(() => ({})); say(typeof b.error === "string" ? b.error : "That didn't start. Try again in a moment."); return false; }
+    for (let i = 0; i < 600; i++) {
+      await new Promise((r) => setTimeout(r, 1000));
+      const d = await (await api("")).json().catch(() => null);
+      if (d && (!d.run || d.run.done)) break;
+    }
+    await load();
+    const now = page.apps.find((a) => a.stage === c.stage);
+    say(now?.live.commit === commit ? `${short(commit)} is live on ${c.stage}.` : `That run didn't ship: the Deploy panel's log says why.`);
+    return now?.live.commit === commit;
+  } finally { busy = false; if (page) render(); }
+}
+// ⌘K: the page's actions, one per card, as the house palette (/commands.js).
+let dropCommands = null;
+function commands() {
+  if (!window.rbCommands) return;
+  dropCommands?.();
+  const cmds = [{ name: "back_to_repo", title: "Back to the repo", group: "Infra", icon: "arrow-left", description: "", execute: () => { location.href = `/#/r/${repo}`; } },
+    { name: "infra_reload", title: "Check health again", group: "Infra", icon: "activity", description: "", execute: () => load() }];
+  page.apps.forEach((c, i) => {
+    if (c.current && page.can_run) cmds.push({ name: `redeploy_${i}`, title: `Redeploy ${c.app} (${c.stage})`, group: "Infra", icon: "refresh-cw", description: "", execute: () => act("redeploy", c) });
+    if (c.current && page.can_run && c.previous) cmds.push({ name: `rollback_${i}`, title: `Roll back ${c.app} (${c.stage}) to ${short(c.previous.commit)}`, group: "Infra", icon: "undo-2", description: "", execute: () => act("rollback", c) });
+    if (/^https:/.test(c.url ?? "")) cmds.push({ name: `open_${i}`, title: `Open ${c.app} (${c.stage})`, group: "Infra", icon: "external-link", description: "", execute: () => open(c.url, "_blank", "noopener") });
+  });
+  dropCommands = rbCommands.addCommands(cmds);
+}
+// The probe handle (bun run probe codesplitter "/map.html?repo=o/r"): the page as data, and its two actions.
+window.infraMap = {
+  state: () => ({ repo, stage: page?.stage ?? null, can_run: page?.can_run ?? false, busy, message: $("msg").textContent,
+    apps: (page?.apps ?? []).map((c) => ({ app: c.app, stage: c.stage, current: c.current, url: c.url, live: c.live.commit, previous: c.previous?.commit ?? null, health: c.health?.status ?? null, p50: c.health?.p50 ?? null, p95: c.health?.p95 ?? null, nodes: c.nodes.map((n) => `${n.kind}:${n.label}`), bindings: c.bindings })) }),
+  reload: () => load(),
+  redeploy: (stage) => act("redeploy", page?.apps.find((a) => a.stage === stage)),
+  rollback: (stage) => act("rollback", page?.apps.find((a) => a.stage === stage)),
+};
+if (window.rbCommands) rbCommands.mountPalette({ placeholder: "Type a command", icon: (n) => `<i data-lucide="${n}"></i>`, rendered: (el) => lucide.createIcons({ root: el }) });
+if (repo) {
+  document.title = `${repo}: infra`;
+  $("sub").hidden = false; $("sub").innerHTML = `<a href="/#/r/${esc(repo)}">${esc(repo)}</a>: each deployed app, its resources and health. Redeploy and Roll back go through the Deploy panel's runner.`;
+  document.querySelector("h1").innerHTML = "Infra <em>map</em>";
+  $("src").hidden = true;
+  // The cards are what this page is for; the map under them places whatever names a location.
+  document.querySelector(".bar").before($("msg"), $("apps"));
+  $("apps").style.margin = "0 0 14px";
+  graphs = [];
+  lucide.createIcons(); sync(); draw(); void load();
+} else { lucide.createIcons(); sync(); draw(); }
 </script>
 </body>
 </html>

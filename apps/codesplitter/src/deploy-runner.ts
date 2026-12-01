@@ -52,7 +52,7 @@
 // alarm, when the container is free, puts it back in a fresh container and destroys again,
 // backing off between tries. The sealed state goes only once a destroy succeeds (#1299).
 
-import { begin, finish, remoteFor, stateSuffix, type DeployFlags } from "./deploy.ts";
+import { begin, finish, remoteFor, shippedHere, stateSuffix, type DeployFlags } from "./deploy.ts";
 import { isCleared, review, waitingNote } from "./deploy-review.ts";
 import { deployKeys, keyEnv, keysInfo, keysLabel, resealState, sealState, unsealState, type Provider, type ResealReply } from "./deploy-keys.ts";
 import { bool, check, num, obj, oneOf, opt, rec, str, type Of } from "@rustybuns/util/guard";
@@ -80,7 +80,7 @@ const dirField = opt(str(1000, { min: 0 })), filesField = rec(str(2_000_000, { m
 const RepoBody = obj({ owner: str(), repo: str() });
 const TryBody = obj({ owner: str(), repo: str(), stage: str(), dir: dirField, files: opt(filesField) });
 const PreviewBody = obj({ owner: str(), repo: str(), dir: dirField, files: filesField });
-const StartBody = obj({ owner: str(), repo: str(), by: str(1000, { min: 0 }), trigger: oneOf(["button", "commit"]), allowDelete: opt(bool()), force: opt(bool()) });
+const StartBody = obj({ owner: str(), repo: str(), by: str(1000, { min: 0 }), trigger: oneOf(["button", "commit"]), allowDelete: opt(bool()), force: opt(bool()), commit: opt(str(40, { re: /^[0-9a-f]{40}$/ })) });
 /** A line of the deploy container's POST /exec answer. */
 const ExecLine = obj({ out: opt(str(Infinity, { min: 0 })), code: opt(num(-Infinity, Infinity)) });
 
@@ -268,14 +268,14 @@ export class DeployRunner {
     if (req.method === "GET") return json({ run: job?.preview || job?.trial ? (await this.ctx.storage.get<Run>("last")) ?? null : job?.run ?? null } satisfies Of<typeof RunReply>);
     const body = need(await req.json().catch(() => null), StartBody);
     if (body instanceof Response) return body;
-    const { owner, repo, by, trigger, allowDelete, force } = body;
+    const { owner, repo, by, trigger, allowDelete, force, commit } = body;
     if (job && !job.run.done) {
       if (trigger === "button") return json({ error: job.trial ? "a try-out is running: deploy when it's done" : job.preview ? "the dependency doctor's preview is running: deploy when it's done" : "a deploy is already running", status: 409 } satisfies Of<typeof StartReply>);
       job.again = by;
       await this.save();
       return json({ queued: true } satisfies Of<typeof StartReply>);
     }
-    return json({ run: await this.begin(owner, repo, by, trigger, { ...(allowDelete && { allowDelete }), ...(force && { force }) }) } satisfies Of<typeof StartReply>);
+    return json({ run: await this.begin(owner, repo, by, trigger, { ...(allowDelete && { allowDelete }), ...(force && { force }), ...(commit && { commit }) }) } satisfies Of<typeof StartReply>);
   }
 
   async alarm() {
@@ -289,8 +289,10 @@ export class DeployRunner {
       await this.save();
       if (!c) throw new Error("this Durable Object has no container");
       // A try-out unseals nothing, so it needs neither the owner's approval nor a key.
-      const checked = job.trial ? null : await review(this.env, owner, repo);
+      // A redeploy or roll back ships a commit an earlier deploy shipped: it passed this review then (deploy.ts checks it was).
+      const checked = job.trial || job.flags?.commit ? null : await review(this.env, owner, repo);
       if (checked && !isCleared(checked)) throw new Error(waitingNote(checked));
+      if (job.flags?.commit && !(await shippedHere(this.env, owner, repo, job.flags.commit))) throw new Error("that commit was never deployed here");
       const keys: Awaited<ReturnType<typeof deployKeys>> = job.trial ? {} : await deployKeys(this.env, owner, repo);
       if (!job.trial && !Object.keys(keys).length) throw new Error("every deploy key was removed");
       const remote = await remoteFor(this.env, owner, repo);
@@ -339,7 +341,7 @@ export class DeployRunner {
       };
       if (job.trial) await tryOut(runner, remote, run, { dir: job.dir, files: job.trial.files, stage: job.trial.stage });
       else if (job.preview) await preview(runner, remote, run, { dir: job.dir, files: job.preview.files, expect: job.preview.tip });
-      else await preview(runner, remote, run, { keep: true, allowAdopt: job.production, ...job.flags, dir: job.dir, expect: checked!.tip! });
+      else await preview(runner, remote, run, { keep: true, allowAdopt: job.production, ...job.flags, dir: job.dir, expect: job.flags?.commit ?? checked!.tip! });
       if (run.note?.includes("wasn't logged in")) run.note = "the deploy wasn't logged in: store a deploy key for each provider its targets use (Cloudflare, Railway, Hetzner)";
       // The clone it names goes with the container; a preview's state is kept for a later destroy.
       if (run.kept) {
