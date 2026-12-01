@@ -131,6 +131,36 @@ test("an agent's world gets a picture, its link previews it, and Export GIF hand
   await tab.close();
 });
 
+test("a view link catches the picture up after a build with the page closed, and can be turned off", async () => {
+  const room = "viewcatchup01";
+  const share = (method: "POST" | "DELETE") => fetch(`${url}/api/r/${room}/share`, { method, headers: { origin: url } });
+  const viewPut = (view: string) => fetch(`${url}/api/view/${view}/picture`, { method: "PUT", headers: { "content-type": "image/jpeg", origin: url }, body: new Uint8Array([0xff, 0xd8, 0xff, 0xe0]) });
+  // No page open: the agent's build is saved, and nothing has taken its picture.
+  await write(room, world("#602080"));
+  const view = check(Shared, await (await share("POST")).json())!.view;
+  expect((await picture(room)).status).toBe(404);
+
+  // Someone opens the view link: its page sends the picture, and the room's preview has it.
+  const tab = await openTab(chrome.cdp, { w: 1100, h: 760 });
+  await load(chrome.cdp, tab, `${url}/v/${view}`, 0);
+  await until("the viewer's picture", async () => (await picture(room)).status === 200);
+  const kept = await jpegOf(room);
+  expect((await card(`/v/${view}`))["og:image"]).toBe(`${url}/api/view/${view}/picture`);
+  await tab.close();
+  // One picture per such build: after that a view link can't replace it.
+  expect(await (await viewPut(view)).json()).toEqual({ ok: true, kept: false });
+  expect(await jpegOf(room)).toEqual(kept);
+
+  // Turned off, the old link finds nothing; the next Share is a new link.
+  expect((await share("DELETE")).status).toBe(200);
+  expect((await fetch(`${url}/api/view/${view}/world`)).status).toBe(404);
+  expect((await card(`/v/${view}`))["og:image"]).toBe(`${url}/og.jpg`);
+  const next = check(Shared, await (await share("POST")).json())!.view;
+  expect(next).not.toBe(view);
+  expect((await fetch(`${url}/api/view/${next}/world`)).status).toBe(200);
+  expect((await fetch(`${url}/api/r/${room}/share`, { method: "DELETE" })).status).toBe(403);
+});
+
 describe("a picture PUT", () => {
   const jpeg = (bytes: number) => { const b = new Uint8Array(bytes); b.set([0xff, 0xd8, 0xff, 0xe0]); return b; };
   const put = (room: string, body: Uint8Array<ArrayBuffer>, origin = url) => fetch(`${url}/api/r/${room}/picture`, { method: "PUT", headers: { "content-type": "image/jpeg", origin }, body });

@@ -1,5 +1,6 @@
 // The page's side of the frame's camera (camera.ts). A little after each load of the world that reported no errors, it
-// asks for a picture and keeps it on the room (share.ts), where link previews find it. And Export GIF: it asks for a
+// asks for a picture and keeps it on the room (share.ts), where link previews find it. A view link's page does the same
+// at `/api/view/<view>/picture`, which the room takes only after a build made with its page closed. And Export GIF: it asks for a
 // few seconds of frames, encodes them (gif.ts) and hands the person the file. One `exportGif` for the dock's button
 // and Cmd+K alike; `watchGif` is how the button says how far along it is.
 import { unb64url } from "@rustybuns/util/bytes";
@@ -27,8 +28,8 @@ const fromWorld = (e: MessageEvent) => {
 };
 const ask = (message: object) => worldFrame()?.contentWindow?.postMessage({ agentworld: true, ...message }, "*");
 
-/** Keep this room's picture up to date, for as long as the page is open. */
-export function startPictures(room: string) {
+/** Keep the world's picture up to date at `to` (`/api/r/<room>/picture` or a view's), for as long as the page is open. */
+export function startPictures(to: string) {
   let failed = false, due: ReturnType<typeof setTimeout> | undefined;
   addEventListener("message", (e) => {
     if (!fromWorld(e)) return;
@@ -38,7 +39,7 @@ export function startPictures(room: string) {
     if (shot?.kind !== "picture" || !shot.data) return;
     const jpeg = unb64url(shot.data.slice(shot.data.indexOf(",") + 1));
     // A picture that doesn't get there is only a stale preview: the next write sends another.
-    void fetch(`/api/r/${room}/picture`, { method: "PUT", headers: { "content-type": "image/jpeg" }, body: jpeg }).catch(() => {});
+    void fetch(to, { method: "PUT", headers: { "content-type": "image/jpeg" }, body: jpeg }).catch(() => {});
   });
   // A frame's load doesn't bubble, so it is caught on the way down.
   document.addEventListener("load", (e) => {
@@ -58,6 +59,14 @@ export async function shareView(room: string): Promise<string> {
     const link = `${location.origin}/v/${shared.view}`;
     says = await navigator.clipboard.writeText(link).then(() => "View link copied: people can look, not change it", () => `View link: ${link}`);
   }
+  tell(false, says);
+  return says;
+}
+
+/** Turn this world's view link off: whoever has it finds no world, and Share makes a new one. */
+export async function unshareView(room: string): Promise<string> {
+  const res = await fetch(`/api/r/${room}/share`, { method: "DELETE" }).catch(() => null);
+  const says = res?.ok ? "View link turned off: Share makes a new one" : "Couldn't turn the view link off: try again";
   tell(false, says);
   return says;
 }
