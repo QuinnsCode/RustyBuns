@@ -11,8 +11,8 @@ setDefaultTimeout(60_000);
 const card: Card = {
   id: "c1", name: "Hammer",
   arms: [
-    { role: "escort", pts: [{ f: 1100, s: -300 }, { f: 600, s: -100 }] },
-    { role: "bomber", pts: [{ f: 200, s: 900 }, { f: -800, s: 400 }] },
+    { role: "escort", layer: "level", pts: [{ f: 1100, s: -300 }, { f: 600, s: -100 }] },
+    { role: "bomber", layer: "level", pts: [{ f: 200, s: 900 }, { f: -800, s: 400 }] },
   ],
 };
 const run = (w: World, s: number) => { const end = w.t + s - 1e-6; while (w.t < end && !w.outcome) step(w, brains); };

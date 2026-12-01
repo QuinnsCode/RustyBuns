@@ -66,7 +66,7 @@ const PATH_W = 2.6;             // metres either side of a trail worn to dirt
 const SUGAR_W = 4.4;           // metres either side of the Pine Barrens' sand road
 const SUGAR = 0xe8dfc8;
 /** The rivers' water, and the Pine Barrens' cedar water: tea-brown from the cedar swamps' tannins, dark and still. */
-const WATER = 0x2a7ac8, WATER_GLOW = 0x08203c, CEDAR_WATER = 0x6a3c18, CEDAR_GLOW = 0x1a0c04, ESTUARY = 0x3e4634;
+const WATER = 0x2a7ac8, WATER_GLOW = 0x08203c, CEDAR_WATER = 0x2c160a, CEDAR_GLOW = 0x0a0402, ESTUARY = 0x3e4634;
 const PRECIP = 1600, CLOUDS = 40; // raindrops or flakes round the camera; clouds overhead
 const RISE = 2.8; // seconds a piece takes to rise when its road opens
 const EASE_CAM = 0.9; // seconds the camera takes to climb to the shot of a rising piece, and to come back
@@ -261,8 +261,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       // Fresnel toward the sky's colour, and more opaque where it takes the sky, so it reads as water, not a muddy ditch.
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uTea;")
         .replace("#include <dithering_fragment>", `#include <dithering_fragment>
-        float fr = (0.1 + 0.9 * pow(clamp(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 2.5)) * uTea;
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.74, 0.78, 0.82), fr * 0.6);
+        float fr = (0.05 + 0.95 * pow(clamp(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 2.5)) * uTea;
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.74, 0.78, 0.82), fr * 0.3);
         gl_FragColor.a = mix(gl_FragColor.a, 1.0, fr);`);
     };
     mat.side = THREE.DoubleSide;
@@ -1038,7 +1038,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     if (Math.abs(tea - teaDrawn) < 0.01) return;
     teaDrawn = tea;
     wc.lerpColors(waterC, teaC, tea); gc.lerpColors(glowC, teaGlowC, tea);
-    for (const m of waters) { m.color.copy(wc); m.emissive.copy(gc); m.opacity = 0.7 + 0.2 * tea; }
+    for (const m of waters) { m.color.copy(wc); m.emissive.copy(gc); m.opacity = 0.7 + 0.2 * tea; m.roughness = 0.3 + 0.45 * tea; m.envMapIntensity = 1 - 0.7 * tea; }
     teaU.value = tea;
     seaMat.color.copy(sc.lerpColors(seaC, estC, tea));
   }

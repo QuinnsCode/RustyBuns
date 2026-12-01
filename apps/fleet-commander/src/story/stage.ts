@@ -11,7 +11,7 @@ import { arr, num, obj, oneOf, opt, rec, str } from "@rustybuns/util/guard";
 import ASSETS from "./assets.json";
 import { dressOf, personOf, wardrobe, type Slots, type Wardrobe } from "./wardrobe.ts";
 
-const SHAPES = ["bridge", "flagbridge", "hangar", "box", "figure", "table", "hands", "ring", "ghostlines", "torpedo", "bar", "glow", "ship", "swarm", "fleet"] as const;
+const SHAPES = ["bridge", "flagbridge", "hangar", "box", "figure", "table", "hands", "ring", "ghostlines", "torpedo", "bar", "glow", "ship", "swarm", "fleet", "star"] as const;
 const Asset = obj({
   glb: str(200),
   placeholder: obj({ shape: oneOf(SHAPES), size: arr(num(0.01, 1000), 3, { min: 3 }), color: opt(str(7, { re: /^#[0-9a-f]{6}$/i })) }),
@@ -185,6 +185,12 @@ function build(spec: AssetSpec, dress?: Dress): THREE.Group {
       break;
     }
     case "ship": hull(g, w, h, d, color); break;
+    case "star": {
+      // A body too bright to look at, in two halos of its own heat.
+      mesh(g, new THREE.SphereGeometry(w * 0.5, 32, 24), lit(color));
+      for (const [k, o] of [[0.62, 0.3], [0.85, 0.12]] as const) mesh(g, new THREE.SphereGeometry(w * k, 24, 16), lit("#ffd9a0", o));
+      break;
+    }
     case "swarm": {
       const body2 = mat(color, { emissive: new THREE.Color(color).multiplyScalar(0.35) });
       for (let i = 0; i < 28; i++) {
@@ -370,7 +376,9 @@ export class Stage {
         break;
       }
       case "glow": root.visible = !fired("engine.die"); break;
-      case "swarm": root.visible = id === "wing.compact" ? after("carrier.launch", "swarm.launch") : true; break;
+      // The Sovereign shows once it is out of hyperspace, and is gone once the Compact has had its shot.
+      case "ship": if (id === "ship.sovereign") root.visible = after("sovereign.arrive") && !fired("sovereign.lost"); break;
+      case "swarm": root.visible = id === "wing.compact" ? after("carrier.launch", "swarm.launch", "strike.go") : true; break;
       case "fleet": {
         const s = c.since("jump.go", t);
         root.scale.set(1, 1, 1 + s * s * 16);
