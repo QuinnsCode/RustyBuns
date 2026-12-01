@@ -35,5 +35,7 @@
   "ship.ours": {"glb":"assets/ship.ours.glb","placeholder":{"shape":"ship","size":[22,11,70],"color":"#c9d6e2"},"origin":"center"},
   "wing.ours": {"glb":"assets/wing.ours.glb","placeholder":{"shape":"swarm","size":[14,5,24],"color":"#bfe4ff"},"origin":"center"},
   "wing.compact": {"glb":"assets/wing.compact.glb","placeholder":{"shape":"swarm","size":[14,5,24],"color":"#ffad66"},"origin":"center"},
-  "fleet.compact": {"glb":"assets/fleet.compact.glb","placeholder":{"shape":"fleet","size":[90,30,90],"color":"#9a6844"},"origin":"center"}
+  "fleet.compact": {"glb":"assets/fleet.compact.glb","placeholder":{"shape":"fleet","size":[90,30,90],"color":"#9a6844"},"origin":"center"},
+  "ship.sovereign": {"glb":"assets/ship.sovereign.glb","placeholder":{"shape":"ship","size":[40,18,130],"color":"#dfe7ef"},"origin":"center"},
+  "prop.star": {"glb":"assets/prop.star.glb","placeholder":{"shape":"star","size":[150,150,150],"color":"#ffb347"},"origin":"center"}
 }
