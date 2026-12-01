@@ -27,6 +27,10 @@ Read at `main` on 2026-10-17. Paths are in each repo.
   `serverRuntimeStartup.ts`, `storageCleanup.ts`): a long-lived local server. Shared state, locks, background workers.
 - **[Executor](https://github.com/UsefulSoftwareCo/executor)** (`packages/core/sdk/src/errors.ts`): a typed error
   catalog that survives a process boundary.
+- **[Maple](https://github.com/MapleTechLabs/maple)** (`packages/backend/src/platform/*.ts`, `packages/domain/src/http/`,
+  `lib/oxlint-config/plugins/`), read 2026-12-01: an observability platform on Cloudflare Workers, all Effect v4 (as
+  we are, 4.1.x). Services, request scopes, API contracts, and lint rules that hold the conventions. Their sibling
+  [Hazel](https://github.com/MapleTechLabs/hazel) uses the same shapes with `RpcGroup` in place of `HttpApiGroup`.
 
 Read these repos; do not file issues, PRs or comments on them.
 
@@ -120,6 +124,107 @@ override get message() { return `Tool not found: ${this.address}`; }
 
 Do this for every error that can reach a log.
 
+## What Maple does that we do not (2026-12-01)
+
+Counted across their repo and ours: `Effect.fn` 571 files there, 0 here; `Context.Service` 317 vs 1; `withSpan` 218
+vs 0; `TestClock` 202 vs 0. Patterns 1 to 10 cover what we copied. These are the ones we slept on.
+
+### 11. Name every effectful function: `Effect.fn` (Maple)
+
+```ts
+const lookupTxt = Effect.fn("DnsTxtResolver.lookupTxt")(function* (name: string) {
+  yield* Effect.annotateCurrentSpan({ "dns.question.name": name });
+  // ...
+});
+```
+
+One wrapper gives the function a span, a name in every stack trace, and a typed signature. Plain `Effect.gen` inside
+a closure gives none of these. Use `Effect.fnUntraced` for an inner helper that a span would only add noise to. Use for:
+every method of a service, every step of a scoped flow (`runScoped`, `spawnScoped`, the builder client).
+
+### 12. A service is `make` plus a layer, and its methods need nothing (Maple)
+
+```ts
+export class DnsTxtResolver extends Context.Service<DnsTxtResolver, DnsTxtResolverApi>()(
+  "@maple/backend/platform/DnsTxtResolver", { make },
+) {
+  static readonly layer = Layer.effect(this, this.make).pipe(Layer.provide(FetchHttpClient.layer));
+}
+```
+
+`make` takes its dependencies once (`yield* HttpClient.HttpClient`). The methods it returns have `R = never`, so a
+caller never learns which client or cache sits behind them. Per-request values (the tenant, a transaction) are
+arguments, never captured in `make`. A test swaps one method with `Layer.mock(Service)({ lookupTxt: ... })` and leaves
+the rest unimplemented.
+
+### 13. Bound the body as well as the headers (Maple)
+
+`DnsTxtResolver` puts a timeout on `execute` and a second one on `response.json`, with the comment "headers can arrive
+promptly with a stalled body". A `fetch` with an `AbortSignal.timeout` that is cleared after the headers has the same
+hole. Use for: every call to a third party that reads a body.
+
+### 14. Error tags are namespaced, and a cause that is not ours is a `Schema.Defect` (Maple)
+
+```ts
+class DnsLookupError extends Schema.TaggedError<DnsLookupError>()(
+  "@maple/backend/platform/DnsLookupError", { recordName: Schema.String, message: Schema.String },
+) {}
+```
+
+The tag says where the error comes from, so two packages' `NotFound` never match the same `catchTag`. `message` is a
+field, not a getter (pattern 10 by other means). An unknown thrown value goes in a `cause: Schema.Defect()` field, so
+it still serializes. Input that failed to decode goes in a `raw*` string field, never cast to a branded type.
+
+### 15. The API contract is one value both ends import (Maple, Hazel)
+
+```ts
+export class MorphCostApiGroup extends HttpApiGroup.make("morphCost")
+  .add(HttpApiEndpoint.put("set", "/", {
+    payload: MorphCostKeyRequest, success: CostConnectionSaved,
+    error: [CostConnectionPersistenceError, CostConnectionForbiddenError, CostConnectionValidationError],
+  }))
+  .prefix("/internal/cost/morph").middleware(SessionAuthorization) {}
+```
+
+The server implements it, and `HttpApiClient` derives a typed client from it. Payload, reply and every error are
+decoded on both ends from the same schemas. This is our "one guard per shape, shared by both ends" rule
+([GUARDS](notes/GUARDS.md)) carried to the whole endpoint, errors included. Hazel does the same over a socket with
+`RpcGroup`. Fit here: codeSplitter's CLI and client, which already use Effect and a contract test.
+
+### 16. Log a cause in one bounded line (Maple)
+
+`Cause.pretty` prints every stack and walks `Error.cause`, so a database error drags in the driver's options.
+`summarizeCause` reads only `name` and `message` from `Cause.prettyErrors(cause)`, joins them, and cuts at 500
+characters. Use for: every `Effect.annotateLogs` or log line written from a retry loop.
+
+### 17. Background work ends with its request (Maple)
+
+`forkRequestScoped` forks into the request's `Scope` when there is one (`Effect.forkIn(work, scope,
+{ startImmediately: true })`) and into the caller's fiber when there is not. `Effect.forkDetach` let a fiber outlive
+the database pool it used, and its writes failed without a word. `startImmediately` makes sure a fork made just before
+the response runs at all. Use for: any "do this after replying" in a long-lived host.
+
+### 18. Test time with `TestClock`, and a stalled service with `Effect.never` (Maple)
+
+```ts
+const pending = yield* Effect.forkChild(organizations.delete(ORG_A, admin));  // one vendor is Effect.never
+yield* TestClock.adjust("1 minute");                                           // its timeout fires now
+const deleted = yield* Fiber.join(pending);
+```
+
+A timeout, a backoff or a "give up after N minutes" is tested in milliseconds, and the test fails on the old code
+instead of passing slowly. Maple runs these through `@effect/vitest`'s `it.effect`. Under `bun test`,
+`Effect.provide(TestClock.layer())` from `effect/testing` gives the same clock (present in our installed 4.1.4).
+
+### 19. Conventions are lint rules, not prose (Maple)
+
+Maple's `lib/oxlint-config/plugins/` has `effect-strict` (`no-try-catch`, `no-effect-die`, `no-effect-or-die`, each
+message saying what to use instead) and `test-slop` (`no-source-text-assertions`, `no-constant-pin`,
+`no-weak-only-assertions`, `no-classname-assertions`). Each test-slop rule comes from an audit of tests that could not
+catch a bug. We write "test behaviour, never source text" in AGENTS.md and enforce it by review. We lint with oxlint
+already, so their rules are a short port. `no-try-catch` repo-wide is not for us (ruling 10); scoped to files that
+already import `effect`, it is.
+
 ## Rulings
 
 1. **Edges only.** Effect wraps the call out and the cleanup. The pure mapping inside stays a plain function that
@@ -138,6 +243,8 @@ Do this for every error that can reach a log.
 9. **Keep it out of Workers unless it earns its bytes.** qCRM's webhook sender is plain code on purpose: the queue
    gives it retries, backoff and a dead state. See the third-party relay below for where that would change.
 10. **Plain beats Effect when plain fits.** One `fetch` and one `Bun.spawnSync` in a script is not an Effect.
+11. **Where we do use Effect, use it fully** (patterns 11 to 14): `Effect.fn` with a name, a `Context.Service` with
+    `make` and a layer, namespaced tags, time-outs on the body. A half-Effect file pays the cost and gets no spans.
 
 ## Example: relaying one third party to another
 
