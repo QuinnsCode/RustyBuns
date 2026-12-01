@@ -21,7 +21,7 @@ beforeAll(async () => {
       : new Response(`<!doctype html><body><div id="app"></div><script type="module">import { mount } from "/stage.js"; mount(document.getElementById("app"), { mode: "story" }); window.ready = true;</script></body>`, { headers: { "content-type": "text/html" } }),
   });
   view = await openView(`http://localhost:${server.port}/`);
-});
+}, 60_000);
 afterAll(() => { if (browser) { closeView(view); server?.stop(true); } });
 
 const ev = (js: string) => view.evaluate(js);

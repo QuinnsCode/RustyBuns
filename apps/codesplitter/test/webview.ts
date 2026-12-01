@@ -1,9 +1,10 @@
 // A Bun.WebView for a page test that survives a browser dying on a loaded CI runner (#6716). There `navigate`
 // can hang forever on a WebView that is gone, and `close()` throws "WebView closed", so the hook timed out at
-// 30 s and the teardown threw. Each try gets `ms`, and a dead view is swapped for a fresh one once.
+// 30 s and the teardown threw. Each try gets `ms`, and a dead view is swapped for a fresh one once. A live page
+// on a loaded runner can take over 8 s, so a try gets 20 s and the callers' beforeAll gets 60 s for both.
 type View = InstanceType<typeof Bun.WebView>;
 
-export async function openView(url: string, ms = 8_000, tries = 2): Promise<View> {
+export async function openView(url: string, ms = 20_000, tries = 2): Promise<View> {
   for (let i = 1; ; i++) {
     const view = new Bun.WebView({ width: 1100, height: 800 });
     let timer: Timer | undefined;

@@ -42,7 +42,7 @@ beforeAll(async () => {
     },
   });
   view = await openView(`http://localhost:${server.port}/#/demos`);
-});
+}, 60_000);
 afterAll(() => { if (browser) { closeView(view); server?.stop(true); rmSync(scratch, { recursive: true, force: true }); } });
 
 const ev = (js: string) => view.evaluate(js);
