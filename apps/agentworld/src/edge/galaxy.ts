@@ -6,6 +6,7 @@
 // asked by Rooms at /spend: the Worker sends only /api paths here from outside.
 import { Seats } from "@rustybuns/util/seats";
 import type { RoomCtx, RoomSocket } from "@rustybuns/util/room";
+import { KEY_ROOM } from "../agentKey.ts";
 import { Budget, MODELS_MAX } from "../budget.ts";
 import { prefixed } from "../saved.ts";
 import { Galaxy as Plots, type FromGalaxy, type Hub, joined, type Kv, left, walked, type Walker } from "../galaxy.ts";
@@ -39,7 +40,9 @@ export class Galaxy {
     const url = new URL(req.url);
     if (url.pathname === "/spend") return this.budget.http(req);
     if (url.pathname === "/spend-models") return this.modelBudget.http(req);
-    const rest = url.pathname === "/api/me/world" ? "/me/world" : url.pathname.replace(/^\/api\/galaxy/, "");
+    // The Worker asks which room a key opens (../agentKey.ts): the body is the key.
+    if (url.pathname === KEY_ROOM) return new Response(await this.plots.keyRoom(await req.text()));
+    const rest = url.pathname.startsWith("/api/me/") ? url.pathname.slice("/api".length) : url.pathname.replace(/^\/api\/galaxy/, "");
     if (rest === "/socket") {
       const p = await this.plots.seat(req);
       if (p instanceof Response) return p;
