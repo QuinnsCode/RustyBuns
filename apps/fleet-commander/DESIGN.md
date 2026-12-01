@@ -14,8 +14,8 @@ enemy, call plays for your wings of fighters, and pick when your guns go on thei
 The battle is chaotic and real-time (an RTS), but every order is a play from a short playbook, so the chaos is yours to
 call.
 
-Our own setting, no borrowed names: **the Directorate** (wedge destroyers, pale grey, white-blue fire) against **the Free
-Worlds Compact** (welded industrial hulls, rust and ochre, orange fire). Every word a player reads is in `src/names.ts`.
+Our own setting, no borrowed names: **the Duskwing Fleet** (wedge destroyers, pale grey, white-blue fire) against **the Lumidian
+Liberation** (welded industrial hulls, rust and ochre, orange fire). Every word a player reads is in `src/names.ts`.
 
 ## Pillars
 
@@ -46,27 +46,27 @@ These are the bones. Every taste option below changes how they look or are named
 | Torpedoes | Real objects with a drive plume; point defence and escorts shoot them down. Mostly soaked by forward shields, deadly from astern or on split shields. | `Torp`, `TORP` |
 | Play | A set of wing orders with timing: groups wait at waypoints and go together; a feint holds its real strike. | `src/sim/plays.ts` |
 | Doctrine | How a captain AI runs a ship: press, steady, shield. The same three as stances, one level up. | `Doctrine`, `captain` |
-| Captain / admiral | AIs that call plays from the same playbook. The Compact admiral has a temper (zealot, pragmatist, cagey) that decides what it does when you rake its world. | `src/sim/ai.ts` |
-| Takedown and jump | A Compact carrier, cruiser or bulwark has a drive and engines under its shields, worn in that order once the shields are down; a torpedo from astern slips onto the drive with the shields up. The flagship (or the level's quarry) spools a jump bar and leaves when it fills, unless the drive is dead. Engines gone, it is dead in the water; a carrier warns, then launches everything, its first flight ramming (`TAKEDOWN`). | `systems`, `stepCore`, `cornered` |
+| Captain / admiral | AIs that call plays from the same playbook. The Liberation admiral has a temper (zealot, pragmatist, cagey) that decides what it does when you rake its world. | `src/sim/ai.ts` |
+| Takedown and jump | A Lumidian carrier, cruiser or bulwark has a drive and engines under its shields, worn in that order once the shields are down; a torpedo from astern slips onto the drive with the shields up. The flagship (or the level's quarry) spools a jump bar and leaves when it fills, unless the drive is dead. Engines gone, it is dead in the water; a carrier warns, then launches everything, its first flight ramming (`TAKEDOWN`). | `systems`, `stepCore`, `cornered` |
 | Gravity well and lane | Every battle is fought over a planet with a base; reinforcements come through a hyperspace lane. An interdictor on the lane pulls them out short, on top of itself: a third of each hull torn away, shields down, guns and hangars dazed for 18 s (`WARDEN`). | `arrive`, `orbitPoint` |
-| Rake vs guard | Raking bombards the base from low orbit (your guns stop shooting ships). A bastion's shield lets only a quarter through. Compact hulls on the line take 70% of the fire meant for the land. | `rake` |
+| Rake vs guard | Raking bombards the base from low orbit (your guns stop shooting ships). A bastion's shield lets only a quarter through. Lumidian hulls on the line take 70% of the fire meant for the land. | `rake` |
 | Focus | The commander's meter: fills with time and kills. Spent on Foresight (see their next move, weak arcs hit harder), Fleet Trance (your pilots better, theirs worse) or Command Voice (orders land at once). | `usePower`, `FOCUS` |
 | The radio | Orders to wings are data on the radio (`Pending`: a play or a route, ids and points) and land `COMMS_LAG` (2 s) later; ships on your own bridge obey at once. The same data is what a lockstep game will send. | `send`, `courier` |
 | Drawn route | A play you draw: points to fly through, then an order where the stroke ends. Routes with one group wait for each other at their ends, so two strokes make your own pincer. | `runRoute`, `Wing.route` |
 | Chase to the Core | A chain of systems; each is one battle in phases with a patch and a reinforce clock; caught, crippled or escaped carries over; between systems your refit races their rally. | `src/chase/` |
 | Gravity well | Round a star, a planet or a rift: a hull or craft inside falls along it, its path bent inward. Going round it is fastest low down near the rim (up to 2.4x), falling in is a little faster, climbing out slower, and a hull flown into a body grinds along its rim and bleeds speed (`WELL`). So a route drawn round the rim (the slingshot) beats both the straight line through the planet and the wide berth round it. Only in the Theater. | `Well`, `wellAt` |
 | Sensors and the fog | Every hull and wing sees so far (`SENSOR`), and a held strongpoint listens. Rifts hide what is in them from all but scouts and the sensor ship; the star's heat shear from all but the sensor ship. Point blank, anything shows; firing gives a ship away for 4 s, except in a rift, which swallows the flash. An ambusher sees into the veil it hides in, a mine in a veil shows only to an eye that sees into it, and guns the target can't see hit harder and mostly past its shields (`DARK`): go into a rift blind and you are shot from the dark. What you lost sight of stays as a last-known ring. | `sensors`, `Veil`, `Field.sees`, `Field.known` |
-| Ping | The sensor ship lights up everything within 4.2k for 8 s, veils and mines too; the Compact hears it from anywhere for 15 s. Every 35 s. | `ping` |
-| Mines | The Compact sows them round what it holds; a hull that touches one takes 520 (much of it past the shields). Point defence clears the ones its side can see. | `Mine`, `mines` |
+| Ping | The sensor ship lights up everything within 4.2k for 8 s, veils and mines too; the Liberation hears it from anywhere for 15 s. Every 35 s. | `ping` |
+| Mines | The Liberation sows them round what it holds; a hull that touches one takes 520 (much of it past the shields). Point defence clears the ones its side can see. | `Mine`, `mines` |
 | Strongpoint and supply | Hulls inside, none of theirs: the hold swings your way in 20 s. Held, it pays 0.25 supply a second. Supply buys a wing from the flagship's hangar, or thermal sensors (+1 to every sensor). Hold all four for 60 s and the system falls. | `Strongpoint`, `requisition` |
 
 ## The Theater (the owner's turn, 2026-11-23)
 
 The owner's direction: "rethink this like a top-down RTS, but with the fighters in gravity well areas". You know the
-Compact is in the system, not where, and you hunt it like a hunted submarine: sensors, scouts and patience. Built:
+Liberation is in the system, not where, and you hunt it like a hunted submarine: sensors, scouts and patience. Built:
 
 - **A big board in the fog.** The Pyre system (16k by 10k): a star, three planets, two rifts, four strongpoints, the
-  Compact's home world Hollow at the east edge and its reinforcement lane. Dark until your sensors have been there,
+  Liberation's home world Hollow at the east edge and its reinforcement lane. Dark until your sensors have been there,
   dimmed where they were once, clear where they are now. A minimap in the corner; the camera is a free top-down table
   (screen edges, arrows, the minimap, the middle button), not one riding the flagship.
 - **Point and click.** Drag a box to pick ships and wings; right-click to move or attack; right-drag a route (ships fly
@@ -76,13 +76,13 @@ Compact is in the system, not where, and you hunt it like a hunted submarine: se
 - **Scouts and a sensor ship.** Scouts are fast and unarmed, see into rifts, and run from fighters. The sensor ship
   sees into everything and pings. The star's heat shear (the temperature gradient) is a permanent fog unless you have
   the sensor ship there or buy thermal sensors.
-- **A defensive Compact.** Fewer guns, deep shields and a thick point-defence screen (the Tidewall bulwark), mines round
+- **A defensive Liberation.** Fewer guns, deep shields and a thick point-defence screen (the Tidewall bulwark), mines round
   what it holds (the Sower minelayer keeps sowing), ambushers that wait in the dark at a post and chase only what they
   see within 3.2k of it.
 - **Hold to win.** Strongpoints pay supply; supply buys wings and sensors. Win by holding every strongpoint for a
-  minute, burning Hollow's base, or breaking every Compact hull.
+  minute, burning Hollow's base, or breaking every Lumidian hull.
 
-Next on this line: the Compact hunting you too (its own scouts, decoys that read as hulls), mining your routes, a
+Next on this line: the Liberation hunting you too (its own scouts, decoys that read as hulls), mining your routes, a
 dreadnought in the Theater (the Armada's captains on a big board), a co-op seat per destroyer, and the campaign map
 itself as a Theater (real time, not turns).
 
@@ -149,18 +149,18 @@ interdictor fighting in the gun line.
 
 ## The battle, minute to minute
 
-1. **Drop in.** The fleet comes out of hyperspace over a world. The Compact has a bastion in orbit, a cruiser, a carrier
+1. **Drop in.** The fleet comes out of hyperspace over a world. The Liberation has a bastion in orbit, a cruiser, a carrier
    and corvettes, and a lane off to the south that will bring more in 80 s.
-2. **Read.** The comms crackle; the Compact launches. Spend focus on Foresight early to see what its admiral will do.
+2. **Read.** The comms crackle; the Liberation launches. Spend focus on Foresight early to see what its admiral will do.
 3. **Call plays.** Each order spends 2 s on the radio, so call it early. Mark the carrier, press W: two arms swing round its flanks, wait for each other, then run in
    together and split its shields (or draw the two arms yourself with right-drags). Meanwhile send the interdictor to the lane (Shift+G), broadside the cruiser (B).
-4. **Juggle.** Bombers run dry and come home to rearm. A Compact bomber wing goes for your flagship: grab your escorts
+4. **Juggle.** Bombers run dry and come home to rearm. A Lumidian bomber wing goes for your flagship: grab your escorts
    and screen (R). The reinforcements arrive: on top of your interdictor, shields down, if you got it there in time.
 5. **Choose the land.** Once the bastion breaks, rake the world (V). A zealot admiral throws its hulls into your fire
    to save its people; a pragmatist forgets the land and turns every gun on your flagship. Raking means your guns are
    not on their ships. Choose the moment.
-6. **Win or lose.** The base burns, or every Compact hull breaks, or your flagship goes, or the clock (8 min) runs out and
-   the Compact evacuates.
+6. **Win or lose.** The base burns, or every Lumidian hull breaks, or your flagship goes, or the clock (8 min) runs out and
+   the Liberation evacuates.
 
 ## Progression
 
@@ -168,7 +168,7 @@ interdictor fighting in the gun line.
 | --- | --- | --- | --- |
 | Quick battle | One destroyer, an interdictor, six wings | The whole battle loop | **Built** |
 | Campaign: Chase to the Core | The same fleet down a chain of five systems | Phases, two clocks, the jump spool and the kite, the race between systems | **Built (first cut)** |
-| Campaign: more chases | The same, with other chains | New Compact hulls (a battlecarrier), new craft for you (drone swarms). Built: boarding, a bonus mission in the middle (a convoy raid or a rescue, `src/chase/mission.ts`) | Next |
+| Campaign: more chases | The same, with other chains | New Lumidian hulls (a battlecarrier), new craft for you (drone swarms). Built: boarding, a bonus mission in the middle (a convoy raid or a rescue, `src/chase/mission.ts`) | Next |
 | Drawn plays | Routes you draw on the table | Right-drag a route for the picked wings; Shift adds an arm that strikes with the last | **Built** |
 | The Table (playbook) | Your own plays | A drawn play kept as a card (its arms by role, from the target's bow), four in your hand, a drill to test it, and the debrief to keep what you sketched live. A card is a codeword: it lands in 0.5 s, a sketch in 2 s | **Built** |
 | Earned plays | Your own plays | Four plays to start; each level won opens the play or shape it taught, shown as a card on the debrief and locked on the Table until then | **Built** |
@@ -186,7 +186,7 @@ The same five words at every level: **target, play, stance (doctrine), formation
   plays for its wings: press means pincers and torpedo runs on its focus, steady means hammer and anvil, shield means
   screen its charge. `captain` in `src/sim/ai.ts`.
 - A **fleet** (the Armada) takes the same plays from you: a pincer of destroyers swings two ships round the flanks
-  (`runFleetPlay`). The Compact admiral runs the same code on its side.
+  (`runFleetPlay`). The Liberation admiral runs the same code on its side.
 - An **armada of armadas** (Admiral) is the next level: a campaign's systems become plays too.
 
 ## The chase (the campaign)
@@ -210,8 +210,8 @@ The strategy is time: catch them before they get where they're going.
 | --- | --- | --- |
 | Solo campaign | Chase to the Core, then more | Built: one chase |
 | Co-op campaign | Each player a destroyer under one dreadnought (the host), or each on their own front of the chase | The Armada is already this battle: each destroyer a seat. A bonus mission mid-campaign, an end battle at the end |
-| Co-op battle | Two to four players against the Compact | Quick battle with seats |
-| Versus | Directorate against Compact | The Compact gets its own playbook: hit and run, decoys, suicide rams, hiding in the planet's shadow |
+| Co-op battle | Two to four players against the Liberation | Quick battle with seats |
+| Versus | Duskwing Fleet against Lumidian Liberation | The Liberation gets its own playbook: hit and run, decoys, suicide rams, hiding in the planet's shadow |
 
 Multiplayer is lockstep: orders are tiny (a play id, a target id, a tick) and the sim is seeded, so every page runs
 the same battle. The eqosys sign-in and Qollab party are already wired by the starter (`src/eqosys.ts`). An empty seat
@@ -233,7 +233,7 @@ The owner picked these on 2026-11-23; each other option is kept here in case one
 | --- | --- | --- |
 | T1 The view | **Holo table** (the default look; L switches to cinema) | cinema · the bridge window · split |
 | T2 Pace | **Real-time, no pause** (speed up is still there: 1x, 2x, 4x) | pause allowed · slow while a card is held · command points |
-| T3 Names | **The Directorate vs the Free Worlds Compact** | Concord Navy vs Free Rim · Hegemony vs Kindred · Ascendancy vs Lantern Clans |
+| T3 Names | **The Duskwing Fleet vs the Lumidian Liberation** | Concord Navy vs Free Rim · Hegemony vs Kindred · Ascendancy vs Lantern Clans |
 | T4 Your hull | **Wedge** | dagger · spine and hammerhead · twin-tower arrowhead |
 | T5 Fire colours | **White-blue vs orange** | amber vs cyan · plain yellow tracer |
 | T6 Gifts | **Three: Foresight, Fleet Trance, Command Voice** | Foresight only · Trance only · two |
@@ -245,7 +245,7 @@ The code still keeps the sides' ids as `navy` and `rim`; only the words changed.
 ## Balance today (a climb, not settled)
 
 `autoCommander` (a by-the-book player) wins every quick battle it is given; a fleet with no orders loses every one.
-Hangars hold spare craft (`Ship.reserve`): a wing wiped out is rebuilt from them 20 s later, so the Compact's carriers keep
+Hangars hold spare craft (`Ship.reserve`): a wing wiped out is rebuilt from them 20 s later, so the Liberation's carriers keep
 launching and your own spares are a campaign resource that refits buy back. Over 12 seeds, autoCommander calling one
 play all battle: every play wins, each at a different cost. Feint is fastest (4:07) with the most hull left (67%),
 torpedo run lands the most torpedoes (68) at 4:22, hammer and anvil and pincer are slow (5:16, 5:38) but split shields

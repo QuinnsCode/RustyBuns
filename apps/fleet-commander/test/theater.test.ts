@@ -1,4 +1,4 @@
-// The theater as a commander meets it: a dark board where rifts and the star's heat hide the Compact, scouts and the
+// The theater as a commander meets it: a dark board where rifts and the star's heat hide the Liberation, scouts and the
 // sensor ship that see into them, an ambush in a rift you can't answer without them, wells that hurry a hull along, mines,
 // and strongpoints that pay for new wings. Seeded, so every run is the same system.
 import { expect, setDefaultTimeout, test } from "bun:test";
@@ -100,7 +100,7 @@ test("a mine breaks on a hull; point defence clears the mines it can see", () =>
   expect(w.field!.mines.some((m) => m.id === mine.id)).toBe(false);
 
   // A hull parked outside a mine's trigger, where it can see it: the point defence picks it off. (One of the mines
-  // across the relay's approach, out of every Compact gun's reach.)
+  // across the relay's approach, out of every Lumidian gun's reach.)
   const v = theater(4);
   parkAll(v);
   const m2 = v.field!.mines.find((m) => m.z > -1400 && m.z < -1000)!, sv = named(v, "Vigil");

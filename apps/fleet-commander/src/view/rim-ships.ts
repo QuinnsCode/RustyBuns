@@ -1,11 +1,11 @@
-// The Compact's hulls, built piece by piece from their drawing sheets (`sheets.ts`): the girder ships (cruiser,
+// The Liberation's hulls, built piece by piece from their drawing sheets (`sheets.ts`): the girder ships (cruiser,
 // corvette, minelayer), the Hive carrier, the Tidewall bulwark and the Orbital bastion. `ships.ts` puts them together.
 import * as THREE from "three";
 import { mulberry32 } from "@rustybuns/util";
 import { Piece, V, beam, loft, rod, stationPoint, type Station } from "./piece.ts";
 import type { BulwarkSheet, CorvetteSheet, GirderSheet, HiveSheet, MinelayerSheet, StationSheet } from "./sheets.ts";
 
-/** The Bastion cruiser's pieces (and any girder-built Compact hull's), in the order they go on. */
+/** The Bastion cruiser's pieces (and any girder-built Lumidian hull's), in the order they go on. */
 export function girderPieces(s: GirderSheet): Record<string, Piece> {
   const rand = mulberry32(s.seed), out: Record<string, Piece> = {};
   const sp = s.spine, hw = sp.wide / 2, hh = sp.high / 2;

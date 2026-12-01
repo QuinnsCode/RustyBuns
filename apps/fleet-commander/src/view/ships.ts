@@ -2,7 +2,7 @@
 // own group in the hull's frame (metres), so a piece can be looked at alone or pulled apart (`ships.html`), and
 // `sheetModel` puts them together at the game's scale with a cheap far level for the Theater's top-down board.
 // Each piece is baked to one mesh per material, so a whole hull is a couple of dozen draw calls.
-// The navy's wedges are built here, the Compact's yard work in `rim-ships.ts`.
+// The navy's wedges are built here, the Liberation's yard work in `rim-ships.ts`.
 import * as THREE from "three";
 import { clamp, mulberry32 } from "@rustybuns/util";
 import type { ShipKind } from "../names.ts";

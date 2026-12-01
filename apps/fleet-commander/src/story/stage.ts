@@ -70,7 +70,7 @@ function room(g: THREE.Group, w: number, h: number, d: number, color: string, gl
 type Dress = NonNullable<ReturnType<typeof dressOf>>;
 
 /** A person as their uniform: the body in its colour, a long coat if it is one, the collar tab (navy) or armband
- *  (Compact) in its mark colour, a pip for each chevron or ring, and an officer's department band at the shoulders' ends. */
+ *  (Lumidian) in its mark colour, a pip for each chevron or ring, and an officer's department band at the shoulders' ends. */
 function figure(g: THREE.Group, w: number, h: number, d: number, color: string, dress?: Dress): void {
   const u = dress?.uniform, body = mat(u?.body ?? color);
   mesh(g, new THREE.CapsuleGeometry(w * 0.36, h * 0.48, 4, 12), body, 0, h * 0.46, 0).name = "uniform";
@@ -376,7 +376,7 @@ export class Stage {
         break;
       }
       case "glow": root.visible = !fired("engine.die"); break;
-      // The Sovereign shows once it is out of hyperspace, and is gone once the Compact has had its shot.
+      // The Sovereign shows once it is out of hyperspace, and is gone once the Liberation has had its shot.
       case "ship": if (id === "ship.sovereign") root.visible = after("sovereign.arrive") && !fired("sovereign.lost"); break;
       case "swarm": root.visible = id === "wing.compact" ? after("carrier.launch", "swarm.launch", "strike.go") : true; break;
       case "fleet": {

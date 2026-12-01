@@ -1,4 +1,4 @@
-// The Compact holds shapes too, each captain by its temper: a zealot's high line out toward you, pressing on
+// The Liberation holds shapes too, each captain by its temper: a zealot's high line out toward you, pressing on
 // everything, a cagey one deep with a danger man on your bombers. A long ball over the line (bombers swung wide round
 // the flank) beats a high line and dies on a deep one. On fixed seeds.
 import { expect, setDefaultTimeout, test } from "bun:test";
@@ -8,7 +8,7 @@ import { addShip, addWing, alive, emptyWorld, nextCall, step, type World } from 
 
 setDefaultTimeout(60_000);
 
-/** Your carrier and four bomber flights; a Compact carrier 4200 out with three fighter wings, its captain a `temper`. */
+/** Your carrier and four bomber flights; a Lumidian carrier 4200 out with three fighter wings, its captain a `temper`. */
 function battle(seed: number, temper: World["rimTemper"]) {
   const w = emptyWorld(seed);
   w.rimTemper = temper; w.limit = 400;

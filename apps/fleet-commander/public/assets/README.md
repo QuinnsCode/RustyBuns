@@ -14,12 +14,13 @@ line in `assets.json`.
 Who wears what is `src/story/wardrobe.json`: one uniform per rank per side, with its exact Meshy words, and one line
 per person. Everyone of a rank looks the same.
 
-| Directorate | Compact |
+| Duskwing | Lumidian |
 | --- | --- |
 | `uni.navy.state` (the Director only) | `uni.rim.speaker` (the Speaker only) |
 | `uni.navy.flag` (admirals) | `uni.rim.captain` |
-| `uni.navy.command` | `uni.rim.mate` |
+| `uni.navy.command`; your career: `uni.navy.recruit`, `uni.navy.engineer`, `uni.navy.blackwing` | `uni.rim.mate` |
 | `uni.navy.officer` (with `dept`: tactical, comms, helm, sensors) | `uni.rim.crew` |
+| `uni.navy.drill` (drill instructors) | |
 | `uni.navy.crew` | `uni.rim.flight` (job kit) |
 | `uni.navy.flight`, `uni.navy.armor` (job kits) | `uni.rim.welder` (job kit) |
 
@@ -29,6 +30,6 @@ exist or belongs to the other side.
 **Models:** `<person>.glb` (`cast.admiral.glb`) is that person. `<uniform>.glb` (`uni.navy.flag.glb`), a mannequin,
 stands in for anyone in that uniform who has none of their own. Until then the placeholder is coloured by uniform.
 `cast.captain` is a slot: the battle fills it with `cast.zealot`, `cast.pragmatist` or `cast.cagey`, so there is no
-`cast.captain.glb`.
+`cast.captain.glb`. `cast.commander` is a slot too: you, at your career step (`cast.recruit`, `cast.engineer`, `cast.strategist`).
 
 **Prompts:** `bun run wardrobe <person> [uniform]` prints the person's Meshy prompt and the mannequin's.

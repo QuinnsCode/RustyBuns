@@ -1,6 +1,6 @@
 {
   "id": "jump-out",
-  "about": "The Compact fleet stretches and is gone. Hold on empty space.",
+  "about": "The Liberation fleet stretches and is gone. Hold on empty space.",
   "seconds": 9,
   "order": 7,
   "cast": { "where": "jump.where" },

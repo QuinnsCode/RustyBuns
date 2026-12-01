@@ -172,7 +172,7 @@ export const ARGUS: SensorSheet = {
   lights: { count: 30, size: 4 },
 };
 
-/** The Bastion cruiser's sheet: the Compact builds round a girder. A square truss keel runs stern to prow, rib frames
+/** The Bastion cruiser's sheet: the Liberation builds round a girder. A square truss keel runs stern to prow, rib frames
  *  are welded across it, an armoured ram sits on the front, and whatever plate and tankage the yard had is bolted on
  *  between the ribs. One big drive cylinder and two small ones burn orange at the back. */
 export type GirderSheet = HullSheet & {
@@ -218,7 +218,7 @@ export const BASTION: GirderSheet = {
 };
 
 
-/** The Compact corvette's sheet: the least ship you can weld: a short girder, an oversize gun slung under its ram and a
+/** The Liberation corvette's sheet: the least ship you can weld: a short girder, an oversize gun slung under its ram and a
  *  drive far too big for it. */
 export type CorvetteSheet = GirderSheet & {
   /** The gun under the keel: a barrel from `from` to `to` (x) at `y`. */
@@ -227,7 +227,7 @@ export type CorvetteSheet = GirderSheet & {
 
 export const CORVETTE: CorvetteSheet = {
   id: "corvette",
-  title: "Compact corvette",
+  title: "Lumidian corvette",
   side: "rim",
   length: 540, beam: 160, height: 150,
   gameLength: 66,

@@ -37,7 +37,7 @@ function navy(w: World, wings: Role[], at = { x: -1300, z: 0 }, hull = 1): Ship 
   return fl;
 }
 
-/** A Compact hull. `auto: false` sits where it is put and leaves its wings on their orders (a target to learn on);
+/** A Lumidian hull. `auto: false` sits where it is put and leaves its wings on their orders (a target to learn on);
  *  with `post` it is an ambusher that waits there in the fog. */
 function rim(w: World, kind: ShipKind, name: string, x: number, z: number, o: { wings?: Role[]; auto?: boolean; reserve?: number; post?: boolean } = {}): Ship {
   const s = addShip(w, "rim", kind, name, x, z, Math.PI, o.auto ?? true);
@@ -58,7 +58,7 @@ function level(seed: number, limit: number, onTime: "win" | "loss", why: string,
   return w;
 }
 
-/** A Compact flight off `from`'s deck at `at` seconds, sent at your destroyer. */
+/** A Lumidian flight off `from`'s deck at `at` seconds, sent at your destroyer. */
 function raid(w: World, from: Ship, role: Role, size: number, at: number) {
   const g = addWing(w, from, role, nextCall(w, "rim"), size, at);
   g.order = { k: "attack", target: w.flagship, targetIs: "ship" };
@@ -76,7 +76,7 @@ function weaken(fl: Ship, hull: number, shield: number) {
   fl.hull = fl.hullMax * hull;
   fl.shield = fl.shieldMax = fl.shieldMax * shield;
 }
-/** Compact carriers with nothing aboard but what a level sends off them. */
+/** Lumidian carriers with nothing aboard but what a level sends off them. */
 const carriers = (w: World, at: [name: string, x: number, z: number][]) => at.map(([name, x, z]) => rim(w, "carrier", name, x, z, { auto: false }));
 /** Waves of raids: at each time, a flight off each of the carriers numbered. */
 function raids(w: World, from: Ship[], role: Role, size: number, waves: [at: number, ...decks: number[]][]) {
@@ -303,7 +303,7 @@ export const LEVELS: Level[] = [
       f.wells.push({ kind: "planet", name: "Vael", x: 0, z: 0, core: 420, r: 1800, pull: 14 });
       const fl = navy(w, [], { x: -2600, z: 300 });
       w.goal!.escort = { ship: fl.id, ...GATE, why: "Through the gate with it closing behind us." };
-      // A picket far off the route: with no Compact hull left on the board, the battle would be won at once.
+      // A picket far off the route: with no Lumidian hull left on the board, the battle would be won at once.
       rim(w, "corvette", "Free Wind", 3600, -2800, { auto: false });
       sensors(w);
       say(w, "navy", "Helm", "The gate past Vael closes in under five minutes. We have no wings aboard, only the drive.");
@@ -352,7 +352,7 @@ export const LEVELS: Level[] = [
     id: "hold-the-lane", name: "Hold the Lane", stars: 4,
     teaches: "Their help comes through the lane. Park the Anchor interdictor on it (Shift+G) and it drops out dazed, shields down.",
     build: (seed) => {
-      const w = level(seed, 360, "loss", "The Compact holds the system. We pull back.");
+      const w = level(seed, 360, "loss", "The Liberation holds the system. We pull back.");
       navy(w, ["interceptor", "bomber", "bomber", "escort"], undefined, 0.5);
       const fr = addShip(w, "navy", "frigate", "Anchor", -1250, 320, 0, false);
       fr.order = { k: "hold" };

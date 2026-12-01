@@ -1,8 +1,8 @@
 // The Core's last phase: the Director arrives mid-battle in the Sovereign dreadnought and orders a close pass by the
 // star, for the show. You obey (your ship flies it with them), cover it (keep a zone on the star side) or refuse (the
-// Director flies it alone). Whichever you pick, the Compact's ships end the Director: the star's heat shear (the
+// Director flies it alone). Whichever you pick, the Liberation's ships end the Director: the star's heat shear (the
 // Theater's veil, src/sim/theater.ts) strips the Sovereign's shields, a strike comes out of the glare, and the
-// Compact gets its shot. What happens to you after is the chase's record (finishPhase, src/chase/campaign.ts).
+// Lumidian gets its shot. What happens to you after is the chase's record (finishPhase, src/chase/campaign.ts).
 // Plain data and a brain, no DOM.
 import type { Role, ShipKind } from "../names.ts";
 import { veilDepth } from "../sim/theater.ts";
@@ -31,7 +31,7 @@ export interface CoreState {
   pass: Pass | null; passAt: number;
   /** Seconds of the pass a ship or wing of yours sat in the star-side zone. */
   held: number;
-  /** The Compact's strike out of the glare. */
+  /** The Liberation's strike out of the glare. */
   strike: number;
   lostAt: number;
 }
@@ -69,7 +69,7 @@ export function choose(w: World, k: CoreState, pass: Pass): boolean {
   return true;
 }
 
-/** The Director's phase, each tick: the arrival, the answer, the pass through the shear, the Compact's shot, the end. */
+/** The Director's phase, each tick: the arrival, the answer, the pass through the shear, the Liberation's shot, the end. */
 export function coreRules(w: World, k: CoreState) {
   const fl = flagship(w);
   // The heat shear burns whoever is inside it, either side. A station isn't flying through it.
@@ -99,7 +99,7 @@ export function coreRules(w: World, k: CoreState) {
       fl.order = { k: "move", x: sov.x + Math.cos(a) * 230, z: sov.z + Math.sin(a) * 230 };
     }
     if (k.pass === "cover" && covered(w, k)) k.held += DT;
-    // The Compact's shot: the reactor, through plating the star has already cooked.
+    // The Liberation's shot: the reactor, through plating the star has already cooked.
     if (!sov.dead && into >= TIMES.pass) {
       say(w, "navy", "Tactical", "Torpedo out of the glare. It's on the Sovereign's reactor.");
       hitShip(w, sov, sov.hull + 1, STAR.x, STAR.z, 1, "rim");
@@ -110,7 +110,7 @@ export function coreRules(w: World, k: CoreState) {
       say(w, "navy", "Sensors", "The Sovereign is gone. No pods. The Director was aboard.");
     }
   }
-  if (!w.outcome && k.lostAt && w.t - k.lostAt >= TIMES.after) { w.outcome = "win"; w.why = "The Sovereign is gone. The Compact pulls back into the Core."; }
+  if (!w.outcome && k.lostAt && w.t - k.lostAt >= TIMES.after) { w.outcome = "win"; w.why = "The Sovereign is gone. The Liberation pulls back into the Core."; }
 }
 
 /** A ship of yours, or a wing out with craft alive, inside the star-side zone. */
@@ -142,6 +142,6 @@ export function endingCard(e: { pass: Pass; clean: boolean; slips: string[] }): 
   return {
     title: e.clean ? "In command" : "Blamed",
     mark: e.clean ? "command" : "blame",
-    lines: [passed, ["flame", "The Compact got its shot. The Director is gone."], [e.clean ? "command" : "blame", VERDICT[e.pass][e.clean ? "clean" : "sloppy"]], ...e.slips.slice(0, 3).map((s): [Mark, string] => ["slip", s])],
+    lines: [passed, ["flame", "The Liberation got its shot. The Director is gone."], [e.clean ? "command" : "blame", VERDICT[e.pass][e.clean ? "clean" : "sloppy"]], ...e.slips.slice(0, 3).map((s): [Mark, string] => ["slip", s])],
   };
 }

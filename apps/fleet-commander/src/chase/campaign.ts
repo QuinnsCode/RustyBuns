@@ -1,6 +1,6 @@
-// Chase to the Core: the campaign's map and its rules between battles. A chain of systems ends at the Compact's Core;
+// Chase to the Core: the campaign's map and its rules between battles. A chain of systems ends at the Liberation's Core;
 // each system is one battle in three phases (the picket, the line, the anchorage: src/chase/phases.ts). The Core is
-// its own three: the line, the Speaker's flagship (an anchorage), then the Director's arrival (src/chase/core.ts). The Compact
+// its own three: the line, the Speaker's flagship (an anchorage), then the Director's arrival (src/chase/core.ts). The Liberation
 // spools its jump drive the whole time. Catch them and the chase is shortened; let them jump and they rally, and dig
 // in at the next system. Between systems you choose how long to refit before jumping after them. Plain data, no DOM.
 import { FULL_FLEET, type Fleet } from "../sim/scenarios.ts";
@@ -24,7 +24,7 @@ export type Pass = (typeof PASSES)[number];
 export interface Ending { pass: Pass; clean: boolean; slips: string[] }
 export type Result = "caught" | "crippled" | "escaped";
 
-/** The Compact carrier's hull, drive and engines as shares of full: what a crippled one carries to the next system. */
+/** The Liberation carrier's hull, drive and engines as shares of full: what a crippled one carries to the next system. */
 export interface Quarry { hull: number; drive: number; engine: number }
 /** A hull sailing with you from the next system on, at `hull` (a share of full): one your marines took, or one you
  *  rescued. */
@@ -42,7 +42,7 @@ export interface Chase {
   fleet: Fleet; quarry: Quarry;
   /** Prizes sailing with you, and those taken in this system (they join at the next). */
   prizes: Prize[]; taken: Prize[];
-  /** How strong the Compact has rallied. No ceiling: it adds hulls, mines and shields to every system still ahead. */
+  /** How strong the Liberation has rallied. No ceiling: it adds hulls, mines and shields to every system still ahead. */
   rally: number;
   /** Their scouts got away from the picket: the jump bar at the anchorage starts early. */
   warned: boolean;
@@ -57,7 +57,7 @@ export interface Chase {
   last: Result | null;
   /** How each system before the Core ended. */
   record: Result[];
-  /** What went wrong on the way, one short line each: the record the Directorate reads after the Core. */
+  /** What went wrong on the way, one short line each: the record the Duskwing Fleet reads after the Core. */
   slips: string[];
   /** The bonus mission taken and not yet fought. */
   mission: MissionId | null;
@@ -74,7 +74,7 @@ export interface Chase {
 export function newChase(seed: number): Chase {
   return {
     seed, system: 0, phase: 0, clock: 0, waves: 0, fleet: structuredClone(FULL_FLEET), quarry: { ...WHOLE }, prizes: [], taken: [], rally: 0,
-    warned: false, unready: false, fallback: [], bonus: 0, between: false, last: null, record: [], slips: [], mission: null, missionDone: false, cut: 0, ending: null, outcome: null, log: ["The Compact is running for the Core."],
+    warned: false, unready: false, fallback: [], bonus: 0, between: false, last: null, record: [], slips: [], mission: null, missionDone: false, cut: 0, ending: null, outcome: null, log: ["The Liberation is running for the Core."],
   };
 }
 
@@ -164,7 +164,7 @@ export function finishPhase(c: Chase, r: PhaseReport) {
 
 /** The longest you can wait, in watches. */
 export const WAIT_MAX = 8;
-/** Rally the Compact gains a watch, and how much of the damage it carries it repairs a watch: engines first, the
+/** Rally the Liberation gains a watch, and how much of the damage it carries it repairs a watch: engines first, the
  *  hyperdrive slowest. Shields are always back by the next battle. */
 const RALLY = 0.5, REPAIR = { engine: 0.14, hull: 0.1, drive: 0.06 };
 /** What a watch of their rally costs you, in the same share-of-a-refit units as `refitAt`: where the curves part. */
@@ -242,7 +242,7 @@ export function jump(c: Chase, t: number) {
 /** Break off: whatever phase you are in, they have the time to jump. */
 export function retreat(c: Chase, r: PhaseReport) {
   if (c.mission) return finishMission(c, { ...r, cleared: false, mission: { kills: r.mission?.kills ?? 0, saved: null } });
-  // Leaving the Director's pass: the Compact still gets them, and the record says you left.
+  // Leaving the Director's pass: the Liberation still gets them, and the record says you left.
   if (phasesAt(c.system)[c.phase] === "director") return finishPhase(c, { ...r, cleared: false });
   const at = phasesAt(c.system).indexOf("anchorage"), q = c.phase === at ? r.quarry : c.quarry;
   c.phase = at;

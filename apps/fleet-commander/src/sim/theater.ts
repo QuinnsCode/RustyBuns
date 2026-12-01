@@ -1,9 +1,9 @@
-// The theater: a whole star system under fog of war, played like a top-down RTS. You know the Compact is in the
+// The theater: a whole star system under fog of war, played like a top-down RTS. You know the Liberation is in the
 // system, not where. Sensors see so far and no further; rifts (gravitational anomalies) hide hulls from all but
 // scouts and the sensor ship, and the thermal shear round the star hides them from all but the sensor ship (or every
 // ship, once you buy thermal sensors). Firing gives a ship away. Gravity wells round the star, the planets and the
 // rifts speed up whatever falls along them, so a route drawn round a well (the slingshot) beats the straight line.
-// The Compact fights like a hunted fleet: fewer guns, deep shields, mines round what it holds, and ambushers that
+// The Liberation fights like a hunted fleet: fewer guns, deep shields, mines round what it holds, and ambushers that
 // wait in the dark. Strongpoints pay supply to whoever holds them; supply buys wings and the sensor upgrade.
 //
 // Plain data and brains like the rest of the sim: `fieldBrain` runs first each tick, then the usual brains.
@@ -123,17 +123,17 @@ function strongpoints(w: World, f: Field, dt: number) {
     if (p.owner !== was) {
       if (p.owner === "navy") say(w, "navy", "Tactical", `${p.name} is ours. Supply is flowing.`);
       else if (p.owner === "rim") say(w, "navy", "Tactical", `We've lost ${p.name}.`);
-      else if (was === "rim") say(w, "navy", "Tactical", `The Compact's hold on ${p.name} is broken.`);
+      else if (was === "rim") say(w, "navy", "Tactical", `The Liberation's hold on ${p.name} is broken.`);
     }
     if (p.owner) f.supply[p.owner] += HOLD.pay * dt;
   }
   if (f.points.length && f.points.every((p) => p.owner === "navy")) {
     if (!f.heldSince) { f.heldSince = w.t; say(w, "navy", "Tactical", `Every strongpoint is ours. Hold them ${HOLD.win} seconds and the system falls.`); }
-    else if (w.t - f.heldSince >= HOLD.win) { w.outcome = "win"; w.why = "You hold every strongpoint in the system. The Compact's supply lines are cut."; }
+    else if (w.t - f.heldSince >= HOLD.win) { w.outcome = "win"; w.why = "You hold every strongpoint in the system. The Liberation's supply lines are cut."; }
   } else f.heldSince = 0;
 }
 
-/** Spend supply: a wing launched from the flagship (or a Compact carrier), or thermal sensors. Returns why not, or "". */
+/** Spend supply: a wing launched from the flagship (or a Lumidian carrier), or thermal sensors. Returns why not, or "". */
 export function requisition(w: World, side: Side, what: Buy): string {
   const f = w.field;
   if (!f) return "Nothing to requisition here.";
@@ -156,7 +156,7 @@ export function requisition(w: World, side: Side, what: Buy): string {
 }
 
 /** The sensor ship's ping: everything within reach shows for a few seconds, rifts, shear and mines too. It is loud:
- *  the Compact hears it from anywhere for longer than you see. Returns why not, or "". */
+ *  the Liberation hears it from anywhere for longer than you see. Returns why not, or "". */
 export function ping(w: World): string {
   const f = w.field;
   const s = w.ships.find((s) => !s.dead && s.side === "navy" && s.kind === "sensor");
@@ -169,14 +169,14 @@ export function ping(w: World): string {
   return "";
 }
 
-/** The Compact's side of the theater: buys wings with its supply, and its minelayers sow round what it holds. */
+/** The Liberation's side of the theater: buys wings with its supply, and its minelayers sow round what it holds. */
 function rimField(w: World, f: Field) {
-  // A wing now and then while it can pay, up to a dozen in the air: the Compact has the supply, not the pilots.
+  // A wing now and then while it can pay, up to a dozen in the air: the Liberation has the supply, not the pilots.
   const flying = w.wings.filter((g) => g.side === "rim" && (alive(g).length || !g.craft.length)).length;
   if (f.supply.rim >= 8 && flying < 12 && rand(w) < 0.005) requisition(w, "rim", rand(w) < 0.5 ? "interceptor" : "bomber");
   for (const s of w.ships) {
     if (s.dead || s.side !== "rim" || s.kind !== "minelayer") continue;
-    // The minelayer works round the strongpoints the Compact holds, then goes back to hide.
+    // The minelayer works round the strongpoints the Liberation holds, then goes back to hide.
     const held = f.points.filter((p) => p.owner === "rim");
     const p = held.length ? held[Math.floor(w.t / 60) % held.length] : null;
     if (p && !s.focus && f.mines.filter((m) => m.side === "rim").length < MINE.most) s.post = { x: p.x + 700, z: p.z };
@@ -187,7 +187,7 @@ function rimField(w: World, f: Field) {
   }
 }
 
-/** The theater's tick, before the captains think: sensors (twice a second), mines, strongpoints, the Compact's spending. */
+/** The theater's tick, before the captains think: sensors (twice a second), mines, strongpoints, the Liberation's spending. */
 export const fieldBrain: Brain = (w) => {
   const f = w.field;
   if (!f) return;
@@ -209,8 +209,8 @@ export function newField(wide: number, deep: number, supply: number): Field {
   };
 }
 
-/** The Pyre system: you drop in at the west edge; the Compact's home world, Hollow, is at the east. Between them a star
- *  whose heat shear hides ships, two planets, two rifts, and four strongpoints, two of them the Compact's and mined. */
+/** The Pyre system: you drop in at the west edge; the Liberation's home world, Hollow, is at the east. Between them a star
+ *  whose heat shear hides ships, two planets, two rifts, and four strongpoints, two of them the Liberation's and mined. */
 export function theater(seed: number): World {
   const w = emptyWorld(seed);
   w.rimTemper = (["zealot", "pragmatist", "cagey"] as const)[Math.floor(rand(w) * 3)];
@@ -245,7 +245,7 @@ export function theater(seed: number): World {
   addShip(w, "navy", "sensor", "Argus", -6650, 0, 0, false);
   (["scout", "interceptor", "interceptor", "bomber", "bomber", "escort"] as Role[]).forEach((r, i) => {
     const g = addWing(w, fl, r, nextCall(w, "navy"), r === "scout" ? 3 : r === "bomber" ? 5 : r === "escort" ? 5 : 6, 1 + i * 1.5);
-    // Scouts fly loose: they jink, and live a little longer near the Compact's fighters.
+    // Scouts fly loose: they jink, and live a little longer near the Liberation's fighters.
     if (r === "scout") g.formation = "loose";
   });
 
@@ -265,7 +265,7 @@ export function theater(seed: number): World {
   rim("minelayer", "Sower", 3250, 3050);
   rim("corvette", "Gannet", 2600, -2650, ["interceptor"]);
   rim("corvette", "Riverbend", 2350, -2950);
-  // Mines round what the Compact holds, and across the approach to the relay.
+  // Mines round what the Liberation holds, and across the approach to the relay.
   const ring = (cx: number, cz: number, r: number, n: number, a0 = 0) => { for (let i = 0; i < n; i++) { const a = a0 + (i / n) * Math.PI * 2; f.mines.push({ id: w.nextId++, side: "rim", x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r, dead: false }); } };
   ring(2500, -2800, 750, 8, 0.2);
   ring(4600, 2000, 750, 8, 0.5);
@@ -276,6 +276,6 @@ export function theater(seed: number): World {
   ];
   sensors(w);
   say(w, "navy", "Helm", "Out of hyperspace at the edge of the Pyre system.");
-  say(w, "navy", "Sensors", "The Compact is here, but the board is dark: nothing in the rifts or the star's heat. Send the scouts.");
+  say(w, "navy", "Sensors", "The Liberation is here, but the board is dark: nothing in the rifts or the star's heat. Send the scouts.");
   return w;
 }

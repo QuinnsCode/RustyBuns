@@ -25,7 +25,7 @@ const toGate = (R: number): Brain => (w) => {
   if (fl.order.k !== "move") fl.order = { k: "move", x: gate.x, z: gate.z, via };
 };
 
-/** A play called with every wing, on the first Compact ship, whenever `when` says. */
+/** A play called with every wing, on the first Lumidian ship, whenever `when` says. */
 const call = (id: PlayId, when: (w: World) => boolean): Brain => (w) => {
   if (when(w)) runPlay(w, id, wingsOf(w, w.flagship), w.ships.find((s) => s.side === "rim" && !s.dead)?.id ?? 0);
 };

@@ -25,8 +25,10 @@ function startsOn(): boolean {
 /** What the game holds: its scenes, each played once a run at its moment. */
 export interface Story {
   /** Plays `name` at its beat, unless scenes are off or it has played this run. `who` renames a speaker
-   *  ("Compact captain" to this system's rival), `slots` says who fills one ("cast.captain"). True if it plays. */
+   *  ("Lumidian captain" to this system's rival), `slots` says who fills one ("cast.captain"). True if it plays. */
   beat(name: string, who?: Record<string, string>, slots?: Slots): boolean;
+  /** Who fills a slot in every scene from now on, under what a beat's own `slots` say: you, at your career step. */
+  dressed: Slots;
   /** A scene is up, or loading: the battle waits and the game hears no keys. */
   readonly busy: boolean;
   /** A new run: every beat may play once more. */
@@ -115,9 +117,10 @@ export function mountStory(ended: () => void = () => {}): Story {
     beat(name, names, slots) {
       if (!on || played.has(name) || !byId.has(name) || story.busy) return false;
       played.add(name);
-      void play(name, undefined, names, slots);
+      void play(name, undefined, names, { ...story.dressed, ...slots });
       return true;
     },
+    dressed: {},
     get busy() { return loading || !!director.scene; },
     newRun: () => played.clear(),
     get on() { return on; },

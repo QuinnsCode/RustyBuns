@@ -13,7 +13,7 @@ const run = (w: World, until: () => unknown, seconds = 120, brains = chaseBrains
 /** Engines shot through, shields down: a cruiser has no surge, so she is adrift at once. */
 const cripple = (w: World, s: Ship) => { s.shield = 0; hitShip(w, s, s.core!.driveMax + s.core!.engineMax, s.x - 300, s.z); };
 
-/** The anchorage of the first system, her escort cruiser adrift. `clear`: no Compact fighter is flying. */
+/** The anchorage of the first system, her escort cruiser adrift. `clear`: no Lumidian fighter is flying. */
 function anchorage(clear: boolean) {
   const c = newChase(3);
   c.phase = 2;

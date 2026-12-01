@@ -1,5 +1,5 @@
 // The Core as a player reaches it: a seeded chase with a scripted helm, system by system, to the Director's arrival.
-// Whatever you answer, the Compact ends the Director; the ending card is the one the chase's record earned.
+// Whatever you answer, the Liberation ends the Director; the ending card is the one the chase's record earned.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { CORE, jump, mark, newChase, phasesAt, finishPhase, type Chase, type Pass } from "../src/chase/campaign.ts";
 import { COVER_AT, choose, endingCard } from "../src/chase/core.ts";

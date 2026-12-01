@@ -1,6 +1,6 @@
 {
   "id": "hail",
-  "about": "The hail ring lights and the Compact captain appears. Over the shoulder both ways, then the Commander’s face.",
+  "about": "The hail ring lights and the Liberation captain appears. Over the shoulder both ways, then the Commander’s face.",
   "seconds": 14,
   "order": 2,
   "cast": { "commander": "bridge.commander", "captain": "hail.captain", "ring": "hail.ring" },
@@ -13,8 +13,8 @@
   ],
   "events": [
     { "at": 0.6, "cue": "hail.open" },
-    { "at": 2.8, "line": { "who": "Compact captain", "text": "You are a long way from your lane, Commander." }, "seconds": 3 },
-    { "at": 6.4, "line": { "who": "Compact captain", "text": "Turn round, and nobody has to be remembered." }, "seconds": 3.2 },
+    { "at": 2.8, "line": { "who": "Lumidian captain", "text": "You are a long way from your lane, Commander." }, "seconds": 3 },
+    { "at": 6.4, "line": { "who": "Lumidian captain", "text": "Turn round, and nobody has to be remembered." }, "seconds": 3.2 },
     { "at": 11.2, "line": { "who": "Commander", "text": "I remember all of them." }, "seconds": 2.6 }
   ]
 }

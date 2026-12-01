@@ -1,5 +1,5 @@
 // The minds on the other side of the table, and the ones under you. A captain runs one ship and its wings with a
-// doctrine (press, steady, shield) by calling plays from the same playbook you use. The Compact admiral sets its captains'
+// doctrine (press, steady, shield) by calling plays from the same playbook you use. The Liberation admiral sets its captains'
 // doctrines from its temper and what you are doing: rake its world and a zealot throws hulls in the way, a
 // pragmatist turns every gun on your flagship. Foresight shows you its next call before it makes it.
 import { CRAFT, HULL, alive, coverage, flagship, nearestShip, say, sees, setLayer, ship, type Doctrine, type Layer, type Ship, type Wing, type World } from "./world.ts";
@@ -13,7 +13,7 @@ const plays = new WeakMap<World, Map<number, PlayId>>();
 const lastPlays = (w: World) => plays.get(w) ?? plays.set(w, new Map()).get(w)!;
 
 
-/** Each Compact temper flies its strikes in its own layer, a zealot high and loud, a cagey captain low under your
+/** Each Lumidian temper flies its strikes in its own layer, a zealot high and loud, a cagey captain low under your
  *  belly; its bands hold the layers it watches, one a band in turn. */
 export const TEMPER_LAYERS: Record<World["rimTemper"], { strike: Layer; bands: Layer[] }> = {
   zealot: { strike: 1, bands: [1, 0] },
@@ -74,7 +74,7 @@ export function captain(w: World, s: Ship) {
       s.order = { k: "engage", target: focus.id, broadside: s.doctrine === "press" };
     }
   }
-  // A Compact captain's shape is its temper's, and it drops the line deep the moment its ship is hurt.
+  // A Lumidian captain's shape is its temper's, and it drops the line deep the moment its ship is hurt.
   if (s.side === "rim") {
     const d = captainDefense(w.rimTemper, s), moved = !!s.defense && s.defense.line !== d.line;
     s.defense = d;
@@ -87,7 +87,7 @@ export function captain(w: World, s: Ship) {
   if (!ws.length) return;
   if (w.layers && s.side === "rim") temperLayers(w, ws);
   const bombersOut = ws.some((g) => g.role === "bomber" && g.state === "out" && g.order.k === "attack");
-  // A Compact captain plays its shape when its fighters have no strike to fly with: steady with its bombers already
+  // A Lumidian captain plays its shape when its fighters have no strike to fly with: steady with its bombers already
   // away (on their way in or striking), or with none and wings enough to make bands (a lone wing rides out), or
   // shielding with no station to screen. The fighters hold their bands, and its press triggers send them out.
   const station = w.ships.some((o) => !o.dead && o.side === "rim" && o.kind === "station");
@@ -105,7 +105,7 @@ export function captain(w: World, s: Ship) {
     : s.doctrine === "press" ? (bombersOut ? null : w.t % 30 < 15 ? "pincer" : "torpedo-run")
     : bombersOut ? "hunt" : "hammer-anvil";
   if (!play) return;
-  // A shield captain only screens a ship it is guarding; a Compact shield captain screens the station.
+  // A shield captain only screens a ship it is guarding; a Lumidian shield captain screens the station.
   const target = play === "screen" || play === "hunt" ? 0 : focus.id;
   if (s.side === "rim" && play === "screen") {
     const station = w.ships.find((o) => !o.dead && o.side === "rim" && o.kind === "station");
@@ -119,14 +119,14 @@ export function captain(w: World, s: Ship) {
   if (s.side === "navy" && lastPlay.get(s.id) !== play) { lastPlay.set(s.id, play); say(w, "navy", s.name, line); }
 }
 
-/** What the Compact admiral will do next, in plain words, for Foresight. */
+/** What the Liberation admiral will do next, in plain words, for Foresight. */
 function intentLine(d: Doctrine, temper: World["rimTemper"]) {
   const when = temper === "zealot" ? "If you rake the world, every hull they have will throw itself in the way." : temper === "pragmatist" ? "If you rake the world, they will forget the land and broadside your flagship." : "They will hold back, bleed you with bombers, and wait for the lane.";
   const now = d === "press" ? "Now: all guns on your flagship, bombers on its flanks." : d === "shield" ? "Now: hulls between you and the planet, fighters guarding the bastion." : "Now: trading at range, fighters hunting your bombers.";
   return `${now} ${when}`;
 }
 
-/** The Compact admiral: picks its doctrine from its temper and the battle, and hands it to every Compact captain. */
+/** The Liberation admiral: picks its doctrine from its temper and the battle, and hands it to every Lumidian captain. */
 export function rimAdmiral(w: World) {
   if (w.t < w.rimNext) return;
   w.rimNext = w.t + 2;
@@ -140,7 +140,7 @@ export function rimAdmiral(w: World) {
   else if (hurt < 1) d = "shield";
   if (d !== w.rimDoctrine) {
     w.rimDoctrine = d;
-    say(w, "rim", "Compact admiral", d === "shield" ? "Protect the world! Put yourselves between them and our people." : d === "press" ? "All ships, their flagship. Break it and they break." : "Hold at range. Bleed them.");
+    say(w, "rim", "Lumidian admiral", d === "shield" ? "Protect the world! Put yourselves between them and our people." : d === "press" ? "All ships, their flagship. Break it and they break." : "Hold at range. Bleed them.");
   }
   w.rimIntent = intentLine(d, w.rimTemper);
   for (const s of w.ships) if (s.side === "rim" && !s.dead) s.doctrine = d;
@@ -151,12 +151,12 @@ export function navyCaptains(w: World) {
   for (const s of w.ships) if (s.side === "navy" && s.auto && !s.dead) captain(w, s);
 }
 
-/** Every Compact captain. */
+/** Every Lumidian captain. */
 export function rimCaptains(w: World) {
   for (const s of w.ships) if (s.side === "rim" && !s.dead) captain(w, s);
 }
 
-/** The brains a battle runs every tick: the Compact side, and your captains when you have any. */
+/** The brains a battle runs every tick: the Liberation side, and your captains when you have any. */
 export const brains = [courier, rimAdmiral, rimCaptains, navyCaptains];
 
 /** A ship's guns in range of what. Used by the bridge to show who can hit whom. */
@@ -195,7 +195,7 @@ const armour = (g: Wing) => { const live = alive(g); return live.length ? live.r
  *    wings close, the fighters spread into zones round the flagship and the bombers come home out of the way.
  *  - Timely recalls: a wing whose craft are shot to under half their armour goes home to patch up before it is
  *    wiped, not after (the hangar mends craft; it can't replace the dead).
- *  `pick` is what to go for (the nearest Compact carrier, else autoCommander's choice, when left out). */
+ *  `pick` is what to go for (the nearest Lumidian carrier, else autoCommander's choice, when left out). */
 export function sharpMicro(w: World, pick?: Ship) {
   const fl = flagship(w);
   if (!fl) return;

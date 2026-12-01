@@ -9,25 +9,25 @@
 ## Play it
 
 **What it is:** a space-fleet battle seen from the bridge of a wedge destroyer. You don't fly; you command. Send wings
-of fighters out in plays (a torpedo run, a pincer, a feint), trade broadsides with Compact ships, hold the hyperspace lane
+of fighters out in plays (a torpedo run, a pincer, a feint), trade broadsides with Lumidian ships, hold the hyperspace lane
 against their reinforcements, and burn their base on the world below. Or play the *Theater*: a whole star system in the
-fog of war, where you hunt a Compact fleet hiding in rifts and in the star's heat, slingshot round gravity wells, and
+fog of war, where you hunt a Lumidian fleet hiding in rifts and in the star's heat, slingshot round gravity wells, and
 hold strongpoints for supply.
 
 **Play:** not online yet. Run it yourself: `bun install --frozen-lockfile` at the repo root, then
 `cd apps/fleet-commander && bun run dev`.
 
-**How to play the Theater:** press *Theater*. The board is dark: the Compact is in the system, but you can't see where.
+**How to play the Theater:** press *Theater*. The board is dark: the Liberation is in the system, but you can't see where.
 Press **3** to pick your scouts and right-click into the black to send them (they see into rifts; only the sensor
 ship, or thermal sensors, sees into the star's heat). Drag a box round your ships and right-click to move or attack, or
 right-drag a route that curves round a planet or the star: a hull going round a gravity well low down moves faster, so the
 long way round a planet's rim is the quick way. **K** pings with the sensor ship: everything near shows for a few seconds,
-mines too, but the Compact hears it. Park hulls on a strongpoint to take it; each one you hold pays supply, which buys
+mines too, but the Liberation hears it. Park hulls on a strongpoint to take it; each one you hold pays supply, which buys
 wings and thermal sensors (the buttons at the right of the bar). Hold all four for a minute, burn the base on Hollow,
-or break every Compact hull to win. Watch for mines round what the Compact holds, and for ambushers that wait in the
+or break every Lumidian hull to win. Watch for mines round what the Liberation holds, and for ambushers that wait in the
 dark and give themselves away when they fire.
 
-**Chase to the Core (the campaign):** the Compact is running down a chain of five systems to its Core. Each system is one
+**Chase to the Core (the campaign):** the Liberation is running down a chain of five systems to its Core. Each system is one
 battle in three phases: the **picket** (their scouts; leave them alive and the last phase knows you're coming), **the
 line** (a station, a bulwark, mines) and the **anchorage** (their carrier, spooling its jump; hurt, it runs for a
 redoubt to buy time). Finish a phase inside its window for a reward. Two clocks run through all three: *patch* (their
@@ -38,10 +38,10 @@ is stronger. Between systems you choose how long to wait: your refit rises fast 
 and their rally rises without limit. Jump in before the mark. A chase isn't saved: leaving the page ends it.
 
 **The bonus mission:** once, on the screen after your second system, two cards offer a side battle before the jump
-(keys 1 2, or 0 / Jump to skip it). Either one costs a watch: the Compact rallies half a point while you're at it.
+(keys 1 2, or 0 / Jump to skip it). Either one costs a watch: the Liberation rallies half a point while you're at it.
 **Raid their convoy** (three laden supply haulers and an escort run for the lane out; each one you kill takes half a
 watch off their rally on the next wait) or **rescue the Steadfast** (a destroyer of yours, adrift with her guns and
-engines out, and four Compact corvettes closing; break them and she sails with you from the next system on, at the hull
+engines out, and four Lumidian corvettes closing; break them and she sails with you from the next system on, at the hull
 she has left). About two minutes each, seeded. `src/chase/mission.ts`; test: `test/mission.test.ts`.
 
 **The Core** is the last system, and its own three phases: **the line** (thrown up in a hurry, with no picket to warn
@@ -50,7 +50,7 @@ battle the Director drops in by the star in the *Sovereign* dreadnought and orde
 battle holds until you answer (keys 1 2 3): **Obey** (your flagship flies the pass on the Sovereign's beam, through the
 star's heat shear), **Cover it** (keep a ship or a wing in the star-side zone, the blue ring, for 20 s of the pass) or
 **Refuse** (the Director flies it alone). The shear strips shields and then burns plating, either side; a strike comes
-out of the glare behind the star, and a minute into the pass the Compact gets its shot. Whatever you answer, the
+out of the glare behind the star, and a minute into the pass the Liberation gets its shot. Whatever you answer, the
 Director dies. The ending card is your record: every slip on the way (scouts away, a line forced, a carrier that jumped
 whole, a dropped cover, leaving the pass) is on it, and one slip is enough to be **blamed**; none and you are left
 **in command**. `src/chase/core.ts`; test: `test/core.test.ts`.
@@ -75,13 +75,13 @@ past half its point defence; a high wing's sensors reach a quarter further. A sh
 and an escort its charge's. On a wide screen wings fly above or below the table with a faint drop line to their
 shadow, and the zone glows sit in three thin layers; on a phone (under 600 px) everything stays on the table and a
 wing out of level gets a chevron badge, up over it or down under it. At the Table, **/** and **,** pick the layer of
-the next line you draw (dotted high, dashed low). The Compact flies its tempers' layers (`TEMPER_LAYERS` in
+the next line you draw (dotted high, dashed low). The Liberation flies its tempers' layers (`TEMPER_LAYERS` in
 `src/sim/ai.ts`: a zealot strikes high, a cagey captain sends its Lancers low and holds a band low), and your plain
 commanders pick the layer their screen covers least (`strikeLayer`; the sharp one breaks a tie low). The lessons
-are flat: their Compact keeps every wing level (`w.layers` off), so the levels play as before. Test:
+are flat: their Lumidian keeps every wing level (`w.layers` off), so the levels play as before. Test:
 `test/layers.test.ts`.
 
-**Taking a capital ship down:** a Compact carrier, cruiser or bulwark has three stages under its guns. Strip the
+**Taking a capital ship down:** a Lumidian carrier, cruiser or bulwark has three stages under its guns. Strip the
 shields, then the jump drive, then the engines. The drive sits at the stern, so a torpedo run from astern (**E**, hammer
 and anvil) hits it with the shields still up. When there's a jump bar at the top, the ship leaves when it fills, damage
 and all; a dead drive stops it. With its engines gone a ship is dead in the water: break it. A carrier that loses its
@@ -89,13 +89,13 @@ engines goes cornered cat: you get a few seconds' warning, then it launches ever
 ships, so fall back into your zones. Every battle opens with each side's craft as symbols with counts (not in the fog).
 
 **Boarding:** a ship dead in the water can be taken alive. Mark it and press **O**: your destroyer's two shuttles fly
-out slowly, and Compact fighters near them turn to shoot them down, as does point defence. Once they dock, a capture
-clock runs under the jump bar. Any Compact fighter near her breaks it, and so does any flight of her own still in the air,
+out slowly, and Lumidian fighters near them turn to shoot them down, as does point defence. Once they dock, a capture
+clock runs under the jump bar. Any Lumidian fighter near her breaks it, and so does any flight of her own still in the air,
 so a carrier boarded while her last launch is up is a trap. Left adrift with no marines on the way, the chase's quarry
 scuttles herself after a while. In the chase a captured carrier or cruiser sails with you from the next system, at
 30% hull with an empty hangar, and the debrief counts it under *Boarded*. A ship you break is just gone.
 
-**How to play a quick battle:** press *Quick battle*. Your six wings start selected and the Compact carrier is marked: press **W** for a
+**How to play a quick battle:** press *Quick battle*. Your six wings start selected and the Liberation carrier is marked: press **W** for a
 pincer on it, **Shift+G** to send your Anchor interdictor to the lane, **B** to broadside the marked ship. When the orbital
 bastion falls, **V** rakes the base. Or draw a play: right-drag a route from your wings round to a ship, and Shift+right-drag a
 second arm; the arms wait for each other and strike together. Orders to wings take 2 s on the radio (Command Voice, **N**,
@@ -110,18 +110,18 @@ you, so zone the Darts when Tactical warns (Cornered Cat). Then the shape: catch
 
 **Controls:** Theater, desktop: drag a box to pick, right-click to move or attack, right-drag a route, **K** ping,
 the minimap (click to look, right-click to order) and the screen edges or arrows move the view, the middle button
-drags it, wheel to zoom. Every battle, desktop: **1-6** pick a wing (Shift adds), **F** the flagship, **G** the Anchor interdictor; click a Compact ship to
+drags it, wheel to zoom. Every battle, desktop: **1-6** pick a wing (Shift adds), **F** the flagship, **G** the Anchor interdictor; click a Lumidian ship to
 mark it, right-click to order the selection there, right-drag to draw it a route (Shift adds an arm; **P** is the pen
 for a plain drag). **Q W E R T Y** call plays (torpedo run, pincer, hammer and anvil,
 screen, hunt, feint), **U** zone defense (each fighter wing covers a field of space, the faint glow on the table, and picks up what flies into it: fast where the field is thick, slow or never at its edges and seams), **I** man
 defense (each shadows one enemy wing, and holds where it is if it loses sight of it), **-** and **=** drop or push up the line your zones hold, **H** recalls. **A S D** stance (attack, steady, defend), **Z X C** formation (tight, screen,
 loose). **Space** Foresight, **M** Fleet Trance, **N** Command Voice. The camera rides your flagship: drag or arrows to
-look further out, **F** back on it, wheel to zoom, **L** holo table or cinema, **.** speed, **Tab** next target. · Phone: tap a card to pick it, tap a Compact ship to mark it, tap a play; with a
+look further out, **F** back on it, wheel to zoom, **L** holo table or cinema, **.** speed, **Tab** next target. · Phone: tap a card to pick it, tap a Lumidian ship to mark it, tap a play; with a
 wing picked, tap open space to send it there; the pen button, then a drag, draws a route (a second route onto the same ship within 10 s is another arm). Drag to pan, pinch to zoom.
 
 **The Table:** from the menu, and after every battle. Right-drag a line round the dummy target (pick Maul, Warden or
 Dart first, or tap the line's badge to change it; Shift adds an arm), name it and keep it. Four cards ride in your hand
-on **7 8 9 0**: mark a Compact ship, hover a card to see its lines round it, press the key, and the wings hear the
+on **7 8 9 0**: mark a Lumidian ship, hover a card to see its lines round it, press the key, and the wings hear the
 codeword in half a second (a line sketched live still takes 2 s). The flask flies the card five times against a screened
 carrier and says how many it won, how fast, and what was left of your hull. The debrief lists what you sketched in that
 battle; one tap keeps it. On a phone: the pen button, then drag (each line is another arm); in battle, tap a card to see
@@ -136,10 +136,10 @@ bombers all the time. Zone (**U**) puts it out; a card you keep carries it, and 
 taught: Hold the Zone the `2-1` shape, Shadow man and hunt, Drive First hammer and anvil, Cornered Cat `1-2`, The Press
 `1-1-1` and the press triggers, Split Shields the pincer, Into the Rift the feint (`EARNS` in `src/sim/earned.ts`). A level
 lends what its lesson calls while you fight it. The debrief shows what you opened as a card; the Table shows the rest dim,
-with a lock and the level that opens each. Only your keys and buttons ask: the Compact, the tests and the balance script
+with a lock and the level that opens each. Only your keys and buttons ask: the Liberation, the tests and the balance script
 call every play. Won levels are kept in the browser; **Unlock every play (testing)** in Cmd+K opens them all.
 
-**Their defense:** the Compact's captains hold shapes too, each by its temper (`TEMPER_DEFENSE` in `src/sim/shape.ts`):
+**Their defense:** the Liberation's captains hold shapes too, each by its temper (`TEMPER_DEFENSE` in `src/sim/shape.ts`):
 a zealot `1-1-1` on a high line pressing on everything, a pragmatist `1-2` mid pressing on bombers, a cagey one `2-1`
 deep with a danger man, pressing on a wing caught alone. A captain drops its line deep once its ship is under half its
 hull. Its fighters take the shape once its bombers are away (or with no bombers and two wings or more; a lone wing
@@ -184,7 +184,7 @@ People are dressed from `src/story/wardrobe.json`, one uniform per rank per side
 | --- | --- |
 | `bridge-establish` | the chase opens |
 | `hail` | before a system's anchorage, its captain (`RIVAL_CAPTAIN` in `src/names.ts`) speaking |
-| `launch-reveal` | a battle with a Compact carrier starts |
+| `launch-reveal` | a battle with a Lumidian carrier starts |
 | `film-study` | the Table opens |
 | `drive-kill` | the first jump drive killed |
 | `cornered-cat` | a carrier's engines die |
@@ -192,6 +192,14 @@ People are dressed from `src/story/wardrobe.json`, one uniform per rank per side
 | `director-audience` | the jump from the second system to the third |
 | `core-arrival` | the Sovereign drops in at the Core |
 | `the-pass` | the Sovereign is gone after the pass |
+| `drill-lesson` | your first battle as a Recruit (systems 1 and 2): Chief Dane, your drill instructor |
+| `leapfrog` | your first battle as an Instructor in training (systems 3 and 4): you outrank Chief Dane now |
+| `blackwing` | your first battle at the Core: Fleet Admiral Brann makes you a Blackwing strategist |
+
+**Your career:** one step per stretch of the chase (`CAREER` in `src/names.ts`): Recruit, Instructor in training
+(combat engineer school), Blackwing strategist. Each step is a person in the wardrobe (`cast.recruit`, `cast.engineer`,
+`cast.strategist`) with one uniform, and fills the `cast.commander` slot in every scene while it holds. A chase's
+debrief shows the rank and that uniform. Test: `test/career.test.ts`.
 
 Any key or a click skips. The battle waits under a scene: no time builds up while it plays, and
 `fleetCommander.run()` stops where one starts. One that would start while another plays waits for its next moment.
@@ -217,7 +225,7 @@ character, set and ship is a placeholder until a GLB named after its id lands in
 | `src/sim/world.ts` | the battle: ships, wings (each in a layer: high, level, low), torpedoes, shields by arc, broadsides, point defence, the rake, the lane, one `step`. No DOM. |
 | `src/sim/plays.ts` | the playbook: wing plays (`runPlay`), the same plays for a fleet of destroyers (`runFleetPlay`), and the radio |
 | `src/sim/playbook.ts`, `src/view/table.ts` | saved cards (arms from the target's bow, who flies each, the 0.5 s call, the stored book's guard, the drill) and the Table screen |
-| `src/sim/ai.ts` | the Compact admiral and its tempers, the captains that run a ship and its wings (the Compact's in their temper's shape), and `autoCommander` (a by-the-book player for tests, the menu and an empty seat) |
+| `src/sim/ai.ts` | the Liberation admiral and its tempers, the captains that run a ship and its wings (the Liberation's in their temper's shape), and `autoCommander` (a by-the-book player for tests, the menu and an empty seat) |
 | `src/sim/earned.ts`, `src/view/earned.ts` | earned plays: what each level opens and lends, the save, and each play as a card (open, locked, new) |
 | `src/sim/levels.ts` | the levels: each one a battle built as data, the line it teaches, and its intended play as a brain (the test plays it to a win, and a fleet with no orders to a loss) |
 | `src/sim/theater.ts` | the Theater: sensors and the fog (rifts, heat shear, pings, firing gives you away outside a rift), mines, strongpoints and supply, requisitions, the Pyre system. Gravity wells are `wellAt` in `world.ts`. |
@@ -226,7 +234,7 @@ character, set and ship is a placeholder until a GLB named after its id lands in
 | `src/chase/campaign.ts` | Chase to the Core between battles: the chain of systems, caught, crippled and escaped, what carries over, and the race (`refitAt`, `rallyAt`, `mark`). Plain data |
 | `src/chase/phases.ts` | a system's three phases as data on the sim (`PHASE`, `phaseWorld`), the patch and reinforce clocks, mines, the kite, and two commanders (`commander`, `sharp` on `sharpMicro`) that the tests and `scripts/balance.ts` play it with |
 | `src/chase/mission.ts` | the bonus mission between systems: the convoy raid and the rescue, their rules and what they leave (`missionSetup`, `missionRules`) |
-| `src/chase/core.ts` | the Core's last phase: the Director's arrival, the pass through the heat shear, the Compact's shot, the ending cards (`endingCard`) |
+| `src/chase/core.ts` | the Core's last phase: the Director's arrival, the pass through the heat shear, the Liberation's shot, the ending cards (`endingCard`) |
 | `src/chase/page.ts`, `chase.css` | the campaign screen, the phase strip over a battle, the Director's order and the ending card |
 | `src/view/scene.ts`, `models.ts` | the view: tracer streams, bolts, drive plumes, explosions, the orders overlay, holo and cinema looks |
 | `src/view/sheets.ts`, `ships.ts`, `rim-ships.ts` | the hull drawing sheets (our own: size in metres and every named piece) and each of the ten hulls built from its sheet, with a cheap far level for the Theater; `piece.ts` is the shared kit. See them on `/ships.html?ship=destroyer` (`~exploded`, `~<piece>`, `~far`; `&view=three\|top\|side\|front\|below\|stern`) |
@@ -239,7 +247,7 @@ character, set and ship is a placeholder until a GLB named after its id lands in
 ## The harness
 
 `window.fleetCommander.state()` returns the screen, the battle (time, outcome, focus, the base, every ship and wing
-with its order, the Compact admiral's temper and doctrine) and the campaign chase. `quick(seed)`, `armada(seed)`, `campaign(seed)`,
+with its order, the Liberation admiral's temper and doctrine) and the campaign chase. `quick(seed)`, `armada(seed)`, `campaign(seed)`,
 `engage()` (fight the phase), `jump(watches)` (between systems) and `pass('obey' | 'cover' | 'refuse')` (the Director's order at the Core) start things, and `theater(seed)` the Theater (`ping()`, `buy(what)`, `box(x1, y1, x2, y2)` there; its state
 has `field`: supply, strongpoints, what you see and last saw); `select(...ids)`, `mark(id)`, `play(id)`, `stance(s)`, `formation(f)`,
 `flagship('broadside' | 'rake' | 'hold')`, `board(id)` (the shuttles, at a ship dead in the water), `lane()`, `orderAt(x, z)`, `power(p)` command; for cards, `table()`, `cards()`,
