@@ -2,13 +2,16 @@
 // up on a tall screen): right-drag a line (or the pen and a drag), pick who flies it, Shift for another arm; name it,
 // keep it, put up to four in your hand, and Test it over a few seeded drills. The cards themselves are the sim's
 // (sim/playbook.ts); this is the board, and where the book is kept (localStorage).
-import { ArrowDownToLine, ArrowUpToLine, ArrowLeft, BookmarkPlus, Check, CircleDashed, Eraser, Footprints, Minus, PlaneTakeoff, UserX, FlaskConical, Heart, PenLine, Play, Rocket, Save, Shield, Target, Timer, Trash2, Trophy, Undo2, type IconNode } from "lucide";
+import { ArrowDownToLine, ArrowUpToLine, ArrowLeft, BookmarkPlus, Check, CircleDashed, Eraser, Footprints, Lock, Minus, FlaskConical, Heart, PenLine, Play, Rocket, Save, Shield, Target, Timer, Trash2, Trophy, Undo2, type IconNode } from "lucide";
 import { esc } from "@rustybuns/util";
 import { control, icon, keycap, retip, tip } from "./hud.ts";
 import { CRAFT_NAME } from "../names.ts";
 import { LINES, RING, SHAPES, nudgeLine, type Defense, type ShapeId } from "../sim/shape.ts";
 import { TRIGGERS, type Trigger } from "../sim/world.ts";
 import { ARM_ROLES, DRILL_SEEDS, HAND_KEYS, HAND_SIZE, MAX_ARMS, armsFrom, drill, fresh, keep, readBook, thinRoute, trimToTarget, type Arm, type ArmRole, type Book, type Card } from "../sim/playbook.ts";
+import { PLAYS } from "../sim/plays.ts";
+import type { Open } from "../sim/earned.ts";
+import { PRESS_ICON, PRESS_NAME, earnCard, openNow, opener, shapeGlyph } from "./earned.ts";
 import "./table.css";
 
 const KEY = "fleet-commander.playbook";
@@ -87,6 +90,8 @@ const state = {
   note: "",
   next: null as { label: string; run: () => void } | null,
   back: () => {},
+  /** What the player has opened: locked plays show dim, locked shapes and presses cannot be picked. */
+  open: openNow() as Open,
 };
 
 let root: HTMLElement;
@@ -108,6 +113,7 @@ function build(el: HTMLElement) {
     <aside>
       <div class="name"><input maxlength="24" aria-label="Card name" placeholder="Name this play">${button("save", Save, "Keep this card", "↵")}${button("test", FlaskConical, "Test", "T", `Fly it ${DRILL_SEEDS.length} times against a screened carrier.`)}</div>
       <div class="result" aria-live="polite"></div>
+      <ul class="plays" aria-label="Your plays"></ul>
       <div class="defense" aria-label="Your defense"></div>
       <ol class="hand" aria-label="Your hand"></ol>
       <ul class="book" aria-label="Your cards"></ul>
@@ -176,10 +182,10 @@ function build(el: HTMLElement) {
     else if (e.key.toLowerCase() === "t") return test();
     else if (e.key.toLowerCase() === "g") return void state.next?.run();
     else if (e.key.toLowerCase() === "c") { state.draft = { id: "", name: "", arms: [] }; state.result = null; }
-    else if (e.key.toLowerCase() === "f") return setDef({ ...state.def, shape: SHAPE_PICKS[(SHAPE_PICKS.indexOf(state.def.shape) + 1) % SHAPE_PICKS.length] });
+    else if (e.key.toLowerCase() === "f") return setDef({ ...state.def, shape: nextShape(state.def.shape) });
     else if (e.key === "-" || e.key === "_") return setDef(nudgeLine(state.def, -1));
     else if (e.key === "=" || e.key === "+") return setDef(nudgeLine(state.def, 1));
-    else if (n >= 4 && n <= 6) return togglePress(TRIGGERS[n - 4]);
+    else if (n >= 4 && n <= 6) return pressOpen(TRIGGERS[n - 4]) ? togglePress(TRIGGERS[n - 4]) : void 0;
     else if (e.key.toLowerCase() === "d") return setDef({ ...state.def, danger: !state.def.danger });
     else return;
     draw();
@@ -269,6 +275,7 @@ function draw() {
       + `<button type="button" class="icon${slot >= 0 ? " on" : ""}" data-hand="${esc(c.id)}" ${slot >= 0 ? tip("Take it out of your hand", "", HAND_KEYS[slot]) : tip("Put it in your hand")}>${slot >= 0 ? keycap(HAND_KEYS[slot]) : icon(BookmarkPlus)}</button>`
       + `<button type="button" class="icon${doomed ? " doomed" : ""}" data-bin="${esc(c.id)}" ${tip(doomed ? "Tap again to delete" : "Delete")}>${icon(Trash2)}</button></li>`;
   }).join("");
+  q(".plays").innerHTML = PLAYS.map((p) => earnCard({ k: "play", id: p.id }, state.open.plays.has(p.id) ? "open" : "locked")).join("");
   drawDefense();
   const go = q('[data-act="go"]');
   go.hidden = !state.next;
@@ -280,17 +287,9 @@ function draw() {
 
 /** The shapes in the order F steps through them; none is the ring round the flagship. */
 const SHAPE_PICKS: (ShapeId | undefined)[] = [undefined, ...SHAPES];
-/** A shape as its drawing: a dot a wing, the back band at the bottom (your flagship's side), the front at the top. */
-const shapeGlyph = (s: ShapeId): IconNode => s.split("-").flatMap((n, band) =>
-  Array.from({ length: Number(n) }, (_, i): IconNode[number] => ["circle", { cx: 12 + (i - (Number(n) - 1) / 2) * 7, cy: 19 - band * 7, r: 2.6, fill: "currentColor" }]));
+const nextShape = (s: ShapeId | undefined) => { const open = SHAPE_PICKS.filter(shapeOpen); return open[(open.indexOf(s) + 1) % open.length]; };
 const LINE_ICON = { deep: ArrowDownToLine, mid: Minus, high: ArrowUpToLine } as const;
 const LINE_MORE = { deep: "Close to the flagship: safe, but the middle is theirs.", mid: "Halfway out.", high: "Out toward them: catches them early, leaves space behind." } as const;
-const PRESS_ICON: Record<Trigger, IconNode> = { bomber: Target, alone: UserX, launch: PlaneTakeoff };
-const PRESS_NAME: Record<Trigger, [string, string]> = {
-  bomber: ["Press bombers", "A wing chases a bomber that flies into its band."],
-  alone: ["Press the loner", "A wing chases an enemy wing in its band with no friend near it."],
-  launch: ["Press the launch", "A wing chases a flight just off their carrier's deck."],
-};
 /** A plain ring at a mid line with nothing on is no defense to carry: a card keeps its old meaning. */
 const plain = (d: Defense) => !d.shape && d.line === "mid" && !d.press.length && !d.danger;
 
@@ -304,11 +303,22 @@ function togglePress(t: Trigger | undefined) {
   setDef({ ...state.def, press: state.def.press.includes(t) ? state.def.press.filter((p) => p !== t) : [...state.def.press, t] });
 }
 
+/** The shapes and presses won so far: a locked one is dim, with a lock, and cannot be picked. */
+const shapeOpen = (s: ShapeId | undefined) => !s || state.open.shapes.has(s);
+const pressOpen = (t: Trigger) => state.open.press.has(t);
+const locked = (html: string, why: string) => html.replace('class="ord', 'disabled class="ord locked').replace(/data-more="[^"]*"/, `data-more="${esc(why)}"`).replace("</button>", `${icon(Lock, 12, { class: "lk" })}</button>`);
+
 function drawDefense() {
   const d = state.def, on = (b: boolean) => (b ? "ord on" : "ord");
-  const shapes = SHAPE_PICKS.map((s) => control({ glyph: s ? shapeGlyph(s) : CircleDashed, name: s ? `Shape ${s}` : "No shape", more: s ? "Your fighter wings in bands from the flagship out: back, middle, front." : "Your fighter wings spread round the flagship.", key: "F", cls: on(d.shape === s), attrs: `data-shape="${s ?? ""}"` }));
+  const shapes = SHAPE_PICKS.map((s) => {
+    const c = control({ glyph: s ? shapeGlyph(s) : CircleDashed, name: s ? `Shape ${s}` : "No shape", more: s ? "Your fighter wings in bands from the flagship out: back, middle, front." : "Your fighter wings spread round the flagship.", key: "F", cls: on(d.shape === s), attrs: `data-shape="${s ?? ""}"` });
+    return s && !shapeOpen(s) ? locked(c, `Win ${opener({ k: "shape", id: s })} to open it.`) : c;
+  });
   const lines = LINES.map((l) => control({ glyph: LINE_ICON[l], name: `${l[0].toUpperCase()}${l.slice(1)} line`, more: LINE_MORE[l], key: l === "deep" ? "-" : l === "high" ? "=" : "", cls: on(d.line === l), attrs: `data-line="${l}"` }));
-  const press = TRIGGERS.map((t, i) => control({ glyph: PRESS_ICON[t], name: PRESS_NAME[t][0], more: `${PRESS_NAME[t][1]} A few seconds, then back to its band.`, key: String(4 + i), cls: on(d.press.includes(t)), attrs: `data-press="${t}"` }));
+  const press = TRIGGERS.map((t, i) => {
+    const c = control({ glyph: PRESS_ICON[t], name: PRESS_NAME[t][0], more: `${PRESS_NAME[t][1]} A few seconds, then back to its band.`, key: String(4 + i), cls: on(d.press.includes(t)), attrs: `data-press="${t}"` });
+    return pressOpen(t) ? c : locked(c, `Win ${opener({ k: "press", id: t })} to open it.`);
+  });
   const danger = control({ glyph: Footprints, name: "Danger man", more: "One wing marks their bombers all the time; the rest hold the shape.", key: "D", cls: on(d.danger), attrs: `data-act="danger"` });
   q(".defense").innerHTML = [shapes, lines, [...press, danger]].map((g) => `<div class="grp">${g.join("")}</div>`).join("");
 }
@@ -318,7 +328,10 @@ export function showTable(el: HTMLElement, opts: { next: { label: string; run: (
   if (!root) build(el);
   state.next = opts.next; state.back = opts.back; state.stroke = null; state.doomed = "";
   state.def = loadBook().defense ?? RING;
+  state.open = openNow();
   draw();
 }
 
-export const tableState = () => ({ draft: state.draft, role: state.role, pen: state.pen, result: state.result, next: state.next?.label ?? null });
+export const tableState = () => ({ draft: state.draft, role: state.role, pen: state.pen, result: state.result, next: state.next?.label ?? null,
+  /** The plays on the Table's list, open and locked, as the player sees them. */
+  plays: [...root.querySelectorAll<HTMLElement>(".plays [data-earn]")].map((li) => ({ id: li.dataset.earn ?? "", locked: li.classList.contains("locked") })) });
