@@ -28,7 +28,7 @@ const LFO = lfo({
 });
 
 export default qBox({
-  drive: { ohms: "2M", part: "16mm 2M A" },
+  drive: { ohms: "2M", part: "16mm 2M C" },
   opamps: ["U1", "U2"],
   film: FILM_SHORT,
   gap: 0.5,

@@ -32,7 +32,7 @@
 "R18","680","680","axial_p2.54mm"
 "LED2","5mm warm-white LED","","pinrow2"
 "C7","1u","1u","axial_p5mm"
-"RV1","Alpha 16mm 1M A","","pinrow3_p5mm_id1.3mm_od2.3mm"
+"RV1","Alpha 16mm 1M C","","pinrow3_p5mm_id1.3mm_od2.3mm"
 "RV2","Alpha 16mm 100k A","","pinrow3_p5mm_id1.3mm_od2.3mm"
 "D1","1N5817","","axial_p10.16mm"
 "C8","100u","100u","electrolytic_p2.5mm"
