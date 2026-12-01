@@ -11,7 +11,7 @@ export const MAT = {
   dark: new THREE.MeshStandardMaterial({ color: 0x5f656e, roughness: 0.7, metalness: 0.3, flatShading: true }),
   window: new THREE.MeshBasicMaterial({ color: 0xfff1c8 }),
   engine: new THREE.MeshBasicMaterial({ color: ENGINE_BLUE }),
-  // The Compact's: rusted plate, ochre where it was patched, black iron for the frames, amber lamps, orange fire.
+  // The Liberation's: rusted plate, ochre where it was patched, black iron for the frames, amber lamps, orange fire.
   rust: new THREE.MeshStandardMaterial({ color: 0x9a6a45, roughness: 0.82, metalness: 0.25, flatShading: true }),
   ochre: new THREE.MeshStandardMaterial({ color: 0xb98a46, roughness: 0.78, metalness: 0.2, flatShading: true }),
   iron: new THREE.MeshStandardMaterial({ color: 0x3f322a, roughness: 0.9, metalness: 0.3, flatShading: true }),

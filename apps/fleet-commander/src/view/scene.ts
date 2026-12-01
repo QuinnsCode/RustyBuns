@@ -34,7 +34,7 @@ export interface Overlay {
   rings: { x: number; z: number; r: number; color: number }[];
   /** Soft ovals on the table with no edge (a zone's field): half-lengths `along` and `across` the heading `axis`. */
   glows: { x: number; z: number; along: number; across: number; axis: number; side: Side; alt: number }[];
-  /** In the theater: the Compact ships, wings and mines your side sees. The rest are not drawn. */
+  /** In the theater: the Liberation ships, wings and mines your side sees. The rest are not drawn. */
   sees?: Set<number>;
 }
 

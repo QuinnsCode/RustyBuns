@@ -123,7 +123,7 @@ export const routesOn = (card: Card, t: Facing) => card.arms.map((a) => ({ role:
 export function callCard(w: World, id: string, target: number): string {
   const card = w.hand?.find((c) => c.id === id), t = ship(w, target);
   if (!card) return "That card isn't in your hand.";
-  if (!t || t.side !== "rim") return `${card.name}: mark a Compact ship first.`;
+  if (!t || t.side !== "rim") return `${card.name}: mark a Lumidian ship first.`;
   send(w, { at: landsAt(w, CARD_LAG), k: "card", card: id, target });
   w.comms.push({ t: w.t, side: "navy", who: "You", say: `${card.name} on the ${t.name}.` });
   return "";

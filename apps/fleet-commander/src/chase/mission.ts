@@ -1,7 +1,7 @@
 // The bonus mission mid-chase: once you have fought two systems, the campaign screen offers one side battle before the
 // jump, or none. Each is one idea and about two minutes, and costs a watch of their rally (campaign.ts takeMission).
-//   convoy  three Compact supply haulers run for the lane out. Each one you kill slows their rally.
-//   rescue  a crippled destroyer of yours is adrift and Compact corvettes are closing. Kill them and she joins you.
+//   convoy  three Lumidian supply haulers run for the lane out. Each one you kill slows their rally.
+//   rescue  a crippled destroyer of yours is adrift and Lumidian corvettes are closing. Kill them and she joins you.
 // Plain data and a brain on the seeded sim, no DOM.
 import type { Role, ShipKind } from "../names.ts";
 import { addShip, fx, say, ship, type Ship, type World } from "../sim/world.ts";

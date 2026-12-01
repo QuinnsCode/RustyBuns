@@ -63,7 +63,7 @@ test("the interdictor on the lane drags reinforcements onto itself, shields down
   for (const s of dropped) expect(Math.cos(fl.a) * (s.x - fl.x) + Math.sin(fl.a) * (s.z - fl.z)).toBeLessThan(0);
 });
 
-test("rake the world and the Compact's temper answers: a zealot shields the land, a pragmatist broadsides your flagship", () => {
+test("rake the world and the Liberation's temper answers: a zealot shields the land, a pragmatist broadsides your flagship", () => {
   const answer = (temper: "zealot" | "pragmatist") => {
     const w = battle({ seed: 5, kind: "assault", strength: 2, temper });
     run(w, 5);

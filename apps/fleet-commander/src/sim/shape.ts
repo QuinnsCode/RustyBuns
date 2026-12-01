@@ -12,7 +12,7 @@ declare module "./world.ts" {
     defense?: Partial<Record<Side, Defense>>;
   }
   interface Ship {
-    /** A captain's own defense, over its side's: what a Compact captain's temper gives it. */
+    /** A captain's own defense, over its side's: what a Lumidian captain's temper gives it. */
     defense?: Defense;
   }
 }
@@ -66,7 +66,7 @@ export const nudgeLine = (d: Defense, by: -1 | 1): Defense => ({ ...d, line: LIN
 
 export const defenseOf = (w: World, side: Side): Defense => w.defense?.[side] ?? RING;
 
-/** The Compact calls the same plays, so its captains hold shapes too, one a temper: a zealot a high line pressing on
+/** The Liberation calls the same plays, so its captains hold shapes too, one a temper: a zealot a high line pressing on
  *  everything, a pragmatist a mid line pressing only on bombers, a cagey one deep, with a danger man on your bombers,
  *  pressing on a wing caught alone. */
 export const TEMPER_DEFENSE: Record<World["rimTemper"], Defense> = {
@@ -76,7 +76,7 @@ export const TEMPER_DEFENSE: Record<World["rimTemper"], Defense> = {
 };
 /** Under this much of its hull a captain drops its line deep. */
 export const HURT = 0.5;
-/** A Compact captain's defense now: its temper's, dropped deep once its own ship is hurt. */
+/** A Lumidian captain's defense now: its temper's, dropped deep once its own ship is hurt. */
 export const captainDefense = (temper: World["rimTemper"], s: Ship): Defense =>
   s.hull / s.hullMax < HURT ? { ...TEMPER_DEFENSE[temper], line: "deep" } : TEMPER_DEFENSE[temper];
 

@@ -1,0 +1,19 @@
+{
+  "id": "leapfrog",
+  "about": "You walk onto the bridge as an instructor in training; your old drill instructor, now outranked, salutes first.",
+  "seconds": 14,
+  "order": 12,
+  "cast": { "you": "leap.you", "chief": "leap.instructor", "table": "bridge.table" },
+  "assets": { "set.bridge": "bridge.floor", "prop.holotable": "bridge.table", "cast.engineer": "leap.you", "cast.instructor": "leap.instructor" },
+  "takes": [
+    { "shot": "track", "seconds": 5, "subject": "you", "offset": [ 0.8, 2.1, 4.2 ], "lag": 0.15, "look": 1.5, "lens": 42 },
+    { "shot": "overShoulder", "seconds": 4.5, "subject": "you", "look": "chief" },
+    { "shot": "overShoulder", "seconds": 4.5, "subject": "chief", "look": "you" }
+  ],
+  "events": [
+    { "at": 0, "cue": "walk.go" },
+    { "at": 0.6, "card": { "text": "Instructor in training", "sub": "Combat engineer school, Corvanth" }, "seconds": 3.5 },
+    { "at": 5.4, "line": { "who": "Chief Dane", "text": "Instructor Arvale. I taught you to stand like that." }, "seconds": 3.6 },
+    { "at": 9.8, "line": { "who": "Instructor Arvale", "text": "You taught me the rest of it too, Chief. At ease." }, "seconds": 3.6 }
+  ]
+}

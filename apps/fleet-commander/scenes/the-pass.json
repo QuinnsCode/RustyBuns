@@ -1,6 +1,6 @@
 {
   "id": "the-pass",
-  "about": "The Sovereign crosses the star's face with its shields burned off; the Compact comes out of the glare and takes its shot.",
+  "about": "The Sovereign crosses the star's face with its shields burned off; the Liberation comes out of the glare and takes its shot.",
   "seconds": 14,
   "order": 10,
   "cast": { "star": "pass.star", "sovereign": "pass.sovereign", "strike": "pass.strike", "where": "pass.where" },

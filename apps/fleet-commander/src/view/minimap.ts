@@ -1,4 +1,4 @@
-// The minimap: the whole theater in a corner, drawn in 2D from the sim and the fog. Your ships and wings, the Compact
+// The minimap: the whole theater in a corner, drawn in 2D from the sim and the fog. Your ships and wings, the Liberation
 // ones your sensors see, the strongpoints by owner, the wells, and the box the camera sees. A click on it moves the
 // view there; the page turns a right-click into an order at that point.
 import type { World } from "../sim/world.ts";
@@ -50,7 +50,7 @@ export class Minimap {
       const r = s.kind === "destroyer" || s.kind === "dreadnought" || s.kind === "bulwark" || s.kind === "station" ? 3.4 : 2.4;
       dot(s.x, s.z, r, s.side === "navy" ? (sel.has(s.id) ? "#ffffff" : "#63e6ff") : s.id === target ? "#ff5a4a" : "#ff9a4d");
     }
-    // Last-known positions of Compact hulls your sensors lost: hollow rings.
+    // Last-known positions of Lumidian hulls your sensors lost: hollow rings.
     for (const [id, g] of ghosts ?? []) if (!sees.has(id)) { c.strokeStyle = "rgba(255,154,77,0.55)"; c.lineWidth = dpr; c.beginPath(); c.arc(u(g.x), v(g.z), 3 * dpr, 0, Math.PI * 2); c.stroke(); }
     if (view) {
       c.strokeStyle = "rgba(240,246,255,0.8)"; c.lineWidth = dpr;

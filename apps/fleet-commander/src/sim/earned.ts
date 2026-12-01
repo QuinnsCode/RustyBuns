@@ -1,6 +1,6 @@
 // Earned plays: a new player opens with four plays and the plain ring, and each level won opens what it taught, so
 // the playbook grows with the player. A level lends what its lesson calls while you fight it, so every level can be
-// won the first time. Only the player's keys and buttons ask: the sim, the Compact's captains, the tests and the
+// won the first time. Only the player's keys and buttons ask: the sim, the Liberation's captains, the tests and the
 // balance script call every play as before. Plain data, no DOM; the save is view/earned.ts.
 import type { PlayId } from "./plays.ts";
 import type { ShapeId } from "./shape.ts";
