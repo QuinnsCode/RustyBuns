@@ -19,6 +19,8 @@ export function putDesign(list: Design[], d: Design, max: number): Design[] | nu
   if (list.some((x) => x.id === d.id)) return list.map((x) => (x.id === d.id ? d : x));
   return list.length < max ? [d, ...list] : null;
 }
+/** The one saved last, or null for none. */
+export const newest = (list: readonly Design[]): Design | null => list.reduce<Design | null>((a, d) => (!a || d.at > a.at ? d : a), null);
 /** A copy with its own id, so neither side's changes reach the other. */
 export const copyOf = (d: Design, now = Date.now()): Design => ({ ...structuredClone(d), id: `d-${crypto.randomUUID().slice(0, 13)}`, at: now });
 
