@@ -52,6 +52,9 @@ export default defineConfig({
     SUPER_ADMIN_EMAIL: { type: "secret", op: "op://eqosys/admin/password", optional: true },
     // Signs the tokens apps check against /.well-known/jwks.json; `bun scripts/keygen.ts` makes one. No key, no token.
     EQOSYS_SIGNING_KEY: { type: "secret", op: "op://eqosys/signing-key/password", optional: true },
+    // Where an event's first report is pushed (src/event-reports.ts): the owner's ntfy topic URL, the same item FM DAW's
+    // room-tier alerts use, so one phone hears both. Missing, reports still wait on /events and nothing is pushed.
+    ALERT_NTFY: { type: "secret", op: "op://fm-daw/alert-ntfy/password", optional: true },
   },
   experimental: { wheel: "human" },
   // Its own name; every other *.qntbr.com name stays with the wildcard route in front of qntbr.com.

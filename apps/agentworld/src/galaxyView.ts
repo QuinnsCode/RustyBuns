@@ -16,7 +16,7 @@ import { Mount } from "@effect/ui";
 import { Effect, Option, Queue, Schema } from "effect";
 import { currentPage, unsavedKey, watchPage } from "./agent.ts";
 import { COMMON_CITY } from "./commonCity.ts";
-import type { Land } from "./land.ts";
+import { type Land, walkable } from "./land.ts";
 import type { Content, Person, Scene3d } from "./land3d.ts";
 import { Claimed, FromGalaxy, type Look, lookOf, type Plot, Plots, Robot, type ToGalaxy, VIEW_MAX, type Walker } from "./galaxy.ts";
 import { ROBOT_ICON, robotShop, type RobotShop } from "./robotShop.ts";
@@ -184,7 +184,7 @@ function read(id: string, three: NonNullable<G["three"]>): Promise<Land | null> 
     await idle();
     const page = id === myPlot ? currentPage() : await savedWorld(id);
     // Your own models by your room, anyone else's by their plot's public id: never by their room.
-    const land = page ? await three.landOf(page, id === myPlot ? `/api/r/${home}/files/` : `/api/galaxy/file/${id}/`) : null;
+    const land = page ? await (id === myPlot ? three.landOf(page, `/api/r/${home}/files/`) : three.landOf(page, `/api/galaxy/file/${id}/`, three.NEIGHBOUR_BYTES)) : null;
     if (asked.get(id) === next) lands.set(id, land);
     return land;
   }).catch(() => null);
@@ -241,8 +241,22 @@ async function onPlot(g: G, ready?: readonly Plot[]) {
   if (g.live.id && (g.live.kind === "neighbour" || g.live.kind === "picture")) void g.passport.stamp(g.live.id);
 }
 
-/** Walk by (dx, dz) plots: off an edge, onto the plot next door from its opposite edge. */
+/** Whether you may stand at (x, z) in plots across the galaxy: not inside a wall its land's world put up (the kit's
+ *  `block`, buildings, tall boxes). Lands not read yet have none. */
+function free(g: G, x: number, z: number) {
+  const px = Math.floor(x), pz = Math.floor(z), id = g.plots.get(key(px, pz))?.id;
+  return walkable(id ? lands.get(id) : null, x - px, z - pz);
+}
+
+/** Walk by (dx, dz) plots: off an edge, onto the plot next door from its opposite edge. A wall stops you, and you slide
+ *  along it; standing in one already (a world rebuilt round you), you can walk out. */
 function move(g: G, dx: number, dz: number): Promise<void> {
+  const x = g.plot.x + g.pos.x, z = g.plot.y + g.pos.z;
+  if (free(g, x, z) && !free(g, x + dx, z + dz)) {
+    if (free(g, x + dx, z)) dz = 0;
+    else if (free(g, x, z + dz)) dx = 0;
+    else return g.moving;
+  }
   g.pos.x += dx; g.pos.z += dz;
   let crossed = false;
   while (g.pos.x >= 1) { g.pos.x -= 1; g.plot.x++; crossed = true; }

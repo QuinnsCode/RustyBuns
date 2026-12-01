@@ -62,7 +62,7 @@ async function route(req: Request, env: Env): Promise<Response> {
   if (p[1] === "openapi.json" && !p[2]) return json(openapi(origin));
   // The sealed engine's key, for the browser to open it: public, the hero wave needs it before sign-in.
   if (p[1] === "engine" && p[2] === "key" && !p[3] && req.method === "GET") {
-    const key = await engineKey({ ARTSTEW_URL: env.ARTSTEW_URL, license: env.QCRM_LICENSE, host: env.BETTER_AUTH_URL, version: VERSION });
+    const key = await engineKey({ ARTSTEW_URL: env.ARTSTEW_URL, ARTSTEW: env.ARTSTEW, license: env.QCRM_LICENSE, host: env.BETTER_AUTH_URL, version: VERSION });
     return key ? json({ key } satisfies EngineKey) : error(402, "engine locked: license not paid");
   }
   if (p[1] === "mcp" && !p[2]) return mcp(req, env, (r) => handleApi(r, env));

@@ -1,12 +1,13 @@
 // Signs in the galaxy, the page's side (sign.ts has the rules): ask for your signature before your first visit and on
 // "Sign again", stand each nearby plot's sign in the scene, and give every other person's sign a "Hide this" button.
-// Hiding is for you only and this browser keeps it. Every sign read goes through the SignReply guard.
+// Hiding takes it from your view at once (this browser keeps it) and tells the server, which takes the sign down for
+// everyone once enough people have (sign.ts, TAKE_DOWN). Every sign read goes through the SignReply guard.
 import { arr, check, str } from "@rustybuns/util/guard";
 import { getJson, parseJson } from "@rustybuns/util/http";
 import { bearer } from "./account.ts";
 import type { Plot } from "./galaxy.ts";
 import type { Scene3d } from "./land3d.ts";
-import { type Point, SignReply } from "./sign.ts";
+import { type Point, SignReply, TAKE_DOWN } from "./sign.ts";
 import { signPad } from "./signPad.ts";
 
 const HIDDEN = "agentworld:hidden-signs";
@@ -51,6 +52,7 @@ export function gallerySigns(layer: HTMLElement) {
     try { localStorage.setItem(HIDDEN, JSON.stringify([...hidden].slice(-2000))); } catch { /* private window: this visit only */ }
     wanted.delete(k);
     take(k);
+    void bearer().then((auth) => fetch(`/api/galaxy/sign/${id}/hide`, { method: "POST", headers: auth })).catch(() => null);
   };
 
   const stand = (k: string, p: Plot, id: string, strokes: Point[][]) => {
@@ -63,6 +65,7 @@ export function gallerySigns(layer: HTMLElement) {
       button.className = "sign-hide";
       button.textContent = "Hide this";
       button.setAttribute("aria-label", "Hide this sign");
+      button.title = `Gone for you now, and for everyone once ${TAKE_DOWN} people hide it`;
       button.dataset.plot = k;
       button.hidden = true;
       button.addEventListener("click", () => hide(k, id));

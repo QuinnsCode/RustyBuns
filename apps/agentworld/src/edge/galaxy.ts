@@ -6,13 +6,15 @@
 // asked by Rooms at /spend: the Worker sends only /api paths here from outside.
 import { Seats } from "@rustybuns/util/seats";
 import type { RoomCtx, RoomSocket } from "@rustybuns/util/room";
+import { KEY_ROOM } from "../agentKey.ts";
 import { Budget, MODELS_MAX } from "../budget.ts";
 import { prefixed } from "../saved.ts";
 import { Galaxy as Plots, type FromGalaxy, type Hub, joined, type Kv, left, walked, type Walker } from "../galaxy.ts";
+import { eqosysAt, type EqosysBinding } from "@rustybuns/util/token";
 import { EQOSYS, whoSent } from "../who.ts";
 
 interface Stub { fetch(r: Request): Promise<Response> }
-interface Env { ROOM: { idFromName(name: string): unknown; get(id: unknown): Stub }; EQOSYS_URL?: string }
+interface Env { ROOM: { idFromName(name: string): unknown; get(id: unknown): Stub }; EQOSYS_URL?: string; /** eqosys's Worker, when bound (wrangler.jsonc has no binding yet: #6750). */ EQOSYS?: EqosysBinding }
 
 // A position is a few dozen bytes; a page sends at most 10 a second.
 const LIMITS = { maxBytes: 256, rate: 12, burst: 24 };
@@ -24,7 +26,7 @@ export class Galaxy {
   private budget: Budget;
   private modelBudget: Budget;
   constructor(ctx: RoomCtx & { storage: Kv }, private env: Env) {
-    this.plots = new Plots(ctx.storage, (req) => whoSent(req, env.EQOSYS_URL || EQOSYS));
+    this.plots = new Plots(ctx.storage, (req) => whoSent(req, eqosysAt(env, EQOSYS)));
     this.sockets = new Seats(ctx, LIMITS);
     this.budget = new Budget(ctx.storage);
     this.modelBudget = new Budget(prefixed(ctx.storage, "m:"), MODELS_MAX);
@@ -39,7 +41,10 @@ export class Galaxy {
     const url = new URL(req.url);
     if (url.pathname === "/spend") return this.budget.http(req);
     if (url.pathname === "/spend-models") return this.modelBudget.http(req);
-    const rest = url.pathname === "/api/me/world" ? "/me/world" : url.pathname.replace(/^\/api\/galaxy/, "");
+    // The Worker asks which room a key opens (../agentKey.ts): the body is the key.
+    if (url.pathname === KEY_ROOM) return new Response(await this.plots.keyRoom(await req.text()));
+    if (url.pathname === "/free-models") return this.modelBudget.http(req, true);
+    const rest = url.pathname.startsWith("/api/me/") ? url.pathname.slice("/api".length) : url.pathname.replace(/^\/api\/galaxy/, "");
     if (rest === "/socket") {
       const p = await this.plots.seat(req);
       if (p instanceof Response) return p;

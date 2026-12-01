@@ -48,7 +48,7 @@ pill, the small card and the help all read it. **Hide** puts the console away, *
 |---|---|---|
 | Connect | **Open Terminal, paste this, press Enter**, and one Copy | Copy |
 | Waiting | **Claude asks if you trust this folder: say yes.** Claude already open? Type `/exit`, then paste the line again | a hello or a call |
-| Help (60 s) | Three checks: install Claude Code, `/mcp` says connected, paste in Terminal and not in Claude | a hello or a call |
+| Help (60 s) | The connect check: the step that failed (the line never ran in Terminal, or it ran and Claude didn't come), asked again every 10 s. Other agents: paste it in chat, let it run curl | a hello or a call |
 | Connected | **Now tell Claude what you want**: ideas to copy (`src/asks.ts`) and a note box | the first build or edit |
 | Building | The files going up | a clean load makes it |
 | Made | **How your land is built**: the kit parts `world.js` calls, each an icon with its count (`src/parts.ts`), the files and their size, every version kept in Cloudflare Artifacts; two buttons, **Edit it** (copies `Change my world: `) and **Explore the galaxy** (Undo, Start over, Export GIF and Share stay in Cmd+K) | |
@@ -60,8 +60,12 @@ Made, agent or not.
 The line, for Claude Code, safe to run twice:
 
 ```
-mkdir -p ~/agentworld && cd ~/agentworld && (claude mcp remove agentworld >/dev/null 2>&1; claude mcp add --transport http agentworld <room>/mcp) && claude
+mkdir -p ~/agentworld && cd ~/agentworld && (claude mcp remove agentworld >/dev/null 2>&1; claude mcp add --transport http agentworld <room>/mcp) && (curl -sm5 -o /dev/null -X POST <room>/added; claude)
 ```
+
+**The connect check** (`src/connect.ts`): the line tells the room it ran (`POST <room>/added`, once `claude mcp add`
+worked; at most 5 s, and Claude starts either way), and any MCP request says Claude came. `GET <room>/check` answers how
+long ago each was heard; Help shows the first step missing since the Copy, or that the page can't reach the room.
 
 (`<room>` is the room's API link, `/api/r/<room>`.) **Not using Claude Code?** shows a prompt to paste into any agent
 that can run `curl`; its first call connects the same way.
@@ -102,7 +106,7 @@ agent is told to follow it for the world only. The ways in:
   - opencode: `opencode mcp add agentworld --url <room>/mcp`
   - T3 Code runs Claude Code or Codex underneath, so add the server to whichever one it runs.
 
-  The agent is listed three tools: `world_build`, `world_edit` and `page_status`, so it reads little. Add the line with
+  The agent is listed four tools: `world_build`, `world_edit`, `page_status` and `page_read_file` (so a new session can read a world it didn't write), so it reads little. Add the line with
   `<room>/mcp?all` to be listed every tool below.
 - **Paste into any agent** (**Not using Claude Code?**). "Copy" gives you a few lines that say: use `world_build` if you have it, and if not,
   write `world.js` and post it with `curl`. Nothing to install.
@@ -158,6 +162,14 @@ on.
 
 The room's link is its key (signing in names you, it doesn't lock the room), so share it only with agents you want
 building your world.
+
+**The keyed door** (#6696, step 1 of the agent folder). Signed in, `POST /api/me/key` from the page gives a key for your
+world, shown once, and `/api/agent/mcp`, the same address for everyone. An agent sends `Authorization: Bearer <key>`
+on every request (the GET stream too); a wrong or old key gets a 401 that says to press New key. Through this door no
+reply names the room: the page is `<site>/world`, `world_connect` and `?all` aren't offered, and a call whose
+arguments hold the key is refused, so the key can't end up in the world. Posting again makes a new key and throws the
+old one away (five at once, then one a minute). The Galaxy keeps only a hash of the key (`src/agentKey.ts`). The room
+link still works as before. No screen offers it yet; the agent folder that carries it comes next.
 
 ### Build while the page is closed
 
@@ -234,7 +246,7 @@ kit's scene, so anything that hands the scene's shapes on carries them too. Thin
 | `sign(text, { x, z, size, turn })` | A wooden sign with pixel letters the kit draws itself (A to Z, 0 to 9, `. , ! ? ' - : /`, `\n`), 60 characters, readable from both sides |
 | `creature({ sprite or voxels, palette, area, speed, wander, flee, follow })` | Something alive that roams its area, runs from a visitor within `flee`, or comes to one within `follow` |
 | `near(x, z, radius, onEnter, onLeave)` | Something that happens when a visitor walks up, and when they walk away |
-| `block(x, z, w, d)` | Nobody walks there: a 32 by 32 grid over the plot, posted to the page as `{ agentworld_world: true, kind: "solid", grid }` (1024 of `0` and `1`, north row first). Buildings, tall boxes and voxels mark their own; the middle of each edge stays open |
+| `block(x, z, w, d)` | Nobody walks there, in the galaxy too: a 32 by 32 grid over the plot, sent with the land as `solid` (1024 of `0` and `1`, north row first). Buildings, tall boxes and voxels mark their own; the middle of each edge stays open. A walker slides along a wall, and one standing inside a wall can walk out |
 
 `test/fixtures/rain-city.js` is a whole rainy neon town by a river in 20 lines of it: streets, lit buildings, a sign and a cat.
 
@@ -256,8 +268,8 @@ C's estimate is 26 tokens (4%) under B's, a tie within 5 percent with the same c
 tokens; C took 6 (two of them refused: code inside a `curl` line trips its shell checks), 31 s and 4,100.
 
 `test/tokens.test.ts` fails when the default door passes the budget in `test/tokens.json`, or stops being tied for
-cheapest. The budget only goes down, with one exception: it rose from 625 to 655 when the kit gained a land's air
-(`mood`, `smoke`, `flyers`, `grass`, `flowers`, `glow`, about 30 tokens an AI has to be told), then came down to 649 when the line about models went. For Claude's own count on a live room: `apps/codesplitter/scripts/tool-tokens.ts`.
+cheapest (within 15%). The budget only goes down, with two exceptions: it rose from 625 to 655 when the kit gained a land's air
+(`mood`, `smoke`, `flyers`, `grass`, `flowers`, `glow`, about 30 tokens an AI has to be told), then came down to 649 when the line about models went, and rose to 699 (2026-12-01, the owner's call) when `page_read_file` joined the MCP list so a new session can read a world it didn't write, which put code mode 12% over the skill. For Claude's own count on a live room: `apps/codesplitter/scripts/tool-tokens.ts`.
 
 From a script or the console, the same tools are on `window.__commands`:
 
@@ -309,7 +321,9 @@ and whose lands are read. Signed out, the locked tile is the way to sign in.
 **You sign for your land.** Before your first visit a card-reader pad comes up: scrawl on the X with a finger or a
 mouse, **Clear** to start over, **Done** (greyed out until something is drawn). Your scrawl then stands as a wooden sign
 on your land, and your neighbours see it. **Sign again** (top right, or "Sign for your land" in Cmd+K) replaces it.
-Every other person's sign has a **Hide this** button: it goes for you only, and this browser keeps it hidden.
+Every other person's sign has a **Hide this** button: it goes from your view at once, and this browser keeps it hidden.
+Once three different signed-in people have hidden it (`POST /api/galaxy/sign/<id>/hide`), it comes down for everyone;
+its owner is asked to sign again on their next visit, and a new sign starts the count over.
 
 - Only the pen strokes are saved (points on a 600 by 300 pad, at most 60 strokes and 1,500 points), never a picture,
   and no text or upload is taken. `POST /api/galaxy/sign` writes the signed-in sender's own, a few at a time;
@@ -357,7 +371,9 @@ Agent Galaxy shows them too, for you and your neighbours, as the rest of your la
 becomes its average colour, and a model stands still, as posed when your land was read. A mesh over 20,000 vertices or
 40,000 triangles stays home. A neighbour's browser gets a model by your plot's public id
 (`GET /api/galaxy/file/<id>/hero.glb`), never by your room's link, so once you hold a plot your models are as public
-as your world.
+as your world. Walking past someone else's plot loads 12 MB of their models at most (`NEIGHBOUR_BYTES`,
+`src/land3d.ts`), so a phone doesn't pull down a room's 100 MB: a model past that stays empty there. Your own plot
+loads all of yours.
 
 `bun run dev` keeps the same repos in a temp folder (it needs `git`) and the models in memory until it stops.
 
@@ -389,9 +405,9 @@ The number of rooms has no limit, so what all of them together store does (`src/
 About $7 a month with everything full. One room may store 300 MB of world changes and 300 MB of models a day. The
 `Galaxy` object keeps the counts, of bytes as sent plus 4 KB a push.
 Past either, an upload is refused with a 507 that says why, and a changed world is not pushed: it stays in its Room's
-storage and opens as before. No repo is ever deleted, since a world is kept for good, and the count never goes down:
-once it is full, the owner raises `ALL_BYTES` (models: `MODELS_MAX`, which counts what was ever uploaded, taken away
-or not). The limits cover stored bytes, not operations.
+storage and opens as before. No repo is ever deleted, since a world is kept for good, and the worlds' count never goes down:
+once it is full, the owner raises `ALL_BYTES`. Models are the exception: R2 frees a model taken away or replaced, so
+its bytes go back to `MODELS_MAX`'s count of all (never to the day's, so a delete-and-upload loop still runs out). The limits cover stored bytes, not operations.
 The Worker runs for `/` and `/r/*` too, to write the link preview into the page.
 
 ## How it's put together
@@ -400,7 +416,7 @@ The Worker runs for `/` and `/r/*` too, to write the link preview into the page.
   function that changes it. A tool's JSON Schema for the agent comes from the same Schema that checks its call.
 - `src/flow.ts`: where the person is (the console's one state), as pure transitions.
 - `src/world.ts`: the sealed frame's document: `index.html` with the world's own styles put inline and its scripts
-  carried as `data:` URLs (so an error's line is the file's line), modules through an import map, the policy and the
+  carried as `data:` URLs (so an error's line is the file's line; `index.html`'s own scripts count `index.html`'s lines), modules through an import map, the policy and the
   reporter first. `src/starter.ts`: the
   starter desert's two files (`src/harbour.ts`, `reef.ts`, `orchard.ts` and `windmills.ts` are the ready-made worlds,
   with `showcase.ts` for what they share). `src/kit.ts`: `@world/kit`'s

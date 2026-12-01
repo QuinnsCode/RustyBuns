@@ -50,6 +50,8 @@ export interface Env {
   LOOPBACK_RETURNS?: string;
   /** A fine-grained GitHub token that may only write issues on the RustyBuns repo: what reports are filed with (reports.ts). Without it, /api/report answers 503. */
   GITHUB_REPORT_TOKEN?: string;
+  /** The owner's ntfy topic URL (https://ntfy.sh/<a long private topic>): an event's first report is pushed there (event-reports.ts). Unset, nothing is. */
+  ALERT_NTFY?: string;
   /** Workers Rate Limiting for reports: a few a minute per IP, ahead of the per-account count. Absent locally. */
   REPORT_LIMIT?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   /** Workers Rate Limiting for eq_execute: 10 programs a minute per account. Absent locally. */

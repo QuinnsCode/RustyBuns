@@ -1,11 +1,14 @@
 // Every game with page commands answers `<prefix>_how_to_play` on its landing: an agent new to the game reads the
 // goal, the controls on a computer and on a phone, and the first step from the words the page shows a person.
 // Each app's own dev server, one headless Chrome, the command called through window.__commands as an agent would.
+// The games load AT_ONCE at a time and the command is asked as soon as it answers: one by one with a fixed 4 s wait
+// each, this file was 65 s of the scripts job's 102 (#6640).
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
-import { chromePath, launchChrome, load, openTab, startVite } from "./chrome.ts";
+import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome.ts";
 
 setDefaultTimeout(600_000); // starts each game's vite and opens its landing in headless Chrome
+const AT_ONCE = 3; // a CI runner has 4 cores: each cold vite start is busy for a few seconds
 
 const GAMES = [
   ["mythic-masters", "mm"], ["two-fronts", "tf"], ["alien-disc-golf", "golf"], ["skate-tech-park", "skate"],
@@ -18,15 +21,20 @@ test.skipIf(!chromePath())("each game's landing says how to play: goal, computer
   const chrome = await launchChrome();
   const said: Record<string, HowTo> = {};
   try {
-    for (const [app, prefix] of GAMES) {
+    const ask = async ([app, prefix]: (typeof GAMES)[number]) => {
       const vite = await startVite(join(import.meta.dir, "../apps", app));
       try {
         const tab = await openTab(chrome.cdp, { w: 1280, h: 720 }, false, true);
-        await load(chrome.cdp, tab, vite.url, 4000);
-        said[app] = await tab.eval<HowTo>(`window.__commands.run("${prefix}_how_to_play")`);
+        await load(chrome.cdp, tab, vite.url, 0, 120_000);
+        const run = `window.__commands.run("${prefix}_how_to_play")`;
+        // Every field the checks below read, filled in; on a miss the checks say which one is short.
+        const full = `["goal", "desktop", "phone", "first"].every((k) => (h?.[k] ?? "").trim().length > 10) && h.steps?.length > 0`;
+        await waitFor(tab, `${app}'s ${prefix}_how_to_play`, `(async () => { const h = await ${run}; return ${full}; })()`, 60_000).catch(() => {});
+        said[app] = await tab.eval<HowTo>(run);
         await tab.close();
       } finally { vite.stop(); }
-    }
+    };
+    for (let i = 0; i < GAMES.length; i += AT_ONCE) await Promise.all(GAMES.slice(i, i + AT_ONCE).map(ask));
   } finally { chrome.stop(); }
   console.log(JSON.stringify(said, null, 1)); // what an agent reads, in the CI log
   for (const [app] of GAMES) {

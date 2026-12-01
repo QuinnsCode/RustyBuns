@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { appDir } from "./app-dirs.ts";
+import { testFiles } from "./ci-test-count.ts";
 
 // A docs-only PR under packages/ used to run every app's suite (PR #5404: 4635 tests for a skill file).
 test("only code under packages/, the lockfile and the apps workflow fan out to every app", () => {
@@ -129,7 +130,13 @@ test("a test lane's sparse checkout is its app, its `with` apps and the apps its
 // #5564: each job pays ~28 s before its first test, so the sub-minute suites run six to a job, and none splits into lanes.
 test("a full run puts every sub-minute suite with nothing to build or boot in a job of at most six, and lanes only the long ones", async () => {
   const root = (await Bun.$`git rev-list --max-parents=0 HEAD`.text()).trim();
-  const line = (await Bun.$`bun ${import.meta.dir}/ci-apps.ts test ${root}`.text()).split("\n").find((l) => l.startsWith("apps="))!;
+  const plan = (await Bun.$`bun ${import.meta.dir}/ci-apps.ts test ${root}`.text()).split("\n");
+  const line = plan.find((l) => l.startsWith("apps="))!;
+  // The root scripts' suite runs in lanes too (#6640): each fails fast, and every scripts test file is in exactly one.
+  const scripts: { test: string; shard: string }[] = JSON.parse(plan.find((l) => l.startsWith("scriptLanes="))!.slice(12)).include;
+  expect(scripts.map((l) => l.shard)).toEqual(["1/2", "2/2"]);
+  const named = scripts.flatMap((l) => { expect(l.test).toStartWith("bun test --bail ./scripts/"); return l.test.split(" ").slice(3); });
+  expect(named.sort()).toEqual(testFiles("bun test ./scripts", join(import.meta.dir, "..")).map((f) => `./${f}`).sort());
   const rows: { app: string; dir: string; test: string; shard: string; filters: string; sparse: string }[] = JSON.parse(line.slice(5)).include;
   const groups = rows.filter((r) => r.app.includes("+"));
   expect(groups.length).toBeGreaterThan(1);

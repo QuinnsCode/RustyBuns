@@ -4,7 +4,7 @@
 // eqosys signs with `sign` and serves `jwksOf`; an app verifies with `TokenChecker`, and its test signs its
 // own with `newKey` and `sign` instead of reaching into eqosys.
 import { b64url, digest, unb64url } from "./bytes.ts";
-import { arr, check, int, num, obj, oneOf, opt, str, type Of } from "./guard.ts";
+import { arr, bool, check, int, num, obj, oneOf, opt, str, type Of } from "./guard.ts";
 
 /** The most studios a token names: a token travels in a query, so it stays a few KB (TOKEN). */
 export const STUDIOS_MAX = 8;
@@ -242,6 +242,45 @@ export interface EqosysBinding { fetch(url: string, init?: RequestInit): Promise
 export function eqosysAt(env: { EQOSYS_URL?: string; EQOSYS?: EqosysBinding }, live: string): { eqosys: string; get?: EqosysBinding["fetch"] } {
   const eqosys = (env.EQOSYS_URL || live).replace(/\/$/, ""), bound = env.EQOSYS;
   return bound && eqosys === live ? { eqosys, get: (url, init) => bound.fetch(url, init) } : { eqosys };
+}
+
+/** What eqosys's /oauth/token answers for a code (apps/eqosys/src/oauth.ts). */
+const Traded = obj({ access_token: str(8192), id_token: opt(str(8192)), refresh_token: opt(str(100)), token_type: opt(str(40)), expires_in: opt(num(0, 1e9)), scope: opt(str(1000, { min: 0 })) });
+/** What eqosys's /oauth/userinfo answers: who, and whether eqosys has seen them prove the email. */
+export const EqosysUser = obj({ sub: str(200), email: str(320), email_verified: opt(bool()), name: opt(str(200, { min: 0 })) });
+
+/**
+ * "Sign in with eqosys" for a site with its own accounts (Better Auth's `genericOAuth` config, less `providerId` and
+ * `clientId`): eqosys as an OpenID provider, this site a public client (`client` in eqosys's APPS, PKCE, no secret).
+ * The endpoints are written out, not discovered, so building it fetches nothing; trading the code and reading
+ * userinfo go through `at.get` (`eqosysAt`), over the EQOSYS binding when there is one. Who it is comes from
+ * userinfo, which says live whether the email is verified.
+ */
+export function eqosysSignIn(at: { eqosys: string; get?: EqosysBinding["fetch"] }, client: string) {
+  const base = at.eqosys.replace(/\/+$/, ""), get = at.get ?? ((url: string, init?: RequestInit) => fetch(url, init));
+  return {
+    authorizationUrl: `${base}/oauth/authorize`,
+    tokenUrl: `${base}/oauth/token`,
+    userInfoUrl: `${base}/oauth/userinfo`,
+    tokenEndpointAuth: { method: "none" as const },
+    scopes: ["openid", "email", "profile"],
+    pkce: true,
+    async getToken({ code, redirectURI, codeVerifier }: { code: string; redirectURI: string; codeVerifier?: string | undefined }) {
+      const body = new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: redirectURI, client_id: client, ...(codeVerifier ? { code_verifier: codeVerifier } : {}) });
+      const r = await get(`${base}/oauth/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" }, body });
+      const t = r.ok ? check(Traded, await r.json().catch(() => null)) : null;
+      if (!t) throw new Error(`eqosys refused the code (${r.status})`);
+      return {
+        accessToken: t.access_token, idToken: t.id_token, refreshToken: t.refresh_token, tokenType: t.token_type,
+        accessTokenExpiresAt: t.expires_in ? new Date(Date.now() + t.expires_in * 1000) : undefined, scopes: t.scope ? t.scope.split(" ") : [],
+      };
+    },
+    async getUserInfo(tokens: { accessToken?: string | undefined }) {
+      const r = await get(`${base}/oauth/userinfo`, { headers: { authorization: `Bearer ${tokens.accessToken ?? ""}` } });
+      const u = r.ok ? check(EqosysUser, await r.json().catch(() => null)) : null;
+      return u && { id: u.sub, email: u.email, emailVerified: u.email_verified === true, name: u.name || u.email.split("@")[0]! };
+    },
+  };
 }
 
 /**

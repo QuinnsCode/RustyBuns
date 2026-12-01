@@ -12,7 +12,7 @@ setDefaultTimeout(20_000);
 
 const eqosys = await fakeEqosys();
 afterAll(() => eqosys.stop());
-const galaxy = new Galaxy(memoryKv(), (req) => whoSent(req, eqosys.url));
+const galaxy = new Galaxy(memoryKv(), (req) => whoSent(req, { eqosys: eqosys.url }));
 const site = "http://127.0.0.1:4799";
 const ann = { id: "u_ann", email: "ann@example.com", name: "ann" };
 const bo = { id: "u_bo", email: "bo@example.com", name: "bo" };

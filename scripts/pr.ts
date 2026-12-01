@@ -10,6 +10,8 @@
 // It also spots the GitHub miss from AGENTS.md (#2828): a head pushed minutes ago with no typecheck or apps run
 // attached, which an empty commit won't fix and a rebase + force-with-lease does. A run that is only queued (no runner
 // free yet) isn't in the PR's checks either, so before calling it a miss it asks Actions for runs on the head SHA (#4240).
+// When main's own head has gone minutes with no typecheck run too, Actions is starting nothing repo-wide (#6651): a
+// rebase won't help either, so it says to wait and tell the owner (a support ticket is theirs) instead.
 // And a stuck check (#5391): its run finished minutes ago but the check still says running, so the PR can't merge until
 // a new head starts a fresh run (`gh pr update-branch <n> --rebase`).
 // A head that is the after workflow's merge of main (scripts/after.ts, committed as `rustybuns-after`) gets no run at
@@ -95,8 +97,16 @@ export const noCi = (rollup: { name?: string; workflowName?: string }[]) => !rol
 export const AFTER_BOT = "rustybuns-after";
 /** The head commit is the after workflow's merge of main. */
 export const botHead = (pr: Pr) => (pr.commits.at(-1)?.authors ?? []).some((a) => a.name === AFTER_BOT);
-/** What to do about a head with no run: the after bot's push needs one push of your own; GitHub's own miss needs a new merge-base. */
-const missFix = (pr: Pr) => botHead(pr)
+/** main's newest commit, for telling one branch's miss from Actions starting nothing at all (#6651). */
+export const MainHead = obj({ sha: str(64), date: str(40) });
+export type MainHead = Of<typeof MainHead>;
+/** Actions is starting no runs repo-wide (#6651): main's head landed over MISS_AFTER seconds ago and has no typecheck run (typecheck runs on every push to main). */
+export const repoDown = (main: MainHead | undefined, runs: Runs, now = Date.now()) =>
+  !!main && (now - Date.parse(main.date)) / 1000 > MISS_AFTER && headRuns(runs) === "none";
+/** What to do about a head with no run: the after bot's push needs one push of your own; GitHub's own miss needs a new merge-base, unless Actions is down for the whole repo. */
+const missFix = (pr: Pr, down = false) => down
+  ? "Actions is starting no runs anywhere: main's head has none either, so GitHub is holding the account (#6649, #6651). A rebase won't help: run checks with `bun run builder all`, tell the owner, and push a new head once runs come back."
+  : botHead(pr)
   ? `the head is the after workflow's merge of main (${AFTER_BOT}), and GitHub starts no checks for a push made with a workflow's own token (#5733). Push one commit of your own on top: git fetch origin && git checkout -B ${pr.headRefName} origin/${pr.headRefName} && git commit --allow-empty -m "Start CI" && git push origin ${pr.headRefName}`
   : "a GitHub miss (#2828). Rebase onto origin/main and git push --force-with-lease; an empty commit won't help.";
 /** Whether to ask Actions for the head's runs: the rollup has no typecheck or apps check yet, or a check still runs (it may be stuck). */
@@ -120,14 +130,14 @@ export async function stoppedLanes(pr: Pr, annotationsOf: (job: string) => Promi
 }
 
 /** The summary: a header line, then one line per outcome kind (pass, skip, pending, fail) with the checks on it. */
-export function summarize(pr: Pr, now = Date.now(), runs: Runs = [], stopped: Set<string> = new Set()): string[] {
+export function summarize(pr: Pr, now = Date.now(), runs: Runs = [], stopped: Set<string> = new Set(), down = false): string[] {
   const merge = pr.state === "OPEN" ? ` ${pr.mergeStateStatus.toLowerCase()}${pr.isDraft ? " draft" : ""}` : "";
   const out = [`#${pr.number} ${pr.state}${merge} ${pr.baseRefName} <- ${pr.headRefName} ${pr.headRefOid.slice(0, 7)}  ${pr.title}`];
   const os = outcomes(pr), byKind = (k: Outcome["outcome"]) => os.filter((o) => o.outcome === k);
   const queued = unattached(pr) ? runs.filter((r) => CI.test(r.workflowName) && r.status !== "completed") : [];
   if (queued.length) out.push(`  queued  ${queued.map((r) => r.workflowName).join(" | ")}  waiting for a runner, not a miss: don't push`);
   else if (!os.length && pr.mergeStateStatus === "DIRTY") out.push("  no runs: it conflicts with main, and GitHub runs no checks until it merges cleanly. Rebase onto origin/main (only your own commits) and git push --force-with-lease.");
-  else if (!os.length) out.push(missedRun(pr, now, runs) ? `  no typecheck or apps run attached ${Math.round(headAge(pr, now) / 60)} min after the push: ${missFix(pr)}` : "  no checks yet");
+  else if (!os.length) out.push(missedRun(pr, now, runs) ? `  no typecheck or apps run attached ${Math.round(headAge(pr, now) / 60)} min after the push: ${missFix(pr, down)}` : "  no checks yet");
   const jammed = stuck(pr, now, runs), jammedUrls = new Set(jammed.map((o) => o.url));
   for (const [kind, label] of [["pass", "pass"], ["skip", "skip"], ["other", "other"], ["pending", "running"]] as const) {
     const xs = byKind(kind).filter((o) => kind !== "pending" || !jammedUrls.has(o.url));
@@ -137,7 +147,7 @@ export function summarize(pr: Pr, now = Date.now(), runs: Runs = [], stopped: Se
   const halted = byKind("fail").filter((o) => stopped.has(o.url ?? ""));
   if (halted.length) out.push(`  stopped ${halted.length} lane${halted.length > 1 ? "s" : ""}, not failures: another lane of the app failed first`);
   for (const o of byKind("fail").filter((o) => !stopped.has(o.url ?? ""))) out.push(`  FAIL    ${o.name}${dur(o.seconds)}  ${o.url ?? ""}`.trimEnd());
-  if (os.length && missedRun(pr, now, runs)) out.push(`  no typecheck or apps run attached: ${missFix(pr)}`);
+  if (os.length && missedRun(pr, now, runs)) out.push(`  no typecheck or apps run attached: ${missFix(pr, down)}`);
   return out;
 }
 
@@ -174,6 +184,20 @@ export async function runsOn(sha: string): Promise<Runs> {
   try { return check(Runs, JSON.parse(r.out)) ?? []; } catch { return []; }
 }
 
+/** main's head SHA and committer date (undefined when gh can't say). */
+export async function mainHead(): Promise<MainHead | undefined> {
+  const r = await sh("gh", "api", "repos/{owner}/{repo}/commits/main", "--jq", "{sha: .sha, date: .commit.committer.date}");
+  if (r.code) return undefined;
+  try { return check(MainHead, JSON.parse(r.out)) ?? undefined; } catch { return undefined; }
+}
+
+/** Whether Actions is down repo-wide, asked only once this PR's head looks like a miss (two gh calls). */
+async function downNow(pr: Pr, runs: Runs): Promise<boolean> {
+  if (!missedRun(pr, Date.now(), runs) || botHead(pr)) return false;
+  const main = await mainHead();
+  return !!main && repoDown(main, await runsOn(main.sha));
+}
+
 export async function view(n: number): Promise<Pr> {
   const r = await sh("gh", "pr", "view", String(n), "--json", FIELDS);
   if (r.code) throw new Error(r.err.trim() || `gh pr view ${n} failed`);
@@ -206,7 +230,7 @@ if (import.meta.main) {
   let runs = await look();
   while (wait && !settled(pr, Date.now(), runs) && Date.now() < until) { await Bun.sleep(20_000); pr = await view(n); runs = await look(); }
   const stopped = await stoppedLanes(pr, annotationsOf);
-  console.log(summarize(pr, Date.now(), runs, stopped).join("\n"));
+  console.log(summarize(pr, Date.now(), runs, stopped, await downNow(pr, runs)).join("\n"));
   // GitHub hasn't started the checks: the test swarm (apps/test-swarm) can run them on our own Macs instead.
   if (pr.state === "OPEN" && unattached(pr) && process.env.SWARM_URL) console.log("  GitHub is slow: `bun run builder queue` from the PR's branch sends its suites to the test swarm");
   for (const o of outcomes(pr).filter((o) => o.outcome === "fail" && !stopped.has(o.url ?? ""))) { const log = await failedLog(o.url); if (log.length) console.log(`--- ${o.name}\n${log.join("\n")}`); }

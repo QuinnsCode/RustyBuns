@@ -78,9 +78,14 @@ export interface StudioDef {
   /** A ready-made stage, one piece (the Stage Builder, #6053): its middle, the way its front faces (as a stack's), and
    *  its width and depth. Deck, roof, lights and booth are drawn by stage-model.ts; floorAt lifts you onto its deck. */
   stage?: StagePiece;
+  /** More stages on the same grounds, after `stage` (#6622): each plays its own set through the stacks nearest it
+   *  (pa-room.ts stagePa), and the tune-in symbol picks which one you hear. */
+  stages?: StagePiece[];
 }
 
 export interface StagePiece { at: [number, number]; yaw: number; w: number; d: number }
+/** Every stage on the grounds, the main one first. */
+export const stagesOf = (def: Pick<StudioDef, "stage" | "stages">): StagePiece[] => [...(def.stage ? [def.stage] : []), ...(def.stages ?? [])];
 /** The sizes a stage comes in, metres: a pub corner to an arena's. */
 export const STAGE_SIZE = { w: [4, 24], d: [3, 16] } as const;
 /** How high a stage's deck stands: 0.4 m in a pub corner, 1.8 m in an arena. */
@@ -266,7 +271,7 @@ function bankLand(list: readonly Bank[] | undefined): Terrain | undefined {
  *  sits on it, and what they play. */
 export function floorAt(def: StudioDef, x: number, z: number): number {
   let y = roomLand(def)?.(x, z) ?? 0;
-  if (def.stage && inStage(def.stage, x, z)) y = Math.max(y, deckHeight(def.stage));
+  for (const st of stagesOf(def)) if (inStage(st, x, z)) y = Math.max(y, deckHeight(st));
   for (const p of def.props ?? []) {
     if (p.kind !== "riser") continue;
     const dx = x - p.at[0], dz = z - p.at[1], c = Math.cos(p.yaw), s = Math.sin(p.yaw);

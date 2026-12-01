@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { arr, bool, obj, opt, str } from "@rustybuns/util/guard";
 import { join } from "node:path";
-import { chromeStartMs, launchChrome, load, openTab, type Tab } from "../../../scripts/chrome.ts";
+import { chromeStartMs, launchChrome, load, openTab, type Tab, waitFor } from "../../../scripts/chrome.ts";
 import { FIND, REPLACE, triangle, VILLAGE, WORLD } from "./session.ts";
 
 setDefaultTimeout(60_000);
@@ -87,10 +87,12 @@ near(0, 0, SIZE * 0.06, () => console.error("walked up"), () => console.error("w
 let n = 0;
 every(() => { if (++n === 5) console.error("blocks drew"); });
 `;
-  await tab.eval(`(window.__solid = null, addEventListener("message", (e) => { if (e.data?.kind === "solid") window.__solid = e.data.grid; }), true)`);
+  // The grid goes to the page with the land, which the page asks the world for.
+  await tab.eval(`(window.__solid = null, addEventListener("message", (e) => { if (e.data?.kind === "land" && e.data.land?.solid) window.__solid = e.data.land.solid; }), true)`);
   expect(await call("page_write_file", { path: "world.js", text })).toMatchObject({ ok: true });
   expect(await heard("blocks drew")).toEqual(["error: blocks drew"]);
   // Where nobody can stand, 32 by 32 across the plot: the building and the box are walls, the street is not.
+  await waitFor(tab, "the land with its walls", `(document.querySelector("iframe.world").contentWindow.postMessage({ agentworld: true, ask: "land" }, "*"), !!window.__solid)`);
   const grid = await tab.eval<string | null>("window.__solid");
   expect(grid).toMatch(/^[01]{1024}$/);
   const at = (x: number, z: number) => grid![Math.floor(z * 32) * 32 + Math.floor(x * 32)];
