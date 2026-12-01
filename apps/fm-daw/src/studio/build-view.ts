@@ -11,7 +11,7 @@ import { bassSynth, keysKind, keysSynth } from "./gear-models.ts";
 import { footprint } from "./gear-wall.ts";
 import { metreUV, surface, wallSurface } from "./look.ts";
 import { sourceModel } from "./source-models.ts";
-import { deckHeight, inStage, thingBox, wallPieces, type Prop, type Side, type Spot, type StudioDef, type Wall } from "./room.ts";
+import { deckHeight, inStage, stagesOf, thingBox, wallPieces, type Prop, type Side, type Spot, type StudioDef, type Wall } from "./room.ts";
 import { stageModel } from "./stage-model.ts";
 import type { Crowd } from "./stage-build.ts";
 import { prop } from "./props.ts";
@@ -307,6 +307,7 @@ export class BuildView {
     chev.position.set(dx, 0.01, dz); chev.rotation.y = room.door.yaw;
     const doorG = new THREE.Group(); doorG.add(chev); if (!this.iso) add(doorG, "door", { door: true });
     if (room.stage) add(stageModel(room.stage, this.iso), "stage", { stage: true });
+    (room.stages ?? []).forEach((st, i) => add(stageModel(st, this.iso), `stage:${i + 1}`)); // the other stages (#6622): seen, not yet picked up here
     if (this.crowd) this.root.add(crowdModel(this.crowd, this.iso ? this.dist * Math.min(1, this.persp.aspect * 1.1) : 10));
     // the set dressing, as the jam room draws it (props.ts)
     // (each in a holder at the origin, so a drag slides the holder)
@@ -315,7 +316,7 @@ export class BuildView {
     for (const s of room.spots) {
       const g = new THREE.Group(), b = thingBox(s), model = spotModel(s, room.bass, room.keys, room.outdoor?.seed);
       // on the stage, on its deck
-      const up = room.stage && inStage(room.stage, s.at[0], s.at[1]) ? deckHeight(room.stage) : 0;
+      const on = stagesOf(room).find((st) => inStage(st, s.at[0], s.at[1])), up = on ? deckHeight(on) : 0;
       model.position.set(b.cx, up, b.cz); model.rotation.y = b.turn;
       g.add(model);
       const seat = new THREE.Mesh(new THREE.CircleGeometry(0.2, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: s.id === this.picked ? ORANGE : new THREE.Color("#c9ccd2"), transparent: true, opacity: 0.7 }));

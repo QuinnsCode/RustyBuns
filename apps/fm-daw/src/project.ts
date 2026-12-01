@@ -16,7 +16,7 @@ import { Instrument, MAX_MADE } from "./studio/made.ts";
 import { cleanAvatar, type Avatar } from "@rustybuns/util/avatar";
 import { SYSTEM_IDS, TOPS_ON, type SystemId, type TopsOn } from "@rustybuns/gear";
 import { Studio } from "./studio/builder.ts";
-import { StageLights } from "./studio/stage-lights.ts";
+import { sameLights, StageLights } from "./studio/stage-lights.ts";
 import type { StudioDef } from "./studio/room.ts";
 import { RUNG, type Rung } from "./rewind.ts";
 import { DeckPress, DeckSay, MixSay } from "./dj/booth.ts";
@@ -626,8 +626,7 @@ export function apply(p: Project, op: Op): Project {
     case "setup":
       return op.tops === p.tops ? p : { ...p, tops: op.tops };
     case "lights": {
-      const was = p.lights;
-      return was && was.level === op.lights.level && was.beam === op.lights.beam && was.lasers === op.lights.lasers ? p : { ...p, lights: op.lights };
+      return sameLights(p.lights, op.lights) ? p : { ...p, lights: op.lights };
     }
     case "crossover": {
       const { crossover: _, ...rest } = p;

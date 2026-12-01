@@ -492,10 +492,11 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
   /** The YouTube links in the library, newest first, kept in this browser for the next set. */
   let tubeShelf: Shelved[] = loadShelf();
   const keepTube = (item: Shelved) => { tubeShelf = shelveTube(tubeShelf, item); saveShelf(tubeShelf); };
-  /** A link's title from YouTube, onto its library row and its deck once it comes. */
+  /** A link's title from YouTube, onto its library row (where it is: a late title doesn't move it up) and its deck once it comes. */
   const titleTube = (id: string) => void tubeTitle(id).then((name) => {
     if (!name) return;
-    keepTube({ id, title: name });
+    tubeShelf = tubeShelf.map((x) => (x.id === id ? { id, title: name } : x));
+    saveShelf(tubeShelf);
     for (const t of tubes) if (t?.id === id) t.title = name;
     drawList();
   });

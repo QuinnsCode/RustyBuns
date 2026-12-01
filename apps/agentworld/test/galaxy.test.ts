@@ -12,6 +12,9 @@ import { enterSigned, fakeEqosys, ROAM_OPEN, signIn } from "./eqosys-kit.ts";
 import { triangle } from "./session.ts";
 
 setDefaultTimeout(120_000); // Bun bundles the page cold, then two tabs walk it
+// A test that runs out of time fails as "timed out", without the wait it was in (#6593). The two 3D tests get more
+// time than all their waits added up, so a slow machine fails on a named wait instead.
+const LAND_MS = 300_000, KIT_MS = 180_000;
 
 test("the spiral: cell n to (x, y) and back, every third cell kept free for invites", () => {
   expect([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => spiral(n))).toEqual([
@@ -153,30 +156,34 @@ describe("two rooms in Agent Galaxy", () => {
     await a.leave();
     await b.leave();
     const room = roomName("c"), tab = await openTab(chrome.cdp, { w: 390, h: 844 }, false, true);
-    await load(chrome.cdp, tab, `${base}/r/${room}`, 0);
-    await waitFor(tab, "the galaxy handle", "!!window.agentGalaxy");
-    eqosys.as({ id: "u_cy", email: "cy@example.com", name: "cy" });
-    expect(await signIn(tab, eqosys.url)).toBe(room);
-    // The picker comes once an agent is in.
-    await waitFor(tab, "the relay", `!!document.querySelector(".live.on")`, 20_000);
-    expect((await fetch(`${base}/api/r/${room}/status`, { method: "POST", body: "connected" })).ok).toBe(true);
-    await waitFor(tab, "the land picker", `!!document.querySelector('[data-land="Neon city"]')`, 15_000);
-    await tab.eval(`document.querySelector('[data-land="Neon city"]').click()`);
-    await waitFor(tab, "the picker gone", `!document.querySelector("[data-land]")`, 15_000);
-    // An edit counts as the AI's write: the world is made.
-    expect(await tab.eval<boolean>(`__commands.run("page_edit_file", { path: "world.js", find: "flyers(9)", replace: "flyers(8)" }).then((r) => r.ok)`)).toBe(true);
-    await waitFor(tab, "the world made", ROAM_OPEN, 90_000);
-    const mine = (await enterSigned<Galaxy>(tab)).me!;
-    await waitFor(tab, "rain on my own land", `agentGalaxy.state().air?.weather === "rain"`, 45_000, "agentGalaxy.state().air");
-    await tab.eval("agentGalaxy.leave().then(() => 1)");
-    // B walks over from its own plot, and back again for the tests after this one.
-    const from = (await b.enter()).plot!;
-    await b.walk(mine.x - from.x, mine.y - from.y);
-    await waitFor(b.tab, "the visitor in the rain", `agentGalaxy.state().shows["${mine.x},${mine.y}"] === "land" && agentGalaxy.state().air.weather === "rain"`, 45_000, "agentGalaxy.state().air");
-    await b.walk(from.x - mine.x, from.y - mine.y);
-    await tab.close();
-    await a.enter();
-  });
+    // Whatever happens here, A is back in and the new tab gone, so the next test fails only for its own reasons.
+    try {
+      await load(chrome.cdp, tab, `${base}/r/${room}`, 0);
+      await waitFor(tab, "the galaxy handle", "!!window.agentGalaxy");
+      eqosys.as({ id: "u_cy", email: "cy@example.com", name: "cy" });
+      expect(await signIn(tab, eqosys.url)).toBe(room);
+      // The picker comes once an agent is in.
+      await waitFor(tab, "the relay", `!!document.querySelector(".live.on")`, 20_000);
+      expect((await fetch(`${base}/api/r/${room}/status`, { method: "POST", body: "connected" })).ok).toBe(true);
+      await waitFor(tab, "the land picker", `!!document.querySelector('[data-land="Neon city"]')`, 15_000);
+      await tab.eval(`document.querySelector('[data-land="Neon city"]').click()`);
+      await waitFor(tab, "the picker gone", `!document.querySelector("[data-land]")`, 15_000);
+      // An edit counts as the AI's write: the world is made.
+      expect(await tab.eval<boolean>(`__commands.run("page_edit_file", { path: "world.js", find: "flyers(9)", replace: "flyers(8)" }).then((r) => r.ok)`)).toBe(true);
+      await waitFor(tab, "the world made", ROAM_OPEN, 90_000);
+      const mine = (await enterSigned<Galaxy>(tab)).me!;
+      await waitFor(tab, "rain on my own land", `agentGalaxy.state().air?.weather === "rain"`, 45_000, "agentGalaxy.state().air");
+      await tab.eval("agentGalaxy.leave().then(() => 1)");
+      // B walks over from its own plot, and back again for the tests after this one.
+      const from = (await b.enter()).plot!;
+      await b.walk(mine.x - from.x, mine.y - from.y);
+      await waitFor(b.tab, "the visitor in the rain", `agentGalaxy.state().shows["${mine.x},${mine.y}"] === "land" && agentGalaxy.state().air.weather === "rain"`, 45_000, "agentGalaxy.state().air");
+      await b.walk(from.x - mine.x, from.y - mine.y);
+    } finally {
+      await tab.close();
+      await a.enter().catch(() => {}); // never hide this test's own error behind the cleanup's
+    }
+  }, LAND_MS);
 
   test("a world built with the kit stands in 3D, the .glb its room keeps and all, for its owner and for a neighbour's next visit", async () => {
     expect((await fetch(`${base}/api/r/${a.room}/files/hero.glb`, { method: "PUT", body: triangle() })).ok).toBe(true);
@@ -196,7 +203,7 @@ describe("two rooms in Agent Galaxy", () => {
     // The door the neighbour's browser used: by the plot's public id, and for models only.
     expect((await fetch(`${base}/api/galaxy/file/${meA.id}/hero.glb`)).status).toBe(200);
     expect((await fetch(`${base}/api/galaxy/file/${meA.id}/world.json`)).status).toBe(404);
-  });
+  }, KIT_MS);
 });
 
 test("a page from another site can't claim a plot, save a room's world or open a player's socket", async () => {

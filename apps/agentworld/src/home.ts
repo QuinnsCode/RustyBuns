@@ -6,6 +6,7 @@
 import { sha256 } from "@rustybuns/util/bytes";
 import { arr, check, int, obj, oneOf, str, type Of } from "@rustybuns/util/guard";
 import { TokenBucket } from "@rustybuns/util/limits";
+import type { Steps } from "./connect.ts";
 import { fileBucket, listModels, type Models, putModel } from "./files.ts";
 import type { Kv } from "./galaxy.ts";
 import { type Page, starter } from "./page.ts";
@@ -24,7 +25,7 @@ export const UNCHECKED = "no page is open: saved, but not run, so errors can't b
 const Holds = arr(obj({ id: str(64), at: int(0, Number.MAX_SAFE_INTEGER) }), 8, { drop: true });
 const HELD_MAX = 2;
 
-const HEARD = "h:heard", AFTER = "h:after", HELD = "h:held";
+const HEARD = "h:heard", AFTER = "h:after", HELD = "h:held", LINE = "h:line";
 const hashOf = (page: Page) => sha256(JSON.stringify([page.backdrop ?? "", Object.entries(page.files).sort(([a], [b]) => (a < b ? -1 : 1))]));
 
 export type Done = { ok: true; result: unknown } | { ok: false; error: string; status: number };
@@ -69,6 +70,15 @@ export class Home {
     if (left.length === held.length) return false;
     await this.kv.put({ [HELD]: left });
     return left.length === 0;
+  }
+
+  /** Claude Code's line ran (connect.ts): `claude mcp add` worked, and Claude starts next. */
+  async lineRan() { await this.kv.put({ [LINE]: this.now() }); }
+  /** The connect check's steps, each by how long ago (connect.ts). */
+  async steps(): Promise<Steps> {
+    const line = check(int(0, Number.MAX_SAFE_INTEGER), (await this.kv.get([LINE])).get(LINE)), heard = await this.heard();
+    const ago = (at: number | null | undefined) => (at ? Math.max(0, this.now() - at) : null);
+    return { line: ago(line), heard: ago(heard?.at), held: await this.holding() };
   }
 
   /** The agent's stream closed: keep who it was, drop when, so a page that opens later doesn't say it is here. */

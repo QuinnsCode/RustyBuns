@@ -18,6 +18,7 @@ import index from "../index.html";
 import viewer from "../view.html";
 import privacy from "../privacy.html";
 import yourData from "../your-data.html";
+import { AGENT_MCP, keyedRoom, toRoom } from "../src/agentKey.ts";
 import { Galaxy, type FromGalaxy, type Hub, joined, left, memoryKv, walked, type Walker } from "../src/galaxy.ts";
 import { fromPage, linksFor, Relay } from "../src/relay.ts";
 import { Budget, MODELS_MAX, roomSpend } from "../src/budget.ts";
@@ -102,8 +103,8 @@ const { server, moved } = onPortOrFree(port, (p) => Bun.serve<Tag>({
   async fetch(req, srv) {
     const url = new URL(req.url);
     if (url.pathname.startsWith("/.well-known/")) return json({ error: "no sign-in: the room's link is its key" }, 404);
-    if (url.pathname === "/api/galaxy" || url.pathname.startsWith("/api/galaxy/") || url.pathname === "/api/me/world") {
-      const rest = url.pathname === "/api/me/world" ? "/me/world" : url.pathname.slice("/api/galaxy".length);
+    if (url.pathname === "/api/galaxy" || url.pathname.startsWith("/api/galaxy/") || url.pathname === "/api/me/world" || url.pathname === "/api/me/key") {
+      const rest = url.pathname.startsWith("/api/me/") ? url.pathname.slice("/api".length) : url.pathname.slice("/api/galaxy".length);
       if (rest === "/socket") {
         const w = await galaxy.seat(req);
         if (w instanceof Response) return w;
@@ -111,18 +112,26 @@ const { server, moved } = onPortOrFree(port, (p) => Bun.serve<Tag>({
       }
       return galaxy.http(req, rest, (room, path) => roomHttp(new Request(`${url.origin}/api/r/${room}${path}`), room, path));
     }
+    // An agent's open stream is quiet between pings: Bun's idle timeout would cut it.
+    const hold = (room: string) => {
+      srv.timeout(req, 0);
+      const { relay } = roomFor(room);
+      return agentStream(req, (id, open) => (open ? relay.hold(id) : relay.release(id)));
+    };
+    // The keyed door, as the Worker has it.
+    if (url.pathname === AGENT_MCP) {
+      const k = await keyedRoom(req, (key) => galaxy.keyRoom(key));
+      if (k instanceof Response) return k;
+      if (req.method === "GET") return hold(k.room);
+      return roomHttp(await toRoom(req, k.room, k.key), k.room, "/mcp");
+    }
     if (url.pathname.startsWith("/api/view/")) return viewHttp(req, async (view) => views.get(view), (room, rest, init) => roomHttp(new Request(`${url.origin}/api/r/${room}${rest}`, init), room, rest));
     const m = url.pathname.match(/^\/api\/r\/([^/]+)(\/.*)?$/);
     if (!m || !ROOM.test(m[1]!)) return json({ error: "not a room: /api/r/<room>/tools" }, 404);
     const [, room, rest = ""] = m;
     if (rest === "/socket" && !fromPage(req)) return json({ error: "only this site's page may hold the room" }, 403);
     if (rest === "/socket") return srv.upgrade(req, { data: { room: room! } }) ? undefined : json({ error: "this is the page's socket" }, 426);
-    // An agent's open stream is quiet between pings: Bun's idle timeout would cut it.
-    if (rest === "/mcp" && req.method === "GET") {
-      srv.timeout(req, 0);
-      const { relay } = roomFor(room!);
-      return agentStream(req, (id, open) => (open ? relay.hold(id) : relay.release(id)));
-    }
+    if (rest === "/mcp" && req.method === "GET") return hold(room!);
     return roomHttp(req, room!, rest);
   },
   websocket: {
