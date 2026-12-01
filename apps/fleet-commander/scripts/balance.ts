@@ -7,9 +7,15 @@
 // Each system starts the way a quick chase arrives there: off a crippling jump with the fleet worn (hull 0.6, a
 // third of the craft gone), the Compact rallied half a step per system so far, then a jump at 0.7 of the mark.
 //
-//   bun apps/fleet-commander/scripts/balance.ts [--seeds 20] [--from 1] [--system 0..4] [--json]
-import { CHAIN, CORE, finishPhase, jump, mark, newChase, type Chase } from "../src/chase/campaign.ts";
-import { PHASE, commander, fight, sharp, waveAt } from "../src/chase/phases.ts";
+//
+// --mission: the bonus mission instead. A chase played by the plain commander to the offer after its second system,
+// then skipped, or taken and won (the commander) or lost (an empty helm), then the jump at 0.7 of the mark and the
+// next system played out: their rally there, how often she is caught there, and the flagship's hull going in; then
+// the rest of the chase the same way, and how often it is won.
+//
+//   bun apps/fleet-commander/scripts/balance.ts [--seeds 20] [--from 1] [--system 0..4] [--mission] [--json]
+import { CHAIN, CORE, MISSIONS, finishPhase, jump, mark, newChase, offered, skipMission, takeMission, type Chase, type MissionId } from "../src/chase/campaign.ts";
+import { PHASE, advance, commander, fight, sharp, waveAt } from "../src/chase/phases.ts";
 
 export type Plan = "good" | "bad" | "bad+sharp";
 export const PLANS: Plan[] = ["good", "bad", "bad+sharp"];
@@ -42,9 +48,42 @@ export function playSystem(seed: number, system: number, plan: Plan): boolean {
   return c.last === "caught" || c.outcome === "won";
 }
 
+/** The bonus mission's branches: skip it, or take one and win it (the commander) or lose it (nobody at the helm). */
+export const BRANCHES = ["skip", ...MISSIONS.flatMap((m) => [`${m} won`, `${m} lost`])] as const;
+export type Branch = (typeof BRANCHES)[number];
+
+/** Play `seed` to the bonus mission's offer, take `branch`, jump, and play the next system out. */
+export function playMission(seed: number, branch: Branch) {
+  const c = newChase(seed);
+  while (!c.outcome && !offered(c)) { if (c.between) jump(c, mark(c) * 0.7); else advance(c, commander); }
+  if (!offered(c)) return null;
+  const [id, how] = branch.split(" ") as [MissionId | "skip", string?];
+  if (id === "skip") skipMission(c);
+  else { takeMission(c, id); advance(c, how === "won" ? commander : () => {}); }
+  jump(c, mark(c) * 0.7);
+  const rally = c.rally, hull = c.fleet.hull, escorts = c.prizes.length;
+  while (!c.between && !c.outcome) advance(c, commander);
+  const caught = c.last === "caught" || c.outcome === "won";
+  while (!c.outcome) { if (c.between) jump(c, mark(c) * 0.7); else advance(c, commander); }
+  return { rally, hull, escorts, caught, won: c.outcome === "won" };
+}
+
+function missionTable(seeds: number, from: number) {
+  const rows = BRANCHES.map((b) => {
+    const runs = Array.from({ length: seeds }, (_, i) => playMission(from + i, b)).filter((r) => !!r);
+    const mean = (f: (r: (typeof runs)[number]) => number) => runs.reduce((a, r) => a + f(r), 0) / Math.max(1, runs.length);
+    return { branch: b, runs: runs.length, rally: mean((r) => r.rally), hull: mean((r) => r.hull), escorts: mean((r) => r.escorts), caught: mean((r) => (r.caught ? 1 : 0)), won: mean((r) => (r.won ? 1 : 0)) };
+  });
+  if (process.argv.includes("--json")) { console.log(JSON.stringify({ seeds, from, rows })); return; }
+  console.log(`| Branch | their rally next | hull going in | escorts | caught next | chase won |\n|---|---|---|---|---|---|`);
+  for (const r of rows) console.log(`| ${r.branch} | ${r.rally.toFixed(2)} | ${Math.round(r.hull * 100)}% | ${r.escorts.toFixed(1)} | ${Math.round(r.caught * 100)}% | ${Math.round(r.won * 100)}% |`);
+  console.log(`\n${seeds} seeds from ${from}.`);
+}
+
 function main() {
   const arg = (name: string, d: number) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? Number(process.argv[i + 1]) : d; };
   const seeds = arg("seeds", 20), from = arg("from", 1), only = arg("system", -1);
+  if (process.argv.includes("--mission")) return missionTable(seeds, from);
   const systems = CHAIN.map((_, i) => i).filter((i) => only < 0 || i === only);
   const rows = systems.map((system) => {
     const wins = Object.fromEntries(PLANS.map((p) => [p, 0])) as Record<Plan, number>;

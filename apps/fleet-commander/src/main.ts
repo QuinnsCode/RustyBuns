@@ -938,6 +938,8 @@ const harness = {
   engage: () => { chase.engage(); return harness.state(); },
   /** Between systems: wait so many watches (the "jump in before here" mark by default), then jump. */
   jump: (watches?: number) => { chase.wait(watches); return chase.state(); },
+  /** Between systems, when offered: fight a bonus mission ("convoy", "rescue"), or skip it (null). */
+  mission: (id: "convoy" | "rescue" | null) => { chase.mission(id); return harness.state(); },
   /** Pick wings or ships by id (state().battle.wings / ships). */
   select: (...ids: number[]) => { ui.sel = new Set(ids); return [...ui.sel]; },
   mark: (id: number) => { ui.target = id; },

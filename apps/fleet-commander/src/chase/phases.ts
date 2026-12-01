@@ -9,12 +9,16 @@ import type { Fleet } from "../sim/scenarios.ts";
 import { HULL, addShip, addWing, alive, boardable, emptyWorld, flagship, fx, hitCraft, hitShip, nextCall, say, ship, spool, step, type Brain, type Ship, type Wave, type World } from "../sim/world.ts";
 import { CORE, CHAIN, finishPhase, phasesAt, type Chase, type PhaseId, type PhaseReport, type Prize, type Quarry } from "./campaign.ts";
 import { coreRules, directorPhase, passOf, type CoreState } from "./core.ts";
+import { missionReport, missionRules, missionSetup, type MissionState } from "./mission.ts";
 
 export const PHASE: Record<PhaseId, { name: string; goal: string; limit: number; window: number }> = {
   picket: { name: "Picket", goal: "Break their screen. Leave it alive and its scouts warn the anchorage.", limit: 150, window: 45 },
   line: { name: "The Line", goal: "Break the station. Mines, a bulwark and whatever fell back hold it.", limit: 210, window: 90 },
   anchorage: { name: "Anchorage", goal: "Kill the drive before the jump bar fills, then finish them.", limit: 330, window: 0 },
   director: { name: "The Director", goal: "Hold the Core's edge. The Director is coming, with an order.", limit: 240, window: 0 },
+  // The bonus missions between systems (src/chase/mission.ts): about two minutes each.
+  convoy: { name: "Convoy raid", goal: "Catch their supply haulers before they make the lane. Each one slows their rally.", limit: 120, window: 0 },
+  rescue: { name: "Rescue", goal: "The Steadfast is adrift. Break the corvettes closing on her and she joins you.", limit: 120, window: 0 },
 };
 /** A phase's name and goal where it is fought: at the Core the anchorage is the Speaker's flagship. */
 export const phaseSpec = (system: number, id: PhaseId) => (system === CORE && id === "anchorage" ? { ...PHASE.anchorage, name: "The Speaker", goal: "The Speaker's flagship. Kill her drive, then take her." } : PHASE[id]);
@@ -47,6 +51,8 @@ export interface PhaseState {
   prizes: number[];
   /** The Director's phase at the Core (src/chase/core.ts). */
   core?: CoreState;
+  /** A bonus mission between systems (src/chase/mission.ts). */
+  mission?: MissionState;
 }
 
 const phases = new WeakMap<World, PhaseState>();
@@ -70,8 +76,8 @@ const NAMES = ["Free Wind", "Unbowed", "Kindred", "Long Night", "Last Harvest", 
 
 /** The battle for the campaign's current phase. */
 export function phaseWorld(c: Chase): World {
-  const id = phasesAt(c.system)[c.phase], spec = phaseSpec(c.system, id), rally = Math.floor(c.rally), core = c.system === CORE;
-  const w = emptyWorld((c.seed + c.system * 977 + c.phase * 131) >>> 0);
+  const id = c.mission ?? phasesAt(c.system)[c.phase], spec = phaseSpec(c.system, id), rally = Math.floor(c.rally), core = c.system === CORE;
+  const w = emptyWorld((c.seed + c.system * 977 + (c.mission ? 7919 : c.phase * 131)) >>> 0);
   w.rimTemper = "cagey";
   w.limit = spec.limit + 60;
   const redoubt = { x: 2100, z: -150 };
@@ -105,6 +111,10 @@ export function phaseWorld(c: Chase): World {
     else for (let i = 0; i < 5 + rally; i++) p.mines.push({ x: -260 + (i % 3) * 110, z: -500 + ((i * 230) % 1000) });
     add("corvette", 650, -520, ["interceptor"]);
     for (let i = 0; i < Math.floor(rally / 3); i++) add("cruiser", 900, 420 - i * 260, ["bomber"]);
+  } else if (c.mission) {
+    p.mission = missionSetup(w, c.mission, add);
+    p.goal.push(...p.mission.goal);
+    p.from = 0; p.patches = 0;
   } else if (id === "director") {
     const d = directorPhase(w, (kind, x, z, wings) => add(kind, x, z, wings), { x: redoubt.x, z: redoubt.z + 260 });
     p.core = d.core; p.goal.push(...d.goal);
@@ -136,7 +146,7 @@ export function phaseWorld(c: Chase): World {
   c.fallback.forEach((kind, i) => add(kind, 1000 + i * 70, -650 + i * 190));
   // The reinforce clock: waves not yet sent, at their system time (one overdue comes at once).
   const waves: Wave[] = [];
-  for (let i = c.waves; waveAt(i) - c.clock < w.limit; i++) waves.push(wave(i, Math.max(2, waveAt(i) - c.clock), c.rally));
+  for (let i = c.waves; !c.mission && waveAt(i) - c.clock < w.limit; i++) waves.push(wave(i, Math.max(2, waveAt(i) - c.clock), c.rally));
   w.waves = waves;
   phases.set(w, p);
   say(w, "navy", "Helm", `${CHAIN[c.system]}, ${spec.name}. ${spec.goal}`);
@@ -190,6 +200,8 @@ export const rules: Brain = (w) => {
   const p = phases.get(w);
   if (!p) return;
   const spec = PHASE[p.id], fl = flagship(w);
+  // A bonus mission has no clocks of its own past its length.
+  if (p.mission) return missionRules(w, p.mission, spec.limit);
   if (Math.floor((p.from + w.t) / PATCH_EVERY) > p.patches) { p.patches++; patch(w); }
   mines(w, p);
   if (p.core) return coreRules(w, p.core);
@@ -240,12 +252,13 @@ export function report(w: World, fleet: Fleet): PhaseReport {
     ? { hull: Math.max(0, q.hull / q.hullMax), drive: q.core.drive / q.core.driveMax, engine: q.core.engine / q.core.engineMax }
     : { hull: 1, drive: 1, engine: 1 };
   // Hulls still alive and able to move fall back with them (the stations stay where they are).
-  const fallback = p.id === "anchorage" || cleared ? [] : w.ships.filter((s) => s.side === "rim" && !s.dead && s.kind !== "station").map((s) => s.kind).slice(0, 3);
+  const fallback = p.id === "anchorage" || p.mission || cleared ? [] : w.ships.filter((s) => s.side === "rim" && !s.dead && s.kind !== "station").map((s) => s.kind).slice(0, 3);
   return {
     seconds: w.t, waves: w.waves.filter((v) => v.done).length, cleared, inWindow: cleared && w.t <= PHASE[p.id].window,
     fleet: carry(w, fleet), fallback, quarry, caught: p.id === "anchorage" && cleared, lost: !fl,
     prizes: afloat(w, p.prizes), taken: afloat(w, w.taken),
     pass: p.core && passOf(p.core),
+    mission: p.mission && missionReport(w, p.mission),
   };
 }
 

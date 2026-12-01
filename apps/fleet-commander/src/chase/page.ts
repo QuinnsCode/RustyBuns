@@ -1,12 +1,13 @@
 // The campaign's screen and its strip over the battle: the chain of systems to the Core, the three phases of the one
 // you're at, the two clocks, and between systems the race (your refit against their rally) with the mark to jump by.
-import { Ban, CircleAlert, Clock, Crown, Flame, Gavel, Hourglass, Info, Menu, Play, Radio, Rocket, RotateCcw, Shield, Ship, Sun, Swords, TrendingUp, Wrench, type IconNode } from "lucide";
+import { Ban, CircleAlert, Clock, Crown, Flame, Gavel, Hourglass, Info, LifeBuoy, Menu, Package, Play, Radio, Rocket, RotateCcw, Shield, Ship, SkipForward, Sun, Swords, TrendingUp, Wrench, type IconNode } from "lucide";
 import { flagship, type Brain, type World } from "../sim/world.ts";
 import { control, icon, keycap, tip } from "../view/hud.ts";
 import type { Overlay } from "../view/scene.ts";
-import { CHAIN, CORE, PASSES, WAIT_MAX, finishPhase, phasesAt, jump, mark, newChase, next, rallyAt, refitAt, retreat, type Chase } from "./campaign.ts";
-import { PATCH_EVERY, chaseBrains, phaseOf, phaseSpec, phaseWorld, report, waveAt } from "./phases.ts";
+import { CHAIN, CORE, MISSIONS, PASSES, WAIT_MAX, finishPhase, phasesAt, jump, mark, newChase, next, offered, rallyAt, refitAt, retreat, skipMission, takeMission, type Chase, type MissionId } from "./campaign.ts";
+import { PATCH_EVERY, PHASE, chaseBrains, phaseOf, phaseSpec, phaseWorld, report, waveAt } from "./phases.ts";
 import { COVER, COVER_AT, SHEAR, STAR, asking, choose, endingCard, type Mark } from "./core.ts";
+import { STRAY } from "./mission.ts";
 import "./chase.css";
 
 const button = (act: string, glyph: IconNode, name: string, key: string, more = "", cls = "ib primary") => control({ glyph, name, more, key, cls, attrs: `data-chase="${act}"`, size: 24 });
@@ -69,6 +70,16 @@ function race(c: Chase, wait: number) {
 /** The wait on the slider: how long, and the share of your losses it makes good. */
 const readout = (c: Chase, wait: number) => `<ul class="chase-stats">${stat(Hourglass, wait.toFixed(1), "Watches to wait")}${stat(Wrench, `${Math.round(refitAt(c, wait) * 100)}%`, "Refit", "The share of your losses made good by then.")}</ul>`;
 
+/** The bonus mission's two cards and the skip: a symbol each, the words in the tooltip (keys 1 2, and 0 to skip). */
+const MISSION_CARD: Record<MissionId, [IconNode, string]> = {
+  convoy: [Package, "Raid their convoy"],
+  rescue: [LifeBuoy, `Rescue the ${STRAY.name}`],
+};
+function missions() {
+  const cards = MISSIONS.map((id, i) => { const [glyph, name] = MISSION_CARD[id]; return control({ glyph, name, more: `${PHASE[id].goal} Costs a watch: they rally while you're at it.`, key: String(i + 1), cls: "ib mission", attrs: `data-chase="${id}"`, size: 30 }); });
+  return `<div class="chase-missions" role="group" aria-label="Bonus mission">${cards.join("")}${control({ glyph: SkipForward, name: "Skip it", more: "Jump with no detour: no extra watch for them.", key: "0", cls: "ib", attrs: 'data-chase="skip"', size: 22 })}</div>`;
+}
+
 const OUTCOME = { caught: "They were caught: the chase is shorter.", crippled: "They jumped hurt, and repair as you wait.", escaped: "They jumped whole: rally forces, dug in." };
 
 export interface Chasing {
@@ -78,6 +89,8 @@ export interface Chasing {
   draw(): void;
   /** Fight the phase the chase is at. */
   engage(): void;
+  /** Between systems, when it is offered: take a bonus mission and fight it, or skip it (null). */
+  mission(id: MissionId | null): void;
   /** Between systems: wait `t` watches (the mark, if none), then jump after them. */
   wait(t?: number): void;
   /** A battle of the chase is over: file it, and give the report its title. */
@@ -110,7 +123,7 @@ export function mountChase(screen: HTMLElement, hud: HTMLElement, deps: { fight:
     const body = c.outcome
       ? `${c.ending ? ending(c) : `<h3>${c.outcome === "won" ? "The Core is yours" : "The chase is over"}</h3>`}<div class="chase-acts">${button("new", RotateCcw, "New chase", "↵")}</div>`
       : c.between
-        ? `<h3 class="${c.last}">${c.last!.toUpperCase()}</h3><p>${OUTCOME[c.last!]}</p>${race(c, wait)}${fleet}`
+        ? `<h3 class="${c.last}">${c.last!.toUpperCase()}</h3><p>${OUTCOME[c.last!]}</p>${offered(c) ? missions() : ""}${race(c, wait)}${fleet}`
           + `<div class="chase-acts"><span class="chase-wait" ${tip("Wait", "Watches before jumping.", "← →")}>${keycap("←")}<input id="chase-wait" type="range" min="0" max="${WAIT_MAX}" step="0.1" value="${wait}" aria-label="Watches to wait before jumping">${keycap("→")}</span>`
           + `<output>${readout(c, wait)}</output>${button("jump", Play, "Jump", "↵", `After them, to ${CHAIN[next(c)]}.`)}</div>`
         : `<ol class="chase-phases">${phases}</ol><p>${spec.goal}</p>${fleet}`
@@ -122,20 +135,26 @@ export function mountChase(screen: HTMLElement, hud: HTMLElement, deps: { fight:
     open(seed = Date.now() >>> 0) { c = newChase(seed); picked = null; deps.show(); deps.opened?.(); },
     draw,
     engage() { if (c && !c.between && !c.outcome) deps.fight(phaseWorld(c), phaseSpec(c.system, phasesAt(c.system)[c.phase]).goal); },
+    mission(id) {
+      if (!c || !offered(c)) return;
+      if (!id) { skipMission(c); draw(); return; }
+      if (takeMission(c, id)) deps.fight(phaseWorld(c), PHASE[id].goal);
+    },
     wait(t) { if (!c?.between) return; const from = c.system; jump(c, t ?? picked ?? Math.round(mark(c) * 7) / 10); picked = null; draw(); deps.jumped?.(from, c.system); },
     ended(w) {
       if (!c) return "";
-      const r = report(w, c.fleet), name = phaseSpec(c.system, phasesAt(c.system)[c.phase]).name;
+      const r = report(w, c.fleet), side = c.mission, name = side ? PHASE[side].name : phaseSpec(c.system, phasesAt(c.system)[c.phase]).name;
       // Leaving a battle with the ship still yours is a retreat: they have all the time they need.
       if (w.outcome === "loss" && flagship(w)) retreat(c, r); else finishPhase(c, r);
       if (c.ending) return endingCard(c.ending).title;
+      if (side && !c.outcome) return side === "convoy" ? `Convoy: ${r.mission?.kills ?? 0} of 3 caught` : r.mission?.saved ? "Rescued" : "The stray is lost";
       return c.outcome === "won" ? "Caught at the Core" : c.outcome === "lost" ? "The chase is over" : c.between ? c.last!.toUpperCase() : r.inWindow ? `${name}: broken fast` : r.cleared ? `${name}: broken` : `${name}: forced`;
     },
     hud(w) {
       const p = phaseOf(w);
       strip.hidden = !p;
       if (!p) return;
-      const spec = phaseSpec(p.system, p.id), sys = p.from + w.t, list = phasesAt(p.system);
+      const spec = phaseSpec(p.system, p.id), sys = p.from + w.t, list = p.mission ? [p.id] : phasesAt(p.system);
       on = w;
       const ask = asking(p.core);
       if (pass.hidden === ask) pass.hidden = !ask;
@@ -146,8 +165,8 @@ export function mountChase(screen: HTMLElement, hud: HTMLElement, deps: { fight:
         strip.innerHTML = list.map((id) => `<i class="${id === p.id ? "now" : list.indexOf(id) < list.indexOf(p.id) ? "done" : ""}" ${tip(phaseSpec(p.system, id).name)}></i>`).join("")
           + `<strong>${spec.name}</strong>`
           + (spec.window ? time(Clock, "window", "Window", "Break it before this runs out for a reward.") : "")
-          + time(Wrench, "patch", "Patch", "Their damage parties put shields back, then hull and engines, the drive last.")
-          + time(Radio, "wave", "Reinforce", `The next wave up the lane. The first is ${clock(waveAt(0))} into the system.`)
+          + (p.mission ? "" : time(Wrench, "patch", "Patch", "Their damage parties put shields back, then hull and engines, the drive last.")
+          + time(Radio, "wave", "Reinforce", `The next wave up the lane. The first is ${clock(waveAt(0))} into the system.`))
           + `<span class="t" ${tip(spec.name, spec.goal)}>${icon(Info, 14)}</span>`;
       }
       const set = (id: string, value: string, cls = "") => {
@@ -185,6 +204,8 @@ export function mountChase(screen: HTMLElement, hud: HTMLElement, deps: { fight:
     else if (act === "engage") self.engage();
     else if (act === "jump") self.wait();
     else if (act === "new") { self.open(); draw(); }
+    else if (act === "skip") self.mission(null);
+    else { const id = MISSIONS.find((m) => m === act); if (id) self.mission(id); }
   });
   screen.addEventListener("input", (e) => {
     if (!c || !(e.target instanceof HTMLInputElement) || e.target.id !== "chase-wait") return;
@@ -200,6 +221,7 @@ export function mountChase(screen: HTMLElement, hud: HTMLElement, deps: { fight:
     const press = (sel: string) => { const el = screen.querySelector<HTMLElement>(sel); if (el) { e.preventDefault(); el.click(); } };
     const slider = screen.querySelector<HTMLInputElement>("#chase-wait");
     if (e.key === "Escape" && !e.repeat) press('[data-chase="menu"]');
+    else if (["0", "1", "2"].includes(e.key) && !e.repeat) press(`.chase-missions [data-chase="${e.key === "0" ? "skip" : MISSIONS[Number(e.key) - 1]}"]`);
     // A focused button already takes Enter itself.
     else if (e.key === "Enter" && !e.repeat && !(on instanceof HTMLButtonElement)) press(".primary");
     else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && slider && on !== slider) {
