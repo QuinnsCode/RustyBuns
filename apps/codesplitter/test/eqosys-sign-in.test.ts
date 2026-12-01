@@ -45,6 +45,8 @@ const stub = Bun.serve({
       const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, keys.privateKey, new TextEncoder().encode(body));
       return Response.json({ access_token: "at", id_token: `${body}.${b64url(new Uint8Array(sig))}`, token_type: "Bearer", expires_in: 300 });
     }
+    // As eqosys does: who the access token is for, and whether their email is verified, said live.
+    if (url.pathname === "/oauth/userinfo") return req.headers.get("authorization") === "Bearer at" ? Response.json(who) : Response.json({ error: "invalid_token" }, { status: 401 });
     return new Response("not found", { status: 404 });
   },
 });

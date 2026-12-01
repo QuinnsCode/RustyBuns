@@ -14,6 +14,13 @@ test("the sealed engine opens with the key and not without it", async () => {
   await expect(unseal(sealed, btoa(String.fromCharCode(...new Uint8Array(32).fill(8))))).rejects.toThrow();
 });
 
+test("a bound artstewengine is asked instead of the public address", async () => {
+  const asked: string[] = [];
+  const ARTSTEW = { fetch: async (url: string) => { asked.push(url); return new Response(JSON.stringify({ ok: true, key: KEY, seconds: 60 })); } };
+  expect(await engineKey({ ...conf, ARTSTEW })).toBe(KEY);
+  expect(asked).toEqual(["https://stew.example/lease"]);
+});
+
 test("paid gets the key; revoked is locked at once; an outage rides the last lease", async () => {
   const paid = answer(200, { ok: true, key: KEY, seconds: 60 });
   const t0 = 1_000_000;

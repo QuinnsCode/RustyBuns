@@ -20,6 +20,8 @@ export default defineConfig({
     GEOBOXQ_URL: { type: "var", value: "https://geoboxq.qntbr.com" },
     // The sealed engine asks artstewengine "have you paid?" with this license. Either unset: the engine stays locked.
     ARTSTEW_URL: { type: "var", value: "https://artstewengine.qntbr.com" },
+    // The lease over a service binding when artstewengine is deployed beside this app, else over the internet.
+    ARTSTEW: { type: "service", app: "artstewengine", optional: true },
     GEOBOXQ_LICENSE: { type: "secret", op: "op://qcrm/geoboxq/license", optional: true },
     // The shipper link (src/rates.ts): unset, /api/rates answers 501 "no aggregator linked".
     RATES_URL: { type: "secret", op: "op://qcrm/geoboxq/rates-url", optional: true },

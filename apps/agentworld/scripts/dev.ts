@@ -77,7 +77,7 @@ const card = async (req: Request, srv: { url: URL }) =>
     return (await rooms.get((api === "view" ? views.get(id) : id) ?? "")?.pictures.get()) !== undefined;
   });
 
-const galaxy = new Galaxy(memoryKv(), (req) => whoSent(req, process.env.EQOSYS_URL || EQOSYS));
+const galaxy = new Galaxy(memoryKv(), (req) => whoSent(req, { eqosys: process.env.EQOSYS_URL || EQOSYS }));
 const walkers = new Set<ServerWebSocket<Tag>>();
 const hub: Hub<ServerWebSocket<Tag>> = {
   list: () => [...walkers].flatMap((s) => (s.data.walker ? [{ s, p: s.data.walker }] : [])),

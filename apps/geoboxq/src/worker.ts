@@ -4,7 +4,7 @@
 import { loadEngine, solve, type Thing } from "./engine.ts";
 import { group } from "./model.ts";
 import { ratesApi, type RatesEnv } from "./rates.ts";
-import { engineKey } from "@rustybuns/seal";
+import { engineKey, type ArtstewBinding } from "@rustybuns/seal";
 import { privateJson } from "@rustybuns/util/http";
 import wasm from "./wasm-pkg/geoboxq_engine_bg.wasm";
 
@@ -12,7 +12,7 @@ export const VERSION = "0.1.0";
 /** A request body bigger than this is refused before it is parsed. A few hundred pieces is far under it. */
 export const MAX_BODY = 256 * 1024;
 
-export interface Env extends RatesEnv { ARTSTEW_URL?: string; GEOBOXQ_LICENSE?: string; GEOBOXQ_URL?: string; /** Comma-separated store keys. Set: `POST /api/solve` needs `Authorization: Bearer <key>`. Unset: open. */ GEOBOXQ_API_KEYS?: string; ASSETS?: { fetch(req: Request): Promise<Response> } }
+export interface Env extends RatesEnv { ARTSTEW_URL?: string; /** artstewengine's Worker, bound when it is deployed beside this one. */ ARTSTEW?: ArtstewBinding; GEOBOXQ_LICENSE?: string; GEOBOXQ_URL?: string; /** Comma-separated store keys. Set: `POST /api/solve` needs `Authorization: Bearer <key>`. Unset: open. */ GEOBOXQ_API_KEYS?: string; ASSETS?: { fetch(req: Request): Promise<Response> } }
 
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-methods": "POST, GET, OPTIONS", "access-control-allow-headers": "content-type, authorization" };
 const json = (body: unknown, status = 200) => privateJson(body, status, CORS);
@@ -52,7 +52,7 @@ export async function handle(req: Request, env: Env): Promise<Response> {
     return json(out.body, out.status);
   }
   if (pathname === "/api/engine/key" && req.method === "GET") {
-    const key = await engineKey({ ARTSTEW_URL: env.ARTSTEW_URL, license: env.GEOBOXQ_LICENSE, host: env.GEOBOXQ_URL, version: VERSION });
+    const key = await engineKey({ ARTSTEW_URL: env.ARTSTEW_URL, ARTSTEW: env.ARTSTEW, license: env.GEOBOXQ_LICENSE, host: env.GEOBOXQ_URL, version: VERSION });
     return key ? json({ key }) : json({ error: "engine locked: license not paid" }, 402);
   }
   if (pathname.startsWith("/api/")) return json({ error: "not found" }, 404);
