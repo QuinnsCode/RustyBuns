@@ -81,7 +81,8 @@ key.shadow.radius = sky ? 10 : 8;
 key.shadow.blurSamples = 24;
 key.shadow.bias = sky ? -0.0002 : -0.0004;
 key.shadow.normalBias = 0.01;
-const rim = new THREE.DirectionalLight(sky ? 0xffffff : 0xdfe8ff, sky ? 0.35 : 0.9);
+// under the sky it is the bright cloud behind the box: strong and high, so its top edges and corners catch a line of light
+const rim = new THREE.DirectionalLight(sky ? 0xffffff : 0xdfe8ff, 0.9);
 // the photographer's fill, from just over the camera: a black box in the open reads as dark grey, not as a hole cut
 // out of a bright sky
 const fill = new THREE.DirectionalLight(0xffffff, sky ? 0.9 : 0);
@@ -89,25 +90,27 @@ scene.add(key, key.target, rim, rim.target, fill, fill.target);
 
 // The contact shadow: under overcast sky the darkest thing in a photo is the thin band where a box meets the floor. A
 // soft dark pad the size of the piece's footprint, fading out over a few centimetres past it, laid just above the deck.
-const PAD = 256, FADE = 0.025, REACH = 0.1;
+const PAD = 256, FADE = 0.03, CORE = 0.004, REACH = 0.12;
 const px = new Uint8Array(PAD * PAD * 4), pad = new THREE.DataTexture(px, PAD, PAD);
-/** Redraws the pad for a footprint `w` by `d` metres: solid under it, falling off as e^(-distance / FADE) past it. */
+/** Redraws the pad for a footprint `w` by `d` metres: solid under it and, past it, a near-black line a few
+ * millimetres wide where the box meets the deck (e^(-distance / CORE)) over a softer spread (e^(-distance / FADE)). */
 function padFor(w: number, d: number) {
   for (let j = 0; j < PAD; j++) for (let i = 0; i < PAD; i++) {
     const x = Math.abs((i + 0.5) / PAD - 0.5) * (w + 2 * REACH) - w / 2, z = Math.abs((j + 0.5) / PAD - 0.5) * (d + 2 * REACH) - d / 2;
-    const out = Math.hypot(Math.max(x, 0), Math.max(z, 0)), a = Math.round(255 * Math.exp(-out / FADE));
+    const out = Math.hypot(Math.max(x, 0), Math.max(z, 0)), a = Math.round(255 * Math.min(1, 0.6 * Math.exp(-out / FADE) + 0.4 * Math.exp(-out / CORE)));
     px.fill(a, (j * PAD + i) * 4, (j * PAD + i) * 4 + 4);
   }
   pad.needsUpdate = true;
 }
-const contact = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x000000, alphaMap: pad, transparent: true, opacity: 0.7, depthWrite: false }));
+const contact = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x000000, alphaMap: pad, transparent: true, opacity: 0.92, depthWrite: false }));
 contact.rotation.x = -Math.PI / 2;
 contact.position.y = 0.0015;
 contact.renderOrder = 1;
 scene.add(contact);
 
 // The raised deck, as the photos show gear: a painted ply riser just wider than the piece, an aluminium frame round
-// its top edge and a black drape hanging from it, with the place behind and below it out of focus. No sheet joints.
+// its top edge and a black velour drape hanging from it, with the place behind and below it out of focus. No sheet
+// joints; the paint carries a used deck's scuffs, and tape spike marks show where the piece goes.
 const deckLook = plain ? { material: new THREE.MeshStandardMaterial({ color: 0x2b2b2c, roughness: 0.8 }), ready: Promise.resolve() } : surface("ply", { base: "/textures/" });
 if (!plain) deckLook.material.color.setHex(0x34332f);
 // matte under the sky: a painted deck is flat, and a glossy one reads as brushed metal
@@ -123,7 +126,47 @@ if (sky && !plain) void deckLook.ready.then(() => {
   m.needsUpdate = true;
 });
 const frameLook = new THREE.MeshStandardMaterial({ color: 0x55575a, metalness: 0.8, roughness: 0.55 });
-const drapeLook = new THREE.MeshStandardMaterial({ color: 0x151516, roughness: 1 });
+// the drape: black stage velour, the cloth kit's weave under a soft sheen where it turns to the light
+const drapeLook = new THREE.MeshPhysicalMaterial({ color: 0x18181a, roughness: 1, sheen: 0.6, sheenRoughness: 0.5, sheenColor: new THREE.Color(0x3a3a3e) });
+const drapeWeave = plain ? null : surface("cloth", { base: "/textures/" });
+const drapeReady = drapeWeave ? drapeWeave.ready.then(() => {
+  const w = drapeWeave.material;
+  drapeLook.normalMap = w.normalMap;
+  drapeLook.normalScale.setScalar(0.6);
+  drapeLook.roughnessMap = w.roughnessMap;
+  drapeLook.needsUpdate = true;
+}) : Promise.resolve();
+
+// A used deck's paint: scuffs worn paler where cases were dragged and darker rubber marks from wheels, faint and a
+// metre to a tile (a canvas, so nothing is downloaded). Multiplied over the paint's colour.
+const scuffs = (() => {
+  const S = 1024, cv = document.createElement("canvas");
+  cv.width = cv.height = S;
+  const g = cv.getContext("2d")!;
+  g.fillStyle = "#e6e6e6";
+  g.fillRect(0, 0, S, S);
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  g.lineCap = "round";
+  g.filter = "blur(4px)";
+  for (let k = 0; k < 90; k++) {
+    const pale = rnd() < 0.7, x = rnd() * S, y = rnd() * S, a = rnd() * Math.PI, len = 20 + rnd() * 220;
+    g.strokeStyle = pale ? `rgba(255,255,255,${0.05 + rnd() * 0.08})` : `rgba(0,0,0,${0.05 + rnd() * 0.08})`;
+    g.lineWidth = pale ? 6 + rnd() * 16 : 10 + rnd() * 20;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.quadraticCurveTo(x + Math.cos(a) * len * 0.5 + (rnd() - 0.5) * 30, y + Math.sin(a) * len * 0.5, x + Math.cos(a) * len, y + Math.sin(a) * len);
+    g.stroke();
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+})();
+if (sky && !plain) void deckLook.ready.then(() => { deckLook.material.map = scuffs; deckLook.material.needsUpdate = true; });
+// spike marks: the white cloth tape a stage manager lays at a box's front corners, a little dirty, with a dull sheen
+const tapeLook = new THREE.MeshStandardMaterial({ color: 0x8a867e, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2 });
 const deck = new THREE.Group();
 scene.add(deck);
 const FRAME = 0.04, DROP = 2.5, PLEAT = 0.14;
@@ -143,6 +186,12 @@ function deckFor(box: THREE.Box3, margin: number) {
   const top = new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), uv = top.getAttribute("uv");
   for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * w, uv.getY(k) * d);
   add(top, deckLook.material, 0, 0, 0);
+  // spike marks round the piece's front corners: an L of 25 mm spike tape 2 cm out from it, each arm 8 cm
+  const TAPE = 0.025, ARM = 0.08, GAP = 0.02, ox = size.x / 2 + GAP + TAPE, oz = size.z / 2 + GAP + TAPE;
+  if (!plain) for (const sx of [-1, 1]) {
+    add(new THREE.PlaneGeometry(ARM, TAPE).rotateX(-Math.PI / 2), tapeLook, sx * (ox - ARM / 2), 0.0006, oz - TAPE / 2);
+    add(new THREE.PlaneGeometry(TAPE, ARM).rotateX(-Math.PI / 2), tapeLook, sx * (ox - TAPE / 2), 0.0006, oz - ARM / 2);
+  }
   for (const [run, off, turn] of [[w, d / 2, 0], [w, d / 2, Math.PI], [d, w / 2, Math.PI / 2], [d, w / 2, -Math.PI / 2]] as const) {
     const x = Math.sin(turn) * off, z = Math.cos(turn) * off;
     add(new THREE.BoxGeometry(run + 0.03, FRAME, 0.015), frameLook, x, -FRAME / 2 + 0.001, z, turn); // 1 mm proud: flush, it fights the top for the same depth
@@ -151,9 +200,14 @@ function deckFor(box: THREE.Box3, margin: number) {
     for (let k = 0; k < pos.count; k++) {
       const fall = 0.5 - pos.getY(k) / DROP;
       // set 16 mm back, so no pleat comes through the frame
-      pos.setZ(k, Math.sin((pos.getX(k) / PLEAT) * 2 * Math.PI) * (0.008 + 0.025 * fall) - 0.016);
+      // two waves, so the pleats are uneven as hung cloth is, not a corrugated sheet
+      const u = (pos.getX(k) / PLEAT) * 2 * Math.PI;
+      pos.setZ(k, (0.75 * Math.sin(u) + 0.25 * Math.sin(u * 0.37 + 1.3)) * (0.008 + 0.025 * fall) - 0.016);
     }
     cloth.computeVertexNormals();
+    // UVs in metres, so the velour's weave is at its real size
+    const cuv = cloth.getAttribute("uv");
+    for (let k = 0; k < cuv.count; k++) cuv.setXY(k, cuv.getX(k) * run, cuv.getY(k) * DROP);
     add(cloth, drapeLook, x, -FRAME / 2 - DROP / 2, z, turn);
   }
 }
@@ -289,7 +343,7 @@ async function show(id: string, angle: Angle) {
   // behind on the other side, so a black box's edges part from the dark room
   key.position.set(c.x + Math.sin(az + 0.7) * r * 6, c.y + r * 8, c.z + Math.cos(az + 0.7) * r * 6);
   key.target.position.copy(c);
-  rim.position.set(c.x + Math.sin(az + Math.PI - 0.9) * r * 6, c.y + r * 4, c.z + Math.cos(az + Math.PI - 0.9) * r * 6);
+  rim.position.set(c.x + Math.sin(az + Math.PI - 0.9) * r * 6, c.y + r * (sky ? 7 : 4), c.z + Math.cos(az + Math.PI - 0.9) * r * 6);
   rim.target.position.copy(c);
   const s = key.shadow.camera as THREE.OrthographicCamera;
   s.left = s.bottom = -r * 2; s.right = s.top = r * 2; s.near = 0.1; s.far = r * 20; s.updateProjectionMatrix();
@@ -307,7 +361,7 @@ async function show(id: string, angle: Angle) {
   if (id.startsWith("line-array")) shown = cabled(piece as THREE.Group, id as GearId, margin);
   scene.add(shown);
   ao.updateGtaoMaterial({ radius: Math.max(0.05, r * 0.25) });
-  await Promise.all([ready, lit, deckLook.ready]);
+  await Promise.all([ready, lit, deckLook.ready, drapeReady]);
   // count the gear's own triangles and draws on a plain render, then take the picture through the AO
   renderer.render(scene, camera);
   const info = { triangles: renderer.info.render.triangles, calls: renderer.info.render.calls };
