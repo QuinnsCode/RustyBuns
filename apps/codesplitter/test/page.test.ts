@@ -181,6 +181,18 @@ describe("binary files of your page", () => {
     } finally { setSystemTime(); }
   });
 
+  test("deleting the account deletes its uploads in R2, and nobody else's (#6578)", async () => {
+    const LEVEL_CHUNKS = bucket();
+    const call = await boot({ GH_CLI: "off", LEVEL_CHUNKS } as any);
+    for (const name of ["ryan", "ryanx"]) {
+      await call(name, "/api/login", { method: "POST", body: JSON.stringify({ name }) });
+      await call(name, "/api/repos", { method: "POST", body: JSON.stringify({ name: "page" }) });
+      for (const byte of [1, 2]) await call(name, "/api/me/page/assets/cat.png", { method: "PUT", body: new Uint8Array([byte]) });
+    }
+    expect((await call("ryan", "/api/me?confirm=ryan", { method: "DELETE" })).status).toBe(200);
+    expect([...LEVEL_CHUNKS.store.keys()].map((k) => k.split("/")[1])).toEqual(["ryanx", "ryanx"]);
+  });
+
   test("go to R2 and come back under the sandbox, only for the owner and only the allowed kinds", async () => {
     const LEVEL_CHUNKS = bucket();
     const call = await boot({ GH_CLI: "off", LEVEL_CHUNKS } as any);
