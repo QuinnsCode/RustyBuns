@@ -60,9 +60,10 @@ describe("an agent over MCP", () => {
     await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "<b>evil</b>", version: "1" } });
     expect(hellos.at(-1)).toEqual({ t: "hello", agent: "Your agent", ago: 0, live: false });
     expect((await post("/mcp", { jsonrpc: "2.0", method: "notifications/initialized" })).status).toBe(202);
-    // Listed: the build door and the status line. The older tools still answer by name (page_write_file, below).
+    // Listed: the build door, reading a file (a new session can read a world it didn't write) and the status line. The
+    // older tools still answer by name (page_write_file, below).
     expect((await rpc("tools/list")).result.tools).toEqual(slimTools());
-    expect(slimTools().map((t) => t.name)).toEqual(["world_build", "world_edit", "page_status"]);
+    expect(slimTools().map((t) => t.name)).toEqual(["world_build", "world_edit", "page_status", "page_read_file"]);
     const ok = await rpc("tools/call", { name: "page_write_file", arguments: { path: "world.js", text: "//" } });
     expect(ok.result.isError).toBe(false);
     expect(JSON.parse(ok.result.content[0].text)).toEqual({ ok: true, files: [{ path: "world.js", bytes: 2 }] });

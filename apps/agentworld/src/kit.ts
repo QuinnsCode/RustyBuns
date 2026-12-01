@@ -5,8 +5,8 @@
 // The building blocks (box, voxels, sprite, building, streets, path, sign, creature, near, block) are one call each,
 // so a world an AI imagines is about 30 lines. Each is ordinary meshes in the kit's scene, sized by SIZE (never a
 // fixed plot size), so whatever hands the scene's shapes on carries them too. Things drawn as text (voxels, sprites,
-// a sign's letters) are cubes, one mesh a colour. `block` keeps a 32 by 32 grid of where nobody can stand and posts it
-// to the page (`{ agentworld_world: true, kind: "solid", grid }`); buildings and tall boxes mark their own.
+// a sign's letters) are cubes, one mesh a colour. `block` keeps a 32 by 32 grid of where nobody can stand, which goes to
+// the page with the land (`solid`, row by row from the north-west, "1" for a wall); buildings and tall boxes mark their own.
 
 import { DAY, PLOT } from "./land.ts";
 
@@ -349,7 +349,11 @@ function cubes(g, color, spots, material = mat(color)) {
 const N = 32, CELL = SIZE / N, solid = new Uint8Array(N * N);
 const cellOf = (v) => Math.max(0, Math.min(N - 1, Math.floor((v + SIZE / 2) / CELL)));
 const blocked = (x, z) => Math.abs(x) >= SIZE / 2 || Math.abs(z) >= SIZE / 2 || solid[cellOf(z) * N + cellOf(x)] === 1;
-let solidDue = 0;
+/** The grid as the land carries it: the middle of each edge stays open, so nobody can wall a neighbour out. */
+function solidGrid() {
+  for (let i = 12; i < 20; i++) for (const j of [0, 1, N - 2, N - 1]) { solid[j * N + i] = 0; solid[i * N + j] = 0; }
+  return Array.from(solid).join("");
+}
 /** Nobody walks into the w by d rectangle around x, z (a 32 by 32 grid, posted to the page). Buildings and tall boxes do this themselves. */
 export function block(x, z, w = CELL, d = CELL) {
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -357,12 +361,6 @@ export function block(x, z, w = CELL, d = CELL) {
     if (Math.abs(cx - x) <= w / 2 && Math.abs(cz - z) <= d / 2) solid[j * N + i] = 1;
   }
   solid[cellOf(z) * N + cellOf(x)] = 1;
-  solidDue ||= setTimeout(() => {
-    solidDue = 0;
-    // The middle of each edge stays open, so nobody can wall a neighbour out.
-    for (let i = 12; i < 20; i++) for (const j of [0, 1, N - 2, N - 1]) { solid[j * N + i] = 0; solid[i * N + j] = 0; }
-    try { parent.postMessage({ agentworld_world: true, kind: "solid", grid: Array.from(solid).join("") }, "*"); } catch {}
-  }, 30);
 }
 
 // glow: 0 for none, 1 to 3 for a light that blooms in the dark.
@@ -624,7 +622,7 @@ function land() {
       for (let i = 0; i < corners; i++) into.i.push(base + (index ? index[i] : i));
     }
   });
-  return { parts: parts.slice(0, 300), mood: air ? { ...air, smoke: chimneys, cars: flying } : undefined };
+  return { parts: parts.slice(0, 300), mood: air ? { ...air, smoke: chimneys, cars: flying } : undefined, solid: solid.includes(1) ? solidGrid() : undefined };
 }
 addEventListener("message", (e) => {
   if (e.source !== parent || e.data?.agentworld !== true || e.data.ask !== "land" || !made) return;

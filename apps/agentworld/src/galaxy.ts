@@ -23,7 +23,7 @@ import { MAKE_FIRST } from "./lock.ts";
 import { fromPage } from "./relay.ts";
 import { Made } from "./saved.ts";
 import { Passports } from "./passport.ts";
-import { SIGN_FIRST, type SignReply, Signs } from "./sign.ts";
+import { type HideReply, SIGN_FIRST, type SignReply, Signs } from "./sign.ts";
 import { ROOM } from "./tools.ts";
 import { MODEL_NAME } from "./world.ts";
 
@@ -255,13 +255,19 @@ export class Galaxy {
     });
   }
 
-  /** The signature standing on the plot with this public id, or null. */
-  private async signOn(id: string) {
+  /** Who holds the plot with this public id, or null. */
+  private async ownerOn(id: string) {
     const room = await this.roomOf(id);
     if (!room) return null;
     const n = (await this.kv.get([`r:${room}`])).get(`r:${room}`);
     const cell = typeof n === "number" ? check(Cell, (await this.kv.get([`c:${n}`])).get(`c:${n}`)) : null;
-    return cell ? this.signs.read(cell.owner) : null;
+    return cell?.owner ?? null;
+  }
+
+  /** The signature standing on the plot with this public id, or null. */
+  private async signOn(id: string) {
+    const owner = await this.ownerOn(id);
+    return owner ? this.signs.read(owner) : null;
   }
 
   /** The room behind a plot's public id, or null. */
@@ -350,6 +356,14 @@ export class Galaxy {
     }
     const sign = rest.match(/^\/sign\/([a-z0-9]{1,32})$/);
     if (sign && req.method === "GET") return json({ strokes: await this.signOn(sign[1]!) } satisfies SignReply);
+    const hide = rest.match(/^\/sign\/([a-z0-9]{1,32})\/hide$/);
+    if (hide && req.method === "POST") {
+      if (!fromPage(req)) return json({ error: "only this site's page may hide a sign" }, 403);
+      const person = await this.who(req);
+      if (!person) return json({ error: "Sign in with eqosys first: hiding a sign is a signed-in person's." }, 401);
+      const owner = await this.ownerOn(hide[1]!);
+      return owner ? json((await this.signs.hide(owner, person)) satisfies HideReply) : json({ error: "no sign on that plot" }, 404);
+    }
     const m = rest.match(/^\/(picture|world)\/([a-z0-9]{1,32})$/);
     if (m && req.method === "GET") {
       const room = await this.roomOf(m[2]!);
