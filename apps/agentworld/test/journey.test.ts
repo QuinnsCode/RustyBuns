@@ -140,6 +140,13 @@ test("landing to world to galaxy: one bright next step on each screen, and the g
   // Made: how it is built, and exactly two buttons, Edit it and the galaxy.
   expect(await tab.eval<number>(`document.querySelectorAll(".stage.won .parts li").length`)).toBeGreaterThan(0);
   expect(await tab.eval<string[]>(`[...document.querySelectorAll(".stage.won button")].map((b) => b.dataset.copy ?? (b.hasAttribute("data-galaxy-tile") ? "galaxy" : "other"))`)).toEqual(["edit", "galaxy"]);
+  // Start over and Undo are in Cmd+K: the starter world comes back, and Undo brings yours back.
+  const worldJs = `__commands.run("page_read_file", { path: "world.js" }).then((r) => r.text)`;
+  const made = await tab.eval<string>(worldJs);
+  await tab.eval(`void __commands.run("page_start_over", {})`);
+  await waitFor(tab, "the starter world", `${worldJs}.then((t) => t !== ${JSON.stringify(made)})`);
+  await tab.eval(`void __commands.run("page_undo_last", {})`);
+  await waitFor(tab, "your world back", `${worldJs}.then((t) => t === ${JSON.stringify(made)})`);
   expect(tab.noise.filter((n) => !n.startsWith("HTTP "))).toEqual([]);
 });
 
