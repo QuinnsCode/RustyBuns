@@ -1,0 +1,61 @@
+{
+  "styles": {
+    "navy": "Stylized realistic sci-fi, clean sharp tailored lines, matte materials, game-ready",
+    "rim": "Stylized realistic sci-fi frontier rebel, worn and patched materials, small orange lights, game-ready"
+  },
+  "departments": {
+    "tactical": { "word": "crimson", "color": "#c8243c" },
+    "comms": { "word": "white", "color": "#ffffff" },
+    "helm": { "word": "silver", "color": "#aab4c2" },
+    "sensors": { "word": "teal", "color": "#1fb8a6" }
+  },
+  "slots": { "cast.captain": "cast.zealot" },
+  "uniforms": [
+    { "id": "uni.navy.state", "side": "navy", "rank": "State dress", "insignia": 4, "kit": false, "coat": true, "body": "#eef0f4", "mark": "#d9b45a",
+      "text": "Directorate state dress: a floor-length high-collared white coat with thin gold-lit seams, a gold collar tab with four chevrons, a white sash of medals, black gloves, polished black knee boots" },
+    { "id": "uni.navy.flag", "side": "navy", "rank": "Flag", "insignia": 3, "kit": false, "coat": true, "body": "#1c2a55", "mark": "#f4f6fa",
+      "text": "Directorate flag uniform: a long double-breasted deep navy greatcoat, crisp white piping down the front, heavy white shoulder boards, a white collar tab with three navy chevrons, black gloves, tall black boots" },
+    { "id": "uni.navy.command", "side": "navy", "rank": "Command", "insignia": 2, "kit": false, "coat": false, "body": "#2b4380", "mark": "#f4f6fa",
+      "text": "Directorate command uniform: a fitted deep navy tunic with an off-centre closure, a standing collar with a white tab showing two navy chevrons, white piping at the cuffs, no medals, navy trousers, short black boots" },
+    { "id": "uni.navy.officer", "side": "navy", "rank": "Officer", "insignia": 1, "kit": false, "coat": false, "body": "#34508f", "mark": "#f4f6fa",
+      "text": "Directorate officer uniform: a deep navy tunic with an off-centre closure, a standing collar with a white tab showing one navy chevron, a {dept} band round each cuff, a slim earpiece headset, navy trousers, short black boots" },
+    { "id": "uni.navy.crew", "side": "navy", "rank": "Crew", "insignia": 0, "kit": false, "coat": false, "body": "#425a86", "mark": "#dfe4ec",
+      "text": "Directorate crew uniform: deep navy coveralls under a padded white vest, a plain white sleeve tab, a utility belt, black work boots" },
+    { "id": "uni.navy.flight", "side": "navy", "rank": "Flight suit", "insignia": 0, "kit": true, "coat": false, "body": "#dde6f0", "mark": "#2b4380",
+      "text": "Directorate flight suit: a white flight suit with deep navy side panels, harness straps, a plain white sleeve tab, pale blue light strips at the wrists" },
+    { "id": "uni.navy.armor", "side": "navy", "rank": "Boarding armor", "insignia": 0, "kit": true, "coat": false, "body": "#c6ccd6", "mark": "#8fd0ff",
+      "text": "Directorate boarding armor: white segmented armor plates over a deep navy undersuit, a plain white sleeve tab, a sealed helmet with a pale blue visor" },
+    { "id": "uni.rim.speaker", "side": "rim", "rank": "The Speaker", "insignia": 4, "kit": false, "coat": true, "body": "#7c3b4a", "mark": "#e0a32e",
+      "text": "Compact Speaker's coat: a long layered coat stitched from many worlds' flags, a braided cord on the left shoulder with four brass rings, the ochre Compact armband with a ring of mismatched stars, worn leather boots" },
+    { "id": "uni.rim.captain", "side": "rim", "rank": "Captain", "insignia": 3, "kit": false, "coat": true, "body": "#9a4327", "mark": "#e0a32e",
+      "text": "Compact captain's gear: a long rust-red canvas coat with patched elbows, an ochre mantle over the shoulders, a braided cord on the left shoulder with three brass rings, the ochre Compact armband with a ring of mismatched stars, a tool belt, worn leather boots" },
+    { "id": "uni.rim.mate", "side": "rim", "rank": "Mate", "insignia": 2, "kit": false, "coat": false, "body": "#a8702a", "mark": "#f0bc4a",
+      "text": "Compact mate's gear: a short ochre canvas jacket with welded metal shoulder plates, a braided cord on the left shoulder with two brass rings, the ochre Compact armband with a ring of mismatched stars, cargo trousers, worn boots" },
+    { "id": "uni.rim.crew", "side": "rim", "rank": "Crew", "insignia": 0, "kit": false, "coat": false, "body": "#8a4a34", "mark": "#e0a32e",
+      "text": "Compact crew gear: patched rust-red coveralls, heavy gloves, a plain braided cord on the left shoulder, the ochre Compact armband with a ring of mismatched stars, worn boots" },
+    { "id": "uni.rim.flight", "side": "rim", "rank": "Flight jacket", "insignia": 0, "kit": true, "coat": false, "body": "#c28b2c", "mark": "#8a3b22",
+      "text": "Compact flight gear: a patched ochre flight jacket over rust coveralls, a mismatched helmet, goggles, the ochre Compact armband with a ring of mismatched stars" },
+    { "id": "uni.rim.welder", "side": "rim", "rank": "Welder's apron", "insignia": 0, "kit": true, "coat": false, "body": "#4a3325", "mark": "#e0a32e",
+      "text": "Compact welder's gear: a scorched leather apron over rust coveralls, a welding mask pushed up, heavy gloves, a torch on the belt, the ochre Compact armband with a ring of mismatched stars" }
+  ],
+  "people": [
+    { "id": "cast.director", "name": "The Director", "side": "navy", "wears": "uni.navy.state", "look": "a tall, lean, imperious leader with swept silver hair, a sharp pale face and a raised chin" },
+    { "id": "cast.admiral", "name": "Fleet Admiral Brann", "side": "navy", "wears": "uni.navy.flag", "look": "a heavyset older admiral with a short grey beard, a broken nose, big boxer's hands and a stern stare" },
+    { "id": "cast.commander", "name": "Commander Sen Arvale (you)", "side": "navy", "wears": "uni.navy.command", "look": "a slim, calm officer with close-cut dark hair, attentive eyes, hands clasped behind the back" },
+    { "id": "cast.officer.tactical", "name": "Tactical officer", "side": "navy", "wears": "uni.navy.officer", "dept": "tactical", "look": "a wiry, sharp-eyed bridge officer with a tight braid" },
+    { "id": "cast.officer.comms", "name": "Comms officer", "side": "navy", "wears": "uni.navy.officer", "dept": "comms", "look": "a composed bridge officer with neat short curls and a steady, listening face" },
+    { "id": "cast.officer.helm", "name": "Helm officer", "side": "navy", "wears": "uni.navy.officer", "dept": "helm", "look": "a young, eager bridge officer with a buzz cut and quick hands" },
+    { "id": "cast.officer.sensors", "name": "Sensors officer", "side": "navy", "wears": "uni.navy.officer", "dept": "sensors", "look": "a quiet bridge officer with round glasses and a long straight bob" },
+    { "id": "cast.deck", "name": "Deck crew", "side": "navy", "wears": "uni.navy.crew", "look": "a sturdy hangar hand wearing ear defenders and holding two glowing signal wands" },
+    { "id": "cast.pilot", "name": "Dart pilot", "side": "navy", "wears": "uni.navy.flight", "look": "a confident fighter pilot with a helmet held under one arm" },
+    { "id": "cast.marine", "name": "Boarding marine", "side": "navy", "wears": "uni.navy.armor", "look": "a broad, steady marine with the helmet sealed" },
+    { "id": "cast.speaker", "name": "The Speaker", "side": "rim", "wears": "uni.rim.speaker", "look": "a weathered rebel leader with a simple iron circlet, grey-streaked hair, calm and tired eyes" },
+    { "id": "cast.zealot", "name": "Captain · Zealot", "side": "rim", "wears": "uni.rim.captain", "bust": true, "look": "an intense rebel captain with burn scars down one cheek, a shaved head and a fierce stare, a ceremonial red sash across the chest" },
+    { "id": "cast.pragmatist", "name": "Captain · Pragmatist", "side": "rim", "wears": "uni.rim.captain", "bust": true, "look": "an older trader captain with reading glasses pushed up on the forehead and a wry half-smile" },
+    { "id": "cast.cagey", "name": "Captain · Cagey", "side": "rim", "wears": "uni.rim.captain", "bust": true, "look": "a sly captain in a deep hood with a brass scanner monocle over one eye, half the face in shadow" },
+    { "id": "cast.rimmate", "name": "Compact mate", "side": "rim", "wears": "uni.rim.mate", "look": "a lanky first mate with a shaggy beard and a datapad tucked under one arm" },
+    { "id": "cast.rimcrew", "name": "Compact deckhand", "side": "rim", "wears": "uni.rim.crew", "look": "a stocky deckhand with a bandana and grease on the cheek" },
+    { "id": "cast.rimpilot", "name": "Compact pilot", "side": "rim", "wears": "uni.rim.flight", "look": "a scrappy rebel fighter pilot with goggles up on the forehead" },
+    { "id": "cast.welder", "name": "Compact welder", "side": "rim", "wears": "uni.rim.welder", "look": "a broad-shouldered deck welder with soot on the face" }
+  ]
+}

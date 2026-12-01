@@ -1,9 +1,9 @@
 // The takedown's pieces of the HUD: the launch reveal (each side's craft as symbols with counts), their jump drive
 // spooling, the warning that a carrier is about to go cornered cat, and the drive and engine bars. Symbols and numbers,
 // words only in the tooltips.
-import { Cog, Orbit, TriangleAlert, Zap, ZapOff, type IconNode } from "lucide";
+import { Cog, Orbit, TriangleAlert, Users, Zap, ZapOff, type IconNode } from "lucide";
 import { CRAFT_NAME, type Role } from "../names.ts";
-import { boardable, mix, spooling, type Ship, type World } from "../sim/world.ts";
+import { boardable, capturing, mix, spooling, type Ship, type World } from "../sim/world.ts";
 import { icon as svg, tip } from "./hud.ts";
 
 /** Seconds the reveal stays up from the start of a battle. */
@@ -29,6 +29,9 @@ export function drawTakedown(w: World, roleIcon: Record<Role, IconNode>) {
     html += `<span class="spool${dead ? " stopped" : ""}" ${tip(dead ? "Drive dead" : "Jump drive", dead ? `${s.name} can't jump` : `${s.name} jumps when this fills`)}>${svg(dead ? ZapOff : Orbit)}${meter(c.spooled / c.spool, "jmp")}<b class="num">${dead ? "" : `${left}s`}</b></span>`;
   }
   if (dying) html += `<span class="cornered" ${tip("Cornered", `${dying.name}'s engines are going: she'll launch everything`)}>${svg(TriangleAlert, 20)}<b class="num">${Math.ceil(dying.core!.diesAt - w.t)}</b></span>`;
+  // The marines aboard: their capture clock, the way the jump bar is shown.
+  const cap = capturing(w);
+  if (cap) html += `<span class="capture" ${tip("Boarding", `${cap.ship.name} is ours when this fills. Their fighters near her break it.`)}>${svg(Users)}${meter(cap.done, "cap")}<b class="num">${Math.ceil(cap.left)}s</b></span>`;
   put("jump", html);
 }
 

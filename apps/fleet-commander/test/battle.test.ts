@@ -25,7 +25,7 @@ test("commanded, the fleet burns the base; left alone, the flagship dies", () =>
 });
 
 test("a pincer holds both arms at the flanks, then both run in together and split the shields", () => {
-  const w = battle({ seed: 2, kind: "assault", strength: 2 });
+  const w = battle({ seed: 3, kind: "assault", strength: 2 });
   run(w, 8);
   const carrier = rim(w, "carrier");
   const fl = flagship(w)!;

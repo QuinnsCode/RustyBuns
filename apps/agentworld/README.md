@@ -51,7 +51,7 @@ pill, the small card and the help all read it. **Hide** puts the console away, *
 | Help (60 s) | Three checks: install Claude Code, `/mcp` says connected, paste in Terminal and not in Claude | a hello or a call |
 | Connected | **Now tell Claude what you want**: ideas to copy (`src/asks.ts`) and a note box | the first build or edit |
 | Building | The files going up | a clean load makes it |
-| Made | **How your land is built**: the kit parts `world.js` calls, each an icon with its count (`src/parts.ts`), the files and their size, every version kept in Cloudflare Artifacts; two buttons, **Edit it** (copies `Change my world: `) and **Explore the galaxy** (Undo stays in Cmd+K) | |
+| Made | **How your land is built**: the kit parts `world.js` calls, each an icon with its count (`src/parts.ts`), the files and their size, every version kept in Cloudflare Artifacts; two buttons, **Edit it** (copies `Change my world: `) and **Explore the galaxy** (Undo, Start over, Export GIF and Share stay in Cmd+K) | |
 | Your agent left | The same line as Connect, so it works from any folder (the prompt, for another agent) | it comes back, to where you were |
 
 Nothing else shows before an agent connects: no ready-made worlds, no Roam, no Undo. A world already made opens on
@@ -144,7 +144,7 @@ A write or an edit answers with the files (paths and sizes, not their text), or 
 Start over buttons do the same as the tools. This browser keeps each room's world for the next visit. `?full` on the
 link opens with the console put away.
 
-**The view link.** **Share** (in the console once your world is made, and Cmd+K's **Copy the view link**) copies
+**The view link.** **Share** (Cmd+K's **Copy the view link**) copies
 `/v/<view>`: anyone can look at your world running, and nobody can change it. It is not the room's name and never gives
 it away. Its link preview is the world's picture (below). The link keeps showing the world as you change it, and there
 is no way to turn it off yet.
@@ -152,7 +152,7 @@ is no way to turn it off yet.
 **Pictures.** A moment after the world loads with no errors, the page takes a picture of its largest `<canvas>` and
 keeps it on the room, at `GET <room>/picture` (the `/api/r/<room>` link). Share your `/r/<room>` link and the preview
 shows that picture; a room with none shows Agent World sign. A world with no canvas has no picture of its own.
-**Export GIF** (in the console and in Cmd+K) records three seconds of the canvas and downloads them as an animated GIF,
+**Export GIF** (in the console until your world is made, and in Cmd+K) records three seconds of the canvas and downloads them as an animated GIF,
 `<room>.gif`. Keep the tab in front while it records. The file's name is the room's key, so rename it before you pass it
 on.
 

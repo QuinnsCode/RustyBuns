@@ -7,6 +7,7 @@ import { addCommands } from "@rustybuns/util/commands";
 import { Director, mountScenes, playNamed, sceneLink, type Frame, type SceneTable } from "@rustybuns/util/director";
 import { compile, type Compiled, type ShotScene } from "@rustybuns/util/lab/shotlist";
 import { STORY } from "./anchors.ts";
+import type { Slots } from "./wardrobe.ts";
 import { Stage } from "./stage.ts";
 import "./story.css";
 
@@ -24,8 +25,8 @@ function startsOn(): boolean {
 /** What the game holds: its scenes, each played once a run at its moment. */
 export interface Story {
   /** Plays `name` at its beat, unless scenes are off or it has played this run. `who` renames a speaker
-   *  ("Compact captain" to this system's rival). True if it plays. */
-  beat(name: string, who?: Record<string, string>): boolean;
+   *  ("Compact captain" to this system's rival), `slots` says who fills one ("cast.captain"). True if it plays. */
+  beat(name: string, who?: Record<string, string>, slots?: Slots): boolean;
   /** A scene is up, or loading: the battle waits and the game hears no keys. */
   readonly busy: boolean;
   /** A new run: every beat may play once more. */
@@ -69,14 +70,14 @@ export function mountStory(ended: () => void = () => {}): Story {
     draw(f);
     loop = requestAnimationFrame(tick);
   };
-  const play = async (name: string, t?: number, names: Record<string, string> = {}): Promise<boolean> => {
+  const play = async (name: string, t?: number, names: Record<string, string> = {}, slots: Slots = {}): Promise<boolean> => {
     const c = byId.get(name);
     if (!c) return false;
     view ??= makeView(() => { skip = true; director.paused = false; });
     view.root.hidden = false;
     who = names;
     loading = true;
-    try { await view.stage.load(c); } finally { loading = false; }
+    try { await view.stage.load(c, slots); } finally { loading = false; }
     cancelAnimationFrame(loop);
     playNamed(director, table, name, undefined, t ?? null);
     last = performance.now();
@@ -111,10 +112,10 @@ export function mountStory(ended: () => void = () => {}): Story {
   if (link) void play(link.name, link.t ?? undefined);
 
   const story: Story = {
-    beat(name, names) {
+    beat(name, names, slots) {
       if (!on || played.has(name) || !byId.has(name) || story.busy) return false;
       played.add(name);
-      void play(name, undefined, names);
+      void play(name, undefined, names, slots);
       return true;
     },
     get busy() { return loading || !!director.scene; },
