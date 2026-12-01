@@ -73,7 +73,8 @@ test.skipIf(!hasChrome)("tune in to each stage and hear its set, not the other's
 
     // and once more: back to hearing both from where you stand
     await click();
-    await until(tab, "qjam.state().pa.tuned === null", "tuned out", 30_000);
+    // the press sets `tuned` at once; the next frame (hearGuitars) brings the silent stage back
+    await until(tab, "qjam.state().pa.tuned === null && qjam.state().pa.stages.every((s) => !s.muted)", "tuned out, both playing", 30_000);
     expect((await stages()).map((s) => s.muted)).toEqual([false, false]);
   } finally { await tab.close(); }
 });
