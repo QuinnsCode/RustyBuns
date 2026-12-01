@@ -66,6 +66,21 @@ next system and the rest of the chase. On 12 seeds a won convoy cuts their rally
 won rescue lifts the next catch from 75% to 83%, and either takes chases won from 75% to 100%; a lost one costs half a
 point of rally.
 
+**High, level and low:** the table stays flat for orders, and every wing flies in one of three layers over or under
+it. Capital ships sit at level, and every wing starts there. Pick wings and press **/** to climb or **,** to dive (about
+2 s a layer); a wing out of level wears a chevron on its card. Each rule is one line (`LAYER` in `src/sim/world.ts`):
+craft only dogfight in their own layer, or one apart at half effect; a zone or a band covers its own layer and half of
+the ones next to it, so a high-and-low split is a hole to plug; a torpedo run from low, under a ship's belly, slips
+past half its point defence; a high wing's sensors reach a quarter further. A shadow (man) follows its mark's layer
+and an escort its charge's. On a wide screen wings fly above or below the table with a faint drop line to their
+shadow, and the zone glows sit in three thin layers; on a phone (under 600 px) everything stays on the table and a
+wing out of level gets a chevron badge, up over it or down under it. At the Table, **/** and **,** pick the layer of
+the next line you draw (dotted high, dashed low). The Compact flies its tempers' layers (`TEMPER_LAYERS` in
+`src/sim/ai.ts`: a zealot strikes high, a cagey captain sends its Lancers low and holds a band low), and your plain
+commanders pick the layer their screen covers least (`strikeLayer`; the sharp one breaks a tie low). The lessons
+are flat: their Compact keeps every wing level (`w.layers` off), so the levels play as before. Test:
+`test/layers.test.ts`.
+
 **Taking a capital ship down:** a Compact carrier, cruiser or bulwark has three stages under its guns. Strip the
 shields, then the jump drive, then the engines. The drive sits at the stern, so a torpedo run from astern (**E**, hammer
 and anvil) hits it with the shields still up. When there's a jump bar at the top, the ship leaves when it fills, damage
@@ -199,7 +214,7 @@ character, set and ship is a placeholder until a GLB named after its id lands in
 
 | File | What it does |
 | --- | --- |
-| `src/sim/world.ts` | the battle: ships, wings, torpedoes, shields by arc, broadsides, point defence, the rake, the lane, one `step`. No DOM. |
+| `src/sim/world.ts` | the battle: ships, wings (each in a layer: high, level, low), torpedoes, shields by arc, broadsides, point defence, the rake, the lane, one `step`. No DOM. |
 | `src/sim/plays.ts` | the playbook: wing plays (`runPlay`), the same plays for a fleet of destroyers (`runFleetPlay`), and the radio |
 | `src/sim/playbook.ts`, `src/view/table.ts` | saved cards (arms from the target's bow, who flies each, the 0.5 s call, the stored book's guard, the drill) and the Table screen |
 | `src/sim/ai.ts` | the Compact admiral and its tempers, the captains that run a ship and its wings (the Compact's in their temper's shape), and `autoCommander` (a by-the-book player for tests, the menu and an empty seat) |
