@@ -60,7 +60,7 @@ const roomFor = (id: string) => {
     const kv = memoryKv(), spend = roomSpend(kv, budget.spend);
     const pictures = roomPictures({ get: async () => picture, put: async (bytes) => { picture = bytes; } }, kv);
     const saved: Saved = new Saved(kv, { repos: artifacts, spend, later });
-    const home = new Home(kv, saved, id, { bucket, repos: artifacts, spend: roomSpend(kv, modelBudget.spend, "r:models") });
+    const home = new Home(kv, saved, id, { bucket, repos: artifacts, spend: roomSpend(kv, modelBudget.spend, "r:models"), free: modelBudget.free });
     r = { pages, pictures, uploads: pictureBucket(), saved, home, relay: new Relay(() => { const p = pages.at(-1); return p ? Object.assign((frame: string) => { p.send(frame); }, { drop: () => p.close(4000, "not answering") }) : null; }, undefined, home) };
     rooms.set(id, r);
   }

@@ -2,7 +2,8 @@
 // number of rooms is not, and git keeps every version, so the count only goes up. The Galaxy object keeps it
 // (edge/galaxy.ts) and each Room asks it before a push (edge/worker.ts); scripts/dev.ts keeps one in memory.
 // Counted as sent, before git compresses it, so what is stored stays under the count. No repo is ever deleted: a
-// world is kept for good, and past ALL_BYTES it is the owner who raises it.
+// world is kept for good, and past ALL_BYTES it is the owner who raises it. Models are the one thing taken back: R2
+// frees a deleted or replaced model, so `free` gives its bytes back to the count of all (never to the day's).
 import { check, int, nul, obj, str } from "@rustybuns/util/guard";
 import { json, readJson } from "@rustybuns/util/http";
 import type { Kv } from "./galaxy.ts";
@@ -19,6 +20,8 @@ export const PUSH_BYTES = 4096;
 
 /** Asks to put `bytes` more into Artifacts: null and they are counted, or why not, in words for whoever sent them. */
 export type Spend = (bytes: number) => Promise<string | null>;
+/** Gives back bytes a `Spend` counted, once what they held is gone. */
+export type Free = (bytes: number) => Promise<void>;
 
 const Count = int(0, Number.MAX_SAFE_INTEGER);
 const Day = obj({ day: str(10), bytes: Count });
@@ -46,10 +49,22 @@ export class Budget {
     return run;
   };
 
-  /** The object's side of `spendAt`. Only a Room may reach it: no public path leads here. */
-  async http(req: Request): Promise<Response> {
+  /** Gives back what a spend of `bytes` counted, to the count of all only: a day's share stays spent. */
+  free: Free = (bytes) => {
+    const run = this.chain.then(async () => {
+      const all = check(Count, (await this.kv.get(["b:all"])).get("b:all")) ?? 0;
+      await this.kv.put({ "b:all": Math.max(0, all - bytes - PUSH_BYTES) });
+    });
+    this.chain = run.catch(() => undefined);
+    return run;
+  };
+
+  /** The object's side of `spendAt` and `freeAt`. Only a Room may reach it: no public path leads here. */
+  async http(req: Request, give = false): Promise<Response> {
     const ask = await readJson(req, Ask);
-    return ask ? json({ refused: await this.spend(ask.bytes) }) : json({ error: "send { bytes }" }, 400);
+    if (!ask) return json({ error: "send { bytes }" }, 400);
+    if (give) { await this.free(ask.bytes); return json({ refused: null }); }
+    return json({ refused: await this.spend(ask.bytes) });
   }
 }
 
@@ -59,6 +74,12 @@ export const spendAt = (fetch: (req: Request) => Promise<Response>, pot: "/spend
   const answer = check(Answer, await res.json());
   if (!answer) throw new Error(`the storage budget answered ${res.status}`);
   return answer.refused;
+};
+
+/** `Free` against the models' Budget behind `fetch`. */
+export const freeAt = (fetch: (req: Request) => Promise<Response>): Free => async (bytes) => {
+  const res = await fetch(new Request("https://galaxy/free-models", { method: "POST", body: JSON.stringify({ bytes }) }));
+  if (!check(Answer, await res.json())) throw new Error(`the storage budget answered ${res.status}`);
 };
 
 /** `spend` behind a room's own daily share, counted in the room's storage. */

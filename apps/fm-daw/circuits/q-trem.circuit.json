@@ -779,7 +779,7 @@
   ],
   "source_component_id": "source_component_14",
   "subcircuit_id": "subcircuit_source_group_0",
-  "subcircuit_connectivity_map_key": "unnamedsubcircuitsubcircuit_source_group_0_connectivity_net5"
+  "subcircuit_connectivity_map_key": "unnamedsubcircuitsubcircuit_source_group_0_connectivity_net6"
  },
  {
   "type": "source_port",
@@ -792,7 +792,7 @@
   ],
   "source_component_id": "source_component_14",
   "subcircuit_id": "subcircuit_source_group_0",
-  "subcircuit_connectivity_map_key": "unnamedsubcircuitsubcircuit_source_group_0_connectivity_net6"
+  "subcircuit_connectivity_map_key": "unnamedsubcircuitsubcircuit_source_group_0_connectivity_net5"
  },
  {
   "type": "source_port",
@@ -812,7 +812,7 @@
   "source_component_id": "source_component_14",
   "ftype": "simple_potentiometer",
   "name": "RV1",
-  "manufacturer_part_number": "Alpha 16mm 500k A",
+  "manufacturer_part_number": "Alpha 16mm 500k C",
   "max_resistance": 500000,
   "pin_variant": "three_pin",
   "are_pins_interchangeable": false,
@@ -1691,13 +1691,13 @@
   "type": "source_trace",
   "source_trace_id": "source_trace_10",
   "connected_source_port_ids": [
-   "source_port_43"
+   "source_port_44"
   ],
   "connected_source_net_ids": [
    "source_net_3"
   ],
   "subcircuit_id": "subcircuit_source_group_0",
-  "display_name": ".RV1 > .pin1 to net.SQUARE",
+  "display_name": ".RV1 > .pin3 to net.SQUARE",
   "subcircuit_connectivity_map_key": "unnamedsubcircuitsubcircuit_source_group_0_connectivity_net5"
  },
  {
@@ -1716,12 +1716,12 @@
   "type": "source_trace",
   "source_trace_id": "source_trace_12",
   "connected_source_port_ids": [
-   "source_port_44",
+   "source_port_43",
    "source_port_26"
   ],
   "connected_source_net_ids": [],
   "subcircuit_id": "subcircuit_source_group_0",
-  "display_name": ".RV1 > .pin3 to .R3 > .pin1",
+  "display_name": ".RV1 > .pin1 to .R3 > .pin1",
   "subcircuit_connectivity_map_key": "unnamedsubcircuitsubcircuit_source_group_0_connectivity_net6"
  },
  {

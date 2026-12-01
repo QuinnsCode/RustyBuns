@@ -16,9 +16,14 @@ import { hand } from "./world-frame.ts";
 
 // ---------- asking a world for its land ----------
 
+/** What one neighbour's models may make this browser download, all together: a room may keep 100 MB of them, too much
+ *  for a phone walking past. Your own plot loads all of yours. */
+export const NEIGHBOUR_BYTES = 12_000_000;
+
 /** Run a world in a hidden sealed frame, ask it for its land and take the frame away. Null for a world that isn't
- *  built with the kit, or that doesn't answer. `files` is where the models it asks for are fetched from. */
-export function landOf(page: Page, files: string, ms = 20_000): Promise<Land | null> {
+ *  built with the kit, or that doesn't answer. `files` is where the models it asks for are fetched from; `most` is what
+ *  they may weigh together (a neighbour's: NEIGHBOUR_BYTES), past which the rest stay empty. */
+export function landOf(page: Page, files: string, most = Infinity, ms = 20_000): Promise<Land | null> {
   if (!Object.values(page.files).some((t) => t.includes("@world/kit"))) return Promise.resolve(null);
   const frame = document.createElement("iframe");
   // The same seal as the page's own world frame: scripts only, an opaque origin.
@@ -33,14 +38,14 @@ export function landOf(page: Page, files: string, ms = 20_000): Promise<Land | n
       clearTimeout(late); clearInterval(again); removeEventListener("message", hear); frame.remove(); done(land);
     };
     // No more than a room keeps, so a neighbour's code can't set this browser fetching without end.
-    const given = new Set<string>();
+    const given = new Set<string>(), share = { left: most };
     const hear = (e: MessageEvent) => {
       if (e.source !== frame.contentWindow || field(e.data, SAID_KEY) !== true) return;
       if (field(e.data, "kind") === "land") return finish(landFrom(field(e.data, "land")));
       const name = String(field(e.data, "name"));
       if (field(e.data, "kind") !== "file" || given.has(name) || given.size >= ROOM_FILES) return;
       given.add(name);
-      void hand(frame.contentWindow!, files, name);
+      void hand(frame.contentWindow!, files, name, share);
     };
     const late = setTimeout(() => finish(null), ms);
     addEventListener("message", hear);

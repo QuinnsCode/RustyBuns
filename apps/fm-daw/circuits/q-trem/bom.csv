@@ -13,7 +13,7 @@
 "Q1","2N3904","","to92"
 "R7","1k","1k","axial_p10.16mm"
 "C3","1u","1u","radial_p5mm"
-"RV1","Alpha 16mm 500k A","","pinrow3_p5mm_id1.3mm_od2.3mm"
+"RV1","Alpha 16mm 500k C","","pinrow3_p5mm_id1.3mm_od2.3mm"
 "RV2","Alpha 16mm 100k A","","pinrow3_p5mm_id1.3mm_od2.3mm"
 "D1","1N5817","","axial_p10.16mm"
 "C4","100u","100u","electrolytic_p2.5mm"

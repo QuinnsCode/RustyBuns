@@ -43,6 +43,7 @@ export class Galaxy {
     if (url.pathname === "/spend-models") return this.modelBudget.http(req);
     // The Worker asks which room a key opens (../agentKey.ts): the body is the key.
     if (url.pathname === KEY_ROOM) return new Response(await this.plots.keyRoom(await req.text()));
+    if (url.pathname === "/free-models") return this.modelBudget.http(req, true);
     const rest = url.pathname.startsWith("/api/me/") ? url.pathname.slice("/api".length) : url.pathname.replace(/^\/api\/galaxy/, "");
     if (rest === "/socket") {
       const p = await this.plots.seat(req);
