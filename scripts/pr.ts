@@ -188,7 +188,7 @@ export async function runsOn(sha: string): Promise<Runs> {
 export async function mainHead(): Promise<MainHead | undefined> {
   const r = await sh("gh", "api", "repos/{owner}/{repo}/commits/main", "--jq", "{sha: .sha, date: .commit.committer.date}");
   if (r.code) return undefined;
-  try { return check(MainHead, JSON.parse(r.out)); } catch { return undefined; }
+  try { return check(MainHead, JSON.parse(r.out)) ?? undefined; } catch { return undefined; }
 }
 
 /** Whether Actions is down repo-wide, asked only once this PR's head looks like a miss (two gh calls). */
