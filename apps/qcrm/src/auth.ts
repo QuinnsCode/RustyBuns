@@ -7,7 +7,7 @@
 
 import { betterAuth } from "better-auth";
 import { genericOAuth } from "better-auth/plugins";
-import { check, obj } from "@rustybuns/util/guard";
+import { obj } from "@rustybuns/util/guard";
 import { eqosysAt, eqosysSignIn } from "@rustybuns/util/token";
 import { b64url, error, esc, json, NAME, named, need, sha256, type Env } from "./env.ts";
 import type { Ctx } from "./orgs.ts";
