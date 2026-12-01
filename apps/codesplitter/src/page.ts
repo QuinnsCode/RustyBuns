@@ -30,6 +30,7 @@ import { readJson } from "@rustybuns/util/http";
 import { hex } from "@rustybuns/util/bytes";
 import type { Op } from "./lines.ts";
 import { repoRow, live } from "./repos.ts";
+import { dropPrefix } from "./chunks.ts";
 /** The public repo whose files are the page. */
 export const PAGE_REPO = "page";
 
@@ -79,6 +80,8 @@ export const ASSET_FILES = 50, ASSET_KEPT = 200, TEXT_MAX = 1_000_000;
 /** The page repo's file that says which upload each asset name is: a line of "name sha256" each. */
 export const ASSET_LIST = "assets.txt";
 const assetKey = (owner: string, file: string) => `page/${owner}/${file}`;
+/** Every upload an account's page has in R2, old versions too: gone with the account (privacy.ts). */
+export const dropPageAssets = (bucket: R2Like, owner: string) => dropPrefix(bucket, assetKey(owner, ""));
 const assetName = (file: string | undefined) => (file && /^[\w][\w.-]{0,79}$/.test(file) && ASSET_TYPES[file.split(".").pop()!.toLowerCase()] ? file : null);
 
 /** A path inside the page, or null when it climbs out, hides, or is empty. `""` is the index. */

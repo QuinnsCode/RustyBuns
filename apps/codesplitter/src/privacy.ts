@@ -16,6 +16,7 @@ import { evict, openToken } from "./github.ts";
 import { fileStub, toFile } from "./archive.ts";
 import { listFollows } from "./follows.ts";
 import { settingsStub } from "./settings.ts";
+import { dropPageAssets } from "./page.ts";
 import { fail, json, readBody, type Env } from "./env.ts";
 import { int, obj, opt } from "@rustybuns/util/guard";
 import { readJson } from "@rustybuns/util/http";
@@ -179,6 +180,7 @@ export async function eraseUser(env: Env, handle: string, { scrub = false } = {}
   // While the tokens are still here to revoke with.
   const revokeYourself = u ? await revokeSignIns(env, u.id) : [];
   for (const r of await all(env, "SELECT name FROM repos WHERE owner = ?", handle)) await evict(env, handle, (r as { name: string }).name);
+  if (env.LEVEL_CHUNKS) await dropPageAssets(env.LEVEL_CHUNKS, handle);
   const by = (sql: string, ...args: unknown[]) => env.DB.prepare(sql).bind(...args);
   await env.DB.batch([
     by("DELETE FROM tracks WHERE playlist IN (SELECT id FROM playlists WHERE owner = ?)", handle),
