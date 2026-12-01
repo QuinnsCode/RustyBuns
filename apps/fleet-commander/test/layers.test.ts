@@ -6,7 +6,8 @@ import { addShip, addWing, emptyWorld, setLayer, step, type Layer, type World } 
 
 setDefaultTimeout(30_000);
 
-/** Your destroyer's two bomber wings against a carrier whose three fighter wings hold zones in `bands`. */
+/** Your destroyer's three bomber wings against a carrier whose two fighter wings hold zones in `bands`, one a wing.
+ *  Her takedown stages are left off: this is about getting torpedoes in, not what they break. */
 function screened(seed: number, bands: Layer[]): World {
   const w = emptyWorld(seed);
   w.limit = 150;
@@ -14,9 +15,10 @@ function screened(seed: number, bands: Layer[]): World {
   w.goal = { onTime: "loss", why: "The carrier lives." };
   const fl = addShip(w, "navy", "destroyer", "Relentless", -1500, 0, 0, false);
   w.flagship = fl.id;
-  for (const at of [1, 2]) addWing(w, fl, "bomber", `Maul ${at}`, 5, at);
+  for (const at of [1, 2, 3]) addWing(w, fl, "bomber", `Maul ${at}`, 5, at);
   const c = addShip(w, "rim", "carrier", "Open Hand", 900, 0, Math.PI, false);
-  const fighters = [0, 1, 2].map((i) => addWing(w, c, "interceptor", `Hornet ${i}`, 5, 1));
+  c.core = null;
+  const fighters = [0, 1].map((i) => addWing(w, c, "interceptor", `Hornet ${i}`, 5, 1));
   zones(w, fighters, c);
   fighters.forEach((g, i) => setLayer(g, bands[i % bands.length]));
   return w;
