@@ -997,11 +997,14 @@ const OPS: Record<string, Record<string, Op>> = {
       description: "Only what's sent changes. A stage is lowercase letters, digits and dashes, and not preview-*: those are preview deploys'.",
       body: obj({ stage: str("the Alchemy stage it deploys to"), dir: str("the app's folder in the repo, like apps/web; the root without it"), on_commit: bool("a commit to main deploys it"), production: bool("the stage is Real: tearing it down takes --real") }),
       ok: ref("DeploySettings") },
-    post: { id: "deploy", summary: "Deploy the repo now (owner only)", tag: "Deploys", risky: true, body: obj({ approve: str("approve main up to this sha first"), allow_delete: bool("pass --allow-delete: a deploy that deletes or replaces a D1, R2, KV or queue, this once"), force: bool("pass --force: deploy from a HEAD behind origin/main, this once"), plan: str("a stage plan's id: ship only the commit it ran on (409 once main moved)") }), ok: loose("{run}"), status: 202 },
+    post: { id: "deploy", summary: "Deploy the repo now (owner only)", tag: "Deploys", risky: true, body: obj({ approve: str("approve main up to this sha first"), allow_delete: bool("pass --allow-delete: a deploy that deletes or replaces a D1, R2, KV or queue, this once"), force: bool("pass --force: deploy from a HEAD behind origin/main, this once"), plan: str("a stage plan's id: ship only the commit it ran on (409 once main moved)"), commit: str("Redeploy or Roll back: ship this commit, one an earlier deploy of this repo shipped, instead of main's tip") }), ok: loose("{run}"), status: 202 },
   },
   [`${repo}/deploy/plan`]: {
     get: { id: "deploy_plan_status", summary: "The last plan against the deploy stage, its rows in run.plan (owner only, desktop)", tag: "Deploys", ok: loose("{can_run, run}") },
     post: { id: "deploy_plan", summary: "Plan main against the deploy stage with its kept Alchemy state: create, update, delete and unbind rows (owner only, desktop)", tag: "Deploys", ok: loose("{run}"), status: 202 },
+  },
+  [`${repo}/deploy/infra`]: {
+    get: { id: "deploy_infra", summary: "The infra page: each deployed stage, its resources and service bindings, the live and previous deploy, and its health now (owner only)", tag: "Deploys", ok: loose("{stage, can_run, apps: [{stage, app, url, live, previous, latest, nodes, bindings, health, current}]}") },
   },
   [`${repo}/deploy/destroy`]: {
     post: { id: "deploy_destroy", summary: "Tear the deploy stage down; the stage must be named, and one marked Real goes with --real (owner only, desktop)", tag: "Deploys", risky: true, body: obj({ stage: str("the stage's name, as the settings have it") }, ["stage"]), ok: loose("{run}"), status: 202 },
