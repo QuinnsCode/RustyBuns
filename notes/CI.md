@@ -43,6 +43,9 @@ CI runs `bun run typecheck` repo-wide (`typecheck.yml`) and the tests of each ap
   commit doesn't help; rebase onto `origin/main` and `git push --force-with-lease` (new head and merge-base) does.
   `gh workflow run <file> --ref <branch>` runs green but never attaches to the PR's checks. If it happens again,
   file an issue with the branch and times that links #2828; two sightings are worth a support ticket.
+  If `gh run list` shows no run of any workflow for the whole repo, GitHub is holding the account, not one branch
+  (#6649, 2026-11-28 12:07 UTC to that afternoon, while githubstatus.com said all green). Rebasing won't help. Use
+  `bun run builder all` for checks and tell the owner. Once runs come back, push a new head so the PR gets its checks.
 - What to write: a feature gets one journey through the running app (`local()` from `test/app-kit.ts`, or a
   script like `scripts/stress.ts`) by default; units are for weird corner cases (parsers, merge edge cases, limits).
   Don't assert on source text (`expect(html).toContain(...)`, CSS rules, markup wiring): it pins how the page is
