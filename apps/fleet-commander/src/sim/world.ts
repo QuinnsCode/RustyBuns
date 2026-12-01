@@ -12,6 +12,21 @@ import { WING_CALLS, type Role, type ShipKind, type Side } from "../names.ts";
 export type Stance = "attack" | "neutral" | "defend";
 export type Formation = "tight" | "screen" | "loose";
 export type Approach = "direct" | "left" | "right" | "rear";
+/** How high a wing flies over the flat table: -1 low, 0 level (where every capital ship sits), 1 high. */
+export type Layer = -1 | 0 | 1;
+export const LAYERS = ["low", "level", "high"] as const;
+export type LayerName = (typeof LAYERS)[number];
+export const layerOf = (n: LayerName): Layer => (n === "low" ? -1 : n === "high" ? 1 : 0);
+export const layerName = (l: number): LayerName => (l < 0 ? "low" : l > 0 ? "high" : "level");
+/** The layers' rules, one a line:
+ *  - craft dogfight in their own layer, or one layer apart at half effect (`touch`);
+ *  - a zone covers its own layer, and half of the layers next to it (`touch` again);
+ *  - a torpedo from low, under a carrier's belly, slips past `belly` of her point defence;
+ *  - a high wing's sensors reach `sees` times as far.
+ *  A wing takes `shift` s to climb or dive one layer. */
+export const LAYER = { shift: 2, belly: 0.5, sees: 1.25 };
+/** How much two things at heights `a` and `b` touch: 1 in one layer, 0.5 a layer apart, 0 two apart. */
+export const touch = (a: number, b: number) => { const d = Math.abs(Math.round(a) - Math.round(b)); return d === 0 ? 1 : d === 1 ? 0.5 : 0; };
 /** How a captain (the AI, or a subordinate of yours) runs a ship and its wings. */
 export type Doctrine = "press" | "steady" | "shield";
 
@@ -48,7 +63,8 @@ export type WingOrder =
  *  in its band with no friend near it, a wing just off their carrier's deck. */
 export const TRIGGERS = ["bomber", "alone", "launch"] as const;
 export type Trigger = (typeof TRIGGERS)[number];
-export type ZoneOrder = { k: "zone"; a: number; out: number; axis: number; on: number; press?: Trigger[]; rest?: number; danger?: boolean };
+/** `layer`: the layer the zone is held in (none: wherever the wing is). */
+export type ZoneOrder = { k: "zone"; a: number; out: number; axis: number; on: number; press?: Trigger[]; rest?: number; danger?: boolean; layer?: Layer };
 /** A press lasts `len` s, then `rest` s in the band before the next. Alone is no friend within `alone`; a launch is
  *  pressed for `fresh` s after it, by a wing within `reach` of it. */
 export const PRESS = { len: 6, rest: 4, alone: 400, fresh: 4, reach: 3000 };
@@ -114,16 +130,20 @@ export interface Wing {
   wipedAt: number;
   /** A cornered carrier's rammers: they fly into the ship they attack. */
   dive: boolean;
+  /** The layer it is told to fly in, and its height now (it climbs or dives one layer in `LAYER.shift` s). */
+  layer: Layer; alt: number;
 }
 
-export interface Torp { id: number; side: Side; x: number; z: number; vx: number; vz: number; target: number; ttl: number; dead: boolean }
+/** `alt`: the height it was loosed at (a bomber's), which it keeps. */
+export interface Torp { id: number; side: Side; x: number; z: number; vx: number; vz: number; target: number; ttl: number; dead: boolean; alt: number }
 
 export interface Planet { name: string; x: number; z: number; r: number; base: number; baseMax: number }
 
 /** What dealt a hit on a ship, for the after-action report. */
 export type DmgSrc = "guns" | "torps" | "craft" | "rake" | "mines";
 export type FxKind = "gun" | "pdc" | "bolt" | "boom" | "bigboom" | "rake" | "jump" | "torphit";
-export interface Fx { n: number; k: FxKind; side: Side; x1: number; z1: number; x2: number; z2: number }
+/** `y`: the height (in layers) it happens at, for craft. */
+export interface Fx { n: number; k: FxKind; side: Side; x1: number; z1: number; x2: number; z2: number; y: number }
 
 /** A gravity well: a star, a planet or a rift. Inside `r` hulls and craft fall along it (faster, bent toward it);
  *  nothing enters `core`. */
@@ -181,6 +201,9 @@ export interface World {
   /** Boarding: the shuttles still in your destroyer's hangar, those on their way or docked, the capture clock running
    *  (null: none), and the Compact hulls you have taken. See `board`. */
   shuttles: number; boarders: Shuttle[]; capture: { target: number; from: number } | null; taken: number[];
+  /** The other side's minds (and your plain commanders) fly the three layers too. Off by default and in the
+   *  lessons, where every wing stays level unless you move it. */
+  layers: boolean;
 }
 
 /** A boarding shuttle full of marines: slow, thin-skinned, and docked once it reaches its ship. */
@@ -292,7 +315,7 @@ export function emptyWorld(seed: number, mode: World["mode"] = "flagship"): Worl
     rimTemper: "zealot", rimDoctrine: "steady", rimIntent: "", rimNext: 0,
     flagship: 0, limit: 480,
     stats: { navyCraftLost: 0, rimCraftLost: 0, torpsShot: 0, torpsHit: 0, splits: 0, shipsLost: { navy: 0, rim: 0 }, dealt: { navy: { guns: 0, torps: 0, craft: 0, rake: 0, mines: 0 }, rim: { guns: 0, torps: 0, craft: 0, rake: 0, mines: 0 } } },
-    groupN: 0, field: null, goal: null, shuttles: BOARD.shuttles, boarders: [], capture: null, taken: [],
+    groupN: 0, field: null, goal: null, shuttles: BOARD.shuttles, boarders: [], capture: null, taken: [], layers: false,
   };
 }
 
@@ -411,11 +434,20 @@ export function addWing(w: World, home: Ship, role: Role, name: string, size: nu
   const g: Wing = {
     id: w.nextId++, side: home.side, role, name, home: home.id, craft: [], stance: "neutral", formation: role === "bomber" ? "tight" : "screen",
     order: { k: "escort", target: home.id, targetIs: "ship" }, approach: "direct", x: home.x, z: home.z,
-    state: "launching", launchAt: at, group: 0, groupAt: 0, staged: true, waypoint: null, later: null, route: [], size, saidAt: -99, wipedAt: 0, dive: false,
+    state: "launching", launchAt: at, group: 0, groupAt: 0, staged: true, waypoint: null, later: null, route: [], size, saidAt: -99, wipedAt: 0, dive: false, layer: 0, alt: 0,
   };
   w.wings.push(g);
   return g;
 }
+
+/** Put a wing in a layer. A zone it holds moves with it, and so does the band a press will go back to. */
+export function setLayer(g: Wing, l: Layer) {
+  g.layer = l;
+  if (g.order.k === "zone") g.order.layer = l;
+  else if (g.order.k === "man" && g.order.back) g.order.back.layer = l;
+}
+/** Climb (+1) or dive (-1) one layer, no further than high or low. */
+export const shiftLayer = (g: Wing, by: -1 | 1) => setLayer(g, g.layer + by > 0 ? 1 : g.layer + by < 0 ? -1 : 0);
 
 export const ship = (w: World, id: number) => w.ships.find((s) => s.id === id && !s.dead);
 export const wing = (w: World, id: number) => w.wings.find((g) => g.id === id);
@@ -427,8 +459,8 @@ export function say(w: World, side: Side, who: string, line: string) {
   if (w.comms.length > 60) w.comms.splice(0, w.comms.length - 60);
 }
 
-export function fx(w: World, k: FxKind, side: Side, x1: number, z1: number, x2 = x1, z2 = z1) {
-  w.fx.push({ n: ++w.fxN, k, side, x1, z1, x2, z2 });
+export function fx(w: World, k: FxKind, side: Side, x1: number, z1: number, x2 = x1, z2 = z1, y = 0) {
+  w.fx.push({ n: ++w.fxN, k, side, x1, z1, x2, z2, y });
   if (w.fx.length > 900) w.fx.splice(0, w.fx.length - 900);
 }
 
@@ -451,31 +483,31 @@ export function zoneCentre(w: World, g: Wing, o: { a: number; out: number }) {
 /** A wing's reach in a zone, across its lobe. */
 const zoneReach = (g: Wing) => ZONE.gun + CRAFT[g.role].speed * ZONE.react[g.stance];
 /** A zone's lobe as a shape to draw: its anchor, half-lengths along and across `axis`. */
-export const zoneGlow = (w: World, g: Wing, o: Extract<WingOrder, { k: "zone" }>) => ({ ...zoneCentre(w, g, o), along: zoneReach(g) * ZONE.stretch, across: zoneReach(g), axis: o.axis });
+export const zoneGlow = (w: World, g: Wing, o: Extract<WingOrder, { k: "zone" }>) => ({ ...zoneCentre(w, g, o), along: zoneReach(g) * ZONE.stretch, across: zoneReach(g), axis: o.axis, alt: g.alt });
 
-/** One zone wing's field at a point. */
-function lobe(w: World, g: Wing, o: Extract<WingOrder, { k: "zone" }>, x: number, z: number) {
+/** One zone wing's field at a point at height `alt` (level when left out). */
+function lobe(w: World, g: Wing, o: Extract<WingOrder, { k: "zone" }>, x: number, z: number, alt = 0) {
   const c = zoneCentre(w, g, o), reach = zoneReach(g);
   const dx = x - c.x, dz = z - c.z;
   const along = (dx * Math.cos(o.axis) + dz * Math.sin(o.axis)) / (reach * ZONE.stretch), across = (dz * Math.cos(o.axis) - dx * Math.sin(o.axis)) / reach;
-  return Math.exp(-(along * along + across * across));
+  return Math.exp(-(along * along + across * across)) * touch(g.alt, alt);
 }
 
-/** How well `side`'s zones cover a point: their fields added up, so overlaps are strong and a seam between two lobes
- *  is thin. */
-export function coverage(w: World, side: Side, x: number, z: number) {
+/** How well `side`'s zones cover a point at height `alt`: their fields added up, so overlaps are strong and a seam
+ *  between two lobes (or two layers) is thin. */
+export function coverage(w: World, side: Side, x: number, z: number, alt = 0) {
   let sum = 0;
-  for (const g of w.wings) if (g.side === side && g.state === "out" && g.order.k === "zone" && alive(g).length) sum += lobe(w, g, g.order, x, z);
+  for (const g of w.wings) if (g.side === side && g.state === "out" && g.order.k === "zone" && alive(g).length) sum += lobe(w, g, g.order, x, z, alt);
   return sum;
 }
 
 /** A zone wing's next target: it keeps the one it has while that stays inside its own field, else takes its chance at
  *  each enemy wing there, the best covered first. */
 function zonePick(w: World, g: Wing, o: Extract<WingOrder, { k: "zone" }>, dt: number) {
-  const inField = (f: Wing | undefined): f is Wing => !!f && f.side !== g.side && f.state === "out" && alive(f).length > 0 && sees(w, g.side, f.id) && lobe(w, g, o, f.x, f.z) >= ZONE.floor;
+  const inField = (f: Wing | undefined): f is Wing => !!f && f.side !== g.side && f.state === "out" && alive(f).length > 0 && sees(w, g.side, f.id) && lobe(w, g, o, f.x, f.z, f.alt) >= ZONE.floor;
   if (inField(wing(w, o.on))) return;
   o.on = 0;
-  const found = w.wings.filter(inField).map((f) => ({ f, v: coverage(w, g.side, f.x, f.z) * (f.role === preyOf(g) ? 1.4 : 1) })).sort((a, b) => b.v - a.v);
+  const found = w.wings.filter(inField).map((f) => ({ f, v: coverage(w, g.side, f.x, f.z, f.alt) * (f.role === preyOf(g) ? 1.4 : 1) })).sort((a, b) => b.v - a.v);
   const got = found.find((c) => rand(w) < ZONE.rate * c.v * c.v * dt);
   if (got) o.on = got.f.id;
 }
@@ -486,19 +518,19 @@ function pressPick(w: World, g: Wing, o: ZoneOrder) {
   if (!o.danger && (!o.press?.length || w.t < (o.rest ?? 0))) return;
   const chased = new Set(w.wings.flatMap((m) => (m.side === g.side && m.order.k === "man" ? [m.order.target] : [])));
   const foes = w.wings.filter((f) => f.side !== g.side && f.state === "out" && alive(f).length > 0 && sees(w, g.side, f.id) && !chased.has(f.id));
-  const inBand = (f: Wing) => lobe(w, g, o, f.x, f.z) >= ZONE.floor;
+  const inBand = (f: Wing) => lobe(w, g, o, f.x, f.z, f.alt) >= ZONE.floor;
   const near = (f: Wing) => dist(g.x, g.z, f.x, f.z);
   const byNear = (fs: Wing[]) => fs.sort((a, b) => near(a) - near(b))[0];
   if (o.danger) {
     const b = byNear(foes.filter((f) => f.role === "bomber"));
-    if (b) g.order = { k: "man", target: b.id, back: { ...o, on: 0 }, until: 1e9 };
+    if (b) g.order = { k: "man", target: b.id, back: { ...o, on: 0, layer: g.layer }, until: 1e9 };
     return;
   }
   const has = (t: Trigger) => o.press!.includes(t);
   const f = (has("bomber") ? byNear(foes.filter((f) => f.role === "bomber" && inBand(f))) : undefined)
     ?? (has("alone") ? byNear(foes.filter((f) => inBand(f) && !w.wings.some((m) => m !== f && m.side === f.side && m.state === "out" && dist(m.x, m.z, f.x, f.z) < PRESS.alone))) : undefined)
     ?? (has("launch") ? byNear(foes.filter((f) => w.t - f.launchAt < PRESS.fresh && ship(w, f.home)?.kind === "carrier" && near(f) < PRESS.reach)) : undefined);
-  if (f) g.order = { k: "man", target: f.id, back: { ...o, on: 0 }, until: w.t + PRESS.len };
+  if (f) g.order = { k: "man", target: f.id, back: { ...o, on: 0, layer: g.layer }, until: w.t + PRESS.len };
 }
 
 // ---------------------------------------------------------------- damage
@@ -590,7 +622,7 @@ export function hitCraft(w: World, g: Wing, c: Craft, dmg: number) {
   c.hp -= dmg;
   if (c.hp > 0) return;
   c.dead = true;
-  fx(w, "boom", g.side, c.x, c.z);
+  fx(w, "boom", g.side, c.x, c.z, c.x, c.z, g.alt);
   if (g.side === "rim") { w.stats.rimCraftLost++; w.focus = Math.min(100, w.focus + 2.5); }
   else w.stats.navyCraftLost++;
   if (!alive(g).length) g.wipedAt = w.t;
@@ -770,7 +802,8 @@ function pointDefence(w: World, s: Ship, dt: number) {
     const t = w.torps.find((t) => !t.dead && t.side === foe && dist(s.x, s.z, t.x, t.z) < h.pdRange);
     if (t) {
       fx(w, "pdc", s.side, s.x, s.z, t.x, t.z);
-      if (rand(w) < 0.32) { t.dead = true; w.stats.torpsShot++; fx(w, "boom", foe, t.x, t.z); }
+      // A torpedo run from low comes in under a carrier's belly, where half her mounts can't bear.
+      if (rand(w) < 0.32 * (t.alt < -0.5 && s.kind === "carrier" ? LAYER.belly : 1)) { t.dead = true; w.stats.torpsShot++; fx(w, "boom", foe, t.x, t.z, t.x, t.z, t.alt); }
       continue;
     }
     const g = w.wings.find((g) => g.side === foe && g.state === "out" && alive(g).some((c) => dist(s.x, s.z, c.x, c.z) < h.pdRange));
@@ -844,7 +877,7 @@ function launch(w: World, g: Wing) {
   if (!home) { g.state = "out"; return; }
   if (w.t < g.launchAt) return;
   g.state = "out";
-  g.x = home.x; g.z = home.z;
+  g.x = home.x; g.z = home.z; g.alt = 0;
   const stats = CRAFT[g.role];
   if (!g.craft.length) for (let i = 0; i < g.size; i++) g.craft.push({ id: w.nextId++, x: 0, z: 0, vx: Math.cos(home.a) * 40, vz: Math.sin(home.a) * 40, hp: stats.hp, dead: false, torps: stats.torps, cd: rand(w) * 2, foe: 0 });
   for (const c of alive(g)) { c.x = home.x + (rand(w) - 0.5) * 50; c.z = home.z + (rand(w) - 0.5) * 50; c.torps = stats.torps; c.hp = stats.hp; }
@@ -856,7 +889,7 @@ const preyOf = (g: Wing): Role | undefined => (g.role === "interceptor" ? "bombe
 function nearestFoeCraft(w: World, g: Wing, x: number, z: number, r: number, prefer?: Role, ok: (c: Craft) => boolean = () => true) {
   let best: { g: Wing; c: Craft } | null = null, bd = r;
   for (const o of w.wings) {
-    if (o.side === g.side || o.state !== "out" || !sees(w, g.side, o.id)) continue;
+    if (o.side === g.side || o.state !== "out" || !sees(w, g.side, o.id) || !touch(g.alt, o.alt)) continue;
     for (const c of o.craft) {
       if (c.dead || !ok(c)) continue;
       const d = dist(x, z, c.x, c.z) * (prefer && o.role === prefer ? 0.6 : 1);
@@ -885,6 +918,12 @@ function stepWing(w: World, g: Wing, dt: number) {
     return;
   }
   const st = CRAFT[g.role];
+  // A shadow flies its man's layer and an escort its charge's, a zone the layer it is held in; then the wing climbs
+  // or dives toward it.
+  const lead = g.order.k === "man" || (g.order.k === "escort" && g.order.targetIs === "wing") ? wing(w, g.order.target) : undefined;
+  if (lead && alive(lead).length) g.layer = lead.layer;
+  else if (g.order.k === "zone" && g.order.layer !== undefined) g.layer = g.order.layer;
+  g.alt += clamp(g.layer - g.alt, -dt / LAYER.shift, dt / LAYER.shift);
   // A press over (or its man lost) goes back to its band, to rest there before the next.
   if (g.state === "out" && g.order.k === "man" && g.order.back && (w.t >= (g.order.until ?? 1e9) || !(pos(w, g.order.target, "wing") && sees(w, g.side, g.order.target)))) {
     g.order = { ...g.order.back, rest: g.order.back.danger ? 0 : w.t + PRESS.rest };
@@ -948,7 +987,7 @@ function stepWing(w: World, g: Wing, dt: number) {
     if (o.k === "attack" && o.targetIs === "wing" && g.role !== "bomber") {
       const tg = wing(w, o.target);
       const tc = tg && alive(tg).sort((p, q) => dist(c.x, c.z, p.x, p.z) - dist(c.x, c.z, q.x, q.z))[0];
-      if (tg && tc && dist(c.x, c.z, tc.x, tc.z) < 420) foe = { g: tg, c: tc };
+      if (tg && tc && touch(g.alt, tg.alt) && dist(c.x, c.z, tc.x, tc.z) < 420) foe = { g: tg, c: tc };
     }
     let dx: number, dz: number;
     if (foe) { dx = foe.c.x; dz = foe.c.z; }
@@ -970,14 +1009,14 @@ function stepWing(w: World, g: Wing, dt: number) {
       const foeTrance = foe.g.side === "navy" && powered(w, "navy", "trance") ? 0.8 : 1;
       const evade = foe.g.formation === "loose" ? 0.8 : foe.g.formation === "tight" ? 1.1 : 1;
       const foeDef = foe.g.stance === "defend" ? 0.75 : foe.g.stance === "attack" ? 1.15 : 1;
-      hitCraft(w, foe.g, foe.c, st.dps * st.vs[foe.g.role] * atk * tranceMul * foeTrance * evade * foeDef * dt * (0.55 + rand(w) * 0.5));
-      if (c.cd <= 0) { c.cd = 0.35 + rand(w) * 0.3; fx(w, "gun", g.side, c.x, c.z, foe.c.x, foe.c.z); }
+      hitCraft(w, foe.g, foe.c, st.dps * st.vs[foe.g.role] * atk * tranceMul * foeTrance * evade * foeDef * touch(g.alt, foe.g.alt) * dt * (0.55 + rand(w) * 0.5));
+      if (c.cd <= 0) { c.cd = 0.35 + rand(w) * 0.3; fx(w, "gun", g.side, c.x, c.z, foe.c.x, foe.c.z, g.alt); }
       return;
     }
     // Shooting down torpedoes: escorts and interceptors near one.
     if (g.role !== "bomber" && g.role !== "scout") {
       const t = w.torps.find((t) => !t.dead && t.side !== g.side && dist(c.x, c.z, t.x, t.z) < 60);
-      if (t && rand(w) < (g.role === "escort" ? 0.9 : 0.5) * dt * 4) { t.dead = true; w.stats.torpsShot++; fx(w, "gun", g.side, c.x, c.z, t.x, t.z); fx(w, "boom", t.side, t.x, t.z); return; }
+      if (t && rand(w) < (g.role === "escort" ? 0.9 : 0.5) * dt * 4 * touch(g.alt, t.alt)) { t.dead = true; w.stats.torpsShot++; fx(w, "gun", g.side, c.x, c.z, t.x, t.z, g.alt); fx(w, "boom", t.side, t.x, t.z, t.x, t.z, t.alt); return; }
     }
     if (o.k !== "attack" || o.targetIs !== "ship") return;
     const ts = ship(w, o.target);
@@ -988,7 +1027,7 @@ function stepWing(w: World, g: Wing, dt: number) {
       if (g.staged && c.torps > 0 && c.cd <= 0 && d < TORP.launch) {
         c.torps--; c.cd = 1.8 + rand(w);
         const a = Math.atan2(ts.z - c.z, ts.x - c.x);
-        w.torps.push({ id: w.nextId++, side: g.side, x: c.x, z: c.z, vx: Math.cos(a) * TORP.speed, vz: Math.sin(a) * TORP.speed, target: ts.id, ttl: TORP.ttl, dead: false });
+        w.torps.push({ id: w.nextId++, side: g.side, x: c.x, z: c.z, vx: Math.cos(a) * TORP.speed, vz: Math.sin(a) * TORP.speed, target: ts.id, ttl: TORP.ttl, dead: false, alt: g.alt });
         if (w.t - g.saidAt > 6) { g.saidAt = w.t; say(w, g.side, g.name, g.side === "navy" ? "Torpedoes away!" : "Fish in the water!"); }
       }
       return;

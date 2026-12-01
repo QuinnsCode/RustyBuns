@@ -14,6 +14,9 @@
 .chalk .bow { fill: var(--dim); font-size: 70px; dominant-baseline: middle; }
 .arm, .run { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .arm { stroke-width: 22; }
+/* An arm's layer: dashed low, dotted high, solid level. */
+.arm[data-height="low"] { stroke-dasharray: 60 40; }
+.arm[data-height="high"] { stroke-dasharray: 1 40; }
 .run { stroke-width: 14; stroke-dasharray: 30 36; }
 .chalk .chip { cursor: pointer; }
 .chalk .chip > circle { fill: #070c14; stroke: currentColor; stroke-width: 9; }
@@ -44,6 +47,8 @@
 .thumb { width: 58px; height: 52px; flex: none; }
 .thumb .arm, .thumb .run { vector-effect: non-scaling-stroke; }
 .thumb .arm { stroke-width: 3px; }
+.thumb .arm[data-height="low"] { stroke-dasharray: 6px 4px; }
+.thumb .arm[data-height="high"] { stroke-dasharray: 1px 4px; }
 .thumb .run { stroke-width: 2px; stroke-dasharray: 4px 4px; }
 #table .book .icon > kbd { position: static; display: inline; font-size: 13px; color: var(--ink); background: transparent; }
 

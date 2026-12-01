@@ -9,7 +9,7 @@
 // Plain data and brains like the rest of the sim: `fieldBrain` runs first each tick, then the usual brains.
 import type { Role, ShipKind, Side } from "../names.ts";
 import { brains } from "./ai.ts";
-import { HULL, addShip, addWing, alive, emptyWorld, flagship, fx, hitCraft, hitShip, nextCall, rand, say, sees, type Brain, type Field, type World } from "./world.ts";
+import { HULL, LAYER, addShip, addWing, alive, emptyWorld, flagship, fx, hitCraft, hitShip, nextCall, rand, say, sees, type Brain, type Field, type World } from "./world.ts";
 
 /** How far each hull sees, and how deep into the veils (0: open space only, 1: into rifts, 2: into the shear). */
 export const SENSOR: Record<ShipKind, { range: number; tier: number }> = {
@@ -42,7 +42,7 @@ export function eyes(w: World, side: Side) {
   const f = w.field, bonus = f?.tier[side] ?? 0;
   const out: { x: number; z: number; r: number; tier: number }[] = [];
   for (const s of w.ships) if (!s.dead && s.side === side) out.push({ x: s.x, z: s.z, r: SENSOR[s.kind].range, tier: Math.max(SENSOR[s.kind].tier, s.post && f ? veilDepth(f, s.post.x, s.post.z) : 0) + bonus });
-  for (const g of w.wings) if (g.side === side && g.state === "out" && alive(g).length) out.push({ x: g.x, z: g.z, r: CRAFT_SENSOR[g.role].range, tier: CRAFT_SENSOR[g.role].tier + bonus });
+  for (const g of w.wings) if (g.side === side && g.state === "out" && alive(g).length) out.push({ x: g.x, z: g.z, r: CRAFT_SENSOR[g.role].range * (g.alt > 0.5 ? LAYER.sees : 1), tier: CRAFT_SENSOR[g.role].tier + bonus });
   for (const p of w.field?.points ?? []) if (p.owner === side) out.push({ x: p.x, z: p.z, r: POST_EARS, tier: bonus });
   return out;
 }
