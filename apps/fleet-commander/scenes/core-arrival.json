@@ -1,0 +1,21 @@
+{
+  "id": "core-arrival",
+  "about": "The Sovereign tears out of hyperspace by the Core's star; on its flag bridge the Director orders a close pass.",
+  "seconds": 14,
+  "order": 9,
+  "cast": { "director": "arrival.director", "commander": "arrival.commander", "star": "arrival.star", "sovereign": "arrival.sovereign", "where": "arrival.where" },
+  "assets": { "set.flagbridge": "audience.floor", "cast.director": "arrival.director", "cast.commander": "arrival.commander", "prop.star": "arrival.star", "ship.sovereign": "arrival.sovereign" },
+  "takes": [
+    { "shot": "still", "seconds": 2.5, "from": [ 470, 30, 190 ], "at": "where", "lens": 40 },
+    { "shot": "dolly", "seconds": 3.5, "from": [ 470, 30, 190 ], "to": [ 455, 22, 150 ], "look": "sovereign", "lens": 46 },
+    { "shot": "still", "seconds": 4, "from": { "on": "director", "offset": [ 1.2, 0.4, 4.4 ] }, "at": { "on": "director", "offset": [ 0, 1.75, 0 ] }, "lens": 40 },
+    { "shot": "still", "seconds": 4, "from": { "on": "director", "offset": [ 0.8, 4, 0.6 ] }, "at": { "on": "commander", "offset": [ 0, 1, 0 ] }, "lens": 36 }
+  ],
+  "events": [
+    { "at": 1.2, "cue": "sovereign.arrive" },
+    { "at": 1.2, "look": "flash", "seconds": 0.4 },
+    { "at": 3.2, "line": { "who": "Sensors", "text": "Hyperspace wake, our side of the star. The Sovereign." }, "seconds": 2.6 },
+    { "at": 6.4, "line": { "who": "Director", "text": "A close pass by the star. Every eye in the Core will see it." }, "seconds": 3.4 },
+    { "at": 10.4, "line": { "who": "Director", "text": "Well, Commander? Fly it with me." }, "seconds": 3.2 }
+  ]
+}
