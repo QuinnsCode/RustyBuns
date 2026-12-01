@@ -2,12 +2,12 @@
 // stored from the target's bow, so a card works on any ship from any side. Calling one sends a codeword (card id,
 // target id, tick: all a lockstep game has to carry, given both ends hold the hand) that the wings hear in `CARD_LAG`
 // s, half a sketch's radio time. The arms wait for each other and strike together, as drawn routes do. No DOM here.
-import { Bad, arr, maybe, num, obj, oneOf, str, type Of } from "@rustybuns/util/guard";
+import { Bad, arr, maybe, num, obj, oneOf, or, str, type Of } from "@rustybuns/util/guard";
 import type { Role } from "../names.ts";
 import { brains } from "./ai.ts";
 import { landsAt, runRoute, send, wingsOf, zones } from "./plays.ts";
 import { Defense } from "./shape.ts";
-import { DT, addShip, addWing, alive, emptyWorld, flagship, nextCall, say, ship, step, type Ship, type Wing, type World } from "./world.ts";
+import { DT, LAYERS, addShip, addWing, alive, emptyWorld, flagship, layerOf, nextCall, say, setLayer, ship, step, type LayerName, type Ship, type Wing, type World } from "./world.ts";
 
 declare module "./world.ts" {
   interface World {
@@ -29,7 +29,8 @@ const MAX_POINTS = 64;
 // ---------------------------------------------------------------- the shapes
 
 const Local = obj({ f: num(-20_000, 20_000), s: num(-20_000, 20_000) });
-const Arm = obj({ role: oneOf(ARM_ROLES), pts: arr(Local, MAX_POINTS, { min: 1 }) });
+/** An arm flies its route in one layer (a card kept before there were layers flies level). */
+const Arm = obj({ role: oneOf(ARM_ROLES), pts: arr(Local, MAX_POINTS, { min: 1 }), layer: or(oneOf(LAYERS), "level") });
 /** A card can carry a defense (its shape, line and triggers): the wings it leaves behind hold it. A bad one is left off. */
 export const Card = obj({ id: str(24), name: str(24), arms: arr(Arm, MAX_ARMS, { min: 1 }), defense: maybe(Defense) });
 /** A point from the target: `f` toward its bow, `s` toward its starboard. */
@@ -106,15 +107,15 @@ export function trimToTarget(pts: Point[], t: Point): Point[] {
   return out;
 }
 
-/** A route on a ship as arms of a card: one for each role that flew it. */
-export function armsFrom(t: Facing, route: Point[], roles: Role[]): Arm[] {
+/** A route on a ship as arms of a card: one for each role that flew it, all in `layer`. */
+export function armsFrom(t: Facing, route: Point[], roles: Role[], layer: LayerName = "level"): Arm[] {
   const step = Math.max(1, Math.ceil(route.length / MAX_POINTS));
   const pts = route.filter((_, i) => i % step === 0 || i === route.length - 1).slice(-MAX_POINTS).map((p) => toLocal(t, p));
-  return pts.length ? ARM_ROLES.filter((r) => roles.includes(r)).map((role) => ({ role, pts })) : [];
+  return pts.length ? ARM_ROLES.filter((r) => roles.includes(r)).map((role) => ({ role, pts, layer })) : [];
 }
 
 /** A card's arms as world routes on `t`. */
-export const routesOn = (card: Card, t: Facing) => card.arms.map((a) => ({ role: a.role, pts: a.pts.map((p) => toWorld(t, p)) }));
+export const routesOn = (card: Card, t: Facing) => card.arms.map((a) => ({ role: a.role, layer: a.layer, pts: a.pts.map((p) => toWorld(t, p)) }));
 
 // ---------------------------------------------------------------- calling it
 
@@ -159,7 +160,7 @@ export function flyCard(w: World, id: string, target: number) {
   const arms = assign(w, card, t).filter((a) => a.wings.length);
   if (!arms.length) return say(w, "navy", "Tactical", `${card.name}: no wings to fly it.`);
   const group = ++w.groupN;
-  for (const a of arms) runRoute(w, a.wings, a.pts, { k: "attack", target, targetIs: "ship" }, group);
+  for (const a of arms) { runRoute(w, a.wings, a.pts, { k: "attack", target, targetIs: "ship" }, group); for (const g of a.wings) setLayer(g, layerOf(a.layer)); }
   // Its defense: the fighters it leaves behind take the shape.
   const home = flagship(w);
   if (card.defense && home) {

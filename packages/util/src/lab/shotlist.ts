@@ -197,7 +197,13 @@ export const shotList: Guard<ShotList> = (v) => {
 export type Place = Vec3 | ((t: number, since: (cue: string) => number) => Vec3);
 export type Resolve = (anchor: string) => Place | undefined;
 /** A game's side of its scenes: its anchors, the asset ids it can put on stage and the cues it handles. */
-export interface SceneStage { resolve: Resolve; assets: readonly string[]; cues: readonly string[] }
+export interface SceneStage {
+  resolve: Resolve;
+  assets: readonly string[];
+  cues: readonly string[];
+  /** What's wrong with the game's own side of its scenes (who wears what, say): added to every check. */
+  faults?: () => string[];
+}
 
 /** What's wrong with a file for this game, one line each with its path; none is a scene that plays. */
 export function problems(json: unknown, stage: SceneStage): string[] {
@@ -211,6 +217,7 @@ export function problems(json: unknown, stage: SceneStage): string[] {
     anchor(`assets.${k}`, a);
   }
   l.events?.forEach((e, i) => { if ("cue" in e && !stage.cues.includes(e.cue)) out.push(`events.${i}.cue: the game has no cue "${e.cue}"`); });
+  out.push(...(stage.faults?.() ?? []));
   return out;
 }
 

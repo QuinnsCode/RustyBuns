@@ -127,17 +127,19 @@ export function runPlay(w: World, id: PlayId, wings: Wing[], target = 0): string
   }
 }
 
-/** Put `fighters` in the side's defense round `home`, on the threat axis (the bearing to the nearest enemy ship),
- *  every lobe stretched along it. No shape: anchors a third of a turn apart (closer past three). A shape: its bands
+/** Put `fighters` in `home`'s defense (else its side's) round it, on the threat axis (the bearing to the nearest
+ *  enemy ship), every lobe stretched along it. No shape: anchors a third of a turn apart (closer past three). A shape: its bands
  *  down the axis, and the danger man on their bombers from its band. See `shape.ts`. */
 export function zones(w: World, fighters: Wing[], home: Ship) {
   const foe = nearestShip(w, home.side === "navy" ? "rim" : "navy", home.x, home.z);
   const axis = foe ? Math.atan2(foe.z - home.z, foe.x - home.x) : home.a;
-  const d = defenseOf(w, home.side), at = shapeZones(d, fighters, axis), danger = d.danger ? dangerMan(fighters) : undefined;
+  const d = home.defense ?? defenseOf(w, home.side), at = shapeZones(d, fighters, axis), danger = d.danger ? dangerMan(fighters) : undefined;
   fighters.forEach((g, i) => order(g, g === danger ? { ...at[i], danger: true } : at[i], "neutral", "screen"));
 }
 
 export const wingsOf = (w: World, shipId: number) => w.wings.filter((g) => g.home === shipId);
+/** `home`'s wings in its shape: holding a zone, or out on a press with a band to go back to. */
+export const holding = (w: World, home: Ship) => wingsOf(w, home.id).filter((g) => g.state === "out" && (g.order.k === "zone" || (g.order.k === "man" && !!g.order.back)));
 export { wing };
 
 /** The same plays one level up: the ships are a dreadnought's destroyers, and each one's captain then runs its own
@@ -236,7 +238,7 @@ export function moveLine(w: World, by: -1 | 1) {
   const home = flagship(w);
   const d = nudgeLine(defenseOf(w, "navy"), by);
   w.defense = { ...w.defense, navy: d };
-  const held = home ? wingsOf(w, home.id).filter((g) => g.state === "out" && (g.order.k === "zone" || (g.order.k === "man" && g.order.back))) : [];
+  const held = home ? holding(w, home) : [];
   if (home && held.length) zones(w, held, home);
   say(w, "navy", "Tactical", `Line ${LINE_WORD[d.line]}.`);
 }
