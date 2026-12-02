@@ -29,6 +29,7 @@ import { hookTokensManager, hookTokensPersist, hookTokensUtil } from "./hooktoke
 import { endedClicks, endedManager } from "./ended.ts";
 import { installFirst } from "./install-first.ts";
 import { lastPromptBin, lastPromptHooks, lastPromptPersist, lastPromptTasks } from "./lastprompt.ts";
+import { conductorBin, conductorClicks, conductorFloor, conductorHooks, conductorLeave, conductorManager, conductorPersist, conductorQueue, conductorRow } from "./conductor.ts";
 import { screenTerminal } from "./screen.ts";
 import { clonedCheckout, plainCheckout, slowCheckout, startFromDefault } from "./checkout.ts";
 import { PINNED, REPO, releaseTarball } from "./release.ts";
@@ -70,13 +71,13 @@ const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7).split("
 // is tree-shaken and minified into main-*.js, never exported or put on window (window.__THREE__ is just "186"), and
 // our scripts run first anyway. Using it would mean matching ~110 minified names per release for ~92 KB gzipped.
 // Should a release ever expose it (window.THREE, or a chunk of its own), use that when it's there.
-const SHARED = ["codesplitter/index.ts", "screens/index.ts", ...(skin === "druids" ? ["druids/index.ts"] : [])];
+const SHARED = ["codesplitter/index.ts", "screens/index.ts", "conductor/index.ts", ...(skin === "druids" ? ["druids/index.ts"] : [])];
 let shared: Promise<Map<string, string>> | undefined;
 // (sharedBuild() below; up here because the top-level build runs before the rest of the file is reached)
 const stamp = path.join(office, ".rustybuns");
 // what a prepared ./office was built with: one string for the check and the write, so a restart skips the prepare (#3385)
 // a new patch in prepare() needs a new word here, or a restart skips it
-const STAMP = `${tag} ${skin} lucide live clock mem pulls checks triage vale podcast codesplitter connect hosts hooktokens env ticks power board guard asks brawl ester dexter reload external box builder askfirst setup storage install sweep fable52 modules reattach ended checkout pool breaker toldwhilebooting cowcheckout`;
+const STAMP = `${tag} ${skin} lucide live clock mem pulls checks triage vale podcast codesplitter connect hosts hooktokens env ticks power board guard asks brawl ester dexter reload external box builder askfirst setup storage install sweep fable52 modules reattach ended checkout pool breaker toldwhilebooting cowcheckout conductor`;
 if (existsSync(stamp) && readFileSync(stamp, "utf8").trim() === STAMP && !process.argv.includes("--fresh")) {
   console.log(`🥐 Agent Office ${tag} already Rusty Buns-ified in ./office`);
   // the skin is ours and changes far more often than the release, so it's rebuilt every start
@@ -299,6 +300,11 @@ async function prepare(tag: string) {
   for (const [file, change] of [[path.join(srv, "workers/tasks.js"), lastPromptTasks], [path.join(srv, "workers/persist.js"), lastPromptPersist],
     [path.join(srv, "hooks/office-workers.js"), lastPromptHooks], [bin, lastPromptBin]] as const)
     writeFileSync(file, change(readFileSync(file, "utf8")));
+  // 12f. a conductor (#6882): the owner elects it on its card, and no blanket sends it home (live/conductor.ts)
+  for (const [rel, change] of [["leave-on-merge.js", conductorLeave], ["hooks/office-workers.js", conductorHooks], ["office-workers.js", conductorRow], ["floor.js", conductorFloor], ["queue.js", conductorQueue],
+    ["workers/manager.js", conductorManager], ["workers/persist.js", conductorPersist], ["ws/handlers/workers.js", conductorClicks]] as const)
+    writeFileSync(path.join(srv, rel), change(readFileSync(path.join(srv, rel), "utf8")));
+  writeFileSync(bin, conductorBin(readFileSync(bin, "utf8")));
   prepend("http/router.js", "import { asksRoute as __rbAsks, outboundRoute as __rbOut, ownAddress as __rbOwn } from '../rb-floorguard.js';\nimport { readBody as __rbReadBody } from './util.js';\nimport { grantsRoute as __rbGrants } from '../rb-askfirst.js';\n");
   // the box's egress proxy has no session: it asks about an outbound host here with the box's own token (live/floorguard.ts)
   patch("http/router.js", "            const session = auth.fromRequest(req);",
@@ -435,7 +441,7 @@ async function buildSkin(dir: string) {
 
 // next to the server code they hook into, rebuilt every start like the skin
 async function buildLive() {
-  for (const [entry, out] of [["live/github.ts", "rb-live.js"], ["live/mem.ts", "rb-mem.js"], ["live/storage.ts", "rb-storage.js"], ["live/breaker.ts", "rb-breaker.js"], ["live/hosts.ts", "rb-hosts.js"], ["live/env.ts", "rb-env.js"], ["live/install.ts", "rb-install.js"], ["../../scripts/cow-clone.ts", "rb-clone.js"], ["live/sweep.ts", "rb-sweep.js"], ["live/reaper.ts", "rb-reaper.js"], ["live/floorguard.ts", "rb-floorguard.js"], ["live/ended.ts", "rb-ended.js"], ["live/screen.ts", "rb-screen.js"], ["checks/server.ts", "rb-checks.js"], ["external/server.ts", "rb-external.js"], ["triage/server.ts", "rb-triage.js"],
+  for (const [entry, out] of [["live/github.ts", "rb-live.js"], ["live/mem.ts", "rb-mem.js"], ["live/storage.ts", "rb-storage.js"], ["live/breaker.ts", "rb-breaker.js"], ["live/hosts.ts", "rb-hosts.js"], ["live/env.ts", "rb-env.js"], ["live/install.ts", "rb-install.js"], ["../../scripts/cow-clone.ts", "rb-clone.js"], ["live/sweep.ts", "rb-sweep.js"], ["live/reaper.ts", "rb-reaper.js"], ["live/floorguard.ts", "rb-floorguard.js"], ["live/ended.ts", "rb-ended.js"], ["live/conductor.ts", "rb-conductor.js"], ["live/screen.ts", "rb-screen.js"], ["checks/server.ts", "rb-checks.js"], ["external/server.ts", "rb-external.js"], ["triage/server.ts", "rb-triage.js"],
     ["codesplitter/server.ts", "rb-codesplitter.js"], ["podcast/feed.ts", "rb-podcast.js"], ["sandbox/server.ts", "rb-box.js"], ["askfirst/server.ts", "rb-askfirst.js"], ["connect/github.ts", "rb-connect.js"], ["builder/server.ts", "rb-builder.js"], ["live/brawl.ts", "rb-brawl.js"], ["train/server.ts", "rb-train.js"],
     // beside bin/office-workers.js, the workers' MCP server
     ["triage/mcp.ts", "../../../bin/rb-triage.js"]]) {
@@ -471,6 +477,8 @@ async function buildPageScripts() {
   await buildPageScript("asks/index.ts", "rb-asks", ["index", "lite"]);
   // the gitpath, Mervin and Ester screens over the boards, in the 3D office only, off until Settings › You turns one on
   await buildPageScript("screens/index.ts", "rb-screens", ["index"]);
+  // a conductor's switch on its card and the bolts round its desk (#6882)
+  await buildPageScript("conductor/index.ts", "rb-conductor", ["index", "lite"]);
   // Ester and Mervin, the helper badges in the corner (ester/)
   await buildPageScript("ester/index.ts", "rb-ester", ["index", "lite"]);
   // refresh when the office's code changes, and say when the server has to restart (reload/, live/reload.ts)
