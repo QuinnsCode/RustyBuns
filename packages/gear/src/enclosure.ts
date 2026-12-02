@@ -8,6 +8,7 @@
 // The walls: each panel is a simply supported plate whose (1,1) mode is driven by the box's inside pressure, so its
 // output against the cone's is 0.656 A rho c^2 / (eta w^2 m Vb) at resonance, a band-pass of Q 1/eta, out of phase
 // with the cone. Bracing cuts the long span. Typical material numbers, not measured ones (`MATERIALS`).
+import type { SpeakerSpec } from "./catalog.ts";
 
 /** Air at 20 C: speed of sound (m/s) and density (kg/m3). */
 export const AIR = { c: 343, rho: 1.204 } as const;
@@ -323,6 +324,21 @@ export function curveOf(d: Design, freqs: ArrayLike<number>): Float64Array {
     out[i] = 10 * Math.log10(tr * tr + ti * ti + 1e-30);
   }
   return out;
+}
+
+/** 4th-order Butterworth: its two sections' Q, and how far past its corner it is 10 dB down ((fc/f)^8 = 9). */
+const BUTTER4 = [0.5412, 1.3066], TEN_DB = 9 ** (1 / 8);
+
+/**
+ * A finished speaker's band as a Design, from its spec sheet alone (no plan to build it from): a 4th-order high-pass
+ * that is 10 dB down at its `lowCut`, and for a box that stops short of the top (a sub, a bass bin) a 4th-order
+ * low-pass 10 dB down at its `highCut`. No walls, so `curveOf` draws it and `BoxFilter` plays through it.
+ */
+export function specDesign(s: Pick<SpeakerSpec, "lowCut" | "highCut">): Design {
+  const hp = 2 * Math.PI * s.lowCut * TEN_DB, lp = 2 * Math.PI * (s.highCut / TEN_DB);
+  const series: Section[] = BUTTER4.map((q) => ({ b2: 1, b1: 0, b0: 0, a1: hp / q, a0: hp * hp }));
+  if (s.highCut < 20000) for (const q of BUTTER4) series.push({ b2: 0, b1: 0, b0: lp * lp, a1: lp / q, a0: lp * lp });
+  return { series, walls: [], vb: 0, tune: s.lowCut * TEN_DB, q: Math.SQRT1_2, portSpeed: 0 };
 }
 
 /** `curveOf(design(p), freqs)`. */

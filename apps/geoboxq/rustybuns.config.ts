@@ -28,5 +28,6 @@ export default defineConfig({
     RATES_KEY: { type: "secret", op: "op://qcrm/geoboxq/rates-key", optional: true },
   },
   experimental: { wheel: "human" },
-  targets: { edge: { provider: "cloudflare" } },
+  // geoboxq.qntbr.com is GEOBOXQ_URL above, the host its lease names: the deploy attaches it as a custom domain, as qCRM does (#3340).
+  targets: { edge: { provider: "cloudflare", domain: "geoboxq.qntbr.com" } },
 });

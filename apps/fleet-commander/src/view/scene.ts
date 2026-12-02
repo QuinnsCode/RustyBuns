@@ -21,6 +21,17 @@ const FIRE: Record<Side, { gun: number; bolt: number; pdc: number }> = {
   rim: { gun: 0xff7a2a, bolt: 0xffa04a, pdc: 0xffe0b0 },
 };
 
+/** Icons far off: ours white-blue, theirs orange (the roster's colours). */
+const ICON: Record<Side, number> = { navy: 0xcfeaff, rim: 0xff9a4d };
+const ICONS = 512, DOTS = 4096;
+/** A hull smaller than `TO_ICON` pixels across its radius turns into its icon; it comes back as a model past `TO_MODEL`.
+ *  A craft the same, by its drawn length. The gap is the slack that stops one at the edge from flickering. */
+export const SWITCH = { toIcon: 6, toModel: 9, craftToDot: 5, craftToModel: 7 };
+/** An icon's length on screen, in pixels: bigger hulls a little bigger. */
+export const iconPx = (r: number) => 6 + 3 * Math.sqrt(r / 40);
+/** Whether a hull `px` pixels across its radius is drawn as an icon, given whether it is one now. */
+export const asIcon = (px: number, now: boolean) => (now ? px < SWITCH.toModel : px < SWITCH.toIcon);
+
 interface Streak { x1: number; z1: number; x2: number; z2: number; born: number; life: number; len: number; width: number; color: THREE.Color; y: number }
 interface Flash { x: number; z: number; y: number; born: number; life: number; size: number; color: THREE.Color }
 const GLOW: Record<Side, number> = { navy: 0x2f8fd0, rim: 0xd06a2a };
@@ -82,6 +93,14 @@ export class Bridge {
   private fogTex: THREE.CanvasTexture | null = null;
   private mineMesh: THREE.InstancedMesh;
   fog: Fog | null = null;
+  private sky = new THREE.Group();
+  /** Far off: a chevron per hull and a dot per craft, a side each. */
+  private icons = {} as Record<Side, THREE.InstancedMesh>;
+  private dots = {} as Record<Side, THREE.Points>;
+  /** The hulls drawn as icons now (each switches with a little slack, so one at the edge doesn't flicker). */
+  private iconic = new Set<number>();
+  private craftDots = false;
+  private craftLen = new Map<string, number>();
 
   constructor(canvas: HTMLCanvasElement, seed: number) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -104,11 +123,24 @@ export class Bridge {
     const sg = new THREE.BufferGeometry();
     sg.setAttribute("position", new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute("color", new THREE.Float32BufferAttribute(sc, 3));
     this.stars = new THREE.Points(sg, new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, vertexColors: true }));
-    s.add(this.stars);
+    // The sky rides with the camera and grows with how far out it is, so a zoomed-out view never leaves the stars.
+    this.sky.add(this.stars); s.add(this.sky);
     const dot = dotTexture();
     for (const [x, z, c, k] of [[4000, -6000, 0x3a1d5a, 9000], [-7000, 3000, 0x14304a, 11000]] as const) {
       const n = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: c, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
-      n.position.set(x, -4000, z); n.scale.set(k, k, 1); s.add(n);
+      n.position.set(x, -4000, z); n.scale.set(k, k, 1); this.sky.add(n);
+    }
+    // Far off, a hull is an icon and a craft a dot: one draw for every ship of a side, one for every craft.
+    const chevron = new THREE.Shape([new THREE.Vector2(0.5, 0), new THREE.Vector2(-0.5, 0.36), new THREE.Vector2(-0.25, 0), new THREE.Vector2(-0.5, -0.36)]);
+    const iconGeo = new THREE.ShapeGeometry(chevron).rotateX(-Math.PI / 2);
+    for (const side of ["navy", "rim"] as const) {
+      const icon = new THREE.InstancedMesh(iconGeo, new THREE.MeshBasicMaterial({ color: ICON[side], transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }), ICONS);
+      icon.frustumCulled = false; icon.count = 0; icon.renderOrder = 3; s.add(icon);
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(DOTS * 3), 3).setUsage(THREE.DynamicDrawUsage));
+      const dots = new THREE.Points(g, new THREE.PointsMaterial({ color: ICON[side], size: 3, sizeAttenuation: false, depthWrite: false }));
+      dots.frustumCulled = false; dots.renderOrder = 3; s.add(dots);
+      this.icons[side] = icon; this.dots[side] = dots;
     }
 
     this.planet = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.MeshStandardMaterial({ map: planetTexture(seed), roughness: 1 }));
@@ -171,8 +203,34 @@ export class Bridge {
     });
   }
 
+  /** The camera where `view` says: over (x, z), `dist` out, leaning `tilt`, turned `yaw`. Called before every draw
+   *  and every pick, so a pick made right after the view moved sees the new view. */
+  place() {
+    const v = this.view, c = this.camera;
+    const cy = Math.sin(v.tilt) * v.dist, back = Math.cos(v.tilt) * v.dist;
+    c.position.set(v.x - Math.sin(v.yaw) * back, cy, v.z + Math.cos(v.yaw) * back);
+    c.lookAt(v.x, 0, v.z);
+    // Far enough for the whole map behind the look point and the sky shell round the camera.
+    const sky = Math.max(1, (v.dist * 2.5) / 16000);
+    c.near = Math.max(5, v.dist / 200); c.far = Math.max(40000, 16000 * sky * 1.3);
+    c.updateProjectionMatrix(); c.updateMatrixWorld();
+    this.sky.position.copy(c.position); this.sky.scale.setScalar(sky);
+  }
+
+  /** Screen right and screen down, as unit steps on the table (the view turned by `yaw`). */
+  axes() { const y = this.view.yaw; return { right: { x: Math.cos(y), z: Math.sin(y) }, down: { x: -Math.sin(y), z: Math.cos(y) } }; }
+
+  /** How far out the camera must sit to see a box (half-sizes `hw` across x, `hd` across z) whole, at this tilt and turn. */
+  fitDist(b: { hw: number; hd: number }, w: number, h: number) {
+    const half = (this.camera.fov * Math.PI) / 360, t = Math.tan(half), c = Math.abs(Math.cos(this.view.yaw)), s = Math.abs(Math.sin(this.view.yaw));
+    const across = b.hw * c + b.hd * s, deep = b.hw * s + b.hd * c;
+    // Leaning, the near half of the screen sees the least of the table: fit the box's depth to that half.
+    return Math.max(across / (t * (w / h)), (deep * Math.sin(this.view.tilt + half)) / Math.sin(half)) * 1.1;
+  }
+
   /** Sim (x, z) under a screen point, on the battle plane. */
   pick(px: number, py: number, w: number, h: number): { x: number; z: number } | null {
+    this.place();
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2((px / w) * 2 - 1, -(py / h) * 2 + 1), this.camera);
     const p = new THREE.Vector3();
@@ -181,21 +239,25 @@ export class Bridge {
 
   /** Where a sim point lands on screen, in pixels. */
   toScreen(x: number, z: number, w: number, h: number) {
+    this.place();
     const v = new THREE.Vector3(x, 0, z).project(this.camera);
     return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h, on: v.z < 1 };
   }
 
-  /** World units per screen pixel at the view centre, for click slop. */
-  unitsPerPixel(h: number) { return (2 * this.view.dist * Math.tan((this.camera.fov * Math.PI) / 360)) / h; }
+  /** World units per screen pixel: at a table point if given (a far point under a tilted camera is more units a
+   *  pixel than the middle), else at the view centre. For click slop, so it stays the same in pixels at any zoom. */
+  unitsPerPixel(h: number, at?: { x: number; z: number }) {
+    let d = this.view.dist;
+    if (at) { this.place(); d = Math.max(1, this.camera.position.distanceTo(new THREE.Vector3(at.x, 0, at.z))); }
+    return (2 * d * Math.tan((this.camera.fov * Math.PI) / 360)) / h;
+  }
 
   draw(w: World, alpha: number, overlay: Overlay, dtReal: number) {
     this.clock += dtReal;
     const now = this.clock;
-    const v = this.view;
-    const cy = Math.sin(v.tilt) * v.dist, back = Math.cos(v.tilt) * v.dist;
-    this.camera.position.set(v.x - Math.sin(v.yaw) * back, cy, v.z + Math.cos(v.yaw) * back);
-    this.camera.lookAt(v.x, 0, v.z);
-    this.camera.near = Math.max(5, v.dist / 200); this.camera.updateProjectionMatrix();
+    this.place();
+    // The grid grows with the map, so a big battle has as many squares as a small one.
+    this.grid.scale.setScalar(w.scale.spread);
     this.tall = this.renderer.domElement.clientWidth >= FLAT_PX;
 
     const p = w.planet;
@@ -256,6 +318,8 @@ export class Bridge {
   }
 
   private drawShips(w: World, now: number, sees?: Set<number>) {
+    const n = { navy: 0, rim: 0 }, d = this.dummy, eye = this.camera.position;
+    const upp = (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / Math.max(1, this.renderer.domElement.clientHeight);
     for (const s of w.ships) {
       let g = this.ships.get(s.id);
       if (!g) {
@@ -271,6 +335,19 @@ export class Bridge {
         if (g.visible) { g.visible = false; sh.mesh.visible = false; }
         continue;
       }
+      // Units a pixel where the hull is: too few pixels across and it is its icon, the model not drawn at all.
+      const u = upp * Math.max(1, Math.hypot(s.x - eye.x, eye.y, s.z - eye.z)), r = HULL[s.kind].r;
+      const icon = asIcon(r / u, this.iconic.has(s.id));
+      if (icon) {
+        this.iconic.add(s.id);
+        if (g.visible) { g.visible = false; sh.mesh.visible = false; }
+        if (n[s.side] < ICONS) {
+          d.position.set(s.x, 20, s.z); d.rotation.set(0, s.kind === "station" ? now * 0.05 : -s.a, 0); d.scale.setScalar(iconPx(r) * u); d.updateMatrix();
+          this.icons[s.side].setMatrixAt(n[s.side]++, d.matrix);
+        }
+        continue;
+      }
+      this.iconic.delete(s.id);
       if (!g.visible) { g.visible = true; sh.mesh.visible = true; }
       g.position.set(s.x, 0, s.z);
       // A heading along +x in the sim is the model's nose; three's y rotation turns the other way.
@@ -284,19 +361,32 @@ export class Bridge {
       const m = sh.mesh.material as THREE.MeshBasicMaterial;
       m.opacity = Math.max(0, 0.22 - (now - sh.hit) * 0.5) * (s.shield / s.shieldMax + 0.2);
     }
+    for (const side of ["navy", "rim"] as const) { const m = this.icons[side]; m.count = n[side]; m.instanceMatrix.needsUpdate = true; }
   }
 
   private drawCraft(w: World, sees?: Set<number>) {
     const counts = new Map<string, number>();
     // Drawn bigger the further out the camera is, so a wing still reads at fleet scale.
     const k = Math.max(1.4, Math.min(5, this.view.dist / 1300));
+    // Further still, every craft is one dot: the lines and wedges a wing flies still read, for one draw a side.
+    const upp = this.unitsPerPixel(Math.max(1, this.renderer.domElement.clientHeight));
+    const px = (Math.max(1, ...this.craftLen.values()) * k) / upp;
+    this.craftDots = this.craftDots ? px < SWITCH.craftToModel : px < SWITCH.craftToDot;
+    const dots = { navy: 0, rim: 0 };
     for (const g of w.wings) {
       if (g.state !== "out" && g.state !== "returning") continue;
       if (sees && g.side === "rim" && !sees.has(g.id)) continue;
+      if (this.craftDots) {
+        const a = this.dots[g.side].geometry.getAttribute("position") as THREE.BufferAttribute;
+        for (const c of alive(g)) if (dots[g.side] < DOTS) a.setXYZ(dots[g.side]++, c.x, 12 + this.lift(g.alt), c.z);
+        continue;
+      }
       const key = `${g.side}-${g.role}`;
       let m = this.crafts.get(key);
       if (!m) {
-        m = new THREE.InstancedMesh(craftGeometry(g.role as Role, g.side), this.look === "holo" ? this.holo(g.side) : craftMaterial(g.side), 200);
+        const geo = craftGeometry(g.role as Role, g.side);
+        geo.computeBoundingBox(); this.craftLen.set(key, geo.boundingBox!.getSize(new THREE.Vector3()).length());
+        m = new THREE.InstancedMesh(geo, this.look === "holo" ? this.holo(g.side) : craftMaterial(g.side), 200);
         m.frustumCulled = false; this.scene.add(m); this.crafts.set(key, m);
       }
       let n = counts.get(key) ?? 0;
@@ -311,6 +401,17 @@ export class Bridge {
       counts.set(key, n);
     }
     for (const [key, m] of this.crafts) { m.count = counts.get(key) ?? 0; m.instanceMatrix.needsUpdate = true; }
+    for (const side of ["navy", "rim"] as const) {
+      const g = this.dots[side].geometry;
+      g.setDrawRange(0, dots[side]); g.getAttribute("position").needsUpdate = true;
+    }
+  }
+
+  /** What the view draws now, for the harness and the tests: hulls as models or icons, craft as models or dots. */
+  drawn() {
+    let models = 0;
+    for (const g of this.ships.values()) if (g.visible) models++;
+    return { models, icons: this.icons.navy.count + this.icons.rim.count, craftDots: this.craftDots, dots: this.dots.navy.geometry.drawRange.count + this.dots.rim.geometry.drawRange.count };
   }
 
   /** New fire from the sim turns into streaks and flashes. */
@@ -466,7 +567,7 @@ export class Bridge {
     for (const g of this.ships.values()) this.scene.remove(g);
     for (const s of this.shields.values()) this.scene.remove(s.mesh);
     for (const m of this.scorches) this.scene.remove(m);
-    this.ships.clear(); this.shields.clear(); this.scorches = []; this.streaks = []; this.flashes = []; this.seenFx = 0;
+    this.ships.clear(); this.shields.clear(); this.iconic.clear(); this.scorches = []; this.streaks = []; this.flashes = []; this.seenFx = 0;
   }
 }
 

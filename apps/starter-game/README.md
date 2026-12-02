@@ -49,6 +49,14 @@ Signed in, **Make a party** gives a code to hand out; friends type it in **Join*
 waits until everyone is ready, then seats everyone (`state().party.seat`) and starts the round on every page, with
 everyone's names along the top.
 
+### Invite
+
+In a party, **Invite** copies a link to it: your site's address with `?party=<code>&invite=<key>` (`state().party.link`).
+Whoever opens it signs in once if they aren't yet (eqosys brings them back to the same link) and lands in that party with no
+code to type, then presses **Ready**. Opened after the host's **Start**, it drops them straight into the room. The `invite`
+key is the party's own link key from eqosys, not anyone's sign-in: it lets someone who isn't the host's friend in, and the
+host's **relink** (`party().relink()`) makes the links handed out so far stop working. Typing the code in **Join** still works.
+
 ## Saves and Keep
 
 Signed in, the game keeps your progress (best score, rounds played) on your eqosys account: each round's end saves it
@@ -72,7 +80,7 @@ From an idea to two friends in one room:
    deploy on commit on, that happens by itself). The party is already in: `party()` is the one call.
 3. On eqosys's Studio tab, **Send** it. Once it's reviewed, it's in the Library with **Play** and **Keep**.
 4. Two friends open the game and sign in. One presses **Make a party** and hands out the code, the other types it in
-   **Join** and presses **Ready**, and the host presses **Start**. Both pages show the same room and both names
+   **Join** (or opens the host's **Invite** link) and presses **Ready**, and the host presses **Start**. Both pages show the same room and both names
    (`state().party`: `room`, `seat`, `names`).
 
 ## The harness

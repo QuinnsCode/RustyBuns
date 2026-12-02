@@ -27,5 +27,7 @@ export default defineConfig({
     ENGINE_KEY: { type: "secret", op: "op://qcrm/engine/key" },
   },
   experimental: { wheel: "human" },
-  targets: { edge: { provider: "cloudflare" } },
+  // artstewengine.qntbr.com is BETTER_AUTH_URL above and the ARTSTEW_URL qCRM and GeoBoxQ lease from:
+  // the deploy attaches it as a custom domain, as qCRM does (#3340). Without it the name falls through to qntbr.com.
+  targets: { edge: { provider: "cloudflare", domain: "artstewengine.qntbr.com" } },
 });

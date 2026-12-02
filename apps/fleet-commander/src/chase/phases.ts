@@ -6,7 +6,7 @@ import type { Role, ShipKind } from "../names.ts";
 import { brains, sharpMicro, strikeIn } from "../sim/ai.ts";
 import { runPlay, wingsOf, type PlayId } from "../sim/plays.ts";
 import type { Fleet } from "../sim/scenarios.ts";
-import { HULL, addShip, addWing, alive, boardable, emptyWorld, flagship, fx, hitCraft, hitShip, nextCall, say, ship, spool, step, type Brain, type Ship, type Wave, type World } from "../sim/world.ts";
+import { CHASE_MAP, HULL, addShip, addWing, alive, boardable, emptyWorld, flagship, fx, hitCraft, hitShip, nextCall, say, ship, spool, step, type Brain, type Ship, type Wave, type World } from "../sim/world.ts";
 import { CORE, CHAIN, finishPhase, phasesAt, type Chase, type PhaseId, type PhaseReport, type Prize, type Quarry } from "./campaign.ts";
 import { coreRules, directorPhase, passOf, type CoreState } from "./core.ts";
 import { missionReport, missionRules, missionSetup, type MissionState } from "./mission.ts";
@@ -26,12 +26,17 @@ export const PATCH_EVERY = 70;
 /** The system clock's reinforcement times: the first, then one every `every` seconds. */
 export const REINFORCE = { first: 110, every: 80 };
 export const waveAt = (n: number) => REINFORCE.first + REINFORCE.every * n;
-/** Seconds the carrier takes to spool, and the head start a warning gives it. */
-export const SPOOL = { time: 180, warned: 80 };
+/** Seconds the carrier takes to spool, the head start a warning gives it, and what the Speaker adds at the Core. On the
+ *  big map a strike is a long trip, so these are tuned with the drive in TUNE against scripts/balance.ts (#6889). */
+export const SPOOL = { time: 190, warned: 80, core: 20 };
+/** How far out your flagship drops in, on the chart: 1100 everywhere, but closer at the Speaker's anchorage, where the
+ *  Core's patch clock otherwise lands on whoever broke its line fastest. */
+const DROP = { out: 1100, speaker: 800 };
 /** How long after her engines die (and the cornered cat has had its say) a drifting carrier counts as taken. */
 const BOARD = 25;
-/** How much tougher the carrier you chase is than a line carrier: her hull and shields (her drive is no bigger). */
-const TUNE = { hull: 2, shield: 3 };
+/** How much tougher the carrier you chase is than a line carrier: her hull, shields and drive. A tough drive makes a
+ *  drive kill a run of strikes, not one, so sharp stern strikes beat plain ones by a margin, not a few seconds. */
+const TUNE = { hull: 2, shield: 3, drive: 3 };
 /** The rally at which a bulwark stands over the anchorage. */
 const BULWARK_RALLY = 3;
 const MINE = { dmg: 380, bypass: 0.45, trigger: 80, craft: 0.6 };
@@ -56,10 +61,12 @@ export interface PhaseState {
 }
 
 const phases = new WeakMap<World, PhaseState>();
+/** A phase's chart, laid out on the big map (#6823): everything a capital ship does is that much bigger. */
+const K = CHASE_MAP.spread;
 export const phaseOf = (w: World) => phases.get(w);
 
 function theirs(w: World, kind: ShipKind, name: string, x: number, z: number, wings: Role[], auto = true): Ship {
-  const s = addShip(w, "rim", kind, name, x, z, Math.PI, auto);
+  const s = addShip(w, "rim", kind, name, x * K, z * K, Math.PI, auto);
   wings.forEach((r, i) => addWing(w, s, r, nextCall(w, "rim"), r === "bomber" ? 4 : 5, 4 + i * 3));
   return s;
 }
@@ -78,24 +85,25 @@ const NAMES = ["Free Wind", "Unbowed", "Kindred", "Long Night", "Last Harvest", 
 export function phaseWorld(c: Chase): World {
   const id = c.mission ?? phasesAt(c.system)[c.phase], spec = phaseSpec(c.system, id), rally = Math.floor(c.rally), core = c.system === CORE;
   const w = emptyWorld((c.seed + c.system * 977 + (c.mission ? 7919 : c.phase * 131)) >>> 0);
+  w.scale = CHASE_MAP;
   w.rimTemper = "cagey";
   w.layers = true;
   w.limit = spec.limit + 60;
   const redoubt = { x: 2100, z: -150 };
   // The planet is only scenery here, and the point their captains fall back round: it has no base worth raking.
-  w.planet = { name: CHAIN[c.system], x: 2900, z: -300, r: 420, base: 1e9, baseMax: 1e9 };
-  w.lane = { x: -150, z: 1250 };
+  w.planet = { name: CHAIN[c.system], x: 2900 * K, z: -300 * K, r: 420, base: 1e9, baseMax: 1e9 };
+  w.lane = { x: -150 * K, z: 1250 * K };
   w.focus = Math.min(100, w.focus + c.bonus);
-  muster(w, c.fleet);
+  muster(w, c.fleet, core && id === "anchorage" ? DROP.speaker : DROP.out);
   // Your prizes: low in the water and no hangar, they keep station on the flagship.
   const prizes = c.prizes.map((z, i) => {
-    const s = addShip(w, "navy", z.kind, z.name, -1200, -340 - i * 220, 0, false);
+    const s = addShip(w, "navy", z.kind, z.name, -1200 * K, (-340 - i * 220) * K, 0, false);
     s.hull = s.hullMax * z.hull;
     s.order = { k: "guard", target: w.flagship };
     return s.id;
   });
 
-  const p: PhaseState = { id, system: c.system, goal: [], quarry: 0, from: c.clock, waves: c.waves, patches: Math.floor(c.clock / PATCH_EVERY), mines: [], redoubt, running: false, adrift: 0, prizes };
+  const p: PhaseState = { id, system: c.system, goal: [], quarry: 0, from: c.clock, waves: c.waves, patches: Math.floor(c.clock / PATCH_EVERY), mines: [], redoubt: { x: redoubt.x * K, z: redoubt.z * K }, running: false, adrift: 0, prizes };
   let n = 0;
   const name = () => NAMES[n++ % NAMES.length] + (n > NAMES.length ? " II" : "");
   const add = (kind: ShipKind, x: number, z: number, wings: Role[] = [], auto = true) => theirs(w, kind, name(), x, z, wings, auto);
@@ -109,7 +117,7 @@ export function phaseWorld(c: Chase): World {
     p.goal.push(station.id);
     const bulwark = add("bulwark", 520, 260, ["escort"]);
     if (c.unready) { bulwark.shield = 0; station.shield *= 0.5; }
-    else for (let i = 0; i < 5 + rally; i++) p.mines.push({ x: -260 + (i % 3) * 110, z: -500 + ((i * 230) % 1000) });
+    else for (let i = 0; i < 5 + rally; i++) p.mines.push({ x: -260 * K + (i % 3) * 110 * K, z: -500 * K + ((i * 230) % 1000) * K });
     add("corvette", 650, -520, ["interceptor"]);
     for (let i = 0; i < Math.floor(rally / 3); i++) add("cruiser", 900, 420 - i * 260, ["bomber"]);
   } else if (c.mission) {
@@ -126,14 +134,15 @@ export function phaseWorld(c: Chase): World {
     q.hullMax *= TUNE.hull;
     q.hull = q.hullMax * c.quarry.hull;
     const k = q.core!;
+    k.driveMax *= TUNE.drive;
     k.drive = k.driveMax * c.quarry.drive; k.engine = k.engineMax * c.quarry.engine;
     k.surge = ["interceptor", "bomber", "interceptor"];
     // At the Core there is nowhere further to run, but a drive left alone still takes them out of reach.
-    spool(q, SPOOL.time + (core ? 60 : 0));
+    spool(q, SPOOL.time + (core ? SPOOL.core : 0));
     if (c.warned) k.spooled = SPOOL.warned;
     for (const [role, order] of [["interceptor", "guard"], ["bomber", "strike"]] as const) {
       const g = addWing(w, q, role, nextCall(w, "rim"), role === "bomber" ? 4 : 5, order === "guard" ? 2 : 20);
-      if (order === "strike") { g.order = { k: "attack", target: w.flagship, targetIs: "ship" }; g.stance = "attack"; }
+      if (order === "strike") { g.order = { k: "attack", target: w.flagship, targetIs: "ship" }; g.push = "allin"; }
     }
     p.quarry = q.id;
     p.goal.push(q.id);
@@ -141,7 +150,7 @@ export function phaseWorld(c: Chase): World {
     if (rally >= BULWARK_RALLY) add("bulwark", 1500, -80, ["interceptor"]);
     if (core) { const keep = theirs(w, "station", "The Core", redoubt.x, redoubt.z + 260, ["interceptor"]); keep.hull = keep.hullMax *= 0.6; keep.shield = keep.shieldMax *= 0.6; }
     for (let i = 0; i < Math.floor(rally / 3); i++) add("cruiser", 900 + i * 90, 480 - i * 300, ["bomber"]);
-    for (let i = 0; i < Math.floor(rally / 2); i++) p.mines.push({ x: 1150 + (i % 3) * 90, z: -260 + ((i * 170) % 520) });
+    for (let i = 0; i < Math.floor(rally / 2); i++) p.mines.push({ x: 1150 * K + (i % 3) * 90 * K, z: -260 * K + ((i * 170) % 520) * K });
   }
   // What was left alive behind you falls back to here.
   c.fallback.forEach((kind, i) => add(kind, 1000 + i * 70, -650 + i * 190));
@@ -154,15 +163,15 @@ export function phaseWorld(c: Chase): World {
   return w;
 }
 
-/** Your destroyer, the Anchor and the wings the campaign still has. */
-function muster(w: World, fleet: Fleet) {
-  const fl = addShip(w, "navy", "destroyer", "Relentless", -1100, 0, 0, false);
+/** Your destroyer, the Anchor and the wings the campaign still has, `out` west of the middle of the chart. */
+function muster(w: World, fleet: Fleet, out: number) {
+  const fl = addShip(w, "navy", "destroyer", "Relentless", -out * K, 0, 0, false);
   fl.hull = fl.hullMax * fleet.hull;
   fl.reserve = fleet.reserve;
   // Stripped for a pursuit: no bombardment stores, heavier shield banks.
   fl.shield = fl.shieldMax *= 1.7;
   w.flagship = fl.id;
-  const anchor = addShip(w, "navy", "frigate", "Anchor", -1050, 320, 0, false);
+  const anchor = addShip(w, "navy", "frigate", "Anchor", (50 - out) * K, 320 * K, 0, false);
   anchor.order = { k: "hold" };
   fleet.wings.forEach((g, i) => { if (g.craft > 0) addWing(w, fl, g.role, nextCall(w, "navy"), g.craft, 1 + i * 1.5); });
 }
@@ -185,10 +194,10 @@ function patch(w: World) {
 function mines(w: World, p: PhaseState) {
   p.mines = p.mines.filter((m) => {
     const near = (o: { x: number; z: number }, r: number) => Math.hypot(o.x - m.x, o.z - m.z) < r;
-    const s = w.ships.find((s) => !s.dead && s.side === "navy" && near(s, HULL[s.kind].r + MINE.trigger));
+    const s = w.ships.find((s) => !s.dead && s.side === "navy" && near(s, HULL[s.kind].r + MINE.trigger * K));
     if (s) { hitShip(w, s, MINE.dmg, m.x, m.z, MINE.bypass, "rim", "mines"); fx(w, "boom", "rim", m.x, m.z); say(w, "navy", "Damage control", `The ${s.name} hit a mine!`); return false; }
     for (const g of w.wings) {
-      const craft = g.side === "navy" && g.state === "out" ? alive(g).find((c) => near(c, MINE.trigger * MINE.craft)) : undefined;
+      const craft = g.side === "navy" && g.state === "out" ? alive(g).find((c) => near(c, MINE.trigger * MINE.craft * w.scale.craft)) : undefined;
       if (craft) { hitCraft(w, g, craft, 99); return false; }
     }
     return true;
@@ -211,7 +220,7 @@ export const rules: Brain = (w) => {
     // Scouts: they shoot what comes close and fall back before a gun line.
     const d = Math.hypot(fl.x - s.x, fl.z - s.z);
     s.focus = fl.id;
-    s.order = d < 420 ? { k: "move", x: s.x + 400, z: s.z } : { k: "engage", target: fl.id, broadside: false };
+    s.order = d < 420 * K ? { k: "move", x: s.x + 400 * K, z: s.z } : { k: "engage", target: fl.id, broadside: false };
   }
   const q = p.quarry ? w.ships.find((s) => s.id === p.quarry) : undefined;
   const taken = (id: number) => w.taken.includes(id);
@@ -222,7 +231,7 @@ export const rules: Brain = (w) => {
       q.order = { k: "move", x: p.redoubt.x, z: p.redoubt.z };
       say(w, "navy", "Tactical", `${q.name} is running for the redoubt. Hit her before she gets there.`);
     }
-    if (p.running && Math.hypot(q.x - p.redoubt.x, q.z - p.redoubt.z) < 220) q.shield = Math.min(q.shieldMax, q.shield + q.shieldMax * 0.02 * 0.1);
+    if (p.running && Math.hypot(q.x - p.redoubt.x, q.z - p.redoubt.z) < 220 * K) q.shield = Math.min(q.shieldMax, q.shield + q.shieldMax * 0.02 * 0.1);
   }
   if (w.outcome) return;
   const done = (outcome: "win" | "draw", why: string) => { w.outcome = outcome; w.why = why; };
@@ -293,7 +302,7 @@ export function commander(w: World, play: PlayId = "torpedo-run") {
   if (!fl || !pick) return;
   if (w.t > 6 && Math.round(w.t * 10) % 50 === 0 && bombersFree(w)) { strikeIn(w, wingsOf(w, fl.id), fl, pick); runPlay(w, play, wingsOf(w, fl.id), pick.id); }
   // Their bombers close on the ship: the Darts peel off after them.
-  const threat = w.wings.some((g) => g.side === "rim" && g.role === "bomber" && g.state === "out" && alive(g).length && Math.hypot(g.x - fl.x, g.z - fl.z) < 900);
+  const threat = w.wings.some((g) => g.side === "rim" && g.role === "bomber" && g.state === "out" && alive(g).length && Math.hypot(g.x - fl.x, g.z - fl.z) < 900 * w.scale.craft);
   if (threat && Math.round(w.t * 10) % 30 === 1) runPlay(w, "hunt", wingsOf(w, fl.id).filter((g) => g.role === "interceptor"));
   const anchor = w.ships.find((s) => s.side === "navy" && s.kind === "frigate" && !s.dead);
   if (anchor && anchor.order.k === "hold") anchor.order = { k: "lane" };

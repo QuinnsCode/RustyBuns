@@ -60,11 +60,15 @@ plays each system over 20 seeds and prints how often the carrier is caught there
 commander (target 70% or more), the same commander slow on the picket (30% or less: scouts away, the jump bar 80 s
 early; at the Core, which has no picket, a line that had time to set), and the slow start with the sharp-micro brain (`sharpMicro` in `src/sim/ai.ts`: stern drive kills once the
 flagship covers the run, zones on a flood, fighters home to patch up; 50% or more). Retune the Chase constants
-(`SPOOL`, `BULWARK_RALLY` in `phases.ts`) against it; `test/chase.test.ts` pins both ends of a slow start on fixed seeds.
+(`SPOOL`, `BULWARK_RALLY`, the carrier's `TUNE` and where you `DROP` in, in `phases.ts`) against it; `test/chase.test.ts` pins both ends of a slow start on fixed seeds.
+On the big map (#6889) the chased carrier's drive is 3× a line carrier's, so a drive kill takes a run of strikes and
+sharp stern strikes win by a margin, not a few seconds: from a slow start the plain commander catches her 0-13% of the
+time and sharp micro 88-100% (8 seeds), and those hold with the spool 10 s either way. At the Speaker's anchorage you
+drop in closer, or the Core's patch clock lands on whoever broke its line fastest.
 `--mission` plays the bonus mission instead: skipped, won (the plain commander) and lost (nobody at the helm), then the
-next system and the rest of the chase. On 12 seeds a won convoy cuts their rally at the next system from 1.1 to 0.2, a
-won rescue lifts the next catch from 75% to 83%, and either takes chases won from 75% to 100%; a lost one costs half a
-point of rally.
+next system and the rest of the chase. On 12 seeds a won convoy cuts their rally at the next system from 0.8 to 0, and
+a lost one costs half a point of rally; on the big map the plain commander catches her and wins the chase every time
+either way, so the mission's catch and win columns read 100% throughout.
 
 **High, level and low:** the table stays flat for orders, and every wing flies in one of three layers over or under
 it. Capital ships sit at level, and every wing starts there. Pick wings and press **/** to climb or **,** to dive (about
@@ -118,20 +122,61 @@ and the drag is its route. Drag across your wings' paths from open space and the
 space anywhere else it's a box that picks. While you drag, a line, a ring and words by the pointer say what letting
 go will order; drag back to where you began and it orders nothing. A play or card that needs a target (Q, E, a hand
 card) waits after you press it: drag onto a ship, or tap one (press it again to use the marked ship; Esc drops it).
-**A S D** are stances (eager, steady, wary: how hard the wings press), not orders. Two fingers or the middle button
-move the view, a pinch or the wheel zooms. The code is the pointer handlers in `src/main.ts` and `src/view/drag.ts`;
+Two fingers move and twist the
+view, the middle button turns it (sideways) or moves it (up or down), a pinch or the wheel zooms. The code is the pointer handlers in `src/main.ts` and `src/view/drag.ts`;
 test: `test/drag.test.ts`.
 
+**The wing is the unit (#6866):** you never steer one fighter. Pick wings (click, Shift-click, a box, the roster rows, the
+number keys; picked wings wear a ring on the table and a lit row in the roster), pick a play (its button or key), then
+its target: a Lumidian ship, one of their wings, or a place (drag the picked wings there, or tap it). The whole group
+runs that play on it. A plain drag is the quick form: it moves or attacks with every picked wing. **How hard** is one
+control of three steps, **A** probe (feel them out, fall back after 20 s in contact or a quarter of the craft lost),
+**S** steady (press a minute, break off at half lost) and **D** all in (never break off); it also sets how far a wing
+reaches for a fight and how hard it hits and is hit. Every order you give carries it, and pressing it re-sets the
+picked wings. It replaced the A S D stances. The Lumidian captains use the same steps by temper (`TEMPER_PUSH` in
+`src/sim/ai.ts`: a zealot all in, a pragmatist steady; a cagey captain keeps each play's own until the chase is
+retuned for it). The steps are `PUSH` in `src/sim/world.ts`; tests: `test/push.test.ts`, `test/group-play.test.ts`.
+
 **Controls:** Theater, desktop: drag a box to pick, right-click to move or attack, right-drag a route, **K** ping,
-the minimap (click to look, right-click to order) and the screen edges or arrows move the view, the middle button
-drags it, wheel to zoom. Every battle, desktop: **1-6** pick a wing (Shift adds), **F** the flagship, **G** the Anchor interdictor; click a Lumidian ship to
+the minimap (click to look, right-click to order) and the screen edges or arrows move the view, wheel to zoom. Every battle, desktop: **1-6** pick a wing (Shift adds), **F** the flagship, **G** the Anchor interdictor; click a Lumidian ship to
 mark it, right-click to order the selection there, right-drag to draw it a route (Shift adds an arm; **P** is the pen
 for a plain drag). **Q W E R T Y** call plays (torpedo run, pincer, hammer and anvil,
 screen, hunt, feint), **U** zone defense (each fighter wing covers a field of space, the faint glow on the table, and picks up what flies into it: fast where the field is thick, slow or never at its edges and seams), **I** man
-defense (each shadows one enemy wing, and holds where it is if it loses sight of it), **-** and **=** drop or push up the line your zones hold, **H** recalls. **A S D** stance (eager, steady, wary), **Z X C** formation (tight, screen,
-loose). **Space** Foresight, **M** Fleet Trance, **N** Command Voice. The camera rides your flagship: the middle button or arrows to
+defense (each shadows one enemy wing, and holds where it is if it loses sight of it), **-** and **=** drop or push up the line your zones hold, **H** recalls. **A S D** how hard (probe, steady, all in), **Z X C** formation (tight, screen,
+loose). **Space** Foresight, **M** Fleet Trance, **N** Command Voice. The camera rides your flagship: the arrows, screen edges or minimap to
 look further out, **F** back on it, wheel to zoom, **L** holo table or cinema, **.** speed, **Tab** next target. · Phone: drag a wing onto a ship or open space (hold first for a route); tap a card to pick it, tap a play and drag onto its target; with a
-wing picked, tap open space to send it there; the pen button, then a drag, draws a route (a second route onto the same ship within 10 s is another arm). Two fingers pan and pinch to zoom.
+wing picked, tap open space to send it there; the pen button, then a drag, draws a route (a second route onto the same ship within 10 s is another arm). Two fingers pan, pinch to zoom and twist to turn.
+
+**The big map** (#6823): battles, levels and the Armada start 8× further apart than they did (`BIG` in
+`src/sim/world.ts`). Capital ships move and shoot at that scale, so a ship duel keeps its timing; craft fly 3× faster,
+so a strike is a long trip you commit to (about a minute across a battle; a level's clocks wait out the extra crossing,
+`waitForCrossing` in `src/sim/levels.ts`). The theater, Slingshot and Into the Rift keep the small map; the Chase is on
+the big one (`CHASE_MAP`, with its own balance pass, #6889). On the big map **wings fight in lines**: two wings that
+meet stand off `LINE.stand` apart, every craft holding its slot (screen a line abreast, tight a wedge, loose a ragged
+line) and firing on the nearest of the wing it faces, weaker at the edge of its reach. A wing sent at bombers or scouts
+closes to point blank; one near the ship it was sent at breaks into a strafing run. Test: `test/lines.test.ts`.
+
+**The hunt (#6824):** every quick battle and the Armada is a hunt. Their carrier spools its jump and keeps out of
+your guns' reach, and its fighters hold you off. Both decks hold their wings until they are launched. Press
+**Launch** (↵) to send up the picked wings (all of them with none picked); they go to your line. A play or a drag
+sent to a wing on deck launches it too. A wave crossing open space is under the other side's long fire all the way
+(`EXPOSE` in `src/sim/world.ts`), so a wave launched from far arrives weaker than the same wave launched near. Close
+in first, then launch. The Lumidian captains time their own launch by temper (`TEMPER_LAUNCH` in `src/sim/ai.ts`):
+a zealot launches far and early, a pragmatist at middle range, a cagey captain when you are close. Any captain
+scrambles once your wings come near. The goal line opens with the beat: *Decks holding*, *Their wave*, *Hold the
+line*, *Our counter*. Hold the deck all battle and the carrier jumps: in the hunt that is a loss. Its jump spools
+280 s (`JUMP` in `src/sim/scenarios.ts`). On 8 seeds × 3 tempers, `autoCommander` launching by the book wins
+75%, launching everything at once 12.5%, and never launching 0%. The lessons, the Theater and the Chase don't hunt
+yet. Test: `test/hunt.test.ts`.
+
+**The view** (#6823): the battles are a big map, so the camera goes from one hull up close out to the whole battle on one
+screen (the furthest zoom fits the planet and both fleets, from `mapBounds` in `src/view/minimap.ts`; the theater and
+small worlds keep their old reach). Far off, a hull is a chevron and a craft a dot, ours white-blue and theirs orange:
+one draw a side, the models not drawn at all (`SWITCH` in `src/view/scene.ts`). **Turn the view**: the middle button
+dragged sideways, or a two-finger twist. **Pan**: the arrow keys, the screen edges, the middle button dragged up or
+down; along the screen as it is turned. **The minimap** is in every battle: click or drag on it to look there; the
+box on it is what the camera sees, its tick the way that is up on screen. **F** is back on the flagship, turned
+north again. Test: `test/view.test.ts`.
 
 **The Table:** from the menu, and after every battle. Right-drag a line round the dummy target (pick Maul, Warden or
 Dart first, or tap the line's badge to change it; Shift adds an arm), name it and keep it. Four cards ride in your hand
@@ -263,8 +308,8 @@ character, set and ship is a placeholder until a GLB named after its id lands in
 `window.fleetCommander.state()` returns the screen, the battle (time, outcome, focus, the base, every ship and wing
 with its order, the Liberation admiral's temper and doctrine) and the campaign chase. `quick(seed)`, `armada(seed)`, `campaign(seed)`,
 `engage()` (fight the phase), `jump(watches)` (between systems) and `pass('obey' | 'cover' | 'refuse')` (the Director's order at the Core) start things, and `theater(seed)` the Theater (`ping()`, `buy(what)`, `box(x1, y1, x2, y2)` there; its state
-has `field`: supply, strongpoints, what you see and last saw); `select(...ids)`, `mark(id)`, `play(id)`, `stance(s)`, `formation(f)`,
+has `field`: supply, strongpoints, what you see and last saw); `select(...ids)`, `mark(id)`, `play(id)`, `push(p)`, `formation(f)`,
 `flagship('broadside' | 'rake' | 'hold')`, `board(id)` (the shuttles, at a ship dead in the water), `lane()`, `orderAt(x, z)`, `power(p)` command; for cards, `table()`, `cards()`,
 `save(name, arms)` (arms: `{role, pts: [toBow, toStarboard][]}`), `call(card, target?)` and `test(card)`; `earned()` and `unlockAll(on)` for earned plays (`play(id)` is never
-refused); `run(seconds, plan?)` plays the battle ahead at once, with a level's own plan flying it when `plan` is true. In the Rusty Buns repo, `bun run probe fleet-commander "/?battle=quick"` reads it from headless
+refused); `launch()` presses Launch, `run(seconds, plan?)` plays the battle ahead at once, with a level's own plan flying it when `plan` is true. In the Rusty Buns repo, `bun run probe fleet-commander "/?battle=quick"` reads it from headless
 Chrome.
