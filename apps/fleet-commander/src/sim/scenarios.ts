@@ -3,7 +3,7 @@
 // through. The quick battle is the assault on a Lumidian base; the Armada puts you a level up, on a dreadnought whose
 // destroyers each run their own wings.
 import type { Role } from "../names.ts";
-import { BIG, addShip, addWing, emptyWorld, nextCall, rand, say, spool, type Wave, type World } from "./world.ts";
+import { BIG, ON_DECK, addShip, addWing, emptyWorld, nextCall, rand, say, spool, type Wave, type World } from "./world.ts";
 
 /** The battles' charts, laid out on the big map (#6823). */
 const K = BIG.spread;
@@ -23,7 +23,7 @@ export const FULL_FLEET: Fleet = {
 };
 
 /** Seconds before the Liberation flagship (its first carrier) can jump. */
-export const JUMP = { battle: 300, armada: 360 };
+export const JUMP = { battle: 280, armada: 360 };
 
 export type BattleKind = "assault" | "seize" | "strike";
 
@@ -43,6 +43,7 @@ const TEMPERS: World["rimTemper"][] = ["zealot", "pragmatist", "cagey"];
 export function battle(spec: BattleSpec): World {
   const w = emptyWorld(spec.seed);
   w.scale = BIG;
+  w.hunt = true;
   const fleet = spec.fleet ?? FULL_FLEET;
   w.rimTemper = spec.temper ?? TEMPERS[Math.floor(rand(w) * 3)];
   w.planet = { name: spec.planet ?? "Vael", x: 1400 * K, z: 0, r: 420, base: 2600 * (spec.kind === "strike" ? 0.45 : spec.kind === "seize" ? 0.6 : 1) * (0.7 + spec.strength * 0.15), baseMax: 0 };
@@ -55,27 +56,27 @@ export function battle(spec: BattleSpec): World {
   w.flagship = fl.id;
   const fr = addShip(w, "navy", "frigate", "Anchor", -1250 * K, 320 * K, 0, false);
   fr.order = { k: "hold" };
-  fleet.wings.forEach((f, i) => { if (f.craft > 0) addWing(w, fl, f.role, nextCall(w, "navy"), f.craft, 1 + i * 1.5); });
+  fleet.wings.forEach((f) => { if (f.craft > 0) addWing(w, fl, f.role, nextCall(w, "navy"), f.craft, ON_DECK); });
 
   const st = spec.strength;
   if (spec.kind === "assault") {
     const bastion = addShip(w, "rim", "station", "Bastion of " + w.planet.name, 980 * K, -380 * K, Math.PI, true);
-    addWing(w, bastion, "interceptor", nextCall(w, "rim"), 5, 3);
+    addWing(w, bastion, "interceptor", nextCall(w, "rim"), 5, ON_DECK);
     bastion.reserve = 5 * st;
   }
   const cruiser = addShip(w, "rim", "cruiser", "Defiance", 720 * K, 160 * K, Math.PI, true);
-  addWing(w, cruiser, "escort", nextCall(w, "rim"), 4, 6);
+  addWing(w, cruiser, "escort", nextCall(w, "rim"), 4, ON_DECK);
   if (st >= 2 || spec.kind !== "strike") {
     const carrier = addShip(w, "rim", "carrier", "Hearthfire", 1080 * K, 480 * K, Math.PI, true);
     carrier.reserve = 6 * st;
     spool(carrier, JUMP.battle);
-    addWing(w, carrier, "interceptor", nextCall(w, "rim"), 5, 5);
-    addWing(w, carrier, "bomber", nextCall(w, "rim"), 4, 9);
-    if (st >= 3) addWing(w, carrier, "bomber", nextCall(w, "rim"), 4, 14);
+    addWing(w, carrier, "interceptor", nextCall(w, "rim"), 5, ON_DECK);
+    addWing(w, carrier, "bomber", nextCall(w, "rim"), 4, ON_DECK);
+    if (st >= 3) addWing(w, carrier, "bomber", nextCall(w, "rim"), 4, ON_DECK);
   }
   for (let i = 0; i < st; i++) {
     const c = addShip(w, "rim", "corvette", ["Free Wind", "Unbowed", "Kindred"][i], (600 + i * 40) * K, (-120 + i * 420) * K, Math.PI, true);
-    if (i === 0 && spec.kind !== "seize") addWing(w, c, "interceptor", nextCall(w, "rim"), 4, 8);
+    if (i === 0 && spec.kind !== "seize") addWing(w, c, "interceptor", nextCall(w, "rim"), 4, ON_DECK);
   }
   const waves: Wave[] = [{ at: 80, done: false, ships: [{ kind: "corvette", wings: ["interceptor"] }, { kind: "cruiser", wings: ["bomber"] }] }];
   if (st >= 2) waves.push({ at: 170, done: false, ships: [{ kind: "corvette", wings: ["escort"] }, { kind: "corvette", wings: [] }] });
@@ -94,6 +95,7 @@ export const quick = (seed: number) => battle({ seed, kind: "assault", strength:
 export function armada(seed: number): World {
   const w = emptyWorld(seed, "armada");
   w.scale = BIG;
+  w.hunt = true;
   w.rimTemper = TEMPERS[Math.floor(rand(w) * 3)];
   w.planet = { name: "Corvanth", x: 1900 * K, z: 0, r: 560, base: 6000, baseMax: 6000 };
   w.lane = { x: -200 * K, z: 1700 * K };
@@ -101,31 +103,31 @@ export function armada(seed: number): World {
   const sov = addShip(w, "navy", "dreadnought", "Sovereign", -1900 * K, 0, 0, false);
   w.flagship = sov.id;
   sov.reserve = 8;
-  addWing(w, sov, "interceptor", nextCall(w, "navy"), 6, 1);
-  addWing(w, sov, "escort", nextCall(w, "navy"), 6, 2);
+  addWing(w, sov, "interceptor", nextCall(w, "navy"), 6, ON_DECK);
+  addWing(w, sov, "escort", nextCall(w, "navy"), 6, ON_DECK);
   const names = ["Relentless", "Vigil", "Austere"];
   names.forEach((n, i) => {
     const d = addShip(w, "navy", "destroyer", n, -1500 * K, (i - 1) * 620 * K, 0, true);
     d.boss = sov.id; d.doctrine = "steady"; d.reserve = 6;
-    (["interceptor", "bomber", "escort"] as Role[]).forEach((r, j) => addWing(w, d, r, nextCall(w, "navy"), r === "bomber" ? 5 : 5, 3 + i + j * 1.5));
+    (["interceptor", "bomber", "escort"] as Role[]).forEach((r) => addWing(w, d, r, nextCall(w, "navy"), r === "bomber" ? 5 : 5, ON_DECK));
   });
   const fr = addShip(w, "navy", "frigate", "Anchor", -1600 * K, 900 * K, 0, false);
   fr.order = { k: "hold" };
 
   const bastion = addShip(w, "rim", "station", "Bastion of Corvanth", 1400 * K, -520 * K, Math.PI, true);
-  addWing(w, bastion, "interceptor", nextCall(w, "rim"), 5, 3);
-  addWing(w, bastion, "escort", nextCall(w, "rim"), 5, 5);
+  addWing(w, bastion, "interceptor", nextCall(w, "rim"), 5, ON_DECK);
+  addWing(w, bastion, "escort", nextCall(w, "rim"), 5, ON_DECK);
   [[1050, 250], [1150, -150]].forEach(([x, z], i) => {
     const c = addShip(w, "rim", "cruiser", ["Defiance", "Stonebreak"][i], x * K, z * K, Math.PI, true);
-    addWing(w, c, "escort", nextCall(w, "rim"), 4, 6 + i);
+    addWing(w, c, "escort", nextCall(w, "rim"), 4, ON_DECK);
   });
   [[1500, 600], [1650, -700]].forEach(([x, z], i) => {
     const c = addShip(w, "rim", "carrier", ["Hearthfire", "Open Hand"][i], x * K, z * K, Math.PI, true);
     c.reserve = 12;
     if (!i) spool(c, JUMP.armada);
-    addWing(w, c, "interceptor", nextCall(w, "rim"), 5, 5 + i);
-    addWing(w, c, "bomber", nextCall(w, "rim"), 4, 9 + i);
-    addWing(w, c, "bomber", nextCall(w, "rim"), 4, 15 + i);
+    addWing(w, c, "interceptor", nextCall(w, "rim"), 5, ON_DECK);
+    addWing(w, c, "bomber", nextCall(w, "rim"), 4, ON_DECK);
+    addWing(w, c, "bomber", nextCall(w, "rim"), 4, ON_DECK);
   });
   for (let i = 0; i < 4; i++) addShip(w, "rim", "corvette", ["Free Wind", "Unbowed", "Kindred", "Long Night"][i], (900 + (i % 2) * 80) * K, (-600 + i * 400) * K, Math.PI, true);
   w.waves = [
