@@ -118,8 +118,9 @@ and the drag is its route. Drag across your wings' paths from open space and the
 space anywhere else it's a box that picks. While you drag, a line, a ring and words by the pointer say what letting
 go will order; drag back to where you began and it orders nothing. A play or card that needs a target (Q, E, a hand
 card) waits after you press it: drag onto a ship, or tap one (press it again to use the marked ship; Esc drops it).
-Two fingers or the middle button move the view, a pinch or the wheel zooms. The code is the pointer handlers in
-`src/main.ts` and `src/view/drag.ts`; test: `test/drag.test.ts`.
+Two fingers move and twist the
+view, the middle button turns it (sideways) or moves it (up or down), a pinch or the wheel zooms. The code is the pointer handlers in `src/main.ts` and `src/view/drag.ts`;
+test: `test/drag.test.ts`.
 
 **The wing is the unit (#6866):** you never steer one fighter. Pick wings (click, Shift-click, a box, the roster rows, the
 number keys; picked wings wear a ring on the table and a lit row in the roster), pick a play (its button or key), then
@@ -133,15 +134,32 @@ picked wings. It replaced the A S D stances. The Lumidian captains use the same 
 retuned for it). The steps are `PUSH` in `src/sim/world.ts`; tests: `test/push.test.ts`, `test/group-play.test.ts`.
 
 **Controls:** Theater, desktop: drag a box to pick, right-click to move or attack, right-drag a route, **K** ping,
-the minimap (click to look, right-click to order) and the screen edges or arrows move the view, the middle button
-drags it, wheel to zoom. Every battle, desktop: **1-6** pick a wing (Shift adds), **F** the flagship, **G** the Anchor interdictor; click a Lumidian ship to
+the minimap (click to look, right-click to order) and the screen edges or arrows move the view, wheel to zoom. Every battle, desktop: **1-6** pick a wing (Shift adds), **F** the flagship, **G** the Anchor interdictor; click a Lumidian ship to
 mark it, right-click to order the selection there, right-drag to draw it a route (Shift adds an arm; **P** is the pen
 for a plain drag). **Q W E R T Y** call plays (torpedo run, pincer, hammer and anvil,
 screen, hunt, feint), **U** zone defense (each fighter wing covers a field of space, the faint glow on the table, and picks up what flies into it: fast where the field is thick, slow or never at its edges and seams), **I** man
 defense (each shadows one enemy wing, and holds where it is if it loses sight of it), **-** and **=** drop or push up the line your zones hold, **H** recalls. **A S D** how hard (probe, steady, all in), **Z X C** formation (tight, screen,
-loose). **Space** Foresight, **M** Fleet Trance, **N** Command Voice. The camera rides your flagship: the middle button or arrows to
+loose). **Space** Foresight, **M** Fleet Trance, **N** Command Voice. The camera rides your flagship: the arrows, screen edges or minimap to
 look further out, **F** back on it, wheel to zoom, **L** holo table or cinema, **.** speed, **Tab** next target. · Phone: drag a wing onto a ship or open space (hold first for a route); tap a card to pick it, tap a play and drag onto its target; with a
-wing picked, tap open space to send it there; the pen button, then a drag, draws a route (a second route onto the same ship within 10 s is another arm). Two fingers pan and pinch to zoom.
+wing picked, tap open space to send it there; the pen button, then a drag, draws a route (a second route onto the same ship within 10 s is another arm). Two fingers pan, pinch to zoom and twist to turn.
+
+**The big map** (#6823): battles, levels and the Armada start 8× further apart than they did (`BIG` in
+`src/sim/world.ts`). Capital ships move and shoot at that scale, so a ship duel keeps its timing; craft fly 3× faster,
+so a strike is a long trip you commit to (about a minute across a battle; a level's clocks wait out the extra crossing,
+`waitForCrossing` in `src/sim/levels.ts`). The theater, Slingshot, Into the Rift and the Chase keep the small map (the
+Chase's size is `CHASE_MAP`, waiting on its own balance pass, #6889). On the big map **wings fight in lines**: two wings that
+meet stand off `LINE.stand` apart, every craft holding its slot (screen a line abreast, tight a wedge, loose a ragged
+line) and firing on the nearest of the wing it faces, weaker at the edge of its reach. A wing sent at bombers or scouts
+closes to point blank; one near the ship it was sent at breaks into a strafing run. Test: `test/lines.test.ts`.
+
+**The view** (#6823): the battles are a big map, so the camera goes from one hull up close out to the whole battle on one
+screen (the furthest zoom fits the planet and both fleets, from `mapBounds` in `src/view/minimap.ts`; the theater and
+small worlds keep their old reach). Far off, a hull is a chevron and a craft a dot, ours white-blue and theirs orange:
+one draw a side, the models not drawn at all (`SWITCH` in `src/view/scene.ts`). **Turn the view**: the middle button
+dragged sideways, or a two-finger twist. **Pan**: the arrow keys, the screen edges, the middle button dragged up or
+down; along the screen as it is turned. **The minimap** is in every battle: click or drag on it to look there; the
+box on it is what the camera sees, its tick the way that is up on screen. **F** is back on the flagship, turned
+north again. Test: `test/view.test.ts`.
 
 **The Table:** from the menu, and after every battle. Right-drag a line round the dummy target (pick Maul, Warden or
 Dart first, or tap the line's badge to change it; Shift adds an arm), name it and keep it. Four cards ride in your hand

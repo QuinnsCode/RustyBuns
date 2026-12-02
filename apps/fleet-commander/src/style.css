@@ -113,11 +113,11 @@ kbd { font-family: var(--mono); font-size: 11px; color: var(--dim); border: 1px 
 #menu, #report, #level-list { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; background: radial-gradient(ellipse at center, rgba(2, 6, 12, 0.35), rgba(2, 3, 6, 0.85)); }
 #menu[hidden], #report[hidden], #level-list[hidden], #sector[hidden], #hud[hidden], #intent[hidden], #box[hidden], #supply[hidden] { display: none; }
 
-/* The theater: a minimap in the corner, a selection box, supply and the strongpoints. */
+/* Every battle: a minimap in the corner. The theater: a selection box, supply and the strongpoints. */
 #minimap { display: none; position: absolute; left: 10px; bottom: 10px; width: 250px; height: 156px; border: 1px solid var(--edge); border-radius: 8px; background: #020b12; cursor: crosshair; }
-body.theater #minimap { display: block; }
-body.theater #roster { max-height: calc(100vh - 190px); }
-body.theater #deck { left: 268px; }
+body.mapped #minimap { display: block; }
+body.mapped #roster { max-height: calc(100vh - 190px); }
+body.mapped #deck { left: 268px; }
 #box { position: absolute; border: 1px solid rgba(159, 216, 255, 0.9); background: rgba(99, 230, 255, 0.08); pointer-events: none !important; }
 #supply { color: #7dffb0; white-space: nowrap; }
 .ord.buy small { position: absolute; left: 2px; top: 0; font-size: 10px; color: #7dffb0; }
@@ -197,8 +197,8 @@ body.theater #deck { left: 268px; }
   .power, .icon { width: 30px; min-width: 30px; height: 34px; padding: 0; }
   kbd, :is(.ib, .play, .ord, .power, .icon, .tiles button) > kbd { display: none; }
   #comms { display: none; }
-  body.theater #minimap { width: 130px; height: 82px; right: 8px; bottom: calc(var(--deck-h, 180px) + 44px); left: auto; }
-  #deck, body.theater #deck { left: 4px; right: 4px; bottom: 6px; gap: 4px; }
+  body.mapped #minimap { width: 130px; height: 82px; right: 8px; bottom: calc(var(--deck-h, 180px) + 44px); left: auto; }
+  #deck, body.mapped #deck { left: 4px; right: 4px; bottom: 6px; gap: 4px; }
   #calls { flex-direction: column; gap: 4px; align-items: center; width: 100%; }
   #plays { width: 100%; gap: 3px; }
   #plays .play { width: auto; min-width: 0; flex: 1; max-width: 56px; height: 44px; }
@@ -212,7 +212,7 @@ body.theater #deck { left: 268px; }
 }
 /* An upright phone: the minimap keeps its corner and the banner sits above it, so a lesson is never under it. */
 @media (max-width: 820px) and (min-height: 501px) {
-  body.theater #banner { bottom: calc(var(--deck-h, 180px) + 134px); }
+  body.mapped #banner { bottom: calc(var(--deck-h, 180px) + 134px); }
 }
 /* The theater has the most hulls: two to a row, so they all stay above the minimap. */
 @media (min-width: 821px) and (min-height: 501px) {
@@ -236,13 +236,13 @@ body.theater #deck { left: 268px; }
   .worded > .word { font-size: 9.5px; }
   .power.worded, .icon.worded { min-width: 36px; height: 36px; padding: 0 3px; }
   #jump .meter { width: 90px; }
-  body.theater #roster { max-height: calc(100vh - 110px); }
+  body.mapped #roster { max-height: calc(100vh - 110px); }
   .card { padding: 4px 6px; }
   .card b { font-size: 13px; }
   .card.ship { grid-template-columns: minmax(0, 1fr) auto; }
   .card.ship > :is(kbd, .ri) { display: none; }
   .card.points { grid-column: 1 / -1; }
-  #deck, body.theater #deck { left: 252px; right: 166px; bottom: 4px; gap: 3px; }
+  #deck, body.mapped #deck { left: 252px; right: 166px; bottom: 4px; gap: 3px; }
   #top { top: 8px; left: calc(50% + 43px); width: max-content; max-width: calc(100vw - 430px); flex-wrap: wrap; justify-content: center; }
   .ord.worded { min-width: 34px; height: 36px; }
   .play.worded { height: 46px; }
@@ -252,7 +252,7 @@ body.theater #deck { left: 268px; }
   .play { width: 46px; height: 40px; }
   .ord { width: 32px; height: 30px; }
   #comms { display: none; }
-  body.theater #minimap { width: 150px; height: 94px; left: 8px; right: auto; bottom: 4px; }
+  body.mapped #minimap { width: 150px; height: 94px; left: 8px; right: auto; bottom: 4px; }
 }
 
 /* ---- the takedown: launch reveal, their jump spool, the cornered warning, drive and engines (view/takedown.ts) ---- */

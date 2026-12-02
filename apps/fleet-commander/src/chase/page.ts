@@ -23,8 +23,8 @@ export const brainsFor = (w: World): Brain[] | undefined => (phaseOf(w) ? chaseB
 export function drawOver(w: World, o: Overlay) {
   const p = phaseOf(w);
   if (!p) return;
-  for (const m of p.mines) for (const r of [46, 14]) o.rings.push({ x: m.x, z: m.z, r, color: 0xff9443 });
-  if (p.id === "anchorage") o.rings.push({ x: p.redoubt.x, z: p.redoubt.z, r: 220, color: 0x7a4a24 });
+  for (const m of p.mines) for (const r of [46, 14]) o.rings.push({ x: m.x, z: m.z, r: r * w.scale.spread, color: 0xff9443 });
+  if (p.id === "anchorage") o.rings.push({ x: p.redoubt.x, z: p.redoubt.z, r: 220 * w.scale.spread, color: 0x7a4a24 });
   // The Core's star: its heat shear, and the star-side zone a cover keeps.
   if (p.core) {
     o.rings.push({ x: STAR.x, z: STAR.z, r: SHEAR.r, color: 0xff7a2e }, { x: STAR.x, z: STAR.z, r: STAR.core * 1.15, color: 0xffd27a });

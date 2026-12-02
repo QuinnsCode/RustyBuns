@@ -2,7 +2,7 @@
 // doctrine (press, steady, shield) by calling plays from the same playbook you use. The Liberation admiral sets its captains'
 // doctrines from its temper and what you are doing: rake its world and a zealot throws hulls in the way, a
 // pragmatist turns every gun on your flagship. Foresight shows you its next call before it makes it.
-import { CRAFT, HULL, alive, coverage, flagship, nearestShip, say, sees, setLayer, ship, type Doctrine, type Layer, type Push, type Ship, type Wing, type World } from "./world.ts";
+import { CRAFT, alive, coverage, flagship, nearestShip, say, sees, setLayer, ship, type Doctrine, type Layer, type Push, type Ship, type Wing, type World } from "./world.ts";
 import { courier, holding, runPlay, wingsOf, zones, type PlayId } from "./plays.ts";
 import { captainDefense } from "./shape.ts";
 
@@ -171,8 +171,6 @@ export function rimCaptains(w: World) {
 /** The brains a battle runs every tick: the Liberation side, and your captains when you have any. */
 export const brains = [courier, rimAdmiral, rimCaptains, navyCaptains];
 
-/** A ship's guns in range of what. Used by the bridge to show who can hit whom. */
-export const inRange = (a: Ship, b: Ship) => Math.hypot(a.x - b.x, a.z - b.z) <= HULL[a.kind].range;
 
 /** A plain commander for your side, played by the book: the interdictor to the lane, a play on the carrier (then the
  *  bastion, then whatever is left) whenever the bombers are free, the flagship broadside to the nearest gun line, and
@@ -215,7 +213,7 @@ export function sharpMicro(w: World, pick?: Ship) {
   const t = pick ?? rim.find((s) => s.kind === "carrier") ?? rim.find((s) => s.kind === "station") ?? rim[0];
   if (!t) return;
   const ws = wingsOf(w, fl.id), tick = Math.round(w.t * 10);
-  const near = (g: { x: number; z: number }, r: number) => Math.hypot(g.x - fl.x, g.z - fl.z) < r;
+  const near = (g: { x: number; z: number }, r: number) => Math.hypot(g.x - fl.x, g.z - fl.z) < r * w.scale.craft;
   const foes = w.wings.filter((g) => g.side === "rim" && g.state === "out" && alive(g).length);
   const flood = rim.some((s) => s.core?.diesAt) || foes.some((g) => g.dive) || foes.filter((g) => g.role === "bomber" && near(g, 800)).length >= 3;
   if (flood) {
@@ -229,7 +227,7 @@ export function sharpMicro(w: World, pick?: Ship) {
     const free = bombers.every((g) => !g.later && (g.state !== "out" || g.order.k !== "attack"));
     const astern = !!t.core && t.core.drive > 0;
     // Out of the flagship's reach a strike dies in her screen: the bombers wait until its guns cover their way in.
-    if (w.t > 6 && free && tick % 50 === 0 && near(t, REACH)) {
+    if (w.t > 6 && free && tick % 50 === 0 && Math.hypot(t.x - fl.x, t.z - fl.z) < REACH * w.scale.spread) {
       const up = ws.filter((g) => g.state !== "returning");
       strikeIn(w, up, fl, t, -1);
       runPlay(w, astern ? "hammer-anvil" : "torpedo-run", up, t.id);
