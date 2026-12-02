@@ -28,8 +28,10 @@ export const TEMPER_PUSH: Record<World["rimTemper"], Push | undefined> = { zealo
 const DOCTRINE_PUSH: Record<Doctrine, Push> = { press: "allin", steady: "steady", shield: "probe" };
 /** When a captain sends its deck out in the hunt (#6824): once the ship it goes for is within this (small-map units,
  *  times the map's spread). A zealot launches far and early, a pragmatist at middle range, and a cagey captain lets
- *  you come close, so its wave has little open space to cross. Yours in the Armada launch by doctrine the same way. */
-export const TEMPER_LAUNCH: Record<World["rimTemper"], number> = { zealot: 3000, pragmatist: 2000, cagey: 1400 };
+ *  you come close, so its wave has little open space to cross: inside the plain strike range (`STRIKE`), since a
+ *  probing wave launched before your strike falls back over its carrier as a screen (#6892). Yours in the Armada
+ *  launch by doctrine the same way. */
+export const TEMPER_LAUNCH: Record<World["rimTemper"], number> = { zealot: 3000, pragmatist: 2000, cagey: 1000 };
 const DOCTRINE_LAUNCH: Record<Doctrine, number> = { press: 3000, steady: 2000, shield: 1400 };
 /** Any captain scrambles its deck once the other side's wings come this close: a deck can't sit still under a strike. */
 export const SCRAMBLE = 1000;

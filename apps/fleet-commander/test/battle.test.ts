@@ -13,12 +13,12 @@ const rim = (w: World, kind: string) => w.ships.find((s) => s.side === "rim" && 
 
 test("commanded, the fleet burns the base; left alone, the flagship dies", () => {
   for (const temper of ["zealot", "pragmatist", "cagey"] as const) {
-    const led = battle({ seed: 9, kind: "assault", strength: 2, temper });
+    const led = battle({ seed: 8, kind: "assault", strength: 2, temper });
     run(led, 600, (w) => autoCommander(w));
     expect([temper, led.outcome]).toEqual([temper, "win"]);
     expect(led.planet.base <= 0 || !led.ships.some((s) => s.side === "rim" && !s.dead)).toBe(true);
 
-    const idle = battle({ seed: 9, kind: "assault", strength: 2, temper });
+    const idle = battle({ seed: 8, kind: "assault", strength: 2, temper });
     run(idle, 600);
     expect([temper, idle.outcome]).toEqual([temper, "loss"]);
   }

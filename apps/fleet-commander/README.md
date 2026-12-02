@@ -168,11 +168,11 @@ your guns' reach, and its fighters hold you off. Both decks hold their wings unt
 sent to a wing on deck launches it too. A wave crossing open space is under the other side's long fire all the way
 (`EXPOSE` in `src/sim/world.ts`), so a wave launched from far arrives weaker than the same wave launched near. Close
 in first, then launch. The Lumidian captains time their own launch by temper (`TEMPER_LAUNCH` in `src/sim/ai.ts`):
-a zealot launches far and early, a pragmatist at middle range, a cagey captain when you are close. Any captain
+a zealot launches far and early, a pragmatist at middle range, a cagey captain only once you are close (1000, under your strike range: launch any further out and its probing wave falls back over the carrier as a screen your strike runs into). Any captain
 scrambles once your wings come near. The goal line opens with the beat: *Decks holding*, *Their wave*, *Hold the
 line*, *Our counter*. Hold the deck all battle and the carrier jumps: in the hunt that is a loss. Its jump spools
 280 s (`JUMP` in `src/sim/scenarios.ts`). A cagey captain probes and falls back (`TEMPER_PUSH`). On 8 seeds × 3
-tempers, `autoCommander` launching by the book wins 54% (a cagey captain holds it to 2 of 8), launching everything
+tempers, `autoCommander` launching by the book wins 79%, launching everything
 at once 8%, and never launching 0%. In the Armada your captains launch when you do: until the Sovereign's deck goes
 up only a scramble sends theirs, and then only their fighters. A captain of yours hunting the spooling carrier stands
 off just outside her guns and sends its wings, because guns don't take a quarry, strikes do. "All at once" launches
