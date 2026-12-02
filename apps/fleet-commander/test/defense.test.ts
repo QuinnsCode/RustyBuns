@@ -1,6 +1,7 @@
 // The defense's shape, as a commander plays it: a formation number in bands down the threat axis, a line that sits
 // deep or high, press triggers that send a band's wing chasing and bring it back, a danger man on their bombers.
 // Against a bomber flood fanning in from three carriers, on fixed seeds.
+import * as dm from "@rustybuns/util/dmath";
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { brains } from "../src/sim/ai.ts";
 import { readBook } from "../src/sim/playbook.ts";
@@ -18,7 +19,7 @@ function flood(seed: number, d?: Defense) {
   const fl = addShip(w, "navy", "carrier", "Keel", 0, 0, 0, false);
   w.flagship = fl.id;
   (["escort", "escort", "interceptor"] as const).forEach((r, i) => addWing(w, fl, r, nextCall(w, "navy"), 5, 1 + i));
-  const cs = [0, -0.8, 0.8].map((a, k) => addShip(w, "rim", "carrier", `Open Hand ${k}`, 4200 * Math.cos(a), 4200 * Math.sin(a), Math.PI + a, false));
+  const cs = [0, -0.8, 0.8].map((a, k) => addShip(w, "rim", "carrier", `Open Hand ${k}`, 4200 * dm.cos(a), 4200 * dm.sin(a), Math.PI + a, false));
   for (let i = 0; i < 9; i++) addWing(w, cs[i % 3], "bomber", nextCall(w, "rim"), 4, 12 + i * 3).order = { k: "attack", target: fl.id, targetIs: "ship" };
   if (d) w.defense = { navy: d };
   return { w, fl, mine: () => wingsOf(w, fl.id) };

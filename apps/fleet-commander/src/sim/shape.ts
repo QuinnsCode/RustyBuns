@@ -2,6 +2,7 @@
 // (back, middle, front, from your flagship toward theirs), the line says how high the bands sit, and press triggers
 // send a band's wing out to chase for a few seconds. One wing can be the danger man, on their bombers all the time.
 // No shape is the old zone: wings spread round the flagship. No DOM here.
+import * as dm from "@rustybuns/util/dmath";
 import { arr, bool, obj, oneOf, opt, or, type Of } from "@rustybuns/util/guard";
 import type { Side } from "../names.ts";
 import { TRIGGERS, ZONE, type Ship, type Wing, type World, type ZoneOrder } from "./world.ts";
@@ -49,12 +50,12 @@ export function shapeZones(d: Defense, fighters: Wing[], axis: number): ZoneOrde
     return fighters.map((_, i) => ({ k: "zone", a: axis + (i - (fighters.length - 1) / 2) * gap, out: ZONE.out * BAND.ring[d.line], axis, on: 0, press }));
   }
   const sl = slots(d.shape), bandOf = fighters.map((_, i) => sl[i % sl.length]);
-  const cos = Math.cos(axis), sin = Math.sin(axis);
+  const cos = dm.cos(axis), sin = dm.sin(axis);
   return fighters.map((_, i) => {
     const mates = bandOf.map((b, j) => (b === bandOf[i] ? j : -1)).filter((j) => j >= 0);
     const along = BAND[bandOf[i]] + BAND.line[d.line], across = (mates.indexOf(i) - (mates.length - 1) / 2) * BAND.wide;
     const x = cos * along - sin * across, z = sin * along + cos * across;
-    return { k: "zone", a: Math.atan2(z, x), out: Math.hypot(x, z), axis, on: 0, press };
+    return { k: "zone", a: dm.atan2(z, x), out: dm.hypot(x, z), axis, on: 0, press };
   });
 }
 

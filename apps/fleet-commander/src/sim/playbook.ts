@@ -2,6 +2,7 @@
 // stored from the target's bow, so a card works on any ship from any side. Calling one sends a codeword (card id,
 // target id, tick: all a lockstep game has to carry, given both ends hold the hand) that the wings hear in `CARD_LAG`
 // s, half a sketch's radio time. The arms wait for each other and strike together, as drawn routes do. No DOM here.
+import * as dm from "@rustybuns/util/dmath";
 import { Bad, arr, maybe, num, obj, oneOf, or, str, type Of } from "@rustybuns/util/guard";
 import type { Role } from "../names.ts";
 import { brains } from "./ai.ts";
@@ -80,12 +81,12 @@ type Point = { x: number; z: number };
 type Facing = { x: number; z: number; a: number };
 
 export function toLocal(t: Facing, p: Point): Local {
-  const dx = p.x - t.x, dz = p.z - t.z, c = Math.cos(t.a), s = Math.sin(t.a);
+  const dx = p.x - t.x, dz = p.z - t.z, c = dm.cos(t.a), s = dm.sin(t.a);
   return { f: dx * c + dz * s, s: dz * c - dx * s };
 }
 
 export function toWorld(t: Facing, l: Local): Point {
-  const c = Math.cos(t.a), s = Math.sin(t.a);
+  const c = dm.cos(t.a), s = dm.sin(t.a);
   return { x: t.x + l.f * c - l.s * s, z: t.z + l.f * s + l.s * c };
 }
 
@@ -94,7 +95,7 @@ export function thinRoute(stroke: Point[]): Point[] {
   const pts = stroke.slice(0, 1);
   let run = 0;
   for (let i = 1; i < stroke.length; i++) {
-    run += Math.hypot(stroke[i].x - stroke[i - 1].x, stroke[i].z - stroke[i - 1].z);
+    run += dm.hypot(stroke[i].x - stroke[i - 1].x, stroke[i].z - stroke[i - 1].z);
     if (run >= 220) { pts.push(stroke[i]); run = 0; }
   }
   return pts;
@@ -103,7 +104,7 @@ export function thinRoute(stroke: Point[]): Point[] {
 /** Drop the points on top of the target (the attack goes there anyway), keeping at least the first. */
 export function trimToTarget(pts: Point[], t: Point): Point[] {
   const out = pts.slice();
-  while (out.length > 1 && Math.hypot(out[out.length - 1].x - t.x, out[out.length - 1].z - t.z) < 260) out.pop();
+  while (out.length > 1 && dm.hypot(out[out.length - 1].x - t.x, out[out.length - 1].z - t.z) < 260) out.pop();
   return out;
 }
 
@@ -138,7 +139,7 @@ export function assign(w: World, card: Card, t: Ship) {
   const able = (g: Wing) => g.side === "navy" && (alive(g).length > 0 || !g.craft.length);
   const own = wingsOf(w, w.flagship).filter(able), pool = own.length ? own : w.wings.filter(able);
   const arms = routesOn(card, t).map((a) => ({ ...a, wings: [] as Wing[] }));
-  const far = (g: Wing, p: Point) => Math.hypot(g.x - p.x, g.z - p.z);
+  const far = (g: Wing, p: Point) => dm.hypot(g.x - p.x, g.z - p.z);
   const taken = new Set<number>();
   for (const a of arms) {
     const g = pool.filter((g) => g.role === a.role && !taken.has(g.id)).sort((p, q) => Number(busy(p)) - Number(busy(q)) || far(p, a.pts[0]) - far(q, a.pts[0]) || p.id - q.id)[0];

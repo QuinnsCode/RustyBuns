@@ -2,6 +2,7 @@
 // sim (who is where, what the clock means) plus `plan`, the intended play as a brain: the test runs it and wins, runs
 // nothing and loses, so every level is proven winnable and proven to need its idea's move. The page shows `teaches`
 // before a level starts. DESIGN.md "Levels" has the list and why each is there.
+import * as dm from "@rustybuns/util/dmath";
 import type { Role, ShipKind } from "../names.ts";
 import { brains } from "./ai.ts";
 import { moveLine, runPlay, runRoute, wingsOf, type PlayId } from "./plays.ts";
@@ -191,14 +192,14 @@ export const LEVELS: Level[] = [
     build: (seed) => {
       const w = level(seed, 82, "win", "Their last strike is gone. Nothing got through.");
       const fl = navy(w, ["interceptor", "interceptor", "escort"]);
-      weaken(fl, 0.1, 0.2);
+      weaken(fl, 0.11, 0.2);
       const c = carriers(w, [["Hearthfire", -550, 1305], ["Last Harvest", -550, -1305], ["Open Hand", 200, 0]]);
       // Three quick strikes, a carrier each: two full Lancer flights, the Hornets just behind.
       c.forEach((deck, i) => {
         const at = 4 + i * 16;
-        raid(w, deck, "bomber", 9, at); raid(w, deck, "bomber", 9, at);
+        raid(w, deck, "bomber", 10, at); raid(w, deck, "bomber", 10, at);
         // The Hornets go up later, as much later as they'd outrun the Lancers across the map, and come in just behind.
-        const d = Math.hypot(deck.x - fl.x, deck.z - fl.z), lag = d / craftSpeed(w, "bomber") - d / craftSpeed(w, "interceptor");
+        const d = dm.hypot(deck.x - fl.x, deck.z - fl.z), lag = d / craftSpeed(w, "bomber") - d / craftSpeed(w, "interceptor");
         raid(w, deck, "interceptor", 5, at + 4 + lag);
       });
       say(w, "navy", "Sensors", "Fast strikes coming, Hornets riding with the Lancers.");
@@ -270,7 +271,7 @@ export const LEVELS: Level[] = [
       }
       // Lancers inside the back band: drop the line, a step a second, until it is deep.
       const fl = flagship(w)!;
-      const through = w.wings.some((g) => g.side === "rim" && g.role === "bomber" && g.state === "out" && alive(g).length && Math.hypot(g.x - fl.x, g.z - fl.z) < 700 * w.scale.craft);
+      const through = w.wings.some((g) => g.side === "rim" && g.role === "bomber" && g.state === "out" && alive(g).length && dm.hypot(g.x - fl.x, g.z - fl.z) < 700 * w.scale.craft);
       if (through && defenseOf(w, "navy").line !== "deep" && Math.round(w.t * 10) % 10 === 0) moveLine(w, -1);
     },
   },
@@ -335,7 +336,7 @@ export const LEVELS: Level[] = [
     plan: (w) => {
       const fl = flagship(w)!;
       if (fl.order.k === "move") return;
-      const via = [150, 120, 90, 60, 30].map((a) => ({ x: Math.cos((a * Math.PI) / 180) * 700, z: Math.sin((a * Math.PI) / 180) * 700 }));
+      const via = [150, 120, 90, 60, 30].map((a) => ({ x: dm.cos((a * Math.PI) / 180) * 700, z: dm.sin((a * Math.PI) / 180) * 700 }));
       fl.order = { k: "move", x: GATE.x, z: GATE.z, via };
     },
   },
@@ -356,7 +357,7 @@ export const LEVELS: Level[] = [
       rim(w, "bulwark", "Deepwell", 1050, -550, { post: true });
       rim(w, "cruiser", "Unbowed", 1350, 250, { post: true });
       // Mines across the rift's mouth: only what sees into the rift can shoot them down.
-      for (let i = 0; i < 9; i++) { const a = Math.PI * (0.6 + (i / 8) * 0.8); f.mines.push({ id: w.nextId++, side: "rim", x: 800 + Math.cos(a) * 650, z: Math.sin(a) * 650, dead: false }); }
+      for (let i = 0; i < 9; i++) { const a = Math.PI * (0.6 + (i / 8) * 0.8); f.mines.push({ id: w.nextId++, side: "rim", x: 800 + dm.cos(a) * 650, z: dm.sin(a) * 650, dead: false }); }
       sensors(w);
       say(w, "navy", "Sensors", "The relay sits in a rift. If anything waits there, we can't see it from here.");
       return w;
@@ -393,7 +394,7 @@ export const LEVELS: Level[] = [
       if (fr && fr.order.k !== "lane") fr.order = { k: "lane" };
       const fl = flagship(w)!;
       // The guns on the nearest; the bombers on whatever the interdictor has dragged out dazed, shields down.
-      const byNear = rimShips(w).sort((a, b) => Math.hypot(a.x - fl.x, a.z - fl.z) - Math.hypot(b.x - fl.x, b.z - fl.z));
+      const byNear = rimShips(w).sort((a, b) => dm.hypot(a.x - fl.x, a.z - fl.z) - dm.hypot(b.x - fl.x, b.z - fl.z));
       const near = byNear[0];
       if (near && fl.order.k !== "engage") fl.order = { k: "engage", target: near.id, broadside: true };
       const dazed = rimShips(w).find((s) => s.stunUntil > w.t);
@@ -442,7 +443,7 @@ export const LEVELS: Level[] = [
     plan: (w) => {
       const fl = flagship(w)!;
       // The nearest cruiser, side-on; when it breaks, the next.
-      const guns = rimShips(w).filter((s) => s.kind === "cruiser").sort((a, b) => Math.hypot(a.x - fl.x, a.z - fl.z) - Math.hypot(b.x - fl.x, b.z - fl.z))[0];
+      const guns = rimShips(w).filter((s) => s.kind === "cruiser").sort((a, b) => dm.hypot(a.x - fl.x, a.z - fl.z) - dm.hypot(b.x - fl.x, b.z - fl.z))[0];
       if (guns && (fl.order.k !== "engage" || fl.order.target !== guns.id)) fl.order = { k: "engage", target: guns.id, broadside: true };
       strike(w, "torpedo-run", guns);
     },
@@ -466,7 +467,7 @@ export function startLevel(l: Level, seed: number): World {
 function waitForCrossing(w: World): World {
   const fl = flagship(w);
   if (!fl || w.scale === SMALL) return w;
-  const d = Math.max(0, ...rimShips(w).map((s) => Math.hypot(s.x - fl.x, s.z - fl.z)));
+  const d = Math.max(0, ...rimShips(w).map((s) => dm.hypot(s.x - fl.x, s.z - fl.z)));
   const late = Math.round((d / CRAFT.bomber.speed) * (1 / w.scale.craft - 1 / w.scale.spread));
   const trips = Math.max(w.ships.some((s) => s.core?.spool) ? 3 : 1, w.waves.length * 2 - 1);
   w.limit += late * trips;

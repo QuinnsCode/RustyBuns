@@ -2,6 +2,7 @@
 // clocks run through all three (campaign.ts holds the system's time): PATCH, when their defences repair (shields,
 // then hull and engines, the drive last), and REINFORCE, when a wave comes up the lane. At the anchorage their carrier
 // spools its jump drive, and once hurt it runs for the redoubt to buy spool time.
+import * as dm from "@rustybuns/util/dmath";
 import type { Role, ShipKind } from "../names.ts";
 import { brains, sharpMicro, strikeIn } from "../sim/ai.ts";
 import { runPlay, wingsOf, type PlayId } from "../sim/plays.ts";
@@ -195,7 +196,7 @@ function patch(w: World) {
 
 function mines(w: World, p: PhaseState) {
   p.mines = p.mines.filter((m) => {
-    const near = (o: { x: number; z: number }, r: number) => Math.hypot(o.x - m.x, o.z - m.z) < r;
+    const near = (o: { x: number; z: number }, r: number) => dm.hypot(o.x - m.x, o.z - m.z) < r;
     const s = w.ships.find((s) => !s.dead && s.side === "navy" && near(s, HULL[s.kind].r + MINE.trigger * K));
     if (s) { hitShip(w, s, MINE.dmg, m.x, m.z, MINE.bypass, "rim", "mines"); fx(w, "boom", "rim", m.x, m.z); say(w, "navy", "Damage control", `The ${s.name} hit a mine!`); return false; }
     for (const g of w.wings) {
@@ -220,7 +221,7 @@ export const rules: Brain = (w) => {
   if (p.id === "picket" && fl) for (const s of w.ships) {
     if (s.dead || s.side !== "rim" || !p.goal.includes(s.id)) continue;
     // Scouts: they shoot what comes close and fall back before a gun line.
-    const d = Math.hypot(fl.x - s.x, fl.z - s.z);
+    const d = dm.hypot(fl.x - s.x, fl.z - s.z);
     s.focus = fl.id;
     s.order = d < 420 * K ? { k: "move", x: s.x + 400 * K, z: s.z } : { k: "engage", target: fl.id, broadside: false };
   }
@@ -233,7 +234,7 @@ export const rules: Brain = (w) => {
       q.order = { k: "move", x: p.redoubt.x, z: p.redoubt.z };
       say(w, "navy", "Tactical", `${q.name} is running for the redoubt. Hit her before she gets there.`);
     }
-    if (p.running && Math.hypot(q.x - p.redoubt.x, q.z - p.redoubt.z) < 220 * K) q.shield = Math.min(q.shieldMax, q.shield + q.shieldMax * 0.02 * 0.1);
+    if (p.running && dm.hypot(q.x - p.redoubt.x, q.z - p.redoubt.z) < 220 * K) q.shield = Math.min(q.shieldMax, q.shield + q.shieldMax * 0.02 * 0.1);
   }
   if (w.outcome) return;
   const done = (outcome: "win" | "draw", why: string) => { w.outcome = outcome; w.why = why; };
@@ -293,7 +294,7 @@ const bombersFree = (w: World) => wingsOf(w, w.flagship).filter((g) => g.role ==
 /** What to go for: the phase's own targets, nearest first. */
 function objective(w: World): Ship | undefined {
   const p = phases.get(w)!, fl = flagship(w)!;
-  const d = (s: Ship) => Math.hypot(s.x - fl.x, s.z - fl.z);
+  const d = (s: Ship) => dm.hypot(s.x - fl.x, s.z - fl.z);
   return p.goal.map((id) => ship(w, id)).filter((s): s is Ship => !!s && s.side === "rim").sort((a, b) => d(a) - d(b))[0];
 }
 
@@ -304,7 +305,7 @@ export function commander(w: World, play: PlayId = "torpedo-run") {
   if (!fl || !pick) return;
   if (w.t > 6 && Math.round(w.t * 10) % 50 === 0 && bombersFree(w)) { strikeIn(w, wingsOf(w, fl.id), fl, pick); runPlay(w, play, wingsOf(w, fl.id), pick.id); }
   // Their bombers close on the ship: the Darts peel off after them.
-  const threat = w.wings.some((g) => g.side === "rim" && g.role === "bomber" && g.state === "out" && alive(g).length && Math.hypot(g.x - fl.x, g.z - fl.z) < 900 * w.scale.craft);
+  const threat = w.wings.some((g) => g.side === "rim" && g.role === "bomber" && g.state === "out" && alive(g).length && dm.hypot(g.x - fl.x, g.z - fl.z) < 900 * w.scale.craft);
   if (threat && Math.round(w.t * 10) % 30 === 1) runPlay(w, "hunt", wingsOf(w, fl.id).filter((g) => g.role === "interceptor"));
   const anchor = w.ships.find((s) => s.side === "navy" && s.kind === "frigate" && !s.dead);
   if (anchor && anchor.order.k === "hold") anchor.order = { k: "lane" };

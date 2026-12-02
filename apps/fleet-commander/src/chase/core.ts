@@ -4,6 +4,7 @@
 // Theater's veil, src/sim/theater.ts) strips the Sovereign's shields, a strike comes out of the glare, and the
 // Lumidian gets its shot. What happens to you after is the chase's record (finishPhase, src/chase/campaign.ts).
 // Plain data and a brain, no DOM.
+import * as dm from "@rustybuns/util/dmath";
 import type { Role, ShipKind } from "../names.ts";
 import { veilDepth } from "../sim/theater.ts";
 import { CHASE_MAP, DT, addShip, addWing, alive, flagship, fx, hitShip, nextCall, say, ship, type Ship, type Veil, type World } from "../sim/world.ts";
@@ -24,7 +25,7 @@ const PASS = { r: 400 * K, from: Math.PI * 0.9, to: Math.PI * 0.1, steps: 6 };
 export const TIMES = { arrive: 25, ask: 15, pass: 60, after: 8 };
 /** The star-side zone a cover keeps: how far from the star, how wide, and the seconds of the pass it has to be held. */
 export const COVER = { r: 300 * K, at: 260 * K, held: 20 };
-const ARC = (a: number, r = PASS.r) => ({ x: STAR.x + Math.cos(a) * r, z: STAR.z + Math.sin(a) * r });
+const ARC = (a: number, r = PASS.r) => ({ x: STAR.x + dm.cos(a) * r, z: STAR.z + dm.sin(a) * r });
 export const COVER_AT = ARC(Math.PI * 0.5, COVER.at);
 
 export interface CoreState {
@@ -97,8 +98,8 @@ export function coreRules(w: World, k: CoreState) {
     const into = w.t - k.passAt;
     if (k.pass === "obey" && fl) {
       // On the Sovereign's outer beam, through the same shear.
-      const a = Math.atan2(sov.z - STAR.z, sov.x - STAR.x);
-      fl.order = { k: "move", x: sov.x + Math.cos(a) * 230 * K, z: sov.z + Math.sin(a) * 230 * K };
+      const a = dm.atan2(sov.z - STAR.z, sov.x - STAR.x);
+      fl.order = { k: "move", x: sov.x + dm.cos(a) * 230 * K, z: sov.z + dm.sin(a) * 230 * K };
     }
     if (k.pass === "cover" && covered(w, k)) k.held += DT;
     // The Liberation's shot: the reactor, through plating the star has already cooked.
@@ -117,7 +118,7 @@ export function coreRules(w: World, k: CoreState) {
 
 /** A ship of yours, or a wing out with craft alive, inside the star-side zone. */
 function covered(w: World, k: CoreState) {
-  const near = (o: { x: number; z: number }) => Math.hypot(o.x - COVER_AT.x, o.z - COVER_AT.z) < COVER.r;
+  const near = (o: { x: number; z: number }) => dm.hypot(o.x - COVER_AT.x, o.z - COVER_AT.z) < COVER.r;
   return w.ships.some((s) => s.side === "navy" && !s.dead && s.id !== k.sovereign && near(s))
     || w.wings.some((g) => g.side === "navy" && g.state === "out" && alive(g).length > 0 && near(g));
 }

@@ -13,9 +13,32 @@
 // next system played out: their rally there, how often she is caught there, and the flagship's hull going in; then
 // the rest of the chase the same way, and how often it is won.
 //
-//   bun apps/fleet-commander/scripts/balance.ts [--seeds 20] [--from 1] [--system 0..4] [--mission] [--json]
+// --battles: the hunt outside the chase. The plain commander (autoCommander) by the book, all at once and never
+// launching, in the quick battle (assault, strength 2) against each temper and in the Armada: wins out of the seeds.
+// By the book should win most of each; never should win none.
+//
+//   bun apps/fleet-commander/scripts/balance.ts [--seeds 20] [--from 1] [--system 0..4] [--mission] [--battles] [--json]
 import { CHAIN, CORE, MISSIONS, finishPhase, jump, mark, newChase, offered, skipMission, takeMission, type Chase, type MissionId } from "../src/chase/campaign.ts";
 import { PHASE, advance, commander, fight, sharp, waveAt } from "../src/chase/phases.ts";
+import { autoCommander, brains, type Launch } from "../src/sim/ai.ts";
+import { TEMPERS, armada, battle } from "../src/sim/scenarios.ts";
+import { step, type World } from "../src/sim/world.ts";
+
+/** One battle fought out by the plain commander launching `launch`, ten minutes at most: did it win? */
+export function fightOut(w: World, launch: Launch) {
+  for (let i = 0; i < 6000 && !w.outcome; i++) { autoCommander(w, "torpedo-run", launch); step(w, brains); }
+  return w.outcome === "win";
+}
+
+function battleTable(seeds: number, from: number) {
+  const fields = [...TEMPERS.map((t) => ({ name: `quick battle, ${t}`, make: (s: number) => battle({ seed: s, kind: "assault", strength: 2, temper: t }) })), { name: "Armada", make: armada }];
+  const wins = (f: (typeof fields)[number], l: Launch) => Array.from({ length: seeds }, (_, i) => fightOut(f.make(from + i), l)).filter(Boolean).length;
+  const rows = fields.map((f) => ({ field: f.name, timed: wins(f, "timed"), now: wins(f, "now"), never: wins(f, "never") }));
+  if (process.argv.includes("--json")) { console.log(JSON.stringify({ seeds, from, rows })); return; }
+  console.log(`| Field | by the book | all at once | never launch |\n|---|---|---|---|`);
+  for (const r of rows) console.log(`| ${r.field} | ${r.timed}/${seeds} | ${r.now}/${seeds} | ${r.never}/${seeds} |`);
+  console.log(`\n${seeds} seeds from ${from}.`);
+}
 
 export type Plan = "good" | "bad" | "bad+sharp";
 export const PLANS: Plan[] = ["good", "bad", "bad+sharp"];
@@ -84,6 +107,7 @@ function main() {
   const arg = (name: string, d: number) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? Number(process.argv[i + 1]) : d; };
   const seeds = arg("seeds", 20), from = arg("from", 1), only = arg("system", -1);
   if (process.argv.includes("--mission")) return missionTable(seeds, from);
+  if (process.argv.includes("--battles")) return battleTable(seeds, from);
   const systems = CHAIN.map((_, i) => i).filter((i) => only < 0 || i === only);
   const rows = systems.map((system) => {
     const wins = Object.fromEntries(PLANS.map((p) => [p, 0])) as Record<Plan, number>;

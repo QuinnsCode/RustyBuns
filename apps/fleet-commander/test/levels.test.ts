@@ -1,6 +1,7 @@
 // Every level as a player meets it: the intended play (the level's own `plan`) wins it, and a fleet left with no
 // orders loses it. Seeded, so each run is the same battle. The levels that teach a mechanic also lose to the obvious
 // wrong play.
+import * as dm from "@rustybuns/util/dmath";
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { LEVELS, levelBrains, levelById, startLevel } from "../src/sim/levels.ts";
 import { runPlay, wingsOf, type PlayId } from "../src/sim/plays.ts";
@@ -21,7 +22,7 @@ test("each level: the intended play wins it, doing nothing loses it", () => {
 /** The destroyer sent to the gate, by way of a half circle `R` from the planet's middle (0: straight there). */
 const toGate = (R: number): Brain => (w) => {
   const fl = flagship(w)!, gate = w.goal!.escort!;
-  const via = R ? [150, 120, 90, 60, 30].map((a) => ({ x: Math.cos((a * Math.PI) / 180) * R, z: Math.sin((a * Math.PI) / 180) * R })) : [];
+  const via = R ? [150, 120, 90, 60, 30].map((a) => ({ x: dm.cos((a * Math.PI) / 180) * R, z: dm.sin((a * Math.PI) / 180) * R })) : [];
   if (fl.order.k !== "move") fl.order = { k: "move", x: gate.x, z: gate.z, via };
 };
 

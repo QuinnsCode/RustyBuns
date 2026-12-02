@@ -2,7 +2,8 @@
 // doctrine (press, steady, shield) by calling plays from the same playbook you use. The Liberation admiral sets its captains'
 // doctrines from its temper and what you are doing: rake its world and a zealot throws hulls in the way, a
 // pragmatist turns every gun on your flagship. Foresight shows you its next call before it makes it.
-import { CRAFT, HOLD, alive, coverage, flagship, gunRange, launchWings, nearestShip, onDeck, say, sees, setLayer, ship, type Doctrine, type Layer, type Push, type Ship, type Wing, type World } from "./world.ts";
+import * as dm from "@rustybuns/util/dmath";
+import { CRAFT, HOLD, alive, phase, coverage, flagship, gunRange, launchWings, nearestShip, onDeck, say, sees, setLayer, ship, type Doctrine, type Layer, type Push, type Ship, type Wing, type World } from "./world.ts";
 import { courier, holding, runPlay, wingsOf, zones, type PlayId } from "./plays.ts";
 import { captainDefense } from "./shape.ts";
 
@@ -11,7 +12,8 @@ const THINK = 3;
 const LEASH = 3200;
 const plays = new WeakMap<World, Map<number, PlayId>>();
 const lastPlays = (w: World) => plays.get(w) ?? plays.set(w, new Map()).get(w)!;
-
+/** Battles where the plain commander's counter has gone: their wave reached our line, and from then on it strikes. */
+const countered = new WeakSet<World>();
 
 /** Each Lumidian temper flies its strikes in its own layer, a zealot high and loud, a cagey captain low under your
  *  belly; its bands hold the layers it watches, one a band in turn. */
@@ -21,9 +23,11 @@ export const TEMPER_LAYERS: Record<World["rimTemper"], { strike: Layer; bands: L
   cagey: { strike: -1, bands: [0, -1] },
 };
 
-/** How hard each temper goes at you (`PUSH` in world.ts): a zealot all in, a pragmatist steady. A cagey captain picks
- *  the step a wing at a time, as each play has it (its bombers all in, its escorts on a probe), and never breaks off:
- *  on a probe its wave falls back over the carrier as a screen the plain strike can't get through (#6892, #6909). */
+/** How hard each temper goes at you (`PUSH` in world.ts): a zealot all in, a pragmatist steady. A wave that breaks off
+ *  pays for it: under fire with its back turned on the way home (`EXPOSE.back`), then on deck for the turnaround
+ *  (`REGROUP`) while your strike flies in. A cagey captain still keeps each play's own step and never breaks off: on a
+ *  probe (launching at 1600) the quick battle holds, but in the Chase the probing hunters
+ *  give up on your strikes, so a slow start catches her as often as sharp micro does (#6892). */
 export const TEMPER_PUSH: Record<World["rimTemper"], Push | undefined> = { zealot: "allin", pragmatist: "steady", cagey: undefined };
 /** Your captains in the Armada, by the doctrine you give them. */
 const DOCTRINE_PUSH: Record<Doctrine, Push> = { press: "allin", steady: "steady", shield: "probe" };
@@ -43,16 +47,17 @@ function launchNow(w: World, s: Ship, focus: Ship): "all" | "fighters" | "none" 
   // sends theirs. Then each goes at its doctrine's range.
   const lead = s.side === "navy" && s.boss ? wingsOf(w, s.boss) : [];
   const led = !lead.length || !lead.every(onDeck);
-  if (led && Math.hypot(focus.x - s.x, focus.z - s.z) < reach * k) return "all";
-  const scramble = w.wings.some((g) => g.side !== s.side && g.state === "out" && alive(g).length > 0 && Math.hypot(g.x - s.x, g.z - s.z) < SCRAMBLE * k);
+  if (led && dm.hypot(focus.x - s.x, focus.z - s.z) < reach * k) return "all";
+  const scramble = w.wings.some((g) => g.side !== s.side && g.state === "out" && alive(g).length > 0 && dm.hypot(g.x - s.x, g.z - s.z) < SCRAMBLE * k);
   return !scramble ? "none" : led ? "all" : "fighters";
 }
 
 /** How far, in the gun range of the ship hunting it, a spooling quarry keeps off. */
 const KEEP = 1.25;
 
-/** Seconds a captain lets a wing that broke off get home before it sends it again. */
-const REGROUP = 20;
+/** Seconds after a wing breaks off before its captain sends it again: home, and then the turnaround on deck. A wave
+ *  that fell back sits on its deck while it does, so a probe leaves the carrier bare for a while (#6892). */
+const REGROUP = 45;
 
 function temperLayers(w: World, ws: Wing[]) {
   const t = TEMPER_LAYERS[w.rimTemper];
@@ -85,10 +90,10 @@ export function captain(w: World, s: Ship) {
   const boss = s.boss ? ship(w, s.boss) : undefined;
   // A captain goes for the enemy flagship unless something else is a lot closer. In the theater it only goes for
   // what its side can see, and an ambusher only for what comes within LEASH of the post it hides at.
-  const seen = (o?: Ship) => !!o && sees(w, s.side, o.id) && (!s.post || Math.hypot(o.x - s.post.x, o.z - s.post.z) < LEASH);
+  const seen = (o?: Ship) => !!o && sees(w, s.side, o.id) && (!s.post || dm.hypot(o.x - s.post.x, o.z - s.post.z) < LEASH);
   const near = nearestShip(w, foeSide, s.x, s.z, (o) => o.kind !== "station" && seen(o)) || nearestShip(w, foeSide, s.x, s.z, seen);
   const head = foeSide === "navy" ? flagship(w) : undefined;
-  const d = (o?: Ship) => (o ? Math.hypot(o.x - s.x, o.z - s.z) : Infinity);
+  const d = (o?: Ship) => (o ? dm.hypot(o.x - s.x, o.z - s.z) : Infinity);
   const kept = s.focus ? ship(w, s.focus) : undefined;
   const focus = (seen(kept) && kept) || (head && seen(head) && d(near) > d(head) * 0.6 ? head : near);
   if (!focus) {
@@ -104,11 +109,11 @@ export function captain(w: World, s: Ship) {
   // its wings: guns don't take a quarry, strikes do.
   const quarry = w.hunt && s.side === "rim" && !!s.core?.spool && s.core.drive > 0;
   if (quarry) {
-    const keep = gunRange(w, focus.kind) * KEEP, d = Math.max(1, Math.hypot(s.x - focus.x, s.z - focus.z));
+    const keep = gunRange(w, focus.kind) * KEEP, d = Math.max(1, dm.hypot(s.x - focus.x, s.z - focus.z));
     s.order = d < keep ? { k: "move", x: focus.x + ((s.x - focus.x) / d) * keep * 1.2, z: focus.z + ((s.z - focus.z) / d) * keep * 1.2 } : { k: "hold" };
   }
   else if (w.hunt && s.side === "navy" && !!focus.core?.spool && focus.core.drive > 0) {
-    const stand = gunRange(w, s.kind) * KEEP * 1.1, d = Math.max(1, Math.hypot(s.x - focus.x, s.z - focus.z));
+    const stand = gunRange(w, s.kind) * KEEP * 1.1, d = Math.max(1, dm.hypot(s.x - focus.x, s.z - focus.z));
     s.order = { k: "move", x: focus.x + ((s.x - focus.x) / d) * stand, z: focus.z + ((s.z - focus.z) / d) * stand };
   }
   else if (s.kind !== "station") {
@@ -129,7 +134,7 @@ export function captain(w: World, s: Ship) {
   if (Math.floor((w.t + s.id * 0.7) / THINK) === Math.floor((w.t + s.id * 0.7 - 0.1) / THINK)) return;
   // A cornered carrier's rammers have their own mind.
   // A wing that has just broken off is let get home first.
-  let ws = wingsOf(w, s.id).filter((g) => !g.dive && (alive(g).length || !g.craft.length) && !(g.state === "returning" && w.t - g.brokeAt < REGROUP));
+  let ws = wingsOf(w, s.id).filter((g) => !g.dive && (alive(g).length || !g.craft.length) && !(g.state !== "out" && w.t - g.brokeAt < REGROUP));
   // In the hunt the deck holds until the captain's temper says launch: until then it plays with what is out.
   const go = w.hunt ? launchNow(w, s, focus) : "all";
   if (go !== "all") ws = ws.filter((g) => !onDeck(g) || (go === "fighters" && g.role !== "bomber"));
@@ -216,10 +221,12 @@ export const brains = [courier, rimAdmiral, rimCaptains, navyCaptains];
  *  a rake once the bastion is down and the flagship can afford it. The tests, the menu's backdrop and an empty co-op
  *  seat run it; a player should beat it. */
 /** When a plain commander launches in the hunt (#6824). `timed`, by the book: the fighters go up to hold the line once
- *  their wave closes, and the strike only once the flagship has closed to `STRIKE` of its target, so the counter has
- *  little open space to cross. `now` launches everything at once; `never` holds the deck all battle. */
+ *  their wave closes, and the strike goes once the flagship has closed to `STRIKE` of its target or their wave has
+ *  reached our line (the counter: their deck is out at us, so their carrier is bare), and from then on whenever the
+ *  bombers are free. `now` launches everything at once; `never` holds the deck all battle. `STRIKE` sat on a plateau
+ *  in the tuning (1900 to 2100 read alike on 80 seeds, #6909); at 2400 and up it is `now`, the quick battle's opening range. */
 export type Launch = "timed" | "now" | "never";
-export const STRIKE = 1300;
+export const STRIKE = 2000;
 
 export function autoCommander(w: World, play: PlayId = "torpedo-run", launch: Launch = "timed") {
   const fl = flagship(w);
@@ -230,9 +237,11 @@ export function autoCommander(w: World, play: PlayId = "torpedo-run", launch: La
   const all = wingsOf(w, fl.id), k = w.scale.spread;
   // In the Armada your captains go for what you go for, as you would set them.
   if (pick) for (const s of w.ships) if (s.boss === fl.id && !s.dead) s.focus = pick.id;
-  const strike = !w.hunt || launch === "now" || (launch === "timed" && !!pick && Math.hypot(pick.x - fl.x, pick.z - fl.z) < STRIKE * k);
+  const gap = pick ? dm.hypot(pick.x - fl.x, pick.z - fl.z) : Infinity;
+  if (w.hunt && launch === "timed" && phase(w) === "hold") countered.add(w);
+  const strike = !w.hunt || launch === "now" || (launch === "timed" && !!pick && (gap < STRIKE * k || countered.has(w)));
   // Their wave on its way in: the fighters up into zones round the flagship to meet it.
-  const wave = w.wings.some((g) => g.side === "rim" && g.state === "out" && alive(g).length > 0 && Math.hypot(g.x - fl.x, g.z - fl.z) < HOLD * 2 * k);
+  const wave = w.wings.some((g) => g.side === "rim" && g.state === "out" && alive(g).length > 0 && dm.hypot(g.x - fl.x, g.z - fl.z) < HOLD * 2 * k);
   if (w.hunt && launch === "timed" && !strike && wave) { const up = all.filter((g) => onDeck(g) && g.role !== "bomber"); if (up.length) runPlay(w, "zone", up); }
   // All at once is the whole fleet: in the Armada your captains' decks go up with yours.
   if (w.hunt && launch === "now") launchWings(w, [...all, ...w.ships.filter((s) => s.boss === fl.id && !s.dead).flatMap((s) => wingsOf(w, s.id))]);
@@ -267,11 +276,11 @@ export function sharpMicro(w: World, pick?: Ship) {
   const t = pick ?? rim.find((s) => s.kind === "carrier") ?? rim.find((s) => s.kind === "station") ?? rim[0];
   if (!t) return;
   const ws = wingsOf(w, fl.id), tick = Math.round(w.t * 10);
-  const near = (g: { x: number; z: number }, r: number) => Math.hypot(g.x - fl.x, g.z - fl.z) < r * w.scale.craft;
+  const near = (g: { x: number; z: number }, r: number) => dm.hypot(g.x - fl.x, g.z - fl.z) < r * w.scale.craft;
   const foes = w.wings.filter((g) => g.side === "rim" && g.state === "out" && alive(g).length);
   const flood = rim.some((s) => s.core?.diesAt) || foes.some((g) => g.dive) || foes.filter((g) => g.role === "bomber" && near(g, 800)).length >= 3;
   // In the hunt a deck holds until launched: a wave closing on the flagship, or a flood, sends the fighters up.
-  const wave = w.hunt && foes.some((g) => Math.hypot(g.x - fl.x, g.z - fl.z) < HOLD * 2 * w.scale.spread);
+  const wave = w.hunt && foes.some((g) => dm.hypot(g.x - fl.x, g.z - fl.z) < HOLD * 2 * w.scale.spread);
   if (wave && !flood) { const up = ws.filter((g) => onDeck(g) && g.role !== "bomber"); if (up.length) runPlay(w, "zone", up); }
   if (flood) {
     const fighters = ws.filter((g) => g.role !== "bomber" && (g.state === "out" || onDeck(g)));
@@ -284,7 +293,7 @@ export function sharpMicro(w: World, pick?: Ship) {
     const free = bombers.every((g) => !g.later && (g.state !== "out" || g.order.k !== "attack"));
     const astern = !!t.core && t.core.drive > 0;
     // Out of the flagship's reach a strike dies in her screen: the bombers wait until its guns cover their way in.
-    if (w.t > 6 && free && tick % 50 === 0 && Math.hypot(t.x - fl.x, t.z - fl.z) < REACH * w.scale.spread) {
+    if (w.t > 6 && free && tick % 50 === 0 && dm.hypot(t.x - fl.x, t.z - fl.z) < REACH * w.scale.spread) {
       const up = ws.filter((g) => g.state !== "returning");
       strikeIn(w, up, fl, t, -1);
       runPlay(w, astern ? "hammer-anvil" : "torpedo-run", up, t.id);
