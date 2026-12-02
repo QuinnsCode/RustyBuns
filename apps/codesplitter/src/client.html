@@ -4101,7 +4101,7 @@ const views = {
       <div class="prof-grid"><div>
         ${agent ? "" : sec("top8", top8Box(user.top8 ?? [], mine))}
         ${sec("repos", `<div class="box"><div class="bar">${icon("book-marked")}<b>${agent ? "Works in" : "Repos"}</b>
-          ${mine ? `<form id="newrepo" class="barform"><div class="seg" role="group" aria-label="Add a repo"><button type="button" class="on" aria-pressed="true" data-mode="new" title="Start an empty repo">${icon("plus")}Create new</button><button type="button" aria-pressed="false" data-mode="gh" title="Bring in a repo that already exists on GitHub">${OCTOCAT}Dig from GitHub</button></div><input name="name" placeholder="new-repo" required><select name="visibility" aria-label="Visibility"><option value="public">Public</option><option value="private">Private</option></select><button class="btn" title="an empty repo">${icon("plus")}Create</button></form>` : ""}</div>
+          ${mine ? `<form id="newrepo" class="barform"><div class="seg" role="group" aria-label="Add a repo"><button type="button" class="on" aria-pressed="true" data-mode="new" title="Start an empty repo">${icon("plus")}Create new</button><button type="button" aria-pressed="false" data-mode="gh" title="Bring in a repo that already exists on GitHub">${OCTOCAT}Dig from GitHub</button><button type="button" data-starter title="A new app of yours from the starter game, ready to play">${icon("gamepad-2")}From the starter</button></div><input name="name" placeholder="new-repo" required><select name="visibility" aria-label="Visibility"><option value="public">Public</option><option value="private">Private</option></select><button class="btn" title="an empty repo">${icon("plus")}Create</button></form>` : ""}</div>
           <div class="body folders">${shown.map((r) => `<a href="#/r/${r.owner}/${r.name}" title="${r.level ? `forked from ${esc(r.level)}` : esc(r.name)}">${icon(r.visibility === "private" ? "folder-lock" : "folder")}<span class="fname">${agent ? `${esc(r.owner)}/` : ""}${esc(r.name)}</span><span class="when">${ago(r.created_at)}</span></a>`).join("") || '<span class="muted">empty: dig it up?</span>'}</div></div>`)}
         ${sec("pulse", pulse ? `<div class="pulse-free" id="pulse-box"></div>` : "")}
         ${invites.length ? `<div class="box" id="invites"><div class="bar">${icon("mail")}<b>Invited to</b><span class="muted">crews waiting on you: open one to look, then join</span></div><div class="body list">${invites.map(inviteRow).join("")}</div></div>` : ""}
@@ -4156,6 +4156,7 @@ const views = {
       f.name.placeholder = gh ? "paste a GitHub link or owner/name" : "new-repo";
       f.visibility.hidden = gh; f.querySelector(".btn").lastChild.textContent = gh ? "Dig" : "Create"; f.name.focus();
     }));
+    $("#newrepo [data-starter]")?.addEventListener("click", () => { const f = $("#newrepo"); starterDialog(f.dataset.mode === "gh" ? "" : f.name.value.trim(), "", f.visibility.value); });
     $("#newrepo")?.addEventListener("submit", async (e) => {
       e.preventDefault(); const f = e.target;
       if (f.dataset.mode === "gh") { const g = openDig(); g.repo.value = f.name.value; g.repo.dispatchEvent(new Event("input", { bubbles: true })); return; }
@@ -7703,6 +7704,7 @@ async function commands() {
   }
   add("Anywhere", "search", "Search code", "GET /api/search?q=", (q) => (location.hash = "#/search/" + encodeURIComponent(q)), "what to look for");
   if (u) add("Anywhere", "book-plus", "New repo", "POST /api/repos", async (name) => { await api("/repos", { name }); location.hash = `#/r/${u}/${name}`; }, "repo name");
+  if (u) add("Anywhere", "gamepad-2", "New app from the starter", "POST /api/github/starter", (name) => { starterDialog(name?.trim() ?? ""); }, "app name");
   add("Anywhere", "keyboard", "Keys…", "", () => keysDrawer(), undefined, true);
   if (u) add("Anywhere", "user", "Your profile", `GET /api/users/${u}`, () => (location.hash = `#/u/${u}`));
   for (const l of await api("/levels").catch(() => [])) if (l.status === "ready") add("Levels", "landmark", `Go to ${l.title}`, `GET /api/levels/${l.slug}/tree`, () => (location.hash = `#/l/${l.slug}`));
@@ -8993,18 +8995,31 @@ function starterLink() {
   const title = q.get("title") || "";
   if (!me()) { toast("Sign in (top right), then press New game on eqosys again."); return true; }
   history.replaceState(null, "", location.pathname + location.hash);
-  const d = kitDialog("New game", `<p style="margin:0">Make <b>${esc(title || id)}</b> (<code>${esc(id)}</code>), a repo of yours from the starter game: the engine, an eqosys sign-in, a Qollab party and its <code>state()</code> harness.</p>
-    <p class="formmsg" id="startermsg"></p>
-    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="starter-no">Not now</button><button class="btn primary" id="starter-yes">${icon("gamepad-2")}Make it</button></div>`);
+  starterDialog(id, title);
+  return true;
+}
+/** New app from the starter game, asked for here: its name and title, then POST /api/github/starter. The eqosys link, the
+ * repo bar's "From the starter" and ⌘K all open this one. */
+function starterDialog(id = "", title = "", visibility = "public") {
+  const d = kitDialog("New app from the starter", `<p style="margin:0">A repo of yours from the starter game: the engine, an eqosys sign-in, a Qollab party and its <code>state()</code> harness.</p>
+    <form id="starterform" style="display:grid;gap:8px">
+      <label>Name <input name="name" value="${esc(id)}" placeholder="rocket-golf" required minlength="3" maxlength="40" pattern="[a-z0-9]+(-[a-z0-9]+)*" title="small letters and numbers, single dashes between, 3 to 40 long"></label>
+      <label>Title <input name="title" value="${esc(title)}" placeholder="Rocket Golf"></label>
+      <label>Who sees it <select name="visibility"><option value="public">Public</option><option value="private"${visibility === "private" ? " selected" : ""}>Private</option></select></label>
+      <p class="formmsg" id="startermsg"></p>
+      <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" id="starter-no">Not now</button><button class="btn primary" id="starter-yes">${icon("gamepad-2")}Make it</button></div>
+    </form>`);
   d.el.querySelector("#starter-no").addEventListener("click", () => d.close());
-  const yes = d.el.querySelector("#starter-yes");
-  yes.addEventListener("click", async () => {
-    yes.disabled = true;
-    try { const r = await api("/github/starter", { name: id, ...(title && { title }) }); d.close(); location.hash = `#/r/${r.owner}/${r.name}`; }
+  const f = d.el.querySelector("#starterform"), yes = d.el.querySelector("#starter-yes");
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault(); yes.disabled = true;
+    const t = f.title.value.trim();
+    try { const r = await api("/github/starter", { name: f.name.value.trim(), visibility: f.visibility.value, ...(t && { title: t }) }); d.close(); location.hash = `#/r/${r.owner}/${r.name}`; }
     catch (err) { d.el.querySelector("#startermsg").textContent = err.message; yes.disabled = false; }
   });
   d.open();
-  return true;
+  (id ? f.title : f.name).focus();
+  return d;
 }
 /** Follows ?signin=eqosys; true when the page is on its way to eqosys, to come back to this same address. */
 function followSignin() {
