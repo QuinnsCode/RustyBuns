@@ -1,5 +1,6 @@
 // The front door's "First lesson" (#6551): it opens the gear room with lesson one already on, and cabling the guitar
-// ticks its steps, in headless Chrome over CDP.
+// ticks its steps, in headless Chrome over CDP. The start card says in words what is going on and holds the lesson in
+// a section that drops open, and the chalkboard over the rack carries the same steps.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
@@ -7,6 +8,7 @@ import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
 setDefaultTimeout(240_000); // the gear room is a 3D scene, drawn in software on CI's runners
 useBrowser();
 
+type Board = { title: string; lines: { text: string; mark?: string }[] };
 type Now = { lesson: { id: string; steps: { done: boolean }[] } | null; marker: number[] | null };
 
 test.skipIf(!hasChrome)("First lesson on the door starts lesson one in the gear room", async () => {
@@ -22,8 +24,16 @@ test.skipIf(!hasChrome)("First lesson on the door starts lesson one in the gear 
     const start = await page<Now>("qstudio.lesson()");
     expect(start.lesson).toMatchObject({ id: "guitar" });
     expect(start.lesson!.steps.map((s) => s.done)).toEqual([false, false, false, false]);
+    // the start card, in words: what is going on, and the lesson under its own title
+    expect(await page<string>(`document.querySelector("#menu-now").textContent`)).toContain("Step 1 of 4");
+    expect(await page<string[]>(`[...document.querySelectorAll("#menu section summary h2")].map((h) => h.textContent)`)).toEqual(["Lesson", "What you can build here", "Keys"]);
+    expect(await page<string>(`document.querySelector("#menu-lesson details[open] li.next b").textContent`)).toBe("Cable your guitar into a pedal");
+    const board = await page<Board>("qstudio.board()");
+    expect(board.title).toBe("Lesson: Plug a guitar into an amp");
+    expect(board.lines.map((l) => l.mark ?? null)).toEqual(["next", null, null, null]);
     // the first step as a player does it: the guitar into a pedal
     await page(`qstudio.lead("guitar", "out") && qstudio.plug("drive", "in")`);
     await until("the first step ticked", `qstudio.lesson().lesson.steps[0].done && !!document.querySelector("#lesson li.done")`);
+    await until("the board and the start card tick it too", `qstudio.board().lines[0].mark === "done" && !!document.querySelector("#menu-lesson li.done")`);
   } finally { await tab.close(); }
 });
