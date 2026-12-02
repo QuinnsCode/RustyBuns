@@ -51,8 +51,17 @@ test("pick two wings, all in, a pincer, their carrier: both wings run the pincer
   await click(button);
   expect((await battle()).aim).toBe("Pincer");
   await tab.eval(`fleetCommander.camera(${carrier.x}, ${carrier.z}, 2500)`);
-  await new Promise((r) => setTimeout(r, 300)); // a frame, so the camera is where it was put
-  await click(await tab.eval<{ x: number; y: number }>(`fleetCommander.screen(${carrier.x}, ${carrier.z})`));
+  // Frames, until the carrier holds still on screen: a slow runner can take more than one to put the camera there.
+  const spot = () => tab.eval<{ x: number; y: number }>(`fleetCommander.screen(${carrier.x}, ${carrier.z})`);
+  let at = await spot();
+  for (let i = 0; i < 40; i++) {
+    await new Promise((r) => setTimeout(r, 150));
+    const now = await spot();
+    if (now.x === at.x && now.y === at.y && i > 0) break;
+    at = now;
+  }
+  await click(at);
+  expect((await battle()).aim).toBe(null);
 
   // Over the radio, then both picked wings are on the carrier, one arm each side, all in; the rest are as they were.
   b = await tab.eval<Battle>("fleetCommander.run(1.2)");
