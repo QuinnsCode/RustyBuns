@@ -39,6 +39,8 @@ import { mountLessonCard } from "./lesson-card.ts";
 import { askedFor, PageLesson } from "./page-lesson.ts";
 import { mountStage } from "./stage-page.ts";
 import { myDesigns } from "./my-designs.ts";
+import { designBack } from "./design-back.ts";
+import { localMe } from "../ui/me.ts";
 import { PLAN_LESSON, PLAN_ROOM } from "./plan-lesson.ts";
 
 const $ = (id: string) => { const el = document.getElementById(id); if (!el) throw new Error(`#${id} missing`); return el; };
@@ -1057,4 +1059,10 @@ void eq.ready.then(() => sync.pull()).then(async (got) => {
   if (mine.ok) myEvents = mine.value;
   if (got.store.parties.length) partyDo({ ok: true, store: got.store });
   else { sync.push(parties); render(); }
-}).then(() => { const id = new URLSearchParams(location.search).get("design"); if (id) return openDesign(id); });
+}).then(() => {
+  const q = new URLSearchParams(location.search), id = q.get("design"), studio = q.get("room");
+  if (!id) return;
+  // from a studio's Design desk (#6742): that studio's design, put back there; else one of yours
+  if (studio) return designBack({ id, name: eq.login()?.name || localMe().name || "Someone", token, layout: () => room, take, say: (words) => { why = words; render(); } });
+  return openDesign(id);
+});
