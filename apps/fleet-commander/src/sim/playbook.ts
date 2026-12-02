@@ -7,7 +7,7 @@ import type { Role } from "../names.ts";
 import { brains } from "./ai.ts";
 import { landsAt, runRoute, send, wingsOf, zones } from "./plays.ts";
 import { Defense } from "./shape.ts";
-import { DT, LAYERS, addShip, addWing, alive, emptyWorld, flagship, layerOf, nextCall, say, setLayer, ship, step, type LayerName, type Ship, type Wing, type World } from "./world.ts";
+import { DT, LAYERS, addShip, addWing, alive, emptyWorld, flagship, layerOf, nextCall, say, setLayer, ship, step, type LayerName, type Push, type Ship, type Wing, type World } from "./world.ts";
 
 declare module "./world.ts" {
   interface World {
@@ -120,11 +120,11 @@ export const routesOn = (card: Card, t: Facing) => card.arms.map((a) => ({ role:
 // ---------------------------------------------------------------- calling it
 
 /** Call a card in your hand on a ship. Answers why not, or "". */
-export function callCard(w: World, id: string, target: number): string {
+export function callCard(w: World, id: string, target: number, push?: Push): string {
   const card = w.hand?.find((c) => c.id === id), t = ship(w, target);
   if (!card) return "That card isn't in your hand.";
   if (!t || t.side !== "rim") return `${card.name}: mark a Lumidian ship first.`;
-  send(w, { at: landsAt(w, CARD_LAG), k: "card", card: id, target });
+  send(w, { at: landsAt(w, CARD_LAG), k: "card", card: id, target, push });
   w.comms.push({ t: w.t, side: "navy", who: "You", say: `${card.name} on the ${t.name}.` });
   return "";
 }
@@ -153,14 +153,14 @@ export function assign(w: World, card: Card, t: Ship) {
 }
 
 /** The codeword arrives: the wings take their arms. */
-export function flyCard(w: World, id: string, target: number) {
+export function flyCard(w: World, id: string, target: number, push?: Push) {
   const card = w.hand?.find((c) => c.id === id), t = ship(w, target);
   if (!card) return;
   if (!t) return say(w, "navy", "Tactical", `${card.name}: the target is gone.`);
   const arms = assign(w, card, t).filter((a) => a.wings.length);
   if (!arms.length) return say(w, "navy", "Tactical", `${card.name}: no wings to fly it.`);
   const group = ++w.groupN;
-  for (const a of arms) { runRoute(w, a.wings, a.pts, { k: "attack", target, targetIs: "ship" }, group); for (const g of a.wings) setLayer(g, layerOf(a.layer)); }
+  for (const a of arms) { runRoute(w, a.wings, a.pts, { k: "attack", target, targetIs: "ship" }, group, push); for (const g of a.wings) setLayer(g, layerOf(a.layer)); }
   // Its defense: the fighters it leaves behind take the shape.
   const home = flagship(w);
   if (card.defense && home) {

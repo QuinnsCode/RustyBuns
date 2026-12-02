@@ -1,5 +1,5 @@
 // The page: the bridge. It runs the sim at a fixed tick, draws it (view/scene.ts), and turns clicks and keys into
-// orders: pick wings or ships, mark a Lumidian ship, call a play, set stance and formation, order the flagship to
+// orders: pick wings or ships, mark a Lumidian ship, call a play, set how hard and the formation, order the flagship to
 // broadside or rake. `window.fleetCommander` is the harness (scripts/probe.ts HANDLES): state() says what is on the
 // table, and its moves play the game without a mouse.
 import { ArrowDownToLine, ArrowUpToLine, ChevronsDown, ChevronsUp, Star, Check, Crosshair, Eye, Sparkles, Megaphone, PenLine, LogOut, Layers, Shield, Swords, Scale, Triangle, Rows3, Shuffle, Flame, Magnet, Anchor, Target, Split, Rocket, CircleDashed, Footprints, Flag, Telescope, RadioTower, Thermometer, NotebookPen, ArrowLeft, CircleHelp, Hourglass, House, ListOrdered, Map as MapIcon, MoveRight, Orbit, Navigation, Pause, PlaneLanding, PlaneTakeoff, Radio, Route, Ship as ShipGlyph, ShieldHalf, ShieldOff, Timer, Warehouse, HandGrab, Turtle, Zap, type IconNode } from "lucide";
@@ -9,8 +9,8 @@ import { mountPalette } from "@rustybuns/util/palette";
 import { esc } from "@rustybuns/util";
 import { accountChip, finishSignIn } from "./eqosys.ts";
 import { careerAt, CRAFT_NAME, POWER_NAME, RIVAL_CAPTAIN, SHIP_NAME, type CareerStep, type Role } from "./names.ts";
-import { BOARD, COMMS_LAG, DT, FOCUS, HULL, LAYER, alive, board, flagship, layerName, shiftLayer, ship, spooling, step, usePower, wing, boardable, zoneGlow, type Formation, type Power, type Ship, type Stance, type Wing, type WingOrder, type World } from "./sim/world.ts";
-import { PLAYS, landsAt, playById, send, wingsOf, type PlayId } from "./sim/plays.ts";
+import { BOARD, COMMS_LAG, DT, FOCUS, HULL, LAYER, PUSH, PUSHES, alive, board, flagship, layerName, shiftLayer, ship, spooling, step, usePower, wing, boardable, zoneGlow, type Doctrine, type Formation, type Power, type Push, type Ship, type Wing, type WingOrder, type World } from "./sim/world.ts";
+import { PLAYS, landsAt, playById, send, wingsOf, type PlayId, type PlayTarget } from "./sim/plays.ts";
 import { autoCommander, brains } from "./sim/ai.ts";
 import { armada, quick } from "./sim/scenarios.ts";
 import { LEVELS, startLevel } from "./sim/levels.ts";
@@ -84,6 +84,8 @@ const ui = {
   fogAt: 0,
   /** A play or card pressed and waiting for the ship it goes on (a drag or a tap onto one gives it). */
   aim: null as { k: "play"; id: PlayId; name: string } | { k: "card"; id: string; name: string } | null,
+  /** How hard the next order goes at it (#6866): every order you give carries it. */
+  push: "steady" as Push,
 };
 
 // ---------------------------------------------------------------- battles
@@ -275,7 +277,7 @@ function ghost(id: string) {
 function playCard(which: string) {
   const w = ui.w; if (!w) return;
   const c = w.hand?.find((c) => c.id === which || c.name === which);
-  const why = callCard(w, c?.id ?? which, ui.target);
+  const why = callCard(w, c?.id ?? which, ui.target, ui.push);
   ghost(""); ui.aim = null;
   flash(why || (w.t < w.voiceUntil ? `${c?.name}: now.` : `${c?.name}: on the codeword.`));
 }
@@ -294,14 +296,16 @@ function pickCard(id: string) {
 /** What a waiting play or card asks of you. */
 const aimLine = (w: World, name: string) => {
   const t = ship(w, ui.target);
-  return `${name}: drag onto a Lumidian ship, or tap one.${t && t.side === "rim" && visible(w, t.side, t.id) ? ` Again for the ${t.name}.` : ""} Esc: never mind.`;
+  return `${name}: drag onto ${ui.aim?.k === "card" ? "a Lumidian ship" : "a Lumidian ship, one of their wings or a place"}, or tap it.${t && t.side === "rim" && visible(w, t.side, t.id) ? ` Again for the ${t.name}.` : ""} Esc: never mind.`;
 };
 
-/** The waiting play or card goes on ship `id`. */
-function fireAim(id: number) {
-  const a = ui.aim; if (!a) return;
-  ui.target = id;
-  if (a.k === "card") playCard(a.id); else firePlay(a.id);
+/** The waiting play goes on `at` (their ship, their wing, or a place); a waiting card only on a ship. */
+function fireAim(at: PlayTarget) {
+  const a = ui.aim, w = ui.w; if (!a || !w) return;
+  const onShip = typeof at === "number" && !!ship(w, at);
+  if (onShip) ui.target = at;
+  if (a.k === "play") return firePlay(a.id, at);
+  if (onShip) playCard(a.id); else flash(`${a.name}: a card goes on a ship.`);
 }
 
 /** A route drawn onto a ship, remembered with the roles that flew it. A joined arm goes on the same sketch. */
@@ -336,16 +340,22 @@ function callPlay(id: PlayId) {
   flash(aimLine(w, p.name), 8000);
 }
 
-/** Call a play now, on the marked ship if it needs one. */
-function firePlay(id: PlayId) {
+/** Call a play now with the picked wings (#6866: pick wings, pick a play, pick a target), on `at` if it needs a
+ *  target (their ship or wing, or a place; the marked ship when left out), as hard as the how-hard control says. */
+function firePlay(id: PlayId, at: PlayTarget = ui.target) {
   const w = ui.w; if (!w) return;
   const p = playById(id);
   ui.aim = null;
-  if (p.needsTarget && !ship(w, ui.target)) return flash(`${p.name}: drag onto a Lumidian ship.`);
+  const t = typeof at === "number" ? ship(w, at) : undefined;
+  const tw = typeof at === "number" && !t ? wing(w, at) : undefined;
+  const foe = tw?.side === "rim" && tw.state === "out" && alive(tw).length ? tw : undefined;
+  const place = typeof at === "object" ? at : undefined;
   const ships = w.mode === "armada" ? selShips(w).filter((s) => s.auto) : [];
-  const t = ship(w, ui.target);
-  send(w, { at: landsAt(w), k: "play", id, wings: orderWings(w).map((g) => g.id), ships: ships.map((s) => s.id), target: p.needsTarget && t ? t.id : 0, fleet: ships.length > 0 });
-  bark(`${p.name}${p.needsTarget && t ? ` on the ${t.name}` : ""}.`);
+  if (p.needsTarget && !t && (ships.length || (!foe && !place))) return flash(`${p.name}: drag onto a Lumidian ship${ships.length ? "" : ", one of their wings or a place"}.`);
+  const target = !p.needsTarget ? 0 : t?.id ?? foe?.id ?? 0;
+  send(w, { at: landsAt(w), k: "play", id, wings: orderWings(w).map((g) => g.id), ships: ships.map((s) => s.id), target, place: p.needsTarget && !target ? place : undefined, fleet: ships.length > 0, push: ui.push });
+  const on = !p.needsTarget ? "" : t ? ` on the ${t.name}` : foe ? ` on ${foe.name}` : " to the mark";
+  bark(`${p.name}${on}, ${PUSH_WORD[ui.push].toLowerCase()}.`);
 }
 
 /** The wings an order goes to: the selected ones, or the flagship's when none is picked. */
@@ -360,10 +370,13 @@ function bark(line: string) {
 }
 
 /** What an order at a point means: attack the Liberation ship or wing there, guard ours, or patrol the spot. */
+/** One of their wings you can see under a point. */
+const foeWingAt = (w: World, x: number, z: number, slop: number) => w.wings.find((g) => g.side === "rim" && g.state === "out" && visible(w, g.side, g.id) && onWing(g, x, z, slop));
+
 function orderFor(w: World, x: number, z: number): WingOrder {
   const slop = slopAt(x, z);
   const s = shipAt(w, x, z, slop);
-  const foeWing = w.wings.find((g) => g.side === "rim" && g.state === "out" && visible(w, g.side, g.id) && onWing(g, x, z, slop));
+  const foeWing = foeWingAt(w, x, z, slop);
   if (s && s.side === "rim") return { k: "attack", target: s.id, targetIs: "ship" };
   if (foeWing) return { k: "attack", target: foeWing.id, targetIs: "wing" };
   if (s && s.side === "navy") return { k: "escort", target: s.id, targetIs: "ship" };
@@ -397,16 +410,20 @@ function drawnPlay(stroke: { x: number; z: number }[], join: boolean) {
   const group = join && ui.drawGroup ? ui.drawGroup : ++w.groupN;
   ui.drawGroup = group;
   if (aimed?.side === "rim") remember(aimed, pts, ws, group);
-  send(w, { at: landsAt(w), k: "route", wings: ws.map((g) => g.id), route: pts, end: o, group });
+  send(w, { at: landsAt(w), k: "route", wings: ws.map((g) => g.id), route: pts, end: o, group, push: ui.push });
   const what = o.k === "attack" ? (o.targetIs === "ship" ? `on the ${ship(w, o.target)?.name}` : `on ${wing(w, o.target)?.name}`) : o.k === "escort" ? `to the ${ship(w, o.target)?.name}` : "to that point";
   bark(`${ws.length > 1 ? `${ws.length} wings` : ws[0].name} by your route ${what}${join ? ", a second arm" : ""}.`);
 }
 
-function setStance(st: Stance) {
+/** How hard: what the next order carries, and the picked wings go at what they are doing that hard now. In the Armada it
+ *  is the picked destroyers' doctrine. */
+function setPush(p: Push) {
   const w = ui.w; if (!w) return;
-  const doctrine = st === "attack" ? "press" : st === "defend" ? "shield" : "steady";
-  for (const g of selWings(w)) g.stance = st;
-  for (const s of selShips(w)) if (s.auto) s.doctrine = doctrine;
+  ui.push = p;
+  const ws = selWings(w);
+  for (const g of ws) g.push = p;
+  for (const s of selShips(w)) if (s.auto) s.doctrine = PUSH_DOCTRINE[p];
+  flash(`${PUSH_WORD[p]}: ${PUSH_MORE[p]}${ws.length ? "" : " The next order carries it."}`);
 }
 function setFormation(f: Formation) { const w = ui.w; if (w) for (const g of selWings(w)) g.formation = f; }
 /** Climb (+1) or dive (-1) the picked wings a layer. */
@@ -449,7 +466,7 @@ function orderAt(x: number, z: number) {
   const slop = slopAt(x, z);
   const s = shipAt(w, x, z, slop);
   const ws = selWings(w);
-  if (ws.length) { send(w, { at: landsAt(w), k: "route", wings: ws.map((g) => g.id), route: [], end: orderFor(w, x, z), group: 0 }); if (w.t >= w.voiceUntil) flash(`Radio: ${COMMS_LAG} s.`); }
+  if (ws.length) { send(w, { at: landsAt(w), k: "route", wings: ws.map((g) => g.id), route: [], end: orderFor(w, x, z), group: 0, push: ui.push }); if (w.t >= w.voiceUntil) flash(`Radio: ${COMMS_LAG} s.`); }
   for (const sh of selShips(w)) {
     if (s && s.side === "rim") { sh.order = { k: "engage", target: s.id, broadside: false }; sh.focus = s.id; }
     else if (sh.kind === "frigate" && Math.hypot(x - w.lane.x, z - w.lane.z) < 350) sh.order = { k: "lane" };
@@ -463,7 +480,7 @@ function orderAt(x: number, z: number) {
 function battleLine(ws: Wing[], a: Pt, b: Pt) {
   const w = ui.w; if (!w || !ws.length) return;
   const spots = alongLine(a, b, ws.length);
-  ws.forEach((g, i) => { g.formation = "screen"; send(w, { at: landsAt(w), k: "route", wings: [g.id], route: [], end: { k: "patrol", ...spots[i] }, group: 0 }); });
+  ws.forEach((g, i) => { g.formation = "screen"; send(w, { at: landsAt(w), k: "route", wings: [g.id], route: [], end: { k: "patrol", ...spots[i] }, group: 0, push: ui.push }); });
   ui.sel = new Set(ws.map((g) => g.id));
   bark(`${ws.length > 1 ? `${ws.length} wings` : ws[0].name}: battle line here.`);
 }
@@ -474,9 +491,12 @@ function clickAt(x: number, z: number, add: boolean) {
   const slop = slopAt(x, z);
   const s = shipAt(w, x, z, slop);
   if (s?.side === "rim") { if (ui.aim) fireAim(s.id); else { ui.target = s.id; flash(`Marked: the ${s.name}.`); } return; }
+  // A play waiting for its target takes their wing, or a place: open space with none of yours there.
+  const foe = ui.aim?.k === "play" ? foeWingAt(w, x, z, slop) : undefined;
+  if (foe) return fireAim(foe.id);
   const g = w.wings.find((g) => g.side === "navy" && g.state === "out" && onWing(g, x, z, slop));
   const pick = g?.id ?? s?.id;
-  if (!pick) { if (!add && touchMode && ui.sel.size) orderAt(x, z); else if (!add) ui.sel.clear(); return; }
+  if (!pick) { if (ui.aim?.k === "play") fireAim({ x, z }); else if (!add && touchMode && ui.sel.size) orderAt(x, z); else if (!add) ui.sel.clear(); return; }
   if (!add) ui.sel.clear();
   if (ui.sel.has(pick) && add) ui.sel.delete(pick); else ui.sel.add(pick);
 }
@@ -573,7 +593,7 @@ function grabAt(w: World, x: number, z: number): number {
 type Preview =
   | { k: "none" } | { k: "cancel" } | { k: "box" } | { k: "move"; to: Pt }
   | { k: "attack" | "escort"; order: Extract<WingOrder, { k: "attack" | "escort" }>; to: Pt }
-  | { k: "aim"; target: number; to: Pt }
+  | { k: "aim"; target: PlayTarget; to: Pt }
   | { k: "route"; pts: Pt[] }
   | { k: "line"; wings: Wing[] };
 
@@ -584,6 +604,8 @@ function previewOf(w: World, g: Gesture): Preview {
   if (ui.aim && s?.side === "rim") return { k: "aim", target: s.id, to: s };
   if (g.k === "grab") {
     if (g.route) return { k: "route", pts: [...g.route, g.to] };
+    // A play waiting for its target: dragged wings run it on their wing there, or at the place.
+    if (ui.aim?.k === "play") { const f = foeWingAt(w, g.to.x, g.to.z, slopAt(g.to.x, g.to.z)); return { k: "aim", target: f ? f.id : { ...g.to }, to: f ?? g.to }; }
     const o = orderFor(w, g.to.x, g.to.z);
     if (o.k === "attack" || o.k === "escort") return { k: o.k, order: o, to: (o.targetIs === "ship" ? ship(w, o.target) : wing(w, o.target)) ?? g.to };
     return { k: "move", to: g.to };
@@ -594,7 +616,7 @@ function previewOf(w: World, g: Gesture): Preview {
 
 function previewWords(w: World, p: Preview): string {
   if (p.k === "cancel") return "Let go: no order";
-  if (p.k === "aim") return `${ui.aim?.name ?? "Play"} on the ${ship(w, p.target)?.name ?? "?"}`;
+  if (p.k === "aim") { const t = p.target, s = typeof t === "number" ? ship(w, t) : undefined; return `${ui.aim?.name ?? "Play"} ${typeof t !== "number" ? "here" : s ? `on the ${s.name}` : `on ${wing(w, t)?.name ?? "?"}`}`; }
   if (p.k === "attack") return p.order.targetIs === "ship" ? `Attack the ${ship(w, p.order.target)?.name ?? "?"}` : `Hunt ${wing(w, p.order.target)?.name ?? "?"}`;
   if (p.k === "escort") return `Guard the ${ship(w, p.order.target)?.name ?? "?"}`;
   if (p.k === "move") return "Move here";
@@ -745,9 +767,9 @@ document.addEventListener("keydown", (e) => {
     case "h": callPlay("recall"); break;
     case "-": case "_": callLine(-1); break;
     case "=": case "+": callLine(1); break;
-    case "a": setStance("attack"); break;
-    case "s": setStance("neutral"); break;
-    case "d": setStance("defend"); break;
+    case "a": setPush("probe"); break;
+    case "s": setPush("steady"); break;
+    case "d": setPush("allin"); break;
     case "z": setFormation("tight"); break;
     case "x": setFormation("screen"); break;
     case "c": setFormation("loose"); break;
@@ -789,10 +811,16 @@ function cycleSpeed() { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 4 : 1; 
 // ---------------------------------------------------------------- the HUD
 
 const ROLE_ICON: Record<Role, IconNode> = { interceptor: Rocket, bomber: Target, escort: Shield, scout: Telescope };
-/** Stances say how eager a wing is, not what it does: their icons and words mustn't read as orders (#6822). */
-const STANCE_ICON: Record<Stance, IconNode> = { attack: Zap, neutral: Scale, defend: Turtle };
+/** How hard a wing goes, not what it does: its icons and words mustn't read as orders (#6822, #6866). */
+const PUSH_ICON: Record<Push, IconNode> = { probe: Turtle, steady: Scale, allin: Zap };
 const FORM_ICON: Record<Formation, IconNode> = { tight: Triangle, screen: Rows3, loose: Shuffle };
-const STANCE_WORD: Record<Stance, string> = { attack: "Eager", neutral: "Steady", defend: "Wary" };
+const PUSH_WORD: Record<Push, string> = { probe: "Probe", steady: "Steady", allin: "All in" };
+const PUSH_MORE: Record<Push, string> = {
+  probe: `feel them out, and fall back after ${PUSH.probe.len} s in contact or a quarter of the craft lost.`,
+  steady: `press ${PUSH.steady.len} s, and break off at half the craft lost.`,
+  allin: "no breaking off: the wing presses until the job is done or it is gone.",
+};
+const PUSH_DOCTRINE = { probe: "shield", steady: "steady", allin: "press" } as const satisfies Record<Push, Doctrine>;
 const FORM_WORD: Record<Formation, string> = { tight: "Tight", screen: "Screen", loose: "Loose" };
 const LAYER_WORD = { high: "high", level: "level", low: "low" } as const;
 const LAYER_ICON = { high: ChevronsUp, low: ChevronsDown } as const;
@@ -807,7 +835,8 @@ function buildPlays() {
   const w = ui.w;
   const fleet = w?.mode === "armada";
   $("plays").innerHTML = PLAYS.filter((p) => ui.open.plays.has(p.id)).map((p) => control({ glyph: PLAY_ICON[p.id], name: p.name, more: p.steps, key: playKey(p.id), word: PLAY_WORD[p.id], attrs: `data-play="${p.id}"`, cls: "play", size: 24 })).join("");
-  const stance = (["attack", "neutral", "defend"] as Stance[]).map((s, i) => control({ glyph: STANCE_ICON[s], name: fleet ? `Doctrine: ${["press", "steady", "shield"][i]}` : `Stance: ${STANCE_WORD[s].toLowerCase()}`, more: `${["Pressing in, taking risks", "Even", "Holding back, keeping craft alive"][i]}. Not an order: the picked ${fleet ? "ships" : "wings"} keep the one they have. Drag them to give one.`, word: fleet ? ["Press", "Steady", "Shield"][i] : STANCE_WORD[s], key: "ASD"[i], attrs: `data-stance="${s}"`, cls: "ord" }));
+  // How hard (#6866): one control, three steps. Lit is what your next order carries; it also sets the picked wings now.
+  const push = PUSHES.map((p, i) => control({ glyph: PUSH_ICON[p], name: fleet ? `Doctrine: ${PUSH_DOCTRINE[p]}` : `How hard: ${PUSH_WORD[p].toLowerCase()}`, more: `${fleet ? `The picked destroyers' captains: ${["shield their charge", "trade at range", "close and broadside"][i]}.` : `${PUSH_WORD[p]}: ${PUSH_MORE[p]}`} Every order you give carries it; it isn't an order itself.`, word: fleet ? ["Shield", "Steady", "Press"][i] : PUSH_WORD[p], key: "ASD"[i], attrs: `data-push="${p}"`, cls: "ord" }));
   const form = (["tight", "screen", "loose"] as Formation[]).map((f, i) => control({ glyph: FORM_ICON[f], name: `${FORM_WORD[f]} formation`, word: FORM_WORD[f], key: "ZXC"[i], attrs: `data-form="${f}"`, cls: "ord" }));
   const shipOrders = [
     control({ glyph: Anchor, name: "Broadside", word: "Guns", more: "The flagship turns its guns on the marked ship.", key: "B", attrs: `data-ship="broadside"`, cls: "ord" }),
@@ -831,7 +860,7 @@ function buildPlays() {
     control({ glyph: ArrowDownToLine, name: "Deeper line", word: "Back", more: "Your zones drop back toward the flagship: safe, but the middle is theirs.", key: "-", attrs: `data-line="down"`, cls: "ord" }),
     control({ glyph: ArrowUpToLine, name: "Higher line", word: "Push", more: "Your zones push out toward them: catches them early, leaves space behind.", key: "=", attrs: `data-line="up"`, cls: "ord" }),
   );
-  $("orders").innerHTML = group(pen) + group(...stance) + group(...form) + layer + line + group(...shipOrders) + field;
+  $("orders").innerHTML = group(pen) + group(...push) + group(...form) + layer + line + group(...shipOrders) + field;
   dress($("foresight"), { glyph: Eye, name: POWER_NAME.foresight, word: "Foresight", more: `${FOCUS.foresight} focus: see the Liberation admiral's next move for ${FOCUS.foresightS} s, and hit their shields' weak arcs harder.`, key: "Space", size: 18 });
   dress($("trance"), { glyph: Sparkles, name: POWER_NAME.trance, word: "Trance", more: `${FOCUS.trance} focus: for ${FOCUS.tranceS} s your pilots hit a third harder and theirs fly worse.`, key: "M", size: 18 });
   dress($("voice"), { glyph: Megaphone, name: POWER_NAME.voice, word: "Voice", more: `${FOCUS.voice} focus: for ${FOCUS.voiceS} s your orders reach the wings at once, not ${COMMS_LAG} s later.`, key: "N", size: 18 });
@@ -843,7 +872,7 @@ document.addEventListener("click", (e) => {
   if (b.dataset.play) callPlay(b.dataset.play as PlayId);
   // A finger has no hover: the first tap shows the card's lines, the second calls it.
   if (b.dataset.card) pickCard(b.dataset.card);
-  if (b.dataset.stance) setStance(b.dataset.stance as Stance);
+  if (b.dataset.push) setPush(PUSHES.find((p) => p === b.dataset.push) ?? "steady");
   if (b.dataset.form) setFormation(b.dataset.form as Formation);
   if (b.dataset.layer) setLayers(b.dataset.layer === "up" ? 1 : -1);
   if (b.dataset.line) callLine(b.dataset.line === "up" ? 1 : -1);
@@ -897,7 +926,7 @@ function wingCard(w: World, g: Wing, key: string) {
   const pips = Array.from({ length: n }, (_, i) => `<i class="${i < (g.craft.length ? live : n) ? "on" : ""}"></i>`).join("");
   const sel = (ui.sel.has(g.id) ? " sel" : "") + (lifted === g.id ? " lift" : ""), lost = g.craft.length && !live;
   const [glyph, word] = lost ? [ShieldOff, "lost"] as const : wingDoing(w, g);
-  const lay = layerName(g.layer), more = [`${CRAFT_NAME.navy[g.role]} ${g.role}s`, STANCE_WORD[g.stance], FORM_WORD[g.formation], LAYER_WORD[lay], word].join(" · ");
+  const lay = layerName(g.layer), more = [`${CRAFT_NAME.navy[g.role]} ${g.role}s`, PUSH_WORD[g.push], FORM_WORD[g.formation], LAYER_WORD[lay], word].join(" · ");
   return `<button type="button" class="card wing ${g.role}${sel}${lost ? " dead" : ""}" data-pick="${g.id}" data-slot ${tip(g.name, more, key)}><kbd>${key}</kbd><span class="ri">${icon(ROLE_ICON[g.role], 15)}</span><b>${esc(g.name)}</b><span class="doing">${lay === "level" ? "" : `<span class="lay">${icon(LAYER_ICON[lay], 14)}</span>`}${icon(glyph, 14)}</span><span class="pips">${pips}</span></button>`;
 }
 
@@ -966,9 +995,10 @@ function drawHud(w: World) {
   const seeing = w.t < w.foresightUntil;
   $("intent").hidden = !seeing;
   if (seeing) $("intent").innerHTML = `${icon(Eye, 16)} <b>${esc(w.rimTemper)}</b> ${esc(w.rimIntent)}`;
-  for (const b of document.querySelectorAll<HTMLButtonElement>("#orders [data-stance], #orders [data-form]")) {
+  for (const b of document.querySelectorAll<HTMLButtonElement>("#orders [data-push], #orders [data-form]")) {
     const sw = selWings(w), ss = selShips(w).filter((s) => s.auto);
-    const on = b.dataset.stance ? sw.some((g) => g.stance === b.dataset.stance) || ss.some((s) => ({ attack: "press", neutral: "steady", defend: "shield" } as const)[b.dataset.stance as Stance] === s.doctrine) : sw.some((g) => g.formation === b.dataset.form);
+    const bp = PUSHES.find((p) => p === b.dataset.push);
+    const on = bp ? (ss.length ? ss.some((s) => PUSH_DOCTRINE[bp] === s.doctrine) : ui.push === bp) : sw.some((g) => g.formation === b.dataset.form);
     b.classList.toggle("on", on);
   }
   if (performance.now() > ui.banner.until) $("banner").classList.remove("on");
@@ -1000,7 +1030,7 @@ function overlay(w: World): Overlay {
   const o: Overlay = { selected: ui.sel, target: visible(w, "rim", ui.target) ? ui.target : 0, lines: [], rings: [], glows: [], sees: w.field?.sees.navy };
   // Every zone as a faint glow on the table, no edge to it: yours blue, the Liberation's orange where your sensors see them.
   for (const g of w.wings) if (g.state === "out" && g.order.k === "zone" && alive(g).length && visible(w, g.side, g.id)) o.glows.push({ ...zoneGlow(w, g, g.order), side: g.side });
-  const stanceC: Record<Stance, number> = { attack: 0xff6a4a, neutral: 0x9fd8ff, defend: 0x7dffb0 };
+  const pushC: Record<Push, number> = { allin: 0xff6a4a, steady: 0x9fd8ff, probe: 0x7dffb0 };
   const lineFor = (g: Wing, color: number) => {
     const live = alive(g); if (!live.length || g.state === "launching") return;
     let from: { x: number; z: number } = g;
@@ -1011,7 +1041,7 @@ function overlay(w: World): Overlay {
   };
   for (const id of ui.sel) {
     const g = wing(w, id);
-    if (g) { lineFor(g, stanceC[g.stance]); o.rings.push({ x: g.x, z: g.z, r: 70, color: 0x9fd8ff }); continue; }
+    if (g) { lineFor(g, pushC[g.push]); o.rings.push({ x: g.x, z: g.z, r: 70, color: 0x9fd8ff }); continue; }
     const s = ship(w, id);
     if (s) {
       o.rings.push({ x: s.x, z: s.z, r: HULL[s.kind].r * 1.3, color: 0x9fd8ff });
@@ -1020,14 +1050,14 @@ function overlay(w: World): Overlay {
       if (t) o.lines.push({ x1: s.x, z1: s.z, x2: t.x, z2: t.z, color: 0xffb070 });
       if (s.order.k === "flank" && !s.order.reached) o.lines.push({ x1: s.x, z1: s.z, x2: s.order.wx, z2: s.order.wz, color: 0x9fd8ff });
       if (s.order.k === "move") { let from: { x: number; z: number } = s; for (const p of [...(s.order.via ?? []), s.order]) { o.lines.push({ x1: from.x, z1: from.z, x2: p.x, z2: p.z, color: 0x9fd8ff }); from = p; } }
-      if (s.auto) for (const g of wingsOf(w, s.id)) lineFor(g, stanceC[g.stance]);
+      if (s.auto) for (const g of wingsOf(w, s.id)) lineFor(g, pushC[g.push]);
     }
   }
   // Foresight: the Liberation's wings show where they are going.
   if (w.t < w.foresightUntil) for (const g of w.wings) if (g.side === "rim" && visible(w, g.side, g.id)) lineFor(g, 0xff9a3d);
   // A card pressed or under the pointer: its lines round the ship you are dragging onto, or the marked one.
   const pv = gesture ? previewOf(w, gesture) : null;
-  const mark = ui.ghost ? ship(w, pv?.k === "aim" ? pv.target : ui.target) : undefined, ghosted = w.hand?.find((c) => c.id === ui.ghost);
+  const mark = ui.ghost ? ship(w, pv?.k === "aim" && typeof pv.target === "number" ? pv.target : ui.target) : undefined, ghosted = w.hand?.find((c) => c.id === ui.ghost);
   if (mark && ghosted) for (const a of routesOn(ghosted, mark)) {
     const pts = [...a.pts, mark], color = ARM_COLOR[a.role];
     for (let i = 1; i < pts.length; i++) o.lines.push({ x1: pts[i - 1].x, z1: pts[i - 1].z, x2: pts[i].x, z2: pts[i].z, color });
@@ -1151,7 +1181,7 @@ window.addEventListener("resize", fit);
 
 declare global { interface Window { fleetCommander: typeof harness } }
 const shipState = (w: World, s: Ship) => ({ id: s.id, side: s.side, kind: s.kind, name: s.name, x: Math.round(s.x), z: Math.round(s.z), hull: Math.round(s.hull), shield: Math.round(s.shield), order: shipDoing(w, s)[1], doctrine: s.auto ? s.doctrine : null, dead: s.dead, core: s.core ? { drive: Math.round(s.core.drive), engine: Math.round(s.core.engine), spool: s.core.spool, spooled: Math.round(s.core.spooled), jumped: s.core.jumped, cornered: !!s.core.diesAt, boardable: boardable(s) } : null });
-const wingState = (w: World, g: Wing) => ({ id: g.id, side: g.side, role: g.role, name: g.name, x: Math.round(g.x), z: Math.round(g.z), craft: alive(g).length, of: g.size, state: g.state, stance: g.stance, formation: g.formation, layer: layerName(g.layer), alt: Math.round(g.alt * 100) / 100, order: wingDoing(w, g)[1] });
+const wingState = (w: World, g: Wing) => ({ id: g.id, side: g.side, role: g.role, name: g.name, x: Math.round(g.x), z: Math.round(g.z), craft: alive(g).length, of: g.size, state: g.state, push: g.push, formation: g.formation, attacks: g.order.k === "attack" ? g.order.target : 0, approach: g.approach, layer: layerName(g.layer), alt: Math.round(g.alt * 100) / 100, order: wingDoing(w, g)[1] });
 /** The harness (scripts/probe.ts HANDLES): what is on the table, and moves that play without a mouse. */
 const harness = {
   state: () => {
@@ -1224,7 +1254,8 @@ const harness = {
   select: (...ids: number[]) => { ui.sel = new Set(ids); return [...ui.sel]; },
   mark: (id: number) => { ui.target = id; },
   play: (id: PlayId, target?: number) => { if (target) ui.target = target; firePlay(id); return ui.banner.text; },
-  stance: (s: Stance) => setStance(s),
+  /** How hard (A S D): probe, steady or allin. */
+  push: (p: Push) => setPush(p),
   formation: (f: Formation) => setFormation(f),
   /** Climb (1) or dive (-1) the picked wings a layer, as / and , do. */
   layer: (by: -1 | 1) => setLayers(by),

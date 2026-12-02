@@ -2,7 +2,7 @@
 // doctrine (press, steady, shield) by calling plays from the same playbook you use. The Liberation admiral sets its captains'
 // doctrines from its temper and what you are doing: rake its world and a zealot throws hulls in the way, a
 // pragmatist turns every gun on your flagship. Foresight shows you its next call before it makes it.
-import { CRAFT, alive, coverage, flagship, nearestShip, say, sees, setLayer, ship, type Doctrine, type Layer, type Ship, type Wing, type World } from "./world.ts";
+import { CRAFT, alive, coverage, flagship, nearestShip, say, sees, setLayer, ship, type Doctrine, type Layer, type Push, type Ship, type Wing, type World } from "./world.ts";
 import { courier, holding, runPlay, wingsOf, zones, type PlayId } from "./plays.ts";
 import { captainDefense } from "./shape.ts";
 
@@ -20,6 +20,15 @@ export const TEMPER_LAYERS: Record<World["rimTemper"], { strike: Layer; bands: L
   pragmatist: { strike: 0, bands: [0] },
   cagey: { strike: -1, bands: [0, -1] },
 };
+
+/** How hard each temper goes at you (`PUSH` in world.ts): a zealot all in, a pragmatist steady. A cagey captain picks
+ *  the step a wing at a time, as each play has it (its bombers all in, its escorts on a probe), and never breaks off:
+ *  the chase and the lessons are tuned on cagey captains, and a cagey probe waits on their retune. */
+export const TEMPER_PUSH: Record<World["rimTemper"], Push | undefined> = { zealot: "allin", pragmatist: "steady", cagey: undefined };
+/** Your captains in the Armada, by the doctrine you give them. */
+const DOCTRINE_PUSH: Record<Doctrine, Push> = { press: "allin", steady: "steady", shield: "probe" };
+/** Seconds a captain lets a wing that broke off get home before it sends it again. */
+const REGROUP = 20;
 
 function temperLayers(w: World, ws: Wing[]) {
   const t = TEMPER_LAYERS[w.rimTemper];
@@ -83,7 +92,10 @@ export function captain(w: World, s: Ship) {
   // The wings, once every THINK seconds per ship (staggered by id so captains don't all think on one tick).
   if (Math.floor((w.t + s.id * 0.7) / THINK) === Math.floor((w.t + s.id * 0.7 - 0.1) / THINK)) return;
   // A cornered carrier's rammers have their own mind.
-  const ws = wingsOf(w, s.id).filter((g) => !g.dive && (alive(g).length || !g.craft.length));
+  // A wing that has just broken off is let get home first.
+  const ws = wingsOf(w, s.id).filter((g) => !g.dive && (alive(g).length || !g.craft.length) && !(g.state === "returning" && w.t - g.brokeAt < REGROUP));
+  // A Lumidian captain goes at it as hard as its temper; yours, as its doctrine says.
+  const push = s.side === "rim" ? TEMPER_PUSH[w.rimTemper] : DOCTRINE_PUSH[s.doctrine];
   if (!ws.length) return;
   if (w.layers && s.side === "rim") temperLayers(w, ws);
   const bombersOut = ws.some((g) => g.role === "bomber" && g.state === "out" && g.order.k === "attack");
@@ -94,7 +106,7 @@ export function captain(w: World, s: Ship) {
   const strike = ws.some((g) => g.role === "bomber"), bands = ws.filter((g) => g.role !== "bomber").length >= 2;
   if (s.side === "rim" && ((s.doctrine === "steady" && (bombersOut || (!strike && bands))) || (s.doctrine === "shield" && !station))) {
     const fighters = ws.filter((g) => g.role !== "bomber" && !(g.order.k === "man" && g.order.back));
-    if (fighters.some((g) => g.order.k !== "zone")) runPlay(w, "zone", fighters);
+    if (fighters.some((g) => g.order.k !== "zone")) runPlay(w, "zone", fighters, 0, push);
     if (s.doctrine === "shield") runPlay(w, "recall", ws.filter((g) => g.role === "bomber" && g.state === "out"));
     return;
   }
@@ -109,12 +121,12 @@ export function captain(w: World, s: Ship) {
   const target = play === "screen" || play === "hunt" ? 0 : focus.id;
   if (s.side === "rim" && play === "screen") {
     const station = w.ships.find((o) => !o.dead && o.side === "rim" && o.kind === "station");
-    for (const g of ws.filter((g) => g.role !== "bomber")) if (station) { g.order = { k: "escort", target: station.id, targetIs: "ship" }; g.stance = "defend"; }
-    for (const g of ws.filter((g) => g.role === "bomber" && g.state === "out")) runPlay(w, "torpedo-run", [g], flagship(w)?.id ?? 0);
+    for (const g of ws.filter((g) => g.role !== "bomber")) if (station) { g.order = { k: "escort", target: station.id, targetIs: "ship" }; g.push = "probe"; }
+    for (const g of ws.filter((g) => g.role === "bomber" && g.state === "out")) runPlay(w, "torpedo-run", [g], flagship(w)?.id ?? 0, push);
     return;
   }
   const lastPlay = lastPlays(w);
-  const line = runPlay(w, play, ws, target);
+  const line = runPlay(w, play, ws, target, push);
   // Your captains report the play they call, once per change.
   if (s.side === "navy" && lastPlay.get(s.id) !== play) { lastPlay.set(s.id, play); say(w, "navy", s.name, line); }
 }
@@ -222,7 +234,7 @@ export function sharpMicro(w: World, pick?: Ship) {
       // The hammer goes in escorted: escorts ride with the bombers round her stern, interceptors hunt what rises.
       const hammer = bombers.filter((g) => alive(g).length || !g.craft.length);
       if (astern && hammer.length) {
-        up.filter((g) => g.role === "escort").forEach((g, i) => { g.order = { k: "escort", target: hammer[i % hammer.length].id, targetIs: "wing" }; g.stance = "defend"; });
+        up.filter((g) => g.role === "escort").forEach((g, i) => { g.order = { k: "escort", target: hammer[i % hammer.length].id, targetIs: "wing" }; g.push = "probe"; });
         runPlay(w, "hunt", up.filter((g) => g.role === "interceptor"));
       }
     }

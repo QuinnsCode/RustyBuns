@@ -64,7 +64,7 @@ export function choose(w: World, k: CoreState, pass: Pass): boolean {
   raider.order = { k: "engage", target: sov.id, broadside: false };
   for (const [i, role] of (["bomber", "bomber"] as const).entries()) {
     const g = addWing(w, raider, role, nextCall(w, "rim"), 5, 1 + i);
-    g.order = { k: "attack", target: sov.id, targetIs: "ship" }; g.stance = "attack";
+    g.order = { k: "attack", target: sov.id, targetIs: "ship" }; g.push = "allin";
   }
   k.strike = raider.id;
   say(w, "navy", "Director", pass === "obey" ? "Good. Form on me. Let them watch." : pass === "cover" ? "Cover me, then. From the star side." : "Then watch me do it alone.");

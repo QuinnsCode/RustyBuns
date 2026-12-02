@@ -37,15 +37,15 @@ These are the bones. Every taste option below changes how they look or are named
 | --- | --- | --- |
 | Seeded tick | 10 ticks a second, one `step(world, brains)`, all randomness from the world's seed. Replays, tests and lockstep multiplayer all come from this. | `src/sim/world.ts` `step` |
 | Capital ship | Hull, shields, heading, speed, turn rate, gun range, point defence. Orders: hold, move, engage (optionally broadside), flank, rake, lane, guard. | `Ship`, `HULL`, `ShipOrder` |
-| Wing | 4-6 craft of one role round an anchor, with a stance, a formation and an order (attack, escort, patrol, return). Launches from a hangar, rearms there. | `Wing`, `CRAFT` |
+| Wing | 4-6 craft of one role round an anchor, with how hard it goes, a formation and an order (attack, escort, patrol, return). Launches from a hangar, rearms there. | `Wing`, `CRAFT` |
 | Role triangle | Interceptors beat bombers, escorts beat interceptors, bombers beat ships, point defence beats bombers without escorts. | `CRAFT.vs` |
-| Stance | Attack (hits harder, chases further, takes more), steady, defend (stays near its charge, takes less). | `Stance` |
+| How hard | Probe (falls back early, takes less, stays near its charge), steady (breaks off at half lost), all in (never breaks off, hits harder, chases further, takes more). Every order carries one. | `Push`, `PUSH` |
 | Formation | Tight (fast, focused, easy for point defence), screen (a wall), loose (hard to track, jinks). | `Formation`, `slot` |
 | Shield arcs | Shields hold best ahead, less on the flank, least astern. Two hits from far-apart arcs inside 4 s split the shields (both halve) for 6 s. | `hitShip` |
 | Broadside | A ship's guns bear fully side-on, partly ahead, barely astern. Broadside order adds 40% while side-on. | `bearFactor` |
 | Torpedoes | Real objects with a drive plume; point defence and escorts shoot them down. Mostly soaked by forward shields, deadly from astern or on split shields. | `Torp`, `TORP` |
 | Play | A set of wing orders with timing: groups wait at waypoints and go together; a feint holds its real strike. | `src/sim/plays.ts` |
-| Doctrine | How a captain AI runs a ship: press, steady, shield. The same three as stances, one level up. | `Doctrine`, `captain` |
+| Doctrine | How a captain AI runs a ship: press, steady, shield. How hard, one level up (probe: shield, all in: press). | `Doctrine`, `captain` |
 | Captain / admiral | AIs that call plays from the same playbook. The Liberation admiral has a temper (zealot, pragmatist, cagey) that decides what it does when you rake its world. | `src/sim/ai.ts` |
 | Takedown and jump | A Lumidian carrier, cruiser or bulwark has a drive and engines under its shields, worn in that order once the shields are down; a torpedo from astern slips onto the drive with the shields up. The flagship (or the level's quarry) spools a jump bar and leaves when it fills, unless the drive is dead. Engines gone, it is dead in the water; a carrier warns, then launches everything, its first flight ramming (`TAKEDOWN`). | `systems`, `stepCore`, `cornered` |
 | Gravity well and lane | Every battle is fought over a planet with a base; reinforcements come through a hyperspace lane. An interdictor on the lane pulls them out short, on top of itself: a third of each hull torn away, shields down, guns and hangars dazed for 18 s (`WARDEN`). | `arrive`, `orbitPoint` |
@@ -70,7 +70,7 @@ Liberation is in the system, not where, and you hunt it like a hunted submarine:
   dimmed where they were once, clear where they are now. A minimap in the corner; the camera is a free top-down table
   (screen edges, arrows, the minimap, the middle button), not one riding the flagship.
 - **Point and click.** Drag a box to pick ships and wings; right-click to move or attack; right-drag a route (ships fly
-  routes too, so they can slingshot). The plays, stances and formations work as everywhere else.
+  routes too, so they can slingshot). The plays, how hard and formations work as everywhere else.
 - **Gravity wells.** Falling round a well low down is faster, so the long way round a planet's rim beats the straight line through it; a
   rift's well is a mild pull and a place to hide.
 - **Scouts and a sensor ship.** Scouts are fast and unarmed, see into rifts, and run from fighters. The sensor ship
@@ -125,7 +125,7 @@ under both.
 - **Zone** (U) is a field, not a region with an edge: think of an electron's probability cloud. Each fighter wing puts
   out coverage that falls off from an anchor placed off the flagship, in a lobe stretched along the threat axis (the
   bearing to the nearest enemy ship). Its reach is what the wing can do: gun range plus what its speed covers in its
-  reaction time (`ZONE`; a keener stance reacts sooner). `coverage(world, side, x, z)` adds the lobes up, so overlaps are
+  reaction time (`ZONE`; a wing going harder reacts sooner). `coverage(world, side, x, z)` adds the lobes up, so overlaps are
   strong and a seam is the thin gap between two. A wing's chance of picking an enemy up grows with the coverage where
   that enemy is: sure and fast in the thick of it, and at an edge or in a seam it can slip through. It works blind. The
   table shows each field as a faint glow.
@@ -179,7 +179,7 @@ interdictor fighting in the gun line.
 
 ## The fractal
 
-The same five words at every level: **target, play, stance (doctrine), formation, approach.**
+The same five words at every level: **target, play, how hard (doctrine), formation, approach.**
 
 - A **wing** takes them from you (quick battle) or from its captain (Armada).
 - A **ship** takes them from you (the flagship's orders) or from its admiral. A captain AI turns a ship's doctrine into

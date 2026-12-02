@@ -19,7 +19,7 @@ test("two wings ordered at each other keep a wide line through first contact", (
   const ours = addWing(w, fl, "escort", "Blue", 5, 0), theirs = addWing(w, deck, "escort", "Gold", 5, 0);
   ours.order = { k: "attack", target: theirs.id, targetIs: "wing" };
   theirs.order = { k: "attack", target: ours.id, targetIs: "wing" };
-  for (const g of [ours, theirs]) { g.formation = "screen"; g.stance = "attack"; }
+  for (const g of [ours, theirs]) { g.formation = "screen"; g.push = "allin"; }
   const hurt = () => [ours, theirs].some((g) => g.craft.some((c) => c.hp < 44));
   for (let i = 0; i < 1200 && !hurt(); i++) step(w, []);
   expect(hurt()).toBe(true);

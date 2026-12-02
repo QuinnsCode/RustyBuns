@@ -5,7 +5,7 @@
 import type { Role } from "../names.ts";
 import { flyCard } from "./playbook.ts";
 import { LINE_WORD, dangerMan, defenseOf, nudgeLine, shapeZones } from "./shape.ts";
-import { COMMS_LAG, alive, approachPoint, flagship, nearestShip, say, sees, ship, wing, type Approach, type Formation, type Ship, type Stance, type Wing, type World, type WingOrder } from "./world.ts";
+import { COMMS_LAG, alive, approachPoint, flagship, nearestShip, say, sees, ship, wing, type Approach, type Formation, type Push, type Ship, type Wing, type World, type WingOrder } from "./world.ts";
 
 export type PlayId = "torpedo-run" | "pincer" | "hammer-anvil" | "screen" | "hunt" | "feint" | "zone" | "man" | "recall";
 
@@ -21,8 +21,8 @@ export const PLAYS: Play[] = [
   { id: "torpedo-run", key: "Q", name: "Torpedo run", needsTarget: true, blurb: "Bombers straight in, escorts riding with them.", steps: "Bombers attack the target head-on, tight formation. Escorts guard the bombers. Interceptors hunt their fighters near the target." },
   { id: "pincer", key: "W", name: "Pincer", needsTarget: true, blurb: "Two arms round both flanks, arriving at once: split shields.", steps: "Half the strike swings left, half right. Each arm waits at its flank until both are there, then both run in. Hits from two sides split the target's shields." },
   { id: "hammer-anvil", key: "E", name: "Hammer and anvil", needsTarget: true, blurb: "Pin their fighters up front, bombers hit the stern.", steps: "Escorts and interceptors attack the fighters round the target (the anvil). Bombers loop round to its rear, where shields are weakest, and strike (the hammer)." },
-  { id: "screen", key: "R", name: "Screen", needsTarget: false, blurb: "Every fighter home, a wall in front of the flagship.", steps: "Interceptors and escorts escort the flagship in defend stance, screen formation. Bombers return to rearm." },
-  { id: "hunt", key: "T", name: "Hunt", needsTarget: false, blurb: "Fighters off the leash: kill their bombers first.", steps: "Interceptors and escorts attack the nearest enemy wings, bombers first, in attack stance and loose formation." },
+  { id: "screen", key: "R", name: "Screen", needsTarget: false, blurb: "Every fighter home, a wall in front of the flagship.", steps: "Interceptors and escorts escort the flagship, screen formation, on a probe unless you say harder. Bombers return to rearm." },
+  { id: "hunt", key: "T", name: "Hunt", needsTarget: false, blurb: "Fighters off the leash: kill their bombers first.", steps: "Interceptors and escorts attack the nearest enemy wings, bombers first, all in unless you say otherwise, loose formation." },
   { id: "feint", key: "Y", name: "Feint", needsTarget: true, blurb: "A loud attack on the wrong ship, then the real one.", steps: "Escorts hit the nearest other enemy ship hard and loud. Twelve seconds later, bombers and interceptors strike the real target from the rear." },
   { id: "zone", key: "U", name: "Zone", needsTarget: false, blurb: "Each fighter wing covers a field of space.", steps: "Interceptors and escorts spread round the flagship, each covering a field stretched toward the enemy. Where fields are thick an enemy is picked up fast; at the edges and in the seams it can slip through. Fields overlap and add up." },
   { id: "man", key: "I", name: "Man", needsTarget: false, blurb: "Each fighter wing shadows one enemy wing.", steps: "Interceptors and escorts each take an enemy wing, bombers first, and follow it anywhere. One that loses sight of its wing holds a zone where it is. Beats fast strikes; chases wherever its wing leads." },
@@ -31,8 +31,8 @@ export const PLAYS: Play[] = [
 
 export const playById = (id: PlayId) => PLAYS.find((p) => p.id === id)!;
 
-function order(g: Wing, o: WingOrder, stance: Stance, formation: Formation, approach: Approach = "direct") {
-  g.order = o; g.stance = stance; g.formation = formation; g.approach = approach; g.later = null; g.route = [];
+function order(g: Wing, o: WingOrder, push: Push, formation: Formation, approach: Approach = "direct", breaks = false) {
+  g.order = o; g.push = push; g.breaks = breaks; g.formation = formation; g.approach = approach; g.later = null; g.route = [];
   if (g.state === "returning") g.state = "out";
 }
 
@@ -44,43 +44,80 @@ function runAt(w: World, g: Wing, target: Ship, how: Approach, group: number) {
 
 const byRole = (ws: Wing[], r: Role) => ws.filter((g) => g.role === r);
 
-/** Run a play with `wings` (only the ones in the air or ready count) on `target` (an enemy ship id, 0 if none).
- *  Returns the line the wing leader says, or why it can't. */
-export function runPlay(w: World, id: PlayId, wings: Wing[], target = 0): string {
+/** A play run at one of their wings or at a place, not at a ship: no shields to split and no stern to find, so what
+ *  is left of it is the shape. At a wing, the fighters go for it and the bombers (with nothing to torpedo) ride behind
+ *  them; at a place, the whole group goes there. A pincer or a hammer comes at it from both sides. */
+function playAt(pl: Play, ws: Wing[], at: Wing | { x: number; z: number }, p: (d: Push) => Push, breaks: boolean): string {
+  const go = (g: Wing, o: WingOrder, q: Push, f: Formation) => order(g, o, q, f, "direct", breaks);
+  const foe = "craft" in at ? at : null;
+  const fighters = ws.filter((g) => g.role !== "bomber");
+  const split = pl.id === "pincer" || pl.id === "hammer-anvil";
+  const form: Formation = pl.id === "hunt" || pl.id === "feint" ? "loose" : "screen";
+  ws.forEach((g, i) => {
+    if (foe && g.role === "bomber") {
+      const lead = fighters[i % Math.max(1, fighters.length)];
+      return go(g, lead ? { k: "escort", target: lead.id, targetIs: "wing" } : { k: "patrol", x: g.x, z: g.z }, p("probe"), "tight");
+    }
+    go(g, foe ? { k: "attack", target: foe.id, targetIs: "wing" } : { k: "patrol", x: at.x, z: at.z }, p("allin"), g.role === "bomber" ? "tight" : form);
+    // Both sides of a place: a flank point off the line in, left for the even wings and right for the odd.
+    if (!foe && split) {
+      const b = Math.atan2(at.z - g.z, at.x - g.x), side = i % 2 ? -1 : 1, d = Math.min(500, Math.hypot(at.x - g.x, at.z - g.z) / 2);
+      g.route = [{ x: at.x - Math.cos(b) * d - Math.sin(b) * d * side, z: at.z - Math.sin(b) * d + Math.cos(b) * d * side }];
+      g.waypoint = null; g.staged = true;
+    }
+  });
+  return foe ? `${pl.name} on ${foe.name}.` : `${pl.name}: to the mark.`;
+}
+
+/** What a play goes at: one of their ships or wings (its id; 0 for none), or a place on the table. */
+export type PlayTarget = number | { x: number; z: number };
+
+/** Run a play with `wings` (only the ones in the air or ready count) on `target`, every wing going at it as hard as
+ *  `push` says. With no push (a captain's own call), each wing takes the play's own for its part: the bombers all
+ *  in, the escorts riding with them on a probe. Returns the line the wing leader says, or why it can't. */
+export function runPlay(w: World, id: PlayId, wings: Wing[], target: PlayTarget = 0, push?: Push): string {
   const ws = wings.filter((g) => alive(g).length || !g.craft.length);
-  const t = target ? ship(w, target) : undefined;
-  const p = playById(id);
-  if (p.needsTarget && !t) return `${p.name} needs a target ship.`;
+  const t = typeof target === "number" && target ? ship(w, target) : undefined;
+  const pl = playById(id);
+  const p = (d: Push) => push ?? d;
+  const go = (g: Wing, o: WingOrder, q: Push, f: Formation, a: Approach = "direct") => order(g, o, q, f, a, !!push);
+  if (pl.needsTarget && !t) {
+    const tw = typeof target === "number" && target ? wing(w, target) : undefined;
+    const at = typeof target === "object" ? target : tw && tw.state === "out" && alive(tw).length ? tw : undefined;
+    if (!at) return `${pl.name} needs a target.`;
+    if (!ws.length) return "No wings to fly it.";
+    return playAt(pl, ws, at, p, !!push);
+  }
   if (!ws.length) return "No wings to fly it.";
   const group = ++w.groupN;
   const bombers = byRole(ws, "bomber"), escorts = byRole(ws, "escort"), inters = byRole(ws, "interceptor");
   const home = ship(w, ws[0].home);
   switch (id) {
     case "torpedo-run": {
-      for (const g of bombers) { order(g, { k: "attack", target: t!.id, targetIs: "ship" }, "attack", "tight"); runAt(w, g, t!, "direct", group); }
-      escorts.forEach((g, i) => order(g, bombers.length ? { k: "escort", target: bombers[i % bombers.length].id, targetIs: "wing" } : { k: "attack", target: t!.id, targetIs: "ship" }, "defend", "screen"));
-      for (const g of inters) order(g, { k: "patrol", x: t!.x, z: t!.z }, "attack", "loose");
+      for (const g of bombers) { go(g, { k: "attack", target: t!.id, targetIs: "ship" }, p("allin"), "tight"); runAt(w, g, t!, "direct", group); }
+      escorts.forEach((g, i) => go(g, bombers.length ? { k: "escort", target: bombers[i % bombers.length].id, targetIs: "wing" } : { k: "attack", target: t!.id, targetIs: "ship" }, p("probe"), "screen"));
+      for (const g of inters) go(g, { k: "patrol", x: t!.x, z: t!.z }, p("allin"), "loose");
       return `Torpedo run on the ${t!.name}.`;
     }
     case "pincer": {
       const strike = [...bombers, ...escorts, ...inters];
       strike.forEach((g, i) => {
         const how: Approach = i % 2 ? "right" : "left";
-        order(g, { k: "attack", target: t!.id, targetIs: "ship" }, g.role === "bomber" ? "attack" : "neutral", g.role === "bomber" ? "tight" : "screen", how);
+        go(g, { k: "attack", target: t!.id, targetIs: "ship" }, p(g.role === "bomber" ? "allin" : "steady"), g.role === "bomber" ? "tight" : "screen", how);
         runAt(w, g, t!, how, group);
       });
       return `Pincer on the ${t!.name}: arms left and right, in on my mark.`;
     }
     case "hammer-anvil": {
       const guard = w.wings.find((o) => o.side !== ws[0].side && o.state === "out" && alive(o).length && o.order.k === "escort" && o.order.target === t!.id);
-      for (const g of [...escorts, ...inters]) order(g, guard ? { k: "attack", target: guard.id, targetIs: "wing" } : { k: "patrol", x: t!.x, z: t!.z }, "attack", "screen");
-      for (const g of bombers) { order(g, { k: "attack", target: t!.id, targetIs: "ship" }, "attack", "tight", "rear"); runAt(w, g, t!, "rear", group); }
+      for (const g of [...escorts, ...inters]) go(g, guard ? { k: "attack", target: guard.id, targetIs: "wing" } : { k: "patrol", x: t!.x, z: t!.z }, p("allin"), "screen");
+      for (const g of bombers) { go(g, { k: "attack", target: t!.id, targetIs: "ship" }, p("allin"), "tight", "rear"); runAt(w, g, t!, "rear", group); }
       return `Anvil up front, hammer to the ${t!.name}'s stern.`;
     }
     case "screen": {
       const fl = home;
-      for (const g of [...escorts, ...inters]) order(g, { k: "escort", target: fl?.id ?? 0, targetIs: "ship" }, "defend", "screen");
-      for (const g of bombers) { order(g, { k: "return" }, "defend", "tight"); g.state = "returning"; }
+      for (const g of [...escorts, ...inters]) go(g, { k: "escort", target: fl?.id ?? 0, targetIs: "ship" }, p("probe"), "screen");
+      for (const g of bombers) { go(g, { k: "return" }, p("probe"), "tight"); g.state = "returning"; }
       return "All fighters, screen the ship.";
     }
     case "hunt": {
@@ -88,18 +125,18 @@ export function runPlay(w: World, id: PlayId, wings: Wing[], target = 0): string
       const pick = (g: Wing) => foes.slice().sort((a, b) => (a.role === "bomber" ? -1 : 0) - (b.role === "bomber" ? -1 : 0) || Math.hypot(a.x - g.x, a.z - g.z) - Math.hypot(b.x - g.x, b.z - g.z))[0];
       for (const g of [...inters, ...escorts]) {
         const f = pick(g);
-        order(g, f ? { k: "attack", target: f.id, targetIs: "wing" } : { k: "patrol", x: g.x, z: g.z }, "attack", "loose");
+        go(g, f ? { k: "attack", target: f.id, targetIs: "wing" } : { k: "patrol", x: g.x, z: g.z }, p("allin"), "loose");
       }
       return foes.length ? "Fighters free, hunt their bombers." : "Nothing in the air to hunt; holding.";
     }
     case "feint": {
       const decoy = nearestShip(w, t!.side, t!.x, t!.z, (s) => s.id !== t!.id) ?? t!;
-      for (const g of escorts.length ? escorts : inters.slice(0, 1)) order(g, { k: "attack", target: decoy.id, targetIs: "ship" }, "attack", "screen");
+      for (const g of escorts.length ? escorts : inters.slice(0, 1)) go(g, { k: "attack", target: decoy.id, targetIs: "ship" }, p("allin"), "screen");
       const real = [...bombers, ...(escorts.length ? inters : inters.slice(1))];
       const wait = home ? { x: (home.x + t!.x) / 2 + (t!.z - home.z) * 0.3, z: (home.z + t!.z) / 2 - (t!.x - home.x) * 0.3 } : { x: t!.x, z: t!.z };
       for (const g of real) {
-        order(g, { k: "patrol", x: wait.x, z: wait.z }, "defend", "loose");
-        g.later = { at: w.t + 12, order: { k: "attack", target: t!.id, targetIs: "ship" }, approach: "rear", stance: "attack" };
+        go(g, { k: "patrol", x: wait.x, z: wait.z }, p("probe"), "loose");
+        g.later = { at: w.t + 12, order: { k: "attack", target: t!.id, targetIs: "ship" }, approach: "rear", push: p("allin") };
         g.group = group; g.waypoint = null; g.staged = false;
       }
       return `Feint on the ${decoy.name}; the real blow lands on the ${t!.name} in twelve.`;
@@ -107,7 +144,7 @@ export function runPlay(w: World, id: PlayId, wings: Wing[], target = 0): string
     case "zone": {
       const fighters = [...escorts, ...inters];
       if (!fighters.length || !home) return "No fighters to hold a zone.";
-      zones(w, fighters, home);
+      zones(w, fighters, home, p("steady"));
       return "Zone: hold your own space.";
     }
     case "man": {
@@ -116,12 +153,12 @@ export function runPlay(w: World, id: PlayId, wings: Wing[], target = 0): string
       const near = (o: Wing) => Math.hypot(o.x - home.x, o.z - home.z);
       const foes = w.wings.filter((o) => o.side !== home.side && o.state === "out" && alive(o).length && sees(w, home.side, o.id))
         .sort((a, b) => Number(b.role === "bomber") - Number(a.role === "bomber") || near(a) - near(b));
-      if (!foes.length) { zones(w, fighters, home); return "Nothing to shadow; holding zones."; }
-      fighters.forEach((g, i) => order(g, { k: "man", target: foes[i % foes.length].id }, "neutral", "screen"));
+      if (!foes.length) { zones(w, fighters, home, p("steady")); return "Nothing to shadow; holding zones."; }
+      fighters.forEach((g, i) => go(g, { k: "man", target: foes[i % foes.length].id }, p("steady"), "screen"));
       return "Man up: one each, stay on them.";
     }
     case "recall": {
-      for (const g of ws) if (g.state === "out") { order(g, { k: "return" }, g.stance, g.formation); g.state = "returning"; }
+      for (const g of ws) if (g.state === "out") { go(g, { k: "return" }, push ?? g.push, g.formation); g.state = "returning"; }
       return "All wings, return to the hangar.";
     }
   }
@@ -130,11 +167,11 @@ export function runPlay(w: World, id: PlayId, wings: Wing[], target = 0): string
 /** Put `fighters` in `home`'s defense (else its side's) round it, on the threat axis (the bearing to the nearest
  *  enemy ship), every lobe stretched along it. No shape: anchors a third of a turn apart (closer past three). A shape: its bands
  *  down the axis, and the danger man on their bombers from its band. See `shape.ts`. */
-export function zones(w: World, fighters: Wing[], home: Ship) {
+export function zones(w: World, fighters: Wing[], home: Ship, push: Push = "steady") {
   const foe = nearestShip(w, home.side === "navy" ? "rim" : "navy", home.x, home.z);
   const axis = foe ? Math.atan2(foe.z - home.z, foe.x - home.x) : home.a;
   const d = home.defense ?? defenseOf(w, home.side), at = shapeZones(d, fighters, axis), danger = d.danger ? dangerMan(fighters) : undefined;
-  fighters.forEach((g, i) => order(g, g === danger ? { ...at[i], danger: true } : at[i], "neutral", "screen"));
+  fighters.forEach((g, i) => order(g, g === danger ? { ...at[i], danger: true } : at[i], push, "screen"));
 }
 
 export const wingsOf = (w: World, shipId: number) => w.wings.filter((g) => g.home === shipId);
@@ -175,9 +212,9 @@ export function runFleetPlay(w: World, id: PlayId, ships: Ship[], target = 0): s
 /** An order on the radio: a play for wings (or, `fleet`, for destroyers), or a route drawn on the table. Plain data
  *  (ids and points), so a lockstep game can send it as it is. */
 export type Pending =
-  | { at: number; k: "play"; id: PlayId; wings: number[]; ships: number[]; target: number; fleet: boolean }
-  | { at: number; k: "route"; wings: number[]; route: { x: number; z: number }[]; end: WingOrder; group: number }
-  | { at: number; k: "card"; card: string; target: number }
+  | { at: number; k: "play"; id: PlayId; wings: number[]; ships: number[]; target: number; fleet: boolean; place?: { x: number; z: number }; push?: Push }
+  | { at: number; k: "route"; wings: number[]; route: { x: number; z: number }[]; end: WingOrder; group: number; push?: Push }
+  | { at: number; k: "card"; card: string; target: number; push?: Push }
   /** The line one step deeper (-1) or higher (+1): every wing holding a zone moves with it. */
   | { at: number; k: "line"; by: -1 | 1 };
 
@@ -202,13 +239,13 @@ export function courier(w: World) {
 const ACK = ["Copy.", "Wilco.", "Understood, moving.", "On our way.", "Heard you, going."];
 
 function deliver(w: World, p: Pending) {
-  if (p.k === "card") return flyCard(w, p.card, p.target);
+  if (p.k === "card") return flyCard(w, p.card, p.target, p.push);
   if (p.k === "line") return moveLine(w, p.by);
   const ws = p.wings.map((id) => wing(w, id)).filter((g): g is Wing => !!g);
-  if (p.k === "route") { runRoute(w, ws, p.route, p.end, p.group); }
+  if (p.k === "route") { runRoute(w, ws, p.route, p.end, p.group, p.push); }
   else if (p.fleet) { runFleetPlay(w, p.id, p.ships.map((id) => ship(w, id)).filter((s): s is Ship => !!s), p.target); return; }
   else {
-    const line = runPlay(w, p.id, ws, p.target);
+    const line = runPlay(w, p.id, ws, p.place ?? p.target, p.push);
     // The target died on the way, or no wing is left to fly it.
     if (line.includes(" needs a target") || line.startsWith("No wings")) { say(w, "navy", "Tactical", line); return; }
   }
@@ -218,10 +255,13 @@ function deliver(w: World, p: Pending) {
 
 /** A route drawn on the table: the wings fly through its points in order, then do `end` (attack, escort, patrol).
  *  An attack waits at the route's last point until every wing of its `group` is there (draw two arms with the same
- *  group and they strike together, like a pincer you drew yourself). */
-export function runRoute(w: World, wings: Wing[], route: { x: number; z: number }[], end: WingOrder, group: number) {
+ *  group and they strike together, like a pincer you drew yourself). `push`: how hard (left out, each
+ *  keeps its own). */
+export function runRoute(w: World, wings: Wing[], route: { x: number; z: number }[], end: WingOrder, group: number, push?: Push) {
   for (const g of wings) {
     if (g.craft.length && !alive(g).length) continue;
+    if (push) g.push = push;
+    g.breaks = !!push;
     if (g.state === "returning") g.state = "out";
     g.order = end; g.later = null; g.approach = "direct";
     const pts = route.map((p) => ({ x: p.x, z: p.z }));
