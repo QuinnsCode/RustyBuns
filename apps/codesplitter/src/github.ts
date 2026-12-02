@@ -8,7 +8,7 @@ import { symmetricDecrypt } from "better-auth/crypto";
 import { accountsOn, isAdmin } from "./identity.ts";
 import { artifactsFor, stubAll } from "./archive.ts";
 import { fail, json, NAME, need, type Env, readBody } from "./env.ts";
-import { arr, bool, obj, oneOf, opt, str, type Of } from "@rustybuns/util/guard";
+import { arr, bool, check, field, obj, oneOf, opt, str, type Of } from "@rustybuns/util/guard";
 import { readJson } from "@rustybuns/util/http";
 import { importTarball, tooBigToImport } from "./tarball.ts";
 import { GIT_EMAIL_DOMAIN, type TreeFile } from "./git.ts";
@@ -569,7 +569,8 @@ async function digRepo(env: Env, user: string, t: Awaited<ReturnType<typeof gith
   }
   await env.DB.prepare("INSERT INTO repos (owner, name, visibility, created_at, artifact, artifact_remote, branch, upstream, upstream_commit, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
     .bind(user, name, visibility, Date.now(), art.name, art.remote, info.default_branch, upstream, upstream ? sha : null, expires).run();
-  if (o.own && "commit" in art && art.commit) await clearOwn(env, user, name, art.commit);
+  const first = o.own ? check(str(64), field(art, "commit")) : null;
+  if (first) await clearOwn(env, user, name, first);
   // On the desktop its git takes pushes from the start: land them from here on (#788). That
   // waits for the background clone, so the dig answers without it.
   void seeGit(env, user, name).catch(() => {});
