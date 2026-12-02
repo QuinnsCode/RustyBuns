@@ -21,6 +21,9 @@ type Tagged = typeof WriteFile | typeof EditFile | typeof SetBackdrop | typeof R
 /** What the agent does before a new world, told in the tools, the pasted prompt and the MCP instructions alike. */
 export const asking = (say: string) => `New world? Ask in chat first: the ground, what's on it, the weather; ${say} as you ask.`;
 export const ASK = asking("page_status");
+/** A change to a world that is made is an edit (owner, 2026-12-02): it starts over only when asked. Told once in the MCP
+ *  instructions and once in the pasted prompt. */
+export const EDITS = "Changes: world_edit; rebuild only for a new world.";
 export interface Tool { name: string; title: string; description: string; schema: Tagged; hints?: Hints }
 
 const PLOT = "three.js; plot 200x200 around 0, x east, z south";
