@@ -109,7 +109,7 @@ test.skipIf(!browser)("a new game: the dialog says it's making it, its commit sh
   expect((await post(call, "ryan", "/api/repos/ryan/moon-golf/do/ops?path=game.ts", { ops: [{ kind: "set", line: l.id, base: l.rev, text: "export const hole = 2;" }] })).status).toBe(200);
   await Bun.sleep(300);
   const before = deployReads;
-  await ev(`document.querySelector("#msg").value = "tee off"; document.querySelector("#commit-form").requestSubmit()`);
+  await ev(`(() => { document.querySelector("#msg").value = "tee off"; document.querySelector("#commit-form").requestSubmit(); })()`);
   await until(`document.querySelector("#commits")?.textContent.includes("tee off")`, "the commit listed");
   for (let i = 0; i < 50 && deployReads === before; i++) await Bun.sleep(100);
   expect(deployReads).toBeGreaterThan(before);
