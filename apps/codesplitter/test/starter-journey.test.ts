@@ -87,7 +87,8 @@ test.skipIf(!browser)("From the starter on your repo bar makes a new app of your
   // the words people see say nothing of git
   expect(await ev(`/\\b(git|commit|branch|clone|push|pull|fork)\\b/i.test(document.querySelector("#starterform").closest("dialog, [role=dialog]")?.textContent ?? document.querySelector("#starterform").textContent)`)).toBe(false);
   await ev(`(() => { const f = document.querySelector("#starterform"); f.name.value = "rocket-golf"; f.title.value = "Rocket Golf!"; f.requestSubmit(); })()`);
-  await until(`location.hash === "#/r/ana/rocket-golf"`, "the new repo's page");
+  // A new repo opens on its README, so its page is "#/r/…" for a moment and then "#/f/…/README.md": either is the new repo's page.
+  await until(`/^#\\/[rf]\\/ana\\/rocket-golf(\\/|$)/.test(location.hash)`, "the new repo's page");
 
   const repo = await call.artifacts.get("ana--rocket-golf"), read = async (path: string) => (await repo.readFile({ ref: "main", path }))!.text();
   expect(await read("src/main.ts")).toBe("// Rocket Golf!\nwindow.rocketGolf = harness;\n");
