@@ -5,10 +5,10 @@
 import * as dm from "@rustybuns/util/dmath";
 import type { Role, ShipKind } from "../names.ts";
 import { brains } from "./ai.ts";
-import { moveLine, runPlay, runRoute, wingsOf, type PlayId } from "./plays.ts";
+import { moveLine, playById, runPlay, runRoute, wingsOf, type PlayId } from "./plays.ts";
 import { Defense, defenseOf } from "./shape.ts";
 import { newField, sensors, theaterBrains } from "./theater.ts";
-import { BIG, CRAFT, HULL, SMALL, addShip, craftSpeed, addWing, alive, emptyWorld, flagship, nextCall, say, spool, type Brain, type Scale, type Ship, type World } from "./world.ts";
+import { BIG, CRAFT, HULL, ON_DECK, SMALL, addShip, craftSpeed, addWing, alive, emptyWorld, flagship, nextCall, say, spool, type Brain, type Scale, type Ship, type World } from "./world.ts";
 
 export interface Level {
   id: string; name: string;
@@ -92,12 +92,34 @@ function raids(w: World, from: Ship[], role: Role, size: number, waves: [at: num
 const rimShips = (w: World) => w.ships.filter((s) => s.side === "rim" && !s.dead);
 const myWings = (w: World) => { const fl = flagship(w); return fl ? wingsOf(w, fl.id) : []; };
 /** Whether the bombers are home or loafing, so a new strike can go (the same test autoCommander uses). */
-const bombersFree = (w: World) => myWings(w).filter((g) => g.role === "bomber").every((g) => !g.later && (g.state !== "out" || g.order.k !== "attack"));
+const bombersFree = (w: World) => myWings(w).filter((g) => g.role === "bomber" && alive(g).length).every((g) => !g.later && (g.state !== "out" || g.order.k !== "attack"));
 /** Every five seconds, a play on `pick` once the bombers are free. */
 function strike(w: World, play: PlayId, pick: Ship | undefined) {
   if (pick && w.t > 6 && bombersFree(w) && Math.round(w.t * 10) % 50 === 0) runPlay(w, play, myWings(w), pick.id);
 }
 const rimAir = (w: World) => w.wings.some((g) => g.side === "rim" && g.state === "out" && alive(g).length);
+
+/** The hunt's rules (#6901): your deck holds until you launch, and a wave crossing open space is shot thin on the way. */
+function holdDeck(w: World): World {
+  w.hunt = true;
+  for (const g of w.wings) if (g.side === "navy" && g.state === "launching") g.launchAt = ON_DECK;
+  return w;
+}
+/** Where a destroyer stops to launch: inside this of its target the crossing is short, and still outside a carrier's
+ *  guns. Chart units, as `far` takes them. */
+const LAUNCH_AT = 1000;
+/** Hold the Deck's move, and the strike lessons' after it: close on `t` with the deck held, to `range` (chart
+ *  units). True once there. */
+export function closeOn(w: World, t: Ship | undefined, range = LAUNCH_AT): t is Ship {
+  const fl = flagship(w);
+  if (!t || !fl) return false;
+  const stop = far(w, range), d = dm.hypot(t.x - fl.x, t.z - fl.z);
+  if (d <= stop) return true;
+  // Aimed a little inside the range, so the destroyer stops in it.
+  const k = (stop * 0.9) / d;
+  if (fl.order.k !== "move" && fl.order.k !== "engage") fl.order = { k: "move", x: t.x + (fl.x - t.x) * k, z: t.z + (fl.z - t.z) * k };
+  return false;
+}
 
 // ---------------------------------------------------------------- the levels
 
@@ -276,6 +298,25 @@ export const LEVELS: Level[] = [
     },
   },
   {
+    // After The Press (#6901): the hunt's loop is their wave, our line, our counter. By here every play and every line
+    // has its lesson; what is left is when the counter goes. Any earlier, the hunt's open-space fire wears their waves
+    // down on the way in, and Shadow's and The Press's wrong defenses win.
+    id: "hold-the-deck", name: "Hold the Deck", stars: 2,
+    teaches: `Your Mauls wait on deck until you send them, and open space thins a wave. Move in first (right-click), then torpedo run (${playById("torpedo-run").key}).`,
+    build: (seed) => {
+      const w = level(seed, 600, "loss", "The carrier spools its drive and slips away.");
+      navy(w, ["bomber", "bomber", "bomber"]);
+      quarry(rim(w, "carrier", "Last Harvest", 2400, 0, { auto: false }), 240, 0);
+      say(w, "navy", "Tactical", "A carrier, far off and spooling. From here the Mauls would fly a long way under her guns.");
+      return holdDeck(w);
+    },
+    plan: (w) => {
+      // Close with the deck held; in launch range, send the Mauls.
+      const c = rimShips(w)[0];
+      if (closeOn(w, c)) strike(w, "torpedo-run", c);
+    },
+  },
+  {
     id: "split-shields", name: "Split Shields", stars: 2,
     teaches: "Shields hold best ahead. Strike a bulwark from both flanks at once with a pincer (X) and its shields split.",
     build: (seed) => {
@@ -285,7 +326,8 @@ export const LEVELS: Level[] = [
       say(w, "navy", "Tactical", "A Tidewall bulwark, shields facing us. Straight at its bow, they soak everything.");
       return w;
     },
-    plan: (w) => strike(w, "pincer", rimShips(w)[0]),
+    // Launched just outside its guns (800): from further out, the arms cross too much open space to split the shields.
+    plan: (w) => { const t = rimShips(w)[0]; if (closeOn(w, t, 850)) strike(w, "pincer", t); },
   },
   {
     id: "escort-run", name: "Escort Run", stars: 2,
@@ -452,9 +494,13 @@ export const LEVELS: Level[] = [
 
 export const levelById = (id: string) => LEVELS.find((l) => l.id === id);
 
+/** The lessons after Hold the Deck run on the hunt's rules (#6901); the ones before it launch at the start. */
+const HELD_FROM = LEVELS.findIndex((l) => l.id === "hold-the-deck");
+
 /** A level's world, with its lesson said on the comms as it starts. */
 export function startLevel(l: Level, seed: number): World {
-  const w = waitForCrossing(l.build(seed));
+  const built = l.build(seed);
+  const w = waitForCrossing(LEVELS.indexOf(l) > HELD_FROM ? holdDeck(built) : built);
   say(w, "navy", "Lesson", l.teaches);
   return w;
 }

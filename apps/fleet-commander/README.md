@@ -117,13 +117,13 @@ pincer on it, **Shift+G** to send your Anchor interdictor to the lane, **B** to 
 bastion falls, **V** rakes the base. Or draw a play: right-drag a route from your wings round to a ship, and Shift+right-drag a
 second arm; the arms wait for each other and strike together. Orders to wings take 1 s on the radio, drawn at once as a dim line and a ring where they go (Command Voice, **N**,
 makes them instant), and there is no pause. *Campaign* is **Chase to the Core** (below); *Armada* puts you on a
-dreadnought whose three destroyers run their own wings. New to it? *Levels* is sixteen short battles, each
+dreadnought whose three destroyers run their own wings. New to it? *Levels* is seventeen short battles, each
 teaching one idea; hover a level in the list to read what it teaches. The first six start with three craft a side
 (your Darts, Mauls and Wardens against their Hornets, Lancers and Shrikes) and add one thing at a time: **Z** a torpedo
 run with Mauls alone, **T** Wardens to clear their Hornets, Darts to hunt their Lancers, your first drawn two-arm play,
 then the two defenses, **U** zone and **I** man. Then the takedown: **C** hammer and anvil puts the Mauls astern
 to kill a cruiser's drive before it jumps (Drive First), and a carrier whose engines you kill throws its whole deck at
-you, so zone the Darts when Tactical warns (Cornered Cat). Then the shape: catch a Lancer flood high with a shape and the bomber press, and drop the line deep when they get through (The Press).
+you, so zone the Darts when Tactical warns (Cornered Cat). Then the shape: catch a Lancer flood high with a shape and the bomber press, and drop the line deep when they get through (The Press). Then the hunt: your deck holds until you send it, and open space thins a wave on the way, so close with the destroyer before you launch (Hold the Deck); every lesson after it holds the deck too.
 
 **The battle screen:** the top bar says the time left; under it one plain line says the goal ("Strip the Hearthfire's shields before they jump", then the drive, then the engines, then the kill; `src/view/goal.ts`) and the jump bar says "They jump in 4:21". Ours are listed on the left in white-blue, theirs on the right in orange, with the marked ship ringed in red and their base last. Every control has a short word under its symbol. Test: `test/goal.test.ts`.
 It stays calm (#6865): what moves is the goal line, the jump bar, our wings and their capital ships. While the jump bar runs, the battle clock hides until its last minute; the focus meter is gone (each power button lights when there's enough); our ships' bars show on hover, when picked, or under half hull; their list holds only capital ships and the marked one (the rest a count); the radio says one line for 6 s. Drag a row of ours to reorder it for the battle and the number keys follow; click or tap a row to pick that wing (Shift, or more taps, adds). `src/view/roster.ts`; test: `test/roster.test.ts`.
