@@ -33,7 +33,7 @@ import { countParts, type Part as KitPart } from "./parts.ts";
 export const consoleAsks = Effect.runSync(Queue.unbounded<"undo" | "reset">());
 
 /** Where connecting stands, as the connect check says (connect.ts). */
-const Verdict = Schema.Literals(["room", "line", "claude", "ok"]);
+const Verdict = Schema.Literals(["room", "line", "ok"]);
 /** How often "Not connected yet?" asks the room again. */
 const CHECK_MS = 10_000;
 
@@ -809,6 +809,7 @@ export const ProfilePageNoDeps = Def.make({
           state === "need-agent" && h.section.class("stage").key(state).attr("aria-label", "Connect your agent").children(
             h.h3.class("stage-title").children("Open Terminal, paste this, press Enter"),
             pasteLine("line", line, "the line", "The line for Terminal"),
+            h.p.class("running").children("Nothing is installed or saved: it starts Claude with your world's tools, for this session only."),
             h.button.attr("type", "button").class("other-link").attr("aria-expanded", other ? "true" : "false").on("click", PageMessage.ClickedOther()).children("Not using Claude Code?"),
             other && h.p.class("running").children("Paste this into your agent's chat. Any agent that can run curl."),
             other && pasteLine("prompt", promptText, "the prompt", "The prompt for any agent", false),
@@ -826,13 +827,10 @@ export const ProfilePageNoDeps = Def.make({
             claude && checked === "room" ? h.ol.class("help").children(
               h.li.key("room").children("This page can't reach Agent World. Check your internet, then reload."))
             : claude && checked === "line" ? h.ol.class("help").children(
-              h.li.key("line").children("The line hasn't run yet. Paste it in Terminal, not inside Claude."),
+              h.li.key("line").children("Your agent hasn't come yet. Paste the line in Terminal, not inside Claude."),
+              h.li.key("trust").children("Claude asked if you trust this folder? Say yes."),
               h.li.key("open").children("Claude already open? Type /exit, then paste the line again."),
               h.li.key("found").children("\"command not found\"? Install Claude Code:", pasteLine("install", CLAUDE_INSTALL, "the install line", "Install Claude Code", false)))
-            : claude && checked === "claude" ? h.ol.class("help").children(
-              h.li.key("ran").children(icon(h, "check"), "The line ran."),
-              h.li.key("trust").children("Claude hasn't connected. Did it ask if you trust this folder? Say yes."),
-              h.li.key("mcp").children("In Claude, type /mcp: agentworld should say connected."))
             : claude && checked === "ok" ? h.ol.class("help").children(
               h.li.key("ok").children(icon(h, "check"), "Agent World hears your agent. Reload this page."))
             : claude

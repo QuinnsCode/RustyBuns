@@ -1,26 +1,23 @@
 // The connect check (#6682): which steps of connecting Claude Code the room has heard, and the first one missing.
-// Claude Code's line tells the room it ran once `claude mcp add` worked (doors.ts: POST <room>/added), and Claude tells
-// it it started with the room's MCP line (any MCP request: relay.ts). The room keeps when it last heard each (home.ts)
+// Claude tells the room it started with the room's tools (any MCP request: relay.ts). The room keeps when it last heard each (home.ts)
 // and answers GET <room>/check with how long ago; the page asks while it says "Not connected yet?" and shows the step
 // that failed instead of a list of guesses (ProfilePage.ts).
 import { bool, check, int, nul, obj, type Of } from "@rustybuns/util/guard";
 import { Data, Effect } from "effect";
 
 const ago = nul(int(0, Number.MAX_SAFE_INTEGER));
-/** The room's answer: how many ms ago the line ran and an agent was last heard (null: never), and whether an agent
- *  holds its stream open. */
-export const Steps = obj({ line: ago, heard: ago, held: bool() });
+/** The room's answer: how many ms ago an agent was last heard (null: never), and whether one holds its stream open. */
+export const Steps = obj({ heard: ago, held: bool() });
 export type Steps = Of<typeof Steps>;
 
-/** Where connecting stands: `room`, this page can't reach the room; `line`, the line hasn't run in a Terminal;
- *  `claude`, it ran but Claude hasn't come with it; `ok`, an agent is here. */
-export type Verdict = "room" | "line" | "claude" | "ok";
+/** Where connecting stands: `room`, this page can't reach the room; `line`, no agent has come since the Copy;
+ *  `ok`, an agent is here. */
+export type Verdict = "room" | "line" | "ok";
 
 /** `within`: ms since the person copied the line. A step heard before that is from another time and doesn't count. */
 export const verdict = (s: Steps, within: number): Verdict => {
   const lately = (a: number | null) => a !== null && a <= within;
-  if (s.held || lately(s.heard)) return "ok";
-  return lately(s.line) ? "claude" : "line";
+  return s.held || lately(s.heard) ? "ok" : "line";
 };
 
 /** The room didn't answer, or answered something that isn't a check. */
