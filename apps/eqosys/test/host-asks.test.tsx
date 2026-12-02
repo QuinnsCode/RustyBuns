@@ -39,6 +39,7 @@ test("a maker asks us to host their game, changes it, and only the super admin s
   expect(await page(ada, { making: true })).toMatch(/<details class="add" open="">/);
   const shelf = await page(ada);
   for (const words of ["Deploy to my own Cloudflare", "Host it for me", "Want us to host your game? Talk with us.", "Add friends and parties in one call: Qollab"]) expect(shelf).toContain(words);
+  expect(shelf).toMatch(/href="[^"]*\/map\.html\?repo=QuinnsCode%2FRustyBuns&amp;signin=eqosys">Deploy to my own Cloudflare/);
   expect(shelf).toMatch(/starter=rocket-golf&amp;title=Rocket\+Golf&amp;signin=eqosys/);
 
   const ask = (who: { cookie: string }, form: Record<string, string>) => call("/do/studio-host", { form: { game: "rocket-golf", players: "under-100", places: "web", ...form }, cookie: who.cookie });
