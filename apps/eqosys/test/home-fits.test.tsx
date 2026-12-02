@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
-import { launchChrome, load, openTab } from "../../../scripts/chrome.ts";
+import { chromeStartMs, launchChrome, load, openTab } from "../../../scripts/chrome.ts";
 import { Document } from "../src/app/Document.tsx";
 import { AppPage, Home } from "../src/app/pages.tsx";
 import { APPS } from "../src/apps.ts";
@@ -27,7 +27,7 @@ const srv = Bun.serve({ port: 0, fetch: async (r) => {
 } });
 
 let chrome: Awaited<ReturnType<typeof launchChrome>>;
-beforeAll(async () => { chrome = await launchChrome(); });
+beforeAll(async () => { chrome = await launchChrome(); }, chromeStartMs + 30_000); // past Chrome's start-or-explain budget, so a cold runner's stall says why (#6830)
 afterAll(() => { chrome?.stop(); srv.stop(); });
 
 test("the library, the Studio tab and a game's page are no wider than the window, desktop to phone", async () => {
