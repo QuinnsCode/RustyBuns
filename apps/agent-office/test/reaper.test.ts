@@ -75,7 +75,9 @@ test("the reaper ends orphans of gone and deskless worktrees, keeps a seated wor
   expect([alive(kept), alive(idle), alive(lost)]).toEqual([true, false, false]);
   expect(reaperStats()).toMatchObject({ reaped: 2, swap: { pct: 90 } });
   expect(said.join("\n")).toContain("Ended 2 leftover processes");
-  expect(said.join("\n")).toContain("no new hires");
+  // the floor hears a full swap, and hires still go ahead (2026-12-01)
+  expect(said.join("\n")).toContain("Swap is at 90%");
+  expect(said.join("\n")).toContain("Hires still go ahead");
   process.kill(kept, "SIGKILL"); // else it is a deskless orphan for the reaper below
 });
 
