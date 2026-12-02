@@ -48,6 +48,7 @@ interface Built { group: THREE.Group; glow: THREE.MeshStandardMaterial[]; crowd:
 function learn(tone: THREE.Color): Built {
   const g = new THREE.Group(), bar = lit(tone, 0.9);
   g.add(slab(3, 1.9, 0.08, mat(0x2b2f3a), 0, 0, -1));
+  g.add(slab(3, 0.01, 1.5, mat(0x5a4330, 0.75), 0, 0, -0.27)); // a wood floor, so the black amp stands off it
   g.add(slab(1.3, 0.04, 0.24, mat(0x6b4a2e, 0.7), -0.75, 1.25, -0.84));
   g.add(put("di-box", -1.05, -0.84, 1.29), put("mic-condenser", -0.55, -0.84, 1.29));
   g.add(slab(2.6, 0.04, 0.04, bar, 0, 1.84, -0.94));

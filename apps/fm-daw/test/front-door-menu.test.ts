@@ -27,7 +27,7 @@ test.skipIf(!hasChrome)("arrow keys walk Learn, Studio and Event and stop at the
       await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}?menu=1`, 0);
       await tab.eval(`localStorage.setItem("qollab-studio.eqosys", "http://127.0.0.1:9")`);
       await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}?menu=1`, 0);
-      await until(tab, "!!window.qmenu && qmenu.state().scenes?.drawn.length === 3");
+      await until(tab, "!!window.qmenu && qmenu.state().scenes?.drawn.length === 3 && qmenu.state().account.includes('Sign in')");
       let m = await menu(tab);
       expect([m.level, m.landing, m.ends, m.webgl, m.overflowX]).toEqual(["learn", null, { prev: true, next: false }, true, false]);
       // it stops at the ends: left at Learn stays on Learn
