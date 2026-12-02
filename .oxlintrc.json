@@ -1,7 +1,10 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["eslint", "typescript", "unicorn", "oxc"],
-  "jsPlugins": [{ "name": "anti-slop", "specifier": "./scripts/lint/anti-slop/index.ts" }],
+  "jsPlugins": [
+    { "name": "anti-slop", "specifier": "./scripts/lint/anti-slop/index.ts" },
+    { "name": "test-slop", "specifier": "./scripts/lint/test-slop/index.ts" }
+  ],
   "categories": { "correctness": "error" },
   "rules": {
     "no-unused-expressions": "off",
@@ -35,10 +38,13 @@
       "files": ["**/test/**", "**/tests/**", "**/*.test.ts", "**/*.test.tsx"],
       "rules": {
         "anti-slop/no-chained-type-assertions": "off",
-        "anti-slop/no-reflect-get": "off"
+        "anti-slop/no-reflect-get": "off",
+        "test-slop/no-constant-pin": "error",
+        "test-slop/no-source-text-assertions": "error",
+        "test-slop/no-weak-only-assertions": "error"
       }
     }
   ],
   // .rustybuns/ is written by the rustybuns CLI, not by hand.
-  "ignorePatterns": ["**/.rustybuns/**", "**/wasm-pkg/**", "scripts/lint/anti-slop/**"]
+  "ignorePatterns": ["**/.rustybuns/**", "**/wasm-pkg/**", "scripts/lint/anti-slop/**", "scripts/lint/test-slop/**"]
 }
