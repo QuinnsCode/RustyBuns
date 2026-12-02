@@ -60,11 +60,15 @@ plays each system over 20 seeds and prints how often the carrier is caught there
 commander (target 70% or more), the same commander slow on the picket (30% or less: scouts away, the jump bar 80 s
 early; at the Core, which has no picket, a line that had time to set), and the slow start with the sharp-micro brain (`sharpMicro` in `src/sim/ai.ts`: stern drive kills once the
 flagship covers the run, zones on a flood, fighters home to patch up; 50% or more). Retune the Chase constants
-(`SPOOL`, `BULWARK_RALLY` in `phases.ts`) against it; `test/chase.test.ts` pins both ends of a slow start on fixed seeds.
+(`SPOOL`, `BULWARK_RALLY`, the carrier's `TUNE` and where you `DROP` in, in `phases.ts`) against it; `test/chase.test.ts` pins both ends of a slow start on fixed seeds.
+On the big map (#6889) the chased carrier's drive is 3× a line carrier's, so a drive kill takes a run of strikes and
+sharp stern strikes win by a margin, not a few seconds: from a slow start the plain commander catches her 0-13% of the
+time and sharp micro 88-100% (8 seeds), and those hold with the spool 10 s either way. At the Speaker's anchorage you
+drop in closer, or the Core's patch clock lands on whoever broke its line fastest.
 `--mission` plays the bonus mission instead: skipped, won (the plain commander) and lost (nobody at the helm), then the
-next system and the rest of the chase. On 12 seeds a won convoy cuts their rally at the next system from 1.1 to 0.2, a
-won rescue lifts the next catch from 75% to 83%, and either takes chases won from 75% to 100%; a lost one costs half a
-point of rally.
+next system and the rest of the chase. On 12 seeds a won convoy cuts their rally at the next system from 0.8 to 0, and
+a lost one costs half a point of rally; on the big map the plain commander catches her and wins the chase every time
+either way, so the mission's catch and win columns read 100% throughout.
 
 **High, level and low:** the table stays flat for orders, and every wing flies in one of three layers over or under
 it. Capital ships sit at level, and every wing starts there. Pick wings and press **/** to climb or **,** to dive (about
@@ -146,8 +150,8 @@ wing picked, tap open space to send it there; the pen button, then a drag, draws
 **The big map** (#6823): battles, levels and the Armada start 8× further apart than they did (`BIG` in
 `src/sim/world.ts`). Capital ships move and shoot at that scale, so a ship duel keeps its timing; craft fly 3× faster,
 so a strike is a long trip you commit to (about a minute across a battle; a level's clocks wait out the extra crossing,
-`waitForCrossing` in `src/sim/levels.ts`). The theater, Slingshot, Into the Rift and the Chase keep the small map (the
-Chase's size is `CHASE_MAP`, waiting on its own balance pass, #6889). On the big map **wings fight in lines**: two wings that
+`waitForCrossing` in `src/sim/levels.ts`). The theater, Slingshot and Into the Rift keep the small map; the Chase is on
+the big one (`CHASE_MAP`, with its own balance pass, #6889). On the big map **wings fight in lines**: two wings that
 meet stand off `LINE.stand` apart, every craft holding its slot (screen a line abreast, tight a wedge, loose a ragged
 line) and firing on the nearest of the wing it faces, weaker at the edge of its reach. A wing sent at bombers or scouts
 closes to point blank; one near the ship it was sent at breaks into a strafing run. Test: `test/lines.test.ts`.
