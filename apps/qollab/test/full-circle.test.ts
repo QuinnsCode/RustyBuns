@@ -86,8 +86,12 @@ async function player(email: string): Promise<Tab> {
 const party = (tab: Tab) => tab.eval<{ code: string; names: string[]; host: boolean; room: string | null; seat: number | null } | null>(`window.starterGame.state().party`);
 const click = (tab: Tab, id: string) => tab.eval(`document.getElementById(${JSON.stringify(id)}).click()`);
 
-test.skipIf(!chromePath())("one starter game around the loop: listed in the Library, then two friends in one room by its code", async () => {
-  const boss = await signUp("Boss", ADMIN), ada = await signUp("Ada", "ada@example.com"), bo = await signUp("Bo", "bo@example.com");
+// The loop in three steps, one test each, in order (each reads what the last left): the cookies of the people, and the host's page.
+let ada = "", bo = "", host: Tab;
+
+test("one starter game around the loop: made, deployed, reviewed and listed in the Library", async () => {
+  const boss = await signUp("Boss", ADMIN);
+  ada = await signUp("Ada", "ada@example.com"); bo = await signUp("Bo", "bo@example.com");
 
   // The maker's studio starts it with New game: a draft with no site yet, then off to codeSplitter to make it from the starter.
   const studio = (await tool("eq_studio_make", { name: "Ada's Games", kind: "team" }, ada)).id;
@@ -123,11 +127,16 @@ test.skipIf(!chromePath())("one starter game around the loop: listed in the Libr
   const [shelf] = (await tool("eq_studios", {}, ada)).studios;
   expect(shelf.apps.find((a: { id: string }) => a.id === "starter-game")).toMatchObject({ play: expect.stringContaining(SITE) });
 
+});
+
+// Its own limit, which the CI's timing check reads (it can't read the file's, a sum): a minute, well past a cold Vite bundle.
+test.skipIf(!chromePath())("two friends in one room by its code", async () => {
   // Ada and Bo are friends (the starter's party lets the host's friends in with the code).
   await route("/do/befriend", { form: { email: "ada@example.com" }, cookie: bo });
   await route("/do/accept", { form: { id: (await idOf("bo@example.com"))! }, cookie: ada });
 
-  const host = await player("ada@example.com"), guest = await player("bo@example.com");
+  host = await player("ada@example.com");
+  const guest = await player("bo@example.com");
   await click(host, "make");
   await waitFor(host, "a party code", `window.starterGame.state().party?.names.length === 1`, 15_000, "window.starterGame.state()");
   const { code } = (await party(host))!;
@@ -150,7 +159,9 @@ test.skipIf(!chromePath())("one starter game around the loop: listed in the Libr
   expect(a.names.sort()).toEqual(["Ada", "Bo"]);
   expect(b.names.sort()).toEqual(["Ada", "Bo"]);
   for (const tab of [host, guest]) expect(tab.noise.filter((n) => n.startsWith("uncaught"))).toEqual([]);
+}, 60_000);
 
+test.skipIf(!chromePath())("the game keeps Ada's progress on eqosys, another device brings it back, and the Library listing has Keep and Play", async () => {
   // Ada's round ends, and the game keeps her progress on her eqosys account (PUT /q/save/progress with her token).
   await waitFor(host, "Ada's round over and saved", `window.starterGame.state().phase === "over" && window.starterGame.state().progress.saved > 0`, 60_000, "window.starterGame.state()");
   const played = await host.eval<{ best: number; rounds: number }>(`window.starterGame.state().progress`);
@@ -165,4 +176,4 @@ test.skipIf(!chromePath())("one starter game around the loop: listed in the Libr
   expect((await tool("eq_apps", {}, ada)).apps.find((a: { id: string }) => a.id === "starter-game").mine).not.toBeNull();
   expect((await tool("eq_studios", {}, ada)).studios[0].apps.find((a: { id: string }) => a.id === "starter-game").play).toContain(SITE);
   expect(other.noise.filter((n) => n.startsWith("uncaught"))).toEqual([]);
-});
+}, 60_000);
