@@ -111,8 +111,8 @@ test.skipIf(!chromePath())("one starter game around the loop: listed in the Libr
   await guest.eval(`document.getElementById("joincode").value = ${JSON.stringify(code.toLowerCase())}; document.getElementById("join").requestSubmit()`);
   for (const tab of [host, guest]) await waitFor(tab, "both in the party", `window.starterGame.state().party?.names.length === 2`, 15_000, "window.starterGame.state()");
   // Only the host has Start; the friend has Ready, and Start waits on it.
-  expect(await host.eval(`[document.getElementById("start").hidden, document.getElementById("ready").hidden]`)).toEqual([false, true]);
-  expect(await guest.eval(`[document.getElementById("start").hidden, document.getElementById("ready").hidden]`)).toEqual([true, false]);
+  expect(await host.eval<boolean[]>(`[document.getElementById("start").hidden, document.getElementById("ready").hidden]`)).toEqual([false, true]);
+  expect(await guest.eval<boolean[]>(`[document.getElementById("start").hidden, document.getElementById("ready").hidden]`)).toEqual([true, false]);
   await click(guest, "ready");
   await waitFor(host, "Bo ready", `document.getElementById("crew").textContent.includes("Bo (ready)")`);
   await click(host, "start");
