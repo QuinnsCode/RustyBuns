@@ -1039,7 +1039,7 @@ function stepWing(w: World, g: Wing, dt: number) {
   if (g.state === "out" && g.order.k === "attack" && g.breaks && !g.dive) {
     const o = g.order, p = PUSH[g.push], t = pos(w, o.target, o.targetIs);
     if (g.pressOn !== o.target) { g.pressOn = o.target; g.pressFrom = 0; g.pressSize = live.length; }
-    if (!g.pressFrom && t && (live.some((c) => c.foe) || dist(g.x, g.z, t.x, t.z) < TORP.launch + 100)) g.pressFrom = w.t;
+    if (!g.pressFrom && t && (live.some((c) => c.foe) || dist(g.x, g.z, t.x, t.z) < (TORP.launch + 100) * w.scale.craft)) g.pressFrom = w.t;
     if ((g.pressFrom && w.t - g.pressFrom > p.len) || 1 - live.length / Math.max(1, g.pressSize) >= p.loss + 1e-9) breakOff(w, g);
   }
   let goal = wingGoal(w, g);
