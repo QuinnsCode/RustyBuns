@@ -8,6 +8,10 @@ export type DesignListDeps = {
   /** This studio's designs, or null when this room has no World (the desktop's, a solo walk). */
   studio(): Design[] | null;
   send(m: DesignClient): void;
+  /** May this player change the studio's designs (the World lets anyone who may play)? */
+  may(): boolean;
+  /** Where Change layout goes for one of the studio's designs (the Event Planner), or null when the room has no name. */
+  planner(id: string): string | null;
   mine: ReturnType<typeof myDesigns>;
 };
 
@@ -38,6 +42,7 @@ export function designList(deps: DesignListDeps) {
     if (studio && !(here.contains(document.activeElement) && document.activeElement?.tagName === "INPUT")) {
       here.replaceChildren(...head("This studio", studio.map((d) => row(
         rename(d),
+        ...(deps.may() && deps.planner(d.id) ? [iconButton("layout-template", `Change layout of ${d.name}`, () => { window.open(deps.planner(d.id)!, "_blank"); })] : []),
         iconButton("download", `Take a copy of ${d.name}`, () => void deps.mine.keep(copyOf(d)).then((r) => { said.textContent = r.ok ? `${d.name} is in your designs` : r.why; return refresh(); })),
         iconButton("trash-2", `Bin ${d.name} from this studio`, () => deps.send({ t: "design-bin", id: d.id })),
       ))));
