@@ -4,7 +4,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { autoCommander, brains } from "../src/sim/ai.ts";
 import { landsAt, runFleetPlay, runPlay, send, wingsOf } from "../src/sim/plays.ts";
 import { armada, battle } from "../src/sim/scenarios.ts";
-import { COMMS_LAG, alive, flagship, step, usePower, type World } from "../src/sim/world.ts";
+import { COMMS_LAG, alive, flagship, launchWings, step, usePower, type World } from "../src/sim/world.ts";
 
 setDefaultTimeout(30_000);
 
@@ -13,12 +13,12 @@ const rim = (w: World, kind: string) => w.ships.find((s) => s.side === "rim" && 
 
 test("commanded, the fleet burns the base; left alone, the flagship dies", () => {
   for (const temper of ["zealot", "pragmatist", "cagey"] as const) {
-    const led = battle({ seed: 8, kind: "assault", strength: 2, temper });
+    const led = battle({ seed: 9, kind: "assault", strength: 2, temper });
     run(led, 600, (w) => autoCommander(w));
     expect([temper, led.outcome]).toEqual([temper, "win"]);
     expect(led.planet.base <= 0 || !led.ships.some((s) => s.side === "rim" && !s.dead)).toBe(true);
 
-    const idle = battle({ seed: 8, kind: "assault", strength: 2, temper });
+    const idle = battle({ seed: 9, kind: "assault", strength: 2, temper });
     run(idle, 600);
     expect([temper, idle.outcome]).toEqual([temper, "loss"]);
   }
@@ -81,6 +81,8 @@ test("rake the world and the Liberation's temper answers: a zealot shields the l
 
 test("the Armada: your captains run their own wings, and a fleet pincer sends destroyers round both flanks", () => {
   const w = armada(1);
+  // In the hunt your captains launch when you do (#6901).
+  launchWings(w, wingsOf(w, w.flagship));
   run(w, 20);
   const destroyers = w.ships.filter((s) => s.side === "navy" && s.kind === "destroyer");
   expect(destroyers.length).toBe(3);

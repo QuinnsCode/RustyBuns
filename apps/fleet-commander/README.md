@@ -65,6 +65,12 @@ On the big map (#6889) the chased carrier's drive is 3× a line carrier's, so a 
 sharp stern strikes win by a margin, not a few seconds: from a slow start the plain commander catches her 0-13% of the
 time and sharp micro 88-100% (8 seeds), and those hold with the spool 10 s either way. At the Speaker's anchorage you
 drop in closer, or the Core's patch clock lands on whoever broke its line fastest.
+With the hunt on in the Chase and cagey captains probing (#6901, #6892), the spool stays 190 s (80 s warned): moving it
+moves the slow start and sharp micro together, so the lever that splits them is the Speaker's drop (900, from 800).
+On 20 seeds the good plan catches her 100% everywhere, the slow start 15-50% (Pyre, the first and softest system, is
+the high one), and sharp micro from the slow start 60-100%. `BULWARK_RALLY` stays 3: a quick chase never rallies
+that far, and at 2 the bulwark sinks the good plan at Hollow. In the hunt the sharp brain sends its fighters up to
+meet a wave, as the by-the-book commander does.
 `--mission` plays the bonus mission instead: skipped, won (the plain commander) and lost (nobody at the helm), then the
 next system and the rest of the chase. On 12 seeds a won convoy cuts their rally at the next system from 0.8 to 0, and
 a lost one costs half a point of rally; on the big map the plain commander catches her and wins the chase every time
@@ -165,9 +171,13 @@ in first, then launch. The Lumidian captains time their own launch by temper (`T
 a zealot launches far and early, a pragmatist at middle range, a cagey captain when you are close. Any captain
 scrambles once your wings come near. The goal line opens with the beat: *Decks holding*, *Their wave*, *Hold the
 line*, *Our counter*. Hold the deck all battle and the carrier jumps: in the hunt that is a loss. Its jump spools
-280 s (`JUMP` in `src/sim/scenarios.ts`). On 8 seeds × 3 tempers, `autoCommander` launching by the book wins
-75%, launching everything at once 12.5%, and never launching 0%. The lessons, the Theater and the Chase don't hunt
-yet. Test: `test/hunt.test.ts`.
+280 s (`JUMP` in `src/sim/scenarios.ts`). A cagey captain probes and falls back (`TEMPER_PUSH`). On 8 seeds × 3
+tempers, `autoCommander` launching by the book wins 54% (a cagey captain holds it to 2 of 8), launching everything
+at once 8%, and never launching 0%. In the Armada your captains launch when you do: until the Sovereign's deck goes
+up only a scramble sends theirs, and then only their fighters. A captain of yours hunting the spooling carrier stands
+off just outside her guns and sends its wings, because guns don't take a quarry, strikes do. "All at once" launches
+the captains' decks too. On 8 seeds the Armada is won 3 of 8 by the book, 4 of 8 all at once, 0 never. The Chase hunts
+too (#6901); the lessons and the Theater don't. Test: `test/hunt.test.ts`.
 
 **The view** (#6823): the battles are a big map, so the camera goes from one hull up close out to the whole battle on one
 screen (the furthest zoom fits the planet and both fleets, from `mapBounds` in `src/view/minimap.ts`; the theater and

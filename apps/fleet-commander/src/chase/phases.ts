@@ -30,8 +30,9 @@ export const waveAt = (n: number) => REINFORCE.first + REINFORCE.every * n;
  *  big map a strike is a long trip, so these are tuned with the drive in TUNE against scripts/balance.ts (#6889). */
 export const SPOOL = { time: 190, warned: 80, core: 20 };
 /** How far out your flagship drops in, on the chart: 1100 everywhere, but closer at the Speaker's anchorage, where the
- *  Core's patch clock otherwise lands on whoever broke its line fastest. */
-const DROP = { out: 1100, speaker: 800 };
+ *  Core's patch clock otherwise lands on whoever broke its line fastest. 900 with the hunt on (#6901): 800 lets a slow
+ *  start catch the Speaker as often as sharp micro, 1000 and sharp micro rarely does. */
+const DROP = { out: 1100, speaker: 900 };
 /** How long after her engines die (and the cornered cat has had its say) a drifting carrier counts as taken. */
 const BOARD = 25;
 /** How much tougher the carrier you chase is than a line carrier: her hull, shields and drive. A tough drive makes a
@@ -88,6 +89,8 @@ export function phaseWorld(c: Chase): World {
   w.scale = CHASE_MAP;
   w.rimTemper = "cagey";
   w.layers = true;
+  // The hunt (#6901): decks hold until launched and open space wears a wave, as on every big-map battle.
+  w.hunt = true;
   w.limit = spec.limit + 60;
   const redoubt = { x: 2100, z: -150 };
   // The planet is only scenery here, and the point their captains fall back round: it has no base worth raking.
