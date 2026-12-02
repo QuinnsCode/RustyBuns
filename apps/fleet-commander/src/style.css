@@ -292,3 +292,11 @@ body.theater #deck { left: 268px; }
   #banner { top: auto; bottom: calc(var(--deck-h, 90px) + 4px); font-size: 13px; padding: 4px 10px; }
   #intent { top: calc(var(--top-h, 50px) + var(--aim-h, 40px)); font-size: 13px; }
 }
+
+/* A calmer battle (#6865): what does not need watching shows when you ask (hover, pick) or when it changes. */
+#clock.quiet { display: none; }
+/* The focus meter crawls all battle: the power buttons light when there is enough for each. */
+#focus .bar { display: none; }
+#roster .card.ship:not(.sel, .hurt, :hover) .meter { display: none; }
+#roster .card[data-slot] { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+#roster .card.lift { cursor: grabbing; border-color: var(--navy); background: rgba(40, 70, 100, 0.85); }

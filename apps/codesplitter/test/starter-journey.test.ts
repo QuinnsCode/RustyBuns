@@ -1,0 +1,103 @@
+// A new app from the starter, started inside codeSplitter (#6841): your profile's repo bar has "From the starter",
+// which asks for a name and title and makes the repo (POST /api/github/starter) from a faked GitHub. ⌘K has the
+// same entry. The app is the real worker; the page is served from source, so this needs a browser (Bun.WebView)
+// and skips without one.
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { buildLucide } from "../src/lucide-subset.ts";
+import { STARTER } from "../src/starter.ts";
+import { dirs, fakeGitHub, git, local } from "./tarball-kit.ts";
+import { closeView, openView } from "./webview.ts";
+
+setDefaultTimeout(30_000);
+
+const browser = typeof Bun.WebView === "function";
+const src = join(import.meta.dir, "../src");
+const was = { ...STARTER };
+let server: ReturnType<typeof Bun.serve>;
+let view: InstanceType<typeof Bun.WebView>;
+let call: Awaited<ReturnType<typeof local>>;
+let restore = () => {};
+let scratch = "";
+
+/** A GitHub repo "o/big" with a starter folder in it, and its tarball. */
+function upstream() {
+  const dir = mkdtempSync(join(tmpdir(), "cs-starter-ui-"));
+  dirs.push(dir);
+  const files = { "README.md": "the whole repo\n", "game/package.json": '{ "name": "starter-game" }\n', "game/src/main.ts": "// Starter Game\nwindow.starterGame = harness;\n" };
+  for (const [p, c] of Object.entries(files)) { mkdirSync(join(dir, p, ".."), { recursive: true }); writeFileSync(join(dir, p), c); }
+  git(dir, "init", "-q", "-b", "main"); git(dir, "add", "-A"); git(dir, "commit", "-q", "-m", "the tip");
+  const sha = git(dir, "rev-parse", "HEAD"), tgz = join(dir, "..", `${sha}.tgz`);
+  dirs.push(tgz);
+  git(dir, "archive", "--format=tar.gz", `--prefix=o-big-${sha.slice(0, 7)}/`, "-o", tgz, "HEAD");
+  return { dir, sha, tgz };
+}
+
+beforeAll(async () => {
+  if (!browser) return;
+  const { dir, sha, tgz } = upstream();
+  call = await local({ GH_CLI: "off" });
+  // The starter reads each file of its folder from raw.githubusercontent.com, which the fake serves from `dir`.
+  restore = fakeGitHub(sha, tgz, { dir, limited: true });
+  Object.assign(STARTER, { repo: "o/big", folder: "game" });
+  await call("ana", "/api/login", { method: "POST", body: JSON.stringify({ name: "ana" }) });
+  scratch = mkdtempSync(join(tmpdir(), "starter-journey-"));
+  await buildLucide(src, join(scratch, "lucide.min.js"), join(scratch, ".lucide"));
+  const cmds = await Bun.build({ entrypoints: [join(src, "commands-global.ts")], target: "browser", format: "iife" });
+  const commands = await cmds.outputs[0].text();
+  // The UI kit (ui.dialog) is its own script, /ui.js: without it the starter dialog never opens.
+  const kit = await Bun.build({ entrypoints: [join(src, "ui-global.ts")], target: "browser", format: "iife" });
+  const uiKit = await kit.outputs[0].text();
+  const file = (path: string, type: string) => new Response(Bun.file(path), { headers: { "content-type": type } });
+  server = Bun.serve({
+    port: 0,
+    fetch: (req) => {
+      const { pathname, search } = new URL(req.url);
+      if (pathname === "/") return file(join(src, "client.html"), "text/html");
+      if (pathname === "/vendor/lucide.min.js") return file(join(scratch, "lucide.min.js"), "text/javascript");
+      if (pathname === "/ui.js") return new Response(uiKit, { headers: { "content-type": "text/javascript" } });
+      if (pathname === "/commands.js") return new Response(commands, { headers: { "content-type": "text/javascript" } });
+      if (pathname.startsWith("/fonts/")) return file(join(src, pathname), "text/css");
+      // The browser is ana, signed in.
+      // This server is the site: the worker behind it is at another origin, so the browser's Origin would read as cross-site.
+      const headers = new Headers(req.headers); headers.delete("origin"); headers.delete("sec-fetch-site");
+      return call("ana", pathname + search, { method: req.method, headers, body: req.body });
+    },
+  });
+  view = await openView(`http://localhost:${server.port}/#/u/ana`);
+}, 60_000);
+afterAll(() => {
+  restore(); Object.assign(STARTER, was);
+  if (browser) { closeView(view); server?.stop(true); rmSync(scratch, { recursive: true, force: true }); }
+});
+
+const ev = (js: string) => view.evaluate(js);
+/** Where the page stood when a wait gave up: its route, the headings a person sees, and what any form said. */
+const where = () => ev(`JSON.stringify({ hash: location.hash,
+  headings: [...document.querySelectorAll("h1, h2, dialog[open] b")].filter((h) => h.getClientRects().length).map((h) => h.textContent.trim()).slice(0, 30),
+  said: [...document.querySelectorAll(".formmsg")].map((m) => m.textContent.trim()).filter(Boolean) })`);
+async function until(js: string, what: string, ms = 15_000) {
+  for (let i = 0; i < ms / 100; i++) { if (await ev(js)) return; await Bun.sleep(100); }
+  throw new Error(`never saw ${what}; the page: ${await where()}`);
+}
+
+test.skipIf(!browser)("From the starter on your repo bar makes a new app of yours holding the starter's files", async () => {
+  await until(`!!document.querySelector("#newrepo [data-starter]")`, "From the starter on the repo bar");
+  // ⌘K finds it too: the palette loads its commands when it opens (onOpen), so do what opening does
+  await ev(`webTools(true).then(() => (window.__tools = true))`);
+  await until(`window.__tools === true`, "the palette's commands");
+  expect(await ev(`rbCommands.listCommands().some((c) => c.title === "New app from the starter")`)).toBe(true);
+  await ev(`document.querySelector("#newrepo [data-starter]").click()`);
+  await until(`!!document.querySelector("#starterform")`, "the starter dialog");
+  // the words people see say nothing of git
+  expect(await ev(`/\\b(git|commit|branch|clone|push|pull|fork)\\b/i.test(document.querySelector("#starterform").closest("dialog, [role=dialog]")?.textContent ?? document.querySelector("#starterform").textContent)`)).toBe(false);
+  await ev(`(() => { const f = document.querySelector("#starterform"); f.name.value = "rocket-golf"; f.title.value = "Rocket Golf!"; f.requestSubmit(); })()`);
+  // A new repo opens on its README, so its page is "#/r/…" for a moment and then "#/f/…/README.md": either is the new repo's page.
+  await until(`/^#\\/[rf]\\/ana\\/rocket-golf(\\/|$)/.test(location.hash)`, "the new repo's page");
+
+  const repo = await call.artifacts.get("ana--rocket-golf"), read = async (path: string) => (await repo.readFile({ ref: "main", path }))!.text();
+  expect(await read("src/main.ts")).toBe("// Rocket Golf!\nwindow.rocketGolf = harness;\n");
+  expect(JSON.parse(await read("package.json")).name).toBe("rocket-golf");
+});

@@ -115,6 +115,12 @@ export async function finish(env: Env, run: Run) {
     deployment: { id: run.id, sha: run.commit ?? null, environment: run.stage, task: d.trigger, creator: { login: d.by } },
     deployment_status: { state: ok ? "success" : "failure", environment: run.stage, environment_url: run.url ?? null, description: run.note ?? null },
   });
+  // A starter game's first real deploy fills in its eqosys listing and its SIGN_IN_FROM, for its maker (eqosys-ship.ts, #6833).
+  if (d && ok && run.url && (d.trigger === "button" || d.trigger === "commit")) {
+    const dir = (await settings(env, d.owner, d.repo)).dir;
+    await (await import("./eqosys-ship.ts")).afterRealDeploy(env, d.owner, d.repo, d.by, { stage: run.stage, url: run.url, commit: run.commit, dir })
+      .catch((e: Error) => console.error(`codeSplitter: after ${d.owner}/${d.repo}'s deploy: ${e.message}`));
+  }
 }
 
 const hostedStub = (env: Env, owner: string, repo: string) => env.DEPLOY_RUNNER!.get(env.DEPLOY_RUNNER!.idFromName(`${owner}/${repo}`));

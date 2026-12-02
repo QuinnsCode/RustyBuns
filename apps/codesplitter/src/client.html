@@ -965,6 +965,8 @@
   .keyrow > span { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: center; } .keyrow > span svg { flex: none; color: var(--muted); }
   .keyrow .keycap { font: 600 12.5px var(--mono); min-width: 34px; justify-content: center; } .keyrow .rec { border-color: var(--accent); color: var(--accent); }
   .formmsg.ok { color: var(--muted); }
+  .formmsg.busy { display: flex; align-items: center; gap: 6px; color: var(--muted); } .formmsg.busy svg { width: 15px; height: 15px; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } } @media (prefers-reduced-motion: reduce) { .formmsg.busy svg { animation: none; } }
   .small { font-size: 12.5px; }
   .rule { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-top: 1px solid var(--border); font-size: 13px; color: var(--faint); }
   .rule:first-of-type { border-top: 0; }
@@ -2871,6 +2873,12 @@ const DOCK_TAB_OF = {
   features: ["agents", "beam", "dependencies", "rusty-buns", "deploy", "preview-deploy"],
 };
 const dockTabOf = (key) => Object.keys(DOCK_TAB_OF).find((t) => DOCK_TAB_OF[t].includes(key)) ?? "code";
+/** Main moved: the Deploy and Preview panels read their review again (#6850). */
+const committed = () => document.dispatchEvent(new Event("cs:committed"));
+/** Calls `fn` on each commit while `el` is on the page. */
+const onCommit = (el, fn) => { const f = () => (el.isConnected ? fn() : document.removeEventListener("cs:committed", f)); document.addEventListener("cs:committed", f); };
+/** Bring up the dock tab a side panel's element sits on, then scroll to it: a panel on another tab is hidden (#6843). */
+const toPanel = (t) => { $(".details")?.showPanel?.(t.closest(".sec")?.dataset.key); t.scrollIntoView({ block: "center", behavior: "smooth" }); };
 /** Make the details side a dock: tabs along the top, width snaps, a resize edge. */
 function dock() {
   const wb = $(".wb"), aside = $(".details");
@@ -4101,7 +4109,7 @@ const views = {
       <div class="prof-grid"><div>
         ${agent ? "" : sec("top8", top8Box(user.top8 ?? [], mine))}
         ${sec("repos", `<div class="box"><div class="bar">${icon("book-marked")}<b>${agent ? "Works in" : "Repos"}</b>
-          ${mine ? `<form id="newrepo" class="barform"><div class="seg" role="group" aria-label="Add a repo"><button type="button" class="on" aria-pressed="true" data-mode="new" title="Start an empty repo">${icon("plus")}Create new</button><button type="button" aria-pressed="false" data-mode="gh" title="Bring in a repo that already exists on GitHub">${OCTOCAT}Dig from GitHub</button></div><input name="name" placeholder="new-repo" required><select name="visibility" aria-label="Visibility"><option value="public">Public</option><option value="private">Private</option></select><button class="btn" title="an empty repo">${icon("plus")}Create</button></form>` : ""}</div>
+          ${mine ? `<form id="newrepo" class="barform"><div class="seg" role="group" aria-label="Add a repo"><button type="button" class="on" aria-pressed="true" data-mode="new" title="Start an empty repo">${icon("plus")}Create new</button><button type="button" aria-pressed="false" data-mode="gh" title="Bring in a repo that already exists on GitHub">${OCTOCAT}Dig from GitHub</button><button type="button" data-starter title="A new app of yours from the starter game, ready to play">${icon("gamepad-2")}From the starter</button></div><input name="name" placeholder="new-repo" required><select name="visibility" aria-label="Visibility"><option value="public">Public</option><option value="private">Private</option></select><button class="btn" title="an empty repo">${icon("plus")}Create</button></form>` : ""}</div>
           <div class="body folders">${shown.map((r) => `<a href="#/r/${r.owner}/${r.name}" title="${r.level ? `forked from ${esc(r.level)}` : esc(r.name)}">${icon(r.visibility === "private" ? "folder-lock" : "folder")}<span class="fname">${agent ? `${esc(r.owner)}/` : ""}${esc(r.name)}</span><span class="when">${ago(r.created_at)}</span></a>`).join("") || '<span class="muted">empty: dig it up?</span>'}</div></div>`)}
         ${sec("pulse", pulse ? `<div class="pulse-free" id="pulse-box"></div>` : "")}
         ${invites.length ? `<div class="box" id="invites"><div class="bar">${icon("mail")}<b>Invited to</b><span class="muted">crews waiting on you: open one to look, then join</span></div><div class="body list">${invites.map(inviteRow).join("")}</div></div>` : ""}
@@ -4156,6 +4164,7 @@ const views = {
       f.name.placeholder = gh ? "paste a GitHub link or owner/name" : "new-repo";
       f.visibility.hidden = gh; f.querySelector(".btn").lastChild.textContent = gh ? "Dig" : "Create"; f.name.focus();
     }));
+    $("#newrepo [data-starter]")?.addEventListener("click", () => { const f = $("#newrepo"); starterDialog(f.dataset.mode === "gh" ? "" : f.name.value.trim(), "", f.visibility.value); });
     $("#newrepo")?.addEventListener("submit", async (e) => {
       e.preventDefault(); const f = e.target;
       if (f.dataset.mode === "gh") { const g = openDig(); g.repo.value = f.name.value; g.repo.dispatchEvent(new Event("input", { bubbles: true })); return; }
@@ -4252,8 +4261,7 @@ const views = {
     el.querySelector("[data-files]")?.addEventListener("click", () => { const f = el.querySelector(".gfiles"); f.hidden = !f.hidden; });
     el.querySelectorAll("[data-jump]").forEach((b) => b.addEventListener("click", () => {
       const t = document.getElementById(b.dataset.jump);
-      if (t) $(".details")?.showPanel?.(t.closest(".sec")?.dataset.key);
-      if (t) t.scrollIntoView({ block: "center", behavior: "smooth" }); else location.hash = `#/r/${owner}/${repo}`;
+      if (t) toPanel(t); else location.hash = `#/r/${owner}/${repo}`;
     }));
     clearTimeout(el._t);
     el._t = setTimeout(() => views.wireGitBar(owner, repo), 10_000);
@@ -4953,6 +4961,7 @@ const views = {
       draw(d, force);
       if (d.run && !d.run.done) timer = setTimeout(poll, 1000);
     };
+    onCommit(el, () => poll(true));
     poll();
   },
   /** Outgoing webhooks: a URL per hook, the events it hears, each with its last delivery and its log. */
@@ -5185,7 +5194,7 @@ const views = {
         try { await api(tryBase, { save: true }); } catch (err) { toast(err.message); }
         poll();
       });
-      el.querySelector("#ship-more")?.addEventListener("click", () => { el.hidden = true; setTimeout(() => document.getElementById("deploy")?.scrollIntoView({ block: "center", behavior: "smooth" }), 0); });
+      el.querySelector("#ship-more")?.addEventListener("click", () => { el.hidden = true; setTimeout(() => { const t = document.getElementById("deploy"); if (t) toPanel(t); }, 0); });
       el.querySelector("#ship-form")?.addEventListener("input", () => { form = true; });
       el.querySelector("#ship-form")?.addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -5227,7 +5236,8 @@ const views = {
     const el = $("#preview"), base = `/repos/${owner}/${repo}/preview`;
     if (!el) return;
     const STEPS = PREVIEW_STEPS;
-    let sel = null, timer = null;
+    // Why the last press didn't start one stays under the button, not in a toast that fades (#6844); a 409 is the deploy review.
+    let sel = null, timer = null, why = null;
     const draw = (d) => {
       const run = d.run, by = Object.fromEntries((run?.steps ?? []).map((s) => [s.key, s]));
       sel ??= run?.steps.find((s) => s.status === "running")?.key ?? null;
@@ -5239,16 +5249,18 @@ const views = {
         ${runFix(run, `preview-deploy ${owner}/${repo}`)}
         ${shown ? `<pre style="max-height:220px;overflow:auto;font:400 11.5px/1.45 var(--mono);white-space:pre-wrap;color:var(--muted);margin:4px 0">${esc(shown.out || "(waiting)")}</pre>` : ""}
         <button class="btn primary" id="preview-run"${!d.can_run || (run && !run.done) ? " disabled" : ""} title="${d.can_run ? "" : "Runs on the desktop app, with your own logins"}">${icon("rocket")}${run && !run.done ? "Running…" : "Deploy a preview"}</button>
+        ${why ? `<p class="formmsg" id="preview-why" style="margin-top:4px">${esc(why.text)}${why.review ? ` <a href="#deploy" data-review>Read the review</a>` : ""}</p>` : ""}
         <p class="muted" style="font-size:12px;margin-top:4px">${note("Deploys this repo's <code>rustybuns.config.ts</code> (in the folder set under Deploy, for a monorepo) to its targets as a throwaway stage, with the logins on this machine, checks it answers, then destroys it.")}</p>
         ${runLog((d.history ?? []).filter((h) => h.id !== run?.id))}`;
       const np = el.querySelector("pre");
       if (np && stick) np.scrollTop = np.scrollHeight;
       el.querySelectorAll("[data-step]").forEach((b) => b.addEventListener("click", () => { sel = sel === b.dataset.step ? null : b.dataset.step; draw(d); }));
       $("#preview-run").addEventListener("click", async () => {
-        sel = null;
-        try { await api(base, {}); } catch (err) { toast(err.message); }
+        sel = null; why = null;
+        try { await api(base, {}); } catch (err) { why = { text: err.message, review: err.failure?.status === 409 && !!$("#deploy") }; }
         poll();
       });
+      el.querySelector("[data-review]")?.addEventListener("click", (e) => { e.preventDefault(); toPanel($("#deploy")); });
       icons();
     };
     const poll = async () => {
@@ -5263,6 +5275,7 @@ const views = {
       if (d.run && !d.run.done) timer = setTimeout(poll, 1000);
     };
     el.addEventListener("click", (e) => { if (e.target.closest("[data-step]")) el.dataset.picked = "1"; if (e.target.closest("#preview-run")) delete el.dataset.picked; });
+    onCommit(el, () => { why = null; poll(); });
     poll();
   },
   /** Open branches, each reviewed against main as it is now, with a merge button. */
@@ -5494,7 +5507,7 @@ const views = {
       private: () => needSel("lock", SEL),
       share: () => needSel("share", SEL),
       invite: () => $("#invite")?.click(),
-      deploy: () => go("deploy", (t) => t.scrollIntoView({ block: "center", behavior: "smooth" })),
+      deploy: () => go("deploy", toPanel),
     };
     bar.querySelectorAll("[data-flow]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); cur = b.dataset.flow; acts[cur]?.(); }));
     // Carried here from another page: do the step now the controls exist.
@@ -5740,6 +5753,7 @@ const views = {
   },
 
   async f(owner, repo, path) {
+    const turn = routeN; // a newer page drawn while this one read: this one stops (route())
     // On a branch (the switcher's pick), every read and edit goes to the branch's copy of the file.
     // Everything is asked for at once, on the branch this browser picked; only a branch that went away asks again.
     const base = `/repos/${owner}/${repo}/do`, qOn = (b) => "?path=" + encodeURIComponent(path) + (b ? `&branch=${encodeURIComponent(b)}` : "");
@@ -5760,6 +5774,7 @@ const views = {
     // A file the branch deleted won't open on it: the error page offers main again.
     const onBranch = (e) => { if (branch) e.onBranch = [owner, repo, branch]; throw e; };
     const [commits, firstDoc] = await Promise.all(early.map((x) => x.catch(onBranch)));
+    if (turn !== routeN) return;
     r.here = here;
     const stale = remembered;
     let doc = firstDoc, shownCommits = commits, viewing = null, sel = null;
@@ -6280,12 +6295,20 @@ const views = {
     $("#here-faces").addEventListener("click", onHere); $("#here-list").addEventListener("click", onHere);
     $("#here-filter").addEventListener("input", drawCrew);
     (box.closest(".scroll") ?? window).addEventListener("scroll", () => { if (above.size && (scroller()?.scrollTop ?? scrollY) === 0) { above.clear(); drawCrew(); } }, { passive: true });
-    setClaims(await api(`${base}/claims${q}`).catch(() => []));
+    const firstClaims = await api(`${base}/claims${q}`).catch(() => []);
+    if (turn !== routeN) return;
+    setClaims(firstClaims);
     ctx.claims = standing;
     // The game's "smash the removed lines": a revision pair of this file.
     const smashHref = (from, to) => `/play.html#r/${owner}/${repo}?path=${encodeURIComponent(path)}&from=${from}&to=${to}`;
     // Newest first, so a commit's parent is the next one down.
-    const drawCommits = (cs) => $("#commits").innerHTML = (shownCommits = cs, "") + cs.map((c, i) => `<div class="commit"><code>${esc(c.sha.slice(0, 7))}</code><span>${esc(c.message)}</span><span class="muted">@${esc(c.by)} · r${c.rev}${c.rev > (cs[i + 1]?.rev ?? 0) ? ` · <a href="${smashHref(cs[i + 1]?.rev ?? 0, c.rev)}" title="smash the lines this commit took out">smash</a>` : ""}</span></div>`).join("") || '<span class="muted">Not committed yet. Search only sees committed files.</span>';
+    const drawCommits = (cs) => $("#commits").innerHTML = (shownCommits = cs, "") + cs.map((c, i) => `<div class="commit"><code>${esc(c.sha.slice(0, 7))}</code><span>${esc(c.message)}</span><span class="muted">@${esc(c.by)} · r${c.rev}${c.rev > (cs[i + 1]?.rev ?? 0) ? ` · <a href="${smashHref(cs[i + 1]?.rev ?? 0, c.rev)}" title="smash the lines this commit took out">smash</a>` : ""}</span></div>`).join("") || (inGit(), '<span class="muted">…</span>');
+    // A file that came in with the repo (Create, Dig, the starter) has its commits in git, none made here yet: list git's (#6849).
+    const inGit = () => api(`/repos/${owner}/${repo}/gitpath?path=${encodeURIComponent(path)}&limit=10`).catch(() => null).then((g) => {
+      if (shownCommits.length || !$("#commits")) return;
+      $("#commits").innerHTML = (g?.commits ?? []).map((c) => `<div class="commit"><code>${esc(c.hash.slice(0, 7))}</code><span>${esc(c.subject)}</span><span class="muted">${esc(c.author)} · in git</span></div>`).join("")
+        || '<span class="muted">Not committed yet. Search only sees committed files.</span>';
+    });
     const edit = (el) => {
       const held = claimOf.get(el.dataset.id);
       if (held && !mine(held)) return toast(held.bot ? `An agent is working on this line${held.task ? `: ${held.task}` : ""}. Lift its claim under Here now to take it back` : `@${held.who} is holding this line`);
@@ -6360,7 +6383,9 @@ const views = {
           if (r.home === "local") pushClash((await api(`/repos/${owner}/${repo}`).catch(() => null))?.pushClash);
           return;
         }
-        $("#msg").value = ""; $("#commit-form").hidden = true;
+        $("#msg").value = ""; $("#commit-form").hidden = true; committed();
+        // The socket tells everyone else; this page lists its own commit even with the connection down.
+        api(`${base}/commits${q}`).then((cs) => { if (box.isConnected) drawCommits(cs); }, () => {});
         toast(c.git?.commit ? `Committed and pushed: ${c.git.commit.slice(0, 7)}` : c.git?.error ? `Committed; the push failed: ${c.git.error}` : "Committed");
       });
     }
@@ -6569,7 +6594,7 @@ const views = {
         reindex(); holdLabel();
         return schedule();
       }
-      if (msg.type === "commit") return drawCommits(await api(`${base}/commits${q}`));
+      if (msg.type === "commit") { committed(); return drawCommits(await api(`${base}/commits${q}`)); }
       // Someone stamped a line or took one off: fetch the stamps this reader may see.
       if (msg.type === "stamps") return loadStamps();
       // A push clashed with edits here, or that was settled (#788).
@@ -7707,6 +7732,7 @@ async function commands() {
   }
   add("Anywhere", "search", "Search code", "GET /api/search?q=", (q) => (location.hash = "#/search/" + encodeURIComponent(q)), "what to look for");
   if (u) add("Anywhere", "book-plus", "New repo", "POST /api/repos", async (name) => { await api("/repos", { name }); location.hash = `#/r/${u}/${name}`; }, "repo name");
+  if (u) add("Anywhere", "gamepad-2", "New app from the starter", "POST /api/github/starter", (name) => { starterDialog(name?.trim() ?? ""); }, "app name");
   add("Anywhere", "keyboard", "Keys…", "", () => keysDrawer(), undefined, true);
   if (u) add("Anywhere", "user", "Your profile", `GET /api/users/${u}`, () => (location.hash = `#/u/${u}`));
   for (const l of await api("/levels").catch(() => [])) if (l.status === "ready") add("Levels", "landmark", `Go to ${l.title}`, `GET /api/levels/${l.slug}/tree`, () => (location.hash = `#/l/${l.slug}`));
@@ -8484,6 +8510,8 @@ async function guide() {
     guideFor = me();
     guideRepos = await api(`/users/${encodeURIComponent(me())}`).then((u) => u.repos, () => had);
   }
+  // A repo came in some other way (Create, Dig, the starter) while it asked: the question is answered (#6848).
+  if (guideView === "ask" && guideRepos?.length) guideView = null;
   if (!guideAuto && guideRepos && !guideRepos.length && !tourState()) {
     guideAuto = true;
     const shut = guideLoad().shut;
@@ -8496,6 +8524,7 @@ async function guide() {
 const FIXED = { f: 2, r: 2, l: 1, b: 2, health: 2 };
 // Settles when the page has drawn, so an agent's tool call can answer with where it landed.
 let routing = Promise.resolve();
+let routeN = 0;   // which route() is the latest: one a newer route replaced keeps its errors to itself
 // Full page: the page box wipes out to fill the window; Esc, the corner button or leaving the profile puts it back.
 let stageWired = false;
 function pageStage() {
@@ -8946,6 +8975,7 @@ addEventListener("click", (e) => {
 
 async function route() {
   let drawn; routing = new Promise((r) => (drawn = r));
+  const turn = ++routeN;
   sharedGets.clear();
   fileLeave?.(); fileLeave = null;
   followed = fetchingFollows = null;
@@ -8963,6 +8993,9 @@ async function route() {
   const parts = n === undefined ? args.map(decodeURIComponent) : [...args.slice(0, n).map(decodeURIComponent), decodeURIComponent(args.slice(n).join("/"))];
   try { await (views[view] && view !== "repoHead" && view !== "wireRepoHead" ? views[view] : views.home)(...parts); }
   catch (err) {
+    // A view still finishing after the page moved on (an await, then the next page drew) finds its elements gone and throws:
+    // that is not an error on the page now shown, so leave it be.
+    if (turn !== routeN) return drawn();
     const b = err.onBranch;
     app.innerHTML = `<div class="wrap" style="padding-top:24px"><h1 class="sr">Couldn't open this page</h1><div class="box"><div class="body">${esc(err.message)}${b ? ` on branch <code>${esc(b[2])}</code> <button class="btn" id="err-main">${icon("undo-2")}Back to main</button>` : ""}</div></div></div>`;
     if (b) { $("#err-main").addEventListener("click", () => { pickBranch(b[0], b[1], null); route(); }); icons(); }
@@ -8997,18 +9030,38 @@ function starterLink() {
   const title = q.get("title") || "";
   if (!me()) { toast("Sign in (top right), then press New game on eqosys again."); return true; }
   history.replaceState(null, "", location.pathname + location.hash);
-  const d = kitDialog("New game", `<p style="margin:0">Make <b>${esc(title || id)}</b> (<code>${esc(id)}</code>), a repo of yours from the starter game: the engine, an eqosys sign-in, a Qollab party and its <code>state()</code> harness.</p>
-    <p class="formmsg" id="startermsg"></p>
-    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="starter-no">Not now</button><button class="btn primary" id="starter-yes">${icon("gamepad-2")}Make it</button></div>`);
+  starterDialog(id, title);
+  return true;
+}
+/** New app from the starter game, asked for here: its name and title, then POST /api/github/starter. The eqosys link, the
+ * repo bar's "From the starter" and ⌘K all open this one. */
+function starterDialog(id = "", title = "", visibility = "public") {
+  const d = kitDialog("New app from the starter", `<p style="margin:0">A repo of yours from the starter game: the engine, an eqosys sign-in, a Qollab party and its <code>state()</code> harness.</p>
+    <form id="starterform" style="display:grid;gap:8px">
+      <label>Name <input name="name" value="${esc(id)}" placeholder="rocket-golf" required minlength="3" maxlength="40" pattern="[a-z0-9]+(-[a-z0-9]+)*" title="small letters and numbers, single dashes between, 3 to 40 long"></label>
+      <label>Title <input name="title" value="${esc(title)}" placeholder="Rocket Golf"></label>
+      <label>Who sees it <select name="visibility"><option value="public">Public</option><option value="private"${visibility === "private" ? " selected" : ""}>Private</option></select></label>
+      <p class="formmsg" id="startermsg"></p>
+      <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" id="starter-no">Not now</button><button class="btn primary" id="starter-yes">${icon("gamepad-2")}Make it</button></div>
+    </form>`);
   d.el.querySelector("#starter-no").addEventListener("click", () => d.close());
-  const yes = d.el.querySelector("#starter-yes");
-  yes.addEventListener("click", async () => {
-    yes.disabled = true;
-    try { const r = await api("/github/starter", { name: id, ...(title && { title }) }); d.close(); location.hash = `#/r/${r.owner}/${r.name}`; }
-    catch (err) { d.el.querySelector("#startermsg").textContent = err.message; yes.disabled = false; }
+  const f = d.el.querySelector("#starterform"), yes = d.el.querySelector("#starter-yes");
+  // The wait is said in the dialog, and a failure stays there in its place (#6846).
+  const msg = d.el.querySelector("#startermsg");
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault(); yes.disabled = true;
+    const name = f.name.value.trim(), t = f.title.value.trim();
+    msg.className = "formmsg busy"; msg.innerHTML = `${icon("loader-circle")}<span>Making ${esc(t || name)}…</span>`; icons();
+    try {
+      const r = await api("/github/starter", { name, visibility: f.visibility.value, ...(t && { title: t }) });
+      guideRepos = [{ owner: r.owner, name: r.name }, ...(guideRepos ?? [])];
+      d.close(); location.hash = `#/r/${r.owner}/${r.name}`;
+    }
+    catch (err) { msg.className = "formmsg"; msg.textContent = err.message; yes.disabled = false; }
   });
   d.open();
-  return true;
+  (id ? f.title : f.name).focus();
+  return d;
 }
 /** Follows ?signin=eqosys; true when the page is on its way to eqosys, to come back to this same address. */
 function followSignin() {

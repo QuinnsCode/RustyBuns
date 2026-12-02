@@ -115,11 +115,13 @@ test("world_build on a plain-script page gives it an index.html that runs a modu
 test("screen one is the Terminal line, with the prompt for other agents behind a link; the room never shows until the eye", () =>
   run(Effect.gen(function* () {
     const links = linksFor(props.origin, props.room), whole = prompt(links), line = claudeStart(links);
-    expect(line).toBe(`mkdir -p ~/agentworld && cd ~/agentworld && (claude mcp remove agentworld >/dev/null 2>&1; claude mcp add --transport http agentworld ${links.mcp}) && (curl -sm5 -o /dev/null -X POST ${links.api}/added; claude)`);
+    // One command: no folder, nothing saved, and Claude starts on the build.
+    expect(line).toBe(`claude "Build my world" --mcp-config '{"mcpServers":{"agentworld":{"type":"http","url":"${links.mcp}"}}}'`);
     // The other agent is asked to say it's connected before anything else, with curl alone.
     expect(whole.split("\n")[1]).toContain(`curl -sd 'connected' ${links.api}/status`);
     const s = yield* HtmlScene.make(ProfilePageNoDeps, props);
-    s.expect(Locator.text(props.room, { exact: false })).toBeAbsent()
+    s.expect(Locator.text("Nothing is installed or saved", { exact: false })).toExist()
+      .expect(Locator.text(props.room, { exact: false })).toBeAbsent()
       .expect(HtmlLocator.role("button", { name: /Agent Galaxy/ })).toBeAbsent()
       .expect(HtmlLocator.role("button", { name: "Copy the prompt" })).toBeAbsent()
       .click(HtmlLocator.role("button", { name: "Not using Claude Code?" }))
@@ -403,15 +405,14 @@ test("a minute after Copy with nothing heard, the console says what to check", (
       .expect(Locator.text(CLAUDE_INSTALL)).toExist()
       // It asks the room what it heard since the Copy, and says the step that failed.
       .expectExact(CheckConnect.make({ room: props.room, within: 60_000 }))
-      .resolve(CheckConnect, PageMessage.Checked({ verdict: "claude" }))
-      .expect(Locator.text("The line ran.")).toExist()
-      .expect(Locator.text("In Claude, type /mcp: agentworld should say connected.")).toExist()
-      .expect(Locator.text(CLAUDE_INSTALL)).toBeAbsent()
-      // Not again until CHECK_MS has gone by; then the room says the line never ran.
+      .resolve(CheckConnect, PageMessage.Checked({ verdict: "line" }))
+      .expect(Locator.text("Your agent hasn't come yet. Paste the line in Terminal, not inside Claude.")).toExist()
+      .expect(Locator.text(CLAUDE_INSTALL)).toExist()
+      // Not again until CHECK_MS has gone by; then the room says this page can't reach it.
       .subscription("clock", PageMessage.Ticked({ now: 570_000 }))
       .subscription("clock", PageMessage.Ticked({ now: 575_000 }))
       .expectExact(CheckConnect.make({ room: props.room, within: 70_000 }))
-      .resolve(CheckConnect, PageMessage.Checked({ verdict: "line" }))
-      .expect(Locator.text("The line hasn't run yet. Paste it in Terminal, not inside Claude.")).toExist()
-      .expect(Locator.text(CLAUDE_INSTALL)).toExist();
+      .resolve(CheckConnect, PageMessage.Checked({ verdict: "room" }))
+      .expect(Locator.text("This page can't reach Agent World. Check your internet, then reload.")).toExist()
+      .expect(Locator.text(CLAUDE_INSTALL)).toBeAbsent();
   })));

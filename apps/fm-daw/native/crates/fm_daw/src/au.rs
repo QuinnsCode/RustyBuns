@@ -3,10 +3,10 @@
 //! type, subtype and manufacturer codes, as `au:aumu:dls :appl`, and that name stands in for a path everywhere a
 //! `.clap` or `.vst3` would go (the track menu, a groove, a friend's computer, which has the same codes for the same AU).
 //! Instruments (`aumu`), effects (`aufx`) and MIDI-driven effects (`aumf`) are listed; an effect is fed silence, as a
-//! CLAP effect is. Started with `AudioComponentInstanceNew`, set to 32-bit float non-interleaved stereo at the desk's
+//! CLAP effect is. Started with `AudioComponentInstantiate`, given [`START_TIMEOUT`] to come up, set to 32-bit float non-interleaved stereo at the desk's
 //! rate, played with `MusicDeviceMIDIEvent`, its parameters read through the parameter list and moved with
-//! `AudioUnitSetParameter`, and pulled a block at a time with `AudioUnitRender`. Its own editor (an AUv2 Cocoa view)
-//! opens in a window of ours, and knobs turned there come back to the desk (`gui`, #5741).
+//! `AudioUnitSetParameter`, and pulled a block at a time with `AudioUnitRender`. Its own editor (an AUv2 Cocoa view,
+//! or an AUv3's view controller) opens in a window of ours, and knobs turned there come back to the desk (`gui`, #5741).
 
 /// What a path names when it's an AU rather than a file.
 pub const SCHEME: &str = "au:";
@@ -51,7 +51,8 @@ mod host {
     use super::*;
     use crate::clap::{Descriptor, Param, MAX_FRAMES};
     use std::ffi::{c_char, c_void};
-    use std::sync::{Arc, Mutex};
+    use crate::objc::Block;
+    use std::sync::{Arc, Condvar, Mutex};
 
     pub(super) type OSStatus = i32;
     type AudioComponent = *mut c_void;
@@ -94,13 +95,13 @@ mod host {
         fn AudioComponentGetDescription(c: AudioComponent, desc: *mut ComponentDesc) -> OSStatus;
         fn AudioComponentCopyName(c: AudioComponent, name: *mut CFStringRef) -> OSStatus;
         fn AudioComponentGetVersion(c: AudioComponent, version: *mut u32) -> OSStatus;
-        fn AudioComponentInstanceNew(c: AudioComponent, out: *mut AudioUnit) -> OSStatus;
-        fn AudioComponentInstanceDispose(u: AudioUnit) -> OSStatus;
+        fn AudioComponentInstantiate(c: AudioComponent, options: u32, done: *const Block);
+        pub(super) fn AudioComponentInstanceDispose(u: AudioUnit) -> OSStatus;
         fn AudioUnitInitialize(u: AudioUnit) -> OSStatus;
         fn AudioUnitUninitialize(u: AudioUnit) -> OSStatus;
         pub(super) fn AudioUnitGetPropertyInfo(u: AudioUnit, id: u32, scope: u32, elem: u32, size: *mut u32, writable: *mut u8) -> OSStatus;
         pub(super) fn AudioUnitGetProperty(u: AudioUnit, id: u32, scope: u32, elem: u32, data: *mut c_void, size: *mut u32) -> OSStatus;
-        fn AudioUnitSetProperty(u: AudioUnit, id: u32, scope: u32, elem: u32, data: *const c_void, size: u32) -> OSStatus;
+        pub(super) fn AudioUnitSetProperty(u: AudioUnit, id: u32, scope: u32, elem: u32, data: *const c_void, size: u32) -> OSStatus;
         fn AudioUnitGetParameter(u: AudioUnit, id: u32, scope: u32, elem: u32, value: *mut f32) -> OSStatus;
         fn AudioUnitSetParameter(u: AudioUnit, id: u32, scope: u32, elem: u32, value: f32, offset: u32) -> OSStatus;
         fn AudioUnitRender(u: AudioUnit, flags: *mut u32, at: *const TimeStamp, bus: u32, frames: u32, data: *mut BufferList) -> OSStatus;
@@ -134,6 +135,8 @@ mod host {
     const PARAM_WRITABLE: u32 = 1 << 31;
     const UNIT_INDEXED: u32 = 1;
     const UNIT_BOOLEAN: u32 = 2;
+    /// `kAudioComponentFlag_IsV3AudioUnit`.
+    const FLAG_V3: u32 = 16;
 
     unsafe fn cf_text(s: CFStringRef) -> String {
         if s.is_null() { return String::new(); }
@@ -158,6 +161,77 @@ mod host {
         }
     }
 
+
+    /// How long an AU (or its AUv3 editor) gets to come up before the desk stops waiting: an out-of-process AUv3
+    /// that hangs would otherwise hang the desk.
+    pub const START_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
+    /// One answer an Apple completion block hands back, on any thread, waited for with a time limit.
+    pub(super) struct Answer<T> { got: Mutex<(Option<T>, bool)>, ready: Condvar }
+
+    impl<T> Answer<T> {
+        /// A new answer, with one count of it for the block (`Arc::into_raw`) and one for the waiter.
+        pub(super) fn new() -> (Arc<Answer<T>>, *const c_void) {
+            let a = Arc::new(Answer { got: Mutex::new((None, false)), ready: Condvar::new() });
+            let ctx = Arc::into_raw(a.clone()) as *const c_void;
+            (a, ctx)
+        }
+
+        /// From the block: hands `v` over, taking the block's count back. `Some(v)` when the waiter has given up, for
+        /// the block to let it go.
+        pub(super) unsafe fn put(ctx: *const c_void, v: T) -> Option<T> {
+            let a = Arc::from_raw(ctx as *const Answer<T>);
+            let Ok(mut g) = a.got.lock() else { return Some(v) };
+            if g.1 { return Some(v); }
+            g.0 = Some(v);
+            a.ready.notify_all();
+            None
+        }
+
+        /// The answer, or None after `limit`. Runs this thread's run loop meanwhile, so an answer sent to the main
+        /// queue still arrives when this is the main thread. After None, a late answer goes back to its block.
+        pub(super) fn wait(&self, limit: std::time::Duration) -> Option<T> {
+            let until = std::time::Instant::now() + limit;
+            let Ok(mut g) = self.got.lock() else { return None };
+            loop {
+                if let Some(v) = g.0.take() { return Some(v); }
+                let now = std::time::Instant::now();
+                if now >= until { g.1 = true; return None; }
+                drop(g);
+                super::gui::run_loop(0.0);
+                g = match self.got.lock() { Ok(g) => g, Err(_) => return None };
+                if g.0.is_none() {
+                    let step = (until - now).min(std::time::Duration::from_millis(10));
+                    g = match self.ready.wait_timeout(g, step) { Ok((g, _)) => g, Err(_) => return None };
+                }
+            }
+        }
+    }
+
+    /// The completion block of `AudioComponentInstantiate`: the unit or why not. A unit that comes after the
+    /// desk gave up is disposed of.
+    unsafe extern "C" fn instantiated(block: *const Block, unit: AudioUnit, status: OSStatus) {
+        if let Some((unit, _)) = Answer::put((*block).ctx, (unit, status)) {
+            if !unit.is_null() { AudioComponentInstanceDispose(unit); }
+        }
+    }
+
+    /// Makes an instance of `component` through `AudioComponentInstantiate`, waiting at most `limit`. `Err` says
+    /// why not, naming the unit.
+    fn instantiate(component: AudioComponent, name: &str, limit: std::time::Duration) -> Result<AudioUnit, String> {
+        let (answer, ctx) = Answer::<(AudioUnit, OSStatus)>::new();
+        let block = Block::new(instantiated as *const c_void, ctx);
+        unsafe { AudioComponentInstantiate(component, 0, &block) };
+        match answer.wait(limit) {
+            None => Err(format!("{name} didn't start within {} seconds", limit.as_secs_f64())),
+            Some((unit, s)) if s != 0 || unit.is_null() => {
+                if !unit.is_null() { unsafe { AudioComponentInstanceDispose(unit) }; }
+                Err(format!("{name} couldn't be made (error {s})"))
+            }
+            Some((unit, _)) => Ok(unit),
+        }
+    }
+
     /// Every AU of the listed types the system knows, by its `au:` name, each once.
     pub fn names() -> Vec<String> {
         let mut out = Vec::new();
@@ -177,7 +251,7 @@ mod host {
     }
 
     /// One AU, found by its codes. The system keeps the component; nothing to unload.
-    pub struct Bundle { component: AudioComponent, kind: u32, desc: Descriptor }
+    pub struct Bundle { component: AudioComponent, kind: u32, desc: Descriptor, pub(super) v3: bool }
 
     // An AudioComponent is a handle the system keeps for the life of the process.
     unsafe impl Send for Bundle {}
@@ -191,7 +265,9 @@ mod host {
             let component = unsafe { AudioComponentFindNext(std::ptr::null_mut(), &want) };
             if component.is_null() { return Err(format!("no Audio Unit {} on this Mac", id_of(kind, sub, maker))); }
             let desc = describe(component).ok_or_else(|| format!("{path} wouldn't say what it is"))?;
-            Ok(Arc::new(Bundle { component, kind, desc }))
+            let mut d = ComponentDesc::default();
+            let v3 = unsafe { AudioComponentGetDescription(component, &mut d) } == 0 && d.flags & FLAG_V3 != 0;
+            Ok(Arc::new(Bundle { component, kind, desc, v3 }))
         }
 
         pub fn plugins(&self) -> Vec<Descriptor> {
@@ -217,7 +293,7 @@ mod host {
         left: Vec<f32>,
         right: Vec<f32>,
         time: f64,
-        _bundle: Arc<Bundle>,
+        pub(super) bundle: Arc<Bundle>,
     }
 
     /// An effect's input: silence, as a CLAP or VST3 effect on a plugin track gets.
@@ -239,12 +315,10 @@ mod host {
         pub fn new(bundle: &Arc<Bundle>, index: u32, sample_rate: f64) -> Result<Plugin, String> {
             if index != 0 { return Err("no plugin at that index".into()); }
             let name = bundle.desc.name.clone();
-            let mut unit: AudioUnit = std::ptr::null_mut();
-            let s = unsafe { AudioComponentInstanceNew(bundle.component, &mut unit) };
-            if s != 0 || unit.is_null() { return Err(format!("{name} couldn't be made (error {s})")); }
+            let unit = instantiate(bundle.component, &name, START_TIMEOUT)?;
             let mut p = Plugin {
                 name, unit, takes_notes: bundle.kind != code(b"aufx"), initialized: false, broken: false, ranges: Vec::new(),
-                changes: Box::default(), editor: None, left: vec![0.0; MAX_FRAMES], right: vec![0.0; MAX_FRAMES], time: 0.0, _bundle: bundle.clone(),
+                changes: Box::default(), editor: None, left: vec![0.0; MAX_FRAMES], right: vec![0.0; MAX_FRAMES], time: 0.0, bundle: bundle.clone(),
             };
             unsafe {
                 let fmt = stereo(sample_rate);
@@ -464,6 +538,55 @@ mod host {
         #[test]
         fn one_not_on_this_mac_says_so() {
             assert!(Bundle::open("au:aumu:nope:nope").err().unwrap().contains("no Audio Unit aumu:nope:nope"));
+        }
+
+        #[test]
+        fn a_unit_that_never_answers_is_given_up_on() {
+            use std::time::{Duration, Instant};
+            // a hung out-of-process unit never calls back: the wait ends at its limit
+            let (a, ctx) = Answer::<u32>::new();
+            let t = Instant::now();
+            assert_eq!(a.wait(Duration::from_millis(50)), None);
+            assert!(t.elapsed() < Duration::from_secs(1), "{:?}", t.elapsed());
+            // and when it does come, late, it's handed back for the block to let go
+            assert_eq!(unsafe { Answer::put(ctx, 7) }, Some(7));
+            // an answer from another thread, in time, is taken
+            let (a, ctx) = Answer::<u32>::new();
+            let ctx = ctx as usize;
+            std::thread::spawn(move || { std::thread::sleep(Duration::from_millis(20)); unsafe { Answer::put(ctx as *const c_void, 9) } });
+            assert_eq!(a.wait(START_TIMEOUT), Some(9));
+            // a built-in unit through the timed start comes up well inside it
+            let b = Bundle::open(DLS).unwrap();
+            let t = Instant::now();
+            let unit = instantiate(b.component, "DLSMusicDevice", START_TIMEOUT).unwrap();
+            assert!(!unit.is_null() && t.elapsed() < START_TIMEOUT);
+            unsafe { AudioComponentInstanceDispose(unit) };
+        }
+
+        #[link(name = "AudioToolbox", kind = "framework")]
+        extern "C" {
+            fn AudioComponentRegister(desc: *const ComponentDesc, name: CFStringRef, version: u32, factory: unsafe extern "C" fn(*const ComponentDesc) -> *mut c_void) -> AudioComponent;
+        }
+        #[link(name = "CoreFoundation", kind = "framework")]
+        extern "C" {
+            fn CFStringCreateWithCString(alloc: *const c_void, s: *const c_char, encoding: u32) -> CFStringRef;
+        }
+        /// A made-up unit's factory, which makes nothing.
+        unsafe extern "C" fn makes_nothing(_: *const ComponentDesc) -> *mut c_void { std::ptr::null_mut() }
+
+        #[test]
+        fn a_made_up_unit_that_wont_start_says_so_by_name_and_fast() {
+            let desc = ComponentDesc { kind: code(b"aufx"), sub: code(b"bust"), maker: code(b"Fmdw"), flags: 0, mask: 0 };
+            let c = unsafe {
+                let name = CFStringCreateWithCString(std::ptr::null(), c"FM DAW Tests: Broken Box".as_ptr(), UTF8);
+                AudioComponentRegister(&desc, name, 0x10000, makes_nothing)
+            };
+            assert!(!c.is_null());
+            let b = Bundle::open("au:aufx:bust:Fmdw").unwrap();
+            let t = std::time::Instant::now();
+            let err = Plugin::new(&b, 0, 48000.0).err().unwrap();
+            assert!(err.starts_with("Broken Box couldn't be made"), "{err}");
+            assert!(t.elapsed() < START_TIMEOUT, "{:?}", t.elapsed());
         }
     }
 }

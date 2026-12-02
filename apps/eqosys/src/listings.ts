@@ -34,14 +34,15 @@ const RESERVED = new Set([HOME, "erase", "qlave", "qlave-admin", "load-in", "fle
 
 const HTTPS = str(200, { re: /^https:\/\/[^\s/?#]+$/ });
 const RETURN = str(500, { re: /^https:\/\/[^\s#]+$/ });
-/** What a studio fills in. The id is the game's own slug, unique across the Library (APPS too); first come, first kept. */
+/** What a studio fills in. The id is the game's own slug, unique across the Library (APPS too); first come, first kept. A draft may
+ * have no origins yet (Studio's New game saves one before the game is made; its first deploy fills them in), but `send` needs one. */
 export const Draft = obj({
   studio: str(64),
   id: str(40, { min: 3, re: /^[a-z0-9]+(-[a-z0-9]+)*$/ }),
   name: str(40, { min: 1 }),
   kind: opt(oneOf(["game", "suite"])),
   genre: oneOf(GENRES),
-  origins: arr(HTTPS, 4, { min: 1 }),
+  origins: arr(HTTPS, 4),
   returns: opt(arr(RETURN, 8, { min: 1 })),
   erase: opt(RETURN),
   blurb: opt(str(120, { min: 0 })),
@@ -166,6 +167,20 @@ export async function save(conf: Env, who: string, d: Draft, now = Date.now()): 
   return { ok: true, listing: (await listing(conf, d.id))! };
 }
 
+/**
+ * A studio's game went out for real (codeSplitter, for its maker: `eq_listing_ship`): a listing with no origins yet takes the address
+ * it went to, through `save` (so only its studio's owner or admin, and a game in review goes back to a draft as any origin change does).
+ * One that has origins keeps them: those change on the Studio tab.
+ */
+export async function ship(conf: Env, who: string, id: string, origin: string, now = Date.now()): Promise<Done> {
+  const l = await listing(conf, id);
+  if (!l || !(await owns(conf, l.studio.id, who))) return no(404, `no game "${id}" in a studio you run`);
+  if (l.state === "pulled") return no(409, `"${id}" is pulled`);
+  if (l.origins.length) return { ok: true, listing: l };
+  return save(conf, who, { studio: l.studio.id, id: l.id, name: l.name, kind: l.kind === "suite" ? "suite" : "game", genre: l.genre, origins: [origin],
+    ...(l.returns ? { returns: l.returns } : {}), ...(l.erase ? { erase: l.erase } : {}), ...(l.blurb ? { blurb: l.blurb } : {}) }, now);
+}
+
 async function move(conf: Env, id: string, to: State, note: string | null, now: number): Promise<Done> {
   await conf.DB.prepare(`UPDATE listings SET state = ?, note = COALESCE(?, note), at = ? WHERE id = ?`).bind(to, note, now, id).run();
   forget(conf);
@@ -177,6 +192,7 @@ export async function send(conf: Env, who: string, id: string, now = Date.now())
   const l = await listing(conf, id);
   if (!l || !(await owns(conf, l.studio.id, who))) return no(404, `no game "${id}" in a studio you run`);
   if (l.state !== "draft" && l.state !== "refused") return no(409, `"${id}" is ${l.state}: only a draft or a refused game is sent`);
+  if (!l.origins.length) return no(409, `"${id}" has no site yet: deploy it, or add its address, before sending it`);
   const done = await move(conf, id, "in review", "", now);
   await recheck(conf, id, now);
   return done;
