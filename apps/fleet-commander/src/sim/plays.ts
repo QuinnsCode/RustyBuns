@@ -19,15 +19,15 @@ export interface Play {
 }
 
 export const PLAYS: Play[] = [
-  { id: "torpedo-run", key: "Q", name: "Torpedo run", needsTarget: true, blurb: "Bombers straight in, escorts riding with them.", steps: "Bombers attack the target head-on, tight formation. Escorts guard the bombers. Interceptors hunt their fighters near the target." },
-  { id: "pincer", key: "W", name: "Pincer", needsTarget: true, blurb: "Two arms round both flanks, arriving at once: split shields.", steps: "Half the strike swings left, half right. Each arm waits at its flank until both are there, then both run in. Hits from two sides split the target's shields." },
-  { id: "hammer-anvil", key: "E", name: "Hammer and anvil", needsTarget: true, blurb: "Pin their fighters up front, bombers hit the stern.", steps: "Escorts and interceptors attack the fighters round the target (the anvil). Bombers loop round to its rear, where shields are weakest, and strike (the hammer)." },
+  { id: "torpedo-run", key: "Z", name: "Torpedo run", needsTarget: true, blurb: "Bombers straight in, escorts riding with them.", steps: "Bombers attack the target head-on, tight formation. Escorts guard the bombers. Interceptors hunt their fighters near the target." },
+  { id: "pincer", key: "X", name: "Pincer", needsTarget: true, blurb: "Two arms round both flanks, arriving at once: split shields.", steps: "Half the strike swings left, half right. Each arm waits at its flank until both are there, then both run in. Hits from two sides split the target's shields." },
+  { id: "hammer-anvil", key: "C", name: "Hammer and anvil", needsTarget: true, blurb: "Pin their fighters up front, bombers hit the stern.", steps: "Escorts and interceptors attack the fighters round the target (the anvil). Bombers loop round to its rear, where shields are weakest, and strike (the hammer)." },
   { id: "screen", key: "R", name: "Screen", needsTarget: false, blurb: "Every fighter home, a wall in front of the flagship.", steps: "Interceptors and escorts escort the flagship, screen formation, on a probe unless you say harder. Bombers return to rearm." },
   { id: "hunt", key: "T", name: "Hunt", needsTarget: false, blurb: "Fighters off the leash: kill their bombers first.", steps: "Interceptors and escorts attack the nearest enemy wings, bombers first, all in unless you say otherwise, loose formation." },
   { id: "feint", key: "Y", name: "Feint", needsTarget: true, blurb: "A loud attack on the wrong ship, then the real one.", steps: "Escorts hit the nearest other enemy ship hard and loud. Twelve seconds later, bombers and interceptors strike the real target from the rear." },
   { id: "zone", key: "U", name: "Zone", needsTarget: false, blurb: "Each fighter wing covers a field of space.", steps: "Interceptors and escorts spread round the flagship, each covering a field stretched toward the enemy. Where fields are thick an enemy is picked up fast; at the edges and in the seams it can slip through. Fields overlap and add up." },
   { id: "man", key: "I", name: "Man", needsTarget: false, blurb: "Each fighter wing shadows one enemy wing.", steps: "Interceptors and escorts each take an enemy wing, bombers first, and follow it anywhere. One that loses sight of its wing holds a zone where it is. Beats fast strikes; chases wherever its wing leads." },
-  { id: "recall", key: "X", name: "Recall", needsTarget: false, blurb: "All wings home to rearm and repair.", steps: "Every wing returns to its ship's hangar, rearms and relaunches." },
+  { id: "recall", key: "H", name: "Recall", needsTarget: false, blurb: "All wings home to rearm and repair.", steps: "Every wing returns to its ship's hangar, rearms and relaunches." },
 ];
 
 export const playById = (id: PlayId) => PLAYS.find((p) => p.id === id)!;

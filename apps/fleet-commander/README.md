@@ -98,7 +98,7 @@ are flat: their Lumidian keeps every wing level (`w.layers` off), so the levels 
 `test/layers.test.ts`.
 
 **Taking a capital ship down:** a Lumidian carrier, cruiser or bulwark has three stages under its guns. Strip the
-shields, then the jump drive, then the engines. The drive sits at the stern, so a torpedo run from astern (**E**, hammer
+shields, then the jump drive, then the engines. The drive sits at the stern, so a torpedo run from astern (**C**, hammer
 and anvil) hits it with the shields still up. When there's a jump bar at the top, the ship leaves when it fills, damage
 and all; a dead drive stops it. With its engines gone a ship is dead in the water: break it. A carrier that loses its
 engines goes cornered cat: you get a few seconds' warning, then it launches everything and its first flight rams your
@@ -112,16 +112,16 @@ scuttles herself after a while. In the chase a captured carrier or cruiser sails
 30% hull with an empty hangar, and the debrief counts it under *Boarded*. A ship you break is just gone.
 
 **How to play a quick battle:** press *Quick battle*. Your six wings start selected and the Liberation carrier is marked. **Drag a wing onto a ship** to attack it, to open
-space to move it; press **W** and drag onto the carrier for a
+space to move it; press **X** and drag onto the carrier for a
 pincer on it, **Shift+G** to send your Anchor interdictor to the lane, **B** to broadside the marked ship. When the orbital
 bastion falls, **V** rakes the base. Or draw a play: right-drag a route from your wings round to a ship, and Shift+right-drag a
 second arm; the arms wait for each other and strike together. Orders to wings take 1 s on the radio, drawn at once as a dim line and a ring where they go (Command Voice, **N**,
 makes them instant), and there is no pause. *Campaign* is **Chase to the Core** (below); *Armada* puts you on a
 dreadnought whose three destroyers run their own wings. New to it? *Levels* is sixteen short battles, each
 teaching one idea; hover a level in the list to read what it teaches. The first six start with three craft a side
-(your Darts, Mauls and Wardens against their Hornets, Lancers and Shrikes) and add one thing at a time: **Q** a torpedo
+(your Darts, Mauls and Wardens against their Hornets, Lancers and Shrikes) and add one thing at a time: **Z** a torpedo
 run with Mauls alone, **T** Wardens to clear their Hornets, Darts to hunt their Lancers, your first drawn two-arm play,
-then the two defenses, **U** zone and **I** man. Then the takedown: **E** hammer and anvil puts the Mauls astern
+then the two defenses, **U** zone and **I** man. Then the takedown: **C** hammer and anvil puts the Mauls astern
 to kill a cruiser's drive before it jumps (Drive First), and a carrier whose engines you kill throws its whole deck at
 you, so zone the Darts when Tactical warns (Cornered Cat). Then the shape: catch a Lancer flood high with a shape and the bomber press, and drop the line deep when they get through (The Press).
 
@@ -132,31 +132,31 @@ It stays calm (#6865): what moves is the goal line, the jump bar, our wings and 
 is an attack, onto one of yours a guard, onto open space a move; hold it still a moment first (its ring turns gold)
 and the drag is its route. Drag across your wings' paths from open space and they form a battle line there; from open
 space anywhere else it's a box that picks. While you drag, a line, a ring and words by the pointer say what letting
-go will order; drag back to where you began and it orders nothing. A play or card that needs a target (Q, E, a hand
+go will order; drag back to where you began and it orders nothing. A play or card that needs a target (Z, C, a hand
 card) waits after you press it: drag onto a ship, or tap one (press it again to use the marked ship; Esc drops it).
 Two fingers move and twist the
-view, the middle button turns it (sideways) or moves it (up or down), a pinch or the wheel zooms. The code is the pointer handlers in `src/main.ts` and `src/view/drag.ts`;
+view, Q and E turn it, the middle button turns it (sideways) or moves it (up or down), a pinch or the wheel zooms. The code is the pointer handlers in `src/main.ts` and `src/view/drag.ts`;
 test: `test/drag.test.ts`.
 
 **The wing is the unit (#6866):** you never steer one fighter. Pick wings (click, Shift-click, a box, the roster rows, the
 number keys; picked wings wear a ring on the table and a lit row in the roster), pick a play (its button or key), then
 its target: a Lumidian ship, one of their wings, or a place (drag the picked wings there, or tap it). The whole group
 runs that play on it. A plain drag is the quick form: it moves or attacks with every picked wing. **How hard** is one
-control of three steps, **A** probe (feel them out, fall back after 20 s in contact or a quarter of the craft lost),
-**S** steady (press a minute, break off at half lost) and **D** all in (never break off); it also sets how far a wing
+control of three steps, **Shift+A** probe (feel them out, fall back after 20 s in contact or a quarter of the craft lost),
+**Shift+S** steady (press a minute, break off at half lost) and **Shift+D** all in (never break off); it also sets how far a wing
 reaches for a fight and how hard it hits and is hit. Every order you give carries it, and pressing it re-sets the
-picked wings. It replaced the A S D stances. The Lumidian captains use the same steps by temper (`TEMPER_PUSH` in
+picked wings. It replaced the old stances; plain W A S D move the view (#6890). The Lumidian captains use the same steps by temper (`TEMPER_PUSH` in
 `src/sim/ai.ts`: a zealot all in, a pragmatist steady; a cagey captain keeps each play's own until the chase is
 retuned for it). The steps are `PUSH` in `src/sim/world.ts`; tests: `test/push.test.ts`, `test/group-play.test.ts`.
 
 **Controls:** Theater, desktop: drag a box to pick, right-click to move or attack, right-drag a route, **K** ping,
-the minimap (click to look, right-click to order) and the screen edges or arrows move the view, wheel to zoom. Every battle, desktop: **1-6** pick a wing (Shift adds), **F** the flagship, **G** the Anchor interdictor; click a Lumidian ship to
+the minimap (click to look, right-click to order) and the screen edges, arrows or W A S D move the view, Q and E turn it, wheel to zoom. Every battle, desktop: **1-6** pick a wing (Shift adds), **F** the flagship, **G** the Anchor interdictor; click a Lumidian ship to
 mark it, right-click to order the selection there, right-drag to draw it a route (Shift adds an arm; **P** is the pen
-for a plain drag). **Q W E R T Y** call plays (torpedo run, pincer, hammer and anvil,
+for a plain drag). **Z X C R T Y** call plays (torpedo run, pincer, hammer and anvil,
 screen, hunt, feint), **U** zone defense (each fighter wing covers a field of space, the faint glow on the table, and picks up what flies into it: fast where the field is thick, slow or never at its edges and seams), **I** man
-defense (each shadows one enemy wing, and holds where it is if it loses sight of it), **-** and **=** drop or push up the line your zones hold, **H** recalls. **A S D** how hard (probe, steady, all in), **Z X C** formation (tight, screen,
-loose). **Space** Foresight, **M** Fleet Trance, **N** Command Voice. The camera rides your flagship: the arrows, screen edges or minimap to
-look further out, **F** back on it, wheel to zoom, **L** holo table or cinema, **.** speed, **Tab** next target. · Phone: drag a wing onto a ship or open space (hold first for a route); tap a card to pick it, tap a play and drag onto its target; with a
+defense (each shadows one enemy wing, and holds where it is if it loses sight of it), **-** and **=** drop or push up the line your zones hold, **H** recalls. **Shift+A S D** how hard (probe, steady, all in), **Shift+Z X C** formation (tight, screen,
+loose). **Space** Foresight, **M** Fleet Trance, **N** Command Voice. The camera rides your flagship: **W A S D** or the arrows (the way they point on screen), screen edges or minimap to
+look further out, **Q** and **E** turn it, **F** back on it (north up), wheel to zoom, **L** holo table or cinema, **.** speed, **Tab** next target. · Phone: drag a wing onto a ship or open space (hold first for a route); tap a card to pick it, tap a play and drag onto its target; with a
 wing picked, tap open space to send it there; the pen button, then a drag, draws a route (a second route onto the same ship within 10 s is another arm). Two fingers pan, pinch to zoom and twist to turn.
 
 **The big map** (#6823): battles, levels and the Armada start 8× further apart than they did (`BIG` in
