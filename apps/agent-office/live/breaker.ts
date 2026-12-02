@@ -10,7 +10,9 @@
 //
 // Built to server/rb-breaker.js; scripts/rustybunsify.ts applies MACHINE_PATCHES to machine.js and calls
 // holdMachine from office/services.js. It only changes this office's own cap, never the builder's (scripts/remote-ci.ts).
-// AGENT_OFFICE_BREAKER=off turns it off; AGENT_OFFICE_BREAKER_AT, _TRIP_S, _REOPEN_S and _STEP change the numbers.
+// It is OFF unless AGENT_OFFICE_BREAKER=on. The owner ran eight workers fine, but with this on (and the swap hold) the
+// office sat at none (2026-12-01): a Mac counts its own file cache as used memory, so "90%" trips on a healthy machine.
+// With it on, AGENT_OFFICE_BREAKER_AT, _TRIP_S, _REOPEN_S and _STEP change the numbers.
 import os from "node:os";
 
 export interface BreakerConfig {
@@ -25,9 +27,9 @@ export interface BreakerConfig {
 
 export const BREAKER_DEFAULTS: BreakerConfig = { at: 90, tripMs: 30_000, reopenMs: 120_000, step: 1 };
 
-/** The breaker's numbers from the environment, or null when AGENT_OFFICE_BREAKER=off. */
+/** The breaker's numbers from the environment, or null (no breaker) unless AGENT_OFFICE_BREAKER=on. */
 export function breakerConfig(env: Record<string, string | undefined> = process.env): BreakerConfig | null {
-  if (env.AGENT_OFFICE_BREAKER === "off") return null;
+  if (env.AGENT_OFFICE_BREAKER !== "on") return null;
   const num = (name: string, fallback: number, min: number) => {
     const n = Number(env[name]);
     return env[name]?.trim() && Number.isFinite(n) && n >= min ? n : fallback;
