@@ -12,6 +12,7 @@ addCommands([
   cmd("folders", "Show folders", "Switch to the folders view."),
   cmd("pipeline", "Show the pipeline", "Switch to the pipeline board."),
   cmd("presets", "Presets", "Open the presets."),
+  cmd("pictures", "Pictures", "Draw a picture per asset in a queue.json with a Gemini batch; the app shows the price and asks first."),
   cmd("settings", "Settings", "Open the settings: API key, engines and spending."),
   cmd("send", "Send the new cards", "Ask to send the new cards to Meshy; the app confirms the cost first."),
   cmd("texture", "Texture the drafts", "Ask to texture the draft models; the app confirms the cost first."),

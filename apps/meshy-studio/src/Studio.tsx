@@ -9,6 +9,7 @@ import { Board } from "./Board.tsx";
 import { ConfirmSend, costOf, type SendAsk } from "./Confirm.tsx";
 import { CreateDialog } from "./CreateDialog.tsx";
 import { OptionFields } from "./OptionFields.tsx";
+import { PicturesPanel } from "./Pictures.tsx";
 import { PresetsPanel } from "./Presets.tsx";
 import { SettingsPanel } from "./Settings.tsx";
 import { StepDialog } from "./StepDialog.tsx";
@@ -38,7 +39,7 @@ export function Studio({ status, onLeave, onStatus }: { status: Status; onLeave:
   const [note, setNote] = useState<string | null>(null);
   const [dropping, setDropping] = useState(false);
   const [ask, setAsk] = useState<SendAsk | null>(null);
-  const [panel, setPanel] = useState<"settings" | "presets" | null>(null);
+  const [panel, setPanel] = useState<"settings" | "presets" | "pictures" | null>(null);
   const [steps, setSteps] = useState<Card[] | null>(null);
   const [create, setCreate] = useState<{ refs: Card[]; tab?: "text-to-3d" | "text-to-image" | "image-to-image" } | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -133,6 +134,7 @@ export function Studio({ status, onLeave, onStatus }: { status: Status; onLeave:
           <span className="label">spent here {sum.spent.toLocaleString()}</span>
         </div>
         <button className="ghost" data-cmd="create" onClick={() => setCreate({ refs: [] })}>Create</button>
+        <button className="ghost" data-cmd="pictures" onClick={() => setPanel("pictures")}>Pictures</button>
         <button className="ghost" data-cmd="presets" onClick={() => setPanel("presets")}>Presets</button>
         <button className="ghost" data-cmd="settings" onClick={() => setPanel("settings")}>⚙ Settings</button>
       </header>
@@ -226,6 +228,7 @@ export function Studio({ status, onLeave, onStatus }: { status: Status; onLeave:
       {steps && <StepDialog cards={steps} presets={sum.presets} onClose={() => setSteps(null)} onAsk={(a) => { setSteps(null); spend(a); }} />}
       {create && <CreateDialog sum={sum} folder={target} references={create.refs} initial={create.tab} onClose={() => setCreate(null)} onSummary={setSum}
         onAsk={(a) => { setCreate(null); spend(a); }} />}
+      {panel === "pictures" && <PicturesPanel status={status} onClose={() => setPanel(null)} onStatus={onStatus} />}
       {panel === "presets" && <PresetsPanel sum={sum} onClose={() => setPanel(null)} onSaved={setSum} />}
       {panel === "settings" && <SettingsPanel status={status} sum={sum} balance={balance} onClose={() => setPanel(null)}
         onStatus={onStatus} onSummary={setSum} onBalance={refreshBalance} />}

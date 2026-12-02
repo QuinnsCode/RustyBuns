@@ -3,7 +3,9 @@ import type { Concept, Engine, Job, Op, Overrides, Sync } from "../engine/worksp
 import type { MeshyOptions, ModelId, Origin, Preset, Size, TextureModel } from "../engine/presets.ts";
 import type { ConceptParams, OpKind, OpParams } from "../engine/ops.ts";
 import type { LibraryAction, UsageRecord } from "../engine/meshy.ts";
+import type { Plan, PicturesSummary } from "../engine/pictures.ts";
 
+export type { Plan, PicturesSummary };
 export type { Concept, ConceptParams, Engine, Job, LibraryAction, MeshyOptions, ModelId, Op, OpKind, OpParams, Origin, Overrides, Preset, Size, Sync, UsageRecord };
 export interface Settings { maxQueued: number; confirmSends: boolean; batchCap: number }
 export type Card = Job & {
@@ -25,6 +27,8 @@ export type EditPatch = Partial<Pick<Job, "prefix" | "size" | "origin" | "outNam
 export interface Status {
   /** Whether a key is saved. Nothing of the key itself ever comes back. */
   hasKey: boolean; keyFromEnv: boolean; blender: boolean;
+  /** The same for the Gemini key (the Pictures step). */
+  hasGeminiKey: boolean; geminiKeyFromEnv: boolean;
   workspace: { dir: string; name: string } | null;
   recent: string[]; home: string; settings: Settings;
 }
@@ -50,6 +54,14 @@ export const api = {
   setKey: (key: string) => call<{ balance: number }>("/api/key", { json: { key } }),
   forgetKey: () => call<{ ok: true }>("/api/key", { method: "DELETE" }),
   balance: () => call<{ balance: number }>("/api/balance"),
+  setGeminiKey: (key: string) => call<{ ok: true }>("/api/gemini-key", { json: { key } }),
+  forgetGeminiKey: () => call<{ ok: true }>("/api/gemini-key", { method: "DELETE" }),
+  pictures: () => call<PicturesSummary & { error?: string }>("/api/pictures"),
+  picturesQueue: (file: File) => call<PicturesSummary & { loaded: { items: number; dropped: number } }>("/api/pictures/queue", { method: "POST", body: file }),
+  picturesPrefaces: (p: PicturesSummary["prefaces"]) => call<PicturesSummary>("/api/pictures/prefaces", { json: p }),
+  /** `dollars` is the price the person confirmed; the host refuses if the batch now costs more. */
+  picturesSend: (test: boolean, dollars: number) => call<PicturesSummary & { sent: Plan }>("/api/pictures/send", { json: { test, dollars } }),
+  picturesRedo: (file: string, prompt?: string, example?: { name: string; data: string }) => call<PicturesSummary>("/api/pictures/redo", { json: { file, prompt, example } }),
   settings: (patch: Partial<Settings>) => call<Settings>("/api/settings", { json: patch }),
   list: (dir?: string) => call<{ dir: string; parent: string; dirs: string[]; isWorkspace: boolean }>(`/api/fs/list?dir=${encodeURIComponent(dir ?? "")}`),
   pick: (prompt?: string) => call<{ supported: boolean; dir: string | null }>("/api/fs/pick", { json: { prompt } }),
@@ -86,7 +98,7 @@ export const api = {
   sync: (dir: string, engine: Engine) => call<Summary>("/api/sync", { json: { dir, engine } }),
   syncOff: () => call<Summary>("/api/sync", { json: { off: true } }),
   blender: (keys?: string[]) => call<{ opened: number }>("/api/blender", { json: { keys } }),
-  reveal: (stage: "inbox" | "sent" | "raw" | "ready" | "root") => call<{ ok: true }>("/api/reveal", { json: { stage } }),
+  reveal: (stage: "inbox" | "sent" | "raw" | "ready" | "root" | "pictures") => call<{ ok: true }>("/api/reveal", { json: { stage } }),
 };
 
 export const imageUrl = (key: string, v: number, view = 0) => `/img/${encodeURIComponent(key)}?v=${v}${view ? `&view=${view}` : ""}`;
