@@ -2,7 +2,7 @@
 // doctrine (press, steady, shield) by calling plays from the same playbook you use. The Liberation admiral sets its captains'
 // doctrines from its temper and what you are doing: rake its world and a zealot throws hulls in the way, a
 // pragmatist turns every gun on your flagship. Foresight shows you its next call before it makes it.
-import { CRAFT, HULL, alive, coverage, flagship, nearestShip, say, sees, setLayer, ship, type Doctrine, type Layer, type Ship, type Wing, type World } from "./world.ts";
+import { CRAFT, alive, coverage, flagship, nearestShip, say, sees, setLayer, ship, type Doctrine, type Layer, type Ship, type Wing, type World } from "./world.ts";
 import { courier, holding, runPlay, wingsOf, zones, type PlayId } from "./plays.ts";
 import { captainDefense } from "./shape.ts";
 

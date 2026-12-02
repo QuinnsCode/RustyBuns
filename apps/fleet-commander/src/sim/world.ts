@@ -931,8 +931,9 @@ export function approachPoint(w: World, from: { x: number; z: number }, target: 
   if (how === "rear" && !w.scale.lines) return { x: target.x - Math.cos(target.a) * r, z: target.z - Math.sin(target.a) * r };
   if (how === "rear") {
     // On the big map, astern on the quarter nearer the attacker: the long run there passes wide of the ship's guns,
-    // not over her.
-    const side = Math.sign(-Math.sin(target.a) * (from.x - target.x) + Math.cos(target.a) * (from.z - target.z)) || 1, q = target.a + Math.PI - side * 0.8;
+    // not over her. Halfway into the stern arc (`hitShip`'s last 45 degrees), so a whole line abreast looses from
+    // inside it and a stern run still reaches the drive under her shields.
+    const side = Math.sign(-Math.sin(target.a) * (from.x - target.x) + Math.cos(target.a) * (from.z - target.z)) || 1, q = target.a + Math.PI - side * Math.PI / 8;
     return { x: target.x + Math.cos(q) * r, z: target.z + Math.sin(q) * r };
   }
   // Left and right as the attacker sees it, coming from `from`.
