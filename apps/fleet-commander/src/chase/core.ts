@@ -6,22 +6,24 @@
 // Plain data and a brain, no DOM.
 import type { Role, ShipKind } from "../names.ts";
 import { veilDepth } from "../sim/theater.ts";
-import { DT, addShip, addWing, alive, flagship, fx, hitShip, nextCall, say, ship, type Ship, type Veil, type World } from "../sim/world.ts";
+import { CHASE_MAP, DT, addShip, addWing, alive, flagship, fx, hitShip, nextCall, say, ship, type Ship, type Veil, type World } from "../sim/world.ts";
 import type { Pass } from "./campaign.ts";
 
+/** The Core on the big map (#6823): the star, and the pass a capital ship flies round it, `K` times as big. */
+const K = CHASE_MAP.spread;
 /** The star at the Core: its core (nothing flies in) and the heat shear round it. */
-export const STAR = { name: "Ashfall", x: -700, z: -700, core: 200 };
-export const SHEAR: Veil = { kind: "shear", x: STAR.x, z: STAR.z, r: 600, depth: 2 };
+export const STAR = { name: "Ashfall", x: -700 * K, z: -700 * K, core: 200 * K };
+export const SHEAR: Veil = { kind: "shear", x: STAR.x, z: STAR.z, r: 600 * K, depth: 2 };
 /** What the shear does to a hull inside it, a second: its shields first, then its plating. */
 const BURN = { shield: 0.07, hull: 0.002 };
 /** The pass: its radius round the star, and the arc it flies, in radians (+z, the star's face toward your fleet; the
  *  lane's mouth is on the far side of the board). */
-const PASS = { r: 400, from: Math.PI * 0.9, to: Math.PI * 0.1, steps: 6 };
+const PASS = { r: 400 * K, from: Math.PI * 0.9, to: Math.PI * 0.1, steps: 6 };
 /** Seconds in: the Director drops out of hyperspace; then waits this long for your answer; the pass's longest; the
  *  battle ends this long after the Sovereign does. */
 export const TIMES = { arrive: 25, ask: 15, pass: 60, after: 8 };
 /** The star-side zone a cover keeps: how far from the star, how wide, and the seconds of the pass it has to be held. */
-export const COVER = { r: 300, at: 260, held: 20 };
+export const COVER = { r: 300 * K, at: 260 * K, held: 20 };
 const ARC = (a: number, r = PASS.r) => ({ x: STAR.x + Math.cos(a) * r, z: STAR.z + Math.sin(a) * r });
 export const COVER_AT = ARC(Math.PI * 0.5, COVER.at);
 
@@ -55,9 +57,9 @@ export function choose(w: World, k: CoreState, pass: Pass): boolean {
   k.pass = pass; k.passAt = w.t;
   const route = Array.from({ length: PASS.steps + 1 }, (_, i) => ARC(PASS.from + ((PASS.to - PASS.from) * i) / PASS.steps));
   const end = route[route.length - 1];
-  sov.order = { k: "move", x: end.x + 400, z: end.z + 200, via: route };
+  sov.order = { k: "move", x: end.x + 400 * K, z: end.z + 200 * K, via: route };
   // Out of the glare behind the star: a raider and its bombers, all for the Sovereign.
-  const hide = ARC(Math.PI * 1.5, SHEAR.r + 160);
+  const hide = ARC(Math.PI * 1.5, SHEAR.r + 160 * K);
   const raider = addShip(w, "rim", "corvette", "Long Night", hide.x, hide.z, Math.PI / 2, false);
   raider.order = { k: "engage", target: sov.id, broadside: false };
   for (const [i, role] of (["bomber", "bomber"] as const).entries()) {
@@ -80,7 +82,7 @@ export function coreRules(w: World, k: CoreState) {
   }
   if (!k.arrived && w.t >= TIMES.arrive) {
     k.arrived = true; k.arrivedAt = w.t;
-    const at = ARC(PASS.from, PASS.r + 380);
+    const at = ARC(PASS.from, PASS.r + 380 * K);
     const sov = addShip(w, "navy", "dreadnought", "Sovereign", at.x, at.z, 0, false);
     k.sovereign = sov.id;
     fx(w, "boom", "navy", at.x, at.z);
@@ -96,7 +98,7 @@ export function coreRules(w: World, k: CoreState) {
     if (k.pass === "obey" && fl) {
       // On the Sovereign's outer beam, through the same shear.
       const a = Math.atan2(sov.z - STAR.z, sov.x - STAR.x);
-      fl.order = { k: "move", x: sov.x + Math.cos(a) * 230, z: sov.z + Math.sin(a) * 230 };
+      fl.order = { k: "move", x: sov.x + Math.cos(a) * 230 * K, z: sov.z + Math.sin(a) * 230 * K };
     }
     if (k.pass === "cover" && covered(w, k)) k.held += DT;
     // The Liberation's shot: the reactor, through plating the star has already cooked.

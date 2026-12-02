@@ -36,9 +36,10 @@ test("drag a wing onto their ship to attack it, to open space to move, back to t
     return shown;
   };
   const at = (x: number, z: number) => tab.eval<{ x: number; y: number }>(`fleetCommander.screen(${x}, ${z})`);
-  /** The camera over both ends of the next drag, so the mouse lands on the table. */
-  const frame = async (a: { x: number; z: number }, b: { x: number; z: number }) => {
-    await tab.eval(`fleetCommander.camera(${(a.x + b.x) / 2}, ${(a.z + b.z) / 2}, ${Math.min(8000, Math.hypot(a.x - b.x, a.z - b.z) * 2 + 1200)})`);
+  /** The camera over both ends of the next drag, so the mouse lands on the table, turned `yaw`. The big map (#6823)
+   *  puts their carrier far off: the first drag is made zoomed far out, the view turned. */
+  const frame = async (a: { x: number; z: number }, b: { x: number; z: number }, yaw = 0) => {
+    await tab.eval(`fleetCommander.camera(${(a.x + b.x) / 2}, ${(a.z + b.z) / 2}, ${Math.hypot(a.x - b.x, a.z - b.z) * 1.4 + 1200}, ${yaw})`);
     await new Promise((r) => setTimeout(r, 300)); // a frame, so the camera is where it was put
   };
 
@@ -48,7 +49,7 @@ test("drag a wing onto their ship to attack it, to open space to move, back to t
   const g = b.wings.find((g) => g.side === "navy" && g.state === "out")!;
   const carrier = b.ships.find((s) => s.side === "rim" && s.kind === "carrier" && !s.dead)!;
   expect(g && carrier).toBeTruthy();
-  await frame(g, carrier);
+  await frame(g, carrier, 0.7);
 
   // Onto their carrier: the screen says so before the release, the order is on the radio at once, then it's an attack.
   expect(await drag(await at(g.x, g.z), await at(carrier.x, carrier.z))).toBe(`Attack the ${carrier.name}`);

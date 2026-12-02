@@ -34,7 +34,7 @@ test("a pincer holds both arms at the flanks, then both run in together and spli
   expect(bombers.map((g) => g.approach).sort()).toEqual(["left", "right"]);
   // Until the group is released, no bomber has loosed a torpedo.
   let released = -1;
-  run(w, 40, () => {
+  run(w, 120, () => {
     if (released < 0 && bombers.every((g) => !g.waypoint)) released = w.t;
     if (released < 0) expect(bombers.every((g) => alive(g).every((c) => c.torps === 2))).toBe(true);
   });
