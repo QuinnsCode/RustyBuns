@@ -228,7 +228,7 @@ see them. A high line is beaten by a long ball: bombers swung wide round the fla
 which also sits on a small keycap. A play card is its drawing. A wing's card shows its name, its craft left and a symbol
 for what it is doing. "Fleet Commander" alone is the battle system: drawing plays and calling them.
 
-**Menu keys:** **1-6** pick a mode, **?** how to play. In the level list **1-9, 0, Q, W, E, R, T, Y** start a level and **Esc**
+**Menu keys:** **1-6** pick a mode, **?** how to play. In the level list **1-9, 0**, then **R T Y U I O P** and on along the letters (skipping the battle's Q W E, A S D and Z X C) start a level and **Esc**
 goes back. On the chase screen **Enter** is the big button (Engage, Jump, New chase), **← →** set the wait and **Esc**
 goes to the menu. At the debrief **Enter** goes to the Table and **Esc** to the menu. At the Table **1-3** pick who draws, **P**
 pen, **Backspace** take back, **C** wipe, **Enter** keep, **T** test, **G** fight. In battle **Esc** twice leaves; in the

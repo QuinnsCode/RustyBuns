@@ -173,8 +173,9 @@ function playLevel(i: number, seed = ui.seed) {
   flash(l.teaches, 10000);
 }
 
-/** The keys the level list answers to, in order. */
-const LEVEL_KEYS = "1234567890QWERTY";
+/** The keys the level list answers to, in order: one per lesson, as many as `LEVELS` has (#6922). The letters skip
+ *  Q W E, A S D and Z X C, which move the view and call plays in battle (#6890), so no key means two things. */
+const LEVEL_KEYS = "1234567890RTYUIOPFGHJKLVBNM".slice(0, LEVELS.length);
 function drawLevels() {
   const done = cleared();
   $("level-rows").innerHTML = LEVELS.map((l, i) => {

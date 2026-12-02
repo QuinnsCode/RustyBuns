@@ -15,7 +15,7 @@ afterAll(() => { chrome?.stop(); vite?.stop(); });
 
 type View = { x: number; z: number; yaw: number };
 
-test("Q turns the view, W pans it, Z picks the torpedo run", async () => {
+test("Q turns the view, W pans it, Z picks the torpedo run, and the last lesson has a key", async () => {
   const tab = await openTab(chrome.cdp, { w: 1100, h: 760 });
   await load(chrome.cdp, tab, vite.url, 0);
   await waitFor(tab, "the game", "!!window.fleetCommander?.state().battle", 60_000);
@@ -36,4 +36,14 @@ test("Q turns the view, W pans it, Z picks the torpedo run", async () => {
 
   await hold("Z", 50);
   expect(await tab.eval<string | null>("fleetCommander.state().battle.aim")).toBe("Torpedo run");
+
+  // The level list gives every lesson a key (#6922): the last one's starts it, Last Stand at seventeen.
+  await tab.eval("(fleetCommander.pause(false), document.getElementById('levels').click(), 0)");
+  await waitFor(tab, "the level list", "fleetCommander.state().screen === 'levels'", 10_000);
+  const levels = await tab.eval<{ n: number; id: string }[]>("fleetCommander.levels()");
+  const last = levels[levels.length - 1];
+  const k = await tab.eval<string>(`document.querySelectorAll('#level-rows button')[${levels.length - 1}].getAttribute('data-key') ?? ''`);
+  expect(k).toMatch(/^[A-Z0-9]$/);
+  await hold(k, 50);
+  await waitFor(tab, "the last lesson", `fleetCommander.state().level?.id === ${JSON.stringify(last.id)}`, 10_000);
 });
