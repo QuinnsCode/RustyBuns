@@ -91,10 +91,12 @@ const harness = {
   loop: (side: Side, beats: number | null) => panel?.decks.decks[side].setLoop(beats),
   hot: (side: Side, i: number) => panel?.decks.decks[side].hotCue(i, true),
   pitch: (side: Side, p: number) => panel?.decks.decks[side].setPitch(p),
-  /** The tempo range buttons (6 to 100 per cent), master tempo (MT), and the START / BRAKE knobs (0 to 1). */
+  /** The tempo range (6 to 100 per cent, the drop-down), master tempo (MT), and the START / BRAKE knobs (0 to 1). */
   range: (side: Side, r: number) => panel?.decks.decks[side].setRange(r),
   keylock: (side: Side, on: boolean) => panel?.decks.decks[side].setKeylock(on),
   ramp: (side: Side, which: "start" | "brake", v: number) => panel?.decks.decks[side].setRamp(which, v),
+  /** The platter's WEIGHT knob: 0 heavy (a flick stops soon) to 1 light (it spins on). */
+  weight: (side: Side, v: number) => { if (panel) panel.jogs[side].weight = v; },
   /** LOOP IN, LOOP OUT (again while looping: the jog moves the out point) and RELOOP / EXIT, as the buttons press them. */
   loopIn: (side: Side) => panel?.decks.decks[side].loopInPress(panel.decks.quantize),
   loopOut: (side: Side) => panel?.decks.decks[side].loopOutPress(panel.decks.quantize),

@@ -209,3 +209,20 @@ export function adjustLoop(loop: { start: number; end: number }, edge: "in" | "o
   if (edge === "out") return { start: loop.start, end: Math.min(length, Math.max(loop.start + MIN_LOOP_S, loop.end + ds)) };
   return { start: Math.max(0, Math.min(loop.end - MIN_LOOP_S, loop.start + ds)), end: loop.end };
 }
+
+// ---- a flick: the platter or the close-up let go with the hand still moving coasts on, slowing by its weight
+
+/** How far back the hand's speed is read when it lets go, ms. */
+export const FLICK_WINDOW_MS = 70;
+/** The hand's speed (units a second: CSS px, or turns, rightward or clockwise positive) over the last FLICK_WINDOW_MS of its moves, let go at `now`: 0 when it had stopped. */
+export function flickSpeed(trail: readonly { t: number; x: number }[], now: number): number {
+  const last = trail[trail.length - 1];
+  if (!last || now - last.t > FLICK_WINDOW_MS) return 0;
+  const first = trail.find((p) => last.t - p.t <= FLICK_WINDOW_MS) ?? last, dt = last.t - first.t;
+  return dt < 8 ? 0 : ((last.x - first.x) / dt) * 1000;
+}
+/** The heaviest and lightest coast: its speed falls to 1/e every this many seconds (heavy settles in about 0.7 s, light spins on for seconds). */
+export const COAST_HEAVY_S = 0.15;
+export const COAST_LIGHT_S = 1.8;
+/** The coast's friction for the WEIGHT knob (0 heavy to 1 light), seconds. */
+export const coastTau = (weight: number) => COAST_HEAVY_S + (COAST_LIGHT_S - COAST_HEAVY_S) * Math.min(1, Math.max(0, weight));

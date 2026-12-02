@@ -36,3 +36,36 @@ test("the deck's channel sets the video's volume: full at the defaults, down wit
     tubeVolume(ch({ fader: 1, trim: 1 }), 0, "smooth", 1),
   ]).toEqual([100, 25, 0, 0, 100, 100]);
 });
+
+test("cue held and let go on a YouTube deck, then play plays, even when YouTube's PLAYING lands after the pause", async () => {
+  // a stand-in for YouTube's player: it records what it was asked, and its state changes come when the test says
+  const asked: string[] = [];
+  let say: ((data: number) => void) | null = null;
+  class Player {
+    constructor(_host: unknown, o: { events: { onReady: (e: { data: number; target: unknown }) => void; onStateChange: (e: { data: number; target: unknown }) => void } }) {
+      say = (data) => o.events.onStateChange({ data, target: this });
+      queueMicrotask(() => o.events.onReady({ data: -1, target: this }));
+    }
+    playVideo() { asked.push("play"); }
+    pauseVideo() { asked.push("pause"); }
+    seekTo() {}
+    getCurrentTime() { return 12; }
+    getDuration() { return 200; }
+    getPlayerState() { return 2; }
+    setVolume() {}
+    setPlaybackRate() {}
+    getPlaybackRate() { return 1; }
+    loadVideoById() {}
+    destroy() {}
+  }
+  Object.assign(globalThis, { window: { YT: { Player } }, document: { createElement: () => ({}) } });
+  const { TubeDeck } = await import("../src/dj/youtube.ts");
+  const deck = new TubeDeck("M7lc1UVf-VE", { replaceChildren() {} } as unknown as HTMLElement);
+  await deck.ready;
+  deck.press("cueDown");
+  deck.press("cueUp");
+  say!(3); say!(2); say!(1); // buffering, paused, then the PLAYING the held cue asked for, arriving last
+  deck.press("play");
+  expect(asked.at(-1)).toBe("play");
+  expect(deck.isPlaying()).toBe(true);
+});

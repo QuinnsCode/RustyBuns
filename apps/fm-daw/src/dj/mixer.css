@@ -39,6 +39,11 @@
 .mx .mx-m .mx-dial::before, .mx .mx-l .mx-dial::before { content: ""; position: absolute; inset: -5px; border-radius: 50%; pointer-events: none; background: repeating-conic-gradient(from -136deg, var(--print) 0 5deg, transparent 5deg 27deg); -webkit-mask: radial-gradient(circle, transparent 62%, #000 64%), conic-gradient(from 135deg, transparent 0 90deg, #000 90deg); -webkit-mask-composite: source-in; mask: radial-gradient(circle, transparent 62%, #000 64%), conic-gradient(from 135deg, transparent 0 90deg, #000 90deg); mask-composite: intersect; }
 .mx .mx-m, .mx .mx-l { padding-top: 4px; }
 .mx-pair { display: flex; gap: 3px; }
+/* the two aux knobs at the top of a channel: a little S and R printed either side, out of the flow, so nothing moves */
+.mx-sends { position: relative; }
+.mx-sends::before, .mx-sends::after { position: absolute; top: 50%; transform: translateY(-50%); font: 700 10px/1 var(--q-thin); color: var(--dim); pointer-events: none; }
+.mx-sends::before { content: "S"; right: calc(100% + 2px); }
+.mx-sends::after { content: "R"; left: calc(100% + 2px); }
 /* the buttons: plain ones dark, round rubber ones with a ring that lights */
 #dj .mx button { min-height: 22px; min-width: 22px; padding: 0 4px; border-radius: 5px; font-size: 11px; gap: 2px; background: #1b1c1f; border-color: #0c0d0e; color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
 #dj .mx button:hover { border-color: var(--acc); box-shadow: 0 0 6px var(--acc-glow); }

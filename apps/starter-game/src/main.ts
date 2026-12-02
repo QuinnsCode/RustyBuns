@@ -2,7 +2,7 @@
 // and the Qollab party. `window.starterGame` is the harness: `state()` says what is on screen, so an agent (bun run probe)
 // asks the game instead of reading screenshots. Keep it in step when the game grows.
 import { H, W, newWorld, start, step, type World } from "./game.ts";
-import { accountChip, canSignIn, finishSignIn, login, party, type PartyMember } from "./eqosys.ts";
+import { accountChip, canSignIn, finishSignIn, loadProgress, login, party, saveProgress, type PartyMember, type Progress } from "./eqosys.ts";
 import { addCommands, howToPlay } from "@rustybuns/util/commands";
 import { mountPalette } from "@rustybuns/util/palette";
 import copy from "../content/first-screen.json";
@@ -17,7 +17,40 @@ const keys = new Set<string>();
 
 /** What the party says: its code, who is in, and the room and seat once the host starts. `host` is this page having made it;
  *  `ready` is this player's Ready, which the host's Start waits on (eqosys's party rule: everyone ready). */
-const crew = { code: "", members: [] as PartyMember[], room: "", seat: -1, note: "", host: false, ready: false };
+const crew = { code: "", members: [] as PartyMember[], room: "", seat: -1, note: "", host: false, ready: false, invite: "" };
+
+/** The invite link (Invite copies it): this page's address with the party's code, and the invite key eqosys gave this member
+ *  (`invite`, when the party's rules let them hand one out), the party link eqosys's door checks. No account token is in it. */
+function inviteLink(): string {
+  const u = new URL(location.pathname, location.origin);
+  u.searchParams.set("party", crew.code);
+  if (crew.invite) u.searchParams.set("invite", crew.invite);
+  return u.toString();
+}
+/** The party an invite link carries (`?party=`, `?invite=`), read off the page's address. Sign-in brings the address back with the player. */
+function invitedTo(): { code: string; key?: string } | null {
+  const q = new URLSearchParams(location.search), code = q.get("party")?.trim().toUpperCase().match(/^[A-Z0-9]{4,12}$/)?.[0];
+  const key = q.get("invite")?.match(/^[\w-]{1,64}$/)?.[0];
+  return code ? { code, ...(key && { key }) } : null;
+}
+
+/** The player's progress, kept on their eqosys account once signed in (eqosys.ts `saveProgress`), so it follows them to
+ *  another device. `saved` is when eqosys last took it (0: not this visit). */
+const progress: Progress & { saved: number } = { best: 0, rounds: 0, saved: 0 };
+/** A round ended: count it, and keep it on the account when signed in. */
+async function keep() {
+  const ok = await saveProgress({ best: progress.best, rounds: progress.rounds });
+  if (ok) progress.saved = Date.now();
+}
+/** Signed in (on load or just now): bring the account's progress back, keeping the better of it and this visit's. */
+async function bringBack() {
+  const got = await loadProgress();
+  if (!got) return;
+  const ahead = progress.best > got.best || progress.rounds > got.rounds;
+  progress.best = Math.max(progress.best, got.best); progress.rounds = Math.max(progress.rounds, got.rounds);
+  if (ahead) await keep();
+  menu();
+}
 
 // Input: the pointer steers, and so do the arrow keys.
 canvas.addEventListener("pointermove", (e) => { const r = canvas.getBoundingClientRect(); aim = ((e.clientX - r.left) / r.width) * W; });
@@ -29,6 +62,7 @@ function play() { start(world); aim = W / 2; menu(); }
 function menu() {
   $("menu").hidden = world.phase === "play";
   $("title").textContent = world.phase === "over" ? copy.score.replace("{score}", String(world.score)) : copy.title;
+  $("best").textContent = progress.best ? `Best ${progress.best}` : "";
   $("play").textContent = world.phase === "over" ? copy.again : copy.play;
   $("crew").textContent = crew.members.map((m) => `${m.name}${m.host ? " (host)" : m.ready ? " (ready)" : ""}`).join(", ");
   $("code").textContent = crew.code ? `Party ${crew.code}${crew.room ? `, seat ${crew.seat + 1}` : ""}` : "";
@@ -38,6 +72,7 @@ function menu() {
   $("start").hidden = !waiting || !crew.host;
   $("ready").hidden = !waiting || crew.host;
   $("ready").setAttribute("aria-pressed", String(crew.ready));
+  $("invite").hidden = !crew.code;
 }
 
 function draw() {
@@ -62,17 +97,23 @@ function frame(now: number) {
   if (keys.has("ArrowRight")) aim = world.x + 60;
   const was = world.phase;
   step(world, dt, aim);
-  if (was !== world.phase) menu();
+  if (was !== world.phase) {
+    if (world.phase === "over") { progress.rounds++; progress.best = Math.max(progress.best, world.score); void keep(); }
+    menu();
+  }
   draw();
   requestAnimationFrame(frame);
 }
 
-// The party: make one (its code to hand out) or join one by code; the host's Start seats everyone.
+// The party: make one (its code to hand out) or join one by code or by an invite link; the host's Start seats everyone.
+// Answers the join, for an invite link once the player is signed in.
 function wireParty() {
   const p = party();
+  const joinBy = (code: string, key?: string) => { crew.code = code; crew.host = crew.ready = false; p.join(code, key); menu(); };
+  p.onRules((m) => { crew.invite = m.invite ?? ""; });
   p.onMembers((m) => { crew.members = m; menu(); });
   p.onStart((s) => { crew.room = s.room; crew.seat = s.seat; play(); });
-  p.onGone((why) => { crew.note = why; crew.code = ""; crew.members = []; crew.host = crew.ready = false; menu(); });
+  p.onGone((why) => { crew.note = why; crew.code = crew.invite = ""; crew.members = []; crew.host = crew.ready = false; menu(); });
   p.onRefused((why) => { crew.note = why; menu(); });
   $("make").addEventListener("click", async () => {
     const code = await p.make();
@@ -82,18 +123,32 @@ function wireParty() {
   $<HTMLFormElement>("join").addEventListener("submit", (e) => {
     e.preventDefault();
     const code = $<HTMLInputElement>("joincode").value.trim().toUpperCase();
-    if (code) { crew.code = code; crew.host = crew.ready = false; p.join(code); menu(); }
+    if (code) joinBy(code);
+  });
+  $("invite").addEventListener("click", async () => {
+    const link = inviteLink();
+    const copied = await navigator.clipboard?.writeText(link).then(() => true, () => false);
+    crew.note = copied ? copy.inviteCopied : `Your invite link: ${link}`;
+    menu();
   });
   $("ready").addEventListener("click", () => { crew.ready = !crew.ready; p.ready(crew.ready); menu(); });
   $("start").addEventListener("click", () => p.start());
+  return joinBy;
 }
 
 async function boot() {
   const back = await finishSignIn();
   if (back?.error) crew.note = back.error;
-  accountChip($("account"), { onSignIn: () => menu(), onSignOut: () => menu() });
+  // Opened from an invite link: signed in (now or once they sign in), straight into that party, no code to type.
+  const link = invitedTo();
+  let joinBy: ReturnType<typeof wireParty> | undefined;
+  const takeLink = () => { if (link && joinBy && crew.code !== link.code) { crew.note = ""; joinBy(link.code, link.key); } };
+  accountChip($("account"), { onSignIn: () => { menu(); void bringBack(); takeLink(); }, onSignOut: () => menu() });
+  if (login()) void bringBack();
   $("party").hidden = !canSignIn();
-  wireParty();
+  joinBy = wireParty();
+  if (login()) takeLink();
+  else if (link && canSignIn()) crew.note = copy.inviteSignIn;
   $("play").addEventListener("click", play);
   menu();
   requestAnimationFrame(frame);
@@ -104,7 +159,8 @@ declare global { interface Window { starterGame: typeof harness } }
 const harness = {
   state: () => ({
     phase: world.phase, score: world.score, lives: world.lives, t: Math.round(world.t * 10) / 10, x: Math.round(world.x), stars: world.stars.length,
-    signedIn: !!login(), party: crew.code ? { code: crew.code, members: crew.members.length, names: names(), host: crew.host, ready: crew.ready, room: crew.room || null, seat: crew.seat >= 0 ? crew.seat : null } : null,
+    signedIn: !!login(), progress: { ...progress },
+    party: crew.code ? { code: crew.code, members: crew.members.length, names: names(), host: crew.host, ready: crew.ready, room: crew.room || null, seat: crew.seat >= 0 ? crew.seat : null, link: inviteLink() } : null,
   }),
   start: () => play(),
   /** Steer the basket to `x` (0..400). */
@@ -120,7 +176,7 @@ const words = (id: string) => $(id).textContent?.trim() ?? "";
 addCommands([
   howToPlay(PREFIX, () => ({ goal: words("goal"), desktop: words("desktop"), phone: words("phone"), first: `Press ${words("play")}.` })),
   { name: `${PREFIX}_start`, title: "Start a round", group: "Play", description: "Start a new round (the Play button). Answers with the state.", execute: () => { play(); return harness.state(); } },
-  { name: `${PREFIX}_state`, title: "Look at the round", group: "Play", description: "The round now: phase (menu, play, over), score, lives, seconds in, the basket's x (0..400), stars falling, and the eqosys sign-in and party.",
+  { name: `${PREFIX}_state`, title: "Look at the round", group: "Play", description: "The round now: phase (menu, play, over), score, lives, seconds in, the basket's x (0..400), stars falling, the eqosys sign-in, the progress kept on the account (best, rounds), and the party.",
     annotations: { readOnlyHint: true }, execute: () => harness.state() },
 ]);
 mountPalette();
