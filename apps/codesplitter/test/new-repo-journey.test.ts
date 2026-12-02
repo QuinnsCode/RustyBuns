@@ -68,7 +68,9 @@ beforeAll(async () => {
       if (req.headers.get("upgrade")?.toLowerCase() === "websocket") return new Response("no sockets here", { status: 503 });
       if (pathname === "/api/github/starter" && req.method === "POST") { await held; await makeStarter(); return Response.json({ owner: "ryan", name: "moon-golf" }); }
       if (pathname === "/api/repos/ryan/moon-golf/deploy" && req.method === "GET") deployReads++;
-      return call("ryan", pathname + search, { method: req.method, headers: req.headers, body: req.body });
+      // This server is the site: the worker behind it is at another origin, so the browser's Origin would read as cross-site.
+      const headers = new Headers(req.headers); headers.delete("origin"); headers.delete("sec-fetch-site");
+      return call("ryan", pathname + search, { method: req.method, headers, body: req.body });
     },
   });
   view = await openView(`http://localhost:${server.port}/?starter=moon-golf&title=Moon%20Golf`);
