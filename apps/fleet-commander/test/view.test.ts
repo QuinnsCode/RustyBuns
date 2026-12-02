@@ -25,7 +25,7 @@ test("zoom out to the whole battle in icons, in to a model, turn and pan the vie
   await waitFor(tab, "the game", "!!window.fleetCommander?.state().battle", 60_000);
   const state = () => tab.eval<State>("fleetCommander.state()");
   const settle = () => new Promise((r) => setTimeout(r, 300)); // a frame or two, so the view has drawn
-  await tab.eval("(fleetCommander.quick(1), fleetCommander.pause(true), fleetCommander.run(15), 0)");
+  await tab.eval("(fleetCommander.quick(1), fleetCommander.pause(true), fleetCommander.launch(), fleetCommander.run(15), 0)");
   const ships = (await state()).battle.ships.filter((s) => !s.dead);
   const xs = ships.map((s) => s.x), zs = ships.map((s) => s.z);
   const mid = { x: (Math.min(...xs) + Math.max(...xs)) / 2, z: (Math.min(...zs) + Math.max(...zs)) / 2 };
