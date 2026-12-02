@@ -108,6 +108,8 @@ then the two defenses, **U** zone and **I** man. Then the takedown: **E** hammer
 to kill a cruiser's drive before it jumps (Drive First), and a carrier whose engines you kill throws its whole deck at
 you, so zone the Darts when Tactical warns (Cornered Cat). Then the shape: catch a Lancer flood high with a shape and the bomber press, and drop the line deep when they get through (The Press).
 
+**The battle screen:** the top bar says the time left; under it one plain line says the goal ("Strip the Hearthfire's shields before they jump", then the drive, then the engines, then the kill; `src/view/goal.ts`) and the jump bar says "They jump in 4:21". Ours are listed on the left in white-blue, theirs on the right in orange, with the marked ship ringed in red and their base last. Every control has a short word under its symbol. Test: `test/goal.test.ts`.
+
 **Controls:** Theater, desktop: drag a box to pick, right-click to move or attack, right-drag a route, **K** ping,
 the minimap (click to look, right-click to order) and the screen edges or arrows move the view, the middle button
 drags it, wheel to zoom. Every battle, desktop: **1-6** pick a wing (Shift adds), **F** the flagship, **G** the Anchor interdictor; click a Lumidian ship to

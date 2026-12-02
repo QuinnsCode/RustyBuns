@@ -20,7 +20,8 @@ import { Minimap } from "./view/minimap.ts";
 import { mountStory } from "./story/mount.ts";
 import { dressOf, personOf, wardrobe } from "./story/wardrobe.ts";
 import { coreBars, drawTakedown } from "./view/takedown.ts";
-import { control, dress, icon, mountTips, put, retip, tip } from "./view/hud.ts";
+import { control, dress, icon, label, mountTips, put, retip, tip } from "./view/hud.ts";
+import { goalLine } from "./view/goal.ts";
 import { brainsFor, drawOver, mountChase, type Chasing } from "./chase/page.ts";
 import { phaseOf } from "./chase/phases.ts";
 import { HAND_KEYS, MAX_ARMS, Card, armsFrom, callCard, fresh, handCards, routesOn, thinRoute, trimToTarget, type Arm } from "./sim/playbook.ts";
@@ -246,7 +247,7 @@ function openTable(from: "menu" | "report") {
 }
 
 function buildHand(w: World) {
-  $("hand").innerHTML = (w.hand ?? []).map((c, i) => `<button type="button" class="play card-play" data-card="${esc(c.id)}" ${tip(c.name, "Mark a Lumidian ship; the wings hear it in half a second.", HAND_KEYS[i])}>${thumb(c.arms)}<kbd aria-hidden="true">${HAND_KEYS[i]}</kbd></button>`).join("");
+  $("hand").innerHTML = (w.hand ?? []).map((c, i) => `<button type="button" class="play card-play worded" data-card="${esc(c.id)}" ${tip(c.name, "Mark a Lumidian ship; the wings hear it in half a second.", HAND_KEYS[i])}>${thumb(c.arms)}${label(c.name)}<kbd aria-hidden="true">${HAND_KEYS[i]}</kbd></button>`).join("");
 }
 
 /** Show a card's lines on the marked ship (nothing for ""). */
@@ -614,6 +615,8 @@ const STANCE_WORD: Record<Stance, string> = { attack: "Attack", neutral: "Steady
 const FORM_WORD: Record<Formation, string> = { tight: "Tight", screen: "Screen", loose: "Loose" };
 const LAYER_WORD = { high: "high", level: "level", low: "low" } as const;
 const LAYER_ICON = { high: ChevronsUp, low: ChevronsDown } as const;
+/** The word under each play button. */
+const PLAY_WORD: Record<PlayId, string> = { "torpedo-run": "Torpedo", pincer: "Pincer", "hammer-anvil": "Hammer", screen: "Screen", hunt: "Hunt", feint: "Feint", zone: "Zone", man: "Man", recall: "Recall" };
 /** The keys that requisition, in the theater. */
 const BUY_KEY: Record<Buy, string> = { scout: "[", interceptor: "]", bomber: ";", escort: "'", sensors: "J" };
 
@@ -622,35 +625,35 @@ const group = (...buttons: string[]) => `<div class="grp">${buttons.join("")}</d
 function buildPlays() {
   const w = ui.w;
   const fleet = w?.mode === "armada";
-  $("plays").innerHTML = PLAYS.filter((p) => ui.open.plays.has(p.id)).map((p) => control({ glyph: PLAY_ICON[p.id], name: p.name, more: p.steps, key: playKey(p.id), attrs: `data-play="${p.id}"`, cls: "play", size: 24 })).join("");
-  const stance = (["attack", "neutral", "defend"] as Stance[]).map((s, i) => control({ glyph: STANCE_ICON[s], name: fleet ? `${["Press", "Steady", "Shield"][i]} doctrine` : `${STANCE_WORD[s]} stance`, key: "ASD"[i], attrs: `data-stance="${s}"`, cls: "ord" }));
-  const form = (["tight", "screen", "loose"] as Formation[]).map((f, i) => control({ glyph: FORM_ICON[f], name: `${FORM_WORD[f]} formation`, key: "ZXC"[i], attrs: `data-form="${f}"`, cls: "ord" }));
+  $("plays").innerHTML = PLAYS.filter((p) => ui.open.plays.has(p.id)).map((p) => control({ glyph: PLAY_ICON[p.id], name: p.name, more: p.steps, key: playKey(p.id), word: PLAY_WORD[p.id], attrs: `data-play="${p.id}"`, cls: "play", size: 24 })).join("");
+  const stance = (["attack", "neutral", "defend"] as Stance[]).map((s, i) => control({ glyph: STANCE_ICON[s], name: fleet ? `${["Press", "Steady", "Shield"][i]} doctrine` : `${STANCE_WORD[s]} stance`, word: fleet ? ["Press", "Steady", "Shield"][i] : STANCE_WORD[s], key: "ASD"[i], attrs: `data-stance="${s}"`, cls: "ord" }));
+  const form = (["tight", "screen", "loose"] as Formation[]).map((f, i) => control({ glyph: FORM_ICON[f], name: `${FORM_WORD[f]} formation`, word: FORM_WORD[f], key: "ZXC"[i], attrs: `data-form="${f}"`, cls: "ord" }));
   const shipOrders = [
-    control({ glyph: Anchor, name: "Broadside", more: "The flagship turns its guns on the marked ship.", key: "B", attrs: `data-ship="broadside"`, cls: "ord" }),
-    control({ glyph: Flame, name: "Rake", more: "The flagship rakes the world's base from low orbit. Guns on the land are not on ships.", key: "V", attrs: `data-ship="rake"`, cls: "ord" }),
-    control({ glyph: HandGrab, name: "Board", more: `Shuttles at the marked ship, once she's dead in the water. Clear her fighters first: the marines need ${BOARD.clock} s aboard. Taken, she sails with you.`, key: "O", attrs: `data-ship="board"`, cls: "ord" }).replace("</button>", `<small class="num" data-shuttles></small></button>`),
-    control({ glyph: Magnet, name: "Hold the lane", more: "The Anchor interdictor sits on the hyperspace lane. Reinforcements are dragged out on top of it, shields down.", key: "⇧G", attrs: `data-ship="lane"`, cls: "ord" }),
+    control({ glyph: Anchor, name: "Broadside", word: "Guns", more: "The flagship turns its guns on the marked ship.", key: "B", attrs: `data-ship="broadside"`, cls: "ord" }),
+    control({ glyph: Flame, name: "Rake", word: "Rake", more: "The flagship rakes the world's base from low orbit. Guns on the land are not on ships.", key: "V", attrs: `data-ship="rake"`, cls: "ord" }),
+    control({ glyph: HandGrab, name: "Board", word: "Board", more: `Shuttles at the marked ship, once she's dead in the water. Clear her fighters first: the marines need ${BOARD.clock} s aboard. Taken, she sails with you.`, key: "O", attrs: `data-ship="board"`, cls: "ord" }).replace("</button>", `<small class="num" data-shuttles></small></button>`),
+    control({ glyph: Magnet, name: "Hold the lane", word: "Lane", more: "The Anchor interdictor sits on the hyperspace lane. Reinforcements are dragged out on top of it, shields down.", key: "⇧G", attrs: `data-ship="lane"`, cls: "ord" }),
   ];
-  const pen = control({ glyph: PenLine, name: "Draw a play", more: "Drag a route for the picked wings (or right-drag) and end it on a ship to attack. Shift adds an arm that strikes with the last.", key: "P", attrs: `id="pen"`, cls: ui.pen ? "ord on" : "ord" });
-  const buys = (["scout", "interceptor", "bomber", "escort"] as const).map((r) => control({ glyph: ROLE_ICON[r], name: `Requisition ${CRAFT_NAME.navy[r]}s`, more: `A ${r} wing from the flagship's hangar: ${BUY[r]} supply.`, key: BUY_KEY[r], attrs: `data-buy="${r}"`, cls: "ord buy" }).replace("</button>", `<small class="num">${BUY[r]}</small></button>`));
+  const pen = control({ glyph: PenLine, name: "Draw a play", word: "Draw", more: "Drag a route for the picked wings (or right-drag) and end it on a ship to attack. Shift adds an arm that strikes with the last.", key: "P", attrs: `id="pen"`, cls: ui.pen ? "ord on" : "ord" });
+  const buys = (["scout", "interceptor", "bomber", "escort"] as const).map((r) => control({ glyph: ROLE_ICON[r], name: `Requisition ${CRAFT_NAME.navy[r]}s`, word: CRAFT_NAME.navy[r], more: `A ${r} wing from the flagship's hangar: ${BUY[r]} supply.`, key: BUY_KEY[r], attrs: `data-buy="${r}"`, cls: "ord buy" }).replace("</button>", `<small class="num">${BUY[r]}</small></button>`));
   // Supply comes from strongpoints: with none on the board there is nothing to buy.
   const paid = !!w?.field?.points.length;
   const field = w?.field ? group(
-    control({ glyph: RadioTower, name: "Ping", more: `Sensor ship: everything within ${PING.reach / 1000}k shows for ${PING.lasts} s, rifts, heat shear and mines too; the Liberation hears it for ${PING.loud} s. Every ${PING.every} s.`, key: "K", attrs: `data-act="ping"`, cls: "ord" }),
-    ...(paid ? [control({ glyph: Thermometer, name: "Thermal sensors", more: `Every ship sees into the rifts, and scouts into the star's heat shear: ${BUY.sensors} supply.`, key: BUY_KEY.sensors, attrs: `data-buy="sensors"`, cls: "ord buy" }).replace("</button>", `<small class="num">${BUY.sensors}</small></button>`)] : []),
+    control({ glyph: RadioTower, name: "Ping", word: "Ping", more: `Sensor ship: everything within ${PING.reach / 1000}k shows for ${PING.lasts} s, rifts, heat shear and mines too; the Liberation hears it for ${PING.loud} s. Every ${PING.every} s.`, key: "K", attrs: `data-act="ping"`, cls: "ord" }),
+    ...(paid ? [control({ glyph: Thermometer, name: "Thermal sensors", word: "Thermal", more: `Every ship sees into the rifts, and scouts into the star's heat shear: ${BUY.sensors} supply.`, key: BUY_KEY.sensors, attrs: `data-buy="sensors"`, cls: "ord buy" }).replace("</button>", `<small class="num">${BUY.sensors}</small></button>`)] : []),
   ) + (paid ? group(...buys) : "") : "";
   const layer = group(
-    control({ glyph: ChevronsUp, name: "Climb", more: `The picked wings climb a layer (${LAYER.shift} s). High sees further. Craft only fight in their own layer, or one apart at half.`, key: "/", attrs: `data-layer="up"`, cls: "ord" }),
-    control({ glyph: ChevronsDown, name: "Dive", more: "The picked wings dive a layer. A torpedo run from low slips under half a carrier's point defence. A zone covers its layer, and half the next.", key: ",", attrs: `data-layer="down"`, cls: "ord" }),
+    control({ glyph: ChevronsUp, name: "Climb", word: "Climb", more: `The picked wings climb a layer (${LAYER.shift} s). High sees further. Craft only fight in their own layer, or one apart at half.`, key: "/", attrs: `data-layer="up"`, cls: "ord" }),
+    control({ glyph: ChevronsDown, name: "Dive", word: "Dive", more: "The picked wings dive a layer. A torpedo run from low slips under half a carrier's point defence. A zone covers its layer, and half the next.", key: ",", attrs: `data-layer="down"`, cls: "ord" }),
   );
   const line = group(
-    control({ glyph: ArrowDownToLine, name: "Deeper line", more: "Your zones drop back toward the flagship: safe, but the middle is theirs.", key: "-", attrs: `data-line="down"`, cls: "ord" }),
-    control({ glyph: ArrowUpToLine, name: "Higher line", more: "Your zones push out toward them: catches them early, leaves space behind.", key: "=", attrs: `data-line="up"`, cls: "ord" }),
+    control({ glyph: ArrowDownToLine, name: "Deeper line", word: "Back", more: "Your zones drop back toward the flagship: safe, but the middle is theirs.", key: "-", attrs: `data-line="down"`, cls: "ord" }),
+    control({ glyph: ArrowUpToLine, name: "Higher line", word: "Push", more: "Your zones push out toward them: catches them early, leaves space behind.", key: "=", attrs: `data-line="up"`, cls: "ord" }),
   );
   $("orders").innerHTML = group(pen) + group(...stance) + group(...form) + layer + line + group(...shipOrders) + field;
-  dress($("foresight"), { glyph: Eye, name: POWER_NAME.foresight, more: `${FOCUS.foresight} focus: see the Liberation admiral's next move for ${FOCUS.foresightS} s, and hit their shields' weak arcs harder.`, key: "Space", size: 18 });
-  dress($("trance"), { glyph: Sparkles, name: POWER_NAME.trance, more: `${FOCUS.trance} focus: for ${FOCUS.tranceS} s your pilots hit a third harder and theirs fly worse.`, key: "M", size: 18 });
-  dress($("voice"), { glyph: Megaphone, name: POWER_NAME.voice, more: `${FOCUS.voice} focus: for ${FOCUS.voiceS} s your orders reach the wings at once, not ${COMMS_LAG} s later.`, key: "N", size: 18 });
+  dress($("foresight"), { glyph: Eye, name: POWER_NAME.foresight, word: "Foresight", more: `${FOCUS.foresight} focus: see the Liberation admiral's next move for ${FOCUS.foresightS} s, and hit their shields' weak arcs harder.`, key: "Space", size: 18 });
+  dress($("trance"), { glyph: Sparkles, name: POWER_NAME.trance, word: "Trance", more: `${FOCUS.trance} focus: for ${FOCUS.tranceS} s your pilots hit a third harder and theirs fly worse.`, key: "M", size: 18 });
+  dress($("voice"), { glyph: Megaphone, name: POWER_NAME.voice, word: "Voice", more: `${FOCUS.voice} focus: for ${FOCUS.voiceS} s your orders reach the wings at once, not ${COMMS_LAG} s later.`, key: "N", size: 18 });
 }
 
 document.addEventListener("click", (e) => {
@@ -717,11 +720,29 @@ function wingCard(w: World, g: Wing, key: string) {
   return `<button type="button" class="card wing ${g.role}${sel}${lost ? " dead" : ""}" data-pick="${g.id}" ${tip(g.name, more, key)}><kbd>${key}</kbd><span class="ri">${icon(ROLE_ICON[g.role], 15)}</span><b>${esc(g.name)}</b><span class="doing">${lay === "level" ? "" : `<span class="lay">${icon(LAYER_ICON[lay], 14)}</span>`}${icon(glyph, 14)}${g.later && !lost ? `<small class="num">${Math.ceil(g.later.at - w.t)}</small>` : ""}</span><span class="pips">${pips}</span></button>`;
 }
 
+/** Their list, on its own side of the screen in their colour: every Lumidian ship you can see (the big ones first, the
+ *  marked one ringed), and the base on the world below. Not buttons: you still mark a ship on the battle itself. */
+const THEIR_ORDER: Partial<Record<Ship["kind"], number>> = { carrier: 0, cruiser: 1, bulwark: 2, station: 3 };
+const THEIR_MAX = 8;
+function theirList(w: World) {
+  const seen = w.ships.filter((s) => s.side === "rim" && !s.dead && visible(w, s.side, s.id)).sort((a, b) => (THEIR_ORDER[a.kind] ?? 9) - (THEIR_ORDER[b.kind] ?? 9));
+  const card = (s: Ship) => {
+    const marked = s.id === ui.target;
+    return `<div class="card foe${marked ? " marked" : ""}" ${tip(s.name, `${SHIP_NAME[s.kind]}${marked ? " · marked" : ""}`)}><span class="ri">${icon(marked ? Target : ShipGlyph, 15)}</span><b>${esc(s.name)}</b>${bar(s.shield / s.shieldMax, "sh")}${bar(s.hull / s.hullMax, "hl")}${coreBars(s)}</div>`;
+  };
+  const p = w.planet, shielded = w.ships.some((s) => s.kind === "station" && !s.dead && s.side === "rim");
+  const more = seen.length - THEIR_MAX;
+  return `<h3 class="side-h">Theirs</h3>${seen.slice(0, THEIR_MAX).map(card).join("")}${more > 0 ? `<p class="more num">+${more}</p>` : ""}`
+    + `<div class="card foe world" ${tip(`${p.name} base`, shielded ? "Under the bastion's shield" : "Open to the sky")}><span class="ri">${icon(shielded ? Shield : ShieldOff, 15)}</span><b>${esc(p.name)} base</b>${bar(p.base / p.baseMax, "hl")}</div>`;
+}
+
 function drawHud(w: World) {
   const fl = flagship(w) ?? w.ships.find((s) => s.id === w.flagship)!;
   drawTakedown(w, ROLE_ICON);
-  // With their drive spooling, the jump bar is the clock that matters.
-  $("clock").textContent = w.goal && w.ships.some((s) => s.core?.spool) ? clock(w.t) : `${clock(w.t)} / ${clock(w.limit)}`;
+  // The time left, and the goal in one plain line under it.
+  $("clock").textContent = `${clock(Math.max(0, w.limit - w.t))} left`;
+  const aim = goalLine(w);
+  if ($("goal-line").textContent !== aim) $("goal-line").textContent = aim;
   $<HTMLElement>("focus-fill").style.width = `${w.focus}%`;
   $<HTMLButtonElement>("foresight").disabled = w.focus < FOCUS.foresight;
   $<HTMLButtonElement>("trance").disabled = w.focus < FOCUS.trance;
@@ -751,11 +772,8 @@ function drawHud(w: World) {
     if (pb) pb.disabled = w.t < f.ping.ready || !w.ships.some((s) => !s.dead && s.side === "navy" && s.kind === "sensor");
     if (f.points.length) html += `<div class="card points">${f.points.map((p) => `<span class="pt ${p.owner ?? "none"}" ${tip(p.name, p.owner === "navy" ? "Ours" : p.owner === "rim" ? "The Liberation's" : "Nobody's")}>${icon(Flag, 13)}${bar((p.hold + 1) / 2, "hold")}</span>`).join("")}${f.heldSince ? `<span class="count" ${tip("All held", "Hold them this long to win.")}>${icon(Timer, 13)}<b class="num">${Math.max(0, Math.ceil(60 - (w.t - f.heldSince)))}</b></span>` : ""}</div>`;
   }
-  const p = w.planet, t = ship(w, ui.target);
-  const shielded = w.ships.some((s) => s.kind === "station" && !s.dead && s.side === "rim");
-  html += `<div class="card world" ${tip(`${p.name} base`, shielded ? "Under the bastion's shield" : "Open to the sky")}><span class="ri">${icon(shielded ? Shield : ShieldOff, 15)}</span><b>${esc(p.name)}</b>${bar(p.base / p.baseMax, "hl")}</div>`;
-  if (t && visible(w, t.side, t.id)) html += `<div class="card target" ${tip(t.name, `Marked: ${SHIP_NAME[t.kind]}`)}><span class="ri">${icon(Target, 15)}</span><b>${esc(t.name)}</b>${bar(t.shield / t.shieldMax, "sh")}${bar(t.hull / t.hullMax, "hl")}${coreBars(t)}</div>`;
-  put($("roster"), html);
+  put($("roster"), `<h3 class="side-h">Ours</h3>${html}`);
+  put($("theirs"), theirList(w));
   // The radio is the last two things said, and quiet after a while. The lesson is already the opening line.
   $("comms").innerHTML = w.comms.filter((c) => w.t - c.t < 10 && c.who !== "Lesson").slice(-2).map((c) => `<p class="${c.side}"><b>${esc(c.who)}</b> ${esc(c.say)}</p>`).join("");
   const seeing = w.t < w.foresightUntil;
@@ -1039,8 +1057,8 @@ function buildMenu() {
   dress($("levels-back"), { glyph: ArrowLeft, name: "Menu", key: "Esc" });
   dress($("again"), { glyph: NotebookPen, name: "The Table", more: "Keep a sketch, change your hand, then on to the next battle.", key: "↵" });
   dress($("to-menu"), { glyph: House, name: "Menu", key: "Esc" });
-  dress($("look"), { glyph: Layers, name: "View", more: "Holo table or cinema.", key: "L", size: 18 });
-  dress($("quit"), { glyph: LogOut, name: "Leave the battle", key: "Esc", size: 18 });
+  dress($("look"), { glyph: Layers, name: "View", word: "View", more: "Holo table or cinema.", key: "L", size: 18 });
+  dress($("quit"), { glyph: LogOut, name: "Leave the battle", word: "Leave", key: "Esc", size: 18 });
   $("speed").innerHTML = `1x${'<kbd aria-hidden="true">.</kbd>'}`;
   retip($("speed"), "Battle speed", "1x, 2x or 4x.", ".");
 }
@@ -1061,8 +1079,10 @@ async function boot() {
   accountChip($("account"), {});
   mountTips();
   buildMenu();
-  const sizes = new ResizeObserver(() => { for (const id of ["top", "deck", "roster"]) $("hud").style.setProperty(`--${id}-h`, `${$(id).offsetHeight + 8}px`); });
-  for (const id of ["top", "deck", "roster"]) sizes.observe($(id));
+  // Each panel's height, so the ones under it can sit clear of it.
+  const HUD_SIZED = ["top", "aim", "deck", "roster", "theirs"];
+  const sizes = new ResizeObserver(() => { for (const id of HUD_SIZED) $("hud").style.setProperty(`--${id}-h`, `${$(id).offsetHeight + 8}px`); });
+  for (const id of HUD_SIZED) sizes.observe($(id));
   chase = mountChase($("sector"), $("hud"), {
     fight: (w, line) => { startBattle(w, "campaign"); flash(line); },
     menu: () => show("menu"),
