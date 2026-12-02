@@ -113,10 +113,12 @@ export async function importTarball(ns: Artifacts, p: {
   tarball: () => Promise<Response>; submodules?: () => Promise<{ path: string; commit: string }[]>; repo: string; sha: string; branch: string; message: string; author: string; email?: string; at?: number; packBytes?: number;
   /** Keep only this folder, as the root (#381). */
   folder?: string;
+  /** The folder's files, fetched one by one (github.ts folderFiles), tried before the tarball; null: the tarball after all. */
+  picked?: () => Promise<TreeFile[] | null>;
   /** Each file as it lands, changed on the way (the starter game takes its new name: starter.ts). */
   map?: (f: TreeFile) => TreeFile;
   target: { name: string; opts?: { description?: string; readOnly?: boolean } };
-}): Promise<{ name: string; remote: string; defaultBranch: string }> {
+}): Promise<{ name: string; remote: string; defaultBranch: string; commit?: string }> {
   const ro = p.target.opts?.readOnly === true, name = ro ? `${p.target.name}-tip` : p.target.name;
   if (ro) await ns.delete?.(name).catch(() => false);   // a leftover from a try that died halfway
   // On Cloudflare the import that just refused it leaves its half-made target behind, and a delete
@@ -124,28 +126,30 @@ export async function importTarball(ns: Artifacts, p: {
   await ns.delete?.(p.target.name).catch(() => false);
   const made = await whenFree(() => ns.create(name, { description: p.target.opts?.description, setDefaultBranch: p.branch }));
   try {
-    const res = await p.tarball();
-    if (!res.ok || !res.body) throw new Error(`GitHub said ${res.status} for ${p.repo}'s tarball`);
+    const picked = p.folder ? await p.picked?.().catch(() => null) ?? null : null;
+    const res = picked ? null : await p.tarball();
+    if (res && (!res.ok || !res.body)) throw new Error(`GitHub said ${res.status} for ${p.repo}'s tarball`);
     const token = (made as { token?: string }).token || (await (await ns.get(name)).createToken("write", 3600)).plaintext;
-    const body = res.body;
+    const body = res?.body;
     async function* all(): AsyncGenerator<TreeFile> {
-      yield* tarFiles(body.pipeThrough(new DecompressionStream("gzip")));
+      yield* tarFiles(body!.pipeThrough(new DecompressionStream("gzip")));
       for (const m of (await p.submodules?.()) ?? []) yield { path: m.path, mode: "160000", commit: m.commit };
     }
     async function* files(): AsyncGenerator<TreeFile> {
       const map = p.map ?? ((f: TreeFile) => f);
+      if (picked) { for (const f of picked) yield map(f); return; }
       if (!p.folder) { for await (const f of all()) yield map(f); return; }
       const under = p.folder + "/";
       let kept = 0;
       for await (const f of all()) if (f.path.startsWith(under)) { kept++; yield map({ ...f, path: f.path.slice(under.length) }); }
       if (!kept) throw new Error(`${p.repo} has no folder ${p.folder} at ${p.sha.slice(0, 7)}`);
     }
-    await pushTree(made.remote, token, files(), {
-      message: p.folder ? `${p.message}\n\n${p.repo}'s ${p.folder} at ${p.sha}, from GitHub's tarball.`
+    const { commit } = await pushTree(made.remote, token, files(), {
+      message: p.folder ? `${p.message}\n\n${p.repo}'s ${p.folder} at ${p.sha}, ${picked ? "file by file" : "from GitHub's tarball"}.`
         : `${p.message}\n\n${p.repo} at ${p.sha}, from GitHub's tarball: too big for an Artifacts import.`,
       author: p.author, email: p.email, branch: p.branch, at: p.at, packBytes: p.packBytes ?? PACK_BYTES,
     });
-    if (!ro) return made;
+    if (!ro) return { ...made, commit };
     const art = await whenFree(async () => (await ns.get(name)).fork(p.target.name, { description: p.target.opts?.description, readOnly: true, defaultBranchOnly: true }));
     await ns.delete?.(name).catch(() => false);
     return art;

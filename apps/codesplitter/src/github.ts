@@ -11,7 +11,8 @@ import { fail, json, NAME, need, type Env, readBody } from "./env.ts";
 import { arr, bool, obj, oneOf, opt, str, type Of } from "@rustybuns/util/guard";
 import { readJson } from "@rustybuns/util/http";
 import { importTarball, tooBigToImport } from "./tarball.ts";
-import type { TreeFile } from "./git.ts";
+import { GIT_EMAIL_DOMAIN, type TreeFile } from "./git.ts";
+import { clearOwn } from "./deploy-review.ts";
 import { STARTER, isStarterText, renameStarter, starterNames } from "./starter.ts";
 import { git, mirrorsOn, seeGit } from "./mirror.ts";
 import { wipeSearch } from "./search.ts";
@@ -257,8 +258,8 @@ async function gitObject(repo: string, sha: string, commit: boolean) {
   return new Uint8Array(await new Response(body).arrayBuffer());
 }
 
-/** Gitlinks at `sha` by path, from github.com's git: the commit, then each tree down, each fetched once. */
-function gitWalker(repo: string, sha: string) {
+/** Trees at `sha` from github.com's git, each fetched once: `walk(path)` is the entry at a path, from the commit's tree down. */
+function gitTrees(repo: string, sha: string) {
   const trees = new Map<string, Promise<Map<string, { mode: string; sha: string }>>>();
   const tree = (id: string) => {
     if (!trees.has(id)) trees.set(id, gitObject(repo, id, false).then((b) => {
@@ -273,18 +274,75 @@ function gitWalker(repo: string, sha: string) {
     return trees.get(id)!;
   };
   const root = gitObject(repo, sha, true).then((b) => /^tree ([0-9a-f]{40})/.exec(b ? new TextDecoder().decode(b) : "")?.[1] ?? null);
-  return async (path: string) => {
+  const walk = async (path: string) => {
     let id = await root;
     const names = path.split("/").filter(Boolean);
     for (const [k, name] of names.entries()) {
       const e = id ? (await tree(id)).get(name) : undefined;
       if (!e) return null;
-      if (k === names.length - 1) return e.mode === "160000" ? e.sha : null;
+      if (k === names.length - 1) return e;
       if (e.mode !== "40000") return null;
       id = e.sha;
     }
     return null;
   };
+  return { tree, walk };
+}
+
+/** Gitlinks at `sha` by path, from github.com's git (gitTrees). */
+function gitWalker(repo: string, sha: string) {
+  const { walk } = gitTrees(repo, sha);
+  return async (path: string) => { const e = await walk(path); return e?.mode === "160000" ? e.sha : null; };
+}
+
+/** The most files a folder comes file by file (folderFiles); past it, the tarball. */
+const FOLDER_FILES = 300;
+
+/** `path` at `sha` on GitHub, raw: the API with a token (a private repo), else raw.githubusercontent.com. */
+export function rawAt(repo: string, sha: string, path: string, token?: string) {
+  const enc = path.split("/").map(encodeURIComponent).join("/");
+  return token
+    ? fetch(`${API}/repos/${repo}/contents/${enc}?ref=${sha}`, { headers: { accept: "application/vnd.github.raw", "user-agent": "codesplitter", authorization: `Bearer ${token}` } })
+    : fetch(`https://raw.githubusercontent.com/${repo}/${sha}/${enc}`, { headers: { "user-agent": "codesplitter" } });
+}
+
+/** GET /repos/:repo/git/trees/:sha:folder?recursive=1, the fields read. */
+const GhTree = obj({ truncated: bool(false), tree: arr(obj({ path: str(4096), mode: str(10), type: str(10), sha: str(64) }), Infinity) });
+
+/**
+ * Just `folder`'s files at `sha`, relative to it, one fetch each, rather than the whole repo's tarball: the starter
+ * game is 14 files in a repo of over a gigabyte, whose tarball took minutes (#6816). The listing comes from the API
+ * with a token, else from github.com's git (gitTrees), which a rate-limited Worker IP still reaches. Null when GitHub
+ * won't list it, past FOLDER_FILES, or with a symlink in it (raw serves what it points at): the tarball then.
+ */
+export async function folderFiles(repo: string, sha: string, folder: string, token?: string): Promise<TreeFile[] | null> {
+  let entries: { path: string; mode: string; sha: string }[] = [];
+  if (token) {
+    const t = await readJson(await gh(`/repos/${repo}/git/trees/${sha}:${folder.split("/").map(encodeURIComponent).join("/")}?recursive=1`, token), GhTree);
+    if (!t || t.truncated) return null;
+    entries = t.tree.filter((e) => e.type !== "tree");
+  } else {
+    const { tree, walk } = gitTrees(repo, sha);
+    const top = await walk(folder);
+    if (top?.mode !== "40000") return null;
+    const todo: [string, string][] = [["", top.sha]];
+    for (let next; (next = todo.shift());) {
+      const [dir, id] = next;
+      for (const [name, e] of await tree(id)) {
+        const path = dir + name;
+        if (e.mode === "40000") todo.push([path + "/", e.sha]);
+        else entries.push({ path, ...e });
+        if (entries.length > FOLDER_FILES) return null;
+      }
+    }
+  }
+  if (!entries.length || entries.length > FOLDER_FILES || entries.some((e) => e.mode === "120000")) return null;
+  const got = await inBatches(entries, async (e): Promise<TreeFile | null> => {
+    if (e.mode === "160000") return { path: e.path, mode: "160000", commit: e.sha };
+    const res = await rawAt(repo, sha, `${folder}/${e.path}`, token);
+    return res.ok ? { path: e.path, mode: e.mode === "100755" ? "100755" : "100644", data: new Uint8Array(await res.arrayBuffer()) } : null;
+  }, 16);
+  return got.every((f) => f !== null) ? got : null;
 }
 
 /** git's ref list for a public repo on github.com, not the API (see gitRefs). Null when GitHub won't list it. */
@@ -383,7 +441,7 @@ export const githubTarball = (repo: string, sha: string, token?: string) =>
  * 40 MB import cap, which depth 1 can't get under, it comes from GitHub's
  * tarball instead, as one commit (tarball.ts).
  */
-export async function importRepo(env: Env, src: { repo: string; branch: string; token?: string; private?: boolean; folder?: string; map?: (f: TreeFile) => TreeFile },
+export async function importRepo(env: Env, src: { repo: string; branch: string; token?: string; private?: boolean; folder?: string; map?: (f: TreeFile) => TreeFile; as?: Own },
   target: { name: string; opts?: { description?: string; readOnly?: boolean } }) {
   const ns = env.ARTIFACTS!;
   try {
@@ -395,8 +453,9 @@ export async function importRepo(env: Env, src: { repo: string; branch: string; 
     const c = await githubHead(src.repo, src.branch, src.token);
     return importTarball(ns, {
       tarball: () => githubTarball(src.repo, c.sha, src.token), submodules: () => submodules(src.repo, c.sha, src.token), repo: src.repo, sha: c.sha, branch: src.branch, target, folder: src.folder, map: src.map,
-      message: c.message, author: (c.author?.name ?? src.repo.split("/")[0]!).replace(/[<>\n]/g, ""),
-      email: c.author?.email?.replace(/[<>\n\s]/g, "") || undefined, at: Date.parse(c.author?.date ?? "") || undefined,
+      picked: src.folder ? () => folderFiles(src.repo, c.sha, src.folder!, src.token) : undefined,
+      ...(src.as ?? { message: c.message, author: (c.author?.name ?? src.repo.split("/")[0]!).replace(/[<>\n]/g, ""),
+        email: c.author?.email?.replace(/[<>\n\s]/g, "") || undefined, at: Date.parse(c.author?.date ?? "") || undefined }),
     });
   }
 }
@@ -420,8 +479,15 @@ const DIG_BODY = obj({ repo: str(4096, { min: 0, dflt: "" }), name: opt(str(100)
 /** The starter's body: the new game's id (its repo's name too) and, if not from the id, its title. */
 const STARTER_BODY = obj({ name: str(40), title: opt(str(60)), visibility: opt(oneOf(["public", "private"])) });
 
-/** `map` changes each file as it lands; `keep` makes a repo of the person's own that never expires, like an empty one (the starter game). */
-async function digRepo(env: Env, user: string, t: Awaited<ReturnType<typeof githubToken>>, b: Of<typeof DIG_BODY>, o: { map?: (f: TreeFile) => TreeFile; keep?: boolean } = {}): Promise<Response> {
+/** Who a dug-up commit is by, in place of upstream's tip: the starter's first commit is the maker's own. */
+type Own = { message: string; author: string; email: string };
+
+/**
+ * `map` changes each file as it lands; `keep` makes a repo of the person's own that never expires, like an empty one (the starter game).
+ * `own`: the one commit is theirs, by them with this message, and cleared for their deploys like a commit they made (deploy-review.ts),
+ * so a new game previews without approving someone else's code first (#6816).
+ */
+async function digRepo(env: Env, user: string, t: Awaited<ReturnType<typeof githubToken>>, b: Of<typeof DIG_BODY>, o: { map?: (f: TreeFile) => TreeFile; keep?: boolean; own?: string } = {}): Promise<Response> {
   const full = parseRepo(b.repo);
   if (!full) return fail("BadInput", "give a GitHub repo as owner/name or its URL");
   // A folder's URL (or a path) digs up just that folder, at the branch the URL names (#381).
@@ -493,7 +559,8 @@ async function digRepo(env: Env, user: string, t: Awaited<ReturnType<typeof gith
   // Shallow, like the levels; writable, because it's yours now.
   let art;
   try {
-    art = await importRepo(env, { repo: info.full_name, branch: info.default_branch, token: machine ? undefined : t?.token, private: info.private && !machine, folder: folder || undefined, map: o.map },
+    art = await importRepo(env, { repo: info.full_name, branch: info.default_branch, token: machine ? undefined : t?.token, private: info.private && !machine, folder: folder || undefined, map: o.map,
+      ...(o.own ? { as: { message: o.own, author: user, email: `${user}@${GIT_EMAIL_DOMAIN}` } } : {}) },
       { name: `${user}--${name}`, opts: { description: `${user}'s fork of ${info.full_name}${folder ? `'s ${folder}` : ""}` } });
   } catch (e) {
     // What the import said (git's or Artifacts' own words) goes to the log; the person reads a sentence. A 502, untagged: a client retries it.
@@ -502,6 +569,7 @@ async function digRepo(env: Env, user: string, t: Awaited<ReturnType<typeof gith
   }
   await env.DB.prepare("INSERT INTO repos (owner, name, visibility, created_at, artifact, artifact_remote, branch, upstream, upstream_commit, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
     .bind(user, name, visibility, Date.now(), art.name, art.remote, info.default_branch, upstream, upstream ? sha : null, expires).run();
+  if (o.own && "commit" in art && art.commit) await clearOwn(env, user, name, art.commit);
   // On the desktop its git takes pushes from the start: land them from here on (#788). That
   // waits for the background clone, so the dig answers without it.
   void seeGit(env, user, name).catch(() => {});
@@ -578,7 +646,7 @@ export async function githubRoutes(req: Request, env: Env, p: string[], user: st
     if (!n) return fail("BadInput", "name: a game id, lowercase letters and digits with single dashes between, 3 to 40 long");
     const text = new TextDecoder(), bytes = new TextEncoder();
     const map = (f: TreeFile): TreeFile => "data" in f && isStarterText(f.path) ? { ...f, data: bytes.encode(renameStarter(f.path, text.decode(f.data), n)) } : f;
-    return digRepo(env, user, t, { repo: STARTER.repo, path: STARTER.folder, name: n.id, visibility: b.visibility }, { map, keep: true });
+    return digRepo(env, user, t, { repo: STARTER.repo, path: STARTER.folder, name: n.id, visibility: b.visibility }, { map, keep: true, own: `${n.title}, a new game from the starter` });
   }
 
   // POST /api/github/wreck {repo}  anyone, signed in or not: the one shared read-only copy of a public

@@ -22,14 +22,14 @@ function upstream() {
   const sha = git(dir, "rev-parse", "HEAD"), tgz = join(dir, "..", `${sha}.tgz`);
   dirs.push(tgz);
   git(dir, "archive", "--format=tar.gz", `--prefix=o-big-${sha.slice(0, 7)}/`, "-o", tgz, "HEAD");
-  return { sha, tgz };
+  return { sha, tgz, dir };
 }
 
 test("New game: the starter, renamed, as a repo of yours that stays", async () => {
-  const { sha, tgz } = upstream();
+  const { sha, tgz, dir } = upstream();
   const call = await local({ GH_CLI: "off" });
   call.artifacts.import = async () => { throw new Error("a folder comes from the tarball"); };
-  const restore = fakeGitHub(sha, tgz, { limited: true }), was = { ...STARTER };
+  const restore = fakeGitHub(sha, tgz, { dir, limited: true }), was = { ...STARTER };
   Object.assign(STARTER, { repo: "o/big", folder: "game" });
   try {
     const make = (body: unknown) => call("ana", "/api/github/starter", { method: "POST", body: JSON.stringify(body) });
