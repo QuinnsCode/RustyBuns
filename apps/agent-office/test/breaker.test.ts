@@ -39,12 +39,15 @@ test("the breaker trips on 30 s at 90%, opens by one per 2 cool minutes, and a h
   for (const row of rows) for (const [t, want] of row.at) expect([row.name, t, row.ceilings[t]]).toEqual([row.name, t, want]);
 });
 
-test("the numbers come from the environment, with the owner's defaults, and the breaker can be turned off", () => {
-  expect(breakerConfig({})).toEqual({ at: 90, tripMs: 30_000, reopenMs: 120_000, step: 1 });
-  expect(breakerConfig({ AGENT_OFFICE_BREAKER_AT: "80", AGENT_OFFICE_BREAKER_TRIP_S: "60", AGENT_OFFICE_BREAKER_REOPEN_S: "300", AGENT_OFFICE_BREAKER_STEP: "2" }))
-    .toEqual({ at: 80, tripMs: 60_000, reopenMs: 300_000, step: 2 });
-  expect(breakerConfig({ AGENT_OFFICE_BREAKER_AT: "lots" })?.at).toBe(90);
+test("the breaker is off unless AGENT_OFFICE_BREAKER=on, and then takes its numbers from the environment", () => {
+  // off by default: it held an office that runs eight workers fine at none (2026-12-01)
+  expect(breakerConfig({})).toBeNull();
   expect(breakerConfig({ AGENT_OFFICE_BREAKER: "off" })).toBeNull();
+  const on = { AGENT_OFFICE_BREAKER: "on" };
+  expect(breakerConfig(on)).toEqual({ at: 90, tripMs: 30_000, reopenMs: 120_000, step: 1 });
+  expect(breakerConfig({ ...on, AGENT_OFFICE_BREAKER_AT: "80", AGENT_OFFICE_BREAKER_TRIP_S: "60", AGENT_OFFICE_BREAKER_REOPEN_S: "300", AGENT_OFFICE_BREAKER_STEP: "2" }))
+    .toEqual({ at: 80, tripMs: 60_000, reopenMs: 300_000, step: 2 });
+  expect(breakerConfig({ ...on, AGENT_OFFICE_BREAKER_AT: "lots" })?.at).toBe(90);
 });
 
 pinnedTest("on the office's own Machine and task queue, a hire is turned away while it cools and a queued task starts once it reopens", async () => {
