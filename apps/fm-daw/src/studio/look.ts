@@ -684,7 +684,7 @@ let poolTex: THREE.CanvasTexture | null = null, scallop: THREE.CanvasTexture | n
  * spotlights alone, wide and soft, lit every wall one flat grey. Baked: an additive warm arch on the outside wall behind
  * each can within 1.8 m of it, none on glass. And the floor darkens along every wall's foot, where the wall shades it.
  */
-function pools(def: StudioDef, group: THREE.Group, spots: [number, number][]) {
+function pools(def: StudioDef, group: THREE.Group, spots: [number, number][], lamp: Lamp[]) {
   // u across the arch, v up the wall: the crown at v 0.8, the edge falling as a hyperbola does toward its sides
   scallop ??= canvasTex(64, (g) => {
     const step = (a: number, b: number, t: number) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
@@ -696,8 +696,7 @@ function pools(def: StudioDef, group: THREE.Group, spots: [number, number][]) {
     }
   }, false, 128);
   scallop.wrapS = scallop.wrapT = THREE.ClampToEdgeWrapping;
-  const { h } = def.size, rnd = mulberry32(6265), p = new THREE.Vector3();
-  const tone = new THREE.Color(0xffd9ae);
+  const { h } = def.size, p = new THREE.Vector3(), q = new THREE.Vector3();
   footFloor ??= canvasTex(8, (g) => {
     for (let y = 0; y < 64; y++) { const t = y / 63; g.fillStyle = `rgba(0,0,0,${((1 - t) ** 2.2).toFixed(3)})`; g.fillRect(0, y, 8, 1); }
   }, false, 64);
@@ -709,17 +708,23 @@ function pools(def: StudioDef, group: THREE.Group, spots: [number, number][]) {
     const s = sideOf(def, side), wall = new THREE.Group();
     wall.position.set(s.cx, 0, s.cz); wall.rotation.y = s.turn; group.add(wall); wall.updateMatrixWorld(true);
     const arches = new THREE.Group();
-    for (const [x, z] of spots) {
+    spots.forEach(([x, z], i) => {
+      const l = lamp[i]!;
       wall.worldToLocal(p.set(x, 0, z));
       const off = p.z - 0.06; // how far the can hangs off this wall
-      if (off < 0.2 || off > 1.8 || Math.abs(p.x) > s.len / 2 - 0.3) continue;
-      // nearer the wall: a narrower, brighter arch whose crown sits higher
-      const k = 1 - (off - 0.2) / 1.6, wide = 1.2 + off * 1.3, tall = h * (0.78 + 0.12 * k);
-      // each arch's own strength in its vertex colours, so a wall's arches merge into one draw call
-      const geo = new THREE.PlaneGeometry(wide, tall), c = tone.clone().multiplyScalar((0.22 + 0.22 * k) * (0.8 + rnd() * 0.4));
+      if (off < 0.2 || off > 1.8 || Math.abs(p.x) > s.len / 2 - 0.3) return;
+      // where the can is aimed, in the wall's frame: tipped along the wall slides its arch that way, tipped at the wall
+      // makes it taller and brighter (round 21: before, every arch sat square under its can, one strength and colour)
+      wall.worldToLocal(q.set(x + l.aim[0], 0, z + l.aim[1])).sub(p);
+      const toward = Math.max(-0.8, Math.min(0.8, -q.z)), slide = q.x * 0.45;
+      // nearer the wall: a narrower, brighter arch whose crown sits higher; a wider cone, a wider arch
+      const k = 1 - (off - 0.2) / 1.6, wide = (1.2 + off * 1.3) * l.spread, tall = Math.min(h * 0.97, h * (0.78 + 0.12 * k) * (1 + toward * 0.12));
+      // each arch's own colour and strength in its vertex colours, so a wall's arches merge into one draw call
+      const geo = new THREE.PlaneGeometry(wide, tall), c = l.color.clone().multiplyScalar((0.24 + 0.24 * k) * l.level * (1 + toward * 0.35));
       geo.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: geo.getAttribute("position").count }, () => [c.r, c.g, c.b]).flat(), 3));
-      arches.add(at(new THREE.Mesh(geo, archMat), p.x, tall / 2, 0.0612));
-    }
+      const x0 = Math.max(-s.len / 2 + wide / 2, Math.min(s.len / 2 - wide / 2, p.x + slide));
+      arches.add(at(new THREE.Mesh(geo, archMat), x0, tall / 2, 0.0612));
+    });
     if (arches.children.length) { const merged = flatten(arches); merged.name = "pools"; wall.add(merged); }
     // the floor along the wall's foot: the wall stands between it and half the room's light. Laid flat, the plane's
     // top edge (the canvas's dark top) turns toward the wall
@@ -739,15 +744,16 @@ function pools(def: StudioDef, group: THREE.Group, spots: [number, number][]) {
   }, false, 128);
   poolTex.wrapS = poolTex.wrapT = THREE.ClampToEdgeWrapping;
   const floorMat = new THREE.MeshBasicMaterial({ vertexColors: true, map: poolTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
-  const discs = new THREE.Group(), lean = mulberry32(6325);
-  for (const [x, z] of spots) {
-    const size = h * (0.6 + lean() * 0.2), geo = new THREE.PlaneGeometry(size, size);
-    const c = tone.clone().multiplyScalar(0.5 + lean() * 0.16);
+  const discs = new THREE.Group();
+  spots.forEach(([x, z], i) => {
+    // the pool lands where its can is aimed, its own size and colour: a tired amber lamp, a new cool one
+    const l = lamp[i]!, size = h * 0.68 * l.spread, geo = new THREE.PlaneGeometry(size, size);
+    const c = l.color.clone().multiplyScalar(0.58 * l.level);
     geo.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: geo.getAttribute("position").count }, () => [c.r, c.g, c.b]).flat(), 3));
     const disc = new THREE.Mesh(geo, floorMat);
     disc.rotation.x = -Math.PI / 2;
-    discs.add(at(disc, x + (lean() - 0.5) * 0.3, 0.012, z + (lean() - 0.5) * 0.3));
-  }
+    discs.add(at(disc, x + l.aim[0], 0.012, z + l.aim[1]));
+  });
   if (discs.children.length) { const merged = flatten(discs); merged.name = "pools"; group.add(merged); }
   if ((def.materials?.floor ?? "floorboards") !== "carpet") group.add(streaks(spots, h));
 }
@@ -1698,6 +1704,24 @@ export function cans(w: number, d: number): [number, number][] {
   return xs.flatMap((x) => zs.map((z): [number, number] => [x, z]));
 }
 
+/** One can's own lamp: its colour, how bright it is against the rest, how wide it throws, and where it is aimed. */
+type Lamp = { color: THREE.Color; level: number; spread: number; cone: number; edge: number; aim: [number, number] };
+/**
+ * Every can its own lamp (round 21): a real room's downlights are bought years apart, an amber halogen beside a whiter
+ * LED, one tired, one hot, each gimbal set by hand. The spotlight, its scallop on the wall and its pool on the floor
+ * all read the same lamp, so a dim amber can throws a dim amber scallop. The same every visit (seeded by the room).
+ */
+function canLamps(def: StudioDef, spots: [number, number][]): Lamp[] {
+  const rnd = mulberry32([...def.id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) | 0, 7)), aim = mulberry32(6032);
+  const amber = new THREE.Color(0xffbf80), white = new THREE.Color(0xfff0dc);
+  return spots.map(() => {
+    const age = rnd(), wide = rnd(), tip = (): number => (aim() - 0.5) * 1.6;
+    // an old lamp is warmer and dimmer, with a spread of its own on top
+    const level = (1.1 - age * 0.4) * (0.9 + rnd() * 0.2);
+    return { color: white.clone().lerp(amber, age), level, spread: 0.85 + wide * 0.35, cone: Math.PI * (0.2 + wide * 0.06), edge: 0.55 + rnd() * 0.25, aim: [tip(), tip()] };
+  });
+}
+
 /** How far a point is from the segment a to b, on the floor. */
 function toSegment(p: [number, number], a: [number, number], b: [number, number]) {
   const dx = b[0] - a[0], dz = b[1] - a[1], len2 = dx * dx + dz * dz || 1;
@@ -1758,34 +1782,33 @@ export function dress(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera:
 
   // downlights in the ceiling (cans()), each a warm spot with a soft edge; on high the ones nearest the middle throw shadows
   const { w, d, h } = def.size, spots = cans(w, d);
-  pools(def, group, spots);
+  const lamp = canLamps(def, spots);
+  pools(def, group, spots, lamp);
   const can =new THREE.CylinderGeometry(0.09, 0.09, 0.02, 20), rim = new THREE.TorusGeometry(0.095, 0.012, 6, 24);
   const bulb = new THREE.MeshStandardMaterial({ color: "#000", emissive: "#ffe6c4", emissiveIntensity: 6 }), trim = surface("metal", "#d9d6d0");
   const lights: THREE.SpotLight[] = [];
   const per = (w * d) / spots.length, power = 16 * per * Math.max(1, h / 3.4); // candela, so a big room's few lights still light it
-  // no two cans alike, as in a real room: lamps of different ages, a touch warmer or brighter, the same every visit
-  const rnd = mulberry32([...def.id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) | 0, 7));
-  const warm = new THREE.Color(0xffd2a0), cool = new THREE.Color(0xffe8cc), aim = mulberry32(6032);
   // `g.lights` lights only that many nearest the middle (low: 4), a little brighter: every lit material's shader carries
   // every light, and software GL took ~37 s to compile a room's 16 (#5919); the other cans still glow
   const lit = new Set(g.lights >= ALL_LIGHTS ? spots : [...spots].sort((a, b) => Math.hypot(...a) - Math.hypot(...b)).slice(0, g.lights));
   const boost = Math.min(2, spots.length / lit.size);
-  for (const spot of spots) {
-    const [x, z] = spot, tint = rnd(), strength = power * (0.72 + rnd() * 0.45) * boost;
+  spots.forEach((spot, i) => {
+    // no two cans alike (canLamps()): of different ages, warmer or brighter, aimed by hand
+    const [x, z] = spot, l = lamp[i]!, strength = power * l.level * boost;
     const c = new THREE.Mesh(can, bulb); c.position.set(x, h - 0.012, z);
     const r = new THREE.Mesh(rim, trim); r.rotation.x = Math.PI / 2; r.position.set(x, h - 0.02, z);
     group.add(c, r);
-    if (!lit.has(spot)) { rnd(); rnd(); continue; }
-    // a real can throws a pool with a soft edge, each its own: a 38 to 45 degree cone (round 17; the 60 degree cones
+    if (!lit.has(spot)) return;
+    // a real can throws a pool with a soft edge, each its own: a 36 to 47 degree cone (round 17; the 60 degree cones
     // before lit the floor evenly, so the room read flat), and no two aimed quite plumb (a can's gimbal is set by
     // hand), so the pools and scallops land at different spots and leans
-    const l = new THREE.SpotLight(warm.clone().lerp(cool, tint), strength * 0.85, 0, Math.PI * (0.21 + rnd() * 0.04), 0.6 + rnd() * 0.15, 2);
-    l.position.set(x, h - 0.03, z);
-    l.target.position.set(x + (aim() - 0.5) * 1.6, 0, z + (aim() - 0.5) * 1.6);
-    group.add(l, l.target);
-    lights.push(l);
-    rigLamp(l, `Can ${lights.length}`); // a DMX fixture for the show desk (#6474)
-  }
+    const sl = new THREE.SpotLight(l.color, strength * 0.85, 0, l.cone, l.edge, 2);
+    sl.position.set(x, h - 0.03, z);
+    sl.target.position.set(x + l.aim[0], 0, z + l.aim[1]);
+    group.add(sl, sl.target);
+    lights.push(sl);
+    rigLamp(sl, `Can ${lights.length}`); // a DMX fixture for the show desk (#6474)
+  });
   const shadowers = full ? [...lights].sort((a, b) => Math.hypot(a.position.x, a.position.z) - Math.hypot(b.position.x, b.position.z)).slice(0, 3) : [];
   for (const l of shadowers) {
     l.castShadow = true;
