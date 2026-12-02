@@ -6383,6 +6383,8 @@ const views = {
           return;
         }
         $("#msg").value = ""; $("#commit-form").hidden = true; committed();
+        // The socket tells everyone else; this page lists its own commit even with the connection down.
+        api(`${base}/commits${q}`).then((cs) => { if (box.isConnected) drawCommits(cs); }, () => {});
         toast(c.git?.commit ? `Committed and pushed: ${c.git.commit.slice(0, 7)}` : c.git?.error ? `Committed; the push failed: ${c.git.error}` : "Committed");
       });
     }

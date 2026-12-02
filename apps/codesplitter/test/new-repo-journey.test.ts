@@ -51,6 +51,9 @@ beforeAll(async () => {
   await buildLucide(src, join(scratch, "lucide.min.js"), join(scratch, ".lucide"));
   const iife = async (entry: string) => (await (await Bun.build({ entrypoints: [join(src, entry)], target: "browser", format: "iife" })).outputs[0]!.text());
   const [ui, commands] = await Promise.all([iife("ui-global.ts"), iife("commands-global.ts")]);
+  // The file page imports its live socket (build.ts makes it an ES module); this server only answers HTTP, so the
+  // socket itself is turned away and the page works the way it does with the connection down.
+  const sock = await (await Bun.build({ entrypoints: [join(src, "page-socket.ts")], target: "browser", format: "esm" })).outputs[0]!.text();
   const js = (body: string) => new Response(body, { headers: { "content-type": "text/javascript" } });
   server = Bun.serve({
     port: 0,
@@ -61,6 +64,8 @@ beforeAll(async () => {
       if (pathname === "/vendor/lucide.min.js") return new Response(Bun.file(join(scratch, "lucide.min.js")), { headers: { "content-type": "text/javascript" } });
       if (pathname === "/ui.js") return js(ui);
       if (pathname === "/commands.js") return js(commands);
+      if (pathname === "/page-socket.js") return js(sock);
+      if (req.headers.get("upgrade")?.toLowerCase() === "websocket") return new Response("no sockets here", { status: 503 });
       if (pathname === "/api/github/starter" && req.method === "POST") { await held; await makeStarter(); return Response.json({ owner: "ryan", name: "moon-golf" }); }
       if (pathname === "/api/repos/ryan/moon-golf/deploy" && req.method === "GET") deployReads++;
       return call("ryan", pathname + search, { method: req.method, headers: req.headers, body: req.body });
