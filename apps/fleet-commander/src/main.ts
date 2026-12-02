@@ -2,14 +2,14 @@
 // orders: pick wings or ships, mark a Lumidian ship, call a play, set stance and formation, order the flagship to
 // broadside or rake. `window.fleetCommander` is the harness (scripts/probe.ts HANDLES): state() says what is on the
 // table, and its moves play the game without a mouse.
-import { ArrowDownToLine, ArrowUpToLine, ChevronsDown, ChevronsUp, Star, Check, Crosshair, Eye, Sparkles, Megaphone, PenLine, LogOut, Layers, Shield, Swords, Scale, Triangle, Rows3, Shuffle, Flame, Magnet, Anchor, Target, Split, Rocket, CircleDashed, Footprints, Flag, Telescope, RadioTower, Thermometer, NotebookPen, ArrowLeft, CircleHelp, Hourglass, House, ListOrdered, Map as MapIcon, MoveRight, Orbit, Navigation, Pause, PlaneLanding, PlaneTakeoff, Radio, Route, Ship as ShipGlyph, ShieldHalf, ShieldOff, Timer, Warehouse, HandGrab, type IconNode } from "lucide";
+import { ArrowDownToLine, ArrowUpToLine, ChevronsDown, ChevronsUp, Star, Check, Crosshair, Eye, Sparkles, Megaphone, PenLine, LogOut, Layers, Shield, Swords, Scale, Triangle, Rows3, Shuffle, Flame, Magnet, Anchor, Target, Split, Rocket, CircleDashed, Footprints, Flag, Telescope, RadioTower, Thermometer, NotebookPen, ArrowLeft, CircleHelp, Hourglass, House, ListOrdered, Map as MapIcon, MoveRight, Orbit, Navigation, Pause, PlaneLanding, PlaneTakeoff, Radio, Route, Ship as ShipGlyph, ShieldHalf, ShieldOff, Timer, Warehouse, HandGrab, Turtle, Zap, type IconNode } from "lucide";
 import { addCommands, howToPlay } from "@rustybuns/util/commands";
 import { field } from "@rustybuns/util/guard";
 import { mountPalette } from "@rustybuns/util/palette";
 import { esc } from "@rustybuns/util";
 import { accountChip, finishSignIn } from "./eqosys.ts";
 import { careerAt, CRAFT_NAME, POWER_NAME, RIVAL_CAPTAIN, SHIP_NAME, type CareerStep, type Role } from "./names.ts";
-import { BOARD, COMMS_LAG, DT, FOCUS, HULL, LAYER, alive, board, flagship, layerName, shiftLayer, ship, spooling, step, usePower, wing, boardable, zoneCentre, zoneGlow, type Formation, type Power, type Ship, type Stance, type Wing, type WingOrder, type World } from "./sim/world.ts";
+import { BOARD, COMMS_LAG, DT, FOCUS, HULL, LAYER, alive, board, flagship, layerName, shiftLayer, ship, spooling, step, usePower, wing, boardable, zoneGlow, type Formation, type Power, type Ship, type Stance, type Wing, type WingOrder, type World } from "./sim/world.ts";
 import { PLAYS, landsAt, playById, send, wingsOf, type PlayId } from "./sim/plays.ts";
 import { autoCommander, brains } from "./sim/ai.ts";
 import { armada, quick } from "./sim/scenarios.ts";
@@ -27,6 +27,7 @@ import { brainsFor, drawOver, mountChase, type Chasing } from "./chase/page.ts";
 import { phaseOf } from "./chase/phases.ts";
 import { HAND_KEYS, MAX_ARMS, Card, armsFrom, callCard, fresh, handCards, routesOn, thinRoute, trimToTarget, type Arm } from "./sim/playbook.ts";
 import { ARM_COLOR, keepCard, loadBook, showTable, sketchList, tableState, testCard, thumb } from "./view/table.ts";
+import { CANCEL_PX, HOLD_MS, alongLine, crossedWings, endOf, orderGoal, type Pt } from "./view/drag.ts";
 import { PLAY_ICON, allOpen, clearLevel, cleared, earnCard, openNow, opener, playKey, setAllOpen } from "./view/earned.ts";
 import { newOn, type Open } from "./sim/earned.ts";
 
@@ -77,12 +78,14 @@ const ui = {
   ghost: "",
   hudAt: 0,
   fogAt: 0,
+  /** A play or card pressed and waiting for the ship it goes on (a drag or a tap onto one gives it). */
+  aim: null as { k: "play"; id: PlayId; name: string } | { k: "card"; id: string; name: string } | null,
 };
 
 // ---------------------------------------------------------------- battles
 
 function startBattle(w: World, kind: typeof ui.kind) {
-  ui.w = w; ui.kind = kind; ui.sel.clear(); ui.target = 0; ui.paused = false; ui.acc = 0;
+  ui.w = w; ui.kind = kind; ui.sel.clear(); ui.target = 0; ui.paused = false; ui.acc = 0; ui.aim = null; gesture = null;
   // The lessons are flat: their Lumidian keeps every wing level. Everywhere else it flies the layers as you can.
   if (kind !== "level") w.layers = true;
   const book = loadBook();
@@ -248,7 +251,7 @@ function openTable(from: "menu" | "report") {
 }
 
 function buildHand(w: World) {
-  $("hand").innerHTML = (w.hand ?? []).map((c, i) => `<button type="button" class="play card-play worded" data-card="${esc(c.id)}" ${tip(c.name, "Mark a Lumidian ship; the wings hear it in half a second.", HAND_KEYS[i])}>${thumb(c.arms)}${label(c.name)}<kbd aria-hidden="true">${HAND_KEYS[i]}</kbd></button>`).join("");
+  $("hand").innerHTML = (w.hand ?? []).map((c, i) => `<button type="button" class="play card-play worded" data-card="${esc(c.id)}" ${tip(c.name, "Press it, then drag onto a Lumidian ship (or tap one). The wings hear it in half a second.", HAND_KEYS[i])}>${thumb(c.arms)}${label(c.name)}<kbd aria-hidden="true">${HAND_KEYS[i]}</kbd></button>`).join("");
 }
 
 /** Show a card's lines on the marked ship (nothing for ""). */
@@ -262,8 +265,32 @@ function playCard(which: string) {
   const w = ui.w; if (!w) return;
   const c = w.hand?.find((c) => c.id === which || c.name === which);
   const why = callCard(w, c?.id ?? which, ui.target);
-  ghost("");
+  ghost(""); ui.aim = null;
   flash(why || (w.t < w.voiceUntil ? `${c?.name}: now.` : `${c?.name}: on the codeword.`));
+}
+
+/** A card pressed (its button or key): it waits for its target, which a drag or a tap onto a Lumidian ship gives.
+ *  Pressed again with a ship marked, it goes on that one. */
+function pickCard(id: string) {
+  const w = ui.w; if (!w) return;
+  const c = w.hand?.find((c) => c.id === id); if (!c) return;
+  if (ui.aim?.k === "card" && ui.aim.id === id && ship(w, ui.target)) return playCard(id);
+  ui.aim = { k: "card", id, name: c.name };
+  ghost(id);
+  flash(aimLine(w, c.name), 8000);
+}
+
+/** What a waiting play or card asks of you. */
+const aimLine = (w: World, name: string) => {
+  const t = ship(w, ui.target);
+  return `${name}: drag onto a Lumidian ship, or tap one.${t && t.side === "rim" && visible(w, t.side, t.id) ? ` Again for the ${t.name}.` : ""} Esc: never mind.`;
+};
+
+/** The waiting play or card goes on ship `id`. */
+function fireAim(id: number) {
+  const a = ui.aim; if (!a) return;
+  ui.target = id;
+  if (a.k === "card") playCard(a.id); else firePlay(a.id);
 }
 
 /** A route drawn onto a ship, remembered with the roles that flew it. A joined arm goes on the same sketch. */
@@ -287,10 +314,23 @@ function callLine(by: -1 | 1) {
   bark(by < 0 ? "Drop the line." : "Push the line up.");
 }
 
+/** A play pressed (its button or key). One that needs a target waits for it, as a card does; again with a ship
+ *  marked, it goes on that one. */
 function callPlay(id: PlayId) {
   const w = ui.w; if (!w) return;
   const p = playById(id);
-  if (p.needsTarget && !ship(w, ui.target)) return flash(`${p.name}: mark a Lumidian ship first (click it).`);
+  if (!p.needsTarget || (ui.aim?.k === "play" && ui.aim.id === id && ship(w, ui.target))) return firePlay(id);
+  ui.aim = { k: "play", id, name: p.name };
+  ghost("");
+  flash(aimLine(w, p.name), 8000);
+}
+
+/** Call a play now, on the marked ship if it needs one. */
+function firePlay(id: PlayId) {
+  const w = ui.w; if (!w) return;
+  const p = playById(id);
+  ui.aim = null;
+  if (p.needsTarget && !ship(w, ui.target)) return flash(`${p.name}: drag onto a Lumidian ship.`);
   const ships = w.mode === "armada" ? selShips(w).filter((s) => s.auto) : [];
   const t = ship(w, ui.target);
   send(w, { at: landsAt(w), k: "play", id, wings: orderWings(w).map((g) => g.id), ships: ships.map((s) => s.id), target: p.needsTarget && t ? t.id : 0, fleet: ships.length > 0 });
@@ -408,12 +448,21 @@ function orderAt(x: number, z: number) {
   if (s && s.side === "rim") ui.target = s.id;
 }
 
+/** A sweep across your wings' paths: they form a battle line along it, spread end to end, in screen formation. */
+function battleLine(ws: Wing[], a: Pt, b: Pt) {
+  const w = ui.w; if (!w || !ws.length) return;
+  const spots = alongLine(a, b, ws.length);
+  ws.forEach((g, i) => { g.formation = "screen"; send(w, { at: landsAt(w), k: "route", wings: [g.id], route: [], end: { k: "patrol", ...spots[i] }, group: 0 }); });
+  ui.sel = new Set(ws.map((g) => g.id));
+  bark(`${ws.length > 1 ? `${ws.length} wings` : ws[0].name}: battle line here.`);
+}
+
 /** Left-click: pick your own (shift adds), or mark a Lumidian ship. */
 function clickAt(x: number, z: number, add: boolean) {
   const w = ui.w; if (!w) return;
   const slop = bridge.unitsPerPixel(canvas.clientHeight) * 14;
   const s = shipAt(w, x, z, slop);
-  if (s?.side === "rim") { ui.target = s.id; flash(`Marked: the ${s.name}.`); return; }
+  if (s?.side === "rim") { if (ui.aim) fireAim(s.id); else { ui.target = s.id; flash(`Marked: the ${s.name}.`); } return; }
   const g = w.wings.find((g) => g.side === "navy" && g.state === "out" && alive(g).some((c) => Math.hypot(c.x - x, c.z - z) < slop * 2));
   const pick = g?.id ?? s?.id;
   if (!pick) { if (!add && touchMode && ui.sel.size) orderAt(x, z); else if (!add) ui.sel.clear(); return; }
@@ -472,71 +521,166 @@ function buy(what: Buy) {
 // ---------------------------------------------------------------- input
 
 let touchMode = matchMedia("(pointer: coarse)").matches;
-const drag = { on: false, moved: false, x: 0, y: 0, button: 0, pinch: 0, box: false, x0: 0, y0: 0 };
+/** One gesture under a mouse button or a finger, the same code for both (#6822). A press on your wing or ship grabs
+ *  it: drag onto a Lumidian ship to attack it, to open space to move there, back to the start to cancel; hold it
+ *  first, then drag, to draw its route. A press on open space sweeps: across your wings' paths it lays a battle line,
+ *  anywhere else it picks with a box. The middle button, or two fingers, moves the view; the right button and the
+ *  pen draw routes. A play or card that was pressed takes its target from a drag that ends on a Lumidian ship. */
+type Gesture = {
+  k: "grab" | "sweep" | "pan" | "stroke";
+  /** What a grab holds: the wing or ship pressed, or the whole selection when it was in it. */
+  ids: number[];
+  /** Where it began, on the table and on screen, and when. */
+  from: Pt; sx: number; sy: number; at: number;
+  moved: boolean;
+  /** A grab held still before it moved draws a route: its points so far. */
+  route: Pt[] | null;
+  /** Where the pointer is now, on the table and on screen. */
+  to: Pt; ex: number; ey: number;
+};
+let gesture: Gesture | null = null;
 /** Where the mouse is over the table, for edge scrolling in the theater. */
 const mouse = { x: 0, y: 0, over: false };
 canvas.addEventListener("pointerenter", () => { mouse.over = true; });
 canvas.addEventListener("pointerleave", () => { mouse.over = false; });
 const touches = new Map<number, { x: number; y: number }>();
+/** Two fingers: how far apart they were, and their middle. */
+const pinch = { d: 0, cx: 0, cy: 0 };
+const pickAt = (e: { clientX: number; clientY: number }) => { const r = canvas.getBoundingClientRect(); return bridge.pick(e.clientX - r.left, e.clientY - r.top, r.width, r.height); };
+const slopNow = () => bridge.unitsPerPixel(canvas.clientHeight) * 14;
+
+/** Your wing (first) or ship under a point, to grab: its id, or 0. */
+function grabAt(w: World, x: number, z: number): number {
+  const slop = slopNow();
+  const g = w.wings.find((g) => g.side === "navy" && g.state === "out" && alive(g).some((c) => Math.hypot(c.x - x, c.z - z) < slop * 2));
+  if (g) return g.id;
+  const s = shipAt(w, x, z, slop);
+  return s?.side === "navy" ? s.id : 0;
+}
+
+/** What letting go now would order. Shown on the table and by the pointer while you drag. */
+type Preview =
+  | { k: "none" } | { k: "cancel" } | { k: "box" } | { k: "move"; to: Pt }
+  | { k: "attack" | "escort"; order: Extract<WingOrder, { k: "attack" | "escort" }>; to: Pt }
+  | { k: "aim"; target: number; to: Pt }
+  | { k: "route"; pts: Pt[] }
+  | { k: "line"; wings: Wing[] };
+
+function previewOf(w: World, g: Gesture): Preview {
+  if (!g.moved || (g.k !== "grab" && g.k !== "sweep")) return { k: "none" };
+  if (Math.hypot(g.ex - g.sx, g.ey - g.sy) < CANCEL_PX) return { k: "cancel" };
+  const s = shipAt(w, g.to.x, g.to.z, slopNow());
+  if (ui.aim && s?.side === "rim") return { k: "aim", target: s.id, to: s };
+  if (g.k === "grab") {
+    if (g.route) return { k: "route", pts: [...g.route, g.to] };
+    const o = orderFor(w, g.to.x, g.to.z);
+    if (o.k === "attack" || o.k === "escort") return { k: o.k, order: o, to: (o.targetIs === "ship" ? ship(w, o.target) : wing(w, o.target)) ?? g.to };
+    return { k: "move", to: g.to };
+  }
+  const ws = crossedWings(w, g.from, g.to);
+  return ws.length ? { k: "line", wings: ws } : { k: "box" };
+}
+
+function previewWords(w: World, p: Preview): string {
+  if (p.k === "cancel") return "Let go: no order";
+  if (p.k === "aim") return `${ui.aim?.name ?? "Play"} on the ${ship(w, p.target)?.name ?? "?"}`;
+  if (p.k === "attack") return p.order.targetIs === "ship" ? `Attack the ${ship(w, p.order.target)?.name ?? "?"}` : `Hunt ${wing(w, p.order.target)?.name ?? "?"}`;
+  if (p.k === "escort") return `Guard the ${ship(w, p.order.target)?.name ?? "?"}`;
+  if (p.k === "move") return "Move here";
+  if (p.k === "route") return "Route: let go to send it";
+  if (p.k === "line") return `Battle line: ${p.wings.map((g) => g.name).join(", ")}`;
+  if (p.k === "box") return "Pick what's in the box";
+  return "";
+}
+
+/** The words by the pointer while you drag. Lifted above it, so a finger doesn't hide them. */
+const dragTip = document.createElement("div");
+dragTip.className = "drag-tip"; dragTip.hidden = true;
+Object.assign(dragTip.style, { position: "fixed", zIndex: "40", pointerEvents: "none", padding: "4px 10px", borderRadius: "999px", font: "600 13px/1.3 system-ui, sans-serif", background: "rgba(8, 14, 22, 0.88)", color: "#f2f6ff", border: "1px solid rgba(159, 216, 255, 0.55)", transform: "translate(-50%, calc(-100% - 34px))", whiteSpace: "nowrap" });
+document.body.append(dragTip);
+function showPreview(w: World, g: Gesture) {
+  const p = previewOf(w, g), words = previewWords(w, p);
+  dragTip.hidden = !words;
+  if (words) { dragTip.textContent = words; dragTip.style.left = `${g.ex}px`; dragTip.style.top = `${g.ey}px`; }
+  const b = $("box");
+  b.hidden = p.k !== "box";
+  if (p.k === "box") Object.assign(b.style, { left: `${Math.min(g.sx, g.ex)}px`, top: `${Math.min(g.sy, g.ey)}px`, width: `${Math.abs(g.ex - g.sx)}px`, height: `${Math.abs(g.ey - g.sy)}px` });
+}
+function dropGesture() { gesture = null; ui.stroke = null; dragTip.hidden = true; $("box").hidden = true; }
 
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 canvas.addEventListener("pointerdown", (e) => {
   touchMode = e.pointerType === "touch";
   try { canvas.setPointerCapture(e.pointerId); } catch { /* a synthetic pointer (the harness) has none */ }
   touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (touches.size === 2) { const [a, b] = [...touches.values()]; drag.pinch = Math.hypot(a.x - b.x, a.y - b.y); }
-  Object.assign(drag, { on: true, moved: false, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, button: e.button });
-  // In the theater a mouse's left-drag is a selection box (the middle button, the arrows and the edges pan).
-  drag.box = !!ui.w?.field && ui.screen === "battle" && e.pointerType === "mouse" && e.button === 0 && !ui.pen;
-  ui.stroke = null;
-  if (ui.screen === "battle" && touches.size === 1 && (e.button === 2 || (ui.pen && e.button === 0))) { const p = pickAt(e); if (p) ui.stroke = [p]; }
+  const p = pickAt(e) ?? { x: 0, z: 0 };
+  const at = (k: Gesture["k"], ids: number[] = []): Gesture => ({ k, ids, from: p, sx: e.clientX, sy: e.clientY, at: e.timeStamp, moved: false, route: null, to: p, ex: e.clientX, ey: e.clientY });
+  // A second finger: whatever the first was doing stops, and the two move the view.
+  if (touches.size === 2) {
+    const [a, b] = [...touches.values()];
+    Object.assign(pinch, { d: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 });
+    dropGesture(); gesture = { ...at("pan"), moved: true }; return;
+  }
+  if (touches.size > 2) return;
+  const w = ui.w;
+  if (!w || ui.screen !== "battle" || e.button === 1) { dropGesture(); gesture = at("pan"); return; }
+  if (e.button === 2 || ui.pen) { gesture = at("stroke"); ui.stroke = [p]; return; }
+  const id = grabAt(w, p.x, p.z);
+  gesture = id ? at("grab", ui.sel.has(id) ? [...ui.sel] : [id]) : at("sweep");
 });
-const pickAt = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); return bridge.pick(e.clientX - r.left, e.clientY - r.top, r.width, r.height); };
 canvas.addEventListener("pointermove", (e) => {
   const t = touches.get(e.pointerId);
   if (t) { t.x = e.clientX; t.y = e.clientY; }
   mouse.x = e.clientX; mouse.y = e.clientY;
+  const g = gesture; if (!g) return;
+  const u = bridge.unitsPerPixel(canvas.clientHeight), lean = Math.sin(bridge.view.tilt);
   if (touches.size === 2) {
-    const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
-    if (drag.pinch) bridge.view.dist = clampDist(bridge.view.dist * (drag.pinch / d));
-    drag.pinch = d; drag.moved = true; ui.stroke = null; return;
+    const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+    if (pinch.d) bridge.view.dist = clampDist(bridge.view.dist * (pinch.d / d));
+    pan(-(cx - pinch.cx) * u, -(cy - pinch.cy) * u / lean);
+    Object.assign(pinch, { d, cx, cy }); return;
   }
-  if (!drag.on) return;
-  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-  if (Math.abs(dx) + Math.abs(dy) > 5) drag.moved = true;
-  if (ui.stroke) {
-    const p = pickAt(e), q = ui.stroke[ui.stroke.length - 1];
-    if (p && Math.hypot(p.x - q.x, p.z - q.z) > 30) ui.stroke.push(p);
-    return;
+  if (!g.moved && Math.hypot(e.clientX - g.sx, e.clientY - g.sy) > (e.pointerType === "touch" ? 10 : 6)) {
+    g.moved = true;
+    // Held still on a wing before moving: this drag is its route. Event times, not handler times: a slow frame mustn't count as holding.
+    if (g.k === "grab" && e.timeStamp - g.at >= HOLD_MS) g.route = [g.from];
   }
-  if (drag.box) {
-    const b = $("box");
-    b.hidden = !drag.moved;
-    Object.assign(b.style, { left: `${Math.min(drag.x0, e.clientX)}px`, top: `${Math.min(drag.y0, e.clientY)}px`, width: `${Math.abs(e.clientX - drag.x0)}px`, height: `${Math.abs(e.clientY - drag.y0)}px` });
-    return;
+  if (g.k === "pan") {
+    if (g.moved) pan(-(e.clientX - g.ex) * u, -(e.clientY - g.ey) * u / lean);
+    g.ex = e.clientX; g.ey = e.clientY; return;
   }
-  if (drag.moved && drag.button !== 2) {
-    const u = bridge.unitsPerPixel(canvas.clientHeight);
-    pan(-dx * u, -dy * u / Math.sin(bridge.view.tilt));
-    drag.x = e.clientX; drag.y = e.clientY;
-  }
+  const p = pickAt(e); if (!p) return;
+  g.to = p; g.ex = e.clientX; g.ey = e.clientY;
+  const pts = g.k === "stroke" ? ui.stroke : g.route, q = pts?.[pts.length - 1];
+  if (pts && q && Math.hypot(p.x - q.x, p.z - q.z) > 30) pts.push(p);
+  if (g.moved && ui.w && g.k !== "stroke") showPreview(ui.w, g);
 });
+canvas.addEventListener("pointercancel", (e) => { touches.delete(e.pointerId); if (!touches.size) dropGesture(); });
 canvas.addEventListener("pointerup", (e) => {
   touches.delete(e.pointerId);
+  // Fingers still down: the view keeps moving until the last one lifts.
   if (touches.size) return;
-  drag.pinch = 0;
-  if (!drag.on) return;
-  drag.on = false;
-  const stroke = ui.stroke; ui.stroke = null;
-  if (drag.box) {
-    $("box").hidden = true; drag.box = false;
-    if (drag.moved) { const r = canvas.getBoundingClientRect(); boxSelect(drag.x0 - r.left, drag.y0 - r.top, e.clientX - r.left, e.clientY - r.top, e.shiftKey); return; }
+  const g = gesture, stroke = ui.stroke;
+  dropGesture();
+  const w = ui.w;
+  if (!g || g.k === "pan" || !w || ui.screen !== "battle") return;
+  const p = pickAt(e) ?? g.to;
+  if (g.k === "stroke") {
+    if (stroke && g.moved) drawnPlay(stroke, e.shiftKey);
+    else if (!g.moved) { if (e.button === 2) orderAt(p.x, p.z); else clickAt(p.x, p.z, e.shiftKey); }
+    return;
   }
-  if (stroke && drag.moved) { drawnPlay(stroke, e.shiftKey); return; }
-  if (drag.moved) return;
-  const p = pickAt(e);
-  if (!p || ui.screen !== "battle") return;
-  if (e.button === 2) orderAt(p.x, p.z); else clickAt(p.x, p.z, e.shiftKey);
+  if (!g.moved) return clickAt(p.x, p.z, e.shiftKey);
+  g.to = p; g.ex = e.clientX; g.ey = e.clientY;
+  const pv = previewOf(w, g);
+  if (pv.k === "cancel") return flash("No order.", 1500);
+  if (g.k === "grab") ui.sel = new Set(g.ids);
+  if (pv.k === "aim") return fireAim(pv.target);
+  if (pv.k === "line") return battleLine(pv.wings, g.from, g.to);
+  if (pv.k === "box") { const r = canvas.getBoundingClientRect(); return boxSelect(g.sx - r.left, g.sy - r.top, g.ex - r.left, g.ey - r.top, e.shiftKey); }
+  if (pv.k === "route") return drawnPlay(pv.pts, e.shiftKey);
+  orderAt(p.x, p.z);
+  bark(`${previewWords(w, pv)}.`);
 });
 const clampDist = (d: number) => Math.max(500, Math.min(ui.w?.field ? 14000 : 9000, d));
 /** Pan the table: with the camera riding the flagship, this moves where it sits from the ship. */
@@ -553,13 +697,13 @@ document.addEventListener("keydown", (e) => {
   const n = Number(e.key);
   // 7 8 9 0 call the cards in your hand; an empty place leaves the key picking, as before.
   const card = ui.w?.hand?.[HAND_KEYS.indexOf(key)];
-  if (card) { playCard(card.id); return; }
+  if (card) { pickCard(card.id); return; }
   if (n >= 1 && n <= 9) { selectIndex(n - 1, e.shiftKey); return; }
   const play = PLAYS.find((p) => p.key.toLowerCase() === key);
   if (play && key !== "x") { if (ui.open.plays.has(play.id)) callPlay(play.id); else flash(`${play.name}: win ${opener({ k: "play", id: play.id })} to open it.`); return; }
   switch (key) {
     // Taken here: leaving can change the screen, and the next listener would press that screen's Esc too.
-    case "escape": e.preventDefault(); if (ui.pen) togglePen(); else if (performance.now() < leaveUntil) leave(); else { leaveUntil = performance.now() + 3000; flash("Esc again to leave."); } break;
+    case "escape": e.preventDefault(); if (gesture) dropGesture(); else if (ui.aim) { ui.aim = null; ghost(""); flash("Never mind.", 1500); } else if (ui.pen) togglePen(); else if (performance.now() < leaveUntil) leave(); else { leaveUntil = performance.now() + 3000; flash("Esc again to leave."); } break;
     case "j": buy("sensors"); break;
     case "[": buy("scout"); break;
     case "]": buy("interceptor"); break;
@@ -612,9 +756,10 @@ function cycleSpeed() { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 4 : 1; 
 // ---------------------------------------------------------------- the HUD
 
 const ROLE_ICON: Record<Role, IconNode> = { interceptor: Rocket, bomber: Target, escort: Shield, scout: Telescope };
-const STANCE_ICON: Record<Stance, IconNode> = { attack: Swords, neutral: Scale, defend: Shield };
+/** Stances say how eager a wing is, not what it does: their icons and words mustn't read as orders (#6822). */
+const STANCE_ICON: Record<Stance, IconNode> = { attack: Zap, neutral: Scale, defend: Turtle };
 const FORM_ICON: Record<Formation, IconNode> = { tight: Triangle, screen: Rows3, loose: Shuffle };
-const STANCE_WORD: Record<Stance, string> = { attack: "Attack", neutral: "Steady", defend: "Defend" };
+const STANCE_WORD: Record<Stance, string> = { attack: "Eager", neutral: "Steady", defend: "Wary" };
 const FORM_WORD: Record<Formation, string> = { tight: "Tight", screen: "Screen", loose: "Loose" };
 const LAYER_WORD = { high: "high", level: "level", low: "low" } as const;
 const LAYER_ICON = { high: ChevronsUp, low: ChevronsDown } as const;
@@ -629,7 +774,7 @@ function buildPlays() {
   const w = ui.w;
   const fleet = w?.mode === "armada";
   $("plays").innerHTML = PLAYS.filter((p) => ui.open.plays.has(p.id)).map((p) => control({ glyph: PLAY_ICON[p.id], name: p.name, more: p.steps, key: playKey(p.id), word: PLAY_WORD[p.id], attrs: `data-play="${p.id}"`, cls: "play", size: 24 })).join("");
-  const stance = (["attack", "neutral", "defend"] as Stance[]).map((s, i) => control({ glyph: STANCE_ICON[s], name: fleet ? `${["Press", "Steady", "Shield"][i]} doctrine` : `${STANCE_WORD[s]} stance`, word: fleet ? ["Press", "Steady", "Shield"][i] : STANCE_WORD[s], key: "ASD"[i], attrs: `data-stance="${s}"`, cls: "ord" }));
+  const stance = (["attack", "neutral", "defend"] as Stance[]).map((s, i) => control({ glyph: STANCE_ICON[s], name: fleet ? `Doctrine: ${["press", "steady", "shield"][i]}` : `Stance: ${STANCE_WORD[s].toLowerCase()}`, more: `${["Pressing in, taking risks", "Even", "Holding back, keeping craft alive"][i]}. Not an order: the picked ${fleet ? "ships" : "wings"} keep the one they have. Drag them to give one.`, word: fleet ? ["Press", "Steady", "Shield"][i] : STANCE_WORD[s], key: "ASD"[i], attrs: `data-stance="${s}"`, cls: "ord" }));
   const form = (["tight", "screen", "loose"] as Formation[]).map((f, i) => control({ glyph: FORM_ICON[f], name: `${FORM_WORD[f]} formation`, word: FORM_WORD[f], key: "ZXC"[i], attrs: `data-form="${f}"`, cls: "ord" }));
   const shipOrders = [
     control({ glyph: Anchor, name: "Broadside", word: "Guns", more: "The flagship turns its guns on the marked ship.", key: "B", attrs: `data-ship="broadside"`, cls: "ord" }),
@@ -664,7 +809,7 @@ document.addEventListener("click", (e) => {
   if (!b) return;
   if (b.dataset.play) callPlay(b.dataset.play as PlayId);
   // A finger has no hover: the first tap shows the card's lines, the second calls it.
-  if (b.dataset.card) { if (touchMode && ui.ghost !== b.dataset.card) ghost(b.dataset.card); else playCard(b.dataset.card); }
+  if (b.dataset.card) pickCard(b.dataset.card);
   if (b.dataset.stance) setStance(b.dataset.stance as Stance);
   if (b.dataset.form) setFormation(b.dataset.form as Formation);
   if (b.dataset.layer) setLayers(b.dataset.layer === "up" ? 1 : -1);
@@ -796,6 +941,28 @@ function drawHud(w: World) {
   if (performance.now() > ui.banner.until) $("banner").classList.remove("on");
 }
 
+/** The drag in hand, drawn on the table: rings on what you hold (gold once a hold has made it a route), and a line to
+ *  what letting go would order: red onto their ship, green onto ours, blue to open space, gold for a route or a
+ *  battle line. Back at the start it's one grey ring: nothing. */
+function dragLines(w: World, g: Gesture, pv: Preview, o: Overlay, path: (pts: Pt[], color: number) => void) {
+  const held = g.k === "grab" && (g.route || (!g.moved && performance.now() - g.at >= HOLD_MS));
+  const holding = g.ids.map((id) => wing(w, id) ?? ship(w, id)).filter((it): it is Wing | Ship => !!it);
+  for (const it of holding) o.rings.push({ x: it.x, z: it.z, r: 95, color: held ? 0xffd166 : 0xf2f6ff });
+  if (pv.k === "cancel") { o.rings.push({ x: g.from.x, z: g.from.z, r: 140, color: 0x667788 }); return; }
+  const color = { attack: 0xff6a4a, aim: 0xff6a4a, escort: 0x7dffb0, move: 0x9fd8ff, route: 0xffd166, line: 0xffd166 } as const;
+  if (pv.k === "route") { path(pv.pts, color.route); return; }
+  if (pv.k === "line") {
+    path([g.from, g.to], color.line);
+    alongLine(g.from, g.to, pv.wings.length).forEach((p, i) => { const c = pv.wings[i]; o.rings.push({ x: p.x, z: p.z, r: 60, color: color.line }); o.lines.push({ x1: c.x, z1: c.z, x2: p.x, z2: p.z, color: 0x8a7440 }); });
+    return;
+  }
+  if (pv.k === "aim" || pv.k === "attack" || pv.k === "escort" || pv.k === "move") {
+    const c = color[pv.k], from = holding.length ? holding : [g.from];
+    for (const it of from) o.lines.push({ x1: it.x, z1: it.z, x2: pv.to.x, z2: pv.to.z, color: c });
+    o.rings.push({ x: pv.to.x, z: pv.to.z, r: pv.k === "move" ? 50 : 130, color: c });
+  }
+}
+
 function overlay(w: World): Overlay {
   const o: Overlay = { selected: ui.sel, target: visible(w, "rim", ui.target) ? ui.target : 0, lines: [], rings: [], glows: [], sees: w.field?.sees.navy };
   // Every zone as a faint glow on the table, no edge to it: yours blue, the Liberation's orange where your sensors see them.
@@ -805,7 +972,7 @@ function overlay(w: World): Overlay {
     const live = alive(g); if (!live.length || g.state === "launching") return;
     let from: { x: number; z: number } = g;
     for (const p of g.route) { o.lines.push({ x1: from.x, z1: from.z, x2: p.x, z2: p.z, color }); from = p; }
-    const to = g.waypoint ?? (g.order.k === "patrol" ? g.order : g.order.k === "return" ? ship(w, g.home) : g.order.k === "zone" ? zoneCentre(w, g, g.order) : g.order.k === "man" ? wing(w, g.order.target) : g.order.targetIs === "ship" ? ship(w, g.order.target) : wing(w, g.order.target));
+    const to = g.waypoint ?? orderGoal(w, g);
     if (to) o.lines.push({ x1: from.x, z1: from.z, x2: to.x, z2: to.z, color });
     if (g.waypoint && g.order.k === "attack") { const t = ship(w, g.order.target); if (t) o.lines.push({ x1: g.waypoint.x, z1: g.waypoint.z, x2: t.x, z2: t.z, color: 0x445566 }); }
   };
@@ -825,8 +992,9 @@ function overlay(w: World): Overlay {
   }
   // Foresight: the Liberation's wings show where they are going.
   if (w.t < w.foresightUntil) for (const g of w.wings) if (g.side === "rim" && visible(w, g.side, g.id)) lineFor(g, 0xff9a3d);
-  // A card under the pointer: its lines round the marked ship, before you commit.
-  const mark = ui.ghost ? ship(w, ui.target) : undefined, ghosted = w.hand?.find((c) => c.id === ui.ghost);
+  // A card pressed or under the pointer: its lines round the ship you are dragging onto, or the marked one.
+  const pv = gesture ? previewOf(w, gesture) : null;
+  const mark = ui.ghost ? ship(w, pv?.k === "aim" ? pv.target : ui.target) : undefined, ghosted = w.hand?.find((c) => c.id === ui.ghost);
   if (mark && ghosted) for (const a of routesOn(ghosted, mark)) {
     const pts = [...a.pts, mark], color = ARM_COLOR[a.role];
     for (let i = 1; i < pts.length; i++) o.lines.push({ x1: pts[i - 1].x, z1: pts[i - 1].z, x2: pts[i].x, z2: pts[i].z, color });
@@ -835,7 +1003,17 @@ function overlay(w: World): Overlay {
   // The stroke being drawn, and drawn routes still on the radio.
   const path = (pts: { x: number; z: number }[], color: number) => { for (let i = 1; i < pts.length; i++) o.lines.push({ x1: pts[i - 1].x, z1: pts[i - 1].z, x2: pts[i].x, z2: pts[i].z, color }); };
   if (ui.stroke) path(ui.stroke, 0xf2f6ff);
-  for (const p of w.pending) if (p.k === "route") path(p.route, 0x5f7890);
+  // The drag in hand: what letting go would order, from what you hold to where it goes (#6822).
+  if (gesture && pv) dragLines(w, gesture, pv, o, path);
+  // An order on the radio shows at once: a dim line from each wing to where it will go, and a ring there.
+  for (const p of w.pending) {
+    if (p.k === "card" || p.k === "line") continue;
+    const to = p.k === "route" ? endOf(w, p.end) : ship(w, p.target);
+    if (p.k === "route") path(p.route, 0x5f7890);
+    if (!to) continue;
+    for (const id of p.wings) { const g = wing(w, id); if (g && alive(g).length) { const from = p.k === "route" && p.route.length ? p.route[p.route.length - 1] : g; o.lines.push({ x1: from.x, z1: from.z, x2: to.x, z2: to.z, color: 0x5f7890 }); } }
+    o.rings.push({ x: to.x, z: to.z, r: 55 + 20 * ((w.t * 2) % 1), color: 0x8fb0cc });
+  }
   // The theater: where Lumidian hulls were last seen, a dim ring that stays after your sensors lose them.
   if (w.field) for (const [id, g] of w.field.known.navy) {
     if (w.field.sees.navy.has(id)) continue;
@@ -873,7 +1051,7 @@ function frame(now: number) {
       while (ui.acc >= DT && !w.outcome) { step(w, brainsOf(w)); ui.acc -= DT; if (battleBeats(w) || chase.holding(w)) break; }
     }
     // The theater: the mouse at a screen edge pans, and the fog and the minimap redraw a few times a second.
-    if (w.field && mouse.over && !touchMode && !drag.on) {
+    if (w.field && mouse.over && !touchMode && !gesture) {
       const e = 14, u = bridge.unitsPerPixel(canvas.clientHeight) * 900 * real;
       if (mouse.x < e) pan(-u, 0); else if (mouse.x > innerWidth - e) pan(u, 0);
       if (mouse.y < e) pan(0, -u); else if (mouse.y > innerHeight - e) pan(0, u);
@@ -937,7 +1115,7 @@ window.addEventListener("resize", fit);
 
 declare global { interface Window { fleetCommander: typeof harness } }
 const shipState = (w: World, s: Ship) => ({ id: s.id, side: s.side, kind: s.kind, name: s.name, x: Math.round(s.x), z: Math.round(s.z), hull: Math.round(s.hull), shield: Math.round(s.shield), order: shipDoing(w, s)[1], doctrine: s.auto ? s.doctrine : null, dead: s.dead, core: s.core ? { drive: Math.round(s.core.drive), engine: Math.round(s.core.engine), spool: s.core.spool, spooled: Math.round(s.core.spooled), jumped: s.core.jumped, cornered: !!s.core.diesAt, boardable: boardable(s) } : null });
-const wingState = (w: World, g: Wing) => ({ id: g.id, side: g.side, role: g.role, name: g.name, craft: alive(g).length, of: g.size, state: g.state, stance: g.stance, formation: g.formation, layer: layerName(g.layer), alt: Math.round(g.alt * 100) / 100, order: wingDoing(w, g)[1] });
+const wingState = (w: World, g: Wing) => ({ id: g.id, side: g.side, role: g.role, name: g.name, x: Math.round(g.x), z: Math.round(g.z), craft: alive(g).length, of: g.size, state: g.state, stance: g.stance, formation: g.formation, layer: layerName(g.layer), alt: Math.round(g.alt * 100) / 100, order: wingDoing(w, g)[1] });
 /** The harness (scripts/probe.ts HANDLES): what is on the table, and moves that play without a mouse. */
 const harness = {
   state: () => {
@@ -949,6 +1127,8 @@ const harness = {
         planet: { name: w.planet.name, base: Math.round(w.planet.base), of: Math.round(w.planet.baseMax) },
         rim: { temper: w.rimTemper, doctrine: w.rimDoctrine, intent: w.rimIntent },
         selected: [...ui.sel], target: ui.target,
+        // A play or card waiting for its target, and what the drag in hand would order if let go now.
+        aim: ui.aim?.name ?? null, drag: gesture ? previewWords(w, previewOf(w, gesture)) || null : null,
         ships: w.ships.map((s) => shipState(w, s)), wings: w.wings.map((g) => wingState(w, g)),
         torps: w.torps.length, stats: w.stats, comms: w.comms.slice(-5),
         field: w.field ? {
@@ -1005,7 +1185,7 @@ const harness = {
   /** Pick wings or ships by id (state().battle.wings / ships). */
   select: (...ids: number[]) => { ui.sel = new Set(ids); return [...ui.sel]; },
   mark: (id: number) => { ui.target = id; },
-  play: (id: PlayId, target?: number) => { if (target) ui.target = target; callPlay(id); return ui.banner.text; },
+  play: (id: PlayId, target?: number) => { if (target) ui.target = target; firePlay(id); return ui.banner.text; },
   stance: (s: Stance) => setStance(s),
   formation: (f: Formation) => setFormation(f),
   /** Climb (1) or dive (-1) the picked wings a layer, as / and , do. */
@@ -1014,6 +1194,21 @@ const harness = {
   /** Send the boarding shuttles at a ship dead in the water (O). Answers why not, or "". */
   board: (id: number) => { const w = ui.w; return w ? board(w, id) : "no battle"; },
   lane: () => laneOrder(),
+  /** Where a sim point is on screen, in page pixels (to aim a real mouse or finger at a ship or wing). */
+  screen: (x: number, z: number) => { const r = canvas.getBoundingClientRect(), p = bridge.toScreen(x, z, r.width, r.height); return { x: Math.round(r.left + p.x), y: Math.round(r.top + p.y) }; },
+  /** Drag on the table from one sim point to another, as a finger or mouse would (the same pointer events), held
+   *  `holdMs` first. `release: false` leaves it held, so state().battle.drag and a probe shot show the preview. */
+  drag: async (from: [number, number], to: [number, number], o: { holdMs?: number; release?: boolean; pointer?: "mouse" | "touch" } = {}) => {
+    const at = (p: [number, number]) => harness.screen(p[0], p[1]);
+    const fire = (type: string, p: { x: number; y: number }) => canvas.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: o.pointer ?? "touch", isPrimary: true, button: 0, buttons: type === "pointerup" ? 0 : 1, clientX: p.x, clientY: p.y }));
+    const a = at(from), b = at(to);
+    fire("pointerdown", a);
+    if (o.holdMs) await new Promise((r) => setTimeout(r, o.holdMs));
+    for (let i = 1; i <= 8; i++) fire("pointermove", { x: a.x + ((b.x - a.x) * i) / 8, y: a.y + ((b.y - a.y) * i) / 8 });
+    const shown = harness.state().battle?.drag ?? null;
+    if (o.release !== false) fire("pointerup", b);
+    return shown;
+  },
   /** Order the selection at a sim point (what a right-click does). */
   orderAt: (x: number, z: number) => orderAt(x, z),
   power: (p: Power) => power(p),
@@ -1112,7 +1307,7 @@ async function boot() {
   $("levels").addEventListener("click", () => show("levels"));
   $("open-table").addEventListener("click", () => openTable("menu"));
   $("hand").addEventListener("pointerover", (e) => { const b = e.pointerType === "mouse" && e.target instanceof Element ? e.target.closest<HTMLElement>("[data-card]") : null; if (b) ghost(b.dataset.card!); });
-  $("hand").addEventListener("pointerout", (e) => { if (e.pointerType === "mouse") ghost(""); });
+  $("hand").addEventListener("pointerout", (e) => { if (e.pointerType === "mouse") ghost(ui.aim?.k === "card" ? ui.aim.id : ""); });
   $("levels-back").addEventListener("click", () => show("menu"));
   $("level-rows").addEventListener("click", (e) => { const b = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-level]") : null; if (b) playLevel(Number(b.dataset.level), 1); });
   $("again").addEventListener("click", () => openTable("report"));

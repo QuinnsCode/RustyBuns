@@ -256,7 +256,7 @@ export const TAKEDOWN = { drive: 0.2, engine: 0.25, warn: 6, holds: 0.15, flight
 export const ZONE = { out: 520, gun: 70, react: { attack: 3.5, neutral: 3, defend: 2.5 }, stretch: 1.6, floor: 0.15, rate: 2 };
 export const FOCUS = { foresight: 40, trance: 60, voice: 25, foresightS: 25, tranceS: 15, voiceS: 40 };
 /** Seconds an order to the wings spends on the radio before they act on it; Command Voice makes it none. */
-export const COMMS_LAG = 2;
+export const COMMS_LAG = 1;
 export type Power = "foresight" | "trance" | "voice";
 
 const TAU = Math.PI * 2;
