@@ -314,7 +314,7 @@ export function mountShow(o: ShowDeps) {
     note(startAction.value ? "Saved: it presses that when it starts" : "Saved: it presses nothing");
     paint(true);
   });
-  const saveCue = button("", () => {
+  const saveCueBtn = button("", () => {
     const name = cueName.value.trim();
     if (!name || name in saved.cues) return note(name ? "A cue with that name is already saved" : "Name the cue first");
     saveCue(name, []);
@@ -323,7 +323,7 @@ export function mountShow(o: ShowDeps) {
     startTarget.value = `cue:${name}`;
     paint(true);
   });
-  saveCue.append(icon("plus"), " Save cue");
+  saveCueBtn.append(icon("plus"), " Save cue");
   const learnButton = button("Learn", () => { map.arm(map.armed() ? null : pick.value); paint(); });
   const bridgeUrl = el("input", { type: "text", value: BRIDGE_URL, spellcheck: false });
   bridgeUrl.setAttribute("aria-label", "Bridge address");
@@ -344,7 +344,7 @@ export function mountShow(o: ShowDeps) {
     pairs,
     el("h3", {}, "OBS"), row(obsUrl), row(obsPass, button("Connect", () => void obsConnect(obsUrl.value, obsPass.value).then(note))),
     obsLive,
-    el("h3", {}, "When this starts"), startRow, row(cueName, saveCue),
+    el("h3", {}, "When this starts"), startRow, row(cueName, saveCueBtn),
     status);
   box.setAttribute("aria-label", "Show desk");
   // typing and fader keys here aren't walking or playing
