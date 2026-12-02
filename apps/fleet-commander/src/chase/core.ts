@@ -6,11 +6,11 @@
 // Plain data and a brain, no DOM.
 import type { Role, ShipKind } from "../names.ts";
 import { veilDepth } from "../sim/theater.ts";
-import { BIG, DT, addShip, addWing, alive, flagship, fx, hitShip, nextCall, say, ship, type Ship, type Veil, type World } from "../sim/world.ts";
+import { CHASE_MAP, DT, addShip, addWing, alive, flagship, fx, hitShip, nextCall, say, ship, type Ship, type Veil, type World } from "../sim/world.ts";
 import type { Pass } from "./campaign.ts";
 
 /** The Core on the big map (#6823): the star, and the pass a capital ship flies round it, `K` times as big. */
-const K = BIG.spread;
+const K = CHASE_MAP.spread;
 /** The star at the Core: its core (nothing flies in) and the heat shear round it. */
 export const STAR = { name: "Ashfall", x: -700 * K, z: -700 * K, core: 200 * K };
 export const SHEAR: Veil = { kind: "shear", x: STAR.x, z: STAR.z, r: 600 * K, depth: 2 };

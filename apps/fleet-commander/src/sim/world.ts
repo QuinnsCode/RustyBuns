@@ -258,6 +258,9 @@ export const TORP = { speed: 190, dmg: 240, ttl: 9, bypass: 0.3, launch: 340 };
 export interface Scale { spread: number; craft: number; lines: boolean }
 export const SMALL: Scale = { spread: 1, craft: 1, lines: false };
 export const BIG: Scale = { spread: 8, craft: 3, lines: true };
+/** The Chase's map. Still the small one: its clocks and sharp micro's edge want their own balance pass on the big
+ *  map (scripts/balance.ts) before it moves. Everything in src/chase reads its size from here. */
+export const CHASE_MAP: Scale = SMALL;
 /** A ship's speed and gun range on this map. */
 export const hullSpeed = (w: World, s: Ship) => Math.min(HULL[s.kind].speed * w.scale.spread, s.most ?? Infinity);
 export const gunRange = (w: World, k: ShipKind) => HULL[k].range * w.scale.spread;
@@ -868,11 +871,12 @@ const slot = (g: Wing, i: number, n: number, heading: number, scale: Scale = BIG
 /** A dogfight's foe for craft `c` (the small map, without lines): a zone or a shadow goes only for its mark (and
  *  whatever is already under its guns); anything else, what comes inside its stance's reach of `centre`. */
 function dogfightFoe(w: World, g: Wing, c: Craft, centre: { x: number; z: number }) {
-  if (g.state !== "out" || g.role === "bomber" || g.role === "scout" || g.dive) return null;
+  const fights = g.state === "out" && g.role !== "bomber" && g.role !== "scout" && !g.dive;
   const o = g.order, mark = o.k === "man" ? o.target : o.k === "zone" ? o.on : null;
-  let foe = mark === null ? nearestFoeCraft(w, g, centre.x, centre.z, ENGAGE[g.stance], preyOf(g))
+  let foe = !fights ? null
+    : mark === null ? nearestFoeCraft(w, g, centre.x, centre.z, ENGAGE[g.stance], preyOf(g))
     : nearestFoeCraft(w, g, c.x, c.z, 420, undefined, (f) => !!wing(w, mark)?.craft.includes(f)) ?? (o.k === "zone" ? nearestFoeCraft(w, g, c.x, c.z, ZONE.gun) : null);
-  if (o.k === "attack" && o.targetIs === "wing") {
+  if (o.k === "attack" && o.targetIs === "wing" && g.role !== "bomber") {
     const tg = wing(w, o.target);
     const tc = tg && alive(tg).sort((p, q) => dist(c.x, c.z, p.x, p.z) - dist(c.x, c.z, q.x, q.z))[0];
     if (tg && tc && touch(g.alt, tg.alt) && dist(c.x, c.z, tc.x, tc.z) < 420) foe = { g: tg, c: tc };
@@ -924,8 +928,10 @@ function wingGoal(w: World, g: Wing): { x: number; z: number } | null {
 export function approachPoint(w: World, from: { x: number; z: number }, target: Ship, how: Approach) {
   if (how === "direct") return null;
   const r = 760 * w.scale.craft;
+  if (how === "rear" && !w.scale.lines) return { x: target.x - Math.cos(target.a) * r, z: target.z - Math.sin(target.a) * r };
   if (how === "rear") {
-    // Astern, on the quarter nearer the attacker, so the run there passes wide of the ship's guns, not over her.
+    // On the big map, astern on the quarter nearer the attacker: the long run there passes wide of the ship's guns,
+    // not over her.
     const side = Math.sign(-Math.sin(target.a) * (from.x - target.x) + Math.cos(target.a) * (from.z - target.z)) || 1, q = target.a + Math.PI - side * 0.8;
     return { x: target.x + Math.cos(q) * r, z: target.z + Math.sin(q) * r };
   }
@@ -1044,7 +1050,7 @@ function stepWing(w: World, g: Wing, dt: number) {
   }
   // The way the wing faces: the line it meets, else where it is going, else (holding) what it was sent at.
   const at = o.k === "attack" ? pos(w, o.target, o.targetIs) : null;
-  const toward = front ?? (order && dist(g.x, g.z, order.x, order.z) > 1 ? order : at);
+  const toward = w.scale.lines ? front ?? (order && dist(g.x, g.z, order.x, order.z) > 1 ? order : at) : goal;
   const heading = toward ? Math.atan2(toward.z - g.z, toward.x - g.x) : 0;
   const tranceMul = powered(w, g.side, "trance") ? 1.35 : g.side === "rim" && w.t < w.tranceUntil ? 0.8 : 1;
   const atk = g.stance === "attack" ? 1.25 : g.stance === "defend" ? 0.85 : 1;

@@ -6,7 +6,7 @@ import type { Role, ShipKind } from "../names.ts";
 import { brains, sharpMicro, strikeIn } from "../sim/ai.ts";
 import { runPlay, wingsOf, type PlayId } from "../sim/plays.ts";
 import type { Fleet } from "../sim/scenarios.ts";
-import { BIG, HULL, addShip, addWing, alive, boardable, emptyWorld, flagship, fx, hitCraft, hitShip, nextCall, say, ship, spool, step, type Brain, type Ship, type Wave, type World } from "../sim/world.ts";
+import { CHASE_MAP, HULL, addShip, addWing, alive, boardable, emptyWorld, flagship, fx, hitCraft, hitShip, nextCall, say, ship, spool, step, type Brain, type Ship, type Wave, type World } from "../sim/world.ts";
 import { CORE, CHAIN, finishPhase, phasesAt, type Chase, type PhaseId, type PhaseReport, type Prize, type Quarry } from "./campaign.ts";
 import { coreRules, directorPhase, passOf, type CoreState } from "./core.ts";
 import { missionReport, missionRules, missionSetup, type MissionState } from "./mission.ts";
@@ -57,7 +57,7 @@ export interface PhaseState {
 
 const phases = new WeakMap<World, PhaseState>();
 /** A phase's chart, laid out on the big map (#6823): everything a capital ship does is that much bigger. */
-const K = BIG.spread;
+const K = CHASE_MAP.spread;
 export const phaseOf = (w: World) => phases.get(w);
 
 function theirs(w: World, kind: ShipKind, name: string, x: number, z: number, wings: Role[], auto = true): Ship {
@@ -80,7 +80,7 @@ const NAMES = ["Free Wind", "Unbowed", "Kindred", "Long Night", "Last Harvest", 
 export function phaseWorld(c: Chase): World {
   const id = c.mission ?? phasesAt(c.system)[c.phase], spec = phaseSpec(c.system, id), rally = Math.floor(c.rally), core = c.system === CORE;
   const w = emptyWorld((c.seed + c.system * 977 + (c.mission ? 7919 : c.phase * 131)) >>> 0);
-  w.scale = BIG;
+  w.scale = CHASE_MAP;
   w.rimTemper = "cagey";
   w.layers = true;
   w.limit = spec.limit + 60;
