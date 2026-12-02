@@ -36,7 +36,7 @@ export interface BattleSpec {
   temper?: World["rimTemper"];
 }
 
-const TEMPERS: World["rimTemper"][] = ["zealot", "pragmatist", "cagey"];
+export const TEMPERS: World["rimTemper"][] = ["zealot", "pragmatist", "cagey"];
 
 /** A battle over a world. assault: a Lumidian base under a bastion; seize: a resource world with a picket; strike: a base
  *  still being built (no bastion yet, its base half done). */
