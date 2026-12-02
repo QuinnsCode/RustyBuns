@@ -12,6 +12,8 @@ export interface MapNode {
   id: string; kind: string; label: string; name?: string; note?: string;
   /** colo, region or "lat,lon" */
   location?: string;
+  /** a storage jurisdiction ("eu", "fedramp"), placed like a location hint */
+  jurisdiction?: string;
   /** cloudflare by default; "aws", "hetzner", "railway" ... for a box */
   provider?: string;
   health?: { status: "up" | "degraded" | "down"; errors?: number; p50?: number; p95?: number; url?: string };
@@ -222,7 +224,7 @@ export function appCards(rows: DeployRow[], stage: string): AppCard[] {
     const g = graphOf(live.infra);
     cards.push({
       stage: s, app: g?.app ?? s, url: live.url, live: shipped(live), previous: before && !torn ? shipped(before) : null, latest: latest ? shipped(latest) : null,
-      nodes: (g?.nodes ?? []).map(({ id, kind, label, name, note }) => ({ id, kind, label, ...(name && { name }), ...(note && { note }) })),
+      nodes: (g?.nodes ?? []).map(({ id, kind, label, name, note, location, jurisdiction }) => ({ id, kind, label, ...(name && { name }), ...(note && { note }), ...(location && { location }), ...(jurisdiction && { jurisdiction }) })),
       bindings: (g?.nodes ?? []).flatMap((n) => n.kind === "service" && n.app ? [{ binding: n.label, app: n.app }] : []),
       current: s === stage,
     });
