@@ -23,7 +23,7 @@ import { fileDoc, materialize, toFile } from "./archive.ts";
 import { fromDisk } from "./agent-run.ts";
 import { createOn, deleteOn, materializeOn } from "./branches.ts";
 import { branchNameError, fail, json, readBody, type Env } from "./env.ts";
-import { gh, githubToken, gitTip } from "./github.ts";
+import { gh, githubToken, gitTip, rawAt } from "./github.ts";
 import { arr, int, obj, opt, str, type Of } from "@rustybuns/util/guard";
 import { readJson } from "@rustybuns/util/http";
 import { emit } from "./hooks.ts";
@@ -98,10 +98,7 @@ export async function hearDue(env: Env, now = Date.now()) {
 
 /** `path` at `sha` on GitHub, as text; null when it isn't there (or isn't text). */
 async function fileAt(repo: string, sha: string, path: string, token?: string) {
-  const enc = path.split("/").map(encodeURIComponent).join("/");
-  const res = token
-    ? await fetch(`https://api.github.com/repos/${repo}/contents/${enc}?ref=${sha}`, { headers: { accept: "application/vnd.github.raw", "user-agent": "codesplitter", authorization: `Bearer ${token}` } })
-    : await fetch(`https://raw.githubusercontent.com/${repo}/${sha}/${enc}`, { headers: { "user-agent": "codesplitter" } });
+  const res = await rawAt(repo, sha, path, token);
   if (!res.ok) return null;
   const text = await res.text();
   return text.includes("\0") ? null : text;
