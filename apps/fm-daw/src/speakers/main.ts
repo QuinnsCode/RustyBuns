@@ -9,7 +9,8 @@ import "../brand.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import "./speakers.css";
 import * as THREE from "three";
-import { BoxFilter, MATERIALS, PLANS, curveOf, cutList, design, encodePlan, logFreqs, lowCut, material, netVolume, type Design, type Plan } from "@rustybuns/gear";
+import { BoxFilter, GEAR_IDS, MATERIALS, PLANS, curveOf, cutList, design, encodePlan, gear as gearSpec, logFreqs, lowCut, material, netVolume, specDesign, type Design, type Plan, type SpeakerSpec } from "@rustybuns/gear";
+import { GEAR_SIZES, gear as gearModel, gearLook, type GearId } from "@rustybuns/models/gear";
 import { cabinet, cabinetParts } from "@rustybuns/models/speaker";
 import { h, iconButton } from "../amp/dom.ts";
 import { myStacks } from "../kept-page.ts";
@@ -27,8 +28,23 @@ let mat = current.material, braces = current.braces, explode = 0;
 let rust: Exports | null = null, ctx: AudioContext | null = null, source: AudioBufferSourceNode | null = null;
 let playing: "box" | "flat" | "knock" | null = null;
 
+// Every finished speaker the rigs use (the gear catalog's boxes with a spec sheet and a model): shown as built, its
+// curve and its sound from the sheet's band (`specDesign`), not from a plan.
+const isModel = (id: string): id is GearId => Object.hasOwn(GEAR_SIZES, id);
+const BOXES: readonly GearId[] = GEAR_IDS.filter(isModel).filter((id) => !!gearSpec(id).speaker);
+let box: GearId | null = null;
+const spec = (id: GearId): SpeakerSpec => {
+  const s = gearSpec(id).speaker;
+  if (!s) throw new Error(`${id} has no spec sheet`);
+  return s;
+};
+const boxName = (id: GearId) => { const w = gearSpec(id).what; return w[0].toUpperCase() + w.slice(1); };
+let look: ReturnType<typeof gearLook> | null = null;
+
 const plan = (): Plan => ({ ...current, material: mat, braces });
-const now = (): Design => design(plan());
+const now = (): Design => (box ? specDesign(spec(box)) : design(plan()));
+/** What stands on the floor now, w x h x d metres. */
+const size = (): readonly [number, number, number] => (box ? GEAR_SIZES[box] : current.size);
 
 // --- layout ---
 const app = h("main", "sp");
@@ -65,17 +81,25 @@ tools.append(
 );
 const sound = h("div", "sp-sound", listenBtn, flatBtn, knockBtn, glbBtn, engineChip);
 view.append(canvas, tools);
-side.append(title, what, sound, chart, facts, h("h2", "", "Walls"), walls, h("h2", "", "Cut list"), cuts, from);
+const wallsHead = h("h2", "", "Walls"), cutsHead = h("h2", "", "Cut list");
+side.append(title, what, sound, chart, facts, wallsHead, walls, cutsHead, cuts, from);
 app.append(tabs, view, side);
 document.body.append(app);
 
-for (const p of PLANS) {
-  const b = h("button", "sp-tab", p.name);
-  b.type = "button";
-  b.dataset.id = p.id;
-  b.addEventListener("click", () => pick(p.id));
-  tabs.append(b);
+/** A row of tabs under its own label: the plans you build, then the boxes the rigs stand up. */
+function tabRow(label: string, items: readonly { id: string; name: string }[]) {
+  const row = h("div", "sp-row", h("span", "sp-row-label", label));
+  for (const it of items) {
+    const b = h("button", "sp-tab", it.name);
+    b.type = "button";
+    b.dataset.id = it.id;
+    b.addEventListener("click", () => pick(it.id));
+    row.append(b);
+  }
+  tabs.append(row);
 }
+tabRow("Build", PLANS);
+tabRow("Rigs", BOXES.map((id) => ({ id, name: boxName(id) })));
 
 // --- 3D ---
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -97,8 +121,13 @@ function dispose(o: THREE.Object3D) {
 }
 
 function rebuild() {
-  if (model) { scene.remove(model); dispose(model); }
-  model = cabinet(plan(), { color: material(mat).color, explode });
+  // A plan's cabinet is built fresh each time; a rig box's geometry is the models package's cache, kept.
+  if (model) { scene.remove(model); if (!model.userData.gear) dispose(model); }
+  if (box) {
+    model = gearModel(box, { look: (look ??= gearLook()) });
+    const b = new THREE.Box3().setFromObject(model);
+    model.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
+  } else model = cabinet(plan(), { color: material(mat).color, explode });
   scene.add(model);
 }
 
@@ -111,7 +140,7 @@ function frame() {
   }
   if (idle && !dragging) yaw += 0.003;
   // Back off on a view narrower than it is tall, so the whole cabinet fits across it too.
-  const [sw, sh, sd] = current.size, r = (Math.max(sw, sh, sd) * (2.6 + explode * 1.2)) / Math.min(1, camera.aspect), y = sh / 2;
+  const [sw, sh, sd] = size(), r = (Math.max(sw, sh, sd) * (2.6 + explode * 1.2)) / Math.min(1, camera.aspect), y = sh / 2;
   camera.position.set(Math.sin(yaw) * Math.cos(pitch) * r, y + Math.sin(pitch) * r, Math.cos(yaw) * Math.cos(pitch) * r);
   camera.lookAt(0, y, 0);
   renderer.render(scene, camera);
@@ -136,7 +165,7 @@ const svg = (tag: string, attrs: Record<string, string | number>) => {
 const pathOf = (c: Float64Array) => Array.from(c, (v, i) => `${i ? "L" : "M"}${x(FREQS[i]).toFixed(1)},${y(v).toFixed(1)}`).join("");
 
 function curveNow(d: Design): Float64Array {
-  return rust ? rustCurve(rust, encodePlan(plan()), FREQS) : curveOf(d, FREQS);
+  return rust && !box ? rustCurve(rust, encodePlan(plan()), FREQS) : curveOf(d, FREQS);
 }
 
 function drawChart(d: Design) {
@@ -154,14 +183,38 @@ function drawChart(d: Design) {
     chart.append(t);
   }
   for (const w of d.walls) chart.append(svg("line", { x1: x(w.hz), x2: x(w.hz), y1: 10, y2: 230, class: "mode" }));
-  chart.append(svg("path", { d: pathOf(curveOf({ ...d, walls: [] }, FREQS)), class: "cone" }));
+  if (!box) chart.append(svg("path", { d: pathOf(curveOf({ ...d, walls: [] }, FREQS)), class: "cone" }));
   chart.append(svg("path", { d: pathOf(curveNow(d)), class: "box" }));
 }
 
 const fmt = (v: number, digits = 0) => v.toFixed(digits);
+/** A rig box: the model as built and its spec sheet; nothing to cut, brace or knock. */
+function drawBox(id: GearId) {
+  const g = gearSpec(id), s = spec(id), d = now(), [w, hh, dd] = GEAR_SIZES[id];
+  title.textContent = boxName(id);
+  what.textContent = s.highCut <= 250 ? "A bass box the rigs stand up: the band under the tops." : "A box the rigs stand up: it carries the mids and highs.";
+  from.textContent = "From: its spec sheet, as the rigs' gear list has it. The curve is the sheet's band, not a model of the box.";
+  drawChart(d);
+  const mm = (v: number) => fmt(v * 1000);
+  const rows: [string, string][] = [
+    ["Size", `${mm(w)} x ${mm(hh)} x ${mm(dd)} mm`],
+    ["Weight", `${fmt(g.kg)} kg`],
+    ["Sensitivity", `${fmt(s.sensitivity)} dB, 1 W / 1 m`],
+    ["Loudest", `${fmt(s.maxSpl)} dB at 1 m`],
+    [s.ohms === null ? "Own amp" : "Takes", s.ohms === null ? `${fmt(s.ratedWatts)} W` : `${fmt(s.ratedWatts)} W at ${fmt(s.ohms, s.ohms % 1 ? 1 : 0)} ohm`],
+    ["Covers", s.coverage.h >= 360 ? "all round" : `${fmt(s.coverage.h)} x ${fmt(s.coverage.v)} deg`],
+    ["Band (-10 dB)", `${fmt(s.lowCut)} Hz to ${s.highCut >= 1000 ? `${fmt(s.highCut / 1000)} kHz` : `${fmt(s.highCut)} Hz`}`],
+  ];
+  facts.replaceChildren(...rows.map(([k, v]) => h("div", "", h("dt", "", k), h("dd", "", v))));
+  rebuild();
+}
+
 function draw() {
+  const at = box ?? current.id;
+  for (const b of tabs.querySelectorAll<HTMLButtonElement>(".sp-tab")) b.classList.toggle("on", b.dataset.id === at);
+  for (const el of [tools, knockBtn, wallsHead, walls, cutsHead, cuts]) el.hidden = !!box;
+  if (box) return drawBox(box);
   const p = plan(), d = now(), a = p.alignment;
-  for (const b of tabs.querySelectorAll<HTMLButtonElement>(".sp-tab")) b.classList.toggle("on", b.dataset.id === current.id);
   title.textContent = current.name;
   what.textContent = current.what;
   from.textContent = `From: ${current.from}.`;
@@ -222,7 +275,7 @@ function render(kind: "box" | "flat" | "knock", sr: number): { audio: Float32Arr
   if (kind === "knock") return { audio: knockOf(d, sr), engine: "ts" };
   const audio = loop(sr);
   if (kind === "flat") return { audio, engine: "none" };
-  if (rust) { const b = new RustBox(rust, encodePlan(plan()), sr); b.process(audio); b.free(); return { audio, engine: "rust" }; }
+  if (rust && !box) { const b = new RustBox(rust, encodePlan(plan()), sr); b.process(audio); b.free(); return { audio, engine: "rust" }; }
   new BoxFilter(d, sr).process(audio);
   return { audio, engine: "ts" };
 }
@@ -278,7 +331,7 @@ async function glb(): Promise<ArrayBuffer> {
 async function download() {
   const bytes = await glb(), a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" }));
-  a.download = `${current.id}-${mat}${explode > 0 ? "-apart" : ""}.glb`;
+  a.download = box ? `${box}.glb` : `${current.id}-${mat}${explode > 0 ? "-apart" : ""}.glb`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   return { name: a.download, bytes: bytes.byteLength };
@@ -288,7 +341,8 @@ async function download() {
 const mine = myStacks();
 let opening = true;
 function keep() {
-  if (!opening) void mine.keep({ id: idOf(current.id), name: current.name, at: Date.now(), body: { plan: current.id, material: mat, braces } });
+  const id = box ?? current.id;
+  if (!opening) void mine.keep({ id: idOf(id), name: box ? boxName(box) : current.name, at: Date.now(), body: { plan: id, material: mat, braces } });
 }
 const askedStack = new URLSearchParams(location.search).get("stack");
 void (askedStack ? mine.list() : Promise.resolve(null)).then((list) => {
@@ -297,10 +351,12 @@ void (askedStack ? mine.list() : Promise.resolve(null)).then((list) => {
 }).finally(() => { opening = false; });
 
 // --- actions ---
+/** Shows a build plan, or one of the rigs' boxes, by id. */
 function pick(id: string) {
   const p = PLANS.find((q) => q.id === id);
-  if (!p) return false;
-  current = p; mat = p.material; braces = p.braces;
+  if (p) { box = null; current = p; mat = p.material; braces = p.braces; }
+  else if (isModel(id) && BOXES.includes(id)) box = id;
+  else return false;
   draw(); restart(); keep();
   return true;
 }
@@ -321,7 +377,7 @@ function setExplode(v: number) {
 function state() {
   const p = plan(), d = now(), c = curveNow(d), at = (f: number) => c[FREQS.findIndex((q) => q >= f)];
   return {
-    plan: current.id, plans: PLANS.map((q) => q.id), material: mat, materials: MATERIALS.map((m) => m.id), braces, explode,
+    plan: box ?? current.id, plans: PLANS.map((q) => q.id), box, boxes: [...BOXES], material: mat, materials: MATERIALS.map((m) => m.id), braces, explode,
     engine: rust ? "rust" : "ts", playing,
     air: netVolume(p) * 1000, tune: d.tune, q: d.q, down3: lowCut(d), down6: lowCut(d, -6), portSpeed: d.portSpeed,
     db: { 30: at(30), 50: at(50), 100: at(100), 1000: at(1000) },

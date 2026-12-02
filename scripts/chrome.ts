@@ -1,9 +1,9 @@
 // Headless Chrome over CDP, and an app's Vite dev server, for scripts and end-to-end tests that drive a page
 // (scripts/phone-smoke.ts, apps/alien-disc-golf/test/round.test.ts). Needs nothing installed beyond Chrome
 // (CHROME=/path overrides where it looks).
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 /** Just enough of the protocol to load a page, run a script and take a picture. */
 export class Cdp {
@@ -54,15 +54,18 @@ const quietStart = ["--no-first-run", "--no-default-browser-check", "--password-
 export interface Chrome { cdp: Cdp; dir: string; stop: () => void }
 
 const startWaits = [20_000, 30_000];
+/** The longest the cold-disk warm-up (`warmDisk`) holds a start back; past it Chrome starts anyway. */
+const warmMs = 10_000;
 /** The longest `launchChrome` takes to start or to throw why it couldn't (both waits plus the clean-up after each stall). A test
  *  that launches Chrome sizes its timeout past this, or bun's timeout cuts the stall report off (#4915). */
-export const chromeStartMs = startWaits.reduce((a, b) => a + b + 3000, 0);
+export const chromeStartMs = warmMs + startWaits.reduce((a, b) => a + b + 3000, 0);
 
 /** A headless Chrome; `flags` are added to its command line (a check that needs no sound card asks for `--disable-audio-output`). */
 export async function launchChrome(flags: string[] = []): Promise<Chrome> {
   const bin = chromePath();
   if (!bin) throw new Error("no Chrome found: set CHROME=/path/to/chrome");
   const stalls: string[] = [];
+  await warmDisk(bin);
   for (const wait of startWaits) {
     const started = await startChrome(bin, wait, flags);
     if ("cdp" in started) {
@@ -75,16 +78,39 @@ export async function launchChrome(flags: string[] = []): Promise<Chrome> {
   throw new Error(`Chrome did not start:\n${stalls.join("\n")}`);
 }
 
+/**
+ * On a fresh Linux CI runner the disk is cold: Chrome sat for 20 s in page faults (`D folio_wait_bit_common`) before it got
+ * as far as opening a port (#6830). One sequential read of its install folder fills the page cache far faster than Chrome's
+ * scattered faults do, and costs a fraction of a second once cached. Once per process; Macs skip it.
+ */
+let warmed = false;
+async function warmDisk(bin: string) {
+  if (warmed || process.platform !== "linux") return;
+  warmed = true;
+  try {
+    const home = dirname(realpathSync(bin));
+    const big = readdirSync(home).map((f) => join(home, f)).filter((f) => { try { const st = statSync(f); return st.isFile() && st.size > 1 << 20; } catch { return false; } });
+    if (!big.length) return;
+    const cat = Bun.spawn(["cat", ...big], { stdout: "ignore", stderr: "ignore" });
+    await Promise.race([cat.exited, Bun.sleep(warmMs)]);
+    cat.kill();
+  } catch {} // a warm-up that can't read the folder changes nothing: Chrome starts as before
+}
+
 async function startChrome(bin: string, wait: number, flags: string[]): Promise<Chrome | { exited: boolean; stall: string }> {
   const dir = mkdtempSync(join(tmpdir(), "chrome-cdp-"));
   const proc = Bun.spawn([bin, "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${dir}`, ...quietStart, ...glFlags(), ...flags, "--hide-scrollbars", "about:blank"], { stdout: "ignore", stderr: "pipe" });
   const watch = dieWith(dir, proc.pid);
   const said: string[] = [];
-  const drained = (async () => { for await (const line of lines(proc.stderr)) said.push(line), said.length > 8 && said.shift(); })();
+  // Chrome says its DevTools address on stderr as it opens the port; that line can come seconds before the port file lands on a
+  // slow disk (#6830: the line came, the file didn't, and the start was thrown away), so either one means it is up.
+  let wsUrl = "";
+  const drained = (async () => { for await (const line of lines(proc.stderr)) { wsUrl ||= /DevTools listening on (ws:\/\/\S+)/.exec(line)?.[1] ?? ""; said.push(line), said.length > 8 && said.shift(); } })();
   const portFile = join(dir, "DevToolsActivePort");
   const t0 = Date.now();
-  // Chrome makes the file before it writes the port and path into it: wait for both lines.
-  const ready = () => existsSync(portFile) && readFileSync(portFile, "utf8").trim().split("\n").length >= 2;
+  // Chrome makes the port file before it writes the port and path into it: wait for both lines.
+  const fromFile = () => { const l = existsSync(portFile) ? readFileSync(portFile, "utf8").trim().split("\n") : []; return l.length >= 2 ? `ws://127.0.0.1:${l[0]}${l[1]}` : ""; };
+  const ready = () => wsUrl || fromFile();
   while (!ready() && proc.exitCode === null && Date.now() - t0 < wait) await Bun.sleep(100);
   if (!ready()) {
     const exited = proc.exitCode !== null;
@@ -97,8 +123,7 @@ async function startChrome(bin: string, wait: number, flags: string[]): Promise<
     return { exited, stall: [`- ${how}`, ...blocked.split("\n").filter(Boolean).map((l) => `  ps: ${l}`), ...said.map((l) => `  stderr: ${l}`)].join("\n") };
   }
   if (Date.now() - t0 > 5000) console.warn(`Chrome took ${((Date.now() - t0) / 1000).toFixed(1)} s to start`);
-  const [port, path] = readFileSync(portFile, "utf8").trim().split("\n");
-  const cdp = await Cdp.open(`ws://127.0.0.1:${port}${path}`);
+  const cdp = await Cdp.open(ready());
   return { cdp, dir, stop: () => { cdp.close(); proc.kill(); watch.kill(9); rmSync(dir, { recursive: true, force: true }); } };
 }
 

@@ -14,7 +14,7 @@
   "dependencies": {
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-router": "7.18.4"
+    "react-router": "7.18.5"
   },
   "devDependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.87",

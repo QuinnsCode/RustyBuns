@@ -2,7 +2,7 @@
 // doctrine (press, steady, shield) by calling plays from the same playbook you use. The Liberation admiral sets its captains'
 // doctrines from its temper and what you are doing: rake its world and a zealot throws hulls in the way, a
 // pragmatist turns every gun on your flagship. Foresight shows you its next call before it makes it.
-import { CRAFT, HULL, alive, coverage, flagship, nearestShip, say, sees, setLayer, ship, type Doctrine, type Layer, type Ship, type Wing, type World } from "./world.ts";
+import { CRAFT, HOLD, alive, coverage, flagship, gunRange, launchWings, nearestShip, onDeck, say, sees, setLayer, ship, type Doctrine, type Layer, type Push, type Ship, type Wing, type World } from "./world.ts";
 import { courier, holding, runPlay, wingsOf, zones, type PlayId } from "./plays.ts";
 import { captainDefense } from "./shape.ts";
 
@@ -20,6 +20,33 @@ export const TEMPER_LAYERS: Record<World["rimTemper"], { strike: Layer; bands: L
   pragmatist: { strike: 0, bands: [0] },
   cagey: { strike: -1, bands: [0, -1] },
 };
+
+/** How hard each temper goes at you (`PUSH` in world.ts): a zealot all in, a pragmatist steady. A cagey captain picks
+ *  the step a wing at a time, as each play has it (its bombers all in, its escorts on a probe), and never breaks off:
+ *  the chase and the lessons are tuned on cagey captains, and a cagey probe waits on their retune. */
+export const TEMPER_PUSH: Record<World["rimTemper"], Push | undefined> = { zealot: "allin", pragmatist: "steady", cagey: undefined };
+/** Your captains in the Armada, by the doctrine you give them. */
+const DOCTRINE_PUSH: Record<Doctrine, Push> = { press: "allin", steady: "steady", shield: "probe" };
+/** When a captain sends its deck out in the hunt (#6824): once the ship it goes for is within this (small-map units,
+ *  times the map's spread). A zealot launches far and early, a pragmatist at middle range, and a cagey captain lets
+ *  you come close, so its wave has little open space to cross. Yours in the Armada launch by doctrine the same way. */
+export const TEMPER_LAUNCH: Record<World["rimTemper"], number> = { zealot: 3000, pragmatist: 2000, cagey: 1400 };
+const DOCTRINE_LAUNCH: Record<Doctrine, number> = { press: 3000, steady: 2000, shield: 1400 };
+/** Any captain scrambles its deck once the other side's wings come this close: a deck can't sit still under a strike. */
+export const SCRAMBLE = 1000;
+
+/** Whether `s`'s captain sends its deck out now, going for `focus`. */
+function launchNow(w: World, s: Ship, focus: Ship) {
+  const k = w.scale.spread, reach = s.side === "rim" ? TEMPER_LAUNCH[w.rimTemper] : DOCTRINE_LAUNCH[s.doctrine];
+  if (Math.hypot(focus.x - s.x, focus.z - s.z) < reach * k) return true;
+  return w.wings.some((g) => g.side !== s.side && g.state === "out" && alive(g).length > 0 && Math.hypot(g.x - s.x, g.z - s.z) < SCRAMBLE * k);
+}
+
+/** How far, in the gun range of the ship hunting it, a spooling quarry keeps off. */
+const KEEP = 1.25;
+
+/** Seconds a captain lets a wing that broke off get home before it sends it again. */
+const REGROUP = 20;
 
 function temperLayers(w: World, ws: Wing[]) {
   const t = TEMPER_LAYERS[w.rimTemper];
@@ -66,7 +93,14 @@ export function captain(w: World, s: Ship) {
   }
   s.focus = focus.id;
   // The ship: press closes and broadsides, steady engages at range, shield puts the hull in front of its charge.
-  if (s.kind !== "station") {
+  // In the hunt the quarry spooling its jump keeps out of your guns' reach (backing off once you close to `KEEP` of
+  // it): its fighters are what hold you off.
+  const quarry = w.hunt && s.side === "rim" && !!s.core?.spool && s.core.drive > 0;
+  if (quarry) {
+    const keep = gunRange(w, focus.kind) * KEEP, d = Math.max(1, Math.hypot(s.x - focus.x, s.z - focus.z));
+    s.order = d < keep ? { k: "move", x: focus.x + ((s.x - focus.x) / d) * keep * 1.2, z: focus.z + ((s.z - focus.z) / d) * keep * 1.2 } : { k: "hold" };
+  }
+  else if (s.kind !== "station") {
     if (s.doctrine === "shield") {
       const charge = s.side === "rim" ? -1 : boss?.id ?? flagship(w)?.id ?? 0;
       if (s.order.k !== "guard" || s.order.target !== charge) s.order = { k: "guard", target: charge };
@@ -83,7 +117,12 @@ export function captain(w: World, s: Ship) {
   // The wings, once every THINK seconds per ship (staggered by id so captains don't all think on one tick).
   if (Math.floor((w.t + s.id * 0.7) / THINK) === Math.floor((w.t + s.id * 0.7 - 0.1) / THINK)) return;
   // A cornered carrier's rammers have their own mind.
-  const ws = wingsOf(w, s.id).filter((g) => !g.dive && (alive(g).length || !g.craft.length));
+  // A wing that has just broken off is let get home first.
+  let ws = wingsOf(w, s.id).filter((g) => !g.dive && (alive(g).length || !g.craft.length) && !(g.state === "returning" && w.t - g.brokeAt < REGROUP));
+  // In the hunt the deck holds until the captain's temper says launch: until then it plays with what is out.
+  if (w.hunt && !launchNow(w, s, focus)) ws = ws.filter((g) => !onDeck(g));
+  // A Lumidian captain goes at it as hard as its temper; yours, as its doctrine says.
+  const push = s.side === "rim" ? TEMPER_PUSH[w.rimTemper] : DOCTRINE_PUSH[s.doctrine];
   if (!ws.length) return;
   if (w.layers && s.side === "rim") temperLayers(w, ws);
   const bombersOut = ws.some((g) => g.role === "bomber" && g.state === "out" && g.order.k === "attack");
@@ -94,7 +133,7 @@ export function captain(w: World, s: Ship) {
   const strike = ws.some((g) => g.role === "bomber"), bands = ws.filter((g) => g.role !== "bomber").length >= 2;
   if (s.side === "rim" && ((s.doctrine === "steady" && (bombersOut || (!strike && bands))) || (s.doctrine === "shield" && !station))) {
     const fighters = ws.filter((g) => g.role !== "bomber" && !(g.order.k === "man" && g.order.back));
-    if (fighters.some((g) => g.order.k !== "zone")) runPlay(w, "zone", fighters);
+    if (fighters.some((g) => g.order.k !== "zone")) runPlay(w, "zone", fighters, 0, push);
     if (s.doctrine === "shield") runPlay(w, "recall", ws.filter((g) => g.role === "bomber" && g.state === "out"));
     return;
   }
@@ -109,12 +148,12 @@ export function captain(w: World, s: Ship) {
   const target = play === "screen" || play === "hunt" ? 0 : focus.id;
   if (s.side === "rim" && play === "screen") {
     const station = w.ships.find((o) => !o.dead && o.side === "rim" && o.kind === "station");
-    for (const g of ws.filter((g) => g.role !== "bomber")) if (station) { g.order = { k: "escort", target: station.id, targetIs: "ship" }; g.stance = "defend"; }
-    for (const g of ws.filter((g) => g.role === "bomber" && g.state === "out")) runPlay(w, "torpedo-run", [g], flagship(w)?.id ?? 0);
+    for (const g of ws.filter((g) => g.role !== "bomber")) if (station) { g.order = { k: "escort", target: station.id, targetIs: "ship" }; g.push = "probe"; }
+    for (const g of ws.filter((g) => g.role === "bomber" && g.state === "out")) runPlay(w, "torpedo-run", [g], flagship(w)?.id ?? 0, push);
     return;
   }
   const lastPlay = lastPlays(w);
-  const line = runPlay(w, play, ws, target);
+  const line = runPlay(w, play, ws, target, push);
   // Your captains report the play they call, once per change.
   if (s.side === "navy" && lastPlay.get(s.id) !== play) { lastPlay.set(s.id, play); say(w, "navy", s.name, line); }
 }
@@ -159,22 +198,32 @@ export function rimCaptains(w: World) {
 /** The brains a battle runs every tick: the Liberation side, and your captains when you have any. */
 export const brains = [courier, rimAdmiral, rimCaptains, navyCaptains];
 
-/** A ship's guns in range of what. Used by the bridge to show who can hit whom. */
-export const inRange = (a: Ship, b: Ship) => Math.hypot(a.x - b.x, a.z - b.z) <= HULL[a.kind].range;
 
 /** A plain commander for your side, played by the book: the interdictor to the lane, a play on the carrier (then the
  *  bastion, then whatever is left) whenever the bombers are free, the flagship broadside to the nearest gun line, and
  *  a rake once the bastion is down and the flagship can afford it. The tests, the menu's backdrop and an empty co-op
  *  seat run it; a player should beat it. */
-export function autoCommander(w: World, play: PlayId = "torpedo-run") {
+/** When a plain commander launches in the hunt (#6824). `timed`, by the book: the fighters go up to hold the line once
+ *  their wave closes, and the strike only once the flagship has closed to `STRIKE` of its target, so the counter has
+ *  little open space to cross. `now` launches everything at once; `never` holds the deck all battle. */
+export type Launch = "timed" | "now" | "never";
+export const STRIKE = 1300;
+
+export function autoCommander(w: World, play: PlayId = "torpedo-run", launch: Launch = "timed") {
   const fl = flagship(w);
   if (!fl) return;
   const rim = w.ships.filter((s) => s.side === "rim" && !s.dead);
   const bastion = rim.find((s) => s.kind === "station");
   const pick = rim.find((s) => s.kind === "carrier") ?? bastion ?? rim.find((s) => s.kind === "cruiser") ?? rim[0];
-  const ws = wingsOf(w, fl.id);
+  const all = wingsOf(w, fl.id), k = w.scale.spread;
+  const strike = !w.hunt || launch === "now" || (launch === "timed" && !!pick && Math.hypot(pick.x - fl.x, pick.z - fl.z) < STRIKE * k);
+  // Their wave on its way in: the fighters up into zones round the flagship to meet it.
+  const wave = w.wings.some((g) => g.side === "rim" && g.state === "out" && alive(g).length > 0 && Math.hypot(g.x - fl.x, g.z - fl.z) < HOLD * 2 * k);
+  if (w.hunt && launch === "timed" && !strike && wave) { const up = all.filter((g) => onDeck(g) && g.role !== "bomber"); if (up.length) runPlay(w, "zone", up); }
+  if (w.hunt && launch === "now") launchWings(w, all);
+  const ws = strike ? all : [];
   const free = ws.filter((g) => g.role === "bomber").every((g) => !g.later && (g.state !== "out" || g.order.k !== "attack"));
-  if (pick && w.t > 8 && free && Math.round(w.t * 10) % 50 === 0) { strikeIn(w, ws, fl, pick); runPlay(w, play, ws, pick.id); }
+  if (pick && ws.length && w.t > 8 && free && Math.round(w.t * 10) % 50 === 0) { strikeIn(w, ws, fl, pick); runPlay(w, play, ws, pick.id); }
   const warden = w.ships.find((s) => s.side === "navy" && s.kind === "frigate" && !s.dead);
   if (warden && warden.order.k === "hold") warden.order = { k: "lane" };
   const guns = rim.find((s) => s.kind === "cruiser") ?? rim.find((s) => s.kind === "corvette") ?? bastion;
@@ -203,7 +252,7 @@ export function sharpMicro(w: World, pick?: Ship) {
   const t = pick ?? rim.find((s) => s.kind === "carrier") ?? rim.find((s) => s.kind === "station") ?? rim[0];
   if (!t) return;
   const ws = wingsOf(w, fl.id), tick = Math.round(w.t * 10);
-  const near = (g: { x: number; z: number }, r: number) => Math.hypot(g.x - fl.x, g.z - fl.z) < r;
+  const near = (g: { x: number; z: number }, r: number) => Math.hypot(g.x - fl.x, g.z - fl.z) < r * w.scale.craft;
   const foes = w.wings.filter((g) => g.side === "rim" && g.state === "out" && alive(g).length);
   const flood = rim.some((s) => s.core?.diesAt) || foes.some((g) => g.dive) || foes.filter((g) => g.role === "bomber" && near(g, 800)).length >= 3;
   if (flood) {
@@ -217,14 +266,14 @@ export function sharpMicro(w: World, pick?: Ship) {
     const free = bombers.every((g) => !g.later && (g.state !== "out" || g.order.k !== "attack"));
     const astern = !!t.core && t.core.drive > 0;
     // Out of the flagship's reach a strike dies in her screen: the bombers wait until its guns cover their way in.
-    if (w.t > 6 && free && tick % 50 === 0 && near(t, REACH)) {
+    if (w.t > 6 && free && tick % 50 === 0 && Math.hypot(t.x - fl.x, t.z - fl.z) < REACH * w.scale.spread) {
       const up = ws.filter((g) => g.state !== "returning");
       strikeIn(w, up, fl, t, -1);
       runPlay(w, astern ? "hammer-anvil" : "torpedo-run", up, t.id);
       // The hammer goes in escorted: escorts ride with the bombers round her stern, interceptors hunt what rises.
       const hammer = bombers.filter((g) => alive(g).length || !g.craft.length);
       if (astern && hammer.length) {
-        up.filter((g) => g.role === "escort").forEach((g, i) => { g.order = { k: "escort", target: hammer[i % hammer.length].id, targetIs: "wing" }; g.stance = "defend"; });
+        up.filter((g) => g.role === "escort").forEach((g, i) => { g.order = { k: "escort", target: hammer[i % hammer.length].id, targetIs: "wing" }; g.push = "probe"; });
         runPlay(w, "hunt", up.filter((g) => g.role === "interceptor"));
       }
     }

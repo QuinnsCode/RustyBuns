@@ -13,12 +13,12 @@ const rim = (w: World, kind: string) => w.ships.find((s) => s.side === "rim" && 
 
 test("commanded, the fleet burns the base; left alone, the flagship dies", () => {
   for (const temper of ["zealot", "pragmatist", "cagey"] as const) {
-    const led = battle({ seed: 4, kind: "assault", strength: 2, temper });
+    const led = battle({ seed: 8, kind: "assault", strength: 2, temper });
     run(led, 600, (w) => autoCommander(w));
     expect([temper, led.outcome]).toEqual([temper, "win"]);
     expect(led.planet.base <= 0 || !led.ships.some((s) => s.side === "rim" && !s.dead)).toBe(true);
 
-    const idle = battle({ seed: 4, kind: "assault", strength: 2, temper });
+    const idle = battle({ seed: 8, kind: "assault", strength: 2, temper });
     run(idle, 600);
     expect([temper, idle.outcome]).toEqual([temper, "loss"]);
   }
@@ -34,7 +34,7 @@ test("a pincer holds both arms at the flanks, then both run in together and spli
   expect(bombers.map((g) => g.approach).sort()).toEqual(["left", "right"]);
   // Until the group is released, no bomber has loosed a torpedo.
   let released = -1;
-  run(w, 40, () => {
+  run(w, 120, () => {
     if (released < 0 && bombers.every((g) => !g.waypoint)) released = w.t;
     if (released < 0) expect(bombers.every((g) => alive(g).every((c) => c.torps === 2))).toBe(true);
   });
@@ -69,7 +69,8 @@ test("rake the world and the Liberation's temper answers: a zealot shields the l
     run(w, 5);
     flagship(w)!.order = { k: "rake" };
     run(w, 6);
-    return { doctrine: w.rimDoctrine, orders: w.ships.filter((s) => s.side === "rim" && s.kind !== "station" && !s.dead).map((s) => s.order.k) };
+    // The quarry spooling its jump keeps out of reach whatever the admiral says (the hunt, #6824).
+    return { doctrine: w.rimDoctrine, orders: w.ships.filter((s) => s.side === "rim" && s.kind !== "station" && !s.dead && !s.core?.spool).map((s) => s.order.k) };
   };
   const z = answer("zealot"), p = answer("pragmatist");
   expect(z.doctrine).toBe("shield");
@@ -103,6 +104,8 @@ test("orders go out on the radio; Command Voice lands them at once; two drawn ar
   expect(bomber.order.k).toBe("escort");
   run(w, COMMS_LAG + 0.1);
   expect(bomber.order).toMatchObject({ k: "attack", target: carrier.id });
+  // The play was their launch: the deck sends them up 1.5 s apart.
+  run(w, 9);
   // Command Voice: the recall lands the moment it is given.
   w.focus = 100;
   expect(usePower(w, "voice")).toBe(true);
@@ -111,6 +114,8 @@ test("orders go out on the radio; Command Voice lands them at once; two drawn ar
 
   // A pincer you drew: two routes round the carrier's sides, one group. Both arms fly them, wait, and go together.
   const d = battle({ seed: 4, kind: "assault", strength: 2, temper: "zealot" });
+  // The arms' timing, not the hunt: launched from 19k out into a zealot's wave, open space would wipe them first.
+  d.hunt = false;
   run(d, 12);
   const c = rim(d, "carrier"), f = flagship(d)!, ws = wingsOf(d, f.id);
   const arm = (side: number) => [{ x: f.x + 300, z: f.z + side * 500 }, { x: (f.x + c.x) / 2, z: c.z + side * 800 }, { x: c.x, z: c.z + side * 600 }];

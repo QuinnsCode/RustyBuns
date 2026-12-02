@@ -9,6 +9,8 @@ export interface Sector {
   word: string;
   /** What that word is for, in one line. */
   line: string;
+  /** The level select's line under the word (menu.ts): a few words, what you do there. */
+  tag: string;
   /** The words a "Build your ___" line rolls through, each with the app that builds it. */
   rolls?: readonly (readonly [string, PathId])[];
   /** The word of `line` given weight. */
@@ -29,12 +31,15 @@ const TICKET = '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a
 
 /** The front door's three lanes, in the order it shows them. */
 export const SECTORS: readonly Sector[] = [
-  { id: "learn", word: "Learn", line: "How to set it up and how to use it, checked on the real gear as you go.", start: { say: "First lesson", href: "/studio.html?lesson=guitar", icon: PLAY }, soon: "More lessons are on the way" },
+  { id: "learn", word: "Learn", tag: "Set up real gear, one lesson at a time.", line: "How to set it up and how to use it, checked on the real gear as you go.", start: { say: "First lesson", href: "/studio.html?lesson=guitar", icon: PLAY }, soon: "More lessons are on the way" },
   // the owner's copy (#6527): Studio's line is a console prompt whose last word rolls through what you build, each word
   // opening the app that builds it; `line` is the one still sentence a screen reader gets
-  { id: "studio", word: "Studio", line: "Build your set, speaker, signal, pedal, song or plugin.", rolls: [["set", "instruments"], ["speaker", "speakers"], ["signal", "planner"], ["pedal", "amps"], ["song", "daw"], ["plugin", "builder"]], start: { say: "Walk in and play", href: STUDIO_START, icon: PIANO } },
-  { id: "event", word: "Event", line: "Take your studio pieces to a 3D hangout and experience the sound and the worlds.", weigh: "experience", start: { say: "Host or join", href: "/rooms.html#party", icon: TICKET, fork: { host: "Host", join: "Join", icon: LOG_IN } }, soon: "More is on the way" },
+  { id: "studio", word: "Studio", tag: "Build your sound and jam it with friends.", line: "Build your set, speaker, signal, pedal, song or plugin.", rolls: [["set", "instruments"], ["speaker", "speakers"], ["signal", "planner"], ["pedal", "amps"], ["song", "daw"], ["plugin", "builder"]], start: { say: "Walk in and play", href: STUDIO_START, icon: PIANO } },
+  { id: "event", word: "Event", tag: "Take it live for a crowd.", line: "Take your studio pieces to a 3D hangout and experience the sound and the worlds.", weigh: "experience", start: { say: "Host or join", href: "/rooms.html#party", icon: TICKET, fork: { host: "Host", join: "Join", icon: LOG_IN } }, soon: "More is on the way" },
 ];
+
+/** Each lane's colour, on the front door and the level select. */
+export const TONES: Record<SectorId, string> = { learn: "#2dd4bf", studio: "#fb923c", event: "#818cf8" };
 
 /** One of Learn's lessons as its card lists it: a link that starts it. `on` is the app whose page it runs on (its icon). */
 export interface Lesson { id: string; name: string; does: string; href: string; on: PathId; signIn: boolean }
