@@ -50,6 +50,27 @@ pub unsafe fn frame(view: Id) -> Rect {
     { send!(view, c"frame"; Rect) }
 }
 
+extern "C" {
+    static _NSConcreteStackBlock: [*const c_void; 32];
+}
+
+#[repr(C)]
+pub struct BlockDesc { reserved: usize, size: usize }
+static BLOCK_DESC: BlockDesc = BlockDesc { reserved: 0, size: std::mem::size_of::<Block>() };
+
+/// A block literal with one word of context, for an Apple call that answers through a completion block. Made on the
+/// stack: the call copies it before returning (a plain bitwise copy, as there are no helpers), and the copy runs
+/// `invoke(block, ...)` once, later, on any thread. `invoke` reads `ctx` back from the block it's handed.
+#[repr(C)]
+pub struct Block { isa: *const c_void, flags: i32, reserved: i32, invoke: *const c_void, desc: *const BlockDesc, pub ctx: *const c_void }
+
+impl Block {
+    /// `invoke` is an `unsafe extern "C" fn(*const Block, ...)` with the block's own arguments after the first.
+    pub fn new(invoke: *const c_void, ctx: *const c_void) -> Block {
+        Block { isa: std::ptr::addr_of!(_NSConcreteStackBlock) as *const c_void, flags: 0, reserved: 0, invoke, desc: &BLOCK_DESC, ctx }
+    }
+}
+
 /// Runs `f` inside an autorelease pool, so what AppKit autoreleases on a thread without one is let go.
 pub fn pool<T>(f: impl FnOnce() -> T) -> T {
     unsafe {
