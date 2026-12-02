@@ -310,6 +310,7 @@ export async function preview(runner: Runner, remote: string, run: Run, opts: { 
       const where = opts.dir ? `${opts.dir} in this repo` : "this repo";
       if (opts.dir && !step("install").out.includes("bun install")) run.note = `this repo has no folder ${opts.dir}: fix the folder in the deploy settings`;
       else if (/rustybuns\.config\.ts/.test(step("install").out)) run.note = `${where} has no rustybuns.config.ts: run \`rustybuns init\` in it first`;
+      else run.note = `bun install failed in ${where}: open the install step for its log, fix what it names (often package.json or the lockfile), commit and try again`;
       return skip("deploy", "check", "destroy");
     }
     const cfg = JSON.parse(/RB (\{.*\})/.exec(step("install").out)?.[1] ?? "{}");
