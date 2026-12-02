@@ -1,5 +1,6 @@
 // A starter game's first real deploy (#6833, #6863): through finish(), with the deploy itself left out, against a stub eqosys.
 import { afterAll, expect, test } from "bun:test";
+import { check, obj, str } from "@rustybuns/util/guard";
 import { handleFor, readText } from "../src/archive.ts";
 import { begin, finish } from "../src/deploy.ts";
 import { openToken } from "../src/github.ts";
@@ -31,7 +32,7 @@ test("a starter game's first deploy to prod tells eqosys and sets SIGN_IN_FROM; 
   await send("ryan-quinn", "/api/repos/ryan-quinn/lab/files", { path: "src/eqosys.ts", content: 'export const APP = "rocket-golf";\nexport const SIGN_IN_FROM: string[] = [];' });
   await send("ryan-quinn", "/api/repos/ryan-quinn/lab/do/commit?path=src/eqosys.ts", { message: "eqosys" });
   // The maker signed in with eqosys earlier: an access token that has run out, and a refresh token.
-  const u = await env.DB.prepare("SELECT auth_id FROM users WHERE name = 'ryan-quinn'").first<{ auth_id: string }>();
+  const u = check(obj({ auth_id: str(200) }), await env.DB.prepare("SELECT auth_id FROM users WHERE name = 'ryan-quinn'").first());
   const old = new Date(Date.now() - 3_600_000).toISOString();
   await env.DB.prepare(`INSERT INTO account (id, accountId, providerId, userId, accessToken, refreshToken, accessTokenExpiresAt, createdAt, updatedAt) VALUES ('eq1', 'eq-ryan', 'eqosys', ?, 'at1', 'r1-refresh', ?, ?, ?)`)
     .bind(u!.auth_id, old, old, old).run();
@@ -54,7 +55,7 @@ test("a starter game's first deploy to prod tells eqosys and sets SIGN_IN_FROM; 
   await deploy("prod");
   expect(asked.refresh).toEqual(["r1-refresh"]);
   expect(asked.ship).toEqual([{ auth: "Bearer at2-fresh-token", body: { id: "rocket-golf", origin: SITE, stage: "prod", version: SHA } }]);
-  const row = await env.DB.prepare("SELECT refreshToken AS refresh FROM account WHERE id = 'eq1'").first<{ refresh: string }>();
+  const row = check(obj({ refresh: str(2000) }), await env.DB.prepare("SELECT refreshToken AS refresh FROM account WHERE id = 'eq1'").first());
   expect(await openToken(env, row!.refresh)).toBe("r2-refresh");
   expect(await main()).toContain(`SIGN_IN_FROM: string[] = ["${SITE}"];`);
 
