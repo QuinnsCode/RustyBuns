@@ -1,7 +1,14 @@
-// The gear room's start card: a level card, all symbols, every one with a tip (hover, or tap on touch).
+// The gear room's start card, in words: a level card (number, name, place), one line that says what is going on now,
+// then titled sections that drop open: the lesson and its steps, what you can build here, the keys. The same lesson is
+// chalked on the board over the rack (chalkboard.ts).
 // lucide (ISC): guitar, radio, speaker, toggle-right, split, audio-waveform, repeat, mouse, hand, rotate-cw,
-// cable, circle-gauge, unplug, clipboard-list, plus, circuit-board, volume-2, volume-x, sliders-horizontal, log-out, play
+// cable, circle-gauge, unplug, clipboard-list, plus, circuit-board, volume-2, volume-x, sliders-horizontal, log-out, play,
+// chevron-down
+import { LESSONS } from "../studio/lessons.ts";
+import type { LessonView } from "../studio/page-lesson.ts";
+
 const I = {
+  down: '<path d="m6 9 6 6 6-6"/>',
   guitar: '<path d="m11.9 12.1 4.514-4.514"/><path d="M20.1 2.3a1 1 0 0 0-1.4 0l-1.114 1.114A2 2 0 0 0 17 4.828v1.344a2 2 0 0 1-.586 1.414A2 2 0 0 1 17.828 7h1.344a2 2 0 0 0 1.414-.586L21.7 5.3a1 1 0 0 0 0-1.4z"/><path d="m6 16 2 2"/><path d="M8.23 9.85A3 3 0 0 1 11 8a5 5 0 0 1 5 5 3 3 0 0 1-1.85 2.77l-.92.38A2 2 0 0 0 12 18a4 4 0 0 1-4 4 6 6 0 0 1-6-6 4 4 0 0 1 4-4 2 2 0 0 0 1.85-1.23z"/>',
   amp: '<path d="M16.247 7.761a6 6 0 0 1 0 8.478"/><path d="M19.075 4.933a10 10 0 0 1 0 14.134"/><path d="M4.925 19.067a10 10 0 0 1 0-14.134"/><path d="M7.753 16.239a6 6 0 0 1 0-8.478"/><circle cx="12" cy="12" r="2"/>',
   cab: '<rect width="16" height="20" x="4" y="2" rx="2"/><path d="M12 6h.01"/><circle cx="12" cy="14" r="4"/><path d="M12 14h.01"/>',
@@ -27,44 +34,82 @@ const I = {
 type Icon = keyof typeof I;
 
 const svg = (i: Icon) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[i]}</svg>`;
-const attr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-const tip = (inner: string, words: string, cls = "") => `<span class="tip ${cls}" tabindex="0" role="img" aria-label="${attr(words)}" data-tip="${attr(words)}">${inner}</span>`;
-const gear = (i: Icon, words: string) => tip(svg(i), words, "ico");
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 const to = '<i class="to" aria-hidden="true"></i>';
+const chain = (...gear: Icon[]) => gear.map(svg).join(to);
 
-/** Each goal: a chain of gear, and what it does in a few words. */
-const GOALS: readonly { chain: string; words: string }[] = [
-  { chain: [gear("guitar", "Guitar, on its stand"), gear("amp", "Amp, on the rack"), gear("cab", "Cab, on the floor")].join(to), words: "Guitar → amp → cab: you hear it" },
-  { chain: [gear("guitar", "Guitar"), gear("pedal", "Pedal, off the pedal wall"), gear("pedal", "Another pedal"), gear("amp", "Amp")].join(to), words: "Pedals in a row" },
-  { chain: [gear("split", "Q Split"), gear("pedal", "Pedal"), gear("pedal", "Pedal")].join(to), words: "Two pedals side by side on Q Split" },
-  { chain: gear("wall", "Sound wall, right of the rack: sequencer, oscillator, filter, VCA, envelope, LFO, mixer, out"), words: "Patch the sound wall" },
-  { chain: [gear("wall", "A mixer send"), gear("pedal", "A pedal or Q Spring"), gear("loop", "Back into its return")].join(to), words: "Send through a pedal and back" },
+/** What you can build in the room: each in words, with its chain of gear drawn after it. */
+export const BUILDS: readonly { words: string; chain: string }[] = [
+  { words: "Guitar into an amp into a cab: you hear it", chain: chain("guitar", "amp", "cab") },
+  { words: "Pedals in a row between the guitar and the amp", chain: chain("guitar", "pedal", "pedal", "amp") },
+  { words: "Two pedals side by side on Q Split", chain: chain("split", "pedal", "pedal") },
+  { words: "Patch the sound wall, right of the rack", chain: chain("wall") },
+  { words: "Send from the mixer through a pedal and back", chain: chain("wall", "pedal", "loop") },
 ];
 
-/** Each key: a keycap (or a symbol for a pointer move), an icon, and what it does. */
-const KEYS: readonly { key: string; icon?: Icon; words: string }[] = [
-  { key: "WASD", icon: "mouse", words: "Walk, mouse look" },
-  { key: "Click", icon: "hand", words: "Pick a box up, click again to set it down" },
-  { key: "Q E", icon: "turn", words: "Turn what you hold" },
-  { key: "Click", icon: "cable", words: "Take a cable from a jack, click another jack" },
+/** Each key: its keycap (or the pointer move), an icon, and what it does. */
+const KEYS: readonly { key: string; icon: Icon; words: string }[] = [
+  { key: "WASD", icon: "mouse", words: "Walk. The mouse looks" },
+  { key: "Click", icon: "hand", words: "Pick a box up. Click again to set it down" },
+  { key: "Q E", icon: "turn", words: "Turn the box you hold" },
+  { key: "Click", icon: "cable", words: "Take a cable from a jack, then click another jack" },
   { key: "Drag", icon: "knob", words: "Turn a knob" },
   { key: "G", icon: "unplug", words: "Let go of a cable (or right-click)" },
-  { key: "B", icon: "sheet", words: "Build sheet of a pedal: schematic, board, parts, kit" },
+  { key: "B", icon: "sheet", words: "A pedal's build sheet: schematic, board, parts, kit" },
   { key: "N", icon: "plus", words: "A new sound wall module" },
   { key: "Drop", icon: "board", words: "Drop a tscircuit board's JSON: it stands as a pedal" },
   { key: "M", icon: "speakers", words: "Speakers up or down" },
-  { key: "Tab", icon: "desk", words: "The desk: your strip, sends to its returns" },
-  { key: "Esc", icon: "out", words: "Let go of the mouse" },
+  { key: "Tab", icon: "desk", words: "The desk: your strip and its sends" },
+  { key: "Esc", icon: "out", words: "Let go of the mouse: back to this card" },
 ];
 
-/** The card's markup. */
+/** A step's job as what to do and how: "Cable X into Y: F on ..." and "Cable X (an amp ...)" each split in two. */
+export function stepWords(job: string): { what: string; how: string } {
+  const m = /^([^(:]+?)(: | \()(.*)$/.exec(job);
+  if (!m) return { what: job, how: "" };
+  return { what: m[1]!, how: m[2] === ": " ? m[3]! : m[3]!.replace(/\)$/, "") };
+}
+
+/** A titled section whose content drops open under its title. */
+const section = (id: string, title: string, body: string, open = false) =>
+  `<section id="menu-${id}"><details${open ? " open" : ""}><summary><h2>${title}</h2>${svg("down")}</summary><div class="sec-body">${body}</div></details></section>`;
+
+/** The card's markup. The line under the name and the lesson's section are filled by menuLesson. */
 export function menuCard(): string {
-  const goals = GOALS.map((g, n) => `<li>${tip(String(n + 1), g.words, "num")}<span class="chain">${g.chain}</span></li>`).join("");
-  const keys = KEYS.map((k) => tip(`${k.icon ? svg(k.icon) : ""}${k.key ? `<kbd>${k.key}</kbd>` : ""}`, k.words, "key")).join("");
+  const builds = BUILDS.map((b) => `<li><span>${esc(b.words)}</span><span class="chain">${b.chain}</span></li>`).join("");
+  const keys = KEYS.map((k) => `<li><span class="key">${svg(k.icon)}<kbd>${k.key}</kbd></span><span>${esc(k.words)}</span></li>`).join("");
   return `<div class="lvl"><span class="lvl-no">01</span><h1>Gear room</h1><span class="lvl-at">Warehouse bay</span></div>
-<ol class="goals" aria-label="Goals">${goals}</ol>
-<div class="keys-grid" aria-label="Keys">${keys}</div>
-<button id="play" type="button" aria-label="Walk in">${svg("play")}<span>Walk in</span></button>`;
+<p id="menu-now" aria-live="polite"></p>
+${section("lesson", "Lesson", "", true)}
+${section("builds", "What you can build here", `<ol class="builds">${builds}</ol>`)}
+${section("keys", "Keys", `<ul class="keys-list">${keys}</ul>`)}
+<button id="play" type="button">${svg("play")}<span>Walk in</span></button>`;
+}
+
+/** The lesson on the card as it stands: what is going on now in one line, the steps in its section (the next one with
+ *  how to do it), and the button's words. Redrawn only when what it says changes. */
+export function menuLesson(card: HTMLElement, s: LessonView | null): void {
+  const key = JSON.stringify(s);
+  if (card.dataset.lesson === key) return;
+  card.dataset.lesson = key;
+  const now = card.querySelector("#menu-now"), body = card.querySelector("#menu-lesson .sec-body"), go = card.querySelector("#play span");
+  if (!now || !body || !go) return;
+  const first = LESSONS[0];
+  if (!s) {
+    now.textContent = "No lesson is on. Walk in and build what you like, or start the lesson below.";
+    body.innerHTML = `<p><b>${esc(first.title)}.</b> ${esc(first.blurb)}.</p><button type="button" data-lesson="start">Start this lesson</button>`;
+    go.textContent = "Walk in";
+    return;
+  }
+  now.textContent = s.done
+    ? `You finished the lesson: ${s.title}. The rig is yours. Walk in and keep playing.`
+    : `You are in a lesson: ${s.title}. Step ${s.next + 1} of ${s.steps.length} is next. The steps are here and on the chalkboard over the rack.`;
+  const steps = s.steps.map((st, i) => {
+    const w = stepWords(st.job), next = i === s.next;
+    return `<li class="${st.done ? "done" : next ? "next" : ""}"><b>${esc(w.what)}</b>${next && w.how ? `<span>${esc(w.how)}</span>` : ""}${next && st.why ? `<span class="why">${esc(st.why)}</span>` : ""}</li>`;
+  }).join("");
+  body.innerHTML = `<h3>${esc(s.title)}</h3><ol class="steps">${steps}</ol><button type="button" data-lesson="leave">Leave the lesson</button>`;
+  go.textContent = s.done ? "Walk in" : s.next ? "Back to the lesson" : "Start the lesson";
 }
 
 /** The speakers button: an icon and its key, the words in its tip. */
