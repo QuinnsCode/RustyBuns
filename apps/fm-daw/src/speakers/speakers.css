@@ -11,7 +11,10 @@ button, select, input { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--warn); outline-offset: 2px; }
 
 .sp { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(320px, 1fr); grid-template-rows: auto 1fr; align-items: start; gap: 14px; padding: 60px 16px 24px; max-width: 1400px; margin: 0 auto; }
-.sp-tabs { grid-column: 1 / -1; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.sp-tabs { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.sp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sp-row-label { flex: none; width: 3.6em; font: 600 12px/1 var(--silk); letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+[hidden] { display: none !important; }
 .sp-tab { flex: none; border: 1px solid var(--edge); background: var(--glass); border-radius: 999px; padding: 7px 14px; cursor: pointer; white-space: nowrap; font: 600 15px/1 var(--silk); letter-spacing: 0.04em; }
 .sp-tab.on { border-color: var(--hot); background: rgba(255, 107, 74, 0.14); color: #fff; }
 
@@ -56,6 +59,7 @@ button, select, input { font: inherit; color: inherit; }
 @media (max-width: 860px) {
   .sp { grid-template-columns: 1fr; }
   .sp-view { position: relative; top: 0; height: 56vh; min-height: 300px; }
+  .sp-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 }
 
 /* the light look (the pick in the room pill, theme.ts): the page and its tables go light; the 3D view stays a dark stage */
