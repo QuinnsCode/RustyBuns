@@ -32,6 +32,7 @@
 //   PUT  /api/repos/:o/:r/deploy   {stage, dir, on_commit, production}
 //   POST /api/repos/:o/:r/deploy   ship it now; {approve: sha}: approve main up to sha (its tip) first;
 //                                  by cookie only; a diff cut short needs {approve_unseen: true} too;
+//                                  {approve, approve_only: true}: only approve, no deploy (a preview may then run);
 //                                  {allow_delete: true} / {force: true}: the CLI's --allow-delete / --force, for this deploy only
 //                                  {plan: id}: deploy only the commit that stage plan ran on (409 once main moved past it)
 //                                  {commit: sha}: Redeploy or Roll back, a commit an earlier deploy here shipped
@@ -278,9 +279,15 @@ export async function deployRoutes(req: Request, env: Env, p: string[], user: st
     return json(await settings(env, owner, repo));
   }
   if (req.method === "POST") {
-    const { approve: sha, approve_unseen, allow_delete, force, plan, commit } = await readBody<"approve" | "approve_unseen" | "allow_delete" | "force" | "plan" | "commit">(req);
+    const { approve: sha, approve_only, approve_unseen, allow_delete, force, plan, commit } = await readBody<"approve" | "approve_only" | "approve_unseen" | "allow_delete" | "force" | "plan" | "commit">(req);
     // An approval is a person reading the diff: a token (a prompt-injected agent may hold one) can't give it.
     if (sha !== undefined && byToken(req)) return fail("PersonOnly", "API tokens can't approve a deploy: approve it in the Deploy panel, signed in on the site");
+    // Approve alone: the review cleared so a preview can run, and nothing deploys.
+    if (approve_only === true) {
+      if (typeof sha !== "string") return fail("BadInput", "approve_only: name the commit to approve");
+      const held = await gate(env, owner, repo, sha, approve_unseen === true);
+      return "error" in held ? refusal({ ...held, error: held.error }) : json({ approved: held.tip });
+    }
     // Redeploy and Roll back name a commit: only one an earlier deploy here shipped.
     if (commit !== undefined && !(typeof commit === "string" && /^[0-9a-f]{40}$/.test(commit) && await shippedHere(env, owner, repo, commit)))
       return fail("BadInput", "commit: one an earlier deploy of this repo shipped");
