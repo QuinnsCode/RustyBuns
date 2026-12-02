@@ -152,7 +152,7 @@ interdictor fighting in the gun line.
 1. **Drop in.** The fleet comes out of hyperspace over a world. The Liberation has a bastion in orbit, a cruiser, a carrier
    and corvettes, and a lane off to the south that will bring more in 80 s.
 2. **Read.** The comms crackle; the Liberation launches. Spend focus on Foresight early to see what its admiral will do.
-3. **Call plays.** Each order spends 2 s on the radio, so call it early. Mark the carrier, press W: two arms swing round its flanks, wait for each other, then run in
+3. **Call plays.** Each order spends 1 s on the radio, drawn on the table at once. Press W and drag onto the carrier: two arms swing round its flanks, wait for each other, then run in
    together and split its shields (or draw the two arms yourself with right-drags). Meanwhile send the interdictor to the lane (Shift+G), broadside the cruiser (B).
 4. **Juggle.** Bombers run dry and come home to rearm. A Lumidian bomber wing goes for your flagship: grab your escorts
    and screen (R). The reinforcements arrive: on top of your interdictor, shields down, if you got it there in time.

@@ -95,10 +95,11 @@ so a carrier boarded while her last launch is up is a trap. Left adrift with no 
 scuttles herself after a while. In the chase a captured carrier or cruiser sails with you from the next system, at
 30% hull with an empty hangar, and the debrief counts it under *Boarded*. A ship you break is just gone.
 
-**How to play a quick battle:** press *Quick battle*. Your six wings start selected and the Liberation carrier is marked: press **W** for a
+**How to play a quick battle:** press *Quick battle*. Your six wings start selected and the Liberation carrier is marked. **Drag a wing onto a ship** to attack it, to open
+space to move it; press **W** and drag onto the carrier for a
 pincer on it, **Shift+G** to send your Anchor interdictor to the lane, **B** to broadside the marked ship. When the orbital
 bastion falls, **V** rakes the base. Or draw a play: right-drag a route from your wings round to a ship, and Shift+right-drag a
-second arm; the arms wait for each other and strike together. Orders to wings take 2 s on the radio (Command Voice, **N**,
+second arm; the arms wait for each other and strike together. Orders to wings take 1 s on the radio, drawn at once as a dim line and a ring where they go (Command Voice, **N**,
 makes them instant), and there is no pause. *Campaign* is **Chase to the Core** (below); *Armada* puts you on a
 dreadnought whose three destroyers run their own wings. New to it? *Levels* is sixteen short battles, each
 teaching one idea; hover a level in the list to read what it teaches. The first six start with three craft a side
@@ -110,16 +111,26 @@ you, so zone the Darts when Tactical warns (Cornered Cat). Then the shape: catch
 
 **The battle screen:** the top bar says the time left; under it one plain line says the goal ("Strip the Hearthfire's shields before they jump", then the drive, then the engines, then the kill; `src/view/goal.ts`) and the jump bar says "They jump in 4:21". Ours are listed on the left in white-blue, theirs on the right in orange, with the marked ship ringed in red and their base last. Every control has a short word under its symbol. Test: `test/goal.test.ts`.
 
+**Drag orders (mouse and finger alike, #6822):** press one of your wings (or ships) and drag. Onto a Lumidian ship
+is an attack, onto one of yours a guard, onto open space a move; hold it still a moment first (its ring turns gold)
+and the drag is its route. Drag across your wings' paths from open space and they form a battle line there; from open
+space anywhere else it's a box that picks. While you drag, a line, a ring and words by the pointer say what letting
+go will order; drag back to where you began and it orders nothing. A play or card that needs a target (Q, E, a hand
+card) waits after you press it: drag onto a ship, or tap one (press it again to use the marked ship; Esc drops it).
+**A S D** are stances (eager, steady, wary: how hard the wings press), not orders. Two fingers or the middle button
+move the view, a pinch or the wheel zooms. The code is the pointer handlers in `src/main.ts` and `src/view/drag.ts`;
+test: `test/drag.test.ts`.
+
 **Controls:** Theater, desktop: drag a box to pick, right-click to move or attack, right-drag a route, **K** ping,
 the minimap (click to look, right-click to order) and the screen edges or arrows move the view, the middle button
 drags it, wheel to zoom. Every battle, desktop: **1-6** pick a wing (Shift adds), **F** the flagship, **G** the Anchor interdictor; click a Lumidian ship to
 mark it, right-click to order the selection there, right-drag to draw it a route (Shift adds an arm; **P** is the pen
 for a plain drag). **Q W E R T Y** call plays (torpedo run, pincer, hammer and anvil,
 screen, hunt, feint), **U** zone defense (each fighter wing covers a field of space, the faint glow on the table, and picks up what flies into it: fast where the field is thick, slow or never at its edges and seams), **I** man
-defense (each shadows one enemy wing, and holds where it is if it loses sight of it), **-** and **=** drop or push up the line your zones hold, **H** recalls. **A S D** stance (attack, steady, defend), **Z X C** formation (tight, screen,
-loose). **Space** Foresight, **M** Fleet Trance, **N** Command Voice. The camera rides your flagship: drag or arrows to
-look further out, **F** back on it, wheel to zoom, **L** holo table or cinema, **.** speed, **Tab** next target. · Phone: tap a card to pick it, tap a Lumidian ship to mark it, tap a play; with a
-wing picked, tap open space to send it there; the pen button, then a drag, draws a route (a second route onto the same ship within 10 s is another arm). Drag to pan, pinch to zoom.
+defense (each shadows one enemy wing, and holds where it is if it loses sight of it), **-** and **=** drop or push up the line your zones hold, **H** recalls. **A S D** stance (eager, steady, wary), **Z X C** formation (tight, screen,
+loose). **Space** Foresight, **M** Fleet Trance, **N** Command Voice. The camera rides your flagship: the middle button or arrows to
+look further out, **F** back on it, wheel to zoom, **L** holo table or cinema, **.** speed, **Tab** next target. · Phone: drag a wing onto a ship or open space (hold first for a route); tap a card to pick it, tap a play and drag onto its target; with a
+wing picked, tap open space to send it there; the pen button, then a drag, draws a route (a second route onto the same ship within 10 s is another arm). Two fingers pan and pinch to zoom.
 
 **The Table:** from the menu, and after every battle. Right-drag a line round the dummy target (pick Maul, Warden or
 Dart first, or tap the line's badge to change it; Shift adds an arm), name it and keep it. Four cards ride in your hand
