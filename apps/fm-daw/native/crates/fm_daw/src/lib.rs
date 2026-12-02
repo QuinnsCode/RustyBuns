@@ -31,6 +31,8 @@ pub mod clap;
 pub mod hosted;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod vst3;
+#[cfg(target_os = "macos")]
+mod objc;
 
 use std::f64::consts::PI;
 
