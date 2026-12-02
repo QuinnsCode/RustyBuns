@@ -25,14 +25,15 @@ test("Q turns the view, W pans it, Z picks the torpedo run, and the last lesson 
     tab.call("Input.dispatchKeyEvent", { type, key: k.toLowerCase(), code: `Key${k}`, text: type === "keyDown" ? k.toLowerCase() : undefined });
   const hold = async (k: string, ms = 400) => { await key("keyDown", k); await new Promise((r) => setTimeout(r, ms)); await key("keyUp", k); };
 
+  // Held until the view moves: a slow runner draws few frames, and the view only moves on a frame.
   const a = await view();
-  await hold("Q");
+  await key("keyDown", "Q");
+  await waitFor(tab, "Q to turn the view", `Math.abs(fleetCommander.state().view.yaw - ${a.yaw}) > 0.1`, 10_000, "fleetCommander.state().view");
+  await key("keyUp", "Q");
   const b = await view();
-  expect(Math.abs(b.yaw - a.yaw)).toBeGreaterThan(0.1);
-
-  await hold("W");
-  const c = await view();
-  expect(Math.hypot(c.x - b.x, c.z - b.z)).toBeGreaterThan(20);
+  await key("keyDown", "W");
+  await waitFor(tab, "W to pan the view", `(({ x, z }) => Math.hypot(x - ${b.x}, z - ${b.z}) > 20)(fleetCommander.state().view)`, 10_000, "fleetCommander.state().view");
+  await key("keyUp", "W");
 
   await hold("Z", 50);
   expect(await tab.eval<string | null>("fleetCommander.state().battle.aim")).toBe("Torpedo run");
