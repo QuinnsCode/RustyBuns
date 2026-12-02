@@ -60,7 +60,11 @@ test("pick two wings, all in, a pincer, their carrier: both wings run the pincer
     if (now.x === at.x && now.y === at.y && i > 0) break;
     at = now;
   }
+  const dbg = `(() => { const e = document.elementFromPoint(${at.x}, ${at.y}); const s = fleetCommander.state(); return { el: [e?.tagName, e?.id, String(e?.className)], screen: s.screen, paused: s.paused, carrier: s.battle.ships.find((x) => x.id === ${carrier.id}), navy: s.battle.wings.filter((g) => g.side === "navy").map((g) => [g.id, g.state, Math.round(g.x), Math.round(g.z)]), aim: s.battle.aim, sel: s.battle.selected }; })()`;
+  console.log("DBG before", JSON.stringify(at), JSON.stringify(carrier), JSON.stringify(await tab.eval(dbg)));
+  await tab.eval(`(window.__dbg = [], ["pointerdown","pointerup","click"].forEach((t) => document.addEventListener(t, (e) => __dbg.push([t, e.target?.tagName, e.target?.id, e.clientX, e.clientY, e.button, e.pointerId]), true)), 0)`);
   await click(at);
+  console.log("DBG after", JSON.stringify(await tab.eval(dbg)), JSON.stringify(await tab.eval("__dbg")), JSON.stringify(tab.noise));
   expect((await battle()).aim).toBe(null);
 
   // Over the radio, then both picked wings are on the carrier, one arm each side, all in; the rest are as they were.
