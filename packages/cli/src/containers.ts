@@ -13,6 +13,7 @@ import type { RustyBunsConfig } from "./config.ts";
 import { refusedSummary, sessionCerts } from "./egress-gate.ts";
 import { ENV_SCHEMA } from "./wheel.ts";
 import { step } from "./lifecycle.ts";
+import { ContainerNoAnswer } from "./errors.ts";
 
 export interface ContainerBinding {
   name: string;
@@ -291,7 +292,7 @@ const kill = (name: string) => Bun.spawnSync(["docker", "rm", "-f", name], { std
  * Run it under runScoped: a Ctrl-C, a SIGTERM (an agent harness timing out) or a closed terminal removes the
  * container (and with --prod-like the gate, the network and the CA) instead of leaving them running.
  */
-export const runOne = (app: string, b: ContainerBinding, flags: { env: Record<string, string>; file?: string; shell?: boolean; verbose?: boolean; dir?: string; prodLike?: boolean }): Effect.Effect<void, unknown, Scope.Scope> => Effect.gen(function* () {
+export const runOne = Effect.fn("containers.runOne")(function* (app: string, b: ContainerBinding, flags: { env: Record<string, string>; file?: string; shell?: boolean; verbose?: boolean; dir?: string; prodLike?: boolean }): Effect.fn.Return<void, unknown, Scope.Scope> {
   const led = readLedger(flags.dir);
   if (freshness(b, led, contextHash(b.context)) !== "built") { console.log(`${b.name}: ${led[b.name] ? "stale" : "not built"}, building`); yield* step(() => buildOne(app, b, flags)); }
   const tag = imageTag(app, b), name = `rb-${app}-${b.name}-${process.pid}`.toLowerCase();
@@ -308,17 +309,17 @@ export const runOne = (app: string, b: ContainerBinding, flags: { env: Record<st
   const pre = `${b.name} | `;
   void Promise.all([lines(p.stdout, (l) => console.log(pre + l)), lines(p.stderr, (l) => console.error(pre + l))]);
   const ms = yield* step(() => waitReady(port, () => !done));
-  if (ms === null) return yield* Effect.fail(new Error(`${b.name} did not answer on :${PORT} (${done ? "the container exited" : "timed out after 60s"}). Its logs are above.`));
+  if (ms === null) return yield* Effect.fail(new ContainerNoAnswer({ binding: b.name, port: PORT, reason: `(${done ? "the container exited" : "timed out after 60s"}). Its logs are above.` }));
   console.log(`\n${b.name} ready in ${(ms / 1000).toFixed(1)}s: http://127.0.0.1:${port}  (Ctrl-C stops and removes it)`);
   if (empty.length) console.log(`not set (pass --env NAME=VALUE or --env-file): ${empty.join(", ")}`);
   yield* step(() => p.exited);
 });
 
 /** `run --prod-like`: the gate and the container, the gate's log lines as they come, its refused-host summary at the end. */
-const runProdLike = (app: string, b: ContainerBinding, tag: string, empty: string[], flags: { env: Record<string, string>; file?: string; dir?: string }) => Effect.gen(function* () {
+const runProdLike = Effect.fn("containers.runProdLike")(function* (app: string, b: ContainerBinding, tag: string, empty: string[], flags: { env: Record<string, string>; file?: string; dir?: string }) {
   const g = yield* prodLikeScoped(app, b, tag, flags, (sum) => console.log(sum));
   const ms = yield* step(() => waitReady(g.port, g.alive));
-  if (ms === null) return yield* Effect.fail(new Error(`${b.name} did not answer on :${PORT} under the gate.\n${g.logs().join("\n")}`));
+  if (ms === null) return yield* Effect.fail(new ContainerNoAnswer({ binding: b.name, port: PORT, reason: `under the gate.\n${g.logs().join("\n")}` }));
   console.log(`\n${b.name} ready in ${(ms / 1000).toFixed(1)}s, prod-like (no route out but the gate): http://127.0.0.1:${g.port}  (Ctrl-C stops and removes it)`);
   if (empty.length) console.log(`not set (pass --env NAME=VALUE or --env-file): ${empty.join(", ")}`);
   let seen = 0;
@@ -329,7 +330,8 @@ const runProdLike = (app: string, b: ContainerBinding, tag: string, empty: strin
 });
 
 /** `containers smoke` for one binding: did the image answer on its port? Its containers go when it ends; under runScoped, a signal ends it too. */
-export const smokeOne = (app: string, b: ContainerBinding, flags: { env: Record<string, string>; file?: string; verbose?: boolean; dir?: string; prodLike?: boolean }): Effect.Effect<{ ok: boolean; note: string }, unknown> => Effect.scoped(Effect.gen(function* () {
+export const smokeOne = Effect.fn("containers.smokeOne")(function* (app: string, b: ContainerBinding, flags: { env: Record<string, string>; file?: string; verbose?: boolean; dir?: string; prodLike?: boolean }): Effect.fn.Return<{ ok: boolean; note: string }, unknown> {
+  return yield* Effect.scoped(Effect.gen(function* () {
   const led = readLedger(flags.dir);
   if (freshness(b, led, contextHash(b.context)) !== "built") {
     const built = yield* Effect.result(step(() => buildOne(app, b, flags)));
@@ -350,6 +352,7 @@ export const smokeOne = (app: string, b: ContainerBinding, flags: { env: Record<
   if (ms !== null) return { ok: true, note: `answered on :${PORT} in ${(ms / 1000).toFixed(1)}s` };
   const logs = Bun.spawnSync(["docker", "logs", "--tail", "10", name]);
   return { ok: false, note: `${running() ? "never answered" : "exited"}\n${(logs.stdout.toString() + logs.stderr.toString()).trim()}` };
-}));
+  }));
+});
 
 export const CONTAINERS_USAGE = `usage: rustybuns containers [list] | build [BINDING…] [--verbose] | run BINDING [--shell] [--prod-like] [--env NAME=VALUE]… [--env-file path] | smoke [BINDING…] [--prod-like]`;
