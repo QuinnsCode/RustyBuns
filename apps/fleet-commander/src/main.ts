@@ -611,7 +611,7 @@ canvas.addEventListener("pointerdown", (e) => {
   try { canvas.setPointerCapture(e.pointerId); } catch { /* a synthetic pointer (the harness) has none */ }
   touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
   const p = pickAt(e) ?? { x: 0, z: 0 };
-  const at = (k: Gesture["k"], ids: number[] = []): Gesture => ({ k, ids, from: p, sx: e.clientX, sy: e.clientY, at: performance.now(), moved: false, route: null, to: p, ex: e.clientX, ey: e.clientY });
+  const at = (k: Gesture["k"], ids: number[] = []): Gesture => ({ k, ids, from: p, sx: e.clientX, sy: e.clientY, at: e.timeStamp, moved: false, route: null, to: p, ex: e.clientX, ey: e.clientY });
   // A second finger: whatever the first was doing stops, and the two move the view.
   if (touches.size === 2) {
     const [a, b] = [...touches.values()];
@@ -639,8 +639,8 @@ canvas.addEventListener("pointermove", (e) => {
   }
   if (!g.moved && Math.hypot(e.clientX - g.sx, e.clientY - g.sy) > (e.pointerType === "touch" ? 10 : 6)) {
     g.moved = true;
-    // Held still on a wing before moving: this drag is its route.
-    if (g.k === "grab" && performance.now() - g.at >= HOLD_MS) g.route = [g.from];
+    // Held still on a wing before moving: this drag is its route. Event times, not handler times: a slow frame mustn't count as holding.
+    if (g.k === "grab" && e.timeStamp - g.at >= HOLD_MS) g.route = [g.from];
   }
   if (g.k === "pan") {
     if (g.moved) pan(-(e.clientX - g.ex) * u, -(e.clientY - g.ey) * u / lean);

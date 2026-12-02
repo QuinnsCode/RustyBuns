@@ -27,8 +27,9 @@ test("drag a wing onto their ship to attack it, to open space to move, back to t
     tab.call("Input.dispatchMouseEvent", { type, x: p.x, y: p.y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
   /** Press at `a`, move to `b` in steps, and say what the screen shows the drag will order before letting go. */
   const drag = async (a: { x: number; y: number }, b: { x: number; y: number }) => {
-    // Press and first move go out together: a gap over HOLD_MS (a slow runner) would make this a route drag.
-    await Promise.all([mouse("mousePressed", a), mouse("mouseMoved", { x: a.x + (b.x - a.x) / 10, y: a.y + (b.y - a.y) / 10 })]);
+    // A slow frame lands between the press and the first move (as on a busy CI runner): still a plain drag, not a held one.
+    await mouse("mousePressed", a);
+    await Promise.all([tab.eval("(() => { const t = performance.now() + 500; while (performance.now() < t); return 0; })()"), mouse("mouseMoved", { x: a.x + (b.x - a.x) / 10, y: a.y + (b.y - a.y) / 10 })]);
     for (let i = 2; i <= 10; i++) await mouse("mouseMoved", { x: a.x + ((b.x - a.x) * i) / 10, y: a.y + ((b.y - a.y) * i) / 10 });
     const shown = (await battle()).drag;
     await mouse("mouseReleased", b);
