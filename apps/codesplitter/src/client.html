@@ -4901,11 +4901,15 @@ const views = {
         ${n > 12 ? `<span class="muted">and ${n - 12} more</span>` : ""}
         ${shownDiff ? shownDiff.files.map((f) => `<div class="buildiff"><div class="h">${esc(f.path)}${f.note ? ` <span class="muted">(${esc(f.note)})</span>` : ""}</div>${f.lines.map((l) => `<div class="${kind(l)}">${esc(l)}</div>`).join("")}</div>`).join("")
           + (shownDiff.more ? '<span class="muted">More files changed than this shows: clone the repo to read the rest.</span>' : "") : ""}
-        <div>${shownDiff ? "" : `<button class="btn" type="button" id="dp-diff">${icon("file-diff")}Show the diff</button> `}<button class="btn primary" type="button" id="dp-approve"${shownDiff ? "" : ' disabled title="Read the diff first"'}>${icon("check")}Approve <code>${esc(r.tip.slice(0, 7))}</code> and deploy</button></div>
+        <div>${shownDiff ? "" : `<button class="btn" type="button" id="dp-diff">${icon("file-diff")}Show the diff</button> `}<button class="btn" type="button" id="dp-ok"${shownDiff ? "" : ' disabled title="Read the diff first"'} title="Approve only: previews can run, nothing deploys">${icon("check")}Approve</button> <button class="btn primary" type="button" id="dp-approve"${shownDiff ? "" : ' disabled title="Read the diff first"'}>${icon("check")}Approve <code>${esc(r.tip.slice(0, 7))}</code> and deploy</button></div>
       </div>`;
       $("#dp-diff")?.addEventListener("click", async () => {
         try { const v = await api(`${base}/review`); shownDiff = { tip: v.tip, ...v.diff }; drawReview({ ...d, review: v }); }
         catch (err) { toast(err.message); }
+      });
+      $("#dp-ok").addEventListener("click", async () => {
+        try { await api(base, { approve: shownDiff.tip, approve_only: true }); shownDiff = null; toast("Approved: previews can run"); } catch (err) { toast(err.message); }
+        poll(true);
       });
       $("#dp-approve").addEventListener("click", async () => {
         sel = null; picked = false;

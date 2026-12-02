@@ -44,6 +44,8 @@ import { rackHost } from "../rack/host.ts";
 import { mountRack } from "../rack/view.ts";
 import { rackCommands } from "../rack/commands.ts";
 import { RackClose } from "../rack/open.ts";
+import { myPedals } from "../kept-page.ts";
+import { idOf } from "../kept.ts";
 
 const KEY = "q-amp";
 const KNOB_NAMES: { key: keyof Knobs; label: string }[] = [
@@ -750,6 +752,7 @@ function redraw() {
   send();
 }
 const peak = (wave: Float32Array) => wave.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+const mine = myPedals();
 const host = rackHost({
   state: S,
   footswitch,
@@ -767,6 +770,10 @@ const host = rackHost({
     inMeter?.getFloatTimeDomainData(inWave);
     return { in: peak(inWave), out: ctx ? meter.out : 0 };
   },
+}, {
+  // signed in, a board you save is on your Profile too, and ?board=<id> (the front door's Pedals step) opens one (#6741)
+  saved: (p) => void mine.keep({ id: idOf(p.name), name: p.name, at: Date.now(), body: p }),
+  forgot: (name) => void mine.bin(idOf(name)),
 });
 const rack = mountRack(host, document.body, framed ? () => window.parent.postMessage({ type: "q-rack-close" } satisfies ReturnType<typeof RackClose>, location.origin) : null);
 addCommands(rackCommands(host, rack));
@@ -779,6 +786,8 @@ window.addEventListener("storage", (e) => {
   following = true;
   try { ui.syncKnobs(); setAmp(S.amp); setCables(S.cables); showPedals(); } finally { following = false; }
 });
+const askedBoard = new URLSearchParams(location.search).get("board");
+if (askedBoard) void mine.list().then((list) => { const kept = list?.find((k) => k.id === askedBoard); if (kept) host.apply(kept.body); });
 if (asked !== null) {
   if (asked === "guitar") S.source = "guitar";
   rack.open();

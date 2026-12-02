@@ -190,37 +190,15 @@ impl Plugin {
 /// runtime (the engine keeps no dependencies), and AppKit is loaded only when the first window is made.
 #[cfg(all(target_os = "macos", not(test)))]
 pub(crate) mod window {
+    use crate::objc::{cls, send, Id, Rect, Size};
     use std::ffi::{c_char, c_int, c_void, CStr};
     use std::sync::OnceLock;
 
     pub const CAN: bool = true;
-    type Id = *mut c_void;
 
-    #[repr(C)]
-    #[derive(Clone, Copy)]
-    struct Size { w: f64, h: f64 }
-    #[repr(C)]
-    #[derive(Clone, Copy)]
-    struct Rect { x: f64, y: f64, size: Size }
-
-    #[link(name = "objc")]
-    extern "C" {
-        fn objc_getClass(name: *const c_char) -> Id;
-        fn sel_registerName(name: *const c_char) -> Id;
-        fn objc_msgSend();
-    }
     extern "C" { fn pthread_main_np() -> c_int; }
 
     pub fn on_main_thread() -> bool { unsafe { pthread_main_np() == 1 } }
-
-    unsafe fn sel(n: &CStr) -> Id { sel_registerName(n.as_ptr()) }
-    unsafe fn cls(n: &CStr) -> Id { objc_getClass(n.as_ptr()) }
-    macro_rules! send {
-        ($obj:expr, $sel:literal $(, $arg:expr => $ty:ty)* ; $ret:ty) => {{
-            let f: unsafe extern "C" fn(Id, Id $(, $ty)*) -> $ret = std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
-            f($obj, sel($sel) $(, $arg)*)
-        }};
-    }
 
     /// NSApplication, started once: AppKit loaded, an accessory app (no Dock icon) unless it's already a real one.
     fn app() -> Option<Id> {
@@ -268,6 +246,13 @@ pub(crate) mod window {
         pub fn visible(&self) -> bool { unsafe { send!(self.win, c"isVisible"; bool) } }
         pub fn set_size(&self, w: u32, h: u32) {
             unsafe { let _: () = send!(self.win, c"setContentSize:", Size { w: w as f64, h: h as f64 } => Size; ()); }
+        }
+        /// Puts `view` (an NSView someone else made, such as an Audio Unit's) in the window, at its corner.
+        pub fn hold(&self, view: *mut c_void) {
+            unsafe {
+                let _: () = send!(view, c"setFrameOrigin:", Size { w: 0.0, h: 0.0 } => Size; ());
+                let _: () = send!(self.view(), c"addSubview:", view => Id; ());
+            }
         }
     }
 
@@ -321,6 +306,7 @@ pub(crate) mod window {
         pub fn show(&self) {}
         pub fn visible(&self) -> bool { false }
         pub fn set_size(&self, _: u32, _: u32) {}
+        pub fn hold(&self, _: *mut c_void) {}
     }
 }
 
@@ -333,15 +319,16 @@ pub(crate) mod window {
     pub const CAN: bool = true;
     pub fn on_main_thread() -> bool { true }
     pub fn pump_events() {}
-    pub struct Window { pub size: Cell<(u32, u32)>, pub shown: Cell<bool>, pub resizable: bool, view: Box<u8> }
+    pub struct Window { pub size: Cell<(u32, u32)>, pub shown: Cell<bool>, pub resizable: bool, pub held: Cell<*mut c_void>, view: Box<u8> }
     impl Window {
         pub fn new(_: &CStr, w: u32, h: u32, resizable: bool) -> Option<Window> {
-            Some(Window { size: Cell::new((w, h)), shown: Cell::new(false), resizable, view: Box::new(0) })
+            Some(Window { size: Cell::new((w, h)), shown: Cell::new(false), resizable, held: Cell::new(std::ptr::null_mut()), view: Box::new(0) })
         }
         pub fn view(&self) -> *mut c_void { &*self.view as *const u8 as *mut c_void }
         pub fn show(&self) { self.shown.set(true) }
         pub fn visible(&self) -> bool { self.shown.get() }
         pub fn set_size(&self, w: u32, h: u32) { self.size.set((w, h)) }
+        pub fn hold(&self, view: *mut c_void) { self.held.set(view) }
     }
 }
 

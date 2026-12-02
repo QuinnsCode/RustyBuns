@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { deploySteps, landCells, layout, locate, project, readGraphs, wrapX, type MapGraph } from "../src/deploy-map.ts";
+import { appCards, cardGraphs, deploySteps, landCells, layout, locate, project, readGraphs, wrapX, type MapGraph } from "../src/deploy-map.ts";
 
 const g: MapGraph[] = [
   { app: "a", nodes: [{ id: "w", kind: "worker", label: "w", location: "sjc" }, { id: "x", kind: "d1", label: "x" }] },
@@ -43,4 +43,17 @@ test("the deploy lane gets one step per node with health, failing when it isn't 
     { lane: "deploy", name: "a/db degraded", state: "fail" },
     { lane: "deploy", name: "a/box down", state: "fail" },
   ]);
+});
+
+test("a Workers-only deploy draws its nodes: Workers global, storage by hint or jurisdiction", () => {
+  const infra = JSON.stringify({ app: "lab", stage: "prod", nodes: [
+    { id: "worker", kind: "worker", label: "lab" }, { id: "api", kind: "worker", label: "api", location: "FRA" },
+    { id: "DB", kind: "d1", label: "DB", location: "enam" }, { id: "FILES", kind: "r2", label: "FILES", jurisdiction: "eu" }, { id: "KV", kind: "kv", label: "KV" },
+  ], edges: [] });
+  const cards = appCards([{ id: "1", stage: "prod", by: "ryan", trigger: "button", status: "done", commit_hash: "a".repeat(40), url: null, at: 1, infra }], "prod");
+  const { dots, everywhere, unplaced } = layout(cardGraphs(cards), "locale");
+  expect(everywhere.map((e) => e.node.id)).toEqual(["worker"]);
+  expect(dots.map((d) => d.node.id).sort()).toEqual(["DB", "FILES", "api"]);
+  expect(dots.find((d) => d.node.id === "FILES")).toMatchObject({ lat: 50, lon: 8.6 });
+  expect(unplaced.map((u) => u.node.id)).toEqual(["KV"]);
 });

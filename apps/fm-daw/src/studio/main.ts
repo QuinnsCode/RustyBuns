@@ -44,7 +44,7 @@ import { b64url } from "@rustybuns/util/bytes";
 import { OpusOut, webOpus, type MakeEncoder } from "./opus.ts";
 import { FarSound } from "./plugin-line.ts";
 import { brickWall, peerCeilingSetting } from "./limiter.ts";
-import { connect, savedCode, saveCode, type Net, type NetStatus } from "../ui/net.ts";
+import { connect, roomName, savedCode, saveCode, type Net, type NetStatus } from "../ui/net.ts";
 import { localMe, myKey, saveLook, savedLook } from "../ui/me.ts";
 import { type Answer, BODY_HZ, DRUM_KEYS, SIT_REACH, sitter, blendShot, body, cameraPose, orbitPose, gone, hear, hop, keyNote, nearSpot, newJam, sit, snapshot, spotOf, stand, step, toggleCam, trackFor, walkTo } from "./jam.ts";
 import { figure, handsOn, type Figure } from "./figure.ts";
@@ -61,6 +61,7 @@ import { bassReach, bassSynth, keysKind, keysSynth, madeKind, seedOf } from "./g
 import { mountSeatBar, type SeatState } from "./seat-bar.ts";
 import { designDesk } from "./design-desk.ts";
 import { designList } from "./design-list.ts";
+import { changeLayoutHref } from "./design-back.ts";
 import { heardDesigns, type Design } from "./designs.ts";
 import { myDesigns } from "./my-designs.ts";
 import { DESK_REACH, deskPlace } from "./design-place.ts";
@@ -927,6 +928,7 @@ const lessons = new Lessons(atWall, {
 /** Start a setup lesson; the crossover's opens its plot to work at. */
 function learn(id: string) {
   const a = lessons.start(id, jam);
+  if (a.ok) show?.lessonStarted(id);
   if (a.ok && id === "crossover") xoPanel.toggle(true);
   return say(a);
 }
@@ -1284,6 +1286,8 @@ let studioDesigns: Design[] = [];
 const shelves = designList({
   studio: () => (here ? studioDesigns : null),
   send: (m) => net?.design(m),
+  may: () => may(player).play,
+  planner: (id) => { const r = roomName(); return r ? changeLayoutHref(r, id) : null; },
   mine: myDesigns(location.origin, token, localStorage),
 });
 const seatBar = mountSeatBar(document.body, seatState, { keys: switchKeys, plug: (input) => void guitar(input), board: setBoard, rack: pedalRack, designs: shelves });
@@ -2383,6 +2387,8 @@ const harness = {
     } else if (on === false && myPa) await playToRoom(null);
     return { mine: myPa?.name ?? null, on: Object.fromEntries(paOn), ...(pa?.state() ?? { playing: false, live: [], calls: [] }), speakers: paRoom?.state() ?? [] };
   },
+  /** The studio's own designs as this page has them (the Design desk's This studio shelf). */
+  designs: () => studioDesigns,
   /** The symbols' state, and where the Design desk stands. */
   seat: () => ({ ...seatState(), onBoard, desk: deskAt, boards: Object.fromEntries(peerBoards), voice: keysSpot ? voiceKind(project.tracks[trackFor(keysSpot, project)]?.params) : null }),
   guitars: () => ({ mine: myGuitar, input: myGuitar === null ? null : myInput, in: Object.fromEntries(plugged), mics: [...mics], calls: guitars?.state() ?? [], lags: Object.fromEntries(lags) }),

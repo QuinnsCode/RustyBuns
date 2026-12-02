@@ -15,8 +15,9 @@ const world: World = newWorld(Date.now() >>> 0);
 let aim = W / 2;
 const keys = new Set<string>();
 
-/** What the party says: its code, who is in, and the room and seat once the host starts. */
-const crew = { code: "", members: [] as PartyMember[], room: "", seat: -1, note: "" };
+/** What the party says: its code, who is in, and the room and seat once the host starts. `host` is this page having made it;
+ *  `ready` is this player's Ready, which the host's Start waits on (eqosys's party rule: everyone ready). */
+const crew = { code: "", members: [] as PartyMember[], room: "", seat: -1, note: "", host: false, ready: false };
 
 // Input: the pointer steers, and so do the arrow keys.
 canvas.addEventListener("pointermove", (e) => { const r = canvas.getBoundingClientRect(); aim = ((e.clientX - r.left) / r.width) * W; });
@@ -29,11 +30,14 @@ function menu() {
   $("menu").hidden = world.phase === "play";
   $("title").textContent = world.phase === "over" ? copy.score.replace("{score}", String(world.score)) : copy.title;
   $("play").textContent = world.phase === "over" ? copy.again : copy.play;
-  $("crew").textContent = crew.members.map((m) => `${m.name}${m.host ? " (host)" : ""}`).join(", ");
+  $("crew").textContent = crew.members.map((m) => `${m.name}${m.host ? " (host)" : m.ready ? " (ready)" : ""}`).join(", ");
   $("code").textContent = crew.code ? `Party ${crew.code}${crew.room ? `, seat ${crew.seat + 1}` : ""}` : "";
   $("note").textContent = crew.note;
-  // Only the host's Start counts: the party answers anyone else's with a refusal, shown in the note.
-  $("start").hidden = !crew.code || !!crew.room;
+  // The host starts once the others are ready; the others press Ready. A refusal (someone not ready yet) shows in the note.
+  const waiting = !!crew.code && !crew.room;
+  $("start").hidden = !waiting || !crew.host;
+  $("ready").hidden = !waiting || crew.host;
+  $("ready").setAttribute("aria-pressed", String(crew.ready));
 }
 
 function draw() {
@@ -44,7 +48,11 @@ function draw() {
   ctx.fillStyle = "#e6edf3"; ctx.font = "16px system-ui"; ctx.fillText(String(world.score), 12, 24);
   ctx.fillStyle = "#f4a261";
   for (let i = 0; i < world.lives; i++) ctx.fillRect(W - 24 - i * 18, 12, 12, 12);
+  // In a party's room, who is playing along.
+  if (crew.room) { ctx.fillStyle = "#e6edf3"; ctx.textAlign = "center"; ctx.fillText(names().join(" · "), W / 2, 24); ctx.textAlign = "start"; }
 }
+
+const names = () => crew.members.map((m) => m.name);
 
 let last = performance.now();
 function frame(now: number) {
@@ -64,18 +72,19 @@ function wireParty() {
   const p = party();
   p.onMembers((m) => { crew.members = m; menu(); });
   p.onStart((s) => { crew.room = s.room; crew.seat = s.seat; play(); });
-  p.onGone((why) => { crew.note = why; crew.code = ""; crew.members = []; menu(); });
+  p.onGone((why) => { crew.note = why; crew.code = ""; crew.members = []; crew.host = crew.ready = false; menu(); });
   p.onRefused((why) => { crew.note = why; menu(); });
   $("make").addEventListener("click", async () => {
     const code = await p.make();
     if (!code) { crew.note = login() ? "eqosys didn't make a party just now." : "Sign in to make a party."; return menu(); }
-    crew.code = code; p.join(code); menu();
+    crew.code = code; crew.host = true; p.join(code); menu();
   });
   $<HTMLFormElement>("join").addEventListener("submit", (e) => {
     e.preventDefault();
     const code = $<HTMLInputElement>("joincode").value.trim().toUpperCase();
-    if (code) { crew.code = code; p.join(code); menu(); }
+    if (code) { crew.code = code; crew.host = crew.ready = false; p.join(code); menu(); }
   });
+  $("ready").addEventListener("click", () => { crew.ready = !crew.ready; p.ready(crew.ready); menu(); });
   $("start").addEventListener("click", () => p.start());
 }
 
@@ -95,7 +104,7 @@ declare global { interface Window { starterGame: typeof harness } }
 const harness = {
   state: () => ({
     phase: world.phase, score: world.score, lives: world.lives, t: Math.round(world.t * 10) / 10, x: Math.round(world.x), stars: world.stars.length,
-    signedIn: !!login(), party: crew.code ? { code: crew.code, members: crew.members.length, room: crew.room || null, seat: crew.seat >= 0 ? crew.seat : null } : null,
+    signedIn: !!login(), party: crew.code ? { code: crew.code, members: crew.members.length, names: names(), host: crew.host, ready: crew.ready, room: crew.room || null, seat: crew.seat >= 0 ? crew.seat : null } : null,
   }),
   start: () => play(),
   /** Steer the basket to `x` (0..400). */

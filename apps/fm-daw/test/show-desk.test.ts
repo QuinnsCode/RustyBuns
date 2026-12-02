@@ -88,6 +88,23 @@ test.skipIf(!hasChrome)("a MIDI fader and an OSC message move the same room ligh
     await pageUntil(tab, `qjam.show().state().obs?.scenes.length === 2`, "OBS's scenes", 30_000);
     await page(`qjam.show().drive("obs.scene.Room")`);
     await came(() => asked.includes("SetCurrentProgramScene Room"), "the scene switch");
+
+    // a saved cue and a lesson start press OBS controls through the same map; and nothing goes to OBS that isn't there
+    await page(`(() => { const s = qjam.show(); s.saveCue("Go live", ["obs.record.start", "obs.scene.Desk"]); s.setLessonPresses("pa", ["obs.scene.Room"]); })()`);
+    const before = asked.length;
+    await page(`qjam.show().drive("cue.Go live")`);
+    await came(() => asked.includes("StartRecord") && asked.slice(before).includes("SetCurrentProgramScene Desk"), "the cue's presses");
+    const mark = asked.length;
+    await page(`qjam.show().lessonStarted("pa")`);
+    await came(() => asked.slice(mark).includes("SetCurrentProgramScene Room"), "the lesson's press");
+    // OBS gone: the cue answers why not and sends nothing
+    await page(`qjam.show().obsClose()`);
+    await pageUntil(tab, `qjam.show().state().obs === null`, "OBS let go", 30_000);
+    const gone = asked.length;
+    expect(await page<string | null>(`(() => { const r = qjam.show().drive("cue.Go live"); return r.ok ? null : r.why; })()`)).toBe("OBS isn't connected: the show desk connects it");
+    await page(`qjam.show().lessonStarted("pa")`);
+    await Bun.sleep(500);
+    expect(asked.length).toBe(gone);
   } finally {
     await tab.close();
     osc.close();

@@ -13,8 +13,8 @@ const List = arr(Design, MAX_MY_DESIGNS, { drop: true });
 /** A stored or sent list: one that isn't a design is left out; anything that isn't a list is none. */
 export const sanitizeDesigns = (v: unknown): Design[] => check(List, v) ?? [];
 
-/** The list with `d` in it (in its old place, else first), or null: no room left, or too big to keep. */
-export function putDesign(list: Design[], d: Design, max: number): Design[] | null {
+/** The list with `d` in it (in its old place, else first), or null: no room left, or too big to keep. Pedal boards, stacks and sets use it too (src/kept-store.ts). */
+export function putDesign<T extends { id: string }>(list: T[], d: T, max: number): T[] | null {
   if (JSON.stringify(d).length > DESIGN_MAX) return null;
   if (list.some((x) => x.id === d.id)) return list.map((x) => (x.id === d.id ? d : x));
   return list.length < max ? [d, ...list] : null;
