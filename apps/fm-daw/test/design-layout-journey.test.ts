@@ -56,7 +56,7 @@ test.skipIf(!hasChrome)("the leader changes a studio design's layout in the plan
     expect(href).toBe(`/rooms.html?room=layout-change&design=${first.id}`);
     await load(chrome.cdp, leader.tab, `${shell.url}${href}`, 0);
     await leader.until("the planner with the design", `!!window.qrooms && !document.getElementById("put-back").hidden`);
-    expect(await leader.page("qrooms.edit({ t: 'stage', at: [0, -16], yaw: 0, w: 10, d: 7 }).ok")).toBe(true);
+    expect(await leader.page<boolean>("qrooms.edit({ t: 'stage', at: [0, -16], yaw: 0, w: 10, d: 7 }).ok")).toBe(true);
     const changed = await leader.page<unknown>("qrooms.state().def");
     expect(changed).not.toEqual(first.def);
     await leader.page(`document.getElementById("put-back").click()`);
