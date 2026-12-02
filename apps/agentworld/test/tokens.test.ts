@@ -2,7 +2,8 @@
 // what it reads (the tool list, skill or prompt once, and every reply), what it writes (each call's arguments) and how
 // many calls it makes. No network, no key. The default door must be the cheapest or tied with it (within 15%, in no more
 // calls than any other door that close), and stay within tokens.json's budget. The budget only goes down, except for a
-// tool the owner chose to add (2026-12-01: page_read_file, so a new session can read a world it didn't write).
+// tool the owner chose to add (2026-12-01: page_read_file, so a new session can read a world it didn't write; 2026-12-02: the
+// one line that says a change is a world_edit, not a rebuild).
 import { expect, test } from "bun:test";
 import { int, obj, str } from "@rustybuns/util/guard";
 import { measure, table, TALLER } from "./session.ts";

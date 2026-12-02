@@ -73,8 +73,8 @@ drop in closer, or the Core's patch clock lands on whoever broke its line fastes
 The Chase hunts (#6901) with the spool, the bulwark rally and the drops as they were: on 20 seeds the good plan
 catches her 90-100%, the slow start 0-15%, and sharp micro from the slow start 70-100%. Moving the spool moves the
 slow start and sharp micro together, and `BULWARK_RALLY` at 2 sinks the good plan at Hollow, so they stay. In the
-hunt the sharp brain sends its fighters up to meet a wave, as the by-the-book commander does. Cagey captains still
-don't probe (#6892): on a probe their hunters give up on your strikes after 20 s, so a slow start catches her 20-75%
+hunt the sharp brain sends its fighters up to meet a wave, as the by-the-book commander does. Cagey captains in the Chase
+still don't probe (#6892): on a probe their hunters give up on your strikes after 20 s, so a slow start catches her 20-75%
 of the time, as often as sharp micro, and no spool, drop, shield or drive setting parts the two. Heavier open-space
 fire in the Chase alone (5/3) did, on 40 seeds, but not on the test's seeds 1-8 at Corvanth and the Core.
 `--mission` plays the bonus mission instead: skipped, won (the plain commander) and lost (nobody at the helm), then the
@@ -146,8 +146,8 @@ control of three steps, **Shift+A** probe (feel them out, fall back after 20 s i
 **Shift+S** steady (press a minute, break off at half lost) and **Shift+D** all in (never break off); it also sets how far a wing
 reaches for a fight and how hard it hits and is hit. Every order you give carries it, and pressing it re-sets the
 picked wings. It replaced the old stances; plain W A S D move the view (#6890). The Lumidian captains use the same steps by temper (`TEMPER_PUSH` in
-`src/sim/ai.ts`: a zealot all in, a pragmatist steady; a cagey captain keeps each play's own until the chase is
-retuned for it). The steps are `PUSH` in `src/sim/world.ts`; tests: `test/push.test.ts`, `test/group-play.test.ts`.
+`src/sim/ai.ts`: a zealot all in, a pragmatist steady; a cagey captain probes in the quick battle, and keeps each play's own in the Chase until it is
+retuned for it, #6892). The steps are `PUSH` in `src/sim/world.ts`; tests: `test/push.test.ts`, `test/group-play.test.ts`.
 
 **Controls:** Theater, desktop: drag a box to pick, right-click to move or attack, right-drag a route, **K** ping,
 the minimap (click to look, right-click to order) and the screen edges, arrows or W A S D move the view, Q and E turn it, wheel to zoom. Every battle, desktop: **1-6** pick a wing (Shift adds), **F** the flagship, **G** the Anchor interdictor; click a Lumidian ship to
@@ -174,15 +174,15 @@ your guns' reach, and its fighters hold you off. Both decks hold their wings unt
 sent to a wing on deck launches it too. A wave crossing open space is under the other side's long fire all the way
 (`EXPOSE` in `src/sim/world.ts`), so a wave launched from far arrives weaker than the same wave launched near. Close
 in first, then launch. The Lumidian captains time their own launch by temper (`TEMPER_LAUNCH` in `src/sim/ai.ts`):
-a zealot launches far and early, a pragmatist at middle range, a cagey captain when you are close. Any captain
+a zealot launches far and early, a pragmatist at middle range, a cagey captain when you are close (1600 in the quick battle, where it probes and falls back). Any captain
 scrambles once your wings come near. The goal line opens with the beat: *Decks holding*, *Their wave*, *Hold the
 line*, *Our counter*. Hold the deck all battle and the carrier jumps: in the hunt that is a loss. Its jump spools
 280 s (`JUMP` in `src/sim/scenarios.ts`). By the book (`autoCommander`, launch `timed`) the strike goes once the
 flagship is within `STRIKE` (2000) or their wave reaches our line, the counter, when their carrier is bare, and
 from then on whenever the bombers are free. A wave that breaks off pays for it: under fire with its back turned on
 the way home (`EXPOSE.back`), then 45 s on deck (`REGROUP`). `bun apps/fleet-commander/scripts/balance.ts --battles
---seeds 40` counts it: on 80 seeds by the book wins 68 of 80 against a zealot, 71 against a pragmatist and 64
-against a cagey captain; all at once 15, 55 and 17; never 0. In the Armada your captains launch when you do: until the Sovereign's deck goes
+--seeds 40` counts it: on 80 seeds by the book wins 68 of 80 against a zealot, 71 against a pragmatist and 77
+against a cagey captain; all at once 15, 55 and 3; never 0. In the Armada your captains launch when you do: until the Sovereign's deck goes
 up only a scramble sends theirs, and then only their fighters. A captain of yours hunting the spooling carrier stands
 off just outside her guns and sends its wings, because guns don't take a quarry, strikes do. "All at once" launches
 the captains' decks too. On 80 seeds the Armada is won 55 by the book, 39 all at once, 0 never. The Chase hunts
