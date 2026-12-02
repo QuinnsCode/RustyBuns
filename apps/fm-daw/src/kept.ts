@@ -19,7 +19,8 @@ export const SHELF_MAX = 200;
 export const Shelved = obj({ id: str(11), title: str(300) });
 /** A speaker stack: the plan it is, what its walls are made of, and how many braces. */
 export const Stack = obj({ plan: str(40, { min: 1 }), material: str(40, { min: 1 }), braces: int(0, 64, 0) });
-const Links = arr(Shelved, SHELF_MAX, { drop: true });
+/** A set is a list of links: a bare string or any other body is refused, not read as an empty set. */
+const Links = arr(Shelved, SHELF_MAX);
 
 export interface Item<B> { id: string; name: string; at: number; body: B }
 const Head = obj({ id: str(32, { re: /^[a-z0-9-]+$/ }), name: str(60, { min: 1 }), at: num(0, 8.64e15), body: raw });
