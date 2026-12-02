@@ -5,7 +5,7 @@
 import type { Role } from "../names.ts";
 import { flyCard } from "./playbook.ts";
 import { LINE_WORD, dangerMan, defenseOf, nudgeLine, shapeZones } from "./shape.ts";
-import { COMMS_LAG, alive, approachPoint, flagship, nearestShip, say, sees, ship, wing, type Approach, type Formation, type Push, type Ship, type Wing, type World, type WingOrder } from "./world.ts";
+import { COMMS_LAG, alive, approachPoint, flagship, launchWings, nearestShip, say, sees, ship, wing, type Approach, type Formation, type Push, type Ship, type Wing, type World, type WingOrder } from "./world.ts";
 
 export type PlayId = "torpedo-run" | "pincer" | "hammer-anvil" | "screen" | "hunt" | "feint" | "zone" | "man" | "recall";
 
@@ -86,9 +86,13 @@ export function runPlay(w: World, id: PlayId, wings: Wing[], target: PlayTarget 
     const at = typeof target === "object" ? target : tw && tw.state === "out" && alive(tw).length ? tw : undefined;
     if (!at) return `${pl.name} needs a target.`;
     if (!ws.length) return "No wings to fly it.";
+    launchWings(w, ws);
     return playAt(pl, ws, at, p, !!push);
   }
   if (!ws.length) return "No wings to fly it.";
+  // In the hunt a play sent to wings on deck is their launch (a captain decides when by what it sends them); a
+  // recall leaves them where they are.
+  if (id !== "recall") launchWings(w, ws);
   const group = ++w.groupN;
   const bombers = byRole(ws, "bomber"), escorts = byRole(ws, "escort"), inters = byRole(ws, "interceptor");
   const home = ship(w, ws[0].home);
@@ -216,7 +220,9 @@ export type Pending =
   | { at: number; k: "route"; wings: number[]; route: { x: number; z: number }[]; end: WingOrder; group: number; push?: Push }
   | { at: number; k: "card"; card: string; target: number; push?: Push }
   /** The line one step deeper (-1) or higher (+1): every wing holding a zone moves with it. */
-  | { at: number; k: "line"; by: -1 | 1 };
+  | { at: number; k: "line"; by: -1 | 1 }
+  /** The hunt (#6824): these wings off the deck now, with the orders they hold (an escort of their ship: our line). */
+  | { at: number; k: "launch"; wings: number[] };
 
 /** When an order given now lands: `lag` s from now (the radio's `COMMS_LAG`; a saved card's is shorter), or at once
  *  under Command Voice. Rounded as the clock is, so it lands on its tick. */
@@ -242,6 +248,7 @@ function deliver(w: World, p: Pending) {
   if (p.k === "card") return flyCard(w, p.card, p.target, p.push);
   if (p.k === "line") return moveLine(w, p.by);
   const ws = p.wings.map((id) => wing(w, id)).filter((g): g is Wing => !!g);
+  if (p.k === "launch") { if (launchWings(w, ws)) say(w, "navy", "Deck", "Wings launching."); return; }
   if (p.k === "route") { runRoute(w, ws, p.route, p.end, p.group, p.push); }
   else if (p.fleet) { runFleetPlay(w, p.id, p.ships.map((id) => ship(w, id)).filter((s): s is Ship => !!s), p.target); return; }
   else {
@@ -258,6 +265,7 @@ function deliver(w: World, p: Pending) {
  *  group and they strike together, like a pincer you drew yourself). `push`: how hard (left out, each
  *  keeps its own). */
 export function runRoute(w: World, wings: Wing[], route: { x: number; z: number }[], end: WingOrder, group: number, push?: Push) {
+  launchWings(w, wings);
   for (const g of wings) {
     if (g.craft.length && !alive(g).length) continue;
     if (push) g.push = push;
