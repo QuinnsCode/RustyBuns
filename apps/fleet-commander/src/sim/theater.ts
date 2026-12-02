@@ -7,6 +7,7 @@
 // wait in the dark. Strongpoints pay supply to whoever holds them; supply buys wings and the sensor upgrade.
 //
 // Plain data and brains like the rest of the sim: `fieldBrain` runs first each tick, then the usual brains.
+import * as dm from "@rustybuns/util/dmath";
 import type { Role, ShipKind, Side } from "../names.ts";
 import { brains } from "./ai.ts";
 import { HULL, LAYER, addShip, addWing, alive, emptyWorld, flagship, fx, hitCraft, hitShip, nextCall, rand, say, sees, type Brain, type Field, type World } from "./world.ts";
@@ -31,7 +32,7 @@ export type Buy = keyof typeof BUY;
 export const HOLD = { pay: 0.25, take: 20, win: 60 };
 
 const other = (s: Side): Side => (s === "navy" ? "rim" : "navy");
-const dist = (ax: number, az: number, bx: number, bz: number) => Math.hypot(bx - ax, bz - az);
+const dist = (ax: number, az: number, bx: number, bz: number) => dm.hypot(bx - ax, bz - az);
 
 /** How far a held strongpoint listens: what a side holds, it watches. */
 export const POST_EARS = 2000;
@@ -182,7 +183,7 @@ function rimField(w: World, f: Field) {
     if (p && !s.focus && f.mines.filter((m) => m.side === "rim").length < MINE.most) s.post = { x: p.x + 700, z: p.z };
     if (Math.round(w.t * 10) % (MINE.lay * 10) === 0 && f.mines.filter((m) => m.side === "rim").length < MINE.most) {
       const a = rand(w) * Math.PI * 2;
-      f.mines.push({ id: w.nextId++, side: "rim", x: s.x + Math.cos(a) * 200, z: s.z + Math.sin(a) * 200, dead: false });
+      f.mines.push({ id: w.nextId++, side: "rim", x: s.x + dm.cos(a) * 200, z: s.z + dm.sin(a) * 200, dead: false });
     }
   }
 }
@@ -266,7 +267,7 @@ export function theater(seed: number): World {
   rim("corvette", "Gannet", 2600, -2650, ["interceptor"]);
   rim("corvette", "Riverbend", 2350, -2950);
   // Mines round what the Liberation holds, and across the approach to the relay.
-  const ring = (cx: number, cz: number, r: number, n: number, a0 = 0) => { for (let i = 0; i < n; i++) { const a = a0 + (i / n) * Math.PI * 2; f.mines.push({ id: w.nextId++, side: "rim", x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r, dead: false }); } };
+  const ring = (cx: number, cz: number, r: number, n: number, a0 = 0) => { for (let i = 0; i < n; i++) { const a = a0 + (i / n) * Math.PI * 2; f.mines.push({ id: w.nextId++, side: "rim", x: cx + dm.cos(a) * r, z: cz + dm.sin(a) * r, dead: false }); } };
   ring(2500, -2800, 750, 8, 0.2);
   ring(4600, 2000, 750, 8, 0.5);
   for (let i = 0; i < 6; i++) f.mines.push({ id: w.nextId++, side: "rim", x: -1500 + i * 220, z: -1300 + (i % 2) * 160, dead: false });

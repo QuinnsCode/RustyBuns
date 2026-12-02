@@ -3,6 +3,7 @@
 //   convoy  three Lumidian supply haulers run for the lane out. Each one you kill slows their rally.
 //   rescue  a crippled destroyer of yours is adrift and Lumidian corvettes are closing. Kill them and she joins you.
 // Plain data and a brain on the seeded sim, no DOM.
+import * as dm from "@rustybuns/util/dmath";
 import type { Role, ShipKind } from "../names.ts";
 import { CHASE_MAP, addShip, fx, say, ship, type Ship, type World } from "../sim/world.ts";
 import type { MissionId, Prize } from "./campaign.ts";
@@ -68,7 +69,7 @@ export function missionRules(w: World, m: MissionState, limit: number) {
       const s = ship(w, id);
       if (!s) continue;
       s.order = { k: "move", x: EXIT.x, z: EXIT.z };
-      if (Math.hypot(s.x - EXIT.x, s.z - EXIT.z) < EXIT.r) {
+      if (dm.hypot(s.x - EXIT.x, s.z - EXIT.z) < EXIT.r) {
         // Into the lane, stores and all: gone to the rally.
         s.dead = true; m.escaped.push(id);
         fx(w, "jump", "rim", s.x + 600 * CHASE_MAP.spread, s.z + 300 * CHASE_MAP.spread, s.x, s.z);

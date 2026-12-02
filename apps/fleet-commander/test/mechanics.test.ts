@@ -1,5 +1,6 @@
 // The three mechanics that should pay, each as a fight the intended play wins and the obvious wrong play loses,
 // over four seeds: the slingshot round a planet's rim, scouts before guns into a rift, the interdictor on the lane.
+import * as dm from "@rustybuns/util/dmath";
 import { expect, setDefaultTimeout, test } from "bun:test";
 import type { Role, ShipKind } from "../src/names.ts";
 import { brains } from "../src/sim/ai.ts";
@@ -86,7 +87,7 @@ function slingshot(route: "rim" | "straight" | "wide") {
     w.field.wells.push({ kind: "planet", name: "Vael", x: 0, z: 0, core: 420, r: 1800, pull: 14 });
     rim(w, "corvette", 0, 90000);
     const s = navy(w, [], -2600, 300), R = route === "rim" ? 700 : 1500;
-    const arc = [150, 120, 90, 60, 30].map((a) => ({ x: Math.cos((a * Math.PI) / 180) * R, z: Math.sin((a * Math.PI) / 180) * R }));
+    const arc = [150, 120, 90, 60, 30].map((a) => ({ x: dm.cos((a * Math.PI) / 180) * R, z: dm.sin((a * Math.PI) / 180) * R }));
     s.order = { k: "move", x: 2600, z: 300, via: route === "straight" ? undefined : arc };
     for (let i = 0; i < w.limit * 10; i++) { step(w, []); if (Math.hypot(s.x - 2600, s.z - 300) < 60) return "win"; }
     return "loss";

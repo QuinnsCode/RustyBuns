@@ -5,6 +5,7 @@
 //
 // Units: one unit is about a metre at the scale the camera shows (a destroyer is 180 long), seconds for time.
 // The plane is (x, z); a heading `a` points along (cos a, sin a).
+import * as dm from "@rustybuns/util/dmath";
 import { clamp, len, nextRandom } from "@rustybuns/util";
 import type { Pending } from "./plays.ts";
 import { WING_CALLS, type Role, type ShipKind, type Side } from "../names.ts";
@@ -226,7 +227,7 @@ export interface World {
   /** How big the map is (`MAP`): 1 everywhere in the theater and in a bare world, `BIG` in the battles. */
   scale: Scale;
   /** The hunt (#6824), the loop of the big map's battles: decks hold their wings until launched, and a wave crossing
-   *  open space is under fire all the way (`EXPOSE`). Off in the theater, the lessons and the Chase (for now). */
+   *  open space is under fire all the way (`EXPOSE`). Off in the theater and the lessons. */
   hunt: boolean;
 }
 
@@ -320,17 +321,17 @@ export const WELL = { round: 2, deep: 2, fall: 0.3, climb: 0.25, scrape: 0.8, or
  *  pull toward the well's core, which bends a moving hull's path. With no heading, the plain fall (up to 1.8x). */
 export function wellAt(w: World, x: number, z: number, hx = 0, hz = 0) {
   let boost = 1, ax = 0, az = 0;
-  const hl = Math.hypot(hx, hz);
+  const hl = dm.hypot(hx, hz);
   let pull = 1;
   for (const g of w.field?.wells ?? []) {
-    const dx = g.x - x, dz = g.z - z, d = Math.hypot(dx, dz);
+    const dx = g.x - x, dz = g.z - z, d = dm.hypot(dx, dz);
     if (d >= g.r || d < 1) continue;
     const k = 1 - d / g.r;
     if (hl < 1e-6) boost = Math.max(boost, 1 + 0.8 * k);
     else {
       // Round it pays most low down, near the rim (`low` is 1 there): the slingshot is a low pass.
       const fall = (hx * dx + hz * dz) / (hl * d), round = 1 - fall * fall, low = clamp((g.r - d) / Math.max(1, g.r - g.core), 0, 1);
-      boost *= 1 + WELL.round * low ** WELL.deep * round + k * (WELL.fall * Math.max(0, fall) - WELL.climb * Math.max(0, -fall));
+      boost *= 1 + WELL.round * dm.pow(low, WELL.deep) * round + k * (WELL.fall * Math.max(0, fall) - WELL.climb * Math.max(0, -fall));
       // Going round is an orbit: the speed carries it out as hard as the well pulls it in.
       pull = 1 - WELL.orbit * round;
     }
@@ -506,8 +507,9 @@ const relaunch = (w: World, at: number) => (w.hunt ? ON_DECK : at);
  *  hull (where point defence takes over), is under their long fire while any enemy hull is within `reach`. Each craft
  *  takes a hit of `dmg` with a chance of `rate` a second, so what a wave loses grows with the open space it crosses:
  *  launch from far and it arrives weaker. A loose wing jinks out of some of it, a tight one draws more. Distances are
- *  in the small map's units, times the map's spread. */
-export const EXPOSE = { cover: 250, close: 300, reach: 2600, rate: 0.03, dmg: 12 };
+ *  in the small map's units, times the map's spread. A wing that broke off is under it too on its way home, for `tail`
+ *  seconds and `back` times as hard: a wave that turns back shows its tail to their guns (#6892). */
+export const EXPOSE = { cover: 250, close: 300, reach: 2600, rate: 0.03, dmg: 12, tail: 60, back: 3 };
 
 function expose(w: World, g: Wing, dt: number) {
   const k = w.scale.spread, foe: Side = g.side === "navy" ? "rim" : "navy";
@@ -515,7 +517,7 @@ function expose(w: World, g: Wing, dt: number) {
   if (!them || !sees(w, foe, g.id)) return;
   const d = dist(g.x, g.z, them.x, them.z);
   if (d < EXPOSE.close * k || d > EXPOSE.reach * k || (own && dist(g.x, g.z, own.x, own.z) < EXPOSE.cover * k)) return;
-  const p = EXPOSE.rate * dt * (g.formation === "loose" ? 0.6 : g.formation === "tight" ? 1.2 : 1);
+  const p = EXPOSE.rate * dt * (g.formation === "loose" ? 0.6 : g.formation === "tight" ? 1.2 : 1) * (g.state === "returning" ? EXPOSE.back : 1);
   for (const c of alive(g)) if (rand(w) < p) { hitCraft(w, g, c, EXPOSE.dmg); fx(w, "bolt", foe, them.x, them.z, c.x, c.z, g.alt); }
 }
 
@@ -574,7 +576,7 @@ export function zoneCentre(w: World, g: Wing, o: { a: number; out: number }) {
   const s = ship(w, g.home) ?? flagshipOf(w, g.side) ?? g;
   // `out` is in the small map's units: on a big one the zones reach as far as the craft fly.
   const out = o.out * w.scale.craft;
-  return { x: s.x + Math.cos(o.a) * out, z: s.z + Math.sin(o.a) * out };
+  return { x: s.x + dm.cos(o.a) * out, z: s.z + dm.sin(o.a) * out };
 }
 
 /** A wing's reach in a zone, across its lobe. */
@@ -586,8 +588,8 @@ export const zoneGlow = (w: World, g: Wing, o: Extract<WingOrder, { k: "zone" }>
 function lobe(w: World, g: Wing, o: Extract<WingOrder, { k: "zone" }>, x: number, z: number, alt = 0) {
   const c = zoneCentre(w, g, o), reach = zoneReach(w, g);
   const dx = x - c.x, dz = z - c.z;
-  const along = (dx * Math.cos(o.axis) + dz * Math.sin(o.axis)) / (reach * ZONE.stretch), across = (dz * Math.cos(o.axis) - dx * Math.sin(o.axis)) / reach;
-  return Math.exp(-(along * along + across * across)) * touch(g.alt, alt);
+  const along = (dx * dm.cos(o.axis) + dz * dm.sin(o.axis)) / (reach * ZONE.stretch), across = (dz * dm.cos(o.axis) - dx * dm.sin(o.axis)) / reach;
+  return dm.exp(-(along * along + across * across)) * touch(g.alt, alt);
 }
 
 /** How well `side`'s zones cover a point at height `alt`: their fields added up, so overlaps are strong and a seam
@@ -637,7 +639,7 @@ function pressPick(w: World, g: Wing, o: ZoneOrder) {
 export function hitShip(w: World, s: Ship, dmg: number, fromX: number, fromZ: number, bypass = 0, side: Side = s.side === "navy" ? "rim" : "navy", src: DmgSrc = "guns") {
   if (s.dead) return;
   w.stats.dealt[side][src] += dmg;
-  const bearing = wrap(Math.atan2(fromZ - s.z, fromX - s.x) - s.a);
+  const bearing = wrap(dm.atan2(fromZ - s.z, fromX - s.x) - s.a);
   const off = Math.abs(bearing);
   // How well the shield holds from this arc: 1 dead ahead, 0.4 from behind.
   let hold = off < Math.PI / 4 ? 1 : off < (3 * Math.PI) / 4 ? 0.72 : 0.4;
@@ -686,7 +688,7 @@ function stepCore(w: World, s: Ship, dt: number) {
   c.spooled += dt;
   if (c.spooled < c.spool) return;
   c.jumped = true; s.dead = true;
-  fx(w, "jump", s.side, s.x + Math.cos(s.a) * 600, s.z + Math.sin(s.a) * 600, s.x, s.z);
+  fx(w, "jump", s.side, s.x + dm.cos(s.a) * 600, s.z + dm.sin(s.a) * 600, s.x, s.z);
   say(w, "navy", "Sensors", `${s.name} has jumped.`);
   // What was still aboard went with her.
   for (const g of w.wings) if (g.home === s.id && g.state !== "out") { g.state = "docked"; g.craft = []; }
@@ -732,23 +734,23 @@ function steerShip(w: World, s: Ship, gx: number, gz: number, faceA: number | nu
   const h = HULL[s.kind], speed = hullSpeed(w, s), k = w.scale.spread;
   if (!speed) return;
   const d = dist(s.x, s.z, gx, gz);
-  const want = d > 30 * k ? Math.atan2(gz - s.z, gx - s.x) : (faceA ?? s.a);
+  const want = d > 30 * k ? dm.atan2(gz - s.z, gx - s.x) : (faceA ?? s.a);
   const turnTo = d > 30 * k && faceA !== null && d < 160 * k ? faceA : want;
   const da = wrap(turnTo - s.a);
   s.a = wrap(s.a + clamp(da, -h.turn * dt, h.turn * dt));
   const speedWant = d > 30 * k ? speed * clamp(d / (200 * k), 0.25, 1) * (Math.abs(wrap(want - s.a)) > 1.2 ? 0.35 : 1) : 0;
   s.v += clamp(speedWant - s.v, -speed * 0.3 * dt, speed * 0.3 * dt);
-  if (!w.field) { s.x += Math.cos(s.a) * s.v * dt; s.z += Math.sin(s.a) * s.v * dt; return; }
+  if (!w.field) { s.x += dm.cos(s.a) * s.v * dt; s.z += dm.sin(s.a) * s.v * dt; return; }
   // In the theater a moving hull falls along the wells it crosses; one holding station keeps its place.
-  const f = wellAt(w, s.x, s.z, Math.cos(s.a), Math.sin(s.a)), drift = s.v > 2 ? 1 : 0;
-  s.x += (Math.cos(s.a) * s.v * f.boost + f.ax * drift) * dt;
-  s.z += (Math.sin(s.a) * s.v * f.boost + f.az * drift) * dt;
+  const f = wellAt(w, s.x, s.z, dm.cos(s.a), dm.sin(s.a)), drift = s.v > 2 ? 1 : 0;
+  s.x += (dm.cos(s.a) * s.v * f.boost + f.ax * drift) * dt;
+  s.z += (dm.sin(s.a) * s.v * f.boost + f.az * drift) * dt;
   // A hull flown into a planet grinds along its upper air, bleeding speed, helm hard over for the rim on the side
   // its goal lies, until the goal is clear of the planet.
   if (outOfCores(w, s, h.r)) {
     s.v *= 1 - WELL.scrape * dt;
     const g = w.field.wells.find((g) => g.kind !== "rift" && dist(g.x, g.z, s.x, s.z) < g.core + h.r + 1);
-    const out = g ? Math.atan2(s.z - g.z, s.x - g.x) : 0, off = wrap(want - out);
+    const out = g ? dm.atan2(s.z - g.z, s.x - g.x) : 0, off = wrap(want - out);
     if (g && Math.abs(off) > Math.PI / 2) s.a = wrap(s.a + clamp(wrap(out + Math.sign(off) * (Math.PI / 2) - s.a), -h.turn * 3 * dt, h.turn * 3 * dt));
   }
 }
@@ -787,7 +789,7 @@ function moveShip(w: World, s: Ship, dt: number) {
   if (o.k === "lane") return steerShip(w, s, w.lane.x, w.lane.z, null, dt);
   if (o.k === "rake") {
     const at = orbitPoint(w, s);
-    const toPlanet = Math.atan2(w.planet.z - s.z, w.planet.x - s.x);
+    const toPlanet = dm.atan2(w.planet.z - s.z, w.planet.x - s.x);
     return steerShip(w, s, at.x, at.z, wrap(toPlanet + Math.PI / 2), dt);
   }
   if (o.k === "guard") {
@@ -804,7 +806,7 @@ function moveShip(w: World, s: Ship, dt: number) {
   }
   // Engage: sit at 70% of gun range, side on.
   const range = gunRange(w, s.kind) * 0.7, d = Math.max(1, dist(s.x, s.z, t.x, t.z));
-  const toT = Math.atan2(t.z - s.z, t.x - s.x);
+  const toT = dm.atan2(t.z - s.z, t.x - s.x);
   const side = wrap(s.a - toT) > 0 ? 1 : -1;
   const face = wrap(toT + (side * Math.PI) / 2);
   const gx = t.x - ((t.x - s.x) / d) * range, gz = t.z - ((t.z - s.z) / d) * range;
@@ -813,8 +815,8 @@ function moveShip(w: World, s: Ship, dt: number) {
 
 /** How much of a ship's guns bear on a bearing: broadside full, ahead some, astern little. */
 export function bearFactor(s: Ship, tx: number, tz: number) {
-  const b = Math.abs(wrap(Math.atan2(tz - s.z, tx - s.x) - s.a));
-  const side = Math.sin(b);
+  const b = Math.abs(wrap(dm.atan2(tz - s.z, tx - s.x) - s.a));
+  const side = dm.sin(b);
   if (s.kind === "station") return 1;
   return b > (3 * Math.PI) / 4 ? 0.3 : side > 0.7 ? 1 : 0.55;
 }
@@ -878,8 +880,8 @@ function rake(w: World, s: Ship, vol: number) {
   w.stats.dealt[s.side].rake += Math.min(p.base, toLand);
   p.base = Math.max(0, p.base - toLand);
   for (let i = 0; i < 6; i++) {
-    const a = Math.atan2(s.z - p.z, s.x - p.x) + (rand(w) - 0.5) * 0.9;
-    fx(w, "rake", s.side, s.x + (rand(w) - 0.5) * 80, s.z + (rand(w) - 0.5) * 40, p.x + Math.cos(a) * p.r * 0.8, p.z + Math.sin(a) * p.r * 0.8);
+    const a = dm.atan2(s.z - p.z, s.x - p.x) + (rand(w) - 0.5) * 0.9;
+    fx(w, "rake", s.side, s.x + (rand(w) - 0.5) * 80, s.z + (rand(w) - 0.5) * 40, p.x + dm.cos(a) * p.r * 0.8, p.z + dm.sin(a) * p.r * 0.8);
   }
 }
 
@@ -919,12 +921,12 @@ function pointDefence(w: World, s: Ship, dt: number) {
  *  scale) screen is a line abreast `LINE.space` apart, tight a wedge (the leader ahead, pairs swept back), loose a
  *  wide, ragged line. Without, the close dogfight formations: a chevron, a short screen, a scatter. */
 const slot = (g: Wing, i: number, n: number, heading: number, scale: Scale = BIG) => {
-  const px = -Math.sin(heading), pz = Math.cos(heading), fx_ = Math.cos(heading), fz = Math.sin(heading), sp = LINE.space * scale.craft;
+  const px = -dm.sin(heading), pz = dm.cos(heading), fx_ = dm.cos(heading), fz = dm.sin(heading), sp = LINE.space * scale.craft;
   if (!scale.lines) {
     if (g.formation === "tight") { const rank = Math.ceil(i / 2), sideS = i % 2 ? 1 : -1; return { x: -fx_ * rank * 14 + px * sideS * rank * 12, z: -fz * rank * 14 + pz * sideS * rank * 12 }; }
     if (g.formation === "screen") { const k = (i - (n - 1) / 2) * 32; return { x: px * k, z: pz * k }; }
     const a = i * 2.39996, r = 30 + (i % 3) * 24;
-    return { x: Math.cos(a) * r, z: Math.sin(a) * r };
+    return { x: dm.cos(a) * r, z: dm.sin(a) * r };
   }
   if (g.formation === "tight") {
     const rank = Math.ceil(i / 2), sideS = i % 2 ? 1 : -1;
@@ -996,17 +998,17 @@ function wingGoal(w: World, g: Wing): { x: number; z: number } | null {
 export function approachPoint(w: World, from: { x: number; z: number }, target: Ship, how: Approach) {
   if (how === "direct") return null;
   const r = 760 * w.scale.craft;
-  if (how === "rear" && !w.scale.lines) return { x: target.x - Math.cos(target.a) * r, z: target.z - Math.sin(target.a) * r };
+  if (how === "rear" && !w.scale.lines) return { x: target.x - dm.cos(target.a) * r, z: target.z - dm.sin(target.a) * r };
   if (how === "rear") {
     // On the big map, astern on the quarter nearer the attacker: the long run there passes wide of the ship's guns,
     // not over her. Halfway into the stern arc (`hitShip`'s last 45 degrees), so a whole line abreast looses from
     // inside it and a stern run still reaches the drive under her shields.
-    const side = Math.sign(-Math.sin(target.a) * (from.x - target.x) + Math.cos(target.a) * (from.z - target.z)) || 1, q = target.a + Math.PI - side * Math.PI / 8;
-    return { x: target.x + Math.cos(q) * r, z: target.z + Math.sin(q) * r };
+    const side = Math.sign(-dm.sin(target.a) * (from.x - target.x) + dm.cos(target.a) * (from.z - target.z)) || 1, q = target.a + Math.PI - side * Math.PI / 8;
+    return { x: target.x + dm.cos(q) * r, z: target.z + dm.sin(q) * r };
   }
   // Left and right as the attacker sees it, coming from `from`.
-  const a = Math.atan2(target.z - from.z, target.x - from.x) + (how === "left" ? -1 : 1) * 1.25;
-  return { x: target.x - Math.cos(a) * r, z: target.z - Math.sin(a) * r };
+  const a = dm.atan2(target.z - from.z, target.x - from.x) + (how === "left" ? -1 : 1) * 1.25;
+  return { x: target.x - dm.cos(a) * r, z: target.z - dm.sin(a) * r };
 }
 
 function launch(w: World, g: Wing) {
@@ -1016,7 +1018,7 @@ function launch(w: World, g: Wing) {
   g.state = "out";
   g.x = home.x; g.z = home.z; g.alt = 0;
   const stats = CRAFT[g.role];
-  if (!g.craft.length) for (let i = 0; i < g.size; i++) g.craft.push({ id: w.nextId++, x: 0, z: 0, vx: Math.cos(home.a) * 40, vz: Math.sin(home.a) * 40, hp: stats.hp, dead: false, torps: stats.torps, cd: rand(w) * 2, foe: 0 });
+  if (!g.craft.length) for (let i = 0; i < g.size; i++) g.craft.push({ id: w.nextId++, x: 0, z: 0, vx: dm.cos(home.a) * 40, vz: dm.sin(home.a) * 40, hp: stats.hp, dead: false, torps: stats.torps, cd: rand(w) * 2, foe: 0 });
   for (const c of alive(g)) { c.x = home.x + (rand(w) - 0.5) * 50; c.z = home.z + (rand(w) - 0.5) * 50; c.torps = stats.torps; c.hp = stats.hp; }
   say(w, g.side, g.name, g.side === "navy" ? `${g.name} wing, launching.` : `${g.name} flight is up.`);
 }
@@ -1050,7 +1052,7 @@ function stepWing(w: World, g: Wing, dt: number) {
   if (g.state === "docked") return;
   // A hangar with marines in it launches nothing.
   if (g.state === "launching") return w.capture?.target === g.home ? undefined : launch(w, g);
-  if (w.hunt && g.state === "out" && !g.dive) expose(w, g, dt);
+  if (w.hunt && (g.state === "out" || (g.state === "returning" && w.t - g.brokeAt < EXPOSE.tail)) && !g.dive) expose(w, g, dt);
   const live = alive(g);
   if (!live.length) {
     // A wing wiped out is rebuilt from its ship's spare craft 20 s later, while the ship lives.
@@ -1077,7 +1079,7 @@ function stepWing(w: World, g: Wing, dt: number) {
   // A shadow that loses its man (out of sight, home or dead) holds the space it is in.
   if (g.state === "out" && g.order.k === "man" && !(pos(w, g.order.target, "wing") && sees(w, g.side, g.order.target))) {
     const s = ship(w, g.home) ?? flagshipOf(w, g.side) ?? g;
-    const a = Math.atan2(g.z - s.z, g.x - s.x);
+    const a = dm.atan2(g.z - s.z, g.x - s.x);
     g.order = { k: "zone", a, out: dist(s.x, s.z, g.x, g.z) / w.scale.craft, axis: a, on: 0 };
   }
   if (g.state === "out" && g.order.k === "zone") { pressPick(w, g, g.order); if (g.order.k === "zone") zonePick(w, g, g.order, dt); }
@@ -1139,7 +1141,7 @@ function stepWing(w: World, g: Wing, dt: number) {
   // The way the wing faces: the line it meets, else where it is going, else (holding) what it was sent at.
   const at = o.k === "attack" ? pos(w, o.target, o.targetIs) : null;
   const toward = w.scale.lines ? front ?? (order && dist(g.x, g.z, order.x, order.z) > 1 ? order : at) : goal;
-  const heading = toward ? Math.atan2(toward.z - g.z, toward.x - g.x) : 0;
+  const heading = toward ? dm.atan2(toward.z - g.z, toward.x - g.x) : 0;
   const tranceMul = powered(w, g.side, "trance") ? 1.35 : g.side === "rim" && w.t < w.tranceUntil ? 0.8 : 1;
   const atk = PUSH[g.push].hit;
   // A strafing run: close on a hull, the line breaks and each craft goes in on it.
@@ -1156,14 +1158,14 @@ function stepWing(w: World, g: Wing, dt: number) {
     // Steer: every craft holds its slot in the line (a rammer or a strafer flies at its hull); in a dogfight it
     // goes for its foe.
     let dx: number, dz: number;
-    if (strafe || (g.dive && prey)) { const t = (strafe ?? prey)!; dx = t.x + Math.cos(i * 2.4) * HULL[t.kind].r * 0.5; dz = t.z + Math.sin(i * 2.4) * HULL[t.kind].r * 0.5; }
+    if (strafe || (g.dive && prey)) { const t = (strafe ?? prey)!; dx = t.x + dm.cos(i * 2.4) * HULL[t.kind].r * 0.5; dz = t.z + dm.sin(i * 2.4) * HULL[t.kind].r * 0.5; }
     else if (foe && !lines) { dx = foe.c.x; dz = foe.c.z; }
     else { const s = slot(g, i, live.length, heading, w.scale); dx = g.x + s.x; dz = g.z + s.z; }
-    const want = Math.atan2(dz - c.z, dx - c.x), dd = dist(c.x, c.z, dx, dz);
-    const well = w.field ? wellAt(w, c.x, c.z, Math.cos(want), Math.sin(want)) : null;
+    const want = dm.atan2(dz - c.z, dx - c.x), dd = dist(c.x, c.z, dx, dz);
+    const well = w.field ? wellAt(w, c.x, c.z, dm.cos(want), dm.sin(want)) : null;
     const speed = st.speed * P * (foe && !lines ? 1.15 : clamp(dd / (30 * P), strafe ? 1 : 0.6, 1.4)) * (well?.boost ?? 1);
-    const jink = g.formation === "loose" ? Math.sin(w.t * 3 + i) * 0.5 : 0;
-    const tvx = Math.cos(want + jink) * speed, tvz = Math.sin(want + jink) * speed;
+    const jink = g.formation === "loose" ? dm.sin(w.t * 3 + i) * 0.5 : 0;
+    const tvx = dm.cos(want + jink) * speed, tvz = dm.sin(want + jink) * speed;
     c.vx += (tvx - c.vx) * Math.min(1, dt * 3.2) + (well?.ax ?? 0) * dt;
     c.vz += (tvz - c.vz) * Math.min(1, dt * 3.2) + (well?.az ?? 0) * dt;
     c.x += c.vx * dt; c.z += c.vz * dt;
@@ -1193,8 +1195,8 @@ function stepWing(w: World, g: Wing, dt: number) {
       // Only once past the waypoint (staged): a flanking run looses from the flank.
       if (g.staged && c.torps > 0 && c.cd <= 0 && d < TORP.launch * P) {
         c.torps--; c.cd = 1.8 + rand(w);
-        const a = Math.atan2(ts.z - c.z, ts.x - c.x);
-        w.torps.push({ id: w.nextId++, side: g.side, x: c.x, z: c.z, vx: Math.cos(a) * TORP.speed * P, vz: Math.sin(a) * TORP.speed * P, target: ts.id, ttl: TORP.ttl, dead: false, alt: g.alt });
+        const a = dm.atan2(ts.z - c.z, ts.x - c.x);
+        w.torps.push({ id: w.nextId++, side: g.side, x: c.x, z: c.z, vx: dm.cos(a) * TORP.speed * P, vz: dm.sin(a) * TORP.speed * P, target: ts.id, ttl: TORP.ttl, dead: false, alt: g.alt });
         if (w.t - g.saidAt > 6) { g.saidAt = w.t; say(w, g.side, g.name, g.side === "navy" ? "Torpedoes away!" : "Fish in the water!"); }
       }
       return;
@@ -1220,9 +1222,9 @@ function stepTorps(w: World, dt: number) {
     t.ttl -= dt;
     const s = ship(w, t.target);
     if (!s || t.ttl <= 0) { t.dead = true; continue; }
-    const a = Math.atan2(s.z - t.z, s.x - t.x), sp = TORP.speed * w.scale.craft;
-    t.vx += (Math.cos(a) * sp - t.vx) * Math.min(1, dt * 2.5);
-    t.vz += (Math.sin(a) * sp - t.vz) * Math.min(1, dt * 2.5);
+    const a = dm.atan2(s.z - t.z, s.x - t.x), sp = TORP.speed * w.scale.craft;
+    t.vx += (dm.cos(a) * sp - t.vx) * Math.min(1, dt * 2.5);
+    t.vz += (dm.sin(a) * sp - t.vz) * Math.min(1, dt * 2.5);
     const ox = t.x, oz = t.z;
     t.x += t.vx * dt; t.z += t.vz * dt;
     // Along the whole tick's flight, so a fast one can't skip past a small hull.
@@ -1297,15 +1299,15 @@ function arrive(w: World, wave: Wave) {
   const warden = w.ships.find((s) => !s.dead && s.side === "navy" && dist(s.x, s.z, w.lane.x, w.lane.z) < 320 * w.scale.spread);
   const fl = flagship(w);
   // In the theater they come out of the lane itself and make for the nearest strongpoint the Liberation holds.
-  const at = warden || w.field ? { x: w.lane.x, z: w.lane.z } : fl ? { x: fl.x - Math.cos(fl.a) * 900 * w.scale.spread, z: fl.z - Math.sin(fl.a) * 900 * w.scale.spread } : w.lane;
+  const at = warden || w.field ? { x: w.lane.x, z: w.lane.z } : fl ? { x: fl.x - dm.cos(fl.a) * 900 * w.scale.spread, z: fl.z - dm.sin(fl.a) * 900 * w.scale.spread } : w.lane;
   const hold = w.field?.points.filter((p) => p.owner === "rim").sort((a, b) => dist(a.x, a.z, at.x, at.z) - dist(b.x, b.z, at.x, at.z))[0];
-  const toward = hold ? Math.atan2(hold.z - at.z, hold.x - at.x) : fl ? Math.atan2(fl.z - at.z, fl.x - at.x) : 0;
+  const toward = hold ? dm.atan2(hold.z - at.z, hold.x - at.x) : fl ? dm.atan2(fl.z - at.z, fl.x - at.x) : 0;
   wave.ships.forEach((spec, i) => {
-    const s = addShip(w, "rim", spec.kind, `${rimShipName(w)}`, at.x + (i - (wave.ships.length - 1) / 2) * 160 * Math.cos(toward + Math.PI / 2), at.z + (i - (wave.ships.length - 1) / 2) * 160 * Math.sin(toward + Math.PI / 2), toward, true);
+    const s = addShip(w, "rim", spec.kind, `${rimShipName(w)}`, at.x + (i - (wave.ships.length - 1) / 2) * 160 * dm.cos(toward + Math.PI / 2), at.z + (i - (wave.ships.length - 1) / 2) * 160 * dm.sin(toward + Math.PI / 2), toward, true);
     if (w.field) { const p = hold ?? w.planet; s.post = { x: p.x + (i - 0.5) * 260, z: p.z + 200 }; s.order = { k: "move", x: s.post.x, z: s.post.z }; }
     else s.order = fl ? { k: "engage", target: fl.id, broadside: false } : { k: "hold" };
     if (warden) { s.shield = 0; s.hull -= s.hullMax * WARDEN.tear; s.stunUntil = w.t + WARDEN.stun * (w.scale.spread / w.scale.craft); }
-    fx(w, "jump", "rim", s.x, s.z, s.x - Math.cos(toward) * 600, s.z - Math.sin(toward) * 600);
+    fx(w, "jump", "rim", s.x, s.z, s.x - dm.cos(toward) * 600, s.z - dm.sin(toward) * 600);
     spec.wings.forEach((role, j) => addWing(w, s, role, nextCall(w, "rim"), role === "bomber" ? 4 : 5, (warden ? s.stunUntil : w.t) + 4 + j * 3));
   });
   say(w, "navy", "Sensors", warden ? `Lumidian ships ripped out of hyperspace on top of the ${warden.name}! Shields down, hit them now.` : w.field ? "Hyperspace wake at the lane: Lumidian reinforcements, heading in." : "Lumidian ships out of hyperspace behind us!");

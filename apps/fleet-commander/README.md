@@ -55,6 +55,11 @@ Director dies. The ending card is your record: every slip on the way (scouts awa
 whole, a dropped cover, leaving the pass) is on it, and one slip is enough to be **blamed**; none and you are left
 **in command**. `src/chase/core.ts`; test: `test/core.test.ts`.
 
+**The same battle on every machine** (#6909): the sim's trig (`sin`, `cos`, `atan2`, `exp`, `log`, `pow`, `hypot`) goes
+through `@rustybuns/util/dmath`, never `Math`. `Math.cos` differed by its last bit between macOS and CI's Linux (the
+quick battle on seed 8 parted at its second tick and ended 43 s apart), so a balance tuned on a Mac failed on CI. A
+test brain that feeds the sim a route or a position uses `dmath` too.
+
 **Chase balance:** planning pays, and sharp micro can still save a bad start. `bun apps/fleet-commander/scripts/balance.ts`
 plays each system over 20 seeds and prints how often the carrier is caught there: a good plan with the plain
 commander (target 70% or more), the same commander slow on the picket (30% or less: scouts away, the jump bar 80 s
@@ -69,7 +74,9 @@ The Chase hunts (#6901) with the spool, the bulwark rally and the drops as they 
 catches her 90-100%, the slow start 0-15%, and sharp micro from the slow start 70-100%. Moving the spool moves the
 slow start and sharp micro together, and `BULWARK_RALLY` at 2 sinks the good plan at Hollow, so they stay. In the
 hunt the sharp brain sends its fighters up to meet a wave, as the by-the-book commander does. Cagey captains still
-don't probe: on a probe their wave falls back over the carrier as a screen the plain strike can't get through (#6909).
+don't probe (#6892): on a probe their hunters give up on your strikes after 20 s, so a slow start catches her 20-75%
+of the time, as often as sharp micro, and no spool, drop, shield or drive setting parts the two. Heavier open-space
+fire in the Chase alone (5/3) did, on 40 seeds, but not on the test's seeds 1-8 at Corvanth and the Core.
 `--mission` plays the bonus mission instead: skipped, won (the plain commander) and lost (nobody at the helm), then the
 next system and the rest of the chase. On 12 seeds a won convoy cuts their rally at the next system from 0.8 to 0, and
 a lost one costs half a point of rally; on the big map the plain commander catches her and wins the chase every time
@@ -170,12 +177,15 @@ in first, then launch. The Lumidian captains time their own launch by temper (`T
 a zealot launches far and early, a pragmatist at middle range, a cagey captain when you are close. Any captain
 scrambles once your wings come near. The goal line opens with the beat: *Decks holding*, *Their wave*, *Hold the
 line*, *Our counter*. Hold the deck all battle and the carrier jumps: in the hunt that is a loss. Its jump spools
-280 s (`JUMP` in `src/sim/scenarios.ts`). On 8 seeds × 3
-tempers, `autoCommander` launching by the book wins 75%, launching everything
-at once 12.5%, and never launching 0%. In the Armada your captains launch when you do: until the Sovereign's deck goes
+280 s (`JUMP` in `src/sim/scenarios.ts`). By the book (`autoCommander`, launch `timed`) the strike goes once the
+flagship is within `STRIKE` (2000) or their wave reaches our line, the counter, when their carrier is bare, and
+from then on whenever the bombers are free. A wave that breaks off pays for it: under fire with its back turned on
+the way home (`EXPOSE.back`), then 45 s on deck (`REGROUP`). `bun apps/fleet-commander/scripts/balance.ts --battles
+--seeds 40` counts it: on 80 seeds by the book wins 68 of 80 against a zealot, 75 against a pragmatist and 64
+against a cagey captain; all at once 15, 53 and 17; never 0. In the Armada your captains launch when you do: until the Sovereign's deck goes
 up only a scramble sends theirs, and then only their fighters. A captain of yours hunting the spooling carrier stands
 off just outside her guns and sends its wings, because guns don't take a quarry, strikes do. "All at once" launches
-the captains' decks too. On 8 seeds the Armada is won 5 of 8 by the book, 3 of 8 all at once, 0 never. The Chase hunts
+the captains' decks too. On 80 seeds the Armada is won 49 by the book, 36 all at once, 0 never. The Chase hunts
 too (#6901); the lessons and the Theater don't. Test: `test/hunt.test.ts`.
 
 **The view** (#6823): the battles are a big map, so the camera goes from one hull up close out to the whole battle on one

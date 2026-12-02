@@ -2,6 +2,7 @@
 // in (a pincer's two arms arrive together, a feint's real strike waits). The player calls them from the bridge, a
 // captain AI calls the same plays for its own wings, and an admiral calls ship plays for its captains: one
 // vocabulary at every level of command.
+import * as dm from "@rustybuns/util/dmath";
 import type { Role } from "../names.ts";
 import { flyCard } from "./playbook.ts";
 import { LINE_WORD, dangerMan, defenseOf, nudgeLine, shapeZones } from "./shape.ts";
@@ -61,8 +62,8 @@ function playAt(pl: Play, ws: Wing[], at: Wing | { x: number; z: number }, p: (d
     go(g, foe ? { k: "attack", target: foe.id, targetIs: "wing" } : { k: "patrol", x: at.x, z: at.z }, p("allin"), g.role === "bomber" ? "tight" : form);
     // Both sides of a place: a flank point off the line in, left for the even wings and right for the odd.
     if (!foe && split) {
-      const b = Math.atan2(at.z - g.z, at.x - g.x), side = i % 2 ? -1 : 1, d = Math.min(500, Math.hypot(at.x - g.x, at.z - g.z) / 2);
-      g.route = [{ x: at.x - Math.cos(b) * d - Math.sin(b) * d * side, z: at.z - Math.sin(b) * d + Math.cos(b) * d * side }];
+      const b = dm.atan2(at.z - g.z, at.x - g.x), side = i % 2 ? -1 : 1, d = Math.min(500, dm.hypot(at.x - g.x, at.z - g.z) / 2);
+      g.route = [{ x: at.x - dm.cos(b) * d - dm.sin(b) * d * side, z: at.z - dm.sin(b) * d + dm.cos(b) * d * side }];
       g.waypoint = null; g.staged = true;
     }
   });
@@ -126,7 +127,7 @@ export function runPlay(w: World, id: PlayId, wings: Wing[], target: PlayTarget 
     }
     case "hunt": {
       const foes = w.wings.filter((o) => o.side !== ws[0].side && o.state === "out" && alive(o).length);
-      const pick = (g: Wing) => foes.slice().sort((a, b) => (a.role === "bomber" ? -1 : 0) - (b.role === "bomber" ? -1 : 0) || Math.hypot(a.x - g.x, a.z - g.z) - Math.hypot(b.x - g.x, b.z - g.z))[0];
+      const pick = (g: Wing) => foes.slice().sort((a, b) => (a.role === "bomber" ? -1 : 0) - (b.role === "bomber" ? -1 : 0) || dm.hypot(a.x - g.x, a.z - g.z) - dm.hypot(b.x - g.x, b.z - g.z))[0];
       for (const g of [...inters, ...escorts]) {
         const f = pick(g);
         go(g, f ? { k: "attack", target: f.id, targetIs: "wing" } : { k: "patrol", x: g.x, z: g.z }, p("allin"), "loose");
@@ -154,7 +155,7 @@ export function runPlay(w: World, id: PlayId, wings: Wing[], target: PlayTarget 
     case "man": {
       const fighters = [...inters, ...escorts];
       if (!fighters.length || !home) return "No fighters to shadow anyone.";
-      const near = (o: Wing) => Math.hypot(o.x - home.x, o.z - home.z);
+      const near = (o: Wing) => dm.hypot(o.x - home.x, o.z - home.z);
       const foes = w.wings.filter((o) => o.side !== home.side && o.state === "out" && alive(o).length && sees(w, home.side, o.id))
         .sort((a, b) => Number(b.role === "bomber") - Number(a.role === "bomber") || near(a) - near(b));
       if (!foes.length) { zones(w, fighters, home, p("steady")); return "Nothing to shadow; holding zones."; }
@@ -173,7 +174,7 @@ export function runPlay(w: World, id: PlayId, wings: Wing[], target: PlayTarget 
  *  down the axis, and the danger man on their bombers from its band. See `shape.ts`. */
 export function zones(w: World, fighters: Wing[], home: Ship, push: Push = "steady") {
   const foe = nearestShip(w, home.side === "navy" ? "rim" : "navy", home.x, home.z);
-  const axis = foe ? Math.atan2(foe.z - home.z, foe.x - home.x) : home.a;
+  const axis = foe ? dm.atan2(foe.z - home.z, foe.x - home.x) : home.a;
   const d = home.defense ?? defenseOf(w, home.side), at = shapeZones(d, fighters, axis), danger = d.danger ? dangerMan(fighters) : undefined;
   fighters.forEach((g, i) => order(g, g === danger ? { ...at[i], danger: true } : at[i], push, "screen"));
 }
