@@ -25,7 +25,6 @@ const TAP = mini('<path d="M22 14a8 8 0 0 1-8 8"/><path d="M18 11v-1a2 2 0 0 0-2
 const SPLIT = mini('<path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3"/><path d="m15 9 6-6"/>');
 const SPLINE = mini('<circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M5 17A12 12 0 0 1 17 5"/>');
 const SCISSORS = mini('<circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/>');
-const SEND = mini('<path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/>');
 const HEADPHONES = mini(PHONES_D);
 const MOON = mini('<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>');
 /** Each LFO shape drawn as its own little wave (the word in the tooltip). */
@@ -131,8 +130,8 @@ export function mountMixer(m: Mixer, o: { far?: (ch: Ch) => boolean; extra?: HTM
     const deck = DECK_CHANNEL.indexOf(ch as 1 | 2);
     const k = (key: "trim" | Band | "send1" | "send2", label: string, title: string, show: (v: number) => string, size: "s" | "m" = "m") =>
       add(knob({ label, title: `${title}, channel ${n + 1}`, min: key.startsWith("send") ? 0 : -1, max: 1, reset: 0, size, get: () => s()[key], put: (v) => m.set(ch, key, v), show })).box;
-    const sends = el("div", { class: "mx-pair" });
-    sends.append(k("send1", `${SEND}1`, "Aux send 1", PCT, "s"), k("send2", `${SEND}2`, "Aux send 2", PCT, "s"));
+    const sends = el("div", { class: "mx-pair mx-sends" });
+    sends.append(k("send1", "", "S: aux send 1", PCT, "s"), k("send2", "", "R: aux send 2", PCT, "s"));
     strip.append(sends, k("trim", "TRIM", "Input level: -12 to +12 dB", (v) => DB(trimDb(v))));
     for (const b of ["high", "hiMid", "loMid", "low"] as const)
       strip.append(k(b, BAND_SHORT[b], b === "high" || b === "low" ? `${BAND_LABEL[b]}: +6 dB to a full kill` : `${BAND_LABEL[b]}: +6 dB to -26 dB`, (v) => (bandDb(b, v) <= -80 ? "KILL" : DB(bandDb(b, v)))));
@@ -167,7 +166,7 @@ export function mountMixer(m: Mixer, o: { far?: (ch: Ch) => boolean; extra?: HTM
   const split = round(SPLIT, "Split cue: one output (a laptop's headphones), the cue in your left ear and the master in your right", "mx-split");
   split.addEventListener("click", () => m.setSplit(!m.split));
   out.append(el("div", { class: "mx-rule" }), split);
-  out.append(add(knob({ label: "MIX", title: "Headphones: the cue (left) to the master (right)", min: 0, max: 1, reset: 0, size: "s", get: () => m.cueBlend, put: (v) => m.setCueBlend(v), show: (v) => `${Math.round((1 - v) * 100)}/${Math.round(v * 100)}` })).box);
+  out.append(add(knob({ label: "CUE/MST", title: "Headphones: what you hear, all cue (left) to all master (right)", min: 0, max: 1, reset: 0, get: () => m.cueBlend, put: (v) => m.setCueBlend(v), show: (v) => `${Math.round((1 - v) * 100)}/${Math.round(v * 100)}` })).box);
   out.append(add(knob({ label: "LEVEL", title: "Headphone level", min: 0, max: 1, reset: 0.8, size: "s", get: () => m.phones, put: (v) => m.setPhones(v), show: PCT })).box);
   out.append(el("div", { class: "mx-jack", title: "Headphones" }, `<i></i>${HEADPHONES}`));
   const night = button(MOON, "Night: the face turned down and the lit controls glowing brighter, for a dark booth", "mx-night");
