@@ -156,6 +156,19 @@ meet stand off `LINE.stand` apart, every craft holding its slot (screen a line a
 line) and firing on the nearest of the wing it faces, weaker at the edge of its reach. A wing sent at bombers or scouts
 closes to point blank; one near the ship it was sent at breaks into a strafing run. Test: `test/lines.test.ts`.
 
+**The hunt (#6824):** every quick battle and the Armada is a hunt. Their carrier spools its jump and keeps out of
+your guns' reach, and its fighters hold you off. Both decks hold their wings until they are launched. Press
+**Launch** (↵) to send up the picked wings (all of them with none picked); they go to your line. A play or a drag
+sent to a wing on deck launches it too. A wave crossing open space is under the other side's long fire all the way
+(`EXPOSE` in `src/sim/world.ts`), so a wave launched from far arrives weaker than the same wave launched near. Close
+in first, then launch. The Lumidian captains time their own launch by temper (`TEMPER_LAUNCH` in `src/sim/ai.ts`):
+a zealot launches far and early, a pragmatist at middle range, a cagey captain when you are close. Any captain
+scrambles once your wings come near. The goal line opens with the beat: *Decks holding*, *Their wave*, *Hold the
+line*, *Our counter*. Hold the deck all battle and the carrier jumps: in the hunt that is a loss. Its jump spools
+280 s (`JUMP` in `src/sim/scenarios.ts`). On 8 seeds × 3 tempers, `autoCommander` launching by the book wins
+75%, launching everything at once 12.5%, and never launching 0%. The lessons, the Theater and the Chase don't hunt
+yet. Test: `test/hunt.test.ts`.
+
 **The view** (#6823): the battles are a big map, so the camera goes from one hull up close out to the whole battle on one
 screen (the furthest zoom fits the planet and both fleets, from `mapBounds` in `src/view/minimap.ts`; the theater and
 small worlds keep their old reach). Far off, a hull is a chevron and a craft a dot, ours white-blue and theirs orange:
@@ -298,5 +311,5 @@ with its order, the Liberation admiral's temper and doctrine) and the campaign c
 has `field`: supply, strongpoints, what you see and last saw); `select(...ids)`, `mark(id)`, `play(id)`, `push(p)`, `formation(f)`,
 `flagship('broadside' | 'rake' | 'hold')`, `board(id)` (the shuttles, at a ship dead in the water), `lane()`, `orderAt(x, z)`, `power(p)` command; for cards, `table()`, `cards()`,
 `save(name, arms)` (arms: `{role, pts: [toBow, toStarboard][]}`), `call(card, target?)` and `test(card)`; `earned()` and `unlockAll(on)` for earned plays (`play(id)` is never
-refused); `run(seconds, plan?)` plays the battle ahead at once, with a level's own plan flying it when `plan` is true. In the Rusty Buns repo, `bun run probe fleet-commander "/?battle=quick"` reads it from headless
+refused); `launch()` presses Launch, `run(seconds, plan?)` plays the battle ahead at once, with a level's own plan flying it when `plan` is true. In the Rusty Buns repo, `bun run probe fleet-commander "/?battle=quick"` reads it from headless
 Chrome.

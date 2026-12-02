@@ -44,7 +44,7 @@ test("drag a wing onto their ship to attack it, to open space to move, back to t
   };
 
   // A quick battle with the wings out of the hangar, held still, and the camera over a wing and their carrier.
-  await tab.eval("(fleetCommander.quick(1), fleetCommander.pause(true), fleetCommander.run(15), 0)");
+  await tab.eval("(fleetCommander.quick(1), fleetCommander.pause(true), fleetCommander.launch(), fleetCommander.run(15), 0)");
   let b = await battle();
   const g = b.wings.find((g) => g.side === "navy" && g.state === "out")!;
   const carrier = b.ships.find((s) => s.side === "rim" && s.kind === "carrier" && !s.dead)!;

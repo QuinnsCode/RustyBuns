@@ -1,12 +1,21 @@
 // The battle's goal in one plain line, always on screen. It follows the takedown: their quarry's shields, then its
 // drive, then its engines, then the kill. Read from the world each HUD tick, so it changes the moment the goal does.
-import { ship, spooling, type Ship, type World } from "../sim/world.ts";
+import { phase, ship, spooling, type Phase, type Ship, type World } from "../sim/world.ts";
 
 /** The Lumidian capital ship this battle is about: the one spooling its jump, or else the first with a drive and engines. */
 const quarry = (w: World): Ship | undefined =>
   spooling(w) ?? w.ships.find((s) => !s.dead && s.side === "rim" && s.core && !s.core.jumped);
 
+/** The hunt's beat (#6824), said first on the goal line: no new panel, the same one line. */
+const PHASE_WORD: Record<Phase, string> = { deck: "Decks holding", wave: "Their wave", hold: "Hold the line", counter: "Our counter" };
+
+/** The goal, after the hunt's beat when there is one ("Hold the line · Strip the Hearthfire's shields before they jump"). */
 export function goalLine(w: World): string {
+  const p = phase(w), goal = theGoal(w);
+  return p ? `${PHASE_WORD[p]} · ${goal}` : goal;
+}
+
+function theGoal(w: World): string {
   const e = w.goal?.escort;
   if (e) return `Get the ${ship(w, e.ship)?.name ?? "convoy"} into the green ring`;
   // In the fog the Theater's goal is the board, not a ship you may not have seen yet.

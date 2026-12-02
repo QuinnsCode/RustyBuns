@@ -226,35 +226,40 @@ export function response(bands: readonly ChannelDsp[], preset: readonly ChannelD
 
 /** What a speaker needs of a crossover on its own: whether it is powered (its DSP is inside) or passive (it takes amp
  *  channels), the split inside it (Hz, where the sheet gives it), the settings its own menu offers against a sub or a
- *  top, in plain words, and the sheet read. */
-export type BoxCrossover = { drive: "powered" | "passive"; internalHz?: number; menu?: { edge: "hp" | "lp"; hz: readonly number[] }; says: string; ref: string };
+ *  top, in plain words, and the sheet read. Where the maker doesn't publish the split, `estimate` holds ours, marked as
+ *  one: never the maker's figure (#6780). */
+export type BoxCrossover = { drive: "powered" | "passive"; internalHz?: number; menu?: { edge: "hp" | "lp"; hz: readonly number[] }; says: string; ref: string; estimate?: Estimate };
+/** A split no maker's sheet gives: our figures (Hz, low to high) and how we got them. */
+export type Estimate = { hz: readonly number[]; why: string };
+/** The Res2's and Res 2SH's 8" and 1": the Res 2S8, the same 8" on its own, is sheeted to 5 kHz. */
+const f1EightOne: Estimate = { hz: [5000], why: 'estimate: the Res 2S8 (the same 8" horn alone) is sheeted 250 Hz-5 kHz, so the 1" likely takes over near 5 kHz' };
 const K2: BoxCrossover = { drive: "powered", internalHz: 2000, menu: { edge: "hp", hz: [80, 100, 125] }, says: "powered: its own DSP splits it inside at 2 kHz; over a sub, high-pass it at 80, 100 or 125 Hz, the sub's low-pass at the same", ref: "QSC K.2 FAQ (HF crossover); KS Series Crossover Settings: Do and Don't (the K.2's high-pass settings)" };
 const oneWay = (ref: string): BoxCrossover => ({ drive: "passive", says: "passive, one way: no network inside; the amp channel's DSP sets its whole band", ref });
 const airMotion: BoxCrossover = { drive: "passive", internalHz: 1700, says: 'two amp channels: the 12" on one, the 8" and 1.5" on another, split inside at 1.7 kHz', ref: "Air Motion guide UG10519" };
-/** Every speaker in the catalog, by gear id. A split the maker doesn't publish is left out and said so. */
+/** Every speaker in the catalog, by gear id. A split the maker doesn't publish stays out of `internalHz`: our `estimate` says so. */
 export const BOX_CROSSOVERS: Readonly<Record<string, BoxCrossover>> = {
   "top-12-powered": K2,
   "fill-8-powered": K2,
   "sub-18": { drive: "powered", menu: { edge: "lp", hz: [80, 100] }, says: "powered sub: low-pass it at 80 Hz (the default for K.2 and CP tops) or 100 Hz", ref: "KS118 manual and FAQ" },
-  "wedge-12": { drive: "powered", menu: { edge: "hp", hz: [80] }, says: "powered: its own DSP splits it inside; its Ext Sub voicings high-pass it at 80 Hz", ref: "QSC CP12 presets (Default Ext Sub, Dance Ext Sub)" },
+  "wedge-12": { drive: "powered", menu: { edge: "hp", hz: [80] }, says: "powered: its own DSP splits it inside (point not published; estimated near 2 kHz); its Ext Sub voicings high-pass it at 80 Hz", ref: "QSC CP12 presets (Default Ext Sub, Dance Ext Sub)", estimate: { hz: [2000], why: "estimate: QSC's K.2 two-ways split at 2 kHz; the CP12, a 12\" and a 1.4\" compression driver, is taken the same" } },
   "line-array-10": { drive: "powered", internalHz: 1500, menu: { edge: "hp", hz: [80, 100] }, says: "powered: its own DSP splits it inside at 1.5 kHz; over a sub, high-pass it at 80 Hz (100 for older subs)", ref: "QSC LEAF waveguide white paper; L Class LA108/LA112 user manual" },
   "top-15-passive": { drive: "passive", internalHz: 2200, says: "passive two-way: its own network splits at 2.2 kHz, so one amp channel runs it full range", ref: "JBL JRX215 product page: crossover frequency 2.2 kHz" },
   "wedge-12-passive": { drive: "passive", internalHz: 2000, says: "passive two-way: its own network splits at 2.0 kHz, so one amp channel runs it full range", ref: "JBL PRX412M spec sheet: crossover frequency 2.0 kHz" },
-  "line-array-box": { drive: "passive", says: "passive, four amp channels (LF, LF, MF, HF): the split points are in the maker's amp presets, not published (its full-range preset reaches 45 Hz, its 80 preset 80 Hz)", ref: "JBL VTX A12 spec sheet and user manual" },
+  "line-array-box": { drive: "passive", says: "passive, four amp channels (LF, LF, MF, HF): the maker's split points are in its amp presets, not published; estimated at 300 Hz and 1.2 kHz (its full-range preset reaches 45 Hz, its 80 preset 80 Hz)", ref: "JBL VTX A12 spec sheet and user manual", estimate: { hz: [300, 1200], why: 'estimate: usual points for two 12" LF, 5.5" MF cones and compression-driver HF; no public source' } },
   "cab-4x12": { drive: "passive", says: "passive, four 12s full range: no crossover, the guitar amp drives it", ref: "Marshall 1960A: a 4x12 guitar cabinet" },
-  "stack-mid-high": { drive: "passive", says: 'two amp channels: the 15" on one, the 8" and 1" on another through their own passive network (its point not published)', ref: "F1 crossover settings, Res2 with BR221" },
+  "stack-mid-high": { drive: "passive", says: 'two amp channels: the 15" on one, the 8" and 1" on another through their own passive network (its point not published; estimated near 5 kHz)', ref: "F1 crossover settings, Res2 with BR221", estimate: f1EightOne },
   "stack-mid-bass": oneWay("F215 MkII sheet, 55-250 Hz"),
   "horn-sub-21": oneWay("F221 sheet, 25-125 Hz"),
   "horn-sub-18": oneWay("F218 MkII sheet"),
   "horn-sub-24": oneWay("F124 sheet D0037-01, 35-160 Hz"),
   "infra-sub-18": oneWay("Infrabass 218 sheet D0059-00"),
-  "skeletal-mid-high": { drive: "passive", says: 'passive: its own network splits the 8" and 1" (its point not published); it plays from 250 Hz', ref: "Res 2SH sheet D0028-01, 250 Hz-18 kHz" },
+  "skeletal-mid-high": { drive: "passive", says: 'passive: its own network splits the 8" and 1" (its point not published; estimated near 5 kHz); it plays from 250 Hz', ref: "Res 2SH sheet D0028-01, 250 Hz-18 kHz", estimate: f1EightOne },
   "skeletal-mid": oneWay("Res 2S8 sheet, 250 Hz-5 kHz"),
   "sculpted-3way": airMotion,
   "sculpted-3way-lh": airMotion,
   "arc-sub-18": oneWay("Arcline 118 sheet TD10753-2.0"),
   "triple-21-sub": oneWay("Incubus guide UG10570-3.0"),
-  "synergy-horn": { drive: "passive", says: "passive: three ways on one amp channel through its own network (points not published)", ref: "SH50 sheet" },
+  "synergy-horn": { drive: "passive", says: "passive: three ways on one amp channel through its own network (points not published; the upper one estimated near 1.35 kHz)", ref: "SH50 sheet", estimate: { hz: [1350], why: "estimate: a diyaudio forum post (SH50 passive vs active) puts its upper point at 1350 Hz, unverified; Danley's networks aren't plain slopes, and the lower point has no public figure" } },
   "tapped-horn-18": oneWay("TH118 sheet: high-pass it at 30 Hz, 24 dB Butterworth"),
   "tri-amp-top": { drive: "passive", says: 'tri-amped: three amp channels (12", 6.5", 1"), no network inside; split at 1.3 and 8 kHz in the drive rack', ref: "Turbosound Flashlight manual, issue 1.4" },
   "tri-amp-bass": oneWay("Turbosound Flashlight manual: up to 150 Hz"),

@@ -77,6 +77,19 @@ test.each([
   expect([box.drive, box.internalHz, box.menu?.hz]).toEqual([drive, internal, menu && [...menu]]);
 });
 
+// splits no maker publishes (#6780): our estimate, never passed off as the sheet's
+test.each([
+  ["line-array-box", [300, 1200]], // JBL VTX A12
+  ["stack-mid-high", [5000]], // F1 Res2's 8" and 1"
+  ["skeletal-mid-high", [5000]], // F1 Res 2SH
+  ["synergy-horn", [1350]], // Danley SH50's upper point
+  ["wedge-12", [2000]], // QSC CP12
+] as const)("%s's unpublished split is an estimate", (id, hz) => {
+  const box = BOX_CROSSOVERS[id]!;
+  expect([box.internalHz, box.estimate?.hz]).toEqual([undefined, [...hz]]);
+  expect(box.estimate?.why).toStartWith("estimate:");
+});
+
 test("every speaker in the catalog says what splits it, and powered is what has no ohms", () => {
   for (const id of GEAR_IDS) {
     const speaker = gear(id).speaker;

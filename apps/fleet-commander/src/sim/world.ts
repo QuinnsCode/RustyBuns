@@ -225,6 +225,9 @@ export interface World {
   layers: boolean;
   /** How big the map is (`MAP`): 1 everywhere in the theater and in a bare world, `BIG` in the battles. */
   scale: Scale;
+  /** The hunt (#6824), the loop of the big map's battles: decks hold their wings until launched, and a wave crossing
+   *  open space is under fire all the way (`EXPOSE`). Off in the theater, the lessons and the Chase (for now). */
+  hunt: boolean;
 }
 
 /** A boarding shuttle full of marines: slow, thin-skinned, and docked once it reaches its ship. */
@@ -359,7 +362,7 @@ export function emptyWorld(seed: number, mode: World["mode"] = "flagship"): Worl
     rimTemper: "zealot", rimDoctrine: "steady", rimIntent: "", rimNext: 0,
     flagship: 0, limit: 480,
     stats: { navyCraftLost: 0, rimCraftLost: 0, torpsShot: 0, torpsHit: 0, splits: 0, shipsLost: { navy: 0, rim: 0 }, dealt: { navy: { guns: 0, torps: 0, craft: 0, rake: 0, mines: 0 }, rim: { guns: 0, torps: 0, craft: 0, rake: 0, mines: 0 } } },
-    groupN: 0, field: null, goal: null, shuttles: BOARD.shuttles, boarders: [], capture: null, taken: [], layers: false, scale: SMALL,
+    groupN: 0, field: null, goal: null, shuttles: BOARD.shuttles, boarders: [], capture: null, taken: [], layers: false, scale: SMALL, hunt: false,
   };
 }
 
@@ -482,6 +485,54 @@ export function addWing(w: World, home: Ship, role: Role, name: string, size: nu
   };
   w.wings.push(g);
   return g;
+}
+
+// ---------------------------------------------------------------- the hunt (#6824)
+
+/** A wing's `launchAt` while its deck holds it: it waits there until a launch (`launchWings`, or any play or route
+ *  sent to it) gives it a time. */
+export const ON_DECK = Infinity;
+export const onDeck = (g: Wing) => g.state === "launching" && g.launchAt === ON_DECK;
+/** Launch the wings among `ws` still on deck, `gap` s apart. Answers how many went. */
+export function launchWings(w: World, ws: Wing[], gap = 1.5) {
+  let n = 0;
+  for (const g of ws) if (onDeck(g) && (alive(g).length || !g.craft.length)) g.launchAt = w.t + n++ * gap;
+  return n;
+}
+/** When a wing home from a sortie (or rebuilt from spares) goes out again: in the hunt it waits on deck. */
+const relaunch = (w: World, at: number) => (w.hunt ? ON_DECK : at);
+
+/** Open space: a wing further than `cover` from every hull of its own side, and not yet inside `close` of an enemy
+ *  hull (where point defence takes over), is under their long fire while any enemy hull is within `reach`. Each craft
+ *  takes a hit of `dmg` with a chance of `rate` a second, so what a wave loses grows with the open space it crosses:
+ *  launch from far and it arrives weaker. A loose wing jinks out of some of it, a tight one draws more. Distances are
+ *  in the small map's units, times the map's spread. */
+export const EXPOSE = { cover: 250, close: 300, reach: 2600, rate: 0.03, dmg: 12 };
+
+function expose(w: World, g: Wing, dt: number) {
+  const k = w.scale.spread, foe: Side = g.side === "navy" ? "rim" : "navy";
+  const own = nearestShip(w, g.side, g.x, g.z), them = nearestShip(w, foe, g.x, g.z);
+  if (!them || !sees(w, foe, g.id)) return;
+  const d = dist(g.x, g.z, them.x, them.z);
+  if (d < EXPOSE.close * k || d > EXPOSE.reach * k || (own && dist(g.x, g.z, own.x, own.z) < EXPOSE.cover * k)) return;
+  const p = EXPOSE.rate * dt * (g.formation === "loose" ? 0.6 : g.formation === "tight" ? 1.2 : 1);
+  for (const c of alive(g)) if (rand(w) < p) { hitCraft(w, g, c, EXPOSE.dmg); fx(w, "bolt", foe, them.x, them.z, c.x, c.z, g.alt); }
+}
+
+/** Which beat of the hunt the battle is in, for the HUD: `wave` their fighters out and crossing toward us, `hold`
+ *  their wave on our line (within `HOLD` of one of our hulls), `counter` our strike out at their ships, `deck` both
+ *  decks holding. Null outside the hunt. */
+export type Phase = "deck" | "wave" | "hold" | "counter";
+export const HOLD = 600;
+export function phase(w: World): Phase | null {
+  if (!w.hunt) return null;
+  const out = (side: Side) => w.wings.filter((g) => g.side === side && g.state === "out" && alive(g).length > 0);
+  const rim = out("rim").filter((g) => g.order.k === "attack" || g.order.k === "man" || g.dive);
+  const onUs = (g: Wing) => w.ships.some((s) => !s.dead && s.side === "navy" && dist(g.x, g.z, s.x, s.z) < HOLD * w.scale.spread);
+  if (rim.some(onUs)) return "hold";
+  if (rim.length) return "wave";
+  if (out("navy").some((g) => g.order.k === "attack" || g.route.length > 0)) return "counter";
+  return "deck";
 }
 
 /** Put a wing in a layer. A zone it holds moves with it, and so does the band a press will go back to. */
@@ -999,13 +1050,14 @@ function stepWing(w: World, g: Wing, dt: number) {
   if (g.state === "docked") return;
   // A hangar with marines in it launches nothing.
   if (g.state === "launching") return w.capture?.target === g.home ? undefined : launch(w, g);
+  if (w.hunt && g.state === "out" && !g.dive) expose(w, g, dt);
   const live = alive(g);
   if (!live.length) {
     // A wing wiped out is rebuilt from its ship's spare craft 20 s later, while the ship lives.
     const home = ship(w, g.home);
     if (home && home.reserve >= 2 && w.capture?.target !== home.id && g.craft.length && w.t - g.wipedAt > (boardable(home) ? TAKEDOWN.rebuild : 20)) {
       g.size = Math.min(g.size, home.reserve); home.reserve -= g.size;
-      g.craft = []; g.state = "launching"; g.launchAt = w.t + 2; g.waypoint = null; g.later = null; g.route = [];
+      g.craft = []; g.state = "launching"; g.launchAt = boardable(home) ? w.t + 2 : relaunch(w, w.t + 2); g.waypoint = null; g.later = null; g.route = [];
       g.order = { k: "escort", target: home.id, targetIs: "ship" };
       g.dive = false;
     }
@@ -1029,6 +1081,7 @@ function stepWing(w: World, g: Wing, dt: number) {
     g.order = { k: "zone", a, out: dist(s.x, s.z, g.x, g.z) / w.scale.craft, axis: a, on: 0 };
   }
   if (g.state === "out" && g.order.k === "zone") { pressPick(w, g, g.order); if (g.order.k === "zone") zonePick(w, g, g.order, dt); }
+
   // Out of torpedoes: bombers go home to rearm.
   if (g.role === "bomber" && g.state === "out" && live.every((c) => c.torps === 0) && ship(w, g.home)) {
     g.state = "returning";
@@ -1076,7 +1129,8 @@ function stepWing(w: World, g: Wing, dt: number) {
     if (g.route.length && goal === g.route[0] && dist(g.x, g.z, goal.x, goal.z) < 40 * P) { g.route.shift(); if (!g.route.length) g.groupAt = w.t; }
     if (g.state === "returning" && d < 60 * P) {
       const home = ship(w, g.home);
-      g.state = "launching"; g.launchAt = w.t + (home && boardable(home) ? 2 : 6);
+      // A ship dead in the water throws her flights straight back up; any other deck holds them in the hunt.
+      g.state = "launching"; g.launchAt = home && boardable(home) ? w.t + 2 : relaunch(w, w.t + 6);
       g.order = { k: "escort", target: g.home, targetIs: "ship" }; g.waypoint = null; g.route = [];
       for (const c of live) { c.torps = st.torps; c.hp = st.hp; }
       return;
@@ -1279,6 +1333,8 @@ function judge(w: World) {
   const rimLeft = w.ships.some((s) => !s.dead && s.side === "rim") || w.waves.some((v) => !v.done);
   const away = w.ships.find((s) => s.core?.jumped);
   if (away && w.goal) { w.outcome = "loss"; w.why = w.goal.why; return; }
+  // The hunt: their quarry away is the hunt lost, whatever else of theirs is left.
+  if (away && w.hunt) { w.outcome = "loss"; w.why = `The ${away.name} jumped clear: they held you off long enough.`; return; }
   if (!rimLeft) { w.outcome = away ? "draw" : "win"; w.why = away ? `The ${away.name} jumped clear. Nothing else of theirs is left.` : w.goal?.cleared ?? `Every Lumidian hull over ${w.planet.name} is broken. The base is yours to take.`; return; }
   if (w.t >= w.limit) {
     if (w.goal) { w.outcome = w.goal.onTime; w.why = w.goal.why; }
