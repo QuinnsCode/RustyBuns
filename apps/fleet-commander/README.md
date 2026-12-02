@@ -118,9 +118,19 @@ and the drag is its route. Drag across your wings' paths from open space and the
 space anywhere else it's a box that picks. While you drag, a line, a ring and words by the pointer say what letting
 go will order; drag back to where you began and it orders nothing. A play or card that needs a target (Q, E, a hand
 card) waits after you press it: drag onto a ship, or tap one (press it again to use the marked ship; Esc drops it).
-**A S D** are stances (eager, steady, wary: how hard the wings press), not orders. Two fingers or the middle button
-move the view, a pinch or the wheel zooms. The code is the pointer handlers in `src/main.ts` and `src/view/drag.ts`;
-test: `test/drag.test.ts`.
+Two fingers or the middle button move the view, a pinch or the wheel zooms. The code is the pointer handlers in
+`src/main.ts` and `src/view/drag.ts`; test: `test/drag.test.ts`.
+
+**The wing is the unit (#6866):** you never steer one fighter. Pick wings (click, Shift-click, a box, the roster rows, the
+number keys; picked wings wear a ring on the table and a lit row in the roster), pick a play (its button or key), then
+its target: a Lumidian ship, one of their wings, or a place (drag the picked wings there, or tap it). The whole group
+runs that play on it. A plain drag is the quick form: it moves or attacks with every picked wing. **How hard** is one
+control of three steps, **A** probe (feel them out, fall back after 20 s in contact or a quarter of the craft lost),
+**S** steady (press a minute, break off at half lost) and **D** all in (never break off); it also sets how far a wing
+reaches for a fight and how hard it hits and is hit. Every order you give carries it, and pressing it re-sets the
+picked wings. It replaced the A S D stances. The Lumidian captains use the same steps by temper (`TEMPER_PUSH` in
+`src/sim/ai.ts`: a zealot all in, a pragmatist steady; a cagey captain keeps each play's own until the chase is
+retuned for it). The steps are `PUSH` in `src/sim/world.ts`; tests: `test/push.test.ts`, `test/group-play.test.ts`.
 
 **Controls:** Theater, desktop: drag a box to pick, right-click to move or attack, right-drag a route, **K** ping,
 the minimap (click to look, right-click to order) and the screen edges or arrows move the view, the middle button
@@ -128,7 +138,7 @@ drags it, wheel to zoom. Every battle, desktop: **1-6** pick a wing (Shift adds)
 mark it, right-click to order the selection there, right-drag to draw it a route (Shift adds an arm; **P** is the pen
 for a plain drag). **Q W E R T Y** call plays (torpedo run, pincer, hammer and anvil,
 screen, hunt, feint), **U** zone defense (each fighter wing covers a field of space, the faint glow on the table, and picks up what flies into it: fast where the field is thick, slow or never at its edges and seams), **I** man
-defense (each shadows one enemy wing, and holds where it is if it loses sight of it), **-** and **=** drop or push up the line your zones hold, **H** recalls. **A S D** stance (eager, steady, wary), **Z X C** formation (tight, screen,
+defense (each shadows one enemy wing, and holds where it is if it loses sight of it), **-** and **=** drop or push up the line your zones hold, **H** recalls. **A S D** how hard (probe, steady, all in), **Z X C** formation (tight, screen,
 loose). **Space** Foresight, **M** Fleet Trance, **N** Command Voice. The camera rides your flagship: the middle button or arrows to
 look further out, **F** back on it, wheel to zoom, **L** holo table or cinema, **.** speed, **Tab** next target. · Phone: drag a wing onto a ship or open space (hold first for a route); tap a card to pick it, tap a play and drag onto its target; with a
 wing picked, tap open space to send it there; the pen button, then a drag, draws a route (a second route onto the same ship within 10 s is another arm). Two fingers pan and pinch to zoom.
@@ -263,7 +273,7 @@ character, set and ship is a placeholder until a GLB named after its id lands in
 `window.fleetCommander.state()` returns the screen, the battle (time, outcome, focus, the base, every ship and wing
 with its order, the Liberation admiral's temper and doctrine) and the campaign chase. `quick(seed)`, `armada(seed)`, `campaign(seed)`,
 `engage()` (fight the phase), `jump(watches)` (between systems) and `pass('obey' | 'cover' | 'refuse')` (the Director's order at the Core) start things, and `theater(seed)` the Theater (`ping()`, `buy(what)`, `box(x1, y1, x2, y2)` there; its state
-has `field`: supply, strongpoints, what you see and last saw); `select(...ids)`, `mark(id)`, `play(id)`, `stance(s)`, `formation(f)`,
+has `field`: supply, strongpoints, what you see and last saw); `select(...ids)`, `mark(id)`, `play(id)`, `push(p)`, `formation(f)`,
 `flagship('broadside' | 'rake' | 'hold')`, `board(id)` (the shuttles, at a ship dead in the water), `lane()`, `orderAt(x, z)`, `power(p)` command; for cards, `table()`, `cards()`,
 `save(name, arms)` (arms: `{role, pts: [toBow, toStarboard][]}`), `call(card, target?)` and `test(card)`; `earned()` and `unlockAll(on)` for earned plays (`play(id)` is never
 refused); `run(seconds, plan?)` plays the battle ahead at once, with a level's own plan flying it when `plan` is true. In the Rusty Buns repo, `bun run probe fleet-commander "/?battle=quick"` reads it from headless

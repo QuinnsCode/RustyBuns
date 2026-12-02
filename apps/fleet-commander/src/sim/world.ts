@@ -9,7 +9,20 @@ import { clamp, len, nextRandom } from "@rustybuns/util";
 import type { Pending } from "./plays.ts";
 import { WING_CALLS, type Role, type ShipKind, type Side } from "../names.ts";
 
-export type Stance = "attack" | "neutral" | "defend";
+/** How hard a wing goes at what it is told to: the one place eagerness lives (#6866). Every order carries one.
+ *  - `probe`: in, feel them out, and fall back early, with few losses;
+ *  - `steady`: press a while, and break off once it is going badly;
+ *  - `allin`: never break off.
+ *  `len` is how long it presses once it is in contact (s), `loss` the share of its craft it will lose before it breaks
+ *  off (1: all of them). `engage` is how far it reaches for a fight, `hit` what its guns do, `taken` what it takes
+ *  (a wing going all in flies into the guns), `react` how fast a zone wing jumps on what flies into its field. */
+export const PUSHES = ["probe", "steady", "allin"] as const;
+export type Push = (typeof PUSHES)[number];
+export const PUSH: Record<Push, { len: number; loss: number; engage: number; hit: number; taken: number; react: number }> = {
+  probe: { len: 20, loss: 0.25, engage: 170, hit: 0.85, taken: 0.75, react: 2.5 },
+  steady: { len: 60, loss: 0.5, engage: 250, hit: 1, taken: 1, react: 3 },
+  allin: { len: Infinity, loss: 1, engage: 360, hit: 1.25, taken: 1.15, react: 3.5 },
+};
 export type Formation = "tight" | "screen" | "loose";
 export type Approach = "direct" | "left" | "right" | "rear";
 /** How high a wing flies over the flat table: -1 low, 0 level (where every capital ship sits), 1 high. */
@@ -112,7 +125,7 @@ export interface Craft { id: number; x: number; z: number; vx: number; vz: numbe
 
 export interface Wing {
   id: number; side: Side; role: Role; name: string; home: number;
-  craft: Craft[]; stance: Stance; formation: Formation; order: WingOrder; approach: Approach;
+  craft: Craft[]; formation: Formation; order: WingOrder; approach: Approach;
   /** The wing's anchor: the point its craft keep formation round. */
   x: number; z: number;
   state: "docked" | "launching" | "out" | "returning";
@@ -122,7 +135,11 @@ export interface Wing {
   /** A route drawn on the table: points to pass, in order, before the waypoint and the order. */
   route: { x: number; z: number }[];
   /** An order the play put off until a time (a feint's real strike). */
-  later: { at: number; order: WingOrder; approach: Approach; stance: Stance } | null;
+  later: { at: number; order: WingOrder; approach: Approach; push: Push } | null;
+  /** How hard it goes at its order (`PUSH`); when it first came into contact on it (0: not yet), and how many craft
+   *  it had then, which its losses count against (both start again when it is sent at something else, `pressOn`: what it presses, 0 none). When it last broke off.
+   *  `breaks`: its order said how hard, so it breaks off by it; a play's own call (no how-hard given) holds on as it always did. */
+  push: Push; breaks: boolean; pressOn: number; pressFrom: number; pressSize: number; brokeAt: number;
   size: number;
   /** When its leader last spoke, so the comms don't stutter. */
   saidAt: number;
@@ -250,10 +267,10 @@ const GATHER = 45;
  *  seconds, the first flight ramming for `dive` damage a craft. */
 export const TAKEDOWN = { drive: 0.2, engine: 0.25, warn: 6, holds: 0.15, flight: 5, rebuild: 6, dive: 110 };
 /** Zone defense. Its anchor sits `out` from the flagship. A wing's reach is its gun range (`gun`) plus what its speed
- *  covers in `react` seconds (a keener stance reacts sooner), `stretch` times that along the threat axis. Its field is
+ *  covers in `react` seconds (`PUSH`: a wing going harder reacts sooner), `stretch` times that along the threat axis. Its field is
  *  1 at the anchor and falls off like a cloud: under `floor` the wing picks nothing up, and above it the chance of a
  *  pick-up each second is `rate` times the field squared (twice that for the prey it is built for). */
-export const ZONE = { out: 520, gun: 70, react: { attack: 3.5, neutral: 3, defend: 2.5 }, stretch: 1.6, floor: 0.15, rate: 2 };
+export const ZONE = { out: 520, gun: 70, stretch: 1.6, floor: 0.15, rate: 2 };
 export const FOCUS = { foresight: 40, trance: 60, voice: 25, foresightS: 25, tranceS: 15, voiceS: 40 };
 /** Seconds an order to the wings spends on the radio before they act on it; Command Voice makes it none. */
 export const COMMS_LAG = 1;
@@ -432,7 +449,7 @@ export function mix(w: World, side: Side) {
 /** A wing in `home`'s hangar, launched at `at` seconds (docked until then). */
 export function addWing(w: World, home: Ship, role: Role, name: string, size: number, at = 0): Wing {
   const g: Wing = {
-    id: w.nextId++, side: home.side, role, name, home: home.id, craft: [], stance: "neutral", formation: role === "bomber" ? "tight" : "screen",
+    id: w.nextId++, side: home.side, role, name, home: home.id, craft: [], push: "steady", breaks: false, pressOn: 0, pressFrom: 0, pressSize: size, brokeAt: -99, formation: role === "bomber" ? "tight" : "screen",
     order: { k: "escort", target: home.id, targetIs: "ship" }, approach: "direct", x: home.x, z: home.z,
     state: "launching", launchAt: at, group: 0, groupAt: 0, staged: true, waypoint: null, later: null, route: [], size, saidAt: -99, wipedAt: 0, dive: false, layer: 0, alt: 0,
   };
@@ -481,7 +498,7 @@ export function zoneCentre(w: World, g: Wing, o: { a: number; out: number }) {
 }
 
 /** A wing's reach in a zone, across its lobe. */
-const zoneReach = (g: Wing) => ZONE.gun + CRAFT[g.role].speed * ZONE.react[g.stance];
+const zoneReach = (g: Wing) => ZONE.gun + CRAFT[g.role].speed * PUSH[g.push].react;
 /** A zone's lobe as a shape to draw: its anchor, half-lengths along and across `axis`. */
 export const zoneGlow = (w: World, g: Wing, o: Extract<WingOrder, { k: "zone" }>) => ({ ...zoneCentre(w, g, o), along: zoneReach(g) * ZONE.stretch, across: zoneReach(g), axis: o.axis, alt: g.alt });
 
@@ -602,7 +619,7 @@ function cornered(w: World, s: Ship) {
   s.core!.surge.forEach((role, i) => {
     const g = addWing(w, s, role, nextCall(w, s.side), TAKEDOWN.flight, w.t);
     g.order = { k: "attack", target: w.flagship, targetIs: "ship" };
-    g.stance = "attack";
+    g.push = "allin";
     g.dive = i === 0;
   });
 }
@@ -899,7 +916,15 @@ function nearestFoeCraft(w: World, g: Wing, x: number, z: number, r: number, pre
   return best;
 }
 
-const ENGAGE: Record<Stance, number> = { attack: 360, neutral: 250, defend: 170 };
+/** A wing that has pressed as hard as it was told falls back: home to its deck, or onto its side's flagship with no
+ *  deck left. */
+function breakOff(w: World, g: Wing) {
+  const home = ship(w, g.home);
+  g.waypoint = null; g.route = []; g.later = null; g.group = 0; g.brokeAt = w.t; g.pressOn = 0;
+  if (home) { g.state = "returning"; g.order = { k: "return" }; }
+  else { const fl = flagshipOf(w, g.side); g.order = fl ? { k: "escort", target: fl.id, targetIs: "ship" } : { k: "patrol", x: g.x, z: g.z }; }
+  say(w, g.side, g.name, g.side === "navy" ? (g.push === "probe" ? "Felt them out. Falling back." : "Too hot. Breaking off.") : "Pull back! Pull back!");
+}
 
 function stepWing(w: World, g: Wing, dt: number) {
   if (g.state === "docked") return;
@@ -940,6 +965,14 @@ function stepWing(w: World, g: Wing, dt: number) {
     g.state = "returning";
     say(w, g.side, g.name, g.side === "navy" ? "Racks empty, heading home." : "Out of fish, coming back.");
   }
+  // How hard it goes: on an attack, its push's clock runs from first contact, and past its time, or its losses, the
+  // wing breaks off and goes home (all in: never).
+  if (g.state === "out" && g.order.k === "attack" && g.breaks && !g.dive) {
+    const o = g.order, p = PUSH[g.push], t = pos(w, o.target, o.targetIs);
+    if (g.pressOn !== o.target) { g.pressOn = o.target; g.pressFrom = 0; g.pressSize = live.length; }
+    if (!g.pressFrom && t && (live.some((c) => c.foe) || dist(g.x, g.z, t.x, t.z) < TORP.launch + 100)) g.pressFrom = w.t;
+    if ((g.pressFrom && w.t - g.pressFrom > p.len) || 1 - live.length / Math.max(1, g.pressSize) >= p.loss + 1e-9) breakOff(w, g);
+  }
   let goal = wingGoal(w, g);
   // Scouts are eyes, not guns: with enemy fighters closing, they run, and come back once clear.
   if (g.role === "scout" && g.state === "out") {
@@ -970,19 +1003,19 @@ function stepWing(w: World, g: Wing, dt: number) {
   }
   const heading = goal ? Math.atan2(goal.z - g.z, goal.x - g.x) : 0;
   const tranceMul = powered(w, g.side, "trance") ? 1.35 : g.side === "rim" && w.t < w.tranceUntil ? 0.8 : 1;
-  const atk = g.stance === "attack" ? 1.25 : g.stance === "defend" ? 0.85 : 1;
+  const atk = PUSH[g.push].hit;
   const o = g.order;
   const chargePos = o.k === "escort" ? pos(w, o.target, o.targetIs) : null;
   live.forEach((c, i) => {
     c.cd -= dt;
-    // Who to fight: dogfights inside the stance's radius (round the charge when escorting).
-    const centre = chargePos && g.stance === "defend" ? chargePos : c;
+    // Who to fight: dogfights inside how far its push reaches (round the charge when escorting on a probe).
+    const centre = chargePos && g.push === "probe" ? chargePos : c;
     const fights = g.state === "out" && g.role !== "bomber" && g.role !== "scout" && !g.dive;
     // A zone or a shadow goes only for its mark (and whatever is already under its guns); anything else, what comes
-    // inside its stance's reach.
+    // inside its push's reach.
     const mark = o.k === "man" ? o.target : o.k === "zone" ? o.on : null;
     let foe = !fights ? null
-      : mark === null ? nearestFoeCraft(w, g, centre.x, centre.z, ENGAGE[g.stance], preyOf(g))
+      : mark === null ? nearestFoeCraft(w, g, centre.x, centre.z, PUSH[g.push].engage, preyOf(g))
       : nearestFoeCraft(w, g, c.x, c.z, 420, undefined, (f) => !!wing(w, mark)?.craft.includes(f)) ?? (o.k === "zone" ? nearestFoeCraft(w, g, c.x, c.z, ZONE.gun) : null);
     if (o.k === "attack" && o.targetIs === "wing" && g.role !== "bomber") {
       const tg = wing(w, o.target);
@@ -1008,7 +1041,7 @@ function stepWing(w: World, g: Wing, dt: number) {
     if (foe && dist(c.x, c.z, foe.c.x, foe.c.z) < 70) {
       const foeTrance = foe.g.side === "navy" && powered(w, "navy", "trance") ? 0.8 : 1;
       const evade = foe.g.formation === "loose" ? 0.8 : foe.g.formation === "tight" ? 1.1 : 1;
-      const foeDef = foe.g.stance === "defend" ? 0.75 : foe.g.stance === "attack" ? 1.15 : 1;
+      const foeDef = PUSH[foe.g.push].taken;
       hitCraft(w, foe.g, foe.c, st.dps * st.vs[foe.g.role] * atk * tranceMul * foeTrance * evade * foeDef * touch(g.alt, foe.g.alt) * dt * (0.55 + rand(w) * 0.5));
       if (c.cd <= 0) { c.cd = 0.35 + rand(w) * 0.3; fx(w, "gun", g.side, c.x, c.z, foe.c.x, foe.c.z, g.alt); }
       return;
@@ -1083,7 +1116,7 @@ export function releaseGroups(w: World) {
   for (const g of w.wings) {
     if (g.later && w.t >= g.later.at && g.later.order.k === "attack") {
       const t = ship(w, g.later.order.target);
-      g.order = g.later.order; g.stance = g.later.stance; g.approach = g.later.approach; g.later = null;
+      g.push = g.later.push; g.order = g.later.order; g.approach = g.later.approach; g.later = null;
       say(w, g.side, g.name, g.side === "navy" ? "Breaking cover, going in." : "Now! Hit them now!");
       if (t) { const wp = approachPoint(w, g, t, g.approach); g.waypoint = wp; g.staged = !wp; g.groupAt = w.t; }
     }

@@ -62,7 +62,7 @@ function level(seed: number, limit: number, onTime: "win" | "loss", why: string,
 function raid(w: World, from: Ship, role: Role, size: number, at: number) {
   const g = addWing(w, from, role, nextCall(w, "rim"), size, at);
   g.order = { k: "attack", target: w.flagship, targetIs: "ship" };
-  g.stance = "attack";
+  g.push = "allin";
 }
 
 /** The ship you're hunting: it jumps in `seconds`, and keeps `flights` below for when its engines go. */
@@ -408,7 +408,7 @@ export const LEVELS: Level[] = [
       [5, 35, 65, 95, 125].forEach((at, i) => [a, b].forEach((c, j) => {
         const g = addWing(w, c, "bomber", nextCall(w, "rim"), 5, at + j * 3 + i);
         g.order = { k: "attack", target: w.flagship, targetIs: "ship" };
-        g.stance = "attack";
+        g.push = "allin";
       }));
       rim(w, "cruiser", "Unbowed", 1100, 350, { wings: ["interceptor"] });
       rim(w, "cruiser", "Kindred", 1150, -350, { wings: ["interceptor"] });
