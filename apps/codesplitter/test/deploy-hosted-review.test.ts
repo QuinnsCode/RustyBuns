@@ -139,6 +139,25 @@ describe("the dependency doctor's preview on the site (#900)", () => {
     expect(seen.env).toHaveLength(1);
   });
 
+  test("approving someone else's commit alone lets a preview start, with no deploy", async () => {
+    const { call, send, seen } = await doctor();
+    await send("pat-person", "/api/repos/ryan-quinn/lab/files", { path: "rustybuns.config.ts", content: "export default {}" });
+    await send("pat-person", "/api/repos/ryan-quinn/lab/do/commit?path=rustybuns.config.ts", { message: "theirs" });
+    const run = async () => (await (await send("ryan-quinn", "/api/repos/ryan-quinn/lab/deps/run", {})).json()) as any;
+    // Held: no preview container starts.
+    expect((await run()).waiting).toBeUndefined();
+    expect(seen.laid).toEqual([]);
+    const tip = ((await (await call("ryan-quinn", D)).json()) as any).review.tip;
+    const ok = await send("ryan-quinn", D, { approve: tip, approve_only: true });
+    expect(ok.status).toBe(200);
+    expect(((await (await call("ryan-quinn", D)).json()) as any).review.cleared).toBe(true);
+    // Approve is not a deploy: nothing ran and the history has no deploy.
+    expect(seen.env).toEqual([]);
+    expect(((await (await call("ryan-quinn", D)).json()) as any).run).toBeNull();
+    // The next preview starts.
+    expect((await run()).waiting).toMatchObject({ stage: expect.stringMatching(/^preview-/) });
+  });
+
   test("with the site's container minutes spent, it doesn't start, and nothing unchecked goes on a branch", async () => {
     const { send, seen, env } = await doctor();
     await env.DB.prepare("INSERT INTO limit_rules (name, max, window_s, enabled, on_fail) VALUES ('containers', 0, 86400, 1, 'reject')").run();
