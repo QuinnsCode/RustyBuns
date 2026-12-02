@@ -181,11 +181,11 @@ line*, *Our counter*. Hold the deck all battle and the carrier jumps: in the hun
 flagship is within `STRIKE` (2000) or their wave reaches our line, the counter, when their carrier is bare, and
 from then on whenever the bombers are free. A wave that breaks off pays for it: under fire with its back turned on
 the way home (`EXPOSE.back`), then 45 s on deck (`REGROUP`). `bun apps/fleet-commander/scripts/balance.ts --battles
---seeds 40` counts it: on 80 seeds by the book wins 68 of 80 against a zealot, 75 against a pragmatist and 64
-against a cagey captain; all at once 15, 53 and 17; never 0. In the Armada your captains launch when you do: until the Sovereign's deck goes
+--seeds 40` counts it: on 80 seeds by the book wins 68 of 80 against a zealot, 71 against a pragmatist and 64
+against a cagey captain; all at once 15, 55 and 17; never 0. In the Armada your captains launch when you do: until the Sovereign's deck goes
 up only a scramble sends theirs, and then only their fighters. A captain of yours hunting the spooling carrier stands
 off just outside her guns and sends its wings, because guns don't take a quarry, strikes do. "All at once" launches
-the captains' decks too. On 80 seeds the Armada is won 49 by the book, 36 all at once, 0 never. The Chase hunts
+the captains' decks too. On 80 seeds the Armada is won 55 by the book, 39 all at once, 0 never. The Chase hunts
 too (#6901); the lessons and the Theater don't. Test: `test/hunt.test.ts`.
 
 **The view** (#6823): the battles are a big map, so the camera goes from one hull up close out to the whole battle on one

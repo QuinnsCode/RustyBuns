@@ -30,10 +30,10 @@ export function fightOut(w: World, launch: Launch) {
   return w.outcome === "win";
 }
 
-const LAUNCHES: Launch[] = ["timed", "now", "never"];
 function battleTable(seeds: number, from: number) {
   const fields = [...TEMPERS.map((t) => ({ name: `quick battle, ${t}`, make: (s: number) => battle({ seed: s, kind: "assault", strength: 2, temper: t }) })), { name: "Armada", make: armada }];
-  const rows = fields.map((f) => ({ field: f.name, ...Object.fromEntries(LAUNCHES.map((l) => [l, Array.from({ length: seeds }, (_, i) => fightOut(f.make(from + i), l)).filter(Boolean).length])) }));
+  const wins = (f: (typeof fields)[number], l: Launch) => Array.from({ length: seeds }, (_, i) => fightOut(f.make(from + i), l)).filter(Boolean).length;
+  const rows = fields.map((f) => ({ field: f.name, timed: wins(f, "timed"), now: wins(f, "now"), never: wins(f, "never") }));
   if (process.argv.includes("--json")) { console.log(JSON.stringify({ seeds, from, rows })); return; }
   console.log(`| Field | by the book | all at once | never launch |\n|---|---|---|---|`);
   for (const r of rows) console.log(`| ${r.field} | ${r.timed}/${seeds} | ${r.now}/${seeds} | ${r.never}/${seeds} |`);

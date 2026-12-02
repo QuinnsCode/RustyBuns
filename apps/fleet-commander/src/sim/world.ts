@@ -509,7 +509,7 @@ const relaunch = (w: World, at: number) => (w.hunt ? ON_DECK : at);
  *  launch from far and it arrives weaker. A loose wing jinks out of some of it, a tight one draws more. Distances are
  *  in the small map's units, times the map's spread. A wing that broke off is under it too on its way home, for `tail`
  *  seconds and `back` times as hard: a wave that turns back shows its tail to their guns (#6892). */
-export const EXPOSE = { cover: 250, close: 300, reach: 2600, rate: 0.03, dmg: 12, tail: 60, back: 3 };
+export const EXPOSE = { cover: 250, close: 300, reach: 2600, rate: 0.03, dmg: 12, tail: 60, back: 2 };
 
 function expose(w: World, g: Wing, dt: number) {
   const k = w.scale.spread, foe: Side = g.side === "navy" ? "rim" : "navy";
