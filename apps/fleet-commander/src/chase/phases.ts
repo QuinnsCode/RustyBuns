@@ -136,7 +136,7 @@ export function phaseWorld(c: Chase): World {
     if (c.warned) k.spooled = SPOOL.warned;
     for (const [role, order] of [["interceptor", "guard"], ["bomber", "strike"]] as const) {
       const g = addWing(w, q, role, nextCall(w, "rim"), role === "bomber" ? 4 : 5, order === "guard" ? 2 : 20);
-      if (order === "strike") { g.order = { k: "attack", target: w.flagship, targetIs: "ship" }; g.stance = "attack"; }
+      if (order === "strike") { g.order = { k: "attack", target: w.flagship, targetIs: "ship" }; g.push = "allin"; }
     }
     p.quarry = q.id;
     p.goal.push(q.id);
