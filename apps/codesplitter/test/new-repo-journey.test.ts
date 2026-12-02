@@ -71,9 +71,13 @@ beforeAll(async () => {
 afterAll(() => { if (browser) { closeView(view); server?.stop(true); rmSync(scratch, { recursive: true, force: true }); } });
 
 const ev = (js: string) => view.evaluate(js);
+/** Where the page stood when a wait gave up: its route, the headings a person sees, and every side panel drawn. */
+const where = () => ev(`JSON.stringify({ hash: location.hash, user: typeof me === "function" ? me() : "?",
+  headings: [...document.querySelectorAll("h1, h2, .dtab.on")].filter((h) => h.getClientRects().length).map((h) => h.textContent.trim() || h.getAttribute("aria-label")).slice(0, 30),
+  panels: [...document.querySelectorAll(".sec[data-key]")].map((s) => s.dataset.key) })`);
 async function until(js: string, what: string, ms = 15_000) {
   for (let i = 0; i < ms / 100; i++) { if (await ev(js)) return; await Bun.sleep(100); }
-  throw new Error(`never saw ${what}`);
+  throw new Error(`never saw ${what}; the page: ${await where()}`);
 }
 const asking = `!!document.querySelector(".guide")?.textContent.includes("Want to add a repo")`;
 
