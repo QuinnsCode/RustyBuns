@@ -278,9 +278,9 @@ export const TORP = { speed: 190, dmg: 240, ttl: 9, bypass: 0.3, launch: 340 };
 export interface Scale { spread: number; craft: number; lines: boolean }
 export const SMALL: Scale = { spread: 1, craft: 1, lines: false };
 export const BIG: Scale = { spread: 8, craft: 3, lines: true };
-/** The Chase's map. Still the small one: its clocks and sharp micro's edge want their own balance pass on the big
- *  map (scripts/balance.ts, #6889) before it moves. Everything in src/chase reads its size from here. */
-export const CHASE_MAP: Scale = SMALL;
+/** The Chase's map: the big one, with its own balance pass (scripts/balance.ts, #6889). Everything in src/chase reads
+ *  its size from here. */
+export const CHASE_MAP: Scale = BIG;
 /** A ship's speed and gun range on this map. */
 export const hullSpeed = (w: World, s: Ship) => Math.min(HULL[s.kind].speed * w.scale.spread, s.most ?? Infinity);
 export const gunRange = (w: World, k: ShipKind) => HULL[k].range * w.scale.spread;

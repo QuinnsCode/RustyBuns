@@ -26,12 +26,17 @@ export const PATCH_EVERY = 70;
 /** The system clock's reinforcement times: the first, then one every `every` seconds. */
 export const REINFORCE = { first: 110, every: 80 };
 export const waveAt = (n: number) => REINFORCE.first + REINFORCE.every * n;
-/** Seconds the carrier takes to spool, and the head start a warning gives it. */
-export const SPOOL = { time: 180, warned: 80 };
+/** Seconds the carrier takes to spool, the head start a warning gives it, and what the Speaker adds at the Core. On the
+ *  big map a strike is a long trip, so these are tuned with the drive in TUNE against scripts/balance.ts (#6889). */
+export const SPOOL = { time: 190, warned: 80, core: 20 };
+/** How far out your flagship drops in, on the chart: 1100 everywhere, but closer at the Speaker's anchorage, where the
+ *  Core's patch clock otherwise lands on whoever broke its line fastest. */
+const DROP = { out: 1100, speaker: 800 };
 /** How long after her engines die (and the cornered cat has had its say) a drifting carrier counts as taken. */
 const BOARD = 25;
-/** How much tougher the carrier you chase is than a line carrier: her hull and shields (her drive is no bigger). */
-const TUNE = { hull: 2, shield: 3 };
+/** How much tougher the carrier you chase is than a line carrier: her hull, shields and drive. A tough drive makes a
+ *  drive kill a run of strikes, not one, so sharp stern strikes beat plain ones by a margin, not a few seconds. */
+const TUNE = { hull: 2, shield: 3, drive: 3 };
 /** The rally at which a bulwark stands over the anchorage. */
 const BULWARK_RALLY = 3;
 const MINE = { dmg: 380, bypass: 0.45, trigger: 80, craft: 0.6 };
@@ -89,7 +94,7 @@ export function phaseWorld(c: Chase): World {
   w.planet = { name: CHAIN[c.system], x: 2900 * K, z: -300 * K, r: 420, base: 1e9, baseMax: 1e9 };
   w.lane = { x: -150 * K, z: 1250 * K };
   w.focus = Math.min(100, w.focus + c.bonus);
-  muster(w, c.fleet);
+  muster(w, c.fleet, core && id === "anchorage" ? DROP.speaker : DROP.out);
   // Your prizes: low in the water and no hangar, they keep station on the flagship.
   const prizes = c.prizes.map((z, i) => {
     const s = addShip(w, "navy", z.kind, z.name, -1200 * K, (-340 - i * 220) * K, 0, false);
@@ -129,10 +134,11 @@ export function phaseWorld(c: Chase): World {
     q.hullMax *= TUNE.hull;
     q.hull = q.hullMax * c.quarry.hull;
     const k = q.core!;
+    k.driveMax *= TUNE.drive;
     k.drive = k.driveMax * c.quarry.drive; k.engine = k.engineMax * c.quarry.engine;
     k.surge = ["interceptor", "bomber", "interceptor"];
     // At the Core there is nowhere further to run, but a drive left alone still takes them out of reach.
-    spool(q, SPOOL.time + (core ? 60 : 0));
+    spool(q, SPOOL.time + (core ? SPOOL.core : 0));
     if (c.warned) k.spooled = SPOOL.warned;
     for (const [role, order] of [["interceptor", "guard"], ["bomber", "strike"]] as const) {
       const g = addWing(w, q, role, nextCall(w, "rim"), role === "bomber" ? 4 : 5, order === "guard" ? 2 : 20);
@@ -157,15 +163,15 @@ export function phaseWorld(c: Chase): World {
   return w;
 }
 
-/** Your destroyer, the Anchor and the wings the campaign still has. */
-function muster(w: World, fleet: Fleet) {
-  const fl = addShip(w, "navy", "destroyer", "Relentless", -1100 * K, 0, 0, false);
+/** Your destroyer, the Anchor and the wings the campaign still has, `out` west of the middle of the chart. */
+function muster(w: World, fleet: Fleet, out: number) {
+  const fl = addShip(w, "navy", "destroyer", "Relentless", -out * K, 0, 0, false);
   fl.hull = fl.hullMax * fleet.hull;
   fl.reserve = fleet.reserve;
   // Stripped for a pursuit: no bombardment stores, heavier shield banks.
   fl.shield = fl.shieldMax *= 1.7;
   w.flagship = fl.id;
-  const anchor = addShip(w, "navy", "frigate", "Anchor", -1050 * K, 320 * K, 0, false);
+  const anchor = addShip(w, "navy", "frigate", "Anchor", (50 - out) * K, 320 * K, 0, false);
   anchor.order = { k: "hold" };
   fleet.wings.forEach((g, i) => { if (g.craft > 0) addWing(w, fl, g.role, nextCall(w, "navy"), g.craft, 1 + i * 1.5); });
 }
