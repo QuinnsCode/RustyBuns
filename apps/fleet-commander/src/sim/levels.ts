@@ -7,7 +7,7 @@ import { brains } from "./ai.ts";
 import { moveLine, runPlay, runRoute, wingsOf, type PlayId } from "./plays.ts";
 import { Defense, defenseOf } from "./shape.ts";
 import { newField, sensors, theaterBrains } from "./theater.ts";
-import { BIG, CRAFT, HULL, SMALL, addShip, addWing, alive, emptyWorld, flagship, nextCall, say, spool, type Brain, type Scale, type Ship, type World } from "./world.ts";
+import { BIG, CRAFT, HULL, SMALL, addShip, craftSpeed, addWing, alive, emptyWorld, flagship, nextCall, say, spool, type Brain, type Scale, type Ship, type World } from "./world.ts";
 
 export interface Level {
   id: string; name: string;
@@ -67,6 +67,7 @@ function raid(w: World, from: Ship, role: Role, size: number, at: number) {
   const g = addWing(w, from, role, nextCall(w, "rim"), size, at);
   g.order = { k: "attack", target: w.flagship, targetIs: "ship" };
   g.stance = "attack";
+  return g;
 }
 
 /** The ship you're hunting: it jumps in `seconds`, and keeps `flights` below for when its engines go. */
@@ -121,13 +122,18 @@ export const LEVELS: Level[] = [
     build: (seed) => {
       const w = level(seed, 600, "loss", "The carrier's screen held. It jumps out.");
       navy(w, ["escort", "escort", "bomber", "bomber"]);
-      quarry(rim(w, "carrier", "Open Hand", 900, -150, { auto: false, wings: ["interceptor", "interceptor", "interceptor"] }), 300, 4);
-      say(w, "navy", "Tactical", "Three Hornet flights round that carrier. Mauls alone won't get through them.");
+      quarry(rim(w, "carrier", "Open Hand", 900, -150, { auto: false, wings: ["interceptor", "interceptor"] }), 300, 4);
+      say(w, "navy", "Tactical", "Two Hornet flights round that carrier. Mauls alone won't get through them.");
       return w;
     },
     plan: (w) => {
-      if (w.t > 6 && Math.round(w.t * 10) % 50 === 0 && rimAir(w)) { runPlay(w, "hunt", myWings(w).filter((g) => g.role === "escort")); return; }
-      if (!rimAir(w)) strike(w, "torpedo-run", rimShips(w)[0]);
+      // The Wardens hunt the Hornets; once the screen is down to a flight or less, the Mauls go.
+      const screen = w.wings.filter((g) => g.side === "rim" && g.state === "out").reduce((n, g) => n + alive(g).length, 0);
+      if (screen > 5) { if (w.t > 6 && Math.round(w.t * 10) % 50 === 0) runPlay(w, "hunt", myWings(w).filter((g) => g.role === "escort")); return; }
+      const c = rimShips(w)[0], fl = flagship(w);
+      strike(w, "torpedo-run", c);
+      // Her engines gone, she can't run: the destroyer closes to finish her.
+      if (c?.core && c.core.engine <= 0 && fl && fl.order.k !== "engage") fl.order = { k: "engage", target: c.id, broadside: true };
     },
   },
   {
@@ -184,12 +190,16 @@ export const LEVELS: Level[] = [
     teaches: "Man defense: each fighter wing follows one enemy wing anywhere. A few fast strikes are coming: call Man (I) as each one shows.",
     build: (seed) => {
       const w = level(seed, 82, "win", "Their last strike is gone. Nothing got through.");
-      weaken(navy(w, ["interceptor", "interceptor", "escort"]), 0.25, 0.2);
+      const fl = navy(w, ["interceptor", "interceptor", "escort"]);
+      weaken(fl, 0.1, 0.2);
       const c = carriers(w, [["Hearthfire", -550, 1305], ["Last Harvest", -550, -1305], ["Open Hand", 200, 0]]);
-      // Three quick strikes, a carrier each: two Lancer flights, the Hornets just behind.
+      // Three quick strikes, a carrier each: two full Lancer flights, the Hornets just behind.
       c.forEach((deck, i) => {
         const at = 4 + i * 16;
-        raid(w, deck, "bomber", 5, at); raid(w, deck, "bomber", 5, at); raid(w, deck, "interceptor", 5, at + 4);
+        raid(w, deck, "bomber", 9, at); raid(w, deck, "bomber", 9, at);
+        // The Hornets go up later, as much later as they'd outrun the Lancers across the map, and come in just behind.
+        const d = Math.hypot(deck.x - fl.x, deck.z - fl.z), lag = d / craftSpeed(w, "bomber") - d / craftSpeed(w, "interceptor");
+        raid(w, deck, "interceptor", 5, at + 4 + lag);
       });
       say(w, "navy", "Sensors", "Fast strikes coming, Hornets riding with the Lancers.");
       return w;
@@ -206,10 +216,17 @@ export const LEVELS: Level[] = [
       // Shields deep enough that nothing from ahead breaks them before the bar fills.
       c.shield = c.shieldMax = 4000;
       quarry(c, 75, 0);
+      // A drive one full hammer breaks, not one and a bit: the trip round is long on this map.
+      c.core!.drive = c.core!.driveMax = 380;
       say(w, "navy", "Tactical", "A cruiser, shields to us, spooling. Its drive sits at the stern.");
       return w;
     },
-    plan: (w) => strike(w, "hammer-anvil", rimShips(w)[0]),
+    plan: (w) => {
+      const c = rimShips(w)[0], fl = flagship(w);
+      strike(w, "hammer-anvil", c);
+      // The drive gone, she can't run: the destroyer closes and breaks her.
+      if (c?.core && c.core.drive <= 0 && fl && fl.order.k !== "engage") fl.order = { k: "engage", target: c.id, broadside: true };
+    },
   },
   {
     id: "cornered-cat", name: "Cornered Cat", stars: 3,
@@ -237,7 +254,7 @@ export const LEVELS: Level[] = [
     teaches: "Catch the flood high: at the Table set a shape (F) and the bomber press (4), call Zone (U) on a high line (=). When Lancers get through, drop the line deep (-).",
     build: (seed) => {
       const w = level(seed, 110, "win", "The flood is spent. The destroyer is still here.");
-      weaken(navy(w, ["escort", "interceptor", "interceptor"]), 0.12, 0.2);
+      weaken(navy(w, ["escort", "interceptor", "interceptor"]), 0.4, 0.2);
       const c = carriers(w, [["Hearthfire", 1700, 1200], ["Open Hand", 2100, 0], ["Last Harvest", 1700, -1200]]);
       // Four floods sixteen seconds apart, two Lancer flights off every deck each time.
       raids(w, c, "bomber", 5, [6, 22, 38, 54].map((at) => [at, 0, 1, 2, 0, 1, 2]));
@@ -261,7 +278,7 @@ export const LEVELS: Level[] = [
     id: "split-shields", name: "Split Shields", stars: 2,
     teaches: "Shields hold best ahead. Strike a bulwark from both flanks at once with a pincer (W) and its shields split.",
     build: (seed) => {
-      const w = level(seed, 300, "loss", "The bulwark's shields never broke. It withdraws.");
+      const w = level(seed, 330, "loss", "The bulwark's shields never broke. It withdraws.");
       navy(w, ["bomber", "bomber", "escort", "escort", "interceptor", "interceptor"]);
       rim(w, "bulwark", "Tidewall", 800, 0, { auto: false, wings: ["escort"] });
       say(w, "navy", "Tactical", "A Tidewall bulwark, shields facing us. Straight at its bow, they soak everything.");
@@ -408,7 +425,7 @@ export const LEVELS: Level[] = [
     teaches: "No way out: break their gun line before it breaks you. Broadside (B) the nearest cruiser and torpedo-run (Q) it, one at a time.",
     build: (seed) => {
       const w = level(seed, 180, "win", "The relief fleet is out of hyperspace. You held.");
-      navy(w, ["escort", "escort", "bomber", "bomber"], undefined, 0.5);
+      navy(w, ["escort", "escort", "bomber", "bomber"], undefined, 0.7);
       const a = rim(w, "carrier", "Hearthfire", 1300, 500, { auto: false, reserve: 8 }), b = rim(w, "carrier", "Open Hand", 1300, -500, { auto: false, reserve: 8 });
       // Bomber waves at the flagship, two flights at a time, and two cruisers closing to gun range.
       [5, 35, 65, 95, 125].forEach((at, i) => [a, b].forEach((c, j) => {
@@ -416,8 +433,8 @@ export const LEVELS: Level[] = [
         g.order = { k: "attack", target: w.flagship, targetIs: "ship" };
         g.stance = "attack";
       }));
-      rim(w, "cruiser", "Unbowed", 1100, 350, { wings: ["interceptor"] });
-      rim(w, "cruiser", "Kindred", 1150, -350, { wings: ["interceptor"] });
+      rim(w, "cruiser", "Unbowed", 1100, 350);
+      rim(w, "cruiser", "Kindred", 1150, -350);
       rim(w, "cruiser", "Stonebreak", 1300, 0);
       say(w, "navy", "Helm", "Drive's gone. Relief is three minutes out. Everything they have is coming at us.");
       return w;

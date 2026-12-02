@@ -253,11 +253,11 @@ export const TORP = { speed: 190, dmg: 240, ttl: 9, bypass: 0.3, launch: 340 };
  *  shoot that much further, so a ship's fight keeps its timing while its hull stays the size it was (ships look
  *  small). `craft`: craft, torpedoes and shuttles fly that many times faster, and what a craft does at its own scale
  *  (point defence, a torpedo's launch range, a line's reach, a flank's waypoint) reaches as far. So a wing's trip
- *  takes `spread / craft` times as long as it did: a strike is a long trip you commit to. The theater is a star
- *  system already, so it keeps 1. */
-export interface Scale { spread: number; craft: number }
-export const SMALL: Scale = { spread: 1, craft: 1 };
-export const BIG: Scale = { spread: 8, craft: 3 };
+ *  takes `spread / craft` times as long as it did: a strike is a long trip you commit to. `lines`: wings fight in lines
+ *  (`LINE`), not a dogfight. The theater is a star system already, so it keeps 1, and its dogfights for now. */
+export interface Scale { spread: number; craft: number; lines: boolean }
+export const SMALL: Scale = { spread: 1, craft: 1, lines: false };
+export const BIG: Scale = { spread: 8, craft: 3, lines: true };
 /** A ship's speed and gun range on this map. */
 export const hullSpeed = (w: World, s: Ship) => Math.min(HULL[s.kind].speed * w.scale.spread, s.most ?? Infinity);
 export const gunRange = (w: World, k: ShipKind) => HULL[k].range * w.scale.spread;
@@ -266,7 +266,7 @@ export const craftSpeed = (w: World, r: Role) => CRAFT[r].speed * w.scale.craft;
 /** Wings fight in lines (#6823): two wings that meet stand off `stand` apart, each craft holding its slot, and every
  *  craft fires on the nearest foe within `gun`, its hits falling off to half at the edge of that reach. `space` is
  *  the gap between craft in a line abreast. */
-export const LINE = { stand: 120, gun: 170, space: 55 };
+export const LINE = { stand: 120, gun: 140, space: 55 };
 export const DT = 0.1;
 const GATHER = 45;
 /** A capital ship's takedown: the drive and engines as shares of its hull. A carrier's engines take `warn` seconds to
@@ -844,10 +844,17 @@ function pointDefence(w: World, s: Ship, dt: number) {
 
 // ---------------------------------------------------------------- wings
 
-/** A craft's place in its wing's formation, `heading` the way the wing faces. Screen is a line abreast `LINE.space`
- *  apart, tight a wedge (the leader ahead, pairs swept back), loose a wide, ragged line. */
-export const slot = (g: Wing, i: number, n: number, heading: number, k = 1) => {
-  const px = -Math.sin(heading), pz = Math.cos(heading), fx_ = Math.cos(heading), fz = Math.sin(heading), sp = LINE.space * k;
+/** A craft's place in its wing's formation, `heading` the way the wing faces. In lines (`scale`'s, `k` its craft
+ *  scale) screen is a line abreast `LINE.space` apart, tight a wedge (the leader ahead, pairs swept back), loose a
+ *  wide, ragged line. Without, the close dogfight formations: a chevron, a short screen, a scatter. */
+const slot = (g: Wing, i: number, n: number, heading: number, scale: Scale = BIG) => {
+  const px = -Math.sin(heading), pz = Math.cos(heading), fx_ = Math.cos(heading), fz = Math.sin(heading), sp = LINE.space * scale.craft;
+  if (!scale.lines) {
+    if (g.formation === "tight") { const rank = Math.ceil(i / 2), sideS = i % 2 ? 1 : -1; return { x: -fx_ * rank * 14 + px * sideS * rank * 12, z: -fz * rank * 14 + pz * sideS * rank * 12 }; }
+    if (g.formation === "screen") { const k = (i - (n - 1) / 2) * 32; return { x: px * k, z: pz * k }; }
+    const a = i * 2.39996, r = 30 + (i % 3) * 24;
+    return { x: Math.cos(a) * r, z: Math.sin(a) * r };
+  }
   if (g.formation === "tight") {
     const rank = Math.ceil(i / 2), sideS = i % 2 ? 1 : -1;
     return { x: -fx_ * rank * sp * 0.5 + px * sideS * rank * sp * 0.8, z: -fz * rank * sp * 0.5 + pz * sideS * rank * sp * 0.8 };
@@ -857,6 +864,21 @@ export const slot = (g: Wing, i: number, n: number, heading: number, k = 1) => {
   const ahead = g.formation === "loose" ? (i % 2 ? 1 : -1) * sp * 0.6 : 0;
   return { x: px * across + fx_ * ahead, z: pz * across + fz * ahead };
 };
+
+/** A dogfight's foe for craft `c` (the small map, without lines): a zone or a shadow goes only for its mark (and
+ *  whatever is already under its guns); anything else, what comes inside its stance's reach of `centre`. */
+function dogfightFoe(w: World, g: Wing, c: Craft, centre: { x: number; z: number }) {
+  if (g.state !== "out" || g.role === "bomber" || g.role === "scout" || g.dive) return null;
+  const o = g.order, mark = o.k === "man" ? o.target : o.k === "zone" ? o.on : null;
+  let foe = mark === null ? nearestFoeCraft(w, g, centre.x, centre.z, ENGAGE[g.stance], preyOf(g))
+    : nearestFoeCraft(w, g, c.x, c.z, 420, undefined, (f) => !!wing(w, mark)?.craft.includes(f)) ?? (o.k === "zone" ? nearestFoeCraft(w, g, c.x, c.z, ZONE.gun) : null);
+  if (o.k === "attack" && o.targetIs === "wing") {
+    const tg = wing(w, o.target);
+    const tc = tg && alive(tg).sort((p, q) => dist(c.x, c.z, p.x, p.z) - dist(c.x, c.z, q.x, q.z))[0];
+    if (tg && tc && touch(g.alt, tg.alt) && dist(c.x, c.z, tc.x, tc.z) < 420) foe = { g: tg, c: tc };
+  }
+  return foe;
+}
 
 /** The wing `g` turns its line to face: its mark (a shadow's man, a zone's pick, a wing it was sent at) once that is
  *  near, or else the nearest foe inside its stance's reach of `centre`. Bombers, scouts and rammers face nobody. */
@@ -893,7 +915,7 @@ function wingGoal(w: World, g: Wing): { x: number; z: number } | null {
   if (g.role === "bomber" && o.targetIs === "ship") {
     // Bombers stand off at launch range on their approach side.
     const d = Math.max(1, dist(g.x, g.z, t.x, t.z));
-    return d > TORP.launch * w.scale.craft * 0.7 ? t : { x: g.x, z: g.z };
+    return d > TORP.launch * w.scale.craft * 0.8 ? t : { x: g.x, z: g.z };
   }
   return t;
 }
@@ -902,7 +924,11 @@ function wingGoal(w: World, g: Wing): { x: number; z: number } | null {
 export function approachPoint(w: World, from: { x: number; z: number }, target: Ship, how: Approach) {
   if (how === "direct") return null;
   const r = 760 * w.scale.craft;
-  if (how === "rear") return { x: target.x - Math.cos(target.a) * r, z: target.z - Math.sin(target.a) * r };
+  if (how === "rear") {
+    // Astern, on the quarter nearer the attacker, so the run there passes wide of the ship's guns, not over her.
+    const side = Math.sign(-Math.sin(target.a) * (from.x - target.x) + Math.cos(target.a) * (from.z - target.z)) || 1, q = target.a + Math.PI - side * 0.8;
+    return { x: target.x + Math.cos(q) * r, z: target.z + Math.sin(q) * r };
+  }
   // Left and right as the attacker sees it, coming from `from`.
   const a = Math.atan2(target.z - from.z, target.x - from.x) + (how === "left" ? -1 : 1) * 1.25;
   return { x: target.x - Math.cos(a) * r, z: target.z - Math.sin(a) * r };
@@ -993,7 +1019,7 @@ function stepWing(w: World, g: Wing, dt: number) {
   // Bombers and scouts don't shoot back, so a wing sent after them (a hunt, a zone, a shadow) closes to point blank.
   const o = g.order;
   const chargePos = o.k === "escort" ? pos(w, o.target, o.targetIs) : null;
-  const front = frontOf(w, g, chargePos && g.stance === "defend" ? chargePos : g);
+  const front = w.scale.lines ? frontOf(w, g, chargePos && g.stance === "defend" ? chargePos : g) : null;
   const P = w.scale.craft;
   const order = goal;
   if (front) {
@@ -1023,20 +1049,25 @@ function stepWing(w: World, g: Wing, dt: number) {
   const tranceMul = powered(w, g.side, "trance") ? 1.35 : g.side === "rim" && w.t < w.tranceUntil ? 0.8 : 1;
   const atk = g.stance === "attack" ? 1.25 : g.stance === "defend" ? 0.85 : 1;
   // A strafing run: close on a hull, the line breaks and each craft goes in on it.
-  const prey = o.k === "attack" && o.targetIs === "ship" && g.role !== "bomber" && !front ? ship(w, o.target) : undefined;
+  const lines = w.scale.lines;
+  const prey = lines && o.k === "attack" && o.targetIs === "ship" && g.role !== "bomber" && !front ? ship(w, o.target) : undefined;
   const strafe = prey && dist(g.x, g.z, prey.x, prey.z) < LINE.gun * P * 2 ? prey : undefined;
   live.forEach((c, i) => {
     c.cd -= dt;
     // Who to shoot: in a line, the nearest of the wing it faces within gun range, else anything else that close.
-    const foe = !front ? null
-      : nearestFoeCraft(w, g, c.x, c.z, LINE.gun * P, undefined, (f) => front.craft.includes(f)) ?? nearestFoeCraft(w, g, c.x, c.z, LINE.gun * P);
-    // Steer: every craft holds its slot in the line (a rammer or a strafer flies at its hull).
+    // Without lines, a dogfight: whatever comes inside the stance's reach.
+    const foe = lines
+      ? front && (nearestFoeCraft(w, g, c.x, c.z, LINE.gun * P, undefined, (f) => front.craft.includes(f)) ?? nearestFoeCraft(w, g, c.x, c.z, LINE.gun * P))
+      : dogfightFoe(w, g, c, chargePos && g.stance === "defend" ? chargePos : c);
+    // Steer: every craft holds its slot in the line (a rammer or a strafer flies at its hull); in a dogfight it
+    // goes for its foe.
     let dx: number, dz: number;
     if (strafe || (g.dive && prey)) { const t = (strafe ?? prey)!; dx = t.x + Math.cos(i * 2.4) * HULL[t.kind].r * 0.5; dz = t.z + Math.sin(i * 2.4) * HULL[t.kind].r * 0.5; }
-    else { const s = slot(g, i, live.length, heading, P); dx = g.x + s.x; dz = g.z + s.z; }
+    else if (foe && !lines) { dx = foe.c.x; dz = foe.c.z; }
+    else { const s = slot(g, i, live.length, heading, w.scale); dx = g.x + s.x; dz = g.z + s.z; }
     const want = Math.atan2(dz - c.z, dx - c.x), dd = dist(c.x, c.z, dx, dz);
     const well = w.field ? wellAt(w, c.x, c.z, Math.cos(want), Math.sin(want)) : null;
-    const speed = st.speed * P * clamp(dd / (30 * P), strafe ? 1 : 0.6, 1.4) * (well?.boost ?? 1);
+    const speed = st.speed * P * (foe && !lines ? 1.15 : clamp(dd / (30 * P), strafe ? 1 : 0.6, 1.4)) * (well?.boost ?? 1);
     const jink = g.formation === "loose" ? Math.sin(w.t * 3 + i) * 0.5 : 0;
     const tvx = Math.cos(want + jink) * speed, tvz = Math.sin(want + jink) * speed;
     c.vx += (tvx - c.vx) * Math.min(1, dt * 3.2) + (well?.ax ?? 0) * dt;
@@ -1046,11 +1077,11 @@ function stepWing(w: World, g: Wing, dt: number) {
     c.foe = foe?.c.id ?? 0;
     if (g.state !== "out") return;
     // Guns on a craft.
-    if (foe) {
+    if (foe && (lines || dist(c.x, c.z, foe.c.x, foe.c.z) < 70)) {
       const foeTrance = foe.g.side === "navy" && powered(w, "navy", "trance") ? 0.8 : 1;
       const evade = foe.g.formation === "loose" ? 0.8 : foe.g.formation === "tight" ? 1.1 : 1;
       const foeDef = foe.g.stance === "defend" ? 0.75 : foe.g.stance === "attack" ? 1.15 : 1;
-      const aim = 1 - (0.5 * dist(c.x, c.z, foe.c.x, foe.c.z)) / (LINE.gun * P);
+      const aim = lines ? 1 - (0.5 * dist(c.x, c.z, foe.c.x, foe.c.z)) / (LINE.gun * P) : 1;
       hitCraft(w, foe.g, foe.c, aim * st.dps * st.vs[foe.g.role] * atk * tranceMul * foeTrance * evade * foeDef * touch(g.alt, foe.g.alt) * dt * (0.55 + rand(w) * 0.5));
       if (c.cd <= 0) { c.cd = 0.35 + rand(w) * 0.3; fx(w, "gun", g.side, c.x, c.z, foe.c.x, foe.c.z, g.alt); }
       return;
