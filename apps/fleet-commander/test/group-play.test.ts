@@ -51,20 +51,11 @@ test("pick two wings, all in, a pincer, their carrier: both wings run the pincer
   await click(button);
   expect((await battle()).aim).toBe("Pincer");
   await tab.eval(`fleetCommander.camera(${carrier.x}, ${carrier.z}, 2500)`);
-  // Frames, until the carrier holds still on screen: a slow runner can take more than one to put the camera there.
-  const spot = () => tab.eval<{ x: number; y: number }>(`fleetCommander.screen(${carrier.x}, ${carrier.z})`);
-  let at = await spot();
-  for (let i = 0; i < 40; i++) {
-    await new Promise((r) => setTimeout(r, 150));
-    const now = await spot();
-    if (now.x === at.x && now.y === at.y && i > 0) break;
-    at = now;
-  }
-  const dbg = `(() => { const e = document.elementFromPoint(${at.x}, ${at.y}); const s = fleetCommander.state(); return { el: [e?.tagName, e?.id, String(e?.className)], screen: s.screen, paused: s.paused, carrier: s.battle.ships.find((x) => x.id === ${carrier.id}), navy: s.battle.wings.filter((g) => g.side === "navy").map((g) => [g.id, g.state, Math.round(g.x), Math.round(g.z)]), aim: s.battle.aim, sel: s.battle.selected }; })()`;
-  console.log("DBG before", JSON.stringify(at), JSON.stringify(carrier), JSON.stringify(await tab.eval(dbg)));
-  await tab.eval(`(window.__dbg = [], ["pointerdown","pointerup","click"].forEach((t) => document.addEventListener(t, (e) => __dbg.push([t, e.target?.tagName, e.target?.id, e.clientX, e.clientY, e.button, e.pointerId]), true)), 0)`);
-  await click(at);
-  console.log("DBG after", JSON.stringify(await tab.eval(dbg)), JSON.stringify(await tab.eval("__dbg")), JSON.stringify(tab.noise));
+  // The camera moves on the next drawn frame, and a slow runner may draw none for a while: wait until the carrier is
+  // really in the middle of the stage, not just still (an undrawn camera holds still off the page too).
+  const spot = `fleetCommander.screen(${carrier.x}, ${carrier.z})`;
+  await waitFor(tab, "the camera on their carrier", `(() => { const p = ${spot}, r = document.getElementById("stage").getBoundingClientRect(); return Math.abs(p.x - (r.left + r.width / 2)) < 30 && Math.abs(p.y - (r.top + r.height / 2)) < 30; })()`, 30_000);
+  await click(await tab.eval<{ x: number; y: number }>(spot));
   expect((await battle()).aim).toBe(null);
 
   // Over the radio, then both picked wings are on the carrier, one arm each side, all in; the rest are as they were.
