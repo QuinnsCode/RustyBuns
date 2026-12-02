@@ -9,7 +9,7 @@ import { mountPalette } from "@rustybuns/util/palette";
 import { esc } from "@rustybuns/util";
 import { accountChip, finishSignIn } from "./eqosys.ts";
 import { careerAt, CRAFT_NAME, POWER_NAME, RIVAL_CAPTAIN, SHIP_NAME, type CareerStep, type Role } from "./names.ts";
-import { BOARD, COMMS_LAG, DT, FOCUS, HULL, LAYER, alive, board, flagship, layerName, shiftLayer, ship, step, usePower, wing, boardable, zoneCentre, zoneGlow, type Formation, type Power, type Ship, type Stance, type Wing, type WingOrder, type World } from "./sim/world.ts";
+import { BOARD, COMMS_LAG, DT, FOCUS, HULL, LAYER, alive, board, flagship, layerName, shiftLayer, ship, spooling, step, usePower, wing, boardable, zoneCentre, zoneGlow, type Formation, type Power, type Ship, type Stance, type Wing, type WingOrder, type World } from "./sim/world.ts";
 import { PLAYS, landsAt, playById, send, wingsOf, type PlayId } from "./sim/plays.ts";
 import { autoCommander, brains } from "./sim/ai.ts";
 import { armada, quick } from "./sim/scenarios.ts";
@@ -22,6 +22,7 @@ import { dressOf, personOf, wardrobe } from "./story/wardrobe.ts";
 import { coreBars, drawTakedown } from "./view/takedown.ts";
 import { control, dress, icon, label, mountTips, put, retip, tip } from "./view/hud.ts";
 import { goalLine } from "./view/goal.ts";
+import { arranged, lifted, moveRow, mountRoster } from "./view/roster.ts";
 import { brainsFor, drawOver, mountChase, type Chasing } from "./chase/page.ts";
 import { phaseOf } from "./chase/phases.ts";
 import { HAND_KEYS, MAX_ARMS, Card, armsFrom, callCard, fresh, handCards, routesOn, thinRoute, trimToTarget, type Arm } from "./sim/playbook.ts";
@@ -428,8 +429,10 @@ function selectIndex(i: number, add: boolean) {
   ui.sel.add(it.id);
 }
 
-/** The roster's order: in a quick battle the flagship, the Anchor interdictor and the wings; in the Armada, the destroyers first. */
-function rosterList(w: World): { id: number; kind: "ship" | "wing" }[] {
+/** The roster's order: in a quick battle the flagship, the Anchor interdictor and the wings; in the Armada, the destroyers first.
+ *  Rows you dragged keep the place you gave them, and the number keys follow (#6865). */
+function rosterList(w: World): { id: number; kind: "ship" | "wing" }[] { return arranged(w, rosterBase(w)); }
+function rosterBase(w: World): { id: number; kind: "ship" | "wing" }[] {
   const fl = flagship(w);
   const ships = w.ships.filter((s) => s.side === "navy").sort((a, b) => Number(b.auto) - Number(a.auto) || a.id - b.id);
   const wings = fl ? wingsOf(w, fl.id) : [];
@@ -671,7 +674,6 @@ document.addEventListener("click", (e) => {
   if (b.id === "pen") togglePen();
   if (b.dataset.act === "ping") doPing();
   if (b.dataset.buy) buy(b.dataset.buy as Buy);
-  if (b.dataset.pick) { const id = Number(b.dataset.pick); if (!(e as MouseEvent).shiftKey) ui.sel.clear(); ui.sel.add(id); }
 });
 
 const bar = (v: number, cls: string) => `<span class="meter ${cls}"><i style="width:${Math.round(Math.max(0, Math.min(1, v)) * 100)}%"></i></span>`;
@@ -704,20 +706,21 @@ function shipDoing(w: World, s: Ship): [IconNode, string] {
   return [Pause, "holding"];
 }
 
-function shipCard(w: World, s: Ship, key: string) {
-  const sel = ui.sel.has(s.id) ? " sel" : "";
+function shipCard(w: World, s: Ship, key: string, slot = false) {
+  // Its bars only when you ask (hover, pick) or once it is hurt: a hull at full strength is nothing to watch.
+  const sel = (ui.sel.has(s.id) ? " sel" : "") + (s.hull < s.hullMax / 2 ? " hurt" : "") + (lifted === s.id ? " lift" : "");
   const [glyph, word] = s.dead ? [ShieldOff, "lost"] as const : shipDoing(w, s);
   const more = [SHIP_NAME[s.kind], ...(s.auto ? [s.doctrine] : []), word].join(" · ");
-  return `<button type="button" class="card ship${sel}${s.dead ? " dead" : ""}" data-pick="${s.id}" ${tip(s.name, more, key)}><kbd>${key}</kbd><span class="ri">${icon(ShipGlyph, 15)}</span><b>${esc(s.name)}</b><span class="doing">${icon(glyph, 14)}</span>${bar(s.shield / s.shieldMax, "sh")}${bar(s.hull / s.hullMax, "hl")}</button>`;
+  return `<button type="button" class="card ship${sel}${s.dead ? " dead" : ""}" data-pick="${s.id}"${slot ? " data-slot" : ""} ${tip(s.name, more, key)}><kbd>${key}</kbd><span class="ri">${icon(ShipGlyph, 15)}</span><b>${esc(s.name)}</b><span class="doing">${icon(glyph, 14)}</span>${bar(s.shield / s.shieldMax, "sh")}${bar(s.hull / s.hullMax, "hl")}</button>`;
 }
 
 function wingCard(w: World, g: Wing, key: string) {
   const live = alive(g).length, n = g.craft.length || g.size;
   const pips = Array.from({ length: n }, (_, i) => `<i class="${i < (g.craft.length ? live : n) ? "on" : ""}"></i>`).join("");
-  const sel = ui.sel.has(g.id) ? " sel" : "", lost = g.craft.length && !live;
+  const sel = (ui.sel.has(g.id) ? " sel" : "") + (lifted === g.id ? " lift" : ""), lost = g.craft.length && !live;
   const [glyph, word] = lost ? [ShieldOff, "lost"] as const : wingDoing(w, g);
   const lay = layerName(g.layer), more = [`${CRAFT_NAME.navy[g.role]} ${g.role}s`, STANCE_WORD[g.stance], FORM_WORD[g.formation], LAYER_WORD[lay], word].join(" · ");
-  return `<button type="button" class="card wing ${g.role}${sel}${lost ? " dead" : ""}" data-pick="${g.id}" ${tip(g.name, more, key)}><kbd>${key}</kbd><span class="ri">${icon(ROLE_ICON[g.role], 15)}</span><b>${esc(g.name)}</b><span class="doing">${lay === "level" ? "" : `<span class="lay">${icon(LAYER_ICON[lay], 14)}</span>`}${icon(glyph, 14)}${g.later && !lost ? `<small class="num">${Math.ceil(g.later.at - w.t)}</small>` : ""}</span><span class="pips">${pips}</span></button>`;
+  return `<button type="button" class="card wing ${g.role}${sel}${lost ? " dead" : ""}" data-pick="${g.id}" data-slot ${tip(g.name, more, key)}><kbd>${key}</kbd><span class="ri">${icon(ROLE_ICON[g.role], 15)}</span><b>${esc(g.name)}</b><span class="doing">${lay === "level" ? "" : `<span class="lay">${icon(LAYER_ICON[lay], 14)}</span>`}${icon(glyph, 14)}</span><span class="pips">${pips}</span></button>`;
 }
 
 /** Their list, on its own side of the screen in their colour: every Lumidian ship you can see (the big ones first, the
@@ -725,13 +728,16 @@ function wingCard(w: World, g: Wing, key: string) {
 const THEIR_ORDER: Partial<Record<Ship["kind"], number>> = { carrier: 0, cruiser: 1, bulwark: 2, station: 3 };
 const THEIR_MAX = 8;
 function theirList(w: World) {
-  const seen = w.ships.filter((s) => s.side === "rim" && !s.dead && visible(w, s.side, s.id)).sort((a, b) => (THEIR_ORDER[a.kind] ?? 9) - (THEIR_ORDER[b.kind] ?? 9));
+  const sighted = w.ships.filter((s) => s.side === "rim" && !s.dead && visible(w, s.side, s.id));
+  // Their capital ships and the marked one; the small hulls are only a count, unless there is nothing bigger (#6865).
+  const big = sighted.filter((s) => s.kind in THEIR_ORDER || s.id === ui.target);
+  const seen = (big.length ? big : sighted).sort((a, b) => (THEIR_ORDER[a.kind] ?? 9) - (THEIR_ORDER[b.kind] ?? 9));
   const card = (s: Ship) => {
     const marked = s.id === ui.target;
     return `<div class="card foe${marked ? " marked" : ""}" ${tip(s.name, `${SHIP_NAME[s.kind]}${marked ? " · marked" : ""}`)}><span class="ri">${icon(marked ? Target : ShipGlyph, 15)}</span><b>${esc(s.name)}</b>${bar(s.shield / s.shieldMax, "sh")}${bar(s.hull / s.hullMax, "hl")}${coreBars(s)}</div>`;
   };
   const p = w.planet, shielded = w.ships.some((s) => s.kind === "station" && !s.dead && s.side === "rim");
-  const more = seen.length - THEIR_MAX;
+  const more = sighted.length - Math.min(seen.length, THEIR_MAX);
   return `<h3 class="side-h">Theirs</h3>${seen.slice(0, THEIR_MAX).map(card).join("")}${more > 0 ? `<p class="more num">+${more}</p>` : ""}`
     + `<div class="card foe world" ${tip(`${p.name} base`, shielded ? "Under the bastion's shield" : "Open to the sky")}><span class="ri">${icon(shielded ? Shield : ShieldOff, 15)}</span><b>${esc(p.name)} base</b>${bar(p.base / p.baseMax, "hl")}</div>`;
 }
@@ -740,7 +746,10 @@ function drawHud(w: World) {
   const fl = flagship(w) ?? w.ships.find((s) => s.id === w.flagship)!;
   drawTakedown(w, ROLE_ICON);
   // The time left, and the goal in one plain line under it.
-  $("clock").textContent = `${clock(Math.max(0, w.limit - w.t))} left`;
+  // While their jump bar counts down, that is the clock to watch: the battle's own shows in its last minute.
+  const left = Math.max(0, w.limit - w.t);
+  $("clock").classList.toggle("quiet", (spooling(w)?.core?.drive ?? 0) > 0 && left > 60);
+  $("clock").textContent = `${clock(left)} left`;
   const aim = goalLine(w);
   if ($("goal-line").textContent !== aim) $("goal-line").textContent = aim;
   $<HTMLElement>("focus-fill").style.width = `${w.focus}%`;
@@ -761,7 +770,7 @@ function drawHud(w: World) {
   let html = shipCard(w, fl, "F");
   const fr = w.ships.find((s) => s.side === "navy" && s.kind === "frigate");
   if (fr) html += shipCard(w, fr, "G");
-  html += list.map((it, i) => (it.kind === "ship" ? shipCard(w, w.ships.find((s) => s.id === it.id)!, String(i + 1)) : wingCard(w, w.wings.find((g) => g.id === it.id)!, String(i + 1)))).join("");
+  html += list.map((it, i) => (it.kind === "ship" ? shipCard(w, w.ships.find((s) => s.id === it.id)!, String(i + 1), true) : wingCard(w, w.wings.find((g) => g.id === it.id)!, String(i + 1)))).join("");
   // The planet's base, and the marked target.
   const f = w.field;
   $("supply").hidden = !f?.points.length;
@@ -774,8 +783,8 @@ function drawHud(w: World) {
   }
   put($("roster"), `<h3 class="side-h">Ours</h3>${html}`);
   put($("theirs"), theirList(w));
-  // The radio is the last two things said, and quiet after a while. The lesson is already the opening line.
-  $("comms").innerHTML = w.comms.filter((c) => w.t - c.t < 10 && c.who !== "Lesson").slice(-2).map((c) => `<p class="${c.side}"><b>${esc(c.who)}</b> ${esc(c.say)}</p>`).join("");
+  // The radio is the last thing said, and quiet a few seconds after. The lesson is already the opening line.
+  $("comms").innerHTML = w.comms.filter((c) => w.t - c.t < 6 && c.who !== "Lesson").slice(-1).map((c) => `<p class="${c.side}"><b>${esc(c.who)}</b> ${esc(c.say)}</p>`).join("");
   const seeing = w.t < w.foresightUntil;
   $("intent").hidden = !seeing;
   if (seeing) $("intent").innerHTML = `${icon(Eye, 16)} <b>${esc(w.rimTemper)}</b> ${esc(w.rimIntent)}`;
@@ -1079,6 +1088,10 @@ async function boot() {
   accountChip($("account"), {});
   mountTips();
   buildMenu();
+  mountRoster($("roster"), {
+    pick: (id, add) => { if (!add) ui.sel.clear(); if (add && ui.sel.has(id)) ui.sel.delete(id); else ui.sel.add(id); },
+    move: (id, onto) => { const w = ui.w; if (w) moveRow(w, rosterList(w).map((it) => it.id), id, onto); },
+  });
   // Each panel's height, so the ones under it can sit clear of it.
   const HUD_SIZED = ["top", "aim", "deck", "roster", "theirs"];
   const sizes = new ResizeObserver(() => { for (const id of HUD_SIZED) $("hud").style.setProperty(`--${id}-h`, `${$(id).offsetHeight + 8}px`); });
