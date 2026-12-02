@@ -27,8 +27,9 @@ test("drag a wing onto their ship to attack it, to open space to move, back to t
     tab.call("Input.dispatchMouseEvent", { type, x: p.x, y: p.y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
   /** Press at `a`, move to `b` in steps, and say what the screen shows the drag will order before letting go. */
   const drag = async (a: { x: number; y: number }, b: { x: number; y: number }) => {
-    await mouse("mousePressed", a);
-    for (let i = 1; i <= 10; i++) await mouse("mouseMoved", { x: a.x + ((b.x - a.x) * i) / 10, y: a.y + ((b.y - a.y) * i) / 10 });
+    // Press and first move go out together: a gap over HOLD_MS (a slow runner) would make this a route drag.
+    await Promise.all([mouse("mousePressed", a), mouse("mouseMoved", { x: a.x + (b.x - a.x) / 10, y: a.y + (b.y - a.y) / 10 })]);
+    for (let i = 2; i <= 10; i++) await mouse("mouseMoved", { x: a.x + ((b.x - a.x) * i) / 10, y: a.y + ((b.y - a.y) * i) / 10 });
     const shown = (await battle()).drag;
     await mouse("mouseReleased", b);
     return shown;
@@ -69,8 +70,8 @@ test("drag a wing onto their ship to attack it, to open space to move, back to t
   // Out and back to where it began: the screen says nothing will happen, and nothing does.
   await frame(w, carrier);
   const start = await at(w.x, w.z), far = await at(carrier.x, carrier.z);
-  await mouse("mousePressed", start);
-  for (let i = 1; i <= 6; i++) await mouse("mouseMoved", { x: start.x + ((far.x - start.x) * i) / 6, y: start.y + ((far.y - start.y) * i) / 6 });
+  await Promise.all([mouse("mousePressed", start), mouse("mouseMoved", { x: start.x + (far.x - start.x) / 6, y: start.y + (far.y - start.y) / 6 })]);
+  for (let i = 2; i <= 6; i++) await mouse("mouseMoved", { x: start.x + ((far.x - start.x) * i) / 6, y: start.y + ((far.y - start.y) * i) / 6 });
   expect((await battle()).drag).toBe(`Attack the ${carrier.name}`);
   for (let i = 5; i >= 0; i--) await mouse("mouseMoved", { x: start.x + ((far.x - start.x) * i) / 6, y: start.y + ((far.y - start.y) * i) / 6 });
   expect((await battle()).drag).toBe("Let go: no order");
