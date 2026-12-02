@@ -786,8 +786,8 @@ window.addEventListener("storage", (e) => {
   following = true;
   try { ui.syncKnobs(); setAmp(S.amp); setCables(S.cables); showPedals(); } finally { following = false; }
 });
-const board = new URLSearchParams(location.search).get("board");
-if (board) void mine.list().then((list) => { const kept = list?.find((k) => k.id === board); if (kept) host.apply(kept.body); });
+const askedBoard = new URLSearchParams(location.search).get("board");
+if (askedBoard) void mine.list().then((list) => { const kept = list?.find((k) => k.id === askedBoard); if (kept) host.apply(kept.body); });
 if (asked !== null) {
   if (asked === "guitar") S.source = "guitar";
   rack.open();

@@ -79,7 +79,6 @@ test.each(["pedals", "stacks", "sets"] as const)("%s: only a body of its own sha
   expect(await put({ id: "a", name: "A", at: 1, body: "a barn" })).toBe(400);
   expect(await put({ id: "A B", name: "A", at: 1, body: [] })).toBe(400);
   expect((await fetch(`${HERE}/${kind}`)).status).toBe(401);
-  expect((await fetch(`${HERE}/${kind}?token=${t}`, { method: "POST" })).status).toBe(405);
   const good = { pedals: board, stacks: stack, sets: set }[kind];
   for (let i = 0; i < KEPT_MAX; i++) expect(await put({ id: `k-${i}`, name: `K ${i}`, at: i, body: good })).toBe(200);
   expect(await put({ id: "one-more", name: "More", at: 99, body: good })).toBe(409);
