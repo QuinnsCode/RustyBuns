@@ -136,7 +136,7 @@ wing picked, tap open space to send it there; the pen button, then a drag, draws
 `src/sim/world.ts`). Capital ships move and shoot at that scale, so a ship duel keeps its timing; craft fly 3× faster,
 so a strike is a long trip you commit to (about a minute across a battle; a level's clocks wait out the extra crossing,
 `waitForCrossing` in `src/sim/levels.ts`). The theater, Slingshot, Into the Rift and the Chase keep the small map (the
-Chase's size is `CHASE_MAP`, waiting on its own balance pass). On the big map **wings fight in lines**: two wings that
+Chase's size is `CHASE_MAP`, waiting on its own balance pass, #6889). On the big map **wings fight in lines**: two wings that
 meet stand off `LINE.stand` apart, every craft holding its slot (screen a line abreast, tight a wedge, loose a ragged
 line) and firing on the nearest of the wing it faces, weaker at the edge of its reach. A wing sent at bombers or scouts
 closes to point blank; one near the ship it was sent at breaks into a strafing run. Test: `test/lines.test.ts`.
