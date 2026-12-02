@@ -179,3 +179,27 @@ const HAND = `async (grab, moves, dx, rest) => {
   for (let t = 0; t < 2500; t += 100) { await wait(100); seen.push({ moved: at() - p0, coasting: qdecks.state().coasting[0], touched: qdecks.state().players[0].touched }); }
   return seen;
 }`;
+
+test.skipIf(!hasChrome)("a flick of deck A's platter: HEAVY it settles at once, LIGHT it carries on spinning", async () => {
+  const tab = await openTab(chrome.cdp, { w: 1280, h: 900 });
+  await load(chrome.cdp, tab, `${vite.url}/decks.html`, 0);
+  const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
+  await waitFor(tab, "the demo tracks", "window.qdecks?.start()?.decks.every((d) => d.length)");
+  // a hand on deck A's top platter turning it clockwise 15 degrees every 10 ms, let go still moving; where deck A is 1 s later
+  const flick = (weight: number) => page<{ moved: number; coasting: boolean }>(`(async () => {
+    qdecks.weight(0, ${weight});
+    const w = document.querySelector(".dj-a .dj-wheel"), r = w.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, rad = r.width * 0.25;
+    const wait = (ms) => new Promise((k) => setTimeout(k, ms)), from = qdecks.state().decks[0].pos;
+    const at = (deg) => ({ pointerId: 7, clientX: cx + Math.cos((deg * Math.PI) / 180) * rad, clientY: cy + Math.sin((deg * Math.PI) / 180) * rad, bubbles: true, cancelable: true });
+    w.dispatchEvent(new PointerEvent("pointerdown", at(-90)));
+    for (let i = 1; i <= 8; i++) { await wait(10); w.dispatchEvent(new PointerEvent("pointermove", at(-90 + i * 15))); }
+    w.dispatchEvent(new PointerEvent("pointerup", at(30)));
+    await wait(1000);
+    return { moved: qdecks.state().decks[0].pos - from, coasting: qdecks.state().coasting[0] };
+  })()`);
+  const heavy = await flick(0);
+  expect(heavy.coasting).toBe(false);
+  const light = await flick(1);
+  expect(light.coasting).toBe(true);
+  expect(light.moved).toBeGreaterThan(heavy.moved * 2);
+});

@@ -1,9 +1,10 @@
 // A QDJ deck's face, a club media player (panel.ts puts two of them either side of the Qone mixer): the screen (name,
 // tempo, key, time, the whole track to click and jump), the big jog wheel, a big CUE and a big PLAY/PAUSE, the
 // VINYL/CD switch, sync, four hot cues, beat loops, LOOP IN / OUT / RELOOP (OUT again while it loops: the jog moves the
-// out point, clockwise longer), beat jumps, and the tempo column: MT (master tempo, the key held), a button for each
-// tempo range (6 to 100 per cent), the fader, and the START and BRAKE knobs (how long play takes to come up to speed
-// and pause to stop, as a turntable's motor and brake). `Jog` drives the deck
+// out point, clockwise longer), beat jumps, and the tempo column: the tempo range (a drop-down, 6 to 100 per cent),
+// MT (master tempo, the key held) right over the fader, the fader, and the START, BRAKE and WEIGHT knobs (how long play
+// takes to come up to speed and pause to stop, as a turntable's motor and brake, and how far a flicked platter spins on).
+// The buttons are icons, the words in their tooltips. `Jog` drives the deck
 // from the wheel (player.ts has its arithmetic): pointer, touch, a scroll on the wheel, or a MIDI jog (midi.ts).
 // The wheel is drawn as two rings with a gap between: the top platter, which turns with the record in VINYL, and
 // the side ring; the screen in its middle shows the position marker (a turn every 1.8 s) and how far in the track is.
@@ -11,7 +12,7 @@ import { clock, LOOPS, PITCH_RANGES } from "./analyze.ts";
 import { knob } from "./mixer-panel.ts";
 import type { DeckView, Press } from "./booth.ts";
 import type { Decks, Side } from "./engine.ts";
-import { BEND_HOLD_MS, bendOf, BRAKE_MAX_S, jogAct, partAt, PLATTER_R, rampS, RING_IN, START_MAX_S, TURN_S, turnBetween, type JogMode, type JogPart } from "./player.ts";
+import { BEND_HOLD_MS, bendOf, BRAKE_MAX_S, FLICK_WINDOW_MS, flickSpeed, jogAct, partAt, PLATTER_R, rampS, RING_IN, START_MAX_S, TURN_S, turnBetween, type JogMode, type JogPart } from "./player.ts";
 import scratchWorkletUrl from "./scratch-worklet.ts?worker&url";
 import { button, el, slider, svg } from "./dom.ts";
 import { FROM_LABEL } from "./tags.ts";
@@ -30,6 +31,12 @@ const ICON = {
   fastBack: svg('<polygon points="11 19 2 12 11 5 11 19"/><polygon points="22 19 13 12 22 5 22 19"/>'),
   fastOn: svg('<polygon points="13 19 22 12 13 5 13 19"/><polygon points="2 19 11 12 2 5 2 19"/>'),
   fwd: svg('<path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/>'),
+  // LOOP IN and OUT as the two ends of a loop, RELOOP the loop's arrows; VINYL a record with its grooves, CD a bare disc
+  loopIn: svg('<path d="M9 4H5v16h4"/><path d="m13 8 4 4-4 4"/><path d="M9 12h8"/>'),
+  loopOut: svg('<path d="M15 4h4v16h-4"/><path d="m11 8-4 4 4 4"/><path d="M15 12H7"/>'),
+  reloop: svg('<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>'),
+  vinyl: svg('<circle cx="12" cy="12" r="10"/><path d="M6 12c0-1.7.7-3.2 1.8-4.2"/><circle cx="12" cy="12" r="2"/><path d="M18 12c0 1.7-.7 3.2-1.8 4.2"/>'),
+  cd: svg('<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2"/>'),
 };
 /** Deck A fire, deck B blue (the waveforms' colours in panel.ts). */
 const LOOK = { deck: ["#ff9a3c", "#4aa8ff"] as const, cue: "#ffd23c" };
@@ -49,6 +56,8 @@ export class Jog {
   mode: JogMode = "vinyl";
   touched = false;
   bend = 1;
+  /** The platter's feel, the WEIGHT knob: 0 HEAVY (a flick stops soon, as it always has) to 1 LIGHT (it spins on a long way). */
+  weight = 0;
   private wasPlaying = false;
   private lastRing = 0;
   /** How long the ring's nudge holds once it stops: longer for turns that come over the live line in batches. */
@@ -145,6 +154,8 @@ export interface PlayerHost {
   /** The top platter touched or let go, and a turn of the wheel: on this deck's Jog, or sent to its player in the booth. */
   touch(on: boolean): void;
   turn(part: JogPart, turns: number): void;
+  /** The top platter let go with the hand still turning it `turnsPerSec` (clockwise on): a flick, it spins on by its WEIGHT. */
+  fling(turnsPerSec: number): void;
   /** Someone else's deck on this side, as its screen shows it (null: yours or free). */
   theirs(): DeckView | null;
   /** A YouTube video on this deck (youtube.ts), as its screen shows it, with its hot cues (null: none). */
@@ -178,17 +189,17 @@ export function playerFace(h: PlayerHost) {
   // always come back to the same spot
   const info = el("div", { class: "dj-info" });
   const cell = (k: string, title: string) => el("span", { class: `dj-i dj-i-${k}`, title });
-  const iBpm = cell("bpm", "Tempo"), iKey = cell("key", "Key: Camelot, then its name"), iPct = cell("pct", "The tempo fader"), iPos = cell("pos", "Played"), iLeft = cell("left", "Left to play");
-  info.append(iBpm, iKey, iPct, iPos, iLeft);
-  /** The readings; where the tempo came from (a tag, a grid, by ear) goes in the tempo's tooltip. */
-  const setInfo = (bpm: string, key: string, pct: string, pos: string, left: string, from = "") => {
-    iBpm.textContent = bpm; iKey.textContent = key; iPct.textContent = pct; iPos.textContent = pos; iLeft.textContent = left;
-    iBpm.title = from ? `Tempo: ${from}` : "Tempo";
+  const iBpm = cell("bpm", "Tempo, BPM"), iKey = cell("key", "Key"), iPos = cell("pos", "Played"), iLeft = cell("left", "Left to play");
+  info.append(iBpm, iKey, iPos, iLeft);
+  /** The readings, short: the tempo in BPM and the key in Camelot; where the tempo came from (a tag, a grid, by ear) and the key's name go in their tooltips. */
+  const setInfo = (bpm: string, key: string, pos: string, left: string, from = "") => {
+    iBpm.textContent = bpm; iKey.textContent = key.split(" ")[0] ?? ""; iKey.title = key ? `Key: ${key}` : "Key"; iPos.textContent = pos; iLeft.textContent = left;
+    iBpm.title = from ? `Tempo, BPM: ${from}` : "Tempo, BPM";
   };
   const top = el("div", { class: "dj-top" });
   const upload = button(ICON.upload, `Load a track onto deck ${letter} from this computer`, "dj-load");
   upload.addEventListener("click", () => h.upload());
-  top.append(upload, name, info);
+  top.append(upload, el("b", { class: "dj-letter", "aria-hidden": "true" }, letter), name, info);
   // a YouTube video's player sits here while one is on (the panel fills it)
   const video = el("div", { class: "dj-video" });
   video.hidden = true;
@@ -231,7 +242,7 @@ export function playerFace(h: PlayerHost) {
   let held = false;
   cue.addEventListener("pointerdown", () => { held = true; h.press("cueDown"); });
   for (const ev of ["pointerup", "pointerleave", "pointercancel"]) cue.addEventListener(ev, () => { if (held) { held = false; h.press("cueUp"); } });
-  const sync = button(`${ICON.sync}<span>SYNC</span>`, "Sync: match the other deck's tempo and beat", "dj-sync");
+  const sync = button(ICON.sync, "Sync: match the other deck's tempo and beat", "dj-sync");
   sync.addEventListener("click", () => h.press("sync"));
   const back = button(ICON.back, "Jump back 4 beats"), fwd = button(ICON.fwd, "Jump on 4 beats");
   back.addEventListener("click", () => h.press("back")); fwd.addEventListener("click", () => h.press("fwd"));
@@ -264,9 +275,9 @@ export function playerFace(h: PlayerHost) {
   const loops = el("div", { class: "dj-loops" });
   // LOOP IN, LOOP OUT and RELOOP / EXIT, as a club player has them
   const manual = el("div", { class: "dj-loopio" });
-  const inB = button("IN", "Loop in: mark where a loop starts (looping: the jog moves the in point; again, done)");
-  const outB = button("OUT", "Loop out: the loop ends here and plays round from IN (looping: the jog moves the out point, clockwise longer, back shorter; again, done)");
-  const reB = button("RELOOP", "Reloop / exit: out of the loop and play on, or back into the last loop");
+  const inB = button(ICON.loopIn, "Loop in: mark where a loop starts (looping: the jog moves the in point; again, done)");
+  const outB = button(ICON.loopOut, "Loop out: the loop ends here and plays round from IN (looping: the jog moves the out point, clockwise longer, back shorter; again, done)");
+  const reB = button(ICON.reloop, "Reloop / exit: out of the loop and play on, or back into the last loop");
   inB.addEventListener("click", () => d.loopInPress(h.quantize()));
   outB.addEventListener("click", () => d.loopOutPress(h.quantize()));
   reB.addEventListener("click", () => d.reloop());
@@ -280,9 +291,10 @@ export function playerFace(h: PlayerHost) {
 
   // the jog wheel and its mode
   const wheel = el("canvas", { class: "dj-wheel", width: "360", height: "360", "aria-label": `Deck ${letter} jog wheel: VINYL, hold the top to stop and scratch, turn the side ring to nudge; CD, the wheel nudges` });
-  const mode = button("VINYL", "Jog mode: VINYL (the top scratches, the side ring nudges) or CD (the whole wheel nudges)", "dj-mode on");
+  const mode = button(ICON.vinyl, "Jog mode: VINYL (the top scratches, the side ring nudges) or CD (the whole wheel nudges)", "dj-mode on");
   mode.addEventListener("click", () => jog.setMode(jog.mode === "vinyl" ? "cd" : "vinyl"));
-  let grab: { id: number; part: JogPart; a: number } | null = null;
+  // the hand on the wheel, and its last moves (turns so far, clockwise on) to read a flick's speed from as it lets go
+  let grab: { id: number; part: JogPart; a: number; turns: number; trail: { t: number; x: number }[] } | null = null;
   const where = (e: PointerEvent) => {
     const r = wheel.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2;
     return { r: Math.hypot(x, y) / (r.width / 2), a: Math.atan2(y, x) };
@@ -292,17 +304,23 @@ export function playerFace(h: PlayerHost) {
     const p = where(e), part = partAt(p.r);
     if (!part) return;
     e.preventDefault();
-    wheel.setPointerCapture(e.pointerId);
-    grab = { id: e.pointerId, part, a: p.a };
+    try { wheel.setPointerCapture(e.pointerId); } catch { /* a pointer that has already gone */ }
+    grab = { id: e.pointerId, part, a: p.a, turns: 0, trail: [{ t: e.timeStamp, x: 0 }] };
     if (part === "top") h.touch(true);
   });
   wheel.addEventListener("pointermove", (e) => {
     if (!grab || e.pointerId !== grab.id) return;
-    const a = where(e).a;
-    h.turn(grab.part, turnBetween(grab.a, a));
-    grab.a = a;
+    const a = where(e).a, turns = turnBetween(grab.a, a);
+    h.turn(grab.part, turns);
+    grab.a = a; grab.turns += turns;
+    grab.trail.push({ t: e.timeStamp, x: grab.turns });
+    while (grab.trail.length > 2 && e.timeStamp - grab.trail[0]!.t > FLICK_WINDOW_MS) grab.trail.shift();
   });
-  const letGo = (e: PointerEvent) => { if (!grab || e.pointerId !== grab.id) return; if (grab.part === "top") h.touch(false); grab = null; };
+  const letGo = (e: PointerEvent) => {
+    if (!grab || e.pointerId !== grab.id) return;
+    if (grab.part === "top") h.fling(e.type === "pointerup" ? flickSpeed(grab.trail, e.timeStamp) : 0);
+    grab = null;
+  };
   wheel.addEventListener("pointerup", letGo);
   wheel.addEventListener("pointercancel", letGo);
   wheel.addEventListener("wheel", (e) => { e.preventDefault(); if (!h.prefs().lockJog) h.turn("ring", e.deltaY / 600); }, { passive: false });
@@ -310,23 +328,22 @@ export function playerFace(h: PlayerHost) {
   const pitch = slider(`Deck ${letter} pitch`, -1, 1, 0.001, 0, "dj-pitch");
   pitch.addEventListener("input", () => d.setPitch(Number(pitch.value)) /* a vertical range runs min at the top: slower up, faster toward you, as on a club player */);
   pitch.addEventListener("dblclick", () => { pitch.value = "0"; d.setPitch(0); });
-  // master tempo, the tempo ranges, the fader, and the motor's start and brake
+  // the tempo range (one drop-down), master tempo right by the fader, the fader, and the motor's start, brake and weight
+  const range = el("select", { class: "dj-range", title: `Deck ${letter} tempo range`, "aria-label": `Deck ${letter} tempo range` });
+  range.append(...PITCH_RANGES.map((r) => el("option", { value: String(r) }, `±${r}%`)));
+  range.addEventListener("change", () => d.setRange(Number(range.value)));
   const mt = button("MT", "Master tempo: the key stays put when the tempo moves (off: tempo and pitch together, as a record)", "dj-mt");
   mt.addEventListener("click", () => d.setKeylock(!d.keylock));
-  const ranges = el("div", { class: "dj-ranges" });
-  const rangeBs = PITCH_RANGES.map((r) => {
-    const b = button(String(r), `Tempo range ±${r}%`);
-    b.addEventListener("click", () => d.setRange(r));
-    ranges.append(b);
-    return { b, r };
-  });
   const secs = (v: number) => (v < 0.05 ? "0 s" : `${v.toFixed(v < 1 ? 2 : 1)} s`);
   const startK = knob({ label: "START", title: `Deck ${letter} start: how long play takes to come up to speed, a turntable's motor (0 to ${START_MAX_S} s)`, min: 0, max: 1, reset: 0, size: "s", get: () => d.ramp.start, put: (v) => d.setRamp("start", v), show: (v) => secs(rampS(v, START_MAX_S)) });
   const brakeK = knob({ label: "BRAKE", title: `Deck ${letter} brake: how long pause takes to stop, the pitch falling with it (0 to ${BRAKE_MAX_S} s)`, min: 0, max: 1, reset: 0, size: "s", get: () => d.ramp.brake, put: (v) => d.setRamp("brake", v), show: (v) => secs(rampS(v, BRAKE_MAX_S)) });
+  const weightK = knob({ label: "WEIGHT", title: `Deck ${letter} platter weight: HEAVY (left), a flick of the platter or the close-up stops soon; LIGHT (right), it spins on a long way`, min: 0, max: 1, reset: 0, size: "s", get: () => jog.weight, put: (v) => { jog.weight = v; }, show: (v) => (v < 0.02 ? "HEAVY" : v > 0.98 ? "LIGHT" : `${Math.round(v * 100)}% light`) });
   const pitchCol = el("div", { class: "dj-pitchcol" });
   // the tempo fader's percent, right under it, in a zone of its own width
   const pitchRead = el("output", { class: "dj-pitchread", title: `Deck ${letter} tempo fader` });
-  pitchCol.append(mt, ranges, pitch, pitchRead, startK.box, brakeK.box);
+  const motor = el("div", { class: "dj-motor" });
+  motor.append(startK.box, brakeK.box, weightK.box);
+  pitchCol.append(range, mt, pitch, pitchRead, motor);
 
   const pads = el("div", { class: "dj-pads" });
   pads.append(hot, loops, manual, nudge);
@@ -394,7 +411,7 @@ export function playerFace(h: PlayerHost) {
       box.classList.toggle("far", !!theirs);
       box.classList.toggle("tube", !!tube);
       overviewMode();
-      mode.textContent = jog.mode === "vinyl" ? "VINYL" : "CD";
+      if (mode.dataset.m !== jog.mode) { mode.dataset.m = jog.mode; mode.innerHTML = jog.mode === "vinyl" ? ICON.vinyl : ICON.cd; }
       mode.classList.toggle("on", jog.mode === "vinyl");
       const pr = h.prefs();
       pitch.disabled = pr.lockPitch; wheel.classList.toggle("locked", pr.lockJog);
@@ -402,14 +419,15 @@ export function playerFace(h: PlayerHost) {
       if (tube) {
         // a YouTube video: its player on the deck, the pitch fader its speed, the cue and hot cues on its clock
         const s = d.state();
-        name.textContent = `QDJ ${letter}  ${tube.name ?? "YouTube"}`;
-        setInfo("", "", pct(s), clock(tube.pos), `-${clock(Math.max(0, tube.len - tube.pos))}`);
+        name.textContent = tube.name ?? "YouTube";
+        setInfo("", "", clock(tube.pos), `-${clock(Math.max(0, tube.len - tube.pos))}`);
         pitchRead.textContent = pct(s);
         play.innerHTML = tube.playing ? ICON.pause : ICON.play;
         play.classList.toggle("on", tube.playing);
+        play.classList.toggle("ready", !tube.playing && !tube.cueHeld);
         cue.classList.toggle("on", tube.cueHeld);
         sync.classList.remove("on");
-        for (const { b, r } of rangeBs) b.classList.toggle("on", s.range === r);
+        if (document.activeElement !== range) range.value = String(s.range);
         if (document.activeElement !== pitch) pitch.value = String(s.pitch);
         hots.forEach((b, i) => b.classList.toggle("set", tube.hot[i] != null));
         h.paintOverview(overview, tube);
@@ -418,32 +436,34 @@ export function playerFace(h: PlayerHost) {
       }
       if (v) {
         // someone else's deck: what they said, where it is now on the room's clock; their buttons go to them
-        name.textContent = `QDJ ${letter}  ${v.name ?? ""}${v.who ? `  · ${v.who}` : ""}`;
-        setInfo(`${v.bpm ?? "--"} BPM`, v.key ?? "", "", clock(v.pos), `-${clock(v.len - v.pos)}`);
+        name.textContent = `${v.name ?? ""}${v.who ? `  · ${v.who}` : ""}`;
+        setInfo(`${v.bpm ?? "--"}`, v.key ?? "", clock(v.pos), `-${clock(v.len - v.pos)}`);
         pitchRead.textContent = "";
         play.innerHTML = v.playing ? ICON.pause : ICON.play;
         play.classList.toggle("on", v.playing);
+        play.classList.remove("ready");
         sync.classList.remove("on");
         h.paintOverview(overview, v);
         drawWheel(v.pos, v.len, v.cue, v.playing);
         return;
       }
       const s = d.state(), t = d.track;
-      name.textContent = `QDJ ${letter}  ${s.name ?? "Drop a track here"}`;
-      if (t) setInfo(`${s.bpm == null ? "--" : s.bpm.toFixed(1)} BPM`, s.key ? `${s.key.camelot} ${s.key.name}` : "", pct(s), clock(s.pos), `-${clock(s.length - s.pos)}`, t.from && s.bpm ? FROM_LABEL[t.from] : "");
-      else setInfo("", "", "", "", "");
+      name.textContent = s.name ?? "Drop a track here";
+      if (t) setInfo(s.bpm == null ? "--" : s.bpm.toFixed(1), s.key ? `${s.key.camelot} ${s.key.name}` : "", clock(s.pos), `-${clock(s.length - s.pos)}`, t.from && s.bpm ? FROM_LABEL[t.from] : "");
+      else setInfo("", "", "", "");
       pitchRead.textContent = pct(s);
       play.innerHTML = s.playing ? ICON.pause : ICON.play;
       play.classList.toggle("on", s.playing);
+      play.classList.toggle("ready", !!t && !s.playing && !d.cueHeld);
       cue.classList.toggle("on", d.cueHeld);
       sync.classList.toggle("on", s.synced);
-      for (const { b, r } of rangeBs) b.classList.toggle("on", s.range === r);
+      if (document.activeElement !== range) range.value = String(s.range);
       mt.classList.toggle("on", s.keylock);
       inB.classList.toggle("on", s.loopIn !== null || s.adjust === "in");
       outB.classList.toggle("on", !!s.loop);
       inB.classList.toggle("adj", s.adjust === "in"); outB.classList.toggle("adj", s.adjust === "out");
       reB.classList.toggle("on", !!s.loop);
-      startK.draw(); brakeK.draw();
+      startK.draw(); brakeK.draw(); weightK.draw();
       if (document.activeElement !== pitch) pitch.value = String(s.pitch);
       hots.forEach((b, i) => b.classList.toggle("set", s.hot[i] != null));
       for (const { b, beats } of loopBs) b.classList.toggle("on", s.loop?.beats === beats);
