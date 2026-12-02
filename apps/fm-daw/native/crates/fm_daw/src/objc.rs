@@ -67,7 +67,7 @@ pub struct Block { isa: *const c_void, flags: i32, reserved: i32, invoke: *const
 impl Block {
     /// `invoke` is an `unsafe extern "C" fn(*const Block, ...)` with the block's own arguments after the first.
     pub fn new(invoke: *const c_void, ctx: *const c_void) -> Block {
-        Block { isa: unsafe { std::ptr::addr_of!(_NSConcreteStackBlock) as *const c_void }, flags: 0, reserved: 0, invoke, desc: &BLOCK_DESC, ctx }
+        Block { isa: std::ptr::addr_of!(_NSConcreteStackBlock) as *const c_void, flags: 0, reserved: 0, invoke, desc: &BLOCK_DESC, ctx }
     }
 }
 
