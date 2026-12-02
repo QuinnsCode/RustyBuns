@@ -53,12 +53,13 @@ everyone's names along the top.
 
 From an idea to two friends in one room:
 
-1. On eqosys's Home, press **Want to make an app in the eqoverse?**, name the game, and it opens in codeSplitter.
-2. Deploy it to a preview (`bun run deploy`, in your game's repo) and note its address.
-3. On eqosys's Studio tab, **Add a game** with this id and that address, then **Send** it. Once it's reviewed, it's in the
-   Library with **Play** and **Keep**.
-4. Put the address in `SIGN_IN_FROM` (`src/eqosys.ts`) and deploy again. The party is already in: `party()` is the one call.
-5. Two friends open the game and sign in. One presses **Make a party** and hands out the code, the other types it in
+1. On eqosys's Home, press **Want to make an app in the eqoverse?**, name the game in your studio's **New game**, and it
+   opens in codeSplitter. Your studio keeps it as a draft.
+2. In codeSplitter, press **Deploy**. Its first real deploy fills in the draft's address on eqosys, shows on the studio's Ship
+   door, and puts that address in `SIGN_IN_FROM` (`src/eqosys.ts`) for you. Deploy once more so the live site has it (with
+   deploy on commit on, that happens by itself). The party is already in: `party()` is the one call.
+3. On eqosys's Studio tab, **Send** it. Once it's reviewed, it's in the Library with **Play** and **Keep**.
+4. Two friends open the game and sign in. One presses **Make a party** and hands out the code, the other types it in
    **Join** and presses **Ready**, and the host presses **Start**. Both pages show the same room and both names
    (`state().party`: `room`, `seat`, `names`).
 
@@ -72,6 +73,6 @@ From an idea to two friends in one room:
 These paths exist in the Rusty Buns repo, not in a game's own repo:
 
 - Run it from the repo root: `bun install --frozen-lockfile`, then `cd apps/starter-game && bun run dev`.
-- The `apps/qollab` test `test/full-circle.test.ts` walks steps 3 to 5 of the loop through the running apps, with two
+- The `apps/qollab` test `test/full-circle.test.ts` walks the loop through the running apps, with two
   browsers in one room.
 - `bun run probe starter-game` reads the harness from headless Chrome. Grow its row in `HANDLES` (`scripts/probe.ts`) with `state()`.

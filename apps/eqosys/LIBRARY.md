@@ -43,6 +43,12 @@ rides in URLs, `aud` and labels, so it has no `/`.) The names a token's `aud` al
 - **Draft.** A studio's owner or admin fills it in: name, genre, origins (https only), returns, card text and a shot.
   It starts `experimental` with `play`. A draft already signs in, but only the studio's own members: the maker
   tests the real sign-in, friends and parties from their real site before anyone else can see it.
+  The Studio tab's **New game** saves a draft with no origins yet (`/do/new-game`, then off to codeSplitter to make it
+  from the starter). Its first real deploy (stage `prod`) fills them in: codeSplitter calls `eq_listing_ship` with the
+  maker's own token for codeSplitter (it signs in with `offline_access`, so it can refresh it), which sets the listing's
+  origin while it has none and puts the deploy on the Ship door. That is the only thing an app's token may do to a
+  studio's games, and only codeSplitter's, for a studio the maker owns or runs as admin (#6833). A draft with no origins
+  can't be sent.
 - **In review.** Sent from the Studio page's Ship door. eqosys checks what a machine can (`src/checks.ts`) and keeps
   the answers on the listing, in `eq_listing_review`'s queue (`verdict: "check"` runs them again): each origin
   answers over https; the page is HTML and every script and stylesheet it names answers; someone in the studio has

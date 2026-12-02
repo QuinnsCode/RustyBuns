@@ -1,6 +1,7 @@
 // Signing in through eqosys, and the Qollab party, page side: the shared client (@rustybuns/util/eqosys) with this game's id.
-// Before anyone can sign in from your site, add the game on the eqosys Studio page (Add a game: this id, your site) and put
-// that site in SIGN_IN_FROM. A page on localhost stays a guest unless the `starter-game.eqosys` setting names a local eqosys.
+// Made from eqosys's Studio (New game), the game's first real deploy in codeSplitter lists its site and fills in SIGN_IN_FROM.
+// Otherwise, before anyone can sign in from your site, add the game on the eqosys Studio page (Add a game: this id, your site)
+// and put that site in SIGN_IN_FROM. A page on localhost stays a guest unless the `starter-game.eqosys` setting names a local eqosys.
 import { eqosys } from "@rustybuns/util/eqosys";
 
 /** This game's id in eqosys. */

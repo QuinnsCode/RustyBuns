@@ -7,8 +7,8 @@
 //   3. eqosys sends them to <return>?code=eq_…&state=…
 //   4. the app POSTs /api/exchange { app, code, verifier } and gets back who they are, where they came from and their access,
 //      plus a token signed with the key at /.well-known/jwks.json that its server can pass around and check on its own
-import { GENRES, HOME, ourApp, playOf, returnTo, studioGame, type Genre, type QApp } from "./apps.ts";
-import { appOf, Draft, mayUse, pull, save, send, type Done } from "./listings.ts";
+import { GENRES, HOME, ourApp, playOf, returnTo, starterUrl, studioGame, type Genre, type QApp } from "./apps.ts";
+import { appOf, Draft, listing, mayUse, pull, save, send, type Done } from "./listings.ts";
 import { eventBack, eventPaths } from "./event-pages.ts";
 import { authFor, authOn, isAdmin, meOf, providers, type Me } from "./auth.ts";
 import { b64url, crossSite, json, loopbackOn, VERSION, type Env } from "./env.ts";
@@ -501,6 +501,20 @@ export async function handle(req: Request, conf: Env): Promise<Response | null> 
       r = await save(conf, me.id, d);
     } else r = act === "listing-send" ? await send(conf, me.id, id) : await pull(conf, me.id, false, id);
     return see(r.ok ? "/?tab=studio" : `/?tab=studio&e=${r.status === 409 ? "gamestep" : "gameowner"}`);
+  }
+  // The Studio tab's New game (Studio.tsx): the studio keeps it as a draft with no site yet (its first deploy in codeSplitter fills that
+  // in, eq_listing_ship), then codeSplitter makes it from the starter. A maker who doesn't run the studio still goes on to make it.
+  if (act === "new-game") {
+    const studio = field(form, "studio"), id = field(form, "starter").trim(), title = field(form, "title").trim();
+    const name = (title || id.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")).slice(0, 40);
+    const d = check(Draft, { studio, id, name, genre: GENRES[0], origins: [] });
+    if (!d) return see("/?tab=studio&e=game");
+    const was = await listing(conf, id);
+    if (!was || was.studio.id !== studio) {
+      const r = await save(conf, me.id, d);
+      if (!r.ok && r.status === 409) return see("/?tab=studio&e=gamestep");
+    }
+    return see(starterUrl(id, title || undefined));
   }
   if (act === "grant" || act === "revoke") {
     if (!isAdmin(me, conf)) return json({ error: "only the super admin grants access" }, 403);

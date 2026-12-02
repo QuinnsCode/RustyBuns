@@ -43,14 +43,17 @@ export function providers(env: Env) {
 
 /** Where the live eqosys is: the EQOSYS binding stands in for it alone. */
 const EQOSYS_LIVE = "https://eqosys.qntbr.com";
+/** Where this codeSplitter reaches its eqosys (EQOSYS_ISSUER, over the EQOSYS binding when there is one), or null with eqosys sign-in off. */
+export const eqosysOf = (env: Env) => env.EQOSYS_ISSUER ? eqosysAt({ EQOSYS_URL: env.EQOSYS_ISSUER, EQOSYS: env.EQOSYS }, EQOSYS_LIVE) : null;
 
 /**
  * eqosys as an OpenID provider (`eqosysSignIn`, codeSplitter's id in its APPS). Its endpoints are written out, so
  * building it per request fetches nothing; the code trade and userinfo go over the EQOSYS binding when eqosys is
- * deployed beside codeSplitter.
+ * deployed beside codeSplitter. It asks for a refresh token (offline_access): a starter game's first deploy fills in its
+ * eqosys listing for its maker afterwards (eqosys-ship.ts), long after the ten-minute access token ran out.
  */
 const eqosys = (env: Env, issuer: string) => genericOAuth({ config: [{
-  providerId: "eqosys", clientId: "codesplitter", ...eqosysSignIn(eqosysAt({ EQOSYS_URL: issuer, EQOSYS: env.EQOSYS }, EQOSYS_LIVE), "codesplitter"),
+  providerId: "eqosys", clientId: "codesplitter", ...eqosysSignIn(eqosysAt({ EQOSYS_URL: issuer, EQOSYS: env.EQOSYS }, EQOSYS_LIVE), "codesplitter", { offline: true }),
 }] });
 
 /** EMAIL and EMAIL_FROM are both set: verification and reset links go out. */
