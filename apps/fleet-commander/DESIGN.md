@@ -17,6 +17,17 @@ call.
 Our own setting, no borrowed names: **the Duskwing Fleet** (wedge destroyers, pale grey, white-blue fire) against **the Lumidian
 Liberation** (welded industrial hulls, rust and ochre, orange fire). Every word a player reads is in `src/names.ts`.
 
+## Owner's ruling (2026-12-02): the hunt
+
+This replaces the 2026-11-30 carrier-war ruling that both sides launch at the start.
+
+- We are the hunters. The hunted fleet launches fighters to hold us off long enough to spool its jump.
+- A battle is a wave crossing open space onto a defensive line, a hold, then a counter-attack ("come over").
+- Each deck holds its fighters until launched; launching is an order (per wing, or the picked group). The further a
+  wave travels over open space, the more exposed it is, so when to launch is the decision, for both sides.
+- The wing is the unit. This is the loop of every battle, not a mode: on now in the quick battle and the Armada
+  (`World.hunt`). The Chase, the lessons and the Theater still launch at the start.
+
 ## Pillars
 
 1. **You are the admiral, not the pilot.** You never fly a fighter. You watch wings go out like sparks and you choose
@@ -47,6 +58,7 @@ These are the bones. Every taste option below changes how they look or are named
 | Play | A set of wing orders with timing: groups wait at waypoints and go together; a feint holds its real strike. | `src/sim/plays.ts` |
 | Doctrine | How a captain AI runs a ship: press, steady, shield. How hard, one level up (probe: shield, all in: press). | `Doctrine`, `captain` |
 | Captain / admiral | AIs that call plays from the same playbook. The Liberation admiral has a temper (zealot, pragmatist, cagey) that decides what it does when you rake its world. | `src/sim/ai.ts` |
+| Hunt | Decks hold until launched (`ON_DECK`, `launchWings`; any play or route sent to a wing on deck launches it). A wing out in open space (away from its own hulls, short of point defence) takes long fire, so a wave loses more the further it crosses (`EXPOSE`). Captains launch by temper (`TEMPER_LAUNCH`). The spooling quarry keeps off past its hunter's gun range, and its jump is the hunt lost. The HUD names the beat (`phase`). | `World.hunt`, `expose`, `phase`, `launchNow` |
 | Takedown and jump | A Lumidian carrier, cruiser or bulwark has a drive and engines under its shields, worn in that order once the shields are down; a torpedo from astern slips onto the drive with the shields up. The flagship (or the level's quarry) spools a jump bar and leaves when it fills, unless the drive is dead. Engines gone, it is dead in the water; a carrier warns, then launches everything, its first flight ramming (`TAKEDOWN`). | `systems`, `stepCore`, `cornered` |
 | Gravity well and lane | Every battle is fought over a planet with a base; reinforcements come through a hyperspace lane. An interdictor on the lane pulls them out short, on top of itself: a third of each hull torn away, shields down, guns and hangars dazed for 18 s (`WARDEN`). | `arrive`, `orbitPoint` |
 | Rake vs guard | Raking bombards the base from low orbit (your guns stop shooting ships). A bastion's shield lets only a quarter through. Lumidian hulls on the line take 70% of the fire meant for the land. | `rake` |
