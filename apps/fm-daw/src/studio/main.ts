@@ -928,6 +928,7 @@ const lessons = new Lessons(atWall, {
 /** Start a setup lesson; the crossover's opens its plot to work at. */
 function learn(id: string) {
   const a = lessons.start(id, jam);
+  if (a.ok) show?.lessonStarted(id);
   if (a.ok && id === "crossover") xoPanel.toggle(true);
   return say(a);
 }
