@@ -28,6 +28,7 @@ import { loadOf } from "./scale.ts";
 import { regionAt } from "@rustybuns/util/privacy";
 import { pageCsp, spacesConnect } from "./csp.ts";
 import { lapseSeats } from "./sso.ts";
+import { slotsOf } from "./qollab/saves.ts";
 import { spaceOf } from "./qollab/space.ts";
 
 // vite dev gives the Worker the production BETTER_AUTH_URL and no secret: on the dev server the request's own
@@ -123,8 +124,8 @@ const app = defineApp([
       const me = await meOf(request, conf), found = await appOf(conf, params.id), app = found && me && await mayUse(conf, found, me.id) ? found : undefined;
       if (!me) return see("/login");
       if (!app) { response.status = 404; return <ErrorPage status={404} />; }
-      const [[mine], unlocks] = await Promise.all([members(conf, me.id), unlocksOf(conf, me.id)]);
-      return <AppPage app={app} mine={mine?.apps.find((a) => a.app === app.id)} unlocks={unlocks} t0={phaseAt(new URL(request.url).searchParams.get("at"))} />;
+      const [[mine], unlocks, saves] = await Promise.all([members(conf, me.id), unlocksOf(conf, me.id), slotsOf(conf, me.id, app.id)]);
+      return <AppPage app={app} mine={mine?.apps.find((a) => a.app === app.id)} unlocks={unlocks} saves={saves} t0={phaseAt(new URL(request.url).searchParams.get("at"))} />;
     }),
     route("/login", async ({ request, response }) => {
       const conf = e(request);
