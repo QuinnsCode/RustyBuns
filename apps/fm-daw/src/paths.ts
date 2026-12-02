@@ -178,15 +178,23 @@ export const FLOWS: readonly Flow[] = [
   ] },
 ];
 
-/** A flow step's tool that can open one of your saved designs (#6623): the Event Planner opens a room you laid out.
- *  The pedal board, the speaker stack and the set join this as each is kept on your Profile. */
-const DESIGN_OPENS: Partial<Record<PathId, (id: string) => string>> = {
-  planner: (id) => `/rooms.html?design=${encodeURIComponent(id)}`,
+/** What a flow step can open of yours, kept on your Profile: a room (#6623), a pedal board, a speaker stack or a set (#6741). */
+export type Opens = "designs" | "pedals" | "stacks" | "sets";
+/** The newest saved id of each kind, signed in. */
+export type Newest = Partial<Record<Opens, string | null>>;
+/** A flow step's tool that can open one of your saved things: the Event Planner a room, Q Amps a board, Speakers a stack, Q Instruments a set. */
+const DESIGN_OPENS: Partial<Record<PathId, { kind: Opens; href: (id: string) => string }>> = {
+  planner: { kind: "designs", href: (id) => `/rooms.html?design=${encodeURIComponent(id)}` },
+  amps: { kind: "pedals", href: (id) => `/amp.html?board=${encodeURIComponent(id)}` },
+  speakers: { kind: "stacks", href: (id) => `/speakers.html?stack=${encodeURIComponent(id)}` },
+  instruments: { kind: "sets", href: (id) => `/decks.html?set=${encodeURIComponent(id)}` },
 };
 /** Where a flow step goes: its own link (a lesson, a seat), else your newest saved design of its kind when there is
  *  one (signed in), else its tool's first step. */
-export const stepHref = (s: Flow["steps"][number], newest: string | null = null): string =>
-  s.href ?? (newest ? DESIGN_OPENS[s.path]?.(newest) : undefined) ?? pathOf(s.path).href;
+export const stepHref = (s: Flow["steps"][number], newest: Newest = {}): string => {
+  const opens = DESIGN_OPENS[s.path], id = opens && newest[opens.kind];
+  return s.href ?? (opens && id ? opens.href(id) : undefined) ?? pathOf(s.path).href;
+};
 
 // lucide (ISC): thermometer, droplets, mountain, play, pause, headphones, arrow-right, check
 export const ICON = {

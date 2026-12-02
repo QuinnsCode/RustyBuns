@@ -12,6 +12,8 @@ import * as THREE from "three";
 import { BoxFilter, MATERIALS, PLANS, curveOf, cutList, design, encodePlan, logFreqs, lowCut, material, netVolume, type Design, type Plan } from "@rustybuns/gear";
 import { cabinet, cabinetParts } from "@rustybuns/models/speaker";
 import { h, iconButton } from "../amp/dom.ts";
+import { myStacks } from "../kept-page.ts";
+import { idOf } from "../kept.ts";
 import { icon } from "../amp/icons.ts";
 import { fetchWasm } from "../ui/audio.ts";
 import { instantiateFm, type Exports } from "../engine/wasm.ts";
@@ -282,21 +284,33 @@ async function download() {
   return { name: a.download, bytes: bytes.byteLength };
 }
 
+// --- your stacks (#6741): signed in, the stack you set up is on your Profile, and ?stack=<id> opens one ---
+const mine = myStacks();
+let opening = true;
+function keep() {
+  if (!opening) void mine.keep({ id: idOf(current.id), name: current.name, at: Date.now(), body: { plan: current.id, material: mat, braces } });
+}
+const askedStack = new URLSearchParams(location.search).get("stack");
+void (askedStack ? mine.list() : Promise.resolve(null)).then((list) => {
+  const kept = list?.find((k) => k.id === askedStack)?.body;
+  if (kept && pick(kept.plan)) { setMaterial(kept.material); setBraces(kept.braces); }
+}).finally(() => { opening = false; });
+
 // --- actions ---
 function pick(id: string) {
   const p = PLANS.find((q) => q.id === id);
   if (!p) return false;
   current = p; mat = p.material; braces = p.braces;
-  draw(); restart();
+  draw(); restart(); keep();
   return true;
 }
 function setMaterial(id: string) {
   if (!MATERIALS.some((m) => m.id === id)) return false;
-  mat = id; draw(); restart();
+  mat = id; draw(); restart(); keep();
   return true;
 }
 function setBraces(n: number) {
-  braces = Math.max(0, Math.min(6, Math.round(n))); draw(); restart();
+  braces = Math.max(0, Math.min(6, Math.round(n))); draw(); restart(); keep();
   return braces;
 }
 function setExplode(v: number) {

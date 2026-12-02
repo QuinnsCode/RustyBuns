@@ -7,6 +7,7 @@
 // Nothing is hosted here.
 import { arr, check, obj, str, type Of } from "@rustybuns/util/guard";
 import { getJson } from "@rustybuns/util/http";
+import { SHELF_MAX, Shelved } from "../kept.ts";
 import { faderGain } from "./analyze.ts";
 import { dbGain, trimDb, xfGain, type ChannelState, type Curve } from "./mixer.ts";
 import type { DeckView, Press } from "./booth.ts";
@@ -36,10 +37,8 @@ const OEmbed = obj({ title: str(300) });
 /** A video's title, from YouTube's oEmbed (null offline or when it's private). */
 export const tubeTitle = async (id: string) => (await getJson(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`, OEmbed))?.title ?? null;
 
-/** The most YouTube links the library keeps. */
-export const SHELF_MAX = 200;
-/** A YouTube link in the library: its video id and the title YouTube gave it. Only links, kept in this browser. */
-const Shelved = obj({ id: str(11), title: str(300) });
+export { SHELF_MAX };
+/** A YouTube link in the library: its video id and the title YouTube gave it. Only links, kept in this browser (and, on /decks.html signed in, as a set on your Profile: src/kept.ts). */
 export type Shelved = Of<typeof Shelved>;
 const ShelfList = arr(Shelved, SHELF_MAX, { drop: true });
 const SHELF_KEY = "qdjs:youtube";
@@ -47,7 +46,13 @@ const SHELF_KEY = "qdjs:youtube";
 export function loadShelf(): Shelved[] {
   try { const s = localStorage.getItem(SHELF_KEY); return (s && check(ShelfList, JSON.parse(s))) || []; } catch { return []; }
 }
-export function saveShelf(list: readonly Shelved[]) { try { localStorage.setItem(SHELF_KEY, JSON.stringify(list.slice(0, SHELF_MAX))); } catch { /* private window: this visit only */ } }
+let shelfKept: ((list: readonly Shelved[]) => void) | null = null;
+/** Hear every save of the library (the decks page keeps it on your Profile too). */
+export const onShelfSaved = (fn: (list: readonly Shelved[]) => void) => { shelfKept = fn; };
+export function saveShelf(list: readonly Shelved[]) {
+  try { localStorage.setItem(SHELF_KEY, JSON.stringify(list.slice(0, SHELF_MAX))); } catch { /* private window: this visit only */ }
+  shelfKept?.(list);
+}
 /** `item` at the top of the library, once (a link added again moves up, keeping the title it had when `item` has none better). */
 export function shelveTube(list: readonly Shelved[], item: Shelved): Shelved[] {
   const had = list.find((x) => x.id === item.id);
