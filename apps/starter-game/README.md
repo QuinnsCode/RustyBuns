@@ -39,8 +39,25 @@ The page plays as a guest until eqosys knows the game. To turn sign-in on:
 1. On [eqosys](https://eqosys.qntbr.com), open Studio, then **Add a game**: id `starter-game`, and your site's address.
 2. Put the same address in `SIGN_IN_FROM` in `src/eqosys.ts`, and deploy (`bun run deploy`).
 
-Signed in, **Make a party** gives a code to hand out; friends type it in **Join**. The host's **Start** seats everyone
-(`state().party.seat`) and starts the round on every page.
+Signed in, **Make a party** gives a code to hand out; friends type it in **Join** and press **Ready**. The host's **Start**
+waits until everyone is ready, then seats everyone (`state().party.seat`) and starts the round on every page, with
+everyone's names along the top.
+
+## Take it around the loop
+
+From an idea to two friends in one room:
+
+1. On eqosys's Home, press **Want to make an app in the eqoverse?**, name the game, and it opens in codeSplitter.
+2. Deploy it to a preview (`bun run deploy`) and note its address.
+3. On eqosys's Studio tab, **Add a game** with this id and that address, then **Send** it. Once it's reviewed, it's in the
+   Library with **Play** and **Keep**.
+4. Put the address in `SIGN_IN_FROM` (`src/eqosys.ts`) and deploy again. The party is already in: `party()` is the one call.
+5. Two friends open the game and sign in. One presses **Make a party** and hands out the code, the other types it in
+   **Join** and presses **Ready**, and the host presses **Start**. Both pages show the same room and both names
+   (`state().party`: `room`, `seat`, `names`).
+
+In the Rusty Buns repo, `bun test test/full-circle.test.ts` in `apps/qollab` walks steps 3 to 5 through the running apps,
+with two browsers in one room.
 
 ## The harness
 

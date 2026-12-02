@@ -49,7 +49,7 @@ export const APPS: Record<string, App> = {
   "at-lens":           { test: "bun test test", drop: false },
   "artstewengine":     { test: "bun test test", drop: false },
   "eqosys":            { test: "bun test test", drop: false },
-  "qollab":            { test: "bun test test", drop: false, with: ["eqosys"] },
+  "qollab":            { test: "bun test test", drop: false, with: ["eqosys", "starter-game"] },
   "geoboxq":            { test: "bun test test", drop: false },
   "geoboxq-shopify":   { test: "bun test test", drop: false },
   "sharesplat":        { test: "bun test test", drop: false },
