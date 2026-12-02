@@ -254,19 +254,20 @@ export const EqosysUser = obj({ sub: str(200), email: str(320), email_verified: 
  * `clientId`): eqosys as an OpenID provider, this site a public client (`client` in eqosys's APPS, PKCE, no secret).
  * The endpoints are written out, not discovered, so building it fetches nothing; trading the code and reading
  * userinfo go through `at.get` (`eqosysAt`), over the EQOSYS binding when there is one. Who it is comes from
- * userinfo, which says live whether the email is verified.
+ * userinfo, which says live whether the email is verified. `offline` asks for a refresh token too (`offline_access`), for a
+ * site that acts on eqosys for the person after they leave (codeSplitter filling in a game's listing on its first deploy).
  */
-export function eqosysSignIn(at: { eqosys: string; get?: EqosysBinding["fetch"] }, client: string) {
+export function eqosysSignIn(at: { eqosys: string; get?: EqosysBinding["fetch"] }, client: string, o: { offline?: boolean } = {}) {
   const base = at.eqosys.replace(/\/+$/, ""), get = at.get ?? ((url: string, init?: RequestInit) => fetch(url, init));
   return {
     authorizationUrl: `${base}/oauth/authorize`,
     tokenUrl: `${base}/oauth/token`,
     userInfoUrl: `${base}/oauth/userinfo`,
     tokenEndpointAuth: { method: "none" as const },
-    scopes: ["openid", "email", "profile"],
+    scopes: ["openid", "email", "profile", ...(o.offline ? ["offline_access"] : [])],
     pkce: true,
     async getToken({ code, redirectURI, codeVerifier }: { code: string; redirectURI: string; codeVerifier?: string | undefined }) {
-      const body = new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: redirectURI, client_id: client, ...(codeVerifier ? { code_verifier: codeVerifier } : {}) });
+      const body = new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: redirectURI, client_id: client, ...(codeVerifier ? { code_verifier: codeVerifier } : {}), ...(o.offline ? { scope: "openid email profile offline_access" } : {}) });
       const r = await get(`${base}/oauth/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" }, body });
       const t = r.ok ? check(Traded, await r.json().catch(() => null)) : null;
       if (!t) throw new Error(`eqosys refused the code (${r.status})`);
@@ -282,6 +283,25 @@ export function eqosysSignIn(at: { eqosys: string; get?: EqosysBinding["fetch"] 
     },
   };
 }
+
+/** A fresh token for `client` from a refresh token eqosys gave it (one use: keep the new one it answers with), or null when eqosys says no. */
+export async function eqosysRefresh(at: { eqosys: string; get?: EqosysBinding["fetch"] }, client: string, refresh: string) {
+  const base = at.eqosys.replace(/\/+$/, ""), get = at.get ?? ((url: string, init?: RequestInit) => fetch(url, init));
+  const body = new URLSearchParams({ grant_type: "refresh_token", refresh_token: refresh, client_id: client });
+  const r = await get(`${base}/oauth/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" }, body }).catch(() => null);
+  const t = r?.ok ? check(Traded, await r.json().catch(() => null)) : null;
+  return t && { accessToken: t.access_token, refreshToken: t.refresh_token ?? null, expiresAt: Date.now() + (t.expires_in ?? TOKEN_S) * 1000 };
+}
+
+/** codeSplitter's id in eqosys's APPS: the one app whose token may fill in a studio's game after its first real deploy. */
+export const CODESPLITTER_APP = "codesplitter";
+/**
+ * A starter game's first real deploy, as codeSplitter reports it to eqosys for its maker (`eq_listing_ship`, with the maker's
+ * token for codeSplitter): the listing's id, the address it went out to (its origin, filled in while the listing has none),
+ * and what went out (the Ship door's row). Both ends read it through this one guard.
+ */
+export const ListingShip = obj({ id: str(40, { min: 3, re: /^[a-z0-9]+(-[a-z0-9]+)*$/ }), origin: str(200, { re: /^https:\/\/[^\s/?#]+$/ }), stage: str(32, { min: 1 }), version: str(64, { min: 1 }) });
+export type ListingShip = Of<typeof ListingShip>;
 
 /**
  * A game Worker's door: the player behind `url`'s query. A `token` eqosys signed for this app makes them

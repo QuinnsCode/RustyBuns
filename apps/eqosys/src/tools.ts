@@ -5,7 +5,9 @@
 import { arr, bool, Bad, check, int, isRecord, num, obj, oneOf, opt, raw, str, type Guard } from "@rustybuns/util/guard";
 import { privateJson as json } from "@rustybuns/util/http";
 import { APPS, GENRES, HOME, MATURITY, playOf, studioGame } from "./apps.ts";
-import { appOf, appsOf, Draft, isListing, pull, queue, recheck, review, save, send, type Done } from "./listings.ts";
+import { appOf, appsOf, Draft, isListing, pull, queue, recheck, review, save, send, ship, type Done } from "./listings.ts";
+import { keepDeploy } from "./deploys.ts";
+import { CODESPLITTER_APP, ListingShip } from "@rustybuns/util/token";
 import { ACHIEVEMENTS, shownFor, TOTAL, unlocksOf } from "./achievements.ts";
 import { hubAsk, Who } from "./qollab/hub.ts";
 import { edge, execute, MAX_BACK, MAX_CALLS as MAX_PROGRAM_CALLS, RUN_MS, type ToolAnswer } from "./codemode.ts";
@@ -186,6 +188,19 @@ export const TOOLS: Tool[] = [
       origins: { type: "array", items: { type: "string" } }, returns: { type: "array", items: { type: "string" } }, erase: { type: "string" }, blurb: { type: "string" } },
     required: ["studio", "id", "name", "genre", "origins"],
     run: async (c, a) => { onPage(c); return { listing: done(await save(c.conf, c.who.id, a)) }; },
+  }),
+  tool(ListingShip, {
+    name: "eq_listing_ship", title: "Report a studio's game's deploy (codeSplitter)", annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+    description: "codeSplitter only, with the maker's token for it: a starter game went out for real. `id` (the listing), `origin` (the https address it went to: the listing's site while it has none), `stage` and `version` (the Ship door's row). " +
+      "Only for a studio its maker owns or runs as admin; nothing else of the studio changes. Answers { listing }.",
+    input: { id: { type: "string" }, origin: { type: "string" }, stage: { type: "string" }, version: { type: "string" } }, required: ["id", "origin", "stage", "version"],
+    run: async (c, a) => {
+      // The one thing an app's token may do to a studio's games (owner, 2026-12-01): codeSplitter's, for the maker's own studio.
+      if (c.who.app !== CODESPLITTER_APP) throw new Refused("only codeSplitter reports a studio's game's deploy, with its maker's token", 403);
+      const listing = done(await ship(c.conf, c.who.id, a.id, a.origin));
+      await keepDeploy(c.conf, { app: a.id, stage: a.stage, version: a.version, at: Date.now() });
+      return { listing };
+    },
   }),
   tool(obj({ id: str(40) }), {
     name: "eq_listing_send", title: "Send a game to review", annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: true },

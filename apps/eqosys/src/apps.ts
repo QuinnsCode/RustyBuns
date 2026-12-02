@@ -96,6 +96,11 @@ export const HOME = "eqosys";
 
 /** One of ours by id. Who signs in or calls asks `appOf` in listings.ts, which knows the studios' games too. */
 export const ourApp = (id: unknown) => APPS.find((a) => a.id === id);
+
+/** codeSplitter, where New game makes a repo from the starter game (its /?starter=<id>&title=<name> asks, then POST /api/github/starter). */
+export const CODESPLITTER = ourApp("codesplitter")?.origins[0] ?? "https://codesplitter.notryanquinn.workers.dev";
+/** A new game's repo from the starter, under this id and name, signed in to codeSplitter with eqosys. */
+export const starterUrl = (id: string, name?: string) => `${CODESPLITTER}/?${new URLSearchParams({ starter: id, ...(name ? { title: name } : {}), signin: "eqosys" })}`;
 /** Whether a token's app is a studio's own game (a listing, listings.ts): not eqosys's own page and not one of ours here. */
 export const studioGame = (app: string) => app !== HOME && !ourApp(app);
 
