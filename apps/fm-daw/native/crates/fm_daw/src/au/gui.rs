@@ -32,7 +32,7 @@ extern "C" {
         out: *mut *mut c_void,
     ) -> OSStatus;
     fn AUEventListenerAddEventType(listener: *mut c_void, object: *mut c_void, event: *const AuEvent) -> OSStatus;
-    fn AUListenerDispose(listener: *mut c_void) -> OSStatus;
+    pub(super) fn AUListenerDispose(listener: *mut c_void) -> OSStatus;
 }
 
 #[link(name = "CoreFoundation", kind = "framework")]
@@ -155,7 +155,7 @@ impl Plugin {
     }
 
     /// An `AUEventListener` on this thread's run loop for every parameter the unit lists; null if it won't make one.
-    unsafe fn listen(&self) -> *mut c_void {
+    pub(super) unsafe fn listen(&self) -> *mut c_void {
         let mut l: *mut c_void = std::ptr::null_mut();
         let user = &*self.changes as *const Mutex<Vec<(u32, f64)>> as *mut c_void;
         if AUEventListenerCreate(heard, user, CFRunLoopGetCurrent(), kCFRunLoopDefaultMode, 0.02, 0.02, &mut l) != 0 { return std::ptr::null_mut(); }
@@ -190,6 +190,4 @@ impl Plugin {
         match self.changes.lock() { Ok(mut c) => crate::clap::take_changes(&mut c, cap), Err(_) => "[]".into() }
     }
 
-    #[cfg(test)]
-    pub(super) fn editor_size(&self) -> Option<(f64, f64)> { self.editor.as_ref().map(|e| (e.size.w, e.size.h)) }
 }

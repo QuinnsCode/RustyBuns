@@ -1,7 +1,7 @@
 // A player's own Audio Unit, hosted by the Rust engine behind the CLAP and VST3 hosts' surface (#5517). Every Mac
 // has Apple's DLS synth, so it is found the way the track menu finds one (the system's list, by its `au:` name),
 // opened, started, played and moved from here exactly as a CLAP is. The host's own pieces (an effect fed silence,
-// the codes read back, a built-in unit's editor opened and its knob heard) are tried in the crate's tests, run at
+// the codes read back, a knob turned in a built-in unit's editor heard) are tried in the crate's tests, run at
 // the end. Skips (with a note) off macOS or unbuilt.
 import { test, expect, setDefaultTimeout } from "bun:test";
 import { existsSync } from "node:fs";
@@ -35,7 +35,7 @@ test("an Audio Unit macOS lists plays notes and its sliders move, as a CLAP does
   p.setParam(first.id, first.min);
   expect(p.params()[0]!.value).toBe(first.min);
 
-  // its editor, if it brings a Cocoa view, goes in a window of ours (opened in the crate's tests, without a screen)
+  // its editor, if it brings a Cocoa view, goes in a window of ours (only its knobs' listener is tried in the crate's tests: a view can't be made off the main thread)
   expect([null, "window"]).toContain(p.editor);
   if (p.editor === null) expect(p.openEditor("DLS, track 1")).toContain("has no editor of its own");
   p.free();
