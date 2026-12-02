@@ -463,6 +463,26 @@ function openSheetHere() {
 }
 function play() { phase = "play"; menu(); lock(); }
 
+// ---- a pad on the start card: the d-pad or the left stick moves through its titles and buttons, A opens a section or
+// presses the button (Walk in when none is picked), Start walks in; in the room, Start brings the card back ----
+const PAD_A = 0, PAD_START = 9, PAD_UP = 12, PAD_DOWN = 13;
+let padStick = 0;
+function padMenu(gp: { left: { y: number }; raw: number[] }) {
+  const dir = Math.abs(gp.left.y) > 0.5 ? Math.sign(gp.left.y) : 0, flick = dir !== padStick ? dir : 0;
+  padStick = dir;
+  const move = gp.raw.includes(PAD_DOWN) ? 1 : gp.raw.includes(PAD_UP) ? -1 : flick;
+  const card = $("menu"), stops = [...card.querySelectorAll<HTMLElement>("summary, button")].filter((e) => e.getClientRects().length);
+  const at = stops.findIndex((e) => e === document.activeElement);
+  if (move) {
+    const to = stops[at < 0 ? (move > 0 ? 0 : stops.length - 1) : clamp(at + move, 0, stops.length - 1)];
+    card.classList.add("pad");
+    to?.focus();
+    to?.scrollIntoView({ block: "nearest" });
+  }
+  if (gp.raw.includes(PAD_START)) play();
+  else if (gp.raw.includes(PAD_A)) (stops[at] ?? $("play")).click();
+}
+
 // ---- the front door's "First lesson" (paths.ts, ?lesson=guitar): lesson one starts itself, its card and its marker as
 // in the jam room (../studio/lessons.ts). Only the cabling one: the others bring a kit, which is the jam room's to do.
 const lessons = new Lessons({ get room() { return room; }, joined: false, reach: () => room });
@@ -496,6 +516,8 @@ function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   const gp = pad.poll();
+  if (phase === "menu") padMenu(gp);
+  else if (phase === "play" && gp.raw.includes(PAD_START)) { phase = "menu"; menu(); document.exitPointerLock?.(); }
   if (phase === "play") {
     const k = 2.4 * dt;
     room.you.pitch = clamp(room.you.pitch - gp.right.y * k * ctl.lookY * (ctl.invertY ? -1 : 1), -1.35, 1.25);
