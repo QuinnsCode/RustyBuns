@@ -74,7 +74,9 @@ async function until(js: string, what: string, ms = 15_000) {
 
 test.skipIf(!browser)("From the starter on your repo bar makes a new app of yours holding the starter's files", async () => {
   await until(`!!document.querySelector("#newrepo [data-starter]")`, "From the starter on the repo bar");
-  // ⌘K finds it too
+  // ⌘K finds it too: the palette loads its commands when it opens (onOpen), so do what opening does
+  await ev(`webTools(true).then(() => (window.__tools = true))`);
+  await until(`window.__tools === true`, "the palette's commands");
   expect(await ev(`rbCommands.listCommands().some((c) => c.title === "New app from the starter")`)).toBe(true);
   await ev(`document.querySelector("#newrepo [data-starter]").click()`);
   await until(`!!document.querySelector("#starterform")`, "the starter dialog");
