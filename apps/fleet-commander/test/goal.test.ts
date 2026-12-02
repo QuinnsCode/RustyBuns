@@ -12,7 +12,9 @@ test("the goal line changes as their carrier's shields, drive and engines go", (
   c.shield = 0; seen.push(goalLine(w));
   c.core!.drive = 0; seen.push(goalLine(w));
   c.core!.engine = 0; seen.push(goalLine(w));
-  expect(seen).toEqual([
+  // The hunt's beat comes first on the line (#6824): before anything launches, both decks hold.
+  expect(seen.map((l) => l.split(" · ")[0])).toEqual(Array(4).fill("Decks holding"));
+  expect(seen.map((l) => l.split(" · ")[1])).toEqual([
     `Strip the ${c.name}'s shields before they jump`,
     `Shields down. Kill the ${c.name}'s drive before they jump`,
     `Drive dead. Now kill the ${c.name}'s engines`,

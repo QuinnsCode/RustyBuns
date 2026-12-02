@@ -34,7 +34,7 @@ test("pick two wings, all in, a pincer, their carrier: both wings run the pincer
   };
 
   // A quick battle with every play open, the wings out of the hangar, held still.
-  await tab.eval("(fleetCommander.unlockAll(true), fleetCommander.quick(1), fleetCommander.pause(true), fleetCommander.run(15), 0)");
+  await tab.eval("(fleetCommander.unlockAll(true), fleetCommander.quick(1), fleetCommander.pause(true), fleetCommander.launch(), fleetCommander.run(15), 0)");
   let b = await battle();
   const carrier = b.ships.find((s) => s.side === "rim" && s.kind === "carrier" && !s.dead)!;
 

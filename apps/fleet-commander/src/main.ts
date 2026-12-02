@@ -9,7 +9,7 @@ import { mountPalette } from "@rustybuns/util/palette";
 import { esc } from "@rustybuns/util";
 import { accountChip, finishSignIn } from "./eqosys.ts";
 import { careerAt, CRAFT_NAME, POWER_NAME, RIVAL_CAPTAIN, SHIP_NAME, type CareerStep, type Role } from "./names.ts";
-import { BOARD, COMMS_LAG, DT, FOCUS, HULL, LAYER, PUSH, PUSHES, alive, board, flagship, layerName, shiftLayer, ship, spooling, step, usePower, wing, boardable, zoneGlow, type Doctrine, type Formation, type Power, type Push, type Ship, type Wing, type WingOrder, type World } from "./sim/world.ts";
+import { BOARD, COMMS_LAG, DT, FOCUS, HULL, LAYER, PUSH, PUSHES, alive, board, flagship, layerName, onDeck, shiftLayer, ship, spooling, step, usePower, wing, boardable, zoneGlow, type Doctrine, type Formation, type Power, type Push, type Ship, type Wing, type WingOrder, type World } from "./sim/world.ts";
 import { PLAYS, landsAt, playById, send, wingsOf, type PlayId, type PlayTarget } from "./sim/plays.ts";
 import { autoCommander, brains } from "./sim/ai.ts";
 import { armada, quick } from "./sim/scenarios.ts";
@@ -452,6 +452,16 @@ function flagshipOrder(k: "broadside" | "rake" | "hold" | "board") {
   } else { fl.order = { k: "hold" }; flash(`${fl.name}: all stop.`); }
 }
 
+/** The hunt (#6824): the picked wings (or every wing of the flagship's) off the deck, over the radio. They go up with
+ *  the orders they hold: an escort of their ship, which is our line. A play or a drag sent to a wing on deck launches it too. */
+function launchOrder() {
+  const w = ui.w; if (!w) return;
+  const ws = orderWings(w).filter(onDeck);
+  if (!ws.length) return flash(w.hunt ? "Nothing on deck." : "Wings launch on their own here.");
+  send(w, { at: landsAt(w), k: "launch", wings: ws.map((g) => g.id) });
+  bark(`Launch ${ws.length === 1 ? ws[0].name : `${ws.length} wings`}.`);
+}
+
 function laneOrder() {
   const w = ui.w; if (!w) return;
   const fr = w.ships.find((s) => s.side === "navy" && s.kind === "frigate" && !s.dead);
@@ -760,6 +770,7 @@ document.addEventListener("keydown", (e) => {
     // Taken here: leaving can change the screen, and the next listener would press that screen's Esc too.
     case "escape": e.preventDefault(); if (gesture) dropGesture(); else if (ui.aim) { ui.aim = null; ghost(""); flash("Never mind.", 1500); } else if (ui.pen) togglePen(); else if (performance.now() < leaveUntil) leave(); else { leaveUntil = performance.now() + 3000; flash("Esc again to leave."); } break;
     case "j": buy("sensors"); break;
+    case "enter": e.preventDefault(); launchOrder(); break;
     case "[": buy("scout"); break;
     case "]": buy("interceptor"); break;
     case ";": buy("bomber"); break;
@@ -839,6 +850,7 @@ function buildPlays() {
   const push = PUSHES.map((p, i) => control({ glyph: PUSH_ICON[p], name: fleet ? `Doctrine: ${PUSH_DOCTRINE[p]}` : `How hard: ${PUSH_WORD[p].toLowerCase()}`, more: `${fleet ? `The picked destroyers' captains: ${["shield their charge", "trade at range", "close and broadside"][i]}.` : `${PUSH_WORD[p]}: ${PUSH_MORE[p]}`} Every order you give carries it; it isn't an order itself.`, word: fleet ? ["Shield", "Steady", "Press"][i] : PUSH_WORD[p], key: "ASD"[i], attrs: `data-push="${p}"`, cls: "ord" }));
   const form = (["tight", "screen", "loose"] as Formation[]).map((f, i) => control({ glyph: FORM_ICON[f], name: `${FORM_WORD[f]} formation`, word: FORM_WORD[f], key: "ZXC"[i], attrs: `data-form="${f}"`, cls: "ord" }));
   const shipOrders = [
+    ...(w?.hunt ? [control({ glyph: PlaneTakeoff, name: "Launch", word: "Launch", more: "The picked wings off the deck (all of them, with none picked). The further a wave flies over open space, the more it loses on the way: launch late, launch close.", key: "↵", attrs: `data-act="launch"`, cls: "ord" })] : []),
     control({ glyph: Anchor, name: "Broadside", word: "Guns", more: "The flagship turns its guns on the marked ship.", key: "B", attrs: `data-ship="broadside"`, cls: "ord" }),
     control({ glyph: Flame, name: "Rake", word: "Rake", more: "The flagship rakes the world's base from low orbit. Guns on the land are not on ships.", key: "V", attrs: `data-ship="rake"`, cls: "ord" }),
     control({ glyph: HandGrab, name: "Board", word: "Board", more: `Shuttles at the marked ship, once she's dead in the water. Clear her fighters first: the marines need ${BOARD.clock} s aboard. Taken, she sails with you.`, key: "O", attrs: `data-ship="board"`, cls: "ord" }).replace("</button>", `<small class="num" data-shuttles></small></button>`),
@@ -880,6 +892,7 @@ document.addEventListener("click", (e) => {
   else if (b.dataset.ship) flagshipOrder(b.dataset.ship as "broadside" | "rake" | "board");
   if (b.id === "pen") togglePen();
   if (b.dataset.act === "ping") doPing();
+  if (b.dataset.act === "launch") launchOrder();
   if (b.dataset.buy) buy(b.dataset.buy as Buy);
 });
 
@@ -887,7 +900,7 @@ const bar = (v: number, cls: string) => `<span class="meter ${cls}"><i style="wi
 
 /** What a wing is doing: the symbol on its card and the words (the tooltip's, and the harness's). */
 function wingDoing(w: World, g: Wing): [IconNode, string] {
-  if (g.state === "launching") return w.t < g.launchAt ? [Warehouse, "in the hangar"] : [PlaneTakeoff, "launching"];
+  if (g.state === "launching") return onDeck(g) ? [Warehouse, "on deck"] : w.t < g.launchAt ? [Warehouse, "in the hangar"] : [PlaneTakeoff, "launching"];
   if (g.state === "returning") return [PlaneLanding, "heading home"];
   if (w.pending.some((p) => (p.k === "play" || p.k === "route") && p.wings.includes(g.id))) return [Radio, "orders on the radio"];
   if (g.later) return [Hourglass, `waiting ${Math.ceil(g.later.at - w.t)} s`];
@@ -1070,7 +1083,7 @@ function overlay(w: World): Overlay {
   if (gesture && pv) dragLines(w, gesture, pv, o, path);
   // An order on the radio shows at once: a dim line from each wing to where it will go, and a ring there.
   for (const p of w.pending) {
-    if (p.k === "card" || p.k === "line") continue;
+    if (p.k === "card" || p.k === "line" || p.k === "launch") continue;
     const to = p.k === "route" ? endOf(w, p.end) : ship(w, p.target);
     if (p.k === "route") path(p.route, 0x5f7890);
     if (!to) continue;
@@ -1210,6 +1223,8 @@ const harness = {
     };
   },
   quick: (seed = 1) => { startQuick(seed); return harness.state(); },
+  /** The Launch control (↵), as a player presses it: the picked wings off the deck (#6824). */
+  launch: () => { launchOrder(); return harness.state().battle; },
   /** The Table, as the menu opens it; answers what is on its board. */
   table: () => { openTable("menu"); return tableState(); },
   /** Every kept card, which are in the hand, and this battle's sketches. */
