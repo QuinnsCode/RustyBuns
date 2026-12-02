@@ -105,7 +105,7 @@ starts, and the banner says it again as it does. Each level is data on the seede
 where, and a `goal` that says what the clock running out means (a strike too slow is lost; a defense you outlast is
 won) and, for an escort, which ship must reach where. Each also carries `plan`, its intended play as a brain.
 `test/levels.test.ts` plays every level with its plan (it wins) and with no orders (it loses), and the levels built on
-a choice (Draw It, Hold the Zone, Shadow, Drive First, Cornered Cat, The Press, Slingshot, Into the Rift, Hold the Lane) with the obvious wrong play (it
+a choice (Draw It, Hold the Zone, Shadow, Drive First, Cornered Cat, The Press, Hold the Deck, Slingshot, Into the Rift, Hold the Lane) with the obvious wrong play (it
 loses too).
 
 The first six start small: three craft a side that beat each other in a circle (Dart, Maul, Warden against Hornet,
@@ -123,13 +123,14 @@ ship, the interdictor, bulwarks, mines) comes after.
 | 7 | Drive First | 3 | The stern drive kill | A cruiser with shields no run from ahead breaks before its 75 s spool. Hammer and anvil puts the Mauls astern on the drive; then break it. |
 | 8 | Cornered Cat | 3 | Zone the last-gasp launch | A carrier with nothing flying and four Lancer flights kept back. Kill its engines with the Mauls; when Tactical warns, zone the Darts. Darts left on escort lose the destroyer. |
 | 9 | The Press | 4 | Shape, press and line | Four Lancer floods off three carriers ahead, against a hurt destroyer and three fighter wings. A 1-1-1 shape on a high line with the bomber press catches them far out; drop the line deep when they get through. The plain Zone ring loses. |
-| 10 | Split Shields | 2 | Shield arcs and the pincer | A bulwark whose deep forward shields soak a straight run. A pincer from both flanks splits them. |
-| 11 | Escort Run | 2 | Guarding a ship that isn't yours to fly | The Argus flies itself to a relay while bomber waves come for it from both sides. Fighters on it, hunt the bombers. |
-| 12 | Slingshot | 2 | Gravity as a drive | A gate past a planet closes at 4:50. A destroyer with no wings: only a route round the rim gets there. |
-| 13 | Into the Rift | 3 | Fog and scouts | Two cruisers and a bulwark posted round a relay in a rift, mines across its mouth. The scouts wait at the start until sent. |
-| 14 | Hold the Lane | 4 | The interdictor | A destroyer at half hull, two waves of three through the lane. The interdictor on its mouth drags them out torn and dazed. |
-| 15 | Guns or Land | 4 | Rake vs ships | Two bulwarks and a cruiser over a small base, a short clock. Their shields outlast it; the base doesn't. Rake. |
-| 16 | Last Stand | 5 | Focus fire and broadsides | A hurt flagship, three cruisers and bomber waves, three minutes until relief. Break the gun line one cruiser at a time. |
+| 10 | Hold the Deck | 2 | The hunt: hold the deck, launch late | A spooling carrier far off, and the deck holds until you launch (#6901). Close with the destroyer, then send the Mauls: launched from the start they cross too much open space and arrive too thin; never launched, she jumps. From here on every lesson holds the deck. |
+| 11 | Split Shields | 2 | Shield arcs and the pincer | A bulwark whose deep forward shields soak a straight run. A pincer from both flanks splits them. |
+| 12 | Escort Run | 2 | Guarding a ship that isn't yours to fly | The Argus flies itself to a relay while bomber waves come for it from both sides. Fighters on it, hunt the bombers. |
+| 13 | Slingshot | 2 | Gravity as a drive | A gate past a planet closes at 4:50. A destroyer with no wings: only a route round the rim gets there. |
+| 14 | Into the Rift | 3 | Fog and scouts | Two cruisers and a bulwark posted round a relay in a rift, mines across its mouth. The scouts wait at the start until sent. |
+| 15 | Hold the Lane | 4 | The interdictor | A destroyer at half hull, two waves of three through the lane. The interdictor on its mouth drags them out torn and dazed. |
+| 16 | Guns or Land | 4 | Rake vs ships | Two bulwarks and a cruiser over a small base, a short clock. Their shields outlast it; the base doesn't. Rake. |
+| 17 | Last Stand | 5 | Focus fire and broadsides | A hurt flagship, three cruisers and bomber waves, three minutes until relief. Break the gun line one cruiser at a time. |
 
 **Defense** is two wing orders (`src/sim/plays.ts`, `WingOrder` in `world.ts`). Bombers keep doing what they were doing
 under both.
@@ -154,7 +155,8 @@ under both.
 
 How much each idea matters, from the intended play against the obvious wrong one over four seeds: Draw It, Hold the
 Zone and Shadow are won by their move and lost, in that order, by the plain torpedo run, by calling Man over and over, and by Zone;
-the pincer wins Split Shields in 86 s where torpedo runs take 230 s or lose; the escort, the rake and the last stand
+Hold the Deck is won by closing and then launching (about 205 s) and lost by launching at once or never;
+the pincer wins Split Shields (in about 175 s, the close-in included) where torpedo runs take 230 s or lose; the escort, the rake and the last stand
 are lost without their move. Round the rim reaches the Slingshot gate at 268 s of 290; straight through and wide round
 are both still short when it closes. Into the Rift with the scouts never sent is lost, and so is Hold the Lane with the
 interdictor fighting in the gun line.
