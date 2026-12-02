@@ -83,7 +83,8 @@ test.skipIf(!browser)("a new game: the dialog says it's making it, its commit sh
   await ev(`document.querySelector("#starter-yes").click()`);
   await until(`document.querySelector("#startermsg")?.textContent.includes("Making Moon Golf")`, "the dialog saying it's making the game");
   release();
-  await until(`location.hash === "#/r/ryan/moon-golf"`, "the new repo's page");
+  // The repo opens on its README, so its page is "#/r/…" for a moment and then "#/f/…/README.md": either is the new repo's page.
+  await until(`/^#\\/[rf]\\/ryan\\/moon-golf(\\/|$)/.test(location.hash)`, "the new repo's page");
   // The repo it just made answers Getting started's question.
   await until(`!!document.querySelector(".guide-fab") && !${asking}`, "Getting started no longer asking for a repo");
 
