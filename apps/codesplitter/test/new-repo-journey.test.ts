@@ -1,0 +1,111 @@
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { buildLucide } from "../src/lucide-subset.ts";
+import { local, post } from "./app-kit.ts";
+import { closeView, openView } from "./webview.ts";
+
+setDefaultTimeout(60_000);
+
+// The new-repo journey in the page (#6843 #6844 #6846 #6848 #6849 #6850): eqosys's New game link opens the dialog, which
+// says it's making the game while it waits; the game's file lists its commit from git; a commit from the file page reads
+// the Deploy panel afresh; and the flow bar's Deploy brings up the dock tab the panel is on. The app is the real worker
+// (local()); only POST /api/github/starter is stood in for, since it reads GitHub: it waits for the test, then makes the
+// repo and pushes its first file over git, the way a starter's files arrive. Needs Bun.WebView; skips without one.
+const browser = typeof Bun.WebView === "function";
+const src = join(import.meta.dir, "../src");
+let server: ReturnType<typeof Bun.serve>;
+let view: InstanceType<typeof Bun.WebView>;
+let scratch = "";
+let call: Awaited<ReturnType<typeof local>>;
+let release = () => {};
+const held = new Promise<void>((r) => (release = r));
+let deployReads = 0;
+
+const sh = async (cmd: string, cwd: string) => {
+  const p = Bun.spawn(["sh", "-c", cmd], { cwd, stdout: "pipe", stderr: "pipe", env: { ...process.env, GIT_CONFIG_GLOBAL: join(scratch, "gitconfig") } });
+  const [code, out, err] = await Promise.all([p.exited, new Response(p.stdout).text(), new Response(p.stderr).text()]);
+  if (code) throw new Error(`${cmd}: ${out}${err}`);
+};
+
+/** What the starter route leaves: a repo of ryan's whose game.ts came in over git, with no commit made in the app. */
+async function makeStarter() {
+  await post(call, "ryan", "/api/repos", { name: "moon-golf", visibility: "public" });
+  await post(call, "ryan", "/api/repos/ryan/moon-golf/files", { path: "README.md", content: "# Moon Golf" });
+  await post(call, "ryan", "/api/repos/ryan/moon-golf/do/commit?path=README.md", { message: "readme" });
+  const repo = (await (await call("ryan", "/api/repos/ryan/moon-golf")).json()) as { clone: string; push: string };
+  const work = join(scratch, "work");
+  await sh(`git clone -q ${repo.clone.split(" ")[2]} ${work} && cd ${work} && ${repo.push}`, scratch);
+  writeFileSync(join(work, "game.ts"), "export const hole = 1;\n");
+  await sh(`git add -A && git commit -qm "from the starter" && git push -q codesplitter main`, work);
+  for (let i = 0; i < 100 && (await call("ryan", "/api/repos/ryan/moon-golf/do/file?path=game.ts")).status !== 200; i++) await Bun.sleep(20);
+}
+
+beforeAll(async () => {
+  if (!browser) return;
+  call = await local();
+  scratch = mkdtempSync(join(tmpdir(), "new-repo-journey-"));
+  writeFileSync(join(scratch, "gitconfig"), "[user]\n\tname = Ryan\n\temail = ryan@example.com\n[init]\n\tdefaultBranch = main\n");
+  await post(call, "ryan", "/api/login", { name: "ryan" });
+  await buildLucide(src, join(scratch, "lucide.min.js"), join(scratch, ".lucide"));
+  const iife = async (entry: string) => (await (await Bun.build({ entrypoints: [join(src, entry)], target: "browser", format: "iife" })).outputs[0]!.text());
+  const [ui, commands] = await Promise.all([iife("ui-global.ts"), iife("commands-global.ts")]);
+  const js = (body: string) => new Response(body, { headers: { "content-type": "text/javascript" } });
+  server = Bun.serve({
+    port: 0,
+    idleTimeout: 60,
+    fetch: async (req) => {
+      const { pathname, search } = new URL(req.url);
+      if (pathname === "/") return new Response(Bun.file(join(src, "client.html")), { headers: { "content-type": "text/html" } });
+      if (pathname === "/vendor/lucide.min.js") return new Response(Bun.file(join(scratch, "lucide.min.js")), { headers: { "content-type": "text/javascript" } });
+      if (pathname === "/ui.js") return js(ui);
+      if (pathname === "/commands.js") return js(commands);
+      if (pathname === "/api/github/starter" && req.method === "POST") { await held; await makeStarter(); return Response.json({ owner: "ryan", name: "moon-golf" }); }
+      if (pathname === "/api/repos/ryan/moon-golf/deploy" && req.method === "GET") deployReads++;
+      return call("ryan", pathname + search, { method: req.method, headers: req.headers, body: req.body });
+    },
+  });
+  view = await openView(`http://localhost:${server.port}/?starter=moon-golf&title=Moon%20Golf`);
+}, 90_000);
+afterAll(() => { if (browser) { closeView(view); server?.stop(true); rmSync(scratch, { recursive: true, force: true }); } });
+
+const ev = (js: string) => view.evaluate(js);
+async function until(js: string, what: string, ms = 15_000) {
+  for (let i = 0; i < ms / 100; i++) { if (await ev(js)) return; await Bun.sleep(100); }
+  throw new Error(`never saw ${what}`);
+}
+const asking = `!!document.querySelector(".guide")?.textContent.includes("Want to add a repo")`;
+
+test.skipIf(!browser)("a new game: the dialog says it's making it, its commit shows, a commit reads Deploy afresh, and Deploy opens its tab", async () => {
+  // An empty account: Getting started asks for a repo, and the New game dialog is up.
+  await until(`!!document.querySelector("#starter-yes") && ${asking}`, "the New game dialog and Getting started asking");
+  await ev(`document.querySelector("#starter-yes").click()`);
+  await until(`document.querySelector("#startermsg")?.textContent.includes("Making Moon Golf")`, "the dialog saying it's making the game");
+  release();
+  await until(`location.hash === "#/r/ryan/moon-golf"`, "the new repo's page");
+  // The repo it just made answers Getting started's question.
+  await until(`!!document.querySelector(".guide-fab") && !${asking}`, "Getting started no longer asking for a repo");
+
+  // The file that came in over git lists that commit, not "Not committed yet".
+  await ev(`location.hash = "#/f/ryan/moon-golf/game.ts"`);
+  await until(`document.querySelector("#commits")?.textContent.includes("from the starter")`, "the file's commit from git");
+  expect(await ev(`document.querySelector("#commits").textContent`)).not.toContain("Not committed yet");
+
+  // A commit from the file page reads the Deploy panel again.
+  await until(`!!document.querySelector("#deploy")`, "the Deploy panel");
+  const doc = (await (await call("ryan", "/api/repos/ryan/moon-golf/do/file?path=game.ts")).json()) as { lines: { id: string; rev: number }[] };
+  const l = doc.lines[0]!;
+  expect((await post(call, "ryan", "/api/repos/ryan/moon-golf/do/ops?path=game.ts", { ops: [{ kind: "set", line: l.id, base: l.rev, text: "export const hole = 2;" }] })).status).toBe(200);
+  await Bun.sleep(300);
+  const before = deployReads;
+  await ev(`document.querySelector("#msg").value = "tee off"; document.querySelector("#commit-form").requestSubmit()`);
+  await until(`document.querySelector("#commits")?.textContent.includes("tee off")`, "the commit listed");
+  for (let i = 0; i < 50 && deployReads === before; i++) await Bun.sleep(100);
+  expect(deployReads).toBeGreaterThan(before);
+
+  // The flow bar's Deploy brings up the Features tab the panel sits on.
+  expect(await ev(`!!document.getElementById("deploy").closest("[hidden]")`)).toBe(true);
+  await ev(`document.querySelector('[data-flow="deploy"]').click()`);
+  await until(`!document.getElementById("deploy").closest("[hidden]")`, "the Deploy panel shown");
+});

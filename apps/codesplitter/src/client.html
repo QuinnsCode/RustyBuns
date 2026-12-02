@@ -965,6 +965,8 @@
   .keyrow > span { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: center; } .keyrow > span svg { flex: none; color: var(--muted); }
   .keyrow .keycap { font: 600 12.5px var(--mono); min-width: 34px; justify-content: center; } .keyrow .rec { border-color: var(--accent); color: var(--accent); }
   .formmsg.ok { color: var(--muted); }
+  .formmsg.busy { display: flex; align-items: center; gap: 6px; color: var(--muted); } .formmsg.busy svg { width: 15px; height: 15px; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } } @media (prefers-reduced-motion: reduce) { .formmsg.busy svg { animation: none; } }
   .small { font-size: 12.5px; }
   .rule { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-top: 1px solid var(--border); font-size: 13px; color: var(--faint); }
   .rule:first-of-type { border-top: 0; }
@@ -2871,6 +2873,12 @@ const DOCK_TAB_OF = {
   features: ["agents", "beam", "dependencies", "rusty-buns", "deploy", "preview-deploy"],
 };
 const dockTabOf = (key) => Object.keys(DOCK_TAB_OF).find((t) => DOCK_TAB_OF[t].includes(key)) ?? "code";
+/** Main moved: the Deploy and Preview panels read their review again (#6850). */
+const committed = () => document.dispatchEvent(new Event("cs:committed"));
+/** Calls `fn` on each commit while `el` is on the page. */
+const onCommit = (el, fn) => { const f = () => (el.isConnected ? fn() : document.removeEventListener("cs:committed", f)); document.addEventListener("cs:committed", f); };
+/** Bring up the dock tab a side panel's element sits on, then scroll to it: a panel on another tab is hidden (#6843). */
+const toPanel = (t) => { $(".details")?.showPanel?.(t.closest(".sec")?.dataset.key); t.scrollIntoView({ block: "center", behavior: "smooth" }); };
 /** Make the details side a dock: tabs along the top, width snaps, a resize edge. */
 function dock() {
   const wb = $(".wb"), aside = $(".details");
@@ -4252,8 +4260,7 @@ const views = {
     el.querySelector("[data-files]")?.addEventListener("click", () => { const f = el.querySelector(".gfiles"); f.hidden = !f.hidden; });
     el.querySelectorAll("[data-jump]").forEach((b) => b.addEventListener("click", () => {
       const t = document.getElementById(b.dataset.jump);
-      if (t) $(".details")?.showPanel?.(t.closest(".sec")?.dataset.key);
-      if (t) t.scrollIntoView({ block: "center", behavior: "smooth" }); else location.hash = `#/r/${owner}/${repo}`;
+      if (t) toPanel(t); else location.hash = `#/r/${owner}/${repo}`;
     }));
     clearTimeout(el._t);
     el._t = setTimeout(() => views.wireGitBar(owner, repo), 10_000);
@@ -4949,6 +4956,7 @@ const views = {
       draw(d, force);
       if (d.run && !d.run.done) timer = setTimeout(poll, 1000);
     };
+    onCommit(el, () => poll(true));
     poll();
   },
   /** Outgoing webhooks: a URL per hook, the events it hears, each with its last delivery and its log. */
@@ -5181,7 +5189,7 @@ const views = {
         try { await api(tryBase, { save: true }); } catch (err) { toast(err.message); }
         poll();
       });
-      el.querySelector("#ship-more")?.addEventListener("click", () => { el.hidden = true; setTimeout(() => document.getElementById("deploy")?.scrollIntoView({ block: "center", behavior: "smooth" }), 0); });
+      el.querySelector("#ship-more")?.addEventListener("click", () => { el.hidden = true; setTimeout(() => { const t = document.getElementById("deploy"); if (t) toPanel(t); }, 0); });
       el.querySelector("#ship-form")?.addEventListener("input", () => { form = true; });
       el.querySelector("#ship-form")?.addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -5223,7 +5231,8 @@ const views = {
     const el = $("#preview"), base = `/repos/${owner}/${repo}/preview`;
     if (!el) return;
     const STEPS = PREVIEW_STEPS;
-    let sel = null, timer = null;
+    // Why the last press didn't start one stays under the button, not in a toast that fades (#6844); a 409 is the deploy review.
+    let sel = null, timer = null, why = null;
     const draw = (d) => {
       const run = d.run, by = Object.fromEntries((run?.steps ?? []).map((s) => [s.key, s]));
       sel ??= run?.steps.find((s) => s.status === "running")?.key ?? null;
@@ -5235,16 +5244,18 @@ const views = {
         ${runFix(run, `preview-deploy ${owner}/${repo}`)}
         ${shown ? `<pre style="max-height:220px;overflow:auto;font:400 11.5px/1.45 var(--mono);white-space:pre-wrap;color:var(--muted);margin:4px 0">${esc(shown.out || "(waiting)")}</pre>` : ""}
         <button class="btn primary" id="preview-run"${!d.can_run || (run && !run.done) ? " disabled" : ""} title="${d.can_run ? "" : "Runs on the desktop app, with your own logins"}">${icon("rocket")}${run && !run.done ? "Running…" : "Deploy a preview"}</button>
+        ${why ? `<p class="formmsg" id="preview-why" style="margin-top:4px">${esc(why.text)}${why.review ? ` <a href="#deploy" data-review>Read the review</a>` : ""}</p>` : ""}
         <p class="muted" style="font-size:12px;margin-top:4px">${note("Deploys this repo's <code>rustybuns.config.ts</code> (in the folder set under Deploy, for a monorepo) to its targets as a throwaway stage, with the logins on this machine, checks it answers, then destroys it.")}</p>
         ${runLog((d.history ?? []).filter((h) => h.id !== run?.id))}`;
       const np = el.querySelector("pre");
       if (np && stick) np.scrollTop = np.scrollHeight;
       el.querySelectorAll("[data-step]").forEach((b) => b.addEventListener("click", () => { sel = sel === b.dataset.step ? null : b.dataset.step; draw(d); }));
       $("#preview-run").addEventListener("click", async () => {
-        sel = null;
-        try { await api(base, {}); } catch (err) { toast(err.message); }
+        sel = null; why = null;
+        try { await api(base, {}); } catch (err) { why = { text: err.message, review: err.failure?.status === 409 && !!$("#deploy") }; }
         poll();
       });
+      el.querySelector("[data-review]")?.addEventListener("click", (e) => { e.preventDefault(); toPanel($("#deploy")); });
       icons();
     };
     const poll = async () => {
@@ -5259,6 +5270,7 @@ const views = {
       if (d.run && !d.run.done) timer = setTimeout(poll, 1000);
     };
     el.addEventListener("click", (e) => { if (e.target.closest("[data-step]")) el.dataset.picked = "1"; if (e.target.closest("#preview-run")) delete el.dataset.picked; });
+    onCommit(el, () => { why = null; poll(); });
     poll();
   },
   /** Open branches, each reviewed against main as it is now, with a merge button. */
@@ -5490,7 +5502,7 @@ const views = {
       private: () => needSel("lock", SEL),
       share: () => needSel("share", SEL),
       invite: () => $("#invite")?.click(),
-      deploy: () => go("deploy", (t) => t.scrollIntoView({ block: "center", behavior: "smooth" })),
+      deploy: () => go("deploy", toPanel),
     };
     bar.querySelectorAll("[data-flow]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); cur = b.dataset.flow; acts[cur]?.(); }));
     // Carried here from another page: do the step now the controls exist.
@@ -6281,7 +6293,13 @@ const views = {
     // The game's "smash the removed lines": a revision pair of this file.
     const smashHref = (from, to) => `/play.html#r/${owner}/${repo}?path=${encodeURIComponent(path)}&from=${from}&to=${to}`;
     // Newest first, so a commit's parent is the next one down.
-    const drawCommits = (cs) => $("#commits").innerHTML = (shownCommits = cs, "") + cs.map((c, i) => `<div class="commit"><code>${esc(c.sha.slice(0, 7))}</code><span>${esc(c.message)}</span><span class="muted">@${esc(c.by)} · r${c.rev}${c.rev > (cs[i + 1]?.rev ?? 0) ? ` · <a href="${smashHref(cs[i + 1]?.rev ?? 0, c.rev)}" title="smash the lines this commit took out">smash</a>` : ""}</span></div>`).join("") || '<span class="muted">Not committed yet. Search only sees committed files.</span>';
+    const drawCommits = (cs) => $("#commits").innerHTML = (shownCommits = cs, "") + cs.map((c, i) => `<div class="commit"><code>${esc(c.sha.slice(0, 7))}</code><span>${esc(c.message)}</span><span class="muted">@${esc(c.by)} · r${c.rev}${c.rev > (cs[i + 1]?.rev ?? 0) ? ` · <a href="${smashHref(cs[i + 1]?.rev ?? 0, c.rev)}" title="smash the lines this commit took out">smash</a>` : ""}</span></div>`).join("") || (inGit(), '<span class="muted">…</span>');
+    // A file that came in with the repo (Create, Dig, the starter) has its commits in git, none made here yet: list git's (#6849).
+    const inGit = () => api(`/repos/${owner}/${repo}/gitpath?path=${encodeURIComponent(path)}&limit=10`).catch(() => null).then((g) => {
+      if (shownCommits.length || !$("#commits")) return;
+      $("#commits").innerHTML = (g?.commits ?? []).map((c) => `<div class="commit"><code>${esc(c.hash.slice(0, 7))}</code><span>${esc(c.subject)}</span><span class="muted">${esc(c.author)} · in git</span></div>`).join("")
+        || '<span class="muted">Not committed yet. Search only sees committed files.</span>';
+    });
     const edit = (el) => {
       const held = claimOf.get(el.dataset.id);
       if (held && !mine(held)) return toast(held.bot ? `An agent is working on this line${held.task ? `: ${held.task}` : ""}. Lift its claim under Here now to take it back` : `@${held.who} is holding this line`);
@@ -6356,7 +6374,7 @@ const views = {
           if (r.home === "local") pushClash((await api(`/repos/${owner}/${repo}`).catch(() => null))?.pushClash);
           return;
         }
-        $("#msg").value = ""; $("#commit-form").hidden = true;
+        $("#msg").value = ""; $("#commit-form").hidden = true; committed();
         toast(c.git?.commit ? `Committed and pushed: ${c.git.commit.slice(0, 7)}` : c.git?.error ? `Committed; the push failed: ${c.git.error}` : "Committed");
       });
     }
@@ -6565,7 +6583,7 @@ const views = {
         reindex(); holdLabel();
         return schedule();
       }
-      if (msg.type === "commit") return drawCommits(await api(`${base}/commits${q}`));
+      if (msg.type === "commit") { committed(); return drawCommits(await api(`${base}/commits${q}`)); }
       // Someone stamped a line or took one off: fetch the stamps this reader may see.
       if (msg.type === "stamps") return loadStamps();
       // A push clashed with edits here, or that was settled (#788).
@@ -8480,6 +8498,8 @@ async function guide() {
     guideFor = me();
     guideRepos = await api(`/users/${encodeURIComponent(me())}`).then((u) => u.repos, () => had);
   }
+  // A repo came in some other way (Create, Dig, the starter) while it asked: the question is answered (#6848).
+  if (guideView === "ask" && guideRepos?.length) guideView = null;
   if (!guideAuto && guideRepos && !guideRepos.length && !tourState()) {
     guideAuto = true;
     const shut = guideLoad().shut;
@@ -8998,10 +9018,17 @@ function starterLink() {
     <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="starter-no">Not now</button><button class="btn primary" id="starter-yes">${icon("gamepad-2")}Make it</button></div>`);
   d.el.querySelector("#starter-no").addEventListener("click", () => d.close());
   const yes = d.el.querySelector("#starter-yes");
+  // The wait is said in the dialog, and a failure stays there in its place (#6846).
+  const msg = d.el.querySelector("#startermsg");
   yes.addEventListener("click", async () => {
     yes.disabled = true;
-    try { const r = await api("/github/starter", { name: id, ...(title && { title }) }); d.close(); location.hash = `#/r/${r.owner}/${r.name}`; }
-    catch (err) { d.el.querySelector("#startermsg").textContent = err.message; yes.disabled = false; }
+    msg.className = "formmsg busy"; msg.innerHTML = `${icon("loader-circle")}<span>Making ${esc(title || id)}…</span>`; icons();
+    try {
+      const r = await api("/github/starter", { name: id, ...(title && { title }) });
+      guideRepos = [{ owner: r.owner, name: r.name }, ...(guideRepos ?? [])];
+      d.close(); location.hash = `#/r/${r.owner}/${r.name}`;
+    }
+    catch (err) { msg.className = "formmsg"; msg.textContent = err.message; yes.disabled = false; }
   });
   d.open();
   return true;
