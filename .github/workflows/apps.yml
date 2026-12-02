@@ -37,10 +37,11 @@ jobs:
         with: { bun-version: "1.4.3" }
       # Actions stay free: standard runners only, and every job has a timeout (scripts/ci-guard.ts).
       - run: bun scripts/ci-guard.ts
+      # BASE: main as merged into this PR checkout, not the base the PR last recorded; no PR, the root (scripts/ci-base.ts).
+      - env: { PR_BASE: "${{ github.event.pull_request.base.sha }}", PR_HEAD: "${{ github.event.pull_request.head.sha }}" }
+        run: bun scripts/ci-base.ts >> "$GITHUB_ENV"
       - id: p
-        # A manual run has no PR base: diff against the root commit, so every app runs.
-        env: { BASE: "${{ github.event.pull_request.base.sha }}" }
-        run: bun scripts/ci-apps.ts test "${BASE:-$(git rev-list --max-parents=0 HEAD)}" >> "$GITHUB_OUTPUT"
+        run: bun scripts/ci-apps.ts test "$BASE" >> "$GITHUB_OUTPUT"
 
   # A game PR that changes its eqosys skin or the stylesheet it reads runs just the shared skin test.
   packages:
@@ -115,8 +116,10 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with: { bun-version: "1.4.3" }
-      - env: { BASE: "${{ github.event.pull_request.base.sha }}" }
-        run: |
+      # BASE: main as merged into this PR checkout, not the base the PR last recorded; no PR, the root (scripts/ci-base.ts).
+      - env: { PR_BASE: "${{ github.event.pull_request.base.sha }}", PR_HEAD: "${{ github.event.pull_request.head.sha }}" }
+        run: bun scripts/ci-base.ts >> "$GITHUB_ENV"
+      - run: |
           files=$(git diff --name-only --diff-filter=AM "$BASE" HEAD -- '*.test.ts')
           if [ -z "$files" ]; then echo "No test file changed." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
           filters=$(echo "$files" | grep -oE '^(apps|packages)/[^/]+' | sort -u | sed 's|^|--filter ./|' | tr '\n' ' ')
@@ -124,7 +127,7 @@ jobs:
           { echo '### Do the new tests bite?'; echo '```'; bun scripts/test-bites.ts --base "$BASE" --lines --facts "$RUNNER_TEMP/bites.json" 2>&1; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY" || true
       - name: lane
         if: always()
-        env: { BASE: "${{ github.event.pull_request.base.sha }}", PR: "${{ github.event.pull_request.number }}", GH_TOKEN: "${{ github.token }}" }
+        env: { PR: "${{ github.event.pull_request.number }}", GH_TOKEN: "${{ github.token }}" }
         run: |
           { echo '### Release-rings lane'; bun scripts/lane.ts --base "$BASE" --facts "$RUNNER_TEMP/bites.json" --pr "$PR"; } | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -210,9 +213,11 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with: { bun-version: "1.4.3" }
       - run: bun install --frozen-lockfile
+      # BASE: main as merged into this PR checkout, not the base the PR last recorded; no PR, the root (scripts/ci-base.ts).
+      - env: { PR_BASE: "${{ github.event.pull_request.base.sha }}", PR_HEAD: "${{ github.event.pull_request.head.sha }}" }
+        run: bun scripts/ci-base.ts >> "$GITHUB_ENV"
       - id: p
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
           CODESPLITTER_AGENTS: "1"
           CODESPLITTER_DEPLOYS: "1"
           CODESPLITTER_CHECKS: "1"
@@ -233,6 +238,9 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with: { bun-version: "1.4.3" }
       - run: bun install --frozen-lockfile
+      # BASE: main as merged into this PR checkout, not the base the PR last recorded; no PR, the root (scripts/ci-base.ts).
+      - env: { PR_BASE: "${{ github.event.pull_request.base.sha }}", PR_HEAD: "${{ github.event.pull_request.head.sha }}" }
+        run: bun scripts/ci-base.ts >> "$GITHUB_ENV"
       # BuildKit's GitHub Actions layer cache (type=gha, a scope per image) needs the docker-container driver.
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0 (exports ACTIONS_RESULTS_URL for the cache)
@@ -241,7 +249,6 @@ jobs:
           CODESPLITTER_AGENTS: "1"
           CODESPLITTER_DEPLOYS: "1"
           CODESPLITTER_CHECKS: "1"
-          BASE: ${{ github.event.pull_request.base.sha }}
           APP: ${{ matrix.app }}
           BINDINGS: ${{ matrix.bindings }}
         run: bun scripts/ci-containers.ts run "$APP" $BINDINGS
