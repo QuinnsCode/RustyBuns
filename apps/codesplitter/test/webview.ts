@@ -1,25 +1,48 @@
-// A Bun.WebView for a page test that survives a browser dying on a loaded CI runner (#6716). There `navigate`
-// can hang forever on a WebView that is gone, and `close()` throws "WebView closed", so the hook timed out at
-// 30 s and the teardown threw. Each try gets `ms`, and a dead view is swapped for a fresh one once. A live page
-// on a loaded runner can take over 8 s, so a try gets 20 s and the callers' beforeAll gets 60 s for both.
+// A Bun.WebView for a page test that survives a browser dying on a loaded CI runner (#6716, #6800). There
+// `navigate` can hang forever on a WebView that is gone, and `close()` throws "WebView closed". Each way it can
+// go wrong is its own error: the browser is dead (fail at once, a retry on a dead browser only waits), the page
+// is slow (a live page on a loaded runner can take over 8 s: retry with a fresh view), or the page refused to
+// load (our bug: fail at once). Every try's view is closed unless the try worked, however it ended.
+import { Data, Effect, Exit } from "effect";
+
 type View = InstanceType<typeof Bun.WebView>;
 
-export async function openView(url: string, ms = 20_000, tries = 2): Promise<View> {
-  for (let i = 1; ; i++) {
-    const view = new Bun.WebView({ width: 1100, height: 800 });
-    let timer: Timer | undefined;
-    const late = new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error(`the page did not load in ${ms} ms: ${url}`)), ms); });
-    try {
-      await Promise.race([view.navigate(url), late]);
-      return view;
-    } catch (err) {
-      closeView(view);
-      if (i >= tries) throw err;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
+export class ViewDead extends Data.TaggedError("ViewDead")<{ url: string; why: string }> {
+  override get message() { return `the browser is gone (${this.why}): ${this.url}`; }
 }
+export class PageSlow extends Data.TaggedError("PageSlow")<{ url: string; ms: number }> {
+  override get message() { return `the page did not load in ${this.ms} ms: ${this.url}`; }
+}
+export class PageRefused extends Data.TaggedError("PageRefused")<{ url: string; why: string }> {
+  override get message() { return `the page refused to load (${this.why}): ${this.url}`; }
+}
+
+const DEAD = /closed|crash|gone|terminated|disconnect|not running/i;
+const whyOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** One try: a new view, kept open only if it loaded. `Effect.scoped` closes it on failure, a timeout or an interrupt. */
+const attempt = (make: () => View, url: string, ms: number) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const view = yield* Effect.acquireRelease(
+        Effect.try({ try: make, catch: (e) => new ViewDead({ url, why: whyOf(e) }) }),
+        (v, exit) => (Exit.isSuccess(exit) ? Effect.void : Effect.sync(() => closeView(v))),
+      );
+      yield* Effect.tryPromise({
+        try: () => view.navigate(url),
+        catch: (e) => (DEAD.test(whyOf(e)) ? new ViewDead({ url, why: whyOf(e) }) : new PageRefused({ url, why: whyOf(e) })),
+      }).pipe(Effect.timeoutOrElse({ duration: ms, orElse: () => Effect.fail(new PageSlow({ url, ms })) }));
+      return view;
+    }),
+  );
+
+/** `openView` with the view's maker passed in, so a test can hand it a fake. Retries only a slow page. */
+export const openViewWith = (make: () => View, url: string, ms: number, tries: number): Promise<View> =>
+  Effect.runPromise(attempt(make, url, ms).pipe(Effect.retry({ while: (e) => e._tag === "PageSlow", times: Math.max(0, tries - 1) })));
+
+/** The tests' API stays plain: a promise of a view that is loaded, or a rejection naming the failure. */
+export const openView = (url: string, ms = 20_000, tries = 2): Promise<View> =>
+  openViewWith(() => new Bun.WebView({ width: 1100, height: 800 }), url, ms, tries);
 
 /** Close a view that may already be gone; a dead browser must not stop the rest of the teardown. */
 export function closeView(view: View | undefined) {
