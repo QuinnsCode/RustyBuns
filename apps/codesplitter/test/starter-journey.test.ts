@@ -46,6 +46,9 @@ beforeAll(async () => {
   await buildLucide(src, join(scratch, "lucide.min.js"), join(scratch, ".lucide"));
   const cmds = await Bun.build({ entrypoints: [join(src, "commands-global.ts")], target: "browser", format: "iife" });
   const commands = await cmds.outputs[0].text();
+  // The UI kit (ui.dialog) is its own script, /ui.js: without it the starter dialog never opens.
+  const kit = await Bun.build({ entrypoints: [join(src, "ui-global.ts")], target: "browser", format: "iife" });
+  const uiKit = await kit.outputs[0].text();
   const file = (path: string, type: string) => new Response(Bun.file(path), { headers: { "content-type": type } });
   server = Bun.serve({
     port: 0,
@@ -53,6 +56,7 @@ beforeAll(async () => {
       const { pathname, search } = new URL(req.url);
       if (pathname === "/") return file(join(src, "client.html"), "text/html");
       if (pathname === "/vendor/lucide.min.js") return file(join(scratch, "lucide.min.js"), "text/javascript");
+      if (pathname === "/ui.js") return new Response(uiKit, { headers: { "content-type": "text/javascript" } });
       if (pathname === "/commands.js") return new Response(commands, { headers: { "content-type": "text/javascript" } });
       if (pathname.startsWith("/fonts/")) return file(join(src, pathname), "text/css");
       // The browser is ana, signed in.
