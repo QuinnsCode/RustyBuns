@@ -90,11 +90,11 @@ export interface Ship {
   loudUntil: number;
   /** Where an ambusher waits (the theater): it goes back there when nothing it can see is close. */
   post: { x: number; z: number } | null;
-  /** A Compact capital ship's drive and engines, the stages under its shields; null on every other hull. */
+  /** A Lumidian capital ship's drive and engines, the stages under its shields; null on every other hull. */
   core: Core | null;
 }
 
-/** Under the shields of a Compact capital ship: the hyperdrive at the stern, then the engines, each with its own hit
+/** Under the shields of a Lumidian capital ship: the hyperdrive at the stern, then the engines, each with its own hit
  *  points. See `inside`, `stepCore` and `cornered`. */
 export interface Core {
   drive: number; driveMax: number; engine: number; engineMax: number;
@@ -152,7 +152,7 @@ export interface Well { kind: "star" | "planet" | "rift"; name: string; x: numbe
  *  2: only the sensor ship, or thermal sensors). Point blank, anything is seen. */
 export interface Veil { kind: "rift" | "shear"; x: number; z: number; r: number; depth: number }
 export interface Mine { id: number; side: Side; x: number; z: number; dead: boolean }
-/** A strongpoint: hold it (hulls inside, none of theirs) and it pays supply. `hold` runs -1 (the Compact) to 1 (yours). */
+/** A strongpoint: hold it (hulls inside, none of theirs) and it pays supply. `hold` runs -1 (the Liberation) to 1 (yours). */
 export interface Strongpoint { id: number; name: string; x: number; z: number; r: number; owner: Side | null; hold: number }
 
 /** The theater: a whole star system in the fog. Null in the older battles, where everyone sees everything. */
@@ -189,7 +189,7 @@ export interface World {
   focus: number; foresightUntil: number; tranceUntil: number; voiceUntil: number;
   /** Orders on the radio, not yet heard by the wings (they land `COMMS_LAG` s after you give them). */
   pending: Pending[];
-  /** The Compact admiral: its temper (what it does when you rake) and the doctrine it runs now. */
+  /** The Liberation admiral: its temper (what it does when you rake) and the doctrine it runs now. */
   rimTemper: "zealot" | "pragmatist" | "cagey"; rimDoctrine: Doctrine; rimIntent: string; rimNext: number;
   flagship: number;
   limit: number;
@@ -199,7 +199,7 @@ export interface World {
   /** A level's own rule (`src/sim/levels.ts`); null in the other battles. */
   goal: Goal | null;
   /** Boarding: the shuttles still in your destroyer's hangar, those on their way or docked, the capture clock running
-   *  (null: none), and the Compact hulls you have taken. See `board`. */
+   *  (null: none), and the Liberation hulls you have taken. See `board`. */
   shuttles: number; boarders: Shuttle[]; capture: { target: number; from: number } | null; taken: number[];
   /** The other side's minds (and your plain commanders) fly the three layers too. Off by default and in the
    *  lessons, where every wing stays level unless you move it. */
@@ -213,7 +213,7 @@ export interface Shuttle { id: number; x: number; z: number; hp: number; target:
  *  is won), and a ship of yours that must reach a point alive. A ship that jumps away (`spool`) loses it too. */
 export interface Goal {
   onTime: "win" | "loss"; why: string;
-  /** What the report says when every Compact hull is gone, in place of the base being yours. */
+  /** What the report says when every Lumidian hull is gone, in place of the base being yours. */
   cleared?: string;
   escort?: { ship: number; x: number; z: number; r: number; why: string };
 }
@@ -228,7 +228,7 @@ export const HULL: Record<ShipKind, { r: number; hull: number; shield: number; s
   cruiser: { r: 75, hull: 2200, shield: 1300, speed: 14, turn: 0.15, guns: 30, range: 850, pd: 6, pdRange: 160 },
   carrier: { r: 80, hull: 1900, shield: 900, speed: 12, turn: 0.12, guns: 10, range: 600, pd: 7, pdRange: 170 },
   station: { r: 85, hull: 3000, shield: 2200, speed: 0, turn: 0, guns: 30, range: 900, pd: 9, pdRange: 190 },
-  /** The Compact's answer to the firepower it lacks: a round hull with deep shields and a thick point-defence screen. */
+  /** The Liberation's answer to the firepower it lacks: a round hull with deep shields and a thick point-defence screen. */
   bulwark: { r: 95, hull: 3600, shield: 5200, speed: 11, turn: 0.1, guns: 34, range: 800, pd: 12, pdRange: 210 },
   minelayer: { r: 50, hull: 1300, shield: 900, speed: 18, turn: 0.3, guns: 6, range: 450, pd: 5, pdRange: 140 },
 };
@@ -256,7 +256,7 @@ export const TAKEDOWN = { drive: 0.2, engine: 0.25, warn: 6, holds: 0.15, flight
 export const ZONE = { out: 520, gun: 70, react: { attack: 3.5, neutral: 3, defend: 2.5 }, stretch: 1.6, floor: 0.15, rate: 2 };
 export const FOCUS = { foresight: 40, trance: 60, voice: 25, foresightS: 25, tranceS: 15, voiceS: 40 };
 /** Seconds an order to the wings spends on the radio before they act on it; Command Voice makes it none. */
-export const COMMS_LAG = 2;
+export const COMMS_LAG = 1;
 export type Power = "foresight" | "trance" | "voice";
 
 const TAU = Math.PI * 2;
@@ -340,8 +340,8 @@ export const spooling = (w: World) => w.ships.find((s) => !s.dead && s.core?.spo
  *  in once there are any: a boardable ship is one they can take. */
 export const boardable = (s: Ship) => !s.dead && !!s.core && s.core.engine <= 0 && !s.core.diesAt;
 /** Boarding a ship dead in the water: a destroyer flagship's `shuttles` fly at `speed` with `hp` each, and take fire
- *  from Compact craft within `gun` (fighter wings within `spot` turn onto them) and point defence. Docked (within `dock` of its hull), the capture runs `clock`
- *  seconds; any Compact craft flying within `guard` of her breaks it, and so does any flight of her own still up (a
+ *  from Lumidian craft within `gun` (fighter wings within `spot` turn onto them) and point defence. Docked (within `dock` of its hull), the capture runs `clock`
+ *  seconds; any Lumidian craft flying within `guard` of her breaks it, and so does any flight of her own still up (a
  *  carrier boarded mid-surge is a trap). A ship taken flies your colours. */
 export const BOARD = { shuttles: 2, speed: 80, hp: 90, gun: 90, spot: 600, dock: 30, clock: 12, guard: 700 };
 
@@ -349,7 +349,7 @@ export const BOARD = { shuttles: 2, speed: 80, hp: 90, gun: 90, spot: 600, dock:
 export function board(w: World, target: number): string {
   const fl = flagship(w), s = ship(w, target);
   if (!fl || fl.kind !== "destroyer") return "Only a destroyer carries boarding shuttles.";
-  if (!s || s.side === fl.side || !boardable(s)) return "Board: mark a Compact ship dead in the water.";
+  if (!s || s.side === fl.side || !boardable(s)) return "Board: mark a Lumidian ship dead in the water.";
   if (w.boarders.some((b) => !b.dead) || w.capture) return "The shuttles are already out.";
   if (!w.shuttles) return "No shuttles left.";
   for (let i = 0; i < w.shuttles; i++) w.boarders.push({ id: w.nextId++, x: fl.x + (i - 0.5) * 40, z: fl.z + (i - 0.5) * 40, hp: BOARD.hp, target, docked: false, dead: false, chasedBy: [] });
@@ -766,7 +766,7 @@ function shipGuns(w: World, s: Ship, dt: number) {
 
 function rake(w: World, s: Ship, vol: number) {
   const p = w.planet;
-  // Compact hulls parked on the line to the planet take the fire meant for the land, 70% of it.
+  // Lumidian hulls parked on the line to the planet take the fire meant for the land, 70% of it.
   const shield = w.ships.find((o) => !o.dead && o.side !== s.side && o.kind !== "station" && segDist(s.x, s.z, p.x, p.z, o.x, o.z) < HULL[o.kind].r + 60 && dist(s.x, s.z, o.x, o.z) < dist(s.x, s.z, p.x, p.z));
   let toLand = vol * 0.9;
   if (shield) {
@@ -1127,7 +1127,7 @@ function arrive(w: World, wave: Wave) {
   wave.done = true;
   const warden = w.ships.find((s) => !s.dead && s.side === "navy" && dist(s.x, s.z, w.lane.x, w.lane.z) < 320);
   const fl = flagship(w);
-  // In the theater they come out of the lane itself and make for the nearest strongpoint the Compact holds.
+  // In the theater they come out of the lane itself and make for the nearest strongpoint the Liberation holds.
   const at = warden || w.field ? { x: w.lane.x, z: w.lane.z } : fl ? { x: fl.x - Math.cos(fl.a) * 900, z: fl.z - Math.sin(fl.a) * 900 } : w.lane;
   const hold = w.field?.points.filter((p) => p.owner === "rim").sort((a, b) => dist(a.x, a.z, at.x, at.z) - dist(b.x, b.z, at.x, at.z))[0];
   const toward = hold ? Math.atan2(hold.z - at.z, hold.x - at.x) : fl ? Math.atan2(fl.z - at.z, fl.x - at.x) : 0;
@@ -1139,7 +1139,7 @@ function arrive(w: World, wave: Wave) {
     fx(w, "jump", "rim", s.x, s.z, s.x - Math.cos(toward) * 600, s.z - Math.sin(toward) * 600);
     spec.wings.forEach((role, j) => addWing(w, s, role, nextCall(w, "rim"), role === "bomber" ? 4 : 5, (warden ? s.stunUntil : w.t) + 4 + j * 3));
   });
-  say(w, "navy", "Sensors", warden ? `Compact ships ripped out of hyperspace on top of the ${warden.name}! Shields down, hit them now.` : w.field ? "Hyperspace wake at the lane: Compact reinforcements, heading in." : "Compact ships out of hyperspace behind us!");
+  say(w, "navy", "Sensors", warden ? `Lumidian ships ripped out of hyperspace on top of the ${warden.name}! Shields down, hit them now.` : w.field ? "Hyperspace wake at the lane: Lumidian reinforcements, heading in." : "Lumidian ships out of hyperspace behind us!");
 }
 
 const RIM_SHIPS = ["Defiance", "Long Night", "Hearthfire", "Free Wind", "Last Harvest", "Unbowed", "Kindred", "Tallowmere", "Stonebreak", "Open Hand"];
@@ -1160,14 +1160,14 @@ function judge(w: World) {
     if (s.dead) { w.outcome = "loss"; w.why = `The ${s.name} is lost.`; return; }
     if (dist(s.x, s.z, e.x, e.z) < e.r) { w.outcome = "win"; w.why = e.why; return; }
   }
-  if (w.planet.base <= 0) { w.outcome = "win"; w.why = `The Compact base on ${w.planet.name} burns.`; return; }
+  if (w.planet.base <= 0) { w.outcome = "win"; w.why = `The Liberation base on ${w.planet.name} burns.`; return; }
   const rimLeft = w.ships.some((s) => !s.dead && s.side === "rim") || w.waves.some((v) => !v.done);
   const away = w.ships.find((s) => s.core?.jumped);
   if (away && w.goal) { w.outcome = "loss"; w.why = w.goal.why; return; }
-  if (!rimLeft) { w.outcome = away ? "draw" : "win"; w.why = away ? `The ${away.name} jumped clear. Nothing else of theirs is left.` : w.goal?.cleared ?? `Every Compact hull over ${w.planet.name} is broken. The base is yours to take.`; return; }
+  if (!rimLeft) { w.outcome = away ? "draw" : "win"; w.why = away ? `The ${away.name} jumped clear. Nothing else of theirs is left.` : w.goal?.cleared ?? `Every Lumidian hull over ${w.planet.name} is broken. The base is yours to take.`; return; }
   if (w.t >= w.limit) {
     if (w.goal) { w.outcome = w.goal.onTime; w.why = w.goal.why; }
-    else { w.outcome = "draw"; w.why = "Time: the Compact holds on long enough to evacuate."; }
+    else { w.outcome = "draw"; w.why = "Time: the Liberation holds on long enough to evacuate."; }
   }
 }
 

@@ -92,7 +92,7 @@ const KITE: CraftSheet = {
   drives: [[-9, 0, 0, 0.7]],
 };
 
-/** The Hornet: the Compact's interceptor, a bare drive can with a cab on a girder ahead of it and stub wings. */
+/** The Hornet: the Liberation's interceptor, a bare drive can with a cab on a girder ahead of it and stub wings. */
 const HORNET: CraftSheet = {
   title: "Hornet", side: "rim", role: "interceptor",
   length: 17, beam: 12, height: 5, gameLength: 16,
@@ -111,7 +111,7 @@ const HORNET: CraftSheet = {
   drives: [[-8, 0, 0, 1.8]],
 };
 
-/** The Lancer: the Compact's bomber, one huge torpedo slung under a beam, the cab bolted on to port of it. */
+/** The Lancer: the Liberation's bomber, one huge torpedo slung under a beam, the cab bolted on to port of it. */
 const LANCER: CraftSheet = {
   title: "Lancer", side: "rim", role: "bomber",
   length: 22, beam: 12, height: 6, gameLength: 18,
@@ -127,7 +127,7 @@ const LANCER: CraftSheet = {
   drives: [[-10, 0.8, 0, 0.9], [-9, 0.8, 3.4, 1.1]],
 };
 
-/** The Shrike: the Compact's escort, wings swept forward with a long gun at each tip. */
+/** The Shrike: the Liberation's escort, wings swept forward with a long gun at each tip. */
 const SHRIKE: CraftSheet = {
   title: "Shrike", side: "rim", role: "escort",
   length: 18, beam: 15, height: 4.6, gameLength: 16,
@@ -142,7 +142,7 @@ const SHRIKE: CraftSheet = {
   drives: [[-9, 0, 0, 1.4]],
 };
 
-/** The Moth: the Compact's scout, nearly all wing: broad scalloped sails hung from a small body, two feelers ahead. */
+/** The Moth: the Liberation's scout, nearly all wing: broad scalloped sails hung from a small body, two feelers ahead. */
 const MOTH: CraftSheet = {
   title: "Moth", side: "rim", role: "scout",
   length: 17, beam: 16, height: 3.2, gameLength: 17,

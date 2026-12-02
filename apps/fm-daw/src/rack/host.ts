@@ -59,7 +59,10 @@ export const AMP_KNOBS: [key: keyof Knobs, label: string][] = [["gain", "Gain"],
 
 export type RackHost = ReturnType<typeof rackHost>;
 
-export function rackHost(page: RackPage) {
+/** What the page does besides keeping a board in this browser: signed in, it goes on your Profile too (#6741). */
+export interface RackKeeps { saved(p: RackPreset): void; forgot(name: string): void }
+
+export function rackHost(page: RackPage, keeps?: RackKeeps) {
   const S = page.state;
   const ampDef = (): AmpDef => AMPS.find((a) => a.id === S.amp) ?? AMPS[0];
   const loop = () => (S.loop ??= freshLoop());
@@ -144,7 +147,10 @@ export function rackHost(page: RackPage) {
   });
   function load(name: string): boolean {
     const p = allPresets().find((x) => x.name.toLowerCase() === name.trim().toLowerCase());
-    if (!p) return false;
+    return p ? apply(p) : false;
+  }
+  /** Take up a board, from here or from your Profile. */
+  function apply(p: RackPreset): boolean {
     S.knobs[p.amp] = { ...p.knobs };
     Object.assign(S.drive, p.drive);
     S.loop = structuredClone(p.loop);
@@ -163,13 +169,16 @@ export function rackHost(page: RackPage) {
   }
   function save(name: string): boolean {
     const as = name.trim().slice(0, 40);
-    if (!savePreset(snapshot(as))) return false;
+    const board = snapshot(as);
+    if (!savePreset(board)) return false;
+    keeps?.saved(board);
     S.preset = as;
     page.redraw();
     return true;
   }
   function forget(name: string): boolean {
     if (!dropPreset(name)) return false;
+    keeps?.forgot(name);
     if (S.preset === name) S.preset = "";
     page.redraw();
     return true;
@@ -190,7 +199,7 @@ export function rackHost(page: RackPage) {
   };
 
   return {
-    state, toggle, add: (id: string) => !onRack(id) && toggle(id, true), remove, move, knob, mode, load, step, save, forget,
+    state, toggle, add: (id: string) => !onRack(id) && toggle(id, true), remove, move, knob, mode, load, apply, step, save, forget,
     setAmp: page.setAmp, setSource: page.setSource, setLevel: page.setLevel, start: page.start, meters: page.meters,
   };
 }

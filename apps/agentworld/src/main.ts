@@ -6,7 +6,7 @@ import { BrowserHost } from "@effect/ui/html";
 import { Effect, Layer, Option, Queue, Schema } from "effect";
 import { layer as agent, savedKey, unsavedKey } from "./agent.ts";
 import { Page, starter } from "./page.ts";
-import { exportGif, shareView, startPictures } from "./pictures.ts";
+import { exportGif, shareView, startPictures, unshareView } from "./pictures.ts";
 import { addCommands, buttonCommand } from "@rustybuns/util/commands";
 import { mountPalette } from "@rustybuns/util/palette";
 import { startCity } from "./city.ts";
@@ -50,7 +50,7 @@ galaxyLock.why = lockLine(who !== null, made);
 if (who && made && room === mine()) void worldBuilder();
 
 // Before the page mounts, so the first world's load is seen.
-startPictures(room);
+startPictures(`/api/r/${room}/picture`);
 
 const Main = BrowserHost.mount(ProfilePage, { room, origin: location.origin, initial, full: new URLSearchParams(location.search).has("full"), landing: back === null && (returning !== null || (kept === null && fromServer === null)), who, made, back: back !== null, mine: returning !== null }, document.getElementById("app")!)
   .pipe(Layer.provide(agent(room, initial)), Layer.provide(devtools()));
@@ -88,6 +88,8 @@ addCommands([
     description: "Records three seconds of the world and downloads an animated GIF.", execute: () => exportGif(room) },
   { name: "page_copy_view_link", title: "Copy the view link", group: "Share", agent: false, answers: true,
     description: "A link where anyone can look at this world, previewed with its picture. They can't change it.", execute: () => shareView(room) },
+  { name: "page_turn_off_view_link", title: "Turn off the view link", group: "Share", agent: false, answers: true,
+    description: "The view link you handed out stops showing this world. Copy the view link again for a new one.", execute: () => unshareView(room) },
   // The dock's Agent Galaxy button and window.agentGalaxy.enter() send the same message.
   { name: "page_galaxy", title: "Agent Galaxy", group: "Galaxy", agent: false,
     description: "Walk the galaxy as your robot: your land next to everyone's, once your world is made.", answers: true,

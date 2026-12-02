@@ -14,17 +14,20 @@ import { mountShelf, type ShelfItem } from "./front-shelf.ts";
 import { eqosys } from "@rustybuns/util/eqosys";
 import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { SKIN } from "./guest-list.ts";
-import { DEMOS, FLOWS, ICON, iconSvg, LESSON_GROUPS, LESSONS, PATHS, pathOf, SECTORS, stepHref, type PathId, type Sector, type SectorId } from "./paths.ts";
+import { DEMOS, FLOWS, ICON, iconSvg, LESSON_GROUPS, LESSONS, PATHS, pathOf, SECTORS, stepHref, TONES, type Newest, type PathId, type Sector, type SectorId } from "./paths.ts";
 import { myDesigns } from "./studio/my-designs.ts";
 import { newest } from "./studio/designs.ts";
-import { joinTarget } from "./join.ts";
+import { keptClient } from "./kept-client.ts";
+import { newestOf, PedalsReply, SetsReply, StacksReply } from "./kept.ts";
+import { joinDialog } from "./join-dialog.ts";
 import { addCommands } from "@rustybuns/util/commands";
 import { mountPalette } from "@rustybuns/util/palette";
 import { check, obj, str } from "@rustybuns/util/guard";
 import { followTheme } from "./ui/theme.ts";
 import { loadFont, wearFont } from "./studio/font-pick.ts";
 
-const TONES: Record<SectorId, string> = { learn: "#2dd4bf", studio: "#fb923c", event: "#818cf8" };
+// Event's Join (join-dialog.ts): a code or a link in, that room or listen page out; a bad entry says why and stays here
+const joining = joinDialog();
 /** The face the field paints each lane's word in on the grass: Qollab's thick one (brand.css). */
 const FACE = '400 100px "Russo One", sans-serif';
 /** The thing each path stands as on its lane's shelf. */
@@ -74,7 +77,7 @@ const appList = (id: SectorId) => {
     const join = document.createElement("a");
     join.href = "#join"; join.dataset.join = ""; join.setAttribute("aria-haspopup", "dialog");
     join.innerHTML = iconSvg(start.fork.icon, 18); join.append(start.fork.join);
-    join.addEventListener("click", (e) => { e.preventDefault(); askToJoin(); });
+    join.addEventListener("click", (e) => { e.preventDefault(); joining.ask(); });
     first.append(join);
   }
   if (id === "learn") LESSON_GROUPS.forEach((g) => {
@@ -192,7 +195,7 @@ const flows = document.getElementById("flows")!;
 /** Each step's link and the step, to point again at your newest design once your account answers. */
 const stepLinks: [HTMLAnchorElement, (typeof FLOWS)[number]["steps"][number]][] = [];
 /** Your newest saved design's id, signed in (none: every step opens its tool's first step). */
-let newestDesign: string | null = null;
+let newestKept: Newest = {};
 for (const f of FLOWS) {
   const row = document.createElement("div"), who = document.createElement("span"), steps = document.createElement("ol");
   row.className = "flow"; row.dataset.flow = f.id; row.style.setProperty("--tone", TONES[pathOf(f.icon).sector]);
@@ -234,8 +237,12 @@ drawChips();
 const token = () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; };
 async function aimSteps() {
   const mine = token() ? await myDesigns(location.origin, token, localStorage).list() : null;
-  newestDesign = mine ? newest(mine.map((m) => m.design))?.id ?? null : null;
-  for (const [a, s] of stepLinks) a.href = stepHref(s, newestDesign);
+  const [pedals, stacks, sets] = await Promise.all([keptClient("pedals", PedalsReply, location.origin, token), keptClient("stacks", StacksReply, location.origin, token), keptClient("sets", SetsReply, location.origin, token)].map((k) => k.list()));
+  newestKept = {
+    ...(mine ? { designs: newest(mine.map((m) => m.design))?.id } : {}),
+    ...(pedals ? { pedals: newestOf(pedals) } : {}), ...(stacks ? { stacks: newestOf(stacks) } : {}), ...(sets ? { sets: newestOf(sets) } : {}),
+  };
+  for (const [a, s] of stepLinks) a.href = stepHref(s, newestKept);
 }
 void eq.finishSignIn().then((back) => { if (back) drawChips(back.error); }).then(() => eq.ready).then(aimSteps); // back from eqosys with ?code=&state=
 
@@ -250,24 +257,6 @@ for (const d of DEMOS) {
 document.getElementById("demo-ask")!.addEventListener("click", () => demo.showModal());
 demo.addEventListener("click", (e) => { if (e.target === demo) demo.close(); }); // a click on the dark around it
 
-// Event's Join (join.ts): a code or a link in, that room or listen page out; a bad entry says why and stays here
-function askToJoin() {
-  const d = document.querySelector<HTMLDialogElement>("#join")!;
-  d.querySelector(".why")!.textContent = "";
-  d.showModal();
-}
-/** Goes where `entry` (a code or a link) says, or says why not. */
-function joinWith(entry: string) {
-  const to = joinTarget(entry, location.host);
-  if (to.ok) location.assign(to.href);
-  else document.querySelector("#join .why")!.textContent = to.why;
-  return to;
-}
-const join = document.querySelector<HTMLDialogElement>("#join")!;
-join.addEventListener("click", (e) => { if (e.target === join) join.close(); });
-join.querySelector(".back")!.addEventListener("click", () => join.close());
-join.querySelector("form")!.addEventListener("submit", (e) => { e.preventDefault(); joinWith(join.querySelector("input")!.value); });
-
 /** What the door offers, in words: each lane, its way in and its apps, and the demos. What an agent reads first. */
 const offers = () => ({
   what: "Qollab Studio's front door. Three lanes: Learn (how to set gear up), Studio (make music and plan the sound), Event (play it live with people).",
@@ -277,7 +266,7 @@ const offers = () => ({
     apps: appsOf(s.id).map((p) => ({ id: p.id, name: p.name, does: p.does, href: p.href, needsSignIn: p.signIn })),
   })),
   demos: DEMOS.map((d) => ({ id: d.id, say: d.say, href: pathOf(d.path).href })),
-  flows: FLOWS.map((f) => ({ id: f.id, who: f.who, steps: f.steps.map((s) => ({ say: s.say, does: s.does, href: stepHref(s, newestDesign) })) })),
+  flows: FLOWS.map((f) => ({ id: f.id, who: f.who, steps: f.steps.map((s) => ({ say: s.say, does: s.does, href: stepHref(s, newestKept) })) })),
   lessons: LESSONS.map((l) => ({ id: `lesson-${l.id}`, name: l.name, does: l.does, href: l.href, needsSignIn: l.signIn })),
 });
 const Pick = obj({ id: str(40) });
@@ -294,7 +283,7 @@ addCommands([
   { name: "qdoor_offers", title: "What can I do here?", group: "Qollab Studio", description: "The front door in words: the three lanes (Learn, Studio, Event), each lane's way in for someone new, its apps (what each does, its address, whether it asks for a sign-in), the one-click demos, Learn's lessons, and the flows (the walk from nothing to the show for a DJ, a musician, a crew, a class), each step with its address. Read this first, match it to what the person wants, then call qdoor_open.", annotations: { readOnlyHint: true }, execute: offers },
   { name: "qdoor_open", title: "Open…", group: "Qollab Studio", ask: "learn, studio, event, an app, a demo or a lesson", description: "Go to a lane's way in (learn, studio, event), an app (planner, daw, instruments, amps, builder, speakers, playground) a demo (beat, mix, amp, stage) or a lesson (lesson-guitar, lesson-beat, ...) by its id from qdoor_offers. Studio's way in is a room of your own, sat at the keys.", inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] }, execute: openById },
   { name: "qdoor_demo", title: "Not sure? Try a demo", group: "Qollab Studio", description: "Opens the demo picker a person sees: four things that make a sound in one click.", agent: false, execute: () => demo.showModal() },
-  { name: "qdoor_join", title: "Join with a code or link", group: "Start", ask: "the code or link you were sent", description: "Join an event or a room as a guest: `entry` is the link you were sent (a room's or a listen page's) or the room's code (words joined by dashes). Goes there, or says why it can't.", inputSchema: { type: "object", properties: { entry: { type: "string" } }, required: ["entry"] }, execute: (args: unknown) => { const e = check(Entry, args); if (!e) { askToJoin(); return { ok: false, why: "Give an entry: the code or the link." }; } return joinWith(e.entry); } },
+  { name: "qdoor_join", title: "Join with a code or link", group: "Start", ask: "the code or link you were sent", description: "Join an event or a room as a guest: `entry` is the link you were sent (a room's or a listen page's) or the room's code (words joined by dashes). Goes there, or says why it can't.", inputSchema: { type: "object", properties: { entry: { type: "string" } }, required: ["entry"] }, execute: (args: unknown) => { const e = check(Entry, args); if (!e) { joining.ask(); return { ok: false, why: "Give an entry: the code or the link." }; } return joining.go(e.entry); } },
   ...SECTORS.map((s) => ({ name: `qdoor_${s.id}`, title: `${s.word}: ${s.start.say.toLowerCase()}`, group: "Start", description: `${s.word}'s way in.`, agent: false, execute: () => location.assign(s.start.href) })),
 ]);
 mountPalette({ button: true, placeholder: "Learn, Studio, Event…" });

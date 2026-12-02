@@ -2,7 +2,7 @@ import { afterAll, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { end, endWorker, OLD_ORPHAN_S, parseEtime, parseHeavy, parseSwap, processes, type Proc, reapOnce, reaperStats, swapHold } from "../live/reaper.ts";
+import { end, endWorker, OLD_ORPHAN_S, parseEtime, parseHeavy, parseSwap, processes, type Proc, reapOnce, reaperStats, swapHold, swapNote } from "../live/reaper.ts";
 import { WORKTREES } from "../live/sweep.ts";
 
 setDefaultTimeout(30_000);
@@ -75,7 +75,9 @@ test("the reaper ends orphans of gone and deskless worktrees, keeps a seated wor
   expect([alive(kept), alive(idle), alive(lost)]).toEqual([true, false, false]);
   expect(reaperStats()).toMatchObject({ reaped: 2, swap: { pct: 90 } });
   expect(said.join("\n")).toContain("Ended 2 leftover processes");
-  expect(said.join("\n")).toContain("no new hires");
+  // the floor hears a full swap, and hires still go ahead (2026-12-01)
+  expect(said.join("\n")).toContain("Swap is at 90%");
+  expect(said.join("\n")).toContain("Hires still go ahead");
   process.kill(kept, "SIGKILL"); // else it is a deskless orphan for the reaper below
 });
 
@@ -134,7 +136,7 @@ test("the reaper wakes and ends stopped claude sessions an old office left, with
   expect([alive(claude), alive(caffeinate), alive(other)]).toEqual([false, false, true]);
 });
 
-test("swap is read from a Mac's sysctl or Linux's meminfo, and only over 80% holds a hire", () => {
+test("swap is read from a Mac's sysctl or Linux's meminfo; over 80% the floor hears it, and a hire waits only when AGENT_OFFICE_SWAP_HOLD is set", () => {
   const rows: [string, number | null][] = [
     ["total = 24576.00M  used = 23200.00M  free = 1376.00M  (encrypted)", 94],
     ["total = 2048.00M  used = 512.00M  free = 1536.00M  (encrypted)", 25],
@@ -142,15 +144,22 @@ test("swap is read from a Mac's sysctl or Linux's meminfo, and only over 80% hol
     ["MemTotal: 16000000 kB\nSwapTotal:       4194304 kB\nSwapFree:         419430 kB\n", 90],
   ];
   for (const [text, pct] of rows) expect(parseSwap(text)?.pct ?? null).toBe(pct);
-  expect(swapHold(parseSwap(rows[0]![0]))).toContain("no new hires");
-  expect(swapHold(parseSwap(rows[1]![0]))).toBeUndefined();
-  // what holds it, said plainly, from a Mac's top
-  const big = parseHeavy("COMMAND          MEM\nfseventsd        27G\ncom.apple.Virtua 8206M\nGoogle Chrome He 1730M+\n");
-  expect(big).toEqual(["fseventsd (macOS's file watcher: a restart clears it) 27G", "Docker's VM (quit Docker Desktop) 8206M", "Google Chrome He 1730M"]);
-  expect(swapHold(parseSwap(rows[0]![0]), big)).toContain("Most of it: fseventsd");
-  // the sandbox box comes back after every restart, so a hold while it is up says how to stop it
-  expect(swapHold(parseSwap(rows[0]![0]), [], true)).toContain("`bun run office:box down`");
-  expect(swapHold(parseSwap(rows[0]![0]), [], false)).not.toContain("office:box");
+  // by default a full swap is said, not held: an office running eight workers fine was held at none (2026-12-01)
+  expect(swapHold(parseSwap(rows[0]![0]))).toBeUndefined();
+  expect(swapNote(parseSwap(rows[0]![0]))).toContain("Hires still go ahead");
+  expect(swapNote(parseSwap(rows[1]![0]))).toBeUndefined();
+  process.env.AGENT_OFFICE_SWAP_HOLD = "80";
+  try {
+    expect(swapHold(parseSwap(rows[0]![0]))).toContain("no new hires");
+    expect(swapHold(parseSwap(rows[1]![0]))).toBeUndefined();
+    // what holds it, said plainly, from a Mac's top
+    const big = parseHeavy("COMMAND          MEM\nfseventsd        27G\ncom.apple.Virtua 8206M\nGoogle Chrome He 1730M+\n");
+    expect(big).toEqual(["fseventsd (macOS's file watcher: a restart clears it) 27G", "Docker's VM (quit Docker Desktop) 8206M", "Google Chrome He 1730M"]);
+    expect(swapHold(parseSwap(rows[0]![0]), big)).toContain("Most of it: fseventsd");
+    // the sandbox box comes back after every restart, so a hold while it is up says how to stop it
+    expect(swapHold(parseSwap(rows[0]![0]), [], true)).toContain("`bun run office:box down`");
+    expect(swapHold(parseSwap(rows[0]![0]), [], false)).not.toContain("office:box");
+  } finally { delete process.env.AGENT_OFFICE_SWAP_HOLD; }
 });
 
 test("the reaper ends a server left in a gone worktree's scratch folder, and a Claude Code shell whose session is gone, with its loop", async () => {

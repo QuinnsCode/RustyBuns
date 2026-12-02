@@ -44,7 +44,7 @@ describe("past the Artifacts import cap", () => {
     // Not too big: a folder skips the Artifacts import, which can only take the whole repo.
     const imports: unknown[] = [];
     call.artifacts.import = (async (o: unknown) => { imports.push(o); throw new Error("not this way"); }) as any;
-    const restore = fakeGitHub(sha, tgz, { limited: true });
+    const restore = fakeGitHub(sha, tgz, { dir, limited: true });
     try {
       await call("ana", "/api/login", { method: "POST", body: JSON.stringify({ name: "ana" }) });
       const dig = (repo: string) => call("ana", "/api/github/dig", { method: "POST", body: JSON.stringify({ repo }) });

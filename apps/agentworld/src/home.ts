@@ -11,7 +11,7 @@ import { fileBucket, listModels, type Models, putModel } from "./files.ts";
 import type { Kv } from "./galaxy.ts";
 import { type Page, starter } from "./page.ts";
 import { answer } from "./run.ts";
-import { FRESH, prefixed, Saved } from "./saved.ts";
+import { FRESH, PICTURE_DUE, prefixed, Saved } from "./saved.ts";
 import { ARTISTS, BUILD_TOOLS, READ, READ_FILE, STALE_MS, type Upload } from "./tools.ts";
 
 /** When an agent was last heard from, and which. */
@@ -25,7 +25,7 @@ export const UNCHECKED = "no page is open: saved, but not run, so errors can't b
 const Holds = arr(obj({ id: str(64), at: int(0, Number.MAX_SAFE_INTEGER) }), 8, { drop: true });
 const HELD_MAX = 2;
 
-const HEARD = "h:heard", AFTER = "h:after", HELD = "h:held", LINE = "h:line";
+const HEARD = "h:heard", AFTER = "h:after", HELD = "h:held";
 const hashOf = (page: Page) => sha256(JSON.stringify([page.backdrop ?? "", Object.entries(page.files).sort(([a], [b]) => (a < b ? -1 : 1))]));
 
 export type Done = { ok: true; result: unknown } | { ok: false; error: string; status: number };
@@ -72,13 +72,11 @@ export class Home {
     return left.length === 0;
   }
 
-  /** Claude Code's line ran (connect.ts): `claude mcp add` worked, and Claude starts next. */
-  async lineRan() { await this.kv.put({ [LINE]: this.now() }); }
   /** The connect check's steps, each by how long ago (connect.ts). */
   async steps(): Promise<Steps> {
-    const line = check(int(0, Number.MAX_SAFE_INTEGER), (await this.kv.get([LINE])).get(LINE)), heard = await this.heard();
+    const heard = await this.heard();
     const ago = (at: number | null | undefined) => (at ? Math.max(0, this.now() - at) : null);
-    return { line: ago(line), heard: ago(heard?.at), held: await this.holding() };
+    return { heard: ago(heard?.at), held: await this.holding() };
   }
 
   /** The agent's stream closed: keep who it was, drop when, so a page that opens later doesn't say it is here. */
@@ -115,7 +113,7 @@ export class Home {
       const refused = await this.saved.write(next, this.room);
       if (refused) return { ok: false, status: 507, error: refused };
       await this.before.write(page);
-      await this.kv.put({ [FRESH]: true, [AFTER]: await hashOf(next) });
+      await this.kv.put({ [FRESH]: true, [PICTURE_DUE]: true, [AFTER]: await hashOf(next) });
     }
     const result = typeof a.result === "object" && a.result !== null ? a.result : {};
     // A world_build or world_edit that couldn't be done says why in its errors: nothing was saved to note.

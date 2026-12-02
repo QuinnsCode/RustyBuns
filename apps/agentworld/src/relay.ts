@@ -123,9 +123,8 @@ export class Relay {
     if (rest === "/tools" && req.method === "GET") return json({ page: links.page, tools: listTools() });
     if (rest === "/kit.txt" && req.method === "GET") return plain(kitSheet().trimEnd());
     if (rest === "/skill.md" && req.method === "GET") return plain(skill(links.api).trimEnd());
-    // The connect check (connect.ts): Claude Code's line says it ran, and the page asks what the room has heard.
-    if (rest === "/added" && req.method === "POST") { await this.home?.lineRan(); return plain("ok"); }
-    if (rest === "/check" && req.method === "GET") return json((await this.home?.steps()) ?? ({ line: null, heard: null, held: false } satisfies Steps));
+    // The connect check (connect.ts): the page asks what the room has heard.
+    if (rest === "/check" && req.method === "GET") return json((await this.home?.steps()) ?? ({ heard: null, held: false } satisfies Steps));
     // The world.js file itself, or a few words of status, as the body: the answer is "ok" or a line for each error.
     if ((rest === "/build" || rest === "/status") && req.method === "POST") {
       const body = await req.text();

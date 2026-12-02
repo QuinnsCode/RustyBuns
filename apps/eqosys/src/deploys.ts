@@ -1,6 +1,7 @@
 // The Ship door (studios.ts, VISION.md): what each app last shipped, as its deploy reported it. `rustybuns deploy` (or
 // `rustybuns report-deploy` after a plain `wrangler deploy`) POSTs /api/deploys with { app, stage, version, at }, signed with
 // DEPLOY_REPORT_KEY in `x-eqosys-signature` (hex HMAC-SHA256 of the body, @rustybuns/util/bytes). One row per app and stage.
+// A studio's game has a second way in: codeSplitter reports its first real deploy with the maker's token (`eq_listing_ship`, tools.ts).
 import { hmacSigned } from "@rustybuns/util/bytes";
 import { check, int, obj, str, type Of } from "@rustybuns/util/guard";
 import { ourApp } from "./apps.ts";
@@ -22,10 +23,14 @@ export async function recordDeploy(conf: Env, req: Request, now = Date.now()): P
   const d = check(DeployReport, parsed);
   if (!d || Math.abs(d.at - now) > DEPLOY_SKEW_MS) return { status: 400 };
   if (!ourApp(d.app)) return { status: 404 };
-  // An older report arriving late never overwrites a newer one.
+  await keepDeploy(conf, d);
+  return { status: 200 };
+}
+
+/** One deploy on the Ship door. An older report arriving late never overwrites a newer one. */
+export async function keepDeploy(conf: Env, d: DeployReport) {
   await conf.DB.prepare(`INSERT INTO deploys (app, stage, version, at) VALUES (?, ?, ?, ?)
     ON CONFLICT (app, stage) DO UPDATE SET version = excluded.version, at = excluded.at WHERE excluded.at > deploys.at`).bind(d.app, d.stage, d.version, d.at).run();
-  return { status: 200 };
 }
 
 export type Shipped = Omit<DeployReport, "app">;

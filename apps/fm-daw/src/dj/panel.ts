@@ -26,7 +26,7 @@ import { saveTake, SetRecorder, stamp, type OnAir, type Take } from "./record.ts
 import { canGoLive, LiveSet, type LiveState } from "./live.ts";
 import { waitlistCard } from "./waitlist.ts";
 import { DEMOS, demoTrack } from "./demo.ts";
-import { bars, overTone, peakLevels, ZOOM_START, ZOOMS, type Level } from "./player.ts";
+import { bars, coastTau, flickSpeed, FLICK_WINDOW_MS, overTone, peakLevels, TURN_S, ZOOM_START, ZOOMS, type Level } from "./player.ts";
 import { ACTION_LABEL, ACTIONS, actionOf, bindKey, deckAction, DEFAULT_PREFS, FAST_TIMES, keyName, keysOf, loadPrefs, NUDGE_MS, savePrefs, TONE_LUT, TONE_STEPS, type Action, type Prefs } from "./prefs.ts";
 import { Jog, playerFace } from "./player-panel.ts";
 import { mountMidi, type MidiPanel } from "./midi.ts";
@@ -40,6 +40,7 @@ const LOOKS_DECK = { wave: ["#ff9a3c", "#4aa8ff"] as const, played: "#5b5f68", c
 
 const ICON = {
   upload: svg('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>'),
+  music: svg('<path d="M9 18V5l12-2v7"/><circle cx="6" cy="18" r="3"/><path d="M16 19h6"/><path d="M19 16v6"/>'),
   folder: svg('<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.94 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>'),
   x: svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
   users: svg('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'),
@@ -148,24 +149,15 @@ export interface DecksPanel {
   io: DeckIo;
 }
 
-/** How far back the hand's speed is read when it lets go of the close-up, ms. */
-const FLICK_WINDOW_MS = 70;
-/** A let-go slower than this (CSS px a second) stops dead, as a slow drag always has. */
+/** A let-go of the close-up slower than this (CSS px a second) stops dead, as a slow drag always has. */
 const FLICK_MIN_PX_S = 200;
-/** The coast's friction: its speed falls to 1/e every this many seconds (a hard flick settles in about 0.7 s). */
-const FLICK_TAU_S = 0.15;
-/** The coast ends below this speed, CSS px a second. */
+/** The close-up's coast ends below this speed, CSS px a second. */
 const FLICK_END_PX_S = 30;
-/** A flicked deck coasting: its speed in CSS px a second (rightward positive), how, and when it last moved. */
-interface Coast { v: number; vinyl: boolean; last: number }
-
-/** The hand's speed (CSS px a second, rightward positive) over the last FLICK_WINDOW_MS of its moves, let go at `now`: 0 when it had stopped. */
-export function flickSpeed(trail: readonly { t: number; x: number }[], now: number): number {
-  const last = trail[trail.length - 1];
-  if (!last || now - last.t > FLICK_WINDOW_MS) return 0;
-  const first = trail.find((p) => last.t - p.t <= FLICK_WINDOW_MS) ?? last, dt = last.t - first.t;
-  return dt < 8 ? 0 : ((last.x - first.x) / dt) * 1000;
-}
+/** A let-go of the platter slower than this (turns a second) stops dead; its coast ends below FLING_END. */
+const FLING_MIN_TPS = 0.6;
+const FLING_END_TPS = 0.05;
+/** A flicked deck coasting: its speed and where it ends (track seconds a second, on positive), how, and when it last moved. */
+interface Coast { v: number; end: number; vinyl: boolean; last: number }
 
 /** Mount the decks on the page, closed. `ctx` is the page's audio; `onToggle` hears it open and close. */
 export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggle?: (open: boolean) => void; startOpen?: boolean; room?: DeckRoom }): DecksPanel {
@@ -186,7 +178,7 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
   const head = el("header");
   const title = el("h2", {}, "QDJs <small>+ Qone mixer</small>");
   const closeB = button(ICON.x, "Back to the room (Esc)", "dj-close");
-  const peopleB = button(`${ICON.users}<span>DJs</span>`, "Who may play the decks: add the DJ for the night", "dj-people-open");
+  const peopleB = button(ICON.users, "Who may play the decks: add the DJ for the night", "dj-people-open");
   const people = el("div", { class: "dj-people", role: "dialog", "aria-label": "Who may play the decks" });
   people.hidden = true;
   peopleB.hidden = !room;
@@ -195,7 +187,7 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
   const midi = mountMidi({ root, jogs: () => jogs, flash: (t) => flash(t) });
   // the two ways music comes on: a file from this computer, or a YouTube link (played in YouTube's own player)
   const src = el("div", { class: "dj-src" });
-  const add = button(`${ICON.upload}<span>Add music</span>`, "Add music from this computer (mp3, wav, m4a, ogg, flac): it stays on this computer", "dj-add");
+  const add = button(ICON.music, "Add music from this computer (mp3, wav, m4a, ogg, flac): it stays on this computer", "dj-add");
   const tubeIn = el("input", { type: "url", class: "dj-tube", placeholder: "Paste a YouTube link", "aria-label": "A YouTube link to play on a deck", enterkeyhint: "go" });
   const tubeA = button(`${ICON.tube}<span>A</span>`, "Play the YouTube link on deck A"), tubeB = button(`${ICON.tube}<span>B</span>`, "Play the YouTube link on deck B");
   tubeA.addEventListener("click", () => void tubeFrom(0)); tubeB.addEventListener("click", () => void tubeFrom(1));
@@ -207,7 +199,7 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
     tubeIn.value = "";
     void addTube(id);
   });
-  const addDir = button(`${ICON.folder}<span>Folder</span>`, `Add a folder of music: every track in it goes in the library, the first ${PRELOAD} read ahead so they load at once`, "dj-add-dir");
+  const addDir = button(ICON.folder, `Add a folder of music: every track in it goes in the library, the first ${PRELOAD} read ahead so they load at once`, "dj-add-dir");
   src.append(add, addDir, tubeIn, tubeA, tubeB);
   const libB = button(`${ICON.list}<span class="dj-count">0</span>`, "The library: what you've added (it stays for next time), to send to A or B", "dj-lib-open");
   const prefsB = button(ICON.cog, "Settings: the nudge amount, locks, the waveform and the keys", "dj-prefs-open");
@@ -388,15 +380,24 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
   };
   zoom.addEventListener("pointerup", letGoWave);
   zoom.addEventListener("pointercancel", letGoWave);
-  // a flicked waveform coasts on like a record with weight, slowing to a stop: VINYL through the held platter (so it
-  // sounds like a released record spinning down), SLIDE on top of the deck's own play
+  // a flicked waveform or platter coasts on like a record with weight, slowing to a stop by the deck's WEIGHT knob
+  // (heavy settles at once, light spins on): VINYL through the held platter (so it sounds like a released record
+  // spinning down), SLIDE on top of the deck's own play
   const coasts: [Coast | null, Coast | null] = [null, null];
   let coastFrame = 0;
   /** Let go of deck `side`'s close-up with the hand moving `pxPerSec` (rightward positive): coast on, or let go as before. */
   function flick(side: Side, pxPerSec: number, vinyl: boolean) {
+    coast(side, Math.abs(pxPerSec) < FLICK_MIN_PX_S ? 0 : pxToTrack(side, pxPerSec), Math.abs(pxToTrack(side, FLICK_END_PX_S)), vinyl);
+  }
+  /** Let go of deck `side`'s top platter turning `turnsPerSec` (clockwise on): a flick spins on. */
+  function fling(side: Side, turnsPerSec: number) {
+    coast(side, Math.abs(turnsPerSec) < FLING_MIN_TPS ? 0 : turnsPerSec * TURN_S, FLING_END_TPS * TURN_S, true);
+  }
+  /** Deck `side` coasting on at `v` track seconds a second until it slows under `end`; 0 lets go as a slow hand does. */
+  function coast(side: Side, v: number, end: number, vinyl: boolean) {
     stopCoast(side);
-    if (Math.abs(pxPerSec) < FLICK_MIN_PX_S || !decks.decks[side].track || (vinyl && !jogs[side].touched)) { if (vinyl) jogs[side].touch(false); return; }
-    coasts[side] = { v: pxPerSec, vinyl, last: performance.now() };
+    if (!v || !decks.decks[side].track || (vinyl && !jogs[side].touched)) { if (vinyl) jogs[side].touch(false); return; }
+    coasts[side] = { v, end, vinyl, last: performance.now() };
     if (!coastFrame) coastFrame = requestAnimationFrame(coastStep);
   }
   /** Stop deck `side`'s coast where it is (a new grab, or a jog, play or cue on that deck). */
@@ -414,14 +415,14 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
       const c = coasts[side], d = decks.decks[side];
       if (!c) continue;
       // friction on the clock, not the frame rate: the distance a decaying speed covers over dt, however long dt was
-      const dt = Math.max(0, (now - c.last) / 1000), fade = Math.exp(-dt / FLICK_TAU_S);
+      const tau = coastTau(jogs[side].weight), dt = Math.max(0, (now - c.last) / 1000), fade = Math.exp(-dt / tau);
       c.last = now;
       const t = d.track;
       if (!t || (c.vinyl && !jogs[side].touched)) { stopCoast(side); continue; }
-      const ds = pxToTrack(side, c.v * FLICK_TAU_S * (1 - fade)), to = d.pos() + ds;
+      const ds = c.v * tau * (1 - fade), to = d.pos() + ds;
       if (c.vinyl) jogs[side].scrub(ds); else d.seek(to);
       c.v *= fade;
-      if (Math.abs(c.v) < FLICK_END_PX_S || (ds < 0 && to <= 0) || (ds > 0 && to >= t.buffer.duration)) stopCoast(side);
+      if (Math.abs(c.v) < c.end || (ds < 0 && to <= 0) || (ds > 0 && to >= t.buffer.duration)) stopCoast(side);
     }
     if ((coasts[0] || coasts[1]) && !coastFrame) coastFrame = requestAnimationFrame(coastStep);
   }
@@ -467,6 +468,8 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
     side, deck: decks.decks[side], jog: jogs[side],
     press: (p, x) => press(side, p, x),
     touch: (on) => { stopCoast(side); const t = far(side); if (t) jogOut(side, t.owner)?.touch(on, performance.now()); else if (!tubes[side]) jogs[side].touch(on); },
+    // a flick of your own platter spins on by its WEIGHT; anyone else's, or a YouTube deck, just lets go
+    fling: (tps) => { if (far(side) || tubes[side]) { const t = far(side); if (t) jogOut(side, t.owner)?.touch(false, performance.now()); return; } fling(side, tps); },
     turn: (part, turns) => { stopCoast(side); const t = far(side), tube = tubes[side]; if (t) jogOut(side, t.owner)?.turn(part, turns, performance.now()); else if (tube) tube.turn(turns); else jogs[side].turn(part, turns); },
     theirs: () => (far(side) ? view(side) : null),
     tube: () => tubes[side]?.view() ?? null,

@@ -7,7 +7,7 @@
 // (and the Make door of a game with no repo) makes its code in codeSplitter from the starter game (apps/starter-game, #4053).
 import { KINDS, ROLES, type Invite, type Role, type Studio as Shelf } from "../studios.ts";
 import type { Draft, State } from "../listings.ts";
-import { GENRES, ourApp } from "../apps.ts";
+import { CODESPLITTER, GENRES, starterUrl } from "../apps.ts";
 import { btn } from "./Glass.tsx";
 import { proofOf, SSO_CALLBACK } from "../sso.ts";
 import { NOTE_MAX, PLACES, PLAYERS, type Ask, type Asked } from "../host-asks.ts";
@@ -63,15 +63,14 @@ const UserMinus = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColo
 const Close = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
   <path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>;
 
-/** Where the Rusty Buns guide deploys to a person's own Cloudflare (until #3978 makes it a button), and where Qollab is. */
-const OWN_CLOUD = "https://github.com/QuinnsCode/RustyBuns/blob/main/GETTING_STARTED.md#3-cloudflare";
+/** Where Qollab is. */
 const QOLLAB = "https://github.com/QuinnsCode/RustyBuns/tree/main/apps/qollab#readme";
 
 /** The Ship door's two choices, under a studio's own game: your own cloud, or ask us to host it (host-asks.ts). */
 function ShipIt({ game, name, mine, said }: { game: string; name: string; mine?: Asked; said: boolean }) {
   return (
     <div className="shipit" aria-label={`Ship ${name}`}>
-      <a className="pill" href={OWN_CLOUD}>Deploy to my own Cloudflare</a>
+      <a className="pill" href={OWN_CLOUD_URL}>Deploy to my own Cloudflare</a>
       <details>
         <summary><span className="pill">Host it for me</span><span>Want us to host your game? Talk with us.</span></summary>
         <form method="post" action="/do/studio-host" aria-label={`Ask us to host ${name}`}>
@@ -109,13 +108,17 @@ function HostingAsks({ asks }: { asks: Ask[] }) {
   );
 }
 
-/** A new game from the starter: codeSplitter makes it, signed in with this eqosys account (`signin`). */
-function NewGame() {
+/**
+ * A new game from the starter: codeSplitter makes it, signed in with this eqosys account (`signin`). In a studio, eqosys first keeps it
+ * there as a draft (/do/new-game), so the game's first deploy only has to fill in its address; with no studio yet it goes straight there.
+ */
+function NewGame({ studio }: { studio?: string }) {
   return (
-    <form method="get" action={`${CODESPLITTER}/`} aria-label="A new game from the starter" title="Opens codeSplitter: a game of yours with the engine, an eqosys sign-in, a Qollab party and a state() harness">
+    <form method={studio ? "post" : "get"} action={studio ? "/do/new-game" : `${CODESPLITTER}/`} aria-label="A new game from the starter" title="Opens codeSplitter: a game of yours with the engine, an eqosys sign-in, a Qollab party and a state() harness">
+      {studio && <input type="hidden" name="studio" value={studio} />}
       <input name="starter" placeholder="its id, like rocket-golf" pattern="[a-z0-9]+(-[a-z0-9]+)*" minLength={3} maxLength={40} required />
       <input name="title" placeholder="its name" maxLength={60} />
-      <input type="hidden" name="signin" value="eqosys" />
+      {!studio && <input type="hidden" name="signin" value="eqosys" />}
       <button className={btn(true)} type="submit">Make it in codeSplitter</button>
     </form>
   );
@@ -137,10 +140,8 @@ const STATE_TIP: Record<State, string> = {
 
 const runs = (s: Shelf) => s.role === "owner" || s.role === "admin";
 
-/** codeSplitter, where New game makes a repo from the starter game (its /?starter=<id>&title=<name> asks, then POST /api/github/starter). */
-const CODESPLITTER = ourApp("codesplitter")?.origins[0] ?? "https://codesplitter.notryanquinn.workers.dev";
-/** A new game's repo from the starter, under this id and name. */
-const starterUrl = (id: string, name?: string) => `${CODESPLITTER}/?${new URLSearchParams({ starter: id, ...(name ? { title: name } : {}), signin: "eqosys" })}`;
+/** "Deploy to my own Cloudflare": the repo's infra page in codeSplitter (its deployed stages, Workers and storage on the map), signed in with eqosys. */
+export const OWN_CLOUD_URL = `${CODESPLITTER}/map.html?${new URLSearchParams({ repo: "QuinnsCode/RustyBuns", signin: "eqosys" })}`;
 
 /** One app's four doors. */
 function Doors({ a, unlocks }: { a: Shelf["apps"][number]; unlocks: Unlocks }) {
@@ -279,7 +280,7 @@ export function Studios({ studios, invites = [], unlocks, origin = "", hosting, 
             ))}
           </div>
           {runs(s) && <details className="add"><summary className="pill">Add a game</summary><GameForm studio={s.id} /></details>}
-          {makes(s) && <details className="add" open={s.id === opened}><summary className="pill">New game</summary><NewGame /></details>}
+          {makes(s) && <details className="add" open={s.id === opened}><summary className="pill">New game</summary><NewGame studio={s.id} /></details>}
           {s.space ? <p><a className="pill" href="/spaces">The studio's space</a></p> : runs(s) && (
             <form method="post" action="/do/studio-space" aria-label={`Make ${s.name}'s space`}>
               <input type="hidden" name="studio" value={s.id} />

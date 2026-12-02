@@ -1,12 +1,12 @@
 # Starter Game
 
-> **What it proves:** a new game's first hour, already done: a small game with an eqosys sign-in, a Qollab party and a harness (`window.starterGame.state()`) an agent reads instead of screenshots. Made from the Rusty Buns starter: `bun run new-game <id>` in the Rusty Buns repo, or **New game** on the eqosys Studio page for a codeSplitter repo of your own.
+> **What it proves:** a new game's first hour, already done: a small game with an eqosys sign-in, a Qollab party and a harness (`window.starterGame.state()`) an agent reads instead of screenshots. Made from the Rusty Buns starter: **New game** on the eqosys Studio page gives you a repo of your own, or `bun run new-game <id>` in the Rusty Buns repo.
 
 ## Play it
 
 **What it is:** a tiny game of catching falling stars in a basket, made to be copied when you start a new game.
 
-**Play:** not online yet. Run it yourself: `bun install --frozen-lockfile` at the repo root, then `cd apps/starter-game && bun run dev`.
+**Play:** not online yet. Run it yourself: `bun install` then `bun run dev`, in your game's repo.
 
 **How to play:** move the basket under the falling stars. A caught star is a point; miss three and the round is over.
 
@@ -16,12 +16,18 @@
 
 ## Run it
 
+In your game's own repo, from its top folder:
+
 ```
 bun install
 bun run dev              # in the browser
 bun run desktop:dev      # as the desktop app
 bun test                 # a round, played by the test
+bun run deploy           # a preview on the web (needs a Cloudflare login)
 ```
+
+`bun run deploy` builds the page and ships it with wrangler; it prints the address. `bunx rustybuns deploy` is the same
+through the Rusty Buns CLI.
 
 ## What's in it
 
@@ -29,7 +35,7 @@ bun test                 # a round, played by the test
 | --- | --- |
 | `src/game.ts` | the game: plain data and one `step`, no DOM. Rewrite this first. |
 | `src/main.ts` | the page: draws, reads input, the menu, `window.starterGame` (the harness), and its page commands `starter_game_how_to_play`, `_start` and `_state` (WebMCP tools for an agent, and the Cmd/Ctrl+K list). Keep how_to_play's words on the menu: it reads them from there |
-| `src/eqosys.ts` | the eqosys sign-in and the Qollab party client, with this game's id |
+| `src/eqosys.ts` | the eqosys sign-in, the Qollab party client and the cloud save, with this game's id |
 | `test/game.test.ts` | a round as a player plays it |
 
 ## Sign-in and parties
@@ -39,11 +45,46 @@ The page plays as a guest until eqosys knows the game. To turn sign-in on:
 1. On [eqosys](https://eqosys.qntbr.com), open Studio, then **Add a game**: id `starter-game`, and your site's address.
 2. Put the same address in `SIGN_IN_FROM` in `src/eqosys.ts`, and deploy (`bun run deploy`).
 
-Signed in, **Make a party** gives a code to hand out; friends type it in **Join**. The host's **Start** seats everyone
-(`state().party.seat`) and starts the round on every page.
+Signed in, **Make a party** gives a code to hand out; friends type it in **Join** and press **Ready**. The host's **Start**
+waits until everyone is ready, then seats everyone (`state().party.seat`) and starts the round on every page, with
+everyone's names along the top.
+
+## Saves and Keep
+
+Signed in, the game keeps your progress (best score, rounds played) on your eqosys account: each round's end saves it
+(`saveProgress` in `src/eqosys.ts`, eqosys's cloud saves, `PUT /q/save/progress` with your token), and signing in on
+another device brings it back (`loadProgress`, keeping the better of the two). Signed out, nothing is kept. The menu
+shows your best; `state().progress` has `best`, `rounds` and `saved` (when eqosys last took it). Grow `Progress` with the
+game; a save is up to 256 KB.
+
+Once the game is in the eqosys Library, its page there has **Play** (your site, where you sign in) and **Keep**: what
+eqosys keeps of you in it, each save and when it was written. Playing it signed in puts it on your shelf (**Pick up where
+you left off**).
+
+## Take it around the loop
+
+From an idea to two friends in one room:
+
+1. On eqosys's Home, press **Want to make an app in the eqoverse?**, name the game in your studio's **New game**, and it
+   opens in codeSplitter. Your studio keeps it as a draft.
+2. In codeSplitter, press **Deploy**. Its first real deploy fills in the draft's address on eqosys, shows on the studio's Ship
+   door, and puts that address in `SIGN_IN_FROM` (`src/eqosys.ts`) for you. Deploy once more so the live site has it (with
+   deploy on commit on, that happens by itself). The party is already in: `party()` is the one call.
+3. On eqosys's Studio tab, **Send** it. Once it's reviewed, it's in the Library with **Play** and **Keep**.
+4. Two friends open the game and sign in. One presses **Make a party** and hands out the code, the other types it in
+   **Join** and presses **Ready**, and the host presses **Start**. Both pages show the same room and both names
+   (`state().party`: `room`, `seat`, `names`).
 
 ## The harness
 
 `window.starterGame.state()` returns the round (phase, score, lives, stars), whether you're signed in, and the party.
-`start()` and `aim(x)` drive it. In the Rusty Buns repo, `bun run probe starter-game` reads it from headless Chrome.
-When the game grows, grow `state()` with it, and its row in `HANDLES` (`scripts/probe.ts`).
+`start()` and `aim(x)` drive it. When the game grows, grow `state()` with it.
+
+## Only in the Rusty Buns monorepo
+
+These paths exist in the Rusty Buns repo, not in a game's own repo:
+
+- Run it from the repo root: `bun install --frozen-lockfile`, then `cd apps/starter-game && bun run dev`.
+- The `apps/qollab` test `test/full-circle.test.ts` walks the loop through the running apps, with two
+  browsers in one room.
+- `bun run probe starter-game` reads the harness from headless Chrome. Grow its row in `HANDLES` (`scripts/probe.ts`) with `state()`.

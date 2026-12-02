@@ -12,6 +12,7 @@ import { DOOR } from "./paths.ts";
 import Profile from "./profile.ts";
 import { partyOwner, PARTIES_MAX } from "./party-store.ts";
 import { DESIGN_MAX } from "./studio/designs.ts";
+import { isKind } from "./kept.ts";
 import { STAGE_MAX } from "./stage-store.ts";
 import { personId } from "./chat.ts";
 import { RoomMintGate } from "@rustybuns/util/limits";
@@ -164,7 +165,8 @@ export default {
       const body = req.method === "PUT" ? (await req.text()).slice(0, 4096) : undefined;
       return env.PROFILE.get(env.PROFILE.idFromName(id)).fetch(new Request("https://profile/", { method: req.method, body }));
     }
-    const designs = url.pathname === "/designs";
+    const kept = isKind(url.pathname.slice(1));
+    const designs = url.pathname === "/designs" || kept;
     if ((url.pathname === "/parties" || url.pathname === "/stage-builds" || designs) && (req.method === "GET" || req.method === "PUT" || (designs && req.method === "DELETE"))) {
       // your Qevent parties (#5932) and Stage Builder builds (#6583) and designs (#6623) on your eqosys account: only with a token (a bare uid is a guest's, and a guest has none)
       if (!url.searchParams.has("token")) return new Response("sign in with eqosys", { status: 401 });

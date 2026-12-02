@@ -15,7 +15,10 @@
 //     And (#5658) an orphan in a seated worktree once it is a day old (`OLD_ORPHAN_S`): a dev server an earlier session
 //     of a long-running worker left (it crashed, or the office was stopped with Ctrl-C) lives as long as that worker does,
 //     while a demo server left up on purpose keeps its day.
-//  3. `swapUsage`: the swap gauge. Over `SWAP_HOLD` the office says so on the floor and holds new hires (`swapHold`),
+//  3. `swapUsage`: the swap gauge. Over `SWAP_WARN` the office says so on the floor (`swapNote`), and hires go ahead:
+//     macOS keeps swap allocated long after the pressure has passed, so a hold at 80% kept an office that ran eight
+//     workers fine down to none (2026-12-01). The breaker (live/breaker.ts) still holds hires while the Mac is pegged.
+//     `AGENT_OFFICE_SWAP_HOLD=<percent>` brings the old hold back (`swapHold`). The note names
 //     naming what holds the memory (`heavy`: the top three by memory, a system one said plainly, as fseventsd at 27 GB
 //     after a month up, cleared by a restart, or Docker's VM); mem_stats reports it with the reaper's count. When the
 //     office's sandbox box is up it says `bun run office:box down` too: it runs with `--restart unless-stopped`, and a
@@ -322,9 +325,10 @@ export function swapUsage(): Swap | null {
   return parseSwap(run(["sysctl", "-n", "vm.swapusage"]));
 }
 
-/** Swap above this share holds new hires: 80%, or AGENT_OFFICE_SWAP_HOLD (a percentage, or off). */
-export const SWAP_HOLD = 80;
-const holdAt = () => { const v = process.env.AGENT_OFFICE_SWAP_HOLD; return v === "off" ? Infinity : Number(v) || SWAP_HOLD; };
+/** Swap above this share is said on the floor once: 80%. */
+export const SWAP_WARN = 80;
+/** Swap above AGENT_OFFICE_SWAP_HOLD (a percentage) holds new hires; unset or off, nothing is held. */
+const holdAt = () => Number(process.env.AGENT_OFFICE_SWAP_HOLD) || Infinity;
 
 /** What a system process is, said plainly, and what clears it. */
 const PLAIN: [RegExp, string][] = [
@@ -358,13 +362,23 @@ export function boxUp(): boolean {
 export function swapHold(swap = swapUsage(), big = stats.heavy, box = stats.box): string | undefined {
   const at = holdAt();
   if (!swap || swap.pct <= at) return undefined;
+  return `Swap is at ${swap.pct}% (${(swap.usedMb / 1024).toFixed(1)} of ${(swap.totalMb / 1024).toFixed(1)} GB): no new hires until it is under ${at}%.${why(big, box)} Send someone home or stop what they left running (#4905)`;
+}
+
+/** The floor note once swap passes SWAP_WARN, or undefined under it. Hires still go ahead. */
+export function swapNote(swap = swapUsage(), big = stats.heavy, box = stats.box): string | undefined {
+  if (!swap || swap.pct <= SWAP_WARN) return undefined;
+  return `Swap is at ${swap.pct}% (${(swap.usedMb / 1024).toFixed(1)} of ${(swap.totalMb / 1024).toFixed(1)} GB). Hires still go ahead.${why(big, box)}`;
+}
+
+function why(big: string[], box: boolean): string {
   const boxLine = box ? " The office's sandbox box is up, and it comes back after a restart: `bun run office:box down` stops it." : "";
-  return `Swap is at ${swap.pct}% (${(swap.usedMb / 1024).toFixed(1)} of ${(swap.totalMb / 1024).toFixed(1)} GB): no new hires until it is under ${at}%.${big.length ? ` Most of it: ${big.join(", ")}.` : ""}${boxLine} Send someone home or stop what they left running (#4905)`;
+  return `${big.length ? ` Most of it: ${big.join(", ")}.` : ""}${boxLine}`;
 }
 
 export interface ReaperStats { reaped: number; lastReaped: string[]; woken: number; swap: Swap | null; hold: number | null; at: number; heavy: string[]; box: boolean; /** The last runaways ended (#6154), newest first. */ runaways: string[] }
 
-const stats: ReaperStats = { reaped: 0, lastReaped: [], woken: 0, swap: null, hold: SWAP_HOLD, at: 0, heavy: [], box: false, runaways: [] };
+const stats: ReaperStats = { reaped: 0, lastReaped: [], woken: 0, swap: null, hold: null, at: 0, heavy: [], box: false, runaways: [] };
 const stopped = new Set<number>();
 
 /** What the reaper has done since the office started, for /__rb/mem. */
@@ -385,7 +399,7 @@ async function endRunaways(floors: ReapFloor[], procs: Proc[], toast: (message: 
   return total;
 }
 
-/** One round: wake what stays stopped, end the orphans, read the swap, and say on the floor once when swap crosses SWAP_HOLD. */
+/** One round: wake what stays stopped, end the orphans, read the swap, and say on the floor once when swap crosses SWAP_WARN. */
 export async function reapOnce(floors: () => Iterable<ReapFloor>, toast: (message: string) => void, read: { procs: () => Proc[]; swap: () => Swap | null; heavy?: () => string[]; box?: () => boolean } = { procs: processes, swap: swapUsage, heavy, box: boxUp }) {
   const woke = stuck(floors(), stopped, read.procs()).filter((p) => { try { process.kill(p.pid, "SIGCONT"); return true; } catch { return false; } });
   stats.woken += woke.length;
@@ -403,11 +417,11 @@ export async function reapOnce(floors: () => Iterable<ReapFloor>, toast: (messag
   const was = stats.swap?.pct ?? 0;
   stats.swap = read.swap();
   stats.at = Date.now();
-  const over = !!stats.swap && stats.swap.pct > holdAt();
+  const over = !!stats.swap && stats.swap.pct > Math.min(SWAP_WARN, holdAt());
   stats.heavy = over ? (read.heavy?.() ?? []) : [];
   stats.box = over && !!read.box?.();
-  const hold = swapHold(stats.swap);
-  if (hold && was <= holdAt()) toast(hold);
+  const say = swapHold(stats.swap) ?? swapNote(stats.swap);
+  if (say && was <= Math.min(SWAP_WARN, holdAt())) toast(say);
   return n + ran;
 }
 

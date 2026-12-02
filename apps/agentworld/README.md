@@ -48,7 +48,7 @@ pill, the small card and the help all read it. **Hide** puts the console away, *
 |---|---|---|
 | Connect | **Open Terminal, paste this, press Enter**, and one Copy | Copy |
 | Waiting | **Claude asks if you trust this folder: say yes.** Claude already open? Type `/exit`, then paste the line again | a hello or a call |
-| Help (60 s) | The connect check: the step that failed (the line never ran in Terminal, or it ran and Claude didn't come), asked again every 10 s. Other agents: paste it in chat, let it run curl | a hello or a call |
+| Help (60 s) | The connect check: whether Claude came since the Copy, or the page can't reach the room, asked again every 10 s. Other agents: paste it in chat, let it run curl | a hello or a call |
 | Connected | **Now tell Claude what you want**: ideas to copy (`src/asks.ts`) and a note box | the first build or edit |
 | Building | The files going up | a clean load makes it |
 | Made | **How your land is built**: the kit parts `world.js` calls, each an icon with its count (`src/parts.ts`), the files and their size, every version kept in Cloudflare Artifacts; two buttons, **Edit it** (copies `Change my world: `) and **Explore the galaxy** (Undo, Start over, Export GIF and Share stay in Cmd+K) | |
@@ -57,15 +57,17 @@ pill, the small card and the help all read it. **Hide** puts the console away, *
 Nothing else shows before an agent connects: no ready-made worlds, no Roam, no Undo. A world already made opens on
 Made, agent or not.
 
-The line, for Claude Code, safe to run twice:
+The line, for Claude Code, one command and safe to run twice:
 
 ```
-mkdir -p ~/agentworld && cd ~/agentworld && (claude mcp remove agentworld >/dev/null 2>&1; claude mcp add --transport http agentworld <room>/mcp) && (curl -sm5 -o /dev/null -X POST <room>/added; claude)
+claude "Build my world" --mcp-config '{"mcpServers":{"agentworld":{"type":"http","url":"<room>/mcp"}}}'
 ```
 
-**The connect check** (`src/connect.ts`): the line tells the room it ran (`POST <room>/added`, once `claude mcp add`
-worked; at most 5 s, and Claude starts either way), and any MCP request says Claude came. `GET <room>/check` answers how
-long ago each was heard; Help shows the first step missing since the Copy, or that the page can't reach the room.
+It makes no folder and saves no config: the tools are there for that one Claude session, and nothing stays on the
+computer. Pasted again, from any folder, it brings the agent back.
+
+**The connect check** (`src/connect.ts`): any MCP request says Claude came. `GET <room>/check` answers how long ago it
+was heard; Help says whether it came since the Copy, or that the page can't reach the room.
 
 (`<room>` is the room's API link, `/api/r/<room>`.) **Not using Claude Code?** shows a prompt to paste into any agent
 that can run `curl`; its first call connects the same way.
@@ -150,12 +152,14 @@ link opens with the console put away.
 
 **The view link.** **Share** (Cmd+K's **Copy the view link**) copies
 `/v/<view>`: anyone can look at your world running, and nobody can change it. It is not the room's name and never gives
-it away. Its link preview is the world's picture (below). The link keeps showing the world as you change it, and there
-is no way to turn it off yet.
+it away. Its link preview is the world's picture (below). The link keeps showing the world as you change it. Cmd+K's
+**Turn off the view link** stops it: the old link finds no world, and the next Share makes a new one.
 
 **Pictures.** A moment after the world loads with no errors, the page takes a picture of its largest `<canvas>` and
 keeps it on the room, at `GET <room>/picture` (the `/api/r/<room>` link). Share your `/r/<room>` link and the preview
-shows that picture; a room with none shows Agent World sign. A world with no canvas has no picture of its own.
+shows that picture; a room with none shows Agent World sign. A world with no canvas has no picture of its own. When an
+agent builds with the page closed, the next person to open the view link sends the new picture instead (one picture per
+such build, so a view link can't keep replacing it), and the page sends its own when it next opens.
 **Export GIF** (in the console until your world is made, and in Cmd+K) records three seconds of the canvas and downloads them as an animated GIF,
 `<room>.gif`. Keep the tab in front while it records. The file's name is the room's key, so rename it before you pass it
 on.

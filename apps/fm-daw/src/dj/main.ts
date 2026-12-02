@@ -11,6 +11,8 @@ import { detectGrid } from "./analyze.ts";
 import { decksNow, MIX_LESSON, watchDecks } from "./lesson.ts";
 import { mountLessonCard } from "../studio/lesson-card.ts";
 import { askedFor, PageLesson } from "../studio/page-lesson.ts";
+import { loadShelf, onShelfSaved, saveShelf, shelveTube } from "./youtube.ts";
+import { mySets } from "../kept-page.ts";
 
 /** On a narrow screen the decks are a carousel: which piece is in view (0 deck A, 1 the mixer, 2 deck B), or null when all three fit. */
 function carousel(): number | null {
@@ -18,6 +20,17 @@ function carousel(): number | null {
   if (!(row instanceof HTMLElement) || row.scrollWidth <= row.clientWidth + 1) return null;
   return Math.round(row.scrollLeft / row.clientWidth);
 }
+
+// signed in, the library of YouTube links is your set on your Profile too, and ?set=<id> (the front door's Set step)
+// opens one of yours into it (#6741)
+const MY_SET = "my-set";
+const mine = mySets();
+onShelfSaved((list) => void (list.length ? mine.keep({ id: MY_SET, name: "My set", at: Date.now(), body: [...list] }) : mine.bin(MY_SET)));
+const askedSet = new URLSearchParams(location.search).get("set");
+if (askedSet) void mine.list().then((list) => {
+  const kept = list?.find((k) => k.id === askedSet);
+  if (kept) saveShelf(kept.body.reduceRight(shelveTube, loadShelf()));
+});
 
 let panel: DecksPanel | null = null;
 function start(): DecksPanel {
@@ -78,10 +91,12 @@ const harness = {
   loop: (side: Side, beats: number | null) => panel?.decks.decks[side].setLoop(beats),
   hot: (side: Side, i: number) => panel?.decks.decks[side].hotCue(i, true),
   pitch: (side: Side, p: number) => panel?.decks.decks[side].setPitch(p),
-  /** The tempo range buttons (6 to 100 per cent), master tempo (MT), and the START / BRAKE knobs (0 to 1). */
+  /** The tempo range (6 to 100 per cent, the drop-down), master tempo (MT), and the START / BRAKE knobs (0 to 1). */
   range: (side: Side, r: number) => panel?.decks.decks[side].setRange(r),
   keylock: (side: Side, on: boolean) => panel?.decks.decks[side].setKeylock(on),
   ramp: (side: Side, which: "start" | "brake", v: number) => panel?.decks.decks[side].setRamp(which, v),
+  /** The platter's WEIGHT knob: 0 heavy (a flick stops soon) to 1 light (it spins on). */
+  weight: (side: Side, v: number) => { if (panel) panel.jogs[side].weight = v; },
   /** LOOP IN, LOOP OUT (again while looping: the jog moves the out point) and RELOOP / EXIT, as the buttons press them. */
   loopIn: (side: Side) => panel?.decks.decks[side].loopInPress(panel.decks.quantize),
   loopOut: (side: Side) => panel?.decks.decks[side].loopOutPress(panel.decks.quantize),

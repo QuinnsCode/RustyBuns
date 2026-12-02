@@ -2,11 +2,11 @@
   "title": "Fleet Commander:",
   "chase": "Chase to the Core",
   "kicker": "From the bridge of a wedge destroyer",
-  "goal": "You command a destroyer and its wings of fighters. Call plays, pick their stance and formation, trade broadsides with Compact ships, and burn the base on the world below.",
+  "goal": "You command a destroyer and its wings of fighters. Call plays, pick their stance and formation, trade broadsides with Lumidian ships, and burn the base on the world below.",
   "theater": "Theater",
   "theaterSub": "A star system in the fog: scout, hide, slingshot, hold",
   "play": "Quick battle",
-  "playSub": "One destroyer, six wings, a Compact base",
+  "playSub": "One destroyer, six wings, a Lumidian base",
   "campaign": "Campaign",
   "campaignSub": "Chase them to the Core, a system at a time",
   "armada": "Armada",
@@ -15,6 +15,6 @@
   "levelsSub": "Short battles, one new idea each",
   "table": "The Table",
   "tableSub": "Draw plays, keep them, test them",
-  "computer": "Hover a button for its name and key. Click a Compact ship to mark it, right-click to order the picked wings, right-drag to draw a route (Shift adds an arm). 1-6 pick a wing, F the flagship, G the interdictor. Drag or arrows to pan, wheel to zoom. In the Theater, drag a box to pick.",
-  "phone": "Hold a button for its name. Tap a card to pick it, tap a Compact ship to mark it, then tap a play, or tap the pen and drag a route. Drag to pan, pinch to zoom."
+  "computer": "Hover a button for its name and key. Drag a wing onto a Lumidian ship to attack, or to open space to move; hold it first to draw a route, drag back to cancel. Press a play, then drag onto its target. 1-6 pick a wing, F the flagship, G the interdictor. Middle button or arrows to pan, wheel to zoom.",
+  "phone": "Hold a button for its name. Drag a wing onto a Lumidian ship to attack, or to open space to move; hold it first to draw a route, drag back to cancel. Tap a play, then drag onto its target. Two fingers to pan and pinch."
 }

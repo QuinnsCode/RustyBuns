@@ -987,8 +987,9 @@ async function route(req: Request, env: Env): Promise<Response> {
             head_commit: { id: git.commit, message: commit.message, timestamp: new Date().toISOString(), author: { name: user!, username: user! }, added: git.parent ? [] : [path], modified: git.parent ? [path] : [], removed: [] },
           });
           // The owner's commit of a file only they edited since its last commit: a hosted deploy may run it (deploy-review.ts).
+          // "upstream" is the file's lines as git already held them (archive.ts materialize), a commit the review walks on its own.
           // A token (a prompt-injected agent may hold one) is not the owner reading it, so its commits wait for an approval.
-          if (user === owner && !byToken(req) && !user.startsWith("agent-") && git.deployCommit && commit.writers?.every((w) => w === owner)) await clearOwn(env, owner, repo, git.deployCommit);
+          if (user === owner && !byToken(req) && !user.startsWith("agent-") && git.deployCommit && commit.writers?.every((w) => w === owner || w === "upstream")) await clearOwn(env, owner, repo, git.deployCommit);
           await deployOnCommit(env, owner, repo, user);
           await startChecks(env, owner, repo, "main", git.commit, user!, [path]);
           // A mirror hands the commit upstream now, if upstream's there to take it.

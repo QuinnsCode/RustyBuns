@@ -1,6 +1,6 @@
 // The look made in code: three.js shapes and drawn textures, no files. Every hull is built from its drawing sheet
 // (`sheets.ts`, built in `ships.ts`) and every craft from its own (`craft-sheets.ts`, built in `craft.ts`). The navy
-// builds sharp wedges in pale grey; the Compact flies what it could weld together, long industrial hulls in rust and
+// builds sharp wedges in pale grey; the Liberation flies what it could weld together, long industrial hulls in rust and
 // ochre with their drives showing.
 import * as THREE from "three";
 import type { Side } from "../names.ts";

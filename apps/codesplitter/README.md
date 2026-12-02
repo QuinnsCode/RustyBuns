@@ -123,6 +123,7 @@ The highest-value things, in order:
    codesplitter triage    # something broke? your coding agent asks what, digs in, drafts the issue
    ```
 6. **Deploy it.** Every repo says how easily [Rusty Buns](../../README.md) could ship it, then ships it: to Cloudflare, to a Railway or Hetzner box, from your desktop or from the site with a write-only, sealed deploy key.
+   The **Infra** page (the Deploy panel's Infra button, or ⌘K "Open the infra page") shows each deployed app: its Workers, D1, R2, KV and Durable Objects, its bindings to other apps, who shipped which commit when, and its health now (up, degraded or down, p50 and p95). **Redeploy** ships the live commit again, **Roll back** ships the one before, both through the same runner as Deploy; **Open** goes to its URL.
 
 ## Git here, git there, git everywhere
 
@@ -201,6 +202,7 @@ There's no downloadable build yet; that's one command from source.
 
 ## Everything else it does
 
+- **A new app from the starter.** Your profile's repo bar has From the starter beside Create new, and ⌘K has New app from the starter: give a name and a title and you get a repo of your own holding the starter game, renamed (`POST /api/github/starter`, the same call eqosys's New game link makes).
 - **A tour of every feature, three ways.** Let's show you around walks 16 chapters, one step per feature on the home strip. A person drives it with Back, Next and the scrub bar. Autoplay moves a cursor that does each step for real. An agent drives it with the page's WebMCP tools (`list_scenes`, `play_scene`, `scene_step`). Autoplay and agents stop before anything that signs in, spends money, merges or ships, and wait for you. `#/demos` plays any chapter by itself, and `bun scripts/tour-smoke.ts` checks every chapter all three ways in Chrome ([docs/smoke-and-stress.md](docs/smoke-and-stress.md)).
 - **Meet the trio.** `/mervin`, `/ester` and `/dexter` are a case file each for the three helpers (merges, red checks, token bloat), written like a cloning-lab doctor's psych report.
 - **Dexter, opt in.** A repo's owner switches him on beside Mervin's learning (`PUT /api/repos/:o/:r/dexter`, MCP `set_dexter`). Each agent run the repo hosts then keeps its token use once, at its end: usage, turns, and per tool its calls, result tokens and worst result, read from claude's stream-json by the office Dexter's own `tally` (`@rustybuns/util/dexter`). Never the text. Raw rows last 30 days (the newest 5,000 runs per repo), a daily rollup a year. He proposes trims to `AGENTS.md` and `CLAUDE.md` as a diff; approving one puts it on branch `dexter-trims-<id>` for a person to merge. Off deletes everything he kept (`src/dexter.ts`).

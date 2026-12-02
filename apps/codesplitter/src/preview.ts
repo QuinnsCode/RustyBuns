@@ -41,7 +41,7 @@ const PlanRow = obj({ id: str(Infinity), action: PlanAction });
 export type PlanRow = Of<typeof PlanRow>;
 /**
  * `deadline`: when a hosted run is cut off (deploy-runner.ts); a desktop one has none. `infra`: the stack as a graph
- * (rustybuns infra --json), from a try-out's infra step. `plan`: what a plan against the stage would do, row by row (planRows).
+ * (rustybuns infra --json), from a try-out's infra step or a real deploy (kept in the log for the infra page). `plan`: what a plan against the stage would do, row by row (planRows).
  */
 export const Run = obj({ id: str(200), at: time, stage: text(), steps: arr(Step, Infinity), url: opt(text()), done: bool(), kept: opt(text()),
   note: opt(text()), commit: opt(text()), deadline: opt(time), infra: raw, plan: opt(arr(PlanRow, Infinity)) });
@@ -162,12 +162,15 @@ export async function logStart(env: Env, owner: string, repo: string, run: Run, 
   ]);
 }
 
+/** The graph a run kept, as the log stores it: left out past 64 KB. */
+const infra = (run: Run) => { const s = run.infra === undefined ? "" : JSON.stringify(run.infra); return s && s.length <= 65_536 ? s : null; };
+
 /** Log how a run ended. The log keeps the end of each step's output, enough to see why one failed. */
 export async function logEnd(env: Env, run: Run) {
   const ok = run.steps.every((x) => x.status === "done");
   const out = run.steps.filter((x) => x.out).map((x) => `── ${x.key} (${x.status})\n${x.out.slice(-2000)}`).join("\n").slice(-8000);
-  await env.DB.prepare("UPDATE deploys SET status = ?, commit_hash = ?, url = ?, ms = ?, note = ?, out = ? WHERE id = ?")
-    .bind(ok ? "done" : "failed", run.commit ?? null, run.url ?? null, Date.now() - run.at, run.note ?? null, out, run.id).run();
+  await env.DB.prepare("UPDATE deploys SET status = ?, commit_hash = ?, url = ?, ms = ?, note = ?, out = ?, infra = ? WHERE id = ?")
+    .bind(ok ? "done" : "failed", run.commit ?? null, run.url ?? null, Date.now() - run.at, run.note ?? null, out, infra(run), run.id).run();
 }
 
 /**
@@ -252,7 +255,7 @@ console.log("RB " + JSON.stringify({ adopt: !!c.targets?.edge?.adopt, edge: !!c.
  * (deploy.ts): "plan" (`rustybuns plan --stage X`, its rows in `run.plan`; the state isn't kept after)
  * or "destroy" (tear the stage down, `--real` when `allowAdopt` says the owner marked it Real).
  */
-export async function preview(runner: Runner, remote: string, run: Run, opts: { keep?: boolean; allowAdopt?: boolean; allowDelete?: boolean; force?: boolean; dir?: string; expect?: string; files?: Record<string, string>; only?: "plan" | "destroy" } = {}) {
+export async function preview(runner: Runner, remote: string, run: Run, opts: { keep?: boolean; allowAdopt?: boolean; allowDelete?: boolean; force?: boolean; dir?: string; expect?: string; files?: Record<string, string>; only?: "plan" | "destroy"; commit?: string } = {}) {
   const fs = runner.workdir ? null : await import("node:fs");
   const dir = runner.workdir ?? fs!.mkdtempSync((await import("node:path")).join((await import("node:os")).tmpdir(), "codesplitter-preview-"));
   const app = opts.dir ? `${dir}/repo/${opts.dir}` : `${dir}/repo`;
@@ -275,7 +278,11 @@ export async function preview(runner: Runner, remote: string, run: Run, opts: { 
   const skip = (...ks: StepKey[]) => { for (const k of ks) { const s = run.steps.find((x) => x.key === k); if (s) s.status = "skipped"; } };
   let deployed = false;
   try {
-    if (!(await go("clone", [{ cmd: ["git", "clone", "--depth", "1", "--quiet", remote, "repo"], cwd: dir }, { cmd: ["git", "-C", "repo", "rev-parse", "HEAD"], cwd: dir }]))) return skip("install", "deploy", "check", "destroy");
+    // `commit`: an older commit than the tip (a redeploy or a roll back, #6803), so the whole history is cloned to check it out.
+    const clone = opts.commit
+      ? [{ cmd: ["git", "clone", "--quiet", "--no-checkout", remote, "repo"], cwd: dir }, { cmd: ["git", "-C", "repo", "checkout", "--quiet", opts.commit], cwd: dir }]
+      : [{ cmd: ["git", "clone", "--depth", "1", "--quiet", remote, "repo"], cwd: dir }];
+    if (!(await go("clone", [...clone, { cmd: ["git", "-C", "repo", "rev-parse", "HEAD"], cwd: dir }]))) return skip("install", "deploy", "check", "destroy");
     run.commit = /\b[0-9a-f]{40}\b/.exec(step("clone").out)?.[0];
     if (opts.expect && run.commit !== opts.expect) {
       step("clone").status = "failed";
@@ -303,6 +310,7 @@ export async function preview(runner: Runner, remote: string, run: Run, opts: { 
       const where = opts.dir ? `${opts.dir} in this repo` : "this repo";
       if (opts.dir && !step("install").out.includes("bun install")) run.note = `this repo has no folder ${opts.dir}: fix the folder in the deploy settings`;
       else if (/rustybuns\.config\.ts/.test(step("install").out)) run.note = `${where} has no rustybuns.config.ts: run \`rustybuns init\` in it first`;
+      else run.note = `bun install failed in ${where}: open the install step for its log, fix what it names (often package.json or the lockfile), commit and try again`;
       return skip("deploy", "check", "destroy");
     }
     const cfg = JSON.parse(/RB (\{.*\})/.exec(step("install").out)?.[1] ?? "{}");
@@ -339,6 +347,13 @@ export async function preview(runner: Runner, remote: string, run: Run, opts: { 
         + `Commit their native/dist/<crate>/${arch}/ builds, pick an x86 server type, or deploy this one from the desktop app.\n`;
       run.note = "this box's Rust crates need building: deploy it from the desktop app";
       return skip("check", "destroy");
+    }
+    // A real deploy keeps the stack it ships as a graph, for the infra page (#6803). From the config alone, so it can't fail the deploy.
+    if (opts.keep) {
+      let out = "";
+      const code = await runner.exec(["bun", "x", "rustybuns", "infra", "--json", "--stage", run.stage], app, (s) => { out = (out + s).slice(-MAX_OUT); }).catch(() => 1);
+      const g = code === 0 ? /^INFRA (\{.*\})$/m.exec(out)?.[1] : undefined;
+      if (g) try { run.infra = JSON.parse(g); } catch { /* the page shows the stage without its resources */ }
     }
     deployed = true;   // from here a half-made stack may exist, so destroy always runs
     // An adopting stack the owner marked Real is told so (--real): the CLI asks at a terminal otherwise, and a run here has none, so it refused every first deploy.

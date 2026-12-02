@@ -56,7 +56,7 @@ test("make a design, pin it to a studio, a second player changes it live and tak
   expect(await names(phone)).toEqual(["Barn"]);
   // the front door's DJ "Layout" step, on her phone, opens the Barn; signed out it opens the planner's first step
   const layout = FLOWS.find((f) => f.id === "dj")!.steps.find((s) => s.say === "Layout")!;
-  expect(stepHref(layout, newest((await phone.mine.list())!.map((m) => m.design))?.id)).toBe("/rooms.html?design=built-room");
+  expect(stepHref(layout, { designs: newest((await phone.mine.list())!.map((m) => m.design))?.id })).toBe("/rooms.html?design=built-room");
   expect(stepHref(layout)).toBe("/rooms.html");
 
   const { world, store, join } = await setup();

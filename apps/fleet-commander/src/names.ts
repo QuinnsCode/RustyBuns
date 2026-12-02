@@ -6,14 +6,14 @@ export type Side = "navy" | "rim";
 export type ShipKind = "dreadnought" | "destroyer" | "frigate" | "sensor" | "corvette" | "cruiser" | "carrier" | "station" | "bulwark" | "minelayer";
 export type Role = "interceptor" | "bomber" | "escort" | "scout";
 
-export const SIDE_NAME: Record<Side, string> = { navy: "The Directorate", rim: "The Free Worlds Compact" };
+export const SIDE_NAME: Record<Side, string> = { navy: "The Duskwing Fleet", rim: "The Lumidian Liberation" };
 
 export const SHIP_NAME: Record<ShipKind, string> = {
   dreadnought: "Sovereign-class dreadnought",
   destroyer: "Lance-class destroyer",
   frigate: "Anchor interdictor",
   sensor: "Argus sensor ship",
-  corvette: "Compact corvette",
+  corvette: "Lumidian corvette",
   cruiser: "Bastion cruiser",
   carrier: "Hive carrier",
   station: "Orbital bastion",
@@ -21,11 +21,11 @@ export const SHIP_NAME: Record<ShipKind, string> = {
   minelayer: "Sower minelayer",
 };
 
-/** The Compact captain holding each system of the chase (CHAIN, src/chase/campaign.ts), who hails you before its
+/** The Liberation captain holding each system of the chase (CHAIN, src/chase/campaign.ts), who hails you before its
  *  anchorage. Invented names, one a system. */
 export const RIVAL_CAPTAIN = ["Captain Isra Venn", "Captain Tobiah Marsh", "Captain Odile Carro", "Captain Rook Haldane", "Commodore Sabine Achterberg"] as const;
 
-/** A wing's craft by side: what the navy flies, and what the Compact flies in the same job. */
+/** A wing's craft by side: what the navy flies, and what the Liberation flies in the same job. */
 export const CRAFT_NAME: Record<Side, Record<Role, string>> = {
   navy: { interceptor: "Dart", bomber: "Maul", escort: "Warden", scout: "Kite" },
   rim: { interceptor: "Hornet", bomber: "Lancer", escort: "Shrike", scout: "Moth" },
@@ -40,3 +40,16 @@ export const WING_CALLS: Record<Side, string[]> = {
 /** The commander's three gifts, read from the focus meter: seeing their next move, the trance over your pilots, and
  *  the voice every wing hears at once. */
 export const POWER_NAME = { foresight: "Foresight", trance: "Fleet Trance", voice: "Command Voice" };
+
+/** Your career through the chase, one step per stretch of the chain (src/chase/campaign.ts CHAIN): the rank a player
+ *  reads, the first system it holds from, who you are in the story scenes then (src/story/wardrobe.json, so their
+ *  uniform is one `wears` line), and the scene that plays at its first battle. */
+export const CAREER = [
+  { id: "recruit", rank: "Recruit", from: 0, person: "cast.recruit", scene: "drill-lesson" },
+  { id: "engineer", rank: "Instructor in training", from: 2, person: "cast.engineer", scene: "leapfrog" },
+  { id: "strategist", rank: "Blackwing strategist", from: 4, person: "cast.strategist", scene: "blackwing" },
+] as const;
+export type CareerStep = (typeof CAREER)[number];
+
+/** Where you stand in your career at `system` of the chain. */
+export const careerAt = (system: number): CareerStep => CAREER.filter((s) => system >= s.from).at(-1) ?? CAREER[0];

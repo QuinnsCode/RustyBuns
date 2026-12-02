@@ -32,6 +32,8 @@ export type Made = Of<typeof Made>;
 export const FREE_BYTES = 400_000;
 /** A build made with no page open (home.ts), which no page has taken yet: a page's save takes it. */
 export const FRESH = "h:fresh";
+/** A build made with no page open since the room's latest picture: a view link's page may take the next one (share.ts). */
+export const PICTURE_DUE = "p:due";
 /** How much changed since the last push, which is what a push adds to the repo. */
 const DIRTY = "w:dirty";
 const fileKey = (path: string) => `w:f:${path}`;

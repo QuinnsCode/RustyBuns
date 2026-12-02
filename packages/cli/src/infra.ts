@@ -20,6 +20,8 @@ export interface InfraNode {
   protected: boolean;
   /** One short line: dimensions, a cron list, a consumer. */
   note?: string;
+  /** A service binding: the Rusty Buns app it reaches (eqosys sign-in, say). */
+  app?: string;
 }
 export interface InfraEdge { from: string; to: string; label?: string }
 export interface InfraGraph {
@@ -64,6 +66,7 @@ export function infraGraph(cfg: RustyBunsConfig, stage: string): InfraGraph {
     if (b.type === "vectorize") n.note = `${b.dimensions} dimensions, ${b.metric ?? "cosine"}`;
     else if (b.type === "container") n.note = `${b.instanceType ?? "lite"}, up to ${b.maxInstances ?? 1}`;
     else if (b.type === "queue" && b.consumer !== false && b.producer === false) n.note = "consumed by the Worker";
+    else if (b.type === "service") n.app = b.app;
     nodes.push(n);
     if (nodes[0]?.id === "worker") edges.push(b.type === "queue" && b.producer === false ? { from: key, to: "worker", label: "consumer" } : { from: "worker", to: key });
     if (b.type === "hyperdrive" && b.origin?.neon) {

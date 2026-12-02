@@ -5,7 +5,7 @@
 //              back to the line), then the plain commander;
 //   bad+sharp  the same slow picket, then the sharp-micro brain (sharpMicro in src/sim/ai.ts).
 // Each system starts the way a quick chase arrives there: off a crippling jump with the fleet worn (hull 0.6, a
-// third of the craft gone), the Compact rallied half a step per system so far, then a jump at 0.7 of the mark.
+// third of the craft gone), the Liberation rallied half a step per system so far, then a jump at 0.7 of the mark.
 //
 //
 // --mission: the bonus mission instead. A chase played by the plain commander to the offer after its second system,

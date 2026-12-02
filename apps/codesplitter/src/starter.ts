@@ -34,5 +34,17 @@ export function renameStarter(path: string, text: string, n: StarterNames): stri
   return text.replaceAll(FROM.title, n.title).replaceAll(FROM.handle, n.handle).replaceAll(FROM.id, n.id).replaceAll(FROM.prefix, n.prefix);
 }
 
+/** Where a game's eqosys client lives in the starter, from the game's folder. */
+export const EQOSYS_FILE = "src/eqosys.ts";
+
+/** The game's id in eqosys, as its src/eqosys.ts names it (`export const APP = "rocket-golf"`), or null. */
+export const eqosysApp = (text: string) => /^export const APP = "([a-z0-9-]{3,40})";$/m.exec(text)?.[1] ?? null;
+
+/** src/eqosys.ts with SIGN_IN_FROM set to `origin`, or null when it isn't the starter's empty list any more (the maker set it already). */
+export function signInFrom(text: string, origin: string): string | null {
+  const empty = /^export const SIGN_IN_FROM: string\[\] = \[\];$/m;
+  return empty.test(text) ? text.replace(empty, `export const SIGN_IN_FROM: string[] = [${JSON.stringify(origin)}];`) : null;
+}
+
 /** Whether a starter file is renamed at all (text), so a copier knows to decode it. */
 export const isStarterText = (path: string) => TEXT.test(path);

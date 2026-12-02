@@ -684,7 +684,7 @@ let poolTex: THREE.CanvasTexture | null = null, scallop: THREE.CanvasTexture | n
  * spotlights alone, wide and soft, lit every wall one flat grey. Baked: an additive warm arch on the outside wall behind
  * each can within 1.8 m of it, none on glass. And the floor darkens along every wall's foot, where the wall shades it.
  */
-function pools(def: StudioDef, group: THREE.Group, spots: [number, number][]) {
+function pools(def: StudioDef, group: THREE.Group, spots: [number, number][], lamp: Lamp[]) {
   // u across the arch, v up the wall: the crown at v 0.8, the edge falling as a hyperbola does toward its sides
   scallop ??= canvasTex(64, (g) => {
     const step = (a: number, b: number, t: number) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
@@ -696,8 +696,7 @@ function pools(def: StudioDef, group: THREE.Group, spots: [number, number][]) {
     }
   }, false, 128);
   scallop.wrapS = scallop.wrapT = THREE.ClampToEdgeWrapping;
-  const { h } = def.size, rnd = mulberry32(6265), p = new THREE.Vector3();
-  const tone = new THREE.Color(0xffd9ae);
+  const { h } = def.size, p = new THREE.Vector3(), q = new THREE.Vector3();
   footFloor ??= canvasTex(8, (g) => {
     for (let y = 0; y < 64; y++) { const t = y / 63; g.fillStyle = `rgba(0,0,0,${((1 - t) ** 2.2).toFixed(3)})`; g.fillRect(0, y, 8, 1); }
   }, false, 64);
@@ -709,17 +708,23 @@ function pools(def: StudioDef, group: THREE.Group, spots: [number, number][]) {
     const s = sideOf(def, side), wall = new THREE.Group();
     wall.position.set(s.cx, 0, s.cz); wall.rotation.y = s.turn; group.add(wall); wall.updateMatrixWorld(true);
     const arches = new THREE.Group();
-    for (const [x, z] of spots) {
+    spots.forEach(([x, z], i) => {
+      const l = lamp[i]!;
       wall.worldToLocal(p.set(x, 0, z));
       const off = p.z - 0.06; // how far the can hangs off this wall
-      if (off < 0.2 || off > 1.8 || Math.abs(p.x) > s.len / 2 - 0.3) continue;
-      // nearer the wall: a narrower, brighter arch whose crown sits higher
-      const k = 1 - (off - 0.2) / 1.6, wide = 1.2 + off * 1.3, tall = h * (0.78 + 0.12 * k);
-      // each arch's own strength in its vertex colours, so a wall's arches merge into one draw call
-      const geo = new THREE.PlaneGeometry(wide, tall), c = tone.clone().multiplyScalar((0.22 + 0.22 * k) * (0.8 + rnd() * 0.4));
+      if (off < 0.2 || off > 1.8 || Math.abs(p.x) > s.len / 2 - 0.3) return;
+      // where the can is aimed, in the wall's frame: tipped along the wall slides its arch that way, tipped at the wall
+      // makes it taller and brighter (round 21: before, every arch sat square under its can, one strength and colour)
+      wall.worldToLocal(q.set(x + l.aim[0], 0, z + l.aim[1])).sub(p);
+      const toward = Math.max(-0.8, Math.min(0.8, -q.z)), slide = q.x * 0.45;
+      // nearer the wall: a narrower, brighter arch whose crown sits higher; a wider cone, a wider arch
+      const k = 1 - (off - 0.2) / 1.6, wide = (1.2 + off * 1.3) * l.spread, tall = Math.min(h * 0.97, h * (0.78 + 0.12 * k) * (1 + toward * 0.12));
+      // each arch's own colour and strength in its vertex colours, so a wall's arches merge into one draw call
+      const geo = new THREE.PlaneGeometry(wide, tall), c = l.color.clone().multiplyScalar((0.24 + 0.24 * k) * l.level * (1 + toward * 0.35));
       geo.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: geo.getAttribute("position").count }, () => [c.r, c.g, c.b]).flat(), 3));
-      arches.add(at(new THREE.Mesh(geo, archMat), p.x, tall / 2, 0.0612));
-    }
+      const x0 = Math.max(-s.len / 2 + wide / 2, Math.min(s.len / 2 - wide / 2, p.x + slide));
+      arches.add(at(new THREE.Mesh(geo, archMat), x0, tall / 2, 0.0612));
+    });
     if (arches.children.length) { const merged = flatten(arches); merged.name = "pools"; wall.add(merged); }
     // the floor along the wall's foot: the wall stands between it and half the room's light. Laid flat, the plane's
     // top edge (the canvas's dark top) turns toward the wall
@@ -739,15 +744,16 @@ function pools(def: StudioDef, group: THREE.Group, spots: [number, number][]) {
   }, false, 128);
   poolTex.wrapS = poolTex.wrapT = THREE.ClampToEdgeWrapping;
   const floorMat = new THREE.MeshBasicMaterial({ vertexColors: true, map: poolTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
-  const discs = new THREE.Group(), lean = mulberry32(6325);
-  for (const [x, z] of spots) {
-    const size = h * (0.6 + lean() * 0.2), geo = new THREE.PlaneGeometry(size, size);
-    const c = tone.clone().multiplyScalar(0.5 + lean() * 0.16);
+  const discs = new THREE.Group();
+  spots.forEach(([x, z], i) => {
+    // the pool lands where its can is aimed, its own size and colour: a tired amber lamp, a new cool one
+    const l = lamp[i]!, size = h * 0.68 * l.spread, geo = new THREE.PlaneGeometry(size, size);
+    const c = l.color.clone().multiplyScalar(0.58 * l.level);
     geo.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: geo.getAttribute("position").count }, () => [c.r, c.g, c.b]).flat(), 3));
     const disc = new THREE.Mesh(geo, floorMat);
     disc.rotation.x = -Math.PI / 2;
-    discs.add(at(disc, x + (lean() - 0.5) * 0.3, 0.012, z + (lean() - 0.5) * 0.3));
-  }
+    discs.add(at(disc, x + l.aim[0], 0.012, z + l.aim[1]));
+  });
   if (discs.children.length) { const merged = flatten(discs); merged.name = "pools"; group.add(merged); }
   if ((def.materials?.floor ?? "floorboards") !== "carpet") group.add(streaks(spots, h));
 }
@@ -1048,6 +1054,34 @@ export function caseSpot(def: StudioDef, pick: number): { at: [number, number]; 
   return free.length ? free[Math.floor(pick * free.length)]! : null;
 }
 
+/** Whether the straight line from a to b on the floor goes through one of the room's inner walls. */
+function crossesWall(def: StudioDef, a: [number, number], b: [number, number]): boolean {
+  return def.walls.some((wl) => {
+    const [x1, z1] = wl.from, [x2, z2] = wl.to, side = (px: number, pz: number) => Math.sign((x2 - x1) * (pz - z1) - (z2 - z1) * (px - x1));
+    const other = (px: number, pz: number) => Math.sign((b[0] - a[0]) * (pz - a[1]) - (b[1] - a[1]) * (px - a[0]));
+    return side(a[0], a[1]) !== side(b[0], b[1]) && other(x1, z1) !== other(x2, z2);
+  });
+}
+
+/** A pair of closed-back headphones: the band an arch over +y, the cups at its ends facing along x. */
+function headphones(cup: THREE.Material): THREE.Group {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.009, 6, 20, Math.PI), surface("steel", "#2b2c2f")));
+  for (const sx of [-0.085, 0.085]) g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.035, 18).rotateZ(Math.PI / 2), cup), sx, 0, 0));
+  return g;
+}
+
+/** A lead lying on the boards from (x, z) toward `to`, kicked about on the way: `n` bends, the last one at it. */
+function wander(rnd: () => number, x: number, z: number, to: [number, number], n: number, sway: number, y = 0.0042): THREE.Vector3[] {
+  const pts: THREE.Vector3[] = [];
+  const nx = -(to[1] - z), nz = to[0] - x, nl = Math.hypot(nx, nz) || 1;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, s = Math.sin(t * Math.PI) * (rnd() - 0.5) * sway;
+    pts.push(new THREE.Vector3(x + (to[0] - x) * t + (nx / nl) * s, y, z + (to[1] - z) * t + (nz / nl) * s));
+  }
+  return pts;
+}
+
 /**
  * What a room in use collects on its floor and walls. Every instrument that plugs in runs a cable or two across the
  * boards to the nearest wall, taped down where people walk, into a plate of sockets just over the skirting; road cases
@@ -1064,11 +1098,7 @@ function lived(def: StudioDef, group: THREE.Group) {
     const opts = [{ x, z: -d / 2, nx: 0, nz: 1, dist: z + d / 2 }, { x, z: d / 2, nx: 0, nz: -1, dist: d / 2 - z }, { x: -w / 2, z, nx: 1, nz: 0, dist: x + w / 2 }, { x: w / 2, z, nx: -1, nz: 0, dist: w / 2 - x }];
     return opts.sort((a, b) => a.dist - b.dist)[0]!;
   };
-  const crosses = (a: [number, number], b: [number, number]) => def.walls.some((wl) => {
-    const [x1, z1] = wl.from, [x2, z2] = wl.to, side = (px: number, pz: number) => Math.sign((x2 - x1) * (pz - z1) - (z2 - z1) * (px - x1));
-    const other = (px: number, pz: number) => Math.sign((b[0] - a[0]) * (pz - a[1]) - (b[1] - a[1]) * (px - a[0]));
-    return side(a[0], a[1]) !== side(b[0], b[1]) && other(x1, z1) !== other(x2, z2);
-  });
+  const crosses = (a: [number, number], b: [number, number]) => crossesWall(def, a, b);
   const taped = new THREE.Group(); taped.name = "tape";
   for (const s of def.spots) {
     if (s.kind !== "keys" && s.kind !== "bass") continue;
@@ -1130,14 +1160,7 @@ function lived(def: StudioDef, group: THREE.Group) {
   const coffee = new THREE.Mesh(new THREE.CircleGeometry(0.038, 18), new THREE.MeshStandardMaterial({ color: "#2a170c", roughness: 0.15 })); coffee.rotation.x = -Math.PI / 2; coffee.position.y = 0.086;
   const ear = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.008, 6, 14), cup.material); ear.position.set(0.05, 0.05, 0);
   mug.add(cup, coffee, ear); stack.add(mug);
-  const cans2 = new THREE.Group(); cans2.position.set(0.14, 0.83, -0.02); cans2.rotation.set(-Math.PI / 2 + 0.12, 0, 0.6);
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.009, 6, 20, Math.PI), plate.clone()); band.material.color.set("#2b2c2f");
-  cans2.add(band);
-  for (const sx of [-0.085, 0.085]) {
-    const cup2 = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.035, 18), rubber); cup2.rotation.z = Math.PI / 2; cup2.position.set(sx, 0, 0);
-    cans2.add(cup2);
-  }
-  cans2.position.y = 0.83 + 0.05;
+  const cans2 = headphones(rubber); cans2.position.set(0.14, 0.83 + 0.05, -0.02); cans2.rotation.set(-Math.PI / 2 + 0.12, 0, 0.6);
   stack.add(cans2);
   // beside them a spare mic stand on its round base, a cable coiled at its foot, and a roll of gaffer left on the lid
   const dark = surface("metal", "#1c1d1f");
@@ -1195,6 +1218,22 @@ export function standSpot(def: StudioDef, s: Spot): [number, number] | null {
     && def.spots.every((o) => { const ob = thingBox(o); return o === s || (Math.hypot(p[0] - o.at[0], p[1] - o.at[1]) > 0.8 && Math.hypot(p[0] - ob.cx, p[1] - ob.cz) > Math.max(ob.hw, ob.hd) + 0.35); })
     && (def.props ?? []).every((q) => !propBlocks(q) || Math.hypot(p[0] - q.at[0], p[1] - q.at[1]) > Math.max(q.w, q.d) / 2 + 0.3);
   return ([1, -1] as const).map((k): [number, number] => [b.cx + rx * k * (b.hw + 0.42), b.cz + rz * k * (b.hw + 0.42)]).find(clear) ?? null;
+}
+
+let paperM: THREE.MeshStandardMaterial | null = null;
+/** Matt paper printed from the atlas (`sheets`), both faces. */
+const paperMat = () => (paperM ??= new THREE.MeshStandardMaterial({ map: (sheets ??= paperSheets()), color: "#b4b1aa", roughness: 0.82, side: THREE.DoubleSide, name: "paper" }));
+
+/** One cell of the paper atlas (`sheets`) on a sheet `pw` by `ph`, facing +z; `curl` lifts its bottom corners off the wall. */
+function sheet(paper: THREE.Material, cell: number, pw: number, ph: number, curl = 0): THREE.Mesh {
+  const geo = new THREE.PlaneGeometry(pw, ph, curl ? 6 : 1, curl ? 8 : 1), uv = geo.getAttribute("uv"), pos = geo.getAttribute("position");
+  for (let i = 0; i < uv.count; i++) {
+    const u = uv.getX(i), v = uv.getY(i);
+    if (curl) pos.setZ(i, curl * (1 - v) ** 3 * (2 * u - 1) ** 2);
+    uv.setX(i, (cell + 0.01 + u * 0.98) / SHEETS);
+  }
+  if (curl) geo.computeVertexNormals();
+  return new THREE.Mesh(geo, paper);
 }
 
 /** The paper in a room, painted once: gig posters in flat inks with blocks for type (nothing to read, nobody's name), a page of music, a set list in marker. */
@@ -1400,25 +1439,15 @@ function used(def: StudioDef, group: THREE.Group, taken: Record<Side, [number, n
     }
   }, false);
   wear.wrapS = wear.wrapT = THREE.ClampToEdgeWrapping;
-  sheets ??= paperSheets();
   const marks = shade(kicks, 0.5), worn = shade(wear, 0.85);
-  const paper = new THREE.MeshStandardMaterial({ map: sheets, color: "#b4b1aa", roughness: 0.82, side: THREE.DoubleSide, name: "paper" });
+  const paper = paperMat();
   const masking = new THREE.MeshStandardMaterial({ color: "#d9cfb2", roughness: 0.6 }), gaffer = new THREE.MeshStandardMaterial({ color: "#3d3e40", roughness: 0.62 });
   const black = surface("metal", "#1a1b1d"), white = new THREE.MeshStandardMaterial({ color: "#d8d5cd", roughness: 0.45, name: "fitting" }), hole = surface("rubber", "#151618");
   const stuff = new THREE.Group(), flat = new THREE.Group();
   stuff.name = "used"; flat.name = "floor-marks";
   const box = (bw: number, bh: number, bd: number, m: THREE.Material, x: number, y: number, z: number) => at(new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), m), x, y, z);
   /** One cell of the paper atlas on a sheet `pw` by `ph`; `curl` lifts its bottom corners off the wall. */
-  const page = (cell: number, pw: number, ph: number, curl = 0) => {
-    const geo = new THREE.PlaneGeometry(pw, ph, curl ? 6 : 1, curl ? 8 : 1), uv = geo.getAttribute("uv"), pos = geo.getAttribute("position");
-    for (let i = 0; i < uv.count; i++) {
-      const u = uv.getX(i), v = uv.getY(i);
-      if (curl) pos.setZ(i, curl * (1 - v) ** 3 * (2 * u - 1) ** 2);
-      uv.setX(i, (cell + 0.01 + u * 0.98) / SHEETS);
-    }
-    if (curl) geo.computeVertexNormals();
-    return new THREE.Mesh(geo, paper);
-  };
+  const page = (cell: number, pw: number, ph: number, curl = 0) => sheet(paper, cell, pw, ph, curl);
   /** A strip of the scuffs `len` along a wall and `tall` up it, starting somewhere of its own along the tile. */
   const scuffs = (len: number, tall: number) => {
     const geo = new THREE.PlaneGeometry(len, tall), uv = geo.getAttribute("uv"), off = rnd();
@@ -1561,9 +1590,9 @@ export function freeFloor(def: StudioDef, near: [number, number], reach: number,
  * instrument leads wandering off it, a guitar's hard case laid flat, and a vocal mic on a stand whose XLR runs down the
  * pole and across the boards to its spare length coiled on the floor. A room with no kit or no keys keeps a clear floor.
  */
-function strewn(def: StudioDef, group: THREE.Group) {
+function strewn(def: StudioDef, group: THREE.Group): [number, number, number][] {
   const { w, d } = def.size, drums = def.spots.find((s) => s.kind === "drums"), keys = def.spots.find((s) => s.kind === "keys");
-  if (w > 16 || d > 16 || !drums || !keys) return;
+  if (w > 16 || d > 16 || !drums || !keys) return [];
   const rnd = mulberry32([...def.id].reduce((a, ch) => (a * 41 + ch.charCodeAt(0)) | 0, 15));
   // between the two players, a step behind the drummer's back (the way the band faces is toward the kit's front)
   const back: [number, number] = [Math.sin(drums.yaw), Math.cos(drums.yaw)];
@@ -1577,16 +1606,7 @@ function strewn(def: StudioDef, group: THREE.Group) {
   const rubber = surface("rubber", "#0e0f11"), chrome = surface("chrome", "#c8cacd"), black = surface("metal", "#17181a");
   const stuff = new THREE.Group(); stuff.name = "strewn";
   const lead = (pts: THREE.Vector3[], r = 0.0036) => stuff.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 10, r, 6), rubber));
-  /** A lead lying on the boards from (x, z) toward `to`, kicked about on the way: `n` bends, the last one short of it. */
-  const wander = (x: number, z: number, to: [number, number], n: number, sway: number) => {
-    const pts: THREE.Vector3[] = [];
-    const nx = -(to[1] - z), nz = to[0] - x, nl = Math.hypot(nx, nz) || 1;
-    for (let i = 0; i <= n; i++) {
-      const t = i / n, s = Math.sin(t * Math.PI) * (rnd() - 0.5) * sway;
-      pts.push(new THREE.Vector3(x + (to[0] - x) * t + (nx / nl) * s, 0.0042, z + (to[1] - z) * t + (nz / nl) * s));
-    }
-    return pts;
-  };
+  const lay = (x: number, z: number, to: [number, number], n: number, sway: number) => wander(rnd, x, z, to, n, sway);
   /** A jack plug lying at the end of a lead, pointing along it. */
   const plug = (p: THREE.Vector3, from: THREE.Vector3, xlr = false) => {
     const g = new THREE.Group(); g.position.copy(p); g.rotation.y = Math.atan2(p.x - from.x, p.z - from.z);
@@ -1624,10 +1644,10 @@ function strewn(def: StudioDef, group: THREE.Group) {
     g.updateMatrixWorld(true);
     const end = (sx: number) => new THREE.Vector3(sx, 0.012, 0).applyMatrix4(g.matrixWorld);
     const a = end(0.33), b = end(-0.33);
-    const inLead = wander(a.x, a.z, [keys.at[0] + (rnd() - 0.5) * 0.4, keys.at[1] + back[1] * 0.3], 7, 0.5);
+    const inLead = lay(a.x, a.z, [keys.at[0] + (rnd() - 0.5) * 0.4, keys.at[1] + back[1] * 0.3], 7, 0.5);
     inLead[0]!.y = 0.03; lead(inLead);
     const loose: [number, number] = [b.x + (b.x - a.x) * 1.4 + (rnd() - 0.5) * 0.3, b.z + (b.z - a.z) * 1.4 + (rnd() - 0.5) * 0.3];
-    const outLead = wander(b.x, b.z, loose, 5, 0.6);
+    const outLead = lay(b.x, b.z, loose, 5, 0.6);
     outLead[0]!.y = 0.03; lead(outLead);
     plug(outLead.at(-1)!, outLead.at(-2)!);
   }
@@ -1668,7 +1688,7 @@ function strewn(def: StudioDef, group: THREE.Group) {
     stuff.add(flatten(g));
     // down the pole on the side away from the player, off the base and out to the coil
     const t = Math.atan2(keys.at[0] - ms[0], keys.at[1] - ms[1]), ox = -Math.sin(t) * 0.018, oz = -Math.cos(t) * 0.018;
-    const run = wander(ms[0] + ox * 7, ms[1] + oz * 7, coil, 6, 0.7);
+    const run = lay(ms[0] + ox * 7, ms[1] + oz * 7, coil, 6, 0.7);
     lead([new THREE.Vector3(ms[0] + ox, 1.36, ms[1] + oz), new THREE.Vector3(ms[0] + ox, 0.9, ms[1] + oz), new THREE.Vector3(ms[0] + ox, 0.3, ms[1] + oz), new THREE.Vector3(ms[0] + ox * 4, 0.03, ms[1] + oz * 4), ...run], 0.0042);
     // the coil: five loose loops that don't sit on each other quite, the end with its plug lying out of it
     const pts: THREE.Vector3[] = [], turns = 5;
@@ -1680,6 +1700,158 @@ function strewn(def: StudioDef, group: THREE.Group) {
     const last = pts.at(-1)!, out = new THREE.Vector3(last.x + 0.25, 0.0045, last.z + 0.12);
     lead([last, new THREE.Vector3((last.x + out.x) / 2, 0.012, (last.z + out.z) / 2 + 0.04), out], 0.0042);
     plug(out, last, true);
+  }
+  group.add(flatten(stuff));
+  return kept;
+}
+
+/**
+ * What a session leaves lying about, big enough to read from across the room (round 23): a power strip on the boards
+ * between the players with a lead from every keys and bass spot plugged into it (and a wall wart or two), an orange
+ * extension cord from it to the nearest wall, gaffered down where it lies; bottles and a can by the drummer's throne and
+ * the keys stand, one knocked over; loose pages on the floor; a pair of headphones dropped by the kit, their cable
+ * trailing. `kept` is where strewn() already put things. Placed from the room's data, the same every visit.
+ */
+function mess(def: StudioDef, group: THREE.Group, kept: [number, number, number][]) {
+  const { w, d } = def.size;
+  if (w > 16 || d > 16) return;
+  const rnd = mulberry32([...def.id].reduce((a, ch) => (a * 37 + ch.charCodeAt(0)) | 0, 23));
+  const drums = def.spots.find((s) => s.kind === "drums"), keys = def.spots.find((s) => s.kind === "keys");
+  const stuff = new THREE.Group(); stuff.name = "mess";
+  const rubber = surface("rubber", "#0e0f11"), cord = surface("rubber", "#c8561c"), black = surface("plastic", "#141416");
+  const tape = new THREE.MeshStandardMaterial({ color: "#4a4b4d", roughness: 0.62 });
+  const tube = (pts: THREE.Vector3[], r: number, m: THREE.Material) => stuff.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 10, r, 6), m));
+  /** Bare boards at (x, z), `r` clear of the walls, the door and the gear wall. */
+  const bare = (x: number, z: number, r: number) => Math.abs(x) < w / 2 - 0.3 - r && Math.abs(z) < d / 2 - 0.3 - r && floorAt(def, x, z) === 0
+    && !inFootprint(def, x, z, 0.15 + r) && def.walls.every((wl) => toSegment([x, z], wl.from, wl.to) > 0.25 + r) && Math.hypot(x - def.door.at[0], z - def.door.at[1]) > 0.6 + r;
+  const put = (near: [number, number], reach: number) => {
+    const p = freeFloor(def, near, reach, kept);
+    if (p) kept.push([p[0], p[1], reach]);
+    return p;
+  };
+
+  /** A point beside spot `s`: `right` metres to its player's right, `back` behind them. */
+  const side = (s: Spot, right: number, back: number): [number, number] => [s.at[0] + Math.cos(s.yaw) * right + Math.sin(s.yaw) * back, s.at[1] - Math.sin(s.yaw) * right + Math.cos(s.yaw) * back];
+  // the power strip, beside the drummer a step behind the throne (or by the first thing that plugs in), and a lead from
+  // each instrument that plugs in, wandering over to it
+  const plugged = def.spots.filter((s) => s.kind === "keys" || s.kind === "bass");
+  const mid: [number, number] | null = drums ? side(drums, 0.9, 1.3) : plugged[0] ? [plugged[0].at[0], plugged[0].at[1]] : null;
+  const ps = mid && put(mid, 0.3);
+  if (ps) {
+    const turn = rnd() * Math.PI, ux = Math.cos(turn), uz = -Math.sin(turn);
+    const strip = new THREE.Group(); strip.position.set(ps[0], 0, ps[1]); strip.rotation.y = turn;
+    strip.add(at(new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.04, 0.065, 2, 0.008), black), 0, 0.02, 0));
+    strip.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.012, 0.03), new THREE.MeshStandardMaterial({ color: "#300", emissive: "#ff3a1e", emissiveIntensity: 2.4 })), -0.18, 0.044, 0));
+    const leads = plugged.filter((s) => { const b = thingBox(s); return !crossesWall(def, [b.cx, b.cz], ps); });
+    const sockets = Math.max(4, leads.length + 2);
+    const socketAt = (i: number) => -0.13 + (i * 0.3) / (sockets - 1);
+    // what's plugged in: a lead's plug for each instrument, then a wall wart or two in the next sockets
+    leads.forEach((s, i) => {
+      const b = thingBox(s), sx = socketAt(i);
+      strip.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.036, 0.044), black), sx, 0.058, 0));
+      const end: [number, number] = [ps[0] + ux * sx - uz * 0.07, ps[1] + uz * sx + ux * 0.07];
+      const from: [number, number] = [b.cx + (rnd() - 0.5) * 0.3, b.cz + (rnd() - 0.5) * 0.2];
+      const run = wander(rnd, from[0], from[1], end, Math.max(4, Math.round(Math.hypot(end[0] - from[0], end[1] - from[1]) / 0.4)), 0.6, 0.006);
+      tube([new THREE.Vector3(from[0], 0.5, from[1]), new THREE.Vector3(from[0] + 0.02, 0.06, from[1] + 0.02), ...run, new THREE.Vector3(ps[0] + ux * sx, 0.07, ps[1] + uz * sx)], 0.0058, rubber);
+    });
+    for (let i = leads.length; i < Math.min(sockets, leads.length + 2); i++) {
+      const sx = socketAt(i), wart = at(new THREE.Mesh(new RoundedBoxGeometry(0.05, 0.06, 0.07, 2, 0.006), black), sx, 0.07, 0.01);
+      strip.add(wart);
+      // its thin lead off the strip's side, a loop on the boards
+      const a = new THREE.Vector3(sx, 0.05, 0.05).applyAxisAngle(new THREE.Vector3(0, 1, 0), turn).add(new THREE.Vector3(ps[0], 0, ps[1]));
+      const tip: [number, number] = [a.x + (rnd() - 0.5) * 0.9, a.z + 0.3 + rnd() * 0.5];
+      tube([a, ...wander(rnd, a.x, a.z + 0.05, tip, 4, 0.5, 0.004)], 0.0032, rubber);
+    }
+    stuff.add(flatten(strip));
+    // the orange extension cord from the strip's end to a wall, up into a socket plate over the skirting: the wall behind
+    // the drummer if it can reach it, else the nearest
+    const ex = ps[0] - ux * 0.24, ez = ps[1] - uz * 0.24, bx = drums ? Math.sin(drums.yaw) : 0, bz = drums ? Math.cos(drums.yaw) : 0;
+    const opts = [{ x: ex, z: -d / 2, nx: 0, nz: 1, dist: ez + d / 2 }, { x: ex, z: d / 2, nx: 0, nz: -1, dist: d / 2 - ez }, { x: -w / 2, z: ez, nx: 1, nz: 0, dist: ex + w / 2 }, { x: w / 2, z: ez, nx: -1, nz: 0, dist: w / 2 - ex }]
+      .filter((o) => !crossesWall(def, [ex, ez], [o.x + o.nx * 0.2, o.z + o.nz * 0.2]) && !inFootprint(def, o.x + o.nx * 0.3, o.z + o.nz * 0.3, 0.1))
+      .sort((a, b) => (bx * a.nx + bz * a.nz) - (bx * b.nx + bz * b.nz) || a.dist - b.dist);
+    const wall = opts[0];
+    if (wall) {
+      const wx = wall.x + wall.nx * 0.1, wz = wall.z + wall.nz * 0.1;
+      const run = wander(rnd, ex, ez, [wx, wz], Math.max(4, Math.round(wall.dist / 0.45)), 0.9, 0.0072);
+      const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(ps[0] - ux * 0.2, 0.02, ps[1] - uz * 0.2), ...run, new THREE.Vector3(wall.x + wall.nx * 0.05, 0.12, wall.z + wall.nz * 0.05), new THREE.Vector3(wall.x + wall.nx * 0.03, 0.26, wall.z + wall.nz * 0.03)]);
+      stuff.add(new THREE.Mesh(new THREE.TubeGeometry(curve, run.length * 12, 0.0072, 7), cord));
+      // gaffer across it every half metre or so where it lies flat
+      for (let t = 0.12; t < 0.86; t += 0.16 + rnd() * 0.1) {
+        const p = curve.getPointAt(t), dir = curve.getTangentAt(t);
+        if (p.y > 0.02) continue;
+        const strip2 = at(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.0014, 0.05), tape), p.x, 0.0078, p.z);
+        strip2.rotation.y = Math.atan2(dir.x, dir.z) + Math.PI / 2 + (rnd() - 0.5) * 0.3;
+        stuff.add(strip2);
+      }
+      const plate = new THREE.Group(); plate.position.set(wall.x, 0.3, wall.z); plate.rotation.y = Math.atan2(wall.nx, wall.nz);
+      plate.add(at(new THREE.Mesh(new RoundedBoxGeometry(0.09, 0.13, 0.012, 2, 0.003), surface("steel", "#d4d2cc")), 0, 0, 0.006));
+      plate.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.05, 0.045), cord), 0, -0.02, 0.034));
+      stuff.add(plate);
+    }
+  }
+
+  // bottles: a lathed profile (radius at each height), turned once
+  const lathe = (prof: [number, number][]) => new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 16);
+  const glass = new THREE.MeshStandardMaterial({ color: "#3a1c06", roughness: 0.08, metalness: 0.1, name: "brown-glass" });
+  const pet = new THREE.MeshStandardMaterial({ color: "#c9dde6", roughness: 0.12, transparent: true, opacity: 0.55, name: "pet" });
+  const label = new THREE.MeshStandardMaterial({ color: "#e6dcc4", roughness: 0.7 }), blue = surface("plastic", "#2456a8"), tin = new THREE.MeshStandardMaterial({ color: "#a8231d", roughness: 0.32, metalness: 0.65 });
+  const beer = () => {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(lathe([[0, 0], [0.029, 0.002], [0.031, 0.01], [0.031, 0.14], [0.026, 0.165], [0.013, 0.19], [0.012, 0.225], [0.014, 0.228], [0.013, 0.235], [0, 0.235]]), glass));
+    g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.0318, 0.0318, 0.07, 16, 1, true), label), 0, 0.075, 0));
+    return g;
+  };
+  const water = () => {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(lathe([[0, 0], [0.031, 0.003], [0.033, 0.03], [0.031, 0.06], [0.033, 0.1], [0.033, 0.16], [0.02, 0.2], [0.014, 0.21], [0, 0.21]]), pet));
+    g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.0335, 0.0335, 0.05, 16, 1, true), surface("plastic", "#e8eef2")), 0, 0.12, 0), at(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.018, 12), blue), 0, 0.219, 0));
+    return g;
+  };
+  const can = () => at(new THREE.Mesh(lathe([[0, 0], [0.026, 0.002], [0.033, 0.012], [0.033, 0.105], [0.028, 0.118], [0, 0.118]]), tin), 0, 0, 0);
+  /** Something set on the boards at (x, z): standing, or knocked over onto its side and rolled a little. */
+  const drop = (o: THREE.Object3D, x: number, z: number, over: boolean, r: number) => {
+    if (!bare(x, z, 0.04)) return false;
+    o.position.set(x, over ? r : 0, z); o.rotation.order = "YXZ"; o.rotation.set(over ? Math.PI / 2 : 0, rnd() * Math.PI * 2, 0);
+    stuff.add(o);
+    return true;
+  };
+  if (drums) {
+    // by the throne on the floor-tom side: a bottle of water and a can; on the hi-hat side the headphones, dropped
+    const [x, z] = side(drums, 0.55, 0.2);
+    drop(water(), x, z, false, 0);
+    drop(can(), x + 0.1, z + 0.09, false, 0);
+    const [hx, hz] = side(drums, -0.6, 0.35);
+    if (bare(hx, hz, 0.12)) {
+      const cans2 = headphones(rubber); cans2.position.set(hx, 0.05, hz); cans2.rotation.set(-Math.PI / 2 + 0.05, 0, rnd() * Math.PI * 2);
+      stuff.add(cans2);
+      const away: [number, number] = [hx + (rnd() - 0.5) * 1.2, hz + 0.5 + rnd() * 0.5];
+      tube([new THREE.Vector3(hx, 0.03, hz), ...wander(rnd, hx + 0.05, hz + 0.05, away, 5, 0.6, 0.0035)], 0.003, rubber);
+    }
+  }
+  if (keys) {
+    // past the keys stand's end: a beer standing and one knocked over beside it
+    const b = thingBox(keys);
+    for (const end of [1, -1]) {
+      const [x, z] = [b.cx + Math.cos(keys.yaw) * end * (b.hw + 0.22), b.cz - Math.sin(keys.yaw) * end * (b.hw + 0.22)];
+      if (!bare(x, z, 0.15)) continue;
+      drop(beer(), x, z, false, 0);
+      drop(beer(), x + 0.14, z + 0.12, true, 0.031);
+      break;
+    }
+  }
+
+  // loose pages on the boards: music and set lists, kicked about, a pair overlapping
+  const paper = paperMat();
+  const near: [number, number] = ps ?? mid ?? [0, 0];
+  for (let i = 0; i < 4; i++) {
+    const p = put([near[0] + (rnd() - 0.5) * 2, near[1] + 0.2 + (rnd() - 0.5) * 1.4], 0.16);
+    if (!p) continue;
+    for (let k = 0; k < (i === 1 ? 2 : 1); k++) {
+      const pg = sheet(paper, 4 + Math.floor(rnd() * 2), 0.21, 0.297, 0.006);
+      pg.rotation.order = "YXZ"; pg.rotation.set(-Math.PI / 2, rnd() * Math.PI * 2, 0);
+      pg.position.set(p[0] + k * 0.09, 0.004 + k * 0.002, p[1] + k * 0.05);
+      stuff.add(pg);
+    }
   }
   group.add(flatten(stuff));
 }
@@ -1696,6 +1868,24 @@ export function cans(w: number, d: number): [number, number][] {
   };
   const xs = row(w), zs = row(d);
   return xs.flatMap((x) => zs.map((z): [number, number] => [x, z]));
+}
+
+/** One can's own lamp: its colour, how bright it is against the rest, how wide it throws, and where it is aimed. */
+type Lamp = { color: THREE.Color; level: number; spread: number; cone: number; edge: number; aim: [number, number] };
+/**
+ * Every can its own lamp (round 21): a real room's downlights are bought years apart, an amber halogen beside a whiter
+ * LED, one tired, one hot, each gimbal set by hand. The spotlight, its scallop on the wall and its pool on the floor
+ * all read the same lamp, so a dim amber can throws a dim amber scallop. The same every visit (seeded by the room).
+ */
+function canLamps(def: StudioDef, spots: [number, number][]): Lamp[] {
+  const rnd = mulberry32([...def.id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) | 0, 7)), aim = mulberry32(6032);
+  const amber = new THREE.Color(0xffbf80), white = new THREE.Color(0xfff0dc);
+  return spots.map(() => {
+    const age = rnd(), wide = rnd(), tip = (): number => (aim() - 0.5) * 1.6;
+    // an old lamp is warmer and dimmer, with a spread of its own on top
+    const level = (1.1 - age * 0.4) * (0.9 + rnd() * 0.2);
+    return { color: white.clone().lerp(amber, age), level, spread: 0.85 + wide * 0.35, cone: Math.PI * (0.2 + wide * 0.06), edge: 0.55 + rnd() * 0.25, aim: [tip(), tip()] };
+  });
 }
 
 /** How far a point is from the segment a to b, on the floor. */
@@ -1752,40 +1942,39 @@ export function dress(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera:
   if (!def.venue) grid(def, group);
   lived(def, group);
   used(def, group, taken);
-  strewn(def, group);
+  mess(def, group, strewn(def, group));
   // the bounce that reaches the tops of the walls; fainter since round 16, so the scallops and shade read over it
   scene.add(new THREE.HemisphereLight(0xf4efe8, 0x4a3a2e, 0.32));
 
   // downlights in the ceiling (cans()), each a warm spot with a soft edge; on high the ones nearest the middle throw shadows
   const { w, d, h } = def.size, spots = cans(w, d);
-  pools(def, group, spots);
+  const lamp = canLamps(def, spots);
+  pools(def, group, spots, lamp);
   const can =new THREE.CylinderGeometry(0.09, 0.09, 0.02, 20), rim = new THREE.TorusGeometry(0.095, 0.012, 6, 24);
   const bulb = new THREE.MeshStandardMaterial({ color: "#000", emissive: "#ffe6c4", emissiveIntensity: 6 }), trim = surface("metal", "#d9d6d0");
   const lights: THREE.SpotLight[] = [];
   const per = (w * d) / spots.length, power = 16 * per * Math.max(1, h / 3.4); // candela, so a big room's few lights still light it
-  // no two cans alike, as in a real room: lamps of different ages, a touch warmer or brighter, the same every visit
-  const rnd = mulberry32([...def.id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) | 0, 7));
-  const warm = new THREE.Color(0xffd2a0), cool = new THREE.Color(0xffe8cc), aim = mulberry32(6032);
   // `g.lights` lights only that many nearest the middle (low: 4), a little brighter: every lit material's shader carries
   // every light, and software GL took ~37 s to compile a room's 16 (#5919); the other cans still glow
   const lit = new Set(g.lights >= ALL_LIGHTS ? spots : [...spots].sort((a, b) => Math.hypot(...a) - Math.hypot(...b)).slice(0, g.lights));
   const boost = Math.min(2, spots.length / lit.size);
-  for (const spot of spots) {
-    const [x, z] = spot, tint = rnd(), strength = power * (0.72 + rnd() * 0.45) * boost;
+  spots.forEach((spot, i) => {
+    // no two cans alike (canLamps()): of different ages, warmer or brighter, aimed by hand
+    const [x, z] = spot, l = lamp[i]!, strength = power * l.level * boost;
     const c = new THREE.Mesh(can, bulb); c.position.set(x, h - 0.012, z);
     const r = new THREE.Mesh(rim, trim); r.rotation.x = Math.PI / 2; r.position.set(x, h - 0.02, z);
     group.add(c, r);
-    if (!lit.has(spot)) { rnd(); rnd(); continue; }
-    // a real can throws a pool with a soft edge, each its own: a 38 to 45 degree cone (round 17; the 60 degree cones
+    if (!lit.has(spot)) return;
+    // a real can throws a pool with a soft edge, each its own: a 36 to 47 degree cone (round 17; the 60 degree cones
     // before lit the floor evenly, so the room read flat), and no two aimed quite plumb (a can's gimbal is set by
     // hand), so the pools and scallops land at different spots and leans
-    const l = new THREE.SpotLight(warm.clone().lerp(cool, tint), strength * 0.85, 0, Math.PI * (0.21 + rnd() * 0.04), 0.6 + rnd() * 0.15, 2);
-    l.position.set(x, h - 0.03, z);
-    l.target.position.set(x + (aim() - 0.5) * 1.6, 0, z + (aim() - 0.5) * 1.6);
-    group.add(l, l.target);
-    lights.push(l);
-    rigLamp(l, `Can ${lights.length}`); // a DMX fixture for the show desk (#6474)
-  }
+    const sl = new THREE.SpotLight(l.color, strength * 0.85, 0, l.cone, l.edge, 2);
+    sl.position.set(x, h - 0.03, z);
+    sl.target.position.set(x + l.aim[0], 0, z + l.aim[1]);
+    group.add(sl, sl.target);
+    lights.push(sl);
+    rigLamp(sl, `Can ${lights.length}`); // a DMX fixture for the show desk (#6474)
+  });
   const shadowers = full ? [...lights].sort((a, b) => Math.hypot(a.position.x, a.position.z) - Math.hypot(b.position.x, b.position.z)).slice(0, 3) : [];
   for (const l of shadowers) {
     l.castShadow = true;

@@ -1,7 +1,7 @@
 // The drawing sheets on a turntable: `ships.html?ship=destroyer` (the whole hull), `destroyer~exploded` (its pieces
 // pulled apart upward, in the order they go on), `destroyer~<piece>` (one piece alone, where it sits) or
 // `destroyer~far` (the far level the Theater's board draws), seen from `&view=three|top|side|front|below|stern`. A
-// craft is `ships.html?ship=navy-bomber` (`rim-scout`, …), and `?ship=craft` lines all eight up, navy over Compact.
+// craft is `ships.html?ship=navy-bomber` (`rim-scout`, …), and `?ship=craft` lines all eight up, navy over Lumidian.
 // `window.fleetShips` is the harness (scripts/probe.ts HANDLES): state() says what is shown, show(id, view) changes it.
 import * as THREE from "three";
 import type { ShipKind } from "./names.ts";
@@ -33,7 +33,7 @@ const craftId = (s: CraftSheet) => `${s.side}-${s.role}`;
 
 const craftMesh = (s: CraftSheet) => new THREE.Mesh(craftGeometry(s.role, s.side), craftMaterial(s.side));
 
-/** One craft, or all eight side by side: the navy's four over the Compact's, role under role. */
+/** One craft, or all eight side by side: the navy's four over the Liberation's, role under role. */
 function buildCraft(id: string): THREE.Object3D | null {
   const one = CRAFT.find((s) => craftId(s) === id);
   if (one) return craftMesh(one);

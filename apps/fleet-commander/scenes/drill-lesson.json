@@ -1,0 +1,19 @@
+{
+  "id": "drill-lesson",
+  "about": "Your first lesson: the drill instructor on the hangar deck, a slow push in on you, then over her shoulder.",
+  "seconds": 14,
+  "order": 11,
+  "cast": { "chief": "drill.instructor", "you": "drill.recruit" },
+  "assets": { "set.hangar": "drill.floor", "cast.instructor": "drill.instructor", "cast.recruit": "drill.recruit" },
+  "takes": [
+    { "shot": "orbit", "seconds": 4, "focus": "chief", "radius": 6, "height": 2.4, "turns": 0.15, "start": 0.6, "look": 1.4, "lens": 40 },
+    { "shot": "overShoulder", "seconds": 5, "subject": "you", "look": "chief" },
+    { "shot": "push", "seconds": 5, "subject": "you", "far": 2.8, "near": 1.4, "toward": 0, "height": 1.66, "look": 1.6, "lens": [ 36, 32 ], "slow": 0.8 }
+  ],
+  "events": [
+    { "at": 0.5, "card": { "text": "Pyre Yards", "sub": "Duskwing Fleet, recruit intake" }, "seconds": 3.5 },
+    { "at": 4.4, "line": { "who": "Chief Dane", "text": "You will never fly a fighter, recruit. You fly the plan." }, "seconds": 3.6 },
+    { "at": 8.4, "line": { "who": "Chief Dane", "text": "Every wing you send out is a promise you have to keep." }, "seconds": 3.2 },
+    { "at": 12, "line": { "who": "Recruit", "text": "Yes, Chief." }, "seconds": 1.8 }
+  ]
+}

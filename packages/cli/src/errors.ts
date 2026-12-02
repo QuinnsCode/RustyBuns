@@ -17,6 +17,11 @@ export class DeployRefused extends Schema.TaggedError<DeployRefused>()("DeployRe
 /** The `node` on PATH is older than Alchemy supports; checked before the build (#3743). */
 export class NodeTooOld extends Schema.TaggedError<NodeTooOld>()("NodeTooOld", { message: Schema.String }) {}
 
+/** A container never answered on its port: it exited, timed out, or sat behind the gate. `reason` is the text after the port, logs included. */
+export class ContainerNoAnswer extends Schema.TaggedError<ContainerNoAnswer>()("ContainerNoAnswer", { binding: Schema.String, port: Schema.Number, reason: Schema.String }) {
+  override get message() { return `${this.binding} did not answer on :${this.port} ${this.reason}`; }
+}
+
 /** alchemy itself exited non-zero. Its own output is above; this is the one line that says so. */
 export class AlchemyFailed extends Schema.TaggedError<AlchemyFailed>()("AlchemyFailed", { sub: Schema.String, exitCode: Schema.Number }) {
   override get message() { return `alchemy ${this.sub} exited ${this.exitCode} (its output is above)`; }

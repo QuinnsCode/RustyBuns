@@ -10,7 +10,7 @@
     { "shot": "dolly", "seconds": 5, "into": { "blend": 1.4 }, "from": [ 1.7, 2.4, -3.9 ], "to": [ 0.6, 1.9, -5.4 ], "look": "hands", "lens": [ 38, 30 ] }
   ],
   "events": [
-    { "at": 0.8, "card": { "text": "The Table", "sub": "Directorate flag destroyer, middle watch" }, "seconds": 4 },
+    { "at": 0.8, "card": { "text": "The Table", "sub": "Duskwing flag destroyer, middle watch" }, "seconds": 4 },
     { "at": 5, "cue": "hands.move" }
   ]
 }

@@ -7,6 +7,7 @@
 // Nothing is hosted here.
 import { arr, check, obj, str, type Of } from "@rustybuns/util/guard";
 import { getJson } from "@rustybuns/util/http";
+import { SHELF_MAX, Shelved } from "../kept.ts";
 import { faderGain } from "./analyze.ts";
 import { dbGain, trimDb, xfGain, type ChannelState, type Curve } from "./mixer.ts";
 import type { DeckView, Press } from "./booth.ts";
@@ -36,10 +37,8 @@ const OEmbed = obj({ title: str(300) });
 /** A video's title, from YouTube's oEmbed (null offline or when it's private). */
 export const tubeTitle = async (id: string) => (await getJson(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`, OEmbed))?.title ?? null;
 
-/** The most YouTube links the library keeps. */
-export const SHELF_MAX = 200;
-/** A YouTube link in the library: its video id and the title YouTube gave it. Only links, kept in this browser. */
-const Shelved = obj({ id: str(11), title: str(300) });
+export { SHELF_MAX };
+/** A YouTube link in the library: its video id and the title YouTube gave it. Only links, kept in this browser (and, on /decks.html signed in, as a set on your Profile: src/kept.ts). */
 export type Shelved = Of<typeof Shelved>;
 const ShelfList = arr(Shelved, SHELF_MAX, { drop: true });
 const SHELF_KEY = "qdjs:youtube";
@@ -47,7 +46,13 @@ const SHELF_KEY = "qdjs:youtube";
 export function loadShelf(): Shelved[] {
   try { const s = localStorage.getItem(SHELF_KEY); return (s && check(ShelfList, JSON.parse(s))) || []; } catch { return []; }
 }
-export function saveShelf(list: readonly Shelved[]) { try { localStorage.setItem(SHELF_KEY, JSON.stringify(list.slice(0, SHELF_MAX))); } catch { /* private window: this visit only */ } }
+let shelfKept: ((list: readonly Shelved[]) => void) | null = null;
+/** Hear every save of the library (the decks page keeps it on your Profile too). */
+export const onShelfSaved = (fn: (list: readonly Shelved[]) => void) => { shelfKept = fn; };
+export function saveShelf(list: readonly Shelved[]) {
+  try { localStorage.setItem(SHELF_KEY, JSON.stringify(list.slice(0, SHELF_MAX))); } catch { /* private window: this visit only */ }
+  shelfKept?.(list);
+}
 /** `item` at the top of the library, once (a link added again moves up, keeping the title it had when `item` has none better). */
 export function shelveTube(list: readonly Shelved[], item: Shelved): Shelved[] {
   const had = list.find((x) => x.id === item.id);
@@ -68,7 +73,7 @@ declare global {
     onYouTubeIframeAPIReady?: () => void;
   }
 }
-const PLAYING = 1, BUFFERING = 3;
+const ENDED = 0, PLAYING = 1, BUFFERING = 3;
 const NO_WAVE = new Float32Array(0);
 let api: Promise<void> | null = null;
 /** YouTube's player script, added once. */
@@ -98,6 +103,11 @@ export class TubeDeck {
   title: string;
   private shownRate = 1;
   private shownVol = -1;
+  /**
+   * What the deck asked of the player: play or not. YouTube's state changes arrive late (the PLAYING from a cue held
+   * and let go can land after the pause), so they never overrule it, or the next press of play would pause; only the
+   * video ending does.
+   */
   private playing = false;
   /** What YouTube's player last said it is doing: playing or filling up to play (not what was asked of it). */
   moving = false;
@@ -114,7 +124,7 @@ export class TubeDeck {
       this.made = new YT.Player(box, {
         videoId: id, width: "100%", height: "100%",
         playerVars: { playsinline: 1, controls: 0, disablekb: 1, rel: 0, iv_load_policy: 3, fs: 0 },
-        events: { onReady: (e) => { if (this.made) { this.player = e.target; ok(); } }, onStateChange: (e) => { this.playing = e.data === PLAYING; this.moving = e.data === PLAYING || e.data === BUFFERING; },
+        events: { onReady: (e) => { if (this.made) { this.player = e.target; ok(); } }, onStateChange: (e) => { if (e.data === ENDED) this.playing = false; else if (e.data === PLAYING && !this.playing) e.target.pauseVideo(); this.moving = e.data === PLAYING || e.data === BUFFERING; },
           onError: (e) => { this.failed = e.data === 101 || e.data === 150 ? "its owner doesn't let it play outside YouTube" : "YouTube couldn't play it"; } },
       });
     }));

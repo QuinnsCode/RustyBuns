@@ -158,20 +158,15 @@ test("one room's share of a day is its own, so it can't spend everyone's", async
 });
 
 describe("the connect check", () => {
-  test("says the step that failed: the line never ran, it ran but Claude didn't come, and Claude came; a room that answers wrong is out of reach", async () => {
+  test("says whether Claude came since the Copy; a room that answers wrong is out of reach", async () => {
     const r = room();
     // The page's fetch, sent to this room's relay.
     const get: Get = (url) => r.relay.http(new Request(new URL(url, "http://localhost:4799")), "/check", links);
     const ask = (within: number) => Effect.runPromise(connectCheck("testroom0001", within, get));
     expect(await ask(60_000)).toBe("line");
-    expect(await (await r.post("/added", "")).text()).toBe("ok\n");
-    r.wait(30_000);
-    expect(await ask(60_000)).toBe("claude");
-    // A line run before this Copy is from another time.
-    expect(await ask(10_000)).toBe("line");
     await r.mcp("initialize", { clientInfo: { name: "claude-code" } });
     expect(await ask(60_000)).toBe("ok");
-    const wrong: Get = async () => new Response(JSON.stringify({ line: "soon" }));
+    const wrong: Get = async () => new Response(JSON.stringify({ heard: "soon" }));
     expect(await Effect.runPromise(connectCheck("testroom0001", 60_000, wrong))).toBe("room");
   });
 });

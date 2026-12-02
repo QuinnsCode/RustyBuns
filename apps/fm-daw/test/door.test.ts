@@ -105,11 +105,14 @@ class Sock {
   deserializeAttachment() { return this.att; }
 }
 const RealResponse = Response;
+// an earlier file in the same run may have shell-bun's own WebSocketPair up (it installs it once a process): put back
+// what was there, or the next file's rooms never open a socket (#6802)
+const hadPair = "WebSocketPair" in g, RealPair = g.WebSocketPair;
 beforeAll(() => {
   g.WebSocketPair = class { 0 = new Sock(); 1 = new Sock(); };
   g.Response = class extends RealResponse { constructor(b: any, init?: any) { super(b, init?.status === 101 ? { status: 200 } : init); } };
 });
-afterAll(() => { delete g.WebSocketPair; g.Response = RealResponse; });
+afterAll(() => { if (hadPair) g.WebSocketPair = RealPair; else delete g.WebSocketPair; g.Response = RealResponse; });
 const worlds = new Map<string, { world: World; sockets: Sock[] }>();
 function room(name: string) {
   if (worlds.has(name)) return worlds.get(name)!;
