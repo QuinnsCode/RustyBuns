@@ -1,6 +1,7 @@
 // The page's controls are symbols: an icon button with its hotkey on a small keycap, and its name and what it does in
 // a tooltip (hover, keyboard focus, or a finger held down). Anything with `data-tip` has one; `data-more` is the longer
-// line under the name and `data-key` the keycap beside it.
+// line under the name and `data-key` the keycap beside it. A control in the battle HUD also has a short word under
+// its symbol (`word`), so it reads without hovering.
 import { createElement, type IconNode } from "lucide";
 import { esc } from "@rustybuns/util";
 
@@ -15,13 +16,16 @@ export const tip = (name: string, more = "", key = "") => `data-tip="${esc(name)
 
 export const keycap = (key: string) => (key ? `<kbd aria-hidden="true">${esc(key)}</kbd>` : "");
 
-export interface Control { glyph: IconNode; name: string; more?: string; key?: string; attrs?: string; cls?: string; size?: number }
-export const control = ({ glyph, name, more = "", key = "", attrs = "", cls = "ib", size = 20 }: Control) =>
-  `<button type="button" class="${cls}" ${attrs} ${tip(name, more, key)}>${icon(glyph, size)}${keycap(key)}</button>`;
+export interface Control { glyph: IconNode; name: string; more?: string; key?: string; attrs?: string; cls?: string; size?: number; word?: string }
+export const control = ({ glyph, name, more = "", key = "", attrs = "", cls = "ib", size = 20, word = "" }: Control) =>
+  `<button type="button" class="${cls}${word ? " worded" : ""}" ${attrs} ${tip(name, more, key)}>${icon(glyph, size)}${label(word)}${keycap(key)}</button>`;
+/** The short word under a symbol. */
+export const label = (word: string) => (word ? `<span class="word" aria-hidden="true">${esc(word)}</span>` : "");
 
 /** Set a button that is already in the markup. */
 export function dress(el: HTMLElement, c: Omit<Control, "attrs" | "cls">) {
-  el.innerHTML = icon(c.glyph, c.size ?? 20) + keycap(c.key ?? "");
+  el.innerHTML = icon(c.glyph, c.size ?? 20) + label(c.word ?? "") + keycap(c.key ?? "");
+  el.classList.toggle("worded", !!c.word);
   retip(el, c.name, c.more, c.key);
 }
 export function retip(el: HTMLElement, name: string, more = "", key = "") {

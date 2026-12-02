@@ -1,6 +1,6 @@
 // The takedown's pieces of the HUD: the launch reveal (each side's craft as symbols with counts), their jump drive
-// spooling, the warning that a carrier is about to go cornered cat, and the drive and engine bars. Symbols and numbers,
-// words only in the tooltips.
+// spooling, the warning that a carrier is about to go cornered cat, and the drive and engine bars. Each bar says what
+// it is in a few words ("They jump in 4:21"); the longer line is in the tooltip.
 import { Cog, Orbit, TriangleAlert, Users, Zap, ZapOff, type IconNode } from "lucide";
 import { CRAFT_NAME, type Role } from "../names.ts";
 import { boardable, capturing, mix, spooling, type Ship, type World } from "../sim/world.ts";
@@ -8,6 +8,7 @@ import { icon as svg, tip } from "./hud.ts";
 
 /** Seconds the reveal stays up from the start of a battle. */
 const REVEAL = 8;
+const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.max(0, t) % 60).padStart(2, "0")}`;
 const pct = (v: number) => `${Math.round(Math.max(0, Math.min(1, v)) * 100)}%`;
 const meter = (v: number, cls: string) => `<span class="meter ${cls}"><i style="width:${pct(v)}"></i></span>`;
 const put = (id: string, html: string) => {
@@ -26,12 +27,12 @@ export function drawTakedown(w: World, roleIcon: Record<Role, IconNode>) {
   let html = "";
   if (s) {
     const c = s.core!, dead = c.drive <= 0, left = Math.ceil(c.spool - c.spooled);
-    html += `<span class="spool${dead ? " stopped" : ""}" ${tip(dead ? "Drive dead" : "Jump drive", dead ? `${s.name} can't jump` : `${s.name} jumps when this fills`)}>${svg(dead ? ZapOff : Orbit)}${meter(c.spooled / c.spool, "jmp")}<b class="num">${dead ? "" : `${left}s`}</b></span>`;
+    html += `<span class="spool${dead ? " stopped" : ""}" ${tip(dead ? "Drive dead" : "Jump drive", dead ? `${s.name} can't jump` : `${s.name} jumps when this fills`)}>${svg(dead ? ZapOff : Orbit)}<em>${dead ? "Their drive is dead" : "They jump in"}</em>${meter(c.spooled / c.spool, "jmp")}<b class="num">${dead ? "" : mmss(left)}</b></span>`;
   }
-  if (dying) html += `<span class="cornered" ${tip("Cornered", `${dying.name}'s engines are going: she'll launch everything`)}>${svg(TriangleAlert, 20)}<b class="num">${Math.ceil(dying.core!.diesAt - w.t)}</b></span>`;
+  if (dying) html += `<span class="cornered" ${tip("Cornered", `${dying.name}'s engines are going: she'll launch everything`)}>${svg(TriangleAlert, 20)}<em>All her fighters in</em><b class="num">${Math.ceil(dying.core!.diesAt - w.t)}</b></span>`;
   // The marines aboard: their capture clock, the way the jump bar is shown.
   const cap = capturing(w);
-  if (cap) html += `<span class="capture" ${tip("Boarding", `${cap.ship.name} is ours when this fills. Their fighters near her break it.`)}>${svg(Users)}${meter(cap.done, "cap")}<b class="num">${Math.ceil(cap.left)}s</b></span>`;
+  if (cap) html += `<span class="capture" ${tip("Boarding", `${cap.ship.name} is ours when this fills. Their fighters near her break it.`)}>${svg(Users)}<em>Boarding</em>${meter(cap.done, "cap")}<b class="num">${Math.ceil(cap.left)}s</b></span>`;
   put("jump", html);
 }
 
