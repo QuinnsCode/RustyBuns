@@ -32,14 +32,15 @@ function upstream() {
   const sha = git(dir, "rev-parse", "HEAD"), tgz = join(dir, "..", `${sha}.tgz`);
   dirs.push(tgz);
   git(dir, "archive", "--format=tar.gz", `--prefix=o-big-${sha.slice(0, 7)}/`, "-o", tgz, "HEAD");
-  return { sha, tgz };
+  return { dir, sha, tgz };
 }
 
 beforeAll(async () => {
   if (!browser) return;
-  const { sha, tgz } = upstream();
+  const { dir, sha, tgz } = upstream();
   call = await local({ GH_CLI: "off" });
-  restore = fakeGitHub(sha, tgz, { limited: true });
+  // The starter reads each file of its folder from raw.githubusercontent.com, which the fake serves from `dir`.
+  restore = fakeGitHub(sha, tgz, { dir, limited: true });
   Object.assign(STARTER, { repo: "o/big", folder: "game" });
   await call("ana", "/api/login", { method: "POST", body: JSON.stringify({ name: "ana" }) });
   scratch = mkdtempSync(join(tmpdir(), "starter-journey-"));
@@ -71,9 +72,13 @@ afterAll(() => {
 });
 
 const ev = (js: string) => view.evaluate(js);
+/** Where the page stood when a wait gave up: its route, the headings a person sees, and what any form said. */
+const where = () => ev(`JSON.stringify({ hash: location.hash,
+  headings: [...document.querySelectorAll("h1, h2, dialog[open] b")].filter((h) => h.getClientRects().length).map((h) => h.textContent.trim()).slice(0, 30),
+  said: [...document.querySelectorAll(".formmsg")].map((m) => m.textContent.trim()).filter(Boolean) })`);
 async function until(js: string, what: string, ms = 15_000) {
   for (let i = 0; i < ms / 100; i++) { if (await ev(js)) return; await Bun.sleep(100); }
-  throw new Error(`never saw ${what}`);
+  throw new Error(`never saw ${what}; the page: ${await where()}`);
 }
 
 test.skipIf(!browser)("From the starter on your repo bar makes a new app of yours holding the starter's files", async () => {
