@@ -131,9 +131,9 @@ function wireParty() {
     crew.note = copied ? copy.inviteCopied : `Your invite link: ${link}`;
     menu();
   });
-  return joinBy;
   $("ready").addEventListener("click", () => { crew.ready = !crew.ready; p.ready(crew.ready); menu(); });
   $("start").addEventListener("click", () => p.start());
+  return joinBy;
 }
 
 async function boot() {
