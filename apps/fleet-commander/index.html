@@ -14,7 +14,7 @@
     <canvas id="stage" aria-label="Fleet Commander: the battle"></canvas>
     <div id="hud" hidden>
       <header id="top">
-        <span id="clock" class="num" data-tip="Battle time" data-more="And the limit."></span>
+        <span id="clock" class="num" data-tip="Time left" data-more="When it runs out, the battle ends."></span>
         <span id="supply" class="num" data-tip="Supply" data-more="Strongpoints you hold pay it. It buys wings and thermal sensors." hidden></span>
         <div id="focus">
           <div class="bar" data-tip="Focus" data-more="Your read on the battle. It fills with time and kills."><i id="focus-fill"></i></div>
@@ -28,11 +28,15 @@
           <button id="quit" type="button" class="icon"></button>
         </div>
       </header>
-      <div id="jump" hidden></div>
+      <div id="aim">
+        <p id="goal-line" role="status" aria-live="polite"></p>
+        <div id="jump" hidden></div>
+      </div>
       <div id="reveal" hidden></div>
       <div id="intent" hidden></div>
       <div id="banner" role="status" aria-live="polite"></div>
-      <aside id="roster" aria-label="Your fleet"></aside>
+      <aside id="roster" aria-label="Our fleet"></aside>
+      <aside id="theirs" aria-label="Their fleet"></aside>
       <aside id="comms" aria-label="Comms"></aside>
       <footer id="deck">
         <div id="calls"><div id="hand" aria-label="Your cards"></div><div id="plays" aria-label="Plays"></div></div>
