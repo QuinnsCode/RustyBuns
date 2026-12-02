@@ -10,7 +10,7 @@ import { hex } from "@rustybuns/util/bytes";
 import { PORTS } from "@rustybuns/util/ports";
 import { connectSocket, type Link } from "@rustybuns/util/socket";
 import type { Command } from "@rustybuns/util/commands";
-import { check, num, obj, str } from "@rustybuns/util/guard";
+import { arr, check, num, obj, or, rec, str } from "@rustybuns/util/guard";
 import { icon } from "../amp/icons.ts";
 import { CHANNELS, enttecFrame, FOOTPRINT, litAt, slot, UNIVERSE, type Channel } from "../control/dmx.ts";
 import { fixturesIn, type Fixture } from "../control/fixtures.ts";
@@ -22,6 +22,12 @@ import { readWire, type Wire } from "../control/wire.ts";
 import { MASTER_MIN } from "../project.ts";
 import { LESSONS } from "./lessons.ts";
 import { BEAM_WORDS, LIGHT_LEVELS, type StageLights } from "./stage-lights.ts";
+
+/** What starts with a saved cue or a lesson: OBS controls pressed once, in order (kept in this browser). */
+const Presses = arr(str(300, { re: /^obs\./ }), 8);
+const Saved = obj({ cues: or(rec(Presses, 32), {}), lessons: or(rec(Presses, 32), {}) });
+const SAVED = "qollab-studio:show-obs-presses";
+const loadSaved = () => { try { const t = localStorage.getItem(SAVED); return (t && check(Saved, JSON.parse(t))) || { cues: {}, lessons: {} }; } catch { return { cues: {}, lessons: {} }; } };
 
 /** The room hears a moving fader at most this often. */
 const SHARE_MS = 100;
@@ -59,6 +65,19 @@ export function mountShow(o: ShowDeps) {
   let bridge: Link<Wire> | null = null, bridgeUp = false;
   let serial: WritableStreamDefaultWriter<Uint8Array> | null = null;
   let obs: Obs | null = null;
+  const saved = loadSaved();
+  const keep = () => { try { localStorage.setItem(SAVED, JSON.stringify(saved)); } catch { /* private window: this visit only */ } };
+  /** Press each one through the control map, as a person's press goes; what can't be done (OBS not connected) says why, and nothing waits. */
+  function pressAll(ids: readonly string[] | undefined): string | null {
+    let why: string | null = null;
+    for (const id of ids ?? []) { const r = map.drive(id, 1); if (!r.ok) { why ??= r.why; o.say(r.why); } }
+    return why;
+  }
+  /** A lesson has started (from the show desk or the ? card): its OBS presses go once. */
+  const lessonStarted = (id: string) => { pressAll(saved.lessons[id]); };
+  /** Keep a cue (new, or its presses changed), or a lesson's presses; an empty list keeps nothing for a lesson. */
+  function saveCue(name: string, presses: string[]) { saved.cues[name] = presses; keep(); }
+  function setLessonPresses(id: string, presses: string[]) { if (presses.length) saved.lessons[id] = presses; else delete saved.lessons[id]; keep(); }
 
   // ---- the lights
 
@@ -149,7 +168,8 @@ export function mountShow(o: ShowDeps) {
         press("room.lasers.off", "Lasers: off", () => o.lights.set({ lasers: false })),
       ] : []),
       level("room.level", "Room level", (v) => o.master.set(Math.round(MASTER_MIN * (1 - v))), () => 1 - o.master.value() / MASTER_MIN),
-      ...LESSONS.map((x) => press(`lesson.${x.id}`, `Lesson: ${x.title}`, () => o.lesson(x.id))),
+      ...LESSONS.map((x) => press(`lesson.${x.id}`, `Lesson: ${x.title}`, () => o.lesson(x.id) ?? (lessonStarted(x.id), null))),
+      ...Object.keys(saved.cues).map((name) => press(`cue.${name}`, `Cue: ${name}`, () => pressAll(saved.cues[name]))),
       press("lesson.leave", "Leave the lesson", () => o.lesson(null)),
       press("obs.record", "OBS: record, or stop", obsDo("ToggleRecord")),
       press("obs.record.start", "OBS: start recording", obsDo("StartRecord")),
@@ -280,7 +300,30 @@ export function mountShow(o: ShowDeps) {
     return input;
   }
 
-  const lightRows = el("div"), roomLights = el("div", { className: "sd-row" }), pick = el("select"), pairs = el("ul"), obsLive = el("div");
+  const lightRows = el("div"), roomLights = el("div", { className: "sd-row" }), pick = el("select"), pairs = el("ul"), obsLive = el("div"), startRow = el("div");
+  const cueName = el("input", { type: "text", placeholder: "New cue name", spellcheck: false });
+  cueName.setAttribute("aria-label", "New cue name");
+  const startTarget = el("select"), startAction = el("select");
+  startTarget.setAttribute("aria-label", "When this starts");
+  startAction.setAttribute("aria-label", "Press this OBS control");
+  const targetKey = () => startTarget.value.split(":") as [string, string];
+  startTarget.addEventListener("change", () => paint(true));
+  startAction.addEventListener("change", () => {
+    const [kind, id] = targetKey(), presses = startAction.value ? [startAction.value] : [];
+    if (kind === "cue") saveCue(id, presses); else setLessonPresses(id, presses);
+    note(startAction.value ? "Saved: it presses that when it starts" : "Saved: it presses nothing");
+    paint(true);
+  });
+  const saveCue = button("", () => {
+    const name = cueName.value.trim();
+    if (!name || name in saved.cues) return note(name ? "A cue with that name is already saved" : "Name the cue first");
+    saveCue(name, []);
+    cueName.value = "";
+    startTarget.append(el("option", { value: `cue:${name}` }, name));
+    startTarget.value = `cue:${name}`;
+    paint(true);
+  });
+  saveCue.append(icon("plus"), " Save cue");
   const learnButton = button("Learn", () => { map.arm(map.armed() ? null : pick.value); paint(); });
   const bridgeUrl = el("input", { type: "text", value: BRIDGE_URL, spellcheck: false });
   bridgeUrl.setAttribute("aria-label", "Bridge address");
@@ -301,6 +344,7 @@ export function mountShow(o: ShowDeps) {
     pairs,
     el("h3", {}, "OBS"), row(obsUrl), row(obsPass, button("Connect", () => void obsConnect(obsUrl.value, obsPass.value).then(note))),
     obsLive,
+    el("h3", {}, "When this starts"), startRow, row(cueName, saveCue),
     status);
   box.setAttribute("aria-label", "Show desk");
   // typing and fader keys here aren't walking or playing
@@ -323,6 +367,16 @@ export function mountShow(o: ShowDeps) {
     const was = pick.value;
     pick.replaceChildren(...controls().map((c) => el("option", { value: c.id }, c.label)));
     if (was) pick.value = was;
+    const was2 = startTarget.value;
+    startTarget.replaceChildren(...LESSONS.map((x) => el("option", { value: `lesson:${x.id}` }, `Lesson: ${x.title}`)), ...Object.keys(saved.cues).map((n) => el("option", { value: `cue:${n}` }, `Cue: ${n}`)));
+    if (was2) startTarget.value = was2;
+    const [kind, id] = targetKey(), now = (kind === "cue" ? saved.cues : saved.lessons)[id]?.[0] ?? "";
+    const actions = [["", "Nothing"], ["obs.record.start", "Start recording"], ["obs.record.stop", "Stop recording"], ...(obs?.scenes() ?? []).map((n): [string, string] => [`obs.scene.${n}`, `Switch to scene ${n}`])];
+    if (now && !actions.some(([v]) => v === now)) actions.push([now, now.startsWith("obs.scene.") ? `Switch to scene ${now.slice(10)}` : now]);
+    startAction.replaceChildren(...actions.map(([v, t]) => el("option", { value: v }, t)));
+    startAction.value = now;
+    startRow.className = "sd-row";
+    startRow.replaceChildren(startTarget, startAction);
     obsLive.replaceChildren(...(obs ? [
       row(...obs.scenes().map((name) => { const b = button(name, () => drive(`obs.scene.${name}`)); b.setAttribute("aria-pressed", String(name === obs?.current())); return b; })),
       row(button("Record", () => drive("obs.record")), button("Stream", () => drive("obs.stream"))),
@@ -392,7 +446,9 @@ export function mountShow(o: ShowDeps) {
   }
 
   return {
-    commands, open, drive, midi, connectBridge, obsConnect, follow,
+    commands, open, drive, midi, lessonStarted, saveCue, setLessonPresses,
+    /** Let go of OBS from here (the test's way to have it gone). */
+    obsClose: () => { obs?.close(); obs = null; paint(true); }, connectBridge, obsConnect, follow,
     learn: (id: string | null) => { const armed = map.arm(id); paint(); return armed; },
     /** The fixtures as they burn, the channels as sent, the pairings and what's connected. */
     state: () => ({ fixtures: lamps().map((f) => ({ name: f.name, ...f.seen() })), dmx: [...channels()], learned: structuredClone(learned.all()), armed: map.armed(), bridge: bridgeUp, obs: obs ? { scenes: obs.scenes(), current: obs.current() } : null }),
