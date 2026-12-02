@@ -46,7 +46,7 @@ test.skipIf(!hasChrome)("the leader changes a studio design's layout in the plan
     await leader.until("the Barn among yours", `!!${button("Pin Barn to this studio")}`);
     await leader.page(`${button("Pin Barn to this studio")}.click()`);
     await other.until("the pinned Barn", `qjam.designs().length === 1`);
-    const first = await other.page<{ id: string; def: unknown }>("qjam.designs()[0]");
+    const first = await other.page<{ id: string; at: number; def: unknown }>("qjam.designs()[0]");
 
     // Change layout on the desk opens the planner on that design (the desk's row, not the page's own list)
     await leader.page(`(window.open = (u) => { window.__planner = u; })`);
@@ -62,7 +62,9 @@ test.skipIf(!hasChrome)("the leader changes a studio design's layout in the plan
     await leader.page(`document.getElementById("put-back").click()`);
 
     // the other browser has the changed layout, under the same id
-    await other.until("the changed design", `JSON.stringify(qjam.designs()[0].def) === ${JSON.stringify(JSON.stringify(changed))}`);
+    // (the World keeps the design as its guard rebuilds it, so the layout is compared as data, not as text)
+    await other.until("the changed design", `qjam.designs()[0].at > ${first.at}`);
+    expect(await other.page<unknown>("qjam.designs()[0].def")).toEqual(changed);
     expect(await other.page<string[]>("qjam.designs().map((d) => d.id)")).toEqual([first.id]);
   } finally {
     for (const t of tabs) await t.close();
