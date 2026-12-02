@@ -73,7 +73,7 @@ declare global {
     onYouTubeIframeAPIReady?: () => void;
   }
 }
-const PLAYING = 1, BUFFERING = 3;
+const ENDED = 0, PLAYING = 1, BUFFERING = 3;
 const NO_WAVE = new Float32Array(0);
 let api: Promise<void> | null = null;
 /** YouTube's player script, added once. */
@@ -103,6 +103,11 @@ export class TubeDeck {
   title: string;
   private shownRate = 1;
   private shownVol = -1;
+  /**
+   * What the deck asked of the player: play or not. YouTube's state changes arrive late (the PLAYING from a cue held
+   * and let go can land after the pause), so they never overrule it, or the next press of play would pause; only the
+   * video ending does.
+   */
   private playing = false;
   /** What YouTube's player last said it is doing: playing or filling up to play (not what was asked of it). */
   moving = false;
@@ -119,7 +124,7 @@ export class TubeDeck {
       this.made = new YT.Player(box, {
         videoId: id, width: "100%", height: "100%",
         playerVars: { playsinline: 1, controls: 0, disablekb: 1, rel: 0, iv_load_policy: 3, fs: 0 },
-        events: { onReady: (e) => { if (this.made) { this.player = e.target; ok(); } }, onStateChange: (e) => { this.playing = e.data === PLAYING; this.moving = e.data === PLAYING || e.data === BUFFERING; },
+        events: { onReady: (e) => { if (this.made) { this.player = e.target; ok(); } }, onStateChange: (e) => { if (e.data === ENDED) this.playing = false; else if (e.data === PLAYING && !this.playing) e.target.pauseVideo(); this.moving = e.data === PLAYING || e.data === BUFFERING; },
           onError: (e) => { this.failed = e.data === 101 || e.data === 150 ? "its owner doesn't let it play outside YouTube" : "YouTube couldn't play it"; } },
       });
     }));
