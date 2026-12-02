@@ -88,6 +88,8 @@ export function phaseWorld(c: Chase): World {
   w.scale = CHASE_MAP;
   w.rimTemper = "cagey";
   w.layers = true;
+  // The hunt (#6901): decks hold until launched and open space wears a wave, as on every big-map battle.
+  w.hunt = true;
   w.limit = spec.limit + 60;
   const redoubt = { x: 2100, z: -150 };
   // The planet is only scenery here, and the point their captains fall back round: it has no base worth raking.
