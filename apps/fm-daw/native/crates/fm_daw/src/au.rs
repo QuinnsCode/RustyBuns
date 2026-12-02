@@ -5,7 +5,8 @@
 //! Instruments (`aumu`), effects (`aufx`) and MIDI-driven effects (`aumf`) are listed; an effect is fed silence, as a
 //! CLAP effect is. Started with `AudioComponentInstanceNew`, set to 32-bit float non-interleaved stereo at the desk's
 //! rate, played with `MusicDeviceMIDIEvent`, its parameters read through the parameter list and moved with
-//! `AudioUnitSetParameter`, and pulled a block at a time with `AudioUnitRender`. Its editor doesn't open here yet.
+//! `AudioUnitSetParameter`, and pulled a block at a time with `AudioUnitRender`. Its own editor (an AUv2 Cocoa view)
+//! opens in a window of ours, and knobs turned there come back to the desk (`gui`, #5741).
 
 /// What a path names when it's an AU rather than a file.
 pub const SCHEME: &str = "au:";
@@ -43,16 +44,19 @@ pub fn parse(path: &str) -> Option<(u32, u32, u32)> {
 pub use host::*;
 
 #[cfg(target_os = "macos")]
+mod gui;
+
+#[cfg(target_os = "macos")]
 mod host {
     use super::*;
-    use crate::clap::{take_changes, Descriptor, Param, MAX_FRAMES};
+    use crate::clap::{Descriptor, Param, MAX_FRAMES};
     use std::ffi::{c_char, c_void};
-    use std::sync::Arc;
+    use std::sync::{Arc, Mutex};
 
-    type OSStatus = i32;
+    pub(super) type OSStatus = i32;
     type AudioComponent = *mut c_void;
-    type AudioUnit = *mut c_void;
-    type CFStringRef = *const c_void;
+    pub(super) type AudioUnit = *mut c_void;
+    pub(super) type CFStringRef = *const c_void;
 
     #[repr(C)]
     #[derive(Clone, Copy, Default)]
@@ -94,8 +98,8 @@ mod host {
         fn AudioComponentInstanceDispose(u: AudioUnit) -> OSStatus;
         fn AudioUnitInitialize(u: AudioUnit) -> OSStatus;
         fn AudioUnitUninitialize(u: AudioUnit) -> OSStatus;
-        fn AudioUnitGetPropertyInfo(u: AudioUnit, id: u32, scope: u32, elem: u32, size: *mut u32, writable: *mut u8) -> OSStatus;
-        fn AudioUnitGetProperty(u: AudioUnit, id: u32, scope: u32, elem: u32, data: *mut c_void, size: *mut u32) -> OSStatus;
+        pub(super) fn AudioUnitGetPropertyInfo(u: AudioUnit, id: u32, scope: u32, elem: u32, size: *mut u32, writable: *mut u8) -> OSStatus;
+        pub(super) fn AudioUnitGetProperty(u: AudioUnit, id: u32, scope: u32, elem: u32, data: *mut c_void, size: *mut u32) -> OSStatus;
         fn AudioUnitSetProperty(u: AudioUnit, id: u32, scope: u32, elem: u32, data: *const c_void, size: u32) -> OSStatus;
         fn AudioUnitGetParameter(u: AudioUnit, id: u32, scope: u32, elem: u32, value: *mut f32) -> OSStatus;
         fn AudioUnitSetParameter(u: AudioUnit, id: u32, scope: u32, elem: u32, value: f32, offset: u32) -> OSStatus;
@@ -106,7 +110,7 @@ mod host {
     #[link(name = "CoreFoundation", kind = "framework")]
     extern "C" {
         fn CFStringGetCString(s: CFStringRef, buf: *mut c_char, size: isize, encoding: u32) -> u8;
-        fn CFRelease(o: *const c_void);
+        pub(super) fn CFRelease(o: *const c_void);
     }
 
     const UTF8: u32 = 0x0800_0100;
@@ -117,7 +121,7 @@ mod host {
     const PROP_ELEMENT_COUNT: u32 = 11;
     const PROP_MAX_FRAMES: u32 = 14;
     const PROP_RENDER_CALLBACK: u32 = 23;
-    const GLOBAL: u32 = 0;
+    pub(super) const GLOBAL: u32 = 0;
     const INPUT: u32 = 1;
     const OUTPUT: u32 = 2;
     const LPCM: u32 = code(b"lpcm");
@@ -197,17 +201,19 @@ mod host {
     }
 
     /// What the host keeps of a parameter: its range, to clamp the slider's moves.
-    struct Range { id: u32, min: f64, max: f64 }
+    pub(super) struct Range { pub(super) id: u32, min: f64, max: f64 }
 
     /// A running Audio Unit.
     pub struct Plugin {
-        name: String,
-        unit: AudioUnit,
+        pub(super) name: String,
+        pub(super) unit: AudioUnit,
         takes_notes: bool,
         initialized: bool,
         broken: bool,
-        ranges: Vec<Range>,
-        changes: Vec<(u32, f64)>,
+        pub(super) ranges: Vec<Range>,
+        /// Knobs turned in its editor, kept by the listener (boxed: the listener holds its address).
+        pub(super) changes: Box<Mutex<Vec<(u32, f64)>>>,
+        pub(super) editor: Option<super::gui::Editor>,
         left: Vec<f32>,
         right: Vec<f32>,
         time: f64,
@@ -238,7 +244,7 @@ mod host {
             if s != 0 || unit.is_null() { return Err(format!("{name} couldn't be made (error {s})")); }
             let mut p = Plugin {
                 name, unit, takes_notes: bundle.kind != code(b"aufx"), initialized: false, broken: false, ranges: Vec::new(),
-                changes: Vec::new(), left: vec![0.0; MAX_FRAMES], right: vec![0.0; MAX_FRAMES], time: 0.0, _bundle: bundle.clone(),
+                changes: Box::default(), editor: None, left: vec![0.0; MAX_FRAMES], right: vec![0.0; MAX_FRAMES], time: 0.0, _bundle: bundle.clone(),
             };
             unsafe {
                 let fmt = stereo(sample_rate);
@@ -359,14 +365,13 @@ mod host {
             true
         }
 
-        /// Parameter moves it made itself: none yet (they come from its editor, which doesn't open here yet).
-        pub fn take_changes(&mut self, cap: usize) -> String { take_changes(&mut self.changes, cap) }
-
         pub fn name(&self) -> &str { &self.name }
     }
 
     impl Drop for Plugin {
         fn drop(&mut self) {
+            // its view goes before the unit it shows
+            self.close_editor();
             unsafe {
                 if self.initialized { AudioUnitUninitialize(self.unit); }
                 AudioComponentInstanceDispose(self.unit);
@@ -406,6 +411,54 @@ mod host {
             let mut out = vec![0f32; 2 * 512];
             assert!(p.render(&mut out, 512));
             assert!(out.iter().all(|x| *x == 0.0));
+        }
+
+        #[link(name = "AudioToolbox", kind = "framework")]
+        extern "C" {
+            fn AUParameterSet(sender: *mut c_void, object: *mut c_void, param: *const super::super::gui::AuParam, value: f32, offset: u32) -> OSStatus;
+        }
+
+        /// Apple's own units that may bring a Cocoa view; a Mac has at least one of them.
+        const WITH_VIEWS: [&str; 10] = [
+            "au:aufx:greq:appl", "au:aufx:nbeq:appl", "au:aufx:dcmp:appl", "au:aufx:mcmp:appl", "au:aufx:mrev:appl",
+            "au:aufx:rvb2:appl", "au:aufx:dely:appl", "au:aufx:lpas:appl", "au:aufx:dist:appl", DLS,
+        ];
+
+        #[test]
+        // The unit's own view isn't made here: AppKit never returns from making one on a test's worker thread
+        // (it stalled a builder slot). What's tried is what the editor's knobs go through, our listener.
+        fn a_knob_turned_in_a_units_editor_reaches_the_desk() {
+            use super::super::gui::{param, run_loop, AUListenerDispose};
+            let mut heard = None;
+            for name in WITH_VIEWS {
+                let Ok(b) = Bundle::open(name) else { continue };
+                let Ok(mut p) = Plugin::new(&b, 0, 48000.0) else { continue };
+                if p.editor_kind().is_none() {
+                    assert!(p.open_editor("x").unwrap_err().contains("has no editor of its own"), "{name}");
+                    continue;
+                }
+                let Some(q) = p.params().into_iter().find(|q| q.max > q.min) else { continue };
+                let l = unsafe { p.listen() };
+                assert!(!l.is_null(), "{name}: no listener");
+                assert_eq!(p.take_changes(4096), "[]");
+
+                // a knob turned in the editor goes through AUParameterSet, as the view's own controls do
+                let to = if (q.value - q.max).abs() > 1e-6 { q.max } else { q.min };
+                unsafe { AUParameterSet(std::ptr::null_mut(), std::ptr::null_mut(), &param(p.unit, q.id), to as f32, 0); }
+                let mut got = String::from("[]");
+                for _ in 0..50 {
+                    // with nothing else on this thread's run loop it returns at once; the notice comes after 0.02s
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                    run_loop(0.0);
+                    got = p.take_changes(4096);
+                    if got != "[]" { break; }
+                }
+                unsafe { AUListenerDispose(l); }
+                assert!(got.contains(&format!("{{\"id\":{},", q.id)), "{name}: {got}");
+                heard = Some(name);
+                break;
+            }
+            assert!(heard.is_some(), "none of Apple's units names an editor: {WITH_VIEWS:?}");
         }
 
         #[test]
