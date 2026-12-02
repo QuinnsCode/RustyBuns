@@ -35,7 +35,7 @@ through the Rusty Buns CLI.
 | --- | --- |
 | `src/game.ts` | the game: plain data and one `step`, no DOM. Rewrite this first. |
 | `src/main.ts` | the page: draws, reads input, the menu, `window.starterGame` (the harness), and its page commands `starter_game_how_to_play`, `_start` and `_state` (WebMCP tools for an agent, and the Cmd/Ctrl+K list). Keep how_to_play's words on the menu: it reads them from there |
-| `src/eqosys.ts` | the eqosys sign-in and the Qollab party client, with this game's id |
+| `src/eqosys.ts` | the eqosys sign-in, the Qollab party client and the cloud save, with this game's id |
 | `test/game.test.ts` | a round as a player plays it |
 
 ## Sign-in and parties
@@ -48,6 +48,18 @@ The page plays as a guest until eqosys knows the game. To turn sign-in on:
 Signed in, **Make a party** gives a code to hand out; friends type it in **Join** and press **Ready**. The host's **Start**
 waits until everyone is ready, then seats everyone (`state().party.seat`) and starts the round on every page, with
 everyone's names along the top.
+
+## Saves and Keep
+
+Signed in, the game keeps your progress (best score, rounds played) on your eqosys account: each round's end saves it
+(`saveProgress` in `src/eqosys.ts`, eqosys's cloud saves, `PUT /q/save/progress` with your token), and signing in on
+another device brings it back (`loadProgress`, keeping the better of the two). Signed out, nothing is kept. The menu
+shows your best; `state().progress` has `best`, `rounds` and `saved` (when eqosys last took it). Grow `Progress` with the
+game; a save is up to 256 KB.
+
+Once the game is in the eqosys Library, its page there has **Play** (your site, where you sign in) and **Keep**: what
+eqosys keeps of you in it, each save and when it was written. Playing it signed in puts it on your shelf (**Pick up where
+you left off**).
 
 ## Take it around the loop
 

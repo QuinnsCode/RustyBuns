@@ -3,7 +3,8 @@
 // Chrome, each in a browser context of their own. The maker starts the game from their studio's New game (a draft with no site yet,
 // then off to codeSplitter), codeSplitter reports its first real deploy for them with their eqosys token (which fills in its site and
 // the Ship door), and it is reviewed onto the Library with its Play and Keep doors; each player signs in from the game's page, the host makes a party, a friend joins it by its code and
-// presses Ready, the host starts, and both pages land in the same room, each showing both names.
+// presses Ready, the host starts, and both pages land in the same room, each showing both names. The round over, the game keeps
+// the host's progress on her eqosys account, another device brings it back on sign-in, and the Library listing's Keep and Play show it.
 // Only eqosys's sign-in page is stood in for (it's a React page the in-process routes don't draw): it posts the real sign-in form.
 // The README's "Take it around the loop" walks the same steps by hand.
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
@@ -149,4 +150,19 @@ test.skipIf(!chromePath())("one starter game around the loop: listed in the Libr
   expect(a.names.sort()).toEqual(["Ada", "Bo"]);
   expect(b.names.sort()).toEqual(["Ada", "Bo"]);
   for (const tab of [host, guest]) expect(tab.noise.filter((n) => n.startsWith("uncaught"))).toEqual([]);
+
+  // Ada's round ends, and the game keeps her progress on her eqosys account (PUT /q/save/progress with her token).
+  await waitFor(host, "Ada's round over and saved", `window.starterGame.state().phase === "over" && window.starterGame.state().progress.saved > 0`, 60_000, "window.starterGame.state()");
+  const played = await host.eval<{ best: number; rounds: number }>(`window.starterGame.state().progress`);
+  expect(played.rounds).toBe(1);
+  // On another device (a browser of its own, nothing kept in it), signing in brings the save back.
+  const other = await player("ada@example.com");
+  await waitFor(other, "the save back", `window.starterGame.state().progress.rounds === 1`, 15_000, "window.starterGame.state()");
+  expect(await other.eval<{ best: number }>(`window.starterGame.state().progress`)).toMatchObject({ best: played.best });
+  // The Library's listing: Keep (its page lists what eqosys keeps of her in it, saves.ts slotsOf, which eq_saves reads too),
+  // and it's on her shelf now that she has played it; Play goes to its site.
+  expect((await tool("eq_saves", { app: "starter-game" }, ada)).saves).toMatchObject([{ app: "starter-game", slot: "progress", versions: 1 }]);
+  expect((await tool("eq_apps", {}, ada)).apps.find((a: { id: string }) => a.id === "starter-game").mine).not.toBeNull();
+  expect((await tool("eq_studios", {}, ada)).studios[0].apps.find((a: { id: string }) => a.id === "starter-game").play).toContain(SITE);
+  expect(other.noise.filter((n) => n.startsWith("uncaught"))).toEqual([]);
 });

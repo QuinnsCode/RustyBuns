@@ -383,6 +383,7 @@ const HOME_CSS = `
    with a margin either side left clear (a streamer's camera or chat sits there). */
 .home.detail.game-page{width:min(100%,120rem)}
 .game-page .words{display:grid;gap:1rem;align-content:center;min-width:0}
+.game-page .keep h2{font-size:.95rem;margin:0 0 .3rem}.game-page .keep ul{margin:0;padding-left:1.1rem}
 @media(min-width:60rem){.home.detail.game-page{padding-inline:clamp(0rem,6vw - 2rem,8rem)}
  .game-page .pane{grid-template-columns:minmax(0,1.7fr) minmax(19rem,1fr);gap:1.6rem 2.2rem;align-items:center;padding:1.6rem}
  .game-page .pane .shot{aspect-ratio:16/9}.game-page .words{padding-right:.6rem}.home.detail.game-page h1{font-size:clamp(2.2rem,1rem + 2vw,3.4rem)}}
@@ -637,7 +638,8 @@ export function SpacesPage({ t0 }: { t0: number }) {
 }
 
 /** The streaming-service page for one app: big picture, the long words, its badge, Play it. */
-export function AppPage({ app, mine, unlocks, t0 }: { app: QApp; mine: Member["apps"][number] | undefined; unlocks: Unlocks; t0: number }) {
+/** An app's page, its Library listing: Play (its site, where the player signs in) and Keep (what eqosys keeps of them in it: unlocks and cloud saves, from saves.ts `slotsOf`). */
+export function AppPage({ app, mine, unlocks, saves = [], t0 }: { app: QApp; mine: Member["apps"][number] | undefined; unlocks: Unlocks; saves?: { slot: string; at: number }[]; t0: number }) {
   const c = cardFor(app), t = tally(app, unlocks), m = app.maturity ?? "alpha", url = playOf(app), clips = clipsOf(app.id);
   return (
     <Glass t0={t0} css={HOME_CSS}>
@@ -658,6 +660,11 @@ export function AppPage({ app, mine, unlocks, t0 }: { app: QApp; mine: Member["a
           <p className="blurb">{c.blurb}</p>
           {c.more && <p className="more">{c.more}</p>}
           <div className="row">{url ? <a className="play" href={url}>{ctaOf(app, c)} <Out /></a> : <span className="mut">{app.soon ? "Coming soon." : "Not open yet."}</span>}</div>
+          <section className="keep" aria-label="Keep">
+            <h2>Keep</h2>
+            {saves.length ? <ul>{saves.map((s) => <li key={s.slot}>{s.slot}, saved {ago(s.at)}</li>)}</ul>
+              : <p className="mut">Nothing kept yet. Sign in from the game and its saves follow you to every device.</p>}
+          </section>
           </div>
         </section>
       </div>
