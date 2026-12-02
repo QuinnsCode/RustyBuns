@@ -58,8 +58,10 @@ pinnedTest("the owner elects Byte conductor; home --merged keeps it and sends Pi
     workers: seated, emitUpdate: () => {}, persist: () => {},
     list: () => [...seated.values()].map((w) => w.info), get: (id: string) => seated.get(id)?.info,
     authenticate: (id: string, token: string) => (id === "w4" && token === "t" ? pixel : undefined),
-    deskOccupied: () => true, officeDefault: {},
+    deskOccupied: () => true,
   });
+  // a getter on the prototype: assigning it throws, so it is defined on the fake itself
+  Object.defineProperty(workers, "officeDefault", { value: {} });
   const floor = {
     id: "f", def: { name: "RustyBuns" }, plan: { wing: 0 }, project: {}, github: { pulls: { items: pulls } }, queue: { state: () => ({ tasks: [] }) }, workers,
     landed: (w: unknown) => landedWork(w, pulls, [], () => []),
@@ -83,7 +85,7 @@ pinnedTest("the owner elects Byte conductor; home --merged keeps it and sends Pi
   const fetch = async (href: string, init: { method: string; headers: Record<string, string>; body?: string }) => {
     let status = 0, body = "";
     const res = { writeHead: (s: number) => void (status = s), end: (j: string) => void (body = j) };
-    await officeWorkers(ctx, Object.assign(Readable.from(init.body ? [init.body] : []), init), res, new URL(href));
+    await officeWorkers(ctx, Object.assign(Readable.from(init.body ? [Buffer.from(init.body)] : []), init), res, new URL(href));
     return new Response(body, { status });
   };
   const run = async (...argv: string[]) => {
