@@ -137,15 +137,33 @@ export function readGraphs(raw: unknown): MapGraph[] {
   });
 }
 
-/** A dot to draw: the node, its app, where, and its colour. Nodes with no place come back in `unplaced`. */
+/** A node that runs everywhere: a Worker with no pinned colo. Drawn as a marker on the map's edge, not at a point. */
+export const GLOBAL = "global";
+
+/** Cloudflare's location hints and jurisdictions, as the colo to draw them at. */
+const HINTS: Record<string, string> = { wnam: "SJC", enam: "IAD", weur: "LHR", eeur: "WAW", apac: "SIN", oc: "SYD", eu: "FRA", fedramp: "IAD" };
+
+/**
+ * Where a stack node sits: its own location, else its storage hint or jurisdiction, else "global" for a Worker
+ * (Cloudflare runs it in every colo). Anything else stays without a place.
+ */
+export function placeOf(n: { kind: string; location?: string; jurisdiction?: string }): string | undefined {
+  const own = n.location?.trim() || (n.jurisdiction ? n.jurisdiction.trim() : "");
+  if (own) return HINTS[own.toLowerCase()] ?? own;
+  return n.kind === "worker" ? GLOBAL : undefined;
+}
+
+/** A dot to draw: the node, its app, where, and its colour. Nodes with no place come back in `unplaced`; `everywhere` are global ones. */
 export function layout(graphs: MapGraph[], mode: Mode) {
   const apps = graphs.map((g) => g.app), dots: { app: string; node: MapNode; lat: number; lon: number; colour: string }[] = [], unplaced: { app: string; node: MapNode }[] = [];
+  const everywhere: { app: string; node: MapNode; colour: string }[] = [];
   for (const g of graphs) for (const node of g.nodes) {
     const at = locate(node);
     if (at) dots.push({ app: g.app, node, lat: at[0], lon: at[1], colour: colourFor(mode, g.app, node, apps) });
+    else if (node.location === GLOBAL) everywhere.push({ app: g.app, node, colour: colourFor(mode, g.app, node, apps) });
     else unplaced.push({ app: g.app, node });
   }
-  return { dots, unplaced };
+  return { dots, unplaced, everywhere };
 }
 
 /** The watch page's deploy lane (#1760): one step per node that reports health. Up is ok; degraded and down fail, named so the lane says which. */
@@ -158,7 +176,7 @@ export function deploySteps(graphs: MapGraph[]): LaneStep[] {
 // ---- the infra page (#6803): each deployed stage as an app card, from the deploy log -------------
 
 /** The stack graph a deploy logged (`rustybuns infra --json`): read back from D1 through this, never cast. */
-const InfraNode = obj({ id: str(200), kind: str(60), label: str(200), name: opt(str(200)), note: opt(str(500)), app: opt(str(200)) });
+const InfraNode = obj({ id: str(200), kind: str(60), label: str(200), name: opt(str(200)), note: opt(str(500)), app: opt(str(200)), location: opt(str(60)), jurisdiction: opt(str(20)) });
 export const InfraGraph = obj({ app: str(200), stage: opt(str(200, { min: 0 })), nodes: arr(InfraNode, 500, { drop: true }), edges: opt(arr(obj({ from: str(200), to: str(200), label: opt(str(200)) }), 1000, { drop: true })) });
 export type InfraGraph = Of<typeof InfraGraph>;
 
@@ -222,4 +240,7 @@ export function healthOf(samples: (number | null)[], url?: string): Health {
 
 /** The cards as map graphs: the app's health rides on its Worker (or its first node). */
 export const cardGraphs = (cards: AppCard[]): MapGraph[] => cards.map((c) => ({ app: c.app, stage: c.stage,
-  nodes: c.nodes.map((n, i) => c.health && (n.kind === "worker" || (i === 0 && !c.nodes.some((m) => m.kind === "worker"))) ? { ...n, health: c.health } : n) }));
+  nodes: c.nodes.map((n, i) => {
+    const { jurisdiction: _, ...rest } = n, location = placeOf(n);
+    return { ...rest, ...(location && { location }), ...(c.health && (n.kind === "worker" || (i === 0 && !c.nodes.some((m) => m.kind === "worker"))) && { health: c.health }) };
+  }) }));

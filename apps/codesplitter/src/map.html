@@ -94,7 +94,7 @@ function draw() {
     ctx.fillStyle = land; ctx.beginPath(); ctx.arc(px, y, r, 0, 7); ctx.fill();
     if (isNight(lat, lon, now)) { ctx.fillStyle = night; ctx.beginPath(); ctx.arc(px, y, r, 0, 7); ctx.fill(); }
   }
-  const { dots, unplaced } = layout(graphs, mode);
+  const { dots, unplaced, everywhere } = layout(graphs, mode);
   hit = [];
   for (const d of dots) {
     const [x, y] = project(d.lat, d.lon, w), px = wrapX(x, offset, w), rad = 6;
@@ -103,6 +103,14 @@ function draw() {
     if (s) { ctx.strokeStyle = STATUS_COLOUR[s]; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(px, y, rad + 3, 0, 7); ctx.stroke(); }
     hit.push({ px, y, d });
   }
+  // Global nodes (a Worker runs in every colo): a marker along the top, left to right, a ring for the world.
+  everywhere.forEach((e, i) => {
+    const px = 18 + i * 22, y = 14, d = { ...e, lat: 0, lon: 0 };
+    ctx.fillStyle = e.colour; ctx.globalAlpha = .9; ctx.beginPath(); ctx.arc(px, y, 6, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.strokeStyle = e.node.health ? STATUS_COLOUR[e.node.health.status] : e.colour; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px, y, 10, 0, 7); ctx.stroke();
+    hit.push({ px, y, d });
+  });
+  dots.push(...everywhere);
   const names = [...new Set(dots.map((d) => mode === "app" ? d.app : mode === "provider" ? (d.node.provider ?? "cloudflare") : "assets"))];
   $("legend").innerHTML = names.map((n) => `<span><i style="background:${dots.find((d) => (mode === "app" ? d.app : mode === "provider" ? (d.node.provider ?? "cloudflare") : "assets") === n).colour}"></i>${esc(n)}</span>`).join("")
     + (unplaced.length ? `<span>${unplaced.length} without a location</span>` : "");
@@ -110,7 +118,7 @@ function draw() {
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 function show(d) {
   const n = d.node, hl = n.health;
-  $("card").innerHTML = `<b>${esc(n.label)}</b> <span class="muted">${esc(n.kind)} in ${esc(d.app)} at ${esc(n.location)}</span><br>`
+  $("card").innerHTML = `<b>${esc(n.label)}</b> <span class="muted">${esc(n.kind)} in ${esc(d.app)} at ${esc(n.location === "global" ? "every Cloudflare colo" : n.location)}</span><br>`
     + (hl ? `<span style="color:${STATUS_COLOUR[hl.status]}">${esc(hl.status)}</span>${hl.errors != null ? ` · ${hl.errors} recent errors` : ""}${hl.p50 != null ? ` · p50 ${hl.p50}ms` : ""}${hl.p95 != null ? ` · p95 ${hl.p95}ms` : ""}${/^https:/.test(hl.url ?? "") ? ` · <a href="${esc(hl.url)}" target="_blank" rel="noopener">open</a>` : ""}` : `<span class="muted">no health reported</span>`);
 }
 let drag = null;
@@ -218,6 +226,18 @@ window.infraMap = {
   rollback: (stage) => act("rollback", page?.apps.find((a) => a.stage === stage)),
 };
 if (window.rbCommands) rbCommands.mountPalette({ placeholder: "Type a command", icon: (n) => `<i data-lucide="${n}"></i>`, rendered: (el) => lucide.createIcons({ root: el }) });
+// ?signin=eqosys (eqosys's Ship door adds it): signed out, go to eqosys and come back to this same page.
+async function followSignin() {
+  const url = new URL(location.href);
+  if (url.searchParams.get("signin") !== "eqosys") return;
+  url.searchParams.delete("signin");
+  history.replaceState(null, "", url.href);
+  const session = await fetch("/api/session", { credentials: "same-origin" }).then((r) => r.json()).catch(() => null);
+  if (session?.user || session?.pick || !session?.providers?.includes("eqosys")) return;
+  const r = await fetch("/api/auth/sign-in/social", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ provider: "eqosys", callbackURL: url.href }) }).then((x) => x.json()).catch(() => null);
+  if (typeof r?.url === "string") location.href = r.url;
+}
+const signingIn = followSignin();
 if (repo) {
   document.title = `${repo}: infra`;
   $("sub").hidden = false; $("sub").innerHTML = `<a href="/#/r/${esc(repo)}">${esc(repo)}</a>: each deployed app, its resources and health. Redeploy and Roll back go through the Deploy panel's runner.`;
@@ -227,7 +247,7 @@ if (repo) {
   document.querySelector(".bar").before($("msg"), $("apps"));
   $("apps").style.margin = "0 0 14px";
   graphs = [];
-  lucide.createIcons(); sync(); draw(); void load();
+  lucide.createIcons(); sync(); draw(); signingIn.then(() => load());
 } else { lucide.createIcons(); sync(); draw(); }
 </script>
 </body>

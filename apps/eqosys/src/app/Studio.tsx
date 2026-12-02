@@ -63,15 +63,14 @@ const UserMinus = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColo
 const Close = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
   <path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>;
 
-/** Where the Rusty Buns guide deploys to a person's own Cloudflare (until #3978 makes it a button), and where Qollab is. */
-const OWN_CLOUD = "https://github.com/QuinnsCode/RustyBuns/blob/main/GETTING_STARTED.md#3-cloudflare";
+/** Where Qollab is. */
 const QOLLAB = "https://github.com/QuinnsCode/RustyBuns/tree/main/apps/qollab#readme";
 
 /** The Ship door's two choices, under a studio's own game: your own cloud, or ask us to host it (host-asks.ts). */
 function ShipIt({ game, name, mine, said }: { game: string; name: string; mine?: Asked; said: boolean }) {
   return (
     <div className="shipit" aria-label={`Ship ${name}`}>
-      <a className="pill" href={OWN_CLOUD}>Deploy to my own Cloudflare</a>
+      <a className="pill" href={OWN_CLOUD_URL}>Deploy to my own Cloudflare</a>
       <details>
         <summary><span className="pill">Host it for me</span><span>Want us to host your game? Talk with us.</span></summary>
         <form method="post" action="/do/studio-host" aria-label={`Ask us to host ${name}`}>
@@ -140,6 +139,8 @@ const runs = (s: Shelf) => s.role === "owner" || s.role === "admin";
 /** codeSplitter, where New game makes a repo from the starter game (its /?starter=<id>&title=<name> asks, then POST /api/github/starter). */
 const CODESPLITTER = ourApp("codesplitter")?.origins[0] ?? "https://codesplitter.notryanquinn.workers.dev";
 /** A new game's repo from the starter, under this id and name. */
+/** "Deploy to my own Cloudflare": the repo's infra page in codeSplitter (its deployed stages, Workers and storage on the map), signed in with eqosys. */
+export const OWN_CLOUD_URL = `${CODESPLITTER}/map.html?${new URLSearchParams({ repo: "QuinnsCode/RustyBuns", signin: "eqosys" })}`;
 const starterUrl = (id: string, name?: string) => `${CODESPLITTER}/?${new URLSearchParams({ starter: id, ...(name ? { title: name } : {}), signin: "eqosys" })}`;
 
 /** One app's four doors. */
