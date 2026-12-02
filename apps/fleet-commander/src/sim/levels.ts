@@ -7,7 +7,7 @@ import { brains } from "./ai.ts";
 import { moveLine, runPlay, runRoute, wingsOf, type PlayId } from "./plays.ts";
 import { Defense, defenseOf } from "./shape.ts";
 import { newField, sensors, theaterBrains } from "./theater.ts";
-import { addShip, addWing, alive, emptyWorld, flagship, nextCall, say, spool, type Brain, type Ship, type World } from "./world.ts";
+import { BIG, CRAFT, HULL, SMALL, addShip, addWing, alive, emptyWorld, flagship, nextCall, say, spool, type Brain, type Scale, type Ship, type World } from "./world.ts";
 
 export interface Level {
   id: string; name: string;
@@ -24,10 +24,12 @@ export interface Level {
 export const levelBrains = (w: World) => (w.field ? theaterBrains : brains);
 
 // ---------------------------------------------------------------- building blocks
+// Every position a level gives is on its chart: the builders lay it out `w.scale.spread` times further (#6823).
+const far = (w: World, n: number) => n * w.scale.spread;
 
 /** Your destroyer and its wings, at the west edge facing east. */
 function navy(w: World, wings: Role[], at = { x: -1300, z: 0 }, hull = 1): Ship {
-  const fl = addShip(w, "navy", "destroyer", "Relentless", at.x, at.z, 0, false);
+  const fl = addShip(w, "navy", "destroyer", "Relentless", far(w, at.x), far(w, at.z), 0, false);
   fl.hull = fl.hullMax * hull;
   w.flagship = fl.id;
   wings.forEach((r, i) => {
@@ -40,20 +42,22 @@ function navy(w: World, wings: Role[], at = { x: -1300, z: 0 }, hull = 1): Ship 
 /** A Lumidian hull. `auto: false` sits where it is put and leaves its wings on their orders (a target to learn on);
  *  with `post` it is an ambusher that waits there in the fog. */
 function rim(w: World, kind: ShipKind, name: string, x: number, z: number, o: { wings?: Role[]; auto?: boolean; reserve?: number; post?: boolean } = {}): Ship {
-  const s = addShip(w, "rim", kind, name, x, z, Math.PI, o.auto ?? true);
+  const s = addShip(w, "rim", kind, name, far(w, x), far(w, z), Math.PI, o.auto ?? true);
   s.reserve = o.reserve ?? 0;
-  if (o.post) s.post = { x, z };
+  if (o.post) s.post = { x: s.x, z: s.z };
   (o.wings ?? []).forEach((r, i) => addWing(w, s, r, nextCall(w, "rim"), r === "bomber" ? 4 : 5, 3 + i * 2));
   return s;
 }
 
-/** A level's world: a planet far off (its base is not the point unless the level says so) and its clock. */
-function level(seed: number, limit: number, onTime: "win" | "loss", why: string, planet = { name: "Thessaly", x: 3200, z: 0, r: 420, base: 9000 }): World {
+/** A level's world: a planet far off (its base is not the point unless the level says so) and its clock. The levels
+ *  in a field keep the small map (`SMALL`): their wells and rifts are already a sector across. */
+function level(seed: number, limit: number, onTime: "win" | "loss", why: string, planet = { name: "Thessaly", x: 3200, z: 0, r: 420, base: 9000 }, scale: Scale = BIG): World {
   const w = emptyWorld(seed);
+  w.scale = scale;
   w.rimTemper = "cagey";
   w.limit = limit;
-  w.planet = { ...planet, baseMax: planet.base };
-  w.lane = { x: planet.x - 800, z: 1600 };
+  w.planet = { ...planet, x: far(w, planet.x), z: far(w, planet.z), baseMax: planet.base };
+  w.lane = { x: far(w, planet.x - 800), z: far(w, 1600) };
   w.goal = { onTime, why };
   return w;
 }
@@ -131,7 +135,7 @@ export const LEVELS: Level[] = [
     teaches: "Interceptors beat bombers. Their Lancers are coming for your destroyer: send the Darts to hunt (T) them.",
     build: (seed) => {
       const w = level(seed, 125, "win", "Their racks are spent. The destroyer is still here.");
-      weaken(navy(w, ["interceptor", "interceptor", "escort"]), 0.15, 0.2);
+      weaken(navy(w, ["interceptor", "interceptor", "escort"]), 0.1, 0.2);
       const c = carriers(w, [["Hearthfire", 1100, 900], ["Last Harvest", 1100, -900]]);
       // Two flights at a time, one side then the other.
       raids(w, c, "bomber", 6, [[4, 0, 0], [34, 1, 1], [64, 0, 0], [94, 1, 1]]);
@@ -146,7 +150,7 @@ export const LEVELS: Level[] = [
     build: (seed) => {
       const w = level(seed, 600, "loss", "The carrier's shields held. It jumps out.");
       navy(w, ["bomber", "bomber", "escort", "escort"]);
-      const c = rim(w, "carrier", "Open Hand", 900, 0, { auto: false, wings: ["escort", "escort"] });
+      const c = rim(w, "carrier", "Open Hand", 900, 0, { auto: false, wings: ["escort"] });
       // Refitted for the fight: more hull and far deeper shields than any one run can chew through.
       c.hull = c.hullMax = 3000; c.shield = c.shieldMax = 3500;
       quarry(c, 175);
@@ -158,7 +162,7 @@ export const LEVELS: Level[] = [
       if (!t || w.t < 6 || Math.round(w.t * 10) % 50 !== 0 || !bombersFree(w)) return;
       const ws = myWings(w), group = ++w.groupN;
       // Two arms drawn wide, one past each flank.
-      [-750, 750].forEach((z, arm) => runRoute(w, ws.filter((_, i) => i % 2 === arm), [{ x: t.x - 500, z }, { x: t.x, z }], { k: "attack", target: t.id, targetIs: "ship" }, group));
+      [-750, 750].forEach((z, arm) => runRoute(w, ws.filter((_, i) => i % 2 === arm), [{ x: t.x - 500 * w.scale.craft, z: t.z + z * w.scale.craft }, { x: t.x, z: t.z + z * w.scale.craft }], { k: "attack", target: t.id, targetIs: "ship" }, group));
     },
   },
   {
@@ -249,7 +253,7 @@ export const LEVELS: Level[] = [
       }
       // Lancers inside the back band: drop the line, a step a second, until it is deep.
       const fl = flagship(w)!;
-      const through = w.wings.some((g) => g.side === "rim" && g.role === "bomber" && g.state === "out" && alive(g).length && Math.hypot(g.x - fl.x, g.z - fl.z) < 700);
+      const through = w.wings.some((g) => g.side === "rim" && g.role === "bomber" && g.state === "out" && alive(g).length && Math.hypot(g.x - fl.x, g.z - fl.z) < 700 * w.scale.craft);
       if (through && defenseOf(w, "navy").line !== "deep" && Math.round(w.t * 10) % 10 === 0) moveLine(w, -1);
     },
   },
@@ -271,12 +275,14 @@ export const LEVELS: Level[] = [
     build: (seed) => {
       const w = level(seed, 300, "loss", "The Argus never made the relay.");
       navy(w, ["interceptor", "interceptor", "escort", "bomber"], { x: -1500, z: 300 });
-      const argus = addShip(w, "navy", "sensor", "Argus", -1400, -100, 0, false);
-      const relay = { x: 1800, z: -100 };
+      const argus = addShip(w, "navy", "sensor", "Argus", far(w, -1400), far(w, -100), 0, false);
+      const relay = { x: far(w, 1800), z: far(w, -100) };
       argus.order = { k: "move", x: relay.x, z: relay.z };
-      w.goal!.escort = { ship: argus.id, x: relay.x, z: relay.z, r: 260, why: "The Argus is at the relay. Its ping lights the whole sector." };
+      // Towing its array: as slow against the bombers as it always was.
+      argus.most = HULL.sensor.speed * w.scale.craft;
+      w.goal!.escort = { ship: argus.id, x: relay.x, z: relay.z, r: 260 * w.scale.spread, why: "The Argus is at the relay. Its ping lights the whole sector." };
       // Two carriers off the route, their bombers sent at the Argus in waves.
-      const a = rim(w, "carrier", "Hearthfire", 200, 1500, { auto: false }), b = rim(w, "carrier", "Last Harvest", 900, -1600, { auto: false });
+      const a = rim(w, "carrier", "Hearthfire", 200, 700, { auto: false }), b = rim(w, "carrier", "Last Harvest", 900, -700, { auto: false });
       [[a, 4], [b, 12], [a, 30], [b, 45], [a, 65], [b, 85]].forEach(([c, at]) => {
         const g = addWing(w, c as Ship, "bomber", nextCall(w, "rim"), 5, at as number);
         g.order = { k: "attack", target: argus.id, targetIs: "ship" };
@@ -298,7 +304,7 @@ export const LEVELS: Level[] = [
     id: "slingshot", name: "Slingshot", stars: 2,
     teaches: "A well is a drive. Draw your destroyer (F) a route low round the planet's rim (right-drag, or the pen): straight there is too slow.",
     build: (seed) => {
-      const w = level(seed, 290, "loss", "The gate closed with us outside it.", { name: "Thessaly", x: 9000, z: 0, r: 420, base: 9000 });
+      const w = level(seed, 290, "loss", "The gate closed with us outside it.", { name: "Thessaly", x: 9000, z: 0, r: 420, base: 9000 }, SMALL);
       const f = (w.field = newField(4500, 3000, 0));
       f.wells.push({ kind: "planet", name: "Vael", x: 0, z: 0, core: 420, r: 1800, pull: 14 });
       const fl = navy(w, [], { x: -2600, z: 300 });
@@ -320,7 +326,7 @@ export const LEVELS: Level[] = [
     id: "into-the-rift", name: "Into the Rift", stars: 3,
     teaches: "Rifts hide hulls from everything but scouts. Yours wait at the start: send them in (1) before you send the guns.",
     build: (seed) => {
-      const w = level(seed, 360, "loss", "The relay never came to us.");
+      const w = level(seed, 360, "loss", "The relay never came to us.", undefined, SMALL);
       const f = (w.field = newField(4500, 3000, 0));
       f.wells.push({ kind: "rift", name: "The Drowned Eye", x: 800, z: 0, core: 0, r: 1100, pull: 5 });
       f.veils.push({ kind: "rift", x: 800, z: 0, r: 900, depth: 1 });
@@ -354,9 +360,9 @@ export const LEVELS: Level[] = [
     build: (seed) => {
       const w = level(seed, 360, "loss", "The Liberation holds the system. We pull back.");
       navy(w, ["interceptor", "bomber", "bomber", "escort"], undefined, 0.5);
-      const fr = addShip(w, "navy", "frigate", "Anchor", -1250, 320, 0, false);
+      const fr = addShip(w, "navy", "frigate", "Anchor", far(w, -1250), far(w, 320), 0, false);
       fr.order = { k: "hold" };
-      w.lane = { x: -100, z: 1250 };
+      w.lane = { x: far(w, -100), z: far(w, 1250) };
       rim(w, "corvette", "Free Wind", 700, -200, { wings: ["interceptor"] });
       w.waves = [
         { at: 45, done: false, ships: [{ kind: "cruiser", wings: ["bomber"] }, { kind: "cruiser", wings: ["escort"] }, { kind: "cruiser", wings: ["bomber"] }] },
@@ -430,8 +436,25 @@ export const levelById = (id: string) => LEVELS.find((l) => l.id === id);
 
 /** A level's world, with its lesson said on the comms as it starts. */
 export function startLevel(l: Level, seed: number): World {
-  const w = l.build(seed);
+  const w = waitForCrossing(l.build(seed));
   say(w, "navy", "Lesson", l.teaches);
+  return w;
+}
+
+/** On the big map a crossing takes longer: every clock a level sets (its limit, a jump spool, a wave) waits the extra
+ *  seconds a bomber needs to cross from your destroyer to the farthest Lumidian hull. A hunt (something spooling)
+ *  waits for three crossings, so a strike, the trip home to rearm and a second strike fit as they did. Each wave
+ *  after the first (they come at ships, which keep their timing) waits for one more trip there and back. So each lesson keeps the timing it was built round, after
+ *  the trips. */
+function waitForCrossing(w: World): World {
+  const fl = flagship(w);
+  if (!fl || w.scale === SMALL) return w;
+  const d = Math.max(0, ...rimShips(w).map((s) => Math.hypot(s.x - fl.x, s.z - fl.z)));
+  const late = Math.round((d / CRAFT.bomber.speed) * (1 / w.scale.craft - 1 / w.scale.spread));
+  const trips = Math.max(w.ships.some((s) => s.core?.spool) ? 3 : 1, w.waves.length * 2 - 1);
+  w.limit += late * trips;
+  for (const s of w.ships) if (s.core?.spool) s.core.spool += late * trips;
+  w.waves.forEach((v, i) => (v.at += late * 2 * i));
   return w;
 }
 
