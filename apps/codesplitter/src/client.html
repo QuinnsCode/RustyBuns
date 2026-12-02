@@ -6294,9 +6294,9 @@ const views = {
     $("#here-faces").addEventListener("click", onHere); $("#here-list").addEventListener("click", onHere);
     $("#here-filter").addEventListener("input", drawCrew);
     (box.closest(".scroll") ?? window).addEventListener("scroll", () => { if (above.size && (scroller()?.scrollTop ?? scrollY) === 0) { above.clear(); drawCrew(); } }, { passive: true });
-    const claims = await api(`${base}/claims${q}`).catch(() => []);
+    const firstClaims = await api(`${base}/claims${q}`).catch(() => []);
     if (turn !== routeN) return;
-    setClaims(claims);
+    setClaims(firstClaims);
     ctx.claims = standing;
     // The game's "smash the removed lines": a revision pair of this file.
     const smashHref = (from, to) => `/play.html#r/${owner}/${repo}?path=${encodeURIComponent(path)}&from=${from}&to=${to}`;
@@ -8971,7 +8971,7 @@ addEventListener("click", (e) => {
 
 async function route() {
   let drawn; routing = new Promise((r) => (drawn = r));
-  const n = ++routeN;
+  const turn = ++routeN;
   sharedGets.clear();
   fileLeave?.(); fileLeave = null;
   followed = fetchingFollows = null;
@@ -8991,7 +8991,7 @@ async function route() {
   catch (err) {
     // A view still finishing after the page moved on (an await, then the next page drew) finds its elements gone and throws:
     // that is not an error on the page now shown, so leave it be.
-    if (n !== routeN) return drawn();
+    if (turn !== routeN) return drawn();
     const b = err.onBranch;
     app.innerHTML = `<div class="wrap" style="padding-top:24px"><h1 class="sr">Couldn't open this page</h1><div class="box"><div class="body">${esc(err.message)}${b ? ` on branch <code>${esc(b[2])}</code> <button class="btn" id="err-main">${icon("undo-2")}Back to main</button>` : ""}</div></div></div>`;
     if (b) { $("#err-main").addEventListener("click", () => { pickBranch(b[0], b[1], null); route(); }); icons(); }
