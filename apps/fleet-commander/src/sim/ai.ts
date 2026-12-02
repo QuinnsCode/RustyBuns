@@ -7,6 +7,13 @@ import { CRAFT, HOLD, alive, phase, coverage, flagship, gunRange, launchWings, n
 import { courier, holding, runPlay, wingsOf, zones, type PlayId } from "./plays.ts";
 import { captainDefense } from "./shape.ts";
 
+declare module "./world.ts" {
+  interface World {
+    /** A cagey Lumidian captain probes and falls back here (`TEMPER_PUSH`): the quick battle's, not the Chase's (#6892). */
+    cageyProbes?: boolean;
+  }
+}
+
 const THINK = 3;
 /** How far from its hiding place an ambusher will chase what it sees. */
 const LEASH = 3200;
@@ -25,16 +32,20 @@ export const TEMPER_LAYERS: Record<World["rimTemper"], { strike: Layer; bands: L
 
 /** How hard each temper goes at you (`PUSH` in world.ts): a zealot all in, a pragmatist steady. A wave that breaks off
  *  pays for it: under fire with its back turned on the way home (`EXPOSE.back`), then on deck for the turnaround
- *  (`REGROUP`) while your strike flies in. A cagey captain still keeps each play's own step and never breaks off: on a
- *  probe (launching at 1600) the quick battle holds, but in the Chase the probing hunters
- *  give up on your strikes, so a slow start catches her as often as sharp micro does (#6892). */
-export const TEMPER_PUSH: Record<World["rimTemper"], Push | undefined> = { zealot: "allin", pragmatist: "steady", cagey: undefined };
+ *  (`REGROUP`) while your strike flies in. A cagey captain probes and falls back, but only where its battle lets it
+ *  (`World.cageyProbes`: the quick battle). Everywhere else it keeps each play's own step and never breaks off: in the
+ *  Chase the probing hunters give up on your strikes, so a slow start catches her as often as sharp micro does (#6892). */
+export const TEMPER_PUSH: Record<World["rimTemper"], Push> = { zealot: "allin", pragmatist: "steady", cagey: "probe" };
+const temperPush = (w: World): Push | undefined => (w.rimTemper === "cagey" && !w.cageyProbes ? undefined : TEMPER_PUSH[w.rimTemper]);
 /** Your captains in the Armada, by the doctrine you give them. */
 const DOCTRINE_PUSH: Record<Doctrine, Push> = { press: "allin", steady: "steady", shield: "probe" };
 /** When a captain sends its deck out in the hunt (#6824): once the ship it goes for is within this (small-map units,
  *  times the map's spread). A zealot launches far and early, a pragmatist at middle range, and a cagey captain lets
  *  you come close, so its wave has little open space to cross. Yours in the Armada launch by doctrine the same way. */
 export const TEMPER_LAUNCH: Record<World["rimTemper"], number> = { zealot: 3000, pragmatist: 2000, cagey: 1400 };
+/** A cagey captain that probes launches a little further out: 1500 to 1800 all read 35-39 of 40 by the book (#6892). */
+const PROBE_LAUNCH = 1600;
+const temperLaunch = (w: World) => (w.rimTemper === "cagey" && w.cageyProbes ? PROBE_LAUNCH : TEMPER_LAUNCH[w.rimTemper]);
 const DOCTRINE_LAUNCH: Record<Doctrine, number> = { press: 3000, steady: 2000, shield: 1400 };
 /** Any captain scrambles its deck once the other side's wings come this close: a deck can't sit still under a strike. */
 export const SCRAMBLE = 1000;
@@ -42,7 +53,7 @@ export const SCRAMBLE = 1000;
 /** What of `s`'s deck its captain sends out now, going for `focus`: all of it, the fighters alone (a captain of
  *  yours scrambled before you have launched: its bombers wait for you), or none. */
 function launchNow(w: World, s: Ship, focus: Ship): "all" | "fighters" | "none" {
-  const k = w.scale.spread, reach = s.side === "rim" ? TEMPER_LAUNCH[w.rimTemper] : DOCTRINE_LAUNCH[s.doctrine];
+  const k = w.scale.spread, reach = s.side === "rim" ? temperLaunch(w) : DOCTRINE_LAUNCH[s.doctrine];
   // Your captains in the Armada launch when you do: until the dreadnought's own deck has gone up, only a scramble
   // sends theirs. Then each goes at its doctrine's range.
   const lead = s.side === "navy" && s.boss ? wingsOf(w, s.boss) : [];
@@ -139,7 +150,7 @@ export function captain(w: World, s: Ship) {
   const go = w.hunt ? launchNow(w, s, focus) : "all";
   if (go !== "all") ws = ws.filter((g) => !onDeck(g) || (go === "fighters" && g.role !== "bomber"));
   // A Lumidian captain goes at it as hard as its temper; yours, as its doctrine says.
-  const push = s.side === "rim" ? TEMPER_PUSH[w.rimTemper] : DOCTRINE_PUSH[s.doctrine];
+  const push = s.side === "rim" ? temperPush(w) : DOCTRINE_PUSH[s.doctrine];
   if (!ws.length) return;
   if (w.layers && s.side === "rim") temperLayers(w, ws);
   const bombersOut = ws.some((g) => g.role === "bomber" && g.state === "out" && g.order.k === "attack");
