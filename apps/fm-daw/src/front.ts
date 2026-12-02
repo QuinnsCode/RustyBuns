@@ -14,9 +14,11 @@ import { mountShelf, type ShelfItem } from "./front-shelf.ts";
 import { eqosys } from "@rustybuns/util/eqosys";
 import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { SKIN } from "./guest-list.ts";
-import { DEMOS, FLOWS, ICON, iconSvg, LESSON_GROUPS, LESSONS, PATHS, pathOf, SECTORS, stepHref, type PathId, type Sector, type SectorId } from "./paths.ts";
+import { DEMOS, FLOWS, ICON, iconSvg, LESSON_GROUPS, LESSONS, PATHS, pathOf, SECTORS, stepHref, type Newest, type PathId, type Sector, type SectorId } from "./paths.ts";
 import { myDesigns } from "./studio/my-designs.ts";
 import { newest } from "./studio/designs.ts";
+import { keptClient } from "./kept-client.ts";
+import { newestOf, PedalsReply, SetsReply, StacksReply } from "./kept.ts";
 import { joinTarget } from "./join.ts";
 import { addCommands } from "@rustybuns/util/commands";
 import { mountPalette } from "@rustybuns/util/palette";
@@ -192,7 +194,7 @@ const flows = document.getElementById("flows")!;
 /** Each step's link and the step, to point again at your newest design once your account answers. */
 const stepLinks: [HTMLAnchorElement, (typeof FLOWS)[number]["steps"][number]][] = [];
 /** Your newest saved design's id, signed in (none: every step opens its tool's first step). */
-let newestDesign: string | null = null;
+let newestKept: Newest = {};
 for (const f of FLOWS) {
   const row = document.createElement("div"), who = document.createElement("span"), steps = document.createElement("ol");
   row.className = "flow"; row.dataset.flow = f.id; row.style.setProperty("--tone", TONES[pathOf(f.icon).sector]);
@@ -234,8 +236,12 @@ drawChips();
 const token = () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; };
 async function aimSteps() {
   const mine = token() ? await myDesigns(location.origin, token, localStorage).list() : null;
-  newestDesign = mine ? newest(mine.map((m) => m.design))?.id ?? null : null;
-  for (const [a, s] of stepLinks) a.href = stepHref(s, newestDesign);
+  const [pedals, stacks, sets] = await Promise.all([keptClient("pedals", PedalsReply, location.origin, token), keptClient("stacks", StacksReply, location.origin, token), keptClient("sets", SetsReply, location.origin, token)].map((k) => k.list()));
+  newestKept = {
+    ...(mine ? { designs: newest(mine.map((m) => m.design))?.id } : {}),
+    ...(pedals ? { pedals: newestOf(pedals) } : {}), ...(stacks ? { stacks: newestOf(stacks) } : {}), ...(sets ? { sets: newestOf(sets) } : {}),
+  };
+  for (const [a, s] of stepLinks) a.href = stepHref(s, newestKept);
 }
 void eq.finishSignIn().then((back) => { if (back) drawChips(back.error); }).then(() => eq.ready).then(aimSteps); // back from eqosys with ?code=&state=
 
@@ -277,7 +283,7 @@ const offers = () => ({
     apps: appsOf(s.id).map((p) => ({ id: p.id, name: p.name, does: p.does, href: p.href, needsSignIn: p.signIn })),
   })),
   demos: DEMOS.map((d) => ({ id: d.id, say: d.say, href: pathOf(d.path).href })),
-  flows: FLOWS.map((f) => ({ id: f.id, who: f.who, steps: f.steps.map((s) => ({ say: s.say, does: s.does, href: stepHref(s, newestDesign) })) })),
+  flows: FLOWS.map((f) => ({ id: f.id, who: f.who, steps: f.steps.map((s) => ({ say: s.say, does: s.does, href: stepHref(s, newestKept) })) })),
   lessons: LESSONS.map((l) => ({ id: `lesson-${l.id}`, name: l.name, does: l.does, href: l.href, needsSignIn: l.signIn })),
 });
 const Pick = obj({ id: str(40) });

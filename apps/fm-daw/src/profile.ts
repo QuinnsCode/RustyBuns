@@ -6,6 +6,8 @@ import { bool, check, int, obj, opt, str } from "@rustybuns/util/guard";
 import { json } from "@rustybuns/util/http";
 import { NAME_MAX } from "./chat.ts";
 import { designStore } from "./design-store.ts";
+import { keptStore } from "./kept-store.ts";
+import { isKind } from "./kept.ts";
 import { partyStore } from "./party-store.ts";
 import { stageStore } from "./stage-store.ts";
 
@@ -37,6 +39,8 @@ export default class Profile {
     if (owner !== null) {
       const path = new URL(req.url).pathname;
       if (path === "/designs") return designStore(this.ctx.storage, req);
+      const kept = path.slice(1);
+      if (isKind(kept)) return keptStore(this.ctx.storage, req, kept);
       return path === "/stage-builds" ? stageStore(this.ctx.storage, req, owner) : partyStore(this.ctx.storage, req, owner);
     }
     if (req.method === "GET") return json(sanitizeMe(await this.ctx.storage.get("me")));
