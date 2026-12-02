@@ -61,7 +61,9 @@ beforeAll(async () => {
       if (pathname === "/commands.js") return new Response(commands, { headers: { "content-type": "text/javascript" } });
       if (pathname.startsWith("/fonts/")) return file(join(src, pathname), "text/css");
       // The browser is ana, signed in.
-      return call("ana", pathname + search, { method: req.method, headers: req.headers, body: req.body });
+      // This server is the site: the worker behind it is at another origin, so the browser's Origin would read as cross-site.
+      const headers = new Headers(req.headers); headers.delete("origin"); headers.delete("sec-fetch-site");
+      return call("ana", pathname + search, { method: req.method, headers, body: req.body });
     },
   });
   view = await openView(`http://localhost:${server.port}/#/u/ana`);
