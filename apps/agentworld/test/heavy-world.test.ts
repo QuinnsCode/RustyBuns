@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { arr, bool, obj, opt, str } from "@rustybuns/util/guard";
 import { freePort, launchChrome, load, openTab } from "../../../scripts/chrome.ts";
 import { heavyWorld } from "../scripts/heavy-world.ts";
+import { UNCHECKED } from "../src/home.ts";
 import { WORLD_MAX } from "../src/page.ts";
 
 setDefaultTimeout(180_000); // Bun bundles the page cold, then 10 MB of frame document and three.js load
@@ -36,9 +37,10 @@ test("a world 20,000 characters under the cap is taken, a file a call, and its f
 
   const tab = await openTab(chrome.cdp, { w: 390, h: 844 }, true, true);
   await load(chrome.cdp, tab, `${base}/r/${ROOM}`, 0);
-  // A fresh room nobody signed into shows the landing, which has no relay dot: ask the relay itself, which answers 409
-  // until the page's socket is up (as kit.test.ts does).
-  for (const end = Date.now() + 60_000; (await call("page_read")).said === undefined; await Bun.sleep(200)) {
+  // A fresh room nobody signed into shows the landing, which has no relay dot: ask the relay itself. Until the page's
+  // socket is up the room answers by itself (with UNCHECKED), and a write then races the page coming up and can be
+  // lost (#7136): wait for the page's own answer, as kit.test.ts does.
+  for (const end = Date.now() + 60_000; !(await call("page_read")).said?.every((s) => s !== UNCHECKED); await Bun.sleep(200)) {
     if (Date.now() > end) throw new Error("the page never reached the relay");
   }
   for (const [path, text] of Object.entries(rest)) expect(await call("page_write_file", { path, text })).toMatchObject({ ok: true });
