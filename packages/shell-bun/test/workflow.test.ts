@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, setSystemTime, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -54,22 +54,27 @@ test("a run cut off by a restart of the process picks up: done steps aren't redo
   const ran: string[] = [];
   class Flow { async run(_e: unknown, step: WorkflowStep) {
     await step.do("first", () => { ran.push("first"); });
-    await step.sleep("nap", 80);
+    await step.sleep("nap", 500);
     await step.do("second", () => { ran.push("second"); });
     return "done";
   } }
   const one = new LocalWorkflow(path, "FLOW").bind(Flow as any, {});
   const inst = await one.create({ id: "p" });
-  await Bun.sleep(20);
-  expect((await inst.status()).status).toBe("waiting");
-  // A second process over the same file: the first one's sleeping run is what died with it.
-  const two = new LocalWorkflow(path, "FLOW").bind(Flow as any, {});
-  const t0 = Date.now();
-  await two.settled("p");
-  expect(Date.now() - t0).toBeLessThan(80);
-  expect((await (await two.get("p")).status()).output).toBe("done");
-  await one.settled("p");
-  expect(ran.filter((r) => r === "first").length).toBe(1);
+  // The cut comes at a known point: "waiting" is written once the nap's deadline is on disk.
+  while ((await inst.status()).status !== "waiting") await Bun.sleep(1);
+  // A second process over the same file, started after the nap is over (the clock jumps past it). A kept deadline
+  // wakes it at once, with no timer; a fresh one would sleep the whole nap again, and the first process's own
+  // timer (the run that died with it) would finish first. Which one finishes first, not how long it took.
+  setSystemTime(new Date(Date.now() + 1000));
+  try {
+    const two = new LocalWorkflow(path, "FLOW").bind(Flow as any, {});
+    expect(await Promise.race([two.settled("p").then(() => "two"), one.settled("p").then(() => "one")])).toBe("two");
+    expect((await (await two.get("p")).status()).output).toBe("done");
+    await one.settled("p");
+  } finally {
+    setSystemTime();
+  }
+  expect(ran).toEqual(["first", "second"]);
 });
 
 test("waitForEvent takes an event sent before or during the wait, and times out", async () => {

@@ -3,6 +3,7 @@
 // keep for a day; a package.json keeps for as long as its repo's pushed_at doesn't move.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import type { Bucket, Rate } from "../packages/util/src/github-rate.ts";
 
 export const DAY = 864e5;
 
@@ -32,16 +33,7 @@ export class Cache {
   }
 }
 
-export type Bucket = { limit: number; used: number; remaining: number; reset: number };
-export type Rate = { core: Bucket; search: Bucket };
-
-/** `gh api rate_limit`'s answer, as the two buckets a sweep spends: core and code search. */
-export function parseRate(json: string): Rate | undefined {
-  try {
-    const r = JSON.parse(json).resources;
-    return r?.core ? { core: r.core, search: r.code_search ?? r.search } : undefined;
-  } catch { return undefined; }
-}
+export { parseRate, type Bucket, type Rate } from "../packages/util/src/github-rate.ts";
 
 const hhmm = (epochS: number) => new Date(epochS * 1000).toISOString().slice(11, 16);
 

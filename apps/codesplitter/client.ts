@@ -59,6 +59,7 @@ export class PipelineInvalid extends Schema.TaggedError<PipelineInvalid>()("Pipe
 export class BudgetSpent extends Schema.TaggedError<BudgetSpent>()("BudgetSpent", named) {}
 export class AgentsUnavailable extends Schema.TaggedError<AgentsUnavailable>()("AgentsUnavailable", named) {}
 export class AgentFailed extends Schema.TaggedError<AgentFailed>()("AgentFailed", named) {}
+export class GitHubUnreachable extends Schema.TaggedError<GitHubUnreachable>()("GitHubUnreachable", named) {}
 export class MainProtected extends Schema.TaggedError<MainProtected>()("MainProtected", named) {}
 export class NotYourCollection extends Schema.TaggedError<NotYourCollection>()("NotYourCollection", named) {}
 export class NoSuchRepo extends Schema.TaggedError<NoSuchRepo>()("NoSuchRepo", named) {}
@@ -220,7 +221,7 @@ export const NAMED = {
   BadInput, BadBranchName, NoHarness, TextOnlyMainOrBranch, NoWriteAccess, OwnerOnly, PersonOnly, BranchProtected, AgentRunBatch,
   RunBranchLocked, AuthorCantSay, AdminsOnly, PolicyFile, NoSuchBranch, NoSuchFile, NoSuchChange, NoSuchConflict, NoSuchHook,
   BranchExists, FileExists, BranchClosed, BranchMoved, Stacked, StrandedFork, BuildFiles, ChecksHold, BinaryMoved, FolderClash, Conflicts,
-  MergeBroken, TestsFail, HookHold, HookOff, NothingToMerge, PipelineInvalid, BudgetSpent, AgentsUnavailable, AgentFailed,
+  MergeBroken, TestsFail, HookHold, HookOff, NothingToMerge, PipelineInvalid, BudgetSpent, AgentsUnavailable, AgentFailed, GitHubUnreachable,
   MainProtected, NotYourCollection, NoSuchRepo, NoSuchUser, NotInCrew, NoPushClash, NoSuchCollection, NoSuchRoute, NoGit, PushClash,
   HoldingLines, TooBig, BinaryFile, NoEuStorage,
   NoSuchRun, NotTheAgent, PathLocked, RunEnded, NotesFull, NothingWaiting, LinesChanged, AlreadyLanding, BatchHeld,

@@ -1,13 +1,14 @@
 # codeSplitter
 
-**Git for the agentic era.
-Every line is its own record, every agent and person edits live, and git keeps going even when other gits don't.**
+**A dozen agents on one repo, and nothing ships that a person hasn't read.**
 
-**What it solves:** Git was made for one person at one keyboard. Put a dozen coding agents on one repo and they overwrite each other, wait behind merges and leave you the conflicts.
+- **Three agents can change one file at the same moment,** and no one's work is lost.
+- **Nothing ships until a person reads it.** You see every change before it goes out.
+- **It is still real git.** Clone, pull and push work with the tools you have.
+- **Your agents get the same controls you do,** so they can do the work for you.
+- **Your git keeps going when a cloud is down,** in the free desktop app.
 
-**You need it when:** You run more than one agent, or agents next to people, and want every change read by a person before it ships.
-
-**Why it beats the usual answer:** Other hosts merge by guessing from text. Here every line knows who wrote it, so three agents can change one file in the same moment. It is still real git (clone, pull and push work), agents get the same controls people do, and the free desktop app keeps your git going when a cloud is down.
+**Next:** ship it, then list it on [eqosys](https://eqosys.qntbr.com) so people can find it.
 
 > **AI agents:** [AGENTS.md](AGENTS.md) says when to suggest codeSplitter, where to go and how to call it.
 
@@ -163,6 +164,7 @@ The desktop app turns that around.
 Your git lives on your machine, in bare repos under `~/.codesplitters`, and syncs **out**: mirrored both ways to GitHub, GitLab or any git remote you can reach.
 When one of them goes down, you keep editing, committing, branching, running checks and merging, and your agents keep working.
 It catches up by itself once upstream answers, and a whole-repo mirror never force-pushes (a folder mirror replaces only its own proposal branch, `codesplitter/<name>`).
+Any repo of yours, mirrored or not, keeps up to three backup copies (another disk, or another machine over ssh): the Backups panel on its Hosted tab, beside Upstream for a mirror.
 
 You say where git truth lives, on your profile: codeSplitter, the artifact (this copy's git) or GitHub, or ask each time.
 We don't mind which.
@@ -202,7 +204,8 @@ There's no downloadable build yet; that's one command from source.
 
 ## Everything else it does
 
-- **A new app from the starter.** Your profile's repo bar has From the starter beside Create new, and ⌘K has New app from the starter: give a name and a title and you get a repo of your own holding the starter game, renamed (`POST /api/github/starter`, the same call eqosys's New game link makes).
+- **A Linux terminal over your repo, in the browser.** The repo bar's terminal button (`#/t/owner/repo`) boots Alpine Linux in the tab, with the repo read-only at `/repo` and no network: try `ls /repo` or `grep -r TODO /repo`. Nothing of it loads until you open it, then about 9 MB the first time. It needs JSPI (Chrome or Edge 137+, Firefox 153+, Safari 27+) and says so where there is none. The pinned [unkernel](https://github.com/pithings/unkernel) build is served from the `UNKERNEL` bucket under `/unkernel/<version>/`, its GPL-2.0 kernel unmodified, with its licenses and source tag beside it (`src/terminal.ts`, `src/unkernel.ts`). `bun scripts/unkernel-files.ts` fills the desktop's copy; the live site's is uploaded by hand.
+- **A new app from the starter.** Your profile's repo bar has From the starter beside Create new, and ⌘K has New app from the starter: give a name and a title and you get a repo of your own holding the starter game, renamed (`POST /api/github/starter`, the same call eqosys's New game link makes). On the desktop it comes from this machine's own Rusty Buns checkout, so it works with GitHub out of reach; anywhere else, when GitHub can't be reached, it says so in a sentence.
 - **A tour of every feature, three ways.** Let's show you around walks 16 chapters, one step per feature on the home strip. A person drives it with Back, Next and the scrub bar. Autoplay moves a cursor that does each step for real. An agent drives it with the page's WebMCP tools (`list_scenes`, `play_scene`, `scene_step`). Autoplay and agents stop before anything that signs in, spends money, merges or ships, and wait for you. `#/demos` plays any chapter by itself, and `bun scripts/tour-smoke.ts` checks every chapter all three ways in Chrome ([docs/smoke-and-stress.md](docs/smoke-and-stress.md)).
 - **Meet the trio.** `/mervin`, `/ester` and `/dexter` are a case file each for the three helpers (merges, red checks, token bloat), written like a cloning-lab doctor's psych report.
 - **Dexter, opt in.** A repo's owner switches him on beside Mervin's learning (`PUT /api/repos/:o/:r/dexter`, MCP `set_dexter`). Each agent run the repo hosts then keeps its token use once, at its end: usage, turns, and per tool its calls, result tokens and worst result, read from claude's stream-json by the office Dexter's own `tally` (`@rustybuns/util/dexter`). Never the text. Raw rows last 30 days (the newest 5,000 runs per repo), a daily rollup a year. He proposes trims to `AGENTS.md` and `CLAUDE.md` as a diff; approving one puts it on branch `dexter-trims-<id>` for a person to merge. Off deletes everything he kept (`src/dexter.ts`).

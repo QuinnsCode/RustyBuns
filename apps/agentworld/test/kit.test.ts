@@ -152,6 +152,25 @@ every(() => {
   expect((await heard("nobody")).sort()).toEqual(["error: model nobody.glb: the room keeps no nobody.glb", "error: stands [[7,0,20],[13,12,20]]"]);
 });
 
+test("every shaped ground, cut by a peak, a lake and a river, has heightAt on its mesh; wavy water, fish and swimmers run with no errors", async () => {
+  const text = `import { ground, peak, lake, river, water, fish, swimmers, trees, heightAt, every } from "@world/kit";
+let worst = 0;
+const off = (m) => { const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) worst = Math.max(worst, Math.abs(p.getY(i) - heightAt(p.getX(i), p.getZ(i)))); };
+for (const type of ["valley", "mountains", "coast", "canyon", "terraces"]) off(ground({ type, seed: 3 }));
+const land = ground({ type: "island" });
+peak({ x: -10, z: -10 });
+lake({ x: 20, z: 10, r: 10 });
+river([[-30, -40], [-5, 0], [10, 50]]);
+off(land);
+water({ waves: true, current: [2, 1] });
+const shoal = fish(20), pods = [swimmers("ducks"), swimmers("dolphins"), swimmers("whale")];
+trees(40);
+let n = 0;
+every(() => { if (++n === 5) console.error("ground " + JSON.stringify([worst < 1e-4, !!shoal, pods.map((p) => p.length > 0)])); });`;
+  expect(await call("page_write_file", { path: "world.js", text })).toMatchObject({ ok: true });
+  expect(await heard("ground")).toEqual(["error: ground [true,true,[true,true,true]]"]);
+});
+
 test("the About page ends in the shared links, this year's © and the way back to QNTBR", async () => {
   await load(chrome.cdp, tab, `${origin}/about`, 500);
   expect(await tab.eval<string>(`document.querySelector(".site-foot").innerText`)).toContain(`© ${new Date().getFullYear()}`);

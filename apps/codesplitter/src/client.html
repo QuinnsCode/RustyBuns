@@ -218,6 +218,8 @@
   .drail button:hover, .drail button.on { background: var(--select); color: var(--fg); }
   .drail svg.lucide { width: 14px; height: 14px; vertical-align: 0; }
   .dpanels > [hidden] { display: none; }
+  /* A remote's address or a backup's folder is one long word: it wraps in the narrow dock (290px) instead of running out of the card. */
+  .setup-card code, #backups code { overflow-wrap: anywhere; }
   @container (min-width: 620px) { .dpanels { columns: 300px; column-gap: 0; } .dpanels .sec { break-inside: avoid; } }
   /* The Wow me tour: a card in the corner, and a ring round whatever it's showing. */
   .tour { position: fixed; left: 16px; bottom: 56px; z-index: 60; width: min(360px, calc(100vw - 32px)); box-sizing: border-box; display: grid; gap: 8px; padding: 14px 16px; background: var(--bg); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.18); font-size: 14px; }
@@ -264,6 +266,12 @@
   .sec p { margin: 0 0 6px; } .sec .btn { margin: 2px 4px 2px 0; }
   .sec .run { padding: 6px 0; border-top: 1px solid var(--border); display: grid; gap: 2px; } .sec .run:first-child { border-top: 0; }
   .sec .run .st { font: 500 11px/1.4 var(--mono); color: var(--muted); } .sec .run .st.running { color: var(--accent-ink); } .sec .run .st.failed { color: var(--del-fg); } .vuln { color: var(--del-fg); font-weight: 600; }
+  /* The Terminal tab (src/terminal.ts): black and white, the prompt mark orange. */
+  .term { display: flex; flex-direction: column; gap: 8px; padding: 12px; height: 100%; box-sizing: border-box; }
+  .term-say { font-size: 13px; color: var(--muted); } .term-say[hidden] { display: none; }
+  .term-out { flex: 1; min-height: 240px; margin: 0; padding: 12px; overflow: auto; background: #0a0a0a; color: #f2f2f2; border-radius: 8px; font: 13px/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .term-in { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: #0a0a0a; border-radius: 8px; } .term-in[hidden] { display: none; }
+  .term-in span { color: var(--accent-glow); font: 600 13px var(--mono); } .term-in input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: #f2f2f2; font: 13px var(--mono); }
   .chain { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; } .chain .step { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
   .chain .step button { border: 0; background: none; cursor: pointer; padding: 2px 6px; font: inherit; color: inherit; } .chain .step:not(.on) { opacity: .45; } .chain .step.on { border-color: var(--accent); }
   .chain .step sup { font: 600 9px var(--mono); color: var(--muted); margin-right: 2px; } .chain .step .up { padding: 2px 3px; color: var(--muted); } .unverified { color: var(--accent-ink); font-weight: 600; }
@@ -1235,6 +1243,8 @@
 const C = {};
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+/** A panel whose read failed says why in the server's words ("only the repo's owner can run a preview deploy"), not just "unavailable". */
+const unavailable = (el, e) => { el.innerHTML = `<span class="muted">${esc(e instanceof Error && e.message || "unavailable")}</span>`; };
 const icon = (name, cls = "") => `<i data-lucide="${name}"${cls ? ` class="${cls}"` : ""}></i>`;
 // A kit dialog (ui.dialog) whose body is this markup. It leaves the page when it closes, however it closes (Esc, a tap outside, a button).
 function kitDialog(title, markup) {
@@ -1335,10 +1345,13 @@ const api = (path, body, method, headers = {}) => {
   sharedGets.clear();
   return apiCall(path, body, method, headers);
 };
+/** A failure that came with no words (a proxy's page, a host that restarted under the page): a sentence, never a bare number. */
+const bareFailure = (status) => status === 401 || status === 403 ? "This page lost its way in. Reload it and try again"
+  : status >= 500 ? "Something went wrong on the app's side. Try again in a minute" : `That didn't work (${status}). Try again`;
 const apiCall = async (path, body, method, headers = {}) => {
   const r = await fetch("/api" + path, body === undefined && !method ? {} : { method: method || "POST", headers: { "content-type": "application/json", ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j.error || j.message || r.status), { failure: { status: r.status, method: method || "POST", path }, retryAfter: j.retryAfter });
+  if (!r.ok) throw Object.assign(new Error(j.error || j.message || bareFailure(r.status)), { failure: { status: r.status, method: method || "POST", path }, retryAfter: j.retryAfter });
   // A place in a limit's line is an object; a deploy's own {queued: true} (a commit landing mid-run) isn't one.
   return r.status === 202 && typeof j.queued === "object" && j.queued ? inLine(j.queued) : j;
 };
@@ -2869,7 +2882,7 @@ const saveDock = (d) => { try { localStorage.setItem("cs_dock", JSON.stringify({
 /** The details side's tabs: the code itself, the repo as hosted here, and what it can do and ships (#1773: three tabs, not four). */
 const DOCK_TABS = [["code", "file-code", "Code"], ["hosted", "server", "Hosted"], ["features", "sparkles", "Features"]];
 const DOCK_TAB_OF = {
-  hosted: ["upstream", "mirror", "crew", "webhooks", "audit-log", "delete-this-repo"],
+  hosted: ["upstream", "backups", "mirror", "crew", "webhooks", "audit-log", "delete-this-repo"],
   features: ["agents", "beam", "dependencies", "rusty-buns", "deploy", "preview-deploy"],
 };
 const dockTabOf = (key) => Object.keys(DOCK_TAB_OF).find((t) => DOCK_TAB_OF[t].includes(key)) ?? "code";
@@ -4208,6 +4221,7 @@ const views = {
       <button class="btn ghost" id="tour-here" title="Let's show you around: this page, a step at a time">${icon("compass")}</button>
       ${playButton(`r/${owner}/${repo}`)}
       <a class="btn ghost" href="/gitpath?repo=${encodeURIComponent(owner)}/${encodeURIComponent(repo)}" title="gitpath: this repo's busiest files as a git graph, with a runner on the hot path" aria-label="gitpath">${icon("route")}</a>
+      <a class="btn ghost" id="terminal-tab" href="#/t/${owner}/${repo}" title="Terminal: a Linux shell in your browser, with this repo's files read-only at /repo and no network" aria-label="Terminal">${icon("square-terminal")}</a>
       ${isOwner ? `<a class="btn ghost" href="#/health/${owner}/${repo}" title="dependencies: each package against the latest release, with a health score" aria-label="dependencies">${icon("heart-pulse")}</a>` : ""}
       ${followButton({ owner, repo })}
       <a class="btn" href="#/m/${owner}/${repo}" title="this repo's agents and branches, laid out for a phone">${icon("smartphone")}Phone</a>
@@ -4335,6 +4349,7 @@ const views = {
     return sec("info", "About", `<p><span class="badge" title="${r.visibility === "private" ? "Private: only the crew can see it" : "Public: anyone can read it"}">${icon(r.visibility === "private" ? "lock" : "globe")}${r.visibility === "private" ? "Private" : "Public"}</span> ${from}</p><button class="btn" data-gitmap title="the vein: who this repo listens to, its branches and its history, with the crew's pulse running through it">${icon("git-fork")}Vein</button>`, r.visibility === "private" ? "Private: only the crew can see it. Share single lines from any file." : "Public: anyone can read it and play its backrooms.")
       + (owner === me() && r.mirror ? sec("refresh-cw", "Upstream", `<div id="mirror"><span class="muted">…</span></div>`) : "")
       + (!r.mirror && r.upstream?.startsWith("github:") && r.upstream_commit ? sec("git-fork", "Upstream", `<div id="listen" data-pics><span class="muted">…</span></div>`) : "")
+      + (r.backups ? sec("copy", "Backups", `<div id="backups"><span class="muted">…</span></div>`, "Every commit is copied to each backup: branches, tags and notes, never forced. Put one on another disk and one on another machine. Then a lockout or a dead disk loses nothing.") : "")
       + (owner === me() && r.mirrorable ? sec("refresh-cw", "Mirror", `<div id="mirror-turn"><span class="muted">…</span></div>`) : "")
       + sec("users", "Crew", `<p>${[owner, ...r.collaborators].map((c) => `<span class="crew-pulse"><a href="#/u/${esc(c)}">@${esc(c)}</a><span data-pulse="${esc(c)}"></span></span>`).join("")}</p>${owner === me() ? '<div id="pending"></div>' : ""}`)
       + (r.canWrite ? sec("messages-square", "Threads", `<div id="threads" class="t-list"><span class="muted">…</span></div>`, "Each agent run is a thread: the crew and the agent in one room. Name someone with @handle and it lands in their inbox.") : "")
@@ -4352,6 +4367,17 @@ const views = {
         <input name="name" placeholder="type ${esc(repo)} to confirm" autocomplete="off" required><div><button class="btn" style="color:var(--del-fg)" title="Delete ${esc(owner)}/${esc(repo)}">${icon("trash-2")}</button></div></form>`, "Gone for good here: its files, branches, cuts, shares, logs and git. GitHub never hears, and a stack it deployed stays up.") : "");
   },
   /** A mirror's standing with upstream: in step, down (and since when), refused, held, a clash or rewritten history to settle. */
+  /** A repo that isn't a mirror, on the desktop: its backup copies on their own, without an upstream (#6654). */
+  async wireBackups(owner, repo) {
+    const el = $("#backups");
+    if (!el) return;
+    const backs = await api(`/repos/${owner}/${repo}/backups`).catch((e) => ({ failed: e.message }));
+    if (backs.failed) { el.innerHTML = `<span class="muted">${esc(backs.failed)}</span>`; return; }
+    const { rows, add } = backupParts(repo, backs);
+    el.innerHTML = `<ul style="list-style:none;padding:0;margin:0;display:grid;gap:4px;font-size:13px">${rows || `<li class="muted">${icon("copy")}No backups yet. Its git lives on this machine only.</li>`}</ul>${add}`;
+    icons();
+    wireBackupParts(el, owner, repo, () => views.wireBackups(owner, repo));
+  },
   async wireMirror(owner, repo, body) {
     const el = $("#mirror");
     if (!el) return;
@@ -4395,8 +4421,7 @@ const views = {
     const gateLine = m.mode !== "out" ? "" : m.gated ? `<li>${icon("shield-check")}Checks run <b>here first</b>. Main goes out only after they pass on that commit.</li>`
       : `<li>${icon("shield-alert")}Checks don't run here, so main goes out <b>untested</b>. <a href="#" data-checks-here="1">Run checks here first</a></li>`;
     const backs = m.backups ?? [];
-    const backRows = backs.map((b) => `<li>${icon(b.error ? "alert-triangle" : "archive")}<code>${esc(b.shown)}</code> ${b.error ? `<span class="tag fail">${esc(b.error)}</span>` : b.lastAt ? `<span class="muted">copied ${ago(b.lastAt)}${b.lastSha ? ` at <code>${esc(b.lastSha.slice(0, 7))}</code>` : ""}</span>` : `<span class="muted">not copied yet</span>`} <a href="#" data-backup-off="${esc(b.target)}" title="Stop copying there. The copy itself stays">${icon("x")}</a></li>`).join("");
-    const backAdd = backs.length < 3 ? `<form id="backup-add" class="row" style="gap:6px;margin-top:4px"><input name="where" aria-label="Where the backup goes" placeholder="/Volumes/Spare/${esc(repo)}.git, ~/backups/${esc(repo)}.git or ssh://bob/~/${esc(repo)}.git" style="flex:1;min-width:0"><button class="btn">${icon("plus")}Add a backup</button></form>` : "";
+    const { rows: backRows, add: backAdd } = backupParts(repo, backs);
     const setup = `<div class="setup-card" style="border:1px solid var(--border, #d0d7de);border-radius:10px;padding:10px 12px;margin-bottom:10px">
       <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">${modes.map(([k, ic, label, tip]) => `<button class="btn${m.mode === k ? " primary" : ""}" data-mode="${k}" title="${esc(tip)}" aria-pressed="${m.mode === k}">${icon(ic)}${label}</button>`).join("")}</div>
       <ul style="list-style:none;padding:0;margin:0;display:grid;gap:4px;font-size:13px"><li>${truthLine}</li><li>${flowLine}</li>${gateLine}
@@ -4426,19 +4451,7 @@ const views = {
       e.preventDefault();
       try { await api(`/repos/${owner}/${repo}/checks/settings`, { where: "here" }, "PUT"); toast("Checks run here first now"); views.wireMirror(owner, repo, {}); } catch (err) { toast(err.message); }
     });
-    $("#backup-add")?.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const form = e.currentTarget, t = form.elements.namedItem("where").value.trim();
-      if (!t) return;
-      form.querySelector("button").disabled = true;
-      try { await api(`/repos/${owner}/${repo}/backups`, { target: t }); toast("Backup added, and copied"); } catch (err) { toast(err.message); }
-      views.wireMirror(owner, repo);
-    });
-    el.querySelectorAll("[data-backup-off]").forEach((b) => b.addEventListener("click", async (e) => {
-      e.preventDefault();
-      try { await api(`/repos/${owner}/${repo}/backups`, { target: b.dataset.backupOff }, "DELETE"); toast("Stopped copying there. The copy stays"); } catch (err) { toast(err.message); }
-      views.wireMirror(owner, repo);
-    }));
+    wireBackupParts(el, owner, repo, () => views.wireMirror(owner, repo));
     el.querySelectorAll("[data-crew]").forEach((b) => b.addEventListener("click", (e) => {
       e.preventDefault();
       // Once it's up it's up: the first click says so, the second does it.
@@ -4661,9 +4674,9 @@ const views = {
     const el = $("#deps"), base = `/repos/${owner}/${repo}/deps`;
     if (!el) return;
     const fitKey = `${owner}/${repo}`;
-    const [d, watch, fit] = await Promise.all([api(base).catch(() => null), api("/watch").catch(() => null), (fits[fitKey] ??= api(`/repos/${fitKey}/fit`).catch(() => null))]);
+    const [d, watch, fit] = await Promise.all([api(base).catch((e) => e), api("/watch").catch(() => null), (fits[fitKey] ??= api(`/repos/${fitKey}/fit`).catch(() => null))]);
     if (!fit?.verdict) delete fits[fitKey];
-    if (!d) { el.innerHTML = '<span class="muted">unavailable</span>'; return; }
+    if (!d || d instanceof Error) { unavailable(el, d); return; }
     const s = d.settings, rep = d.report;
     // What the doctor can do here: with a Rusty Buns setup it tests and previews; a TypeScript or Rust repo without one is nudged to box it.
     const rb = d.can_preview ? `<p class="muted" style="margin:0 0 6px">${icon("check")} Rusty Buns setup found: updates are tested in a throwaway clone and can be preview-deployed before they reach a branch.</p>`
@@ -4954,8 +4967,8 @@ const views = {
     const poll = async (force) => {
       clearTimeout(timer);
       if (!document.body.contains(el)) return;
-      const d = await api(base).catch(() => null);
-      if (!d) { el.innerHTML = '<span class="muted">unavailable</span>'; return; }
+      const d = await api(base).catch((e) => e);
+      if (!d || d instanceof Error) { unavailable(el, d); return; }
       const running = d.run?.steps.find((x) => x.status === "running")?.key;
       if (running && !picked) sel = running;
       draw(d, force);
@@ -4968,8 +4981,8 @@ const views = {
   async wireHooks(owner, repo, secret) {
     const el = $("#hooks"), base = `/repos/${owner}/${repo}/hooks`;
     if (!el) return;
-    const d = await api(base).catch(() => null);
-    if (!d) { el.innerHTML = '<span class="muted">unavailable</span>'; return; }
+    const d = await api(base).catch((e) => e);
+    if (!d || d instanceof Error) { unavailable(el, d); return; }
     const when = (t) => new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
     const st = (x) => `<span class="st ${x.status === "failed" ? "failed" : x.status === "pending" ? "running" : ""}">${x.status}${x.code ? ` · ${x.code}` : ""}</span>`;
     el.innerHTML = `${secret ? `<p style="font-size:12px">Its secret, shown this once: sign-check <code>X-CodeSplitter-Signature</code> (<code>X-Hub-Signature-256</code> on a GitHub-mode hook) with it.</p><div class="copyline"><input readonly value="${esc(masked(secret))}" title="hidden: copy it with the button"><button class="btn" id="hook-secret" title="copy the secret">${icon("copy")}</button></div>` : ""}
@@ -5044,8 +5057,8 @@ const views = {
     const poll = async () => {
       clearTimeout(timer);
       if (!document.body.contains(el)) return;
-      const d = await api(base).catch(() => null);
-      if (!d) { el.innerHTML = '<span class="muted">unavailable</span>'; return; }
+      const d = await api(base).catch((e) => e);
+      if (!d || d instanceof Error) { unavailable(el, d); return; }
       const running = d.run?.steps.find((s) => s.status === "running")?.key;
       if (running && !el.dataset.picked) sel = running;
       draw(d);
@@ -5091,7 +5104,7 @@ const views = {
         ${p ? `<div data-src="plan">${flowRow(STAGE_PLAN, by(p), planSel)}</div>${runTicker(p)}` : ""}
         ${ok ? (rows.length ? `<div style="display:grid;gap:2px;font:12px var(--mono)">${rows.map((r) => `<span style="${/delete|replace|unbind/.test(r.action) ? "color:var(--del-fg)" : ""}">${icon(ACT[r.action] ?? "circle")} ${esc(r.id)} <b>${esc(r.action)}</b></span>`).join("")}</div>` : `<span class="muted" style="font-size:12px">No changes: ${esc(p.stage)} already matches this commit.</span>`) : ""}
         ${ok && gone.length ? `<span style="font-size:12px">${icon("triangle-alert")} This deploy ${gone.map((r) => `${r.action === "unbind" ? "unbinds" : r.action === "replace" ? "replaces" : "deletes"} <code>${esc(r.id)}</code>`).join(", ")}. If that is meant, tick Allow deletes; if not, put it back in <code>rustybuns.config.ts</code>.</span>` : ""}
-        ${stale ? `<span class="muted" style="font-size:12px">${p.stage !== s.stage ? `That plan was for ${esc(p.stage)}` : "main moved since this plan"}: plan again to arm Deploy.</span>` : ""}
+        ${stale ? `<span class="muted" style="font-size:12px">${p.stage !== s.stage ? `That plan was for ${esc(p.stage)}` : "the code changed since this plan"}: plan again to arm Deploy.</span>` : ""}
         ${p?.note ? `<span class="muted" style="font-size:12px">${esc(p.note)}</span>` : ""}
         ${runFix(p, `plan ${owner}/${repo} against ${p?.stage}`)}${planSel && p ? log(p, planSel) : ""}</div>`;
     };
@@ -5266,8 +5279,8 @@ const views = {
     const poll = async () => {
       clearTimeout(timer);
       if (!document.body.contains(el)) return;
-      const d = await api(base).catch(() => null);
-      if (!d) { el.innerHTML = '<span class="muted">unavailable</span>'; return; }
+      const d = await api(base).catch((e) => e);
+      if (!d || d instanceof Error) { unavailable(el, d); return; }
       // Follow the step that's running, unless someone picked one.
       const running = d.run?.steps.find((s) => s.status === "running")?.key;
       if (running && !el.dataset.picked) sel = running;
@@ -5542,6 +5555,7 @@ const views = {
     views.wireDeps(owner, repo);
     views.wireFit(owner, repo);
     views.wireMirror(owner, repo);
+    views.wireBackups(owner, repo);
     views.wireListen(owner, repo);
     views.wireBeams(owner, repo, r);
     views.wireThreads(owner, repo);
@@ -5704,6 +5718,31 @@ const views = {
     mountExplorer($("#tree"), `r/${owner}/${repo}`, (d) => api(treeQ(owner, repo, d)), href, dir, r.canWrite && newFileIn(owner, repo));
     if ($("#add")) { popover($("#add")); $("#newfile").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target; await api(`/repos/${owner}/${repo}/files`, { path: f.path.value, content: f.content.value }); location.hash = `#/f/${owner}/${repo}/${encodeURIComponent(f.path.value)}`; }); }
     icons();
+  },
+
+  // The Terminal tab (#6887): Alpine Linux in the browser over this repo's files, read-only at /repo. Nothing of it
+  // loads with the page: src/terminal.ts (and unkernel, from /unkernel/<version>/) load once this view opens.
+  async t(owner, repo) {
+    const [r, here] = await Promise.all([api(`/repos/${owner}/${repo}`), branchHere(owner, repo)]);
+    r.here = here;
+    ctx = { view: "t", owner, repo, canWrite: r.canWrite, isOwner: owner === me(), visibility: r.visibility, clone: r.clone };
+    const href = (e) => e.type === "dir" ? `#/r/${owner}/${repo}${e.path ? "/" + encodeURIComponent(e.path) : ""}` : `#/f/${owner}/${repo}/${encodeURIComponent(e.path)}`;
+    app.innerHTML = workbench(views.repoHead(owner, repo, r), {
+      tab: `${icon("square-terminal")}Terminal`,
+      bar: `${crumbs(`#/r/${owner}/${repo}`, repo, "")}<span class="grow"></span>`,
+      body: `<div class="term" id="term"></div>`,
+      details: sec("square-terminal", "Terminal", `<p>Alpine Linux, running in this tab. It has no network, and nothing you do in it leaves the page.</p><p><code>/repo</code> is this repo${here.on ? ` on <code>${esc(here.on)}</code>` : ""}, read-only. Try <code>ls /repo</code> or <code>cat /repo/README.md</code>.</p>`)
+        + sec("scale", "Licenses", `<p class="muted" style="font-size:13px">The Linux kernel and BusyBox in it are GPL-2.0, shipped unmodified from <a href="https://github.com/pithings/unkernel" rel="noopener">unkernel</a>; its SDK is MIT.</p><p id="term-licenses" class="muted" style="font-size:13px"></p>`),
+      status: views.repoStatus(r, null),
+    });
+    views.wireRepoHead(owner, repo, r);
+    mountExplorer($("#tree"), `r/${owner}/${repo}`, (d) => api(treeQ(owner, repo, d)), href, "", false);
+    icons();
+    const turn = routeN, { openTerminal, unkernelBase } = await import("/terminal.js");
+    if (turn !== routeN) return;
+    $("#term-licenses").innerHTML = ["LICENSE", "LICENSE-MIT", "THIRD-PARTY.md", "SOURCE.md"].map((f) => `<a href="${unkernelBase}${f}" rel="noopener">${f}</a>`).join(" · ");
+    const opened = openTerminal($("#term"), { owner, repo, branch: here.on ?? null, api: (p) => api(p) });
+    fileLeave = () => { opened.then((t) => t.stop(), () => {}); };
   },
 
   // A level: browse it read-only; fork it to edit.
@@ -8521,7 +8560,7 @@ async function guide() {
 }
 
 // Views and how many plain segments come before a path tail: #/f/owner/repo/<path>.
-const FIXED = { f: 2, r: 2, l: 1, b: 2, health: 2 };
+const FIXED = { f: 2, r: 2, t: 2, l: 1, b: 2, health: 2 };
 // Settles when the page has drawn, so an agent's tool call can answer with where it landed.
 let routing = Promise.resolve();
 let routeN = 0;   // which route() is the latest: one a newer route replaced keeps its errors to itself
@@ -9023,15 +9062,39 @@ async function askUsageModal() {
   d.el.querySelector("#usage-no").addEventListener("click", () => answer(false));
   d.open();  // Esc leaves it unanswered: asked again next visit
 }
-/** Where eqosys's New game sends a maker: /?starter=<id>&title=<title>. Asks once, then makes the repo from the starter game (POST /api/github/starter). */
+/** Where eqosys's New game sends a maker: /?starter=<id>&title=<title>. Asks once, then makes the repo from the starter game (POST /api/github/starter).
+ * eqosys's Make door sends them to the same address later: a game they already made opens, rather than asking to make it again. */
 function starterLink() {
   const q = new URLSearchParams(location.search), id = q.get("starter");
   if (!id) return false;
   const title = q.get("title") || "";
   if (!me()) { toast("Sign in (top right), then press New game on eqosys again."); return true; }
   history.replaceState(null, "", location.pathname + location.hash);
-  starterDialog(id, title);
+  const mine = `${encodeURIComponent(me())}/${encodeURIComponent(id)}`;
+  api(`/repos/${mine}`).then(() => { location.hash = `#/r/${mine}`; }, () => starterDialog(id, title));
   return true;
+}
+/** A repo's backup copies as list rows (each with its stop link) and, under three, the form that adds one. */
+function backupParts(repo, backs) {
+  const rows = backs.map((b) => `<li>${icon(b.error ? "alert-triangle" : "archive")}<code>${esc(b.shown)}</code> ${b.error ? `<span class="tag fail">${esc(b.error)}</span>` : b.lastAt ? `<span class="muted">copied ${ago(b.lastAt)}${b.lastSha ? ` at <code>${esc(b.lastSha.slice(0, 7))}</code>` : ""}</span>` : `<span class="muted">not copied yet</span>`} <a href="#" data-backup-off="${esc(b.target)}" title="Stop copying there. The copy itself stays">${icon("x")}</a></li>`).join("");
+  const add = backs.length < 3 ? `<form data-backup-add class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap"><input name="where" aria-label="Where the backup goes" placeholder="/Volumes/Spare/${esc(repo)}.git, ~/backups/${esc(repo)}.git or ssh://bob/~/${esc(repo)}.git" style="flex:1 1 200px;min-width:0"><button class="btn">${icon("plus")}Add a backup</button></form>` : "";
+  return { rows, add };
+}
+/** Adding and stopping backups inside `el`, then `again` to redraw. */
+function wireBackupParts(el, owner, repo, again) {
+  el.querySelector("[data-backup-add]")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const form = e.currentTarget, t = form.elements.namedItem("where").value.trim();
+    if (!t) return;
+    form.querySelector("button").disabled = true;
+    try { await api(`/repos/${owner}/${repo}/backups`, { target: t }); toast("Backup added, and copied"); } catch (err) { toast(err.message); }
+    again();
+  });
+  el.querySelectorAll("[data-backup-off]").forEach((b) => b.addEventListener("click", async (e) => {
+    e.preventDefault();
+    try { await api(`/repos/${owner}/${repo}/backups`, { target: b.dataset.backupOff }, "DELETE"); toast("Stopped copying there. The copy stays"); } catch (err) { toast(err.message); }
+    again();
+  }));
 }
 /** New app from the starter game, asked for here: its name and title, then POST /api/github/starter. The eqosys link, the
  * repo bar's "From the starter" and ⌘K all open this one. */

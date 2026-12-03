@@ -57,7 +57,7 @@ test("a preview runs only the commit the deploy review cleared: a clone of anyth
   runner.exec = async (cmd, cwd, out, env) => cmd.includes("rev-parse") ? (out(`${"b".repeat(40)}\n`), 0) : exec(cmd, cwd, out, env);
   expect((await send("ryan", "/api/repos/ryan/lab/preview", {})).status).toBe(202);
   const run = await finish(call);
-  expect(run.note).toContain("main moved");
+  expect(run.note).toContain("the code changed after it was checked");
   expect(ran.some((l) => l === "bun install" || l.includes("rustybuns deploy"))).toBe(false);
 });
 
