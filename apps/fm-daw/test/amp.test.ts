@@ -315,3 +315,53 @@ test("each pedal on its own cables: fuzz into drive into the amp, swapped by re-
   expect(compiled.problems.map((p) => [p.kind, p.items])).toContainEqual(["loop", ["fuzz"]]);
   expect(audibleChains(looped, compiled)).toEqual([]);
 });
+
+test("a clean pass through: Bypass hands the tone back untouched and fades in and out, and every head plays clean at Gain 0", () => {
+  const F = 220, tone = (i: number) => 0.3 * Math.sin((2 * Math.PI * F * i) / SR);
+  const settings = (amp: (typeof AMPS)[number], bypass: boolean, gain = amp.knobs.gain): AmpSettings =>
+    ({ amp: amp.id, pedal: null, drive: 0, knobs: { ...amp.knobs, gain, noise: 0, depth: 0 }, bypass, oversample: 4, swaps: {}, mic: { at: 0.3, angle: 0 } });
+  // Plays `blocks` of the tone through the page's speaker path, from sample `at`.
+  const run = (head: Head, at: number, blocks: number) => {
+    const x = new Float32Array(BLOCK), l = new Float32Array(BLOCK), r = new Float32Array(BLOCK), outL: number[] = [], outR: number[] = [];
+    for (let b = 0; b < blocks; b++) {
+      for (let i = 0; i < BLOCK; i++) x[i] = tone(at + b * BLOCK + i);
+      head.play(x, l, r, BLOCK);
+      outL.push(...l); outR.push(...r);
+    }
+    return { l: outL, r: outR };
+  };
+  const steepest = (y: number[]) => y.slice(1).reduce((m, v, i) => Math.max(m, Math.abs(v - y[i])), 0);
+
+  // Bypassed from the start: the dry tone, sample for sample, on both sides.
+  const head = new Head(SR);
+  head.set({ t: "set", settings: settings(AMPS[2], true), v: 1 });
+  const dry = run(head, 0, 40);
+  for (let i = 0; i < dry.l.length; i++) expect(Math.abs(dry.l[i] - tone(i))).toBeLessThan(1e-6);
+  expect(dry.r).toEqual(dry.l);
+  // Off and back on: never a step steeper than the amp or the tone take by themselves (no click).
+  head.set({ t: "set", settings: settings(AMPS[2], false), v: 2 });
+  const into = run(head, 40 * BLOCK, 200);
+  head.set({ t: "set", settings: settings(AMPS[2], true), v: 3 });
+  const back = run(head, 240 * BLOCK, 40);
+  const amp = steepest(into.l.slice(100 * BLOCK)), dryStep = steepest(dry.l);
+  expect(steepest(into.l.slice(0, 8 * BLOCK))).toBeLessThan(1.2 * Math.max(amp, dryStep));
+  expect(steepest(back.l)).toBeLessThan(1.2 * Math.max(amp, dryStep));
+  for (let i = 10 * BLOCK; i < back.l.length; i++) expect(Math.abs(back.l[i] - tone(240 * BLOCK + i))).toBeLessThan(1e-6);
+
+  // Gain 0 on each head: under 2% distortion (harmonics 2 to 8 against the fundamental), within 4 dB of each other.
+  const levels = AMPS.map((a) => {
+    const h = new Head(SR);
+    h.set({ t: "set", settings: settings(a, false, 0), v: 1 });
+    const y = run(h, 0, 375).l.slice(SR / 2);
+    const mag = (f: number) => {
+      let re = 0, im = 0;
+      y.forEach((v, i) => { const t = (2 * Math.PI * f * (SR / 2 + i)) / SR; re += v * Math.cos(t); im += v * Math.sin(t); });
+      return Math.hypot(re, im);
+    };
+    const fund = mag(F), harm = Math.hypot(...[2, 3, 4, 5, 6, 7, 8].map((k) => mag(k * F)));
+    expect([a.id, harm / fund < 0.02]).toEqual([a.id, true]);
+    return Math.sqrt(y.reduce((s, v) => s + v * v, 0) / y.length);
+  });
+  expect(20 * Math.log10(Math.max(...levels) / Math.min(...levels))).toBeLessThan(4);
+  expect(Math.min(...levels)).toBeGreaterThan(0.04);
+});
