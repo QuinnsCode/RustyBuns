@@ -74,7 +74,7 @@ export async function listOrgs(env: Env, user: User) {
   return results as { id: string; name: string; plan: string; created_at: number; role: Role }[];
 }
 
-export const ORG_TABLES = ["contacts", "companies", "deals", "activities", "changes", "webhooks", "webhook_deliveries", "api_keys", "audit", "memberships", "files", "plugins"] as const;
+export const ORG_TABLES = ["contacts", "companies", "deals", "activities", "changes", "webhooks", "webhook_deliveries", "api_keys", "audit", "memberships", "files", "plugins", "bookings"] as const;
 
 /** Every row of the org, then the org, then its files in R2 (a demo's go when the hourly sweep takes it). */
 export async function deleteOrg(env: Env, org: string) {

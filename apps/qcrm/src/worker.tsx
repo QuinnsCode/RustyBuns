@@ -5,6 +5,7 @@ import { handleApi, handleQueue } from "./api.ts";
 import { Document } from "./app/Document.tsx";
 import { setCommonHeaders } from "./app/headers.ts";
 import { App } from "./app/pages/App.tsx";
+import { Book } from "./app/pages/Book.tsx";
 import { Demo } from "./app/pages/Demo.tsx";
 import { Home } from "./app/pages/Home.tsx";
 import { NotFound } from "./app/pages/NotFound.tsx";
@@ -64,7 +65,7 @@ const app = defineApp([
     return handleApi(request, await e(request));
   }),
   route("/.well-known/*", async ({ request }) => handleApi(request, await e(request))),
-  route("/robots.txt", ({ request }) => cached(`User-agent: *\nAllow: /\nDisallow: /app\nDisallow: /api\nSitemap: ${new URL(request.url).origin}/sitemap.xml\n`, "text/plain")),
+  route("/robots.txt", ({ request }) => cached(`User-agent: *\nAllow: /\nDisallow: /app\nDisallow: /api\nDisallow: /book\nSitemap: ${new URL(request.url).origin}/sitemap.xml\n`, "text/plain")),
   route("/sitemap.xml", ({ request }) => {
     const o = new URL(request.url).origin;
     const urls = ["/", "/demo", "/privacy"].map((p) => `<url><loc>${o}${p}</loc></url>`).join("");
@@ -75,6 +76,7 @@ const app = defineApp([
     route("/", () => <Home />),
     route("/demo", () => <Demo />),
     route("/privacy", () => <Privacy />),
+    route("/book/:token", ({ params }) => <Book token={params.token ?? ""} />),
     route("/app", () => <App />),
     route("/app/*", () => <App />),
     route("/*", ({ response }) => { response.status = 404; return <NotFound />; }),

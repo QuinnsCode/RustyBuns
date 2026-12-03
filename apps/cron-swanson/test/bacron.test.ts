@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { Bad } from "@rustybuns/util/guard";
-import { Cadence, Zone, describe, flow, next, type Cadence as C } from "../src/bacron.ts";
+import { Zone } from "@rustybuns/util/zone";
+import { Cadence, describe, flow, next, type Cadence as C } from "../src/bacron.ts";
 
 const t = (iso: string) => Date.parse(iso);
 
