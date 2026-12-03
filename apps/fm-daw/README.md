@@ -10,10 +10,16 @@
 
 **The door as a level select (trying it out):** `/door.html?menu=1` shows the three lanes as a game's levels over the eqosys night sky: Learn, Studio and Event, one in front at a time as a small 3D diorama on a plinth with a glow, its name and one line, and who is signed in in the corner. Left and right (arrow keys, a swipe, the chevrons) switch levels and stop at the ends; Enter or a click on the diorama opens that level's landing: the diorama small, a big **Enter** (its way in), **Settings** (light or dark, the headings' font, your account) and its things: Learn its lessons, Studio your saved rooms (signed in) and its tools, Event Host, **Join** and The Event. Esc goes back. Cmd+K has **Learn**, **Studio** and **Event**. Only the diorama in front moves; without WebGL (or with `&flat=1`) they are flat pictures. The door without `?menu=1` is as it was (`src/menu.ts`, `src/menu-scene.ts`; probe handle `qmenu.state()`, journey `test/front-door-menu.test.ts`).
 
-**Learn's card lists its lessons** (`LESSON_GROUPS` in `src/paths.ts`), each a link that starts it: five at the gear wall
-(lesson one in the gear room, `/studio.html?lesson=guitar`, signed out; `/jam.html?lesson=voice`, `pa`, `plugs`, `rack`: a room of your own with no form, and Enter puts the lesson's card
-up) and five on the tools' own pages (`?lesson=beat`, `mix`, `amp`, `build`, `plan`). **First lesson** is the guitar one. The
-crossover lesson, out of doors, has no link yet: the card ends on a greyed "… soon".
+**Learn is one course of 13 lessons** (`LESSON_GROUPS` in `src/paths.ts`, in the order a class takes them), each a link on
+Learn's card that starts it: eight at the gear wall (the four on the guitar rig in the gear room, signed out:
+`/studio.html?lesson=guitar`, `signal`, `gain`, `safe`; then `/jam.html?lesson=pa`, `plugs`, `rack`, `voice`: a room of your own
+with no form, and Enter puts the lesson's card up) and five on the tools' own pages (`?lesson=amp`, `build`, `beat`, `mix`,
+`plan`). **First lesson** is the guitar one. Every step is Simplified Technical English at high-school level: one action,
+short, a term explained the first time. A lesson's card opens on "Lesson n of 13. You will learn" (until a step goes
+green) and ends on "You can now" and a link to the next lesson; finishing one ticks it on Learn's card, kept in this
+browser (`src/lessons-done.ts`, read through a guard). Learn's card ends on the course plan for teachers,
+`/course.html` (`src/course-page.ts`): every lesson, its minutes, what it teaches, to print. The crossover lesson, out
+of doors, is not in the course.
 
 **The cards' backing is gig gear, drawn in CSS and inline SVG** (`door.html`, `.lane .apps`; nothing downloaded, nothing moves): worn-ink grain and grille cloth on all three, a haze rising in the lane's colour, and each lane's own motif faint behind its list: Learn a fretboard (its top frets only on a phone), Studio a speaker cone, Event a cymbal's lathing and a flight case's riveted corners. Strokes stay under a quarter opacity so the list keeps its contrast.
 
@@ -30,7 +36,7 @@ in the studio room.
 What each lane is for (owner, 2026-11-28), and where new work goes:
 - **Studio** (most of the work): the studio view you make music in, with the CAD (speakers, stages, event layouts) and the DJ decks. It's your own place to deck out, private or open.
 - **Event**: the social side. Worlds come together in one 3D place with picture and sound: hosts, performers and guests together. Getting in is #6533, the shared place is #6535.
-- **Learn** (low priority): patched together for now and kept as a mini sample (#6085). Fix a lesson that breaks; don't add new ones yet.
+- **Learn**: one course a high school class can follow from zero (owner, 2026-12-02: "flush out learning a LOT more, clear, concise"). Lesson words, order and course pages live in `src/paths.ts`; a new lesson gets its place in the course, its minutes and its "You will learn" there.
 
 **One kit, two storylines:** LEARN and Sound Guy Simulator ([apps/load-in](../load-in/README.md)) are the same gear: lessons here, a roadie's career there. A piece built here goes in a shared package so the game gets it too. The speaker, amp and rig models are in `@rustybuns/models/gear`. The rigs and spec sheets are in `@rustybuns/gear` (`SYSTEMS`, the catalog). Q Amp's heads are in `@rustybuns/gear/circuit` (`heads.ts`; this app builds each stage from its tscircuit board, and the game's show amp is Q Brit 3). The lesson step checker is `packages/gear` `steps.ts`.
 
