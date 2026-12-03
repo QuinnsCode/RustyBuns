@@ -1,8 +1,9 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Login, WELCOME } from "../src/app/Login.tsx";
-import { Privacy } from "../src/app/pages.tsx";
-import { playOf } from "../src/apps.ts";
+import { Home, Privacy } from "../src/app/pages.tsx";
+import { APPS, playOf, type QApp } from "../src/apps.ts";
+import type { Listing } from "../src/listings.ts";
 import { askOf, opensOn } from "../src/handle.ts";
 import { CONTACT_EMAIL } from "@rustybuns/util/report";
 import { pageCsp, spacesConnect } from "../src/csp.ts";
@@ -63,4 +64,17 @@ test("the sign-in page draws Lexend from eqosys's own /fonts, and no page or pol
     expect(csp).not.toMatch(google);
     expect(csp).toContain("font-src 'self'");
   }
+});
+
+test("a studio's game listed this month and not played yet sits in New in the Library, above the rows; none new, no shelf", () => {
+  const now = Date.now(), day = 86_400_000;
+  const listing = (id: string, name: string, at: number): Listing => ({ id, name, kind: "game", genre: "Games", origins: [`https://${id}.example`], starts: ["play"], maturity: "experimental",
+    studio: { id: "moon", name: "Moonlight Games" }, state: "listed", note: "", at });
+  const home = (apps: QApp[]) => renderToStaticMarkup(<Home apps={apps} counts={new Map()} t0={0} me={{ id: "1", email: "a@example.com", name: "Ada" }} mine={undefined} hub={null} everyone={null} unlocks={new Map()} tab="library" />);
+  const html = home([...APPS, listing("moon-hop", "Moon Hop", now - 2 * day), listing("old-kite", "Old Kite", now - 40 * day)]);
+  const shelf = html.slice(html.indexOf('aria-label="New in the Library"'), html.indexOf('data-row="Games"'));
+  expect(shelf).toContain("Moon Hop");
+  expect(shelf).toContain("by Moonlight Games");
+  expect(shelf).not.toContain("Old Kite");
+  expect(home(APPS)).not.toContain("New in the Library");
 });

@@ -7,9 +7,10 @@ import { HostPage, MyEvents } from "./app/event-host.tsx";
 import { hostView, mineView } from "./event-host.ts";
 import { doorView, eventView } from "./event-pages.ts";
 import { Login } from "./app/Login.tsx";
+import { appView, backCookie, backOf } from "./back.ts";
 import { phaseAt } from "./app/Sky.tsx";
 import { THEME_SCRIPT } from "./app/Theme.tsx";
-import { appOf, appsOf, mayUse } from "./listings.ts";
+import { appsOf } from "./listings.ts";
 import { Document } from "./app/Document.tsx";
 import { hostAsks, myHostAsks } from "./host-asks.ts";
 import { authOn, isAdmin, meOf, onApple, providers, waysOf } from "./auth.ts";
@@ -121,11 +122,16 @@ const app = defineApp([
     route("/app/:id", async ({ request, params, response }) => {
       const conf = e(request);
       if (!authOn(conf)) { response.status = 503; return <ErrorPage status={503} />; }
-      const me = await meOf(request, conf), found = await appOf(conf, params.id), app = found && me && await mayUse(conf, found, me.id) ? found : undefined;
-      if (!me) return see("/login");
-      if (!app) { response.status = 404; return <ErrorPage status={404} />; }
+      // Signed out, ours and a listed studio game read like a shop page (Play asks for an account first, back.ts).
+      const v = await appView(request, conf, params.id), t0 = phaseAt(new URL(request.url).searchParams.get("at"));
+      if (v === "login") return see("/login");
+      if (!v) { response.status = 404; return <ErrorPage status={404} />; }
+      const { app, me } = v;
+      if (!me) return <AppPage app={app} mine={undefined} unlocks={new Map()} out t0={t0} />;
+      // Back from signing in: the way back is spent. Just made an account: the character maker is offered here once.
+      if (backOf(request)) response.headers.append("set-cookie", backCookie(request, null)!);
       const [[mine], unlocks, saves] = await Promise.all([members(conf, me.id), unlocksOf(conf, me.id), slotsOf(conf, me.id, app.id)]);
-      return <AppPage app={app} mine={mine?.apps.find((a) => a.app === app.id)} unlocks={unlocks} saves={saves} t0={phaseAt(new URL(request.url).searchParams.get("at"))} />;
+      return <AppPage app={app} mine={mine?.apps.find((a) => a.app === app.id)} unlocks={unlocks} saves={saves} fresh={new URL(request.url).searchParams.get("new") === "1"} t0={t0} />;
     }),
     route("/login", async ({ request, response }) => {
       const conf = e(request);
