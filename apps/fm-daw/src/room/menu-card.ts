@@ -60,7 +60,7 @@ const KEYS: readonly { key: string; icon: Icon; words: string }[] = [
   { key: "Drop", icon: "board", words: "Drop a tscircuit board's JSON: it stands as a pedal" },
   { key: "M", icon: "speakers", words: "Speakers up or down" },
   { key: "Tab", icon: "desk", words: "The desk: your strip and its sends" },
-  { key: "Esc", icon: "out", words: "Let go of the mouse: back to this card" },
+  { key: "Esc", icon: "out", words: "Pause: let go of the mouse" },
 ];
 
 /** A step's job as what to do and how: "Cable X into Y: F on ..." and "Cable X (an amp ...)" each split in two. */
@@ -77,12 +77,12 @@ const section = (id: string, title: string, body: string, open = false) =>
 /** The card's markup. The line under the name and the lesson's section are filled by menuLesson. */
 export function menuCard(): string {
   const builds = BUILDS.map((b) => `<li><span>${esc(b.words)}</span><span class="chain">${b.chain}</span></li>`).join("");
-  const keys = KEYS.map((k) => `<li><span class="key">${svg(k.icon)}<kbd>${k.key}</kbd></span><span>${esc(k.words)}</span></li>`).join("");
+  const keys = keysList();
   return `<div class="lvl"><span class="lvl-no">01</span><h1>Gear room</h1><span class="lvl-at">Warehouse bay</span></div>
 <p id="menu-now" aria-live="polite"></p>
 ${section("lesson", "Lesson", "", true)}
 ${section("builds", "What you can build here", `<ol class="builds">${builds}</ol>`)}
-${section("keys", "Keys", `<ul class="keys-list">${keys}</ul>`)}
+${section("keys", "Keys", keys)}
 <button id="play" type="button">${svg("play")}<span>Walk in</span></button>`;
 }
 
@@ -129,3 +129,6 @@ export function tapTips(root: Document): void {
     t?.classList.toggle("on");
   });
 }
+
+/** The keys as a list: on the start card and under the pause menu's Keys. */
+export const keysList = () => `<ul class="keys-list">${KEYS.map((k) => `<li><span class="key">${svg(k.icon)}<kbd>${k.key}</kbd></span><span>${esc(k.words)}</span></li>`).join("")}</ul>`;
