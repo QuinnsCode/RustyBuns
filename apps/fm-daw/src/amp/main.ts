@@ -998,14 +998,16 @@ Object.assign(window, {
     /**
      * The board as a real one (board-plan.ts): with no argument, what is on it, its limits, Auto route's lines and the
      * Feedback loop's note. `{ size, supply, put, take, auto, feedback }` change it first, as the Board panel does.
+     * Resolves once the speakers' meter reports only sound played with the board as it now is.
      */
-    boardPlan: (change: { size?: string; supply?: string; put?: string; take?: string; auto?: boolean; feedback?: number } = {}) => {
+    boardPlan: async (change: { size?: string; supply?: string; put?: string; take?: string; auto?: boolean; feedback?: number } = {}) => {
       if (change.size) boardActs.size(change.size);
       if (change.supply) boardActs.supply(change.supply);
       if (change.put) boardActs.put(change.put);
       if (change.take) boardActs.take(change.take);
       if (change.auto) boardActs.auto();
       if (change.feedback !== undefined) boardActs.feedback(change.feedback);
+      await threads?.heardLatest();
       const b = board();
       return {
         kit: { ...S.kit }, on: onBoard(), limits: boardLimits(), routed: [...routedWhy], refused: boardRefused, cable: cableHz() ?? null,

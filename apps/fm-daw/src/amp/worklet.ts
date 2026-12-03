@@ -16,6 +16,8 @@ class AmpProcessor extends AudioWorkletProcessor {
   private busyMs = 0;
   private frames = 0;
   private peak = 0;
+  /** The settings version `peak` was played with: a new one starts the peak afresh, so no report mixes two. */
+  private peakV = 0;
 
   constructor() {
     super();
@@ -33,7 +35,8 @@ class AmpProcessor extends AudioWorkletProcessor {
     if (this.input.length < n) this.input = new Float32Array(n);
     const src = inputs[0]?.[0];
     if (src) this.input.set(src.subarray(0, n)); else this.input.fill(0, 0, n);
-    this.peak = Math.max(this.peak, this.head.play(this.input, left, right, n));
+    const blockPeak = this.head.play(this.input, left, right, n);
+    if (this.head.heard !== this.peakV) { this.peakV = this.head.heard; this.peak = blockPeak; } else this.peak = Math.max(this.peak, blockPeak);
     // Date.now() ticks in whole milliseconds, but summed over a report it averages out.
     this.busyMs += Date.now() - t0;
     this.frames += n;
@@ -45,6 +48,7 @@ class AmpProcessor extends AudioWorkletProcessor {
         t: "meter",
         levels: rig ? rig.levels() : [],
         out: this.peak,
+        v: this.peakV,
         load: this.busyMs / ms,
         ...(loads && where ? { slots: chainLoads(loads, where, ms) } : {}),
         misses: this.head.live?.rig.misses ?? 0,

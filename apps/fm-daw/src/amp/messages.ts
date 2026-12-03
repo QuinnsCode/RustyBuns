@@ -69,8 +69,10 @@ export type FromAmp = {
   t: "meter";
   /** Each link's biggest swing in volts since the last report (pedal first if one is on, then each tube, then the tone stack). */
   levels: number[];
-  /** Peak of what went to the speakers, 0 to 1. */
+  /** Peak of what went to the speakers, 0 to 1, all of it played with settings version `v`. */
   out: number;
+  /** The settings version (`ToAmp` set's `v`) the speakers' sound in this report was played with. */
+  v?: number;
   /** Share of the audio thread's time budget the rig used, 0 to 1 (and more when it can't keep up). */
   load: number;
   /** With a `chain`: each slot's share of that budget, in chain order (the amp's includes its power stage and cab). */

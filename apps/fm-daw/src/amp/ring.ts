@@ -69,6 +69,8 @@ export class Head {
   live: Live | null = null;
   bypass = false;
   version = 0;
+  /** The settings version of the block the speakers last got: `version`, or a split's last part's, a few blocks behind. */
+  heard = 0;
   cuts: number[] = [];
   /** The scope, if it is on a link this thread plays. */
   readonly scope = new Scoped();
@@ -184,7 +186,7 @@ export class Head {
     if (!rig) return false;
     this.scope.keep(rig, this.split ? this.cuts : [], 0);
     if (this.cable) input = this.rollOff(input, n);
-    if (!this.split) { rig.process(input, output, n, outputR); return true; }
+    if (!this.split) { rig.process(input, output, n, outputR); this.heard = this.version; return true; }
     const silence = () => { output.fill(0, 0, n); outputR?.fill(0, 0, n); };
     if (n !== BLOCK) { silence(); this.late++; return true; }
     const f = this.frame++, os = rig.oversample;
@@ -193,7 +195,9 @@ export class Head {
     const want = f - this.hops, last = this.rings[this.rings.length - 1];
     if (want < 0) { silence(); return true; }
     if (wait) last.wait(want, wait);
-    if (!last.read(want, this.back, 2 * n)) { silence(); this.late++; return true; }
+    const got = last.read(want, this.back, 2 * n);
+    if (!got) { silence(); this.late++; return true; }
+    this.heard = got.version;
     // Through a Float32Array, as the one-thread rig writes it.
     this.out.set(this.back.subarray(0, n));
     output.set(this.out.subarray(0, n));
