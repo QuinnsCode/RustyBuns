@@ -1,7 +1,7 @@
 // The page's bot at the bell (src/opener.ts): it gives you a person's reaction time, it doesn't open the same way every
 // round, and each opening does what it says: a read comes in, a guard covers up, a flying knee leaps in and swings.
 import { expect, test } from "bun:test";
-import { bot } from "../src/bot.ts";
+import { bot, type Bot } from "../src/bot.ts";
 import { FEEL, FEELS, opening, REACT, temper, type Opening } from "../src/opener.ts";
 import { creature } from "../src/roster.ts";
 import { IDLE, newMatch, step, type Match } from "../src/sim.ts";
@@ -43,12 +43,15 @@ test("over many rounds it opens all three ways", () => {
 });
 
 // #6304 round 14: the sim can't walk a guard, so a spell held on the guard planted the bot facing its hitter (judges saw
-// the two stand and stare after a hit). Past the bell, a guard lasts one beat, then it steps round, at every feel.
-test.each(FEELS)("feel %s: past the bell, no guard is held longer than a beat", (feel) => {
+// the two stand and stare after a hit). Past the bell, a cover's guard lasts one beat, then it steps round, at every feel.
+// The bot under it keeps its own guards (a tank taking a wind-up, a dive met on the guard): those are src/bot.ts's, not a
+// cover's, so here it never guards and every guard seen is the cover's.
+const ownGuardsOff = (b: Bot): Bot => (m) => ({ ...b(m), guard: false });
+test.each(FEELS)("feel %s: past the bell, no cover holds its guard longer than a beat", (feel) => {
   let longest = 0, covered = 0;
   for (const seed of [1, 2, 3, 4, 5, 6]) {
     const m: Match = newMatch(creature("rougarou"), creature("sasquatch"));
-    const bots = [temper(bot(0, seed), 0, seed, "read", feel), temper(bot(1, seed * 7 + 1), 1, seed * 7 + 1, "read", feel)];
+    const bots = [temper(ownGuardsOff(bot(0, seed)), 0, seed, "read", feel), temper(ownGuardsOff(bot(1, seed * 7 + 1)), 1, seed * 7 + 1, "read", feel)];
     const run = [0, 0];
     while (!m.over) {
       step(m, [bots[0]!(m), bots[1]!(m)]);
