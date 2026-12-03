@@ -233,16 +233,24 @@ const keySwitch = (turned: boolean) => dataUri(`<defs>${CHROME}<radialGradient i
   <g transform="translate(0 9)"><circle cx="24" cy="25" r="21" fill="#000" fill-opacity=".55"/><circle cx="24" cy="24" r="21" fill="url(#cr)" stroke="#000"/><circle cx="24" cy="24" r="16" fill="url(#fc)" stroke="#000"/>
   <g transform="rotate(${turned ? 45 : -45} 24 24)"><rect x="21.5" y="9" width="5" height="30" rx="1" fill="#000"/><rect x="18" y="13" width="12" height="22" rx="3" fill="url(#cr)" stroke="#000"/><circle cx="24" cy="17" r="2" fill="#000"/><line x1="24" y1="22" x2="24" y2="33" stroke="#000" stroke-opacity=".5"/></g></g>
   <text x="0" y="7" font-size="7" font-family="${MONO}" fill="${INK}" fill-opacity=".8">USR</text><text x="35" y="7" font-size="7" font-weight="700" font-family="${MONO}" fill="${LANE_COLOURS[0]}">DEF</text>`, 48, 57);
+/** The guarded toggle: a bat toggle in a hazard-striped well, under a smoked clear lid on a chrome barrel hinge (the toggle
+ * shows through it), DEFAULTS engraved under the well. Lifted, the lid stands up on its hinge, seen edge-on above the well. */
 const guarded = (state: "shut" | "lifted" | "thrown") => {
+  const pink = LANE_COLOURS[0];
   const bat = state === "thrown"
-    ? `<rect x="31" y="9" width="6" height="15" rx="3" fill="url(#cr)" stroke="#000"/>`
-    : `<rect x="31" y="20" width="6" height="15" rx="3" fill="url(#cr)" stroke="#000"/>`;
-  const cover = state === "shut"
-    ? `<rect x="14" y="5" width="40" height="34" rx="4" fill="${LANE_COLOURS[0]}" fill-opacity=".38" stroke="${LANE_COLOURS[0]}" stroke-width="1.4"/><path d="M18 9h32" stroke="#fff" stroke-opacity=".45"/>`
-    : `<rect x="14" y="1" width="40" height="7" rx="2" fill="${LANE_COLOURS[0]}" fill-opacity=".55" stroke="${LANE_COLOURS[0]}" stroke-width="1.4"/>`;
+    ? `<rect x="45" y="18" width="6" height="17" rx="3" fill="url(#cr)" stroke="#000"/>`
+    : `<rect x="45" y="34" width="6" height="17" rx="3" fill="url(#cr)" stroke="#000"/>`;
+  const lid = state === "shut"
+    ? `<rect x="17" y="13" width="62" height="41" rx="4" fill="#0b0d12" fill-opacity=".38"/><rect x="17" y="13" width="62" height="41" rx="4" fill="${pink}" fill-opacity=".16" stroke="${pink}" stroke-width="1.6"/>
+      <path d="M22 17 L40 17 L26 50 L22 50 Z" fill="#fff" fill-opacity=".16"/><path d="M45 17 L50 17 L36 50 L31 50 Z" fill="#fff" fill-opacity=".09"/>
+      <rect x="38" y="51" width="20" height="6" rx="2" fill="${pink}" stroke="#000"/><path d="M41 53.5h14" stroke="#000" stroke-opacity=".45"/>`
+    : `<path d="M17 12 L79 12 L75 2 L21 2 Z" fill="${pink}" fill-opacity=".3" stroke="${pink}" stroke-width="1.4" stroke-linejoin="round"/><path d="M24 4 L44 4 L42 10 L22 10 Z" fill="#fff" fill-opacity=".14"/>
+      <rect x="40" y="0" width="16" height="3" rx="1" fill="${pink}"/>`;
   return dataUri(`<defs>${CHROME}<pattern id="hz" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="8" fill="${LANE_COLOURS[1]}"/><rect x="4" width="4" height="8" fill="#0b0c10"/></pattern></defs>
-    <rect x="9" y="4" width="50" height="38" rx="4" fill="url(#hz)" stroke="#000"/><rect x="13" y="8" width="42" height="30" rx="3" fill="#0d0f14" stroke="#000"/>
-    <circle cx="34" cy="23" r="6" fill="url(#cr)" stroke="#000"/>${bat}<rect x="12" y="38" width="44" height="3" rx="1" fill="#6a707c"/>${cover}`, 68, 44);
+    <rect x="14" y="12" width="68" height="44" rx="5" fill="url(#hz)" stroke="#000"/><rect x="19" y="17" width="58" height="34" rx="3" fill="#0d0f14" stroke="#000"/>
+    <circle cx="48" cy="34" r="7" fill="url(#cr)" stroke="#000"/><circle cx="48" cy="34" r="3" fill="#000"/>${bat}
+    ${lid}<rect x="18" y="9" width="60" height="6" rx="3" fill="url(#cr)" stroke="#000"/>${[33, 48, 63].map((x) => `<path d="M${x} 9.5v5" stroke="#000" stroke-opacity=".6"/>`).join("")}
+    <text x="48" y="67" text-anchor="middle" font-size="8" font-weight="700" letter-spacing="1.6" font-family="${MONO}" fill="${INK}" fill-opacity=".78">DEFAULTS</text>`, 96, 70);
 };
 const mushroom = (down: boolean) => dataUri(`<defs>${CHROME}<radialGradient id="mc" cx="40%" cy="32%"><stop offset="0" stop-color="#ffd0e4"/><stop offset=".35" stop-color="${LANE_COLOURS[0]}"/><stop offset="1" stop-color="#5a1030"/></radialGradient></defs>
   <circle cx="26" cy="27" r="24" fill="#000" fill-opacity=".55"/><circle cx="26" cy="26" r="24" fill="url(#cr)" stroke="#000"/><circle cx="26" cy="26" r="19" fill="#08090c" stroke="#000"/>
@@ -255,7 +263,7 @@ const rotary = (turned: boolean) => dataUri(`<defs>${CHROME}<radialGradient id="
   <circle cx="26" cy="31" r="6" fill="url(#cr)" stroke="#000"/>`, 52, 52);
 export const RESET_TAKES = {
   key: { up: keySwitch(false), lift: keySwitch(false), down: keySwitch(true), w: 48, h: 57 },
-  guard: { up: guarded("shut"), lift: guarded("lifted"), down: guarded("thrown"), w: 68, h: 44 },
+  guard: { up: guarded("shut"), lift: guarded("lifted"), down: guarded("thrown"), w: 96, h: 70 },
   mushroom: { up: mushroom(false), lift: mushroom(false), down: mushroom(true), w: 52, h: 52 },
   dial: { up: rotary(false), lift: rotary(false), down: rotary(true), w: 52, h: 52 },
 } as const;
