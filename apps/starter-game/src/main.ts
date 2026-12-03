@@ -73,6 +73,8 @@ function menu() {
   $("ready").hidden = !waiting || crew.host;
   $("ready").setAttribute("aria-pressed", String(crew.ready));
   $("invite").hidden = !crew.code;
+  // In a party already: making or joining another isn't the next step, so only the party's own buttons show.
+  $("make").hidden = $("join").hidden = !!crew.code;
 }
 
 function draw() {
