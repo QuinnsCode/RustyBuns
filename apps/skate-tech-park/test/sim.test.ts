@@ -392,3 +392,19 @@ test("at a spawn on a hillside the rider keeps a foot down until the first key, 
   expect(up.speed).toBeGreaterThan(3);
   expect(up.y).toBeGreaterThan(dome.height(run0.x, run0.z));
 });
+
+test("up a 6 degree street grade a cruising push is the flat push less the slope's pull; slowed to a crawl the legs make the slope up", () => {
+  const th = (6 * Math.PI) / 180, d = 400, bounds = { minX: -300, maxX: 300, minZ: -300, maxZ: 600 };
+  const hill = makeLevel({ name: "grade", pieces: [piece("ramp", "hill", 0, d / 2, 0, 40, d, 0, d * Math.tan(th))], rails: [], spawns: [], bounds });
+  const flatGround = makeLevel({ name: "flat", pieces: [], rails: [], spawns: [], bounds });
+  const gain = (level: Level, v: number) => { // m/s² gained over 0.3 s of pushing from `v`
+    const s = Object.assign(start(0, 40, 0, level), { speed: v });
+    step(s, { ...IDLE, throttle: 1 }, level);
+    const a = s.speed, n = Math.round(0.3 / DT);
+    for (let i = 0; i < n; i++) step(s, { ...IDLE, throttle: 1 }, level);
+    return (s.speed - a) / (n * DT);
+  };
+  const pull = 20 * Math.sin(th); // the sim's own gravity is 20 m/s²
+  expect(gain(hill, 6) + pull).toBeCloseTo(gain(flatGround, 6), 0); // at a cruise the rise only takes its pull back
+  expect(gain(hill, 1)).toBeGreaterThan(1); // at a crawl the rider still climbs it
+});
