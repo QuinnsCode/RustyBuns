@@ -14,7 +14,8 @@ import { mountShelf, type ShelfItem } from "./front-shelf.ts";
 import { eqosys } from "@rustybuns/util/eqosys";
 import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { SKIN } from "./guest-list.ts";
-import { DEMOS, FLOWS, ICON, iconSvg, LESSON_GROUPS, LESSONS, PATHS, pathOf, SECTORS, stepHref, TONES, type Newest, type PathId, type Sector, type SectorId } from "./paths.ts";
+import { lessonsDone } from "./lessons-done.ts";
+import { COURSE_PAGE, DEMOS, FLOWS, ICON, iconSvg, LESSON_GROUPS, LESSONS, PATHS, pathOf, SECTORS, stepHref, TONES, type Newest, type PathId, type Sector, type SectorId } from "./paths.ts";
 import { myDesigns } from "./studio/my-designs.ts";
 import { newest } from "./studio/designs.ts";
 import { keptClient } from "./kept-client.ts";
@@ -80,17 +81,30 @@ const appList = (id: SectorId) => {
     join.addEventListener("click", (e) => { e.preventDefault(); joining.ask(); });
     first.append(join);
   }
+  // the lessons are one course, in order: a lesson finished in this browser (lessons-done.ts) wears a check for its icon
+  const done = id === "learn" ? lessonsDone() : [];
   if (id === "learn") LESSON_GROUPS.forEach((g) => {
     const head = document.createElement("li"), say = document.createElement("span");
     head.className = "group"; say.className = "feat"; say.textContent = g.say; head.append(say); ul.append(head);
     for (const l of g.lessons) {
-      const li = document.createElement("li"), a = document.createElement("a");
-      li.className = LESSONS.indexOf(l) < 4 ? "lesson" : "lesson more";
-      a.href = l.href; a.dataset.lesson = l.id; a.textContent = l.name; a.title = l.does;
-      li.insertAdjacentHTML("afterbegin", iconSvg(pathOf(l.on).icon, 18));
+      const li = document.createElement("li"), a = document.createElement("a"), n = LESSONS.indexOf(l) + 1, finished = done.includes(l.id);
+      li.className = `${n <= 4 ? "lesson" : "lesson more"}${finished ? " done" : ""}`;
+      a.href = l.href; a.dataset.lesson = l.id; a.textContent = l.name;
+      a.title = `Lesson ${n} of ${LESSONS.length}, about ${l.minutes} minutes${finished ? ", done" : ""}. ${l.does}`;
+      if (finished) a.setAttribute("aria-label", `${l.name}, done`);
+      li.insertAdjacentHTML("afterbegin", iconSvg(finished ? ICON.done : pathOf(l.on).icon, 18));
       li.append(a); ul.append(li);
     }
   });
+  // the course's teacher page, and how far this browser has come through it
+  if (id === "learn") {
+    const li = document.createElement("li"), a = document.createElement("a");
+    li.className = "lesson course"; a.href = COURSE_PAGE; a.dataset.course = "";
+    a.textContent = done.length ? `${done.length} of ${LESSONS.length} done · Course plan` : "Course plan for teachers";
+    a.title = `All ${LESSONS.length} lessons in order, with minutes and what each teaches, to print`;
+    li.insertAdjacentHTML("afterbegin", iconSvg(ICON.course, 18));
+    li.append(a); ul.append(li);
+  }
   for (const p of id === "learn" ? [] : appsOf(id)) {
     const li = document.createElement("li"), a = document.createElement("a");
     a.href = p.href; a.dataset.app = p.id; a.textContent = p.name; a.title = p.does;

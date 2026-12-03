@@ -7,7 +7,7 @@ import { chrome, hasChrome, useBrowser, vite } from "./browser-kit.ts";
 setDefaultTimeout(300_000); // eleven pages, three of them 3D rooms drawn in software on CI's runners
 useBrowser();
 
-const PAGES = ["door.html", "index.html", "amp.html", "builder.html", "decks.html", "jam.html", "listen.html", "remote.html", "rooms.html", "speakers.html", "studio.html"];
+const PAGES = ["door.html", "index.html", "amp.html", "builder.html", "decks.html", "jam.html", "listen.html", "remote.html", "rooms.html", "speakers.html", "studio.html", "course.html"];
 /** Besides the two (a circuit's drawing keeps its own lettering, so text inside an svg isn't asked): readouts stay in the mono face, and the Cmd+K button (shared with every app) wears the system's. */
 const ALSO = ["IBM Plex Mono", "system-ui"];
 const BRAND_LOADED = `document.readyState === "complete" && [...document.fonts].some((f) => f.status === "loaded" && /Exo 2|Russo One/.test(f.family))`;

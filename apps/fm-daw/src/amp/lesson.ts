@@ -19,29 +19,29 @@ const driveOf = (s: AmpAt) => s.drive.drive ?? 5;
 
 const STEPS: Step<AmpAt>[] = [
   {
-    job: `Clean the amp up: its Gain knob to ${CLEAN_GAIN} or under`,
+    job: `Turn the amp's Gain to ${CLEAN_GAIN} or less: low gain gives a clean sound`,
     done: (s) => s.gain <= CLEAN_GAIN + 1e-6,
-    why: (s) => `Gain at ${Math.round(s.gain * 10) / 10}: the preamp's first tube clips on every note, so the amp is dirty before any pedal reaches it. Turn Gain down to ${CLEAN_GAIN} or under for a clean amp to push`,
+    why: (s) => `Gain at ${Math.round(s.gain * 10) / 10}: the preamp's first tube clips on every note, so the sound is dirty. Turn Gain down to ${CLEAN_GAIN} or less`,
   },
   {
-    job: `Switch Q Drive on, its Drive at ${PUSH_DRIVE} or under: a pedal in front of the amp`,
+    job: `Turn Q Drive on, its Drive at ${PUSH_DRIVE} or less: a drive pedal pushes the amp harder`,
     done: (s) => s.lit.includes("drive") && driveOf(s) <= PUSH_DRIVE + 1e-6 && s.driveHeard && !inLoop(s, "drive"),
     why: (s) => {
       if (!s.lit.includes("drive")) return null;
-      if (!s.driveHeard) return "Q Drive isn't cabled between the guitar and the amp, so it is out of the sound: a cable from the guitar (or the pedal before it) into Q Drive's In, and one from its Out on toward the amp's In";
-      if (inLoop(s, "drive")) return "Q Drive sits in the amp's loop, after the preamp: it clips the amp's own sound, harsh and fizzy. Drag it in front of the amp";
-      if (driveOf(s) > PUSH_DRIVE) return `Q Drive at ${Math.round(driveOf(s) * 10) / 10} is a distortion of its own. At ${PUSH_DRIVE} or under it pushes the amp's mids and tightens the lows, and the amp does the rest`;
+      if (!s.driveHeard) return "Q Drive isn't cabled between the guitar and the amp, so you can't hear it. Connect it between them";
+      if (inLoop(s, "drive")) return "Q Drive is after the amp, so it sounds harsh. Drag it in front of the amp";
+      if (driveOf(s) > PUSH_DRIVE) return `Q Drive at ${Math.round(driveOf(s) * 10) / 10} is a distortion of its own. Turn it to ${PUSH_DRIVE} or less and let the amp do the rest`;
       return null;
     },
   },
   {
-    job: "Switch Q Tape on, in the amp's loop: after the amp on the board",
+    job: "Turn Q Tape on and put it after the amp: Q Tape is an echo",
     done: (s) => s.tape && inLoop(s, "tape"),
-    why: (s) => (s.tape && !inLoop(s, "tape") ? "Q Tape sits in front of the amp: each echo goes through Q Drive and the preamp, clips, and smears into the next one. In the loop, after the preamp, the repeats stay clean. Drag it after the amp" : null),
+    why: (s) => (s.tape && !inLoop(s, "tape") ? "Q Tape sits in front of the amp, so each echo clips and smears. After the amp, the echoes stay clean. Drag it after the amp" : null),
   },
 ];
 
 export const AMP_LESSON: PageLessonDef<AmpAt> = {
-  id: "amp", title: "A clean amp, a drive, an echo", blurb: "Gain down for a clean amp, Q Drive in front to push it, Q Tape in the loop so its repeats stay clean", steps: STEPS,
+  id: "amp", title: "A clean amp, a drive, an echo", blurb: "Set a clean amp, push it with a drive pedal, and add an echo after it", steps: STEPS,
   end: () => "Done. That's your rig now: play it, or try the other amps under the same pedals",
 };

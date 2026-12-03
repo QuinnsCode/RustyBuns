@@ -67,17 +67,17 @@ const together = (s: DecksAt) => !s.a.playing || (matched(s) && inStep(s));
 
 const STEPS: Step<DecksAt>[] = [
   {
-    job: "A track on each deck: drop one on, or pick one from the library",
+    job: "Put a track on each deck: drop one on, or pick one from the library",
     done: (s) => !!s.a.name && !!s.b.name,
-    why: (s) => (!s.open ? "The decks aren't open yet: press Open the decks" : !s.a.name ? "Deck A is empty: put the track the room is dancing to on it" : !s.b.name ? "Deck B is empty: put the next track on it" : null),
+    why: (s) => (!s.open ? "The decks aren't open yet: press Open the decks" : !s.a.name ? "Deck A is empty. Put a track on it" : !s.b.name ? "Deck B is empty. Put the next track on it" : null),
   },
   {
-    job: "Play deck A: the track the room hears",
+    job: "Play deck A: this is the track the room hears",
     done: (s) => s.a.playing || over(s),
-    why: (s) => (s.a.playing && s.roomA < HEARD ? "Deck A plays but the room can't hear it: its channel fader is down or the crossfader is over on B" : null),
+    why: (s) => (s.a.playing && s.roomA < HEARD ? "Deck A plays, but the room can't hear it. Push its fader up, and slide the crossfader to A" : null),
   },
   {
-    job: "Match B's tempo to A's: its tempo fader, or SYNC",
+    job: "Match B's tempo to A's: move B's tempo fader, or press SYNC. Tempo is the speed",
     done: (s) => matched(s) || (over(s) && !s.a.playing),
     why: (s) => {
       const t = tempo(s);
@@ -87,24 +87,24 @@ const STEPS: Step<DecksAt>[] = [
     },
   },
   {
-    job: "Start B on A's beat, in the headphones: press B's cue, then play it on a kick",
+    job: "Press B's cue, then play B on A's kick: cue plays B in your headphones only",
     done: (s) => (s.b.playing && !!s.bStart && !s.bStart.floor && (s.bStart.phones || s.cueB) && together(s)) || (over(s) && together(s)),
     why: (s) => {
       if (!s.b.playing) return s.roomB >= HEARD ? "The room can hear deck B as it stands: slide the crossfader over to A before you start B" : null;
-      if (s.bStart?.floor) return "B started where the room could hear it, so the floor heard you find the beat. Stop B, slide the crossfader over to A, press B's headphone cue and start it again";
-      if (!s.bStart?.phones && !s.cueB) return "B is playing but not in your headphones: you can't hear whether it lands on A's beat until the room does. Press B's cue";
+      if (s.bStart?.floor) return "B started where the room could hear it. Stop B, slide the crossfader to A, press B's cue and start again";
+      if (!s.bStart?.phones && !s.cueB) return "B is playing but not in your headphones, so you can't check its beat. Press B's cue";
       if (!matched(s)) return null; // the tempo step says why
       const o = offMs(s, tempo(s)?.k ?? 1)!;
       return `B's kick lands ${Math.round(Math.abs(o))} ms ${o > 0 ? "after" : "before"} A's: it started off the beat, or drifted. ${o > 0 ? "Push B's jog on" : "Hold B's jog back"} a touch, or press SYNC, until the two kicks are one`;
     },
   },
   {
-    job: "Cross the fader over to B",
+    job: "Slide the crossfader over to B: it moves the room from one deck to the other",
     done: (s) => over(s) && together(s),
-    why: (s) => (s.b.playing && s.faderB < 0.05 ? "B's channel fader is down: the crossfader brings over a deck nobody hears. Push it up" : null),
+    why: (s) => (s.b.playing && s.faderB < 0.05 ? "B's fader is down, so nobody hears B. Push it up" : null),
   },
 ];
 
 export const MIX_LESSON: PageLessonDef<DecksAt> = {
-  id: "mix", title: "Mix one track into the next", blurb: "Both decks loaded, B's tempo matched to A's, B started on the beat in the headphones, then the crossfader across", steps: STEPS,
+  id: "mix", title: "Mix one track into the next", blurb: "Load two decks, match their speed, start B on the beat in your headphones, then slide the crossfader", steps: STEPS,
 };
