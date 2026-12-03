@@ -641,6 +641,19 @@ We tested this on a Pages app with 100 routes, two middlewares, D1, KV, R2 and V
 
 </details>
 
+### Mail in and out, one way for every app
+
+An app reads mail with `email: onEmail(handler)` and sends it with `sendMail(env, linkMail(...))`. Set `worker: { email: { to: ["support@example.com"] } }` and the stack routes that address to the Worker.
+
+<details><summary>More</summary>
+
+- **In.** `@rustybuns/util/mail-in` buffers the raw message once, parses it with postal-mime and checks it with one guard. A wrong shape is bounced and the handler never sees it.
+- **Out.** `@rustybuns/util/mail` sends from `no-reply@qntbr.com` unless the app sets `EMAIL_FROM`. `linkMail` is the house account email: the app's name, one orange button and a quiet footer, with the same words in plain text.
+- **Deploy.** One Email Routing rule per address. Turning on Email Routing for the zone, and Email Sending for the sender's domain, is the zone owner's step.
+- **Desktop.** `POST /__rb/email?from=&to=` with a raw message runs the same `email()`, and sent mail lands as `.eml` files.
+
+</details>
+
 ### Raw TCP into your Worker, locally and on the edge
 
 A Worker that exports `connect(socket, env, ctx)` beside `fetch` takes raw TCP connections. Set `worker: { connect: { port: 8788 } }`, and `rustybuns dev` opens that port next to HTTP.
