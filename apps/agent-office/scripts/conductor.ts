@@ -96,7 +96,24 @@ export function conductorPersist(js: string) {
   return IMPORT("../") + js;
 }
 
-/** server/ws/handlers/workers.js: the card's switch, for the owner (an admin) only; a person sending one home is told it conducted. */
+/**
+ * server/ws/upgrade.js and ws/connection.js (#6906): a socket knows whether it comes from the office's own computer, and
+ * the welcome says why its card switch is off, if it is.
+ */
+export function conductorSocket(upgrade: string, connection: string) {
+  const call = "wss.handleUpgrade(req, socket, head, (ws) => onConnection(ctx, ws, url, session));";
+  upgrade = once(upgrade, "ws/upgrade.js", call,
+    "wss.handleUpgrade(req, socket, head, (ws) => { ws.__rbHere = __rbC.fromHere(req.socket.remoteAddress, req.headers); onConnection(ctx, ws, url, session); });");
+  const me = "        me,\n        notify: webhook.state(),\n";
+  connection = once(connection, "ws/connection.js", me,
+    "        me,\n        conductWhy: __rbC.whyNot(!!account, me.admin, ws.__rbHere === true),\n        notify: webhook.state(),\n");
+  return { upgrade: IMPORT("../") + upgrade, connection: IMPORT("../") + connection };
+}
+
+/**
+ * server/ws/handlers/workers.js: the card's switch, for the owner only (an admin account, or on the shared password the
+ * office's own computer, #6906); a person sending one home is told it conducted.
+ */
 export function conductorClicks(js: string) {
   const rel = "ws/handlers/workers.js";
   const from = "    'worker.resume'(ctx, c, msg) {\n";
@@ -105,12 +122,13 @@ export function conductorClicks(js: string) {
     "        const who = c.peer.name;\n" +
     "        const w = workerOf(ctx, msg.workerId);\n" +
     "        if (!w?.info)\n            return;\n" +
-    "        if (!ctx.meOf(c.accountId).admin)\n            return ctx.warn(c, 'Only the owner elects a conductor');\n" +
+    "        const why = __rbC.whyNot(!!c.accountId, ctx.meOf(c.accountId).admin, c.ws?.__rbHere === true);\n" +
+    "        if (why)\n            return ctx.warn(c, __rbC.refused(why, !!c.accountId));\n" +
     "        const on = msg.on === true;\n" +
     "        const err = w.floor.workers.__rbConduct(w.wid, on, who);\n" +
     "        if (err)\n            return ctx.warn(c, err);\n" +
     "        ctx.toastFloor(w.floor, on ? `⚡ ${who} made ${w.info.name} a conductor: only the owner sends it home` : `${who} stood ${w.info.name} down as conductor`);\n" +
     "    },\n" + from);
-  return once(js, rel, "        ctx.toastFloor(floor, `${who} sent ${info.name} home`);\n",
+  return IMPORT("../../") + once(js, rel, "        ctx.toastFloor(floor, `${who} sent ${info.name} home`);\n",
     "        ctx.toastFloor(floor, `${who} sent ${info.name} home${info.conductor ? ' (it was conducting)' : ''}`);\n");
 }
