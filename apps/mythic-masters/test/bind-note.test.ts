@@ -1,13 +1,16 @@
 // A bind pressed too early, through the running app (#5386): in a wild fight the Book says the beast is too strong,
-// and once it is worn under the line the prompt calls for the bind instead of keeping the old note.
+// and once it is worn under the line it calls for the bind instead of keeping the old word. Since #5973 round 6 the
+// Book says this on its scrap under the bind box (`word`), in its own hand, not in the box's note.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "../../../scripts/chrome.ts";
+import { DEFAULT_INK, inkLine } from "../src/ink.ts";
+import { bindBelow, INK, OWN_MAX } from "../src/journey.ts";
 
 setDefaultTimeout(180_000); // vite serves the game cold, then plays a wild fight in headless Chrome
 
-type Prompt = { chance: number; ink: number; note: string } | null;
+type Prompt = { chance: number; ink: number; key: string; note: string; word: string } | null;
 
-test.skipIf(!chromePath())("pressed early, the too-strong note gives way to the call to bind once the beast is worn down", async () => {
+test.skipIf(!chromePath())("pressed early, the too-strong word gives way to the call to bind once the beast is worn down", async () => {
   const [chrome, vite] = await Promise.all([launchChrome(), startVite(new URL("..", import.meta.url).pathname)]);
   try {
     const tab = await openTab(chrome.cdp, { w: 1280, h: 720 }, false, true);
@@ -19,12 +22,14 @@ test.skipIf(!chromePath())("pressed early, the too-strong note gives way to the 
 
     const prompt = "mythicMasters.journey.prompt()";
     await tab.eval("mythicMasters.journey.bind()");
-    expect((await tab.eval<Prompt>(prompt))?.note).toStartWith("Too strong to bind yet");
+    const early = await tab.eval<Prompt>(prompt);
+    const c = { key: early?.key ?? "?", pct: Math.round(bindBelow(false) * 100), left: INK, drops: INK, max: OWN_MAX };
+    expect(early?.word).toEndWith(inkLine(DEFAULT_INK, "early", c));
 
     await tab.eval("mythicMasters.journey.wear(0.2)");
     const now = await tab.eval<Prompt>(prompt);
     expect(now?.chance).toBeGreaterThan(0);
-    expect(now?.note).toBe("Bind it now, before it drops");
+    expect(now?.word).toEndWith(inkLine(DEFAULT_INK, "now", c));
   } finally {
     chrome.stop(); vite.stop();
   }

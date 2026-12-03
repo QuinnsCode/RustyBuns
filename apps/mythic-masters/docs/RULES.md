@@ -24,8 +24,9 @@ From the code: src/fields.ts STRONG, typeMul.
 - Each level adds 3% of the creature's level-10 stats to its vigor, might, guard, focus and will. Speed never changes with level.
 - So one level is a big step at low levels and a small one at high levels. No stat goes over 255.
 - Your first three start at level 5.
+- When a fight starts, the Book writes the foe's level next to the level of the one you send in. 3 or more levels over you, it warns that the fight will cost you; 8 or more, it tells you to walk away, and the tag over a wild one in the world says so before you walk into it.
 
-From the code: src/journey.ts atLevel.
+From the code: src/journey.ts atLevel; src/gap.ts GAP_OVER, GAP_FAR.
 
 ## 4. XP: who earns it, how much, what the next level costs
 
@@ -55,8 +56,9 @@ From the code: src/journey.ts nextUp, heal; src/main.ts (the result note); src/w
 - You can try to bind a creature when its health is under 45%. For a region's boss it must be under 30%. Press B.
 - You get 3 tries of ink in each fight. A try holds 30% of the time at the line and up to 95% as its health goes to nothing. A boss is half as easy: 15% up to 47.5%.
 - You cannot bind a creature that is knocked out. If you knock it out first, it gets away.
+- In a fight the Book says this itself, on its scrap of paper under the bind box: how far to wear the foe down, when to press, and how a try went. On a journey's first fight with ink, it says what ink is.
 
-From the code: src/journey.ts INK, bindBelow, bindChance.
+From the code: src/journey.ts INK, bindBelow, bindChance; src/ink.ts.
 
 ## 8. The line-up and the Compendium
 
@@ -72,6 +74,7 @@ From the code: src/journey.ts PICKS, PARTY_FIRST, PARTY_MAX, OWN_MAX, call, rest
 - Each region's trail has 12 sections. A keeper stands on the stone of each one. Beat it or bind it and the next section opens. You cannot skip a stone.
 - The keeper of section 12 is the region's boss, in its lair.
 - Levels rise along the trail. The boss is 8 levels over the first keeper, and each region starts 8 levels over the one before it on the road (1, 2, 3, 5, 4, 6, 7, 8), at the level of that region's boss.
+- The wild ones in a region's dens stand at the level its trail starts, a level either side, so they are worth fighting on the way.
 
 From the code: src/journey.ts SECTIONS, baseLevel, sectionLevel, clearSection.
 

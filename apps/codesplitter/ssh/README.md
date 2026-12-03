@@ -63,10 +63,14 @@ The token goes in the scratch repo's config (`http.extraHeader`), not argv or th
 codeSplitter's Worker answers it at `GET /api/ssh/remote` (`src/ssh-remote.ts`), behind its `SSH_GATE_SECRET` (the
 gate's `GATE_SECRET`, a varlock secret; the route is a 404 without it). Tokens last 10 minutes. `read` takes read access, as
 the API does (a private repo you can't see is "not found"), and the crew get the crew remote once there is one. `write` is
-what the app can land as it lands the desktop's Push back: the owner's, on the desktop's own git, with no private lines.
-The push is heard there as it lands (`hearPushes` in `src/mirror.ts`) and comes into the open files as the owner's edits.
-Cloudflare Artifacts doesn't tell the Worker of a push made outside it, so a cloud repo turns pushes away with the
-reason until #5699 lands. `test/ssh-remote.test.ts` walks it without Docker.
+what the app can land as it lands the desktop's Push back: the owner's, with no private lines. It comes into the open
+files as the owner's edits through `landPushes` in `src/mirror.ts`, which reads the desktop's own git there and the
+Artifacts handle on Cloudflare. The desktop hears the push as it lands (`hearPushes`). Cloudflare Artifacts doesn't tell
+the Worker of a push made outside it (#5699), so once `git-receive-pack` is done `git-serve.sh` posts
+`POST /api/ssh/pushed {user, repo}` (same bearer; the guard is `SshPushed` in `src/ssh-key.ts`), and a notice that went
+missing lands at the next write lookup. The scratch repo refuses a push that isn't a fast-forward, as the desktop's git
+does (#4774). `test/ssh-remote.test.ts` walks the lookup without Docker, and `test/ssh-pushed.test.ts` runs
+`git-serve.sh` itself behind a stand-in ssh against a cloud-shaped app.
 
 The container needs the internet for this (`enableInternet: true`), to reach the lookup and Artifacts.
 
@@ -109,8 +113,7 @@ fetch nothing up front. That is the next thing to try if repos get big.
 ## Next steps (each its own issue)
 
 - **Key auth:** done (#5504, above). The site still needs a page to paste a key into: #5545.
-- **Pushes into Artifacts:** done in the gate (#5505) and the Worker's lookup (#5541, above). A push over ssh to a
-  cloud repo, which Artifacts doesn't tell the Worker of: #5699.
+- **Pushes into Artifacts:** done in the gate (#5505), the Worker's lookup (#5541) and the pushed notice (#5699, above).
 - **rustybuns:** done (#5506): `worker.connect` in rustybuns.config.ts, and the Spectrum app is a step
   ([REFERENCE.md](../../../REFERENCE.md#config), "Inbound TCP"). Moving `connect` and `SshGate` into codeSplitter's own Worker,
   so this folder's wrangler.jsonc goes: #6195.
