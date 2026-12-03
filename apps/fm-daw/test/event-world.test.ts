@@ -6,8 +6,8 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { durableObject, serve } from "@rustybuns/shell-bun";
 import type { EventDoor } from "@rustybuns/util/events";
-import { load, openTab, waitFor } from "../../../scripts/chrome.ts";
-import { chrome, hasChrome, useBrowser, vite } from "./browser-kit.ts";
+import { load, waitFor } from "../../../scripts/chrome.ts";
+import { chrome, hasChrome, noDraws, openTab, useBrowser, vite } from "./browser-kit.ts";
 import worker from "../src/worker.ts";
 import World from "../packages/desktop/world.ts";
 
@@ -30,7 +30,7 @@ test.skipIf(!hasChrome)("an event's room: two guests see each other and the perf
     const tab = await openTab(chrome.cdp, { w: 1280, h: 720 }, false, true);
     // nothing here looks at the picture (who's in, the grants, the set and the lights are the room's state), and three
     // rooms share one browser's software GL: each page's blocking GL calls waited behind the others' frames, past a look's 60 s
-    await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: "for (const f of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) WebGL2RenderingContext.prototype[f] = () => {};" });
+    await noDraws(tab);
     await load(chrome.cdp, tab, url, 0);
     const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
     const until = (what: string, expr: string) => waitFor(tab, what, expr, 90_000, "window.qjam?.state().grants");
@@ -90,7 +90,6 @@ test.skipIf(!hasChrome)("an event's room: two guests see each other and the perf
   // and with no Speak grant the panel's chat box is off
   await lighting.until("the chat box off", `document.querySelector("#social .social-say input").disabled`);
 
-  for (const p of everyone) await p.tab.close();
   await shell.stop();
   eqosys.stop(true);
 });
