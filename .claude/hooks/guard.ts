@@ -527,4 +527,11 @@ if (import.meta.main) {
     console.error(`Blocked by .claude/hooks/guard.ts: ${why}. Secrets stay in 1Password and resolve through varlock at deploy; read .env.schema for names. main, tags, rulesets and release workflows are the owner's. See AGENTS.md "Secrets and pushes".`);
     process.exit(2);
   }
+  // steer's call on a hire, as a line beside it (#6201): advice only, it never holds the hire, and any failure leaves it out
+  if (hire) {
+    try {
+      const line = (await import("../../scripts/steer.ts")).advise(hire.task);
+      if (line) console.log(JSON.stringify({ systemMessage: line, hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: line } }));
+    } catch { /* advice only */ }
+  }
 }
