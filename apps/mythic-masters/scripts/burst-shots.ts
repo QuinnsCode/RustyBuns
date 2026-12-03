@@ -10,6 +10,7 @@
 //              time, but one try at random rarely caught it); and a staged ring-out (`--only ringout`), 0.1 s apart
 //   --fly      only the winged bipeds held in flight in the gallery, from the side, flying forward at speed: two
 //              frames 0.45 s apart each (a bot fight rarely catches a flyer in the air)
+//   --feel a|b|c   the page bots' cover after a hit (src/opener.ts FEEL), passed on as `?feel=`
 //   --only <scene>  shoot just that fight (`--only skirmisher`)
 //   --lock     the fights from the lock camera players fight in (over your shoulder), not the side camera; no close-ups
 //   --hit      the heavies struck in the gallery, side on: one hard blow, frames at rest then 0.05, 0.12, 0.2, 0.35, 0.55 and 0.9 s
@@ -37,6 +38,7 @@ const COMBAT: [string, string, string][] = [
 ];
 const lock = process.argv.includes("--lock"), combat = process.argv.includes("--combat"), fly = process.argv.includes("--fly"), hit = process.argv.includes("--hit");
 const only = process.argv[process.argv.indexOf("--only") + 1];
+const feel = process.argv.includes("--feel") ? `&feel=${process.argv[process.argv.indexOf("--feel") + 1]}` : "";
 const FIGHTS: [string, string, string, Cue[]][] = (fly || hit ? [] : combat
   ? COMBAT.map(([s, a, b]): [string, string, string, Cue[]] => [s, a, b, ["strike", "locked", "stun"]])
   : ART.map(([s, a, b, k, n]): [string, string, string, Cue[]] => [s, a, b, Array<Cue>(n).fill(k)]))
@@ -44,7 +46,7 @@ const FIGHTS: [string, string, string, Cue[]][] = (fly || hit ? [] : combat
 const CLOSE = lock ? [] : hit ? ["sasquatch", "hodag", "yeti", "rougarou"] : fly ? ["jersey-devil", "mothman", "sasabonsam"] : combat ? [] : ["black-shuck", "rougarou", "jersey-devil"];
 const GAP = combat ? 200 : 300, HIT_GAP = 100;
 
-const [dir, prefix = "now"] = process.argv.slice(2).filter((a, k, all) => !a.startsWith("--") && all[k - 1] !== "--only");
+const [dir, prefix = "now"] = process.argv.slice(2).filter((a, k, all) => !a.startsWith("--") && all[k - 1] !== "--only" && all[k - 1] !== "--feel");
 if (!dir) throw new Error("usage: bun scripts/burst-shots.ts <outdir> [prefix]");
 const out = resolve(dir);
 mkdirSync(out, { recursive: true });
@@ -77,8 +79,8 @@ try {
     const tab = await openTab(cdp, { w: 1280, h: 720 });
     try {
       const fight = async () => {
-        await load(cdp, tab, `${vite.url}?a=${a}&b=${b}&skin=stadium&watch=1`, 2500);
-        await tab.eval(`mythicMasters.camera(${JSON.stringify(lock ? "lock" : "side")})`);
+        await load(cdp, tab, `${vite.url}?a=${a}&b=${b}&skin=stadium&watch=1${feel}`, 2500);
+        await tab.eval(`mythicMasters.camera(${JSON.stringify(lock ? "lock" : "side")}); mythicMasters.world?.peace?.(true)`);
         await tab.eval(WATCH);
         await Bun.sleep(2500); // intro, first approach
       };
@@ -117,8 +119,8 @@ try {
   if (combat && (!process.argv.includes("--only") || only === "ringout")) {
     const tab = await openTab(cdp, { w: 1280, h: 720 });
     try {
-      await load(cdp, tab, `${vite.url}?a=wampus-cat&b=black-shuck&skin=stadium&watch=1`, 2500);
-      await tab.eval(`mythicMasters.camera(${JSON.stringify(lock ? "lock" : "side")})`);
+      await load(cdp, tab, `${vite.url}?a=wampus-cat&b=black-shuck&skin=stadium&watch=1${feel}`, 2500);
+      await tab.eval(`mythicMasters.camera(${JSON.stringify(lock ? "lock" : "side")}); mythicMasters.world?.peace?.(true)`);
       await Bun.sleep(6000); // past the intro, the clock running
       await tab.eval(`mythicMasters.fall(0)`);
       let shots = 0;
