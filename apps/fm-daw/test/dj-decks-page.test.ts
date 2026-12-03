@@ -182,6 +182,8 @@ const HAND = `async (grab, moves, dx, rest) => {
 
 test.skipIf(!hasChrome)("a flick of deck A's platter: HEAVY it settles at once, LIGHT it carries on spinning", async () => {
   const tab = await openTab(chrome.cdp, { w: 1280, h: 900 });
+  // the decks' audio clock, which a deck's place runs on, to time its steps by below
+  await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: "{ const A = AudioContext; window.AudioContext = class extends A { constructor(o) { super(o); window.decksClock = this; } }; }" });
   await load(chrome.cdp, tab, `${vite.url}/decks.html`, 0);
   const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
   await waitFor(tab, "the demo tracks", "window.qdecks?.start()?.decks.every((d) => d.length)");
@@ -212,19 +214,24 @@ test.skipIf(!hasChrome)("a flick of deck A's platter: HEAVY it settles at once, 
   expect(light.coasting).toBe(true);
   expect(light.moved).toBeGreaterThan(heavy.moved * 2);
 
-  // playing, the same flick runs ahead, eases back to play speed and plays on: no step slower than play, no stall
+  // playing, the same flick runs ahead, eases back to play speed and plays on: no step slower than play, no stall. Each
+  // step is timed on the audio clock the deck runs on, not a 100 ms timer: the audio thread runs a 128-frame block or so
+  // behind the page on a busy runner, so a step at play speed read 31 blocks (0.08998 s) in a timer's 100 ms
   const key = (type: string, code: string) => `window.dispatchEvent(new KeyboardEvent("${type}", { code: "${code}", bubbles: true }))`;
   await page("(qdecks.weight(0, 0), qdecks.play(0))");
   await waitFor(tab, "deck A playing", "qdecks.state().decks[0].playing", 5000);
-  const run = await page<{ steps: number[]; playing: boolean }>(`(async () => {
+  const run = await page<{ speeds: number[]; playing: boolean }>(`(async () => {
     await ${spin};
-    const at = () => qdecks.state().decks[0].pos, steps = [];
-    let p = at();
-    for (let i = 0; i < 15; i++) { await new Promise((k) => setTimeout(k, 100)); const q = at(); steps.push(q - p); p = q; }
-    return { steps, playing: qdecks.state().decks[0].playing };
+    const at = () => [qdecks.state().decks[0].pos, decksClock.currentTime], speeds = [];
+    let [p, c] = at();
+    for (let i = 0; i < 15; i++) {
+      while (decksClock.currentTime - c < 0.1) await new Promise((k) => setTimeout(k, 10));
+      const [q, d] = at(); speeds.push((q - p) / (d - c)); p = q; c = d;
+    }
+    return { speeds, playing: qdecks.state().decks[0].playing };
   })()`);
   expect(run.playing).toBe(true);
-  expect(Math.min(...run.steps)).toBeGreaterThan(0.09);
+  expect(Math.min(...run.speeds)).toBeGreaterThan(0.9);
   // play pressed while a LIGHT flick of the playing deck still runs on: it plays on from there, not pauses
   await page(`(async () => { qdecks.weight(0, 1); await ${spin}; ${key("keydown", "KeyQ")}; ${key("keyup", "KeyQ")}; })()`);
   expect(await page<{ coasting: boolean; playing: boolean }>("({ coasting: qdecks.state().coasting[0], playing: qdecks.state().decks[0].playing })")).toEqual({ coasting: false, playing: true });
