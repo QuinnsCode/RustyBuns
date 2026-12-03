@@ -31,7 +31,7 @@ const TICKET = '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a
 
 /** The front door's three lanes, in the order it shows them. */
 export const SECTORS: readonly Sector[] = [
-  { id: "learn", word: "Learn", tag: "Set up real gear, one lesson at a time.", line: "How to set it up and how to use it, checked on the real gear as you go.", start: { say: "First lesson", href: "/studio.html?lesson=guitar", icon: PLAY }, soon: "More lessons are on the way" },
+  { id: "learn", word: "Learn", tag: "Set up real gear, one lesson at a time.", line: "How to set it up and how to use it, checked on the real gear as you go.", start: { say: "First lesson", href: "/studio.html?lesson=guitar", icon: PLAY } },
   // the owner's copy (#6527): Studio's line is a console prompt whose last word rolls through what you build, each word
   // opening the app that builds it; `line` is the one still sentence a screen reader gets
   { id: "studio", word: "Studio", tag: "Build your sound and jam it with friends.", line: "Build your set, speaker, signal, pedal, song or plugin.", rolls: [["set", "instruments"], ["speaker", "speakers"], ["signal", "planner"], ["pedal", "amps"], ["song", "daw"], ["plugin", "builder"]], start: { say: "Walk in and play", href: STUDIO_START, icon: PIANO } },
@@ -41,27 +41,56 @@ export const SECTORS: readonly Sector[] = [
 /** Each lane's colour, on the front door and the level select. */
 export const TONES: Record<SectorId, string> = { learn: "#2dd4bf", studio: "#fb923c", event: "#818cf8" };
 
-/** One of Learn's lessons as its card lists it: a link that starts it. `on` is the app whose page it runs on (its icon). */
-export interface Lesson { id: string; name: string; does: string; href: string; on: PathId; signIn: boolean }
-/** Learn's lessons, under where each is done. The five at the gear wall are src/studio/lessons.ts's: lesson one runs in the gear room
- *  (`/studio.html?lesson=guitar`, signed out), the four that bring a kit in the studio room (`/jam.html?lesson=`, a room you sign in for); the five on the tools each run on that tool's own page, signed out. */
+/** One lesson of Learn's course as its card lists it: a link that starts it. `on` is the app whose page it runs on (its
+ *  icon). `minutes` is about how long a class takes on it, `learn` the 1 to 3 things it teaches (its "You will learn"),
+ *  and `canNow` how its "You can now" line ends. Words are Simplified Technical English at high-school level. */
+export interface Lesson { id: string; name: string; does: string; href: string; on: PathId; signIn: boolean; minutes: number; learn: readonly string[]; canNow: string }
+/** Learn's lessons as one course, in the order a class takes them, from zero: a guitar into an amp first, then what that
+ *  teaches (the signal, gain, a safe volume), the PA, then the tools. Grouped under where each is done. The eight at the
+ *  gear wall are src/studio/lessons.ts's: the four on the guitar rig run in the gear room (`/studio.html?lesson=`, signed
+ *  out), the four that bring a kit in the studio room (`/jam.html?lesson=`); the five on the tools each run on that tool's
+ *  own page, signed out. The teacher's page (`/course.html`, src/course-page.ts) prints this list. */
 export const LESSON_GROUPS: readonly { say: string; lessons: readonly Lesson[] }[] = [
   { say: "At the gear wall", lessons: [
-    { id: "guitar", name: "Guitar to amp", does: "Guitar, through a pedal, into an amp and its cab, with the gain set so it doesn't fizz.", href: "/studio.html?lesson=guitar", on: "learn", signIn: false },
-    { id: "voice", name: "Patch a synth", does: "On the sound wall: an oscillator through a filter and a level into Q Out.", href: "/jam.html?lesson=voice", on: "learn", signIn: false },
-    { id: "pa", name: "Set up a PA", does: "Place two speakers, aim them, cable a mic through a mixer, and power on in order.", href: "/jam.html?lesson=pa", on: "learn", signIn: false },
-    { id: "plugs", name: "XLR plugs", does: "What an XLR carries and its pins: a mic into the mixer, a speaker's combo input, its thru on to the next box.", href: "/jam.html?lesson=plugs", on: "learn", signIn: false },
-    { id: "rack", name: "Run an amp rack", does: "Mains off a distro, the mixer into the amps, out to two passive speakers, and the power kept off the signal.", href: "/jam.html?lesson=rack", on: "learn", signIn: false },
+    { id: "guitar", name: "Guitar to amp", does: "Guitar, through a pedal, into an amp and its cab, with the gain set so it doesn't fizz.", href: "/studio.html?lesson=guitar", on: "learn", signIn: false, minutes: 10,
+      learn: ["How sound goes from a guitar to a speaker", "What a pedal, an amp and a cab do", "What gain is, and why too much makes fizz"], canNow: "connect a guitar through a pedal to an amp and set its gain" },
+    { id: "signal", name: "Follow the signal", does: "Put two pedals in a row and follow the sound from the guitar to the speaker.", href: "/studio.html?lesson=signal", on: "learn", signIn: false, minutes: 10,
+      learn: ["What a signal is: sound carried as a small electric wave", "Why the order of the cables matters", "Where the sound stops when a cable is missing"], canNow: "follow a signal from start to end and put gear in order" },
+    { id: "gain", name: "Gain staging", does: "Set each step of the chain so the sound is strong but clean.", href: "/studio.html?lesson=gain", on: "learn", signIn: false, minutes: 10,
+      learn: ["The difference between gain and volume", "How to set the gain at each step of the chain"], canNow: "set gain and volume so the sound is strong and clean" },
+    { id: "safe", name: "Safe volume", does: "Start quiet, connect the speaker, then turn up slowly to protect your ears.", href: "/studio.html?lesson=safe", on: "learn", signIn: false, minutes: 5,
+      learn: ["Why loud sound can hurt your ears for good", "Start with the volume low, then turn it up slowly"], canNow: "turn gear up without a loud surprise" },
+    { id: "pa", name: "Set up a PA", does: "Put two speakers in place, aim them, connect a mic through a mixer, and turn on in order.", href: "/jam.html?lesson=pa", on: "learn", signIn: false, minutes: 15,
+      learn: ["What a PA is: the mixer and speakers for a room", "Where to put speakers and how to aim them", "Why the mixer goes on first"], canNow: "set up and turn on a small PA" },
+    { id: "plugs", name: "XLR plugs", does: "What an XLR cable carries and what its pins do: mic to mixer, mixer to speaker, speaker to speaker.", href: "/jam.html?lesson=plugs", on: "learn", signIn: false, minutes: 10,
+      learn: ["What an XLR cable carries", "What its three pins do", "How Thru passes a signal to the next speaker"], canNow: "connect mics and speakers with XLR cables" },
+    { id: "rack", name: "Run an amp rack", does: "Power from a distro, the mixer into the amps, the amps to two passive speakers, power kept away from audio.", href: "/jam.html?lesson=rack", on: "learn", signIn: false, minutes: 15,
+      learn: ["How power gets to each box from a distro", "Why power cables stay away from audio cables", "How an amp drives passive speakers"], canNow: "power and connect an amp rack without hum or thumps" },
+    { id: "voice", name: "Patch a synth", does: "On the sound wall: connect an oscillator, a filter and a level to the output.", href: "/jam.html?lesson=voice", on: "learn", signIn: false, minutes: 10,
+      learn: ["The parts of a synth voice: oscillator, filter, level", "How to patch them in order"], canNow: "patch a simple synth voice" },
   ] },
   { say: "On the tools", lessons: [
-    { id: "beat", name: "Make a beat", does: "A kick on every beat, a snare on 2 and 4, hats between, then play it.", href: "/desk?lesson=beat", on: "daw", signIn: false },
-    { id: "mix", name: "Mix two tracks", does: "Both decks loaded, tempos matched, then cross the fader from one to the other.", href: "/decks.html?lesson=mix", on: "instruments", signIn: false },
-    { id: "amp", name: "Dial in an amp", does: "Gain down for a clean amp, a drive in front to push it, an echo in the loop.", href: "/amp.html?lesson=amp", on: "amps", signIn: false },
-    { id: "build", name: "Swap a part", does: "Open a drive pedal's board, swap its clipping diodes, and hear why it changes.", href: "/amp.html?lesson=build", on: "builder", signIn: false },
-    { id: "plan", name: "Plan a field's PA", does: "Two stacks either side, aimed at the middle, on a generator that holds them.", href: "/rooms.html?lesson=plan", on: "planner", signIn: false },
+    { id: "amp", name: "Dial in an amp", does: "Set a clean amp, push it with a drive pedal, and add an echo after it.", href: "/amp.html?lesson=amp", on: "amps", signIn: false, minutes: 10,
+      learn: ["How to set a clean amp", "Why a drive pedal goes before the amp", "Why an echo goes after it"], canNow: "build a guitar sound with an amp and two pedals" },
+    { id: "build", name: "Swap a part", does: "Open a drive pedal's board, swap two parts, and hear what changes.", href: "/amp.html?lesson=build", on: "builder", signIn: false, minutes: 10,
+      learn: ["What a circuit board in a pedal does", "How the diodes shape the sound"], canNow: "change a part on a pedal's board and say what it does" },
+    { id: "beat", name: "Make a beat", does: "Put a kick on every beat, a snare on 2 and 4, a hat between, then play it.", href: "/desk?lesson=beat", on: "daw", signIn: false, minutes: 10,
+      learn: ["What a beat and a bar are", "Where the kick, snare and hat go"], canNow: "make a simple drum beat" },
+    { id: "mix", name: "Mix two tracks", does: "Load two decks, match their speed, start one on the beat, then slide the crossfader.", href: "/decks.html?lesson=mix", on: "instruments", signIn: false, minutes: 15,
+      learn: ["What tempo is, and how to match two tracks", "How to check a track in your headphones first"], canNow: "mix one track into the next on the beat" },
+    { id: "plan", name: "Plan a field's PA", does: "Place two stacks, aim them at the middle, pick a big enough generator, and take the gear list.", href: "/rooms.html?lesson=plan", on: "planner", signIn: false, minutes: 15,
+      learn: ["How to cover a field with two speaker stacks", "How to pick a generator big enough for the rig"], canNow: "plan the speakers and power for an outdoor show" },
   ] },
 ];
+/** The course in order, first to last: lesson n is `LESSONS[n - 1]`. */
 export const LESSONS = LESSON_GROUPS.flatMap((g) => g.lessons);
+/** A lesson by id, and the one after it in the course (null after the last). */
+export const lessonOf = (id: string) => LESSONS.find((l) => l.id === id) ?? null;
+export const nextLesson = (id: string) => LESSONS[LESSONS.findIndex((l) => l.id === id) + 1] ?? null;
+/** The whole course, in minutes. */
+export const COURSE_MINUTES = LESSONS.reduce((n, l) => n + l.minutes, 0);
+/** The teacher's page: every lesson, its minutes and what it teaches, to print. */
+export const COURSE_PAGE = "/course.html";
 
 export type PathId = "learn" | "planner" | "daw" | "instruments" | "amps" | "builder" | "speakers" | "playground" | "event";
 export interface Path {
@@ -211,6 +240,9 @@ export const ICON = {
   headphones: '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>',
   arrow: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
+  // lucide (ISC): circle-check, a lesson finished; clipboard-list, the course's teacher page
+  done: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  course: '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
 } as const;
 
 /** "Not sure? Try a demo": four things that make a sound in one click, signed out, each an app's own first step. */

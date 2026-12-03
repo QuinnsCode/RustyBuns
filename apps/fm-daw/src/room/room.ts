@@ -271,6 +271,8 @@ export const REACH = 2.1;
 
 const at = (x: number, y: number, z: number) => [x, y, z];
 const rackZ = (RACK.z0 + RACK.z1) / 2, wallX = (PEDAL_WALL.x0 + PEDAL_WALL.x1) / 2, facing = Math.PI / 2;
+/** The pedals on the pedal wall's top ledge: every one the amp plays that isn't on the lower ledge (where the four first ones and Q Split always stood). */
+const UPPER_PEDALS = PEDALS.map((p) => p.id).filter((id) => !["drive", "fuzz", "dist", "comp"].includes(id));
 /** The room as it starts: the pedals on the pedal wall, the amps and machines on the rack, the cab and the desk on the floor, the guitar on its stand, no cables. */
 export function startPatch(): Patch {
   return {
@@ -280,6 +282,8 @@ export function startPatch(): Patch {
       { id: "dist", gear: "pedal-dist", at: at(wallX, PEDAL_WALL.shelves[0], -1.55), turn: facing },
       { id: "comp", gear: "pedal-comp", at: at(wallX, PEDAL_WALL.shelves[0], -1.2), turn: facing },
       { id: "split", gear: "split", at: at(wallX, PEDAL_WALL.shelves[0], -0.85), turn: facing },
+      // the rest of the pedals the amp plays, on the top ledge at eye height
+      ...UPPER_PEDALS.map((id, i) => ({ id, gear: `pedal-${id}`, at: at(wallX, PEDAL_WALL.shelves[1], -2.3 + i * 0.24), turn: facing })),
       { id: "bucket", gear: "machine-bbd", at: at(-0.7, RACK.shelves[0], rackZ), turn: 0 },
       { id: "tape", gear: "machine-tape", at: at(-0.1, RACK.shelves[0], rackZ), turn: 0 },
       { id: "spring", gear: "machine-spring", at: at(0.65, RACK.shelves[0], rackZ), turn: 0 },

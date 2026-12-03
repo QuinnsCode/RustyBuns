@@ -185,7 +185,8 @@ test.skipIf(!hasChrome)("a flick of deck A's platter: HEAVY it settles at once, 
   await load(chrome.cdp, tab, `${vite.url}/decks.html`, 0);
   const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
   await waitFor(tab, "the demo tracks", "window.qdecks?.start()?.decks.every((d) => d.length)");
-  // a hand on deck A's top platter turning it clockwise 15 degrees every 10 ms, let go still moving; where deck A is 1 s later
+  // a hand on deck A's top platter turning it clockwise 15 degrees every 10 ms, let go still moving; where deck A is 1 s later.
+  // The second is a busy wait, so the page draws no frame in it: the coast is on the clock, and reading the state brings it up to now
   const flick = (weight: number) => page<{ moved: number; coasting: boolean }>(`(async () => {
     qdecks.weight(0, ${weight});
     const w = document.querySelector(".dj-a .dj-wheel"), r = w.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, rad = r.width * 0.25;
@@ -194,7 +195,8 @@ test.skipIf(!hasChrome)("a flick of deck A's platter: HEAVY it settles at once, 
     w.dispatchEvent(new PointerEvent("pointerdown", at(-90)));
     for (let i = 1; i <= 8; i++) { await wait(10); w.dispatchEvent(new PointerEvent("pointermove", at(-90 + i * 15))); }
     w.dispatchEvent(new PointerEvent("pointerup", at(30)));
-    await wait(1000);
+    const t0 = performance.now();
+    while (performance.now() - t0 < 1000);
     return { moved: qdecks.state().decks[0].pos - from, coasting: qdecks.state().coasting[0] };
   })()`);
   const heavy = await flick(0);

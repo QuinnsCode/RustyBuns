@@ -135,7 +135,7 @@ export interface DecksPanel {
   nudge(side: Side, kind: "tap" | "hold", dir: -1 | 0 | 1): void;
   /** Let go of deck `side`'s close-up with the hand moving `pxPerSec` (CSS px, rightward positive) as a flick does. */
   flick(side: Side, pxPerSec: number): void;
-  /** Whether each deck's waveform is still coasting from a flick. */
+  /** Whether each deck is still coasting from a flick, brought up to now on the clock first. */
   coasting(): [boolean, boolean];
   /** REC: start recording the master, or stop and hand back the take (saved as two downloads unless `save` is false). */
   record(on: boolean, save?: boolean): Promise<Take | null>;
@@ -409,8 +409,12 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
     if (!coasts[0] && !coasts[1] && coastFrame) { cancelAnimationFrame(coastFrame); coastFrame = 0; }
   }
   function coastStep() {
-    const now = performance.now();
     coastFrame = 0;
+    advanceCoasts(performance.now());
+    if ((coasts[0] || coasts[1]) && !coastFrame) coastFrame = requestAnimationFrame(coastStep);
+  }
+  /** Bring both coasts up to `now` on the clock: frames move them, and so does anyone reading them, so a long gap between frames never leaves a stale coast. */
+  function advanceCoasts(now: number) {
     for (const side of [0, 1] as const) {
       const c = coasts[side], d = decks.decks[side];
       if (!c) continue;
@@ -424,7 +428,6 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
       c.v *= fade;
       if (Math.abs(c.v) < c.end || (ds < 0 && to <= 0) || (ds > 0 && to >= t.buffer.duration)) stopCoast(side);
     }
-    if ((coasts[0] || coasts[1]) && !coastFrame) coastFrame = requestAnimationFrame(coastStep);
   }
   // each lane's load button, down the close-up's left edge: A (fire) on top, B (blue) under it
   const lanes = el("div", { class: "dj-lanes" });
@@ -1068,7 +1071,7 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
       if (vinyl) jogs[side].touch(true, true);
       flick(side, pxPerSec, vinyl);
     },
-    coasting: () => [!!coasts[0], !!coasts[1]],
+    coasting: () => { advanceCoasts(performance.now()); return [!!coasts[0], !!coasts[1]]; },
     record,
     io,
     recording: () => ({ on: recorder.on, seconds: recorder.seconds() }),

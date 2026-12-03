@@ -3,6 +3,8 @@
 // cabled into the desk's track inserts (#4902); then two pedals off the pedal wall, in a row and then side by side on Q Split.
 import { expect, test } from "bun:test";
 import { applySettings } from "../src/amp/live.ts";
+import { PEDALS } from "../src/circuit/amps.ts";
+import { PEDAL_WALL } from "../src/room/frame.ts";
 import { aimed, benchIn, drop, gearOf, item, lead, listen, lookAt, newRoom, pickUp, plug, putDown, setKnob, snapshot, unplug, use, walkTo, type Room } from "../src/room/room.ts";
 import { bench } from "../src/circuit/bench.ts";
 import board from "../circuits/bench-drive.circuit.json";
@@ -249,4 +251,42 @@ test("the bay round the gear corner: walk over to the lounge, round the couch, a
   const drive = item(r, "drive")!;
   expect(drive.at[1]).toBe(0);
   expect(drive.at[2]).toBeGreaterThan(3.5);
+});
+
+test("every pedal the amp plays is on the pedal wall: Q Vibe off its top ledge and onto the floor lands in the chain", () => {
+  const r = newRoom();
+  // all of them stand on the wall's ledges, Q Drive where the lessons find it
+  for (const p of PEDALS) expect(PEDAL_WALL.shelves.includes(item(r, p.id)?.at[1] ?? -1)).toBe(true);
+  expect(item(r, "drive")?.at).toEqual([(PEDAL_WALL.x0 + PEDAL_WALL.x1) / 2, PEDAL_WALL.shelves[0], -2.25]);
+
+  // the lead amp onto the cab, as the first walk does
+  walkTo(r, 1.0, 0.6); walkTo(r, 1.0, -1.9); walkTo(r, 0, -1.9);
+  expect(click(r, "lead")).toEqual({ ok: true });
+  walkTo(r, 1.0, -0.95); walkTo(r, 1.8, -0.95);
+  r.you.yaw = 0; r.you.pitch = -0.35;
+  expect(use(r)).toEqual({ ok: true });
+
+  // Q Vibe off the top ledge, at eye height, and down on the floor in front of the wall
+  walkTo(r, 1.0, -0.9); walkTo(r, -0.7, -1.6);
+  lookAt(r, "vibe");
+  expect(aimed(r)?.t === "item" || aimed(r)?.t === "knob").toBe(true);
+  expect(pickUp(r, "vibe")).toEqual({ ok: true });
+  r.you.pitch = -1.0;
+  expect(putDown(r)).toEqual({ ok: true });
+  expect(item(r, "vibe")?.at[1]).toBe(0);
+
+  // guitar -> Q Vibe -> lead amp -> cab
+  walkTo(r, -0.6, 0.6);
+  expect(click(r, "guitar", "out")).toEqual({ ok: true });
+  walkTo(r, -0.7, -1.0);
+  expect(click(r, "vibe", "in")).toEqual({ ok: true });
+  expect(click(r, "vibe", "out")).toEqual({ ok: true });
+  walkTo(r, 1.0, -0.9); walkTo(r, 1.6, -0.85);
+  expect(click(r, "lead", "in")).toEqual({ ok: true });
+  walkTo(r, 2.5, -0.9); walkTo(r, 2.1, -2.2);
+  expect(click(r, "lead", "speaker")).toEqual({ ok: true });
+  expect(click(r, "cab", "in")).toEqual({ ok: true });
+  const heard = listen(r.studio.patch);
+  expect(heard).toMatchObject({ playing: true, chain: ["guitar", "vibe", "lead", "cab"], problems: [] });
+  expect(heard.settings?.board).toEqual([{ pedal: "vibe", drive: 5 }]);
 });

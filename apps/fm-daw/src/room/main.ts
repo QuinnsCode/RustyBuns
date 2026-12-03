@@ -49,7 +49,7 @@ import { type Answer, EYE, bringModule, benchGear, boardFor, boardIn, bodyOf, fu
 import { GearScene } from "./gear-scene.ts";
 import { lounge } from "./lounge.ts";
 import { loadQuality } from "../studio/look.ts";
-import { Lessons, markAt, type Mark } from "../studio/lessons.ts";
+import { Lessons, markAt, RIG_LESSONS, type Mark } from "../studio/lessons.ts";
 import { mountLessonCard } from "../studio/lesson-card.ts";
 import { askedFor } from "../studio/page-lesson.ts";
 
@@ -484,9 +484,10 @@ function padMenu(gp: { left: { y: number }; raw: number[] }) {
 }
 
 // ---- the front door's "First lesson" (paths.ts, ?lesson=guitar): lesson one starts itself, its card and its marker as
-// in the jam room (../studio/lessons.ts). Only the cabling one: the others bring a kit, which is the jam room's to do.
+// in the jam room (../studio/lessons.ts). Only the ones on the guitar rig already here (RIG_LESSONS): the others bring a
+// kit, which is the jam room's to do.
 const lessons = new Lessons({ get room() { return room; }, joined: false, reach: () => room });
-const LESSON_DONE = "Done. That's your first rig: keep playing it";
+const LESSON_DONE = "Done. This rig is yours: keep playing it";
 const lessonCard = mountLessonCard($("hud"), lessons, { done: LESSON_DONE });
 // the same lesson in three places: chalked on the board over the rack, in the start card's Lesson section, and on the
 // card at the top left while you play
@@ -500,7 +501,7 @@ function lessonShown() {
   board.write(boardWords(s, LESSON_DONE));
   menuLesson($("menu"), s);
 }
-if (askedFor(location.search, "guitar")) lessons.start("guitar");
+{ const asked = RIG_LESSONS.find((id) => askedFor(location.search, id)); if (asked) lessons.start(asked); }
 
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -588,7 +589,7 @@ function glow(h: Heard) {
 declare global { interface Window { qstudio: typeof harness } }
 /** The harness (scripts/probe.ts HANDLES): the room as data, and a player's moves without pointer lock. */
 const harness = {
-  state: () => ({ phase, speakers: speakersUp, sheet: sheet.state(), ...snapshot(room), lounge: bay.state(), meter: { out: meter.out, load: meter.load }, threads: threads?.state() ?? null, desk: shownDesk(), sesh: sesh ? { room: sesh, joined: !!project, me: room.me, drawn: [...people.keys()] } : null, returns: listen(room.studio.patch).returns }),
+  state: () => ({ phase, speakers: speakersUp, sheet: sheet.state(), ...snapshot(room), lounge: bay.state(), picked: gear.picked, meter: { out: meter.out, load: meter.load }, threads: threads?.state() ?? null, desk: shownDesk(), sesh: sesh ? { room: sesh, joined: !!project, me: room.me, drawn: [...people.keys()] } : null, returns: listen(room.studio.patch).returns }),
   /** A pedal's build sheet open (B on it), by pedal id: what it shows once its kit has loaded; null for no such pedal. */
   sheet: async (id: string) => { const p = PEDALS.find((x) => x.id === id); return p ? (await openSheet(p), sheet.state()) : null; },
   /** A sound wall module's build sheet open, by kind (vco, vcf, ...), as B on it opens it; null for no such module. */

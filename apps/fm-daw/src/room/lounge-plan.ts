@@ -4,6 +4,7 @@
 import type { Rect } from "../studio/walk.ts";
 import { HALF_D, type Bounds } from "./frame.ts";
 import type { LoungeModel } from "./lounge-models.ts";
+import type { Ledge, PedalFamily } from "@rustybuns/models/pedals";
 
 /** The bay: 12 m across, 9 m from the brick to the roller door. Its back wall is the rack's, so saved rooms stand where they did. */
 export const BAY: Bounds = { x0: -6, x1: 6, z0: -HALF_D, z1: 6 };
@@ -13,8 +14,8 @@ export const ROOF = 4.6, TRUSS = 3.85;
 export const TRUSSES = [-1.4, 1.6, 4.6];
 export const POSTS: [number, number][] = [[-3.1, 1.6], [-3.1, 4.6]];
 
-/** The pallet racking along the left wall: its bays (z ranges), depth and beam heights. */
-export const RACKING = { x0: -6, x1: -4.95, bays: [[-2.4, 0.1], [0.1, 2.6], [2.6, 5.1]] as [number, number][], beams: [0.14, 1.45, 2.75] };
+/** The pallet racking along the left wall, past the pedal room's corner: its bays (z ranges), depth and beam heights. */
+export const RACKING = { x0: -6, x1: -4.95, bays: [[0.1, 2.6], [2.6, 5.1]] as [number, number][], beams: [0.14, 1.45, 2.75] };
 
 /** The lounge rug and the zone round it. */
 export const RUG = { at: [3.95, 2.6] as [number, number], w: 3.3, d: 3.0 };
@@ -56,20 +57,55 @@ export const CASES: { at: [number, number]; y?: number; size: [number, number, n
   { at: [-1.2, 5.35], size: [0.75, 0.62, 0.6], yaw: 0.05 },
   { at: [-1.2, 5.35], y: 0.62, size: [0.62, 0.5, 0.5], yaw: -0.1 },
   { at: [-2.15, 5.4], size: [1.2, 0.5, 0.55], yaw: 0 },
-  { at: [-5.48, -1.6], y: 0.14, size: [0.9, 0.7, 0.7], yaw: Math.PI / 2 },
-  { at: [-5.48, -0.6], y: 0.14, size: [0.8, 0.9, 0.7], yaw: Math.PI / 2 },
   { at: [-5.48, 1.0], y: 0.14, size: [1.2, 0.55, 0.75], yaw: Math.PI / 2 },
   { at: [-5.48, 2.0], y: 0.14, size: [0.6, 0.6, 0.6], yaw: Math.PI / 2 },
   { at: [-5.48, 3.5], y: 0.14, size: [1.4, 0.8, 0.8], yaw: Math.PI / 2 },
-  { at: [-5.48, -1.3], y: 1.45, size: [1.1, 0.45, 0.6], yaw: Math.PI / 2 },
   { at: [-5.48, 4.4], y: 1.45, size: [0.7, 0.7, 0.7], yaw: Math.PI / 2 },
   { at: [-5.48, 0.9], y: 2.75, size: [0.9, 0.5, 0.6], yaw: Math.PI / 2 },
 ];
 /** Cardboard boxes on the racking's upper beams (x, z, y, yaw). */
 export const SHELF_BOXES: [number, number, number, number][] = [
   [-5.5, 0.4, 1.45, 0.1], [-5.45, 0.95, 1.45, -0.2], [-5.5, 1.5, 1.45, 1.6], [-5.5, 2.95, 1.45, 0.05], [-5.45, 3.5, 1.45, 0.3],
-  [-5.5, -1.9, 2.75, 0], [-5.45, -1.35, 2.75, 0.25], [-5.5, 2.2, 2.75, -0.1], [-5.5, 3.3, 2.75, 1.5], [-5.45, 3.85, 2.75, 0], [-5.5, 4.5, 2.75, 0.2],
+  [-5.5, 2.2, 2.75, -0.1], [-5.5, 3.3, 2.75, 1.5], [-5.45, 3.85, 2.75, 0], [-5.5, 4.5, 2.75, 0.2],
   [-5.5, 0.35, 0.14, 0.15], [-5.45, 4.7, 0.14, 0],
+];
+
+/**
+ * The pedal room: white ledges floor to ceiling on the back brick and the left block, meeting in the back left corner,
+ * a counter of big units against the left wall and guitars hung on the brick beside it (pedal-room.ts draws it). The
+ * back run starts where the left run's ledges end; the left run runs from the corner toward the roller door. Each
+ * ledge holds one family (`@rustybuns/models/pedals`); `card` is where the family's name card goes, near eye height.
+ * The pedals here are for looking at: the ones you can pick up and play stand on the pedal wall (frame.ts PEDAL_WALL).
+ */
+export const PEDAL_ROOM = (() => {
+  const shelf = 0.13, back = { x0: BAY.x0 + shelf, x1: -3.5, z: BAY.z0 }, left = { x: BAY.x0, z0: BAY.z0, z1: -0.02 };
+  const counter = { z0: -1.25, z1: -0.05, depth: 0.55, top: 0.9 };
+  const rows = [2.75, 2.54, 2.33, 2.12, 1.91, 1.7, 1.49, 1.28, 1.07, 0.86];
+  const fam = (fs: PedalFamily[], cards: number[]): Ledge[] => rows.map((y, i) => ({ y, family: fs[i]!, card: cards.includes(i) }));
+  // the left run's lower ledges stop short of the counter (its x runs from the roller door's end of the run to the corner)
+  const clear = left.z1 - counter.z0 + 0.05;
+  const backLedges: Ledge[] = [...fam(["drive", "drive", "drive", "drive", "fuzz", "fuzz", "fuzz", "modulation", "modulation", "modulation"], [3, 5, 7]), { y: 0.58, family: "drive", big: true }, { y: 0.3, family: "fuzz", big: true }];
+  const leftLedges: Ledge[] = [
+    ...fam(["delay", "delay", "delay", "reverb", "reverb", "reverb", "filter", "filter", "utility", "utility"], [2, 4, 6, 8]).map((l) => (l.y < 1 ? { ...l, from: clear } : l)),
+    { y: 0.58, family: "filter", big: true, from: clear }, { y: 0.3, family: "delay", big: true, from: clear },
+  ];
+  const guitars: [number, number][] = [[-3.18, 3], [-2.74, 11], [-2.3, 5], [-1.86, 8]];
+  return {
+    back: { ...back, ledges: backLedges },
+    left: { ...left, ledges: leftLedges },
+    counter,
+    /** Guitars hung on the brick between the shelves and the rack: each one's x, and the seed that paints it. */
+    guitars,
+    /** Where the room's name sign hangs, over the guitars. */
+    sign: { x: -2.35, y: 2.62 },
+    shelf,
+  };
+})();
+
+export const PEDAL_ROOM_SOLIDS: Rect[] = [
+  { cx: (PEDAL_ROOM.back.x0 + PEDAL_ROOM.back.x1) / 2, cz: BAY.z0 + PEDAL_ROOM.shelf / 2, hw: (PEDAL_ROOM.back.x1 - PEDAL_ROOM.back.x0) / 2, hd: PEDAL_ROOM.shelf / 2, turn: 0 },
+  { cx: BAY.x0 + PEDAL_ROOM.shelf / 2, cz: (PEDAL_ROOM.left.z0 + PEDAL_ROOM.left.z1) / 2, hw: PEDAL_ROOM.shelf / 2, hd: (PEDAL_ROOM.left.z1 - PEDAL_ROOM.left.z0) / 2, turn: 0 },
+  { cx: BAY.x0 + PEDAL_ROOM.counter.depth / 2, cz: (PEDAL_ROOM.counter.z0 + PEDAL_ROOM.counter.z1) / 2, hw: PEDAL_ROOM.counter.depth / 2, hd: (PEDAL_ROOM.counter.z1 - PEDAL_ROOM.counter.z0) / 2, turn: 0 },
 ];
 
 const turned = (cx: number, cz: number, [w, d]: [number, number], yaw: number): Rect => ({ cx, cz, hw: w / 2, hd: d / 2, turn: yaw });
@@ -80,4 +116,5 @@ export const BAY_SOLIDS: Rect[] = [
   ...POSTS.map(([cx, cz]) => ({ cx, cz, hw: 0.12, hd: 0.12, turn: 0 })),
   ...PIECES.flatMap((p) => (p.foot && p.on === undefined ? [turned(p.at[0], p.at[1], p.foot, p.yaw)] : [])),
   ...CASES.filter((c) => !c.y).map((c) => turned(c.at[0], c.at[1], [c.size[0], c.size[2]], c.yaw)),
+  ...PEDAL_ROOM_SOLIDS,
 ];

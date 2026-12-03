@@ -64,8 +64,9 @@ const harness = {
   /** The decks, the mixer (mixer.ts's MixerState), what its meters read now (0 to 1), the players' jogs and the close-up's zoom. */
   state: () => {
     if (!panel) return null;
-    const m = panel.decks.mixer;
-    return { open: panel.isOpen(), library: panel.library(), waiting: panel.waiting(), ...panel.decks.state(), meters: { channels: m.channels.map((_, i) => m.level(i as Ch)), master: m.masterLevels() }, players: panel.jogs.map((j) => j.state()), midi: panel.midi.state(), zoom: panel.zoom(), coasting: panel.coasting(), tubes: panel.tubes(), shelf: panel.shelf(), carousel: carousel() };
+    // the coasts first: reading them brings a flicked deck up to now, so its spot below is where it is, not where the last frame left it
+    const m = panel.decks.mixer, coasting = panel.coasting();
+    return { open: panel.isOpen(), library: panel.library(), waiting: panel.waiting(), ...panel.decks.state(), meters: { channels: m.channels.map((_, i) => m.level(i as Ch)), master: m.masterLevels() }, players: panel.jogs.map((j) => j.state()), midi: panel.midi.state(), zoom: panel.zoom(), coasting, tubes: panel.tubes(), shelf: panel.shelf(), carousel: carousel() };
   },
   /** Load a file's bytes onto a deck as a dropped file would: its tempo and where that came from (tag, software grid, ear). */
   load: async (side: Side, name: string, bytes: number[]) => { const t = await start().load(side, name, Uint8Array.from(bytes).buffer); return { bpm: t.grid?.bpm ?? null, firstBeat: t.grid?.offset ?? null, from: t.from ?? null }; },
