@@ -57,6 +57,10 @@ code to type, then presses **Ready**. Opened after the host's **Start**, it drop
 key is the party's own link key from eqosys, not anyone's sign-in: it lets someone who isn't the host's friend in, and the
 host's **relink** (`party().relink()`) makes the links handed out so far stop working. Typing the code in **Join** still works.
 
+The page keeps the party it is in (`starter-game.party` in localStorage: the code, the invite key, whether it made it), so
+leaving and opening the game again, from the Library's **Play** or anywhere, seats the player back in it with no link. It
+forgets it once the party is gone or turns them away. In a party the note under the buttons says what to do next.
+
 ## Saves and Keep
 
 Signed in, the game keeps your progress (best score, rounds played) on your eqosys account: each round's end saves it
