@@ -873,6 +873,8 @@ They are part of [codeSplitter](apps/codesplitter/README.md). The full story, wi
 
 First it does the cheap part: one `gh pr list` and one `git diff`. If an open PR shares a file with you, Mervin's board merges those PRs and then your branch, and says how each of your files merges: fine, Mervin settles it (rebase after they land), different text (look), or a card (a person must choose). It also finds clashes that merge clean as text and break later, such as two migrations with one number or one export added twice. It exits 1 on a card, so a hook can stop and ask.
 
+When GitHub does not answer, set `CODESPLITTER_REPO=owner/name` and codeSplitter stands in. Preflight then reads that repo's open branches on your files, in merge order, and prints a `Merge after <branch>` line. `bun run pr <branch>` shows the branch's checks, its merge gate and any hook that waits for a person. The first line of each says it read codeSplitter, not GitHub. The token comes from `CODESPLITTER_TOKEN`, `codesplitter login` or the running desktop app. It is never kept in the repo.
+
 </details>
 
 ### Tests and builds run on a second Mac
