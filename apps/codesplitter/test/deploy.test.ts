@@ -174,7 +174,7 @@ test("a desktop deploy won't run a clone of another commit than the one it check
   runner.exec = async (cmd, cwd, out) => { if (!cmd.includes("rev-parse")) return exec(cmd, cwd, out); out(`${SHA}\n`); return 0; };
   await send("ryan", "/api/repos/ryan/lab/deploy", {});
   const d = await settle(call);
-  expect(d.history[0]).toMatchObject({ status: "failed", note: expect.stringContaining("main moved") });
+  expect(d.history[0]).toMatchObject({ status: "failed", note: expect.stringContaining("the code changed after it was checked") });
   expect(ran.some((l) => l.includes("bun install"))).toBe(false);
 });
 

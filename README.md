@@ -11,11 +11,14 @@
   <a href="REFERENCE.md">Reference</a>
 </p>
 
-# Rusty Buns: write your app logic once, ship it everywhere
+# Rusty Buns: write it once, and it runs on the web, the desktop and a server
 
-**Use TypeScript to get first-class web and server interop across manywhere. Use Rust when you want it or need it: client, desktop, [iPhone and Android](#on-phones-too-iphone-and-android), edge, cloud, server.**
+- **Start in TypeScript,** the language every page and server already speaks.
+- **Add Rust only where you need speed,** one piece at a time. Each Rust part has a TypeScript twin that gives the same answer.
+- **Your agents can see and drive your running app,** so they test what they build.
+- **Your code stays yours.** Rusty Buns is a dev dependency, and `git rm` takes it out.
 
-Rusty Buns is a dev dependency. Your code stays yours, and `git rm` takes it out.
+**Next:** edit your app with your agents in [codeSplitter](https://codesplitter.notryanquinn.workers.dev).
 
 ## The primitives
 

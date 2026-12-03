@@ -19,7 +19,12 @@
 // A lane of a split app that stopped because a sibling failed first (#5920) reads as failed on GitHub, which can't cancel
 // one job of a run. It is told by its `stopped` annotation (scripts/ci-test-count.ts) and only counted, in one line.
 // A red `apps` run on a worker's PR (office/<name>) costs that worker trust on the builder's dial (#5605, `learn` in ci-tier.ts).
+// GitHub's REST budget is 5000 calls an hour for every agent at once (#6999). A wait looks every 20 s at first, then less
+// often (gapAfter), and asks Actions for the head's runs (REST) at most every STUCK_AFTER seconds once CI has attached.
+// When the budget is spent it says "rate limited until HH:MM UTC" once, waits for the reset if that's inside the wait,
+// and otherwise exits 75 (try again later), never a GitHub miss read from an empty answer.
 import { classify, learn } from "./ci-tier.ts";
+import { hhmm, limitedUntil, rateLimited } from "../packages/util/src/github-rate.ts";
 import { arr, bool, check, num, obj, oneOf, opt, str, type Of } from "../packages/util/src/guard.ts";
 
 const text = (max: number) => opt(str(max, { min: 0 }));
@@ -112,6 +117,13 @@ const missFix = (pr: Pr, down = false) => down
 /** Whether to ask Actions for the head's runs: the rollup has no typecheck or apps check yet, or a check still runs (it may be stuck). */
 export const needRuns = (pr: Pr) => pr.state === "OPEN" && (unattached(pr) || outcomes(pr).some((o) => o.outcome === "pending"));
 
+/** The wait before look `i` (from 0): 20 s, then a quarter longer each time, at most a minute (#6999). */
+export const gapAfter = (i: number) => Math.min(60_000, Math.round(20_000 * 1.25 ** i));
+
+/** Whether this look asks Actions for the runs again: always while no CI check is attached, else once STUCK_AFTER has passed. */
+export const runsDue = (pr: Pr, lastAt: number | undefined, now = Date.now()) =>
+  needRuns(pr) && (unattached(pr) || lastAt === undefined || now - lastAt >= STUCK_AFTER * 1000);
+
 const dur = (s?: number) => (s === undefined ? "" : s >= 60 ? ` ${Math.floor(s / 60)}m${s % 60}s` : ` ${s}s`);
 
 /** `gh api .../check-runs/<job>/annotations`. */
@@ -176,17 +188,25 @@ export function appsRed(pr: Pr): { who: string; run: string; at: number } | unde
 }
 
 const sh = async (...cmd: string[]) => { const p = Bun.spawn(cmd, { stdout: "pipe", stderr: "pipe" }); const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]); return { code: await p.exited, out, err }; };
+/** GitHub's rate limit turned a call away: a wait, not an empty answer. */
+export class Limited extends Error {}
+/** `gh <args>`; a rate-limit refusal throws Limited instead of reading as "nothing there". */
+const gh = async (...args: string[]) => {
+  const r = await sh("gh", ...args);
+  if (r.code && rateLimited(r.err)) throw new Limited(r.err.trim());
+  return r;
+};
 
 /** The head SHA's workflow runs on Actions (empty when gh can't say). */
 export async function runsOn(sha: string): Promise<Runs> {
-  const r = await sh("gh", "run", "list", "--commit", sha, "--json", RUN_FIELDS, "-L", "50");
+  const r = await gh("run", "list", "--commit", sha, "--json", RUN_FIELDS, "-L", "50");
   if (r.code) return [];
   try { return check(Runs, JSON.parse(r.out)) ?? []; } catch { return []; }
 }
 
 /** main's head SHA and committer date (undefined when gh can't say). */
 export async function mainHead(): Promise<MainHead | undefined> {
-  const r = await sh("gh", "api", "repos/{owner}/{repo}/commits/main", "--jq", "{sha: .sha, date: .commit.committer.date}");
+  const r = await gh("api", "repos/{owner}/{repo}/commits/main", "--jq", "{sha: .sha, date: .commit.committer.date}");
   if (r.code) return undefined;
   try { return check(MainHead, JSON.parse(r.out)) ?? undefined; } catch { return undefined; }
 }
@@ -199,7 +219,7 @@ async function downNow(pr: Pr, runs: Runs): Promise<boolean> {
 }
 
 export async function view(n: number): Promise<Pr> {
-  const r = await sh("gh", "pr", "view", String(n), "--json", FIELDS);
+  const r = await gh("pr", "view", String(n), "--json", FIELDS);
   if (r.code) throw new Error(r.err.trim() || `gh pr view ${n} failed`);
   const pr = check(Pr, JSON.parse(r.out));
   if (!pr) throw new Error(`gh pr view ${n}: unexpected shape`);
@@ -208,7 +228,7 @@ export async function view(n: number): Promise<Pr> {
 
 /** A job's annotations (empty when gh can't say). */
 async function annotationsOf(job: string): Promise<Annotations> {
-  const r = await sh("gh", "api", `repos/{owner}/{repo}/check-runs/${job}/annotations`);
+  const r = await gh("api", `repos/{owner}/{repo}/check-runs/${job}/annotations`);
   if (r.code) return [];
   try { return check(Annotations, JSON.parse(r.out)) ?? []; } catch { return []; }
 }
@@ -217,7 +237,7 @@ async function annotationsOf(job: string): Promise<Annotations> {
 export async function failedLog(url: string | undefined, keep = 40): Promise<string[]> {
   const ids = url && jobOf(url);
   if (!ids) return [];
-  const r = await sh("gh", "run", "view", ids.run, "--job", ids.job, "--log-failed");
+  const r = await gh("run", "view", ids.run, "--job", ids.job, "--log-failed");
   return trimLog(r.out || r.err, keep);
 }
 
@@ -225,15 +245,40 @@ if (import.meta.main) {
   const args = process.argv.slice(2), n = Number(args.find((a) => /^\d+$/.test(a)));
   if (!n) { console.error("usage: bun run pr <number> [--no-wait] [--minutes <m>]"); process.exit(2); }
   const wait = !args.includes("--no-wait"), minutes = Number(args[args.indexOf("--minutes") + 1]) || 20, until = Date.now() + minutes * 60_000;
-  let pr = await view(n).catch((e: Error) => { console.error(e.message); process.exit(2); });
-  const look = async () => (needRuns(pr) ? runsOn(pr.headRefOid) : []);
-  let runs = await look();
-  while (wait && !settled(pr, Date.now(), runs) && Date.now() < until) { await Bun.sleep(20_000); pr = await view(n); runs = await look(); }
-  const stopped = await stoppedLanes(pr, annotationsOf);
-  console.log(summarize(pr, Date.now(), runs, stopped, await downNow(pr, runs)).join("\n"));
+  let told = false;
+  /** Runs `f`; while GitHub's budget is spent, says so once and waits for the reset, or exits 75 when that is past the wait. */
+  const unlimited = async <T>(f: () => Promise<T>): Promise<T> => {
+    for (;;) {
+      try { return await f(); } catch (e) {
+        if (!(e instanceof Limited)) throw e;
+        const at = await limitedUntil(async (a) => (await sh("gh", ...a)).out);
+        if (!told) console.log(`rate limited until ${hhmm(at)}`);
+        told = true;
+        if (!wait || at > until) process.exit(75);
+        await Bun.sleep(at - Date.now());
+      }
+    }
+  };
+  let pr = await unlimited(() => view(n)).catch((e: Error) => { console.error(e.message); process.exit(2); });
+  let runs: Runs = [], runsAt: number | undefined;
+  const look = async () => {
+    if (!needRuns(pr)) return [];
+    if (!runsDue(pr, runsAt)) return runs;
+    const r = await runsOn(pr.headRefOid);
+    runsAt = Date.now();
+    return r;
+  };
+  runs = await unlimited(look);
+  for (let i = 0; wait && !settled(pr, Date.now(), runs) && Date.now() < until; i++) {
+    await Bun.sleep(gapAfter(i));
+    pr = await unlimited(() => view(n));
+    runs = await unlimited(look);
+  }
+  const stopped = await unlimited(() => stoppedLanes(pr, annotationsOf));
+  console.log(summarize(pr, Date.now(), runs, stopped, await unlimited(() => downNow(pr, runs))).join("\n"));
   // GitHub hasn't started the checks: the test swarm (apps/test-swarm) can run them on our own Macs instead.
   if (pr.state === "OPEN" && unattached(pr) && process.env.SWARM_URL) console.log("  GitHub is slow: `bun run builder queue` from the PR's branch sends its suites to the test swarm");
-  for (const o of outcomes(pr).filter((o) => o.outcome === "fail" && !stopped.has(o.url ?? ""))) { const log = await failedLog(o.url); if (log.length) console.log(`--- ${o.name}\n${log.join("\n")}`); }
+  for (const o of outcomes(pr).filter((o) => o.outcome === "fail" && !stopped.has(o.url ?? ""))) { const log = await unlimited(() => failedLog(o.url)); if (log.length) console.log(`--- ${o.name}\n${log.join("\n")}`); }
   const red = appsRed(pr);
   if (red) {
     const diff = await sh("gh", "pr", "diff", String(n), "--name-only");

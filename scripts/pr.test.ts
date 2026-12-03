@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dial, learn, readVerdicts } from "./ci-tier.ts";
-import { MISS_AFTER, STUCK_AFTER, appsRed, headRuns, jobOf, missedRun, outcomes, repoDown, settled, stoppedLanes, summarize, trimLog, type Pr, type Runs } from "./pr.ts";
+import { MISS_AFTER, STUCK_AFTER, appsRed, gapAfter, headRuns, runsDue, jobOf, missedRun, outcomes, repoDown, settled, stoppedLanes, summarize, trimLog, type Pr, type Runs } from "./pr.ts";
 
 const now = Date.parse("2026-11-01T10:00:00Z");
 const run = (name: string, conclusion: string | undefined, status = "COMPLETED", workflowName = "apps") =>
@@ -134,4 +134,20 @@ test("a lane another lane stopped is counted, not listed as a failure", async ()
   const said = summarize(red, now, [], stopped).join("\n");
   expect(said).toContain("stopped 1 lane, not failures");
   expect(said.match(/FAIL {4}.*?(?=  http)/g)?.map((l) => l.replace(/^FAIL +/, "").replace(/ \d+(m\d+)?s$/, ""))).toEqual(["test fm-daw 2/3", "test fm-daw 3/3", "apps"]);
+});
+
+test("a 20-minute wait on running CI asks Actions (REST) at most every STUCK_AFTER, and looks less often as it goes (#6999)", () => {
+  const busy = pr({ statusCheckRollup: [run("typecheck", "SUCCESS", "COMPLETED", "typecheck"), run("apps", undefined, "IN_PROGRESS")] });
+  let t = now, looks = 0, asks = 0, lastAt: number | undefined;
+  for (let i = 0; t < now + 20 * 60_000; i++) {
+    looks++;
+    if (runsDue(busy, lastAt, t)) { asks++; lastAt = t; }
+    t += gapAfter(i);
+  }
+  // before: a look every 20 s, each with a run list: 60 and 60
+  expect(looks).toBeLessThanOrEqual(25);
+  expect(asks).toBeLessThanOrEqual(1 + (20 * 60) / STUCK_AFTER);
+  // with no CI check attached yet, every look asks: a missed run is told as soon as it shows
+  const bare = pr({ statusCheckRollup: [] });
+  expect([runsDue(bare, now, now + 1), runsDue(busy, now, now + 1)]).toEqual([true, false]);
 });
