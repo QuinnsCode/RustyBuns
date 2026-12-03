@@ -146,8 +146,9 @@ control of three steps, **Shift+A** probe (feel them out, fall back after 20 s i
 **Shift+S** steady (press a minute, break off at half lost) and **Shift+D** all in (never break off); it also sets how far a wing
 reaches for a fight and how hard it hits and is hit. Every order you give carries it, and pressing it re-sets the
 picked wings. It replaced the old stances; plain W A S D move the view (#6890). The Lumidian captains use the same steps by temper (`TEMPER_PUSH` in
-`src/sim/ai.ts`: a zealot all in, a pragmatist steady; a cagey captain probes in the quick battle, and keeps each play's own in the Chase until it is
-retuned for it, #6892). The steps are `PUSH` in `src/sim/world.ts`; tests: `test/push.test.ts`, `test/group-play.test.ts`.
+`src/sim/ai.ts`: a zealot all in, a pragmatist steady; a cagey captain probes in the quick battle, and keeps each play's own in the Chase, where it
+never breaks off (the owner's call, #6892). The steps are `PUSH` in `src/sim/world.ts`; tests: `test/push.test.ts`, `test/group-play.test.ts`,
+`test/cagey.test.ts`.
 
 **Controls:** Theater, desktop: drag a box to pick, right-click to move or attack, right-drag a route, **K** ping,
 the minimap (click to look, right-click to order) and the screen edges, arrows or W A S D move the view, Q and E turn it, wheel to zoom. Every battle, desktop: **1-6** pick a wing (Shift adds), **F** the flagship, **G** the Anchor interdictor; click a Lumidian ship to
