@@ -11,6 +11,7 @@ const DOTS = 28;
 const cableMat = new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.6 });
 const ghostMat = new THREE.MeshBasicMaterial({ color: 0xffb46b, transparent: true, opacity: 0.22, depthWrite: false });
 const ghostEdge = new THREE.LineBasicMaterial({ color: 0xffb46b, transparent: true, opacity: 0.9 });
+const pickEdge = new THREE.LineBasicMaterial({ color: 0xffb46b, depthTest: false, transparent: true });
 
 export class GearScene {
   /** Everything here, in the gear room's frame: the page stands it where the gear is (the gear room's middle, or a studio's gear wall). */
@@ -24,6 +25,9 @@ export class GearScene {
   private marker = markerModel();
   /** Where the marker points now (null: hidden), for the harness. */
   marked: Vec3 | null = null;
+  /** The outline and name tag over the box you look at (any box you can pick up), and which one it is, for the harness. */
+  private pick: { id: string; gear: string; edge: THREE.LineSegments; tag: THREE.Sprite | null } | null = null;
+  picked: string | null = null;
   /** The lesson guide on the marked gear: a light over it, and for a cable step a dashed line from the jack the cable
    *  starts at to where it goes, as a row of dots that shows through whatever is in the way. */
   private spot = new THREE.PointLight(0xbffff4, 2.5, 1.6, 1.5);
@@ -69,6 +73,7 @@ export class GearScene {
     this.boxes(room);
     this.wires(room);
     this.light(room, aim);
+    this.outline(room, aim);
     this.shadow(room);
   }
 
@@ -118,6 +123,28 @@ export class GearScene {
     this.lit = new Set(want.keys());
   }
 
+  /** An outline round the box you look at (or at one of its knobs or jacks) and its name over it: built when the aim moves to another box, moved with it,
+   * nothing while you hold something. */
+  private outline(room: Room, aim: Aim | null) {
+    const id = !aim || heldId(room) ? null : aim.t === "jack" ? aim.end[0] : aim.id, p = id ? item(room, id) : undefined, g = p && gearOf(p), m = id ? this.models.get(id) : undefined;
+    if (!id || !p || !g || !m) { if (this.pick) { this.pick.edge.visible = false; if (this.pick.tag) this.pick.tag.visible = false; } this.picked = null; return; }
+    if (this.pick?.id !== id || this.pick.gear !== g.id) {
+      if (this.pick) { this.group.remove(this.pick.edge, ...(this.pick.tag ? [this.pick.tag] : [])); this.pick.edge.geometry.dispose(); this.pick.tag?.material.map?.dispose(); this.pick.tag?.material.dispose(); }
+      const [w, h, d] = g.size, pad = 0.012, geo = new THREE.EdgesGeometry(new THREE.BoxGeometry(w + pad, h + pad, d + pad).translate(0, h / 2, 0));
+      const edge = new THREE.LineSegments(geo, pickEdge), tag = nameTag(g.name);
+      edge.renderOrder = 9;
+      if (tag) tag.position.set(0, h + 0.06, 0);
+      this.group.add(edge, ...(tag ? [tag] : []));
+      this.pick = { id, gear: g.id, edge, tag };
+    }
+    const at = m.group.position;
+    this.pick.edge.visible = true;
+    this.pick.edge.position.copy(at);
+    this.pick.edge.rotation.y = m.group.rotation.y;
+    if (this.pick.tag) { this.pick.tag.visible = true; this.pick.tag.position.set(at.x, at.y + g.size[1] + 0.06, at.z); }
+    this.picked = id;
+  }
+
   /** A see-through box where the one you carry would land: on the floor, a shelf, or the top of another box. */
   private shadow(room: Room) {
     const id = heldId(room), p = id ? item(room, id) : undefined, g = p && gearOf(p), to = landingPose(room);
@@ -148,6 +175,25 @@ function markerModel(): THREE.Group {
   g.add(cone);
   g.visible = false;
   return g;
+}
+
+/** A box's name on a dark pill, always facing you, drawn over the room (none without a DOM). */
+function nameTag(name: string): THREE.Sprite | null {
+  if (typeof document === "undefined") return null;
+  const c = document.createElement("canvas"), x = c.getContext("2d");
+  if (!x) return null;
+  const font = "600 40px 'Exo 2', sans-serif";
+  x.font = font;
+  c.width = Math.ceil(x.measureText(name).width) + 48; c.height = 64;
+  x.font = font;
+  x.fillStyle = "rgba(20,21,24,0.85)"; x.beginPath(); x.roundRect(0, 0, c.width, 64, 32); x.fill();
+  x.fillStyle = "#ffd9b0"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(name, c.width / 2, 34);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
+  s.scale.set(0.05 * (c.width / 64), 0.05, 1);
+  s.renderOrder = 10;
+  return s;
 }
 
 function glow(ring: THREE.Mesh, v: number) {

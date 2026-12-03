@@ -14,23 +14,6 @@ import { CASE } from "./frame.ts";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { metreUV, surface } from "../studio/look.ts";
 
-/** Hardboard pegboard: a brown face with a hole every inch, as a map with its holes dark (none without a DOM). */
-function pegboard(): THREE.Texture | null {
-  if (typeof document === "undefined") return null;
-  const c = document.createElement("canvas");
-  c.width = c.height = 128;
-  const g = c.getContext("2d");
-  if (!g) return null;
-  g.fillStyle = "#a9875f"; g.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? "60,40,20" : "200,170,130"},0.08)`; g.fillRect(Math.random() * 128, Math.random() * 128, 2, 1); }
-  g.fillStyle = "#1c140d";
-  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.beginPath(); g.arc(16 + x * 32, 16 + y * 32, 4.5, 0, Math.PI * 2); g.fill(); }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
-}
-
 export interface GearModel {
   group: THREE.Group;
   /** Each knob's mesh by name, turned by `turnKnob`. */
@@ -46,7 +29,10 @@ const NORMAL: Record<Face, Vec3> = { front: [0, 0, 1], back: [0, 0, -1], left: [
 const acrylic = () => new THREE.MeshPhysicalMaterial({ color: 0xdfeaf2, transparent: true, opacity: 0.18, roughness: 0.05, metalness: 0, depthWrite: false, side: THREE.DoubleSide });
 const edges = (geo: THREE.BufferGeometry, color = 0xcfe3f0) => new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.7 }));
 const mat = (color: number, metal = 0.2, rough = 0.6) => new THREE.MeshStandardMaterial({ color, metalness: metal, roughness: rough });
-const PEDAL_COLOR: Record<string, number> = { drive: 0x3a8f5c, fuzz: 0xc4612f, dist: 0xd8b13a, comp: 0x3b6fb3 };
+const PEDAL_COLOR: Record<string, number> = {
+  drive: 0x3a8f5c, fuzz: 0xc4612f, dist: 0xd8b13a, comp: 0x3b6fb3, phase: 0x7c4fb8, vibe: 0x2aa6a0,
+  trem: 0xd36aa0, wah: 0x232427, autowah: 0x9cc43a, octave: 0x9c1f2c, germ: 0xcbbd9f,
+};
 const MACHINE_COLOR: Record<string, number> = { tape: 0x8c6a45, spring: 0x45505c, bbd: 0x7d4d9e };
 
 /** A shared model stretched to `size` (its bounds to the box room.ts handles), bottom centre at the origin, with its
@@ -286,23 +272,52 @@ export function gearModel(g: GearDef): GearModel {
   return m;
 }
 
-/** The pedal wall: a pegboard on the left wall with a ledge at each of PEDAL_WALL's heights. */
+/** The header card over the pedal wall: what its pedals are, in the house's type (none without a DOM). */
+function playCard(): THREE.Texture | null {
+  if (typeof document === "undefined") return null;
+  const c = document.createElement("canvas");
+  c.width = 512; c.height = 96;
+  const g = c.getContext("2d");
+  if (!g) return null;
+  g.fillStyle = "#1d1f22"; g.fillRect(0, 0, 512, 96);
+  g.fillStyle = "#ffb46b"; g.font = "700 46px 'Russo One', 'Exo 2', sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText("PICK ONE UP AND PLAY", 256, 50, 480);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/**
+ * The pedal wall: the playable pedals' stand. White ledges at each of PEDAL_WALL's heights on two slim uprights, open
+ * behind so the pedal room's shelves show through, a warm light strip along each ledge's lip and a card over
+ * the top: the one shelf in the room whose pedals you can pick up.
+ */
 export function pedalWallModel(): THREE.Group {
   const g = new THREE.Group(), d = PEDAL_WALL.x1 - PEDAL_WALL.x0, len = PEDAL_WALL.z1 - PEDAL_WALL.z0, top = PEDAL_WALL.shelves[PEDAL_WALL.shelves.length - 1];
-  const tall = top + 0.3 - 0.7, map = pegboard();
-  // a hole every 2.54 cm: four to a copy of the map
-  map?.repeat.set(((len + 0.1) / 0.1016), tall / 0.1016);
-  const board = box(0.012, tall, len + 0.1, new THREE.MeshStandardMaterial({ color: 0xffffff, map, roughness: 0.85 }), 0.7 + tall / 2);
-  board.position.x = -d / 2 + 0.01;
-  g.add(board);
-  // a steel frame round the board, on two legs down to the floor
-  const steel = surface("steel", "#3d4247");
-  for (const z of [-(len + 0.1) / 2, (len + 0.1) / 2]) { const leg = box(0.04, top + 0.3, 0.04, steel); leg.position.set(-d / 2 + 0.02, 0, z); g.add(leg); }
-  for (const y of [0.7, top + 0.3]) { const rail = box(0.04, 0.04, len + 0.14, steel, y); rail.position.x = -d / 2 + 0.02; g.add(rail); }
-  for (const y of PEDAL_WALL.shelves) g.add(box(d, 0.025, len, surface("metal", "#9da2a8"), y - 0.0125));
+  const steel = surface("steel", "#3d4247"), white = new THREE.MeshStandardMaterial({ color: 0xf6f4ee, roughness: 0.6 });
+  const strip = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffc98a, emissiveIntensity: 2.2 });
+  // two uprights at the back edge, floor to over the top ledge, and a rail at the floor between them
+  for (const z of [-len / 2, len / 2]) { const post = box(0.035, top + 0.5, 0.035, steel); post.position.set(-d / 2 + 0.02, 0, z); g.add(post); }
+  { const rail = box(0.035, 0.035, len, steel, 0.12); rail.position.x = -d / 2 + 0.02; g.add(rail); }
+  for (const y of PEDAL_WALL.shelves) {
+    g.add(box(d, 0.022, len, white, y - 0.011));
+    const lip = box(0.012, 0.03, len, white, y + 0.004);
+    lip.position.x = d / 2 - 0.006;
+    const led = box(0.004, 0.008, len - 0.02, strip, y + 0.006);
+    led.position.x = d / 2 + 0.002;
+    g.add(lip, led);
+  }
+  const map = playCard();
+  if (map) {
+    const card = new THREE.Mesh(new THREE.PlaneGeometry(len * 0.62, len * 0.62 * (96 / 512)), new THREE.MeshStandardMaterial({ map, roughness: 0.7, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.35 }));
+    card.rotation.y = Math.PI / 2;
+    card.position.set(-d / 2 + 0.045, top + 0.38, 0);
+    g.add(card);
+  }
   g.position.set((PEDAL_WALL.x0 + PEDAL_WALL.x1) / 2, 0, (PEDAL_WALL.z0 + PEDAL_WALL.z1) / 2);
   return g;
 }
+
 
 /**
  * The sound wall's case on its stand: a wooden case open at the front, a pair of rails (top and bottom) for each
