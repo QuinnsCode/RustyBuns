@@ -20,7 +20,8 @@ export function step<M extends { page: Page; past: readonly Page[] }>(m: M, r: A
     const [page, ...past] = m.past;
     return page ? { model: { ...m, page, past }, error: null } : { model: m, error: "nothing to undo" };
   }
-  if (r._tag === "Status") return { model: { ...m, status: r.text }, error: null };
+  // A status changes no world: the page shows it as its caption (ProfilePage.ts).
+  if (r._tag === "Status") return { model: m, error: null };
   if (r._tag === "Arrive" && samePage(m.page, r.page)) return { model: m, error: null };
   const out = r._tag === "Arrive" ? { page: r.page } : r._tag === "Load" ? { page: { ...m.page, files: r.files } } : apply(m.page, r);
   if ("error" in out) return { model: m, error: out.error };

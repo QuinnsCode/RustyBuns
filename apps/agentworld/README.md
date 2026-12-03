@@ -144,7 +144,7 @@ both small kit worlds (`src/lands.ts`) their AI can change.
 | `page_edit_file` | Swap the one exact match of `find` in a file for `replace`, so a small change doesn't resend the file. No match, or more than one, is refused with the count |
 | `page_set_backdrop` | A codeSplitter handle whose profile page (their public `page` repo) fills the window behind the world; `""` takes it away |
 | `page_undo`, `page_reset` | Take back the last change, or go back to the starter desert |
-| `page_status` | A few words (80 characters at most) on what the AI is doing, shown in the console. Changes no file, nothing to undo |
+| `page_status` | A few words (80 characters at most) on what the AI is doing, shown in the console and as a caption over the world (with the file it last wrote, until it goes quiet for 45 s). The MCP instructions ask for one before each step. Changes no file, nothing to undo |
 | `world_connect` | This room's links, `mcp add` lines, curl lines and prompt |
 
 A write or an edit answers with the files (paths and sizes, not their text), or why it couldn't be done. The Undo and
