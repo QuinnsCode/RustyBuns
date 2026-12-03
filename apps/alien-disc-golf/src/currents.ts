@@ -130,12 +130,17 @@ export function swimStep(s: Swim, dt: number, cur: WindLevel | null, paddling: b
 /** The paddle heading that points at the basket, for a fresh swim. */
 export const paddleToward = (from: LatLon, to: LatLon) => Math.round(bearing(from, to));
 
+/** How long a relay (wind or currents) gets to answer before the page plays on without it: a network that swallows the
+ *  request would otherwise leave the splash scanning for ever. */
+export const RELAY_MS = 10_000;
+
 /** Today's currents from the Worker, or the copy shipped with the page, or none (the sea is then just sea). */
 export async function loadCurrents(cachedUrl: string, liveUrl: string | null = "/api/currents"): Promise<Currents | null> {
   for (const [url, live] of [[liveUrl, true], [cachedUrl, false]] as const) {
     if (!url) continue;
     try {
-      const res = await fetch(url);
+      // Only the relay gets a deadline: the shipped copy is the page's own file, and on a slow machine it can take longer.
+      const res = await fetch(url, live ? { signal: AbortSignal.timeout(RELAY_MS) } : {});
       if (res.ok) return decodeCurrents(new Uint8Array(await res.arrayBuffer()), live);
     } catch { /* try the next */ }
   }

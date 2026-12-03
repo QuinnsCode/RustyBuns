@@ -24,6 +24,9 @@ export const ASK = asking("page_status");
 /** A change to a world that is made is an edit (owner, 2026-12-02): it starts over only when asked. Told once in the MCP
  *  instructions and once in the pasted prompt. */
 export const EDITS = "Changes: world_edit; rebuild only for a new world.";
+/** The page shows the agent's last page_status as a caption over the world (#6911), so it says each step before it
+ *  takes it. In the MCP instructions, in place of "tell them you're connected" (its first status does that). */
+export const STEPS = "page_status before each step.";
 export interface Tool { name: string; title: string; description: string; schema: Tagged; hints?: Hints }
 
 const PLOT = "three.js; plot 200x200 around 0, x east, z south";

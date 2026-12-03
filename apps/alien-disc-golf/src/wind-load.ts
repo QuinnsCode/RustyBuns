@@ -2,6 +2,7 @@
 // synthetic field when that fails, labelled so nobody mistakes one for the other.
 import { readGrib2, windLevels, type WindLevel } from "./grib2.ts";
 import { syntheticWind } from "./flight.ts";
+import { RELAY_MS } from "./currents.ts";
 
 export interface Wind {
   levels: WindLevel[];
@@ -12,7 +13,8 @@ export interface Wind {
 export async function loadWind(force?: string | null): Promise<Wind> {
   if (force === "synthetic") return { levels: syntheticWind(), source: "synthetic", label: "synthetic wind (asked for with ?wind=synthetic)" };
   try {
-    const res = await fetch("/api/wind", { headers: { Accept: "application/octet-stream" } });
+    const res = await fetch("/api/wind", { headers: { Accept: "application/octet-stream" }, signal: AbortSignal.timeout(RELAY_MS) })
+      .catch((e: unknown) => { throw e instanceof DOMException && e.name === "TimeoutError" ? new Error(`the wind relay did not answer in ${RELAY_MS / 1000} s`) : e; });
     if (!res.ok) throw new Error(`the wind relay answered ${res.status}`);
     const bytes = new Uint8Array(await res.arrayBuffer());
     const levels = windLevels(readGrib2(bytes));

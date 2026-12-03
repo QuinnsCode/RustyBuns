@@ -66,12 +66,16 @@ test("landing to world to galaxy: one bright next step on each screen, and the g
   await tool(tab, "page_read", {});
   await tool(tab, "page_status", { text: "Asking about your world" });
   expect(await tab.eval<string>(`document.querySelector(".feed .t-say")?.textContent`)).toContain("Asking about your world");
+  // Its words are the caption over the world too (#6911).
+  await waitFor(tab, "the status caption", `document.querySelector(".caption .cap-text")?.textContent === "Asking about your world"`);
   // A note typed in the console goes to the agent with the reply to its next call.
   await tab.eval(`(() => { const i = document.querySelector(".note input"); i.value = "add a pond"; i.dispatchEvent(new Event("input", { bubbles: true })); })()`);
   await tab.eval(`document.querySelector(".note button").click()`);
   await waitFor(tab, "the note waiting", `document.querySelector(".note-says")?.textContent.includes("add a pond")`);
   expect(await tool(tab, "page_edit_file", { path: "world.js", find: "cactus(18,", replace: "cactus(30," })).toMatchObject({ ok: true, user_note: "add a pond" });
   await waitFor(tab, "the note taken", `document.querySelector(".note-says")?.textContent.includes("got your note")`);
+  // The edit takes the caption over: the file it changed, by name.
+  await waitFor(tab, "the build caption", `document.querySelector(".caption .cap-text")?.textContent === "Changing world.js"`);
 
   // The world is up: the console says made, and Roam unlocks and is the one bright control.
   await waitFor(tab, "the galaxy unlocked", `!!document.querySelector("[data-galaxy-tile].next")`, 45_000);
