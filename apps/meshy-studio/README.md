@@ -58,7 +58,7 @@ Drop images on the app window, or put them straight into `000` in Finder. Drag a
 - **Folders:** a card per input with its preset, model, size and origin, grouped by the organizing folders.
 - **Pipeline:** a board with Inbox → Queue → With Meshy → Ready, plus Failed. Drag Inbox → Queue to send, Queue → Inbox to pull a card back (or cancel it while Meshy still has it waiting), and Failed → Queue to retry.
 
-**The look:** neo-brutalism, after [neobrutalism.dev](https://www.neobrutalism.dev/): a cream page, white panels with 2px black edges and hard shadows, and one orange for anything that spends or is live. A state (queued, running, ready, failed) is a filled colour with black text. All of it is in `src/styles.css`; the colours and the shadow are the variables at the top.
+**The look:** a softened neo-brutalism, after [neobrutalism.dev](https://www.neobrutalism.dev/): a quiet off-white page, white panels with round corners, 2px black edges and hard shadows, and one orange for anything that spends or is live. A state (queued, running, ready, failed) is a filled colour with black text. All of it is in `src/styles.css`; the colours and the shadow are the variables at the top.
 
 ## Per card: generate, or generate and texture
 
