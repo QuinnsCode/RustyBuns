@@ -295,3 +295,18 @@ test.skipIf(!chromePath())("Skate's stacked stickers (chip, party lobby, spaces)
   }
   expect(gaps).toEqual({ desktop: [true, true], phone: [true, true] });
 });
+
+// #6128: at tablet width the open report form sat on the spaces panel's corner. Beside it, on a tablet and a desktop, the
+// form keeps at least 16 px clear of the panel in every look (on a phone the form is a sheet over a dimmed page, on purpose).
+test.skipIf(!chromePath())("the open report form keeps 16 px clear of the spaces panel on a tablet and a desktop, in every look", async () => {
+  for (const [w, h] of [[820, 1180], [1024, 700]] as const) for (const look of ["?house", "?game=two-fronts", "?game=mythic-masters", "?game=skate-tech-park"]) {
+    const tab = await openTab(chrome!.cdp, { w, h }, w < 1000);
+    await load(chrome!.cdp, tab, `http://127.0.0.1:${server.port}/${look}`, 300);
+    const gap = await tab.eval<number>(`(() => {
+      const f = document.querySelector(".rb-report .eq-form").getBoundingClientRect(), s = document.querySelector(".rb-spaces").getBoundingClientRect();
+      return Math.round(Math.max(f.left - s.right, s.left - f.right, f.top - s.bottom, s.top - f.bottom));
+    })()`);
+    await tab.close();
+    expect({ w, look, clear: gap >= 16 }).toEqual({ w, look, clear: true });
+  }
+});
