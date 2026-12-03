@@ -236,6 +236,23 @@ export const GROUPS: Group[] = [
     ],
   },
   {
+    name: "GitHub-shaped reads, for gh and Octokit",
+    about: "GitHub's REST reads over a codeSplitter repo, so tools that only know GitHub read it unchanged: `GH_HOST=<this site> GH_ENTERPRISE_TOKEN=<personal token> gh api …`, or Octokit with baseUrl <this site>/api/gh/v3. A personal API token is the auth (Authorization: token … or Bearer …); each call asks this API's own route as you and answers in GitHub's JSON, with GitHub's {message, documentation_url} errors. Read-only. Lists take page and per_page (30, at most 100) and carry GitHub's Link header. A branch here stands in for a pull request, numbered in the order branches were opened (a merged one is closed and merged); branches have no commits of their own until they merge, so their sha is main's tip.",
+    endpoints: [
+      { method: "GET", path: "/api/gh/v3/user", who: SIGNED_IN, does: "who your token is, as a GitHub user" },
+      { method: "GET", path: "/api/gh/v3/users/:name", does: "a person, as a GitHub user" },
+      { method: "GET", path: "/api/gh/v3/user/repos", who: SIGNED_IN, does: "your repos, as GitHub repos, paged" },
+      { method: "GET", path: "/api/gh/v3/users/:name/repos", does: "their repos you may see, paged" },
+      { method: "GET", path: "/api/gh/v3/repos/:o/:r", does: "the repo, as GitHub's repo: default_branch, private, fork (dug from upstream), permissions" },
+      { method: "GET", path: "/api/gh/v3/repos/:o/:r/branches[/:b]", does: "main, then the open branches, newest first: [{name, commit: {sha, url}, protected}]; main is protected when the repo protects it" },
+      { method: "GET", path: "/api/gh/v3/repos/:o/:r/commits?path=&page=&per_page=", does: "main's commits newest first (its last 200), or with path one file's; each {sha, commit: {message, author, committer}, parents}" },
+      { method: "GET", path: "/api/gh/v3/repos/:o/:r/commits/:ref", does: "one commit by sha (7 or more characters) or branch name; 422 when there's none" },
+      { method: "GET", path: "/api/gh/v3/repos/:o/:r/contents/:path?ref=", does: "a folder's entries, or a file: {type: file, encoding: base64, content, size, sha (git's blob sha)}; with Accept: application/vnd.github.raw the file's text. ref is main or an open branch" },
+      { method: "GET", path: "/api/gh/v3/repos/:o/:r/pulls?state=", does: "the branches as pull requests (state open by default, closed or all), newest first: {number, state, merged, title (the branch), user, head: {ref, sha}, base: {ref, sha}}" },
+      { method: "GET", path: "/api/gh/v3/repos/:o/:r/pulls/:n", does: "one, by number" },
+    ],
+  },
+  {
     name: "Invites",
     about: "An invite link is /invite/:token: a browser goes to its page, anything else gets the steps to claim it as text. The owner makes them (Repos, above). An invite works once, and a handle or email invite only lets a person in.",
     endpoints: [

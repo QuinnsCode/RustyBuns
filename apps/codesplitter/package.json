@@ -43,6 +43,7 @@
     "@alchemy.run/railway": "2.0.0-beta.87",
     "@effect/platform-bun": "4.1.4",
     "@effect/platform-node": "4.1.4",
+    "@octokit/rest": "22.0.1",
     "alchemy": "2.0.0-beta.87",
     "effect": "4.1.4",
     "fast-check": "4.10.2"
