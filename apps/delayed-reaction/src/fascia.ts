@@ -20,23 +20,26 @@ const screwBody = (turn: number, id: string) => `<defs><radialGradient id="${id}
 export const screw = (turn: number) => svg(16, 16, screwBody(turn, `s${turn}`), "screw");
 
 /** The station display's dial: a backlit face, a faint echo of the tunnel's grid running to a vanishing point, a tick every
- * 2 bpm from LO to HI numbered every 10, and a needle the menu moves (--needle on an ancestor). The needle stays under the numbers. */
+ * 2 bpm from LO to HI numbered every 10, and a needle the menu moves (--needle on an ancestor). The needle stays under the numbers.
+ * `h` makes a taller face for a box with room (the Controls sheet on a desktop or tablet): the ticks run longer and the
+ * numbers grow with it, so the tempo reads at arm's length. The width stays 300, so the needle's translate is the same. */
 export const LO = 80, HI = 150;
-export function tuningScale() {
-  const w = 300, x = (bpm: number) => f(10 + ((bpm - LO) / (HI - LO)) * (w - 20));
+export function tuningScale(h = 44) {
+  const w = 300, k = h / 44, y = (n: number) => f(n * k), t = (n: number) => f(n * Math.min(k, 1.5)), x = (bpm: number) => f(10 + ((bpm - LO) / (HI - LO)) * (w - 20));
+  const glow = `glow${h}`;
   let ticks = "", grid = "";
   for (let b = LO; b <= HI; b += 2) {
     const big = b % 10 === 0;
-    ticks += `<line x1="${x(b)}" x2="${x(b)}" y1="${big ? 15 : 19}" y2="27" stroke="${INK}" stroke-opacity="${big ? 0.9 : 0.38}" stroke-width="${big ? 1.2 : 0.8}"/>`;
-    if (big) ticks += `<text x="${x(b)}" y="10" text-anchor="middle" fill="${INK}" fill-opacity=".8" font-size="10.5" font-family="${MONO}">${b}</text>`;
+    ticks += `<line x1="${x(b)}" x2="${x(b)}" y1="${y(big ? 15 : 19)}" y2="${y(27)}" stroke="${INK}" stroke-opacity="${big ? 0.9 : 0.38}" stroke-width="${big ? 1.2 : 0.8}"/>`;
+    if (big) ticks += `<text x="${x(b)}" y="${t(10)}" text-anchor="middle" fill="${INK}" fill-opacity=".8" font-size="${t(10.5)}" font-family="${MONO}">${b}</text>`;
   }
-  for (let i = -6; i <= 6; i++) grid += `<line x1="150" y1="20" x2="${150 + i * 38}" y2="44" stroke="${INK}" stroke-opacity=".06"/>`;
-  for (const y of [24, 29, 36]) grid += `<line x1="0" x2="${w}" y1="${y}" y2="${y}" stroke="${INK}" stroke-opacity=".05"/>`;
-  return svg(w, 44, `<defs><radialGradient id="glow" cx="50%" cy="65%" r="60%"><stop offset="0" stop-color="#cfe6ff" stop-opacity=".16"/><stop offset="1" stop-color="#cfe6ff" stop-opacity="0"/></radialGradient></defs>
-    <rect x="0" y="0" width="${w}" height="44" fill="url(#glow)"/>${grid}${ticks}
-    <line x1="10" x2="${w - 10}" y1="27" y2="27" stroke="${INK}" stroke-opacity=".55" stroke-width=".8"/>
-    <text x="${w - 10}" y="39" text-anchor="end" fill="${INK}" fill-opacity=".55" font-size="8.5" letter-spacing="1" font-family="${MONO}">BPM</text>
-    <g class="needle"><line x1="0" x2="0" y1="13" y2="34" stroke="#f4f8ff" stroke-width="1.6"/><line x1="0" x2="0" y1="13" y2="34" stroke="#cfe6ff" stroke-opacity=".35" stroke-width="6"/></g>`, "scale");
+  for (let i = -6; i <= 6; i++) grid += `<line x1="150" y1="${y(20)}" x2="${150 + i * 38}" y2="${h}" stroke="${INK}" stroke-opacity=".06"/>`;
+  for (const g of [24, 29, 36]) grid += `<line x1="0" x2="${w}" y1="${y(g)}" y2="${y(g)}" stroke="${INK}" stroke-opacity=".05"/>`;
+  return svg(w, h, `<defs><radialGradient id="${glow}" cx="50%" cy="65%" r="60%"><stop offset="0" stop-color="#cfe6ff" stop-opacity=".16"/><stop offset="1" stop-color="#cfe6ff" stop-opacity="0"/></radialGradient></defs>
+    <rect x="0" y="0" width="${w}" height="${h}" fill="url(#${glow})"/>${grid}${ticks}
+    <line x1="10" x2="${w - 10}" y1="${y(27)}" y2="${y(27)}" stroke="${INK}" stroke-opacity=".55" stroke-width=".8"/>
+    <text x="${w - 10}" y="${h - 5}" text-anchor="end" fill="${INK}" fill-opacity=".55" font-size="${t(8.5)}" letter-spacing="1" font-family="${MONO}">BPM</text>
+    <g class="needle"><line x1="0" x2="0" y1="${y(13)}" y2="${y(34)}" stroke="#f4f8ff" stroke-width="1.6"/><line x1="0" x2="0" y1="${y(13)}" y2="${y(34)}" stroke="#cfe6ff" stroke-opacity=".35" stroke-width="6"/></g>`, h === 44 ? "scale" : "scale tall");
 }
 /** Where the needle stands for a tempo, as a share of the scale's width (the CSS turns it into a translate). */
 export const needleAt = (bpm: number) => (10 + ((Math.min(HI, Math.max(LO, bpm)) - LO) / (HI - LO)) * 280) / 300;

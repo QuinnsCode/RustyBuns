@@ -161,6 +161,8 @@ body > .gc-dialog .gc-close { border: 1px solid #000; background: linear-gradien
 body > .gc-dialog .dr-monitor { --hair: #e9ecf22e; display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 9px 10px;
   border: 1px solid #000; border-radius: 8px; background: #050608 var(--grille); box-shadow: inset 0 2px 8px #000, inset 0 0 0 1px var(--hair), 0 1px 0 #ffffff12; }
 body > .gc-dialog .dr-monitor .display { margin: 0; padding: 7px 10px 3px; }
+/* The sheet carries a short dial and a tall one (tuningScale(80)); the tall one shows only where its box has the room. */
+body > .gc-dialog .dr-monitor .scale.tall { display: none; }
 body > .gc-dialog .dr-monitor .live svg { width: 100px; }
 @media (min-width: 600px) { body > .gc-dialog .dr-monitor .live svg { width: 104px; } }
 @media (max-height: 480px) {
@@ -352,6 +354,10 @@ body > .gc-dialog .gc-reset:active .dr-hw { background-image: var(--hw-down); }
     grid-template-areas: "head head" "mon pre" "keys sway" "tilt music" "reset reset"; }
   body > .gc-dialog .gc-head { grid-area: head; }
   body > .gc-dialog .dr-monitor { grid-area: mon; align-self: stretch; }
+  /* The dial fills its box beside the preset keys: the tall face, as high as the box, so the tempo reads at arm's length. */
+  body > .gc-dialog .dr-monitor .display { align-self: stretch; display: grid; align-items: center; padding: 4px 10px; }
+  body > .gc-dialog .dr-monitor .scale { display: none; }
+  body > .gc-dialog .dr-monitor .scale.tall { display: block; width: 100%; height: 100%; max-height: 100%; }
   body > .gc-dialog .gc-presets { grid-area: pre; align-content: center; }
   body > .gc-dialog .gc-sec { display: flex; flex-direction: column; align-self: stretch; }
   body > .gc-dialog .gc-sec.shut { align-self: start; }
@@ -361,7 +367,7 @@ body > .gc-dialog .gc-reset:active .dr-hw { background-image: var(--hw-down); }
   body > .gc-dialog .gc-sec[data-sec="lookY"] { grid-area: tilt; }
   body > .gc-dialog .gc-sec[data-sec="music"] { grid-area: music; }
   body > .gc-dialog .gc-reset { grid-area: reset; justify-content: center; gap: 28px; min-height: 0; padding: 4px 22px; }
-  body > .gc-dialog .dr-hw { width: calc(var(--hw-w) * 0.7); height: calc(var(--hw-h) * 0.7); }
+  body > .gc-dialog .dr-hw { width: calc(var(--hw-w) * 0.9); height: calc(var(--hw-h) * 0.9); }
 }
 /* A phone held upright: the header stays pinned on its own strip of backplate while the sheet scrolls under it, and the
    Reset plate is only as tall as the guard needs. */
