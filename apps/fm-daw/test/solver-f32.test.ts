@@ -13,7 +13,7 @@ setDefaultTimeout(300_000); // the first cargo run compiles the crate, and libm 
 
 const app = join(import.meta.dir, "..");
 const cargo = (...args: string[]) => {
-  const r = Bun.spawnSync(["cargo", ...args, "--manifest-path", "native/Cargo.toml"], { cwd: app, stdout: "pipe", stderr: "pipe" });
+  const r = Bun.spawnSync(["cargo", ...args], { cwd: join(app, "native"), stdout: "pipe", stderr: "pipe" });
   if (r.exitCode !== 0) throw new Error(`cargo ${args.join(" ")} failed:\n${r.stderr.toString()}`);
   return r.stdout.toString();
 };
