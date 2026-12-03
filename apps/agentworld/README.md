@@ -399,7 +399,9 @@ links (`src/foot.ts`).
 ## Deploy it
 
 `bun run deploy` builds the page and ships it with the relay as one Worker (`wrangler.jsonc`). The R2 bucket has to
-exist first (`bunx wrangler r2 bucket create agentworld-models`, once). It has one small
+exist first (`bunx wrangler r2 bucket create agentworld-models`, once). The `EQOSYS` service binding has to name
+eqosys's real Worker, which Alchemy named, so read it from the Cloudflare dashboard and put it in `wrangler.jsonc`
+`services` first: a deploy fails while no Worker has that name (#6750). It has one small
 Durable Object per room, which keeps one picture (150 KB at most) and the room's saved world (a key per file) in its
 storage, and one `Galaxy` Durable Object for the whole map, and no AI.
 
