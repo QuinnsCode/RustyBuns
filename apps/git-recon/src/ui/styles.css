@@ -1093,3 +1093,16 @@ html .ui-house .gc-binds > .gc-key[name^="bind-gun"]:has(+ .gc-icon:not(:disable
     html[data-menu="c"] .ui-house .gc-binds > .gc-key[name] + .gc-icon:hover:not(:disabled) { height: 26px; bottom: calc(anchor(bottom) + 4px); }
   }
 }
+
+/* Round 26 (#6407): orange means only "changed". Every cap keeps its clay grain and one ink corner mark (top left); the
+   other three brackets, the scuff's scratches and chipped notches are gone, and the orange top tick shows only on a key
+   that has been rebound (its reset is live). A gun chip's slot number steps right to clear the corner mark. */
+html .ui-house .gc-key:not(.on) {
+  background: linear-gradient(#14141473 0 0) 4px 4px / 6px 1.5px no-repeat, linear-gradient(#14141473 0 0) 4px 4px / 1.5px 6px no-repeat, var(--br-tile); }
+html .ui-house .gc-binds > .gc-key:has(+ .gc-icon:not(:disabled)):not(.on) {
+  background: linear-gradient(#e8590c 0 0) 50% 0 / 22px 4px no-repeat, linear-gradient(#14141473 0 0) 4px 4px / 6px 1.5px no-repeat,
+    linear-gradient(#14141473 0 0) 4px 4px / 1.5px 6px no-repeat, var(--br-tile); }
+html .ui-house .gc-binds > .gc-key[name^="bind-gun"]:has(+ .gc-icon:not(:disabled)):not(.on) { background-size: 14px 4px, 6px 1.5px, 1.5px 6px, 48px, auto; }
+html .ui-house .gc-binds > .gc-key[name^="bind-gun"]::before { left: 13px; }
+html .ui-house .gc-binds > .gc-key[name^="bind-gun"]:not(.on) {
+  background: linear-gradient(#14141473 0 0) 4px 4px / 6px 1.5px no-repeat, linear-gradient(#14141473 0 0) 4px 4px / 1.5px 6px no-repeat, var(--br-tile); }
