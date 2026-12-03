@@ -6,6 +6,7 @@ import "./help.css";
 import "./lesson-card.css";
 import { icon } from "../amp/icons.ts";
 import type { LessonView } from "./page-lesson.ts";
+import { mountLessonFrame } from "./lesson-frame.ts";
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
   const e = document.createElement(tag);
@@ -49,6 +50,8 @@ export function mountLessonCard(parent: HTMLElement, lessons: LessonHost, o: Car
     }
   }
   parent.append(box, ...(ask ? [ask] : []), ...(menu ? [menu] : []));
+  // lesson mode round the whole view, with its own Leave
+  const framed = mountLessonFrame(() => { lessons.leave(); card.frame(); });
   let said = "";
 
   const card = {
@@ -57,6 +60,7 @@ export function mountLessonCard(parent: HTMLElement, lessons: LessonHost, o: Car
       const s = lessons.state(), key = JSON.stringify(s);
       if (key === said) return;
       said = key;
+      framed.show(s);
       box.hidden = !s;
       if (ask) ask.hidden = !!s;
       if (menu && s) menu.hidden = true;
