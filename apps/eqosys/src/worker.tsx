@@ -73,7 +73,7 @@ const app = defineApp([
     response.headers.set("X-Frame-Options", "DENY");
     response.headers.set("Cache-Control", "no-store");
     // No form-action: Continue's 303 goes on to the app's own origin, and the social buttons to the provider.
-    // Nothing leaves the page but the sign-in page's fonts, and /spaces' voice (csp.ts).
+    // Nothing leaves the page but /spaces' voice (csp.ts); the fonts are eqosys's own (public/fonts).
     response.headers.set("Content-Security-Policy", pageCsp(`${await themeHash()} 'nonce-${rw.nonce}'`, new URL(request.url).pathname === "/spaces" ? spacesConnect(e(request)) : undefined));
   },
   async ({ request }) => {

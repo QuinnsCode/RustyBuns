@@ -1,12 +1,12 @@
 // The page: a canvas tunnel you run down, four thumb pads, a HUD, and a menu. The sim
 // (sim.ts) decides everything; this file draws it and turns thumbs and keys into presses.
 import { DEFAULTS, mountControls, volumeOf } from "@rustybuns/game-controls";
-import { CircleHelp, createElement } from "lucide";
+import { CircleHelp, RotateCcw, createElement } from "lucide";
 import { Music } from "./audio.ts";
 import { accountChip, achieve, achievements, finishSignIn, reportButton } from "./eqosys.ts";
 import { burst, drawTunnel, echoBursts, LANE_X, sway, view, type Burst } from "./hallway.ts";
 import { drawRunner } from "./runner.ts";
-import { backplate, bandScale, brushed, latchOpen, latchShut, readoutGlass, faderCap, faderPlate, faderSlot, swayScale, volumeScale, fibre, screwAt, toggleOff, toggleOn, switchKnob, switchLit, grille, HI, knob, LANE_COLOURS, LO, needleAt, screw, tear, tuningScale, vuMeter, vuTurn } from "./fascia.ts";
+import { backplate, bandScale, brushed, latchOpen, latchShut, readoutGlass, faderCap, faderPlate, faderSlot, swayScale, volumeScale, fibre, screwAt, toggleOff, toggleOn, switchKnob, switchLit, grille, HI, knob, LANE_COLOURS, LO, needleAt, RESET_TAKES, screw, tear, tuningScale, vuMeter, vuTurn } from "./fascia.ts";
 import { SETUP_NAMES, SETUPS } from "./dub.ts";
 import { fromSearch, runOf, Scenario, setupOf, toSearch } from "./scenario.ts";
 import { addCommands, howToPlay, wordsOf } from "@rustybuns/util/commands";
@@ -266,6 +266,8 @@ mountControls({
     music.hold(open);
   },
 });
+/** The menu takes behind `?menu=` (see `resetHardware`): the first is the default (the guard, the judge's pick in round 13 of #6409). */
+const MENU_TAKES = [["b", "guard"], ["a", "key"], ["c", "mushroom"], ["d", "dial"]] as const;
 // The sheet wears the radio's tape: the title on a torn strip, each section's name on its own strip with a lane's colour code.
 const sheet = document.querySelector<HTMLElement>("body > .gc-dialog")!;
 {
@@ -305,6 +307,30 @@ const sheet = document.querySelector<HTMLElement>("body > .gc-dialog")!;
   LANE_COLOURS.forEach((c, i) => sheet.style.setProperty(`--lane-${i}`, c));
   const strips = [sheet.querySelector<HTMLElement>(".gc-head h2"), ...sheet.querySelectorAll<HTMLElement>(".gc-sec-h > span:not(.gc-chev)")];
   strips.forEach((s, i) => { if (s) taped(s, 40 + i); });
+  resetHardware(sheet);
+}
+
+/** Reset to defaults as desk hardware on its own screwed plate: the word engraved at the left, the piece at the right. The
+ * piece is one of four takes, picked by `?menu=a|b|c|d` (key switch, guarded toggle, mushroom button, chicken-head rotary)
+ * so the owner can compare them; all four press the same button. */
+function resetHardware(sheet: HTMLElement) {
+  const reset = sheet.querySelector<HTMLButtonElement>(".gc-reset");
+  if (!reset) return;
+  const pick = new URLSearchParams(location.search).get("menu");
+  const take = MENU_TAKES.find(([flag]) => flag === pick) ?? MENU_TAKES[0];
+  const hw = RESET_TAKES[take[1]];
+  sheet.dataset.menu = take[1];
+  reset.setAttribute("aria-label", "Reset to defaults");
+  const word = Object.assign(document.createElement("span"), { className: "dr-word", textContent: "Reset" });
+  word.prepend(createElement(RotateCcw, { "aria-hidden": "true" }));
+  reset.replaceChildren(word, Object.assign(document.createElement("i"), { className: "dr-hw", ariaHidden: "true" }));
+  reset.style.setProperty("--hw-up", hw.up);
+  reset.style.setProperty("--hw-lift", hw.lift);
+  reset.style.setProperty("--hw-down", hw.down);
+  reset.style.setProperty("--hw-w", `${hw.w}px`);
+  reset.style.setProperty("--hw-h", `${hw.h}px`);
+  reset.style.setProperty("--reset-plate", [screwAt("left 6px top 6px", 40), screwAt("right 6px top 6px", 120), screwAt("left 6px bottom 6px", 80), screwAt("right 6px bottom 6px", 10),
+    `${brushed} 0 0 / 240px 60px`, "linear-gradient(#1d2027, #0f1115)"].join(", "));
 }
 
 /** The Keyboard section as the radio's printed legend strip: the four pads as columns in their lane's colour, each with its
