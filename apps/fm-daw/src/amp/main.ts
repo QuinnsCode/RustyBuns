@@ -208,11 +208,14 @@ function putOn(id: string): boolean {
   S.racked = [...S.racked, id];
   return true;
 }
-/** The board cabled in a row in its order: only what is on it (and the amp), every other board cable pulled. */
-const relayBoard = (): Cable[] => {
+/**
+ * The board cabled in a row in its order: only what is on it (and the amp), every other board cable pulled. The order
+ * stands as it is, so a tile left off the board (bypassed, in the case) keeps its place for when it comes back.
+ */
+function relayBoard() {
   const on = new Set([...onBoard(), AMP_SLOT]);
-  return relay(S.order.filter((id) => on.has(id)), S.cables.filter((c) => ![c.from, c.to].some(([item]) => S.order.includes(item))));
-};
+  setCables(relay(S.order.filter((id) => on.has(id)), S.cables.filter((c) => ![c.from, c.to].some(([item]) => S.order.includes(item)))), true);
+}
 function showPlan() {
   const lit = (id: string) => slotOf(id) !== null, on = onBoard();
   const fb = board(), looping = fb.chain.some((c) => "loop" in c), fed = S.cables.some((c) => c.from[0] === FEEDBACK || c.to[0] === FEEDBACK);
@@ -229,13 +232,13 @@ function showPlan() {
 const boardActs = {
   size: (id: string) => { S.kit = { ...S.kit, size: id }; boardRefused = ""; showPlan(); save(); },
   supply: (id: string) => { S.kit = { ...S.kit, supply: id }; showPlan(); send(); },
-  put: (id: string) => { if (putOn(id)) { boardRefused = ""; routedWhy = []; setCables(relayBoard()); } },
+  put: (id: string) => { if (putOn(id)) { boardRefused = ""; routedWhy = []; relayBoard(); } },
   take: (id: string) => {
     S.racked = S.racked.filter((x) => x !== id);
     if (isMachine(id)) loopOf()[id].on = 0;
     else if (S.lit.includes(id)) { S.lit = S.lit.filter((x) => x !== id); if (S.pedal === id) S.pedal = S.lit[S.lit.length - 1] ?? null; }
     routedWhy = [];
-    setCables(relayBoard());
+    relayBoard();
     showPedals();
   },
   auto: () => {
@@ -346,13 +349,13 @@ function takeScope(v: readonly number[] | undefined) {
   const s = probeSwing;
   for (const x of v) { if (!s.samples || x > s.hi) s.hi = x; if (!s.samples || x < s.lo) s.lo = x; s.samples++; }
 }
-/** New cables: what the speakers hear, and the board's tiles in the order they now run. */
-function setCables(cables: Cable[]) {
+/** New cables: what the speakers hear, and the board's tiles in the order they now run (unless they were laid from it). */
+function setCables(cables: Cable[], fromOrder = false) {
   S.cables = cables;
   compiled = compile(patch());
   sound = heard(patch(), compiled);
   ui.patch.show(patch(), compiled.problems);
-  readOrder();
+  if (!fromOrder) readOrder();
   layBoard();
   showPlan();
   stage3d?.setAmp(stageAmp());
@@ -389,7 +392,7 @@ function moveSlot(id: string, to: number) {
   S.order = moveTo(S.order, id, to);
   putOn(id);
   routedWhy = [];
-  setCables(relayBoard());
+  relayBoard();
 }
 
 /** Each tile in its place on the board, and which ones sit in the amp's loop. */
@@ -836,7 +839,7 @@ const host = rackHost({
   footswitch,
   move: moveSlot,
   redraw,
-  relay: () => { ui.syncKnobs(); setCables(relayBoard()); showPedals(); },
+  relay: () => { ui.syncKnobs(); relayBoard(); showPedals(); },
   setAmp,
   setSource: (src, device) => setSource(src, device),
   setLevel: (db) => { S.level = Math.round(Math.max(-60, Math.min(0, db))); ui.syncKnobs(); setLevel(); save(); },
