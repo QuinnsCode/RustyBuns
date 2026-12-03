@@ -43,6 +43,8 @@ import { Band } from "./band.ts";
 import { LISTENS, type Listen } from "../clock.ts";
 import { TakeShelf, clipsOf, encodeTake } from "../take.ts";
 import { Recorder } from "./take-rec.ts";
+import { NoteTape, dawHref, recordStart, takeOps } from "./jam-take.ts";
+import { mountTakeBar } from "./jam-take-bar.ts";
 import { b64url } from "@rustybuns/util/bytes";
 import { OpusOut, webOpus, type MakeEncoder } from "./opus.ts";
 import { FarSound } from "./plugin-line.ts";
@@ -209,7 +211,7 @@ const netWords = (s: NetStatus) => s.state === "online" ? `${s.peers} in the ses
 const keysSpot = def.spots.find((s) => s.kind === "keys" && !s.made && (s.id === "keys" || /keys/i.test(s.track ?? ""))) ?? def.spots.find((s) => s.kind === "keys" && !s.made);
 let project: Project = withKeysVoice(withMonoBass(demoProject(), def.bass), keysSpot ? keysKind(keysSpot, keysAsked, def.keys) : null);
 const keys = new Set<string>();
-const pad = loadPad(CONTROLS, [{ id: "sit", label: "Sit / stand up", button: 0 }, { id: "cam", label: "Camera", button: 3 }, { id: "show", label: "Show me: a lesson's next step", button: 2 }]);
+const pad = loadPad(CONTROLS, [{ id: "sit", label: "Sit / stand up", button: 0 }, { id: "cam", label: "Camera", button: 3 }, { id: "show", label: "Show me: a lesson's next step", button: 2 }, { id: "rec", label: "Jam / Record", button: 9 }]);
 
 // ---- the scene ----
 const canvas = $("stage");
@@ -692,6 +694,7 @@ function noteOn(by: string, n: { track: number; midi: number }, vel: number) {
   if (spotOf(jam, jam.me.seat)?.kind === "bass") for (const b of monoSteal(holding, n.track)) noteOff(b);
   holding.set(by, n);
   out?.send({ t: "on", ...n, vel });
+  tape.down(0, n.track, n.midi, vel, nowBeat());
   live({ t: "on", ...n, vel, ...band.stamp() });
 }
 function noteOff(by: string) {
@@ -699,6 +702,7 @@ function noteOff(by: string) {
   if (!n) return;
   holding.delete(by);
   out?.send({ t: "off", ...n });
+  tape.up(0, n.track, n.midi, nowBeat());
   live({ t: "off", ...n, ...band.stamp() });
 }
 function releaseAll() { for (const by of [...holding.keys()]) noteOff(by); }
@@ -853,6 +857,14 @@ let net: Net | null = null;
 const live = (e: Live) => net?.live(e);
 function wear() { live({ t: "wear", avatar: look, name }); live(body(jam)); if (myGuitar !== null) live(guitarLive()); if (myLine.id || myLine.finished.length) live(myLine); if (myPa) live({ t: "pa", on: true, name: myPa.name }); }
 function onLive(from: number, e: Live) {
+  // the room's tape (jam-take.ts): their notes on the beat they played them, and their Record or a take they landed
+  if (e.t === "on") tape.down(from, e.track, e.midi, e.vel, e.b ?? nowBeat());
+  if (e.t === "off") tape.up(from, e.track, e.midi, e.b ?? nowBeat());
+  if (e.t === "rec") {
+    if (e.on) { recFrom = e.b; recBy = from; counted = -1; }
+    else { recFrom = null; if (e.a !== undefined) { tape.land(e.a, e.b); taken = dawLink(); } }
+    return;
+  }
   // the booth: what's on someone's decks, or a press on yours
   if (e.t === "deck") { if (decks) decks.heard(from, e); else booth.heard(from, e, performance.now(), false); return; }
   // their mixer's faders and knobs: the 3D mixer's caps go there, and their hand to what moved
@@ -927,6 +939,77 @@ function record(peer?: number, pick?: number) {
   const input = who === 0 ? myInput : mics.has(who) ? "mic" : "guitar";
   recorder.start(who, line, who === 0 ? `your ${input}` : `${jam.others.get(who)?.name || "Someone"}'s ${input}`, pick);
 }
+// ---- Jam | Record (jam-take.ts): one room, QDAW always behind it. Jam keeps a rolling tape of everyone's notes, so
+// Keep that lands what was just played; Record counts in a bar and lands everything played until Jam again ----
+const tape = new NoteTape();
+/** The beat now on the shared clock, or this page's own before it's known (a room alone, offline). */
+const nowBeat = () => (band.synced ? band.beat() : (performance.now() / 60_000) * project.bpm);
+/** Record's first beat while the room records (yours or someone's), and whose (0 you); null in Jam. */
+let recFrom: number | null = null, recBy = 0;
+/** QDAW's page with the room's last take on it, once there is one. */
+let taken: string | null = null;
+/** QDAW for this sesh, with the way back to this room (and the seat you're at) for its Back to the room. */
+function dawLink(): string {
+  if (!here) return "/";
+  const back = new URL(inviteLink(location.origin, here.room, here.studio, here.name));
+  if (jam.me.seat) back.searchParams.set("sit", jam.me.seat);
+  return dawHref(here.room, back.pathname + back.search);
+}
+/** Lands what the tape holds from `from` to now in the sesh, and tells the room it's landed. */
+function landTake(from: number): boolean {
+  const to = nowBeat(), hits = tape.between(from, to), r = takeOps(project, hits, to);
+  if (typeof r === "string") { say({ ok: false, why: r }); return false; }
+  for (const op of r.ops) player.edit(op);
+  const a = Math.max(0, Math.min(from, ...hits.map((h) => h.on)));
+  tape.land(a, to);
+  live({ t: "rec", on: false, a, b: to });
+  taken = dawLink();
+  const names = r.tracks.map((t) => project.tracks[t]?.name ?? "a track").join(", ");
+  flash = { text: `Kept ${r.notes} note${r.notes === 1 ? "" : "s"} on ${names}${r.grew ? `, the loop now ${r.bars} bars` : ""}. Open in QDAW to see it`, until: performance.now() + 3500 };
+  return true;
+}
+const mayTake = () => { if (may(player).edit) return true; say({ ok: false, why: "A take goes in the sesh: the leader hasn't let you edit" }); return false; };
+/** Jam: from Record, Stop lands the take. */
+function jamMode() {
+  if (recFrom === null) return;
+  const from = recFrom;
+  recFrom = null;
+  if (nowBeat() < from) { live({ t: "rec", on: false, b: from }); return void say({ ok: false, why: "Record stopped in the count-in: nothing taken" }); }
+  if (!landTake(from)) live({ t: "rec", on: false, b: from });
+}
+/** Record: every seat's track, from the bar after a bar's count-in. */
+function recordMode() {
+  if (recFrom !== null || !mayTake()) return;
+  recFrom = recordStart(nowBeat()); recBy = 0; counted = -1;
+  live({ t: "rec", on: true, b: recFrom });
+  void startAudio();
+}
+function keepThat() { if (recFrom === null && mayTake()) landTake(-Infinity); }
+const toggleTake = () => (recFrom === null ? recordMode() : jamMode());
+/** The count-in's clicks on this machine, a higher one on the bar. */
+let counted = -1;
+function countClick(left: number) {
+  if (!out || left === counted) return;
+  counted = left;
+  const { ctx } = out, o = new OscillatorNode(ctx, { frequency: left === 4 ? 1760 : 1320 }), g = new GainNode(ctx, { gain: 0 });
+  g.gain.setTargetAtTime(0.25, ctx.currentTime, 0.001); g.gain.setTargetAtTime(0, ctx.currentTime + 0.03, 0.02);
+  o.connect(g).connect(bus?.music ?? out.speakers); o.start(); o.stop(ctx.currentTime + 0.2);
+}
+const takeBar = mountTakeBar($("hud"), { jam: jamMode, record: recordMode, keep: keepThat });
+const takeNow = () => ({ mode: recFrom === null ? "jam" : "rec", open: taken });
+addCommands([
+  { group: "Studio", name: "studio_jam", title: "Jam", description: "Jam: play freely, nothing to set up. From Record it stops and leaves the take in QDAW (\\ or Start switches).", execute: () => { jamMode(); return takeNow(); } },
+  { group: "Studio", name: "studio_record", title: "Record", description: "Record: every player's notes on the track of the instrument they sit at, from the bar after a bar's count-in, until Jam.", execute: () => { recordMode(); return takeNow(); } },
+  { group: "Studio", name: "studio_keep", title: "Keep that", description: "In Jam, keep what everyone played in the last few minutes as a take in QDAW, though Record was off.", execute: () => { keepThat(); return takeNow(); } },
+  { group: "Studio", name: "studio_open_daw", title: "Open in QDAW", description: "QDAW's page for this room's sesh, with the takes laid out; Back to the room comes back here.", agent: false, execute: () => location.assign(dawLink()) },
+]);
+setInterval(() => {
+  const b = nowBeat(), left = recFrom === null ? 0 : Math.ceil(recFrom - b);
+  tape.trim(b, project.bpm);
+  if (recFrom !== null && left > 0 && left <= 4) countClick(left);
+  takeBar.show(phase === "play");
+  takeBar.paint({ rec: recFrom !== null, by: recFrom !== null && recBy ? jam.others.get(recBy)?.name || "Someone" : "", countIn: Math.max(0, left), seconds: recFrom === null || left > 0 ? 0 : ((b - recFrom) * 60) / project.bpm, open: taken });
+}, 100);
 /**
  * The sesh's desk beyond the tracks, as FM DAW's Mixer tab sets it (src/mixer.ts): the sound that comes here in slices
  * plays on its player's channel, and the aux 2 return plays what the sesh's gear room has cabled into it.
@@ -1454,7 +1537,7 @@ const sources = mountSources({
     monitor: (on) => { if (on !== undefined) { monitor = on; guitars?.level("me", on ? 1 : 0); } return monitor; },
   },
   voicing: (track) => far.voicing(track).map((v) => jam.others.get(v.peer)?.name || "someone"),
-  daw: () => (here ? `/?room=${encodeURIComponent(here.room)}` : "/"),
+  daw: dawLink,
   onToggle: (open) => { if (open) { releaseAll(); document.exitPointerLock?.(); } else if (phase === "play") lock(); },
 });
 addCommands(sources.commands);
@@ -1736,6 +1819,8 @@ function keyDown(code: string, shift = false) {
   if (code === "KeyM") return void startAudio();
   if (code === "Slash" && shift) return help.toggle();
   if (phase !== "play") return;
+  // Jam | Record (jam-take.ts): \ switches, seated or not
+  if (code === "Backslash") return toggleTake();
   // at an instrument the whole note row is notes (A to ', the kit's home row), ahead of the keys that do other things
   // standing: P is a note there, and so is H once you may play (before that, H still raises your hand)
   const note = jam.me.seat ? keyNote(jam, project, code, octave) : null;
@@ -1968,8 +2053,10 @@ let lessonAsked = new URLSearchParams(location.search).get("lesson");
 if (!here && (startAsked || lessonAsked)) {
   const room = roomId("My studio");
   saveRecent(remember(loadRecent(), { room, name: "My studio", studio: LIVE_ROOM.id, mine: true, at: Date.now() }));
-  location.replace(`${inviteLink(location.origin, room, LIVE_ROOM.id, "My studio")}${startAsked ? `&sit=${encodeURIComponent(startAsked)}` : ""}${lessonAsked ? `&lesson=${encodeURIComponent(lessonAsked)}` : ""}`);
+  location.replace(`${inviteLink(location.origin, room, LIVE_ROOM.id, "My studio")}${startAsked ? `&sit=${encodeURIComponent(startAsked)}` : ""}${lessonAsked ? `&lesson=${encodeURIComponent(lessonAsked)}` : ""}${new URLSearchParams(location.search).get("rec") === "1" ? "&rec=1" : ""}`);
 }
+/** The door's "walk in recording" (?rec=1): Enter starts Record, once. */
+let recAsked = new URLSearchParams(location.search).get("rec") === "1";
 /** The spot a link asks Enter to sit you at (?sit=keys), once. */
 let sitAsked = new URLSearchParams(location.search).get("sit");
 // eqosys opens in a small window beside the room (sign in, or make an account there), and the page stays on this
@@ -2097,6 +2184,7 @@ function play() {
   if (help.firstTime() && !spot && !lesson) help.open(); else lock();
   if (lesson) learnWhenReady(lesson);
   void startAudio();
+  if (recAsked) { recAsked = false; recordMode(); const u = new URL(location.href); u.searchParams.delete("rec"); history.replaceState(null, "", u); }
 }
 $("play").addEventListener("click", play);
 $("look").addEventListener("click", () => void character.open());
@@ -2190,6 +2278,7 @@ function frame(now: number) {
     jam.me.pitch = clamp(jam.me.pitch - gp.right.y * k * ctl.lookY * (ctl.invertY ? -1 : 1), -1.2, 1.1);
     if (gp.pressed.has("sit")) sitOrStand();
     if (gp.pressed.has("cam")) toggleCam(jam);
+    if (gp.pressed.has("rec")) toggleTake();
     if (gp.pressed.has("show")) lessonCard.show();
     else if (guideCam.on && Math.hypot(gp.left.x, gp.left.y, gp.right.x, gp.right.y) > 0.3) guideCam.home(t);
     const on = (c: string) => (keys.has(c) && !jam.me.seat ? 1 : 0);
@@ -2426,6 +2515,12 @@ const harness = {
   guitars: () => ({ mine: myGuitar, input: myGuitar === null ? null : myInput, in: Object.fromEntries(plugged), mics: [...mics], calls: guitars?.state() ?? [], lags: Object.fromEntries(lags) }),
   /** Rec (R): record a player's input (0 you) as a take, onto `pick` if you lead; again lands it. Then what Rec is doing. */
   rec: (peer?: number, pick?: number) => { record(peer, pick); return harness.recording(); },
+  /** Jam | Record (jam-take.ts): the mode, Record's first beat, the tape, and QDAW's link to the last take. */
+  take: () => ({ mode: recFrom === null ? "jam" : "rec", from: recFrom, by: recBy, beat: nowBeat(), tape: tape.hits.length, kept: tape.hits.filter((h) => h.kept).length, open: taken }),
+  /** Jam (from Record: Stop, landing the take), Record, or Keep that; then the take's state. */
+  jam: () => { jamMode(); return harness.take(); },
+  record: () => { recordMode(); return harness.take(); },
+  keep: () => { keepThat(); return harness.take(); },
   /** What Rec records now (null: nothing), and each track's take. */
   recording: () => ({ rec: recorder.state(), takes: project.tracks.map((t) => clipsOf(t)[0] ?? null) }),
   /** The shared clock: whose it is, your offset to it and round trip (ms), how you hear the band, and the beat here. */

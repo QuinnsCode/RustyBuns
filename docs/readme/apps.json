@@ -219,6 +219,11 @@
         "line": "A small business site on the built-in CMS: its words and news posts are JSON files you edit as forms and translate, with no code to touch."
       },
       {
+        "app": "work-map",
+        "name": "Work Map",
+        "line": "A small local model reads a repo's notes, READMEs and open issues and lists the open work, who should take it and what overlaps, for $0: no API, no vector database."
+      },
+      {
         "app": "hemyviz",
         "name": "hemyviz",
         "line": "Your Alchemy deployments, drawn live: every stack, every stage, every resource, in 2D, 2.5D and 3D, five ways each."

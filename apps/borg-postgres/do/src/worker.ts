@@ -1,4 +1,5 @@
-// Spike: PGlite (Postgres in WASM) in a SQLite-backed Durable Object, one DO per preview database.
+// Spike: PGlite (Postgres in WASM) in a SQLite-backed Durable Object, one DO per person, each env a schema in it.
+// connect() speaks the Postgres wire protocol (wire.ts), so postgres.js reaches it over a stub's TCP connect().
 // Persistence is PageFS (pagefs.ts): Postgres's 8 KB pages as rows in the DO's SQLite, written after each query,
 // so a write costs the pages it changed. Only the template keeps a tarball (the `dump` table, 1.5 MB rows).
 // workerd can't run initdb (Emscripten's addFunction compiles WASM at runtime, which workerd blocks),
@@ -10,6 +11,8 @@ import { PGlite } from "@electric-sql/pglite"; // setup.ts's copy, for its slim 
 import pgliteWasmModule from "./pglite.wasm";
 import pgliteData from "./pglite.data";
 import { PageFS } from "./pagefs.ts";
+import { SessionQueue } from "@rustybuns/shell-bun/pglite-session";
+import { serveWire } from "./wire.ts";
 import { WASM_MEMORY } from "../memory.ts";
 
 interface Env { PG: DurableObjectNamespace<Pg> }
@@ -23,6 +26,7 @@ export class Pg extends DurableObject<Env> {
   db?: PGlite;
   fs: PageFS;
   boot: Record<string, number> = {};
+  queue?: Promise<SessionQueue>;   // one per instance: connections that arrive together share it
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -77,6 +81,13 @@ export class Pg extends DurableObject<Env> {
     // A Durable Object has 128 MB for everything; this is PGlite's share (WASM_MEMORY unless it grew).
     const memoryBytes = this.db!.Module.HEAPU8.buffer.byteLength;
     return { fresh, ...(fresh ? this.boot : {}), queryMs: ms(t), pagesWritten: this.fs.stats.pagesWritten - before, memoryBytes, rows: res.at(-1)?.rows ?? [] };
+  }
+
+  /** The Postgres wire protocol, for a stub's connect() (postgres.js through app.ts's postgres-do.ts): each
+   *  connection's `database` is an env, run as schema env_<name> (wire.ts). */
+  async connect(socket: Socket) {
+    this.queue ??= this.open().then((db) => new SessionQueue(db));
+    await serveWire(socket, await this.queue);
   }
 
   /** A tarball to start a copy from: the template's seed, or this database as it is now. */

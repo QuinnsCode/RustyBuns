@@ -235,3 +235,12 @@ test.each([
   else expect(got).toBeNull();
   expect(prCreate(cmd, "/w", () => ({ head: "aaa", ran: "aaa", after: [] }), read)).toBeNull();
 });
+
+test("tools that send a local file out (browser upload, artifact files and assets) can't take a secret", () => {
+  const send = (tool_name: string, tool_input: Record<string, unknown>) => check({ tool_name, tool_input, cwd });
+  expect(send("mcp__claude-in-chrome__file_upload", { paths: ["/repo/notes/a.png", "/repo/apps/x/.env"], ref: "r", tabId: 1 })).toContain(".env");
+  expect(send("mcp__claude-artifacts__publish_files", { files: [{ as: "index.html", path: "/repo/index.html" }, { as: "a.txt", path: `${homedir()}/.npmrc` }] })).not.toBeNull();
+  expect(send("mcp__x__upload_asset", { slug: "s", files: [{ name: "a.json", path: "apps/x/.alchemy/state/prod/w.json" }] })).not.toBeNull();
+  expect(send("mcp__claude-artifacts__publish_files", { files: [{ as: "index.html", path: "/repo/index.html" }] })).toBeNull();
+  expect(send("mcp__claude-in-chrome__file_upload", { paths: "not a list" })).toBeNull();
+});
