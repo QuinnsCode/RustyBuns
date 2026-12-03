@@ -9,6 +9,9 @@ import { join } from "node:path";
 import type { ServerWebSocket } from "bun";
 import { droppedWranglerKeys, parseWrangler, wranglerToConfig } from "../src/wrangler.ts";
 import { generateWrangler } from "../src/gen/wrangler.ts";
+import { generateAlchemy } from "../src/gen/alchemy.ts";
+import { decodeConfig } from "../src/config-schema.ts";
+import { Effect } from "effect";
 import { bridgeConnect, connectUrl, writeConnectEntry } from "../src/connect-dev.ts";
 import { CONNECT_PATH, type FrameSocket, type InboundSocket } from "../src/connect-worker.ts";
 import { freePort } from "../src/containers.ts";
@@ -23,6 +26,38 @@ test("a wrangler connect port comes in as worker.connect and goes back out to wr
   const c = wranglerToConfig(w);
   expect(c.worker?.connect).toEqual({ port: 8788 });
   expect(JSON.parse(generateWrangler(c).replace(/^\/\/.*$/gm, "")).connect).toEqual([{ protocol: "tcp", port: 8788 }]);
+});
+
+// The config reader's guard (decodeConfig) is the one both generators read from: whatever it lets through
+// is what wrangler.jsonc and the Alchemy stack are written from.
+const problems = (c: unknown) =>
+  Effect.runPromise(decodeConfig(c).pipe(Effect.match({ onFailure: (e) => e.problems, onSuccess: () => [] })));
+const gate = (connect: unknown) => ({ name: "gate", bindings: {}, targets: { edge: { provider: "cloudflare" } },
+  worker: { main: "src/worker.ts", builtMain: "dist/worker/worker.js", compatibilityDate: "2026-06-01", compatibilityFlags: [], connect } });
+
+test("worker.connect: the wrong shape is refused before anything is generated", async () => {
+  expect(await problems(gate({ port: 8788 }))).toEqual([]);
+  expect(await problems(gate({ port: "8788" }))).toEqual([`worker.connect.port: expected number, got "8788"`]);
+  expect(await problems(gate({ port: 70_000 }))).toHaveLength(1);
+  expect(await problems(gate({}))).toEqual(["worker.connect.port: missing"]);
+  expect(await problems(gate([{ protocol: "tcp", port: 8788 }]))).toHaveLength(1);   // wrangler's shape, not ours
+  expect(await problems(gate({ port: 8788, protocol: "udp" }))).toEqual(["worker.connect.protocol: not a config key"]);
+});
+
+test("the Alchemy stack ships the app's own entry, and only rustybuns dev puts the TCP bridge in front", async () => {
+  const c = await Effect.runPromise(decodeConfig(gate({ port: 8788 })));
+  const stack = generateAlchemy(c);
+  expect(stack).toContain(`main: "dist/worker/worker.js"`);
+  const dev = stack.split("\n").filter((l) => l.includes("RB_CONNECT_DEV"));
+  expect(dev).toHaveLength(1);
+  expect(dev[0]).toContain("process.env.RB_CONNECT_DEV ? { main: process.env.RB_CONNECT_DEV");
+  expect(dev[0]).toContain("tcp 8788 in dev");
+  expect(JSON.parse(generateWrangler(c).replace(/^\/\/.*$/gm, "")).connect).toEqual([{ protocol: "tcp", port: 8788 }]);
+  // Without worker.connect, nothing of it is written.
+  const { connect: _, ...noConnect } = gate(undefined).worker;
+  const plain = await Effect.runPromise(decodeConfig({ ...gate(undefined), worker: noConnect }));
+  expect(generateAlchemy(plain)).not.toContain("RB_CONNECT_DEV");
+  expect(JSON.parse(generateWrangler(plain).replace(/^\/\/.*$/gm, "")).connect).toBeUndefined();
 });
 
 test("rustybuns dev: a TCP client talks to the Worker's connect(), half-close and all", async () => {

@@ -495,7 +495,7 @@ One command, or the New game button on the eqosys Studio tab, makes a game with 
 The template is [apps/starter-game](apps/starter-game/README.md), a small game that is tested like any other app.
 
 - `bun run new-game rocket-golf` copies it to `apps/rocket-golf` with the new id, title and `window.rocketGolf` handle, and adds its row to `HANDLES` in `scripts/probe.ts`.
-- New game on the Studio tab (or the Make door of a studio's game that has no repo yet) opens codeSplitter, which makes a repo of yours from the same folder, with the same names changed (`POST /api/github/starter`). The repo is kept, and it has no upstream.
+- New game on the Studio tab (or the Make door of a studio's game that has no repo yet) opens codeSplitter, which makes a repo of yours from the same folder, with the same names changed (`POST /api/github/starter`). The repo is kept, and it has no upstream. On the desktop it can get one later: Send this to GitHub later makes it a push-out mirror of the address you give (`POST /api/repos/:o/:r/mirror/turn {url, ahead}`).
 - Either copy installs on its own, outside the monorepo: it gets `@rustybuns/cli` and `shell-bun` 0.1.11 from npm, and `@rustybuns/util` and `ui` from tarballs in its `vendor/` folder, until 0.1.12 is on npm. `bun run new-game --vendor` packs them again.
 
 The steps that are left for a person (list the game on eqosys, and put its site in `SIGN_IN_FROM`) are in the new game's README.
@@ -636,6 +636,21 @@ A Cloudflare Pages project's `functions/` folder becomes a Worker on each target
 The Worker gets requests before the static files, as Pages Functions do. `public/_routes.json` still sends its excludes directly to the files. A new file in `functions/` is a new route on the next build. The adapter is copied into the app and imports nothing, and thus Rusty Buns stays out of the bundle.
 
 We tested this on a Pages app with 100 routes, two middlewares, D1, KV, R2 and Vectorize. It boots on the desktop with no edits.
+
+</details>
+
+### Raw TCP into your Worker, locally and on the edge
+
+A Worker that exports `connect(socket, env, ctx)` beside `fetch` takes raw TCP connections. Set `worker: { connect: { port: 8788 } }`, and `rustybuns dev` opens that port next to HTTP.
+
+<details><summary>More</summary>
+
+- **Config.** `worker.connect` is checked with the rest of the config, and a wrong shape (a string port, a port over 65535, wrangler's array) stops the run before anything is written. The generated wrangler.jsonc gets `"connect": [{ "protocol": "tcp", "port": 8788 }]`, and `init` reads that key back from an existing wrangler file.
+- **Dev.** Alchemy's local Worker takes HTTP only, so `rustybuns dev` listens on the port and carries each connection to a dev-only entry in front of the app's own. That entry calls `connect()`. A half-close goes through in both directions, so git over ssh works.
+- **Deploy.** The app's own entry ships unchanged, `connect` export and all.
+- **The edge.** A Spectrum app on a Pro zone sends one public port to the Worker. Alchemy cannot make one with a Worker origin yet, so the zone's owner runs one `cf spectrum apps create` call ([REFERENCE.md](REFERENCE.md#config), "Inbound TCP").
+
+codeSplitter's git over `ssh://` runs on it (`apps/codesplitter/ssh/`).
 
 </details>
 

@@ -1,0 +1,13 @@
+// The DO-backed host for the app (src/app.ts), run beside the DO's Worker in one `wrangler dev -c app.jsonc -c wrangler.jsonc`.
+{
+  "name": "pg-do-app",
+  "main": "src/app.ts",
+  "compatibility_date": "2026-06-01",
+  // postgres.js needs node:buffer and node:events; the DO's Worker stays without the flag (wrangler.jsonc).
+  "compatibility_flags": ["nodejs_compat"],
+  // The app imports "postgres"; this one dials the DO stub instead of TCP.
+  "alias": { "postgres": "./src/postgres-do.ts" },
+  // One person, one env: the DO is PG_PERSON's, the env runs as schema env_<PG_ENV> in it.
+  "vars": { "PG_PERSON": "story", "PG_ENV": "main" },
+  "durable_objects": { "bindings": [{ "name": "PG", "class_name": "Pg", "script_name": "pg-do-spike" }] }
+}
