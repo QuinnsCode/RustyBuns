@@ -286,7 +286,7 @@ export async function preview(runner: Runner, remote: string, run: Run, opts: { 
     run.commit = /\b[0-9a-f]{40}\b/.exec(step("clone").out)?.[0];
     if (opts.expect && run.commit !== opts.expect) {
       step("clone").status = "failed";
-      run.note = `main moved to ${run.commit?.slice(0, 7) ?? "?"} after ${opts.expect.slice(0, 7)} was checked: deploy again`;
+      run.note = `the code changed after it was checked (${opts.expect.slice(0, 7)}, now ${run.commit?.slice(0, 7) ?? "?"}): deploy again`;
       return skip("install", "deploy", "check", "destroy");
     }
     if (opts.files) {

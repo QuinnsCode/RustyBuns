@@ -110,15 +110,14 @@ function HostingAsks({ asks }: { asks: Ask[] }) {
 
 /**
  * A new game from the starter: codeSplitter makes it, signed in with this eqosys account (`signin`). In a studio, eqosys first keeps it
- * there as a draft (/do/new-game), so the game's first deploy only has to fill in its address; with no studio yet it goes straight there.
+ * there as a draft (/do/new-game), so the game's first deploy only has to fill in its address; with no studio yet, a solo one is made for it.
  */
 function NewGame({ studio }: { studio?: string }) {
   return (
-    <form method={studio ? "post" : "get"} action={studio ? "/do/new-game" : `${CODESPLITTER}/`} aria-label="A new game from the starter" title="Opens codeSplitter: a game of yours with the engine, an eqosys sign-in, a Qollab party and a state() harness">
+    <form method="post" action="/do/new-game" aria-label="A new game from the starter" title="Opens codeSplitter: a game of yours with the engine, an eqosys sign-in, a Qollab party and a state() harness">
       {studio && <input type="hidden" name="studio" value={studio} />}
       <input name="starter" placeholder="its id, like rocket-golf" pattern="[a-z0-9]+(-[a-z0-9]+)*" minLength={3} maxLength={40} required />
       <input name="title" placeholder="its name" maxLength={60} />
-      {!studio && <input type="hidden" name="signin" value="eqosys" />}
       <button className={btn(true)} type="submit">Make it in codeSplitter</button>
     </form>
   );
