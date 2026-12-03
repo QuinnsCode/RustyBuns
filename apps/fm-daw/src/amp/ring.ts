@@ -2,7 +2,7 @@
 // and they hand blocks on through rings in a SharedArrayBuffer. Each hand-over is one block late (128 samples,
 // 2.7 ms at 48 kHz), so with every part inside its budget the sound is the one-thread rig's, a block later per
 // hop. No DOM and no Bun here: the worklet (worklet.ts), the workers (part-worker.ts) and the tests run it.
-import { FULL_SCALE, Scoped, applySettings, type Live } from "./live.ts";
+import { FULL_SCALE, Scoped, applySettings, limit, type Live } from "./live.ts";
 import type { ToAmp } from "./messages.ts";
 
 /** Samples in a block: the audio thread's render quantum, the only size a split plays. */
@@ -11,6 +11,8 @@ export const BLOCK = 128;
 export const SLOTS = 8;
 /** A frame's header: its number, the settings version it was played with, and the volts its part rests at. */
 const HEAD = 3;
+/** Seconds Bypass takes to fade between the rig and the dry input, so toggling it never clicks. */
+export const FADE = 0.01;
 /** Widest frame: a block at 4× oversampling. */
 const WIDTH = BLOCK * 4;
 
@@ -68,6 +70,10 @@ export class Head {
   readonly scope = new Scoped();
   /** Blocks the last part's frame didn't come back in time (each played as silence). */
   late = 0;
+  /** How much of the rig the speakers hear, 0 (bypassed) to 1, moving toward what Bypass says over `FADE`. */
+  wet = 0;
+  private wetL = new Float32Array(BLOCK);
+  private wetR = new Float32Array(BLOCK);
   private pending: Extract<ToAmp, { t: "set" }> | null = null;
   private last: Extract<ToAmp, { t: "set" }> | null = null;
   /** Whether the rig playing was built as the first part of a split. */
@@ -91,6 +97,28 @@ export class Head {
   private get split(): boolean { return this.cuts.length > 0 && this.rings.length === this.cuts.length + 1; }
 
   /**
+   * One block for the speakers: `input` through the rig (or, bypassed, exactly `input`), each side through the
+   * limiter. Bypass fades over `FADE` both ways. Gives back the block's peak.
+   */
+  play(input: Float32Array, left: Float32Array, right: Float32Array | undefined, n: number): number {
+    if (this.wetL.length < n) { this.wetL = new Float32Array(n); this.wetR = new Float32Array(n); }
+    const played = this.block(input, this.wetL, n, 0, this.wetR);
+    const scale = this.scale, step = 1 / (FADE * this.sampleRate), to = played && !this.bypass ? 1 : 0;
+    if (!played) this.wet = 0;
+    let peak = 0;
+    for (let i = 0; i < n; i++) {
+      this.wet = to > this.wet ? Math.min(to, this.wet + step) : Math.max(to, this.wet - step);
+      const w = this.wet, x = (1 - w) * input[i];
+      const l = limit(w ? x + (w * this.wetL[i]) / scale : input[i]);
+      const r = w ? limit(x + (w * this.wetR[i]) / scale) : l;
+      left[i] = l;
+      if (right) right[i] = r;
+      peak = Math.max(peak, Math.abs(l), Math.abs(r));
+    }
+    return peak;
+  }
+
+  /**
    * `n` samples of `input` through the rig, its volts into `output`. False when there's no rig to play (bypassed):
    * the caller plays the input dry. `wait` (ms, tests only) blocks for the last part's frame instead of dropping it.
    */
@@ -106,7 +134,8 @@ export class Head {
       this.builtSplit = this.split;
       this.live = applySettings(p.settings, this.live, this.sampleRate, this.split ? { cuts: this.cuts, index: 0 } : undefined);
     }
-    const rig = this.bypass ? null : this.live?.rig;
+    // Bypassed, the rig plays on until it has faded out.
+    const rig = this.bypass && this.wet <= 0 ? null : this.live?.rig;
     if (!rig) return false;
     this.scope.keep(rig, this.split ? this.cuts : [], 0);
     if (!this.split) { rig.process(input, output, n, outputR); return true; }
