@@ -178,7 +178,10 @@ const RISER = 0.3; // a stair riser this low the wheels roll up at speed (a stri
 const CURVED = 0.02; // 1/m: ground curving up this tightly along the heading is a transition, where a foot can't push (a plain slope is no curve)
 const COYOTE = 0.12; // seconds after the wheels leave the ground that an ollie still pops
 const ROLL_OVER = SCALE; // metres: pushing on carries the board over the coping onto the deck only when it would rise no higher than this above it; faster is a vert air (a vert air is a couple of metres, so this stays under it)
-const PUSH_HILL = 0.6; // share of a rise's pull a push makes up on top of its flat-ground push
+// W/kg -> m²/s³: the most a rider's legs put out pushing, held for minutes. 2 W/kg is about 150 W from a 75 kg adult at a
+// steady effort (an estimate from sustained-power figures for recreational riders; no paper measures a skate push).
+// Froude-scaled to this world: power per kg goes as g^1.5 L^0.5 (a real 0.8 m board under 9.81 m/s²).
+const PUSH_POWER = 2 * (G / 9.81) ** 1.5 * Math.sqrt((2 * BOARD.halfLen) / 0.8);
 const PUSH_STEEP = 0.6; // radians: a transition steeper than this can't be pushed up, only pumped (a foot can't reach the ground on a wall)
 
 export const FLICK_TIME = 0.24 * T;
@@ -661,7 +664,9 @@ function advance(s: State, inp: Input, level: Level): State {
     const top = s.fan ? push : BOOST_TOP; // the most a downhill or the jets can carry it to
     const fakie = s.speed < -1, k = 0.5, curve = (level.height(s.x + fx * k, s.z + fz * k) - 2 * level.height(s.x, s.z) + level.height(s.x - fx * k, s.z - fz * k)) / (k * k),
       foot = Math.abs(s.pitch) < PUSH_STEEP && curve < CURVED, // a foot only reaches the ground off a wall, or a curve up one
-      uphill = (way: number) => PUSH_HILL * G * Math.sin(Math.max(0, s.pitch * way)); // pushing up a rise the legs work harder: a gentle one is climbed, one near PUSH_STEEP only held
+      // pushing up a rise the legs dig in harder, but only as hard as their power allows at this speed (force = power / speed): at a
+      // cruise the flat push already is that power, so a rise just takes its pull back; slowed to a crawl, the rider makes up the slope and climbs it slowly
+      uphill = (way: number) => Math.min(G * Math.sin(Math.max(0, s.pitch * way)), Math.max(0, PUSH_POWER / Math.max(Math.abs(s.speed), 0.1) - tune.accel));
     if (fakie) { // rolling backwards (back down off a wall): push on the way it rolls, and S brakes
       if (inp.throttle < 0) s.speed = Math.min(0, s.speed - inp.throttle * tune.brake * DT);
       else if (inp.throttle > 0 && foot && s.speed > -push * 0.5) s.speed -= inp.throttle * (tune.accel + uphill(-1)) * DT; // pushing fakie only goes so fast
