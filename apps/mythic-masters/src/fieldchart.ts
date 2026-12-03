@@ -104,6 +104,9 @@ export function mountFieldChart(host: HTMLElement, onToggle: (open: boolean) => 
   // which take of the ribbons' sigils over the book (tome.css, #6117 round 118): ?sigils=a|b|c
   const take = new URLSearchParams(location.search).get("sigils");
   host.dataset.sigils = take === "b" || take === "c" ? take : "a";
+  // and of the closed chapter ribbons' emblems on a phone (tome.css, #6117 round 119): ?ribbons=a|b|c
+  const em = new URLSearchParams(location.search).get("ribbons");
+  document.body.dataset.emblems = em === "b" || em === "c" ? em : "a";
 
   const dlg = Object.assign(document.createElement("dialog"), { className: "fchart paper", ariaLabel: "The field chart" });
   dlg.innerHTML = `<div class="fc-scroll"><header><h2>The Field Chart</h2>
