@@ -1,5 +1,5 @@
-// Local spike (`wrangler dev`). PGlite fits a DO's 128 MB now (64 MB of WASM memory, memory.ts); saving, the wire
-// protocol and the binding are still to do before previews use it. See README.md.
+// Local spike (`wrangler dev`). PGlite fits a DO's 128 MB (64 MB of WASM memory, memory.ts), saves pages (pagefs.ts) and
+// serves the wire protocol (wire.ts; app.jsonc runs the app on it); the binding is still to do. See README.md.
 {
   "name": "pg-do-spike",
   "main": "src/worker.ts",

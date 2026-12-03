@@ -29,6 +29,7 @@
     "./intro": "./src/intro.tsx",
     "./memwatch": "./src/memwatch.ts",
     "./pglite": "./src/bindings/pglite.ts",
+    "./pglite-session": "./src/bindings/pglite-session.ts",
     "./priority": "./src/priority.ts",
     "./profsummary": "./src/profsummary.ts",
     "./shims": "./src/shims.ts",
