@@ -30,7 +30,7 @@ test("a maker asks us to host their game, changes it, and only the super admin s
   expect(await page(ada, { tab: "library" })).toMatch(/href="\/\?tab=studio&amp;new=1"><b>Want to make an app in the eqoverse\?/);
   const making = await page(ada, { making: true });
   expect(making).toContain('aria-label="A new game from the starter"');
-  expect(making).toMatch(/<form method="post" action="\/do\/new-game" aria-label="A new game from the starter"/);
+  expect(making).toMatch(/<form aria-label="A new game from the starter" title="[^"]*" action="\/do\/new-game" method="post">/);
   // With no studio yet, New game makes a solo one, keeps the game there as a draft, and goes on to codeSplitter with the eqosys sign-in.
   const cy = await signUp("Cy", "cy@example.com");
   const { to } = await call("/do/new-game", { form: { starter: "comet-cup", title: "Comet Cup" }, cookie: cy.cookie });

@@ -124,7 +124,7 @@ test.skipIf(!browser)("a new game: the dialog says it's making it, its commit sh
 
 test.skipIf(!browser)("eqosys's Make door, for a game already made, opens it instead of asking to make it again", async () => {
   // The first test made ryan's moon-golf. The Studio's Make door sends the maker to the same New game address later on.
-  await ev(`window.oldPage = true; location.href = "/?starter=moon-golf&title=Moon%20Golf"`);
+  await ev(`(() => { window.oldPage = true; location.href = "/?starter=moon-golf&title=Moon%20Golf"; })()`);
   await until(`!window.oldPage && document.readyState === "complete"`, "the page loaded afresh");
   await until(`/^#\\/[rf]\\/ryan\\/moon-golf(\\/|$)/.test(location.hash)`, "the game's own page");
   expect(await ev(`!!document.querySelector("#starter-yes")`)).toBe(false);
