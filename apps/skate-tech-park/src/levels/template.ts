@@ -32,7 +32,7 @@ const planPoints = (p: Plan) => {
 };
 
 /**
- * A far landmark (a model from blender/landmark.py) straight ahead of the view spawn, past the park's edge, its long
+ * A far landmark (a model from scripts/landmarks.ts) straight ahead of the view spawn, past the park's edge, its long
  * side (the model's +x) toward the park so its toe meets the edge the way half-dome.ts has it. `y` is the ground at that edge.
  */
 export const farPeak = (view: { x: number; z: number }, o: { model: PeakModel; tall: number; y: number }) => {

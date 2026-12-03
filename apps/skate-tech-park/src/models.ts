@@ -1,6 +1,6 @@
 // The giant fingerboard and the rocket roadster, from three.js primitives: nothing to load or
 // license. The roadster is packages/models; its ten nozzles are where the exhaust comes from.
-// `dressBoard` and `dressRoadster` then swap in the ones modelled in Blender (blender/fingerboard.py, scripts/roadster.ts).
+// `dressBoard` and `dressRoadster` then swap in the modelled ones (scripts/fingerboard.ts, scripts/roadster.ts).
 // Both face +z and stand on y = 0, so either one can be the skin over the same transform.
 import { roadster as shared } from "@rustybuns/models";
 import * as THREE from "three";
@@ -145,7 +145,7 @@ export function fingerboard(parts: Parts = DEFAULT_PARTS) {
   return g;
 }
 
-/** The modelled board's polygon budgets (triangles), from blender/fingerboard.py. */
+/** The modelled board's polygon budgets (triangles), from scripts/fingerboard.ts. */
 export const BOARD_BUDGETS = ["hi", "mid", "low"] as const;
 export type BoardBudget = (typeof BOARD_BUDGETS)[number];
 
@@ -166,7 +166,7 @@ async function glbMeshes(glb: ArrayBuffer | string) {
 }
 
 /**
- * Swap the built board's meshes for the Blender model, a glTF whose materials are named after the picker's
+ * Swap the built board's meshes for the modelled one, a glTF whose materials are named after the picker's
  * slots, so they take the board's own materials and `paint` keeps working. The built meshes stay if it fails.
  */
 export async function dressBoard(board: THREE.Group, glb: ArrayBuffer | string) {
