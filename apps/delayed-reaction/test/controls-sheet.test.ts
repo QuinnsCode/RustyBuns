@@ -34,6 +34,25 @@ test("on a desktop the sheet shows down to Reset without a scroll", async () => 
   await s.close();
 });
 
+for (const [w, h] of [[1280, 720], [1024, 768], [768, 1024]]) {
+  test(`at ${w}x${h} the channels' boxes come in CH 01 to 04 reading order, under the preset keys`, async () => {
+    const s = await sheet(w, h, false);
+    const m = await s.read<{ boxes: [number, number][]; pre: number }>(`(() => {
+      const at = (q) => document.querySelector(".gc-dialog " + q).getBoundingClientRect();
+      return { boxes: ["keys", "lookX", "lookY", "music"].map((k) => { const r = at('.gc-sec[data-sec="' + k + '"]'); return [Math.round(r.top), Math.round(r.left)]; }), pre: at(".gc-presets").bottom };
+    })()`);
+    const [one, two, three, four] = m.boxes;
+    expect(two[0]).toBe(one[0]); // CH 02 beside CH 01
+    expect(two[1]).toBeGreaterThan(one[1]);
+    expect(three[0]).toBeGreaterThan(one[0]); // CH 03 starts the next row, at the left
+    expect(three[1]).toBe(one[1]);
+    expect(four[0]).toBe(three[0]);
+    expect(four[1]).toBeGreaterThan(three[1]);
+    expect(one[0]).toBeGreaterThanOrEqual(m.pre);
+    await s.close();
+  });
+}
+
 test("on a phone held upright the header stays pinned at the top while the sheet scrolls", async () => {
   const s = await sheet(390, 844, true);
   const m = await s.read<{ scrolled: number; top: number }>(`(async () => {
@@ -46,3 +65,19 @@ test("on a phone held upright the header stays pinned at the top while the sheet
   expect(Math.abs(m.top)).toBeLessThan(1);
   await s.close();
 });
+
+for (const [w, h] of [[1280, 720], [1024, 768]]) {
+  test(`at ${w}x${h} the BPM dial fills its box beside the preset keys`, async () => {
+    const s = await sheet(w, h, false);
+    const m = await s.read<{ face: number; glass: number; box: number }>(`(() => {
+      const at = (q) => document.querySelector(".gc-dialog .dr-monitor " + q).getBoundingClientRect();
+      const dial = [...document.querySelectorAll(".gc-dialog .dr-monitor .scale")].find((e) => e.getBoundingClientRect().height > 0);
+      const r = dial.getBoundingClientRect(), [, , vw, vh] = dial.getAttribute("viewBox").split(" ").map(Number);
+      // The drawn face keeps its shape inside the svg's box, so its height is the smaller of the two fits.
+      return { face: Math.min(r.height, r.width * vh / vw), glass: at(".display").height, box: dial.closest(".dr-monitor").clientHeight };
+    })()`);
+    expect(m.glass).toBeGreaterThan(m.box * 0.75); // the glass runs the box's height
+    expect(m.face).toBeGreaterThan(m.glass * 0.7); // and the dial fills the glass
+    await s.close();
+  });
+}

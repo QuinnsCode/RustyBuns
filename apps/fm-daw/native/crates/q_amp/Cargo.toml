@@ -1,0 +1,16 @@
+[package]
+name = "q_amp"
+version = "0.0.1"
+edition = "2021"
+
+# The circuit solver on its own, so it can build without std for a DSP chip (#5150).
+# `std` (the default) is what fm_daw links: the same f64 solver, to the bit.
+# `--no-default-features --features libm`: no_std, with libm for exp, ln, tanh, powf and the rest,
+# and alloc for the solver's Vecs (each circuit's size comes from its netlist at run time).
+[features]
+default = ["std"]
+std = []
+libm = ["dep:libm"]
+
+[dependencies]
+libm = { version = "0.2", optional = true }
