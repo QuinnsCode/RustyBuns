@@ -189,6 +189,8 @@ export function playerFace(h: PlayerHost) {
   const { side, deck: d, jog } = h, letter = side ? "B" : "A";
   const box = el("div", { class: `dj-deck dj-${side ? "b" : "a"}` });
   const name = el("div", { class: "dj-name" }, letter);
+  /** The track's name, the whole of it in the tooltip: the deck cuts a long one short with an ellipsis. */
+  const setName = (text: string) => { if (name.textContent === text) return; name.textContent = text; name.title = text; };
   // the info line: each reading in a zone of its own width, so none moves as the numbers change and the eye can
   // always come back to the same spot
   const info = el("div", { class: "dj-info" });
@@ -423,7 +425,7 @@ export function playerFace(h: PlayerHost) {
       if (tube) {
         // a YouTube video: its player on the deck, the pitch fader its speed, the cue and hot cues on its clock
         const s = d.state();
-        name.textContent = tube.name ?? "YouTube";
+        setName(tube.name ?? "YouTube");
         setInfo("", "", clock(tube.pos), `-${clock(Math.max(0, tube.len - tube.pos))}`);
         pitchRead.textContent = pct(s);
         play.innerHTML = tube.playing ? ICON.pause : ICON.play;
@@ -440,7 +442,7 @@ export function playerFace(h: PlayerHost) {
       }
       if (v) {
         // someone else's deck: what they said, where it is now on the room's clock; their buttons go to them
-        name.textContent = `${v.name ?? ""}${v.who ? `  · ${v.who}` : ""}`;
+        setName(`${v.name ?? ""}${v.who ? `  · ${v.who}` : ""}`);
         setInfo(`${v.bpm ?? "--"}`, v.key ?? "", clock(v.pos), `-${clock(v.len - v.pos)}`);
         pitchRead.textContent = "";
         play.innerHTML = v.playing ? ICON.pause : ICON.play;
@@ -452,7 +454,7 @@ export function playerFace(h: PlayerHost) {
         return;
       }
       const s = d.state(), t = d.track;
-      name.textContent = s.name ?? "Drop a track here";
+      setName(s.name ?? "Drop a track here");
       if (t) setInfo(s.bpm == null ? "--" : s.bpm.toFixed(1), s.key ? `${s.key.camelot} ${s.key.name}` : "", clock(s.pos), `-${clock(s.length - s.pos)}`, t.from && s.bpm ? FROM_LABEL[t.from] : "");
       else setInfo("", "", "", "");
       pitchRead.textContent = pct(s);
