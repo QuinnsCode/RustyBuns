@@ -29,6 +29,9 @@ test.skipIf(!hasChrome)("First lesson on the door starts lesson one in the gear 
     const start = await page<Now>("qstudio.lesson()");
     expect(start.lesson).toMatchObject({ id: "guitar" });
     expect(start.lesson!.steps.map((s) => s.done)).toEqual([false, false, false, false]);
+    // lesson mode, plain to see: the teal frame round the view and its tab, which lesson and which step
+    expect(await page<boolean>(`!document.querySelector(".lesson-frame").hidden`)).toBe(true);
+    expect(await page<string>(`document.querySelector(".lesson-tab").textContent`)).toContain("Step 1 of 4");
     // the start card, in words: what is going on, and the lesson under its own title
     expect(await page<string>(`document.querySelector("#menu-now").textContent`)).toContain("Step 1 of 4");
     expect(await page<string[]>(`[...document.querySelectorAll("#menu section summary h2")].map((h) => h.textContent)`)).toEqual(["Lesson", "What you can build here", "Keys"]);
@@ -41,6 +44,7 @@ test.skipIf(!hasChrome)("First lesson on the door starts lesson one in the gear 
     await until("the first step ticked", `qstudio.lesson().lesson.steps[0].done && !!document.querySelector("#lesson li.done")`);
     await until("the board and the start card tick it too", `qstudio.board().lines[0].mark === "done" && !!document.querySelector("#menu-lesson li.done")`);
     // the rest of lesson one: the pedal into the amp, the amp into the cab, its gain down
+    // leave from the frame's tab: the frame goes, and it is the open gear room again
     await page(`qstudio.lead("drive", "out") && qstudio.plug("lead", "in")`);
     await page(`qstudio.lead("lead", "speaker") && qstudio.plug("cab", "in")`);
     await page(`qstudio.knob("lead", "gain", 5)`);
@@ -50,5 +54,7 @@ test.skipIf(!hasChrome)("First lesson on the door starts lesson one in the gear 
     await until("the door with lesson one ticked", `!!document.querySelector('.lane li.done a[data-lesson="guitar"]')`);
     expect(await page<string[]>(`[...document.querySelectorAll(".lane li.done a")].map((a) => a.dataset.lesson)`)).toEqual(["guitar"]);
     expect(await page<string>(`document.querySelector(".lane a[data-course]").textContent`)).toBe("1 of 13 done · Course plan");
+    await page(`document.querySelector(".lesson-tab-leave").click()`);
+    await until("the frame gone", `qstudio.lesson().lesson === null && document.querySelector(".lesson-frame").hidden && document.querySelector(".lesson-tab").hidden`);
   } finally { await tab.close(); }
 });

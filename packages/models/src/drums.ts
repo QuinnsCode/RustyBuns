@@ -122,7 +122,8 @@ function canvas(n: number, draw: (g: CanvasRenderingContext2D) => void): HTMLCan
   if (!canPaint()) return null;
   const c = document.createElement("canvas");
   c.width = c.height = n;
-  const g = c.getContext("2d");
+  // A test's stand-in DOM can leave a document whose canvases cannot paint: draw nothing there.
+  const g = typeof c.getContext === "function" ? c.getContext("2d") : null;
   if (!g) return null;
   draw(g);
   return c;
