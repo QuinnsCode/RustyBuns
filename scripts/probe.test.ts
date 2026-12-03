@@ -66,3 +66,18 @@ test("--before-after's base copy brings the other apps the app imports from, at 
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("--before-after's base copy of a game marked export-ignore still has its files, so vite has a page to serve (#7012)", async () => {
+  const root = mkdtempSync(join(tmpdir(), "probe-ignored-"));
+  const put = (p: string, s: string) => { mkdirSync(join(root, p, ".."), { recursive: true }); writeFileSync(join(root, p), s); };
+  put(".gitattributes", "apps/game export-ignore\n");
+  put("apps/game/package.json", "{}");
+  put("apps/game/index.html", "<!doctype html><title>game</title>\n");
+  await Bun.$`git init -q ${root} && git -C ${root} add . && git -C ${root} -c user.name=t -c user.email=t@t commit -qm one`.quiet();
+  try {
+    const dir = await baseTree(root, "game", "HEAD");
+    expect(readFileSync(join(dir!, "index.html"), "utf8")).toContain("<title>game</title>");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
