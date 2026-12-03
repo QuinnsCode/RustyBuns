@@ -8,6 +8,8 @@ import { hyperdriveUrlEnv, turnstileEnv, workerName, type AiGateway, type Worker
 import { BOX_DIR, RAILWAY_DATA, RAILWAY_DIR, boxDefaults, railwayDefaults, type BoxGuest } from "../box.ts";
 import { checkWheel, mintedSecrets } from "../wheel.ts";
 import { isProtected, workerKept } from "../protect.ts";
+import { environmentOf } from "../environment.ts";
+import { PG_DO_BINDING, PG_DO_WORKER, PgDoEdge, pgDoBinding, type PgDo } from "../pg-do.ts";
 
 const ident = (s: string) => s.replace(/[^A-Za-z0-9_]/g, "_");
 /** A guest's Service id, which also names its systemd unit. */
@@ -181,7 +183,9 @@ function edgeRoutes(edge: RustyBunsConfig["targets"]["edge"]): { pattern: string
 }
 
 /** `guests`: the apps sharing a Hetzner box (`targets.box.apps`, read by loadGuests). */
-export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] = []): string {
+/** `stage`: the stage this stack deploys (unset: the config as written, or rustybuns dev). A hyperdrive with `edge: "do"`
+ *  reaches the Durable Object only in an EPHEMERAL stage, so it needs the name. */
+export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] = [], stage?: string): string {
   // Edge is on when asked for, or when nothing else is (configs from before targets.box).
   const edge = !!c.targets.edge || !c.targets.box;
   if (edge && !c.worker) throw new Error("this config has no worker section (desktop-only app); there is no edge stack to generate");
@@ -197,7 +201,8 @@ export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] 
   for (const [name, b] of Object.entries(bindings))
     if (b.type === "hyperdrive" && b.urlSecret && minted.has(b.urlSecret))
       throw new Error(`${name} reads its Postgres URL from ${b.urlSecret}, and experimental.wheel "agent" would mint that as a random value. Give ${b.urlSecret} an op reference.`);
-  const hyperdrives = Object.entries(bindings).flatMap(([n, b]) => b.type === "hyperdrive" ? [[n, b] as const] : []);
+  const onDo = edge ? pgDoBindings(c, stage) : new Map<string, PgDo>();
+  const hyperdrives = Object.entries(bindings).flatMap(([n, b]) => b.type === "hyperdrive" && !onDo.has(n) ? [[n, b] as const] : []);
   const pg = edge && hyperdrives.some(([, b]) => !b.origin?.neon);
   const neon = hyperdrives.filter(([, b]) => b.origin?.neon);
   // A box in the stack reads the branch's URL where the desktop reads NAME_URL; a urlSecret twin is a secret already.
@@ -228,6 +233,7 @@ export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] 
   if (box) lines.push(`import * as Hetzner from "@alchemy.run/hetzner";`);
   if (rail) lines.push(`import * as Railway from "@alchemy.run/railway";`);
   if (neon.length) lines.push(`import * as Neon from "@alchemy.run/neon";`);
+  if (onDo.size) lines.push(`import { pgDoPlugin } from "@rustybuns/cli/pg-do";`);
   lines.push(`import * as Effect from "effect/Effect";`);
   if (edge) lines.push(`import * as Config from "effect/Config";`);
   if (pg) lines.push(`import * as Redacted from "effect/Redacted";`);
@@ -271,6 +277,9 @@ export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] 
       envEntries.push(`${siteKey}: turnstile.sitekey`, `${secret}: turnstile.secret`);
     }
     for (const [name, b] of Object.entries(bindings)) {
+      // edge: "do" in an ephemeral stage: Hyperdrive's shape as a JSON binding, its URL naming the person's DO and this stage's env.
+      const pgDo = onDo.get(name);
+      if (pgDo) { envEntries.push(`${name}: ${JSON.stringify(pgDoBinding(pgDo.person ?? c.name, stage!))}`); continue; }
       const decl = resource(name, b, adopt), r = decl && isProtected(b) && !(b.type === "d1" && b.app) ? keep(decl) : decl;
       // A consumer-only queue exists in the stack but not in env.
       if (r) { lines.push(r); if (!(b.type === "queue" && b.producer === false)) envEntries.push(`${name}: ${ident(name)}`); }
@@ -285,6 +294,14 @@ export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] 
       else if (b.type === "secret" && !b.boxOnly) envEntries.push(minted.has(name) ? `${name}: ${ident(name)}`
         : b.optional ? `...(process.env.${name} ? { ${name}: Config.Redacted("${name}") } : {})`
         : `${name}: Config.Redacted("${name}")`);
+    }
+    // The Pg class in its host Worker, deployed once; each person a DO, each env a schema in it (#5866).
+    const pgHost = [...new Set([...onDo.values()].map((d) => d.worker ?? PG_DO_WORKER))];
+    if (pgHost.length > 1) throw new Error(`hyperdrive bindings with edge: "do" name different host Workers (${pgHost.join(", ")}); one Worker's Pg class holds them all`);
+    if (pgHost.length) {
+      if (bindings[PG_DO_BINDING]) throw new Error(`a hyperdrive with edge: "do" binds the Durable Object as ${PG_DO_BINDING}, and a binding has that name too`);
+      if (w.builtMain) throw new Error(`a hyperdrive with edge: "do" needs the stack to bundle the Worker, and worker.builtMain ships a prebuilt bundle: use the Hyperdrive in this stage, or drop builtMain`);
+      envEntries.push(`${PG_DO_BINDING}: Cloudflare.DurableObject("${PG_DO_BINDING}", { className: "Pg", scriptName: ${JSON.stringify(pgHost[0])} })`);
     }
     lines.push(``);
 
@@ -317,6 +334,8 @@ export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] 
       else wb.push(`    ...spaFallback(${JSON.stringify(w.assets)}),  // a Pages app's \`/* /index.html 200\` becomes SPA mode`);
       wb.push(`  },`);
     }
+    // edge: "do": the app's `import postgres` opens its connections on the DO stub (pg-do-runtime.js).
+    if (onDo.size) wb.push(`  build: { input: { plugins: [pgDoPlugin(${JSON.stringify(w.main)})] } },  // hyperdrive edge: "do"`);
     wb.push(`  compatibility: { date: ${JSON.stringify(w.compatibilityDate)}, flags: ${JSON.stringify(w.compatibilityFlags)} },`);
     if (w.cpuMs) wb.push(`  limits: { cpuMs: ${w.cpuMs} },`);
     if (w.placement) wb.push(`  placement: ${JSON.stringify(w.placement)},  // Smart Placement: run near D1 and the Durable Objects`);
@@ -465,4 +484,17 @@ export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] 
   lines.push(`  }),`);
   lines.push(`);`);
   return lines.join("\n") + "\n";
+}
+
+/** The hyperdrive bindings whose edge twin is the Durable Object in this stage: `edge` set, and the stage EPHEMERAL. */
+function pgDoBindings(c: RustyBunsConfig, stage: string | undefined): Map<string, PgDo> {
+  const out = new Map<string, PgDo>();
+  for (const [n, b] of Object.entries(c.bindings ?? {})) {
+    if (b.type !== "hyperdrive" || b.edge === undefined) continue;
+    const d = PgDoEdge(b.edge);
+    if (stage !== undefined && environmentOf(c, stage) === "ephemeral") out.set(n, d);
+    else if (!b.urlSecret && !b.origin?.neon)
+      throw new Error(`${n}: edge: "do" serves ephemeral stages only (previews), and ${stage === undefined ? "this stack has no --stage" : `stage ${stage} is REAL`}. Give it urlSecret or origin: { neon } for this one.`);
+  }
+  return out;
 }
