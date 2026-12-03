@@ -17,10 +17,12 @@ const Worker = obj({
   conductor: maybe(obj({ by: str(64), at: num(0, 1e15) })), pr: maybe(obj({ number: num(1, 1e9) })),
 });
 type Worker = Of<typeof Worker>;
-const Msg = obj({ t: str(100), workers: maybe(arr(Worker, 500, { drop: true })), worker: maybe(Worker), workerId: maybe(str(100)) });
+const Msg = obj({ t: str(100), workers: maybe(arr(Worker, 500, { drop: true })), worker: maybe(Worker), workerId: maybe(str(100)), conductWhy: maybe(str(300)) });
 
 const workers = new Map<string, Worker>();
 let sock: WebSocket | undefined;
+/** Why this page can't elect or stand down a conductor (the welcome says; #6906), else undefined. */
+let why: string | undefined;
 
 function hear(data: unknown) {
   if (typeof data !== "string" || !data.startsWith("{")) return;
@@ -28,6 +30,7 @@ function hear(data: unknown) {
   try { raw = JSON.parse(data); } catch { return; }
   const m = check(Msg, raw);
   if (!m) return;
+  if (m.t === "welcome") why = m.conductWhy;
   if ((m.t === "welcome" || m.t === "floor.enter") && m.workers) { workers.clear(); for (const w of m.workers) workers.set(w.id, w); }
   else if (m.t === "worker.update" && m.worker) workers.set(m.worker.id, m.worker);
   else if (m.t === "worker.remove" && m.workerId) workers.delete(m.workerId);
@@ -46,7 +49,7 @@ window.WebSocket = class extends Native {
 
 /** Elects `w` or stands it down; the office says no to anyone but the owner. */
 function toggle(w: Worker) {
-  if (!sock || sock.readyState !== Native.OPEN) return;
+  if (why || !sock || sock.readyState !== Native.OPEN) return;
   sock.send(JSON.stringify({ t: "worker.conduct", workerId: w.id, on: !w.conductor }));
 }
 
@@ -93,7 +96,7 @@ function hintBar(hint: HTMLElement) {
   key.append("J");
   hint.append(mark(bit("span", "",
     ...(hinted.conductor ? [bit("span", "font-weight:700;color:#ffd84a", "⚡ conductor"), bit("span", "opacity:.75;font-weight:600;margin:0 8px", overseesLine(hinted))] : []),
-    bit("span", "", key, hinted.conductor ? "Stand down" : "Conductor")), want));
+    why ? bit("span", "opacity:.75", why) : bit("span", "", key, hinted.conductor ? "Stand down" : "Conductor")), want));
 }
 
 addEventListener("keydown", (e: KeyboardEvent) => {
@@ -115,10 +118,14 @@ function liteCards() {
     const button = bit("button", "", w.conductor ? "Stand down" : "⚡ Conductor");
     button.type = "button";
     button.className = "btn";
-    button.title = "Only the owner elects a conductor; nothing but the owner sends one home";
+    button.title = why ?? "Only the owner elects a conductor; nothing but the owner sends one home";
+    button.disabled = !!why;
     button.addEventListener("click", () => toggle(w));
-    li.append(mark(bit("div", "display:flex;gap:8px;align-items:center;padding:2px 8px 6px",
-      ...(w.conductor ? [bit("strong", "color:#c98a00", "⚡ conductor"), bit("small", "", overseesLine(w))] : []), button), want));
+    // the card is a row: the switch takes a row of its own under it, or it squeezes the card's text to a column
+    li.style.flexWrap = "wrap";
+    li.append(mark(bit("div", "display:flex;flex:1 0 100%;flex-wrap:wrap;gap:8px;align-items:center;padding:2px 8px 6px",
+      ...(w.conductor ? [bit("strong", "color:#c98a00", "⚡ conductor"), bit("small", "", overseesLine(w))] : []), button,
+      ...(why ? [bit("small", "opacity:.7", why)] : [])), want));
   }
 }
 

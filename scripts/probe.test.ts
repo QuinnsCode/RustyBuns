@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { HANDLES, MAX_OUT, asyncBody, listLines, parse, show } from "./probe.ts";
+import { HANDLES, MAX_OUT, asyncBody, baseTree, listLines, parse, show } from "./probe.ts";
 
 test("the app, path and flags parse, and a game's default expression is its state", () => {
   expect(parse(["mythic-masters", "?a=hodag&b=squonk"])).toMatchObject({ app: "mythic-masters", path: "/?a=hodag&b=squonk", js: HANDLES["mythic-masters"]!.state, size: { w: 1280, h: 720 }, mobile: false, settle: 3000 });
@@ -45,3 +45,24 @@ test("--before-after shoots the base's copy of an app and the working tree's, si
   expect(html.match(/data:image\/png;base64,/g)?.length).toBe(2);
   expect(html).toContain("Before: HEAD");
 }, 180_000);
+
+test("--before-after's base copy brings the other apps the app imports from, at the base commit (#6547)", async () => {
+  const root = mkdtempSync(join(tmpdir(), "probe-base-"));
+  const put = (p: string, s: string) => { mkdirSync(join(root, p, ".."), { recursive: true }); writeFileSync(join(root, p), s); };
+  put("apps/world/package.json", "{}");
+  put("apps/world/src/keep.ts", 'import { push } from "../../splitter/src/git.ts";\nexport const x = push;\n');
+  put("apps/splitter/package.json", "{}");
+  put("apps/splitter/src/git.ts", 'export { y as push } from "../../frameworks/demo/src/y.ts";\n');
+  put("apps/frameworks/demo/package.json", "{}");
+  put("apps/frameworks/demo/src/y.ts", "export const y = 1;\n");
+  put("apps/other/package.json", "{}");
+  await Bun.$`git init -q ${root} && git -C ${root} add . && git -C ${root} -c user.name=t -c user.email=t@t commit -qm one`.quiet();
+  const sha = (await Bun.$`git -C ${root} rev-parse --short HEAD`.quiet().text()).trim();
+  try {
+    expect(await baseTree(root, "world", "HEAD")).toBe(join(root, ".probe-base", sha, "apps/world"));
+    const at = (p: string) => existsSync(join(root, ".probe-base", sha, p));
+    expect([at("apps/world/src/keep.ts"), at("apps/splitter/src/git.ts"), at("apps/frameworks/demo/src/y.ts"), at("apps/other")]).toEqual([true, true, true, false]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
