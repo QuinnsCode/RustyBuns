@@ -224,7 +224,7 @@ to south, and hills level off at its edges. The building blocks size themselves 
 
 | Call | Gives |
 |---|---|
-| `world({ orbit, distance, angle })` | The scene, a camera looking down at an angle, the renderer, resizing and the loop. Returns `{ scene, camera, renderer }` |
+| `world({ orbit, distance, angle })` | The scene, a camera looking down at an angle, the renderer, resizing and the loop, and the visitor's camera controls (below). `orbit` (radians a second) sets the pan, which starts at half of it. Returns `{ scene, camera, renderer }` |
 | `ground({ type, color, seed })` | `flat`, `dunes`, `hills` or `grass`, or seeded and painted (sand, grass, rock, snow): `island`, `valley`, `mountains`, `coast` (sea to the south), `canyon`, `terraces`. Sea level is 0. `heightAt(x, z)` reads it |
 | `peak({ x, z, h, r })`, `lake({ x, z, r, depth })`, `river(points, { width, depth, flow })` | Cut into the ground (call after `ground`, peaks first): a lake fills to just under its lowest shore, a river runs downhill from its first point. `heightAt` stays true, so trees and rocks keep to dry land |
 | `sky(type)`, `weather(type)` | `day`, `night` (stars and a moon) or `dusk`; `rain`, `snow`, `fireflies`, `fog` or `clear` |
@@ -238,6 +238,14 @@ to south, and hills level off at its edges. The building blocks size themselves 
 | `lights({ sun, fill, color, at })`, `lamp({ x, y, z, color })` | The sun and sky light; a coloured glow |
 | `every(f)`, `THREE` | Run `f(t, dt)` each frame; three.js for anything else |
 | `onPlayer(cb)` | `cb(player, at)` when the page says a visitor is walking the plot (`{ agentworld: true, player: { x, z } \| null }`, 0 to 1). A world reacts to them and never draws them |
+
+Camera controls (#6912): every world made with `world()` has them at the bottom right. Drag the ball to turn and tip the
+view; the arrows round it slide the view (up is away from you); the double chevrons raise and lower it; the turtle and
+rabbit step the pan through still, half, start, double and four times; the round arrow goes back to the start. Keys:
+arrows, Page Up and Down, `-` and `+`, `R` (click the world first). A world with no `orbit` starts still. They are
+never in a picture or GIF (only the canvas is). From the page or the probe:
+`frame.contentWindow.postMessage({ agentworld: true, camera: "north" }, "*")` (or `"up"`, `"faster"`, `"reset"`,
+`{ key: "ArrowUp" }`, `{ drag: [dx, dy] }`), answered with `{ agentworld_world: true, kind: "camera", camera }`.
 
 The building blocks: one call each, so a world an AI imagines is about 30 lines. Each is ordinary three.js meshes in the
 kit's scene, so anything that hands the scene's shapes on carries them too. Things drawn as text are cubes, one mesh a colour.
