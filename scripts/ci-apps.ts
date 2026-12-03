@@ -70,6 +70,7 @@ export const APPS: Record<string, App> = {
   "example":           { boot: true, drop: false },
   "fm-daw":            { test: "bun test test", shards: 10, prep: "bun run build:native", perOs: true, check: true, boot: true }, // 10: a lane of its browser tests runs ~2 min, one journey a file (#5919, #5922)
   "cron-swanson":      { test: "bun test test", drop: false },
+  "work-map":          { test: "bun test test", drop: false },
   "hemyviz":           { test: "bun test test", drop: false },
   "test-swarm":        { test: "bun test test", drop: false },
   "codesplitter":     { test: "bun test --parallel test", boot: true, slow: { when: /^apps\/codesplitter\/(src\/client\.html$|src\/features\/|scripts\/tour-smoke\.ts$)/, run: "bun scripts/tour-smoke.ts" } },
