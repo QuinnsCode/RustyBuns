@@ -30,6 +30,7 @@ const I = {
   out: '<path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>',
   muted: '<path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z"/><path d="m16.5 14.5 5-5"/><path d="m16.5 9.5 5 5"/>',
   play: '<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/>',
+  eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
 } as const;
 type Icon = keyof typeof I;
 
@@ -56,6 +57,7 @@ const KEYS: readonly { key: string; icon: Icon; words: string }[] = [
   { key: "Drag", icon: "knob", words: "Turn a knob" },
   { key: "G", icon: "unplug", words: "Let go of a cable (or right-click)" },
   { key: "B", icon: "sheet", words: "A pedal's build sheet: schematic, board, parts, kit" },
+  { key: "H", icon: "eye", words: "In a lesson: show me where the next step is" },
   { key: "N", icon: "plus", words: "A new sound wall module" },
   { key: "Drop", icon: "board", words: "Drop a tscircuit board's JSON: it stands as a pedal" },
   { key: "M", icon: "speakers", words: "Speakers up or down" },

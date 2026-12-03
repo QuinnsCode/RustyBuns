@@ -3,10 +3,10 @@
 // ground, put the rig on a generator that holds it, and take the gear list away. Every step reads the room the
 // builder's own edits made (builder.ts) and the same coverage map and power plan the PA panel shows (coverage.ts,
 // @rustybuns/gear powerPlan), so a step goes green when the plan really does what it says. Pure: no DOM.
-import { type Step, powerPlan } from "@rustybuns/gear";
+import { powerPlan } from "@rustybuns/gear";
 import type { FloorMap } from "./coverage.ts";
 import { rigPlan, roomPa } from "./pa-room.ts";
-import type { PageLessonDef } from "./page-lesson.ts";
+import type { GuidedStep, PageLessonDef } from "./page-lesson.ts";
 import type { StudioDef } from "./room.ts";
 
 /** What a step reads: the room as the builder has it, its coverage map (null: no speakers), and whether the gear list went out. */
@@ -28,10 +28,11 @@ const offMiddle = (def: StudioDef) => stacks(def).map((s) => {
 });
 const power = (def: StudioDef) => { const rp = rigPlan(def); return rp ? powerPlan(rp) : null; };
 
-const STEPS: Step<PlanAt>[] = [
+const STEPS: GuidedStep<PlanAt>[] = [
   {
     job: `Stand two stacks ${STACK_SPREAD_M} m or more apart: pick the PA tool, then click each side of the stage. A stack is a pile of speakers`,
     done: ({ def }) => stacks(def).length >= 2 && spread(def) >= STACK_SPREAD_M,
+    at: '.tool[data-tool="pa"]',
     why: ({ def, map }) => {
       const n = stacks(def).length;
       if (n === 1 && map) return `One stack throws at its own side of the field: the quietest part of the crowd hears it ${Math.round(map.ref - map.stats.min)} dB under the middle. Add a second stack on the other side`;
@@ -42,6 +43,7 @@ const STEPS: Step<PlanAt>[] = [
   {
     job: `Aim each stack at the middle of the field: pick Turn, then click a stack to turn it`,
     done: ({ def }) => stacks(def).length >= 2 && offMiddle(def).every((d) => d <= AIM_DEG),
+    at: '.tool[data-tool="turn"]',
     why: ({ def }) => {
       const off = offMiddle(def), worst = off.reduce((w, d, i) => (d > off[w]! ? i : w), 0), deg = off[worst];
       if (deg === undefined || deg <= AIM_DEG) return null;
@@ -52,6 +54,7 @@ const STEPS: Step<PlanAt>[] = [
   {
     job: "Pick a generator that gives more power than the rig uses: in the PA panel",
     done: ({ def }) => !!def.outdoor?.generator?.set && !!power(def)?.ok,
+    at: "#gen-set",
     why: ({ def }) => {
       if (!def.outdoor) return `This room uses the venue's power. A generator is for outdoors: load the Desert Gathering again`;
       const p = power(def);
@@ -61,6 +64,7 @@ const STEPS: Step<PlanAt>[] = [
   {
     job: "Open the gear list in the PA panel: it lists every box, cable and power need",
     done: ({ listed }) => listed,
+    at: "#dl-list",
   },
 ];
 

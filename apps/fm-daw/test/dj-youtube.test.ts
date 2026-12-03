@@ -58,14 +58,21 @@ test("cue held and let go on a YouTube deck, then play plays, even when YouTube'
     loadVideoById() {}
     destroy() {}
   }
+  // a stand-in window and document, put back after: bun runs a lane's files in one process, and a `document` left
+  // behind tells the next file (drums.ts's canPaint, in fingers.test.ts) it can paint a canvas when it can't
+  const was = { window: Object.getOwnPropertyDescriptor(globalThis, "window"), document: Object.getOwnPropertyDescriptor(globalThis, "document") };
   Object.assign(globalThis, { window: { YT: { Player } }, document: { createElement: () => ({}) } });
-  const { TubeDeck } = await import("../src/dj/youtube.ts");
-  const deck = new TubeDeck("M7lc1UVf-VE", { replaceChildren() {} } as unknown as HTMLElement);
-  await deck.ready;
-  deck.press("cueDown");
-  deck.press("cueUp");
-  say!(3); say!(2); say!(1); // buffering, paused, then the PLAYING the held cue asked for, arriving last
-  deck.press("play");
-  expect(asked.at(-1)).toBe("play");
-  expect(deck.isPlaying()).toBe(true);
+  try {
+    const { TubeDeck } = await import("../src/dj/youtube.ts");
+    const deck = new TubeDeck("M7lc1UVf-VE", { replaceChildren() {} } as unknown as HTMLElement);
+    await deck.ready;
+    deck.press("cueDown");
+    deck.press("cueUp");
+    say!(3); say!(2); say!(1); // buffering, paused, then the PLAYING the held cue asked for, arriving last
+    deck.press("play");
+    expect(asked.at(-1)).toBe("play");
+    expect(deck.isPlaying()).toBe(true);
+  } finally {
+    for (const k of ["window", "document"] as const) { const d = was[k]; if (d) Object.defineProperty(globalThis, k, d); else Reflect.deleteProperty(globalThis, k); }
+  }
 });

@@ -6,12 +6,18 @@
 import { type Checked, type Step, checkSteps } from "@rustybuns/gear";
 
 /** A lesson as the card draws it: its title, its steps as they stand, the next one to do, whether it's all done, and
- *  (done) the lesson's own last line. */
-export type LessonView = { id: string; title: string; steps: Checked[]; next: number; done: boolean; end?: string };
+ *  (done) the lesson's own last line. `target` names what the next step points at (the guide goes there when it
+ *  changes, lesson-guide.ts), and on a page `at` is where that is: CSS selectors, the first one on screen wins. */
+export type LessonView = { id: string; title: string; steps: Checked[]; next: number; done: boolean; end?: string; target?: string; at?: readonly string[] };
+
+/** Where a step points on its page, for the guide's ring: selectors tried in turn, or worked out from the state. */
+export type Aim<S> = string | readonly string[] | ((s: S) => string | readonly string[] | null);
+/** A step and the control it is about. */
+export type GuidedStep<S> = Step<S> & { at?: Aim<S> };
 
 /** What a sector's lesson is: its id (the page's `?lesson=`), its title, a line on what you do, its steps, and what the
  *  card says once they are all done, worded from the state (left out: the card's own line). */
-export type PageLessonDef<S> = { id: string; title: string; blurb: string; steps: readonly Step<S>[]; end?: (s: S) => string };
+export type PageLessonDef<S> = { id: string; title: string; blurb: string; steps: readonly GuidedStep<S>[]; end?: (s: S) => string };
 
 export class PageLesson<S> {
   on = false;
@@ -29,8 +35,8 @@ export class PageLesson<S> {
     if (!this.on) return null;
     const at = this.read(), steps = checkSteps(this.def.steps, at), next = steps.findIndex((s) => !s.done), done = next < 0;
     if (done) this.finished = true;
-    const end = done ? this.def.end?.(at) : undefined;
-    return { id: this.def.id, title: this.def.title, steps, next, done, ...(end ? { end } : {}) };
+    const end = done ? this.def.end?.(at) : undefined, aim = done ? null : aimOf(this.def.steps[next].at, at);
+    return { id: this.def.id, title: this.def.title, steps, next, done, ...(end ? { end } : {}), ...(aim ? { target: `${next}:${aim.join(",")}`, at: aim } : {}) };
   }
 }
 
@@ -57,4 +63,9 @@ export function oneAtATime(list: readonly HeldLesson[]) {
     /** The lesson the page's address asks for, if it has one by that id. */
     asked: (search: string) => list.find((l) => askedFor(search, l.def.id))?.def.id ?? null,
   };
+}
+
+function aimOf<S>(a: Aim<S> | undefined, s: S): readonly string[] | null {
+  const v = typeof a === "function" ? a(s) : a;
+  return v == null ? null : typeof v === "string" ? [v] : v.length ? v : null;
 }
