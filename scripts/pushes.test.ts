@@ -11,7 +11,6 @@ setDefaultTimeout(30_000);
 setSystemTime(new Date(2026, 10, 25, 12));
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3600e3).toISOString();
-// A commit that must count as "today" is stamped hoursAgo(0): any earlier is yesterday just after midnight.
 type Run = { status: string; conclusion: string | null; name: string };
 const pass = (name: string): Run => ({ status: "completed", conclusion: "success", name });
 // Repos as gh would answer: one passing with 150 commits in the last hour (two pages), one with a
