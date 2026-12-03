@@ -269,6 +269,13 @@ async function prepare(tag: string) {
   // 11b. an orange `external` label on issues and PRs from outside the repo's team (external/)
   writeFileSync(path.join(srv, "github.js"), externalServer(readFileSync(path.join(srv, "github.js"), "utf8")));
   prepend("github.js", EXTERNAL_IMPORT);
+  // 11c. #7069: each good open-issues list is saved as a local copy, and when `gh` fails the board shows the copy,
+  // saying so in front of "Updated …" (live/issue-copy.ts)
+  patch("github.js", "        const asked = Date.now();\n        try {\n            // Open and closed separately", "        const asked = Date.now();\n        let __rbCopied;\n        try {\n            // Open and closed separately");
+  patch("github.js", "            const [open, closed] = await Promise.all([\n                this.runGh(['issue', 'list', '--state', 'open'", "            const [open, closed] = await __rbIssueCopy(this.dir, Promise.all([\n                this.runGh(['issue', 'list', '--state', 'open'");
+  patch("github.js", "            ]);\n            const fetched = [...JSON.parse(open), ...JSON.parse(closed)]", "            ]), (note) => (__rbCopied = note));\n            const fetched = [...JSON.parse(open), ...JSON.parse(closed)]");
+  patch("github.js", "            this.issues = { items, fetchedAt: Date.now(), loading: false };\n", "            this.issues = { items, fetchedAt: Date.now(), loading: false, ...(__rbCopied ? { copy: __rbCopied } : {}) };\n");
+  prepend("github.js", "import { orCopy as __rbIssueCopy } from './rb-issue-copy.js';\n");
   patchAsk(checksBarClient);
 
   // 12. workers.json keeps a hash of each worker's hook token, not the token, so a worker can't read another's (#642)
@@ -448,7 +455,7 @@ async function buildSkin(dir: string) {
 
 // next to the server code they hook into, rebuilt every start like the skin
 async function buildLive() {
-  for (const [entry, out] of [["live/github.ts", "rb-live.js"], ["live/mem.ts", "rb-mem.js"], ["live/storage.ts", "rb-storage.js"], ["live/breaker.ts", "rb-breaker.js"], ["live/hosts.ts", "rb-hosts.js"], ["live/env.ts", "rb-env.js"], ["live/install.ts", "rb-install.js"], ["../../scripts/cow-clone.ts", "rb-clone.js"], ["live/sweep.ts", "rb-sweep.js"], ["live/reaper.ts", "rb-reaper.js"], ["live/floorguard.ts", "rb-floorguard.js"], ["live/ended.ts", "rb-ended.js"], ["live/conductor.ts", "rb-conductor.js"], ["live/screen.ts", "rb-screen.js"], ["checks/server.ts", "rb-checks.js"], ["external/server.ts", "rb-external.js"], ["triage/server.ts", "rb-triage.js"],
+  for (const [entry, out] of [["live/github.ts", "rb-live.js"], ["live/mem.ts", "rb-mem.js"], ["live/storage.ts", "rb-storage.js"], ["live/breaker.ts", "rb-breaker.js"], ["live/hosts.ts", "rb-hosts.js"], ["live/env.ts", "rb-env.js"], ["live/install.ts", "rb-install.js"], ["../../scripts/cow-clone.ts", "rb-clone.js"], ["live/sweep.ts", "rb-sweep.js"], ["live/reaper.ts", "rb-reaper.js"], ["live/floorguard.ts", "rb-floorguard.js"], ["live/ended.ts", "rb-ended.js"], ["live/conductor.ts", "rb-conductor.js"], ["live/screen.ts", "rb-screen.js"], ["checks/server.ts", "rb-checks.js"], ["external/server.ts", "rb-external.js"], ["triage/server.ts", "rb-triage.js"], ["live/issue-copy.ts", "rb-issue-copy.js"],
     ["codesplitter/server.ts", "rb-codesplitter.js"], ["podcast/feed.ts", "rb-podcast.js"], ["sandbox/server.ts", "rb-box.js"], ["askfirst/server.ts", "rb-askfirst.js"], ["connect/github.ts", "rb-connect.js"], ["builder/server.ts", "rb-builder.js"], ["live/brawl.ts", "rb-brawl.js"], ["train/server.ts", "rb-train.js"],
     // beside bin/office-workers.js, the workers' MCP server
     ["triage/mcp.ts", "../../../bin/rb-triage.js"]]) {
@@ -531,10 +538,10 @@ function clockOnBoards() {
   const pub = path.join(office, "dist/public");
   const [ask, ...more] = [...new Bun.Glob("assets/ask-*.js").scanSync({ cwd: pub })];
   if (!ask || more.length) throw new Error(`Agent Office changed: expected one assets/ask-*.js, found ${more.length + (ask ? 1 : 0)}`);
-  // once when the board draws, and again every 15 seconds
+  // once when the board draws, and again every 15 seconds; a board read from the local issue copy (#7069) says so first
   for (const v of ["l", "t"])
     patch(path.join(pub, ask), `${v}.fetchedAt?\`Updated \${c(${v}.fetchedAt)}\``,
-      `${v}.fetchedAt?\`\${globalThis.__rbClock?.(${v}.fetchedAt)??\`\`}Updated \${c(${v}.fetchedAt)}\``);
+      `${v}.fetchedAt?\`\${${v}.copy?\`\${${v}.copy} · \`:\`\`}\${globalThis.__rbClock?.(${v}.fetchedAt)??\`\`}Updated \${c(${v}.fetchedAt)}\``);
   rehash(pub, ask);
 }
 
