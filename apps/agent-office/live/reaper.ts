@@ -32,6 +32,10 @@
 //     them: the topmost process under the worker's own session (its claude, never ended) that has the copies, or the
 //     heaviest one. On 2026-11-25 a `pnpm add pnpm@11.3.0` loop in a cloned app reached 1,164 processes and 27 GB and
 //     the office Mac went off (#5764). The floor and the worker are told what ended, and #6154 gets a comment.
+//     The worker's own shells are kept too: a Claude Code command shell (`zsh -c source ~/.claude/shell-snapshots/...`)
+//     or a login shell sees its command fail and goes on (#5764). The cap is far above a real build: measured on
+//     2026-12-03, a Vite build peaked at 3 processes and a forced `bun install` at 1, with never two copies of one
+//     command line; a test runner's worker pool is one copy per core (16 to 32). `AGENT_OFFICE_RUNAWAY=off` turns it off.
 import { existsSync, readdirSync, readFileSync, readlinkSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { NAME as BOX } from "../sandbox/box.ts";
@@ -171,6 +175,8 @@ export const endIn = (dir: string) => endWorker([dir]);
 
 /** A worker session and what it starts: a stopped one whose office is gone waits for a SIGCONT nobody will send. */
 const SESSION = /(^|[\s/])(claude|caffeinate)(\s|$)|office-workers\.js mcp/;
+/** A shell of the worker's own: a Claude Code command shell, or a login or interactive one. */
+const OWN_SHELL = /^\/bin\/(zsh|bash|sh) -c source \S*\/\.claude\/shell-snapshots\/|^-(\S*\/)?(zsh|bash|sh|fish)$|^(\S*\/)?(zsh|bash|sh|fish) -[il]+$/;
 
 /** Stopped claude sessions whose parent is pid 1, and the stopped claude, mcp and caffeinate processes under them. */
 export function stoppedLeftovers(procs: Proc[], self = process.pid): Proc[] {
@@ -267,14 +273,17 @@ export const RUNAWAY_COPIES = 100;
 /** Memory a worker's tree may hold, all told: 8 GB, or AGENT_OFFICE_RUNAWAY_MB. */
 export const RUNAWAY_MB = 8192;
 const limit = (name: string, def: number) => { const v = Number(process.env[name]); return v > 0 ? v : def; };
+/** The runaway rule, on unless AGENT_OFFICE_RUNAWAY is off, 0, false or no. */
+const runawayOn = () => !/^(off|0|false|no)$/i.test(process.env.AGENT_OFFICE_RUNAWAY ?? "");
 
 export interface Runaway { worker: string; id?: string; why: string; procs: Proc[] }
 
 /**
  * Each seated worker whose tree (what runs in its worktree, and under that) holds `copies` copies of one command line
  * or more than `capMb` in all, with the processes to end: every branch holding the copies, or else the heaviest
- * branch. A branch is a process whose parent is the worker's session (claude, caffeinate, the office mcp) or outside
- * the tree, with everything under it. The session itself, the office and its parents are never in one.
+ * branch. A branch is a process whose parent is the worker's session (claude, caffeinate, the office mcp), one of its
+ * own shells, or outside the tree, with everything under it. The session, its shells, the office and its parents are
+ * never in one. Nothing with AGENT_OFFICE_RUNAWAY=off.
  */
 export function runaways(floors: Iterable<ReapFloor>, procs = processes(), self = process.pid,
   copies = limit("AGENT_OFFICE_RUNAWAY_COPIES", RUNAWAY_COPIES), capMb = limit("AGENT_OFFICE_RUNAWAY_MB", RUNAWAY_MB)): Runaway[] {
@@ -282,15 +291,18 @@ export function runaways(floors: Iterable<ReapFloor>, procs = processes(), self 
   const byPid = new Map(procs.map((p) => [p.pid, p]));
   const kids = new Map<number, Proc[]>();
   for (const p of procs) kids.set(p.ppid, [...(kids.get(p.ppid) ?? []), p]);
+  // a forked subshell keeps its shell's command line: only the topmost copy is the worker's own, so a fork loop in one still counts
+  const kept = (p: Proc) => SESSION.test(p.args) || (OWN_SHELL.test(p.args) && byPid.get(p.ppid)?.args !== p.args);
   const out: Runaway[] = [];
+  if (!runawayOn()) return out;
   for (const f of floors) for (const w of f.workers?.list() ?? []) {
     if (!w.worktree?.path) continue;
     const dirs = spellings(path.resolve(f.dir, w.worktree.path));
     const tree = new Set(procs.filter((p) => !keep.has(p.pid) && inside(p.cwd, dirs)));
     for (const todo = [...tree]; todo.length;) for (const k of kids.get(todo.pop()!.pid) ?? []) if (!tree.has(k) && !keep.has(k.pid)) { tree.add(k); todo.push(k); }
-    const top = (p: Proc) => { let t = p; for (let up = byPid.get(t.ppid); up && tree.has(up) && !SESSION.test(up.args); up = byPid.get(t.ppid)) t = up; return t; };
+    const top = (p: Proc) => { let t = p; for (let up = byPid.get(t.ppid); up && tree.has(up) && !kept(up); up = byPid.get(t.ppid)) t = up; return t; };
     const branches = new Map<Proc, Proc[]>();
-    for (const p of tree) if (!SESSION.test(p.args)) { const t = top(p); branches.set(t, [...(branches.get(t) ?? []), p]); }
+    for (const p of tree) if (!kept(p)) { const t = top(p); branches.set(t, [...(branches.get(t) ?? []), p]); }
     const count = new Map<string, number>();
     for (const ps of branches.values()) for (const p of ps) count.set(p.args, (count.get(p.args) ?? 0) + 1);
     const [cmd, n] = [...count].sort((a, b) => b[1] - a[1])[0] ?? ["", 0];
