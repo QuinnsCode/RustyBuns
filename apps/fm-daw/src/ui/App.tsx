@@ -76,10 +76,13 @@ import "../brand.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import "./app.css";
 import COPY from "../../content/first-screen.json";
+import { backToRoom } from "../studio/jam-take.ts";
 
 const UNDO_LIMIT = 100;
 /** A song (past 32 bars) bounces once; a loop four times. */
 const bounceLoops = (p: Project) => (p.bars > 32 ? 1 : 4);
+/** The jam room this page was opened from (its Open in QDAW), for Back to the room. */
+const roomBack = backToRoom(location.search);
 
 const GROUP_MS = 800;
 const COUNT_IN = 4;
@@ -1001,6 +1004,7 @@ export function App() {
         <div className="brand">
           <h1>FM DAW</h1>
           <span className="dim">12 tracks · FM or analog · Rust or TS</span>
+          {roomBack && <a className="room-back" href={roomBack} title="Back to the jam room this take came from">Back to the room</a>}
         </div>
 
         <label className="field"><span className="silk">Song</span>
