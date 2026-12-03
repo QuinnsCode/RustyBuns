@@ -47,7 +47,9 @@ test.skipIf(!hasChrome)("each lane on the field scrolls to its shelf and becomes
       for (const [i, s] of SECTORS.entries()) {
         await tab.eval(i === 0 ? `document.querySelector('.lane[data-lane="${s.id}"] button').click()` : `document.querySelector('#tabs [data-tab="${s.id}"]').click()`);
         await until(tab, `qdoor.state().lane === ${JSON.stringify(s.id)}`);
-        await until(tab, `document.body.classList.contains("scrolled") && qdoor.shelf().items.some((t) => t.seen && t.drawn)`);
+        // Learn's shelf is its lesson list, with no things of its own: once the list is the course, nothing of the next
+        // lane's shelf need peek onto a phone's screen under it
+        await until(tab, s.id === "learn" ? `document.body.classList.contains("scrolled")` : `document.body.classList.contains("scrolled") && qdoor.shelf().items.some((t) => t.seen && t.drawn)`);
         expect(await tab.eval<string | null>(`document.querySelector('#tabs [aria-selected="true"]')?.dataset.tab ?? null`)).toBe(s.id);
         // the chip has moved to the right end of the tabs
         const tabsChip = chipAt(await tab.eval<Door>("qdoor.state()"), "tabs");
