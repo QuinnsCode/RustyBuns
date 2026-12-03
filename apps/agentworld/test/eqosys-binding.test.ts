@@ -12,7 +12,7 @@ test("bound: the token's keys come over the EQOSYS binding, not the public URL",
   const signer = { EQOSYS_SIGNING_KEY: await newKey() }, token = (await sign(signer, EQOSYS, who))!;
   const seen: string[] = [];
   const bound = { fetch: async (url: string) => { seen.push(url); return Response.json(await jwksOf(signer)); } };
-  const outside = spyOn(globalThis, "fetch").mockImplementation(async () => { throw new Error("went to the public internet"); });
+  const outside = spyOn(globalThis, "fetch").mockImplementation(Object.assign(async () => { throw new Error("went to the public internet"); }, { preconnect: fetch.preconnect }));
   try {
     expect(await whoFor({ EQOSYS: bound, EQOSYS_URL: EQOSYS })(asked(token))).toBe("eq:u_ada");
     expect(outside).not.toHaveBeenCalled();
