@@ -118,12 +118,13 @@ export const RULES: Rule[] = [
     ],
   },
   {
-    n: 7, title: "Binding", from: "src/journey.ts INK, bindBelow, bindChance",
+    n: 7, title: "Binding", from: "src/journey.ts INK, bindBelow, bindChance; src/ink.ts",
     numbers: { INK, "bindBelow(false) %": pc(bindBelow(false)), "bindBelow(true) %": pc(bindBelow(true)), "bindChance top %": pc(bindChance(bindBelow(false), false)), "bindChance best %": pc(bindChance(0, false)), "boss top %": pc(bindChance(bindBelow(true), true)), "boss best %": pc(bindChance(0, true)) },
     says: [
       `You can try to bind a creature when its health is under ${pc(bindBelow(false))}%. For a region's boss it must be under ${pc(bindBelow(true))}%. Press ${key("bind")}.`,
       `You get ${INK} tries of ink in each fight. A try holds ${pc(bindChance(bindBelow(false), false))}% of the time at the line and up to ${pc(bindChance(0, false))}% as its health goes to nothing. A boss is half as easy: ${pc(bindChance(bindBelow(true), true))}% up to ${pc(bindChance(0, true))}%.`,
       `You cannot bind a creature that is knocked out. If you knock it out first, it gets away.`,
+      `In a fight the Book says this itself, on its scrap of paper under the bind box: how far to wear the foe down, when to press, and how a try went. On a journey's first fight with ink, it says what ink is.`,
     ],
   },
   {
