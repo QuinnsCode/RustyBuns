@@ -17,6 +17,8 @@ export type Card = Job & {
   /** Unsent cards: what texturing adds, in the same job or as a Retexture step with each model. */
   textureCosts?: Record<"same" | TextureModel, number>;
   problems: string[]; canTexture: boolean;
+  /** Why texture, remesh, rig and animation wait: the Asset Queue's word on this shape. */
+  waits?: string;
 };
 export type EditPatch = Partial<Pick<Job, "prefix" | "size" | "origin" | "outName" | "texturePrompt" | "draft">> & {
   overrides?: Overrides; clear?: (keyof MeshyOptions)[]; model?: ModelId | "preset";

@@ -4,7 +4,7 @@
 // sent. A redo goes back to the top of the next batch, with a new prompt or an example picture.
 import { existsSync, mkdirSync, readdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
-import { arr, bool, int, obj, opt, or, raw, str, type Guard, type Of } from "@rustybuns/util/guard";
+import { arr, bool, int, maybe, obj, oneOf, opt, or, raw, str, type Guard, type Of } from "@rustybuns/util/guard";
 import { Gemini, pictureOf, priceLabel, PICTURE_PRICE, type PictureRequest } from "./gemini.ts";
 import { IMAGE_EXT } from "./labels.ts";
 import { INBOX } from "./workspace.ts";
@@ -19,11 +19,27 @@ const MAX_BATCH_BYTES = 18 * 1024 * 1024;
 
 const FILE = /^[^/\\:*?"<>|.][^/\\:*?"<>|]*$/;
 const text = str(4000, { min: 0 });
-/** One row of the Asset Queue page's queue.json. `kind` is set on characters only. */
+/** Where the owner has an item on the Asset Queue page, in order. Meshy Studio reads these and never writes them. */
+export const STATUSES = ["todo", "picture", "shape", "approved", "textured", "rigged", "game", "skip"] as const;
+export const FLAGS = ["badpic", "badmodel", "badtex", "blender"] as const;
+/** One row of the Asset Queue page's queue.json. `kind` is set on characters only. Older files carry no status, flags or note. */
 export const QueueItem = obj({
   id: opt(raw), file: str(200), text, t: opt(raw), kind: opt(raw), realm: opt(raw), route: opt(raw), see: opt(raw),
+  status: maybe(oneOf(STATUSES)), flags: or(arr(oneOf(FLAGS), FLAGS.length * 2, { drop: true }), []), note: maybe(str(1000, { min: 0 })),
 });
 export type QueueItem = Of<typeof QueueItem>;
+/** The Pictures step draws an item with no status, one still `todo`, or one whose picture or model the owner marked bad. */
+export const needsPicture = (q: QueueItem) => !q.status || q.status === "todo" || q.flags.includes("badpic") || q.flags.includes("badmodel");
+const AFTER_APPROVAL = new Set<string>(["approved", "textured", "rigged", "game"]);
+/** Why a shape waits for texture, remesh, rig or animation; null when it may have them. An item with no status (an older file) never holds a shape back. */
+export function shapeWait(q: QueueItem | undefined): string | null {
+  if (!q?.status) return null;
+  const note = q.note?.trim() ? ` (${q.note.trim()})` : "";
+  if (q.flags.includes("badmodel")) return `The Asset Queue marks this model bad${note}.`;
+  if (q.flags.includes("badpic")) return `The Asset Queue marks this picture bad${note}.`;
+  if (!AFTER_APPROVAL.has(q.status)) return `Waits for the owner to approve the shape on the Asset Queue${note}.`;
+  return null;
+}
 const Rows = arr(QueueItem, 10_000, { drop: true });
 /** "oak.png" and "oak" are the same asset. */
 const stem = (file: string) => file.replace(/\.png$/i, "");
@@ -110,6 +126,8 @@ export class Pictures {
   }
 
   private item(file: string) { return this.queue.find((q) => stem(q.file) === file); }
+  /** Why the shape made from this file waits (see shapeWait); null with no queue loaded or no matching item. */
+  wait(file: string) { return shapeWait(this.item(stem(file))); }
 
   /** What the next batch sends: redos first, then pictures not made yet (about 20 across kinds for a test). */
   plan(test: boolean): Plan {
@@ -117,7 +135,7 @@ export class Pictures {
     const redo = new Set(this.state.redos.map((r) => r.file));
     const waiting = this.state.batch ? new Set(this.state.batch.files) : new Set<string>();
     const redos = this.state.redos.map((r) => r.file).filter((f) => this.item(f) && !waiting.has(f));
-    const rest = this.queue.map((q) => stem(q.file)).filter((f, i, all) => all.indexOf(f) === i && !done.has(f) && !redo.has(f) && !waiting.has(f));
+    const rest = this.queue.filter(needsPicture).map((q) => stem(q.file)).filter((f, i, all) => all.indexOf(f) === i && !done.has(f) && !redo.has(f) && !waiting.has(f));
     const pick = test ? [...redos, ...this.testPick(rest, TEST_SIZE - redos.length)].slice(0, Math.max(TEST_SIZE, redos.length)) : [...redos, ...rest];
     return { files: pick, count: pick.length, dollars: Math.round(pick.length * PICTURE_PRICE * 100) / 100, label: priceLabel(pick.length), left: redos.length + rest.length };
   }
