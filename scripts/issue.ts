@@ -6,18 +6,14 @@
 //
 //   bun run issue 2952
 //   bun run issue 2952 3046 --full
-import { arr, check, num, obj, opt, str } from "../packages/util/src/guard.ts";
+//
+// When `gh` fails (GitHub down), an open issue comes from the office board's local copy (apps/agent-office/live/issue-copy.ts),
+// headed with the time it was taken.
+import { check } from "../packages/util/src/guard.ts";
+import { Issue, readCopy, takenAt } from "../apps/agent-office/live/issue-copy.ts";
 
-const text = (max: number) => str(max, { min: 0, dflt: "" });
-const who = obj({ login: text(100) });
-export const Issue = obj({
-  number: num(1, 1e9), title: text(400), state: text(20), url: text(400), createdAt: text(40), updatedAt: text(40), body: text(200_000), author: who,
-  labels: arr(obj({ name: text(100) }), 100, { drop: true }),
-  assignees: arr(who, 100, { drop: true }),
-  closedByPullRequestsReferences: arr(obj({ number: num(1, 1e9) }), 100, { drop: true }),
-  comments: arr(obj({ author: who, createdAt: text(40), body: text(200_000), authorAssociation: opt(text(40)) }), 1000, { drop: true }),
-});
-export type Issue = ReturnType<typeof Issue>;
+export { Issue };
+
 export const FIELDS = "number,title,state,url,createdAt,updatedAt,body,author,labels,assignees,closedByPullRequestsReferences,comments";
 
 export const BODY = 1200, COMMENT = 400, COMMENTS = 3;
@@ -56,13 +52,26 @@ export async function view(n: number): Promise<Issue> {
   return i;
 }
 
+/** Issue `n` from the local copy when `gh` failed with `why`: its brief's first line says when the copy was taken. */
+export function fromCopy(n: number, why: Error, dir = process.cwd()): { issue: Issue; from: string } {
+  const c = readCopy(dir);
+  if (!c) throw why;
+  if ("error" in c) throw new Error(`${why.message}; and ${c.error}`);
+  const issue = c.issues.find((i) => i.number === n);
+  if (!issue) throw new Error(`${why.message}; and #${n} isn't in the local copy of open issues (${takenAt(c.at)})`);
+  return { issue, from: `GitHub didn't answer: ${takenAt(c.at)}` };
+}
+
 if (import.meta.main) {
   const args = process.argv.slice(2), ns = args.filter((a) => /^\d+$/.test(a)).map(Number), full = args.includes("--full");
   if (!ns.length) { console.error("usage: bun run issue <number> [number ...] [--full]"); process.exit(2); }
   let code = 0;
   for (const [k, n] of ns.entries()) {
     if (k) console.log("\n" + "=".repeat(60) + "\n");
-    try { console.log(brief(await view(n), full).join("\n")); } catch (e) { console.log(`#${n}: ${(e as Error).message}`); code = 1; }
+    try {
+      const got = await view(n).then((issue) => ({ issue, from: "" }), (e: Error) => fromCopy(n, e));
+      console.log([...(got.from ? [got.from] : []), ...brief(got.issue, full)].join("\n"));
+    } catch (e) { console.log(`#${n}: ${(e as Error).message}`); code = 1; }
   }
   process.exit(code);
 }
