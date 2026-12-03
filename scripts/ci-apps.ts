@@ -12,6 +12,7 @@
 //                                              Every lane fails fast: the PR's test files first, --bail (#5920)
 //   bun scripts/ci-apps.ts lanes <app>         that app's lanes as `bun run builder run` lines, to run one locally
 //   --lanes n (or CI_LANES=n)                  lanes per app instead of 3, for every row without its own `shards`
+//                                              A plan over the 20-job ceiling gives each app a lane per ~7.5 min of tests (wideLanes)
 //   bun scripts/ci-apps.ts smoke               every app's desktop smoke, one job per Mac and Linux target,
 //                                              plus a job per bootOn target: desktop-hourly.yml, not PRs
 //   bun scripts/ci-apps.ts drop <all|a,b,c>    the build matrix for desktop-drop.yml
@@ -157,6 +158,14 @@ async function weighed(app: string, test: string, dir = appDir(app), timesFile =
   const times = check(rec(num(0, Infinity)), await Bun.file(timesFile).json().catch(() => null)) ?? {};
   return testFiles(test, dir).map((name) => ({ name, ms: times[name] ?? Math.round(Bun.file(`${dir}/${name}`).size / 20) }));
 }
+
+// A wide PR (packages/ or the lockfile) plans ~70 jobs against the account's 20-job ceiling (notes/CI_STALL_2026-11-21.md),
+// and a job waits ~450 s at p90 for a runner (#6770). Past the ceiling a short lane only waits longer than it runs, and
+// pays ~28 s of setup again: on such a plan each app gets a lane per QUEUE_MS of its tests (at least one, at most its own).
+export const CEILING = 20, QUEUE_MS = 450_000;
+/** An app's lanes on a plan of `planned` jobs: `want` within the ceiling, else one per QUEUE_MS of its `ms`. */
+export const wideLanes = (want: number, ms: number, planned: number) =>
+  planned <= CEILING ? want : Math.max(1, Math.min(want, Math.ceil(ms / QUEUE_MS)));
 
 // Every job pays ~28 s of checkout, setup and install before its first test, and most suites take less than a minute
 // (notes/CI_STALL_2026-11-21.md, #5564). A suite under SMALL_MS isn't split into lanes (each lane would pay that again,
@@ -382,9 +391,15 @@ if (cmd === "drop") {
     };
   }));
   const alone = names.filter((n) => !grouped.some((g) => g.app.split("+").includes(n)));
+  const want = Object.fromEntries(alone.map((n) => {
+    const a = APPS[n]!, f = files.get(n)!;
+    return [n, a.test && !oneLane(a, f) ? Math.max(1, Math.min(a.shards ?? LANES, f.length)) : 1];
+  }));
+  const planned = grouped.length + Object.values(want).reduce((t, n) => t + n, 0);
+  const fit = Object.fromEntries(alone.map((n) => [n, wideLanes(want[n]!, files.get(n)!.reduce((t, f) => t + f.ms, 0), planned)]));
   const include = (await Promise.all(alone.map(async (app) => {
     const a = APPS[app]!, row = { ...where(app), boot: !!a.boot, slow: slowRun(a, changed, rows !== "all" && rows.has(app)), prep: a.prep ?? "", cargo: cargo(app), sparse: sparseDirs(app), filters: filters([app]) };
-    const lanes = a.test ? await shardedTests(app, a.test, a.shards ?? LANES, own) : [];
+    const lanes = a.test ? await shardedTests(app, a.test, fit[app]!, own) : [];
     if (lanes.length < 2) return [{ ...row, test: lanes[0] ?? a.test ?? "", shard: "" }];
     // Boot and the slow check run once, with the first lane.
     return lanes.map((test, i, all) => ({ ...row, boot: row.boot && i === 0, slow: i === 0 ? row.slow : "", test, shard: `${i + 1}/${all.length}` }));

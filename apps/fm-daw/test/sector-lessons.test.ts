@@ -105,7 +105,7 @@ test("Q Builder: Q Drive's board, a capacitor swapped first, then a MOSFET, then
   s.swaps = { D1: "germanium" };
   const ge = now();
   expect(ge).toMatchObject({ next: 2 });
-  expect(ge.steps[2].job).toBe("Now the other end: LEDs in D1 and D2");
+  expect(ge.steps[2].job).toBe("Click D1 or D2 again and pick LED: now the other end");
   const [, geV, siV] = ge.steps[2].why!.match(/peaks at ([\d.]+) V out of Q Drive, where silicon gave ([\d.]+) V/)!.map(Number);
   expect(geV).toBeLessThan(siV);
 

@@ -6,6 +6,8 @@ import * as THREE from "three";
 import { type Aim, type Room, type Vec3, gearOf, hand, handAt, heldId, item, jackAt, knobValue, landingPose, openJacks, placedNow, sag, theirLeads } from "./room.ts";
 import { type GearModel, caseModel, gearModel, pedalWallModel, rackModel, turnKnob } from "./models.ts";
 
+/** Dots in the lesson guide's cable path. */
+const DOTS = 28;
 const cableMat = new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.6 });
 const ghostMat = new THREE.MeshBasicMaterial({ color: 0xffb46b, transparent: true, opacity: 0.22, depthWrite: false });
 const ghostEdge = new THREE.LineBasicMaterial({ color: 0xffb46b, transparent: true, opacity: 0.9 });
@@ -26,16 +28,44 @@ export class GearScene {
   /** The outline and name tag over the box you look at (any box you can pick up), and which one it is, for the harness. */
   private pick: { id: string; gear: string; edge: THREE.LineSegments; tag: THREE.Sprite | null } | null = null;
   picked: string | null = null;
+  /** The lesson guide on the marked gear: a light over it, and for a cable step a dashed line from the jack the cable
+   *  starts at to where it goes, as a row of dots that shows through whatever is in the way. */
+  private spot = new THREE.PointLight(0xbffff4, 2.5, 1.6, 1.5);
+  private path = new THREE.InstancedMesh(new THREE.SphereGeometry(0.009, 8, 6), new THREE.MeshBasicMaterial({ color: 0x2dd4bf, depthTest: false, transparent: true, opacity: 0.95 }), DOTS);
+  private pathKey = "";
 
-  constructor() { this.group.add(rackModel(), pedalWallModel(), caseModel(), this.marker); }
+  constructor() {
+    this.spot.intensity = 0; // dark rather than hidden: a light coming and going rebuilds every material
+    this.path.visible = false;
+    this.path.renderOrder = 10;
+    this.path.frustumCulled = false; // its dots are set far from where its one sphere sits
+    this.group.add(rackModel(), pedalWallModel(), caseModel(), this.marker, this.spot, this.path);
+  }
 
-  /** Point the lesson's marker at `at` (the gear room's frame), or hide it; `t` in seconds bobs it. */
-  mark(at: Vec3 | null, t: number) {
+  /** Point the lesson's marker at `at` (the gear room's frame), or hide it; `t` in seconds bobs it. `from`: a cable
+   *  step's other end, drawn to `at` as an arc of dots. */
+  mark(at: Vec3 | null, t: number, from: Vec3 | null = null) {
     this.marked = at;
     this.marker.visible = !!at;
+    this.spot.intensity = at ? 2.5 : 0;
+    this.path.visible = !!at && !!from;
     if (!at) return;
+    this.spot.position.set(at[0], at[1] + 0.25, at[2]);
+    if (from) this.arc(from, at);
     this.marker.position.set(at[0], at[1] + 0.02 + 0.015 * Math.sin(t * 4), at[2]);
     this.marker.rotation.y = t * 1.5;
+  }
+
+  private arc(a: Vec3, b: Vec3) {
+    const key = [...a, ...b].map((v) => v.toFixed(3)).join();
+    if (key === this.pathKey) return;
+    this.pathKey = key;
+    const lift = 0.12 + 0.15 * Math.hypot(b[0] - a[0], b[2] - a[2]), m = new THREE.Matrix4();
+    for (let i = 0; i < DOTS; i++) {
+      const k = (i + 0.5) / DOTS;
+      this.path.setMatrixAt(i, m.makeTranslation(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k + Math.sin(Math.PI * k) * lift, a[2] + (b[2] - a[2]) * k));
+    }
+    this.path.instanceMatrix.needsUpdate = true;
   }
 
   /** Draw the room's patch as it is now, and light what `aim` points at. */

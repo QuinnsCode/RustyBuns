@@ -142,6 +142,9 @@ class FmProcessor extends AudioWorkletProcessor {
   private listenTrack = -1;
   private listenSpace = false;
   private heard = new Float32Array(256);
+  /** The studio console's meters (`meters`): each track's peak since the last tick. */
+  private metering = false;
+  private trackPeaks = new Float32Array(TRACKS);
 
   constructor() {
     super();
@@ -215,6 +218,7 @@ class FmProcessor extends AudioWorkletProcessor {
       case "quiet": this.quiet(m.peer, m.track); break;
       case "peerCeiling": this.peerCurve = m.db === null ? null : clipCurve(dbGain(m.db)); break;
       case "listen": this.listen(m.at); break;
+      case "meters": this.meters(m.on); break;
       case "send": this.sending = m.on; this.sendLatency = m.inLatency; this.input.reset(); break;
       case "pluginSend":
         if (!m.on) { this.pluginOut.delete(m.track); this.webOut.delete(m.track); break; }
@@ -413,7 +417,13 @@ class FmProcessor extends AudioWorkletProcessor {
   /** A track out of the engine's sum: through its amp, or out to its web effect. */
   private tapped(t: number) { return this.amps.has(t) || this.inserts.has(t); }
   /** A track's tap in the engine: out of the sum, a copy while its Shape is open, or none. */
-  private tapOf(t: number): Tap { return this.tapped(t) || (t === this.listenTrack || this.ducks.source(t) ? "listen" : false); }
+  private tapOf(t: number): Tap { return this.tapped(t) || (t === this.listenTrack || this.ducks.source(t) || this.metering ? "listen" : false); }
+  /** The studio console's meters on or off: every track tapped for a copy while on. */
+  private meters(on: boolean) {
+    if (on === this.metering) return;
+    this.metering = on; this.trackPeaks.fill(0);
+    for (let t = 0; t < TRACKS; t++) this.engine.setTap(t, this.tapOf(t));
+  }
   /** What each track ducks under, as its params are now (a lane may move them): a track something ducks under gets a copy tapped. */
   private syncDucks() {
     if (this.ducks.set((t, i) => this.params[t * NPARAMS + i])) for (let t = 0; t < TRACKS; t++) this.engine.setTap(t, this.tapOf(t));
@@ -542,9 +552,10 @@ class FmProcessor extends AudioWorkletProcessor {
       const bpf = (this.seq.bpm / 60 / sampleRate) * this.seq.rate;
       // with no amp or web effect on any track, and no track's Shape open, no taps: every track stays in the engine's sum
       this.syncDucks();
-      const taps = this.amps.any || this.inserts.size || this.listenTrack >= 0 || this.ducks.any ? this.taps : undefined;
+      const taps = this.amps.any || this.inserts.size || this.listenTrack >= 0 || this.ducks.any || this.metering ? this.taps : undefined;
       const keys = this.ducks.hear(frames, (t, mono) => this.outside(t, mono, frames, pos, abs0, bpf, inputs[4]));
       this.seq.process(this.buf, frames, this.send, taps, this.rig ? this.send2 : undefined, keys);
+      if (taps && this.metering) for (let f = 0, i = 0; f < frames; f++) for (let t = 0; t < TRACKS; t++, i++) { const a = Math.abs(taps[i]!) * Math.SQRT1_2; if (a > this.trackPeaks[t]!) this.trackPeaks[t] = a; }
       if (taps && this.ducks.any) this.ducks.run(taps, frames, keys);
       const hear = this.monitor && this.armed >= 0 && this.amps.has(this.armed) ? { track: this.armed, input: this.downmix(inputs[0], frames) } : undefined;
       this.blockBeat = abs0; this.blockBpf = bpf;
@@ -584,7 +595,9 @@ class FmProcessor extends AudioWorkletProcessor {
       this.port.postMessage({
         t: "tick", pos: this.seq.pos, abs: this.seq.abs, synced: this.seq.synced, late: [...this.remotes.values()].reduce((n, r) => n + r.line.late, 0), playing: this.seq.playing, countIn: this.seq.countIn,
         peakL: this.meter[0], peakR: this.meter[1], minGain: this.meter[2], nans: this.meter[3], ampMisses: this.amps.misses, pluginMisses: this.plugins.misses,
+        ...(this.metering ? { tracks: Array.from(this.trackPeaks) } : {}),
       });
+      if (this.metering) this.trackPeaks.fill(0);
       const shown = this.eqPlayed === this.eqDoc ? null : this.eqPlayed;
       if (shown !== this.eqShown) { this.eqShown = shown; this.port.postMessage({ t: "eqPlayed", doc: shown }); }
     }

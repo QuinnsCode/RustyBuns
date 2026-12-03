@@ -42,7 +42,7 @@ export function DrumGrid(props: {
       {drums.map(({ t, i }) => {
         const cells = cellsFor(t.notes, steps, step);
         return (
-          <div key={i} role="row" className={i === props.selected ? "drum-row sel" : "drum-row"} style={{ "--track": props.colors[i] } as React.CSSProperties}>
+          <div key={i} role="row" data-track={i} className={i === props.selected ? "drum-row sel" : "drum-row"} style={{ "--track": props.colors[i] } as React.CSSProperties}>
             <button className="row-name" onClick={() => { props.onSelect(i); props.onAudition(i); }}>{t.name}</button>
             <div className="steps" style={{ gridTemplateColumns: `repeat(${steps}, 1fr)`, gap: steps > 64 ? 1 : undefined }}>
               {cells.map((c, s) => (

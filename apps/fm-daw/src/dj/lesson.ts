@@ -3,11 +3,10 @@
 // step reads the decks' own state (engine.ts's DeckState, mixer.ts's crossfader, curve, assigns, faders and cues), so
 // the card can say why when B runs at another tempo, drifts or starts off the beat, or the room heard B start.
 // Pure: no DOM, no Web Audio.
-import type { Step } from "@rustybuns/gear";
 import { faderGain, type Grid } from "./analyze.ts";
 import { DECK_CHANNEL, xfGain, type ChannelState, type Curve } from "./mixer.ts";
 import type { DeckState } from "./engine.ts";
-import type { PageLessonDef } from "../studio/page-lesson.ts";
+import type { GuidedStep, PageLessonDef } from "../studio/page-lesson.ts";
 
 /** A deck as the lesson reads it: its track, whether it plays, where it is and its tempo now. */
 type DeckAt = Pick<DeckState, "name" | "playing" | "pos" | "bpm" | "grid">;
@@ -65,20 +64,23 @@ const over = (s: DecksAt) => s.b.playing && s.roomB >= OUT && s.roomA < HEARD;
 /** With A still playing, B must keep A's tempo and beat; with A stopped, nothing to keep to. */
 const together = (s: DecksAt) => !s.a.playing || (matched(s) && inStep(s));
 
-const STEPS: Step<DecksAt>[] = [
+const STEPS: GuidedStep<DecksAt>[] = [
   {
     job: "Put a track on each deck: drop one on, or pick one from the library",
     done: (s) => !!s.a.name && !!s.b.name,
+    at: (s) => ["#start button", `.dj-${s.a.name ? "b" : "a"} .dj-load`],
     why: (s) => (!s.open ? "The decks aren't open yet: press Open the decks" : !s.a.name ? "Deck A is empty. Put a track on it" : !s.b.name ? "Deck B is empty. Put the next track on it" : null),
   },
   {
     job: "Play deck A: this is the track the room hears",
     done: (s) => s.a.playing || over(s),
+    at: ".dj-a .dj-play",
     why: (s) => (s.a.playing && s.roomA < HEARD ? "Deck A plays, but the room can't hear it. Push its fader up, and slide the crossfader to A" : null),
   },
   {
     job: "Match B's tempo to A's: move B's tempo fader, or press SYNC. Tempo is the speed",
     done: (s) => matched(s) || (over(s) && !s.a.playing),
+    at: [".dj-b .dj-sync", ".dj-b .dj-pitch"],
     why: (s) => {
       const t = tempo(s);
       if (!t) return s.b.name ? "One deck has no tempo: no steady beat was found in its track. Pick a track with a beat" : null;
@@ -89,6 +91,7 @@ const STEPS: Step<DecksAt>[] = [
   {
     job: "Press B's cue, then play B on A's kick: cue plays B in your headphones only",
     done: (s) => (s.b.playing && !!s.bStart && !s.bStart.floor && (s.bStart.phones || s.cueB) && together(s)) || (over(s) && together(s)),
+    at: (s) => (s.cueB ? ".dj-b .dj-play" : '.mx-strip[data-deck="b"] .mx-cue'),
     why: (s) => {
       if (!s.b.playing) return s.roomB >= HEARD ? "The room can hear deck B as it stands: slide the crossfader over to A before you start B" : null;
       if (s.bStart?.floor) return "B started where the room could hear it. Stop B, slide the crossfader to A, press B's cue and start again";
@@ -101,6 +104,7 @@ const STEPS: Step<DecksAt>[] = [
   {
     job: "Slide the crossfader over to B: it moves the room from one deck to the other",
     done: (s) => over(s) && together(s),
+    at: ".mx-xfade",
     why: (s) => (s.b.playing && s.faderB < 0.05 ? "B's fader is down, so nobody hears B. Push it up" : null),
   },
 ];

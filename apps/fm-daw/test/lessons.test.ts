@@ -56,7 +56,7 @@ test("plug a guitar through a pedal into an amp: straight into the amp is caught
   const { lessons, jam, hands, g, go, click, turn, now, marked } = await walkIn();
   expect(lessons.start("guitar", jam)).toEqual({ ok: true });
   expect(now()).toMatchObject({ id: "guitar", next: 0, done: false });
-  expect(marked()).toEqual({ id: "guitar", part: "out" });
+  expect(marked()).toEqual({ id: "guitar", part: "out", from: { id: "drive", part: "in" } });
 
   // an amp on the rack faces out, its back to the wall: lift Q Lead 50 down onto the cab, where you can get round it
   go([0, -1.9]);
@@ -85,7 +85,7 @@ test("plug a guitar through a pedal into an amp: straight into the amp is caught
   go([1.0, -0.9], [1.6, -0.85]);
   expect(click("lead", "in")).toEqual({ ok: true });
   expect(now()).toMatchObject({ next: 2 });
-  expect(marked()).toEqual({ id: "lead", part: "speaker" });
+  expect(marked()).toEqual({ id: "lead", part: "speaker", from: { id: "cab", part: "in" } });
 
   // round the cab to the amp's back: its Speaker out into the cab
   go([2.5, -0.9], [2.1, -2.2]);
@@ -114,7 +114,7 @@ test("patch a sound wall voice: VCO into the filter's CV is caught, then a shut 
   const { lessons, jam, hands, go, turn, now, marked } = await walkIn();
   const cable = (a: string, ja: string, b: string, jb: string) => { hands.lookAt(jam, a, ja); const one = hands.click(jam); hands.lookAt(jam, b, jb); return [one, hands.click(jam)]; };
   expect(lessons.start("voice", jam)).toEqual({ ok: true });
-  expect(marked()).toEqual({ id: "wall-vco", part: "saw" });
+  expect(marked()).toEqual({ id: "wall-vco", part: "saw", from: { id: "wall-vcf", part: "in" } });
   go([2.5, 0.5], [2.5, -2.0], [1.84, -2.15]);
 
   // Q Saw into Q Filter's CV: that moves the cutoff, it doesn't carry the sound
