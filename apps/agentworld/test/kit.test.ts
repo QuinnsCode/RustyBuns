@@ -3,7 +3,7 @@
 // refused, and a world written with @world/kit runs there with no errors and hears where a visitor walks.
 // The kit's three.js comes from esm.sh, as it does for a person.
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { arr, bool, obj, opt, str } from "@rustybuns/util/guard";
+import { arr, bool, num, obj, opt, str } from "@rustybuns/util/guard";
 import { join } from "node:path";
 import { chromeStartMs, launchChrome, load, openTab, type Tab, waitFor } from "../../../scripts/chrome.ts";
 import { FIND, REPLACE, triangle, VILLAGE, WORLD } from "./session.ts";
@@ -169,6 +169,26 @@ let n = 0;
 every(() => { if (++n === 5) console.error("ground " + JSON.stringify([worst < 1e-4, !!shoal, pods.map((p) => p.length > 0)])); });`;
   expect(await call("page_write_file", { path: "world.js", text })).toMatchObject({ ok: true });
   expect(await heard("ground")).toEqual(["error: ground [true,true,[true,true,true]]"]);
+});
+
+test("a visitor steers a kit world: the pan starts at half its orbit, arrows, keys and the trackball move it, and reset brings it back", async () => {
+  const text = `import { world, ground, every } from "@world/kit";\nworld({ orbit: 0.4 });\nground({ type: "hills" });\nlet n = 0;\nevery(() => { if (++n === 5) console.error("steer"); });`;
+  expect(await call("page_write_file", { path: "world.js", text })).toMatchObject({ ok: true });
+  await heard("steer");
+  const Camera = obj({ yaw: num(-1e6, 1e6), angle: num(0, 90), speed: num(-10, 10), speeds: arr(num(-10, 10), 8), x: num(-500, 500), y: num(-500, 500), z: num(-500, 500) });
+  const steer = async (camera: unknown) => Camera(await tab.eval(`new Promise((done) => {
+    addEventListener("message", function on(e) { if (e.data?.kind === "camera") { removeEventListener("message", on); done(e.data.camera); } });
+    document.querySelector("iframe.world").contentWindow.postMessage({ agentworld: true, camera: ${JSON.stringify(camera)} }, "*");
+  })`));
+  const first = await steer("north");
+  expect([first.speed, first.speeds]).toEqual([0.2, [0, 0.1, 0.2, 0.4, 0.8]]);
+  // Up is away from the camera, which starts south of the middle: north is toward -z.
+  expect(first.z).toBeLessThan(0);
+  expect((await steer({ key: "PageUp" })).y).toBeGreaterThan(0);
+  expect((await steer({ key: "-" })).speed).toBe(0.1);
+  expect((await steer("faster")).speed).toBe(0.2);
+  expect((await steer({ drag: [0, 40] })).angle).toBeGreaterThan(38);
+  expect(await steer("reset")).toMatchObject({ angle: 38, speed: 0.2, x: 0, y: 0, z: 0 });
 });
 
 test("the About page ends in the shared links, this year's © and the way back to QNTBR", async () => {

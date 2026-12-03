@@ -3,7 +3,7 @@
 // same entry. The app is the real worker; the page is served from source, so this needs a browser (Bun.WebView)
 // and skips without one.
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildLucide } from "../src/lucide-subset.ts";
@@ -26,7 +26,9 @@ let scratch = "";
 function upstream() {
   const dir = mkdtempSync(join(tmpdir(), "cs-starter-ui-"));
   dirs.push(dir);
-  const files = { "README.md": "the whole repo\n", "game/package.json": '{ "name": "starter-game" }\n', "game/src/main.ts": "// Starter Game\nwindow.starterGame = harness;\n" };
+  // The real starter README, with its notes for the monorepo in it (#6989).
+  const readme = readFileSync(join(import.meta.dir, "../../starter-game/README.md"), "utf8");
+  const files = { "README.md": "the whole repo\n", "game/README.md": readme, "game/package.json": '{ "name": "starter-game" }\n', "game/src/main.ts": "// Starter Game\nwindow.starterGame = harness;\n" };
   for (const [p, c] of Object.entries(files)) { mkdirSync(join(dir, p, ".."), { recursive: true }); writeFileSync(join(dir, p), c); }
   git(dir, "init", "-q", "-b", "main"); git(dir, "add", "-A"); git(dir, "commit", "-q", "-m", "the tip");
   const sha = git(dir, "rev-parse", "HEAD"), tgz = join(dir, "..", `${sha}.tgz`);
@@ -100,4 +102,15 @@ test.skipIf(!browser)("From the starter on your repo bar makes a new app of your
   const repo = await call.artifacts.get("ana--rocket-golf"), read = async (path: string) => (await repo.readFile({ ref: "main", path }))!.text();
   expect(await read("src/main.ts")).toBe("// Rocket Golf!\nwindow.rocketGolf = harness;\n");
   expect(JSON.parse(await read("package.json")).name).toBe("rocket-golf");
+
+  // Its README is about this game in the maker's own repo: Deploy is how it goes online, nothing of the monorepo (#6989).
+  const md = await read("README.md");
+  expect(md).toStartWith("# Rocket Golf!\n");
+  expect(md).toContain("**Deploy** in codeSplitter");
+  expect(md).not.toMatch(/monorepo|Run it yourself|bun run probe|<!--|-->/);
+
+  // Opened, its lines are the maker's first commit: blame names ana, not "upstream" (#6995).
+  await ev(`location.hash = "#/f/ana/rocket-golf/README.md"`);
+  await until(`document.querySelectorAll("#lines .ln .by").length > 5`, "the README's lines with their blame");
+  expect(await ev(`[...new Set([...document.querySelectorAll("#lines .ln .by")].map((b) => b.textContent))].join(",")`)).toBe("ana");
 });
