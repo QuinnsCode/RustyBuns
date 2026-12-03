@@ -34,7 +34,7 @@ Every feature, grouped by what it's for, plus what's missing. Letting an agent i
 - Git objects and packs built in the Worker with no git library.
 - Two-way mirrors with GitHub, GitLab or any URL; they survive upstream outages and never force-push.
 - A repo made on the desktop goes out later: give it an address and it becomes a push-out mirror (main only, never forced, never pulls).
-- On the desktop, a branch you `git push` (from a worktree, say) is a codeSplitter branch to review and merge; a push over edits made here is turned away in words.
+- On the desktop, a branch you `git push` (from a worktree, say) is a codeSplitter branch to review and merge; edits made here reach its git branch for `git pull`, and a push that missed them is told to pull first.
 - "Where git truth lives" setting, and `refs/kept/` so history never goes extinct.
 - Dig up (fork) any public GitHub repo or level; temporary digs clean themselves up; upstream tracking with "Take them".
 - The vein: history view with revert, cherry-pick and tags.

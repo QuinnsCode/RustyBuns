@@ -53,8 +53,8 @@ describe("mirrors: primary, pull-only, pushes and tags", () => {
     expect((await (await call("bo", "/api/repos/ana/up")).json() as any).push).toBeUndefined();
   });
 
-  test("a worker's git push of a branch is a codeSplitter branch: listed, reviewed, updated, merged; a push over it is refused in words (#7068)", async () => {
-    const call = await mirrored("worker");
+  test("a worker's git push of a branch is a codeSplitter branch: listed, reviewed, updated, merged; an edit in the app reaches its git, and a push that missed one is told to pull (#7068, #7082)", async () => {
+    const call = await mirrored("worker", { SSH_GATE_SECRET: "gate" });
     const repo = await get(call, "/api/repos/ana/up");
     const work = mkdtempSync(join(root, "worker-"));
     const tried = async (cmd: string) => {
@@ -82,19 +82,36 @@ describe("mirrors: primary, pull-only, pushes and tags", () => {
     expect(forced.code).not.toBe(0);
     expect(forced.said).toContain("non-fast-forward");
 
-    // An edit here the worker's git doesn't have: the next push is turned away with why, and nothing moves.
+    // An edit made in the app reaches the git branch: the worker pulls it, changes a line, pushes, and the branch holds both (#7082).
     await sh(`git reset -q --hard codesplitter/fix`, work);
-    const line = (await get(call, "/api/repos/ana/up/do/file?path=README&branch=fix")).lines[1];
-    expect((await post(call, "/api/repos/ana/up/do/ops?path=README&branch=fix", { ops: [{ kind: "set", line: line.id, base: line.rev, text: "world, from the app" }] })).status).toBe(200);
-    await sh(`printf 'export const a = 3\\n' > src/a.ts && git commit -qam "worker's third"`, work);
+    const texts = async (path: string) => (await get(call, `/api/repos/ana/up/do/file?path=${path}&branch=fix`)).lines.map((l: any) => l.text);
+    const editInApp = async (n: number, text: string) => {
+      const line = (await get(call, "/api/repos/ana/up/do/file?path=README&branch=fix")).lines[n];
+      expect((await post(call, "/api/repos/ana/up/do/ops?path=README&branch=fix", { ops: [{ kind: "set", line: line.id, base: line.rev, text }] })).status).toBe(200);
+    };
+    await editInApp(1, "world, from the app");
+    await sh(`git pull -q codesplitter fix && printf 'export const a = 3\\n' > src/a.ts && git commit -qam "worker's third" && git push -q codesplitter fix`, work);
+    expect(await sh(`cat README`, work)).toBe("hello from a worktree\nworld, from the app");
+    expect(await texts("README")).toEqual(["hello from a worktree", "world, from the app"]);
+    expect(await texts("src/a.ts")).toEqual(["export const a = 3"]);
+
+    // A push that missed an edit here is turned away and told to pull; nothing moves. The ssh gate is asked the same.
+    await editInApp(0, "hello, edited in the app");
+    await sh(`printf 'export const a = 4\\n' > src/a.ts && git commit -qam "worker's fourth"`, work);
     const over = await tried(`git push codesplitter fix`);
     expect(over.code).not.toBe(0);
-    expect(over.said).toContain("fix was changed in codeSplitter since your last push (README)");
-    expect((await get(call, "/api/repos/ana/up/do/file?path=src/a.ts&branch=fix")).lines.map((l: any) => l.text)).toEqual(["export const a = 2"]);
+    expect(over.said).toContain("fix was changed in codeSplitter since your last push (README): git pull, then push again");
+    expect(await texts("src/a.ts")).toEqual(["export const a = 3"]);
+    const [old, head] = (await sh(`git rev-parse codesplitter/fix HEAD`, work)).split("\n");
+    const gate = await call(null, "/api/ssh/refusals?user=ana&repo=ana/up", { method: "POST", headers: { authorization: "Bearer gate" }, body: `${old} ${head} refs/heads/fix\n` });
+    expect(await gate.text()).toBe("refs/heads/fix: fix has edits from codeSplitter your git doesn't have yet: git pull, then push again\n");
+    await sh(`git pull -q --no-rebase --no-edit codesplitter fix && git push -q codesplitter fix`, work);
+    expect(await texts("README")).toEqual(["hello, edited in the app", "world, from the app"]);
+    expect(await texts("src/a.ts")).toEqual(["export const a = 4"]);
 
     // The normal merge puts it on main, and its git branch goes with it.
     expect((await post(call, "/api/repos/ana/up/branches/fix/merge")).status).toBe(200);
-    expect((await file(call, "README")).lines.map((l: any) => l.text)).toEqual(["hello from a worktree", "world, from the app"]);
+    expect((await file(call, "README")).lines.map((l: any) => l.text)).toEqual(["hello, edited in the app", "world, from the app"]);
     expect(await sh(`git ls-remote --heads codesplitter`, work)).not.toContain("refs/heads/fix");
   });
 

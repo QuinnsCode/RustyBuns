@@ -68,7 +68,9 @@ files as the owner's edits through `landPushes` in `src/mirror.ts`, which reads 
 Artifacts handle on Cloudflare. The desktop hears the push as it lands (`hearPushes`). Cloudflare Artifacts doesn't tell
 the Worker of a push made outside it (#5699), so once `git-receive-pack` is done `git-serve.sh` posts
 `POST /api/ssh/pushed {user, repo}` (same bearer; the guard is `SshPushed` in `src/ssh-key.ts`), and a notice that went
-missing lands at the next write lookup. The scratch repo refuses a push that isn't a fast-forward, as the desktop's git
+missing lands at the next write lookup. Before a push goes on, the scratch repo's pre-receive hook asks
+`POST /api/ssh/refusals?user=&repo=` (same bearer) what an http push to the desktop's git is asked (`branchPushRefusals`,
+#7082): each reason it answers turns the push away. The scratch repo refuses a push that isn't a fast-forward, as the desktop's git
 does (#4774). `test/ssh-remote.test.ts` walks the lookup without Docker, and `test/ssh-pushed.test.ts` runs
 `git-serve.sh` itself behind a stand-in ssh against a cloud-shaped app.
 
