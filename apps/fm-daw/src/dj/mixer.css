@@ -52,7 +52,7 @@
 #dj .mx .mx-rb.on { background: radial-gradient(circle at 50% 35%, #3a3c41, #18191c 70%); border-color: #18191c; color: #fff; box-shadow: 0 0 0 2px var(--acc), 0 0 12px 2px var(--acc-glow), 0 2px 4px rgba(0, 0, 0, 0.6); }
 #dj .mx .mx-rb:hover:not(.on) { box-shadow: 0 0 0 2px #6b4a35, 0 2px 4px rgba(0, 0, 0, 0.6); }
 /* a flip switch: a lever in a dark slot over its three positions, each position's print a button */
-.mx-flip { position: relative; display: grid; grid-template-columns: repeat(3, auto); justify-content: center; column-gap: 1px; padding-top: 11px; }
+.mx-flip { position: relative; cursor: pointer; touch-action: none; display: grid; grid-template-columns: repeat(3, auto); justify-content: center; column-gap: 1px; padding-top: 11px; }
 #dj .mx .mx-flip button { min-height: 0; min-width: 0; height: 12px; padding: 0 2px; border: 0; border-radius: 2px; background: none; box-shadow: none; color: var(--print); font-size: 9px; letter-spacing: 0.04em; }
 #dj .mx .mx-flip button.on { background: none; color: var(--print); box-shadow: none; }
 #dj .mx .mx-flip button:hover { color: var(--acc); }
