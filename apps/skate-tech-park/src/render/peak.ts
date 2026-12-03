@@ -1,4 +1,4 @@
-// A far landmark modelled in Blender (blender/landmark.py): a whole mountain standing past the park's edge, so the place
+// A far landmark built in code (scripts/landmarks.ts): a whole mountain standing past the park's edge, so the place
 // reads from the spawn at a kilometre where fog and grey ground hide the park's own relief. Nothing rides on it. Its
 // materials ignore the fog (a mountain shows through the snow) but take a share of the haze, so it still sits in the air.
 import * as THREE from "three";

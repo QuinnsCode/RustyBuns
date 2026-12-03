@@ -1,5 +1,5 @@
 // The look climb's three camera spots (#5008), the same every round: `bun scripts/look-shots.ts <out dir> [--url http://localhost:5173]
-// [--studio live-room] [--quality high|low]`. The live room's: the corner by the front wall looking across the band, sitting at the
+// [--studio live-room] [--quality high|low] [--size 390x844]`. The live room's: the corner by the front wall looking across the band, sitting at the
 // keys, and sitting at the desk looking through the glass. A room with its own row in ROOM_SPOTS gets its own three (the desk
 // concert's foreground, the sound stage from the bleachers); any other gets the live room's, clamped to its walls. Each first person
 // at 1280x720 through `bun run probe` (headless Chrome). Three PNGs.
@@ -7,7 +7,7 @@ import { $ } from "bun";
 
 const arg = (k: string, d: string) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1]! : d);
 const out = process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : "dist/look";
-const url = arg("--url", "http://localhost:5173"), studio = arg("--studio", "live-room"), quality = arg("--quality", "high");
+const url = arg("--url", "http://localhost:5173"), studio = arg("--studio", "live-room"), quality = arg("--quality", "high"), size = arg("--size", "1280x720");
 const settle = "await new Promise((r) => setTimeout(r, 1200)); return qjam.state().you;";
 const firstPerson = "if (qjam.state().you.cam !== 'first') qjam.cam();";
 // sitting at the desk opens the mixer over the view a moment later: shut it, so the shot shows the room
@@ -42,6 +42,6 @@ await $`mkdir -p ${out}`;
 for (const [spot, js] of Object.entries(ROOM_SPOTS[studio] ?? SPOTS)) {
   const file = `${out}/${spot}.png`;
   const page = `/jam.html?room=look-climb&studio=${studio}&quality=${quality}${process.env.EXTRA ?? ""}`;
-  const r = await $`bun ${import.meta.dir}/../../../scripts/probe.ts fm-daw ${page} --url ${url} --size 1280x720 --settle 2500 --js ${js} --shot ${file}`.quiet().nothrow();
+  const r = await $`bun ${import.meta.dir}/../../../scripts/probe.ts fm-daw ${page} --url ${url} --size ${size} --settle 2500 --js ${js} --shot ${file}`.quiet().nothrow();
   console.log(r.exitCode ? `${file}: failed\n${r.stderr}` : file);
 }

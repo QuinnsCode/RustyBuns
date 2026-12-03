@@ -23,8 +23,10 @@
 // often (gapAfter), and asks Actions for the head's runs (REST) at most every STUCK_AFTER seconds once CI has attached.
 // When the budget is spent it says "rate limited until HH:MM UTC" once, waits for the reset if that's inside the wait,
 // and otherwise exits 75 (try again later), never a GitHub miss read from an empty answer.
+// When gh never reaches GitHub (no network, a timeout; not a "no" GitHub gave) it says so in one line, with what to use
+// meanwhile, and exits 75 too (#7067).
 import { classify, learn } from "./ci-tier.ts";
-import { hhmm, limitedUntil, rateLimited } from "../packages/util/src/github-rate.ts";
+import { hhmm, limitedUntil, rateLimited, unreachable } from "../packages/util/src/github-rate.ts";
 import { arr, bool, check, num, obj, oneOf, opt, str, type Of } from "../packages/util/src/guard.ts";
 
 const text = (max: number) => opt(str(max, { min: 0 }));
@@ -187,13 +189,16 @@ export function appsRed(pr: Pr): { who: string; run: string; at: number } | unde
   return { who, run, at: Number.isFinite(end) ? end : Date.now() };
 }
 
-const sh = async (...cmd: string[]) => { const p = Bun.spawn(cmd, { stdout: "pipe", stderr: "pipe" }); const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]); return { code: await p.exited, out, err }; };
+const sh = async (...cmd: string[]) => { const p = Bun.spawn(cmd, { stdout: "pipe", stderr: "pipe", timeout: 120_000 }); const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]); const code = await p.exited; return { code, out, err, timedOut: p.signalCode !== null }; };
 /** GitHub's rate limit turned a call away: a wait, not an empty answer. */
 export class Limited extends Error {}
-/** `gh <args>`; a rate-limit refusal throws Limited instead of reading as "nothing there". */
+/** gh never reached GitHub: no answer at all, not a "no". */
+export class Unreachable extends Error {}
+/** `gh <args>`; a rate-limit refusal throws Limited, and no answer (or a timeout) Unreachable, instead of reading as "nothing there". */
 const gh = async (...args: string[]) => {
   const r = await sh("gh", ...args);
   if (r.code && rateLimited(r.err)) throw new Limited(r.err.trim());
+  if (r.code !== 0 && (r.timedOut || unreachable(r.err))) throw new Unreachable(r.err.trim());
   return r;
 };
 
@@ -250,6 +255,10 @@ if (import.meta.main) {
   const unlimited = async <T>(f: () => Promise<T>): Promise<T> => {
     for (;;) {
       try { return await f(); } catch (e) {
+        if (e instanceof Unreachable) {
+          console.log(`GitHub did not answer, so #${n}'s checks can't be read now. Meanwhile run your test files on Bob (bun run builder run apps/<app> bun test test/<file>), and try again later.`);
+          process.exit(75);
+        }
         if (!(e instanceof Limited)) throw e;
         const at = await limitedUntil(async (a) => (await sh("gh", ...a)).out);
         if (!told) console.log(`rate limited until ${hhmm(at)}`);
