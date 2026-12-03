@@ -24,11 +24,11 @@ describe("security headers", () => {
       expect(res.headers.has("content-security-policy-report-only")).toBe(false);
     }
     expect(CSP).toContain("frame-ancestors 'none'");
-    expect(CSP).toMatch(/script-src 'self' https:\/\/challenges\.cloudflare\.com;/);
+    expect(CSP).toMatch(/script-src 'self' 'wasm-unsafe-eval' https:\/\/challenges\.cloudflare\.com;/);
     expect(headersFile()).toStartWith("/*\n");
     expect(headersFile()).toContain(`  x-frame-options: DENY\n`);
     expect(headersFile(["sha256-abc="])).toContain(`  content-security-policy: ${csp(["sha256-abc="])}\n`);
-    expect(csp(["sha256-abc="])).toContain("script-src 'self' 'sha256-abc=' https://challenges.cloudflare.com;");
+    expect(csp(["sha256-abc="])).toContain("script-src 'self' 'wasm-unsafe-eval' 'sha256-abc=' https://challenges.cloudflare.com;");
   });
 
   test("the OAuth consent page keeps its own, stricter CSP", async () => {
