@@ -3,7 +3,8 @@
 // its own: the lead's camera, dataset and tour are the room's state, held so a late joiner lands where everyone
 // else is. A room can be taught: the first to join with ?teach=<word> locks the lead to those who know the word,
 // so a class follows the teacher's globe and no student can take the wheel. The teacher can open it again.
-import { Bad, arr, bool, int, maybe, nul, num, obj, oneOf, str, type Guard, type Of } from "@rustybuns/util/guard";
+import { Bad, arr, bool, check, int, maybe, nul, num, obj, oneOf, str, type Guard, type Of } from "@rustybuns/util/guard";
+import { tourPath } from "./client.ts";
 import { TokenBucket } from "@rustybuns/util/limits";
 import { Sockets, type RoomCtx, type RoomSocket } from "@rustybuns/util/room";
 
@@ -33,9 +34,16 @@ const lngLat: Guard<[number, number]> = (v) => {
 /** The lead's view, as MapLibre takes it: centre [lng, lat], zoom, bearing, pitch. */
 export const Cam = obj({ c: lngLat, z: num(0, 24), b: num(-360, 360), p: num(0, 90) });
 export type Cam = Of<typeof Cam>;
-/** The lead's tour: the script's address (null when it came from somewhere followers can't fetch), the engine's
- *  task index and whether it runs. */
-export const Tour = obj({ url: nul(str(512)), i: int(0, 10_000), state: oneOf(["playing", "paused", "stopped"]) });
+/** A tour script's address: a path on this site only, never another site's URL, so a lead can't make every follower's
+ *  globe play (and fetch) a script of their choosing. Pages read the room's through the same `tourPath`. */
+const TourUrl: Guard<string> = (v) => {
+  const p = tourPath(str(512)(v), "");
+  if (p === null) throw new Bad("a path on this site, like /assets/tour.json");
+  return p;
+};
+/** The lead's tour: the script's address (null when it came from somewhere followers can't fetch, such as a catalog
+ *  tour on TerraViz's CDN, which followers get as the lead's dataset), the engine's task index and whether it runs. */
+export const Tour = obj({ url: nul(TourUrl), i: int(0, 10_000), state: oneOf(["playing", "paused", "stopped"]) });
 export type Tour = Of<typeof Tour>;
 
 /** What the room keeps on a socket: the word they joined with stays here and never reaches another browser. */
@@ -55,7 +63,7 @@ const Msg = obj({
   c: orNull(lngLat),
   z: maybe(num(0, 24)), b: maybe(num(-360, 360)), p: maybe(num(0, 90)),
   id: orNull(str(128)),
-  url: orNull(str(512)), i: maybe(int(0, 10_000)), state: maybe(oneOf(["playing", "paused", "stopped"])),
+  url: orNull(TourUrl), i: maybe(int(0, 10_000)), state: maybe(oneOf(["playing", "paused", "stopped"])),
 });
 
 export class SphereRoom {
@@ -82,7 +90,7 @@ export class SphereRoom {
       this.lead = (await ctx.storage.get<string>("lead")) ?? null;
       this.ds = (await ctx.storage.get<string>("ds")) ?? null;
       this.key = (await ctx.storage.get<string>("key")) ?? null;
-      this.tour = (await ctx.storage.get<Tour>("tour")) ?? null;
+      this.tour = check(Tour, await ctx.storage.get("tour")); // one saved before tours were paths only is dropped
       this.crowd = (await ctx.storage.get<boolean>("crowd")) ?? false;
       if (this.crowd) this.cam = (await ctx.storage.get<Cam>("cam")) ?? null; // a lead's camera is not kept; the crowd's is
     })();

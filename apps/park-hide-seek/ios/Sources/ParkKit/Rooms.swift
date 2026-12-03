@@ -9,6 +9,8 @@ public struct ParkEdge {
     public static let wire = EdgeProtocol(1)
     /// Where a build the edge refuses is sent (STORE_URL in src/api.ts): change both together when the listing exists.
     public static let store = URL(string: "https://apps.apple.com/app/park-hide-seek")!
+    /// The privacy policy every Q app shares (App Store review asks for it in the app as well as the listing).
+    public static let privacy = URL(string: "https://eqosys.qntbr.com/privacy")!
     /// This game's eqosys client: its id in APPS and the scheme listed there for it.
     public static let eqosys = EqosysClient(app: "park-hide-seek", redirect: URL(string: "com.quinnscode.parkhideseek:/eqosys")!)
     public let base: URL

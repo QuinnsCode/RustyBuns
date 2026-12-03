@@ -152,6 +152,9 @@ and draws only what a player is sent; the rules stay in TypeScript. The ground c
 - App Review: a typed name goes through `NameFilter`; players met in quick play can be reported (`POST /api/report`,
   logged by the Worker) and blocked on the phone; there is an offline screen and an update-required screen (shown on
   a 426 from the edge, see #2878); Play with a name needs no account; no location permission is requested.
+  The home screen links the privacy policy (`ParkEdge.privacy`), next to Delete account when signed in.
+- Store listing: name, subtitle, description, keywords, age-rating answers and review notes to paste into App Store
+  Connect are in `ios/store/listing.md`; edit them there first.
 
 ## Ranger voice lines
 
