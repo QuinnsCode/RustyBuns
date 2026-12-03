@@ -1,10 +1,11 @@
-// #6882: the owner elects a conductor on its card; home --merged keeps it and sends a plain merged worker home, and an
+// #6882: the owner elects a conductor on its card (on the shared password, only from the office's own computer, #6906); home --merged keeps it and sends a plain merged worker home, and an
 // agent's `office-workers home <conductor>` is turned away. One journey through the patched office's own code.
 import { expect, setDefaultTimeout } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { conductorBin, conductorClicks, conductorHooks, conductorLeave, conductorManager, conductorRow } from "../scripts/conductor.ts";
+import { fromHere } from "../live/conductor.ts";
 import { beforePinned, pinnedTest, unpackPinned } from "./pinned.ts";
 
 // the first run downloads the pinned release into .cache, as rustybunsify.ts does
@@ -69,7 +70,8 @@ pinnedTest("the owner elects Byte conductor; home --merged keeps it and sends Pi
   };
   const ctx = {
     floor, workerFloor: () => floor, floors: new Map([["f", floor]]), leaveOnMerge: { on: false }, ledger: {}, machine: {},
-    meOf: (account?: string) => ({ admin: account === "owner" }),
+    // upstream's rule: an admin account, or any guest on the shared password (#6906)
+    meOf: (account?: string) => ({ admin: account === "owner" || !account }),
     warn: (_c: unknown, e: string) => e && warned.push(e), toastFloor: (_f: unknown, m: string) => toasts.push(m),
   };
 
@@ -77,9 +79,16 @@ pinnedTest("the owner elects Byte conductor; home --merged keeps it and sends Pi
   workerHandlers["worker.conduct"]!(ctx, { peer: { name: "Sam" }, accountId: "member" }, { workerId: "w1", on: true });
   expect(warned).toEqual(["Only the owner elects a conductor"]);
   expect("conductor" in byte).toBe(false);
-  workerHandlers["worker.conduct"]!(ctx, { peer: { name: "Ryan" }, accountId: "owner" }, { workerId: "w1", on: true });
+  // on the shared password: a guest through the phone's tunnel is turned away, one at the office's own computer counts
+  workerHandlers["worker.conduct"]!(ctx, { peer: { name: "Pat" }, ws: { __rbHere: fromHere("127.0.0.1", { "x-forwarded-for": "100.64.0.7" }) } }, { workerId: "w1", on: true });
+  expect(warned.at(-1)).toBe("On the shared password, only the office's own computer elects a conductor (or an admin account): make one with agent-office accounts invite <name> --admin");
+  expect("conductor" in byte).toBe(false);
+  workerHandlers["worker.conduct"]!(ctx, { peer: { name: "Ryan" }, ws: { __rbHere: fromHere("::ffff:127.0.0.1", {}) } }, { workerId: "w1", on: true });
   expect(byte).toMatchObject({ conductor: { by: "Ryan" } });
   expect(toasts.at(-1)).toBe("⚡ Ryan made Byte a conductor: only the owner sends it home");
+  // headers of the wrong shape never pass for the office's own computer
+  expect(fromHere("127.0.0.1", "x-forwarded-for: 1.2.3.4")).toBe(false);
+  expect(fromHere("127.0.0.1", null)).toBe(false);
 
   // Pixel, an agent, runs office-workers on its hook token
   const fetch = async (href: string, init: { method: string; headers: Record<string, string>; body?: string }) => {
