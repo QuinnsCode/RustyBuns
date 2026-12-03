@@ -499,6 +499,8 @@ The template is [apps/starter-game](apps/starter-game/README.md), a small game t
 - Either copy installs on its own, outside the monorepo: it gets `@rustybuns/cli` and `shell-bun` 0.1.11 from npm, and `@rustybuns/util` and `ui` from tarballs in its `vendor/` folder, until 0.1.12 is on npm. `bun run new-game --vendor` packs them again.
 
 The steps that are left for a person (list the game on eqosys, and put its site in `SIGN_IN_FROM`) are in the new game's README.
+That README is about the new game in the maker's own repo: Deploy is how it goes online, and the starter's notes for the
+monorepo (its `<!-- monorepo -->` parts) stay behind. In codeSplitter, the blame column credits the starter's lines to the maker.
 
 </details>
 

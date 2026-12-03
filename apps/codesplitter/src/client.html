@@ -204,6 +204,10 @@
   .tab { display: flex; align-items: center; gap: 6px; padding: 6px 14px; font-size: 13px; background: var(--bg); border-right: 1px solid var(--border); box-shadow: inset 0 2px var(--accent); margin-bottom: -1px; }
   /* One row, however narrow the editor gets: the buttons drop their words for icons (the word's in the tooltip), and the path ellipses. */
   .crumbbar { display: flex; align-items: center; gap: 6px; padding: 4px 12px; border-bottom: 1px solid var(--border); font-size: 13px; flex: none; min-height: 34px; overflow-x: auto; scrollbar-width: thin; }
+  /* A panel open in it (Commit, History, ...): the bar wraps instead of scrolling, so the panel drops over the code and the
+     focused box can't scroll the file's buttons out of sight (#6995). */
+  .crumbbar:has(> .pop > .panel:not([hidden])) { overflow: visible; flex-wrap: wrap; }
+  .crumbbar .pop > .panel { max-width: calc(100vw - 24px); }
   .crumbbar .btn { padding: 1px 8px; font-size: 12.5px; white-space: nowrap; flex: none; }
   .crumbbar .crumbs { font-weight: 500; font-size: 13px; min-width: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   @container editor (max-width: 980px) { .crumbbar .btn { font-size: 0; gap: 0; padding: 3px 6px; } .crumbbar .btn span { display: none; } }
@@ -3391,9 +3395,11 @@ function rot(box, lines) {
     span.innerHTML = rotText(l.text, t, l.id ?? String(el.dataset.i));
   });
 }
-function codeRows(lines, { blame = true, start = 1 } = {}) {
+function codeRows(lines, { blame = true, start = 1, own = "" } = {}) {
+  // `own`: the owner of a repo with no upstream (the starter, #6995). Its first lines came in as "upstream", a git word, and are the maker's first commit.
+  const who = (l) => own && l.by === "upstream" ? own : l.by;
   // A private line reaches people outside the crew blank: say so instead of showing nothing.
-  return lines.map((l, i) => `<div class="ln${l.private ? " priv" : ""}" data-i="${i}" data-id="${esc(l.id ?? "")}"><span class="n">${(l.n ?? start + i)}</span>${blame ? `<span class="by" title="${esc(l.by)} · r${l.rev}">${esc(l.by)}</span>` : ""}<span class="t">${l.private && !l.text ? '<span class="ph">private line: only the crew can read it</span>' : l.private ? `<span class="secret">${esc(l.text) || " "}</span>` : esc(l.text) || " "}</span></div>`).join("");
+  return lines.map((l, i) => `<div class="ln${l.private ? " priv" : ""}" data-i="${i}" data-id="${esc(l.id ?? "")}"><span class="n">${(l.n ?? start + i)}</span>${blame ? `<span class="by" title="${esc(who(l))} · r${l.rev}">${esc(who(l))}</span>` : ""}<span class="t">${l.private && !l.text ? '<span class="ph">private line: only the crew can read it</span>' : l.private ? `<span class="secret">${esc(l.text) || " "}</span>` : esc(l.text) || " "}</span></div>`).join("");
 }
 /** A unified diff (git diff) as code rows: a bar per file, + lines and − lines marked as the file view marks them, numbered as they are after (− lines, before). */
 function diffHtml(text) {
@@ -3649,6 +3655,8 @@ function mervinHint(owner, repo) {
   if (!r || !el || !el.firstElementChild || $("#mervin-hint")) return;
   const how = r.mirror ? "Open upstream's branches from the Upstream's branches list, under the Hosted tab, and he plans them."
     : r.mirrorable ? "Make it a mirror (the Mirror box) and its branches can come here."
+    // A repo of your own (the starter, #6995) has nowhere to dig from: its branches start here.
+    : !r.upstream ? "Start a branch from the main button by the repo's name, make your change there, and he plans the merge."
     : "Dig the repo again as a pull-only mirror (Watch Mervin merge my PRs) to bring its branches in.";
   el.insertAdjacentHTML("beforeend", `<p class="muted" id="mervin-hint">No branches here for him to merge. ${how}</p>`);
 }
@@ -6025,7 +6033,7 @@ const views = {
       $("#smash").hidden = true;
       seenNow(d.rev);
       const keep = anchor(), before = [...box.querySelectorAll(".ln[data-id]")];
-      box.innerHTML = codeRows(d.lines);
+      box.innerHTML = codeRows(d.lines, { own: r.upstream ? "" : owner });
       box.classList.toggle("rotting", rotting);
       if (rotting) rot(box, d.lines);
       if (branch) ghosts(d);
