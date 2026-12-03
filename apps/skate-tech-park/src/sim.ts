@@ -126,19 +126,45 @@ function airFace(level: Level, x: number, z: number, x0: number, z0: number, yaw
   return ahead && behind ? (ahead.a <= behind.a ? ahead : behind) : ahead ?? behind;
 }
 
-/** Is any part of the deck (nose, tail, edges) behind a face from the middle: a rise too sharp for its length, as the ground check counts a wall? */
-function deckInFace(level: Level, x: number, z: number, yaw: number) {
+/** Is any part of the deck (nose, tail, edges) behind a face from the middle: a rise too sharp for its length, as the ground check counts a wall?
+ * The face's outward normal (flat, pointing back off it) when it is, null when the deck is clear. */
+function deckInFace(level: Level, x: number, z: number, yaw: number): [number, number] | null {
   const sn = Math.sin(yaw), cs = Math.cos(yaw);
   for (const a of [-1, -0.5, 0.5, 1].map((k) => k * FOOT.halfLen)) for (const c of [-FOOT.halfWid, 0, FOOT.halfWid]) {
-    const n = Math.max(1, Math.ceil(Math.hypot(a, c) / 0.1));
+    const n = Math.max(1, Math.ceil(Math.hypot(a, c) / 0.1)), rx = sn * a + cs * c, rz = cs * a - sn * c, r = Math.hypot(rx, rz) || 1;
     let prev = level.height(x, z);
     for (let i = 1; i <= n; i++) {
-      const h = level.height(x + (sn * a + cs * c) * i / n, z + (cs * a - sn * c) * i / n);
-      if (h - prev > Math.max(STEP, 0.1 * MAX_SLOPE)) return true;
+      const px = x + rx * i / n, pz = z + rz * i / n, h = level.height(px, pz);
+      if (h - prev > Math.max(STEP, 0.1 * MAX_SLOPE)) {
+        const [gx, gz] = gradient(level, px, pz), g = Math.hypot(gx, gz);
+        return g > 0.5 ? [-gx / g, -gz / g] : [-rx / r, -rz / r];
+      }
       prev = h;
     }
   }
-  return false;
+  return null;
+}
+
+/** Flying into the side of a kit piece, or coming down with the deck half in it: how that side takes the board (`?feel=a|b|c`). In every one
+ * the part of the velocity into the side is lost and the rest carries on along it; landing, the board turns to follow, and square on
+ * past SLAM the rider is thrown. `scrub` is the share of the speed along the side the wheels keep as they rub it, `rebound`
+ * the share of the speed into it that bounces back out. */
+export const SIDE_FEELS = {
+  a: { scrub: 1, rebound: 0 }, // a clean glance: all of the speed along the side kept
+  b: { scrub: 0.75, rebound: 0 }, // the wheels scrub along it
+  c: { scrub: 0.9, rebound: 0.3 }, // a knock off it
+} as const;
+export type SideFeel = keyof typeof SIDE_FEELS;
+let sideFeel: SideFeel = "c"; // the judge's pick in #6114 round 6 (c > b > a)
+/** Pick the side-of-a-piece feel (main.ts reads `?feel=`); anything else keeps the default. */
+export const setFeel = (k: string | null) => { sideFeel = (["a", "b", "c"] as const).find((f) => f === k) ?? sideFeel; return sideFeel; };
+/** The board's flat velocity meets a side with outward normal `n` under the chosen feel: the part into it lost (some bounced back
+ * out), the part along it scrubbed. Returns the speed it had into the side (0 when it was already moving along or away). */
+function offSide(s: State, [nx, nz]: [number, number]) {
+  const into = Math.max(0, -(s.vx * nx + s.vz * nz));
+  const { scrub, rebound } = SIDE_FEELS[sideFeel], out = rebound * into;
+  s.vx = (s.vx + nx * into) * scrub + nx * out; s.vz = (s.vz + nz * into) * scrub + nz * out;
+  return into;
 }
 
 /** The steepest the face gets over the last `back` metres the board rode to (x, z), along the heading: where a
@@ -856,8 +882,7 @@ function advance(s: State, inp: Input, level: Level): State {
         if (s.wall < 0) s.wall = 0;
         s.wallN = face.n;
       } else {
-        const vn = s.vx * nx + s.vz * nz;
-        s.vx -= vn * nx; s.vz -= vn * nz; s.speed = 0;
+        offSide(s, face.n); s.speed = 0;
         if (s.wall >= 0) leaveWall(s);
         for (let k = 0; k < 12; k++) { // still touching it (turned into a corner): out along the face's normal until the deck is clear
           const f = airFace(level, s.x, s.z, s.x, s.z, s.yaw, s.y);
@@ -887,12 +912,16 @@ function advance(s: State, inp: Input, level: Level): State {
     if (s.y <= h && s.vy <= 0) {
       const [gx, gz] = gradient(level, s.x, s.z);
       if (s.wall >= 0) { const out = BOARD.halfWid + 0.1 - WALL_GAP; s.x += s.wallN[0] * out; s.z += s.wallN[1] * out; } // down off the wall: the deck clear of its foot
-      if (Math.atan(Math.hypot(gx, gz)) < WALL && deckInFace(level, s.x, s.z, s.yaw)) { // (back onto a transition's own face the deck lies along the wall: that's a re-entry) // landed with the deck in a steep face: slide back out along it, stopped against it
-        const hs = Math.hypot(s.vx, s.vz), bx = hs > 0.01 ? -s.vx / hs : -Math.sin(s.yaw), bz = hs > 0.01 ? -s.vz / hs : -Math.cos(s.yaw);
-        for (let i = 0; i < 80 && deckInFace(level, s.x, s.z, s.yaw); i++) { s.x += bx * 0.1; s.z += bz * 0.1; }
-        s.vx = s.vz = 0;
+      const side = Math.atan(Math.hypot(gx, gz)) < WALL ? deckInFace(level, s.x, s.z, s.yaw) : null; // (back onto a transition's own face the deck lies along the wall: that's a re-entry)
+      let slam = false;
+      if (side) { // landed with the deck in the side of something: out beside it, and on along it with what the side leaves
+        for (let i = 0, f: [number, number] | null = side; f && i < 80; i++, f = deckInFace(level, s.x, s.z, s.yaw)) { s.x += f[0] * 0.1; s.z += f[1] * 0.1; }
+        const into = offSide(s, side);
+        slam = into > SLAM;
+        if (Math.hypot(s.vx, s.vz) >= 2) { const v = Math.atan2(s.vx, s.vz); s.yaw = Math.abs(wrap(v - s.yaw)) < Math.PI / 2 ? v : wrap(v + Math.PI); } // the trucks swing it to follow
       }
       land(s, level, inp.steer, inp.throttle < 0);
+      if (slam && s.bail <= 0) bail(s, "Bail: hit the side"); // square into it fast: thrown, sliding on along it
     }
   }
 
