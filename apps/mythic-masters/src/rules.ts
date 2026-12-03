@@ -141,6 +141,7 @@ export const RULES: Rule[] = [
       `Each region's trail has ${SECTIONS} sections. A keeper stands on the stone of each one. Beat it or bind it and the next section opens. You cannot skip a stone.`,
       `The keeper of section ${SECTIONS} is the region's boss, in its lair.`,
       `Levels rise along the trail. The boss is ${BOSS_OVER} levels over the first keeper, and each region starts ${TRAIL_STEP} levels over the one before it on the road (${road().join(", ")}), at the level of that region's boss.`,
+      `The wild ones in a region's dens stand at the level its trail starts, a level either side, so they are worth fighting on the way.`,
     ],
   },
   {

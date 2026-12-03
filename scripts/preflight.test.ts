@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { run } from "../apps/codesplitter/scripts/mervin-board.ts";
@@ -89,4 +89,30 @@ test("a branch reset onto a newer main from an old worktree is caught putting ba
       { path: "steam.ts", commit: steam, subject: "Steam lane" },
     ]);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+// #7067: a stub `gh` on PATH. With no network preflight skips only the open-PR part and still stamps; a 404 still stops it.
+test("GitHub not answering skips the open-PR check and still stamps; a 404 from GitHub still exits 2 with no stamp", () => {
+  const dir = mkdtempSync(join(tmpdir(), "preflight-off-")), bin = mkdtempSync(join(tmpdir(), "gh-stub-"));
+  try {
+    const git = (...a: string[]) => Bun.spawnSync(["git", "-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: dir }).stdout.toString().trim();
+    git("init", "-q", "-b", "main");
+    writeFileSync(join(dir, "a.ts"), "1\n"); git("add", "-A"); git("commit", "-qm", "base");
+    git("checkout", "-qb", "mine");
+    writeFileSync(join(dir, "a.ts"), "2\n"); git("commit", "-qam", "change a");
+    const stamp = join(dir, ".git", "rustybuns-preflight");
+    const preflight = (err: string) => {
+      writeFileSync(join(bin, "gh"), `#!/bin/sh\necho '${err}' >&2\nexit 1\n`);
+      Bun.spawnSync(["chmod", "+x", join(bin, "gh")]);
+      return Bun.spawnSync(["bun", join(import.meta.dir, "preflight.ts"), "--base", "main"], { cwd: dir, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, stdout: "pipe", stderr: "pipe" });
+    };
+    const no = preflight("HTTP 404: Not Found (https://api.github.com/graphql)");
+    expect(no.exitCode).toBe(2);
+    expect(no.stdout.toString()).not.toContain("GitHub did not answer");
+    expect(() => readFileSync(stamp, "utf8")).toThrow();
+    const off = preflight("error connecting to api.github.com\ncheck your internet connection or https://githubstatus.com");
+    expect(off.exitCode).toBe(0);
+    expect(off.stdout.toString()).toContain("GitHub did not answer (gh pr list), so the open-PR overlap check was skipped");
+    expect(readFileSync(stamp, "utf8")).toBe(`${git("rev-parse", "HEAD")} 0 \n`);
+  } finally { rmSync(dir, { recursive: true, force: true }); rmSync(bin, { recursive: true, force: true }); }
 });
