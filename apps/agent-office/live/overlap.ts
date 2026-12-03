@@ -97,7 +97,7 @@ export function clashMessage(c: Clash) {
 
 type Run = (cmd: string, args: string[], cwd: string) => Promise<string>;
 const run: Run = (cmd, args, cwd) => new Promise((ok, no) =>
-  execFile(cmd, args, { cwd, timeout: 15_000, maxBuffer: 32 << 20 }, (err, out) => (err ? no(err) : ok(out))));
+  execFile(cmd, args, { cwd, timeout: 15_000, maxBuffer: 32 << 20 }, (err, out, stderr) => (err ? no(new Error(String(stderr).trim() || err.message)) : ok(out))));
 
 const FRESH_MS = 60_000;
 type Snapshot = { paths: string[]; prs: OpenPr[] };
