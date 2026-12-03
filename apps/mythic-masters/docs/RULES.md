@@ -24,8 +24,9 @@ From the code: src/fields.ts STRONG, typeMul.
 - Each level adds 3% of the creature's level-10 stats to its vigor, might, guard, focus and will. Speed never changes with level.
 - So one level is a big step at low levels and a small one at high levels. No stat goes over 255.
 - Your first three start at level 5.
+- When a fight starts, the Book writes the foe's level next to the level of the one you send in. 3 or more levels over you, it warns that the fight will cost you; 8 or more, it tells you to walk away, and the tag over a wild one in the world says so before you walk into it.
 
-From the code: src/journey.ts atLevel.
+From the code: src/journey.ts atLevel; src/gap.ts GAP_OVER, GAP_FAR.
 
 ## 4. XP: who earns it, how much, what the next level costs
 
