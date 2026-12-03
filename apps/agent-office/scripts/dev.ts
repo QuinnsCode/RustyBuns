@@ -48,7 +48,7 @@ export function plan(files: string[]): Plan {
     else if (dir === "codesplitter") { stages.add("skin"); stages.add("pages"); stages.add("live"); }
     else if (dir === "checks" || dir === "triage") { stages.add("pages"); stages.add("live"); }
     else if (dir === "live" || f.startsWith("../excalibrawl/src/")) stages.add("live");
-    else if (["icons", "queue", "clock", "asks", "ester", "reload", "power"].includes(dir) && name.endsWith(".ts")) stages.add("pages");
+    else if (["icons", "queue", "clock", "asks", "ester", "reload", "power", "cpu"].includes(dir) && name.endsWith(".ts")) stages.add("pages");
   }
   const order: Stage[] = ["skin", "pages", "live"];
   const list = order.filter((s) => stages.has(s));

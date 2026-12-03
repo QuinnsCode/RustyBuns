@@ -93,7 +93,8 @@ test.skipIf(!hasChrome)("the nudge, a hand on the waveform, and a key of your ow
   await load(chrome.cdp, tab, `${vite.url}decks.html`, 0);
   const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
   const until = (what: string, expr: string, ms?: number) => waitFor(tab, what, expr, ms, "window.qdecks?.state()");
-  const mouse = (type: string, x: number, y: number) => tab.call("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
+  // `at`: when the event happened (seconds since the epoch), so a hand's timing is the test's and not the runner's
+  const mouse = (type: string, x: number, y: number, at?: number) => tab.call("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, ...(at === undefined ? {} : { timestamp: at }) });
   const click = async (sel: string) => { const b = await box(sel); await mouse("mousePressed", b.x, b.y); await mouse("mouseReleased", b.x, b.y); };
   const box = (sel: string) => page<{ x: number; y: number; w: number; h: number; top: number }>(`(() => { const b = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, w: b.width, h: b.height, top: b.y }; })()`);
   const key = (type: "keyDown" | "keyUp", code: string, autoRepeat = false) => tab.call("Input.dispatchKeyEvent", { type, code, key: code.slice(3).toLowerCase(), autoRepeat });
@@ -120,15 +121,17 @@ test.skipIf(!hasChrome)("the nudge, a hand on the waveform, and a key of your ow
   expect((await deck()).rate).toBe(1);
 
   // a hand on deck A's lane of the close-up holds the track; dragged a quarter of the way left it goes on half the
-  // view's span; let go, it plays on
+  // view's span; held still a moment and let go, it plays on. The events carry their own times (press, the drag 0.2 s
+  // later, the let-go 0.2 s after that): left to the runner, a press, drag and let-go that land 8 to 70 ms apart read as
+  // a flick, and a VINYL flick keeps the hand on the record while it coasts, so the deck isn't playing yet
   const z = await box(".dj-zoom"), seconds = (await page<{ seconds: number }>("qdecks.state().zoom")).seconds;
-  const y = z.top + z.h / 4;
-  await mouse("mousePressed", z.x, y);
+  const y = z.top + z.h / 4, t0 = Date.now() / 1000;
+  await mouse("mousePressed", z.x, y, t0);
   const before = await deck();
   expect(before.playing).toBe(false);
-  await mouse("mouseMoved", z.x - z.w / 4, y);
+  await mouse("mouseMoved", z.x - z.w / 4, y, t0 + 0.2);
   expect((await deck()).pos - before.pos).toBeCloseTo(seconds / 2, 1);
-  await mouse("mouseReleased", z.x - z.w / 4, y);
+  await mouse("mouseReleased", z.x - z.w / 4, y, t0 + 0.4);
   expect((await deck()).playing).toBe(true);
 
   // Settings: nudge back on J instead of A, and J nudges back
