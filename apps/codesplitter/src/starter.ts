@@ -31,7 +31,26 @@ const TEXT = /\.(ts|tsx|js|json|jsonc|html|css|md|txt)$/;
 /** One starter file's text under the new game's names; a file that isn't text comes back as it was. */
 export function renameStarter(path: string, text: string, n: StarterNames): string {
   if (!TEXT.test(path)) return text;
-  return text.replaceAll(FROM.title, n.title).replaceAll(FROM.handle, n.handle).replaceAll(FROM.id, n.id).replaceAll(FROM.prefix, n.prefix);
+  const named = text.replaceAll(FROM.title, n.title).replaceAll(FROM.handle, n.handle).replaceAll(FROM.id, n.id).replaceAll(FROM.prefix, n.prefix);
+  return path === "package.json" ? standalone(named) : named;
+}
+
+// A new game installs in its own repo, outside the monorepo (#6842). npm has @rustybuns/cli and shell-bun only up to
+// 0.1.11, and no @rustybuns/util or ui at all, until the owner publishes 0.1.12 (rustybuns-manual#60). So a copy pins
+// the two that are there to 0.1.11, and takes util and ui from tarballs packed into the starter's vendor/ folder
+// (`bun run new-game --vendor` repacks them). Once 0.1.12 is on npm: return the text unchanged here (or delete
+// standalone and VENDOR), delete apps/starter-game/vendor and the --vendor step in scripts/new-game.ts.
+/** The packed packages a new game's package.json points at, from its own folder. */
+export const VENDOR = { "@rustybuns/util": "vendor/rustybuns-util.tgz", "@rustybuns/ui": "vendor/rustybuns-ui.tgz" } as const;
+/** The versions a new game asks npm for, where the starter's workspace ones aren't published yet. */
+const PINNED = { "@rustybuns/cli": "0.1.11", "@rustybuns/shell-bun": "0.1.11", "@rustybuns/util": `file:./${VENDOR["@rustybuns/util"]}` } as const;
+
+/** The starter's package.json as one that installs on its own: PINNED versions, and ui (util's dependency) overridden to its tarball. */
+export function standalone(pkg: string): string {
+  let out = pkg;
+  for (const [name, spec] of Object.entries(PINNED)) out = out.replace(new RegExp(`("${name}": )"[^"]*"`), `$1"${spec}"`);
+  const ui = `"@rustybuns/ui": "file:./${VENDOR["@rustybuns/ui"]}"`;
+  return out.includes(ui) ? out : out.replace(/"overrides": \{\n(\s*)/, (m, pad: string) => `${m}${ui},\n${pad}`);
 }
 
 /** Where a game's eqosys client lives in the starter, from the game's folder. */

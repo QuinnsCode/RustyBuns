@@ -45,14 +45,16 @@ test("Play on the landing page is the tutorial on preset 1; done once, it never 
   expect(await tab.page<string>(`document.querySelector(".eq-coach").textContent`)).toContain("1 of 5");
   await tab.until("the coach on the lanes", `delayedReaction.state().tutorial.title === "Step into a lane"`);
 
-  // A player who steps into each door on its due beat (the run's next door, as the page says it).
+  // A player who steps into each door on its due beat (the run's next door, as the page says it). state().beat is the
+  // beat the presses are judged on, read live, so a slow page (frames far apart on a CI runner) doesn't make it late (a
+  // late key is a miss, and a miss starts "Four in a row" over). It keys inside the perfect window (0.1 of a beat).
   void tab.page(`new Promise((done) => {
     const codes = ${JSON.stringify(CODES)};
     let last = -1;
     const t = setInterval(() => {
       const s = delayedReaction.state();
       if (s.menu || s.tutorial.learned) { clearInterval(t); return done(true); }
-      if (!s.next || s.next.due === last || s.beat < s.next.due - 0.02) return;
+      if (!s.next || s.next.due === last || s.beat < s.next.due - 0.08) return;
       last = s.next.due;
       const code = codes[s.next.lane];
       dispatchEvent(new KeyboardEvent("keydown", { code }));

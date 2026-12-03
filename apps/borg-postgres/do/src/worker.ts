@@ -6,7 +6,7 @@
 // Bun (make-template.ts) and POSTed to /seed. A branch is the same copy, from any other database.
 import "./shim.ts";
 import { DurableObject } from "cloudflare:workers";
-import { PGlite } from "@electric-sql/pglite";
+import { PGlite } from "@electric-sql/pglite"; // setup.ts's copy, for its slim pglite.data (wrangler.jsonc's alias)
 import pgliteWasmModule from "./pglite.wasm";
 import pgliteData from "./pglite.data";
 import { PageFS } from "./pagefs.ts";
