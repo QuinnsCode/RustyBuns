@@ -15,6 +15,8 @@
 up) and five on the tools' own pages (`?lesson=beat`, `mix`, `amp`, `build`, `plan`). **First lesson** is the guitar one. The
 crossover lesson, out of doors, has no link yet: the card ends on a greyed "… soon".
 
+**The cards' backing is gig gear, drawn in CSS and inline SVG** (`door.html`, `.lane .apps`; nothing downloaded, nothing moves): worn-ink grain and grille cloth on all three, a haze rising in the lane's colour, and each lane's own motif faint behind its list: Learn a fretboard (its top frets only on a phone), Studio a speaker cone, Event a cymbal's lathing and a flight case's riveted corners. Strokes stay under a quarter opacity so the list keeps its contrast.
+
 **The foot of the door is the flows** (`FLOWS` in `src/paths.ts`): the whole walk from nothing to the show, a row each for
 someone starting from scratch, a DJ, a musician, a crew and a class. Every step is a link that opens its tool on a real first
 step (a page, a lesson, a seat in your studio). A new flow is a row there; an agent reads them in `qdoor_offers`.
