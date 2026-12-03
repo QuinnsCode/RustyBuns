@@ -75,6 +75,7 @@ import { POLY_KINDS, type PolyKind } from "@rustybuns/models/polysynth";
 import { monoSteal, withMonoBass } from "./mono-bass.ts";
 import { Overlay, bendEvent, keyMap } from "./overlay.ts";
 import { TouchControls, touchScreen } from "./touch.ts";
+import { RUN_PAD, runHeld, stickRuns } from "./walk.ts";
 import { facing, muteRoom, mutePeer, noMutes, sounds } from "./mute.ts";
 import { heard as heardAt, loadLevels, peerLevel, saveLevels, setPeer } from "./levels.ts";
 import { floorCans, isMuted, leaders, type Can, type GrantServer } from "../grants.ts";
@@ -119,6 +120,7 @@ import { mountLessonCard } from "./lesson-card.ts";
 import { roomGuide } from "./lesson-guide.ts";
 import { GuideCam } from "../room/guide-cam.ts";
 import { type Mark, Lessons, markAt } from "./lessons.ts";
+import { mountRoomStates, padCard } from "../room-states.ts";
 import { classOf, lessonLine } from "./class.ts";
 import { mountClassCard } from "./class-card.ts";
 import { keysTable } from "./actions.ts";
@@ -209,7 +211,7 @@ const netWords = (s: NetStatus) => s.state === "online" ? `${s.peers} in the ses
 const keysSpot = def.spots.find((s) => s.kind === "keys" && !s.made && (s.id === "keys" || /keys/i.test(s.track ?? ""))) ?? def.spots.find((s) => s.kind === "keys" && !s.made);
 let project: Project = withKeysVoice(withMonoBass(demoProject(), def.bass), keysSpot ? keysKind(keysSpot, keysAsked, def.keys) : null);
 const keys = new Set<string>();
-const pad = loadPad(CONTROLS, [{ id: "sit", label: "Sit / stand up", button: 0 }, { id: "cam", label: "Camera", button: 3 }, { id: "show", label: "Show me: a lesson's next step", button: 2 }]);
+const pad = loadPad(CONTROLS, [{ id: "sit", label: "Sit / stand up", button: 0 }, { id: "cam", label: "Camera", button: 3 }, { id: "show", label: "Show me: a lesson's next step", button: 2 }, ...RUN_PAD]);
 
 // ---- the scene ----
 const canvas = $("stage");
@@ -1558,7 +1560,7 @@ function touchDecks(e: { clientX: number; clientY: number }): boolean {
 decksBtn.addEventListener("click", () => void openDecks());
 // ? or the menu: what you can do here (help.ts, from actions.ts), and the key strip by the hint
 const help = mountHelp({
-  parent: $("hud").parentElement ?? document.body, hint: $("hint"), seat: () => spotOf(jam, jam.me.seat)?.kind ?? null,
+  parent: document.body, hint: $("hint"), seat: () => spotOf(jam, jam.me.seat)?.kind ?? null,
   onToggle: (open) => { if (open) document.exitPointerLock?.(); else if (phase === "play") lock(); },
   learn: (id) => void learn(id),
 });
@@ -1583,6 +1585,32 @@ settings = mountSettings({
 });
 $("settings-open").addEventListener("click", () => { $("menu").hidden = true; settings?.open(); });
 
+// ---- what shows over the room once you are in: paused, away, the line lost (../room-states.ts); the entry panel is the
+// arrival card alone, and Room and invites brings it back ----
+const states = mountRoomStates({
+  parent: document.body,
+  items: () => [
+    lessons.state()
+      ? { id: "lesson", label: "Leave the lesson", icon: "graduation-cap", run: () => { lessons.leave(); lessonCard.frame(); play(); } }
+      : { id: "lesson", label: "Lessons", icon: "graduation-cap", run: () => help.open() },
+    { id: "keys", label: "Keys", icon: "keyboard", run: () => help.open() },
+    { id: "settings", label: "Settings", icon: "settings", run: () => settings?.open() },
+    { id: "sound", label: "Sound", icon: "volume-2", run: () => { settings?.open("you"); $("set-sound").hidden = false; } },
+    { id: "room", label: "Room and invites", icon: "users", run: () => { states.pause(false); menu(); } },
+    { id: "leave", label: "Leave room", icon: "log-out", run: () => { location.href = "/jam.html"; } },
+  ],
+  resume: () => play(),
+  back: () => { states.away(false); lock(); },
+  retry: () => net?.retry(),
+  // song edits go through the socket's queue (net.ts send); gear wall moves are dropped offline and the World sends its own back
+  safe: "The music here plays on. Song edits wait on this page and go to the room when it is back; gear wall moves made now are not kept.",
+  coveredBy: () => !!settings?.isOpen() || help.isOpen() || character.isOpen(),
+  canIdle: () => phase === "play" && !panelOpen(),
+  onIdle: () => document.exitPointerLock?.(),
+});
+/** Esc in the room (or a pad's Start, or the pause button): the pause menu, over the room that carries on behind it. */
+function pauseRoom() { phase = "menu"; releaseAll(); document.exitPointerLock?.(); states.pause(true); menu(); }
+
 if (here) net = connect({
   onGuests(list) { rights.guests = list; enforce(); people(); },
   onGrants(m) { lastGrants = m; rights.grants = m.grants; peerIds = m.peers; deskSync(); rights.asked = (rights.me && m.asks[rights.me]) || null; enforce(); people(); roomStudios(); card.draw(); },
@@ -1606,6 +1634,7 @@ if (here) net = connect({
   onLive,
   onGone,
   onStatus(s) {
+    states.line(s);
     // a new socket: the studio's designs come again if it has any
     if (s.state === "connecting" && studioDesigns.length) { studioDesigns = []; shelves.draw(); }
     // someone new came in: say who you are again, so they see you before you next move
@@ -1618,6 +1647,7 @@ if (here) net = connect({
     // turned away from an event's room or by the room's tier (its seats, a guest's rooms), or sent out when its time is up: the entry panel says why
     const away = s.state === "full" && !!turnedAway(s.full, signedIn(), s.fullN);
     if (s.state === "full") session = null;
+    if (away) states.pause(false);
     if (away && phase === "play") { phase = "menu"; releaseAll(); document.exitPointerLock?.(); menu(); }
     if (away || gated() !== gateWas) door();
     settings?.render();
@@ -1822,17 +1852,20 @@ document.addEventListener("keydown", (e) => {
   if (desk.isOpen()) return desk.close();
   if (seatBar.isOpen()) return seatBar.close();
   // the mouse was let go some other way (tabbing away): Esc now is the menu
-  if (!locked() && $("modules").hidden) { phase = "menu"; releaseAll(); menu(); }
+  if (!locked() && $("modules").hidden) pauseRoom();
 }, true);
 // Esc while the mouse is held lets it go: the menu, over the room that carries on behind it. Tabbing away or to another
 // window lets go of it too, but that isn't leaving: you stay in the room, the sound plays on, and a click takes the
 // mouse back. Which it was shows a moment later: Esc leaves the page focused and in view.
 document.addEventListener("pointerlockchange", () => {
-  if (locked() || phase !== "play" || panelOpen()) return;
+  if (locked()) return states.away(false);
+  if (phase !== "play" || panelOpen() || states.isAway) return;
   releaseAll();
   setTimeout(() => {
-    if (locked() || phase !== "play" || panelOpen() || document.visibilityState !== "visible" || !document.hasFocus()) return;
-    phase = "menu"; menu();
+    if (locked() || phase !== "play" || panelOpen() || states.isAway) return;
+    // another window or tab took the mouse: away, not a pause
+    if (document.visibilityState !== "visible" || !document.hasFocus()) { if (matchMedia("(pointer: fine)").matches) states.away(true); return; }
+    pauseRoom();
   }, 150);
 });
 /** In the room without the mouse (back from another tab): a quiet word, not the menu. */
@@ -2074,7 +2107,7 @@ addCommands([
   buttonCommand("#tune-in", { group: "Studio", name: "studio_tune", title: "Tune in to the stage", description: "Hear the stage's set at full level wherever you stand, or from where you stand again." }),
 ]);
 
-function menu() { if (phase !== "play") seatBar.sync(false); social?.show(phase === "play"); tune.show(!!here && phase === "play"); decksBtn.hidden = phase !== "play"; way.fold(phase === "play"); $("menu").hidden = phase === "play" || !!settings?.isOpen(); door(); people(); invites(); if (phase === "menu") void refreshHub(); }
+function menu() { if (phase !== "play") seatBar.sync(false); states.button.hidden = phase !== "play" || !here; social?.show(phase === "play"); tune.show(!!here && phase === "play"); decksBtn.hidden = phase !== "play"; way.fold(phase === "play"); $("menu").hidden = phase === "play" || !!settings?.isOpen() || states.paused; door(); people(); invites(); if (phase === "menu") void refreshHub(); }
 /** The room has a password and turned this page away for it (world.ts locked): the entry panel asks for it. */
 function gated() { return !!here && status.state === "full" && (status.full === "code" || status.full === "tries"); }
 /** Enter with the password typed: kept in this browser for this room (net.ts saveCode), and the page knocks again with it. */
@@ -2087,7 +2120,7 @@ function tryCode(): boolean {
 }
 $("code-gate").addEventListener("submit", (e) => { e.preventDefault(); tryCode(); });
 function play() {
-  if (!here) return; if (gated()) { tryCode(); return; } phase = "play"; menu();
+  if (!here) return; if (gated()) { tryCode(); return; } states.pause(false); states.away(false); phase = "play"; menu();
   // walked up to it first: sit() only takes a spot within reach
   const spot = sitAsked ? spotOf(jam, sitAsked) : null;
   sitAsked = null;
@@ -2185,6 +2218,10 @@ function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000), t = now / 1000;
   last = now;
   const gp = pad.poll();
+  if (gp.raw.length) states.poke();
+  if (states.isAway) { if (gp.raw.length) { states.away(false); lock(); } }
+  else if (states.paused) { const card = states.active; if (card && padCard(gp, card, card.querySelector(".rs-resume")) === "start") play(); }
+  else if (phase === "play" && here && gp.raw.includes(9) && !panelOpen()) pauseRoom();
   if (phase === "play") {
     const k = 2.4 * dt;
     jam.me.pitch = clamp(jam.me.pitch - gp.right.y * k * ctl.lookY * (ctl.invertY ? -1 : 1), -1.2, 1.1);
@@ -2204,7 +2241,7 @@ function frame(now: number) {
       jam.me.pitch = clamp(jam.me.pitch - drag.y * s * ctl.lookY * (ctl.invertY ? -1 : 1), -1.2, 1.1);
     }
     const goal = tapGoal ? towardGoal(dt) : null;
-    step(jam, dt, { forward: on("KeyW") - on("KeyS") || -gp.left.y || -thumb.y || (goal?.forward ?? 0), right: on("KeyD") - on("KeyA") || gp.left.x || thumb.x || (goal?.right ?? 0), turn: -gp.right.x * k * ctl.lookX, brisk: keys.has("ShiftLeft") || keys.has("ShiftRight") });
+    step(jam, dt, { forward: on("KeyW") - on("KeyS") || -gp.left.y || -thumb.y || (goal?.forward ?? 0), right: on("KeyD") - on("KeyA") || gp.left.x || thumb.x || (goal?.right ?? 0), turn: -gp.right.x * k * ctl.lookX, run: runHeld(keys, gp.held) || stickRuns(thumb) });
   }
   const beat = musicOn() && band.synced ? band.beat() : null;
   dancers?.tick(t, beat);
@@ -2257,7 +2294,7 @@ function frame(now: number) {
   camera.position.set(...shown.at);
   camera.rotation.set(shown.pitch, shown.yaw, 0);
   $("cross").hidden = jam.me.cam !== "first" && !atWall.wants(jam);
-  $("hint").textContent = now < flash.until ? flash.text : away() ? "Click to look around. Esc: the menu" : roomTubes.note() ?? hint();
+  $("hint").textContent = now < flash.until ? flash.text : away() ? "Click to look around. Esc: pause" : roomTubes.note() ?? hint();
   help.frame(phase === "play");
   seatBar.sync(phase === "play" && !desk.isOpen() && !decks?.isOpen() && !lane?.isOpen() && !help.isOpen());
   if (++lessonTick % 6 === 0) { lessonCard.frame(); xoPanel.frame(); lessonMark = lessons.state()?.mark ?? null; sayLesson(); classCard.frame(); }   // a few times a second: the steps read the whole patch
@@ -2323,6 +2360,12 @@ const harness = {
   /** The class card (L, class.ts): open or close it (left out: as it is); then whether it's open and the class as this page heard it. */
   class: (open?: boolean) => { if (open !== undefined) classCard.toggle(open); sayLesson(); classCard.frame(); return { open: classCard.open, class: classOf(jam, myLine) }; },
   start: () => { if (!here) return harness.state(); phase = "play"; menu(); void startAudio(); return harness.state(); },
+  /** What shows over the room: paused, away or the line lost (../room-states.ts). */
+  states: () => ({ phase, ...states.state() }),
+  /** Esc in the room: the pause menu. */
+  pause: () => { if (phase === "play") pauseRoom(); return { phase, ...states.state() }; },
+  /** Idle ran out: the away line. */
+  away: () => { states.away(true); return { phase, ...states.state() }; },
   /** The light desk, as the Lights buttons work it (stage-lights.ts); needs the lights grant. */
   lights: (change: Partial<StageLights>) => setLights(change),
   walkTo: (x: number, z: number) => { const s = walkTo(jam, x, z); live(body(jam)); return s; },
@@ -2364,7 +2407,7 @@ const harness = {
   quality: (q: string) => { const p = PRESETS.find((x) => x === q); if (p) setGraphics(preset(p, gfx.priority)); },
   /** The look as it runs: its lights, shadows and post, the graphics settings, and how far music first stepped it down. */
   graphics: () => ({ ...picture.state(), governor: watch.state() }),
-  /** Press (down true) or let go of a key: KeyA plays the seat's lowest note; held, W walks and Shift speed walks. */
+  /** Press (down true) or let go of a key: KeyA plays the seat's lowest note; held, W walks and Shift runs. */
   key: (code: string, down = true) => { if (down) { keys.add(code); keyDown(code); } else { keys.delete(code); noteOff(`kb:${code}`); } },
   /** Mute a peer for you (on left out: the other way round), the whole room, or (the leader) a peer for everyone. */
   mute: (peer: number, on?: boolean) => { mutePerson(peer, on); return harness.state().muted; },
