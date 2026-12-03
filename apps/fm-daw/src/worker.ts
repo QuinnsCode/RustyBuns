@@ -122,7 +122,11 @@ export default {
       const old = url.searchParams.get("room")?.toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 64);
       // a bare visit lands on the front door (the paths); the desk lives at /desk, which hands out a new sesh
       if (!old && url.pathname === "/") return Response.redirect(new URL(DOOR, url).href, 302);
-      return Response.redirect(new URL(`/sesh/${old || seshName()}`, url).href, 302);
+      const to = new URL(`/sesh/${old || seshName()}`, url);
+      // the jam room's Open in QDAW (src/studio/jam-take.ts) brings its way back along
+      const back = url.searchParams.get("back");
+      if (back) to.searchParams.set("back", back);
+      return Response.redirect(to.href, 302);
     }
     if (url.pathname === "/paths" && req.method === "GET") return Response.redirect(new URL(DOOR, url).href, 302);
     const bounce = bounceFromPath(url.pathname);

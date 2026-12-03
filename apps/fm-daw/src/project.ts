@@ -428,6 +428,11 @@ export type Live =
    */
   | { t: "pa"; on: boolean; name?: string }
   /**
+   * The jam room's Record (src/studio/jam-take.ts): they started recording the room from beat `b` (`on`), or stopped; `a`
+   * with it: they landed a take (Stop or Keep that) of the notes played from beat `a` up to `b`, so nobody lands them twice.
+   */
+  | { t: "rec"; on: boolean; b: number; a?: number }
+  /**
    * The setup lesson they're in at the gear wall (src/studio/lessons.ts), for the room's class card (src/studio/class.ts,
    * #6087): which one (null: none), each step's words and whether it's done, what's in the way of the next one, and the
    * lessons they've finished in this room.
@@ -458,6 +463,7 @@ const LIVE: Guard<Exclude<Live, DeckSay | DeckPress | MixSay>>[] = [
   obj({ t: tag("guitar"), track: nul(int(-1, TRACKS - 1)), mic: opt(bool()), rig: opt(BoardRig) }),
   obj({ t: tag("plugin"), track: TRACK, name: nul(str(500)) }),
   obj({ t: tag("pa"), on: bool(), name: opt(str(120, { min: 0 })) }),
+  obj({ t: tag("rec"), on: bool(), b: STAMP, a: opt(STAMP) }),
   obj({ t: tag("lesson"), id: nul(LESSON_ID), steps: arr(obj({ job: str(200), done: bool() }), 16, { min: 0 }), why: opt(str(300)), finished: arr(LESSON_ID, 16, { min: 0 }) }),
   obj({ t: tag("sound"), track: int(-1, TRACKS - 1), b: STAMP, c: opt(oneOf(["opus"])), data: str(SOUND_CHARS, { min: 4, re: /^[A-Za-z0-9_-]+$/ }) }),
 ];
@@ -465,7 +471,7 @@ const LIVE_EVENT = (v: unknown): Live => LIVE.reduce<Live | null>((got, g) => go
 
 /** A held room still passes these, so a guest's notes, stutter and bend are let go everywhere. */
 export const lettingGo = (e: Live) =>
-  e.t === "off" || (e.t === "guitar" && e.track === null) || (e.t === "plugin" && e.name === null) || (e.t === "pa" && !e.on) || e.t === "cursor" || e.t === "body" || e.t === "wear" || e.t === "lesson" || (e.t === "repeat" && e.beats === 0) || (e.t === "bend" && e.semis === 0);
+  e.t === "off" || (e.t === "guitar" && e.track === null) || (e.t === "plugin" && e.name === null) || (e.t === "pa" && !e.on) || (e.t === "rec" && !e.on) || e.t === "cursor" || e.t === "body" || e.t === "wear" || e.t === "lesson" || (e.t === "repeat" && e.beats === 0) || (e.t === "bend" && e.semis === 0);
 
 /**
  * Who may change a sesh. Whoever made it is its maker (a key kept in their browser). Free, the

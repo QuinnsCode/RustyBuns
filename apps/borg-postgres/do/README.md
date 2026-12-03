@@ -18,6 +18,17 @@ bun do/bench.ts                                        # seeds the template, the
 Then `curl '127.0.0.1:8799/q?name=pr-12&sql=select%20version()'` makes database `pr-12` and asks it.
 `/branch?name=pr-12-b&from=pr-12` copies one, `/restart?name=pr-12` throws the instance away as an eviction would.
 
+**The app on it, over the wire protocol (#6204).** borg-postgres's own `src/worker.ts`, unchanged, with its postgres.js
+connections opened on the DO:
+
+```sh
+(cd do && bunx wrangler@4.156.0 dev -c app.jsonc -c wrangler.jsonc --port 8798)   # both Workers, one workerd
+curl -X POST --data-binary @do/src/template.data 127.0.0.1:8798/seed
+bun story.ts http://127.0.0.1:8798                                                   # insert, types, transaction, concurrent
+```
+
+`/q?sql=...` on 8798 asks the person's DO directly (`select * from pg_prepared_statements`, say).
+
 ## What it measured
 
 Local workerd on the office Mac (M-series, 16 GB), five runs, milliseconds. The first column is the stock spike
@@ -116,9 +127,21 @@ the CPU limit would end it, but look for a hang first when this breaks.
 2. **Saving.** Done: `src/pagefs.ts` keeps Postgres's 8 KB pages as DO SQLite rows (all-zero pages take no row),
    written in one `transactionSync` after each query, before the reply goes out. Tested in Bun over bun:sqlite
    (`test/pagefs.test.ts`) and run in local workerd by `bench.ts` (numbers above).
-3. **How an app reaches it.** Apps here speak postgres.js over a URL (Hyperdrive on the edge, `pgliteHyperdrive` on
-   the desktop). A DO database needs the wire protocol through a DO stub's TCP `connect()`, reusing `SessionQueue` from
-   `packages/shell-bun/src/bindings/pglite.ts`, so app code stays the same.
+3. **How an app reaches it (done locally, #6204).** One DO per person, each env a schema in it (the owner's design on
+   #5866). `Pg.connect()` serves the Postgres wire protocol on a stub's TCP `connect()` (`src/wire.ts`): it answers
+   the startup phase itself (no password: only code holding the binding can connect), reads the env from the
+   StartupMessage's `database` (lowercase letters, digits, dashes; anything else gets a 3D000 error and a close), and
+   hands each message to the desktop's `SessionQueue` (`@rustybuns/shell-bun/pglite-session`, the same class, moved out
+   of `pglite.ts` so it imports no Node). The queue makes schema `env_<name>` once and sets it as `search_path` at the
+   start of each of the connection's turns. For local runs `app.jsonc` hosts the app: wrangler aliases its
+   `import postgres from "postgres"` to `src/postgres-do.ts`, which passes postgres.js a `socket` that is the stub's
+   `connect()`; the URL's host names the person, its database the env. `bun story.ts` passes 4 of 4 against it in
+   local workerd (2026-12-03), warm requests 8 to 60 ms.
+   Two things it found: PGlite 0.5.8 hands an `execProtocolRaw` reply to the last stream's `onRawData` as well, so the
+   queue's own messages (the `SET`, a leaving connection's rollback) now go through a stream that drops them; and a
+   leaving connection's statements were dropped with a plpgsql `DO` block, which can't load here, so 21 statements
+   stayed behind per story run. Parse statements now close with Close messages (0 left); SQL `PREPARE` still uses
+   the `DO` block and leaks in a DO until the instance restarts.
 4. **The binding.** A `hyperdrive` binding with an edge twin (the DO, in place of Neon) that the Alchemy stack emits
    instead of `Neon.Branch` plus `Hyperdrive`.
 

@@ -1,4 +1,4 @@
-// The Blender Half Dome (blender/landmark.py) at each polygon budget: a mountain standing past the park's west edge, its
+// The modelled Half Dome (scripts/landmarks.ts) at each polygon budget: a mountain standing past the park's west edge, its
 // crest as high as the spec says, a sheer face on its west and a long shoulder on its east, unaffected by the fog.
 import { expect, test } from "bun:test";
 import * as THREE from "three";
@@ -31,7 +31,7 @@ test.each([...PEAK_BUDGETS])("the %s Half Dome stands past the park's west edge,
   expect(tris).toBeLessThan(BUDGET[budget]);
 });
 
-// The landmarks for the parks beyond the Sierra (blender/landmarks.py), each normalised like Half Dome: crest at `tall`, foot on `y`.
+// The landmarks for the parks beyond the Sierra (scripts/landmarks.ts), each normalised like Half Dome: crest at `tall`, foot on `y`.
 test.each(PEAK_MODELS.filter((m) => m !== "half-dome").flatMap((m) => PEAK_BUDGETS.map((b) => [m, b] as const)))("the %s landmark at %s stands on its ground with its crest at the height the spec gives", async (model, budget) => {
   const p: Peak = { kind: "peak", model, x: 500, y: 20, z: -300, tall: 240, yaw: 0.3 };
   const g = await dressPeak(p, await Bun.file(new URL(`../public/models/landmark-${model}-${budget}.glb`, import.meta.url)).arrayBuffer(), 0xdfe5ec);
