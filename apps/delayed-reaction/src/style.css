@@ -344,25 +344,30 @@ body > .gc-dialog .gc-reset:active .dr-hw { background-image: var(--hw-down); }
   body > .gc-dialog[data-menu=guard] .dr-hw { width: calc(var(--hw-w) * 0.62); height: calc(var(--hw-h) * 0.62); }
 }
 /* Desktop and tablet: the sheet goes two columns as on a phone on its side, so it shows down to Reset without a scroll.
-   The station display and VU run across the top like a radio's dial window; then the channels read down each column in
-   order (the preset keys, CH 01 Keyboard and CH 02 Sway at the left; CH 03 Tilt, CH 04 Music and Reset at the right), and
-   Reset stretches to end level with Sway. */
+   The station display and VU run across the top like a radio's dial window with the preset keys beside it; then the
+   channels read like a page, CH 01 Keyboard and CH 02 Sway, then CH 03 Tilt and CH 04 Music, each pair of plates ending
+   level. Reset closes the sheet as one strip across both columns, the word beside the switch. */
 @media (min-width: 700px) and (min-height: 481px) {
   body > .gc-dialog .gc-card { width: min(880px, 100%); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 14px; align-content: start;
-    grid-template-areas: "head head" "mon mon" "pre tilt" "keys music" "sway reset"; }
+    grid-template-areas: "head head" "mon pre" "keys sway" "tilt music" "reset reset"; }
   body > .gc-dialog .gc-head { grid-area: head; }
-  body > .gc-dialog .dr-monitor { grid-area: mon; }
-  body > .gc-dialog .gc-presets { grid-area: pre; }
-  body > .gc-dialog .gc-sec { align-self: start; }
+  body > .gc-dialog .dr-monitor { grid-area: mon; align-self: stretch; }
+  body > .gc-dialog .gc-presets { grid-area: pre; align-content: center; }
+  body > .gc-dialog .gc-sec { display: flex; flex-direction: column; align-self: stretch; }
+  body > .gc-dialog .gc-sec.shut { align-self: start; }
+  body > .gc-dialog .gc-sec-b { flex: 1; align-content: center; }
   body > .gc-dialog .gc-sec[data-sec="keys"] { grid-area: keys; }
   body > .gc-dialog .gc-sec[data-sec="lookX"] { grid-area: sway; }
   body > .gc-dialog .gc-sec[data-sec="lookY"] { grid-area: tilt; }
   body > .gc-dialog .gc-sec[data-sec="music"] { grid-area: music; }
-  body > .gc-dialog .gc-reset { grid-area: reset; align-self: stretch; min-height: 0; }
+  body > .gc-dialog .gc-reset { grid-area: reset; justify-content: center; gap: 28px; min-height: 0; padding: 4px 22px; }
+  body > .gc-dialog .dr-hw { width: calc(var(--hw-w) * 0.7); height: calc(var(--hw-h) * 0.7); }
 }
 /* A phone held upright: the header stays pinned on its own strip of backplate while the sheet scrolls under it, and the
    Reset plate is only as tall as the guard needs. */
 @media (max-width: 699px) and (min-height: 481px) {
-  body > .gc-dialog .gc-head { position: sticky; top: -20px; z-index: 2; margin: -20px -20px 0; padding: 14px 20px 8px; border-radius: 10px 10px 0 0; background: linear-gradient(#14161b, #101217); box-shadow: 0 1px 0 #000, 0 6px 10px -6px #000c; }
+  body > .gc-dialog .gc-head { position: sticky; top: -20px; z-index: 2; margin: -20px -20px 0; padding: 14px 20px 8px; border-radius: 10px 10px 0 0; background: linear-gradient(#14161b, #101217);
+    /* The lip: a machined ledge under the header, so the plates slide under it rather than being cut. */
+    border-bottom: 3px solid #23262e; box-shadow: inset 0 -1px 0 #ffffff1f, 0 1px 0 #000, 0 2px 0 #ffffff0d, 0 8px 12px -6px #000e; }
   body > .gc-dialog .gc-reset { min-height: 0; padding-top: 8px; padding-bottom: 8px; }
 }
