@@ -6,6 +6,7 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { arr, bool, num, obj, opt, str } from "@rustybuns/util/guard";
 import { join } from "node:path";
 import { chromeStartMs, launchChrome, load, openTab, type Tab, waitFor } from "../../../scripts/chrome.ts";
+import { UNCHECKED } from "../src/home.ts";
 import { FIND, REPLACE, triangle, VILLAGE, WORLD } from "./session.ts";
 
 setDefaultTimeout(60_000);
@@ -40,8 +41,9 @@ beforeAll(async () => {
   chrome = await launchChrome();
   tab = await openTab(chrome.cdp, { w: 1000, h: 700 });
   await load(chrome.cdp, tab, `${origin}/r/${ROOM}`, 500);
-  // The relay answers 409 until the page's socket is up.
-  for (const end = Date.now() + 30_000; (await call("page_read")).said === undefined; await Bun.sleep(200)) {
+  // Until the page's socket is up the room answers by itself (a 409, or its saved world with UNCHECKED): a write then
+  // races the page coming up, and one can be lost (#7136). Wait for the page's own answer.
+  for (const end = Date.now() + 30_000; !(await call("page_read")).said?.every((s) => s !== UNCHECKED); await Bun.sleep(200)) {
     if (Date.now() > end) throw new Error("the page never reached the relay");
   }
 }, chromeStartMs + 60_000);
