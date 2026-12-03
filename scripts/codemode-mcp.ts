@@ -7,7 +7,7 @@
 //   lines(path)                the file as an array of lines
 //   grep(re, path?, max?)      git grep -nE: [{ file, line, text }], at most `max` (default 200)
 //   files(pathspec?)           git ls-files
-//   sh(cmd)                    { code, out }: runs in the worktree, turned away by .claude/hooks/guard.ts as Bash would be
+//   sh(cmd)                    { code, out }: runs in the worktree, turned away as Bash would be: the guard hook, failing closed, and ask rules
 //   outline(file, name?)       bun run outline
 //   console.log                lines come back after the result
 // `return` what you need, small: an answer over CAP characters is cut.
@@ -15,11 +15,14 @@
 // The program runs in a fresh vm context with only these in scope. That is a speed bump, not a sandbox, like the guard:
 // the same agent can run a shell. What it stops is a program reading a secret or pushing to main by accident.
 // Run: bun scripts/codemode-mcp.ts (Claude Code starts it from .mcp.json)
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
 import { createContext, runInContext } from "node:vm";
-import { check } from "../.claude/hooks/guard.ts";
-import { int, obj, opt, raw, str, type Of } from "../packages/util/src/guard.ts";
+import { gate } from "../.claude/hooks/gate.ts";
+import { WRITE_HOOK } from "../apps/agent-office/askfirst/hook.ts";
+import { check, segments } from "../.claude/hooks/guard.ts";
+import { arr, int, obj, opt, or, raw, str, type Of } from "../packages/util/src/guard.ts";
 import { help } from "./help.ts";
 
 help(import.meta.path);
@@ -27,7 +30,6 @@ help(import.meta.path);
 export const CAP = 12_000;
 export const RUN_MS = 120_000;
 const ROOT = resolve(process.env.CODEMODE_ROOT ?? process.cwd());
-const GUARD = resolve(import.meta.dir, "../.claude/hooks/guard.ts");
 
 const DOC = readFileSync(import.meta.path, "utf8").split("\n").filter((l) => l.startsWith("//")).slice(0, 13).map((l) => l.slice(3)).join("\n");
 export const TOOLS = [{
@@ -44,10 +46,44 @@ function text(path: string): string {
   return readFileSync(resolve(ROOT, path), "utf8");
 }
 
-/** Runs `cmd` in the worktree after the guard hook itself passes it (the same checks a Bash call gets, valve included). */
-function sh(cmd: string): { code: number; out: string } {
-  const hook = Bun.spawnSync(["bun", GUARD], { cwd: ROOT, stdin: Buffer.from(JSON.stringify({ tool_name: "Bash", tool_input: { command: cmd }, cwd: ROOT })), stderr: "pipe" });
-  if (hook.exitCode === 2) throw new Error(hook.stderr.toString().trim());
+// The permission rules Claude Code reads for a Bash call: managed, the user's, the project's and its local file.
+// sh() can't ask anyone, so a command a Bash `ask` (or `deny`) rule covers is turned away and sent to Bash.
+const Rules = obj({ permissions: or(obj({ ask: or(arr(str(2000), 1000), []), deny: or(arr(str(2000), 1000), []) }), { ask: [], deny: [] }) });
+export const settingsFiles = (root = ROOT, home = process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude")) =>
+  ["/Library/Application Support/ClaudeCode/managed-settings.json", join(home, "settings.json"), join(root, ".claude/settings.json"), join(root, ".claude/settings.local.json")];
+
+/** The Bash rules among `ask` and `deny`, as written (`Bash(git push:*)`). A file that's there but won't read throws: no guessing. */
+export function bashRules(paths = settingsFiles()): string[] {
+  return paths.filter((p) => existsSync(p)).flatMap((p) => {
+    const { permissions } = Rules(JSON.parse(readFileSync(p, "utf8")));
+    return [...permissions.ask, ...permissions.deny].filter((r) => /^Bash\(.*\)$/s.test(r));
+  });
+}
+
+const literal = (s: string) => s.replace(/[.+?^${}()|[\]\\]/g, (c) => `\\${c}`);
+/** The rule `cmd` (or one of its simple commands) falls under, matched as Claude Code does: exact, `prefix:*`, `*` as a wildcard. */
+export function ruleFor(cmd: string, rules: string[]): string | null {
+  const parts = [cmd.trim(), ...segments(cmd).map((t) => t.join(" "))];
+  for (const rule of rules) {
+    const pattern = rule.slice(5, -1).replace(/:\*$/, " *").split("*").map(literal).join(".*").replace(/ \.\*$/, "(?: .*)?");
+    if (parts.some((p) => new RegExp(`^${pattern}$`, "s").test(p))) return rule;
+  }
+  return null;
+}
+
+/**
+ * Runs `cmd` in the worktree once every check a worker's Bash call gets passes it: .claude/hooks/gate.ts (failing
+ * closed), the office's write hook (a GitHub write waits for a person, as floorguard.ts sets up for Bash; it lets
+ * everything through outside the office), and no ask or deny rule covering it.
+ */
+export function sh(cmd: string, rules: () => string[] = bashRules): { code: number; out: string } {
+  const call = JSON.stringify({ tool_name: "Bash", tool_input: { command: cmd }, cwd: ROOT });
+  const hook = gate(call);
+  if (hook.code !== 0) throw new Error(hook.why);
+  const asked = Bun.spawnSync(["sh", "-c", WRITE_HOOK], { cwd: ROOT, env: process.env, stdin: Buffer.from(call), stdout: "ignore", stderr: "pipe", timeout: 140_000 });
+  if (asked.exitCode !== 0) throw new Error(asked.stderr.toString().trim() || "the office's write check didn't answer, so this was held");
+  const rule = ruleFor(cmd, rules());
+  if (rule) throw new Error(`sh() can't ask for permission, and ${rule} in your Claude Code settings covers this: run it with the Bash tool instead`);
   const r = Bun.spawnSync(["sh", "-c", cmd], { cwd: ROOT, stderr: "pipe", timeout: RUN_MS });
   return { code: r.exitCode ?? 1, out: (r.stdout.toString() + r.stderr.toString()).trimEnd() };
 }
@@ -62,7 +98,7 @@ const scope = () => ({
     return { file, line: Number(line), text: rest.join(":") };
   }).filter((h) => !blocked("Read", { file_path: h.file })),
   files: (spec = ".") => git(["ls-files", "--", spec]),
-  sh,
+  sh: (cmd: string) => sh(cmd),
   outline: (file: string, name?: string) => sh(`bun scripts/outline.ts ${JSON.stringify(file)}${name ? ` ${JSON.stringify(name)}` : ""}`).out,
 });
 

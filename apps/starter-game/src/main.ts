@@ -2,9 +2,10 @@
 // and the Qollab party. `window.starterGame` is the harness: `state()` says what is on screen, so an agent (bun run probe)
 // asks the game instead of reading screenshots. Keep it in step when the game grows.
 import { H, W, newWorld, start, step, type World } from "./game.ts";
-import { accountChip, canSignIn, finishSignIn, loadProgress, login, party, saveProgress, type PartyMember, type Progress } from "./eqosys.ts";
+import { APP, accountChip, canSignIn, finishSignIn, loadProgress, login, party, saveProgress, type PartyMember, type Progress } from "./eqosys.ts";
 import { addCommands, howToPlay } from "@rustybuns/util/commands";
 import { mountPalette } from "@rustybuns/util/palette";
+import { bool, check, obj, opt, str, type Of } from "@rustybuns/util/guard";
 import copy from "../content/first-screen.json";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -32,6 +33,23 @@ function invitedTo(): { code: string; key?: string } | null {
   const q = new URLSearchParams(location.search), code = q.get("party")?.trim().toUpperCase().match(/^[A-Z0-9]{4,12}$/)?.[0];
   const key = q.get("invite")?.match(/^[\w-]{1,64}$/)?.[0];
   return code ? { code, ...(key && { key }) } : null;
+}
+/** The party an invite link in the address asks this page into (read once sign-in has put the address back): until they
+ *  sign in, signing in is its only next step. */
+let invited: ReturnType<typeof invitedTo> = null;
+
+/** The party this browser is in, kept so that leaving and coming back (a closed tab, the Library's Play) sits the player in it
+ *  again: its code, the invite key and whether this page made it. Forgotten once the party is gone or turns them away. */
+const KEPT = `${APP}.party`;
+const Kept = obj({ code: str(12), key: opt(str(64)), host: bool(false) });
+function keptParty(): Of<typeof Kept> | null {
+  try { return check(Kept, JSON.parse(localStorage.getItem(KEPT) ?? "null")) ?? null; } catch { return null; }
+}
+function keepParty() {
+  try {
+    if (crew.code) localStorage.setItem(KEPT, JSON.stringify({ code: crew.code, ...(crew.invite && { key: crew.invite }), host: crew.host }));
+    else localStorage.removeItem(KEPT);
+  } catch { /* private window: this visit only */ }
 }
 
 /** The player's progress, kept on their eqosys account once signed in (eqosys.ts `saveProgress`), so it follows them to
@@ -66,15 +84,17 @@ function menu() {
   $("play").textContent = world.phase === "over" ? copy.again : copy.play;
   $("crew").textContent = crew.members.map((m) => `${m.name}${m.host ? " (host)" : m.ready ? " (ready)" : ""}`).join(", ");
   $("code").textContent = crew.code ? `Party ${crew.code}${crew.room ? `, seat ${crew.seat + 1}` : ""}` : "";
-  $("note").textContent = crew.note;
-  // The host starts once the others are ready; the others press Ready. A refusal (someone not ready yet) shows in the note.
   const waiting = !!crew.code && !crew.room;
+  // Nothing else to say: what to do next in the party.
+  $("note").textContent = crew.note || (!waiting ? "" : crew.host ? (crew.members.length > 1 && crew.members.every((m) => m.host || m.ready) ? copy.allReady : copy.hostNext) : crew.ready ? copy.readyNext : copy.guestNext);
+  // The host starts once the others are ready; the others press Ready. A refusal (someone not ready yet) shows in the note.
   $("start").hidden = !waiting || !crew.host;
   $("ready").hidden = !waiting || crew.host;
   $("ready").setAttribute("aria-pressed", String(crew.ready));
-  $("invite").hidden = !crew.code;
+  $("invite").hidden = $("leave").hidden = !crew.code;
   // In a party already: making or joining another isn't the next step, so only the party's own buttons show.
-  $("make").hidden = $("join").hidden = !!crew.code;
+  // Invited and not signed in yet: Sign in is the one next step.
+  $("make").hidden = $("join").hidden = !!crew.code || (!!invited && !login());
 }
 
 function draw() {
@@ -109,18 +129,25 @@ function frame(now: number) {
 
 // The party: make one (its code to hand out) or join one by code or by an invite link; the host's Start seats everyone.
 // Answers the join, for an invite link once the player is signed in.
+let refused = "";
 function wireParty() {
   const p = party();
-  const joinBy = (code: string, key?: string) => { crew.code = code; crew.host = crew.ready = false; p.join(code, key); menu(); };
-  p.onRules((m) => { crew.invite = m.invite ?? ""; });
-  p.onMembers((m) => { crew.members = m; menu(); });
+  const joinBy = (code: string, key?: string, host = false) => { crew.code = code; crew.host = host; crew.ready = false; p.join(code, key); keepParty(); menu(); };
+  p.onRules((m) => { crew.invite = m.invite ?? ""; keepParty(); });
+  // Someone joined or pressed Ready: a refusal from before ("waiting for ...") is out of date.
+  p.onMembers((m) => { crew.members = m; if (crew.note === refused) crew.note = ""; menu(); });
   p.onStart((s) => { crew.room = s.room; crew.seat = s.seat; play(); });
-  p.onGone((why) => { crew.note = why; crew.code = crew.invite = ""; crew.members = []; crew.host = crew.ready = false; menu(); });
-  p.onRefused((why) => { crew.note = why; menu(); });
+  p.onGone((why) => { crew.note = why; crew.code = crew.invite = ""; crew.members = []; crew.host = crew.ready = false; keepParty(); menu(); });
+  p.onRefused((why) => {
+    crew.note = refused = why;
+    // Coming back to a party that won't have them (it ended): forget it, so the page offers Make and Join again.
+    if (!crew.members.length) { crew.code = crew.invite = ""; crew.host = false; keepParty(); }
+    menu();
+  });
   $("make").addEventListener("click", async () => {
     const code = await p.make();
     if (!code) { crew.note = login() ? "eqosys didn't make a party just now." : "Sign in to make a party."; return menu(); }
-    crew.code = code; crew.host = true; p.join(code); menu();
+    crew.code = code; crew.host = true; p.join(code); keepParty(); menu();
   });
   $<HTMLFormElement>("join").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -135,6 +162,8 @@ function wireParty() {
   });
   $("ready").addEventListener("click", () => { crew.ready = !crew.ready; p.ready(crew.ready); menu(); });
   $("start").addEventListener("click", () => p.start());
+  // Out of the party (and its room): the page forgets it, so coming back doesn't sit them in it again.
+  $("leave").addEventListener("click", () => { p.leave(); crew.code = crew.invite = crew.room = crew.note = ""; crew.members = []; crew.seat = -1; crew.host = crew.ready = false; keepParty(); menu(); });
   return joinBy;
 }
 
@@ -142,15 +171,17 @@ async function boot() {
   const back = await finishSignIn();
   if (back?.error) crew.note = back.error;
   // Opened from an invite link: signed in (now or once they sign in), straight into that party, no code to type.
-  const link = invitedTo();
+  // Or come back to the party this browser was in.
+  invited = invitedTo();
+  const kept = keptParty(), link = invited ?? kept;
   let joinBy: ReturnType<typeof wireParty> | undefined;
-  const takeLink = () => { if (link && joinBy && crew.code !== link.code) { crew.note = ""; joinBy(link.code, link.key); } };
+  const takeLink = () => { if (link && joinBy && crew.code !== link.code) { crew.note = ""; joinBy(link.code, link.key, !invited && !!kept?.host); } };
   accountChip($("account"), { onSignIn: () => { menu(); void bringBack(); takeLink(); }, onSignOut: () => menu() });
   if (login()) void bringBack();
   $("party").hidden = !canSignIn();
   joinBy = wireParty();
   if (login()) takeLink();
-  else if (link && canSignIn()) crew.note = copy.inviteSignIn;
+  else if (invited && canSignIn()) crew.note = copy.inviteSignIn;
   $("play").addEventListener("click", play);
   menu();
   requestAnimationFrame(frame);

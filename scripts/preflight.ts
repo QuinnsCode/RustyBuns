@@ -12,6 +12,9 @@
 //
 // Before all that it names any file the branch rolls back to a copy main had before a recent commit (#5687).
 //
+// When `gh pr list` never reaches GitHub (no network, a timeout; not a "no" GitHub gave) it says so in one line,
+// skips the open-PR part and still runs the rest and writes its stamp (#7067).
+//
 // Reads git and `gh` only; commit first, it merges HEAD, not the working tree. Exits 1 on a rollback, a card or an
 // unsettled clash in your files (so a hook can stop and ask), 0 otherwise. It prints a `Merge after #N` line for the PR body;
 // scripts/after.ts (after.yml) merges main into the branch once those land (#5344). It notes the HEAD it read in the worktree's git folder
@@ -25,6 +28,7 @@ import { GENERATED } from "../packages/util/src/overlap.ts";
 import { blockers } from "./after-line.ts";
 import { type Board, type Clash, type FileRow, run } from "../apps/codesplitter/scripts/mervin-board.ts";
 import { noteSaved } from "./conflicts-saved.ts";
+import { unreachable } from "../packages/util/src/github-rate.ts";
 import { commitMessages, proseSlop, report } from "./prose-slop.ts";
 
 /** One row of `gh pr list --json number,title,headRefName,headRefOid,files`, with `body` when it was asked for. */
@@ -131,7 +135,12 @@ if (import.meta.main) {
   const mine = run$(["git", "diff", "--name-only", `${base}...HEAD`]).split("\n").filter(Boolean);
   const branch = run$(["git", "rev-parse", "--abbrev-ref", "HEAD"]).trim();
   const head = run$(["git", "rev-parse", "HEAD"]).trim();
-  const prs = arr(OpenPr, Infinity)(JSON.parse(run$(["gh", "pr", "list", "--state", "open", "--limit", "100", "--json", "number,title,headRefName,headRefOid,files,body"])));
+  // GitHub not answering (no network, a timeout) skips only the open-PR part; a refusal it gave still stops here (#7067).
+  const list = Bun.spawnSync(["gh", "pr", "list", "--state", "open", "--limit", "100", "--json", "number,title,headRefName,headRefOid,files,body"], { stderr: "pipe", timeout: 120_000 });
+  const offline = list.exitCode !== 0 && (list.exitCode === null || unreachable(list.stderr.toString()));
+  if (offline) console.log("GitHub did not answer (gh pr list), so the open-PR overlap check was skipped; the local checks below still ran.");
+  else if (list.exitCode !== 0) { console.error(`gh pr list: ${list.stderr.toString().trim()}`); process.exit(2); }
+  const prs = offline ? [] : arr(OpenPr, Infinity)(JSON.parse(list.stdout.toString()));
   const back = rollbacks((...a) => run$(["git", ...a]), base);
   const { clash, generated } = overlaps(mine, prs, branch);
   const others = clash.map((o) => prs.find((p) => p.number === o.pr)!);
@@ -139,7 +148,7 @@ if (import.meta.main) {
   const line = chain(others);
   // Each file Mervin settles for this branch is a conflict nobody fights: counted once per branch and file.
   for (const f of v?.settles ?? []) noteSaved("preflight", `preflight ${branch} ${f.path}`);
-  if (args.includes("--json")) console.log(JSON.stringify({ clash, generated, rollbacks: back, chain: line, ...(v && { mervin: v }) }, null, 2));
+  if (args.includes("--json")) console.log(JSON.stringify({ clash, generated, rollbacks: back, chain: line, ...(v && { mervin: v }), ...(offline && { github: "did not answer" }) }, null, 2));
   else {
     if (back.length) {
       console.log("This branch puts back older copies of files main has changed since (#5687):");
@@ -148,7 +157,7 @@ if (import.meta.main) {
     }
     for (const o of clash) console.log(`#${o.pr} ${o.title}\n  also changes: ${o.files.slice(0, 8).join(", ")}${o.files.length > 8 ? ` (+${o.files.length - 8})` : ""}`);
     for (const o of generated) console.log(`#${o.pr} shares only generated files (${o.files.join(", ")}): regenerate after merging main`);
-    if (!v) console.log("no other open PR changes your files");
+    if (!v) { if (!offline) console.log("no other open PR changes your files"); }
     else {
       const after = (f: FileRow) => f.after.length ? `  (after ${f.after.map((n) => `#${n}`).join(", ")})` : "";
       console.log(`\nMervin's board, your branch merged after ${others.map((p) => `#${p.number}`).join(" ")}:`);
