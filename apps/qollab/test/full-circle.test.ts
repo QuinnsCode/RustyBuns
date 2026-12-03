@@ -71,13 +71,14 @@ let chrome: Awaited<ReturnType<typeof launchChrome>> | undefined, vite: Awaited<
 beforeAll(async () => { if (chromePath()) [chrome, vite] = await Promise.all([launchChrome(), startVite(STARTER)]); });
 afterAll(() => { chrome?.stop(); vite?.stop(); shell.stop(); });
 
-/** The game's page as a player opens it, pointed at this eqosys (the `starter-game.eqosys` setting), signed in as `email`. */
-async function player(email: string): Promise<Tab> {
+/** The game's page as a player opens it (at `url`: an invite link, say), pointed at this eqosys (the `starter-game.eqosys` setting), signed in as `email`. */
+async function player(email: string, url = vite!.url, signedOut?: (tab: Tab) => Promise<void>): Promise<Tab> {
   const tab = await openTab(chrome!.cdp, { w: 900, h: 700 }, false, true);
   await load(chrome!.cdp, tab, vite!.url, 0);
   await tab.eval(`localStorage.setItem("starter-game.eqosys", ${JSON.stringify(base)})`);
-  await load(chrome!.cdp, tab, vite!.url, 0);
+  await load(chrome!.cdp, tab, url, 0);
   await waitFor(tab, "the party buttons", `!document.getElementById("party").hidden && !!document.querySelector("#account button")`);
+  await signedOut?.(tab);
   next = email;
   await tab.eval(`[...document.querySelectorAll("#account button")].find((b) => /sign in/i.test(b.textContent)).click()`);
   await waitFor(tab, `${email} signed in`, `window.starterGame?.state().signedIn`, 30_000, "window.starterGame?.state()");
@@ -181,3 +182,36 @@ test.skipIf(noChrome)("the Library listing has Keep and Play for it", async () =
   expect((await tool("eq_apps", {}, ada)).apps.find((a: { id: string }) => a.id === "starter-game").mine).not.toBeNull();
   expect((await tool("eq_studios", {}, ada)).studios[0].apps.find((a: { id: string }) => a.id === "starter-game").play).toContain(SITE);
 });
+
+// Invite (#6876): a link out of the party, straight into it once the friend is signed in, no code to type. Cy isn't Bo's friend:
+// the link carries the party's invite key (the door's own party link), which lets them in where the code alone wouldn't.
+let inviter: Tab, invitee: Tab, invited = "";
+test.skipIf(noChrome)("Invite copies a link that signs a friend in straight into the party", async () => {
+  await signUp("Cy", "cy@example.com");
+  inviter = await player("bo@example.com");
+  await click(inviter, "make");
+  await waitFor(inviter, "a party with its link", `window.starterGame.state().party?.names.length === 1 && window.starterGame.state().party.link.includes("invite=")`, 15_000, "window.starterGame.state()");
+  const { code, link } = (await inviter.eval<{ code: string; link: string }>(`window.starterGame.state().party`));
+  invited = code;
+  expect(await inviter.eval<boolean>(`document.getElementById("invite").hidden`)).toBe(false);
+  const u = new URL(link);
+  expect(u.searchParams.get("party")).toBe(code);
+  expect([...u.searchParams.keys()].sort()).toEqual(["invite", "party"]); // nothing of Bo's account rides along
+  // Cy opens it signed out: the page says what the link is for, and signing in lands Cy in Bo's party.
+  invitee = await player("cy@example.com", link, async (tab) => {
+    expect(await tab.eval<string>(`document.getElementById("note").textContent`)).toMatch(/invited to a party: sign in/);
+  });
+  for (const tab of [inviter, invitee]) await waitFor(tab, "both in the party", `window.starterGame.state().party?.names.length === 2`, 15_000, "window.starterGame.state()");
+  expect((await party(invitee))?.code).toBe(code);
+}, 60_000);
+
+test.skipIf(noChrome)("the invited friend plays in the inviter's room", async () => {
+  await click(invitee, "ready");
+  await waitFor(inviter, "Cy ready", `document.getElementById("crew").textContent.includes("Cy (ready)")`);
+  await click(inviter, "start");
+  for (const tab of [inviter, invitee]) await waitFor(tab, "in the room", `window.starterGame.state().party?.room && window.starterGame.state().phase === "play"`, 15_000, "window.starterGame.state()");
+  const [a, b] = [(await party(inviter))!, (await party(invitee))!];
+  expect([a.room, b.room]).toEqual([invited, invited]);
+  expect(b.names.sort()).toEqual(["Bo", "Cy"]);
+  for (const tab of [inviter, invitee]) expect(tab.noise.filter((n) => n.startsWith("uncaught"))).toEqual([]);
+}, 60_000);

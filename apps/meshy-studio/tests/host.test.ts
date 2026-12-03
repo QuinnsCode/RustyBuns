@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import host, { _reset } from "../desktop/host.ts";
-import { fakeMeshy, type Fake } from "./fake-meshy.ts";
+import { fakeMeshy, PNG, type Fake } from "./fake-meshy.ts";
 
 const root = mkdtempSync(join(tmpdir(), "meshy-host-"));
 const ctx = { env: {}, dataDir: join(root, "data"), identity: {}, reporter: { breadcrumb() {}, report() {}, escaped() {} } } as any;
@@ -150,5 +150,54 @@ test("new routes: steps and concepts go through the spend guards; text cards, li
   expect((await (await call("/api/animations?search=pun")).json()).map((a: any) => a.action_id)).toEqual([42]);
   const u = await call("/api/usage");
   expect([u.status, (await u.json()).error]).toEqual([403, "Usage history comes with Meshy's Studio and Enterprise plans."]);
+  _reset();
+});
+
+test("the Asset Queue's approvals: only an approved shape is textured; older queue files still load", async () => {
+  await post("/api/key", { key: "msy_good" });
+  await post("/api/settings", { batchCap: 0 });
+  const dir = join(root, "Approvals");
+  mkdirSync(dir);
+  await post("/api/workspace/open", { dir });
+
+  // The export after #6926: every item with its status and tags. Only what needs a picture is drawn.
+  const queue = {
+    items: [
+      { file: "crate", text: "a crate", status: "approved" },
+      { file: "barrel", text: "a barrel", status: "shape", note: "too squat" },
+      { file: "lamp", text: "a lamp", status: "picture" },
+      { file: "stool", text: "a stool", status: "todo" },
+      { file: "vase", text: "a vase", status: "picture", flags: ["badpic"] },
+      { file: "bell", text: "a bell", status: "sideways", flags: ["shiny", "blender"] },
+    ],
+  };
+  const loaded = await (await call("/api/pictures/queue", { method: "POST", body: JSON.stringify(queue) })).json();
+  expect([loaded.loaded, loaded.test.files.sort()]).toEqual([{ items: 6, dropped: 0 }, ["bell", "stool", "vase"]]);
+
+  for (const n of ["crate.png", "barrel.png"]) await call(`/api/upload?folder=&name=${n}`, { method: "POST", body: PNG });
+  await post("/api/jobs/send", { keys: ["crate.png", "barrel.png"] });
+  let jobs: any[] = [];
+  for (let i = 0; i < 100 && !(jobs.length === 2 && jobs.every((j) => j.state === "done")); i++) {
+    await post("/api/jobs/texture", { keys: ["none.png"] }); // a no-op that runs the work loop
+    await Bun.sleep(20);
+    jobs = (await (await call("/api/jobs")).json()).jobs;
+  }
+  const card = (k: string) => jobs.find((j) => j.key === k);
+  expect([card("crate.png").state, card("barrel.png").state]).toEqual(["done", "done"]);
+  // The unapproved shape still goes to Meshy, untextured.
+  expect(fake.created.find((c) => c.id === card("barrel.png").taskId).should_texture).toBe(false);
+  expect(card("barrel.png").waits).toBe("Waits for the owner to approve the shape on the Asset Queue (too squat).");
+  expect(card("crate.png").waits).toBeUndefined();
+
+  const op = await (await post("/api/jobs/op", { keys: ["crate.png", "barrel.png"], kind: "retexture", params: { style: "image" }, credits: 100 })).json();
+  expect(op.skipped).toEqual([expect.stringContaining("Waits for the owner to approve the shape")]);
+  const kinds = (k: string) => (op.jobs.find((j: any) => j.key === k).ops ?? []).map((o: any) => o.kind);
+  expect([kinds("crate.png"), kinds("barrel.png")]).toEqual([["retexture"], []]);
+
+  // An older file (the bare list, no status): it loads, and a shape it doesn't hold back works as before.
+  const old = await (await call("/api/pictures/queue", { method: "POST", body: JSON.stringify([{ file: "stool", text: "a stool" }]) })).json();
+  expect([old.loaded, old.test.files]).toEqual([{ items: 1, dropped: 0 }, ["stool"]]);
+  const again = await (await post("/api/jobs/op", { keys: ["barrel.png"], kind: "remesh", params: {}, credits: 100 })).json();
+  expect([again.skipped, again.jobs.find((j: any) => j.key === "barrel.png").waits]).toEqual([[], undefined]);
   _reset();
 });

@@ -2,12 +2,13 @@
 // stored from the target's bow, so a card works on any ship from any side. Calling one sends a codeword (card id,
 // target id, tick: all a lockstep game has to carry, given both ends hold the hand) that the wings hear in `CARD_LAG`
 // s, half a sketch's radio time. The arms wait for each other and strike together, as drawn routes do. No DOM here.
+import * as dm from "@rustybuns/util/dmath";
 import { Bad, arr, maybe, num, obj, oneOf, or, str, type Of } from "@rustybuns/util/guard";
 import type { Role } from "../names.ts";
 import { brains } from "./ai.ts";
 import { landsAt, runRoute, send, wingsOf, zones } from "./plays.ts";
 import { Defense } from "./shape.ts";
-import { DT, LAYERS, addShip, addWing, alive, emptyWorld, flagship, layerOf, nextCall, say, setLayer, ship, step, type LayerName, type Ship, type Wing, type World } from "./world.ts";
+import { DT, LAYERS, addShip, addWing, alive, emptyWorld, flagship, layerOf, nextCall, say, setLayer, ship, step, type LayerName, type Push, type Ship, type Wing, type World } from "./world.ts";
 
 declare module "./world.ts" {
   interface World {
@@ -80,12 +81,12 @@ type Point = { x: number; z: number };
 type Facing = { x: number; z: number; a: number };
 
 export function toLocal(t: Facing, p: Point): Local {
-  const dx = p.x - t.x, dz = p.z - t.z, c = Math.cos(t.a), s = Math.sin(t.a);
+  const dx = p.x - t.x, dz = p.z - t.z, c = dm.cos(t.a), s = dm.sin(t.a);
   return { f: dx * c + dz * s, s: dz * c - dx * s };
 }
 
 export function toWorld(t: Facing, l: Local): Point {
-  const c = Math.cos(t.a), s = Math.sin(t.a);
+  const c = dm.cos(t.a), s = dm.sin(t.a);
   return { x: t.x + l.f * c - l.s * s, z: t.z + l.f * s + l.s * c };
 }
 
@@ -94,7 +95,7 @@ export function thinRoute(stroke: Point[]): Point[] {
   const pts = stroke.slice(0, 1);
   let run = 0;
   for (let i = 1; i < stroke.length; i++) {
-    run += Math.hypot(stroke[i].x - stroke[i - 1].x, stroke[i].z - stroke[i - 1].z);
+    run += dm.hypot(stroke[i].x - stroke[i - 1].x, stroke[i].z - stroke[i - 1].z);
     if (run >= 220) { pts.push(stroke[i]); run = 0; }
   }
   return pts;
@@ -103,7 +104,7 @@ export function thinRoute(stroke: Point[]): Point[] {
 /** Drop the points on top of the target (the attack goes there anyway), keeping at least the first. */
 export function trimToTarget(pts: Point[], t: Point): Point[] {
   const out = pts.slice();
-  while (out.length > 1 && Math.hypot(out[out.length - 1].x - t.x, out[out.length - 1].z - t.z) < 260) out.pop();
+  while (out.length > 1 && dm.hypot(out[out.length - 1].x - t.x, out[out.length - 1].z - t.z) < 260) out.pop();
   return out;
 }
 
@@ -120,11 +121,11 @@ export const routesOn = (card: Card, t: Facing) => card.arms.map((a) => ({ role:
 // ---------------------------------------------------------------- calling it
 
 /** Call a card in your hand on a ship. Answers why not, or "". */
-export function callCard(w: World, id: string, target: number): string {
+export function callCard(w: World, id: string, target: number, push?: Push): string {
   const card = w.hand?.find((c) => c.id === id), t = ship(w, target);
   if (!card) return "That card isn't in your hand.";
   if (!t || t.side !== "rim") return `${card.name}: mark a Lumidian ship first.`;
-  send(w, { at: landsAt(w, CARD_LAG), k: "card", card: id, target });
+  send(w, { at: landsAt(w, CARD_LAG), k: "card", card: id, target, push });
   w.comms.push({ t: w.t, side: "navy", who: "You", say: `${card.name} on the ${t.name}.` });
   return "";
 }
@@ -138,7 +139,7 @@ export function assign(w: World, card: Card, t: Ship) {
   const able = (g: Wing) => g.side === "navy" && (alive(g).length > 0 || !g.craft.length);
   const own = wingsOf(w, w.flagship).filter(able), pool = own.length ? own : w.wings.filter(able);
   const arms = routesOn(card, t).map((a) => ({ ...a, wings: [] as Wing[] }));
-  const far = (g: Wing, p: Point) => Math.hypot(g.x - p.x, g.z - p.z);
+  const far = (g: Wing, p: Point) => dm.hypot(g.x - p.x, g.z - p.z);
   const taken = new Set<number>();
   for (const a of arms) {
     const g = pool.filter((g) => g.role === a.role && !taken.has(g.id)).sort((p, q) => Number(busy(p)) - Number(busy(q)) || far(p, a.pts[0]) - far(q, a.pts[0]) || p.id - q.id)[0];
@@ -153,14 +154,14 @@ export function assign(w: World, card: Card, t: Ship) {
 }
 
 /** The codeword arrives: the wings take their arms. */
-export function flyCard(w: World, id: string, target: number) {
+export function flyCard(w: World, id: string, target: number, push?: Push) {
   const card = w.hand?.find((c) => c.id === id), t = ship(w, target);
   if (!card) return;
   if (!t) return say(w, "navy", "Tactical", `${card.name}: the target is gone.`);
   const arms = assign(w, card, t).filter((a) => a.wings.length);
   if (!arms.length) return say(w, "navy", "Tactical", `${card.name}: no wings to fly it.`);
   const group = ++w.groupN;
-  for (const a of arms) { runRoute(w, a.wings, a.pts, { k: "attack", target, targetIs: "ship" }, group); for (const g of a.wings) setLayer(g, layerOf(a.layer)); }
+  for (const a of arms) { runRoute(w, a.wings, a.pts, { k: "attack", target, targetIs: "ship" }, group, push); for (const g of a.wings) setLayer(g, layerOf(a.layer)); }
   // Its defense: the fighters it leaves behind take the shape.
   const home = flagship(w);
   if (card.defense && home) {

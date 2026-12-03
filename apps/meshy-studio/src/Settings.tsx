@@ -12,20 +12,38 @@ const ENGINES: { id: Engine; name: string; hint: string }[] = [
   { id: "folder", name: "Any folder", hint: "A shared drive, or another tool's import folder." },
 ];
 
+/** The two keys this app keeps, each the same way. */
+const SERVICES = {
+  meshy: {
+    name: "Meshy", env: "MESHY_API_KEY", has: (s: Status) => s.hasKey, fromEnv: (s: Status) => s.keyFromEnv,
+    save: async (k: string) => { const { balance } = await api.setKey(k); return { balance, text: `Key works. ${balance.toLocaleString()} credits on the account.` }; },
+    forget: api.forgetKey,
+    help: <>Get a key at <a href="https://www.meshy.ai/settings/api" target="_blank" rel="noreferrer">meshy.ai, under Settings, then API</a>. It stays on this computer and is only ever sent to Meshy.</>,
+  },
+  gemini: {
+    name: "Gemini", env: "GEMINI_API_KEY", has: (s: Status) => s.hasGeminiKey, fromEnv: (s: Status) => s.geminiKeyFromEnv,
+    save: async (k: string) => { await api.setGeminiKey(k); return { balance: -1, text: "Key works. Pictures are billed to its Google project." }; },
+    forget: api.forgetGeminiKey,
+    help: <>For the Pictures step only. Get a key with billing on at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">aistudio.google.com</a>. It stays on this computer and is only ever sent to Gemini.</>,
+  },
+};
+
 /** The key goes in and never comes back out: masked, never prefilled, no reveal button. */
-export function KeyField({ status, onSaved }: { status: Status; onSaved: (balance: number) => void }) {
+export function KeyField({ status, onSaved, service = "meshy" }: { status: Status; onSaved: (balance: number) => void; service?: keyof typeof SERVICES }) {
+  const sv = SERVICES[service];
+  const hasKey = sv.has(status);
   const [key, setKey] = useState("");
-  const [replacing, setReplacing] = useState(!status.hasKey);
+  const [replacing, setReplacing] = useState(!hasKey);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  useEffect(() => { setReplacing(!status.hasKey); }, [status.hasKey]);
+  useEffect(() => { setReplacing(!hasKey); }, [hasKey]);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     try {
-      const { balance } = await api.setKey(key);
-      setMsg({ ok: true, text: `Key works. ${balance.toLocaleString()} credits on the account.` });
+      const { balance, text } = await sv.save(key);
+      setMsg({ ok: true, text });
       setReplacing(false);
       onSaved(balance);
     } catch (err) { setMsg({ ok: false, text: (err as Error).message }); }
@@ -35,25 +53,25 @@ export function KeyField({ status, onSaved }: { status: Status; onSaved: (balanc
 
   return (
     <div className="keyfield">
-      {status.hasKey && !replacing ? (
+      {hasKey && !replacing ? (
         <div className="row">
           <span className="sealed" aria-label="API key saved and hidden">●●●●●●●●●●●●●●●●</span>
-          <span className="tag ok">{status.keyFromEnv ? "From MESHY_API_KEY" : "Saved · hidden"}</span>
-          {!status.keyFromEnv && <>
+          <span className="tag ok">{sv.fromEnv(status) ? `From ${sv.env}` : "Saved · hidden"}</span>
+          {!sv.fromEnv(status) && <>
             <button className="ghost small" onClick={() => setReplacing(true)}>Replace</button>
-            <button className="ghost small" onClick={() => api.forgetKey().then(() => onSaved(-1))}>Remove</button>
+            <button className="ghost small" onClick={() => sv.forget().then(() => onSaved(-1))}>Remove</button>
           </>}
         </div>
       ) : (
         <form className="row" onSubmit={save}>
-          <input type="password" name="meshy-key" placeholder="Paste your Meshy API key" value={key} onChange={(e) => setKey(e.target.value)}
-            autoComplete="off" spellCheck={false} data-1p-ignore data-lpignore="true" data-form-type="other" aria-label="Meshy API key" />
+          <input type="password" name={`${service}-key`} placeholder={`Paste your ${sv.name} API key`} value={key} onChange={(e) => setKey(e.target.value)}
+            autoComplete="off" spellCheck={false} data-1p-ignore data-lpignore="true" data-form-type="other" aria-label={`${sv.name} API key`} />
           <button className="primary" disabled={!key || busy}>{busy ? "Checking…" : "Check and save"}</button>
-          {status.hasKey && <button type="button" className="ghost" onClick={() => { setReplacing(false); setKey(""); }}>Keep the old one</button>}
+          {hasKey && <button type="button" className="ghost" onClick={() => { setReplacing(false); setKey(""); }}>Keep the old one</button>}
         </form>
       )}
       {msg && <p className={msg.ok ? "ok small" : "error small"} role="status">{msg.text}</p>}
-      <p className="muted small">Get a key at <a href="https://www.meshy.ai/settings/api" target="_blank" rel="noreferrer">meshy.ai, under Settings, then API</a>. It stays on this computer and is only ever sent to Meshy.</p>
+      <p className="muted small">{sv.help}</p>
     </div>
   );
 }
@@ -92,6 +110,8 @@ export function SettingsPanel({ status, sum, balance, onClose, onStatus, onSumma
         <section>
           <h3>Meshy API key</h3>
           <KeyField status={status} onSaved={() => { onStatus(); onBalance(); }} />
+          <h3>Gemini API key</h3>
+          <KeyField service="gemini" status={status} onSaved={onStatus} />
         </section>
 
         <section>

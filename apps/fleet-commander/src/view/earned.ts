@@ -38,7 +38,7 @@ export const PRESS_NAME: Record<Trigger, [string, string]> = {
 };
 
 /** The key a play is called with in battle (Recall answers H), or the Table key for a shape or press. */
-export const playKey = (id: PlayId) => (id === "recall" ? "H" : playById(id).key);
+export const playKey = (id: PlayId) => playById(id).key;
 const look = (e: Earn): [IconNode, string, string] =>
   e.k === "play" ? [PLAY_ICON[e.id], playById(e.id).name, playKey(e.id)]
     : e.k === "shape" ? [shapeGlyph(e.id), `Shape ${e.id}`, "F"]

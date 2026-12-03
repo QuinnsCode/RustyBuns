@@ -42,12 +42,14 @@ Pick any folder as a workspace and the app makes these in it:
 
 | Folder | What's in it |
 |---|---|
+| `000_pictures_to_check/` | Pictures the Pictures step drew, as `<file>.png`, for you to look at before they go to Meshy |
 | `000_to_be_meshyd/` | Your images. Subfolders are yours for organizing (`forest/`, `props/`), and they carry through to every stage |
 | `000_to_be_meshyd/already done/` | Images Meshy has received. Nothing is ever sent twice |
 | `001_has_been_meshyd/` | Meshy's `.glb`, untouched |
 | `002_ready/` | The scaled copy with the origin set: the one your game uses |
 | `meshy-jobs.json` | The ledger: one row per image with its Meshy task id, state and credits |
 | `meshy-presets.json` | The presets. Edit them, or share the file |
+| `meshy-pictures.json`, `meshy-picture-queue.json` | The Pictures step: the batch at Gemini, redos, misses, prefaces, and the queue it reads |
 
 Drop images on the app window, or put them straight into `000` in Finder. Drag a card onto a folder in the sidebar to move it.
 
@@ -55,6 +57,8 @@ Drop images on the app window, or put them straight into `000` in Finder. Drag a
 
 - **Folders:** a card per input with its preset, model, size and origin, grouped by the organizing folders.
 - **Pipeline:** a board with Inbox → Queue → With Meshy → Ready, plus Failed. Drag Inbox → Queue to send, Queue → Inbox to pull a card back (or cancel it while Meshy still has it waiting), and Failed → Queue to retry.
+
+**The look:** a softened neo-brutalism, after [neobrutalism.dev](https://www.neobrutalism.dev/): a quiet off-white page, white panels with round corners, 2px black edges and hard shadows, and one orange for anything that spends or is live. A state (queued, running, ready, failed) is a filled colour with black text. All of it is in `src/styles.css`; the colours and the shadow are the variables at the top.
 
 ## Per card: generate, or generate and texture
 
@@ -143,6 +147,20 @@ Anything left on "Meshy default" isn't sent, so Meshy's own default applies. The
 4. The model is scaled and its origin set with [glTF-Transform](https://gltf-transform.dev), then written to `002`.
 5. A failed job shows Meshy's message and a Retry button. Meshy refunds failed jobs. A job still waiting at Meshy can be cancelled for a refund, and its image goes back to `000`.
 6. Out of credits (402) or a bad key (401) pauses the batch. It doesn't fail every card. A rate limit (429) waits 10 s and carries on.
+
+## Pictures: one Gemini batch try per asset
+
+The **Pictures** button draws a picture for each asset in a `queue.json` (the Asset Queue page's file: `id`, `file`, `text`, `t`, `kind`, `realm`, `route`, `see`, `status`, `flags`, `note`) with Gemini's `gemini-nano-banana-2.1` through the **Batch API**, at half the standard price: $0.0168 a 1K picture. No Meshy credits are spent.
+
+- Each prompt is the preface, a blank line, the asset's `text`, a blank line, then the style line (empty parts left out). Characters (`kind` set) get the character preface, everything else the props preface. Out of the box they are the Asset Queue page's: props "This will be a white background isometric view of a model we need to generate.", characters "This will be a white background, full-body, front-facing view (not isometric) of a single character model we need to generate, rig and animate." All three are editable in the panel.
+- The queue file can be the bare list, `{ items }`, or the Asset Queue page's export `{ prefaces?: { props, character }, suffix?, items }`. When the export has `prefaces` or `suffix`, loading it puts them in the panel in place of the old ones.
+- Every request is keyed by `file`; each answer is saved as `<file>.png` in `000_pictures_to_check/`, never straight into `000_to_be_meshyd/`. Move the good ones into 000 yourself.
+- An asset whose `<file>.png` is already in `000_pictures_to_check/` or anywhere under `000_to_be_meshyd/` is done and never sent, so pictures you made by hand and dropped in count.
+- **Test batch** first: about 20 across kinds, a few `see` items leading. Every send shows the count and price ("20 pictures, $0.34") and asks; the backend refuses if the batch now costs more than you confirmed. One batch at a time.
+- Each item can carry the owner's `status` (`todo`, `picture`, `shape`, `approved`, `textured`, `rigged`, `game`), `flags` (`badpic`, `badmodel`, `badtex`, `blender`) and a `note`, set on the Asset Queue page. Meshy Studio reads them and never writes them. The batch draws only an item with no status, one at `todo`, or one flagged `badpic` or `badmodel`; anything at `picture` or later is never sent, even when its picture isn't in the workspace.
+- **Approvals:** a card is matched to its item by file name (`crate.png` to `crate`). Texture, Texture (refine), Remesh, Rig, Text to motion and Animate wait until the item is `approved` or later and not flagged `badmodel` or `badpic`. The backend refuses them and the card says why (the note too). Sending still works: an unapproved shape goes to Meshy untextured, and its texture waits. A card with no matching item, an item with no status (older files), or no queue loaded at all works as before.
+- **Redo** puts an item at the top of the next batch, with a new prompt or an example picture (kept in `000_pictures_to_check/redo examples/`). The old picture is renamed `<file>.miss.png`. Pictures Gemini didn't draw are listed as misses and go in the next batch by themselves.
+- The Gemini key is kept exactly like the Meshy key: pasted once in a masked field (here or in Settings), checked with a free call, saved as `~/.meshy-studio/gemini-key` (your user only), never shown again. `GEMINI_API_KEY` overrides it. The key needs billing turned on in its Google project. `GEMINI_API_BASE` points it elsewhere (the tests run a fake Gemini).
 
 ## Your key
 

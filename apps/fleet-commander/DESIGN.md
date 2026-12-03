@@ -17,6 +17,17 @@ call.
 Our own setting, no borrowed names: **the Duskwing Fleet** (wedge destroyers, pale grey, white-blue fire) against **the Lumidian
 Liberation** (welded industrial hulls, rust and ochre, orange fire). Every word a player reads is in `src/names.ts`.
 
+## Owner's ruling (2026-12-02): the hunt
+
+This replaces the 2026-11-30 carrier-war ruling that both sides launch at the start.
+
+- We are the hunters. The hunted fleet launches fighters to hold us off long enough to spool its jump.
+- A battle is a wave crossing open space onto a defensive line, a hold, then a counter-attack ("come over").
+- Each deck holds its fighters until launched; launching is an order (per wing, or the picked group). The further a
+  wave travels over open space, the more exposed it is, so when to launch is the decision, for both sides.
+- The wing is the unit. This is the loop of every battle, not a mode: on now in the quick battle and the Armada
+  (`World.hunt`). The Chase, the lessons and the Theater still launch at the start.
+
 ## Pillars
 
 1. **You are the admiral, not the pilot.** You never fly a fighter. You watch wings go out like sparks and you choose
@@ -37,16 +48,17 @@ These are the bones. Every taste option below changes how they look or are named
 | --- | --- | --- |
 | Seeded tick | 10 ticks a second, one `step(world, brains)`, all randomness from the world's seed. Replays, tests and lockstep multiplayer all come from this. | `src/sim/world.ts` `step` |
 | Capital ship | Hull, shields, heading, speed, turn rate, gun range, point defence. Orders: hold, move, engage (optionally broadside), flank, rake, lane, guard. | `Ship`, `HULL`, `ShipOrder` |
-| Wing | 4-6 craft of one role round an anchor, with a stance, a formation and an order (attack, escort, patrol, return). Launches from a hangar, rearms there. | `Wing`, `CRAFT` |
+| Wing | 4-6 craft of one role round an anchor, with how hard it goes, a formation and an order (attack, escort, patrol, return). Launches from a hangar, rearms there. | `Wing`, `CRAFT` |
 | Role triangle | Interceptors beat bombers, escorts beat interceptors, bombers beat ships, point defence beats bombers without escorts. | `CRAFT.vs` |
-| Stance | Attack (hits harder, chases further, takes more), steady, defend (stays near its charge, takes less). | `Stance` |
+| How hard | Probe (falls back early, takes less, stays near its charge), steady (breaks off at half lost), all in (never breaks off, hits harder, chases further, takes more). Every order carries one. | `Push`, `PUSH` |
 | Formation | Tight (fast, focused, easy for point defence), screen (a wall), loose (hard to track, jinks). | `Formation`, `slot` |
 | Shield arcs | Shields hold best ahead, less on the flank, least astern. Two hits from far-apart arcs inside 4 s split the shields (both halve) for 6 s. | `hitShip` |
 | Broadside | A ship's guns bear fully side-on, partly ahead, barely astern. Broadside order adds 40% while side-on. | `bearFactor` |
 | Torpedoes | Real objects with a drive plume; point defence and escorts shoot them down. Mostly soaked by forward shields, deadly from astern or on split shields. | `Torp`, `TORP` |
 | Play | A set of wing orders with timing: groups wait at waypoints and go together; a feint holds its real strike. | `src/sim/plays.ts` |
-| Doctrine | How a captain AI runs a ship: press, steady, shield. The same three as stances, one level up. | `Doctrine`, `captain` |
+| Doctrine | How a captain AI runs a ship: press, steady, shield. How hard, one level up (probe: shield, all in: press). | `Doctrine`, `captain` |
 | Captain / admiral | AIs that call plays from the same playbook. The Liberation admiral has a temper (zealot, pragmatist, cagey) that decides what it does when you rake its world. | `src/sim/ai.ts` |
+| Hunt | Decks hold until launched (`ON_DECK`, `launchWings`; any play or route sent to a wing on deck launches it). A wing out in open space (away from its own hulls, short of point defence) takes long fire, so a wave loses more the further it crosses (`EXPOSE`). Captains launch by temper (`TEMPER_LAUNCH`). The spooling quarry keeps off past its hunter's gun range, and its jump is the hunt lost. The HUD names the beat (`phase`). | `World.hunt`, `expose`, `phase`, `launchNow` |
 | Takedown and jump | A Lumidian carrier, cruiser or bulwark has a drive and engines under its shields, worn in that order once the shields are down; a torpedo from astern slips onto the drive with the shields up. The flagship (or the level's quarry) spools a jump bar and leaves when it fills, unless the drive is dead. Engines gone, it is dead in the water; a carrier warns, then launches everything, its first flight ramming (`TAKEDOWN`). | `systems`, `stepCore`, `cornered` |
 | Gravity well and lane | Every battle is fought over a planet with a base; reinforcements come through a hyperspace lane. An interdictor on the lane pulls them out short, on top of itself: a third of each hull torn away, shields down, guns and hangars dazed for 18 s (`WARDEN`). | `arrive`, `orbitPoint` |
 | Rake vs guard | Raking bombards the base from low orbit (your guns stop shooting ships). A bastion's shield lets only a quarter through. Lumidian hulls on the line take 70% of the fire meant for the land. | `rake` |
@@ -70,7 +82,7 @@ Liberation is in the system, not where, and you hunt it like a hunted submarine:
   dimmed where they were once, clear where they are now. A minimap in the corner; the camera is a free top-down table
   (screen edges, arrows, the minimap, the middle button), not one riding the flagship.
 - **Point and click.** Drag a box to pick ships and wings; right-click to move or attack; right-drag a route (ships fly
-  routes too, so they can slingshot). The plays, stances and formations work as everywhere else.
+  routes too, so they can slingshot). The plays, how hard and formations work as everywhere else.
 - **Gravity wells.** Falling round a well low down is faster, so the long way round a planet's rim beats the straight line through it; a
   rift's well is a mild pull and a place to hide.
 - **Scouts and a sensor ship.** Scouts are fast and unarmed, see into rifts, and run from fighters. The sensor ship
@@ -93,7 +105,7 @@ starts, and the banner says it again as it does. Each level is data on the seede
 where, and a `goal` that says what the clock running out means (a strike too slow is lost; a defense you outlast is
 won) and, for an escort, which ship must reach where. Each also carries `plan`, its intended play as a brain.
 `test/levels.test.ts` plays every level with its plan (it wins) and with no orders (it loses), and the levels built on
-a choice (Draw It, Hold the Zone, Shadow, Drive First, Cornered Cat, The Press, Slingshot, Into the Rift, Hold the Lane) with the obvious wrong play (it
+a choice (Draw It, Hold the Zone, Shadow, Drive First, Cornered Cat, The Press, Hold the Deck, Slingshot, Into the Rift, Hold the Lane) with the obvious wrong play (it
 loses too).
 
 The first six start small: three craft a side that beat each other in a circle (Dart, Maul, Warden against Hornet,
@@ -111,13 +123,14 @@ ship, the interdictor, bulwarks, mines) comes after.
 | 7 | Drive First | 3 | The stern drive kill | A cruiser with shields no run from ahead breaks before its 75 s spool. Hammer and anvil puts the Mauls astern on the drive; then break it. |
 | 8 | Cornered Cat | 3 | Zone the last-gasp launch | A carrier with nothing flying and four Lancer flights kept back. Kill its engines with the Mauls; when Tactical warns, zone the Darts. Darts left on escort lose the destroyer. |
 | 9 | The Press | 4 | Shape, press and line | Four Lancer floods off three carriers ahead, against a hurt destroyer and three fighter wings. A 1-1-1 shape on a high line with the bomber press catches them far out; drop the line deep when they get through. The plain Zone ring loses. |
-| 10 | Split Shields | 2 | Shield arcs and the pincer | A bulwark whose deep forward shields soak a straight run. A pincer from both flanks splits them. |
-| 11 | Escort Run | 2 | Guarding a ship that isn't yours to fly | The Argus flies itself to a relay while bomber waves come for it from both sides. Fighters on it, hunt the bombers. |
-| 12 | Slingshot | 2 | Gravity as a drive | A gate past a planet closes at 4:50. A destroyer with no wings: only a route round the rim gets there. |
-| 13 | Into the Rift | 3 | Fog and scouts | Two cruisers and a bulwark posted round a relay in a rift, mines across its mouth. The scouts wait at the start until sent. |
-| 14 | Hold the Lane | 4 | The interdictor | A destroyer at half hull, two waves of three through the lane. The interdictor on its mouth drags them out torn and dazed. |
-| 15 | Guns or Land | 4 | Rake vs ships | Two bulwarks and a cruiser over a small base, a short clock. Their shields outlast it; the base doesn't. Rake. |
-| 16 | Last Stand | 5 | Focus fire and broadsides | A hurt flagship, three cruisers and bomber waves, three minutes until relief. Break the gun line one cruiser at a time. |
+| 10 | Hold the Deck | 2 | The hunt: hold the deck, launch late | A spooling carrier far off, and the deck holds until you launch (#6901). Close with the destroyer, then send the Mauls: launched from the start they cross too much open space and arrive too thin; never launched, she jumps. From here on every lesson holds the deck. |
+| 11 | Split Shields | 2 | Shield arcs and the pincer | A bulwark whose deep forward shields soak a straight run. A pincer from both flanks splits them. |
+| 12 | Escort Run | 2 | Guarding a ship that isn't yours to fly | The Argus flies itself to a relay while bomber waves come for it from both sides. Fighters on it, hunt the bombers. |
+| 13 | Slingshot | 2 | Gravity as a drive | A gate past a planet closes at 4:50. A destroyer with no wings: only a route round the rim gets there. |
+| 14 | Into the Rift | 3 | Fog and scouts | Two cruisers and a bulwark posted round a relay in a rift, mines across its mouth. The scouts wait at the start until sent. |
+| 15 | Hold the Lane | 4 | The interdictor | A destroyer at half hull, two waves of three through the lane. The interdictor on its mouth drags them out torn and dazed. |
+| 16 | Guns or Land | 4 | Rake vs ships | Two bulwarks and a cruiser over a small base, a short clock. Their shields outlast it; the base doesn't. Rake. |
+| 17 | Last Stand | 5 | Focus fire and broadsides | A hurt flagship, three cruisers and bomber waves, three minutes until relief. Break the gun line one cruiser at a time. |
 
 **Defense** is two wing orders (`src/sim/plays.ts`, `WingOrder` in `world.ts`). Bombers keep doing what they were doing
 under both.
@@ -125,7 +138,7 @@ under both.
 - **Zone** (U) is a field, not a region with an edge: think of an electron's probability cloud. Each fighter wing puts
   out coverage that falls off from an anchor placed off the flagship, in a lobe stretched along the threat axis (the
   bearing to the nearest enemy ship). Its reach is what the wing can do: gun range plus what its speed covers in its
-  reaction time (`ZONE`; a keener stance reacts sooner). `coverage(world, side, x, z)` adds the lobes up, so overlaps are
+  reaction time (`ZONE`; a wing going harder reacts sooner). `coverage(world, side, x, z)` adds the lobes up, so overlaps are
   strong and a seam is the thin gap between two. A wing's chance of picking an enemy up grows with the coverage where
   that enemy is: sure and fast in the thick of it, and at an edge or in a seam it can slip through. It works blind. The
   table shows each field as a faint glow.
@@ -142,7 +155,8 @@ under both.
 
 How much each idea matters, from the intended play against the obvious wrong one over four seeds: Draw It, Hold the
 Zone and Shadow are won by their move and lost, in that order, by the plain torpedo run, by calling Man over and over, and by Zone;
-the pincer wins Split Shields in 86 s where torpedo runs take 230 s or lose; the escort, the rake and the last stand
+Hold the Deck is won by closing and then launching (about 205 s) and lost by launching at once or never;
+the pincer wins Split Shields (in about 175 s, the close-in included) where torpedo runs take 230 s or lose; the escort, the rake and the last stand
 are lost without their move. Round the rim reaches the Slingshot gate at 268 s of 290; straight through and wide round
 are both still short when it closes. Into the Rift with the scouts never sent is lost, and so is Hold the Lane with the
 interdictor fighting in the gun line.
@@ -179,7 +193,7 @@ interdictor fighting in the gun line.
 
 ## The fractal
 
-The same five words at every level: **target, play, stance (doctrine), formation, approach.**
+The same five words at every level: **target, play, how hard (doctrine), formation, approach.**
 
 - A **wing** takes them from you (quick battle) or from its captain (Armada).
 - A **ship** takes them from you (the flagship's orders) or from its admiral. A captain AI turns a ship's doctrine into

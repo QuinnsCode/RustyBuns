@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { BoxFilter, PLANS, curveOf, design, encodePlan, logFreqs } from "@rustybuns/gear";
+import { BoxFilter, GEAR_IDS, PLANS, curveOf, design, encodePlan, gear, logFreqs } from "@rustybuns/gear";
 import { chromePath, launchChrome, load, openTab, startVite, until } from "../../../scripts/chrome.ts";
 import { instantiateFm, type Exports } from "../src/engine/wasm.ts";
 import { RustBox, rustCurve } from "../src/speakers/rust.ts";
@@ -103,6 +103,18 @@ test.skipIf(!hasChrome)("pick a plan, swap the walls, brace them, pull it apart 
     const file = await page<{ bytes: number; glb: string }>("qspeakers.glb()");
     expect(file.glb).toBe("glTF");
     expect(file.bytes).toBeGreaterThan(10_000);
+    // Every speaker the rigs use has its own tab: a bass bin stands as built, its sheet's band takes the hat off the loop.
+    const boxes = await page<string[]>("qspeakers.state().boxes");
+    expect(boxes.length).toBe(GEAR_IDS.filter((id) => gear(id).speaker).length);
+    expect(await page<number>("document.querySelectorAll('.sp-tab').length")).toBe(PLANS.length + boxes.length);
+    expect(await page<boolean>("qspeakers.pick('horn-sub-21')")).toBe(true);
+    s = await state();
+    expect(s.plan).toBe("horn-sub-21");
+    expect(s.parts.length).toBeGreaterThan(0);
+    expect(await page<boolean>("document.querySelector('.sp-tools').hidden")).toBe(true);
+    const bin = await page<{ rms: number }>("qspeakers.render('box')");
+    expect(bin.rms).toBeLessThan(flat.rms);
+    expect(await page<boolean>("document.documentElement.scrollWidth <= innerWidth")).toBe(true);
     expect(tab.noise.filter((n) => !n.includes("fm_daw.wasm"))).toEqual([]);
     await tab.close();
   }

@@ -3,6 +3,7 @@
 // its own three: the line, the Speaker's flagship (an anchorage), then the Director's arrival (src/chase/core.ts). The Liberation
 // spools its jump drive the whole time. Catch them and the chase is shortened; let them jump and they rally, and dig
 // in at the next system. Between systems you choose how long to refit before jumping after them. Plain data, no DOM.
+import * as dm from "@rustybuns/util/dmath";
 import { FULL_FLEET, type Fleet } from "../sim/scenarios.ts";
 import type { ShipKind } from "../names.ts";
 
@@ -177,11 +178,11 @@ export const next = (c: Chase) => Math.min(CORE, c.system + (c.last === "caught"
 const reach = (system: number) => Math.max(0.4, 1.2 - 0.09 * system);
 
 /** The share of your losses made good after `t` watches: fast at first, then slower, and less the deeper you are. */
-export const refitAt = (c: Chase, t: number) => reach(next(c)) * (1 - Math.exp(-t));
+export const refitAt = (c: Chase, t: number) => reach(next(c)) * (1 - dm.exp(-t));
 /** Their rally after `t` watches, on the same scale. Straight, with no ceiling. */
 export const rallyAt = (t: number) => THEIR_RATE * t;
 /** "Jump in before here": past this many watches they gain more by waiting than you do. */
-export const mark = (c: Chase) => Math.max(0, Math.min(WAIT_MAX, Math.log(reach(next(c)) / THEIR_RATE)));
+export const mark = (c: Chase) => Math.max(0, Math.min(WAIT_MAX, dm.log(reach(next(c)) / THEIR_RATE)));
 
 // ---------------------------------------------------------------- the bonus mission between systems
 

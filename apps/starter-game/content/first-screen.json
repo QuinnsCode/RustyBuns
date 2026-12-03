@@ -10,5 +10,8 @@
   "partyCode": "party code",
   "join": "Join",
   "ready": "Ready",
-  "start": "Start"
+  "start": "Start",
+  "invite": "Invite",
+  "inviteCopied": "Invite link copied: whoever opens it and signs in lands in this party.",
+  "inviteSignIn": "You were invited to a party: sign in to join it."
 }

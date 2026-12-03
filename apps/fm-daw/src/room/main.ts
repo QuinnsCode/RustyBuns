@@ -23,7 +23,8 @@ import workletUrl from "../amp/worklet.ts?worker&url";
 import deskWorkletUrl from "./desk-worklet.ts?worker&url";
 import type { ToDesk } from "./desk-worklet.ts";
 import { WallLine, moduleButtons } from "./wall-page.ts";
-import { menuCard, speakersButton, tapTips } from "./menu-card.ts";
+import { menuCard, menuLesson, speakersButton, tapTips } from "./menu-card.ts";
+import { boardWords, chalkboard } from "./chalkboard.ts";
 import { PANELS, type Panel } from "../../circuits/wall-panels.ts";
 import { Desk, deskFor, deskOps, deskPlays, playerId, seshDesk, seshShape, shapeAt, shapeName, shapeOps, withChannel, withReturn, withSend, withShape, type Player, type ShapeAt, type Source } from "../mixer.ts";
 import { closeShape, openShape, refreshShape } from "../ui/shape-overlay.tsx";
@@ -462,12 +463,44 @@ function openSheetHere() {
 }
 function play() { phase = "play"; menu(); lock(); }
 
+// ---- a pad on the start card: the d-pad or the left stick moves through its titles and buttons, A opens a section or
+// presses the button (Walk in when none is picked), Start walks in; in the room, Start brings the card back ----
+const PAD_A = 0, PAD_START = 9, PAD_UP = 12, PAD_DOWN = 13;
+let padStick = 0;
+function padMenu(gp: { left: { y: number }; raw: number[] }) {
+  const dir = Math.abs(gp.left.y) > 0.5 ? Math.sign(gp.left.y) : 0, flick = dir !== padStick ? dir : 0;
+  padStick = dir;
+  const move = gp.raw.includes(PAD_DOWN) ? 1 : gp.raw.includes(PAD_UP) ? -1 : flick;
+  const card = $("menu"), stops = [...card.querySelectorAll<HTMLElement>("summary, button")].filter((e) => e.getClientRects().length);
+  const at = stops.findIndex((e) => e === document.activeElement);
+  if (move) {
+    const to = stops[at < 0 ? (move > 0 ? 0 : stops.length - 1) : clamp(at + move, 0, stops.length - 1)];
+    card.classList.add("pad");
+    to?.focus();
+    to?.scrollIntoView({ block: "nearest" });
+  }
+  if (gp.raw.includes(PAD_START)) play();
+  else if (gp.raw.includes(PAD_A)) (stops[at] ?? $("play")).click();
+}
+
 // ---- the front door's "First lesson" (paths.ts, ?lesson=guitar): lesson one starts itself, its card and its marker as
 // in the jam room (../studio/lessons.ts). Only the cabling one: the others bring a kit, which is the jam room's to do.
 const lessons = new Lessons({ get room() { return room; }, joined: false, reach: () => room });
-const lessonCard = mountLessonCard($("hud"), lessons, { done: "Done. That's your first rig: keep playing it" });
+const LESSON_DONE = "Done. That's your first rig: keep playing it";
+const lessonCard = mountLessonCard($("hud"), lessons, { done: LESSON_DONE });
+// the same lesson in three places: chalked on the board over the rack, in the start card's Lesson section, and on the
+// card at the top left while you play
+const board = chalkboard();
+scene.add(board.group);
 let lessonTick = 0, lessonMark: Mark | null = null;
-if (askedFor(location.search, "guitar")) { lessons.start("guitar"); lessonCard.frame(); }
+function lessonShown() {
+  const s = lessons.state();
+  lessonCard.frame();
+  lessonMark = s?.mark ?? null;
+  board.write(boardWords(s, LESSON_DONE));
+  menuLesson($("menu"), s);
+}
+if (askedFor(location.search, "guitar")) lessons.start("guitar");
 
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -483,6 +516,8 @@ function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   const gp = pad.poll();
+  if (phase === "menu") padMenu(gp);
+  else if (phase === "play" && gp.raw.includes(PAD_START)) { phase = "menu"; menu(); document.exitPointerLock?.(); }
   if (phase === "play") {
     const k = 2.4 * dt;
     room.you.pitch = clamp(room.you.pitch - gp.right.y * k * ctl.lookY * (ctl.invertY ? -1 : 1), -1.35, 1.25);
@@ -499,7 +534,7 @@ function frame(now: number) {
   syncPeople(dt, now);
   const a = aimed(room);
   gear.sync(room, a);
-  if (++lessonTick % 6 === 0) { lessonCard.frame(); lessonMark = lessons.state()?.mark ?? null; }
+  if (++lessonTick % 6 === 0) lessonShown();
   gear.mark(lessonMark && markAt(room, lessonMark), now / 1000);
   const heard = listen(room.studio.patch);
   sound(heard);
@@ -578,6 +613,8 @@ const harness = {
   returnFader: (aux: number, v: number) => setDesk(withReturn(shownDesk(), aux, { fader: v })),
   /** The lesson on now (null: none), and where its marker points. */
   lesson: () => ({ lesson: lessons.state(), marker: gear.marked }),
+  /** What the chalkboard over the rack says: its title, each line (done, next or neither) and the line under them. */
+  board: () => board.words(),
   /** Into the room, without asking for the mouse. */
   start: () => { phase = "play"; menu(); },
   /** Walk to (x, z); the seconds it took. The rack is the back wall (z = -3), the door end is z = 3. */
@@ -623,6 +660,14 @@ mountControls({
   onToggle: (open) => { if (open) document.exitPointerLock?.(); },
 });
 $("menu").innerHTML = menuCard();
+// the Lesson section's own buttons: start the lesson, or leave it (what you made stays)
+$("menu").addEventListener("click", (e) => {
+  const b = e.target instanceof Element ? e.target.closest("[data-lesson]") : null;
+  if (!(b instanceof HTMLElement)) return;
+  if (b.dataset.lesson === "start") lessons.start("guitar"); else lessons.leave();
+  lessonShown();
+});
+lessonShown();
 tapTips(document);
 speakersButton($("speakers"), false);
 $("play").addEventListener("click", play);

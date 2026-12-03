@@ -51,6 +51,9 @@ export const OP_LABEL: Record<OpKind, string> = {
   convert: "Convert", rig: "Rig", motion: "Text to motion", animate: "Animate",
 };
 
+/** Steps only a shape the owner approved on the Asset Queue may take (texture, remesh, rig, animation). */
+export const NEEDS_APPROVAL: OpKind[] = ["retexture", "refine", "remesh", "rig", "motion", "animate"];
+
 /** Steps whose result is the card's model from then on. */
 export const MAKES_MODEL: OpKind[] = ["retexture", "refine", "remesh", "resize", "uv-unwrap"];
 

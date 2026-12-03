@@ -22,6 +22,9 @@
 //   POST /api/folders {name}              new organizing folder in 000
 //   POST /api/upload?folder=&name=        an image dropped on the window (50 MB at most)
 //   POST /api/reveal {stage}              open a stage folder in Finder / Explorer
+//   POST /api/gemini-key {key}  DELETE /api/gemini-key   the Gemini key for pictures, kept like the Meshy key
+//   GET  /api/pictures                    the Pictures step: checks a batch at Gemini, saves what came back
+//   POST /api/pictures/{queue,prefaces,send,redo}       the queue.json, the prefaces, a confirmed batch, a redo
 //   GET  /img/<key>                       a card's image
 
 import type { HostContext } from "@rustybuns/shell-bun";
@@ -33,12 +36,17 @@ import { IMAGE_EXT } from "../engine/labels.ts";
 import { findBlender, openInBlender } from "../engine/blender.ts";
 import { cleanFolder, INBOX, PROMPT_EXT, RAW, READY, SENT, Workspace, type Engine } from "../engine/workspace.ts";
 import { estimateConcept, type ConceptParams, type OpKind, type OpParams } from "../engine/ops.ts";
-import { json, readBody as body } from "@rustybuns/util/http";
+import { json, parseJson, readBody as body } from "@rustybuns/util/http";
+import { obj, opt, str } from "@rustybuns/util/guard";
+import { Gemini, GeminiError } from "../engine/gemini.ts";
+import { Pictures, TO_CHECK } from "../engine/pictures.ts";
 
 const OP_KINDS: OpKind[] = ["retexture", "refine", "remesh", "resize", "uv-unwrap", "convert", "rig", "motion", "animate"];
 
 let ws: Workspace | null = null;
 let keyCache: string | null | undefined;
+let pics: Pictures | null = null;
+let geminiCache: string | null | undefined;
 
 const bad = (msg: string, status = 400) => json({ error: msg }, status);
 const expand = (p: string) => resolve(p.replace(/^~(?=$|\/)/, homedir()));
@@ -47,7 +55,7 @@ const checkedBy = <T,>(v: unknown, fallback: T): T => (v && typeof v === "object
 const strings = (v: unknown) => (Array.isArray(v) ? v.map(String) : undefined);
 
 /** Test hook. */
-export function _reset() { ws?.stop(); ws = null; keyCache = undefined; }
+export function _reset() { ws?.stop(); ws = null; pics = null; keyCache = undefined; geminiCache = undefined; }
 
 // The key lives in the app's data dir, readable by this user only. Never in the workspace.
 const keyFile = (ctx: HostContext) => join(ctx.dataDir, "meshy-key");
@@ -56,6 +64,15 @@ function readKey(ctx: HostContext): string | null {
   if (keyCache === undefined) keyCache = existsSync(keyFile(ctx)) ? readFileSync(keyFile(ctx), "utf8").trim() || null : null;
   return keyCache ?? null;
 }
+
+// The Gemini key (pictures only) is kept the same way, in its own file.
+const geminiFile = (ctx: HostContext) => join(ctx.dataDir, "gemini-key");
+function readGemini(ctx: HostContext): string | null {
+  if (process.env.GEMINI_API_KEY) return process.env.GEMINI_API_KEY;
+  if (geminiCache === undefined) geminiCache = existsSync(geminiFile(ctx)) ? readFileSync(geminiFile(ctx), "utf8").trim() || null : null;
+  return geminiCache ?? null;
+}
+const Redo = obj({ file: str(200), prompt: opt(str(4000, { min: 0 })), example: opt(obj({ name: str(200), data: str(Infinity) })) });
 
 export interface Settings {
   maxQueued: number;
@@ -156,7 +173,8 @@ export default {
       if (path === "/api/status") {
         const key = readKey(ctx);
         return json({
-          hasKey: !!key, keyFromEnv: !!process.env.MESHY_API_KEY, blender: !!findBlender(),
+          hasKey: !!key, keyFromEnv: !!process.env.MESHY_API_KEY,
+          hasGeminiKey: !!readGemini(ctx), geminiKeyFromEnv: !!process.env.GEMINI_API_KEY, blender: !!findBlender(),
           workspace: ws && { dir: ws.dir, name: basename(ws.dir) },
           recent: await recent(ctx), home: homedir(), settings: await settings(ctx),
         });
@@ -175,6 +193,21 @@ export default {
       if (path === "/api/key" && req.method === "DELETE") {
         if (existsSync(keyFile(ctx))) unlinkSync(keyFile(ctx));
         keyCache = null;
+        return json({ ok: true });
+      }
+      if (path === "/api/gemini-key" && req.method === "POST") {
+        const key = String((await body<"key">(req)).key ?? "").trim();
+        if (!key) return bad("paste a key first");
+        try { await new Gemini(key).check(); }
+        catch (e) { return bad(e instanceof GeminiError ? e.friendly : String(e), e instanceof GeminiError && e.friendly.includes("rejected") ? 401 : 502); }
+        await Bun.write(geminiFile(ctx), key);
+        try { chmodSync(geminiFile(ctx), 0o600); } catch {}
+        geminiCache = key;
+        return json({ ok: true });
+      }
+      if (path === "/api/gemini-key" && req.method === "DELETE") {
+        if (existsSync(geminiFile(ctx))) unlinkSync(geminiFile(ctx));
+        geminiCache = null;
         return json({ ok: true });
       }
       if (path === "/api/balance") {
@@ -226,10 +259,13 @@ export default {
         const confirmed = await confirmedSyncs(ctx);
         await ws.open({ trustSync: (s) => confirmed[resolve(dir)] === s.dir });
         ws.start();
+        const opened = pics = await new Pictures(ws.dir, () => readGemini(ctx)).open();
+        // Texture, remesh, rig and animation wait for the owner's approval on the Asset Queue.
+        ws.waits = (file) => opened.wait(file);
         await remember(ctx, ws.dir);
         return json({ dir: ws.dir, name: basename(ws.dir) });
       }
-      if (path === "/api/workspace/close" && req.method === "POST") { ws?.stop(); ws = null; return json({ ok: true }); }
+      if (path === "/api/workspace/close" && req.method === "POST") { ws?.stop(); ws = null; pics = null; return json({ ok: true }); }
 
       if (path === "/api/animations") {
         const key = readKey(ctx);
@@ -248,6 +284,36 @@ export default {
         }
       }
       if (!ws) return bad("no workspace open", 409);
+      if (path.startsWith("/api/pictures") && pics) {
+        const p = pics;
+        const act = path.slice("/api/pictures".length);
+        try {
+          if (act === "" && req.method === "GET") {
+            try { await p.poll(); } catch (e) { return json({ ...p.summary(), error: e instanceof GeminiError ? e.friendly : (e as Error).message }); }
+          } else if (req.method !== "POST") return bad("no such route", 404);
+          else if (act === "/queue") {
+            const data = await readCapped(req, MAX_UPLOAD);
+            if (!data) return bad("queue.json is too big", 413);
+            const loaded = await p.setQueue(parseJson(new TextDecoder().decode(data)));
+            if (ws) ws.version++;
+            return json({ ...p.summary(), loaded });
+          } else if (act === "/prefaces") await p.setPrefaces(await body<"character" | "props" | "suffix">(req));
+          else if (act === "/send") {
+            const b = await body<"test" | "dollars">(req);
+            if (typeof b.dollars !== "number") return bad("confirm the price first", 402);
+            const sent = await p.send(b.test === true, b.dollars);
+            return json({ ...p.summary(), sent });
+          } else if (act === "/redo") {
+            const data = await readCapped(req, MAX_UPLOAD);
+            if (!data) return bad("the example picture is too big", 413);
+            const r = Redo(parseJson(new TextDecoder().decode(data)));
+            await p.redo(r.file, { prompt: r.prompt, example: r.example && { name: r.example.name, data: Buffer.from(r.example.data, "base64") } });
+          } else return bad("no such route", 404);
+        } catch (e) {
+          return bad(e instanceof GeminiError ? e.friendly : String((e as Error).message ?? e));
+        }
+        return json(p.summary());
+      }
       if (path === "/api/jobs") {
         await ws.scan();
         return json(ws.summary());
@@ -379,7 +445,7 @@ export default {
       }
       if (path === "/api/reveal" && req.method === "POST") {
         const stage = String((await body<"stage">(req)).stage ?? "");
-        const sub = { inbox: INBOX, sent: join(INBOX, SENT), raw: RAW, ready: READY, root: "" }[stage];
+        const sub = { inbox: INBOX, sent: join(INBOX, SENT), raw: RAW, ready: READY, root: "", pictures: TO_CHECK }[stage];
         if (sub === undefined) return bad("unknown stage");
         reveal(ws.path(sub));
         return json({ ok: true });

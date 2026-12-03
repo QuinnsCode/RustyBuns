@@ -728,7 +728,7 @@ export const ProfilePageNoDeps = Def.make({
       h.button.attr("type", "button").class("galaxy-back").on("click", PageMessage.ClickedBack()).children(icon(h, "back"), "Back to my world"));
     if (landing) return landingView(h, explain, who, h.props.mine);
     const asks = ideasFor(page), links = linksFor(origin, room);
-    const line = claudeStart(links), promptText = prompt(links);
+    const line = claudeStart(links, made || flow.world === "made"), promptText = prompt(links);
     const { state, agent: artist } = flow, inside = flows.connected(flow), past_gate = inside || state === "lost";
     // Which agent this is, for the words that bring it back: Claude Code's terminal, or any other's chat.
     const claude = flow.via === "line" || (flow.via === null && (artist === null || artist === "Claude Code"));

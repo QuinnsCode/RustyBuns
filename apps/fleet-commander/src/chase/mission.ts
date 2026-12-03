@@ -3,19 +3,20 @@
 //   convoy  three Lumidian supply haulers run for the lane out. Each one you kill slows their rally.
 //   rescue  a crippled destroyer of yours is adrift and Lumidian corvettes are closing. Kill them and she joins you.
 // Plain data and a brain on the seeded sim, no DOM.
+import * as dm from "@rustybuns/util/dmath";
 import type { Role, ShipKind } from "../names.ts";
-import { addShip, fx, say, ship, type Ship, type World } from "../sim/world.ts";
+import { CHASE_MAP, addShip, fx, say, ship, type Ship, type World } from "../sim/world.ts";
 import type { MissionId, Prize } from "./campaign.ts";
 
 /** Where the convoy runs to, the hyperspace lane out, and how close counts as gone. */
-export const EXIT = { x: 1200, z: -850, r: 160 };
+export const EXIT = { x: 1200 * CHASE_MAP.spread, z: -850 * CHASE_MAP.spread, r: 160 * CHASE_MAP.spread };
 /** How fast a laden hauler makes way: slower than your flagship, so a straight chase gets there. */
-const LADEN = 12;
+const LADEN = 12 * CHASE_MAP.spread;
 /** The haulers: what hull they sail on (a tender hull, its racks full of stores, not mines) and their names. */
 const HAULERS = ["Sheaf", "Tithe Barge", "Grain Ark"];
 const HAULER: ShipKind = "minelayer";
 /** The adrift destroyer: who she is, and the share of hull she has left when you get there. */
-export const STRAY = { name: "Steadfast", hull: 0.45, x: 150, z: 650 };
+export const STRAY = { name: "Steadfast", hull: 0.45, x: 150 * CHASE_MAP.spread, z: 650 * CHASE_MAP.spread };
 const CORVETTES = 4;
 
 export interface MissionState {
@@ -41,6 +42,7 @@ export function missionSetup(w: World, id: MissionId, add: Add): MissionState {
       // Laden with stores, not armour: half a tender's plating, a third of its shields.
       s.name = name; s.hull = s.hullMax *= 0.5; s.shield = s.shieldMax *= 0.35;
       s.order = { k: "move", x: EXIT.x, z: EXIT.z };
+      s.most = LADEN;
       m.goal.push(s.id);
     });
     add("corvette", 100, -300, ["interceptor"]);
@@ -67,11 +69,10 @@ export function missionRules(w: World, m: MissionState, limit: number) {
       const s = ship(w, id);
       if (!s) continue;
       s.order = { k: "move", x: EXIT.x, z: EXIT.z };
-      s.v = Math.min(s.v, LADEN);
-      if (Math.hypot(s.x - EXIT.x, s.z - EXIT.z) < EXIT.r) {
+      if (dm.hypot(s.x - EXIT.x, s.z - EXIT.z) < EXIT.r) {
         // Into the lane, stores and all: gone to the rally.
         s.dead = true; m.escaped.push(id);
-        fx(w, "jump", "rim", s.x + 600, s.z + 300, s.x, s.z);
+        fx(w, "jump", "rim", s.x + 600 * CHASE_MAP.spread, s.z + 300 * CHASE_MAP.spread, s.x, s.z);
         say(w, "navy", "Sensors", `The ${s.name} made the lane.`);
       }
     }

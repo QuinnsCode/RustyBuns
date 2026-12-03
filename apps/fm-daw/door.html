@@ -3,8 +3,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#0f1013" />
 <title>Qollab Studio</title>
+<script>if (new URLSearchParams(location.search).get("menu") === "1") document.documentElement.classList.add("menu");</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%231d1f23%22/%3E%3Cpath d=%22M2 9h2l2-5 2 9 2-7 2 3h2%22 fill=%22none%22 stroke=%22%23ff6b4a%22 stroke-width=%221.6%22/%3E%3C/svg%3E" />
 <style>
+  /* the level select (?menu=1, src/menu.ts) builds its own page: the door's own pieces stand aside, its dialogs stay */
+  html.menu body > :not(#menu, dialog, script) { display: none !important; }
   html, body { margin: 0; min-height: 100%; background: #0f1013; color: #f4f1ea; font: 400 15px/1.45 var(--qs-body), system-ui, sans-serif; }
   main { box-sizing: border-box; max-width: 1080px; margin: 0 auto; padding: 28px 16px 32px; }
   h1 { font: 600 40px/1 var(--qs-head), sans-serif; letter-spacing: .02em; margin: 0 0 6px; }
@@ -30,6 +33,40 @@
   .lane:hover button, .lane button:focus-visible, .lane[aria-current="true"] button { background: color-mix(in srgb, var(--tone) 28%, #101216); box-shadow: 0 0 0 2px var(--tone), 0 0 28px color-mix(in srgb, var(--tone) 45%, transparent); outline: none; }
   .apps { margin: 0; padding: 12px 18px 14px 36px; display: grid; align-content: start; gap: 8px 24px; text-align: left; font: 600 17px/1.3 var(--qs-body), system-ui, sans-serif; }
   .lane .apps { border-top: 0; border-radius: 0 0 18px 18px; opacity: var(--list, 1); }
+  /* the card's backing, drawn not downloaded and none of it moves: worn ink grain and amp grille cloth on every card,
+     a club's haze rising in the lane's tone, and each lane's own gear faint behind its list. Learn a fretboard's
+     strings and frets, Studio a speaker cone, Event a cymbal's lathing and a flight case's riveted corners. Strokes
+     stay under 20% so every line of the list keeps its contrast */
+  .lane .apps {
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .96 0 0 0 0 .94 0 0 0 0 .9 .22 0 0 0 -.08'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    --weave: repeating-linear-gradient(45deg, #f4f1ea08 0 1px, transparent 1px 5px), repeating-linear-gradient(-45deg, #f4f1ea08 0 1px, transparent 1px 5px);
+    --haze: radial-gradient(120% 70% at 30% 115%, color-mix(in srgb, var(--tone) 16%, transparent), transparent 70%);
+    background-image: var(--grain), var(--motif, none), var(--weave), var(--haze);
+    background-repeat: repeat, no-repeat, repeat, no-repeat, no-repeat;
+  }
+  .lane[data-lane="learn"] .apps {
+    --motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none' stroke='%232dd4bf'%3E%3Crect x='54' width='46' height='100' fill='%232dd4bf' fill-opacity='.035' stroke='none'/%3E%3Cpath vector-effect='non-scaling-stroke' stroke-opacity='.22' stroke-width='7' d='M54 6H100'/%3E%3Cpath vector-effect='non-scaling-stroke' stroke-opacity='.15' stroke-width='3' d='M54 19H100M54 31H100M54 42H100M54 52H100M54 61H100M54 69H100M54 76H100M54 82H100M54 87H100M54 91.5H100M54 95.5H100'/%3E%3Cg stroke-opacity='.24'%3E%3Cpath vector-effect='non-scaling-stroke' stroke-width='.8' d='M58 0V100'/%3E%3Cpath vector-effect='non-scaling-stroke' stroke-width='1' d='M66 0V100'/%3E%3Cpath vector-effect='non-scaling-stroke' stroke-width='1.3' d='M74 0V100'/%3E%3Cpath vector-effect='non-scaling-stroke' stroke-width='1.6' d='M82 0V100'/%3E%3Cpath vector-effect='non-scaling-stroke' stroke-width='2' d='M90 0V100'/%3E%3Cpath vector-effect='non-scaling-stroke' stroke-width='2.4' d='M98 0V100'/%3E%3C/g%3E%3Cg fill='%232dd4bf' fill-opacity='.2' stroke='none'%3E%3Cellipse cx='77' cy='36.5' rx='2.6' ry='1.1'/%3E%3Cellipse cx='77' cy='56.5' rx='2.6' ry='1.1'/%3E%3Cellipse cx='77' cy='72.5' rx='2.6' ry='1.1'/%3E%3Cellipse cx='77' cy='84.5' rx='2.6' ry='1.1'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: auto, 100% 100%, auto, 100% 100%, 100% 100%;
+  }
+  .lane[data-lane="studio"] .apps {
+    --motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200' fill='none' stroke='%23fb923c'%3E%3Ccircle cx='100' cy='100' r='94' stroke-width='7' stroke-opacity='.13'/%3E%3Ccircle cx='100' cy='100' r='85' stroke-width='1.5' stroke-opacity='.24'/%3E%3Ccircle cx='100' cy='100' r='72' stroke-width='1' stroke-opacity='.15'/%3E%3Ccircle cx='100' cy='100' r='60' stroke-width='1' stroke-opacity='.15'/%3E%3Ccircle cx='100' cy='100' r='48' stroke-width='1' stroke-opacity='.15'/%3E%3Ccircle cx='100' cy='100' r='27' stroke-width='1.5' stroke-opacity='.24' fill='%23fb923c' fill-opacity='.05'/%3E%3Cg fill='%23fb923c' fill-opacity='.24' stroke='none'%3E%3Ccircle cx='100' cy='3' r='3'/%3E%3Ccircle cx='197' cy='100' r='3'/%3E%3Ccircle cx='100' cy='197' r='3'/%3E%3Ccircle cx='3' cy='100' r='3'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: auto, 340px 340px, auto, 100% 100%;
+    background-position: 0 0, right -90px bottom -90px, 0 0, 0 0;
+  }
+  .lane[data-lane="event"] .apps {
+    --motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200' fill='none' stroke='%23818cf8' stroke-opacity='.12'%3E%3Cg stroke-width='.8'%3E%3Ccircle cx='100' cy='100' r='96'/%3E%3Ccircle cx='100' cy='100' r='91'/%3E%3Ccircle cx='100' cy='100' r='86'/%3E%3Ccircle cx='100' cy='100' r='81'/%3E%3Ccircle cx='100' cy='100' r='76'/%3E%3Ccircle cx='100' cy='100' r='71'/%3E%3Ccircle cx='100' cy='100' r='66'/%3E%3Ccircle cx='100' cy='100' r='61'/%3E%3Ccircle cx='100' cy='100' r='56'/%3E%3Ccircle cx='100' cy='100' r='51'/%3E%3Ccircle cx='100' cy='100' r='46'/%3E%3Ccircle cx='100' cy='100' r='41'/%3E%3Ccircle cx='100' cy='100' r='36'/%3E%3C/g%3E%3Ccircle cx='100' cy='100' r='24' stroke-width='1.5' stroke-opacity='.24' fill='%23818cf8' fill-opacity='.05'/%3E%3Ccircle cx='100' cy='100' r='5' stroke-width='1.5' stroke-opacity='.2'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' fill='none' stroke='%23818cf8' stroke-opacity='.42' stroke-width='1.5'%3E%3Cpath d='M2 2V38H38V24H16V2Z' stroke-linejoin='round'/%3E%3Cg fill='%23818cf8' fill-opacity='.42' stroke='none'%3E%3Ccircle cx='9' cy='17' r='2'/%3E%3Ccircle cx='23' cy='31' r='2'/%3E%3C/g%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' fill='none' stroke='%23818cf8' stroke-opacity='.42' stroke-width='1.5'%3E%3Cpath d='M38 2V38H2V24H24V2Z' stroke-linejoin='round'/%3E%3Cg fill='%23818cf8' fill-opacity='.42' stroke='none'%3E%3Ccircle cx='31' cy='17' r='2'/%3E%3Ccircle cx='17' cy='31' r='2'/%3E%3C/g%3E%3C/svg%3E");
+    background-repeat: repeat, no-repeat, no-repeat, no-repeat, repeat, no-repeat;
+    background-size: auto, 440px 440px, 36px 36px, 36px 36px, auto, 100% 100%;
+    background-position: 0 0, right -150px bottom -150px, left 6px bottom 6px, right 6px bottom 6px, 0 0, 0 0;
+  }
+  /* a short card (a phone, a short screen): the neck's top frets only, not the whole neck squeezed into a grid, and
+     no case corners where the list runs to the card's foot */
+  @media (max-width: 599px), (max-height: 640px) {
+    .lane[data-lane="learn"] .apps { background-size: auto, 100% max(100%, 560px), auto, 100% 100%, 100% 100%; background-position: 0 0, 0 0, 0 0, 0 0, 0 0; }
+    .lane[data-lane="event"] .apps { background-size: auto, 300px 300px, 0 0, 0 0, auto, 100% 100%; background-position: 0 0, right -110px bottom -150px, 0 0, 0 0, 0 0, 0 0; }
+  }
   .apps li::marker { color: var(--tone); }
   .apps a { color: #f4f1ea; font-family: var(--q-thick); font-weight: 400; letter-spacing: .02em; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--tone) 55%, transparent); text-underline-offset: 3px; white-space: nowrap; }
   .apps a:hover, .apps a:focus-visible { color: var(--tone); text-decoration-color: currentColor; }
@@ -329,5 +366,5 @@
   <p class="why" role="alert"></p>
   <button class="back" type="button">Back</button>
 </dialog>
-<script type="module" src="/src/front.ts"></script>
+<script type="module" src="/src/door-page.ts"></script>
 </body></html>
