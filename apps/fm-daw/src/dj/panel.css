@@ -70,7 +70,7 @@
 .dj-deck.over { border-color: #ff6b4a; }
 /* someone else's deck: its play, cue, sync, hot cues and jumps reach them; the pitch, loops and jog are theirs alone */
 .dj-deck.far { border-style: dashed; }
-.dj-deck.far .dj-pitchcol, .dj-deck.far .dj-loops { opacity: 0.35; pointer-events: none; }
+.dj-deck.far .dj-pitchcol, .dj-deck.far .dj-loops, .dj-deck.far .dj-range, .dj-deck.far .dj-mt, .dj-deck.far .dj-motor > :not(.dj-mode) { opacity: 0.35; pointer-events: none; }
 /* a YouTube deck: no beat, so no loops or sync; the pitch fader is its speed */
 .dj-deck.tube .dj-loops, .dj-deck.tube .dj-sync { opacity: 0.35; pointer-events: none; }
 .dj-top { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
@@ -100,7 +100,7 @@
 .dj-jogrow { position: relative; flex: 1; min-height: 140px; container-type: size; display: grid; place-items: center; }
 .dj-wheel { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); touch-action: none; cursor: grab; display: block; }
 .dj-wheel:active { cursor: grabbing; }
-#dj .dj-mode { position: absolute; top: 0; right: 0; min-height: 26px; font-size: 12px; }
+#dj .dj-mode { min-height: 32px; min-width: 32px; font-size: 12px; }
 #dj .dj-mode.on { background: var(--dj-on); border-color: var(--dj-read); color: var(--dj-ink); }
 .dj-transport { display: flex; gap: 8px; align-items: center; flex: none; }
 .dj-transport-side { margin-left: auto; justify-content: flex-end; }
@@ -156,7 +156,7 @@
 #dj .dj-range:focus-visible { outline: none; border-color: var(--acc); }
 .dj-motor { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
 .dj-body { grid-template-columns: minmax(0, 1fr) 64px; }
-.dj-pitchcol .dj-pitch { height: 200px; }
+.dj-pitchcol .dj-pitch { height: auto; flex: 1; width: 32px; }
 .dj-deck { align-content: start; }
 /* the nudge (a tap each press, the 10x one held), Settings, a locked wheel, and the close-up you can grab */
 .dj-nudge { display: flex; gap: 4px; }
@@ -222,3 +222,30 @@ body > .lesson-ask.lesson-float { z-index: 41; }
 .dj-jogrow > .dj-wheel, .dj-jogrow::after { grid-area: 1 / 1; }
 .dj-jogrow::after { content: ""; width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); border-radius: 50%; pointer-events: none; mix-blend-mode: screen; background: conic-gradient(from -70deg, transparent 0deg, rgba(255, 255, 255, 0.11) 28deg, transparent 62deg, transparent 180deg, rgba(255, 255, 255, 0.06) 208deg, transparent 242deg); -webkit-mask: radial-gradient(circle closest-side, transparent 36%, #000 37%, #000 73%, transparent 74%); mask: radial-gradient(circle closest-side, transparent 36%, #000 37%, #000 73%, transparent 74%); }
 :root[data-theme="light"] .dj-jogrow::after { display: none; }
+
+/* the owner's deck layout (12-03): the name scrolls when it's long, the letter by the overview, the controls in the platter's corners */
+.dj-name-run { white-space: nowrap; }
+.dj-name.long { text-overflow: clip; }
+.dj-name.long .dj-name-run { display: inline-block; animation: dj-name-run var(--run-s, 10s) ease-in-out infinite alternate; }
+@keyframes dj-name-run { 0%, 15% { transform: none; } 85%, 100% { transform: translateX(var(--run, 0)); } }
+@media (prefers-reduced-motion: reduce) { .dj-name.long { text-overflow: ellipsis; } .dj-name.long .dj-name-run { display: inline; animation: none; } }
+.dj-overrow { display: flex; gap: 6px; align-items: stretch; flex: none; }
+.dj-overrow .dj-letter { height: auto; width: 26px; font-size: 15px; }
+.dj-overrow .dj-over { flex: 1; width: auto; min-width: 0; }
+.dj-pads { align-items: center; }
+#dj .dj-pads .dj-range { width: 72px; flex: none; }
+.dj-corner { position: absolute; z-index: 1; display: flex; gap: 4px; }
+.dj-tl { top: 0; left: 0; }
+.dj-tr { top: 0; right: 0; display: grid; grid-template-columns: auto auto; grid-template-areas: "mode weight" ". start" ". brake"; gap: 2px 6px; align-items: center; justify-items: center; }
+.dj-tr > .dj-mode { grid-area: mode; }
+.dj-tr > :nth-child(2) { grid-area: weight; }
+.dj-tr > :nth-child(3) { grid-area: start; }
+.dj-tr > :nth-child(4) { grid-area: brake; justify-self: end; transform: translateX(10px); }
+.dj-bl { bottom: 0; left: 0; flex-direction: column; }
+.dj-bl .dj-hot { flex-direction: column; }
+.dj-br { bottom: 0; right: 0; }
+#dj .dj-corner button { min-height: 32px; min-width: 32px; padding: 0 6px; }
+#dj .dj-br .dj-mt { width: auto; min-width: 48px; }
+.dj-body { grid-template-columns: minmax(0, 1fr) 44px; }
+.dj-pitchcol { justify-content: stretch; }
+@media (max-width: 899px) { .dj-pitchcol .dj-pitch { flex: none; height: calc(min(88vw, 52vh) + 52px); } }
