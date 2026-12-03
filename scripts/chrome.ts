@@ -336,7 +336,10 @@ export async function startVite(cwd: string, node = needsNode(cwd)): Promise<{ u
   // Read vite's output as it comes: an unread pipe can fill and stall vite before it serves, and the last lines say
   // why it never came up (#7012).
   let said = "";
-  const read = (s: ReadableStream<Uint8Array>) => (async () => { for await (const c of s.pipeThrough(new TextDecoderStream())) said = (said + c).slice(-8000); })().catch(() => {});
+  const read = (s: ReadableStream<Uint8Array>) => (async () => {
+    const text = new TextDecoder();
+    for await (const c of s) said = (said + text.decode(c, { stream: true })).slice(-8000);
+  })().catch(() => {});
   const drained = Promise.all([read(server.stdout), read(server.stderr)]);
   const tail = () => said.trim().split("\n").slice(-8).join("\n");
   for (let i = 0; i < 120; i++) {
