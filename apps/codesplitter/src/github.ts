@@ -373,7 +373,9 @@ async function localStarter(env: Env): Promise<LocalFolder | null> {
     if (!m || m[1] === "120000") return null;
     const path = m[3]!.slice(STARTER.folder.length + 1);
     if (m[1] === "160000") files.push({ path, mode: "160000", commit: m[2]! });
-    else if (existsSync(join(root, m[3]!))) files.push({ path, mode: m[1] === "100755" ? "100755" : "100644", data: new Uint8Array(readFileSync(join(root, m[3]!))) });
+    // A sparse or half-made checkout lacks some: then GitHub's copy, never a game with files missing.
+    else if (!existsSync(join(root, m[3]!))) return null;
+    else files.push({ path, mode: m[1] === "100755" ? "100755" : "100644", data: new Uint8Array(readFileSync(join(root, m[3]!))) });
   }
   return ls.code || !files.length ? null : { files, sha };
 }
