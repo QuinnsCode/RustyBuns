@@ -91,7 +91,6 @@
 .dj-video[hidden] { display: none; }
 .dj-video iframe { width: 100%; height: 100%; border: 0; display: block; }
 .dj-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 8px; }
-.dj-b .dj-body { grid-template-columns: 40px minmax(0, 1fr); }
 .dj-controls { display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; }
 /* the club player: pads over the jog wheel, the big CUE and PLAY under it */
 .dj-pads { display: flex; gap: 4px 10px; flex-wrap: wrap; justify-content: space-between; flex: none; }
@@ -157,7 +156,6 @@
 #dj .dj-range:focus-visible { outline: none; border-color: var(--acc); }
 .dj-motor { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
 .dj-body { grid-template-columns: minmax(0, 1fr) 64px; }
-.dj-b .dj-body { grid-template-columns: 64px minmax(0, 1fr); }
 .dj-pitchcol .dj-pitch { height: 200px; }
 .dj-deck { align-content: start; }
 /* the nudge (a tap each press, the 10x one held), Settings, a locked wheel, and the close-up you can grab */

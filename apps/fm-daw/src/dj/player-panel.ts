@@ -362,7 +362,8 @@ export function playerFace(h: PlayerHost) {
   const controls = el("div", { class: "dj-controls" });
   controls.append(pads, jogRow, transport);
   const body = el("div", { class: "dj-body" });
-  body.append(side ? pitchCol : controls, side ? controls : pitchCol);
+  // both decks the same way round, the pitch column on the right: a DJ moves between them without relearning one
+  body.append(controls, pitchCol);
   box.append(top, overview, video, body);
   box.addEventListener("dragover", (e) => { e.preventDefault(); box.classList.add("over"); });
   box.addEventListener("dragleave", () => box.classList.remove("over"));
