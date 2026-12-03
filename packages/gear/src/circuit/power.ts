@@ -20,7 +20,7 @@
 //   ceiling, so the dips clip less than the peaks, and near cutoff the crossover
 //   notch grows. That is the throb an optical trem on the floor doesn't have.
 //
-// native/crates/fm_daw/src/circuit.rs `PushPull` is this, step for step.
+// native/crates/q_amp/src/solver.rs `PushPull` is this, step for step.
 
 /** The supply at idle, volts. */
 export const B_PLUS = 450;
