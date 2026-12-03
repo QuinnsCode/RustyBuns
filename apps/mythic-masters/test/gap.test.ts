@@ -1,0 +1,17 @@
+import { expect, test } from "bun:test";
+import { bandOf, GAP_FAR, GAP_OVER, GAP_TAKES, gapLine, gapTag } from "../src/gap.ts";
+
+// A level-5 lead walking into a level-58 wild one far down the road: the Book says both levels and to walk away.
+test("the Book names both levels and warns at a far gap, in every take", () => {
+  expect(bandOf(5 + GAP_FAR, 5)).toBe("far");
+  expect(bandOf(5 + GAP_OVER, 5)).toBe("over");
+  expect(bandOf(5 + GAP_OVER - 1, 5)).toBe("even");
+  expect(bandOf(5 - GAP_OVER, 5)).toBe("under");
+  for (const k of GAP_TAKES) {
+    const line = gapLine(k, "Hoop Snake", 58, "Hodag", 5);
+    expect(line).toContain("58");
+    expect(line).toMatch(/\b5\b/);
+    expect(gapTag(k, 58, 5)).not.toBe("");
+    expect(gapTag(k, 6, 5)).toBe("");
+  }
+});
