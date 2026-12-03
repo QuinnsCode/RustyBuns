@@ -4,10 +4,12 @@
 // scripts/ci-apps.ts, so CI runs its tests. Then: `bun install`,
 // `cd apps/<id> && bun run dev`. The same starter as a codeSplitter repo of your own is the "New game" button on the eqosys
 // Studio page (POST /api/github/starter). What's left by hand, the eqosys listing and the sign-in site, is in the new README.
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+// `bun run new-game --vendor` repacks util and ui into apps/starter-game/vendor, which a new game installs from until
+// 0.1.12 is on npm (#6842, see standalone in apps/codesplitter/src/starter.ts).
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { help } from "./help.ts";
-import { STARTER, isStarterText, renameStarter, starterNames, type StarterNames } from "../apps/codesplitter/src/starter.ts";
+import { STARTER, VENDOR, isStarterText, renameStarter, starterNames, type StarterNames } from "../apps/codesplitter/src/starter.ts";
 
 /** Folders a copy leaves behind: installs and builds. */
 const SKIP = new Set(["node_modules", "dist", ".wrangler", ".rustybuns"]);
@@ -51,8 +53,20 @@ export function withCiRow(ci: string, n: StarterNames): string {
   return ci.slice(0, after + 1) + row + ci.slice(after + 1);
 }
 
+/** Packs the workspace packages a new game takes from its vendor/ folder into the starter's, under VENDOR's names (#6842). */
+export async function packVendor(root: string): Promise<string[]> {
+  const out = join(root, STARTER.folder);
+  for (const [name, file] of Object.entries(VENDOR)) {
+    const dir = join(root, "packages", name.split("/")[1]!);
+    const packed = (await Bun.$`bun pm pack --destination ${join(out, "vendor")} --quiet`.cwd(dir).text()).trim().split("\n").at(-1)!;
+    renameSync(packed, join(out, file));
+  }
+  return Object.values(VENDOR);
+}
+
 if (import.meta.main) {
   help(import.meta.path);
+  if (process.argv.includes("--vendor")) { console.log(`packed ${(await packVendor(join(import.meta.dir, ".."))).join(", ")} into ${STARTER.folder}`); process.exit(0); }
   const argv = process.argv.slice(2), id = argv.find((a) => !a.startsWith("--")) ?? "";
   const t = argv.indexOf("--title"), title = t >= 0 ? argv[t + 1] : undefined;
   const n = starterNames(id, title);

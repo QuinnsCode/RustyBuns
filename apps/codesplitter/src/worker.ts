@@ -13,6 +13,7 @@ import { programRoutes } from "./programs.ts";
 import { sshKeyRoutes } from "./ssh-keys.ts";
 import { sshRemoteRoutes } from "./ssh-remote.ts";
 import { chartRoutes, serveChart, sweepCharts } from "./charts.ts";
+import { serveUnkernel } from "./unkernel.ts";
 import { rankOf } from "./policy.ts";
 import { FileCommitted, FileTexts, fromText, text } from "./lines.ts";
 import { mainClosed, policyClosed, protectRoute } from "./protect.ts";
@@ -345,6 +346,8 @@ async function route(req: Request, env: Env): Promise<Response> {
   if (p[0] === "invite" && p[1] && !p[2] && req.method === "GET") return invitePage(req, env, p[1]);
   // GET /charts/:day/:file?exp=&sig=  a saved chart, while its signed link is good (charts.ts)
   if (p[0] === "charts") return (await serveChart(req, env, url)) ?? new Response("not found", { status: 404 });
+  // GET /unkernel/:version/:file  the Terminal tab's pinned kernel, Alpine image and licenses, ranges too (unkernel.ts)
+  if (p[0] === "unkernel") return serveUnkernel(req, env, p);
   // GET /install.sh  the CLI in one line, fetched from /cli.js on this site (install.ts)
   if (p[0] === "install.sh" && !p[1] && req.method === "GET") return installScript(url.origin);
   // GET /agent.md  a prompt to hand your own agent so it can steer the site for you (agent-prompt.ts)
@@ -634,7 +637,9 @@ async function route(req: Request, env: Env): Promise<Response> {
       const pushClash = home === "local" && a.write ? Object.keys((await pushClashes(env, owner, repo)).clashes) : [];
       // A fork the owner dug up here could be a two-way mirror (#875): the About panel offers it.
       const mirrorable = user === owner && !r?.mirror && mirrorsOn(env) && !!r?.upstream_commit && !!upstreamRemote(r?.upstream as string | null);
-      return json({ ...r, mirror: !!r?.mirror, pullOnly: !!r?.pullOnly, ...(mirrorable && { mirrorable }), collaborators: collaborators.map((c: any) => c.name), canWrite: a.write, clone, crewClone, home, ...(push && { push }), ...(pushClash.length && { pushClash }), ...invites });
+      // A mirror's backups sit in its Upstream card; any other repo of yours on the desktop gets them on their own (#6654).
+      const backups = user === owner && !r?.mirror && mirrorsOn(env);
+      return json({ ...r, mirror: !!r?.mirror, pullOnly: !!r?.pullOnly, ...(mirrorable && { mirrorable }), ...(backups && { backups }), collaborators: collaborators.map((c: any) => c.name), canWrite: a.write, clone, crewClone, home, ...(push && { push }), ...(pushClash.length && { pushClash }), ...invites });
     }
     // PUT /api/repos/:o/:r {visibility}  (owner only)
     if (!p[4] && req.method === "PUT") {

@@ -8,6 +8,7 @@ import { LINK_HEADER, LLMS_TXT, ROBOTS_TXT } from "./src/discover.ts";
 import { buildGitpath } from "./src/gitpath/build.ts";
 import { buildLucide } from "./src/lucide-subset.ts";
 import { isLocale, localize, pickLocale } from "../../packages/cms/src/locale.ts";
+import { UNKERNEL_DIR, UNKERNEL_VERSION } from "./scripts/unkernel-files.ts";
 
 await mkdir("dist/client", { recursive: true });
 // The home page's styles and script go to content-hashed files, so a deploy that changes only one
@@ -67,6 +68,12 @@ if (!cg.success) { for (const l of cg.logs) console.error(l); process.exit(1); }
 // Live sockets that survive a deploy (src/page-socket.ts): the file page's and the game's.
 const ps = await Bun.build({ entrypoints: ["src/page-socket.ts"], outdir: "dist/client", target: "browser", format: "esm", minify: true, naming: "page-socket.js" });
 if (!ps.success) { for (const l of ps.logs) console.error(l); process.exit(1); }
+// The Terminal tab (src/terminal.ts, #6887): its code, and unkernel's web build under /unkernel/<version>/, beside the kernel
+// and image the UNKERNEL bucket serves at that path (src/unkernel.ts). The page loads both only when the tab opens.
+const term = await Bun.build({ entrypoints: ["src/terminal.ts"], outdir: "dist/client", target: "browser", format: "esm", minify: true, naming: "terminal.js", define: { UNKERNEL_VERSION: JSON.stringify(UNKERNEL_VERSION) } });
+if (!term.success) { for (const l of term.logs) console.error(l); process.exit(1); }
+await mkdir(`dist/client/unkernel/${UNKERNEL_VERSION}/_chunks`, { recursive: true });
+for (const f of ["web.mjs", "_chunks/core.mjs", "_chunks/client.mjs", "_chunks/vk-host.mjs", "_chunks/vk-shader.mjs"]) await copyFile(`${UNKERNEL_DIR}/dist/${f}`, `dist/client/unkernel/${UNKERNEL_VERSION}/${f}`);
 // The TV view's limits (src/tv-limits.ts): the vein folds its lanes by the viewer's preset.
 const tv = await Bun.build({ entrypoints: ["src/tv-limits.ts"], outdir: "dist/client", target: "browser", format: "esm", minify: true, naming: "tv-limits.js" });
 if (!tv.success) { for (const l of tv.logs) console.error(l); process.exit(1); }
