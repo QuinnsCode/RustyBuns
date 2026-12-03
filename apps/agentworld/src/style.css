@@ -363,6 +363,17 @@ world-frame { display: contents; }
 .mcp.on .mcp-pill i { background: #3dffa8; box-shadow: 0 0 8px #3dffa8; }
 .mcp.quiet .mcp-pill { border-color: #ffb547; }
 .mcp.quiet .mcp-pill i { background: #ffb547; }
+/* Not connected: red, and it nudges for attention so nobody types into a world no agent can hear. */
+.mcp.off .mcp-pill { border-color: #ff5a6e; color: #ffd6dc; animation: mcp-alert 2.4s ease-in-out infinite; }
+.mcp.off .mcp-pill i { background: #ff5a6e; box-shadow: 0 0 8px #ff5a6e; }
+.mcp.off .mcp-card { border-color: #ff5a6e; }
+@keyframes mcp-alert {
+  0%, 60%, 100% { transform: none; box-shadow: 0 0 0 0 rgba(255, 90, 110, .55); }
+  10% { transform: translateY(-4px); }
+  20% { transform: none; box-shadow: 0 0 0 8px rgba(255, 90, 110, 0); }
+  30% { transform: translateY(-2px); }
+}
+@media (prefers-reduced-motion: reduce) { .mcp.off .mcp-pill { animation: none; box-shadow: 0 0 12px rgba(255, 90, 110, .6); } }
 .mcp-pill:focus-visible { outline: 2px solid #21e6ff; outline-offset: 2px; }
 .mcp-card { display: grid; gap: 6px; width: min(320px, calc(100vw - 76px)); padding: 12px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .18); background: #0a0c16; }
 .mcp-card p { margin: 0; }
@@ -456,8 +467,8 @@ ol.help .term-pic { margin-top: 8px; }
 .link-card .l-i { width: 18px; height: 18px; color: var(--t-ok); }
 .link-card.quiet { border-color: #ffb547; box-shadow: none; }
 .link-card.quiet .l-i { color: #ffb547; }
-.link-card.off { border-color: #7d84a8; box-shadow: none; }
-.link-card.off .l-i { color: #7d84a8; }
+.link-card.off { border-color: #ff5a6e; box-shadow: 0 0 14px rgba(255, 90, 110, .35); }
+.link-card.off .l-i { color: #ff5a6e; }
 
 /* A Copy just pressed: greyed and off for a moment, its check green. Same label, same size. */
 .dock button.copy-btn:disabled, .mcp-card button.copy-btn:disabled { background: #121528; border-color: rgba(255, 255, 255, .12); color: #7d84a8; opacity: 1; cursor: default; }

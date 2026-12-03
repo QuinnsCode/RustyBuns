@@ -8,7 +8,7 @@ import { apply, FILE_MAX, listing, type Page, starter, WORLD_MAX } from "../src/
 import { worldDoc, WORLD_CSP } from "../src/world.ts";
 import { CheckConnect, CoolCopy, CopyText, CreateWorld, FocusNext, MarkMade, PageMessage, ProfilePageNoDeps, ReportPage } from "../src/ProfilePage.ts";
 import { ASKS } from "../src/asks.ts";
-import { claudeStart, CLAUDE_INSTALL, linksFor, prompt } from "../src/doors.ts";
+import { BACK_ASK, claudeStart, CLAUDE_INSTALL, linksFor, prompt } from "../src/doors.ts";
 import { clampSpot } from "../src/drag.ts";
 import { DragConsole } from "../src/dragMount.ts";
 import { step } from "../src/run.ts";
@@ -415,4 +415,17 @@ test("a minute after Copy with nothing heard, the console says what to check", (
       .resolve(CheckConnect, PageMessage.Checked({ verdict: "room" }))
       .expect(Locator.text("This page can't reach Agent World. Check your internet, then reload.")).toExist()
       .expect(Locator.text(CLAUDE_INSTALL)).toBeAbsent();
+  })));
+
+test("a made world's line asks Claude to look and ask, never to build it again", () =>
+  run(Effect.gen(function* () {
+    const s = yield* HtmlScene.make(ProfilePageNoDeps, { ...props, made: true });
+    const line = claudeStart(linksFor(props.origin, props.room), true);
+    expect(line.startsWith(`claude "${BACK_ASK}"`)).toBe(true);
+    s.expectMount(DragConsole({ room: props.room }))
+      .click(HtmlLocator.role("button", { name: "MCP: not connected" }))
+      .click(HtmlLocator.role("button", { name: "Copy the line from the pill" }))
+      .expectExact(CopyText.make({ what: "reconnect", text: line }))
+      .resolve(CopyText, PageMessage.CompletedCopy({ what: "reconnect" }))
+      .resolve(CoolCopy, PageMessage.CooledCopy({ what: "reconnect" }));
   })));

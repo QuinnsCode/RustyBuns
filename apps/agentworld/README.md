@@ -63,7 +63,8 @@ The line, for Claude Code, one command and safe to run twice:
 claude "Build my world" --mcp-config '{"mcpServers":{"agentworld":{"type":"http","url":"<room>/mcp"}}}'
 ```
 
-It makes no folder and saves no config: the tools are there for that one Claude session, and nothing stays on the
+Once the world is made, the line asks "Open my world, look at what is there, and ask me what to change" instead, so
+an agent that comes back never builds over it. It makes no folder and saves no config: the tools are there for that one Claude session, and nothing stays on the
 computer. Pasted again, from any folder, it brings the agent back.
 
 **The connect check** (`src/connect.ts`): any MCP request says Claude came. `GET <room>/check` answers how long ago it
@@ -73,8 +74,8 @@ was heard; Help says whether it came since the Copy, or that the page can't reac
 that can run `curl`; its first call connects the same way.
 
 **The MCP pill**, bottom right (and over the full-screen terminal): green **MCP: active** while the agent holds its MCP
-stream open (`GET <room>/mcp`) or was heard in the last 2 minutes, amber **MCP: last seen N min ago** after that, grey
-**MCP: not connected** before any agent, and once it has left: its last stream closed, or 15 minutes with none held. The
+stream open (`GET <room>/mcp`) or was heard in the last 2 minutes, amber **MCP: last seen N min ago** after that, red
+**MCP: not connected** (it bounces and glows; only glows under reduced motion) before any agent, and once it has left: its last stream closed, or 15 minutes with none held. The
 card takes the same colour. Press the pill for the line that connects. The room remembers the last agent heard, so a
 page that opens later hears of it.
 
