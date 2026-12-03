@@ -6,8 +6,12 @@ import { getJson } from "@rustybuns/util/http";
 import { esc } from "@rustybuns/util";
 import { check } from "@rustybuns/util/guard";
 import { LiveMessage, Replay, Summaries, type LiveMatch, type ReplayEntry } from "../live-wire.ts";
-import { scenesAt } from "../engine/match.ts";
+import { CANVAS, scenesAt } from "../engine/match.ts";
+import { regionFor } from "../engine/ops.ts";
+import { penScene, penSystem, penTurn } from "../engine/pen.ts";
 import { sceneSvg } from "../engine/svg.ts";
+import type { Scene } from "../engine/types.ts";
+import { mountCommands } from "./commands.ts";
 import { SAMPLE_ID, pickFight, sampleFight } from "./sample.ts";
 import COPY from "../../content/first-screen.json";
 
@@ -41,6 +45,9 @@ export function watch(arena: HTMLElement | null, replays: HTMLElement | null, ne
   let match: (LiveMatch & { log: ReplayEntry[] }) | null = null;
   let replay: { m: Replay; label: string; turn: number; timer: ReturnType<typeof setInterval> } | null = null;
   let index: Summaries = [];
+  // The practice canvas an agent or a person draws on with the pen (eb_draw): the whole arena, one side, no model.
+  let practice: { scene: Scene; log: ReplayEntry[]; turn: number; done: boolean } | null = null;
+  const PRACTICE = { fighters: [{ model: "you", name: "Your drawing" }], prompt: "Practice: drawn with the pen" };
 
   const draw = (m: Pick<Replay, "fighters" | "prompt" | "turns" | "scores" | "winner">, log: ReplayEntry[], turn: number, label: string) => {
     const last = (side: number) => [...log].reverse().find((e) => e.side === side && e.turn <= turn);
@@ -80,9 +87,39 @@ export function watch(arena: HTMLElement | null, replays: HTMLElement | null, ne
   };
   const playReplay = async (id: string, label = "replay") => {
     const m = await getJson(`/api/matches/${encodeURIComponent(id)}`, Replay);
-    if (m) play(m, label);
+    if (!m) return false;
+    practice = null;
+    play(m, label);
+    return true;
   };
   const playSample = () => play(sampleFight(), "sample fight");
+
+  const drawPractice = () => {
+    if (!practice || match) return;
+    if (replay) { clearInterval(replay.timer); replay = null; }
+    show(null);
+    draw({ ...PRACTICE, turns: practice.turn }, practice.log, practice.turn, "practice");
+    idle();
+  };
+  // Pen lines on the practice canvas, as a pen fighter's turn is drawn: the same parser, the same clamp.
+  const penDraw = (lines: string) => {
+    const region = regionFor(0, 1, CANVAS);
+    const p = (practice ??= { scene: new Map(), log: [] as ReplayEntry[], turn: 0, done: false });
+    const r = penTurn(lines, p.scene, region, "0-");
+    p.scene = r.scene;
+    p.turn++;
+    p.done = r.done;
+    p.log.push({ side: 0, turn: p.turn, ops: r.ops, pen: { lines: r.lines, skipped: r.skipped.length, ...(r.done && { done: true }) } });
+    drawPractice();
+    return { canvas: penScene(r.scene, region, "0-"), skipped: r.skipped.map((s) => `${s.line} → ${s.reason}`), done: r.done, ...(match && { note: "A live fight has the arena; your drawing is kept and shows after it." }) };
+  };
+  const clearPractice = () => {
+    practice = null;
+    const best = pickFight(index);
+    if (match) return;
+    if (best) void playReplay(best.id, "last fight").catch(() => {});
+    else playSample();
+  };
 
   const loadReplays = async () => {
     index = (await getJson("/api/matches", Summaries).catch(() => null)) ?? [];
@@ -92,7 +129,7 @@ export function watch(arena: HTMLElement | null, replays: HTMLElement | null, ne
       .map((s) => `<li><button data-id="${esc(s.id)}"><strong>${esc(s.prompt)}</strong><span>${new Date(s.startedAt).toLocaleString()} · ${s.fighters.map((f) => esc(f.name)).join(" vs ")}</span></button></li>`)
       .join("") || `<li class="none">${esc(COPY.noneYet)}</li>`;
     const best = pickFight(index);
-    if (!match && (!replay || replay.m.id === SAMPLE_ID) && best) await playReplay(best.id, "last fight").catch(() => {});
+    if (!match && !practice && (!replay || replay.m.id === SAMPLE_ID) && best) await playReplay(best.id, "last fight").catch(() => {});
   };
 
   replays.addEventListener("click", (ev) => {
@@ -120,7 +157,7 @@ export function watch(arena: HTMLElement | null, replays: HTMLElement | null, ne
         match.turn = msg.turn;
       } else if (msg.t === "end") {
         match = null;
-        void loadReplays().then(() => playReplay(msg.id, "last fight"));
+        void loadReplays().then(() => { if (practice) drawPractice(); else void playReplay(msg.id, "last fight"); });
         return;
       }
       if (match) { show(match.id); draw(match, match.log, match.turn, "live"); }
@@ -136,20 +173,28 @@ export function watch(arena: HTMLElement | null, replays: HTMLElement | null, ne
   idle();
   connect();
   void loadReplays();
-  Object.assign(window, { excalibrawl: {
-    state: () => ({
-      showing: match ? "live" : replay?.label ?? null,
-      id: match?.id ?? replay?.m.id ?? null,
-      prompt: match?.prompt ?? replay?.m.prompt ?? null,
-      turn: match?.turn ?? Math.min(replay?.turn ?? 0, replay?.m.turns ?? 0),
-      turns: match?.turns ?? replay?.m.turns ?? 0,
-      shapes: arena.querySelectorAll(".canvas svg > *").length,
-      next: next?.textContent ?? null,
-      replays: index.length,
-    }),
-  } });
+  const state = () => ({
+    showing: match ? "live" : practice ? "practice" : replay?.label ?? null,
+    id: match?.id ?? (practice ? null : replay?.m.id ?? null),
+    prompt: match?.prompt ?? (practice ? PRACTICE.prompt : replay?.m.prompt ?? null),
+    turn: match?.turn ?? practice?.turn ?? Math.min(replay?.turn ?? 0, replay?.m.turns ?? 0),
+    turns: match?.turns ?? practice?.turn ?? replay?.m.turns ?? 0,
+    shapes: arena.querySelectorAll(".canvas svg > *").length,
+    next: next?.textContent ?? null,
+    replays: index.length,
+  });
+  Object.assign(window, { excalibrawl: { state } });
+  const offCommands = mountCommands({
+    state,
+    fights: () => index.map((s) => ({ id: s.id, prompt: s.prompt, startedAt: s.startedAt, fighters: s.fighters.map((f) => f.name) })),
+    play: (id) => playReplay(id).catch(() => false),
+    card: () => penSystem(regionFor(0, 1, CANVAS), false),
+    draw: penDraw,
+    clear: clearPractice,
+  });
   return () => {
     closed = true;
+    offCommands();
     clearInterval(tick);
     if (replay) clearInterval(replay.timer);
     ws?.close();

@@ -21,6 +21,7 @@ export const SETUPS = {
   F: "GPT-OSS 120B writes ops, blind",
   G: "Llama 4 Scout draws with the pen, and can look",
   H: "GPT-OSS 20B draws with the pen, blind",
+  I: "Gemma 4 26B draws with the pen, and can look (the arena's since 2026-12)",
 } as const;
 export type Setup = keyof typeof SETUPS;
 
@@ -29,6 +30,7 @@ const FLASH = "@cf/cloudflare/clef-flash";
 const SCOUT = MODELS.scout.id;
 const OSS = "@cf/openai/gpt-oss-120b";
 const OSS20 = MODELS["gpt-oss-20b"].id;
+const GEMMA4 = MODELS.gemma4.id;
 
 /** $ per million tokens, in and out (Workers AI's list prices). */
 const PRICE: Record<string, [number, number]> = {
@@ -38,6 +40,7 @@ const PRICE: Record<string, [number, number]> = {
   [SCOUT]: [0.27, 0.85],
   [OSS]: [0.35, 0.75],
   [OSS20]: [0.2, 0.3],
+  [GEMMA4]: [0.1, 0.3],
 };
 
 type Ai = { run(model: string, input: unknown): Promise<unknown> };
@@ -80,9 +83,9 @@ export async function runLab(ai: Ai, setup: Setup, prompt: string, turns = 24): 
   let scene = new Map<string, SkeletonEl>();
   let n = 1;
 
-  if (setup === "G" || setup === "H") {
+  if (setup === "G" || setup === "H" || setup === "I") {
     // The pen: up to 8 lines a turn, so a quarter of the turns the Clef setups get.
-    const f = penOf(setup === "G" ? "scout" : "gpt-oss-20b")!;
+    const f = penOf(setup === "G" ? "scout" : setup === "I" ? "gemma4" : "gpt-oss-20b")!;
     const out = await penFight(run, f, prompt, region, Math.max(2, Math.round(turns / 4)));
     scene = out.scene;
     r.pen = out.stats;

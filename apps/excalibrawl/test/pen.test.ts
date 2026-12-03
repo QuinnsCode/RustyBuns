@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { PEN_LINES, penCard, penScene, penTurn } from "../src/engine/pen.ts";
+import { PEN_LINES, penCard, penExample, penScene, penTurn } from "../src/engine/pen.ts";
 import type { BoxEl, LinearEl, Scene, TextEl } from "../src/engine/types.ts";
 import { penFight } from "../src/engine/pen-fighter.ts";
+import { bboxOf } from "../src/engine/ops.ts";
 
 const full = { x: 0, y: 0, w: 700, h: 700 };
 const right = { x: 350, y: 0, w: 350, h: 700 };
@@ -284,5 +285,20 @@ describe("a pen fighter", () => {
     expect(scene.size).toBe(1);
     expect(stats.looks).toBe(0);
     expect(errors).toEqual(["turn 2: timeout"]);
+  });
+});
+
+describe("the system prompt's example", () => {
+  // The example teaches by copying: a line the parser skips, or a part that floats off, would teach that too.
+  const touches = (a: { x: number; y: number; w: number; h: number }, b: typeof a) =>
+    a.x <= b.x + b.w && b.x <= a.x + a.w && a.y <= b.y + b.h && b.y <= a.y + a.h;
+  for (const region of [full, right]) test(`draws every line on a ${region.w}×${region.h} half, each part touching another`, () => {
+    const r = draw(penExample(region), empty(), region);
+    expect(r.skipped).toEqual([]);
+    expect(r.lines).toBe(7);
+    const boxes = [...r.scene.values()].map(bboxOf);
+    for (const [i, b] of boxes.entries()) expect(boxes.some((o, j) => j !== i && touches(b, o))).toBe(true);
+    const body = bboxOf(r.scene.get("0-body")!);
+    expect(body.w).toBeGreaterThan(region.w * 0.6);
   });
 });

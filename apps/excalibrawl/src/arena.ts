@@ -32,7 +32,7 @@ export const MATCHUPS: Fighter[][] = [
   ],
   [
     { model: "gpt-oss-20b", name: "GPT-OSS 20B" },
-    { model: "scout", name: "Llama 4 Scout" },
+    { model: "gemma4", name: "Gemma 4 26B" },
   ],
 ];
 

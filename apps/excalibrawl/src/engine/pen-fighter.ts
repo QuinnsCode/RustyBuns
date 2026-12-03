@@ -5,7 +5,7 @@
 // one penStep per pen turn and saves the conversation between them (#996); the bake-off plays
 // penFight straight through.
 
-import { penCard, penScene, penTurn, type PenResult } from "./pen.ts";
+import { penScene, penSystem, penTurn, type PenResult } from "./pen.ts";
 import { snapshot } from "./raster.ts";
 import type { Bounds, Scene } from "./types.ts";
 
@@ -35,13 +35,6 @@ function answerOf(res: unknown): string {
   const r = res as { response?: unknown; choices?: { message?: { content?: unknown } }[] };
   const text = typeof r?.response === "string" ? r.response : r?.choices?.[0]?.message?.content;
   return typeof text === "string" ? text.trim() : "";
-}
-
-export function penSystem(region: Bounds, canLook: boolean): string {
-  return `${penCard(region, canLook)}
-
-You're drawing in a contest, judged on how clearly the drawing shows its prompt and how well it's made.
-Big shapes first, then the details that make it read. Reply with pen lines only.`;
 }
 
 /** A pen fighter's conversation before its first turn. */

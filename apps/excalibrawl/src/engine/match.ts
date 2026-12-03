@@ -27,6 +27,8 @@ export const MODELS = {
   "clef-flash": { id: "@cf/cloudflare/clef-flash", label: "Clef Flash" },
   "gpt-oss-20b": { id: "@cf/openai/gpt-oss-20b", label: "GPT-OSS 20B", pen: { canLook: false, maxTokens: 3000 } },
   scout: { id: "@cf/meta/llama-4-scout-17b-16e-instruct", label: "Llama 4 Scout", pen: { canLook: true, maxTokens: 800 } },
+  // Gemma 4 26B A4B: sees and reasons, $0.10/$0.30 a million tokens (2026-11 list price), cheaper than Scout and 20B. Room to think.
+  gemma4: { id: "@cf/google/gemma-4-26b-a4b-it", label: "Gemma 4 26B", pen: { canLook: true, maxTokens: 3000 } },
 } satisfies Record<string, ModelInfo>;
 export type FighterModel = keyof typeof MODELS;
 

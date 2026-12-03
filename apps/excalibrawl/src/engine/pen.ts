@@ -40,6 +40,42 @@ ${canLook ? "look → see your canvas before your next turn · " : ""}done → y
 Up to ${PEN_LINES} lines a turn. Shapes stay from turn to turn, as many as you like.`;
 }
 
+/**
+ * A cat in pen lines, sized to the fighter's canvas: how parts join by anchors, so only the first shape has numbers.
+ * The bake-off's weak spots were parts floating apart and drawings too small; this shows the fix in ~110 tokens.
+ */
+export function penExample(region: Pick<Bounds, "w" | "h">): string {
+  const r = Math.round, cx = r(region.w / 2), w = Math.min(region.w, region.h);
+  const bw = r(region.w * 0.7), bh = r(w * 0.45), hw = r(w * 0.5), hh = r(w * 0.42), e = r(hw / 3), dot = Math.max(6, r(w / 30));
+  return [
+    `o body ${cx} ${r(region.h * 0.62)} ${bw} ${bh} orange`,
+    `o head body.top+0,-${r(hh * 0.35)} ${hw} ${hh} orange`,
+    `p earL orange head.top-${e},${r(e * 0.4)} head.top-${r(e * 0.7)},-${r(e * 0.8)} head.top-${r(e * 0.1)},${r(e * 0.1)}`,
+    `p earR orange head.top+${r(e * 0.1)},${r(e * 0.1)} head.top+${r(e * 0.7)},-${r(e * 0.8)} head.top+${e},${r(e * 0.4)}`,
+    `o eyeL head.c-${r(e * 0.6)},-${r(e * 0.2)} ${dot} ${dot} black`,
+    `o eyeR head.c+${r(e * 0.6)},-${r(e * 0.2)} ${dot} ${dot} black`,
+    `l tail black body.right body.right+${r(e * 0.6)},-${r(e * 1.5)}`,
+  ].join("\n");
+}
+
+/** What a pen fighter is told once: the card, how to draw well, and the example. Also the page's pen command. */
+export function penSystem(region: Bounds, canLook: boolean): string {
+  return `${penCard(region, canLook)}
+
+You're drawing in a contest, judged on how clearly the drawing shows its prompt and how well it's made.
+How to draw well:
+- Big shapes first. Turn 1: the main masses, centred, filling about 70% of the canvas. Small drawings lose.
+- Join parts: anchor each part to the one it grows from, overlapping a little, so nothing floats.
+- Later lines draw on top: background, then the body, then what sits on it, then eyes and small details.
+- The few details that make it read win: a face, a hat, a tail, the thing in its hand.
+- Contrast: never a shape on the same colour; white needs dark around it.
+- No words unless the prompt asks for a sign or label. Writing the prompt isn't drawing it.
+- Use your turns: each turn read your shapes back, fix what's wrong (mv, sz, fill), add what's missing.${canLook ? " Look when you're unsure." : ""} Say done only when nothing would make it clearer.
+How parts join (a cat: don't copy it, draw your prompt):
+${penExample(region)}
+Reply with pen lines only.`;
+}
+
 export interface PenSkip {
   line: string;
   reason: string;
