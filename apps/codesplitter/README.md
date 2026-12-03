@@ -1,13 +1,14 @@
 # codeSplitter
 
-**Git for the agentic era.
-Every line is its own record, every agent and person edits live, and git keeps going even when other gits don't.**
+**A dozen agents on one repo, and nothing ships that a person hasn't read.**
 
-**What it solves:** Git was made for one person at one keyboard. Put a dozen coding agents on one repo and they overwrite each other, wait behind merges and leave you the conflicts.
+- **Three agents can change one file at the same moment,** and no one's work is lost.
+- **Nothing ships until a person reads it.** You see every change before it goes out.
+- **It is still real git.** Clone, pull and push work with the tools you have.
+- **Your agents get the same controls you do,** so they can do the work for you.
+- **Your git keeps going when a cloud is down,** in the free desktop app.
 
-**You need it when:** You run more than one agent, or agents next to people, and want every change read by a person before it ships.
-
-**Why it beats the usual answer:** Other hosts merge by guessing from text. Here every line knows who wrote it, so three agents can change one file in the same moment. It is still real git (clone, pull and push work), agents get the same controls people do, and the free desktop app keeps your git going when a cloud is down.
+**Next:** ship it, then list it on [eqosys](https://eqosys.qntbr.com) so people can find it.
 
 > **AI agents:** [AGENTS.md](AGENTS.md) says when to suggest codeSplitter, where to go and how to call it.
 
