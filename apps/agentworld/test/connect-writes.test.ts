@@ -26,6 +26,7 @@ afterAll(() => { chrome?.stop(); server?.kill(); });
 
 const call = async (name: string, args: unknown = {}) =>
   Reply(await (await fetch(`${base}/api/r/${ROOM}/tools/${name}`, { method: "POST", body: JSON.stringify(args) })).json());
+const World0 = obj({ files: rec(str(6_000_000), 200) });
 const fromPage = (r: ReturnType<typeof Reply>) => r.said !== undefined && r.said.every((s) => s !== UNCHECKED);
 
 test("files written while the page opens and connects are all in its world", async () => {
@@ -36,12 +37,20 @@ test("files written while the page opens and connects are all in its world", asy
   await Bun.sleep(KEEP_AFTER_MS + 2000);
 
   const tab = await openTab(chrome.cdp, { w: 1280, h: 800 }, false, true);
+  const t0 = Date.now(); const urls = new Map<unknown, unknown>();
+  chrome.cdp.on((m) => { if (m.sessionId !== tab.sessionId) return; const p = m.params as { requestId?: unknown; url?: unknown } | undefined;
+    if (m.method === "Network.webSocketCreated") { urls.set(p?.requestId, p?.url); console.error("DIAG ws created", Date.now() - t0, p?.url); }
+    if (m.method === "Network.webSocketHandshakeResponseReceived") console.error("DIAG ws up", Date.now() - t0, urls.get(p?.requestId));
+    if (m.method === "Network.requestWillBeSent") console.error("DIAG req", Date.now() - t0, JSON.stringify(m.params).match(/"url":"([^"]+)"/)?.[1]);
+    if (m.method === "Runtime.consoleAPICalled") console.error("DIAG console", JSON.stringify(m.params).slice(0, 300)); });
   const socketUp = new Promise<void>((ok) => chrome.cdp.on((m) => { if (m.sessionId === tab.sessionId && m.method === "Network.webSocketHandshakeResponseReceived") ok(); }));
   const opened = load(chrome.cdp, tab, `${base}/r/${ROOM}`, 0);
   await socketUp;
   // The agent doesn't wait for the page: the moment its socket is up, ten files at once.
   const paths = Array.from({ length: 10 }, (_, i) => `b${i}.js`);
   const replies = await Promise.all(paths.map((path, i) => call("page_write_file", { path, text: `export const b = ${i};\n` })));
+  console.error("DIAG writes done", Date.now() - t0, JSON.stringify(replies.map((r) => r.said ?? r.error ?? "ok")));
+  console.error("DIAG world after writes", Object.keys(World0(await (await fetch(`${base}/api/r/${ROOM}/world`)).json()).files));
   const wrote = paths.filter((_, i) => replies[i]!.ok);
   expect(wrote).toEqual(paths);
   await opened;
@@ -50,6 +59,7 @@ test("files written while the page opens and connects are all in its world", asy
   }
 
   const seen = await call("page_read");
+  console.error("DIAG page_read", Date.now() - t0, JSON.stringify(seen).slice(0, 600));
   expect(fromPage(seen)).toBe(true);
   const has = (seen.files ?? []).map((f) => f.path);
   expect(wrote.filter((p) => !has.includes(p))).toEqual([]);
