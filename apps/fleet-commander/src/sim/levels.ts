@@ -129,7 +129,7 @@ const GATE = { x: 2600, z: 300, r: 200 };
 export const LEVELS: Level[] = [
   {
     id: "torpedo-run", name: "Torpedo Run", stars: 1,
-    teaches: "Call a play: your Mauls are bombers, and bombers break ships. The carrier is marked: call a torpedo run (Q).",
+    teaches: "Call a play: your Mauls are bombers, and bombers break ships. The carrier is marked: call a torpedo run (Z).",
     build: (seed) => {
       const w = level(seed, 600, "loss", "The carrier spools its drive and slips away.");
       navy(w, ["bomber", "bomber", "bomber"]);
@@ -141,7 +141,7 @@ export const LEVELS: Level[] = [
   },
   {
     id: "the-screen", name: "The Screen", stars: 1,
-    teaches: "Escorts beat fighters. Their Hornets eat your Mauls: pick the Wardens and hunt (T), then send the Mauls (Q).",
+    teaches: "Escorts beat fighters. Their Hornets eat your Mauls: pick the Wardens and hunt (T), then send the Mauls (Z).",
     build: (seed) => {
       const w = level(seed, 600, "loss", "The carrier's screen held. It jumps out.");
       navy(w, ["escort", "escort", "bomber", "bomber"]);
@@ -231,7 +231,7 @@ export const LEVELS: Level[] = [
   },
   {
     id: "drive-first", name: "Drive First", stars: 3,
-    teaches: "The drive sits at the stern. Her shields outlast the bar from ahead: hammer and anvil (E) puts the Mauls in astern, then break her.",
+    teaches: "The drive sits at the stern. Her shields outlast the bar from ahead: hammer and anvil (C) puts the Mauls in astern, then break her.",
     build: (seed) => {
       const w = level(seed, 300, "loss", "The cruiser spools its drive and jumps clear.");
       navy(w, ["bomber", "bomber", "escort"]);
@@ -318,7 +318,7 @@ export const LEVELS: Level[] = [
   },
   {
     id: "split-shields", name: "Split Shields", stars: 2,
-    teaches: "Shields hold best ahead. Strike a bulwark from both flanks at once with a pincer (W) and its shields split.",
+    teaches: "Shields hold best ahead. Strike a bulwark from both flanks at once with a pincer (X) and its shields split.",
     build: (seed) => {
       const w = level(seed, 330, "loss", "The bulwark's shields never broke. It withdraws.");
       navy(w, ["bomber", "bomber", "escort", "escort", "interceptor", "interceptor"]);
@@ -465,7 +465,7 @@ export const LEVELS: Level[] = [
   },
   {
     id: "last-stand", name: "Last Stand", stars: 5,
-    teaches: "No way out: break their gun line before it breaks you. Broadside (B) the nearest cruiser and torpedo-run (Q) it, one at a time.",
+    teaches: "No way out: break their gun line before it breaks you. Broadside (B) the nearest cruiser and torpedo-run (Z) it, one at a time.",
     build: (seed) => {
       const w = level(seed, 180, "win", "The relief fleet is out of hyperspace. You held.");
       navy(w, ["escort", "escort", "bomber", "bomber"], undefined, 0.7);

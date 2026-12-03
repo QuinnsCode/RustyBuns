@@ -173,8 +173,9 @@ function playLevel(i: number, seed = ui.seed) {
   flash(l.teaches, 10000);
 }
 
-/** The keys the level list answers to, in order. */
-const LEVEL_KEYS = "1234567890QWERTY";
+/** The keys the level list answers to, in order: one per lesson, as many as `LEVELS` has (#6922). The letters skip
+ *  Q W E, A S D and Z X C, which move the view and call plays in battle (#6890), so no key means two things. */
+const LEVEL_KEYS = "1234567890RTYUIOPFGHJKLVBNM".slice(0, LEVELS.length);
 function drawLevels() {
   const done = cleared();
   $("level-rows").innerHTML = LEVELS.map((l, i) => {
@@ -752,20 +753,33 @@ function pan(sx: number, sy: number) {
 const turn = (a: number) => { bridge.view.yaw = (bridge.view.yaw + a) % (Math.PI * 2); };
 canvas.addEventListener("wheel", (e) => { e.preventDefault(); bridge.view.dist = clampDist(bridge.view.dist * Math.exp(e.deltaY * 0.001)); }, { passive: false });
 
+/** The keys held down, by place on the keyboard (`KeyW`, `ArrowLeft`): the view moves while they are (#6890). */
 const held = new Set<string>();
-document.addEventListener("keyup", (e) => held.delete(e.key));
+/** The keys that move the view: W A S D pan up, left, down and right on screen, Q and E turn it. */
+const VIEW_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "KeyE"]);
+const typing = (t: EventTarget | null) => t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable);
+document.addEventListener("keyup", (e) => held.delete(e.code));
+// A key let go in another window never comes up here: drop them all, or the view would keep moving.
+addEventListener("blur", () => held.clear());
 document.addEventListener("keydown", (e) => {
-  if (ui.screen !== "battle" || (e.target as HTMLElement)?.tagName === "INPUT") return;
+  if (ui.screen !== "battle" || typing(e.target)) return;
   if (e.metaKey || e.ctrlKey) return;
-  held.add(e.key);
   const key = e.key.toLowerCase();
+  // Shift+A S D is how hard and Shift+Z X C the formation; the plain keys move the view and call plays.
+  if (e.shiftKey && "asdzxc".includes(key) && key.length === 1) {
+    if (key === "a" || key === "s" || key === "d") setPush(key === "a" ? "probe" : key === "s" ? "steady" : "allin");
+    else setFormation(key === "z" ? "tight" : key === "x" ? "screen" : "loose");
+    return;
+  }
+  if (VIEW_KEYS.has(e.code)) { held.add(e.code); return; }
+  if (e.code.startsWith("Arrow")) held.add(e.code);
   const n = Number(e.key);
   // 7 8 9 0 call the cards in your hand; an empty place leaves the key picking, as before.
   const card = ui.w?.hand?.[HAND_KEYS.indexOf(key)];
   if (card) { pickCard(card.id); return; }
   if (n >= 1 && n <= 9) { selectIndex(n - 1, e.shiftKey); return; }
   const play = PLAYS.find((p) => p.key.toLowerCase() === key);
-  if (play && key !== "x") { if (ui.open.plays.has(play.id)) callPlay(play.id); else flash(`${play.name}: win ${opener({ k: "play", id: play.id })} to open it.`); return; }
+  if (play && play.id !== "recall") { if (ui.open.plays.has(play.id)) callPlay(play.id); else flash(`${play.name}: win ${opener({ k: "play", id: play.id })} to open it.`); return; }
   switch (key) {
     // Taken here: leaving can change the screen, and the next listener would press that screen's Esc too.
     case "escape": e.preventDefault(); if (gesture) dropGesture(); else if (ui.aim) { ui.aim = null; ghost(""); flash("Never mind.", 1500); } else if (ui.pen) togglePen(); else if (performance.now() < leaveUntil) leave(); else { leaveUntil = performance.now() + 3000; flash("Esc again to leave."); } break;
@@ -778,12 +792,6 @@ document.addEventListener("keydown", (e) => {
     case "h": callPlay("recall"); break;
     case "-": case "_": callLine(-1); break;
     case "=": case "+": callLine(1); break;
-    case "a": setPush("probe"); break;
-    case "s": setPush("steady"); break;
-    case "d": setPush("allin"); break;
-    case "z": setFormation("tight"); break;
-    case "x": setFormation("screen"); break;
-    case "c": setFormation("loose"); break;
     case "/": e.preventDefault(); setLayers(1); break;
     case ",": setLayers(-1); break;
     case "b": flagshipOrder("broadside"); break;
@@ -847,8 +855,8 @@ function buildPlays() {
   const fleet = w?.mode === "armada";
   $("plays").innerHTML = PLAYS.filter((p) => ui.open.plays.has(p.id)).map((p) => control({ glyph: PLAY_ICON[p.id], name: p.name, more: p.steps, key: playKey(p.id), word: PLAY_WORD[p.id], attrs: `data-play="${p.id}"`, cls: "play", size: 24 })).join("");
   // How hard (#6866): one control, three steps. Lit is what your next order carries; it also sets the picked wings now.
-  const push = PUSHES.map((p, i) => control({ glyph: PUSH_ICON[p], name: fleet ? `Doctrine: ${PUSH_DOCTRINE[p]}` : `How hard: ${PUSH_WORD[p].toLowerCase()}`, more: `${fleet ? `The picked destroyers' captains: ${["shield their charge", "trade at range", "close and broadside"][i]}.` : `${PUSH_WORD[p]}: ${PUSH_MORE[p]}`} Every order you give carries it; it isn't an order itself.`, word: fleet ? ["Shield", "Steady", "Press"][i] : PUSH_WORD[p], key: "ASD"[i], attrs: `data-push="${p}"`, cls: "ord" }));
-  const form = (["tight", "screen", "loose"] as Formation[]).map((f, i) => control({ glyph: FORM_ICON[f], name: `${FORM_WORD[f]} formation`, word: FORM_WORD[f], key: "ZXC"[i], attrs: `data-form="${f}"`, cls: "ord" }));
+  const push = PUSHES.map((p, i) => control({ glyph: PUSH_ICON[p], name: fleet ? `Doctrine: ${PUSH_DOCTRINE[p]}` : `How hard: ${PUSH_WORD[p].toLowerCase()}`, more: `${fleet ? `The picked destroyers' captains: ${["shield their charge", "trade at range", "close and broadside"][i]}.` : `${PUSH_WORD[p]}: ${PUSH_MORE[p]}`} Every order you give carries it; it isn't an order itself.`, word: fleet ? ["Shield", "Steady", "Press"][i] : PUSH_WORD[p], key: ["⇧A", "⇧S", "⇧D"][i], attrs: `data-push="${p}"`, cls: "ord" }));
+  const form = (["tight", "screen", "loose"] as Formation[]).map((f, i) => control({ glyph: FORM_ICON[f], name: `${FORM_WORD[f]} formation`, word: FORM_WORD[f], key: ["⇧Z", "⇧X", "⇧C"][i], attrs: `data-form="${f}"`, cls: "ord" }));
   const shipOrders = [
     ...(w?.hunt ? [control({ glyph: PlaneTakeoff, name: "Launch", word: "Launch", more: "The picked wings off the deck (all of them, with none picked). The further a wave flies over open space, the more it loses on the way: launch late, launch close.", key: "↵", attrs: `data-act="launch"`, cls: "ord" })] : []),
     control({ glyph: Anchor, name: "Broadside", word: "Guns", more: "The flagship turns its guns on the marked ship.", key: "B", attrs: `data-ship="broadside"`, cls: "ord" }),
@@ -1141,12 +1149,14 @@ function frame(now: number) {
       }
       minimap.draw(w, w.field ? bridge.fog : null, ui.sel, ui.target, viewBox(), w.field?.known.navy);
     }
-    // Arrow keys pan.
+    // W A S D and the arrow keys pan the way they point on screen, whichever way the view is turned; Q and E turn it.
     const u = bridge.unitsPerPixel(canvas.clientHeight) * 600 * real;
-    if (held.has("ArrowLeft")) pan(-u, 0);
-    if (held.has("ArrowRight")) pan(u, 0);
-    if (held.has("ArrowUp")) pan(0, -u);
-    if (held.has("ArrowDown")) pan(0, u);
+    if (held.has("ArrowLeft") || held.has("KeyA")) pan(-u, 0);
+    if (held.has("ArrowRight") || held.has("KeyD")) pan(u, 0);
+    if (held.has("ArrowUp") || held.has("KeyW")) pan(0, -u);
+    if (held.has("ArrowDown") || held.has("KeyS")) pan(0, u);
+    if (held.has("KeyQ")) turn(-1.2 * real);
+    if (held.has("KeyE")) turn(1.2 * real);
     // The camera rides the flagship (T8), easing after it so the table doesn't jitter.
     const fl = flagship(w);
     if (ui.ride.on && fl) { const k = Math.min(1, real * 3); bridge.view.x += (fl.x + ui.ride.dx - bridge.view.x) * k; bridge.view.z += (fl.z + ui.ride.dz - bridge.view.z) * k; }
@@ -1269,7 +1279,7 @@ const harness = {
   select: (...ids: number[]) => { ui.sel = new Set(ids); return [...ui.sel]; },
   mark: (id: number) => { ui.target = id; },
   play: (id: PlayId, target?: number) => { if (target) ui.target = target; firePlay(id); return ui.banner.text; },
-  /** How hard (A S D): probe, steady or allin. */
+  /** How hard (Shift+A S D): probe, steady or allin. */
   push: (p: Push) => setPush(p),
   formation: (f: Formation) => setFormation(f),
   /** Climb (1) or dive (-1) the picked wings a layer, as / and , do. */

@@ -45,8 +45,8 @@ test("pick two wings, all in, a pincer, their carrier: both wings run the pincer
   expect(picked.length).toBe(2);
   const others = b.wings.filter((g) => g.side === "navy" && !picked.includes(g.id)).map((g) => [g.id, g.attacks, g.push]);
 
-  // How hard: all in (D). Then the play's button, then a click on their carrier.
-  await key("d");
+  // How hard: all in (Shift+D, #6890). Then the play's button, then a click on their carrier.
+  await key("D", true);
   const button = await tab.eval<{ x: number; y: number }>(`(() => { const r = document.querySelector('[data-play="pincer"]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
   await click(button);
   expect((await battle()).aim).toBe("Pincer");
