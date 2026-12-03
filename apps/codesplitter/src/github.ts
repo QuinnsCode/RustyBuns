@@ -4,6 +4,8 @@
 // caller owns (local git on the desktop, Cloudflare Artifacts on the edge) and
 // GitHub never hears about the edits.
 
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { symmetricDecrypt } from "better-auth/crypto";
 import { accountsOn, isAdmin } from "./identity.ts";
 import { artifactsFor, stubAll } from "./archive.ts";
@@ -351,6 +353,31 @@ async function gitAdvert(repo: string) {
   return res.ok ? res.text() : null;
 }
 
+/** A folder's files read off this machine, and the commit they're at: a dig that needs no GitHub. */
+type LocalFolder = { files: TreeFile[]; sha: string };
+
+/**
+ * On the desktop, the starter as this machine's Rusty Buns checkout holds it: the files git tracks there (so no
+ * node_modules or builds), as they are on disk. A new game then needs no GitHub, so it works through an outage.
+ * Null on the Worker, or when the desktop isn't running from a checkout that has the starter.
+ */
+async function localStarter(env: Env): Promise<LocalFolder | null> {
+  if (!privateDigs(env) || !mirrorsOn(env)) return null;
+  const top = await git(["rev-parse", "--show-toplevel", "HEAD"]);
+  const [root, sha] = top.out.trim().split("\n");
+  if (top.code || !root || !sha || !existsSync(join(root, STARTER.folder, "package.json"))) return null;
+  const ls = await git(["ls-files", "-s", "-z", "--", STARTER.folder], root);
+  const files: TreeFile[] = [];
+  for (const line of ls.out.split("\0").filter(Boolean)) {
+    const m = /^(\d{6}) ([0-9a-f]{40}) \d\t(.+)$/s.exec(line);
+    if (!m || m[1] === "120000") return null;
+    const path = m[3]!.slice(STARTER.folder.length + 1);
+    if (m[1] === "160000") files.push({ path, mode: "160000", commit: m[2]! });
+    else if (existsSync(join(root, m[3]!))) files.push({ path, mode: m[1] === "100755" ? "100755" : "100644", data: new Uint8Array(readFileSync(join(root, m[3]!))) });
+  }
+  return ls.code || !files.length ? null : { files, sha };
+}
+
 /**
  * On the desktop, a repo's default branch and tip as this machine's own git reads it (its credential
  * helper or keychain), for one the token can't see: a private repo you were invited to as another
@@ -441,9 +468,14 @@ export const githubTarball = (repo: string, sha: string, token?: string) =>
  * 40 MB import cap, which depth 1 can't get under, it comes from GitHub's
  * tarball instead, as one commit (tarball.ts).
  */
-export async function importRepo(env: Env, src: { repo: string; branch: string; token?: string; private?: boolean; folder?: string; map?: (f: TreeFile) => TreeFile; as?: Own },
+export async function importRepo(env: Env, src: { repo: string; branch: string; token?: string; private?: boolean; folder?: string; map?: (f: TreeFile) => TreeFile; as?: Own; local?: LocalFolder },
   target: { name: string; opts?: { description?: string; readOnly?: boolean } }) {
   const ns = env.ARTIFACTS!;
+  // This machine's own copy of the folder: no GitHub at all.
+  if (src.local && src.folder && src.as) {
+    const files = src.local.files;
+    return importTarball(ns, { tarball: () => Promise.reject(new Error("a local folder has no tarball")), repo: src.repo, sha: src.local.sha, branch: src.branch, target, folder: src.folder, map: src.map, picked: async () => files, ...src.as });
+  }
   try {
     // One folder (#381) comes from the tarball, only its files kept, so the rest never lands in git.
     if (src.folder) throw Object.assign(new Error("one folder"), { code: "FOLDER" });
@@ -487,11 +519,11 @@ type Own = { message: string; author: string; email: string };
  * `own`: the one commit is theirs, by them with this message, and cleared for their deploys like a commit they made (deploy-review.ts),
  * so a new game previews without approving someone else's code first (#6816).
  */
-async function digRepo(env: Env, user: string, t: Awaited<ReturnType<typeof githubToken>>, b: Of<typeof DIG_BODY>, o: { map?: (f: TreeFile) => TreeFile; keep?: boolean; own?: string } = {}): Promise<Response> {
+async function digRepo(env: Env, user: string, t: Awaited<ReturnType<typeof githubToken>>, b: Of<typeof DIG_BODY>, o: { map?: (f: TreeFile) => TreeFile; keep?: boolean; own?: string; local?: LocalFolder | null } = {}): Promise<Response> {
   const full = parseRepo(b.repo);
   if (!full) return fail("BadInput", "give a GitHub repo as owner/name or its URL");
   // A folder's URL (or a path) digs up just that folder, at the branch the URL names (#381).
-  const tree = parseFolder(b.repo);
+  const tree = o.local ? null : parseFolder(b.repo);
   const at = tree ? await branchAndPath(full, tree, t?.token) : null;
   const folder = (b.path ?? at?.path ?? "").split("/").filter((w) => w && w !== "." && w !== "..").join("/");
   const name = b.name || (folder.split("/").at(-1) || full.split("/")[1]!).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -513,12 +545,19 @@ async function digRepo(env: Env, user: string, t: Awaited<ReturnType<typeof gith
   let info: Of<typeof GhRepo>, sha: string | null;
   // Set when only this machine's git can read it: the clone then goes without the token too.
   let machine = false;
+  // Asking GitHub throws when it can't be reached (an outage, no network, a firewall): a sentence, never a bare 500.
+  const away = () => fail("GitHubUnreachable", `GitHub can't be reached from here right now, so ${full} can't be dug up: try again once it answers`);
   const hidden = privateDigs(env)
     ? `GitHub has no ${full} that this machine can read. If it's private, accept its invite on GitHub, then sign in to git as that account (gh auth login)`
     : `GitHub has no public ${full}. A private one, even one you're invited to, can't be dug up here (Cloudflare Artifacts imports public repos only): dig it up in the desktop app`;
-  if (t) {
+  if (o.local) {
+    info = { full_name: full, default_branch: "main", private: false };
+    sha = o.local.sha;
+  } else if (t) {
     // The tip rides along with the metadata (HEAD is the default branch), one round trip, not two.
-    const [meta, head] = await Promise.all([gh(`/repos/${full}`, t.token), gh(`/repos/${full}/commits/HEAD`, t.token)]);
+    const got = await Promise.all([gh(`/repos/${full}`, t.token), gh(`/repos/${full}/commits/HEAD`, t.token)]).catch(() => null);
+    if (!got) return away();
+    const [meta, head] = got;
     if (meta.status === 404) {
       // The token can't see it, but this machine's git might: logged in to git as the account that was invited.
       const refs = await machineRefs(env, full);
@@ -537,7 +576,9 @@ async function digRepo(env: Env, user: string, t: Awaited<ReturnType<typeof gith
     }
   } else {
     // No token: ask git, not the API (see gitRefs). Only public repos answer it, unless this machine's git can read it.
-    const pub = await gitRefs(full), refs = pub ?? await machineRefs(env, full);
+    const pub = await gitRefs(full).catch(() => undefined);
+    if (pub === undefined) return away();
+    const refs = pub ?? await machineRefs(env, full);
     if (!refs) return fail("NotOnGitHub", hidden);
     info = { full_name: full, default_branch: refs.branch, private: !pub };
     sha = refs.sha;
@@ -559,7 +600,7 @@ async function digRepo(env: Env, user: string, t: Awaited<ReturnType<typeof gith
   // Shallow, like the levels; writable, because it's yours now.
   let art;
   try {
-    art = await importRepo(env, { repo: info.full_name, branch: info.default_branch, token: machine ? undefined : t?.token, private: info.private && !machine, folder: folder || undefined, map: o.map,
+    art = await importRepo(env, { repo: info.full_name, branch: info.default_branch, token: machine ? undefined : t?.token, private: info.private && !machine, folder: folder || undefined, map: o.map, local: o.local ?? undefined,
       ...(o.own ? { as: { message: o.own, author: user, email: `${user}@${GIT_EMAIL_DOMAIN}` } } : {}) },
       { name: `${user}--${name}`, opts: { description: `${user}'s fork of ${info.full_name}${folder ? `'s ${folder}` : ""}` } });
   } catch (e) {
@@ -647,7 +688,8 @@ export async function githubRoutes(req: Request, env: Env, p: string[], user: st
     if (!n) return fail("BadInput", "name: a game id, lowercase letters and digits with single dashes between, 3 to 40 long");
     const text = new TextDecoder(), bytes = new TextEncoder();
     const map = (f: TreeFile): TreeFile => "data" in f && isStarterText(f.path) ? { ...f, data: bytes.encode(renameStarter(f.path, text.decode(f.data), n)) } : f;
-    return digRepo(env, user, t, { repo: STARTER.repo, path: STARTER.folder, name: n.id, visibility: b.visibility }, { map, keep: true, own: `${n.title}, a new game from the starter` });
+    // The desktop takes it from this machine's checkout, so a new game needs no GitHub (#6654).
+    return digRepo(env, user, t, { repo: STARTER.repo, path: STARTER.folder, name: n.id, visibility: b.visibility }, { map, keep: true, own: `${n.title}, a new game from the starter`, local: await localStarter(env) });
   }
 
   // POST /api/github/wreck {repo}  anyone, signed in or not: the one shared read-only copy of a public

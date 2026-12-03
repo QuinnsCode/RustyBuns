@@ -218,6 +218,8 @@
   .drail button:hover, .drail button.on { background: var(--select); color: var(--fg); }
   .drail svg.lucide { width: 14px; height: 14px; vertical-align: 0; }
   .dpanels > [hidden] { display: none; }
+  /* A remote's address or a backup's folder is one long word: it wraps in the narrow dock (290px) instead of running out of the card. */
+  .setup-card code, #backups code { overflow-wrap: anywhere; }
   @container (min-width: 620px) { .dpanels { columns: 300px; column-gap: 0; } .dpanels .sec { break-inside: avoid; } }
   /* The Wow me tour: a card in the corner, and a ring round whatever it's showing. */
   .tour { position: fixed; left: 16px; bottom: 56px; z-index: 60; width: min(360px, calc(100vw - 32px)); box-sizing: border-box; display: grid; gap: 8px; padding: 14px 16px; background: var(--bg); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.18); font-size: 14px; }
@@ -2869,7 +2871,7 @@ const saveDock = (d) => { try { localStorage.setItem("cs_dock", JSON.stringify({
 /** The details side's tabs: the code itself, the repo as hosted here, and what it can do and ships (#1773: three tabs, not four). */
 const DOCK_TABS = [["code", "file-code", "Code"], ["hosted", "server", "Hosted"], ["features", "sparkles", "Features"]];
 const DOCK_TAB_OF = {
-  hosted: ["upstream", "mirror", "crew", "webhooks", "audit-log", "delete-this-repo"],
+  hosted: ["upstream", "backups", "mirror", "crew", "webhooks", "audit-log", "delete-this-repo"],
   features: ["agents", "beam", "dependencies", "rusty-buns", "deploy", "preview-deploy"],
 };
 const dockTabOf = (key) => Object.keys(DOCK_TAB_OF).find((t) => DOCK_TAB_OF[t].includes(key)) ?? "code";
@@ -4335,6 +4337,7 @@ const views = {
     return sec("info", "About", `<p><span class="badge" title="${r.visibility === "private" ? "Private: only the crew can see it" : "Public: anyone can read it"}">${icon(r.visibility === "private" ? "lock" : "globe")}${r.visibility === "private" ? "Private" : "Public"}</span> ${from}</p><button class="btn" data-gitmap title="the vein: who this repo listens to, its branches and its history, with the crew's pulse running through it">${icon("git-fork")}Vein</button>`, r.visibility === "private" ? "Private: only the crew can see it. Share single lines from any file." : "Public: anyone can read it and play its backrooms.")
       + (owner === me() && r.mirror ? sec("refresh-cw", "Upstream", `<div id="mirror"><span class="muted">…</span></div>`) : "")
       + (!r.mirror && r.upstream?.startsWith("github:") && r.upstream_commit ? sec("git-fork", "Upstream", `<div id="listen" data-pics><span class="muted">…</span></div>`) : "")
+      + (r.backups ? sec("copy", "Backups", `<div id="backups"><span class="muted">…</span></div>`, "Every commit is copied to each backup: branches, tags and notes, never forced. Put one on another disk and one on another machine. Then a lockout or a dead disk loses nothing.") : "")
       + (owner === me() && r.mirrorable ? sec("refresh-cw", "Mirror", `<div id="mirror-turn"><span class="muted">…</span></div>`) : "")
       + sec("users", "Crew", `<p>${[owner, ...r.collaborators].map((c) => `<span class="crew-pulse"><a href="#/u/${esc(c)}">@${esc(c)}</a><span data-pulse="${esc(c)}"></span></span>`).join("")}</p>${owner === me() ? '<div id="pending"></div>' : ""}`)
       + (r.canWrite ? sec("messages-square", "Threads", `<div id="threads" class="t-list"><span class="muted">…</span></div>`, "Each agent run is a thread: the crew and the agent in one room. Name someone with @handle and it lands in their inbox.") : "")
@@ -4352,6 +4355,17 @@ const views = {
         <input name="name" placeholder="type ${esc(repo)} to confirm" autocomplete="off" required><div><button class="btn" style="color:var(--del-fg)" title="Delete ${esc(owner)}/${esc(repo)}">${icon("trash-2")}</button></div></form>`, "Gone for good here: its files, branches, cuts, shares, logs and git. GitHub never hears, and a stack it deployed stays up.") : "");
   },
   /** A mirror's standing with upstream: in step, down (and since when), refused, held, a clash or rewritten history to settle. */
+  /** A repo that isn't a mirror, on the desktop: its backup copies on their own, without an upstream (#6654). */
+  async wireBackups(owner, repo) {
+    const el = $("#backups");
+    if (!el) return;
+    const backs = await api(`/repos/${owner}/${repo}/backups`).catch((e) => ({ failed: e.message }));
+    if (backs.failed) { el.innerHTML = `<span class="muted">${esc(backs.failed)}</span>`; return; }
+    const { rows, add } = backupParts(repo, backs);
+    el.innerHTML = `<ul style="list-style:none;padding:0;margin:0;display:grid;gap:4px;font-size:13px">${rows || `<li class="muted">${icon("copy")}No backups yet. Its git lives on this machine only.</li>`}</ul>${add}`;
+    icons();
+    wireBackupParts(el, owner, repo, () => views.wireBackups(owner, repo));
+  },
   async wireMirror(owner, repo, body) {
     const el = $("#mirror");
     if (!el) return;
@@ -4395,8 +4409,7 @@ const views = {
     const gateLine = m.mode !== "out" ? "" : m.gated ? `<li>${icon("shield-check")}Checks run <b>here first</b>. Main goes out only after they pass on that commit.</li>`
       : `<li>${icon("shield-alert")}Checks don't run here, so main goes out <b>untested</b>. <a href="#" data-checks-here="1">Run checks here first</a></li>`;
     const backs = m.backups ?? [];
-    const backRows = backs.map((b) => `<li>${icon(b.error ? "alert-triangle" : "archive")}<code>${esc(b.shown)}</code> ${b.error ? `<span class="tag fail">${esc(b.error)}</span>` : b.lastAt ? `<span class="muted">copied ${ago(b.lastAt)}${b.lastSha ? ` at <code>${esc(b.lastSha.slice(0, 7))}</code>` : ""}</span>` : `<span class="muted">not copied yet</span>`} <a href="#" data-backup-off="${esc(b.target)}" title="Stop copying there. The copy itself stays">${icon("x")}</a></li>`).join("");
-    const backAdd = backs.length < 3 ? `<form id="backup-add" class="row" style="gap:6px;margin-top:4px"><input name="where" aria-label="Where the backup goes" placeholder="/Volumes/Spare/${esc(repo)}.git, ~/backups/${esc(repo)}.git or ssh://bob/~/${esc(repo)}.git" style="flex:1;min-width:0"><button class="btn">${icon("plus")}Add a backup</button></form>` : "";
+    const { rows: backRows, add: backAdd } = backupParts(repo, backs);
     const setup = `<div class="setup-card" style="border:1px solid var(--border, #d0d7de);border-radius:10px;padding:10px 12px;margin-bottom:10px">
       <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">${modes.map(([k, ic, label, tip]) => `<button class="btn${m.mode === k ? " primary" : ""}" data-mode="${k}" title="${esc(tip)}" aria-pressed="${m.mode === k}">${icon(ic)}${label}</button>`).join("")}</div>
       <ul style="list-style:none;padding:0;margin:0;display:grid;gap:4px;font-size:13px"><li>${truthLine}</li><li>${flowLine}</li>${gateLine}
@@ -4426,19 +4439,7 @@ const views = {
       e.preventDefault();
       try { await api(`/repos/${owner}/${repo}/checks/settings`, { where: "here" }, "PUT"); toast("Checks run here first now"); views.wireMirror(owner, repo, {}); } catch (err) { toast(err.message); }
     });
-    $("#backup-add")?.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const form = e.currentTarget, t = form.elements.namedItem("where").value.trim();
-      if (!t) return;
-      form.querySelector("button").disabled = true;
-      try { await api(`/repos/${owner}/${repo}/backups`, { target: t }); toast("Backup added, and copied"); } catch (err) { toast(err.message); }
-      views.wireMirror(owner, repo);
-    });
-    el.querySelectorAll("[data-backup-off]").forEach((b) => b.addEventListener("click", async (e) => {
-      e.preventDefault();
-      try { await api(`/repos/${owner}/${repo}/backups`, { target: b.dataset.backupOff }, "DELETE"); toast("Stopped copying there. The copy stays"); } catch (err) { toast(err.message); }
-      views.wireMirror(owner, repo);
-    }));
+    wireBackupParts(el, owner, repo, () => views.wireMirror(owner, repo));
     el.querySelectorAll("[data-crew]").forEach((b) => b.addEventListener("click", (e) => {
       e.preventDefault();
       // Once it's up it's up: the first click says so, the second does it.
@@ -5542,6 +5543,7 @@ const views = {
     views.wireDeps(owner, repo);
     views.wireFit(owner, repo);
     views.wireMirror(owner, repo);
+    views.wireBackups(owner, repo);
     views.wireListen(owner, repo);
     views.wireBeams(owner, repo, r);
     views.wireThreads(owner, repo);
@@ -9032,6 +9034,28 @@ function starterLink() {
   history.replaceState(null, "", location.pathname + location.hash);
   starterDialog(id, title);
   return true;
+}
+/** A repo's backup copies as list rows (each with its stop link) and, under three, the form that adds one. */
+function backupParts(repo, backs) {
+  const rows = backs.map((b) => `<li>${icon(b.error ? "alert-triangle" : "archive")}<code>${esc(b.shown)}</code> ${b.error ? `<span class="tag fail">${esc(b.error)}</span>` : b.lastAt ? `<span class="muted">copied ${ago(b.lastAt)}${b.lastSha ? ` at <code>${esc(b.lastSha.slice(0, 7))}</code>` : ""}</span>` : `<span class="muted">not copied yet</span>`} <a href="#" data-backup-off="${esc(b.target)}" title="Stop copying there. The copy itself stays">${icon("x")}</a></li>`).join("");
+  const add = backs.length < 3 ? `<form data-backup-add class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap"><input name="where" aria-label="Where the backup goes" placeholder="/Volumes/Spare/${esc(repo)}.git, ~/backups/${esc(repo)}.git or ssh://bob/~/${esc(repo)}.git" style="flex:1 1 200px;min-width:0"><button class="btn">${icon("plus")}Add a backup</button></form>` : "";
+  return { rows, add };
+}
+/** Adding and stopping backups inside `el`, then `again` to redraw. */
+function wireBackupParts(el, owner, repo, again) {
+  el.querySelector("[data-backup-add]")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const form = e.currentTarget, t = form.elements.namedItem("where").value.trim();
+    if (!t) return;
+    form.querySelector("button").disabled = true;
+    try { await api(`/repos/${owner}/${repo}/backups`, { target: t }); toast("Backup added, and copied"); } catch (err) { toast(err.message); }
+    again();
+  });
+  el.querySelectorAll("[data-backup-off]").forEach((b) => b.addEventListener("click", async (e) => {
+    e.preventDefault();
+    try { await api(`/repos/${owner}/${repo}/backups`, { target: b.dataset.backupOff }, "DELETE"); toast("Stopped copying there. The copy stays"); } catch (err) { toast(err.message); }
+    again();
+  }));
 }
 /** New app from the starter game, asked for here: its name and title, then POST /api/github/starter. The eqosys link, the
  * repo bar's "From the starter" and ⌘K all open this one. */
