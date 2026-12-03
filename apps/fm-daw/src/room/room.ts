@@ -6,7 +6,7 @@
 // machines, and gear cabled into nothing costs nothing.
 import { AMPS, DEFAULT_ROOM, PEDALS, type Knobs } from "../circuit/amps.ts";
 import type { AmpSettings, BoardPedal, BoardStep } from "../amp/messages.ts";
-import { pushOut, type Rect } from "../studio/walk.ts";
+import { PACE, pushOut, walkBy, type Rect } from "../studio/walk.ts";
 import { CASE, PEDAL_WALL, RACK, SHELVING, shelvingRects, type Bounds } from "./frame.ts";
 import { BAY, BAY_SOLIDS } from "./lounge-plan.ts";
 import type { BbdMode, LoopSpec } from "@rustybuns/gear/circuit";
@@ -265,7 +265,7 @@ function benchNet(patch: Patch, p: Placed) {
 // ---- the room ----
 
 export { HALF_W, HALF_D, WALL_H, RACK, PEDAL_WALL, CASE, shelvingRects, GEAR_ROOM, type Bounds } from "./frame.ts";
-export const EYE = 1.62, RADIUS = 0.25, WALK = 1.5;
+export const EYE = 1.62, RADIUS = 0.25;
 /** How far your hands reach from your eyes, metres. */
 export const REACH = 2.1;
 
@@ -465,7 +465,8 @@ export function lookAt(r: Room, id: string, part?: string): boolean {
 
 // ---- walking ----
 
-export interface Input { forward: number; right: number; turn: number }
+/** `run`: Shift, a stick pressed or a trigger held (`PACE` in ../studio/walk.ts). */
+export interface Input { forward: number; right: number; turn: number; run?: boolean }
 
 function solids(r: Room): Rect[] {
   const held = heldId(r);
@@ -477,9 +478,9 @@ function solids(r: Room): Rect[] {
 }
 
 /** Push you out of the walls, the rack, the bay's furniture and the gear standing on the floor. */
-function collide(r: Room) {
+function collide(r: Room, all = solids(r)) {
   const b = r.bounds ?? BAY;
-  pushOut(r.you, solids(r), Infinity, Infinity, RADIUS);
+  pushOut(r.you, all, Infinity, Infinity, RADIUS);
   r.you.x = Math.max(b.x0 + RADIUS, Math.min(b.x1 - RADIUS, r.you.x));
   r.you.z = Math.max(b.z0 + RADIUS, Math.min(b.z1 - RADIUS, r.you.z));
 }
@@ -489,12 +490,11 @@ export function step(r: Room, dt: number, i: Input) {
   const y = r.you;
   y.yaw += i.turn;
   const len = Math.hypot(i.forward, i.right);
+  const all = solids(r);
   if (len > 0) {
-    const k = (WALK * dt) / Math.max(1, len), f = lookDir({ ...y, pitch: 0 });
-    y.x += (f[0] * i.forward - f[2] * i.right) * k;
-    y.z += (f[2] * i.forward + f[0] * i.right) * k;
-  }
-  collide(r);
+    const k = ((i.run ? PACE.run : PACE.walk) * dt) / Math.max(1, len), f = lookDir({ ...y, pitch: 0 });
+    walkBy(y, (f[0] * i.forward - f[2] * i.right) * k, (f[2] * i.forward + f[0] * i.right) * k, RADIUS, () => collide(r, all));
+  } else collide(r, all);
 }
 
 /** Walk straight to (x, z) tick by tick; the seconds it took. Stops at the rack or a box in the way. */
@@ -507,7 +507,7 @@ export function walkTo(r: Room, x: number, z: number): number {
     const yaw = r.you.yaw;
     r.you.yaw = Math.atan2(-dx, -dz);
     const before = [r.you.x, r.you.z];
-    step(r, dt, { forward: Math.min(1, d / (WALK * dt)), right: 0, turn: 0 });
+    step(r, dt, { forward: Math.min(1, d / (PACE.walk * dt)), right: 0, turn: 0 });
     r.you.yaw = yaw;
     t += dt;
     if (Math.hypot(r.you.x - before[0], r.you.z - before[1]) < 1e-4) break;

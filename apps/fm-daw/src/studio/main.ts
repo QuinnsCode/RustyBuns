@@ -72,6 +72,7 @@ import { POLY_KINDS, type PolyKind } from "@rustybuns/models/polysynth";
 import { monoSteal, withMonoBass } from "./mono-bass.ts";
 import { Overlay, bendEvent, keyMap } from "./overlay.ts";
 import { TouchControls, touchScreen } from "./touch.ts";
+import { RUN_PAD, runHeld, stickRuns } from "./walk.ts";
 import { facing, muteRoom, mutePeer, noMutes, sounds } from "./mute.ts";
 import { heard as heardAt, loadLevels, peerLevel, saveLevels, setPeer } from "./levels.ts";
 import { floorCans, isMuted, leaders, type Can, type GrantServer } from "../grants.ts";
@@ -204,7 +205,7 @@ const netWords = (s: NetStatus) => s.state === "online" ? `${s.peers} in the ses
 const keysSpot = def.spots.find((s) => s.kind === "keys" && !s.made && (s.id === "keys" || /keys/i.test(s.track ?? ""))) ?? def.spots.find((s) => s.kind === "keys" && !s.made);
 let project: Project = withKeysVoice(withMonoBass(demoProject(), def.bass), keysSpot ? keysKind(keysSpot, keysAsked, def.keys) : null);
 const keys = new Set<string>();
-const pad = loadPad(CONTROLS, [{ id: "sit", label: "Sit / stand up", button: 0 }, { id: "cam", label: "Camera", button: 3 }]);
+const pad = loadPad(CONTROLS, [{ id: "sit", label: "Sit / stand up", button: 0 }, { id: "cam", label: "Camera", button: 3 }, ...RUN_PAD]);
 
 // ---- the scene ----
 const canvas = $("stage");
@@ -2176,7 +2177,7 @@ function frame(now: number) {
       jam.me.pitch = clamp(jam.me.pitch - drag.y * s * ctl.lookY * (ctl.invertY ? -1 : 1), -1.2, 1.1);
     }
     const goal = tapGoal ? towardGoal(dt) : null;
-    step(jam, dt, { forward: on("KeyW") - on("KeyS") || -gp.left.y || -thumb.y || (goal?.forward ?? 0), right: on("KeyD") - on("KeyA") || gp.left.x || thumb.x || (goal?.right ?? 0), turn: -gp.right.x * k * ctl.lookX, brisk: keys.has("ShiftLeft") || keys.has("ShiftRight") });
+    step(jam, dt, { forward: on("KeyW") - on("KeyS") || -gp.left.y || -thumb.y || (goal?.forward ?? 0), right: on("KeyD") - on("KeyA") || gp.left.x || thumb.x || (goal?.right ?? 0), turn: -gp.right.x * k * ctl.lookX, run: runHeld(keys, gp.held) || stickRuns(thumb) });
   }
   const beat = musicOn() && band.synced ? band.beat() : null;
   dancers?.tick(t, beat);
@@ -2332,7 +2333,7 @@ const harness = {
   quality: (q: string) => { const p = PRESETS.find((x) => x === q); if (p) setGraphics(preset(p, gfx.priority)); },
   /** The look as it runs: its lights, shadows and post, the graphics settings, and how far music first stepped it down. */
   graphics: () => ({ ...picture.state(), governor: watch.state() }),
-  /** Press (down true) or let go of a key: KeyA plays the seat's lowest note; held, W walks and Shift speed walks. */
+  /** Press (down true) or let go of a key: KeyA plays the seat's lowest note; held, W walks and Shift runs. */
   key: (code: string, down = true) => { if (down) { keys.add(code); keyDown(code); } else { keys.delete(code); noteOff(`kb:${code}`); } },
   /** Mute a peer for you (on left out: the other way round), the whole room, or (the leader) a peer for everyone. */
   mute: (peer: number, on?: boolean) => { mutePerson(peer, on); return harness.state().muted; },

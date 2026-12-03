@@ -17,6 +17,7 @@ import "../brand.css";
 import "./studio.css";
 import * as THREE from "three";
 import { DEFAULTS, loadPad, mountControls, type Settings } from "@rustybuns/game-controls";
+import { RUN_PAD, runHeld } from "../studio/walk.ts";
 import { clamp, lerp } from "@rustybuns/util";
 import { defaultAvatar } from "@rustybuns/util/avatar";
 import workletUrl from "../amp/worklet.ts?worker&url";
@@ -221,6 +222,7 @@ const pad = loadPad(CONTROLS, [
   { id: "turnLeft", label: "Turn it left", button: 4 },
   { id: "turnRight", label: "Turn it right", button: 5 },
   { id: "sheet", label: "A pedal's build sheet", button: 3 },
+  ...RUN_PAD,
 ]);
 
 // ---- the scene ----
@@ -527,7 +529,7 @@ function frame(now: number) {
     if (gp.pressed.has("turnRight")) turnHeld(room, 1);
     if (gp.pressed.has("sheet")) openSheetHere();
     const on = (c: string) => (keys.has(c) ? 1 : 0);
-    step(room, dt, { forward: on("KeyW") - on("KeyS") || -gp.left.y, right: on("KeyD") - on("KeyA") || gp.left.x, turn: -gp.right.x * k * ctl.lookX });
+    step(room, dt, { forward: on("KeyW") - on("KeyS") || -gp.left.y, right: on("KeyD") - on("KeyA") || gp.left.x, turn: -gp.right.x * k * ctl.lookX, run: runHeld(keys, gp.held) });
   }
   save();
   sayBody(now);
@@ -655,7 +657,7 @@ window.qstudio = harness;
 
 mountControls({
   key: CONTROLS, pad, parent: $("controls-host"), title: "Controls", skin: "house",
-  keys: [["WASD / left stick", "Walk"], ["Mouse / right stick", "Look"], ["Click / F", "Pick up, set down, take or plug a cable"], ["Drag on a knob", "Turn it"], ["Q / E", "Turn what you hold"], ["B", "A pedal's or module's build sheet"], ["Right-click / G", "Let go of a cable"], ["M", "Speakers up or down"], ["Tab", "The desk"], ["N", "A new sound wall module"], ["Esc", "Let go of the mouse"]],
+  keys: [["WASD / left stick", "Walk"], ["Shift / left stick in / right trigger", "Run"], ["Mouse / right stick", "Look"], ["Click / F", "Pick up, set down, take or plug a cable"], ["Drag on a knob", "Turn it"], ["Q / E", "Turn what you hold"], ["B", "A pedal's or module's build sheet"], ["Right-click / G", "Let go of a cable"], ["M", "Speakers up or down"], ["Tab", "The desk"], ["N", "A new sound wall module"], ["Esc", "Let go of the mouse"]],
   onChange: (s) => { ctl = s; },
   onToggle: (open) => { if (open) document.exitPointerLock?.(); },
 });
