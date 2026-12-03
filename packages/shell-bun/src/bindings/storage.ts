@@ -17,6 +17,21 @@ export interface StorageOptions {
   onAlarm?: () => void;
 }
 
+/** setTimeout's longest wait is 2^31-1 ms (about 24.8 days); a longer one fires at once. */
+const MAX_WAIT_MS = 2 ** 31 - 1;
+
+/**
+ * Call `fire` at `at` (ms since the epoch), however far off: a far alarm (a room's 30-day idle) waits in hops, so it
+ * never fires early and re-arms in a loop. `keep` gets each hop's timer, for clearTimeout.
+ */
+export function alarmTimer(at: number, fire: () => void, keep: (t: ReturnType<typeof setTimeout>) => void): void {
+  const hop = () => {
+    const left = at - Date.now();
+    keep(left > MAX_WAIT_MS ? setTimeout(hop, MAX_WAIT_MS) : setTimeout(fire, Math.max(0, left)));
+  };
+  hop();
+}
+
 export function storage(path: string = ":memory:", opts: StorageOptions | (() => void) = {}): StoragePort {
   const o: StorageOptions = typeof opts === "function" ? { onAlarm: opts } : opts;
   const onAlarm = o.onAlarm;
@@ -46,7 +61,7 @@ export function storage(path: string = ":memory:", opts: StorageOptions | (() =>
     },
     async setAlarm(at) {
       if (alarm) clearTimeout(alarm);
-      alarm = setTimeout(() => { alarm = null; onAlarm?.(); }, Math.max(0, at - Date.now()));
+      alarmTimer(at, () => { alarm = null; onAlarm?.(); }, (t) => { alarm = t; });
     },
     async deleteAlarm() {
       if (alarm) clearTimeout(alarm);

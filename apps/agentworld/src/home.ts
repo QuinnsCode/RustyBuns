@@ -85,9 +85,11 @@ export class Home {
     if (heard) await this.kv.put({ [HEARD]: { ...heard, at: 0 } satisfies Heard });
   }
 
-  /** A world built here that no page has taken yet. */
-  async waiting(): Promise<Page | null> {
-    return (await this.kv.get([FRESH])).get(FRESH) === true ? this.saved.read() : null;
+  /** A world built here that no page has taken yet: read after the calls already under way, so it has them. */
+  waiting(): Promise<Page | null> {
+    const run = this.chain.then(async () => ((await this.kv.get([FRESH])).get(FRESH) === true ? this.saved.read() : null));
+    this.chain = run.catch(() => undefined);
+    return run;
   }
 
   /** A call with no page open: the same check and change the page makes, on the saved world. */
