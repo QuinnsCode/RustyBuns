@@ -556,6 +556,16 @@ Tell me if you want more support here.
 
 </details>
 
+### qCRM: a booking link that puts the meeting on the contact
+
+Send a lead one link. They pick a free slot on their own clock, and the meeting is on their contact in your CRM.
+
+<details><summary>More</summary>
+
+Connect the `booking` plugin in [qCRM](apps/qcrm/README.md) Settings (or `connect_plugin` from an agent) with your hours on your own clock: days, start, end, a slot length from 15 to 90 minutes, up to 60 days ahead. The link opens a public page at `/book/…`. Slots are kept in UTC and shown in the visitor's time zone. A slot that the clocks skip in spring is not offered. A booking matches the contact by email, or makes a new one tagged `booking`, and adds a `meeting` activity at that time. Two visitors cannot take the same slot. One address can book three times an hour through a link. Calendar sync (Google, Microsoft) comes later, so for now "free" means not booked through the link.
+
+</details>
+
 ### Leaving is a `git rm` away though we would be sad
 
 Rusty Buns is a dev dependency: some lines in `package.json` and one config file. It does not change `src/`. You write your app logic one time, and it runs on each target that Rusty Buns supports.
