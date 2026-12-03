@@ -1,12 +1,26 @@
 # Starter Game
 
+<!-- monorepo: what we read here; a new game's copy drops it (renameStarter, apps/codesplitter/src/starter.ts) -->
 > **What it proves:** a new game's first hour, already done: a small game with an eqosys sign-in, a Qollab party and a harness (`window.starterGame.state()`) an agent reads instead of screenshots. Made from the Rusty Buns starter: **New game** on the eqosys Studio page gives you a repo of your own, or `bun run new-game <id>` in the Rusty Buns repo.
+<!-- /monorepo -->
+<!-- maker
+> **Starter Game is your game, in a repo of your own.** It came from the Rusty Buns starter with an eqosys sign-in, a
+> Qollab party and a harness (`window.starterGame.state()`) already in. Change `src/game.ts` to make it yours, press
+> **Deploy** in codeSplitter to put it online, then list it on eqosys and play it with friends ([Take it around the loop](#take-it-around-the-loop)).
+-->
 
 ## Play it
 
+<!-- monorepo -->
 **What it is:** a tiny game of catching falling stars in a basket, made to be copied when you start a new game.
 
 **Play:** not online yet. Run it yourself: `bun install` then `bun run dev`, in your game's repo.
+<!-- /monorepo -->
+<!-- maker
+**What it is:** a tiny game of catching falling stars in a basket, until you change it.
+
+**Play:** not online yet. Press **Deploy** in codeSplitter (or run `bun run deploy`), then put its address here.
+-->
 
 **How to play:** move the basket under the falling stars. A caught star is a point; miss three and the round is over.
 
@@ -73,8 +87,13 @@ you left off**).
 
 From an idea to two friends in one room:
 
+<!-- monorepo -->
 1. On eqosys's Home, press **Want to make an app in the eqoverse?**, name the game in your studio's **New game**, and it
    opens in codeSplitter. Your studio keeps it as a draft.
+<!-- /monorepo -->
+<!-- maker
+1. Done: this repo is your game, and your eqosys studio keeps it as a draft.
+-->
 2. In codeSplitter, press **Deploy**. Its first real deploy fills in the draft's address on eqosys, shows on the studio's Ship
    door, and puts that address in `SIGN_IN_FROM` (`src/eqosys.ts`) for you. Deploy once more so the live site has it (with
    deploy on commit on, that happens by itself). The party is already in: `party()` is the one call.
@@ -88,6 +107,7 @@ From an idea to two friends in one room:
 `window.starterGame.state()` returns the round (phase, score, lives, stars), whether you're signed in, and the party.
 `start()` and `aim(x)` drive it. When the game grows, grow `state()` with it.
 
+<!-- monorepo -->
 ## Only in the Rusty Buns monorepo
 
 These paths exist in the Rusty Buns repo, not in a game's own repo:
@@ -96,3 +116,4 @@ These paths exist in the Rusty Buns repo, not in a game's own repo:
 - The `apps/qollab` test `test/full-circle.test.ts` walks the loop through the running apps, with two
   browsers in one room.
 - `bun run probe starter-game` reads the harness from headless Chrome. Grow its row in `HANDLES` (`scripts/probe.ts`) with `state()`.
+<!-- /monorepo -->
