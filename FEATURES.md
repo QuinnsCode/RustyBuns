@@ -469,6 +469,8 @@ The super admin's QNTBR studio is made the first time that they open eqosys, and
 
 A studio can have its own Qollab space. Its members are the studio's members: a person who joins the studio is in every channel, and a person who leaves is out at once. The studio's owners and admins run the space (channels, mute and kick), and messages there can be up to 2000 characters (other chat stays at 280). People in the same studio also see each other online in the hub, without a friend request.
 
+A studio's listed game has a page anyone can open with its link (`/app/<id>`), signed in or not: its picture, name, studio, line and Play. Signed out, Play asks for an account first and then comes back to that page, where the character maker is offered once. The way back is only ever a path on eqosys itself (`src/back.ts`). A draft, a game in review and a game that does not exist all send a stranger to sign in, so they give nothing away. On Home, a studio's game listed in the last 30 days that you have not played yet sits on a small "New in the Library" shelf near the top, so you need not look for it at the end of a row.
+
 Qollab is the Durable Object layer below this: a hub for each player, and a party or space for each room. The plan is in [apps/eqosys/VISION.md](apps/eqosys/VISION.md).
 
 </details>
