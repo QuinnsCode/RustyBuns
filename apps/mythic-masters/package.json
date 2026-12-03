@@ -13,6 +13,7 @@
     "plots": "bun scripts/plots.ts",
     "rules": "bun scripts/rules.ts",
     "beasts": "bun scripts/beasts.ts --render",
+    "dossier": "bun scripts/dossier.ts",
     "flora": "bun scripts/flora.ts",
     "bearer": "bun scripts/bearer.ts --render",
     "desktop:dev": "rustybuns build desktop --dev --check && rustybuns run desktop",

@@ -40,7 +40,7 @@ export function world({ orbit = 0, distance = 280, angle = 38 } = {}) {
   scene.add(fill, sun);
   made = { THREE, scene, camera, renderer };
   let w = 0, h = 0, last = 0;
-  const up = (angle * Math.PI) / 180;
+  const cam = steer(orbit, (angle * Math.PI) / 180);
   const loop = (ms) => {
     // The frame can be 0 wide on its first tick, so the size is read every frame.
     if (innerWidth !== w || innerHeight !== h) {
@@ -51,16 +51,163 @@ export function world({ orbit = 0, distance = 280, angle = 38 } = {}) {
       camera.zoom = Math.min(1, Math.max(0.4, camera.aspect * 0.8));
       camera.updateProjectionMatrix();
     }
-    const t = ms / 1000, dt = Math.min(0.05, Math.max(0, t - last)), a = t * orbit + 0.5;
+    const t = ms / 1000, dt = Math.min(0.05, Math.max(0, t - last));
     last = t;
-    camera.position.set(Math.sin(a) * Math.cos(up) * distance, Math.sin(up) * distance, Math.cos(a) * Math.cos(up) * distance);
-    camera.lookAt(0, 0, 0);
+    const v = cam(dt), a = v.yaw, up = v.up;
+    camera.position.set(v.x + Math.sin(a) * Math.cos(up) * distance, v.y + Math.sin(up) * distance, v.z + Math.cos(a) * Math.cos(up) * distance);
+    camera.lookAt(v.x, v.y, v.z);
     for (const f of frames) f(t, dt);
     renderer.render(scene, camera);
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
   return made;
+}
+
+// The visitor's camera controls (#6912), over the world's bottom right: a trackball to turn and tip the view, arrows
+// round it that slide it (up is away from you), up and down, slower and faster, and back to the start. Keys: arrows,
+// Page Up and Down, - and +, R. The pan starts at half the world's orbit; the speeds are 0, half, the start, double
+// and four times. A world with no orbit starts still, its steps from 0.05 a second. Only the frame's canvas is ever
+// pictured (camera.ts), so a shared picture never shows them. The page drives them with
+// { agentworld: true, camera: "north" | "south" | "east" | "west" | "up" | "down" | "slower" | "faster" | "reset" |
+// { key } | { drag: [dx, dy] } }, and each answer is { kind: "camera", camera: where the view is }.
+const ICONS = {
+  north: ["m18 15-6-6-6 6"], south: ["m6 9 6 6 6-6"], west: ["m15 18-6-6 6-6"], east: ["m9 18 6-6-6-6"],
+  up: ["m17 11-5-5-5 5", "m17 18-5-5-5 5"], down: ["m7 6 5 5 5-5", "m7 13 5 5 5-5"],
+  reset: ["M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5"],
+  slower: ["m12 10 2 4v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3a8 8 0 1 0-16 0v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3l2-4h4Z", "M4.82 7.9 8 10", "M15.18 7.9 12 10", "M16.93 10H20a2 2 0 0 1 0 4H2"],
+  faster: ["M13 16a3 3 0 0 1 2.24 5", "M18 12h.01", "M18 21h-8a4 4 0 0 1-4-4 7 7 0 0 1 7-7h.2L9.6 6.4a1 1 0 1 1 2.8-2.8L15.8 7h.2c3.3 0 6 2.7 6 6v1a2 2 0 0 1-2 2h-1a3 3 0 0 0-3 3", "M20 8.54V4a2 2 0 1 0-4 0v3", "M7.612 12.524a3 3 0 1 0-1.6 4.3"],
+};
+const NAMES = { north: "Move north", south: "Move south", west: "Move west", east: "Move east", up: "Move up", down: "Move down", reset: "Reset the view", slower: "Slower", faster: "Faster" };
+const KEYS = { ArrowUp: "north", ArrowDown: "south", ArrowLeft: "west", ArrowRight: "east", PageUp: "up", PageDown: "down", "-": "slower", "_": "slower", "=": "faster", "+": "faster", r: "reset", R: "reset" };
+const CONTROLS_CSS = [
+  ":host{all:initial;position:fixed;right:12px;bottom:64px;z-index:2147483000;font:12px system-ui,sans-serif;-webkit-user-select:none;user-select:none}",
+  ".pad{display:grid;grid-template-columns:34px 60px 34px 34px;grid-template-rows:34px 60px 34px 30px;gap:4px;padding:10px;border-radius:20px;background:rgba(14,16,28,.62);box-shadow:0 6px 24px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);touch-action:none}",
+  "button{all:unset;box-sizing:border-box;display:grid;place-items:center;width:34px;height:34px;border-radius:12px;background:rgba(255,255,255,.1);color:#fff;cursor:pointer;touch-action:none}",
+  "button:hover{background:rgba(255,255,255,.2)}button:active{background:rgba(255,255,255,.32)}button:focus-visible{outline:2px solid #ffb347;outline-offset:1px}",
+  "svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round}",
+  ".north{grid-area:1/2;justify-self:center}.west{grid-area:2/1;align-self:center}.east{grid-area:2/3;align-self:center}.south{grid-area:3/2;justify-self:center}",
+  ".up{grid-area:1/4}.reset{grid-area:2/4;align-self:center}.down{grid-area:3/4}",
+  ".ball{grid-area:2/2;width:60px;height:60px;border-radius:50%;cursor:grab;touch-action:none;box-shadow:inset -6px -8px 14px rgba(0,0,0,.45),0 2px 8px rgba(0,0,0,.4)}",
+  ".ball:active{cursor:grabbing}",
+  ".speed{grid-area:4/1/5/5;display:flex;align-items:center;justify-content:space-between;gap:6px}",
+  ".speed button{width:44px;height:30px}.pips{display:flex;gap:4px}.pips i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.22)}.pips i.on{background:#ffb347}",
+].join("");
+
+function steer(orbit, angle) {
+  const base = orbit ? Math.abs(orbit) / 2 : 0.05, sign = orbit < 0 ? -1 : 1;
+  const speeds = [0, 0.5, 1, 2, 4].map((k) => sign * base * k), first = orbit ? 2 : 0;
+  const start = { yaw: 0.5, up: angle, x: 0, y: 0, z: 0 };
+  const goal = { ...start }, view = { ...start };
+  let speed = first, held = false, pips = [], ball = null;
+  const reach = SIZE / 2, step = SIZE / 16;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const slide = (f, s) => {
+    // Up is away from the camera, along the ground; s is a step to the right.
+    const fx = -Math.sin(goal.yaw), fz = -Math.cos(goal.yaw);
+    goal.x = clamp(goal.x + (fx * f - fz * s) * step, -reach, reach);
+    goal.z = clamp(goal.z + (fz * f + fx * s) * step, -reach, reach);
+  };
+  const turn = (dx, dy) => {
+    goal.yaw -= dx * 0.012;
+    goal.up = clamp(goal.up + dy * 0.008, 0.09, 1.45);
+  };
+  const act = {
+    north: () => slide(1, 0), south: () => slide(-1, 0), west: () => slide(0, -1), east: () => slide(0, 1),
+    up: () => { goal.y = clamp(goal.y + step * 0.6, -SIZE / 8, SIZE / 2); },
+    down: () => { goal.y = clamp(goal.y - step * 0.6, -SIZE / 8, SIZE / 2); },
+    slower: () => { speed = Math.max(0, speed - 1); },
+    faster: () => { speed = Math.min(speeds.length - 1, speed + 1); },
+    // The short way round, not back through every turn the pan made.
+    reset: () => { const d = start.yaw - view.yaw; Object.assign(goal, start, { yaw: view.yaw + d - 2 * Math.PI * Math.round(d / (2 * Math.PI)) }); speed = first; },
+  };
+  const state = () => ({ yaw: +goal.yaw.toFixed(3), angle: +((goal.up * 180) / Math.PI).toFixed(1), speed: speeds[speed], speeds, x: +goal.x.toFixed(1), y: +goal.y.toFixed(1), z: +goal.z.toFixed(1) });
+  const shade = () => {
+    if (!ball) return;
+    // The shine sits where the light is as the ball turns with the view.
+    const sx = 50 + Math.sin(view.yaw) * 22, sy = 70 - (view.up / 1.45) * 45;
+    ball.style.background = "radial-gradient(circle at " + sx.toFixed(0) + "% " + sy.toFixed(0) + "%, #fff6df 0, #ffb347 22%, #c8642a 62%, #5a2614 100%)";
+    pips.forEach((p, i) => p.classList.toggle("on", i < speed));
+  };
+  const host = document.createElement("div");
+  host.className = "world-camera";
+  const root = host.attachShadow({ mode: "open" });
+  const sheet = document.createElement("style");
+  sheet.textContent = CONTROLS_CSS;
+  const pad = document.createElement("div");
+  pad.className = "pad";
+  const svg = (paths) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + paths.map((d) => '<path d="' + d + '"/>').join("") + "</svg>";
+  const button = (name, into) => {
+    const b = document.createElement("button");
+    b.className = name;
+    b.title = NAMES[name];
+    b.setAttribute("aria-label", NAMES[name]);
+    b.innerHTML = svg(ICONS[name]);
+    // Held down, a move repeats; a speed or reset is one press.
+    let timer = 0;
+    const stop = () => clearInterval(timer);
+    b.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      act[name]();
+      stop();
+      if (!["slower", "faster", "reset"].includes(name)) timer = setInterval(act[name], 110);
+    });
+    for (const k of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(k, stop);
+    b.addEventListener("click", (e) => { if (e.detail === 0) act[name](); });
+    into.append(b);
+    return b;
+  };
+  for (const name of ["north", "west", "east", "south", "up", "reset", "down"]) button(name, pad);
+  ball = document.createElement("div");
+  ball.className = "ball";
+  ball.title = "Drag to turn the view";
+  let from = null;
+  ball.addEventListener("pointerdown", (e) => { from = [e.clientX, e.clientY]; held = true; try { ball.setPointerCapture(e.pointerId); } catch {} });
+  ball.addEventListener("pointermove", (e) => {
+    if (!from) return;
+    turn(e.clientX - from[0], e.clientY - from[1]);
+    from = [e.clientX, e.clientY];
+  });
+  for (const k of ["pointerup", "pointercancel", "lostpointercapture"]) ball.addEventListener(k, () => { from = null; held = false; });
+  pad.append(ball);
+  const row = document.createElement("div");
+  row.className = "speed";
+  button("slower", row);
+  const dots = document.createElement("div");
+  dots.className = "pips";
+  pips = speeds.slice(1).map(() => dots.appendChild(document.createElement("i")));
+  row.append(dots);
+  button("faster", row);
+  pad.append(row);
+  root.append(sheet, pad);
+  document.body.append(host);
+  addEventListener("keydown", (e) => {
+    const name = KEYS[e.key], at = e.target?.tagName;
+    if (!name || e.metaKey || e.ctrlKey || e.altKey || at === "INPUT" || at === "TEXTAREA" || e.target?.isContentEditable) return;
+    e.preventDefault();
+    act[name]();
+  });
+  addEventListener("message", (e) => {
+    const c = e.data?.camera;
+    if (e.source !== parent || e.data?.agentworld !== true || c === undefined) return;
+    if (typeof c === "string" && act[c]) act[c]();
+    else if (typeof c?.key === "string") dispatchEvent(new KeyboardEvent("keydown", { key: c.key, bubbles: true, cancelable: true }));
+    else if (Array.isArray(c?.drag) && typeof c.drag[0] === "number" && typeof c.drag[1] === "number") {
+      const r = ball.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const at = (type, dx, dy) => ball.dispatchEvent(new PointerEvent(type, { clientX: x + dx, clientY: y + dy, pointerId: 1, bubbles: true }));
+      at("pointerdown", 0, 0);
+      for (let i = 1; i <= 8; i++) at("pointermove", (c.drag[0] * i) / 8, (c.drag[1] * i) / 8);
+      at("pointerup", c.drag[0], c.drag[1]);
+    }
+    parent.postMessage({ agentworld_world: true, kind: "camera", camera: state() }, "*");
+  });
+  return (dt) => {
+    if (!held) { goal.yaw += speeds[speed] * dt; view.yaw += speeds[speed] * dt; }
+    const k = 1 - Math.exp(-dt * 10);
+    for (const key of ["yaw", "up", "x", "y", "z"]) view[key] += (goal[key] - view[key]) * k;
+    shade();
+    return view;
+  };
 }
 
 /** Run f(t, dt) before each frame is drawn (seconds). */

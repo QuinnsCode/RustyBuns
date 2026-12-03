@@ -550,6 +550,103 @@ function ground(renderer: THREE.WebGLRenderer, scene: THREE.Scene, group: THREE.
 }
 
 /**
+ * Round 25 (#6878): the bake above blurs a 3 cm foot to a shade too faint to see from 4 m, so judges saw the kit and
+ * the stands pasted onto the boards. These are a shadow you can see, one per place something touches the floor,
+ * found from the vertices themselves (a merged model's three feet are three spots), painted on a canvas once.
+ * `?contact=` picks a take for the morning pick (#6973): `bake` is the bake alone, as before round 25.
+ */
+export const CONTACTS = ["deep", "blob", "lean", "bake"] as const; // the first is the default: the judge's pick in round 25
+export type Contact = (typeof CONTACTS)[number];
+export const contactOf = (search: string): Contact => CONTACTS.find((c) => c === new URLSearchParams(search).get("contact")) ?? CONTACTS[0];
+interface Touch { x: number; z: number; ex: number; ez: number; tall: number }
+
+/** Every spot something stands on the floor: vertices within 2 cm of it, gathered into 3 cm cells, cells that touch joined. */
+function touches(scene: THREE.Scene): { spots: Touch[]; feet: THREE.Box3[] } {
+  const cell = 0.03, cells = new Map<string, { i: number; j: number; tall: number }>(), feet: THREE.Box3[] = [];
+  const box = new THREE.Box3(), v = new THREE.Vector3(), m = new THREE.Matrix4(), one = new THREE.Matrix4();
+  scene.updateMatrixWorld();
+  scene.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || !o.visible || (o.material instanceof THREE.Material && o.material.transparent)) return;
+    box.setFromObject(o);
+    const tall = box.max.y - box.min.y;
+    if (box.min.y > 0.02 || box.min.y < -0.05 || tall < 0.03) return; // off the floor, under it, or lying flat on it (a rug, a lead)
+    const pos = o.geometry.getAttribute("position");
+    if (!pos) return;
+    const copies = o instanceof THREE.InstancedMesh ? o.count : 1;
+    let any = false;
+    for (let c = 0; c < copies; c++) {
+      if (o instanceof THREE.InstancedMesh) { o.getMatrixAt(c, one); m.multiplyMatrices(o.matrixWorld, one); } else m.copy(o.matrixWorld);
+      for (let k = 0; k < pos.count; k++) {
+        v.fromBufferAttribute(pos, k).applyMatrix4(m);
+        if (v.y > 0.02) continue;
+        const i = Math.floor(v.x / cell), j = Math.floor(v.z / cell), key = `${i},${j}`, was = cells.get(key);
+        if (!was) cells.set(key, { i, j, tall }); else was.tall = Math.max(was.tall, tall);
+        any = true;
+      }
+    }
+    if (any && copies === 1 && tall < 1.6) feet.push(box.clone());
+  });
+  const spots: Touch[] = [], seen = new Set<string>();
+  for (const [key, first] of cells) {
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const todo = [first];
+    let [i0, i1, j0, j1, tall] = [first.i, first.i, first.j, first.j, 0];
+    while (todo.length) {
+      const c = todo.pop()!;
+      i0 = Math.min(i0, c.i); i1 = Math.max(i1, c.i); j0 = Math.min(j0, c.j); j1 = Math.max(j1, c.j); tall = Math.max(tall, c.tall);
+      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+        const k = `${c.i + di},${c.j + dj}`, n = cells.get(k);
+        if (n && !seen.has(k)) { seen.add(k); todo.push(n); }
+      }
+    }
+    const ex = ((i1 - i0 + 1) * cell) / 2, ez = ((j1 - j0 + 1) * cell) / 2;
+    if (ex > 0.7 || ez > 0.7) continue; // a wall's foot or a long riser edge: corners() shades those
+    spots.push({ x: (i0 + i1 + 1) * cell / 2, z: (j0 + j1 + 1) * cell / 2, ex, ez, tall });
+  }
+  return { spots, feet };
+}
+
+/** The take's shadows on one canvas over the floor, drawn in metres: a dark core at each touch and a soft halo round it. */
+function contacts(scene: THREE.Scene, group: THREE.Group, def: StudioDef, spots: [number, number][], take: Contact, high: boolean): number {
+  if (take === "bake") return 0;
+  const { w, d } = def.size, n = high ? 2048 : 1024, found = touches(scene);
+  const deep = take === "deep", lean = take === "lean";
+  const tex = canvasTex(n, (g) => {
+    g.setTransform(n / w, 0, 0, n / d, n / 2, n / 2);
+    const blob = (x: number, z: number, rx: number, rz: number, turn: number, a: number) => {
+      g.save(); g.translate(x, z); g.rotate(turn); g.scale(rx, rz);
+      const r = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+      r.addColorStop(0, `rgba(0,0,0,${a.toFixed(3)})`); r.addColorStop(0.45, `rgba(0,0,0,${(a * 0.6).toFixed(3)})`); r.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = r; g.beginPath(); g.arc(0, 0, 1, 0, Math.PI * 2); g.fill(); g.restore();
+    };
+    // the wide shade under a whole thing (a throne's seat, a drum's shell, a stand's top) that its feet stand in
+    if (deep) for (const b of found.feet) {
+      const rx = (b.max.x - b.min.x) / 2, rz = (b.max.z - b.min.z) / 2;
+      if (rx * rz < 0.6) blob((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, rx + 0.08, rz + 0.08, 0, 0.42);
+    }
+    for (const s of found.spots) {
+      // a taller thing throws a wider halo: the kick and the throne more than a stand's foot
+      const up = Math.min(1, s.tall / 0.8), halo = (deep ? 1.5 : 1) * (0.08 + 0.12 * up); // seen from 4 m: a few centimetres round a foot is a pixel or two
+      if (lean) {
+        // a real can throws a foot's shadow away from it: stretched off the nearest downlight, more the farther it is
+        let near = spots[0] ?? [0, 0];
+        for (const p of spots) if (Math.hypot(p[0] - s.x, p[1] - s.z) < Math.hypot(near[0] - s.x, near[1] - s.z)) near = p;
+        const dx = s.x - near[0], dz = s.z - near[1], far = Math.hypot(dx, dz), turn = Math.atan2(dz, dx), off = Math.min(0.12, far * 0.05) * (0.4 + up);
+        const r = Math.max(s.ex, s.ez);
+        blob(s.x + Math.cos(turn) * off, s.z + Math.sin(turn) * off, r * 1.4 + halo + off, r * 1.2 + halo * 0.7, turn, 0.55);
+      } else blob(s.x, s.z, s.ex * 1.5 + halo, s.ez * 1.5 + halo, 0, deep ? 0.62 : 0.48);
+      blob(s.x, s.z, s.ex + (deep ? 0.045 : 0.032), s.ez + (deep ? 0.045 : 0.032), 0, deep ? 0.95 : 0.85);
+    }
+  }, false);
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), shade(tex, 1));
+  mesh.rotation.x = -Math.PI / 2; mesh.position.y = 0.015; mesh.name = "contact"; // just over a rug (1.4 cm), where the kit stands
+  group.add(mesh);
+  return found.spots.length;
+}
+
+/**
  * A camera's depth of field (round 11): it focuses on the nearest thing at the middle of the view, as a phone's
  * autofocus does, and what is nearer or farther blurs by how far it is out of focus, as a disc (golden-angle taps).
  * A tap only lends its colour if it is itself blurred that far, so a sharp thing never smears over what is behind it.
@@ -1910,7 +2007,7 @@ export function practicals(def: StudioDef): [number, number][] {
   return free.sort((a, b) => near(b) - near(a)).slice(0, 2);
 }
 
-export interface LookState { quality: Quality; graphics?: Graphics; running?: Running & { level: number }; lights: number; shadows: number; post: string[]; tone: string; exposure: number; drawCalls: number; triangles: number; fps: number; ground: number; env: "room" | "generated" | "none" }
+export interface LookState { quality: Quality; graphics?: Graphics; running?: Running & { level: number }; lights: number; shadows: number; post: string[]; tone: string; exposure: number; drawCalls: number; triangles: number; fps: number; ground: number; /** Round 25: the contact take and how many touch spots it shaded. */ contact?: { take: Contact; spots: number }; env: "room" | "generated" | "none" }
 
 /** The renderer set up for one room: call `render` every frame and `resize` with the canvas. */
 export interface Look { render(camera: THREE.Camera): void; resize(w: number, h: number): void; state(): LookState; quality: Quality; /** The light desk's colour and lasers, where the room has a truss. */ stage?(l: StageLights): void }
@@ -2027,6 +2124,7 @@ export function dress(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera:
   // under its own lights (from head height in the middle, lit by the generated room as its first bounce), so the
   // floor and the glass show the walls, the lights and the gear in front of them rather than a white box
   const bake = g.shadows === "off" ? 0 : ground(renderer, scene, group, def, high);
+  const contact = contactOf(location.search), touched = g.shadows === "off" ? 0 : contacts(scene, group, def, spots, contact, high);
   // on low the generated room stays the reflection: baking this one renders the room six times and, at another size,
   // compiles every material a second time
   if (high) {
@@ -2115,7 +2213,7 @@ export function dress(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera:
       renderer.setSize(wpx, hpx, false);
       if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(wpx, hpx); }
     },
-    state: () => ({ quality, lights: lights.length + lamps.length + lampLights.length + 1, shadows: shadowers.length, post, tone: g.tone ? "aces" : "none", exposure: renderer.toneMappingExposure, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, fps, ground: bake, env: high ? "room" : "generated" }),
+    state: () => ({ quality, lights: lights.length + lamps.length + lampLights.length + 1, shadows: shadowers.length, post, tone: g.tone ? "aces" : "none", exposure: renderer.toneMappingExposure, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, fps, ground: bake, contact: { take: contact, spots: touched }, env: high ? "room" : "generated" }),
   };
 }
 

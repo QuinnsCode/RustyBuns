@@ -8,6 +8,8 @@ import { Effect, Schema, SchemaAST, SchemaIssue } from "effect";
 import { PERSONAS, type Persona } from "@rustybuns/shell-bun/priority";
 import { isRecord } from "@rustybuns/shell-bun/guard";
 import { forStage, type RustyBunsConfig } from "./config.ts";
+import { PgDoEdge } from "./pg-do.ts";
+import { Bad } from "@rustybuns/shell-bun/guard";
 
 const opt = Schema.optional;
 const Str = Schema.String;
@@ -68,6 +70,7 @@ const Binding = Schema.Union([
     }) })),
     caching: opt(Schema.Union([Schema.Literal(false), Schema.Struct({ maxAge: opt(int(1, 3600)), staleWhileRevalidate: opt(int(0, 3600)) })])),
     local: opt(Schema.Literal("pglite")), migrationsDir: opt(Str),
+    edge: opt(Schema.Unknown),   // PgDoEdge (pg-do.ts) checks it below, the guard the generator reads it with
   }),
   Schema.Struct({ type: Schema.Literal("var"), value: Str }),
   Schema.Struct({ type: Schema.Literal("secret"), op: opt(Str), optional: opt(Bool), boxOnly: opt(Bool) }),
@@ -266,7 +269,8 @@ const checkOne = (input: unknown): Effect.Effect<RustyBunsConfig, ConfigInvalid>
       const b = c.bindings;
       // Or the stack owns a Neon branch, and urlSecret is only the twin's.
       const bad = Object.entries(b).flatMap(([n, h]) => h.type !== "hyperdrive" ? []
-        : h.urlSecret === undefined && !h.origin?.neon ? [`bindings.${n}: needs urlSecret (a secret with the postgres:// URL) or origin: { neon: {} }`]
+        : h.edge !== undefined && edgeProblem(h.edge) ? [`bindings.${n}.edge: ${edgeProblem(h.edge)}`]
+        : h.urlSecret === undefined && !h.origin?.neon && h.edge === undefined ? [`bindings.${n}: needs urlSecret (a secret with the postgres:// URL), origin: { neon: {} }, or edge: "do"`]
         : h.urlSecret !== undefined && b[h.urlSecret]?.type !== "secret"
           ? [`bindings.${n}.urlSecret: ${JSON.stringify(h.urlSecret)} isn't a secret binding; add ${h.urlSecret}: { type: "secret" } with the postgres:// URL`]
         : h.migrationsDir && h.local !== "pglite"
@@ -281,3 +285,8 @@ const checkOne = (input: unknown): Effect.Effect<RustyBunsConfig, ConfigInvalid>
     }),
     Effect.as(input as RustyBunsConfig),   // the schema only checks; the config stays what the developer wrote
   );
+
+/** What's wrong with a hyperdrive's `edge`, by the guard the generator reads it with; null when it's fine. */
+function edgeProblem(v: unknown): string | null {
+  try { PgDoEdge(v); return null; } catch (e) { if (e instanceof Bad) return e.message; throw e; }
+}

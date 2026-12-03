@@ -1,4 +1,4 @@
-// The Blender board (blender/fingerboard.py) at each polygon budget: it takes the built board's place at the
+// The modelled board (scripts/fingerboard.ts) at each polygon budget: it takes the built board's place at the
 // same size, so the sim's collision deck still matches what you see, and the parts picker still paints it.
 // The budget counts the model; the grip tape's nose mark is drawn over it either way.
 import { expect, test } from "bun:test";

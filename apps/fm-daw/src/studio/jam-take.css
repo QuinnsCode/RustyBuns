@@ -1,0 +1,25 @@
+/* The jam room's Jam | Record switch (jam-take-bar.ts): the top-left corner, clear of the seat bar and the room's clock at the top middle */
+.take-bar { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); display: flex; align-items: center; gap: 8px; padding: 5px; border-radius: 999px; background: #000b; color: var(--soft, #ddd); font-size: 14px; pointer-events: auto; z-index: 5; white-space: nowrap; }
+.take-bar[hidden], .take-bar [hidden] { display: none !important; }
+.take-bar button, .take-bar a { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.take-bar .tb-switch { display: inline-flex; padding: 2px; border-radius: 999px; background: #ffffff14; }
+.take-bar .tb-switch button[aria-pressed="true"] { background: #f2f2f2; color: #111; }
+.take-bar[data-mode="rec"] .tb-rec[aria-pressed="true"] { background: #e5342b; color: #fff; }
+.take-bar .tb-key { font: 600 11px var(--mono, ui-monospace, monospace); padding: 1px 5px; border-radius: 4px; background: #0003; opacity: 0.75; }
+.take-bar .tb-live { display: inline-flex; align-items: center; gap: 8px; padding-right: 8px; }
+.take-bar .tb-light { width: 12px; height: 12px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 10px #ff3b30; animation: tb-blink 1s steps(2, start) infinite; }
+.take-bar .tb-clock { font-size: 16px; color: #fff; }
+.take-bar .tb-who { color: #f0c674; }
+.take-bar .tb-keep, .take-bar .tb-open { background: #ffffff14; }
+.take-bar .tb-keep:hover, .take-bar .tb-open:hover, .take-bar .tb-switch button:hover { outline: 2px solid #ff8a3c; outline-offset: -2px; }
+.take-bar .tb-reach { font-weight: 400; opacity: 0.7; }
+@keyframes tb-blink { to { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .take-bar .tb-light { animation: none; } }
+/* a phone: icons with their words short, clear of the way pill at the top, under the room's clock on the left */
+@media (max-width: 640px) {
+  .take-bar { top: calc(52px + env(safe-area-inset-top)); gap: 2px; padding: 4px; font-size: 13px; flex-wrap: wrap; max-width: calc(100vw - 96px); border-radius: 22px; }
+  .take-bar button, .take-bar a { height: 40px; padding: 0 9px; gap: 5px; }
+  .take-bar .tb-key, .take-bar .tb-last, .take-bar .tb-that, .take-bar .tb-open .tb-word, .take-bar .tb-who { display: none; }
+  /* once there is a take, Open in QDAW takes the place of the tape's length (its tip still says it) */
+  .take-bar:has(.tb-open:not([hidden])) .tb-reach { display: none; }
+}

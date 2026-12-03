@@ -283,3 +283,15 @@ test.skipIf(!chromePath())("the lobby's voice row: join, see who is talking, mut
   await tab.close();
   expect(got).toEqual({ before: "In voice: Grace", speakers: ["Ada", "Grace (talking)"], muted: true, left: true, said: "in,out", after: true });
 });
+
+test.skipIf(!chromePath())("Skate's stacked stickers (chip, party lobby, spaces) each keep about 10 px of board clear of the next one's white cut", async () => {
+  const gaps: Record<string, boolean[]> = {};
+  for (const [size, w, h, mobile] of [["desktop", 1024, 700, false], ["phone", 390, 844, true]] as const) {
+    const tab = await openTab(chrome!.cdp, { w, h }, mobile);
+    await load(chrome!.cdp, tab, `http://127.0.0.1:${server.port}/?game=skate-tech-park&closed`, 300);
+    // The white cut is a 6 px ring plus a 1 px line round each sticker's box (the tilt is in the box already).
+    gaps[size] = await tab.eval<boolean[]>(`(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), [c, l, s] = [".eq-chip.in", ".rb-lobby", ".rb-spaces"].map(r); return [l.top - c.bottom - 14, s.top - l.bottom - 14].map((g) => Math.round(g) >= 9); })()`);
+    await tab.close();
+  }
+  expect(gaps).toEqual({ desktop: [true, true], phone: [true, true] });
+});
