@@ -504,8 +504,15 @@ export async function handle(req: Request, conf: Env): Promise<Response | null> 
   }
   // The Studio tab's New game (Studio.tsx): the studio keeps it as a draft with no site yet (its first deploy in codeSplitter fills that
   // in, eq_listing_ship), then codeSplitter makes it from the starter. A maker who doesn't run the studio still goes on to make it.
+  // With no studio yet, a solo one in the maker's name is made first, so the game is kept as a draft there too.
   if (act === "new-game") {
-    const studio = field(form, "studio"), id = field(form, "starter").trim(), title = field(form, "title").trim();
+    const id = field(form, "starter").trim(), title = field(form, "title").trim();
+    let studio = field(form, "studio");
+    if (!studio) {
+      const made = await makeStudio(conf, me.id, `${me.name || "My"}'s games`.slice(0, 60), "solo");
+      if (!made.ok) return see(starterUrl(id, title || undefined));
+      studio = made.id;
+    }
     const name = (title || id.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")).slice(0, 40);
     const d = check(Draft, { studio, id, name, genre: GENRES[0], origins: [] });
     if (!d) return see("/?tab=studio&e=game");

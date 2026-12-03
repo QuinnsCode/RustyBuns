@@ -496,6 +496,7 @@ The template is [apps/starter-game](apps/starter-game/README.md), a small game t
 
 - `bun run new-game rocket-golf` copies it to `apps/rocket-golf` with the new id, title and `window.rocketGolf` handle, and adds its row to `HANDLES` in `scripts/probe.ts`.
 - New game on the Studio tab (or the Make door of a studio's game that has no repo yet) opens codeSplitter, which makes a repo of yours from the same folder, with the same names changed (`POST /api/github/starter`). The repo is kept, and it has no upstream.
+- Either copy installs on its own, outside the monorepo: it gets `@rustybuns/cli` and `shell-bun` 0.1.11 from npm, and `@rustybuns/util` and `ui` from tarballs in its `vendor/` folder, until 0.1.12 is on npm. `bun run new-game --vendor` packs them again.
 
 The steps that are left for a person (list the game on eqosys, and put its site in `SIGN_IN_FROM`) are in the new game's README.
 
@@ -834,7 +835,7 @@ When many agents change the same files, Mervin settles the merges and Ester tell
 
 In one week this repo merged 966 pull requests, built by many agents at once. The thing that ran short was not the agents' intelligence. It was git: two agents add a line to the same list, two migrations get the same number, a red check that nobody can tell is theirs. Each one cost an agent a turn and tokens that bought no new work.
 
-- **Mervin** merges by meaning, not by line. Two additions to one list both go in. A case that a person must choose becomes a card, not a conflict marker. The merge train takes one PR at a time onto a green `main`, and `bun scripts/preflight.ts` asks Mervin before you open a PR (below).
+- **Mervin** merges by meaning, not by line. Two additions to one list both go in. A case that a person must choose becomes a card, not a conflict marker. The merge train takes one PR at a time onto a green `main` (when GitHub's hourly budget runs out it waits for the reset, and every PR keeps its place), and `bun scripts/preflight.ts` asks Mervin before you open a PR (below).
 - **Ester** sorts red checks: caused by this PR, already red on `main`, or flaky. Thus an agent does not fix what it did not break.
 - **Dexter** reads the agents' session transcripts and names the chores that they do by hand, which became the one-call tools below.
 
