@@ -23,6 +23,8 @@ export interface Sector {
 
 /** Studio's way in: a room of your own in the live room, sat at the keys (src/studio/main.ts reads `start`). */
 export const STUDIO_START = "/jam.html?start=keys";
+/** The same room, already in Record once Enter sits you (jam-take.ts): the door's Cmd+K "Studio: walk in recording". */
+export const STUDIO_RECORD = `${STUDIO_START}&rec=1`;
 // lucide (ISC): play, piano, ticket, log-in
 const LOG_IN = '<path d="m10 17 5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>';
 const PLAY = '<polygon points="6 3 20 12 6 21 6 3"/>';
