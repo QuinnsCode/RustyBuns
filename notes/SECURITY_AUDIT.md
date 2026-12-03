@@ -746,6 +746,79 @@ One lead from round 18c (#6229, moved to #6291), checked by hand: `apps/terraviz
 - The lead's dataset id is passed to TerraViz's `loadDataset`, which looks it up in TerraViz's catalog; TerraViz was
   read for that path only.
 
+## Round 20, December 3: what round 18a left unchecked (#6244)
+
+The first nine items on #6244's list, in its order, each checked by a repro on this Mac or by reading the code it
+rests on. Nothing deployed was touched, no secret was read, and nothing ran from an untrusted repo.
+
+### Fixed in this round
+
+Each with a test of the wrong case (`.claude/hooks/gate.test.ts`, `guard.test.ts`, `scripts/codemode-mcp.test.ts`,
+`apps/agent-office/test/orphans.test.ts`).
+
+- **The guard hook failed open** (high, agent tooling). Claude Code blocks a tool call only when the hook exits 2. When
+  `guard.ts` threw (input it couldn't parse) or couldn't load (a module it imports broken mid-merge, a missing export),
+  Bun exited 1. Claude Code reads that as a non-blocking error, so the call went ahead with no check. Code mode's `sh()`
+  also refused only on exit 2. Proof: bad input on stdin and a stand-in hook whose import is missing both exit 1. Now
+  `.claude/hooks/gate.ts` is the hook. It imports nothing from the repo and runs `guard.ts` in its own process. Any
+  answer other than 0 or 2 is a refusal: a throw, a load failure, or 20 s with no answer (the hook gets 30 s, so the
+  gate refuses before Claude Code's own timeout). While the guard is broken, Edit and Write inside the working folder
+  still go through (not into `.git` or the office's data), so an agent can mend the file that broke it. The gate adds
+  about 10 ms to each call.
+- **Code mode's `sh()` skipped the office's "ask a person" hold on GitHub writes** (high, agent tooling). A worker's Bash
+  gets a second PreToolUse hook (`askfirst/hook.ts`, put there by `floorguard.ts`). That hook sends any `gh` or `git`
+  command to the office, and a push, a PR, an issue or a comment waits there for a person. `sh()` ran only the guard. So
+  a program in code mode could push or write to GitHub with nobody asked. Proof, with no write made: the code-mode server
+  has the worker's `AGENT_OFFICE_*` variables, `sh()` called no other hook, and this round's own Bash issue-create was
+  held by that hook. Now `sh()` runs the same hook script with the same input, and anything but a yes turns the command
+  away. A test with a stand-in office holds `gh issue create` and lets `echo` through. `sh()` also goes through the
+  gate now, and it reads the Bash `ask` and `deny` rules from the managed, user, project and local settings files,
+  matched as Claude Code matches them (exact, `prefix:*`, `*`). A command one of them covers, whole or as one simple
+  command in a chain, is sent back to the Bash tool, which can ask. No settings file has `ask` rules today. The guard
+  already refuses all 18 Bash `deny` rules in `.claude/settings.json` on its own (each one checked). A program can't
+  pass its own rule list.
+- **Tools that send a local file off the machine weren't guarded** (medium, agent tooling). The browser extension's
+  file upload and the artifact server's file publish and asset upload take local paths and send the file out. Neither
+  was in the hook's matcher, so the guard's secret paths (`.env`, `.dev.vars`, `.alchemy/state`, the logins under
+  HOME, the office's data) didn't apply. Their own checks weren't tested here: that would mean sending a secret out to
+  see. The upload tool says it takes only files shared with the session, and the publish tool says a client "may
+  refuse" a secrets file. Now the matcher names them under any server prefix, and the guard refuses a call whose
+  `paths` or `files[].path` names a secret path.
+- **`office:orphans` could take a fork's PR for a worktree's** (low, report only). It looked up a worktree's PR by
+  branch name, and a fork can open a PR from a branch of the same name. A fork PR the owner had merged would make
+  unlanded work in that worktree read as landed, so it dropped off the list. Fork PRs are left out now
+  (`prState`).
+
+### Checked, and it holds
+
+- **`deploy --fresh`, or `adopt: true` removed, on an adopted stage** doesn't delete the real D1 or R2. Read in
+  `@alchemy.run/cloudflare` 2.0.0-beta.87, the version every app pins: the D1, R2, queue, Vectorize index, Hyperdrive and
+  Worker diffs all keep the deployed name when the stack drops its `name` (`news.name ?? oldName`). They replace only on
+  an explicit different name, and `statefulDeletes` already counts that as a delete ("renamed to"). A stage with no
+  state here makes new resources and deletes none. This rests on Alchemy's diffs: recheck it when the pin moves.
+- **`gh run view --log-failed` keeps no ESC bytes** (gh 2.102.0). The raw job log from the API does carry escape
+  sequences (`gh api` won't print it without `--allow-escape-sequences`). `run view --log-failed` gave none across the
+  15 latest failed runs. The spread watch and `scripts/pr.ts` strip them anyway.
+- **The merge train taking a same-repository push made after Merge when ready.** This matches GitHub's own auto-merge,
+  which a push cancels only when the pusher has no write access. Anyone who can push to a branch here can also merge it,
+  so the train adds no new reach. Fork PRs stay out of the train (round 18a).
+
+### Not done in this round
+
+- **The Keychain under `--sandbox`** (#6244). The guard refuses agents the `security` command, rightly, so the check is
+  a manual run for the owner. It prints only counts and exit codes, never a secret. The question is whether a host under
+  the Seatbelt profile still reaches the login keychain through `securityd`, though `~/Library/Keychains` is denied.
+- **The desktop Worker Loader's wall** is still a name filter. Running it in a subprocess under a real OS sandbox is a
+  build, not a check, so it stays on #6244.
+- Items 10 to 18 on #6244 (the CLI's prebuilt tarballs and the coverage critic's eight units) weren't started.
+
+### Known limits
+
+- The gate can't stop Bun itself failing to start, and it can't stop a harness that ignores exit 2. On other
+  harnesses, follow AGENTS.md.
+- `sh()` matches permission rules by text, as Claude Code does. A command written so that no rule's text matches it
+  gets past both the same way.
+
 ## Round 21, December 3: the server code since round 18
 
 One pass by hand, no helper agents, source only, at 1795f870b (#7074 is round 20, the guard hook). It read the server

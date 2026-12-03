@@ -100,6 +100,7 @@ The highest-value things, in order:
 2. **Your git keeps going when the other git doesn't.** Make a repo a mirror of GitHub, GitLab or any git URL, or turn a fork you dug up on the desktop into one with a click (its About panel says which of its commits go up first, and asks).
    When upstream goes down, you keep editing, committing, branching and running agents.
    Set it to **Push out** and this machine is the source of truth: GitHub only gets main pushed to it, after your checks pass here, and nothing is pulled back. Add two or three backup copies (another disk, another Mac) and every commit lands in each one too.
+   A repo you started on the desktop (from the starter, or a new one) can go out later: **Send this to GitHub later** in its About panel takes an address (GitHub, GitLab, ssh, a folder), says how many commits go up, and makes it a Push out mirror. If that address already has commits yours doesn't, it holds and says so; nothing there is written over.
    The Upstream panel says it's down and how many commits are waiting, and it catches up by itself once upstream answers.
    A whole-repo mirror never force-pushes; a folder mirror replaces only its own last send on its proposal branch, `codesplitter/<name>`, when there is something new, leaves a commit someone else added there, and never pushes upstream's main.
 3. **Make your code private one line at a time.** Select some lines in a public repo and make them private.
@@ -286,6 +287,14 @@ There's no downloadable build yet; that's one command from source.
 
 Make a CI token for the repo (`POST /api/repos/:owner/:repo/checks/tokens`), then set your CI's GitHub API base URL (the GitHub Enterprise option) to `https://<this site>/api/gh/v3` and use that token as its GitHub token.
 Its commit statuses and check runs show up in the repo's checks as `external` runs, and required ones gate Merge.
+
+### Read a repo with gh or Octokit
+
+Tools that only know GitHub read a codeSplitter repo unchanged. Make a personal API token on your profile page, then
+`GH_HOST=<this site> GH_ENTERPRISE_TOKEN=<token> gh api repos/<owner>/<repo>/contents/README.md`, or give Octokit
+`baseUrl: "https://<this site>/api/gh/v3"`. You get the user, repos, branches, commits, file contents and pulls (each
+open branch is a pull request) in GitHub's shape, paged as GitHub pages. It only reads: changes still go through
+codeSplitter's own API. The routes are in `GET /api` under "GitHub-shaped reads".
 
 ### CI for your public repo, on your own machine
 

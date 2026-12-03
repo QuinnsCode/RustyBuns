@@ -33,6 +33,7 @@ Every feature, grouped by what it's for, plus what's missing. Letting an agent i
 - Real git: a commit is a `git push` to Cloudflare Artifacts, and `git clone` works.
 - Git objects and packs built in the Worker with no git library.
 - Two-way mirrors with GitHub, GitLab or any URL; they survive upstream outages and never force-push.
+- A repo made on the desktop goes out later: give it an address and it becomes a push-out mirror (main only, never forced, never pulls).
 - "Where git truth lives" setting, and `refs/kept/` so history never goes extinct.
 - Dig up (fork) any public GitHub repo or level; temporary digs clean themselves up; upstream tracking with "Take them".
 - The vein: history view with revert, cherry-pick and tags.
@@ -62,6 +63,7 @@ Every feature, grouped by what it's for, plus what's missing. Letting an agent i
 - Check runs on codeSplitter, GitHub Actions, or both; GitHub statuses posted back as `codesplitter/<name>`.
 - Bring-your-own runners that pull work; checks in a container per run (off by default).
 - Point external CI at the repo through the GitHub-compatible API.
+- `gh api` and Octokit read a repo here unchanged: user, repos, branches, commits, contents and pulls in GitHub's shape, paged as GitHub pages.
 - CI for a public repo on your own machine: fork PRs never mirror.
 - Required checks gate Merge, scoped by path; monorepo checks cover touched workspaces and their dependents.
 - CI that heals itself: an agent gets the failing log, two tries, then a person.
