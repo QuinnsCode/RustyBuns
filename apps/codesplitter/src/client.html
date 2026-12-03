@@ -1337,10 +1337,13 @@ const api = (path, body, method, headers = {}) => {
   sharedGets.clear();
   return apiCall(path, body, method, headers);
 };
+/** A failure that came with no words (a proxy's page, a host that restarted under the page): a sentence, never a bare number. */
+const bareFailure = (status) => status === 401 || status === 403 ? "This page lost its way in. Reload it and try again"
+  : status >= 500 ? "Something went wrong on the app's side. Try again in a minute" : `That didn't work (${status}). Try again`;
 const apiCall = async (path, body, method, headers = {}) => {
   const r = await fetch("/api" + path, body === undefined && !method ? {} : { method: method || "POST", headers: { "content-type": "application/json", ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j.error || j.message || r.status), { failure: { status: r.status, method: method || "POST", path }, retryAfter: j.retryAfter });
+  if (!r.ok) throw Object.assign(new Error(j.error || j.message || bareFailure(r.status)), { failure: { status: r.status, method: method || "POST", path }, retryAfter: j.retryAfter });
   // A place in a limit's line is an object; a deploy's own {queued: true} (a commit landing mid-run) isn't one.
   return r.status === 202 && typeof j.queued === "object" && j.queued ? inLine(j.queued) : j;
 };
