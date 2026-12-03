@@ -8,7 +8,7 @@
 // a commit `git cherry` says main lacks (squash-merges count as landed) on a branch with no merged PR, or a dirty tree.
 import { $ } from "bun";
 import path from "node:path";
-import { arr, obj, opt, raw, str } from "@rustybuns/util/guard";
+import { arr, bool, obj, opt, raw, str } from "@rustybuns/util/guard";
 
 export interface Tree { dir: string; branch: string; dirty: number; unlanded: number; pr: string }
 
@@ -19,6 +19,13 @@ export function orphanLine(t: Tree, owned: Set<string>): string | null {
   if (!commits && !t.dirty) return null;
   const parts = [commits && `${commits} commit${commits === 1 ? "" : "s"} not on main`, t.dirty && `${t.dirty} uncommitted`, t.pr ? `PR ${t.pr}` : "no PR"];
   return `${path.basename(t.dir)}  ${t.branch}  ${parts.filter(Boolean).join(", ")}`;
+}
+
+const Pulls = arr(obj({ state: str(20), isCrossRepository: opt(bool()) }), 100, { drop: true });
+/** This repository's PR for a branch, from `gh pr list --head`: a fork's branch of the same name isn't it. CLOSED, then MERGED, then OPEN, as before. */
+export function prState(json: unknown): string {
+  const own = Pulls(json).filter((p) => !p.isCrossRepository).map((p) => p.state);
+  return own.sort()[0] ?? "";
 }
 
 const Hired = obj({ workers: arr(obj({ branch: opt(str(200)), status: raw }), 200, { drop: true }) });
@@ -37,7 +44,7 @@ async function main() {
   const lines = await Promise.all(trees.map(async (t) => {
     const dirty = (await out($`git -C ${t.dir} status --porcelain`)).split("\n").filter(Boolean).length;
     const unlanded = (await out($`git -C ${t.dir} cherry origin/main HEAD`)).split("\n").filter((l) => l.startsWith("+")).length;
-    const pr = await out($`gh pr list --head ${t.branch} --state all --json state --jq ${"[.[].state]|sort|first // \"\""}`);
+    const pr = prState(JSON.parse((await out($`gh pr list --head ${t.branch} --state all --json state,isCrossRepository`)) || "[]"));
     return orphanLine({ ...t, dirty, unlanded, pr }, owned);
   }));
   const found = lines.filter((l): l is string => !!l);

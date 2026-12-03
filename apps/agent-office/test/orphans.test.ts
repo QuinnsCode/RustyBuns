@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { orphanLine, type Tree } from "../scripts/orphans.ts";
+import { orphanLine, prState, type Tree } from "../scripts/orphans.ts";
 
 const tree = (over: Partial<Tree>): Tree => ({ dir: "/w/.agent-office/worktrees/byte-3349", branch: "office/byte-3349", dirty: 0, unlanded: 0, pr: "", ...over });
 
@@ -16,4 +16,11 @@ test.each([
 
 test("the line says what is stranded", () => {
   expect(orphanLine(tree({ unlanded: 1, dirty: 2, pr: "OPEN" }), new Set())).toBe("byte-3349  office/byte-3349  1 commit not on main, 2 uncommitted, PR OPEN");
+});
+
+test("a fork's PR from a branch of the same name isn't the worktree's PR", () => {
+  expect(prState([{ state: "MERGED", isCrossRepository: true }, { state: "OPEN", isCrossRepository: false }])).toBe("OPEN");
+  expect(prState([{ state: "MERGED", isCrossRepository: true }])).toBe("");
+  expect(prState([{ state: "MERGED" }, { state: "CLOSED" }])).toBe("CLOSED");
+  expect(prState("not a list")).toBe("");
 });
