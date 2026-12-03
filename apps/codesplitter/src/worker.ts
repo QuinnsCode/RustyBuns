@@ -637,7 +637,9 @@ async function route(req: Request, env: Env): Promise<Response> {
       const pushClash = home === "local" && a.write ? Object.keys((await pushClashes(env, owner, repo)).clashes) : [];
       // A fork the owner dug up here could be a two-way mirror (#875): the About panel offers it.
       const mirrorable = user === owner && !r?.mirror && mirrorsOn(env) && !!r?.upstream_commit && !!upstreamRemote(r?.upstream as string | null);
-      return json({ ...r, mirror: !!r?.mirror, pullOnly: !!r?.pullOnly, ...(mirrorable && { mirrorable }), collaborators: collaborators.map((c: any) => c.name), canWrite: a.write, clone, crewClone, home, ...(push && { push }), ...(pushClash.length && { pushClash }), ...invites });
+      // A mirror's backups sit in its Upstream card; any other repo of yours on the desktop gets them on their own (#6654).
+      const backups = user === owner && !r?.mirror && mirrorsOn(env);
+      return json({ ...r, mirror: !!r?.mirror, pullOnly: !!r?.pullOnly, ...(mirrorable && { mirrorable }), ...(backups && { backups }), collaborators: collaborators.map((c: any) => c.name), canWrite: a.write, clone, crewClone, home, ...(push && { push }), ...(pushClash.length && { pushClash }), ...invites });
     }
     // PUT /api/repos/:o/:r {visibility}  (owner only)
     if (!p[4] && req.method === "PUT") {
