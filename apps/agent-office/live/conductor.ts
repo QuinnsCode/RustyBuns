@@ -3,7 +3,7 @@
 // once a PR of its own merged. Only the owner sets or clears it, from the worker's card in the office (an admin's
 // socket, never the hook port an agent calls), and only a person in the office sends it home. Built to
 // server/rb-conductor.js; scripts/conductor.ts patches the office to call it.
-import { check, num, obj, str, type Of } from "@rustybuns/util/guard";
+import { check, num, obj, raw, str, type Of } from "@rustybuns/util/guard";
 
 /** Who elected it, and when: on the worker's info, so every update and workers.json carry it. */
 export const Conductor = obj({ by: str(64), at: num(0, 1e15) });
@@ -66,12 +66,15 @@ export function sayOnce(said: Set<string>, id: string, pr: number | string) {
 }
 
 /** Headers a tunnel or proxy adds (Tailscale Serve, cloudflared, a reverse proxy): such a connection only looks local. */
-const PROXIED = ["x-forwarded-for", "forwarded", "x-real-ip", "cf-connecting-ip", "tailscale-user-login"];
+export const ProxyHeaders = obj({
+  "x-forwarded-for": raw, forwarded: raw, "x-real-ip": raw, "cf-connecting-ip": raw, "tailscale-user-login": raw,
+});
 
-/** #6906: whether a socket comes from the office's own computer itself: loopback, and not through a tunnel or proxy. */
-export function fromHere(address: string | undefined, headers: Record<string, unknown>): boolean {
+/** #6906: whether a socket comes from the office's own computer itself: loopback, and not through a tunnel or proxy. Headers that aren't an object never count as here. */
+export function fromHere(address: string | undefined, headers: unknown): boolean {
   const a = (address ?? "").replace(/^::ffff:/, "");
-  return (a === "::1" || a.startsWith("127.")) && !PROXIED.some((h) => headers[h] !== undefined);
+  const h = check(ProxyHeaders, headers);
+  return (a === "::1" || a.startsWith("127.")) && h !== null && Object.keys(h).length === 0;
 }
 
 /**

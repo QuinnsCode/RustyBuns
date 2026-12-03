@@ -86,6 +86,9 @@ pinnedTest("the owner elects Byte conductor; home --merged keeps it and sends Pi
   workerHandlers["worker.conduct"]!(ctx, { peer: { name: "Ryan" }, ws: { __rbHere: fromHere("::ffff:127.0.0.1", {}) } }, { workerId: "w1", on: true });
   expect(byte).toMatchObject({ conductor: { by: "Ryan" } });
   expect(toasts.at(-1)).toBe("⚡ Ryan made Byte a conductor: only the owner sends it home");
+  // headers of the wrong shape never pass for the office's own computer
+  expect(fromHere("127.0.0.1", "x-forwarded-for: 1.2.3.4")).toBe(false);
+  expect(fromHere("127.0.0.1", null)).toBe(false);
 
   // Pixel, an agent, runs office-workers on its hook token
   const fetch = async (href: string, init: { method: string; headers: Record<string, string>; body?: string }) => {
