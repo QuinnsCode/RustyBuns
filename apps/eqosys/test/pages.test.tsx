@@ -5,13 +5,14 @@ import { Privacy } from "../src/app/pages.tsx";
 import { playOf } from "../src/apps.ts";
 import { askOf, opensOn } from "../src/handle.ts";
 import { CONTACT_EMAIL } from "@rustybuns/util/report";
+import { pageCsp, spacesConnect } from "../src/csp.ts";
 import { asks, boot, PARK } from "./kit.ts";
 
 setDefaultTimeout(30_000);
 
 test("a page's ?e= shows its own words, and a name off Object's prototype shows nothing rather than failing the page", () => {
   for (const [e, shown] of [["bad", true], ["__proto__", false], ["constructor", false], ["toString", false]] as const) {
-    const html = renderToStaticMarkup(<Login ask={null} me={null} social={[]} t0={0} error={e} />);
+  const html = renderToStaticMarkup(<Login ask={null} me={null} social={[]} t0={0} error={e} />);
     expect(html.includes('role="alert"')).toBe(shown);
   }
 });
@@ -47,5 +48,19 @@ test("a stranger's first sign-in page says what eqosys is and opens games with n
     const { links, forms } = await page(props);
     expect(links.filter((l) => games.includes(l) || l === "#join")).toEqual([]);
     expect(forms).toEqual(expect.arrayContaining(["/do/signin", "/do/signup"]));
+  }
+});
+
+test("the sign-in page draws Lexend from eqosys's own /fonts, and no page or policy names a Google font host (#3537 item 5)", async () => {
+  const google = /fonts\.(googleapis|gstatic)\.com/;
+  expect(renderToStaticMarkup(<Privacy />)).not.toMatch(google);
+  const html = renderToStaticMarkup(<Login ask={null} me={null} social={[]} t0={0} />);
+  expect(html).not.toMatch(google);
+  const fonts = [...html.matchAll(/url\((\/fonts\/[^)]+\.woff2)\)/g)].map((m) => m[1]!);
+  expect(fonts).toContain("/fonts/lexend-latin.woff2");
+  for (const f of fonts) expect(await Bun.file(new URL(`../public${f}`, import.meta.url)).exists()).toBe(true);
+  for (const csp of [pageCsp("'self'"), pageCsp("'self'", spacesConnect({}))]) {
+    expect(csp).not.toMatch(google);
+    expect(csp).toContain("font-src 'self'");
   }
 });
