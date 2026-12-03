@@ -98,6 +98,7 @@ function Chip({ c, selected, onToggle }: { c: Card; selected: boolean; onToggle:
         <span className="muted small">{c.folder ? `${c.folder} · ` : ""}{c.model} · {c.sizeText}{c.source === "multi" ? ` · ${1 + (c.views?.length ?? 0)} views` : c.source === "text" ? " · text" : ""}</span>
         <span className="small credits">{spent ? `${spent} cr` : `~${c.draft ? c.draftEstimate : c.estimate} cr${c.draft && c.state === "new" ? " · draft" : ""}`}</span>
         {c.canTexture && <span className="small muted">untextured · drag to Queue to texture</span>}
+        {c.waits && <span className="small muted">{c.waits}</span>}
         {o && <span className="small muted">{o.label}: {o.state === "queued" ? "queued" : o.state === "failed" ? "failed" : o.meshyStatus === "PENDING" ? "waiting" : `${o.progress}%`}</span>}
         {o?.state === "running" && <progress max={100} value={o.progress} aria-label={`${o.label} progress`} />}
         {o?.error && <span className="small error">{o.label}: {o.error}</span>}
