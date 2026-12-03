@@ -107,7 +107,7 @@ test("a test near its limit warns, and fails only in a file the PR changed", () 
 
 test("a run past its budget is killed, process tree and all, and exits 124", async () => {
   const started = Date.now();
-  const p = Bun.spawn(["bun", join(import.meta.dir, "ci-test-count.ts"), "--budget", "0.02", "sleep 30 & sleep 30"], { stdout: "pipe", stderr: "pipe", env: { ...process.env, GITHUB_STEP_SUMMARY: "" } });
+  const p = Bun.spawn(["bun", join(import.meta.dir, "ci-test-count.ts"), "--budget", "0.02", "sleep 30 & sleep 30"], { stdout: "pipe", stderr: "pipe", env: { ...process.env, GITHUB_STEP_SUMMARY: "", LANE: "" } });
   const out = await new Response(p.stdout).text();
   expect(await p.exited).toBe(124);
   expect(out).toContain("::error title=hung::Still running after 0.02 min, killed.");
