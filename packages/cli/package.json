@@ -23,6 +23,7 @@
     "./blender": "./src/blender.ts",
     "./config": "./src/config.ts",
     "./installable": "./src/installable.ts",
+    "./pg-do": "./src/pg-do.ts",
     "./fit": "./src/glue/fit.ts",
     "./spa-fallback": "./src/spa-fallback.ts",
     "./triage": "./src/triage.ts"
