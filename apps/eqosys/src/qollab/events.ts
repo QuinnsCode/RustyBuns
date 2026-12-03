@@ -6,6 +6,7 @@
 import { draftOf, EVENT_ROLES, EventDoor, EventDraft, EventList, EventMade, EVENTS_OWNED, EventEdit, NewEvent, type Event } from "@rustybuns/util/events";
 import { check } from "@rustybuns/util/guard";
 import { can, guestList, GuestList, isIn } from "@rustybuns/util/guests";
+import { studioGame } from "../apps.ts";
 import { bearerOf, cors, tokenOf } from "../door.ts";
 import { json, type Env } from "../env.ts";
 
@@ -104,6 +105,8 @@ export async function events(req: Request, conf: Env): Promise<Response> {
   if (door) return eventDoor(req, conf, door, head);
   const t = await tokenOf(req, conf, bearerOf(req), { home: true });
   if (!t) return json({ error: "send the token /api/exchange gave you" }, 401, head);
+  // A studio's game is somebody else's code holding the player's token: it reads no guest list or invite code, and changes no event.
+  if (studioGame(t.who.app)) return json({ error: "events are made and read on eqosys or in a Q app, not in a studio's game" }, 403, head);
   const me = t.who.id;
   const made = (e: Event) => json({ event: e } satisfies EventMade, 200, { ...head, "cache-control": "private, no-store" });
 

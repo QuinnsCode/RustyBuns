@@ -153,6 +153,9 @@ test("a studio's game: a draft for its studio, reviewed, listed for everyone, th
   expect((await run("eq_studio_make", { name: "Mine", kind: "solo" }, { bearer: stranger })).status).toBe(403);
   expect((await call("/api/privacy/export", { bearer: stranger, origin: GAME })).res.status).toBe(403);
   expect((await call("/api/account/delete", { json: {}, bearer: stranger, origin: GAME })).res.status).toBe(403);
+  // Nor the player's Qollab events: their guest lists and invite codes stay out of it (round 21).
+  expect((await call("/q/events", { bearer: stranger, origin: GAME })).res.status).toBe(403);
+  expect((await call("/q/events", { json: { kind: "party", name: "Mine now" }, bearer: stranger, origin: GAME })).res.status).toBe(403);
 
   // The shared achievements: played unlocks, alpha doesn't while it is experimental, its own list is none yet, and tutorial waits for its tutorial.
   const achieve = (id: string) => call("/q/achieve", { json: { id }, bearer: stranger, origin: GAME }).then((r) => r.res.status);
