@@ -32,7 +32,15 @@ const TEXT = /\.(ts|tsx|js|json|jsonc|html|css|md|txt)$/;
 export function renameStarter(path: string, text: string, n: StarterNames): string {
   if (!TEXT.test(path)) return text;
   const named = text.replaceAll(FROM.title, n.title).replaceAll(FROM.handle, n.handle).replaceAll(FROM.id, n.id).replaceAll(FROM.prefix, n.prefix);
-  return path === "package.json" ? standalone(named) : named;
+  return path === "package.json" ? standalone(named) : path === "README.md" ? makersReadme(named) : named;
+}
+
+/**
+ * The starter's README as the maker's own repo reads it (#6989): its `<!-- monorepo -->` … `<!-- /monorepo -->` parts
+ * (notes for us, in the Rusty Buns repo) dropped, and its `<!-- maker` … `-->` parts shown in their place.
+ */
+export function makersReadme(md: string): string {
+  return md.replace(/^<!-- monorepo\b[^\n]*-->\n[\s\S]*?^<!-- \/monorepo -->\n/gm, "").replace(/^<!-- maker\n([\s\S]*?)^-->\n/gm, "$1").replace(/\n{3,}/g, "\n\n").replace(/\n+$/, "\n");
 }
 
 // A new game installs in its own repo, outside the monorepo (#6842). npm has @rustybuns/cli and shell-bun only up to

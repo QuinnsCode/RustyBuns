@@ -17,6 +17,14 @@ network.
 - **Server-side checks.** Containers stay.
 - **Anything heavy on the CPU.** Compute runs at a few times slower than native.
 
+## Built
+
+codeSplitter's Terminal tab (#6887) is this: `apps/codesplitter/src/terminal.ts`, pinned to
+`unkernel@0.3.0-261129-61519ce` (the 261130 build measured below was under the lockfile's three-day
+minimum release age on the day). The kernel and image are served from R2 under `/unkernel/<version>/`.
+On the office Mac it booted to a prompt in headless Chrome on the page's main thread (not
+cross-origin isolated) and read the repo through a lazy read-only file system over the API.
+
 ## Measured
 
 | | Bun 1.4.4 (desktop host) | Chrome 158 (localhost page) |

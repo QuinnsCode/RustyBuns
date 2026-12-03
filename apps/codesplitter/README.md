@@ -100,6 +100,7 @@ The highest-value things, in order:
 2. **Your git keeps going when the other git doesn't.** Make a repo a mirror of GitHub, GitLab or any git URL, or turn a fork you dug up on the desktop into one with a click (its About panel says which of its commits go up first, and asks).
    When upstream goes down, you keep editing, committing, branching and running agents.
    Set it to **Push out** and this machine is the source of truth: GitHub only gets main pushed to it, after your checks pass here, and nothing is pulled back. Add two or three backup copies (another disk, another Mac) and every commit lands in each one too.
+   A repo you started on the desktop (from the starter, or a new one) can go out later: **Send this to GitHub later** in its About panel takes an address (GitHub, GitLab, ssh, a folder), says how many commits go up, and makes it a Push out mirror. If that address already has commits yours doesn't, it holds and says so; nothing there is written over.
    The Upstream panel says it's down and how many commits are waiting, and it catches up by itself once upstream answers.
    A whole-repo mirror never force-pushes; a folder mirror replaces only its own last send on its proposal branch, `codesplitter/<name>`, when there is something new, leaves a commit someone else added there, and never pushes upstream's main.
 3. **Make your code private one line at a time.** Select some lines in a public repo and make them private.
@@ -204,6 +205,7 @@ There's no downloadable build yet; that's one command from source.
 
 ## Everything else it does
 
+- **A Linux terminal over your repo, in the browser.** The repo bar's terminal button (`#/t/owner/repo`) boots Alpine Linux in the tab, with the repo read-only at `/repo` and no network: try `ls /repo` or `grep -r TODO /repo`. Nothing of it loads until you open it, then about 9 MB the first time. It needs JSPI (Chrome or Edge 137+, Firefox 153+, Safari 27+) and says so where there is none. The pinned [unkernel](https://github.com/pithings/unkernel) build is served from the `UNKERNEL` bucket under `/unkernel/<version>/`, its GPL-2.0 kernel unmodified, with its licenses and source tag beside it (`src/terminal.ts`, `src/unkernel.ts`). `bun scripts/unkernel-files.ts` fills the desktop's copy; the live site's is uploaded by hand.
 - **A new app from the starter.** Your profile's repo bar has From the starter beside Create new, and ⌘K has New app from the starter: give a name and a title and you get a repo of your own holding the starter game, renamed (`POST /api/github/starter`, the same call eqosys's New game link makes). On the desktop it comes from this machine's own Rusty Buns checkout, so it works with GitHub out of reach; anywhere else, when GitHub can't be reached, it says so in a sentence.
 - **A tour of every feature, three ways.** Let's show you around walks 16 chapters, one step per feature on the home strip. A person drives it with Back, Next and the scrub bar. Autoplay moves a cursor that does each step for real. An agent drives it with the page's WebMCP tools (`list_scenes`, `play_scene`, `scene_step`). Autoplay and agents stop before anything that signs in, spends money, merges or ships, and wait for you. `#/demos` plays any chapter by itself, and `bun scripts/tour-smoke.ts` checks every chapter all three ways in Chrome ([docs/smoke-and-stress.md](docs/smoke-and-stress.md)).
 - **Meet the trio.** `/mervin`, `/ester` and `/dexter` are a case file each for the three helpers (merges, red checks, token bloat), written like a cloning-lab doctor's psych report.
@@ -285,6 +287,14 @@ There's no downloadable build yet; that's one command from source.
 
 Make a CI token for the repo (`POST /api/repos/:owner/:repo/checks/tokens`), then set your CI's GitHub API base URL (the GitHub Enterprise option) to `https://<this site>/api/gh/v3` and use that token as its GitHub token.
 Its commit statuses and check runs show up in the repo's checks as `external` runs, and required ones gate Merge.
+
+### Read a repo with gh or Octokit
+
+Tools that only know GitHub read a codeSplitter repo unchanged. Make a personal API token on your profile page, then
+`GH_HOST=<this site> GH_ENTERPRISE_TOKEN=<token> gh api repos/<owner>/<repo>/contents/README.md`, or give Octokit
+`baseUrl: "https://<this site>/api/gh/v3"`. You get the user, repos, branches, commits, file contents and pulls (each
+open branch is a pull request) in GitHub's shape, paged as GitHub pages. It only reads: changes still go through
+codeSplitter's own API. The routes are in `GET /api` under "GitHub-shaped reads".
 
 ### CI for your public repo, on your own machine
 

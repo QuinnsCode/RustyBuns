@@ -13,6 +13,7 @@ import { programRoutes } from "./programs.ts";
 import { sshKeyRoutes } from "./ssh-keys.ts";
 import { sshRemoteRoutes } from "./ssh-remote.ts";
 import { chartRoutes, serveChart, sweepCharts } from "./charts.ts";
+import { serveUnkernel } from "./unkernel.ts";
 import { rankOf } from "./policy.ts";
 import { FileCommitted, FileTexts, fromText, text } from "./lines.ts";
 import { mainClosed, policyClosed, protectRoute } from "./protect.ts";
@@ -27,6 +28,7 @@ import {
   listDir,
   materialize,
   pushCatalogue,
+  learnGit,
   revokeSockets,
   CommitReply,
   toFile,
@@ -345,6 +347,8 @@ async function route(req: Request, env: Env): Promise<Response> {
   if (p[0] === "invite" && p[1] && !p[2] && req.method === "GET") return invitePage(req, env, p[1]);
   // GET /charts/:day/:file?exp=&sig=  a saved chart, while its signed link is good (charts.ts)
   if (p[0] === "charts") return (await serveChart(req, env, url)) ?? new Response("not found", { status: 404 });
+  // GET /unkernel/:version/:file  the Terminal tab's pinned kernel, Alpine image and licenses, ranges too (unkernel.ts)
+  if (p[0] === "unkernel") return serveUnkernel(req, env, p);
   // GET /install.sh  the CLI in one line, fetched from /cli.js on this site (install.ts)
   if (p[0] === "install.sh" && !p[1] && req.method === "GET") return installScript(url.origin);
   // GET /agent.md  a prompt to hand your own agent so it can steer the site for you (agent-prompt.ts)
@@ -384,8 +388,9 @@ async function route(req: Request, env: Env): Promise<Response> {
   // GET /api/mcp/tools  every MCP tool, in words, for the /mcp page
   if (p[1] === "mcp" && p[2] === "tools" && !p[3] && req.method === "GET") return json(catalogue());
   if (p[1] === "mcp" && !p[2]) return mcp(req, url.origin, (r) => { viaMcp.set(r, req); return app.fetch(r, env); }, env.LOADER);
-  // /api/gh/v3/repos/:o/:r/*  GitHub's status and check-run API for external CI, with a repo's CI token, not a personal one (gh-compat.ts)
-  const gh = await ghCompatRoutes(req, env, p, url);
+  // /api/gh/v3/*  GitHub's REST reads (user, repos, branches, commits, contents, pulls) with a personal token, asked of this API
+  // as the caller; and its status and check-run API for external CI, with a repo's CI token, not a personal one (gh-compat.ts)
+  const gh = await ghCompatRoutes(req, env, p, url, (r) => { viaMcp.set(r, req); return app.fetch(r, env); });
   if (gh) return gh;
   // /api/oauth/*  an app signs in as you, and gets tokens like the ones below (oauth.ts)
   const oauth = await oauthRoutes(req, env, p, url);
@@ -981,6 +986,8 @@ async function route(req: Request, env: Env): Promise<Response> {
         // An agent's lines carry its run's why as a git note (why.ts); private lines keep its words out.
         const note = await commitNote(env, owner, repo, path, commit.writers ?? [], content === published).catch(() => null);
         const git = await pushCatalogue(env, owner, repo, path, { content, published }, user!, commit.message, note).catch((e: Error) => ({ error: e.message }));
+        // The Commits panel shows git's sha, the one Backups and git show (#7044); one still waiting learns it when it lands.
+        if (git && !("error" in git)) await learnGit(env, owner, repo, path, git.commit, commit.sha);
         await startIfFull(env, owner, repo).catch(() => null);
         // The owner's own commit ships, when they turned that on (deploy.ts). A commit of nothing new made no git commit: nothing to tell.
         if (git && !("error" in git) && (git.commits.length || git.deployCommit)) {

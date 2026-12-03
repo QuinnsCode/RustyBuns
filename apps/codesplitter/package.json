@@ -27,12 +27,13 @@
     "@anthropic-ai/sdk": "^0.132.1",
     "@babel/parser": "7.29.12",
     "@rustybuns/cli": "^0.1.12",
-    "@rustybuns/util": "^0.1.12",
     "@rustybuns/shell-bun": "^0.1.12",
+    "@rustybuns/util": "^0.1.12",
     "better-auth": "1.7.14",
     "lucide": "0.469.0",
     "smol-toml": "1.9.1",
     "three": "0.160.1",
+    "unkernel": "0.3.0-261129-61519ce",
     "yaml": "2.9.1"
   },
   "devDependencies": {
@@ -43,6 +44,7 @@
     "@alchemy.run/railway": "2.0.0-beta.87",
     "@effect/platform-bun": "4.1.4",
     "@effect/platform-node": "4.1.4",
+    "@octokit/rest": "22.0.1",
     "alchemy": "2.0.0-beta.87",
     "effect": "4.1.4",
     "fast-check": "4.10.2"

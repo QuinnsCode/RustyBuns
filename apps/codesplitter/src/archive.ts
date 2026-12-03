@@ -13,6 +13,8 @@ import { localGit, mirrorIdentity } from "./mirror.ts";
 import { noodles, type Noodle } from "./noodles.ts";
 import type { ArtifactsRepo, Env, TreeEntry } from "./env.ts";
 import { repoRow } from "./repos.ts";
+import { TreeItem, TreeReply } from "./reply-shapes.ts";
+export { TreeItem, TreeReply };
 
 /**
  * A file's DO; on a branch, the branch's own copy of it ("@" can't appear in a repo name).
@@ -213,12 +215,6 @@ export async function readTree(env: Env, handle: ArtifactsRepo, hash: string): P
 }
 
 /** The entries of directory `dir` ("" for the root) at the tip of `ref`, folders first. */
-/** One row of a tree listing: what GET /api/repos/:o/:r/tree answers in `entries`, and what `listDir` builds. */
-export const TreeItem = obj({ name: str(4096), path: str(4096, { min: 0 }), type: str(16) });
-export type TreeItem = Of<typeof TreeItem>;
-/** What GET /api/repos/:o/:r/tree answers: the tip it read (null on an empty repo) and the folder's entries. */
-export const TreeReply = obj({ commit: nul(obj({ hash: str(100) })), entries: arr(TreeItem, 100_000) });
-
 export async function listDir(env: Env, handle: ArtifactsRepo, ref: string, dir: string) {
   const [tip] = await handle.log({ ref, limit: 1 });
   if (!tip) return { commit: null, entries: [] as TreeItem[] };
@@ -319,6 +315,8 @@ export async function pushCatalogues(env: Env, owner: string, repo: string, file
   // Only a commit this push made: one that changed nothing names the tip under it, which may be someone else's (deploy-review.ts).
   const made = (c: { commit: string; commits: string[] } | null | undefined) => c?.commits.length ? c.commit : undefined;
   const deployCommit = crew?.crew ? made(crewed.value) : Object.keys(pending).some((p) => !(p in files)) ? undefined : made(pub.value);
+  // Files that waited rode along: their newest commit is in git now. The commit route tells this commit's own file.
+  await Promise.all(Object.keys(pending).filter((p) => !(p in files) && pending[p] !== null).map((p) => learnGit(env, owner, repo, p, pub.value.commit)));
   return { ...pub.value, deployCommit };
 }
 
@@ -368,8 +366,14 @@ export async function catalogueBlob(env: Env, owner: string, repo: string, path:
 export async function flushPending(env: Env, owner: string, repo: string) {
   const h = await handleFor(env, owner, repo), changes = h ? await pendingChanges(env, owner, repo, h) : {};
   if (!h || !Object.keys(changes).length) return null;
-  return pushChanges(env, owner, repo, h, changes, GIT_BOT, `Catalogued while git was away: ${Object.keys(changes).join(", ")}`);
+  const r = await pushChanges(env, owner, repo, h, changes, GIT_BOT, `Catalogued while git was away: ${Object.keys(changes).join(", ")}`);
+  await Promise.all(Object.keys(changes).filter((p) => changes[p] !== null).map((p) => learnGit(env, owner, repo, p, r.commit)));
+  return r;
 }
+
+/** A file's commit learns the git commit that carries it (#7044): the one with codeSplitter's id `sha`, or the newest still waiting. */
+export const learnGit = (env: Env, owner: string, repo: string, path: string, git: string, sha?: string) =>
+  toFile(env, owner, repo, path, GIT_BOT, "git", { method: "POST", body: JSON.stringify({ git, ...sha && { sha } }) }).catch(() => null);
 
 /** A mirror's commits go upstream (the crew's copy's too, when it's the one pushed), so they're this machine's git identity's, crediting the handle that made them. */
 async function byline(env: Env, owner: string, repo: string, author: string, message: string): Promise<{ author: string; email?: string; message: string }> {

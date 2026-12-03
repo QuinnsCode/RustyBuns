@@ -14,6 +14,9 @@ process.env.GIT_CONFIG_GLOBAL = join(root, "gitconfig");
 /** The upstream the current test works against; mirrored() points it at a fresh one. */
 export let up = join(root, "up.git");
 export const opened: { close(): void }[] = [];
+/** The repo here the helpers work on: mirrored() makes "up"; a test that makes its own names it with named(). */
+export let repo = "up";
+export const named = (name: string) => { repo = name; };
 afterAll(() => { for (const o of opened) o.close(); rmSync(root, { recursive: true, force: true }); });
 
 export const sh = async (cmd: string, cwd = root) => {
@@ -24,14 +27,14 @@ export const sh = async (cmd: string, cwd = root) => {
 };
 export const post = (call: Call, path: string, body: unknown = {}) => call("ana", path, { method: "POST", body: JSON.stringify(body) });
 export const get = async (call: Call, path: string) => (await call("ana", path)).json() as Promise<any>;
-export const sync = async (call: Call, body: unknown = {}) => (await post(call, "/api/repos/ana/up/mirror", body)).json() as Promise<any>;
-export const file = async (call: Call, path: string) => get(call, `/api/repos/ana/up/do/file?path=${encodeURIComponent(path)}`);
+export const sync = async (call: Call, body: unknown = {}) => (await post(call, `/api/repos/ana/${repo}/mirror`, body)).json() as Promise<any>;
+export const file = async (call: Call, path: string) => get(call, `/api/repos/ana/${repo}/do/file?path=${encodeURIComponent(path)}`);
 /** Set line `n` (from 1) of a file here, then commit it. */
 export async function editHere(call: Call, path: string, n: number, text: string, commit = true) {
   const line = (await file(call, path)).lines[n - 1];
-  const r = await post(call, `/api/repos/ana/up/do/ops?path=${encodeURIComponent(path)}`, { ops: [{ kind: "set", line: line.id, base: line.rev, text }] });
+  const r = await post(call, `/api/repos/ana/${repo}/do/ops?path=${encodeURIComponent(path)}`, { ops: [{ kind: "set", line: line.id, base: line.rev, text }] });
   expect(r.status).toBe(200);
-  if (commit) expect((await post(call, `/api/repos/ana/up/do/commit?path=${encodeURIComponent(path)}`, { message: `edit ${path}` })).status).toBe(200);
+  if (commit) expect((await post(call, `/api/repos/ana/${repo}/do/commit?path=${encodeURIComponent(path)}`, { message: `edit ${path}` })).status).toBe(200);
 }
 /** Upstream starts over: one new commit of `files`, force-pushed over its history. */
 export async function upstreamRewrite(files: Record<string, string>, message: string, work?: string) {
@@ -59,11 +62,11 @@ export async function upstreamCommit(files: Record<string, string>, message: str
   await sh(`git add -A && git commit -qm "${message}" && git push -q origin main`, work);
 }
 export const upLog = (fmt: string) => sh(`git --git-dir ${up} log -1 --format=${fmt} main`);
-export const commit = (call: Call, path: string) => post(call, `/api/repos/ana/up/do/commit?path=${encodeURIComponent(path)}`, { message: `commit ${path}` });
+export const commit = (call: Call, path: string) => post(call, `/api/repos/ana/${repo}/do/commit?path=${encodeURIComponent(path)}`, { message: `commit ${path}` });
 /** The files a push clashed with, once one has: it lands as it arrives, a moment after the push. */
 export async function pushClash(call: Call) {
   for (let i = 0; i < 100; i++) {
-    const r = await get(call, "/api/repos/ana/up");
+    const r = await get(call, `/api/repos/ana/${repo}`);
     if (r.pushClash) return r.pushClash;
     await Bun.sleep(20);
   }
@@ -77,11 +80,11 @@ export async function dug(name: string) {
 }
 /** Both sides' tips, and what this copy keeps aside: nothing in here may move when a turn stops. */
 export const sides = async (call: Awaited<ReturnType<typeof boot>>) => {
-  const here = call.artifacts.path("ana--up");
+  const here = call.artifacts.path(`ana--${repo}`);
   return {
     upstream: await sh(`git --git-dir ${up} rev-parse main`), here: await sh(`git --git-dir ${here} rev-parse main`),
     kept: await sh(`git --git-dir ${here} for-each-ref refs/kept`),
   };
 };
-export const turn = (call: Call, body: unknown) => post(call, "/api/repos/ana/up/mirror/turn", body);
+export const turn = (call: Call, body: unknown) => post(call, `/api/repos/ana/${repo}/mirror/turn`, body);
 

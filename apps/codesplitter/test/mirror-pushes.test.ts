@@ -273,4 +273,17 @@ describe("mirrors: primary, pull-only, pushes and tags", () => {
     expect(r.err).toContain("not-cloned-yet.git");
   });
 
+  test("a shallow upstream (a --depth 1 clone standing in for GitHub) syncs, not 'down' for good", async () => {
+    await mirrored("deep");
+    await upstreamCommit({ "src/b.ts": "export const b = 2\n" }, "bo adds b");
+    const deep = up;
+    const shallow = join(root, "shallow.git");
+    await sh(`git init -q --bare -b main ${shallow} && git -C ${shallow} fetch -q --depth 1 file://${deep} +refs/heads/main:refs/heads/main`);
+    const call = await mirrored("desk");
+    expect((await post(call, "/api/mirrors", { url: `file://${shallow}`, name: "thin" })).status).toBe(201);
+    // The sync fetches with --shallow-since; the shallow upstream lacks bo's parent commit and says "bad object".
+    const r = await (await post(call, "/api/repos/ana/thin/mirror")).json();
+    expect(r.state).toBe("ok");
+  });
+
 });

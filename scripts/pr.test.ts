@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync } from "node:fs";
+import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dial, learn, readVerdicts } from "./ci-tier.ts";
 import { MISS_AFTER, STUCK_AFTER, appsRed, gapAfter, headRuns, runsDue, jobOf, missedRun, outcomes, repoDown, settled, stoppedLanes, summarize, trimLog, type Pr, type Runs } from "./pr.ts";
@@ -150,4 +150,24 @@ test("a 20-minute wait on running CI asks Actions (REST) at most every STUCK_AFT
   // with no CI check attached yet, every look asks: a missed run is told as soon as it shows
   const bare = pr({ statusCheckRollup: [] });
   expect([runsDue(bare, now, now + 1), runsDue(busy, now, now + 1)]).toEqual([true, false]);
+});
+
+// #7067: a stub `gh` on PATH that fails the way gh does with no network, and one that gets GitHub's own "no".
+const ghSays = (err: string) => {
+  const bin = mkdtempSync(`${tmpdir()}/gh-stub-`);
+  writeFileSync(`${bin}/gh`, `#!/bin/sh\necho '${err}' >&2\nexit 1\n`);
+  chmodSync(`${bin}/gh`, 0o755);
+  return { ...process.env, PATH: `${bin}:${process.env.PATH}` };
+};
+const prRun = (env: Record<string, string | undefined>) => Bun.spawnSync(["bun", `${import.meta.dir}/pr.ts`, "99999", "--no-wait"], { env, stdout: "pipe", stderr: "pipe" });
+
+test("GitHub not answering is one plain line and exit 75; GitHub's own 404 still exits 2 with its words", () => {
+  const off = prRun(ghSays("error connecting to api.github.com"));
+  expect(off.exitCode).toBe(75);
+  expect(off.stdout.toString()).toContain("GitHub did not answer, so #99999's checks can't be read now");
+  expect(off.stderr.toString()).not.toContain("error:");
+  const no = prRun(ghSays("GraphQL: Could not resolve to a PullRequest with the number of 99999. (repository.pullRequest)"));
+  expect(no.exitCode).toBe(2);
+  expect(no.stderr.toString()).toContain("Could not resolve to a PullRequest");
+  expect(no.stdout.toString()).not.toContain("GitHub did not answer");
 });

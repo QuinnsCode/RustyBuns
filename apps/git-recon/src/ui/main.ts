@@ -1345,6 +1345,13 @@ mountPalette();
   if (link) playFilm(link.name, link.t);
 }
 
+// `?menu=a | b | c` picks how a changed key's reset tag sits on the Controls sheet (styles.css, round 24 of #6407):
+// a tab on the key's bottom edge, a stub in a lane under it, or tape inside it (c, the default).
+{
+  const take = new URLSearchParams(location.search).get("menu");
+  document.documentElement.dataset.menu = take === "a" || take === "b" || take === "c" ? take : "c";
+}
+
 // `?screen=loadout | settings | won | lost` opens that menu screen straight away (a won or lost one with a sample
 // round's numbers), so the menus can be looked at without playing a round: `bun run manual` and the menus climb's
 // shots (#3575) use it.
