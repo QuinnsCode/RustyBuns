@@ -28,6 +28,7 @@ import {
   listDir,
   materialize,
   pushCatalogue,
+  learnGit,
   revokeSockets,
   CommitReply,
   toFile,
@@ -387,8 +388,9 @@ async function route(req: Request, env: Env): Promise<Response> {
   // GET /api/mcp/tools  every MCP tool, in words, for the /mcp page
   if (p[1] === "mcp" && p[2] === "tools" && !p[3] && req.method === "GET") return json(catalogue());
   if (p[1] === "mcp" && !p[2]) return mcp(req, url.origin, (r) => { viaMcp.set(r, req); return app.fetch(r, env); }, env.LOADER);
-  // /api/gh/v3/repos/:o/:r/*  GitHub's status and check-run API for external CI, with a repo's CI token, not a personal one (gh-compat.ts)
-  const gh = await ghCompatRoutes(req, env, p, url);
+  // /api/gh/v3/*  GitHub's REST reads (user, repos, branches, commits, contents, pulls) with a personal token, asked of this API
+  // as the caller; and its status and check-run API for external CI, with a repo's CI token, not a personal one (gh-compat.ts)
+  const gh = await ghCompatRoutes(req, env, p, url, (r) => { viaMcp.set(r, req); return app.fetch(r, env); });
   if (gh) return gh;
   // /api/oauth/*  an app signs in as you, and gets tokens like the ones below (oauth.ts)
   const oauth = await oauthRoutes(req, env, p, url);
@@ -984,6 +986,8 @@ async function route(req: Request, env: Env): Promise<Response> {
         // An agent's lines carry its run's why as a git note (why.ts); private lines keep its words out.
         const note = await commitNote(env, owner, repo, path, commit.writers ?? [], content === published).catch(() => null);
         const git = await pushCatalogue(env, owner, repo, path, { content, published }, user!, commit.message, note).catch((e: Error) => ({ error: e.message }));
+        // The Commits panel shows git's sha, the one Backups and git show (#7044); one still waiting learns it when it lands.
+        if (git && !("error" in git)) await learnGit(env, owner, repo, path, git.commit, commit.sha);
         await startIfFull(env, owner, repo).catch(() => null);
         // The owner's own commit ships, when they turned that on (deploy.ts). A commit of nothing new made no git commit: nothing to tell.
         if (git && !("error" in git) && (git.commits.length || git.deployCommit)) {

@@ -385,7 +385,7 @@ async function step(env: Env, owner: string, repo: string, o: { resolve?: Resolv
     const into = r.mirror_path ? sourceRef(branch) : up;
     const fetch = (limit: string[]) => git(["fetch", "--quiet", "--no-tags", ...limit, r.mirror_url, `+${heads}:${into}`], dir, net);
     let f = await fetch(since ? [`--shallow-since=${since}`] : []);
-    if (since && f.code && /shallow/i.test(f.err)) f = await fetch([]);
+    if (since && f.code && /shallow|bad object/i.test(f.err)) f = await fetch([]);   // a shallow upstream lacks what --shallow-since asks for
     if (f.code) return failed(env, r, "down", "upstream didn't answer, so it tries again shortly", [], f.err);
     if (r.mirror_path) {
       const source = await must(["rev-parse", into], dir), last = (await git(["rev-parse", "--verify", "--quiet", splitFromRef(branch)], dir)).out.trim();
