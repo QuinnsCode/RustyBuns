@@ -637,6 +637,15 @@ export function SpacesPage({ t0 }: { t0: number }) {
   );
 }
 
+/** A studio's own game not open yet is only shown to its studio: say what comes next, rather than stopping at "Not open yet". */
+function nextStep(app: QApp) {
+  if (!isListing(app) || app.state === "listed") return null;
+  const studio = <a href="/?tab=studio">Studio</a>;
+  if (app.state === "draft") return <>Deploy it from codeSplitter (<b>Make</b> on your {studio}) to give it an address, then send it to review there.</>;
+  if (app.state === "in review") return <>It's waiting for a review; your {studio} shows where it stands.</>;
+  return <>Your {studio} says what to do next.</>;
+}
+
 /** The streaming-service page for one app: big picture, the long words, its badge, Play it. */
 /** An app's page, its Library listing: Play (its site, where the player signs in) and Keep (what eqosys keeps of them in it: unlocks and cloud saves, from saves.ts `slotsOf`). */
 export function AppPage({ app, mine, unlocks, saves = [], t0 }: { app: QApp; mine: Member["apps"][number] | undefined; unlocks: Unlocks; saves?: { slot: string; at: number }[]; t0: number }) {
@@ -659,7 +668,7 @@ export function AppPage({ app, mine, unlocks, saves = [], t0 }: { app: QApp; min
           <div className="facts"><Badge m={m} /><span>{m}</span><span>{app.genre}</span><span>{whatOf(app, mine) ?? "New to you"}</span>{t && <span className="tally"><Trophy />{t[0]}/{t[1]} achievements</span>}</div>
           <p className="blurb">{c.blurb}</p>
           {c.more && <p className="more">{c.more}</p>}
-          <div className="row">{url ? <a className="play" href={url}>{ctaOf(app, c)} <Out /></a> : <span className="mut">{app.soon ? "Coming soon." : "Not open yet."}</span>}</div>
+          <div className="row">{url ? <a className="play" href={url}>{ctaOf(app, c)} <Out /></a> : <span className="mut">{app.soon ? "Coming soon." : "Not open yet."}{" "}{nextStep(app)}</span>}</div>
           <section className="keep" aria-label="Keep">
             <h2>Keep</h2>
             {saves.length ? <ul>{saves.map((s) => <li key={s.slot}>{s.slot}, saved {ago(s.at)}</li>)}</ul>
