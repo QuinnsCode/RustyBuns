@@ -60,7 +60,9 @@ export class LocalWorkflow<Params = unknown, Env = unknown> {
 
   constructor(path: string = ":memory:", readonly name = "workflow") {
     this.db = new Database(path, { create: true });
-    this.db.exec(`PRAGMA journal_mode = WAL`);
+    // NORMAL in WAL mode still survives a crash or restart of the process (only power loss can
+    // drop the last commits); FULL fsyncs every step write, which on a Linux disk adds ~20 ms each.
+    this.db.exec(`PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL`);
     this.db.exec(`CREATE TABLE IF NOT EXISTS workflow_instances (workflow TEXT NOT NULL, id TEXT NOT NULL, params BLOB NOT NULL,
       status TEXT NOT NULL, output BLOB, error TEXT, created_at INTEGER NOT NULL, PRIMARY KEY (workflow, id))`);
     this.db.exec(`CREATE TABLE IF NOT EXISTS workflow_steps (workflow TEXT NOT NULL, instance TEXT NOT NULL, key TEXT NOT NULL,

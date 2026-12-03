@@ -102,7 +102,7 @@ test("a run waits until Bob serves, takes back a dead run's slot and ends what i
     // Bob answers ssh but isn't serving yet: nothing is sent until `bun run builder serve` touches his `serving`
     setTimeout(() => void Bun.write(`${builder}/serving`, "now\n"), 300);
     // Mid-run, the slot is locked and its record is there: what the menu bar shows.
-    expect(await main(["--wait", "run", ".", "sh", "-c", `cat new.txt; cp -R ${builder} ${root}/mid`], work)).toBe(0);
+    expect(await main(["--wait", "run", ".", "sh", "-c", `cat new.txt; until grep -qs hello ${builder}/runs/slot-1.log; do sleep 0.05; done; cp -R ${builder} ${root}/mid`], work)).toBe(0);
     expect(await Bun.file(`${builder}/slot-1/new.txt`).text()).toBe("hello");
     expect(leftover.signalCode ?? await Promise.race([leftover.exited.then(() => leftover.signalCode), Bun.sleep(2000).then(() => "still running")])).toBe("SIGKILL");
     const mid = readRuns(`${root}/mid`);

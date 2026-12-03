@@ -106,12 +106,22 @@ const lightMeter = (lit: HTMLElement, v: number) => { lit.style.clipPath = `inse
 /** A round rubber button whose ring lights when it's on, as on a club mixer. */
 const round = (icon: string, title: string, cls = "") => button(icon, title, `mx-rb ${cls}`);
 
-/** A three-way flip switch (1, OFF, 2 or X, OFF, Y): a lever in a slot, each position printed under it and pressed to set it. */
+/** A three-way flip switch (1, OFF, 2 or X, OFF, Y): a lever in a slot, each position printed under it and pressed to set it.
+ * A press on the slot (or anywhere on the switch off its words) flips it to the side pressed, and a drag along it slides it. */
 function flip<T>(title: string, cls: string, opts: readonly { v: T; label: string; title: string }[], get: () => T, put: (v: T) => void) {
   const box = el("div", { class: `mx-flip ${cls}`, title });
   const bs = opts.map((x) => { const b = button(x.label, x.title); b.addEventListener("click", () => put(x.v)); box.append(b); return b; });
   const lever = el("i", { class: "mx-lever", "aria-hidden": "true" });
   box.append(lever);
+  // the slot's three stops are 10 px apart about the middle: nearer the left or right stop than the middle, that end
+  const at = (e: PointerEvent) => { const r = box.getBoundingClientRect(), d = e.clientX - (r.left + r.width / 2); return d < -5 ? 0 : d > 5 ? 2 : 1; };
+  const pick = (e: PointerEvent) => { const x = opts[at(e)]; if (x && x.v !== get()) put(x.v); };
+  box.addEventListener("pointerdown", (e) => {
+    if (e.target instanceof HTMLButtonElement) return;
+    e.preventDefault(); pick(e);
+    try { box.setPointerCapture(e.pointerId); } catch { /* a pointer that has already gone */ }
+  });
+  box.addEventListener("pointermove", (e) => { if (box.hasPointerCapture(e.pointerId)) pick(e); });
   return { box, draw() { const at = opts.findIndex((x) => x.v === get()); bs.forEach((b, i) => b.classList.toggle("on", i === at)); lever.dataset.at = String(at); } };
 }
 

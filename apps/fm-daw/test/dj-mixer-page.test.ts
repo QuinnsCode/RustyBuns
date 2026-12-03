@@ -57,6 +57,12 @@ test.skipIf(!hasChrome)("deck A through channel 2: kill, filter, crossfader assi
   await page(`qdecks.assignX(1, "off")`);
   await until("A back in the master on THRU", "qdecks.state().meters.master[0] > 0.05");
   await until("THRU lit on channel 2 (the face draws on the next frame)", `document.querySelector(".mx-strip:nth-child(2) .mx-x button:nth-child(2)").classList.contains("on")`);
+  // a press on the switch's slot, not its words, flips it to that end: left X, right Y
+  const slot = (dx: number) => page(`(() => { const s = document.querySelector(".mx-strip:nth-child(2) .mx-x"), r = s.getBoundingClientRect(), at = { pointerId: 5, clientX: r.left + r.width / 2 + ${dx}, clientY: r.top + 6, bubbles: true }; s.dispatchEvent(new PointerEvent("pointerdown", at)); s.dispatchEvent(new PointerEvent("pointerup", at)); return true; })()`);
+  await slot(-10);
+  await until("X lit after a press on the slot's left", `document.querySelector(".mx-strip:nth-child(2) .mx-x button:nth-child(1)").classList.contains("on")`);
+  await slot(10);
+  await until("Y lit after a press on the slot's right", `document.querySelector(".mx-strip:nth-child(2) .mx-x button:nth-child(3)").classList.contains("on")`);
 
   // a phone: the mixer takes the width (its strips scroll inside it if they must), the booth never sideways
   const phone = await openTab(chrome.cdp, { w: 390, h: 844 }, true);

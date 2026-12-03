@@ -168,7 +168,7 @@ test.skipIf(!hasChrome)("deck A's overview: paused, a click puts the track there
 
 /** A hand on deck A's lane of the close-up: down, `moves` drags of `dx` px 10 ms apart, `rest` ms still, up; then deck A over the next 2.5 s. */
 const HAND = `async (grab, moves, dx, rest) => {
-  qdecks.prefs({ grab });
+  qdecks.prefs({ grab }); qdecks.weight(0, 0);
   const z = document.querySelector(".dj-zoom"), r = z.getBoundingClientRect(), y = r.top + r.height / 4, wait = (ms) => new Promise((k) => setTimeout(k, ms));
   let x = r.left + r.width * 0.8;
   const fire = (type) => z.dispatchEvent(new PointerEvent(type, { pointerId: 7, clientX: x, clientY: y, bubbles: true, cancelable: true }));
@@ -204,4 +204,34 @@ test.skipIf(!hasChrome)("a flick of deck A's platter: HEAVY it settles at once, 
   const light = await flick(1);
   expect(light.coasting).toBe(true);
   expect(light.moved).toBeGreaterThan(heavy.moved * 2);
+
+  // playing, the same flick runs ahead, eases back to play speed and plays on: no step slower than play, no stall
+  const key = (type: string, code: string) => `window.dispatchEvent(new KeyboardEvent("${type}", { code: "${code}", bubbles: true }))`;
+  const spin = `(async () => {
+    const w = document.querySelector(".dj-a .dj-wheel"), r = w.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, rad = r.width * 0.25;
+    const at = (deg) => ({ pointerId: 7, clientX: cx + Math.cos((deg * Math.PI) / 180) * rad, clientY: cy + Math.sin((deg * Math.PI) / 180) * rad, bubbles: true, cancelable: true });
+    w.dispatchEvent(new PointerEvent("pointerdown", at(-90)));
+    for (let i = 1; i <= 8; i++) { await new Promise((k) => setTimeout(k, 10)); w.dispatchEvent(new PointerEvent("pointermove", at(-90 + i * 15))); }
+    w.dispatchEvent(new PointerEvent("pointerup", at(30)));
+  })()`;
+  await page("(qdecks.weight(0, 0), qdecks.play(0))");
+  await waitFor(tab, "deck A playing", "qdecks.state().decks[0].playing", 5000);
+  const run = await page<{ steps: number[]; playing: boolean }>(`(async () => {
+    await ${spin};
+    const at = () => qdecks.state().decks[0].pos, steps = [];
+    let p = at();
+    for (let i = 0; i < 15; i++) { await new Promise((k) => setTimeout(k, 100)); const q = at(); steps.push(q - p); p = q; }
+    return { steps, playing: qdecks.state().decks[0].playing };
+  })()`);
+  expect(run.playing).toBe(true);
+  expect(Math.min(...run.steps)).toBeGreaterThan(0.09);
+  // play pressed while a LIGHT flick of the playing deck still runs on: it plays on from there, not pauses
+  await page(`(async () => { qdecks.weight(0, 1); await ${spin}; ${key("keydown", "KeyQ")}; ${key("keyup", "KeyQ")}; })()`);
+  expect(await page<{ coasting: boolean; playing: boolean }>("({ coasting: qdecks.state().coasting[0], playing: qdecks.state().decks[0].playing })")).toEqual({ coasting: false, playing: true });
+  // a cue key held as the window loses focus is let go: back on the cue and stopped, so play plays
+  await page(`(qdecks.play(0), ${key("keydown", "KeyW")}, window.dispatchEvent(new Event("blur")), true)`);
+  expect(await page<boolean>("qdecks.state().decks[0].playing")).toBe(false);
+  await page(`(${key("keydown", "KeyQ")}, ${key("keyup", "KeyQ")}, true)`);
+  expect(await page<boolean>("qdecks.state().decks[0].playing")).toBe(true);
+  await tab.close();
 });

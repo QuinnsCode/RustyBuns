@@ -47,7 +47,7 @@ const BOARD = '.icon-btn[aria-label^="Board view"]', DIODES = ['.sch-component[d
 
 const STEPS: GuidedStep<BuildAt>[] = [
   {
-    job: "Turn Q Drive on and open its board: press B. The board shows the pedal's parts",
+    job: "Click Q Drive's footswitch so its light comes on, then press B: the board shows the pedal's parts",
     done: (s) => s.pedal === "drive" && s.lit.includes("drive") && s.board,
     at: (s) => (s.pedal === "drive" && s.lit.includes("drive") ? BOARD : '.footswitch[aria-label="Q Drive on or off"]'),
     why: (s) => {
@@ -56,7 +56,7 @@ const STEPS: GuidedStep<BuildAt>[] = [
     },
   },
   {
-    job: "Swap the diodes D1 and D2 for germanium or LEDs: these diodes clip the wave",
+    job: "On the board, click D1 or D2 and pick germanium or LED from the menu that opens: these two diodes clip the wave",
     done: (s) => ENDS.some((c) => c === clipperOf(s.swaps)),
     at: DIODES,
     why: (s) => {
@@ -69,7 +69,7 @@ const STEPS: GuidedStep<BuildAt>[] = [
     },
   },
   {
-    job: (s) => `Now the other end: ${s.tried.includes("germanium") ? "LEDs" : "germanium"} in D1 and D2`,
+    job: (s) => `Click D1 or D2 again and pick ${s.tried.includes("germanium") ? "LED" : "germanium"}: now the other end`,
     done: (s) => ENDS.every((c) => s.tried.includes(c)),
     at: DIODES,
     why: (s) => {

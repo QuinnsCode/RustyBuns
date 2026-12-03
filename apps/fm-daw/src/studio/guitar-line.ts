@@ -8,6 +8,7 @@
 // level into the audio thread's aux buses, where Space and the aux 2 return play what the channel sends them.
 import ampWorkletUrl from "../amp/worklet.ts?worker&url";
 import { NEAR } from "./hear.ts";
+import { GLASS_HZ, GLASS_LEVEL, heardThrough, MONITOR_LEVEL, type Booth } from "./booth-ears.ts";
 import shapeWorkletUrl from "./shape-worklet.ts?worker&url";
 import type { EqDoc } from "../engine/eq.ts";
 import type { AmpSettings, ToAmp } from "../amp/messages.ts";
@@ -28,7 +29,9 @@ const BITRATE = 128_000;
  * One guitar's sound here: its dry input, the amp, its level (your mute times its channel on the desk), its aux sends
  * taken after that level, and where it stands (yours isn't placed).
  */
-interface Chain { src: MediaStreamAudioSourceNode | null; amp: AudioWorkletNode; shape: AudioWorkletNode; gain: GainNode; sends: GainNode[]; pan: PannerNode | null; limit: ReturnType<typeof limiter> | null; settings: string; asked: AmpSettings | null; level: number; strip: Strip; tag: HTMLAudioElement | null; tap: MediaStreamAudioDestinationNode | null; meter: AnalyserNode }
+interface Chain { src: MediaStreamAudioSourceNode | null; amp: AudioWorkletNode; shape: AudioWorkletNode; gain: GainNode; sends: GainNode[]; pan: PannerNode | null; limit: ReturnType<typeof limiter> | null; settings: string; asked: AmpSettings | null; level: number; strip: Strip; tag: HTMLAudioElement | null; tap: MediaStreamAudioDestinationNode | null; meter: AnalyserNode; ears: Ears | null; at: { x: number; z: number } | null }
+/** Someone else's guitar after its panner: through the control room's glass (a low pass and a level), and its feed to the main monitors (booth-ears.ts). */
+interface Ears { glass: BiquadFilterNode; through: GainNode; monitors: GainNode }
 /** A channel as a call plays it (src/desk.ts `callStrip`): its level, each aux send 0 to 1, and its Shape (left out: flat). */
 export interface Strip { level: number; sends: number[]; eq?: EqDoc }
 const PLAIN: Strip = { level: 1, sends: [] };
@@ -179,12 +182,32 @@ export class GuitarLine {
   }
   /** Where `who` stands (x, z, the floor's metres; their guitar at waist height). */
   place(who: Who, x: number, z: number) {
-    const p = this.chains.get(who)?.pan;
-    if (!p) return;
+    const c = this.chains.get(who), p = c?.pan;
+    if (!c || !p) return;
     p.positionX.value = x; p.positionY.value = 1; p.positionZ.value = z;
+    c.at = { x, z };
+    this.hear(c);
+  }
+  /** The room's control room (booth-ears.ts): who is behind its glass, and when its main monitors play. Null: none. */
+  booth(b: Booth | null) {
+    this.box = b;
+    for (const c of this.chains.values()) this.hear(c);
+  }
+  private box: Booth | null = null;
+  private me = { x: 0, z: 0 };
+  /** One guitar through the glass or not, and through the main monitors or not, from where it stands and where you do. */
+  private hear(c: Chain) {
+    if (!c.ears || !c.at) return;
+    const h = heardThrough(this.box, this.me, c.at), now = this.ctx.currentTime;
+    c.ears.glass.frequency.setTargetAtTime(h.glass ? GLASS_HZ : 20000, now, 0.05);
+    c.ears.through.gain.setTargetAtTime(h.glass ? GLASS_LEVEL : 1, now, 0.05);
+    c.ears.monitors.gain.setTargetAtTime(h.monitors ? MONITOR_LEVEL : 0, now, 0.05);
   }
   /** Where you are and which way you face (yaw 0 looks down -z). */
   listen(x: number, z: number, yaw: number) {
+    const moved = x !== this.me.x || z !== this.me.z;
+    this.me = { x, z };
+    if (moved && this.box) for (const c of this.chains.values()) this.hear(c);
     const l = this.ctx.listener;
     if (!l.positionX) return;
     l.positionX.value = x; l.positionY.value = 1.6; l.positionZ.value = z;
@@ -313,7 +336,14 @@ export class GuitarLine {
     // someone else's guitar through the listener's limiter, so a cranked amp or fader can't blow past the band
     const limit = who === "me" ? null : limiter(ctx, this.peerDb);
     const out = limit ? gain.connect(limit.node) : gain;
-    (pan ? out.connect(pan) : out).connect(this.to);
+    // someone else's: placed, then through the control room's glass when it stands between you, and to the main
+    // monitors (unplaced, at one level) while you're in the control room and they aren't (booth-ears.ts)
+    let ears: Ears | null = null;
+    if (pan) {
+      ears = { glass: new BiquadFilterNode(ctx, { type: "lowpass", frequency: 20000, Q: 0.5 }), through: new GainNode(ctx), monitors: new GainNode(ctx, { gain: 0 }) };
+      out.connect(pan).connect(ears.glass).connect(ears.through).connect(this.to);
+      out.connect(ears.monitors).connect(this.to);
+    } else out.connect(this.to);
     // each aux send: the guitar after its level, as one channel, into that aux's bus on the desk's audio thread
     const buses = this.buses, sends = buses ? Array.from({ length: buses.numberOfInputs }, (_, i) => {
       const s = new GainNode(ctx, { gain: 0, channelCount: 1, channelCountMode: "explicit" });
@@ -327,7 +357,7 @@ export class GuitarLine {
     src.connect(amp);
     // how hard it's played, before any amp or fader: what a player's strumming hand follows on every page
     src.connect(meter);
-    const c: Chain = { src, amp, shape, gain, sends, pan, limit, settings: "", asked: null, level: 1, strip: PLAIN, tag, tap: null, meter };
+    const c: Chain = { src, amp, shape, gain, sends, pan, limit, settings: "", asked: null, level: 1, strip: PLAIN, tag, tap: null, meter, ears, at: null };
     this.chains.set(who, c);
     this.play(c, this.strips.get(who) ?? PLAIN);
   }
@@ -350,6 +380,7 @@ export class GuitarLine {
     c.amp.port.onmessage = null;
     for (const t of c.tap?.stream.getTracks() ?? []) t.stop();
     c.src?.disconnect(); c.meter.disconnect(); c.amp.disconnect(); c.shape.disconnect(); c.gain.disconnect(); c.limit?.node.disconnect(); c.pan?.disconnect();
+    if (c.ears) { c.ears.glass.disconnect(); c.ears.through.disconnect(); c.ears.monitors.disconnect(); }
     for (const s of c.sends) s.disconnect();
     if (c.tag) c.tag.srcObject = null;
   }

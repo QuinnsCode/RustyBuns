@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { APPS, appsFor, docRead, dropSample, laneCommands, packageUsers, sharedCode, slowRun, sparseDirs } from "./ci-apps.ts";
+import { APPS, appsFor, docRead, dropSample, laneCommands, packageUsers, sharedCode, slowRun, sparseDirs, wideLanes } from "./ci-apps.ts";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -106,6 +106,13 @@ test("in each lane the PR's changed test files run first", () => {
   expect(laneCommands("bun test --bail test", files, 1)).toEqual(["bun test --bail ./test/a.test.ts ./test/b.test.ts ./test/c.test.ts ./test/d.test.ts"]);
 });
 
+// #6770: a wide PR planned ~70 jobs against a 20-job ceiling; there a lane carries about a p90 queue wait of tests.
+test("past the job ceiling an app gets a lane per 7.5 min of tests, and within it the lanes it asks for", () => {
+  const min = 60_000;
+  expect([wideLanes(10, 37 * min, 71), wideLanes(3, 9 * min, 71), wideLanes(3, 2 * min, 71), wideLanes(3, 90 * min, 71)]).toEqual([5, 2, 1, 3]);
+  expect(wideLanes(10, 37 * min, 20)).toBe(10);
+});
+
 // #4136: a drop-pipeline PR dry-ran every app (~70 jobs a push, more runner time than the test suites); now one per build path.
 test("a pipeline PR's dry drop builds one app per build path, never a tests-only app", () => {
   const apps = {
@@ -155,8 +162,9 @@ test("a full run puts every sub-minute suite with nothing to build or boot in a 
   const grouped = groups.flatMap((g) => g.app.split("+")), alone = new Set(rows.filter((r) => !r.app.includes("+")).map((r) => r.app));
   expect(new Set(grouped).size).toBe(grouped.length);
   for (const a of Object.keys(APPS).filter((n) => APPS[n]!.test || APPS[n]!.boot)) expect([a, grouped.includes(a) !== alone.has(a)]).toEqual([a, true]);
-  // A long suite still gets its lanes; a tiny one with a native build gets one job, not three builds.
-  expect(rows.filter((r) => r.app === "mythic-masters").length).toBe(3);
+  // Past the job ceiling a long suite gets a lane per ~7.5 min of tests (#6770); a tiny one with a native build gets one job, not three builds.
+  const fm = rows.filter((r) => r.app === "fm-daw").length;
+  expect([fm > 1, fm < APPS["fm-daw"]!.shards!]).toEqual([true, true]);
   expect(rows.filter((r) => r.app === "auto-rig").length).toBe(1);
 });
 

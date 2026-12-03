@@ -40,6 +40,8 @@ const ICON = {
 };
 /** Deck A fire, deck B blue (the waveforms' colours in panel.ts). */
 const LOOK = { deck: ["#ff9a3c", "#4aa8ff"] as const, cue: "#ffd23c" };
+/** The WEIGHT knob's start: past halfway to LIGHT, so a flick runs on loose (left of it settles sooner, right spins on longer). */
+const WEIGHT_START = 0.6;
 /** Seconds of track either side of the platter's place sent to the scratch voice at a time. */
 const WINDOW_S = 12;
 
@@ -57,8 +59,10 @@ export class Jog {
   touched = false;
   bend = 1;
   /** The platter's feel, the WEIGHT knob: 0 HEAVY (a flick stops soon, as it always has) to 1 LIGHT (it spins on a long way). */
-  weight = 0;
+  weight = WEIGHT_START;
   private wasPlaying = false;
+  /** Held while the deck was playing: let go, it plays on. */
+  get heldPlaying() { return this.touched && this.wasPlaying; }
   private lastRing = 0;
   /** How long the ring's nudge holds once it stops: longer for turns that come over the live line in batches. */
   private hold = BEND_HOLD_MS;
@@ -184,7 +188,18 @@ const pct = (s: { pitch: number; range: number }) => {
 export function playerFace(h: PlayerHost) {
   const { side, deck: d, jog } = h, letter = side ? "B" : "A";
   const box = el("div", { class: `dj-deck dj-${side ? "b" : "a"}` });
-  const name = el("div", { class: "dj-name" }, letter);
+  // the track's name across the top: one too long for it scrolls slowly across and back, and the whole of it is the tooltip
+  const nameRun = el("span", { class: "dj-name-run" }, letter);
+  const name = el("div", { class: "dj-name" });
+  name.append(nameRun);
+  const fitName = () => {
+    const over = name.scrollWidth - name.clientWidth;
+    name.classList.toggle("long", over > 2);
+    name.style.setProperty("--run", `${-Math.max(0, over)}px`);
+    name.style.setProperty("--run-s", `${Math.max(6, over / 18 + 4).toFixed(1)}s`);
+  };
+  new ResizeObserver(fitName).observe(name);
+  const setName = (text: string) => { if (nameRun.textContent === text) return; nameRun.textContent = text; name.title = text; fitName(); };
   // the info line: each reading in a zone of its own width, so none moves as the numbers change and the eye can
   // always come back to the same spot
   const info = el("div", { class: "dj-info" });
@@ -199,7 +214,7 @@ export function playerFace(h: PlayerHost) {
   const top = el("div", { class: "dj-top" });
   const upload = button(ICON.upload, `Load a track onto deck ${letter} from this computer`, "dj-load");
   upload.addEventListener("click", () => h.upload());
-  top.append(upload, el("b", { class: "dj-letter", "aria-hidden": "true" }, letter), name, info);
+  top.append(name, info);
   // a YouTube video's player sits here while one is on (the panel fills it)
   const video = el("div", { class: "dj-video" });
   video.hidden = true;
@@ -335,29 +350,36 @@ export function playerFace(h: PlayerHost) {
   const mt = button("MT", "Master tempo: the key stays put when the tempo moves (off: tempo and pitch together, as a record)", "dj-mt");
   mt.addEventListener("click", () => d.setKeylock(!d.keylock));
   const secs = (v: number) => (v < 0.05 ? "0 s" : `${v.toFixed(v < 1 ? 2 : 1)} s`);
-  const startK = knob({ label: "START", title: `Deck ${letter} start: how long play takes to come up to speed, a turntable's motor (0 to ${START_MAX_S} s)`, min: 0, max: 1, reset: 0, size: "s", get: () => d.ramp.start, put: (v) => d.setRamp("start", v), show: (v) => secs(rampS(v, START_MAX_S)) });
-  const brakeK = knob({ label: "BRAKE", title: `Deck ${letter} brake: how long pause takes to stop, the pitch falling with it (0 to ${BRAKE_MAX_S} s)`, min: 0, max: 1, reset: 0, size: "s", get: () => d.ramp.brake, put: (v) => d.setRamp("brake", v), show: (v) => secs(rampS(v, BRAKE_MAX_S)) });
-  const weightK = knob({ label: "WEIGHT", title: `Deck ${letter} platter weight: HEAVY (left), a flick of the platter or the close-up stops soon; LIGHT (right), it spins on a long way`, min: 0, max: 1, reset: 0, size: "s", get: () => jog.weight, put: (v) => { jog.weight = v; }, show: (v) => (v < 0.02 ? "HEAVY" : v > 0.98 ? "LIGHT" : `${Math.round(v * 100)}% light`) });
+  const startK = knob({ label: "START", title: `Deck ${letter} start: how long play takes to come up to speed, a turntable's motor (0 to ${START_MAX_S} s)`, min: 0, max: 1, reset: 0, size: "m", get: () => d.ramp.start, put: (v) => d.setRamp("start", v), show: (v) => secs(rampS(v, START_MAX_S)) });
+  const brakeK = knob({ label: "BRAKE", title: `Deck ${letter} brake: how long pause takes to stop, the pitch falling with it (0 to ${BRAKE_MAX_S} s)`, min: 0, max: 1, reset: 0, size: "m", get: () => d.ramp.brake, put: (v) => d.setRamp("brake", v), show: (v) => secs(rampS(v, BRAKE_MAX_S)) });
+  const weightK = knob({ label: "WEIGHT", title: `Deck ${letter} platter weight: HEAVY (left), a flick of the platter or the close-up settles soon; LIGHT (right), it runs on a long way. Playing, it eases back to play speed and plays on`, min: 0, max: 1, reset: WEIGHT_START, size: "m", get: () => jog.weight, put: (v) => { jog.weight = v; }, show: (v) => (v < 0.02 ? "HEAVY" : v > 0.98 ? "LIGHT" : `${Math.round(v * 100)}% light`) });
+  // the owner's layout (12-03): the name has the top line, the deck's letter beside the overview, one row of load,
+  // sync, loops, nudges and the tempo range, then the platter with controls tucked into its four corners (loop
+  // in/out top left, the jog mode and the motor knobs round the top right, the hot cues down the bottom left, MT
+  // bottom right), a tall tempo fader beside it, and CUE, PLAY and the jumps under it with the fader's percent
   const pitchCol = el("div", { class: "dj-pitchcol" });
-  // the tempo fader's percent, right under it, in a zone of its own width
+  // the tempo fader's percent, under it, in a zone of its own width
   const pitchRead = el("output", { class: "dj-pitchread", title: `Deck ${letter} tempo fader` });
-  const motor = el("div", { class: "dj-motor" });
-  motor.append(startK.box, brakeK.box, weightK.box);
-  pitchCol.append(range, mt, pitch, pitchRead, motor);
-
+  pitchCol.append(pitch, pitchRead);
+  const overRow = el("div", { class: "dj-overrow" });
+  overRow.append(el("b", { class: "dj-letter", "aria-hidden": "true" }, letter), overview);
   const pads = el("div", { class: "dj-pads" });
-  pads.append(hot, loops, manual, nudge);
+  pads.append(upload, sync, loops, nudge, range);
+  const corner = (where: string, ...kids: HTMLElement[]) => { const c = el("div", { class: `dj-corner dj-${where}` }); c.append(...kids); return c; };
+  const motor = corner("tr", mode, weightK.box, startK.box, brakeK.box);
+  motor.classList.add("dj-motor");
   const jogRow = el("div", { class: "dj-jogrow" });
-  jogRow.append(wheel, mode);
+  jogRow.append(wheel, corner("tl", manual), motor, corner("bl", hot), corner("br", mt));
   const transport = el("div", { class: "dj-transport" });
   const side2 = el("div", { class: "dj-transport-side" });
-  side2.append(sync, back, fwd);
+  side2.append(back, fwd);
   transport.append(cue, play, side2);
   const controls = el("div", { class: "dj-controls" });
-  controls.append(pads, jogRow, transport);
+  controls.append(jogRow, transport);
   const body = el("div", { class: "dj-body" });
-  body.append(side ? pitchCol : controls, side ? controls : pitchCol);
-  box.append(top, overview, video, body);
+  // both decks the same way round, the pitch column on the right: a DJ moves between them without relearning one
+  body.append(controls, pitchCol);
+  box.append(top, overRow, video, pads, body);
   box.addEventListener("dragover", (e) => { e.preventDefault(); box.classList.add("over"); });
   box.addEventListener("dragleave", () => box.classList.remove("over"));
   box.addEventListener("drop", (e) => { e.preventDefault(); box.classList.remove("over"); const f = e.dataTransfer?.files[0]; if (f) h.drop(f); });
@@ -419,7 +441,7 @@ export function playerFace(h: PlayerHost) {
       if (tube) {
         // a YouTube video: its player on the deck, the pitch fader its speed, the cue and hot cues on its clock
         const s = d.state();
-        name.textContent = tube.name ?? "YouTube";
+        setName(tube.name ?? "YouTube");
         setInfo("", "", clock(tube.pos), `-${clock(Math.max(0, tube.len - tube.pos))}`);
         pitchRead.textContent = pct(s);
         play.innerHTML = tube.playing ? ICON.pause : ICON.play;
@@ -436,7 +458,7 @@ export function playerFace(h: PlayerHost) {
       }
       if (v) {
         // someone else's deck: what they said, where it is now on the room's clock; their buttons go to them
-        name.textContent = `${v.name ?? ""}${v.who ? `  · ${v.who}` : ""}`;
+        setName(`${v.name ?? ""}${v.who ? `  · ${v.who}` : ""}`);
         setInfo(`${v.bpm ?? "--"}`, v.key ?? "", clock(v.pos), `-${clock(v.len - v.pos)}`);
         pitchRead.textContent = "";
         play.innerHTML = v.playing ? ICON.pause : ICON.play;
@@ -448,7 +470,7 @@ export function playerFace(h: PlayerHost) {
         return;
       }
       const s = d.state(), t = d.track;
-      name.textContent = s.name ?? "Drop a track here";
+      setName(s.name ?? "Drop a track here");
       if (t) setInfo(s.bpm == null ? "--" : s.bpm.toFixed(1), s.key ? `${s.key.camelot} ${s.key.name}` : "", clock(s.pos), `-${clock(s.length - s.pos)}`, t.from && s.bpm ? FROM_LABEL[t.from] : "");
       else setInfo("", "", "", "");
       pitchRead.textContent = pct(s);

@@ -90,10 +90,13 @@ export type ToWorklet =
    * Copy this channel's sound (a track's, a player's or a return's, after its Shape) to the third output, for the
    * spectrum on its Shape, while that Shape is open; the channel stays in the mix. Null (or the master): none.
    */
-  | { t: "listen"; at: ShapeAt | null };
+  | { t: "listen"; at: ShapeAt | null }
+  /** Each track's peak in every tick (`tracks`), for the studio console's meters, while on: every track gets a copy tapped. */
+  | { t: "meters"; on: boolean };
 
 export type FromWorklet =
-  | { t: "tick"; pos: number; abs: number; synced: boolean; late: number; playing: boolean; countIn: number; peakL: number; peakR: number; minGain: number; nans: number; ampMisses: number; pluginMisses: number }
+  /** `tracks`: each track's peak since the last tick, after its fader and mute, while "meters" is on. */
+  | { t: "tick"; pos: number; abs: number; synced: boolean; late: number; playing: boolean; countIn: number; peakL: number; peakR: number; minGain: number; nans: number; ampMisses: number; pluginMisses: number; tracks?: number[] }
   | { t: "rec"; track: number; note: Note }
   /** The master EQ as its automation plays it right now, sent when it changes (null: as saved). */
   | { t: "eqPlayed"; doc: EqDoc | null }

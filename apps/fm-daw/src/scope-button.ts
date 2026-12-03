@@ -74,8 +74,9 @@ export function mountScope(o: { into?: string } = {}) {
     }
   };
 
-  const draw = () => {
-    frame = requestAnimationFrame(draw);
+  /** What the taps hear now, summed into `mix`; its peak. Read by each frame and by the harness, so a slow frame never
+   * leaves the harness an old peak. */
+  const measure = () => {
     mix.fill(0);
     for (const a of taps.values()) {
       if (a.context.state !== "running") continue; // a stopped context keeps its last block
@@ -84,6 +85,12 @@ export function mountScope(o: { into?: string } = {}) {
     }
     peak = 0;
     for (const v of mix) peak = Math.max(peak, Math.abs(v));
+    return peak;
+  };
+
+  const draw = () => {
+    frame = requestAnimationFrame(draw);
+    measure();
     // start on a rising zero crossing, so a held note stands still
     let from = 1;
     while (from < SPAN && !(mix[from - 1]! < 0 && mix[from]! >= 0)) from++;
@@ -164,5 +171,5 @@ export function mountScope(o: { into?: string } = {}) {
     description: "Always show the audio's load (how close the sound is to crackling) as a percent beside the scope, or go back to the small warning that shows only when the machine is busy.",
     execute: () => { busy.setPercent(!busy.percent()); return { percent: busy.percent() }; } }]);
   // for `bun run probe` and the journey test
-  Object.assign(window, { qscope: { state: () => ({ open: !canvas.hidden, taps: taps.size, peak }), load: busy.state } });
+  Object.assign(window, { qscope: { state: () => ({ open: !canvas.hidden, taps: taps.size, peak: canvas.hidden ? peak : measure() }), load: busy.state } });
 }

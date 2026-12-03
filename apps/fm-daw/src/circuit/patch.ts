@@ -56,6 +56,17 @@ export const MACHINE_GEAR = [stomp("bbd", "Q Bucket"), stomp("tape", "Q Tape"), 
 /** Every pedal on the board (and the bench, the board you drew) as its own box with an in and an out. */
 export const PEDAL_GEAR = [...PEDALS.map((p) => stomp(p.id, p.name)), stomp("bench", "Bench")];
 
+/**
+ * A feedback loop box, as on a real board: its input goes out its Send, through the pedals cabled there, and back
+ * into its Return and on out; a share of the Return goes round into the Send again (its Feedback knob). With nothing
+ * in Send or Return, straight through. The loop is inside the box, so the cables never close a loop of their own.
+ */
+export const FEEDBACK_GEAR: Gear = {
+  id: "fbloop", name: "Feedback loop", kind: "box", sound: "none", knobs: ["feedback"],
+  jacks: [inst("in", "in"), inst("send", "out", { label: "Send" }), inst("return", "in", { label: "Return", optional: true }), inst("out", "out")],
+  routes: [{ from: "in", to: "send" }, { from: "return", to: "out" }, { from: "in", to: "out", unless: ["send", "return"] }],
+};
+
 /** The gear on Q Amp's stage: the guitar, each pedal and machine, the A/B split and its blend, the amp head and its cabinet. */
 const STAGE_GEAR: Gear[] = [
   { id: "guitar", name: "Guitar", kind: "source", jacks: [inst("out", "out")], knobs: [], sound: "none" },
@@ -76,6 +87,7 @@ const STAGE_GEAR: Gear[] = [
     knobs: ["gain", "bass", "mid", "treble", "master", "noise"],
   },
   ...MACHINE_GEAR,
+  FEEDBACK_GEAR,
   { id: "cab", name: "Cabinet", kind: "cab", jacks: [{ id: "in", kind: "speaker", dir: "in" }], knobs: [], sound: "dsp" },
 ];
 export const GEAR: Record<string, Gear> = Object.fromEntries(STAGE_GEAR.map((g) => [g.id, g]));
@@ -162,8 +174,8 @@ export function compile(patch: Patch, gear: Record<string, Gear> = GEAR): Compil
       if (loops.has(key)) return;
       loops.add(key);
       say("loop", loop, loop.length === 1
-        ? `${name(loop[0])} is cabled into itself: its output feeds its own input, round and round until it howls. Pull that cable`
-        : `A loop: ${loop.map(name).join(" into ")} and back again, round and round until it howls. Pull one of those cables`);
+        ? `${name(loop[0])} is cabled into itself: its output feeds its own input, round and round until it howls. Pull that cable: to feed a pedal back on purpose, run it through the Feedback loop box`
+        : `A loop: ${loop.map(name).join(" into ")} and back again, round and round until it howls. Pull one of those cables: to feed back on purpose, run the pedals through the Feedback loop box`);
       return;
     }
     if (done.has(n)) return;
