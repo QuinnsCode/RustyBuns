@@ -266,6 +266,12 @@
   .sec p { margin: 0 0 6px; } .sec .btn { margin: 2px 4px 2px 0; }
   .sec .run { padding: 6px 0; border-top: 1px solid var(--border); display: grid; gap: 2px; } .sec .run:first-child { border-top: 0; }
   .sec .run .st { font: 500 11px/1.4 var(--mono); color: var(--muted); } .sec .run .st.running { color: var(--accent-ink); } .sec .run .st.failed { color: var(--del-fg); } .vuln { color: var(--del-fg); font-weight: 600; }
+  /* The Terminal tab (src/terminal.ts): black and white, the prompt mark orange. */
+  .term { display: flex; flex-direction: column; gap: 8px; padding: 12px; height: 100%; box-sizing: border-box; }
+  .term-say { font-size: 13px; color: var(--muted); } .term-say[hidden] { display: none; }
+  .term-out { flex: 1; min-height: 240px; margin: 0; padding: 12px; overflow: auto; background: #0a0a0a; color: #f2f2f2; border-radius: 8px; font: 13px/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .term-in { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: #0a0a0a; border-radius: 8px; } .term-in[hidden] { display: none; }
+  .term-in span { color: var(--accent-glow); font: 600 13px var(--mono); } .term-in input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: #f2f2f2; font: 13px var(--mono); }
   .chain { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; } .chain .step { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
   .chain .step button { border: 0; background: none; cursor: pointer; padding: 2px 6px; font: inherit; color: inherit; } .chain .step:not(.on) { opacity: .45; } .chain .step.on { border-color: var(--accent); }
   .chain .step sup { font: 600 9px var(--mono); color: var(--muted); margin-right: 2px; } .chain .step .up { padding: 2px 3px; color: var(--muted); } .unverified { color: var(--accent-ink); font-weight: 600; }
@@ -4215,6 +4221,7 @@ const views = {
       <button class="btn ghost" id="tour-here" title="Let's show you around: this page, a step at a time">${icon("compass")}</button>
       ${playButton(`r/${owner}/${repo}`)}
       <a class="btn ghost" href="/gitpath?repo=${encodeURIComponent(owner)}/${encodeURIComponent(repo)}" title="gitpath: this repo's busiest files as a git graph, with a runner on the hot path" aria-label="gitpath">${icon("route")}</a>
+      <a class="btn ghost" id="terminal-tab" href="#/t/${owner}/${repo}" title="Terminal: a Linux shell in your browser, with this repo's files read-only at /repo and no network" aria-label="Terminal">${icon("square-terminal")}</a>
       ${isOwner ? `<a class="btn ghost" href="#/health/${owner}/${repo}" title="dependencies: each package against the latest release, with a health score" aria-label="dependencies">${icon("heart-pulse")}</a>` : ""}
       ${followButton({ owner, repo })}
       <a class="btn" href="#/m/${owner}/${repo}" title="this repo's agents and branches, laid out for a phone">${icon("smartphone")}Phone</a>
@@ -5711,6 +5718,31 @@ const views = {
     mountExplorer($("#tree"), `r/${owner}/${repo}`, (d) => api(treeQ(owner, repo, d)), href, dir, r.canWrite && newFileIn(owner, repo));
     if ($("#add")) { popover($("#add")); $("#newfile").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target; await api(`/repos/${owner}/${repo}/files`, { path: f.path.value, content: f.content.value }); location.hash = `#/f/${owner}/${repo}/${encodeURIComponent(f.path.value)}`; }); }
     icons();
+  },
+
+  // The Terminal tab (#6887): Alpine Linux in the browser over this repo's files, read-only at /repo. Nothing of it
+  // loads with the page: src/terminal.ts (and unkernel, from /unkernel/<version>/) load once this view opens.
+  async t(owner, repo) {
+    const [r, here] = await Promise.all([api(`/repos/${owner}/${repo}`), branchHere(owner, repo)]);
+    r.here = here;
+    ctx = { view: "t", owner, repo, canWrite: r.canWrite, isOwner: owner === me(), visibility: r.visibility, clone: r.clone };
+    const href = (e) => e.type === "dir" ? `#/r/${owner}/${repo}${e.path ? "/" + encodeURIComponent(e.path) : ""}` : `#/f/${owner}/${repo}/${encodeURIComponent(e.path)}`;
+    app.innerHTML = workbench(views.repoHead(owner, repo, r), {
+      tab: `${icon("square-terminal")}Terminal`,
+      bar: `${crumbs(`#/r/${owner}/${repo}`, repo, "")}<span class="grow"></span>`,
+      body: `<div class="term" id="term"></div>`,
+      details: sec("square-terminal", "Terminal", `<p>Alpine Linux, running in this tab. It has no network, and nothing you do in it leaves the page.</p><p><code>/repo</code> is this repo${here.on ? ` on <code>${esc(here.on)}</code>` : ""}, read-only. Try <code>ls /repo</code> or <code>cat /repo/README.md</code>.</p>`)
+        + sec("scale", "Licenses", `<p class="muted" style="font-size:13px">The Linux kernel and BusyBox in it are GPL-2.0, shipped unmodified from <a href="https://github.com/pithings/unkernel" rel="noopener">unkernel</a>; its SDK is MIT.</p><p id="term-licenses" class="muted" style="font-size:13px"></p>`),
+      status: views.repoStatus(r, null),
+    });
+    views.wireRepoHead(owner, repo, r);
+    mountExplorer($("#tree"), `r/${owner}/${repo}`, (d) => api(treeQ(owner, repo, d)), href, "", false);
+    icons();
+    const turn = routeN, { openTerminal, unkernelBase } = await import("/terminal.js");
+    if (turn !== routeN) return;
+    $("#term-licenses").innerHTML = ["LICENSE", "LICENSE-MIT", "THIRD-PARTY.md", "SOURCE.md"].map((f) => `<a href="${unkernelBase}${f}" rel="noopener">${f}</a>`).join(" · ");
+    const opened = openTerminal($("#term"), { owner, repo, branch: here.on ?? null, api: (p) => api(p) });
+    fileLeave = () => { opened.then((t) => t.stop(), () => {}); };
   },
 
   // A level: browse it read-only; fork it to edit.
@@ -8528,7 +8560,7 @@ async function guide() {
 }
 
 // Views and how many plain segments come before a path tail: #/f/owner/repo/<path>.
-const FIXED = { f: 2, r: 2, l: 1, b: 2, health: 2 };
+const FIXED = { f: 2, r: 2, t: 2, l: 1, b: 2, health: 2 };
 // Settles when the page has drawn, so an agent's tool call can answer with where it landed.
 let routing = Promise.resolve();
 let routeN = 0;   // which route() is the latest: one a newer route replaced keeps its errors to itself
