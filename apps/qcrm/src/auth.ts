@@ -8,8 +8,9 @@
 import { betterAuth } from "better-auth";
 import { genericOAuth } from "better-auth/plugins";
 import { obj } from "@rustybuns/util/guard";
+import { linkMail, mailOn, sendMail } from "@rustybuns/util/mail";
 import { eqosysAt, eqosysSignIn } from "@rustybuns/util/token";
-import { b64url, error, esc, json, NAME, named, need, sha256, type Env } from "./env.ts";
+import { b64url, error, json, NAME, named, need, sha256, type Env } from "./env.ts";
 import type { Ctx } from "./orgs.ts";
 
 export interface User { id: string; email: string; name: string; /** Set when the request came in on an API key: the one org it opens. */ key?: { id: string; org_id: string } }
@@ -25,20 +26,10 @@ export function providers(env: Env) {
   return out;
 }
 
-/** EMAIL and EMAIL_FROM are both set: verification and reset links go out. */
-export const mailOn = (env: Env) => !!(env.EMAIL && env.EMAIL_FROM);
-
-/**
- * One account email. A failure is logged, not thrown: a reset request answers the same whether
- * the address has an account or not, so an error mustn't tell them apart.
- */
-async function mail(env: Env, to: string, subject: string, line: string, link: string) {
-  const foot = "If this wasn't you, ignore this email.";
-  const text = [line, "", link, "", foot].join("\n");
-  const html = `<p>${esc(line)}</p><p><a href="${esc(link)}">${esc(link)}</a></p><p style="color:#57606a">${esc(foot)}</p>`;
-  try { await env.EMAIL!.send({ from: { email: env.EMAIL_FROM!, name: NAME }, to, subject, text, html }); }
-  catch (e) { console.error("qCRM: account email failed", String((e as Error)?.message ?? e)); }
-}
+/** One account email (sendMail logs a failure, never throws: a reset answers the same whether the address has an account or not). */
+const mail = async (env: Env, to: string, subject: string, line: string, link: string): Promise<void> => {
+  await sendMail(env, linkMail(to, subject, [line], link, { name: NAME }));
+};
 
 /** Where the live eqosys is: the EQOSYS binding stands in for it alone. */
 const EQOSYS_LIVE = "https://eqosys.qntbr.com";
