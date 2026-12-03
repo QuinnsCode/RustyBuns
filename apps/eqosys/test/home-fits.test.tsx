@@ -9,6 +9,7 @@ import { Document } from "../src/app/Document.tsx";
 import { AppPage, Home } from "../src/app/pages.tsx";
 import { APPS } from "../src/apps.ts";
 import type { Studio } from "../src/studios.ts";
+import type { Listing } from "../src/listings.ts";
 
 setDefaultTimeout(60_000); // every page at desktop and phone size in headless Chrome
 
@@ -17,7 +18,10 @@ const me = { id: "1", email: "a@example.com", name: "Ada" } as never;
 const studios: Studio[] = [{ id: "qntbr", name: "QNTBR, a business with a long enough name to wrap", kind: "business", role: "owner", members: 3, space: null,
   people: [{ name: "Ada Lovelace-Byron", email: "ada@example.com", role: "owner" }, { name: "Bo", email: "bo@example.com", role: "admin" }, { name: "Cy", email: "cy@example.com", role: "maker" }],
   apps: APPS.slice(0, 8).map((a, i) => ({ id: a.id, name: a.name, play: a.origins[0] ?? null, make: i % 2 ? "qntbr/repo" : null, ship: a.origins.length ? "live" : "not deployed", shipped: i === 0 ? { stage: "production", version: "0.0.1+abc1234", at: Date.UTC(2026, 10, 6, 14, 2) } : null })) }];
-const page = (tab: "library" | "studio") => "<!doctype html>" + renderToStaticMarkup(<Document><Home counts={new Map()} t0={0} me={me} mine={undefined} hub={null} everyone={null} unlocks={new Map([[APPS[0]!.id, new Map([["x", 1]])]])} tab={tab} studios={studios} /></Document>);
+// A studio's game listed yesterday, so the library shows its New in the Library shelf too.
+const fresh: Listing = { id: "moon-hop", name: "Moon Hop, a studio game with a long enough name to wrap", kind: "game", genre: "Games", origins: ["https://moon-hop.example"], starts: ["play"],
+  maturity: "experimental", studio: { id: "moon", name: "Moonlight Games, a studio with a long name" }, state: "listed", note: "", at: Date.now() - 86_400_000 };
+const page = (tab: "library" | "studio") => "<!doctype html>" + renderToStaticMarkup(<Document><Home apps={[...APPS, fresh]} counts={new Map()} t0={0} me={me} mine={undefined} hub={null} everyone={null} unlocks={new Map([[APPS[0]!.id, new Map([["x", 1]])]])} tab={tab} studios={studios} /></Document>);
 const game = () => "<!doctype html>" + renderToStaticMarkup(<Document><AppPage app={APPS.find((a) => a.shot) ?? APPS[0]!} mine={undefined} unlocks={new Map()} t0={0} /></Document>);
 const srv = Bun.serve({ port: 0, fetch: async (r) => {
   const p = new URL(r.url).pathname, file = Bun.file(join(import.meta.dir, "../public", p));
