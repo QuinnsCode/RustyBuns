@@ -638,6 +638,21 @@ We tested this on a Pages app with 100 routes, two middlewares, D1, KV, R2 and V
 
 </details>
 
+### Raw TCP into your Worker, locally and on the edge
+
+A Worker that exports `connect(socket, env, ctx)` beside `fetch` takes raw TCP connections. Set `worker: { connect: { port: 8788 } }`, and `rustybuns dev` opens that port next to HTTP.
+
+<details><summary>More</summary>
+
+- **Config.** `worker.connect` is checked with the rest of the config, and a wrong shape (a string port, a port over 65535, wrangler's array) stops the run before anything is written. The generated wrangler.jsonc gets `"connect": [{ "protocol": "tcp", "port": 8788 }]`, and `init` reads that key back from an existing wrangler file.
+- **Dev.** Alchemy's local Worker takes HTTP only, so `rustybuns dev` listens on the port and carries each connection to a dev-only entry in front of the app's own. That entry calls `connect()`. A half-close goes through in both directions, so git over ssh works.
+- **Deploy.** The app's own entry ships unchanged, `connect` export and all.
+- **The edge.** A Spectrum app on a Pro zone sends one public port to the Worker. Alchemy cannot make one with a Worker origin yet, so the zone's owner runs one `cf spectrum apps create` call ([REFERENCE.md](REFERENCE.md#config), "Inbound TCP").
+
+codeSplitter's git over `ssh://` runs on it (`apps/codesplitter/ssh/`).
+
+</details>
+
 ### Postgres instead of D1
 
 Replace D1 with your own Postgres: PGlite on the desktop, and Hyperdrive in front of Neon, Supabase or RDS on the edge.
