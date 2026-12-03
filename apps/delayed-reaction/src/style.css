@@ -343,3 +343,26 @@ body > .gc-dialog .gc-reset:active .dr-hw { background-image: var(--hw-down); }
   body > .gc-dialog .dr-hw { width: calc(var(--hw-w) * 0.75); height: calc(var(--hw-h) * 0.75); }
   body > .gc-dialog[data-menu=guard] .dr-hw { width: calc(var(--hw-w) * 0.62); height: calc(var(--hw-h) * 0.62); }
 }
+/* Desktop and tablet: the sheet goes two columns as on a phone on its side, so it shows down to Reset without a scroll.
+   The station display and VU run across the top like a radio's dial window; then the channels read down each column in
+   order (the preset keys, CH 01 Keyboard and CH 02 Sway at the left; CH 03 Tilt, CH 04 Music and Reset at the right), and
+   Reset stretches to end level with Sway. */
+@media (min-width: 700px) and (min-height: 481px) {
+  body > .gc-dialog .gc-card { width: min(880px, 100%); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 14px; align-content: start;
+    grid-template-areas: "head head" "mon mon" "pre tilt" "keys music" "sway reset"; }
+  body > .gc-dialog .gc-head { grid-area: head; }
+  body > .gc-dialog .dr-monitor { grid-area: mon; }
+  body > .gc-dialog .gc-presets { grid-area: pre; }
+  body > .gc-dialog .gc-sec { align-self: start; }
+  body > .gc-dialog .gc-sec[data-sec="keys"] { grid-area: keys; }
+  body > .gc-dialog .gc-sec[data-sec="lookX"] { grid-area: sway; }
+  body > .gc-dialog .gc-sec[data-sec="lookY"] { grid-area: tilt; }
+  body > .gc-dialog .gc-sec[data-sec="music"] { grid-area: music; }
+  body > .gc-dialog .gc-reset { grid-area: reset; align-self: stretch; min-height: 0; }
+}
+/* A phone held upright: the header stays pinned on its own strip of backplate while the sheet scrolls under it, and the
+   Reset plate is only as tall as the guard needs. */
+@media (max-width: 699px) and (min-height: 481px) {
+  body > .gc-dialog .gc-head { position: sticky; top: -20px; z-index: 2; margin: -20px -20px 0; padding: 14px 20px 8px; border-radius: 10px 10px 0 0; background: linear-gradient(#14161b, #101217); box-shadow: 0 1px 0 #000, 0 6px 10px -6px #000c; }
+  body > .gc-dialog .gc-reset { min-height: 0; padding-top: 8px; padding-bottom: 8px; }
+}
