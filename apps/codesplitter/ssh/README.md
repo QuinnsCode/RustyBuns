@@ -44,6 +44,10 @@ The container keeps no key list, and a removed key stops at the next login. sshd
 documentation address nothing routes to; the DO catches HTTP to it with `interceptOutboundHttp` before `start` and
 hands it to `KeyLookup`. That works under `wrangler dev` with the internet on, and leaves the bridge's own HTTP alone.
 
+sshd accepts only post-quantum hybrid key exchange (`mlkem768x25519-sha256`, `sntrup761x25519-sha512`), so a recorded
+session can't be decrypted later. A client on OpenSSH older than 9.0 gets `no matching key exchange method found` and
+needs an upgrade. Why, and what else still uses RSA or elliptic curves: [notes/POST_QUANTUM.md](../../../notes/POST_QUANTUM.md).
+
 ## The bridge (#5505)
 
 `git-serve.sh <user>` asks `LOOKUP_URL` (the site's own `/api/ssh/remote`, or the Worker's `SSH_LOOKUP_URL` when set), with `GATE_SECRET` (the Worker's `SSH_GATE_SECRET`) as a Bearer token, for `user`, `repo` and `mode` (`read` for a
