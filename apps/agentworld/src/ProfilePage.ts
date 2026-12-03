@@ -703,13 +703,11 @@ export const ProfilePageNoDeps = Def.make({
   },
   subscriptions: () => [
     Subscription.make("agent", Stream.unwrap(Effect.gen(function* () { return (yield* Agent).calls; })).pipe(
-      Stream.map((call) => PageMessage.ReceivedAgentCall({ call })))),
+      Stream.map((m) => (m._tag === "Call" ? PageMessage.ReceivedAgentCall({ call: m.call }) : PageMessage.ArrivedBuilt({ page: m.page }))))),
     Subscription.make("relay", Stream.unwrap(Effect.gen(function* () { return (yield* Agent).online; })).pipe(
       Stream.changes, Stream.map((online) => PageMessage.ChangedRelay({ online })))),
     Subscription.make("heard", Stream.unwrap(Effect.gen(function* () { return (yield* Agent).heard; })).pipe(
       Stream.map((h) => (h === "left" ? PageMessage.Left({ now: Date.now() }) : PageMessage.Heard({ ...h, now: Date.now() }))))),
-    Subscription.make("built", Stream.unwrap(Effect.gen(function* () { return (yield* Agent).built; })).pipe(
-      Stream.map((page) => PageMessage.ArrivedBuilt({ page })))),
     Subscription.make("lines", Stream.unwrap(Effect.gen(function* () { return (yield* Agent).lines; })).pipe(
       Stream.map((line) => PageMessage.Said(line)))),
     Subscription.make("clock", Stream.callback<number>((queue) => Effect.acquireRelease(
