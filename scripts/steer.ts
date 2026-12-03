@@ -294,6 +294,9 @@ if (import.meta.main) {
     console.log(`steer: #${o.issue} labelled ${o.override}; the next --train counts it over what happened`);
     process.exit(0);
   }
+  // --advise <task>: advise()'s line alone, for Ester's card in the office (#7054); prints nothing without a history
+  const task = flag("--advise");
+  if (task !== undefined) { const line = advise(task); if (line) console.log(line); process.exit(0); }
   const db = open();
   if (argv.includes("--train")) {
     // the saved history as it is: no sync, so no GitHub calls

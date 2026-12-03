@@ -63,7 +63,9 @@ test.skipIf(!hasChrome)("two players record into one room's take, each on their 
 
     // Open in QDAW: the take is on the keys track and the kit's, and Back to the room goes back to this room
     await load(chrome.cdp, keys.tab, `${shell.url}${open}`, 0);
-    await waitFor(keys.tab, "QDAW with the take", `!!window.fmdaw && fmdaw.state().tracks[${keysTrack}].notes > 0`, 90_000, "window.fmdaw?.state().bars");
+    // QDAW opens on the demo groove before the World's sesh comes in, so wait for the take's notes, not just any
+    const groove = demo.tracks[keysTrack].notes.length;
+    await waitFor(keys.tab, "QDAW with the take", `!!window.fmdaw && fmdaw.state().tracks[${keysTrack}].notes > ${groove} * fmdaw.state().bars / ${demo.bars}`, 90_000, `window.fmdaw && [fmdaw.state().bars, fmdaw.state().tracks[${keysTrack}].notes]`);
     const daw = await keys.page<Daw>("fmdaw.state()");
     // the groove repeats into a loop the take grew, so each track's own notes are the demo's times the copies
     const copies = daw.bars / demo.bars, added = (t: number) => daw.tracks[t].notes - demo.tracks[t].notes.length * copies;
