@@ -1,21 +1,25 @@
 // eqosys's New game: POST /api/github/starter digs the starter folder up from GitHub as a repo of the maker's own,
 // renamed to the new game, kept (not a day's dig) and with no upstream to pull the old names back from.
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { dirs, fakeGitHub, git, local } from "./tarball-kit.ts";
 import { STARTER } from "../src/starter.ts";
 
+/** The starter's real vendored package (#6842): a new game installs from it, so it must land byte for byte. */
+const tgzBytes = readFileSync(join(import.meta.dir, "../../starter-game/vendor/rustybuns-util.tgz"));
+
 /** A GitHub repo "o/big" with a small starter folder in it, and its tarball. */
 function upstream() {
   const dir = mkdtempSync(join(tmpdir(), "cs-starter-"));
   dirs.push(dir);
-  const files = {
+  const files: Record<string, string | Uint8Array> = {
     "README.md": "the whole repo\n",
     "game/package.json": '{ "name": "starter-game" }\n',
     "game/src/main.ts": "// Starter Game\nwindow.starterGame = harness;\n",
     "game/logo.bin": "starter-game",
+    "game/vendor/rustybuns-util.tgz": tgzBytes,
   };
   for (const [p, c] of Object.entries(files)) { mkdirSync(join(dir, p, ".."), { recursive: true }); writeFileSync(join(dir, p), c); }
   git(dir, "init", "-q", "-b", "main"); git(dir, "add", "-A"); git(dir, "commit", "-q", "-m", "the tip");
@@ -45,6 +49,8 @@ test("New game: the starter, renamed, as a repo of yours that stays", async () =
     expect(await read("src/main.ts")).toBe("// Rocket Golf!\nwindow.rocketGolf = harness;\n");
     expect(JSON.parse(await read("package.json")).name).toBe("rocket-golf");
     expect(await read("logo.bin")).toBe("starter-game");
+    const tgz = await repo.readFile({ ref: "main", path: "vendor/rustybuns-util.tgz" });
+    expect(Buffer.from(await tgz!.arrayBuffer()).equals(tgzBytes)).toBe(true);
     expect(await repo.readFile({ ref: "main", path: "README.md" })).toBeNull();
 
     expect((await make({ name: "rocket-golf" })).status).toBe(409);

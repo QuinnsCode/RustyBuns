@@ -296,11 +296,18 @@ export function propose(files: [string, string][]): string[] {
 /** The transcripts of this repo (and its worktrees) touched in the last `hours`. */
 /** This repo's transcripts touched in the last `hours`; with `subagents`, also each session's `<id>/subagents/*.jsonl` (their spend is real, but they aren't sessions with a context of their own). */
 export function recent(root: string, hours: number, now = Date.now(), subagents = false): string[] {
-  if (!existsSync(root)) return [];
-  const jsonl = (dir: string) => (existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".jsonl")).map((f) => path.join(dir, f)) : []);
-  return readdirSync(root)
-    .filter((d) => d.includes("RustyBuns"))
-    .flatMap((d) => { const top = jsonl(path.join(root, d)); return subagents ? [...top, ...top.flatMap((f) => jsonl(path.join(f.slice(0, -6), "subagents")))] : top; })
+  // #6982: one readdir per folder and no existsSync per project folder (triage runs this on every stall-watch pass and
+  // /__rb/context); a session's `<id>/subagents` is read only when its project folder lists an `<id>`
+  const ls = (dir: string) => { try { return readdirSync(dir, { withFileTypes: true }); } catch { return []; } };
+  const jsonl = (dir: string, entries = ls(dir)) => entries.filter((e) => e.name.endsWith(".jsonl")).map((e) => path.join(dir, e.name));
+  return ls(root)
+    .filter((d) => d.name.includes("RustyBuns"))
+    .flatMap((d) => {
+      const dir = path.join(root, d.name), entries = ls(dir), top = jsonl(dir, entries);
+      if (!subagents) return top;
+      const sessions = new Set(entries.filter((e) => e.isDirectory() || e.isSymbolicLink()).map((e) => e.name));
+      return [...top, ...top.filter((f) => sessions.has(path.basename(f, ".jsonl"))).flatMap((f) => jsonl(path.join(f.slice(0, -6), "subagents")))];
+    })
     .filter((f) => now - statSync(f).mtimeMs < hours * 36e5);
 }
 

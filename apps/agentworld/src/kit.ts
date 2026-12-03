@@ -70,23 +70,184 @@ const add = (o) => { world().scene.add(o); return o; };
 /** The ground's height at x, z. */
 export const heightAt = (x, z) => height(x, z);
 
+// The shaped grounds keep their own seeded numbers (not rnd), so the trees in a world land where they always did.
+const hash = (i, j, s) => {
+  let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(s + 1, 1442695041);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+const ease = (t) => t * t * (3 - 2 * t);
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+function noise(x, z, s) {
+  const i = Math.floor(x), j = Math.floor(z), u = ease(x - i), v = ease(z - j);
+  const a = hash(i, j, s), b = hash(i + 1, j, s), c = hash(i, j + 1, s), d = hash(i + 1, j + 1, s);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+// 0 to about 0.94: soft rolling, and sharp ridges.
+const fbm = (x, z, s) => noise(x, z, s) / 2 + noise(x * 2, z * 2, s + 1) / 4 + noise(x * 4, z * 4, s + 2) / 8 + noise(x * 8, z * 8, s + 3) / 16;
+const ridge = (x, z, s) => { let h = 0; for (let k = 0, a = 0.5, f = 1; k < 4; k++, a /= 2, f *= 2) h += a * (1 - Math.abs(2 * noise(x * f, z * f, s + k) - 1)) ** 2; return h; };
+// x, z turned by the seed (up to spread radians): u runs north to south, v west to east.
+const turned = (x, z, s, spread) => { const a = (hash(s, 7, 3) - 0.5) * spread, c = Math.cos(a), n = Math.sin(a); return [z * c + x * n, x * c - z * n]; };
+// Rising in steps: k whole steps, the first part of each a slope (rise of 1), the rest a flat ledge.
+const steps = (k, rise, most = Infinity) => { const f = Math.floor(k); return f >= most ? most : f + ease(clamp01((k - f) * rise)); };
+
+// Sea level is 0: under it is sea floor, for water() to fill. The shaped types are finer (140 cells) and painted.
 const SHAPES = {
   flat: ["#8a8578", () => 0],
   dunes: ["#d9ad6a", (x, z) => 2.5 * Math.sin(x * 0.11 + Math.sin(z * 0.07) * 2) + 1.2 * Math.sin(z * 0.17)],
   hills: ["#5f8f4e", (x, z) => 4 * Math.sin(x * 0.07) * Math.cos(z * 0.06) + 1.5 * Math.sin((x + z) * 0.13)],
   grass: ["#4f9a45", () => 0],
+  island: ["#6fae4f", (x, z, s) => {
+    const r = Math.hypot(x, z) / 60 + (fbm(x * 0.025, z * 0.025, s) - 0.47) * 0.6;
+    return Math.max(-6, 15 * (1 - r * r)) + 5 * fbm(x * 0.07, z * 0.07, s + 9) * clamp01(1.2 - r);
+  }, 140],
+  valley: ["#5f9a48", (x, z, s) => {
+    const [u, v] = turned(x, z, s, 6.3), w = Math.abs(u + 14 * Math.sin(v * 0.035 + s));
+    return 0.5 + 22 * clamp01((w - 9) / 60) ** 1.4 + 4 * fbm(x * 0.05, z * 0.05, s);
+  }, 140],
+  mountains: ["#6d8f55", (x, z, s) => 1 + 36 * ridge(x * 0.016 + 3, z * 0.016, s) ** 1.6, 140],
+  // Land to the north, the sea to the south, where the camera looks from.
+  coast: ["#77a957", (x, z, s) => {
+    const [u, v] = turned(x, z, s, 1.6), w = -u + 24 * (fbm(v * 0.02, 1, s) - 0.47);
+    return -6 + 18 * ease(clamp01((w + 30) / 90)) + 5 * fbm(x * 0.06, z * 0.06, s + 5) * clamp01(w / 25);
+  }, 140],
+  canyon: ["#c98a55", (x, z, s) => {
+    const [u, v] = turned(x, z, s, 6.3), w = Math.abs(u - 16 * Math.sin(v * 0.03 + s) - 7 * Math.sin(v * 0.071 + 2 * s));
+    return 1 + 7 * steps(clamp01((w - 8) / 30) * 3, 2, 3) + 1.5 * fbm(x * 0.08, z * 0.08, s);
+  }, 140],
+  terraces: ["#7aa84e", (x, z, s) => 3 * steps((32 * fbm(x * 0.015, z * 0.015, s)) / 3.5 - 0.75, 4) + 2.25, 140],
 };
+const TONES = { sand: new THREE.Color("#d9c38c"), rock: new THREE.Color("#857d74"), red: new THREE.Color("#a9532f"), snow: new THREE.Color("#f3f5f8") };
 
-/** type: "flat", "dunes", "hills" or "grass". */
-export function ground({ type = "flat", color } = {}) {
-  const [usual, shape] = SHAPES[type] ?? SHAPES.flat;
-  height = (x, z) => shape(x, z) * level(x, z);
-  const g = new THREE.PlaneGeometry(SIZE, SIZE, 100, 100).rotateX(-Math.PI / 2), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), p.getZ(i)));
-  g.computeVertexNormals();
-  const m = add(new THREE.Mesh(g, mat(color ?? usual)));
+// The ground is its type's shape, plus peaks, with lakes and rivers cut down into it (each cut a floor it can't rise
+// over), levelled at the property line. heightAt and the mesh both read this one function.
+let shape = () => 0, sheet = null, floor = null, shaped = null;
+const peaks = [], cuts = [], pools = [];
+const base = (x, z) => { let h = shape(x, z); for (const p of peaks) h += p(x, z); return h; };
+const raw = (x, z) => { let h = base(x, z); for (const c of cuts) h = Math.min(h, c.cut(x, z)); return h; };
+height = (x, z) => raw(x, z) * level(x, z);
+
+// Rock where it's steep or high, snow on top, sand at the sea (or a canyon's floor) and on the banks a lake or river cut.
+function paint(g, tone, kind) {
+  const p = g.attributes.position, n = g.attributes.normal, c = g.attributes.color, k = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), b = base(x, z);
+    let sand = kind === "sea" ? clamp01((1.6 - y) / 1.2) : kind === "canyon" ? clamp01((2.6 - y) / 1.2) : 0;
+    for (const cut of cuts) if (cut.cut(x, z) < b) sand = Math.max(sand, clamp01((cut.top(x, z) + 1.4 - y) / 1.2));
+    k.copy(tone).lerp(kind === "canyon" ? TONES.red : TONES.rock, Math.max(clamp01((0.82 - n.getY(i)) * 5), clamp01((y - 17) / 6)));
+    k.lerp(TONES.snow, clamp01((y - 25) / 3)).lerp(TONES.sand, sand);
+    c.setXYZ(i, k.r, k.g, k.b);
+  }
+  c.needsUpdate = true;
+}
+// The ground as a height map the water reads on the graphics card: how deep it is, so waves roll in and foam at the shore.
+// Red is before levelling, so the sea floor rising to meet the neighbours at the property line isn't a shore; green
+// is the ground as it stands, so the waves calm where the water there is shallow.
+const FLOOR = 128;
+function fillFloor() {
+  for (let j = 0; j < FLOOR; j++) for (let i = 0; i < FLOOR; i++) {
+    const x = -SIZE / 2 + ((i + 0.5) * SIZE) / FLOOR, z = -SIZE / 2 + ((j + 0.5) * SIZE) / FLOOR, h = raw(x, z);
+    floor.image.data.set([THREE.DataUtils.toHalfFloat(h), THREE.DataUtils.toHalfFloat(h * level(x, z))], (j * FLOOR + i) * 2);
+  }
+  floor.needsUpdate = true;
+}
+function floorMap() {
+  if (!floor) {
+    floor = new THREE.DataTexture(new Uint16Array(FLOOR * FLOOR * 2), FLOOR, FLOOR, THREE.RGFormat, THREE.HalfFloatType);
+    floor.magFilter = floor.minFilter = THREE.LinearFilter;
+    fillFloor();
+  }
+  return floor;
+}
+// The latest ground, and the water's map, follow the height after each peak, lake or river.
+function lift() {
+  if (shaped) {
+    const { g, tone, kind } = shaped, p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), p.getZ(i)));
+    p.needsUpdate = true;
+    g.computeVertexNormals();
+    g.boundingBox = g.boundingSphere = null;
+    if (tone) paint(g, tone, kind);
+  }
+  if (floor) fillFloor();
+}
+
+/** type: "flat", "dunes", "hills", "grass", or seeded: "island", "valley", "mountains", "coast", "canyon", "terraces". */
+export function ground({ type = "flat", color, seed: s = 1 } = {}) {
+  const [usual, f, fine = 100] = SHAPES[type] ?? SHAPES.flat, painted = fine > 100 && !color;
+  shape = (x, z) => f(x, z, s | 0);
+  const g = new THREE.PlaneGeometry(SIZE, SIZE, fine, fine).rotateX(-Math.PI / 2);
+  if (painted) g.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3));
+  shaped = { g, tone: painted ? new THREE.Color(usual) : null, kind: type === "island" || type === "coast" ? "sea" : type };
+  lift();
+  const m = add(new THREE.Mesh(g, painted ? mat("#ffffff", { vertexColors: true }) : mat(color ?? usual)));
+  // The galaxy carries one colour a mesh: the type's own, not the white the paint goes over.
+  if (painted) m.userData.tone = shaped.tone;
   if (type === "grass") scatter(2800, new THREE.ConeGeometry(0.18, 0.9, 4).translate(0, 0.45, 0), mat(color ?? usual), {});
   return m;
+}
+
+/** A peak h tall and r in radius at x, z, on the ground. Call after ground, before lake and river. */
+export function peak({ x = 0, z = 0, h = 26, r = 34 } = {}) {
+  peaks.push((px, pz) => {
+    const d = Math.hypot(px - x, pz - z) / r;
+    return d >= 1 ? 0 : h * (0.5 + 0.5 * Math.cos(Math.PI * d)) * (0.8 + 0.4 * noise(px * 0.15, pz * 0.15, 77));
+  });
+  lift();
+}
+
+/** A lake r in radius at x, z: a bowl depth deep, filled to just under its lowest shore. Call after ground and peak. */
+export function lake({ x = 0, z = 0, r = 22, depth: deep = 4, color = "#1f7aa8", waves = 0.3 } = {}) {
+  let top = Infinity;
+  for (let k = 0; k < 32; k++) top = Math.min(top, raw(x + Math.cos((Math.PI * k) / 16) * r, z + Math.sin((Math.PI * k) / 16) * r));
+  top -= 0.4;
+  cuts.push({ top: () => top, cut: (px, pz) => { const d = Math.hypot(px - x, pz - z); return d < r ? top - deep * (1 - (d / r) ** 2) : top + (d - r) * 0.6; } });
+  pools.push({ at: (px, pz) => (Math.hypot(px - x, pz - z) < r ? top * level(px, pz) : null), amp: waves, cur: [0, 0] });
+  lift();
+  const g = new THREE.RingGeometry(0.01, r + 0.6, 48, 8).rotateX(-Math.PI / 2), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setXYZ(i, x + p.getX(i), top * level(x + p.getX(i), z + p.getZ(i)), z + p.getZ(i));
+  return pour(g, color, waves, [0, 0], 0);
+}
+
+/** A river through [[x, z], ...], running from the first point downhill: cuts its bed and fills it. { width, depth, flow } */
+export function river(points, { width = 7, depth: deep = 2.5, color = "#2a86b8", flow = 5 } = {}) {
+  const pts = (Array.isArray(points) ? points : []).filter((q) => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1])).slice(0, 64);
+  if (pts.length < 2) return null;
+  const half = width / 2, tops = [];
+  // Its water never runs uphill.
+  for (const [px, pz] of pts) tops.push(Math.min(raw(px, pz) - 0.6, tops.length ? tops[tops.length - 1] - 0.05 : Infinity));
+  const near = (px, pz) => {
+    let best = Infinity, top = 0;
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [ax, az] = pts[i], dx = pts[i + 1][0] - ax, dz = pts[i + 1][1] - az;
+      const t = clamp01(((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1)), d = Math.hypot(ax + dx * t - px, az + dz * t - pz);
+      if (d < best) { best = d; top = tops[i] + (tops[i + 1] - tops[i]) * t; }
+    }
+    return [best, top];
+  };
+  cuts.push({ top: (px, pz) => near(px, pz)[1], cut: (px, pz) => { const [d, top] = near(px, pz); return d < half ? top - deep * (1 - (d / half) ** 2) : top + (d - half) * 0.8; } });
+  pools.push({ at: (px, pz) => { const [d, top] = near(px, pz); return d < half ? top * level(px, pz) : null; }, amp: 0.15, cur: [flow, 0] });
+  lift();
+  // The water: a ribbon along the middle, a point every 2 units, a little wider than the bed so its banks hide the edge.
+  const mid = [];
+  for (let i = 0, run = 0; i + 1 < pts.length; i++) {
+    const [ax, az] = pts[i], [bx, bz] = pts[i + 1], l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(l / 2));
+    for (let k = i ? 1 : 0; k <= n; k++) mid.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n, tops[i] + ((tops[i + 1] - tops[i]) * k) / n, run + (l * k) / n]);
+    run += l;
+  }
+  const at = [], along = [], index = [];
+  mid.forEach(([cx, cz, top, run], k) => {
+    const a = mid[Math.max(0, k - 1)], b = mid[Math.min(mid.length - 1, k + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    for (const side of [-1, 1]) {
+      const px = cx - ((b[1] - a[1]) / l) * side * (half + 0.4), pz = cz + ((b[0] - a[0]) / l) * side * (half + 0.4);
+      at.push(px, top * level(px, pz), pz);
+      along.push(run);
+    }
+    if (k) index.push(2 * k - 2, 2 * k - 1, 2 * k, 2 * k - 1, 2 * k + 1, 2 * k);
+  });
+  const g = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(at, 3)).setIndex(index);
+  g.computeVertexNormals();
+  return pour(g, color, 0.15, [flow, 0], 1, along);
 }
 
 // n copies of one shape on the ground, never in water. area: [x0, z0, x1, z1].
@@ -96,7 +257,7 @@ function scatter(n, geometry, material, { area = [-94, -94, 94, 94], size = [0.7
   for (let i = 0; i < n * 4 && put < n; i++) {
     const x = between(area[0], area[2]), z = between(area[1], area[3]), y = height(x, z);
     const turn = rnd() * 6.3, big = between(size[0], size[1]);
-    if (wet(x, z, y)) continue;
+    if (wet(x, z, y) || pools.some((p) => { const top = p.at(x, z); return top !== null && y <= top; })) continue;
     o.position.set(x, y, z);
     o.rotation.y = turn;
     o.scale.setScalar(big);
@@ -114,13 +275,190 @@ const pair = (n, a, aColor, b, bColor, o) => {
   return scatter(n, b, mat(bColor), o);
 };
 
-/** A flat sheet of water at height y: the whole plot, or width x depth centred on x, z. */
-export function water({ y = 0.1, x = 0, z = 0, width = SIZE, depth = SIZE, color = "#1b6f9f" } = {}) {
-  wet = (px, pz, py) => py <= y && Math.abs(px - x) < width / 2 && Math.abs(pz - z) < depth / 2;
-  const m = add(new THREE.Mesh(new THREE.PlaneGeometry(width, depth).rotateX(-Math.PI / 2), mat(color, { transparent: true, opacity: 0.78, roughness: 0.15, metalness: 0.3 })));
-  m.position.set(x, y, z);
-  every((t) => (m.position.y = y + Math.sin(t * 1.3) * 0.08));
+/** A sheet of water at height y: the whole plot, or width x depth centred on x, z. waves: true (or 0 to 3, how high)
+ *  rolls them in to the shore; current: [x, z], units a second, drifts streaks (and ducks) along. */
+export function water({ y = 0.1, x = 0, z = 0, width = SIZE, depth = SIZE, color = "#1b6f9f", waves, current } = {}) {
+  const inside = (px, pz) => Math.abs(px - x) < width / 2 && Math.abs(pz - z) < depth / 2;
+  wet = (px, pz, py) => py <= y && inside(px, pz);
+  const amp = waves === true ? 1 : within(waves, 0, 3, 0);
+  const cur = Array.isArray(current) && Number.isFinite(current[0]) && Number.isFinite(current[1]) ? [current[0], current[1]] : [0, 0];
+  sheet = { at: (px, pz) => (inside(px, pz) ? y : null), amp, cur, bob: !amp && !cur[0] && !cur[1] };
+  if (sheet.bob) {
+    // Still water, as it always was: the sheet bobbing.
+    const m = add(new THREE.Mesh(new THREE.PlaneGeometry(width, depth).rotateX(-Math.PI / 2), mat(color, { transparent: true, opacity: 0.78, roughness: 0.15, metalness: 0.3 })));
+    m.position.set(x, y, z);
+    every((t) => (m.position.y = y + Math.sin(t * 1.3) * 0.08));
+    return m;
+  }
+  const cells = amp ? Math.min(90, Math.max(8, Math.round(Math.max(width, depth) / 2.2))) : 1;
+  const g = new THREE.PlaneGeometry(width, depth, cells, cells).rotateX(-Math.PI / 2).translate(x, y, z);
+  return pour(g, color, amp, cur, 0, null, new THREE.PlaneGeometry(width, depth).rotateX(-Math.PI / 2).translate(x, y, z));
+}
+
+// Moving water on the graphics card: the lift of each corner is a few sines, no simulation. Near a shore the crests
+// run up the slope (their phase is the depth), out deep a swell rolls along the current, and the shallows foam.
+const clock = { value: 0 };
+every((t) => (clock.value = t));
+const AT = "(wq.xz + " + (SIZE / 2).toFixed(1) + ") / " + SIZE.toFixed(1);
+const WAVE = "vec2 bed = texture2D(uFloor, " + AT + ").rg; float deep = wq.y - bed.r; float sp = length(uCur); vec2 dir = sp > 0.0 ? uCur / sp : vec2(0.8, 0.6);" +
+  "float along = dot(wq.xz, dir), across = dot(wq.xz, vec2(-dir.y, dir.x)); float shore = sin(min(deep, 10.0) * 1.1 + uTime * 1.7);" +
+  "float swell = sin(along * 0.1 - uTime * 1.2) * 0.55 + sin(across * 0.07 + along * 0.05 - uTime * 0.8) * 0.3;" +
+  "float lift = (shore * 0.6 * (1.0 - smoothstep(4.0, 10.0, deep)) + swell * smoothstep(3.0, 9.0, deep)) * smoothstep(0.0, 2.5, min(deep, wq.y - bed.g)) * uAmp;";
+// The same lift in JS, so a duck rides the wave it sits on.
+function swellAt(p, x, z, t) {
+  if (p.bob) return Math.sin(t * 1.3) * 0.08;
+  const deep = p.at(x, z) - raw(x, z), here = p.at(x, z) - height(x, z), sp = Math.hypot(p.cur[0], p.cur[1]), [dx, dz] = sp ? [p.cur[0] / sp, p.cur[1] / sp] : [0.8, 0.6];
+  const along = x * dx + z * dz, across = z * dx - x * dz, shore = Math.sin(Math.min(deep, 10) * 1.1 + t * 1.7);
+  const swell = Math.sin(along * 0.1 - t * 1.2) * 0.55 + Math.sin(across * 0.07 + along * 0.05 - t * 0.8) * 0.3;
+  const step = (a, b, v) => ease(clamp01((v - a) / (b - a)));
+  return (shore * 0.6 * (1 - step(4, 10, deep)) + swell * step(3, 9, deep)) * step(0, 2.5, Math.min(deep, here)) * p.amp;
+}
+function wavy(color, amp, cur, river) {
+  const m = mat(color, { transparent: true, opacity: 0.82, roughness: 0.12, metalness: 0.25, side: THREE.DoubleSide });
+  m.customProgramCacheKey = () => "agentworld-water";
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { uTime: clock, uFloor: { value: floorMap() }, uAmp: { value: amp }, uCur: { value: new THREE.Vector2(...cur) }, uRiver: { value: river } });
+    const has = "varying float vDeep, vLift, vAlong, vAcross; varying vec2 vAt; uniform float uTime, uAmp, uRiver; uniform vec2 uCur;";
+    s.vertexShader = s.vertexShader
+      .replace("#include <common>", "#include <common>\\n" + has + " uniform sampler2D uFloor; attribute float flow;")
+      .replace("#include <begin_vertex>", "vec3 transformed = vec3(position); vec4 wq = modelMatrix * vec4(position, 1.0); " + WAVE +
+        " transformed.y += lift; vDeep = deep; vLift = lift; vAlong = mix(along, flow, uRiver); vAcross = across; vAt = wq.xz;");
+    s.fragmentShader = s.fragmentShader
+      .replace("#include <common>", "#include <common>\\n" + has)
+      .replace("#include <color_fragment>", "#include <color_fragment>\\n" +
+        "float foam = 1.0 - smoothstep(0.1, 0.8 + 0.3 * sin(vAt.x * 0.6 + vAt.y * 0.4 + uTime * 2.0), vDeep);" +
+        "foam = max(foam * (1.0 - uRiver), smoothstep(0.4, 0.75, vLift / max(uAmp, 0.01)) * 0.55 * smoothstep(0.4, 1.0, uAmp)); float sp = length(uCur);" +
+        "float streak = sp > 0.0 ? smoothstep(0.55, 1.0, sin(vAlong * 0.08 - uTime * sp * 0.08 + sin(vAcross * 0.21) * 2.0)) * smoothstep(0.75, 1.0, sin(vAcross * 0.6 + sin(vAlong * 0.05) * 1.5)) : 0.0;" +
+        "diffuseColor.rgb = mix(diffuseColor.rgb * mix(1.1, 0.65, smoothstep(0.5, 10.0, vDeep)), vec3(0.93, 0.97, 1.0), clamp(foam + streak * 0.35, 0.0, 1.0));" +
+        "diffuseColor.a = mix(diffuseColor.a, 0.95, foam);");
+  };
   return m;
+}
+// Moving water stays home; the galaxy carries it lying still (a copy that draws nothing here).
+function pour(g, color, amp, cur, river, along, still = g) {
+  g.setAttribute("flow", new THREE.Float32BufferAttribute(along ?? new Float32Array(g.attributes.position.count), 1));
+  add(new THREE.Mesh(still, mat(color, { transparent: true, opacity: 0.78, colorWrite: false, depthWrite: false })));
+  return live(new THREE.Mesh(g, wavy(color, amp, cur, river)));
+}
+
+// The water over x, z (the highest, where a lake sits in the sea): { top, p }, or null on dry land.
+function waterAt(x, z) {
+  let got = null;
+  for (const p of sheet ? [sheet, ...pools] : pools) { const top = p.at(x, z); if (top !== null && (!got || top > got.top)) got = { top, p }; }
+  return got;
+}
+let swims = 1;
+const rng = () => { let s = 4099 * swims++; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
+// A spot in area with water at least deep over the floor: [x, z], or null.
+function swim(r, area, deep) {
+  for (let i = 0; i < 400; i++) {
+    const x = area[0] + r() * (area[2] - area[0]), z = area[1] + r() * (area[3] - area[1]), w = waterAt(x, z);
+    if (w && w.top - height(x, z) >= deep) return [x, z];
+  }
+  return null;
+}
+const deepAt = (x, z) => { const w = waterAt(x, z); return w ? w.top - height(x, z) : -1; };
+const PLOT_AREA = [-94, -94, 94, 94];
+
+/** n fish swimming in loops under the water in area [x0, z0, x1, z1]. Call after water, lake or river. */
+export function fish(n = 24, { area = PLOT_AREA, color = "#ff8c3a", size = 1 } = {}) {
+  const r = rng(), school = [];
+  for (let i = 0; i < Math.min(n, 200); i++) {
+    const at = swim(r, area, 0.8);
+    if (at) school.push({ hx: at[0], hz: at[1], x: at[0], z: at[1], rr: 1.5 + r() * 6, a: r() * 6.3, w: (0.6 + r()) * (r() < 0.5 ? -1 : 1) });
+  }
+  if (!school.length) { console.warn("fish: no water deep enough there"); return null; }
+  const body = new THREE.ConeGeometry(0.3 * size, 1.3 * size, 5).rotateX(Math.PI / 2);
+  const mesh = live(new THREE.InstancedMesh(body, mat(color, { emissive: color, emissiveIntensity: 0.25 }), school.length)), o = new THREE.Object3D();
+  every((t, dt) => {
+    school.forEach((f, i) => {
+      const a = f.a + (f.w * dt * 3) / f.rr, nx = f.hx + Math.cos(a) * f.rr, nz = f.hz + Math.sin(a) * f.rr;
+      // Too shallow ahead: turn back, a tighter loop.
+      if (deepAt(nx, nz) < 0.6) { f.w = -f.w; f.rr = Math.max(0.6, f.rr * 0.8); }
+      else { f.a = a; f.x = nx; f.z = nz; }
+      const top = waterAt(f.x, f.z)?.top ?? 0;
+      o.position.set(f.x, Math.max(height(f.x, f.z) + 0.25, top - 0.55 + 0.2 * Math.sin(t * 2 + i)), f.z);
+      o.rotation.set(0, Math.atan2(-Math.sin(f.a) * f.w, Math.cos(f.a) * f.w) + Math.sin(t * 10 + i) * 0.15, 0);
+      o.updateMatrix();
+      mesh.setMatrixAt(i, o.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  });
+  return mesh;
+}
+
+// Each swimmer: how many, how deep its water must be, and its shape facing +z.
+const piece = (g, geometry, color, at = [0, 0, 0], scale = [1, 1, 1]) => { const m = new THREE.Mesh(geometry, mat(color)); m.position.set(...at); m.scale.set(...scale); g.add(m); return m; };
+const SWIMMERS = {
+  ducks: [5, 0.3, (g) => {
+    piece(g, new THREE.SphereGeometry(0.55, 8, 6), "#8b6f4e", [0, 0.2, 0], [1.1, 0.7, 1.5]);
+    piece(g, new THREE.SphereGeometry(0.32, 8, 6), "#2f6b3a", [0, 0.75, 0.55]);
+    piece(g, new THREE.BoxGeometry(0.22, 0.12, 0.4), "#f2a33a", [0, 0.7, 0.9]);
+  }],
+  dolphins: [3, 2, (g) => {
+    piece(g, new THREE.CapsuleGeometry(0.6, 2.6, 4, 8).rotateX(Math.PI / 2), "#6f8394");
+    piece(g, new THREE.ConeGeometry(0.3, 0.9, 4), "#5b6f80", [0, 0.75, -0.2]);
+    piece(g, new THREE.BoxGeometry(1.5, 0.15, 0.5), "#5b6f80", [0, 0, -2.1]);
+  }],
+  whale: [1, 3, (g) => {
+    piece(g, new THREE.CapsuleGeometry(2.2, 9, 4, 10).rotateX(Math.PI / 2), "#3d4f63", [0, 0, 0], [1, 0.75, 1]);
+    piece(g, new THREE.BoxGeometry(5.5, 0.4, 1.8), "#33445a", [0, 0.2, -7.6]);
+    const spout = piece(g, new THREE.ConeGeometry(0.8, 4, 6).translate(0, 2, 0), "#eef6ff", [0, 1.5, 3.8]);
+    spout.material.transparent = true;
+    spout.material.opacity = 0.7;
+    spout.name = "spout";
+  }],
+};
+
+/** "ducks" paddling on top, "dolphins" leaping in a pod, or a "whale" that surfaces and blows: { n, area }. */
+export function swimmers(kind = "ducks", { n, area = PLOT_AREA } = {}) {
+  const [usual, deep, draw] = SWIMMERS[kind] ?? SWIMMERS.ducks, r = rng(), out = [];
+  const count = Math.min(Math.max(1, n ?? usual), 12);
+  if (kind === "ducks") {
+    for (let i = 0; i < count; i++) {
+      const at = swim(r, area, deep);
+      if (!at) break;
+      const g = live(new THREE.Group()), me = { x: at[0], z: at[1], to: at };
+      draw(g);
+      every((t, dt) => {
+        const w = waterAt(me.x, me.z);
+        if (!w) return;
+        const gx = me.to[0] - me.x, gz = me.to[1] - me.z, l = Math.hypot(gx, gz);
+        if (l < 0.5) me.to = swim(r, [me.x - 15, me.z - 15, me.x + 15, me.z + 15], deep) ?? [me.x, me.z];
+        const nx = me.x + (l ? (gx / l) * 1.2 * dt : 0) + w.p.cur[0] * 0.3 * dt, nz = me.z + (l ? (gz / l) * 1.2 * dt : 0) + w.p.cur[1] * 0.3 * dt;
+        if (deepAt(nx, nz) >= deep) { me.x = nx; me.z = nz; } else me.to = [me.x, me.z];
+        g.position.set(me.x, w.top + swellAt(w.p, me.x, me.z, t), me.z);
+        if (l > 0.5) g.rotation.y = Math.atan2(gx, gz);
+      });
+      out.push(g);
+    }
+  } else {
+    // A loop of open water around a middle: as wide as the water allows.
+    let ring = null;
+    for (let i = 0; i < 60 && !ring; i++) {
+      const at = swim(r, area, deep);
+      if (at) for (const rad of [32, 22, 14, 8]) if (!ring && Array.from({ length: 16 }, (_, k) => deepAt(at[0] + Math.cos(k / 2.546) * rad, at[1] + Math.sin(k / 2.546) * rad)).every((d) => d >= deep)) ring = [...at, rad];
+    }
+    if (ring) for (let i = 0; i < count; i++) {
+      const g = live(new THREE.Group());
+      g.rotation.order = "YXZ";
+      draw(g);
+      const spout = g.getObjectByName("spout"), [cx, cz, rad] = ring, speed = kind === "whale" ? 2.5 : 7;
+      every((t) => {
+        const a = (t * speed) / rad - i * 0.35, x = cx + Math.cos(a) * rad, z = cz + Math.sin(a) * rad, top = waterAt(x, z)?.top ?? 0;
+        // Dolphins leap in turn; the whale comes up every 14 s or so and blows.
+        const p = kind === "whale" ? t * 0.45 + i : t * 1.6 + i * 0.9, up = Math.sin(p);
+        const y = kind === "whale" ? top - 3 + 3.1 * Math.max(0, up) ** 0.5 : top - 1.2 + 4.2 * Math.max(0, up);
+        g.position.set(x, y, z);
+        g.rotation.y = Math.atan2(-Math.sin(a), Math.cos(a));
+        g.rotation.x = kind === "whale" ? 0 : up > 0 ? -Math.cos(p) * 0.7 : 0;
+        if (spout) { spout.visible = up > 0.92; spout.scale.setScalar(0.6 + (up - 0.92) * 5); }
+      });
+      out.push(g);
+    }
+  }
+  if (!out.length) console.warn(kind + ": no water deep enough there");
+  return out;
 }
 
 /** Trees, cactus and rocks, n of them, with { area, size, color }. Call after ground and water. */
@@ -581,7 +919,7 @@ function land() {
     // A model's unlit or glow-mapped surface isn't a lamp: only the kit's own glow.
     const isModel = o.userData.model, e = isModel && m.emissiveMap ? null : m.emissive;
     const glows = m.isMeshBasicMaterial ? (isModel ? 0 : 1.2) : e && m.emissiveIntensity >= 0.3 && e.r + e.g + e.b > 0 ? Math.min(4, m.emissiveIntensity) : 0;
-    const look = { c: "#" + (glows && e ? e : isModel && m.map ? colourOf(m) : m.color).getHexString(), o: m.transparent ? m.opacity : undefined, e: glows || undefined };
+    const look = { c: "#" + (glows && e ? e : isModel && m.map ? colourOf(m) : o.userData.tone ?? m.color).getHexString(), o: m.transparent ? m.opacity : undefined, e: glows || undefined };
     const index = o.geometry.index?.array, count = o.isInstancedMesh ? o.count : 1, one = new THREE.Matrix4(), v = new THREE.Vector3();
     const own = () => {
       const p = [];

@@ -115,6 +115,8 @@ export interface Job {
   ops?: Op[];
   /** The task that made the current model: the next step's input. */
   modelTask?: { kind: Kind; id: string };
+  /** The model in 001 came back from the Blender cleanup (#6925): the next step uploads it instead of naming modelTask. */
+  cleaned?: boolean;
   rigTaskId?: string;
   /** Paths under 001 and 002 once written. */
   raw?: string;
@@ -433,6 +435,25 @@ export class Workspace {
 
   preset(j: Job) { return this.presets.find((p) => p.prefix === j.prefix) ?? presetFor("", this.presets); }
 
+  /** The card whose input is named `base` (an Asset Queue file without .png) and its model in 001, when it has one. */
+  modelFor(base: string): { key: string; raw: string } | null {
+    for (const j of this.jobs.values())
+      if (this.baseOf(j) === base && j.raw && existsSync(this.path(RAW, j.raw))) return { key: j.key, raw: this.path(RAW, j.raw) };
+    return null;
+  }
+
+  /** Put a cleaned model in 001 (Meshy's own kept once as <name>.meshy.glb), refit 002, and send it, not the task id, to the next step. */
+  async useCleaned(key: string, glb: Uint8Array) {
+    const j = this.get(key);
+    if (!j.raw) throw new Error(`${key} has no model yet`);
+    const raw = this.path(RAW, j.raw), keep = raw.replace(/\.glb$/, ".meshy.glb");
+    if (!existsSync(keep)) copyFileSync(raw, keep);
+    await Bun.write(raw, glb);
+    j.cleaned = true;
+    await this.fit(j);
+    await this.save();
+  }
+
   get(key: string): Job {
     const j = this.jobs.get(key);
     if (!j) throw new Error(`no such card: ${key}`);
@@ -576,7 +597,7 @@ export class Workspace {
   }
   private textureOp(j: Job): { kind: "retexture" | "refine"; params: OpParams["retexture"] & OpParams["refine"] } {
     const params = j.textureModel ? { options: { ai_model: j.textureModel, ...(j.textureModel === "meshy-6-lite" ? { texture_resolution: "2k" as const } : {}) } } : {};
-    return j.source === "text" && j.modelTask?.kind === "text-to-3d" ? { kind: "refine", params } : { kind: "retexture", params };
+    return j.source === "text" && j.modelTask?.kind === "text-to-3d" && !j.cleaned ? { kind: "refine", params } : { kind: "retexture", params };
   }
 
   /** Queue the texture step on finished drafts: the given ones, or all of them. */
@@ -876,7 +897,7 @@ export class Workspace {
   /** A step's input: the previous model's task id when this endpoint takes it, else the model file itself. */
   private async modelInput(j: Job, kind: OpKind): Promise<Record<string, string>> {
     const accepts = ACCEPTS[kind];
-    if (j.modelTask && (!accepts || accepts.includes(j.modelTask.kind))) return { input_task_id: j.modelTask.id };
+    if (j.modelTask && !j.cleaned && (!accepts || accepts.includes(j.modelTask.kind))) return { input_task_id: j.modelTask.id };
     if (!j.raw) throw new Error("No model file to send.");
     const bytes = await Bun.file(this.path(RAW, j.raw)).bytes();
     return { model_url: `data:application/octet-stream;base64,${Buffer.from(bytes).toString("base64")}` };
@@ -979,6 +1000,7 @@ export class Workspace {
     if (MAKES_MODEL.includes(op.kind)) {
       await this.saveModels(j, t);
       j.modelTask = { kind: OP_KIND[op.kind], id: op.taskId! };
+      j.cleaned = undefined;
       if (op.kind === "retexture" || op.kind === "refine") j.textured = true;
       if (op.kind === "uv-unwrap") j.textured = false;
       // Meshy resized it: keep its size and origin in 002.
