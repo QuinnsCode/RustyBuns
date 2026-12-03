@@ -1061,13 +1061,15 @@ html .ui-house .gc-binds > .gc-key[name^="bind-gun"]:has(+ .gc-icon:not(:disable
     border-left: 2px dashed #e8590c; border-radius: 0 7px 7px 0; transform: rotate(-1deg); }
 
   /* c) Tape: a strip of tape pressed inside the changed key's foot (the gun chip's whole width, the long key's right
-     end), the key's own text lifted clear of it. Every key is the tape's height taller, changed or not. */
-  html[data-menu="c"] .ui-house .gc-binds > .gc-key[name] { height: 48px; }
-  html[data-menu="c"] .ui-house .gc-binds > .gc-key[name]:has(+ .gc-icon:not(:disabled)) { padding-top: 4px; padding-bottom: 22px; }
-  html[data-menu="c"] .ui-house .gc-binds > .gc-key[name^="bind-gun"]:has(+ .gc-icon:not(:disabled)) { padding-top: 10px; }
+     end), the key's own text lifted clear of it. Every key is the tape's height taller, changed or not. Round 25: on desktop the
+     tape is 26px tall with a 12px label (it was 18px and 10px), so it is a comfortable target and reads at a glance. */
+  html[data-menu="c"] .ui-house .gc-binds > .gc-key[name] { height: 56px; }
+  html[data-menu="c"] .ui-house .gc-binds > .gc-key[name]:has(+ .gc-icon:not(:disabled)) { padding-top: 4px; padding-bottom: 31px; }
+  html[data-menu="c"] .ui-house .gc-binds > .gc-key[name^="bind-gun"]:has(+ .gc-icon:not(:disabled)) { padding-top: 6px; }
   html[data-menu="c"] .ui-house .gc-binds > .gc-key[name] + .gc-icon:not(:disabled),
   html[data-menu="c"] .ui-house .gc-binds > .gc-key[name] + .gc-icon:hover:not(:disabled) {
-    bottom: calc(anchor(bottom) + 5px); right: calc(anchor(right) + 8px); width: 104px; height: 18px; padding: 0 6px; border: 0;
+    bottom: calc(anchor(bottom) + 5px); right: calc(anchor(right) + 8px); width: 128px; height: 26px; padding: 0 8px; border: 0;
+    gap: 6px; font-size: 12px; letter-spacing: 0.12em;
     border-block: 1.5px dashed #e8590c; border-radius: 0; box-shadow: 0 1px 0 #b8440633;
     background: repeating-linear-gradient(90deg, #0000 0 5px, #e8590c0d 5px 6px), #ffe9d8ee; transform: rotate(-1.2deg);
     clip-path: polygon(0 0, 100% 0, 97% 25%, 100% 50%, 97% 75%, 100% 100%, 0 100%, 3% 75%, 0 50%, 3% 25%); }
@@ -1075,6 +1077,7 @@ html .ui-house .gc-binds > .gc-key[name^="bind-gun"]:has(+ .gc-icon:not(:disable
   html[data-menu="c"] .ui-house .gc-binds > .gc-key[name^="bind-gun"] + .gc-icon:hover:not(:disabled) {
     left: calc(anchor(left) + 2px); right: calc(anchor(right) + 2px); width: auto; }
   html[data-menu="c"] .ui-house .gc-binds > .gc-key[name] + .gc-icon:hover:not(:disabled) { background-color: #ffd9bd; }
+  html[data-menu="c"] .ui-house .gc-binds > .gc-key[name] + .gc-icon:not(:disabled)::before { width: 16px; height: 16px; }
 
   /* On a phone every tag is a thumb's height. */
   @media (max-width: 520px) {
