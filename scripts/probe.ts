@@ -135,11 +135,19 @@ export async function baseTree(root: string, app: string, base: string): Promise
   const copy = async (d: string): Promise<void> => {
     if (seen.has(d)) return;
     seen.add(d);
-    if (!existsSync(join(out, d, ".probe-done"))) {
+    // Through a throwaway index, not `git archive`: .gitattributes marks the games export-ignore, so an archive of
+    // one is empty and vite serves a 404 until the probe gives up (#7012). The marker's name changed with that, so a
+    // copy left empty by the old way is made again.
+    if (!existsSync(join(out, d, ".probe-copied"))) {
       rmSync(join(out, d), { recursive: true, force: true });
       mkdirSync(out, { recursive: true });
-      await Bun.$`git -C ${root} archive ${sha} ${d} | tar -x -C ${out}`.quiet();
-      await Bun.write(join(out, d, ".probe-done"), sha);
+      const index = join(out, `.index-${process.pid}`);
+      const vars = { ...process.env, GIT_INDEX_FILE: index };
+      try {
+        await Bun.$`git -C ${root} read-tree --prefix=${d}/ ${sha}:${d}`.env(vars).quiet();
+        await Bun.$`git -C ${root} checkout-index -a -f --prefix=${out}/`.env(vars).quiet();
+      } finally { rmSync(index, { force: true }); }
+      await Bun.write(join(out, d, ".probe-copied"), sha);
     }
     if (existsSync(join(root, d, "node_modules")) && !existsSync(join(out, d, "node_modules"))) symlinkSync(join(root, d, "node_modules"), join(out, d, "node_modules"));
     for (const s of await siblingApps(out, d)) if (await atBase(s)) await copy(s);
