@@ -108,12 +108,13 @@ const FRAME_PICKUP = -0.07;
 /** How far below the hook part's origin (the chain's end) its bite is. */
 const MOTOR_BITE = 0.143;
 
-const SLOTS = ["paint", "grille", "metal", "rubber", "panel", "lid", "tolex", "body", "chrome", "knob", "light", "shell", "badge", "ink", "mesh", "coat", "cheek", "glow", "horn", "grime", "plug", "violet", "satin", "facet", "hollow", "shade", "cavity", "turbo", "pcblue", "pcgrey", "lacquer", "guard", "neck"] as const;
+const SLOTS = ["paint", "grille", "metal", "rubber", "panel", "lid", "tolex", "body", "chrome", "knob", "light", "shell", "badge", "ink", "mesh", "coat", "cheek", "jet", "rig", "glow", "horn", "grime", "plug", "violet", "satin", "facet", "hollow", "shade", "cavity", "turbo", "pcblue", "pcgrey", "lacquer", "guard", "neck"] as const;
 export type GearSlot = (typeof SLOTS)[number];
 /** A material per slot: paint (cabinets), grille, metal (frames, poles), rubber (feet, wheels, ramp), panel (jack
  * plates), lid (the ramp's yellow lid), tolex (guitar amps), body (red paint: the jerry can), chrome, knob, light (LEDs), shell (the
  * sculpted array's moulded composite), badge (a plain label plate), ink (the white print on a control face); and a hung line array box's own:
- * mesh (its black grille, backed nearly solid), coat (its shell's even pebble coat), cheek (its paler side panels); glow (a
+ * mesh (its black grille, backed nearly solid), coat (its shell's even pebble coat), cheek (its paler side panels), jet (the 12" hung box's satin black coat)
+ * and rig (that box's black satin rigging steel); glow (a
  * lit key's orange, the Qone mixer's one accent); and the dance stack's own: horn (the pale painted lining of
  * its mid and high horns), grime (that lining gone dark with dust deep in a throat), plug (the bronze phase plug in a mid horn's throat), violet (its cabinets' dark violet paint), satin (the Res2 top's own coat: a smooth near-black navy with a satin sheen), facet (the Res2's horn lining, glossier, its soft shade baked into each vertex: see `shaded`), hollow (satin shaded the same way, down its bass mouth), shade (that paint down a horn cell, darkened per vertex as the light falls off toward the throat: see `fade`) and cavity (that paint deep inside a bass mouth, where the sky's light hardly reaches: the light from the room round it is cut to a sixth, as the box would shade it); and the tri-amp rig's turbo (the Flashlight's TurboBlue, a near-black blue, semi-matt and textured); and the connectors' pcblue and pcgrey (powerCON's blue power-in and grey power-out housings); and the guitar's lacquer (its body paint), guard (its pickguard) and neck (pale maple). */
 export type GearLook = Record<GearSlot, THREE.Material>;
@@ -180,7 +181,7 @@ export function gearLook(): GearLook {
     panel: std(0x3a3c40, 0.6, 0.3), lid: std(0xf2c230, 0.6), tolex: std(0x161514, 0.9), body: std(0x8f1f1f, 0.3, 0.1),
     chrome: std(0xd8dade, 0.15, 1), knob: std(0x0c0c0c, 0.5), light: new THREE.MeshBasicMaterial({ color: 0x45e06a }),
     shell: std(0x1f6f78, 0.32, 0.1), badge: std(0xd9d6cf, 0.5), ink: std(0xe4e2dc, 0.7),
-    mesh: std(0x141518, 0.6, 0.4), coat: std(0x1d1e20, 0.9), cheek: std(0x55574f, 0.92),
+    mesh: std(0x141518, 0.6, 0.4), coat: std(0x1d1e20, 0.9), cheek: std(0x55574f, 0.92), jet: std(0x121314, 0.55), rig: std(0x18191b, 0.45, 0.6),
     glow: new THREE.MeshStandardMaterial({ color: 0xee6a1f, emissive: 0xee6a1f, emissiveIntensity: 0.7, roughness: 0.5 }),
     horn: std(0xa8abae, 0.55), grime: std(0x4a4a42, 0.85), plug: std(0x6e5636, 0.5, 0.55), violet: std(0x160a2b, 0.86), satin: std(0x15142a, 0.4), facet: Object.assign(std(0xa8abae, 0.45), { vertexColors: true, aoMap: RAMP }), hollow: Object.assign(std(0x15142a, 0.5), { vertexColors: true, aoMap: RAMP }), shade: Object.assign(std(0x160a2b, 0.86), { vertexColors: true }), turbo: std(0x0e1422, 0.82),
     pcblue: std(0x1f63c4, 0.42), pcgrey: std(0xa3a8ae, 0.5),
@@ -2480,9 +2481,9 @@ function a12Pieces(): Record<string, Build> {
   const hz = f - mm(179), hy = h - mm(165), az = f - mm(368), ay = mm(164);
   const sideWells = (s: number): [THREE.Vector3Tuple, Well[]] => [[s, 0, 0], [
     ...[-1, 1].map((k): Well => ({ at: [s * inner / 2, hy + k * mm(50), hz], w: mm(150), h: mm(84), r: 0.02, deep: 0.05, lip: 0.005, draft: 0.004, walls: "knob", floor: "knob" })),
-    { at: [s * inner / 2, ay, az], w: mm(140), h: mm(134), r: 0.02, deep: 0.03, lip: 0.003, walls: "panel", floor: "panel" },
+    { at: [s * inner / 2, ay, az], w: mm(140), h: mm(134), r: 0.02, deep: 0.03, lip: 0.003, walls: "rig", floor: "rig" },
   ]];
-  sunk(cab, prism("coat", [[f, 0], [f, h], [back, h - taper], [back, taper]], inner, 0, 0.004), [
+  sunk(cab, prism("jet", [[f, 0], [f, h], [back, h - taper], [back, taper]], inner, 0, 0.004), [
     [[0, 0, 1], [{ at: [0, h / 2, f], w: inner - 0.008, h: h - 0.008, r: 0.003, deep: cave, lip: 0.001, walls: "knob", floor: "knob" }]],
     sideWells(-1), sideWells(1),
   ]);
@@ -2504,11 +2505,11 @@ function a12Pieces(): Record<string, Build> {
   const fz = f - mm(17), hingeZ = fz - mm(81), rz = fz - mm(466), py = lug - 0.004;
   for (const s of [-1, 1]) {
     const x = px(s);
-    rig.pieces.push(box("panel", [pw, h - 0.004, mm(70)], [x, h / 2, f - mm(35)], { bevel: 0.003 }));
-    rig.pieces.push(box("panel", [pw, top(back) - taper - 0.004, mm(60)], [x, h / 2, back + mm(30)], { bevel: 0.003 }));
+    rig.pieces.push(box("rig", [pw, h - 0.004, mm(70)], [x, h / 2, f - mm(35)], { bevel: 0.003 }));
+    rig.pieces.push(box("rig", [pw, top(back) - taper - 0.004, mm(60)], [x, h / 2, back + mm(30)], { bevel: 0.003 }));
     // the lugs: the front one at the top corner, the rear one at the back's top, each standing up past the top
-    for (const z of [fz, rz]) rig.pieces.push(box("panel", [pw - 0.002, 0.04, mm(34)], [x, top(z) + lug - 0.02, z], { bevel: 0.006 }));
-    rig.pieces.push(disc("panel", mm(10), pw - 0.002, "x", [x, h - mm(1.5) - 0.004, hingeZ], 10));
+    for (const z of [fz, rz]) rig.pieces.push(box("rig", [pw - 0.002, 0.04, mm(34)], [x, top(z) + lug - 0.02, z], { bevel: 0.006 }));
+    rig.pieces.push(disc("rig", mm(10), pw - 0.002, "x", [x, h - mm(1.5) - 0.004, hingeZ], 10));
     pin(s, h + py, fz, -1, [h - 0.085, fz - 0.03]);
     pin(s, py, fz, 1, [0.095, fz - 0.025]);
     pin(s, taper + mm(14), rz, 1, [0.11, rz + 0.012]);
