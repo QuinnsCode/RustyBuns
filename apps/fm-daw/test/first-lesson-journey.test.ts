@@ -1,7 +1,6 @@
 // The front door's "First lesson" (#6551): it opens the gear room with lesson one already on, and cabling the guitar
 // ticks its steps, in headless Chrome over CDP. The start card says in words what is going on and holds the lesson in
-// a section that drops open, the chalkboard over the rack carries the same steps, and a teal frame round the view says
-// a lesson is on until you leave it.
+// a section that drops open, and the chalkboard over the rack carries the same steps.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
