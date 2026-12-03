@@ -25,6 +25,6 @@ for (const look of ["a", "b", "c", "d"]) {
     const tab = await openTab(chrome.cdp, { w: 390, h: 844 }, true);
     await load(chrome.cdp, tab, `${vite.url}?look=${look}`, 0);
     await waitFor(tab, "the menu, the cog and the Cmd+K button", `!!document.querySelector(".main .console") && !!document.querySelector(".gc-cog") && !!document.querySelector(".rb-pal-btn")`, 60_000);
-    expect(await tab.eval(overlaps)).toEqual({ cog: false, commands: false, found: true });
+    expect(await tab.eval<{ cog: boolean; commands: boolean; found: boolean }>(overlaps)).toEqual({ cog: false, commands: false, found: true });
   });
 }
