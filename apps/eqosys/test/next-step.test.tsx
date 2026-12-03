@@ -8,7 +8,7 @@ import { Login } from "../src/app/Login.tsx";
 import { meOf } from "../src/auth.ts";
 import { cameFor } from "../src/back.ts";
 import { keepDeploy } from "../src/deploys.ts";
-import { review, ship } from "../src/listings.ts";
+import { listing, review, ship } from "../src/listings.ts";
 import { studiosOf } from "../src/studios.ts";
 import { boot, ORIGIN, PASSWORD } from "./kit.ts";
 
@@ -53,7 +53,8 @@ test("a deployed draft says Send it to review on its row and then waits; Play on
   expect(await signUp("eqosys.back=/app/comet-cup")).not.toContain("Comet Cup");
 
   // Listed: the row says where players find it, and Play on its page leads to a sign-up that names it, with its card, not four others.
-  expect((await review(conf, "comet-cup", "list", "")).ok).toBe(true);
+  // Listing takes the `at` the reviewer read, so a game changed after the read is not listed unread.
+  expect((await review(conf, "comet-cup", "list", "", (await listing(conf, "comet-cup"))?.at)).ok).toBe(true);
   expect(await studio()).toContain('Listed: players find it in the Library and on <a href="/app/comet-cup">its page</a>.');
   const play = await call("/app/comet-cup/signin");
   const page = await signUp(play.cookie);
