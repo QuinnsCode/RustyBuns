@@ -162,6 +162,16 @@ The **Pictures** button draws a picture for each asset in a `queue.json` (the As
 - **Redo** puts an item at the top of the next batch, with a new prompt or an example picture (kept in `000_pictures_to_check/redo examples/`). The old picture is renamed `<file>.miss.png`. Pictures Gemini didn't draw are listed as misses and go in the next batch by themselves.
 - The Gemini key is kept exactly like the Meshy key: pasted once in a masked field (here or in Settings), checked with a free call, saved as `~/.meshy-studio/gemini-key` (your user only), never shown again. `GEMINI_API_KEY` overrides it. The key needs billing turned on in its Google project. `GEMINI_API_BASE` points it elsewhere (the tests run a fake Gemini).
 
+## Blender cleanup for shapes tagged "needs Blender"
+
+A shape the owner tags **needs Blender** on the Asset Queue (the `blender` flag) can go through a cleanup recipe in Blender: `bun run blender-fix <workspace>`. Blender never runs on the office Mac: the whole batch is one job in the Blender queue on the builder Mac (`scripts/blender-queue.ts`), and the command waits for it.
+
+- **The recipe** (`blender/cleanup.py`): merge doubles, remove loose pieces (all but the biggest), close holes, point the normals out, put the origin at the bottom centre. No textures, rigs or clips: those stay Meshy's steps, after the fix.
+- **The note** on the item steers it in words: "keep pieces", "keep holes", "keep origin", "flip normals" (or "inside out"), "merge 2 mm". Anything else in the note is kept with the facts.
+- **Back in the workspace:** the cleaned GLB replaces the model in `001` (Meshy's own is kept once as `<name>.meshy.glb`), `002` is refit, and the next step (Texture, Remesh) uploads the cleaned file instead of naming Meshy's task. Beside it: `<name>.blender-before.png`, `<name>.blender-after.png` (side, front and three-quarter views, `apps/codesplitter/scripts/glb-sheet.py`) and `<name>.blender.json` (vertices, faces, pieces and holes before and after; what was merged, removed and filled).
+- A model that still has holes or extra pieces after the recipe (unless the note keeps them) gets its pictures and facts, but is not written back.
+- **The check:** `bun run blender-fix --sample` sends a made-up faulty shape (a cube missing a side, a floating piece, split corners, lifted off the ground) and answers 0 only when it comes back one closed mesh with both pictures.
+
 ## Your key
 
 You paste it once, in a masked field, on the first screen or in Settings. It's checked with Meshy's free balance call, then saved as `~/.meshy-studio/meshy-key`, readable by your user only. It is never shown again, not even its last characters: the app only knows that a key is saved. It is never saved in the workspace or the ledger. The browser UI never sees it: only the local backend calls `api.meshy.ai`. There's no telemetry. `MESHY_API_KEY` in the environment overrides the saved key.

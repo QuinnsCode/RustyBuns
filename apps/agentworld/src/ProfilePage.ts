@@ -18,7 +18,7 @@ import { CLAUDE_INSTALL, claudeStart, linksFor, prompt } from "./doors.ts";
 import { connectCheck } from "./connect.ts";
 import * as flows from "./flow.ts";
 import { type Asked, step } from "./run.ts";
-import { sizeWords, isoBlocks, wrote, type Wrote } from "./site.ts";
+import { doing, sizeWords, isoBlocks, wrote, type Wrote } from "./site.ts";
 import { CONTACT, copyright, FOOT_LINKS, MAKER, TAGLINE } from "./foot.ts";
 import { listTools, newRoom, TAB } from "./tools.ts";
 import { WorldFrame } from "./world-frame.ts";
@@ -203,8 +203,9 @@ const Model = Schema.Struct({
   flow: Schema.Struct({ state: Schema.Literals(["need-agent", "waiting", "help", "connected", "building", "made", "lost"]),
     world: Schema.Literals(["none", "building", "made"]), via: Schema.NullOr(Schema.Literals(["line", "prompt"])), agent: Schema.NullOr(Schema.String),
     at: Schema.NullOr(Schema.Number), now: Schema.Number, held: Schema.Boolean, since: Schema.NullOr(Schema.Number), clean: Schema.Boolean }),
-  /** The agent's last page_status. */
-  status: Schema.NullOr(Schema.String),
+  /** The caption over the world: what the agent is doing now, from its last page_status or the file it just wrote, and
+   *  when (the flow's clock), so it goes once the agent has been quiet for CAPTION_MS. */
+  caption: Schema.NullOr(Schema.Struct({ text: Schema.String, at: Schema.Number })),
   /** The pill's card is open. */
   pill: Schema.Boolean,
   /** The construction site fills the window. */
@@ -255,6 +256,8 @@ const copiedFlow = (flow: flows.Flow, what: string) => (what === "line" || what 
 const IDEA_MS = 10_000;
 const SHUFFLE_BY = 37;
 const GOT_NOTE = "your agent got your note";
+/** How long the caption stays after the agent's last step: long enough to read, gone once it has gone quiet. */
+const CAPTION_MS = 45_000;
 
 /** `line` on top of the site's feed, numbered. */
 const logged = (log: readonly Logged[], line: Omit<Logged, "n">) => [{ n: (log[0]?.n ?? 0) + 1, ...line }, ...log].slice(0, LOG);
@@ -579,7 +582,7 @@ export const ProfilePageNoDeps = Def.make({
     const model = { page: $.props.initial, past: [], log: [], online: false, draft: "", waiting: "", copied: null, gif: { busy: false, says: "" }, full: $.props.full, landing: $.props.landing, galaxy: false, made: $.props.made,
       flow: flows.begin($.props.made), pill: false, big: false,
       checked: null, checkAt: 0,
-      marking: false, explain: false, picked: false, status: null, other: false, reveal: false,
+      marking: false, explain: false, picked: false, caption: null, other: false, reveal: false,
       sending: null, idea: 0, ideaAt: 0 };
     return $.props.back ? $.set(model).run(FocusNext.make({ step: lockLine($.props.who !== null, model.made) === null ? "galaxy" : "first" })) : model;
   },
@@ -691,7 +694,11 @@ export const ProfilePageNoDeps = Def.make({
     const flow = wroteNow ? flows.next(model.flow, { type: "wrote" }) : call > 0 && r._tag === "Status" ? flows.next(model.flow, { type: "call" }) : model.flow;
     // A status is the agent talking; its other calls are what it does; a person's click is your own line.
     const kind = call === 0 ? "you" : r._tag === "Status" ? "say" : "call";
-    return $.set({ ...model, landing, flow, log: logged(model.log, { kind, tool, error, wrote: wrote($.model.page, model.page) }) })
+    const files = wrote($.model.page, model.page);
+    // The caption: the agent's own words, or the file it just wrote. A person's click and a refused call leave it.
+    const says = call === 0 || error !== null ? null : r._tag === "Status" ? r.text : doing(files);
+    const caption = says === null ? $.model.caption : { text: says, at: flow.now };
+    return $.set({ ...model, landing, flow, caption, log: logged(model.log, { kind, tool, error, wrote: files }) })
       .run(ReportPage.make({ call, error, page: model.page }));
   },
   subscriptions: () => [
@@ -719,7 +726,7 @@ export const ProfilePageNoDeps = Def.make({
     Subscription.make("console", Stream.fromQueue(consoleAsks).pipe(Stream.map((a) => (a === "undo" ? PageMessage.ClickedUndo() : PageMessage.ClickedReset())))),
     Subscription.make("galaxy", Stream.fromQueue(galaxyAsks).pipe(Stream.map((on) => (on ? PageMessage.ClickedGalaxy() : PageMessage.ClickedBack())))),
   ],
-  view: (h, { page, past, log, online, draft, waiting, copied, gif, full, landing, galaxy, explain, flow, made, picked, other, reveal, pill, big, idea, checked }) => {
+  view: (h, { page, past, log, online, draft, waiting, copied, gif, full, landing, galaxy, explain, flow, made, picked, other, reveal, pill, big, idea, checked, caption }) => {
     const { room, origin, who } = h.props;
     const locked = lockLine(who !== null, made);
     // The map is drawn by galaxyView.ts in its own layer over the page, up for as long as this element is (its mount);
@@ -787,6 +794,12 @@ export const ProfilePageNoDeps = Def.make({
       h.main.class("page", page.backdrop && "over").children(
         // The world the agent wrote, sealed: scripts run in an opaque origin, with no reach into this page.
         WorldFrame(h).room(room).doc(doc),
+        // What the agent is doing right now, over the world, for as long as it keeps working (and with the console put
+        // away too: someone watching the world sees it). Keyed by the words, so each new one fades in.
+        inside && caption !== null && flow.now - caption.at < CAPTION_MS && h.p.class("caption").key("caption").attrs({ role: "status", "aria-live": "polite" }).children(
+          h.span.class("cap-dot").attr("aria-hidden", "true"),
+          h.span.class("cap-who").children(artist ?? "Your agent"),
+          h.span.class("cap-text").key(`cap-${caption.at}-${caption.text}`).children(caption.text)),
         // Put away (Hide, or ?full on the link), the console leaves one small button to bring it back.
         full && h.button.attr("type", "button").class("full-toggle").attr("title", "Show the console").on("click", PageMessage.ClickedFull()).children("Show"),
       ),

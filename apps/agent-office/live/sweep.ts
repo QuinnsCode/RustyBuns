@@ -302,15 +302,19 @@ export async function sweepHalfGone(repo: string, go: boolean, end: (dir: string
  * The worktrees of `repo` that git still lists but a cut-off remove left part deleted: not in `live`, an hour old or
  * more, no commit that no remote has, and a `git status` of only unstaged deletions. None when git can't answer.
  */
-export const halfRemoved = (repo: string, live: string[], now = Date.now()) => idleWith(repo, live, now, (l) => l.startsWith(" D "));
+export const halfRemoved = (repo: string, live: string[], now = Date.now(), scan = idleStatus(repo, live, now)) => idleWith(scan, (l) => l.startsWith(" D "));
 
 /** Like `halfRemoved`, but a `git status` of only untracked files (#5946): what a run left that no `.gitignore` covers. */
-export const untrackedOnly = (repo: string, live: string[], now = Date.now()) => idleWith(repo, live, now, (l) => l.startsWith("?? "));
+export const untrackedOnly = (repo: string, live: string[], now = Date.now(), scan = idleStatus(repo, live, now)) => idleWith(scan, (l) => l.startsWith("?? "));
 
-/** `repo`'s listed worktrees not in `live`, an hour old, nothing unpushed, whose every `git status` line passes `line`. */
-async function idleWith(repo: string, live: string[], now: number, line: (l: string) => boolean): Promise<string[]> {
+// #6982: with 8 busy workers a 15 s profile of the office had 23.5% of its time in `Bun.spawn` here: one `git status` per
+// worktree nobody sits at, for each of the two rules above, on every floor sweep (every 30 minutes and after each
+// send-home). Now one child runs them all, and one scan serves both rules in a sweep.
+
+/** The `git status --porcelain -uall` lines of each of `repo`'s listed worktrees not in `live` and an hour old, from one child. */
+export async function idleStatus(repo: string, live: string[], now = Date.now()): Promise<Map<string, string[]>> {
   const seated = new Set(live.flatMap((p) => { try { return [path.resolve(p), realpathSync(p)]; } catch { return [path.resolve(p)]; } }));
-  const out: string[] = [];
+  const dirs: string[] = [];
   for (const name of (await treesOf(repo)) ?? []) {
     const dir = path.join(repo, WORKTREES, name);
     try {
@@ -318,11 +322,35 @@ async function idleWith(repo: string, live: string[], now: number, line: (l: str
       if (!st.isDirectory() || now - st.mtimeMs < 3_600_000) continue;
       if (seated.has(dir) || seated.has(realpathSync(dir))) continue;
       await lstat(path.join(dir, ".git"));
-    } catch { continue; }
-    // not `run`: its trim would eat the first line's leading space
-    const proc = Bun.spawn(["git", "-C", dir, "status", "--porcelain", "-uall"], { stdout: "pipe", stderr: "ignore" });
-    const status = (await new Response(proc.stdout).text()).split("\n").filter(Boolean);
-    if ((await proc.exited) !== 0 || !status.length || !status.every(line)) continue;
+      dirs.push(dir);
+    } catch {}
+  }
+  return statusOf(dirs);
+}
+
+/** `git status --porcelain -uall` of each of `dirs` (lines untrimmed), all from one `sh`; a folder git can't read is left out. */
+export async function statusOf(dirs: string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (!dirs.length) return out;
+  // each folder's lines, then \x1f and git's exit code, then \x1e; git quotes control characters in paths, so neither can be in a line
+  const script = `for d; do git -C "$d" status --porcelain -uall 2>/dev/null; printf '\\037%s\\036' "$?"; done`;
+  try {
+    const proc = Bun.spawn(["sh", "-c", script, "sh", ...dirs], { stdout: "pipe", stderr: "ignore" });
+    const chunks = (await new Response(proc.stdout).text()).split("\x1e");
+    await proc.exited;
+    dirs.forEach((dir, i) => {
+      const chunk = chunks[i] ?? "", at = chunk.lastIndexOf("\x1f");
+      if (at >= 0 && chunk.slice(at + 1) === "0") out.set(dir, chunk.slice(0, at).split("\n").filter(Boolean));
+    });
+  } catch {}
+  return out;
+}
+
+/** Of a scan's worktrees, the ones with changes whose every `git status` line passes `line`, and nothing unpushed. */
+async function idleWith(scan: Promise<Map<string, string[]>>, line: (l: string) => boolean): Promise<string[]> {
+  const out: string[] = [];
+  for (const [dir, status] of await scan) {
+    if (!status.length || !status.every(line)) continue;
     if (await run(["git", "-C", dir, "rev-list", "--count", "HEAD", "--not", "--remotes"]) !== "0") continue;
     out.push(dir);
   }
@@ -330,8 +358,8 @@ async function idleWith(repo: string, live: string[], now: number, line: (l: str
 }
 
 /** Removes (`go`) or lists `halfRemoved(repo, live)` through git, ending what still runs in each first. Never throws. */
-export async function sweepHalfRemoved(repo: string, live: string[], go: boolean, end: (dir: string) => Promise<unknown> = endIn, now = Date.now()): Promise<Swept> {
-  const paths = await halfRemoved(repo, live, now);
+export async function sweepHalfRemoved(repo: string, live: string[], go: boolean, end: (dir: string) => Promise<unknown> = endIn, now = Date.now(), scan = idleStatus(repo, live, now)): Promise<Swept> {
+  const paths = await halfRemoved(repo, live, now, scan);
   const sizes = await duKb(paths);
   const done: string[] = [];
   let bytes = 0;
@@ -353,8 +381,8 @@ export async function sweepHalfRemoved(repo: string, live: string[], go: boolean
 // which are never pushed), is the worktree removed.
 
 /** Pushes `untrackedOnly(repo, live)` worktrees' files to `rescue/<name>`, then removes each one saved. Never throws. */
-export async function sweepUntracked(repo: string, live: string[], end: (dir: string) => Promise<unknown> = endIn, now = Date.now(), remote = "origin"): Promise<Swept> {
-  const paths = await untrackedOnly(repo, live, now);
+export async function sweepUntracked(repo: string, live: string[], end: (dir: string) => Promise<unknown> = endIn, now = Date.now(), remote = "origin", scan = idleStatus(repo, live, now)): Promise<Swept> {
+  const paths = await untrackedOnly(repo, live, now, scan);
   const sizes = await duKb(paths);
   const done: string[] = [];
   let bytes = 0;
@@ -386,8 +414,11 @@ export async function sweepUntracked(repo: string, live: string[], end: (dir: st
 export async function sweepFloor(dir: string, live?: string[]): Promise<string> {
   try {
     const h = await sweepHalfGone(dir, true);
-    const hr = live ? await sweepHalfRemoved(dir, live, true) : { paths: [], bytes: 0 };
-    const u = live ? await sweepUntracked(dir, live) : { paths: [], bytes: 0 };
+    // one status scan for both rules (#6982): a worktree's lines can't all be deletions and all untracked, and the
+    // untracked rule reads each match's status again before it saves anything
+    const scan = live ? idleStatus(dir, live) : undefined;
+    const hr = live ? await sweepHalfRemoved(dir, live, true, endIn, Date.now(), scan) : { paths: [], bytes: 0 };
+    const u = live ? await sweepUntracked(dir, live, endIn, Date.now(), "origin", scan) : { paths: [], bytes: 0 };
     // Claude names the folder from the path as the worker was started, which may or may not have its symlinks resolved
     const r = await sweepScratch([...new Set([dir, realpathSync(dir)])], true, scratchBase(), live && [...live, ...live.map((p) => { try { return realpathSync(p); } catch { return p; } })]);
     const m = live ? await sweepBuilt(dir, live, true) : { paths: [], bytes: 0 };

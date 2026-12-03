@@ -182,7 +182,7 @@ test("one screen at a time: connect your agent, connected the moment its MCP con
     // A status changes no file and leaves nothing to undo.
     const story = yield* Story.make(ProfilePageNoDeps, props);
     story.send(call(1, { _tag: "Status", text: "Asking about the weather" }));
-    expect([story.model.status, story.model.past.length, story.model.page]).toEqual(["Asking about the weather", 0, starter]);
+    expect([story.model.caption?.text, story.model.past.length, story.model.page]).toEqual(["Asking about the weather", 0, starter]);
     story.resolve(ReportPage, PageMessage.CompletedReportPage());
   })));
 
