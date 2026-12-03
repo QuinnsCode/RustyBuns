@@ -33,6 +33,21 @@ test("with --parallel, the files that never reported are suspects too", () => {
   expect(hung("", many, 5, true)).toEndWith("t/7.test.ts (+2 more)");
 });
 
+// #7037: "test fm-daw 2/5: Still running after 10 min" said nothing of the lane being planned too long.
+test("a hung lane names itself and the minutes it was planned for", () => {
+  expect(hung("test/b.test.ts:\n", ["test/b.test.ts"], 10, false, "test fm-daw 2/5", "7.3"))
+    .toBe("::error title=hung::test fm-daw 2/5 (planned 7.3 min) Still running after 10 min, killed. last to report: test/b.test.ts");
+});
+
+// #7037: one lane killed for time on a slow runner stopped the other four and took the whole PR red.
+test("a sibling that only ran out of time stops nobody", () => {
+  const ran = (ms: number) => ({ name: "tests (ci-test-count.ts)", conclusion: "failure", started_at: "2026-12-03T01:00:00Z", completed_at: new Date(Date.parse("2026-12-03T01:00:00Z") + ms).toISOString() });
+  const jobs = (step: ReturnType<typeof ran>) => [{ name: "test fm-daw 1/5", conclusion: undefined, steps: [] }, { name: "test fm-daw 2/5", conclusion: "failure", steps: [step] }];
+  expect(failedSibling(jobs(ran(600_400)), "test fm-daw 1/5")).toBeUndefined();
+  expect(failedSibling(jobs(ran(90_000)), "test fm-daw 1/5")).toBe("test fm-daw 2/5");
+  expect(failedSibling(jobs({ ...ran(600_400), name: "Run bun scripts/boot.ts" }), "test fm-daw 1/5")).toBe("test fm-daw 2/5");
+});
+
 test("finds the files a bun test command would run", () => {
   const dir = mkdtempSync(join(tmpdir(), "ci-test-count-"));
   for (const f of ["test/a.test.ts", "test/sub/b_spec.tsx", "test/helper.ts", "tests/c.test.js", "node_modules/x/d.test.ts", ".cache/e.test.ts", "src/f.test.ts"]) {
