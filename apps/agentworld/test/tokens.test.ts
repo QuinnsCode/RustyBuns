@@ -3,7 +3,8 @@
 // many calls it makes. No network, no key. The default door must be the cheapest or tied with it (within 15%, in no more
 // calls than any other door that close), and stay within tokens.json's budget. The budget only goes down, except for a
 // tool the owner chose to add (2026-12-01: page_read_file, so a new session can read a world it didn't write; 2026-12-02: the
-// one line that says a change is a world_edit, not a rebuild).
+// one line that says a change is a world_edit, not a rebuild; 2026-12-03: the shaped grounds, peak, lake, river, waves,
+// currents, fish and swimmers in KIT_CALLS, #6914 and #6913, about 40 tokens each allowed).
 import { expect, test } from "bun:test";
 import { int, obj, str } from "@rustybuns/util/guard";
 import { measure, table, TALLER } from "./session.ts";
