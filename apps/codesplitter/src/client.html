@@ -2968,7 +2968,7 @@ const keysUsed = (k) => !k ? "no key" : `key${k.includes(",") ? "s" : ""} <code>
 const runLog = (history) => history.length ? `<div style="margin-top:6px">${history.map((h) => `<div class="run"><span class="st ${h.status === "failed" || h.status === "interrupted" ? "failed" : h.status === "running" ? "running" : ""}">${h.status} · ${esc(h.stage)} · ${when(h.at)}${h.ms ? ` · ${Math.round(h.ms / 1000)}s` : ""}</span>
   <span style="font-size:12px">@${esc(h.by)} ${h.trigger === "commit" ? "committed" : h.trigger === "preview" ? "ran a preview" : h.trigger === "destroy" ? "tore down" : "pressed deploy"}${h.runner === "hosted" ? ` · from the site, ${keysUsed(h.key_last4)}` : ""}${h.commit_hash ? ` · <code>${esc(h.commit_hash.slice(0, 7))}</code>` : ""}${h.url ? ` · <a href="${esc(h.url)}" target="_blank" rel="noopener">${esc(h.url.replace(/^https?:\/\//, ""))}</a>` : ""}</span>
   ${h.note ? `<span class="muted" style="font-size:12px">${esc(h.note)}</span>` : ""}
-  ${h.status === "failed" && h.out ? `<details><summary class="muted" style="font-size:12px;cursor:pointer">log</summary><pre>${esc(h.out)}</pre></details>` : ""}</div>`).join("")}</div>` : "";
+  ${h.status === "failed" && h.out ? `<details><summary class="muted" style="font-size:12px;cursor:pointer">Details for a developer</summary><pre>${esc(h.out)}</pre></details>` : ""}</div>`).join("")}</div>` : "";
 /** The stack as a map (rustybuns infra): the Worker, then each resource it binds, as paper tiles wired together. Orange and locked: destroy keeps it. */
 const INFRA_ICON = { worker: "cloud", d1: "database", kv: "key-round", r2: "hard-drive", queue: "layers", vectorize: "waypoints", hyperdrive: "cable", postgres: "database", durable_object: "cpu", container: "box", ai: "sparkles", images: "image", send_email: "mail", ratelimit: "gauge", workflow: "workflow", analytics_engine: "activity", artifacts: "git-branch" };
 /** The kinds whose data survives only if the stack lets it: protect: true applies to these. */
@@ -3010,17 +3010,43 @@ const wireInfra = (box, g) => {
 /** A stage's teardown (POST .../deploy/destroy) and a preview, as step rows. */
 const TEARDOWN = [["clone", "git-branch", "clone"], ["install", "package", "install"], ["destroy", "trash-2", "tear down"]];
 // After a deploy succeeds: one card with the loop's next step (#6703). Closed, it stays closed for that repo.
+// After a green preview, the same card says what comes first: Deploy keeps it online (#6988). `toDeploy`: the attribute
+// on its Deploy button that takes you there (the Ship pop-out's data-tab, the repo page's data-next-deploy). Closed apart from the deploy's.
 const listKey = (repo) => `cs_list_closed:${repo}`;
-function listCard(repo, run) {
+function listCard(repo, run, toDeploy) {
   const shipped = run?.done && run.steps.some((x) => x.key === "deploy") && run.steps.every((x) => x.status === "done" || x.status === "skipped");
+  const preview = run?.steps.some((x) => x.key === "destroy"), key = preview ? `${repo}#preview` : repo;
   let closed = false;
-  try { closed = !!localStorage.getItem(listKey(repo)); } catch {}
+  try { closed = !!localStorage.getItem(listKey(key)); } catch {}
   return !shipped || closed ? "" : `<div class="imap-note list-card"><div class="row" style="justify-content:space-between"><b>List it on eqosys</b>
-    <button type="button" class="btn ghost icon-only" data-list-close="${esc(repo)}" aria-label="Close">${icon("x")}</button></div>
-    <span class="muted">Players find your app, keep it and play it.</span>
-    <div><a class="btn" href="https://eqosys.qntbr.com/?tab=studio" target="_blank" rel="noopener">${icon("orbit")}Open the Studio</a></div></div>`;
-}const PREVIEW_STEPS = [["clone", "git-branch", "clone"], ["install", "package", "install"], ["deploy", "rocket", "deploy"], ["check", "activity", "check"], ["destroy", "trash-2", "destroy"]];
+    <button type="button" class="btn ghost icon-only" data-list-close="${esc(key)}" aria-label="Close">${icon("x")}</button></div>
+    <span class="muted">${preview ? "Your preview worked. Next, Deploy keeps it online; then send it to your Studio on eqosys, where players find your app, keep it and play it." : "Players find your app, keep it and play it."}</span>
+    <div class="row">${preview && toDeploy ? `<button type="button" class="btn primary" ${toDeploy}>${icon("rocket")}Deploy</button>` : ""}<a class="btn" href="https://eqosys.qntbr.com/?tab=studio" target="_blank" rel="noopener">${icon("orbit")}Open the Studio</a></div></div>`;
+}
+// A preview's steps in the maker's words; the runner's own log is a developer's, folded under each (#6987).
+const PREVIEW_STEPS = [["clone", "download", "get the code"], ["install", "package", "install"], ["deploy", "rocket", "put it online"], ["check", "activity", "check it"], ["destroy", "trash-2", "take it down"]];
+const PREVIEW_SAY = {
+  clone: ["Getting the code…", "Got the code.", "Couldn't get the code."],
+  install: ["Installing what it needs…", "Installed what it needs.", "Couldn't install what it needs."],
+  deploy: ["Putting it online…", "It went online.", "Couldn't put it online."],
+  check: ["Checking it answers…", "It answered.", "It didn't answer."],
+  destroy: ["Taking it down…", "Took it down.", "Couldn't take it down."],
+};
+// Whether Details for a developer is open: the panels redraw every second while a run goes, and it stays as it was left.
+let devlogOpen = false;
+/** One preview step, said in a sentence, with its log folded under Details for a developer. */
+const stepView = (s) => {
+  const say = PREVIEW_SAY[s.key] ?? [], line = { running: say[0], done: say[1], failed: say[2], skipped: "Skipped: a step before it stopped." }[s.status] ?? "Waiting for the step before.";
+  return `<p style="font-size:12px;margin:4px 0">${esc(line)}</p><details class="devlog"${devlogOpen ? " open" : ""}><summary class="muted" style="font-size:12px;cursor:pointer">Details for a developer</summary>
+    <pre style="max-height:220px;overflow:auto;font:400 11.5px/1.45 var(--mono);white-space:pre-wrap;color:var(--muted);margin:4px 0">${esc(s.out || "(waiting)")}</pre></details>`;
+};
+/** A preview's address: a link while it is up, to open it; once it's taken down, said so, with no link that lands nowhere. */
+const previewUrl = (r) => !r?.url ? "" : r.done || r.steps.find((x) => x.key === "destroy")?.status === "running"
+  ? `<p class="muted" style="font-size:12px">It was online at ${esc(r.url.replace(/^https?:\/\//, ""))} and is taken down now.</p>`
+  : `<p style="font-size:12px">${icon("radio")} <b>Live</b> <a href="${esc(r.url)}" target="_blank" rel="noopener">Open the preview</a></p>`;
 const flowRow = (steps, by, sel) => `<div class="flow">${steps.map(([k, ic, label], i) => `${i ? `<span class="ln${by[steps[i - 1][0]]?.status === "done" ? " done" : ""}"></span>` : ""}<button type="button" data-step="${k}" class="${by[k]?.status ?? "waiting"}${sel === k ? " sel" : ""}" title="${by[k]?.status ?? "waiting"}${by[k]?.ms ? ` · ${(by[k].ms / 1000).toFixed(1)}s` : ""}"><span class="dot">${icon(by[k]?.status === "done" ? "check" : by[k]?.status === "failed" ? "x" : ic)}</span>${label}</button>`).join("")}</div>`;
+// Here, not beside devlogOpen: tests run the helpers above it without a page.
+document.addEventListener("toggle", (e) => { if (e.target.matches?.("details.devlog")) devlogOpen = e.target.open; }, true);
 /** Delete a repo here, once its name is typed back; then home to its owner's page. */
 const deleteRepo = async (owner, repo, typed) => {
   if (typed !== repo) throw new Error(`Type ${repo} to delete it`);
@@ -5167,12 +5193,11 @@ const views = {
       if (tab === "plan") return `${g ? infraMap(g, node) : run ? `<p class="muted">${by(run).infra?.status === "failed" ? "No map: this repo's Rusty Buns is older than <code>rustybuns infra</code>. The plan below still ran." : run.done || by(run).infra?.status === "done" ? "No map: <code>rustybuns infra</code> drew no graph for this stack. The plan below still ran." : "Drawing the stack…"}</p>` : `<p class="muted">Build and plan draws this repo's stack here: the Worker and what it binds, with what <code>protect: true</code> keeps through destroy.</p>`}
         <div id="ship-note"></div>${flowRow(PLAN, by(run), sel)}${runTicker(run)}${runFix(run, `build and plan ${owner}/${repo}`)}${sel ? log(run, sel) : ""}${runBar()}`;
       if (tab === "preview") {
-        const r = pv?.run, up = r && !r.done && r.url;
-        return `${flowRow(PREVIEW_STEPS, by(r), sel)}${runTicker(r)}
-          ${r?.url ? `<p style="font-size:12px">${up ? `${icon("radio")} <b>Live</b> <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url)}</a>` : `<span class="muted">${esc(r.url)} (torn down)</span>`}</p>` : ""}
-          ${r?.note ? `<p class="muted" style="font-size:12px">${esc(r.note)}</p>` : ""}${runFix(r, `preview-deploy ${owner}/${repo}`)}${sel ? log(r, sel) : ""}
+        const r = pv?.run, shown = sel && by(r)[sel];
+        return `${flowRow(PREVIEW_STEPS, by(r), sel)}${runTicker(r)}${previewUrl(r)}
+          ${r?.note ? `<p class="muted" style="font-size:12px">${esc(r.note)}</p>` : ""}${listCard(`${owner}/${repo}`, r, 'data-tab="deploy"')}${runFix(r, `preview-deploy ${owner}/${repo}`)}${shown ? stepView(shown) : ""}
           <div class="row"><button class="btn primary" id="ship-preview"${!pv?.can_run || (r && !r.done) ? " disabled" : ""} title="${pv?.can_run ? "" : "Runs on the desktop app, with your own logins"}">${icon("eye")}${r && !r.done ? "Previewing…" : "Spawn a preview"}</button></div>
-          <p class="muted" style="font-size:12px">Deploys main to a throwaway <code>preview-*</code> stage with this machine's logins, checks it answers, then destroys it. <b>${esc(d?.settings?.stage ?? "prod")}</b> isn't touched.</p>`;
+          <p class="muted" style="font-size:12px">Puts this repo's code online at a throwaway address with this machine's logins, checks it answers, then takes it down. <b>${esc(d?.settings?.stage ?? "prod")}</b> isn't touched.</p>`;
       }
       if (tab === "stage") {
         const s = d?.settings ?? {}, gone = g ? g.nodes.filter((n) => INFRA_DATA.has(n.kind) && !n.protected).length : null, kept = g ? g.nodes.filter((n) => n.protected).length : null;
@@ -5290,14 +5315,15 @@ const views = {
     let sel = null, timer = null, why = null;
     const draw = (d) => {
       const run = d.run, by = Object.fromEntries((run?.steps ?? []).map((s) => [s.key, s]));
-      sel ??= run?.steps.find((s) => s.status === "running")?.key ?? null;
+      // The step going now, or once it's over, the one that stopped it: its sentence says what happened.
+      sel ??= run?.steps.find((s) => s.status === "running" || (run.done && s.status === "failed"))?.key ?? null;
       const shown = sel && by[sel];
       const pre = el.querySelector("pre"), stick = !pre || pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 4;
-      el.innerHTML = `${flowRow(STEPS, by, sel)}${runTicker(run)}
-        ${run?.url ? `<p style="font-size:12px"><a href="${esc(run.url)}" target="_blank" rel="noopener">${esc(run.url)}</a>${run.done ? ' <span class="muted">(torn down)</span>' : ""}</p>` : ""}
+      el.innerHTML = `${flowRow(STEPS, by, sel)}${runTicker(run)}${previewUrl(run)}
         ${run?.note ? `<p class="muted" style="font-size:12px">${esc(run.note)}</p>` : ""}
+        ${listCard(`${owner}/${repo}`, run, $("#deploy") ? "data-next-deploy" : "")}
         ${runFix(run, `preview-deploy ${owner}/${repo}`)}
-        ${shown ? `<pre style="max-height:220px;overflow:auto;font:400 11.5px/1.45 var(--mono);white-space:pre-wrap;color:var(--muted);margin:4px 0">${esc(shown.out || "(waiting)")}</pre>` : ""}
+        ${shown ? stepView(shown) : ""}
         <button class="btn primary" id="preview-run"${!d.can_run || (run && !run.done) ? " disabled" : ""} title="${d.can_run ? "" : "Runs on the desktop app, with your own logins"}">${icon("rocket")}${run && !run.done ? "Running…" : "Deploy a preview"}</button>
         ${why ? `<p class="formmsg" id="preview-why" style="margin-top:4px">${esc(why.text)}${why.review ? ` <a href="#deploy" data-review>Read the review</a>` : ""}</p>` : ""}
         <p class="muted" style="font-size:12px;margin-top:4px">${note("Deploys this repo's <code>rustybuns.config.ts</code> (in the folder set under Deploy, for a monorepo) to its targets as a throwaway stage, with the logins on this machine, checks it answers, then destroys it.")}</p>
@@ -5311,6 +5337,7 @@ const views = {
         poll();
       });
       el.querySelector("[data-review]")?.addEventListener("click", (e) => { e.preventDefault(); toPanel($("#deploy")); });
+      el.querySelector("[data-next-deploy]")?.addEventListener("click", () => toPanel($("#deploy")));
       icons();
     };
     const poll = async () => {
