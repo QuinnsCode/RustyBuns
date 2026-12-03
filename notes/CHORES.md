@@ -15,6 +15,9 @@ Dexter counts code-mode programs and tool calls per reply: a session at 0 progra
   When it says an after-bot head has no checks, or a PR's head got none, run `bun run kick <n>` (one empty commit on top, pushed).
 - `bun run steer <issue#>` (or `--text "..."`): a first call on a task before hiring for it: the likely app and files to
   start in, the kind of job, how its five nearest past tasks went (merged, steers) and the open PRs on those files. Advice only; `--eval` scores it on the last two weeks.
+  `--train` fits v2 (boosted stumps on the saved history, no GitHub calls), holds out the newest fifth and prints its hit
+  rate next to v1's; v2 makes the call only if it beats v1 on all of it, and a hire shows the call as a line, never a hold.
+  `--label N rescoped|steered|closed` records what the owner did; the next `--train` counts it over what happened.
   A lead doesn't hand-roll `git commit --allow-empty && git push origin <branch>` onto another worker's branch: auto mode's
   classifier reads that as pushing someone else's work and turns it away (#5839). If `kick` is turned away too, tell the
   PR's worker to run it (`office-workers tell <name>`), or hand the PR number to the owner; don't look for another way to push.

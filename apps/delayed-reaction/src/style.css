@@ -277,7 +277,7 @@ body > .gc-dialog .gc-card .gc-sec-b input[type=checkbox]:focus-visible { outlin
 /* Reset to defaults is desk hardware on its own screwed plate: the word engraved at the left with its icon, the piece at
    the right (a key switch, a guarded toggle, a mushroom button or a rotary, by `?menu=`; see `resetHardware`). Hover or
    focus lifts the guard; a press throws the piece. */
-body > .gc-dialog .gc-reset { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 82px; padding: 6px 22px 6px 26px; border: 1px solid #000; border-radius: 6px;
+body > .gc-dialog .gc-reset { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 100px; padding: 14px 22px 14px 26px; border: 1px solid #000; border-radius: 6px;
   background: var(--reset-plate); box-shadow: inset 0 1px 0 #ffffff1f, inset 0 -1px 0 #0008, 0 2px 0 #0006; color: #e9ecf2; font: 700 14px/1 ui-monospace, Menlo, monospace;
   letter-spacing: 0.18em; text-transform: uppercase; text-shadow: 0 -1px 0 #000, 0 1px 0 #ffffff1a; }
 body > .gc-dialog .gc-reset:hover { background: var(--reset-plate); }
@@ -303,7 +303,7 @@ body > .gc-dialog .gc-reset:active .dr-hw { background-image: var(--hw-down); }
   body > .gc-dialog .gc-sec-b output::before { right: 9px; top: 5px; }
   /* Each key keeps its cell's width with its tape under it, as on a phone held upright, just shorter: the tape no longer
      crowds the key and the band pointer stands over the key's middle. */
-  body > .gc-dialog .gc-presets .gc-prof { gap: 4px; }
+  body > .gc-dialog .gc-presets .gc-prof { gap: 4px; justify-content: flex-start; }
   body > .gc-dialog .gc-presets .gc-prof b { height: 28px; font-size: 15px; }
   body > .gc-dialog .gc-presets .gc-led { top: 4px; left: 5px; width: 5px; height: 5px; }
   body > .gc-dialog .gc-presets .gc-prof[aria-pressed=true] .gc-led { top: 6px; }
@@ -321,23 +321,48 @@ body > .gc-dialog .gc-reset:active .dr-hw { background-image: var(--hw-down); }
 /* A phone held upright: the sections sit closer, so Music and Reset come up sooner. */
 @media (max-width: 599px) and (min-height: 481px) { body > .gc-dialog .gc-card { gap: 8px; } }
 /* A phone on its side, wide enough: the sheet goes two columns, so everything down to Reset shows on the first screen.
-   The meters sit at the top, in the title row between CONTROLS and the close key; the channels read down each column in
-   order (CH 01 Keyboard and CH 02 Sway at the left under the preset keys, CH 03 Tilt and CH 04 Music at the right, Reset last). */
+   The channels read down each column in order (CH 01 Keyboard and CH 02 Sway at the left under the preset keys, CH 03 Tilt
+   and CH 04 Music at the right); the meters close the left column at full size under SIDE, level with Reset at the right. */
 @media (max-height: 480px) and (min-width: 700px) {
-  body > .gc-dialog .gc-card { width: min(820px, 100%); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 12px; gap: 6px 12px; align-content: start;
-    grid-template-areas: "head head" "pre tilt" "keys music" "sway music" "sway reset"; }
+  body > .gc-dialog .gc-card { width: min(820px, 100%); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 12px; gap: 5px 12px; align-content: start; padding-bottom: 6px;
+    grid-template-areas: "head head" "pre tilt" "keys music" "sway music" "mon reset"; }
   body > .gc-dialog .gc-card .gc-sec-b input[type=range] { padding: 4px 6px 20px; }
   body > .gc-dialog .gc-card label { min-height: 36px; }
   body > .gc-dialog .gc-head { grid-area: head; }
-  body > .gc-dialog .dr-monitor { grid-area: 1 / 2; align-self: center; margin-right: 52px; padding: 3px 8px; }
-  body > .gc-dialog .dr-monitor .scale { max-height: 26px; }
-  body > .gc-dialog .dr-monitor .live svg { width: 52px; }
+  body > .gc-dialog .dr-monitor { grid-area: mon; align-self: stretch; padding: 4px 10px; }
+  body > .gc-dialog .dr-monitor .scale { max-height: 36px; }
+  body > .gc-dialog .dr-monitor .live svg { width: 72px; }
+  /* The preset keys sit in the middle of their plate, the band strip over them, when the Tilt beside makes the row taller. */
+  body > .gc-dialog .gc-presets { align-content: center; }
   body > .gc-dialog .gc-presets { grid-area: pre; }
   body > .gc-dialog .gc-sec[data-sec="keys"] { grid-area: keys; }
   body > .gc-dialog .gc-sec[data-sec="lookX"] { grid-area: sway; }
   body > .gc-dialog .gc-sec[data-sec="lookY"] { grid-area: tilt; }
   body > .gc-dialog .gc-sec[data-sec="music"] { grid-area: music; }
-  body > .gc-dialog .gc-reset { grid-area: reset; align-self: stretch; min-height: 0; padding: 4px 18px 4px 22px; }
+  body > .gc-dialog .gc-reset { grid-area: reset; align-self: stretch; min-height: 0; padding: 8px 18px 8px 22px; }
   body > .gc-dialog .dr-hw { width: calc(var(--hw-w) * 0.75); height: calc(var(--hw-h) * 0.75); }
   body > .gc-dialog[data-menu=guard] .dr-hw { width: calc(var(--hw-w) * 0.62); height: calc(var(--hw-h) * 0.62); }
+}
+/* Desktop and tablet: the sheet goes two columns as on a phone on its side, so it shows down to Reset without a scroll.
+   The station display and VU run across the top like a radio's dial window; then the channels read down each column in
+   order (the preset keys, CH 01 Keyboard and CH 02 Sway at the left; CH 03 Tilt, CH 04 Music and Reset at the right), and
+   Reset stretches to end level with Sway. */
+@media (min-width: 700px) and (min-height: 481px) {
+  body > .gc-dialog .gc-card { width: min(880px, 100%); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 14px; align-content: start;
+    grid-template-areas: "head head" "mon mon" "pre tilt" "keys music" "sway reset"; }
+  body > .gc-dialog .gc-head { grid-area: head; }
+  body > .gc-dialog .dr-monitor { grid-area: mon; }
+  body > .gc-dialog .gc-presets { grid-area: pre; }
+  body > .gc-dialog .gc-sec { align-self: start; }
+  body > .gc-dialog .gc-sec[data-sec="keys"] { grid-area: keys; }
+  body > .gc-dialog .gc-sec[data-sec="lookX"] { grid-area: sway; }
+  body > .gc-dialog .gc-sec[data-sec="lookY"] { grid-area: tilt; }
+  body > .gc-dialog .gc-sec[data-sec="music"] { grid-area: music; }
+  body > .gc-dialog .gc-reset { grid-area: reset; align-self: stretch; min-height: 0; }
+}
+/* A phone held upright: the header stays pinned on its own strip of backplate while the sheet scrolls under it, and the
+   Reset plate is only as tall as the guard needs. */
+@media (max-width: 699px) and (min-height: 481px) {
+  body > .gc-dialog .gc-head { position: sticky; top: -20px; z-index: 2; margin: -20px -20px 0; padding: 14px 20px 8px; border-radius: 10px 10px 0 0; background: linear-gradient(#14161b, #101217); box-shadow: 0 1px 0 #000, 0 6px 10px -6px #000c; }
+  body > .gc-dialog .gc-reset { min-height: 0; padding-top: 8px; padding-bottom: 8px; }
 }

@@ -10,6 +10,7 @@ import { ACTIONS } from "./binds.ts";
 import office from "../content/faction-office.json";
 import { FACTIONS } from "./factions/model.ts";
 import { FIELDS, STRONG, typeMul } from "./fields.ts";
+import { GAP_FAR, GAP_OVER } from "./gap.ts";
 import {
   atLevel, baseLevel, bindBelow, bindChance, gainXp, INK, MAULED, OUTNUMBERED, OWN_MAX, PARTY_FIRST, PARTY_MAX, PICKS, SAVE_KEY, SECTIONS, sectionLevel,
   START_LEVEL, STARTERS, toNext, TRAIL_REGIONS, WATCH_SHARE, type Member,
@@ -81,12 +82,13 @@ export const RULES: Rule[] = [
     ],
   },
   {
-    n: 3, title: "Levels: what one level gives a beast", from: "src/journey.ts atLevel",
-    numbers: { "atLevel % a level": LEVEL_SHARE, "stat cap": STAT_CAP, START_LEVEL },
+    n: 3, title: "Levels: what one level gives a beast", from: "src/journey.ts atLevel; src/gap.ts GAP_OVER, GAP_FAR",
+    numbers: { "atLevel % a level": LEVEL_SHARE, "stat cap": STAT_CAP, START_LEVEL, GAP_OVER, GAP_FAR },
     says: [
       `Each level adds ${LEVEL_SHARE}% of the creature's level-10 stats to its vigor, might, guard, focus and will. Speed never changes with level.`,
       `So one level is a big step at low levels and a small one at high levels. No stat goes over ${STAT_CAP}.`,
       `Your first three start at level ${START_LEVEL}.`,
+      `When a fight starts, the Book writes the foe's level next to the level of the one you send in. ${GAP_OVER} or more levels over you, it warns that the fight will cost you; ${GAP_FAR} or more, it tells you to walk away, and the tag over a wild one in the world says so before you walk into it.`,
     ],
   },
   {
@@ -141,6 +143,7 @@ export const RULES: Rule[] = [
       `Each region's trail has ${SECTIONS} sections. A keeper stands on the stone of each one. Beat it or bind it and the next section opens. You cannot skip a stone.`,
       `The keeper of section ${SECTIONS} is the region's boss, in its lair.`,
       `Levels rise along the trail. The boss is ${BOSS_OVER} levels over the first keeper, and each region starts ${TRAIL_STEP} levels over the one before it on the road (${road().join(", ")}), at the level of that region's boss.`,
+      `The wild ones in a region's dens stand at the level its trail starts, a level either side, so they are worth fighting on the way.`,
     ],
   },
   {

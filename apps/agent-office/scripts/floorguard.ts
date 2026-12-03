@@ -52,6 +52,9 @@ export function floorGuardHooks(js: string) {
     "        const __rbInfo = floor.workers.get(w.id);\n        if (__rbInfo)\n            __rbInfo.lastInput = { by: who, at: Date.now() };\n" +
     "        ctx.toastFloor(floor, __rbGuard.toldToast(who, w.name, text));\n" +
     "        return send(res, 200, { ok: true, worker: row(w.id) });\n");
+  // #7069: a hire the office couldn't check against open PRs says so in its answer
+  const hired = "    send(res, 200, { ok: true, worker: row(r.id) });\n";
+  js = once(js, rel, hired, "    send(res, 200, { ok: true, worker: row(r.id), ...(__rbLook.blind ? { blind: __rbLook.blind } : {}) });\n");
   return "import * as __rbGuard from '../rb-floorguard.js';\nimport { commandOf as __rbCommandOf } from '../rb-askfirst.js';\nimport { describeWork as __rbDescribeWork } from '../worktrees.js';\n" + js;
 }
 
@@ -137,6 +140,8 @@ export function floorGuardQueue(js: string) {
     "    if (__rbNo)\n        return send(res, 403, { error: __rbNo });\n" +
     held("    ", "{ by: agent.name, owner: floor.workers.ownerOf(agent.id), prompt: __rbGuard.fromWorker(agent.name, str(body?.prompt, 20000)), title: __rbGuard.titleOf(body), issue }") +
     "    const err = floor.queue.add(__rbGuard.fromWorker(agent.name, str(body?.prompt, 20000)), agent.name,");
+  const queued = "    send(res, 200, { ok: true, task: { id: task.id, title: task.title, status: task.status } });\n";
+  js = once(js, rel, queued, "    send(res, 200, { ok: true, task: { id: task.id, title: task.title, status: task.status }, ...(__rbLook.blind ? { blind: __rbLook.blind } : {}) });\n");
   return "import * as __rbGuard from '../rb-floorguard.js';\n" + js;
 }
 
@@ -147,9 +152,10 @@ export function floorGuardBin(js: string) {
     timeouts + `if (process.env.AGENT_OFFICE_ASK_FIRST)\n  for (const k of ['tell', 'pr', 'hire', 'home']) TIMEOUT_MS[k] += ${ASK_MS};\n`));
 }
 
-/** #3119: what a task collides with (live/overlap.ts), refused with a 409 unless the request says anyway or hold. */
+/** #3119: what a task collides with (live/overlap.ts), refused with a 409 unless the request says anyway or hold. #7069: `__rbLook.blind` when it couldn't look. */
 const clash = (indent: string, body: string) =>
-  `${indent}const __rbClash = __rbGuard.flagOf(${body}, 'anyway') ? __rbGuard.anyway(${body}) : await __rbGuard.hireClash(floor, ${body});\n` +
+  `${indent}const __rbLook = __rbGuard.flagOf(${body}, 'anyway') ? { clash: __rbGuard.anyway(${body}) } : await __rbGuard.hireLook(floor, ${body});\n` +
+  `${indent}const __rbClash = __rbLook.clash;\n` +
   `${indent}if (__rbClash && !__rbGuard.flagOf(${body}, 'hold'))\n${indent}    return send(res, 409, { error: __rbGuard.clashMessage(__rbClash), clash: __rbClash });\n`;
 
 /** With hold: the task waits on the office (202), and is queued once that work has merged. */
@@ -178,7 +184,9 @@ export function overlapBin(js: string) {
     "        hold: { type: 'boolean', description: 'When that work collides, hold the task instead: the office queues it once that work has merged.' },\n");
   js = once(js, rel, "    const answer = await call('hire', a, io);\n",
     "    const answer = await call('hire', a, io);\n    if (answer.held) return { text: answer.held.message };\n");
+  // #7069: the office couldn't see open PRs, so the hire wasn't checked against them: the tool's answer says so first
+  js = once(js, rel, "    return { text: `Hired ${w.name} at ${w.desk}", "    return { text: `${answer.blind ? `${answer.blind}\\n` : ''}Hired ${w.name} at ${w.desk}");
   js = once(js, rel, "    const answer = await call('hire', body, ctx);\n",
-    "    const answer = await call('hire', body, ctx);\n    if (answer.held) {\n      err(answer.held.message);\n      return 0;\n    }\n");
+    "    const answer = await call('hire', body, ctx);\n    if (answer.held) {\n      err(answer.held.message);\n      return 0;\n    }\n    if (answer.blind)\n      err(answer.blind);\n");
   return js;
 }

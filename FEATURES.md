@@ -469,6 +469,8 @@ The super admin's QNTBR studio is made the first time that they open eqosys, and
 
 A studio can have its own Qollab space. Its members are the studio's members: a person who joins the studio is in every channel, and a person who leaves is out at once. The studio's owners and admins run the space (channels, mute and kick), and messages there can be up to 2000 characters (other chat stays at 280). People in the same studio also see each other online in the hub, without a friend request.
 
+A studio's listed game has a page anyone can open with its link (`/app/<id>`), signed in or not: its picture, name, studio, line and Play. Signed out, Play asks for an account first and then comes back to that page, where the character maker is offered once. The way back is only ever a path on eqosys itself (`src/back.ts`). A draft, a game in review and a game that does not exist all send a stranger to sign in, so they give nothing away. On Home, a studio's game listed in the last 30 days that you have not played yet sits on a small "New in the Library" shelf near the top, so you need not look for it at the end of a row.
+
 Qollab is the Durable Object layer below this: a hub for each player, and a party or space for each room. The plan is in [apps/eqosys/VISION.md](apps/eqosys/VISION.md).
 
 </details>
@@ -927,7 +929,7 @@ The jobs that agents did by hand in many small steps (wait for CI, read an issue
 <details><summary>More</summary>
 
 - `bun run pr <n>`: waits for a PR's checks and prints one line for each result, with the log tail of a failed step.
-- `bun run issue <n>`: an issue's brief, with the PRs that close it and the last comments.
+- `bun run issue <n>`: an issue's brief, with the PRs that close it and the last comments. When GitHub is down, an open issue comes from the office's local copy and says "from the copy taken at HH:MM".
 - `bun run probe <app>`: a game's state as JSON from headless Chrome, plus its errors, with no tabs or screenshots.
 - `bun run brief <app>`: an app's brief from its own files: what it is, its notes, scripts, tests, port and page handle.
 - `bun run outline <file> [name]`: a file's symbols with line ranges, or one symbol's source. `--api` shows a package's exports as one-line signatures.

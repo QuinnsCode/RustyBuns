@@ -15,11 +15,12 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { type Bindings, keyName, loadPad, mountControls, parseSettings, volumeOf } from "@rustybuns/game-controls";
 import { ACTIONS, actionOf, keymap, KEY, moveKeys, PRESETS } from "./binds.ts";
 import { clamp, esc } from "@rustybuns/util";
-import { field as arg, check, obj, str } from "@rustybuns/util/guard";
+import { field as arg, check, obj, oneOf, str } from "@rustybuns/util/guard";
 import { buildArena, crowdOf, floorOf, gradeOf, SKINS, tickArena, type Skin } from "./arena.ts";
 import { forgetBeast, loadBeast, Puppet } from "./beasts.ts";
 import { bot, type Bot } from "./bot.ts";
-import { temper } from "./opener.ts";
+import { DEFAULT_FEEL, FEELS, temper } from "./opener.ts";
+import { DEFAULT_GAP, GAP_TAKES, gapLine, gapTag } from "./gap.ts";
 import { coopTeams, mountVersus } from "./versus.ts";
 import { coopCode, duelCode, mintDuel, sum } from "./net/duel.ts";
 import { coopBind, recordCoop, type CoopAt } from "./coop.ts";
@@ -233,6 +234,10 @@ const taught = new Map<string, Creature>();
 const creature = (id: string) => taught.get(id) ?? rosterCreature(id);
 
 const params = new URLSearchParams(location.search);
+/** How the page's bots cover up after a hit (`?feel=a|b|c`, src/opener.ts FEEL): a for the most guard, c for the most circling. */
+const feel = oneOf(FEELS, DEFAULT_FEEL)(params.get("feel"));
+/** How the Book words a fight's level gap (`?gap=a|b|c`, src/gap.ts): a the accountant, b the gleeful, c the terse. */
+const gapTake = oneOf(GAP_TAKES, DEFAULT_GAP)(params.get("gap"));
 // Walking together (#3663): `?room=CODE` (the room an eqosys party started) shares the world with the party; without it
 // there is no socket and the world is yours alone.
 const room = roomCode(location.search);
@@ -514,6 +519,8 @@ interface Trip { region: Region; kind: "keeper" | "wild" | "mythic" | "deadly" |
 /** A faction's fight: a quest step's (`stage`) or a post's, its team, and which of them is up. */
 interface Rival { faction: FactionId; stage?: string; post?: Manned; team: FactionFoe[]; i: number }
 let trip: Trip | null = null;
+/** The Book's word on the fight's level gap: shown for GAP_SHOW ms once the HUD is up after the intro (src/gap.ts). */
+let weighed: { line: string; at: number | null; n: number } | null = null;
 const bindable = (t: Trip | null) => !!t && t.kind !== "deadly" && t.kind !== "rival";
 /** A faction's creature as the fight names it: what its holder calls it, then what it is ("Asset 14, Wampus Cat"). */
 const rivalFoe = (f: FactionFoe): Foe => ({ id: f.id, level: f.level, title: f.title ? `${f.title}, ${creature(f.id).name}` : undefined });
@@ -548,7 +555,7 @@ function fight(a: Creature, b: Creature, skin: string, watch = false, vs = false
   models = m.f.map((f, i) => { const g = creatureModel(f.c); scene.add(g); wearBeast(f, g, i); return g; });
   const seed = Math.floor(Math.random() * 1e6) + 1;
   // One on one, each bot is tempered with an opening (src/opener.ts, two fighters only); in a team fight they fight plain.
-  const hands = (k: number) => (teams ? bot(k, seed + k) : temper(bot(k, seed + k), k ? 1 : 0, seed + k));
+  const hands = (k: number) => (teams ? bot(k, seed + k) : temper(bot(k, seed + k), k ? 1 : 0, seed + k, undefined, feel));
   bots = versusOn ? [null, null] : m.f.map((_, k) => (k || watch ? hands(k) : null));
   pages.show(null); $("#hud").hidden = false;
 }
@@ -650,6 +657,11 @@ function fightTrip() {
     const sub = kind === "mythic" ? `The mythic of ${region.name} · Lv ${foe.level}` : kind === "keeper" ? `Keeper of ${place} · Lv ${foe.level}` : foe.title ? `${foe.title} · Sighting · Lv ${foe.level}` : `Wild · Lv ${foe.level}`;
     director.play(intro(subject(foe.id, region, { kind, known: trip.known, bound: boundCount(journey), place, sub }), f.pos, f.b.height, trip.k));
   }
+  // The Book weighs the fight before it starts (src/gap.ts): its level against the one you sent in, on a scrap of its paper.
+  if (trip.foeHp === null && kind !== "deadly") {
+    const name = foe.title ?? (shroudFoe ? "nameless one" : creature(foe.id).name);
+    weighed = { line: gapLine(gapTake, name, foe.level, me.name, journey.party[trip.slot]!.level), at: null, n: foe.level + trip.k };
+  }
   faceUp(trip.foeHp === null ? "" : `Round ${trip.out.size + 1}`);
   if (shroudFoe) director.gag("nameless");
   else if (trip.out.size && trip.out.size === journey.party.length - 1) director.gag("lastUp");
@@ -709,6 +721,7 @@ const world = worldView(scene, camera, {
   life: (e) => online?.life(e.k, e.id, e.k === "flush" ? e.h : 0),
   cleared: (n) => (journey ? cleared(journey, n) : 0),
   owns: (id) => !!journey && owns(journey, id),
+  gapTag: (level) => { const lead = journey?.party[0]; return lead ? gapTag(gapTake, level, lead.level) : ""; },
   released: () => journey?.released ?? [],
   rumours: () => (journey?.factions?.met ?? []).flatMap((f) => FACTION[f].rumours),
   firstNight: () => { if (!journey || journey.nights) return false; journey.nights = 1; saveJourney(); return true; },
@@ -792,7 +805,7 @@ function menuPage(): HTMLElement | null {
   return pages.open();
 }
 /** Close the fight and the cut-scene, and turn to `page` (or close the book on the scene). */
-function hideScreens(page: HTMLElement | null = null) { director.cut(); pending = null; $("#hud").hidden = true; pages.show(page); }
+function hideScreens(page: HTMLElement | null = null) { director.cut(); pending = null; $("#hud").hidden = true; document.getElementById("gapNote")?.toggleAttribute("hidden", true); pages.show(page); }
 /** The fight's stage (the arena, its beasts) and the screens put away, for the world. */
 function clearStage() {
   for (const o of [arena, ...models, ...puppets.map((p) => p?.group)]) if (o) scene.remove(o);
@@ -1682,8 +1695,24 @@ function bindView(m: Match) {
   const note = bindNote || (!ink ? "" : chance > 0 ? "Bind it now, before it drops" : `Wear it under ${Math.round(bindBelow(mythic) * 100)}%, then bind`);
   return { chance, ink, key: bindKey(), note };
 }
+const GAP_SHOW = 7000;
+const gapEl = Object.assign(document.createElement("aside"), { id: "gapNote", className: "gapnote paper", hidden: true });
+gapEl.setAttribute("role", "status");
+document.body.append(gapEl);
+function drawGap() {
+  const w = trip && m && !m.over ? weighed : null;
+  if (w && w.at === null && director.stage.hud > 0.5) w.at = performance.now();
+  const on = !!w && w.at !== null && performance.now() - w.at < GAP_SHOW;
+  if (on && gapEl.dataset.line !== w.line) {
+    const t = thumbAt(w.n);
+    gapEl.dataset.line = w.line;
+    gapEl.innerHTML = `<p class="demand">${hand(w.line, true)}</p><i class="thumb" aria-hidden="true" style="left: ${t.x}%; top: ${t.y}%; width: ${Math.round(t.size * 0.6)}px; transform: translate(-50%, -50%) rotate(${t.turn}deg)"></i>`;
+  }
+  gapEl.hidden = !on;
+}
 function hud(m: Match) {
   const root = $("#hud");
+  drawGap();
   dressHud(root);
   root.style.setProperty("--hud-in", director.stage.hud.toFixed(3));
   const party = trip && journey ? { size: journey.party.length, down: [...trip.out], up: trip.slot } : null;

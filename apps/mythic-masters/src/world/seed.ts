@@ -16,8 +16,11 @@ export const DEN_SALT = { holds: 41, who: 46, level: 47 } as const;
 /** Where den cell `cx, cz`'s creature circles: somewhere in the middle half of the cell. */
 export const denHead = (cx: number, cz: number): [number, number] => [(cx + 0.25 + 0.5 * hash(cx, cz, 42)) * DEN, (cz + 0.25 + 0.5 * hash(cx, cz, 43)) * DEN];
 
-/** How strong the wild ones of region n are: 1 in the Pine Barrens, climbing along the route, a few levels of spread. */
-export const wildLevel = (n: number, roll: number) => 1 + 2 * (n - 1) + Math.floor(roll * 3);
+/** Where each playable region stands on the road (world.ts `road`, which journey.test.ts holds this to): no imports here. */
+const ROAD = [1, 2, 3, 5, 4, 6, 7, 8];
+/** How strong the wild ones of region n are: a level either side of where its trail starts (journey.ts `baseLevel`,
+ *  eight a place along the road), so a den's fight is worth having all the way down the road (#5973). */
+export const wildLevel = (n: number, roll: number) => { const i = ROAD.indexOf(n); return 1 + 8 * (i < 0 ? n - 1 : i) + Math.floor(roll * 3); };
 /** The most levels the cryptids you released in a region lift its wild ones (src/released.ts, #3031). */
 export const LIFT_MAX = 4;
 

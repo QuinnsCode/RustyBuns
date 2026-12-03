@@ -6,6 +6,8 @@
 //   bun run steer --eval             hold out the last 2 weeks of PRs and score the guesses against what happened
 //   bun run steer --sync             refresh the saved history now (a call does it itself when it is 6 hours old)
 //   bun run steer --dump docs.json   write the history as tasks, for scripts/steer-vec-exp.ts on the builder (#6200)
+//   bun run steer --train            fit v2 (scripts/steer-model.ts) on the saved history, score it against v1 on the newest fifth
+//   bun run steer --label N closed   the owner's word on issue N (rescoped, steered or closed): a label that wins over what happened
 //
 // History lives in one SQLite file, ~/.rustybuns/steer.sqlite: every PR (title, body, state), every issue, the squash
 // commits' files on main, and each worker session's task and steer count from Claude Code's transcripts (which last
@@ -18,15 +20,16 @@ import { Database } from "bun:sqlite";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { arr, bool, int, nul, obj, opt, str, type Of } from "../packages/util/src/guard.ts";
+import { arr, bool, check, int, nul, obj, opt, str, type Of } from "../packages/util/src/guard.ts";
 import { taskFiles } from "../packages/util/src/overlap.ts";
 import { help } from "./help.ts";
 import { OpenPr, overlaps } from "./preflight.ts";
+import { Model, Override, featureRow, relabel, score, train, type Row } from "./steer-model.ts";
 import { appOf, bm25, bm25Index, coChange, guessApp, kind, rankFiles } from "./steer-score.ts";
 import { readSession } from "./task-specs.ts";
 
 const HOME = path.join(homedir(), ".rustybuns");
-const DB_FILE = path.join(HOME, "steer.sqlite"), LOG = path.join(HOME, "steer.jsonl");
+const DB_FILE = path.join(HOME, "steer.sqlite"), LOG = path.join(HOME, "steer.jsonl"), MODEL = path.join(HOME, "steer-model.json");
 const HOUR = 36e5, DAY = 864e5;
 
 const Pr = obj({ number: int(1, 1e7), title: str(1000, { min: 0 }), body: opt(str(1e6, { min: 0 })), state: str(20), createdAt: str(40), mergedAt: nul(str(40)), headRefName: str(300) });
@@ -111,7 +114,7 @@ function openPrs(db: Database, fresh = false): OpenPr[] {
 const fileList = (json = "[]") => arr(str(500), 1e5)(JSON.parse(json));
 
 export const Doc = obj({ pr: opt(int(1, 1e7)), title: str(1000, { min: 0 }), text: str(1e6, { min: 0 }), ask: int(0, 1e6), files: arr(str(500), 1e5),
-  app: str(200, { min: 0 }), created: int(0, 1e14), merged: bool(), steers: opt(int(0, 1e6)) });
+  app: str(200, { min: 0 }), created: int(0, 1e14), merged: bool(), steers: opt(int(0, 1e6)), issues: opt(arr(int(1, 1e7), 200)) });
 export type Doc = Of<typeof Doc>;
 
 /** The history as tasks to search: each PR with the issues it names and the session that made it, then the sessions that made none. */
@@ -134,11 +137,12 @@ export function load(db: Database): Doc[] {
   const docs: Doc[] = prs.map((p) => {
     const s = sessionOf.get(p.number), f = fileList(files.get(p.number));
     const ask = s ? asked(s) : named((p.links ?? "").split(",").filter(Boolean).map(Number));
-    return { pr: p.number, title: p.title, text: `${ask}\n${p.title}\n${p.body}`, ask: ask.trim() ? ask.length : 0, files: f, app: appOf(f), created: p.created, merged: p.merged !== null, steers: s?.steers };
+    const issues = [...new Set([...(p.links ?? "").split(",").filter(Boolean).map(Number), ...(s ? linked(s.task.slice(0, 300)) : [])])];
+    return { pr: p.number, title: p.title, text: `${ask}\n${p.title}\n${p.body}`, ask: ask.trim() ? ask.length : 0, files: f, app: appOf(f), created: p.created, merged: p.merged !== null, steers: s?.steers, issues };
   });
   for (const s of lone) {
     const ask = asked(s);
-    docs.push({ title: (s.task.trim().split("\n")[0] ?? "").slice(0, 120), text: ask, ask: ask.length, files: [], app: "", created: s.start, merged: false, steers: s.steers });
+    docs.push({ title: (s.task.trim().split("\n")[0] ?? "").slice(0, 120), text: ask, ask: ask.length, files: [], app: "", created: s.start, merged: false, steers: s.steers, issues: linked(s.task.slice(0, 300)) });
   }
   return docs;
 }
@@ -190,6 +194,75 @@ export function evaluate(docs: Doc[], days = 14, finder?: Finder, label = "") {
     `  risky vs steered 3+ times     caught ${caught} of ${steered} such runs; ${flaggedRight} of ${flagged} flagged runs were (${runs} runs with a session)`].join("\n"));
 }
 
+/** The owner's override labels in the guess log, by issue. A line of another shape is a guess, not a label: skipped. */
+export function overrides(lines: string[]): Map<number, Override["override"][]> {
+  const out = new Map<number, Override["override"][]>();
+  for (const l of lines) {
+    let v: unknown = null;
+    try { v = JSON.parse(l); } catch { /* not JSON: not a label */ }
+    const o = check(Override, v);
+    if (o) out.set(o.issue, [...out.get(o.issue) ?? [], o.override]);
+  }
+  return out;
+}
+
+/** What v2 reads off one v1 call, with the call's area's merge rate (smoothed toward 60%). */
+const rowOf = (text: string, c: Call, inApp: { n: number; m: number }) =>
+  featureRow({ text, kind: c.kind, level: c.level, files: c.files, merged: c.merged, known: c.known, steers: c.steers, top: c.near[0]?.score ?? 0, appRate: (inApp.m + 3) / (inApp.n + 5) });
+
+/** The training table: every asked task, oldest first, as steer would have called it then (only older tasks to lean on),
+ *  labelled with what happened unless the owner's override label says otherwise. */
+export function table(docs: Doc[], said = new Map<number, Override["override"][]>(), apps = areas()): Row[] {
+  const order = docs.map((_, i) => i).sort((a, b) => docs[a]!.created - docs[b]!.created || a - b);
+  const ix = bm25Index(docs.map((d) => d.text)), graph = coChange(docs.map((d) => d.files));
+  const byApp = new Map<string, { n: number; m: number }>(), out: Row[] = [];
+  for (const i of order) {
+    const d = docs[i]!, ask = d.text.slice(0, d.ask);
+    if (d.ask) {
+      const c = steer(ask, docs, graph, apps, [], undefined, ix, (t) => bm25(ix, t, 80).filter((h) => docs[h.doc]!.created < d.created).slice(0, 10));
+      const label = relabel(d.merged, d.steers, (d.issues ?? []).flatMap((n) => said.get(n) ?? []));
+      out.push({ x: rowOf(ask, c, byApp.get(c.app) ?? { n: 0, m: 0 }), merged: label.merged ? 1 : 0, steers: label.steers, created: d.created,
+        v1: { rate: c.known ? c.merged / c.known : 0.6, steers: c.steers, risky: c.risky } });
+    }
+    const a = byApp.get(d.app) ?? { n: 0, m: 0 };
+    byApp.set(d.app, { n: a.n + 1, m: a.m + (d.merged ? 1 : 0) });
+  }
+  return out;
+}
+
+/** The saved v2 model when it is there, readable, under two weeks old and it beat v1 on its held-out fifth; else why v1 calls it. */
+export function loadModel(file = MODEL): { model: Model } | { why: string } {
+  if (!existsSync(file)) return { why: "no v2 model yet (bun run steer --train)" };
+  let v: unknown = null;
+  try { v = JSON.parse(readFileSync(file, "utf8")); } catch { /* unreadable: the guard turns it away */ }
+  const m = check(Model, v);
+  if (!m) return { why: "v2 model file unreadable (bun run steer --train)" };
+  if (Date.now() - statSync(file).mtimeMs > 14 * DAY) return { why: "v2 model over two weeks old (bun run steer --train)" };
+  if (!m.beats) return { why: `v2 did not beat v1 on the newest fifth (caught ${m.eval.v2.caught} vs ${m.eval.v1.caught} steered runs)` };
+  return { model: m };
+}
+
+/** The score for one call: v2's merge chance and steers when its model is the default, else v1's rule and why. */
+export function scoreLine(text: string, c: Call, docs: Doc[], file = MODEL): string {
+  const got = loadModel(file);
+  if ("why" in got) return `v1 ${c.risky ? "RISKY" : "steady"} (merged ${c.merged} of ${c.known}); ${got.why}`;
+  const inApp = docs.filter((d) => d.app === c.app);
+  const s = score(got.model, rowOf(text, c, { n: inApp.length, m: inApp.filter((d) => d.merged).length }));
+  return `v2 ${s.risky ? "RISKY" : "steady"}: ${Math.round(s.p * 100)}% merge chance, ${s.steers.toFixed(1)} steers expected`;
+}
+
+/** The hire-time line (.claude/hooks/guard.ts): the saved history only, no sync and no gh; null when there is no history.
+ *  It only advises: the hook prints it and lets the hire through whatever it says. */
+export function advise(task: string): string | null {
+  if (!existsSync(DB_FILE)) return null;
+  const db = open(), docs = load(db);
+  let text = task;
+  for (const i of linked(task.slice(0, 300))) { const r = db.query<{ title: string; body: string }, [number]>("SELECT title, body FROM issues WHERE number = ?").get(i); if (r) text += `\n${r.title}\n${r.body}`; }
+  const graph = coChange(db.query<{ files: string }, []>("SELECT files FROM commits ORDER BY at DESC LIMIT 4000").all().map((r) => fileList(r.files)));
+  const c = steer(text, docs, graph, areas(), []);
+  return `steer (advice only, the hire goes ahead): ${c.app || "?"}, ${c.kind}; ${scoreLine(text, c, docs)}`;
+}
+
 /** Fill in what happened to each logged guess on an issue: the first PR naming it, merged or not, and whether the guess hit. */
 function fillOutcomes(db: Database): number {
   if (!existsSync(LOG)) return 0;
@@ -214,8 +287,28 @@ function fillOutcomes(db: Database): number {
 if (import.meta.main) {
   help(import.meta.path);
   const argv = process.argv.slice(2), flag = (n: string) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
+  const label = flag("--label");
+  if (label) {
+    const o = Override({ at: Date.now(), issue: Number(label.replace("#", "")), override: argv[argv.indexOf("--label") + 2] });
+    appendFileSync(LOG, JSON.stringify(o) + "\n");
+    console.log(`steer: #${o.issue} labelled ${o.override}; the next --train counts it over what happened`);
+    process.exit(0);
+  }
+  // --advise <task>: advise()'s line alone, for Ester's card in the office (#7054); prints nothing without a history
+  const task = flag("--advise");
+  if (task !== undefined) { const line = advise(task); if (line) console.log(line); process.exit(0); }
   const db = open();
-  if (argv.includes("--sync") || Date.now() - Number(getMeta(db, "synced") ?? 0) > 6 * HOUR) sync(db);
+  if (argv.includes("--train")) {
+    // the saved history as it is: no sync, so no GitHub calls
+    const seed = Number(flag("--seed") ?? 1), said = overrides(existsSync(LOG) ? readFileSync(LOG, "utf8").split("\n").filter(Boolean) : []);
+    const m = train(table(load(db), said), seed), v = m.eval, pct = (x: number) => `${Math.round(100 * x)}%`;
+    writeFileSync(MODEL, JSON.stringify(m satisfies Model) + "\n");
+    const line = (n: string, s: typeof v.v1) => `  ${n}  accuracy ${pct(s.acc)}  AUC ${s.auc.toFixed(3)}  steer error ${s.mae.toFixed(2)}  caught ${s.caught} of ${s.steered} steered 3+; ${s.flaggedRight} of ${s.flagged} flagged were`;
+    console.log([`steer --train: ${m.rows} tasks, ${[...said.values()].flat().length} override labels, seed ${seed}; the newest fifth (${v.held}) held out`,
+      line("v1 rule ", v.v1), line("v2 trees", v.v2), m.beats ? `v2 beats v1: it makes the call (${MODEL})` : `v2 does not beat v1: v1 stays the call (${MODEL} saved for the record)`].join("\n"));
+    process.exit(0);
+  }
+  if (argv.includes("--sync") ||Date.now() - Number(getMeta(db, "synced") ?? 0) > 6 * HOUR) sync(db);
   if (argv.includes("--sync")) process.exit(0);
   const docs = load(db);
   const dump = flag("--dump");
@@ -240,6 +333,7 @@ if (import.meta.main) {
     `Kind:  ${c.kind} (${c.level})`,
     `Risk:  ${risky ? "RISKY" : "steady"}: similar tasks merged ${c.merged} of ${c.known}${c.steers === null ? "" : `, ${c.steers.toFixed(1)} steers a run`}` +
       (busy.length ? `; open PRs on these files: ${busy.slice(0, 4).map((b) => `#${b.pr} (${b.files.join(", ")})`).join(", ")}` : ""),
+    `Score: ${scoreLine(text, c, docs)}`,
     "Why:", ...c.near.map((x) => `  ${x.doc.pr ? `#${x.doc.pr}` : "no PR"} ${x.doc.pr ? (x.doc.merged ? "merged" : "closed") : ""}${x.doc.steers === undefined ? "" : `, ${x.doc.steers} steers`}  ${short(x.doc.title, 90)}`)].join("\n"));
   appendFileSync(LOG, JSON.stringify({ at: Date.now(), issue: n || undefined, app: c.app, files: c.files, kind: c.kind, level: c.level, risky, near: c.near.map((x) => x.doc.pr ?? null) }) + "\n");
 }
