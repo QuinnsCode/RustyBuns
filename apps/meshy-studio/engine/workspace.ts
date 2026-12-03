@@ -28,7 +28,7 @@ import {
   type CardInput, type MeshyOptions, type ModelId, type Origin, type Preset, type RetextureOptions, type Size, type Source, type TextureModel, TEXTURE_MODELS,
 } from "./presets.ts";
 import {
-  ACCEPTS, checkConcept, checkOp, texturedAfter, conceptBody, estimateConcept, estimateOp, MAKES_MODEL, OP_KIND, OP_LABEL, opBody,
+  ACCEPTS, checkConcept, checkOp, texturedAfter, conceptBody, estimateConcept, estimateOp, MAKES_MODEL, NEEDS_APPROVAL, OP_KIND, OP_LABEL, opBody,
   type ConceptParams, type OpKind, type OpParams,
 } from "./ops.ts";
 import { fitGlb } from "./fit.ts";
@@ -206,6 +206,8 @@ export class Workspace {
   pendingSync: Sync | null = null;
   /** Bumped on every change; the UI polls it. */
   version = 0;
+  /** Why a card's shape waits for the owner (the Asset Queue's status, by file name), or null. The host sets it. */
+  waits: (file: string) => string | null = () => null;
   private busy = false;
   private timer: ReturnType<typeof setInterval> | undefined;
 
@@ -379,9 +381,13 @@ export class Workspace {
   private textureRefs(j: Job): string[] {
     return this.inputPaths(j).map((p) => ["png", "jpg", "jpeg"].map((e) => join(dirname(p), `${stemOf(basename(p))}.texture.${e}`)).find(existsSync)).filter((p): p is string => !!p);
   }
+  /** The card's file name without its extension (a multi-image card's, without __views). */
+  private baseOf(j: Job) { return j.source === "multi" ? j.key.split("/").pop()!.replace(/__views$/, "") : stemOf(j.file); }
+  private waitOf(j: Job) { return this.waits(this.baseOf(j)); }
+
   /** Sidecars that travel with the inputs: .txt texture prompt, .texture.png references. */
   private sidecars(j: Job): string[] {
-    const base = j.source === "multi" ? j.key.split("/").pop()!.replace(/__views$/, "") : stemOf(j.file);
+    const base = this.baseOf(j);
     const txt = j.source === "text" ? [] : [join(dirname(this.imagePath(j)), `${base}.txt`)];
     return [...txt, ...this.textureRefs(j)].filter(existsSync);
   }
@@ -389,8 +395,7 @@ export class Workspace {
   /** The texture prompt (.txt), texture images (.texture.png) and, for text, the prompt itself. True if any changed. */
   private async readSidecars(j: Job): Promise<boolean> {
     const img = this.imagePath(j);
-    const base = j.source === "multi" ? j.key.split("/").pop()!.replace(/__views$/, "") : stemOf(j.file);
-    const txt = join(dirname(img), `${base}.txt`);
+    const txt = join(dirname(img), `${this.baseOf(j)}.txt`);
     const texturePrompt = j.source !== "text" && existsSync(txt) ? (await Bun.file(txt).text()).trim() || undefined : j.source === "text" ? j.texturePrompt : undefined;
     const textureImage = this.textureRefs(j).length > 0 || undefined;
     const prompt = j.source === "text" && existsSync(img) ? (await Bun.file(img).text()).trim() : j.prompt;
@@ -567,7 +572,7 @@ export class Workspace {
 
   /** Finished drafts without a texture, and no texture step waiting. */
   canTexture(j: Job) {
-    return j.state === "done" && !j.textured && !!j.modelTask && !(j.ops ?? []).some((o) => (o.kind === "retexture" || o.kind === "refine") && o.state !== "done" && o.state !== "failed");
+    return j.state === "done" && !j.textured && !!j.modelTask && !this.waitOf(j) && !(j.ops ?? []).some((o) => (o.kind === "retexture" || o.kind === "refine") && o.state !== "done" && o.state !== "failed");
   }
   private textureOp(j: Job): { kind: "retexture" | "refine"; params: OpParams["retexture"] & OpParams["refine"] } {
     const params = j.textureModel ? { options: { ai_model: j.textureModel, ...(j.textureModel === "meshy-6-lite" ? { texture_resolution: "2k" as const } : {}) } } : {};
@@ -599,6 +604,8 @@ export class Workspace {
   /** Why a step can't be added to this card, or null. */
   opProblem(j: Job, kind: OpKind, params: OpParams[OpKind]): string | null {
     if (j.state !== "done") return "The card needs a finished model first.";
+    const wait = NEEDS_APPROVAL.includes(kind) ? this.waitOf(j) : null;
+    if (wait) return wait;
     const p = checkOp(kind, params);
     if (p.length) return p[0]!;
     const planned = (k: OpKind) => (j.ops ?? []).some((o) => o.kind === k && o.state !== "failed");
@@ -799,6 +806,8 @@ export class Workspace {
   private message(e: unknown) { return e instanceof MeshyError ? e.friendly : String((e as Error).message ?? e); }
 
   private async submit(meshy: Meshy, j: Job): Promise<boolean> {
+    // A shape the owner hasn't approved goes untextured; its texture waits for the Asset Queue.
+    if (!j.draft && this.waitOf(j)) { j.draft = true; this.reprice(j); }
     try {
       const spec = this.spec(j);
       const refs = this.textureRefs(j);
@@ -1217,6 +1226,7 @@ export class Workspace {
           textureEstimate: estimateRetexture(this.textureOptions(j)),
           problems: this.unsent(j) ? checkOptions(spec.options, j.source) : [],
           canTexture: this.canTexture(j),
+          waits: this.waitOf(j) ?? undefined,
         };
       }),
     };

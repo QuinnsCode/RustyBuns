@@ -259,7 +259,9 @@ export default {
         const confirmed = await confirmedSyncs(ctx);
         await ws.open({ trustSync: (s) => confirmed[resolve(dir)] === s.dir });
         ws.start();
-        pics = await new Pictures(ws.dir, () => readGemini(ctx)).open();
+        const opened = pics = await new Pictures(ws.dir, () => readGemini(ctx)).open();
+        // Texture, remesh, rig and animation wait for the owner's approval on the Asset Queue.
+        ws.waits = (file) => opened.wait(file);
         await remember(ctx, ws.dir);
         return json({ dir: ws.dir, name: basename(ws.dir) });
       }
@@ -293,6 +295,7 @@ export default {
             const data = await readCapped(req, MAX_UPLOAD);
             if (!data) return bad("queue.json is too big", 413);
             const loaded = await p.setQueue(parseJson(new TextDecoder().decode(data)));
+            if (ws) ws.version++;
             return json({ ...p.summary(), loaded });
           } else if (act === "/prefaces") await p.setPrefaces(await body<"character" | "props" | "suffix">(req));
           else if (act === "/send") {
