@@ -248,7 +248,7 @@ export function scoreLine(text: string, c: Call, docs: Doc[], file = MODEL): str
   if ("why" in got) return `v1 ${c.risky ? "RISKY" : "steady"} (merged ${c.merged} of ${c.known}); ${got.why}`;
   const inApp = docs.filter((d) => d.app === c.app);
   const s = score(got.model, rowOf(text, c, { n: inApp.length, m: inApp.filter((d) => d.merged).length }));
-  return `v2 ${s.risky ? "RISKY" : "steady"}: ${Math.round(s.p * 100)}% merge chance, ${s.steers.toFixed(1)} steers expected`;
+  return `v2 ${s.risky ? "RISKY" : "steady"}: ${Math.round(s.p * 100)}% merge chance, ${s.steers.toFixed(1)} steers expected, ${Math.round(s.heavy * 100)}% odds of 3+ steers${s.heavy >= got.model.cut ? " (over the line)" : ""}`;
 }
 
 /** The hire-time line (.claude/hooks/guard.ts): the saved history only, no sync and no gh; null when there is no history.
@@ -300,9 +300,10 @@ if (import.meta.main) {
     const seed = Number(flag("--seed") ?? 1), said = overrides(existsSync(LOG) ? readFileSync(LOG, "utf8").split("\n").filter(Boolean) : []);
     const m = train(table(load(db), said), seed), v = m.eval, pct = (x: number) => `${Math.round(100 * x)}%`;
     writeFileSync(MODEL, JSON.stringify(m satisfies Model) + "\n");
-    const line = (n: string, s: typeof v.v1) => `  ${n}  accuracy ${pct(s.acc)}  AUC ${s.auc.toFixed(3)}  steer error ${s.mae.toFixed(2)}  caught ${s.caught} of ${s.steered} steered 3+; ${s.flaggedRight} of ${s.flagged} flagged were`;
+    const line = (n: string, s: typeof v.v1) => `  ${n}  merged-or-not ${pct(s.acc)} (${s.right} of ${v.held})  AUC ${s.auc.toFixed(3)}  steer error ${s.mae.toFixed(2)} (${s.runs} runs)  steered 3+ caught ${pct(s.caught / Math.max(1, s.steered))} (${s.caught} of ${s.steered})  false alarms ${s.flagged - s.flaggedRight} of ${s.flagged} flagged`;
     console.log([`steer --train: ${m.rows} tasks, ${[...said.values()].flat().length} override labels, seed ${seed}; the newest fifth (${v.held}) held out`,
-      line("v1 rule ", v.v1), line("v2 trees", v.v2), m.beats ? `v2 beats v1: it makes the call (${MODEL})` : `v2 does not beat v1: v1 stays the call (${MODEL} saved for the record)`].join("\n"));
+      line("v1 rule ", v.v1), line("v2 trees", v.v2), `  ${v.v2.steered} runs steered 3+ in the held-out fifth: a small count, so one run moves the hit rate ${pct(1 / Math.max(1, v.v2.steered))}; every flag line was drawn on the older part`,
+      m.beats ? `v2 beats v1: it makes the call (${MODEL})` : `v2 does not beat v1: v1 stays the call (${MODEL} saved for the record)`].join("\n"));
     process.exit(0);
   }
   if (argv.includes("--sync") ||Date.now() - Number(getMeta(db, "synced") ?? 0) > 6 * HOUR) sync(db);

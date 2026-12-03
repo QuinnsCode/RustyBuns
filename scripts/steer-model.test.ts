@@ -29,6 +29,22 @@ test("history in, score out, and the owner's override label wins over what happe
   expect(score(fit(relabelled, 7), mirrorRow.x).p).toBeLessThan(score(plain, mirrorRow.x).p);
 });
 
+test("runs steered 3+ times are flagged by their own classifier, its line drawn before the held-out part", () => {
+  // one task in five is a rare kind that merges but takes 3 steers; the merge model and the steer median both miss it
+  const rare: Doc[] = Array.from({ length: 100 }, (_, i) => {
+    const deck = i % 5 === 0, text = deck ? "Rework the fleet deck carrier orders" : `Fix the mirror toggle, issue #${100 + (i % 6)}`;
+    return { pr: 2000 + i, title: text, text, ask: text.length, files: [deck ? "apps/fleet/src/deck.ts" : "apps/studio/src/mirror.ts"], app: deck ? "fleet" : "studio",
+      created: i * DAY, merged: true, steers: deck ? 3 : 0, issues: [] };
+  });
+  const rows = table(rare, new Map(), []), m = train(rows, 3);
+  expect(JSON.stringify(m)).toBe(JSON.stringify(train(rows, 3)));
+  const deck = score(m, rows.at(-5)!.x), mirror = score(m, rows.at(-1)!.x);
+  expect(deck.heavy).toBeGreaterThan(mirror.heavy);
+  expect(deck.risky).toBe(true);
+  expect(mirror.risky).toBe(false);
+  expect(m.eval.v2.caught).toBe(m.eval.v2.steered);
+});
+
 test("a wrong-shaped override or model file is turned away, and v1 makes the call", () => {
   expect(overrides(['{"at":1,"issue":"12","override":"closed"}', '{"at":1,"issue":12,"override":"deleted"}', "not json"]).size).toBe(0);
   const file = path.join(mkdtempSync(path.join(tmpdir(), "steer-model-")), "model.json");
