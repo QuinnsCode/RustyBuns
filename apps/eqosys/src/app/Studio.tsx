@@ -49,6 +49,7 @@ export const STUDIO_CSS = `
 .home .studio .shipit textarea{padding:.68rem .85rem;border-radius:12px;background:var(--field);border:1px solid var(--rim);color:var(--ink)}
 .home .studio .shipit fieldset{display:flex;flex-wrap:wrap;gap:.7rem;margin:0;padding:0;border:0;font-size:.82rem}.home .studio .shipit fieldset input{flex:none}
 .home .shipit .said{flex:1 1 100%;margin:0;font-size:.82rem}
+.home .shelf .step{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .7rem;margin:0;font-size:.82rem}.home .shelf .step form{display:contents}.home .shelf .step a{color:var(--ink)}
 .home .nextstep{flex:1 1 100%;display:flex;align-items:center;justify-content:space-between;gap:.6rem;font-size:.82rem}.home .nextstep[hidden]{display:none}
 .home .nextstep a{color:var(--ink)}
 .home .nextstep button{display:inline-grid;place-items:center;flex:none;width:1.6rem;height:1.6rem;padding:0;border:0;border-radius:999px;background:none;color:var(--mut);cursor:pointer}
@@ -154,6 +155,23 @@ function Doors({ a, unlocks }: { a: Shelf["apps"][number]; unlocks: Unlocks }) {
       {a.shipped && <span className="shipped">{a.shipped.stage} {a.shipped.version} · {shippedAt(a.shipped.at)}</span>}
     </span>
   );
+}
+
+/** A studio's own game's next step, in words on its row (#7114): deploy it, send it to review, wait, or where players find it. Only
+ * those who run the studio get the button; it posts the same send as Change it's Send to review. */
+function NextStep({ studio, a, runs }: { studio: string; a: Shelf["apps"][number]; runs: boolean }) {
+  const send = (words: string) => runs && a.draft ? (
+    <form method="post" action="/do/listing-send" aria-label={`Send ${a.name} to review`}><input type="hidden" name="studio" value={studio} /><input type="hidden" name="id" value={a.id} />
+      <button className={btn(true)} type="submit">{words}</button></form>) : <span className="mut">An owner or admin of the studio sends it.</span>;
+  // Sending needs a site (listings.ts send): a reported deploy gives it one, or the maker typed it in under Change it.
+  const site = a.draft ? a.draft.origins.length > 0 : !!a.shipped;
+  if (a.state === "draft") return site
+    ? <div className="step">{a.shipped ? "Deployed. " : ""}Next: send it to review, so everyone can find it in the Library. {send("Send it to review")}</div>
+    : <p className="step">Next: deploy it, then send it to review.</p>;
+  if (a.state === "refused") return <div className="step">Next: fix what the review said, save it, then send it again. {send("Send it again")}</div>;
+  if (a.state === "in review") return <p className="step" role="status">Waiting for review. Only your studio can sign in to it until it's listed.</p>;
+  if (a.state === "listed") return <p className="step">Listed: players find it in the Library and on <a href={`/app/${a.id}`}>its page</a>.</p>;
+  return null;
 }
 
 /** A studio's game's fields: blank for a new one, its saved ones to change it. Send and Pull post the same form; only its id counts there. */
@@ -269,6 +287,7 @@ export function Studios({ studios, invites = [], unlocks, origin = "", hosting, 
             {s.apps.length === 0 ? <span className="mut">No apps on the shelf yet.</span> : s.apps.map((a) => (
               <div key={a.id}><b>{a.name}</b>{a.state && <span className={a.state === "listed" ? "pill on" : "pill"} title={a.note ?? STATE_TIP[a.state]}>{a.state}</span>}<Doors a={a} unlocks={unlocks} />
                 {a.note && a.state === "refused" && <span className="note">{a.note}</span>}
+                <NextStep studio={s.id} a={a} runs={runs(s)} />
                 {a.draft && runs(s) && a.state !== "pulled" && <details><summary>Change it</summary><GameForm studio={s.id} draft={a.draft} state={a.state} /></details>}
                 {a.reports && a.reports.length > 0 && <Inbox reports={a.reports} />}
                 {a.state && a.state !== "pulled" && <>

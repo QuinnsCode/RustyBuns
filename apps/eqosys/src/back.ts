@@ -39,3 +39,11 @@ export async function appView(req: Request, conf: Env, id: string): Promise<{ ap
   return app && await mayUse(conf, app, me.id) ? { app, me } : null;
 }
 
+
+/** The game a signed-out visitor came to sign up for: the one whose page kept the way back, or the one their friend's link names
+ * (`invited`). Only a public one (isPublic), so the sign-in page never names a draft or a game in review to a stranger. */
+export async function cameFor(req: Request, conf: Env, invited?: string | null): Promise<QApp | null> {
+  const id = /^\/app\/([a-z0-9][a-z0-9-]{0,63})$/.exec(backOf(req) ?? "")?.[1] ?? invited;
+  const app = id ? await appOf(conf, id) : undefined;
+  return app && isPublic(app) ? app : null;
+}
