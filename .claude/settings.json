@@ -44,8 +44,8 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|Monitor|Read|Grep|Write|Edit|mcp__agent-office__hire_worker",
-        "hooks": [{ "type": "command", "command": "bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.ts\"" }]
+        "matcher": "Bash|Monitor|Read|Grep|Write|Edit|mcp__agent-office__hire_worker|mcp__.*__(file_upload|publish_files|upload_asset)",
+        "hooks": [{ "type": "command", "command": "bun \"$CLAUDE_PROJECT_DIR/.claude/hooks/gate.ts\"", "timeout": 30 }]
       }
     ],
     "Stop": [
