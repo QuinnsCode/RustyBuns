@@ -2,7 +2,9 @@
 // its Rust twin: none of this is in there). A person needs a beat to see the bell, so no opening swings before REACT:
 // most rounds the bot takes that beat and comes in ("read"), some it shells up and circles first ("guard"), and now and
 // then it crosses the ring at the bell and leaps in with a flying knee ("knee"). Through the fight it sometimes covers up
-// after a hit, or for a spell when you are close, so its guard isn't something you only see once.
+// after a hit, or for a spell when you are close, so its guard isn't something you only see once. The sim can't walk a
+// guard (only a free body steers), so a guard held for a whole spell plants it facing you: #6304 round 14 judges saw the
+// two stand and stare after a hit. A spell after a hit or up close is a guard beat, then a step round you, and again.
 import { mulberry32 } from "@rustybuns/util";
 import { atan2, cos, hypot, sin } from "./dmath.ts";
 import type { Bot } from "./bot.ts";
@@ -15,6 +17,12 @@ export const OPENINGS: Record<Opening, number> = { read: 0.5, guard: 0.3, knee: 
 export const REACT = { min: 15, max: 33 } as const;
 /** How long a guard spell lasts (ticks), and the chances of one: right after taking a hit, or each tick you're close. */
 export const COVER = { min: 40, max: 100, afterHit: 0.25, close: 0.004, closeM: 6 } as const;
+/** Cover after a hit or up close (#6304 round 14): `guard` ticks with the guard up, then `step` ticks circling out round
+ * you with it down, over and over until the spell ends. Feel is taste, so three strengths; `?feel=a|b|c` on the page. */
+export const FEEL = { a: { guard: 24, step: 12 }, b: { guard: 14, step: 20 }, c: { guard: 8, step: 30 } } as const;
+export type Feel = keyof typeof FEEL;
+export const FEELS = Object.keys(FEEL) as Feel[];
+export const DEFAULT_FEEL: Feel = "b";
 /** A flying knee that hasn't landed by now is called off and the round goes on as usual. */
 const KNEE_TICKS = 150;
 
@@ -24,11 +32,11 @@ export function opening(rnd: () => number): Opening {
 }
 
 /** `inner` with a human start and a guard it sometimes keeps up. `plan` forces the opening (a harness, the tests). */
-export function temper(inner: Bot, side: 0 | 1, seed: number, plan?: Opening): Bot {
+export function temper(inner: Bot, side: 0 | 1, seed: number, plan?: Opening, feel: Feel = DEFAULT_FEEL): Bot {
   const rnd = mulberry32(seed ^ 0x5eed);
   const open = plan ?? opening(rnd);
   const wait = REACT.min + Math.floor(rnd() * (REACT.max - REACT.min + 1));
-  let cover = open === "guard" ? spell(rnd) : 0, hp = -1, flip = false;
+  let cover = open === "guard" ? spell(rnd) : 0, hp = -1, flip = false, beat = 0, stepping = false, way = 1;
   const knee = open === "knee" ? { t: 0, thrown: false } : null;
   const tempered: Bot & { opening?: Opening } = (m) => {
     const me = m.f[side], o = m.f[side ? 0 : 1];
@@ -42,11 +50,18 @@ export function temper(inner: Bot, side: 0 | 1, seed: number, plan?: Opening): B
     }
     if (cover <= 0 && me.state !== "stun" && me.onGround) {
       const near = hypot(o.pos.x - me.pos.x, o.pos.z - me.pos.z) < COVER.closeM;
-      if ((hit && rnd() < COVER.afterHit) || (near && rnd() < COVER.close)) cover = spell(rnd);
+      if ((hit && rnd() < COVER.afterHit) || (near && rnd() < COVER.close)) { cover = spell(rnd); stepping = true; beat = 0; way = rnd() < 0.5 ? 1 : -1; }
     }
     // Something it can't guard (off the ring, hanging, out of stamina): let the bot handle it.
-    if (cover > 0 && me.onGround && !me.exhausted && me.state !== "ledge") { cover--; flip = !flip; return shell(me, o, flip); }
-    cover = 0;
+    if (cover > 0 && me.onGround && !me.exhausted && me.state !== "ledge") {
+      cover--; flip = !flip;
+      const { guard, step } = FEEL[feel], k = beat++ % (guard + step);
+      if (!stepping || k < guard || me.state === "stun") return shell(me, o, flip);
+      const i = circle(me, o, way);
+      way = i.way;
+      return i.input;
+    }
+    cover = 0; stepping = false;
     return inner(m);
   };
   tempered.opening = open;
@@ -61,6 +76,15 @@ function shell(me: Fighter, o: Fighter, flip: boolean): Input {
   const r = hypot(me.pos.x, me.pos.z), inward = r > ARENA.radius - 4 ? 0.6 : 0;
   const s = flip ? 0.35 : 0.25;
   return { ...IDLE, guard: true, mx: (-dz / d) * s - (me.pos.x / (r || 1)) * inward, mz: (dx / d) * s - (me.pos.z / (r || 1)) * inward };
+}
+
+/** Guard down, walking round them at arm's length and a bit (in if they're far, out if they're on top of us), turning back at the edge. */
+function circle(me: Fighter, o: Fighter, way: number): { input: Input; way: number } {
+  const dx = o.pos.x - me.pos.x, dz = o.pos.z - me.pos.z, d = hypot(dx, dz) || 1, reach = me.b.radius + o.b.radius + 1;
+  const rad = d < reach + 1 ? -0.5 : d > reach + 3 ? 0.4 : 0;
+  if (hypot(me.pos.x - (dz / d) * way * 3, me.pos.z + (dx / d) * way * 3) > ARENA.radius - 2) way = -way;
+  const vx = (-dz / d) * way + (dx / d) * rad, vz = (dx / d) * way + (dz / d) * rad, n = hypot(vx, vz) || 1;
+  return { input: { ...IDLE, mx: (vx / n) * 0.9, mz: (vz / n) * 0.9 }, way };
 }
 
 /** The next tick of a flying knee: dash across, run in, leap, and a heavy on the way in. Null once it's thrown and
