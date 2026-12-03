@@ -107,10 +107,11 @@ export function checkPlan(text: string, mode: Mode): Verdict {
     (made(`${r.id}Consumer`) || (/^[A-Z][A-Z0-9_]*Consumer$/.test(r.id) && made(r.id.slice(0, -"Consumer".length))));
   // A new KV namespace (`[STATS] create`, #1539) holds nothing yet and bills per read, so it goes to the y/N too.
   const newKv = (r: Row) => r.action === "create" && !r.binding && KV.includes(r.id);
-  // The charts bucket (#5455) starts empty, holds a week of small pictures and sits in R2's free tier. By name:
-  // the other buckets hold data, so one of those being made again still stops.
-  const newCharts = (r: Row) => r.action === "create" && !r.binding && r.id === "CHARTS";
-  const making = (r: Row) => (mode.checksNew && r.id === "CI_RUNNER") || newQueue(r) || newKv(r) || newCharts(r);
+  // The charts bucket (#5455) starts empty, holds a week of small pictures and sits in R2's free tier; the Terminal's
+  // (UNKERNEL, #6887) starts empty and holds ~17 MB a version, filled by hand. By name: the other buckets hold data,
+  // so one of those being made again still stops.
+  const newBucket = (r: Row) => r.action === "create" && !r.binding && (r.id === "CHARTS" || r.id === "UNKERNEL");
+  const making = (r: Row) => (mode.checksNew && r.id === "CI_RUNNER") || newQueue(r) || newKv(r) || newBucket(r);
   const risky: string[] = [], creates: string[] = [];
   for (const r of rows) {
     if (["delete", "replace", "orphaned", "unbind", "drop"].includes(r.action) && !consumer(r)) risky.push(r.line);

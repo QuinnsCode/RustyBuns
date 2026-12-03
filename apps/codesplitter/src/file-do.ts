@@ -40,6 +40,8 @@ import { sha256 as sha } from "./util.ts";
 import { apply, empty, MAX_OPS, MERGE_ASK, mergeWords, parseOps, PROTOCOL, replay, text, type Applied, type Doc, type Line, type FileCommit, type FileCommitted, type FileTexts, type MergeReply, type Op } from "./lines.ts";
 import type { Live } from "./policy.ts";
 import { pad10 } from "./util.ts";
+import { FileLine, FileReply } from "./reply-shapes.ts";
+export { FileLine, FileReply };
 
 /** `writers`: everyone whose edits since the file's last commit this one carries (a hosted deploy asks about others', deploy.ts). */
 type Commit = FileCommit;
@@ -127,11 +129,6 @@ const PRESENCE_MS = 250;
  * with only those lines, plus `total` and `from` so they can ask for the next. Without either, the
  * whole doc, as before.
  */
-/** A line as `/file` shows it to a reader; a private one is a placeholder (empty text) unless the reader is crew. */
-export const FileLine = obj({ id: str(200), text: str(Infinity, { min: 0 }), by: str(200, { min: 0 }), rev: int(0, Number.MAX_SAFE_INTEGER), private: opt(bool()) });
-export type FileLine = Of<typeof FileLine>;
-/** What `/file` answers, read by `fileLines` in archive.ts. */
-export const FileReply = obj({ lines: arr(FileLine, Infinity) });
 /** `/file`'s whole doc, for a writer that diffs against it and posts ops (agent-run.ts). */
 export const FileDoc = obj({ rev: int(0, Number.MAX_SAFE_INTEGER), nextId: int(0, Number.MAX_SAFE_INTEGER), lines: arr(FileLine, Infinity) });
 export type FileDoc = Of<typeof FileDoc>;
