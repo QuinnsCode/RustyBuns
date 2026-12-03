@@ -3024,7 +3024,6 @@ const PREVIEW_SAY = {
 };
 // Whether Details for a developer is open: the panels redraw every second while a run goes, and it stays as it was left.
 let devlogOpen = false;
-document.addEventListener("toggle", (e) => { if (e.target.matches?.("details.devlog")) devlogOpen = e.target.open; }, true);
 /** One preview step, said in a sentence, with its log folded under Details for a developer. */
 const stepView = (s) => {
   const say = PREVIEW_SAY[s.key] ?? [], line = { running: say[0], done: say[1], failed: say[2], skipped: "Skipped: a step before it stopped." }[s.status] ?? "Waiting for the step before.";
@@ -3036,6 +3035,8 @@ const previewUrl = (r) => !r?.url ? "" : r.done || r.steps.find((x) => x.key ===
   ? `<p class="muted" style="font-size:12px">It was online at ${esc(r.url.replace(/^https?:\/\//, ""))} and is taken down now.</p>`
   : `<p style="font-size:12px">${icon("radio")} <b>Live</b> <a href="${esc(r.url)}" target="_blank" rel="noopener">Open the preview</a></p>`;
 const flowRow = (steps, by, sel) => `<div class="flow">${steps.map(([k, ic, label], i) => `${i ? `<span class="ln${by[steps[i - 1][0]]?.status === "done" ? " done" : ""}"></span>` : ""}<button type="button" data-step="${k}" class="${by[k]?.status ?? "waiting"}${sel === k ? " sel" : ""}" title="${by[k]?.status ?? "waiting"}${by[k]?.ms ? ` · ${(by[k].ms / 1000).toFixed(1)}s` : ""}"><span class="dot">${icon(by[k]?.status === "done" ? "check" : by[k]?.status === "failed" ? "x" : ic)}</span>${label}</button>`).join("")}</div>`;
+// Here, not beside devlogOpen: tests run the helpers above it without a page.
+document.addEventListener("toggle", (e) => { if (e.target.matches?.("details.devlog")) devlogOpen = e.target.open; }, true);
 /** Delete a repo here, once its name is typed back; then home to its owner's page. */
 const deleteRepo = async (owner, repo, typed) => {
   if (typed !== repo) throw new Error(`Type ${repo} to delete it`);

@@ -69,7 +69,9 @@ afterAll(() => { if (browser) { closeView(view); server?.stop(true); rmSync(scra
 const ev = (js: string) => view.evaluate(js);
 async function until(js: string, what: string, ms = 20_000) {
   for (let i = 0; i < ms / 100; i++) { if (await ev(js)) return; await Bun.sleep(100); }
-  throw new Error(`never saw ${what}; the panel said: ${await ev(`document.querySelector("#preview")?.innerText`)}`);
+  // A browser that died on a loaded runner answers every question with undefined (#6716): say which it was.
+  if ((await ev(`1 + 1`)) !== 2) throw new Error(`never saw ${what}: the browser stopped answering`);
+  throw new Error(`never saw ${what}; at ${await ev(`location.href`)} the panel said: ${await ev(`document.querySelector("#preview")?.innerText ?? "(no #preview on the page)"`)}`);
 }
 /** The preview panel's text as a person sees it: a closed Details for a developer, and hidden notes, left out. */
 const seen = () => ev(`document.querySelector("#preview").innerText`) as Promise<string>;
