@@ -24,7 +24,7 @@ import { Taps } from "./render/feet.ts";
 import { grabPose, lieOnGround, manualPose, rideableRise, popPose, TiltEase } from "./render/tilt.ts";
 import { Driver, mountAgent } from "./agent.ts";
 import { mountPalette } from "@rustybuns/util/palette";
-import { DT, type Flick, flickTime, IDLE, type Input, kmh, type Mode, noseUp, start, step, type State, tumble } from "./sim.ts";
+import { DT, type Flick, flickTime, IDLE, type Input, kmh, type Mode, noseUp, setFeel, start, step, type State, tumble } from "./sim.ts";
 import { HALF } from "./levels/plaza.ts";
 import { grindLift } from "./grinds.ts";
 import { BOARD } from "./level.ts";import type { ParkLevel } from "./levels/park.ts";
@@ -101,6 +101,7 @@ const precip = new Precip(); // rain, snow, dust or drifting motes round the cam
 precip.begin(mood);
 scene.add(precip.object);
 const lightning = mood.lightning ? new Lightning() : null;
+setFeel(new URLSearchParams(location.search).get("feel")); // ?feel=a|b|c: how a landing beside a kit piece meets its side (SIDE_FEELS in sim.ts)
 const biomeAsked = new URLSearchParams(location.search).get("biome"); // ?biome=desert previews any park's ground cover as another biome's
 const spots = park ? scatter(level, (level as ParkLevel).ground, 7, BIOMES.includes(biomeAsked as Biome) ? (biomeAsked as Biome) : undefined) : [];
 let scenery = park ? new Scenery(spots) : null; // small pines and rocks, for scale: the built primitives first, the Blender set once it loads
@@ -200,7 +201,7 @@ const showroom = new URLSearchParams(location.search).has("showroom");
 let grindRise = 0; // how far the board is lifted onto the bar's contact, eased
 const PIVOT_Y = { fingerboard: 0.45, roadster: 0.6 }; // what a flip turns about
 const board = fingerboard();
-// The Blender model at a polygon budget (?board=hi|mid|low, or ?board=built for the three.js one alone).
+// The modelled board at a polygon budget (?board=hi|mid|low, or ?board=built for the three.js one alone).
 const budget = new URLSearchParams(location.search).get("board") ?? QUALITY[auto.quality].detail;
 if (BOARD_BUDGETS.includes(budget as BoardBudget)) {
   dressBoard(board, new URL(`models/fingerboard-${budget}.glb`, document.baseURI).href).catch((e) => console.warn("board model", e));

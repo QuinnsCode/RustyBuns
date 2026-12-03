@@ -1,6 +1,9 @@
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
+import { Octokit } from "@octokit/rest";
 import { local as boot } from "./app-kit.ts";
 import { watchGithub } from "../src/checks.ts";
+
+setDefaultTimeout(30_000);
 
 const SHA = "b".repeat(40);
 const GH = "/api/gh/v3/repos/ryan/lab";
@@ -176,4 +179,86 @@ test("CI tokens are MCP tools", async () => {
     "list_ci_tokens GET /api/repos/{owner}/{repo}/checks/tokens",
     "revoke_ci_token DELETE /api/repos/{owner}/{repo}/checks/tokens/{id}",
   ]);
+});
+
+/** A repo with a commit, a folder and two branches, a read token for it, and Octokit pointed at the app as at GitHub Enterprise. */
+async function reader() {
+  const call = await boot({ GH_CLI: "off" });
+  const send = (user: string, url: string, body: unknown) => call(user, url, { method: "POST", body: JSON.stringify(body) });
+  await send("ryan", "/api/login", { name: "ryan" });
+  await send("ryan", "/api/repos", { name: "lab" });
+  await send("ryan", "/api/repos/ryan/lab/files", { path: "a.ts", content: "one\ntwo" });
+  expect((await send("ryan", "/api/repos/ryan/lab/do/commit?path=a.ts", { message: "first" })).status).toBe(200);
+  await send("ryan", "/api/repos/ryan/lab/files", { path: "src/b.ts", content: "b" });
+  await send("ryan", "/api/repos/ryan/lab/branches", { name: "feat" });
+  await send("ryan", "/api/repos/ryan/lab/branches", { name: "fix" });
+  const { token } = await (await send("ryan", "/api/tokens", { label: "octokit", scope: "read" })).json() as { token: string };
+  // Octokit's own requests, links it follows included, go into the app.
+  const fetch = (u: string | URL | Request, init?: RequestInit) => { const url = new URL(u instanceof Request ? u.url : String(u)); return call(null, url.pathname + url.search, init); };
+  const octokit = new Octokit({ baseUrl: "http://codesplitter.local/api/gh/v3", auth: token, request: { fetch } });
+  return { call, send, token, octokit };
+}
+
+test("Octokit reads a repo here as it reads GitHub: user, repo, branches, commits, contents, pulls", async () => {
+  const { octokit } = await reader();
+  expect((await octokit.users.getAuthenticated()).data).toMatchObject({ login: "ryan", type: "User" });
+  expect((await octokit.repos.listForAuthenticatedUser()).data.map((r) => r.full_name)).toContain("ryan/lab");
+
+  const repo = (await octokit.repos.get({ owner: "ryan", repo: "lab" })).data;
+  expect(repo).toMatchObject({ full_name: "ryan/lab", default_branch: "main", private: false, owner: { login: "ryan" }, permissions: { push: true } });
+
+  // Main first, then the open branches; --paginate's way, one a page, finds them all through the Link header.
+  const branches = await octokit.paginate(octokit.repos.listBranches, { owner: "ryan", repo: "lab", per_page: 1 });
+  expect(branches.map((b) => b.name)).toEqual(["main", "fix", "feat"]);
+
+  const commits = (await octokit.repos.listCommits({ owner: "ryan", repo: "lab" })).data;
+  expect(commits[0]!.commit.message).toBe("first");
+  expect(branches[0]!.commit.sha).toBe(commits[0]!.sha);
+  expect((await octokit.repos.getCommit({ owner: "ryan", repo: "lab", ref: commits[0]!.sha.slice(0, 7) })).data.sha).toBe(commits[0]!.sha);
+
+  // A file comes base64, named by git's blob sha; a folder is its entries.
+  const file = (await octokit.repos.getContent({ owner: "ryan", repo: "lab", path: "a.ts" })).data;
+  if (Array.isArray(file) || file.type !== "file") throw new Error("a.ts should be a file");
+  const text = Buffer.from(file.content, "base64").toString();
+  expect(text).toBe("one\ntwo");
+  expect(file.sha).toBe(new Bun.CryptoHasher("sha1").update(`blob ${text.length}\0${text}`).digest("hex"));
+  const src = (await octokit.repos.getContent({ owner: "ryan", repo: "lab", path: "src" })).data;
+  expect(Array.isArray(src) && src.map((e) => [e.name, e.type])).toEqual([["b.ts", "file"]]);
+
+  // The branches as pull requests, numbered as they were opened.
+  const pulls = (await octokit.pulls.list({ owner: "ryan", repo: "lab" })).data;
+  expect(pulls.map((p) => [p.number, p.title, p.state, p.head.ref, p.base.ref])).toEqual([[2, "fix", "open", "fix", "main"], [1, "feat", "open", "feat", "main"]]);
+  expect((await octokit.pulls.get({ owner: "ryan", repo: "lab", pull_number: 1 })).data).toMatchObject({ number: 1, title: "feat", merged: false, user: { login: "ryan" } });
+});
+
+test("GitHub reads: GitHub's errors for the wrong shape, the wrong token or none, and no writes", async () => {
+  const { call, send, token, octokit } = await reader();
+  const gh = (path: string, init: { method?: string; body?: string; headers?: Record<string, string> } = {}, auth: string | null = `token ${token}`) =>
+    call(null, path, { ...init, headers: { ...(auth && { authorization: auth }), ...init.headers } });
+
+  // No token, or a wrong one: GitHub's answers. /api/v3 is where gh with GH_HOST looks, and answers the same.
+  expect(await (await gh("/api/gh/v3/user", {}, null)).json()).toMatchObject({ message: "Requires authentication" });
+  expect((await gh("/api/gh/v3/user", {}, "token nope")).status).toBe(401);
+  expect(await (await gh("/api/v3/user")).json()).toMatchObject({ login: "ryan" });
+
+  // Someone else's private repo is as missing as one that isn't there; neither says why in git's words.
+  await send("ana", "/api/login", { name: "ana" });
+  await send("ana", "/api/repos", { name: "secret", visibility: "private" });
+  for (const [owner, repo] of [["ana", "secret"], ["ryan", "nope"]] as const)
+    await expect(octokit.repos.get({ owner, repo })).rejects.toMatchObject({ status: 404, response: { data: { message: "Not Found" } } });
+  await expect(octokit.repos.getContent({ owner: "ryan", repo: "lab", path: "missing.ts" })).rejects.toMatchObject({ status: 404 });
+  await expect(octokit.repos.getContent({ owner: "ryan", repo: "lab", path: "a.ts", ref: "no-such-branch" })).rejects.toMatchObject({ status: 404 });
+  await expect(octokit.repos.getCommit({ owner: "ryan", repo: "lab", ref: "f".repeat(40) })).rejects.toMatchObject({ status: 422 });
+  await expect(octokit.pulls.get({ owner: "ryan", repo: "lab", pull_number: 99 })).rejects.toMatchObject({ status: 404 });
+
+  // A query of the wrong shape: a bad state is GitHub's 422, a page size that isn't one is the default.
+  const bad = await gh("/api/gh/v3/repos/ryan/lab/pulls?state=merged");
+  expect([bad.status, await bad.json()]).toMatchObject([422, { message: "state: open, closed or all" }]);
+  expect((await (await gh("/api/gh/v3/repos/ryan/lab/branches?per_page=lots&page=-3")).json() as unknown[]).length).toBe(3);
+
+  // Raw contents, as `gh api -H "Accept: application/vnd.github.raw"` asks.
+  expect(await (await gh("/api/gh/v3/repos/ryan/lab/contents/a.ts", { headers: { accept: "application/vnd.github.raw" } })).text()).toBe("one\ntwo");
+
+  // Read-only: a write with a personal token goes nowhere.
+  expect((await gh("/api/gh/v3/repos/ryan/lab/pulls", { method: "POST", body: JSON.stringify({ title: "x", head: "feat", base: "main" }) })).status).toBe(401);
 });

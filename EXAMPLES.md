@@ -489,6 +489,7 @@ Open the address it prints. Everything lives in memory, so it starts empty each 
 | [excalibrawl](apps/excalibrawl/README.md) | Workers AI decision models that can only pick from buckets drawing on one canvas; a cron starts the fight and every replay lands in R2 | Small |
 | [what-would-fantano-say](apps/what-would-fantano-say/README.md) | A paid model open to the public at about $5 per 100,000 uses: analysis on the phone, then a rate limit, Turnstile, an edge cache and a daily budget in front of one Workers AI call | Small (ffmpeg.wasm only on a failed decode) |
 | [at-lens](apps/at-lens/README.md) | The AT Protocol in one small Worker: handle to DID to PDS, the public firehose, and OAuth writing a record back, with no keys or bindings | Small |
+| [work-map](apps/work-map/README.md) | A small local model on wasm reads a repo's notes, READMEs and issues and lists the open work, who takes it and what overlaps, for $0 with no API or vector database | Small (23 MB model, downloaded once) |
 | [geoboxq](apps/geoboxq/README.md) | A Rust packing engine as wasm, nested boxes included, that also runs on a plain Bun server | Small |
 | [codesplitter](apps/codesplitter/README.md) | A code host for agents: every file a Durable Object, line-by-line concurrent edits, real git on Cloudflare Artifacts | Medium |
 | [qcrm](apps/qcrm/README.md) | A CRM on one Worker and one D1 database with an MCP server built in, a Rust analysis engine in the browser and signed webhooks | Medium |

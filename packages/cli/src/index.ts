@@ -773,7 +773,7 @@ async function generate(opts: { adopt: boolean; stage?: string; dev?: boolean })
   if (cpu !== undefined && !(Number.isInteger(cpu) && cpu >= 10 && cpu <= 300_000)) throw new Error(`worker.cpuMs: ${cpu} isn't a whole number of ms from 10 to 300000`);
   await mkdir(".rustybuns", { recursive: true });
   const guests = (await loadGuests(stack, loadRawConfig)).map((g) => g.guest);
-  await Bun.write(".rustybuns/alchemy.run.ts", generateAlchemy(stack, guests));
+  await Bun.write(".rustybuns/alchemy.run.ts", generateAlchemy(stack, guests, opts.dev ? undefined : opts.stage));   // a stage picks edge: "do" twins
   console.log("wrote .rustybuns/alchemy.run.ts");
   await writeEnvSchema(cfg);
   if (!cfg.worker) return;   // box-only: no wrangler.jsonc
