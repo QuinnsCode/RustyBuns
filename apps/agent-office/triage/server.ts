@@ -11,6 +11,7 @@
 //                               Mervin's running tally of conflicts avoided when one is kept (`tally`), and the release rings'
 //                               lines from scripts/rings.ts (`rings`, read at most every 5 minutes) for Ester's card
 //   GET  /__rb/line             the floor's open PRs and the ones merged in the last day (gh), for the gitpath screen (screens/)
+//   GET  /__rb/cpu              the whole Mac's CPU in percent, sampled about once a second while a page asks, and whether it stayed high (live/cpu.ts)
 //   GET  /__rb/reload           what the page is running and whether the server's code moved on (live/reload.ts)
 //   POST /__rb/reload/restart   restart the office (SIGTERM; the workers keep running) when office:mama is minding it
 //   POST /__rb/helpers/<name>   start one (ester, mervin or dexter) in the floor's repo that has its script, unless it is on it already.
@@ -30,6 +31,7 @@ export { startCiLoop } from "../live/ci-loop.ts";
 import { spread, spreadNow } from "../live/spread.ts";
 export { startSpreadWatch } from "../live/spread.ts";
 import { officeReload } from "../live/reload.ts";
+import { cpuWatch } from "../live/cpu.ts";
 import type { ContextReply } from "../live/replies.ts";
 import { CARRY_ON, ContextWatch, Meter, ModeWatch, nameOf, sessionLines, StallWatch, type Context, type Stall } from "../ester/dexter.ts";
 import { createHelpers, HELPERS, isHelper, repoWith, RINGS, ringsOf, type EsterState } from "../ester/run.ts";
@@ -58,6 +60,7 @@ export function officeTriage(
   gh?: Gh,
 ) {
   const mem = officeMem(dataDir, floors);
+  const cpu = cpuWatch();
   const hist = officeHistory(dataDir);
   const profDir = path.join(dataDir, "prof");
   const helpers = createHelpers();
@@ -75,6 +78,7 @@ export function officeTriage(
     const p = url.pathname;
     const only = (m: string) => ({ status: 405, body: { error: `${m} ${p}` } });
     if (p === "/__rb/mem") return method === "GET" ? { status: 200, body: mem() } : only("GET");
+    if (p === "/__rb/cpu") return method === "GET" ? { status: 200, body: cpu() ?? {} } : only("GET");
     if (p === "/__rb/reload") return method === "GET" ? { status: 200, body: reload.state() } : only("GET");
     if (p === "/__rb/reload/restart") {
       if (method !== "POST") return only("POST");

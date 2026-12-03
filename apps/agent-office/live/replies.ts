@@ -27,3 +27,6 @@ const Ask = obj({ id: text, floor: text, who: text, what: text, detail: text, si
 export type Ask = Of<typeof Ask>;
 /** GET /__rb/asks: the requests still waiting. */
 export const Asks = obj({ asks: arr(Ask, 10_000) });
+/** GET /__rb/cpu (live/cpu.ts): the whole Mac's CPU in percent with one decimal, and whether it stayed at 90% or more. */
+export const CpuReply = obj({ cpu: num(0, 100), high: bool(), at: num(0, Number.MAX_SAFE_INTEGER) });
+export type CpuReply = Of<typeof CpuReply>;
