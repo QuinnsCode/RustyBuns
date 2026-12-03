@@ -114,7 +114,7 @@ export const DEFAULT_PALETTE: Record<Slot, string> = {
   roll: "#5a6b3a", belt: "#3b2a1a", kit: "#1e2226", metal: "#c9a646", glow: "#fff8e0",
 };
 
-const SURFACE: Partial<Record<Slot, number>> = { skin: 1, lips: 1, eyeWhite: 2, iris: 2, pupil: 2, hair: 3, brow: 3 };
+const SURFACE: Partial<Record<Slot, number>> = { skin: 1, lips: 1, hair: 2, brow: 2, eyeWhite: 3, iris: 3, pupil: 3 };
 
 /** The bones, in skeleton order. `R` is the figure's own right (x < 0 when it faces +z). */
 export const BONES = ["hips", "spine", "chest", "neck", "head", "armR", "foreR", "handR", "armL", "foreL", "handL",
@@ -551,12 +551,36 @@ function hairline(a: number): number {
   return (2 * t3 - 3 * t2 + 1) * y1 + (t3 - 2 * t2 + t) * m1 + (-2 * t3 + 3 * t2) * y2 + (t3 - t2) * m2;
 }
 
+/**
+ * The face's heights, from adult averages measured on real faces (anthropometric tables, in cm), so the nose and the
+ * mouth sit where a face's do rather than where they looked right: the hairline to the root of the nose (tr-n), the
+ * root to the base of the nose (n-sn), the base to the chin (sn-gn), the base to where the lips meet (sn-sto), and how
+ * far the tip stands out from its base (sn-prn).
+ */
+const CANON_CM = { trN: 6.3, nSn: 5.4, snGn: 7.0, snSto: 2.2, snPrn: 2.0 };
+/**
+ * The brow, from the norms faces are drawn and restored to (cm, above the line through the pupils): its lower edge at
+ * its head (`low`), how much higher that edge is at the peak in a man's brow (`arch`; a woman's arches more), and its
+ * height at the head, the peak and the tail. Where it runs is set by the face itself: the head a little in from the
+ * eye's inner corner (`headIn`), the peak over the iris's outer edge, the tail on the line from the nose's wing through
+ * the eye's outer corner. That puts its top about 2.5 cm over the pupil, as measured faces have it.
+ */
+const BROW_CM = { low: 1.5, arch: 0.35, head: 1.0, peak: 0.8, tail: 0.25, headIn: 0.3 };
+/** The chin's bottom on the skull, head scale 1 from the eye line (its last ring, and the chin's swell over it). */
+const MENTON = -0.104;
+/** One centimetre in head units: the canon's hairline-to-chin over the skull's. */
+const CM = (hairline(0) - MENTON) / (CANON_CM.trN + CANON_CM.nSn + CANON_CM.snGn);
+/** The root of the nose (between the eyes), its base, and the line where the lips meet: head scale 1, from the eye line. */
+const NASION = hairline(0) - CANON_CM.trN * CM, SUBNASALE = NASION - CANON_CM.nSn * CM, STOMION = SUBNASALE - CANON_CM.snSto * CM;
+/** How far the nose stands out, over what its rings were drawn for (a tip 0.0235 off the face). */
+const NOSE_OUT = (CANON_CM.snPrn * CM) / 0.0235;
+
 function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
   const hs = d.hs, eyeY = d.eye, z0 = d.headZ, fur = o.top === "fur";
   const jaw = lerp(1.05, 0.93, d.g) + 0.03 * d.mu + 0.05 * fc.jaw, full = Math.max(0, d.fat), brow = lerp(1.25, 0.6, d.g) * (1 + 0.35 * fc.brow);
   // Where the eyes sit and how big they are, and the nose's length and width, from the face.
   const ex = 0.031 + 0.0022 * fc.eyeGap, er = 1 + 0.07 * fc.eyes, nl = 1 + 0.07 * fc.nose, nw = 1 + 0.16 * fc.noseWidth;
-  const tip = -0.054 * nl, wing = -0.041 * nl;
+  const tip = NASION - (NASION - SUBNASALE - 0.002) * nl, wing = tip + 0.013;
   const ctl = (grow = 0, lift = 0): Ctl[] => SKULL.map(([y, w, f, back, p]) => {
     const low = smooth(0, -0.07, y);                                   // 0 at the eyes, 1 at the jaw
     return { y: eyeY + (y + lift) * hs, w: (w * lerp(1, jaw, low) + 0.006 * full * low + grow) * hs, f: z0 + (f + grow) * hs, b: z0 + (back - grow) * hs + 0.006 * full * low, p };
@@ -576,7 +600,7 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
   // shallow dent in the skull under the lower lip (`mouthDent`, `v` up from the centre), so the groove over the chin can
   // sink below the face's surface. The dent is broad and soft: the skull's coarse triangles can't follow a sharp one,
   // and would poke through the mouth where they cut across it.
-  const MY = -0.0672, MW = 0.0232 * (1 + 0.04 * fc.lips), plump = lerp(0.85, 1.15, d.g) * (1 + 0.22 * fc.lips);
+  const MY = STOMION, MW = 0.0232 * (1 + 0.04 * fc.lips), plump = lerp(0.85, 1.15, d.g) * (1 + 0.22 * fc.lips);
   const mouthDent = (x: number, v: number) => 0.0017 * gauss(x, 0.018) * gauss(v + 0.0145, 0.005);
   // The face, as heights on the front of the skull.
   const face = (p: THREE.Vector3) => {
@@ -590,10 +614,14 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
     dz += 0.0022 * gauss(ax - ex - 0.014, 0.013) * gauss(y + 0.027, 0.0065);                    // the cheekbone, under the eye's outer half
     dz += 0.0026 * gauss(ax - ex, 0.014) * gauss(y + 0.014, 0.006);                            // the soft fullness under the lower lid
     dz += 0.0045 * gauss(ax - ex - 0.014, 0.0065) * gauss(y + 0.001, 0.009);                    // the skin wrapping the outer corner, over the ball
-    const down = clamp01((0.008 - y) / (0.008 - tip + 0.004));                                // 0 at the bridge, 1 at the tip
-    // the skin rising to meet the nose (its own mesh, below), so it grows out of the face instead of sitting on it
-    if (y < 0.014 && y > tip - 0.006) dz += lerp(0.002, 0.009, down ** 1.2) * gauss(x, lerp(0.009, 0.016 * nw, down)) * smooth(tip - 0.006, tip + 0.012, y);
-    dz -= 0.0018 * gauss(ax - 0.0185 * nw, 0.0026) * gauss(y - wing + 0.006, 0.006);          // the groove round each wing
+    const down = clamp01((NASION - y) / (NASION - tip + 0.004));                              // 0 at the bridge, 1 at the tip
+    // the skin rising to meet the nose (its own mesh, below), so it grows out of the face instead of sitting on it: from
+    // the brow's ridge down the bridge, where the nose's top dives under it, to the tip, with no edge at either end
+    if (y < NASION + 0.024 && y > tip - 0.006) {
+      dz += lerp(0.0028, 0.009 * NOSE_OUT, down ** 1.2) * gauss(x, lerp(0.0095, 0.016 * nw, down)) * smooth(tip - 0.006, tip + 0.012, y) * smooth(NASION + 0.024, NASION + 0.006, y);
+    }
+    dz += 0.0022 * gauss(ax - 0.0175 * nw, 0.006) * gauss(y - wing - 0.002, 0.007);           // the cheek filling up to each wing
+    dz -= 0.001 * gauss(ax - 0.0185 * nw, 0.0026) * gauss(y - wing + 0.006, 0.006);           // the crease round each wing, faint
     // the fold from each wing of the nose down past the corner of the mouth, soft, with the cheek full above it
     const fold = segDist(ax, y, 0.0215 * nw, wing - 0.002, MW + 0.0085, MY - 0.011);
     dz -= 0.0011 * gauss(fold, 0.0035) * smooth(wing + 0.004, wing - 0.004, y);
@@ -650,7 +678,7 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
     }
     return v.z;
   };
-  if (!fur) nose(m, X, Y, z0, hs, tip, nw, surf);
+  if (!fur) nose(m, X, Y, hs, tip, nw, surf, faceTone);
   // Eyes: a ball in each socket with a coloured iris and a pupil on its front, under lids that make an almond of it:
   // the upper lid covers the top of the iris, the lower one meets its bottom, so the eye looks out rather than stares.
   for (const s of [-1, 1]) {
@@ -688,13 +716,14 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
       out.set(xw, yw, z);
     };
     const at = new THREE.Vector3();
-    m.sheet(RINGS.length, AROUND, lidPoint,
-      // a dark lash line along the top edge, a fainter one along the bottom
-      (i, j) => { const sn = Math.sin(thOf(j)); return (i === 2 || i === 3) && Math.abs(Math.cos(thOf(j))) < 0.93 && (sn > 0.1 || (i === 2 && sn < -0.1)) ? "brow" : "skin"; },
+    // a dark lash line along the top edge, a fainter one along the bottom
+    const lash = (i: number, j: number) => { const sn = Math.sin(thOf(j)); return (i === 2 || i === 3) && Math.abs(Math.cos(thOf(j))) < 0.93 && (sn > 0.1 || (i === 2 && sn < -0.1)); };
+    m.sheet(RINGS.length, AROUND, lidPoint, (i, j) => (lash(i, j) ? "brow" : "skin"),
       () => [B.head, B.head, 0],
       // the rim catches the light, the crease and the corners sit in shadow, and the lid is a touch pinker than the face;
-      // out where it meets the face it takes the face's own tone, so no line shows there
+      // out where it meets the face it takes the face's own tone, so no line shows there. The lashes are solid hair.
       (i, j) => {
+        if (lash(i, j)) return [0, 0];
         const t = RINGS[i]!, th = thOf(j), up = Math.sin(th) > 0, corner = smooth(0.75, 1, Math.abs(Math.cos(th)));
         lidPoint(i, j, at);
         const [fl, sh] = faceTone(at), w = smooth(0.2, 0.38, t);
@@ -709,10 +738,7 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
     const ear = new THREE.Matrix4().makeTranslation(X(0.0745) * s, Y(-0.012), z0 - 0.012 * hs).multiply(new THREE.Matrix4().makeRotationY(-0.35 * s)).multiply(new THREE.Matrix4().makeRotationZ(-0.12 * s));
     if (!fur) m.tube([{ y: X(-0.026), w: X(0.004), f: X(0.006), b: X(-0.006) }, { y: X(-0.008), w: X(0.007), f: X(0.012), b: X(-0.014) }, { y: X(0.016), w: X(0.008), f: X(0.014), b: X(-0.018) }, { y: X(0.03), w: X(0.005), f: X(0.008), b: X(-0.012) }],
       { seg: 8, step: X(0.01), capTop: X(0.004), capBottom: X(0.004), m: ear, slot: "skin", skin: B.head, tone: () => [0.6, 0.1] });
-    const bm = new THREE.Matrix4().makeTranslation(X(0.032) * s, Y(0.0215), z0 + 0.0905 * hs).multiply(new THREE.Matrix4().makeRotationZ((Math.PI / 2 + 0.1) * -s)).multiply(new THREE.Matrix4().makeRotationX(0.42));
-    const bw = lerp(0.0036, 0.0022, d.g);
-    if (!fur) m.tube([{ y: X(-0.019), w: X(bw * 0.7), f: X(0.003), b: X(-0.003) }, { y: X(-0.004), w: X(bw), f: X(0.004), b: X(-0.003) }, { y: X(0.017), w: X(bw * 0.5), f: X(0.001), b: X(-0.004) }],
-      { seg: 6, step: X(0.009), capTop: X(0.003), capBottom: X(0.002), m: bm, slot: "brow", skin: B.head });
+    if (!fur) brows(m, X, Y, hs, s, d.g, ex, r / hs, nw, wing, surf, faceTone);
   }
   if (fur) return;
   mouth(m, X, Y, hs, MY, MW, plump, mouthDent, surf, faceTone);
@@ -775,38 +801,106 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
 }
 
 /**
+ * A brow, side `s`, lying on the skin: rings of points round its spine (the middle, ring 0) out to its edge, then rings
+ * of skin past it that lie a hair off the face and dive under it far out. The hair is thickest along the middle and thins out to its edges,
+ * sparse at the head and thinning to nothing at the tail, its colour coming in from the skin's own (with the face's
+ * shade) to the brow's, in clumps, so the brow has no outline. Its grain runs the way brow hair grows: up at the head,
+ * then out along the brow toward the temple, so the strands lie along it. `ex` and `er` are the eye's centre and size,
+ * `wing` the height of the nose's wing (head scale 1), `g` 0 for a man's brow and 1 for a woman's.
+ */
+function brows(m: Builder, X: (v: number) => number, Y: (v: number) => number, hs: number, s: number, g: number, ex: number, er: number,
+  nw: number, wing: number, surf: (y: number, x: number) => number, faceTone: (p: THREE.Vector3) => [number, number]) {
+  const inner = ex - 0.86 * 1.12 * er, outer = ex + 0.86 * 1.12 * er, limbus = ex + 0.5 * er + 0.14 * er, alaX = 0.0185 * nw;
+  const x0 = inner - BROW_CM.headIn * CM, low = BROW_CM.low * CM, arch = BROW_CM.arch * lerp(1, 1.6, g) * CM;
+  // the tail: on the line from the wing through the eye's outer corner, at the tail's own height
+  const tailY = low + 0.1 * CM, x1 = outer + ((outer - alaX) / (0.003 - wing)) * (tailY - 0.003);
+  const peakA = clamp01((limbus - x0) / (x1 - x0)), thin = lerp(1, 0.75, g);
+  /** The lower edge's height and the brow's height at `a` along it (0 at the head, 1 at the tail), head scale 1. */
+  const at = (a: number) => {
+    const rise = a < peakA ? smooth(0, peakA, a) : lerp(1, 0.25, smooth(peakA, 1, a));
+    const tall = a < peakA ? lerp(BROW_CM.head, BROW_CM.peak, a / peakA) : lerp(BROW_CM.peak, BROW_CM.tail, ((a - peakA) / (1 - peakA)) ** 0.8);
+    return [low + arch * rise, tall * thin * CM] as const;
+  };
+  const RINGS = [0, 0.25, 0.45, 0.62, 0.76, 0.87, 0.95, 1.1, 1.35, 1.7, 2.2], AROUND = 48, SKIN = 6;
+  const len = x1 - x0, tmp = new THREE.Vector3();
+  /** The brow's own coordinates at ring `i`, point `j`: along it (0 to 1, past the ends a little), up across it from its middle. */
+  const local = (i: number, j: number) => {
+    const th = ((-s * j) / AROUND) * Math.PI * 2, rho = RINGS[i]!, c = Math.cos(th), sn = Math.sin(th);
+    const a = 0.5 - 0.5 * c * (1 + 0.07 * rho);
+    return { a, ac: clamp01(a), up: Math.sign(sn) * Math.abs(sn) ** 0.55 * rho, rho };
+  };
+  const point = (i: number, j: number, out: THREE.Vector3) => {
+    const { a, ac, up, rho } = local(i, j), [lo, tall] = at(ac);
+    const x = x0 + a * len, y = lo + tall / 2 + (up * tall) / 2;
+    // a hair off the skin in the middle, on it at the edge, and under it past the edge
+    const lift = 0.0005 - 0.0009 * smooth(1.1, 2.2, rho);
+    out.set(X(x) * s, Y(y), surf(y, x) + X(lift));
+  };
+  /** How thick the hair is: 1 in the middle of the brow, 0 at its edge; sparser at the head, none at the tail's tip. */
+  const density = (i: number, j: number) => {
+    const { ac, rho } = local(i, j);
+    const ends = lerp(0.55, 1, smooth(0, 0.22, ac)) * smooth(1, 0.72, ac);
+    return clamp01(smooth(0.95, 0.3, rho) ** 1.3 * ends * (0.8 + 0.4 * hash(i * 3.7, j * 1.9, 7 + s)));
+  };
+  m.sheet(RINGS.length, AROUND, point, (i) => (i >= SKIN ? "skin" : "brow"), () => [B.head, B.head, 0],
+    // a brow point's tone is how thin the hair is there (1: the skin showing) and the face's own shade under it
+    (i, j) => {
+      point(i, j, tmp);
+      const [fl, sh] = faceTone(tmp);
+      return i >= SKIN ? [fl, sh] : [1 - density(i, j), sh];
+    },
+    (i, j, gr) => {
+      const { a, up } = local(i, j), [, tall] = at(clamp01(a)), phi = lerp(1.35, 0.25, smooth(0, 0.3, a)) - 0.2 * smooth(0.7, 1, a);
+      const u = a * len * hs, v = (up * tall * hs) / 2, c = Math.cos(phi), sn = Math.sin(phi);
+      // across the hairs in x, along them in y (the strands are drawn long in y): finer and shorter than the scalp's, a centimetre
+      gr.set((u * sn - v * c) * 1.5, (u * c + v * sn) * 4, 0);
+    });
+}
+
+/**
  * The nose, a piece of its own on the face (the skull's points are too far apart to model one in): a narrow bridge from
  * the brow, a tip that rounds under, a wing on each side and two nostrils under it. `surf(y, x)` is how far forward the
  * face is there (head scale 1); each ring's back sits deep in the face, so its sides meet the skin at a slope, not a step.
+ * Its length runs from `NASION` to `tip` and its depth is the canon's (`NOSE_OUT`). Its top dives under the skin of the
+ * brow, and its wings' tops under the cheeks, and up there it takes the face's own tone, so no seam shows where they meet.
  */
-function nose(m: Builder, X: (v: number) => number, Y: (v: number) => number, z0: number, hs: number, tip: number, nw: number, surf: (y: number, x: number) => number) {
-  const long = tip / -0.054;
-  // [y, half-width, how far it stands off the face], down the ridge from the tip to between the brows
-  const RIDGE: [number, number, number][] = [[tip - 0.002, 0.0098, 0.0205], [tip + 0.002, 0.0108, 0.0235], [tip + 0.01, 0.0074, 0.02], [-0.027 * long, 0.0052, 0.0138], [-0.008, 0.0054, 0.0072], [0.009, 0.0085, 0]];
+function nose(m: Builder, X: (v: number) => number, Y: (v: number) => number, hs: number, tip: number, nw: number,
+  surf: (y: number, x: number) => number, faceTone: (p: THREE.Vector3) => [number, number]) {
+  const len = NASION - tip, k = NOSE_OUT;
+  // [y, half-width, how far it stands off the face], down the ridge from the tip, up the bridge to between the eyes,
+  // and on under the skin of the brow
+  const RIDGE: [number, number, number][] = [[tip - 0.002, 0.0098, 0.0205 * k], [tip + 0.002, 0.0108, 0.0235 * k], [tip + 0.16 * len, 0.0074, 0.02 * k],
+    [tip + 0.43 * len, 0.0052, 0.0138 * k], [tip + 0.73 * len, 0.0052, 0.0072 * k], [NASION - 0.006, 0.006, 0.0022], [NASION + 0.002, 0.0072, -0.0004], [NASION + 0.012, 0.0095, -0.0035]];
   const ring = ([y, w, out]: [number, number, number], x = 0): Ctl => {
     const wide = lerp(1, nw, smooth(-0.02, tip, y)), face = surf(y, x);
-    return { y: Y(y), x: X(x), w: X(w * wide), f: face + X(out), b: face - X(1.6 * out + 0.004) };
+    return { y: Y(y), x: X(x), w: X(w * wide), f: face + X(out), b: face - X(1.6 * Math.max(0, out) + 0.004) };
   };
-  const front = surf(tip, 0) + X(0.0235);
+  const front = surf(tip, 0) + X(0.0235 * k);
   const flush = (p: THREE.Vector3) => smooth(Y(tip + 0.025), Y(tip), p.y) * 0.75;
+  // 0 low on the nose, 1 where it meets the face: there its tone is the face's
+  const blend = (own: [number, number], p: THREE.Vector3, from: number, to: number): [number, number] => {
+    const t = smooth(Y(from), Y(to), p.y), f = faceTone(p);
+    return [lerp(own[0], f[0], t), lerp(own[1], f[1], t)];
+  };
   m.tube(RIDGE.map((r) => ring(r)), {
     // twelve rings whatever its length, so every face of a build has the same number of points
-    seg: 16, step: X(0.011 - tip) / 12, capBottom: X(0.0075), front: 0.5, skin: B.head,
+    seg: 16, step: X(NASION + 0.014 - tip) / 12, capBottom: X(0.0075), front: 0.5, skin: B.head,
     // the nostrils: two dark ovals under the tip, either side of the skin between them
     slot: (y, p) => {
       if (y > Y(tip - 0.0025)) return "skin";
-      const nx = (Math.abs(p.x) / hs - 0.0047 * nw) / (0.0022 * nw), nz = ((front - p.z) / hs - 0.011) / 0.0052;
+      const nx = (Math.abs(p.x) / hs - 0.0047 * nw) / (0.0022 * nw), nz = ((front - p.z) / hs - 0.011 * k) / (0.0052 * k);
       return nx * nx + nz * nz < 1 ? "pupil" : "skin";
     },
     // the sides of the ridge turn from the light; the underside is in shadow
-    tone: (p, y) => [flush(p), y < Y(tip - 0.002) ? 0.55 : 0.3 * smooth(0.0025, 0.008, Math.abs(p.x) / hs) * smooth(Y(tip), Y(tip + 0.012), p.y)],
+    tone: (p, y) => blend([flush(p), y < Y(tip - 0.002) ? 0.55 : 0.3 * smooth(0.0025, 0.008, Math.abs(p.x) / hs) * smooth(Y(tip), Y(tip + 0.012), p.y)], p, NASION - 0.3 * len, NASION),
   });
-  // the wings: a teardrop each side, broad and round at the bottom, leaning in to the ridge as it narrows upward
+  // the wings: a teardrop each side, broad and round at the bottom, leaning in to the ridge as it narrows upward, its
+  // top under the cheek
   for (const s of [-1, 1]) {
-    const WING: [number, number, number, number][] = [[tip - 0.003, 0.0045, 0.0072, 0.0108], [tip + 0.003, 0.0052, 0.0088, 0.0108], [tip + 0.0095, 0.0028, 0.0035, 0.0088]];
+    const WING: [number, number, number, number][] = [[tip - 0.003, 0.0045, 0.0072 * k, 0.0108], [tip + 0.003, 0.0052, 0.0088 * k, 0.0108], [tip + 0.0095, 0.0028, -0.0005, 0.0088]];
     m.tube(WING.map(([y, w, out, x]) => ring([y, w, out], x * nw * s)), {
       seg: 10, step: X(0.004), capBottom: X(0.0035), capTop: X(0.004), skin: B.head, slot: "skin",
-      tone: (p) => [0.55 * flush(p), 0.3 * smooth(Y(tip + 0.002), Y(tip - 0.005), p.y)],
+      tone: (p) => blend([0.55 * flush(p), 0.3 * smooth(Y(tip + 0.002), Y(tip - 0.005), p.y)], p, tip + 0.003, tip + 0.009),
     });
   }
 }
@@ -1020,8 +1114,8 @@ float hNoise(vec3 x) {
 float hSkin, hEye, hHair, hCloth, hPore;`)
     .replace("#include <color_fragment>", `#include <color_fragment>
 hSkin = 1.0 - smoothstep(0.0, 0.5, abs(vSurface - 1.0));
-hEye = 1.0 - smoothstep(0.0, 0.5, abs(vSurface - 2.0));
-hHair = 1.0 - smoothstep(0.0, 0.5, abs(vSurface - 3.0));
+hEye = 1.0 - smoothstep(0.0, 0.5, abs(vSurface - 3.0));
+hHair = 1.0 - smoothstep(0.0, 0.5, abs(vSurface - 2.0));
 hCloth = 1.0 - smoothstep(0.0, 0.5, vSurface);
 // a pattern finer than a pixel would only shimmer: fade each one out as the figure gets far away
 float hPx = length(fwidth(vRest));
@@ -1039,12 +1133,15 @@ diffuseColor.rgb *= mix(1.0, 0.62 + hStrand * 0.8, hHair);
 float hWeave = mix(0.5, hNoise(vRest * 900.0), hFine);
 diffuseColor.rgb *= mix(1.0, 0.9 + 0.14 * hWeave + 0.08 * hNoise(vRest * 45.0), hCloth);`)
     .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-// Pores, strands and the weave are bumps too: tilt the surface by their slope, so a highlight breaks up on them.
-float hHeight = hSkin * hPore * 0.00035 + hHair * hStrand * 0.0012 + hCloth * hWeave * 0.0004;
+// Pores, strands and the weave are bumps too: tilt the surface by their slope, so a highlight breaks up on them. Each
+// pattern's own slope is weighed by how much of that surface the point is, so where one surface gives way to another
+// (a brow thinning out onto the skin) the weights' change is no slope of its own, and draws no line.
+vec2 hPoreD = vec2(dFdx(hPore), dFdy(hPore)), hStrandD = vec2(dFdx(hStrand), dFdy(hStrand)), hWeaveD = vec2(dFdx(hWeave), dFdy(hWeave));
+vec2 hSlope = hSkin * hPoreD * 0.00035 + hHair * hStrandD * 0.0012 + hCloth * hWeaveD * 0.0004;
 vec3 hDx = dFdx(-vViewPosition), hDy = dFdy(-vViewPosition);
 vec3 hR1 = cross(hDy, normal), hR2 = cross(normal, hDx);
 float hDet = dot(hDx, hR1);
-normal = normalize(abs(hDet) * normal - sign(hDet) * (dFdx(hHeight) * hR1 + dFdy(hHeight) * hR2));`)
+normal = normalize(abs(hDet) * normal - sign(hDet) * (hSlope.x * hR1 + hSlope.y * hR2));`)
     .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
 roughnessFactor = mix(roughnessFactor, 0.44 + hPore * 0.2 + hBlotch * 0.1, hSkin);
 roughnessFactor = mix(roughnessFactor, 0.06, hEye);
@@ -1091,13 +1188,15 @@ export function human(build: Build | BuildName, outfit: Outfit, palette: Palette
   const paint = (p: Palette) => {
     const col = geo.getAttribute("color") as THREE.BufferAttribute, c = new THREE.Color();
     const rgb = SLOTS.map((s) => { c.set(p[s] ?? (s === "iris" ? eye : undefined) ?? DEFAULT_PALETTE[s]); return [c.r, c.g, c.b] as const; });
-    const skin = SLOTS.indexOf("skin"), hair = SLOTS.indexOf("hair"), [sr, sg, sb] = rgb[skin]!;
+    const skin = SLOTS.indexOf("skin"), hair = SLOTS.indexOf("hair"), brow = SLOTS.indexOf("brow"), [sr, sg, sb] = rgb[skin]!;
     for (let i = 0; i < slots.length; i++) {
       const [r, g, bl] = rgb[slots[i]!]!, flush = tone[i * 2]! * 0.55, lit = 1 - 0.42 * tone[i * 2 + 1]!;
       // flushed skin keeps its red and loses green and blue; shaded skin goes darker and a little warmer
       if (slots[i] === skin) col.setXYZ(i, r * lerp(1, 1.06, flush) * lit, g * lerp(1, 0.66, flush) * lit * lit, bl * lerp(1, 0.64, flush) * lit * lit);
       // thin hair is the skin under it, darkened a little by the few hairs there
       else if (slots[i] === hair) { const th = tone[i * 2]! * 0.9; col.setXYZ(i, lerp(r, sr * 0.9, th), lerp(g, sg * 0.88, th), lerp(bl, sb * 0.88, th)); }
+      // a thin brow is the skin under it, in the face's shade, so it has no outline (the lashes are solid: tone 0)
+      else if (slots[i] === brow) { const th = tone[i * 2]!; col.setXYZ(i, lerp(r, sr * lit, th), lerp(g, sg * lit * lit, th), lerp(bl, sb * lit * lit, th)); }
       else col.setXYZ(i, r, g, bl);
     }
     col.needsUpdate = true;

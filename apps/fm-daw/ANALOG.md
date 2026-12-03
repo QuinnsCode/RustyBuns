@@ -155,7 +155,7 @@ PCBWay lists 10 bare boards at $5 and doesn't publish a through-hole rate per jo
 
 ### A pedal on a DSP chip, timed (#4938)
 
-**On a Cortex-M7: no, not as the solver is now, even at 1×. On a Cortex-A board: yes, one pedal, even at 4×.** `bun scripts/pedal-bench.ts` runs each pedal's netlist in TypeScript and in native Rust (`native/crates/fm_daw/examples/pedal_bench.rs`, release build), knob at 10 and the riff at 0.5 V, and counts the Newton iterations per sample. On the builder (M1 Max, about 3.2 GHz):
+**On a Cortex-M7: no, not as the solver is now, even at 1×. On a Cortex-A board: yes, one pedal, even at 4×.** `bun scripts/pedal-bench.ts` runs each pedal's netlist in TypeScript and in native Rust (`native/crates/q_amp/examples/pedal_bench.rs`, release build), knob at 10 and the riff at 0.5 V, and counts the Newton iterations per sample. On the builder (M1 Max, about 3.2 GHz):
 
 | Pedal | Unknowns, ports | TS ns / sample | Rust ns / sample | Newton iterations (mean, most) | Host cycles / sample |
 |---|---|---|---|---|---|

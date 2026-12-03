@@ -32,6 +32,9 @@ type Spec = {
   env?: number;
   /** How the surface wears (see `Wear`). */
   wear?: Wear;
+  /** Hexagonal holes drawn in code in place of the folder's alpha and normal maps: flat-topped hexagons in staggered
+   * columns, `pitch` metres from one row's centre to the next, `web` the steel left between two holes. */
+  hex?: { pitch: number; web: number };
 };
 
 /** Use, drawn in the shader with no extra textures: `chip` is the colour where the finish has rubbed through on an
@@ -55,6 +58,10 @@ export const SURFACES = {
    * the sky, so it stays the darkest, most neutral black on the box, with a little sheen at a low angle; its hole grid
    * shows up close, and the drivers behind it only faintly. */
   mesh: { dir: "grille", tile: 0.05, tint: 0x222222, roughness: 0.46, metalness: 0.25, alpha: true, normalScale: 0.7, backing: 0.78, env: 0.55, wear: { chip: 0x333333, scuff: 0.2, matte: 0.42 } },
+  /** The 12" hung box's grille: the same black powder-coated steel punched with hexagons, not round holes, as its
+   * front photo shows them: 8.3 mm across the flats on a 9.6 mm row pitch (so 8.3 mm column to column), a 1.3 mm web
+   * (measured off the photo against the box's published 330 mm front height). */
+  hex: { dir: "grille", tile: 0.05, tint: 0x2c2d30, roughness: 0.44, metalness: 0.3, alpha: true, normalScale: 1, backing: 0.5, env: 0.6, hex: { pitch: 0.0096, web: 0.0013 }, wear: { chip: 0x333333, scuff: 0.2, matte: 0.42 } },
   /** Woven grille cloth (a guitar cab's front). */
   cloth: { tile: 0.12, tint: 0x8a8070, roughness: 1, metalness: 0, color: true },
   /** Tolex: black textured vinyl over a guitar amp's ply. */
@@ -74,6 +81,13 @@ export const SURFACES = {
   coat: { dir: "plastic", tile: 0.35, tint: 0x8c8c8c, roughness: 1, metalness: 0, color: true, normalScale: 0.45, wear: { chip: 0x6a6866, stipple: 1.4, scuff: 0.45, matte: 0.82, speck: 1 } },
   /** A line array box's side cheeks: an olive-grey pebble-coat panel (flat colour, no photo map), set off against the black shell. */
   cheek: { dir: "plastic", tile: 0.35, tint: 0x3a3c33, roughness: 0.92, metalness: 0, normalScale: 0.8, wear: { chip: 0x9a988c, stipple: 1.4, scuff: 0.3, matte: 0.75, speck: 1, fleck: 0.5 } },
+  /** The 12" hung box's shell (the VTX A12's): a near-black sprayed coat with a fine, tight texture and no pale
+   * granules, a low satin that gives back little of the sky, so its edges catch a soft highlight and it stays black; rubbed dark grey where
+   * it wears. */
+  jet: { dir: "plastic", tile: 0.35, tint: 0x1a1b1c, roughness: 0.62, metalness: 0, normalScale: 0.6, env: 0.6, wear: { chip: 0x3c3d3f, stipple: 1.8, scuff: 0.35, matte: 0.58, speck: 0.1, fleck: 0.25 } },
+  /** That box's rigging plates, lugs and angle pocket: black powder-coated steel with a satin sheen, worn to bare
+   * steel at the corners. */
+  rig: { dir: "steel", tile: 0.5, tint: 0x1b1c1e, roughness: 0.42, metalness: 0.55, normalScale: 0.3, env: 0.7, wear: { chip: 0x8e9095, metal: 1, stipple: 0.3, scuff: 0.5, matte: 0.4 } },
   /** A dance-stack horn's lining: bright silver paint on moulded fibreglass with a soft sheen (as the Res2 photo shows it) (flat colour, the plastic's fine relief),
    * greyed where hands and road dust have rubbed it, scuffed where the boxes are stacked. */
   horn: { dir: "plastic", tile: 0.35, tint: 0xaaadb0, roughness: 0.3, metalness: 0.58, normalScale: 0.18, wear: { chip: 0x7d786d, stipple: 0.35, scuff: 0.7, matte: 0.45 } },
@@ -103,7 +117,7 @@ export type SurfaceOptions = {
 /** The texture files a surface loads, relative to `base` (for a service worker's or a bundler's list). */
 export function surfaceFiles(name: SurfaceName): string[] {
   const s: Spec = SURFACES[name];
-  return [s.color && "color", "normal", "rough", s.alpha && "alpha"].filter(Boolean).map((m) => `${s.dir ?? name}/${m}.jpg`);
+  return [s.color && "color", !s.hex && "normal", "rough", s.alpha && !s.hex && "alpha"].filter(Boolean).map((m) => `${s.dir ?? name}/${m}.jpg`);
 }
 
 /** One surface as a material, and a promise that settles once its maps have loaded (at once for `low`). */
@@ -121,14 +135,70 @@ export function surface(name: SurfaceName, { base, quality = "high", loader = ne
       ok(t);
     }, undefined, () => no(new Error(`surface ${name}: no ${map} map at ${base}`)));
   });
+  const holes = s.hex ? hexMaps(s.hex.pitch, s.hex.web) : undefined;
+  if (holes) {
+    material.normalMap = holes.normal;
+    material.normalScale.setScalar(s.normalScale ?? 1);
+    see(material, holes.alpha);
+  }
   const ready = Promise.all([
     s.color ? load("color", true).then((t) => void (material.map = t)) : undefined,
-    load("normal", false).then((t) => { material.normalMap = t; material.normalScale.setScalar(s.normalScale ?? 1); }),
+    holes ? undefined : load("normal", false).then((t) => { material.normalMap = t; material.normalScale.setScalar(s.normalScale ?? 1); }),
     load("rough", false).then((t) => void (material.roughnessMap = t)),
-    s.alpha ? load("alpha", false).then((t) => see(material, t)) : undefined,
+    s.alpha && !holes ? load("alpha", false).then((t) => see(material, t)) : undefined,
   ]).then(() => void (material.needsUpdate = true));
   patch(material, s.alpha ? s.backing ?? 0 : 0, s.wear, s.env);
   return { material, ready };
+}
+
+/**
+ * A hex-punched sheet's alpha and normal maps, drawn in code: flat-topped hexagons in columns `pitch` * sqrt(3) / 2
+ * apart, every other column dropped half a pitch, so the holes nest. One copy covers 12 columns by 10 rows (so it
+ * tiles without a seam), its repeat set in metres like the photo maps'. The web stands a little proud of the holes'
+ * bevelled edges, so it catches light along each hexagon's sides.
+ */
+export function hexMaps(pitch: number, web: number, size = 512): { alpha: THREE.DataTexture; normal: THREE.DataTexture } {
+  const cx = (pitch * Math.sqrt(3)) / 2, W = 12 * cx, H = 10 * pitch, a = (pitch - web) / 2, px = W / size;
+  // the hex distance (an apothem) from the nearest hole's centre
+  const dist = (x: number, y: number) => {
+    let best = Infinity;
+    const k0 = Math.round(x / cx);
+    for (let k = k0 - 1; k <= k0 + 1; k++) {
+      const off = ((k % 2) + 2) % 2 ? pitch / 2 : 0, r = Math.round((y - off) / pitch);
+      for (let j = r - 1; j <= r + 1; j++) {
+        const dx = Math.abs(x - k * cx), dy = Math.abs(y - (j * pitch + off));
+        best = Math.min(best, Math.max(dy, (dx * Math.sqrt(3)) / 2 + dy / 2));
+      }
+    }
+    return best;
+  };
+  const step = (e0: number, e1: number, v: number) => { const t = Math.min(1, Math.max(0, (v - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+  const height = new Float32Array(size * size), alpha = new Uint8Array(size * size * 4), normal = new Uint8Array(size * size * 4);
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    const d = dist(((i + 0.5) / size) * W, ((j + 0.5) / size) * H), o = (j * size + i) * 4;
+    const v = Math.round(255 * step(a - px * 0.7, a + px * 0.7, d));
+    alpha.set([v, v, v, 255], o);
+    height[j * size + i] = 0.0005 * step(a, a + web * 0.45, d);
+  }
+  const hy = H / size;
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    const at = (u: number, v: number) => height[((v + size) % size) * size + ((u + size) % size)]!;
+    const du = (at(i + 1, j) - at(i - 1, j)) / (2 * px), dv = (at(i, j + 1) - at(i, j - 1)) / (2 * hy);
+    const n = new THREE.Vector3(-du, -dv, 1).normalize();
+    normal.set([Math.round((n.x * 0.5 + 0.5) * 255), Math.round((n.y * 0.5 + 0.5) * 255), Math.round((n.z * 0.5 + 0.5) * 255), 255], (j * size + i) * 4);
+  }
+  const tex = (data: Uint8Array) => {
+    const t = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(1 / W, 1 / H);
+    t.magFilter = THREE.LinearFilter;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    t.anisotropy = 8;
+    t.needsUpdate = true;
+    return t;
+  };
+  return { alpha: tex(alpha), normal: tex(normal) };
 }
 
 /** Lays an alpha map of holes on, blended rather than cut: a cut (alpha test) turns 3 mm holes into crawling noise
@@ -247,7 +317,7 @@ function patch(material: THREE.MeshStandardMaterial, backing: number, wear?: Wea
 export function gearSurfaces(opts: SurfaceOptions): { look: GearLook; ready: Promise<void> } {
   const flat = gearLook(), loader = opts.loader ?? new THREE.TextureLoader();
   const pick = (name: SurfaceName) => surface(name, { ...opts, loader });
-  const parts = { paint: pick("plastic"), grille: pick("grille"), metal: pick("aluminium"), rubber: pick("rubber"), panel: pick("steel"), tolex: pick("tolex"), mesh: pick("mesh"), coat: pick("coat"), cheek: pick("cheek"), horn: pick("horn"), grime: pick("grime"), violet: pick("violet"), satin: pick("satin"), facet: pick("horn"), hollow: pick("satin"), shade: pick("violet"), turbo: pick("turbo") };
+  const parts = { paint: pick("plastic"), grille: pick("grille"), metal: pick("aluminium"), rubber: pick("rubber"), panel: pick("steel"), tolex: pick("tolex"), mesh: pick("mesh"), hex: pick("hex"), coat: pick("coat"), cheek: pick("cheek"), jet: pick("jet"), rig: pick("rig"), horn: pick("horn"), grime: pick("grime"), violet: pick("violet"), satin: pick("satin"), facet: pick("horn"), hollow: pick("satin"), shade: pick("violet"), turbo: pick("turbo") };
   // the violet down a horn cell, darkened per vertex toward the throat (gear.ts's `fade`)
   parts.shade.material.vertexColors = true;
   // the Res2's horn lining, and its coat down the bass mouth: shade baked into each vertex (gear.ts's `shaded`)
@@ -260,6 +330,6 @@ export function gearSurfaces(opts: SurfaceOptions): { look: GearLook; ready: Pro
   lid.map = null;
   const lidReady = parts.paint.ready.then(() => { lid.normalMap = parts.paint.material.normalMap; lid.roughnessMap = parts.paint.material.roughnessMap; lid.needsUpdate = true; });
   const look: GearLook = { ...flat, paint: parts.paint.material, grille: parts.grille.material, metal: parts.metal.material, rubber: parts.rubber.material, panel: parts.panel.material, tolex: parts.tolex.material, lid,
-    mesh: parts.mesh.material, coat: parts.coat.material, cheek: parts.cheek.material, horn: parts.horn.material, grime: parts.grime.material, violet: parts.violet.material, satin: parts.satin.material, facet: parts.facet.material, hollow: parts.hollow.material, shade: parts.shade.material, turbo: parts.turbo.material };
+    mesh: parts.mesh.material, hex: parts.hex.material, coat: parts.coat.material, cheek: parts.cheek.material, jet: parts.jet.material, rig: parts.rig.material, horn: parts.horn.material, grime: parts.grime.material, violet: parts.violet.material, satin: parts.satin.material, facet: parts.facet.material, hollow: parts.hollow.material, shade: parts.shade.material, turbo: parts.turbo.material };
   return { look, ready: Promise.all([...Object.values(parts).map((p) => p.ready), lidReady]).then(() => {}) };
 }

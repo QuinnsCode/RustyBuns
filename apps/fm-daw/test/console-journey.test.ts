@@ -4,7 +4,7 @@
 // past the real channels stay dark.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab, until } from "../../../scripts/chrome.ts";
-import { chrome, hasChrome, useBrowser, vite } from "./browser-kit.ts";
+import { chrome, hasChrome, noDraws, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
 setDefaultTimeout(240_000); // a jam room in software GL on CI's runners
 useBrowser("--autoplay-policy=no-user-gesture-required");
@@ -15,6 +15,9 @@ interface Console { strips: number; lit: number; channels: Strip[]; booth: { gla
 test.skipIf(!hasChrome)("sitting at the console opens the mixer, and a channel's fader takes its meter down", async () => {
   const tab = await openTab(chrome.cdp, { w: 1280, h: 720 });
   try {
+    // the meters fall a little each frame (dt capped at 50 ms), so a room drawn in software at seconds a frame
+    // took longer than any budget to bring one down: nothing here reads pixels, so the frames skip the drawing
+    await noDraws(tab);
     await load(chrome.cdp, tab, `${vite.url}jam.html?room=console-journey&studio=live-room&quality=low`, 0);
     const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
     await until(tab, "!!window.qjam", "the room", 60_000);
@@ -32,7 +35,8 @@ test.skipIf(!hasChrome)("sitting at the console opens the mixer, and a channel's
     await until(tab, "qjam.console().channels.some((s) => s.meter > 0.3)", "a strip's meter moving with the groove", 60_000);
     const loud = await page<Strip>("qjam.console().channels.reduce((a, b) => (b.meter > a.meter ? b : a))");
     await page(`qjam.channel(${JSON.stringify(loud.id)}, { fader: 0 })`);
-    await until(tab, `(() => { const s = qjam.console().channels.find((x) => x.id === ${JSON.stringify(loud.id)}); return s.fader === 0 && s.meter < 0.05; })()`, "that channel's meter down with its fader", 30_000);
+    const strip = `qjam.console().channels.find((x) => x.id === ${JSON.stringify(loud.id)})`;
+    await waitFor(tab, "that channel's meter down with its fader", `(() => { const s = ${strip}; return s.fader === 0 && s.meter < 0.05; })()`, 30_000, strip);
     expect(await page<boolean>(`qjam.console().channels.some((s) => s.id !== ${JSON.stringify(loud.id)} && s.meter > 0.1)`)).toBe(true);
   } finally { await tab.close(); }
 });

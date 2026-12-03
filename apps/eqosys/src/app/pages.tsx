@@ -63,10 +63,15 @@ export const MESSAGES: Record<string, string> = {
 };
 
 const nameOf = (id: string) => cardOf(id, ourApp(id)?.name ?? id).name;
-/** An app's card: ours from cards.json, a studio's game from its own line. */
-const cardFor = (app: QApp) => app.blurb === undefined ? cardOf(app.id, app.name) : { ...cardOf(app.id, app.name), blurb: app.blurb };
-/** "by Acme · " on a studio's game. */
-const byOf = (app: QApp) => isListing(app) ? `by ${app.studio.name} · ` : "";
+/** The card's line when a studio left it out: the page and its tile still say what it is, with no empty gap. */
+export const NO_BLURB = { game: "A new game, fresh in the Library.", suite: "A new app, fresh in the Library." } as const;
+/** An app's card: ours from cards.json, a studio's game from its own line (or NO_BLURB). */
+const cardFor = (app: QApp) => {
+  const c = cardOf(app.id, app.name), line = (app.blurb ?? c.blurb).trim();
+  return { ...c, blurb: line || (isListing(app) ? NO_BLURB[app.kind === "suite" ? "suite" : "game"] : "") };
+};
+/** "by Acme" on a studio's game. */
+const byOf = (app: QApp) => isListing(app) ? `by ${app.studio.name}` : "";
 
 const day = (t: number) => (t ? new Date(t).toISOString().slice(0, 10) : "not yet");
 
@@ -383,6 +388,9 @@ const HOME_CSS = `
    with a margin either side left clear (a streamer's camera or chat sits there). */
 .home.detail.game-page{width:min(100%,120rem)}
 .game-page .words{display:grid;gap:1rem;align-content:center;min-width:0}
+.game-page .row{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .9rem}.game-page .row .mut{font-size:.85rem}
+.game-page .fresh{display:flex;align-items:center;justify-content:space-between;gap:.8rem;margin:0 0 .8rem;padding:.5rem .5rem .5rem 1rem;border-radius:14px}
+.game-page .fresh .shut{display:grid;place-items:center;width:2.4rem;height:2.4rem;flex:none;border-radius:999px;color:var(--mut)}.game-page .fresh .shut svg{width:1.1rem;height:1.1rem}
 .game-page .keep h2{font-size:.95rem;margin:0 0 .3rem}.game-page .keep ul{margin:0;padding-left:1.1rem}
 @media(min-width:60rem){.home.detail.game-page{padding-inline:clamp(0rem,6vw - 2rem,8rem)}
  .game-page .pane{grid-template-columns:minmax(0,1.7fr) minmax(19rem,1fr);gap:1.6rem 2.2rem;align-items:center;padding:1.6rem}
@@ -502,7 +510,7 @@ function Tile({ app, mine, unlocks }: { app: QApp; mine: Used; unlocks: Unlocks 
       <Shot app={app} />
       <span className="cap">
         <span className="name"><b><a className="title" href={`/app/${app.id}`}>{c.name}</a></b><Badge m={app.maturity ?? "alpha"} /></span>
-        {(byOf(app) || whatOf(app, mine) || t) && <small>{byOf(app)}{whatOf(app, mine)}{t && <span className="tally"><Trophy />{t[0]}/{t[1]}</span>}</small>}
+        {(byOf(app) || whatOf(app, mine) || t) && <small>{[byOf(app), whatOf(app, mine)].filter(Boolean).join(" · ")}{t && <span className="tally"><Trophy />{t[0]}/{t[1]}</span>}</small>}
       </span>
     </div>
   );
@@ -581,15 +589,22 @@ const ROW_ICONS: Record<Genre, string[]> = {
   Business: ["M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16", "M4 6h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"],
 };
 const CHEVRON = ["m6 9 6 6 6-6"];
+/** How long a studio's game counts as new on Home's "New in the Library". */
+const NEW_FOR = 30 * 86_400_000;
+// lucide: x.
+const SHUT = ["M18 6 6 18", "m6 6 12 12"];
 
 /** Home: codeSplitter up top, the ones you opened last, then a row a category (Games, Productivity, Business), each one folding shut,
  * yours first (most recent first), then the featured ones, then the rest in catalogue order; friends beside. */
-function Library({ apps, mine, unlocks, hub, side }: { apps: QApp[]; mine: Member | undefined; unlocks: Unlocks; hub: HubState | null; side: Side | null }) {
+function Library({ apps, mine, unlocks, hub, side, now = Date.now() }: { apps: QApp[]; mine: Member | undefined; unlocks: Unlocks; hub: HubState | null; side: Side | null; now?: number }) {
   const used = new Map(mine?.apps.map((a) => [a.app, a]));
   const recent = (a: QApp) => used.get(a.id)?.last_at ?? -1;
   const sorted = (list: QApp[]) => [...list].sort((a, b) => recent(b) - recent(a) || +!!b.featured - +!!a.featured);
   const top = apps.find((a) => a.hero) ?? sorted(apps.filter((a) => a.featured))[0] ?? apps[0]!;
   const last = sorted(apps.filter((a) => used.has(a.id) && a.id !== top.id)).slice(0, 4);
+  // New in the Library (#7047): a studio's game listed in the last 30 days that you haven't played yet, newest first, so it
+  // isn't the 14th card of a sideways row on a phone. Once you've played it, it moves up to "Pick up where you left off".
+  const fresh = apps.filter(isListing).filter((a) => a.state === "listed" && now - a.at < NEW_FOR && !used.has(a.id) && a.id !== top.id).sort((a, b) => b.at - a.at).slice(0, 4);
   return (
     <div className="lib">
       <div className="main">
@@ -600,6 +615,14 @@ function Library({ apps, mine, unlocks, hub, side }: { apps: QApp[]; mine: Membe
             <h2>Pick up where you left off</h2>
             <div className="recent">{last.map((a) => (
               <div key={a.id} className="glass"><Shot app={a} /><span className="w"><b><a className="title" href={`/app/${a.id}`}>{cardFor(a).name}</a></b><small>{whatOf(a, used.get(a.id))}</small></span><PlayLink app={a} small /></div>
+            ))}</div>
+          </section>
+        )}
+        {fresh.length > 0 && (
+          <section aria-label="New in the Library">
+            <h2>New in the Library</h2>
+            <div className="recent">{fresh.map((a) => (
+              <div key={a.id} className="glass"><Shot app={a} /><span className="w"><b><a className="title" href={`/app/${a.id}`}>{cardFor(a).name}</a></b><small>by {a.studio.name}</small></span><PlayLink app={a} small /></div>
             ))}</div>
           </section>
         )}
@@ -648,12 +671,15 @@ function nextStep(app: QApp) {
 
 /** The streaming-service page for one app: big picture, the long words, its badge, Play it. */
 /** An app's page, its Library listing: Play (its site, where the player signs in) and Keep (what eqosys keeps of them in it: unlocks and cloud saves, from saves.ts `slotsOf`). */
-export function AppPage({ app, mine, unlocks, saves = [], t0 }: { app: QApp; mine: Member["apps"][number] | undefined; unlocks: Unlocks; saves?: { slot: string; at: number }[]; t0: number }) {
+export function AppPage({ app, mine, unlocks, saves = [], t0, out, fresh }: { app: QApp; mine: Member["apps"][number] | undefined; unlocks: Unlocks; saves?: { slot: string; at: number }[]; t0: number;
+  /** Signed out: Play asks for an account first and comes back here (back.ts); Keep, and anything of anyone's, isn't shown. */ out?: boolean;
+  /** Just made an account from here: the character maker is offered, once, and can be closed. */ fresh?: boolean }) {
   const c = cardFor(app), t = tally(app, unlocks), m = app.maturity ?? "alpha", url = playOf(app), clips = clipsOf(app.id);
   return (
     <Glass t0={t0} css={HOME_CSS}>
       <div className="home detail game-page">
         <a className="back" href="/">&larr; Library</a>
+        {fresh && <p className="glass fresh" role="status"><span>You're in. <a href="/?tab=account&new=1">Make your character</a> now, or later on Me.</span><a className="shut" href={`/app/${app.id}`} aria-label="Close" title="Close"><Icon d={SHUT} /></a></p>}
         <section className="pane">
           <div className="reel">
           <span className="shot" data-reel={clips.length ? "" : undefined}>{app.shot ? <img src={`/cards/${app.id}.jpg`} alt="" /> : <Art id={app.id} />}</span>
@@ -665,15 +691,16 @@ export function AppPage({ app, mine, unlocks, saves = [], t0 }: { app: QApp; min
           <div className="words">
           {c.kicker && <span className="kick">{c.kicker}</span>}
           <h1>{c.name}</h1>
-          <div className="facts"><Badge m={m} /><span>{m}</span><span>{app.genre}</span><span>{whatOf(app, mine) ?? "New to you"}</span>{t && <span className="tally"><Trophy />{t[0]}/{t[1]} achievements</span>}</div>
-          <p className="blurb">{c.blurb}</p>
+          <div className="facts"><Badge m={m} /><span>{m}</span><span>{app.genre}</span>{byOf(app) && <span>{byOf(app)}</span>}<span>{whatOf(app, mine) ?? "New to you"}</span>{t && <span className="tally"><Trophy />{t[0]}/{t[1]} achievements</span>}</div>
+          {c.blurb && <p className="blurb">{c.blurb}</p>}
           {c.more && <p className="more">{c.more}</p>}
-          <div className="row">{url ? <a className="play" href={url}>{ctaOf(app, c)} <Out /></a> : <span className="mut">{app.soon ? "Coming soon." : "Not open yet."}{" "}{nextStep(app)}</span>}</div>
-          <section className="keep" aria-label="Keep">
+          <div className="row">{url && out ? <><a className="play" href={`/app/${app.id}/signin`}>{ctaOf(app, c)}</a><span className="mut">Sign in or make a free account first, then you're back here.</span></>
+            : url ? <a className="play" href={url}>{ctaOf(app, c)} <Out /></a> : <span className="mut">{app.soon ? "Coming soon." : "Not open yet."}{" "}{nextStep(app)}</span>}</div>
+          {!out && <section className="keep" aria-label="Keep">
             <h2>Keep</h2>
             {saves.length ? <ul>{saves.map((s) => <li key={s.slot}>{s.slot}, saved {ago(s.at)}</li>)}</ul>
               : <p className="mut">Nothing kept yet. Sign in from the game and its saves follow you to every device.</p>}
-          </section>
+          </section>}
           </div>
         </section>
       </div>
@@ -781,7 +808,8 @@ export function Home({ apps = APPS, me, mine, hub, side, everyone, unlocks, coun
         <div className="menu">
           <section className="pane top">
             <div className="brand"><span><i /><b>{NAME}</b></span><a className="avatar" href="/?tab=account" title={me.name || me.email} aria-label="Me">{(me.name || me.email).slice(0, 1)}</a></div>
-            <h1>{greeting(t0)}</h1>
+            {/* Just signed up (?new=1 on Me): not "Welcome back". */}
+            <h1>{tab === "account" && making ? "Welcome." : greeting(t0)}</h1>
             {messageOf(error) && <p className="bad" role="alert">{messageOf(error)}</p>}
           </section>
           <nav className="tabs" aria-label="eqosys">

@@ -37,7 +37,7 @@ import { ConflictSavedCounter } from "./stats.ts";
 import { lintedMerge } from "./lint.ts";
 import { DocStore } from "./doc-store.ts";
 import { sha256 as sha } from "./util.ts";
-import { apply, empty, MAX_OPS, MERGE_ASK, mergeWords, parseOps, PROTOCOL, replay, text, type Applied, type Doc, type Line, type FileCommit, type FileCommitted, type FileTexts, type MergeReply, type Op } from "./lines.ts";
+import { apply, empty, MAX_OPS, MERGE_ASK, mergeWords, parseOps, PROTOCOL, replay, text, type Applied, type Doc, type Line, FileGitAsk, type FileCommit, type FileCommitted, type FileTexts, type MergeReply, type Op } from "./lines.ts";
 import type { Live } from "./policy.ts";
 import { pad10 } from "./util.ts";
 import { FileLine, FileReply } from "./reply-shapes.ts";
@@ -469,11 +469,33 @@ export class FileDurableObject {
       const { commit, content, published } = await done;
       return json({ commit, content, published } satisfies FileCommitted);
     }
+    if (req.method === "POST" && route === "git") {
+      // The worker made the git commit after this file's commit: the Commits panel shows git's sha from now on (#7044).
+      // Not in DO_ROUTES, so only the app calls it. It waits behind a commit in flight, which may be the one it names.
+      const ask = need(await readBody(req), FileGitAsk);
+      if (ask instanceof Response) return ask;
+      const done = this.queue.then(() => this.learnGit(ask.git, ask.sha));
+      this.queue = done.catch(() => {});
+      return json({ ok: await done });
+    }
     if (req.method === "GET" && route === "commits") {
       const m: Map<string, Commit> = await this.ctx.storage.list({ prefix: "commit:" });
       return json([...m.values()].reverse());
     }
     return fail("NoSuchRoute", "not found");
+  }
+
+  /** Mark the commit with codeSplitter's id `sha` (or, without one, the newest still waiting) as carried by git's `git`. */
+  async learnGit(git: string, sha?: string) {
+    for (let n = this.commits; n > 0; n--) {
+      const key = "commit:" + pad10(n), c: Commit | undefined = await this.ctx.storage.get(key);
+      if (!c || (!sha && c.git)) return false;
+      if (sha && c.sha !== sha) continue;
+      await this.ctx.storage.put(key, { ...c, git } satisfies Commit);
+      this.broadcast({ type: "git", sha: c.sha, git });
+      return true;
+    }
+    return false;
   }
 
   async commit(by: string, message?: string) {

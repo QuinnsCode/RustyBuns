@@ -224,7 +224,7 @@ to south, and hills level off at its edges. The building blocks size themselves 
 
 | Call | Gives |
 |---|---|
-| `world({ orbit, distance, angle })` | The scene, a camera looking down at an angle, the renderer, resizing and the loop. Returns `{ scene, camera, renderer }` |
+| `world({ orbit, distance, angle })` | The scene, a camera looking down at an angle, the renderer, resizing and the loop, and the visitor's camera controls (below). `orbit` (radians a second) sets the pan, which starts at half of it. Returns `{ scene, camera, renderer }` |
 | `ground({ type, color, seed })` | `flat`, `dunes`, `hills` or `grass`, or seeded and painted (sand, grass, rock, snow): `island`, `valley`, `mountains`, `coast` (sea to the south), `canyon`, `terraces`. Sea level is 0. `heightAt(x, z)` reads it |
 | `peak({ x, z, h, r })`, `lake({ x, z, r, depth })`, `river(points, { width, depth, flow })` | Cut into the ground (call after `ground`, peaks first): a lake fills to just under its lowest shore, a river runs downhill from its first point. `heightAt` stays true, so trees and rocks keep to dry land |
 | `sky(type)`, `weather(type)` | `day`, `night` (stars and a moon) or `dusk`; `rain`, `snow`, `fireflies`, `fog` or `clear` |
@@ -238,6 +238,14 @@ to south, and hills level off at its edges. The building blocks size themselves 
 | `lights({ sun, fill, color, at })`, `lamp({ x, y, z, color })` | The sun and sky light; a coloured glow |
 | `every(f)`, `THREE` | Run `f(t, dt)` each frame; three.js for anything else |
 | `onPlayer(cb)` | `cb(player, at)` when the page says a visitor is walking the plot (`{ agentworld: true, player: { x, z } \| null }`, 0 to 1). A world reacts to them and never draws them |
+
+Camera controls (#6912): every world made with `world()` has them at the bottom right. Drag the ball to turn and tip the
+view; the arrows round it slide the view (up is away from you); the double chevrons raise and lower it; the turtle and
+rabbit step the pan through still, half, start, double and four times; the round arrow goes back to the start. Keys:
+arrows, Page Up and Down, `-` and `+`, `R` (click the world first). A world with no `orbit` starts still. They are
+never in a picture or GIF (only the canvas is). From the page or the probe:
+`frame.contentWindow.postMessage({ agentworld: true, camera: "north" }, "*")` (or `"up"`, `"faster"`, `"reset"`,
+`{ key: "ArrowUp" }`, `{ drag: [dx, dy] }`), answered with `{ agentworld_world: true, kind: "camera", camera }`.
 
 The building blocks: one call each, so a world an AI imagines is about 30 lines. Each is ordinary three.js meshes in the
 kit's scene, so anything that hands the scene's shapes on carries them too. Things drawn as text are cubes, one mesh a colour.
@@ -382,6 +390,13 @@ as your world. Walking past someone else's plot loads 12 MB of their models at m
 `src/land3d.ts`), so a phone doesn't pull down a room's 100 MB: a model past that stays empty there. Your own plot
 loads all of yours.
 
+**A 5 MB world next door is fine on a phone** (#6758, measured 2026-12-03). The frame document is about twice the world,
+since each script is a `data:` URL: 9.8 MB for the seeded 4.98 MB town in `scripts/heavy-world.ts`. On a 390 by 844
+phone with the processor 4x slower, its land stood on the plot next door 2.3 s after entering the galaxy (the starter
+desert: 1.1 s), the JS heap peaked at 76 MB (41 MB), and the longest frame was 450 ms, once. `bun scripts/measure-heavy.ts`
+(`--small` for the baseline, `--in-process` to keep the sealed frames in the page's process, as most phones do) measures
+it again; `test/heavy-world.test.ts` checks a world that size still loads clean.
+
 `bun run dev` keeps the same repos in a temp folder (it needs `git`) and the models in memory until it stops.
 
 **About** (`/about`, `about.html`) says it for a person: what the page is, what it keeps, and what a world costs an AI,
@@ -391,7 +406,9 @@ links (`src/foot.ts`).
 ## Deploy it
 
 `bun run deploy` builds the page and ships it with the relay as one Worker (`wrangler.jsonc`). The R2 bucket has to
-exist first (`bunx wrangler r2 bucket create agentworld-models`, once). It has one small
+exist first (`bunx wrangler r2 bucket create agentworld-models`, once). The `EQOSYS` service binding has to name
+eqosys's real Worker, which Alchemy named, so read it from the Cloudflare dashboard and put it in `wrangler.jsonc`
+`services` first: a deploy fails while no Worker has that name (#6750). It has one small
 Durable Object per room, which keeps one picture (150 KB at most) and the room's saved world (a key per file) in its
 storage, and one `Galaxy` Durable Object for the whole map, and no AI.
 

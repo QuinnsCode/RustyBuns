@@ -108,12 +108,13 @@ const FRAME_PICKUP = -0.07;
 /** How far below the hook part's origin (the chain's end) its bite is. */
 const MOTOR_BITE = 0.143;
 
-const SLOTS = ["paint", "grille", "metal", "rubber", "panel", "lid", "tolex", "body", "chrome", "knob", "light", "shell", "badge", "ink", "mesh", "coat", "cheek", "glow", "horn", "grime", "plug", "violet", "satin", "facet", "hollow", "shade", "cavity", "turbo", "pcblue", "pcgrey", "lacquer", "guard", "neck"] as const;
+const SLOTS = ["paint", "grille", "metal", "rubber", "panel", "lid", "tolex", "body", "chrome", "knob", "light", "shell", "badge", "ink", "mesh", "hex", "coat", "cheek", "jet", "rig", "glow", "horn", "grime", "plug", "violet", "satin", "facet", "hollow", "shade", "cavity", "turbo", "pcblue", "pcgrey", "lacquer", "guard", "neck"] as const;
 export type GearSlot = (typeof SLOTS)[number];
 /** A material per slot: paint (cabinets), grille, metal (frames, poles), rubber (feet, wheels, ramp), panel (jack
  * plates), lid (the ramp's yellow lid), tolex (guitar amps), body (red paint: the jerry can), chrome, knob, light (LEDs), shell (the
  * sculpted array's moulded composite), badge (a plain label plate), ink (the white print on a control face); and a hung line array box's own:
- * mesh (its black grille, backed nearly solid), coat (its shell's even pebble coat), cheek (its paler side panels); glow (a
+ * mesh (its black grille, backed nearly solid), hex (the 12" hung box's grille, punched with hexagons), coat (its shell's even pebble coat), cheek (its paler side panels), jet (the 12" hung box's satin black coat)
+ * and rig (that box's black satin rigging steel); glow (a
  * lit key's orange, the Qone mixer's one accent); and the dance stack's own: horn (the pale painted lining of
  * its mid and high horns), grime (that lining gone dark with dust deep in a throat), plug (the bronze phase plug in a mid horn's throat), violet (its cabinets' dark violet paint), satin (the Res2 top's own coat: a smooth near-black navy with a satin sheen), facet (the Res2's horn lining, glossier, its soft shade baked into each vertex: see `shaded`), hollow (satin shaded the same way, down its bass mouth), shade (that paint down a horn cell, darkened per vertex as the light falls off toward the throat: see `fade`) and cavity (that paint deep inside a bass mouth, where the sky's light hardly reaches: the light from the room round it is cut to a sixth, as the box would shade it); and the tri-amp rig's turbo (the Flashlight's TurboBlue, a near-black blue, semi-matt and textured); and the connectors' pcblue and pcgrey (powerCON's blue power-in and grey power-out housings); and the guitar's lacquer (its body paint), guard (its pickguard) and neck (pale maple). */
 export type GearLook = Record<GearSlot, THREE.Material>;
@@ -180,7 +181,7 @@ export function gearLook(): GearLook {
     panel: std(0x3a3c40, 0.6, 0.3), lid: std(0xf2c230, 0.6), tolex: std(0x161514, 0.9), body: std(0x8f1f1f, 0.3, 0.1),
     chrome: std(0xd8dade, 0.15, 1), knob: std(0x0c0c0c, 0.5), light: new THREE.MeshBasicMaterial({ color: 0x45e06a }),
     shell: std(0x1f6f78, 0.32, 0.1), badge: std(0xd9d6cf, 0.5), ink: std(0xe4e2dc, 0.7),
-    mesh: std(0x141518, 0.6, 0.4), coat: std(0x1d1e20, 0.9), cheek: std(0x55574f, 0.92),
+    mesh: std(0x141518, 0.6, 0.4), hex: std(0x141518, 0.6, 0.4), coat: std(0x1d1e20, 0.9), cheek: std(0x55574f, 0.92), jet: std(0x121314, 0.55), rig: std(0x18191b, 0.45, 0.6),
     glow: new THREE.MeshStandardMaterial({ color: 0xee6a1f, emissive: 0xee6a1f, emissiveIntensity: 0.7, roughness: 0.5 }),
     horn: std(0xa8abae, 0.55), grime: std(0x4a4a42, 0.85), plug: std(0x6e5636, 0.5, 0.55), violet: std(0x160a2b, 0.86), satin: std(0x15142a, 0.4), facet: Object.assign(std(0xa8abae, 0.45), { vertexColors: true, aoMap: RAMP }), hollow: Object.assign(std(0x15142a, 0.5), { vertexColors: true, aoMap: RAMP }), shade: Object.assign(std(0x160a2b, 0.86), { vertexColors: true }), turbo: std(0x0e1422, 0.82),
     pcblue: std(0x1f63c4, 0.42), pcgrey: std(0xa3a8ae, 0.5),
@@ -2017,7 +2018,10 @@ function res2Pieces(): Record<string, Build> {
   // standing on edge down the middle, its front edge running from the floor at the mouth up and back to the throat
   const zb = f - 0.004 - bdeep, rear = box("cavity", [tA * 2, ty1 - ty0, 0.006], [0, (ty0 + ty1) / 2, zb - 0.003]);
   const hollow = frustum("satin", [-pw, pw, by0, by1], [-tA, tA, ty0, ty1], f - 0.004, bdeep);
-  const board = prism("satin", [[f - 0.04, by0], [zb + 0.02, ty1], [zb + 0.02, ty0]], 0.022, 0);
+  // the divider is a strut, not a board: a bar 22 mm across (the sheet's front view) and 50 mm deep along z, from the
+  // floor near the mouth up to the roof at the throat, open on both sides (the photo sees the hollow past it)
+  const roofY = (z: number) => by1 + (ty1 - by1) * (f - 0.004 - z) / bdeep - 0.003;
+  const board = prism("satin", [[f - 0.025, by0], [f - 0.075, by0], [zb + 0.01, roofY(zb + 0.01)], [zb + 0.06, roofY(zb + 0.06)]], 0.022, 0);
   // (the board lit more than the walls behind it, so it still reads in the dark)
   const cell = [hollow, board, rear], dark = { floor: 0.035, gamma: 1.9, edge: 0.08 };
   bass.pieces.push(...shaded("hollow", [hollow], cell, dark), ...shaded("hollow", [board], cell, { ...dark, floor: 0.35, gamma: 1 }), ...shaded("hollow", [rear], cell, { floor: 0, gamma: 3, edge: 0.3 }));
@@ -2480,15 +2484,32 @@ function a12Pieces(): Record<string, Build> {
   const hz = f - mm(179), hy = h - mm(165), az = f - mm(368), ay = mm(164);
   const sideWells = (s: number): [THREE.Vector3Tuple, Well[]] => [[s, 0, 0], [
     ...[-1, 1].map((k): Well => ({ at: [s * inner / 2, hy + k * mm(50), hz], w: mm(150), h: mm(84), r: 0.02, deep: 0.05, lip: 0.005, draft: 0.004, walls: "knob", floor: "knob" })),
-    { at: [s * inner / 2, ay, az], w: mm(140), h: mm(134), r: 0.02, deep: 0.03, lip: 0.003, walls: "panel", floor: "panel" },
+    { at: [s * inner / 2, ay, az], w: mm(140), h: mm(134), r: 0.02, deep: 0.03, lip: 0.003, walls: "rig", floor: "rig" },
   ]];
-  sunk(cab, prism("coat", [[f, 0], [f, h], [back, h - taper], [back, taper]], inner, 0, 0.004), [
+  sunk(cab, prism("jet", [[f, 0], [f, h], [back, h - taper], [back, taper]], inner, 0, 0.004), [
     [[0, 0, 1], [{ at: [0, h / 2, f], w: inner - 0.008, h: h - 0.008, r: 0.003, deep: cave, lip: 0.001, walls: "knob", floor: "knob" }]],
     sideWells(-1), sideWells(1),
   ]);
-  // the grille: 1092 across the whole front, black perforated steel backed with cloth
-  const [sheet, edge] = grilleSlab(inner - 0.01, h - 0.01, 0.01, h / 2, f - 0.009, 0.003);
-  grille.pieces.push({ ...sheet!, slot: "mesh" }, { ...edge!, slot: "knob" });
+  // the grille: 1092 across the whole front, black hex-punched steel backed with cloth, in a raised unpunched frame
+  // (measured off the front photo against the 330 mm front height): 6 mm along the top and bottom, 14 mm at each end;
+  // in each end's 103 mm (in front of a 12") the top and bottom margins deepen to 16.5 mm, chamfered back to 6 mm at
+  // 45 degrees, and a solid 65 by 60 mm square mid-height carries the plain badge
+  const gw = inner - 0.01, gh = h - 0.01, gx = gw / 2, gy = gh / 2, face = f + 0.001, ft = 0.002;
+  const [sheet, edge] = grilleSlab(gw, gh, 0.01, h / 2, f - 0.009, 0.003);
+  grille.pieces.push({ ...sheet!, slot: "hex" }, { ...edge!, slot: "knob" });
+  const flat = (size: [number, number], at: [number, number]) => box("rig", [size[0], size[1], ft], [at[0], h / 2 + at[1], face + ft / 2], { bevel: 0.0008 });
+  for (const y of [-1, 1]) grille.pieces.push(flat([gw, mm(6)], [0, y * (gy - mm(3))]));
+  for (const x of [-1, 1]) grille.pieces.push(flat([mm(14), gh - mm(12)], [x * (gx - mm(7)), 0]));
+  const zone = mm(103), deep = mm(16.5), lean = deep - mm(6);
+  const flatPlane = new THREE.Matrix4().makeTranslation(0, h / 2, face + ft / 2).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2));
+  for (const x of [-1, 1]) for (const y of [-1, 1]) {
+    const e = x * (gx - mm(14)), z = x * (gx - zone), ty = y * (gy - mm(6)), by = y * (gy - deep);
+    grille.pieces.push(...onto(flatPlane.clone(), [prism("rig", [[e, ty], [z + x * -lean, ty], [z, by], [e, by]], ft, 0, 0.0006)]));
+  }
+  for (const x of [-1, 1]) {
+    const bx = x * (gx - mm(40));
+    grille.pieces.push(flat([mm(65), mm(60)], [bx, 0]), box("knob", [mm(50), mm(45), 0.0012], [bx, h / 2, face + ft + 0.0006], { bevel: 0.0005 }));
+  }
   // behind it: a 12" at each end, two mids either side of the middle, the waveguide's mouth between them
   const floor = f - cave;
   for (const x of [-1, 1]) drivers.pieces.push(...cone(mm(120), 0.04, new THREE.Matrix4().makeTranslation(x * mm(372), h / 2, floor + 0.042), 12));
@@ -2504,11 +2525,11 @@ function a12Pieces(): Record<string, Build> {
   const fz = f - mm(17), hingeZ = fz - mm(81), rz = fz - mm(466), py = lug - 0.004;
   for (const s of [-1, 1]) {
     const x = px(s);
-    rig.pieces.push(box("panel", [pw, h - 0.004, mm(70)], [x, h / 2, f - mm(35)], { bevel: 0.003 }));
-    rig.pieces.push(box("panel", [pw, top(back) - taper - 0.004, mm(60)], [x, h / 2, back + mm(30)], { bevel: 0.003 }));
+    rig.pieces.push(box("rig", [pw, h - 0.004, mm(70)], [x, h / 2, f - mm(35)], { bevel: 0.003 }));
+    rig.pieces.push(box("rig", [pw, top(back) - taper - 0.004, mm(60)], [x, h / 2, back + mm(30)], { bevel: 0.003 }));
     // the lugs: the front one at the top corner, the rear one at the back's top, each standing up past the top
-    for (const z of [fz, rz]) rig.pieces.push(box("panel", [pw - 0.002, 0.04, mm(34)], [x, top(z) + lug - 0.02, z], { bevel: 0.006 }));
-    rig.pieces.push(disc("panel", mm(10), pw - 0.002, "x", [x, h - mm(1.5) - 0.004, hingeZ], 10));
+    for (const z of [fz, rz]) rig.pieces.push(box("rig", [pw - 0.002, 0.04, mm(34)], [x, top(z) + lug - 0.02, z], { bevel: 0.006 }));
+    rig.pieces.push(disc("rig", mm(10), pw - 0.002, "x", [x, h - mm(1.5) - 0.004, hingeZ], 10));
     pin(s, h + py, fz, -1, [h - 0.085, fz - 0.03]);
     pin(s, py, fz, 1, [0.095, fz - 0.025]);
     pin(s, taper + mm(14), rz, 1, [0.11, rz + 0.012]);
@@ -2529,7 +2550,6 @@ function a12Pieces(): Record<string, Build> {
     hw.pieces.push(...label(["WLL 680 KG", "USE 2 PINS", "ANGLE 0-10"], 0.1, 0.052, face, [s * (inner / 2), h - 0.058, az + 0.024]));
     hw.pieces.push(...label(["CAUTION", "SERIAL 00416"], 0.13, 0.045, "back", [s * 0.33, h / 2, back - 0.0003]));
   }
-  grillePlate(grille, new THREE.Matrix4().makeTranslation(0, 0.035, f + 0.001));
   plate(hw, mm(200), mm(90), [0, h / 2, back - 0.004]);
   socketPanel(hw, "line-array-box", "back", [0, h / 2, back - 0.008], [mm(200), mm(90)]);
   mark(hw, "hinge-top", [0, h + py, fz], [1, 0, 0]);

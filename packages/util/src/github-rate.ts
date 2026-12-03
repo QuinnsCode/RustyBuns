@@ -34,3 +34,7 @@ export async function limitedUntil(gh: (args: string[]) => Promise<string>, now 
 
 /** `HH:MM UTC` of an epoch-ms time, for "rate limited until 12:15 UTC". */
 export const hhmm = (ms: number) => `${new Date(ms).toISOString().slice(11, 16)} UTC`;
+
+/** gh's words when it never reached GitHub (no network, a dead proxy, DNS, a refused or timed-out connection), told
+ * apart from GitHub's own "no" (`HTTP 404`, "Could not resolve to a PullRequest"): that one is an answer (#7067). */
+export const unreachable = (text: string) => /error connecting to|could not resolve host|no such host|dial tcp|proxyconnect|connection refused|network is unreachable|i\/o timeout|TLS handshake timeout|context deadline exceeded/i.test(text);

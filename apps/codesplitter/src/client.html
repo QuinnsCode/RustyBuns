@@ -120,6 +120,10 @@
   .jump kbd { margin-left: auto; font: 500 11px var(--mono); border: 1px solid var(--border-2); border-radius: 4px; padding: 0 5px; color: var(--muted); background: var(--bg); }
   #who { display: flex; align-items: center; gap: 8px; }
   #who form { display: flex; gap: 6px; }
+  /* The least-used of the bar (admin, feed, pair a phone, sign out): in a row when it's wide, behind More on a phone (#7115).
+     The groups are display: contents here, so order keeps the wide bar as it always was. */
+  .topmore, .topmore-menu { display: contents; } .topmore-btn, .topmore-say { display: none; }
+  #who #verify { order: 0; } #who .adm { order: 1; } #who > a, #who > button { order: 2; } #who .feed { order: 3; } #who .handle { order: 4; } #phone, #out { order: 5; }
   main { padding: 0 0 80px; } main:focus { outline: 0; }
   .wrap { max-width: 1440px; margin: 0 auto; padding: 0 24px; }
   /* The rail (drawRail()): a column of view shortcuts down the left, signed in and wide enough. Words are tooltips. */
@@ -204,6 +208,10 @@
   .tab { display: flex; align-items: center; gap: 6px; padding: 6px 14px; font-size: 13px; background: var(--bg); border-right: 1px solid var(--border); box-shadow: inset 0 2px var(--accent); margin-bottom: -1px; }
   /* One row, however narrow the editor gets: the buttons drop their words for icons (the word's in the tooltip), and the path ellipses. */
   .crumbbar { display: flex; align-items: center; gap: 6px; padding: 4px 12px; border-bottom: 1px solid var(--border); font-size: 13px; flex: none; min-height: 34px; overflow-x: auto; scrollbar-width: thin; }
+  /* A panel open in it (Commit, History, ...): the bar wraps instead of scrolling, so the panel drops over the code and the
+     focused box can't scroll the file's buttons out of sight (#6995). */
+  .crumbbar:has(> .pop > .panel:not([hidden])) { overflow: visible; flex-wrap: wrap; }
+  .crumbbar .pop > .panel { max-width: calc(100vw - 24px); }
   .crumbbar .btn { padding: 1px 8px; font-size: 12.5px; white-space: nowrap; flex: none; }
   .crumbbar .crumbs { font-weight: 500; font-size: 13px; min-width: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   @container editor (max-width: 980px) { .crumbbar .btn { font-size: 0; gap: 0; padding: 3px 6px; } .crumbbar .btn span { display: none; } }
@@ -911,7 +919,7 @@
   .bar .barform { margin-left: auto; display: flex; gap: 6px; }
   .bar .barform input, .bar .barform select { padding: 2px 8px; font-size: 12.5px; } .bar .barform input { width: 150px; } .bar .barform .btn { padding: 2px 8px; font-size: 12.5px; }
   .bar .barform .seg button { font-size: 12.5px; padding: 2px 8px; display: inline-flex; gap: 4px; align-items: center; } .bar .barform .seg .octo, .bar .barform .seg svg { width: 14px; height: 14px; } .bar .barform[data-mode=gh] input { width: 230px; }
-  @media (max-width: 860px) { .prof-grid { grid-template-columns: 1fr; } .bar .barform { margin-left: 0; } }
+  @media (max-width: 860px) { .prof-grid { grid-template-columns: minmax(0, 1fr); } .bar .barform { margin-left: 0; flex-wrap: wrap; max-width: 100%; } .bar .barform input, .bar .barform[data-mode=gh] input { flex: 1 1 140px; min-width: 0; } }
   .photo iframe { width: 100%; height: 220px; border: 0; display: block; background: #fff; }
   /* Full page: the page box fills the window (a circular wipe from the corner, where the browser has view transitions) and the profile's cards scroll over it. */
   .btn.danger { color: var(--del-fg); border-color: var(--del-fg); }
@@ -1203,6 +1211,11 @@
     .top { gap: 6px; } #who { gap: 2px; } .top .btn.ghost { padding: 7px 6px 6px; } .brand { font-size: 0; gap: 0; }
     .jump { flex: none; padding: 6px 7px; } .jump kbd { display: none; } #topplay { font-size: 0; gap: 0; }
     #keys-btn { display: none; } /* a phone has no keyboard to bind; ⌘K still has Keys… */
+    .bar .barform .seg button:not(.on) { font-size: 0; gap: 0; } /* the picked mode keeps its word; the others are their icons, titled */
+    #verify { font-size: 0; gap: 0; } #who .handle { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .topmore { display: block; position: relative; order: 9; } .topmore-btn { display: inline-flex; } .topmore-say { display: inline; }
+    .topmore-menu { display: none; position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 190px; flex-direction: column; align-items: stretch; gap: 2px; padding: 4px; background: var(--canvas); border: 1px solid var(--border-2); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }
+    .topmore.open .topmore-menu { display: flex; } .topmore-menu .btn.ghost { justify-content: flex-start; padding: 8px 10px; }
   }
 </style>
 </head>
@@ -1650,6 +1663,10 @@ document.addEventListener("click", (e) => {
   showTheme(t);
   if (me()) api("/me/settings", { theme: t }, "PUT").catch(() => {});
 });
+// The top bar's More, on a phone (#7115): a press on it opens or closes it; on one of its items, or anywhere else, closes it.
+const topmoreOpen = (open) => { $("#topmore")?.classList.toggle("open", open); $("#topmore-btn")?.setAttribute("aria-expanded", String(open)); };
+document.addEventListener("click", (e) => topmoreOpen(!!e.target.closest?.("#topmore-btn") && !$("#topmore").classList.contains("open")));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#topmore.open")) { topmoreOpen(false); $("#topmore-btn").focus(); } });
 // Closing the "List it on eqosys" card (listCard).
 document.addEventListener("click", (e) => {
   const b = e.target.closest?.("[data-list-close]");
@@ -1696,7 +1713,7 @@ function header() {
   drawRail();
   const u = me();
   if (u) {
-    $("#who").innerHTML = `${session.unverified ? `<button class="btn ghost" id="verify" title="send ${esc(session.unverified)} a new verification link">${icon("mail-warning")}Verify email</button>` : ""}${session.admin ? `<a class="btn ghost" href="#/admin/insights" title="insights: people, agents, health">${icon("activity")}</a><a class="btn ghost" href="#/admin/limits" title="rate limits">${icon("gauge")}</a><a class="btn ghost" href="#/admin/scale" title="survey: how close each scaling wall is">${icon("map")}</a>` : ""}<a class="btn ghost" id="jobs" href="#/u/${u}" title="your queued requests" hidden>${icon("hourglass")}<span></span></a><a class="btn ghost" id="invited" href="#/u/${u}" hidden>${icon("mail")}<span></span></a><a class="btn ghost" id="mentioned" href="#/inbox" title="where a thread named you" hidden>${icon("at-sign")}<span></span></a><a class="btn ghost" href="#/feed" title="your feed">${icon("rss")}</a><a class="btn ghost" href="#/u/${u}">${icon("user")}@${esc(u)}${tierStamp(session.tier)}</a>${onDesktop() ? `<button class="btn ghost" id="phone" title="pair a phone">${icon("smartphone")}</button>` : ""}<button class="btn ghost" id="out" title="sign out">${icon("log-out")}</button>`;
+    $("#who").innerHTML = `${session.unverified ? `<button class="btn ghost" id="verify" title="send ${esc(session.unverified)} a new verification link">${icon("mail-warning")}Verify email</button>` : ""}<a class="btn ghost" id="jobs" href="#/u/${u}" title="your queued requests" hidden>${icon("hourglass")}<span></span></a><a class="btn ghost" id="invited" href="#/u/${u}" hidden>${icon("mail")}<span></span></a><a class="btn ghost" id="mentioned" href="#/inbox" title="where a thread named you" hidden>${icon("at-sign")}<span></span></a><a class="btn ghost handle" href="#/u/${u}">${icon("user")}@${esc(u)}${tierStamp(session.tier)}</a><span class="topmore" id="topmore"><button class="btn ghost topmore-btn" id="topmore-btn" type="button" title="more" aria-label="More" aria-expanded="false" aria-controls="topmore-menu">${icon("ellipsis")}</button><span class="topmore-menu" id="topmore-menu">${session.admin ? `<a class="btn ghost adm" href="#/admin/insights" title="insights: people, agents, health">${icon("activity")}<span class="topmore-say">Insights</span></a><a class="btn ghost adm" href="#/admin/limits" title="rate limits">${icon("gauge")}<span class="topmore-say">Rate limits</span></a><a class="btn ghost adm" href="#/admin/scale" title="survey: how close each scaling wall is">${icon("map")}<span class="topmore-say">Scaling walls</span></a>` : ""}<a class="btn ghost feed" href="#/feed" title="your feed">${icon("rss")}<span class="topmore-say">Your feed</span></a>${onDesktop() ? `<button class="btn ghost" id="phone" title="pair a phone">${icon("smartphone")}<span class="topmore-say">Pair a phone</span></button>` : ""}<button class="btn ghost" id="out" title="sign out">${icon("log-out")}<span class="topmore-say">Sign out</span></button></span></span>`;
     $("#out").addEventListener("click", signOut);
     $("#phone")?.addEventListener("click", () => phoneDrawer());
     $("#verify")?.addEventListener("click", sendVerification);
@@ -2964,7 +2981,7 @@ const keysUsed = (k) => !k ? "no key" : `key${k.includes(",") ? "s" : ""} <code>
 const runLog = (history) => history.length ? `<div style="margin-top:6px">${history.map((h) => `<div class="run"><span class="st ${h.status === "failed" || h.status === "interrupted" ? "failed" : h.status === "running" ? "running" : ""}">${h.status} · ${esc(h.stage)} · ${when(h.at)}${h.ms ? ` · ${Math.round(h.ms / 1000)}s` : ""}</span>
   <span style="font-size:12px">@${esc(h.by)} ${h.trigger === "commit" ? "committed" : h.trigger === "preview" ? "ran a preview" : h.trigger === "destroy" ? "tore down" : "pressed deploy"}${h.runner === "hosted" ? ` · from the site, ${keysUsed(h.key_last4)}` : ""}${h.commit_hash ? ` · <code>${esc(h.commit_hash.slice(0, 7))}</code>` : ""}${h.url ? ` · <a href="${esc(h.url)}" target="_blank" rel="noopener">${esc(h.url.replace(/^https?:\/\//, ""))}</a>` : ""}</span>
   ${h.note ? `<span class="muted" style="font-size:12px">${esc(h.note)}</span>` : ""}
-  ${h.status === "failed" && h.out ? `<details><summary class="muted" style="font-size:12px;cursor:pointer">log</summary><pre>${esc(h.out)}</pre></details>` : ""}</div>`).join("")}</div>` : "";
+  ${h.status === "failed" && h.out ? `<details><summary class="muted" style="font-size:12px;cursor:pointer">Details for a developer</summary><pre>${esc(h.out)}</pre></details>` : ""}</div>`).join("")}</div>` : "";
 /** The stack as a map (rustybuns infra): the Worker, then each resource it binds, as paper tiles wired together. Orange and locked: destroy keeps it. */
 const INFRA_ICON = { worker: "cloud", d1: "database", kv: "key-round", r2: "hard-drive", queue: "layers", vectorize: "waypoints", hyperdrive: "cable", postgres: "database", durable_object: "cpu", container: "box", ai: "sparkles", images: "image", send_email: "mail", ratelimit: "gauge", workflow: "workflow", analytics_engine: "activity", artifacts: "git-branch" };
 /** The kinds whose data survives only if the stack lets it: protect: true applies to these. */
@@ -3004,19 +3021,54 @@ const wireInfra = (box, g) => {
   }).join("");
 };
 /** A stage's teardown (POST .../deploy/destroy) and a preview, as step rows. */
-const TEARDOWN = [["clone", "git-branch", "clone"], ["install", "package", "install"], ["destroy", "trash-2", "tear down"]];
 // After a deploy succeeds: one card with the loop's next step (#6703). Closed, it stays closed for that repo.
+// After a green preview, the same card says what comes first: Deploy keeps it online (#6988). `toDeploy`: the attribute
+// on its Deploy button that takes you there (the Ship pop-out's data-tab, the repo page's data-next-deploy). Closed apart from the deploy's.
 const listKey = (repo) => `cs_list_closed:${repo}`;
-function listCard(repo, run) {
+// Repos whose real deploy went green here: the preview's card ("Next, Deploy…") is spent, and only the deploy's shows (#7117).
+const deployedHere = new Set();
+function listCard(repo, run, toDeploy) {
   const shipped = run?.done && run.steps.some((x) => x.key === "deploy") && run.steps.every((x) => x.status === "done" || x.status === "skipped");
+  const preview = run?.steps.some((x) => x.key === "destroy"), key = preview ? `${repo}#preview` : repo;
+  if (shipped && !preview && !deployedHere.has(repo)) {
+    deployedHere.add(repo);
+    // A preview panel already drawn keeps its card until it redraws: take it off now.
+    setTimeout(() => globalThis.document?.querySelectorAll(".list-card[data-preview]").forEach((c) => c.dataset.preview === repo && c.remove()));
+  }
   let closed = false;
-  try { closed = !!localStorage.getItem(listKey(repo)); } catch {}
-  return !shipped || closed ? "" : `<div class="imap-note list-card"><div class="row" style="justify-content:space-between"><b>List it on eqosys</b>
-    <button type="button" class="btn ghost icon-only" data-list-close="${esc(repo)}" aria-label="Close">${icon("x")}</button></div>
-    <span class="muted">Players find your app, keep it and play it.</span>
-    <div><a class="btn" href="https://eqosys.qntbr.com/?tab=studio" target="_blank" rel="noopener">${icon("orbit")}Open the Studio</a></div></div>`;
-}const PREVIEW_STEPS = [["clone", "git-branch", "clone"], ["install", "package", "install"], ["deploy", "rocket", "deploy"], ["check", "activity", "check"], ["destroy", "trash-2", "destroy"]];
+  try { closed = !!localStorage.getItem(listKey(key)); } catch {}
+  return !shipped || closed || (preview && deployedHere.has(repo)) ? "" : `<div class="imap-note list-card"${preview ? ` data-preview="${esc(repo)}"` : ""}><div class="row" style="justify-content:space-between"><b>List it on eqosys</b>
+    <button type="button" class="btn ghost icon-only" data-list-close="${esc(key)}" aria-label="Close">${icon("x")}</button></div>
+    <span class="muted">${preview ? "Your preview worked. Next, Deploy keeps it online; then send it to your Studio on eqosys, where players find your app, keep it and play it." : "Players find your app, keep it and play it."}</span>
+    <div class="row">${preview && toDeploy ? `<button type="button" class="btn primary" ${toDeploy}>${icon("rocket")}Deploy</button>` : ""}<a class="btn" href="https://eqosys.qntbr.com/?tab=studio" target="_blank" rel="noopener">${icon("orbit")}Open the Studio</a></div></div>`;
+}
+// A preview's steps in the maker's words; the runner's own log is a developer's, folded under each (#6987).
+const PREVIEW_STEPS = [["clone", "download", "get the code"], ["install", "package", "install"], ["deploy", "rocket", "put it online"], ["check", "activity", "check it"], ["destroy", "trash-2", "take it down"]];
+// A real deploy, and a stage's teardown, in the same words (#7117): no clone, deploy or tear down on the screen.
+const DEPLOY_STEPS = PREVIEW_STEPS.filter(([k]) => k !== "destroy");
+const TEARDOWN = PREVIEW_STEPS.filter(([k]) => k === "clone" || k === "install" || k === "destroy");
+const PREVIEW_SAY = {
+  clone: ["Getting the code…", "Got the code.", "Couldn't get the code."],
+  install: ["Installing what it needs…", "Installed what it needs.", "Couldn't install what it needs."],
+  deploy: ["Putting it online…", "It went online.", "Couldn't put it online."],
+  check: ["Checking it answers…", "It answered.", "It didn't answer."],
+  destroy: ["Taking it down…", "Took it down.", "Couldn't take it down."],
+};
+// Whether Details for a developer is open: the panels redraw every second while a run goes, and it stays as it was left.
+let devlogOpen = false;
+/** One preview step, said in a sentence, with its log folded under Details for a developer. */
+const stepView = (s) => {
+  const say = PREVIEW_SAY[s.key] ?? [], line = { running: say[0], done: say[1], failed: say[2], skipped: "Skipped: a step before it stopped." }[s.status] ?? "Waiting for the step before.";
+  return `<p style="font-size:12px;margin:4px 0">${esc(line)}</p><details class="devlog"${devlogOpen ? " open" : ""}><summary class="muted" style="font-size:12px;cursor:pointer">Details for a developer</summary>
+    <pre style="max-height:220px;overflow:auto;font:400 11.5px/1.45 var(--mono);white-space:pre-wrap;color:var(--muted);margin:4px 0">${esc(s.out || "(waiting)")}</pre></details>`;
+};
+/** A preview's address: a link while it is up, to open it; once it's taken down, said so, with no link that lands nowhere. */
+const previewUrl = (r) => !r?.url ? "" : r.done || r.steps.find((x) => x.key === "destroy")?.status === "running"
+  ? `<p class="muted" style="font-size:12px">It was online at ${esc(r.url.replace(/^https?:\/\//, ""))} and is taken down now.</p>`
+  : `<p style="font-size:12px">${icon("radio")} <b>Live</b> <a href="${esc(r.url)}" target="_blank" rel="noopener">Open the preview</a></p>`;
 const flowRow = (steps, by, sel) => `<div class="flow">${steps.map(([k, ic, label], i) => `${i ? `<span class="ln${by[steps[i - 1][0]]?.status === "done" ? " done" : ""}"></span>` : ""}<button type="button" data-step="${k}" class="${by[k]?.status ?? "waiting"}${sel === k ? " sel" : ""}" title="${by[k]?.status ?? "waiting"}${by[k]?.ms ? ` · ${(by[k].ms / 1000).toFixed(1)}s` : ""}"><span class="dot">${icon(by[k]?.status === "done" ? "check" : by[k]?.status === "failed" ? "x" : ic)}</span>${label}</button>`).join("")}</div>`;
+// Here, not beside devlogOpen: tests run the helpers above it without a page.
+document.addEventListener("toggle", (e) => { if (e.target.matches?.("details.devlog")) devlogOpen = e.target.open; }, true);
 /** Delete a repo here, once its name is typed back; then home to its owner's page. */
 const deleteRepo = async (owner, repo, typed) => {
   if (typed !== repo) throw new Error(`Type ${repo} to delete it`);
@@ -3397,9 +3449,11 @@ function rot(box, lines) {
     span.innerHTML = rotText(l.text, t, l.id ?? String(el.dataset.i));
   });
 }
-function codeRows(lines, { blame = true, start = 1 } = {}) {
+function codeRows(lines, { blame = true, start = 1, own = "" } = {}) {
+  // `own`: the owner of a repo with no upstream (the starter, #6995). Its first lines came in as "upstream", a git word, and are the maker's first commit.
+  const who = (l) => own && l.by === "upstream" ? own : l.by;
   // A private line reaches people outside the crew blank: say so instead of showing nothing.
-  return lines.map((l, i) => `<div class="ln${l.private ? " priv" : ""}" data-i="${i}" data-id="${esc(l.id ?? "")}"><span class="n">${(l.n ?? start + i)}</span>${blame ? `<span class="by" title="${esc(l.by)} · r${l.rev}">${esc(l.by)}</span>` : ""}<span class="t">${l.private && !l.text ? '<span class="ph">private line: only the crew can read it</span>' : l.private ? `<span class="secret">${esc(l.text) || " "}</span>` : esc(l.text) || " "}</span></div>`).join("");
+  return lines.map((l, i) => `<div class="ln${l.private ? " priv" : ""}" data-i="${i}" data-id="${esc(l.id ?? "")}"><span class="n">${(l.n ?? start + i)}</span>${blame ? `<span class="by" title="${esc(who(l))} · r${l.rev}">${esc(who(l))}</span>` : ""}<span class="t">${l.private && !l.text ? '<span class="ph">private line: only the crew can read it</span>' : l.private ? `<span class="secret">${esc(l.text) || " "}</span>` : esc(l.text) || " "}</span></div>`).join("");
 }
 /** A unified diff (git diff) as code rows: a bar per file, + lines and − lines marked as the file view marks them, numbered as they are after (− lines, before). */
 function diffHtml(text) {
@@ -3655,6 +3709,8 @@ function mervinHint(owner, repo) {
   if (!r || !el || !el.firstElementChild || $("#mervin-hint")) return;
   const how = r.mirror ? "Open upstream's branches from the Upstream's branches list, under the Hosted tab, and he plans them."
     : r.mirrorable ? "Make it a mirror (the Mirror box) and its branches can come here."
+    // A repo of your own (the starter, #6995) has nowhere to dig from: its branches start here.
+    : !r.upstream ? "Start a branch from the main button by the repo's name, make your change there, and he plans the merge."
     : "Dig the repo again as a pull-only mirror (Watch Mervin merge my PRs) to bring its branches in.";
   el.insertAdjacentHTML("beforeend", `<p class="muted" id="mervin-hint">No branches here for him to merge. ${how}</p>`);
 }
@@ -4350,6 +4406,7 @@ const views = {
       + (owner === me() && r.mirror ? sec("refresh-cw", "Upstream", `<div id="mirror"><span class="muted">…</span></div>`) : "")
       + (!r.mirror && r.upstream?.startsWith("github:") && r.upstream_commit ? sec("git-fork", "Upstream", `<div id="listen" data-pics><span class="muted">…</span></div>`) : "")
       + (r.backups ? sec("copy", "Backups", `<div id="backups"><span class="muted">…</span></div>`, "Every commit is copied to each backup: branches, tags and notes, never forced. Put one on another disk and one on another machine. Then a lockout or a dead disk loses nothing.") : "")
+      + (owner === me() && r.backups && !r.mirrorable ? sec("upload", "Send this to GitHub later", `<div id="send-out"></div>`, "Give it an address: GitHub, GitLab, another machine or a folder. This copy stays the truth: main goes up, never forced, and nothing comes back.") : "")
       + (owner === me() && r.mirrorable ? sec("refresh-cw", "Mirror", `<div id="mirror-turn"><span class="muted">…</span></div>`) : "")
       + sec("users", "Crew", `<p>${[owner, ...r.collaborators].map((c) => `<span class="crew-pulse"><a href="#/u/${esc(c)}">@${esc(c)}</a><span data-pulse="${esc(c)}"></span></span>`).join("")}</p>${owner === me() ? '<div id="pending"></div>' : ""}`)
       + (r.canWrite ? sec("messages-square", "Threads", `<div id="threads" class="t-list"><span class="muted">…</span></div>`, "Each agent run is a thread: the crew and the agent in one room. Name someone with @handle and it lands in their inbox.") : "")
@@ -4481,6 +4538,34 @@ const views = {
       catch (err) { go.disabled = false; toast(err.message); views.wireMirrorTurn(owner, repo); }
     });
     turn($("#mirror-turn-go"), false); turn($("#mirror-turn-pull"), true);
+  },
+  /**
+   * A repo of your own on the desktop, sent out later (#6993): an address, what would go up there, then it's a push-out
+   * mirror (the Upstream card, with its checks-here gate and backups). Nothing goes until the owner has seen the count.
+   */
+  wireSendOut(owner, repo, at = "") {
+    const el = $("#send-out");
+    if (!el) return;
+    el.innerHTML = `<form id="send-out-form" class="row" style="gap:6px;flex-wrap:wrap"><input name="to" aria-label="Where it goes" value="${esc(at)}" placeholder="github.com/you/${esc(repo)}, git@host:${esc(repo)}.git or /Volumes/Spare/${esc(repo)}.git" style="flex:1 1 200px;min-width:0"><button class="btn" title="See what would go up first">${icon("search")}Check</button></form><div id="send-out-said"></div>`;
+    icons();
+    $("#send-out-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const to = e.currentTarget.elements.namedItem("to").value.trim(), said = $("#send-out-said");
+      if (!to) return;
+      const t = await api(`/repos/${owner}/${repo}/mirror/turn?url=${encodeURIComponent(to)}`).catch((err) => ({ failed: err.message }));
+      if (t.failed) { said.innerHTML = `<p class="muted" style="font-size:12px">${esc(t.failed)}</p>`; return; }
+      said.innerHTML = `<p style="font-size:13px;overflow-wrap:anywhere">${icon("arrow-up")}<b>${t.ahead} commit${t.ahead === 1 ? "" : "s"}</b> of ${esc(t.branch)} ${t.ahead === 1 ? "goes" : "go"} up to <code>${esc(t.url)}</code>${note("Only main goes, never forced, and nothing is pulled back. If that address already has commits this copy doesn't, it holds and says so: nothing there is written over.")}</p>
+        <button class="btn" id="send-out-go">${icon("upload")}Send it out</button>`;
+      icons();
+      const go = $("#send-out-go");
+      go.addEventListener("click", async () => {
+        // Once it's up it's up: the first click says so, the second does it.
+        if (!go.dataset.sure) { go.dataset.sure = "1"; go.textContent = `Sure? ${t.ahead === 1 ? "It goes" : "They go"} to ${t.url}`; return; }
+        go.disabled = true; go.textContent = "sending…";
+        try { await api(`/repos/${owner}/${repo}/mirror/turn`, { url: to, ahead: t.ahead }); toast(`${repo} pushes out to ${t.url} now`); route(); }
+        catch (err) { toast(err.message); views.wireSendOut(owner, repo, to); }
+      });
+    });
   },
   /** A dug fork listening to its upstream (#870): how many commits upstream got since the dig, and Take them onto a branch. */
   async wireListen(owner, repo, hear) {
@@ -4811,7 +4896,7 @@ const views = {
   async wireDeploy(owner, repo) {
     const el = $("#deploy"), base = `/repos/${owner}/${repo}/deploy`;
     if (!el) return;
-    const STEPS = [["clone", "git-branch", "clone"], ["install", "package", "install"], ["deploy", "rocket", "deploy"], ["check", "activity", "check"]];
+    const STEPS = DEPLOY_STEPS;
     let sel = null, timer = null, picked = false, editKey = null, down = false;
     // What a deploy waits on (#646, #682): the diff, once loaded, for the tip it was read at.
     let shownDiff = null;
@@ -4956,7 +5041,7 @@ const views = {
         ${run?.note ? `<p class="muted" style="font-size:12px">${esc(run.note)}</p>` : ""}
         ${listCard(`${owner}/${repo}`, run)}
         ${runFix(run, `deploy ${owner}/${repo} to ${run?.stage}`)}
-        ${shown ? `<pre style="max-height:220px;overflow:auto;font:400 11.5px/1.45 var(--mono);white-space:pre-wrap;color:var(--muted);margin:4px 0">${esc(shown.out || "(waiting)")}</pre>` : ""}
+        ${shown ? stepView(shown) : ""}
         ${runLog(d.history)}`;
       // The live log follows its output, unless it's been scrolled up to read.
       const pre = $("#dp-run pre");
@@ -5081,7 +5166,6 @@ const views = {
     const tryBase = `/repos/${owner}/${repo}/try`, depBase = `/repos/${owner}/${repo}/deploy`;
     const BUILD = [["clone", "git-branch", "clone"], ["install", "package", "install"], ["init", "sparkles", "init"], ["save", "git-pull-request", "branch"]];
     const PLAN = [["infra", "waypoints", "map"], ["plan", "list-checks", "plan"]];
-    const SHIP = [["clone", "git-branch", "clone"], ["install", "package", "install"], ["deploy", "rocket", "deploy"], ["check", "activity", "check"]];
     let tab = "plan", t = null, d = null, pv = null, sp = null, sel = null, planSel = null, node = null, timer = null, branch = "", branches = null, form = null, allowDelete = false, force = false;
     const by = (run) => Object.fromEntries((run?.steps ?? []).map((s) => [s.key, s]));
     const stat = (run, keys) => { const s = keys.map((k) => by(run)[k]?.status); return s.includes("failed") ? "failed" : s.includes("running") ? "running" : s.length && s.every((x) => x === "done" || x === "skipped") ? "done" : "waiting"; };
@@ -5130,12 +5214,11 @@ const views = {
       if (tab === "plan") return `${g ? infraMap(g, node) : run ? `<p class="muted">${by(run).infra?.status === "failed" ? "No map: this repo's Rusty Buns is older than <code>rustybuns infra</code>. The plan below still ran." : run.done || by(run).infra?.status === "done" ? "No map: <code>rustybuns infra</code> drew no graph for this stack. The plan below still ran." : "Drawing the stack…"}</p>` : `<p class="muted">Build and plan draws this repo's stack here: the Worker and what it binds, with what <code>protect: true</code> keeps through destroy.</p>`}
         <div id="ship-note"></div>${flowRow(PLAN, by(run), sel)}${runTicker(run)}${runFix(run, `build and plan ${owner}/${repo}`)}${sel ? log(run, sel) : ""}${runBar()}`;
       if (tab === "preview") {
-        const r = pv?.run, up = r && !r.done && r.url;
-        return `${flowRow(PREVIEW_STEPS, by(r), sel)}${runTicker(r)}
-          ${r?.url ? `<p style="font-size:12px">${up ? `${icon("radio")} <b>Live</b> <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url)}</a>` : `<span class="muted">${esc(r.url)} (torn down)</span>`}</p>` : ""}
-          ${r?.note ? `<p class="muted" style="font-size:12px">${esc(r.note)}</p>` : ""}${runFix(r, `preview-deploy ${owner}/${repo}`)}${sel ? log(r, sel) : ""}
+        const r = pv?.run, shown = sel && by(r)[sel];
+        return `${flowRow(PREVIEW_STEPS, by(r), sel)}${runTicker(r)}${previewUrl(r)}
+          ${r?.note ? `<p class="muted" style="font-size:12px">${esc(r.note)}</p>` : ""}${listCard(`${owner}/${repo}`, r, 'data-tab="deploy"')}${runFix(r, `preview-deploy ${owner}/${repo}`)}${shown ? stepView(shown) : ""}
           <div class="row"><button class="btn primary" id="ship-preview"${!pv?.can_run || (r && !r.done) ? " disabled" : ""} title="${pv?.can_run ? "" : "Runs on the desktop app, with your own logins"}">${icon("eye")}${r && !r.done ? "Previewing…" : "Spawn a preview"}</button></div>
-          <p class="muted" style="font-size:12px">Deploys main to a throwaway <code>preview-*</code> stage with this machine's logins, checks it answers, then destroys it. <b>${esc(d?.settings?.stage ?? "prod")}</b> isn't touched.</p>`;
+          <p class="muted" style="font-size:12px">Puts this repo's code online at a throwaway address with this machine's logins, checks it answers, then takes it down. <b>${esc(d?.settings?.stage ?? "prod")}</b> isn't touched.</p>`;
       }
       if (tab === "stage") {
         const s = d?.settings ?? {}, gone = g ? g.nodes.filter((n) => INFRA_DATA.has(n.kind) && !n.protected).length : null, kept = g ? g.nodes.filter((n) => n.protected).length : null;
@@ -5149,7 +5232,7 @@ const views = {
       }
       const r = d?.run, s = d?.settings ?? {};
       const needs = !!sp?.can_run && !armed();
-      return `${flowRow(r?.steps.some((x) => x.key === "destroy") ? TEARDOWN : SHIP, by(r), sel)}${runTicker(r)}${r?.url ? `<p style="font-size:12px"><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url)}</a></p>` : ""}${r?.note ? `<p class="muted" style="font-size:12px">${esc(r.note)}</p>` : ""}${listCard(`${owner}/${repo}`, r)}${runFix(r, `deploy ${owner}/${repo} to ${s.stage ?? "prod"}`)}${sel ? log(r, sel) : ""}
+      return `${flowRow(r?.steps.some((x) => x.key === "destroy") ? TEARDOWN : DEPLOY_STEPS, by(r), sel)}${runTicker(r)}${r?.url ? `<p style="font-size:12px"><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url)}</a></p>` : ""}${r?.note ? `<p class="muted" style="font-size:12px">${esc(r.note)}</p>` : ""}${listCard(`${owner}/${repo}`, r)}${runFix(r, `deploy ${owner}/${repo} to ${s.stage ?? "prod"}`)}${sel && by(r)[sel] ? stepView(by(r)[sel]) : ""}
         ${g ? `<div class="imap-note${g.nodes.some((n) => n.protected) ? " kept" : ""}"><span>${icon("rocket")} Ships to <b>${esc(s.stage ?? "prod")}</b> as ${s.production || g.environment === "real" ? "<b>REAL</b>" : "<b>EPHEMERAL</b>"}: ${g.nodes.length} resource${g.nodes.length === 1 ? "" : "s"}, <b>${g.nodes.filter((n) => n.protected).length} protected</b> from destroy, ${g.nodes.filter((n) => INFRA_DATA.has(n.kind) && !n.protected).length} not.</span></div>` : ""}
         ${stagePlan(s)}
         ${deployFlags(g, d?.settings)}
@@ -5253,14 +5336,15 @@ const views = {
     let sel = null, timer = null, why = null;
     const draw = (d) => {
       const run = d.run, by = Object.fromEntries((run?.steps ?? []).map((s) => [s.key, s]));
-      sel ??= run?.steps.find((s) => s.status === "running")?.key ?? null;
+      // The step going now, or once it's over, the one that stopped it: its sentence says what happened.
+      sel ??= run?.steps.find((s) => s.status === "running" || (run.done && s.status === "failed"))?.key ?? null;
       const shown = sel && by[sel];
       const pre = el.querySelector("pre"), stick = !pre || pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 4;
-      el.innerHTML = `${flowRow(STEPS, by, sel)}${runTicker(run)}
-        ${run?.url ? `<p style="font-size:12px"><a href="${esc(run.url)}" target="_blank" rel="noopener">${esc(run.url)}</a>${run.done ? ' <span class="muted">(torn down)</span>' : ""}</p>` : ""}
+      el.innerHTML = `${flowRow(STEPS, by, sel)}${runTicker(run)}${previewUrl(run)}
         ${run?.note ? `<p class="muted" style="font-size:12px">${esc(run.note)}</p>` : ""}
+        ${listCard(`${owner}/${repo}`, run, $("#deploy") ? "data-next-deploy" : "")}
         ${runFix(run, `preview-deploy ${owner}/${repo}`)}
-        ${shown ? `<pre style="max-height:220px;overflow:auto;font:400 11.5px/1.45 var(--mono);white-space:pre-wrap;color:var(--muted);margin:4px 0">${esc(shown.out || "(waiting)")}</pre>` : ""}
+        ${shown ? stepView(shown) : ""}
         <button class="btn primary" id="preview-run"${!d.can_run || (run && !run.done) ? " disabled" : ""} title="${d.can_run ? "" : "Runs on the desktop app, with your own logins"}">${icon("rocket")}${run && !run.done ? "Running…" : "Deploy a preview"}</button>
         ${why ? `<p class="formmsg" id="preview-why" style="margin-top:4px">${esc(why.text)}${why.review ? ` <a href="#deploy" data-review>Read the review</a>` : ""}</p>` : ""}
         <p class="muted" style="font-size:12px;margin-top:4px">${note("Deploys this repo's <code>rustybuns.config.ts</code> (in the folder set under Deploy, for a monorepo) to its targets as a throwaway stage, with the logins on this machine, checks it answers, then destroys it.")}</p>
@@ -5274,6 +5358,7 @@ const views = {
         poll();
       });
       el.querySelector("[data-review]")?.addEventListener("click", (e) => { e.preventDefault(); toPanel($("#deploy")); });
+      el.querySelector("[data-next-deploy]")?.addEventListener("click", () => toPanel($("#deploy")));
       icons();
     };
     const poll = async () => {
@@ -5560,6 +5645,7 @@ const views = {
     views.wireBeams(owner, repo, r);
     views.wireThreads(owner, repo);
     views.wireMirrorTurn(owner, repo);
+    views.wireSendOut(owner, repo);
     views.wirePreview(owner, repo);
     views.wireTry(owner, repo);
     views.wireShip(owner, repo);
@@ -6057,7 +6143,7 @@ const views = {
       $("#smash").hidden = true;
       seenNow(d.rev);
       const keep = anchor(), before = [...box.querySelectorAll(".ln[data-id]")];
-      box.innerHTML = codeRows(d.lines);
+      box.innerHTML = codeRows(d.lines, { own: r.upstream ? "" : owner });
       box.classList.toggle("rotting", rotting);
       if (rotting) rot(box, d.lines);
       if (branch) ghosts(d);
@@ -6340,8 +6426,12 @@ const views = {
     ctx.claims = standing;
     // The game's "smash the removed lines": a revision pair of this file.
     const smashHref = (from, to) => `/play.html#r/${owner}/${repo}?path=${encodeURIComponent(path)}&from=${from}&to=${to}`;
+    // Git's sha, the one Backups and git show; codeSplitter's own id on hover (#7044). One not in git yet says so:
+    // the newest is waiting to land, an older one went in with a later commit.
+    const commitId = (c, i) => c.git ? `<code title="codeSplitter's id ${esc(c.sha.slice(0, 7))}">${esc(c.git.slice(0, 7))}</code>`
+      : `<code class="muted" title="Not in git on its own yet. codeSplitter's id ${esc(c.sha.slice(0, 7))}">${i ? "with next" : "waiting"}</code>`;
     // Newest first, so a commit's parent is the next one down.
-    const drawCommits = (cs) => $("#commits").innerHTML = (shownCommits = cs, "") + cs.map((c, i) => `<div class="commit"><code>${esc(c.sha.slice(0, 7))}</code><span>${esc(c.message)}</span><span class="muted">@${esc(c.by)} · r${c.rev}${c.rev > (cs[i + 1]?.rev ?? 0) ? ` · <a href="${smashHref(cs[i + 1]?.rev ?? 0, c.rev)}" title="smash the lines this commit took out">smash</a>` : ""}</span></div>`).join("") || (inGit(), '<span class="muted">…</span>');
+    const drawCommits = (cs) => $("#commits").innerHTML = (shownCommits = cs, "") + cs.map((c, i) => `<div class="commit">${commitId(c, i)}<span>${esc(c.message)}</span><span class="muted">@${esc(c.by)} · r${c.rev}${c.rev > (cs[i + 1]?.rev ?? 0) ? ` · <a href="${smashHref(cs[i + 1]?.rev ?? 0, c.rev)}" title="smash the lines this commit took out">smash</a>` : ""}</span></div>`).join("") || (inGit(), '<span class="muted">…</span>');
     // A file that came in with the repo (Create, Dig, the starter) has its commits in git, none made here yet: list git's (#6849).
     const inGit = () => api(`/repos/${owner}/${repo}/gitpath?path=${encodeURIComponent(path)}&limit=10`).catch(() => null).then((g) => {
       if (shownCommits.length || !$("#commits")) return;
@@ -6634,6 +6724,7 @@ const views = {
         return schedule();
       }
       if (msg.type === "commit") { committed(); return drawCommits(await api(`${base}/commits${q}`)); }
+      if (msg.type === "git") return drawCommits(await api(`${base}/commits${q}`));
       // Someone stamped a line or took one off: fetch the stamps this reader may see.
       if (msg.type === "stamps") return loadStamps();
       // A push clashed with edits here, or that was settled (#788).

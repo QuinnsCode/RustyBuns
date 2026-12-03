@@ -151,7 +151,7 @@ Bun is the only runtime that has each necessary part built in:
 
 Thus a query that works locally also works on the first deploy. The desktop and box hosts also measure each request. A request gets the edge's 503 if it adds more than 128 MB to the process, or uses more CPU than `worker.cpuMs`. `RB_CPU_MS=10` sets the Free plan's limit.
 
-**Postgres apps keep their database.** On the edge, a `hyperdrive` binding puts Cloudflare Hyperdrive in front of the database. The desktop and the box connect directly to the same `DATABASE_URL`. `init` adds the binding when the app uses `pg`, `postgres`, or Drizzle or Prisma on postgresql. With `local: "pglite"`, an offline desktop also gets Postgres: PGlite runs in the data dir and applies your migrations at boot. The stack can also own the database: `origin: { neon: { branch: "prod" } }` makes a Neon project and branch at deploy.
+**Postgres apps keep their database.** On the edge, a `hyperdrive` binding puts Cloudflare Hyperdrive in front of the database. The desktop and the box connect directly to the same `DATABASE_URL`. `init` adds the binding when the app uses `pg`, `postgres`, or Drizzle or Prisma on postgresql. With `local: "pglite"`, an offline desktop also gets Postgres: PGlite runs in the data dir and applies your migrations at boot. The stack can also own the database: `origin: { neon: { branch: "prod" } }` makes a Neon project and branch at deploy. With `edge: "do"`, a preview stage (`bun run preview`, `--stage pr-<n>`) gets Postgres in a Durable Object instead: one per person, each stage a schema in it, with no Neon and no `NEON_API_KEY`. Your code still calls `postgres(env.HYPERDRIVE.connectionString)`. A REAL stage keeps its Hyperdrive.
 
 **An app that uses wrangler keeps what its config declares.** `init` copies these items:
 
@@ -469,6 +469,8 @@ The super admin's QNTBR studio is made the first time that they open eqosys, and
 
 A studio can have its own Qollab space. Its members are the studio's members: a person who joins the studio is in every channel, and a person who leaves is out at once. The studio's owners and admins run the space (channels, mute and kick), and messages there can be up to 2000 characters (other chat stays at 280). People in the same studio also see each other online in the hub, without a friend request.
 
+A studio's listed game has a page anyone can open with its link (`/app/<id>`), signed in or not: its picture, name, studio, line and Play. Signed out, Play asks for an account first and then comes back to that page, where the character maker is offered once. The way back is only ever a path on eqosys itself (`src/back.ts`). A draft, a game in review and a game that does not exist all send a stranger to sign in, so they give nothing away. On Home, a studio's game listed in the last 30 days that you have not played yet sits on a small "New in the Library" shelf near the top, so you need not look for it at the end of a row.
+
 Qollab is the Durable Object layer below this: a hub for each player, and a party or space for each room. The plan is in [apps/eqosys/VISION.md](apps/eqosys/VISION.md).
 
 </details>
@@ -495,10 +497,15 @@ One command, or the New game button on the eqosys Studio tab, makes a game with 
 The template is [apps/starter-game](apps/starter-game/README.md), a small game that is tested like any other app.
 
 - `bun run new-game rocket-golf` copies it to `apps/rocket-golf` with the new id, title and `window.rocketGolf` handle, and adds its row to `HANDLES` in `scripts/probe.ts`.
-- New game on the Studio tab (or the Make door of a studio's game that has no repo yet) opens codeSplitter, which makes a repo of yours from the same folder, with the same names changed (`POST /api/github/starter`). The repo is kept, and it has no upstream.
+- New game on the Studio tab (or the Make door of a studio's game that has no repo yet) opens codeSplitter, which makes a repo of yours from the same folder, with the same names changed (`POST /api/github/starter`). The repo is kept, and it has no upstream. On the desktop it can get one later: Send this to GitHub later makes it a push-out mirror of the address you give (`POST /api/repos/:o/:r/mirror/turn {url, ahead}`).
+- Deploy a preview on the repo page says each step in plain words (get the code, install, put it online, check it, take it down). A failed step says what went wrong and what to do; the raw log is under Details for a developer. A green preview shows the next step once, and it can be closed: Deploy, then the Studio on eqosys.
 - Either copy installs on its own, outside the monorepo: it gets `@rustybuns/cli` and `shell-bun` 0.1.11 from npm, and `@rustybuns/util` and `ui` from tarballs in its `vendor/` folder, until 0.1.12 is on npm. `bun run new-game --vendor` packs them again.
 
+In a party the menu says what to do next (hand out the code, press Ready, press Start). The page keeps the party in the browser, so a player who leaves and opens the game again, from the Library's Play or anywhere, sits in the same room on the same seat.
+
 The steps that are left for a person (list the game on eqosys, and put its site in `SIGN_IN_FROM`) are in the new game's README.
+That README is about the new game in the maker's own repo: Deploy is how it goes online, and the starter's notes for the
+monorepo (its `<!-- monorepo -->` parts) stay behind. In codeSplitter, the blame column credits the starter's lines to the maker.
 
 </details>
 
@@ -515,7 +522,7 @@ A studio puts its own game in the eqosys Library as a draft and sends it to revi
 - `eq_listing_review` lists it, or refuses it with a note.
 - `eq_listing_pull` removes it. Its tokens stop at the door, and the players' saves go after 30 days.
 
-A listed game's tile names its studio. The reports from its players stay in eqosys, and its studio reads them on the Studio tab. They do not go to the issues of this repo. The game gets the shared achievements (`played`, and `alpha` or `beta` when its maturity agrees). Each check of who can sign in or call asks `appOf`, which reads the listings one time a minute for each isolate. The design is in [apps/eqosys/LIBRARY.md](apps/eqosys/LIBRARY.md).
+A listed game's tile and its page name its studio. A game saved with no card line gets "A new game, fresh in the Library." (or "A new app"), so its page has no empty gap. The reports from its players stay in eqosys, and its studio reads them on the Studio tab. They do not go to the issues of this repo. The game gets the shared achievements (`played`, and `alpha` or `beta` when its maturity agrees). Each check of who can sign in or call asks `appOf`, which reads the listings one time a minute for each isolate. The design is in [apps/eqosys/LIBRARY.md](apps/eqosys/LIBRARY.md).
 
 </details>
 
@@ -636,6 +643,21 @@ A Cloudflare Pages project's `functions/` folder becomes a Worker on each target
 The Worker gets requests before the static files, as Pages Functions do. `public/_routes.json` still sends its excludes directly to the files. A new file in `functions/` is a new route on the next build. The adapter is copied into the app and imports nothing, and thus Rusty Buns stays out of the bundle.
 
 We tested this on a Pages app with 100 routes, two middlewares, D1, KV, R2 and Vectorize. It boots on the desktop with no edits.
+
+</details>
+
+### Raw TCP into your Worker, locally and on the edge
+
+A Worker that exports `connect(socket, env, ctx)` beside `fetch` takes raw TCP connections. Set `worker: { connect: { port: 8788 } }`, and `rustybuns dev` opens that port next to HTTP.
+
+<details><summary>More</summary>
+
+- **Config.** `worker.connect` is checked with the rest of the config, and a wrong shape (a string port, a port over 65535, wrangler's array) stops the run before anything is written. The generated wrangler.jsonc gets `"connect": [{ "protocol": "tcp", "port": 8788 }]`, and `init` reads that key back from an existing wrangler file.
+- **Dev.** Alchemy's local Worker takes HTTP only, so `rustybuns dev` listens on the port and carries each connection to a dev-only entry in front of the app's own. That entry calls `connect()`. A half-close goes through in both directions, so git over ssh works.
+- **Deploy.** The app's own entry ships unchanged, `connect` export and all.
+- **The edge.** A Spectrum app on a Pro zone sends one public port to the Worker. Alchemy cannot make one with a Worker origin yet, so the zone's owner runs one `cf spectrum apps create` call ([REFERENCE.md](REFERENCE.md#config), "Inbound TCP").
+
+codeSplitter's git over `ssh://` runs on it (`apps/codesplitter/ssh/`).
 
 </details>
 
@@ -907,7 +929,7 @@ The jobs that agents did by hand in many small steps (wait for CI, read an issue
 <details><summary>More</summary>
 
 - `bun run pr <n>`: waits for a PR's checks and prints one line for each result, with the log tail of a failed step.
-- `bun run issue <n>`: an issue's brief, with the PRs that close it and the last comments.
+- `bun run issue <n>`: an issue's brief, with the PRs that close it and the last comments. When GitHub is down, an open issue comes from the office's local copy and says "from the copy taken at HH:MM".
 - `bun run probe <app>`: a game's state as JSON from headless Chrome, plus its errors, with no tabs or screenshots.
 - `bun run brief <app>`: an app's brief from its own files: what it is, its notes, scripts, tests, port and page handle.
 - `bun run outline <file> [name]`: a file's symbols with line ranges, or one symbol's source. `--api` shows a package's exports as one-line signatures.

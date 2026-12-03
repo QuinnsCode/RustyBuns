@@ -10,7 +10,7 @@ import { basename, dirname, relative, resolve } from "node:path";
 import { valveFile, valveOf } from "../../scripts/remote-ci.ts";
 import { blockers } from "../../scripts/after-line.ts";
 import { firstTry, hireTask, thin } from "./thin-hire.ts";
-import { type Of, obj, opt, or, raw, rec, str } from "../../packages/util/src/guard.ts";
+import { type Of, arr, maybe, obj, opt, or, raw, rec, str } from "../../packages/util/src/guard.ts";
 
 /** What Claude Code sends a PreToolUse hook on stdin: the tool, its arguments, and where it runs. */
 export const HookInput = obj({ tool_name: str(200), tool_input: or(rec(raw), {}), cwd: opt(str(4096)) });
@@ -477,6 +477,18 @@ const gitBranch: BranchOf = (cwd) => {
   return r.exitCode === 0 ? r.stdout.toString().trim() : null;
 };
 
+// Tools that read a local file and send it off the machine: a browser upload (`paths`) and an artifact's files or
+// assets (`files[].path`), under whichever server prefix the harness gives them. settings.json's matcher names them.
+const Paths = arr(str(4096), 256, { drop: true });
+const FilePaths = arr(obj({ path: maybe(str(4096)) }), 256, { drop: true });
+const SentInput = obj({ paths: or(Paths, []), files: or(FilePaths, []) });
+export function sentPaths(tool: string, toolInput: unknown): string[] {
+  const upload = /^mcp__.+__file_upload$/.test(tool), files = /^mcp__.+__(publish_files|upload_asset)$/.test(tool);
+  if (!upload && !files) return [];
+  const ti = SentInput(toolInput);
+  return upload ? ti.paths : ti.files.flatMap((f) => (f.path ? [f.path] : []));
+}
+
 // The tools that run a shell command: Monitor takes one like Bash does.
 const SHELLS = new Set(["Bash", "Monitor"]);
 
@@ -486,6 +498,8 @@ export function check(input: HookInput, branchOf: BranchOf = gitBranch): string 
   if (SHELLS.has(input.tool_name)) return checkBash(String(ti.command ?? ""), cwd, branchOf);
   const p = ti.file_path ?? ti.path;
   if ((input.tool_name === "Read" || input.tool_name === "Grep") && typeof p === "string" && secretPath(p, cwd)) return `read ${p}`;
+  const sent = sentPaths(input.tool_name, ti).find((f) => secretPath(f, cwd));
+  if (sent) return `send ${sent} out`;
   // Grep's glob can name the file its path doesn't: `--glob .env` over the repo
   if (input.tool_name === "Grep" && typeof ti.glob === "string" && ti.glob.split(/[,\s]+/).some((g) => g && secretPath(g, cwd))) return `read ${ti.glob}`;
   if ((input.tool_name === "Write" || input.tool_name === "Edit") && typeof p === "string" && /\/\.git\/(hooks\/|config$)/.test(resolve(cwd, p)))
@@ -526,5 +540,12 @@ if (import.meta.main) {
   if (why) {
     console.error(`Blocked by .claude/hooks/guard.ts: ${why}. Secrets stay in 1Password and resolve through varlock at deploy; read .env.schema for names. main, tags, rulesets and release workflows are the owner's. See AGENTS.md "Secrets and pushes".`);
     process.exit(2);
+  }
+  // steer's call on a hire, as a line beside it (#6201): advice only, it never holds the hire, and any failure leaves it out
+  if (hire) {
+    try {
+      const line = (await import("../../scripts/steer.ts")).advise(hire.task);
+      if (line) console.log(JSON.stringify({ systemMessage: line, hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: line } }));
+    } catch { /* advice only */ }
   }
 }
