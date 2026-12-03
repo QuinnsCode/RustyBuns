@@ -72,7 +72,7 @@ export const APPS: Record<string, App> = {
   "cron-swanson":      { test: "bun test test", drop: false },
   "hemyviz":           { test: "bun test test", drop: false },
   "test-swarm":        { test: "bun test test", drop: false },
-  "codesplitter":     { test: "bun test --parallel test", boot: true, slow: { when: /^apps\/codesplitter\/(src\/client\.html$|src\/features\/|scripts\/tour-smoke\.ts$)/, run: "bun scripts/tour-smoke.ts" } },
+  "codesplitter":     { test: "bun test --parallel test", boot: true, with: ["starter-game"], slow: { when: /^apps\/codesplitter\/(src\/client\.html$|src\/features\/|scripts\/tour-smoke\.ts$)/, run: "bun scripts/tour-smoke.ts" } },
   "delayed-reaction":  { test: "bun test test", drop: false },
   "git-recon":         { test: "bun test", drop: false },
   "hono-example":      { test: "bun test test", boot: true },
