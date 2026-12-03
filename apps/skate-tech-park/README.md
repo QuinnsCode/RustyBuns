@@ -33,6 +33,7 @@ Tricks score when you land them: air time, every 180 you spin, kickflips, grinds
 | `?weak[=ms]` | burn that many ms a frame (45 by default) like a slow GPU; start on `high` and watch it step down |
 | `?fps` | frame-time readout with the live tier (always on with `?weak`) |
 | `?controls=touch\|desktop` | show the thumb stick and flick pad and let a mouse drag them, or hide them on a phone |
+| `?stickers=a\|c` | the eqosys stickers (chip, party, spaces) at their full tilt, or that and staggered left and right; the default tilts them half as much with ~11 px of board between them (#6128, picks on #6973) |
 
 ## The trick compendium
 
