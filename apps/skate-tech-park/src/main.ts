@@ -200,7 +200,7 @@ const showroom = new URLSearchParams(location.search).has("showroom");
 let grindRise = 0; // how far the board is lifted onto the bar's contact, eased
 const PIVOT_Y = { fingerboard: 0.45, roadster: 0.6 }; // what a flip turns about
 const board = fingerboard();
-// The Blender model at a polygon budget (?board=hi|mid|low, or ?board=built for the three.js one alone).
+// The modelled board at a polygon budget (?board=hi|mid|low, or ?board=built for the three.js one alone).
 const budget = new URLSearchParams(location.search).get("board") ?? QUALITY[auto.quality].detail;
 if (BOARD_BUDGETS.includes(budget as BoardBudget)) {
   dressBoard(board, new URL(`models/fingerboard-${budget}.glb`, document.baseURI).href).catch((e) => console.warn("board model", e));
