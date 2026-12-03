@@ -66,7 +66,8 @@
 import { existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { asGit, endsOf, fileDoc, fileIds, MAX_BYTES, MAX_LINES, materialize, toFile } from "./archive.ts";
+import { asGit, endsOf, fileDoc, fileIds, handleFor, MAX_BYTES, MAX_LINES, materialize, toFile } from "./archive.ts";
+import { handleRead, type GitRead } from "./git-read.ts";
 import { fromDisk } from "./agent-run.ts";
 import { GIT_BOT, GIT_EMAIL_DOMAIN, NOTES_REF } from "./git.ts";
 import { branchAndPath, githubToken, parseFolder, parseRepo } from "./github.ts";
@@ -120,6 +121,21 @@ async function must(args: string[], cwd?: string, env?: Record<string, string>) 
 export const isAncestor = async (dir: string, a: string, b: string) => (await git(["merge-base", "--is-ancestor", a, b], dir)).code === 0;
 /** A file's text at a commit, or null when it isn't there. */
 const show = async (dir: string, rev: string, path: string) => { const r = await git(["cat-file", "blob", `${rev}:${path}`], dir); return r.code ? null : r.out; };
+/** The desktop's bare repo as a GitRead (git-read.ts). */
+const dirRead = (dir: string): GitRead => ({
+  tip: async (branch) => { const t = await git(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`], dir); return t.code ? null : t.out.trim() || null; },
+  descends: (from, tip) => isAncestor(dir, from, tip),
+  changed: async (from, to) => (await must(["diff", "--name-only", "-z", "--no-renames", from ?? EMPTY_TREE, to], dir)).split("\0").filter(Boolean),
+  show: async (commit, path) => commit ? show(dir, commit, path) : null,
+  subject: (commit) => must(["log", "-1", "--format=%s", commit], dir),
+});
+/** A repo's own git, to land pushes from: the desktop's bare repo, else (Cloudflare) its Artifacts handle (#5699). */
+async function gitRead(env: Env, owner: string, repo: string, artifact: string): Promise<GitRead | null> {
+  const lg = localGit(env);
+  if (lg) return dirRead(lg.path(artifact));
+  const h = await handleFor(env, owner, repo).catch(() => null);
+  return h ? handleRead(h.handle) : null;
+}
 
 /** A remote as it's shown: any user:password in it left out. */
 export const shownUrl = (url: string) => url.replace(/^([a-z+]+:\/\/)[^@/]+@/i, "$1");
@@ -439,7 +455,7 @@ async function step(env: Env, owner: string, repo: string, o: { resolve?: Resolv
       }
       // Files open here get upstream's changes as line edits, before git moves, so a catalogue never undoes them.
       // Git truth in the artifact speaks for commits only: edits not committed yet still ask.
-      const changes = await liveChanges(env, owner, repo, dir, ours, tip, truth === "artifact" && !rewritten ? undefined : live);
+      const changes = await liveChanges(env, owner, repo, dirRead(dir), ours, tip, truth === "artifact" && !rewritten ? undefined : live);
       if (changes.clash.length) return failed(env, r, "clash", "edits here that aren't committed yet touch the same lines upstream changed", changes.clash);
       for (const p of changes.plans) await land(env, owner, repo, p, tip);
       // Taking upstream's history drops this copy's commits from the branch, not from git: a ref keeps them.
@@ -606,8 +622,8 @@ interface Plan { path: string; doc: Doc; next: string[] | null; clean: boolean }
  * wins). `next` null means upstream deleted it. Plans are for the files that
  * don't clash: a sync lands none of them while any do.
  */
-async function liveChanges(env: Env, owner: string, repo: string, dir: string, ours: string, tip: string, resolve?: "mine" | "upstream"): Promise<{ plans: Plan[]; clash: string[] }> {
-  const paths = (await must(["diff", "--name-only", "-z", "--no-renames", ours, tip], dir)).split("\0").filter(Boolean);
+async function liveChanges(env: Env, owner: string, repo: string, g: GitRead, ours: string | null, tip: string, resolve?: "mine" | "upstream"): Promise<{ plans: Plan[]; clash: string[] }> {
+  const paths = await g.changed(ours, tip);
   if (!paths.length) return { plans: [], clash: [] };
   const { results } = await env.DB.prepare("SELECT path FROM files WHERE owner = ? AND repo = ?").bind(owner, repo).all<{ path: string }>();
   const open = new Set(results.map((f) => f.path));
@@ -615,8 +631,8 @@ async function liveChanges(env: Env, owner: string, repo: string, dir: string, o
   const same = (a: string[], b: string[]) => a.length === b.length && a.every((l, i) => l === b[i]);
   for (const path of paths.filter((p) => open.has(p))) {
     const doc = await fileDoc(env, owner, repo, path, "upstream");
-    const lines = doc.lines.map((l) => l.text), was = fromDisk((await show(dir, ours, path)) ?? "");
-    const after = await show(dir, tip, path), now = after === null ? null : fromDisk(after);
+    const lines = doc.lines.map((l) => l.text), was = fromDisk((await g.show(ours, path)) ?? "");
+    const after = await g.show(tip, path), now = after === null ? null : fromDisk(after);
     if (now && same(lines, now)) continue;
     const clean = same(lines, was);
     if (clean || resolve === "upstream") { plans.push({ path, doc, next: now, clean }); continue; }
@@ -672,18 +688,16 @@ export function landPushes(env: Env, owner: string, repo: string): Promise<void>
 }
 const landing = new Map<string, Promise<void>>();
 async function landNow(env: Env, owner: string, repo: string) {
-  const lg = localGit(env);
-  if (!lg) return;
   const r = await repoRow<{ artifact: string | null; branch: string | null; crew_artifact: string | null; git_seen: string | null; git_clash: string | null }>(env, owner, repo, "artifact, branch, crew_artifact, git_seen, git_clash");
   if (!r?.artifact || r.crew_artifact) return;
-  const dir = lg.path(r.artifact), t = await git(["rev-parse", "--verify", "--quiet", `refs/heads/${r.branch ?? "main"}`], dir), tip = t.out.trim();
-  if (t.code || !tip || tip === r.git_seen) return;
-  const seen = r.git_seen === "" ? EMPTY_TREE
-    : r.git_seen && (await git(["cat-file", "-e", `${r.git_seen}^{commit}`], dir)).code === 0 && await isAncestor(dir, r.git_seen, tip) ? r.git_seen : null;
+  const g = await gitRead(env, owner, repo, r.artifact), tip = g && await g.tip(r.branch ?? "main");
+  if (!g || !tip || tip === r.git_seen) return;
+  // null: from an empty git; undefined: nothing seen to build on, so the tip is the new baseline.
+  const seen = r.git_seen === "" ? null : r.git_seen && await g.descends(r.git_seen, tip) ? r.git_seen : undefined;
   const clashes = clashesOf(r.git_clash);
-  if (seen) {
-    const changes = await liveChanges(env, owner, repo, dir, seen, tip);
-    const message = (await must(["log", "-1", "--format=%s", tip], dir)) || `pushed ${tip.slice(0, 7)}`;
+  if (seen !== undefined) {
+    const changes = await liveChanges(env, owner, repo, g, seen, tip);
+    const message = (await g.subject(tip)) || `pushed ${tip.slice(0, 7)}`;
     for (const p of changes.plans) {
       await land(env, owner, repo, p, tip, owner, message);
       // A file that clashed before takes this push's lines when that side is picked.
@@ -829,17 +843,24 @@ export async function branchPushRefusals(env: Env, owner: string, repo: string, 
 const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const clashesOf = (v: unknown): Record<string, string> => { try { return v ? JSON.parse(v as string) : {}; } catch { return {}; } };
 
-/** A desktop repo's baseline for landPushes: main's tip as it is when the repo's made or dug up ("" for an empty git). */
+/**
+ * A repo's baseline for landPushes: main's tip as it is when the repo's made or dug up ("" for an empty git),
+ * or, on Cloudflare, when its first push over ssh is let in (ssh-remote.ts). Kept when it's already set.
+ */
 export async function seeGit(env: Env, owner: string, repo: string) {
   const lg = localGit(env);
-  const r = lg && await repoRow<{ artifact: string | null; branch: string | null }>(env, owner, repo, "artifact, branch");
-  if (!lg || !r?.artifact) return;
-  // A dig answers while its clone is still running in the background: look once it lands.
-  // No git there means the clone failed, and Bun would throw spawning in a missing cwd.
-  await lg.importing?.catch(() => {});
-  if (!existsSync(lg.path(r.artifact))) return;
-  const t = await git(["rev-parse", "--verify", "--quiet", `refs/heads/${r.branch ?? "main"}`], lg.path(r.artifact));
-  await env.DB.prepare("UPDATE repos SET git_seen = ? WHERE owner = ? AND name = ? AND git_seen IS NULL").bind(t.code ? "" : t.out.trim(), owner, repo).run();
+  const r = await repoRow<{ artifact: string | null; branch: string | null; git_seen: string | null }>(env, owner, repo, "artifact, branch, git_seen");
+  if (!r?.artifact || r.git_seen !== null) return;
+  if (lg) {
+    // A dig answers while its clone is still running in the background: look once it lands.
+    // No git there means the clone failed, and Bun would throw spawning in a missing cwd.
+    await lg.importing?.catch(() => {});
+    if (!existsSync(lg.path(r.artifact))) return;
+  }
+  // A log that fails to read sets nothing: "" would read every file as new on the next landing.
+  const tip = await (await gitRead(env, owner, repo, r.artifact))?.tip(r.branch ?? "main").catch(() => undefined);
+  if (tip === undefined) return;
+  await env.DB.prepare("UPDATE repos SET git_seen = ? WHERE owner = ? AND name = ? AND git_seen IS NULL").bind(tip ?? "", owner, repo).run();
 }
 
 /**
@@ -862,9 +883,10 @@ export async function pushClashes(env: Env, owner: string, repo: string) {
 
 /** The pushed lines a clash is with, or null if the push deleted the file. */
 async function pushedLines(env: Env, owner: string, repo: string, path: string) {
-  const { artifact, clashes } = await pushClashes(env, owner, repo), lg = localGit(env), commit = clashes[path];
-  if (!commit || !lg || !artifact) return undefined;
-  const text = await show(lg.path(artifact), commit, path);
+  const { artifact, clashes } = await pushClashes(env, owner, repo), commit = clashes[path];
+  const g = commit && artifact ? await gitRead(env, owner, repo, artifact) : null;
+  if (!commit || !g) return undefined;
+  const text = await g.show(commit, path);
   return { commit, lines: text === null ? null : fromDisk(text) };
 }
 
