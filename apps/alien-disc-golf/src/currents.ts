@@ -139,7 +139,8 @@ export async function loadCurrents(cachedUrl: string, liveUrl: string | null = "
   for (const [url, live] of [[liveUrl, true], [cachedUrl, false]] as const) {
     if (!url) continue;
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(RELAY_MS) });
+      // Only the relay gets a deadline: the shipped copy is the page's own file, and on a slow machine it can take longer.
+      const res = await fetch(url, live ? { signal: AbortSignal.timeout(RELAY_MS) } : {});
       if (res.ok) return decodeCurrents(new Uint8Array(await res.arrayBuffer()), live);
     } catch { /* try the next */ }
   }
