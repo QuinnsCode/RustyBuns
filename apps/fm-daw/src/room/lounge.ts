@@ -1,6 +1,6 @@
 // The gear room page's room (/studio.html): a rented warehouse bay made cozy round the gear corner. Worn concrete, an
 // old brick back wall, painted block sides, steel trusses under a ribbed roof deck, high windows letting in a cool
-// daylight, pallet racking full of road cases and boxes down the left, and a lounge on layered rugs at the right:
+// daylight, a collector's pedal room in the back left corner (pedal-room.ts), pallet racking full of road cases and boxes down the left, and a lounge on layered rugs at the right:
 // a leather chesterfield, two chairs, a steel coffee table, plants, a floor lamp, under warm factory pendants and a
 // string of bulbs along the brick. The furniture is Poly Haven's (CC0, public/lounge/, scripts/lounge-models.ts);
 // the shell, the racking, the road cases, rugs, posters and lamps are built here, on the photo surfaces look.ts and
@@ -12,10 +12,11 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mulberry32 } from "@rustybuns/util";
 import { metreUV, surface, useKit, type Quality } from "../studio/look.ts";
 import { gearKit } from "../studio/gear-kit.ts";
-import { BAY, CASES, FLOOR_LAMP, PENDANTS, PIECES, POSTS, RACKING, ROOF, RUG, SHELF_BOXES, TRUSS, TRUSSES } from "./lounge-plan.ts";
+import { BAY, CASES, PEDAL_ROOM, FLOOR_LAMP, PENDANTS, PIECES, POSTS, RACKING, ROOF, RUG, SHELF_BOXES, TRUSS, TRUSSES } from "./lounge-plan.ts";
 import { LOUNGE_MODELS, type LoungeModel } from "./lounge-models.ts";
+import { pedalRoom } from "./pedal-room.ts";
 
-export interface LoungeState { quality: Quality; models: { loaded: number; of: number; failed: string[] }; lights: number; shadows: number }
+export interface LoungeState { quality: Quality; models: { loaded: number; of: number; failed: string[] }; lights: number; shadows: number; /** The display pedals on the pedal room's shelves. */ pedals: number }
 export interface Lounge { group: THREE.Group; ready: Promise<void>; state(): LoungeState }
 
 const W = BAY.x1 - BAY.x0, D = BAY.z1 - BAY.z0, MX = (BAY.x0 + BAY.x1) / 2, MZ = (BAY.z0 + BAY.z1) / 2;
@@ -267,9 +268,9 @@ function sign(g: THREE.Group, lights: THREE.Light[]) {
     c.shadowBlur = 0; c.strokeStyle = "#fff4e2"; c.lineWidth = 4; c.strokeText("QOLLAB", 512, 128);
   });
   const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false });
-  g.add(mesh(new THREE.PlaneGeometry(2.2, 0.55), m, -3.3, 2.55, BAY.z0 + 0.03, false));
+  g.add(mesh(new THREE.PlaneGeometry(2.2, 0.55), m, PEDAL_ROOM.sign.x, PEDAL_ROOM.sign.y, BAY.z0 + 0.03, false));
   const l = new THREE.PointLight(0xff9a50, 2.5, 3, 2);
-  l.position.set(-3.3, 2.55, BAY.z0 + 0.4);
+  l.position.set(PEDAL_ROOM.sign.x, PEDAL_ROOM.sign.y, BAY.z0 + 0.4);
   g.add(l);
   lights.push(l);
 }
@@ -513,6 +514,8 @@ export function lounge(renderer: THREE.WebGLRenderer, scene: THREE.Scene, qualit
   g.name = "lounge";
   shell(g);
   racking(g);
+  const shelves = pedalRoom(high);
+  g.add(shelves.group);
   for (const c of CASES) {
     const o = roadCase(c.size, rnd);
     o.position.set(c.at[0], (c.y ?? 0) + (c.y ? 0.02 : 0), c.at[1]);
@@ -535,6 +538,6 @@ export function lounge(renderer: THREE.WebGLRenderer, scene: THREE.Scene, qualit
   return {
     group: g,
     ready,
-    state: () => ({ quality, models: { loaded, of, failed }, lights: lights.length, shadows }),
+    state: () => ({ quality, models: { loaded, of, failed }, lights: lights.length, shadows, pedals: shelves.pedals }),
   };
 }

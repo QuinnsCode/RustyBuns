@@ -1,11 +1,15 @@
 // The lesson you are in, as a card at the top left: its steps ticked off as the gear says so, the next one to do, and,
 // when something is in the way, what and why. Leave any time: nothing is undone. Done, it says what you made is yours.
 // The jam room's setup lessons (lessons.ts) start from its ? card; a BUILD sector's page (page-lesson.ts) offers its
-// own with a round cap button while none is on. Redrawn only when what it says changes.
+// own with a round cap button while none is on. Redrawn only when what it says changes. A course lesson (paths.ts)
+// opens on its "You will learn" points until a step goes green, and ends on "You can now" and a link to the next one;
+// finishing it marks it done for the door's Learn card (lessons-done.ts).
 import "./help.css";
 import "./lesson-card.css";
 import { icon } from "../amp/icons.ts";
 import type { LessonView } from "./page-lesson.ts";
+import { LESSONS, lessonOf, nextLesson } from "../paths.ts";
+import { markLessonDone } from "../lessons-done.ts";
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
   const e = document.createElement(tag);
@@ -76,7 +80,25 @@ export function mountLessonCard(parent: HTMLElement, lessons: LessonHost, o: Car
       const foot = s.done
         ? el("p", "lesson-done", s.end ?? o.done ??"Done. This rig is yours now: keep playing, or take another lesson from ?")
         : why ? (() => { const p = el("p", "lesson-why"); p.append(icon("circle-alert", 16), el("span", undefined, why)); return p; })() : null;
-      box.replaceChildren(head, ol, ...(foot ? [foot] : []));
+      const course = lessonOf(s.id), extra: HTMLElement[] = [];
+      if (course && !s.done && s.steps.every((st) => !st.done)) {
+        const learn = el("div", "lesson-learn"), ul = el("ul");
+        for (const l of course.learn) ul.append(el("li", undefined, l));
+        learn.append(el("b", undefined, `Lesson ${LESSONS.indexOf(course) + 1} of ${LESSONS.length}. You will learn:`), ul);
+        extra.push(learn);
+      }
+      if (course && s.done) {
+        markLessonDone(course.id);
+        const now = el("div", "lesson-learn"), next = nextLesson(course.id);
+        now.append(el("b", undefined, "You can now"), el("p", undefined, `${course.canNow[0]!.toUpperCase()}${course.canNow.slice(1)}.`));
+        if (next) {
+          const a = el("a", "lesson-next");
+          a.href = next.href; a.append(el("span", undefined, `Next: ${LESSONS.indexOf(next) + 1}. ${next.name}`), icon("chevron-right", 16));
+          now.append(a);
+        } else now.append(el("p", undefined, "That is the whole course. Well done."));
+        extra.push(now);
+      }
+      box.replaceChildren(head, ...(s.done ? [] : extra), ol, ...(foot ? [foot] : []), ...(s.done ? extra : []));
     },
   };
   card.frame();

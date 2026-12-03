@@ -40,42 +40,42 @@ const beatDone = (s: BeatAt) => !kickMissing(s).length && !snareMissing(s).lengt
 
 const STEPS: Step<BeatAt>[] = [
   {
-    job: "A kick on every beat: 1, 2, 3 and 4 of every bar",
+    job: "Put a kick on beats 1, 2, 3 and 4 of every bar: the kick is the low drum",
     done: (s) => rowOf(s, "kick") >= 0 && !kickMissing(s).length,
     why: (s) => {
       if (rowOf(s, "kick") < 0) return noRow("Kick");
       const gap = kickMissing(s);
-      return notesOf(s, "kick").length ? `No kick on ${few(gap, name)}. The kick is the floor the beat stands on: one on every beat, so a foot knows where to land` : null;
+      return notesOf(s, "kick").length ? `No kick on ${few(gap, name)}. Put one on every beat, so a foot knows where to land` : null;
     },
   },
   {
-    job: "A snare on 2 and 4 of every bar",
+    job: "Put a snare on beats 2 and 4 of every bar: the snare is the sharp crack",
     done: (s) => rowOf(s, "snare") >= 0 && !snareMissing(s).length && !snareOnKick(s).length,
     why: (s) => {
       if (rowOf(s, "snare") < 0) return noRow("Snare");
       const on = snareOnKick(s), gap = snareMissing(s);
-      if (on.length) return `The snare lands on ${few(on, name)}, on top of the kick: the two hit as one and the beat goes stiff, like a march. On 2 and 4 it answers the kick instead, the backbeat a groove leans on. Move it to 2 and 4`;
-      return notesOf(s, "snare").length ? `No snare on ${few(gap, name)}: the backbeat drops out there` : null;
+      if (on.length) return `The snare lands on ${few(on, name)}, on top of the kick, so the beat sounds stiff. Move it to 2 and 4`;
+      return notesOf(s, "snare").length ? `No snare on ${few(gap, name)}. Put one on 2 and 4 of each bar` : null;
     },
   },
   {
-    job: "Hats between the beats: one on every \"and\" (1 and 2 and 3 and 4 and)",
+    job: "Put a hi-hat halfway between each beat, on every \"and\": the hat keeps time",
     done: (s) => rowOf(s, "hat") >= 0 && !hatMissing(s).length,
     why: (s) => {
       if (rowOf(s, "hat") < 0) return noRow("Hat");
       const hats = notesOf(s, "hat");
       if (!hats.length) return null;
-      if (!hats.some((n) => Math.abs(n.s - Math.round(n.s) - 0.5) < FINE / 2)) return "The hats sit on the beats, under the kick, so nothing moves between them. Put them halfway between, on the \"and\"s: the hat keeps time while the kick and snare rest";
-      return `No hat on the "and" after ${few(hatMissing(s), name)}: the time stumbles there`;
+      if (!hats.some((n) => Math.abs(n.s - Math.round(n.s) - 0.5) < FINE / 2)) return "The hats sit on the beats, under the kick. Move them halfway between the beats, on the \"and\"s";
+      return `No hat on the "and" after ${few(hatMissing(s), name)}. Add one there`;
     },
   },
   {
-    job: "Play it: Space, or Play",
+    job: "Play your beat: press Space, or Play",
     // playing a half-made beat doesn't tick it: it's the whole beat you play
     done: (s) => s.playing && beatDone(s),
   },
 ];
 
 export const BEAT_LESSON: PageLessonDef<BeatAt> = {
-  id: "beat", title: "Make a beat", blurb: "A kick on every beat, a snare on 2 and 4, hats between, then play it", steps: STEPS,
+  id: "beat", title: "Make a beat", blurb: "Put a kick on every beat, a snare on 2 and 4, a hat between, then play it", steps: STEPS,
 };
