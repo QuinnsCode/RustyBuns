@@ -53,7 +53,9 @@ test.skipIf(!hasChrome)("a set added on the decks page is in the library at the 
     expect(await page<string[]>(rows(".waiting"))).toEqual(["opener.wav", "second.wav"]);
     await page(`document.querySelector(".dj-list li.waiting button").click()`); // the first one's A
     await until("it on deck A", `(await qjam.booth()).decks[0].name === "opener.wav"`);
-    await page(`qjam.booth({ press: { side: 0, key: "play" } })`);
-    await until("it playing", `(await qjam.booth()).decks[0].playing === true`);
+    // the set is a second of tone, which stops itself at its end: read the deck in the press's own answer, as a later
+    // look on a busy page (a 3D room drawn in software) could come after that second was over
+    const pressed = await page<{ decks: { name?: string; playing?: boolean }[] }>(`qjam.booth({ press: { side: 0, key: "play" } })`);
+    expect(pressed.decks[0]).toMatchObject({ name: "opener.wav", playing: true });
   } finally { await tab.close(); }
 });

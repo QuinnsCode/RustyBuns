@@ -5,7 +5,7 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { durableObject, serve } from "@rustybuns/shell-bun";
 import { load, openTab, waitFor } from "../../../scripts/chrome.ts";
-import { chrome, hasChrome, useBrowser, vite } from "./browser-kit.ts";
+import { chrome, hasChrome, noDraws, useBrowser, vite } from "./browser-kit.ts";
 import worker from "../src/worker.ts";
 import World from "../packages/desktop/world.ts";
 import { demoProject } from "../src/presets.ts";
@@ -28,7 +28,7 @@ test.skipIf(!hasChrome)("two players record into one room's take, each on their 
   const walkIn = async (seat: string) => {
     const tab = await openTab(chrome.cdp, { w: 1280, h: 720 }, false, true);
     tabs.push(tab);
-    await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: "for (const f of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) WebGL2RenderingContext.prototype[f] = () => {};" });
+    await noDraws(tab);
     await load(chrome.cdp, tab, `${room}&sit=${seat}`, 0);
     const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
     const until = (what: string, expr: string) => waitFor(tab, what, expr, 90_000, "window.qjam?.take?.()");
@@ -54,8 +54,11 @@ test.skipIf(!hasChrome)("two players record into one room's take, each on their 
     await keys.until("past the count-in", `qjam.take().beat > ${rec.from! + 0.25}`);
 
     // both play a few notes, then Jam stops it and leaves the take
+    await drums.until("past the count-in here too", `qjam.take().beat > ${rec.from! + 0.25}`);
     for (const k of ["KeyA", "KeyS", "KeyD"]) { await keys.page(`qjam.play("${k}", 120)`); await drums.page(`qjam.play("${k}", 120)`); await Bun.sleep(250); }
-    await Bun.sleep(600);
+    // Jam lands what the keys page's own tape heard: the drums' three notes come over the socket, so wait for them there
+    // (a fixed sleep let a slow runner stop the take before they came, and the kit's track got none)
+    await keys.until("the drums' notes on the keys page's tape", `qjam.take().tape >= 6`);
     expect((await keys.page<Take>("qjam.jam()")).mode).toBe("jam");
     await drums.until("Jam again on the other's control", `qjam.take().mode === "jam"`);
     const open = await keys.page<string>("qjam.take().open");
@@ -64,8 +67,9 @@ test.skipIf(!hasChrome)("two players record into one room's take, each on their 
     // Open in QDAW: the take is on the keys track and the kit's, and Back to the room goes back to this room
     await load(chrome.cdp, keys.tab, `${shell.url}${open}`, 0);
     // QDAW opens on the demo groove before the World's sesh comes in, so wait for the take's notes, not just any
-    const groove = demo.tracks[keysTrack].notes.length;
-    await waitFor(keys.tab, "QDAW with the take", `!!window.fmdaw && fmdaw.state().tracks[${keysTrack}].notes > ${groove} * fmdaw.state().bars / ${demo.bars}`, 90_000, `window.fmdaw && [fmdaw.state().bars, fmdaw.state().tracks[${keysTrack}].notes]`);
+    // and the take lands a track at a time (the keys' op, then a drum's at a time), so wait for all three of each
+    const groove = (ts: number[]) => `(() => { const s = fmdaw.state(), k = s.bars / ${demo.bars}; return ${JSON.stringify(ts.map((t) => [t, demo.tracks[t].notes.length]))}.reduce((n, [t, g]) => n + s.tracks[t].notes - g * k, 0); })()`;
+    await waitFor(keys.tab, "QDAW with the take", `!!window.fmdaw && ${groove([keysTrack])} >= 3 && ${groove(kit)} >= 3`, 90_000, `window.fmdaw && [fmdaw.state().bars, fmdaw.state().tracks.map((t) => t.notes)]`);
     const daw = await keys.page<Daw>("fmdaw.state()");
     // the groove repeats into a loop the take grew, so each track's own notes are the demo's times the copies
     const copies = daw.bars / demo.bars, added = (t: number) => daw.tracks[t].notes - demo.tracks[t].notes.length * copies;
