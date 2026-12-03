@@ -211,3 +211,14 @@ describe("the Book's five on a second journey (#4174)", () => {
     for (const s of Object.values(said)) expect(s.length).toBeLessThan(95);
   });
 });
+
+describe("a den is worth fighting all down the road (#5973)", () => {
+  test("a region's wild ones stand a level either side of where its trail starts, in road order", async () => {
+    const { baseLevel } = await import("../src/journey.ts");
+    const { road, wildLevel } = await import("../src/world/world.ts");
+    for (const n of road()) {
+      expect(wildLevel(n, 0)).toBe(baseLevel(n) - 1);
+      expect(wildLevel(n, 0.99)).toBe(baseLevel(n) + 1);
+    }
+  });
+});
