@@ -62,6 +62,7 @@ Every feature, grouped by what it's for, plus what's missing. Letting an agent i
 - Check runs on codeSplitter, GitHub Actions, or both; GitHub statuses posted back as `codesplitter/<name>`.
 - Bring-your-own runners that pull work; checks in a container per run (off by default).
 - Point external CI at the repo through the GitHub-compatible API.
+- `gh api` and Octokit read a repo here unchanged: user, repos, branches, commits, contents and pulls in GitHub's shape, paged as GitHub pages.
 - CI for a public repo on your own machine: fork PRs never mirror.
 - Required checks gate Merge, scoped by path; monorepo checks cover touched workspaces and their dependents.
 - CI that heals itself: an agent gets the failing log, two tries, then a person.

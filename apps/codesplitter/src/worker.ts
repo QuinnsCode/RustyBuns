@@ -387,8 +387,9 @@ async function route(req: Request, env: Env): Promise<Response> {
   // GET /api/mcp/tools  every MCP tool, in words, for the /mcp page
   if (p[1] === "mcp" && p[2] === "tools" && !p[3] && req.method === "GET") return json(catalogue());
   if (p[1] === "mcp" && !p[2]) return mcp(req, url.origin, (r) => { viaMcp.set(r, req); return app.fetch(r, env); }, env.LOADER);
-  // /api/gh/v3/repos/:o/:r/*  GitHub's status and check-run API for external CI, with a repo's CI token, not a personal one (gh-compat.ts)
-  const gh = await ghCompatRoutes(req, env, p, url);
+  // /api/gh/v3/*  GitHub's REST reads (user, repos, branches, commits, contents, pulls) with a personal token, asked of this API
+  // as the caller; and its status and check-run API for external CI, with a repo's CI token, not a personal one (gh-compat.ts)
+  const gh = await ghCompatRoutes(req, env, p, url, (r) => { viaMcp.set(r, req); return app.fetch(r, env); });
   if (gh) return gh;
   // /api/oauth/*  an app signs in as you, and gets tokens like the ones below (oauth.ts)
   const oauth = await oauthRoutes(req, env, p, url);
