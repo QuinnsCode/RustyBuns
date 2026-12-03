@@ -47,7 +47,7 @@ const BOARD = '.icon-btn[aria-label^="Board view"]', DIODES = ['.sch-component[d
 
 const STEPS: GuidedStep<BuildAt>[] = [
   {
-    job: "Switch Q Drive on and open its board: B, or the board button",
+    job: "Turn Q Drive on and open its board: press B. The board shows the pedal's parts",
     done: (s) => s.pedal === "drive" && s.lit.includes("drive") && s.board,
     at: (s) => (s.pedal === "drive" && s.lit.includes("drive") ? BOARD : '.footswitch[aria-label="Q Drive on or off"]'),
     why: (s) => {
@@ -56,15 +56,15 @@ const STEPS: GuidedStep<BuildAt>[] = [
     },
   },
   {
-    job: "Swap its clipping diodes, D1 and D2: silicon for germanium or LEDs",
+    job: "Swap the diodes D1 and D2 for germanium or LEDs: these diodes clip the wave",
     done: (s) => ENDS.some((c) => c === clipperOf(s.swaps)),
     at: DIODES,
     why: (s) => {
       const c = clipperOf(s.swaps);
-      if (c === "mosfet") return `A MOSFET opens at about 1.2 V, between silicon and LEDs: a change, but a small one. For the plainest difference take an end: germanium (about 0.3 V) or LEDs (about 1.7 V)`;
-      if (c === "none") return `With D1 and D2 out, nothing holds the op-amp back until its own rails: ${vsSilicon(s)}, loud and hard. A sound too, but this lesson is the diodes: put germanium or LEDs in`;
+      if (c === "mosfet") return `A MOSFET opens at about 1.2 V, close to silicon, so the change is small. Try germanium (0.3 V) or LEDs (1.7 V)`;
+      if (c === "none") return `With D1 and D2 out, nothing clips the wave early: ${vsSilicon(s)}, loud and hard. Put germanium or LEDs in`;
       const other = Object.keys(s.swaps).find((k) => k !== "D1");
-      if (other) return `${otherPart(other)}. The clipping diodes are D1 and D2, the pair in the op-amp's feedback, drawn pointing both ways`;
+      if (other) return `${otherPart(other)}. The clipping diodes are D1 and D2: the pair drawn pointing both ways`;
       return null;
     },
   },
@@ -74,18 +74,18 @@ const STEPS: GuidedStep<BuildAt>[] = [
     at: DIODES,
     why: (s) => {
       const c = clipperOf(s.swaps);
-      if (c === "germanium") return `Germanium: ${vsSilicon(s)}. It opens at about 0.3 V, so the wave rounds off sooner and softer: quieter, browner, more squashed. Put LEDs in to hear the other end`;
-      if (c === "led") return `LEDs: ${vsSilicon(s)}. They open at about 1.7 V, so the wave swings further before it rounds off: louder and more open. Put germanium in to hear the other end`;
+      if (c === "germanium") return `Germanium: ${vsSilicon(s)}. It opens at about 0.3 V, so it clips sooner: quieter and softer. Now try LEDs`;
+      if (c === "led") return `LEDs: ${vsSilicon(s)}. They open at about 1.7 V, so they clip later: louder and more open. Now try germanium`;
       return null;
     },
   },
 ];
 
 export const BUILD_LESSON: PageLessonDef<BuildAt> = {
-  id: "build", title: "Swap one part and hear why", blurb: "Open Q Drive's board, swap its clipping diodes for germanium, then LEDs, and read what each one does", steps: STEPS,
+  id: "build", title: "Swap one part and hear why", blurb: "Open a drive pedal's board, swap two parts, and hear and read what changes", steps: STEPS,
   end: (s) => {
     const at = (c: string) => volts(peakOf(s.drive, { ...s.swaps, D1: c }));
-    return `Done. Germanium peaks at ${at("germanium")}, silicon at ${at("silicon")}, LEDs at ${at("led")}: the higher a diode's drop, the later it clips, louder and more open. Your board keeps ${nameOf(clipperOf(s.swaps))} in D1 and D2; Reset puts the stock silicon back`;
+    return `Done. Germanium peaks at ${at("germanium")}, silicon at ${at("silicon")}, LEDs at ${at("led")}. A diode that opens at a higher voltage clips later and sounds louder. Your board keeps ${nameOf(clipperOf(s.swaps))} in D1 and D2. Reset puts silicon back`;
   },
 };
 

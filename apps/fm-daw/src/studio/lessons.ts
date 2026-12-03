@@ -1,5 +1,6 @@
 // The jam room's setup lessons (#5861, PATHWAYS.md path 1): learn to set gear up with your hands, at the studio's gear
-// wall, on the sesh's own patch. Plug a guitar through a pedal into an amp and its cab; patch a sound wall voice, VCO to
+// wall, on the sesh's own patch. Plug a guitar through a pedal into an amp and its cab; on the same rig, follow the
+// signal through two pedals, set the gain at each step and bring the volume up safely (the course, paths.ts COURSE); patch a sound wall voice, VCO to
 // VCF to VCA to Q Out; set up a small PA, placed, aimed and powered on in order; learn the PA's XLRs, a speaker's
 // combo input and its thru (#6029), from the connector list Sound Guy Simulator plugs by (@rustybuns/util/connectors); run
 // an amp rack (#6030): mains on its own cables from a distro (powerCON, IEC), speakON out to passive tops, and the mains
@@ -22,13 +23,18 @@ import type { Jam } from "./jam.ts";
 
 export const LESSONS = [
   { id: "guitar", title: "Plug a guitar into an amp", blurb: "Guitar, through a pedal, into an amp and its cab, with the gain set so it doesn't fizz" },
-  { id: "voice", title: "Patch a synth voice", blurb: "On the sound wall: an oscillator through a filter and a level into Q Out" },
-  { id: "pa", title: "Set up a PA for a small room", blurb: "Place two speakers, aim them, cable a mic through a mixer, and power on in order" },
-  { id: "plugs", title: "Know your plugs: XLR", blurb: "What an XLR carries and its pins: a mic into the mixer, a speaker's combo input, its thru on to the next box" },
-  { id: "rack", title: "Run an amp rack: power apart from audio", blurb: "Mains off a distro on powerCON and IEC, the mixer into the amps, speakON out to two passive speakers, and the power kept off the signal" },
+  { id: "signal", title: "Follow the signal", blurb: "Put two pedals in a row between the guitar and the amp, and follow the sound to the cab" },
+  { id: "gain", title: "Set the gain at each step", blurb: "Set the pedal, the amp's Gain and its Master so the sound is strong but clean" },
+  { id: "safe", title: "Keep the volume safe", blurb: "Start with the amp quiet, connect the cab, then turn it up a little" },
+  { id: "pa", title: "Set up a PA for a small room", blurb: "Put two speakers in place, aim them, connect a mic through a mixer, and turn on in order" },
+  { id: "plugs", title: "Know your plugs: XLR", blurb: "What an XLR cable carries and what its pins do: mic to mixer, mixer to speaker, speaker to speaker" },
+  { id: "rack", title: "Run an amp rack: power apart from audio", blurb: "Power from a distro, the mixer into the amps, the amps to two passive speakers, power cables kept away from audio" },
+  { id: "voice", title: "Patch a synth voice", blurb: "On the sound wall: connect an oscillator, a filter and a level to Q Out" },
   { id: "crossover", title: "Set a tri-amp stack's crossover", blurb: "Out on the sand: set the three splits of the tri-amp stack, then delay the sub into line with the tops" },
 ] as const;
 export type LessonId = (typeof LESSONS)[number]["id"];
+/** The lessons on the gear room's own guitar rig: no kit to bring, so the signed-out gear room (/studio.html) takes them too. */
+export const RIG_LESSONS: readonly LessonId[] = ["guitar", "signal", "gain", "safe"];
 const isLesson = (id: string): id is LessonId => LESSONS.some((l) => l.id === id);
 
 /** What a step reads: the sesh's patch, the box in your hands, the room's walls, and the PA's switch flicks in order. */
@@ -84,53 +90,151 @@ export const HOT_GAIN = 0.7;
 
 const GUITAR: Lesson = [
   {
-    job: "Cable your guitar into a pedal: F on the guitar's jack, then F on a pedal's In",
+    job: "Plug the guitar into a pedal: F on the guitar's jack, then F on a pedal's In. A pedal changes the sound",
     done: ({ patch }) => guitarRun(patch).pedals.length > 0,
     why: ({ patch }) => {
       const { end } = guitarRun(patch);
       if (!end) return null;
-      if (isKind(patch, end, "amp")) return `Your guitar goes straight into ${at(patch, end)}: nothing between to shape its sound. Put a pedal between: the guitar into the pedal's In, the pedal's Out into the amp`;
-      return `The guitar's cable is in ${at(patch, end)}. For this lesson it goes into a pedal's In, on the pedal wall`;
+      if (isKind(patch, end, "amp")) return `Your guitar goes straight into ${at(patch, end)}. Put a pedal between the guitar and the amp`;
+      return `The guitar's cable is in ${at(patch, end)}. Plug it into a pedal's In, on the pedal wall`;
     },
     mark: (s) => cableMark(s, jack(guitarRun(s.patch).guitar, "out"), jack(firstOf(s.patch, "pedal"), "in")),
   },
   {
-    job: "Cable the pedal's Out into the amp's In, on the front of an amp on the rack",
+    job: "Plug the pedal's Out into the amp's In: the In is on the amp's front. An amp makes the signal strong",
     done: ({ patch }) => !!guitarRun(patch).amp,
     why: ({ patch }) => {
       const { pedals, end } = guitarRun(patch);
       if (!pedals.length || !end) return null;
-      if (isKind(patch, end, "amp", "return")) return `That's ${at(patch, end)}, the effects loop on its back: it skips the preamp, so the guitar comes through thin and quiet. Use the In on the amp's front`;
-      if (isKind(patch, end, "cab")) return "A pedal can't drive a speaker: its Out is a small signal. It goes into the amp, and the amp drives the cab";
-      return `${name(patch, pedals[pedals.length - 1])}'s Out goes to ${at(patch, end)}. Into the amp's In, on its front`;
+      if (isKind(patch, end, "amp", "return")) return `That is ${at(patch, end)}, on the amp's back. It skips the amp's first stage, so the sound is thin and quiet. Use the In on the front`;
+      if (isKind(patch, end, "cab")) return "A pedal is too weak to move a speaker. Plug the pedal into the amp. The amp drives the cab";
+      return `${name(patch, pedals[pedals.length - 1])}'s Out goes to ${at(patch, end)}. Plug it into the amp's In, on the front`;
     },
     mark: (s) => cableMark(s, jack(guitarRun(s.patch).pedals.at(-1) ?? null, "out"), jack(firstOf(s.patch, "amp"), "in")),
   },
   {
-    job: "Cable the amp's Speaker out, on its back, into the cab (an amp on the rack faces out: lift it onto the cab to reach its back)",
+    job: "Plug the amp's Speaker out into the cab: lift the amp onto the cab to reach its back. A cab is the speaker box",
     done: ({ patch }) => { const a = guitarRun(patch).amp; return !!a && isKind(patch, other(patch, [a, "speaker"]), "cab", "in") && listen(patch, 2).playing; },
     why: ({ patch }) => {
       const a = guitarRun(patch).amp;
       if (!a) return null;
       const cab = patch.placed.find((x) => defOf(patch, x.id)?.kind === "cab"), from = cab ? other(patch, [cab.id, "in"]) : null;
-      if (from?.[0] === a && from[1] === "line") return "That's the amp's Line out, a small signal for a desk or a recorder: it can't move a speaker. The cab goes on the Speaker out, beside it";
-      if (from?.[0] === a && from[1] === "send") return "That's the amp's effects Send: it carries the preamp out to effects and back into Return. The cab goes on the Speaker out";
+      if (from?.[0] === a && from[1] === "line") return "That is the amp's Line out. It is for a recorder and is too weak for a speaker. Use the Speaker out next to it";
+      if (from?.[0] === a && from[1] === "send") return "That is the amp's Send. It goes out to effects, not to a speaker. Use the Speaker out";
       const sp = other(patch, [a, "speaker"]);
-      if (sp && !isKind(patch, sp, "cab")) return `The amp's Speaker out goes to ${at(patch, sp)}: a speaker out drives a cab, nothing else`;
-      if (from && from[0] !== a) return `The cab is fed by ${at(patch, from)}, not the amp your guitar goes into`;
+      if (sp && !isKind(patch, sp, "cab")) return `The amp's Speaker out goes to ${at(patch, sp)}. A Speaker out goes to a cab only`;
+      if (from && from[0] !== a) return `The cab gets its signal from ${at(patch, from)}. Connect it to the amp your guitar goes into`;
       return null;
     },
     mark: (s) => cableMark(s, jack(guitarRun(s.patch).amp, "speaker"), jack(firstOf(s.patch, "cab"), "in")),
   },
   {
-    job: `Set the amp's Gain to ${HOT_GAIN * 10} or under: look at its Gain knob, hold F and drag down`,
+    job: `Turn the amp's Gain to ${HOT_GAIN * 10} or less: look at the Gain knob, hold F and drag down. Gain is how hard the signal hits the amp`,
     done: ({ patch }) => { const a = guitarRun(patch).amp; return !!a && ampGain(patch, a) <= HOT_GAIN + 1e-6; },
     why: ({ patch }) => {
       const a = guitarRun(patch).amp;
       if (!a) return null;
-      return `Gain too hot (${Math.round(ampGain(patch, a) * 10)} of 10): with a pedal in front, the amp's first valve clips so hard every note smears into fizz and the pedal's own sound is lost. Turn its Gain down to ${HOT_GAIN * 10} or under`;
+      return `Gain too hot (${Math.round(ampGain(patch, a) * 10)} of 10): the amp clips, which cuts the top off each wave, and every note turns to fizz. Turn Gain down to ${HOT_GAIN * 10} or less`;
     },
     mark: ({ patch }) => { const a = guitarRun(patch).amp; return a ? { id: a, part: "gain" } : null; },
+  },
+];
+
+// ---- the course's next three on the same rig: follow the signal, set the gain at each step, keep the volume safe ----
+
+/** A knob on a box, 0 to 1 (null when the box has no such knob). */
+const knobOf = (p: Patch, id: string | null, knob: string) => { const k = id ? defOf(p, id)?.knobs.find((x) => x.name === knob) : undefined; return id && k ? knobValue(p, id, k) : null; };
+const tens = (v: number | null) => Math.round((v ?? 0) * 10);
+/** The guitar's amp with the cab on its Speaker out, and sound coming out. */
+const cabbed = (p: Patch) => { const a = guitarRun(p).amp; return !!a && isKind(p, other(p, [a, "speaker"]), "cab", "in") && listen(p, 2).playing; };
+const cabMark = (s: Look) => cableMark(s, jack(guitarRun(s.patch).amp, "speaker"), jack(firstOf(s.patch, "cab"), "in"));
+/** A pedal on the wall that isn't in the guitar's row yet: where the second one comes from. */
+const freePedal = (p: Patch) => p.placed.find((x) => gearOf(x)?.kind === "pedal" && !guitarRun(p).pedals.includes(x.id))?.id ?? null;
+
+const SIGNAL: Lesson = [
+  {
+    job: "Plug the guitar into a pedal: the signal is the sound, carried as a small electric wave",
+    done: ({ patch }) => guitarRun(patch).pedals.length > 0,
+    why: ({ patch }) => { const { end } = guitarRun(patch); return end ? `The guitar's cable is in ${at(patch, end)}. Plug it into a pedal's In` : null; },
+    mark: (s) => cableMark(s, jack(guitarRun(s.patch).guitar, "out"), jack(firstOf(s.patch, "pedal"), "in")),
+  },
+  {
+    job: "Plug the first pedal's Out into a second pedal's In: the signal goes through both, in order",
+    done: ({ patch }) => guitarRun(patch).pedals.length > 1,
+    why: ({ patch }) => (guitarRun(patch).amp ? "Only one pedal is in the row. Take the cable out of the amp's In, then add a second pedal" : null),
+    mark: (s) => cableMark(s, jack(guitarRun(s.patch).pedals[0] ?? null, "out"), jack(freePedal(s.patch), "in")),
+  },
+  {
+    job: "Plug the second pedal's Out into the amp's In: the In is on the amp's front",
+    done: ({ patch }) => { const r = guitarRun(patch); return r.pedals.length > 1 && !!r.amp; },
+    why: ({ patch }) => { const r = guitarRun(patch); return r.pedals.length > 1 && r.end ? `The last pedal's Out goes to ${at(patch, r.end)}. Plug it into the amp's In` : null; },
+    mark: (s) => cableMark(s, jack(guitarRun(s.patch).pedals.at(-1) ?? null, "out"), jack(firstOf(s.patch, "amp"), "in")),
+  },
+  {
+    job: "Plug the amp's Speaker out into the cab: now the signal reaches the speaker",
+    done: ({ patch }) => guitarRun(patch).pedals.length > 1 && cabbed(patch),
+    why: ({ patch }) => (guitarRun(patch).amp && !cabbed(patch) ? "No sound yet: the signal stops at the amp. Connect the amp's Speaker out to the cab" : null),
+    mark: cabMark,
+  },
+];
+
+/** The gain lesson's targets, 0 to 1: the amp's Gain in the middle, its Master and the first pedal's knob not past these. */
+export const GAIN_LOW = 0.3, GAIN_HIGH = 0.6, MASTER_MOST = 0.5, PEDAL_MOST = 0.5;
+const GAIN: Lesson = [
+  {
+    job: "Connect guitar, pedal, amp and cab, as in lesson 1",
+    done: ({ patch }) => cabbed(patch),
+    why: () => null,
+    mark: (s) => { const r = guitarRun(s.patch); return !r.pedals.length ? cableMark(s, jack(r.guitar, "out"), jack(firstOf(s.patch, "pedal"), "in")) : !r.amp ? cableMark(s, jack(r.pedals.at(-1)!, "out"), jack(firstOf(s.patch, "amp"), "in")) : cabMark(s); },
+  },
+  {
+    job: `Turn the pedal's knob to ${PEDAL_MOST * 10} or less: the pedal is the first step of gain`,
+    done: ({ patch }) => { const k = knobOf(patch, guitarRun(patch).pedals[0] ?? null, "drive"); return k !== null && k <= PEDAL_MOST + 1e-6; },
+    why: ({ patch }) => { const k = knobOf(patch, guitarRun(patch).pedals[0] ?? null, "drive"); return k !== null ? `The pedal is at ${tens(k)}. Too much here and the amp gets a signal that is already too hot` : null; },
+    mark: ({ patch }) => { const p = guitarRun(patch).pedals[0]; return p ? { id: p, part: "drive" } : null; },
+  },
+  {
+    job: `Set the amp's Gain between ${GAIN_LOW * 10} and ${GAIN_HIGH * 10}: Gain sets how hard the signal hits the amp`,
+    done: ({ patch }) => { const g = knobOf(patch, guitarRun(patch).amp, "gain"); return g !== null && g >= GAIN_LOW - 1e-6 && g <= GAIN_HIGH + 1e-6; },
+    why: ({ patch }) => {
+      const g = knobOf(patch, guitarRun(patch).amp, "gain");
+      if (g === null) return null;
+      return g < GAIN_LOW ? `Gain is at ${tens(g)}: the signal is weak, so the sound is thin. Turn it up to ${GAIN_LOW * 10}` : `Gain is at ${tens(g)}: the amp clips and the sound turns to fizz. Turn it down to ${GAIN_HIGH * 10}`;
+    },
+    mark: ({ patch }) => { const a = guitarRun(patch).amp; return a ? { id: a, part: "gain" } : null; },
+  },
+  {
+    job: `Set the amp's Master to ${MASTER_MOST * 10} or less: Master sets how loud the amp plays`,
+    done: ({ patch }) => { const m = knobOf(patch, guitarRun(patch).amp, "master"); return m !== null && m <= MASTER_MOST + 1e-6; },
+    why: ({ patch }) => { const m = knobOf(patch, guitarRun(patch).amp, "master"); return m !== null ? `Master is at ${tens(m)}. Gain sets the tone, Master sets the loudness. Turn Master down to ${MASTER_MOST * 10}` : null; },
+    mark: ({ patch }) => { const a = guitarRun(patch).amp; return a ? { id: a, part: "master" } : null; },
+  },
+];
+
+/** The safe-volume lesson: start with the amp's Master at or under QUIET, then bring it up to between HEARD and QUIET. */
+export const QUIET = 0.3, HEARD = 0.2;
+const SAFE: Lesson = [
+  {
+    job: `Turn the amp's Master to ${QUIET * 10} or less: start quiet before you connect a speaker`,
+    done: ({ patch }) => { const m = knobOf(patch, guitarRun(patch).amp ?? firstOf(patch, "amp"), "master"); return m !== null && m <= QUIET + 1e-6; },
+    why: ({ patch }) => { const m = knobOf(patch, guitarRun(patch).amp ?? firstOf(patch, "amp"), "master"); return m !== null ? `Master is at ${tens(m)}: too loud to start. Loud sound can hurt your ears for good. Turn it down to ${QUIET * 10}` : null; },
+    mark: ({ patch }) => { const a = guitarRun(patch).amp ?? firstOf(patch, "amp"); return a ? { id: a, part: "master" } : null; },
+  },
+  {
+    job: "Connect guitar, pedal, amp and cab, as in lesson 1",
+    done: ({ patch }) => cabbed(patch),
+    why: () => null,
+    mark: (s) => { const r = guitarRun(s.patch); return !r.pedals.length ? cableMark(s, jack(r.guitar, "out"), jack(firstOf(s.patch, "pedal"), "in")) : !r.amp ? cableMark(s, jack(r.pedals.at(-1)!, "out"), jack(firstOf(s.patch, "amp"), "in")) : cabMark(s); },
+  },
+  {
+    job: `Turn the Master up slowly to ${HEARD * 10} or ${QUIET * 10}: stop when you hear it well`,
+    done: ({ patch }) => { const m = knobOf(patch, guitarRun(patch).amp, "master"); return cabbed(patch) && m !== null && m >= HEARD - 1e-6 && m <= QUIET + 1e-6; },
+    why: ({ patch }) => {
+      const m = knobOf(patch, guitarRun(patch).amp, "master");
+      if (m === null || !cabbed(patch)) return null;
+      return m < HEARD ? `Master is at ${tens(m)}: too quiet to hear. Turn it up a little` : `Master is at ${tens(m)}. Turn up in small steps, and stop at ${QUIET * 10}`;
+    },
+    mark: ({ patch }) => { const a = guitarRun(patch).amp; return a ? { id: a, part: "master" } : null; },
   },
 ];
 
@@ -139,40 +243,40 @@ const GUITAR: Lesson = [
 /** The first module of a kind standing in the case (with power), by its panel id. */
 const mod = (p: Patch, circuit: string) => p.placed.find((x) => inCase(x) && gearOf(x)?.circuit === circuit)?.id ?? null;
 const outsOf = (p: Patch, id: string | null, jacks: string[]) => (id ? jacks.flatMap((j) => { const e = other(p, [id, j]); return e ? [e] : []; }) : []);
-const missing = (p: Patch, need: [string, string][]) => { const gone = need.find(([c]) => !mod(p, c)); return gone ? `There's no ${gone[1]} in the sound wall's case: K brings one, then set it into a row of the case` : null; };
+const missing = (p: Patch, need: [string, string][]) => { const gone = need.find(([c]) => !mod(p, c)); return gone ? `There is no ${gone[1]} in the sound wall's case. K brings one: set it into a row of the case` : null; };
 
 const VOICE: Lesson = [
   {
-    job: "Patch Q Saw's Saw (or Pulse) into Q Filter's In",
+    job: "Patch Q Saw's Saw into Q Filter's In: Q Saw is the oscillator, which makes the tone",
     done: ({ patch }) => { const f = mod(patch, "vcf"); return outsOf(patch, mod(patch, "vco"), ["saw", "pulse"]).some((e) => e[0] === f && e[1] === "in"); },
     why: ({ patch }) => {
       const gone = missing(patch, [["vco", "Q Saw"], ["vcf", "Q Filter"]]);
       if (gone) return gone;
       const [e] = outsOf(patch, mod(patch, "vco"), ["saw", "pulse"]);
       if (!e) return null;
-      if (e[0] === mod(patch, "vcf")) return `That's ${at(patch, e)}: it moves the filter's cutoff, it doesn't carry the sound. The sound goes into its In`;
-      if (e[0] === mod(patch, "vca")) return "Q Saw goes straight into Q Level, past the filter: a raw saw, all buzz and no shape. Put Q Filter between to round it off";
-      if (e[0] === mod(patch, "out")) return "Q Saw goes straight to Q Out: no filter to shape it and no level to start and stop it. Saw to Filter, Filter to Level, Level to Out";
-      return `Q Saw goes to ${at(patch, e)}. Into Q Filter's In`;
+      if (e[0] === mod(patch, "vcf")) return `That is ${at(patch, e)}. It moves the filter's cutoff, it does not carry the sound. Use its In`;
+      if (e[0] === mod(patch, "vca")) return "Q Saw goes straight into Q Level, past the filter: all buzz. Put Q Filter between them";
+      if (e[0] === mod(patch, "out")) return "Q Saw goes straight to Q Out. The order is Saw, then Filter, then Level, then Out";
+      return `Q Saw goes to ${at(patch, e)}. Patch it into Q Filter's In`;
     },
     mark: (s) => cableMark(s, jack(mod(s.patch, "vco"), "saw"), jack(mod(s.patch, "vcf"), "in")),
   },
   {
-    job: "Patch Q Filter's LP into Q Level's In",
+    job: "Patch Q Filter's LP into Q Level's In: the filter takes away the harsh highs",
     done: ({ patch }) => { const v = mod(patch, "vca"); return outsOf(patch, mod(patch, "vcf"), ["lp", "bp", "hp"]).some((e) => e[0] === v && e[1] === "in"); },
     why: ({ patch }) => {
       const gone = missing(patch, [["vcf", "Q Filter"], ["vca", "Q Level"]]);
       if (gone) return gone;
       const [e] = outsOf(patch, mod(patch, "vcf"), ["lp", "bp", "hp"]);
       if (!e) return null;
-      if (e[0] === mod(patch, "vca")) return `That's ${at(patch, e)}: it opens and shuts Q Level, it doesn't carry the sound. The sound goes into its In`;
-      if (e[0] === mod(patch, "out")) return "Q Filter goes straight to Q Out, past Q Level: nothing sets how loud it is or lets a note start and stop. Filter to Level, Level to Out";
-      return `Q Filter goes to ${at(patch, e)}. Into Q Level's In`;
+      if (e[0] === mod(patch, "vca")) return `That is ${at(patch, e)}. It opens and shuts Q Level, it does not carry the sound. Use its In`;
+      if (e[0] === mod(patch, "out")) return "Q Filter goes straight to Q Out, past Q Level. Nothing sets the loudness. Filter to Level, Level to Out";
+      return `Q Filter goes to ${at(patch, e)}. Patch it into Q Level's In`;
     },
     mark: (s) => cableMark(s, jack(mod(s.patch, "vcf"), "lp"), jack(mod(s.patch, "vca"), "in")),
   },
   {
-    job: "Patch Q Level's Out into Q Out's In L",
+    job: "Patch Q Level's Out into Q Out's In L: Q Out sends the sound to the room",
     done: ({ patch }) => {
       const [e] = outsOf(patch, mod(patch, "vca"), ["out"]);
       return !!e && ((e[0] === mod(patch, "out") && e[1].startsWith("in")) || (e[0] === mod(patch, "mix") && listen(patch, 2).wall.playing));
@@ -181,12 +285,12 @@ const VOICE: Lesson = [
     mark: (s) => cableMark(s, jack(mod(s.patch, "vca"), "out"), jack(mod(s.patch, "out"), "in-l")),
   },
   {
-    job: "Open Q Level: turn its Level knob up, or patch Q Swell's Out into its CV",
+    job: "Turn Q Level's Level knob up: Q Level sets how loud the voice is",
     done: ({ patch }) => {
       const v = mod(patch, "vca"), k = v && defOf(patch, v)?.knobs.find((x) => x.name === "level");
       return !!v && ((!!k && knobValue(patch, v, k) >= 0.1) || !!other(patch, [v, "cv"]));
     },
-    why: ({ patch }) => (mod(patch, "vca") ? "Q Level is shut: its Level is at 0 and nothing is in its CV, so no sound gets through. Turn Level up for a drone, or patch an envelope into CV so each note opens it" : null),
+    why: ({ patch }) => (mod(patch, "vca") ? "Q Level is shut: its Level is at 0, so no sound gets through. Turn Level up" : null),
     mark: ({ patch }) => { const v = mod(patch, "vca"); return v ? { id: v, part: "level" } : null; },
   },
 ];
@@ -226,7 +330,7 @@ const paPlaced = (p: Patch) => p.placed.flatMap((x) => { const g = gearOf(x); re
 
 const PA: Lesson = [
   {
-    job: `Stand the two speakers ${SPREAD_M} m or more apart, one each side of the room: walk up to one, F picks it up, F sets it down`,
+    job: `Put the two speakers ${SPREAD_M} m or more apart: F picks one up, F sets it down. One each side of the room`,
     done: ({ patch, held }) => {
       const [a, b] = TOPS.map((id) => placedOf(patch, id));
       return !!a && !!b && !TOPS.some((id) => id === held) && Math.hypot(a.at[0] - b.at[0], a.at[2] - b.at[2]) >= SPREAD_M;
@@ -234,22 +338,22 @@ const PA: Lesson = [
     why: ({ patch, held }) => {
       if (TOPS.some((id) => id === held)) return null;
       const [a, b] = TOPS.map((id) => placedOf(patch, id));
-      if (!a || !b) return "The PA's speakers aren't in the room: start the lesson again to bring them";
+      if (!a || !b) return "The PA's speakers are not in the room. Start the lesson again to bring them";
       const d = r1(Math.hypot(a.at[0] - b.at[0], a.at[2] - b.at[2]));
-      return `The speakers stand ${d} m apart: the room hears one box off to one side, and the far side goes quiet. Spread them ${SPREAD_M} m or more apart`;
+      return `The speakers are ${d} m apart, so the far side of the room is quiet. Spread them ${SPREAD_M} m or more apart`;
     },
     // the box to carry: none while you carry one (the ghost on the floor shows where it lands)
     mark: ({ held }) => (TOPS.some((id) => id === held) ? null : { id: TOPS[0] }),
   },
   {
-    job: "Aim each speaker at the middle of the room: pick it up, Q and E turn it, F sets it down",
+    job: "Aim each speaker at the middle of the room: pick it up, Q and E turn it",
     done: (s) => aims(s).every((a) => !!a && a.loss <= AIM_DB) && !TOPS.some((id) => id === s.held),
     why: (s) => {
       if (TOPS.some((id) => id === s.held)) return null;
       const all = aims(s), worst = all.reduce<number>((w, a, i) => ((a?.loss ?? 0) > (all[w]?.loss ?? 0) ? i : w), 0), a = all[worst];
       if (!a || a.loss <= AIM_DB) return null;
-      if (a.deg > 100) return `The ${WHICH[worst]} speaker faces the wall: its horn throws at the wall, and the room hears the bounce, late and dull. Turn it round to face the middle of the room`;
-      return `The ${WHICH[worst]} speaker points ${a.deg}° off the middle of the room: a horn's highs fall away off its axis, so the middle hears it ${a.loss} dB duller. Turn it in`;
+      if (a.deg > 100) return `The ${WHICH[worst]} speaker faces the wall. The room hears only the echo, late and dull. Turn it to face the middle`;
+      return `The ${WHICH[worst]} speaker points ${a.deg}° away from the middle, so the middle hears it ${a.loss} dB duller. Turn it in`;
     },
     mark: (s) => {
       if (TOPS.some((id) => id === s.held)) return null;
@@ -258,21 +362,21 @@ const PA: Lesson = [
     },
   },
   {
-    job: "Cable the mic into the mixer's input 1, on its back",
+    job: "Plug the mic into the mixer's input 1: a mixer joins sounds and sets each level",
     done: ({ patch }) => { const e = other(patch, [MIC, "xlr-out"]); return e?.[0] === MIXER && e[1] === "xlr-in-1"; },
     why: ({ patch }) => {
       const e = other(patch, [MIC, "xlr-out"]);
-      if (e && TOPS.some((t) => t === e[0])) return "The mic goes straight into a speaker: no mixer to set its level, and the other speaker gets nothing. The mic goes into the mixer first";
+      if (e && TOPS.some((t) => t === e[0])) return "The mic goes straight into a speaker. Nothing sets its level, and the other speaker gets nothing. Plug the mic into the mixer";
       return null;
     },
     mark: (s) => cableMark(s, [MIC, "xlr-out"], [MIXER, "xlr-in-1"]),
   },
   {
-    job: "Cable the mixer's outs 1 and 2 into the two speakers' inputs",
+    job: "Plug the mixer's outs 1 and 2 into the two speakers' inputs",
     done: ({ patch }) => TOPS.every((t) => other(patch, [t, "xlr-in"])?.[0] === MIXER),
     why: ({ patch }) => {
       const t = TOPS.findIndex((id) => { const e = other(patch, [id, "xlr-in"]); return !!e && e[0] !== MIXER; });
-      return t >= 0 ? `The ${WHICH[t]} speaker is fed by ${at(patch, other(patch, [TOPS[t], "xlr-in"])!)}: the mixer feeds both, so one fader sets the room` : null;
+      return t >= 0 ? `The ${WHICH[t]} speaker gets its signal from ${at(patch, other(patch, [TOPS[t], "xlr-in"])!)}. The mixer feeds both speakers` : null;
     },
     mark: (s) => {
       const i = TOPS.findIndex((t) => other(s.patch, [t, "xlr-in"])?.[0] !== MIXER);
@@ -280,11 +384,11 @@ const PA: Lesson = [
     },
   },
   {
-    job: "Power on in order: turn the mixer's Power knob up first, then each speaker's",
+    job: "Turn on the mixer first, then each speaker: turn each Power knob up",
     done: ({ patch, flicks }) => [MIXER, ...TOPS].every((id) => powerOf(patch, id)) && !thumps(paPlaced(patch), paCables(patch), sinceAllOff(flicks)).length,
     why: ({ patch, flicks }) => {
-      if (thumps(paPlaced(patch), paCables(patch), sinceAllOff(flicks)).length) return "A speaker was on when the mixer switched: the switch's pop went through it as a loud thump, hard on its drivers and on ears. Speakers off, then the mixer on, then the speakers: amps on last and off first";
-      if (TOPS.some((t) => powerOf(patch, t)) && !powerOf(patch, MIXER)) return "A speaker is on before the mixer: when the mixer goes on, it will thump through it. Turn the speakers off, the mixer on, then the speakers";
+      if (thumps(paPlaced(patch), paCables(patch), sinceAllOff(flicks)).length) return "A speaker was on when the mixer switched, so you heard a loud thump. A thump can damage speakers and ears. Turn the speakers off, the mixer on, then the speakers";
+      if (TOPS.some((t) => powerOf(patch, t)) && !powerOf(patch, MIXER)) return "A speaker is on before the mixer. The mixer will thump through it. Turn the speakers off, the mixer on, then the speakers";
       return null;
     },
     // the switch to throw next: a speaker on too soon (or after a thump) goes off first, then the mixer, then each speaker
@@ -304,28 +408,28 @@ const XLR = CONNECTORS.xlr3, COMBO = CONNECTORS.combo;
 const XLR_PINS = XLR.pins.map((p) => `pin ${p.name} ${p.what.split(":")[0]}`).join(", ");
 const PLUGS: Lesson = [
   {
-    job: `Cable the mic into the mixer's input 1. ${XLR.what} Its pins: ${XLR_PINS}`,
+    job: `Plug the mic into the mixer's input 1: XLR is a three-pin audio plug. Its pins: ${XLR_PINS}`,
     done: ({ patch }) => { const e = other(patch, [MIC, "xlr-out"]); return e?.[0] === MIXER && e[1] === "xlr-in-1"; },
     why: ({ patch }) => {
       const e = other(patch, [MIC, "xlr-out"]);
-      return e && e[0] !== MIXER ? `The mic goes into ${at(patch, e)}: its signal is a few thousandths of a volt and wants the mixer's mic input to bring it up. The mic goes into the mixer's input 1` : null;
+      return e && e[0] !== MIXER ? `The mic goes into ${at(patch, e)}. A mic's signal is very small. The mixer's input makes it bigger: use input 1` : null;
     },
     mark: (s) => cableMark(s, [MIC, "xlr-out"], [MIXER, "xlr-in-1"]),
   },
   {
-    job: `Cable the mixer's out 1 into the first speaker's input A, its ${COMBO.name} socket. ${COMBO.what}`,
+    job: `Plug the mixer's out 1 into the first speaker's input A: a ${COMBO.name} socket takes an XLR or a jack`,
     done: ({ patch }) => other(patch, [TOPS[0], "xlr-in"])?.[0] === MIXER,
     why: ({ patch }) => {
-      if (other(patch, [MIXER, "xlr-out-1"])?.[0] === TOPS[1]) return "The mixer's out 1 is in the second speaker: this step feeds the first one, and the second gets its signal from the first's thru next";
+      if (other(patch, [MIXER, "xlr-out-1"])?.[0] === TOPS[1]) return "The mixer's out 1 is in the second speaker. Plug it into the first speaker. The second one comes next";
       const e = other(patch, [TOPS[0], "xlr-in"]);
-      return e && e[0] !== MIXER ? `The first speaker's input A is fed by ${at(patch, e)}: the mixer feeds it, so its fader sets the level` : null;
+      return e && e[0] !== MIXER ? `The first speaker's input A gets its signal from ${at(patch, e)}. Connect the mixer to it` : null;
     },
     mark: (s) => cableMark(s, [MIXER, "xlr-out-1"], [TOPS[0], "xlr-in"]),
   },
   {
-    job: "Cable the first speaker's thru (the male XLR under its input) into the second speaker's input A: the thru passes the signal on, so one mixer out feeds a line of boxes",
+    job: "Plug the first speaker's Thru into the second speaker's input A: Thru passes the signal on",
     done: ({ patch }) => { const e = other(patch, [TOPS[0], "xlr-out"]); return e?.[0] === TOPS[1] && e[1] === "xlr-in"; },
-    why: ({ patch }) => (other(patch, [TOPS[1], "xlr-in"])?.[0] === MIXER ? "The second speaker is fed straight from the mixer. That works, but this step chains it off the first speaker's thru, as a crew does down a row of powered boxes" : null),
+    why: ({ patch }) => (other(patch, [TOPS[1], "xlr-in"])?.[0] === MIXER ? "The second speaker gets its signal straight from the mixer. That works, but this step uses the first speaker's Thru" : null),
     mark: (s) => cableMark(s, [TOPS[0], "xlr-out"], [TOPS[1], "xlr-in"]),
   },
 ];
@@ -391,49 +495,49 @@ function together(p: Patch): { power: Run; signal: Run; m: number } | null {
 const powerMark = ({ lead }: Look, id: string): Mark => (same(lead, [id, "power-in"]) ? { id: DISTRO } : { id, part: "power-in" });
 const RACK: Lesson = [
   {
-    job: `Power the amp rack off the distro: a cord from a distro outlet into the rack's mains in on its back, a ${C["powercon-blue"].name}. ${C["powercon-blue"].what} ${C["powercon-grey"].what}`,
+    job: `Plug the amp rack's power into the distro: a distro is a box of power outlets. The rack's inlet is a blue powerCON. Blue is power coming in`,
     done: ({ patch }) => fromDistro(patch, AMP),
     why: () => null,
     mark: (s) => powerMark(s, AMP),
   },
   {
-    job: `Power the mixer off the distro too, into its ${C.iec.name} inlet. ${C.iec.what}`,
+    job: `Plug the mixer's power into the distro: the mixer takes an ${C.iec.name} cable, like a kettle's`,
     done: ({ patch }) => fromDistro(patch, DESK),
     why: () => null,
     mark: (s) => powerMark(s, DESK),
   },
   {
-    job: "Cable the mixer's outs 1 and 2 into the amp rack's inputs 1 and 2: XLR, a line-level signal",
+    job: "Plug the mixer's outs 1 and 2 into the amp rack's inputs 1 and 2: use XLR cables",
     done: ({ patch }) => [1, 2].every((n) => other(patch, [AMP, `xlr-in-${n}`])?.[0] === DESK),
     why: () => null,
     mark: (s) => { const n = [1, 2].find((k) => other(s.patch, [AMP, `xlr-in-${k}`])?.[0] !== DESK) ?? 1; return cableMark(s, [DESK, `xlr-out-${n}`], [AMP, `xlr-in-${n}`]); },
   },
   {
-    job: `Run a speaker cable from each of the amp's outs to a passive speaker's input. ${C.nl4.what}`,
+    job: `Connect each amp out to a passive speaker: use a ${C.nl4.name} cable. A passive speaker has no amp inside`,
     done: ({ patch }) => PASSIVE.every((t) => other(patch, [t, "speaker-in"])?.[0] === AMP),
     why: ({ patch }) => {
       const t = PASSIVE.findIndex((id) => { const e = other(patch, [id, "speaker-in"]); return !!e && e[0] !== AMP; });
-      return t >= 0 ? `The ${WHICH[t]} speaker hangs off ${at(patch, other(patch, [PASSIVE[t]!, "speaker-in"])!)}: give each speaker its own amp channel, out 1 and out 2` : null;
+      return t >= 0 ? `The ${WHICH[t]} speaker gets its signal from ${at(patch, other(patch, [PASSIVE[t]!, "speaker-in"])!)}. Give each speaker its own amp out: out 1 and out 2` : null;
     },
     mark: (s) => { const i = Math.max(0, PASSIVE.findIndex((t) => other(s.patch, [t, "speaker-in"])?.[0] !== AMP)); return cableMark(s, [AMP, `speaker-out-${i + 1}`], [PASSIVE[i]!, "speaker-in"]); },
   },
   {
-    job: `Keep the mains off the signal: no power cord lying along an XLR. Move the distro so its cords run apart, and where a cord must cross a signal cable, cross it square`,
+    job: `Move the distro so no power cable lies along an XLR: power next to audio makes hum. Cross at a right angle`,
     done: ({ patch }) => !together(patch),
     why: ({ patch }) => {
       const t = together(patch);
-      return t ? `The cord from the ${t.power.name} lies along the XLR from the ${t.signal.name} for ${r1(t.m)} m: mains hums into a cable laid beside it. Move the distro so they run apart, or cross square` : null;
+      return t ? `The power cable from the ${t.power.name} lies along the XLR from the ${t.signal.name} for ${r1(t.m)} m. Power hums into a cable beside it. Move the distro` : null;
     },
     mark: () => ({ id: DISTRO }),
   },
   {
-    job: "Power on in order: the mixer's Power knob up first, then the amp rack's, on its front",
+    job: "Turn on the mixer first, then the amp rack: turn each Power knob up",
     done: ({ patch, flicks }) => [DESK, AMP].every((id) => isOn(patch, id)) && !thumps(paPlaced(patch), paCables(patch), sinceAll(flicks, [AMP])).length,
     why: ({ patch, flicks }) => {
       const dark = [DESK, AMP].find((id) => powerOf(patch, id) && !mains(patch, id));
-      if (dark) return `${name(patch, dark)}'s switch is on but no mains reaches it: plug its cord into the distro`;
-      if (thumps(paPlaced(patch), paCables(patch), sinceAll(flicks, [AMP])).length) return "The amp rack was on when the mixer switched: the pop went through the amps into the speakers as a thump. Amp off, then the mixer on, then the amp: amps on last and off first";
-      if (isOn(patch, AMP) && !isOn(patch, DESK)) return "The amp rack is on before the mixer: when the mixer goes on, it will thump through the amps. Turn the amp off, the mixer on, then the amp";
+      if (dark) return `${name(patch, dark)}'s switch is on, but it has no power. Plug its power cable into the distro`;
+      if (thumps(paPlaced(patch), paCables(patch), sinceAll(flicks, [AMP])).length) return "The amp rack was on when the mixer switched, so the speakers thumped. Turn the amp off, the mixer on, then the amp. Amps go on last and off first";
+      if (isOn(patch, AMP) && !isOn(patch, DESK)) return "The amp rack is on before the mixer. The mixer will thump through the amps. Turn the amp off, the mixer on, then the amp";
       return null;
     },
     // a box switched on with no mains: its inlet; an amp on too soon (or after a thump) goes off first, then the mixer, then the amp
@@ -454,7 +558,7 @@ const CROSSOVER: Lesson = CROSSOVER_STEPS.map((st) => ({
   why: ({ xo }) => (xo ? st.why?.(xo) ?? null : "The speakers are down: turn them up to set their crossover"),
   mark: () => null,
 }));
-const STEPS: Record<LessonId, Lesson> = { guitar: GUITAR, voice: VOICE, pa: PA, plugs: PLUGS, rack: RACK, crossover: CROSSOVER };
+const STEPS: Record<LessonId, Lesson> = { guitar: GUITAR, signal: SIGNAL, gain: GAIN, safe: SAFE, voice: VOICE, pa: PA, plugs: PLUGS, rack: RACK, crossover: CROSSOVER };
 
 /** Every step of a lesson checked against what is in the room now. */
 export const checkLesson = (id: LessonId, s: At): Checked[] => checkSteps(STEPS[id], s);

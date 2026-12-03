@@ -30,44 +30,44 @@ const power = (def: StudioDef) => { const rp = rigPlan(def); return rp ? powerPl
 
 const STEPS: GuidedStep<PlanAt>[] = [
   {
-    job: `Stand two stacks ${STACK_SPREAD_M} m or more apart, one each side of the front: the PA tool, then a click on the plan for each`,
+    job: `Stand two stacks ${STACK_SPREAD_M} m or more apart: pick the PA tool, then click each side of the stage. A stack is a pile of speakers`,
     done: ({ def }) => stacks(def).length >= 2 && spread(def) >= STACK_SPREAD_M,
     at: '.tool[data-tool="pa"]',
     why: ({ def, map }) => {
       const n = stacks(def).length;
-      if (n === 1 && map) return `One stack throws at its own side of the field: the quietest part of the crowd hears it ${Math.round(map.ref - map.stats.min)} dB under the middle. A second stack on the other side fills that in`;
-      if (n >= 2) return `The stacks stand ${r1(spread(def))} m apart: the field hears one source, and its edges go quiet. Spread them ${STACK_SPREAD_M} m or more apart (Move drags one)`;
+      if (n === 1 && map) return `One stack throws at its own side of the field: the quietest part of the crowd hears it ${Math.round(map.ref - map.stats.min)} dB under the middle. Add a second stack on the other side`;
+      if (n >= 2) return `The stacks stand ${r1(spread(def))} m apart, so the edges of the field are quiet. Spread them ${STACK_SPREAD_M} m or more apart: Move drags one`;
       return null;
     },
   },
   {
-    job: `Aim each stack at the middle of the ground, within ${AIM_DEG}°: Turn, then a click on a stack turns it a twelfth (Shift: back)`,
+    job: `Aim each stack at the middle of the field: pick Turn, then click a stack to turn it`,
     done: ({ def }) => stacks(def).length >= 2 && offMiddle(def).every((d) => d <= AIM_DEG),
     at: '.tool[data-tool="turn"]',
     why: ({ def }) => {
       const off = offMiddle(def), worst = off.reduce((w, d, i) => (d > off[w]! ? i : w), 0), deg = off[worst];
       if (deg === undefined || deg <= AIM_DEG) return null;
-      if (deg > 100) return `Stack ${worst + 1} faces away from the crowd: its boxes throw at the back of the field and the crowd hears only what spills out behind. Turn it round to face the middle`;
-      return `Stack ${worst + 1} points ${deg}° off the middle: a box is loudest along its axis, so the middle hears it quieter and the edge it points at hears it twice. Turn it in`;
+      if (deg > 100) return `Stack ${worst + 1} faces away from the crowd. Turn it round to face the middle`;
+      return `Stack ${worst + 1} points ${deg}° off the middle. A speaker is loudest straight ahead. Turn it in, to ${AIM_DEG}° or less`;
     },
   },
   {
-    job: "Pick the generator: in the PA panel, a set that gives more than the rig draws at show level",
+    job: "Pick a generator that gives more power than the rig uses: in the PA panel",
     done: ({ def }) => !!def.outdoor?.generator?.set && !!power(def)?.ok,
     at: "#gen-set",
     why: ({ def }) => {
-      if (!def.outdoor) return `This room runs off the venue's mains: a generator stands out of doors. Load the Desert Gathering again to plan one`;
+      if (!def.outdoor) return `This room uses the venue's power. A generator is for outdoors: load the Desert Gathering again`;
       const p = power(def);
       return def.outdoor.generator?.set && p && !p.ok ? p.why[0] ?? null : null;
     },
   },
   {
-    job: "Take the gear list away: Gear list, in the PA panel, has every box, rack, cable run and the power plan",
+    job: "Open the gear list in the PA panel: it lists every box, cable and power need",
     done: ({ listed }) => listed,
     at: "#dl-list",
   },
 ];
 
 export const PLAN_LESSON: PageLessonDef<PlanAt> = {
-  id: "plan", title: "Plan the PA for a field", blurb: "Two stacks either side, aimed at the middle, on a generator that holds them, and the gear list", steps: STEPS,
+  id: "plan", title: "Plan the PA for a field", blurb: "Place two stacks, aim them at the middle, pick a big enough generator, and take the gear list", steps: STEPS,
 };

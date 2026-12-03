@@ -272,7 +272,7 @@ test("run an amp rack: a desk out into a speakON is refused, mains off the distr
   const rackAt = hands.room.studio.patch.placed.find((x) => x.id === "rack-amp")!.at;
   // the mixer out front, where its engineer hears the room: its cord from the distro by the rack runs along its XLRs
   carry("rack-mixer", rackAt[0] - 0.2, rackAt[2] + 2.2);
-  expect(now().steps[4].why).toContain("mains hums into a cable laid beside it");
+  expect(now().steps[4].why).toContain("Power hums into a cable beside it");
   // the distro out to the side: its cords leave the XLRs at an angle
   carry("rack-distro", rackAt[0] + 1.6, rackAt[2] + 2.4);
   expect(now().steps[4]).toMatchObject({ done: true });

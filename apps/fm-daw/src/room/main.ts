@@ -49,7 +49,7 @@ import { type Answer, EYE, bringModule, benchGear, boardFor, boardIn, bodyOf, fu
 import { GearScene } from "./gear-scene.ts";
 import { lounge } from "./lounge.ts";
 import { loadQuality } from "../studio/look.ts";
-import { Lessons, markAt, type Mark } from "../studio/lessons.ts";
+import { Lessons, markAt, RIG_LESSONS, type Mark } from "../studio/lessons.ts";
 import { mountLessonCard } from "../studio/lesson-card.ts";
 import { roomGuide } from "../studio/lesson-guide.ts";
 import { GuideCam, type Pose, aimOff } from "./guide-cam.ts";
@@ -489,9 +489,10 @@ function padMenu(gp: { left: { y: number }; raw: number[] }) {
 }
 
 // ---- the front door's "First lesson" (paths.ts, ?lesson=guitar): lesson one starts itself, its card and its marker as
-// in the jam room (../studio/lessons.ts). Only the cabling one: the others bring a kit, which is the jam room's to do.
+// in the jam room (../studio/lessons.ts). Only the ones on the guitar rig already here (RIG_LESSONS): the others bring a
+// kit, which is the jam room's to do.
 const lessons = new Lessons({ get room() { return room; }, joined: false, reach: () => room });
-const LESSON_DONE = "Done. That's your first rig: keep playing it";
+const LESSON_DONE = "Done. This rig is yours: keep playing it";
 // the guide (lesson-guide.ts): each new step flies the view to its gear and back, and H, the pad's X or Show me again
 const guideCam = new GuideCam();
 const WALK_KEYS = ["KeyW", "KeyA", "KeyS", "KeyD"];
@@ -513,7 +514,7 @@ function lessonShown() {
   board.write(boardWords(s, LESSON_DONE));
   menuLesson($("menu"), s);
 }
-if (askedFor(location.search, "guitar")) lessons.start("guitar");
+{ const asked = RIG_LESSONS.find((id) => askedFor(location.search, id)); if (asked) lessons.start(asked); }
 
 function resize() {
   const w = innerWidth, h = innerHeight;
