@@ -107,5 +107,27 @@ export function ringsOf(spawn: Spawn = bunSpawn, bun = "bun", everyMs = 5 * 60_0
   };
 }
 
+/** steer's script (#6201): `--advise <task>` prints its call on a task in one line. */
+export const STEER = "scripts/steer.ts";
+
+/**
+ * steer's call on the newest hire's task, for Ester's card (#7054): `bun scripts/steer.ts --advise <task>` in the floor's
+ * repo once per new task, its line kept. Advice only: nothing waits on it, and a failed run just leaves no line.
+ */
+export function steerOf(spawn: Spawn = bunSpawn, bun = "bun") {
+  let task: string | undefined, line: string | null = null;
+  return (repo: string | null, t: string | null): string | null => {
+    if (!repo || !t) return null;
+    if (t !== task) {
+      task = t;
+      line = null;
+      const out: string[] = [];
+      spawn([bun, path.join(repo, STEER), "--advise", t.slice(0, 20_000)], repo, (l) => out.push(l))
+        .then((code) => { if (code === 0 && task === t) line = out.find((l) => l.startsWith("steer")) ?? null; }, () => {});
+    }
+    return line;
+  };
+}
+
 /** The helpers of an office. */
 export const createHelpers = (spawn?: Spawn) => ({ ester: createHelper(HELPERS.ester, spawn), mervin: createHelper(HELPERS.mervin, spawn), dexter: createHelper(HELPERS.dexter, spawn) });
