@@ -15,7 +15,7 @@ import { eqosys } from "@rustybuns/util/eqosys";
 import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { SKIN } from "./guest-list.ts";
 import { lessonsDone } from "./lessons-done.ts";
-import { COURSE_PAGE, DEMOS, FLOWS, ICON, iconSvg, LESSON_GROUPS, LESSONS, PATHS, pathOf, SECTORS, stepHref, TONES, type Newest, type PathId, type Sector, type SectorId } from "./paths.ts";
+import { COURSE_PAGE, DEMOS, FLOWS, ICON, iconSvg, LESSON_GROUPS, LESSONS, PATHS, pathOf, SECTORS, STUDIO_RECORD, stepHref, TONES, type Newest, type PathId, type Sector, type SectorId } from "./paths.ts";
 import { myDesigns } from "./studio/my-designs.ts";
 import { newest } from "./studio/designs.ts";
 import { keptClient } from "./kept-client.ts";
@@ -298,6 +298,7 @@ addCommands([
   { name: "qdoor_open", title: "Open…", group: "Qollab Studio", ask: "learn, studio, event, an app, a demo or a lesson", description: "Go to a lane's way in (learn, studio, event), an app (planner, daw, instruments, amps, builder, speakers, playground) a demo (beat, mix, amp, stage) or a lesson (lesson-guitar, lesson-beat, ...) by its id from qdoor_offers. Studio's way in is a room of your own, sat at the keys.", inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] }, execute: openById },
   { name: "qdoor_demo", title: "Not sure? Try a demo", group: "Qollab Studio", description: "Opens the demo picker a person sees: four things that make a sound in one click.", agent: false, execute: () => demo.showModal() },
   { name: "qdoor_join", title: "Join with a code or link", group: "Start", ask: "the code or link you were sent", description: "Join an event or a room as a guest: `entry` is the link you were sent (a room's or a listen page's) or the room's code (words joined by dashes). Goes there, or says why it can't.", inputSchema: { type: "object", properties: { entry: { type: "string" } }, required: ["entry"] }, execute: (args: unknown) => { const e = check(Entry, args); if (!e) { joining.ask(); return { ok: false, why: "Give an entry: the code or the link." }; } return joining.go(e.entry); } },
+  { name: "qdoor_studio_record", title: "Studio: walk in recording", group: "Start", description: "Studio's way in, already in Record: a room of your own, sat at the keys, counting in to record what you play (Jam is one press away).", execute: () => { location.assign(STUDIO_RECORD); return { ok: true, href: STUDIO_RECORD }; } },
   ...SECTORS.map((s) => ({ name: `qdoor_${s.id}`, title: `${s.word}: ${s.start.say.toLowerCase()}`, group: "Start", description: `${s.word}'s way in.`, agent: false, execute: () => location.assign(s.start.href) })),
 ]);
 mountPalette({ button: true, placeholder: "Learn, Studio, Event…" });

@@ -251,3 +251,26 @@ describe("mervin --go (#1730)", () => {
 
 
 });
+
+import { claims, clashes } from "../scripts/mervin-board.ts";
+describe("mervin route claims (#7071)", () => {
+  test("a route clashes only within one app's source, never from a test file", () => {
+    const repo = mkdtempSync(join(tmpdir(), "mervin-route-"));
+    const g = (...a: string[]) => { const r = Bun.spawnSync(["git", ...a], { cwd: repo, stderr: "pipe" }); return r.exitCode === 0 ? r.stdout.toString() : null; };
+    const put = (files: Record<string, string>) => {
+      for (const [p, t] of Object.entries(files)) { Bun.spawnSync(["mkdir", "-p", join(repo, p, "..")]); writeFileSync(join(repo, p), t); }
+      g("add", "-A"); g("commit", "-qm", "c"); return g("rev-parse", "HEAD")!.trim();
+    };
+    g("init", "-q", "-b", "main"); g("config", "user.email", "t@t"); g("config", "user.name", "t");
+    const m = put({ "README.md": "x\n" });
+    const branch = (name: string, files: Record<string, string>) => { g("checkout", "-qb", name, m); return put(files); };
+    const testServer = branch("a", { "apps/codesplitter/test/preview-words-journey.test.ts": `if (pathname === "/") return file(join(src, "client.html"), "text/html");\n` });
+    const eqosys = branch("b", { "apps/eqosys/src/handle.ts": `const waiting = pathname === "/" && req.method === "GET";\n` });
+    const x1 = branch("c", { "apps/eqosys/src/one.ts": `if (pathname === "/x") return 1;\n` });
+    const x2 = branch("d", { "apps/eqosys/src/two.ts": `if (pathname === "/x") return 2;\n` });
+    const of = (pr: number, head: string) => ({ pr, claims: claims(g, m, head, m) });
+    expect(clashes([of(7029, testServer), of(7064, eqosys)])).toEqual([]);
+    expect(clashes([of(1, x1), of(2, x2)]).map((c) => [c.kind, c.prs])).toEqual([["route", [1, 2]]]);
+    rmSync(repo, { recursive: true, force: true });
+  });
+});
