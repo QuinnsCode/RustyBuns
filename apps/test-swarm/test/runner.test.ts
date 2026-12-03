@@ -31,10 +31,11 @@ const COMMANDS: Record<string, string> = {
   typecheck: "test -f a.txt",
   slow: "sleep 2.5 && cat a.txt",          // outlives its 1 s lease: only the slot's extends keep it
   broken: "echo 'expected 1, got 2' && exit 3",
+  cut: ": bun test; echo '(pass) a'",        // a suite that exits 0 before bun test's closing "Ran N tests" line
 };
 
-test("a Mac with two slots takes a SHA's suites, keeps a long one's lease, and reports a failure with its log", async () => {
-  expect((await enqueue(swarm, { sha, branch: "office/x", suites: ["typecheck", "slow", "broken"] }))?.status).toBe(200);
+test("a Mac with two slots takes a SHA's suites, keeps a long one's lease, and reports a failure (or a cut-short suite) with its log", async () => {
+  expect((await enqueue(swarm, { sha, branch: "office/x", suites: ["typecheck", "slow", "broken", "cut"] }))?.status).toBe(200);
   const stop = new AbortController(), lines: string[] = [];
   const joined = join({
     swarm, name: "mac", slots: 2, home, source: origin, remote: origin, seconds: 1, pollMs: 100, signal: stop.signal,
@@ -55,6 +56,8 @@ test("a Mac with two slots takes a SHA's suites, keeps a long one's lease, and r
   expect(by.slow!.tries).toBe(1);                 // never went back on the queue
   expect(by.slow!.log).toBe("hello\n");
   expect(by.broken!.log).toContain("expected 1, got 2");
+  expect(by.cut!.state).toBe("failed");
+  expect(by.cut!.log).toContain("without bun test's closing line");
   expect(new Set(jobs!.jobs.map((j) => j.runner))).toEqual(new Set(["mac/1", "mac/2"]));
   expect(lines[0]).toContain("with 2 slots");
 });
