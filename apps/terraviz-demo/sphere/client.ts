@@ -33,9 +33,23 @@ export function jumpFromSearch(search: string): Jump | null {
   return Object.keys(j).length ? j : null;
 }
 
+/** A tour script's address if it is on this site, as a path: "/assets/tour.json", or a full URL on `origin`. Anything
+ *  else is null: another site, "//host", a backslash a browser reads as a slash, another scheme. The room reads a
+ *  lead's tour through this (origin "", so paths only) and every page reads the room's through it, so no lead can
+ *  point a follower's globe at a script of their choosing. Self-contained: the page gets its source. */
+export function tourPath(t: string, origin: string): string | null {
+  if (t.length > 512 || /[\\\u0000- \u007f]/.test(t)) return null;
+  if (!(t.startsWith("/") && !t.startsWith("//")) && !(origin && t.startsWith(`${origin}/`))) return null;
+  const base = origin || "http://sphere.invalid";
+  try {
+    const u = new URL(t, base);
+    return u.origin === base ? u.pathname + u.search : null;
+  } catch { return null; }
+}
+
 export type Paths = { ws: string; glue: string; wasm: string; tours: string };
 
-export function sphereClient(paths: Paths, parseJump: (search: string) => Jump | null) {
+export function sphereClient(paths: Paths, parseJump: (search: string) => Jump | null, onSite: typeof tourPath) {
   type Peer = { id: string; name: string; color: string; teacher: boolean };
   type Cam = { c: [number, number]; z: number; b: number; p: number };
   type TourState = "playing" | "paused" | "stopped";
@@ -288,7 +302,9 @@ export function sphereClient(paths: Paths, parseJump: (search: string) => Jump |
     if (!lead || lead === me?.id || !following) return;
     const want = leadTour, e = engine();
     if (!want) { if (e && w.app?.stopTour) w.app.stopTour(); return; }
-    if (!e || (want.url && tourUrlNow() !== want.url)) { if (want.url && want.url !== badTour) playTour(want.url); return; }
+    // only a script on this site: a catalog tour on TerraViz's CDN comes as the lead's dataset instead
+    const url = want.url && onSite(want.url, location.origin), now = tourUrlNow();
+    if (!e || (url && (now && onSite(now, location.origin)) !== url)) { if (url && url !== badTour) playTour(url); return; }
     // the same script: step to the lead's task, one pause at a time, then match play and pause. "Settled" is a pause
     // waiting for input, or three seconds without the engine moving: longer than its flights, so a step never lands
     // mid-flight (TerraViz's next() while a task runs skips what follows it).
@@ -410,7 +426,8 @@ export function sphereClient(paths: Paths, parseJump: (search: string) => Jump |
     ["touchstart", down], ["touchmove", dragMove], ["touchend", up]];
 
   // --- jump to a state: a link or window.sphere.jump({dataset, lon, lat, zoom, lead, tour}), one setter for both ---
-  const tourAddress = (t: string) => (/^(\/|https?:)/.test(t) ? t : `${paths.tours}/${t}.json`);
+  /** A demo tour's name, or a script on this site; null for anything else, so a link can't play another site's. */
+  const tourAddress = (t: string) => (/^[\w-]{1,64}$/.test(t) ? `${paths.tours}/${t}.json` : onSite(t, location.origin));
   function jump(j: Jump | null) {
     if (!j) return false;
     if (j.dataset && w.app?.loadDataset) Promise.resolve(w.app.loadDataset(j.dataset, "url")).catch(() => {});
@@ -422,7 +439,8 @@ export function sphereClient(paths: Paths, parseJump: (search: string) => Jump |
       });
     }
     if (j.lead && !(lead && lead === me?.id)) { following = true; send({ t: "lead" }); }
-    if (j.tour) playTour(tourAddress(j.tour));
+    const t = j.tour ? tourAddress(j.tour) : null;
+    if (t) playTour(t);
     return true;
   }
   w.sphere = {
@@ -431,8 +449,9 @@ export function sphereClient(paths: Paths, parseJump: (search: string) => Jump |
     crowd: (on: boolean) => crowdBtn.hidden || crowd === on ? false : (crowdBtn.click(), true),
     /** A hand's pull in degrees, as a drag would send it: for an agent's browser, which has no pointer to drag with. */
     pull: (dx: number, dy: number, dz = 0) => { pull.dx += dx; pull.dy += dy; pull.dz += dz; },
-    /** Play a tour script here (and, when you lead, on every follower's globe): a name from content/, a path or a URL. */
-    tour: (t: string) => playTour(tourAddress(t)),
+    /** Play a tour script here (and, when you lead, on every follower's globe): a name from content/, or a path or URL
+     *  on this site. False for anything else. */
+    tour: (t: string) => { const a = tourAddress(t); if (a) playTour(a); return !!a; },
     /** The demo tours the Worker carries: [{ name, title, url }]. */
     tours: () => fetch(`${paths.tours}.json`).then((r) => r.json()),
     /** The running tour as the Rust reader sees it, and what it found wrong. */
@@ -470,7 +489,8 @@ export function sphereClient(paths: Paths, parseJump: (search: string) => Jump |
     if (url && url !== slidesFor) void readSlides(url);
     if (!e) { slides = null; slidesFor = null; }
     if (me && lead === me.id) {
-      const t: Tour = e ? { url, i: e.currentIndex, state: e.state } : { url: null, i: 0, state: "stopped" };
+      // a script off this site goes as null: the room takes paths only, and a catalog tour reaches followers as the dataset
+      const t: Tour = e ? { url: url && onSite(url, location.origin), i: e.currentIndex, state: e.state } : { url: null, i: 0, state: "stopped" };
       const s = JSON.stringify(t);
       if (s !== sentTour) { sentTour = s; send({ t: "tour", ...t }); }
     } else if (me && lead && following) applyTour();
