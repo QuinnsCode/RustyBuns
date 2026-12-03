@@ -19,6 +19,10 @@ const KEY = /^[a-z0-9@.-]+ [A-Za-z0-9+/]+={0,2}$/;
 export const SshKeyOwner = obj({ user: str(39, { re: HANDLE }), key: str(16_384, { re: KEY }) });
 export type SshKeyOwner = Of<typeof SshKeyOwner>;
 
+/** POST /api/ssh/pushed (#5699): the gate's git-serve.sh saying `user`'s push to `repo` (owner/name) landed in its git. */
+export const SshPushed = obj({ user: str(39, { re: HANDLE }), repo: str(201, { re: /^[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}\/[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}$/ }) });
+export type SshPushed = Of<typeof SshPushed>;
+
 /** One of your keys, as GET and POST /api/me/ssh-keys answer it: never the key itself, only its fingerprint. */
 export const SshKeyRow = obj({ id: int(1, Number.MAX_SAFE_INTEGER), fingerprint: str(60), type: str(60), title: str(100, { min: 0 }), added_at: int(0, Number.MAX_SAFE_INTEGER) });
 export type SshKeyRow = Of<typeof SshKeyRow>;
