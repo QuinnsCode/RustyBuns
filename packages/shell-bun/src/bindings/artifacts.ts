@@ -57,6 +57,12 @@ export class LocalArtifacts {
    * landPushes on read); a test waits for the call.
    */
   onPush?: (name: string) => unknown;
+  /**
+   * Asked before a push through gitHttp goes in, with the ref updates it asks for. Each `{ ref, why }` it
+   * gives back turns the whole push away, the way a pre-receive hook does: git prints `why` and exits non-zero,
+   * and nothing moves. One that throws turns it away too, so an app's rule never fails open.
+   */
+  beforePush?: (name: string, updates: RefUpdate[]) => Promise<{ ref: string; why: string }[]> | { ref: string; why: string }[];
 
   constructor(readonly dir: string, readonly namespace: string) { mkdirSync(dir, { recursive: true }); }
 
@@ -290,6 +296,11 @@ export async function gitHttp(req: Request, namespaces: LocalArtifacts[]): Promi
     return new Response("unauthorized", { status: 401, headers: { "www-authenticate": 'Basic realm="artifacts"' } });
 
   const body = req.method === "POST" ? new Uint8Array(await req.arrayBuffer()) : undefined;
+  if (rest === "/git-receive-pack" && body && ns.beforePush) {
+    const asked = pushCommands(/gzip/i.test(req.headers.get("content-encoding") ?? "") ? Bun.gunzipSync(body) : body);
+    const no = await Promise.resolve(ns.beforePush(repo, asked.updates)).catch(() => asked.updates.map((u) => ({ ref: u.ref, why: "the app couldn't check this push, so it was turned away: try again" })));
+    if (no.length) return turnedAway(asked, no);
+  }
   const proc = Bun.spawn(["git", "http-backend"], {
     env: {
       ...process.env,
@@ -321,4 +332,40 @@ export async function gitHttp(req: Request, namespaces: LocalArtifacts[]): Promi
   // A push landed (or was turned away: the hook looks for itself). Told after the answer goes, never awaited.
   if (rest === "/git-receive-pack" && status === 200 && ns.onPush) setTimeout(() => { try { Promise.resolve(ns.onPush!(repo)).catch(() => {}); } catch {} }, 0);
   return new Response(out.subarray(split + 4), { status, headers });
+}
+
+/** One ref a push asks to move: `old` and `new` are commit ids, all zeros for a ref made or deleted. */
+export type RefUpdate = { ref: string; old: string; new: string };
+
+/** The ref updates at the head of a receive-pack request (git's pkt-lines, before the pack), and the client's capabilities. */
+export function pushCommands(body: Uint8Array): { updates: RefUpdate[]; caps: string[] } {
+  const dec = new TextDecoder(), updates: RefUpdate[] = [];
+  let caps: string[] = [];
+  for (let i = 0; i + 4 <= body.length;) {
+    const n = parseInt(dec.decode(body.subarray(i, i + 4)), 16);
+    // A flush ends the commands: the pack follows.
+    if (!(n >= 4)) break;
+    let line = dec.decode(body.subarray(i + 4, i + n));
+    i += n;
+    const z = line.indexOf("\0");
+    if (z >= 0) { caps = line.slice(z + 1).trim().split(" "); line = line.slice(0, z); }
+    const [old, next, ref] = line.trim().split(" ");
+    if (old && next && ref && /^[0-9a-f]{40,64}$/.test(old)) updates.push({ ref, old, new: next });
+  }
+  return { updates, caps };
+}
+
+/** receive-pack's answer when nothing went in: every ref `ng`, with why, and each why said on the client's screen too. */
+function turnedAway(asked: { updates: RefUpdate[]; caps: string[] }, no: { ref: string; why: string }[]) {
+  const enc = new TextEncoder(), why = new Map(no.map((n) => [n.ref, n.why.replace(/\s+/g, " ")]));
+  const pkt = (b: Uint8Array) => { const out = new Uint8Array(b.length + 4); out.set(enc.encode((b.length + 4).toString(16).padStart(4, "0"))); out.set(b, 4); return out; };
+  const join = (parts: Uint8Array[]) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; } return out; };
+  const flush = enc.encode("0000");
+  if (!asked.caps.some((c) => c.startsWith("report-status")))
+    return new Response(`push turned away: ${[...why.values()].join("; ")}\n`, { status: 403 });
+  const report = join([pkt(enc.encode("unpack ok\n")), ...asked.updates.map((u) => pkt(enc.encode(`ng ${u.ref} ${why.get(u.ref) ?? "another ref in this push was turned away, so nothing moved"}\n`))), flush]);
+  const band = (n: number, b: Uint8Array) => pkt(join([Uint8Array.of(n), b]));
+  const said = [...new Set(why.values())].map((w) => band(2, enc.encode(`${w}\n`)));
+  const out = asked.caps.includes("side-band-64k") || asked.caps.includes("side-band") ? join([...said, band(1, report), flush]) : report;
+  return new Response(out, { status: 200, headers: { "content-type": "application/x-git-receive-pack-result", "cache-control": "no-cache" } });
 }
