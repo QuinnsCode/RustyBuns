@@ -58,13 +58,17 @@ export function PicturesPanel({ status, onClose, onStatus }: { status: Status; o
 
         {sum && <details>
           <summary>Prefaces</summary>
-          {(["character", "props"] as const).map((k) => (
-            <label key={k} className="stack">
-              <span className="small">{k === "character" ? "Characters (kind set)" : "Everything else"}</span>
-              <textarea rows={3} defaultValue={sum.prefaces[k]} key={sum.prefaces[k]}
-                onBlur={(e) => e.target.value !== sum.prefaces[k] && run(api.picturesPrefaces({ ...sum.prefaces, [k]: e.target.value }))} />
-            </label>
-          ))}
+          <p className="muted small">Each prompt is the preface, the asset's description, then the style line. A queue file with its own prefaces or style line replaces these.</p>
+          {(["character", "props", "suffix"] as const).map((k) => {
+            const now = k === "suffix" ? sum.suffix : sum.prefaces[k];
+            return (
+              <label key={k} className="stack">
+                <span className="small">{k === "character" ? "Characters (kind set)" : k === "props" ? "Everything else" : "Style line (after the description)"}</span>
+                <textarea rows={k === "suffix" ? 2 : 3} defaultValue={now} key={now}
+                  onBlur={(e) => e.target.value !== now && run(api.picturesPrefaces({ ...sum.prefaces, suffix: sum.suffix, [k]: e.target.value }))} />
+              </label>
+            );
+          })}
         </details>}
 
         {sum?.batch ? (

@@ -1,5 +1,6 @@
 // The Pictures step, end to end through the host against a fake Gemini Batch API:
-// key, queue, price and confirm, submit, poll, <file>.png to check, a miss, a redo on top.
+// key, queue, price and confirm, submit, poll, <file>.png to check, a miss, a redo on top,
+// then the Asset Queue's export file, whose prefaces and style line reach every prompt.
 import { test, expect, beforeAll, afterAll } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -85,8 +86,8 @@ test("pictures: a test batch is priced, confirmed, sent, polled and saved as <fi
   expect(keys.slice(0, 2)).toEqual(["hero_0", "hero_1"]); // the `see` items lead
   expect(keys.some((k) => k.startsWith("prop_"))).toBe(true);
   const heroPrompt = reqs[0].request.contents[0].parts[0].text, propPrompt = reqs.find((r) => r.metadata.key.startsWith("prop_")).request.contents[0].parts[0].text;
-  expect(heroPrompt).toContain("single character");
-  expect(propPrompt).toContain("single object");
+  expect(heroPrompt.startsWith("This will be a white background, full-body, front-facing view")).toBe(true);
+  expect(propPrompt.startsWith("This will be a white background isometric view")).toBe(true);
   expect((await post("/api/pictures/send", { test: true, dollars: 1 })).status).toBe(400); // one batch at a time
 
   // First poll: still running. Second: back, saved by name, the blocked one a miss.
@@ -110,4 +111,17 @@ test("pictures: a test batch is priced, confirmed, sent, polled and saved as <fi
   const first = batches[1].body.batch.input_config.requests.requests[0];
   expect([first.metadata.key, first.request.contents[0].parts[0].text.endsWith("a taller crate"), first.request.contents[0].parts[1].inlineData.mimeType])
     .toEqual([keys[5], true, "image/jpeg"]);
+
+  // The Asset Queue's export file: its prefaces and style line replace the panel's and wrap every prompt.
+  await call("/api/pictures"); await call("/api/pictures"); // the redo batch comes back
+  const exported = {
+    prefaces: { props: "Props on white.", character: "One character on white." }, suffix: "Soft clay style.",
+    items: [{ id: 1, file: "lamp", text: "a brass lamp", realm: "town" }, { id: 2, file: "elf", text: "an elf", kind: "npc", see: 1 }],
+  };
+  const fromFile = await (await call("/api/pictures/queue", { method: "POST", body: JSON.stringify(exported) })).json();
+  expect([fromFile.loaded, fromFile.prefaces, fromFile.suffix, fromFile.test.files.sort()])
+    .toEqual([{ items: 2, dropped: 0 }, exported.prefaces, "Soft clay style.", ["elf", "lamp"]]);
+  await post("/api/pictures/send", { test: true, dollars: fromFile.test.dollars });
+  const prompts = Object.fromEntries(batches[2].body.batch.input_config.requests.requests.map((r: any) => [r.metadata.key, r.request.contents[0].parts[0].text]));
+  expect(prompts).toEqual({ elf: "One character on white.\n\nan elf\n\nSoft clay style.", lamp: "Props on white.\n\na brass lamp\n\nSoft clay style." });
 });
