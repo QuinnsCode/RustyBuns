@@ -394,3 +394,18 @@ test("the board reads a builder folder, and a pipe gets one line per start, stal
   const second = await read();
   expect(events(first, second)).toEqual([expect.stringMatching(/^STALLED slot-1 pixel: no heartbeat for 4m/), "finish fail 1 byte in 3s: suites: eqosys"]);
 });
+
+// #7001: --help and -h print the usage at the top of remote-ci.ts and exit 0; nothing goes to the builder.
+test.each(["--help", "-h"])("bun run builder %s prints the usage", async (flag) => {
+  const dir = mkdtempSync(`${tmpdir()}/remote-ci-help-`);
+  const ssh = `${dir}/ssh`;
+  await Bun.write(ssh, `#!/bin/sh\ntouch ${dir}/called\n`);
+  chmodSync(ssh, 0o755);
+  const run = Bun.spawn(["bun", `${import.meta.dir}/remote-ci.ts`, flag], {
+    stdout: "pipe", stderr: "pipe", env: { ...process.env, BUILDER_HOST: "max", BUILDER_SSH: ssh, RUSTYBUNS_HOME: `${dir}/rb` },
+  });
+  const out = await new Response(run.stdout).text();
+  expect(await run.exited).toBe(0);
+  expect(out).toContain("bun run builder run <dir> <cmd...>");
+  expect(await Bun.file(`${dir}/called`).exists()).toBe(false);
+});

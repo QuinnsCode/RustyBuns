@@ -25,6 +25,8 @@ The app opens on a menu: **Quick hunt** drops you in a random room, **Choose a r
 
 In a hunt, the room blacks out and you're told what to find. Drag to look, space fires one splat, shift-space sprays twenty. Each shot lights the patch of room it lands on, permanently: this is a map you build, not a torch you sweep. Charge holds twelve and refills one every 1.5 s, so a spray costs you the next nine seconds; far hits light less than close ones. When you think you've spotted the thing, hit **P** and click it. A wrong pick tells you what you actually clicked and costs four charge. **Esc** pauses. The cog in the top right opens Controls: look X, Y and touch speed, invert Y and the key list, saved between visits; opening it pauses the hunt.
 
+The menu and the mission board come in four looks, one switch: `?look=a` mission select (numbered slots, a difficulty plate; the default, `DEFAULT_LOOK` in `src/ui/look.ts`), `b` gadget watch (a ticked bezel, pill buttons), `c` dark-glass dossier with glowing edges, `d` control panel (enamel, stencilled label plates, lamp buttons, a needle gauge). Same layout and buttons in each: `src/ui/looks.css` restyles them under `:root[data-look]`, and `LookArt` in `src/ui/lab.tsx` draws each one's ornament.
+
 A find scores 1000, minus 4 per second, 8 per splat and 120 per wrong pick (`src/game/score.ts`); 750+ is three stars. Bests per room live in the app's localStorage.
 
 Rounds are built backwards, which is what makes them fair: pick a target, find a standing spot with clear line of sight to it, then face 22° off it so it's in view but not centred. A round that can't be seen is never offered. Targets prefer rare labels, so you get "find the microwave" rather than "find a cup" in a room holding six hundred cups.
