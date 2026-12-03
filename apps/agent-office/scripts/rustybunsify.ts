@@ -29,7 +29,7 @@ import { hookTokensManager, hookTokensPersist, hookTokensUtil } from "./hooktoke
 import { endedClicks, endedManager } from "./ended.ts";
 import { installFirst } from "./install-first.ts";
 import { lastPromptBin, lastPromptHooks, lastPromptPersist, lastPromptTasks } from "./lastprompt.ts";
-import { conductorBin, conductorClicks, conductorFloor, conductorHooks, conductorLeave, conductorManager, conductorPersist, conductorQueue, conductorRow } from "./conductor.ts";
+import { conductorBin, conductorClicks, conductorFloor, conductorHooks, conductorLeave, conductorManager, conductorPersist, conductorQueue, conductorRow, conductorSocket } from "./conductor.ts";
 import { screenTerminal } from "./screen.ts";
 import { clonedCheckout, plainCheckout, slowCheckout, startFromDefault } from "./checkout.ts";
 import { PINNED, REPO, releaseTarball } from "./release.ts";
@@ -77,7 +77,7 @@ let shared: Promise<Map<string, string>> | undefined;
 const stamp = path.join(office, ".rustybuns");
 // what a prepared ./office was built with: one string for the check and the write, so a restart skips the prepare (#3385)
 // a new patch in prepare() needs a new word here, or a restart skips it
-const STAMP = `${tag} ${skin} lucide live clock mem pulls checks triage vale podcast codesplitter connect hosts hooktokens env ticks power board guard asks brawl ester dexter reload external box builder askfirst setup storage install sweep fable52 modules reattach ended checkout pool breaker toldwhilebooting cowcheckout conductor cpu`;
+const STAMP = `${tag} ${skin} lucide live clock mem pulls checks triage vale podcast codesplitter connect hosts hooktokens env ticks power board guard asks brawl ester dexter reload external box builder askfirst setup storage install sweep fable52 modules reattach ended checkout pool breaker toldwhilebooting cowcheckout conductor cpu conductorhere`;
 if (existsSync(stamp) && readFileSync(stamp, "utf8").trim() === STAMP && !process.argv.includes("--fresh")) {
   console.log(`🥐 Agent Office ${tag} already Rusty Buns-ified in ./office`);
   // the skin is ours and changes far more often than the release, so it's rebuilt every start
@@ -305,6 +305,13 @@ async function prepare(tag: string) {
     ["workers/manager.js", conductorManager], ["workers/persist.js", conductorPersist], ["ws/handlers/workers.js", conductorClicks]] as const)
     writeFileSync(path.join(srv, rel), change(readFileSync(path.join(srv, rel), "utf8")));
   writeFileSync(bin, conductorBin(readFileSync(bin, "utf8")));
+  {
+    // #6906: who may elect one on the shared password: the office's own computer
+    const [up, conn] = [path.join(srv, "ws/upgrade.js"), path.join(srv, "ws/connection.js")];
+    const both = conductorSocket(readFileSync(up, "utf8"), readFileSync(conn, "utf8"));
+    writeFileSync(up, both.upgrade);
+    writeFileSync(conn, both.connection);
+  }
   prepend("http/router.js", "import { asksRoute as __rbAsks, outboundRoute as __rbOut, ownAddress as __rbOwn } from '../rb-floorguard.js';\nimport { readBody as __rbReadBody } from './util.js';\nimport { grantsRoute as __rbGrants } from '../rb-askfirst.js';\n");
   // the box's egress proxy has no session: it asks about an outbound host here with the box's own token (live/floorguard.ts)
   patch("http/router.js", "            const session = auth.fromRequest(req);",

@@ -64,3 +64,25 @@ export function sayOnce(said: Set<string>, id: string, pr: number | string) {
   said.add(key);
   return true;
 }
+
+/** Headers a tunnel or proxy adds (Tailscale Serve, cloudflared, a reverse proxy): such a connection only looks local. */
+const PROXIED = ["x-forwarded-for", "forwarded", "x-real-ip", "cf-connecting-ip", "tailscale-user-login"];
+
+/** #6906: whether a socket comes from the office's own computer itself: loopback, and not through a tunnel or proxy. */
+export function fromHere(address: string | undefined, headers: Record<string, unknown>): boolean {
+  const a = (address ?? "").replace(/^::ffff:/, "");
+  return (a === "::1" || a.startsWith("127.")) && !PROXIED.some((h) => headers[h] !== undefined);
+}
+
+/**
+ * #6906: why this connection can't elect or stand down a conductor; undefined when it can. With an account, only an admin
+ * may. On the shared password upstream counts every guest as an admin, so there only the office's own computer counts.
+ */
+export function whyNot(account: boolean, admin: boolean, here: boolean): string | undefined {
+  if (account) return admin ? undefined : "Only the owner elects a conductor";
+  return here ? undefined : "On the shared password, only the office's own computer elects a conductor (or an admin account)";
+}
+
+/** What the office says when a click is refused: the reason, and for a guest, how to get an admin account. */
+export const refused = (why: string, account: boolean) =>
+  account ? why : `${why}: make one with agent-office accounts invite <name> --admin`;
