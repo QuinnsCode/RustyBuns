@@ -100,3 +100,38 @@ test("gh's rollup reads as the train's checks: a running check run (conclusion \
   const { checks } = await ghTrain(view(table.map((r) => r[0])), "o/r").pr(1);
   expect(checks).toEqual(table.map((r) => r[1]));
 });
+
+test("a rate-limit answer makes the line wait for GitHub's reset, then the PR merges in its place (#6999)", async () => {
+  const fake = fakeGitHub({ defines: [], uses: [] });
+  fake.open(1, { add: ["A"] });
+  let clock = Date.now();
+  const reset = Math.ceil(clock / 1000) + 600;
+  let limited = 1, asked = 0;
+  const run = async (a: string[]) => {
+    if (a[0] === "api" && a[1] === "rate_limit") return JSON.stringify({ resources: { core: { limit: 5000, used: 5000, remaining: 0, reset } } });
+    asked++;
+    if (a[0] === "pr" && a[1] === "view" && limited-- > 0) throw new Error("gh: API rate limit exceeded for user ID 1. If you reach out to GitHub Support for help, please include the request ID");
+    return fake.run(a);
+  };
+  const said: string[] = [];
+  const train = new Train({ gh: ghTrain(run, "o/r"), say: (l) => said.push(l), now: () => clock });
+  train.join(1);
+  await train.step();
+  expect([train.spot(1)?.state, train.spot(1)?.why]).toEqual(["waiting", `rate limited until ${new Date(reset * 1000).toISOString().slice(11, 16)} UTC`]);
+
+  // before the reset the line asks GitHub nothing
+  const before = asked;
+  clock += 300_000;
+  await train.step();
+  expect(asked).toBe(before);
+
+  clock = reset * 1000 + 1;
+  for (let i = 0; i < 10 && train.moving; i++) await train.step();
+  expect([train.spot(1)?.state, fake.prs.get(1)!.state]).toEqual(["merged", "MERGED"]);
+  expect(said.filter((l) => l.includes("rate limit"))).toHaveLength(1);
+});
+
+test("a rate_limit answer of the wrong shape waits a minute instead of guessing a reset", async () => {
+  const { limitedUntil } = await import("../src/github-rate.ts");
+  expect(await limitedUntil(async () => "{\"resources\":{\"core\":{\"reset\":\"soon\"}}}", 1000)).toBe(61_000);
+});
