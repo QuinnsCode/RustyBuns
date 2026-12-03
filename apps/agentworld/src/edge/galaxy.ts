@@ -14,7 +14,10 @@ import { eqosysAt, type EqosysBinding } from "@rustybuns/util/token";
 import { EQOSYS, whoSent } from "../who.ts";
 
 interface Stub { fetch(r: Request): Promise<Response> }
-interface Env { ROOM: { idFromName(name: string): unknown; get(id: unknown): Stub }; EQOSYS_URL?: string; /** eqosys's Worker, when bound (wrangler.jsonc has no binding yet: #6750). */ EQOSYS?: EqosysBinding }
+interface Env { ROOM: { idFromName(name: string): unknown; get(id: unknown): Stub }; EQOSYS_URL?: string; /** eqosys's Worker (wrangler.jsonc `services`, #6750); absent in dev and tests. */ EQOSYS?: EqosysBinding }
+
+/** Who a request is from, for the Galaxy: its token checked over the EQOSYS binding when bound, else at EQOSYS_URL. */
+export const whoFor = (env: Pick<Env, "EQOSYS_URL" | "EQOSYS">) => (req: Request) => whoSent(req, eqosysAt(env, EQOSYS));
 
 // A position is a few dozen bytes; a page sends at most 10 a second.
 const LIMITS = { maxBytes: 256, rate: 12, burst: 24 };
@@ -26,7 +29,7 @@ export class Galaxy {
   private budget: Budget;
   private modelBudget: Budget;
   constructor(ctx: RoomCtx & { storage: Kv }, private env: Env) {
-    this.plots = new Plots(ctx.storage, (req) => whoSent(req, eqosysAt(env, EQOSYS)));
+    this.plots = new Plots(ctx.storage, whoFor(env));
     this.sockets = new Seats(ctx, LIMITS);
     this.budget = new Budget(ctx.storage);
     this.modelBudget = new Budget(prefixed(ctx.storage, "m:"), MODELS_MAX);

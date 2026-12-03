@@ -10,6 +10,7 @@
 import { GENRES, HOME, ourApp, playOf, returnTo, starterUrl, studioGame, type Genre, type QApp } from "./apps.ts";
 import { appOf, Draft, listing, mayUse, pull, save, send, type Done } from "./listings.ts";
 import { eventBack, eventPaths } from "./event-pages.ts";
+import { backCookie, backOf, isPublic } from "./back.ts";
 import { authFor, authOn, isAdmin, meOf, providers, type Me } from "./auth.ts";
 import { b64url, crossSite, json, loopbackOn, VERSION, type Env } from "./env.ts";
 import { hubAnnounce, hubAsk, hubInvited, hubRedeem, linkOf, type Who } from "./qollab/hub.ts";
@@ -139,7 +140,13 @@ export const atHome = (me: Me): Who => ({ id: me.id, name: me.name, app: HOME })
 /** Signed in: on to the app with a fresh code, or home when nobody asked. A studio's game still in the making sends only its studio on. */
 async function onward(req: Request, conf: Env, userId: string, ask: Ask | null, from?: Response, home = "/") {
   const out = await (async () => {
-    if (!ask) { await link(conf, userId, null, regionAt(req)); return see(eventBack(req) ?? home, from); }
+    // Back to the game's page they came from (back.ts), with the character maker offered there once (?new=1), else the event's.
+    if (!ask) {
+      await link(conf, userId, null, regionAt(req));
+      const game = backOf(req), out = see(game ? (home === "/" ? game : `${game}?new=1`) : eventBack(req) ?? home, from);
+      if (game) out.headers.append("set-cookie", backCookie(req, null)!);
+      return out;
+    }
     if (!(await mayUse(conf, ask.app, userId))) return see("/?e=making", from);
     const [code] = await Promise.all([mint(conf, userId, ask.app, ask.challenge, ask.back, ask.nonce), link(conf, userId, ask.app, regionAt(req))]);
     const to = new URL(ask.back);
@@ -299,8 +306,17 @@ export async function handle(req: Request, conf: Env): Promise<Response | null> 
   // Home with a friend link waiting (just signed in, or just made the account): the Friends tab shows who it is from.
   if (pathname === "/" && req.method === "GET" && !new URL(req.url).searchParams.has("tab") && cookieOf(req, ADD_COOKIE)) return see("/?tab=friends");
 
+  // Play on a game's page, signed out (app/pages.tsx AppPage): keep the way back to it, then sign in or make an account.
+  // A draft, one in review, or no such game goes to the sign-in page with nothing kept, so the answer says nothing about it.
+  const playing = /^\/app\/([a-z0-9][a-z0-9-]{0,63})\/signin$/.exec(pathname);
+  if (playing && req.method === "GET") {
+    const game = await appOf(conf, playing[1]), out = see("/login");
+    if (game && isPublic(game)) out.headers.append("set-cookie", backCookie(req, `/app/${game.id}`)!);
+    return out;
+  }
+
   // Home with an event waiting (back from "Continue with…"): on to its page.
-  const waiting = pathname === "/" && req.method === "GET" && !new URL(req.url).searchParams.has("tab") ? eventBack(req) : null;
+  const waiting = pathname === "/" && req.method === "GET" && !new URL(req.url).searchParams.has("tab") ? backOf(req) ?? eventBack(req) : null;
   if (waiting && await meOf(req, conf)) return see(waiting);
 
   // An app asking for someone already signed in here who uses it (or just picked it with "Continue with…"): straight back
