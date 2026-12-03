@@ -4,7 +4,7 @@
 import { afterAll, beforeAll } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { chromePath, chromeStartMs, launchChrome, startVite } from "../../../scripts/chrome.ts";
+import { chromePath, chromeStartMs, launchChrome, startVite, type Tab } from "../../../scripts/chrome.ts";
 export { waitFor } from "../../../scripts/chrome.ts";
 
 export const hasChrome = !!chromePath();
@@ -28,3 +28,11 @@ export function useBrowser(...flags: string[]) {
   }, startMs); // not the file's test timeout: a Chrome that stalls once on a cold CI runner (#6241) gets its retry and its report
   afterAll(() => { chrome?.stop(); vite?.stop(); });
 }
+
+/**
+ * Before `tab`'s next page load, WebGL's draw calls do nothing: the scene still builds, ticks and answers its harness,
+ * but software GL on a CI runner no longer spends seconds a frame filling pixels no test reads. For a journey that
+ * checks state, not pictures, whose page work runs on its frames (a meter's fall, a poll on a busy main thread).
+ */
+export const noDraws = (tab: Tab) =>
+  tab.call("Page.addScriptToEvaluateOnNewDocument", { source: "for (const f of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) WebGL2RenderingContext.prototype[f] = () => {};" });

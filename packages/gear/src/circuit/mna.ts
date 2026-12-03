@@ -209,7 +209,7 @@ export function nodeNumbers(net: Netlist): Map<string, number> {
 }
 
 /**
- * A netlist as numbers for the Rust solver (native/crates/fm_daw/src/circuit.rs):
+ * A netlist as numbers for the Rust solver (native/crates/q_amp/src/solver.rs):
  * `[nodes, input, output, parts]`, then 12 per part, `[kind, n0, n1, n2, n3, v0 … v5, flag]`,
  * ground −1. Nodes are numbered in the order `Circuit` numbers them, defaults filled in.
  */

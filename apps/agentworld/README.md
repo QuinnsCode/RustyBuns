@@ -180,7 +180,8 @@ link still works as before. No screen offers it yet; the agent folder that carri
 
 With the page open, the page holds the world and runs every call. With no page open, the room's server makes the same
 change to the saved world itself (the same Schema, `apply` and undo, `src/run.ts`), and the next page opened is given
-it. Nothing runs the code there, so the reply says so instead of reporting errors:
+it. A call that comes while a page is being given it waits until it has been, so it is made on that world, never lost
+under it (`greet` in `src/relay.ts`; the page takes both from one queue, `src/agent.ts`; #7137). Nothing runs the code there, so the reply says so instead of reporting errors:
 
 ```
 $ curl -sS --data-binary @world.js <room>/build
@@ -390,6 +391,13 @@ as your world. Walking past someone else's plot loads 12 MB of their models at m
 `src/land3d.ts`), so a phone doesn't pull down a room's 100 MB: a model past that stays empty there. Your own plot
 loads all of yours.
 
+**A 5 MB world next door is fine on a phone** (#6758, measured 2026-12-03). The frame document is about twice the world,
+since each script is a `data:` URL: 9.8 MB for the seeded 4.98 MB town in `scripts/heavy-world.ts`. On a 390 by 844
+phone with the processor 4x slower, its land stood on the plot next door 2.3 s after entering the galaxy (the starter
+desert: 1.1 s), the JS heap peaked at 76 MB (41 MB), and the longest frame was 450 ms, once. `bun scripts/measure-heavy.ts`
+(`--small` for the baseline, `--in-process` to keep the sealed frames in the page's process, as most phones do) measures
+it again; `test/heavy-world.test.ts` checks a world that size still loads clean.
+
 `bun run dev` keeps the same repos in a temp folder (it needs `git`) and the models in memory until it stops.
 
 **About** (`/about`, `about.html`) says it for a person: what the page is, what it keeps, and what a world costs an AI,
@@ -399,7 +407,9 @@ links (`src/foot.ts`).
 ## Deploy it
 
 `bun run deploy` builds the page and ships it with the relay as one Worker (`wrangler.jsonc`). The R2 bucket has to
-exist first (`bunx wrangler r2 bucket create agentworld-models`, once). It has one small
+exist first (`bunx wrangler r2 bucket create agentworld-models`, once). The `EQOSYS` service binding has to name
+eqosys's real Worker, which Alchemy named, so read it from the Cloudflare dashboard and put it in `wrangler.jsonc`
+`services` first: a deploy fails while no Worker has that name (#6750). It has one small
 Durable Object per room, which keeps one picture (150 KB at most) and the room's saved world (a key per file) in its
 storage, and one `Galaxy` Durable Object for the whole map, and no AI.
 
@@ -490,7 +500,7 @@ The Worker runs for `/` and `/r/*` too, to write the link preview into the page.
 | Messages and `update` | `PageMessage`. Agent calls and clicks go through the same `step`. |
 | Commands | `ReportPage` (a `Command.Service`, `mode: "queue"`), `CreateWorld`, `MarkMade`, `ExportGif`, `CopyText`, `FocusNext` (where the focus goes after sign-in). All but the first use the default mode, `concurrent`; `update` keeps `MarkMade` to one at a time. |
 | Mounts | `ShowGalaxy` (`src/galaxyView.ts`): Agent Galaxy's layer is up as long as the page's `data-galaxy` element is. |
-| Subscriptions | The agent's calls, when it was heard, a world built while the page was closed, the construction site's lines, a clock, the relay's state, what the frame said, GIF progress, galaxy asks. |
+| Subscriptions | The agent's calls and a world built while the page was closed (one stream, in the order they came), when it was heard, the construction site's lines, a clock, the relay's state, what the frame said, GIF progress, galaxy asks. |
 | Services and Layers | `Agent` (`src/agent.ts`), given at mount; `ReportPage.layer` through `Component.provide`. |
 | Tests | `Story` and `HtmlScene` in `test/page.test.ts`; `Story.explore` in `test/overlap.test.ts`, which tries agent calls, a person's Undo and Start over, frame loads and Command results in every order. Both on `ProfilePageNoDeps`. |
 | DevTools | The overlay and, when asked for, its MCP server, in `bun run dev` only (below). |

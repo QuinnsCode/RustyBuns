@@ -76,7 +76,7 @@ export function cabIR(mic: Mic, sampleRate: number): Float64Array {
 /**
  * Direct convolution, one sample at a time. The history is kept twice over so
  * each output is one straight run through memory; a 12 ms IR at 48 kHz is 576
- * multiply-adds a sample. native/crates/fm_daw/src/circuit.rs `Convolver` is this.
+ * multiply-adds a sample. native/crates/q_amp/src/solver.rs `Convolver` is this.
  */
 export class Convolver {
   private buf: Float64Array;

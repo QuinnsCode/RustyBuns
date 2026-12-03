@@ -5,3 +5,7 @@ edition = "2021"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# The circuit solver (src/lib.rs re-exports it as `circuit`), f64 with std as before.
+q_amp = { path = "../q_amp" }
