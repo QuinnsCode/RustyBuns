@@ -25,9 +25,13 @@ export interface Report { readonly call: number; readonly error: string | null; 
 export const Seen = Schema.Literals(["read", "start", "loaded", "error"]);
 export type Seen = typeof Seen.Type;
 
+/** What the socket brings, in the order it came: an agent's call, or a world built while no page was open, as the
+ *  server has it. One stream, so a call sent after that world is never made before it arrives (#7137). */
+export type Inbound = { readonly _tag: "Call"; readonly call: Call } | { readonly _tag: "Built"; readonly page: Page };
+
 export class Agent extends Context.Service<Agent, {
-  /** The agent's calls, in the order they came. */
-  readonly calls: Stream.Stream<Call>;
+  /** The agent's calls and the worlds built without the page, in the order they came. */
+  readonly calls: Stream.Stream<Inbound>;
   /** What the page saw besides calls: an agent read it (page_read), and its frame started, loaded or went wrong. */
   readonly seen: Stream.Stream<Seen>;
   /** Whether the room's relay is connected: agents in a terminal can reach the page while it is. */
@@ -36,8 +40,6 @@ export class Agent extends Context.Service<Agent, {
    *  or with a call. `ago`: how long back, in milliseconds. `live`: it holds its stream open (null: a call, which
    *  doesn't say). "left": its last stream closed. */
   readonly heard: Stream.Stream<Heard>;
-  /** A world built while no page was open, as the server has it. */
-  readonly built: Stream.Stream<Page>;
   /** Lines for the construction site: what an agent read, and what the frame said of a build. */
   readonly lines: Stream.Stream<{ text: string; bad: boolean }>;
   /** The person's note for the agent (page_send_note): what is waiting, and what a reply just took. */
@@ -84,10 +86,9 @@ const PALETTE: Readonly<Record<string, { ask?: string }>> = {
 export type Heard = { agent: string | null; ago: number; live: boolean | null } | "left";
 
 export const layer = (room: string, initial: Page) => Layer.effect(Agent, Effect.gen(function* () {
-  const queue = yield* Queue.unbounded<Call>();
+  const queue = yield* Queue.unbounded<Inbound>();
   const online = yield* Queue.unbounded<boolean>();
   const heardFrom = yield* Queue.unbounded<Heard>();
-  const arrivals = yield* Queue.unbounded<Page>();
   const lines = yield* Queue.unbounded<{ text: string; bad: boolean }>();
   const line = (text: string, bad = false) => Queue.offerUnsafe(lines, { text: text.slice(0, 300), bad });
   const seen = yield* Queue.unbounded<Seen>();
@@ -139,7 +140,7 @@ export const layer = (room: string, initial: Page) => Layer.effect(Agent, Effect
     const id = next++;
     return new Promise<Report>((done) => {
       waiting.set(id, done);
-      Queue.offerUnsafe(queue, { call: id, tool: tool.name, request });
+      Queue.offerUnsafe(queue, { _tag: "Call", call: { call: id, tool: tool.name, request } });
     });
   };
   // world_build and world_edit: the same change, then what the frame said once it has loaded it, in one answer.
@@ -189,7 +190,7 @@ export const layer = (room: string, initial: Page) => Layer.effect(Agent, Effect
       if (!("name" in m)) {
         if (!("page" in m)) { Queue.offerUnsafe(heardFrom, "left"); return; }
         const built = Option.getOrNull(Schema.decodeUnknownOption(Page)(m.page));
-        if (built) Queue.offerUnsafe(arrivals, built);
+        if (built) Queue.offerUnsafe(queue, { _tag: "Built", page: built });
         return;
       }
       Queue.offerUnsafe(heardFrom, { agent: null, ago: 0, live: null });
@@ -211,7 +212,6 @@ export const layer = (room: string, initial: Page) => Layer.effect(Agent, Effect
     calls: Stream.fromQueue(queue),
     online: Stream.fromQueue(online),
     heard: Stream.fromQueue(heardFrom),
-    built: Stream.fromQueue(arrivals),
     lines: Stream.fromQueue(lines),
     seen: Stream.fromQueue(seen),
     notes: Stream.fromQueue(notes),
