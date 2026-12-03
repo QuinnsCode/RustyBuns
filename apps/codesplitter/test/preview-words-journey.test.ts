@@ -1,6 +1,7 @@
 // A maker's preview deploy, on the repo page (#6987, #6988): one whose code can't be fetched says so in a sentence, with
 // no git word on the screen (the runner's own log is folded under Details for a developer); a green one says what's
-// next, Deploy, and that button lands on the Deploy panel. The app is the real worker, with a fake runner; the page is
+// next, Deploy, and that button lands on the Deploy panel. The real deploy then says its steps in the same words, and
+// once it's done its List it on eqosys card is the only one on the page (#7117). The app is the real worker, with a fake runner; the page is
 // served from source, so this needs a browser (Bun.WebView) and skips without one.
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -87,7 +88,7 @@ const press = async (step: string, status: string) => {
   await until(`!!document.querySelector('#preview [data-step="${step}"].${status}') && !document.querySelector("#preview-run").disabled`, `${step} ${status}`);
 };
 
-test.skipIf(!browser)("a preview that can't get the code says so with no git word; a green one points to Deploy, and it lands", async () => {
+test.skipIf(!browser)("a preview that can't get the code says so with no git word; a green one points to Deploy, and the deploy after it says the same words with one card", async () => {
   await until(`!!document.querySelector("#preview-run") && !document.querySelector("#preview-run").disabled`, "Deploy a preview");
 
   await press("clone", "failed");
@@ -107,7 +108,22 @@ test.skipIf(!browser)("a preview that can't get the code says so with no git wor
   expect(await ev(`document.querySelector("#preview .list-card a").href`)).toContain("eqosys.qntbr.com/?tab=studio");
   await ev(`document.querySelector("#preview [data-next-deploy]").click()`);
   await until(`document.querySelector("#deploy").getClientRects().length > 0`, "the Deploy panel");
+
+  // The real deploy (#7117): its steps in the preview's words, its log under Details for a developer, and after it one card.
+  await until(`!!document.querySelector("#deploy-run") && !document.querySelector("#deploy-run").disabled`, "Deploy to prod");
+  await ev(`document.querySelector("#deploy-run").click()`);
+  await until(`!!document.querySelector('#dp-run [data-step="check"].done') && !document.querySelector("#deploy-run").disabled`, "the deploy's check done");
+  await ev(`document.querySelector('#dp-run [data-step="deploy"]').click()`);
+  await until(`!!document.querySelector("#dp-run details.devlog")`, "the deploy step's sentence");
+  const steps = await ev(`document.querySelector("#dp-run").innerText`) as string;
+  expect(steps).toContain("get the code");
+  expect(steps).toContain("put it online");
+  expect(steps).toContain("It went online.");
+  expect(steps).not.toMatch(/\b(git|clone|commit)\b/i);
+  expect(await ev(`document.querySelector("#dp-run details.devlog pre").textContent`)).toContain("lab-preview.ana.workers.dev");
+  await until(`document.querySelectorAll(".list-card").length === 1`, "one List it on eqosys card");
+  expect(await ev(`!!document.querySelector("#dp-run .list-card") && !document.body.innerText.includes("Next, Deploy keeps it online")`)).toBe(true);
   // Closed, it stays closed.
-  await ev(`(toPanel(document.querySelector("#preview")), document.querySelector("#preview [data-list-close]").click())`);
-  await until(`!document.querySelector("#preview .list-card")`, "the card closed");
+  await ev(`(toPanel(document.querySelector("#deploy")), document.querySelector("#dp-run [data-list-close]").click())`);
+  await until(`!document.querySelector(".list-card")`, "the card closed");
 });

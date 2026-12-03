@@ -2,7 +2,9 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { BOARD, DEXTER, createHelpers, holdFrom, repoWith, ringsOf, type Spawn } from "../ester/run.ts";
+import { BOARD, DEXTER, STEER, createHelpers, holdFrom, repoWith, ringsOf, type Spawn } from "../ester/run.ts";
+import { HelpersReply } from "../ester/state.ts";
+import { check } from "@rustybuns/util/guard";
 import { officeTriage } from "../triage/server.ts";
 
 const repo = () => {
@@ -125,4 +127,16 @@ test("the rings' lines: one run however many pages ask, the last good run's line
   await settle();
   expect(rings("/r")).toEqual(["hourly  4c1e9a0  1h old  no red  2 waiting"]);
   expect(runs).toBe(3);
+});
+
+test("Ester's card carries steer's call on the newest hire's task, its worker first (#7054)", async () => {
+  const dir = repo();
+  mkdirSync(path.join(dir, "scripts"));
+  // a stand-in steer: echoes the task it was asked about, as advise() would call it
+  writeFileSync(path.join(dir, STEER), `console.log("steer (advice only, the hire goes ahead): " + process.argv[process.argv.indexOf("--advise") + 1]);\n`);
+  const workers = [{ id: "1", name: "ada", prompt: "Old task" }, { id: "2", name: "bolt", prompt: "Do #7054" }, { id: "3", name: "idle" }];
+  const routes = officeTriage(mkdtempSync(path.join(tmpdir(), "rb-ester-data-")), () => [{ id: "f1", dir, workers: { list: () => workers } }]);
+  const reply = async () => check(HelpersReply, (await routes("GET", new URL("/__rb/helpers", "http://o"), false))!.body);
+  for (let i = 0; i < 100 && !(await reply())?.steer; i++) await new Promise((r) => setTimeout(r, 50));
+  expect((await reply())?.steer).toBe("bolt: steer (advice only, the hire goes ahead): Do #7054");
 });

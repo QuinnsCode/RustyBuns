@@ -1,7 +1,8 @@
 // What goes over the wire, as guards the server and the page both import: a job (what runs, when, why, for
 // which app), a run (when it fired and how far off the minute it was), and the /api/jobs reply.
 import { Bad, arr, bool, int, nul, num, obj, oneOf, str, type Guard, type Of } from "@rustybuns/util/guard";
-import { Cadence, Zone } from "./bacron.ts";
+import { Zone } from "@rustybuns/util/zone";
+import { Cadence } from "./bacron.ts";
 
 const Remind = obj({ kind: oneOf(["remind"]) });
 const Webhook = obj({ kind: oneOf(["webhook"]), url: str(2000, { re: /^https?:\/\/\S+$/ }), method: oneOf(["POST", "GET"], "POST") });

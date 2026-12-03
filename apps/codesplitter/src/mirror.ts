@@ -66,7 +66,8 @@
 import { existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { asGit, endsOf, fileDoc, fileIds, MAX_BYTES, MAX_LINES, materialize, toFile } from "./archive.ts";
+import { asGit, endsOf, fileDoc, fileIds, handleFor, MAX_BYTES, MAX_LINES, materialize, toFile } from "./archive.ts";
+import { handleRead, type GitRead } from "./git-read.ts";
 import { fromDisk } from "./agent-run.ts";
 import { GIT_BOT, GIT_EMAIL_DOMAIN, NOTES_REF } from "./git.ts";
 import { branchAndPath, githubToken, parseFolder, parseRepo } from "./github.ts";
@@ -86,8 +87,10 @@ import { byVersion, tagNameError } from "./tags.ts";
 /** How often a mirror that's in step looks again, and the longest a failing one waits. */
 export const EVERY = 5 * 60_000, MAX_WAIT = 15 * 60_000;
 
+/** One ref a push to the desktop's git asks to move (shell-bun's RefUpdate): all zeros for a ref made or deleted. */
+type RefUpdate = { ref: string; old: string; new: string };
 /** The desktop's Artifacts: bare repos on this machine (shell-bun's LocalArtifacts). */
-interface LocalGit { path(name: string): string; remote(name: string): string; stamp(p: string, o: { description?: string; source?: string }): void; onPush?: (name: string) => unknown; importing?: Promise<unknown> }
+interface LocalGit { path(name: string): string; remote(name: string): string; stamp(p: string, o: { description?: string; source?: string }): void; onPush?: (name: string) => unknown; beforePush?: (name: string, updates: RefUpdate[]) => Promise<{ ref: string; why: string }[]>; importing?: Promise<unknown> }
 const isLocalGit = (a: unknown): a is LocalGit =>
   typeof a === "object" && a !== null && "path" in a && typeof a.path === "function" && "stamp" in a && typeof a.stamp === "function";
 export const localGit = (env: Env): LocalGit | null => {
@@ -118,6 +121,21 @@ async function must(args: string[], cwd?: string, env?: Record<string, string>) 
 export const isAncestor = async (dir: string, a: string, b: string) => (await git(["merge-base", "--is-ancestor", a, b], dir)).code === 0;
 /** A file's text at a commit, or null when it isn't there. */
 const show = async (dir: string, rev: string, path: string) => { const r = await git(["cat-file", "blob", `${rev}:${path}`], dir); return r.code ? null : r.out; };
+/** The desktop's bare repo as a GitRead (git-read.ts). */
+const dirRead = (dir: string): GitRead => ({
+  tip: async (branch) => { const t = await git(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`], dir); return t.code ? null : t.out.trim() || null; },
+  descends: (from, tip) => isAncestor(dir, from, tip),
+  changed: async (from, to) => (await must(["diff", "--name-only", "-z", "--no-renames", from ?? EMPTY_TREE, to], dir)).split("\0").filter(Boolean),
+  show: async (commit, path) => commit ? show(dir, commit, path) : null,
+  subject: (commit) => must(["log", "-1", "--format=%s", commit], dir),
+});
+/** A repo's own git, to land pushes from: the desktop's bare repo, else (Cloudflare) its Artifacts handle (#5699). */
+async function gitRead(env: Env, owner: string, repo: string, artifact: string): Promise<GitRead | null> {
+  const lg = localGit(env);
+  if (lg) return dirRead(lg.path(artifact));
+  const h = await handleFor(env, owner, repo).catch(() => null);
+  return h ? handleRead(h.handle) : null;
+}
 
 /** A remote as it's shown: any user:password in it left out. */
 export const shownUrl = (url: string) => url.replace(/^([a-z+]+:\/\/)[^@/]+@/i, "$1");
@@ -437,7 +455,7 @@ async function step(env: Env, owner: string, repo: string, o: { resolve?: Resolv
       }
       // Files open here get upstream's changes as line edits, before git moves, so a catalogue never undoes them.
       // Git truth in the artifact speaks for commits only: edits not committed yet still ask.
-      const changes = await liveChanges(env, owner, repo, dir, ours, tip, truth === "artifact" && !rewritten ? undefined : live);
+      const changes = await liveChanges(env, owner, repo, dirRead(dir), ours, tip, truth === "artifact" && !rewritten ? undefined : live);
       if (changes.clash.length) return failed(env, r, "clash", "edits here that aren't committed yet touch the same lines upstream changed", changes.clash);
       for (const p of changes.plans) await land(env, owner, repo, p, tip);
       // Taking upstream's history drops this copy's commits from the branch, not from git: a ref keeps them.
@@ -604,8 +622,8 @@ interface Plan { path: string; doc: Doc; next: string[] | null; clean: boolean }
  * wins). `next` null means upstream deleted it. Plans are for the files that
  * don't clash: a sync lands none of them while any do.
  */
-async function liveChanges(env: Env, owner: string, repo: string, dir: string, ours: string, tip: string, resolve?: "mine" | "upstream"): Promise<{ plans: Plan[]; clash: string[] }> {
-  const paths = (await must(["diff", "--name-only", "-z", "--no-renames", ours, tip], dir)).split("\0").filter(Boolean);
+async function liveChanges(env: Env, owner: string, repo: string, g: GitRead, ours: string | null, tip: string, resolve?: "mine" | "upstream"): Promise<{ plans: Plan[]; clash: string[] }> {
+  const paths = await g.changed(ours, tip);
   if (!paths.length) return { plans: [], clash: [] };
   const { results } = await env.DB.prepare("SELECT path FROM files WHERE owner = ? AND repo = ?").bind(owner, repo).all<{ path: string }>();
   const open = new Set(results.map((f) => f.path));
@@ -613,8 +631,8 @@ async function liveChanges(env: Env, owner: string, repo: string, dir: string, o
   const same = (a: string[], b: string[]) => a.length === b.length && a.every((l, i) => l === b[i]);
   for (const path of paths.filter((p) => open.has(p))) {
     const doc = await fileDoc(env, owner, repo, path, "upstream");
-    const lines = doc.lines.map((l) => l.text), was = fromDisk((await show(dir, ours, path)) ?? "");
-    const after = await show(dir, tip, path), now = after === null ? null : fromDisk(after);
+    const lines = doc.lines.map((l) => l.text), was = fromDisk((await g.show(ours, path)) ?? "");
+    const after = await g.show(tip, path), now = after === null ? null : fromDisk(after);
     if (now && same(lines, now)) continue;
     const clean = same(lines, was);
     if (clean || resolve === "upstream") { plans.push({ path, doc, next: now, clean }); continue; }
@@ -659,28 +677,27 @@ async function land(env: Env, owner: string, repo: string, p: Plan, tip: string,
  * the owner to pick a side (settlePush). A git that started over (a fresh start)
  * shares nothing with what was seen: the tip becomes the new baseline. "" is an
  * empty git's baseline. Not for a repo with private lines: no push back is offered there.
+ * Its other branches open codeSplitter branches (landBranches, #7068).
  */
 export function landPushes(env: Env, owner: string, repo: string): Promise<void> {
   // One landing at a time per repo: a push heard as it arrives and a commit here both look.
-  const key = `${owner}/${repo}`, next = (landing.get(key) ?? Promise.resolve()).catch(() => {}).then(() => landNow(env, owner, repo));
+  const key = `${owner}/${repo}`, next = (landing.get(key) ?? Promise.resolve()).catch(() => {}).then(() => landNow(env, owner, repo).finally(() => landBranches(env, owner, repo)));
   landing.set(key, next);
   next.finally(() => { if (landing.get(key) === next) landing.delete(key); }).catch(() => {});
   return next;
 }
 const landing = new Map<string, Promise<void>>();
 async function landNow(env: Env, owner: string, repo: string) {
-  const lg = localGit(env);
-  if (!lg) return;
   const r = await repoRow<{ artifact: string | null; branch: string | null; crew_artifact: string | null; git_seen: string | null; git_clash: string | null }>(env, owner, repo, "artifact, branch, crew_artifact, git_seen, git_clash");
   if (!r?.artifact || r.crew_artifact) return;
-  const dir = lg.path(r.artifact), t = await git(["rev-parse", "--verify", "--quiet", `refs/heads/${r.branch ?? "main"}`], dir), tip = t.out.trim();
-  if (t.code || !tip || tip === r.git_seen) return;
-  const seen = r.git_seen === "" ? EMPTY_TREE
-    : r.git_seen && (await git(["cat-file", "-e", `${r.git_seen}^{commit}`], dir)).code === 0 && await isAncestor(dir, r.git_seen, tip) ? r.git_seen : null;
+  const g = await gitRead(env, owner, repo, r.artifact), tip = g && await g.tip(r.branch ?? "main");
+  if (!g || !tip || tip === r.git_seen) return;
+  // null: from an empty git; undefined: nothing seen to build on, so the tip is the new baseline.
+  const seen = r.git_seen === "" ? null : r.git_seen && await g.descends(r.git_seen, tip) ? r.git_seen : undefined;
   const clashes = clashesOf(r.git_clash);
-  if (seen) {
-    const changes = await liveChanges(env, owner, repo, dir, seen, tip);
-    const message = (await must(["log", "-1", "--format=%s", tip], dir)) || `pushed ${tip.slice(0, 7)}`;
+  if (seen !== undefined) {
+    const changes = await liveChanges(env, owner, repo, g, seen, tip);
+    const message = (await g.subject(tip)) || `pushed ${tip.slice(0, 7)}`;
     for (const p of changes.plans) {
       await land(env, owner, repo, p, tip, owner, message);
       // A file that clashed before takes this push's lines when that side is picked.
@@ -711,23 +728,139 @@ export function hearPushes(env: Env) {
     const r = await env.DB.prepare("SELECT owner, name FROM repos WHERE artifact = ?").bind(name).first<{ owner: string; name: string }>();
     if (r) await landPushes(env, r.owner, r.name);
   };
+  lg.beforePush = async (name, updates) => {
+    const r = await env.DB.prepare("SELECT owner, name FROM repos WHERE artifact = ?").bind(name).first<{ owner: string; name: string }>();
+    return r ? branchPushRefusals(env, r.owner, r.name, updates) : [];
+  };
+}
+
+/**
+ * A push of a git branch other than main to a desktop repo's git (#7068): it's how a worker in a worktree hands
+ * off. Each lands as a codeSplitter branch of the same name, the owner's (only the owner gets a remote that
+ * writes), with the commits' changes as its edits since where it left main, checks started like any branch's.
+ * A later push to it lands what changed since the last one, which changes the branch's hash, so its hooks ask
+ * again. refs/pushed-branches/<name> is the commit codeSplitter last landed; a branch without one was made in
+ * the app (a mirror's pushes write its git branch too) and is never landed over. A git branch with nothing of
+ * its own (main has all of it, like a fresh worktree's) waits for a commit. Once the branch merges, its git
+ * branch goes (forgetPushedBranch). What isn't taken in is refused at the door (branchPushRefusals), so a push
+ * is never dropped without a word.
+ */
+async function landBranches(env: Env, owner: string, repo: string) {
+  const lg = localGit(env);
+  const r = lg && await repoRow<{ artifact: string | null; branch: string | null; crew_artifact: string | null }>(env, owner, repo, "artifact, branch, crew_artifact");
+  if (!lg || !r?.artifact || r.crew_artifact || !existsSync(lg.path(r.artifact))) return;
+  const s: Git = { dir: lg.path(r.artifact), main: r.branch ?? "main" };
+  const heads = await git(["for-each-ref", "--format=%(refname:lstrip=2) %(objectname)", "refs/heads/"], s.dir);
+  if (heads.code) return;
+  for (const line of heads.out.split("\n").filter(Boolean)) {
+    const [name = "", tip = ""] = line.split(" ");
+    if (name === s.main) continue;
+    try { await landBranch(env, owner, repo, s, name, tip); }
+    catch (e) { console.warn(`pushed branch ${name}: ${(e as Error)?.message ?? e}`); }
+  }
+}
+const pushedRef = (name: string) => `refs/pushed-branches/${name}`;
+const refAt = async (dir: string, ref: string) => { const t = await git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], dir); return t.code ? null : t.out.trim(); };
+
+async function landBranch(env: Env, owner: string, repo: string, s: Git, name: string, tip: string) {
+  const had = await refAt(s.dir, pushedRef(name));
+  if (had === tip) return;
+  const br = await branchRow(env, owner, repo, name);
+  if (!br) {
+    if (branchNameError(name) || await isAncestor(s.dir, tip, `refs/heads/${s.main}`)) return;
+    const base = await forkPoint(s, tip);
+    const claim = await env.DB.prepare("INSERT OR IGNORE INTO branches (owner, repo, name, by, status, created_at) VALUES (?, ?, ?, ?, 'open', ?)").bind(owner, repo, name, owner, Date.now()).run();
+    if (!claim.meta?.changes) return;
+    await take(env, owner, repo, s, name, base, tip, false, owner);
+    await must(["update-ref", pushedRef(name), tip], s.dir);
+    const { emit } = await import("./hooks.ts");
+    await emit(env, owner, repo, "branch.opened", owner, { ref: name, ref_type: "branch", master_branch: s.main });
+    await startChecks(env, owner, repo, name, tip, owner);
+    return;
+  }
+  if (!had) return;
+  if (br.status !== "open") return forgetPushedBranch(env, owner, repo, name);
+  // The door refused anything that doesn't build on what was landed; this only meets a git rewritten by hand.
+  if (!await isAncestor(s.dir, had, tip)) return;
+  const got = await take(env, owner, repo, s, name, had, tip, true, owner);
+  // Edited here as it came in: both sides' lines stay, and the next push is asked to start from them.
+  if (got.clash.length) return;
+  await must(["update-ref", pushedRef(name), tip], s.dir);
+  if (got.files.length || got.deleted.length) await startChecks(env, owner, repo, name, tip, owner);
+}
+
+/** A pushed branch merged or closed: its git branch goes too, if it's still where codeSplitter last landed it. */
+export async function forgetPushedBranch(env: Env, owner: string, repo: string, name: string) {
+  const lg = localGit(env), r = lg && await repoRow<{ artifact: string | null }>(env, owner, repo, "artifact");
+  if (!lg || !r?.artifact || !existsSync(lg.path(r.artifact))) return;
+  const dir = lg.path(r.artifact), had = await refAt(dir, pushedRef(name));
+  if (!had) return;
+  await git(["update-ref", "-d", `refs/heads/${name}`, had], dir);
+  await git(["update-ref", "-d", pushedRef(name)], dir);
+}
+
+/** The paths branch `name` has changed here since codeSplitter landed `had`: edits that push never carried. */
+async function editedHere(env: Env, owner: string, repo: string, dir: string, name: string, had: string) {
+  const { results } = await env.DB.prepare("SELECT path, deleted, blob FROM branch_files WHERE owner = ? AND repo = ? AND branch = ? AND merged = 0").bind(owner, repo, name).all<{ path: string; deleted: number; blob: string | null }>();
+  const changed: string[] = [];
+  for (const f of results) {
+    if (f.deleted) { if ((await git(["cat-file", "-e", `${had}:${f.path}`], dir)).code === 0) changed.push(f.path); continue; }
+    if (f.blob) { if (f.blob !== await blobAt(dir, had, f.path)) changed.push(f.path); continue; }
+    const doc = await fileDoc(env, owner, repo, f.path, owner, "file", name);
+    if (doc.lines.map((l) => l.text).join("\n") !== fromDisk((await show(dir, had, f.path)) ?? "").join("\n")) changed.push(f.path);
+  }
+  return changed;
+}
+
+/**
+ * What a push to a desktop repo's git may not do to codeSplitter's branches, each with why in a sentence git
+ * prints (shell-bun's beforePush, so nothing of the push goes in). Main is landPushes' and isn't asked about;
+ * deleting a git branch leaves its codeSplitter branch be. A push that isn't a fast-forward of the git branch
+ * is git's own to refuse (refuseForcedPushes).
+ */
+export async function branchPushRefusals(env: Env, owner: string, repo: string, updates: RefUpdate[]) {
+  const lg = localGit(env);
+  const r = lg && await repoRow<{ artifact: string | null; branch: string | null; crew_artifact: string | null }>(env, owner, repo, "artifact, branch, crew_artifact");
+  if (!lg || !r?.artifact || r.crew_artifact) return [];
+  // A push landing now is asked about once it has.
+  await landing.get(`${owner}/${repo}`)?.catch(() => {});
+  const dir = lg.path(r.artifact), main = r.branch ?? "main", no: { ref: string; why: string }[] = [];
+  for (const u of updates) {
+    const name = u.ref.replace(/^refs\/heads\//, "");
+    if (name === u.ref || name === main || /^0+$/.test(u.new)) continue;
+    const br = await branchRow(env, owner, repo, name), had = await refAt(dir, pushedRef(name));
+    const why = !br ? (branchNameError(name) ? `codeSplitter can't open a branch named ${name}: ${branchNameError(name)}` : null)
+      : br.status !== "open" ? `${name} is ${br.status} in codeSplitter already: push your next change as a new branch`
+      : !had ? `${name} is a codeSplitter branch made in the app, not by a push: push yours as a new branch`
+      : /^0+$/.test(u.old) || (u.old !== had && !await isAncestor(dir, had, u.old)) ? `${name} here doesn't build on what codeSplitter holds: push it as a new branch`
+      : await editedHere(env, owner, repo, dir, name, had).then((p) => p.length ? `${name} was changed in codeSplitter since your last push (${p.join(", ")}), and your git doesn't have those edits: push yours as a new branch, or make the change in codeSplitter` : null);
+    if (why) no.push({ ref: u.ref, why });
+  }
+  return no;
 }
 
 /** git's empty tree: what an empty repo's git had, to diff its first push against. */
 const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const clashesOf = (v: unknown): Record<string, string> => { try { return v ? JSON.parse(v as string) : {}; } catch { return {}; } };
 
-/** A desktop repo's baseline for landPushes: main's tip as it is when the repo's made or dug up ("" for an empty git). */
+/**
+ * A repo's baseline for landPushes: main's tip as it is when the repo's made or dug up ("" for an empty git),
+ * or, on Cloudflare, when its first push over ssh is let in (ssh-remote.ts). Kept when it's already set.
+ */
 export async function seeGit(env: Env, owner: string, repo: string) {
   const lg = localGit(env);
-  const r = lg && await repoRow<{ artifact: string | null; branch: string | null }>(env, owner, repo, "artifact, branch");
-  if (!lg || !r?.artifact) return;
-  // A dig answers while its clone is still running in the background: look once it lands.
-  // No git there means the clone failed, and Bun would throw spawning in a missing cwd.
-  await lg.importing?.catch(() => {});
-  if (!existsSync(lg.path(r.artifact))) return;
-  const t = await git(["rev-parse", "--verify", "--quiet", `refs/heads/${r.branch ?? "main"}`], lg.path(r.artifact));
-  await env.DB.prepare("UPDATE repos SET git_seen = ? WHERE owner = ? AND name = ? AND git_seen IS NULL").bind(t.code ? "" : t.out.trim(), owner, repo).run();
+  const r = await repoRow<{ artifact: string | null; branch: string | null; git_seen: string | null }>(env, owner, repo, "artifact, branch, git_seen");
+  if (!r?.artifact || r.git_seen !== null) return;
+  if (lg) {
+    // A dig answers while its clone is still running in the background: look once it lands.
+    // No git there means the clone failed, and Bun would throw spawning in a missing cwd.
+    await lg.importing?.catch(() => {});
+    if (!existsSync(lg.path(r.artifact))) return;
+  }
+  // A log that fails to read sets nothing: "" would read every file as new on the next landing.
+  const tip = await (await gitRead(env, owner, repo, r.artifact))?.tip(r.branch ?? "main").catch(() => undefined);
+  if (tip === undefined) return;
+  await env.DB.prepare("UPDATE repos SET git_seen = ? WHERE owner = ? AND name = ? AND git_seen IS NULL").bind(tip ?? "", owner, repo).run();
 }
 
 /**
@@ -750,9 +883,10 @@ export async function pushClashes(env: Env, owner: string, repo: string) {
 
 /** The pushed lines a clash is with, or null if the push deleted the file. */
 async function pushedLines(env: Env, owner: string, repo: string, path: string) {
-  const { artifact, clashes } = await pushClashes(env, owner, repo), lg = localGit(env), commit = clashes[path];
-  if (!commit || !lg || !artifact) return undefined;
-  const text = await show(lg.path(artifact), commit, path);
+  const { artifact, clashes } = await pushClashes(env, owner, repo), commit = clashes[path];
+  const g = commit && artifact ? await gitRead(env, owner, repo, artifact) : null;
+  if (!commit || !g) return undefined;
+  const text = await g.show(commit, path);
   return { commit, lines: text === null ? null : fromDisk(text) };
 }
 
@@ -936,6 +1070,8 @@ const fitsLines = (s: string) => {
   return new TextEncoder().encode(s).length <= MAX_BYTES && lines.length <= MAX_LINES && lines.every((l) => l.length <= MAX_TEXT);
 };
 type Setup = { r: Row; dir: string; main: string; net: Record<string, string> };
+/** What reading a repo's git needs: where it is and its main branch (a mirror's Setup, or a desktop repo's own git). */
+type Git = Pick<Setup, "dir" | "main">;
 type BranchRow = { name: string; by: string; status: string; upstream_ref: string | null };
 /** A failure, named: it goes back with its tag's status (openapi.ts ERRORS). */
 const refused = (tag: ErrorTag, error: string) => Object.assign(new Error(error), { tag });
@@ -978,12 +1114,12 @@ async function taken(s: Setup, ref: string) {
  * Where upstream's commit `c` left main; a shallow clone may not reach that far, and then it's main as it is.
  * One stacked on a branch main has since taken in as a squash left it at that branch's last head (#1200).
  */
-async function forkPoint(s: Setup, c: string) {
+async function forkPoint(s: Git, c: string) {
   const ours = await must(["rev-parse", `refs/heads/${s.main}`], s.dir), mb = await mergeBase(s, c);
   return mb === ours ? ours : await squashedUnder(s.dir, mb, ours, c) ?? mb;
 }
 /** Git's own merge base of main and `c`, or main as it is when the clone doesn't reach that far. */
-async function mergeBase(s: Setup, c: string) {
+async function mergeBase(s: Git, c: string) {
   const ours = `refs/heads/${s.main}`, mb = await git(["merge-base", ours, c], s.dir);
   return mb.code ? await must(["rev-parse", ours], s.dir) : mb.out.trim();
 }
@@ -1072,7 +1208,7 @@ const heads = (lsRemote: string) => lsRemote.trim().split("\n").filter(Boolean).
  * (one only the branch had just goes). A binary one, or one too big to dig, comes over as its git blob
  * (#446), pinned so a gc keeps it until the branch merges or goes up.
  */
-async function take(env: Env, owner: string, repo: string, s: Setup, b: string, from: string, to: string, stop = false) {
+async function take(env: Env, owner: string, repo: string, s: Git, b: string, from: string, to: string, stop = false, by = "upstream") {
   const { materializeOn, createOn, deleteOn } = await import("./branches.ts");
   const { results } = await env.DB.prepare("SELECT path, deleted, blob FROM branch_files WHERE owner = ? AND repo = ? AND branch = ?").bind(owner, repo, b).all<{ path: string; deleted: number; blob: string | null }>();
   const rows = new Map(results.map((f) => [f.path, f]));
@@ -1096,36 +1232,36 @@ async function take(env: Env, owner: string, repo: string, s: Setup, b: string, 
       if (!onBranch.has(path) && blob === await blobAt(s.dir, `refs/heads/${s.main}`, path)) continue;
       await must(["update-ref", pinned(blob), blob], s.dir);
       const was = rows.get(path);
-      if (was && !was.deleted && !was.blob) await toFile(env, owner, repo, path, "upstream", "wipe", { method: "POST" }, "", b);
+      if (was && !was.deleted && !was.blob) await toFile(env, owner, repo, path, by, "wipe", { method: "POST" }, "", b);
       await env.DB.prepare(`INSERT INTO branch_files (owner, repo, branch, path, blob, mode) VALUES (?, ?, ?, ?, ?, ?)
         ON CONFLICT (owner, repo, branch, path) DO UPDATE SET blob = excluded.blob, mode = excluded.mode, deleted = 0, merged = 0`).bind(owner, repo, b, path, blob, mode).run();
       // A blob row is a change too: the branch's runs from before it are stale.
-      await branchEdited(env, owner, repo, b, Date.now(), "upstream");
+      await branchEdited(env, owner, repo, b, Date.now(), by);
       files.push(path);
       continue;
     }
     if (!onBranch.has(path) && text === await show(s.dir, `refs/heads/${s.main}`, path)) continue;
     if (rows.get(path)?.blob) {
       // Binary on the branch, text now: its copy starts over as lines.
-      ((await createOn(env, owner, repo, b, path, text.replace(/\n$/, ""), "upstream")).ok ? files : skipped).push(path);
+      ((await createOn(env, owner, repo, b, path, text.replace(/\n$/, ""), by)).ok ? files : skipped).push(path);
       continue;
     }
     const next = fromDisk(text);
     const m = await materializeOn(env, owner, repo, b, path);
     if ("error" in m) {
       if (m.status !== 404) { skipped.push(path); continue; }
-      const made = await createOn(env, owner, repo, b, path, text.replace(/\n$/, ""), "upstream");
+      const made = await createOn(env, owner, repo, b, path, text.replace(/\n$/, ""), by);
       (made.ok ? files : skipped).push(path);
       continue;
     }
-    const doc = await fileDoc(env, owner, repo, path, "upstream", "file", b);
+    const doc = await fileDoc(env, owner, repo, path, by, "file", b);
     const was = fromDisk((await show(s.dir, from, path)) ?? ""), lines = doc.lines.map((l) => l.text);
     // Already as upstream has it (taken in by an earlier try that stopped on another file's clash).
     if (lines.join("\n") === next.join("\n")) continue;
     const merged = merge3(was, lines, next);
     if (!merged && stop) { if (!carries(was, lines, next)) clash.push(path); continue; }
     const ops = diffToOps(doc.lines, merged ?? next);
-    if (ops.length) await toFile(env, owner, repo, path, "upstream", "ops", { method: "POST", body: JSON.stringify({ ops, ifRev: doc.rev }) }, "", b);
+    if (ops.length) await toFile(env, owner, repo, path, by, "ops", { method: "POST", body: JSON.stringify({ ops, ifRev: doc.rev }) }, "", b);
     files.push(path);
   }
   return { files, deleted, skipped, clash };

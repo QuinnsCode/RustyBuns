@@ -293,6 +293,9 @@ code { font: .85em var(--mono); border-radius: 3px; padding: 1px 5px; }
 @media (max-width: 520px) {
   .screen { padding: 20px 14px; }
   .screen-head { padding-right: 56px; } /* clear of the cog */
+  /* On the menu the Cmd+K button moves up beside the cog, and the card starts below both, so neither sits on its corners. */
+  .screen.menu { padding-top: 66px; place-items: start center; } /* start: a centred card taller than the page spills past the padding */
+  body:has(.screen.menu) .rb-pal-btn { top: 14px; bottom: auto; right: 64px; }
   .console { padding: 0 16px 16px; }
   .console > .band:first-child { margin: 0 -16px 8px; width: calc(100% + 32px); }
 }

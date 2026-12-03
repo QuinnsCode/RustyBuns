@@ -34,7 +34,8 @@ import { officeReload } from "../live/reload.ts";
 import { cpuWatch } from "../live/cpu.ts";
 import type { ContextReply } from "../live/replies.ts";
 import { CARRY_ON, ContextWatch, Meter, ModeWatch, nameOf, sessionLines, StallWatch, type Context, type Stall } from "../ester/dexter.ts";
-import { createHelpers, HELPERS, isHelper, repoWith, RINGS, ringsOf, type EsterState } from "../ester/run.ts";
+import { createHelpers, HELPERS, isHelper, repoWith, RINGS, ringsOf, STEER, steerOf, type EsterState } from "../ester/run.ts";
+import { check, obj, str } from "@rustybuns/util/guard";
 import { mervinBoard, tallyRows, tallySum } from "../screens/read.ts";
 import type { HelpersReply } from "../ester/state.ts";
 import { lineOf, type Gh } from "../screens/line.ts";
@@ -49,12 +50,15 @@ const BIN_DIR = path.resolve(SERVER_DIR, "../../../bin");
 
 export interface TriageAnswer { status: number; body: unknown }
 
+/** A seated worker as steer's line needs it: its name and first prompt. */
+const Hired = obj({ name: str(200), prompt: str(Infinity) });
+
 const top = (url: URL) => Math.min(Math.max(Number(url.searchParams.get("top")) || 10, 1), 50);
 
 /** The /__rb route handler; null for a path that isn't one of them. `trusted` lets a POST through. */
 export function officeTriage(
   dataDir: string,
-  floors: () => Iterable<{ id: string; dir: string }>,
+  floors: () => Iterable<{ id: string; dir: string; workers?: { list(): unknown[] } }>,
   reload = officeReload(PUBLIC_DIR, SERVER_DIR, BIN_DIR, !!process.env.AGENT_OFFICE_RB_MAMA, () => process.kill(process.pid, "SIGTERM")),
   projects = path.join(homedir(), ".claude/projects"),
   gh?: Gh,
@@ -73,6 +77,14 @@ export function officeTriage(
   };
   const lines = lineOf(gh);
   const rings = ringsOf();
+  const steer = steerOf();
+  // steer's call on the newest hire's task, its worker first (#7054): advice only, it holds nothing
+  const steerLine = () => {
+    let hire: { name: string; prompt: string; dir: string } | undefined;
+    for (const f of floors()) for (const w of f.workers?.list() ?? []) { const h = check(Hired, w); if (h) hire = { ...h, dir: f.dir }; }
+    const line = hire ? steer(repoWith(STEER, [hire.dir]), hire.prompt) : null;
+    return hire && line ? `${hire.name}: ${line}` : null;
+  };
   const context = new ContextWatch(), modes = new ModeWatch(), meter = new Meter(), stalls = new StallWatch();
   return async (method: string, url: URL, trusted: boolean): Promise<TriageAnswer | null> => {
     const p = url.pathname;
@@ -95,7 +107,7 @@ export function officeTriage(
       return { status: 200, body: { snapshots } };
     }
     if (p === "/__rb/context") return method === "GET" ? { status: 200, body: (() => { const sessions = meter.scan(projects); const reply = { sessions: sessions.map((c) => ({ ...c, name: nameOf(c) })), lines: sessionLines(sessions), ...context.check(sessions), code: modes.check(sessions), stalled: stalls.check(sessions).stalled.map((x) => x.message) }; return reply satisfies ContextReply; })() } : only("GET");
-    if (p === "/__rb/helpers") return method === "GET" ? { status: 200, body: { ester: helpers.ester.state(), mervin: helpers.mervin.state(), dexter: helpers.dexter.state(), tally: tally(), rings: rings(repoWith(RINGS, [...floors()].map((f) => f.dir))), spread: spread.lines() } satisfies HelpersReply } : only("GET");
+    if (p === "/__rb/helpers") return method === "GET" ? { status: 200, body: { ester: helpers.ester.state(), mervin: helpers.mervin.state(), dexter: helpers.dexter.state(), tally: tally(), rings: rings(repoWith(RINGS, [...floors()].map((f) => f.dir))), spread: spread.lines(), steer: steerLine() } satisfies HelpersReply } : only("GET");
     if (p === "/__rb/line") {
       if (method !== "GET") return only("GET");
       const dir = [...floors()][0]?.dir;

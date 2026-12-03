@@ -15,11 +15,12 @@
 //! `eq` is Shape: the master EQ, with its own `fm_eq_*` surface, and each
 //! track's insert inside the engine (`fm_track_eq_set`).
 //! `remote` plays someone else's sound on the beat it was stamped with (`fm_remote_*`).
-//! `circuit` is the circuit amp (packages/gear/src/circuit/mna.ts and rig.ts), with `fm_amp_*`.
+//! `circuit` is the circuit amp (packages/gear/src/circuit/mna.ts and rig.ts), with `fm_amp_*`: the f64 build of the
+//! `q_amp` crate (crates/q_amp, which also builds in f32 and without std for a DSP chip).
 //! `clap`, `vst3` and `au` host a player's own CLAP, VST3 or (macOS) Audio Unit plugin on the desktop, all behind `hosted` (`fm_plugin_*`);
 //! the wasm build leaves them out.
 
-pub mod circuit;
+pub use q_amp as circuit;
 pub mod enclosure;
 pub mod eq;
 pub mod remote;
@@ -994,7 +995,7 @@ pub unsafe extern "C" fn fm_remote_mix(r: *mut remote::Remote, out: *mut f32, fr
 #[no_mangle]
 pub extern "C" fn fm_remote_late(r: *mut remote::Remote) -> u32 { unsafe { r.as_ref() }.map_or(0, |r| r.late()) }
 
-// ---- The circuit amp (src/circuit.rs) ----
+// ---- The circuit amp (crates/q_amp) ----
 
 /// # Safety
 /// `p` must point to `len` f64s, or be null.

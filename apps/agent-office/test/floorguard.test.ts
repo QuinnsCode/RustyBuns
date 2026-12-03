@@ -478,3 +478,32 @@ pinnedTest("a second hire on a file a worker with no PR yet is changing is refus
     resetOverlap();
   }
 });
+
+pinnedTest("with GitHub down, a hire still goes through and its answer says once that the office couldn't see PRs (#7069)", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "rb-blind-"));
+  const bin = mkdtempSync(path.join(tmpdir(), "rb-gh-"));
+  mkdirSync(path.join(dir, "apps/x/src"), { recursive: true });
+  writeFileSync(path.join(dir, "apps/x/src/a.ts"), "");
+  spawnSync("git", ["init", "-q"], { cwd: dir });
+  spawnSync("git", ["add", "."], { cwd: dir });
+  writeFileSync(path.join(bin, "gh"), "#!/bin/sh\necho 'error connecting to api.github.com' >&2\nexit 1\n");
+  chmodSync(path.join(bin, "gh"), 0o755);
+  const PATH = process.env.PATH;
+  process.env.PATH = `${bin}:${PATH}`;
+  resetOverlap();
+  try {
+    const { ctx } = office(0);
+    const spawned: string[] = [];
+    const floor = ctx.workerFloor() as any;
+    Object.assign(floor, { dir, plan: { wing: [{ id: "d1", kind: "desk" }] }, project: { agentProviders: ["claude"], branch: undefined } });
+    Object.assign(floor.workers, { deskOccupied: () => false, ownerOf: () => undefined, spawn: (_d: string, _by: string, p: string) => (spawned.push(bodyOf(p)), { id: "w3", name: "Bolt" }) });
+    floor.queue = { state: () => ({ tasks: [] }), add: () => undefined };
+    const hired = await call(ctx, "", { prompt: "Fix the bug in a.ts" });
+    expect(hired.status).toBe(200);
+    expect(spawned).toEqual(["Fix the bug in a.ts"]);
+    expect(hired.body.blind).toBe("The office couldn't see open PRs (error connecting to api.github.com), so this task wasn't checked for overlap with them: look before you edit.");
+  } finally {
+    process.env.PATH = PATH;
+    resetOverlap();
+  }
+});

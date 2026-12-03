@@ -20,6 +20,8 @@ import { buildArena, crowdOf, floorOf, gradeOf, SKINS, tickArena, type Skin } fr
 import { forgetBeast, loadBeast, Puppet } from "./beasts.ts";
 import { bot, type Bot } from "./bot.ts";
 import { DEFAULT_FEEL, FEELS, temper } from "./opener.ts";
+import { DEFAULT_GAP, GAP_TAKES, gapLine, gapTag } from "./gap.ts";
+import { DEFAULT_INK, INK_TAKES, inkFirst, inkLine, type InkSay } from "./ink.ts";
 import { coopTeams, mountVersus } from "./versus.ts";
 import { coopCode, duelCode, mintDuel, sum } from "./net/duel.ts";
 import { coopBind, recordCoop, type CoopAt } from "./coop.ts";
@@ -235,6 +237,10 @@ const creature = (id: string) => taught.get(id) ?? rosterCreature(id);
 const params = new URLSearchParams(location.search);
 /** How the page's bots cover up after a hit (`?feel=a|b|c`, src/opener.ts FEEL): a for the most guard, c for the most circling. */
 const feel = oneOf(FEELS, DEFAULT_FEEL)(params.get("feel"));
+/** How the Book words a fight's level gap (`?gap=a|b|c`, src/gap.ts): a the accountant, b the gleeful, c the terse. */
+const gapTake = oneOf(GAP_TAKES, DEFAULT_GAP)(params.get("gap"));
+/** How the Book words the bind rules on its scrap (`?ink=a|b|c`, src/ink.ts): a the accountant, b the gleeful, c the terse. */
+const inkTake = oneOf(INK_TAKES, DEFAULT_INK)(params.get("ink"));
 // Walking together (#3663): `?room=CODE` (the room an eqosys party started) shares the world with the party; without it
 // there is no socket and the world is yours alone.
 const room = roomCode(location.search);
@@ -516,6 +522,8 @@ interface Trip { region: Region; kind: "keeper" | "wild" | "mythic" | "deadly" |
 /** A faction's fight: a quest step's (`stage`) or a post's, its team, and which of them is up. */
 interface Rival { faction: FactionId; stage?: string; post?: Manned; team: FactionFoe[]; i: number }
 let trip: Trip | null = null;
+/** The Book's word on the fight's level gap: shown for GAP_SHOW ms once the HUD is up after the intro (src/gap.ts). */
+let weighed: { line: string; at: number | null; n: number } | null = null;
 const bindable = (t: Trip | null) => !!t && t.kind !== "deadly" && t.kind !== "rival";
 /** A faction's creature as the fight names it: what its holder calls it, then what it is ("Asset 14, Wampus Cat"). */
 const rivalFoe = (f: FactionFoe): Foe => ({ id: f.id, level: f.level, title: f.title ? `${f.title}, ${creature(f.id).name}` : undefined });
@@ -523,7 +531,7 @@ const rivalFoe = (f: FactionFoe): Foe => ({ id: f.id, level: f.level, title: f.t
 /** A practice fight: `a` (you, unless `watch`) against `b`. With `mates` (`?with=`) or `foes` (`?and=`) it's a team
  * fight, every fighter but you a bot, the way a co-op round against a wild one plays (#4401). */
 function start(a: string, b: string, skin: string, watch = false, mates: string[] = [], foes: string[] = []) {
-  trip = null; shroudFoe = false; bindNote = ""; crowdView = false; crowdOf(arena)?.play(null);
+  trip = null; shroudFoe = false; bindNote = ""; inkSaid = ""; inkTell = false; crowdView = false; crowdOf(arena)?.play(null);
   const teams: [Creature[], Creature[]] | undefined = mates.length || foes.length ? [[creature(a), ...mates.map(creature)], [creature(b), ...foes.map(creature)]] : undefined;
   fight(creature(a), creature(b), skin, watch, false, teams);
   faceUp();
@@ -644,6 +652,9 @@ function fightTrip() {
   if (m && trip.foeHp !== null) m.f[1].hp = trip.foeHp;
   if (m) m.f[0].hp = m.f[0].b.hp * hpOf(journey.party[trip.slot]!); // health carries between fights; a campfire clears it
   bindNote = foe.caught && trip.foeHp === null ? `It had you in the dark: ${me.name} starts hurt.` : "";
+  inkSaid = "";
+  // The first fight with ink on a journey, the Book says what ink is (src/ink.ts), once.
+  if (trip.foeHp === null && bindable(trip) && !journey.inked) { journey.inked = 1; inkTell = true; saveJourney(); }
   // The director's: a keeper or a mythic gets its intro the first round, and so does a wild one you've never met;
   // the last of the line-up gets a word.
   const f = m?.f[1];
@@ -651,6 +662,11 @@ function fightTrip() {
     const place = kind === "keeper" ? sections(region)[trip.k]!.name : region.name;
     const sub = kind === "mythic" ? `The mythic of ${region.name} · Lv ${foe.level}` : kind === "keeper" ? `Keeper of ${place} · Lv ${foe.level}` : foe.title ? `${foe.title} · Sighting · Lv ${foe.level}` : `Wild · Lv ${foe.level}`;
     director.play(intro(subject(foe.id, region, { kind, known: trip.known, bound: boundCount(journey), place, sub }), f.pos, f.b.height, trip.k));
+  }
+  // The Book weighs the fight before it starts (src/gap.ts): its level against the one you sent in, on a scrap of its paper.
+  if (trip.foeHp === null && kind !== "deadly") {
+    const name = foe.title ?? (shroudFoe ? "nameless one" : creature(foe.id).name);
+    weighed = { line: gapLine(gapTake, name, foe.level, me.name, journey.party[trip.slot]!.level), at: null, n: foe.level + trip.k };
   }
   faceUp(trip.foeHp === null ? "" : `Round ${trip.out.size + 1}`);
   if (shroudFoe) director.gag("nameless");
@@ -711,6 +727,7 @@ const world = worldView(scene, camera, {
   life: (e) => online?.life(e.k, e.id, e.k === "flush" ? e.h : 0),
   cleared: (n) => (journey ? cleared(journey, n) : 0),
   owns: (id) => !!journey && owns(journey, id),
+  gapTag: (level) => { const lead = journey?.party[0]; return lead ? gapTag(gapTake, level, lead.level) : ""; },
   released: () => journey?.released ?? [],
   rumours: () => (journey?.factions?.met ?? []).flatMap((f) => FACTION[f].rumours),
   firstNight: () => { if (!journey || journey.nights) return false; journey.nights = 1; saveJourney(); return true; },
@@ -794,7 +811,7 @@ function menuPage(): HTMLElement | null {
   return pages.open();
 }
 /** Close the fight and the cut-scene, and turn to `page` (or close the book on the scene). */
-function hideScreens(page: HTMLElement | null = null) { director.cut(); pending = null; $("#hud").hidden = true; pages.show(page); }
+function hideScreens(page: HTMLElement | null = null) { director.cut(); pending = null; $("#hud").hidden = true; document.getElementById("gapNote")?.toggleAttribute("hidden", true); pages.show(page); }
 /** The fight's stage (the arena, its beasts) and the screens put away, for the world. */
 function clearStage() {
   for (const o of [arena, ...models, ...puppets.map((p) => p?.group)]) if (o) scene.remove(o);
@@ -1483,20 +1500,22 @@ for (const b of document.querySelectorAll<HTMLElement>("button.info")) b.innerHT
 $("#openJournal").addEventListener("click", () => openJournal());
 
 // --- binding: the Book's ink, B in a fight ---------------------------------------------------------------------------
+/** A word under the bind box that is not a rule (a friend fighting it too, caught in the dark). */
 let bindNote = "";
-/** Said over a bind tried with the Book full (#3031). */
-const FULL_NOTE = `The Book holds ${OWN_MAX}. Release one from the line-up page first.`;
-/** Said over a bind pressed while the foe is still too strong; the prompt drops it once the ink can hold (#5386). */
-const tooStrong = (mythic: boolean) => `Too strong to bind yet: wear it under ${Math.round(bindBelow(mythic) * 100)}%.`;
+/** The Book's last word on a try (src/ink.ts): with the Book full (#3031), pressed too early (#5386, dropped once the
+ *  ink can hold), torn free, the ink spent. Empty: it says what to do next instead. */
+let inkSaid: InkSay | "" = "";
+/** This fight is the journey's first with ink, so the Book says what ink is. */
+let inkTell = false;
 function tryBind() {
   if (inCoop()) { coopTry(); return; }
   if (!m || m.over || !trip || !journey || !bindable(trip) || trip.ink <= 0) return;
   const mythic = trip.kind === "mythic", f = m.f[1], chance = bindChance(f.hp / f.b.hp, mythic);
-  if (!roomLeft(journey)) { bindNote = FULL_NOTE; return; }
-  if (chance <= 0) { bindNote = tooStrong(mythic); return; }
+  if (!roomLeft(journey)) { inkSaid = "full"; return; }
+  if (chance <= 0) { inkSaid = "early"; return; }
   trip.ink--;
   if (Math.random() < chance) { m.over = true; m.winner = 0; ended(m, true); return; }
-  bindNote = trip.ink ? `It tore free. ${trip.ink} ink left.` : "It tore free, and the ink is spent.";
+  inkSaid = trip.ink ? "tore" : "spent";
   director.gag(trip.ink ? "inkMissed" : "inkSpent");
   say("bind-fail", { n: trip.region.n, regionId: trip.region.id });
 }
@@ -1504,10 +1523,10 @@ function tryBind() {
  *  it on the same tick (`coopRoll`). */
 function coopTry() {
   if (!m || m.over || coop.ink <= 0 || coop.press) return;
-  if (journey && !roomLeft(journey)) { bindNote = FULL_NOTE; return; }
+  if (journey && !roomLeft(journey)) { inkSaid = "full"; return; }
   const f = bindFoe(m);
-  if (bindChance(f.hp / f.b.hp, false) <= 0) { bindNote = tooStrong(false); return; }
-  coop.ink--; coop.press = true; bindNote = "";
+  if (bindChance(f.hp / f.b.hp, false) <= 0) { inkSaid = "early"; return; }
+  coop.ink--; coop.press = true; inkSaid = "";
 }
 /** The tick just played had binds pressed (`pressed`, seats): the same dice on every page say whose ink held. */
 function coopRoll(cur: Match, pressed: readonly number[]) {
@@ -1515,7 +1534,7 @@ function coopRoll(cur: Match, pressed: readonly number[]) {
   const f = bindFoe(cur), by = coopBind(pressed, f.hp / f.b.hp, coop.seed, cur.tick);
   if (by !== null) { coop.bound = by; cur.over = true; cur.winner = 0; return; }
   if (!pressed.includes(mine)) return;
-  bindNote = coop.ink ? `It tore free. ${coop.ink} ink left.` : "It tore free, and the ink is spent.";
+  inkSaid = coop.ink ? "tore" : "spent";
   director.gag(coop.ink ? "inkMissed" : "inkSpent");
 }
 
@@ -1675,17 +1694,47 @@ const hudMem = { now: newMemory() };
 const plain = (id: string) => id.replace(/^wild-/, "");
 const artOf = (id: string) => { const p = ART[plain(id)]; const pic = p?.color ?? p?.bw; return pic ? `/${pic.src}` : null; };
 const bindKey = () => keymap.get("bind").map(keyName).join(" / ") || "?";
-/** The bind prompt: what to do while the foe is too strong, a call to act once the ink can hold. A knockout can't be bound. */
+/** The bind box: the key, the odds and the drops left. The rules (what to do while the foe is too strong, a call to act
+ *  once the ink can hold) are the Book's, on its scrap (`inkWord`). A knockout can't be bound. */
 function bindView(m: Match) {
   const ink = inkNow();
   if (ink === null) return null;
+  const f = bindFoe(m), chance = bindChance(f.hp / f.b.hp, trip?.kind === "mythic");
+  return { chance, ink, key: bindKey(), note: bindNote };
+}
+/** The Book's word on binding right now, in its voice (src/ink.ts), or "" when there is no ink in this fight. */
+function inkWord(m: Match): string {
+  const ink = inkNow();
+  if (ink === null) return "";
   const mythic = trip?.kind === "mythic", f = bindFoe(m), chance = bindChance(f.hp / f.b.hp, mythic);
-  if (chance > 0 && bindNote === tooStrong(mythic)) bindNote = ""; // worn down since: that note no longer holds
-  const note = bindNote || (!ink ? "" : chance > 0 ? "Bind it now, before it drops" : `Wear it under ${Math.round(bindBelow(mythic) * 100)}%, then bind`);
-  return { chance, ink, key: bindKey(), note };
+  if (chance > 0 && inkSaid === "early") inkSaid = ""; // worn down since: that word no longer holds
+  const say: InkSay | "" = inkSaid || (!ink ? "" : chance > 0 ? "now" : "wear");
+  const c = { key: bindKey(), pct: Math.round(bindBelow(mythic) * 100), left: ink, drops: INK, max: OWN_MAX };
+  const line = say ? inkLine(inkTake, say, c) : "";
+  return inkTell ? `${inkFirst(inkTake, c)} ${line}`.trim() : line;
+}
+const GAP_SHOW = 7000;
+const gapEl = Object.assign(document.createElement("aside"), { id: "gapNote", className: "gapnote paper", hidden: true });
+gapEl.setAttribute("role", "status");
+document.body.append(gapEl);
+/** The Book's scrap under the bind box: its word on the level gap for GAP_SHOW ms once the HUD is up (src/gap.ts), then
+ *  its word on binding (src/ink.ts) for as long as the fight has ink. */
+function drawGap() {
+  const live = !!trip && !!m && !m.over && director.stage.hud > 0.5;
+  const w = live ? weighed : null;
+  if (w && w.at === null) w.at = performance.now();
+  const gapOn = !!w && w.at !== null && performance.now() - w.at < GAP_SHOW;
+  const line = !live || !m ? "" : gapOn ? w!.line : inkWord(m);
+  if (line && gapEl.dataset.line !== line) {
+    const t = thumbAt(weighed?.n ?? 0);
+    gapEl.dataset.line = line;
+    gapEl.innerHTML = `<p class="demand">${hand(line, true)}</p><i class="thumb" aria-hidden="true" style="left: ${t.x}%; top: ${t.y}%; width: ${Math.round(t.size * 0.6)}px; transform: translate(-50%, -50%) rotate(${t.turn}deg)"></i>`;
+  }
+  gapEl.hidden = !line;
 }
 function hud(m: Match) {
   const root = $("#hud");
+  drawGap();
   dressHud(root);
   root.style.setProperty("--hud-in", director.stage.hud.toFixed(3));
   const party = trip && journey ? { size: journey.party.length, down: [...trip.out], up: trip.slot } : null;
@@ -1817,7 +1866,7 @@ const versus = mountVersus($("#friends"), {
   title: () => showTitle(),
   lineUp: () => journey?.party ?? null,
   fight: (go, you, names, kind) => {
-    trip = null; shroudFoe = false; bindNote = ""; crowdView = false;
+    trip = null; shroudFoe = false; bindNote = ""; inkSaid = ""; inkTell = false; crowdView = false;
     mine = you; acc = 0; hitStop = 0;
     if (kind === "coop") {
       const teams = coopTeams(go), wild = teams[0].length;
@@ -2562,8 +2611,9 @@ Object.assign(window, {
       state: () => journey, trip: tripState,
       begin,
       bind: tryBind,
-      /** The bind prompt the HUD shows in the current fight (odds, ink, key, note), or null. */
-      prompt: () => m && bindView(m),
+      /** The bind box the HUD shows in the current fight (odds, ink, key, note), with `word`, the Book's line on binding
+       *  on its scrap under it (src/ink.ts), or null. */
+      prompt: () => { if (!m) return null; const box = bindView(m); return box && { ...box, word: inkWord(m) }; },
       /** Sets the foe's health to `frac` of full in the current fight, to try a bind without fighting it down; `side` 0 wears yours, to lose a round. */
       wear: (frac: number, side: 0 | 1 = 1) => { if (m && !m.over) m.f[side].hp = m.f[side].b.hp * clamp(frac, 0.01, 1); },
       journal: (open: boolean) => openJournal(open), tab: (t: Tab) => { tab = t; openFolio = null; drawJournal(); },
@@ -2730,7 +2780,7 @@ addCommands([
     } },
   { name: "mm_skip", title: "Skip the scene", group: "Fight", keys: "any key", description: "Cut the director's scene playing (an intro, a tape) short.", execute: () => { poke = true; } },
   { name: "mm_bind", title: "Bind the foe", group: "Journey", description: "In a world fight, spend ink to try binding the foe; it takes once it is worn down. Answers with what happened.",
-    execute: () => { if (!trip) throw new Error("only in a world fight"); tryBind(); return { note: bindNote, over: !!m?.over, ink: trip?.ink ?? 0 }; } },
+    execute: () => { if (!trip) throw new Error("only in a world fight"); tryBind(); return { note: m ? inkWord(m) : bindNote, over: !!m?.over, ink: trip?.ink ?? 0 }; } },
   { name: "mm_title", title: "Go to the title", group: "World", description: "The title screen: continue, a new journey, versus.", execute: () => showTitle() },
   { name: "mm_world", title: "Enter the world", group: "World", description: "Into the open world with your journey's line-up (the starters' pick when there is no journey yet).", execute: () => { enterWorld(); return journey ? world.state() : { choosing: true }; } },
   { name: "mm_where", title: "Where am I", group: "World", description: "In the world: your region, position, what is explored, beaten, open and rising, and the places round you.",

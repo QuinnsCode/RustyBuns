@@ -103,7 +103,7 @@ bun run desktop:dev    # the desktop app
 bun test               # terrain, the repo mapping, live loading, heads, movement, weapons, crates, guards, missions, the campaign, battles
 ```
 
-The Controls sheet's reset tags come in three takes, picked with `?menu=a` (a tab on the changed key's bottom edge), `?menu=b` (a stub in a lane under it) or `?menu=c` (tape inside the key, the default). `?screen=settings&menu=b` opens the sheet on one. Visual checks drive the page through `bun run probe git-recon`: there's no pointer lock in automation, so rebind a key by clicking its cap and dispatching a `keydown` on it.
+The Controls sheet's reset tags come in three takes, picked with `?menu=a` (a tab on the changed key's bottom edge), `?menu=b` (a stub in a lane under it) or `?menu=c` (tape inside the key, the default). `?screen=settings&menu=b` opens the sheet on one. Orange on a key cap means only "changed": a rebound key gets the orange edge and top tick, and every other cap is plain grain with one corner mark (`tests/key-caps.test.ts`). Visual checks drive the page through `bun run probe git-recon`: there's no pointer lock in automation, so rebind a key by clicking its cap and dispatching a `keydown` on it.
 
 A battle in dev: `bun run battle` serves the world on 127.0.0.1:4180 (Vite proxies `/ws` to it), then `bun run dev`. Host in one tab and Join with no address in another: each tab is its own player.
 

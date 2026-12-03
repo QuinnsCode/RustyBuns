@@ -70,3 +70,100 @@ test("the hair and hats marked soon are the ones it wears as something else", ()
     }
   }
 });
+
+test("the skin changes by zone at no cost in triangles: coarse and oily on the nose, fine on the cheek, plain on the neck", () => {
+  // the figure the climb's shots are of (#6405): its triangle count before the skin had zones
+  const shot = human("average", { top: "puffer", hair: "short", hat: "none", pack: true }, {}, 1);
+  expect(shot.mesh.geometry.index!.count / 3).toBe(25148);
+  const outfit = { top: "tee", hair: "short", hat: "none" } as const;
+  const a = human("average", outfit, {}, 3), again = human("average", outfit, {}, 3);
+  const g = a.mesh.geometry, pos = g.getAttribute("position"), surface = g.getAttribute("surface"), zone = g.getAttribute("zone");
+  expect([...again.mesh.geometry.getAttribute("zone").array]).toEqual([...zone.array]);
+  const skin = [...Array(pos.count).keys()].filter((i) => surface.getX(i) === 1);
+  const front = (pick: (i: number) => boolean) => skin.filter(pick).reduce((best, i) => (pos.getZ(i) > pos.getZ(best) ? i : best));
+  const tip = front((i) => pos.getY(i) > a.height - 0.3);
+  const cheek = front((i) => Math.abs(Math.abs(pos.getX(i)) - 0.04) < 0.005 && Math.abs(pos.getY(i) - pos.getY(tip)) < 0.01);
+  const [fine, coarse, oily] = [0, 1, 2].map((k) => (i: number) => zone.array[i * 3 + k]!);
+  expect(coarse!(tip)).toBeGreaterThan(0.8);
+  expect(oily!(tip)).toBeGreaterThan(0.6);
+  expect(fine!(tip)).toBeLessThan(0.2);
+  expect(fine!(cheek)).toBeGreaterThan(0.5);
+  expect(coarse!(cheek)).toBeLessThan(0.2);
+  // the neck: the bare skin under the chin (the chin is about 7 cm under the nose tip; the tee's collar is a few cm lower,
+  // and the hands, 40 cm down, are out of reach)
+  const neck = skin.filter((i) => pos.getY(i) < pos.getY(tip) - 0.075 && pos.getY(i) > pos.getY(tip) - 0.3);
+  expect(neck.length).toBeGreaterThan(20);
+  for (const i of neck) expect(fine!(i) + coarse!(i) + oily!(i)).toBe(0);
+  for (const h of [shot, a, again]) h.dispose();
+});
+
+test("the hairline thins into the skin over a few millimetres, recedes at the temples, and costs no triangles", () => {
+  const shot = human("average", { top: "puffer", hair: "short", hat: "none", pack: true }, {}, 1);
+  expect(shot.mesh.geometry.index!.count / 3).toBe(25148);
+  const outfit = { top: "tee", hair: "short", hat: "none" } as const;
+  const a = human("average", outfit, {}, 3), again = human("average", outfit, {}, 3);
+  const g = a.mesh.geometry, pos = g.getAttribute("position"), surface = g.getAttribute("surface"), zone = g.getAttribute("zone");
+  expect([...again.mesh.geometry.getAttribute("zone").array]).toEqual([...zone.array]);
+  // on hair the zone's x is how thin it is: 1 at the edge, where the shader keeps only stray strands, 0 where it is full
+  // (the brows are hair too; they sit under the 8 cm from the top of the head)
+  const hair = [...Array(pos.count).keys()].filter((i) => surface.getX(i) === 2 && pos.getY(i) > a.height - 0.08);
+  const thin = (i: number) => zone.getX(i);
+  expect(hair.filter((i) => thin(i) > 0.9).length).toBeGreaterThan(50);
+  expect(hair.filter((i) => thin(i) > 0.2 && thin(i) < 0.8).length).toBeGreaterThan(50);
+  // up the middle of the forehead: from stray hairs to full hair over a few millimetres, not in one step
+  const zs = hair.map((i) => pos.getZ(i)), z0 = (Math.min(...zs) + Math.max(...zs)) / 2;
+  const turn = (i: number) => Math.abs(Math.atan2(pos.getX(i), pos.getZ(i) - z0));
+  const mid = hair.filter((i) => turn(i) < 0.08 && pos.getZ(i) > z0);
+  const low = Math.min(...mid.map((i) => pos.getY(i)));
+  const full = Math.min(...mid.filter((i) => thin(i) === 0).map((i) => pos.getY(i)));
+  expect(full - low).toBeGreaterThan(0.003);
+  expect(full - low).toBeLessThan(0.025);
+  // the line (where the hair is half thick) sits higher at the temple's corner than in the middle: a slight recession
+  const line = (lo: number, hi: number) => Math.min(...hair.filter((i) => turn(i) > lo && turn(i) < hi && pos.getZ(i) > z0 && thin(i) < 0.5).map((i) => pos.getY(i)));
+  const recess = line(0.5, 0.7) - line(0, 0.15);
+  expect(recess).toBeGreaterThan(0.002);
+  expect(recess).toBeLessThan(0.012);
+  for (const h of [shot, a, again]) h.dispose();
+});
+
+test("the mouth has a cupid's bow over a fuller lower lip, sized by the face canon, and a philtrum's ridges over it", () => {
+  // the lips painted a colour nothing else has (no red, no blue: their own flush and shade only scale it) and the line
+  // where they meet (the mouth's inside, the pupil slot) another
+  const outfit = { top: "tee", hair: "short", hat: "none" } as const, palette = { skin: "#c08060", lips: "#00ff00", pupil: "#0000ff" };
+  const a = human("average", outfit, palette, 3, { lips: 0 }), again = human("average", outfit, palette, 3, { lips: 0 });
+  // the climb's shot figure (#6405) keeps its triangle count: the mouth's points moved, none were added
+  const shot = human("average", { top: "puffer", hair: "short", hat: "none", pack: true }, {}, 1);
+  expect(shot.mesh.geometry.index!.count / 3).toBe(25148);
+  const g = a.mesh.geometry, pos = g.getAttribute("position"), col = g.getAttribute("color");
+  const all = [...Array(pos.count).keys()];
+  const tip = all.filter((i) => pos.getY(i) > a.height - 0.3).reduce((b, i) => (pos.getZ(i) > pos.getZ(b) ? i : b));
+  // under the nose: the tear ducts are lips too, and the pupils are the eyes'
+  const below = (i: number) => pos.getY(i) < pos.getY(tip) - 0.005 && pos.getY(i) > pos.getY(tip) - 0.06;
+  const red = all.filter((i) => below(i) && col.getX(i) === 0 && col.getZ(i) === 0 && col.getY(i) > 0);
+  // the mouth's inside between the red's top and bottom (the nostrils, over it, are that slot too)
+  const ys = red.map((i) => pos.getY(i));
+  const inside = all.filter((i) => below(i) && pos.getY(i) > Math.min(...ys) && pos.getY(i) < Math.max(...ys) && col.getX(i) === 0 && col.getY(i) === 0 && col.getZ(i) > 0);
+  expect(red.length).toBeGreaterThan(200);
+  expect(inside.length).toBeGreaterThan(20);
+  const line = inside.reduce((s, i) => s + pos.getY(i), 0) / inside.length;
+  const xs = red.map((i) => pos.getX(i)), width = Math.max(...xs) - Math.min(...xs);
+  const band = (x0: number) => red.filter((i) => Math.abs(Math.abs(pos.getX(i)) - x0) < width * 0.02).map((i) => pos.getY(i));
+  // the canon: 5.2 cm corner to corner, the upper red 0.85 cm at its peaks, the lower 1.0 cm, the peaks 1.1 cm apart
+  const peakX = width * (0.55 / 5.2), upper = Math.max(...band(peakX)) - line, lower = line - Math.min(...band(0));
+  expect((upper + lower) / width).toBeGreaterThan((1.85 / 5.2) * 0.8);
+  expect((upper + lower) / width).toBeLessThan((1.85 / 5.2) * 1.2);
+  expect(upper / lower).toBeGreaterThan(0.85 * 0.85);
+  expect(upper / lower).toBeLessThan(0.85 * 1.15);
+  // the bow: the border dips under the philtrum, well short of the peaks, and comes down again toward the corners
+  const middle = Math.max(...band(0)) - line;
+  expect(middle / upper).toBeLessThan(0.85);
+  expect(middle / upper).toBeGreaterThan(0.6);
+  expect(Math.max(...band(width * 0.35)) - line).toBeLessThan(upper);
+  // the philtrum: a few millimetres over the bow, the skin over the ridges stands out further than over the groove between
+  const skinOver = (x0: number) => Math.max(...all.filter((i) => !red.includes(i) && below(i) && Math.abs(Math.abs(pos.getX(i)) - x0) < 0.0012
+    && pos.getY(i) > line + upper + 0.002 && pos.getY(i) < line + upper + 0.006).map((i) => pos.getZ(i)));
+  expect(skinOver(peakX * 0.9) - skinOver(0)).toBeGreaterThan(0.0004);
+  // one seed, one mouth
+  expect([...again.mesh.geometry.getAttribute("color").array]).toEqual([...col.array]);
+  for (const h of [shot, a, again]) h.dispose();
+});

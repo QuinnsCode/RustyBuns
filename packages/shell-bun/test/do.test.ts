@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { serve, durableObject, type LocalDurableObjectState } from "../src/index.ts";
+import { serve, durableObject, storage, type LocalDurableObjectState } from "../src/index.ts";
 
 declare const WebSocketPair: { new (): Record<0 | 1, unknown> };
 
@@ -235,4 +235,26 @@ test("DO RPC: a stub calls the instance's methods after its constructor gate, on
   expect(await (ns.getByName("b") as any).add(1)).toBe(11);
   await expect(stub.missing()).rejects.toThrow("no method missing()");
   expect(stub.then).toBeUndefined();       // awaiting a stub is not a call
+});
+
+test("an alarm a month out waits its month: it doesn't fire at once and set itself again in a loop", async () => {
+  const month = Date.now() + 30 * 86_400_000;   // past setTimeout's 24.8-day most, as a room's idle alarm is
+  class Idle {
+    fired = 0;
+    constructor(private ctx: LocalDurableObjectState) {}
+    async far() { await this.ctx.storage.setAlarm(month); }
+    alarm() { this.fired++; void this.ctx.storage.setAlarm(month); }
+    async seen() { return { fired: this.fired, at: await this.ctx.storage.getAlarm() }; }
+    async done() { await this.ctx.storage.deleteAlarm(); }
+  }
+  const stub = durableObject(Idle as any, {}).getByName("room") as any;
+  await stub.far();
+  let sqliteFired = 0;
+  const kv = storage(":memory:", () => sqliteFired++);
+  await kv.setAlarm(month);
+  await Bun.sleep(50);
+  expect(await stub.seen()).toEqual({ fired: 0, at: month });
+  expect(sqliteFired).toBe(0);
+  await stub.done();
+  await kv.deleteAlarm();
 });

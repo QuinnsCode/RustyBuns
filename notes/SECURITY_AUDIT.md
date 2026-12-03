@@ -818,3 +818,41 @@ Each with a test of the wrong case (`.claude/hooks/gate.test.ts`, `guard.test.ts
   harnesses, follow AGENTS.md.
 - `sh()` matches permission rules by text, as Claude Code does. A command written so that no rule's text matches it
   gets past both the same way.
+
+## Round 21, December 3: the server code since round 18
+
+One pass by hand, no helper agents, source only, at 1795f870b (#7074 is round 20, the guard hook). It read the server
+code merged since round 18: Qollab Events (`util/events`, `qollab/events.ts`, `qollab/rsvp.ts`, `event-pages.ts`),
+codeSplitter's Terminal tab (`terminal.ts`, `unkernel.ts`) and SSH gate (`ssh-gate.ts`, `ssh-remote.ts`,
+`ssh/git-serve.sh`), Agent World's edge worker and Galaxy, an event's room in Qollab Studio (`world.ts` eventDoor and the
+Lobby's event slot), `util/mail`, qCRM's eqosys sign-in (`eqosysSignIn`) and the CLI's dev connect bridge. Nothing was deployed.
+
+### Fixed in this round
+
+- **A studio's game held the player's events** (medium, eqosys). `/q/events` took any app's token, a studio's listed game
+  included: that game could list the player's events with their whole guest lists and invite codes (a crew code puts
+  someone on the door), make events, change them and delete them. Round 18b took the same powers over studios, the data
+  download and deletion away from a studio's game; Events came after it. A studio's game's token now gets a 403 there
+  (`studioGame`). The event's door (`/q/events/<id>/door`) still answers it, since it says only whether the caller is in
+  (`library.test.ts`).
+
+### Read and kept
+
+- The Terminal tab reads the repo through the page's own API, so it sees only what the person may read; the unkernel
+  route serves a fixed list of files under a version.
+- The SSH gate: a forced command, owner/repo paths checked, the lookup behind a bearer, one-connection tokens that stay
+  out of argv. All of it runs in one shared container, so a way out of the forced command would reach every connection's
+  scratch token; none was found.
+- Events: the RSVP cap is counted in the write, guest-list changes compare-and-swap, a plain guest sees only their own
+  line, and only the owner downloads the CSV (cells are escaped against formulas).
+- An event's room takes whatever event id its maker's page names, someone else's included. The Lobby keys the four-hour
+  slot by maker and event, so that can't hold up the real host's room, and a guest's role comes from their own token.
+- An event's room has no tier, so an account can make its own event to skip its tier's seat and hour marks (one event at
+  a time, four hours each). The tiers are marks, not limits, and the Lobby's `MAX_ROOMS` is the hard stop. That's a
+  product call, not a hole.
+- The CLI's `/__rb/connect` takes a WebSocket from any page, but only under `rustybuns dev`, and what it reaches (the dev
+  SSH gate) still asks for a key.
+
+### Not read
+
+fm-daw's PA, control and pedal rooms, Fleet Commander, Agent World's relay and files, and the Agent Office changes: #7081.
