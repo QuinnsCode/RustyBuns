@@ -25,7 +25,7 @@ beforeAll(async () => {
 });
 afterAll(() => { chrome?.stop(); server?.kill(); });
 
-const call = async (name: string, args: unknown) =>
+const call = async (name: string, args: unknown = {}) =>
   Reply(await (await fetch(`${base}/api/r/${ROOM}/tools/${name}`, { method: "POST", body: JSON.stringify(args) })).json());
 
 test("a world 20,000 characters under the cap is taken, a file a call, and its frame loads it clean on a phone", async () => {
