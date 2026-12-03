@@ -4,7 +4,7 @@
 // generated router, so no TerraViz file changes.
 import { RoomMintGate } from "@rustybuns/util/limits";
 import { clean } from "./room.ts";
-import { jumpFromSearch, sphereClient } from "./client.ts";
+import { jumpFromSearch, sphereClient, tourPath } from "./client.ts";
 import { TOUR_GLUE, TOUR_WASM_B64 } from "./tour-pkg.ts";
 import { TOURS, tourJson } from "./tours.ts";
 
@@ -19,7 +19,7 @@ export const TOUR_GLUE_PATH = "/__sphere/tour.js";
 export const TOUR_WASM_PATH = "/__sphere/tour.wasm";
 /** The demo tours from content/*.json, each at /__sphere/tours/<name>.json, listed at /__sphere/tours.json. */
 export const TOURS_PATH = "/__sphere/tours";
-const CLIENT = `(${sphereClient.toString()})(${JSON.stringify({ ws: WS_PATH, glue: TOUR_GLUE_PATH, wasm: TOUR_WASM_PATH, tours: TOURS_PATH })}, ${jumpFromSearch.toString()});\n`;
+const CLIENT = `(${sphereClient.toString()})(${JSON.stringify({ ws: WS_PATH, glue: TOUR_GLUE_PATH, wasm: TOUR_WASM_PATH, tours: TOURS_PATH })}, ${jumpFromSearch.toString()}, ${tourPath.toString()});\n`;
 const WASM = Uint8Array.from(atob(TOUR_WASM_B64), (c) => c.charCodeAt(0));
 
 /** A room name from the query: lowercase letters, digits and dashes, "lobby" when there is none. */

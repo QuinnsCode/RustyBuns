@@ -23,11 +23,11 @@
 // PR that changes how an app looks pastes into its body.
 // The expression is the body of an async function: `await` and statements work, and its last expression (or a `return`) is the answer.
 import { existsSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { esc } from "../packages/util/src/index.ts";
 import { launchChrome, load, openTab, startVite } from "./chrome.ts";
 import { help } from "./help.ts";
-import { appDir } from "./app-dirs.ts";
+import { GROUPS, appDir } from "./app-dirs.ts";
 import { pushShots, shotsMarkdown } from "./pr-shots.ts";
 
 /** Each game's handle on `window`, the expression for its state, and the rest of what the handle does. */
@@ -105,19 +105,47 @@ export const MAX_OUT = 4000;
 /** The answer as JSON, cut at MAX_OUT characters with a note; `undefined` says so. */
 export const show = (v: unknown) => { const s = v === undefined ? "undefined" : JSON.stringify(v, null, 1); return s.length > MAX_OUT ? `${s.slice(0, MAX_OUT)}\n… ${s.length - MAX_OUT} more characters: ask for less` : s; };
 
+/** The other apps' folders that the files of `dir` (under `top`) import by a relative path, such as
+ *  `../../codesplitter/src/git.ts` from apps/agentworld (#6547). */
+export async function siblingApps(top: string, dir: string): Promise<string[]> {
+  const found = new Set<string>();
+  for await (const file of new Bun.Glob("**/*.{ts,tsx,mts,js,jsx,mjs,cjs,css,html,vue,svelte,astro}").scan({ cwd: join(top, dir) })) {
+    if (file.includes("node_modules/")) continue;
+    const text = await Bun.file(join(top, dir, file)).text();
+    for (const m of text.matchAll(/["'`](\.\.\/[^"'`\s]+)["'`]/g)) {
+      const to = relative(top, resolve(top, dir, dirname(file), m[1]!));
+      const p = to.match(/^apps\/([^/]+)\/(?:([^/]+)\/)?/);
+      if (!p) continue;
+      const app = GROUPS.includes(p[1]!) && p[2] ? `apps/${p[1]}/${p[2]}` : `apps/${p[1]}`;
+      if (app !== dir) found.add(app);
+    }
+  }
+  return [...found].sort();
+}
+
 /** `base`'s copy of the app's folder, in `<root>/.probe-base/<sha>/` next to links to the working tree's packages/,
- *  scripts/ and node_modules, so its imports resolve as they would in the repo. Undefined when `base` has no such app. */
+ *  scripts/ and node_modules, so its imports resolve as they would in the repo. Other apps it imports from come along
+ *  at `base` too, and theirs in turn. Undefined when `base` has no such app. */
 export async function baseTree(root: string, app: string, base: string): Promise<string | undefined> {
   const sha = (await Bun.$`git -C ${root} rev-parse --short ${base}`.quiet().text()).trim();
   const dir = appDir(app, root), out = join(root, ".probe-base", sha);
-  if ((await Bun.$`git -C ${root} cat-file -e ${sha}:${dir}/package.json`.quiet().nothrow()).exitCode !== 0) return undefined;
-  if (!existsSync(join(out, dir, ".probe-done"))) {
-    rmSync(join(out, dir), { recursive: true, force: true });
-    mkdirSync(out, { recursive: true });
-    await Bun.$`git -C ${root} archive ${sha} ${dir} | tar -x -C ${out}`.quiet();
-    await Bun.write(join(out, dir, ".probe-done"), sha);
-  }
-  for (const d of ["packages", "scripts", "node_modules", "tsconfig.json", `${dir}/node_modules`]) {
+  const atBase = async (d: string) => (await Bun.$`git -C ${root} cat-file -e ${sha}:${d}/package.json`.quiet().nothrow()).exitCode === 0;
+  if (!(await atBase(dir))) return undefined;
+  const seen = new Set<string>();
+  const copy = async (d: string): Promise<void> => {
+    if (seen.has(d)) return;
+    seen.add(d);
+    if (!existsSync(join(out, d, ".probe-done"))) {
+      rmSync(join(out, d), { recursive: true, force: true });
+      mkdirSync(out, { recursive: true });
+      await Bun.$`git -C ${root} archive ${sha} ${d} | tar -x -C ${out}`.quiet();
+      await Bun.write(join(out, d, ".probe-done"), sha);
+    }
+    if (existsSync(join(root, d, "node_modules")) && !existsSync(join(out, d, "node_modules"))) symlinkSync(join(root, d, "node_modules"), join(out, d, "node_modules"));
+    for (const s of await siblingApps(out, d)) if (await atBase(s)) await copy(s);
+  };
+  await copy(dir);
+  for (const d of ["packages", "scripts", "node_modules", "tsconfig.json"]) {
     if (existsSync(join(root, d)) && !existsSync(join(out, d))) symlinkSync(join(root, d), join(out, d));
   }
   return join(out, dir);
