@@ -43,6 +43,7 @@
     "./guest-panel": "./src/guest-panel.ts",
     "./guests": "./src/guests.ts",
     "./lobby": "./src/lobby.ts",
+    "./mail": "./src/mail.ts",
     "./spaces": "./src/spaces.ts",
     "./matchmaker": "./src/matchmaker.ts",
     "./memories": "./src/memories.ts",
