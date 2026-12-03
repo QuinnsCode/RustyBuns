@@ -33,6 +33,39 @@ const CAB = { w: 0.76, h: 0.6, d: 0.3 };
 const HEAD = { w: 0.76, h: 0.27, d: 0.26 };
 const CONE_R = 0.135;
 const WALL = { y: 1.4, z: -2.2, h: 1.55 };
+/** The pedalboard's front edge on the floor (its plank is 0.32 deep, centred 0.75 in front). */
+const BOARD_FRONT = { y: 0, z: 0.95 };
+
+/** How far the parallax swings the camera at the pointer's edge, metres: as much one way as the other. */
+export const SWING = { x: 0.28, y: 0.12 };
+/** Degrees of room left above the walls and below the board, so the parallax never crops them. */
+const MARGIN = 3;
+
+/**
+ * Where the camera stands and looks for a view this wide (width over height) and a pedalboard this wide (metres):
+ * level with the amp, further back on a narrow screen, aimed between the walls' top edge and the board's front edge,
+ * the view just tall enough for both (and on a narrow screen wide enough for the whole board), so the amp sits in the
+ * middle with the scopes above it and the pedals below.
+ */
+function frame(aspect: number, board = 0.6): { z: number; y: number; aimY: number; fov: number } {
+  const z = aspect < 1 ? 4.2 : 3.4, y = 0.55, rad = Math.PI / 180;
+  const up = (py: number, pz: number) => Math.atan2(py - y, z - pz);
+  const top = up(WALL.y + WALL.h / 2, WALL.z), bottom = up(BOARD_FRONT.y, BOARD_FRONT.z), mid = (top + bottom) / 2;
+  const tall = (top - bottom) / rad + 2 * MARGIN;
+  const across = 2 * Math.atan(board / 2 / (z - BOARD_FRONT.z)) / rad + 2 * MARGIN;
+  const wide = (2 * Math.atan(Math.tan((across / 2) * rad) / aspect)) / rad;
+  return { z, y, aimY: y + Math.tan(mid) * z, fov: Math.max(tall, wide) };
+}
+
+/** Puts `camera` where `frame` says, swung by the parallax (`at`, each -1 to 1) around its aim. */
+function aimCamera(camera: THREE.PerspectiveCamera, aspect: number, at = { x: 0, y: 0 }, board?: number): void {
+  const f = frame(aspect, board);
+  camera.aspect = aspect;
+  camera.fov = f.fov;
+  camera.position.set(at.x * SWING.x, f.y - at.y * SWING.y, f.z);
+  camera.lookAt(0, f.aimY, 0);
+  camera.updateProjectionMatrix();
+}
 
 const PEDAL_COLOURS: Record<string, number> = { drive: 0x2f9e5b, dist: 0xe0b020, fuzz: 0xc8422f, bench: 0x5a6470, bbd: 0x3b7fd0, tape: 0xb8b0a0, spring: 0x8a5cc8 };
 
@@ -44,6 +77,8 @@ export interface Stage {
   /** The LED walls: one wide or two half, each showing a canvas (or nothing, in a test). */
   setWalls(sources: (HTMLCanvasElement | null)[]): void;
   update(f: StageFrame): void;
+  /** Frames the rig for a view this wide (width over height), the parallax at `at` (each -1 to 1). */
+  aim(aspect: number, at?: { x: number; y: number }): void;
   state(): { tubes: { pre: number; power: number }; filaments: number[]; cones: number; push: number; lights: { warm: number; cool: number }; walls: number; pedals: string[] };
   dispose(): void;
 }
@@ -56,8 +91,8 @@ export function buildStage(amp: StageAmp): Stage {
   scene.background = new THREE.Color(0x050608);
   scene.fog = new THREE.Fog(0x050608, 5, 11);
   const camera = new THREE.PerspectiveCamera(34, 16 / 9, 0.05, 30);
-  camera.position.set(0, 1.05, 2.9);
-  camera.lookAt(0, 0.52, 0);
+  let boardWidth = 0.6;
+  aimCamera(camera, 16 / 9);
 
   const owned: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(x: T) => (owned.push(x), x);
@@ -183,6 +218,7 @@ export function buildStage(amp: StageAmp): Stage {
     board.clear();
     pedalIds = [...a.pedals];
     const bw = Math.max(0.6, pedalIds.length * 0.13 + 0.06);
+    boardWidth = bw;
     const plank = mesh(boardGeo, black);
     plank.scale.x = bw;
     board.add(plank);
@@ -224,7 +260,7 @@ export function buildStage(amp: StageAmp): Stage {
   setWalls([null]);
 
   return {
-    scene, camera, setAmp, setWalls, update,
+    scene, camera, setAmp, setWalls, update, aim: (aspect, at) => aimCamera(camera, aspect, at, boardWidth),
     state: () => ({
       tubes: { pre: preCount, power: powerCount }, filaments: filaments.map((m) => +m.emissiveIntensity.toFixed(3)), cones: cones.length,
       push: +push.toFixed(3), lights: { warm: +warmOn.toFixed(2), cool: +coolOn.toFixed(2) }, walls: walls.children.length, pedals: [...pedalIds],
@@ -258,42 +294,46 @@ export function mountStage(host: HTMLElement, amp: StageAmp): MountedStage | nul
   stage.scene.environmentIntensity = 0.25;
   host.append(canvas);
 
+  // The view's width over height, and where the parallax has the camera now (each -1 to 1).
+  let aspect = 16 / 9;
+  const at = { x: 0, y: 0 };
   const size = () => {
     const w = host.clientWidth, hh = host.clientHeight;
     if (!w || !hh) return;
     renderer.setSize(w, hh, false);
-    stage.camera.aspect = w / hh;
-    // A narrow screen steps back so the whole rig fits.
-    stage.camera.position.z = w / hh < 1 ? 4.2 : 2.9;
-    stage.camera.updateProjectionMatrix();
+    aspect = w / hh;
+    stage.aim(aspect, at);
   };
   const ro = new ResizeObserver(size);
   ro.observe(host);
   size();
 
-  // Parallax: the camera eases towards where the pointer is, a few centimetres either way.
-  const aim = { x: 0, y: 0 }, at = { x: 0, y: 0 };
+  // Parallax: the camera eases towards where the pointer is, a few centimetres either way around the aim, and back
+  // to the aim when the pointer leaves. Reduced motion: it stays put on the aim.
+  const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const aim = { x: 0, y: 0 };
   const onMove = (e: PointerEvent) => {
+    if (still) return;
     const r = host.getBoundingClientRect();
-    aim.x = ((e.clientX - r.left) / r.width - 0.5) * 2;
-    aim.y = ((e.clientY - r.top) / r.height - 0.5) * 2;
+    aim.x = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - 0.5) * 2));
+    aim.y = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height - 0.5) * 2));
   };
+  const onLeave = () => { aim.x = 0; aim.y = 0; };
   host.addEventListener("pointermove", onMove);
-  const baseY = stage.camera.position.y;
+  host.addEventListener("pointerleave", onLeave);
 
   return {
     ...stage,
     canvas,
     render: () => {
       at.x += (aim.x - at.x) * 0.06; at.y += (aim.y - at.y) * 0.06;
-      stage.camera.position.x = at.x * 0.28;
-      stage.camera.position.y = baseY - at.y * 0.12;
-      stage.camera.lookAt(0, 0.52, 0);
+      stage.aim(aspect, at);
       renderer.render(stage.scene, stage.camera);
     },
     dispose: () => {
       ro.disconnect();
       host.removeEventListener("pointermove", onMove);
+      host.removeEventListener("pointerleave", onLeave);
       stage.dispose();
       env.dispose();
       renderer.dispose();
