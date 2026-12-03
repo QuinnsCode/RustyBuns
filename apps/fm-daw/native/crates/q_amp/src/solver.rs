@@ -1,47 +1,39 @@
-//! The circuit amp in Rust: packages/gear/src/circuit/mna.ts (the solver) and rig.ts
-//! (the oversampler), power.ts (the push-pull power stage) and cab.ts (the cabinet's
-//! convolution; its impulse response is made on the TypeScript side), step for step, f64 inside,
-//! so test/circuit.test.ts can hold both to the same output.
-//!
-//! The netlist comes in already numbered (`encodeNetlist` in mna.ts): node names
-//! are the TypeScript side's business, so both sides number nodes the same way.
-//! Layout: `[nodes, input, output, parts]`, then `PART` f64s per part:
-//! `[kind, n0, n1, n2, n3, v0, v1, v2, v3, v4, v5, flag]`, node −1 is ground.
-//!   0 R: a b, ohms, flag noisy      1 C: a b, farads       2 V: a b, volts
-//!   3 D: a k, is n                  4 Opamp: plus minus out hidden, rail   5 Triode: p g k
-//!   6 L: a b, henries wire-ohms     7 BJT: c b e, is bf br leak, flag pnp
-//!   8 JFET: d g s, idss vp lambda, flag p-channel    9 Pot: a w b, ohms at taper
-//!   10 LDR: a b la lk, dark lit rise fall lamp       11 OTA: plus minus out abc
+// The solver, written once for the float type `R` (lib.rs includes it as `double` and `single`).
+// Physical values come in as f64 (the netlist); per-sample state and math are `R`.
 
-use std::f64::consts::{PI, SQRT_2};
+use alloc::vec;
+use alloc::vec::Vec;
+#[cfg(not(feature = "std"))]
+use crate::math::Float as _;
 
 pub const PART: usize = 12;
 const FLAG: usize = 11;
-const VT: f64 = 0.02585;
-const GMIN: f64 = 1e-12;
-const OPAMP_A0: f64 = 2e5;
-const OPAMP_GBW: f64 = 3e6;
-const OPAMP_R0: f64 = 1e6;
-const MU: f64 = 100.0;
+const VT: R = 0.02585;
+const GMIN: R = 1e-12;
+const OPAMP_A0: R = 2e5;
+const OPAMP_GBW: R = 3e6;
+const OPAMP_R0: R = 1e6;
+const MU: R = 100.0;
+// f64 in both builds: the tube tables are made from them in f64.
 const EX: f64 = 1.4;
-const KG1: f64 = 1060.0;
-const KP: f64 = 600.0;
-const KVB: f64 = 300.0;
-const GG: f64 = 6.062e-4;
-const CG: f64 = 13.9;
+const KG1: R = 1060.0;
+const KP: R = 600.0;
+const KVB: R = 300.0;
+const GG: R = 6.062e-4;
+const CG: R = 13.9;
 const XI: f64 = 1.354;
-const IG0: f64 = 3.917e-8;
-const JUNCTION_IS: f64 = 1e-14;
-const LED_IS: f64 = 1e-18;
-const LED_N: f64 = 2.0;
-const LED_FULL: f64 = 0.01;
-const LAMP_FULL: f64 = 0.04;
-const LDR_GAMMA: f64 = 0.75;
-const POT_GLIDE: f64 = 0.01;
+const IG0: R = 3.917e-8;
+const JUNCTION_IS: R = 1e-14;
+const LED_IS: R = 1e-18;
+const LED_N: R = 2.0;
+const LED_FULL: R = 0.01;
+const LAMP_FULL: R = 0.04;
+const LDR_GAMMA: R = 0.75;
+const POT_GLIDE: R = 0.01;
 
 /// A pot's travel through its taper (0 linear, 1 log, 2 reverse log): the share between `a` and the wiper.
-fn taper(kind: f64, at: f64) -> f64 {
-    if kind == 1.0 { (81f64.powf(at) - 1.0) / 80.0 } else if kind == 2.0 { 1.0 - (81f64.powf(1.0 - at) - 1.0) / 80.0 } else { at }
+fn taper(kind: R, at: R) -> R {
+    if kind == 1.0 { ((81.0 as R).powf(at) - 1.0) / 80.0 } else if kind == 2.0 { 1.0 - ((81.0 as R).powf(1.0 - at) - 1.0) / 80.0 } else { at }
 }
 
 // The tube model's curves from tables (#4599). A Newton step is one long chain of
@@ -49,10 +41,11 @@ fn taper(kind: f64, at: f64) -> f64 {
 // the CPU waits on each link. A table lookup and a short cubic is a much shorter link
 // than libm's exp or log, in wasm or native. mna.ts keeps Math.exp and Math.log; these
 // agree with them within 1e-7 (softplus near -8) and 1e-9 (the powers), and the amp
-// with mna.ts well inside test/circuit.test.ts's bound.
+// with mna.ts well inside test/circuit.test.ts's bound. The tables are made in f64 for
+// both builds and rounded to `R` once.
 
 /// A smooth curve on [lo, hi] as cubic Hermite pieces: its value and slope at x.
-struct Curve { lo: f64, scale: f64, last: usize, c: Vec<[f64; 4]> }
+struct Curve { lo: R, scale: R, last: usize, c: Vec<[R; 4]> }
 
 impl Curve {
     /// `f` gives the value and slope at a point; `steps` pieces across [lo, hi].
@@ -61,38 +54,40 @@ impl Curve {
         let c = (0..steps).map(|i| {
             let ((y0, d0), (y1, d1)) = (f(lo + i as f64 * h), f(lo + (i + 1) as f64 * h));
             let (d0, d1) = (d0 * h, d1 * h);
-            [y0, d0, 3.0 * (y1 - y0) - 2.0 * d0 - d1, 2.0 * (y0 - y1) + d0 + d1]
+            [y0, d0, 3.0 * (y1 - y0) - 2.0 * d0 - d1, 2.0 * (y0 - y1) + d0 + d1].map(|v| v as R)
         }).collect();
-        Curve { lo, scale: 1.0 / h, last: steps - 1, c }
+        Curve { lo: lo as R, scale: (1.0 / h) as R, last: steps - 1, c }
     }
     #[inline]
-    fn at(&self, x: f64) -> (f64, f64) {
+    fn at(&self, x: R) -> (R, R) {
         let t = (x - self.lo) * self.scale;
         let i = (t as usize).min(self.last); // `as` clamps a negative t to 0
-        let s = t - i as f64;
+        let s = t - i as R;
         let [a, b, c, d] = self.c[i];
         (a + s * (b + s * (c + s * d)), (b + s * (2.0 * c + s * 3.0 * d)) * self.scale)
     }
 }
 
 /// x^p for x > 0, and its slope: x = m·2^e, m in [1, 2), so x^p = m^p (a curve) · 2^(pe) (a list).
-struct Power { p: f64, mant: Curve, two: Vec<f64> }
+struct Power { p: R, mant: Curve, two: Vec<R> }
 
 impl Power {
     fn new(p: f64) -> Power {
+        // two[e - 1] is 2^(p·(e − bias)) for a biased exponent e; the bias is EXP_TOP / 2 (1023 in f64).
+        let below = (EXP_TOP / 2 - 1) as f64;
         Power {
-            p,
+            p: p as R,
             mant: Curve::new(1.0, 2.0, 64, |m| (m.powf(p), p * m.powf(p - 1.0))),
-            two: (0..2046).map(|e| (p * (e as f64 - 1022.0)).exp2()).collect(),
+            two: (0..EXP_TOP).map(|e| (p * (e as f64 - below)).exp2() as R).collect(),
         }
     }
     /// x^p; 0 below the normal range (a tube current that small is none).
     #[inline]
-    fn at(&self, x: f64) -> f64 {
+    fn at(&self, x: R) -> R {
         let bits = x.to_bits();
-        let e = (bits >> 52) as usize; // biased exponent: 0 is subnormal, x > 0 so no sign bit
-        if e == 0 || e > 2046 { return if e == 0 { 0.0 } else { x.powf(self.p) }; }
-        let m = f64::from_bits((bits & 0x000f_ffff_ffff_ffff) | 0x3ff0_0000_0000_0000);
+        let e = (bits >> MANT_BITS) as usize; // biased exponent: 0 is subnormal, x > 0 so no sign bit
+        if e == 0 || e > EXP_TOP { return if e == 0 { 0.0 } else { x.powf(self.p) }; }
+        let m = R::from_bits((bits & MANT_MASK) | ONE_BITS);
         self.mant.at(m).0 * self.two[e - 1]
     }
 }
@@ -100,7 +95,7 @@ impl Power {
 /// softplus ln(1 + e^x) and its slope, the sigmoid: a curve on [−8, 8], and past it one
 /// exp and three terms of the series, which are exact to 1e-14 out there.
 #[inline]
-fn softplus(t: &Tables, x: f64) -> (f64, f64) {
+fn softplus(t: &Tables, x: R) -> (R, R) {
     if x < -8.0 {
         let e = x.exp();
         (e * (1.0 - e * (0.5 - e / 3.0)), e / (1.0 + e))
@@ -114,16 +109,46 @@ fn softplus(t: &Tables, x: f64) -> (f64, f64) {
 
 struct Tables { softplus: Curve, plate: Power, grid: Power }
 
-fn tables() -> &'static Tables {
-    static T: std::sync::OnceLock<Tables> = std::sync::OnceLock::new();
-    T.get_or_init(|| Tables {
-        softplus: Curve::new(-8.0, 8.0, 1024, |x| (x.exp().ln_1p(), 1.0 / (1.0 + (-x).exp()))),
+fn make_tables() -> Tables {
+    Tables {
+        softplus: Curve::new(-8.0, 8.0, 1024, |x: f64| (x.exp().ln_1p(), 1.0 / (1.0 + (-x).exp()))),
         plate: Power::new(EX),
         grid: Power::new(XI - 1.0),
-    })
+    }
 }
 
-fn pnjlim(v: f64, vold: f64, nvt: f64, vcrit: f64) -> f64 {
+#[cfg(feature = "std")]
+fn tables() -> &'static Tables {
+    static T: std::sync::OnceLock<Tables> = std::sync::OnceLock::new();
+    T.get_or_init(make_tables)
+}
+
+/// Without std there is no OnceLock: the first caller to finish building the tables publishes them,
+/// and a caller that lost the race drops its copy. Built once in practice (`Circuit::new` calls it).
+#[cfg(not(feature = "std"))]
+fn tables() -> &'static Tables {
+    use alloc::boxed::Box;
+    use core::ptr::null_mut;
+    use core::sync::atomic::{AtomicPtr, Ordering};
+    static T: AtomicPtr<Tables> = AtomicPtr::new(null_mut());
+    let now = T.load(Ordering::Acquire);
+    if !now.is_null() {
+        // SAFETY: a published pointer came from Box::into_raw below and is never freed.
+        return unsafe { &*now };
+    }
+    let mine = Box::into_raw(Box::new(make_tables()));
+    match T.compare_exchange(null_mut(), mine, Ordering::AcqRel, Ordering::Acquire) {
+        // SAFETY: `mine` is now published and lives for the program.
+        Ok(_) => unsafe { &*mine },
+        Err(won) => {
+            // SAFETY: `mine` was never published, so this is its only owner; `won` is published.
+            drop(unsafe { Box::from_raw(mine) });
+            unsafe { &*won }
+        }
+    }
+}
+
+fn pnjlim(v: R, vold: R, nvt: R, vcrit: R) -> R {
     if v > vcrit && (v - vold).abs() > 2.0 * nvt {
         if vold > 0.0 {
             let arg = 1.0 + (v - vold) / nvt;
@@ -134,48 +159,56 @@ fn pnjlim(v: f64, vold: f64, nvt: f64, vcrit: f64) -> f64 {
     v
 }
 
-/// Solves A x = b in place (n×n inside a row stride of `m`), partial pivoting. False if singular.
-fn solve(a: &mut [f64], b: &mut [f64], n: usize, m: usize) -> bool {
-    for c in 0..n {
-        let mut p = c;
-        let mut best = a[c * m + c].abs();
-        for r in c + 1..n {
-            let v = a[r * m + c].abs();
-            if v > best { best = v; p = r; }
+/// `$name` solves A x = b in place (n×n inside a row stride of `m`), partial pivoting, in `$t`. False if singular.
+macro_rules! lu {
+    ($name:ident, $t:ty, $tiny:expr) => {
+        fn $name(a: &mut [$t], b: &mut [$t], n: usize, m: usize) -> bool {
+            for c in 0..n {
+                let mut p = c;
+                let mut best = a[c * m + c].abs();
+                for r in c + 1..n {
+                    let v = a[r * m + c].abs();
+                    if v > best { best = v; p = r; }
+                }
+                if best < $tiny { return false; }
+                if p != c {
+                    for k in c..n { a.swap(c * m + k, p * m + k); }
+                    b.swap(c, p);
+                }
+                let inv = 1.0 / a[c * m + c];
+                for r in c + 1..n {
+                    let f = a[r * m + c] * inv;
+                    if f == 0.0 { continue; }
+                    for k in c + 1..n { a[r * m + k] -= f * a[c * m + k]; }
+                    b[r] -= f * b[c];
+                }
+            }
+            for r in (0..n).rev() {
+                let mut s = b[r];
+                for k in r + 1..n { s -= a[r * m + k] * b[k]; }
+                b[r] = s / a[r * m + r];
+            }
+            true
         }
-        if best < 1e-300 { return false; }
-        if p != c {
-            for k in c..n { a.swap(c * m + k, p * m + k); }
-            b.swap(c, p);
-        }
-        let inv = 1.0 / a[c * m + c];
-        for r in c + 1..n {
-            let f = a[r * m + c] * inv;
-            if f == 0.0 { continue; }
-            for k in c + 1..n { a[r * m + k] -= f * a[c * m + k]; }
-            b[r] -= f * b[c];
-        }
-    }
-    for r in (0..n).rev() {
-        let mut s = b[r];
-        for k in r + 1..n { s -= a[r * m + k] * b[k]; }
-        b[r] = s / a[r * m + r];
-    }
-    true
+    };
 }
+// The per-sample and rest solves, in `R`.
+lu!(solve, R, TINY);
+// The transient matrix's inverse, once per circuit, in f64 for both builds (rounded to `R` after).
+lu!(solve_wide, f64, 1e-300);
 
-struct Cap { a: usize, b: usize, g: f64, v: f64, i: f64, ieq: f64 }
-struct Hiss { a: usize, b: usize, sigma: f64 }
-struct Diode { port: usize, is: f64, nvt: f64 }
-struct Junction { port: usize, nvt: f64, vcrit: f64 }
+struct Cap { a: usize, b: usize, g: R, v: R, i: R, ieq: R }
+struct Hiss { a: usize, b: usize, sigma: R }
+struct Diode { port: usize, is: R, nvt: R }
+struct Junction { port: usize, nvt: R, vcrit: R }
 struct Triode { pk: usize, gk: usize }
-struct Inductor { a: usize, b: usize, gl: f64, rw: f64, g: f64, v: f64, i: f64, ieq: f64 }
-struct Bjt { be: usize, bc: usize, is: f64, bf: f64, br: f64, leak: f64 }
-struct Jfet { ds: usize, gs: usize, beta: f64, vp: f64, lambda: f64 }
+struct Inductor { a: usize, b: usize, gl: R, rw: R, g: R, v: R, i: R, ieq: R }
+struct Bjt { be: usize, bc: usize, is: R, bf: R, br: R, leak: R }
+struct Jfet { ds: usize, gs: usize, beta: R, vp: R, lambda: R }
 struct Ota { vd: usize, abc: usize, out: usize }
-struct VRes { port: usize, g0: f64, g: f64 }
-struct Pot { r1: usize, r2: usize, ohms: f64, taper: f64, at: f64, to: f64 }
-struct Ldr { r: usize, led: Option<usize>, la: usize, lk: usize, lamp: f64, dark: f64, lit: f64, up: f64, down: f64, light: f64 }
+struct VRes { port: usize, g0: R, g: R }
+struct Pot { r1: usize, r2: usize, ohms: R, taper: R, at: R, to: R }
+struct Ldr { r: usize, led: Option<usize>, la: usize, lk: usize, lamp: R, dark: R, lit: R, up: R, down: R, light: R }
 
 /// The parts with ports, for `currents` (split from `Circuit` so the solver's buffers can be borrowed beside them).
 #[derive(Default)]
@@ -189,44 +222,44 @@ pub struct Circuit {
     /// Newton iterations allowed per sample (50 by default). Under that, a hard sample stops early and the
     /// next one starts from where it left off: the cost of a sample has a ceiling, for a chip with a fixed budget.
     pub max_iterations: u64,
-    pub noise: f64,
+    pub noise: R,
     seed: u32,
-    base_dc: Vec<f64>,
-    x: Vec<f64>,
+    base_dc: Vec<R>,
+    x: Vec<R>,
     out: usize,
     in_row: usize,
-    supplies: Vec<(usize, f64)>,
+    supplies: Vec<(usize, R)>,
     caps: Vec<Cap>,
     hiss: Vec<Hiss>,
     pa: Vec<usize>,
     pb: Vec<usize>,
-    poff: Vec<f64>,
+    poff: Vec<R>,
     ports: Ports,
     junctions: Vec<Junction>,
     inds: Vec<Inductor>,
     pots: Vec<Pot>,
-    pot_glide: f64,
+    pot_glide: R,
     ldrs: Vec<Ldr>,
-    i_now: Vec<f64>,
+    i_now: Vec<R>,
     k: usize,
-    ainv: Vec<f64>,
-    w: Vec<f64>,
-    h: Vec<f64>,
-    z: Vec<f64>,
-    v: Vec<f64>,
-    v_new: Vec<f64>,
-    ip: Vec<f64>,
-    j: Vec<f64>,
+    ainv: Vec<R>,
+    w: Vec<R>,
+    h: Vec<R>,
+    z: Vec<R>,
+    v: Vec<R>,
+    v_new: Vec<R>,
+    ip: Vec<R>,
+    j: Vec<R>,
     /// The ports' Jacobian `j` as (row, column) pairs it can be nonzero at, row first: `currents` writes only these.
     nz: Vec<(usize, usize)>,
-    f: Vec<f64>,
-    jf: Vec<f64>,
-    p: Vec<f64>,
+    f: Vec<R>,
+    jf: Vec<R>,
+    p: Vec<R>,
 }
 
 impl Circuit {
     /// A netlist (see the module doc) compiled for one sample rate; None if it's malformed or singular.
-    pub fn new(desc: &[f64], sample_rate: f64) -> Option<Circuit> {
+    pub fn new(desc: &[f64], sample_rate: R) -> Option<Circuit> {
         if desc.len() < 4 { return None; }
         let node_count = desc[0] as usize;
         let parts = desc[3] as usize;
@@ -241,13 +274,13 @@ impl Circuit {
         let n = node_count + branches;
         let m = n + 1;
         // Ground (−1) and anything out of range land on the unread index n.
-        let g = |v: f64| -> Option<usize> {
+        let g = |v: R| -> Option<usize> {
             if v < 0.0 { Some(n) } else if (v as usize) < node_count { Some(v as usize) } else { None }
         };
         let mut tr = vec![0.0; m * m];
         let mut dc = vec![0.0; m * m];
-        fn both(tr: &mut [f64], dc: &mut [f64], m: usize, r: usize, c: usize, v: f64) { tr[r * m + c] += v; dc[r * m + c] += v; }
-        fn conductance(base: &mut [f64], m: usize, a: usize, b: usize, v: f64) {
+        fn both(tr: &mut [R], dc: &mut [R], m: usize, r: usize, c: usize, v: R) { tr[r * m + c] += v; dc[r * m + c] += v; }
+        fn conductance(base: &mut [R], m: usize, a: usize, b: usize, v: R) {
             base[a * m + a] += v; base[b * m + b] += v; base[a * m + b] -= v; base[b * m + a] -= v;
         }
         for i in 0..node_count { both(&mut tr, &mut dc, m, i, i, GMIN); }
@@ -263,23 +296,23 @@ impl Circuit {
             v: Vec::new(), v_new: Vec::new(), ip: Vec::new(), j: Vec::new(), nz: Vec::new(), f: Vec::new(), jf: Vec::new(), p: Vec::new(),
         };
         if c.out >= node_count || desc[1] as usize >= node_count { return None; }
-        fn source(tr: &mut [f64], dc: &mut [f64], m: usize, row: &mut usize, a: usize, b: usize) -> usize {
+        fn source(tr: &mut [R], dc: &mut [R], m: usize, row: &mut usize, a: usize, b: usize) -> usize {
             let j = *row; *row += 1;
             both(tr, dc, m, a, j, 1.0); both(tr, dc, m, b, j, -1.0); both(tr, dc, m, j, a, 1.0); both(tr, dc, m, j, b, -1.0);
             j
         }
-        fn port(c: &mut Circuit, a: usize, b: usize, off: f64) -> usize { c.pa.push(a); c.pb.push(b); c.poff.push(off); c.pa.len() - 1 }
-        fn junction(c: &mut Circuit, port: usize, is: f64, nvt: f64) {
+        fn port(c: &mut Circuit, a: usize, b: usize, off: R) -> usize { c.pa.push(a); c.pb.push(b); c.poff.push(off); c.pa.len() - 1 }
+        fn junction(c: &mut Circuit, port: usize, is: R, nvt: R) {
             c.junctions.push(Junction { port, nvt, vcrit: nvt * (nvt / (SQRT_2 * is)).ln() });
         }
-        fn diode(c: &mut Circuit, a: usize, k: usize, off: f64, is: f64, nf: f64) -> usize {
+        fn diode(c: &mut Circuit, a: usize, k: usize, off: R, is: R, nf: R) -> usize {
             let nvt = nf * VT;
             let at = port(c, a, k, off);
             c.ports.diodes.push(Diode { port: at, is, nvt });
             junction(c, at, is, nvt);
             at
         }
-        fn moving(c: &mut Circuit, tr: &mut [f64], dc: &mut [f64], m: usize, a: usize, b: usize, g0: f64) -> usize {
+        fn moving(c: &mut Circuit, tr: &mut [R], dc: &mut [R], m: usize, a: usize, b: usize, g0: R) -> usize {
             conductance(tr, m, a, b, g0); conductance(dc, m, a, b, g0);
             let at = port(c, a, b, 0.0);
             c.ports.vres.push(VRes { port: at, g0, g: g0 });
@@ -287,7 +320,7 @@ impl Circuit {
         }
         c.in_row = source(&mut tr, &mut dc, m, &mut row, desc[1] as usize, n);
         for i in 0..parts {
-            let p = part(i);
+            let p: [R; PART] = core::array::from_fn(|k| part(i)[k] as R);
             let kind = p[0] as u32;
             let (a, b) = (g(p[1])?, g(p[2])?);
             let flag = p[FLAG] != 0.0;
@@ -369,42 +402,45 @@ impl Circuit {
         if row != n { return None; }
         let kk = c.pa.len();
         c.k = kk;
-        // Invert the transient matrix once, column by column.
-        let mut ainv = vec![0.0; m * m];
-        let mut a = vec![0.0; m * m];
-        let mut col = vec![0.0; m];
+        // Invert the transient matrix once, column by column, in f64 (an op-amp's open-loop gain can make it
+        // badly conditioned for f32); its products with the ports too. Then rounded to `R` for every sample.
+        let tr: Vec<f64> = tr.iter().map(|&v| v as f64).collect();
+        let mut ainv = vec![0.0f64; m * m];
+        let mut a = vec![0.0f64; m * m];
+        let mut col = vec![0.0f64; m];
         for j in 0..n {
             a.copy_from_slice(&tr);
             col.fill(0.0); col[j] = 1.0;
-            if !solve(&mut a, &mut col, n, m) { return None; }
+            if !solve_wide(&mut a, &mut col, n, m) { return None; }
             ainv[j * m..j * m + n].copy_from_slice(&col[..n]);
         }
-        let mut w = vec![0.0; m * kk];
-        let mut h = vec![0.0; kk * kk];
+        let mut w = vec![0.0f64; m * kk];
+        let mut h = vec![0.0f64; kk * kk];
         for k in 0..kk { for r in 0..n { w[k * m + r] = ainv[c.pa[k] * m + r] - ainv[c.pb[k] * m + r]; } }
         for j in 0..kk { for k in 0..kk { h[j * kk + k] = w[k * m + c.pa[j]] - w[k * m + c.pb[j]]; } }
-        c.ainv = ainv; c.w = w; c.h = h; c.base_dc = dc;
+        let narrow = |v: Vec<f64>| -> Vec<R> { v.into_iter().map(|x| x as R).collect() };
+        c.ainv = narrow(ainv); c.w = narrow(w); c.h = narrow(h); c.base_dc = dc;
         c.v = vec![0.0; kk]; c.v_new = vec![0.0; kk]; c.ip = vec![0.0; kk]; c.p = vec![0.0; kk];
         c.j = vec![0.0; kk * kk]; c.f = vec![0.0; kk]; c.jf = vec![0.0; kk * kk]; c.i_now = vec![0.0; kk];
         // Where the Jacobian can be nonzero is set by the parts, not the voltages: mark what `currents` writes.
-        let mut probe = vec![f64::NAN; kk * kk];
+        let mut probe = vec![R::NAN; kk * kk];
         Self::currents(&c.ports, &c.poff, kk, &c.v, &mut c.ip, &mut probe);
         c.nz = (0..kk * kk).filter(|&e| !probe[e].is_nan()).map(|e| (e / kk, e % kk)).collect();
         c.ip.fill(0.0);
         Some(c)
     }
 
-    fn gauss(&mut self) -> f64 {
+    fn gauss(&mut self) -> R {
         let mut s = self.seed;
         s ^= s << 13; s ^= s >> 17; s ^= s << 5;
-        let u1 = (s as f64 + 1.0) / 4294967297.0;
+        let u1 = (s as R + 1.0) / 4294967297.0;
         s ^= s << 13; s ^= s >> 17; s ^= s << 5;
-        let u2 = s as f64 / 4294967296.0;
+        let u2 = s as R / 4294967296.0;
         self.seed = s;
         (-2.0 * u1.ln()).sqrt() * (2.0 * PI * u2).cos()
     }
 
-    fn currents(ps: &Ports, poff: &[f64], kk: usize, v: &[f64], i: &mut [f64], jm: &mut [f64]) {
+    fn currents(ps: &Ports, poff: &[R], kk: usize, v: &[R], i: &mut [R], jm: &mut [R]) {
         for d in &ps.diodes {
             let vd = v[d.port] - poff[d.port];
             let e = (vd / d.nvt).min(80.0).exp();
@@ -421,7 +457,7 @@ impl Circuit {
             let (mut ip, mut gm, mut gp) = (0.0, 0.0, 0.0);
             if e1 > 0.0 {
                 ip = tb.plate.at(e1) / KG1;
-                let dip = (EX * ip) / e1;
+                let dip = (EX as R * ip) / e1;
                 gm = dip * ((vpk * sg) / s);
                 gp = dip * (l / KP - (vpk * vpk * vgk * sg) / (s * s * s));
             }
@@ -436,7 +472,7 @@ impl Circuit {
                 let sp = spc / CG;
                 let pw = tb.grid.at(sp);
                 i[t.gk] = GG * pw * sp + IG0;
-                jm[t.gk * kk + t.gk] = GG * XI * pw * sgc + GMIN;
+                jm[t.gk * kk + t.gk] = GG * XI as R * pw * sgc + GMIN;
             }
         }
         for q in &ps.bjts {
@@ -486,7 +522,7 @@ impl Circuit {
         }
     }
 
-    fn limit(junctions: &[Junction], poff: &[f64], v: &mut [f64], old: &[f64]) {
+    fn limit(junctions: &[Junction], poff: &[R], v: &mut [R], old: &[R]) {
         for d in junctions {
             let off = poff[d.port];
             v[d.port] = pnjlim(v[d.port] - off, old[d.port] - off, d.nvt, d.vcrit) + off;
@@ -497,13 +533,13 @@ impl Circuit {
     /// How big the solve is: the unknowns (nodes and branch currents), and the nonlinear ports Newton iterates over.
     pub fn shape(&self) -> (usize, usize) { (self.size, self.k) }
     /// The voltage on node `i` (`encodeNetlist`'s numbering) after the last step; 0 past the end.
-    pub fn volts(&self, i: usize) -> f64 { if i < self.size { self.x[i] } else { 0.0 } }
+    pub fn volts(&self, i: usize) -> R { if i < self.size { self.x[i] } else { 0.0 } }
 
-    pub fn set_pot(&mut self, i: usize, at: f64) {
+    pub fn set_pot(&mut self, i: usize, at: R) {
         if let Some(p) = self.pots.get_mut(i) { p.to = at.clamp(0.0, 1.0); }
     }
 
-    fn turn_pots(&mut self, share: f64) {
+    fn turn_pots(&mut self, share: R) {
         for p in &mut self.pots {
             if p.at == p.to { continue; }
             p.at += (p.to - p.at) * share;
@@ -515,7 +551,7 @@ impl Circuit {
     }
 
     /// Each LDR's light `share` of the way to what its source gives now (None: at its own pace up or down).
-    fn light(&mut self, share: Option<f64>) {
+    fn light(&mut self, share: Option<R>) {
         for d in &mut self.ldrs {
             let target = match d.led {
                 Some(k) => self.i_now[k].max(0.0) / LED_FULL,
@@ -527,7 +563,7 @@ impl Circuit {
     }
 
     /// The resting state with `vin` on the input (mna.ts `settle`); the output's volts. None if singular.
-    pub fn settle(&mut self, vin: f64) -> Option<f64> {
+    pub fn settle(&mut self, vin: R) -> Option<R> {
         let (m, n, kk) = (self.m, self.size, self.k);
         let mut a = vec![0.0; m * m];
         let mut b = vec![0.0; m];
@@ -540,7 +576,7 @@ impl Circuit {
             for it in 0..200 {
                 a.copy_from_slice(&self.base_dc); b.fill(0.0);
                 b[self.in_row] = vin;
-                for &(row, volts) in &self.supplies { b[row] = (volts * s.min(10) as f64) / 10.0; }
+                for &(row, volts) in &self.supplies { b[row] = (volts * s.min(10) as R) / 10.0; }
                 old.copy_from_slice(&self.v);
                 for k in 0..kk { self.v[k] = self.x[self.pa[k]] - self.x[self.pb[k]]; }
                 if it > 0 { Self::limit(&self.junctions, &self.poff, &mut self.v, &old); }
@@ -560,7 +596,7 @@ impl Circuit {
                 if !solve(&mut a, &mut b, n, m) { return None; }
                 let mut done = true;
                 for i in 0..n {
-                    if (b[i] - self.x[i]).abs() > 1e-9 + 1e-9 * b[i].abs() { done = false; }
+                    if (b[i] - self.x[i]).abs() > SETTLE_TOL + SETTLE_TOL * b[i].abs() { done = false; }
                     self.x[i] = b[i];
                 }
                 self.x[n] = 0.0;
@@ -580,13 +616,13 @@ impl Circuit {
     }
 
     #[inline]
-    fn add_col(z: &mut [f64], ainv: &[f64], m: usize, n: usize, j: usize, val: f64) {
+    fn add_col(z: &mut [R], ainv: &[R], m: usize, n: usize, j: usize, val: R) {
         let o = j * m;
         for r in 0..n { z[r] += ainv[o + r] * val; }
     }
 
     /// One sample: `vin` volts on the input, the output's volts back.
-    pub fn step(&mut self, vin: f64) -> f64 {
+    pub fn step(&mut self, vin: R) -> R {
         let (m, n, kk) = (self.m, self.size, self.k);
         self.z.fill(0.0);
         if !self.pots.is_empty() { self.turn_pots(self.pot_glide); }
@@ -634,7 +670,7 @@ impl Circuit {
                 converged = true;
                 for k in 0..kk {
                     self.v_new[k] = self.v[k] + self.f[k];
-                    if self.f[k].abs() > 1e-7 + 1e-7 * self.v[k].abs() { converged = false; }
+                    if self.f[k].abs() > NEWTON_TOL + NEWTON_TOL * self.v[k].abs() { converged = false; }
                 }
                 Self::limit(&self.junctions, &self.poff, &mut self.v_new, &self.v);
                 self.v.copy_from_slice(&self.v_new);
@@ -669,10 +705,10 @@ impl Circuit {
 
 /// RBJ cookbook low-pass biquad, transposed direct form II (filters.ts `Biquad`; the oversampler only needs the low-pass).
 #[derive(Clone, Copy)]
-struct Biquad { b0: f64, b1: f64, b2: f64, a1: f64, a2: f64, z1: f64, z2: f64 }
+struct Biquad { b0: R, b1: R, b2: R, a1: R, a2: R, z1: R, z2: R }
 
 impl Biquad {
-    fn lp(hz: f64, q: f64, sr: f64) -> Biquad {
+    fn lp(hz: R, q: R, sr: R) -> Biquad {
         let w = (2.0 * PI * hz) / sr;
         let cw = w.cos();
         let al = w.sin() / (2.0 * q);
@@ -681,7 +717,7 @@ impl Biquad {
         Biquad { b0: k / a0, b1: (2.0 * k) / a0, b2: k / a0, a1: (-2.0 * cw) / a0, a2: (1.0 - al) / a0, z1: 0.0, z2: 0.0 }
     }
     #[inline]
-    fn run(&mut self, x: f64) -> f64 {
+    fn run(&mut self, x: R) -> R {
         let y = self.b0 * x + self.z1;
         self.z1 = self.b1 * x - self.a1 * y + self.z2;
         self.z2 = self.b2 * x - self.a2 * y;
@@ -690,46 +726,46 @@ impl Biquad {
 }
 
 #[inline]
-fn chain(fs: &mut [Biquad], mut x: f64) -> f64 { for f in fs { x = f.run(x); } x }
+fn chain(fs: &mut [Biquad], mut x: R) -> R { for f in fs { x = f.run(x); } x }
 
-fn butter8(hz: f64, sr: f64) -> Vec<Biquad> {
+fn butter8(hz: R, sr: R) -> Vec<Biquad> {
     [0.5098, 0.6013, 0.9, 2.5629].iter().map(|&q| Biquad::lp(hz, q, sr)).collect()
 }
 
 // The push-pull power stage (power.ts `PushPull`, constant for constant).
-const B_PLUS: f64 = 450.0;
-const KNEE: f64 = 50.0;
-const BIAS: f64 = -36.0;
-const CUTOFF: f64 = -45.0;
-const WIDTH: f64 = 3.0;
-const K_PLATE: f64 = 6.6e-3;
-const ZAA: f64 = 4300.0;
-const TAP: f64 = 8.0;
-const FLYBACK_AMPS: f64 = 0.1;
-const GRID: f64 = 0.9;
-const TREM_VOLTS: f64 = 8.0;
+const B_PLUS: R = 450.0;
+const KNEE: R = 50.0;
+const BIAS: R = -36.0;
+const CUTOFF: R = -45.0;
+const WIDTH: R = 3.0;
+const K_PLATE: R = 6.6e-3;
+const ZAA: R = 4300.0;
+const TAP: R = 8.0;
+const FLYBACK_AMPS: R = 0.1;
+const GRID: R = 0.9;
+const TREM_VOLTS: R = 8.0;
 
 #[inline]
-fn softplus_exact(x: f64) -> f64 { if x > 30.0 { x } else { x.exp().ln_1p() } }
+fn softplus_exact(x: R) -> R { if x > 30.0 { x } else { x.exp().ln_1p() } }
 #[inline]
-fn plate(g: f64) -> f64 {
+fn plate(g: R) -> R {
     let gg = g - softplus_exact(g);
     K_PLATE * softplus_exact((gg - CUTOFF) / WIDTH).powf(1.5)
 }
 
 /// Output tubes in push-pull, the supply that sags under them, the output transformer and the speaker on it.
 pub struct PushPull {
-    pairs: f64, sag: f64, load: f64, draw: f64, idle: f64,
-    attack: f64, release: f64, hp_x: f64, hp_y: f64, lp: f64, hp_a: f64, lp_a: f64,
+    pairs: R, sag: R, load: R, draw: R, idle: R,
+    attack: R, release: R, hp_x: R, hp_y: R, lp: R, hp_a: R, lp_a: R,
     /// The bias tremolo: its rate (Hz), depth (0 to 1), and the LFO's phase (radians).
-    trem_hz: f64, trem_depth: f64, phase: f64, sample_rate: f64,
-    pub supply: f64,
+    trem_hz: R, trem_depth: R, phase: R, sample_rate: R,
+    pub supply: R,
     /// 0 fine, 1 played through an open speaker jack.
     pub fault: u32,
 }
 
 impl PushPull {
-    pub fn new(pairs: f64, sag: f64, load: f64, sample_rate: f64) -> PushPull {
+    pub fn new(pairs: R, sag: R, load: R, sample_rate: R) -> PushPull {
         let idle = plate(BIAS);
         PushPull {
             pairs, sag, load, draw: 2.0 * idle * pairs, idle,
@@ -740,12 +776,12 @@ impl PushPull {
             supply: B_PLUS, fault: 0,
         }
     }
-    pub fn set_load(&mut self, ohms: f64) { self.load = ohms; }
+    pub fn set_load(&mut self, ohms: R) { self.load = ohms; }
     /// The bias tremolo's rate and depth; depth 0 holds the bias still. The LFO keeps its phase.
-    pub fn set_trem(&mut self, hz: f64, depth: f64) { self.trem_hz = hz.max(0.0); self.trem_depth = depth.clamp(0.0, 1.0); }
+    pub fn set_trem(&mut self, hz: R, depth: R) { self.trem_hz = hz.max(0.0); self.trem_depth = depth.clamp(0.0, 1.0); }
 
     #[inline]
-    pub fn step(&mut self, x: f64, drive: f64) -> f64 {
+    pub fn step(&mut self, x: R, drive: R) -> R {
         if self.fault != 0 { return 0.0; }
         let d = x * drive * GRID;
         let mut bias = BIAS;
@@ -776,16 +812,16 @@ impl PushPull {
 }
 
 /// Direct convolution with the history kept twice over (cab.ts `Convolver`).
-pub struct Convolver { ir: Vec<f64>, buf: Vec<f64>, at: usize }
+pub struct Convolver { ir: Vec<R>, buf: Vec<R>, at: usize }
 
 impl Convolver {
-    pub fn new(ir: &[f64]) -> Convolver { Convolver { ir: ir.to_vec(), buf: vec![0.0; 2 * ir.len()], at: 0 } }
-    pub fn set(&mut self, ir: &[f64]) {
+    pub fn new(ir: &[R]) -> Convolver { Convolver { ir: ir.to_vec(), buf: vec![0.0; 2 * ir.len()], at: 0 } }
+    pub fn set(&mut self, ir: &[R]) {
         if ir.len() != self.ir.len() { self.buf = vec![0.0; 2 * ir.len()]; self.at = 0; }
         self.ir = ir.to_vec();
     }
     #[inline]
-    pub fn run(&mut self, x: f64) -> f64 {
+    pub fn run(&mut self, x: R) -> R {
         let n = self.ir.len();
         if n == 0 { return x; }
         self.at = (if self.at == 0 { n } else { self.at }) - 1;
@@ -801,18 +837,18 @@ impl Convolver {
 /// The power stage starts as power.ts `DEFAULT_POWER` until `set_output`; no cab until `set_cab`.
 pub struct Rig {
     circuits: Vec<Circuit>,
-    gains: Vec<f64>,
-    rest: Vec<f64>,
-    peaks: Vec<f64>,
+    gains: Vec<R>,
+    rest: Vec<R>,
+    peaks: Vec<R>,
     up: Vec<Biquad>,
     down: Vec<Biquad>,
     amp: PushPull,
     cab: Option<Convolver>,
-    input_volts: f64,
-    power: f64,
-    noise: f64,
+    input_volts: R,
+    power: R,
+    noise: R,
     steps: u64,
-    sample_rate: f64,
+    sample_rate: R,
     oversample: usize,
     /// The scope (rig.ts `setScope`): link and node, read once per output sample into a ring of `SCOPE_SAMPLES`.
     scope: Option<(usize, usize)>,
@@ -824,8 +860,8 @@ pub struct Rig {
 pub const SCOPE_SAMPLES: usize = 4096;
 
 impl Rig {
-    pub fn new(sample_rate: f64, oversample: usize, input_volts: f64, power: f64, noise: f64) -> Rig {
-        let hi = sample_rate * oversample as f64;
+    pub fn new(sample_rate: R, oversample: usize, input_volts: R, power: R, noise: R) -> Rig {
+        let hi = sample_rate * oversample as R;
         Rig {
             circuits: Vec::new(), gains: Vec::new(), rest: Vec::new(), peaks: Vec::new(),
             up: butter8(0.45 * sample_rate, hi), down: butter8(0.45 * sample_rate, hi),
@@ -835,15 +871,15 @@ impl Rig {
         }
     }
 
-    fn build(&self, desc: &[f64], i: usize) -> Option<(Circuit, f64)> {
-        let mut c = Circuit::new(desc, self.sample_rate * self.oversample as f64)?;
+    fn build(&self, desc: &[f64], i: usize) -> Option<(Circuit, R)> {
+        let mut c = Circuit::new(desc, self.sample_rate * self.oversample as R)?;
         c.noise = self.noise;
         let r = c.settle(if i > 0 { self.rest[i - 1] } else { 0.0 })?;
         Some((c, r))
     }
 
     /// Appends a link (a circuit with a volume pot ahead of it), resting on the last link's output. Its index, or None.
-    pub fn push(&mut self, desc: &[f64], gain: f64) -> Option<usize> {
+    pub fn push(&mut self, desc: &[f64], gain: R) -> Option<usize> {
         let i = self.circuits.len();
         let (c, r) = self.build(desc, i)?;
         self.circuits.push(c); self.rest.push(r); self.gains.push(gain); self.peaks.push(0.0);
@@ -859,19 +895,19 @@ impl Rig {
         }
     }
 
-    pub fn set_gain(&mut self, i: usize, g: f64) { if let Some(x) = self.gains.get_mut(i) { *x = g; } }
+    pub fn set_gain(&mut self, i: usize, g: R) { if let Some(x) = self.gains.get_mut(i) { *x = g; } }
     /// Turns pot `pot` (in netlist order) of link `i` to `at`, 0 to 1.
-    pub fn set_pot(&mut self, i: usize, pot: usize, at: f64) { if let Some(c) = self.circuits.get_mut(i) { c.set_pot(pot, at); } }
-    pub fn set_power(&mut self, p: f64) { self.power = p; }
-    pub fn set_noise(&mut self, n: f64) { self.noise = n; for c in &mut self.circuits { c.noise = n; } }
+    pub fn set_pot(&mut self, i: usize, pot: usize, at: R) { if let Some(c) = self.circuits.get_mut(i) { c.set_pot(pot, at); } }
+    pub fn set_power(&mut self, p: R) { self.power = p; }
+    pub fn set_noise(&mut self, n: R) { self.noise = n; for c in &mut self.circuits { c.noise = n; } }
     /// The power stage's parts, fresh (rig.ts builds it from `RigSpec.output` the same way).
-    pub fn set_output(&mut self, pairs: f64, sag: f64, load: f64) {
-        self.amp = PushPull::new(pairs, sag, load, self.sample_rate * self.oversample as f64);
+    pub fn set_output(&mut self, pairs: R, sag: R, load: R) {
+        self.amp = PushPull::new(pairs, sag, load, self.sample_rate * self.oversample as R);
     }
-    pub fn set_load(&mut self, ohms: f64) { self.amp.set_load(ohms); }
-    pub fn set_trem(&mut self, hz: f64, depth: f64) { self.amp.set_trem(hz, depth); }
+    pub fn set_load(&mut self, ohms: R) { self.amp.set_load(ohms); }
+    pub fn set_trem(&mut self, hz: R, depth: R) { self.amp.set_trem(hz, depth); }
     /// The cabinet's impulse response at the rig's sample rate; empty for no cab.
-    pub fn set_cab(&mut self, ir: &[f64]) {
+    pub fn set_cab(&mut self, ir: &[R]) {
         match (&mut self.cab, ir.is_empty()) {
             (_, true) => self.cab = None,
             (Some(c), false) => c.set(ir),
@@ -893,7 +929,7 @@ impl Rig {
         n
     }
     pub fn fault(&self) -> u32 { self.amp.fault }
-    pub fn supply(&self) -> f64 { self.amp.supply }
+    pub fn supply(&self) -> R { self.amp.supply }
 
     /// Mono, in place: full scale ±1 in, volts at the speaker out (each sample is read before it is written).
     pub fn process(&mut self, io: &mut [f32]) {
@@ -904,7 +940,7 @@ impl Rig {
         for s in 0..n {
             let mut acc = 0.0;
             for k in 0..os {
-                let mut x = chain(&mut self.up, if k == 0 { io[s] as f64 * self.input_volts * os as f64 } else { 0.0 });
+                let mut x = chain(&mut self.up, if k == 0 { io[s] as R * self.input_volts * os as R } else { 0.0 });
                 for i in 0..self.circuits.len() {
                     let r = if i > 0 { self.rest[i - 1] } else { 0.0 };
                     x = self.circuits[i].step(r + (x - r) * self.gains[i]);
@@ -930,73 +966,8 @@ impl Rig {
     }
     pub fn links(&self) -> usize { self.circuits.len() }
     pub fn misses(&self) -> u64 { self.circuits.iter().map(|c| c.misses).sum() }
-    pub fn iterations_per_step(&self) -> f64 {
-        self.circuits.iter().map(|c| c.iterations).sum::<u64>() as f64 / (self.steps.max(1)) as f64
+    pub fn iterations_per_step(&self) -> R {
+        self.circuits.iter().map(|c| c.iterations).sum::<u64>() as R / (self.steps.max(1)) as R
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    fn part(kind: f64, n: [f64; 4], v0: f64, v1: f64, flag: f64) -> [f64; PART] { [kind, n[0], n[1], n[2], n[3], v0, v1, 0.0, 0.0, 0.0, 0.0, flag] }
-
-    #[test]
-    fn a_divider_halves_and_a_bad_netlist_is_refused() {
-        // in -R- out -R- gnd
-        let mut d = vec![2.0, 0.0, 1.0, 2.0];
-        d.extend(part(0.0, [0.0, 1.0, 0.0, 0.0], 1e3, 0.0, 0.0));
-        d.extend(part(0.0, [1.0, -1.0, 0.0, 0.0], 1e3, 0.0, 0.0));
-        let mut c = Circuit::new(&d, 48000.0).unwrap();
-        c.settle(0.0).unwrap();
-        assert!((c.step(1.0) - 0.5).abs() < 1e-9);
-        d[5] = 9.0; // a node that doesn't exist
-        assert!(Circuit::new(&d, 48000.0).is_none());
-        assert!(Circuit::new(&d[..7], 48000.0).is_none());
-    }
-
-    #[test]
-    fn a_capped_clipper_stays_under_its_cap_and_near_the_full_solve() {
-        // in -1k- out, two diodes and 10 nF from out to ground, driven hard: 2 V at 220 Hz.
-        let mut d = vec![2.0, 0.0, 1.0, 4.0];
-        d.extend(part(0.0, [0.0, 1.0, 0.0, 0.0], 1e3, 0.0, 0.0));
-        d.extend(part(3.0, [1.0, -1.0, 0.0, 0.0], 2.52e-9, 1.752, 0.0));
-        d.extend(part(3.0, [-1.0, 1.0, 0.0, 0.0], 2.52e-9, 1.752, 0.0));
-        d.extend(part(1.0, [1.0, -1.0, 0.0, 0.0], 1e-8, 0.0, 0.0));
-        let sr = 48000.0;
-        let (mut full, mut capped) = (Circuit::new(&d, sr).unwrap(), Circuit::new(&d, sr).unwrap());
-        full.settle(0.0).unwrap(); capped.settle(0.0).unwrap();
-        capped.max_iterations = 3;
-        let (mut worst, mut most) = (0.0f64, 0u64);
-        for i in 0..4800 {
-            let vin = 2.0 * (2.0 * PI * 220.0 * i as f64 / sr).sin();
-            let before = capped.iterations;
-            let (a, b) = (full.step(vin), capped.step(vin));
-            most = most.max(capped.iterations - before);
-            worst = worst.max((a - b).abs());
-        }
-        assert_eq!(full.misses, 0);
-        assert!(capped.misses > 0, "the cap never bit");
-        assert!(most <= 3);
-        assert!(worst < 0.05, "capped output {worst} V off");
-    }
-
-    #[test]
-    fn the_tube_tables_match_libm() {
-        let t = tables();
-        let rel = |a: f64, b: f64| ((a - b) / b).abs();
-        // Across where the tubes play: u (plate) about -40..40, Cg·vgk -14..40.
-        for i in 0..=8000 {
-            let x = -40.0 + i as f64 * 0.01;
-            let (l, sg) = softplus(t, x);
-            assert!(rel(l, x.exp().ln_1p()) < 1e-7, "softplus({x})");
-            assert!((sg - 1.0 / (1.0 + (-x).exp())).abs() < 1e-7, "sigmoid({x})");
-        }
-        // Plate E1 and the grid's softplus/Cg run from nearly nothing to tens of volts.
-        for i in 0..=4000 {
-            let x = 10f64.powf(-30.0 + i as f64 * 0.01);
-            assert!(rel(t.plate.at(x), x.powf(EX)) < 1e-9, "x^1.4 at {x}");
-            assert!(rel(t.grid.at(x), x.powf(XI - 1.0)) < 1e-9, "x^0.354 at {x}");
-        }
-        assert_eq!(t.plate.at(1e-310), 0.0);
-    }
-}
