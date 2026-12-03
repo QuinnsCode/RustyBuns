@@ -1,5 +1,5 @@
 // Shots of every eqosys surface in each skin, for a round of the skin climb (#4274): the house look, Two Fronts, Mythic
-// Masters and Skate Tech Park, at phone (390x844, 2x) and desktop (1024x700) size, plus the account chip close up at 1x
+// Masters and Skate Tech Park, at phone (390x844, 2x), tablet (820x1180) and desktop (1024x700) size, plus the account chip close up at 1x
 // and 3x so the badge can be compared across screens. JPEGs land in the folder you name.
 //
 //   bun scripts/skin-shots.ts packages/util/docs/shots-2026-11-15-round9 before
@@ -10,8 +10,8 @@ import { launchChrome, load, openTab } from "./chrome.ts";
 import { skinServer } from "../packages/util/test/skin-server.ts";
 
 help(import.meta.path);
-const [dir, tag = "now"] = process.argv.slice(2);
-if (!dir) throw new Error("usage: bun scripts/skin-shots.ts <dir> [tag]");
+const [dir, tag = "now", more = ""] = process.argv.slice(2); // more: query added to every page, as "&stickers=b" for one take of a taste round
+if (!dir) throw new Error("usage: bun scripts/skin-shots.ts <dir> [tag] [more]");
 mkdirSync(dir, { recursive: true });
 
 const server = await skinServer({ fonts: true });
@@ -28,8 +28,10 @@ const shoot = async (file: string, query: string, size: { w: number; h: number }
 };
 
 try {
-  for (const [name, query] of [["house", "?house"], ["two-fronts", "?game=two-fronts"], ["mythic-masters", "?game=mythic-masters"], ["skate-tech-park", "?game=skate-tech-park"]] as const) {
+  for (let [name, query] of [["house", "?house"], ["two-fronts", "?game=two-fronts"], ["mythic-masters", "?game=mythic-masters"], ["skate-tech-park", "?game=skate-tech-park"]] as const) {
+    query += more;
     await shoot(`${name}-desktop`, query, { w: 1024, h: 700 });
+    await shoot(`${name}-tablet`, query, { w: 820, h: 1180 }, { mobile: true });
     await shoot(`${name}-phone`, query, { w: 390, h: 844 }, { mobile: true });
     await shoot(`${name}-phone-panels`, `${query}&closed`, { w: 390, h: 844 }, { mobile: true });
     for (const scale of [1, 3]) await shoot(`${name}-chip-${scale}x`, `${query}&closed`, { w: 1024, h: 700 }, { scale, clip: ".eq-chip" });
