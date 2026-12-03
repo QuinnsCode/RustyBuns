@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { clamp, lerp, mulberry32 } from "@rustybuns/util";
+import { autoQuality, pickQuality, QUALITY } from "@rustybuns/util/quality";
 import type { Country } from "./countries.ts";
 import { arc, destination, toLatLon, toVec, type LatLon } from "./geo.ts";
 import { sampleWind, type WindLevel } from "./grib2.ts";
@@ -20,6 +21,7 @@ const fromV3 = (v: THREE.Vector3): LatLon => toLatLon([v.x, -v.z, v.y]);
 
 export class Globe {
   private renderer: THREE.WebGLRenderer;
+  private quality: ReturnType<typeof autoQuality>;
   private scene = new THREE.Scene();
   private camera: THREE.PerspectiveCamera;
   private controls: OrbitControls;
@@ -53,8 +55,11 @@ export class Globe {
   onPick: ((p: LatLon) => void) | null = null;
 
   constructor(private canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    // The sea shader fills every pixel: a software GL (CI's runners, an old laptop) or a weak phone starts on the low tier
+    // (1x, no antialias) and a run that stays slow steps itself down, or a 2x canvas draws a frame in seconds (#6280).
+    const tier = pickQuality().quality;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: QUALITY[tier].antialias, alpha: false });
+    this.quality = autoQuality(this.renderer, [], { quality: tier });
     this.scene.background = new THREE.Color(0x050b14);
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.01, 50);
     this.camera.position.set(0, 0.8, 2.6);
@@ -250,6 +255,7 @@ export class Globe {
     this.controls.update();
     this.skin.tick(dt, this.camera.position.length());
     this.advect(dt);
+    this.quality.tick(performance.now());
     this.renderer.render(this.scene, this.camera);
   }
 
