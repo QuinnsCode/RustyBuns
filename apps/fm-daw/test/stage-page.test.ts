@@ -3,7 +3,7 @@
 // roll History back a save; Lock in, find the order under Old, and open it as The Event, whose jam room plays that PA.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab, until as pageUntil } from "../../../scripts/chrome.ts";
-import { chrome, hasChrome, useBrowser, vite } from "./browser-kit.ts";
+import { chrome, hasChrome, noDraws, useBrowser, vite } from "./browser-kit.ts";
 
 setDefaultTimeout(240_000); // vite serves cold, software GL, then a jam room
 useBrowser("--autoplay-policy=no-user-gesture-required");
@@ -32,6 +32,9 @@ test.skipIf(!hasChrome)("build a show: field, stage, two stacks, test it, move o
   };
   const floor = async (x: number, z: number) => { const [px, py] = await tab.eval<[number, number]>(`qstage.screen(${x}, ${z})`); await mouse(px, py); };
   try {
+    // the planner and the event's room are 3D scenes in software GL: each press waits on a frame, and nothing here reads
+    // pixels (a press on the floor is qstage.screen's sum), so the frames skip the drawing
+    await noDraws(tab);
     await load(chrome.cdp, tab, `${vite.url}rooms.html`, 0);
     await until("!!window.qstage");
     await press("#stage-plus");

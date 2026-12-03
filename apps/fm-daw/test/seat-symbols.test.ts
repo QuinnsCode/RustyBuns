@@ -4,7 +4,7 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { CAB_IDS, CABS, cabIR, DEFAULT_MIC, gainAt, runRig } from "@rustybuns/gear/circuit";
 import { load, openTab, until } from "../../../scripts/chrome.ts";
-import { chrome, hasChrome, useBrowser, vite } from "./browser-kit.ts";
+import { chrome, hasChrome, noDraws, useBrowser, vite } from "./browser-kit.ts";
 import { rigSpec } from "../src/amp/live.ts";
 import { BOARD_CABS, loopBack, newBoard, addPedal, PEDAL_IDS, removePedal } from "../src/amp/board-rig.ts";
 import { PEDALS } from "../src/circuit/amps.ts";
@@ -20,50 +20,54 @@ test.skipIf(!hasChrome)("from the keys: piano, mic, guitar and pedals, amp and c
     await until(tab, `!!document.querySelector('[data-seat="${id}"]')`, `the ${id} symbol`, 30_000);
     await page(`document.querySelector('[data-seat="${id}"]').click()`);
   };
-  await load(chrome.cdp, tab, `${vite.url}jam.html?start=keys`, 0);
-  await until(tab, `new URLSearchParams(location.search).get("sit") === "keys" && !!window.qjam && !!document.getElementById("play")`, "the room", 60_000);
-  await page(`document.getElementById("play").click()`);
-  await until(tab, `qjam.state().you.seat === "keys"`, "sat at the keys", 60_000);
+  // the jam room in software GL: nothing here reads pixels, so the frames skip the drawing; and the tab shuts after,
+  // where it used to go on drawing the room under the rest of the lane's files
+  await noDraws(tab);
+  try {
+    await load(chrome.cdp, tab, `${vite.url}jam.html?start=keys`, 0);
+    await until(tab, `new URLSearchParams(location.search).get("sit") === "keys" && !!window.qjam && !!document.getElementById("play")`, "the room", 60_000);
+    await page(`document.getElementById("play").click()`);
+    await until(tab, `qjam.state().you.seat === "keys"`, "sat at the keys", 60_000);
 
-  // the keys: the live room's synth to the piano and back
-  expect(await page<string>("qjam.seat().keys")).toBe("synth");
-  await press("keys");
-  await until(tab, `qjam.seat().voice === "tine-ep" && qjam.seat().keys === "piano"`, "the piano");
-  await press("keys");
-  await until(tab, `qjam.seat().voice === "wood-poly"`, "the synth again");
+    // the keys: the live room's synth to the piano and back
+    expect(await page<string>("qjam.seat().keys")).toBe("synth");
+    await press("keys");
+    await until(tab, `qjam.seat().voice === "tine-ep" && qjam.seat().keys === "piano"`, "the piano");
+    await press("keys");
+    await until(tab, `qjam.seat().voice === "wood-poly"`, "the synth again");
 
-  // the mic, from the keys seat; then a guitar in its place, on a board with one pedal
-  await press("mic");
-  await until(tab, `qjam.guitars().input === "mic"`, "the mic in", 30_000);
-  await press("guitar");
-  await until(tab, `qjam.guitars().input === "guitar" && qjam.seat().onBoard`, "the guitar in", 30_000);
-  await until(tab, `document.querySelectorAll(".seat-pedal").length === 1`, "a board with one pedal");
+    // the mic, from the keys seat; then a guitar in its place, on a board with one pedal
+    await press("mic");
+    await until(tab, `qjam.guitars().input === "mic"`, "the mic in", 30_000);
+    await press("guitar");
+    await until(tab, `qjam.guitars().input === "guitar" && qjam.seat().onBoard`, "the guitar in", 30_000);
+    await until(tab, `document.querySelectorAll(".seat-pedal").length === 1`, "a board with one pedal");
 
-  // the plus: a second pedal lands at the end; a drag from it back to the first loops it
-  await press("add");
-  await press("add-fuzz");
-  await until(tab, `qjam.seat().board.pedals.map((p) => p.pedal).join() === "drive,fuzz"`, "the fuzz at the end");
-  await page(`(() => {
-    const [a, b] = document.querySelectorAll(".seat-pedal b"), r = a.getBoundingClientRect(), x = r.x + 4, y = r.y + 4;
-    b.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 1 }));
-    a.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 1, clientX: x, clientY: y }));
-  })()`);
-  await until(tab, `qjam.seat().board.back?.from === 1 && qjam.seat().board.back?.to === 0`, "the loop back");
+    // the plus: a second pedal lands at the end; a drag from it back to the first loops it
+    await press("add");
+    await press("add-fuzz");
+    await until(tab, `qjam.seat().board.pedals.map((p) => p.pedal).join() === "drive,fuzz"`, "the fuzz at the end");
+    await page(`(() => {
+      const [a, b] = document.querySelectorAll(".seat-pedal b"), r = a.getBoundingClientRect(), x = r.x + 4, y = r.y + 4;
+      b.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 1 }));
+      a.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 1, clientX: x, clientY: y }));
+    })()`);
+    await until(tab, `qjam.seat().board.back?.from === 1 && qjam.seat().board.back?.to === 0`, "the loop back");
 
-  // the head and the cabinet from their pictures
-  await press("amp");
-  await press("head-clean");
-  await press("cab-4x12");
-  await until(tab, `qjam.seat().board.amp === "clean" && qjam.seat().board.cab === "4x12"`, "the picks");
-  await press("guitar");
-  await until(tab, `qjam.guitars().mine === null`, "the guitar out");
+    // the head and the cabinet from their pictures
+    await press("amp");
+    await press("head-clean");
+    await press("cab-4x12");
+    await until(tab, `qjam.seat().board.amp === "clean" && qjam.seat().board.cab === "4x12"`, "the picks");
+    await press("guitar");
+    await until(tab, `qjam.guitars().mine === null`, "the guitar out");
 
-  // stood at the Design desk, its three ways on
-  await page(`qjam.stand(); const d = qjam.seat().desk; qjam.walkTo(d.x, d.z)`);
-  await until(tab, `qjam.seat().design`, "at the desk", 30_000);
-  await press("design");
-  await until(tab, `[...document.querySelectorAll('#seat-panel a')].map((a) => a.getAttribute("href")).join() === "/rooms.html#party,/rooms.html,/speakers.html"`, "the three ways on");
-
+    // stood at the Design desk, its three ways on
+    await page(`qjam.stand(); const d = qjam.seat().desk; qjam.walkTo(d.x, d.z)`);
+    await until(tab, `qjam.seat().design`, "at the desk", 30_000);
+    await press("design");
+    await until(tab, `[...document.querySelectorAll('#seat-panel a')].map((a) => a.getAttribute("href")).join() === "/rooms.html#party,/rooms.html,/speakers.html"`, "the three ways on");
+  } finally { await tab.close(); }
 });
 
 test("a loop back and the cabinet change what a board sounds like, and the lists the wire checks match the circuits", () => {

@@ -201,6 +201,8 @@ export const Journey = obj({
   hunts: opt(rec(int(0, 4), 500)),
   /** Nights begun on this journey (src/world/night.ts); missing until the first, which Gary walks with you. */
   nights: opt(int(0, 1_000_000)),
+  /** 1 once the Book has said what ink is (src/ink.ts), on the journey's first fight with ink. */
+  inked: opt(int(0, 1)),
   /** The Book's talks (src/book.ts): which it has had, the reply you gave to each, and what it calls you now. */
   talk: opt(obj({
     heard: arr(str(40), 500, { drop: true }), said: rec(str(32), 500), nick: opt(str(40)),
