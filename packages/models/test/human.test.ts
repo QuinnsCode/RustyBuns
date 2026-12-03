@@ -70,3 +70,29 @@ test("the hair and hats marked soon are the ones it wears as something else", ()
     }
   }
 });
+
+test("the skin changes by zone at no cost in triangles: coarse and oily on the nose, fine on the cheek, plain on the neck", () => {
+  // the figure the climb's shots are of (#6405): its triangle count before the skin had zones
+  const shot = human("average", { top: "puffer", hair: "short", hat: "none", pack: true }, {}, 1);
+  expect(shot.mesh.geometry.index!.count / 3).toBe(25148);
+  const outfit = { top: "tee", hair: "short", hat: "none" } as const;
+  const a = human("average", outfit, {}, 3), again = human("average", outfit, {}, 3);
+  const g = a.mesh.geometry, pos = g.getAttribute("position"), surface = g.getAttribute("surface"), zone = g.getAttribute("zone");
+  expect([...again.mesh.geometry.getAttribute("zone").array]).toEqual([...zone.array]);
+  const skin = [...Array(pos.count).keys()].filter((i) => surface.getX(i) === 1);
+  const front = (pick: (i: number) => boolean) => skin.filter(pick).reduce((best, i) => (pos.getZ(i) > pos.getZ(best) ? i : best));
+  const tip = front((i) => pos.getY(i) > a.height - 0.3);
+  const cheek = front((i) => Math.abs(Math.abs(pos.getX(i)) - 0.04) < 0.005 && Math.abs(pos.getY(i) - pos.getY(tip)) < 0.01);
+  const [fine, coarse, oily] = [0, 1, 2].map((k) => (i: number) => zone.array[i * 3 + k]!);
+  expect(coarse!(tip)).toBeGreaterThan(0.8);
+  expect(oily!(tip)).toBeGreaterThan(0.6);
+  expect(fine!(tip)).toBeLessThan(0.2);
+  expect(fine!(cheek)).toBeGreaterThan(0.5);
+  expect(coarse!(cheek)).toBeLessThan(0.2);
+  // the neck: the bare skin under the chin (the chin is about 7 cm under the nose tip; the tee's collar is a few cm lower,
+  // and the hands, 40 cm down, are out of reach)
+  const neck = skin.filter((i) => pos.getY(i) < pos.getY(tip) - 0.075 && pos.getY(i) > pos.getY(tip) - 0.3);
+  expect(neck.length).toBeGreaterThan(20);
+  for (const i of neck) expect(fine!(i) + coarse!(i) + oily!(i)).toBe(0);
+  for (const h of [shot, a, again]) h.dispose();
+});
