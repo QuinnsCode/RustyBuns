@@ -1,4 +1,4 @@
-// The circuit amp in Rust (native/crates/fm_daw/src/circuit.rs), compiled into
+// The circuit amp in Rust (native/crates/q_amp/src/solver.rs), compiled into
 // the same wasm as the engine, behind the same knobs as `Rig` in rig.ts.
 import type { Exports } from "../engine/wasm.ts";
 import { DEFAULT_POWER, SCOPE_SAMPLES, cabIR, encodeNetlist, nodeNumbers, type Fault, type Mic, type Netlist, type RigSpec, type ScopeAt, type Trem } from "@rustybuns/gear/circuit";
