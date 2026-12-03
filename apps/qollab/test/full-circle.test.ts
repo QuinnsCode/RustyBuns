@@ -215,3 +215,14 @@ test.skipIf(noChrome)("the invited friend plays in the inviter's room", async ()
   expect(b.names.sort()).toEqual(["Bo", "Cy"]);
   for (const tab of [inviter, invitee]) expect(tab.noise.filter((n) => n.startsWith("uncaught"))).toEqual([]);
 }, 60_000);
+
+// Both leave (the tab goes elsewhere) and come back to the game's plain address, as the Library's Play opens it: no link, no
+// code to type, and each sits in the same room on the same seat. The host had no link to come back by before (the party was lost).
+test.skipIf(noChrome)("leaving and coming back, both are still in the room, on their own seats", async () => {
+  const before = await Promise.all([inviter, invitee].map(async (tab) => (await party(tab))!));
+  for (const tab of [inviter, invitee]) { await load(chrome!.cdp, tab, "about:blank", 0); await load(chrome!.cdp, tab, vite!.url, 0); }
+  for (const tab of [inviter, invitee]) await waitFor(tab, "back in the room", `window.starterGame?.state().party?.room`, 15_000, "window.starterGame?.state()");
+  const after = await Promise.all([inviter, invitee].map(async (tab) => (await party(tab))!));
+  expect(after.map((p) => [p.room, p.seat, p.host])).toEqual(before.map((p) => [p.room, p.seat, p.host]));
+  for (const tab of [inviter, invitee]) expect(tab.noise.filter((n) => n.startsWith("uncaught"))).toEqual([]);
+}, 60_000);

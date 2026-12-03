@@ -281,6 +281,14 @@ export type Binding =
       /** With local "pglite": SQL migrations applied to it at boot, Drizzle's (0000_name.sql) or
        *  Prisma's (<timestamp>_name/migration.sql), tracked in rb_migrations. */
       migrationsDir?: string;
+      /**
+       * "do": in an EPHEMERAL stage (a preview, `--stage pr-<n>`) the edge twin is Postgres in a Durable Object instead
+       * of Hyperdrive: no Neon branch, no NEON_API_KEY, nothing made at deploy. env.NAME keeps Hyperdrive's shape; its
+       * URL names the person's DO (`person`, the app's name unless set) and the stage's env in it (schema env_<stage>).
+       * The `Pg` class runs in a Worker of its own (`worker`, "rustybuns-pg" unless set), deployed once. A REAL stage
+       * keeps the Hyperdrive over `urlSecret` or `origin.neon`. The Worker needs to be bundled by the stack (no builtMain).
+       */
+      edge?: "do" | { do: { person?: string; worker?: string } };
     }
   | { type: "var"; value: string }
   | {

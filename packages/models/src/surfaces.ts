@@ -74,6 +74,13 @@ export const SURFACES = {
   coat: { dir: "plastic", tile: 0.35, tint: 0x8c8c8c, roughness: 1, metalness: 0, color: true, normalScale: 0.45, wear: { chip: 0x6a6866, stipple: 1.4, scuff: 0.45, matte: 0.82, speck: 1 } },
   /** A line array box's side cheeks: an olive-grey pebble-coat panel (flat colour, no photo map), set off against the black shell. */
   cheek: { dir: "plastic", tile: 0.35, tint: 0x3a3c33, roughness: 0.92, metalness: 0, normalScale: 0.8, wear: { chip: 0x9a988c, stipple: 1.4, scuff: 0.3, matte: 0.75, speck: 1, fleck: 0.5 } },
+  /** The 12" hung box's shell (the VTX A12's): a near-black sprayed coat with a fine, tight texture and no pale
+   * granules, a low satin that gives back little of the sky, so its edges catch a soft highlight and it stays black; rubbed dark grey where
+   * it wears. */
+  jet: { dir: "plastic", tile: 0.35, tint: 0x1a1b1c, roughness: 0.62, metalness: 0, normalScale: 0.6, env: 0.6, wear: { chip: 0x3c3d3f, stipple: 1.8, scuff: 0.35, matte: 0.58, speck: 0.1, fleck: 0.25 } },
+  /** That box's rigging plates, lugs and angle pocket: black powder-coated steel with a satin sheen, worn to bare
+   * steel at the corners. */
+  rig: { dir: "steel", tile: 0.5, tint: 0x1b1c1e, roughness: 0.42, metalness: 0.55, normalScale: 0.3, env: 0.7, wear: { chip: 0x8e9095, metal: 1, stipple: 0.3, scuff: 0.5, matte: 0.4 } },
   /** A dance-stack horn's lining: bright silver paint on moulded fibreglass with a soft sheen (as the Res2 photo shows it) (flat colour, the plastic's fine relief),
    * greyed where hands and road dust have rubbed it, scuffed where the boxes are stacked. */
   horn: { dir: "plastic", tile: 0.35, tint: 0xaaadb0, roughness: 0.3, metalness: 0.58, normalScale: 0.18, wear: { chip: 0x7d786d, stipple: 0.35, scuff: 0.7, matte: 0.45 } },
@@ -247,7 +254,7 @@ function patch(material: THREE.MeshStandardMaterial, backing: number, wear?: Wea
 export function gearSurfaces(opts: SurfaceOptions): { look: GearLook; ready: Promise<void> } {
   const flat = gearLook(), loader = opts.loader ?? new THREE.TextureLoader();
   const pick = (name: SurfaceName) => surface(name, { ...opts, loader });
-  const parts = { paint: pick("plastic"), grille: pick("grille"), metal: pick("aluminium"), rubber: pick("rubber"), panel: pick("steel"), tolex: pick("tolex"), mesh: pick("mesh"), coat: pick("coat"), cheek: pick("cheek"), horn: pick("horn"), grime: pick("grime"), violet: pick("violet"), satin: pick("satin"), facet: pick("horn"), hollow: pick("satin"), shade: pick("violet"), turbo: pick("turbo") };
+  const parts = { paint: pick("plastic"), grille: pick("grille"), metal: pick("aluminium"), rubber: pick("rubber"), panel: pick("steel"), tolex: pick("tolex"), mesh: pick("mesh"), coat: pick("coat"), cheek: pick("cheek"), jet: pick("jet"), rig: pick("rig"), horn: pick("horn"), grime: pick("grime"), violet: pick("violet"), satin: pick("satin"), facet: pick("horn"), hollow: pick("satin"), shade: pick("violet"), turbo: pick("turbo") };
   // the violet down a horn cell, darkened per vertex toward the throat (gear.ts's `fade`)
   parts.shade.material.vertexColors = true;
   // the Res2's horn lining, and its coat down the bass mouth: shade baked into each vertex (gear.ts's `shaded`)
@@ -260,6 +267,6 @@ export function gearSurfaces(opts: SurfaceOptions): { look: GearLook; ready: Pro
   lid.map = null;
   const lidReady = parts.paint.ready.then(() => { lid.normalMap = parts.paint.material.normalMap; lid.roughnessMap = parts.paint.material.roughnessMap; lid.needsUpdate = true; });
   const look: GearLook = { ...flat, paint: parts.paint.material, grille: parts.grille.material, metal: parts.metal.material, rubber: parts.rubber.material, panel: parts.panel.material, tolex: parts.tolex.material, lid,
-    mesh: parts.mesh.material, coat: parts.coat.material, cheek: parts.cheek.material, horn: parts.horn.material, grime: parts.grime.material, violet: parts.violet.material, satin: parts.satin.material, facet: parts.facet.material, hollow: parts.hollow.material, shade: parts.shade.material, turbo: parts.turbo.material };
+    mesh: parts.mesh.material, coat: parts.coat.material, cheek: parts.cheek.material, jet: parts.jet.material, rig: parts.rig.material, horn: parts.horn.material, grime: parts.grime.material, violet: parts.violet.material, satin: parts.satin.material, facet: parts.facet.material, hollow: parts.hollow.material, shade: parts.shade.material, turbo: parts.turbo.material };
   return { look, ready: Promise.all([...Object.values(parts).map((p) => p.ready), lidReady]).then(() => {}) };
 }

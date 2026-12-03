@@ -2,14 +2,14 @@
 // Each ride loads a park at a spawn the way a player does (the page settles, nobody touches anything for 4 s), then
 // rides a fixed line through the agent tools (push, carve, ollie, a flick, jets), with a frame every second and the
 // board's numbers every quarter second. Frames are `<ride>-<nn>.jpg`; `trace.json` has the numbers. A judge reads
-// BEFORE (main) next to NOW (the branch).
+// BEFORE (main) next to NOW (the branch). `--feel a|b|c` rides one of the side-of-a-piece feels (SIDE_FEELS in src/sim.ts).
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { launchChrome, load, openTab, startVite } from "../../../scripts/chrome.ts";
 
 const arg = (k: string) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : undefined);
 const out = resolve(process.argv[2] ?? "dist/feel");
-const parks = (arg("--park") ?? "half-dome,yosemite-falls").split(",");
+const parks = (arg("--park") ?? "half-dome,yosemite-falls").split(","), feel = arg("--feel") ? `&feel=${arg("--feel")}` : "";
 mkdirSync(out, { recursive: true });
 
 const LINE = [
@@ -29,7 +29,7 @@ const trace: Record<string, unknown[]> = {};
 try {
   const tab = await openTab(chrome.cdp, { w: 960, h: 540 });
   for (const park of parks) {
-    await load(chrome.cdp, tab, `${server.url}?level=${park}`, 5000);
+    await load(chrome.cdp, tab, `${server.url}?level=${park}${feel}`, 5000);
     const spawns = await tab.eval<string[]>(`__commands.run("skate_parks", {}).then((r) => (r.starts ?? []).filter((s) => !["rail", "balance", "vert"].includes(s)))`).catch(() => [] as string[]);
     for (const spawn of spawns.slice(0, 3)) {
       const id = `${park}-${spawn.replace(/\W+/g, "-")}`, rows: unknown[] = (trace[id] = []);

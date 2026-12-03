@@ -333,11 +333,21 @@ export async function startVite(cwd: string, node = needsNode(cwd)): Promise<{ u
   const port = await freePort();
   const server = Bun.spawn(["bun", ...(node ? [] : ["--bun"]), "x", "vite", "--port", String(port), "--strictPort", "--host", "127.0.0.1"], { cwd, stdout: "pipe", stderr: "pipe", env: { ...process.env, BROWSER: "none" } });
   const url = `http://127.0.0.1:${port}/`;
+  // Read vite's output as it comes: an unread pipe can fill and stall vite before it serves, and the last lines say
+  // why it never came up (#7012).
+  let said = "";
+  const read = (s: ReadableStream<Uint8Array>) => (async () => {
+    const text = new TextDecoder();
+    for await (const c of s) said = (said + text.decode(c, { stream: true })).slice(-8000);
+  })().catch(() => {});
+  const drained = Promise.all([read(server.stdout), read(server.stderr)]);
+  const tail = () => said.trim().split("\n").slice(-8).join("\n");
   for (let i = 0; i < 120; i++) {
-    if (server.exitCode !== null) throw new Error((await new Response(server.stderr).text() || await new Response(server.stdout).text()).trim().split("\n").slice(-8).join("\n") || `vite exited ${server.exitCode}`);
+    if (server.exitCode !== null) { await drained; throw new Error(tail() || `vite exited ${server.exitCode}`); }
     if (await fetch(url).then((r) => r.ok, () => false)) return { url, stop: () => server.kill() };
     await Bun.sleep(500);
   }
   server.kill();
-  throw new Error("dev server not up after 60s");
+  await drained;
+  throw new Error(`dev server not up after 60s${said.trim() ? `; vite said:\n${tail()}` : ", and vite printed nothing"}`);
 }

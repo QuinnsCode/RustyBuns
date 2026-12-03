@@ -13,5 +13,10 @@
   "start": "Start",
   "invite": "Invite",
   "inviteCopied": "Invite link copied: whoever opens it and signs in lands in this party.",
-  "inviteSignIn": "You were invited to a party: sign in to join it."
+  "inviteSignIn": "You were invited to a party: sign in to join it.",
+  "hostNext": "Hand out the code or the Invite link, then press Start once everyone is Ready.",
+  "guestNext": "Press Ready when you are. The host starts the round.",
+  "readyNext": "You're ready. The host starts the round.",
+  "allReady": "Everyone is ready: press Start.",
+  "leave": "Leave"
 }
