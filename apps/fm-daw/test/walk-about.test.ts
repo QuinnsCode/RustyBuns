@@ -1,16 +1,18 @@
-// Walking about a room: an easy walk, Shift's speed walk, a hop everyone else sees, and the lantern in your hand
+// Walking about a room: a brisk walk, Shift's run (the same pace in the gear room), never through a wall, a hop everyone else sees, and the lantern in your hand
 // swinging on its handle as you go and stop, and up and over a bank out of doors. Two jams on one live line, no DOM.
 import { expect, test } from "bun:test";
 import * as THREE from "three";
-import { BRISK, WALK, body, cameraPose, hear, hop, newJam, sit, step } from "../src/studio/jam.ts";
+import { body, cameraPose, hear, hop, newJam, sit, step } from "../src/studio/jam.ts";
+import { PACE } from "../src/studio/walk.ts";
+import { newRoom, step as roomStep } from "../src/room/room.ts";
 import { roomField } from "../src/studio/pa-room.ts";
 import { Swing, WEIGHT } from "../src/studio/lanterns.ts";
 import { DESERT_GATHERING } from "../src/studio/rooms/desert-gathering.ts";
 
 const tick = 1 / 60;
-const run = (j: ReturnType<typeof newJam>, s: number, brisk = false) => { for (let t = 0; t < s; t += tick) step(j, tick, { forward: 1, right: 0, turn: 0, brisk }); };
+const run = (j: ReturnType<typeof newJam>, s: number, fast = false, dt = tick) => { for (let n = Math.round(s / dt); n > 0; n--) step(j, dt, { forward: 1, right: 0, turn: 0, run: fast }); };
 
-test("Shift speed walks, Space hops a little and lands, and the other people in the room see the hop", () => {
+test("Shift runs twice as far as a walk in every room and never through a wall, Space hops a little and lands, and the other people in the room see the hop", () => {
   const me = newJam(DESERT_GATHERING), them = newJam(DESERT_GATHERING);
   // turned toward the open middle of the room, so nothing stops the walk
   me.me.yaw = Math.atan2(me.me.x, me.me.z);
@@ -19,9 +21,30 @@ test("Shift speed walks, Space hops a little and lands, and the other people in 
   const walked = Math.hypot(me.me.x - start.x, me.me.z - start.z);
   const was = { x: me.me.x, z: me.me.z };
   run(me, 0.5, true);
-  const brisk = Math.hypot(me.me.x - was.x, me.me.z - was.z);
-  expect(walked).toBeCloseTo(WALK * 0.5, 1);
-  expect(brisk).toBeCloseTo(BRISK * 0.5, 1);
+  const ran = Math.hypot(me.me.x - was.x, me.me.z - was.z);
+  expect(walked).toBeCloseTo(PACE.walk * 0.5, 1);
+  expect(ran).toBeCloseTo(PACE.run * 0.5, 1);
+  expect(ran).toBeGreaterThan(1.9 * walked);
+
+  // The gear room walks at the same pace, and Shift runs there too.
+  const gear = newRoom(), from = { x: gear.you.x, z: gear.you.z };
+  gear.you.yaw = 0; gear.you.pitch = 0;
+  const go = (s: number, fast: boolean) => { for (let n = Math.round(s / tick); n > 0; n--) roomStep(gear, tick, { forward: 0, right: 1, turn: 0, run: fast }); };
+  go(0.25, false);
+  const gearWalk = Math.hypot(gear.you.x - from.x, gear.you.z - from.z), mid = { x: gear.you.x, z: gear.you.z };
+  go(0.25, true);
+  expect(gearWalk).toBeCloseTo(PACE.walk * 0.25, 1);
+  expect(Math.hypot(gear.you.x - mid.x, gear.you.z - mid.z)).toBeCloseTo(PACE.run * 0.25, 1);
+  // Running flat out at a wall for seconds, with the page's longest frame (50 ms): you stop at it, inside the room.
+  for (let t = 0; t < 4; t += 0.05) roomStep(gear, 0.05, { forward: 0, right: 1, turn: 0, run: true });
+  const wallX = gear.you.x;
+  for (let t = 0; t < 2; t += 0.05) roomStep(gear, 0.05, { forward: 0, right: 1, turn: 0, run: true });
+  expect(gear.you.x).toBeCloseTo(wallX, 3);
+  const wall = newJam(DESERT_GATHERING);
+  wall.me.yaw = Math.atan2(-wall.me.x, -wall.me.z) + Math.PI; // away from the middle, toward the nearest edge
+  run(wall, 6, true, 0.05);
+  expect(Math.abs(wall.me.x)).toBeLessThan(DESERT_GATHERING.size.w / 2);
+  expect(Math.abs(wall.me.z)).toBeLessThan(DESERT_GATHERING.size.d / 2);
 
   expect(hop(me)).toBe(true);
   expect(hop(me)).toBe(false);          // no second hop in the air
@@ -48,7 +71,7 @@ test("a carried lantern is heavy: it hangs straight on a steady walk, sways a li
   swing.step(hand, tick);
   // walk forward (-z) for a second: once past the first lurch it hangs near straight down, the rope's length holding
   let walking = 0;
-  for (let t = 0; t < 1; t += tick) { hand.z -= WALK * tick; swing.step(hand, tick); if (t > 0.8) walking = Math.max(walking, swing.angle(hand)); }
+  for (let t = 0; t < 1; t += tick) { hand.z -= PACE.walk * tick; swing.step(hand, tick); if (t > 0.8) walking = Math.max(walking, swing.angle(hand)); }
   expect(swing.bob.distanceTo(hand)).toBeCloseTo(WEIGHT, 5);
   expect(walking).toBeLessThan(0.1);
   // stop: it swings on ahead of the hand, but not far
