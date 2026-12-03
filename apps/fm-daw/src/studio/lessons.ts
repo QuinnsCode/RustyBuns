@@ -494,7 +494,7 @@ function together(p: Patch): { power: Run; signal: Run; m: number } | null {
 const powerMark = ({ lead }: Look, id: string): Mark => (same(lead, [id, "power-in"]) ? { id: DISTRO } : { id, part: "power-in" });
 const RACK: Lesson = [
   {
-    job: `Plug the amp rack's power into the distro: a distro is a box of power outlets. The rack takes a ${C["powercon-blue"].name}. Blue is power coming in`,
+    job: `Plug the amp rack's power into the distro: a distro is a box of power outlets. The rack's inlet is a blue powerCON. Blue is power coming in`,
     done: ({ patch }) => fromDistro(patch, AMP),
     why: () => null,
     mark: (s) => powerMark(s, AMP),
