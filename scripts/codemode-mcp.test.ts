@@ -26,3 +26,32 @@ test("repo code mode: one program reads, greps and lists, and the guard still ho
   expect(res(5).content[0].text).toContain("push to main");
   expect(res(6).content[0].text).toBe("undefined,undefined,undefined");
 }, 30_000);
+
+// sh() can't ask anyone: what a Bash ask or deny rule covers goes back to Bash, which can.
+test("code mode's sh() turns away what a Bash ask rule covers, matched as Claude Code does", async () => {
+  const { ruleFor, sh } = await import("./codemode-mcp.ts");
+  const rules = ["Bash(git push:*)", "Bash(gh pr merge *)", "Bash(npm publish)", "Read(**/.env)"];
+  for (const c of ["git push", "git push origin x", "cd a && git push -u origin x", "gh pr merge 5 --squash", "npm publish"])
+    expect(ruleFor(c, rules)).not.toBeNull();
+  for (const c of ["git pushy", "git status", "npm publish --dry-run", "echo git push"]) expect(ruleFor(c, rules)).toBeNull();
+  expect(() => sh("git push origin office/x", () => rules)).toThrow("Bash(git push:*)");
+  expect(sh("echo ok", () => rules)).toEqual({ code: 0, out: "ok" });
+});
+
+// A worker's Bash gets a second hook that holds a GitHub write for a person (askfirst/hook.ts); sh() must get it too.
+test("code mode's sh() holds a GitHub write for the office, as a worker's Bash does", async () => {
+  // the office in its own process: sh() blocks this one while the hook waits for an answer
+  const office = Bun.spawn(["bun", "-e", `const s = Bun.serve({ port: 0, fetch: async (r) => (await r.text()).includes("gh issue create")
+    ? new Response("held: nobody in the office said yes", { status: 403 }) : new Response("ok") }); console.log(s.port);`], { stdout: "pipe" });
+  const port = (await office.stdout.getReader().read()).value;
+  const was = { ...process.env };
+  Object.assign(process.env, { AGENT_OFFICE_WORKER_ID: "w1", AGENT_OFFICE_HOOK_URL: `http://127.0.0.1:${new TextDecoder().decode(port).trim()}`, AGENT_OFFICE_HOOK_TOKEN: "t" });
+  try {
+    const { sh } = await import("./codemode-mcp.ts");
+    expect(() => sh("gh issue create --title x --body y", () => [])).toThrow("held: nobody in the office said yes");
+    expect(sh("echo git ok", () => [])).toEqual({ code: 0, out: "git ok" });
+  } finally {
+    for (const k of ["AGENT_OFFICE_WORKER_ID", "AGENT_OFFICE_HOOK_URL", "AGENT_OFFICE_HOOK_TOKEN"]) if (was[k] === undefined) delete process.env[k]; else process.env[k] = was[k];
+    office.kill();
+  }
+}, 30_000);
