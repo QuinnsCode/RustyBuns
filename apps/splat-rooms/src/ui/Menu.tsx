@@ -2,7 +2,8 @@ import { Account } from "./Account.tsx";
 import type { SceneSummary } from "../actions/scenes.ts";
 import { STRUCTURAL } from "../game/round.ts";
 import type { Records } from "../game/score.ts";
-import { Band, codename, Crest, Gadget, operation, rank, RotaryDial, serial, Uplink } from "./lab.tsx";
+import { Band, codename, Crest, Gadget, LookArt, operation, rank, RotaryDial, serial, Uplink } from "./lab.tsx";
+import { look } from "./look.ts";
 
 const FETCH_HINT = "bun scripts/fetch-scenes.ts --next 5";
 
@@ -15,7 +16,7 @@ export function Menu({ scenes, dir, error, records, onQuick, onRooms, onBrowse, 
   const best = Math.max(0, ...Object.values(records).map((r) => r.best));
   const agent = codename(dir || "guest");
   return (
-    <div className="screen menu lab">
+    <div className="screen menu lab main">
       <div className="menu-card console">
         <Band label="SR-LAB · MISSION SELECT" />
         <header className="lab-head">
@@ -30,6 +31,7 @@ export function Menu({ scenes, dir, error, records, onQuick, onRooms, onBrowse, 
           <span className="agent-k">Agent</span><b>{agent}</b>
           <span className="agent-k">Rank</span><b>{rank(hunts)}</b>
           <span className="agent-k">Record</span><b>{hunts} won · best {best}</b>
+          <LookArt look={look} stars={best >= 750 ? 3 : best >= 450 ? 2 : best > 0 ? 1 : 0} />
         </div>
         <nav className="menu-nav">
           <button className="big go" data-cmd="quick-hunt" onClick={onQuick} disabled={!playable}>Quick hunt<small>Random room, no briefing</small></button>
@@ -57,6 +59,7 @@ export function RoomSelect({ scenes, records, onPick, onBack }: {
         <button className="back" data-cmd="back" onClick={onBack}>← Menu</button>
         <h1>Mission board</h1>
         <span className="dim small">Choose a room</span>
+        <LookArt look={look} />
       </header>
       <div className="board-band"><Band label={`MISSION BOARD · ${scenes.length} SITES ON FILE`} /></div>
       <ul className="room-grid">

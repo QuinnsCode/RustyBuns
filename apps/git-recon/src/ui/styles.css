@@ -981,3 +981,112 @@ html .ui-house .gc-binds > .gc-key[name^="bind-gun"]:has(+ .gc-icon:not(:disable
     html .ui-house .gc-binds > .gc-key[name^="bind-gun"] + .gc-icon:not(:disabled) { flex-direction: column; justify-content: center; gap: 4px; padding: 2px; font-size: 10px; line-height: 1; letter-spacing: 0.1em; background-color: #ffeadb; }
   }
 }
+
+/* Round 24 (#6407): every changed key gets the same labelled reset tag, and the rows never move when a key changes.
+   Three takes share one layout and behaviour, picked by `?menu=a | b | c` (main.ts sets html[data-menu], default
+   c): a) a tab laid across the changed key's bottom edge, in a row gap every row keeps; b) round 23's tear-off
+   stub, hung in a lane every gun row keeps under its chips, and hung off the right end of every other key; c) a strip
+   of tape pressed inside the changed key's bottom, the key's own text lifted clear of it. Every key row is anchored
+   (the gun slots already were), so a tag can sit on its own key wherever the row is. */
+@supports (anchor-name: --a) {
+  html .ui-house .gc-binds > .gc-key[name="bind-forward"] { anchor-name: --kb-forward; } html .ui-house .gc-binds > .gc-key[name="bind-forward"] + .gc-icon { position-anchor: --kb-forward; }
+  html .ui-house .gc-binds > .gc-key[name="bind-back"] { anchor-name: --kb-back; } html .ui-house .gc-binds > .gc-key[name="bind-back"] + .gc-icon { position-anchor: --kb-back; }
+  html .ui-house .gc-binds > .gc-key[name="bind-left"] { anchor-name: --kb-left; } html .ui-house .gc-binds > .gc-key[name="bind-left"] + .gc-icon { position-anchor: --kb-left; }
+  html .ui-house .gc-binds > .gc-key[name="bind-right"] { anchor-name: --kb-right; } html .ui-house .gc-binds > .gc-key[name="bind-right"] + .gc-icon { position-anchor: --kb-right; }
+  html .ui-house .gc-binds > .gc-key[name="bind-jump"] { anchor-name: --kb-jump; } html .ui-house .gc-binds > .gc-key[name="bind-jump"] + .gc-icon { position-anchor: --kb-jump; }
+  html .ui-house .gc-binds > .gc-key[name="bind-crouch"] { anchor-name: --kb-crouch; } html .ui-house .gc-binds > .gc-key[name="bind-crouch"] + .gc-icon { position-anchor: --kb-crouch; }
+  html .ui-house .gc-binds > .gc-key[name="bind-prone"] { anchor-name: --kb-prone; } html .ui-house .gc-binds > .gc-key[name="bind-prone"] + .gc-icon { position-anchor: --kb-prone; }
+  html .ui-house .gc-binds > .gc-key[name="bind-roll"] { anchor-name: --kb-roll; } html .ui-house .gc-binds > .gc-key[name="bind-roll"] + .gc-icon { position-anchor: --kb-roll; }
+  html .ui-house .gc-binds > .gc-key[name="bind-reload"] { anchor-name: --kb-reload; } html .ui-house .gc-binds > .gc-key[name="bind-reload"] + .gc-icon { position-anchor: --kb-reload; }
+  html .ui-house .gc-binds > .gc-key[name="bind-use"] { anchor-name: --kb-use; } html .ui-house .gc-binds > .gc-key[name="bind-use"] + .gc-icon { position-anchor: --kb-use; }
+  html .ui-house .gc-binds > .gc-key[name="bind-leanLeft"] { anchor-name: --kb-leanLeft; } html .ui-house .gc-binds > .gc-key[name="bind-leanLeft"] + .gc-icon { position-anchor: --kb-leanLeft; }
+  html .ui-house .gc-binds > .gc-key[name="bind-leanRight"] { anchor-name: --kb-leanRight; } html .ui-house .gc-binds > .gc-key[name="bind-leanRight"] + .gc-icon { position-anchor: --kb-leanRight; }
+  html .ui-house .gc-binds > .gc-key[name="bind-role"] { anchor-name: --kb-role; } html .ui-house .gc-binds > .gc-key[name="bind-role"] + .gc-icon { position-anchor: --kb-role; }
+  html .ui-house .gc-binds > .gc-key[name="bind-board"] { anchor-name: --kb-board; } html .ui-house .gc-binds > .gc-key[name="bind-board"] + .gc-icon { position-anchor: --kb-board; }
+  html .ui-house .gc-binds > .gc-key[name="pad-fire"] { anchor-name: --kp-fire; } html .ui-house .gc-binds > .gc-key[name="pad-fire"] + .gc-icon { position-anchor: --kp-fire; }
+  html .ui-house .gc-binds > .gc-key[name="pad-scope"] { anchor-name: --kp-scope; } html .ui-house .gc-binds > .gc-key[name="pad-scope"] + .gc-icon { position-anchor: --kp-scope; }
+  html .ui-house .gc-binds > .gc-key[name="pad-jump"] { anchor-name: --kp-jump; } html .ui-house .gc-binds > .gc-key[name="pad-jump"] + .gc-icon { position-anchor: --kp-jump; }
+  html .ui-house .gc-binds > .gc-key[name="pad-crouch"] { anchor-name: --kp-crouch; } html .ui-house .gc-binds > .gc-key[name="pad-crouch"] + .gc-icon { position-anchor: --kp-crouch; }
+  html .ui-house .gc-binds > .gc-key[name="pad-reload"] { anchor-name: --kp-reload; } html .ui-house .gc-binds > .gc-key[name="pad-reload"] + .gc-icon { position-anchor: --kp-reload; }
+  html .ui-house .gc-binds > .gc-key[name="pad-use"] { anchor-name: --kp-use; } html .ui-house .gc-binds > .gc-key[name="pad-use"] + .gc-icon { position-anchor: --kp-use; }
+  html .ui-house .gc-binds > .gc-key[name="pad-nextGun"] { anchor-name: --kp-nextGun; } html .ui-house .gc-binds > .gc-key[name="pad-nextGun"] + .gc-icon { position-anchor: --kp-nextGun; }
+  html .ui-house .gc-binds > .gc-key[name="pad-prevGun"] { anchor-name: --kp-prevGun; } html .ui-house .gc-binds > .gc-key[name="pad-prevGun"] + .gc-icon { position-anchor: --kp-prevGun; }
+  html .ui-house .gc-binds > .gc-key[name="pad-roll"] { anchor-name: --kp-roll; } html .ui-house .gc-binds > .gc-key[name="pad-roll"] + .gc-icon { position-anchor: --kp-roll; }
+  html .ui-house .gc-binds > .gc-key[name="pad-prone"] { anchor-name: --kp-prone; } html .ui-house .gc-binds > .gc-key[name="pad-prone"] + .gc-icon { position-anchor: --kp-prone; }
+  html .ui-house .gc-binds > .gc-key[name="pad-leanLeft"] { anchor-name: --kp-leanLeft; } html .ui-house .gc-binds > .gc-key[name="pad-leanLeft"] + .gc-icon { position-anchor: --kp-leanLeft; }
+  html .ui-house .gc-binds > .gc-key[name="pad-leanRight"] { anchor-name: --kp-leanRight; } html .ui-house .gc-binds > .gc-key[name="pad-leanRight"] + .gc-icon { position-anchor: --kp-leanRight; }
+
+  /* Shared by every take: a key outside the gun grid runs to the row's end, and its reset leaves the row's last column
+     to sit on the key itself, so a row is the same shape whether its key has changed or not. */
+  html[data-menu] .ui-house .gc-binds > .gc-key:not([name^="bind-gun"]) { grid-column: span 7; }
+  html[data-menu] .ui-house .gc-binds > .gc-key + .gc-icon:disabled { display: none; }
+  html[data-menu] .ui-house .gc-binds > .gc-key[name^="bind-gun"]:has(+ .gc-icon:not(:disabled)) { margin-bottom: 0; border-radius: 8px; }
+  html[data-menu] .ui-house .gc-binds > .gc-key[name] + .gc-icon:not(:disabled),
+  html[data-menu] .ui-house .gc-binds > .gc-key[name] + .gc-icon:hover:not(:disabled) {
+    position: absolute; z-index: 2; inset: auto; width: auto; min-width: 0; aspect-ratio: auto; margin: 0; display: flex; align-items: center;
+    justify-content: center; gap: 5px; border: 1.5px solid #e8590c; background: url(/menu/scuff.svg) 0 0 / 100% 100% no-repeat, #fff3ea;
+    box-shadow: 0 2px 0 #b8440666; color: #e8590c; font: 800 10px/1 var(--br-stencil); letter-spacing: 0.14em; text-transform: uppercase;
+    white-space: nowrap; overflow: hidden; }
+  html[data-menu] .ui-house .gc-binds > .gc-key[name] + .gc-icon:not(:disabled)::before { position: static; flex: none; width: 13px; height: 13px;
+    inset: auto; transform: rotate(-10deg); }
+  html[data-menu] .ui-house .gc-binds > .gc-key[name] + .gc-icon:not(:disabled)::after { content: "Reset"; }
+  html[data-menu] .ui-house .gc-binds > .gc-key[name] + .gc-icon:hover:not(:disabled) { color: #c94a07; background-color: #ffe3cc; }
+
+  /* a) Edge tab: a rounded tab across the changed key's bottom edge, half on the key and half in a row gap every row
+     keeps whether or not anything changed. */
+  html[data-menu="a"] .ui-house .gc-binds { row-gap: 14px; }
+  html[data-menu="a"] .ui-house .gc-binds > .gc-key[name] + .gc-icon:not(:disabled),
+  html[data-menu="a"] .ui-house .gc-binds > .gc-key[name] + .gc-icon:hover:not(:disabled) {
+    top: calc(anchor(bottom) - 8px); right: calc(anchor(right) + 10px); height: 20px; padding: 0 9px 0 7px; border-radius: 10px; transform: rotate(-1.5deg); }
+  html[data-menu="a"] .ui-house .gc-binds > .gc-key[name^="bind-gun"] + .gc-icon:not(:disabled),
+  html[data-menu="a"] .ui-house .gc-binds > .gc-key[name^="bind-gun"] + .gc-icon:hover:not(:disabled) {
+    left: calc(anchor(left) + 6px); right: calc(anchor(right) + 6px); padding: 0 3px; }
+
+  /* b) Stub lane: round 23's tear-off stub, but every gun row keeps the stub's lane under its chips (a faint
+     perforation marks it), and every other key's stub hangs off its own right end, perforated where it tears. */
+  html[data-menu="b"] .ui-house .gc-binds { --stub: 28px; }
+  html[data-menu="b"] .ui-house .gc-binds > .gc-key[name^="bind-gun"],
+  html[data-menu="b"] .ui-house .gc-binds > .gc-key[name^="bind-gun"]:has(+ .gc-icon:not(:disabled)) { margin-bottom: calc(var(--stub) + 2px);
+    border-bottom-left-radius: 2px; border-bottom-right-radius: 2px; }
+  html[data-menu="b"] .ui-house .gc-binds > .gc-key[name^="bind-gun"]:not(:has(+ .gc-icon:not(:disabled)))::after { content: ""; position: absolute;
+    left: 8px; right: 8px; top: calc(100% + 8px); border-top: 2px dashed #14141420; pointer-events: none; }
+  html[data-menu="b"] .ui-house .gc-binds > .gc-key[name^="bind-gun"] + .gc-icon:not(:disabled),
+  html[data-menu="b"] .ui-house .gc-binds > .gc-key[name^="bind-gun"] + .gc-icon:hover:not(:disabled) {
+    top: calc(anchor(bottom) + 1px); left: anchor(left); right: anchor(right); height: var(--stub); padding: 0 4px; border-top: 2px dashed #e8590c;
+    border-radius: 0 0 7px 7px; transform: rotate(-1.2deg); }
+  html[data-menu="b"] .ui-house .gc-binds > .gc-key:not([name^="bind-gun"]):has(+ .gc-icon:not(:disabled)) { padding-right: 84px; }
+  html[data-menu="b"] .ui-house .gc-binds > .gc-key:not([name^="bind-gun"]) + .gc-icon:not(:disabled),
+  html[data-menu="b"] .ui-house .gc-binds > .gc-key:not([name^="bind-gun"]) + .gc-icon:hover:not(:disabled) {
+    top: calc(anchor(top) + 1px); bottom: calc(anchor(bottom) + 1px); right: calc(anchor(right) + 1px); width: 80px; padding: 0 4px;
+    border-left: 2px dashed #e8590c; border-radius: 0 7px 7px 0; transform: rotate(-1deg); }
+
+  /* c) Tape: a strip of tape pressed inside the changed key's foot (the gun chip's whole width, the long key's right
+     end), the key's own text lifted clear of it. Every key is the tape's height taller, changed or not. */
+  html[data-menu="c"] .ui-house .gc-binds > .gc-key[name] { height: 48px; }
+  html[data-menu="c"] .ui-house .gc-binds > .gc-key[name]:has(+ .gc-icon:not(:disabled)) { padding-top: 4px; padding-bottom: 22px; }
+  html[data-menu="c"] .ui-house .gc-binds > .gc-key[name^="bind-gun"]:has(+ .gc-icon:not(:disabled)) { padding-top: 10px; }
+  html[data-menu="c"] .ui-house .gc-binds > .gc-key[name] + .gc-icon:not(:disabled),
+  html[data-menu="c"] .ui-house .gc-binds > .gc-key[name] + .gc-icon:hover:not(:disabled) {
+    bottom: calc(anchor(bottom) + 5px); right: calc(anchor(right) + 8px); width: 104px; height: 18px; padding: 0 6px; border: 0;
+    border-block: 1.5px dashed #e8590c; border-radius: 0; box-shadow: 0 1px 0 #b8440633;
+    background: repeating-linear-gradient(90deg, #0000 0 5px, #e8590c0d 5px 6px), #ffe9d8ee; transform: rotate(-1.2deg);
+    clip-path: polygon(0 0, 100% 0, 97% 25%, 100% 50%, 97% 75%, 100% 100%, 0 100%, 3% 75%, 0 50%, 3% 25%); }
+  html[data-menu="c"] .ui-house .gc-binds > .gc-key[name^="bind-gun"] + .gc-icon:not(:disabled),
+  html[data-menu="c"] .ui-house .gc-binds > .gc-key[name^="bind-gun"] + .gc-icon:hover:not(:disabled) {
+    left: calc(anchor(left) + 2px); right: calc(anchor(right) + 2px); width: auto; }
+  html[data-menu="c"] .ui-house .gc-binds > .gc-key[name] + .gc-icon:hover:not(:disabled) { background-color: #ffd9bd; }
+
+  /* On a phone every tag is a thumb's height. */
+  @media (max-width: 520px) {
+    html[data-menu] .ui-house .gc-binds > .gc-key[name] + .gc-icon:not(:disabled) { flex-direction: row; font-size: 9px; letter-spacing: 0.06em; gap: 3px; }
+    html[data-menu="a"] .ui-house .gc-binds { row-gap: 18px; }
+    html[data-menu="a"] .ui-house .gc-binds > .gc-key[name] + .gc-icon:not(:disabled),
+    html[data-menu="a"] .ui-house .gc-binds > .gc-key[name] + .gc-icon:hover:not(:disabled) { top: calc(anchor(bottom) - 10px); height: 26px; border-radius: 13px; }
+    html[data-menu="b"] .ui-house .gc-binds { --stub: 40px; }
+    html[data-menu="b"] .ui-house .gc-binds > .gc-key[name^="bind-gun"] + .gc-icon:not(:disabled) { flex-direction: column; gap: 3px; }
+    html[data-menu="c"] .ui-house .gc-binds > .gc-key[name] { height: 60px; }
+    html[data-menu="c"] .ui-house .gc-binds > .gc-key[name]:has(+ .gc-icon:not(:disabled)) { padding-bottom: 30px; }
+    html[data-menu="c"] .ui-house .gc-binds > .gc-key[name] + .gc-icon:not(:disabled),
+    html[data-menu="c"] .ui-house .gc-binds > .gc-key[name] + .gc-icon:hover:not(:disabled) { height: 26px; bottom: calc(anchor(bottom) + 4px); }
+  }
+}

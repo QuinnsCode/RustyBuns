@@ -41,6 +41,10 @@
     {
       "binding": "CHARTS",
       "bucket_name": "codesplitter-charts"
+    },
+    {
+      "binding": "UNKERNEL",
+      "bucket_name": "codesplitter-unkernel"
     }
   ],
   "artifacts": [
