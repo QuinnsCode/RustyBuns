@@ -21,6 +21,8 @@ const leave = (dir: string) => {
  * and every other orphan's parent hidden, so a test round never ends a real leftover on the machine it runs on.
  */
 const ours = () => processes().map((p) => (started.includes(p.pid) ? { ...p, ppid: 1 } : p.ppid === 1 ? { ...p, ppid: 0 } : p));
+/** The machine's processes with every orphan's parent hidden: for a test whose own processes are not orphans. */
+const unorphaned = () => processes().map((p) => (p.ppid === 1 ? { ...p, ppid: 0 } : p));
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
 afterAll(() => {
@@ -102,10 +104,14 @@ test("a seated worker's session left stopped is woken on the second round, and a
   started.push(session);
   process.kill(session, "SIGSTOP");
   const swap = () => null;
-  await reapOnce(() => [floor], () => {}, { procs: processes, swap });
-  expect(stat(session)).toStartWith("T"); // one round could be a person's ctrl-Z
+  // one round could be a person's ctrl-Z: the reaper sends it nothing (what it sent, not ps's state, which on a Mac
+  // over ssh was S here while rounds still read the whole machine's processes, #5217)
+  const kill = process.kill.bind(process), sent: (string | number | undefined)[] = [];
+  const spy = spyOn(process, "kill").mockImplementation((p, signal) => { if (p === session) sent.push(signal); return kill(p, signal); });
+  try { await reapOnce(() => [floor], () => {}, { procs: unorphaned, swap }); } finally { spy.mockRestore(); }
+  expect(sent).toEqual([]);
   const said: string[] = [];
-  await reapOnce(() => [floor], (m) => said.push(m), { procs: processes, swap });
+  await reapOnce(() => [floor], (m) => said.push(m), { procs: unorphaned, swap });
   expect(stat(session)).not.toStartWith("T");
   expect(said.join("\n")).toContain("Woke 1 stopped process");
   expect(reaperStats().woken).toBe(1);
@@ -199,10 +205,8 @@ test("a seated worker's fork loop, or a branch past the memory cap, is ended and
   const copies = () => processes().filter((p) => p.ppid === loop && p.args === "sleep 60").map((p) => p.pid);
   for (let t = 0; copies().length < 150 && t < 50; t++) await Bun.sleep(100);
   const forks = copies();
-  // every other orphan on the machine hidden, as above
-  const hide = (p: Proc) => (p.ppid === 1 ? { ...p, ppid: 0 } : p);
   const said: string[] = [];
-  await reapOnce(() => [floor], (m) => said.push(m), { procs: () => processes().map(hide), swap: () => null });
+  await reapOnce(() => [floor], (m) => said.push(m), { procs: unorphaned, swap: () => null });
   expect({ loop: alive(loop), forks: forks.filter(alive).length, claude: alive(claude) }).toEqual({ loop: false, forks: 0, claude: true });
   expect(said.join("\n")).toContain("Runaway in Gadget: 150 copies of `sleep 60`");
   // how many it ended is the machine's (some forks exit or are reaped before the kill lands): the message names the loop
@@ -213,7 +217,7 @@ test("a seated worker's fork loop, or a branch past the memory cap, is ended and
   const server = leave(seat);
   const big = (p: Proc) => (p.pid === server || p.pid === claude ? { ...p, rss: 9 * 1024 ** 2 } : p);
   told.length = 0;
-  await reapOnce(() => [floor], (m) => said.push(m), { procs: () => processes().map(hide).map(big), swap: () => null });
+  await reapOnce(() => [floor], (m) => said.push(m), { procs: () => unorphaned().map(big), swap: () => null });
   expect({ server: alive(server), claude: alive(claude) }).toEqual({ server: false, claude: true });
   expect(told[0]).toContain("9.0 GB in all, over 8.0 GB");
   process.kill(claude, "SIGKILL");

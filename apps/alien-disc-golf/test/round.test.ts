@@ -45,12 +45,13 @@ afterAll(() => { chrome?.stop(); vite?.stop(); });
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** A fresh tab on `query`, with `fail` (URL endings) answered with that status instead of reaching the server. */
+/** A fresh tab on `query`, with `fail` (URL endings) answered with that status instead of reaching the server; status 0 never answers. */
 async function open(cdp: Cdp, query: string, fail: Record<string, number> = {}) {
   const tab = await openTab(cdp, { w: 800, h: 560 });
   cdp.on((m) => {
     if (m.sessionId !== tab.sessionId || m.method !== "Fetch.requestPaused") return;
     const hit = Object.entries(fail).find(([s]) => m.params.request.url.endsWith(s));
+    if (hit?.[1] === 0) return;
     void (hit
       ? tab.call("Fetch.fulfillRequest", { requestId: m.params.requestId, responseCode: hit[1], body: btoa("{}") })
       : tab.call("Fetch.continueRequest", { requestId: m.params.requestId }));
@@ -192,6 +193,17 @@ describe("a round of Alien Disc Golf", () => {
     await tab.until("the landing", `golf.state().phase === "aim" && golf.state().strokes === 1`);
     expect(distanceKm((await tab.state()).lie, sea.landing)).toBeLessThan(1);
     expect(tab.errors()).toEqual([]);
+    await tab.close();
+  });
+
+  test("relays that never answer: the page tees off on the synthetic wind and the shipped currents", async () => {
+    const tab = await open(chrome.cdp, `seed=${SEED}`, { "/api/wind": 0, "/api/currents": 0 });
+    const st = await tab.state();
+    expect(st.source).toBe("synthetic");
+    expect(st.currents?.live).toBe(false);
+    expect(await tab.page<string>(`document.querySelector("#credit").textContent`)).toContain("the wind relay did not answer");
+    await tab.page("golf.teeOff()");
+    await tab.until("the first hole", `golf.state().phase === "guess" || golf.state().phase === "aim"`);
     await tab.close();
   });
 });

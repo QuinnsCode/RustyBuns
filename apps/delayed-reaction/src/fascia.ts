@@ -224,3 +224,38 @@ export const bandScale = (() => {
 
 /** A small screw as a background layer, for the section plates' corners. */
 export const screwAt = (pos: string, turn: number) => `${dataUri(screwBody(turn, "s"), 16, 16)} ${pos} / 9px 9px no-repeat`;
+
+/** Reset to defaults as desk hardware, one piece per menu take (`?menu=`): a key switch, a guarded toggle, a mushroom
+ * button and a chicken-head rotary. Each is a pair (`up`, `down`) the button swaps on press; the guard's middle state is the
+ * cover lifted (hover or focus). Same chrome, black and lane colours as the latch and the toggle. ~1 KB a piece. */
+const CHROME = `<linearGradient id="cr" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#f4f6fa"/><stop offset=".45" stop-color="#7a808c"/><stop offset=".55" stop-color="#3a3e48"/><stop offset="1" stop-color="#9aa0ac"/></linearGradient>`;
+const keySwitch = (turned: boolean) => dataUri(`<defs>${CHROME}<radialGradient id="fc" cx="40%" cy="35%"><stop offset="0" stop-color="#2a2e36"/><stop offset="1" stop-color="#08090c"/></radialGradient></defs>
+  <g transform="translate(0 9)"><circle cx="24" cy="25" r="21" fill="#000" fill-opacity=".55"/><circle cx="24" cy="24" r="21" fill="url(#cr)" stroke="#000"/><circle cx="24" cy="24" r="16" fill="url(#fc)" stroke="#000"/>
+  <g transform="rotate(${turned ? 45 : -45} 24 24)"><rect x="21.5" y="9" width="5" height="30" rx="1" fill="#000"/><rect x="18" y="13" width="12" height="22" rx="3" fill="url(#cr)" stroke="#000"/><circle cx="24" cy="17" r="2" fill="#000"/><line x1="24" y1="22" x2="24" y2="33" stroke="#000" stroke-opacity=".5"/></g></g>
+  <text x="0" y="7" font-size="7" font-family="${MONO}" fill="${INK}" fill-opacity=".8">USR</text><text x="35" y="7" font-size="7" font-weight="700" font-family="${MONO}" fill="${LANE_COLOURS[0]}">DEF</text>`, 48, 57);
+const guarded = (state: "shut" | "lifted" | "thrown") => {
+  const bat = state === "thrown"
+    ? `<rect x="31" y="9" width="6" height="15" rx="3" fill="url(#cr)" stroke="#000"/>`
+    : `<rect x="31" y="20" width="6" height="15" rx="3" fill="url(#cr)" stroke="#000"/>`;
+  const cover = state === "shut"
+    ? `<rect x="14" y="5" width="40" height="34" rx="4" fill="${LANE_COLOURS[0]}" fill-opacity=".38" stroke="${LANE_COLOURS[0]}" stroke-width="1.4"/><path d="M18 9h32" stroke="#fff" stroke-opacity=".45"/>`
+    : `<rect x="14" y="1" width="40" height="7" rx="2" fill="${LANE_COLOURS[0]}" fill-opacity=".55" stroke="${LANE_COLOURS[0]}" stroke-width="1.4"/>`;
+  return dataUri(`<defs>${CHROME}<pattern id="hz" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="8" fill="${LANE_COLOURS[1]}"/><rect x="4" width="4" height="8" fill="#0b0c10"/></pattern></defs>
+    <rect x="9" y="4" width="50" height="38" rx="4" fill="url(#hz)" stroke="#000"/><rect x="13" y="8" width="42" height="30" rx="3" fill="#0d0f14" stroke="#000"/>
+    <circle cx="34" cy="23" r="6" fill="url(#cr)" stroke="#000"/>${bat}<rect x="12" y="38" width="44" height="3" rx="1" fill="#6a707c"/>${cover}`, 68, 44);
+};
+const mushroom = (down: boolean) => dataUri(`<defs>${CHROME}<radialGradient id="mc" cx="40%" cy="32%"><stop offset="0" stop-color="#ffd0e4"/><stop offset=".35" stop-color="${LANE_COLOURS[0]}"/><stop offset="1" stop-color="#5a1030"/></radialGradient></defs>
+  <circle cx="26" cy="27" r="24" fill="#000" fill-opacity=".55"/><circle cx="26" cy="26" r="24" fill="url(#cr)" stroke="#000"/><circle cx="26" cy="26" r="19" fill="#08090c" stroke="#000"/>
+  ${down ? `<circle cx="26" cy="27" r="15" fill="url(#mc)" stroke="#000" fill-opacity=".8"/>` : `<circle cx="26" cy="28.5" r="17" fill="#000" fill-opacity=".6"/><circle cx="26" cy="25" r="17" fill="url(#mc)" stroke="#000"/><ellipse cx="21" cy="18" rx="7" ry="3.5" fill="#fff" fill-opacity=".45"/>`}`, 52, 52);
+const rotary = (turned: boolean) => dataUri(`<defs>${CHROME}<radialGradient id="bk" cx="40%" cy="30%"><stop offset="0" stop-color="#3a3e48"/><stop offset="1" stop-color="#050608"/></radialGradient></defs>
+  <circle cx="26" cy="28" r="18" fill="#000" fill-opacity=".5"/><circle cx="26" cy="27" r="18" fill="#14161c" stroke="#000"/>
+  ${[-60, -30, 0, 30, 60].map((a) => `<line x1="26" y1="7" x2="26" y2="10" stroke="${a === 60 ? LANE_COLOURS[0] : INK}" stroke-width="1.4" transform="rotate(${a} 26 27)"/>`).join("")}
+  <text x="0" y="9" font-size="7" font-family="${MONO}" fill="${INK}" fill-opacity=".8">USR</text><text x="39" y="9" font-size="7" font-weight="700" font-family="${MONO}" fill="${LANE_COLOURS[0]}">DEF</text>
+  <g transform="rotate(${turned ? 60 : -60} 26 27)"><path d="M21 12 L31 12 L34 40 Q26 46 18 40 Z" fill="url(#bk)" stroke="#000"/><line x1="26" y1="13" x2="26" y2="24" stroke="#f4f6fa" stroke-width="2" stroke-linecap="round"/></g>
+  <circle cx="26" cy="31" r="6" fill="url(#cr)" stroke="#000"/>`, 52, 52);
+export const RESET_TAKES = {
+  key: { up: keySwitch(false), lift: keySwitch(false), down: keySwitch(true), w: 48, h: 57 },
+  guard: { up: guarded("shut"), lift: guarded("lifted"), down: guarded("thrown"), w: 68, h: 44 },
+  mushroom: { up: mushroom(false), lift: mushroom(false), down: mushroom(true), w: 52, h: 52 },
+  dial: { up: rotary(false), lift: rotary(false), down: rotary(true), w: 52, h: 52 },
+} as const;

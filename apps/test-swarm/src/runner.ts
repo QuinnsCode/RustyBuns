@@ -8,6 +8,7 @@ import { join as path } from "node:path";
 import { readJson } from "@rustybuns/util/http";
 import type { Guard } from "@rustybuns/util/guard";
 import { LEASE_SECONDS, LeaseReply, Ok, type Enqueue, type Job } from "./api.ts";
+import { cutShort } from "../../../scripts/ci-test-count.ts";
 
 export type Swarm = { url: string; token: string };
 /** What a suite runs: a folder in the slot and a shell command, or why it can't run at this SHA. */
@@ -88,7 +89,7 @@ export async function work(o: JoinOptions, slot: string, job: Job): Promise<"pas
   const stop = () => child?.kill();
   o.signal?.addEventListener("abort", stop);
   try {
-    let out = "", ok = false;
+    let out = "", ok = false, cut: string | undefined;
     const co = await checkout(o, slot, job.sha);
     if (co.code) out = `checkout of ${job.sha} failed:\n${co.out}`;
     else {
@@ -97,13 +98,19 @@ export async function work(o: JoinOptions, slot: string, job: Job): Promise<"pas
       else {
         log(`[${job.suite}] ${job.sha.slice(0, 8)} ${job.branch}: ${r.cmd}`);
         child = Bun.spawn(["sh", "-c", `${r.cmd} 2>&1`], { cwd: path(slot, r.dir), stdout: "pipe", stderr: "inherit" });
+        // The whole output, not the kept tail: a group job needs every app's closing line for cutShort (#6606).
         const dec = new TextDecoder();
-        for await (const chunk of child.stdout as ReadableStream<Uint8Array>) out = tail(out + dec.decode(chunk, { stream: true }), 16_000);
+        let all = "";
+        for await (const chunk of child.stdout as ReadableStream<Uint8Array>) all += dec.decode(chunk, { stream: true });
         ok = (await child.exited) === 0;
+        // A `bun test` that exits 0 before its closing "Ran N tests" line was cut short: a fail, as in CI (#5949).
+        cut = ok ? cutShort(r.cmd, all) : undefined;
+        if (cut) ok = false;
+        out = tail(all, 16_000);
       }
     }
     if (lost || o.signal?.aborted) return "lost";
-    const said = await call(o.swarm, "/report", { lease: job.lease, ok, log: tail(out) }, Ok);
+    const said = await call(o.swarm, "/report", { lease: job.lease, ok, log: tail(cut ? `${out}\n${cut}\n` : out) }, Ok);
     log(`[${job.suite}] ${ok ? "passed" : "failed"}${said ? "" : " (the swarm didn't take the report: the lease ran out)"}`);
     return said ? (ok ? "passed" : "failed") : "lost";
   } finally {
