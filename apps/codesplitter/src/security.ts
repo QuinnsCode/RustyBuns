@@ -22,11 +22,12 @@ const Siteverify = obj({ success: opt(bool()) });
 /** Turnstile's script and its iframe come from here. */
 export const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 
-// What the pages load: their own inline scripts (by hash) and styles, the vendored scripts and fonts,
+// What the pages load: their own inline scripts (by hash) and styles, compiled WebAssembly (the Terminal tab's kernel, #6887:
+// 'wasm-unsafe-eval' allows compiling wasm, not eval), the vendored scripts and fonts,
 // images from anywhere (avatars, data: and blob: previews), and the file sockets on this host.
 export const csp = (scriptHashes: string[] = [], pagesOrigin = "") => [
   "default-src 'self'",
-  ["script-src 'self'", ...scriptHashes.map((h) => `'${h}'`), TURNSTILE_ORIGIN].join(" "),
+  ["script-src 'self' 'wasm-unsafe-eval'", ...scriptHashes.map((h) => `'${h}'`), TURNSTILE_ORIGIN].join(" "),
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self'",
@@ -61,13 +62,12 @@ export const headersFile = (scriptHashes: string[] = [], pagesOrigin = "", offic
 };
 
 /**
- * A policy with what the 3D office at /office/ needs on top (src/office-client.ts): its texture decoder is WebAssembly
- * ('wasm-unsafe-eval' allows compiling wasm, not eval), and its models, sounds and textures load through blob: URLs.
+ * A policy with what the 3D office at /office/ needs on top (src/office-client.ts): its models, sounds and textures load
+ * through blob: URLs (its texture decoder's WebAssembly every page may compile).
  * Still nothing from another host, inline or framed. Only the office-preview stage, which serves the office, uses it:
  * one policy for the whole static site there, since _headers can't take a path out of `/*`.
  */
 export const withOffice = (policy: string) => policy
-  .replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'")
   .replace("connect-src 'self'", "connect-src 'self' blob: data:")
   .replace("object-src", "media-src 'self' blob: data:; object-src");
 
