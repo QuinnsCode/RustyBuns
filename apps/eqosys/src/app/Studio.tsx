@@ -150,7 +150,7 @@ function Doors({ a, unlocks }: { a: Shelf["apps"][number]; unlocks: Unlocks }) {
       {a.play ? <a className="pill" href={a.play} title={`Play ${a.name}`}>Play</a> : <span className="pill" title="No site yet">Play</span>}
       <a className="pill" href={`/app/${a.id}`} title="Your unlocks and saves in it">Keep{kept ? ` ${kept}` : ""}</a>
       {a.make ? <span className="pill" title={`Its code: ${a.make}`}>Make</span> : a.state ? <a className="pill" href={starterUrl(a.id, a.name)} title="Nothing made yet: start it in codeSplitter from the starter game">Make</a> : <span className="pill" title="No codeSplitter repo linked yet">Make</span>}
-      <span className={a.ship === "live" ? "pill on" : "pill"} title={a.shipped ? `${a.shipped.stage} ${a.shipped.version}, ${shippedAt(a.shipped.at)}` : a.ship === "live" ? "Live (no deploy reported yet)" : "Not deployed yet"}>{a.ship === "live" ? "Live" : "Not shipped"}</span>
+      <span className={a.ship === "live" ? "pill on" : "pill"} title={a.shipped ? `${a.shipped.stage} ${a.shipped.version}, ${shippedAt(a.shipped.at)}` : a.ship === "live" ? "Live (no deploy reported yet)" : "Not deployed yet"}>{a.ship === "live" ? "Live" : a.shipped ? "Deployed" : "Not shipped"}</span>
       {a.shipped && <span className="shipped">{a.shipped.stage} {a.shipped.version} · {shippedAt(a.shipped.at)}</span>}
     </span>
   );
