@@ -1,5 +1,6 @@
 src/pglite.wasm
 src/pglite.data
+src/pglite/
 src/template.data
 src/cb/
 state/
