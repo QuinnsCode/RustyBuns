@@ -89,7 +89,9 @@ test("the skin changes by zone at no cost in triangles: coarse and oily on the n
   expect(fine!(tip)).toBeLessThan(0.2);
   expect(fine!(cheek)).toBeGreaterThan(0.5);
   expect(coarse!(cheek)).toBeLessThan(0.2);
-  const neck = skin.filter((i) => pos.getY(i) < pos.getY(tip) - 0.15 && pos.getY(i) > pos.getY(tip) - 0.25);
+  // the neck: the bare skin under the chin (the chin is about 7 cm under the nose tip; the tee's collar is a few cm lower,
+  // and the hands, 40 cm down, are out of reach)
+  const neck = skin.filter((i) => pos.getY(i) < pos.getY(tip) - 0.075 && pos.getY(i) > pos.getY(tip) - 0.3);
   expect(neck.length).toBeGreaterThan(20);
   for (const i of neck) expect(fine!(i) + coarse!(i) + oily!(i)).toBe(0);
   for (const h of [shot, a, again]) h.dispose();

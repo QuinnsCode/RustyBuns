@@ -600,7 +600,8 @@ function skinZones(g: THREE.BufferGeometry, d: Dims, fc: Face): THREE.Float32Buf
   for (let i = 0; i < pos.count; i++) {
     if (surface.getX(i) !== 1) continue;
     const x = pos.getX(i) / d.hs, y = (pos.getY(i) - d.eye) / d.hs, z = (pos.getZ(i) - d.headZ) / d.hs, ax = Math.abs(x);
-    const front = smooth(0.02, 0.045, z) * smooth(MENTON - 0.03, MENTON, y);
+    // The face ends at the chin (menton): under it is neck, plain skin, so the zones fade out within half a centimetre of it.
+    const front = smooth(0.02, 0.045, z) * smooth(MENTON - 0.004, MENTON + 0.004, y);
     if (front === 0) continue;
     const lid = gauss(ax - ex, 1.5 * CM) * gauss(y - 0.1 * CM, 1.0 * CM);
     const cheek = gauss(ax - ex - 0.4 * CM, 2.0 * CM) * gauss(y + 3.0 * CM, 1.8 * CM) * smooth(0.8 * CM, 2.0 * CM, ax);
