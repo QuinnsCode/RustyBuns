@@ -225,13 +225,15 @@ to south, and hills level off at its edges. The building blocks size themselves 
 | Call | Gives |
 |---|---|
 | `world({ orbit, distance, angle })` | The scene, a camera looking down at an angle, the renderer, resizing and the loop. Returns `{ scene, camera, renderer }` |
-| `ground({ type, color })` | `flat`, `dunes`, `hills` or `grass`. `heightAt(x, z)` reads it |
+| `ground({ type, color, seed })` | `flat`, `dunes`, `hills` or `grass`, or seeded and painted (sand, grass, rock, snow): `island`, `valley`, `mountains`, `coast` (sea to the south), `canyon`, `terraces`. Sea level is 0. `heightAt(x, z)` reads it |
+| `peak({ x, z, h, r })`, `lake({ x, z, r, depth })`, `river(points, { width, depth, flow })` | Cut into the ground (call after `ground`, peaks first): a lake fills to just under its lowest shore, a river runs downhill from its first point. `heightAt` stays true, so trees and rocks keep to dry land |
 | `sky(type)`, `weather(type)` | `day`, `night` (stars and a moon) or `dusk`; `rain`, `snow`, `fireflies`, `fog` or `clear` |
 | `mood({ top, low, fog, near, far, sun, power, fill, bloom })` | Your land's own air, here and in the galaxy: call after `sky` and `weather` |
 | `smoke(x, y, z)`, `flyers(n)` | Chimney smoke; little cars flying over the plot |
 | `grass(n)`, `flowers(n)` | Tufts and flowers on the ground |
 | `glow` on `box`, `voxels`, `sign` | 1 to 3 lights it, and it blooms in the galaxy; `windows: "#ff2e97"` on a building colours its light |
-| `water({ y, x, z, width, depth })` | A sheet of water |
+| `water({ y, x, z, width, depth, waves, current })` | A sheet of water. `waves: true` (or 0 to 3) rolls them to the shore with foam in the shallows, `current: [x, z]` drifts streaks along, all on the graphics card. Without either it is the still sheet it always was |
+| `fish(n, { area })`, `swimmers(kind, { n, area })` | Fish looping under the water; `ducks` paddling on it, `dolphins` leaping, or a `whale` that surfaces and blows. They keep to water deep enough for them |
 | `trees(n)`, `cactus(n)`, `rocks(n)` | Scattered on the ground, never in water; `{ area, size, color }` |
 | `lights({ sun, fill, color, at })`, `lamp({ x, y, z, color })` | The sun and sky light; a coloured glow |
 | `every(f)`, `THREE` | Run `f(t, dt)` each frame; three.js for anything else |
@@ -263,10 +265,10 @@ prompt once and every reply; written is every call's arguments, the world's code
 
 | Door | Read | Written | Total | Round trips |
 |---|---|---|---|---|
-| A: the full MCP tool list (how it was) | 1,369 | 196 | 1,565 | 8 |
-| **B: code mode, `world_build` and `world_edit` (the default)** | 476 | 173 | **649** | **3** |
-| C: the skill and `curl` | 375 | 248 | 623 | 3 |
-| D: write the file, `curl` it to `/build` | 454 | 269 | 723 | 6 |
+| A: the full MCP tool list (how it was) | 1,409 | 196 | 1,605 | 8 |
+| **B: code mode, `world_build` and `world_edit` (the default)** | 578 | 173 | **751** | **3** |
+| C: the skill and `curl` | 415 | 248 | 663 | 3 |
+| D: write the file, `curl` it to `/build` | 543 | 269 | 812 | 6 |
 
 C's estimate is 26 tokens (4%) under B's, a tie within 5 percent with the same calls on paper. Real Claude Code runs
 (Sonnet, one run each, 2026-11-27) broke it: B took 3 calls (loading the tools, build, edit), 13 s and 1,307 output
@@ -274,7 +276,7 @@ tokens; C took 6 (two of them refused: code inside a `curl` line trips its shell
 
 `test/tokens.test.ts` fails when the default door passes the budget in `test/tokens.json`, or stops being tied for
 cheapest (within 15%). The budget only goes down, with two exceptions: it rose from 625 to 655 when the kit gained a land's air
-(`mood`, `smoke`, `flyers`, `grass`, `flowers`, `glow`, about 30 tokens an AI has to be told), then came down to 649 when the line about models went, and rose to 699 (2026-12-01, the owner's call) when `page_read_file` joined the MCP list so a new session can read a world it didn't write, which put code mode 12% over the skill. For Claude's own count on a live room: `apps/codesplitter/scripts/tool-tokens.ts`.
+(`mood`, `smoke`, `flyers`, `grass`, `flowers`, `glow`, about 30 tokens an AI has to be told), then came down to 649 when the line about models went, and rose to 699 (2026-12-01, the owner's call) when `page_read_file` joined the MCP list so a new session can read a world it didn't write, which put code mode 12% over the skill, and to 751 (2026-12-03) for the shaped grounds, lakes, rivers, waves and swimmers (#6914, #6913: about 40 tokens each allowed), 13% over the skill. For Claude's own count on a live room: `apps/codesplitter/scripts/tool-tokens.ts`.
 
 From a script or the console, the same tools are on `window.__commands`:
 
