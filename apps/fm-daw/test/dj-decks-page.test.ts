@@ -206,7 +206,7 @@ test.skipIf(!hasChrome)("a flick of deck A's platter: HEAVY it settles at once, 
   expect(light.moved).toBeGreaterThan(heavy.moved * 2);
 
   // playing, the same flick runs ahead, eases back to play speed and plays on: no step slower than play, no stall
-  const key = (type: string, code: string) => `window.dispatchEvent(new KeyboardEvent("${type}", { code, bubbles: true }))`;
+  const key = (type: string, code: string) => `window.dispatchEvent(new KeyboardEvent("${type}", { code: "${code}", bubbles: true }))`;
   const spin = `(async () => {
     const w = document.querySelector(".dj-a .dj-wheel"), r = w.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, rad = r.width * 0.25;
     const at = (deg) => ({ pointerId: 7, clientX: cx + Math.cos((deg * Math.PI) / 180) * rad, clientY: cy + Math.sin((deg * Math.PI) / 180) * rad, bubbles: true, cancelable: true });
