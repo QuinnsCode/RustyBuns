@@ -1,6 +1,7 @@
 // The Worker's bindings as the app sees them, and the two helpers every route uses.
 // Keep this file importing nothing at run time (a type import is fine): src/openapi.ts and the tests lean on it.
 import type { WorkerLoaderLike } from "@rustybuns/util/codemode";
+import type { MailBinding } from "@rustybuns/util/mail";
 
 /** A table row, or an entity's fields before `validate` (crm.ts) checks them against ENTITIES: the one shapeless bag the app passes around. */
 export type Row = Record<string, unknown>;
@@ -63,7 +64,7 @@ export interface Env extends SocialEnv {
   /** The one account above every org: sees every org, grants admins, never a member of any. */
   SUPER_ADMIN_EMAIL?: string;
   /** Cloudflare Email Sending. With EMAIL_FROM it turns on verification and reset links (auth.ts). */
-  EMAIL?: { send(m: { from: string | { email: string; name?: string }; to: string; subject: string; text: string; html?: string }): Promise<unknown> };
+  EMAIL?: MailBinding;
   EMAIL_FROM?: string;
   /** artstewengine's address and this deployment's license: together they ask "have you paid?" (seal.ts). */
   ARTSTEW_URL?: string;

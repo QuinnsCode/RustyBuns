@@ -2,7 +2,7 @@ import { afterAll, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { end, endWorker, OLD_ORPHAN_S, parseEtime, parseHeavy, parseSwap, processes, type Proc, reapOnce, reaperStats, swapHold, swapNote } from "../live/reaper.ts";
+import { end, endWorker, OLD_ORPHAN_S, parseEtime, parseHeavy, parseSwap, processes, type Proc, reapOnce, reaperStats, runaways, swapHold, swapNote } from "../live/reaper.ts";
 import { WORKTREES } from "../live/sweep.ts";
 
 setDefaultTimeout(30_000);
@@ -190,7 +190,7 @@ test("the reaper ends a server left in a gone worktree's scratch folder, and a C
   expect(n).toBeGreaterThanOrEqual(3); // the server, the shell and the sleep under it
 });
 
-test("a seated worker's fork loop, or a branch past the memory cap, is ended and named to the floor and the worker; its session is kept", async () => {
+test("a seated worker's fork loop, or a branch past the memory cap, is ended and named to the floor and the worker; its session, its shell and a build-sized pool are kept", async () => {
   const seat = tree("gadget-9");
   const told: string[] = [];
   const floor = { dir: repo, workers: { list: () => [{ id: "w9", name: "Gadget", worktree: { path: path.join(WORKTREES, "gadget-9") } }], prompt: (id: string, text: string) => { told.push(`${id} ${text}`); return undefined; } } };
@@ -200,18 +200,39 @@ test("a seated worker's fork loop, or a branch past the memory cap, is ended and
   mkdirSync(bin, { recursive: true });
   symlinkSync(process.execPath, path.join(bin, "claude"));
   const claude = Bun.spawn([path.join(bin, "claude"), "-e", "setTimeout(() => {}, 120_000)"], { cwd: seat, stdio: ["ignore", "ignore", "ignore"] }).pid;
-  const loop = Bun.spawn(["sh", "-c", "i=0; while [ $i -lt 150 ]; do sleep 60 & i=$((i+1)); done; wait"], { cwd: seat, stdio: ["ignore", "ignore", "ignore"] }).pid;
-  started.push(claude, loop);
-  const copies = () => processes().filter((p) => p.ppid === loop && p.args === "sleep 60").map((p) => p.pid);
-  for (let t = 0; copies().length < 150 && t < 50; t++) await Bun.sleep(100);
-  const forks = copies();
+  const forks = (parent: number, args: string) => processes().filter((p) => p.ppid === parent && p.args === args).map((p) => p.pid);
+  const until = async (ok: () => boolean) => { for (let t = 0; !ok() && t < 50; t++) await Bun.sleep(100); };
+  // a test runner's worker pool, one copy per core of a big machine: a build, not a runaway (#5764)
+  const pool = Bun.spawn(["sh", "-c", "i=0; while [ $i -lt 32 ]; do sleep 61 & i=$((i+1)); done; wait"], { cwd: seat, stdio: ["ignore", "ignore", "ignore"] }).pid;
+  started.push(claude, pool);
+  await until(() => forks(pool, "sleep 61").length >= 32);
+  const workers = forks(pool, "sleep 61");
   const said: string[] = [];
   await reapOnce(() => [floor], (m) => said.push(m), { procs: unorphaned, swap: () => null });
-  expect({ loop: alive(loop), forks: forks.filter(alive).length, claude: alive(claude) }).toEqual({ loop: false, forks: 0, claude: true });
+  expect(said.join("\n")).not.toContain("Runaway");
+  // a loop that keeps forking one command, run from a Claude Code command shell, as a worker's Bash tool runs it
+  const snap = path.join(repo, "gadget-snap", ".claude", "shell-snapshots", "snap.sh");
+  mkdirSync(path.dirname(snap), { recursive: true });
+  writeFileSync(snap, "");
+  const shell = Bun.spawn(["/bin/sh", "-c", `source ${snap} 2>/dev/null || true; sh -c 'i=0; while [ $i -lt 150 ]; do sleep 60 & i=$((i+1)); done; wait'; sleep 120`], { cwd: seat, stdio: ["ignore", "ignore", "ignore"] }).pid;
+  started.push(shell);
+  const loopOf = () => processes().find((p) => p.ppid === shell && p.args.startsWith("sh -c i=0"))?.pid ?? 0;
+  await until(() => forks(loopOf(), "sleep 60").length >= 150);
+  const loop = loopOf(), copies = forks(loop, "sleep 60");
+  started.push(loop);
+  expect(copies.length).toBeGreaterThanOrEqual(150);
+  // AGENT_OFFICE_RUNAWAY=off: the rule finds nothing
+  process.env.AGENT_OFFICE_RUNAWAY = "off";
+  try { expect(runaways([floor], unorphaned())).toEqual([]); } finally { delete process.env.AGENT_OFFICE_RUNAWAY; }
+  await reapOnce(() => [floor], (m) => said.push(m), { procs: unorphaned, swap: () => null });
+  expect({ loop: alive(loop), forks: copies.filter(alive).length, claude: alive(claude), shell: alive(shell), pool: workers.filter(alive).length })
+    .toEqual({ loop: false, forks: 0, claude: true, shell: true, pool: 32 });
   expect(said.join("\n")).toContain("Runaway in Gadget: 150 copies of `sleep 60`");
   // how many it ended is the machine's (some forks exit or are reaped before the kill lands): the message names the loop
   expect(told[0]).toMatch(/^w9 The office ended \d+ of your processes: 150 copies of `sleep 60` \(#6154\)/);
   expect(reaperStats().runaways[0]).toContain("Gadget: 150 copies");
+  // the pool's memory would count in the sum below
+  for (const p of [pool, ...workers]) try { process.kill(p, "SIGKILL"); } catch {}
 
   // memory: a dev server at 9 GB goes, the session at 9 GB too stays (ending it is the worker's own call)
   const server = leave(seat);
@@ -220,5 +241,5 @@ test("a seated worker's fork loop, or a branch past the memory cap, is ended and
   await reapOnce(() => [floor], (m) => said.push(m), { procs: () => unorphaned().map(big), swap: () => null });
   expect({ server: alive(server), claude: alive(claude) }).toEqual({ server: false, claude: true });
   expect(told[0]).toContain("9.0 GB in all, over 8.0 GB");
-  process.kill(claude, "SIGKILL");
+  for (const p of [...forks(shell, "sleep 120"), claude, shell]) try { process.kill(p, "SIGKILL"); } catch {}
 });

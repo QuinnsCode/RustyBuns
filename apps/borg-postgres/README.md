@@ -9,6 +9,7 @@ This is **thick borg**'s first story, "keep the database, move the code" ([#856]
 | Target | The connection string is | Postgres is |
 |---|---|---|
 | edge | Hyperdrive, in front of `DATABASE_URL` | your Neon, Supabase or RDS |
+| a preview (stage `pr-<n>`) | the person's Durable Object (`edge: "do"`) | PGlite in the `rustybuns-pg` Worker, schema `env_pr_<n>` |
 | desktop | `DATABASE_URL` itself, or with it unset | PGlite in the data dir (`local: "pglite"`) |
 
 | Check | What has to hold |

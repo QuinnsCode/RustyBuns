@@ -63,10 +63,15 @@ export const MESSAGES: Record<string, string> = {
 };
 
 const nameOf = (id: string) => cardOf(id, ourApp(id)?.name ?? id).name;
-/** An app's card: ours from cards.json, a studio's game from its own line. */
-const cardFor = (app: QApp) => app.blurb === undefined ? cardOf(app.id, app.name) : { ...cardOf(app.id, app.name), blurb: app.blurb };
-/** "by Acme · " on a studio's game. */
-const byOf = (app: QApp) => isListing(app) ? `by ${app.studio.name} · ` : "";
+/** The card's line when a studio left it out: the page and its tile still say what it is, with no empty gap. */
+export const NO_BLURB = { game: "A new game, fresh in the Library.", suite: "A new app, fresh in the Library." } as const;
+/** An app's card: ours from cards.json, a studio's game from its own line (or NO_BLURB). */
+const cardFor = (app: QApp) => {
+  const c = cardOf(app.id, app.name), line = (app.blurb ?? c.blurb).trim();
+  return { ...c, blurb: line || (isListing(app) ? NO_BLURB[app.kind === "suite" ? "suite" : "game"] : "") };
+};
+/** "by Acme" on a studio's game. */
+const byOf = (app: QApp) => isListing(app) ? `by ${app.studio.name}` : "";
 
 const day = (t: number) => (t ? new Date(t).toISOString().slice(0, 10) : "not yet");
 
@@ -505,7 +510,7 @@ function Tile({ app, mine, unlocks }: { app: QApp; mine: Used; unlocks: Unlocks 
       <Shot app={app} />
       <span className="cap">
         <span className="name"><b><a className="title" href={`/app/${app.id}`}>{c.name}</a></b><Badge m={app.maturity ?? "alpha"} /></span>
-        {(byOf(app) || whatOf(app, mine) || t) && <small>{byOf(app)}{whatOf(app, mine)}{t && <span className="tally"><Trophy />{t[0]}/{t[1]}</span>}</small>}
+        {(byOf(app) || whatOf(app, mine) || t) && <small>{[byOf(app), whatOf(app, mine)].filter(Boolean).join(" · ")}{t && <span className="tally"><Trophy />{t[0]}/{t[1]}</span>}</small>}
       </span>
     </div>
   );
@@ -686,8 +691,8 @@ export function AppPage({ app, mine, unlocks, saves = [], t0, out, fresh }: { ap
           <div className="words">
           {c.kicker && <span className="kick">{c.kicker}</span>}
           <h1>{c.name}</h1>
-          <div className="facts"><Badge m={m} /><span>{m}</span><span>{app.genre}</span><span>{whatOf(app, mine) ?? "New to you"}</span>{t && <span className="tally"><Trophy />{t[0]}/{t[1]} achievements</span>}</div>
-          <p className="blurb">{c.blurb}</p>
+          <div className="facts"><Badge m={m} /><span>{m}</span><span>{app.genre}</span>{byOf(app) && <span>{byOf(app)}</span>}<span>{whatOf(app, mine) ?? "New to you"}</span>{t && <span className="tally"><Trophy />{t[0]}/{t[1]} achievements</span>}</div>
+          {c.blurb && <p className="blurb">{c.blurb}</p>}
           {c.more && <p className="more">{c.more}</p>}
           <div className="row">{url && out ? <><a className="play" href={`/app/${app.id}/signin`}>{ctaOf(app, c)}</a><span className="mut">Sign in or make a free account first, then you're back here.</span></>
             : url ? <a className="play" href={url}>{ctaOf(app, c)} <Out /></a> : <span className="mut">{app.soon ? "Coming soon." : "Not open yet."}{" "}{nextStep(app)}</span>}</div>
@@ -803,7 +808,8 @@ export function Home({ apps = APPS, me, mine, hub, side, everyone, unlocks, coun
         <div className="menu">
           <section className="pane top">
             <div className="brand"><span><i /><b>{NAME}</b></span><a className="avatar" href="/?tab=account" title={me.name || me.email} aria-label="Me">{(me.name || me.email).slice(0, 1)}</a></div>
-            <h1>{greeting(t0)}</h1>
+            {/* Just signed up (?new=1 on Me): not "Welcome back". */}
+            <h1>{tab === "account" && making ? "Welcome." : greeting(t0)}</h1>
             {messageOf(error) && <p className="bad" role="alert">{messageOf(error)}</p>}
           </section>
           <nav className="tabs" aria-label="eqosys">
