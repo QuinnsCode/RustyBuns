@@ -134,6 +134,7 @@ jobs:
   # Each lane fails fast (#5920): the PR's changed test files run first and --bail stops it at the first failure
   # (scripts/ci-apps.ts). fail-fast stays false, since the matrix covers every app; instead a split app's lanes watch
   # each other (LANE, scripts/ci-test-count.ts), and one red lane stops the rest of that app's, freeing their runners.
+  # A lane killed at its 10 minutes stops nobody: it names its planned minutes (LANE_MINUTES) and the others finish.
   test:
     needs: plan
     if: needs.plan.outputs.any == 'true'
@@ -181,11 +182,14 @@ jobs:
         working-directory: .
       - if: matrix.prep
         run: ${{ matrix.prep }}
-      # the test count goes on the check run as an annotation, for the office's PR health bar
+      # the test count goes on the check run as an annotation, for the office's PR health bar. The step's name is how
+      # a sibling lane knows this one only ran out of time, which stops nobody (failedSibling, #7037).
       - if: matrix.test
+        name: tests (ci-test-count.ts)
         env:
           CHANGED_TESTS: "${{ needs.plan.outputs.tests }}"
           LANE: "${{ matrix.shard && format('test {0} {1}', matrix.app, matrix.shard) || '' }}"
+          LANE_MINUTES: "${{ matrix.minutes }}"
           GH_TOKEN: "${{ github.token }}"
         run: bun ${{ matrix.up }}scripts/ci-test-count.ts "${{ matrix.test }}"
       # Borg tier 1: the dev host builds and boots on the local twins (scripts/boot.ts).

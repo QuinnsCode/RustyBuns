@@ -140,16 +140,21 @@ const BAIL = "--bail";
 /** `test` with --bail after its `test` word, unless it already has it. */
 export const bail = (test: string) => test.split(/\s+/).includes(BAIL) ? test : test.replace(/\btest\b/, `test ${BAIL}`);
 
+const sum = (fs: { ms: number }[]) => fs.reduce((t, f) => t + f.ms, 0);
+
 /** `test` as one command per lane, its files spread by Ester's shard() on their times: the same files and times always
  *  give the same lanes, and never an empty one (an app with two files gets two lanes). Flags stay, paths and filters go.
+ *  Each lane comes with its planned `ms`, which its hung error names (ci-test-count.ts, #7037).
  *  In each lane the files `first` picks (the PR's own test files) run before the rest, and the lane stops at its first failure. */
-export function laneCommands(test: string, files: { name: string; ms: number }[], n: number, first: (name: string) => boolean = () => false): string[] {
+export function laneCommands(test: string, files: { name: string; ms: number }[], n: number, first: (name: string) => boolean = () => false): { test: string; ms: number }[] {
   const words = bail(test).split(/\s+/), at = words.indexOf("test");
   const flags = words.slice(at + 1).filter((w, i, all) => w.startsWith("-") || (/^\d+$/.test(w) && !!all[i - 1]?.startsWith("-")));
   const prefix = [...words.slice(0, at + 1), ...flags].join(" ");
   const rank = (name: string) => first(name) ? 0 : 1;
-  return shard(files, n).filter((s) => s.length).map((s) =>
-    `${prefix} ${s.map((t) => t.name).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)).map((f) => `./${f}`).join(" ")}`);
+  return shard(files, n).filter((s) => s.length).map((s) => ({
+    test: `${prefix} ${s.map((t) => t.name).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)).map((f) => `./${f}`).join(" ")}`,
+    ms: sum(s),
+  }));
 }
 
 // An app's test files and their weights. A file's weight is its recorded ms (<app dir>/test-times.json, written by
@@ -180,10 +185,10 @@ export const groups = (apps: string[], size = GROUP) =>
 
 // An app's lanes (one when its suite is small), each failing fast with the `changed` test files (repo-relative) first.
 // A one-lane suite keeps its own command unless the PR changed one of its test files, which then has to be named first.
-async function shardedTests(app: string, test: string, n: number, changed = new Set<string>()): Promise<string[]> {
+async function shardedTests(app: string, test: string, n: number, changed = new Set<string>()): Promise<{ test: string; ms: number }[]> {
   const files = await weighed(app, test), mine = (name: string) => changed.has(`${appDir(app)}/${name}`);
   if (!oneLane(APPS[app] ?? { test }, files)) return laneCommands(test, files, n, mine);
-  return files.some((f) => mine(f.name)) ? laneCommands(test, files, 1, mine) : [bail(test)];
+  return files.some((f) => mine(f.name)) ? laneCommands(test, files, 1, mine) : [{ test: bail(test), ms: sum(files) }];
 }
 // The root scripts' own tests (preflight, pr, docs, ...), which no app row covers: lanes like a long app's, run from the
 // repo root, their times in scripts/test-times.json (scripts/test-times.ts). One lane was the last job of 42 in 175 PR
@@ -192,7 +197,7 @@ export const SCRIPTS = { test: "bun test ./scripts", shards: 2, times: "scripts/
 /** The scripts job's lanes, each failing fast with the PR's `changed` test files (repo-relative) first. */
 export async function scriptLanes(changed = new Set<string>()) {
   const lanes = laneCommands(SCRIPTS.test, await weighed("scripts", SCRIPTS.test, ".", SCRIPTS.times), SCRIPTS.shards, (f) => changed.has(f));
-  return { include: lanes.map((test, i, all) => ({ test, shard: `${i + 1}/${all.length}` })) };
+  return { include: lanes.map(({ test }, i, all) => ({ test, shard: `${i + 1}/${all.length}` })) };
 }
 const filters = (apps: string[]) => apps.map((n) => `--filter ./${appDir(n)}`).join(" ");
 
@@ -384,9 +389,9 @@ if (cmd === "drop") {
   // A group job is one lane too: the apps the PR touched run first, each with its changed test files first (#5920).
   const grouped = await Promise.all(groups(small).filter((g) => g.length > 1).map(async (g) => {
     const order = [...g].sort((a, b) => Number(!touched.has(a)) - Number(!touched.has(b)));
-    const tests = await Promise.all(order.map(async (n) => `${appDir(n)} '${(await shardedTests(n, APPS[n]!.test!, 1, own))[0]}'`));
+    const tests = await Promise.all(order.map(async (n) => `${appDir(n)} '${(await shardedTests(n, APPS[n]!.test!, 1, own))[0]!.test}'`));
     return {
-      app: g.join("+"), dir: ".", up: "", boot: false, slow: "", prep: "", cargo: "", shard: "", filters: filters(g),
+      app: g.join("+"), dir: ".", up: "", boot: false, slow: "", prep: "", cargo: "", shard: "", minutes: "", filters: filters(g),
       sparse: [...new Set(g.flatMap((n) => sparseDirs(n).split("\n")))].join("\n"), test: `bun scripts/ci-group.ts ${tests.join(" ")}`,
     };
   }));
@@ -400,9 +405,9 @@ if (cmd === "drop") {
   const include = (await Promise.all(alone.map(async (app) => {
     const a = APPS[app]!, row = { ...where(app), boot: !!a.boot, slow: slowRun(a, changed, rows !== "all" && rows.has(app)), prep: a.prep ?? "", cargo: cargo(app), sparse: sparseDirs(app), filters: filters([app]) };
     const lanes = a.test ? await shardedTests(app, a.test, fit[app]!, own) : [];
-    if (lanes.length < 2) return [{ ...row, test: lanes[0] ?? a.test ?? "", shard: "" }];
-    // Boot and the slow check run once, with the first lane.
-    return lanes.map((test, i, all) => ({ ...row, boot: row.boot && i === 0, slow: i === 0 ? row.slow : "", test, shard: `${i + 1}/${all.length}` }));
+    if (lanes.length < 2) return [{ ...row, test: lanes[0]?.test ?? a.test ?? "", shard: "", minutes: "" }];
+    // Boot and the slow check run once, with the first lane. `minutes` is the lane's planned time, for its hung error.
+    return lanes.map(({ test, ms }, i, all) => ({ ...row, boot: row.boot && i === 0, slow: i === 0 ? row.slow : "", test, shard: `${i + 1}/${all.length}`, minutes: (ms / 60_000).toFixed(1) }));
   }))).flat().concat(grouped);
   out("apps", { include });
   out("any", names.length > 0);
@@ -422,7 +427,7 @@ if (cmd === "drop") {
   const a = APPS[arg];
   if (!a?.test) throw new Error(`no tests for app "${arg}". Known: ${Object.keys(APPS).filter((n) => APPS[n]!.test).join(", ")}`);
   const lanes = await shardedTests(arg, a.test, a.shards ?? LANES);
-  for (const [i, t] of lanes.entries()) console.log(`${i + 1}/${Math.max(1, lanes.length)}  bun run builder run ${appDir(arg)} ${t}`);
+  for (const [i, t] of lanes.entries()) console.log(`${i + 1}/${Math.max(1, lanes.length)}  ${(t.ms / 60_000).toFixed(1)} min  bun run builder run ${appDir(arg)} ${t.test}`);
 } else if (cmd === "smoke") {
   const smokes = Object.keys(APPS).filter((n) => APPS[n]!.smoke)
     .flatMap((app) => RUNNERS.filter((r) => !r.target.startsWith("windows")).map((r) => ({ ...where(app), ...r, smoke: APPS[app]!.smoke })))
