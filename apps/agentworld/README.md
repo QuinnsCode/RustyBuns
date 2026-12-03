@@ -382,6 +382,13 @@ as your world. Walking past someone else's plot loads 12 MB of their models at m
 `src/land3d.ts`), so a phone doesn't pull down a room's 100 MB: a model past that stays empty there. Your own plot
 loads all of yours.
 
+**A 5 MB world next door is fine on a phone** (#6758, measured 2026-12-03). The frame document is about twice the world,
+since each script is a `data:` URL: 9.8 MB for the seeded 4.98 MB town in `scripts/heavy-world.ts`. On a 390 by 844
+phone with the processor 4x slower, its land stood on the plot next door 2.3 s after entering the galaxy (the starter
+desert: 1.1 s), the JS heap peaked at 76 MB (41 MB), and the longest frame was 450 ms, once. `bun scripts/measure-heavy.ts`
+(`--small` for the baseline, `--in-process` to keep the sealed frames in the page's process, as most phones do) measures
+it again; `test/heavy-world.test.ts` checks a world that size still loads clean.
+
 `bun run dev` keeps the same repos in a temp folder (it needs `git`) and the models in memory until it stops.
 
 **About** (`/about`, `about.html`) says it for a person: what the page is, what it keeps, and what a world costs an AI,
