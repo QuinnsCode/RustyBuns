@@ -42,10 +42,6 @@ struct HomeView: View {
 
                 if let who = game.signedInAs {
                     HStack { Text("Signed in as \(who)").foregroundColor(.paper); Spacer(); Button("Sign out") { game.signOut() }.tint(.sun) }
-                    Button("Delete account", role: .destructive) { confirmDelete = true }.font(.footnote)
-                        .confirmationDialog("Delete your eqosys account? Every Q app you use loses it, with your friends list.", isPresented: $confirmDelete, titleVisibility: .visible) {
-                            Button("Delete account", role: .destructive) { game.deleteAccount() }
-                        }
                 } else {
                     TextField("Your name", text: $game.name)
                         .textFieldStyle(.roundedBorder).textInputAutocapitalization(.words).autocorrectionDisabled()
@@ -68,6 +64,18 @@ struct HomeView: View {
                 }
                 Button { game.playWithFriends() } label: { Label("Start a room and invite", systemImage: "person.2.fill").frame(maxWidth: .infinity) }
                     .buttonStyle(.bordered).tint(.paper)
+
+                // Review asks for the privacy policy inside the app; it sits with Delete account when signed in.
+                HStack {
+                    if game.signedInAs != nil {
+                        Button("Delete account", role: .destructive) { confirmDelete = true }
+                            .confirmationDialog("Delete your eqosys account? Every Q app you use loses it, with your friends list.", isPresented: $confirmDelete, titleVisibility: .visible) {
+                                Button("Delete account", role: .destructive) { game.deleteAccount() }
+                            }
+                        Spacer()
+                    }
+                    Link("Privacy", destination: ParkEdge.privacy).foregroundColor(.paper.opacity(0.8))
+                }.font(.footnote)
             }
             .padding(24)
             .frame(maxWidth: 520)           // a phone fills the width; on an iPad the column stays readable
