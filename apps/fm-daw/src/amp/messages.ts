@@ -12,7 +12,12 @@ export type BoardStep = BoardPedal | { split: BoardPedal[][]; mix: number[] };
  * One slot on Q Amp's pedalboard, in the order the signal goes: a pedal (or a split), a machine, or the amp
  * itself. What comes after the amp is in its effects loop. A `stereo` machine makes two sides out of one.
  */
-export type ChainSlot = BoardStep | { machine: LoopSpec; stereo?: boolean } | { amp: true };
+export type ChainSlot = BoardStep | { machine: LoopSpec; stereo?: boolean } | { amp: true } | FeedbackLoop;
+/**
+ * Pedals in a feedback loop (the patch's Feedback loop box): one after another, the last one's output fed back,
+ * soft-clipped, times `gain` (0 to 1) into the first one's input a step later. One per board.
+ */
+export interface FeedbackLoop { loop: BoardPedal[]; gain: number }
 
 /** The whole front panel, every time: the audio thread works out what changed. */
 export interface AmpSettings {
@@ -42,6 +47,8 @@ export interface AmpSettings {
   chain?: ChainSlot[];
   /** With `board`: one loop back from a pedal's output into an earlier pedal's input (indices on the board). */
   back?: Back;
+  /** The guitar cable's treble roll-off (Hz) when the board runs a long way unbuffered (board-plan.ts `toneLoss`); none is no loss. */
+  cable?: number;
   /** No amp: the pedal and the loop straight into a desk insert's return, at line level (no power stage, no cab). */
   direct?: boolean;
 }

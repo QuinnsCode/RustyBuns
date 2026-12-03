@@ -13,6 +13,10 @@ export const SLOTS = 8;
 const HEAD = 3;
 /** Seconds Bypass takes to fade between the rig and the dry input, so toggling it never clicks. */
 export const FADE = 0.01;
+/** With a feedback loop on the board, the speakers never pass this (about −9 dBFS), however hard the loop howls. */
+export const LOOP_CEILING = 0.35;
+/** Seconds the loop limiter takes to let go once a howl dies down. */
+const LOOP_RELEASE = 0.3;
 /** Widest frame: a block at 4× oversampling. */
 const WIDTH = BLOCK * 4;
 
@@ -84,6 +88,14 @@ export class Head {
   /** The last part's frame: the left side's block, then the right's (a copy until a stereo slot). */
   private back = new Float64Array(2 * BLOCK);
   private out = new Float32Array(BLOCK);
+  /** The cable roll-off (`AmpSettings.cable`): a two-pole low-pass on what goes into the rig, 0 Hz for none. */
+  private cable = 0;
+  private lp = { b0: 0, b1: 0, b2: 0, a1: 0, a2: 0, x1: 0, x2: 0, y1: 0, y2: 0 };
+  private inF = new Float32Array(BLOCK);
+  /** A feedback loop on the board: the loop limiter is on, riding `loopGain` down from 1 as the howl's peak `loopEnv` rises. */
+  private looped = false;
+  private loopEnv = 0;
+  loopGain = 1;
 
   constructor(readonly sampleRate: number) {}
 
@@ -91,6 +103,24 @@ export class Head {
   set(m: Extract<ToAmp, { t: "set" }>): void { this.pending = m; }
   /** The rings the parts hand over on, one per part (the last comes back here), or null for one thread. */
   connect(rings: SharedArrayBuffer[] | null): void { this.rings = rings ? rings.map((r) => new Ring(r)) : []; this.frame = 0; }
+  /** A long unbuffered cable: an RBJ low-pass at `hz` (Q 0.9, the pickup's soft peak), or none at 0. */
+  private setCable(hz: number): void {
+    if (hz === this.cable) return;
+    this.cable = hz;
+    if (!hz) return;
+    const w = (2 * Math.PI * Math.min(hz, 0.45 * this.sampleRate)) / this.sampleRate, al = Math.sin(w) / (2 * 0.9), c = Math.cos(w), a0 = 1 + al;
+    Object.assign(this.lp, { b0: (1 - c) / 2 / a0, b1: (1 - c) / a0, b2: (1 - c) / 2 / a0, a1: (-2 * c) / a0, a2: (1 - al) / a0 });
+  }
+  private rollOff(input: Float32Array, n: number): Float32Array {
+    if (this.inF.length < n) this.inF = new Float32Array(n);
+    const f = this.lp;
+    for (let i = 0; i < n; i++) {
+      const y = f.b0 * input[i] + f.b1 * f.x1 + f.b2 * f.x2 - f.a1 * f.y1 - f.a2 * f.y2;
+      f.x2 = f.x1; f.x1 = input[i]; f.y2 = f.y1; f.y1 = Number.isFinite(y) ? y : 0;
+      this.inF[i] = f.y1;
+    }
+    return this.inF;
+  }
   /** Blocks of delay the split adds. */
   get hops(): number { return this.split ? this.cuts.length : 0; }
   get scale(): number { return this.live?.scale ?? FULL_SCALE; }
@@ -105,16 +135,28 @@ export class Head {
     const played = this.block(input, this.wetL, n, 0, this.wetR);
     const scale = this.scale, step = 1 / (FADE * this.sampleRate), to = played && !this.bypass ? 1 : 0;
     if (!played) this.wet = 0;
-    let peak = 0;
+    let peak = 0, broken = false;
+    const release = Math.exp(-1 / (LOOP_RELEASE * this.sampleRate));
     for (let i = 0; i < n; i++) {
       this.wet = to > this.wet ? Math.min(to, this.wet + step) : Math.max(to, this.wet - step);
       const w = this.wet, x = (1 - w) * input[i];
-      const l = limit(w ? x + (w * this.wetL[i]) / scale : input[i]);
-      const r = w ? limit(x + (w * this.wetR[i]) / scale) : l;
+      let wl = this.wetL[i] / scale, wr = this.wetR[i] / scale;
+      if (!Number.isFinite(wl) || !Number.isFinite(wr)) { broken = true; wl = 0; wr = 0; }
+      if (this.looped) {
+        // instant attack on the peak, so a runaway loop is held under the ceiling from its first sample
+        const a = Math.max(Math.abs(wl), Math.abs(wr));
+        this.loopEnv = a > this.loopEnv ? a : this.loopEnv * release;
+        this.loopGain = this.loopEnv > LOOP_CEILING ? LOOP_CEILING / this.loopEnv : 1;
+        wl *= this.loopGain; wr *= this.loopGain;
+      }
+      const l = limit(w ? x + w * wl : input[i]);
+      const r = w ? limit(x + w * wr) : l;
       left[i] = l;
       if (right) right[i] = r;
       peak = Math.max(peak, Math.abs(l), Math.abs(r));
     }
+    // A circuit that went to NaN stays there: the rig is built again from the same settings next block.
+    if (broken && this.last) { this.live = null; this.pending ??= this.last; }
     return peak;
   }
 
@@ -133,11 +175,15 @@ export class Head {
       this.cuts = p.cuts ?? [];
       this.builtSplit = this.split;
       this.live = applySettings(p.settings, this.live, this.sampleRate, this.split ? { cuts: this.cuts, index: 0 } : undefined);
+      this.setCable(p.settings.cable ?? 0);
+      this.looped = !!p.settings.chain?.some((c) => "loop" in c);
+      if (!this.looped) { this.loopEnv = 0; this.loopGain = 1; }
     }
     // Bypassed, the rig plays on until it has faded out.
     const rig = this.bypass && this.wet <= 0 ? null : this.live?.rig;
     if (!rig) return false;
     this.scope.keep(rig, this.split ? this.cuts : [], 0);
+    if (this.cable) input = this.rollOff(input, n);
     if (!this.split) { rig.process(input, output, n, outputR); return true; }
     const silence = () => { output.fill(0, 0, n); outputR?.fill(0, 0, n); };
     if (n !== BLOCK) { silence(); this.late++; return true; }

@@ -223,6 +223,8 @@ class LinkStage {
     this.setNoise(noise);
     return this;
   }
+  /** The loop back's gain, turned in place (a Feedback knob): the circuits keep their state. */
+  setBack(gain: number): void { if (this.back) this.back = { ...this.back, gain }; }
   setMix(b: number, mix: number[]): void { const bl = this.blends[b]; if (bl && mix.length === bl.lanes.length) this.blends[b] = { ...bl, mix }; }
   setNoise(n: number): void { for (const c of this.circuits) c.noise = n; }
   setLink(i: number, net: Netlist, mods: Mod[] | undefined, noise: number): void {
@@ -316,7 +318,7 @@ class LinkStage {
             if (back && i === back.to) x += this.fed;
             x = this.stepLink(i, x, xr);
             // clipped to a volt, so a loop turned up howls and never runs away
-            if (back && i === back.from) this.fed = back.gain * Math.tanh(x - rest[i]);
+            if (back && i === back.from) { const f = back.gain * Math.tanh(x - rest[i]); this.fed = Number.isFinite(f) ? f : 0; }
             xr = rest[i++];
             continue;
           }
@@ -452,7 +454,7 @@ export class Rig {
         // A split part's hand-over ends are their own stages: built resting at what the part ahead rests at.
         const taps = i === 0 && this.tapIn, inRest = taps ? spec.inRest ?? 0 : 0;
         const at = spec.back, back = at && at.to >= li - sl.links && at.from < li ? { ...at, from: at.from - (li - sl.links), to: at.to - (li - sl.links) } : undefined;
-        const key = `${back ? JSON.stringify(back) : ""}${linksKey(links, blends)}${taps ? `|in${inRest}` : ""}${i === slots.length - 1 && this.tapOut ? "|out" : ""}`;
+        const key = `${back ? `back${back.from}>${back.to}|` : ""}${linksKey(links, blends)}${taps ? `|in${inRest}` : ""}${i === slots.length - 1 && this.tapOut ? "|out" : ""}`;
         const make = () => new LinkStage(key, links, blends, sampleRate, oversample, this.noise, inRest, back);
         const old = take(key);
         const l = old?.s instanceof LinkStage ? old.s.retune(links, blends, this.noise) : make();
@@ -490,6 +492,8 @@ export class Rig {
     for (const s of [this.left[at[0]], this.right[at[0]]]) if (s instanceof LinkStage) f(s, at[1]);
   }
   /** The volume pot ahead of link `i`, 0 to 1. */
+  /** The loop back's gain (`RigSpec.back`), set in place on the stage that runs it. */
+  setBack(gain: number): void { for (const s of [...this.left, ...this.right]) if (s instanceof LinkStage) s.setBack(gain); }
   setGain(i: number, g: number): void { this.each(i, (s, k) => { s.gains[k] = g; }); }
   /** Pot `pot` (in netlist order) of link `i`, 0 to 1: it glides there over about 10 ms. */
   setPot(i: number, pot: number, at: number): void { this.each(i, (s, k) => s.circuits[k]?.setPot(pot, at)); }

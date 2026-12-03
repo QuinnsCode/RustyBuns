@@ -15,7 +15,9 @@ import { arr, check, num, nul, obj, oneOf, opt, or, rec, str } from "@rustybuns/
 import { AMPS, PEDALS, boardLinks, type AmpDef, type Knobs } from "../circuit/amps.ts";
 import { SCOPE_SAMPLES, nodeNumbers, type LoopSpec } from "@rustybuns/gear/circuit";
 import { GEAR, STAGE, audibleChains, compile, heard, type Cable, type End, type Patch } from "../circuit/patch.ts";
-import { cabledChain, cabledOrder, relay } from "./cabled.ts";
+import { FEEDBACK, cabledChain, cabledOrder, relay } from "./cabled.ts";
+import { BoardKit, SPECS, autoRoute, freshKit, limits, wontFit, type Kit } from "./board-plan.ts";
+import { boardPanel } from "./board-panel.ts";
 import { patchView } from "./patch-view.ts";
 import { riff } from "../circuit/riff.ts";
 import { BoardView } from "./board.ts";
@@ -92,8 +94,10 @@ const Saved = obj({
   racked: opt(arr(str(20), 32, { drop: true })),
   /** The board preset last loaded or saved, by name. */
   preset: opt(str(40)),
+  /** The board's size, power supply and Feedback loop knob (board-plan.ts). */
+  kit: opt(BoardKit),
 });
-type State = Omit<ReturnType<typeof Saved>, "cables" | "order" | "lit" | "racked" | "preset"> & { cables: Cable[]; order: string[]; lit: string[]; racked: string[]; preset: string };
+type State = Omit<ReturnType<typeof Saved>, "cables" | "order" | "lit" | "racked" | "preset" | "kit"> & { cables: Cable[]; order: string[]; lit: string[]; racked: string[]; preset: string; kit: Kit };
 
 function loadState(): State {
   const fresh: State = {
@@ -101,7 +105,7 @@ function loadState(): State {
     drive: { ...DEFAULT_DRIVE }, bypass: 0, source: "riff", layout: "split", modes: ["analog", "focus"], level: -12, quality: "hq", board: 0, stage: 1, swaps: {}, micAt: 3, micAngle: 0, cc: 11,
     loop: freshLoop(),
     cables: [...STAGE.cables],
-    order: freshOrder(), lit: [], racked: [], preset: "",
+    order: freshOrder(), lit: [], racked: [], preset: "", kit: freshKit(),
   };
   // The knobs and swaps are parts-store's: its copy wins over the one in an older save here.
   const parts = readParts();
@@ -112,7 +116,7 @@ function loadState(): State {
       const order = tidyOrder(saved.order ?? fresh.order);
       // A page saved when the pedalboard was one box: its pedals cabled in a row in the order its tiles were.
       const cables = saved.cables?.every((c) => [c.from, c.to].every(([item]) => GEAR[item])) ? saved.cables : relay(order, fresh.cables);
-      return { ...saved, drive: parts.drive, swaps: parts.swaps, knobs: { ...fresh.knobs, ...saved.knobs }, loop: saved.loop ?? fresh.loop, cables, order, lit: saved.lit ?? (saved.pedal ? [saved.pedal] : []), racked: saved.racked ?? [], preset: saved.preset ?? "" };
+      return { ...saved, drive: parts.drive, swaps: parts.swaps, knobs: { ...fresh.knobs, ...saved.knobs }, loop: saved.loop ?? fresh.loop, cables, order, lit: saved.lit ?? (saved.pedal ? [saved.pedal] : []), racked: saved.racked ?? [], preset: saved.preset ?? "", kit: saved.kit ?? freshKit() };
     }
   } catch { /* private window or bad JSON: start fresh */ }
   return { ...fresh, drive: parts.drive, swaps: parts.swaps };
@@ -175,7 +179,72 @@ function slotOf(id: string): ChainSlot | null {
  * the amp into the cabinet (patch.ts, cabled.ts), the pedals and machines that are on. A pedal cabled out of
  * that is out of the sound, whatever its switch says.
  */
-const board = (): { chain: ChainSlot[]; ids: string[] } => cabledChain(audibleChains(patch(), compiled), slotOf);
+const board = (): { chain: ChainSlot[]; ids: string[]; why?: string } => cabledChain(audibleChains(patch(), compiled), slotOf, (S.kit.feedback / 10) ** 2);
+
+// ---- the board as a real one (board-plan.ts): what is on it, its limits, Auto route ----
+/** The tiles on the board, in board order: put on (the rack's Add, or here), or switched on. The amp isn't one. */
+const onBoard = (): string[] => {
+  const on = new Set([...S.racked, ...S.lit, ...MACHINES.filter((m) => loopOf()[m].on)]);
+  return S.order.filter((id) => id !== AMP_SLOT && on.has(id));
+};
+/** Auto route's lines since it last ran, and why the last pedal put on was turned away. */
+let routedWhy: string[] = [];
+let boardRefused = "";
+/** The board's limits as they stand, along the first chain the speakers hear. */
+const boardLimits = () => limits(S.kit, onBoard(), S.cables, audibleChains(patch(), compiled)[0] ?? [], (id) => slotOf(id) !== null);
+/** The guitar cable's roll-off when the Tone limit is hit (the page hears the long cable), else none. */
+function cableHz(): number | undefined {
+  const tone = boardLimits().find((l) => l.kind === "tone");
+  if (!tone || tone.ok) return undefined;
+  const m = /([\d.]+) kHz/.exec(tone.reading);
+  return m ? Number(m[1]) * 1000 : undefined;
+}
+/** Puts a tile on the board if it fits; false (and the reason on the panel) when it doesn't. */
+function putOn(id: string): boolean {
+  if (onBoard().includes(id)) return true;
+  const why = wontFit(S.kit, onBoard(), id);
+  boardRefused = why ?? "";
+  if (why) { showPlan(); return false; }
+  S.racked = [...S.racked, id];
+  return true;
+}
+/** The board cabled in a row in its order: only what is on it (and the amp), every other board cable pulled. */
+const relayBoard = (): Cable[] => {
+  const on = new Set([...onBoard(), AMP_SLOT]);
+  return relay(S.order.filter((id) => on.has(id)), S.cables.filter((c) => ![c.from, c.to].some(([item]) => S.order.includes(item))));
+};
+function showPlan() {
+  const lit = (id: string) => slotOf(id) !== null, on = onBoard();
+  const fb = board(), looping = fb.chain.some((c) => "loop" in c), fed = S.cables.some((c) => c.from[0] === FEEDBACK || c.to[0] === FEEDBACK);
+  const loop = fb.why ?? (looping
+    ? `Feeding back at ${S.kit.feedback}: the loop is soft-clipped, and a limiter holds the speakers under -9 dB however it howls`
+    : fed ? "Cable the Feedback loop's Send through at least one pedal that is on and back into its Return" : "Feedback loop box: in the patch below, cable its Send through pedals and back into its Return");
+  ui.plan.show({
+    kit: S.kit, on: on.map((id) => ({ id, name: GEAR[id]?.name ?? id, lit: lit(id) })),
+    inCase: S.order.filter((id) => id !== AMP_SLOT && !on.includes(id) && SPECS[id]).map((id) => ({ id, name: GEAR[id]?.name ?? id })),
+    limits: boardLimits(), routed: routedWhy, loop, refused: boardRefused,
+  });
+  for (const p of [...ui.pedalEls, ...ui.loopEls]) p.el.closest(".slot")?.classList.toggle("off-board", !on.includes(p.id));
+}
+const boardActs = {
+  size: (id: string) => { S.kit = { ...S.kit, size: id }; boardRefused = ""; showPlan(); save(); },
+  supply: (id: string) => { S.kit = { ...S.kit, supply: id }; showPlan(); send(); },
+  put: (id: string) => { if (putOn(id)) { boardRefused = ""; routedWhy = []; setCables(relayBoard()); } },
+  take: (id: string) => {
+    S.racked = S.racked.filter((x) => x !== id);
+    if (isMachine(id)) loopOf()[id].on = 0;
+    else if (S.lit.includes(id)) { S.lit = S.lit.filter((x) => x !== id); if (S.pedal === id) S.pedal = S.lit[S.lit.length - 1] ?? null; }
+    routedWhy = [];
+    setCables(relayBoard());
+    showPedals();
+  },
+  auto: () => {
+    const r = autoRoute(onBoard(), S.cables);
+    routedWhy = r.why;
+    setCables(r.cables);
+  },
+  feedback: (v: number) => { S.kit = { ...S.kit, feedback: v }; send(); showPlan(); },
+};
 /** Which tile each of the last report's slot loads is for, and the slots. */
 let chainIds: string[] = [];
 let chainSlots: ChainSlot[] = [];
@@ -186,9 +255,11 @@ function linksAt(id: string): number | null {
     if (c === id) return n;
     const slot = chainSlots[i];
     // A pedal on one side of an A/B split: the split's links are its sides' pedals in turn.
-    const side = slot && "split" in slot ? slot.split.flat().findIndex((p) => p.pedal === id) : -1;
+    // A pedal in a split or a feedback loop: the slot's links are its pedals in turn.
+    const inside = !slot ? [] : "split" in slot ? slot.split.flat() : "loop" in slot ? slot.loop : [];
+    const side = inside.findIndex((p) => p.pedal === id);
     if (side >= 0) return n + side;
-    n += c === AMP_SLOT ? ampOf(S.amp).stages.length + 1 : !slot || "machine" in slot ? 0 : "split" in slot ? slot.split.flat().length : 1;
+    n += c === AMP_SLOT ? ampOf(S.amp).stages.length + 1 : !slot || "machine" in slot ? 0 : inside.length || 1;
   }
   return null;
 }
@@ -205,7 +276,7 @@ function readOrder() {
 readOrder();
 
 function settings(): AmpSettings {
-  return { amp: S.amp, pedal: S.pedal, bench: S.pedal === "bench" ? ui.bench.net() ?? undefined : undefined, drive: S.pedal ? S.drive[S.pedal] ?? 5 : 0, swaps: S.pedal ? S.swaps[S.pedal] ?? {} : {}, edits: S.pedal ? edits[S.pedal] : undefined, knobs: S.knobs[S.amp] ?? ampOf(S.amp).knobs, bypass: S.bypass === 1, oversample: S.quality === "eco" ? 2 : 4, mic: { at: S.micAt / 10, angle: S.micAngle * 9 }, loop: loopSpecs(), chain: board().chain };
+  return { amp: S.amp, pedal: S.pedal, bench: S.pedal === "bench" ? ui.bench.net() ?? undefined : undefined, drive: S.pedal ? S.drive[S.pedal] ?? 5 : 0, swaps: S.pedal ? S.swaps[S.pedal] ?? {} : {}, edits: S.pedal ? edits[S.pedal] : undefined, knobs: S.knobs[S.amp] ?? ampOf(S.amp).knobs, bypass: S.bypass === 1, oversample: S.quality === "eco" ? 2 : 4, mic: { at: S.micAt / 10, angle: S.micAngle * 9 }, loop: loopSpecs(), chain: board().chain, cable: cableHz() };
 }
 /** A pedalboard cabled out of the chain is out of the sound, whatever its switch says. */
 const patched = (s: AmpSettings): AmpSettings => (sound.pedals ? s : { ...s, pedal: null, drive: 0 });
@@ -283,6 +354,7 @@ function setCables(cables: Cable[]) {
   ui.patch.show(patch(), compiled.problems);
   readOrder();
   layBoard();
+  showPlan();
   stage3d?.setAmp(stageAmp());
   setLevel();
   send();
@@ -304,6 +376,8 @@ function rockWah(v: number) {
  */
 function footswitch(id: string, isOn = !S.lit.includes(id)) {
   if (id === "bench" && isOn && !ui.bench.state()?.ok) return;
+  // a pedal switched on is on the board, if it fits there
+  if (isOn && !putOn(id)) return;
   S.lit = isOn ? [...S.lit.filter((x) => x !== id), id] : S.lit.filter((x) => x !== id);
   if (isOn) S.pedal = id; else if (S.pedal === id) S.pedal = S.lit[S.lit.length - 1] ?? null;
   showPedals();
@@ -313,7 +387,9 @@ function footswitch(id: string, isOn = !S.lit.includes(id)) {
 /** A tile moves to place `to` on the board: after the amp is in its loop, before it in front. The board is cabled again in that row. */
 function moveSlot(id: string, to: number) {
   S.order = moveTo(S.order, id, to);
-  setCables(relay(S.order, S.cables));
+  putOn(id);
+  routedWhy = [];
+  setCables(relayBoard());
 }
 
 /** Each tile in its place on the board, and which ones sit in the amp's loop. */
@@ -553,7 +629,7 @@ function build() {
     sw.type = "button"; sw.title = `${name} on or off`; sw.setAttribute("aria-label", `${name} on or off`);
     const el = h("div", `pedal wide ${kind}`, led, row, ...extra, h("span", "pedal-name", name), sw);
     el.title = blurb;
-    sw.addEventListener("click", () => { const l = loopOf()[kind]; l.on = l.on ? 0 : 1; showPedals(); send(); });
+    sw.addEventListener("click", () => { const l = loopOf()[kind]; if (!l.on && !putOn(kind)) return; l.on = l.on ? 0 : 1; showPedals(); send(); });
     slot(kind, name, el);
     return { id: kind, el, sync: () => { for (const t of turns) t.k.set(t.get()); } };
   };
@@ -582,7 +658,8 @@ function build() {
     ]),
   ];
 
-  const patchUi = patchView(STAGE.placed, (cables) => setCables(cables));
+  const patchUi = patchView(STAGE.placed, (cables) => { routedWhy = []; setCables(cables); });
+  const plan = boardPanel(boardActs, S.kit.feedback);
 
   const note = h("p", "note");
   const startCard = h("div", "start-card",
@@ -601,9 +678,9 @@ function build() {
     for (const { key } of KNOB_NAMES) knobs[key].set((S.knobs[S.amp] ?? ampOf(S.amp).knobs)[key]);
     level.value = String(S.level);
   };
-  root.append(bar, note, screensEl, stageEl, rig, floor, patchUi.el, board.el, sheet.el, startCard);
+  root.append(bar, note, screensEl, stageEl, rig, floor, plan.el, patchUi.el, board.el, sheet.el, startCard);
   document.body.append(root);
-  return { root, bar, stageBtn, stageEl, boardBtn, board, sheet, sheetBtn, patch: patchUi, screens, screensEl, tubes, modelName, modelBlurb, models, knobs, cones, pedalEls, bench, loopEls, floor, loadEls, ampName, sourceButtons, devices, load, hop, latency, note, startCard, syncKnobs };
+  return { root, bar, stageBtn, stageEl, boardBtn, board, sheet, sheetBtn, patch: patchUi, plan, screens, screensEl, tubes, modelName, modelBlurb, models, knobs, cones, pedalEls, bench, loopEls, floor, loadEls, ampName, sourceButtons, devices, load, hop, latency, note, startCard, syncKnobs };
 }
 
 const ui = build();
@@ -628,6 +705,7 @@ function showPedals() {
   ui.bench.light(S.lit.includes("bench"));
   layBoard();
   showBoard();
+  showPlan();
 }
 
 // ---- the three.js stage ----
@@ -758,7 +836,7 @@ const host = rackHost({
   footswitch,
   move: moveSlot,
   redraw,
-  relay: () => { ui.syncKnobs(); setCables(relay(S.order, S.cables)); showPedals(); },
+  relay: () => { ui.syncKnobs(); setCables(relayBoard()); showPedals(); },
   setAmp,
   setSource: (src, device) => setSource(src, device),
   setLevel: (db) => { S.level = Math.round(Math.max(-60, Math.min(0, db))); ui.syncKnobs(); setLevel(); save(); },
@@ -917,6 +995,23 @@ Object.assign(window, {
     footswitch: (id: string, isOn: boolean) => { if (PEDALS.some((p) => p.id === id) || id === "bench") footswitch(id, isOn); },
     /** A tile ("drive", "amp", "tape"...) to place `to` on the board, as its grip does: after the amp is in the loop. */
     move: (id: string, to: number) => moveSlot(id, to),
+    /**
+     * The board as a real one (board-plan.ts): with no argument, what is on it, its limits, Auto route's lines and the
+     * Feedback loop's note. `{ size, supply, put, take, auto, feedback }` change it first, as the Board panel does.
+     */
+    boardPlan: (change: { size?: string; supply?: string; put?: string; take?: string; auto?: boolean; feedback?: number } = {}) => {
+      if (change.size) boardActs.size(change.size);
+      if (change.supply) boardActs.supply(change.supply);
+      if (change.put) boardActs.put(change.put);
+      if (change.take) boardActs.take(change.take);
+      if (change.auto) boardActs.auto();
+      if (change.feedback !== undefined) boardActs.feedback(change.feedback);
+      const b = board();
+      return {
+        kit: { ...S.kit }, on: onBoard(), limits: boardLimits(), routed: [...routedWhy], refused: boardRefused, cable: cableHz() ?? null,
+        loop: b.chain.find((c) => "loop" in c) ?? null, loopWhy: b.why ?? null, loopNote: document.querySelector(".plan-loop-note")?.textContent ?? "",
+      };
+    },
     /** The amp on the 3D stage (true) or the flat page; resolves once the stage has loaded. */
     stage: async (on: boolean) => { S.stage = on ? 1 : 0; await showStage(); save(); return { on: S.stage === 1 && !!stage3d, webgl }; },
     /** Open or close the board view. */
