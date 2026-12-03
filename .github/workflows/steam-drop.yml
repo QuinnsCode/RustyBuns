@@ -79,8 +79,9 @@ jobs:
         working-directory: apps/${{ needs.plan.outputs.app }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # No Bun cache on Windows (#6810, #6812), as in desktop-drop.yml: a restore lands on D: and bun.exe isn't found on C:.
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with: { bun-version: "1.4.3" }
+        with: { bun-version: "1.4.3", no-cache: "${{ runner.os == 'Windows' }}" }
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master; the toolchain is the input below
         with: { toolchain: stable, targets: wasm32-unknown-unknown }
       - run: bun install --frozen-lockfile
@@ -89,7 +90,7 @@ jobs:
       - run: if [ -f native/Cargo.toml ]; then bun run build:native; fi
       # 1.4.4 compiles the host, as desktop-drop.yml does (#2228, #2506).
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with: { bun-version: "1.4.4" }
+        with: { bun-version: "1.4.4", no-cache: "${{ runner.os == 'Windows' }}" }
       - env:
           VERSION: ${{ needs.plan.outputs.version }}
         run: bunx rustybuns build steam --target ${{ matrix.target }} ${VERSION:+--version "$VERSION"}

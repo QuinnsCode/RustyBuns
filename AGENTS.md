@@ -43,7 +43,7 @@ Use these over raw commands. `--help` explains each; more in [notes/CHORES.md](n
 
 ## Docs
 
-A shipped feature gets or updates its README entry. If `bun run docs --check` fails, run `bun run docs` and reword what it adds. codeSplitter endpoint changes update its docs in the same PR. Site details: [notes/DOCS.md](notes/DOCS.md).
+A shipped feature gets or updates its FEATURES.md entry. If `bun run docs --check` fails, run `bun run docs` and reword what it adds. codeSplitter endpoint changes update its docs in the same PR. Site details: [notes/DOCS.md](notes/DOCS.md).
 
 ## Artifacts
 
