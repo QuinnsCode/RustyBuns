@@ -481,10 +481,12 @@ const gitBranch: BranchOf = (cwd) => {
 // assets (`files[].path`), under whichever server prefix the harness gives them. settings.json's matcher names them.
 const Paths = arr(str(4096), 256, { drop: true });
 const FilePaths = arr(obj({ path: maybe(str(4096)) }), 256, { drop: true });
-export function sentPaths(tool: string, ti: Record<string, unknown>): string[] {
-  if (/^mcp__.+__file_upload$/.test(tool)) return Paths(ti.paths);
-  if (/^mcp__.+__(publish_files|upload_asset)$/.test(tool)) return FilePaths(ti.files).flatMap((f) => (f.path ? [f.path] : []));
-  return [];
+const SentInput = obj({ paths: or(Paths, []), files: or(FilePaths, []) });
+export function sentPaths(tool: string, toolInput: unknown): string[] {
+  const upload = /^mcp__.+__file_upload$/.test(tool), files = /^mcp__.+__(publish_files|upload_asset)$/.test(tool);
+  if (!upload && !files) return [];
+  const ti = SentInput(toolInput);
+  return upload ? ti.paths : ti.files.flatMap((f) => (f.path ? [f.path] : []));
 }
 
 // The tools that run a shell command: Monitor takes one like Bash does.
