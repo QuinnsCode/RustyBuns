@@ -10,6 +10,10 @@
 //
 // The office's "Merge when ready" joins this line instead of turning on `--auto` (apps/agent-office/train/), and
 // Mervin's `mervin-merge.ts --go` feeds it his wave. Everything goes through `gh`, so a fake runner tests it.
+//
+// When GitHub's rate limit turns a call away, the whole line waits until the budget comes back and carries on: the
+// PR keeps its place (#6999).
+import { hhmm, limitedUntil, rateLimited } from "./github-rate.ts";
 import { arr, bool, check, num, obj, oneOf, opt, str, type Of } from "./guard.ts";
 
 export type Method = "squash" | "merge" | "rebase";
@@ -54,6 +58,8 @@ export interface TrainGh {
   merge(n: number, method: Method, head: string, deleteBranch: boolean): Promise<void>;
   /** The checks `base`'s rules require. A fresh head shows its quick checks before these start (#6004). */
   required?(base: string): Promise<string[]>;
+  /** After a rate-limit answer: when GitHub takes calls again, in epoch ms. */
+  limitedUntil?(): Promise<number>;
 }
 
 export interface TrainDeps {
@@ -79,6 +85,8 @@ export class Train {
   /** Main's tip already told about, so a red main is one message, not one per PR. */
   private toldRed?: string;
   private busy = false;
+  /** While GitHub's rate limit is spent: the line asks nothing until then (#6999). */
+  private restUntil = 0;
 
   constructor(private deps: TrainDeps) {}
 
@@ -120,11 +128,11 @@ export class Train {
 
   /** Looks at the head of the line once and moves it on if it can. */
   async step() {
-    if (this.busy) return;
+    if (this.busy || this.now() < this.restUntil) return;
     this.busy = true;
     try {
       const s = this.spots.find(live);
-      if (s) await this.look(s).catch((e: Error) => this.pull(s, `the train couldn't read it: ${e.message}`));
+      if (s) await this.look(s).catch((e: Error) => rateLimited(e.message) ? this.rest(s) : this.pull(s, `the train couldn't read it: ${e.message}`));
     } finally {
       this.busy = false;
     }
@@ -189,6 +197,7 @@ export class Train {
     try {
       await gh.merge(s.pr, s.method, p.head, s.deleteBranch);
     } catch (e) {
+      if (rateLimited((e as Error).message)) throw e;
       // GitHub knows best what its rules still wait on: look again next step, and give up after a few tries
       const why = `GitHub refused the merge of ${p.head.slice(0, 9)}: ${(e as Error).message}`;
       s.refused = (s.refused ?? 0) + 1;
@@ -198,6 +207,15 @@ export class Train {
       return this.say(`#${s.pr} ${why}; trying again`);
     }
     this.done(s, `merged on ${p.base} ${b.tip.slice(0, 9)}`);
+  }
+
+  /** GitHub's rate limit is spent: everyone keeps their place and the line looks again once it resets. */
+  private async rest(s: Spot) {
+    const now = this.now();
+    this.restUntil = await (this.deps.gh.limitedUntil?.() ?? Promise.resolve(0)).catch(() => 0);
+    if (this.restUntil <= now) this.restUntil = now + 60_000;
+    s.why = `rate limited until ${hhmm(this.restUntil)}`;
+    this.say(`GitHub's rate limit is spent: the line waits until ${hhmm(this.restUntil)}, #${s.pr} keeps its place`);
   }
 
   private mainRed(s: Spot, failing: string[], tip: string, base: string) {
@@ -285,6 +303,7 @@ const parse = <T>(g: (v: unknown) => T, out: string, what: string): T => {
 export function ghTrain(gh: (args: string[]) => Promise<string>, repo: string): TrainGh {
   const required = new Map<string, Promise<string[]>>();
   return {
+    limitedUntil: () => limitedUntil(gh),
     required(base) {
       // the rules on a branch change rarely: read them once per base; a repo whose rules we can't read requires nothing
       if (!required.has(base)) required.set(base, gh(["api", `repos/${repo}/rules/branches/${encodeURIComponent(base)}`])
