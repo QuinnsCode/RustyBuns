@@ -117,7 +117,7 @@ class Deck {
   }
 
   load(t: Track) {
-    this.track = t; this.playing = false; this.m = { from: 0, at: this.ctx.currentTime, r0: 0, r1: 0, T: 0 };
+    this.track = t; this.playing = false; this.cueHeld = false; this.m = { from: 0, at: this.ctx.currentTime, r0: 0, r1: 0, T: 0 };
     this.cue = t.grid?.offset ?? 0; this.hot = [0, 1, 2, 3].map((i) => t.hot?.[i] ?? null); this.loop = null; this.loopIn = null; this.lastLoop = null; this.adjust = null; this.synced = false;
     this.sendTrack(); this.post();
   }
@@ -142,7 +142,7 @@ class Deck {
     this.move(0, T);
   }
   /** Play / pause, with the motor start and brake; pressed while the cue is held, the deck plays on from there. */
-  toggle() { if (this.cueHeld) { this.cueHeld = false; return; } if (this.playing) this.pause(true); else this.play(true); }
+  toggle() { if (this.cueHeld) { this.cueHeld = false; if (this.playing) return; } if (this.playing) this.pause(true); else this.play(true); }
   seek(s: number) {
     if (!this.track) return;
     const from = Math.min(this.track.buffer.duration, Math.max(0, s)), left = this.rampLeft();

@@ -156,8 +156,9 @@ const FLICK_END_PX_S = 30;
 /** A let-go of the platter slower than this (turns a second) stops dead; its coast ends below FLING_END. */
 const FLING_MIN_TPS = 0.6;
 const FLING_END_TPS = 0.05;
-/** A flicked deck coasting: its speed and where it ends (track seconds a second, on positive), how, and when it last moved. */
-interface Coast { v: number; end: number; vinyl: boolean; last: number }
+/** A flicked deck coasting: its speed and where it ends (track seconds a second, on positive), how, when it last moved, and
+ * whether it was playing under the hand (then it eases back to play speed and plays on, never slower than that). */
+interface Coast { v: number; end: number; vinyl: boolean; last: number; toPlay: boolean }
 
 /** Mount the decks on the page, closed. `ctx` is the page's audio; `onToggle` hears it open and close. */
 export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggle?: (open: boolean) => void; startOpen?: boolean; room?: DeckRoom }): DecksPanel {
@@ -397,7 +398,7 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
   function coast(side: Side, v: number, end: number, vinyl: boolean) {
     stopCoast(side);
     if (!v || !decks.decks[side].track || (vinyl && !jogs[side].touched)) { if (vinyl) jogs[side].touch(false); return; }
-    coasts[side] = { v, end, vinyl, last: performance.now() };
+    coasts[side] = { v, end, vinyl, last: performance.now(), toPlay: vinyl && jogs[side].heldPlaying };
     if (!coastFrame) coastFrame = requestAnimationFrame(coastStep);
   }
   /** Stop deck `side`'s coast where it is (a new grab, or a jog, play or cue on that deck). */
@@ -423,10 +424,11 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
       c.last = now;
       const t = d.track;
       if (!t || (c.vinyl && !jogs[side].touched)) { stopCoast(side); continue; }
-      const ds = c.v * tau * (1 - fade), to = d.pos() + ds;
+      // a deck that was playing eases to its play speed (`f`) and plays on from there; a stopped one slows to a stop
+      const f = c.toPlay ? d.rate() : 0, ds = f * dt + (c.v - f) * tau * (1 - fade), to = d.pos() + ds;
       if (c.vinyl) jogs[side].scrub(ds); else d.seek(to);
-      c.v *= fade;
-      if (Math.abs(c.v) < c.end || (ds < 0 && to <= 0) || (ds > 0 && to >= t.buffer.duration)) stopCoast(side);
+      c.v = f + (c.v - f) * fade;
+      if (Math.abs(c.v - f) < c.end || (ds < 0 && to <= 0) || (ds > 0 && to >= t.buffer.duration)) stopCoast(side);
     }
   }
   // each lane's load button, down the close-up's left edge: A (fire) on top, B (blue) under it
@@ -825,10 +827,12 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
   /** Do a press on a deck here (yours, or someone in the booth pressed it). */
   function pressHere(side: Side, p: Press, x?: number) {
     const d = decks.decks[side], hot = hotOf(p), tube = tubes[side];
+    // play is pressed on what the deck showed: a coast that would play on, stopped by this press, mustn't turn it into a pause
+    const showed = d.playing;
     stopCoast(side);
     if (tube) { if (p === "sync") flash("Sync needs a beat: a YouTube deck has none, so match it by ear on the pitch fader"); else tube.press(p, x); return; }
     if (!d.track) return;
-    if (p === "play") d.toggle();
+    if (p === "play") { if (d.playing === showed) d.toggle(); }
     else if (p === "cueDown") d.cueDown(decks.quantize);
     else if (p === "cueUp") d.cueUp();
     else if (p === "sync") { if (!decks.sync(side, beside(side))) flash("Both decks need a track with a beat to sync"); }
@@ -1001,16 +1005,20 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
     else if (da.what === "nudgeBack" || da.what === "nudgeOn") nudge(da.side, "tap", da.what === "nudgeBack" ? -1 : 1);
     else if (da.what === "fastBack" || da.what === "fastOn") nudge(da.side, "hold", da.what === "fastBack" ? -1 : 1);
   }
-  function keyUp(e: KeyboardEvent) {
-    if (!downKeys.delete(e.code)) return;
-    const a = actionOf(prefs, e.code), da = a && deckAction(a);
-    if (!da) return;
+  /** A deck key let go: a held cue goes back, a held fast nudge stops. False when `code` wasn't held. */
+  function letGo(code: string) {
+    if (!downKeys.delete(code)) return false;
+    const a = actionOf(prefs, code), da = a && deckAction(a);
+    if (!da) return false;
     if (da.what === "cue") press(da.side, "cueUp");
     else if (da.what === "fastBack" || da.what === "fastOn") nudge(da.side, "hold", 0);
-    e.preventDefault(); e.stopPropagation();
+    return true;
   }
+  function keyUp(e: KeyboardEvent) { if (letGo(e.code)) { e.preventDefault(); e.stopPropagation(); } }
   window.addEventListener("keydown", key, true);
   window.addEventListener("keyup", keyUp, true);
+  // a key held as the window loses focus never sends its key-up: let it go then, or the cue stays held and play only lets go of it
+  window.addEventListener("blur", () => { for (const code of [...downKeys]) letGo(code); });
 
   // ---- Settings: the nudge amount, the locks, the waveform, the keys
   function setPrefs(p: Prefs) { prefs = p; savePrefs(p); }
