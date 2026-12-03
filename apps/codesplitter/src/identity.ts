@@ -16,7 +16,7 @@ import { betterAuth } from "better-auth";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
 import { eqosysAt, eqosysSignIn } from "@rustybuns/util/token";
 import { fail, json, NAME, type Env, readBody } from "./env.ts";
-import { esc } from "./util.ts";
+import { linkMail, sendMail } from "@rustybuns/util/mail";
 import { privacyNotice } from "./privacy.ts";
 import { turnstileOn } from "./security.ts";
 import { tierOf } from "./tiers.ts";
@@ -59,16 +59,10 @@ const eqosys = (env: Env, issuer: string) => genericOAuth({ config: [{
 /** EMAIL and EMAIL_FROM are both set: verification and reset links go out. */
 export const mailOn = (env: Env) => !!(env.EMAIL && env.EMAIL_FROM);
 
-/**
- * One account email. A failure is logged, not thrown: a reset request answers the
- * same whether the address has an account or not, so an error mustn't tell them apart.
- */
-export async function mail(env: Env, to: string, subject: string, lines: string[], link: string, foot = "If this wasn't you, ignore this email.") {
-  const text = [...lines, "", link, "", foot].join("\n");
-  const html = `${lines.map((l) => `<p>${esc(l)}</p>`).join("")}<p><a href="${esc(link)}">${esc(link)}</a></p><p style="color:#57606a">${esc(foot)}</p>`;
-  try { await env.EMAIL!.send({ from: { email: env.EMAIL_FROM!, name: "codeSplitter" }, to, subject, text, html }); }
-  catch (e) { console.error("codeSplitter: account email failed", (e as { code?: string }).code ?? "", String((e as Error)?.message ?? e)); }
-}
+/** One account email through @rustybuns/util's sendMail: a failure is logged, never thrown, so a reset answers the same either way. */
+export const mail = async (env: Env, to: string, subject: string, lines: string[], link: string, foot?: string): Promise<void> => {
+  await sendMail(env, linkMail(to, subject, lines, link, { foot, name: "codeSplitter" }));
+};
 
 const make = (env: Env, origin: string) => betterAuth({
   ...(env.EQOSYS_ISSUER ? { plugins: [eqosys(env, env.EQOSYS_ISSUER)] } : {}),

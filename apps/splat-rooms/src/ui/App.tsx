@@ -6,6 +6,7 @@ import { mountCog } from "./controls.ts";
 import { Game } from "./Game.tsx";
 import { HowTo, Menu, RoomSelect } from "./Menu.tsx";
 import "./app.css";
+import "./looks.css";
 import "@fontsource/barlow-condensed/500.css";
 import "@fontsource/barlow-condensed/600.css";
 import "@fontsource/ibm-plex-sans/400.css";

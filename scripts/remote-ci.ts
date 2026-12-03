@@ -515,6 +515,7 @@ export const NOT_RUN = 125;
 /** `at`: run that commit (it must be in `cwd`'s repo) instead of the working tree, on the builder only: no builder now
  *  (unset, off, charging) answers NOT_RUN at once instead of running here or waiting. scripts/ring-red.ts bisects with it. */
 export async function main(argv: string[], cwd: string, at?: string): Promise<number> {
+  if (argv[0] === "--help" || argv[0] === "-h") { console.log(help()); return 0; }
   const host = process.env.BUILDER_HOST;
   const wait = argv[0] === "--wait";
   if (wait) argv = argv.slice(1);
@@ -574,6 +575,13 @@ async function nightly(host: string | undefined): Promise<number> {
   const r = report(text);
   console.log(r.text);
   return r.ok ? 0 : 1;
+}
+
+/** The comment block at the top of this file, without its `//`: what `bun run builder --help` prints (#7001). */
+function help(): string {
+  const lines = readFileSync(import.meta.path, "utf8").split("\n");
+  const end = lines.findIndex((l) => !l.startsWith("//"));
+  return lines.slice(0, end).map((l) => l.replace(/^\/\/ ?/, "")).join("\n");
 }
 
 const top = async () => (await Bun.$`git rev-parse --show-toplevel`.cwd(process.cwd()).text()).trim();

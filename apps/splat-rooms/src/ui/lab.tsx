@@ -260,3 +260,48 @@ export function Gadget({ kind }: { kind: "spray" | "watch" | "lens" | "cell" }) 
   }[kind];
   return <svg className="gadget" width="42" height="42" viewBox="0 0 42 42" aria-hidden><rect x="1" y="1" width="40" height="40" rx="9" className="gd-cut" />{art}</svg>;
 }
+
+/**
+ * Each whole-look take's one ornament (look.ts), drawn on the agent card and the mission board's head. ~0.5 KB each.
+ * a: a three-star difficulty plate. b: a watch bezel with a crown. c: a hairline "eyes only" seal. d: a needle gauge with a red zone.
+ */
+export function LookArt({ look, stars = 0 }: { look: "a" | "b" | "c" | "d"; stars?: number }) {
+  const ticks = (n: number, r1: number, r2: number, long = 5) => Array.from({ length: n }, (_, i) =>
+    <line key={i} y1={-r1} y2={i % long ? -r2 : -r2 + 3} transform={`rotate(${(i * 360) / n})`} />);
+  if (look === "a") return (
+    <svg className="look-art look-a" width="74" height="40" viewBox="0 0 74 40" aria-hidden>
+      <path d="M6 2H72L68 38H2Z" className="la-plate" />
+      {[0, 1, 2].map((i) => <path key={i} className={i < stars ? "la-star on" : "la-star"} transform={`translate(${17 + i * 20} 17)`}
+        d="M0-8L2.3-2.5L8-2.5L3.4 1L5 7L0 3.6L-5 7L-3.4 1L-8-2.5L-2.3-2.5Z" />)}
+      <text x="37" y="34" className="la-t">DIFFICULTY</text>
+    </svg>
+  );
+  if (look === "b") return (
+    <svg className="look-art look-b" width="56" height="56" viewBox="-30 -30 60 60" aria-hidden>
+      <rect x="25" y="-4" width="5" height="8" rx="1.5" className="lb-crown" />
+      <circle r="26" className="lb-bezel" />
+      <g className="lb-ticks">{ticks(60, 25, 22.5)}</g>
+      <circle r="18" className="lb-glass" />
+      <path d="M0 0V-14" className="lb-hand" /><path d="M0 0L9 5" className="lb-hand" />
+      <circle r="2" className="lb-pin" />
+    </svg>
+  );
+  if (look === "c") return (
+    <svg className="look-art look-c" width="56" height="56" viewBox="-30 -30 60 60" aria-hidden>
+      <defs><path id="lc-ring" d="M-22 0a22 22 0 1 1 44 0a22 22 0 1 1-44 0" /></defs>
+      <circle r="27" className="lc-ring" /><circle r="16" className="lc-ring lc-in" />
+      <text className="lc-t"><textPath href="#lc-ring">EYES ONLY · SR LAB · EYES ONLY · SR LAB ·</textPath></text>
+      <path d="M-7 1L-2 6L8-5" className="lc-mark" />
+    </svg>
+  );
+  return (
+    <svg className="look-art look-d" width="70" height="44" viewBox="-35 -36 70 44" aria-hidden>
+      <rect x="-34" y="-35" width="68" height="42" rx="3" className="ld-case" />
+      <path d="M-26 0A26 26 0 0 1 26 0" className="ld-arc" />
+      <path d="M13 -22.5A26 26 0 0 1 26 0" className="ld-red" />
+      <g className="ld-ticks">{Array.from({ length: 11 }, (_, i) => <line key={i} y1={-26} y2={i % 5 ? -22 : -19} transform={`rotate(${i * 18 - 90})`} />)}</g>
+      <path d="M0 0L-14 -18" className="ld-needle" /><circle r="3" className="ld-pin" />
+      <text y="5.5" className="ld-t">KV</text>
+    </svg>
+  );
+}
