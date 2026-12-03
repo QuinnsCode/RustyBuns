@@ -15,11 +15,11 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { type Bindings, keyName, loadPad, mountControls, parseSettings, volumeOf } from "@rustybuns/game-controls";
 import { ACTIONS, actionOf, keymap, KEY, moveKeys, PRESETS } from "./binds.ts";
 import { clamp, esc } from "@rustybuns/util";
-import { field as arg, check, obj, str } from "@rustybuns/util/guard";
+import { field as arg, check, obj, oneOf, str } from "@rustybuns/util/guard";
 import { buildArena, crowdOf, floorOf, gradeOf, SKINS, tickArena, type Skin } from "./arena.ts";
 import { forgetBeast, loadBeast, Puppet } from "./beasts.ts";
 import { bot, type Bot } from "./bot.ts";
-import { temper } from "./opener.ts";
+import { DEFAULT_FEEL, FEELS, temper } from "./opener.ts";
 import { coopTeams, mountVersus } from "./versus.ts";
 import { coopCode, duelCode, mintDuel, sum } from "./net/duel.ts";
 import { coopBind, recordCoop, type CoopAt } from "./coop.ts";
@@ -233,6 +233,8 @@ const taught = new Map<string, Creature>();
 const creature = (id: string) => taught.get(id) ?? rosterCreature(id);
 
 const params = new URLSearchParams(location.search);
+/** How the page's bots cover up after a hit (`?feel=a|b|c`, src/opener.ts FEEL): a for the most guard, c for the most circling. */
+const feel = oneOf(FEELS, DEFAULT_FEEL)(params.get("feel"));
 // Walking together (#3663): `?room=CODE` (the room an eqosys party started) shares the world with the party; without it
 // there is no socket and the world is yours alone.
 const room = roomCode(location.search);
@@ -548,7 +550,7 @@ function fight(a: Creature, b: Creature, skin: string, watch = false, vs = false
   models = m.f.map((f, i) => { const g = creatureModel(f.c); scene.add(g); wearBeast(f, g, i); return g; });
   const seed = Math.floor(Math.random() * 1e6) + 1;
   // One on one, each bot is tempered with an opening (src/opener.ts, two fighters only); in a team fight they fight plain.
-  const hands = (k: number) => (teams ? bot(k, seed + k) : temper(bot(k, seed + k), k ? 1 : 0, seed + k));
+  const hands = (k: number) => (teams ? bot(k, seed + k) : temper(bot(k, seed + k), k ? 1 : 0, seed + k, undefined, feel));
   bots = versusOn ? [null, null] : m.f.map((_, k) => (k || watch ? hands(k) : null));
   pages.show(null); $("#hud").hidden = false;
 }

@@ -185,8 +185,10 @@ const doc = (v: unknown): Doc => { if (!isDoc(v)) throw new Bad("a lines doc"); 
 
 const anyText = str(Infinity, { min: 0 });
 /** One commit of a file, as its Durable Object keeps it. */
-export const FileCommit = obj({ n: int(0, Number.MAX_SAFE_INTEGER), sha: str(), parent: nul(str()), rev: int(0, Number.MAX_SAFE_INTEGER), by: str(), at: num(0, Number.MAX_SAFE_INTEGER), message: str(), writers: arr(str(), Infinity) });
+export const FileCommit = obj({ n: int(0, Number.MAX_SAFE_INTEGER), sha: str(), parent: nul(str()), rev: int(0, Number.MAX_SAFE_INTEGER), by: str(), at: num(0, Number.MAX_SAFE_INTEGER), message: str(), writers: arr(str(), Infinity), git: opt(str(64)) });
 export type FileCommit = Of<typeof FileCommit>;
+/** A file's commit learns the git commit that carries it (#7044): the one with codeSplitter's id `sha`, or without one the newest still waiting. */
+export const FileGitAsk = obj({ git: str(64), sha: opt(str(64)) });
 /** What a file's Durable Object answers a commit (or a "hidden" re-push): the text, and the text git and search get (private lines blank). */
 export const FileTexts = obj({ content: anyText, published: anyText });
 export type FileTexts = Of<typeof FileTexts>;
