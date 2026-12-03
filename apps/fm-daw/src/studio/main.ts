@@ -113,6 +113,8 @@ import { capture, guitarSettings, inputAt, inputTrack, lagWords, type Input, typ
 import { mountLane } from "./lane.tsx";
 import { mountHelp } from "./help.ts";
 import { mountLessonCard } from "./lesson-card.ts";
+import { roomGuide } from "./lesson-guide.ts";
+import { GuideCam } from "../room/guide-cam.ts";
 import { type Mark, Lessons, markAt } from "./lessons.ts";
 import { classOf, lessonLine } from "./class.ts";
 import { mountClassCard } from "./class-card.ts";
@@ -204,7 +206,7 @@ const netWords = (s: NetStatus) => s.state === "online" ? `${s.peers} in the ses
 const keysSpot = def.spots.find((s) => s.kind === "keys" && !s.made && (s.id === "keys" || /keys/i.test(s.track ?? ""))) ?? def.spots.find((s) => s.kind === "keys" && !s.made);
 let project: Project = withKeysVoice(withMonoBass(demoProject(), def.bass), keysSpot ? keysKind(keysSpot, keysAsked, def.keys) : null);
 const keys = new Set<string>();
-const pad = loadPad(CONTROLS, [{ id: "sit", label: "Sit / stand up", button: 0 }, { id: "cam", label: "Camera", button: 3 }]);
+const pad = loadPad(CONTROLS, [{ id: "sit", label: "Sit / stand up", button: 0 }, { id: "cam", label: "Camera", button: 3 }, { id: "show", label: "Show me: a lesson's next step", button: 2 }]);
 
 // ---- the scene ----
 const canvas = $("stage");
@@ -284,6 +286,8 @@ const tubeSpeakers = paSpeakers(stagesPa[0]!);
 const tune = mountTune(stagesPa.map(paSpeakers));
 addEventListener("pointerdown", () => roomTubes.pressed(), true);
 addEventListener("keydown", () => roomTubes.pressed(), true);
+// a key brings a lesson guide's view straight home (guide-cam.ts)
+addEventListener("keydown", () => guideCam.home(performance.now() / 1000), true);
 /** Each instrument's keys or drums, by spot id, to show what's played on them. */
 const played = new Map<string, { keys?: Keys; kit?: Kit }>();
 /** Props that move on their own (a fire pit's flames), ticked each frame. */
@@ -932,7 +936,16 @@ function learn(id: string) {
   if (a.ok && id === "crossover") xoPanel.toggle(true);
   return say(a);
 }
-const lessonCard = mountLessonCard($("hud"), lessons);
+// the guide (lesson-guide.ts): each new step flies the view to the gear on the wall and back; Show me or the pad's X again
+const guideCam = new GuideCam();
+const lessonCard = mountLessonCard($("hud"), lessons, {
+  guide: roomGuide(guideCam, {
+    target: () => { const m = lessons.state()?.mark, at = m && markAt(atWall.room, m); if (!at) return null; const v = gearScene.group.localToWorld(new THREE.Vector3(...at)); return [v.x, v.y, v.z]; },
+    eye: () => cameraPose(jam),
+    say: (text) => { flash = { text, until: performance.now() + 4000 }; },
+    can: () => phase === "play" && !panelOpen(),
+  }),
+});
 /** Start the lesson a link asked for (?lesson=), waiting up to ten seconds for the sesh's gear where the lesson brings a kit. */
 function learnWhenReady(id: string, tries = 40) {
   if ((id === "pa" || id === "plugs" || id === "rack") && !atWall.joined && tries > 0) { setTimeout(() => learnWhenReady(id, tries - 1), 250); return; }
@@ -1701,6 +1714,7 @@ canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 addEventListener("mouseup", () => { atWall.turning = null; if (heldCue !== null) { decks?.press(heldCue, "cueUp"); heldCue = null; } });
 document.addEventListener("mousemove", (e) => {
   if (!locked()) return;
+  guideCam.home(performance.now() / 1000);
   if (atWall.turning) return atWall.drag(e.movementY);
   const s = 0.0022;
   jam.me.yaw -= e.movementX * s * ctl.lookX;
@@ -2164,6 +2178,8 @@ function frame(now: number) {
     jam.me.pitch = clamp(jam.me.pitch - gp.right.y * k * ctl.lookY * (ctl.invertY ? -1 : 1), -1.2, 1.1);
     if (gp.pressed.has("sit")) sitOrStand();
     if (gp.pressed.has("cam")) toggleCam(jam);
+    if (gp.pressed.has("show")) lessonCard.show();
+    else if (guideCam.on && Math.hypot(gp.left.x, gp.left.y, gp.right.x, gp.right.y) > 0.3) guideCam.home(t);
     const on = (c: string) => (keys.has(c) && !jam.me.seat ? 1 : 0);
     // touch: the stick walks (and lets go of a tapped spot), a drag on the room looks, except at the keys or the bass,
     // where the view holds still for the touch keyboard and the wheels
@@ -2224,14 +2240,15 @@ function frame(now: number) {
   // a YouTube deck as loud as the PA is where you stand, at your mutes and the leader's
   const tubeEars = tune.ears(jam.me), tubeAt = tubeEars ? roomLevel(tubeSpeakers, tubeEars) : 0;
   roomTubes.follow(booth.sides, roomNow(), (peer) => tubeLevel(peer, tubeAt));
-  camera.position.set(...c.at);
-  camera.rotation.set(c.pitch, c.yaw, 0);
+  const shown = guideCam.pose(c, t) ?? c;
+  camera.position.set(...shown.at);
+  camera.rotation.set(shown.pitch, shown.yaw, 0);
   $("cross").hidden = jam.me.cam !== "first" && !atWall.wants(jam);
   $("hint").textContent = now < flash.until ? flash.text : away() ? "Click to look around. Esc: the menu" : roomTubes.note() ?? hint();
   help.frame(phase === "play");
   seatBar.sync(phase === "play" && !desk.isOpen() && !decks?.isOpen() && !lane?.isOpen() && !help.isOpen());
   if (++lessonTick % 6 === 0) { lessonCard.frame(); xoPanel.frame(); lessonMark = lessons.state()?.mark ?? null; sayLesson(); classCard.frame(); }   // a few times a second: the steps read the whole patch
-  gearScene.mark(lessonMark && markAt(atWall.room, lessonMark), t);   // every frame: it follows a box in your hands
+  gearScene.mark(lessonMark && markAt(atWall.room, lessonMark), t, lessonMark?.from ? markAt(atWall.room, lessonMark.from) : null);   // every frame: it follows a box in your hands
   watch.frame();
   const stepped = stepWords(watch.state().level);
   const hands = handsUp(lastGrants);

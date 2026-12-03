@@ -51,6 +51,8 @@ import { lounge } from "./lounge.ts";
 import { loadQuality } from "../studio/look.ts";
 import { Lessons, markAt, type Mark } from "../studio/lessons.ts";
 import { mountLessonCard } from "../studio/lesson-card.ts";
+import { roomGuide } from "../studio/lesson-guide.ts";
+import { GuideCam, type Pose, aimOff } from "./guide-cam.ts";
 import { askedFor } from "../studio/page-lesson.ts";
 
 const KEY = "q-studio", CONTROLS = "q-studio.controls", DESK = "q-studio.desk";
@@ -221,6 +223,7 @@ const pad = loadPad(CONTROLS, [
   { id: "turnLeft", label: "Turn it left", button: 4 },
   { id: "turnRight", label: "Turn it right", button: 5 },
   { id: "sheet", label: "A pedal's build sheet", button: 3 },
+  { id: "show", label: "Show me: a lesson's next step", button: 2 },
 ]);
 
 // ---- the scene ----
@@ -387,6 +390,7 @@ document.addEventListener("mousemove", (e) => {
     if (p && k) setKnob(room, p.id, k.name, knobValue(room.studio.patch, p.id, k) - e.movementY * 0.004);
     return;
   }
+  guideCam.home(performance.now() / 1000);
   const s = 0.0022;
   room.you.yaw -= e.movementX * s * ctl.lookX;
   room.you.pitch = clamp(room.you.pitch - e.movementY * s * ctl.lookY * (ctl.invertY ? -1 : 1), -1.35, 1.25);
@@ -420,6 +424,7 @@ document.addEventListener("keydown", (e) => {
   if (e.code === "KeyQ") turnHeld(room, -1);
   if (e.code === "KeyE") turnHeld(room, 1);
   if (e.code === "KeyB") openSheetHere();
+  if (e.code === "KeyH") lessonCard.show();
 });
 document.addEventListener("keyup", (e) => { keyNote(e.code, false); keys.delete(e.code); });
 /** A board's JSON dropped in the room: it stands on the floor in front of you, or the bench says why it won't play. */
@@ -487,7 +492,15 @@ function padMenu(gp: { left: { y: number }; raw: number[] }) {
 // in the jam room (../studio/lessons.ts). Only the cabling one: the others bring a kit, which is the jam room's to do.
 const lessons = new Lessons({ get room() { return room; }, joined: false, reach: () => room });
 const LESSON_DONE = "Done. That's your first rig: keep playing it";
-const lessonCard = mountLessonCard($("hud"), lessons, { done: LESSON_DONE });
+// the guide (lesson-guide.ts): each new step flies the view to its gear and back, and H, the pad's X or Show me again
+const guideCam = new GuideCam();
+const WALK_KEYS = ["KeyW", "KeyA", "KeyS", "KeyD"];
+const eyePose = (): Pose => ({ at: [room.you.x, EYE, room.you.z], yaw: room.you.yaw, pitch: room.you.pitch });
+const lessonTarget = () => { const m = lessons.state()?.mark; return m ? markAt(room, m) : null; };
+const lessonCard = mountLessonCard($("hud"), lessons, {
+  done: LESSON_DONE,
+  guide: roomGuide(guideCam, { target: lessonTarget, eye: eyePose, say: (text) => { flash = { text, until: performance.now() + 4000 }; }, can: () => phase === "play" || phase === "menu" }),
+});
 // the same lesson in three places: chalked on the board over the rack, in the start card's Lesson section, and on the
 // card at the top left while you play
 const board = chalkboard();
@@ -526,6 +539,7 @@ function frame(now: number) {
     if (gp.pressed.has("turnLeft")) turnHeld(room, -1);
     if (gp.pressed.has("turnRight")) turnHeld(room, 1);
     if (gp.pressed.has("sheet")) openSheetHere();
+    if (gp.pressed.has("show")) lessonCard.show();
     const on = (c: string) => (keys.has(c) ? 1 : 0);
     step(room, dt, { forward: on("KeyW") - on("KeyS") || -gp.left.y, right: on("KeyD") - on("KeyA") || gp.left.x, turn: -gp.right.x * k * ctl.lookX });
   }
@@ -535,7 +549,7 @@ function frame(now: number) {
   const a = aimed(room);
   gear.sync(room, a);
   if (++lessonTick % 6 === 0) lessonShown();
-  gear.mark(lessonMark && markAt(room, lessonMark), now / 1000);
+  gear.mark(lessonMark && markAt(room, lessonMark), now / 1000, lessonMark?.from ? markAt(room, lessonMark.from) : null);
   const heard = listen(room.studio.patch);
   sound(heard);
   deskSound(heard);
@@ -544,8 +558,11 @@ function frame(now: number) {
   // the sesh's tempo for Q Keys' clock and Q Steps, and the band's beat when its clock is known
   wallLine?.tempo(project?.bpm ?? 120, band.synced ? band.beat() : null);
   glow(heard);
-  camera.position.set(room.you.x, EYE, room.you.z);
-  camera.rotation.set(room.you.pitch, room.you.yaw, 0);
+  // moving or looking brings a guide's view straight home
+  if (guideCam.on && (WALK_KEYS.some((k) => keys.has(k)) || Math.hypot(gp.left.x, gp.left.y, gp.right.x, gp.right.y) > 0.3)) guideCam.home(now / 1000);
+  const view = guideCam.pose(eyePose(), now / 1000) ?? eyePose();
+  camera.position.set(...view.at);
+  camera.rotation.set(view.pitch, view.yaw, 0);
   if (ctx && panner) {
     const cab = heard.chain.length ? room.studio.patch.placed.find((p) => p.id === heard.chain[heard.chain.length - 1]) : undefined;
     if (cab) { panner.positionX.value = cab.at[0]; panner.positionY.value = cab.at[1] + 0.3; panner.positionZ.value = cab.at[2]; }
@@ -613,6 +630,13 @@ const harness = {
   returnFader: (aux: number, v: number) => setDesk(withReturn(shownDesk(), aux, { fader: v })),
   /** The lesson on now (null: none), and where its marker points. */
   lesson: () => ({ lesson: lessons.state(), marker: gear.marked }),
+  /** The lesson guide: the gear it points at, whether the view is out with it, and how many degrees the view looks off
+   *  that gear now (show: Show me first). */
+  guide: (show?: boolean) => {
+    if (show) lessonCard.show();
+    const s = lessons.state(), view = guideCam.pose(eyePose(), performance.now() / 1000), at = guideCam.target;
+    return { mark: s?.mark ?? null, gear: room.studio.patch.placed.find((p) => p.id === s?.mark?.id)?.gear ?? null, flying: !!view, off: view && at ? aimOff(view, at) : null, near: at && view ? Math.hypot(at[0] - view.at[0], at[1] - view.at[1], at[2] - view.at[2]) : null };
+  },
   /** What the chalkboard over the rack says: its title, each line (done, next or neither) and the line under them. */
   board: () => board.words(),
   /** Into the room, without asking for the mouse. */

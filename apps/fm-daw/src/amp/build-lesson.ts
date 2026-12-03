@@ -3,11 +3,10 @@
 // germanium or LEDs, then the other end. Every step reads the page's own state (the playing pedal, the board view, Q
 // Drive's swaps) and what the solved circuit puts out with those parts in (bench.ts tryPlay, the run the bench makes
 // before a swap may play), so the card says in volts what a swap changed. Pure: no DOM.
-import type { Step } from "@rustybuns/gear";
 import { PEDALS } from "../circuit/amps.ts";
 import { tryPlay } from "../circuit/bench.ts";
 import { sockets, type Swaps } from "../circuit/circuits.ts";
-import type { PageLessonDef } from "../studio/page-lesson.ts";
+import type { GuidedStep, PageLessonDef } from "../studio/page-lesson.ts";
 
 /** What a step reads: the playing pedal, the pedals switched on, the board view, Q Drive's knob and swaps, and each
  *  part D1 and D2 have held while the lesson is on (the page collects them). */
@@ -43,10 +42,14 @@ function otherPart(id: string): string {
   return s?.kind === "cap" ? `${id} is a capacitor: it moves where the tone turns, not where the wave is clipped` : `${id} is a resistor: it sets a level or a corner, not where the wave is clipped`;
 }
 
-const STEPS: Step<BuildAt>[] = [
+/** Where the guide rings: Q Drive's switch, the board button, then the D1 and D2 pair on the board. */
+const BOARD = '.icon-btn[aria-label^="Board view"]', DIODES = ['.sch-component[data-part="D1"]', BOARD];
+
+const STEPS: GuidedStep<BuildAt>[] = [
   {
     job: "Switch Q Drive on and open its board: B, or the board button",
     done: (s) => s.pedal === "drive" && s.lit.includes("drive") && s.board,
+    at: (s) => (s.pedal === "drive" && s.lit.includes("drive") ? BOARD : '.footswitch[aria-label="Q Drive on or off"]'),
     why: (s) => {
       if (s.board && s.pedal !== "drive") return `The board shows the circuit you're playing${s.pedal ? "" : ", the amp's first tube"}: switch Q Drive on, and its board comes up`;
       return null;
@@ -55,6 +58,7 @@ const STEPS: Step<BuildAt>[] = [
   {
     job: "Swap its clipping diodes, D1 and D2: silicon for germanium or LEDs",
     done: (s) => ENDS.some((c) => c === clipperOf(s.swaps)),
+    at: DIODES,
     why: (s) => {
       const c = clipperOf(s.swaps);
       if (c === "mosfet") return `A MOSFET opens at about 1.2 V, between silicon and LEDs: a change, but a small one. For the plainest difference take an end: germanium (about 0.3 V) or LEDs (about 1.7 V)`;
@@ -67,6 +71,7 @@ const STEPS: Step<BuildAt>[] = [
   {
     job: (s) => `Now the other end: ${s.tried.includes("germanium") ? "LEDs" : "germanium"} in D1 and D2`,
     done: (s) => ENDS.every((c) => s.tried.includes(c)),
+    at: DIODES,
     why: (s) => {
       const c = clipperOf(s.swaps);
       if (c === "germanium") return `Germanium: ${vsSilicon(s)}. It opens at about 0.3 V, so the wave rounds off sooner and softer: quieter, browner, more squashed. Put LEDs in to hear the other end`;

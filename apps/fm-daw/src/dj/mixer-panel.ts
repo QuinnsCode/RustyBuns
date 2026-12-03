@@ -150,6 +150,7 @@ export function mountMixer(m: Mixer, o: { far?: (ch: Ch) => boolean; extra?: HTM
     const row = el("div", { class: "mx-faderrow" }), met = meter();
     const fd = add(fader(`Channel ${n + 1} fader`, "mx-fader", 0, 1, 0.8, () => s().fader, (v) => m.set(ch, "fader", v)));
     row.append(met, fd.i);
+    if (deck >= 0) strip.dataset.deck = deck ? "b" : "a"; // the lesson guide rings B's cue by it
     strip.append(fa.box, xa.box, cue, el("div", { class: "mx-num" }, `${n + 1}${deck >= 0 ? `<small>${deck ? "B" : "A"}</small>` : ""}`), row);
     strips.append(strip);
     return { strip, cue, met: met.firstElementChild as HTMLElement, ch };

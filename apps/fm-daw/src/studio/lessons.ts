@@ -44,8 +44,9 @@ export type XoRoom = {
   reset(): void;
 };
 type End = readonly [string, string];
-/** What a step is about, for the room's marker over it: a jack or knob on a box, or the whole box (no part). */
-export type Mark = { id: string; part?: string };
+/** What a step is about, for the room's marker over it: a jack or knob on a box, or the whole box (no part). A cable
+ *  step also names the jack at its other end (`from`), so the guide draws where the cable goes (lesson-guide.ts). */
+export type Mark = { id: string; part?: string; from?: Mark };
 /** What a step's mark reads besides: the jack a cable in your hand comes from. */
 type Look = At & { lead: End | null };
 type Lesson = (Step<At> & { mark: (s: Look) => Mark | null })[];
@@ -63,8 +64,8 @@ const same = (a: End | null, b: End | null) => !!a && !!b && a[0] === b[0] && a[
 const firstOf = (p: Patch, kind: GearDef["kind"]) => p.placed.find((x) => gearOf(x)?.kind === kind)?.id ?? null;
 /** A cable to run from one jack to another: the jack it starts from, or, with its cable in your hand, the one it goes into. */
 function cableMark({ lead }: Look, from: End | null, to: End | null): Mark | null {
-  const e = same(lead, from) ? to : same(lead, to) ? from : (from ?? to);
-  return e ? { id: e[0], part: e[1] } : null;
+  const e = same(lead, from) ? to : same(lead, to) ? from : (from ?? to), o = e === from ? to : from;
+  return e ? { id: e[0], part: e[1], ...(o ? { from: { id: o[0], part: o[1] } } : {}) } : null;
 }
 const jack = (id: string | null, name: string): End | null => (id ? [id, name] : null);
 
@@ -513,7 +514,7 @@ export class Lessons {
   }
 
   /** The lesson as it stands now (null: none on): its steps, the next one to do, whether it's all done, and the gear the next step is about. */
-  state(): { id: LessonId; title: string; steps: Checked[]; next: number; done: boolean; mark: Mark | null } | null {
+  state(): { id: LessonId; title: string; steps: Checked[]; next: number; done: boolean; mark: Mark | null; target?: string } | null {
     if (!this.on) return null;
     this.sync();
     const r: Room = this.hands.room, held = heldId(r) ?? null, h = hand(r);
@@ -522,6 +523,7 @@ export class Lessons {
     const steps = checkLesson(this.on, look);
     const next = steps.findIndex((s) => !s.done), done = next < 0;
     if (done) this.finished.add(this.on);
-    return { id: this.on, title: LESSONS.find((l) => l.id === this.on)!.title, steps, next, done, mark: done ? null : STEPS[this.on][next].mark(look) };
+    const mark = done ? null : STEPS[this.on][next].mark(look);
+    return { id: this.on, title: LESSONS.find((l) => l.id === this.on)!.title, steps, next, done, mark, ...(mark ? { target: `${mark.id}:${mark.part ?? ""}` } : {}) };
   }
 }

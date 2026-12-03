@@ -5,6 +5,7 @@
 import "./help.css";
 import "./lesson-card.css";
 import { icon } from "../amp/icons.ts";
+import { type Guide, pageGuide } from "./lesson-guide.ts";
 import type { LessonView } from "./page-lesson.ts";
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
@@ -23,6 +24,8 @@ export type CardOptions = {
   offer?: Offer | readonly Offer[];
   /** Pinned to the window's corner (a page with no HUD of its own) rather than inside `parent`. */
   float?: boolean;
+  /** What takes you to a step's target (lesson-guide.ts): the page guide's ring unless the room flies its camera. */
+  guide?: Guide;
 };
 type Offer = { title: string; start(): void };
 
@@ -50,13 +53,27 @@ export function mountLessonCard(parent: HTMLElement, lessons: LessonHost, o: Car
   }
   parent.append(box, ...(ask ? [ask] : []), ...(menu ? [menu] : []));
   let said = "";
+  const guide = o.guide ?? pageGuide();
+  let aimed = "", seen: string | null = null;
+
+  /** The guide follows the lesson: to each new step's target, and a hint when the step says something is in the way. */
+  function steer(s: LessonView | null) {
+    if (!s || s.done) { if (aimed) guide.clear(); aimed = ""; seen = null; return; }
+    const why = s.steps[s.next]?.why ?? null, t = `${s.id}|${s.next}|${s.target ?? ""}`;
+    if (t !== aimed) { aimed = t; guide.go(s, false); }
+    else if (why && why !== seen) guide.hint(why);
+    seen = why;
+  }
 
   const card = {
+    /** Show me: the guide takes you to the next step's target again (the card's button, a room's key or pad button). */
+    show() { const now = lessons.state(); if (now && !now.done) guide.go(now, true); },
     /** The card for the lesson as it stands, or hidden with none on (each frame, or after each change). */
     frame() {
       const s = lessons.state(), key = JSON.stringify(s);
       if (key === said) return;
       said = key;
+      steer(s);
       box.hidden = !s;
       if (ask) ask.hidden = !!s;
       if (menu && s) menu.hidden = true;
@@ -70,6 +87,13 @@ export function mountLessonCard(parent: HTMLElement, lessons: LessonHost, o: Car
       s.steps.forEach((st, i) => {
         const li = el("li", st.done ? "done" : i === s.next ? "next" : undefined);
         li.append(icon(st.done ? "circle-check" : "circle", 16), el("span", undefined, st.job));
+        if (i === s.next) {
+          const show = el("button", "lesson-show", "Show me");
+          show.type = "button"; show.title = "Show me where: the guide goes to it again";
+          show.prepend(icon("eye", 14));
+          show.addEventListener("click", () => card.show());
+          li.append(show);
+        }
         ol.append(li);
       });
       const why = s.next >= 0 ? s.steps[s.next].why : null;
