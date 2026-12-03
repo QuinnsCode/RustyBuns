@@ -407,6 +407,7 @@ function CardView({ j, sum, run, showFolder, selected, onToggle, onSend, onRetry
             {j.state === "running" && j.meshyStatus === "PENDING" ? " · waiting" : ""}
           </span>
           {j.canTexture && <span className="tag dim">Untextured</span>}
+          {j.waits && <span className="tag dim" title={j.waits}>On hold</span>}
           <span className="small credits">{spent ? `${spent} cr` : `~${j.draft ? j.draftEstimate : j.estimate} cr`}</span>
           {j.state === "new" && <button className="ghost small" onClick={onSend}>Send</button>}
           {cancellable && <button className="ghost small" onClick={() => run(api.cancel(j.key))}>Cancel</button>}

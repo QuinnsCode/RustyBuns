@@ -1,7 +1,7 @@
 // Add a step to finished cards: every parameter Meshy takes for it, priced before you confirm.
 import { useEffect, useState } from "react";
 import { scrimProps } from "./scrim.ts";
-import { checkOp, estimateOp, OP_LABEL, OUT_FORMATS, texturedAfter, type AnimateParams, type OutFormat, type PostProcess } from "../engine/ops.ts";
+import { checkOp, estimateOp, NEEDS_APPROVAL, OP_LABEL, OUT_FORMATS, texturedAfter, type AnimateParams, type OutFormat, type PostProcess } from "../engine/ops.ts";
 import { RETEXTURE_DEFAULTS, type RetextureOptions } from "../engine/presets.ts";
 import { api, type Card, type LibraryAction, type OpKind, type Preset } from "./api.ts";
 import type { Row, SendAsk } from "./Confirm.tsx";
@@ -67,6 +67,7 @@ export function StepDialog({ cards, presets, initial, onClose, onAsk }: {
   // Which cards can take it (the host checks again and skips the rest).
   const fits = (c: Card) => {
     if (c.state !== "done") return false;
+    if (c.waits && steps().some((s) => NEEDS_APPROVAL.includes(s.kind))) return false;
     if (kind === "refine") return c.source === "text" && c.modelTask?.kind === "text-to-3d";
     if (kind === "animate" || kind === "motion-animate") return !!c.rigTaskId || (c.ops ?? []).some((o) => o.kind === "rig" && o.state !== "failed");
     // Meshy rigs textured humanoids only: textured already, or a texture step queued before it.
@@ -191,6 +192,7 @@ export function StepDialog({ cards, presets, initial, onClose, onAsk }: {
         </div>
 
         {problems.map((m) => <p key={m} className="warn small">{m}</p>)}
+        {cards.filter((c) => !ok.includes(c) && c.waits && c.state === "done").map((c) => <p key={c.key} className="muted small">{c.outName}: {c.waits}</p>)}
         {ok.length < cards.length && <p className="muted small">{cards.length - ok.length} of these can't take this step yet{kind.includes("anim") ? " (rig them first)" : kind === "refine" ? " (refine is for Text to 3D cards)" : kind === "rig" ? " (Meshy rigs textured models: texture them first, or add a texture step before)" : " (they need a finished model)"}.</p>}
         <div className="row end">
           <span className="credits">~{rows.reduce((n, r) => n + r.n * r.each, 0)} credits</span>
