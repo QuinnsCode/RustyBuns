@@ -1,3 +1,4 @@
 dist/
 .rustybuns/
 node_modules/
+.blender-fix/

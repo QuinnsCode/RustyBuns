@@ -37,3 +37,11 @@ export function isoBlocks(files: readonly { path: string; bytes: number }[]) {
     left: Math.round(((p.x - mid) * CELL) / 2 - ISO_W / 2), top: Math.round(rise + (p.y * CELL) / 4 - p.tall) }));
   return { height: Math.max(0, ...blocks.map((b) => b.top + b.tall + ISO_W / 2)), blocks };
 }
+
+/** The caption over the world for a change the agent made: the file it wrote, by name, and how many more. */
+export function doing(files: readonly Wrote[]): string | null {
+  const [first, ...more] = files;
+  if (!first) return null;
+  const verb = first.how === "new" ? "Writing" : first.how === "gone" ? "Removing" : "Changing";
+  return `${verb} ${first.path}${more.length > 0 ? ` and ${more.length} more` : ""}`;
+}
