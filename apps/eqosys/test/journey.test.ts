@@ -4,6 +4,11 @@ import { waysOf } from "../src/auth.ts";
 import { ADMIN, asks, boot, codeIn, ORIGIN, PARK, PASSWORD, QCRM } from "./kit.ts";
 import { Jwks, newKey, verify } from "@rustybuns/util/token";
 import { check } from "@rustybuns/util/guard";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { AppPage } from "../src/app/pages.tsx";
+import { appView } from "../src/back.ts";
+import { forget } from "../src/listings.ts";
 
 setDefaultTimeout(30_000);
 
@@ -204,4 +209,41 @@ test("ways to sign in: the Account tab's list, a provider added from there goes 
 
   expect((await call("/do/unlink", { form: { id: (await ways())[0]!.id }, cookie: up.cookie })).to).toBe("/?tab=account&e=last");
   expect((await ways()).map((w) => w.provider)).toEqual(["credential"]);
+});
+
+test("a stranger with a link to a studio's game: its page reads signed out, Play makes an account and comes back to it; a draft's stays shut", async () => {
+  const { conf, call } = await boot();
+  // Moonlight Games has one game listed and one still a draft (their review run is library.test.ts's).
+  const now = Date.now(), row = (id: string, name: string, state: string) => conf.DB.prepare(`INSERT INTO listings (id, studio_id, name, kind, genre, origins, blurb, state, made_at, at)
+    VALUES (?, 'moon', ?, 'game', 'Games', '["https://moon-hop.example"]', ?, ?, ?, ?)`).bind(id, name, `${name}, by moonlight.`, state, now, now).run();
+  await conf.DB.prepare(`INSERT INTO studios (id, name, kind, at) VALUES ('moon', 'Moonlight Games', 'team', ?)`).bind(now).run();
+  await Promise.all([row("moon-hop", "Moon Hop", "listed"), row("night-kite", "Night Kite", "draft")]);
+  forget(conf);
+  const view = (id: string, cookie = "") => appView(new Request(`${ORIGIN}/app/${id}`, { headers: { cookie } }), conf, id);
+
+  // Signed out, the listed game's page shows: its name, its line and Play, which asks for an account first. Nobody's Keep.
+  const open = await view("moon-hop");
+  if (!open || open === "login") throw new Error("the listed game's page didn't read signed out");
+  expect(open.me).toBeNull();
+  const page = renderToStaticMarkup(createElement(AppPage, { app: open.app, mine: undefined, unlocks: new Map(), out: true, t0: 0 }));
+  expect(page).toContain("Moon Hop");
+  expect(page).toContain("Moon Hop, by moonlight.");
+  expect(page).toContain('href="/app/moon-hop/signin"');
+  expect(page).not.toContain('aria-label="Keep"');
+
+  // Play: on to sign-up with the way back kept; the new account lands on the game, not the character maker (offered there once).
+  const play = await call("/app/moon-hop/signin");
+  expect(play.to).toBe("/login");
+  const up = await call("/do/signup", { form: { name: "Rue", email: "rue@example.com", password: PASSWORD }, cookie: play.cookie });
+  expect(up.to).toBe("/app/moon-hop?new=1");
+  const mine = await view("moon-hop", up.cookie);
+  expect(mine !== "login" && mine?.me?.name).toBe("Rue");
+  expect(renderToStaticMarkup(createElement(AppPage, { app: open.app, mine: undefined, unlocks: new Map(), fresh: true, t0: 0 }))).toContain('href="/?tab=account&amp;new=1"');
+
+  // A draft, and a game that doesn't exist, look the same to a stranger: the sign-in page, and no way back kept to either.
+  expect(await view("night-kite")).toBe("login");
+  expect(await view("no-such-game")).toBe("login");
+  const shut = await call("/app/night-kite/signin");
+  expect(shut.cookie).toBe("");
+  expect((await call("/do/signup", { form: { name: "Sol", email: "sol@example.com", password: PASSWORD }, cookie: shut.cookie })).to).toBe("/?tab=account&new=1");
 });
