@@ -50,7 +50,7 @@ test("budget: room for the calls plus a 500-call reserve, or a clear stop", () =
 test("rate_limit parsing and the log line", () => {
   const json = JSON.stringify({ resources: { core: bucket(1200), search: { limit: 30, used: 0, remaining: 30, reset: 0 }, code_search: { limit: 10, used: 4, remaining: 6, reset: 0 } } });
   const r = parseRate(json)!;
-  expect(r.search.limit).toBe(10);
+  expect(r.search?.limit).toBe(10);
   expect(rateLine(r)).toBe("github core 3800/5000, search 4/10, reset 13:28 UTC");
   expect(parseRate("gh: not logged in")).toBeUndefined();
   expect(parseRate("{}")).toBeUndefined();
