@@ -1565,6 +1565,48 @@ body:has(#journal:not([hidden])) #worldHud { visibility: hidden; }
   .journal #closeJournal svg.seal { width: 34px; height: 34px; }
 }
 
+/* --- round 119 (#6117): on a phone the closed chapter ribbons carry a small drawn emblem, not an initial: a horned
+ * beast for the Bestiary, a folded chart for Regions, a shield for Factions, a quill for the Line-up. The cloth is
+ * dyed unevenly (blotches where the dye took, a pale fold) with a loose thread or two at the tail. The button keeps
+ * its aria-label; the emblem is the hidden initial's box. Three takes, `?ribbons=a|b|c` (fieldchart.ts sets
+ * body[data-emblems]): a, embroidered in gold thread; b, inked on a linen patch stitched on; c, the dye resisted, so
+ * the emblem shows pale in the cloth */
+.journal .tome > .ribbons {
+  --em-bestiary: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.2 9.4Q3 8.6 2.6 3.4q3.2 1.2 5.6 4.4M16.8 9.4q4.2-.8 4.6-6-3.2 1.2-5.6 4.4'/%3E%3Cpath d='M5.8 11q.6-4 6.2-4t6.2 4l-.4 4.6Q17 20.4 12 21.4 7 20.4 6.2 15.6z'/%3E%3Cpath d='M8.4 17.4l1.2 1.1 1.2-1.1 1.2 1.1 1.2-1.1 1.2 1.1 1.2-1.1'/%3E%3Ccircle cx='9.3' cy='12.6' r='1.5' fill='%23000'/%3E%3Ccircle cx='14.7' cy='12.6' r='1.5' fill='%23000'/%3E%3C/svg%3E");
+  --em-regions: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.2 8.8 4l6.4 2.2L21.5 4v13.8l-6.3 2.2-6.4-2.2-6.3 2.2z'/%3E%3Cpath d='M8.8 4v13.8M15.2 6.2V20' stroke-width='1'/%3E%3Cpath d='M5 15.6q2.4-3.6 5.4-2.2t4.6-3.4' stroke-dasharray='1.4 1.6'/%3E%3Cpath d='M16.6 7.6l2.6 2.6m0-2.6-2.6 2.6'/%3E%3C/svg%3E");
+  --em-factions: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2.6 19.4 5v6q0 6.6-7.4 10.4Q4.6 17.6 4.6 11V5z'/%3E%3Cpath d='M7.4 13.2 12 9l4.6 4.2'/%3E%3Cpath d='M12 13.6v4.2M10 15.6h4' stroke-width='1.3'/%3E%3Ccircle cx='12' cy='6.2' r='1.1' fill='%23000'/%3E%3C/svg%3E");
+  --em-lineup: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20.6 3.2C12.6 4 8.2 10 6.2 18.4M20.6 3.2c-.6 7.4-6 11.4-12.6 12.2'/%3E%3Cpath d='M15.4 6.4l.8 2.6M12.6 9l1 2.4M10.4 11.6l1 2' stroke-width='1.1'/%3E%3Cpath d='M6.2 18.4 4.4 21.2'/%3E%3C/svg%3E");
+}
+.journal .tome > .ribbons .r-bestiary { --em: var(--em-bestiary); } .journal .tome > .ribbons .r-regions { --em: var(--em-regions); }
+.journal .tome > .ribbons .r-factions { --em: var(--em-factions); } .journal .tome > .ribbons .r-lineup { --em: var(--em-lineup); }
+@media (max-width: 640px) {
+  /* frayed, dyed cloth: blotches where the dye took deep or thin, a pale fold, two threads loose at the tail */
+  .journal .tome > .ribbons .ribbon:not(.on) { position: relative; min-width: 40px; padding: 7px 7px 15px;
+    background: linear-gradient(rgba(14, 7, 2, 0.6), rgba(14, 7, 2, 0.15) 7px, transparent 12px),
+      linear-gradient(90deg, transparent 0 calc(100% - 2.6px), rgba(240, 222, 190, 0.6) calc(100% - 2.6px) calc(100% - 1.6px), transparent calc(100% - 1.6px)) 0 100% / 34% 15px no-repeat,
+      linear-gradient(90deg, transparent 0 1.4px, rgba(240, 222, 190, 0.5) 1.4px 2.3px, transparent 2.3px) 72% 100% / 14px 11px no-repeat,
+      radial-gradient(ellipse 60% 40% at 24% 30%, rgba(255, 236, 200, 0.16), transparent 70%),
+      radial-gradient(ellipse 55% 45% at 80% 68%, rgba(0, 0, 0, 0.3), transparent 75%),
+      radial-gradient(ellipse 30% 22% at 30% 82%, rgba(255, 236, 200, 0.12), transparent 80%),
+      linear-gradient(90deg, transparent 54%, rgba(255, 240, 210, 0.12) 57%, transparent 61%),
+      repeating-linear-gradient(90deg, rgba(255, 240, 210, 0.07) 0 1px, transparent 1px 3px), repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.08) 0 1px, transparent 1px 3px), var(--rb);
+    clip-path: polygon(0 0, 100% 0, 100% 97%, 91% 92%, 84% 100%, 76% 90%, 66% 95%, 50% 80%, 36% 93%, 28% 99%, 20% 90%, 11% 97%, 0 93%); }
+  .journal .tome > .ribbons .ribbon:not(.on) .ri { display: block; width: 26px; height: 26px; font-size: 0; color: transparent; text-shadow: none;
+    background: linear-gradient(135deg, #f3d692, #c49a4a 45%, #8a6424 60%, #e7c680), repeating-linear-gradient(60deg, rgba(255, 245, 210, 0.35) 0 0.7px, transparent 0.7px 1.8px);
+    background-blend-mode: overlay; -webkit-mask: var(--em) center / contain no-repeat; mask: var(--em) center / contain no-repeat;
+    filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.6)); }
+  /* b: a square of linen tacked on with running stitches, the emblem inked on it in the Book's brown */
+  body[data-emblems="b"] .journal .tome > .ribbons .ribbon:not(.on) .ri { position: relative; width: 28px; height: 28px; -webkit-mask: none; mask: none; filter: none;
+    background: radial-gradient(ellipse at 35% 30%, #efe2c2, #d8c497 80%), repeating-linear-gradient(0deg, rgba(90, 60, 20, 0.12) 0 1px, transparent 1px 2px);
+    box-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.55); outline: 1px dashed rgba(240, 222, 190, 0.85); outline-offset: 1.5px; rotate: -2deg; }
+  body[data-emblems="b"] .journal .tome > .ribbons .ribbon:not(.on) .ri::before { content: ""; position: absolute; inset: 3px; background: #3a2414;
+    -webkit-mask: var(--em) center / contain no-repeat; mask: var(--em) center / contain no-repeat; }
+  /* c: tied off before the dye bath, so the emblem stays the cloth's own pale, a little uneven */
+  body[data-emblems="c"] .journal .tome > .ribbons .ribbon:not(.on) .ri { width: 28px; height: 28px;
+    background: radial-gradient(ellipse at 40% 35%, rgba(246, 230, 196, 0.95), rgba(222, 200, 160, 0.7) 70%), repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.12) 0 1px, transparent 1px 3px);
+    background-blend-mode: normal; filter: blur(0.25px) drop-shadow(0 0 1.5px rgba(246, 230, 196, 0.35)); }
+}
+
 /* --- Settings > Display --------------------------------------------------------------------------------------------
  * The quality picker reads like the layout presets: four words in the Book's hand, the chosen one inked in blood, and
  * the note under it in the faded italic the Book uses for asides. */

@@ -21,7 +21,7 @@ fi
 printf '%s' "$user" | grep -Eq '^[a-z0-9]+(-[a-z0-9]+)*$' || { echo "codeSplitter ssh: no user for this key" >&2; exit 1; }
 
 # LOOKUP_URL and GATE_SECRET, written by entry.sh (sshd gives a login none of the container's env).
-. /etc/gate.env
+. "${GATE_ENV:-/etc/gate.env}"
 mode=read
 [ "$verb" = git-receive-pack ] && mode=write
 # The lookup answers two lines, the remote and its token, or an error status with the reason as its body.
@@ -62,5 +62,16 @@ done
 exec git push -q origin $leases $specs 1>&2
 HOOK
   chmod 755 "$scratch/hooks/pre-receive"
+  # Only pushes that build on what the repo has (#4774): a forced one would rewrite git under lines the app still
+  # holds. The scratch repo has every ref as it is there, so git refuses it before the hook runs.
+  git -C "$scratch" config receive.denyNonFastForwards true
 fi
 "$verb" "$scratch"
+
+# Artifacts tells codeSplitter of no push made outside it (#5699): say it landed, so it comes into the files now.
+# Its reply isn't read and a failure isn't shown: the push is in either way, and the next write lookup lands it.
+# user and path passed the plain-character checks above, so they go into the JSON as they are.
+if [ "$verb" = git-receive-pack ]; then
+  curl -sS --fail -o /dev/null --max-time 20 -H "authorization: Bearer $GATE_SECRET" -H "content-type: application/json" \
+    --data "{\"user\":\"$user\",\"repo\":\"$path\"}" "${LOOKUP_URL%/remote}/pushed" 2>/dev/null || true
+fi

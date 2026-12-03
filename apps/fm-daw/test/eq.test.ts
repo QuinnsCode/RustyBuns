@@ -199,7 +199,7 @@ test("Shape on one track: a cut on the hats leaves the bounce's other tracks as 
   for (let i = 0; i < a.length; i++) maxDiff = Math.max(maxDiff, Math.abs(a[i] - b[i]));
   console.log(`  track Shape: max |rust - ts| = ${maxDiff.toExponential(2)}`);
   expect(maxDiff).toBeLessThan(1e-4);
-});
+}, 30_000); // six 2 s bounces: ~1 s on a PR runner, 5.3 s on a slow one (#7038)
 
 test("linear phase: the same curve with no phase turn, late by its latency, and the bounce still lands on the beat", () => {
   const chain = doc(

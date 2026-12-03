@@ -106,10 +106,10 @@ test("in each lane the PR's changed test files run first", () => {
   expect(laneCommands("bun test --bail test", files, 1)).toEqual(["bun test --bail ./test/a.test.ts ./test/b.test.ts ./test/c.test.ts ./test/d.test.ts"]);
 });
 
-// #6770: a wide PR planned ~70 jobs against a 20-job ceiling; there a lane carries about a p90 queue wait of tests.
-test("past the job ceiling an app gets a lane per 7.5 min of tests, and within it the lanes it asks for", () => {
+// #6770: a wide PR planned ~70 jobs against a 20-job ceiling; there a lane carries half the 10 min hung budget of tests (#7023).
+test("past the job ceiling an app gets a lane per 5 min of tests, and within it the lanes it asks for", () => {
   const min = 60_000;
-  expect([wideLanes(10, 37 * min, 71), wideLanes(3, 9 * min, 71), wideLanes(3, 2 * min, 71), wideLanes(3, 90 * min, 71)]).toEqual([5, 2, 1, 3]);
+  expect([wideLanes(10, 37 * min, 71), wideLanes(3, 9 * min, 71), wideLanes(3, 2 * min, 71), wideLanes(3, 90 * min, 71)]).toEqual([8, 2, 1, 3]);
   expect(wideLanes(10, 37 * min, 20)).toBe(10);
 });
 

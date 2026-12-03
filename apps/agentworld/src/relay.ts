@@ -40,6 +40,8 @@ export type Send = ((frame: string) => void) & { drop?: () => void };
 export class Relay {
   private next = 1;
   private waiting = new Map<number, (r: FromPage) => void>();
+  /** The greetings under way (greet): a call waits for them, so it reaches a new page after the world it is given. */
+  private greeting: Promise<unknown> = Promise.resolve();
   /** `page`: the newest open page socket's send, or null when no page is open. `home`: what the room does by itself. */
   constructor(private page: () => Send | null, private waitMs = WAIT_MS, private home: Home | null = null) {}
 
@@ -64,8 +66,15 @@ export class Relay {
     this.page()?.(JSON.stringify({ t: "bye" } satisfies Bye));
   }
 
-  /** A page socket just opened: tell it of the agent heard before it came, and of a world built without it. */
-  async greet(send: (frame: string) => void) {
+  /** A page socket just opened: tell it of the agent heard before it came, and of a world built without it. Until that
+   *  is sent no call goes to any page: one sent first would be made on the page's older world, which the built one then
+   *  replaces (#7137). */
+  greet(send: (frame: string) => void): Promise<void> {
+    const g = this.greeting.then(() => this.welcome(send));
+    this.greeting = g.catch(() => undefined);
+    return g;
+  }
+  private async welcome(send: (frame: string) => void) {
     const heard = await this.home?.heard();
     const ago = heard ? Math.max(0, Date.now() - heard.at) : REMEMBER_MS;
     if (heard && ago < REMEMBER_MS) send(JSON.stringify(await this.hello(heard.agent, ago)));
@@ -85,6 +94,10 @@ export class Relay {
   call(name: unknown, args: unknown, links: Links): Promise<Answer> {
     if (typeof name !== "string" || !toolNames.has(name)) return Promise.resolve({ ok: false, status: 404, error: `no tool "${String(name)}": the tools are ${[...toolNames].join(", ")}` });
     if (roomToolNames.has(name)) return this.room(name, args, links);
+    return this.greeting.then(() => this.send(name, args, links));
+  }
+
+  private send(name: string, args: unknown, links: Links): Promise<Answer> {
     const send = this.page();
     if (!send && this.home) return this.home.alone(name, args ?? {});
     if (!send) return Promise.resolve({ ok: false, status: 409, error: `the page isn't open: ask the person to open ${links.page} in their browser` });

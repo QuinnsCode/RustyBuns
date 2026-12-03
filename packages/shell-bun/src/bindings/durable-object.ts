@@ -18,6 +18,7 @@ import { Database } from "bun:sqlite";
 import { serialize } from "node:v8";
 import type { StoragePort } from "@rustybuns/ports";
 import { sqlStorage } from "./sql.ts";
+import { alarmTimer } from "./storage.ts";
 import { count, touch } from "../usage.ts";
 
 // ---- local WebSocket ends ----------------------------------------------------
@@ -119,7 +120,7 @@ export class LocalDurableObjectState {
       setAlarm: write(async (at: number) => {
         slot.alarmAt = at;
         if (slot.timer) clearTimeout(slot.timer);
-        slot.timer = setTimeout(() => { slot.timer = null; slot.alarmAt = null; self.onAlarm(); }, Math.max(0, at - Date.now()));
+        alarmTimer(at, () => { slot.timer = null; slot.alarmAt = null; self.onAlarm(); }, (t) => { slot.timer = t; });
       }, undefined),
       deleteAlarm: write(async () => { slot.alarmAt = null; if (slot.timer) clearTimeout(slot.timer); slot.timer = null; }, undefined),
       async getAlarm() { return slot.alarmAt; },
