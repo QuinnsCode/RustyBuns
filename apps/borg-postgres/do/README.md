@@ -50,13 +50,14 @@ database or a branch unpacks the template's tarball into page rows (about 33 MB 
 4.8 MB gzip dump), so it is about twice as slow to make and holds seven times the storage. These numbers predate the slimmed cluster
 (step 1, below: no template0/template1, a 1 MB WAL segment), which shrinks what each copy unpacks; copying page rows
 between DOs instead of a tarball is the other fix.
-The Worker uploads at 5.7 MB gzip: under the paid plan's 10 MB, over the free plan's 3 MB.
+The Worker uploads at 3.5 MB gzip (10.6 MB raw; it was 5.5 MB gzip, 16.4 MB raw, before the slim `pglite.data`, #6252,
+`wrangler deploy --dry-run`, 2026-12-03): under the paid plan's 10 MB, still just over the free plan's 3 MB.
 
 **What a deploy does differently.** A Neon-backed stage (`origin: { neon }`) creates a Neon branch and a Hyperdrive
 config at deploy and deletes both at destroy, behind `NEON_API_KEY`. Here a deploy creates nothing: the database is
 made by the first request (about 0.3 s), a branch is one HTTP call, and `destroy` takes it with the DO namespace. No
 secret, no Touch ID, no API calls for an agent to make or wait on. The cost moves into the Worker upload, which is
-5.7 MB bigger on each deploy.
+3.5 MB bigger on each deploy.
 
 ## What it costs
 
@@ -98,8 +99,20 @@ the CPU limit would end it, but look for a hang first when this breaks.
    it's saved: 1 MB WAL segments (`--wal-segsize=1`), only the `postgres` database (template0 and template1 dropped;
    each preview env is a schema), and `shared_buffers = 16MB` in `postgresql.auto.conf`, so every copy boots with
    it. With 10k rows WASM memory stays at 64 MB (`bench.ts` prints it from each reply's `memoryBytes`).
-   Not done: trimming time zones, ICU and the unused `lib/postgresql` modules from the 6 MB `pglite.data`, which
-   means repacking it and PGlite's bundled file list.
+   **The slim `pglite.data` (#6252).** Stock PGlite's 6 MB `pglite.data` stays in the JS heap whole (Emscripten
+   hands each file a `subarray` of one buffer). `slim-data.ts` cuts it to 206 KB, 30 of its 699 files: no initdb
+   inputs (a copy boots from the template, made with stock PGlite), no ICU (the cluster collates with libc C.UTF-8), 18
+   time zones (`ZONES`: UTC and its aliases, America/New_York and other common ones) and the `Default` abbreviations,
+   and of `lib/postgresql` only `plpgsql.so`. PGlite reads its file list from its own `index.js`, so `setup.ts`
+   also writes a copy of that with the new list into `src/pglite/` (beside a `package.json` carrying the stock
+   `browser` map), and `wrangler.jsonc` aliases `@electric-sql/pglite` to it. In Bun, on the Worker's path, the
+   array buffers PGlite holds outside WASM memory went from 16.9 MB to 5.2 MB and the JS heap from +169 MB to +151 MB.
+   What the cut refuses, with an error and not a hang: another time zone (`invalid value for parameter "TimeZone"`;
+   add it to `ZONES`), full text search with a language config (`could not access file "dict_snowball"`; `simple`
+   works; add `dict_snowball.so` and the stop files back for it), ICU collations such as `"unicode"`, and client
+   encodings other than UTF8.
+   In workerd a plpgsql function still fails, as it did on the stock data: loading `plpgsql.so` compiles WASM at
+   runtime, which the shim refuses (it only hands back the precompiled callbacks).
 2. **Saving.** Done: `src/pagefs.ts` keeps Postgres's 8 KB pages as DO SQLite rows (all-zero pages take no row),
    written in one `transactionSync` after each query, before the reply goes out. Tested in Bun over bun:sqlite
    (`test/pagefs.test.ts`) and run in local workerd by `bench.ts` (numbers above).
