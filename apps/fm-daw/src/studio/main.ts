@@ -30,7 +30,10 @@ import { demoProject } from "../presets.ts";
 import { AudioOut, CALL_SENDS, START_DB, dbToGain } from "../ui/audio.ts";
 import { startMidi } from "../ui/input.ts";
 import { DeskFeed, loadMsg, type HeardPlayer } from "../ui/load.ts";
-import { AUXES, callStrips } from "../mixer.ts";
+import { AUXES, callStrip, callStrips, playerId } from "../mixer.ts";
+import { consoleDesk, type ConsoleFeed } from "./console-desk.ts";
+import { controlRoom } from "./control-room.ts";
+import { boothOf } from "./booth-ears.ts";
 import { auxGear } from "../room/room.ts";
 import { GearScene } from "../room/gear-scene.ts";
 import { GearHands } from "./gear-hands.ts";
@@ -264,6 +267,9 @@ function buildRoom() {
   for (const st of stagesOf(def)) scene.add(stageModel(st));
   // a seat on a riser stands on its deck, and so does what's played there
   for (const s of def.spots) { const t = thing(s); t.position.y = floorAt(def, s.at[0], s.at[1]); scene.add(t); }
+  // the control room behind the glass: soffits with the main monitors, dark wood, a cloud and bass traps (control-room.ts)
+  const cr = shell ? controlRoom(def, controlBooth, surface) : null;
+  if (cr) scene.add(cr);
   for (const p of def.props ?? []) { const o = prop(p, surface); scene.add(o); if (o.userData.tick) moving.push(o); }
   // the gear wall (gear-wall.ts): the sesh's rack, pedal wall and gear, in the gear room's frame where the studio stands it
   const g = gearPlace(def);
@@ -292,6 +298,28 @@ addEventListener("keydown", () => guideCam.home(performance.now() / 1000), true)
 const played = new Map<string, { keys?: Keys; kit?: Kit }>();
 /** Props that move on their own (a fire pit's flames), ticked each frame. */
 const moving: THREE.Object3D[] = [];
+/** Each desk's console (console-desk.ts), ticked each frame with the desk, the meters and the transport. */
+const consoles: ReturnType<typeof consoleDesk>[] = [];
+/** The control room: the floor behind the glass in front of the desk (booth-ears.ts), or null. */
+const controlBooth = boothOf(def);
+/** The audio thread's last tick: the master's peaks and, with the console's meters on, each track's. */
+let meterTick: { peakL: number; peakR: number; tracks?: number[] } = { peakL: 0, peakR: 0 };
+/** What a console shows (console-desk.ts ConsoleFeed): the desk, each channel's level, the master, QDAW's transport and lanes. */
+function consoleFeed(): ConsoleFeed {
+  const d = desk.desk(), peers = new Map(heardPlayers().map((h) => [playerId(h.who), h.peer]));
+  return {
+    desk: d,
+    levels: (id) => {
+      const ti = /^track-(\d+)$/.exec(id);
+      if (ti) return meterTick.tracks?.[Number(ti[1]) - 1] ?? 0;
+      const peer = peers.get(id), c = d.channels.find((x) => x.id === id);
+      return peer === undefined || !c || !guitars ? 0 : guitars.loudness(peer === 0 ? "me" : peer) * callStrip(c).level;
+    },
+    master: () => [meterTick.peakL, meterTick.peakR],
+    transport: () => ({ playing: transport.playing, beat: band.synced ? band.beat() : transport.abs, bpm: project.bpm, loopBeats: loopBeats(project) }),
+    lanes: project.tracks.map((t) => ({ name: t.name, notes: t.notes, mute: t.mute })),
+  };
+}
 /** Each keyboard's case by spot id: its pitch and mod wheels turn as the one sitting there moves theirs. */
 const wheeled = new Map<string, THREE.Object3D>();
 /** The keys seat's instruments built so far, by family: switching between piano and synth swaps them over. */
@@ -338,7 +366,7 @@ function thing(s: Spot): THREE.Group {
     to.add(o); return o;
   };
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-  const blackSteel = surface("steel", "#1b1c1f"), metal = surface("metal", "#b9bcc0"), knob = surface("plastic", "#121314");
+  const blackSteel = surface("steel", "#1b1c1f"), metal = surface("metal", "#b9bcc0");
   if (s.kind === "drums") {
     // the kit from @rustybuns/models/drums: lacquered maple shells, coated heads, chrome hardware, six cymbals of five
     // kinds turned and stamped like real bronze, the mics clipped on, and the gear a kit collects (drums.ts)
@@ -446,29 +474,10 @@ function thing(s: Spot): THREE.Group {
       boothGear.add(deck, side < 0 ? 0 : 1);
     }
   } else if (s.kind === "desk") {
-    // a mixing console: a steel body, a sloped work surface of channel strips (knobs with coloured caps, a fader
-    // in a slot each), a lit meter bridge behind and a padded armrest in front, where the engineer sits (+z)
-    const bodyH = t.h - 0.1;
-    box(t.w, bodyH, t.d * 0.9, surface("steel", t.color), 0, bodyH / 2, -t.d * 0.05);
-    const deck = new THREE.Group();
-    deck.position.set(0, t.h - 0.06, 0); deck.rotation.x = 0.14;
-    inFront.add(deck);
-    box(t.w, 0.03, t.d * 0.8, surface("steel", "#34363b"), 0, 0, -0.02, deck);
-    const ch = Math.floor((t.w - 0.24) / 0.1), x0 = -(ch - 1) * 0.05, knobs: [number, number, number][] = [], slots: [number, number, number][] = [], faders: [number, number, number][] = [], leds: [number, number, number][] = [];
-    for (let c = 0; c < ch; c++) {
-      const x = x0 + c * 0.1;
-      for (let r = 0; r < 6; r++) knobs.push([x, 0.026, -t.d * 0.36 + r * 0.045]);
-      slots.push([x, 0.016, t.d * 0.2]);
-      faders.push([x, 0.03, t.d * 0.2 + ((c * 37) % 9) * 0.008 - 0.03]);
-      for (let k = 0; k < 6; k++) leds.push([x, 0.07 + k * 0.016, -t.d * 0.42 + 0.033]);
-    }
-    many(new THREE.CylinderGeometry(0.012, 0.014, 0.022, 14), knob, knobs, deck);
-    many(new THREE.CylinderGeometry(0.007, 0.007, 0.004, 10).translate(0, 0.012, 0), std("#ffffff", { roughness: 0.5 }), knobs, deck, ["#c8c4b8", "#b8402e", "#c8c4b8", "#3a6ab0", "#3a6ab0", "#d8a83a"]);
-    many(new THREE.BoxGeometry(0.008, 0.002, 0.11), std("#050505"), slots, deck);
-    many(new THREE.BoxGeometry(0.024, 0.02, 0.016), surface("plastic", "#cfcfcc"), faders, deck);
-    box(t.w, 0.2, 0.06, surface("steel", "#2a2c30"), 0, 0.1, -t.d * 0.42, deck);
-    many(new THREE.BoxGeometry(0.03, 0.01, 0.004), surface("screen", "#5ad06a"), leds, deck).userData.glow = 0.6;
-    box(t.w, 0.05, 0.09, surface("tolex", "#1d1b19"), 0, t.h - 0.025, t.d / 2 - 0.045);
+    // the console (console-desk.ts): the room's real mixer and QDAW, a lit strip per channel, ticked in frame()
+    const c = consoleDesk(t.w, t.d, t.h, seedOf(s.id), surface);
+    inFront.add(c.group);
+    consoles.push(c);
   } else if (s.kind === "couch" && def.outdoor) {
     // out of doors the couch is straw bales: a row to sit on, a row laid flat behind, two high (bales.ts)
     inFront.add(baleSeat(t.w, t.d, seedOf(s.id)));
@@ -632,7 +641,7 @@ async function startAudio() {
   if (out) return;
   try {
     out = await AudioOut.start((m) => {
-      if (m.t === "tick") { transport = { abs: m.abs, synced: m.synced, late: m.late, playing: m.playing }; return; }
+      if (m.t === "tick") { transport = { abs: m.abs, synced: m.synced, late: m.late, playing: m.playing }; meterTick = m; return; }
       // a slice of your guitar, stamped with the beat you played it on, to everyone hearing a loop late or at the desk
       if (m.t !== "sound" || m.track !== undefined || myGuitar === null) return;
       const pcm = encodeTake(m.pcm, m.rate);
@@ -651,6 +660,9 @@ async function startAudio() {
     out.send({ t: "peerCeiling", db: peerDb() }); // slices heard a loop late or at the desk, on the audio thread
     guitars = new GuitarLine(out.ctx, (to, line, sig) => net?.rtc(to, line, sig), bus?.wall ?? out.speakers);
     guitars.ceiling(peerDb());
+    // the control room's glass and main monitors (booth-ears.ts), and each track's meter on the console
+    guitars.booth(controlBooth);
+    if (consoles.length) out.send({ t: "meters", on: true });
     guitars.sendsTo(out.node, CALL_SENDS, AUXES);
     for (const peer of plugged.keys()) guitars.ask(peer);
     const { ctx, speakers } = out;
@@ -2225,6 +2237,7 @@ function frame(now: number) {
     markPerson(peer, marksOf(peerIds[peer]));
   }
   showPlayed(dt, t);
+  for (const c of consoles) c.tick(now, dt, consoleFeed);
   // your hand on the wheels: the keyboard you sit at turns its pitch and mod wheels with the overlay's
   const atKeys = jam.me.seat ? wheeled.get(jam.me.seat) : undefined;
   if (atKeys) turnWheels(atKeys, overlay.wheels.pitch, overlay.wheels.mod);
@@ -2338,6 +2351,8 @@ const harness = {
   sources: (id?: SourceId | "close") => { const a = id === "close" ? (sources.close(), lane?.close(), desk.close(), { ok: true }) : id ? sources.open(id) : { ok: true }; return { ...a, ...sources.state() }; },
   /** The mixer (Tab standing, its button, or sitting at the desk): open or closed (left out: as it is), then its state (open, readOnly, refused, desk: channels and returns). */
   desk: (open?: boolean) => { if (open !== undefined) (open ? desk.open() : desk.close()); return desk.state(); },
+  /** The control room's console as drawn (console-desk.ts): its strips, the lit ones' faders and meters, the screen; and the booth. */
+  console: () => ({ ...(consoles[0]?.state() ?? null), booth: controlBooth }),
   /** A mixer channel's controls, an aux send (0 to 1), or a return's fader; then whether the sesh took it. */
   channel: (id: string, ch: Parameters<typeof desk.channel>[1]) => desk.channel(id, ch),
   send: (id: string, aux: number, v: number) => desk.send(id, aux, v),
