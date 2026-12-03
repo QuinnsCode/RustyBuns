@@ -5,14 +5,14 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
 import { arr, bool, obj, opt, str } from "@rustybuns/util/guard";
-import { freePort, launchChrome, load, openTab, waitFor } from "../../../scripts/chrome.ts";
+import { freePort, launchChrome, load, openTab } from "../../../scripts/chrome.ts";
 import { heavyWorld } from "../scripts/heavy-world.ts";
 import { WORLD_MAX } from "../src/page.ts";
 
 setDefaultTimeout(180_000); // Bun bundles the page cold, then 10 MB of frame document and three.js load
 
 const ROOM = `heavy${Math.random().toString(36).slice(2, 12).padEnd(10, "0")}`;
-const Reply = obj({ ok: opt(bool()), error: opt(str(2000)), errors: opt(arr(str(600), 20)) });
+const Reply = obj({ ok: opt(bool()), error: opt(str(2000)), errors: opt(arr(str(600), 20)), said: opt(arr(str(600), 20)) });
 let chrome: Awaited<ReturnType<typeof launchChrome>>;
 let server: ReturnType<typeof Bun.spawn>;
 let base = "";
@@ -36,7 +36,11 @@ test("a world 20,000 characters under the cap is taken, a file a call, and its f
 
   const tab = await openTab(chrome.cdp, { w: 390, h: 844 }, true, true);
   await load(chrome.cdp, tab, `${base}/r/${ROOM}`, 0);
-  await waitFor(tab, "the relay", `!!document.querySelector(".live.on")`, 60_000);
+  // A fresh room nobody signed into shows the landing, which has no relay dot: ask the relay itself, which answers 409
+  // until the page's socket is up (as kit.test.ts does).
+  for (const end = Date.now() + 60_000; (await call("page_read")).said === undefined; await Bun.sleep(200)) {
+    if (Date.now() > end) throw new Error("the page never reached the relay");
+  }
   for (const [path, text] of Object.entries(rest)) expect(await call("page_write_file", { path, text })).toMatchObject({ ok: true });
   expect(await call("world_build", { code })).toEqual({ ok: true, errors: [] });
   expect(tab.noise.filter((n) => !n.startsWith("HTTP "))).toEqual([]);
