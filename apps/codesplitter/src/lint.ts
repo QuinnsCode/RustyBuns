@@ -12,19 +12,26 @@
 //
 // An HTML file gets one check: an id on two elements (#1044, git-recon's two
 // head pickers, each side's in its own place, both kept).
+//
+// Rust and Python get one too: the merged file still parses (#2446, src/syntax.ts:
+// brackets, strings, comments and Python's indented blocks, read in the Worker).
 
 import { parse } from "@babel/parser";
 import { apply, merge, text, type Conflict, type Doc, type Op, type Resolve } from "./lines.ts";
 import type { Rule } from "./policy.ts";
+import { pythonProblems, rustProblems } from "./syntax.ts";
 
 export interface Problem { key: string; message: string; line: number }
 
 const EXT = /\.([cm]?[jt]sx?)$/;
 const HTML = /\.html?$/i;
-export const lintable = (path: string) => EXT.test(path) || HTML.test(path);
+const RUST = /\.rs$/, PYTHON = /\.pyi?$/;
+export const lintable = (path: string) => EXT.test(path) || HTML.test(path) || RUST.test(path) || PYTHON.test(path);
 
 export function problems(path: string, source: string): Problem[] {
   if (HTML.test(path)) return duplicateIds(source);
+  if (RUST.test(path)) return rustProblems(source);
+  if (PYTHON.test(path)) return pythonProblems(source);
   const ext = path.match(EXT)?.[1] ?? "js";
   let ast: any;
   try {

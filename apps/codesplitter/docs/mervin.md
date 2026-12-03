@@ -151,7 +151,7 @@ files are `.md`, and 21 of the 77 Ruby files. Of the first 30 wrong files listed
 where both branches add an entry at the top and the person who merged chose an order or reworded one. Whether
 those are engine faults or the person editing around the conflict is not yet looked at: pull a few and diff
 them against `landed` before changing the resolver. Ruby is the other finding: the weak spot is cards (40%),
-not silent mistakes, and Ruby has no `lint.ts` guard (see below).
+not silent mistakes, and Ruby has no `lint.ts` guard (Rust and Python have a parse check now, see below).
 
 ## The borg engine: Mervin on a loop
 
@@ -290,10 +290,17 @@ override. The advice is recorded in the round file.
 
 ## Where Mervin is weak
 
-- **Code outside JS/TS is only flagged.** `src/lint.ts` parses only JavaScript, TypeScript and HTML. For the rest
-  (C, Rust, Python, Go, shell) a stretch both sides changed where git would have stopped, and Mervin settled, now
+- **Rust and Python: parsed, not name-checked.** Before a merge lands, `src/lint.ts` checks that a merged `.rs`, `.py` or `.pyi` file
+  still parses (`src/syntax.ts`, #2446): brackets pair, strings and comments close, and each Python block has a body and
+  dedents to a level some outer line used. It is a tokenizer of our own (no parser package, nothing installed), so it
+  runs in the Worker on every merge, deterministic and with no tool on the box. As for TypeScript, only a problem neither
+  side had counts, and the stretch Mervin blended comes back as a card, or a `lint:syntax:<kind>` card, settled as the
+  branch to land anyway. Unlike TypeScript, names are not checked: a deleted `let` that a later line still uses lands.
+  So a stretch both sides changed still also comes back as a `check` (below).
+- **Other code is only flagged.** For the rest
+  (C, Go, shell, and the names in Rust and Python) a stretch both sides changed where git would have stopped, and Mervin settled, now
   comes back as a `check` (#1389), like the prose fact checks: it never holds the merge, and the writer can settle it
-  with a text. Where the repo has a `package.json` with a `test` or `build` script and test merges is on, that script runs on the merged tree first, and a failure comes back as a `lint:tests` conflict (#1401), settled as the branch to land anyway. Repos with no `package.json` run `make` (a Makefile), `cargo build` (Cargo.toml) or `go build ./...` (go.mod) instead, with nothing installed first (#1407); with none of those they are still only flagged. A `.rs` or `.py` file both sides changed also gets, with test merges on, a parse (Python `ast`) and a `cargo check` in its crate on the merged tree, even in a mixed repo; a failure is a `lint:syntax` conflict, settled as the branch to land anyway (#2446). A box without python3 or cargo skips that tool; the hosted sandbox image has python3 but not cargo yet.
+  with a text. Where the repo has a `package.json` with a `test` or `build` script and test merges is on, that script runs on the merged tree first, and a failure comes back as a `lint:tests` conflict (#1401), settled as the branch to land anyway. Repos with no `package.json` run `make` (a Makefile), `cargo build` (Cargo.toml) or `go build ./...` (go.mod) instead, with nothing installed first (#1407); with none of those they are still only flagged. A `.rs` or `.py` file both sides changed also gets, with test merges on (off by default), Python's own parser (`ast`) and a `cargo check` in its crate on the merged tree, even in a mixed repo; a failure is a `lint:syntax` conflict, settled as the branch to land anyway (#2446). A box without python3 or cargo skips that tool; the hosted sandbox image has python3 but not cargo yet.
 - **Recall measured on one small repo.** The 80% goal in this doc is about seeing fights coming; the recall number
   for it (mervin-score) is only from expressjs/express so far (above), and still needs a bigger corpus that keeps real merges.
 - **Visible now, thinly.** The merge plan line and `GET /api/repos/:o/:r/merge-plan` (`engine`) name him, and the repo page

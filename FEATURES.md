@@ -355,7 +355,7 @@ A signed-in player presses Report in a game. The report arrives here as an issue
 
 `POST /api/report` on [eqosys](apps/eqosys/README.md) takes the game's token, and thus it knows which game and which account sent the report. It files a GitHub issue with the labels `external`, `game:<id>` and `bug` or `enhancement`. The reporter is an opaque id, never an email. `@mentions` in the text are made safe. The limits are 5 reports an hour and 20 a day for each account, and 5 a minute for each IP.
 
-A game adds the corner button with `reportButton()` from its `eqosys()` client (`@rustybuns/util/report`). The button has the game's eqosys skin. `eqosys({ ..., skin: { theme, css } })` takes `--ui-*` tokens (packages/ui) and extra rules one time. The account chip (`accountChip(slot)`), the achievement toast, the report form, the party lobby and the spaces panel all use this skin. A page that gives no skin gets the house look, which goes in the same way. A toast moves to stay off the account chip and off any element the page marks `data-eq-clear` (a corner button on a phone).
+A game adds the corner button with `reportButton()` from its `eqosys()` client (`@rustybuns/util/report`). The button has the game's eqosys skin. `eqosys({ ..., skin: { theme, css } })` takes `--ui-*` tokens (packages/ui) and extra rules one time. The account chip (`accountChip(slot)`), the achievement toast, the report form, the party lobby and the spaces panel all use this skin. A page that gives no skin gets the house look, which goes in the same way. A toast moves to stay off the account chip and off any element the page marks `data-eq-clear` (a corner button on a phone). On a tablet the spaces panel gets narrower, so the open report form stays at least 16 px away from it.
 
 The surfaces move a little, and only with transform and opacity, so nothing waits on the motion. The chip starts with the eqosys badge. When you are signed in, press the badge and the name and Sign out fold into it, then fold back out. When you are signed out, the badge is only a mark and Sign in always shows. Sign in turns into Sign out. A party member's dot pops when they get ready, and Copy link shows a check. With reduced motion turned on, nothing moves.
 
@@ -670,7 +670,7 @@ A Worker that exports `connect(socket, env, ctx)` beside `fetch` takes raw TCP c
 - **Deploy.** The app's own entry ships unchanged, `connect` export and all.
 - **The edge.** A Spectrum app on a Pro zone sends one public port to the Worker. Alchemy cannot make one with a Worker origin yet, so the zone's owner runs one `cf spectrum apps create` call ([REFERENCE.md](REFERENCE.md#config), "Inbound TCP").
 
-codeSplitter's git over `ssh://` runs on it (`apps/codesplitter/ssh/`).
+codeSplitter's git over `ssh://` runs on it (`apps/codesplitter/ssh/`). A push over it to a cloud repo lands in the open files as the owner's edits, as a push to the desktop's git does: the gate posts `/api/ssh/pushed` once git is done (#5699).
 
 </details>
 
@@ -870,7 +870,7 @@ When many agents change the same files, Mervin settles the merges and Ester tell
 
 In one week this repo merged 966 pull requests, built by many agents at once. The thing that ran short was not the agents' intelligence. It was git: two agents add a line to the same list, two migrations get the same number, a red check that nobody can tell is theirs. Each one cost an agent a turn and tokens that bought no new work.
 
-- **Mervin** merges by meaning, not by line. Two additions to one list both go in. A case that a person must choose becomes a card, not a conflict marker. The merge train takes one PR at a time onto a green `main` (when GitHub's hourly budget runs out it waits for the reset, and every PR keeps its place), and `bun scripts/preflight.ts` asks Mervin before you open a PR (below).
+- **Mervin** merges by meaning, not by line. Two additions to one list both go in. A case that a person must choose becomes a card, not a conflict marker. A merge that settled every line but no longer parses (TypeScript, JavaScript, Rust or Python) becomes a card too. The merge train takes one PR at a time onto a green `main` (when GitHub's hourly budget runs out it waits for the reset, and every PR keeps its place), and `bun scripts/preflight.ts` asks Mervin before you open a PR (below).
 - **Ester** sorts red checks: caused by this PR, already red on `main`, or flaky. Thus an agent does not fix what it did not break.
 - **Dexter** reads the agents' session transcripts and names the chores that they do by hand, which became the one-call tools below.
 
