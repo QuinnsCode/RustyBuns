@@ -37,7 +37,8 @@ test("a deployed draft says Send it to review on its row and then waits; Play on
   await keepDeploy(conf, { app: "comet-cup", stage: "production", version: "0.0.1", at: Date.now() });
   const deployed = await studio();
   expect(deployed).toContain("Deployed. Next: send it to review, so everyone can find it in the Library.");
-  expect(deployed).toMatch(/<form method="post" action="\/do\/listing-send" aria-label="Send Comet Cup to review">.*?<button[^>]*>Send it to review<\/button><\/form><\/div>/);
+  // React 19 writes a form's method and action after its other attributes: each is looked for anywhere in the tag.
+  expect(deployed).toMatch(/<form(?=[^>]*\smethod="post")(?=[^>]*\saction="\/do\/listing-send")(?=[^>]*\saria-label="Send Comet Cup to review")[^>]*>.*?<button[^>]*>Send it to review<\/button><\/form><\/div>/);
 
   // A draft's name never shows signed out, even to a hand-made way back.
   const shut = await call("/app/comet-cup/signin");
