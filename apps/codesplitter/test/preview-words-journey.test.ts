@@ -46,6 +46,10 @@ beforeAll(async () => {
   await buildLucide(src, join(scratch, "lucide.min.js"), join(scratch, ".lucide"));
   const built = async (entry: string) => (await Bun.build({ entrypoints: [join(src, entry)], target: "browser", format: "iife" })).outputs[0]!.text();
   const commands = await built("commands-global.ts"), uiKit = await built("ui-global.ts");
+  // A repo opens on its first file, and the file page imports its live socket (an ES module, as build.ts makes it).
+  // Without it the page drew, then turned into "Couldn't open this page". The socket itself is turned away: this server
+  // only answers HTTP, so the page works the way it does with the connection down.
+  const sock = await (await Bun.build({ entrypoints: [join(src, "page-socket.ts")], target: "browser", format: "esm" })).outputs[0]!.text();
   const file = (path: string, type: string) => new Response(Bun.file(path), { headers: { "content-type": type } });
   const js = (body: string) => new Response(body, { headers: { "content-type": "text/javascript" } });
   server = Bun.serve({
@@ -56,6 +60,8 @@ beforeAll(async () => {
       if (pathname === "/vendor/lucide.min.js") return file(join(scratch, "lucide.min.js"), "text/javascript");
       if (pathname === "/ui.js") return js(uiKit);
       if (pathname === "/commands.js") return js(commands);
+      if (pathname === "/page-socket.js") return js(sock);
+      if (req.headers.get("upgrade")?.toLowerCase() === "websocket") return new Response("no sockets here", { status: 503 });
       if (pathname.startsWith("/fonts/")) return file(join(src, pathname), "text/css");
       // The browser is ana, signed in; the worker is at another origin, so the browser's Origin would read as cross-site.
       const headers = new Headers(req.headers); headers.delete("origin"); headers.delete("sec-fetch-site");
@@ -71,7 +77,7 @@ async function until(js: string, what: string, ms = 20_000) {
   for (let i = 0; i < ms / 100; i++) { if (await ev(js)) return; await Bun.sleep(100); }
   // A browser that died on a loaded runner answers every question with undefined (#6716): say which it was.
   if ((await ev(`1 + 1`)) !== 2) throw new Error(`never saw ${what}: the browser stopped answering`);
-  throw new Error(`never saw ${what}; at ${await ev(`location.href`)} the panel said: ${await ev(`document.querySelector("#preview")?.innerText ?? "(no #preview on the page)"`)}`);
+  throw new Error(`never saw ${what}; at ${await ev(`location.href`)} the panel said: ${await ev(`document.querySelector("#preview")?.innerText ?? "(no #preview on the page, which said: " + document.querySelector("#app")?.innerText.slice(0, 300) + ")"`)}`);
 }
 /** The preview panel's text as a person sees it: a closed Details for a developer, and hidden notes, left out. */
 const seen = () => ev(`document.querySelector("#preview").innerText`) as Promise<string>;
