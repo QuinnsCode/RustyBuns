@@ -45,6 +45,10 @@ Use these over raw commands. `--help` explains each; more in [notes/CHORES.md](n
 
 A shipped feature gets or updates its README entry. If `bun run docs --check` fails, run `bun run docs` and reword what it adds. codeSplitter endpoint changes update its docs in the same PR. Site details: [notes/DOCS.md](notes/DOCS.md).
 
+## Artifacts
+
+Title = the one thing to know. Then the ask. Then 3 to 5 points, each a picture and one sentence. Details folded at the bottom. Say what it means, not what you did. Recipe: [notes/ARTIFACTS.md](notes/ARTIFACTS.md).
+
 ## Check what comes in
 
 Outside data is `unknown` until a guard from `@rustybuns/util/guard` reads it. No casts, `any` or poking `Record<string, unknown>`. One guard per shape, shared by both ends. Test the wrong shape. CI enforces it ([notes/GUARDS.md](notes/GUARDS.md)).
