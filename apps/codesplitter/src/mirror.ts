@@ -76,7 +76,7 @@ import { carries, diffToOps, merge3 } from "./sync.ts";
 import { branchNameError, fail, json, NAME, need, type Env, readBody } from "./env.ts";
 import type { ErrorTag } from "./openapi.ts";
 import { readJson } from "@rustybuns/util/http";
-import { arr, bool, check, obj, oneOf, opt, str, type Of } from "@rustybuns/util/guard";
+import { arr, bool, check, int, obj, oneOf, opt, str, type Of } from "@rustybuns/util/guard";
 import { repoRow } from "./repos.ts";
 import { FileTexts, MAX_TEXT, type Doc } from "./lines.ts";
 import { depsRef, depsTree, folderPath, graft, sendBranch, sourceRef, split, splitFromRef, workspaceDeps } from "./folder-mirror.ts";
@@ -843,7 +843,9 @@ export async function mirrorStatus(env: Env, owner: string, repo: string) {
   if (!r || !lg) return null;
   const branch = (r.branch ?? "main") as string;
   const counts = await git(["rev-list", "--left-right", "--count", `refs/heads/${branch}...refs/upstream/${branch}`], await syncedDir(lg, r));
-  const [ahead, behind] = counts.code ? [0, 0] : counts.out.trim().split(/\s+/).map(Number);
+  // A repo sent out that hasn't gone up yet (#6993) has no refs/upstream: all of main is still to go.
+  const all = counts.code ? await git(["rev-list", "--count", `refs/heads/${branch}`], await syncedDir(lg, r)) : null;
+  const [ahead, behind] = all ? [all.code ? 0 : Number(all.out.trim()), 0] : counts.out.trim().split(/\s+/).map(Number);
   const state = (r.mirror_state ?? "ok") as State, pullOnly = !!r.mirror_pull_only, url = String(r.mirror_url);
   const pushOut = !!r.mirror_push_out, mode: Mode = pushOut ? "out" : pullOnly ? "pull" : "both";
   return {
@@ -1681,6 +1683,11 @@ async function folderMirror(env: Env, lg: LocalGit, user: string, src: { url: st
 //
 //   GET  /api/repos/:o/:r/mirror/turn  (owner) whether it can be turned, and what the first sync would send up
 //   POST /api/repos/:o/:r/mirror/turn  (owner) turn it: a mirror from now on, synced at once
+//
+// A repo of your own (made here, from the starter, any repo that isn't a mirror) is sent out later the same way,
+// to an outside address (#6993): GET ?url=… and POST {url, ahead}. Nothing upstream is agreed on, so it's always
+// push-out: this copy is the truth, main goes up only, never forced, nothing is fetched, and an outside that has
+// commits this copy doesn't makes it hold and say so (step's push-out). The card's mode switch can change it after.
 
 /** Where a fork's `upstream` can be fetched from and pushed to: a whole GitHub repo, or a git URL. Not a folder of one. */
 export function upstreamRemote(upstream: string | null | undefined) {
@@ -1690,14 +1697,25 @@ export function upstreamRemote(upstream: string | null | undefined) {
   return /^(?:https?|ssh|git|file):\/\//i.test(upstream) ? upstream : null;
 }
 
-type Turn = { artifact: string; url: string; branch: string; commit: string; ahead: number };
-/** What turning `owner/repo` into a mirror would do, or why it can't be. */
-async function turnable(env: Env, owner: string, repo: string): Promise<Turn | { error: string; tag: ErrorTag }> {
+type Turn = { artifact: string; url: string; branch: string; commit: string; ahead: number; out?: true };
+/** What turning `owner/repo` into a mirror would do, or why it can't be. With `to`, an outside address: sent out there (#6993). */
+async function turnable(env: Env, owner: string, repo: string, to?: string): Promise<Turn | { error: string; tag: ErrorTag }> {
   const lg = localGit(env);
   if (!lg) return { error: "mirrors need git on your machine: turn it into one in the desktop app", tag: "GitUnavailable" };
-  const r = await repoRow<{ artifact: string; branch: string | null; upstream: string | null; upstream_commit: string | null; mirror_url: string | null }>(env, owner, repo, "artifact, branch, upstream, upstream_commit, mirror_url");
+  const r = await repoRow<{ artifact: string; branch: string | null; upstream: string | null; upstream_commit: string | null; mirror_url: string | null; crew_artifact: string | null }>(env, owner, repo, "artifact, branch, upstream, upstream_commit, mirror_url, crew_artifact");
   if (!r) return { error: "not found", tag: "NoSuchRepo" };
   if (r.mirror_url) return { error: "it's a mirror already", tag: "AlreadyMirror" };
+  if (to !== undefined) {
+    const src = remoteOf(to);
+    if (!src) return { error: "give a git remote: a GitHub owner/name, an https or ssh URL, git@host:path, or a folder", tag: "BadInput" };
+    // Push-out sends the repo's own git; a crew's copy with private lines in it would sync the other way (step).
+    if (r.crew_artifact) return { error: "it keeps private lines in a crew's copy, and push-out sends only the repo's own git: make a new repo of it to send out", tag: "CrewCopy" };
+    const dir = lg.path(r.artifact), branch = r.branch ?? "main";
+    const tip = await git(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`], dir);
+    if (tip.code) return { error: `${branch} has no commits yet: commit something first, then send it out`, tag: "NothingCommitted" };
+    const n = await git(["rev-list", "--count", `refs/heads/${branch}`], dir);
+    return { artifact: r.artifact, url: src.url, branch, commit: tip.out.trim(), ahead: n.code ? 0 : Number(n.out.trim()), out: true };
+  }
   const url = upstreamRemote(r.upstream);
   if (!url) return { error: r.upstream ? "only a whole repo can be a mirror, not one folder of it" : "it isn't a fork of anything", tag: "NotAFork" };
   const dir = lg.path(r.artifact), branch = r.branch ?? "main";
@@ -1744,27 +1762,39 @@ async function carryNotes(dir: string, map: Map<string, string>) {
   for (const [old, now] of map) if (old !== now && noted.has(old)) await git(["notes", `--ref=${NOTES_REF}`, "copy", "-f", old, now], dir);
 }
 
+/** POST /api/repos/:o/:r/mirror/turn's body: the count the owner was shown, and for a repo of your own, where it goes. */
+const TURN_BODY = obj({ ahead: opt(int(0, Number.MAX_SAFE_INTEGER)), pullOnly: opt(bool()), url: opt(str(4096)) });
+
 /** GET|POST /api/repos/:o/:r/mirror/turn, for the owner. */
 export async function turnRoute(req: Request, env: Env, owner: string, repo: string, user: string | null) {
   if (user !== owner) return fail("OwnerOnly", "owner only");
   if (req.method !== "GET" && req.method !== "POST") return fail("WrongMethod", "GET or POST");
-  const b = req.method === "POST" ? await readBody<"ahead" | "pullOnly">(req) : {};
+  const b = req.method === "POST" ? need(await readBody(req), TURN_BODY) : { url: new URL(req.url).searchParams.get("url") ?? undefined };
+  if (b instanceof Response) return b;
+  const pullOnly = "pullOnly" in b && !!b.pullOnly, ahead = "ahead" in b ? b.ahead : undefined;
   const turned = await serial(owner, repo, async () => {
-    const t = await turnable(env, owner, repo);
+    const t = await turnable(env, owner, repo, b.url);
     if ("error" in t) return fail(t.tag, t.error);
-    if (b.pullOnly !== undefined && typeof b.pullOnly !== "boolean") return fail("BadInput", "pullOnly: true or false");
-    if (req.method === "GET") return json({ url: shownUrl(t.url), branch: t.branch, commit: t.commit, ahead: t.ahead });
+    if (t.out && pullOnly) return fail("BadInput", "sending it out pushes: pull only needs a fork to pull from");
+    if (req.method === "GET") return json({ url: shownUrl(t.url), branch: t.branch, commit: t.commit, ahead: t.ahead, ...(t.out && { mode: "out" }) });
     // What goes up is what the owner was shown: a commit made since (or a POST that never looked) asks again.
-    if (!b.pullOnly && b.ahead !== t.ahead) return fail("CommitsAhead", `${t.ahead} commit${t.ahead === 1 ? "" : "s"} made here would go up: say {ahead: ${t.ahead}} to send ${t.ahead === 1 ? "it" : "them"}`, { ahead: t.ahead });
+    if (!pullOnly && ahead !== t.ahead) return fail("CommitsAhead", `${t.ahead} commit${t.ahead === 1 ? "" : "s"} made here would go up: say {ahead: ${t.ahead}} to send ${t.ahead === 1 ? "it" : "them"}`, { ahead: t.ahead });
     // The agreed commit is upstream's tip as far as this copy knows; a mirror stays, with no dig's time limit.
     const lg = localGit(env)!, dir = lg.path(t.artifact);
+    if (t.out) {
+      // Nothing agreed on: no refs/upstream, so the first push sends all of main, and only a fast-forward is taken.
+      // `upstream` (where it came from) stays, for the About panel.
+      await env.DB.prepare("UPDATE repos SET mirror_url = ?, mirror_push_out = 1, mirror_pull_only = NULL, mirror_primary = 'here', upstream_commit = NULL, mirror_state = 'ok', mirror_error = NULL, mirror_clash = NULL, mirror_fails = 0, mirror_down_since = NULL, mirror_next_at = ?, expires_at = NULL WHERE owner = ? AND name = ? AND mirror_url IS NULL")
+        .bind(t.url, Date.now(), owner, repo).run();
+      return null;
+    }
     await must(["update-ref", `refs/upstream/${t.branch}`, t.commit], dir);
     // Its commits since the dig are restamped as the first push goes up (step's stamp), in the crew's copy too when that's the one pushed.
     await must(["update-ref", turnedRef(t.branch), t.commit], dir);
     const crew = (await repoRow<{ crew_artifact: string | null }>(env, owner, repo, "crew_artifact"))?.crew_artifact;
     if (crew && existsSync(lg.path(crew))) await git(["update-ref", turnedRef(t.branch), t.commit], lg.path(crew));
     await env.DB.prepare("UPDATE repos SET mirror_url = ?, mirror_state = 'ok', mirror_error = NULL, mirror_clash = NULL, mirror_fails = 0, mirror_down_since = NULL, mirror_next_at = ?, expires_at = NULL, mirror_pull_only = ? WHERE owner = ? AND name = ? AND mirror_url IS NULL")
-      .bind(t.url, Date.now(), b.pullOnly ? 1 : null, owner, repo).run();
+      .bind(t.url, Date.now(), pullOnly ? 1 : null, owner, repo).run();
     return null;
   });
   if (turned) return turned;
