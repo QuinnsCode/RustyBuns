@@ -180,7 +180,8 @@ link still works as before. No screen offers it yet; the agent folder that carri
 
 With the page open, the page holds the world and runs every call. With no page open, the room's server makes the same
 change to the saved world itself (the same Schema, `apply` and undo, `src/run.ts`), and the next page opened is given
-it. Nothing runs the code there, so the reply says so instead of reporting errors:
+it. A call that comes while a page is being given it waits until it has been, so it is made on that world, never lost
+under it (`greet` in `src/relay.ts`; the page takes both from one queue, `src/agent.ts`; #7137). Nothing runs the code there, so the reply says so instead of reporting errors:
 
 ```
 $ curl -sS --data-binary @world.js <room>/build
@@ -499,7 +500,7 @@ The Worker runs for `/` and `/r/*` too, to write the link preview into the page.
 | Messages and `update` | `PageMessage`. Agent calls and clicks go through the same `step`. |
 | Commands | `ReportPage` (a `Command.Service`, `mode: "queue"`), `CreateWorld`, `MarkMade`, `ExportGif`, `CopyText`, `FocusNext` (where the focus goes after sign-in). All but the first use the default mode, `concurrent`; `update` keeps `MarkMade` to one at a time. |
 | Mounts | `ShowGalaxy` (`src/galaxyView.ts`): Agent Galaxy's layer is up as long as the page's `data-galaxy` element is. |
-| Subscriptions | The agent's calls, when it was heard, a world built while the page was closed, the construction site's lines, a clock, the relay's state, what the frame said, GIF progress, galaxy asks. |
+| Subscriptions | The agent's calls and a world built while the page was closed (one stream, in the order they came), when it was heard, the construction site's lines, a clock, the relay's state, what the frame said, GIF progress, galaxy asks. |
 | Services and Layers | `Agent` (`src/agent.ts`), given at mount; `ReportPage.layer` through `Component.provide`. |
 | Tests | `Story` and `HtmlScene` in `test/page.test.ts`; `Story.explore` in `test/overlap.test.ts`, which tries agent calls, a person's Undo and Start over, frame loads and Command results in every order. Both on `ProfilePageNoDeps`. |
 | DevTools | The overlay and, when asked for, its MCP server, in `bun run dev` only (below). |
