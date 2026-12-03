@@ -4491,7 +4491,7 @@ const views = {
       if (!to) return;
       const t = await api(`/repos/${owner}/${repo}/mirror/turn?url=${encodeURIComponent(to)}`).catch((err) => ({ failed: err.message }));
       if (t.failed) { said.innerHTML = `<p class="muted" style="font-size:12px">${esc(t.failed)}</p>`; return; }
-      said.innerHTML = `<p style="font-size:13px;overflow-wrap:anywhere">${icon("arrow-up")}<b>${t.ahead} commit${t.ahead === 1 ? "" : "s"}</b> of ${esc(t.branch)} go up to <code>${esc(t.url)}</code>${note("Only main goes, never forced, and nothing is pulled back. If that address already has commits this copy doesn't, it holds and says so: nothing there is written over.")}</p>
+      said.innerHTML = `<p style="font-size:13px;overflow-wrap:anywhere">${icon("arrow-up")}<b>${t.ahead} commit${t.ahead === 1 ? "" : "s"}</b> of ${esc(t.branch)} ${t.ahead === 1 ? "goes" : "go"} up to <code>${esc(t.url)}</code>${note("Only main goes, never forced, and nothing is pulled back. If that address already has commits this copy doesn't, it holds and says so: nothing there is written over.")}</p>
         <button class="btn" id="send-out-go">${icon("upload")}Send it out</button>`;
       icons();
       const go = $("#send-out-go");
