@@ -29,7 +29,7 @@ export type Inbound = Of<typeof Inbound>;
 export interface InboundMessage {
   readonly from: string;
   readonly to: string;
-  readonly raw: ReadableStream | ArrayBuffer | Uint8Array | string;
+  readonly raw: ReadableStream | ArrayBuffer | Uint8Array<ArrayBuffer> | string;
   setReject(reason: string): void;
 }
 
