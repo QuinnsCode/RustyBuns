@@ -61,7 +61,9 @@ export const connectInfo = (l: Links) => ({
   prompt: prompt(l),
 });
 
-export const kitSheet = () => `world.js is a ${ABOUT}\n${LIBRARIES}\n`;
+/** How a landscape goes together, on the kit sheet only (door D reads it once). */
+export const LANDSCAPE = "A landscape: one ground type, then peak, lake, river (they cut it), water() for the sea, then trees and rocks (they keep dry), fish and swimmers last.";
+export const kitSheet = () => `world.js is a ${ABOUT}\n${LANDSCAPE}\n${LIBRARIES}\n`;
 
 /** SKILL.md for one room: `curl -s <api>/skill.md`. */
 export const skill = (api: string) => `---

@@ -1,8 +1,8 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { CLAUDE_TREES, cacheKey, dueDaily, inUse, lockVersions, playwrightBuilds, pruneBunCache, pruneBunDaily, prunePlaywright, slug, sweepBuilt, sweepClaudeTrees, sweepHalfGone, sweepHalfRemoved, sweepScratch, sweepUntracked, WORKTREES } from "../live/sweep.ts";
+import { CLAUDE_TREES, cacheKey, dueDaily, inUse, lockVersions, playwrightBuilds, pruneBunCache, pruneBunDaily, prunePlaywright, slug, sweepBuilt, sweepClaudeTrees, sweepFloor, sweepHalfGone, sweepHalfRemoved, sweepScratch, sweepUntracked, WORKTREES } from "../live/sweep.ts";
 
 const tmp = () => mkdtempSync(path.join(tmpdir(), "rb-sweep-"));
 
@@ -348,4 +348,27 @@ test("a worktree with only untracked files is pushed to rescue/<name> and remove
   expect(names.map((n) => existsSync(at(n)))).toEqual([false, true]);
   expect(git(remote, "show", "rescue/scratch-1:try.ts")).toBe("// scratch-1");
   expect(git(remote, "branch", "--list", "rescue/env-1")).toBe("");
+});
+
+// #6982: one git status per idle worktree, twice a sweep, was 23.5% of the office's time with 8 busy workers
+test("a floor sweep reads every idle worktree's status from one child, and still keeps worktrees with real work", async () => {
+  const repo = path.join(tmp(), "repo");
+  const git = (dir: string, ...a: string[]) => Bun.spawnSync(["git", "-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", ...a], { stdout: "ignore", stderr: "ignore" });
+  mkdirSync(repo);
+  git(repo, "init", "-q", "-b", "main");
+  writeFileSync(path.join(repo, "a.txt"), "a\n");
+  git(repo, "add", ".");
+  git(repo, "commit", "-qm", "a");
+  const at = (n: string) => path.join(repo, WORKTREES, n);
+  const names = ["w-1", "w-2", "w-3", "w-4"];
+  const old = (Date.now() - 2 * 3_600_000) / 1000;
+  for (const n of names) { git(repo, "worktree", "add", "-q", "-b", `office/${n}`, at(n), "main"); writeFileSync(path.join(at(n), "a.txt"), "edited\n"); utimesSync(at(n), old, old); }
+
+  const spawn = spyOn(Bun, "spawn");
+  try {
+    await sweepFloor(repo, []);
+    const statuses = spawn.mock.calls.filter(([cmd]) => Array.isArray(cmd) && cmd.join(" ").includes(" status "));
+    expect(statuses.length).toBe(1);
+  } finally { spawn.mockRestore(); }
+  expect(names.map((n) => existsSync(at(n)))).toEqual([true, true, true, true]);
 });

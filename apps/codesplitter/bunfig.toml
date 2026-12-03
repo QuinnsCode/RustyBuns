@@ -1,0 +1,3 @@
+[test]
+# No git a test starts asks the macOS keychain (#5563).
+preload = ["../../scripts/no-keychain-preload.ts"]
