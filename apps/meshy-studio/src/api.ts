@@ -58,7 +58,7 @@ export const api = {
   forgetGeminiKey: () => call<{ ok: true }>("/api/gemini-key", { method: "DELETE" }),
   pictures: () => call<PicturesSummary & { error?: string }>("/api/pictures"),
   picturesQueue: (file: File) => call<PicturesSummary & { loaded: { items: number; dropped: number } }>("/api/pictures/queue", { method: "POST", body: file }),
-  picturesPrefaces: (p: PicturesSummary["prefaces"]) => call<PicturesSummary>("/api/pictures/prefaces", { json: p }),
+  picturesPrefaces: (p: PicturesSummary["prefaces"] & { suffix: string }) => call<PicturesSummary>("/api/pictures/prefaces", { json: p }),
   /** `dollars` is the price the person confirmed; the host refuses if the batch now costs more. */
   picturesSend: (test: boolean, dollars: number) => call<PicturesSummary & { sent: Plan }>("/api/pictures/send", { json: { test, dollars } }),
   picturesRedo: (file: string, prompt?: string, example?: { name: string; data: string }) => call<PicturesSummary>("/api/pictures/redo", { json: { file, prompt, example } }),

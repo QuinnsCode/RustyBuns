@@ -25,20 +25,28 @@ export const QueueItem = obj({
 });
 export type QueueItem = Of<typeof QueueItem>;
 const Rows = arr(QueueItem, 10_000, { drop: true });
-/** The file is the list itself, or `{ items: [...] }`. */
-export const Queue: Guard<QueueItem[]> = (v) => (Array.isArray(v) ? Rows(v) : obj({ items: Rows })(v).items);
 /** "oak.png" and "oak" are the same asset. */
 const stem = (file: string) => file.replace(/\.png$/i, "");
 
+/** The owner's own prefaces, as the Asset Queue page uses them. */
 export const DEFAULT_PREFACES = {
-  character: "A single character for a 3D model, full body, standing in a neutral A-pose, facing the camera, on a plain white background, even soft light, no shadows, no text:",
-  props: "A single object for a 3D model, the whole object in view, centred, on a plain white background, even soft light, no shadows, no text:",
+  character: "This will be a white background, full-body, front-facing view (not isometric) of a single character model we need to generate, rig and animate.",
+  props: "This will be a white background isometric view of a model we need to generate.",
 };
-const Prefaces = obj({ character: str(2000, { min: 0 }), props: str(2000, { min: 0 }) });
+const line = str(2000, { min: 0 });
+const Prefaces = obj({ character: line, props: line });
+/** What the panel edits: the two prefaces and the style line added after every description. */
+const PromptParts = obj({ character: line, props: line, suffix: or(line, "") });
+/** The Asset Queue file: the bare list, `{ items }`, or its export `{ prefaces?, suffix?, items }` with the owner's edits merged in. */
+export const QueueFile = (v: unknown) => Array.isArray(v)
+  ? { items: Rows(v), prefaces: undefined, suffix: undefined }
+  : obj({ prefaces: opt(obj({ character: opt(line), props: opt(line) })), suffix: opt(line), items: Rows })(v);
+export const Queue: Guard<QueueItem[]> = (v) => QueueFile(v).items;
 const Redo = obj({ file: str(200, { re: FILE }), prompt: opt(text), example: opt(str(300)) });
 export type Redo = Of<typeof Redo>;
 const State = obj({
   prefaces: or(Prefaces, DEFAULT_PREFACES),
+  suffix: or(line, ""),
   batch: opt(obj({ name: str(300), files: arr(str(200), 100_000), test: or(bool(), false), at: int(0, Number.MAX_SAFE_INTEGER) })),
   redos: or(arr(Redo, 10_000, { drop: true }), []),
   misses: or(arr(obj({ file: str(200), why: str(500, { min: 0 }) }), 10_000, { drop: true }), []),
@@ -65,17 +73,26 @@ export class Pictures {
 
   private save() { return Bun.write(this.at(PICTURES), JSON.stringify(this.state, null, 2)); }
 
-  /** The owner's queue.json, read through the guard and kept beside the workspace. */
+  /** The owner's queue.json, read through the guard and kept beside the workspace. Its prefaces and suffix, if any, replace the panel's. */
   async setQueue(v: unknown): Promise<{ items: number; dropped: number }> {
-    const all = Queue(v);
+    const file = QueueFile(v), all = file.items;
     const items = all.filter((q) => FILE.test(stem(q.file)));
     this.queue = items;
     await Bun.write(this.at(QUEUE_COPY), JSON.stringify(items));
+    const p = file.prefaces, now = this.state.prefaces;
+    if (p) this.state.prefaces = { character: p.character ?? now.character, props: p.props ?? now.props };
+    if (file.suffix !== undefined) this.state.suffix = file.suffix;
+    if (file.prefaces || file.suffix !== undefined) await this.save();
     const total = Array.isArray(v) ? v.length : all.length;
     return { items: items.length, dropped: total - items.length };
   }
 
-  async setPrefaces(p: unknown) { this.state.prefaces = Prefaces(p); await this.save(); }
+  async setPrefaces(p: unknown) {
+    const { suffix, ...prefaces } = PromptParts(p);
+    this.state.prefaces = prefaces;
+    this.state.suffix = suffix;
+    await this.save();
+  }
 
   /** Every picture already in the workspace: in the to-check folder, or anywhere under 000. */
   done(): Set<string> {
@@ -130,7 +147,8 @@ export class Pictures {
       const f = Bun.file(this.at(TO_CHECK, EXAMPLES, r.example));
       example = { mimeType: f.type.split(";")[0] || "image/png", data: Buffer.from(await f.arrayBuffer()).toString("base64") };
     }
-    return { key: file, prompt: preface ? `${preface}\n\n${body}` : body, example };
+    const prompt = [preface, body, this.state.suffix].map((t) => t.trim()).filter(Boolean).join("\n\n");
+    return { key: file, prompt, example };
   }
 
   /** Send the batch the person confirmed. Refuses if it now costs more than they saw. */
@@ -210,7 +228,7 @@ export class Pictures {
     return {
       folder: TO_CHECK, queued: this.queue.length,
       made: this.queue.filter((q) => done.has(stem(q.file))).length,
-      prefaces: this.state.prefaces, batch: this.state.batch ?? null,
+      prefaces: this.state.prefaces, suffix: this.state.suffix, batch: this.state.batch ?? null,
       redos: this.state.redos, misses: this.state.misses, note: this.state.note ?? null,
       test: this.plan(true), full: this.plan(false),
     };

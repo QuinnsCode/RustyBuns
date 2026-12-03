@@ -150,7 +150,8 @@ Anything left on "Meshy default" isn't sent, so Meshy's own default applies. The
 
 The **Pictures** button draws a picture for each asset in a `queue.json` (the Asset Queue page's file: `id`, `file`, `text`, `t`, `kind`, `realm`, `route`, `see`) with Gemini's `gemini-nano-banana-2.1` through the **Batch API**, at half the standard price: $0.0168 a 1K picture. No Meshy credits are spent.
 
-- Characters (`kind` set) get the character preface, everything else the props preface. Both are editable in the panel.
+- Each prompt is the preface, a blank line, the asset's `text`, a blank line, then the style line (empty parts left out). Characters (`kind` set) get the character preface, everything else the props preface. Out of the box they are the Asset Queue page's: props "This will be a white background isometric view of a model we need to generate.", characters "This will be a white background, full-body, front-facing view (not isometric) of a single character model we need to generate, rig and animate." All three are editable in the panel.
+- The queue file can be the bare list, `{ items }`, or the Asset Queue page's export `{ prefaces?: { props, character }, suffix?, items }`. When the export has `prefaces` or `suffix`, loading it puts them in the panel in place of the old ones.
 - Every request is keyed by `file`; each answer is saved as `<file>.png` in `000_pictures_to_check/`, never straight into `000_to_be_meshyd/`. Move the good ones into 000 yourself.
 - An asset whose `<file>.png` is already in `000_pictures_to_check/` or anywhere under `000_to_be_meshyd/` is done and never sent, so pictures you made by hand and dropped in count.
 - **Test batch** first: about 20 across kinds, a few `see` items leading. Every send shows the count and price ("20 pictures, $0.34") and asks; the backend refuses if the batch now costs more than you confirmed. One batch at a time.

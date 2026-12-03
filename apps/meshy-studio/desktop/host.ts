@@ -294,7 +294,7 @@ export default {
             if (!data) return bad("queue.json is too big", 413);
             const loaded = await p.setQueue(parseJson(new TextDecoder().decode(data)));
             return json({ ...p.summary(), loaded });
-          } else if (act === "/prefaces") await p.setPrefaces(await body<"character" | "props">(req));
+          } else if (act === "/prefaces") await p.setPrefaces(await body<"character" | "props" | "suffix">(req));
           else if (act === "/send") {
             const b = await body<"test" | "dollars">(req);
             if (typeof b.dollars !== "number") return bad("confirm the price first", 402);
