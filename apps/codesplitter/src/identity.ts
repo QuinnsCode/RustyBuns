@@ -60,8 +60,9 @@ const eqosys = (env: Env, issuer: string) => genericOAuth({ config: [{
 export const mailOn = (env: Env) => !!(env.EMAIL && env.EMAIL_FROM);
 
 /** One account email through @rustybuns/util's sendMail: a failure is logged, never thrown, so a reset answers the same either way. */
-export const mail = (env: Env, to: string, subject: string, lines: string[], link: string, foot?: string) =>
-  sendMail(env, linkMail(to, subject, lines, link, { foot, name: "codeSplitter" }));
+export const mail = async (env: Env, to: string, subject: string, lines: string[], link: string, foot?: string): Promise<void> => {
+  await sendMail(env, linkMail(to, subject, lines, link, { foot, name: "codeSplitter" }));
+};
 
 const make = (env: Env, origin: string) => betterAuth({
   ...(env.EQOSYS_ISSUER ? { plugins: [eqosys(env, env.EQOSYS_ISSUER)] } : {}),

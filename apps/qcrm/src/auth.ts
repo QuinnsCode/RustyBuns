@@ -27,8 +27,9 @@ export function providers(env: Env) {
 }
 
 /** One account email (sendMail logs a failure, never throws: a reset answers the same whether the address has an account or not). */
-const mail = (env: Env, to: string, subject: string, line: string, link: string) =>
-  sendMail(env, linkMail(to, subject, [line], link, { name: NAME }));
+const mail = async (env: Env, to: string, subject: string, line: string, link: string): Promise<void> => {
+  await sendMail(env, linkMail(to, subject, [line], link, { name: NAME }));
+};
 
 /** Where the live eqosys is: the EQOSYS binding stands in for it alone. */
 const EQOSYS_LIVE = "https://eqosys.qntbr.com";
