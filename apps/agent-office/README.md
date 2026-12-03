@@ -1,4 +1,5 @@
 # 🥐 Agent Office, Rusty Buns-ified
+| [`cpu/`](cpu/index.ts) shows the Mac's CPU | A chip beside the helper badges ([#6940](https://github.com/QuinnsCode/RustyBuns/issues/6940)). The office reads the whole Mac's CPU (every core, as a percent of the machine) about once a second from the kernel's tick counters (`os.cpus()`, no `top` or `ps`, [`live/cpu.ts`](live/cpu.ts)), only while a page asks `GET /__rb/cpu`, and stops a minute after the last ask. At 90% or more for 5 s a Lucide CPU icon shows, its tip saying how busy; **Settings › You › Mac CPU** shows the number always, in mono with one decimal (`99.9%`). The chip's box is always there and sized for `100.0%`, so it moves nothing. It only shows: it never pauses or holds a worker. `AGENT_OFFICE_CPU_STUB=99.9` answers a fixed number for a check of the page; `globalThis.__rbCpu.show({ cpu, high, at })` draws a reading. |
 
 > **What it proves:** someone else's Node server (PTYs, WebSockets, a 3D client) becomes one file for Mac and Linux, with nothing forked. One of the [Rusty Buns](../../README.md#see-it-work) examples; all of them are in [EXAMPLES.md](../../EXAMPLES.md).
 
