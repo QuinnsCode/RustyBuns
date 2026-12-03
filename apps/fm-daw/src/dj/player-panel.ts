@@ -40,6 +40,8 @@ const ICON = {
 };
 /** Deck A fire, deck B blue (the waveforms' colours in panel.ts). */
 const LOOK = { deck: ["#ff9a3c", "#4aa8ff"] as const, cue: "#ffd23c" };
+/** The WEIGHT knob's start: past halfway to LIGHT, so a flick runs on loose (left of it settles sooner, right spins on longer). */
+const WEIGHT_START = 0.6;
 /** Seconds of track either side of the platter's place sent to the scratch voice at a time. */
 const WINDOW_S = 12;
 
@@ -57,8 +59,10 @@ export class Jog {
   touched = false;
   bend = 1;
   /** The platter's feel, the WEIGHT knob: 0 HEAVY (a flick stops soon, as it always has) to 1 LIGHT (it spins on a long way). */
-  weight = 0;
+  weight = WEIGHT_START;
   private wasPlaying = false;
+  /** Held while the deck was playing: let go, it plays on. */
+  get heldPlaying() { return this.touched && this.wasPlaying; }
   private lastRing = 0;
   /** How long the ring's nudge holds once it stops: longer for turns that come over the live line in batches. */
   private hold = BEND_HOLD_MS;
@@ -337,7 +341,7 @@ export function playerFace(h: PlayerHost) {
   const secs = (v: number) => (v < 0.05 ? "0 s" : `${v.toFixed(v < 1 ? 2 : 1)} s`);
   const startK = knob({ label: "START", title: `Deck ${letter} start: how long play takes to come up to speed, a turntable's motor (0 to ${START_MAX_S} s)`, min: 0, max: 1, reset: 0, size: "s", get: () => d.ramp.start, put: (v) => d.setRamp("start", v), show: (v) => secs(rampS(v, START_MAX_S)) });
   const brakeK = knob({ label: "BRAKE", title: `Deck ${letter} brake: how long pause takes to stop, the pitch falling with it (0 to ${BRAKE_MAX_S} s)`, min: 0, max: 1, reset: 0, size: "s", get: () => d.ramp.brake, put: (v) => d.setRamp("brake", v), show: (v) => secs(rampS(v, BRAKE_MAX_S)) });
-  const weightK = knob({ label: "WEIGHT", title: `Deck ${letter} platter weight: HEAVY (left), a flick of the platter or the close-up stops soon; LIGHT (right), it spins on a long way`, min: 0, max: 1, reset: 0, size: "s", get: () => jog.weight, put: (v) => { jog.weight = v; }, show: (v) => (v < 0.02 ? "HEAVY" : v > 0.98 ? "LIGHT" : `${Math.round(v * 100)}% light`) });
+  const weightK = knob({ label: "WEIGHT", title: `Deck ${letter} platter weight: HEAVY (left), a flick of the platter or the close-up settles soon; LIGHT (right), it runs on a long way. Playing, it eases back to play speed and plays on`, min: 0, max: 1, reset: WEIGHT_START, size: "s", get: () => jog.weight, put: (v) => { jog.weight = v; }, show: (v) => (v < 0.02 ? "HEAVY" : v > 0.98 ? "LIGHT" : `${Math.round(v * 100)}% light`) });
   const pitchCol = el("div", { class: "dj-pitchcol" });
   // the tempo fader's percent, right under it, in a zone of its own width
   const pitchRead = el("output", { class: "dj-pitchread", title: `Deck ${letter} tempo fader` });
