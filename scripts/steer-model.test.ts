@@ -30,9 +30,11 @@ test("history in, score out, and the owner's override label wins over what happe
 });
 
 test("runs steered 3+ times are flagged by their own classifier, its line drawn before the held-out part", () => {
-  // one task in five is a rare kind that merges but takes 3 steers; the merge model and the steer median both miss it
+  // one task in five is a rare kind that merges but takes 3 steers; the merge model and the steer median both miss it.
+  // Briefs of 50+ words, so v1 does not call every one "too thin" and flag it: that would hand v2 an unlimited false-alarm budget.
+  const brief = " Must do: keep the change inside the one panel named here, keep its keyboard shortcut, and leave the saved layout as it was. Must not do: touch the other panels, rename the settings keys or change the theme. Check: open the app, press the control twice and see it come back the same.";
   const rare: Doc[] = Array.from({ length: 100 }, (_, i) => {
-    const deck = i % 5 === 0, text = deck ? "Rework the fleet deck carrier orders" : `Fix the mirror toggle, issue #${100 + (i % 6)}`;
+    const deck = i % 5 === 0, text = (deck ? "Rework the fleet deck carrier orders." : `Fix the mirror toggle, issue #${100 + (i % 6)}.`) + brief;
     return { pr: 2000 + i, title: text, text, ask: text.length, files: [deck ? "apps/fleet/src/deck.ts" : "apps/studio/src/mirror.ts"], app: deck ? "fleet" : "studio",
       created: i * DAY, merged: true, steers: deck ? 3 : 0, issues: [] };
   });
