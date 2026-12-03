@@ -501,7 +501,7 @@ if (here) void venue.show(def.venue);
 const gfx = loadGraphics();
 const picture = runningLook(!here ? doorLook(loadQuality()) : def.outdoor ? openAir(renderer, scene, camera, def, loadQuality(), gearKitLook(loadQuality())) : dress(renderer, scene, camera, def, gfx), renderer, gfx);
 // music first (graphics.ts): the picture steps down while frames run slow or the audio clock falls behind, and back up
-const watch = watchPicture(gfx, () => out?.ctx ?? null, (r, level) => picture.run(r, level));
+const watch = watchPicture(gfx, (r, level) => picture.run(r, level));
 // the subs' cones pump on the beat while the band plays
 const pumpSubs = subCones([scene]);
 /** Keep the graphics for next time and load the room again with them: the lights, shadows and post are built once. */
