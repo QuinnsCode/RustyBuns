@@ -43,17 +43,22 @@ test.skipIf(!hasChrome)("First lesson on the door starts lesson one in the gear 
     await page(`qstudio.lead("guitar", "out") && qstudio.plug("drive", "in")`);
     await until("the first step ticked", `qstudio.lesson().lesson.steps[0].done && !!document.querySelector("#lesson li.done")`);
     await until("the board and the start card tick it too", `qstudio.board().lines[0].mark === "done" && !!document.querySelector("#menu-lesson li.done")`);
+    expect(await page<string>(`document.querySelector(".lesson-tab").textContent`)).toContain("Step 2 of 4");
     // the rest of lesson one: the pedal into the amp, the amp into the cab, its gain down
-    // leave from the frame's tab: the frame goes, and it is the open gear room again
     await page(`qstudio.lead("drive", "out") && qstudio.plug("lead", "in")`);
     await page(`qstudio.lead("lead", "speaker") && qstudio.plug("cab", "in")`);
     await page(`qstudio.knob("lead", "gain", 5)`);
     await until("lesson one done, and its card links lesson two", `qstudio.lesson().lesson.done && !!document.querySelector("#lesson .lesson-next")`);
     expect(await page<string>(`document.querySelector("#lesson .lesson-next").getAttribute("href")`)).toBe("/studio.html?lesson=signal");
+    // done, the frame and its tab go: it is the open gear room again
+    expect(await page<boolean>(`document.querySelector(".lesson-frame").hidden && document.querySelector(".lesson-tab").hidden`)).toBe(true);
     await load(chrome.cdp, tab, `${vite.url}door.html`, 0);
     await until("the door with lesson one ticked", `!!document.querySelector('.lane li.done a[data-lesson="guitar"]')`);
     expect(await page<string[]>(`[...document.querySelectorAll(".lane li.done a")].map((a) => a.dataset.lesson)`)).toEqual(["guitar"]);
     expect(await page<string>(`document.querySelector(".lane a[data-course]").textContent`)).toBe("1 of 13 done · Course plan");
+    // lesson two from its link, left from the frame's tab: the lesson is off and the frame goes
+    await load(chrome.cdp, tab, `${vite.url}studio.html?lesson=signal`, 0);
+    await until("lesson two, framed", `!!window.qstudio && qstudio.lesson().lesson?.id === "signal" && !document.querySelector(".lesson-tab")?.hidden`);
     await page(`document.querySelector(".lesson-tab-leave").click()`);
     await until("the frame gone", `qstudio.lesson().lesson === null && document.querySelector(".lesson-frame").hidden && document.querySelector(".lesson-tab").hidden`);
   } finally { await tab.close(); }
