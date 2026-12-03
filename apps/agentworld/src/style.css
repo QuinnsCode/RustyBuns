@@ -473,3 +473,20 @@ ol.help .term-pic { margin-top: 8px; }
 /* A Copy just pressed: greyed and off for a moment, its check green. Same label, same size. */
 .dock button.copy-btn:disabled, .mcp-card button.copy-btn:disabled { background: #121528; border-color: rgba(255, 255, 255, .12); color: #7d84a8; opacity: 1; cursor: default; }
 .copy-btn:disabled .l-i { color: #3dffa8; }
+
+/* The caption over the world (#6911): what the agent is doing now, from its page_status words or the file it just
+   wrote. Top left on a wide screen, clear of the console at the right; across the top on a phone, over the console. */
+.caption {
+  position: fixed; z-index: 2; top: 16px; left: 16px; max-width: clamp(200px, calc(100vw - 448px), 560px); margin: 0; padding: 8px 14px 8px 12px;
+  display: flex; align-items: center; gap: 10px; pointer-events: none;
+  font: 400 13px/1.35 "Martian Mono", ui-monospace, Menlo, monospace; color: #e9ecf8;
+  background: rgba(8, 10, 22, .78); backdrop-filter: blur(10px); border: 1px solid rgba(33, 230, 255, .35); border-radius: 999px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
+}
+.caption .cap-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #21e6ff; box-shadow: 0 0 10px #21e6ff; animation: cap-pulse 1.6s ease-in-out infinite; }
+.caption .cap-who { flex: none; color: #9aa0c4; }
+.caption .cap-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: cap-in .35s ease-out 1; }
+@keyframes cap-pulse { 50% { opacity: .35; } }
+@keyframes cap-in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .caption .cap-dot, .caption .cap-text { animation: none; } }
+@media (max-width: 640px) { .caption { top: 8px; left: 8px; right: 8px; max-width: none; font-size: 12px; } .caption .cap-who { display: none; } }
