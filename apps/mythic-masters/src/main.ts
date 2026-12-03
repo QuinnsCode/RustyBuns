@@ -2611,8 +2611,9 @@ Object.assign(window, {
       state: () => journey, trip: tripState,
       begin,
       bind: tryBind,
-      /** The bind prompt the HUD shows in the current fight (odds, ink, key, note), or null. */
-      prompt: () => m && bindView(m),
+      /** The bind box the HUD shows in the current fight (odds, ink, key, note), with `word`, the Book's line on binding
+       *  on its scrap under it (src/ink.ts), or null. */
+      prompt: () => { if (!m) return null; const box = bindView(m); return box && { ...box, word: inkWord(m) }; },
       /** Sets the foe's health to `frac` of full in the current fight, to try a bind without fighting it down; `side` 0 wears yours, to lose a round. */
       wear: (frac: number, side: 0 | 1 = 1) => { if (m && !m.over) m.f[side].hp = m.f[side].b.hp * clamp(frac, 0.01, 1); },
       journal: (open: boolean) => openJournal(open), tab: (t: Tab) => { tab = t; openFolio = null; drawJournal(); },
