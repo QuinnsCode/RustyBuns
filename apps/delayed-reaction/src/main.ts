@@ -422,7 +422,7 @@ const hook = {
     showMenu(r);
     return f;
   },
-  state: () => ({ tutorial: coach.state(), menu: !run, ...(run && { level: run.chart.level, beat: Math.round(run.beat * 100) / 100, score: run.score, combo: run.combo, lives: run.lives, speed: run.speed, lane: run.lane, over: run.over, next: nextDoor(run) }) }),
+  state: () => ({ tutorial: coach.state(), menu: !run, ...(run && { level: run.chart.level, beat: Math.round((music ? heardBeat() : run.beat) * 100) / 100, score: run.score, combo: run.combo, lives: run.lives, speed: run.speed, lane: run.lane, over: run.over, next: nextDoor(run) }) }),
   /** Forget the tutorial was done in this browser, so the next preset from the menu runs it again. */
   forgetTutorial: coach.forget,
 };
