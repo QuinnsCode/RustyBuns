@@ -55,7 +55,7 @@ export const PageMessage = UiSchema.TaggedEnum({
   /** The clock, so the pill says when an agent has gone quiet. */
   Ticked: { now: Schema.Number },
   /** A world built while no page was open (a bot's build). */
-  ArrivedBuilt: { page: Page },
+  ArrivedBuilt: { call: Schema.Number, page: Page },
   /** A line for the construction site (agent.ts). */
   Said: { text: Schema.String, bad: Schema.Boolean },
   ClickedPill: {},
@@ -614,10 +614,11 @@ export const ProfilePageNoDeps = Def.make({
       case "Said": return $.evolve({ log: logged($.model.log, { kind: "sub", tool: message.text, error: message.bad ? message.text : null, wrote: [] }) });
       case "ArrivedBuilt": {
         const { model } = step($.model, { _tag: "Arrive", page: message.page });
-        if (model === $.model) return $.model;
+        // Reported even when it changes nothing: the agent's calls behind it wait for this (agent.ts).
+        if (model === $.model) return $.set($.model).run(ReportPage.make({ call: message.call, error: null, page: $.model.page }));
         return $.set({ ...model, landing: false, flow: flows.next(model.flow, { type: "wrote" }),
           log: logged(model.log, { kind: "call", tool: "built while this page was closed", error: null, wrote: wrote($.model.page, model.page) }) })
-          .run(ReportPage.make({ call: 0, error: null, page: model.page }));
+          .run(ReportPage.make({ call: message.call, error: null, page: model.page }));
       }
       case "Checked": return $.evolve({ checked: message.verdict });
       case "ClickedOther": return $.evolve({ other: !$.model.other });
@@ -703,7 +704,7 @@ export const ProfilePageNoDeps = Def.make({
   },
   subscriptions: () => [
     Subscription.make("agent", Stream.unwrap(Effect.gen(function* () { return (yield* Agent).calls; })).pipe(
-      Stream.map((m) => (m._tag === "Call" ? PageMessage.ReceivedAgentCall({ call: m.call }) : PageMessage.ArrivedBuilt({ page: m.page }))))),
+      Stream.map((m) => (m._tag === "Call" ? PageMessage.ReceivedAgentCall({ call: m.call }) : PageMessage.ArrivedBuilt({ call: m.call, page: m.page }))))),
     Subscription.make("relay", Stream.unwrap(Effect.gen(function* () { return (yield* Agent).online; })).pipe(
       Stream.changes, Stream.map((online) => PageMessage.ChangedRelay({ online })))),
     Subscription.make("heard", Stream.unwrap(Effect.gen(function* () { return (yield* Agent).heard; })).pipe(

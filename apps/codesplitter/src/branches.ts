@@ -990,6 +990,8 @@ async function mergeBranch(env: Env, owner: string, repo: string, branch: Branch
     await env.DB.prepare("UPDATE branches SET status = 'merged', merged_by = ?, merged_at = ? WHERE owner = ? AND repo = ? AND name = ?").bind(user, at, owner, repo, name).run();
     await env.DB.prepare("DELETE FROM leftover_answers WHERE owner = ? AND repo = ? AND branch = ?").bind(owner, repo, name).run();
     await forgetVerdicts(env, owner, repo, name);
+    // One a worker pushed over git (#7068): its git branch goes with it.
+    await (await import("./mirror.ts")).forgetPushedBranch(env, owner, repo, name).catch(() => null);
     await restackChildren(env, owner, repo, name);
     await countMerge(env, solved);
     await recordEvents(env, owner, repo, learned);
@@ -1252,6 +1254,11 @@ export async function branchRoutes(req: Request, env: Env, p: string[], owner: s
   }
   if (p[4] !== "branches") return null;
   const name = p[5];
+  // On the desktop, a git branch pushed to the repo's git is a branch here by the time it's looked for (#7068).
+  if (req.method === "GET" && !p[6]) {
+    const m = await import("./mirror.ts");
+    if (m.mirrorsOn(env)) await m.landPushes(env, owner, repo).catch(() => {});
+  }
 
   // GET /api/repos/:o/:r/branches
   if (!name && req.method === "GET") {
