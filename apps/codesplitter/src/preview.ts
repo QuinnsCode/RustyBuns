@@ -200,7 +200,7 @@ export function urlIn(out: string): string | undefined {
  */
 export function refusalNote(out: string): string | null {
   const gone = /would delete (.+?), and the data in/.exec(out)?.[1];
-  if (gone) return `stopped: this deploy would delete ${gone}, with its data. If you mean that, tick Allow deletes and deploy again; if not, put it back in rustybuns.config.ts (or rebase a branch that lacks it).`;
+  if (gone) return `stopped: this deploy would delete ${gone}, with its data. If you mean that, tick Allow deletes and deploy again; if not, put it back in rustybuns.config.ts.`;
   if (/is a REAL environment and this destroy deletes/.test(out)) return "stopped: the CLI counts this stage as Real, so tearing it down deletes its data. If you mean that, mark it Real in the deploy settings and type its name to tear it down.";
   if (/behind origin\/main, and this is a live site/.test(out)) return "stopped: this commit is behind main on a live site, so deploying it would roll back what main shipped since. Deploy main's tip, or tick Force if the rollback is meant.";
   return null;
@@ -282,7 +282,11 @@ export async function preview(runner: Runner, remote: string, run: Run, opts: { 
     const clone = opts.commit
       ? [{ cmd: ["git", "clone", "--quiet", "--no-checkout", remote, "repo"], cwd: dir }, { cmd: ["git", "-C", "repo", "checkout", "--quiet", opts.commit], cwd: dir }]
       : [{ cmd: ["git", "clone", "--depth", "1", "--quiet", remote, "repo"], cwd: dir }];
-    if (!(await go("clone", [...clone, { cmd: ["git", "-C", "repo", "rev-parse", "HEAD"], cwd: dir }]))) return skip("install", "deploy", "check", "destroy");
+    // The maker sees this, not the runner's own words: those stay in the step's log, behind Details for a developer (#6987).
+    if (!(await go("clone", [...clone, { cmd: ["git", "-C", "repo", "rev-parse", "HEAD"], cwd: dir }]))) {
+      run.note = "couldn't get this repo's code, so nothing went online. Try again in a minute; if it fails again, press Fix it with your agent";
+      return skip("install", "deploy", "check", "destroy");
+    }
     run.commit = /\b[0-9a-f]{40}\b/.exec(step("clone").out)?.[0];
     if (opts.expect && run.commit !== opts.expect) {
       step("clone").status = "failed";
@@ -310,7 +314,7 @@ export async function preview(runner: Runner, remote: string, run: Run, opts: { 
       const where = opts.dir ? `${opts.dir} in this repo` : "this repo";
       if (opts.dir && !step("install").out.includes("bun install")) run.note = `this repo has no folder ${opts.dir}: fix the folder in the deploy settings`;
       else if (/rustybuns\.config\.ts/.test(step("install").out)) run.note = `${where} has no rustybuns.config.ts: run \`rustybuns init\` in it first`;
-      else run.note = `bun install failed in ${where}: open the install step for its log, fix what it names (often package.json or the lockfile), commit and try again`;
+      else run.note = `bun install failed in ${where}: open Details for a developer under the install step, fix what it names (often package.json or the lockfile), save it and try again`;
       return skip("deploy", "check", "destroy");
     }
     const cfg = JSON.parse(/RB (\{.*\})/.exec(step("install").out)?.[1] ?? "{}");
@@ -386,8 +390,8 @@ export async function preview(runner: Runner, remote: string, run: Run, opts: { 
     if (!(await go("destroy", [rb("destroy")]))) {
       run.kept = app;
       // Not signed in, the deploy made nothing and the destroy fails the same way: the login is what to fix.
-      const finish = `the clone and its Alchemy state are kept in ${app}. Finish with: cd ${app} && bun x rustybuns destroy --yes --stage ${run.stage}`;
-      run.note = login ? `${login}. ${finish[0]!.toUpperCase()}${finish.slice(1)}` : `destroy failed; ${finish}`;
+      const finish = `its files and its Alchemy state are kept in ${app}. Finish with: cd ${app} && bun x rustybuns destroy --yes --stage ${run.stage}`;
+      run.note = login ? `${login}. ${finish[0]!.toUpperCase()}${finish.slice(1)}` : `couldn't take it down; ${finish}`;
     }
   } finally {
     if (fs && !(deployed && run.kept)) fs.rmSync(dir, { recursive: true, force: true });

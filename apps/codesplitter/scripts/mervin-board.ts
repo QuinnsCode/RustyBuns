@@ -181,6 +181,10 @@ export function lanesOf(runs: { dir: string; cmd: string; ok: boolean }[]): Lane
 const stampOf = (path: string) => (/(^|\/)migrations\//.test(path) ? path.match(/(?:^|\/)(\d+)_[^/]*$/)?.[1] : undefined);
 const DECL = /^\+\s*export\s+(?:default\s+)?(?:async\s+)?(?:const|let|function\*?|class|type|interface|enum)\s+(\w+)/;
 const ROUTE = /^\+.*\b(?:path|pathname)\s*===?\s*"(\/[^"]*)"/;
+/** The app or package folder a file is in (`apps/eqosys`), or `.` for the rest of the repo: a route is that folder's. */
+const ownerOf = (path: string) => path.match(/^(?:apps|packages)\/[^/]+/)?.[0] ?? ".";
+/** A test's own tiny server answers routes nobody else serves. */
+const isTest = (path: string) => /(^|\/)test\//.test(path) || /\.test\./.test(path);
 
 /** What a PR adds that another PR (or main) may add too: new migration stamps, exports per file, routes. */
 export function claims(git: ReturnType<typeof gitIn>, base: string, head: string, main: string): Clash[] {
@@ -204,7 +208,7 @@ export function claims(git: ReturnType<typeof gitIn>, base: string, head: string
         for (let j = i + 1; j < lines.length && lines[j]!.startsWith("+") && !DECL.test(lines[j]!); j++) body += `\n${lines[j]}`;
         out.push({ kind: "export", key: `${path} ${name}`, prs: [], bodies: { 0: body.trim() } });
       }
-      if (route) out.push({ kind: "route", key: route, prs: [] });
+      if (route && !isTest(path)) out.push({ kind: "route", key: `${ownerOf(path)} ${route}`, prs: [] });
     });
   }
   return out;

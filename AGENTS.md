@@ -102,7 +102,7 @@ Touch ID. Agents never fetch them:
   comments, docs, commits, PRs, issues. Describe the mechanic ("toy-soldier shooter"). Dev tools (Excalidraw, Cloudflare) are fine.
 
 Claude Code enforces this with `.claude/settings.json` (a deny-list) and `.claude/hooks/guard.ts`
-(a PreToolUse hook, tested by `bun test ./.claude/hooks`). On other harnesses, follow these rules
+(a PreToolUse hook, run through `gate.ts`, which refuses if the guard can't answer; tested by `bun test ./.claude/hooks`). On other harnesses, follow these rules
 yourself. The hook is a speed bump, not a sandbox: it parses shell roughly, so a heredoc that just
 mentions one of these commands can trip it (write such text with your editor tool). The GitHub
 ruleset on `main` (`.github/rulesets/main.json`: PRs only, and the `typecheck` and `apps` checks must pass) is
