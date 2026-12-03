@@ -288,6 +288,14 @@ There's no downloadable build yet; that's one command from source.
 Make a CI token for the repo (`POST /api/repos/:owner/:repo/checks/tokens`), then set your CI's GitHub API base URL (the GitHub Enterprise option) to `https://<this site>/api/gh/v3` and use that token as its GitHub token.
 Its commit statuses and check runs show up in the repo's checks as `external` runs, and required ones gate Merge.
 
+### Read a repo with gh or Octokit
+
+Tools that only know GitHub read a codeSplitter repo unchanged. Make a personal API token on your profile page, then
+`GH_HOST=<this site> GH_ENTERPRISE_TOKEN=<token> gh api repos/<owner>/<repo>/contents/README.md`, or give Octokit
+`baseUrl: "https://<this site>/api/gh/v3"`. You get the user, repos, branches, commits, file contents and pulls (each
+open branch is a pull request) in GitHub's shape, paged as GitHub pages. It only reads: changes still go through
+codeSplitter's own API. The routes are in `GET /api` under "GitHub-shaped reads".
+
 ### CI for your public repo, on your own machine
 
 Run your public repo's heavy checks on a machine you own, a spare Mac at home say, with no way in for strangers.
