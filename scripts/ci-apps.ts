@@ -12,7 +12,7 @@
 //                                              Every lane fails fast: the PR's test files first, --bail (#5920)
 //   bun scripts/ci-apps.ts lanes <app>         that app's lanes as `bun run builder run` lines, to run one locally
 //   --lanes n (or CI_LANES=n)                  lanes per app instead of 3, for every row without its own `shards`
-//                                              A plan over the 20-job ceiling gives each app a lane per ~7.5 min of tests (wideLanes)
+//                                              A plan over the 20-job ceiling gives each app a lane per ~5 min of tests (wideLanes)
 //   bun scripts/ci-apps.ts smoke               every app's desktop smoke, one job per Mac and Linux target,
 //                                              plus a job per bootOn target: desktop-hourly.yml, not PRs
 //   bun scripts/ci-apps.ts drop <all|a,b,c>    the build matrix for desktop-drop.yml
@@ -162,7 +162,9 @@ async function weighed(app: string, test: string, dir = appDir(app), timesFile =
 // A wide PR (packages/ or the lockfile) plans ~70 jobs against the account's 20-job ceiling (notes/CI_STALL_2026-11-21.md),
 // and a job waits ~450 s at p90 for a runner (#6770). Past the ceiling a short lane only waits longer than it runs, and
 // pays ~28 s of setup again: on such a plan each app gets a lane per QUEUE_MS of its tests (at least one, at most its own).
-export const CEILING = 20, QUEUE_MS = 450_000;
+// QUEUE_MS is half of ci-test-count.ts's 10 min hung budget, not the full queue wait: recorded times come from PR runs,
+// and the hourly ring's runners took up to twice as long, so 7.5 min lanes were killed as hung (#7023).
+export const CEILING = 20, QUEUE_MS = 300_000;
 /** An app's lanes on a plan of `planned` jobs: `want` within the ceiling, else one per QUEUE_MS of its `ms`. */
 export const wideLanes = (want: number, ms: number, planned: number) =>
   planned <= CEILING ? want : Math.max(1, Math.min(want, Math.ceil(ms / QUEUE_MS)));
