@@ -2017,7 +2017,10 @@ function res2Pieces(): Record<string, Build> {
   // standing on edge down the middle, its front edge running from the floor at the mouth up and back to the throat
   const zb = f - 0.004 - bdeep, rear = box("cavity", [tA * 2, ty1 - ty0, 0.006], [0, (ty0 + ty1) / 2, zb - 0.003]);
   const hollow = frustum("satin", [-pw, pw, by0, by1], [-tA, tA, ty0, ty1], f - 0.004, bdeep);
-  const board = prism("satin", [[f - 0.04, by0], [zb + 0.02, ty1], [zb + 0.02, ty0]], 0.022, 0);
+  // the divider is a strut, not a board: a bar 22 mm across (the sheet's front view) and 50 mm deep along z, from the
+  // floor near the mouth up to the roof at the throat, open on both sides (the photo sees the hollow past it)
+  const roofY = (z: number) => by1 + (ty1 - by1) * (f - 0.004 - z) / bdeep - 0.003;
+  const board = prism("satin", [[f - 0.025, by0], [f - 0.075, by0], [zb + 0.01, roofY(zb + 0.01)], [zb + 0.06, roofY(zb + 0.06)]], 0.022, 0);
   // (the board lit more than the walls behind it, so it still reads in the dark)
   const cell = [hollow, board, rear], dark = { floor: 0.035, gamma: 1.9, edge: 0.08 };
   bass.pieces.push(...shaded("hollow", [hollow], cell, dark), ...shaded("hollow", [board], cell, { ...dark, floor: 0.35, gamma: 1 }), ...shaded("hollow", [rear], cell, { floor: 0, gamma: 3, edge: 0.3 }));
