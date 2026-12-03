@@ -28,6 +28,7 @@ import {
   listDir,
   materialize,
   pushCatalogue,
+  learnGit,
   revokeSockets,
   CommitReply,
   toFile,
@@ -985,6 +986,8 @@ async function route(req: Request, env: Env): Promise<Response> {
         // An agent's lines carry its run's why as a git note (why.ts); private lines keep its words out.
         const note = await commitNote(env, owner, repo, path, commit.writers ?? [], content === published).catch(() => null);
         const git = await pushCatalogue(env, owner, repo, path, { content, published }, user!, commit.message, note).catch((e: Error) => ({ error: e.message }));
+        // The Commits panel shows git's sha, the one Backups and git show (#7044); one still waiting learns it when it lands.
+        if (git && !("error" in git)) await learnGit(env, owner, repo, path, git.commit, commit.sha);
         await startIfFull(env, owner, repo).catch(() => null);
         // The owner's own commit ships, when they turned that on (deploy.ts). A commit of nothing new made no git commit: nothing to tell.
         if (git && !("error" in git) && (git.commits.length || git.deployCommit)) {
