@@ -63,7 +63,7 @@ const galaxy = startGalaxy(room);
 
 // Cmd+K: the page's own tools (agent.ts puts them up) and, for a person only, the two lines that connect an AI.
 const copy = (text: string) => navigator.clipboard.writeText(text).then(() => "Copied", () => "The clipboard said no: copy it from the console.");
-const claudeLine = claudeStart(linksFor(location.origin, room));
+const claudeLine = claudeStart(linksFor(location.origin, room), made);
 // The console's own Copy when it is on screen, so the page starts waiting for the agent as a click would.
 const copyAs = (what: string, text: string) => {
   const b = document.querySelector<HTMLButtonElement>(`[data-copy="${what}"]`);

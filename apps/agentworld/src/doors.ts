@@ -21,11 +21,17 @@ export const connectLines = (l: Links) => [
   { what: "opencode", text: `opencode mcp add agentworld --url ${l.mcp}` },
 ];
 
+/** What Claude is asked to do as it starts: build, or, once the world is made, look and ask (a made world is never
+ *  built over just because the agent came back). */
+export const START_ASK = "Build my world";
+export const BACK_ASK = "Open my world, look at what is there, and ask me what to change";
+
 /** What a person with Claude Code pastes into Terminal: Claude, started with the room's tools for this session only, and
- *  asked to build. It makes no folder and saves no config, so nothing is left on the machine; run again, from any
- *  folder, it brings back an agent that left. The ask goes first: --mcp-config takes every word after it as a config. */
-export const claudeStart = (l: Links) =>
-  `claude "Build my world" --mcp-config '${JSON.stringify({ mcpServers: { agentworld: { type: "http", url: l.mcp } } })}'`;
+ *  asked to build (or, `made`, to look and ask). It makes no folder and saves no config, so nothing is left on the
+ *  machine; run again, from any folder, it brings back an agent that left. The ask goes first: --mcp-config takes
+ *  every word after it as a config. */
+export const claudeStart = (l: Links, made = false) =>
+  `claude "${made ? BACK_ASK : START_ASK}" --mcp-config '${JSON.stringify({ mcpServers: { agentworld: { type: "http", url: l.mcp } } })}'`;
 /** Claude Code's own install line (code.claude.com/docs/en/setup, checked 2026-11-29). */
 export const CLAUDE_INSTALL = "curl -fsSL https://claude.ai/install.sh | bash";
 
