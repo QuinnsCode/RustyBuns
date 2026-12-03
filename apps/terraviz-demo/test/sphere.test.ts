@@ -2,7 +2,7 @@
 // for the browsers. The real thing, two browsers on one host, is test/live.test.ts.
 import { expect, test } from "bun:test";
 import type { RoomSocket } from "@rustybuns/util/room";
-import { jumpFromSearch } from "../sphere/client.ts";
+import { jumpFromSearch, tourPath } from "../sphere/client.ts";
 import { SphereRoom } from "../sphere/room.ts";
 import { readdirSync } from "node:fs";
 import { TOURS, tour, tourJson } from "../sphere/tours.ts";
@@ -85,6 +85,27 @@ test("a lead steers the room, a late joiner lands where the lead is, and leaving
   expect(grace.ws.last("lead").id).toBeNull();
   // the tour went with the lead: the next joiner starts clean
   expect((await join("Margaret")).ws.last("hello").tour).toBeNull();
+});
+
+test("a lead can only send followers a tour on this site: another site's script never reaches them, nor a saved one", async () => {
+  const { join } = room();
+  const ada = await join("Ada"), grace = await join("Grace");
+  await ada.say({ t: "lead" });
+  for (const url of ["https://evil.example/t.json", "//evil.example/t.json", "/\\evil.example/t.json", "javascript:alert(1)", "data:,{}", "t.json"]) {
+    await ada.say({ t: "tour", url, i: 0, state: "playing" });
+    expect(grace.ws.last("tour")).toBeUndefined();
+  }
+  await ada.say({ t: "tour", url: "/__sphere/tours/../tours/three-places.json", i: 2, state: "playing" });
+  expect(grace.ws.last("tour").tour).toEqual({ url: "/__sphere/tours/three-places.json", i: 2, state: "playing" });
+
+  // a room that saved another site's tour before this rule starts clean
+  const old = room(new Map<string, unknown>([["lead", null], ["tour", { url: "https://evil.example/t.json", i: 3, state: "playing" }]]));
+  expect((await old.join("Margaret")).ws.last("hello").tour).toBeNull();
+
+  // the page's own check: a full URL on its own site is its path, any other site is nothing
+  expect(tourPath("http://localhost:8787/assets/test-tour.json", "http://localhost:8787")).toBe("/assets/test-tour.json");
+  expect(tourPath("http://localhost:8787.evil.example/t.json", "http://localhost:8787")).toBeNull();
+  expect(tourPath("https://evil.example/t.json", "http://localhost:8787")).toBeNull();
 });
 
 test("a teacher's word locks the lead: students follow and cannot take it; the teacher can open the room", async () => {

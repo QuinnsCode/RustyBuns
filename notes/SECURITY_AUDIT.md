@@ -722,3 +722,26 @@ Each with a test.
 - A Git Recon room online with no owner yet reads a big frame from anyone in it, since anyone may still pick.
 - A voice ticket lasts a minute, so an order to end a room relies on Qlave refusing tickets for it; Qlave is its own repo
   and was not read.
+
+## Round 19, December 3: TerraViz demo tour address (#6291)
+
+One lead from round 18c (#6229, moved to #6291), checked by hand: `apps/terraviz-demo/sphere/client.ts` and
+`sphere/room.ts`, what tour a room's lead can make the followers' globes play.
+
+### Fixed in this round
+
+- **A lead could make every follower play and fetch any URL as a tour** (medium, TerraViz demo). The room took any 512
+  characters as the tour's `url` and passed it on; each follower's page handed it to TerraViz's `playTour`, and the
+  slide reader fetched it. A lead (anyone, in a room nobody teaches) could put another site's script on every globe:
+  its captions, fly-tos and dataset loads, and a request from each follower's browser to that site. A `?tour=` link did
+  the same to whoever opened it. Now one check, `tourPath` in `client.ts`, takes only a path on the page's own site
+  ("/assets/tour.json", or a full URL on the same origin, given back as its path): not another site, `//host`, a
+  backslash, or another scheme. The room's `Tour` guard runs it on what a lead sends and on the tour it saved; every page
+  runs the same function (the Worker serves its source) on what the room sends and on a link's `?tour=`. TerraViz's
+  two catalog tours live on its CDN, so a lead sends those as null; followers get them through the lead's dataset id,
+  which TerraViz resolves from its own catalog (`sphere.test.ts`).
+
+### Known limits
+
+- The lead's dataset id is passed to TerraViz's `loadDataset`, which looks it up in TerraViz's catalog; TerraViz was
+  read for that path only.
