@@ -1771,7 +1771,8 @@ const TURN_BODY = obj({ ahead: opt(raw), pullOnly: opt(raw), url: opt(str(4096))
 export async function turnRoute(req: Request, env: Env, owner: string, repo: string, user: string | null) {
   if (user !== owner) return fail("OwnerOnly", "owner only");
   if (req.method !== "GET" && req.method !== "POST") return fail("WrongMethod", "GET or POST");
-  const b = req.method === "POST" ? need(await readBody(req), TURN_BODY) : { url: new URL(req.url).searchParams.get("url") ?? undefined };
+  // An empty ?url= is no address: it asks about a fork, as leaving it off does.
+  const b = req.method === "POST" ? need(await readBody(req), TURN_BODY) : { url: new URL(req.url).searchParams.get("url") || undefined };
   if (b instanceof Response) return b;
   const pullOnly = "pullOnly" in b && b.pullOnly === true, ahead = "ahead" in b ? b.ahead : undefined;
   const turned = await serial(owner, repo, async () => {
