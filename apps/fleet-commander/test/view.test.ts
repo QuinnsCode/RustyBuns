@@ -24,7 +24,9 @@ test("zoom out to the whole battle in icons, in to a model, turn and pan the vie
   await load(chrome.cdp, tab, vite.url, 0);
   await waitFor(tab, "the game", "!!window.fleetCommander?.state().battle", 60_000);
   const state = () => tab.eval<State>("fleetCommander.state()");
-  const settle = () => new Promise((r) => setTimeout(r, 300)); // a frame or two, so the view has drawn
+  // Until the game has drawn a frame: what it draws (icons or models) is counted on a frame, and a slow runner may
+  // draw none for a while (#6971). The game's own frame runs first in each, so two of ours are after one of its.
+  const settle = () => tab.eval("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(0))))");
   await tab.eval("(fleetCommander.quick(1), fleetCommander.pause(true), fleetCommander.launch(), fleetCommander.run(15), 0)");
   const ships = (await state()).battle.ships.filter((s) => !s.dead);
   const xs = ships.map((s) => s.x), zs = ships.map((s) => s.z);
