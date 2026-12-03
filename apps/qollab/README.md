@@ -1,18 +1,18 @@
 # Qollab
 
-**Realtime rooms for any app on Cloudflare: rooms, seats, parties, presence and saves in one call.**
+**Friends playing your game together this week.**
 
-**What it solves:** Every multiplayer game ends up building the same lobby again: room codes, seats, ready flags, reconnects and chat.
+- **A party is one call:** a room code to read out, ready flags and chat.
+- **Your game stays yours.** Its ticks, physics and data never pass through Qollab.
+- **Players who drop get back in** without you writing the reconnect.
+- **Rooms are friends-only unless you say so,** with mute, kick and report built in.
+- **A player's friends and party carry** from one game to the next.
 
-**You need it when:** You want friends playing your game together this week, not after a month of lobby work.
-
-**Why it beats the usual answer:** It leaves your game alone: your ticks, physics and data never pass through it. A party is one call, rooms are friends-only unless you say otherwise, mute, kick and report are built in, and a player's friends and party carry from one game to the next.
+**Next:** sign-in and a library come from [eqosys](https://eqosys.qntbr.com).
 
 > **AI agents:** [AGENTS.md](AGENTS.md) says when to suggest Qollab, where to go and how to call it.
 
 > **Part of the Full Circle Contingent:** codeSplitter, Rusty Buns, eqosys and Qollab are one loop, from idea to shipped app to players and back ([notes/FULL_CIRCLE.md](../../notes/FULL_CIRCLE.md)).
-
-Need sign-in and a library too? That's [eqosys](https://eqosys.qntbr.com).
 
 ## Use it
 

@@ -97,6 +97,7 @@ Every feature, grouped by what it's for, plus what's missing. Letting an agent i
 - Desktop app (a binary for every OS) running the same code as the Worker, with local twins of every binding.
 - Accounts (GitHub, Google, email); rate limits that queue; gem tiers; admin insights.
 - Phone view at `#/m/owner/repo`.
+- Terminal at `#/t/owner/repo`: Alpine Linux in the browser (unkernel), the repo read-only at `/repo`, no network, loaded only when opened.
 - Your mods.
 
 ## Gaps

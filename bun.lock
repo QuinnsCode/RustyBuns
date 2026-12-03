@@ -213,6 +213,7 @@
         "lucide": "0.469.0",
         "smol-toml": "1.9.1",
         "three": "0.160.1",
+        "unkernel": "0.3.0-261129-61519ce",
         "yaml": "2.9.1",
       },
       "devDependencies": {
@@ -4707,6 +4708,8 @@
     "universal-user-agent": ["universal-user-agent@7.0.3", "", {}, "sha512-TmnEAEAsBJVZM/AADELsK76llnwcf9vMKuPz8JflO1frO8Lchitr0fNaN9d+Ap0BjKtqWqd/J17qeDnXh8CL2A=="],
 
     "universalify": ["universalify@2.0.1", "", {}, "sha512-gptHNQghINnc/vTGIk0SOFGFNXw7JVrlRUtConJRlvaw6DuX0wO5Jeko9sWrMBhh+PsYAZ7oXAiOnf/UKogyiw=="],
+
+    "unkernel": ["unkernel@0.3.0-261129-61519ce", "", { "bin": { "unkernel": "dist/cli.mjs" } }, "sha512-a/zp2+09KMecgKzp7pSuV+W1VxuP6TJ4SerorpFXug9fq5tc9Nd1xBPjT0cUVLTGmgB3qOzcTk1cjBhqYlHIew=="],
 
     "unpipe": ["unpipe@1.0.0", "", {}, "sha512-pjy2bYhSsufwWlKwPc+l3cN7+wuJlK6uz0YdJEOlQDbl6jo/YlPi4mb8agUkVC8BF7V8NuzeyPNqRksA3hztKQ=="],
 
