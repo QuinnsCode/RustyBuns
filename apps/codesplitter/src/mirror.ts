@@ -76,7 +76,7 @@ import { carries, diffToOps, merge3 } from "./sync.ts";
 import { branchNameError, fail, json, NAME, need, type Env, readBody } from "./env.ts";
 import type { ErrorTag } from "./openapi.ts";
 import { readJson } from "@rustybuns/util/http";
-import { arr, bool, check, int, obj, oneOf, opt, str, type Of } from "@rustybuns/util/guard";
+import { arr, bool, check, obj, oneOf, opt, raw, str, type Of } from "@rustybuns/util/guard";
 import { repoRow } from "./repos.ts";
 import { FileTexts, MAX_TEXT, type Doc } from "./lines.ts";
 import { depsRef, depsTree, folderPath, graft, sendBranch, sourceRef, split, splitFromRef, workspaceDeps } from "./folder-mirror.ts";
@@ -1763,7 +1763,9 @@ async function carryNotes(dir: string, map: Map<string, string>) {
 }
 
 /** POST /api/repos/:o/:r/mirror/turn's body: the count the owner was shown, and for a repo of your own, where it goes. */
-const TURN_BODY = obj({ ahead: opt(int(0, Number.MAX_SAFE_INTEGER)), pullOnly: opt(bool()), url: opt(str(4096)) });
+// ahead and pullOnly are checked after turnable, as before: a wrong ahead is CommitsAhead with the real count, a repo
+// that is a mirror already says so whatever pullOnly is.
+const TURN_BODY = obj({ ahead: opt(raw), pullOnly: opt(raw), url: opt(str(4096)) });
 
 /** GET|POST /api/repos/:o/:r/mirror/turn, for the owner. */
 export async function turnRoute(req: Request, env: Env, owner: string, repo: string, user: string | null) {
@@ -1771,10 +1773,11 @@ export async function turnRoute(req: Request, env: Env, owner: string, repo: str
   if (req.method !== "GET" && req.method !== "POST") return fail("WrongMethod", "GET or POST");
   const b = req.method === "POST" ? need(await readBody(req), TURN_BODY) : { url: new URL(req.url).searchParams.get("url") ?? undefined };
   if (b instanceof Response) return b;
-  const pullOnly = "pullOnly" in b && !!b.pullOnly, ahead = "ahead" in b ? b.ahead : undefined;
+  const pullOnly = "pullOnly" in b && b.pullOnly === true, ahead = "ahead" in b ? b.ahead : undefined;
   const turned = await serial(owner, repo, async () => {
     const t = await turnable(env, owner, repo, b.url);
     if ("error" in t) return fail(t.tag, t.error);
+    if ("pullOnly" in b && b.pullOnly !== undefined && typeof b.pullOnly !== "boolean") return fail("BadInput", "pullOnly: true or false");
     if (t.out && pullOnly) return fail("BadInput", "sending it out pushes: pull only needs a fork to pull from");
     if (req.method === "GET") return json({ url: shownUrl(t.url), branch: t.branch, commit: t.commit, ahead: t.ahead, ...(t.out && { mode: "out" }) });
     // What goes up is what the owner was shown: a commit made since (or a POST that never looked) asks again.

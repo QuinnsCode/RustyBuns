@@ -100,6 +100,8 @@ export class RepoExists extends Schema.TaggedError<RepoExists>()("RepoExists", n
 export class AlreadyMirror extends Schema.TaggedError<AlreadyMirror>()("AlreadyMirror", named) {}
 export class NotAFork extends Schema.TaggedError<NotAFork>()("NotAFork", named) {}
 export class NoSyncBase extends Schema.TaggedError<NoSyncBase>()("NoSyncBase", named) {}
+export class CrewCopy extends Schema.TaggedError<CrewCopy>()("CrewCopy", named) {}
+export class NothingCommitted extends Schema.TaggedError<NothingCommitted>()("NothingCommitted", named) {}
 export class CommitsAhead extends Schema.TaggedError<CommitsAhead>()("CommitsAhead", named) {}
 export class GitUnavailable extends Schema.TaggedError<GitUnavailable>()("GitUnavailable", named) {}
 export class TooManyInvites extends Schema.TaggedError<TooManyInvites>()("TooManyInvites", named) {}
@@ -226,7 +228,7 @@ export const NAMED = {
   HoldingLines, TooBig, BinaryFile, NoEuStorage,
   NoSuchRun, NotTheAgent, PathLocked, RunEnded, NotesFull, NothingWaiting, LinesChanged, AlreadyLanding, BatchHeld,
   UpstreamRefused, NotAMirror, NoUpstreamBranch, NoSuchTag, NoSuchFolder, FolderMirror, NotUpstream, PullOnly, PrivateLines, MirrorMain,
-  UpstreamClash, UpstreamMoved, TagExists, RepoExists, AlreadyMirror, NotAFork, NoSyncBase, CommitsAhead, GitUnavailable,
+  UpstreamClash, UpstreamMoved, TagExists, RepoExists, AlreadyMirror, NotAFork, NoSyncBase, CrewCopy, NothingCommitted, CommitsAhead, GitUnavailable,
   TooManyInvites, NotYourInvite, NoSuchInvite, AlreadyInCrew, InviteUsed, InviteExpired,
   PageSandboxOnly, NoPageRepo, AssetsFull, NotPageText, NoAssetStore,
   SignInFirst, NoSuchBeam, NotYourBeam, NoSharedHistory, NothingToBeam, StaleCopy, AllNoise, NoUpstream, BeamClash, PathIsFolder, BytesMissing, BeamGone,
