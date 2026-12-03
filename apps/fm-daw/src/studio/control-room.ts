@@ -25,7 +25,6 @@ export function controlRoom(def: StudioDef, booth: Booth | null, surface: Surfac
   const into = booth.z1 === booth.glass ? -1 : 1; // from the glass into the booth, along z
   const face = booth.glass + into * WALL; // the window wall's booth-side face
   const desk = def.spots.find((s) => s.kind === "desk");
-  const ear = desk ? { x: desk.at[0], z: desk.at[1] } : { x: 0, z: face + into * 1.5 };
   const boards: THREE.BufferGeometry[] = [], cloth: THREE.BufferGeometry[] = [], trim: THREE.BufferGeometry[] = [];
   // ---- the window: where the glass is in that wall, and the solid stretches either side ----
   const panes = def.walls.filter((wl) => wl.glass && wl.from[1] === booth.glass && wl.to[1] === booth.glass);

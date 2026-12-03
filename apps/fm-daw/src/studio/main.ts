@@ -362,7 +362,7 @@ function thing(s: Spot): THREE.Group {
     to.add(o); return o;
   };
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-  const blackSteel = surface("steel", "#1b1c1f"), metal = surface("metal", "#b9bcc0"), knob = surface("plastic", "#121314");
+  const blackSteel = surface("steel", "#1b1c1f"), metal = surface("metal", "#b9bcc0");
   if (s.kind === "drums") {
     // the kit from @rustybuns/models/drums: lacquered maple shells, coated heads, chrome hardware, six cymbals of five
     // kinds turned and stamped like real bronze, the mics clipped on, and the gear a kit collects (drums.ts)
