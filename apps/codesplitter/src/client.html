@@ -6340,8 +6340,12 @@ const views = {
     ctx.claims = standing;
     // The game's "smash the removed lines": a revision pair of this file.
     const smashHref = (from, to) => `/play.html#r/${owner}/${repo}?path=${encodeURIComponent(path)}&from=${from}&to=${to}`;
+    // Git's sha, the one Backups and git show; codeSplitter's own id on hover (#7044). One not in git yet says so:
+    // the newest is waiting to land, an older one went in with a later commit.
+    const commitId = (c, i) => c.git ? `<code title="codeSplitter's id ${esc(c.sha.slice(0, 7))}">${esc(c.git.slice(0, 7))}</code>`
+      : `<code class="muted" title="Not in git on its own yet. codeSplitter's id ${esc(c.sha.slice(0, 7))}">${i ? "with next" : "waiting"}</code>`;
     // Newest first, so a commit's parent is the next one down.
-    const drawCommits = (cs) => $("#commits").innerHTML = (shownCommits = cs, "") + cs.map((c, i) => `<div class="commit"><code>${esc(c.sha.slice(0, 7))}</code><span>${esc(c.message)}</span><span class="muted">@${esc(c.by)} · r${c.rev}${c.rev > (cs[i + 1]?.rev ?? 0) ? ` · <a href="${smashHref(cs[i + 1]?.rev ?? 0, c.rev)}" title="smash the lines this commit took out">smash</a>` : ""}</span></div>`).join("") || (inGit(), '<span class="muted">…</span>');
+    const drawCommits = (cs) => $("#commits").innerHTML = (shownCommits = cs, "") + cs.map((c, i) => `<div class="commit">${commitId(c, i)}<span>${esc(c.message)}</span><span class="muted">@${esc(c.by)} · r${c.rev}${c.rev > (cs[i + 1]?.rev ?? 0) ? ` · <a href="${smashHref(cs[i + 1]?.rev ?? 0, c.rev)}" title="smash the lines this commit took out">smash</a>` : ""}</span></div>`).join("") || (inGit(), '<span class="muted">…</span>');
     // A file that came in with the repo (Create, Dig, the starter) has its commits in git, none made here yet: list git's (#6849).
     const inGit = () => api(`/repos/${owner}/${repo}/gitpath?path=${encodeURIComponent(path)}&limit=10`).catch(() => null).then((g) => {
       if (shownCommits.length || !$("#commits")) return;
@@ -6634,6 +6638,7 @@ const views = {
         return schedule();
       }
       if (msg.type === "commit") { committed(); return drawCommits(await api(`${base}/commits${q}`)); }
+      if (msg.type === "git") return drawCommits(await api(`${base}/commits${q}`));
       // Someone stamped a line or took one off: fetch the stamps this reader may see.
       if (msg.type === "stamps") return loadStamps();
       // A push clashed with edits here, or that was settled (#788).

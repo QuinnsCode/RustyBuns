@@ -113,6 +113,10 @@ test.skipIf(!browser)("a new game: the dialog says it's making it, its commit sh
   const before = deployReads;
   await ev(`(() => { document.querySelector("#msg").value = "tee off"; document.querySelector("#commit-form").requestSubmit(); })()`);
   await until(`document.querySelector("#commits")?.textContent.includes("tee off")`, "the commit listed");
+  // It shows git's sha, the one git and the Backups panel show, not codeSplitter's own id (#7044).
+  const tip = Bun.spawnSync(["git", "--git-dir", call.artifacts.path("ryan--moon-golf"), "rev-parse", "main"]).stdout.toString().trim();
+  expect(tip).toMatch(/^[0-9a-f]{40}$/);
+  expect(await ev(`document.querySelector("#commits .commit code").textContent`)).toBe(tip.slice(0, 7));
   for (let i = 0; i < 50 && deployReads === before; i++) await Bun.sleep(100);
   expect(deployReads).toBeGreaterThan(before);
 

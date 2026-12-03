@@ -1053,7 +1053,7 @@ const SCHEMAS: Record<string, Schema> = {
   Applied: obj({ rev: int(), by: str(), at: int("ms"), op: ref("LineOp"), line: str() }),
   Claim: obj({ id: str(), who: str("who holds it"), bot: bool("an agent's: a lease that lapses"), lines: arr(str("line id")), task: str(), at: int("ms: when it was laid"),
     until: { type: ["integer", "null"], description: "ms: when it lapses; null stands till lifted" }, cap: int("ms: an agent's claim can't be renewed past this"), soft: bool("an intent: shown, but it keeps nobody off") }, ["id", "who", "bot", "lines", "at", "until"]),
-  Commit: obj({ n: int(), sha: str(), parent: { type: ["string", "null"] }, rev: int(), by: str(), at: int(), message: str() }),
+  Commit: obj({ n: int(), sha: str(), parent: { type: ["string", "null"] }, rev: int(), by: str(), at: int(), message: str(), git: str("the git commit that carries it, once there is one (the sha git, Backups and the Commits panel show); sha is codeSplitter's own id") }),
   Branch: obj({ name: str(), by: str(), status: str("open or merged"), parent: { type: ["string", "null"], description: "the branch it's stacked on" }, created_at: int(), merged_by: { type: ["string", "null"] }, merged_at: { type: ["integer", "null"] }, upstream_ref: { type: ["string", "null"], description: "a mirror's: the upstream branch it was opened from" } }),
   Playlist: obj({ id: int(), owner: str(), title: str() }),
   Follow: obj({ id: int("unfollow by this"), kind: { type: "string", enum: ["user", "agent", "repo", "lines"] }, name: str("user or agent: the handle"),
