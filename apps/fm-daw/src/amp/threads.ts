@@ -47,6 +47,8 @@ export function slotLoads(meters: readonly FromAmp[]): number[] {
 
 export class AmpThreads {
   private v = 0;
+  private heard = 0;
+  private waits: { v: number; done: () => void }[] = [];
   private settings: AmpSettings | null = null;
   private shape = "";
   private cuts: number[] = [];
@@ -62,6 +64,12 @@ export class AmpThreads {
    */
   constructor(private readonly node: AudioWorkletNode, private readonly sampleRate: number, private readonly spawn: () => Worker, private readonly onMeter: (m: FromAmp) => void) {
     node.port.onmessage = (e: MessageEvent<FromAmp>) => this.report(0, e.data);
+  }
+
+  /** Resolves at the first meter report played wholly with the newest settings sent (at once if none were). */
+  heardLatest(): Promise<void> {
+    const v = this.v;
+    return v <= this.heard ? Promise.resolve() : new Promise((done) => this.waits.push({ v, done }));
   }
 
   /** The front panel (or the patch) changed. A new chain plays on one thread until it's measured. */
@@ -150,6 +158,10 @@ export class AmpThreads {
     };
     this.watch(m);
     this.onMeter(merged);
+    this.heard = Math.max(this.heard, m.v ?? 0);
+    const now = this.waits.filter((w) => w.v <= this.heard);
+    this.waits = this.waits.filter((w) => w.v > this.heard);
+    for (const w of now) w.done();
   }
 
   /** One thread over budget for a third of a second: cut it where the work shares out best. */

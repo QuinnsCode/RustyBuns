@@ -75,7 +75,12 @@ export function applySettings(s: AmpSettings, live: Live | null, sampleRate: num
   const keys = spec.links.map((l) => linkKey(l.net, l.mods)), mic = JSON.stringify(s.mic), slots = spec.slots;
   // A slot's place in the rig is only this thread's when the rig isn't split.
   const where = parts.length > 1 ? undefined : at;
-  if (!live || live.chain !== chain) return { rig: new Rig(spec, sampleRate, s.oversample, slots ? live?.rig : undefined), chain, keys, mic, scale, where };
+  if (!live || live.chain !== chain) {
+    const rig = new Rig(spec, sampleRate, s.oversample, slots ? live?.rig : undefined);
+    // a loop stage carried over from the last rig keeps its old gain until told
+    if (spec.back) rig.setBack(spec.back.gain);
+    return { rig, chain, keys, mic, scale, where };
+  }
   if (last && mic !== live.mic && !s.direct) live.rig.setMic(s.mic);
   spec.links.forEach((l, i) => {
     if (keys[i] !== live.keys[i]) live.rig.setLink(i, l.net, l.mods);
@@ -88,6 +93,7 @@ export function applySettings(s: AmpSettings, live: Live | null, sampleRate: num
   if (slots) slots.forEach((sl, i) => { if ("machine" in sl) live.rig.setMachine(i, sl.machine); });
   else if (last) live.rig.setLoop(spec.loop ?? []);
   (spec.blends ?? []).forEach((b, i) => live.rig.setMix(i, b.mix));
+  if (spec.back) live.rig.setBack(spec.back.gain);
   return { rig: live.rig, chain, keys, mic, scale, where };
 }
 
@@ -119,12 +125,21 @@ function chainSpec(s: AmpSettings, slotsIn: readonly ChainSlot[]): { spec: RigSp
   const amp = AMPS.find((a) => a.id === s.amp) ?? AMPS[0];
   const base = s.direct ? deskRig() : buildRig(amp, s.knobs, undefined, { ...DEFAULT_ROOM, mic: s.mic });
   const links: Link[] = [], blends: Blend[] = [], slots: Slot[] = [], at: number[] = [], order: string[] = [];
-  let send: number | undefined, ampAt = -1;
+  let send: number | undefined, ampAt = -1, back: RigSpec["back"];
   const put = (ls: Link[], bs: Blend[]) => { blends.push(...bs.map((b) => ({ ...b, at: b.at + links.length }))); links.push(...ls); slots.push({ links: ls.length }); };
   const putAmp = () => { ampAt = slots.length; order.push("amp"); put(base.links, []); send = slots.length; };
   for (const c of slotsIn) {
     if ("amp" in c) {
       if (ampAt >= 0 || s.direct) at.push(-1); else { at.push(slots.length); putAmp(); }
+    } else if ("loop" in c) {
+      // The loop's pedals are one stage, so the rig can feed the last one's output back into the first sample by sample.
+      const f = boardLinks(c.loop);
+      if (!f.links.length) { at.push(-1); continue; }
+      at.push(slots.length);
+      order.push(`loop:${c.loop.map((p) => p.pedal).join(",")}`);
+      const to = links.length;
+      put(f.links, f.blends);
+      back = { from: links.length - 1, to, gain: c.gain };
     } else if ("machine" in c) {
       at.push(slots.length);
       order.push(`${c.machine.kind}${c.stereo ? ":stereo" : ""}`);
@@ -139,7 +154,7 @@ function chainSpec(s: AmpSettings, slotsIn: readonly ChainSlot[]): { spec: RigSp
   }
   if (ampAt < 0 && !s.direct) putAmp();
   // The loop machines' tubes and op-amp come from their boards (circuits/spring.tsx, tape.tsx).
-  const spec: RigSpec = { ...base, links, blends, slots, send, loop: undefined, machines: MACHINES };
+  const spec: RigSpec = { ...base, links, blends, slots, send, loop: undefined, machines: MACHINES, back };
   return { spec, where: { at, amp: ampAt }, order: `${s.direct ? "direct" : amp.id}|${order.join(">")}` };
 }
 

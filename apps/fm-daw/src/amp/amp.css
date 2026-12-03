@@ -226,6 +226,44 @@ button { cursor: pointer; }
 .patch-problems { list-style: none; margin: 0; padding: 0; display: grid; justify-items: center; gap: 4px; color: var(--hot); }
 .patch-problems:empty { display: none; }
 
+/* ---- the board as a real one: size, power, leads, tone, Auto route (board-panel.ts) ---- */
+.slot.off-board { opacity: 0.45; }
+.slot.off-board:hover, .slot.off-board:focus-within { opacity: 0.8; }
+.board-plan {
+  display: grid; gap: 12px; margin: 8px auto 0; padding: 14px 16px; max-width: 1100px; width: 100%; box-sizing: border-box;
+  border: 1px solid var(--edge); border-radius: 16px; background: var(--glass);
+}
+.plan-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.plan-head h2 { margin: 0; font: 600 1rem/1 var(--silk); letter-spacing: 0.08em; text-transform: uppercase; }
+.plan-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.plan-head .auto { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; border-color: var(--warn); color: var(--warn); }
+.plan-pedals { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.plan-label { font: 500 12px/1 var(--mono); color: var(--dim); min-width: 11ch; }
+.plan-on, .plan-case { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.plan-on li { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px; border: 1px solid var(--edge); font-size: 0.9rem; }
+.plan-on li.lit { border-color: var(--ok); }
+.plan-on li.empty { border-style: dashed; padding: 4px 10px; color: var(--dim); }
+.plan-on .mini { padding: 2px; border-radius: 50%; }
+.plan-case .chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; font: inherit; font-size: 0.85rem;
+  border: 1px dashed var(--edge); background: none; color: var(--dim); cursor: pointer;
+}
+.plan-case .chip:hover { color: var(--ink); border-style: solid; }
+.plan-limits { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.plan-limits .limit { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 4px 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--edge); }
+.plan-limits .ok svg { color: var(--ok); }
+.plan-limits .bad { border-color: var(--hot); }
+.plan-limits .bad svg { color: var(--hot); }
+.plan-limits .reading { font: 500 12px/1.2 var(--mono); color: var(--dim); font-variant-numeric: tabular-nums; text-align: right; }
+.plan-limits .why { grid-column: 1 / -1; font-size: 0.85rem; color: var(--hot); }
+.plan-refused { margin: 0; color: var(--hot); }
+.plan-refused:empty, .plan-routed:empty { display: none; }
+.plan-loop { display: flex; align-items: center; gap: 12px; }
+.plan-loop > svg { color: var(--dim); flex: none; }
+.plan-loop-note { margin: 0; font-size: 0.9rem; color: var(--dim); }
+.plan-routed { margin: 0; padding-left: 1.4em; display: grid; gap: 3px; font-size: 0.9rem; color: var(--dim); }
+@media (max-width: 520px) { .board-plan { padding: 10px; border-radius: 12px; } .plan-head .auto { margin-left: 0; } .plan-label { min-width: 0; width: 100%; } }
+
 /* ---- plug in ---- */
 .start-card {
   position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 16px; text-align: center;
