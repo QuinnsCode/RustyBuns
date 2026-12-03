@@ -24,11 +24,14 @@ export const ASK = asking("page_status");
 /** A change to a world that is made is an edit (owner, 2026-12-02): it starts over only when asked. Told once in the MCP
  *  instructions and once in the pasted prompt. */
 export const EDITS = "Changes: world_edit; rebuild only for a new world.";
+/** The page shows the agent's last page_status as a caption over the world (#6911), so it says each step before it
+ *  takes it. In the MCP instructions, in place of "tell them you're connected" (its first status does that). */
+export const STEPS = "page_status before each step.";
 export interface Tool { name: string; title: string; description: string; schema: Tagged; hints?: Hints }
 
 const PLOT = "three.js; plot 200x200 around 0, x east, z south";
 /** `@world/kit`'s calls by name: every door's only copy of them. */
-export const KIT_CALLS = "world({orbit}) has {scene}; ground({type:flat|dunes|hills|grass}), sky(day|night|dusk), weather(rain|snow|fireflies|fog), mood({top,low,fog,bloom}), smoke(x,y,z), flyers(n), grass|flowers(n), water({y,x,z,width,depth}), trees|cactus|rocks(n,{area}), lamp({x,y,z,color}), building({x,z,w,d,h,color,roof:peak|flat}), box({x,z,w,h,d,color}); voxels(layers,palette,{x,z,size}) and sprite(rows,palette,{x,z,size}) draw text rows, a letter per cube|pixel ([rows,rows] animates); streets() is 4 blocks {x,z,w,d}; path([[x,z]...]), sign(text,{x,z}), creature({sprite|voxels,palette,area,flee,follow}), near(x,z,r,onEnter,onLeave), block(x,z,w,d), glow:2 lights box|voxels|sign, onPlayer(cb), every(f), heightAt(x,z), THREE.";
+export const KIT_CALLS = "world({orbit}) has {scene}; ground({type:flat|dunes|hills|grass|island|valley|mountains|coast|canyon|terraces,seed}), peak|lake({x,z,r}), river([[x,z]..]), sky(day|night|dusk), weather(rain|snow|fireflies|fog), mood({top,low,fog,bloom}), smoke(x,y,z), flyers(n), grass|flowers(n), water({y,x,z,width,depth,waves,current:[x,z]}), fish(n,{area}), swimmers(ducks|dolphins|whale), trees|cactus|rocks(n,{area}), lamp({x,y,z,color}), building({x,z,w,d,h,color,roof:peak|flat}), box({x,z,w,h,d,color}); voxels(layers,palette,{x,z,size}) and sprite(rows,palette,{x,z,size}) draw text rows, a letter per cube|pixel ([rows,rows] animates); streets() is 4 blocks {x,z,w,d}; path([[x,z]...]), sign(text,{x,z}), creature({sprite|voxels,palette,area,flee,follow}), near(x,z,r,onEnter,onLeave), block(x,z,w,d), glow:2 lights box|voxels|sign, onPlayer(cb), every(f), heightAt(x,z), THREE.";
 /** What a world is, for the doors that say nothing else: where it runs and what it imports. */
 export const ABOUT = `module in a sealed frame (no fetch/storage). import from "@world/kit" (${PLOT}): ${KIT_CALLS}`;
 export const LIBRARIES = `Libraries: pinned versions from ${LIBRARY_HOSTS.map((h) => h.slice("https://".length)).join(", ")}.`;

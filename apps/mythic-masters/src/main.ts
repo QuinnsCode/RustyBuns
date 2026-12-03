@@ -153,16 +153,33 @@ function composeBloom() {
   return c;
 }
 if (tier !== "low" && !PHONE) composeBloom();
-// A wild one's beast compiles its shaders before it swaps in for its capsule (walker3d.ts), for the target the scene is
-// really drawn into (the composer's, when there is one: tone mapping and colour space are part of a program).
-warmWith((o) => {
+// Compiles the shader programs `o` needs before it is drawn, for the target the scene is really drawn into (the
+// composer's, when there is one: tone mapping and colour space are part of a program). A GPU with parallel compiling
+// does it off the page. Software GL (a CI runner) has none: there the first draw waited on every program in one go, and
+// the open world's 50-odd held the page 48 s on New game (#5719). So all of them go to the GPU process at once, and
+// each is first used in a task of its own: the page answers between them while the rest compile.
+const PARALLEL = renderer.extensions.has("KHR_parallel_shader_compile");
+const nextTask = () => new Promise((ok) => setTimeout(ok, 0));
+function compileFor(o: THREE.Object3D): Promise<unknown> {
   if (!DRAW) return Promise.resolve();
   const was = renderer.getRenderTarget();
   renderer.setRenderTarget(composer ? composer.readBuffer : null);
-  const ready = renderer.compileAsync(o, camera, scene);
-  renderer.setRenderTarget(was);
-  return ready;
-});
+  try {
+    if (PARALLEL) return renderer.compileAsync(o, camera, scene);
+    const materials = [...renderer.compile(o, camera, scene)];
+    renderer.getContext().flush();
+    return materials.reduce<Promise<unknown>>((p, m) => p.then(nextTask).then(() => {
+      // three's first use of a program reads its link status and uniforms: the wait for that one program
+      const program = arg(renderer.properties.get(m), "currentProgram"), uniforms = arg(program, "getUniforms");
+      if (typeof uniforms === "function") uniforms.call(program);
+    }), Promise.resolve());
+  } finally { renderer.setRenderTarget(was); }
+}
+// A wild one's beast compiles its shaders before it swaps in for its capsule (walker3d.ts).
+warmWith(compileFor);
+// The open world compiles its programs the first time it is shown, and draws once they're in. Tape 1 opens in the
+// saucer, drawn over the canvas, so nobody sees the wait.
+let worldWarm: "cold" | "warming" | "warm" = "cold";
 /** The arena skin's light colour grade (gradeOf): a tint and saturation on the linear image, before tone mapping. */
 function setGrade(skin: Skin) {
   const g = gradeOf(skin);
@@ -2385,7 +2402,8 @@ function frame(now: number) {
   renderer.toneMappingExposure = (world.shown ? 0.62 : 1) * looks.brightness; // Settings > Display > Scene brightness
   grade.enabled = !world.shown; // the open world is graded by its own ground; only an arena wears its skin's grade
   renderer.info.reset();
-  if (DRAW) { if (composer) composer.render(); else renderer.render(scene, camera); }
+  if (world.shown && worldWarm === "cold") { worldWarm = "warming"; void compileFor(scene).finally(() => { worldWarm = "warm"; }); }
+  if (DRAW && worldWarm !== "warming") { if (composer) composer.render(); else renderer.render(scene, camera); }
   requestAnimationFrame(frame);
 }
 if (!arena) { const look = ALL_SKINS[skinSel.value] ?? SKINS.stadium!; arena = buildArena(scene, look); setGrade(look); }
