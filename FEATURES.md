@@ -922,7 +922,7 @@ The jobs that agents did by hand in many small steps (wait for CI, read an issue
 <details><summary>More</summary>
 
 - `bun run pr <n>`: waits for a PR's checks and prints one line for each result, with the log tail of a failed step.
-- `bun run issue <n>`: an issue's brief, with the PRs that close it and the last comments.
+- `bun run issue <n>`: an issue's brief, with the PRs that close it and the last comments. When GitHub is down, an open issue comes from the office's local copy and says "from the copy taken at HH:MM".
 - `bun run probe <app>`: a game's state as JSON from headless Chrome, plus its errors, with no tabs or screenshots.
 - `bun run brief <app>`: an app's brief from its own files: what it is, its notes, scripts, tests, port and page handle.
 - `bun run outline <file> [name]`: a file's symbols with line ranges, or one symbol's source. `--api` shows a package's exports as one-line signatures.

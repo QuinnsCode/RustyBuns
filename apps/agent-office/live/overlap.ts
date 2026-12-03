@@ -160,9 +160,12 @@ export interface GuardFloor {
   queue: { state(): { tasks: QueueTask[] }; add(prompt: string, by: string, title: string | undefined, issue: number | undefined, ...rest: unknown[]): string | undefined };
 }
 
-/** What a hire or queue request collides with; null when the guard is off or the office can't tell. */
-export async function hireClash(floor: GuardFloor, body: unknown, exec: Run = run, setting = process.env.AGENT_OFFICE_OVERLAP ?? ""): Promise<Clash | null> {
-  if (setting.trim().toLowerCase() === "off" || !floor.dir) return null;
+/**
+ * What a hire or queue request collides with (null: nothing, the guard is off, or the office can't tell), and when the
+ * office couldn't look (GitHub down, #7069), `blind`: one line for the hire's answer. A blind look still lets the hire through.
+ */
+export async function hireLook(floor: GuardFloor, body: unknown, exec: Run = run, setting = process.env.AGENT_OFFICE_OVERLAP ?? ""): Promise<{ clash: Clash | null; blind?: string }> {
+  if (setting.trim().toLowerCase() === "off" || !floor.dir) return { clash: null };
   const b = check(obj({ prompt: maybe(str(Infinity, { min: 0 })), title: maybe(str(Infinity, { min: 0 })), issue: maybe(int(1, Infinity)) }), body) ?? {};
   try {
     const seen = look(floor.dir, exec);
@@ -170,11 +173,15 @@ export async function hireClash(floor: GuardFloor, body: unknown, exec: Run = ru
     const issues = floor.github?.issues?.items ?? [];
     const queued = floor.queue.state().tasks.filter((t) => t.status === "queued");
     const c = clashOf(taskText(b, issues), paths, prs, queued, issues, await busyWorkers(floor, paths, issues, exec));
-    return clashes(c) ? c : null;
-  } catch {
-    return null;
+    return { clash: clashes(c) ? c : null };
+  } catch (e) {
+    const why = (e instanceof Error ? e.message : String(e)).split("\n").find((l) => l.trim()) ?? "no answer";
+    return { clash: null, blind: `The office couldn't see open PRs (${why.trim().slice(0, 200)}), so this task wasn't checked for overlap with them: look before you edit.` };
   }
 }
+
+/** What a hire or queue request collides with; null when the guard is off or the office can't tell. */
+export const hireClash = async (...a: Parameters<typeof hireLook>) => (await hireLook(...a)).clash;
 
 /** Whether the request said to go ahead, or to wait. */
 export const flagOf = (body: unknown, k: "anyway" | "hold") => field(body, k) === true;
