@@ -657,7 +657,7 @@ A Worker that exports `connect(socket, env, ctx)` beside `fetch` takes raw TCP c
 - **Deploy.** The app's own entry ships unchanged, `connect` export and all.
 - **The edge.** A Spectrum app on a Pro zone sends one public port to the Worker. Alchemy cannot make one with a Worker origin yet, so the zone's owner runs one `cf spectrum apps create` call ([REFERENCE.md](REFERENCE.md#config), "Inbound TCP").
 
-codeSplitter's git over `ssh://` runs on it (`apps/codesplitter/ssh/`).
+codeSplitter's git over `ssh://` runs on it (`apps/codesplitter/ssh/`). A push over it to a cloud repo lands in the open files as the owner's edits, as a push to the desktop's git does: the gate posts `/api/ssh/pushed` once git is done (#5699).
 
 </details>
 
