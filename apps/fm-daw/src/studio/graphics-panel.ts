@@ -2,8 +2,9 @@
 // tool) for each knob, and the watch that feeds music first's step-down rule from the frames and the audio clock.
 import type { Command } from "@rustybuns/util/commands";
 import { check, int, num, obj, oneOf } from "@rustybuns/util/guard";
+import { audioLoad } from "../audio-load.ts";
 import {
-  audioStress, CAPS, calm, govern, PRESETS, preset, PRIORITIES, SHADOWS, stepped, tweak,
+  CAPS, calm, govern, PRESETS, preset, PRIORITIES, SHADOWS, stepped, tweak,
   type Govern, type Graphics, type Preset, type Running,
 } from "./graphics.ts";
 
@@ -127,38 +128,23 @@ export function graphicsCommands(d: GraphicsDeps): Command[] {
   ];
 }
 
-/** Underruns the browser has counted on this context, where it says (Chrome's playbackStats), else null. */
-const Stats = obj({ underrunEvents: num(0, Number.MAX_SAFE_INTEGER) });
-function underruns(ctx: AudioContext): number | null {
-  const stats: unknown = "playbackStats" in ctx ? ctx.playbackStats : undefined;
-  return check(Stats, stats)?.underrunEvents ?? null;
-}
-
 /**
- * Music first's watch: call `frame` every animation frame; every half second it averages the frame time, reads the
- * audio clock against the wall clock (and the browser's underrun count), runs the step-down rule and hands the new
- * level to `apply` when it changes.
+ * Music first's watch: call `frame` every animation frame; every half second it averages the frame time, takes the
+ * audio's load from the page's one clock sampler (audio-load.ts), runs the step-down rule and hands the new level to
+ * `apply` when it changes.
  */
-export function watchPicture(g: Graphics, ctx: () => AudioContext | null, apply: (r: Running, level: number) => void) {
+export function watchPicture(g: Graphics, apply: (r: Running, level: number) => void) {
   let gov: Govern = calm(performance.now()), t0 = performance.now(), frames = 0;
-  let clock: { wall: number; audio: number; under: number } | null = null;
   return {
     frame() {
       const now = performance.now();
       frames++;
       if (now - t0 < 500) return;
       // a hidden tab draws nothing for a while: that gap is no slow frame, so start the window again
-      if (now - t0 > 2000) { t0 = now; frames = 0; clock = null; return; }
+      if (now - t0 > 2000) { t0 = now; frames = 0; return; }
       const frameMs = (now - t0) / frames;
       t0 = now; frames = 0;
-      const c = ctx();
-      let audio = 0;
-      if (c && c.state === "running") {
-        const at = { wall: now, audio: c.currentTime * 1000, under: underruns(c) ?? 0 };
-        if (clock) audio = audioStress(at.wall - clock.wall, at.audio - clock.audio, at.under - clock.under);
-        clock = at;
-      } else clock = null;
-      const next = govern(gov, { now, frameMs, audio }, g.priority);
+      const next = govern(gov, { now, frameMs, audio: audioLoad() }, g.priority);
       if (next.level !== gov.level) apply(stepped(g, next.level), next.level);
       gov = next;
     },

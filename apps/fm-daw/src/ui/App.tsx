@@ -1082,7 +1082,7 @@ export function App() {
         <nav className="tracks" aria-label="Tracks">
           {project.tracks.map((tr, i) => (
             <div key={i} className={`track${i === selected ? " sel" : ""}${imports.dropOn === i ? " drop" : ""}`} style={{ "--track": TRACK_COLORS[i] } as React.CSSProperties} {...imports.dropProps(i, win.from)}>
-              <button className="track-name" onClick={() => { setSelected(i); }} onDoubleClick={() => audition(i)}>
+              <button className="track-name" data-track={i} onClick={() => { setSelected(i); }} onDoubleClick={() => audition(i)}>
                 {i < 10 && <kbd>{(i + 1) % 10}</kbd>} {tr.name}{clipsOf(tr).length > 0 && <TakeMark />}<span className="kind" title={tr.voiceless ? "No instrument: its notes go out, silent here" : undefined}>{tr.voiceless ? "midi" : tr.plugin ? "plugin" : tr.kind}</span>
               </button>
               <button className={tr.mute ? "ms on" : "ms"} aria-pressed={tr.mute} onClick={() => commit({ t: "track", track: i, mute: !tr.mute })} title="Mute">M</button>

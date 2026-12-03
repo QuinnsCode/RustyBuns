@@ -2,10 +2,9 @@
 // on 2 and 4, hats on the "and"s between, then play it. Every step reads the project's own drum rows as the grid
 // draws them (any hit that starts near the step counts, as a free-played one does), so the card ticks a step off when
 // the pattern says so, and says why when (say) the snare lands on 1 and 3. Pure: no DOM (the card is lesson-card.ts).
-import type { Step } from "@rustybuns/gear";
 import { BEATS_PER_BAR, type Note, type Project } from "./project.ts";
 import { FINE } from "./steps.ts";
-import type { PageLessonDef } from "./studio/page-lesson.ts";
+import type { GuidedStep, PageLessonDef } from "./studio/page-lesson.ts";
 
 /** What a step reads: the loop's bars, each track's name, kind and notes, and whether the transport is playing. */
 export type BeatAt = { bars: number; tracks: readonly { name: string; kind: "drum" | "synth"; notes: readonly Note[] }[]; playing: boolean };
@@ -38,10 +37,14 @@ const snareOnKick = (s: BeatAt) => beats(s, (b) => !backbeat(b)).filter((b) => h
 const hatMissing = (s: BeatAt) => beats(s, () => true).filter((b) => !hitAt(notesOf(s, "hat"), b + 0.5));
 const beatDone = (s: BeatAt) => !kickMissing(s).length && !snareMissing(s).length && !snareOnKick(s).length && !hatMissing(s).length;
 
-const STEPS: Step<BeatAt>[] = [
+/** Where the guide rings a row: its line in the drum grid, or the track's name in the list when the grid is not up. */
+const rowAt = (row: Row) => (s: BeatAt) => { const i = rowOf(s, row); return i < 0 ? null : [`.drum-row[data-track="${i}"]`, `.track-name[data-track="${i}"]`]; };
+
+const STEPS: GuidedStep<BeatAt>[] = [
   {
     job: "Put a kick on beats 1, 2, 3 and 4 of every bar: the kick is the low drum",
     done: (s) => rowOf(s, "kick") >= 0 && !kickMissing(s).length,
+    at: rowAt("kick"),
     why: (s) => {
       if (rowOf(s, "kick") < 0) return noRow("Kick");
       const gap = kickMissing(s);
@@ -51,6 +54,7 @@ const STEPS: Step<BeatAt>[] = [
   {
     job: "Put a snare on beats 2 and 4 of every bar: the snare is the sharp crack",
     done: (s) => rowOf(s, "snare") >= 0 && !snareMissing(s).length && !snareOnKick(s).length,
+    at: rowAt("snare"),
     why: (s) => {
       if (rowOf(s, "snare") < 0) return noRow("Snare");
       const on = snareOnKick(s), gap = snareMissing(s);
@@ -61,6 +65,7 @@ const STEPS: Step<BeatAt>[] = [
   {
     job: "Put a hi-hat halfway between each beat, on every \"and\": the hat keeps time",
     done: (s) => rowOf(s, "hat") >= 0 && !hatMissing(s).length,
+    at: rowAt("hat"),
     why: (s) => {
       if (rowOf(s, "hat") < 0) return noRow("Hat");
       const hats = notesOf(s, "hat");
@@ -73,6 +78,7 @@ const STEPS: Step<BeatAt>[] = [
     job: "Play your beat: press Space, or Play",
     // playing a half-made beat doesn't tick it: it's the whole beat you play
     done: (s) => s.playing && beatDone(s),
+    at: 'button.play[title^="Play / stop"]',
   },
 ];
 
