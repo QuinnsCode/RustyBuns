@@ -59,6 +59,12 @@ A PR that deletes more than it adds is the goal. codeSplitter's own helpers are 
   `readBody` there, and a body or reply read through a guard is `readJson` / `getJson`. A local server's default port
   is a row in `PORTS` (`@rustybuns/util/ports`), one number per service; `portArg` reads `--port 4790` or `--port manual`. `hex`, `b64url`, `digest` and `sha256`
   are `@rustybuns/util/bytes`. Don't write a local `const json = ...` again.
+- Email goes out through `sendMail(env, msg)` in `@rustybuns/util/mail`, over the `send_email` binding
+  (`EMAIL: { type: "send_email", allowedSenderAddresses: [from] }` in rustybuns.config.ts) from `EMAIL_FROM` (#6964).
+  `msg` is one `Mail` (the guard a fake binding in a test reads back too): `to`, `subject`, `text`, optional `html` and
+  sender `name`; `linkMail(to, subject, lines, link)` builds the house account email. It never throws: `""` when it went,
+  else why not, logged (no binding, so dev and tests send nothing; a wrong shape; the binding's error). `mailOn(env)` says
+  whether mail is on. Don't call `env.EMAIL.send` by hand.
 - What a route answers is one guard that both the server and the page import (`apps/park-hide-seek/src/api.ts`,
   `CheckoutReply` in skate-tech-park's `shop.ts`): the server writes `json(x satisfies Reply)`, the page reads
   `getJson(url, Reply)`. Never a `Record<string, unknown>` or an `as { ... }` on each side of the wire.

@@ -92,7 +92,7 @@ describe("code that isn't the owner's waits for them (#646)", () => {
     seen.head = async () => "e".repeat(40);
     await send("ryan-quinn", D, { approve: tip });
     const d2 = await settle(call, 2);
-    expect(d2.history[0]).toMatchObject({ status: "failed", note: expect.stringContaining("main moved") });
+    expect(d2.history[0]).toMatchObject({ status: "failed", note: expect.stringContaining("the code changed after it was checked") });
     expect(seen.ran.some((l) => l.includes("bun install"))).toBe(false);
   });
 });

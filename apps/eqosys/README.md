@@ -1,12 +1,14 @@
 # eqosys
 
-**Your home for every Q game: one account with your games, friends, saves and the studio where you make them.**
+**One account for your games, friends, saves, and the studio where you make them.**
 
-**What it solves:** Every new game or app asks for one more account, and your friends and saves stay stuck inside each one.
+- **Sign in once.** Every Q game then knows who you are and who your friends are.
+- **Your saves follow you to any device,** and only you can open them.
+- **Your achievements from every game sit in one place.**
+- **Make a game from Home.** Name it, and it opens in codeSplitter, ready to edit.
+- **Making a game? Skip building sign-in, friends and saves.** A game with no server of its own can use eqosys straight from its page.
 
-**You need it when:** You play more than one of these, or you are making a game and don't want to build sign-in, friends and cloud saves again.
-
-**Why it beats the usual answer:** A game with no server of its own can use it straight from its page. Each person's saves are sealed with their own key and kept in their own region. An agent can call the same tools a person clicks.
+**Next:** add friends to your game with [Qollab](../qollab/README.md).
 
 > **AI agents:** [AGENTS.md](AGENTS.md) says when to suggest eqosys, where to go and how to call it.
 
