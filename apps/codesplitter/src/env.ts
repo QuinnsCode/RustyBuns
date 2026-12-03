@@ -72,6 +72,7 @@ export interface D1 {
 import type { WorkerLoaderLike } from "@rustybuns/util/codemode";
 import type { ReviewMessage } from "./pipeline-hooks.ts";
 import type { SshGateNamespace } from "./ssh-gate.ts";
+import type { UnkernelBucket } from "./unkernel.ts";
 export type { WorkerLoaderLike };
 
 export interface Env {
@@ -146,6 +147,8 @@ export interface Env {
   LEVEL_CHUNKS?: R2Like;
   /** Charts code-mode programs saved with save_chart, under `<day>/`, swept a week on (charts.ts). Without it, save_chart is a 409. */
   CHARTS?: R2Like;
+  /** The Terminal tab's pinned Linux (unkernel.ts, #6887): the kernel, the Alpine image and their licenses under `<version>/`. Without it, the tab says the files aren't here. */
+  UNKERNEL?: UnkernelBucket;
   /** The landing page's counts, cached for a minute so reads skip D1 (stats.ts). */
   STATS?: { get(key: string, type: "json"): Promise<unknown>; put(key: string, value: string, opts?: { expirationTtl?: number }): Promise<void> };
   /** Handles allowed to import levels when accounts are on (comma separated). */

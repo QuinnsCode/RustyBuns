@@ -142,6 +142,10 @@ export default defineConfig({
     // Charts a code-mode program drew and saved (src/charts.ts), each behind a 7-day signed link. The hourly cron deletes
     // each day's past the week, so the bucket holds a week of them at most; protected like every live bucket, so a destroy keeps it.
     CHARTS: { type: "r2", bucketName: "codesplitter-charts", protect: true },
+    // The Terminal tab's Linux (src/unkernel.ts, #6887): the pinned kernel and Alpine image, about 17 MB a version under `<version>/`, with
+    // their licenses. Filled by hand (bun scripts/unkernel-files.ts, then the owner's upload); R2 has no egress fee. On the desktop it is the
+    // data dir's r2/codesplitter-unkernel folder, which the same script fills.
+    UNKERNEL: { type: "r2", bucketName: "codesplitter-unkernel", protect: true },
     // Code mode (src/codemode.ts): an agent's program over the MCP tools runs in a dynamic Worker of its own, with no network and the tools as its only reach.
     LOADER: { type: "worker_loader" },
     // Hosted coding agents (super experimental): one container per run, each CLI
@@ -223,6 +227,7 @@ export default defineConfig({
         DB: { databaseName: "codesplitter-office-preview-db", protect: false },
         LEVEL_CHUNKS: { bucketName: "codesplitter-office-preview-chunks", protect: false },
         CHARTS: { bucketName: "codesplitter-office-preview-charts", protect: false },
+        UNKERNEL: { bucketName: "codesplitter-office-preview-unkernel", protect: false },
         STATS: { protect: false },
         HOOKS: { queueName: "codesplitter-office-preview-hooks" },
         JOBS: { queueName: "codesplitter-office-preview-jobs" },

@@ -1,0 +1,167 @@
+/* Round 14's four whole-look takes of the main menu and the mission board (look.ts, `?look=a|b|c|d`). Same layout and
+   buttons in all four; each only restyles them, plus one ornament from lab.tsx LookArt. Other screens keep app.css. */
+
+/* Shared: where the ornament sits. On the agent card it rides the right edge; on the board it closes the head row. */
+.look-art { flex: none; }
+.agent .look-art { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); }
+.screen-head .look-art { margin-left: auto; align-self: center; }
+
+/* ---------- A: mission select. Chunky numbered slots, a slanted title with a red offset, mission tiles. ---------- */
+:root[data-look="a"] .main, :root[data-look="a"] .rooms-screen {
+  background: linear-gradient(115deg, transparent 0 58%, rgb(212 64 44 / 0.07) 58% 66%, transparent 66%),
+    linear-gradient(rgb(92 214 239 / 0.05) 1px, transparent 1px) 0 0 / 100% 40px,
+    linear-gradient(90deg, rgb(92 214 239 / 0.05) 1px, transparent 1px) 0 0 / 40px 100%,
+    radial-gradient(ellipse at 50% 0%, #10242e, #06090c 70%); }
+:root[data-look="a"] .main .console { border: 3px solid #3c4f5c; border-radius: 4px; outline: 1px solid rgb(239 228 201 / 0.12); outline-offset: -8px;
+  box-shadow: 0 0 0 1px #000, 8px 8px 0 rgb(212 64 44 / 0.35), 0 30px 80px -30px #000; }
+:root[data-look="a"] .main .title { font-style: italic; transform: skewX(-6deg); color: var(--cream); letter-spacing: .03em;
+  text-shadow: 3px 3px 0 var(--red), 0 0 26px rgb(92 214 239 / 0.25); }
+:root[data-look="a"] .main .menu-nav { counter-reset: slot; gap: 10px; }
+:root[data-look="a"] .main .big { counter-increment: slot; position: relative; padding: 12px 64px 12px 16px; font-size: 1.45rem; letter-spacing: .04em;
+  border: 2px solid #3c4f5c; border-radius: 3px; outline: none;
+  background: linear-gradient(180deg, #1c2830, #0d141a); box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.07), inset 0 -3px 0 #000; }
+:root[data-look="a"] .main .big::after { content: counter(slot, decimal-leading-zero); position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+  font: 600 2rem/1 var(--silk); color: rgb(239 228 201 / 0.22); }
+:root[data-look="a"] .main .big.go { color: var(--accent-ink); border-color: var(--accent); text-shadow: none;
+  background: linear-gradient(180deg, #86e6f6, var(--accent) 55%, #3cb4cd); box-shadow: 0 0 0 1px #000, 0 0 22px -4px rgb(92 214 239 / 0.7), inset 0 -3px 0 rgb(0 0 0 / 0.25); }
+:root[data-look="a"] .main .big.go::before { left: auto; right: 54px; top: 50%; width: 0; height: 0; border-radius: 0; box-shadow: none; opacity: 1;
+  transform: translateY(-50%); border: 9px solid transparent; border-left: 13px solid var(--accent-ink); background: none; }
+:root[data-look="a"] .main .big.go::after { color: rgb(4 18 24 / 0.45); }
+:root[data-look="a"] .main .big.go small { color: var(--accent-ink); opacity: .85; }
+:root[data-look="a"] .main .agent { border: 2px dashed rgb(239 228 201 / 0.3); background: #0b1217; padding-right: 92px; }
+:root[data-look="a"] .main .agent b:first-of-type { color: var(--cream); font-size: 1.3rem; }
+.la-plate { fill: #1a1f24; stroke: var(--cream); stroke-opacity: .4; }
+.la-star { fill: #2c363e; stroke: #59656f; stroke-width: .8; }
+.la-star.on { fill: var(--warn); stroke: var(--cream); filter: drop-shadow(0 0 3px rgb(242 196 138 / 0.7)); }
+.la-t { font: 700 6px var(--mono); letter-spacing: 1.2px; fill: var(--cream); text-anchor: middle; }
+:root[data-look="a"] .room-grid { counter-reset: mission; }
+:root[data-look="a"] .room-grid > li { counter-increment: mission; }
+:root[data-look="a"] .rooms-screen .room-card { border: 2px solid #3c4f5c; border-radius: 3px; padding-top: 34px; outline: none;
+  background: linear-gradient(180deg, #172129, #0b1116); box-shadow: 5px 5px 0 rgb(0 0 0 / 0.55); }
+:root[data-look="a"] .rooms-screen .room-card::before { content: "Mission " counter(mission, decimal-leading-zero); left: 0; right: 0; top: 0; width: auto; height: 22px;
+  padding: 3px 12px; font: 700 .72rem/16px var(--mono); letter-spacing: .18em; text-transform: uppercase; color: var(--cream);
+  background: linear-gradient(110deg, var(--red) 0 62%, transparent 62% 64%, rgb(239 228 201 / 0.18) 64%); }
+:root[data-look="a"] .rooms-screen .room-card:hover:not(:disabled) { border-color: var(--accent); transform: translate(-2px, -2px); box-shadow: 7px 7px 0 rgb(92 214 239 / 0.35); }
+:root[data-look="a"] .rooms-screen .room-id { font-size: 1.45rem; font-style: italic; color: var(--cream); }
+:root[data-look="a"] .rooms-screen .screen-head h1 { font-size: 2.6rem; font-style: italic; text-shadow: 3px 3px 0 var(--red); }
+
+/* ---------- B: gadget watch. A bezel of minute ticks round every plate, sapphire glass, pill buttons, lume. ---------- */
+:root[data-look="b"] .main, :root[data-look="b"] .rooms-screen {
+  background: repeating-conic-gradient(from 0deg at 50% 40%, rgb(255 255 255 / 0.012) 0 3deg, transparent 3deg 6deg),
+    radial-gradient(circle at 50% 40%, #0f2433 0%, #071119 45%, #04070a 80%); }
+:root[data-look="b"] .main .console, :root[data-look="b"] .rooms-screen .room-card {
+  border: 1px solid #5d6b76; border-radius: 34px; outline: 3px dashed rgb(239 228 201 / 0.22); outline-offset: 5px;
+  background: radial-gradient(ellipse at 30% 0%, rgb(140 200 255 / 0.10), transparent 55%), linear-gradient(160deg, #0d1c28, #060c12 70%);
+  box-shadow: 0 0 0 10px #161d23, 0 0 0 11px #46525b, 0 0 30px -6px rgb(92 214 239 / 0.45), 0 30px 80px -30px #000; }
+:root[data-look="b"] .main .menu-card { width: min(470px, calc(100% - 24px)); }
+:root[data-look="b"] .main .console { padding: 0 26px 24px; margin: 14px 0; }
+:root[data-look="b"] .main .console > .band:first-child { margin: 18px 0 8px; width: 100%; border-radius: 2px; }
+:root[data-look="b"] .main .title { font-weight: 500; letter-spacing: .04em; color: #f2f6f8; text-shadow: 0 0 14px rgb(92 214 239 / 0.4); }
+:root[data-look="b"] .main .big { border-radius: 999px; padding: 10px 22px; border: 1px solid #46525b; outline: none;
+  background: linear-gradient(180deg, #1d2a34, #0c141b); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), inset 0 -2px 4px #000; }
+:root[data-look="b"] .main .big.go { border-color: var(--accent); background: radial-gradient(ellipse at 50% 0%, rgb(92 214 239 / 0.3), transparent 70%), #08161d;
+  box-shadow: 0 0 0 3px #161d23, 0 0 0 4px rgb(92 214 239 / 0.6), 0 0 22px -4px var(--accent); }
+:root[data-look="b"] .main .big.go::before { left: 22px; right: 22px; }
+:root[data-look="b"] .main .agent, :root[data-look="b"] .main .secure-line { border-radius: 18px; padding-right: 76px; background: #061017; outline: none; }
+:root[data-look="b"] .main .agent::before { left: 22px; }
+:root[data-look="b"] .main .secure-line { padding-right: 10px; }
+.lb-bezel { fill: #1b232a; stroke: #8a97a1; stroke-width: 1.2; }
+.lb-ticks line { stroke: var(--cream); stroke-width: .8; opacity: .7; }
+.lb-glass { fill: #071a24; stroke: rgb(92 214 239 / 0.6); }
+.lb-hand { stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; filter: drop-shadow(0 0 2px var(--accent)); }
+.lb-pin { fill: var(--red); }
+.lb-crown { fill: #8a97a1; }
+:root[data-look="b"] .rooms-screen .room-grid { gap: 30px; padding: 14px; }
+:root[data-look="b"] .rooms-screen .room-card { padding: 22px 24px; }
+:root[data-look="b"] .rooms-screen .room-card::before { left: 50%; width: 28px; margin-left: -14px; top: 6px; border-radius: 3px; }
+:root[data-look="b"] .rooms-screen .room-card:hover:not(:disabled) { border-color: var(--accent); }
+:root[data-look="b"] .rooms-screen .goals { border-radius: 14px; }
+
+/* ---------- C: dark-glass dossier. Frosted black glass, thin glowing edges, no rivets, one soft bloom. ---------- */
+:root[data-look="c"] .main, :root[data-look="c"] .rooms-screen {
+  background: radial-gradient(ellipse at 50% -10%, rgb(92 214 239 / 0.12), transparent 55%),
+    linear-gradient(135deg, transparent 0 70%, rgb(212 64 44 / 0.05) 70% 74%, transparent 74%),
+    radial-gradient(ellipse at 50% 30%, #0a141a, #030507 75%); }
+:root[data-look="c"] .main::after, :root[data-look="c"] .rooms-screen::after { opacity: .5; }
+:root[data-look="c"] .main .console, :root[data-look="c"] .rooms-screen .room-card,
+:root[data-look="c"] .main .big, :root[data-look="c"] .main .agent, :root[data-look="c"] .main .secure-line {
+  border: 1px solid transparent; outline: none; backdrop-filter: blur(14px);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.05), rgb(255 255 255 / 0.01) 40%, rgb(0 0 0 / 0.25)) padding-box,
+    linear-gradient(#070b0e, #070b0e) padding-box,
+    linear-gradient(140deg, rgb(92 214 239 / 0.75), rgb(92 214 239 / 0.08) 35%, rgb(255 255 255 / 0.04) 65%, rgb(92 214 239 / 0.45)) border-box; }
+:root[data-look="c"] .main .console { border-radius: 14px; padding-top: 0;
+  box-shadow: 0 0 40px -12px rgb(92 214 239 / 0.55), 0 40px 90px -30px #000, inset 0 1px 0 rgb(255 255 255 / 0.06); }
+:root[data-look="c"] .main .console::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(115deg, rgb(255 255 255 / 0.06), transparent 22%); }
+:root[data-look="c"] .main .menu-card { position: relative; }
+:root[data-look="c"] .main .title { font-weight: 600; color: #f4f8fa; text-shadow: 0 0 18px rgb(92 214 239 / 0.45), 0 0 1px #fff; }
+:root[data-look="c"] .main .kicker { text-shadow: 0 0 8px rgb(92 214 239 / 0.6); }
+:root[data-look="c"] .main .big { border-radius: 8px; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05); }
+:root[data-look="c"] .main .big:hover:not(:disabled) { box-shadow: 0 0 18px -6px var(--accent); }
+:root[data-look="c"] .main .big.go { color: var(--accent);
+  background: linear-gradient(180deg, rgb(92 214 239 / 0.2), rgb(92 214 239 / 0.04) 70%) padding-box, linear-gradient(#071016, #071016) padding-box,
+    linear-gradient(90deg, var(--accent), rgb(92 214 239 / 0.3) 50%, var(--accent)) border-box;
+  box-shadow: 0 0 24px -6px rgb(92 214 239 / 0.8), inset 0 0 18px -8px rgb(92 214 239 / 0.7); }
+:root[data-look="c"] .main .big.go::before { left: 30%; right: 30%; top: -1px; height: 1px; box-shadow: 0 0 10px 1px var(--accent); }
+:root[data-look="c"] .main .agent { border-radius: 8px; padding-right: 76px; }
+:root[data-look="c"] .main .agent::before { left: 12px; width: 26px; height: 2px; box-shadow: 30px 0 0 0 var(--cream); }
+:root[data-look="c"] .main .secure-line { border-radius: 8px; }
+.lc-ring { fill: none; stroke: rgb(92 214 239 / 0.55); stroke-width: .7; }
+.lc-in { stroke-dasharray: 2 2; }
+.lc-t { font: 600 5px var(--mono); letter-spacing: 1px; fill: rgb(239 228 201 / 0.75); }
+.lc-mark { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; filter: drop-shadow(0 0 3px var(--accent)); }
+:root[data-look="c"] .rooms-screen .room-card { border-radius: 12px; box-shadow: 0 20px 40px -24px #000; }
+:root[data-look="c"] .rooms-screen .room-card::before { left: 14px; width: 30px; height: 2px; top: -1px; box-shadow: 0 0 6px rgb(212 64 44 / 0.8); }
+:root[data-look="c"] .rooms-screen .room-card:hover:not(:disabled) { box-shadow: 0 0 26px -8px var(--accent); transform: translateY(-2px); }
+:root[data-look="c"] .rooms-screen .goals { border: 1px solid rgb(92 214 239 / 0.12); background: rgb(0 0 0 / 0.3); box-shadow: none; }
+:root[data-look="c"] .rooms-screen .board-band { border-bottom-color: rgb(92 214 239 / 0.25); }
+
+/* ---------- D: control panel. Enamel plate, cream stencil label plates, push-buttons with a lamp, a needle gauge. ---------- */
+:root[data-look="d"] .main, :root[data-look="d"] .rooms-screen { --lamp: #ff6a3d;
+  background: linear-gradient(135deg, transparent 0 62%, rgb(212 64 44 / 0.09) 62% 70%, transparent 70% 72%, rgb(239 228 201 / 0.04) 72% 76%, transparent 76%),
+    radial-gradient(ellipse at 50% 20%, #1b2628, #090c0d 75%); }
+:root[data-look="d"] .main .console, :root[data-look="d"] .rooms-screen .room-card {
+  border: 2px solid #0a0d0e; border-radius: 6px; outline: 1px solid rgb(239 228 201 / 0.1); outline-offset: -7px;
+  background: var(--rivets), repeating-linear-gradient(0deg, rgb(255 255 255 / 0.012) 0 1px, transparent 1px 4px), linear-gradient(180deg, #24312f, #172120);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.08), inset 0 -3px 0 rgb(0 0 0 / 0.5), 0 0 0 1px #3a4644, 0 30px 80px -30px #000; }
+:root[data-look="d"] .main .kicker, :root[data-look="d"] .main .agent-k { display: inline-block; justify-self: start; padding: 1px 6px; border-radius: 2px;
+  background: var(--cream); color: #1a1a16; text-shadow: none; font-weight: 700; }
+:root[data-look="d"] .main .agent-k { font-size: .6rem; }
+:root[data-look="d"] .main .title { color: var(--cream); letter-spacing: .03em; width: fit-content; text-shadow: 0 2px 0 #000;
+  background: linear-gradient(transparent 88%, var(--red) 88%) 0 0 / 100% 100% no-repeat; padding-bottom: 4px; }
+:root[data-look="d"] .main .big { position: relative; padding-right: 54px; border: 2px solid #0a0d0e; border-radius: 5px; outline: none; color: var(--cream);
+  background: linear-gradient(180deg, #33403e, #1d2726); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 -3px 0 rgb(0 0 0 / 0.45), 0 2px 0 #000; }
+:root[data-look="d"] .main .big::after { content: ""; position: absolute; right: 18px; top: 50%; width: 16px; height: 16px; margin-top: -8px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #6b4a3a, #2a1a14 70%); box-shadow: 0 0 0 3px #0a0d0e, 0 0 0 4px #59656f; }
+:root[data-look="d"] .main .big.go { color: var(--cream); text-shadow: none; border-color: #0a0d0e;
+  background: linear-gradient(180deg, #8f2c1f, #5e1b12); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 -3px 0 rgb(0 0 0 / 0.45), 0 2px 0 #000; }
+:root[data-look="d"] .main .big.go::before { display: none; }
+:root[data-look="d"] .main .big.go::after { background: radial-gradient(circle at 35% 35%, #ffd2b0, var(--lamp) 55%, #a8321a); box-shadow: 0 0 0 3px #0a0d0e, 0 0 0 4px #59656f, 0 0 14px 2px var(--lamp); }
+:root[data-look="d"] .main .big small { color: rgb(239 228 201 / 0.72); }
+:root[data-look="d"] .main .big:hover:not(:disabled) { border-color: var(--cream); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 0 0 1px var(--cream); }
+:root[data-look="d"] .main .agent, :root[data-look="d"] .main .secure-line { background: #0e1413; border: 2px solid #0a0d0e; outline: none; padding-right: 90px;
+  box-shadow: inset 0 2px 6px #000; }
+:root[data-look="d"] .main .secure-line { padding-right: 10px; }
+:root[data-look="d"] .main .agent b { color: var(--warn); font-family: var(--mono); font-weight: 500; font-size: .95rem; letter-spacing: .04em; }
+.ld-case { fill: #0e1413; stroke: #59656f; }
+.ld-arc { fill: none; stroke: var(--cream); stroke-width: 1; }
+.ld-red { fill: none; stroke: var(--red); stroke-width: 3; }
+.ld-ticks line { stroke: var(--cream); stroke-width: 1; }
+.ld-needle { stroke: var(--warn); stroke-width: 1.5; stroke-linecap: round; }
+.ld-pin { fill: #59656f; }
+.ld-t { font: 700 6px var(--mono); fill: var(--cream); text-anchor: middle; }
+:root[data-look="d"] .rooms-screen .room-card { padding-top: 16px; }
+:root[data-look="d"] .rooms-screen .room-card::before { left: 12px; top: 6px; width: 40px; height: 4px; background: repeating-linear-gradient(-45deg, var(--red) 0 5px, var(--cream) 5px 10px); }
+:root[data-look="d"] .rooms-screen .room-serial { justify-self: start; padding: 1px 6px; border-radius: 2px; background: var(--cream); color: #1a1a16; font-weight: 700; }
+:root[data-look="d"] .rooms-screen .room-serial .stencil { color: #8f2c1f; -webkit-text-fill-color: #8f2c1f; background: none; }
+:root[data-look="d"] .rooms-screen .room-id { color: var(--cream); }
+:root[data-look="d"] .rooms-screen .goals { background: #0e1413; border: 2px solid #0a0d0e; box-shadow: inset 0 2px 6px #000; }
+:root[data-look="d"] .rooms-screen .goals li.done .lamp-glass { fill: var(--lamp); filter: drop-shadow(0 0 3px var(--lamp)); }
+:root[data-look="d"] .rooms-screen .room-card:hover:not(:disabled) { border-color: var(--cream); box-shadow: 0 0 0 1px var(--cream); }
+:root[data-look="d"] .rooms-screen .screen-head h1 { color: var(--cream); }
+
+@media (max-width: 480px) {
+  .agent .look-art { transform: translateY(-50%) scale(.8); transform-origin: right center; right: 6px; }
+  :root[data-look="a"] .main .big { padding-right: 52px; font-size: 1.25rem; }
+  :root[data-look="b"] .main .console { padding: 0 18px 20px; }
+}
