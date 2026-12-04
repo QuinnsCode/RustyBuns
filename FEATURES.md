@@ -245,6 +245,8 @@ The deploy side is a typed Alchemy and Effect stack. Cloudflare, Hetzner and Rai
 
 `plan` compares your config only with the Alchemy state. `drift` does the opposite: it reads the live account again and shows what changed outside the stack. Examples are a dashboard edit, a `wrangler deploy` and a deleted resource. `drift` changes nothing. `drift --repair` puts the account back to the last deploy. It asks for the same two confirmations as a real destroy, and it does not run without a terminal.
 
+The Alchemy state is shared by every worktree on one machine by default. `state: "postgres"` keeps it in Postgres, so CI, the cloud office and every machine plan against the same state. The database URL comes from `ALCHEMY_STATE_DATABASE_URL`, which `.env.schema` names, and Postgres locks each stack and stage while a deploy runs. `rustybuns state export` and `rustybuns state import` move the state that is already there ([notes/ALCHEMY.md](notes/ALCHEMY.md#where-the-state-lives)).
+
 To try a different person's repo, use `plan --offline`. It builds and typechecks with no login, and it lists the full stack as creates. It does not touch their account or your account.
 
 To put a hard stop on model spend, give an `ai` binding a gateway: `AI: { type: "ai", gateway: { id: "my-app", spendCap: { cents: 500, window: "1 day" } } }`. The stack then makes a Cloudflare AI Gateway with that cap, and you can add a cache (`cacheTtl`) and a rate limit (`rateLimit: { limit, seconds }`). The gateway is bound as `env.AI`. A call that names the gateway (`env.AI.run(model, input, { gateway: { id: "my-app" } })`) goes through the cap. A call that does not name it skips the gateway.
@@ -896,6 +898,8 @@ They are part of [codeSplitter](apps/codesplitter/README.md). The full story, wi
 <details><summary>More</summary>
 
 First it does the cheap part: one `gh pr list` and one `git diff`. If an open PR shares a file with you, Mervin's board merges those PRs and then your branch, and says how each of your files merges: fine, Mervin settles it (rebase after they land), different text (look), or a card (a person must choose). It also finds clashes that merge clean as text and break later, such as two migrations with one number or one export added twice. It exits 1 on a card, so a hook can stop and ask.
+
+When GitHub does not answer, set `CODESPLITTER_REPO=owner/name` and codeSplitter stands in. Preflight then reads that repo's open branches on your files, in merge order, and prints a `Merge after <branch>` line. `bun run pr <branch>` shows the branch's checks, its merge gate and any hook that waits for a person. The first line of each says it read codeSplitter, not GitHub. The token comes from `CODESPLITTER_TOKEN`, `codesplitter login` or the running desktop app. It is never kept in the repo.
 
 </details>
 

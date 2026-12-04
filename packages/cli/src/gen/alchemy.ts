@@ -10,6 +10,7 @@ import { checkWheel, mintedSecrets } from "../wheel.ts";
 import { isProtected, workerKept } from "../protect.ts";
 import { environmentOf } from "../environment.ts";
 import { PG_DO_BINDING, PG_DO_WORKER, PgDoEdge, pgDoBinding, type PgDo } from "../pg-do.ts";
+import { StateStore, stateLayer } from "../state-store.ts";
 
 const ident = (s: string) => s.replace(/[^A-Za-z0-9_]/g, "_");
 /** A guest's Service id, which also names its systemd unit. */
@@ -205,6 +206,7 @@ export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] 
   const bindings = c.bindings ?? {};
   const renamedFrom = c.targets.edge?.renamedFrom;
   checkWheel(c);
+  const store = StateStore(c.state);
   // experimental.wheel "agent": these secrets are minted by the stack itself.
   const minted = new Set(mintedSecrets(c));
   for (const [name, b] of Object.entries(bindings))
@@ -244,7 +246,8 @@ export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] 
   if (neon.length) lines.push(`import * as Neon from "@alchemy.run/neon";`);
   if (onDo.size) lines.push(`import { pgDoPlugin } from "@rustybuns/cli/pg-do";`);
   lines.push(`import * as Effect from "effect/Effect";`);
-  if (edge) lines.push(`import * as Config from "effect/Config";`);
+  if (store.kind === "postgres") lines.push(`import { postgresState } from "@alchemy.run/sql/PostgresState";`);
+  if (edge || store.kind === "postgres") lines.push(`import * as Config from "effect/Config";`);
   if (pg) lines.push(`import * as Redacted from "effect/Redacted";`);
   // Without the edge, Random's provider has to be named: Railway.providers() registers it but its type doesn't say so.
   const randomProvider = minted.size > 0 && !edge;
@@ -466,7 +469,7 @@ export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] 
   const out = [edge && "url: worker.url", (box || rail) && "box: service.url", shared.length && `apps: { ${shared.join(", ")} }`].filter(Boolean).join(", ");
   lines.push(`export default Alchemy.Stack(`);
   lines.push(`  ${JSON.stringify(c.name)},`);
-  lines.push(`  { providers: ${providers}, state: Alchemy.localState() },`);
+  lines.push(`  { providers: ${providers}, state: ${stateLayer(store)} },`);
   lines.push(`  Effect.gen(function* () {`);
   if (edge && w.build) lines.push(`    yield* Build;`);
   // Vectorize metadata indexes: the properties a query may filter on. Before the Worker:

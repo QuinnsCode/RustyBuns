@@ -8,6 +8,7 @@ import { join } from "node:path";
 import type { RustyBunsConfig } from "./config.ts";
 import { PROF_SECRET, boxUrl } from "./prof.ts";
 import { sharedStateBase } from "./state.ts";
+import { StateStore } from "./state-store.ts";
 import { probe } from "./triage.ts";
 
 export interface RustyBunsContextInput {
@@ -64,7 +65,7 @@ export async function rustybunsContext(o: RustyBunsContextInput): Promise<string
   if (cfg) {
     const t = cfg.targets ?? {};
     const targets = [t.edge && `edge (Cloudflare${t.edge.domain ? `, ${t.edge.domain}` : ""})`, t.box && `box (${t.box.provider})`, t.desktop && "desktop"].filter(Boolean);
-    lines.push(`- Targets: ${targets.join(", ") || "none"}`, `- Alchemy stage: ${o.stage}`, `- Deploy state: ${cfg.state === "project" ? "in the project" : "shared across worktrees"}`);
+    lines.push(`- Targets: ${targets.join(", ") || "none"}`, `- Alchemy stage: ${o.stage}`, `- Deploy state: ${{ shared: "shared across worktrees", project: "in the project", postgres: "in Postgres (ALCHEMY_STATE_DATABASE_URL)" }[StateStore(cfg.state).kind]}`);
     if (t.box) {
       const url = boxUrl(o.cwd, cfg, o.stage);
       lines.push("", "## The box", "");
@@ -81,7 +82,7 @@ export async function rustybunsContext(o: RustyBunsContextInput): Promise<string
     ...(packages.length ? packages.map((p) => `- ${p.name} ${p.version}: ${p.dir}`) : ["- none under node_modules here or above"]));
   const prof = at(".rustybuns/prof");
   const profiles = existsSync(prof) ? readdirSync(prof).filter((f) => f.endsWith(".cpuprofile")).length : 0;
-  const shared = cfg && cfg.state !== "project" ? sharedStateBase(o.cwd) : null;
+  const shared = cfg && StateStore(cfg.state).kind === "shared" ? sharedStateBase(o.cwd) : null;
   lines.push("", "## Paths", "",
     `- Config: ${at("rustybuns.config.ts")}${has("rustybuns.config.ts")}`,
     `- Generated (\`rustybuns generate\` rewrites it): ${at(".rustybuns")}${has(".rustybuns")}`,
