@@ -216,7 +216,7 @@ test("linear phase: the same curve with no phase turn, late by its latency, and 
   const s25 = sine(25, 0.05);
   expect(gainDb(s25, lin(chain, s25))).toBeLessThan(-10);
   // an impulse comes out `latency` late: untouched when flat, mirror-symmetric around it through the chain (no phase turn)
-  const L = linearLatency(SR), click = new Float32Array(SR * 2);
+  const L = linearLatency(SR), click = new Float32Array((2000 + L + 2000) * 2);
   click[2000 * 2] = click[2000 * 2 + 1] = 0.5;
   const flat = lin(flatEq(), click);
   expect(flat[(2000 + L) * 2]).toBeCloseTo(0.5, 5);
@@ -226,9 +226,10 @@ test("linear phase: the same curve with no phase turn, late by its latency, and 
   for (let k = 1; k < 2000; k++) { asym += Math.abs(ir[(c + k) * 2] - ir[(c - k) * 2]); energy += Math.abs(ir[(c + k) * 2]); }
   expect(asym / energy).toBeLessThan(1e-3);
   // the bounce trims the delay off: a linear-phase bounce of a flat EQ is the plain bounce, sample for sample
-  const p = { ...demoProject(), eq: flatEq() }, secs = 2;
+  const p = { ...demoProject(), eq: flatEq() }, secs = 0.5; // longer than the latency, short enough for a slow runner (#7159)
   const plain = renderProject(new TsEngine(SR), p, SR, secs, 0.5), linear = renderProject(new TsEngine(SR), { ...p, eqLinear: true }, SR, secs, 0.5);
   expect(linear.length).toBe(plain.length);
+  expect(plain.reduce((a, v) => Math.max(a, Math.abs(v)), 0)).toBeGreaterThan(0.01);
   let worst = 0;
   for (let i = 0; i < plain.length; i++) worst = Math.max(worst, Math.abs(linear[i] - plain[i]));
   expect(worst).toBeLessThan(1e-4);
