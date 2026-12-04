@@ -13,7 +13,10 @@
 // Before all that it names any file the branch rolls back to a copy main had before a recent commit (#5687).
 //
 // When `gh pr list` never reaches GitHub (no network, a timeout; not a "no" GitHub gave) it says so in one line,
-// skips the open-PR part and still runs the rest and writes its stamp (#7067).
+// skips the open-PR part and still runs the rest and writes its stamp (#7067). With CODESPLITTER_REPO=owner/name set
+// (where and as whom: site() in packages/util/src/codesplitter-site.ts), it reads that codeSplitter repo instead:
+// GET …/merge-plan and …/dispatch-hint?paths= give the open branches on your files, in merge order, and a
+// `Merge after <branch>` line; its first line says it read codeSplitter, not GitHub. The stamp names no PRs then.
 //
 // Reads git and `gh` only; commit first, it merges HEAD, not the working tree. Exits 1 on a rollback, a card or an
 // unsettled clash in your files (so a hook can stop and ask), 0 otherwise. It prints a `Merge after #N` line for the PR body;
@@ -29,6 +32,8 @@ import { blockers } from "./after-line.ts";
 import { type Board, type Clash, type FileRow, run } from "../apps/codesplitter/scripts/mervin-board.ts";
 import { noteSaved } from "./conflicts-saved.ts";
 import { unreachable } from "../packages/util/src/github-rate.ts";
+import { Hint, MergePlan } from "../packages/util/src/codesplitter.ts";
+import { desk } from "../packages/util/src/codesplitter-site.ts";
 import { commitMessages, proseSlop, report } from "./prose-slop.ts";
 
 /** One row of `gh pr list --json number,title,headRefName,headRefOid,files`, with `body` when it was asked for. */
@@ -75,6 +80,26 @@ export function chain(prs: OpenPr[]): { pr: number; after: number[] }[] {
     if (tied.length > best.length) best = tied;
   }
   return best.length < 3 ? [] : best.sort((a, b) => a.pr - b.pr);
+}
+
+/** An open codeSplitter branch on this branch's files, read while GitHub is down (#7067); `wave` counts from 1. */
+export interface DeskBranch { branch: string; files: string[]; wave?: number }
+
+/** The open codeSplitter branches dispatch-hint says share `mine`'s files, in merge-plan order, `branch` (yours) left out. */
+export function deskOverlaps(plan: MergePlan, hint: Hint, branch: string): DeskBranch[] {
+  const wave = new Map(plan.waves.flatMap((w, i) => w.map((b) => [b.branch, i + 1] as const)));
+  const at = (b: string) => { const i = plan.order.indexOf(b); return i < 0 ? Infinity : i; };
+  return hint.busy.filter((b) => b.branch !== branch)
+    .map((b) => ({ branch: b.branch, files: b.files, ...(wave.has(b.branch) && { wave: wave.get(b.branch) }) }))
+    .sort((a, b) => at(a.branch) - at(b.branch));
+}
+
+/** What preflight prints for the codeSplitter branches on your files, its first line saying where it read them. */
+export function deskLines(repo: string, busy: DeskBranch[]): string[] {
+  const out = [`Read codeSplitter (${repo}), not GitHub: GitHub did not answer.`];
+  if (!busy.length) return [...out, "no open codeSplitter branch changes your files"];
+  for (const b of busy) out.push(`${b.branch}${b.wave ? `  (merge wave ${b.wave})` : ""}\n  also changes: ${b.files.slice(0, 8).join(", ")}${b.files.length > 8 ? ` (+${b.files.length - 8})` : ""}`);
+  return [...out, `\nThese are codeSplitter branches, not GitHub PRs; merge after them:\n  Merge after ${busy.map((b) => b.branch).join(", ")}`];
 }
 
 /** This branch's stage on the board, as PR `ME`. */
@@ -138,8 +163,13 @@ if (import.meta.main) {
   // GitHub not answering (no network, a timeout) skips only the open-PR part; a refusal it gave still stops here (#7067).
   const list = Bun.spawnSync(["gh", "pr", "list", "--state", "open", "--limit", "100", "--json", "number,title,headRefName,headRefOid,files,body"], { stderr: "pipe", timeout: 120_000 });
   const offline = list.exitCode !== 0 && (list.exitCode === null || unreachable(list.stderr.toString()));
-  if (offline) console.log("GitHub did not answer (gh pr list), so the open-PR overlap check was skipped; the local checks below still ran.");
-  else if (list.exitCode !== 0) { console.error(`gh pr list: ${list.stderr.toString().trim()}`); process.exit(2); }
+  // With CODESPLITTER_REPO set, the codeSplitter repo's open branches stand in for the PRs (#7067).
+  const cs = offline ? desk() : undefined;
+  const onDesk = cs && await Promise.all([cs.read("/merge-plan", MergePlan), cs.read(`/dispatch-hint?paths=${encodeURIComponent(mine.join(","))}`, Hint)])
+    .then(([plan, hint]) => deskOverlaps(plan, hint, branch))
+    .catch((e: Error) => { console.log(`codeSplitter did not answer either (${e.message}).`); return undefined; });
+  if (offline && !onDesk) console.log("GitHub did not answer (gh pr list), so the open-PR overlap check was skipped; the local checks below still ran.");
+  else if (!offline && list.exitCode !== 0) { console.error(`gh pr list: ${list.stderr.toString().trim()}`); process.exit(2); }
   const prs = offline ? [] : arr(OpenPr, Infinity)(JSON.parse(list.stdout.toString()));
   const back = rollbacks((...a) => run$(["git", ...a]), base);
   const { clash, generated } = overlaps(mine, prs, branch);
@@ -148,13 +178,14 @@ if (import.meta.main) {
   const line = chain(others);
   // Each file Mervin settles for this branch is a conflict nobody fights: counted once per branch and file.
   for (const f of v?.settles ?? []) noteSaved("preflight", `preflight ${branch} ${f.path}`);
-  if (args.includes("--json")) console.log(JSON.stringify({ clash, generated, rollbacks: back, chain: line, ...(v && { mervin: v }), ...(offline && { github: "did not answer" }) }, null, 2));
+  if (args.includes("--json")) console.log(JSON.stringify({ clash, generated, rollbacks: back, chain: line, ...(v && { mervin: v }), ...(offline && { github: "did not answer" }), ...(cs && onDesk && { codesplitter: { repo: cs.repo, busy: onDesk } }) }, null, 2));
   else {
     if (back.length) {
       console.log("This branch puts back older copies of files main has changed since (#5687):");
       for (const r of back) console.log(`  ${r.path}  undoes ${r.commit.slice(0, 9)} ${r.subject}`);
       console.log(`Unless you meant to revert them, take main's copy and commit: git checkout ${base} -- ${back.map((r) => r.path).join(" ")}\n`);
     }
+    if (cs && onDesk) console.log(deskLines(cs.repo, onDesk).join("\n"));
     for (const o of clash) console.log(`#${o.pr} ${o.title}\n  also changes: ${o.files.slice(0, 8).join(", ")}${o.files.length > 8 ? ` (+${o.files.length - 8})` : ""}`);
     for (const o of generated) console.log(`#${o.pr} shares only generated files (${o.files.join(", ")}): regenerate after merging main`);
     if (!v) { if (!offline) console.log("no other open PR changes your files"); }

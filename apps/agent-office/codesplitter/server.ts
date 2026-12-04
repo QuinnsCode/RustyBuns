@@ -1,60 +1,24 @@
 // GET /__rb/codesplitter?repo=owner/name, behind the office's sign-in (http/router.js): what's new on that
 // codeSplitter repo for each board (news.ts). The office asks, not the page, so the token stays on this machine
-// and codeSplitter needn't allow another origin.
-//
-// Where and as whom: CODESPLITTER_URL and CODESPLITTER_TOKEN (a cst_ token from your profile page), else what
-// `codesplitter login` saved, else the desktop app if it's running, else the live site, signed out. The desktop
-// takes a cst_ token too, but sits behind its own launch token: a URL like http://127.0.0.1:5199/?token=<it> (what
-// RB_NO_BROWSER=1 prints, or what the running app leaves in ~/.codesplitters/desktop.json) hands that over as the
-// cookie the desktop expects, and the token never reaches the page.
-import { readFileSync } from "node:fs";
-import { homedir } from "node:os";
-import path from "node:path";
-import { arr, check, int, obj, opt, str, type Guard } from "@rustybuns/util/guard";
+// and codeSplitter needn't allow another origin. Where codeSplitter is and as whom: site() in
+// @rustybuns/util/codesplitter-site, shared with the scripts that read codeSplitter while GitHub is down (#7067).
+import { arr, check, obj, str, type Guard } from "@rustybuns/util/guard";
+import { REPO, signIn, site, type Site } from "@rustybuns/util/codesplitter-site";
+export { desktop, LIVE, site, type Site } from "@rustybuns/util/codesplitter-site";
 import { Hint, stillBusy, type Held, type QueueAdd } from "./hint.ts";
 import { noteSaved } from "../../../scripts/conflicts-saved.ts";
 import { AgentRuns, Branches, Checks, summarize, type Summary } from "./news.ts";
 
-export const LIVE = "https://codesplitter.notryanquinn.workers.dev";
-const REPO = /^[\w.-]+\/[\w.-]+$/;
 const FRESH_MS = 15_000;
 const HOLD_MAX = 8000;   // a held task rides in the query string, and the office has no body to read here
 const HOLD_DAYS = 14;
-
-export interface Site { url: string; token?: string; cookie?: string }
-
-export function site(env: Record<string, string | undefined> = process.env): Site {
-  let conf: { url?: string; token?: string } = {};
-  const dir = env.XDG_CONFIG_HOME ?? path.join(env.HOME ?? homedir(), ".config");
-  try { conf = obj({ url: opt(str(2000)), token: opt(str(500)) })(JSON.parse(readFileSync(path.join(dir, "codesplitter", "config.json"), "utf8"))); } catch {}
-  const u = new URL(env.CODESPLITTER_URL ?? conf.url ?? desktop(env.HOME ?? homedir()) ?? LIVE);
-  const launch = u.searchParams.get("token");
-  u.search = "";
-  return {
-    url: u.toString().replace(/\/$/, ""),
-    token: env.CODESPLITTER_TOKEN ?? conf.token,
-    ...(launch && { cookie: `rb_token_${u.port}=${launch}` }),
-  };
-}
-
-/** The running desktop app's URL, launch token and all, from the 0600 file it keeps while it runs; else undefined. */
-export function desktop(home: string): string | undefined {
-  try {
-    const d = obj({ url: str(2000), token: str(500), pid: int(1, 2 ** 31) })(JSON.parse(readFileSync(path.join(home, ".codesplitters/desktop.json"), "utf8")));
-    process.kill(d.pid, 0); // throws when the app is gone and left the file behind (a crash, kill -9)
-    return `${d.url}/?token=${encodeURIComponent(d.token)}`;
-  } catch { return undefined; }
-}
 
 /** The route; null for any other path. */
 export function codesplitterRoute(s: Site = site(), get: typeof fetch = fetch) {
   const cache = new Map<string, { at: number; body: Promise<unknown> }>();
   const api = async <T,>(p: string, guard: Guard<T>): Promise<T | null> => {
-    const headers: Record<string, string> = { accept: "application/json" };
-    if (s.token) headers.authorization = `Bearer ${s.token}`;
-    if (s.cookie) headers.cookie = s.cookie;
     try {
-      const r = await get(`${s.url}/api${p}`, { headers, signal: AbortSignal.timeout(8000) });
+      const r = await get(`${s.url}/api${p}`, { headers: signIn(s), signal: AbortSignal.timeout(8000) });
       return r.ok ? check(guard, await r.json()) : null;
     } catch { return null; }
   };

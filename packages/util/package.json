@@ -37,6 +37,8 @@
     "./eqosys": "./src/eqosys.ts",
     "./events": "./src/events.ts",
     "./features": "./src/features.ts",
+    "./codesplitter": "./src/codesplitter.ts",
+    "./codesplitter-site": "./src/codesplitter-site.ts",
     "./github-rate": "./src/github-rate.ts",
     "./guard": "./src/guard.ts",
     "./http": "./src/http.ts",
