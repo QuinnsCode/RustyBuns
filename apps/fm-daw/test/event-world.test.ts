@@ -33,7 +33,9 @@ test.skipIf(!hasChrome)("an event's room: two guests see each other and the perf
     await noDraws(tab);
     await load(chrome.cdp, tab, url, 0);
     const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
-    const until = (what: string, expr: string) => waitFor(tab, what, expr, 90_000, "window.qjam?.state().grants");
+    // a miss says what the page said: its errors, failed requests and room states, not only its last answer
+    const until = (what: string, expr: string) => waitFor(tab, what, expr, 90_000, "[window.qjam?.state().net, window.qjam?.states?.(), window.qjam?.state().grants]")
+      .catch((e: Error) => { e.message += `; page: ${tab.noise.slice(-12).join(" | ") || "no errors"}; still open: ${[...tab.pending.values()].slice(-6).join(", ") || "nothing"}`; throw e; });
     await until("the room", `window.qjam?.state().net === "online"`);
     return { tab, page, until, state: () => page<State>("qjam.state()") };
   };
