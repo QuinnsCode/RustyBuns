@@ -1709,7 +1709,7 @@ function inkWord(m: Match): string {
   const mythic = trip?.kind === "mythic", f = bindFoe(m), chance = bindChance(f.hp / f.b.hp, mythic);
   if (chance > 0 && inkSaid === "early") inkSaid = ""; // worn down since: that word no longer holds
   const say: InkSay | "" = inkSaid || (!ink ? "" : chance > 0 ? "now" : "wear");
-  const c = { key: bindKey(), pct: Math.round(bindBelow(mythic) * 100), left: ink, drops: INK, max: OWN_MAX };
+  const c = { key: bindKey(), pct: Math.round(bindBelow(mythic) * 100), left: ink, drops: INK, max: OWN_MAX, odds: chance, boss: mythic };
   const line = say ? inkLine(inkTake, say, c) : "";
   return inkTell ? `${inkFirst(inkTake, c)} ${line}`.trim() : line;
 }
