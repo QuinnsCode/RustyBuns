@@ -1,5 +1,6 @@
 // Plugins, the first integrations: Twilio and Plivo send a text from a contact and file replies on the
-// contact's timeline; "form" is a secret URL a website form, Zapier, Make or n8n POSTs a lead to.
+// contact's timeline; "form" is a secret URL a website form, Zapier, Make or n8n POSTs a lead to; "booking" is a
+// public page (/book/:token, src/booking.ts) where a lead books one of the rep's free slots.
 //
 //   GET    /api/orgs/:org/plugins                       every kind, connected or not, config masked (any member)
 //   PUT    /api/orgs/:org/plugins/:kind {…, rotate?, disabled?}   connect or change (owner+); the inbound URL shows once
@@ -21,11 +22,12 @@ import { unb64url } from "@rustybuns/util/bytes";
 import { arr, Bad, bool, check, obj, oneOf, opt, str, type Guard, type Of } from "@rustybuns/util/guard";
 import { createRow, getRow, updateRow } from "./crm.ts";
 import { demoRows, isDemo } from "./demo-snapshot.ts";
-import { b64url, error, json, need, parseJson, sha256, type Env, type Row } from "./env.ts";
+import { BookingConfig, BookingPut } from "./booking-shapes.ts";
+import { b64url, error, json, need, needOf, parseJson, readBody, sha256, type Env, type Row } from "./env.ts";
 import { orgRow, type Ctx } from "./orgs.ts";
 import { can } from "./rbac.ts";
 
-export const KINDS = ["twilio", "plivo", "form"] as const;
+export const KINDS = ["twilio", "plivo", "form", "booking"] as const;
 export type Kind = (typeof KINDS)[number];
 const PHONE_KINDS = ["twilio", "plivo"] as const;
 type PhoneKind = (typeof PHONE_KINDS)[number];
@@ -101,16 +103,20 @@ const origin = (env: Env, url: URL) => env.BETTER_AUTH_URL ?? url.origin;
 
 /** A plugin as the API shows it. `fresh` is a token just made: its URL is shown this once. */
 function view(env: Env, url: URL, kind: Kind, row: PluginRow | null, fresh?: string) {
-  const c = row && kind !== "form" ? stored(row) : null;
+  const c = row && isPhone(kind) ? stored(row) : null;
+  // A booking link's hours aren't a secret: the page shows them to anyone with the link.
+  const config = row && kind === "booking" ? bookingConfig(row) : c && isPhone(kind) ? { [ACCOUNT[kind]]: c.account, from: c.from, auth_token: `…${c.tail}` } : {};
+  const path = kind === "booking" ? "/book/" : "/api/in/";
   return {
-    kind, connected: !!row, disabled: !!row?.disabled,
-    config: c && kind !== "form" ? { [ACCOUNT[kind]]: c.account, from: c.from, auth_token: `…${c.tail}` } : {},
-    inbound_url: fresh ? `${origin(env, url)}/api/in/${fresh}` : row ? `${origin(env, url)}/api/in/…${row.token_tail}` : null,
+    kind, connected: !!row, disabled: !!row?.disabled, config,
+    inbound_url: fresh ? `${origin(env, url)}${path}${fresh}` : row ? `${origin(env, url)}${path}…${row.token_tail}` : null,
     created_at: row?.created_at ?? null, updated_at: row?.updated_at ?? null,
   };
 }
 
 const newToken = () => "in_" + b64url(crypto.getRandomValues(new Uint8Array(24)));
+const isPhone = (k: Kind): k is PhoneKind => k === "twilio" || k === "plivo";
+const bookingConfig = (row: PluginRow) => parseJson(row.config, BookingConfig({}), BookingConfig);
 
 // ---- Org routes ----
 
@@ -137,24 +143,31 @@ export async function pluginRoutes(ctx: Ctx): Promise<Response | null> {
   const before = await rowOf(env, org, kind);
   if (req.method === "DELETE") {
     if (!before) return error(404, `${kind} isn't connected`);
-    await env.DB.prepare("DELETE FROM plugins WHERE id = ?").bind(before.id).run();
+    // A booking link's taken slots go with it; the meetings stay on the contacts' timelines.
+    await env.DB.batch([env.DB.prepare("DELETE FROM plugins WHERE id = ?").bind(before.id), env.DB.prepare("DELETE FROM bookings WHERE plugin_id = ?").bind(before.id)]);
     await ctx.audit("plugin.delete", kind, { kind });
     return json({ ok: true });
   }
-  if (kind !== "form") {
+  if (isPhone(kind)) {
     const plan = (await orgRow(env, org))?.plan;
     if (plan === "demo" || plan === "scenario") return error(403, `${kind} is not in a trial org: texts cost money, so make your own org first`);
   }
-  const b = await need(req, PutBody);
-  if (b instanceof Response) return b;
-  let config: Stored | Record<string, never> = {};
-  if (kind !== "form") {
-    const old = before && stored(before);
-    const account = (kind === "twilio" ? b.account_sid : b.auth_id) ?? old?.account;
-    const from = b.from ?? old?.from;
-    const token = b.auth_token ? { auth_token: await seal(env, b.auth_token), tail: b.auth_token.slice(-4) } : old ? { auth_token: old.auth_token, tail: old.tail } : null;
-    if (!account || !from || !token) return error(400, `${kind} needs ${ACCOUNT[kind]}, auth_token and from`);
-    config = { account, from, ...token };
+  const raw = await readBody(req);
+  let config: Stored | BookingConfig | Record<string, never> = {};
+  let b: { rotate?: boolean; disabled?: boolean };
+  if (kind === "booking") {
+    const put = needOf(raw, BookingPut);
+    if (put instanceof Response) return put;
+    const hours = Object.fromEntries(Object.entries(put).filter(([k]) => k !== "rotate" && k !== "disabled"));
+    const next = BookingConfig({ ...(before ? bookingConfig(before) : {}), ...hours });
+    if (next.start >= next.end) return error(400, "end: a time after start");
+    config = next; b = put;
+  } else {
+    const put = needOf(raw, PutBody);
+    if (put instanceof Response) return put;
+    b = put;
+    if (isPhone(kind)) config = await phoneConfig(env, kind, put, before) ?? {};
+    if (isPhone(kind) && !("account" in config)) return error(400, `${kind} needs ${ACCOUNT[kind]}, auth_token and from`);
   }
   const fresh = !before || b.rotate === true ? newToken() : undefined;
   const now = Date.now();
@@ -171,6 +184,15 @@ export async function pluginRoutes(ctx: Ctx): Promise<Response | null> {
   const changed = Object.keys(b).filter((k) => k !== "rotate");
   await ctx.audit(before ? (fresh ? "plugin.rotate" : "plugin.update") : "plugin.connect", kind, { kind, changed });
   return json(view(env, url, kind, row, fresh));
+}
+
+/** A phone plugin's config with this change in it, or null when it lacks the account, the token or the number. */
+async function phoneConfig(env: Env, kind: PhoneKind, b: Of<typeof PutBody>, before: PluginRow | null): Promise<Stored | null> {
+  const old = before && stored(before);
+  const account = (kind === "twilio" ? b.account_sid : b.auth_id) ?? old?.account;
+  const from = b.from ?? old?.from;
+  const token = b.auth_token ? { auth_token: await seal(env, b.auth_token), tail: b.auth_token.slice(-4) } : old ? { auth_token: old.auth_token, tail: old.tail } : null;
+  return account && from && token ? { account, from, ...token } : null;
 }
 
 /** The org's phone plugin: `via` when named, else Twilio, else Plivo. */
@@ -311,7 +333,7 @@ async function contactByPhone(env: Env, org: string, number: string) {
   return results.find((r) => typeof r.phone === "string" && phoneKey(r.phone) === key) ?? null;
 }
 
-async function contactByEmail(env: Env, org: string, email: string): Promise<Row | null> {
+export async function contactByEmail(env: Env, org: string, email: string): Promise<Row | null> {
   if (await isDemo(env, org)) return (await demoRows(env, org, "contacts")).find((r) => r.email === email) ?? null;
   return env.DB.prepare("SELECT * FROM contacts WHERE org_id = ? AND email = ? AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 1").bind(org, email).first();
 }
@@ -400,6 +422,7 @@ export async function inbound(req: Request, env: Env, token: string): Promise<Re
     const text = await readCapped(req, MAX_BODY);
     if (text === null) return error(413, `${MAX_BODY / 1024} KB at most`);
     if (row.kind === "form") return formIn(req, env, row, text);
+    if (row.kind === "booking") return error(404, "not found");
     const u = new URL(req.url);
     return smsIn(req, env, row, `${origin(env, u)}${u.pathname}${u.search}`, text);
   })();

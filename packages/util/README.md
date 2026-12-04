@@ -65,6 +65,8 @@ A PR that deletes more than it adds is the goal. codeSplitter's own helpers are 
   sender `name`; `linkMail(to, subject, lines, link)` builds the house account email. It never throws: `""` when it went,
   else why not, logged (no binding, so dev and tests send nothing; a wrong shape; the binding's error). `mailOn(env)` says
   whether mail is on. Don't call `env.EMAIL.send` by hand.
+- Wall clocks in a time zone are `@rustybuns/util/zone`: `Zone` (the guard for "Europe/London"), `wall(t, tz)` (what a
+  clock there reads) and `fromWall(y, m, d, h, mi, tz)` (the moment it reads that), with only Intl. Don't hand-roll offsets.
 - What a route answers is one guard that both the server and the page import (`apps/park-hide-seek/src/api.ts`,
   `CheckoutReply` in skate-tech-park's `shop.ts`): the server writes `json(x satisfies Reply)`, the page reads
   `getJson(url, Reply)`. Never a `Record<string, unknown>` or an `as { ... }` on each side of the wire.
