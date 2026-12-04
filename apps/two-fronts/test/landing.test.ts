@@ -70,6 +70,7 @@ test("the AI plays whole wars on the intro world, and they end with a winner", (
       c = resolveTurn(c, (["marines", "wooka"] as const).map((f) => aiOrders(c, f)));
       if (c.deploying) c = deployTurn(c, c.deploying.map((f) => ({ faction: f, orders: [], deploys: aiDeploys(c, f) })));
     }
-    expect(["marines", "wooka"], `seed ${seed}`).toContain(c.winner);
+    const sides: (typeof c.winner)[] = ["marines", "wooka"];
+    expect(sides, `seed ${seed}`).toContain(c.winner);
   }
 });
