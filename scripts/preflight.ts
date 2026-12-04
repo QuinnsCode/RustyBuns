@@ -169,7 +169,7 @@ if (import.meta.main) {
     .then(([plan, hint]) => deskOverlaps(plan, hint, branch))
     .catch((e: Error) => { console.log(`codeSplitter did not answer either (${e.message}).`); return undefined; });
   if (offline && !onDesk) console.log("GitHub did not answer (gh pr list), so the open-PR overlap check was skipped; the local checks below still ran.");
-  else if (list.exitCode !== 0) { console.error(`gh pr list: ${list.stderr.toString().trim()}`); process.exit(2); }
+  else if (!offline && list.exitCode !== 0) { console.error(`gh pr list: ${list.stderr.toString().trim()}`); process.exit(2); }
   const prs = offline ? [] : arr(OpenPr, Infinity)(JSON.parse(list.stdout.toString()));
   const back = rollbacks((...a) => run$(["git", ...a]), base);
   const { clash, generated } = overlaps(mine, prs, branch);
