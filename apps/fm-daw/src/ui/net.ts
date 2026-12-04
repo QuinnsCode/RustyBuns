@@ -20,7 +20,7 @@ import type { Acted, GuestAct, GuestList } from "@rustybuns/util/guests";
 import { decodeDesignServer, type DesignClient, type DesignServer } from "../studio/designs.ts";
 
 /** `locked`: the sesh is private (it has a code). */
-export type NetStatus = { state: "connecting" | "online" | "offline" | "full"; peers: number; full?: Full; fullN?: number; floor?: FloorState; locked?: boolean };
+export type NetStatus = { state: "connecting" | "online" | "offline" | "full"; peers: number; full?: Full; fullN?: number; floor?: FloorState; locked?: boolean; /** offline: closes in a row, and the soonest the next try goes (ms since 1970) */ tries?: number; retryAt?: number };
 /** Who may change the sesh, and whether that's you. None on the desktop or in a sesh with no maker. */
 export type FloorState = { state: Floor; host: boolean };
 
@@ -58,6 +58,8 @@ export interface Net {
   design(m: DesignClient): void;
   /** Take an open-air room's lantern or set yours down (src/lanterns.ts); dropped while offline. */
   lantern(m: LanternClient): void;
+  /** Waiting to try again after a drop: try now. */
+  retry(): void;
   close(): void;
 }
 
@@ -199,9 +201,11 @@ export function connect(opts: {
       for (const r of asked.splice(0)) r({ ok: false, why: "The connection dropped: try again." });
       // turned away: stay closed until the player asks again
       if (full) { opts.onStatus({ state: "full", peers: 0, full, fullN }); return null; }
-      opts.onStatus({ state: "offline", peers: 0 });
       // a few quick retries (host restarting), then back off; no world just stays offline
-      return Math.min(1000 * 2 ** (e.tries - 1), 30000);
+      const wait = Math.min(1000 * 2 ** (e.tries - 1), 30000);
+      // the socket adds up to half again at random: the clock shows the soonest it can be
+      opts.onStatus({ state: "offline", peers: 0, tries: e.tries, retryAt: Date.now() + wait });
+      return wait;
     },
     onOpen: () => { opts.onStatus({ state: "connecting", peers, floor }); link.send({ t: "hello", ...opts.hello() }); },
   });
@@ -227,6 +231,7 @@ export function connect(opts: {
     board: (board) => { if (link.open) link.send({ t: "studio-board", board }); },
     design: (m) => { if (link.open) link.send(m); },
     lantern: (m) => { if (link.open) link.send(m); },
+    retry: () => link.retry(),
     close: () => link.close(),
   };
 }

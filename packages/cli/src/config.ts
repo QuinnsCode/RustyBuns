@@ -702,6 +702,14 @@ export interface RustyBunsConfig {
      */
     connect?: { port: number };
     /**
+     * Inbound email: mail to each address in `to` reaches the Worker's `email(message, env, ctx)`
+     * (read it with `onEmail` from `@rustybuns/util/mail-in`). The stack makes one Email Routing rule
+     * per address on `zone` (the addresses' own domain when left out), its action this Worker. The
+     * zone needs Email Routing on first: that onboarding is the owner's step, outside the stack.
+     * The desktop and box hosts take `POST /__rb/email?from=&to=` with the raw message as its body.
+     */
+    email?: { to: string[]; zone?: string };
+    /**
      * CPU time one invocation may use, in ms (`limits.cpu_ms`). Workers Paid
      * defaults to 30,000 and allows up to 300,000; the free plan is fixed at 10.
      * Billed per CPU ms used, not per ms allowed. The desktop and box hosts

@@ -469,7 +469,7 @@ The super admin's QNTBR studio is made the first time that they open eqosys, and
 
 A studio can have its own Qollab space. Its members are the studio's members: a person who joins the studio is in every channel, and a person who leaves is out at once. The studio's owners and admins run the space (channels, mute and kick), and messages there can be up to 2000 characters (other chat stays at 280). People in the same studio also see each other online in the hub, without a friend request.
 
-A studio's listed game has a page anyone can open with its link (`/app/<id>`), signed in or not: its picture, name, studio, line and Play. Signed out, Play asks for an account first and then comes back to that page, where the character maker is offered once. The way back is only ever a path on eqosys itself (`src/back.ts`). A draft, a game in review and a game that does not exist all send a stranger to sign in, so they give nothing away. On Home, a studio's game listed in the last 30 days that you have not played yet sits on a small "New in the Library" shelf near the top, so you need not look for it at the end of a row.
+A studio's listed game has a page anyone can open with its link (`/app/<id>`), signed in or not: its picture, name, studio, line and Play. Signed out, Play asks for an account first and then comes back to that page, where the character maker is offered once. The sign-up page it leads to names that game ("Sign up to play Moon Hop") and shows its card in place of the house games; a friend's link that names a listed game shows its card too. A draft's name never shows there. The way back is only ever a path on eqosys itself (`src/back.ts`). A draft, a game in review and a game that does not exist all send a stranger to sign in, so they give nothing away. On Home, a studio's game listed in the last 30 days that you have not played yet sits on a small "New in the Library" shelf near the top, so you need not look for it at the end of a row.
 
 Qollab is the Durable Object layer below this: a hub for each player, and a party or space for each room. The plan is in [apps/eqosys/VISION.md](apps/eqosys/VISION.md).
 
@@ -518,6 +518,7 @@ A studio puts its own game in the eqosys Library as a draft and sends it to revi
 `APPS` stays ours, in code. A studio's game is a listing in D1 with the same fields (`src/listings.ts`). A draft signs in only the members of its own studio. Thus the maker tests the real sign-in from the real site first.
 
 - The Studio tab has a form for each game, for the studio's owners and admins: save, send to review, and pull. `eq_listing_save` does the same.
+- Each game's row on the Studio tab says its next step in words: deploy it, send it to review (with the button on the row once it has a site), waiting for review, or where players find it once listed.
 - `eq_listing_send` puts the game in the queue.
 - `eq_listing_review` lists it, or refuses it with a note.
 - `eq_listing_pull` removes it. Its tokens stop at the door, and the players' saves go after 30 days.
@@ -653,6 +654,19 @@ A Cloudflare Pages project's `functions/` folder becomes a Worker on each target
 The Worker gets requests before the static files, as Pages Functions do. `public/_routes.json` still sends its excludes directly to the files. A new file in `functions/` is a new route on the next build. The adapter is copied into the app and imports nothing, and thus Rusty Buns stays out of the bundle.
 
 We tested this on a Pages app with 100 routes, two middlewares, D1, KV, R2 and Vectorize. It boots on the desktop with no edits.
+
+</details>
+
+### Mail in and out, one way for every app
+
+An app reads mail with `email: onEmail(handler)` and sends it with `sendMail(env, linkMail(...))`. Set `worker: { email: { to: ["support@example.com"] } }` and the stack routes that address to the Worker.
+
+<details><summary>More</summary>
+
+- **In.** `@rustybuns/util/mail-in` buffers the raw message once, parses it with postal-mime and checks it with one guard. A wrong shape is bounced and the handler never sees it.
+- **Out.** `@rustybuns/util/mail` sends from `no-reply@qntbr.com` unless the app sets `EMAIL_FROM`. `linkMail` is the house account email: the app's name, one orange button and a quiet footer, with the same words in plain text.
+- **Deploy.** One Email Routing rule per address. Turning on Email Routing for the zone, and Email Sending for the sender's domain, is the zone owner's step.
+- **Desktop.** `POST /__rb/email?from=&to=` with a raw message runs the same `email()`, and sent mail lands as `.eml` files.
 
 </details>
 

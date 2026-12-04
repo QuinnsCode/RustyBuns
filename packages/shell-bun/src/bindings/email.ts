@@ -66,3 +66,43 @@ export class LocalSendEmail {
 }
 
 export const sendEmail = (dir: string, name?: string, allowedSenderAddresses?: string[]) => new LocalSendEmail(dir, name, allowedSenderAddresses);
+
+/** The local email(): what Email Routing hands the Worker, built from a POST. forward() and reply() deliver nowhere, as send() does. */
+export interface LocalInbound {
+  readonly from: string; readonly to: string; readonly raw: ReadableStream; readonly rawSize: number; readonly headers: Headers;
+  setReject(reason: string): void; forward(rcptTo: string, headers?: Headers): Promise<void>; reply(message: EmailMessage): Promise<void>;
+}
+
+/** The header block of a raw message as Headers (folded lines joined), for message.headers. */
+function rawHeaders(eml: string): Headers {
+  const h = new Headers();
+  const head = eml.split(/\r?\n\r?\n/, 1)[0]!.replace(/\r?\n[ \t]+/g, " ");
+  for (const line of head.split(/\r?\n/)) {
+    const i = line.indexOf(":");
+    if (i > 0) try { h.append(line.slice(0, i).trim(), line.slice(i + 1).trim()); } catch {}
+  }
+  return h;
+}
+
+/**
+ * Email Routing off the edge: `POST /__rb/email?from=a@x&to=b@y` with the raw message as its body runs the Worker's
+ * email() as a routing rule would. 200 when it was taken, 422 with the reason when the Worker refused it
+ * (setReject), 400 for a request with no envelope.
+ */
+export async function inboundEmail(req: Request, email: ((m: LocalInbound, env: any, ctx: any) => unknown) | undefined, env: unknown): Promise<Response> {
+  if (req.method !== "POST") return new Response("POST the raw message, with ?from=&to=", { status: 405 });
+  const q = new URL(req.url).searchParams, from = q.get("from") ?? "", to = q.get("to") ?? "";
+  if (!from.includes("@") || !to.includes("@")) return new Response("from and to (?from=&to=) are the envelope, both addresses", { status: 400 });
+  if (typeof email !== "function") return new Response("the Worker exports no email()", { status: 404 });
+  const bytes = new Uint8Array(await req.arrayBuffer());
+  let rejected = "";
+  const message: LocalInbound = {
+    from, to, rawSize: bytes.byteLength, headers: rawHeaders(new TextDecoder().decode(bytes.subarray(0, 64 * 1024))),
+    raw: new Response(bytes).body!,
+    setReject(reason) { rejected = String(reason) || "rejected"; },
+    async forward(rcptTo) { console.log(`[email] ${to} forwarded to ${rcptTo} (not delivered off the edge)`); },
+    async reply(m) { console.log(`[email] reply to ${m.to} (not delivered off the edge)`); },
+  };
+  await email(message, env, { waitUntil(p: Promise<unknown>) { p.catch(() => {}); }, passThroughOnException() {} });
+  return rejected ? Response.json({ rejected }, { status: 422 }) : Response.json({ accepted: true });
+}

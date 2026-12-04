@@ -109,10 +109,10 @@ async function gameOf(conf: Env, app: string | null, userId?: string): Promise<{
   return a && url && (!userId || await mayUse(conf, a, userId)) ? { name: a.name, url } : null;
 }
 /** The kept friend link, whose it is, and the game it goes on to: null when there is none or its key is no longer theirs. */
-export async function invitedBy(req: Request, conf: Env): Promise<{ id: string; key: string; name: string; game: string | null } | null> {
+export async function invitedBy(req: Request, conf: Env): Promise<{ id: string; key: string; name: string; app: string | null; game: string | null } | null> {
   const { link: l, app } = keptLink(req);
   const name = l && conf.HUB ? await hubInvited(conf.HUB, l).catch(() => null) : null;
-  return l && name !== null ? { ...l, name, game: (await gameOf(conf, app))?.name ?? null } : null;
+  return l && name !== null ? { ...l, name, app, game: (await gameOf(conf, app))?.name ?? null } : null;
 }
 
 /** Whether someone already signed in goes on to the app without seeing the page: it is one of our own games (they pressed Sign in
