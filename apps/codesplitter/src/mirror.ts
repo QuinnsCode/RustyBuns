@@ -115,7 +115,9 @@ export async function git(args: string[], cwd?: string, env: Record<string, stri
   const cmd = args.find((a, i) => !a.startsWith("-") && !["-c", "-C"].includes(args[i - 1] ?? "")) ?? "";
   const lost = s.code === null ? `git ${cmd} finished, but its exit was never heard` : !s.out || !s.err ? `git ${cmd} exited ${s.code}, but its output never closed` : null;
   if (lost) { console.warn(`${lost}: taken as a failed run (#7155)`); return { code: s.code || 1, out: "", err: lost }; }
-  return { code: s.code ?? 1, out: s.out?.toString() ?? "", err: s.err?.toString().trim() ?? "" };
+  // Decoded as Response.text() did: a leading BOM is dropped (git-ends.test.ts pushes a file that starts with one).
+  const text = (b: Buffer | null) => (b ? new TextDecoder().decode(b) : "");
+  return { code: s.code ?? 1, out: text(s.out), err: text(s.err).trim() };
 }
 
 /** How long a process's exit, or the end of its output, may lag the other. */
