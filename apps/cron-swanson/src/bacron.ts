@@ -3,6 +3,7 @@
 // `flow` sorts it into the five lanes the page shows: async, daily, weekly, monthly, yearly.
 // Pure: no clock, no storage. The ticker (ticker.ts) asks it once a minute.
 import { Bad, arr, int, obj, oneOf, str, type Guard } from "@rustybuns/util/guard";
+import { fromWall, wall } from "@rustybuns/util/zone";
 
 export const FLOWS = ["async", "daily", "weekly", "monthly", "yearly"] as const;
 export type Flow = (typeof FLOWS)[number];
@@ -44,13 +45,6 @@ export const Cadence: Guard<Cadence> = (v) => {
   return c;
 };
 
-/** A time zone the runtime knows ("Europe/London", "UTC"). */
-export const Zone: Guard<string> = (v) => {
-  const tz = str(64)(v);
-  try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); } catch { throw new Bad("a time zone like Europe/London"); }
-  return tz;
-};
-
 // ---- cron lines ----
 
 interface Fields { min: number[]; hour: number[]; dom: number[] | null; month: number[] | null; dow: number[] | null }
@@ -86,41 +80,6 @@ function parseCron(expr: string): Fields {
   const [min, hour, dom, month, dow] = parts.map(field);
   const all = (n: number, lo = 0) => Array.from({ length: n }, (_, k) => k + lo);
   return { min: min ?? all(60), hour: hour ?? all(24), dom: dom!, month: month!, dow: dow! };
-}
-
-// ---- wall clocks ----
-
-const fmts = new Map<string, Intl.DateTimeFormat>();
-const fmt = (tz: string) => {
-  let f = fmts.get(tz);
-  if (!f) fmts.set(tz, f = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" }));
-  return f;
-};
-
-interface Wall { y: number; m: number; d: number; h: number; mi: number; s: number }
-
-/** What a clock in `tz` reads at `t`. */
-function wall(t: number, tz: string): Wall {
-  const p: Record<string, number> = {};
-  for (const { type, value } of fmt(tz).formatToParts(t)) p[type] = Number(value);
-  return { y: p.year!, m: p.month!, d: p.day!, h: p.hour! % 24, mi: p.minute!, s: p.second! };
-}
-
-const offset = (t: number, tz: string) => {
-  const w = wall(t, tz);
-  return Date.UTC(w.y, w.m - 1, w.d, w.h, w.mi, w.s) - Math.floor(t / 1000) * 1000;
-};
-
-/**
- * The moment a clock in `tz` reads this wall time. A time the clocks skip (spring forward) lands just after
- * the jump; a time they pass twice (fall back) is the first of the two.
- */
-function fromWall(y: number, m: number, d: number, h: number, mi: number, tz: string): number {
-  const guess = Date.UTC(y, m - 1, d, h, mi);
-  const o1 = offset(guess, tz), a = guess - o1, o2 = offset(a, tz);
-  if (o1 === o2) return a;
-  const b = guess - o2;
-  return offset(b, tz) === o2 ? b : a;
 }
 
 // ---- next run ----

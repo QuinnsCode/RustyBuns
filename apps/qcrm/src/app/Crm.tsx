@@ -574,7 +574,7 @@ function Sms({ org, id }: { org: string; id: string }) {
   const [on, setOn] = useState(false);
   const [text, setText] = useState("");
   const [msg, setMsg] = useState("");
-  useEffect(() => { api(`/orgs/${org}/plugins`).then((r) => setOn(rowsOf(r).some((p) => p.kind !== "form" && p.connected && !p.disabled))).catch(() => {}); }, [org]);
+  useEffect(() => { api(`/orgs/${org}/plugins`).then((r) => setOn(rowsOf(r).some((p) => (p.kind === "twilio" || p.kind === "plivo") && p.connected && !p.disabled))).catch(() => {}); }, [org]);
   if (!on) return null;
   const send = async () => {
     setMsg("");
@@ -595,11 +595,13 @@ const PLUGIN_FIELDS: Record<string, [string, string][]> = {
   twilio: [["account_sid", "Account SID (AC…)"], ["auth_token", "Auth token"], ["from", "From number (+1…)"]],
   plivo: [["auth_id", "Auth ID"], ["auth_token", "Auth token"], ["from", "From number (+1…)"]],
   form: [],
+  booking: [["title", "Meeting name (Intro call)"]],
 };
 const PLUGIN_ABOUT: Record<string, string> = {
   twilio: "Text contacts from their sheet; replies land on their timeline. Point the number's incoming-message webhook at the URL below.",
   plivo: "The same as Twilio, through Plivo. Point the number's message URL at the URL below.",
   form: "A secret URL your website form, Zapier, Make or n8n POSTs leads to: first_name, last_name, email, phone, company, message.",
+  booking: "A public page where a lead books one of your free slots (weekdays 09:00 to 17:00 on your clock, 30 minutes, to start); each booking is a meeting on their contact. Send leads the URL below.",
 };
 
 /** Settings: connect Twilio, Plivo and the lead form (plugins.ts). The inbound URL shows in full once, when made or rotated. */
@@ -628,8 +630,8 @@ function Plugins({ org, owner, trial }: { org: string; owner: boolean; trial: bo
           {p.connected && Object.keys(p.config ?? {}).length > 0 && <p className="muted mono">{Object.entries(p.config).map(([k, v]) => `${k} ${v}`).join(" · ")}</p>}
           {fresh[p.kind] ? <label><span className="ok">Inbound URL: copy it now, it is shown once.</span><input readOnly value={fresh[p.kind]} onFocus={(e) => e.currentTarget.select()} className="mono" /></label>
             : p.inbound_url && <p className="muted mono">{p.inbound_url}</p>}
-          {owner && !p.connected && (trial && p.kind !== "form" ? <p className="muted">Not in a trial org: a text costs someone money.</p>
-            : <form className="row" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); void put(p.kind, Object.fromEntries(PLUGIN_FIELDS[p.kind]!.map(([k]) => [k, String(f.get(k) ?? "")]))); }}>
+          {owner && !p.connected && (trial && (p.kind === "twilio" || p.kind === "plivo") ? <p className="muted">Not in a trial org: a text costs someone money.</p>
+            : <form className="row" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); void put(p.kind, { ...Object.fromEntries(PLUGIN_FIELDS[p.kind]!.map(([k]) => [k, String(f.get(k) ?? "")])), ...(p.kind === "booking" && { tz: Intl.DateTimeFormat().resolvedOptions().timeZone }) }); }}>
               {PLUGIN_FIELDS[p.kind]!.map(([k, label]) => <input key={k} name={k} placeholder={label} aria-label={label} required type={k === "auth_token" ? "password" : "text"} autoComplete="off" className="grow" />)}
               <button className="primary" type="submit"><Icon name="plus" /> Connect</button>
             </form>)}

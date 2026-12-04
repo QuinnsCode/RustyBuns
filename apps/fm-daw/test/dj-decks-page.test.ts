@@ -3,8 +3,8 @@
 // it. Then +8% with master tempo on still sounds (the stretch in the deck's worklet), filter 1's LFO keeps to deck A's
 // beat, and with the BRAKE knob up, pause coasts the record to a stop instead of cutting it.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { load, openTab } from "../../../scripts/chrome.ts";
-import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
+import { load } from "../../../scripts/chrome.ts";
+import { chrome, hasChrome, openTab, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
 setDefaultTimeout(120_000); // vite serves the decks page cold, then plays audio in headless Chrome
 useBrowser("--autoplay-policy=no-user-gesture-required");
@@ -77,7 +77,6 @@ test.skipIf(!hasChrome)("deck A: loop in and out, the jog stretching the loop, m
   // 1.08 coasting to 0 over a second covers about 0.54 s of track
   expect(stopped.pos - before.pos).toBeGreaterThan(0.4);
   expect(stopped.pos - before.pos).toBeLessThan(0.8);
-  await tab.close();
 });
 
 test.skipIf(!hasChrome)("loading tracks: deck B's upload button, a drop on lane A, then a folder into the library", async () => {
@@ -112,7 +111,6 @@ test.skipIf(!hasChrome)("loading tracks: deck B's upload button, a drop on lane 
   expect(s.library).not.toContain("cover.jpg");
   expect(s.library.indexOf("01 one.wav")).toBeLessThan(s.library.indexOf("02 two.wav"));
   expect(s.waiting.names).toEqual([]);
-  await tab.close();
 });
 
 test.skipIf(!hasChrome)("a flick of deck A's close-up coasts on and slows to a stop; a drag let go still stops dead; a new press stops the coast", async () => {
@@ -163,7 +161,6 @@ test.skipIf(!hasChrome)("deck A's overview: paused, a click puts the track there
   const before = await page<number>("qdecks.state().decks[0].pos / qdecks.state().decks[0].length");
   const after = await page<number>("over(0.1, 0.2)");
   expect(Math.abs(after - before)).toBeLessThan(0.05);
-  await tab.close();
 });
 
 /** A hand on deck A's lane of the close-up: down, `moves` drags of `dx` px 10 ms apart, `rest` ms still, up; then deck A over the next 2.5 s. */
@@ -240,5 +237,4 @@ test.skipIf(!hasChrome)("a flick of deck A's platter: HEAVY it settles at once, 
   expect(await page<boolean>("qdecks.state().decks[0].playing")).toBe(false);
   await page(`(${key("keydown", "KeyQ")}, ${key("keyup", "KeyQ")}, true)`);
   expect(await page<boolean>("qdecks.state().decks[0].playing")).toBe(true);
-  await tab.close();
 });

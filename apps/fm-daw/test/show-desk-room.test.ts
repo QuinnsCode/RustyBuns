@@ -6,7 +6,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { check } from "@rustybuns/util/guard";
 import { durableObject, serve } from "@rustybuns/shell-bun";
 import { load, openTab, waitFor } from "../../../scripts/chrome.ts";
-import { chrome, hasChrome, useBrowser, vite } from "./browser-kit.ts";
+import { chrome, hasChrome, noDraws, useBrowser, vite } from "./browser-kit.ts";
 import worker from "../src/worker.ts";
 import World from "../packages/desktop/world.ts";
 import { StageLights } from "../src/studio/stage-lights.ts";
@@ -34,7 +34,7 @@ test.skipIf(!hasChrome)("one desk's lamp burns the same in the other's room; the
     const tab = await openTab(chrome.cdp, { w: 1280, h: 720 }, false, true);
     tabs.push(tab);
     // nothing here looks at the picture, and two rooms share one software GL
-    await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: "for (const f of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) WebGL2RenderingContext.prototype[f] = () => {};" });
+    await noDraws(tab);
     await load(chrome.cdp, tab, room, 0);
     const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
     const until = (what: string, expr: string) => waitFor(tab, what, expr, 90_000, "window.qjam?.state().grants");

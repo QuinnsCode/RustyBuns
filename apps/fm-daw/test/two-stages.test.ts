@@ -7,7 +7,7 @@ import { builtLink, edit, problems, type Edit } from "../src/studio/builder.ts";
 import { stagePas } from "../src/studio/pa-room.ts";
 import type { StudioDef } from "../src/studio/room.ts";
 import { newArena } from "../src/studio/stage-build.ts";
-import { chrome, hasChrome, useBrowser, vite } from "./browser-kit.ts";
+import { chrome, hasChrome, noDraws, useBrowser, vite } from "./browser-kit.ts";
 
 setDefaultTimeout(240_000); // vite serves cold, then a field drawn in software GL
 useBrowser("--autoplay-policy=no-user-gesture-required");
@@ -46,7 +46,7 @@ test.skipIf(!hasChrome)("tune in to each stage and hear its set, not the other's
   const tab = await openTab(chrome.cdp, { w: 1280, h: 720 });
   try {
     // nothing here looks at the picture: a field drawing every frame in software GL is slow
-    await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: "for (const f of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) WebGL2RenderingContext.prototype[f] = () => {};" });
+    await noDraws(tab);
     await load(chrome.cdp, tab, `${builtLink(vite.url, def, "two-stages")}&quality=low&walk=1`, 0);
     await until(tab, "!!window.qjam", "the room", 90_000);
     await tab.eval("(qjam.start(), true)");
