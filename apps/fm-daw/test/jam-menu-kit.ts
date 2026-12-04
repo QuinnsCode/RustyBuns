@@ -26,6 +26,8 @@ async function wayIn(tab: Awaited<ReturnType<typeof openTab>>, w: number, h: num
   await load(chrome.cdp, tab, `${vite.url}jam.html?room=way-in&studio=desert-gathering&quality=low`, 0);
   const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
   await until(tab, `!!window.qjam && !document.getElementById("door-room").hidden`, "the room's entry panel", 60_000);
+  // the wait's lobby-shaped blocks are gone once the panel lands
+  expect(await page<boolean>(`document.getElementById("door-wait").hidden`)).toBe(true);
   const box = (id: string) => page<Box>(`(() => { const r = document.getElementById(${JSON.stringify(id)}).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; })()`);
 
   // the panel: only its own buttons show, every one inside the screen

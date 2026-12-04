@@ -2025,6 +2025,7 @@ function door() {
   // signed out, a room's link walks you in as a guest (a practice room, src/tiers.ts); the sign-in door is for making one from the lobby
   const out = !signedIn() && eq.canSignIn() && !here;
   tierChip();
+  $("door-wait").hidden = true; // the lobby's shape held the card while we found out (jam.html)
   $("door-out").hidden = !out;
   $("door-lobby").hidden = out || !!here;
   $("door-room").hidden = out || !here;
