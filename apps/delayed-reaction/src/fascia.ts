@@ -22,24 +22,27 @@ export const screw = (turn: number) => svg(16, 16, screwBody(turn, `s${turn}`), 
 /** The station display's dial: a backlit face, a faint echo of the tunnel's grid running to a vanishing point, a tick every
  * 2 bpm from LO to HI numbered every 10, and a needle the menu moves (--needle on an ancestor). The needle stays under the numbers.
  * `h` makes a taller face for a box with room (the Controls sheet on a desktop or tablet): the ticks run longer and the
- * numbers grow with it, so the tempo reads at arm's length. The width stays 300, so the needle's translate is the same. */
+ * numbers grow with it, so the tempo reads at arm's length. The width stays 300, so the needle's translate is the same.
+ * `num` sets the numerals' size (and BPM's) outright, for a dial drawn small (the Controls sheet on a phone), so they still
+ * print at 10 px or more; the ticks drop to make room. */
 export const LO = 80, HI = 150;
-export function tuningScale(h = 44) {
-  const w = 300, k = h / 44, y = (n: number) => f(n * k), t = (n: number) => f(n * Math.min(k, 1.5)), x = (bpm: number) => f(10 + ((bpm - LO) / (HI - LO)) * (w - 20));
+export function tuningScale(h = 44, num?: number) {
+  const w = 300, k = h / 44, t = (n: number) => f(n * Math.min(k, 1.5)), x = (bpm: number) => f(10 + ((bpm - LO) / (HI - LO)) * (w - 20));
+  const size = num ?? t(10.5), dy = num ? num - t(10.5) : 0, y = (n: number) => f(n * k + dy);
   const glow = `glow${h}`;
   let ticks = "", grid = "";
   for (let b = LO; b <= HI; b += 2) {
     const big = b % 10 === 0;
     ticks += `<line x1="${x(b)}" x2="${x(b)}" y1="${y(big ? 15 : 19)}" y2="${y(27)}" stroke="${INK}" stroke-opacity="${big ? 0.9 : 0.38}" stroke-width="${big ? 1.2 : 0.8}"/>`;
-    if (big) ticks += `<text x="${x(b)}" y="${t(10)}" text-anchor="middle" fill="${INK}" fill-opacity=".8" font-size="${t(10.5)}" font-family="${MONO}">${b}</text>`;
+    if (big) ticks += `<text x="${x(b)}" y="${f(t(10) + dy)}" text-anchor="middle" fill="${INK}" fill-opacity=".8" font-size="${size}" font-family="${MONO}">${b}</text>`;
   }
   for (let i = -6; i <= 6; i++) grid += `<line x1="150" y1="${y(20)}" x2="${150 + i * 38}" y2="${h}" stroke="${INK}" stroke-opacity=".06"/>`;
   for (const g of [24, 29, 36]) grid += `<line x1="0" x2="${w}" y1="${y(g)}" y2="${y(g)}" stroke="${INK}" stroke-opacity=".05"/>`;
   return svg(w, h, `<defs><radialGradient id="${glow}" cx="50%" cy="65%" r="60%"><stop offset="0" stop-color="#cfe6ff" stop-opacity=".16"/><stop offset="1" stop-color="#cfe6ff" stop-opacity="0"/></radialGradient></defs>
     <rect x="0" y="0" width="${w}" height="${h}" fill="url(#${glow})"/>${grid}${ticks}
     <line x1="10" x2="${w - 10}" y1="${y(27)}" y2="${y(27)}" stroke="${INK}" stroke-opacity=".55" stroke-width=".8"/>
-    <text x="${w - 10}" y="${h - 5}" text-anchor="end" fill="${INK}" fill-opacity=".55" font-size="${t(8.5)}" letter-spacing="1" font-family="${MONO}">BPM</text>
-    <g class="needle"><line x1="0" x2="0" y1="${y(13)}" y2="${y(34)}" stroke="#f4f8ff" stroke-width="1.6"/><line x1="0" x2="0" y1="${y(13)}" y2="${y(34)}" stroke="#cfe6ff" stroke-opacity=".35" stroke-width="6"/></g>`, h === 44 ? "scale" : "scale tall");
+    <text x="${w - 10}" y="${h - 5}" text-anchor="end" fill="${INK}" fill-opacity=".55" font-size="${num ?? t(8.5)}" letter-spacing="1" font-family="${MONO}">BPM</text>
+    <g class="needle"><line x1="0" x2="0" y1="${y(13)}" y2="${y(34)}" stroke="#f4f8ff" stroke-width="1.6"/><line x1="0" x2="0" y1="${y(13)}" y2="${y(34)}" stroke="#cfe6ff" stroke-opacity=".35" stroke-width="6"/></g>`, h <= 60 ? "scale" : "scale tall");
 }
 /** Where the needle stands for a tempo, as a share of the scale's width (the CSS turns it into a translate). */
 export const needleAt = (bpm: number) => (10 + ((Math.min(HI, Math.max(LO, bpm)) - LO) / (HI - LO)) * 280) / 300;
@@ -96,16 +99,16 @@ export function vuMeter(label = "VU") {
   // -5 and -3 keep their ticks but not their numbers, so the others print big enough to read on a phone.
   for (const [text, v] of [["-20", 0], ["-10", 0.3], ["", 0.5], ["", 0.62], ["0", 0.8], ["+3", 1]] as const) {
     const hot = v >= 0.8, c = hot ? LANE_COLOURS[0] : INK, [x1, y1] = pt(v, r - 6), [x2, y2] = pt(v, r), [tx, ty] = pt(v, r + 8);
-    marks += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="1.2"/><text x="${tx}" y="${ty}" text-anchor="middle" font-size="9.5" fill="${c}" fill-opacity=".9" font-family="${MONO}">${text}</text>`;
+    marks += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="1.2"/><text x="${tx}" y="${ty}" text-anchor="middle" font-size="12.5" fill="${c}" fill-opacity=".9" font-family="${MONO}">${text}</text>`;
   }
   const [ax, ay] = pt(0, r), [bx, by] = pt(0.8, r), [hx, hy] = pt(1, r);
-  return svg(120, 76, `<defs><radialGradient id="vuf" cx="50%" cy="85%" r="80%"><stop offset="0" stop-color="#cfe6ff" stop-opacity=".18"/><stop offset="1" stop-color="#cfe6ff" stop-opacity="0"/></radialGradient></defs>
-    <rect x="1" y="1" width="118" height="74" rx="6" fill="#0b0d12" stroke="${INK}" stroke-opacity=".28"/><rect x="1" y="1" width="118" height="74" rx="6" fill="url(#vuf)"/>
+  return svg(120, 80, `<defs><radialGradient id="vuf" cx="50%" cy="85%" r="80%"><stop offset="0" stop-color="#cfe6ff" stop-opacity=".18"/><stop offset="1" stop-color="#cfe6ff" stop-opacity="0"/></radialGradient></defs>
+    <rect x="1" y="1" width="118" height="78" rx="6" fill="#0b0d12" stroke="${INK}" stroke-opacity=".28"/><rect x="1" y="1" width="118" height="78" rx="6" fill="url(#vuf)"/>
     <path d="M ${ax} ${ay} A ${r} ${r} 0 0 1 ${bx} ${by}" fill="none" stroke="${INK}" stroke-opacity=".6" stroke-width="1"/>
     <path d="M ${bx} ${by} A ${r} ${r} 0 0 1 ${hx} ${hy}" fill="none" stroke="${LANE_COLOURS[0]}" stroke-width="2.5"/>${marks}
     <g class="vu-needle"><line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - r + 2}" stroke="#f4f8ff" stroke-width="1.4" stroke-linecap="round"/></g>
-    <rect x="${cx - 24}" y="${cy - 2}" width="48" height="13" fill="#0b0d12"/><circle cx="${cx}" cy="${cy}" r="4" fill="#16191f" stroke="${INK}" stroke-opacity=".4"/>
-    <text x="${cx}" y="${cy + 10}" text-anchor="middle" font-size="8.5" letter-spacing="1" fill="${INK}" fill-opacity=".65" font-family="${MONO}">${label}</text>`, "vu");
+    <rect x="${cx - 26}" y="${cy - 2}" width="52" height="17" fill="#0b0d12"/><circle cx="${cx}" cy="${cy}" r="4" fill="#16191f" stroke="${INK}" stroke-opacity=".4"/>
+    <text x="${cx}" y="${cy + 13}" text-anchor="middle" font-size="12.5" letter-spacing=".6" fill="${INK}" fill-opacity=".65" font-family="${MONO}">${label}</text>`, "vu");
 }
 /** The needle's angle for a level, for the CSS rotate about the meter's pivot. */
 export const vuTurn = (level: number) => `${f(-50 + Math.min(1, Math.max(0, level)) * 100)}deg`;
@@ -150,7 +153,7 @@ export const switchLit = `${cap(LANE_COLOURS[3])} center / 100% 100%`;
 /** A fader's printed scale, laid under its slot, in the fader's own range as a mixing desk prints it: a tick at every
  * `step` (long where a number is printed) and the numbers under them. The SVG has no viewBox, so its x are shares of the
  * slot's width and the numbers keep their `size` at any width. ~1.5 KB. */
-export const faderScale = (min: number, max: number, step: number, marks: [number, string][], size = 9) => {
+export const faderScale = (min: number, max: number, step: number, marks: [number, string][], size = 10) => {
   const at = (v: number) => (v - min) / (max - min), x = (f: number) => (f <= 0 ? "0.5" : f >= 1 ? "99.6%" : `${(f * 100).toFixed(2)}%`);
   const ticks = Array.from({ length: Math.round((max - min) / step) + 1 }, (_, i) => min + i * step).map((v) => {
     const big = marks.some(([m]) => Math.abs(m - v) < 1e-6);
@@ -167,16 +170,16 @@ export const swayScale = (size?: number) => faderScale(0.25, 3, 0.25, SWAY, size
 /** A bat-handle toggle on its own small plate, OFF and ON printed either side: the lever thrown left and dark, or thrown
  * right with the go lane's LED lit over it. ~1.3 KB each. */
 const toggle = (on: boolean) => {
-  const tip = on ? 41 : 15, led = on ? LANE_COLOURS[3] : "#2a2e36";
+  const tip = on ? 46 : 18, led = on ? LANE_COLOURS[3] : "#2a2e36";
   return dataUri(`<defs><linearGradient id="bat" x1="0" x2="1"><stop offset="0" stop-color="#f4f6fa"/><stop offset=".45" stop-color="#9aa0ac"/><stop offset="1" stop-color="#3a3e48"/></linearGradient>
     <radialGradient id="nut" cx="40%" cy="35%"><stop offset="0" stop-color="#6a707c"/><stop offset="1" stop-color="#15171d"/></radialGradient></defs>
-    <rect x=".5" y=".5" width="55" height="33" rx="4" fill="#0d0f14" stroke="#000"/><rect x="1.5" y="1.5" width="53" height="31" rx="3.5" fill="none" stroke="#fff" stroke-opacity=".07"/>
-    <text x="7" y="29" font-size="6" letter-spacing=".6" fill="${INK}" fill-opacity="${on ? 0.4 : 0.85}" font-family="${MONO}">OFF</text>
-    <text x="49" y="29" text-anchor="end" font-size="6" letter-spacing=".6" fill="${INK}" fill-opacity="${on ? 0.85 : 0.4}" font-family="${MONO}">ON</text>
-    <circle cx="28" cy="7" r="2.6" fill="${led}"${on ? ` stroke="${led}" stroke-opacity=".35" stroke-width="3"` : ""}/>
-    <circle cx="28" cy="20" r="7" fill="url(#nut)" stroke="#000"/><circle cx="28" cy="20" r="4" fill="#0a0b0e"/>
-    <line x1="28" y1="20" x2="${tip}" y2="15" stroke="#000" stroke-width="5.5" stroke-linecap="round" stroke-opacity=".6"/>
-    <line x1="28" y1="20" x2="${tip}" y2="14" stroke="url(#bat)" stroke-width="4" stroke-linecap="round"/><circle cx="${tip}" cy="14" r="3" fill="#dfe3ea" stroke="#000" stroke-opacity=".6"/>`, 56, 34);
+    <rect x=".5" y=".5" width="63" height="41" rx="4" fill="#0d0f14" stroke="#000"/><rect x="1.5" y="1.5" width="61" height="39" rx="3.5" fill="none" stroke="#fff" stroke-opacity=".07"/>
+    <text x="5" y="37" font-size="10" font-weight="700" letter-spacing=".4" fill="${INK}" fill-opacity="${on ? 0.4 : 0.85}" font-family="${MONO}">OFF</text>
+    <text x="59" y="37" text-anchor="end" font-size="10" font-weight="700" letter-spacing=".4" fill="${INK}" fill-opacity="${on ? 0.85 : 0.4}" font-family="${MONO}">ON</text>
+    <circle cx="32" cy="7" r="2.6" fill="${led}"${on ? ` stroke="${led}" stroke-opacity=".35" stroke-width="3"` : ""}/>
+    <circle cx="32" cy="20" r="7" fill="url(#nut)" stroke="#000"/><circle cx="32" cy="20" r="4" fill="#0a0b0e"/>
+    <line x1="32" y1="20" x2="${tip}" y2="15" stroke="#000" stroke-width="5.5" stroke-linecap="round" stroke-opacity=".6"/>
+    <line x1="32" y1="20" x2="${tip}" y2="14" stroke="url(#bat)" stroke-width="4" stroke-linecap="round"/><circle cx="${tip}" cy="14" r="3" fill="#dfe3ea" stroke="#000" stroke-opacity=".6"/>`, 64, 42);
 };
 export const toggleOff = toggle(false), toggleOn = toggle(true);
 
@@ -235,7 +238,7 @@ const CHROME = `<linearGradient id="cr" x1="0" x2="1" y1="0" y2="1"><stop offset
 const keySwitch = (turned: boolean) => dataUri(`<defs>${CHROME}<radialGradient id="fc" cx="40%" cy="35%"><stop offset="0" stop-color="#2a2e36"/><stop offset="1" stop-color="#08090c"/></radialGradient></defs>
   <g transform="translate(0 9)"><circle cx="24" cy="25" r="21" fill="#000" fill-opacity=".55"/><circle cx="24" cy="24" r="21" fill="url(#cr)" stroke="#000"/><circle cx="24" cy="24" r="16" fill="url(#fc)" stroke="#000"/>
   <g transform="rotate(${turned ? 45 : -45} 24 24)"><rect x="21.5" y="9" width="5" height="30" rx="1" fill="#000"/><rect x="18" y="13" width="12" height="22" rx="3" fill="url(#cr)" stroke="#000"/><circle cx="24" cy="17" r="2" fill="#000"/><line x1="24" y1="22" x2="24" y2="33" stroke="#000" stroke-opacity=".5"/></g></g>
-  <text x="0" y="7" font-size="7" font-family="${MONO}" fill="${INK}" fill-opacity=".8">USR</text><text x="35" y="7" font-size="7" font-weight="700" font-family="${MONO}" fill="${LANE_COLOURS[0]}">DEF</text>`, 48, 57);
+  <text x="0" y="8" font-size="10" font-family="${MONO}" fill="${INK}" fill-opacity=".8">USR</text><text x="48" y="8" text-anchor="end" font-size="10" font-weight="700" font-family="${MONO}" fill="${LANE_COLOURS[0]}">DEF</text>`, 48, 57);
 /** The guarded toggle: a bat toggle in a hazard-striped well, under a smoked clear lid on a chrome barrel hinge (the toggle
  * shows through it), DEFAULTS engraved under the well. Lifted, the lid stands up on its hinge, seen edge-on above the well. */
 const guarded = (state: "shut" | "lifted" | "thrown") => {
@@ -253,7 +256,7 @@ const guarded = (state: "shut" | "lifted" | "thrown") => {
     <rect x="14" y="12" width="68" height="44" rx="5" fill="url(#hz)" stroke="#000"/><rect x="19" y="17" width="58" height="34" rx="3" fill="#0d0f14" stroke="#000"/>
     <circle cx="48" cy="34" r="7" fill="url(#cr)" stroke="#000"/><circle cx="48" cy="34" r="3" fill="#000"/>${bat}
     ${lid}<rect x="18" y="9" width="60" height="6" rx="3" fill="url(#cr)" stroke="#000"/>${[33, 48, 63].map((x) => `<path d="M${x} 9.5v5" stroke="#000" stroke-opacity=".6"/>`).join("")}
-    <text x="48" y="67" text-anchor="middle" font-size="8" font-weight="700" letter-spacing="1.6" font-family="${MONO}" fill="${INK}" fill-opacity=".78">DEFAULTS</text>`, 96, 70);
+    <text x="48" y="70" text-anchor="middle" font-size="12" font-weight="700" letter-spacing="1" font-family="${MONO}" fill="${INK}" fill-opacity=".78">DEFAULTS</text>`, 96, 72);
 };
 const mushroom = (down: boolean) => dataUri(`<defs>${CHROME}<radialGradient id="mc" cx="40%" cy="32%"><stop offset="0" stop-color="#ffd0e4"/><stop offset=".35" stop-color="${LANE_COLOURS[0]}"/><stop offset="1" stop-color="#5a1030"/></radialGradient></defs>
   <circle cx="26" cy="27" r="24" fill="#000" fill-opacity=".55"/><circle cx="26" cy="26" r="24" fill="url(#cr)" stroke="#000"/><circle cx="26" cy="26" r="19" fill="#08090c" stroke="#000"/>
@@ -261,12 +264,12 @@ const mushroom = (down: boolean) => dataUri(`<defs>${CHROME}<radialGradient id="
 const rotary = (turned: boolean) => dataUri(`<defs>${CHROME}<radialGradient id="bk" cx="40%" cy="30%"><stop offset="0" stop-color="#3a3e48"/><stop offset="1" stop-color="#050608"/></radialGradient></defs>
   <circle cx="26" cy="28" r="18" fill="#000" fill-opacity=".5"/><circle cx="26" cy="27" r="18" fill="#14161c" stroke="#000"/>
   ${[-60, -30, 0, 30, 60].map((a) => `<line x1="26" y1="7" x2="26" y2="10" stroke="${a === 60 ? LANE_COLOURS[0] : INK}" stroke-width="1.4" transform="rotate(${a} 26 27)"/>`).join("")}
-  <text x="0" y="9" font-size="7" font-family="${MONO}" fill="${INK}" fill-opacity=".8">USR</text><text x="39" y="9" font-size="7" font-weight="700" font-family="${MONO}" fill="${LANE_COLOURS[0]}">DEF</text>
+  <text x="0" y="9" font-size="10" font-family="${MONO}" fill="${INK}" fill-opacity=".8">USR</text><text x="52" y="9" text-anchor="end" font-size="10" font-weight="700" font-family="${MONO}" fill="${LANE_COLOURS[0]}">DEF</text>
   <g transform="rotate(${turned ? 60 : -60} 26 27)"><path d="M21 12 L31 12 L34 40 Q26 46 18 40 Z" fill="url(#bk)" stroke="#000"/><line x1="26" y1="13" x2="26" y2="24" stroke="#f4f6fa" stroke-width="2" stroke-linecap="round"/></g>
   <circle cx="26" cy="31" r="6" fill="url(#cr)" stroke="#000"/>`, 52, 52);
 export const RESET_TAKES = {
   key: { up: keySwitch(false), lift: keySwitch(false), down: keySwitch(true), w: 48, h: 57 },
-  guard: { up: guarded("shut"), lift: guarded("lifted"), down: guarded("thrown"), w: 96, h: 70 },
+  guard: { up: guarded("shut"), lift: guarded("lifted"), down: guarded("thrown"), w: 96, h: 72 },
   mushroom: { up: mushroom(false), lift: mushroom(false), down: mushroom(true), w: 52, h: 52 },
   dial: { up: rotary(false), lift: rotary(false), down: rotary(true), w: 52, h: 52 },
 } as const;

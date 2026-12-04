@@ -168,8 +168,8 @@ body > .gc-dialog .dr-monitor .live svg { width: 100px; }
 @media (max-height: 480px) {
   body > .gc-dialog .dr-monitor { padding: 5px 8px; gap: 8px; }
   body > .gc-dialog .dr-monitor .display { padding: 3px 8px 1px; }
-  body > .gc-dialog .dr-monitor .scale { max-height: 34px; }
-  body > .gc-dialog .dr-monitor .live svg { width: 64px; }
+  body > .gc-dialog .dr-monitor .scale { max-height: 46px; }
+  body > .gc-dialog .dr-monitor .live svg { width: 100px; }
 }
 /* Presets: a band selector. The keys sit in one sunk tray under a band window (--band, a printed tick over each key), and a
    lit pointer in the key's lane colour slides along it to the one in use. Each key keeps its lane's LED, its number and
@@ -217,7 +217,7 @@ body > .gc-dialog .gc-chev { order: 2; width: 50px; height: 27px; margin-left: 1
 body > .gc-dialog .gc-card { counter-reset: dr-sec; }
 body > .gc-dialog .gc-sec { counter-increment: dr-sec; }
 body > .gc-dialog .gc-sec-h::after { content: "CH " counter(dr-sec, decimal-leading-zero) "  OPEN" / ""; order: 1; margin-left: auto; white-space: pre; text-align: right;
-  font: 700 10px/1.25 ui-monospace, Menlo, monospace; letter-spacing: 0.16em; color: #c4cad6; text-shadow: 0 -1px 0 #000, 0 1px 0 #ffffff1a; }
+  font: 700 11px/1.25 ui-monospace, Menlo, monospace; letter-spacing: 0.14em; color: #c4cad6; text-shadow: 0 -1px 0 #000, 0 1px 0 #ffffff1a; }
 body > .gc-dialog .gc-sec.shut .gc-sec-h::after { content: "CH " counter(dr-sec, decimal-leading-zero) "  SHUT" / ""; color: #9aa0ac; }
 body > .gc-dialog .gc-sec.shut .gc-chev { transform: none; background-image: var(--latch-shut); }
 body > .gc-dialog .gc-chev > svg { display: none; }
@@ -272,7 +272,7 @@ body > .gc-dialog .gc-sec-b output { position: relative; justify-self: end; min-
 body > .gc-dialog .gc-sec-b output::before { content: "8.88x"; position: absolute; right: 11px; top: 7px; color: #4de3ff; opacity: 0.1; text-shadow: none; pointer-events: none; }
 body > .gc-dialog .gc-sec-b label:has(input[name=music]) output::before { content: "888%"; }
 /* Music on: a bat-handle toggle on its own plate, OFF and ON printed either side, the go LED lit when it is on. */
-body > .gc-dialog .gc-card .gc-sec-b input[type=checkbox] { width: 56px; height: 34px; border: 0; border-radius: 4px; background: var(--toggle-off) center / 100% 100%; box-shadow: 0 2px 0 #000; }
+body > .gc-dialog .gc-card .gc-sec-b input[type=checkbox] { width: 64px; height: 42px; border: 0; border-radius: 4px; background: var(--toggle-off) center / 100% 100%; box-shadow: 0 2px 0 #000; }
 body > .gc-dialog .gc-card .gc-sec-b input[type=checkbox]:checked { background: var(--toggle-on) center / 100% 100%; }
 body > .gc-dialog .gc-card .gc-sec-b input[type=checkbox]::after { display: none; }
 body > .gc-dialog .gc-card .gc-sec-b input[type=checkbox]:focus-visible { outline: 1.5px solid #e9ecf2; outline-offset: 2px; }
@@ -332,8 +332,8 @@ body > .gc-dialog .gc-reset:active .dr-hw { background-image: var(--hw-down); }
   body > .gc-dialog .gc-card label { min-height: 36px; }
   body > .gc-dialog .gc-head { grid-area: head; }
   body > .gc-dialog .dr-monitor { grid-area: mon; align-self: stretch; padding: 4px 10px; }
-  body > .gc-dialog .dr-monitor .scale { max-height: 36px; }
-  body > .gc-dialog .dr-monitor .live svg { width: 72px; }
+  body > .gc-dialog .dr-monitor .scale { max-height: 46px; }
+  body > .gc-dialog .dr-monitor .live svg { width: 100px; }
   /* The preset keys sit in the middle of their plate, the band strip over them, when the Tilt beside makes the row taller. */
   body > .gc-dialog .gc-presets { align-content: center; }
   body > .gc-dialog .gc-presets { grid-area: pre; }
