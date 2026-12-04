@@ -404,16 +404,21 @@ html.touch .bl { bottom: 156px; }
 .menu .heads button { position: relative; background: url(/menu/tile.svg) 0 0 / 48px, #fff; }
 .menu .heads button[aria-checked="true"] { outline: 0; box-shadow: 0 1px 0 var(--br-ink); transform: translateY(2px); }
 /* A locked head is a sealed slot, not a ghosted logo (round 27): hatched like a locked dog tag, the head blacked
-   out of sight, an orange padlock stamped on it (padlock.svg 0.6 KB) and the wins still to go stencilled
+   out of sight, a padlock stamped on it (padlock.svg 0.6 KB, used as a mask so it takes any ink) and the wins still to go stencilled
    under the lock. */
 .menu .heads button:disabled { opacity: 1; filter: none; border: 1.5px dashed #8d8f88; box-shadow: none;
   background: repeating-linear-gradient(-45deg, #0000 0 5px, #14141414 5px 6.5px), #ecece8; }
 .menu .heads button:disabled canvas { visibility: hidden; }
-.menu .heads button:disabled::before { content: ""; position: absolute; inset: 12% 26% 36%; pointer-events: none;
-  background: url(/menu/padlock.svg) center / contain no-repeat; transform: rotate(-8deg); }
-.menu .heads button:disabled::after { content: attr(data-need); position: absolute; inset: auto 0 12%; text-align: center; pointer-events: none;
-  font: 800 7px/1 var(--br-stencil); letter-spacing: 0.02em; white-space: nowrap; color: var(--br-hot-ink); }
-@media (min-width: 521px) { .menu .heads button { width: 42px; height: 42px; } .menu .heads button:disabled::after { font-size: 8px; } }
+.menu .heads button:disabled::before { content: ""; position: absolute; inset: 10% 28% 40%; pointer-events: none; background: #8d8f88;
+  -webkit-mask: url(/menu/padlock.svg) center / contain no-repeat; mask: url(/menu/padlock.svg) center / contain no-repeat; transform: rotate(-8deg); }
+.menu .heads button:disabled::after { content: attr(data-need); position: absolute; inset: auto 0 10%; text-align: center; pointer-events: none;
+  font: 800 8px/1 var(--br-stencil); letter-spacing: 0.02em; white-space: nowrap; color: #5f5e58; }
+/* Round 28: the locks are grey ink. Only the next head to open keeps the orange, so the one hot accent still points
+   at the next thing to win. */
+.menu .heads button:not(:disabled) + button:disabled { border: 2px dashed var(--br-hot); background-color: #fbefe6; }
+.menu .heads button:not(:disabled) + button:disabled::before { background: var(--br-hot); }
+.menu .heads button:not(:disabled) + button:disabled::after { color: var(--br-hot-ink); }
+@media (min-width: 521px) { .menu .heads button { width: 46px; height: 46px; } .menu .heads button:disabled::after { font-size: 9px; } }
 
 /* Missions are dog tags: brushed steel with rolled edges, the name stamped in, a hole punched for the chain. */
 .menu .level {
