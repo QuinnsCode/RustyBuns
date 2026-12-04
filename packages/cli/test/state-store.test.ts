@@ -16,7 +16,7 @@ setDefaultTimeout(60_000);
 
 const cfg = (state?: unknown) => ({
   name: "shop",
-  worker: { main: "src/index.ts" },
+  worker: { main: "src/index.ts", compatibilityDate: "2026-06-01", compatibilityFlags: [] },
   bindings: {},
   targets: { edge: { provider: "cloudflare" } },
   experimental: { wheel: "human" },
