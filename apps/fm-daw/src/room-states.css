@@ -1,0 +1,45 @@
+/* The three states over a room (room-states.ts), each its own look: Paused a small upright menu, You were away one
+   quiet pill low on the screen, Connection lost a red banner across the top. None is the arrival card. They use the
+   rooms' tokens (room/studio.css). */
+.rs-pause-btn { position: absolute; top: 12px; left: 16px; z-index: 20; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; pointer-events: auto; backdrop-filter: blur(6px); }
+.rs-pause-btn:hover, .rs-pause-btn:focus-visible { border-color: var(--ink); outline: none; }
+.rs-pause-btn[hidden] { display: none; }
+
+.rs-pause { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 45; width: min(300px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; box-sizing: border-box; padding: 16px; display: grid; gap: 12px; background: var(--sheet); color: var(--ink); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55); pointer-events: auto; }
+.rs-pause[hidden], .rs-away[hidden], .rs-line[hidden] { display: none; }
+.rs-pause-head { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.rs-pause-head h2 { margin: 0; font: 600 28px/1 var(--qs-head, var(--q-thick)), sans-serif; letter-spacing: 0.04em; text-transform: uppercase; }
+.rs-pause-list { display: grid; gap: 6px; }
+.rs-item { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--well); color: var(--ink); font: 600 16px/1.2 var(--qs-head, var(--q-thick)), sans-serif; letter-spacing: 0.02em; text-align: left; cursor: pointer; }
+.rs-item:hover, .rs-item:focus-visible, .rs-item[aria-expanded="true"] { border-color: var(--ink); outline: none; }
+.rs-item.rs-resume { justify-content: center; background: var(--hot); border-color: var(--hot); color: #15171b; }
+.rs-item.rs-resume:hover, .rs-item.rs-resume:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.rs-detail { max-height: 40vh; overflow: auto; padding: 4px 2px; font-size: 14px; }
+.rs-detail ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rs-detail li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; }
+.rs-detail kbd { font: 600 12px/1 var(--q-thin); padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--well); }
+.rs-detail .key { display: inline-flex; align-items: center; gap: 6px; }
+.rs-pause-foot { margin: 0; text-align: center; color: var(--dim); font-size: 13px; }
+
+/* away: no card, no menu; the room stays in view, a little dimmed, and one pill low on the screen */
+.rs-away { position: absolute; inset: 0; z-index: 45; display: flex; align-items: flex-end; justify-content: center; padding: 0 12px max(56px, calc(env(safe-area-inset-bottom) + 40px)); background: rgba(10, 11, 14, 0.35); color: var(--ink); cursor: pointer; pointer-events: auto; }
+.rs-away-pill { display: flex; align-items: center; gap: 12px; max-width: 100%; box-sizing: border-box; padding: 8px 8px 8px 18px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); backdrop-filter: blur(6px); }
+.rs-away-pill > svg { flex: none; color: var(--dim); }
+.rs-away-words { margin: 0; font: 600 18px/1.2 var(--qs-head, var(--q-thick)), sans-serif; white-space: nowrap; }
+.rs-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--ink); background: transparent; color: var(--ink); font: 600 15px/1 var(--qs-head, var(--q-thick)), sans-serif; cursor: pointer; white-space: nowrap; }
+.rs-back:hover, .rs-back:focus-visible { background: var(--ink); color: var(--bg); outline: none; }
+.rs-away small { color: var(--dim); font-size: 13px; padding-right: 10px; white-space: nowrap; }
+@media (max-width: 520px) { .rs-away small { display: none; } }
+
+/* the lost line: a banner across the top, red, with its clock; it never looks like a menu you opened */
+.rs-line { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 50; width: min(640px, calc(100% - 20px)); box-sizing: border-box; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px 14px; border: 2px solid #ef4444; border-radius: 14px; background: #2a0f12f2; color: #fde8e8; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); pointer-events: auto; }
+.rs-line-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #ef444433; color: #fca5a5; }
+.rs-line-words p { margin: 0; }
+.rs-line-head { font: 600 17px/1.25 var(--qs-head, var(--q-thick)), sans-serif; }
+.rs-line-clock { color: #fca5a5; font-size: 14px; font-variant-numeric: tabular-nums; }
+.rs-line-safe { color: #f3c9c9; font-size: 13px; margin-top: 4px !important; }
+.rs-try { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #fca5a5; background: transparent; color: #fde8e8; font: 600 15px/1 var(--qs-head, var(--q-thick)), sans-serif; cursor: pointer; white-space: nowrap; }
+.rs-try:hover, .rs-try:focus-visible { background: #fca5a5; color: #2a0f12; outline: none; }
+/* a phone's top bar (the room menu, the scope) runs across the top: the banner goes under it */
+@media (max-width: 600px) { .rs-line { top: calc(max(10px, env(safe-area-inset-top)) + 58px); } }
+@media (max-width: 520px) { .rs-line { grid-template-columns: auto minmax(0, 1fr); } .rs-try { grid-column: 1 / -1; justify-content: center; } }
