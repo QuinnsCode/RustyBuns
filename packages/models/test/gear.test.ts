@@ -9,8 +9,8 @@ import { GEAR_IDS as catalogIds, gear as catalogGear, jackNames } from "../../ge
 
 // The sound and power math's catalog (lane B). It imports nothing, so the models package can read it without a
 // dependency on it; this pins the join: the same ids, sizes and jack names on both sides.
-// The band night's mics, stage box, fan and backline are in the catalog only: Load In draws them itself (`hasModel`).
-const UNMODELLED = ["mic-dynamic", "mic-kick", "stage-box-12", "snake-fan-12", "drum-kit", "bass-amp", "guitar-combo"];
+// The band night's mics, stage box and fan are in the catalog only: Load In draws them itself (`hasModel`).
+const UNMODELLED = ["mic-dynamic", "mic-kick", "stage-box-12", "snake-fan-12"];
 const book = new Map(catalogIds.map((id) => [id, catalogGear(id)]));
 
 test("the models and the catalog list the same gear at the same sizes", () => {
@@ -26,8 +26,8 @@ test.each(GEAR_IDS)("%s builds at its size, on the floor, with its jacks facing 
   expect(Math.abs(box.min.y)).toBeLessThan(0.005);
   // the DJ table's mixer is seen from 40 cm under the DJ's hands, every control of the decks page's Qone face on it
   // and the touring rack carries its amps' real fronts; a hung line array box carries its rigging pins, lanyards,
-  // holed straps and screws
-  expect(triangles(g)).toBeLessThan(id.startsWith("line-array") ? 10000 : id === "mixer-club-4" || id === "amp-rack-12u" ? 7000 : 5000);
+  // holed straps and screws; the drum kit is drums.ts's whole kit at phone quality, every cymbal lathed
+  expect(triangles(g)).toBeLessThan(id === "drum-kit" ? 40000 : id.startsWith("line-array") ? 10000 : id === "mixer-club-4" || id === "amp-rack-12u" ? 7000 : 5000);
 
   const jacks = gearJacks(g);
   expect([...jacks.keys()].sort()).toEqual(jackNames(book.get(id)!).sort());
