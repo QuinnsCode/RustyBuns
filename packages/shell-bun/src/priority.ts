@@ -255,7 +255,7 @@ type Checkpoint = (release?: Effect.Effect<number | void>) => Effect.Effect<void
 // `self`: a job already running that gave its slot back, and waits for one again.
 type Waiting = { priority: "normal" | "low"; memMb: number; start: () => void; self?: Live };
 type Live = {
-  priority: Priority; memMb: number; measuredMb: number; maxMb?: number; pause: boolean; pids: Set<number>; order: number;
+  priority: Priority; memMb: number; measuredMb: number; maxMb?: number | undefined; pause: boolean; pids: Set<number>; order: number;
   away: "parked" | "paused" | null; stop: (e: JobStopped) => void; hold: () => void;
 };
 const background = (p: Priority): p is "normal" | "low" => p === "normal" || p === "low";
@@ -436,7 +436,7 @@ export function scheduler(o: SchedulerOptions = {}) {
     return run(priority, async (job) => {
       let argv = priority === "low" ? lowPriorityCommand(cmd) : cmd;
       if (opts.maxMb) argv = hardCap(argv, opts.maxMb);
-      const p = Bun.spawn(argv, { cwd: opts.cwd, env: opts.env, stdin: "ignore", stdout: opts.stdout ?? "inherit", stderr: opts.stderr ?? "inherit" });
+      const p = Bun.spawn(argv, { ...(opts.cwd === undefined ? {} : { cwd: opts.cwd }), ...(opts.env === undefined ? {} : { env: opts.env }), stdin: "ignore", stdout: opts.stdout ?? "inherit", stderr: opts.stderr ?? "inherit" });
       job.track(p.pid);
       const kill = () => {
         const tree = [...treeDescendants(p.pid), p.pid];

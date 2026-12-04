@@ -75,7 +75,7 @@ const under = <T>(key: string | number, f: () => T): T => {
 
 // --- the format ---------------------------------------------------------------------------------------------------
 
-type Point = string | [number, number, number] | { on: string; offset?: [number, number, number] };
+type Point = string | [number, number, number] | { on: string; offset?: [number, number, number] | undefined };
 const onPoint = exact({ on: name, offset: may(vec) });
 const point = s((v: unknown): Point => (typeof v === "string" ? name(v) : Array.isArray(v) ? vec(v) : isRecord(v) ? onPoint(v) : name(v)),
   { anyOf: [name.schema, vec.schema, onPoint.schema] });

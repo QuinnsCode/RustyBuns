@@ -42,7 +42,7 @@ const glb = async (path: string) => {
 
 test("every model is there", async () => {
   if (!(await glb(CAST.qoa.file))) return console.warn("no ./office yet; run bun scripts/rustybunsify.ts");
-  for (const m of MODELS) expect(await glb(m), m).not.toBeNull();
+  for (const m of MODELS) expect((await glb(m))?.asset?.version, m).toBe("2.0");
 });
 
 test("every clip a race is given is in its model", async () => {

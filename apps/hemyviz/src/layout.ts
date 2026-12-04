@@ -30,16 +30,16 @@ export interface Block {
   /** Transitive dependents in its stage. */
   reach: number;
 }
-export interface Zone { id: string; label: string; x: number; z: number; w: number; d: number; /** An app's plate colour, when the zone is one stack. */ color?: string }
-export interface Link { from: string; to: string }
+interface Zone { id: string; label: string; x: number; z: number; w: number; d: number; /** An app's plate colour, when the zone is one stack. */ color?: string }
+interface Link { from: string; to: string }
 export interface Scene { mode: Mode; blocks: Block[]; zones: Zone[]; links: Link[]; w: number; d: number; legend: { label: string; color: string }[] }
 
 const CELL = 2, SIZE = 1.3, PAD = 1.1, GAP = 1.6;
 
 /** The house colours: purples, lilac and lavender, grey, and a sunrise for heat. Each app gets one, in name order. */
-export const APP_COLORS = ["#7c5cff", "#ff8a5c", "#b9a3e8", "#ffc15e", "#9c8fb8", "#e86f9a", "#5b45b0", "#d8b4fe", "#f4a259", "#6f6a85"];
+const APP_COLORS = ["#7c5cff", "#ff8a5c", "#b9a3e8", "#ffc15e", "#9c8fb8", "#e86f9a", "#5b45b0", "#d8b4fe", "#f4a259", "#6f6a85"];
 /** The resource blocks in map mode: lilac-white, so the app plates and the icons carry the colour. */
-export const BLOCK = "#e4def5";
+const BLOCK = "#e4def5";
 
 export const STATUS_COLOR: Record<Resource["status"], string> = {
   created: "#c9bff0", updated: "#c9bff0", replaced: "#a48ee6",
@@ -78,7 +78,7 @@ function depths(rs: Resource[]): Map<string, number> {
 }
 
 /** How many resources in the stage depend on each, directly or through others. */
-export function reaches(rs: Resource[]): Map<string, number> {
+function reaches(rs: Resource[]): Map<string, number> {
   const by = new Map(rs.map((r) => [r.fqn, r]));
   return new Map(rs.map((r) => {
     const seen = new Set<string>(), todo = [...r.downstream];

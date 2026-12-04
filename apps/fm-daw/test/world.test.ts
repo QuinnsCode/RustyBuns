@@ -271,11 +271,11 @@ test("on the desktop (no idle time) the groove is never deleted", async () => {
   world.webSocketMessage(a, JSON.stringify({ t: "init", project }));
   leave(a);
   await settle();
-  expect(store.get("project")).toBeTruthy();
+  expect(store.get("project")).toMatchObject({ bpm: 120, bars: 2 });
   expect(ctx.alarmAt).not.toBeNull();                             // only the save alarm
   setSystemTime(new Date(Date.now() + 365 * 86_400_000));
   await world.alarm();
-  expect(store.get("project")).toBeTruthy();
+  expect(store.get("project")).toMatchObject({ bpm: 120, bars: 2 });
 });
 
 test("chat: the sesh's maker deletes even when a guest says hello first, lines reach everyone, and it's kept", async () => {
