@@ -47,6 +47,8 @@ export interface Hooks {
   each?: (row: Row, texts: { base: string; main: string; branch: string; landed: string; ours: string | null }) => void;
   /** Called once per merge the walk took up, conflicted or not, after its files. */
   done?: (commit: string) => void;
+  /** The commit to walk back from (default HEAD): pin it and the sample repeats. */
+  at?: string;
 }
 
 /** The paths git's merge of two commits conflicts on (none when it merges clean). */
@@ -66,7 +68,7 @@ export function run(repo: string, limit = 300, maxLines = 3000, hooks: Hooks = {
   // Every two-parent merge, not just first-parent: a repo that merges only green PRs (bors, merge queues) never
   // has a conflicted merge into the mainline, so the hand-settled conflicts are in the "merge main into the
   // branch" commits. Merges git settles clean are skipped, they have nothing to solve.
-  const log = (git("log", "--merges", `-n${limit * 40}`, "--format=%H %P") ?? "").split("\n").filter(Boolean);
+  const log = (git("log", "--merges", `-n${limit * 40}`, "--format=%H %P", hooks.at ?? "HEAD") ?? "").split("\n").filter(Boolean);
   const rows: Row[] = [];
   let merges = 0, fought = 0, skipped = 0;
   for (const line of log) {
