@@ -3,8 +3,8 @@
 // the controller pairs them (kept across a reload), a knob and a pad pair the same way, the tag's x forgets a pairing,
 // and pulling the controller out shows it gone.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { load, openTab } from "../../../scripts/chrome.ts";
-import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
+import { load } from "../../../scripts/chrome.ts";
+import { chrome, hasChrome, openTab, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
 setDefaultTimeout(30_000);
 useBrowser("--autoplay-policy=no-user-gesture-required");

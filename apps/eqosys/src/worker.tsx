@@ -7,7 +7,7 @@ import { HostPage, MyEvents } from "./app/event-host.tsx";
 import { hostView, mineView } from "./event-host.ts";
 import { doorView, eventView } from "./event-pages.ts";
 import { Login } from "./app/Login.tsx";
-import { appView, backCookie, backOf } from "./back.ts";
+import { appView, backCookie, backOf, cameFor } from "./back.ts";
 import { phaseAt } from "./app/Sky.tsx";
 import { THEME_SCRIPT } from "./app/Theme.tsx";
 import { appsOf } from "./listings.ts";
@@ -143,9 +143,11 @@ const app = defineApp([
       if (me && !ask) { const home = see("/"); if (!knownHere(request)) home.headers.append("set-cookie", knownCookie(request)); return home; }
       const apple = onApple(request.headers.get("user-agent"));
       // Someone who opened a friend link (handle.ts /add) is told whose; they and anyone new here see the new-account form first.
-      const friend = ask ? null : (await invitedBy(request, conf))?.name;
+      const invited = ask ? null : await invitedBy(request, conf), friend = invited?.name;
+      // Play on a game's page (or a friend's link that names one): the page names that game and shows its card (#7118).
+      const game = ask ? null : await cameFor(request, conf, invited?.app);
       const error = ask === "bad" ? "app" : q.get("e") ?? undefined;
-      return <Login friend={friend ?? undefined} opens={opensOn({ known: knownHere(request), friend: !!friend, error })} ask={ask === "bad" ? null : ask} me={me} social={providers(conf, apple)} appleTop={apple} error={error} t0={phaseAt(q.get("at"))} />;
+      return <Login game={game ?? undefined} friend={friend ?? undefined} opens={opensOn({ known: knownHere(request), friend: !!friend, error })} ask={ask === "bad" ? null : ask} me={me} social={providers(conf, apple)} appleTop={apple} error={error} t0={phaseAt(q.get("at"))} />;
     }),
     route("/delete", async ({ request, response }) => {
       const conf = e(request);

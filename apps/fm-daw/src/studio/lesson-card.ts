@@ -11,6 +11,7 @@ import { type Guide, pageGuide } from "./lesson-guide.ts";
 import type { LessonView } from "./page-lesson.ts";
 import { LESSONS, lessonOf, nextLesson } from "../paths.ts";
 import { markLessonDone } from "../lessons-done.ts";
+import { mountLessonFrame } from "./lesson-frame.ts";
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
   const e = document.createElement(tag);
@@ -56,6 +57,8 @@ export function mountLessonCard(parent: HTMLElement, lessons: LessonHost, o: Car
     }
   }
   parent.append(box, ...(ask ? [ask] : []), ...(menu ? [menu] : []));
+  // lesson mode round the whole view, with its own Leave
+  const framed = mountLessonFrame(() => { lessons.leave(); card.frame(); });
   let said = "";
   const guide = o.guide ?? pageGuide();
   let aimed = "", seen: string | null = null;
@@ -78,6 +81,7 @@ export function mountLessonCard(parent: HTMLElement, lessons: LessonHost, o: Car
       if (key === said) return;
       said = key;
       steer(s);
+      framed.show(s);
       box.hidden = !s;
       if (ask) ask.hidden = !!s;
       if (menu && s) menu.hidden = true;

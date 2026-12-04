@@ -125,3 +125,45 @@ test("the hairline thins into the skin over a few millimetres, recedes at the te
   expect(recess).toBeLessThan(0.012);
   for (const h of [shot, a, again]) h.dispose();
 });
+
+test("the mouth has a cupid's bow over a fuller lower lip, sized by the face canon, and a philtrum's ridges over it", () => {
+  // the lips painted a colour nothing else has (no red, no blue: their own flush and shade only scale it) and the line
+  // where they meet (the mouth's inside, the pupil slot) another
+  const outfit = { top: "tee", hair: "short", hat: "none" } as const, palette = { skin: "#c08060", lips: "#00ff00", pupil: "#0000ff" };
+  const a = human("average", outfit, palette, 3, { lips: 0 }), again = human("average", outfit, palette, 3, { lips: 0 });
+  // the climb's shot figure (#6405) keeps its triangle count: the mouth's points moved, none were added
+  const shot = human("average", { top: "puffer", hair: "short", hat: "none", pack: true }, {}, 1);
+  expect(shot.mesh.geometry.index!.count / 3).toBe(25148);
+  const g = a.mesh.geometry, pos = g.getAttribute("position"), col = g.getAttribute("color");
+  const all = [...Array(pos.count).keys()];
+  const tip = all.filter((i) => pos.getY(i) > a.height - 0.3).reduce((b, i) => (pos.getZ(i) > pos.getZ(b) ? i : b));
+  // under the nose: the tear ducts are lips too, and the pupils are the eyes'
+  const below = (i: number) => pos.getY(i) < pos.getY(tip) - 0.005 && pos.getY(i) > pos.getY(tip) - 0.06;
+  const red = all.filter((i) => below(i) && col.getX(i) === 0 && col.getZ(i) === 0 && col.getY(i) > 0);
+  // the mouth's inside between the red's top and bottom (the nostrils, over it, are that slot too)
+  const ys = red.map((i) => pos.getY(i));
+  const inside = all.filter((i) => below(i) && pos.getY(i) > Math.min(...ys) && pos.getY(i) < Math.max(...ys) && col.getX(i) === 0 && col.getY(i) === 0 && col.getZ(i) > 0);
+  expect(red.length).toBeGreaterThan(200);
+  expect(inside.length).toBeGreaterThan(20);
+  const line = inside.reduce((s, i) => s + pos.getY(i), 0) / inside.length;
+  const xs = red.map((i) => pos.getX(i)), width = Math.max(...xs) - Math.min(...xs);
+  const band = (x0: number) => red.filter((i) => Math.abs(Math.abs(pos.getX(i)) - x0) < width * 0.02).map((i) => pos.getY(i));
+  // the canon: 5.2 cm corner to corner, the upper red 0.85 cm at its peaks, the lower 1.0 cm, the peaks 1.1 cm apart
+  const peakX = width * (0.55 / 5.2), upper = Math.max(...band(peakX)) - line, lower = line - Math.min(...band(0));
+  expect((upper + lower) / width).toBeGreaterThan((1.85 / 5.2) * 0.8);
+  expect((upper + lower) / width).toBeLessThan((1.85 / 5.2) * 1.2);
+  expect(upper / lower).toBeGreaterThan(0.85 * 0.85);
+  expect(upper / lower).toBeLessThan(0.85 * 1.15);
+  // the bow: the border dips under the philtrum, well short of the peaks, and comes down again toward the corners
+  const middle = Math.max(...band(0)) - line;
+  expect(middle / upper).toBeLessThan(0.85);
+  expect(middle / upper).toBeGreaterThan(0.6);
+  expect(Math.max(...band(width * 0.35)) - line).toBeLessThan(upper);
+  // the philtrum: a few millimetres over the bow, the skin over the ridges stands out further than over the groove between
+  const skinOver = (x0: number) => Math.max(...all.filter((i) => !red.includes(i) && below(i) && Math.abs(Math.abs(pos.getX(i)) - x0) < 0.0012
+    && pos.getY(i) > line + upper + 0.002 && pos.getY(i) < line + upper + 0.006).map((i) => pos.getZ(i)));
+  expect(skinOver(peakX * 0.9) - skinOver(0)).toBeGreaterThan(0.0004);
+  // one seed, one mouth
+  expect([...again.mesh.geometry.getAttribute("color").array]).toEqual([...col.array]);
+  for (const h of [shot, a, again]) h.dispose();
+});

@@ -41,7 +41,7 @@ test.each([
   expect(plugin.config.auth_token).toBe("…" + config.auth_token.slice(-4));
   expect(plugin.config.from).toBe("+15550001111");
   const listed = await (await app(cookie, `/api/orgs/${org}/plugins`)).json();
-  expect(listed.map((p: { kind: string; connected: boolean }) => [p.kind, p.connected])).toEqual([["twilio", kind === "twilio"], ["plivo", kind === "plivo"], ["form", false]]);
+  expect(listed.map((p: { kind: string; connected: boolean }) => [p.kind, p.connected])).toEqual([["twilio", kind === "twilio"], ["plivo", kind === "plivo"], ["form", false], ["booking", false]]);
   expect(JSON.stringify(listed)).not.toContain(config.auth_token);
   expect(listed.find((p: { kind: string }) => p.kind === kind).inbound_url).toBe(`${ORIGIN}/api/in/…${plugin.inbound_url.slice(-4)}`);
   const stored = await app.env.DB.prepare("SELECT config FROM plugins WHERE org_id = ?").bind(org).first<string>("config");

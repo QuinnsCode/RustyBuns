@@ -66,7 +66,7 @@ const nameOf = (id: string) => cardOf(id, ourApp(id)?.name ?? id).name;
 /** The card's line when a studio left it out: the page and its tile still say what it is, with no empty gap. */
 export const NO_BLURB = { game: "A new game, fresh in the Library.", suite: "A new app, fresh in the Library." } as const;
 /** An app's card: ours from cards.json, a studio's game from its own line (or NO_BLURB). */
-const cardFor = (app: QApp) => {
+export const cardFor = (app: QApp) => {
   const c = cardOf(app.id, app.name), line = (app.blurb ?? c.blurb).trim();
   return { ...c, blurb: line || (isListing(app) ? NO_BLURB[app.kind === "suite" ? "suite" : "game"] : "") };
 };

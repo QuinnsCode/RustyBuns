@@ -2,8 +2,32 @@
 // Qollab Studio's gear room (../room/room.ts) and the jam room (./jam.ts) both walk with it (from PR #4985).
 import { clamp } from "@rustybuns/util";
 
+/**
+ * How fast you go on foot in every walkable room (the gear room, the studios and the live rooms), metres a second:
+ * a brisk walk, and running at twice that (Shift, the left stick pressed in or the right trigger, or a touch stick
+ * pushed to its edge).
+ */
+export const PACE = { walk: 2.3, run: 4.6 } as const;
+/** The gamepad's run buttons, each room's pad adds them: the left stick pressed in, and the right trigger. */
+export const RUN_PAD = [{ id: "run", label: "Run (left stick in)", button: 10 }, { id: "runTrigger", label: "Run (right trigger)", button: 7 }];
+/** Running this frame: Shift held, or a run button on the pad. */
+export const runHeld = (keys: ReadonlySet<string>, held: ReadonlySet<string>) => keys.has("ShiftLeft") || keys.has("ShiftRight") || held.has("run") || held.has("runTrigger");
+/** How far out a touch stick goes before it runs, 0 to 1. */
+export const RUN_EDGE = 0.92;
+/** A touch stick pushed to its edge runs. */
+export const stickRuns = (s: { x: number; y: number }) => Math.hypot(s.x, s.y) >= RUN_EDGE;
+
 /** A box on the floor seen from above: its middle, half its width and depth, and how far it is turned. */
 export type Rect = { cx: number; cz: number; hw: number; hd: number; turn: number };
+
+/**
+ * Move a body by (dx, dz) and push it out, in steps no longer than half its radius, so a run or a long frame never
+ * carries it through a wall or a piece of gear in one jump. `out` pushes it out of everything once.
+ */
+export function walkBy(p: { x: number; z: number }, dx: number, dz: number, radius: number, out: () => void) {
+  const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / (radius / 2)));
+  for (let i = 0; i < n; i++) { p.x += dx / n; p.z += dz / n; out(); }
+}
 
 /** Push a body of `radius` at `p` out of every rect, then keep it inside a room `halfW` by `halfD` from the middle. */
 export function pushOut(p: { x: number; z: number }, solids: readonly Rect[], halfW: number, halfD: number, radius: number) {

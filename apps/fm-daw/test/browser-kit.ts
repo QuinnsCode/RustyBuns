@@ -1,10 +1,10 @@
 // One headless Chrome (scripts/chrome.ts) and the app's vite dev server for a test file's page journeys: `useBrowser()`
 // starts both before the file's tests and stops them after; `chrome` and `vite` fill in once it has. The linux-arm64 and
 // Windows drop runners have no Chrome (#5553), so a page test runs `test.skipIf(!hasChrome)`, as the others do.
-import { afterAll, beforeAll } from "bun:test";
+import { afterAll, afterEach, beforeAll } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { chromePath, chromeStartMs, launchChrome, startVite, type Tab } from "../../../scripts/chrome.ts";
+import { chromePath, chromeStartMs, launchChrome, openTab as open, startVite, type Tab } from "../../../scripts/chrome.ts";
 export { waitFor } from "../../../scripts/chrome.ts";
 
 export const hasChrome = !!chromePath();
@@ -26,6 +26,7 @@ export function useBrowser(...flags: string[]) {
     }
     [chrome, vite] = await Promise.all([launchChrome(["--disable-audio-output", ...flags]), startVite(app)]);
   }, startMs); // not the file's test timeout: a Chrome that stalls once on a cold CI runner (#6241) gets its retry and its report
+  afterEach(closeTabs);
   afterAll(() => { chrome?.stop(); vite?.stop(); });
 }
 
@@ -36,3 +37,13 @@ export function useBrowser(...flags: string[]) {
  */
 export const noDraws = (tab: Tab) =>
   tab.call("Page.addScriptToEvaluateOnNewDocument", { source: "for (const f of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) WebGL2RenderingContext.prototype[f] = () => {};" });
+
+const opened: Tab[] = [];
+/** scripts/chrome.ts's `openTab`, kept on a list that `closeTabs` empties: a failed test leaves no tab drawing into the next. */
+export const openTab = async (...args: Parameters<typeof open>) => {
+  const tab = await open(...args);
+  opened.push(tab);
+  return tab;
+};
+/** Close every tab `openTab` opened. `useBrowser` runs it after each test; a file with its own Chrome hooks it itself. */
+export const closeTabs = async () => { for (const tab of opened.splice(0)) await tab.close(); };
