@@ -63,6 +63,11 @@ export class LocalArtifacts {
    * and nothing moves. One that throws turns it away too, so an app's rule never fails open.
    */
   beforePush?: (name: string, updates: RefUpdate[]) => Promise<{ ref: string; why: string }[]> | { ref: string; why: string }[];
+  /**
+   * Awaited before a fetch, pull or clone through gitHttp lists the repo's refs, so the app can write to its git
+   * first what a client should get (codeSplitter's edits on a pushed branch). One that throws doesn't stop the fetch.
+   */
+  beforeFetch?: (name: string) => unknown;
 
   constructor(readonly dir: string, readonly namespace: string) { mkdirSync(dir, { recursive: true }); }
 
@@ -295,6 +300,8 @@ export async function gitHttp(req: Request, namespaces: LocalArtifacts[]): Promi
   if (!ns.check(repo, secret.split("?")[0]!, write))
     return new Response("unauthorized", { status: 401, headers: { "www-authenticate": 'Basic realm="artifacts"' } });
 
+  if (rest === "/info/refs" && url.searchParams.get("service") === "git-upload-pack" && ns.beforeFetch)
+    await Promise.resolve().then(() => ns.beforeFetch!(repo)).catch(() => {});
   const body = req.method === "POST" ? new Uint8Array(await req.arrayBuffer()) : undefined;
   if (rest === "/git-receive-pack" && body && ns.beforePush) {
     const asked = pushCommands(/gzip/i.test(req.headers.get("content-encoding") ?? "") ? Bun.gunzipSync(body) : body);

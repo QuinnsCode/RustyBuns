@@ -49,14 +49,28 @@ head=$(git -C "$scratch" ls-remote --symref origin HEAD 2>/dev/null | sed -n 's#
 if [ "$verb" = git-receive-pack ]; then
   # Each "old new ref" line goes on to the HTTP remote as one push, leased on the old value so a ref that moved
   # there since the fetch is refused, not overwritten. The client's own fast-forward rule ran before it sent.
+  # First codeSplitter is asked what an http push is asked (#7082): each reason it gives turns the push away.
+  git -C "$scratch" config codesplitter.user "$user"
+  git -C "$scratch" config codesplitter.repo "$path"
+  git -C "$scratch" config codesplitter.gateenv "${GATE_ENV:-/etc/gate.env}"
   cat > "$scratch/hooks/pre-receive" <<'HOOK'
 #!/bin/sh
+lines=$(cat)
+. "$(git config codesplitter.gateenv)"
+if ! said=$(printf '%s\n' "$lines" | curl -sS --fail-with-body --max-time 60 -H "authorization: Bearer $GATE_SECRET" -H "content-type: text/plain" \
+  --data-binary @- "${LOOKUP_URL%/remote}/refusals?user=$(git config codesplitter.user)&repo=$(git config codesplitter.repo)" 2>/dev/null); then
+  echo "codeSplitter couldn't check this push, so it was turned away: try again" >&2; exit 1
+fi
+[ -n "$said" ] && { printf '%s\n' "$said" >&2; exit 1; }
 zero=0000000000000000000000000000000000000000
 leases= specs=
 while read -r old new ref; do
+  [ -n "$ref" ] || continue
   if [ "$old" = "$zero" ]; then leases="$leases --force-with-lease=$ref:"; else leases="$leases --force-with-lease=$ref:$old"; fi
   if [ "$new" = "$zero" ]; then specs="$specs :$ref"; else specs="$specs +$new:$ref"; fi
-done
+done <<LINES
+$lines
+LINES
 # Ref names hold no spaces (git refuses them), so the lists split safely. Its output goes back as `remote:` lines.
 # shellcheck disable=SC2086
 exec git push -q origin $leases $specs 1>&2
