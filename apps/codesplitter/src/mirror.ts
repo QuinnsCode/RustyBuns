@@ -90,7 +90,7 @@ export const EVERY = 5 * 60_000, MAX_WAIT = 15 * 60_000;
 /** One ref a push to the desktop's git asks to move (shell-bun's RefUpdate): all zeros for a ref made or deleted. */
 type RefUpdate = { ref: string; old: string; new: string };
 /** The desktop's Artifacts: bare repos on this machine (shell-bun's LocalArtifacts). */
-interface LocalGit { path(name: string): string; remote(name: string): string; stamp(p: string, o: { description?: string; source?: string }): void; onPush?: (name: string) => unknown; beforePush?: (name: string, updates: RefUpdate[]) => Promise<{ ref: string; why: string }[]>; importing?: Promise<unknown> }
+interface LocalGit { path(name: string): string; remote(name: string): string; stamp(p: string, o: { description?: string; source?: string }): void; onPush?: (name: string) => unknown; beforePush?: (name: string, updates: RefUpdate[]) => Promise<{ ref: string; why: string }[]>; beforeFetch?: (name: string) => unknown; importing?: Promise<unknown> }
 const isLocalGit = (a: unknown): a is LocalGit =>
   typeof a === "object" && a !== null && "path" in a && typeof a.path === "function" && "stamp" in a && typeof a.stamp === "function";
 export const localGit = (env: Env): LocalGit | null => {
@@ -110,8 +110,59 @@ export async function git(args: string[], cwd?: string, env: Record<string, stri
     // Never wait on a prompt: a remote that wants a password it doesn't have is a failed try.
     env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND ?? "ssh -o BatchMode=yes -o ConnectTimeout=15", ...env },
   });
-  const [code, out, err] = await Promise.all([p.exited, new Response(p.stdout).text(), new Response(p.stderr).text()]);
-  return { code, out, err: err.trim() };
+  const s = await settle(p);
+  // Named by its command, never its whole argv: a mirror's URL can carry a password.
+  const cmd = args.find((a, i) => !a.startsWith("-") && !["-c", "-C"].includes(args[i - 1] ?? "")) ?? "";
+  const lost = s.code === null ? `git ${cmd} finished, but its exit was never heard` : !s.out || !s.err ? `git ${cmd} exited ${s.code}, but its output never closed` : null;
+  if (lost) { console.warn(`${lost}: taken as a failed run (#7155)`); return { code: s.code || 1, out: "", err: lost }; }
+  // Decoded as Response.text() did: a leading BOM is dropped (git-ends.test.ts pushes a file that starts with one).
+  const text = (b: Buffer | null) => (b ? new TextDecoder().decode(b) : "");
+  return { code: s.code ?? 1, out: text(s.out), err: text(s.err).trim() };
+}
+
+/** How long a process's exit, or the end of its output, may lag the other. */
+const LAG = 2_000;
+/**
+ * A spawned process's exit code and output. Now and then Bun never hears one of the two (#7155: on CI a git exited
+ * 0 with its pipes never closing, and another stayed a zombie with its pipes closed, and a push's landing, with
+ * every branch read queued behind it, waited for good). So whichever comes first, the other gets LAG: then it's
+ * null, the pipes close and the process is killed. shell-bun's gitHttp keeps a copy (this file is in the Worker
+ * bundle, which can't import that package).
+ */
+async function settle(p: { pid: number; exited: Promise<number>; stdout: ReadableStream<Uint8Array>; stderr: ReadableStream<Uint8Array>; kill(): void }) {
+  const out = drain(p.stdout), err = drain(p.stderr), output = Promise.all([out.bytes, err.bytes]);
+  // Bun can miss both for a child that has finished (it stays a zombie): neither heard, the system is asked now and then.
+  let poll: ReturnType<typeof setInterval> | undefined;
+  const gone = new Promise<void>((ok) => { poll = setInterval(() => { if (!stillRuns(p.pid)) ok(); }, LAG); });
+  await Promise.race([p.exited, output, gone]);
+  clearInterval(poll);
+  let late: ReturnType<typeof setTimeout> | undefined;
+  const missed = new Promise<null>((ok) => { late = setTimeout(() => { out.stop(); err.stop(); ok(null); }, LAG); });
+  const [code, [o, e]] = await Promise.all([Promise.race([p.exited, missed]), output]);
+  clearTimeout(late);
+  if (code === null) p.kill();
+  return { code, out: o, err: e };
+}
+/** Whether process `pid` still runs: asked of ps, which spawnSync waits on itself, so its answer can't be missed. A zombie has finished; with no ps to ask (Windows), it runs. */
+function stillRuns(pid: number) {
+  try {
+    const r = Bun.spawnSync(["ps", "-o", "stat=", "-p", String(pid)], { stdout: "pipe", stderr: "ignore" });
+    return r.exitCode === 0 && !r.stdout.toString().trim().startsWith("Z");
+  } catch { return true; }
+}
+/** A pipe's bytes, or null once stop() gives up on it. */
+function drain(s: ReadableStream<Uint8Array>) {
+  const reader = s.getReader(), parts: Uint8Array[] = [];
+  let stopped = false;
+  const bytes = (async () => {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (stopped) return null;
+      if (done || !value) return Buffer.concat(parts);
+      parts.push(value);
+    }
+  })();
+  return { bytes, stop() { stopped = true; reader.cancel().catch(() => {}); } };
 }
 async function must(args: string[], cwd?: string, env?: Record<string, string>) {
   const r = await git(args, cwd, env);
@@ -680,13 +731,16 @@ async function land(env: Env, owner: string, repo: string, p: Plan, tip: string,
  * Its other branches open codeSplitter branches (landBranches, #7068).
  */
 export function landPushes(env: Env, owner: string, repo: string): Promise<void> {
-  // One landing at a time per repo: a push heard as it arrives and a commit here both look.
-  const key = `${owner}/${repo}`, next = (landing.get(key) ?? Promise.resolve()).catch(() => {}).then(() => landNow(env, owner, repo).finally(() => landBranches(env, owner, repo)));
+  return inTurn(owner, repo, () => landNow(env, owner, repo).finally(() => landBranches(env, owner, repo)));
+}
+const landing = new Map<string, Promise<void>>();
+/** One at a time per repo: a push heard as it arrives, a commit here and edits written back to git all look. */
+function inTurn(owner: string, repo: string, run: () => Promise<void>): Promise<void> {
+  const key = `${owner}/${repo}`, next = (landing.get(key) ?? Promise.resolve()).catch(() => {}).then(run);
   landing.set(key, next);
   next.finally(() => { if (landing.get(key) === next) landing.delete(key); }).catch(() => {});
   return next;
 }
-const landing = new Map<string, Promise<void>>();
 async function landNow(env: Env, owner: string, repo: string) {
   const r = await repoRow<{ artifact: string | null; branch: string | null; crew_artifact: string | null; git_seen: string | null; git_clash: string | null }>(env, owner, repo, "artifact, branch, crew_artifact, git_seen, git_clash");
   if (!r?.artifact || r.crew_artifact) return;
@@ -732,6 +786,10 @@ export function hearPushes(env: Env) {
     const r = await env.DB.prepare("SELECT owner, name FROM repos WHERE artifact = ?").bind(name).first<{ owner: string; name: string }>();
     return r ? branchPushRefusals(env, r.owner, r.name, updates) : [];
   };
+  lg.beforeFetch = async (name) => {
+    const r = await env.DB.prepare("SELECT owner, name FROM repos WHERE artifact = ?").bind(name).first<{ owner: string; name: string }>();
+    if (r) await writePushedBranches(env, r.owner, r.name);
+  };
 }
 
 /**
@@ -743,7 +801,8 @@ export function hearPushes(env: Env) {
  * the app (a mirror's pushes write its git branch too) and is never landed over. A git branch with nothing of
  * its own (main has all of it, like a fresh worktree's) waits for a commit. Once the branch merges, its git
  * branch goes (forgetPushedBranch). What isn't taken in is refused at the door (branchPushRefusals), so a push
- * is never dropped without a word.
+ * is never dropped without a word. Edits made here on it go to its git branch before a fetch lists it
+ * (writePushedBranches, #7082), so the worker pulls them and pushes on top.
  */
 async function landBranches(env: Env, owner: string, repo: string) {
   const lg = localGit(env);
@@ -799,6 +858,33 @@ export async function forgetPushedBranch(env: Env, owner: string, repo: string, 
   await git(["update-ref", "-d", pushedRef(name)], dir);
 }
 
+/**
+ * Edits made here on the branches workers pushed go to their git branches, one commit each on top of what was
+ * last landed (#7082), so `git pull` brings them. Only a git branch still where codeSplitter last landed it: a push
+ * not landed yet (or one that clashed as it came in) is left to landBranch and the door. Main is never written.
+ */
+export function writePushedBranches(env: Env, owner: string, repo: string): Promise<void> {
+  return inTurn(owner, repo, async () => {
+    const lg = localGit(env), r = lg && await repoRow<{ artifact: string | null; branch: string | null; crew_artifact: string | null }>(env, owner, repo, "artifact, branch, crew_artifact");
+    if (!lg || !r?.artifact || r.crew_artifact || !existsSync(lg.path(r.artifact))) return;
+    const dir = lg.path(r.artifact), main = r.branch ?? "main";
+    const pushed = await git(["for-each-ref", "--format=%(refname:lstrip=2)", "refs/pushed-branches/"], dir);
+    for (const name of pushed.out.split("\n").filter((n) => n && n !== main)) {
+      try { await writePushedBranch(env, owner, repo, dir, name); }
+      catch (e) { console.warn(`pushed branch ${name}: ${(e as Error)?.message ?? e}`); }
+    }
+  });
+}
+async function writePushedBranch(env: Env, owner: string, repo: string, dir: string, name: string) {
+  const had = await refAt(dir, pushedRef(name)), br = await branchRow(env, owner, repo, name);
+  if (!had || br?.status !== "open" || await refAt(dir, `refs/heads/${name}`) !== had) return;
+  const c = await commitBranch(env, owner, repo, br, dir, `${had}^{tree}`, [had], had);
+  if (!c) return;
+  // Leased on `had`: a push that got in meanwhile keeps its place, and this waits for the next fetch.
+  if ((await git(["update-ref", `refs/heads/${name}`, c, had], dir)).code) return;
+  await must(["update-ref", pushedRef(name), c, had], dir);
+}
+
 /** The paths branch `name` has changed here since codeSplitter landed `had`: edits that push never carried. */
 async function editedHere(env: Env, owner: string, repo: string, dir: string, name: string, had: string) {
   const { results } = await env.DB.prepare("SELECT path, deleted, blob FROM branch_files WHERE owner = ? AND repo = ? AND branch = ? AND merged = 0").bind(owner, repo, name).all<{ path: string; deleted: number; blob: string | null }>();
@@ -814,9 +900,10 @@ async function editedHere(env: Env, owner: string, repo: string, dir: string, na
 
 /**
  * What a push to a desktop repo's git may not do to codeSplitter's branches, each with why in a sentence git
- * prints (shell-bun's beforePush, so nothing of the push goes in). Main is landPushes' and isn't asked about;
- * deleting a git branch leaves its codeSplitter branch be. A push that isn't a fast-forward of the git branch
- * is git's own to refuse (refuseForcedPushes).
+ * prints (shell-bun's beforePush over http, the ssh gate's pre-receive hook through POST /api/ssh/refusals), so
+ * nothing of the push goes in. Main is landPushes' and isn't asked about; deleting a git branch leaves its
+ * codeSplitter branch be. A push that isn't a fast-forward of the git branch is git's own to refuse
+ * (refuseForcedPushes).
  */
 export async function branchPushRefusals(env: Env, owner: string, repo: string, updates: RefUpdate[]) {
   const lg = localGit(env);
@@ -832,11 +919,23 @@ export async function branchPushRefusals(env: Env, owner: string, repo: string, 
     const why = !br ? (branchNameError(name) ? `codeSplitter can't open a branch named ${name}: ${branchNameError(name)}` : null)
       : br.status !== "open" ? `${name} is ${br.status} in codeSplitter already: push your next change as a new branch`
       : !had ? `${name} is a codeSplitter branch made in the app, not by a push: push yours as a new branch`
-      : /^0+$/.test(u.old) || (u.old !== had && !await isAncestor(dir, had, u.old)) ? `${name} here doesn't build on what codeSplitter holds: push it as a new branch`
-      : await editedHere(env, owner, repo, dir, name, had).then((p) => p.length ? `${name} was changed in codeSplitter since your last push (${p.join(", ")}), and your git doesn't have those edits: push yours as a new branch, or make the change in codeSplitter` : null);
+      : await pushedWhy(env, owner, repo, dir, name, had, u.old);
     if (why) no.push({ ref: u.ref, why });
   }
   return no;
+}
+
+/** Why a push to a branch a worker pushed before can't go in, if it can't: edits here it lacks go to git first, and it's told to pull. */
+async function pushedWhy(env: Env, owner: string, repo: string, dir: string, name: string, had: string, old: string) {
+  const edited = await editedHere(env, owner, repo, dir, name, had);
+  if (edited.length) {
+    await writePushedBranches(env, owner, repo);
+    return `${name} was changed in codeSplitter since your last push (${edited.join(", ")}): git pull, then push again`;
+  }
+  if (/^0+$/.test(old)) return `${name} here doesn't build on what codeSplitter holds: push it as a new branch`;
+  if (old === had || await isAncestor(dir, had, old)) return null;
+  if (await isAncestor(dir, old, had)) return `${name} has edits from codeSplitter your git doesn't have yet: git pull, then push again`;
+  return `${name} here doesn't build on what codeSplitter holds: push it as a new branch`;
 }
 
 /** git's empty tree: what an empty repo's git had, to diff its first push against. */
@@ -1476,11 +1575,8 @@ export async function pushBranch(env: Env, owner: string, repo: string, name: st
     else [parents, baseTree] = [[prev, tip], m.out.trim().split("\n")[0]!];
   }
 
-  const tree = await branchTree(env, owner, repo, name, dir, baseTree);
-  if (parents.length === 1 && parents[0] === prev && tree === await must(["rev-parse", `${prev}^{tree}`], dir)) return json({ ref, commit: prev, pushed: false, took });
-
-  const message = `${name}, from codeSplitter${br.by === owner ? "" : `\n\nCo-authored-by: ${br.by} <${br.by}@${GIT_EMAIL_DOMAIN}>`}`;
-  const c = await must(["commit-tree", tree, ...parents.flatMap((p) => ["-p", p]), "-m", message], dir, authorEnv());
+  const c = await commitBranch(env, owner, repo, br, dir, baseTree, parents, prev);
+  if (!c) return json({ ref, commit: prev, pushed: false, took });
   const p = await git(["push", "--porcelain", r.mirror_url, `${c}:${heads}`], dir, net);
   if (p.code) {
     const said = [p.err, p.out].filter(Boolean).join("\n");
@@ -1493,6 +1589,18 @@ export async function pushBranch(env: Env, owner: string, repo: string, name: st
   // A branch pushed upstream gets checked, here and on GitHub, as that commit.
   await startChecks(env, owner, repo, name, c, br.by);
   return json({ ref, commit: c, pushed: true, took });
+}
+
+/**
+ * One commit of branch `br`'s files as they are now over `baseTree` (branchTree), on `parents`: what a mirror
+ * pushes upstream, and what a pushed branch's git takes of the edits made here (writePushedBranch). null when
+ * it changes nothing of `same`, its only parent.
+ */
+async function commitBranch(env: Env, owner: string, repo: string, br: BranchRow, dir: string, baseTree: string, parents: string[], same?: string | null) {
+  const tree = await branchTree(env, owner, repo, br.name, dir, baseTree);
+  if (same && parents.length === 1 && parents[0] === same && tree === await must(["rev-parse", `${same}^{tree}`], dir)) return null;
+  const message = `${br.name}, from codeSplitter${br.by === owner ? "" : `\n\nCo-authored-by: ${br.by} <${br.by}@${GIT_EMAIL_DOMAIN}>`}`;
+  return must(["commit-tree", tree, ...parents.flatMap((p) => ["-p", p]), "-m", message], dir, authorEnv());
 }
 
 /** Whether upstream's `prev` is stacked on a squash-merged parent, and `name` has a copy of each file it changed past it (one with lines where git clashes). */

@@ -47,7 +47,7 @@ export type Doctrine = "press" | "steady" | "shield";
 export type ShipOrder =
   | { k: "hold" }
   /** Go to a point, by way of `via` (a route drawn round a gravity well: the slingshot). */
-  | { k: "move"; x: number; z: number; via?: { x: number; z: number }[] }
+  | { k: "move"; x: number; z: number; via?: { x: number; z: number }[] | undefined }
   /** Close to gun range and turn broadside to it (broadside: hold the turn even if it means taking fire). */
   | { k: "engage"; target: number; broadside: boolean }
   /** Bombard the base on the planet's surface from low orbit. Guns on the land are guns not on ships. */
@@ -78,7 +78,7 @@ export type WingOrder =
 export const TRIGGERS = ["bomber", "alone", "launch"] as const;
 export type Trigger = (typeof TRIGGERS)[number];
 /** `layer`: the layer the zone is held in (none: wherever the wing is). */
-export type ZoneOrder = { k: "zone"; a: number; out: number; axis: number; on: number; press?: Trigger[]; rest?: number; danger?: boolean; layer?: Layer };
+export type ZoneOrder = { k: "zone"; a: number; out: number; axis: number; on: number; press?: Trigger[] | undefined; rest?: number; danger?: boolean; layer?: Layer };
 /** A press lasts `len` s, then `rest` s in the band before the next. Alone is no friend within `alone`; a launch is
  *  pressed for `fresh` s after it, by a wing within `reach` of it. */
 export const PRESS = { len: 6, rest: 4, alone: 400, fresh: 4, reach: 3000 };

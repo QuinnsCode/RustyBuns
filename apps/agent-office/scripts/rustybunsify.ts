@@ -37,6 +37,7 @@ import { POWER_PATCHES } from "../power/patch.ts";
 import { MACHINE_PATCHES } from "../live/breaker.ts";
 import { TRIAGE_READ_ONLY } from "../triage/tools.ts";
 import { aotName, requireAot } from "./aot.ts";
+import { ENV_PATCH, HOST_PATCHES } from "./anchors.ts";
 
 const root = path.dirname(import.meta.dir);
 const office = path.join(root, "office");
@@ -232,15 +233,12 @@ async function prepare(tag: string) {
 
   // 7b. a Host allowlist in front of every request and socket (live/hosts.ts): the DNS-rebinding guard
   prepend("http/router.js", "import { guardHost as __rbGuardHost, foreignWrite as __rbForeignWrite } from '../rb-hosts.js';\n");
-  patch("http/router.js", "    return async (req, res) => {\n        const { cfg, auth } = ctx;\n",
-    "    const __rbHost = __rbGuardHost(ctx.cfg);\n    return async (req, res) => {\n        if (__rbHost(req, res))\n            return;\n        const { cfg, auth } = ctx;\n");
   prepend("ws/upgrade.js", "import { guardUpgrade as __rbGuardUpgrade } from '../rb-hosts.js';\n");
-  patch("ws/upgrade.js", "        socket.on('error', () => socket.destroy());\n",
-    "        socket.on('error', () => socket.destroy());\n        if ((ctx.__rbHost ??= __rbGuardUpgrade(cfg))(req, socket))\n            return;\n");
+  for (const [file, anchor, patched] of HOST_PATCHES) patch(file, anchor, patched);
 
   // 7c. workers, their shells and the office's own claude and gh get its environment less the secrets (live/env.ts)
   prepend("workers/env.js", "import { workerEnv as __rbWorkerEnv } from '../rb-env.js';\n");
-  patch("workers/env.js", "            env[k] = v;\n    return env;\n}", "            env[k] = v;\n    return __rbWorkerEnv(env);\n}");
+  patch(...ENV_PATCH);
 
   // 7d. Excalibrawl on every floor's whiteboard (live/brawl.ts): replays most of the hour, the live fight on the
   // hour, people's drawing put back after. AGENT_OFFICE_BRAWL=0 turns it off.

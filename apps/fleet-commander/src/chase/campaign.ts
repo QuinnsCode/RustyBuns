@@ -95,9 +95,9 @@ export interface PhaseReport {
   /** Your prizes still afloat, and the hulls your marines took in this phase. */
   prizes: Prize[]; taken: Prize[];
   /** The Director's phase only: what you chose, and whether you kept the star-side zone if you covered. */
-  pass?: { choice: Pass; kept: boolean };
+  pass?: { choice: Pass; kept: boolean } | undefined;
   /** A bonus mission only: haulers killed, and the stray if she came out alive. */
-  mission?: { kills: number; saved: Prize | null };
+  mission?: { kills: number; saved: Prize | null } | undefined;
 }
 
 /** Slips a chase can carry and still leave you in command: none. A clean chase is a clean one. */

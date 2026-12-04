@@ -19,7 +19,7 @@ export interface Look { dip: number; flash: number; whip: number; slow: number; 
 /** A camera a scene puts over the page's own, `mix` of the view: a lens (vertical degrees, null: the page's) and a tilt. */
 export type SceneShot = SweepShot & { fov?: number | null; roll?: number };
 /** Something set on screen for a while: a title, a credit strip, a heading. `kind` is the page's to style it by. */
-export interface Card { text: string; sub?: string; kind?: string }
+export interface Card { text: string; sub?: string | undefined; kind?: string | undefined }
 /** A photo dropped on screen and left there: `id` is the page's (what the picture is of), `caption` written under it. */
 export interface Photo { id: string; caption: string }
 
