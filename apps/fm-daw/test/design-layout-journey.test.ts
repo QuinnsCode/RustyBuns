@@ -4,7 +4,7 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { durableObject, serve } from "@rustybuns/shell-bun";
 import { load, openTab, waitFor } from "../../../scripts/chrome.ts";
-import { chrome, hasChrome, useBrowser, vite } from "./browser-kit.ts";
+import { chrome, hasChrome, noDraws, useBrowser, vite } from "./browser-kit.ts";
 import worker from "../src/worker.ts";
 import World from "../packages/desktop/world.ts";
 import { YOURS } from "../src/studio/builder.ts";
@@ -24,7 +24,7 @@ test.skipIf(!hasChrome)("the leader changes a studio design's layout in the plan
   const walkIn = async (yours?: unknown) => {
     const tab = await openTab(chrome.cdp, { w: 1280, h: 720 }, false, true);
     tabs.push(tab);
-    await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: "for (const f of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) WebGL2RenderingContext.prototype[f] = () => {};" });
+    await noDraws(tab);
     if (yours) await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: `if (!localStorage.getItem(${JSON.stringify(YOURS)})) localStorage.setItem(${JSON.stringify(YOURS)}, ${JSON.stringify(JSON.stringify(yours))})` });
     await load(chrome.cdp, tab, room, 0);
     const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
