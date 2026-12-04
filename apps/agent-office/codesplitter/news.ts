@@ -3,6 +3,7 @@
 // 🔀 PRs ↔ its branches. A board's latest has a stamp; the dot shows while the stamp isn't the one you last saw.
 
 import { arr, nul, num, obj, opt, str, type Of } from "@rustybuns/util/guard";
+import type { CheckRun } from "@rustybuns/util/codesplitter";
 
 export const BOARDS = ["issues", "queue", "pulls"] as const;
 export type Board = (typeof BOARDS)[number];
@@ -16,8 +17,7 @@ const at = num(0, Number.MAX_SAFE_INTEGER), name = str(500);
 /** codeSplitter's GET /api/repos/:repo/branches, /checks and /agents, the fields the boards read. */
 export const Branches = arr(obj({ name, by: name, status: name, created_at: at, merged_by: opt(name), merged_at: opt(at) }), 10_000);
 export type Branch = Of<typeof Branches>[number];
-export const Checks = obj({ runs: arr(obj({ id: at, name, status: name, finished_at: opt(at), created_at: at }), 10_000) });
-export type CheckRun = Of<typeof Checks>["runs"][number];
+export { Checks, type CheckRun } from "@rustybuns/util/codesplitter";
 export const AgentRuns = arr(obj({ id: at, agent: name, status: name, task: str(Infinity) }), 10_000);
 export type AgentRun = Of<typeof AgentRuns>[number];
 

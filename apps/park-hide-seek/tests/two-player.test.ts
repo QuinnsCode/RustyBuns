@@ -88,9 +88,9 @@ test("a ranger who runs into a camper on screen tags them, even with the camper 
     if (touched && t - touched > 400) break;
     if (ranger.view!.phase !== "hunt") break;
   }
-  const caught = camper.view?.round?.you?.caughtAt ?? null;
+  const caught = camper.view?.round?.you?.caughtAt ?? null, started = camper.view?.round?.huntStartedAt ?? Infinity;
   done();
-  expect(caught).not.toBeNull();
+  expect(caught).toBeGreaterThan(started);
 });
 
 test("a camper outside the closing circle gets a countdown, is safe back inside, and is out when it runs down", async () => {

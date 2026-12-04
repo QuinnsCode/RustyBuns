@@ -430,7 +430,7 @@ Open: whether to let a repo mark paths as cascade by hand in `.gitattributes` be
 
 ## Corpus to pull in
 
-Busy repos that keep real merge commits, cloned in full (not shallow) to a scratch directory. Done: git/git and rails/rails (above).
+Busy repos that keep real merge commits, cloned in full (not shallow) to a scratch directory. Done: git/git, rails/rails, rust-analyzer and numpy (above).
 Tried: rust-lang/cargo, which merges only green PRs through bors, so 1 of 1,600 merges was ever conflicted: no corpus.
 Tried: pingdotgg/t3code, which squash-merges: 15 merge commits in 5,473, so no corpus either.
 Still to check: a Linux subsystem tree, Django. Reference engines to compare against, not to vendor yet:
@@ -472,6 +472,31 @@ second opinion rather than instead of him (`src/mergiraf.ts`):
   `MERGIRAF=on` and `mergiraf` is on PATH. A try that left conflicts isn't run again until one of the three versions moves.
 
 It is GPL-3.0, so it runs as its own program and is never linked in or bundled into the Worker.
+
+### Head to head on Rust and Python (#7097)
+
+`scripts/mervin-vs-mergiraf.ts` walks a repo's merges the way `mervin-corpus.ts` does, takes each file git's merge
+conflicted on, and runs it through Mervin (the line-id merge and lint a branch merge runs, Rust and Python parse
+checks included) and through `src/mergiraf.ts`'s command. Each answer is scored against the committed file:
+**right**, **wrong** (settled clean to other text) or **card** (left for a person).
+
+```sh
+git clone --bare https://github.com/rust-lang/rust-analyzer.git ra.git
+bun scripts/mervin-vs-mergiraf.ts ra.git --at 8331f2ce9a3b --limit 300
+```
+
+Measured 2026-12-03, Mergiraf 0.20.0, with #7098 in. Both repos are pinned. The cap is 300 conflicted merges per
+repo, but the walk stops after 12,000 merges, so neither repo reached the cap.
+
+| Files git conflicted on | Files | Mervin right / wrong / card | Mergiraf right / wrong / card |
+|---|---|---|---|
+| Rust, rust-analyzer `8331f2ce9a3b` (31 conflicted merges of 11,989) | 58 | 10 / 10 / 38 | 11 / 14 / 33 |
+| Python, numpy `3eccff1cd0db` (142 conflicted merges of 10,358) | 69 | 12 / **27** / 30 | 10 / 12 / 47 |
+| TS | 0 | not measured | not measured |
+
+- **Where Mervin wins:** he settles about as many files right as Mergiraf does, and on Rust he settles fewer files wrong (10 against 14).
+- **Where he loses:** on Python he settles 27 files clean and wrong. Mergiraf leaves 17 of them as cards. That is the silent bad merge this table exists to catch.
+- **Not measured:** TS (neither repo has TS fights; the 29 TS hunks in merge-solutions.md §12 are still the only sample). Whether a "wrong" file was wrong or the person edited past the conflict: both engines are wrong together on 17 files. The samples are small, and numpy skipped 342 files (binary, over 3,000 lines, or deleted on a side).
 
 ## The live board (#1524)
 

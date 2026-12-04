@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { dropSecrets, secretName } from "../live/env.ts";
 import { unpackPinned, pinnedTest } from "./pinned.ts";
+import { ENV_PATCH } from "../scripts/anchors.ts";
 
 setDefaultTimeout(30_000);
 
@@ -26,17 +27,15 @@ test("dropSecrets keeps the agents' own auth and the names AGENT_OFFICE_ENV_PASS
 
 pinnedTest("the pinned release's childEnv, patched, hands workers no secrets", async () => {
   const srv = path.join(await unpackPinned(), "dist/server/server");
-  const file = path.join(srv, "workers/env.js");
-  const anchor = "            env[k] = v;\n    return env;\n}";
+  const [rel, anchor, patched] = ENV_PATCH;
+  const file = path.join(srv, rel);
   const src = readFileSync(file, "utf8");
   expect(src.split(anchor)).toHaveLength(2);
-  const script = readFileSync(path.join(import.meta.dir, "../scripts/rustybunsify.ts"), "utf8");
-  expect(script).toContain(JSON.stringify(anchor).slice(1, -1));
 
   // the same patch rustybunsify makes, with rb-env.js built beside it
   const built = await Bun.build({ entrypoints: [path.join(import.meta.dir, "../live/env.ts")], target: "bun" });
   await Bun.write(path.join(srv, "rb-env.js"), built.outputs[0]!);
-  writeFileSync(file, "import { workerEnv as __rbWorkerEnv } from '../rb-env.js';\n" + src.replace(anchor, anchor.replace("return env;", "return __rbWorkerEnv(env);")));
+  writeFileSync(file, "import { workerEnv as __rbWorkerEnv } from '../rb-env.js';\n" + src.replace(anchor, patched));
   const probe = path.join(srv, "probe.js");
   writeFileSync(probe, "import { childEnv } from './workers/env.js';\nconsole.log(JSON.stringify(childEnv()));\n");
   const run = Bun.spawnSync(["bun", probe], {
