@@ -240,7 +240,7 @@ const keySwitch = (turned: boolean) => dataUri(`<defs>${CHROME}<radialGradient i
   <g transform="rotate(${turned ? 45 : -45} 24 24)"><rect x="21.5" y="9" width="5" height="30" rx="1" fill="#000"/><rect x="18" y="13" width="12" height="22" rx="3" fill="url(#cr)" stroke="#000"/><circle cx="24" cy="17" r="2" fill="#000"/><line x1="24" y1="22" x2="24" y2="33" stroke="#000" stroke-opacity=".5"/></g></g>
   <text x="0" y="8" font-size="10" font-family="${MONO}" fill="${INK}" fill-opacity=".8">USR</text><text x="48" y="8" text-anchor="end" font-size="10" font-weight="700" font-family="${MONO}" fill="${LANE_COLOURS[0]}">DEF</text>`, 48, 57);
 /** The guarded toggle: a bat toggle in a hazard-striped well, under a smoked clear lid on a chrome barrel hinge (the toggle
- * shows through it), DEFAULTS engraved under the well. Lifted, the lid stands up on its hinge, seen edge-on above the well. */
+ * shows through it). DEFAULTS is engraved under the well in CSS (the sheet's own 11 px caption), so it keeps one size at every scale. Lifted, the lid stands up on its hinge, seen edge-on above the well. */
 const guarded = (state: "shut" | "lifted" | "thrown") => {
   const pink = LANE_COLOURS[0];
   const bat = state === "thrown"
@@ -255,8 +255,7 @@ const guarded = (state: "shut" | "lifted" | "thrown") => {
   return dataUri(`<defs>${CHROME}<pattern id="hz" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="8" fill="${LANE_COLOURS[1]}"/><rect x="4" width="4" height="8" fill="#0b0c10"/></pattern></defs>
     <rect x="14" y="12" width="68" height="44" rx="5" fill="url(#hz)" stroke="#000"/><rect x="19" y="17" width="58" height="34" rx="3" fill="#0d0f14" stroke="#000"/>
     <circle cx="48" cy="34" r="7" fill="url(#cr)" stroke="#000"/><circle cx="48" cy="34" r="3" fill="#000"/>${bat}
-    ${lid}<rect x="18" y="9" width="60" height="6" rx="3" fill="url(#cr)" stroke="#000"/>${[33, 48, 63].map((x) => `<path d="M${x} 9.5v5" stroke="#000" stroke-opacity=".6"/>`).join("")}
-    <text x="48" y="72" text-anchor="middle" font-size="16.5" font-weight="700" letter-spacing=".4" font-family="${MONO}" fill="${INK}" fill-opacity=".78">DEFAULTS</text>`, 96, 74);
+    ${lid}<rect x="18" y="9" width="60" height="6" rx="3" fill="url(#cr)" stroke="#000"/>${[33, 48, 63].map((x) => `<path d="M${x} 9.5v5" stroke="#000" stroke-opacity=".6"/>`).join("")}`, 96, 58);
 };
 const mushroom = (down: boolean) => dataUri(`<defs>${CHROME}<radialGradient id="mc" cx="40%" cy="32%"><stop offset="0" stop-color="#ffd0e4"/><stop offset=".35" stop-color="${LANE_COLOURS[0]}"/><stop offset="1" stop-color="#5a1030"/></radialGradient></defs>
   <circle cx="26" cy="27" r="24" fill="#000" fill-opacity=".55"/><circle cx="26" cy="26" r="24" fill="url(#cr)" stroke="#000"/><circle cx="26" cy="26" r="19" fill="#08090c" stroke="#000"/>
@@ -269,7 +268,7 @@ const rotary = (turned: boolean) => dataUri(`<defs>${CHROME}<radialGradient id="
   <circle cx="26" cy="31" r="6" fill="url(#cr)" stroke="#000"/>`, 52, 52);
 export const RESET_TAKES = {
   key: { up: keySwitch(false), lift: keySwitch(false), down: keySwitch(true), w: 48, h: 57 },
-  guard: { up: guarded("shut"), lift: guarded("lifted"), down: guarded("thrown"), w: 96, h: 74 },
+  guard: { up: guarded("shut"), lift: guarded("lifted"), down: guarded("thrown"), w: 96, h: 58 },
   mushroom: { up: mushroom(false), lift: mushroom(false), down: mushroom(true), w: 52, h: 52 },
   dial: { up: rotary(false), lift: rotary(false), down: rotary(true), w: 52, h: 52 },
 } as const;

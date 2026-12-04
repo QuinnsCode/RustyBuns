@@ -289,6 +289,10 @@ body > .gc-dialog .dr-word svg { width: 18px; height: 18px; flex: none; }
 body > .gc-dialog .dr-hw { flex: none; width: var(--hw-w); height: var(--hw-h); background: var(--hw-up) center / 100% 100% no-repeat; filter: drop-shadow(0 2px 0 #000); }
 body > .gc-dialog .gc-reset:hover .dr-hw, body > .gc-dialog .gc-reset:focus-visible .dr-hw { background-image: var(--hw-lift); }
 body > .gc-dialog .gc-reset:active .dr-hw { background-image: var(--hw-down); }
+/* The guard's DEFAULTS, engraved under its well at the sheet's caption size, whatever scale the guard is drawn at. */
+body > .gc-dialog[data-menu=guard] .dr-hw { position: relative; margin-bottom: 14px; }
+body > .gc-dialog[data-menu=guard] .dr-hw::after { content: "DEFAULTS" / ""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 2px;
+  font: 700 11px/1 ui-monospace, Menlo, monospace; letter-spacing: 0.14em; color: #c4cad6; text-shadow: 0 -1px 0 #000, 0 1px 0 #ffffff1a; }
 /* Desktop: the section tapes a size up, so they read at arm's length. */
 @media (min-width: 600px) {
   body > .gc-dialog .gc-sec-h > span:not(.gc-chev) { padding: 4px 13px 4px 16px; font-size: 13px; }
@@ -327,7 +331,7 @@ body > .gc-dialog .gc-reset:active .dr-hw { background-image: var(--hw-down); }
    and CH 04 Music at the right under the station display), and Reset closes the left column, both columns ending level. */
 @media (max-height: 480px) and (min-width: 700px) {
   body > .gc-dialog { padding: 4px 12px; }
-  body > .gc-dialog .gc-card { width: min(820px, 100%); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 12px; gap: 5px 12px; align-content: start; padding-bottom: 4px;
+  body > .gc-dialog .gc-card { width: min(820px, 100%); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 12px; gap: 5px 12px; align-content: start; padding-bottom: 2px;
     grid-template-areas: "head head" "pre mon" "keys tilt" "sway music" "reset music"; }
   body > .gc-dialog .gc-sec-h { min-height: 0; padding-top: 1px; padding-bottom: 1px; }
   body > .gc-dialog .gc-chev { width: 38px; height: 20px; }
@@ -353,7 +357,9 @@ body > .gc-dialog .gc-reset:active .dr-hw { background-image: var(--hw-down); }
   body > .gc-dialog .gc-sec[data-sec="music"] { grid-area: music; }
   body > .gc-dialog .gc-reset { grid-area: reset; align-self: end; min-height: 0; padding: 1px 18px 1px 22px; }
   body > .gc-dialog .dr-hw { width: calc(var(--hw-w) * 0.75); height: calc(var(--hw-h) * 0.75); }
-  body > .gc-dialog[data-menu=guard] .dr-hw { width: calc(var(--hw-w) * 0.62); height: calc(var(--hw-h) * 0.62); }
+  body > .gc-dialog[data-menu=guard] .dr-hw { width: calc(var(--hw-w) * 0.62); height: calc(var(--hw-h) * 0.62); margin: 0 0 0 96px; }
+  /* Here DEFAULTS sits beside the guard, so the strip stays one row high. */
+  body > .gc-dialog[data-menu=guard] .dr-hw::after { top: 50%; left: auto; right: 100%; margin: 0 10px 0 0; transform: translateY(-50%); }
 }
 /* Desktop and tablet: the sheet goes two columns as on a phone on its side, so it shows down to Reset without a scroll.
    The station display and VU run across the top like a radio's dial window with the preset keys beside it; then the
