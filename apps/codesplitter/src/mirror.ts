@@ -110,8 +110,59 @@ export async function git(args: string[], cwd?: string, env: Record<string, stri
     // Never wait on a prompt: a remote that wants a password it doesn't have is a failed try.
     env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND ?? "ssh -o BatchMode=yes -o ConnectTimeout=15", ...env },
   });
-  const [code, out, err] = await Promise.all([p.exited, new Response(p.stdout).text(), new Response(p.stderr).text()]);
-  return { code, out, err: err.trim() };
+  const s = await settle(p);
+  // Named by its command, never its whole argv: a mirror's URL can carry a password.
+  const cmd = args.find((a, i) => !a.startsWith("-") && !["-c", "-C"].includes(args[i - 1] ?? "")) ?? "";
+  const lost = s.code === null ? `git ${cmd} finished, but its exit was never heard` : !s.out || !s.err ? `git ${cmd} exited ${s.code}, but its output never closed` : null;
+  if (lost) { console.warn(`${lost}: taken as a failed run (#7155)`); return { code: s.code || 1, out: "", err: lost }; }
+  // Decoded as Response.text() did: a leading BOM is dropped (git-ends.test.ts pushes a file that starts with one).
+  const text = (b: Buffer | null) => (b ? new TextDecoder().decode(b) : "");
+  return { code: s.code ?? 1, out: text(s.out), err: text(s.err).trim() };
+}
+
+/** How long a process's exit, or the end of its output, may lag the other. */
+const LAG = 2_000;
+/**
+ * A spawned process's exit code and output. Now and then Bun never hears one of the two (#7155: on CI a git exited
+ * 0 with its pipes never closing, and another stayed a zombie with its pipes closed, and a push's landing, with
+ * every branch read queued behind it, waited for good). So whichever comes first, the other gets LAG: then it's
+ * null, the pipes close and the process is killed. shell-bun's gitHttp keeps a copy (this file is in the Worker
+ * bundle, which can't import that package).
+ */
+async function settle(p: { pid: number; exited: Promise<number>; stdout: ReadableStream<Uint8Array>; stderr: ReadableStream<Uint8Array>; kill(): void }) {
+  const out = drain(p.stdout), err = drain(p.stderr), output = Promise.all([out.bytes, err.bytes]);
+  // Bun can miss both for a child that has finished (it stays a zombie): neither heard, the system is asked now and then.
+  let poll: ReturnType<typeof setInterval> | undefined;
+  const gone = new Promise<void>((ok) => { poll = setInterval(() => { if (!stillRuns(p.pid)) ok(); }, LAG); });
+  await Promise.race([p.exited, output, gone]);
+  clearInterval(poll);
+  let late: ReturnType<typeof setTimeout> | undefined;
+  const missed = new Promise<null>((ok) => { late = setTimeout(() => { out.stop(); err.stop(); ok(null); }, LAG); });
+  const [code, [o, e]] = await Promise.all([Promise.race([p.exited, missed]), output]);
+  clearTimeout(late);
+  if (code === null) p.kill();
+  return { code, out: o, err: e };
+}
+/** Whether process `pid` still runs: asked of ps, which spawnSync waits on itself, so its answer can't be missed. A zombie has finished; with no ps to ask (Windows), it runs. */
+function stillRuns(pid: number) {
+  try {
+    const r = Bun.spawnSync(["ps", "-o", "stat=", "-p", String(pid)], { stdout: "pipe", stderr: "ignore" });
+    return r.exitCode === 0 && !r.stdout.toString().trim().startsWith("Z");
+  } catch { return true; }
+}
+/** A pipe's bytes, or null once stop() gives up on it. */
+function drain(s: ReadableStream<Uint8Array>) {
+  const reader = s.getReader(), parts: Uint8Array[] = [];
+  let stopped = false;
+  const bytes = (async () => {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (stopped) return null;
+      if (done || !value) return Buffer.concat(parts);
+      parts.push(value);
+    }
+  })();
+  return { bytes, stop() { stopped = true; reader.cancel().catch(() => {}); } };
 }
 async function must(args: string[], cwd?: string, env?: Record<string, string>) {
   const r = await git(args, cwd, env);
