@@ -59,6 +59,7 @@ import { tierOf } from "./tiers.ts";
 import { menuDir, menuStep } from "./menu-nav.ts";
 import { book, cardTurn, fly, penSound, pressed, soak, thumb, turnLeaf } from "./page.ts";
 import { emblem, frame as ring, inkUrl, seal, tear } from "./ornaments.ts";
+import { stitchUrl } from "./stitch.ts";
 import { quill } from "./quill.ts";
 import { answer as answerBook, holdOf, lossBeats, momentFor, notesOf, signedOf, spendInk, tally, type Beat, type Ctx, type Moment } from "./book.ts";
 import { bookParty, type Seat } from "./book-party.ts";
@@ -1266,7 +1267,7 @@ function drawJournal(edit = true) {
   if (!j) return;
   drawDemand();
   // a chapter's ribbon carries its word, and on a phone the closed ones only its initial, stitched like a monogram
-  $("#journalTabs").innerHTML = TABS.map(([id, label]) => `<button class="ribbon r-${id}${tab === id ? " on" : ""}" data-tab="${id}" aria-pressed="${tab === id}" title="${label}" aria-label="${label}"><span class="ri" aria-hidden="true">${label[0]}</span><span class="rl">${label}</span></button>`).join("");
+  $("#journalTabs").innerHTML = TABS.map(([id, label]) => `<button class="ribbon r-${id}${tab === id ? " on" : ""}" style="--em:${stitchUrl(id)}" data-tab="${id}" aria-pressed="${tab === id}" title="${label}" aria-label="${label}"><span class="ri" aria-hidden="true">${label[0]}</span><span class="rl">${label}</span></button>`).join("");
   $("#runningHead").textContent = TABS.find(([id]) => id === tab)?.[1] ?? ""; // the bookmark takes the chapter's colour
   for (const [c] of TABS) $("#journal").querySelector(".tome")?.classList.toggle(`c-${c}`, c === tab);
   const body = $("#journalBody");

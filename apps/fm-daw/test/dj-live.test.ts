@@ -2,11 +2,12 @@
 // link the decks give, presses Play and hears deck A's track; the DJ brings deck B in on the crossfader and the
 // listener hears it and sees it on the track list; the DJ stops and the listener's page says the set is over.
 // The real worker and Listen Durable Object run in-process on shell-bun (as on Cloudflare); the pages come from vite.
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { durableObject, serve } from "@rustybuns/shell-bun";
-import { chromePath, launchChrome, load, openTab, startVite, waitFor, type Tab } from "../../../scripts/chrome.ts";
+import { chromePath, launchChrome, load, startVite, waitFor, type Tab } from "../../../scripts/chrome.ts";
+import { closeTabs, openTab } from "./browser-kit.ts";
 import worker from "../src/worker.ts";
 import Listen, { CLOSE_FULL, CLOSE_NOT_YOURS } from "../src/listen.ts";
 import Lobby, { monthOf } from "../src/lobby.ts";
@@ -59,6 +60,7 @@ beforeAll(async () => {
   vite = dev.url.replace(/\/$/, "");
 });
 afterAll(() => { chrome?.stop(); dev?.stop(); });
+afterEach(closeTabs);
 
 type Heard = { name: string; live: boolean; over: boolean; ears: number; cues: { name: string }[]; bytes: number; playing: boolean; time: number; level: number };
 

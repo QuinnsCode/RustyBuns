@@ -27,7 +27,7 @@ const PLAYED: SpotKind[] = ["keys", "bass", "piano"];
 export const ACTIONS: Action[] = [
   { key: "WASD", does: "Walk (or the left stick)", icon: "move", where: "walk", table: "Walk" },
   { key: "Mouse", does: "Look (or the right stick)", icon: "eye", where: "walk", table: "Look" },
-  { key: "Shift", does: "Hold to speed walk", icon: "footprints", where: "walk", table: "Speed walk" },
+  { key: "Shift", does: "Hold to run (or the left stick in, the right trigger, or the touch stick pushed to its edge)", icon: "footprints", where: "walk", table: "Run" },
   { key: "Space", does: "Hop", icon: "arrow-up", where: "walk", strip: 3, short: "hop", table: "Hop; seated, stand up" },
   { key: "E", does: "Sit at the instrument or seat in front of you (or click it)", icon: "armchair", where: "walk", strip: 1, short: "sit", table: "Sit at a spot" },
   { key: "V", does: "First person, or over the shoulder", icon: "switch-camera", where: "walk", strip: 4, short: "camera" },

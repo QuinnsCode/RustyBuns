@@ -17,19 +17,21 @@ import "../brand.css";
 import "./studio.css";
 import * as THREE from "three";
 import { DEFAULTS, loadPad, mountControls, type Settings } from "@rustybuns/game-controls";
+import { RUN_PAD, runHeld } from "../studio/walk.ts";
 import { clamp, lerp } from "@rustybuns/util";
 import { defaultAvatar } from "@rustybuns/util/avatar";
 import workletUrl from "../amp/worklet.ts?worker&url";
 import deskWorkletUrl from "./desk-worklet.ts?worker&url";
 import type { ToDesk } from "./desk-worklet.ts";
 import { WallLine, moduleButtons } from "./wall-page.ts";
-import { menuCard, menuLesson, speakersButton, tapTips } from "./menu-card.ts";
+import { keysList, menuCard, menuLesson, speakersButton, tapTips } from "./menu-card.ts";
+import { mountRoomStates, padCard } from "../room-states.ts";
 import { boardWords, chalkboard } from "./chalkboard.ts";
 import { PANELS, type Panel } from "../../circuits/wall-panels.ts";
 import { Desk, deskFor, deskOps, deskPlays, playerId, seshDesk, seshShape, shapeAt, shapeName, shapeOps, withChannel, withReturn, withSend, withShape, type Player, type ShapeAt, type Source } from "../mixer.ts";
 import { closeShape, openShape, refreshShape } from "../ui/shape-overlay.tsx";
 import { apply, decodeServer, type Live, type Project } from "../project.ts";
-import { connect, roomName, type Net } from "../ui/net.ts";
+import { connect, roomName, type Net, type NetStatus } from "../ui/net.ts";
 import { localMe, myKey, savedLook } from "../ui/me.ts";
 import { Band } from "../studio/band.ts";
 import { figure, type Figure } from "../studio/figure.ts";
@@ -191,6 +193,29 @@ function sayBody(now: number) {
   sentAt = now; sentBody = key;
   net.live(b);
 }
+// ---- what shows over the room once you are in: paused, away, the line lost (../room-states.ts) ----
+/** The sesh's line as it last stood (offline before any sesh: there is none). */
+let lineNow: NetStatus["state"] = "offline";
+const states = mountRoomStates({
+  parent: document.body,
+  items: () => [
+    { id: "lesson", label: lessons.state() ? "Leave the lesson" : "Start the lesson", icon: "graduation-cap", run: () => { if (lessons.state()) lessons.leave(); else lessons.start("guitar"); lessonShown(); play(); } },
+    { id: "keys", label: "Keys", icon: "keyboard", detail: keysList },
+    { id: "settings", label: "Settings", icon: "settings", run: () => controls.open() },
+    { id: "sound", label: speakersUp ? "Sound: speakers down" : "Sound: speakers up", icon: "volume-2", run: () => void speakers(!speakersUp).then(() => states.refresh()) },
+    { id: "leave", label: "Leave room", icon: "log-out", run: () => { location.href = sesh ? `/jam.html?room=${encodeURIComponent(sesh)}` : "/door.html"; } },
+  ],
+  resume: () => play(),
+  back: () => play(),
+  retry: () => net?.retry(),
+  // the sesh sends its gear room whole on the way back in (onStatus below), over what was done here meanwhile
+  safe: "What you change here now stays on this page only. When the line is back, the room comes back as the sesh has it.",
+  buttonLeft: "94px",
+  coveredBy: () => controls.isOpen(),
+  canIdle: () => phase === "play",
+  onIdle: () => document.exitPointerLock?.(),
+});
+
 if (sesh) {
   room.sent = (step) => net?.studio(step);
   net = connect({
@@ -200,6 +225,8 @@ if (sesh) {
     onChat(m) { if (m.t === "chat") { me = m.you; drawn = ""; } },
     // in (again): ask the World for its gear room, which it sends unasked only once someone has used it
     onStatus(s) {
+      states.line(s);
+      lineNow = s.state;
       if (s.state !== "online") asked = false; else if (!asked) { asked = true; net?.studio({ t: "drop" }); }
       if (s.state === "online" && s.peers > peersIn) wear();
       peersIn = s.state === "online" ? s.peers : 0;
@@ -212,7 +239,8 @@ if (sesh) {
   });
 }
 
-let phase: "menu" | "play" | "desk" | "sheet" | "modules" = "menu";
+// menu: the start card, once, on the way in; pause: the pause menu (Esc, a pad's Start, the pause button)
+let phase: "menu" | "pause" | "play" | "desk" | "sheet" | "modules" = "menu";
 let ctl: Settings = DEFAULTS;
 let flash = { text: "", until: 0 };
 let dragging: { id: string; knob: string } | null = null;
@@ -224,6 +252,7 @@ const pad = loadPad(CONTROLS, [
   { id: "turnRight", label: "Turn it right", button: 5 },
   { id: "sheet", label: "A pedal's build sheet", button: 3 },
   { id: "show", label: "Show me: a lesson's next step", button: 2 },
+  ...RUN_PAD,
 ]);
 
 // ---- the scene ----
@@ -415,7 +444,8 @@ document.addEventListener("keydown", (e) => {
   if (e.repeat) return;
   if (e.code === "KeyM") void speakers(!speakersUp);
   if (e.code === "Escape" && phase === "sheet") { sheet.close(); return; }
-  if (e.code === "Tab" && phase !== "menu") { e.preventDefault(); openDesk(phase !== "desk"); return; }
+  if (e.code === "Escape" && phase === "pause") { play(); return; }
+  if (e.code === "Tab" && phase !== "menu" && phase !== "pause") { e.preventDefault(); openDesk(phase !== "desk"); return; }
   if (e.code === "KeyN" && (phase === "play" || phase === "modules")) { openModules(phase === "play"); return; }
   if (e.code === "Escape" && phase === "modules") { openModules(false); return; }
   if (phase !== "play") return;
@@ -447,9 +477,19 @@ document.addEventListener("drop", (e) => {
   });
 });
 addEventListener("blur", () => { keys.clear(); dragging = null; });
-document.addEventListener("pointerlockchange", () => { if (!locked() && phase === "play") { phase = "menu"; menu(); } });
+// the mouse let go in the room: Esc is the pause menu; another window or tab taking it is away, not a pause. Which it
+// was shows a moment later: Esc leaves the page focused and in view.
+document.addEventListener("pointerlockchange", () => {
+  if (locked() || phase !== "play" || states.isAway) return;
+  keys.clear();
+  setTimeout(() => {
+    if (locked() || phase !== "play" || states.isAway) return;
+    if (document.visibilityState !== "visible" || !document.hasFocus()) states.away(true); else pause();
+  }, 150);
+});
+function pause() { if (phase === "play") { phase = "pause"; menu(); document.exitPointerLock?.(); } }
 
-function menu() { $("menu").hidden = phase !== "menu"; $("desk").hidden = phase !== "desk"; $("modules").hidden = phase !== "modules"; if (phase !== "sheet") sheet.el.hidden = true; }
+function menu() { $("menu").hidden = phase !== "menu"; states.pause(phase === "pause"); states.button.hidden = phase !== "play"; $("desk").hidden = phase !== "desk"; $("modules").hidden = phase !== "modules"; if (phase !== "sheet") sheet.el.hidden = true; }
 
 // ---- a build sheet (../kit/sheet.ts): B, or the pad's Y, on a pedal on the wall, a module in the case, or either in your hand ----
 const sheet = new BuildSheet(() => { if (phase === "sheet") play(); });
@@ -466,27 +506,10 @@ function openSheetHere() {
   const p = pedalAt(room), m = p ? null : moduleAt(room);
   if (p) void openSheet(p); else if (m) void openModuleSheet(m); else say(no("Look at a pedal or a sound wall module, or hold one, for its build sheet"));
 }
-function play() { phase = "play"; menu(); lock(); }
+function play() { phase = "play"; states.away(false); menu(); lock(); }
 
-// ---- a pad on the start card: the d-pad or the left stick moves through its titles and buttons, A opens a section or
-// presses the button (Walk in when none is picked), Start walks in; in the room, Start brings the card back ----
-const PAD_A = 0, PAD_START = 9, PAD_UP = 12, PAD_DOWN = 13;
-let padStick = 0;
-function padMenu(gp: { left: { y: number }; raw: number[] }) {
-  const dir = Math.abs(gp.left.y) > 0.5 ? Math.sign(gp.left.y) : 0, flick = dir !== padStick ? dir : 0;
-  padStick = dir;
-  const move = gp.raw.includes(PAD_DOWN) ? 1 : gp.raw.includes(PAD_UP) ? -1 : flick;
-  const card = $("menu"), stops = [...card.querySelectorAll<HTMLElement>("summary, button")].filter((e) => e.getClientRects().length);
-  const at = stops.findIndex((e) => e === document.activeElement);
-  if (move) {
-    const to = stops[at < 0 ? (move > 0 ? 0 : stops.length - 1) : clamp(at + move, 0, stops.length - 1)];
-    card.classList.add("pad");
-    to?.focus();
-    to?.scrollIntoView({ block: "nearest" });
-  }
-  if (gp.raw.includes(PAD_START)) play();
-  else if (gp.raw.includes(PAD_A)) (stops[at] ?? $("play")).click();
-}
+// ---- a pad (../room-states.ts padCard) on the start card or the pause menu: Start walks in or resumes; in the room, Start pauses ----
+const PAD_START = 9;
 
 // ---- the front door's "First lesson" (paths.ts, ?lesson=guitar): lesson one starts itself, its card and its marker as
 // in the jam room (../studio/lessons.ts). Only the ones on the guitar rig already here (RIG_LESSONS): the others bring a
@@ -530,8 +553,11 @@ function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   const gp = pad.poll();
-  if (phase === "menu") padMenu(gp);
-  else if (phase === "play" && gp.raw.includes(PAD_START)) { phase = "menu"; menu(); document.exitPointerLock?.(); }
+  if (gp.raw.length) states.poke();
+  if (states.isAway) { if (gp.raw.length) play(); }
+  else if (phase === "menu") { if (padCard(gp, $("menu"), $("play")) === "start") play(); }
+  else if (phase === "pause") { const card = states.active; if (card && padCard(gp, card, card.querySelector(".rs-resume")) === "start") play(); }
+  else if (phase === "play" && gp.raw.includes(PAD_START)) pause();
   if (phase === "play") {
     const k = 2.4 * dt;
     room.you.pitch = clamp(room.you.pitch - gp.right.y * k * ctl.lookY * (ctl.invertY ? -1 : 1), -1.35, 1.25);
@@ -542,7 +568,7 @@ function frame(now: number) {
     if (gp.pressed.has("sheet")) openSheetHere();
     if (gp.pressed.has("show")) lessonCard.show();
     const on = (c: string) => (keys.has(c) ? 1 : 0);
-    step(room, dt, { forward: on("KeyW") - on("KeyS") || -gp.left.y, right: on("KeyD") - on("KeyA") || gp.left.x, turn: -gp.right.x * k * ctl.lookX });
+    step(room, dt, { forward: on("KeyW") - on("KeyS") || -gp.left.y, right: on("KeyD") - on("KeyA") || gp.left.x, turn: -gp.right.x * k * ctl.lookX, run: runHeld(keys, gp.held) });
   }
   save();
   sayBody(now);
@@ -642,6 +668,12 @@ const harness = {
   board: () => board.words(),
   /** Into the room, without asking for the mouse. */
   start: () => { phase = "play"; menu(); },
+  /** What shows over the room: the phase, and paused, away or the line lost (../room-states.ts). */
+  states: () => ({ phase, line: sesh ? lineNow : null, ...states.state() }),
+  /** Esc in the room: the pause menu (in the room only). */
+  pause: () => { pause(); return { phase, ...states.state() }; },
+  /** Idle ran out: the away line. */
+  away: () => { states.away(true); return { phase, ...states.state() }; },
   /** Walk to (x, z); the seconds it took. The rack is the back wall (z = -3), the door end is z = 3. */
   walkTo: (x: number, z: number) => walkTo(room, x, z),
   /** Look to `yaw` degrees (0 is at the rack) and `pitch` degrees up. */
@@ -678,9 +710,9 @@ const harness = {
 };
 window.qstudio = harness;
 
-mountControls({
+const controls = mountControls({
   key: CONTROLS, pad, parent: $("controls-host"), title: "Controls", skin: "house",
-  keys: [["WASD / left stick", "Walk"], ["Mouse / right stick", "Look"], ["Click / F", "Pick up, set down, take or plug a cable"], ["Drag on a knob", "Turn it"], ["Q / E", "Turn what you hold"], ["B", "A pedal's or module's build sheet"], ["Right-click / G", "Let go of a cable"], ["M", "Speakers up or down"], ["Tab", "The desk"], ["N", "A new sound wall module"], ["Esc", "Let go of the mouse"]],
+  keys: [["WASD / left stick", "Walk"], ["Shift / left stick in / right trigger", "Run"], ["Mouse / right stick", "Look"], ["Click / F", "Pick up, set down, take or plug a cable"], ["Drag on a knob", "Turn it"], ["Q / E", "Turn what you hold"], ["B", "A pedal's or module's build sheet"], ["Right-click / G", "Let go of a cable"], ["M", "Speakers up or down"], ["Tab", "The desk"], ["N", "A new sound wall module"], ["Esc", "Let go of the mouse"]],
   onChange: (s) => { ctl = s; },
   onToggle: (open) => { if (open) document.exitPointerLock?.(); },
 });

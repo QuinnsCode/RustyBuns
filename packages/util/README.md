@@ -60,11 +60,15 @@ A PR that deletes more than it adds is the goal. codeSplitter's own helpers are 
   is a row in `PORTS` (`@rustybuns/util/ports`), one number per service; `portArg` reads `--port 4790` or `--port manual`. `hex`, `b64url`, `digest` and `sha256`
   are `@rustybuns/util/bytes`. Don't write a local `const json = ...` again.
 - Email goes out through `sendMail(env, msg)` in `@rustybuns/util/mail`, over the `send_email` binding
-  (`EMAIL: { type: "send_email", allowedSenderAddresses: [from] }` in rustybuns.config.ts) from `EMAIL_FROM` (#6964).
+  (`EMAIL: { type: "send_email", allowedSenderAddresses: [MAIL_FROM] }` in rustybuns.config.ts) from `MAIL_FROM`
+  (`no-reply@qntbr.com`), or from `EMAIL_FROM` when the app sets its own (#6964).
   `msg` is one `Mail` (the guard a fake binding in a test reads back too): `to`, `subject`, `text`, optional `html` and
   sender `name`; `linkMail(to, subject, lines, link)` builds the house account email. It never throws: `""` when it went,
   else why not, logged (no binding, so dev and tests send nothing; a wrong shape; the binding's error). `mailOn(env)` says
-  whether mail is on. Don't call `env.EMAIL.send` by hand.
+  whether mail is on (the binding is there). Don't call `env.EMAIL.send` by hand.
+- Email comes in through `onEmail(handler)` in `@rustybuns/util/mail-in`, as the Worker's `email` export for
+  `worker.email` in rustybuns.config.ts (#7005). It reads `message.raw` once, parses it with postal-mime and hands the
+  handler one `Inbound` (envelope `from`/`to`, `subject`, `text`, `html`, `name`); a wrong shape gets `setReject`.
 - Wall clocks in a time zone are `@rustybuns/util/zone`: `Zone` (the guard for "Europe/London"), `wall(t, tz)` (what a
   clock there reads) and `fromWall(y, m, d, h, mi, tz)` (the moment it reads that), with only Intl. Don't hand-roll offsets.
 - What a route answers is one guard that both the server and the page import (`apps/park-hide-seek/src/api.ts`,

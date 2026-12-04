@@ -53,6 +53,8 @@ export interface Link<Out> {
   readonly open: boolean;
   /** Close for good: no retry, no callbacks. */
   close(code?: number, reason?: string): void;
+  /** Waiting to retry after a close: try now instead. Open, opening or closed for good: nothing. */
+  retry(): void;
 }
 
 /** Open a socket to `url` (a function is called on every try) and keep it, as `opts` says. */
@@ -105,6 +107,11 @@ export function connectSocket<In, Out>(url: string | URL | (() => string | URL),
       return false;
     },
     get open() { return ws?.readyState === WebSocket.OPEN; },
+    retry() {
+      if (closed || ws) return;
+      clearTimeout(timer);
+      connect();
+    },
     close(code = 1000, reason = "") {
       closed = true;
       clearTimeout(timer);

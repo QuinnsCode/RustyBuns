@@ -117,7 +117,7 @@ function watch(dids: string[], collections: string[], list: HTMLElement, state: 
       return Math.min(30_000, 1000 * 2 ** tries);
     },
   });
-  return { send: link.send, get open() { return link.open; }, close: (...a) => { clearInterval(tick); link.close(...a); } };
+  return { send: link.send, get open() { return link.open; }, retry: link.retry, close: (...a) => { clearInterval(tick); link.close(...a); } };
 }
 
 // Signing in. The OAuth client loads after the page, so reading never waits on it.
