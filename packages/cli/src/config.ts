@@ -859,9 +859,12 @@ export interface RustyBunsConfig {
    * Where Alchemy keeps this app's deploy state. "shared" (the default) links
    * `.alchemy/state` into the repo's git dir, so every worktree and the main
    * checkout share it and deleting a worktree doesn't lose it; one deploy at a
-   * time holds it. "project" keeps it in this directory's `.alchemy/state`.
+   * time holds it. "project" keeps it in this directory's `.alchemy/state`. "postgres" keeps it in
+   * Postgres (Alchemy's postgresState), so CI and every machine see one state; its URL is
+   * ALCHEMY_STATE_DATABASE_URL, named in .env.schema (needs experimental.wheel), and
+   * `{ postgres: { urlOp } }` resolves it from 1Password. Read by state-store.ts's StateStore guard.
    */
-  state?: "shared" | "project";
+  state?: "shared" | "project" | "postgres" | { postgres: { urlOp?: string } };
   /** Opt-in features that may change or go away between releases. */
   experimental?: {
     /**
