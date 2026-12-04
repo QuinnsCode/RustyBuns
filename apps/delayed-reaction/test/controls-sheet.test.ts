@@ -1,5 +1,5 @@
 // The Controls sheet in the running page, in headless Chrome over CDP (scripts/chrome.ts), every channel open: on a desktop
-// it shows down to Reset without a scroll, on a phone held upright its header stays pinned at the top while it scrolls, and
+// and on a phone on its side it shows down to Reset without a scroll, on a phone held upright its header stays pinned at the top while it scrolls, and
 // the station display prints its numbers at 10 px or more at every size.
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
@@ -94,3 +94,14 @@ for (const [w, h] of [[390, 844], [844, 390], [1280, 720]]) {
     await s.close();
   });
 }
+
+test("on a phone on its side the sheet shows down to Reset without a scroll", async () => {
+  const s = await sheet(844, 390, true);
+  const m = await s.read<{ bottom: number; vh: number; scroll: number }>(`(() => {
+    const card = document.querySelector(".gc-dialog .gc-card");
+    return { bottom: document.querySelector(".gc-dialog .gc-reset").getBoundingClientRect().bottom, vh: innerHeight, scroll: card.scrollHeight - card.clientHeight };
+  })()`);
+  expect(m.bottom).toBeLessThanOrEqual(m.vh);
+  expect(m.scroll).toBe(0);
+  await s.close();
+});

@@ -99,7 +99,7 @@ export function vuMeter(label = "VU") {
   // -5 and -3 keep their ticks but not their numbers, so the others print big enough to read on a phone.
   for (const [text, v] of [["-20", 0], ["-10", 0.3], ["", 0.5], ["", 0.62], ["0", 0.8], ["+3", 1]] as const) {
     const hot = v >= 0.8, c = hot ? LANE_COLOURS[0] : INK, [x1, y1] = pt(v, r - 6), [x2, y2] = pt(v, r), [tx, ty] = pt(v, r + 8);
-    marks += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="1.2"/><text x="${tx}" y="${ty}" text-anchor="middle" font-size="12.5" fill="${c}" fill-opacity=".9" font-family="${MONO}">${text}</text>`;
+    marks += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="1.2"/><text x="${tx}" y="${ty}" text-anchor="middle" font-size="14" fill="${c}" fill-opacity=".9" font-family="${MONO}">${text}</text>`;
   }
   const [ax, ay] = pt(0, r), [bx, by] = pt(0.8, r), [hx, hy] = pt(1, r);
   return svg(120, 80, `<defs><radialGradient id="vuf" cx="50%" cy="85%" r="80%"><stop offset="0" stop-color="#cfe6ff" stop-opacity=".18"/><stop offset="1" stop-color="#cfe6ff" stop-opacity="0"/></radialGradient></defs>
@@ -108,7 +108,7 @@ export function vuMeter(label = "VU") {
     <path d="M ${bx} ${by} A ${r} ${r} 0 0 1 ${hx} ${hy}" fill="none" stroke="${LANE_COLOURS[0]}" stroke-width="2.5"/>${marks}
     <g class="vu-needle"><line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - r + 2}" stroke="#f4f8ff" stroke-width="1.4" stroke-linecap="round"/></g>
     <rect x="${cx - 26}" y="${cy - 2}" width="52" height="17" fill="#0b0d12"/><circle cx="${cx}" cy="${cy}" r="4" fill="#16191f" stroke="${INK}" stroke-opacity=".4"/>
-    <text x="${cx}" y="${cy + 13}" text-anchor="middle" font-size="12.5" letter-spacing=".6" fill="${INK}" fill-opacity=".65" font-family="${MONO}">${label}</text>`, "vu");
+    <text x="${cx}" y="${cy + 13}" text-anchor="middle" font-size="13.5" letter-spacing=".4" fill="${INK}" fill-opacity=".65" font-family="${MONO}">${label}</text>`, "vu");
 }
 /** The needle's angle for a level, for the CSS rotate about the meter's pivot. */
 export const vuTurn = (level: number) => `${f(-50 + Math.min(1, Math.max(0, level)) * 100)}deg`;
@@ -256,7 +256,7 @@ const guarded = (state: "shut" | "lifted" | "thrown") => {
     <rect x="14" y="12" width="68" height="44" rx="5" fill="url(#hz)" stroke="#000"/><rect x="19" y="17" width="58" height="34" rx="3" fill="#0d0f14" stroke="#000"/>
     <circle cx="48" cy="34" r="7" fill="url(#cr)" stroke="#000"/><circle cx="48" cy="34" r="3" fill="#000"/>${bat}
     ${lid}<rect x="18" y="9" width="60" height="6" rx="3" fill="url(#cr)" stroke="#000"/>${[33, 48, 63].map((x) => `<path d="M${x} 9.5v5" stroke="#000" stroke-opacity=".6"/>`).join("")}
-    <text x="48" y="70" text-anchor="middle" font-size="12" font-weight="700" letter-spacing="1" font-family="${MONO}" fill="${INK}" fill-opacity=".78">DEFAULTS</text>`, 96, 72);
+    <text x="48" y="72" text-anchor="middle" font-size="16.5" font-weight="700" letter-spacing=".4" font-family="${MONO}" fill="${INK}" fill-opacity=".78">DEFAULTS</text>`, 96, 74);
 };
 const mushroom = (down: boolean) => dataUri(`<defs>${CHROME}<radialGradient id="mc" cx="40%" cy="32%"><stop offset="0" stop-color="#ffd0e4"/><stop offset=".35" stop-color="${LANE_COLOURS[0]}"/><stop offset="1" stop-color="#5a1030"/></radialGradient></defs>
   <circle cx="26" cy="27" r="24" fill="#000" fill-opacity=".55"/><circle cx="26" cy="26" r="24" fill="url(#cr)" stroke="#000"/><circle cx="26" cy="26" r="19" fill="#08090c" stroke="#000"/>
@@ -269,7 +269,7 @@ const rotary = (turned: boolean) => dataUri(`<defs>${CHROME}<radialGradient id="
   <circle cx="26" cy="31" r="6" fill="url(#cr)" stroke="#000"/>`, 52, 52);
 export const RESET_TAKES = {
   key: { up: keySwitch(false), lift: keySwitch(false), down: keySwitch(true), w: 48, h: 57 },
-  guard: { up: guarded("shut"), lift: guarded("lifted"), down: guarded("thrown"), w: 96, h: 72 },
+  guard: { up: guarded("shut"), lift: guarded("lifted"), down: guarded("thrown"), w: 96, h: 74 },
   mushroom: { up: mushroom(false), lift: mushroom(false), down: mushroom(true), w: 52, h: 52 },
   dial: { up: rotary(false), lift: rotary(false), down: rotary(true), w: 52, h: 52 },
 } as const;
