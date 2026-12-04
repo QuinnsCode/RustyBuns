@@ -1,9 +1,11 @@
 import { expect, test } from "bun:test";
-import { DEFAULT_LOOK, lookFrom } from "../src/ui/look.ts";
+import { lookFrom } from "../src/ui/look.ts";
 
-test("?look= picks a take; anything else gets the default", () => {
-  expect(lookFrom("?look=d")).toBe("d");
-  expect(lookFrom("?look=z")).toBe(DEFAULT_LOOK);
-  expect(lookFrom("?look=")).toBe(DEFAULT_LOOK);
-  expect(lookFrom("")).toBe(DEFAULT_LOOK);
+test("no ?look= gets the control panel (d); a, b and c stay on the flag", () => {
+  expect(lookFrom("")).toBe("d");
+  expect(lookFrom("?look=")).toBe("d");
+  expect(lookFrom("?look=z")).toBe("d");
+  expect(lookFrom("?look=a")).toBe("a");
+  expect(lookFrom("?look=b")).toBe("b");
+  expect(lookFrom("?look=c")).toBe("c");
 });
