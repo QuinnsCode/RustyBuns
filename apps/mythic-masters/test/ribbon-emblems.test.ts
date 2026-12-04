@@ -17,7 +17,10 @@ test.skipIf(!chromePath())("on a phone each closed ribbon shows its own sewn emb
     expect(await tab.eval<boolean>(`mythicMasters.journey.begin(["hodag", "squonk", "agropelter"])`)).toBe(true);
     await tab.eval("mythicMasters.journey.journal(true)");
     await waitFor(tab, "the journal's ribbons", "document.querySelectorAll('#journalTabs .ribbon:not(.on) .ri').length === 3");
-    await new Promise((r) => setTimeout(r, 1200)); // the page turn settles
+    // the book swings open (page.ts swing): until it lies flat the ribbons are on a sheet turned edge-on, off the
+    // screen; a fixed wait ran out before it did on a loaded runner
+    await waitFor(tab, "the book to lie open", "[...document.querySelectorAll('#journal .paper')].every((p) => p.getAnimations().every((a) => a.playState === 'finished'))",
+      30_000, "[...document.querySelectorAll('#journalTabs .ribbon')].map((b) => { const o = b.getBoundingClientRect(); return [b.dataset.tab, Math.round(o.left), Math.round(o.right)]; })");
 
     const boxes = await tab.eval<Box[]>(`[...document.querySelectorAll('#journalTabs .ribbon:not(.on)')].map((b) => {
       const r = b.querySelector('.ri').getBoundingClientRect(), o = b.getBoundingClientRect();
