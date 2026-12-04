@@ -1,5 +1,5 @@
 // Load In's gear, grown in code: speakers, a sub, a wedge, stands, guitar amps, a rolling amp rack, cases, a cable
-// ramp, a generator, a distro box, a mixer, a mic stand, a guitar, a DI box, a hung line array box, a front fill, a sand cart, a jerry can, the desert rigs' horn boxes (a synergy horn, a tapped horn, a triple-21 sub, a tri-amp top and bass), and a DJ booth's media player deck, direct-drive turntable and four-channel mixer, and a club media player and a four-channel analog club mixer with twin filters; and, outside the catalog, a studio's stompbox (`stompbox`). Generic boxes named for what they are, at
+// ramp, a generator, a distro box, a mixer, a mic stand, a guitar, a DI box, a hung line array box, a front fill, a sand cart, a jerry can, the desert rigs' horn boxes (a synergy horn, a tapped horn, a triple-21 sub, a tri-amp top and bass), and a DJ booth's media player deck, direct-drive turntable and four-channel mixer, and a club media player and a four-channel analog club mixer with twin filters, and a band's backline (a bass combo, a guitar combo, the drum kit: backline.ts); and, outside the catalog, a studio's stompbox (`stompbox`). Generic boxes named for what they are, at
 // the real sizes of #4849's table (width x height x depth = x, y, z, in metres), feet on the floor at y = 0,
 // centred on x and z, the front facing +z. Each app brings its own materials (`GearLook`, one per slot).
 //
@@ -29,6 +29,7 @@ import { mergeGeometries, mergeVertices, toCreasedNormals } from "three/examples
 import type { ConnectorType, Gender } from "@rustybuns/util/connectors";
 import { PANELS } from "./panels.ts";
 import { type Piece, type Ring, R, along, box, loft } from "./shapes.ts";
+import { backlineKit, bassCombo, guitarCombo } from "./backline.ts";
 import { socketPieces } from "./sockets.ts";
 
 export type GearId = keyof typeof GEAR_SIZES;
@@ -88,6 +89,11 @@ export const GEAR_SIZES = {
   "triple-21-sub": [1.479, 0.696, 1.218],
   "tri-amp-top": [0.574, 0.825, 0.773],
   "tri-amp-bass": [0.574, 0.825, 0.773],
+  // band night's backline (#7084, backline.ts): the bass combo (BA-210 V2), the guitar combo (Blues Junior IV) and the
+  // studio drum kit with its throne, as drums.ts builds it
+  "bass-amp": [0.508, 0.63, 0.381],
+  "guitar-combo": [0.457, 0.406, 0.249],
+  "drum-kit": [2.28, 1.49, 1.84],
 } as const satisfies Record<string, THREE.Vector3Tuple>;
 
 export const GEAR_IDS = Object.keys(GEAR_SIZES) as GearId[];
@@ -3514,7 +3520,8 @@ const whole = (id: GearId) => (): Build => {
   return b;
 };
 
-const BUILDERS: Record<GearId, (height: number) => Build> = {
+/** Every id's builder but the drum kit's, which drums.ts builds whole (`backlineKit`). */
+const BUILDERS: Record<Exclude<GearId, "drum-kit">, (height: number) => Build> = {
   "top-12-powered": whole("top-12-powered"),
   "top-15-passive": whole("top-15-passive"),
   "sub-18": whole("sub-18"),
@@ -3565,6 +3572,8 @@ const BUILDERS: Record<GearId, (height: number) => Build> = {
   "triple-21-sub": whole("triple-21-sub"),
   "tri-amp-top": whole("tri-amp-top"),
   "tri-amp-bass": whole("tri-amp-bass"),
+  "bass-amp": () => bassCombo(GEAR_SIZES["bass-amp"]),
+  "guitar-combo": () => guitarCombo(GEAR_SIZES["guitar-combo"]),
 };
 
 type Slots = [GearSlot, THREE.BufferGeometry][];
@@ -3602,6 +3611,12 @@ export function gearPieces(id: GearId, { look = gearLook() }: GearOptions = {}):
 
 /** One piece of gear: a group named for its id, a mesh per material slot, and its jacks, grab and mounts. */
 export function gear(id: GearId, { look = gearLook(), height = 1.2 }: GearOptions = {}): THREE.Group {
+  if (id === "drum-kit") {
+    const kit = backlineKit(look);
+    kit.name = id;
+    kit.userData = { gear: id, size: [...GEAR_SIZES[id]] };
+    return kit;
+  }
   const h = clamp(height, 1.2, 2.0);
   return assemble(id, built(id === "stand-tripod" ? `${id}@${h}` : id, () => BUILDERS[id](h)), look,
     { gear: id, size: id === "stand-tripod" ? [0.9, h, 0.9] : [...GEAR_SIZES[id]] });
