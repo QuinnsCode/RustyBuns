@@ -57,7 +57,7 @@ const bareTop = ({ w }: At) => freeStand(w) && nearest(w, w.items.filter((i) => 
 /** The crew's tape on a piece: its key in caps (top-l -> TOP L). Cases carry a stencil already and stands have no face.
  *  The Next line names a speaker by it too, so the words on screen are the words on the box. */
 export function tapeLabel(key: string, id: string): string | undefined {
-  if (id.startsWith("road-case") || id.startsWith("stand") || id === "distro-box") return undefined;
+  if (id.startsWith("road-case") || id.startsWith("stand") || id === "distro-box" || id === "drum-kit") return undefined;
   return key.split("-").join(" ").toUpperCase();
 }
 
