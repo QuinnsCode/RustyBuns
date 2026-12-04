@@ -29,12 +29,15 @@ function fight(dir: string, name: string, committed: string) {
 test("a clean merge that isn't what the person committed scores wrong, the one that is scores right, by language", async () => {
   const dir = mkdtempSync(join(tmpdir(), "mervin-vs-mergiraf-"));
   sh(dir, "git init -q -b main && git commit -q --allow-empty -m root");
-  fight(dir, "kept.py", "a = 1\nb = 2\nbranch = 5\nmain = 4\nc = 3\n"); // what Mervin makes
-  fight(dir, "flipped.py", "a = 1\nb = 2\nmain = 4\nbranch = 5\nc = 3\n"); // the other order: Mervin's answer is wrong
+  fight(dir, "kept.rs", "a = 1\nb = 2\nbranch = 5\nmain = 4\nc = 3\n"); // what Mervin makes
+  fight(dir, "flipped.rs", "a = 1\nb = 2\nmain = 4\nbranch = 5\nc = 3\n"); // the other order: Mervin's answer is wrong
+  fight(dir, "asked.py", "a = 1\nb = 2\nmain = 4\nc = 3\n"); // in Python, which goes first is a card (#7151)
   const head = sh(dir, "git rev-parse HEAD");
   const r = await compare(dir, head, 10, 3000, false);
   const by = Object.fromEntries(r.pairs.map((p) => [p.path, p]));
-  expect(by["kept.py"]).toMatchObject({ lang: "Python", mervin: "right", mergiraf: "not run" });
-  expect(by["flipped.py"]).toMatchObject({ lang: "Python", mervin: "wrong" });
+  expect(by["kept.rs"]).toMatchObject({ lang: "Rust", mervin: "right", mergiraf: "not run" });
+  expect(by["flipped.rs"]).toMatchObject({ lang: "Rust", mervin: "wrong" });
+  expect(by["asked.py"]).toMatchObject({ lang: "Python", mervin: "card" });
   expect(judge(null, "x")).toBe("card");
+  expect(judge("a\n\n\nb\n", "a\nb")).toBe("right"); // a blank line more or less is no other merge
 });

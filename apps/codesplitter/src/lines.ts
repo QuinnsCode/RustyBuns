@@ -341,6 +341,12 @@ function mergeLines(base: Doc, branch: Doc, main: Doc, given: Resolve, deleter: 
     if (b !== m && b !== br && m !== br) return wholeFile(branch, main, resolve.file as "main" | "branch" | undefined, deleter);
   }
   const was = new Map(base.lines.map((l) => [l.id, l]));
+  // One side rewrote the file (kept under a quarter of it) and the other changed it too: the other side's lines were
+  // written against a file that is gone, so landing them in the new one is a guess (#7151). One whole side or the other.
+  if (kind === "code" && base.lines.length >= 20 && text(base) !== text(main) && text(base) !== text(branch)) {
+    const kept = (d: Doc) => d.lines.filter((l) => was.get(l.id)?.text === l.text).length;
+    if (Math.min(kept(main), kept(branch)) < base.lines.length / 4) return wholeFile(branch, main, resolve.file as "main" | "branch" | undefined, deleter);
+  }
   // A diff pairs lines by likeness, so a line it rewrote may really have moved (see rewrites).
   // Each such line gets an id of its own here; main's go back on the ops at the end.
   main = unpair(main, rewrites(base, main, was));
@@ -371,6 +377,7 @@ function mergeLines(base: Doc, branch: Doc, main: Doc, given: Resolve, deleter: 
   const twiceSet = kind === "code" ? [
     ...reassigned(main, branch, mainPos, branchPos, was, touchingAll(mainHunks, branchHunks)),
     ...staleCopies(main, branch, mainPos, branchPos, was, new Set([...movedOnMain.values(), ...movedOnBranch.values()].map((l) => l.id))),
+    ...(INDENTED.test(path) ? sameSpot(main, branch, mainPos, branchPos, was) : []),
   ] : [];
   const regions = withPicked(joined(overlapping([...clashes(mainHunks, branchHunks, kind !== "prose"), ...twiceSet]), base, [main, mainPos, movedOnMain], [branch, branchPos, movedOnBranch]), picked);
   const inRegion = (p: number) => regions.some((g) => covers(g, p));
@@ -491,7 +498,7 @@ function mergeLines(base: Doc, branch: Doc, main: Doc, given: Resolve, deleter: 
       }
       return;
     }
-    if (!pick) conflicts.push({ line: key, base: join(bl)!, main: join(ms), branch: join(bs) });
+    if (!pick) conflicts.push({ line: key, base: join(bl) ?? "", main: join(ms), branch: join(bs) });
     if (ms.length) after = ms.at(-1)!.id;
   };
   let r = 0, shift: { from: string; to: string } | null = null;
@@ -1019,6 +1026,45 @@ function staleCopies(main: Doc, branch: Doc, mainPos: Map<string, number>, branc
     }
   }
   return mergedRegions(found);
+}
+
+/** Languages where a line's indentation says which block it is in. */
+const INDENTED = /\.pyi?$/i;
+
+/**
+ * Lines that are one or more whole `def`s or `class`es, nothing outside them. A decorator with no `def` under
+ * it in the run decorates whatever comes next, so it isn't whole.
+ */
+const wholeDefs = (ls: string[]) => {
+  const top = indent(ls[0]!), heads = ls.filter((t) => indent(t) === top && !/^\s*#/.test(t));
+  return heads.length > 0 && heads.every((t) => /^\s*(@|(async\s+)?def\s|class\s)/.test(t)) && !heads.at(-1)!.trimStart().startsWith("@")
+    && ls.every((t) => indent(t).length >= top.length);
+};
+
+/**
+ * Both sides added different lines at one spot of a file whose blocks are its indentation (Python, #7151): which
+ * side's lines go first decides what ends up inside which function, docstring or list, so it's a stretch to
+ * settle, not two runs landed in order. Imports, list items one per line, and whole functions or classes side by
+ * side still land in order, main's first.
+ */
+function sameSpot(main: Doc, branch: Doc, mainPos: Map<string, number>, branchPos: Map<string, number>, was: Map<string, Line>): Region[] {
+  const added = (d: Doc, pos: Map<string, number>) => {
+    const at = new Map<number, string[]>();
+    for (const l of d.lines) if (!was.has(l.id) && l.text.trim()) at.set(pos.get(l.id)!, [...at.get(pos.get(l.id)!) ?? [], l.text]);
+    return at;
+  };
+  const m = added(main, mainPos), found: Region[] = [];
+  for (const [p, bs] of added(branch, branchPos)) {
+    const ms = m.get(p);
+    if (!ms || ms.join("\n") === bs.join("\n")) continue;
+    // Both only added items of one list (imports, entries one per line): they land in order, as anywhere.
+    const items = [...ms, ...bs];
+    if (items.every((t) => /^\s*(import\s|from\s\S+\s+import\s)/.test(t)) || items.every((t) => /,\s*(#.*)?$/.test(t) && indent(t) === indent(items[0]!))) continue;
+    // Each added whole functions or classes side by side (two new tests): either order is the same program.
+    if (wholeDefs(ms) && wholeDefs(bs) && indent(ms[0]!) === indent(bs[0]!)) continue;
+    found.push({ lo: p, hi: p });
+  }
+  return found;
 }
 
 type Side = [Doc, Map<string, number>, Map<string, Line>];
