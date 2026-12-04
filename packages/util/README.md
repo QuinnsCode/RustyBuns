@@ -69,6 +69,8 @@ A PR that deletes more than it adds is the goal. codeSplitter's own helpers are 
 - Email comes in through `onEmail(handler)` in `@rustybuns/util/mail-in`, as the Worker's `email` export for
   `worker.email` in rustybuns.config.ts (#7005). It reads `message.raw` once, parses it with postal-mime and hands the
   handler one `Inbound` (envelope `from`/`to`, `subject`, `text`, `html`, `name`); a wrong shape gets `setReject`.
+- Wall clocks in a time zone are `@rustybuns/util/zone`: `Zone` (the guard for "Europe/London"), `wall(t, tz)` (what a
+  clock there reads) and `fromWall(y, m, d, h, mi, tz)` (the moment it reads that), with only Intl. Don't hand-roll offsets.
 - What a route answers is one guard that both the server and the page import (`apps/park-hide-seek/src/api.ts`,
   `CheckoutReply` in skate-tech-park's `shop.ts`): the server writes `json(x satisfies Reply)`, the page reads
   `getJson(url, Reply)`. Never a `Record<string, unknown>` or an `as { ... }` on each side of the wire.

@@ -47,6 +47,9 @@ export interface DrumKitOptions {
   shell?: string;
   /** `low` paints the textures at half size and uses fewer segments. */
   quality?: "low" | "high";
+  /** `false` leaves off what the studio adds: its mics (the clip mics, the pencil over the hats, the kick's) and the cymbal
+   *  bag on the floor, for a stage where the crew mics the kit and the floor is tight. */
+  studio?: boolean;
   /** Materials the app's own kit gives (photographed metal, vinyl, rubber); plain ones otherwise. */
   look?: Partial<DrumLook>;
 }
@@ -122,7 +125,8 @@ function canvas(n: number, draw: (g: CanvasRenderingContext2D) => void): HTMLCan
   if (!canPaint()) return null;
   const c = document.createElement("canvas");
   c.width = c.height = n;
-  const g = c.getContext("2d");
+  // A test's stand-in DOM can leave a document whose canvases cannot paint: draw nothing there.
+  const g = typeof c.getContext === "function" ? c.getContext("2d") : null;
   if (!g) return null;
   draw(g);
   return c;
@@ -334,7 +338,7 @@ function settle(root: THREE.Object3D, bin: Bin) {
 }
 
 export function drumKit(opts: DrumKitOptions = {}): DrumKit {
-  const high = opts.quality !== "low", seg = high ? 40 : 28, round = high ? 12 : 8, px = high ? 1 : 0.5;
+  const studio = opts.studio !== false, high = opts.quality !== "low", seg = high ? 40 : 28, round = high ? 12 : 8, px = high ? 1 : 0.5;
   const group = new THREE.Group(); group.name = "drum-kit";
   const pieces: DrumPiece[] = [], mics: DrumKit["mics"] = [];
   const std = (color: string, p: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, ...p });
@@ -412,6 +416,7 @@ export function drumKit(opts: DrumKitOptions = {}): DrumKit {
   };
   /** A clip-on dynamic mic on a drum's hoop at angle `a` (drum frame), its nose at the head, and where its cable leaves. */
   const clipMic = (name: string, d: THREE.Group, r: number, top: number, a: number) => {
+    if (!studio) return;
     group.updateMatrixWorld(true);
     const m = new THREE.Group(), out = v3(Math.cos(a) * (r + 0.03), top + 0.05, Math.sin(a) * (r + 0.03));
     m.position.copy(out); d.add(m);
@@ -626,9 +631,11 @@ export function drumKit(opts: DrumKitOptions = {}): DrumKit {
     tube(0.0035, base.clone().setY(0.04), v3(base.x, 0.05, base.z + 0.1), steel, group, 6);
     // a pencil mic over the hats on a little arm, a stick holder and a tambourine clamped to the stand
     const arm0 = base.clone().setY(0.78), arm1 = v3(base.x - 0.2, 1.12, base.z - 0.05);
-    tube(0.006, arm0, arm1, steel);
-    tube(0.0095, arm1, v3(base.x - 0.08, 1.04, base.z - 0.08), std("#b9bdc2", { metalness: 0.9, roughness: 0.3 }));
-    mics.push({ name: "hat", at: arm1.clone() });
+    if (studio) {
+      tube(0.006, arm0, arm1, steel);
+      tube(0.0095, arm1, v3(base.x - 0.08, 1.04, base.z - 0.08), std("#b9bdc2", { metalness: 0.9, roughness: 0.3 }));
+      mics.push({ name: "hat", at: arm1.clone() });
+    }
     const cup = v3(base.x + 0.06, 0.7, base.z - 0.05);
     mesh(new THREE.CylinderGeometry(0.03, 0.026, 0.18, round, 1, true), black, group, cup.x, cup.y, cup.z);
     for (let k = 0; k < 4; k++) tube(0.0068, v3(cup.x - 0.012 + k * 0.008, cup.y - 0.06, cup.z + (k % 2) * 0.01 - 0.005), v3(cup.x - 0.02 + k * 0.014, cup.y + 0.26, cup.z + (k % 2) * 0.02), stickWood, group, 8);
@@ -657,7 +664,7 @@ export function drumKit(opts: DrumKitOptions = {}): DrumKit {
     tube(0.006, v3(0, mountY + 0.02, kickZ), v3(0.03, mountY + 0.08, kickZ - 0.07), chrome);
   }
   // the kick's mic, an egg-shaped dynamic on a short boom, looking in through the port
-  {
+  if (studio) {
     const at = v3(-port.x, kickR + 0.032 + port.y, kickZ - kickD / 2 - 0.09), base = v3(at.x - 0.05, 0, at.z - 0.22);
     tube(0.009, base.clone().setY(0.02), base.clone().setY(0.2), steel);
     tube(0.006, base.clone().setY(0.2), at.clone().add(v3(0, 0, -0.06)), steel);
@@ -668,8 +675,10 @@ export function drumKit(opts: DrumKitOptions = {}): DrumKit {
     mics.push({ name: "kick", at: at.clone().add(v3(0, 0, -0.07)) });
   }
   // a cymbal bag on the floor behind the hats, and a set list taped down by the hat pedal
-  mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.07, round * 2), look.fabric, group, -1.02, 0.037, -0.78).rotation.z = 0.01;
-  mesh(new THREE.TorusGeometry(0.27, 0.006, 4, round * 2).rotateX(Math.PI / 2), std("#3b3b3d", { roughness: 0.7 }), group, -1.02, 0.074, -0.78);
+  if (studio) {
+    mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.07, round * 2), look.fabric, group, -1.02, 0.037, -0.78).rotation.z = 0.01;
+    mesh(new THREE.TorusGeometry(0.27, 0.006, 4, round * 2).rotateX(Math.PI / 2), std("#3b3b3d", { roughness: 0.7 }), group, -1.02, 0.074, -0.78);
+  }
   {
     const paper = mesh(new THREE.PlaneGeometry(0.21, 0.297).rotateX(-Math.PI / 2), std("#ffffff", { map: texture(setList(256 * px), true), roughness: 0.9 }), group, -0.38, 0.003, 0.62);
     paper.rotation.y = 0.35;
