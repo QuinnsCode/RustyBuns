@@ -2,8 +2,8 @@
 // sound on, a card says what to try first, and its Play the groove starts the groove playing. Once tried, a later
 // visit in that browser goes straight to the desk with no card.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { load, openTab } from "../../../scripts/chrome.ts";
-import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
+import { load } from "../../../scripts/chrome.ts";
+import { chrome, hasChrome, openTab, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
 setDefaultTimeout(30_000);
 useBrowser();
@@ -40,5 +40,4 @@ test.skipIf(!hasChrome)("Start, then Play the groove: two taps from landing to a
   expect(await hinting()).toBe(false);
   // the desk's own requests to a desktop host that isn't there are the browser page working
   expect(tab.noise.filter((n) => !n.startsWith("HTTP "))).toEqual([]);
-  await tab.close();
 });

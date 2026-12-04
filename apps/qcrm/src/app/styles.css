@@ -210,3 +210,27 @@ button.link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px
 .plugin:first-child { border-top: 0; }
 .twins { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; border: 1px solid var(--sky); border-radius: 8px; }
 .twins button { padding: 4px 10px; }
+
+/* Booking link (app/Booking.tsx): three takes behind ?look=a|b|c while the owner picks one. */
+.book { display: grid; gap: 16px; padding-top: 32px; padding-bottom: 32px; max-width: 960px; }
+.book-head { display: grid; gap: 6px; }
+.book-head h1 { font-size: 32px; }
+.book-head p, .book-done p { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.book-head .pill { justify-self: start; }
+.book-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.book-week { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; }
+.book-day { display: grid; gap: 6px; align-content: start; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.book-day h3, .book-row h3 { font-size: 14px; }
+.book-day button { justify-content: center; }
+.book-list { display: grid; gap: 4px; }
+.book-row { display: grid; grid-template-columns: 140px 1fr; gap: 12px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.book-strip-wrap { display: grid; gap: 16px; }
+.book-strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.book-strip button { flex-direction: column; min-width: 92px; padding: 10px 12px; }
+.book-strip button .muted { font-size: 12px; color: inherit; opacity: .7; }
+.book-form { max-width: 420px; }
+.book-form input, .book-form textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); }
+.book-form button { justify-self: start; }
+.book-done h1 { display: flex; align-items: center; gap: 8px; font-size: 28px; }
+.book-foot { text-align: center; padding-bottom: 24px; }
+@media (max-width: 600px) { .book-row { grid-template-columns: 1fr; gap: 6px; } .book-head h1 { font-size: 26px; } }

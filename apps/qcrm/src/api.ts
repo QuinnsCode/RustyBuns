@@ -5,12 +5,14 @@
 //   /api/openapi.json    the spec            /api/mcp   the MCP server
 //   /api/demo            a throwaway account (rate limited like sign-in)   /api/scenario   the same on a populated workspace (local only)
 //   /api/in/:token       a plugin's inbound URL: provider SMS (signed) or a lead form (rate limited per URL)
+//   /api/book/:token     a booking link: its open slots, and taking one (rate limited per IP)
 //   /api/me, /api/admin/*, /api/orgs, /api/orgs/:org/*   signed in (key or cookie)
 //
 // Under /api/orgs/:org everything is 404 to a non-member, so an id never says whether it exists.
 // Nothing here logs an email or a row.
 
 import { adminRoutes } from "./admin.ts";
+import { bookingRoute } from "./booking.ts";
 import { accountsOff, accountsOn, authFor, crossSite, keyRoutes, providers, sessionUser } from "./auth.ts";
 import { crmRoutes } from "./crm.ts";
 import { demoOver, demoRoute } from "./demo.ts";
@@ -37,7 +39,7 @@ import { deliver, webhookRoutes } from "./webhooks.ts";
  * Sign-in attempts (and, counted apart, demo accounts) per IP per minute, by the AUTH_LIMIT binding (rustybuns.config.ts) at each location.
  * Inbound plugin posts count per inbound URL (`by`), not per IP: a provider sends every customer's texts from the same few addresses.
  */
-async function limited(req: Request, env: Env, what: "auth" | "demo" | "in" = "auth", by?: string) {
+async function limited(req: Request, env: Env, what: "auth" | "demo" | "in" | "book" = "auth", by?: string) {
   // Cloudflare always sets the header; without it or the binding (the desktop, the tests) there is one person and no limit.
   const ip = req.headers.get("cf-connecting-ip");
   if (!ip || !env.AUTH_LIMIT) return false;
@@ -78,6 +80,12 @@ async function route(req: Request, env: Env): Promise<Response> {
   if (p[1] === "in" && p[2] && !p[3]) {
     if (await limited(req, env, "in", p[2])) return json({ error: "too many posts to this URL: wait a minute" }, 429, { "retry-after": "60", "access-control-allow-origin": "*" });
     return inbound(req, env, p[2]);
+  }
+  // A booking link (src/booking.ts): its page reads the slots and books one, never signed in. Per IP, since one
+  // link is open to everyone: a booking takes a few calls, and the limiter only stops someone hammering it.
+  if (p[1] === "book" && p[2] && !p[3]) {
+    if (await limited(req, env, "book")) return json({ error: "too many tries from here: wait a minute" }, 429, { "retry-after": "60" });
+    return bookingRoute(req, env, p[2]);
   }
   const oauth = await oauthRoutes(req, env, p, url, origin);
   if (oauth) return oauth;

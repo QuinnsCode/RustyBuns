@@ -31,7 +31,7 @@ export const BAND_NIGHT: Level = {
   truck: { x0: -1.2, x1: 1.2, z0: 13, z1: 16.8, h: 2 },
   items: [
     // The band's backline, set up by the band.
-    { key: "drums", gear: "drum-kit", x: 0, y: 0, z: 0.9, rot: 0 },
+    { key: "drums", gear: "drum-kit", x: 0, y: 0, z: 0.95, rot: 0 },
     { key: "bass-amp", gear: "bass-amp", x: -2.6, y: 0, z: 0.5, rot: 0 },
     { key: "combo", gear: "guitar-combo", x: 2.6, y: 0, z: 0.5, rot: 0 },
     // Yours, off the truck: the desk first, then the stage box, the fan, the mics and the DI (the band's stands and clips are up already: each mic goes to its mark).

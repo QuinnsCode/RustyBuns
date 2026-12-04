@@ -36,6 +36,7 @@ export function cloudflareScopes(c: RustyBunsConfig): string[] {
   const s = new Set(BASE_SCOPES);
   for (const b of Object.values(c.bindings ?? {})) for (const x of BY_BINDING[b.type] ?? []) s.add(x);
   if (c.targets.edge?.domain || c.targets.edge?.routes?.length) s.add("zone:read");   // a custom domain or route is looked up in its zone
+  if (c.worker?.email?.to.length) { s.add("email_routing:write"); s.add("zone:read"); }   // worker.email: a routing rule on its zone
   return [...s];
 }
 

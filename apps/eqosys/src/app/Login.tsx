@@ -3,7 +3,8 @@
 import type { Me } from "../auth.ts";
 import type { Ask } from "../handle.ts";
 import { Brand, Glass, btn, greeting } from "./Glass.tsx";
-import { messageOf } from "./pages.tsx";
+import { cardFor, messageOf } from "./pages.tsx";
+import { Art } from "./Art.tsx";
 import { contactHref } from "@rustybuns/util/report";
 import { ourApp, playOf, type QApp } from "../apps.ts";
 import { cardOf } from "../cards.ts";
@@ -43,6 +44,9 @@ body:has(.sky) main{display:grid;align-content:center}
 .pane .social button{display:flex;align-items:center;justify-content:center;gap:.55rem}
 .pane .social button.apple{background:var(--ink);border-color:var(--ink);color:rgb(from var(--ink) calc(255 - r) calc(255 - g) calc(255 - b))}
 .pane .social svg{width:1.05em;height:1.05em;fill:currentColor}
+.pane .came{display:grid;grid-template-columns:5.5rem minmax(0,1fr);align-items:center;gap:.4rem .8rem;margin:0 0 1.1rem;padding:.45rem;border-radius:14px;border:1px solid var(--rim);background:var(--field);color:var(--ink);text-decoration:none}
+.pane .came>span{display:block;border-radius:9px;overflow:hidden;aspect-ratio:16/9}.pane .came img,.pane .came svg{display:block;width:100%;height:100%;object-fit:cover}
+.pane .came b{display:block;font-weight:500;overflow-wrap:anywhere}.pane .came small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.78rem;line-height:1.35;color:var(--mut)}
 .pane .me{margin-bottom:1.3rem}
 .pane .work{margin-top:1rem;text-align:center;font-size:.88rem;color:var(--mut)}
 .pane .work summary{cursor:pointer;width:max-content;margin-inline:auto}
@@ -114,12 +118,15 @@ const Social = ({ ask, social }: { ask: Ask | null; social: string[] }) => (
 );
 
 /** `appleTop`: on an iPhone, iPad or Mac the buttons (Apple's first) sit above the email form, since Face ID is one tap. */
-export function Login({ ask, me, social, appleTop, error, t0, friend, opens = "in" }: { ask: Ask | null; me: Me | null; social: string[]; appleTop?: boolean; error?: string; t0: number; /** Whose friend link brought them here. */ friend?: string; /** The form it opens on (handle.ts opensOn). */ opens?: "in" | "new" }) {
-  const app = ask?.app.name;
+export function Login({ ask, me, social, appleTop, error, t0, friend, game, opens = "in" }: { ask: Ask | null; me: Me | null; social: string[]; appleTop?: boolean; error?: string; t0: number; /** Whose friend link brought them here. */ friend?: string;
+  /** The public game they came from (back.ts cameFor): named in the words, and its card above the form. */ game?: QApp; /** The form it opens on (handle.ts opensOn). */ opens?: "in" | "new" }) {
+  // A friend's link keeps its own words ("Ada invited you"); the game it names still shows as its card.
+  const app = ask?.app.name ?? (friend ? undefined : game && cardFor(game).name);
   const top = !!appleTop && social[0] === "apple";
   const hello = greeting(t0);
   // Nobody sent them and this browser has never signed up here: say what this is first. A game's /login?app=... stays a straight sign-in.
-  const welcome = !me && !ask && !friend && !error && opens === "new";
+  const welcome = !me && !ask && !friend && !game && !error && opens === "new";
+  const card = !me && !ask && game ? cardFor(game) : null;
   const form = (
       <div id="join">
         <section className="pane">
@@ -136,12 +143,13 @@ export function Login({ ask, me, social, appleTop, error, t0, friend, opens = "i
           ) : (
             <>
               <div className="sw"><input type="radio" name="tab" id="t-in" defaultChecked={opens === "in"} /><input type="radio" name="tab" id="t-new" defaultChecked={opens === "new"} /></div>
+              {card && game && <a className="came" href={`/app/${game.id}`} aria-label={plain(L.cameFor, { app: card.name })}><span>{game.shot ? <img src={`/cards/${game.id}.jpg`} alt="" width={640} height={360} decoding="async" draggable={false} /> : <Art id={game.id} />}</span><span><b>{card.name}</b>{card.blurb && <small>{card.blurb}</small>}</span></a>}
               <div className="f-in">
                 <h1>{hello}</h1>
                 <p className="lead">{app ? fill(L.signInFor, { app }) : friend ? fill(L.signInFriend, { friend }) : L.oneAccount}</p>
               </div>
               <div className="f-new">
-                <h1>{L.makeHeading}</h1>
+                <h1>{card ? plain(L.makeToPlay, { app: card.name }) : L.makeHeading}</h1>
                 <p className="lead">{app ? fill(L.makeFor, { app }) : friend ? fill(L.makeFriend, { friend }) : L.oneAccount}</p>
               </div>
               {messageOf(error) && <p className="bad" role="alert">{messageOf(error)}</p>}

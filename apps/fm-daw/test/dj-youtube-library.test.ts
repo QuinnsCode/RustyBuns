@@ -3,8 +3,8 @@
 // once each, and × forgets one. No network needed: nothing here loads YouTube's player (both decks are busy), and
 // YouTube's titles are held here and come only after the last paste, as a slow reply does, renaming rows in place.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { load, openTab } from "../../../scripts/chrome.ts";
-import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
+import { load } from "../../../scripts/chrome.ts";
+import { chrome, hasChrome, openTab, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
 setDefaultTimeout(30_000);
 useBrowser("--autoplay-policy=no-user-gesture-required");

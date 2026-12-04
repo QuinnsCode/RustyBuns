@@ -132,6 +132,15 @@ export const referencedApps = (bindings: Record<string, Binding>): string[] =>
 const appRef = (app: string) => `App_${ident(app)}`;
 const appVar = (app: string) => appRef(app).toLowerCase();
 
+/** worker.email's addresses, each with its zone: `zone` when set, else the address's own domain. A malformed address throws. */
+export function emailRules(e: { to: string[]; zone?: string } | undefined): { address: string; zone: string }[] {
+  return (e?.to ?? []).map((address) => {
+    const at = address.lastIndexOf("@");
+    if (at < 1 || at === address.length - 1 || /[\s<>,;]/.test(address)) throw new Error(`worker.email.to: ${JSON.stringify(address)} is not an email address`);
+    return { address, zone: e!.zone ?? address.slice(at + 1) };
+  });
+}
+
 /** protect: destroy skips the provider's delete, so the resource and its data stay on the account. */
 const keep = (decl: string) => decl.replace(/^(export const \w+ = )([\s\S]*);$/, "$1($2).pipe(Alchemy.RemovalPolicy.retain());");
 
@@ -468,6 +477,12 @@ export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] 
       lines.push(`    yield* Cloudflare.Vectorize.MetadataIndex(${JSON.stringify(`${name}_${prop}`)}, { indexName: (yield* ${ident(name)}).indexName, propertyName: ${JSON.stringify(prop)}, indexType: ${JSON.stringify(type)} });`);
   }
   if (edge) lines.push(`    const worker = yield* Worker;`);
+  // worker.email: one Email Routing rule per address, its action this Worker's email(). The zone's
+  // Email Routing is switched on outside the stack (the owner's step), so the stack makes only the rules.
+  for (const to of edge ? emailRules(w.email) : []) {
+    const rule = { zone: to.zone, name: `${c.name}: ${to.address}`, matchers: [{ type: "literal", field: "to", value: to.address }] };
+    lines.push(`    yield* Cloudflare.Email.Rule(${JSON.stringify(`EmailTo_${ident(to.address)}`)}, { ...${JSON.stringify(rule)}, actions: [{ type: "worker", value: [worker.workerName] }] });`);
+  }
   // Queues this Worker consumes: its queue() handler gets their batches.
   for (const [name, b] of edge ? Object.entries(bindings) : []) {
     if (b.type !== "queue" || b.consumer === false) continue;

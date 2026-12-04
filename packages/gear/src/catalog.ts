@@ -274,9 +274,11 @@ const list: Gear[] = [
   { id: "stage-box-12", what: "12-input stage box", size: box(0.3, 0.12, 0.2), kg: 6, jacks: { "xlr-in": 12, "multi-out": 1 } },
   { id: "snake-fan-12", what: "snake fan of 12 XLR tails", size: box(0.2, 0.08, 0.15), kg: 2.5, jacks: { "multi-in": 1, "xlr-out": 12 } },
   // The band's own backline: a drum kit, a bass amp and a guitar combo. Theirs to bring and plug in, not yours.
-  { id: "drum-kit", what: "drum kit", size: box(1.6, 1.2, 1.4), kg: 35, jacks: {} },
-  { id: "bass-amp", what: "bass amp", size: box(0.6, 0.7, 0.4), kg: 30, jacks: {} },
-  { id: "guitar-combo", what: "guitar combo amp", size: box(0.6, 0.5, 0.27), kg: 22, jacks: {} },
+  // As built (packages/models backline.ts): the kit set up with its cymbals and throne, a 2x10 bass combo (BA-210 V2),
+  // a 1x12 guitar combo (Blues Junior IV), at their published sizes and weights.
+  { id: "drum-kit", what: "drum kit", size: box(2.28, 1.49, 1.84), kg: 35, jacks: {} },
+  { id: "bass-amp", what: "bass amp", size: box(0.508, 0.63, 0.381), kg: 21.8, jacks: {} },
+  { id: "guitar-combo", what: "guitar combo amp", size: box(0.457, 0.406, 0.249), kg: 14.3, jacks: {} },
   {
     id: "wedge-12-passive",
     what: '12" passive floor monitor',
