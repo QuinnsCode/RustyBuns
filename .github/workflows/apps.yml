@@ -124,7 +124,7 @@ jobs:
           if [ -z "$files" ]; then echo "No test file changed." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
           filters=$(echo "$files" | grep -oE '^(apps|packages)/[^/]+' | sort -u | sed 's|^|--filter ./|' | tr '\n' ' ')
           bun install --frozen-lockfile --filter rustybuns $filters
-          { echo '### Do the new tests bite?'; echo '```'; bun scripts/test-bites.ts --base "$BASE" --lines --facts "$RUNNER_TEMP/bites.json" 2>&1; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY" || true
+          { echo '### Do the new tests bite?'; echo '```'; bun scripts/test-bites.ts --base "$BASE" --lines --mutate 10 --facts "$RUNNER_TEMP/bites.json" 2>&1; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY" || true
       - name: lane
         if: always()
         env: { PR: "${{ github.event.pull_request.number }}", GH_TOKEN: "${{ github.token }}" }

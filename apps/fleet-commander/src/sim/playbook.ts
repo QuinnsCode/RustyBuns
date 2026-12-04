@@ -41,7 +41,7 @@ export type Card = Of<typeof Card>;
 
 /** Every card you have kept, the ids of the ones in your hand (keys 7 8 9 0, in order), and the defense last set at
  *  the Table (what Zone puts out). */
-export interface Book { cards: Card[]; hand: string[]; defense?: Defense }
+export interface Book { cards: Card[]; hand: string[]; defense?: Defense | undefined }
 
 const Stored = obj({ cards: arr(Card, MAX_CARDS, { drop: true }), hand: arr(str(24), HAND_SIZE, { drop: true }), defense: maybe(Defense) });
 
