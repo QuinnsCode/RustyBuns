@@ -22,7 +22,7 @@ export const COVER = { min: 40, max: 100, afterHit: 0.25, close: 0.004, closeM: 
 export const FEEL = { a: { guard: 24, step: 12 }, b: { guard: 14, step: 20 }, c: { guard: 8, step: 30 } } as const;
 export type Feel = keyof typeof FEEL;
 export const FEELS = Object.keys(FEEL) as Feel[];
-export const DEFAULT_FEEL: Feel = "c"; // #6304 round 14: a judge ranked c, b, a (6, 5.5, 4.5 against 4.5 before)
+export const DEFAULT_FEEL: Feel = "b"; // #6973: the owner picked b (a judge had ranked c, b, a in #6304 round 14)
 /** A flying knee that hasn't landed by now is called off and the round goes on as usual. */
 const KNEE_TICKS = 150;
 
