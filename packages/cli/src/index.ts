@@ -4,7 +4,7 @@
 import { $ } from "bun";
 import { mkdir, rm } from "node:fs/promises";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseWrangler, parseWranglerToml, wranglerToConfig, wranglerStages, droppedWranglerKeys, embeddingDims } from "./wrangler.ts";
 import { CLOUDFLARE_CONFIG, loadCloudflareConfig } from "./cloudflare-config.ts";
@@ -70,6 +70,7 @@ import { workspacePrebuild } from "./glue/workspace-build.ts";
 import { Profiler } from "./profile.ts";
 import { adoptProblem, adoptQuestion, confirmAdopt, forceFresh, isolationFlags, ISOLATION_ARGS, modeLine, stateHoldsAdopted } from "./isolation.ts";
 import { adoptNote, alchemyStage, bootstrapped, deployedIn, linkReferencedStates, linkSharedState, lockState, noteChild, transferNote, unexportedClasses, unlinkSharedState, withoutAbsentOptional } from "./state.ts";
+import { POSTGRES_STATE_DEPS, StateFile, StateStore, ownLock, stateMoveScript } from "./state-store.ts";
 import { runScoped, spawnScoped, spawnScopedTee, step } from "./lifecycle.ts";
 import { noPlanNote } from "./no-plan.ts";
 import { formatPlanSummary, losses, readPlanRows, type PlanRow } from "./plan-summary.ts";
@@ -901,6 +902,50 @@ function underVarlock(cfg: RustyBunsConfig, cmd: string[], env: Record<string, s
   return [...varlockCli(), "run", "--path", ENV_SCHEMA, "--", ...cmd];
 }
 
+/** state: "postgres" imports @alchemy.run/sql, which loads its optional peer @effect/sql-pg: name the install, not a stack type error. */
+function needPostgresStateDeps() {
+  const entry: Record<string, string> = { "@alchemy.run/sql": "@alchemy.run/sql/PostgresState", "@effect/sql-pg": "@effect/sql-pg/PgClient" };
+  const missing = Object.keys(POSTGRES_STATE_DEPS).filter((p) => { try { Bun.resolveSync(entry[p] ?? p, process.cwd()); return false; } catch { return true; } });
+  if (!missing.length) return;
+  const want = Object.fromEntries(missing.map((p) => [p, POSTGRES_STATE_DEPS[p] ?? "latest"]));
+  throw new Error(`state: "postgres" needs ${missing.join(" and ")} in this app: \`${installCommand(infer().pm, existsSync("pnpm-workspace.yaml"), want)}\``);
+}
+
+/**
+ * `rustybuns state export|import [file] [--stage s]` (#2237): move this app's Alchemy state through a file, between
+ * the store the config names now and the one it names after. Runs .rustybuns/state-move.ts with the app's own
+ * Alchemy (state-store.ts), under varlock when the app has a wheel, behind our lock for the shared local store.
+ */
+async function stateCommand(args: string[]) {
+  const [op, ...flags] = args;
+  if (op !== "export" && op !== "import") throw new UsageError({ message: "usage: rustybuns state export|import [file] [--stage <name>]" });
+  const at = flags.findIndex((a) => a === "--stage" || a.startsWith("--stage="));
+  const stage = at >= 0 ? alchemyStage(flags) : undefined;
+  const positional = flags.filter((a, i) => !a.startsWith("--") && !(flags[at] === "--stage" && i === at + 1));
+  if (positional.length > 1) throw new UsageError({ message: `state ${op} takes one file, got ${positional.join(" ")}` });
+  const cfg = await loadConfig(stage);
+  const store = StateStore(cfg.state);
+  const file = resolve(positional[0] ?? join(".alchemy", `state-export-${cfg.name}${stage ? `-${stage}` : ""}.json`));
+  if (op === "export" && existsSync(file)) throw new UsageError({ message: `${file} is there already: move it, or name another file` });
+  if (op === "import") {
+    if (!existsSync(file)) throw new UsageError({ message: `no ${file}: run \`rustybuns state export\` first, or name the file` });
+    StateFile(JSON.parse(readFileSync(file, "utf8")));   // a wrong shape stops here, naming the field
+  }
+  if (store.kind === "postgres") needPostgresStateDeps();
+  const base = ownLock(store) ? linkSharedState(process.cwd()) : null;
+  const release = base ? lockState(base, `state ${op}`) : () => {};
+  try {
+    mkdirSync(".rustybuns", { recursive: true });
+    mkdirSync(dirname(file), { recursive: true });
+    await Bun.write(".rustybuns/state-move.ts", stateMoveScript({ op, store, stack: cfg.name, ...(stage ? { stage } : {}), file }));
+    const env: Record<string, string | undefined> = { ...process.env, DO_NOT_TRACK: "1" };
+    let cmd = [process.execPath, ".rustybuns/state-move.ts"];
+    if (cfg.experimental?.wheel && existsSync(ENV_SCHEMA)) cmd = underVarlock(cfg, cmd, env);
+    const code = await Bun.spawn(cmd, { stdio: ["inherit", "inherit", "inherit"], env }).exited;
+    if (code !== 0) throw new Error(`state ${op} failed (exit ${code}); the store is as the lines above left it`);
+  } finally { release(); }
+}
+
 /**
  * Run the project-local alchemy with the terminal attached, so its prompts work, for the life
  * of the current scope: interrupted (a signal), it is stopped and waited for. `onStart` gets its pid.
@@ -1107,9 +1152,11 @@ const alchemy = (sub: string, rawArgs: string[]) => runScoped(Effect.gen(functio
   const prof = new Profiler(sub);
   yield* step(() => prof.step("generate", () => generate({ adopt: false, stage, dev: sub === "dev" })));
   let lockBase: string | null = null;
-  // --offline reads no state, so it neither links nor locks one.
-  if (cfg.state === "project") { if (!offline) unlinkSharedState(process.cwd()); }
-  else if (!offline) {
+  // --offline reads no state, so it neither links nor locks one. Postgres state takes its own advisory lock per (stack, stage).
+  const store = StateStore(cfg.state);
+  if (!offline && store.kind === "postgres") needPostgresStateDeps();
+  if (!offline && store.kind === "project") unlinkSharedState(process.cwd());
+  if (!offline && ownLock(store)) {
     const base = linkSharedState(process.cwd());
     if (base) { yield* Effect.acquireRelease(Effect.sync(() => lockState(base, sub)), (release) => Effect.sync(release)); lockBase = base; }
   }
@@ -1497,6 +1544,7 @@ try {
     case "destroy": await alchemy("destroy", rest); break;
     case "plan": await alchemy("plan", rest); break;
     case "drift": await alchemy("drift", rest); break;
+    case "state": await stateCommand(rest); break;
     case "login": {
       // Connect a provider account to an Alchemy profile (~/.alchemy, shared by every app).
       const [name, ...flags] = rest;
@@ -1657,6 +1705,13 @@ Box and ship the web app you already have. A dev dependency, never in prod.
   containers run B           build if stale, start on a free port, stream logs until Ctrl-C (--prod-like: behind the egress gate, no other way out)
                              (--shell for sh in the image; --env NAME=VALUE, --env-file path)
   containers smoke [B…]      boot each image headless, check it answers; exit 1 if one doesn't
+
+  state export [file]        this app's Alchemy state (every stage, or --stage s) as one file, from
+                             the store the config names, secrets in plain text (0600). Default
+                             file: .alchemy/state-export-<app>[-<stage>].json
+  state import [file]        that file into the store the config names, refusing a stage that
+                             store already holds anything in. Export with state: "shared",
+                             switch the config to state: "postgres", import: state moves across
 
   infra [--stage s] [--json] the stack as a graph, from the config alone: the Worker and each
                              binding, [KEPT] where protect: true leaves it through destroy

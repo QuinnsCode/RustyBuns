@@ -9,6 +9,7 @@ import { PERSONAS, type Persona } from "@rustybuns/shell-bun/priority";
 import { isRecord } from "@rustybuns/shell-bun/guard";
 import { forStage, type RustyBunsConfig } from "./config.ts";
 import { PgDoEdge } from "./pg-do.ts";
+import { STATE_URL_ENV, StateStore } from "./state-store.ts";
 import { Bad } from "@rustybuns/shell-bun/guard";
 
 const opt = Schema.optional;
@@ -182,7 +183,8 @@ export const ConfigSchema = Schema.Struct({
     })),
   }),
   stages: opt(Schema.Record(Str, Stage)),
-  state: opt(Schema.Literals(["shared", "project"])),
+  // StateStore (state-store.ts) checks it, the guard the generator reads it with.
+  state: opt(Schema.Unknown.check(Schema.makeFilter((v) => guardProblem(StateStore, v) ?? true))),
   experimental: opt(Schema.Struct({ wheel: opt(Schema.Literals(["agent", "human"])) })),
 });
 
@@ -282,6 +284,8 @@ const checkOne = (input: unknown): Effect.Effect<RustyBunsConfig, ConfigInvalid>
         if (dlq !== undefined && (b[dlq]?.type !== "queue" || dlq === n))
           bad.push(`bindings.${n}.consumer.deadLetterQueue: ${JSON.stringify(dlq)} isn't another queue binding; add ${dlq}: { type: "queue", queueName: "...", producer: false, consumer: false }`);
       }
+      if (StateStore(c.state).kind === "postgres" && !c.experimental?.wheel)
+        bad.push(`state: "postgres" reads its URL from ${STATE_URL_ENV} through .env.schema, which needs experimental.wheel ("agent" or "human")`);
       return bad.length ? Effect.fail(new ConfigInvalid({ problems: bad })) : Effect.succeed(c);
     }),
     Effect.as(input as RustyBunsConfig),   // the schema only checks; the config stays what the developer wrote
@@ -289,5 +293,10 @@ const checkOne = (input: unknown): Effect.Effect<RustyBunsConfig, ConfigInvalid>
 
 /** What's wrong with a hyperdrive's `edge`, by the guard the generator reads it with; null when it's fine. */
 function edgeProblem(v: unknown): string | null {
-  try { PgDoEdge(v); return null; } catch (e) { if (e instanceof Bad) return e.message; throw e; }
+  return guardProblem(PgDoEdge, v);
+}
+
+/** What guard `g` finds wrong with `v`, or null. */
+function guardProblem(g: (v: unknown) => unknown, v: unknown): string | null {
+  try { g(v); return null; } catch (e) { if (e instanceof Bad) return e.message; throw e; }
 }

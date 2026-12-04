@@ -7,25 +7,32 @@
 // env, like .dev.vars. The same schema works anywhere varlock runs.
 
 import type { RustyBunsConfig } from "./config.ts";
+import { STATE_URL_ENV, StateStore } from "./state-store.ts";
 
 export const ENV_SCHEMA = ".env.schema";
 /** Pinned: varlock's standalone binary only loads plugins at a fixed version. */
 export const OP_PLUGIN = "@varlock/1password-plugin@2.0.4";
 
-/** `stack`: read by the stack alone, never bound to the app. */
-type Secret = { name: string; op?: string; optional?: boolean; stack?: boolean };
+/** `stack`: read by the stack alone, never bound to the app, for `stack` (who reads it). */
+type Secret = { name: string; op?: string; optional?: boolean; stack?: string };
 
 function secrets(c: RustyBunsConfig): Secret[] {
   return Object.entries(c.bindings ?? {}).flatMap(([name, b]) => b.type === "secret" ? [{ name, op: b.op, optional: b.optional }] : []);
 }
 
-/** Secrets only the stack reads, never bound to the app: Alchemy's NEON_API_KEY for a Neon origin. */
+/** Secrets only the stack reads, never bound to the app: Alchemy's NEON_API_KEY for a Neon origin, the state database's URL. */
 function stackSecrets(c: RustyBunsConfig): Secret[] {
+  const store = StateStore(c.state);
+  const state: Secret[] = store.kind === "postgres" ? [{ name: STATE_URL_ENV, ...(store.urlOp ? { op: store.urlOp } : {}), stack: "Alchemy's postgresState: the postgres:// URL of the database holding this stack's deploy state" }] : [];
+  return [...neonSecrets(c), ...state];
+}
+
+function neonSecrets(c: RustyBunsConfig): Secret[] {
   const neon = Object.values(c.bindings ?? {}).flatMap((b) => b.type === "hyperdrive" && b.origin?.neon ? [b.origin.neon] : []);
   if (!neon.length) return [];
   const ops = [...new Set(neon.flatMap((n) => n.apiKeyOp ? [n.apiKeyOp] : []))];
   if (ops.length > 1) throw new Error(`origin.neon.apiKeyOp: one NEON_API_KEY per stack, but the bindings name ${ops.join(" and ")}`);
-  return [{ name: "NEON_API_KEY", op: ops[0], stack: true }];
+  return [{ name: "NEON_API_KEY", op: ops[0], stack: "Alchemy's Neon provider" }];
 }
 
 /** Refuse half-set configs before anything is generated. */
@@ -70,9 +77,9 @@ export function generateEnvSchema(c: RustyBunsConfig): string | null {
   for (const s of all) {
     lines.push(``);
     if (s.op && s.optional) lines.push(`# Optional: unset when the item is missing.`, `# @sensitive @optional`, `${s.name}=op(${s.op}, allowMissing=true)`);
-    else if (s.op && s.stack) lines.push(`# For the stack only (Alchemy's Neon provider), never bound to the app.`, `# @sensitive @required`, `${s.name}=op(${s.op})`);
+    else if (s.op && s.stack) lines.push(`# For the stack only (${s.stack}), never bound to the app.`, `# @sensitive @required`, `${s.name}=op(${s.op})`);
     else if (s.op) lines.push(`# @sensitive @required`, `${s.name}=op(${s.op})`);
-    else if (s.stack) lines.push(`# For the stack only (Alchemy's Neon provider): from the shell, or Alchemy's Neon profile.`, `# @sensitive`, `${s.name}=`);
+    else if (s.stack) lines.push(`# For the stack only (${s.stack}): from the shell${s.name === "NEON_API_KEY" ? ", or Alchemy's Neon profile" : ""}.`, `# @sensitive`, `${s.name}=`);
     else if (minted.has(s.name)) lines.push(`# ${s.name}: minted by the stack on create, gone on destroy (not resolved here).`);
     else lines.push(`# From the shell or .dev.vars.`, `# @sensitive`, `${s.name}=`);
   }
