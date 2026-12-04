@@ -9,12 +9,10 @@ import { GEAR_IDS as catalogIds, gear as catalogGear, jackNames } from "../../ge
 
 // The sound and power math's catalog (lane B). It imports nothing, so the models package can read it without a
 // dependency on it; this pins the join: the same ids, sizes and jack names on both sides.
-// The band night's mics, stage box and fan are in the catalog only: Load In draws them itself (`hasModel`).
-const UNMODELLED = ["mic-dynamic", "mic-kick", "stage-box-12", "snake-fan-12"];
 const book = new Map(catalogIds.map((id) => [id, catalogGear(id)]));
 
 test("the models and the catalog list the same gear at the same sizes", () => {
-  expect<string[]>([...GEAR_IDS, ...UNMODELLED].sort()).toEqual([...catalogIds].sort());
+  expect<string[]>([...GEAR_IDS].sort()).toEqual([...catalogIds].sort());
   for (const id of GEAR_IDS) { const { w, h, d } = book.get(id)!.size; expect<number[]>([...GEAR_SIZES[id]]).toEqual([w, h, d]); }
 });
 

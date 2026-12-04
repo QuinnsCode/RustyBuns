@@ -6,6 +6,8 @@ import { expect, test } from "bun:test";
 import type { Fault, KeyedCable } from "@rustybuns/gear";
 import { BAND_NIGHT, INPUTS, type LaidCable, ZONES, check, faultsFor, jobs, judge, night, show } from "../src/venues/band-night.ts";
 import { type World, newWorld } from "../src/sim.ts";
+import { hasModel } from "../src/cables/cables.ts";
+import { gear as model, gearJacks } from "@rustybuns/models/gear";
 
 /** The stage set: each mic and the DI on its mark, the stage box at the stage's edge, the desk and the fan at the back. */
 function setUp(faults: Fault[]): World {
@@ -38,6 +40,19 @@ test("a clean night: every input up clean on its channel at line check, and the 
   expect(heard.map((h) => [h.on, h.sound])).toEqual(INPUTS.map((l) => [l.channel, "clean"]));
   expect(jobs(w, patch(), judge(w, patch(), on)).filter((j) => !j.done)).toEqual([]);
   expect(show(w, patch(), on)).toMatchObject({ sound: 100, faults: [], pass: true });
+});
+
+// #7084: the mics, the stage box and the fan are real models now, not grey boxes; every jack the night's patch plugs
+// into is on its model's panel, and the night still line-checks clean through them.
+test("band night draws every piece as its model, and the patch goes into those models' jacks and checks clean", () => {
+  const w = setUp([]);
+  expect(w.items.filter((i) => !hasModel(i.gear)).map((i) => i.gear)).toEqual([]);
+  for (const c of patch()) for (const [owner, jack] of [c.from, c.to]) {
+    const id = w.items.find((i) => i.key === owner)?.gear;
+    if (id && hasModel(id)) expect(gearJacks(model(id)).has(jack), `${owner} ${jack}`).toBe(true);
+  }
+  night(w).phantom = true;
+  expect(lineCheck(w, patch()).map((h) => h.sound)).toEqual(INPUTS.map(() => "clean"));
 });
 
 test("a dead cable and a crossed pair: found at line check, fixed with a spare and a repatch, and then it passes", () => {

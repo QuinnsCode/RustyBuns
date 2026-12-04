@@ -1,5 +1,5 @@
 // Load In's gear, grown in code: speakers, a sub, a wedge, stands, guitar amps, a rolling amp rack, cases, a cable
-// ramp, a generator, a distro box, a mixer, a mic stand, a guitar, a DI box, a hung line array box, a front fill, a sand cart, a jerry can, the desert rigs' horn boxes (a synergy horn, a tapped horn, a triple-21 sub, a tri-amp top and bass), and a DJ booth's media player deck, direct-drive turntable and four-channel mixer, and a club media player and a four-channel analog club mixer with twin filters, and a band's backline (a bass combo, a guitar combo, the drum kit: backline.ts); and, outside the catalog, a studio's stompbox (`stompbox`). Generic boxes named for what they are, at
+// ramp, a generator, a distro box, a mixer, a mic stand, a guitar, a DI box, a hung line array box, a front fill, a sand cart, a jerry can, the desert rigs' horn boxes (a synergy horn, a tapped horn, a triple-21 sub, a tri-amp top and bass), and a DJ booth's media player deck, direct-drive turntable and four-channel mixer, and a club media player and a four-channel analog club mixer with twin filters, and a band's backline (a bass combo, a guitar combo, the drum kit: backline.ts) and inputs (a dynamic mic, a kick mic, a 12-input stage box, the snake's fan: inputs.ts); and, outside the catalog, a studio's stompbox (`stompbox`). Generic boxes named for what they are, at
 // the real sizes of #4849's table (width x height x depth = x, y, z, in metres), feet on the floor at y = 0,
 // centred on x and z, the front facing +z. Each app brings its own materials (`GearLook`, one per slot).
 //
@@ -30,6 +30,7 @@ import type { ConnectorType, Gender } from "@rustybuns/util/connectors";
 import { PANELS } from "./panels.ts";
 import { type Piece, type Ring, R, along, box, loft } from "./shapes.ts";
 import { backlineKit, bassCombo, guitarCombo } from "./backline.ts";
+import { dynamicMic, kickMic, snakeFan, stageBox } from "./inputs.ts";
 import { socketPieces } from "./sockets.ts";
 
 export type GearId = keyof typeof GEAR_SIZES;
@@ -94,6 +95,12 @@ export const GEAR_SIZES = {
   "bass-amp": [0.508, 0.63, 0.381],
   "guitar-combo": [0.457, 0.406, 0.249],
   "drum-kit": [2.28, 1.49, 1.84],
+  // band night's inputs (#7084, inputs.ts): a handheld dynamic mic, a kick mic lying on its built-in clamp, a 12-in 4-return
+  // stage box, the snake's 12-tail fan coiled: each at one real product's published size (inputs.ts says which numbers)
+  "mic-dynamic": [0.051, 0.162, 0.051],
+  "mic-kick": [0.095, 0.113, 0.163],
+  "stage-box-12": [0.252, 0.079, 0.117],
+  "snake-fan-12": [0.21, 0.055, 0.3],
 } as const satisfies Record<string, THREE.Vector3Tuple>;
 
 export const GEAR_IDS = Object.keys(GEAR_SIZES) as GearId[];
@@ -3574,6 +3581,10 @@ const BUILDERS: Record<Exclude<GearId, "drum-kit">, (height: number) => Build> =
   "tri-amp-bass": whole("tri-amp-bass"),
   "bass-amp": () => bassCombo(GEAR_SIZES["bass-amp"]),
   "guitar-combo": () => guitarCombo(GEAR_SIZES["guitar-combo"]),
+  "mic-dynamic": () => dynamicMic(GEAR_SIZES["mic-dynamic"]),
+  "mic-kick": () => kickMic(GEAR_SIZES["mic-kick"]),
+  "stage-box-12": () => stageBox(GEAR_SIZES["stage-box-12"]),
+  "snake-fan-12": () => snakeFan(GEAR_SIZES["snake-fan-12"]),
 };
 
 type Slots = [GearSlot, THREE.BufferGeometry][];
