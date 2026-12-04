@@ -1,0 +1,31 @@
+/*
+VOICE: a late-night visualizer: true black, small lights, calm controls.
+IDEA: a wall of entropy lava lamps folded into a four-dimensional cube; every wax bubble is the cube again.
+PICTURE: rows of tiny lamps across the edges like pointillist dots; step from cube to lamp to the cube in its bubble.
+COLOUR and TYPE: #000; wax in red, amber, lime, cyan, violet, pink; Syne for the name; white controls at low contrast.
+LAYOUT: full-bleed canvas; name top left, star top right, call to action low centre, one control bar at the bottom.
+*/
+:root{color-scheme:dark;--ink:#f4f0ff;--dim:rgba(244,240,255,.55);--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);overflow:hidden;font:16px/1.5 "Syne",system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
+canvas:focus-visible{outline:none}
+.top{position:fixed;top:max(16px,2.6vw);left:max(16px,2.6vw);right:max(16px,2.6vw);display:flex;justify-content:space-between;align-items:flex-start;gap:16px;pointer-events:none}
+.top h1{margin:0;font-weight:800;font-size:clamp(20px,3vw,36px);line-height:1.05;max-width:16em;text-wrap:balance}
+.top a{pointer-events:auto;flex:none}
+button,.top a{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;min-width:44px;padding:0 14px;border-radius:999px;border:1px solid transparent;background:none;color:var(--ink);font:600 14px "Syne",system-ui,sans-serif;text-decoration:none;cursor:pointer;white-space:nowrap}
+.top a{border-color:var(--line);background:rgba(0,0,0,.6)}
+button:hover,.top a:hover{border-color:rgba(255,255,255,.35)}
+button[aria-pressed=false]{color:var(--dim)}
+button[aria-pressed=true]{background:rgba(255,255,255,.08)}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+svg{width:18px;height:18px;flex:none}
+.cta{position:fixed;left:50%;bottom:calc(max(16px,2.6vw) + 76px);transform:translateX(-50%);padding:0 22px;min-height:48px;font-size:16px;border-color:rgba(255,255,255,.45);background:rgba(0,0,0,.55);white-space:nowrap;transition:opacity .4s}
+.cta[hidden]{display:inline-flex;opacity:0;pointer-events:none}
+.bar{position:fixed;left:50%;bottom:max(16px,2.6vw);transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:4px;border:1px solid var(--line);border-radius:999px;background:rgba(0,0,0,.72);max-width:calc(100vw - 24px)}
+.bar .sep{width:1px;height:24px;background:var(--line);margin:0 4px;flex:none}
+#where{min-width:14.5em;text-align:center;font-size:13px;color:var(--dim);white-space:nowrap;padding:0 4px;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:640px){.bar .lbl{display:none}#where{min-width:7.5em;font-size:12px}.top a .lbl{display:none}.bar button{min-width:40px;padding:0 8px}}
+/* A phone held upright: spin and trails stay in the Cmd+K menu (Space spins). */
+@media(max-width:420px){#spin,#trail{display:none}.bar button{min-width:36px;padding:0 6px}#where{min-width:6.5em}}
+@media(prefers-reduced-motion:reduce){.cta{transition:none}}

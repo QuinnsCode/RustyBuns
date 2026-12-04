@@ -1,0 +1,17 @@
+{
+  "name": "hyperlamp",
+  "private": true,
+  "type": "module",
+  "version": "0.0.1",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "deploy": "vite build && bunx wrangler deploy && bun ../../packages/cli/src/index.ts report-deploy --app hyperlamp"
+  },
+  "dependencies": {
+    "@rustybuns/util": "^0.1.12"
+  },
+  "devDependencies": {
+    "vite": "^6.4.4"
+  }
+}
