@@ -1,0 +1,17 @@
+/* Lesson mode (lesson-frame.ts): a teal frame round the whole view, and its tab standing on the bottom edge, between
+   the front door's round link in the bottom left corner (#qs-back, 36px) and Cmd+K in the right. The tools keep their
+   own controls along the top, so the tab stays off it. Only the tab's Leave takes a click; a page that scrolls gets
+   the tab's height at its foot, so nothing stays under it. */
+.lesson-frame { position: fixed; inset: 0; z-index: 900; pointer-events: none; border: 4px solid #2dd4bf; box-shadow: inset 0 0 0 1px #0f101399, inset 0 0 28px #2dd4bf40; }
+.lesson-frame[hidden], .lesson-tab[hidden] { display: none; }
+.lesson-tab { position: fixed; bottom: 0; left: 54px; z-index: 901; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 134px); box-sizing: border-box; padding: 5px 4px 3px 12px; border-radius: 12px 12px 0 0; background: #2dd4bf; color: #0f1013; font: 600 13px/1.2 var(--qs-body, var(--q-thin, system-ui)), system-ui, sans-serif; pointer-events: none; white-space: nowrap; }
+.lesson-tab > svg { flex: none; }
+.lesson-tab-name { overflow: hidden; text-overflow: ellipsis; }
+.lesson-tab-step { opacity: 0.75; }
+.lesson-tab-step:empty { display: none; }
+.lesson-tab-leave { pointer-events: auto; min-height: 26px; padding: 2px 10px; border: 1px solid #0f1013; border-radius: 8px; background: transparent; color: #0f1013; font: inherit; cursor: pointer; }
+.lesson-tab-leave:hover, .lesson-tab-leave:focus-visible { background: #0f1013; color: #2dd4bf; outline: none; }
+:root.lesson-on body { padding-bottom: 36px; }
+/* the rooms' words along the foot (room/studio.css #heard, the jam room's low #hint) step up over the tab */
+:root.lesson-on #heard { bottom: 40px; }
+:root.lesson-on #hint.low { bottom: 66px; }

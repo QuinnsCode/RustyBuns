@@ -1,4 +1,4 @@
-// Step dust: a little puff kicks up off the floor at each footfall, more at a speed walk, and a ring of it where a hop
+// Step dust: a little puff kicks up off the floor at each footfall, more at a run, and a ring of it where a hop
 // lands, so you see everyone moving about the room. Outdoors, on sand, it's thicker; indoors, a faint scuff.
 // One Points cloud for the whole room, a fixed pool of motes reused oldest first (no allocation per frame).
 import * as THREE from "three";

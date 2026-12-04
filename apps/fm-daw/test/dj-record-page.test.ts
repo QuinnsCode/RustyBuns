@@ -3,8 +3,8 @@
 // its second half B's, and the track list names both with the time each came in. Then the set out and a line in
 // through the sound card (Chrome's fake one): the master plays to an output, and an input sounds on channel 1.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { load, openTab } from "../../../scripts/chrome.ts";
-import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
+import { load } from "../../../scripts/chrome.ts";
+import { chrome, hasChrome, openTab, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
 setDefaultTimeout(120_000); // records and decodes a ten-second set in headless Chrome
 useBrowser("--autoplay-policy=no-user-gesture-required", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream");

@@ -15,6 +15,8 @@
     "signInFriend": "Sign in to be friends with {friend}.",
     "oneAccount": "One account for every Q app.",
     "makeHeading": "Make your account.",
+    "makeToPlay": "Sign up to play {app}.",
+    "cameFor": "The game you came for: {app}",
     "makeFor": "One account for every Q app, starting with {app}.",
     "makeFriend": "{friend} invited you. One account for every Q app, and your friends in all of them.",
     "orEmail": "or with email",

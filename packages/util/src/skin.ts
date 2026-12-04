@@ -69,6 +69,8 @@ const BASE = `
 .rb-lobby-voice li.talking{background:var(--ui-accent);color:var(--ui-on-accent)}.rb-lobby-voice li.muted{opacity:.6}.rb-lobby-voice p{margin:0;color:var(--ui-dim)}
 .rb-spaces{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:var(--ui-border) solid var(--ui-line);border-radius:var(--ui-radius);background:var(--ui-bg);box-shadow:var(--ui-shadow)}
 .rb-spaces[hidden]{display:none}
+/* Tablet: the report form's 380 px corner card sits beside the panel, so the panel leaves it room (a 16 px gap and more). */
+@media (min-width:601px) and (max-width:1023px){.rb-spaces{max-width:max(300px,calc(100vw - 440px));box-sizing:border-box}}
 .rb-spaces h2{margin:-8px 0;padding:8px 0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 16px/1.2 var(--ui-font-head)}
 .rb-spaces .eq-btn{min-height:32px;min-width:32px;padding:0 8px}.rb-spaces .eq-btn.icon{padding:0}
 .rb-spaces-head,.rb-spaces-line{display:flex;gap:6px;align-items:center}.rb-spaces-head{flex-wrap:wrap}.rb-spaces-head>.rb-spaces-line{order:1;flex:1 1 100%}.rb-spaces-line input{flex:1;min-width:0}

@@ -355,7 +355,7 @@ A signed-in player presses Report in a game. The report arrives here as an issue
 
 `POST /api/report` on [eqosys](apps/eqosys/README.md) takes the game's token, and thus it knows which game and which account sent the report. It files a GitHub issue with the labels `external`, `game:<id>` and `bug` or `enhancement`. The reporter is an opaque id, never an email. `@mentions` in the text are made safe. The limits are 5 reports an hour and 20 a day for each account, and 5 a minute for each IP.
 
-A game adds the corner button with `reportButton()` from its `eqosys()` client (`@rustybuns/util/report`). The button has the game's eqosys skin. `eqosys({ ..., skin: { theme, css } })` takes `--ui-*` tokens (packages/ui) and extra rules one time. The account chip (`accountChip(slot)`), the achievement toast, the report form, the party lobby and the spaces panel all use this skin. A page that gives no skin gets the house look, which goes in the same way. A toast moves to stay off the account chip and off any element the page marks `data-eq-clear` (a corner button on a phone).
+A game adds the corner button with `reportButton()` from its `eqosys()` client (`@rustybuns/util/report`). The button has the game's eqosys skin. `eqosys({ ..., skin: { theme, css } })` takes `--ui-*` tokens (packages/ui) and extra rules one time. The account chip (`accountChip(slot)`), the achievement toast, the report form, the party lobby and the spaces panel all use this skin. A page that gives no skin gets the house look, which goes in the same way. A toast moves to stay off the account chip and off any element the page marks `data-eq-clear` (a corner button on a phone). On a tablet the spaces panel gets narrower, so the open report form stays at least 16 px away from it.
 
 The surfaces move a little, and only with transform and opacity, so nothing waits on the motion. The chip starts with the eqosys badge. When you are signed in, press the badge and the name and Sign out fold into it, then fold back out. When you are signed out, the badge is only a mark and Sign in always shows. Sign in turns into Sign out. A party member's dot pops when they get ready, and Copy link shows a check. With reduced motion turned on, nothing moves.
 
@@ -469,7 +469,7 @@ The super admin's QNTBR studio is made the first time that they open eqosys, and
 
 A studio can have its own Qollab space. Its members are the studio's members: a person who joins the studio is in every channel, and a person who leaves is out at once. The studio's owners and admins run the space (channels, mute and kick), and messages there can be up to 2000 characters (other chat stays at 280). People in the same studio also see each other online in the hub, without a friend request.
 
-A studio's listed game has a page anyone can open with its link (`/app/<id>`), signed in or not: its picture, name, studio, line and Play. Signed out, Play asks for an account first and then comes back to that page, where the character maker is offered once. The way back is only ever a path on eqosys itself (`src/back.ts`). A draft, a game in review and a game that does not exist all send a stranger to sign in, so they give nothing away. On Home, a studio's game listed in the last 30 days that you have not played yet sits on a small "New in the Library" shelf near the top, so you need not look for it at the end of a row.
+A studio's listed game has a page anyone can open with its link (`/app/<id>`), signed in or not: its picture, name, studio, line and Play. Signed out, Play asks for an account first and then comes back to that page, where the character maker is offered once. The sign-up page it leads to names that game ("Sign up to play Moon Hop") and shows its card in place of the house games; a friend's link that names a listed game shows its card too. A draft's name never shows there. The way back is only ever a path on eqosys itself (`src/back.ts`). A draft, a game in review and a game that does not exist all send a stranger to sign in, so they give nothing away. On Home, a studio's game listed in the last 30 days that you have not played yet sits on a small "New in the Library" shelf near the top, so you need not look for it at the end of a row.
 
 Qollab is the Durable Object layer below this: a hub for each player, and a party or space for each room. The plan is in [apps/eqosys/VISION.md](apps/eqosys/VISION.md).
 
@@ -518,6 +518,7 @@ A studio puts its own game in the eqosys Library as a draft and sends it to revi
 `APPS` stays ours, in code. A studio's game is a listing in D1 with the same fields (`src/listings.ts`). A draft signs in only the members of its own studio. Thus the maker tests the real sign-in from the real site first.
 
 - The Studio tab has a form for each game, for the studio's owners and admins: save, send to review, and pull. `eq_listing_save` does the same.
+- Each game's row on the Studio tab says its next step in words: deploy it, send it to review (with the button on the row once it has a site), waiting for review, or where players find it once listed.
 - `eq_listing_send` puts the game in the queue.
 - `eq_listing_review` lists it, or refuses it with a note.
 - `eq_listing_pull` removes it. Its tokens stop at the door, and the players' saves go after 30 days.
@@ -553,6 +554,16 @@ Test stacks make their own secrets on create and remove them on destroy. Prod se
 Set `experimental.wheel` to `"agent"`. Then CI and agents can create stacks as often as necessary, and there is nothing to rotate. Set it to `"human"`, and prod secrets resolve from 1Password at deploy time. In the two modes, a committed `.env.schema` lists each secret by name, never by value. Thus any machine knows what is necessary. The 1Password path is not tested yet. See [Who holds the keys](REFERENCE.md#who-holds-the-keys-experimental).
 
 Tell me if you want more support here.
+
+</details>
+
+### qCRM: a booking link that puts the meeting on the contact
+
+Send a lead one link. They pick a free slot on their own clock, and the meeting is on their contact in your CRM.
+
+<details><summary>More</summary>
+
+Connect the `booking` plugin in [qCRM](apps/qcrm/README.md) Settings (or `connect_plugin` from an agent) with your hours on your own clock: days, start, end, a slot length from 15 to 90 minutes, up to 60 days ahead. The link opens a public page at `/book/…`. Slots are kept in UTC and shown in the visitor's time zone. A slot that the clocks skip in spring is not offered. A booking matches the contact by email, or makes a new one tagged `booking`, and adds a `meeting` activity at that time. Two visitors cannot take the same slot. One address can book three times an hour through a link. Calendar sync (Google, Microsoft) comes later, so for now "free" means not booked through the link.
 
 </details>
 

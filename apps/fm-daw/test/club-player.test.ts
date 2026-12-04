@@ -6,8 +6,8 @@
 // nudge (a tap a press, the 10x one held), a hand on the waveform holding the track like a record, a key of your own
 // from Settings (src/dj/prefs.ts), and the waveform's colours: a kick at the bass end, a clap at the highs.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { load, openTab } from "../../../scripts/chrome.ts";
-import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
+import { load } from "../../../scripts/chrome.ts";
+import { chrome, hasChrome, openTab, useBrowser, vite, waitFor } from "./browser-kit.ts";
 import { bars, BEND_MAX, midiJog, peakLevels, TICKS_PER_TURN, toneOf, ZOOMS } from "../src/dj/player.ts";
 import { actionOf, bindKey, DEFAULT_PREFS, Prefs } from "../src/dj/prefs.ts";
 import { check } from "@rustybuns/util/guard";

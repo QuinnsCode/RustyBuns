@@ -2,11 +2,12 @@
 // aluminium and hears them ring longer, braces them, pulls the pieces apart, and plays the loop through the box. The
 // Rust box (native/crates/fm_daw/src/enclosure.rs) plays what the TypeScript one plays (skipped, with a note, when the
 // wasm isn't built or predates the box).
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { BoxFilter, GEAR_IDS, PLANS, curveOf, design, encodePlan, gear, logFreqs } from "@rustybuns/gear";
-import { chromePath, launchChrome, load, openTab, startVite, until } from "../../../scripts/chrome.ts";
+import { chromePath, launchChrome, load, startVite, until } from "../../../scripts/chrome.ts";
+import { closeTabs, openTab } from "./browser-kit.ts";
 import { instantiateFm, type Exports } from "../src/engine/wasm.ts";
 import { RustBox, rustCurve } from "../src/speakers/rust.ts";
 
@@ -48,6 +49,7 @@ beforeAll(async () => {
   [chrome, vite] = await Promise.all([launchChrome(["--disable-audio-output", "--autoplay-policy=no-user-gesture-required"]), startVite(app)]);
 });
 afterAll(() => { chrome?.stop(); vite?.stop(); });
+afterEach(closeTabs);
 
 type Wall = { id: string; hz: number; db: number; ringMs: number };
 type State = { frontZ: number; plan: string; material: string; braces: number; explode: number; tune: number; q: number; down3: number; walls: Wall[]; parts: string[]; cuts: { part: string }[] };
