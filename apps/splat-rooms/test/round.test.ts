@@ -82,6 +82,7 @@ test("a labels-only scene (no structure.json) still produces a round", () => {
   if (!withStructure) return;
   const objects = JSON.parse(readFileSync(join(ROOT, withStructure, "labels.json"), "utf8"));
   const r = planRound({ objects, structure: null }, { seed: 5 });
-  expect(r).not.toBeNull();
+  expect(objects.map((o: { label: string }) => o.label)).toContain(r!.target.label);
+  expect(r!.distance).toBeGreaterThan(0);
   console.log(`  no-structure fallback: find the ${r!.target.label} at ${r!.distance.toFixed(1)} m`);
 });

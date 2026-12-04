@@ -4,6 +4,7 @@ import { hostname } from "node:os";
 import path from "node:path";
 import { allowedHosts, foreignWrite, guardHost, hostName } from "../live/hosts.ts";
 import { unpackPinned, pinnedTest } from "./pinned.ts";
+import { HOST_PATCHES } from "../scripts/anchors.ts";
 
 setDefaultTimeout(30_000);
 
@@ -44,10 +45,5 @@ test("an added route takes writes from the office's own page only, not another l
 
 pinnedTest("the pinned release still has the request handler and upgrade lines the guard is patched in front of", async () => {
   const srv = path.join(await unpackPinned(), "dist/server/server");
-  const script = readFileSync(path.join(import.meta.dir, "../scripts/rustybunsify.ts"), "utf8");
-  for (const [file, anchor] of [["http/router.js", "    return async (req, res) => {\n        const { cfg, auth } = ctx;\n"],
-    ["ws/upgrade.js", "        socket.on('error', () => socket.destroy());\n"]] as const) {
-    expect(readFileSync(path.join(srv, file), "utf8").split(anchor)).toHaveLength(2);
-    expect(script).toContain(JSON.stringify(anchor).slice(1, -1));
-  }
+  for (const [file, anchor] of HOST_PATCHES) expect(readFileSync(path.join(srv, file), "utf8").split(anchor)).toHaveLength(2);
 });

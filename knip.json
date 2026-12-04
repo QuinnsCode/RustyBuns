@@ -24,6 +24,17 @@
         "src/**/*.ts",
         "test/**/*.ts"
       ]
+    },
+    "apps/hemyviz": {
+      "entry": [
+        "src/page.html",
+        "src/page.ts",
+        "test/**/*.test.ts"
+      ],
+      "project": [
+        "src/**/*.ts",
+        "test/**/*.ts"
+      ]
     }
   }
 }

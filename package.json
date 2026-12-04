@@ -13,7 +13,7 @@
     "docs": "bun scripts/docs.ts",
     "engine": "bun scripts/engine.ts",
     "lint": "bun scripts/lint.ts",
-    "knip": "knip --include exports,types,files --workspace apps/cron-swanson --workspace apps/at-lens",
+    "knip": "knip --include exports,types,files --workspace apps/cron-swanson --workspace apps/at-lens --workspace apps/hemyviz",
     "site": "bun scripts/site.ts",
     "test": "bun test",
     "blender": "bun scripts/blender-queue.ts",

@@ -35,7 +35,7 @@ export const uniformOf = (w: Wardrobe, uniform: string): Uniform | undefined => 
 const deptOf = (w: Wardrobe, p: Person) => w.departments[p.dept ?? "tactical"];
 
 /** What a person's placeholder is drawn in; none when their uniform is unknown. */
-export function dressOf(w: Wardrobe, p: Person): { uniform: Uniform; band?: string } | undefined {
+export function dressOf(w: Wardrobe, p: Person): { uniform: Uniform; band?: string | undefined } | undefined {
   const uniform = uniformOf(w, p.wears);
   return uniform && { uniform, band: uniform.text.includes("{dept}") ? deptOf(w, p)?.color : undefined };
 }

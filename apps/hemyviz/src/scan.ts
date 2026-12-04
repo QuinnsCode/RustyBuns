@@ -24,7 +24,7 @@ const dirs = (d: string) => {
 const isDir = (p: string) => { try { return statSync(p).isDirectory(); } catch { return false; } };
 
 /** The repo's shared Rusty Buns state dirs: `<git common dir>/rustybuns/alchemy/**\/state`, up to four folders down. */
-export function sharedStateDirs(repo: string): StateDir[] {
+function sharedStateDirs(repo: string): StateDir[] {
   const r = Bun.spawnSync(["git", "-C", repo, "rev-parse", "--path-format=absolute", "--git-common-dir"], { stderr: "ignore" });
   if (r.exitCode !== 0) return [];
   const base = join(r.stdout.toString().trim(), "rustybuns", "alchemy");

@@ -14,6 +14,12 @@ test("installCloudflareGlobals: native Responses are still instanceof Response",
   expect({} instanceof Response).toBe(false);
 });
 
-test("caches.default exists as soon as the host is imported (SvelteKit reads it at module load)", () => {
-  expect((globalThis as any).caches.default).toBeDefined();
+// Workers' Cache API as the host installs it (src/bindings/durable-object.ts).
+declare const caches: { default: { put(url: string, r: Response): Promise<void>; match(url: string): Promise<Response | undefined>; delete(url: string): Promise<boolean> } };
+
+test("caches.default works as soon as the host is imported (SvelteKit reads it at module load), and keeps nothing", async () => {
+  const url = "http://x.test/page";
+  await caches.default.put(url, new Response("kept?"));
+  expect(await caches.default.match(url)).toBeUndefined();
+  expect(await caches.default.delete(url)).toBe(false);
 });

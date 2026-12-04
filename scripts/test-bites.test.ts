@@ -80,7 +80,9 @@ test("--mutate: a flip the tests check is caught, one they only run survives, an
   writeFileSync(join(repo, "price.test.ts"), `import { expect, test } from "bun:test";\nimport { free, total } from "./price.ts";\ntest("x", () => { expect(total(2, 3)).toBe(5); free(0); });\n`);
 
   const r = await survivors(repo, base, ["price.test.ts"]);
-  expect(r).toEqual({ tried: 2, survived: [{ file: "price.ts", line: 2, now: "export const free = (a: number) => a !== 0;" }] });
+  expect(r).toEqual({ tried: 2, survived: [{ file: "price.ts", line: 2, now: "export const free = (a: number) => a !== 0;" }], late: 0 });
+  // past the --minutes budget no flip starts, and the ones left are counted
+  expect(await survivors(repo, base, ["price.test.ts"], 20, Date.now())).toEqual({ tried: 0, survived: [], late: 2 });
   expect(await Bun.file(join(repo, "price.ts")).text()).toBe(src);
   expect((await git("worktree", "list")).text().trim().split("\n")).toHaveLength(1);
 });
