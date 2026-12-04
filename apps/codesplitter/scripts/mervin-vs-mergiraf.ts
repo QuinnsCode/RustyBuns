@@ -9,7 +9,7 @@
 // `mergiraf merge`, so it runs on PATH here (`cargo install mergiraf --locked`). Both are scored against what the
 // person committed:
 //
-//   right  settled clean to the committed text (or to it bar indentation)
+//   right  settled clean to the committed text (or to it bar indentation and blank lines)
 //   wrong  settled clean to other text: a silent bad merge
 //   card   left the conflict for a person
 //
@@ -26,10 +26,10 @@ export type Lang = "Rust" | "TS" | "Python" | "other";
 const LANG: Record<string, Lang> = { rs: "Rust", ts: "TS", tsx: "TS", mts: "TS", cts: "TS", py: "Python", pyi: "Python" };
 export const langOf = (path: string): Lang => LANG[path.match(/\.(\w+)$/)?.[1] ?? ""] ?? "other";
 
-/** One engine's answer against what landed: null is a card. A trailing newline and indentation don't count. */
+/** One engine's answer against what landed: null is a card. Indentation and blank lines don't count (#7151). */
 export function judge(merged: string | null, landed: string): Score {
   if (merged === null) return "card";
-  const norm = (t: string) => t.replace(/\n+$/, "").split("\n").map((l) => l.trim()).join("\n");
+  const norm = (t: string) => t.split("\n").map((l) => l.trim()).filter(Boolean).join("\n");
   return norm(merged) === norm(landed) ? "right" : "wrong";
 }
 
