@@ -534,15 +534,38 @@ function buildMesh(d: Dims, b: Build, o: Outfit, face: Face): THREE.BufferGeomet
   return g;
 }
 
-/** The skull's rings at head scale 1, y from the eye line: [y, half-width, front, back, superellipse power]. */
-const SKULL: [number, number, number, number, number][] = [
-  [-0.1, 0.03, 0.09, 0.02, 2.2], [-0.082, 0.047, 0.094, -0.008, 2.4], [-0.062, 0.058, 0.095, -0.028, 2.5], [-0.042, 0.066, 0.094, -0.07, 2.4],
-  [-0.02, 0.071, 0.092, -0.092, 2.3], [0, 0.0735, 0.09, -0.1, 2.2], [0.025, 0.0755, 0.093, -0.103, 2.1], [0.05, 0.0765, 0.091, -0.1, 2],
+/**
+ * The head's own sizes, from adult averages measured on real heads (anthropometric tables, in cm, men and women
+ * between), so the skull has the shape of one rather than what looked right: vertex to chin (v-gn), its breadth
+ * (eu-eu) and length (glabella to the back, g-op), the cheekbones' breadth (zy-zy) and the jaw's at its angles
+ * (go-go). Depths are from the tragion (the notch in front of the ear), as the norms give them: the root of the nose
+ * 8.9 cm in front of it, the chin's point 7.2 and its bottom 5.0, so a profile leans back from the nose to the chin,
+ * and the jaw's angle 0.6 behind it and 8.0 under the eye line (the tragion itself 1.8 cm under the eye line and 1.2 in front
+ * of the head's centre, `headZ`), so the jaw's lower edge climbs from the chin to the
+ * ear instead of running flat back under it. `scratch/humans/measure.ts` measures the mesh against these.
+ * The skull was 1.4 cm too deep at the eyes and 3.5 cm too deep at the chin (a face that was one flat plane, its chin
+ * as far forward as its brow), its jaw a flat shelf, and its dome 5.3 cm over the hairline (4.3 in real heads).
+ */
+export const HEAD_CM = { vGn: 23.0, euEu: 15.0, gOp: 19.2, zyZy: 13.6, goGo: 10.4, tN: 8.9, tPg: 7.2, tMe: 5.0, tGo: -0.6, goY: -8.0, tragionY: -1.8, tragionZ: 1.2 };
+/**
+ * The skull's rings at head scale 1, y from the eye line and z from the head's centre: [y, half-width, front, back,
+ * superellipse power, egg]. They are laid out from `HEAD_CM`: the chin's bottom on the face canon's menton, the backs
+ * of the lowest rings along the jaw's lower edge from there up to its angle, and the fronts stepping back from the
+ * mouth to the chin. `egg` narrows a ring toward its front and widens it toward its back: a skull is wider behind the
+ * ears than at the temples, and from under the chin a jaw is a V, narrow at the chin and wide at its angles. Over the
+ * top ring the dome (`CROWN` tall) rounds to the vertex, and the forehead reclines into it (`RECLINE`).
+ */
+const SKULL: [y: number, w: number, f: number, b: number, p: number, egg: number][] = [
+  [-0.11, 0.02, 0.067, 0.05, 2, 0.2], [-0.103, 0.033, 0.079, 0.036, 2.15, 0.28],
+  [-0.092, 0.042, 0.086, 0.02, 2.3, 0.3], [-0.08, 0.046, 0.088, 0.006, 2.4, 0.26], [-0.066, 0.054, 0.089, -0.018, 2.4, 0.2],
+  [-0.05, 0.0595, 0.093, -0.043, 2.4, 0.13], [-0.032, 0.0645, 0.097, -0.064, 2.3, 0.09], [-0.015, 0.068, 0.096, -0.076, 2.2, 0.06],
+  [0, 0.071, 0.095, -0.083, 2.2, 0.06], [0.015, 0.073, 0.097, -0.087, 2.1, 0.06], [0.03, 0.0748, 0.096, -0.088, 2.1, 0.07],
+  [0.05, 0.0745, 0.0955, -0.087, 2.1, 0.07],
 ];
-const CROWN = 0.067;
+const CROWN = 0.064, RECLINE = 0.2;
 /**
  * Where hair starts, going round from the front of the head (0) to the back (pi): the height of the hairline there
- * (head scale 1, from the eye line). Across the forehead in a soft arc, back a little at each temple (the recession
+ * (face units, from the eye line: see `FS`). Across the forehead in a soft arc, back a little at each temple (the recession
  * most grown men have, about 7 mm), round the corner and down in front of the ear to a sideburn, up and over the ear,
  * then down behind it to the nape. The front's middle stays where the canon measures from (`CM`).
  */
@@ -584,6 +607,13 @@ const BROW_CM = { low: 1.5, arch: 0.35, head: 1.0, peak: 0.8, tail: 0.25, headIn
 const MENTON = -0.104;
 /** One centimetre in head units: the canon's hairline-to-chin over the skull's. */
 const CM = (hairline(0) - MENTON) / (CANON_CM.trN + CANON_CM.nSn + CANON_CM.snGn);
+/**
+ * The face (its heights, the eyes, the nose, the mouth, the brows, the hairline) is drawn in face units, where a canon
+ * centimetre is `CM`; the skull is in head units, where it is 0.01, a real one. `FS` takes the one to the other. The
+ * face had been drawn at head scale (`FS` 1): 0.9 of a real face's size on a real head's skull, so it sat small in a
+ * tall dome, its eyes 5.6 cm apart at the pupils (6.3 in real faces).
+ */
+const FS = 0.01 / CM;
 /** The root of the nose (between the eyes), its base, and the line where the lips meet: head scale 1, from the eye line. */
 const NASION = hairline(0) - CANON_CM.trN * CM, SUBNASALE = NASION - CANON_CM.nSn * CM, STOMION = SUBNASALE - CANON_CM.snSto * CM;
 /** How far the nose stands out, over what its rings were drawn for (a tip 0.0235 off the face). */
@@ -607,7 +637,7 @@ function skinZones(g: THREE.BufferGeometry, d: Dims, fc: Face): THREE.Float32Buf
   const lips = SLOTS.indexOf("lips"), out = new Float32Array(pos.count * 3), ex = eyeX(fc), top = hairline(0);
   for (let i = 0; i < pos.count; i++) {
     if (surface.getX(i) !== 1) continue;
-    const x = pos.getX(i) / d.hs, y = (pos.getY(i) - d.eye) / d.hs, z = (pos.getZ(i) - d.headZ) / d.hs, ax = Math.abs(x);
+    const fs = d.hs * FS, x = pos.getX(i) / fs, y = (pos.getY(i) - d.eye) / fs, z = (pos.getZ(i) - d.headZ) / d.hs, ax = Math.abs(x);
     // The face ends at the chin (menton): under it is neck, plain skin, so the zones fade out within half a centimetre of it.
     const front = smooth(0.02, 0.045, z) * smooth(MENTON - 0.004, MENTON + 0.004, y);
     if (front === 0) continue;
@@ -631,17 +661,18 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
   const er = 1 + 0.07 * fc.eyes, ex = eyeX(fc), nl = 1 + 0.07 * fc.nose, nw = 1 + 0.16 * fc.noseWidth;
   const tip = NASION - (NASION - SUBNASALE - 0.002) * nl, wing = tip + 0.013;
   const ctl = (grow = 0, lift = 0): Ctl[] => SKULL.map(([y, w, f, back, p]) => {
-    const low = smooth(0, -0.07, y);                                   // 0 at the eyes, 1 at the jaw
+    const low = smooth(0, -0.08, y);                                   // 0 at the eyes, 1 at the jaw
     return { y: eyeY + (y + lift) * hs, w: (w * lerp(1, jaw, low) + 0.006 * full * low + grow) * hs, f: z0 + (f + grow) * hs, b: z0 + (back - grow) * hs + 0.006 * full * low, p };
   });
-  const X = (v: number) => v * hs, Y = (v: number) => eyeY + v * hs;
+  // The skull in head units (`X`, `Y`); the face on it in face units (`FX`, `FY`, `fs`: see `FS`).
+  const X = (v: number) => v * hs, Y = (v: number) => eyeY + v * hs, fs = hs * FS, FX = (v: number) => v * fs, FY = (v: number) => eyeY + v * fs;
   // The eye: a ball of radius `r` beside the nose on the eye line, and over it the lid, a shell a little bigger than the
   // ball and wider than it is tall (`WIDE`), with an almond opening. `edge(u)` is the opening's top and bottom,
   // in the lid's own units: `u` across (toward the temple when positive) and up, in balls. The upper edge peaks a little
   // toward the nose and the lower one dips a little toward the temple, and the outer corner sits a touch higher than the
   // inner one, as most eyes tilt.
   const WIDE = 1.12, R1 = (CANON_CM.enEx / 2) * CM / (0.86 * WIDE), ek = R1 / 0.0118;   // the ball at er 1, and over the old one
-  const r = R1 * hs * er, eyeZ = z0 + (0.0728 + 0.0118 - R1) * hs;
+  const r = R1 * fs * er;
   const edge = (u: number) => {
     const w = Math.sqrt(Math.max(0, 1 - (u / 0.86) ** 2));
     return [0.37 * w ** 0.75 * (1 - 0.12 * u) + 0.05 * u, -0.36 * w ** 1.1 * (1 + 0.15 * u) + 0.05 * u] as const;
@@ -655,11 +686,12 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
   // The face, as heights on the front of the skull.
   const face = (p: THREE.Vector3) => {
     if (p.z < z0 + 0.03 * hs) return;
-    const x = p.x / hs, y = (p.y - eyeY) / hs, ax = Math.abs(x);
+    const x = p.x / fs, y = (p.y - eyeY) / fs, ax = Math.abs(x);
     let dz = 0;
     // eye sockets: an almond, wider than tall, a little deeper toward the nose, shallow enough that the lids lie on the skin
-    dz -= 0.0058 * er * ek * gauss(ax - ex + 0.002, 0.0165 * er * ek) * gauss(y + 0.0005, 0.0072 * er * ek);
-    dz += 0.0045 * brow * gauss(y - 0.019, 0.0075) * smooth(0.058, 0.03, ax);                  // the brow ridge
+    // (as deep in real millimetres as it was before the face grew to the canon: `FS` deeper read as pinched, hollow eyes)
+    dz -= (0.0058 / FS) * er * ek * gauss(ax - ex + 0.002, 0.0165 * er * ek) * gauss(y + 0.0005, 0.0072 * er * ek);
+    dz += 0.0045 * brow * gauss(y - 0.019, y > 0.019 ? 0.013 : 0.0075) * smooth(0.058, 0.03, ax);   // the brow ridge, easing up into the forehead
     dz += 0.0014 * brow * gauss(ax - ex - 0.012, 0.012) * gauss(y - 0.016, 0.006);              // its outer end, over the eye's corner
     dz += 0.0022 * gauss(ax - ex - 0.014, 0.013) * gauss(y + 0.027, 0.0065);                    // the cheekbone, under the eye's outer half
     dz += 0.0026 * gauss(ax - ex, 0.014) * gauss(y + 0.014, 0.006);                            // the soft fullness under the lower lid
@@ -667,8 +699,8 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
     const down = clamp01((NASION - y) / (NASION - tip + 0.004));                              // 0 at the bridge, 1 at the tip
     // the skin rising to meet the nose (its own mesh, below), so it grows out of the face instead of sitting on it: from
     // the brow's ridge down the bridge, where the nose's top dives under it, to the tip, with no edge at either end
-    if (y < NASION + 0.024 && y > tip - 0.006) {
-      dz += lerp(0.0028, 0.009 * NOSE_OUT, down ** 1.2) * gauss(x, lerp(0.0095, 0.016 * nw, down)) * smooth(tip - 0.006, tip + 0.012, y) * smooth(NASION + 0.024, NASION + 0.006, y);
+    if (y < NASION + 0.034 && y > tip - 0.006) {
+      dz += lerp(0.0028, 0.009 * NOSE_OUT, down ** 1.2) * gauss(x, lerp(0.0095, 0.016 * nw, down)) * smooth(tip - 0.006, tip + 0.012, y) * smooth(NASION + 0.034, NASION + 0.006, y);
     }
     dz += 0.0022 * gauss(ax - 0.0175 * nw, 0.006) * gauss(y - wing - 0.002, 0.007);           // the cheek filling up to each wing
     dz -= 0.001 * gauss(ax - 0.0185 * nw, 0.0026) * gauss(y - wing + 0.006, 0.006);           // the crease round each wing, faint
@@ -678,11 +710,11 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
     dz -= mouthDent(x, y - MY);                                                                // under the mouth, its own mesh (below)
     dz += 0.0065 * (1 + 0.5 * fc.chin) * gauss(x, 0.017 * (1 + 0.15 * fc.jaw)) * gauss(y + 0.1, 0.01); // chin
     dz += (0.004 + 0.004 * full + 0.0022 * fc.cheeks) * gauss(ax - 0.046, 0.018) * gauss(y + 0.03 - 0.006 * fc.cheeks, 0.02); // cheeks
-    p.z += dz * hs * smooth(0.03, 0.055, (p.z - z0) / hs);
+    p.z += dz * fs * smooth(0.03, 0.055, (p.z - z0) / hs);
   };
   // Blood shows in the cheeks, the nose and the chin; the sockets, under the nose and under the jaw sit in shadow.
   const faceTone = (p: THREE.Vector3): [number, number] => {
-    const x = p.x / hs, y = (p.y - eyeY) / hs, ax = Math.abs(x), front = smooth(0.02, 0.06, (p.z - z0) / hs);
+    const x = p.x / fs, y = (p.y - eyeY) / fs, ax = Math.abs(x), front = smooth(0.02, 0.06, (p.z - z0) / hs);
     const flush = front * (0.9 * gauss(ax - 0.044, 0.017) * gauss(y + 0.03, 0.018) + 0.8 * gauss(x, 0.012) * gauss(y + 0.04, 0.011) + 0.35 * gauss(x, 0.02) * gauss(y + 0.1, 0.012));
     const shade = front * (0.6 * gauss(ax - ex, 0.013) * gauss(y - 0.004, 0.008) + 0.45 * gauss(ax - 0.0075 * nw, 0.003) * gauss(y - tip - 0.0055, 0.0024) + 0.12 * gauss(x, 0.014) * gauss(y + 0.084, 0.004))
       + 0.4 * smooth(-0.095, -0.115, y);
@@ -691,18 +723,34 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
   // The bones under the sides of the face: the cheekbone under the eye's outer corner and its arch back toward the ear,
   // the hollow under it (less in a fuller face), the temple dipping in above it, and the angle of the jaw under the ear.
   // Each is how far (head scale 1) it pushes the side of the head out, at (x, y, z) with z forward from the head's centre.
-  const lean = 1 - smooth(0, 0.8, full);
+  const lean = 1 - smooth(0, 0.8, full), goZ = (HEAD_CM.tragionZ + HEAD_CM.tGo) / 100, goY = HEAD_CM.goY / 100;
   const bones = (x: number, y: number, z: number) => smooth(0.03, 0.055, Math.abs(x)) * (
     0.0042 * (1 + 0.4 * fc.cheeks) * gauss(y + 0.022, 0.009) * gauss(z - 0.045, 0.02)
-    - 0.0038 * lean * gauss(y + 0.054, 0.012) * gauss(z - 0.05, 0.016)
-    - 0.0016 * gauss(y - 0.032, 0.012) * gauss(z - 0.045, 0.014)
-    + 0.006 * (1 + 0.6 * fc.jaw + 0.3 * d.mu) * gauss(y + 0.079, 0.009) * gauss(z - 0.008, 0.016));
+    - 0.0038 * lean * gauss(y + 0.055, 0.012) * gauss(z - 0.05, 0.016)
+    - 0.0016 * gauss(y - 0.032, 0.012) * gauss(z - 0.05, 0.014)
+    + 0.005 * (1 + 0.6 * fc.jaw + 0.3 * d.mu) * gauss(y - goY, 0.009) * gauss(z - goZ, 0.014));
   const bone = (p: THREE.Vector3) => { p.x += Math.sign(p.x) * bones(p.x / hs, (p.y - eyeY) / hs, (p.z - z0) / hs) * hs; };
-  const skull = ctl();
+  const skull = ctl(), lowY = SKULL[0]![0], topY = SKULL.at(-1)![0];
+  /** The skull's `egg` at height y (head scale 1), straight between its rings. */
+  const eggAt = (y: number) => {
+    const above = SKULL.findIndex(([ry]) => ry > y), k = above < 0 ? SKULL.length - 1 : Math.max(1, above), [y0, , , , , e0] = SKULL[k - 1]!, [y1, , , , , e1] = SKULL[k]!;
+    return lerp(e0, e1, clamp01((y - y0) / (y1 - y0)));
+  };
+  // The skull's own shape over its rings: narrower toward its front and wider toward its back by `egg`, and the
+  // forehead reclining from the brow into the dome, as the norms' profile has it.
+  const shape = (p: THREE.Vector3) => {
+    const y = (p.y - eyeY) / hs, ring = sample(skull, clamp(p.y, Y(lowY), Y(topY))), zc = (ring.f + ring.b) / 2;
+    // over the top ring the dome shrinks each ring as the tube lays it, so its front is still the front
+    const dome = Math.sqrt(Math.max(0.01, 1 - (Math.max(0, y - topY) / CROWN) ** 2)), zn = clamp((p.z - zc) / (((ring.f - ring.b) / 2) * dome), -1, 1);
+    p.x *= 1 - eggAt(y) * zn;
+    const over = y - 0.035;
+    p.z -= RECLINE * 0.5 * (over + Math.hypot(over, 0.012)) * hs * smooth(0, 1, zn);
+  };
   m.tube(skull, {
     tone: fur ? undefined : faceTone,
-    seg: 52, step: 0.0044 * hs, capTop: CROWN * hs, capBottom: 0.02 * hs, front: 0.62,
+    seg: 52, step: 0.0044 * hs, capTop: CROWN * hs, capBottom: 0.006 * hs, front: 0.62,
     bump: (p) => {
+      shape(p);
       face(p);
       bone(p);
       if (!fur || (p.z > z0 + 0.05 * hs && p.y < Y(0.03))) return;
@@ -712,31 +760,34 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
     slot: (y, p) => (!fur ? "skin" : p.z < z0 + 0.05 * hs || p.y > Y(0.028) ? "top" : "bootDark"),
     skin: B.head,
   });
-  /** How far forward the skin of the face is at (x, y), head scale 1 (y from the eye line). */
-  const surf = (yy: number, xx: number) => {
-    const ring = sample(skull, Y(yy)), v = new THREE.Vector3();
-    // the bones move points sideways, so start from the point that lands at x
-    let from = X(xx);
-    for (let i = 0; i < 3; i++) {
+  /** How far forward the front of the skull is at (x, y), in place: with the face on it, or bare. */
+  const lay = (x: number, y: number, withFace: boolean) => {
+    const ring = sample(skull, y), v = new THREE.Vector3();
+    // the egg and the bones move points sideways, so start from the point that lands at x
+    let from = x;
+    for (let i = 0; i < 4; i++) {
       const t = clamp01(Math.abs(from - ring.x) / ring.w);   // on the ring's superellipse, as the tube lays it
-      v.set(from, Y(yy), (ring.f + ring.b) / 2 + ((ring.f - ring.b) / 2) * (1 - t ** ring.p) ** (1 / ring.p));
-      face(v);
-      const z = v.z;
+      v.set(from, y, (ring.f + ring.b) / 2 + ((ring.f - ring.b) / 2) * (1 - t ** ring.p) ** (1 / ring.p));
+      shape(v);
+      if (withFace) face(v);
       bone(v);
-      from -= v.x - X(xx);
-      v.z = z;
+      from -= v.x - x;
     }
     return v.z;
   };
-  if (!fur) nose(m, X, Y, hs, tip, nw, surf, faceTone);
+  /** How far forward the skin of the face is at (x, y), in face units (y from the eye line). */
+  const surf = (yy: number, xx: number) => lay(FX(xx), FY(yy), true);
+  // the ball's front on the bare skull, as the sockets are cut round it
+  const eyeZ = lay(FX(ex), FY(0.001), false) - R1 * fs;
+  if (!fur) nose(m, FX, FY, fs, tip, nw, surf, faceTone);
   // Eyes: a ball in each socket with a coloured iris and a pupil on its front, under lids that make an almond of it:
   // the upper lid covers the top of the iris, the lower one meets its bottom, so the eye looks out rather than stares.
   for (const s of [-1, 1]) {
-    const em = new THREE.Matrix4().makeTranslation(X(ex) * s, Y(0.001), eyeZ).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
+    const em = new THREE.Matrix4().makeTranslation(FX(ex) * s, FY(0.001), eyeZ).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
     const ball = (y: number): Ctl => { const w = Math.sqrt(1 - y * y) * r; return { y: y * r, w, f: w, b: -w }; };
     m.tube([ball(0.65), ball(0.8), ball(0.88), ball(0.94), ball(0.985), ball(0.995)],
       // the ball turned a little out toward the temple, as eyes look, so the iris sits mid-opening rather than by the nose
-      { seg: 16, step: r * 0.08, cuts: [r * 0.865, r * 0.99], capTop: r * 0.005, ownGrain: 1 / r, m: new THREE.Matrix4().makeTranslation(X(ex) * s, Y(0.001), eyeZ).multiply(new THREE.Matrix4().makeRotationY(0.14 * s)).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)), slot: (y) => (fur ? "glow" : y > r * 0.99 ? "pupil" : y > r * 0.865 ? "iris" : "eyeWhite"), skin: B.head });
+      { seg: 16, step: r * 0.08, cuts: [r * 0.865, r * 0.99], capTop: r * 0.005, ownGrain: 1 / r, m: new THREE.Matrix4().makeTranslation(FX(ex) * s, FY(0.001), eyeZ).multiply(new THREE.Matrix4().makeRotationY(0.14 * s)).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)), slot: (y) => (fur ? "glow" : y > r * 0.99 ? "pupil" : y > r * 0.865 ? "iris" : "eyeWhite"), skin: B.head });
     if (fur) continue;
     // The lids: rings of points round the opening, from just behind the ball's front (so the edge tucks in) out to where
     // they go under the skin of the face, each ring the almond grown a little. Near the edge the lid is a shell over the
@@ -752,16 +803,16 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
       const upE = sn >= 0 ? lerp(lo, hi, 0.5 + 0.5 * Math.min(1, sn * 6)) : lerp(hi, lo, 0.5 + 0.5 * Math.min(1, -sn * 6));
       const n = Math.hypot(u, upE * 2) || 1, upper = smooth(-0.35, 0.35, sn), rho = t * lerp(0.85, 1, upper);
       const uu = u + (rho * u) / n, up = upE + (rho * upE * 2) / n;
-      const xw = X(ex) * s + uu * WIDE * r * s, yw = Y(0.001) + up * r;
+      const xw = FX(ex) * s + uu * WIDE * r * s, yw = FY(0.001) + up * r;
       const shell = (k: number) => eyeZ + r * Math.sqrt(Math.max(0, k * k - (uu * WIDE) ** 2 - up * up));
-      const skin = surf((yw - eyeY) / hs, xw / hs);
+      const skin = surf((yw - eyeY) / fs, xw / fs);
       let z: number;
       if (t <= 0) z = lerp(shell(0.94), shell(1.06), smooth(-0.12, 0, t));                       // tucked in behind the ball's front
       else {
         const fold = upper * (-0.035 * gauss(t - 0.25, 0.04) + 0.015 * gauss(t - 0.38, 0.06));    // the crease and the fold over it
-        const lid = shell(1.06 + 0.04 * smooth(0, 0.08, t) + fold), lie = skin + 0.00015 * hs;
+        const lid = shell(1.06 + 0.04 * smooth(0, 0.08, t) + fold), lie = skin + 0.00015 * fs;
         // never under the ball, which stands out of the face below the eye; at the last rings, gently under the skin
-        z = Math.max(shell(1.035), lerp(Math.max(lid, lie), lie, smooth(0.14, 0.36, t))) - 0.0007 * hs * smooth(0.38, 0.5, t);
+        z = Math.max(shell(1.035), lerp(Math.max(lid, lie), lie, smooth(0.14, 0.36, t))) - 0.0007 * fs * smooth(0.38, 0.5, t);
       }
       out.set(xw, yw, z);
     };
@@ -785,13 +836,13 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
       m: em.clone().multiply(new THREE.Matrix4().makeTranslation(-0.74 * r * WIDE * s, 0.55 * r, 0.02 * r)),
     });
     // an ear, and a brow that sits on the ridge
-    const ear = new THREE.Matrix4().makeTranslation(X(0.0745) * s, Y(-0.012), z0 - 0.012 * hs).multiply(new THREE.Matrix4().makeRotationY(-0.35 * s)).multiply(new THREE.Matrix4().makeRotationZ(-0.12 * s));
-    if (!fur) m.tube([{ y: X(-0.026), w: X(0.004), f: X(0.006), b: X(-0.006) }, { y: X(-0.008), w: X(0.007), f: X(0.012), b: X(-0.014) }, { y: X(0.016), w: X(0.008), f: X(0.014), b: X(-0.018) }, { y: X(0.03), w: X(0.005), f: X(0.008), b: X(-0.012) }],
-      { seg: 8, step: X(0.01), capTop: X(0.004), capBottom: X(0.004), m: ear, slot: "skin", skin: B.head, tone: () => [0.6, 0.1] });
-    if (!fur) brows(m, X, Y, hs, s, d.g, ex, r / hs, nw, wing, surf, faceTone);
+    const ear = new THREE.Matrix4().makeTranslation(X(0.0705) * s, Y(-0.012), z0 + X(HEAD_CM.tragionZ / 100) - FX(0.013)).multiply(new THREE.Matrix4().makeRotationY(-0.35 * s)).multiply(new THREE.Matrix4().makeRotationZ(-0.12 * s)).multiply(new THREE.Matrix4().makeRotationX(-0.26));
+    if (!fur) m.tube([{ y: FX(-0.026), w: FX(0.004), f: FX(0.006), b: FX(-0.006) }, { y: FX(-0.008), w: FX(0.007), f: FX(0.012), b: FX(-0.014) }, { y: FX(0.016), w: FX(0.008), f: FX(0.014), b: FX(-0.018) }, { y: FX(0.03), w: FX(0.005), f: FX(0.008), b: FX(-0.012) }],
+      { seg: 8, step: FX(0.01), capTop: FX(0.004), capBottom: FX(0.004), m: ear, slot: "skin", skin: B.head, tone: () => [0.6, 0.1] });
+    if (!fur) brows(m, FX, FY, fs, s, d.g, ex, r / fs, nw, wing, surf, faceTone);
   }
   if (fur) return;
-  mouth(m, X, Y, hs, MY, MW, plump, mouthDent, surf, faceTone);
+  mouth(m, FX, FY, fs, MY, MW, plump, mouthDent, surf, faceTone);
 
   // Hair: a sheet over the skull that starts a little under the hairline. Its fine points (many more than the skull's)
   // let the edge thin in over a few millimetres the way hair does: it lies almost on the skin there, and the shader
@@ -803,7 +854,7 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
     const under = o.hat !== "none", long = o.hair === "long";
     const thick = o.hair === "curly" ? 0.022 : long ? 0.012 : 0.008;
     const ROWS = 22, COLS = 96, TOP = 0.05 + CROWN, FALL = -0.25;
-    const edgeAt = (a: number) => (long && a > 1.72 ? FALL : hairline(a));
+    const edgeAt = (a: number) => (long && a > 1.72 ? FALL : hairline(a) * FS);
     /** How far (x, head scale 1) a point at this turn and height is above the hairline, across it. */
     const fromEdge = (a: number, yy: number) => {
       const slope = (edgeAt(a + 0.02) - edgeAt(a - 0.02)) / 0.04 / 0.075;   // height per arc length round the head
@@ -818,7 +869,11 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
       const r = sample(skull, Y(clamp(yy, -0.02, 0.05)));
       const q = clamp01((yy - 0.05) / CROWN), scale = Math.sqrt(1 - q * q) * (hang ? lerp(1, 0.86, (yy + 0.02) / (FALL + 0.02)) : 1);
       const c = Math.cos(t), sn = Math.sin(t), e = 2 / r.p, zc = (r.f + r.b) / 2, zd = (r.f - r.b) / 2;
-      return out.set(r.w * scale * Math.sign(c) * Math.abs(c) ** e, Y(yy), zc + zd * scale * Math.sign(sn) * Math.abs(sn) ** e);
+      out.set(r.w * scale * Math.sign(c) * Math.abs(c) ** e, Y(yy), zc + zd * scale * Math.sign(sn) * Math.abs(sn) ** e);
+      // on the skull as its tube lays it: its egg, the forehead reclining, the temples
+      shape(out);
+      bone(out);
+      return out;
     };
     const tmp = new THREE.Vector3(), out = new THREE.Vector3();
     const cols = Array.from({ length: COLS }, (_, j) => {
@@ -1010,7 +1065,8 @@ function mouth(m: Builder, X: (v: number) => number, Y: (v: number) => number, h
   };
   const point = (i: number, j: number, out: THREE.Vector3) => {
     const [x, v, rho] = flat(i, j), y = MY + v;
-    let z = surf(y, x) + X(dent(x, v) + lipH(x, v) * smooth(0.98, 0.7, rho) + 0.0002) - X(0.00015) * smooth(0.7, 1, rho);
+    // the lips stand out as far, in real millimetres, as before the face grew to the canon (`FS` further read as a pout)
+    let z = surf(y, x) + X(dent(x, v) + (lipH(x, v) / FS) * smooth(0.98, 0.7, rho) + 0.0002) - X(0.00015) * smooth(0.7, 1, rho);
     if (rho < 0) z -= X(0.004);                                                                        // into the mouth
     out.set(X(x), Y(y), z);
   };

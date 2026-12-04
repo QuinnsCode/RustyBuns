@@ -4,7 +4,7 @@
 import { expect, test } from "bun:test";
 import * as THREE from "three";
 import { defaultAvatar, PARTS } from "@rustybuns/util/avatar";
-import { fromAvatar, human, playArms, seatOf, sit, wearsAsIs } from "../src/human.ts";
+import { fromAvatar, HEAD_CM, human, playArms, seatOf, sit, wearsAsIs } from "../src/human.ts";
 
 const at = (o: THREE.Object3D) => o.getWorldPosition(new THREE.Vector3());
 
@@ -89,10 +89,11 @@ test("the skin changes by zone at no cost in triangles: coarse and oily on the n
   expect(fine!(tip)).toBeLessThan(0.2);
   expect(fine!(cheek)).toBeGreaterThan(0.5);
   expect(coarse!(cheek)).toBeLessThan(0.2);
-  // the neck: the bare skin under the chin (the chin is about 7 cm under the nose tip; the tee's collar is a few cm lower,
-  // and the hands, 40 cm down, are out of reach)
-  const neck = skin.filter((i) => pos.getY(i) < pos.getY(tip) - 0.075 && pos.getY(i) > pos.getY(tip) - 0.3);
-  expect(neck.length).toBeGreaterThan(20);
+  // the neck: the bare skin under the chin (the chin is about 8 cm under the nose tip, the canon's 7 from the nose's base
+  // to the chin and the tip a centimetre over its base; the tee's collar is a few cm lower, and the hands, 40 cm down, are
+  // out of reach; the neck's rings are a centimetre or so apart, so between the chin and the collar there are about twenty)
+  const neck = skin.filter((i) => pos.getY(i) < pos.getY(tip) - 0.085 && pos.getY(i) > pos.getY(tip) - 0.3);
+  expect(neck.length).toBeGreaterThan(10);
   for (const i of neck) expect(fine!(i) + coarse!(i) + oily!(i)).toBe(0);
   for (const h of [shot, a, again]) h.dispose();
 });
@@ -166,4 +167,29 @@ test("the mouth has a cupid's bow over a fuller lower lip, sized by the face can
   // one seed, one mouth
   expect([...again.mesh.geometry.getAttribute("color").array]).toEqual([...col.array]);
   for (const h of [shot, a, again]) h.dispose();
+});
+
+test("the skull has a real head's sizes, a profile that leans back from the brow to the chin, and a jaw that climbs to the ear", () => {
+  const body = human("average", { top: "tee", hair: "bald", hat: "none" }, {}, 1, { jaw: 0, brow: 0, cheeks: 0, nose: 0, noseWidth: 0, eyes: 0, eyeGap: 0, lips: 0 });
+  const g = body.mesh.geometry, pos = g.getAttribute("position"), idx = g.getIndex()!;
+  // the skull is the piece of the mesh that holds the top of the head (the nose, the ears, the eyes are pieces of their own)
+  const parent = Int32Array.from({ length: pos.count }, (_, i) => i);
+  const root = (i: number): number => { while (parent[i] !== i) i = parent[i] = parent[parent[i]!]!; return i; };
+  for (let t = 0; t < idx.count; t += 3) for (const k of [1, 2]) parent[root(idx.getX(t + k))] = root(idx.getX(t));
+  let top = 0;
+  for (let i = 0; i < pos.count; i++) if (pos.getY(i) > pos.getY(top)) top = i;
+  const pts = [...Array(pos.count).keys()].filter((i) => root(i) === root(top)).map((i) => [pos.getX(i), pos.getY(i), pos.getZ(i)] as const);
+  const eye = body.height - 0.117, cm = (v: number) => v * 100;
+  const mid = (y0: number, y1: number) => Math.max(...pts.filter(([x, y]) => Math.abs(x) < 0.005 && y > eye + y0 && y < eye + y1).map(([, , z]) => z));
+  const chin = Math.min(...pts.filter(([x, , z]) => Math.abs(x) < 0.01 && z > 0.05).map(([, y]) => y));
+  // the norms, to within half a centimetre
+  expect(Math.abs(cm(pos.getY(top) - chin) - HEAD_CM.vGn)).toBeLessThan(0.5);
+  expect(Math.abs(cm(2 * Math.max(...pts.filter(([, y]) => y > eye).map(([x]) => Math.abs(x)))) - HEAD_CM.euEu)).toBeLessThan(0.5);
+  expect(Math.abs(cm(mid(0.005, 0.04) - Math.min(...pts.map(([, , z]) => z))) - HEAD_CM.gOp)).toBeLessThan(0.5);
+  // in profile the chin sits well behind the brow (it had stood as far forward as the brow: a face that was one plane)
+  expect(cm(mid(0.005, 0.04) - mid(-0.105, -0.095))).toBeGreaterThan(1.5);
+  // the jaw's lower edge climbs from the chin to its angle: halfway back to the ear it is a few cm over the chin's bottom
+  const under = pts.filter(([x, , z]) => Math.abs(x) > 0.03 && Math.abs(z - 0.03) < 0.005);
+  expect(cm(Math.min(...under.map(([, y]) => y)) - chin)).toBeGreaterThan(2);
+  body.dispose();
 });
