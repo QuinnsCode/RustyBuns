@@ -219,6 +219,11 @@
         "line": "A small business site on the built-in CMS: its words and news posts are JSON files you edit as forms and translate, with no code to touch."
       },
       {
+        "app": "hyperlamp",
+        "name": "Hyperlamp",
+        "line": "A tesseract traced by 512 lava lamps, where every wax bubble holds the tesseract again: click a lamp to focus it, Tab to walk the edges, click again to fall into its bubble."
+      },
+      {
         "app": "work-map",
         "name": "Work Map",
         "line": "A small local model reads a repo's notes, READMEs and open issues and lists the open work, who should take it and what overlaps, for $0: no API, no vector database."
