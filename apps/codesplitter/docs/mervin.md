@@ -430,7 +430,7 @@ Open: whether to let a repo mark paths as cascade by hand in `.gitattributes` be
 
 ## Corpus to pull in
 
-Busy repos that keep real merge commits, cloned in full (not shallow) to a scratch directory. Done: git/git and rails/rails (above).
+Busy repos that keep real merge commits, cloned in full (not shallow) to a scratch directory. Done: git/git, rails/rails, rust-analyzer and numpy (above).
 Tried: rust-lang/cargo, which merges only green PRs through bors, so 1 of 1,600 merges was ever conflicted: no corpus.
 Tried: pingdotgg/t3code, which squash-merges: 15 merge commits in 5,473, so no corpus either.
 Still to check: a Linux subsystem tree, Django. Reference engines to compare against, not to vendor yet:
@@ -472,6 +472,60 @@ second opinion rather than instead of him (`src/mergiraf.ts`):
   `MERGIRAF=on` and `mergiraf` is on PATH. A try that left conflicts isn't run again until one of the three versions moves.
 
 It is GPL-3.0, so it runs as its own program and is never linked in or bundled into the Worker.
+
+### Head to head on Rust and Python (#7097)
+
+`scripts/mervin-vs-mergiraf.ts` walks a repo's merges the way `mervin-corpus.ts` does, takes each file git's merge
+conflicted on, and runs it through Mervin (the line-id merge and lint a branch merge runs, Rust and Python parse
+checks included) and through `src/mergiraf.ts`'s command. Each answer is scored against the committed file:
+**right**, **wrong** (settled clean to other text) or **card** (left for a person).
+
+```sh
+git clone --bare https://github.com/rust-lang/rust-analyzer.git ra.git
+bun scripts/mervin-vs-mergiraf.ts ra.git --at 8331f2ce9a3b --limit 300
+```
+
+Measured 2026-12-03, Mergiraf 0.20.0, with #7098 in. Both repos are pinned. The cap is 300 conflicted merges per
+repo, but the walk stops after 12,000 merges, so neither repo reached the cap.
+
+| Files git conflicted on | Files | Mervin right / wrong / card | Mergiraf right / wrong / card |
+|---|---|---|---|
+| Rust, rust-analyzer `8331f2ce9a3b` (31 conflicted merges of 11,989) | 58 | 10 / 10 / 38 | 11 / 14 / 33 |
+| Python, numpy `3eccff1cd0db` (142 conflicted merges of 10,358) | 69 | 12 / **27** / 30 | 10 / 12 / 47 |
+| TS | 0 | not measured | not measured |
+
+- **Where Mervin wins:** he settles about as many files right as Mergiraf does, and on Rust he settles fewer files wrong (10 against 14).
+- **Where he loses:** on Python he settles 27 files clean and wrong. Mergiraf leaves 17 of them as cards. That is the silent bad merge this table exists to catch. Fixed in #7151, below.
+
+#### Python after #7151
+
+Same pinned commits, rerun 2026-12-03. The scorer now also ignores blank lines (3 of the 27 differed from the committed
+file only by one), so the old code is scored again the same way on the first row.
+
+| Files git conflicted on | Mervin right / wrong / card | Mergiraf right / wrong / card |
+|---|---|---|
+| Python, numpy, before #7151 | 15 / **24** / 30 | 12 / 10 / 47 |
+| Python, numpy, after #7151 | 15 / **11** / 43 | 12 / 10 / 47 |
+| Rust, rust-analyzer, before and after | 11 / 9 / 38 | 11 / 14 / 33 |
+
+What the 27 were, and what changed:
+
+- **Both sides added different lines at one spot (12 files).** Docstring examples, statements in one function body, a
+  decorator one side put over a function the other side added lines above, an import item missing its comma. Mervin
+  landed both, main's first. In Python the indentation decides which block a line belongs to, so the order is the
+  program. Now a card. Imports, list items one per line that all end in a comma, and whole `def` or `class` blocks side
+  by side still land in order (they did, and were right, on numpy). Python only: Rust and TS have braces.
+- **One side rewrote the file (1 file).** Main kept 6 of 84 lines; the branch's new lines went into the new file and
+  used an `import` main had deleted. Now one card for the whole file (keep main's or the branch's), in any code file.
+- **Only a blank line apart (3 files).** Scoring, now counted right for both engines.
+- **The person edited past the conflict (11 files, still "wrong").** Read one by one: a renumbered API table, a word edit
+  the person reverted, a comment moved, a stray backtick fence removed, an import trimmed, a block of main's the person
+  dropped. In each, Mervin's file is the clean three-way merge and the person committed something else. Mergiraf gets 4
+  of them wrong the same way. No rule tells these apart from a bad merge, so they stay counted as wrong: by the script
+  the Python "wrong" is 11, about level with Mergiraf's 10, not well under it.
+
+The tests are cut down from these files: `test/python-same-spot.test.ts`.
+- **Not measured:** TS (neither repo has TS fights; the 29 TS hunks in merge-solutions.md §12 are still the only sample). Whether a "wrong" file was wrong or the person edited past the conflict: both engines are wrong together on 17 files. The samples are small, and numpy skipped 342 files (binary, over 3,000 lines, or deleted on a side).
 
 ## The live board (#1524)
 

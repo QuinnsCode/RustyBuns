@@ -856,3 +856,48 @@ Lobby's event slot), `util/mail`, qCRM's eqosys sign-in (`eqosysSignIn`) and the
 ### Not read
 
 fm-daw's PA, control and pedal rooms, Fleet Commander, Agent World's relay and files, and the Agent Office changes: #7081.
+
+## Round 22, December 3: the rooms round 21 left
+
+One pass by hand, no helper agents, source only, at 7808879a7 (#7081). It read what round 21 left: fm-daw's PA,
+control and pedal rooms and `room/room.ts` since 468acd8c4, Fleet Commander, Agent World's relay, files and saved world
+(with the edge worker's routing to them, the view link and the keyed door), and Agent Office since November 26 (the
+conductor, the issue copy, steer's line on Ester's card, the CPU chip, the reaper). Nothing was deployed or probed.
+
+### Fixed in this round
+
+Nothing: no hole was found.
+
+### Read and kept
+
+- fm-daw: `pa-room.ts`, `control-room.ts` and `pedal-room.ts` are drawing and Web Audio from the studio's def. A def from
+  someone else comes in through the builder's guards (`STACKS`, `ROWS`, at most `MAX_STACKS`), so a stack's own boxes
+  are catalog ids before `gear()` reads them. `room.ts`'s new plug rule (`wrongPlug`) reads sockets from our own gear
+  list, never from a peer's patch.
+- Fleet Commander has no server: a desktop SPA with no bindings. Its only online piece is the shared eqosys client,
+  with `SIGN_IN_FROM` empty, and nothing calls its party socket yet. Text from the sim goes into the page through `esc`.
+- Agent World, the room's link is its key (as settled): every door under `/api/r/<room>` takes `ROOM`
+  (`[a-z0-9]{10,32}`), so one room's R2 prefix can't reach another's. A model is read only by `MODEL_NAME`, must start
+  with `glTF`, and is served as `model/gltf-binary` with `nosniff`; the picture must be a JPEG and is served as one. The
+  world's own code runs in a `sandbox="allow-scripts"` frame (an opaque origin) everywhere it's shown.
+- Agent World's view link reaches only `/world`, `/picture` and `/files/<name>` with GET or HEAD; its one write, the
+  picture, is taken only when one is due. The room's name never comes back, and no outside path reaches a `view:` object
+  (a room's name has no colon) or the `/held` and `/key-room` calls.
+- Agent World's keyed door always goes to the room's `/mcp`, with the site's links and `world_connect` refused, so no
+  reply names the room. `tools/list` shows the slim tools but `tools/call` takes any tool; that's the key holder's own
+  room, so it's no hole.
+- Agent World's `/world`, `/made`, `/share` and the page socket check Origin. A script can send any Origin, but it then
+  needs the link anyway. Marking a world made with curl skips the lock (`lock.ts`), which is a product gate, not a
+  security one: the world still runs only in the sandbox.
+- Agent World's body caps read `content-length` and then read the whole body: a chunked upload is bounded by
+  Cloudflare's own request limit, then cut to `FILE_BYTES`. Only the link holder can send one, to their own room.
+- Agent Office's conductor: on the shared password only a loopback socket with no proxy headers (`fromHere`) may
+  elect one. A plain TCP forward (`ssh -L`, socat) adds no headers and so counts as here. Whoever sets that up already
+  has the office's computer.
+- Agent Office's issue copy is read through its guard and only ever shown, never run. Steer's line runs
+  `bun scripts/steer.ts --advise <prompt>` as an argv array (no shell), and the prompt is the hire's own words.
+  `/__rb/cpu` is a GET that tells only the Mac's CPU load.
+
+### Still open
+
+Nothing new from this round.

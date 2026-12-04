@@ -334,7 +334,7 @@ What would take someone else the longest to build:
   It's the same app.
 - **Private lines in a public repo**, kept blank in git, in search and on the live socket, with a second remote for the crew.
 - **Git that survives an outage**: a two-way mirror that merges without a checkout, stops at a clash or a force-push, never force-pushes a whole repo, and never loses a commit.
-  On the desktop, a `git push` of a branch (from a worktree, say) opens a codeSplitter branch of that name, to review, check and merge.
+  On the desktop, a `git push` of a branch (from a worktree, say) opens a codeSplitter branch of that name, to review, check and merge. Edits you make on it here reach its git branch, so the worker pulls them.
 - **A safety model for agents that ship.** Agents get branches, containers and their own keys, never deploy keys.
   Deploy keys are write-only and sealed; nothing ships that a person hasn't read, and crew and agents can't deploy.
   Hosted agents run in throwaway containers that bill nothing while idle.

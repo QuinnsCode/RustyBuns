@@ -63,6 +63,11 @@ export class LocalArtifacts {
    * and nothing moves. One that throws turns it away too, so an app's rule never fails open.
    */
   beforePush?: (name: string, updates: RefUpdate[]) => Promise<{ ref: string; why: string }[]> | { ref: string; why: string }[];
+  /**
+   * Awaited before a fetch, pull or clone through gitHttp lists the repo's refs, so the app can write to its git
+   * first what a client should get (codeSplitter's edits on a pushed branch). One that throws doesn't stop the fetch.
+   */
+  beforeFetch?: (name: string) => unknown;
 
   constructor(readonly dir: string, readonly namespace: string) { mkdirSync(dir, { recursive: true }); }
 
@@ -295,6 +300,8 @@ export async function gitHttp(req: Request, namespaces: LocalArtifacts[]): Promi
   if (!ns.check(repo, secret.split("?")[0]!, write))
     return new Response("unauthorized", { status: 401, headers: { "www-authenticate": 'Basic realm="artifacts"' } });
 
+  if (rest === "/info/refs" && url.searchParams.get("service") === "git-upload-pack" && ns.beforeFetch)
+    await Promise.resolve().then(() => ns.beforeFetch!(repo)).catch(() => {});
   const body = req.method === "POST" ? new Uint8Array(await req.arrayBuffer()) : undefined;
   if (rest === "/git-receive-pack" && body && ns.beforePush) {
     const asked = pushCommands(/gzip/i.test(req.headers.get("content-encoding") ?? "") ? Bun.gunzipSync(body) : body);
@@ -314,12 +321,13 @@ export async function gitHttp(req: Request, namespaces: LocalArtifacts[]): Promi
     },
     stdin: body ?? "ignore", stdout: "pipe", stderr: "pipe",
   });
-  const out = new Uint8Array(await new Response(proc.stdout).arrayBuffer());
-  await proc.exited;
+  const { code, out, err } = await settle(proc);
+  const lost = code === null ? "git http-backend finished, but its exit was never heard" : !out || !err ? "git http-backend exited, but its output never closed" : null;
+  if (lost || !out || !err) { console.warn(`${lost}: answered 500 (#7155)`); return new Response(lost ?? "", { status: 500 }); }
   // CGI: headers, a blank line, then the body.
   let split = -1;
   for (let i = 0; i + 3 < out.length; i++) if (out[i] === 13 && out[i + 1] === 10 && out[i + 2] === 13 && out[i + 3] === 10) { split = i; break; }
-  if (split < 0) return new Response("git http-backend failed: " + (await new Response(proc.stderr).text()), { status: 500 });
+  if (split < 0) return new Response("git http-backend failed: " + err.toString(), { status: 500 });
   const headers = new Headers();
   let status = 200;
   for (const line of new TextDecoder().decode(out.subarray(0, split)).split("\r\n")) {
@@ -332,6 +340,50 @@ export async function gitHttp(req: Request, namespaces: LocalArtifacts[]): Promi
   // A push landed (or was turned away: the hook looks for itself). Told after the answer goes, never awaited.
   if (rest === "/git-receive-pack" && status === 200 && ns.onPush) setTimeout(() => { try { Promise.resolve(ns.onPush!(repo)).catch(() => {}); } catch {} }, 0);
   return new Response(out.subarray(split + 4), { status, headers });
+}
+
+/** How long a process's exit, or the end of its output, may lag the other. */
+const LAG = 2_000;
+/**
+ * A spawned process's exit code and output. Now and then Bun never hears one of the two (#7155: a git that exited
+ * 0 with its pipes never closing, a zombie with its pipes closed), so whichever comes first, the other gets LAG:
+ * then it's null, the pipes close and the process is killed. codeSplitter's mirror.ts keeps a copy (its Worker
+ * bundle can't import this package).
+ */
+async function settle(p: { pid: number; exited: Promise<number>; stdout: ReadableStream<Uint8Array>; stderr: ReadableStream<Uint8Array>; kill(): void }) {
+  const out = drain(p.stdout), err = drain(p.stderr), output = Promise.all([out.bytes, err.bytes]);
+  // Bun can miss both for a child that has finished (it stays a zombie): neither heard, the system is asked now and then.
+  let poll: ReturnType<typeof setInterval> | undefined;
+  const gone = new Promise<void>((ok) => { poll = setInterval(() => { if (!stillRuns(p.pid)) ok(); }, LAG); });
+  await Promise.race([p.exited, output, gone]);
+  clearInterval(poll);
+  let late: ReturnType<typeof setTimeout> | undefined;
+  const missed = new Promise<null>((ok) => { late = setTimeout(() => { out.stop(); err.stop(); ok(null); }, LAG); });
+  const [code, [o, e]] = await Promise.all([Promise.race([p.exited, missed]), output]);
+  clearTimeout(late);
+  if (code === null) p.kill();
+  return { code, out: o, err: e };
+}
+/** Whether process `pid` still runs: asked of ps, which spawnSync waits on itself, so its answer can't be missed. A zombie has finished; with no ps to ask (Windows), it runs. */
+function stillRuns(pid: number) {
+  try {
+    const r = Bun.spawnSync(["ps", "-o", "stat=", "-p", String(pid)], { stdout: "pipe", stderr: "ignore" });
+    return r.exitCode === 0 && !r.stdout.toString().trim().startsWith("Z");
+  } catch { return true; }
+}
+/** A pipe's bytes, or null once stop() gives up on it. */
+function drain(s: ReadableStream<Uint8Array>) {
+  const reader = s.getReader(), parts: Uint8Array[] = [];
+  let stopped = false;
+  const bytes = (async () => {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (stopped) return null;
+      if (done || !value) return Buffer.concat(parts);
+      parts.push(value);
+    }
+  })();
+  return { bytes, stop() { stopped = true; reader.cancel().catch(() => {}); } };
 }
 
 /** One ref a push asks to move: `old` and `new` are commit ids, all zeros for a ref made or deleted. */

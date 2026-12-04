@@ -10,6 +10,7 @@ import { checkWheel, mintedSecrets } from "../wheel.ts";
 import { isProtected, workerKept } from "../protect.ts";
 import { environmentOf } from "../environment.ts";
 import { PG_DO_BINDING, PG_DO_WORKER, PgDoEdge, pgDoBinding, type PgDo } from "../pg-do.ts";
+import { StateStore, stateLayer } from "../state-store.ts";
 
 const ident = (s: string) => s.replace(/[^A-Za-z0-9_]/g, "_");
 /** A guest's Service id, which also names its systemd unit. */
@@ -132,6 +133,15 @@ export const referencedApps = (bindings: Record<string, Binding>): string[] =>
 const appRef = (app: string) => `App_${ident(app)}`;
 const appVar = (app: string) => appRef(app).toLowerCase();
 
+/** worker.email's addresses, each with its zone: `zone` when set, else the address's own domain. A malformed address throws. */
+export function emailRules(e: { to: string[]; zone?: string } | undefined): { address: string; zone: string }[] {
+  return (e?.to ?? []).map((address) => {
+    const at = address.lastIndexOf("@");
+    if (at < 1 || at === address.length - 1 || /[\s<>,;]/.test(address)) throw new Error(`worker.email.to: ${JSON.stringify(address)} is not an email address`);
+    return { address, zone: e!.zone ?? address.slice(at + 1) };
+  });
+}
+
 /** protect: destroy skips the provider's delete, so the resource and its data stay on the account. */
 const keep = (decl: string) => decl.replace(/^(export const \w+ = )([\s\S]*);$/, "$1($2).pipe(Alchemy.RemovalPolicy.retain());");
 
@@ -196,6 +206,7 @@ export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] 
   const bindings = c.bindings ?? {};
   const renamedFrom = c.targets.edge?.renamedFrom;
   checkWheel(c);
+  const store = StateStore(c.state);
   // experimental.wheel "agent": these secrets are minted by the stack itself.
   const minted = new Set(mintedSecrets(c));
   for (const [name, b] of Object.entries(bindings))
@@ -235,7 +246,8 @@ export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] 
   if (neon.length) lines.push(`import * as Neon from "@alchemy.run/neon";`);
   if (onDo.size) lines.push(`import { pgDoPlugin } from "@rustybuns/cli/pg-do";`);
   lines.push(`import * as Effect from "effect/Effect";`);
-  if (edge) lines.push(`import * as Config from "effect/Config";`);
+  if (store.kind === "postgres") lines.push(`import { postgresState } from "@alchemy.run/sql/PostgresState";`);
+  if (edge || store.kind === "postgres") lines.push(`import * as Config from "effect/Config";`);
   if (pg) lines.push(`import * as Redacted from "effect/Redacted";`);
   // Without the edge, Random's provider has to be named: Railway.providers() registers it but its type doesn't say so.
   const randomProvider = minted.size > 0 && !edge;
@@ -457,7 +469,7 @@ export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] 
   const out = [edge && "url: worker.url", (box || rail) && "box: service.url", shared.length && `apps: { ${shared.join(", ")} }`].filter(Boolean).join(", ");
   lines.push(`export default Alchemy.Stack(`);
   lines.push(`  ${JSON.stringify(c.name)},`);
-  lines.push(`  { providers: ${providers}, state: Alchemy.localState() },`);
+  lines.push(`  { providers: ${providers}, state: ${stateLayer(store)} },`);
   lines.push(`  Effect.gen(function* () {`);
   if (edge && w.build) lines.push(`    yield* Build;`);
   // Vectorize metadata indexes: the properties a query may filter on. Before the Worker:
@@ -468,6 +480,12 @@ export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] 
       lines.push(`    yield* Cloudflare.Vectorize.MetadataIndex(${JSON.stringify(`${name}_${prop}`)}, { indexName: (yield* ${ident(name)}).indexName, propertyName: ${JSON.stringify(prop)}, indexType: ${JSON.stringify(type)} });`);
   }
   if (edge) lines.push(`    const worker = yield* Worker;`);
+  // worker.email: one Email Routing rule per address, its action this Worker's email(). The zone's
+  // Email Routing is switched on outside the stack (the owner's step), so the stack makes only the rules.
+  for (const to of edge ? emailRules(w.email) : []) {
+    const rule = { zone: to.zone, name: `${c.name}: ${to.address}`, matchers: [{ type: "literal", field: "to", value: to.address }] };
+    lines.push(`    yield* Cloudflare.Email.Rule(${JSON.stringify(`EmailTo_${ident(to.address)}`)}, { ...${JSON.stringify(rule)}, actions: [{ type: "worker", value: [worker.workerName] }] });`);
+  }
   // Queues this Worker consumes: its queue() handler gets their batches.
   for (const [name, b] of edge ? Object.entries(bindings) : []) {
     if (b.type !== "queue" || b.consumer === false) continue;

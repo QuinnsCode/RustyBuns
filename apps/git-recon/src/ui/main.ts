@@ -238,7 +238,10 @@ function showHeads() {
   const box = $("heads");
   box.innerHTML = "";
   radios(box, HEADS, (h) => isOpen(h, wins.length) ? (h.nod ? `${h.name}: a nod to ${h.nod}` : h.name) : `Locked: win ${h.wins! - wins.length} more ${h.wins! - wins.length === 1 ? "level" : "levels"}`,
-    (b, h) => (b.append(headCanvas(h)), (b.disabled = !isOpen(h, wins.length))), (h) => h.id === me.head.id, (h) => (me.head = h, save("head", h.id), portrait.show(me.build, me.head)));
+    (b, h) => (b.append(headCanvas(h)), (b.disabled = !isOpen(h, wins.length)), b.disabled && (b.dataset.need = `${h.wins! - wins.length} ${h.wins! - wins.length === 1 ? "WIN" : "WINS"}`)), (h) => h.id === me.head.id, (h) => (me.head = h, save("head", h.id), portrait.show(me.build, me.head)));
+  // Only the next head to open shows; the rest fold into one sealed strip behind it.
+  const sealed = HEADS.filter((h) => !isOpen(h, wins.length)).length - 1;
+  if (sealed > 0) box.append(Object.assign(document.createElement("span"), { className: "sealed", textContent: `+${sealed} sealed` }));
 }
 showHeads();
 

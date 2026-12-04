@@ -267,16 +267,18 @@ const list: Gear[] = [
   { id: "mic-condenser", what: "condenser vocal mic", size: box(0.05, 0.19, 0.05), kg: 0.4, jacks: { "xlr-out": 1 }, mic: { phantom: true } },
   // Band night: the dynamic mics a bar's stage is miked with (a cardioid moving-coil mic for snare, guitar cab and
   // vocals, about 300 g, and a large kick mic, about 500 g); neither needs phantom.
-  { id: "mic-dynamic", what: "dynamic instrument and vocal mic", size: box(0.05, 0.16, 0.05), kg: 0.3, jacks: { "xlr-out": 1 }, mic: { phantom: false } },
-  { id: "mic-kick", what: "dynamic kick drum mic", size: box(0.07, 0.15, 0.07), kg: 0.5, jacks: { "xlr-out": 1 }, mic: { phantom: false } },
+  { id: "mic-dynamic", what: "dynamic instrument and vocal mic", size: box(0.051, 0.162, 0.051), kg: 0.298, jacks: { "xlr-out": 1 }, mic: { phantom: false } },
+  { id: "mic-kick", what: "dynamic kick drum mic", size: box(0.095, 0.113, 0.163), kg: 0.605, jacks: { "xlr-out": 1 }, mic: { phantom: false } },
   // A 12-way stage box on the end of a 12-pair analog snake: the mics plug in on stage, the snake's multipin carries
   // all twelve to the desk end, where a fan of XLR tails (`snake-fan-12`) goes into the desk's channels in order.
-  { id: "stage-box-12", what: "12-input stage box", size: box(0.3, 0.12, 0.2), kg: 6, jacks: { "xlr-in": 12, "multi-out": 1 } },
-  { id: "snake-fan-12", what: "snake fan of 12 XLR tails", size: box(0.2, 0.08, 0.15), kg: 2.5, jacks: { "multi-in": 1, "xlr-out": 12 } },
+  { id: "stage-box-12", what: "12-input stage box", size: box(0.252, 0.079, 0.117), kg: 1.16, jacks: { "xlr-in": 12, "multi-out": 1 } },
+  { id: "snake-fan-12", what: "snake fan of 12 XLR tails", size: box(0.21, 0.055, 0.3), kg: 1.3, jacks: { "multi-in": 1, "xlr-out": 12 } },
   // The band's own backline: a drum kit, a bass amp and a guitar combo. Theirs to bring and plug in, not yours.
-  { id: "drum-kit", what: "drum kit", size: box(1.6, 1.2, 1.4), kg: 35, jacks: {} },
-  { id: "bass-amp", what: "bass amp", size: box(0.6, 0.7, 0.4), kg: 30, jacks: {} },
-  { id: "guitar-combo", what: "guitar combo amp", size: box(0.6, 0.5, 0.27), kg: 22, jacks: {} },
+  // As built (packages/models backline.ts): the kit set up with its cymbals and throne, a 2x10 bass combo (BA-210 V2),
+  // a 1x12 guitar combo (Blues Junior IV), at their published sizes and weights.
+  { id: "drum-kit", what: "drum kit", size: box(2.28, 1.49, 1.84), kg: 35, jacks: {} },
+  { id: "bass-amp", what: "bass amp", size: box(0.508, 0.63, 0.381), kg: 21.8, jacks: {} },
+  { id: "guitar-combo", what: "guitar combo amp", size: box(0.457, 0.406, 0.249), kg: 14.3, jacks: {} },
   {
     id: "wedge-12-passive",
     what: '12" passive floor monitor',

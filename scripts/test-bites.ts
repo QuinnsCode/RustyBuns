@@ -15,7 +15,7 @@
 // but don't check. A report too: some flips change nothing anyone could see.
 //
 // A test file whose diff only touches comments, blank lines or its `setDefaultTimeout(n)` has nothing new in it to bite:
-// it is skipped and counted. No new file starts after `--minutes` (default 12, inside CI's 20); the ones left are named.
+// it is skipped and counted. No new file or flip starts after `--minutes` (default 12, inside CI's 20); the ones left are named or counted.
 //
 //   bun scripts/test-bites.ts                 against origin/main
 //   bun scripts/test-bites.ts --base <ref>    against another ref
@@ -172,8 +172,9 @@ export function mutate(line: string): string | undefined {
 export type Flip = { file: string; line: number; now: string };
 
 /** Up to `max` changed source lines flipped one at a time (`mutate`) in a scratch copy of `repo`'s working tree, with
- *  `tests` run against each: the flips they all still pass. Undefined when `tests` fail before anything is flipped. */
-export async function survivors(repo: string, base: string, tests: string[], max = 20): Promise<{ tried: number; survived: Flip[] } | undefined> {
+ *  `tests` run against each: the flips they all still pass. Undefined when `tests` fail before anything is flipped.
+ *  No flip starts after `by` (the run's --minutes budget): the ones left are counted in `late`. */
+export async function survivors(repo: string, base: string, tests: string[], max = 20, by = Infinity): Promise<{ tried: number; survived: Flip[]; late: number } | undefined> {
   const flips: Flip[] = [];
   for (const [file, lines] of await changedSource(repo, base)) {
     const src = (await Bun.file(join(repo, file)).text()).split("\n");
@@ -182,19 +183,22 @@ export async function survivors(repo: string, base: string, tests: string[], max
       if (now !== undefined && flips.length < max) flips.push({ file, line: n, now });
     }
   }
-  if (!tests.length || !flips.length) return { tried: 0, survived: [] };
+  if (!tests.length || !flips.length) return { tried: 0, survived: [], late: 0 };
   const dirty = `${await $`git diff --name-only HEAD`.cwd(repo).text()}\n${await $`git ls-files --others --exclude-standard`.cwd(repo).text()}`.split("\n");
   return scratchTree(repo, "HEAD", dirty.filter((f) => f && existsSync(join(repo, f))), async (scratch) => {
     if (!(await testsPass(scratch, tests))) return undefined;
     const survived: Flip[] = [];
+    let tried = 0;
     for (const flip of flips) {
+      if (Date.now() >= by) break;
+      tried++;
       const path = join(scratch, flip.file), was = await Bun.file(path).text(), lines = was.split("\n");
       lines[flip.line - 1] = flip.now;
       await Bun.write(path, lines.join("\n"));
       if (await testsPass(scratch, tests)) survived.push(flip);
       await Bun.write(path, was);
     }
-    return { tried: flips.length, survived };
+    return { tried, survived, late: flips.length - tried };
   });
 }
 
@@ -328,10 +332,11 @@ if (import.meta.main) {
   }
   const m = process.argv.indexOf("--mutate");
   if (m > 0) {
-    const r = await survivors(repo, base, files, Number(process.argv[m + 1]) > 0 ? Number(process.argv[m + 1]) : 20);
+    const r = await survivors(repo, base, files, Number(process.argv[m + 1]) > 0 ? Number(process.argv[m + 1]) : 20, by);
     if (!r) console.log("--mutate: these tests fail on the working tree as it is, so nothing was flipped");
-    else if (!r.tried) console.log("--mutate: no changed source line has an operator to flip");
+    else if (!r.tried && !r.late) console.log("--mutate: no changed source line has an operator to flip");
     else console.log(`--mutate: these tests catch ${r.tried - r.survived.length} of ${r.tried} flipped lines`);
+    if (r?.late) console.log(`--mutate: out of time, ${r.late} flipped lines not tried`);
     for (const s of r?.survived ?? []) console.log(`  ${s.file}:${s.line} survives: ${s.now.trim()}`);
   }
   process.exit(passing.length ? 1 : 0);

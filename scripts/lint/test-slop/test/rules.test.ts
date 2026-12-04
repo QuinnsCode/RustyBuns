@@ -36,6 +36,28 @@ it("x", () => { expect(JSON.parse(readFileSync("a/b.json", "utf8")).n).toBe(2); 
   expect(fired(good)).toEqual([]);
 });
 
+test("no-source-text-assertions flags the repo's source from the test file, not a scratch dir's output, a build, or source handed to the code", () => {
+  const bad = `import { it, expect } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+it("x", async () => {
+  const src = readFileSync(join(import.meta.dir, "../src/a.ts"), "utf8");
+  expect(src.split("\\n")).toContain("foo");
+});`;
+  const good = `import { it, expect } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+it("x", async () => {
+  writeMerge(out);
+  expect(readFileSync(join(out, "a.ts"), "utf8")).toBe("A\\n");
+  expect(await Bun.file(\`\${import.meta.dir}/../dist/worker.js\`).text()).toContain("x");
+  const tsx = remake(await Bun.file(\`\${import.meta.dir}/../circuits/fuzz.tsx\`).text());
+  expect(tsx).toContain("C5");
+});`;
+  expect(fired(bad)).toEqual(["test-slop(no-source-text-assertions)"]);
+  expect(fired(good)).toEqual([]);
+});
+
 test("no-weak-only-assertions flags a test of only weak checks, not one with a real check too", () => {
   const bad = `import { it, expect } from "bun:test";
 it("x", () => { expect(f()).toBeDefined(); expect(() => f()).not.toThrow(); });`;

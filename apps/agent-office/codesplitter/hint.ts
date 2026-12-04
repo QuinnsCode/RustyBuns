@@ -1,13 +1,12 @@
 // codeSplitter's dispatch hint (#1187), the pure part: which socket message queues a task, and the text codeSplitter
 // guesses its files from. The card is in index.ts.
 
-import { arr, obj, str, type Of } from "@rustybuns/util/guard";
+import { arr, obj, str } from "@rustybuns/util/guard";
 
 /** The office client's message putting a task on the queue (📋 Add to queue, or an issue dropped on the queue). */
 export interface QueueAdd { t: "queue.add"; prompt: string; title?: string; issue?: number; [k: string]: unknown }
-/** codeSplitter's GET .../dispatch-hint: the task's likely files and the open branches already changing them, most first. */
-export const Hint = obj({ files: arr(str(1000), 1000), busy: arr(obj({ branch: str(500), files: arr(str(1000), 1000) }), 1000) });
-export type Hint = Of<typeof Hint>;
+/** codeSplitter's GET .../dispatch-hint, its guard shared with the scripts that read it while GitHub is down (#7067). */
+export { Hint } from "@rustybuns/util/codesplitter";
 
 export function queueAdd(data: unknown): QueueAdd | undefined {
   if (typeof data !== "string" || !data.startsWith('{"t":"queue.add"')) return;

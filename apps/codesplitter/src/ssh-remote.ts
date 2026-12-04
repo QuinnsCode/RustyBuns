@@ -12,10 +12,12 @@
 // in by. On the desktop the push is heard as it lands (hearPushes). Cloudflare Artifacts tells the Worker of no push
 // made outside it (#5699), so git-serve.sh says so once git-receive-pack is done: POST /api/ssh/pushed {user, repo},
 // the same bearer, read through SshPushed (ssh-key.ts). A notice that went missing lands at the next write lookup.
+// Before a push goes on, git-serve.sh's pre-receive hook asks POST /api/ssh/refusals the questions an http push is
+// asked (#7082), so a push over a branch edited here is turned away at the door with why, whichever door.
 
 import { access as artifactAccess, handleFor } from "./archive.ts";
 import { json, readBody, type Env } from "./env.ts";
-import { landPushes, localGit, refuseForcedPushes, seeGit } from "./mirror.ts";
+import { branchPushRefusals, landPushes, localGit, refuseForcedPushes, seeGit } from "./mirror.ts";
 import { handOut } from "./share-tokens.ts";
 import { SshPushed } from "./ssh-key.ts";
 import { check } from "@rustybuns/util/guard";
@@ -38,6 +40,7 @@ async function fromGate(req: Request, env: Env) {
 
 export async function sshRemoteRoutes(req: Request, env: Env, p: string[], url: URL, access: Access): Promise<Response | null> {
   if (p[1] === "ssh" && p[2] === "pushed" && !p[3] && req.method === "POST") return pushed(req, env);
+  if (p[1] === "ssh" && p[2] === "refusals" && !p[3] && req.method === "POST") return refusals(req, env, url);
   if (!(p[1] === "ssh" && p[2] === "remote" && !p[3] && req.method === "GET")) return null;
   if (!(await fromGate(req, env))) return say(404, "not found");
   const q = (k: string) => url.searchParams.get(k) ?? "";
@@ -79,6 +82,21 @@ async function pushed(req: Request, env: Env) {
   if (n.user !== owner) return say(403, "only the owner pushes over ssh");
   const landed = await landPushes(env, owner, repo).then(() => true, () => false);
   return json({ landed });
+}
+
+/**
+ * POST /api/ssh/refusals?user=&repo=owner/name (#7082): the gate's pre-receive hook asks, before a push goes on,
+ * what a push over http is asked (mirror.ts branchPushRefusals). The body is the hook's own stdin, an "old new ref"
+ * line per ref; the answer is a reason per line, none when it may go in. Anything but a 200 turns the push away.
+ */
+async function refusals(req: Request, env: Env, url: URL) {
+  if (!(await fromGate(req, env))) return say(404, "not found");
+  const user = url.searchParams.get("user") ?? "", [owner = "", repo = "", extra] = (url.searchParams.get("repo") ?? "").split("/");
+  if (!HANDLE.test(user) || !NAME.test(owner) || !NAME.test(repo) || extra !== undefined) return say(400, "the question takes user and repo (owner/name)");
+  if (user !== owner) return say(403, "only the owner pushes over ssh");
+  const updates = (await req.text()).split("\n").map((l) => /^([0-9a-f]{40,64}) ([0-9a-f]{40,64}) (refs\/\S+)$/.exec(l.trim())).filter((m) => m !== null).map(([, old = "", next = "", ref = ""]) => ({ ref, old, new: next }));
+  const no = await branchPushRefusals(env, owner, repo, updates);
+  return new Response(no.map((n) => `${n.ref}: ${n.why.replace(/\s+/g, " ")}\n`).join(""), { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
 }
 
 /** The two lines git-serve.sh reads: the remote, then its token (without Artifacts' `?expires=` tail, as a clone line has it). */

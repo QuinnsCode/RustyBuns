@@ -168,8 +168,8 @@ body > .gc-dialog .dr-monitor .live svg { width: 100px; }
 @media (max-height: 480px) {
   body > .gc-dialog .dr-monitor { padding: 5px 8px; gap: 8px; }
   body > .gc-dialog .dr-monitor .display { padding: 3px 8px 1px; }
-  body > .gc-dialog .dr-monitor .scale { max-height: 34px; }
-  body > .gc-dialog .dr-monitor .live svg { width: 64px; }
+  body > .gc-dialog .dr-monitor .scale { max-height: 46px; }
+  body > .gc-dialog .dr-monitor .live svg { width: 90px; }
 }
 /* Presets: a band selector. The keys sit in one sunk tray under a band window (--band, a printed tick over each key), and a
    lit pointer in the key's lane colour slides along it to the one in use. Each key keeps its lane's LED, its number and
@@ -205,7 +205,7 @@ body > .gc-dialog .gc-sec-h { min-height: 38px; padding: 4px 20px 4px 22px; bord
 body > .gc-dialog .gc-sec-h:hover { background: var(--head-plate); }
 body > .gc-dialog .gc-sec-h:focus-visible { outline: 1.5px solid #e9ecf2; outline-offset: 2px; }
 body > .gc-dialog .gc-sec-h > svg { display: none; }
-body > .gc-dialog .gc-sec-h > span:not(.gc-chev) { padding: 3px 10px 3px 13px; background: var(--fibre) 0 0 / 96px 48px, #dfe5ec; color: #11141a; font: 700 11px/1.3 ui-monospace, Menlo, monospace;
+body > .gc-dialog .gc-sec-h > span:not(.gc-chev) { white-space: nowrap; padding: 3px 10px 3px 13px; background: var(--fibre) 0 0 / 96px 48px, #dfe5ec; color: #11141a; font: 700 11px/1.3 ui-monospace, Menlo, monospace;
   letter-spacing: 0.16em; text-transform: uppercase; clip-path: var(--clip); transform: rotate(var(--tilt, 0deg)); box-shadow: inset 5px 0 0 var(--code, var(--lane-0)); }
 body > .gc-dialog .gc-sec[data-sec="lookX"] .gc-sec-h > span { --code: var(--lane-1); }
 body > .gc-dialog .gc-sec[data-sec="lookY"] .gc-sec-h > span { --code: var(--lane-2); }
@@ -217,7 +217,7 @@ body > .gc-dialog .gc-chev { order: 2; width: 50px; height: 27px; margin-left: 1
 body > .gc-dialog .gc-card { counter-reset: dr-sec; }
 body > .gc-dialog .gc-sec { counter-increment: dr-sec; }
 body > .gc-dialog .gc-sec-h::after { content: "CH " counter(dr-sec, decimal-leading-zero) "  OPEN" / ""; order: 1; margin-left: auto; white-space: pre; text-align: right;
-  font: 700 10px/1.25 ui-monospace, Menlo, monospace; letter-spacing: 0.16em; color: #c4cad6; text-shadow: 0 -1px 0 #000, 0 1px 0 #ffffff1a; }
+  font: 700 11px/1.25 ui-monospace, Menlo, monospace; letter-spacing: 0.14em; color: #c4cad6; text-shadow: 0 -1px 0 #000, 0 1px 0 #ffffff1a; }
 body > .gc-dialog .gc-sec.shut .gc-sec-h::after { content: "CH " counter(dr-sec, decimal-leading-zero) "  SHUT" / ""; color: #9aa0ac; }
 body > .gc-dialog .gc-sec.shut .gc-chev { transform: none; background-image: var(--latch-shut); }
 body > .gc-dialog .gc-chev > svg { display: none; }
@@ -272,7 +272,7 @@ body > .gc-dialog .gc-sec-b output { position: relative; justify-self: end; min-
 body > .gc-dialog .gc-sec-b output::before { content: "8.88x"; position: absolute; right: 11px; top: 7px; color: #4de3ff; opacity: 0.1; text-shadow: none; pointer-events: none; }
 body > .gc-dialog .gc-sec-b label:has(input[name=music]) output::before { content: "888%"; }
 /* Music on: a bat-handle toggle on its own plate, OFF and ON printed either side, the go LED lit when it is on. */
-body > .gc-dialog .gc-card .gc-sec-b input[type=checkbox] { width: 56px; height: 34px; border: 0; border-radius: 4px; background: var(--toggle-off) center / 100% 100%; box-shadow: 0 2px 0 #000; }
+body > .gc-dialog .gc-card .gc-sec-b input[type=checkbox] { width: 64px; height: 42px; border: 0; border-radius: 4px; background: var(--toggle-off) center / 100% 100%; box-shadow: 0 2px 0 #000; }
 body > .gc-dialog .gc-card .gc-sec-b input[type=checkbox]:checked { background: var(--toggle-on) center / 100% 100%; }
 body > .gc-dialog .gc-card .gc-sec-b input[type=checkbox]::after { display: none; }
 body > .gc-dialog .gc-card .gc-sec-b input[type=checkbox]:focus-visible { outline: 1.5px solid #e9ecf2; outline-offset: 2px; }
@@ -289,13 +289,17 @@ body > .gc-dialog .dr-word svg { width: 18px; height: 18px; flex: none; }
 body > .gc-dialog .dr-hw { flex: none; width: var(--hw-w); height: var(--hw-h); background: var(--hw-up) center / 100% 100% no-repeat; filter: drop-shadow(0 2px 0 #000); }
 body > .gc-dialog .gc-reset:hover .dr-hw, body > .gc-dialog .gc-reset:focus-visible .dr-hw { background-image: var(--hw-lift); }
 body > .gc-dialog .gc-reset:active .dr-hw { background-image: var(--hw-down); }
+/* The guard's DEFAULTS, engraved under its well at the sheet's caption size, whatever scale the guard is drawn at. */
+body > .gc-dialog[data-menu=guard] .dr-hw { position: relative; margin-bottom: 14px; }
+body > .gc-dialog[data-menu=guard] .dr-hw::after { content: "DEFAULTS" / ""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 2px;
+  font: 700 11px/1 ui-monospace, Menlo, monospace; letter-spacing: 0.14em; color: #c4cad6; text-shadow: 0 -1px 0 #000, 0 1px 0 #ffffff1a; }
 /* Desktop: the section tapes a size up, so they read at arm's length. */
 @media (min-width: 600px) {
   body > .gc-dialog .gc-sec-h > span:not(.gc-chev) { padding: 4px 13px 4px 16px; font-size: 13px; }
 }
 /* A phone on its side: the sheet sits low, so the header, the preset keys and the key strip shrink and more rows show before you scroll. */
 @media (max-height: 480px) {
-  body > .gc-dialog .gc-card { gap: 6px; padding-top: 12px; }
+  body > .gc-dialog .gc-card { gap: 5px; padding-top: 10px; }
   body > .gc-dialog .gc-head h2 { padding: 3px 12px 3px 16px; font-size: 14px; }
   body > .gc-dialog .gc-close { width: 36px; height: 36px; }
   body > .gc-dialog .gc-profiles.gc-presets { padding: 20px 6px 6px; }
@@ -324,16 +328,26 @@ body > .gc-dialog .gc-reset:active .dr-hw { background-image: var(--hw-down); }
 @media (max-width: 599px) and (min-height: 481px) { body > .gc-dialog .gc-card { gap: 8px; } }
 /* A phone on its side, wide enough: the sheet goes two columns, so everything down to Reset shows on the first screen.
    The channels read down each column in order (CH 01 Keyboard and CH 02 Sway at the left under the preset keys, CH 03 Tilt
-   and CH 04 Music at the right); the meters close the left column at full size under SIDE, level with Reset at the right. */
+   and CH 04 Music at the right under the station display), and Reset closes the left column, both columns ending level. */
 @media (max-height: 480px) and (min-width: 700px) {
-  body > .gc-dialog .gc-card { width: min(820px, 100%); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 12px; gap: 5px 12px; align-content: start; padding-bottom: 6px;
-    grid-template-areas: "head head" "pre tilt" "keys music" "sway music" "mon reset"; }
-  body > .gc-dialog .gc-card .gc-sec-b input[type=range] { padding: 4px 6px 20px; }
+  body > .gc-dialog { padding: 4px 12px; }
+  body > .gc-dialog .gc-card { width: min(820px, 100%); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 12px; gap: 5px 12px; align-content: start; padding-bottom: 2px;
+    grid-template-areas: "head head" "pre mon" "keys tilt" "sway music" "reset music"; }
+  body > .gc-dialog .gc-sec-h { min-height: 0; padding-top: 1px; padding-bottom: 1px; }
+  body > .gc-dialog .gc-chev { width: 38px; height: 20px; }
+  body > .gc-dialog .gc-close { width: 32px; height: 32px; }
+  body > .gc-dialog .gc-profiles.gc-presets { padding: 18px 6px 4px; }
+  body > .gc-dialog .gc-presets .gc-prof { gap: 2px; }
+  body > .gc-dialog .gc-sec[data-sec="keys"] .gc-sec-b { padding: 6px 14px 4px; }
+  /* Music runs down to the column's end, its rows in the middle of its plate. */
+  body > .gc-dialog .gc-sec[data-sec="music"] { display: flex; flex-direction: column; align-self: stretch; }
+  body > .gc-dialog .gc-sec[data-sec="music"] .gc-sec-b { flex: 1; align-content: center; }
+  body > .gc-dialog .gc-card .gc-sec-b input[type=range] { padding: 3px 6px 19px; }
   body > .gc-dialog .gc-card label { min-height: 36px; }
   body > .gc-dialog .gc-head { grid-area: head; }
   body > .gc-dialog .dr-monitor { grid-area: mon; align-self: stretch; padding: 4px 10px; }
-  body > .gc-dialog .dr-monitor .scale { max-height: 36px; }
-  body > .gc-dialog .dr-monitor .live svg { width: 72px; }
+  body > .gc-dialog .dr-monitor .scale { max-height: 46px; }
+  body > .gc-dialog .dr-monitor .live svg { width: 90px; }
   /* The preset keys sit in the middle of their plate, the band strip over them, when the Tilt beside makes the row taller. */
   body > .gc-dialog .gc-presets { align-content: center; }
   body > .gc-dialog .gc-presets { grid-area: pre; }
@@ -341,9 +355,11 @@ body > .gc-dialog .gc-reset:active .dr-hw { background-image: var(--hw-down); }
   body > .gc-dialog .gc-sec[data-sec="lookX"] { grid-area: sway; }
   body > .gc-dialog .gc-sec[data-sec="lookY"] { grid-area: tilt; }
   body > .gc-dialog .gc-sec[data-sec="music"] { grid-area: music; }
-  body > .gc-dialog .gc-reset { grid-area: reset; align-self: stretch; min-height: 0; padding: 8px 18px 8px 22px; }
+  body > .gc-dialog .gc-reset { grid-area: reset; align-self: end; min-height: 0; padding: 1px 18px 1px 22px; }
   body > .gc-dialog .dr-hw { width: calc(var(--hw-w) * 0.75); height: calc(var(--hw-h) * 0.75); }
-  body > .gc-dialog[data-menu=guard] .dr-hw { width: calc(var(--hw-w) * 0.62); height: calc(var(--hw-h) * 0.62); }
+  body > .gc-dialog[data-menu=guard] .dr-hw { width: calc(var(--hw-w) * 0.62); height: calc(var(--hw-h) * 0.62); margin: 0 0 0 96px; }
+  /* Here DEFAULTS sits beside the guard, so the strip stays one row high. */
+  body > .gc-dialog[data-menu=guard] .dr-hw::after { top: 50%; left: auto; right: 100%; margin: 0 10px 0 0; transform: translateY(-50%); }
 }
 /* Desktop and tablet: the sheet goes two columns as on a phone on its side, so it shows down to Reset without a scroll.
    The station display and VU run across the top like a radio's dial window with the preset keys beside it; then the

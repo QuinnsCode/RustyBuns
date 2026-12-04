@@ -7,7 +7,7 @@
 <main>
   <canvas id="stage" aria-label="Qollab Studio, the studio"></canvas>
   <div id="hud">
-    <div id="cross"></div>
+    <div id="cross" hidden></div>
     <p id="hint" class="low"></p>
     <p id="heard"></p>
     <p id="room-clock" title="This room closes when the clock runs out. Its groove is kept." hidden><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><b id="room-clock-time" class="tick" aria-label="Time until this room closes"></b></p>
@@ -15,6 +15,14 @@
   </div>
   <section id="menu">
     <h1>Qollab Studio</h1>
+    <!-- the lobby's shape while the page works out who you are and where (door() in main.ts takes it away) -->
+    <div id="door-wait" class="door-wait" role="status" aria-label="Opening the studio">
+      <div class="me"><i class="sk sk-look"></i><div class="sk-who"><i class="sk sk-name"></i><i class="sk sk-line"></i><span class="sk-pills"><i class="sk sk-pill"></i><i class="sk sk-pill"></i></span></div></div>
+      <i class="sk sk-head"></i>
+      <span class="sk-make"><i class="sk sk-field"></i><i class="sk sk-go"></i></span>
+      <i class="sk sk-head"></i>
+      <span class="sk-rooms"><i class="sk sk-room"></i><i class="sk sk-room"></i><i class="sk sk-room"></i><i class="sk sk-room"></i></span>
+    </div>
     <div id="door-out" hidden>
       <p id="invited" hidden></p>
       <p id="door-lead">Sign in with eqosys to make a room and jam in it with friends, wearing your own character.</p>

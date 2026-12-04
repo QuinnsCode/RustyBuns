@@ -275,7 +275,7 @@ const sheet = document.querySelector<HTMLElement>("body > .gc-dialog")!;
   // The sheet's own station display under its title, the fascia's pieces over the speaker grille: the tuning dial, and a VU
   // meter that swings on the beat as loud as the Volume fader says (resting when the music is off).
   const monitor = Object.assign(document.createElement("div"), { className: "dr-monitor" });
-  monitor.innerHTML = `<div class="display tuner">${tuningScale()}${tuningScale(80)}</div><figure class="live">${vuMeter("MUSIC")}</figure>`;
+  monitor.innerHTML = `<div class="display tuner">${tuningScale(60, 16)}${tuningScale(80, 17)}</div><figure class="live">${vuMeter("MUSIC")}</figure>`;
   monitor.style.setProperty("--grille", grille);
   sheet.querySelector(".gc-head")?.after(monitor);
   // On a touch screen there is no keyboard to learn, so the Keyboard section starts folded and the faders come first,

@@ -14,11 +14,12 @@
   "engines": {
     "bun": ">=1.4.0"
   },
-  "description": "Small helpers the Rusty Buns apps share (bytes, guards, http, limits, rooms, sockets, eqosys). Plain TS; its one dependency is the house UI kit (@rustybuns/ui), whose tokens the eqosys skin reads.",
+  "description": "Small helpers the Rusty Buns apps share (bytes, guards, http, limits, rooms, sockets, eqosys). Plain TS; its dependencies are the house UI kit (@rustybuns/ui), whose tokens the eqosys skin and mail read, and postal-mime for inbound email.",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "dependencies": {
-    "@rustybuns/ui": "workspace:*"
+    "@rustybuns/ui": "workspace:*",
+    "postal-mime": "^4.2.1"
   },
   "exports": {
     ".": "./src/index.ts",
@@ -36,6 +37,8 @@
     "./eqosys": "./src/eqosys.ts",
     "./events": "./src/events.ts",
     "./features": "./src/features.ts",
+    "./codesplitter": "./src/codesplitter.ts",
+    "./codesplitter-site": "./src/codesplitter-site.ts",
     "./github-rate": "./src/github-rate.ts",
     "./guard": "./src/guard.ts",
     "./http": "./src/http.ts",
@@ -45,6 +48,7 @@
     "./guests": "./src/guests.ts",
     "./lobby": "./src/lobby.ts",
     "./mail": "./src/mail.ts",
+    "./mail-in": "./src/mail-in.ts",
     "./spaces": "./src/spaces.ts",
     "./matchmaker": "./src/matchmaker.ts",
     "./memories": "./src/memories.ts",

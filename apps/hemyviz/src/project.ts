@@ -18,14 +18,14 @@ export const camFor = (dim: Dim, cx: number, cz: number, span: number): Cam => (
 });
 
 /** The world point in camera space: [x, up, depth]. */
-export function view(c: Cam, x: number, y: number, z: number): [number, number, number] {
+function view(c: Cam, x: number, y: number, z: number): [number, number, number] {
   const px = x - c.cx, pz = z - c.cz, sy = Math.sin(c.yaw), cy = Math.cos(c.yaw), sp = Math.sin(c.pitch), cp = Math.cos(c.pitch);
   const x1 = px * cy - pz * sy, z1 = px * sy + pz * cy;
   return [x1, y * cp - z1 * sp, y * sp + z1 * cp];
 }
 
 /** Where the perspective camera sits in the world (for which faces it can see). */
-export function eye(c: Cam): [number, number, number] {
+function eye(c: Cam): [number, number, number] {
   const sy = Math.sin(c.yaw), cy = Math.cos(c.yaw), sp = Math.sin(c.pitch), cp = Math.cos(c.pitch);
   return [c.cx + sy * cp * c.dist, sp * c.dist, c.cz + cy * cp * c.dist];
 }
@@ -39,7 +39,7 @@ export function project(c: Cam, w: number, h: number, scale: number, x: number, 
   return { p: [w / 2 + c.panX + vx * s, h / 2 + c.panY - up * s], depth };
 }
 
-export type FaceName = "top" | "bottom" | "east" | "west" | "south" | "north";
+type FaceName = "top" | "bottom" | "east" | "west" | "south" | "north";
 export interface Face { name: FaceName; pts: Pt[]; shade: number }
 export interface BoxLike { x: number; z: number; w: number; d: number; h: number }
 

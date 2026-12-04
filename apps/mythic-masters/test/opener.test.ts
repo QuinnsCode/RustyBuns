@@ -65,3 +65,15 @@ test.each(FEELS)("feel %s: past the bell, no cover holds its guard longer than a
   expect(covered).toBeGreaterThan(10);
   expect(longest).toBeLessThanOrEqual(FEEL[feel].guard + 2);
 });
+
+// #6973: the owner picked feel b, so a page with no `?feel=` fights like b.
+test("with no feel given, the bots fight like feel b", () => {
+  const fight = (feel?: "b") => {
+    const m: Match = newMatch(creature("rougarou"), creature("sasquatch"));
+    const bots = [temper(bot(0, 3), 0, 3, "read", feel), temper(bot(1, 22), 1, 22, "read", feel)];
+    const states: string[] = [];
+    while (!m.over) { step(m, [bots[0]!(m), bots[1]!(m)]); states.push(m.f[0]!.state + m.f[1]!.state); }
+    return states.join();
+  };
+  expect(fight()).toBe(fight("b"));
+});

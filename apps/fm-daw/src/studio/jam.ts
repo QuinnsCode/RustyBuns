@@ -6,11 +6,9 @@ import type { Avatar } from "@rustybuns/util/avatar";
 import type { Live, Project } from "../project.ts";
 import { QWERTY } from "../ui/input.ts";
 import { doorLeaves, floorAt, propBlocks, propBox, thingBox, wallPieces, type Spot, type StudioDef } from "./room.ts";
-import { pushOut as walkOut, type Rect } from "./walk.ts";
+import { PACE, pushOut as walkOut, walkBy, type Rect } from "./walk.ts";
 import { gearSolids } from "./gear-wall.ts";
 
-export const WALK = 1.45;          // metres a second: an easy walk
-export const BRISK = 2.7;          // Shift held: a speed walk
 /** A hop (Space, walking): how fast you leave the ground (m/s), and how hard you come back down. About 25 cm up. */
 export const HOP = { up: 2.2, g: 9.8 };
 export const RADIUS = 0.3;         // your body, for walls and furniture
@@ -30,8 +28,8 @@ export interface Me { x: number; z: number; y: number; vy: number; yaw: number; 
 export interface Other { at: [number, number]; hop: number; yaw: number; seat: string | null; avatar: Avatar | null; name: string; held: Set<string>; lesson: Extract<Live, { t: "lesson" }> | null }
 /** `away`: who on the live line is in the sesh's gear room (src/room/), not this room: they have no body here. */
 export interface Jam { def: StudioDef; me: Me; others: Map<number, Other>; away: Set<number> }
-/** `brisk`: Shift held, a speed walk. */
-export interface Input { forward: number; right: number; turn: number; brisk?: boolean }
+/** `run`: Shift, a stick pressed or a trigger held, or a touch stick at its edge (`PACE`). */
+export interface Input { forward: number; right: number; turn: number; run?: boolean }
 
 export function newJam(def: StudioDef): Jam {
   return { def, me: { x: def.door.at[0], z: def.door.at[1], y: 0, vy: 0, yaw: def.door.yaw, pitch: 0, seat: null, cam: "shoulder", walkCam: "shoulder" }, others: new Map(), away: new Set() };
@@ -51,7 +49,7 @@ const vanSolids = (def: StudioDef): Rect[] => (def.outdoor?.vans ?? []).map((v) 
 export function solids(def: StudioDef): Rect[] {
   return [...def.walls.flatMap((w) => wallPieces(w)), ...def.spots.map(thingBox), ...(def.props ?? []).filter(propBlocks).map(propBox), ...gearSolids(def), ...vanSolids(def), ...doorLeaves(def)];
 }
-const pushOut = (def: StudioDef, p: { x: number; z: number }) => walkOut(p, solids(def), def.size.w / 2, def.size.d / 2, RADIUS);
+const pushOut = (def: StudioDef, p: { x: number; z: number }, all = solids(def)) => walkOut(p, all, def.size.w / 2, def.size.d / 2, RADIUS);
 
 /** One tick of walking. Sitting, you only look around: stand up to walk. */
 export function step(j: Jam, dt: number, i: Input) {
@@ -65,10 +63,9 @@ export function step(j: Jam, dt: number, i: Input) {
   }
   const len = Math.hypot(i.forward, i.right);
   if (len === 0) return;
-  const k = ((i.brisk ? BRISK : WALK) * dt) / Math.max(1, len), fx = -Math.sin(m.yaw), fz = -Math.cos(m.yaw);
-  m.x += (fx * i.forward - fz * i.right) * k;
-  m.z += (fz * i.forward + fx * i.right) * k;
-  pushOut(j.def, m);
+  const k = ((i.run ? PACE.run : PACE.walk) * dt) / Math.max(1, len), fx = -Math.sin(m.yaw), fz = -Math.cos(m.yaw);
+  const all = solids(j.def);
+  walkBy(m, (fx * i.forward - fz * i.right) * k, (fz * i.forward + fx * i.right) * k, RADIUS, () => pushOut(j.def, m, all));
 }
 
 /** Space, walking: a little hop, from the floor only (no hopping again in the air). False when it can't. */
@@ -87,7 +84,7 @@ export function walkTo(j: Jam, x: number, z: number): number {
     if (Math.hypot(dx, dz) < 0.05) break;
     j.me.yaw = Math.atan2(-dx, -dz);
     const bx = j.me.x, bz = j.me.z;
-    step(j, Math.min(1 / 60, Math.hypot(dx, dz) / WALK), { forward: 1, right: 0, turn: 0 });
+    step(j, Math.min(1 / 60, Math.hypot(dx, dz) / PACE.walk), { forward: 1, right: 0, turn: 0 });
     if (Math.hypot(j.me.x - bx, j.me.z - bz) < 1e-4) break;   // something's in the way
   }
   return t;
