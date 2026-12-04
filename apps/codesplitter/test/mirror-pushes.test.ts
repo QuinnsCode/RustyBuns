@@ -84,7 +84,8 @@ describe("mirrors: primary, pull-only, pushes and tags", () => {
 
     // An edit made in the app reaches the git branch: the worker pulls it, changes a line, pushes, and the branch holds both (#7082).
     await sh(`git reset -q --hard codesplitter/fix`, work);
-    const texts = async (path: string) => (await get(call, `/api/repos/ana/up/do/file?path=${path}&branch=fix`)).lines.map((l: any) => l.text);
+    // Looking at the branch lands a push heard as it arrived, as the review page does.
+    const texts = async (path: string) => { await get(call, "/api/repos/ana/up/branches/fix"); return (await get(call, `/api/repos/ana/up/do/file?path=${path}&branch=fix`)).lines.map((l: any) => l.text); };
     const editInApp = async (n: number, text: string) => {
       const line = (await get(call, "/api/repos/ana/up/do/file?path=README&branch=fix")).lines[n];
       expect((await post(call, "/api/repos/ana/up/do/ops?path=README&branch=fix", { ops: [{ kind: "set", line: line.id, base: line.rev, text }] })).status).toBe(200);
