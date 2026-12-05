@@ -4,9 +4,10 @@
 // the generated .rustybuns/alchemy.run.ts resolves its imports there first, and the rest
 // (@rustybuns/cli, the app's own code) from the app's node_modules as before.
 // An app that installs its own Alchemy (a Rat Stack app, an ejected stack) keeps using that one.
-import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+// `rustybuns tools` lists what is there; `tools prune` keeps only this CLI's version, `tools clean` nothing.
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { DEPLOY_DEPS, DEPLOY_OVERRIDES } from "./glue/deploy-deps.ts";
 
 /** A set of packages installed together under one name in the tools folder. */
@@ -87,4 +88,57 @@ export function alchemyPackage(app: string = process.cwd()): string | undefined 
   } catch { /* not in the app */ }
   const p = join(stackModules(app), "alchemy", "package.json");
   return existsSync(p) ? p : undefined;
+}
+
+/** One set in the tools folder: its name (deploy/<version>), path, whether this CLI uses it, and whether it is a half-done install. */
+export interface ToolsEntry { name: string; dir: string; current: boolean; partial: boolean }
+
+/** Every set under the tools folder, with any half-done install a stopped one left (`<name>.tmp-<pid>`). */
+export function listTools(set: ToolSet = DEPLOY_SET): ToolsEntry[] {
+  const home = toolsHome();
+  const out: ToolsEntry[] = [];
+  const dirs = (d: string) => { try { return readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name); } catch { return []; } };
+  for (const kind of dirs(home)) {
+    for (const n of dirs(join(home, kind))) {
+      const name = join(kind, n), dir = join(home, name);
+      out.push({ name, dir, current: name === set.name, partial: /\.tmp-\d+$/.test(n) || !existsSync(join(dir, "node_modules", ".rustybuns-tools")) });
+    }
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * Delete sets from the tools folder: `prune` keeps the one this CLI uses, `clean` keeps none.
+ * Nothing outside the tools folder is deleted. An app linked to a deleted set gets it again on its next plan.
+ */
+export function removeTools(what: "prune" | "clean", set: ToolSet = DEPLOY_SET): ToolsEntry[] {
+  const home = resolve(toolsHome());
+  const gone = listTools(set).filter((e) => what === "clean" || !e.current || e.partial)
+    .filter((e) => resolve(e.dir).startsWith(home + sep));
+  for (const e of gone) rmSync(e.dir, { recursive: true, force: true });
+  return gone;
+}
+
+/** Size as `du` counts it (clones counted in full), or null where there is no `du`. */
+export function duSize(dir: string): string | null {
+  if (!Bun.which("du")) return null;
+  const r = Bun.spawnSync(["du", "-sh", dir], { stdout: "pipe", stderr: "ignore" });
+  return r.exitCode === 0 ? r.stdout.toString().split("\t")[0]!.trim() : null;
+}
+
+/** `rustybuns tools [prune|clean]`. */
+export function toolsCommand(args: string[], set: ToolSet = DEPLOY_SET, log: (s: string) => void = console.log) {
+  const [op] = args;
+  if (op !== undefined && op !== "prune" && op !== "clean") throw new Error("usage: rustybuns tools [prune|clean]");
+  if (op) {
+    const gone = removeTools(op, set);
+    log(gone.length ? `removed ${gone.map((e) => e.name).join(", ")} from ${toolsHome()}` : `nothing to remove in ${toolsHome()}`);
+    if (gone.some((e) => e.current)) log("the next plan, deploy or dev installs the deploy tools again");
+    return;
+  }
+  const all = listTools(set);
+  if (!all.length) { log(`no deploy tools installed (${toolsHome()})`); return; }
+  log(toolsHome());
+  for (const e of all) log(`  ${e.name.padEnd(28)} ${(duSize(e.dir) ?? "").padStart(6)}  ${e.partial ? "half-done install" : e.current ? "used by this CLI" : "old: `rustybuns tools prune` removes it"}`);
+  log("Sizes count every file in full. On a Mac the cache and these folders share disk blocks, so the real use is smaller.");
 }

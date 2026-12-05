@@ -291,7 +291,8 @@ To redeploy, rsync again, then `docker rm -f my-app` and the same `build` and `r
 | `init` | infer the app; write `rustybuns.config.ts`, `.rustybuns/alchemy.run.ts`, `wrangler.jsonc` |
 | `pages-functions [dir]` | a Pages `functions/` folder as a Worker in `.rustybuns/pages/`: a route per file, the `_middleware` chain, Pages' handler context, `_routes.json` excludes. `init` puts it at the start of a Pages app's Worker build |
 | `add desktop [--entry file#Component]` | scaffold `packages/desktop/` and `vite.desktop.config.ts`; keeps files you already have |
-| `add deploy [--dry-run]` | install the pinned Alchemy + Effect set and package manager overrides |
+| `add deploy [--dry-run]` | install the pinned Alchemy + Effect set and package manager overrides into this app. Without it, the first `plan` installs the set once into `~/.rustybuns/tools`, shared by every app |
+| `tools [prune\|clean]` | list the deploy tools in `~/.rustybuns/tools` and their size. `prune` removes old versions and half-done installs, `clean` removes them all (the next `plan` installs them again) |
 | `boundary` | classify `src/` as client / action / server / leak; regenerate stubs and proxies |
 | `infra [--stage s] [--json]` | the stack as a graph, from the config alone (no login): the Worker and each binding, `[KEPT]` where `protect: true` leaves it through destroy. `--json` is what codeSplitter's Ship pop-out draws |
 | `generate` / `adopt` | regenerate `.rustybuns/`; `adopt` accepts the generated `wrangler.jsonc` over a hand-written one |

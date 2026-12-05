@@ -66,7 +66,7 @@ import { sourceLayout, caseCollisions } from "./glue/source.ts";
 import { analyze, report } from "./glue/boundary.ts";
 import { generateBoundaryFiles, scaffoldDesktopPackage, wireBoundaryPlugin } from "./glue/desktop-scaffold.ts";
 import { installCommand, applyOverrides, workspaceRoot, deployDeps, ownDeploySet, pkgDeps, DEPLOY_DEPS } from "./glue/deploy-deps.ts";
-import { alchemyPackage, ensureDeployTools } from "./deploy-tools.ts";
+import { alchemyPackage, ensureDeployTools, toolsCommand } from "./deploy-tools.ts";
 import { workspacePrebuild } from "./glue/workspace-build.ts";
 import { Profiler } from "./profile.ts";
 import { adoptProblem, adoptQuestion, confirmAdopt, forceFresh, isolationFlags, ISOLATION_ARGS, modeLine, stateHoldsAdopted } from "./isolation.ts";
@@ -1547,6 +1547,7 @@ try {
     case "plan": await alchemy("plan", rest); break;
     case "drift": await alchemy("drift", rest); break;
     case "state": await stateCommand(rest); break;
+    case "tools": toolsCommand(rest); break;
     case "login": {
       // Connect a provider account to an Alchemy profile (~/.alchemy, shared by every app).
       const [name, ...flags] = rest;
