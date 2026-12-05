@@ -95,6 +95,20 @@ pnpm exec rustybuns deploy           # Cloudflare, plus a Hetzner or Railway box
 
 Then edit it in codeSplitter and list it on eqosys: [the loop](notes/FULL_CIRCLE.md).
 
+### Why the install is big
+
+One example app installs about 1 GB on your computer. That is on purpose. Three things make it big:
+
+| Part | About | Why it is there |
+|---|---|---|
+| Cloudflare's runtime (workerd) and the build tools | 470 MB | `dev` on your computer runs the same engine as Cloudflare, so what works here works when deployed |
+| Alchemy, the deploy tool | 500 MB | it can deploy to almost any cloud, so it brings tools for all of them |
+| Bun | 85 MB | runs everything, and is inside each desktop app |
+
+Your computer takes the space. The deployed app does not: Cloudflare gets only the app's own built code, and a desktop app is one file. I do not try to make the smallest install. I want apps that run the same everywhere and can do a lot.
+
+To keep the download small, get one app at a time: see [EXAMPLES.md](EXAMPLES.md).
+
 ## See it work
 
 Each example is one codebase that runs as a desktop binary. The multiplayer examples also run on Cloudflare from the same code.

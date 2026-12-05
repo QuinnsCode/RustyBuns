@@ -24,8 +24,8 @@ This is phase 1 of a bigger idea: **phone video in, 3D scene out, trained on you
 You need [Bun](https://bun.sh) 1.4+ and git.
 
 ```
-git clone https://github.com/QuinnsCode/RustyBuns
-cd RustyBuns && bun install
+git clone --depth 1 --filter=blob:none --sparse https://github.com/QuinnsCode/RustyBuns.git
+cd RustyBuns && bun run get splat-desktop   # this app only, not all 50
 cd apps/splat-desktop
 bun run desktop:dev          # first run fetches and builds SuperSplat (a minute or two)
 bun run desktop:build        # the single file: dist/splat-desktop-<os>-<arch>
