@@ -1,43 +1,79 @@
 # VoxModel
 
-> **What it proves:** one rwsdk Worker that runs on Cloudflare and as a desktop app, with the page cut off from the
-> model behind it, so voice models can be swapped or added without touching the editor. One of the
-> [Rusty Buns](../../README.md#see-it-work) examples; all of them are in [EXAMPLES.md](../../EXAMPLES.md).
+> **What it proves:** one app can run on a website and on your computer, and you can change the voice model behind it
+> without changing the editor. One of the [Rusty Buns](../../README.md#see-it-work) examples. All of them are in
+> [EXAMPLES.md](../../EXAMPLES.md).
+
+## What is this?
+
+VoxModel is an editor for scripts that a computer voice reads out loud.
+
+You type a line. You click **Render**. The computer reads the line to you. Then you change the line and listen again.
+
+Small marks change how a voice sounds. A comma (`,`) makes a short pause. Three dots (`...`) make a long pause.
+VoxModel lets you hear that difference fast, one line at a time.
+
+## Why do we want this?
+
+Some people write scripts for a voice to read: for example, relaxation or sleep recordings. The timing of each line is
+important. Before VoxModel, the work was slow:
+
+1. Change a comma in a text file.
+2. Make the audio for the full script.
+3. Listen to all of it to find that one line.
+
+With VoxModel, you change one line and hear only that line. Each try stays below the line, so you can compare your
+tries.
+
+## Why is it a fun example to show?
+
+- **You can see the sound.** Each line shows its audio as a wave. A line moves across the wave while it plays.
+- **It can use your own voice.** A voice model can copy your voice from a 10-second recording. The model stays on
+  your computer.
+- **It shows how Rusty Buns works.** The same code runs as a website and as a desktop app.
+- **You can change the voice model.** The editor does not know which model makes the sound. A new model needs one
+  new file. The editor stays the same.
 
 ## Use it
 
-**What it is:** an editor for voice scripts, made for getting the pacing right. Select some words, render them,
-change a comma to a "...", and render again to hear the difference.
+**What it is:** an editor that reads your script out loud, one line at a time, so you can get the timing right.
 
-**How to use:** it opens with a short sample script. Each line shows its take as a waveform, then its pause as a
-striped block, and a playhead runs through both. Click the waveform to play from that spot. Earlier takes are the
-numbered chips under the line. The toolbar is icons only: hover over any of them to see what it does.
+**How to use:** click **Render** on a line to hear it. Change a comma to `...` and click **Render** again. Click a
+number under the line to hear an older try. Put the mouse on an icon to see what it does.
 
 **Account:** not needed.
 
-## Pick how you want to use it
+## Which parts do you need?
 
 | I want to... | Do these parts | Time |
 |---|---|---|
-| Try the editor (you hear hums, not a voice) | [1](#1-install-bun-once), [2](#2-get-the-code-once), [3](#3-start-the-editor) | 5 min |
-| Hear my own cloned voice | 1, 2, 3, then [4](#4-add-your-own-voice-voxcpm2) | 20 min + a big download |
-| Have it as an app on my computer | 1, 2, then [5](#5-make-the-desktop-app) | 5 min |
-| Put it online for other people | 1, 2, then [6](#6-put-it-online-cloudflare) | 10 min |
+| Try the editor (you hear hums, not a voice) | [1](#1-install-bun), [2](#2-get-the-code), [3](#3-start-the-editor) | 5 minutes |
+| Hear my own voice | 1, 2, 3, then [4](#4-add-your-own-voice) | 20 minutes, plus a big download |
+| Have it as an app on my computer | 1, 2, then [5](#5-make-the-desktop-app) | 5 minutes |
+| Put it on the internet | 1, 2, then [6](#6-put-it-on-the-internet) | 10 minutes |
 
-You type every command in a **terminal**:
+### How to type the commands
 
-- **Mac:** press <kbd>Cmd</kbd> + <kbd>Space</kbd>, type `Terminal`, press <kbd>Enter</kbd>.
-- **Windows:** press the Windows key, type `PowerShell`, press <kbd>Enter</kbd>.
-- **Linux:** open your Terminal app.
+You type all commands in a **terminal**. A terminal is a window where you type instructions for your computer.
 
-Copy each grey box, paste it into the terminal, and press <kbd>Enter</kbd>. Wait until it finishes before you paste
-the next one.
+- **Mac:** Push <kbd>Cmd</kbd> + <kbd>Space</kbd>. Type `Terminal`. Push <kbd>Enter</kbd>.
+- **Windows:** Push the Windows key. Type `PowerShell`. Push <kbd>Enter</kbd>.
+- **Linux:** Open the Terminal app.
+
+For each grey box:
+
+1. Copy the text in the box.
+2. Paste it into the terminal.
+3. Push <kbd>Enter</kbd>.
+4. Wait until it stops before you do the next box.
 
 ---
 
-### 1. Install Bun (once)
+### 1. Install Bun
 
-Bun is the program that runs the app. Skip this part if `bun --version` already prints a number.
+Bun is the program that runs this app. You do this part one time only.
+
+If you are not sure, type `bun --version`. If you see a number, skip to part 2.
 
 **Mac or Linux:**
 ```
@@ -49,155 +85,201 @@ curl -fsSL https://bun.sh/install | bash
 powershell -c "irm bun.sh/install.ps1 | iex"
 ```
 
-Then **close the terminal and open a new one**. Bun only works in a new terminal.
+Close the terminal. Open a new terminal. Bun does not work until you do this.
 
-**Check:** `bun --version` prints a number, such as `1.3.0`.
+**Check:** Type `bun --version`. You see a number, for example `1.3.0`.
 
-### 2. Get the code (once)
+### 2. Get the code
 
-You need [git](https://git-scm.com/downloads). Macs ask to install it the first time you use it: say yes.
+You do this part one time only. You need **git**, a program that downloads code. Get it from
+[git-scm.com/downloads](https://git-scm.com/downloads). On a Mac, the computer asks to install it the first time.
+Say yes.
 
 ```
 git clone https://github.com/QuinnsCode/RustyBuns.git
+```
+```
 cd RustyBuns
+```
+```
 bun install
 ```
 
-`bun install` downloads everything the apps need. It takes a minute or two the first time.
+The last command downloads all the parts the apps need. It can take 2 minutes.
 
-**Check:** it ends with a line like `Checked 2086 installs`, with no red `error`.
+**Check:** The last line says `Checked` and a number of installs. You see no red `error`.
 
 ### 3. Start the editor
 
-From the `RustyBuns` folder:
+Type these from the `RustyBuns` folder:
 ```
 cd apps/voxmodel
+```
+```
 bun run dev
 ```
 
-**Check:** it prints `Local: http://localhost:5173/`. Open that address in your browser.
+**Check:** You see `Local: http://localhost:5173/`. Open that address in your web browser.
 
-**Try it:** click the **Render** button on line 2. You hear soft hums with pauses. That's the **Pacing sketch**: it
-plays each syllable as a hum and each punctuation mark as a pause (`,` short, `.` longer, `...` longest). It isn't a
-voice, but it lets you hear the rhythm. Change a `,` to `...` and click **Render** again. The new take is longer, and
-chip **2** appears under the line, so you can compare the two takes.
+**Try it:**
 
-**Stop it:** click the terminal and press <kbd>Ctrl</kbd> + <kbd>C</kbd>.
+1. Click **Render** on line 2.
+2. Listen. You hear soft hums and silences.
+3. Change one `,` in line 2 to `...`.
+4. Click **Render** again.
+5. Click the numbers **1** and **2** under the line to compare.
 
-### 4. Add your own voice (VoxCPM2)
+The hums are not a mistake. With no voice model, the app plays one hum for each part of a word. It plays a
+silence for each comma, full stop or `...`. This lets you hear the timing before you add a voice.
 
-VoxCPM2 is a voice model that copies a voice from a short recording. It runs in Python on your own computer, and your
-voice never leaves it. This part works with `bun run dev` (part 3) and with the desktop app (part 5). It doesn't work
-online (part 6).
+**To stop the editor:** Click the terminal. Push <kbd>Ctrl</kbd> + <kbd>C</kbd>.
 
-**a. Install Python 3.10 or newer.** Check what you have:
+### 4. Add your own voice
+
+This part adds **VoxCPM2**. VoxCPM2 is a voice model: a program that learns a voice from a short recording and
+then reads any text in that voice. It runs on your computer. Your voice does not go to the internet.
+
+This part works with the editor (part 3) and the desktop app (part 5). It does not work on the internet (part 6).
+
+**Step a. Install Python.** VoxCPM2 is written in Python, a programming language. You need version 3.10 or newer.
+Type this to see your version:
 ```
 python3 --version
 ```
-If that prints nothing, or a version older than 3.10, get it from [python.org/downloads](https://www.python.org/downloads/).
-On Windows, tick **Add python.exe to PATH** in the installer, and type `python` instead of `python3` below.
+If you see no number, or a number below 3.10, get Python from
+[python.org/downloads](https://www.python.org/downloads/).
+On Windows, select **Add python.exe to PATH** in the installer. On Windows, type `python` where this guide says
+`python3`.
 
-**b. Make a Python space for VoxModel and install the model's code.** From `RustyBuns/apps/voxmodel`:
+**Step b. Install VoxCPM2.** Type these in the `apps/voxmodel` folder. The first command makes a private folder for
+Python parts, so they do not mix with other programs.
 
 Mac or Linux:
 ```
 python3 -m venv .venv
+```
+```
 source .venv/bin/activate
+```
+```
 pip install voxcpm soundfile
 ```
+
 Windows:
 ```
 python -m venv .venv
+```
+```
 .venv\Scripts\activate
+```
+```
 pip install voxcpm soundfile
 ```
 
-Your terminal line now starts with `(.venv)`. When you open a new terminal later, run the `activate` line again
-before step d.
+**Check:** The start of your terminal line shows `(.venv)`.
 
-Does your computer suit VoxCPM2? It runs best with a strong graphics card. Read
-[VoxCPM's install guide](https://voxcpm.readthedocs.io/en/latest/usage_guide.html) if `pip install` fails or
-renders are very slow.
+Each time you open a new terminal for the voice, type the `activate` line again.
 
-**c. Add your voice.** Make a folder named `voices` in `apps/voxmodel` and put two files in it:
+VoxCPM2 works best on a computer with a strong graphics card. If `pip install` fails, read
+[VoxCPM's install guide](https://voxcpm.readthedocs.io/en/latest/usage_guide.html).
 
-- `me.wav`: you, talking for about 10 seconds. Use a quiet room, with no music and no other voices. Most phone
-  voice-memo apps can export a `.wav` file.
-- `me.txt`: exactly the words you say in `me.wav`, typed out.
+**Step c. Record your voice.**
 
-The name before `.wav` is the voice's name in the app, so `calm.wav` + `calm.txt` gives a second voice named
-"calm". The `voices` folder is never uploaded to GitHub, so your recordings stay on your computer.
+1. In the `apps/voxmodel` folder, make a new folder. Give it the name `voices`.
+2. Record yourself as you talk for about 10 seconds. Use a quiet room. Make sure there is no music and no other
+   voice.
+3. Save the recording as `me.wav` in the `voices` folder. Most voice memo apps on phones can save a `.wav` file.
+4. Make a text file with the name `me.txt` in the same folder. Type exactly the words you said in the recording.
 
-**d. Start the voice bridge.** Keep it running in its own terminal:
+The name of the file is the name of the voice. For example, `calm.wav` and `calm.txt` give a second voice with the
+name "calm". The `voices` folder never goes to GitHub. Your recordings stay on your computer.
+
+**Step d. Start the voice helper.** The voice helper keeps VoxCPM2 ready. Type this, and keep this terminal open:
 ```
 bun run bridge
 ```
-The first time, it downloads the model, which is a large download. Wait until it prints
-`VoxCPM2 bridge on http://127.0.0.1:8808`.
+The first time, it downloads the voice model. This is a big download, so it can take a long time.
 
-**e. Use it.** Open a second terminal and start the editor (part 3). In the toolbar, click the refresh icon. The
-microphone icon lights up. Click it, pick your voice from the list next to the person icon, then click **Render**.
+**Check:** You see `VoxCPM2 bridge on http://127.0.0.1:8808`.
+
+**Step e. Use your voice.**
+
+1. Open a second terminal.
+2. Start the editor (part 3).
+3. In the bar at the top, click the arrows icon to check again for voice models.
+4. Click the microphone icon.
+5. Select your voice in the list next to the person icon.
+6. Click **Render**.
 
 ### 5. Make the desktop app
 
-From `RustyBuns/apps/voxmodel`:
+Type this in the `apps/voxmodel` folder:
 ```
 bun run desktop:dev
 ```
-A window opens with the editor. To make a single app file you can keep:
+**Check:** A window opens with the editor in it.
+
+To make one app file that you can keep, type:
 ```
 bun run desktop:build
 ```
-The app file is in `apps/voxmodel/dist/`. Double-click to open it. It isn't signed yet, so the first time,
-macOS asks: right-click it, choose **Open**, then **Open** again. The desktop app can use your voice (part 4) too.
-Start the bridge first.
+The app file goes into the `apps/voxmodel/dist` folder. Double-click it to open it.
 
-### 6. Put it online (Cloudflare)
+The first time on a Mac, the computer stops the app, because the app is not signed yet. Right-click the app. Click
+**Open**. Click **Open** again.
 
-This puts the editor at a web address anyone can open. Online, it has the Pacing sketch only. A website on
-Cloudflare can't reach the voice model on your computer.
+The desktop app can use your own voice. Start the voice helper (part 4, step d) first.
 
-You need a free [Cloudflare account](https://dash.cloudflare.com/sign-up). You don't need varlock or 1Password:
-this app has no secrets.
+### 6. Put it on the internet
 
-From `RustyBuns/apps/voxmodel`:
+This part puts the editor on a web address. Anyone with the address can use it.
+
+On the internet, the app has the hums only. A website cannot connect to the voice model on your computer.
+
+You need a free [Cloudflare account](https://dash.cloudflare.com/sign-up). Cloudflare is a company that runs
+websites. You do not need any passwords or secret keys for this app.
+
+Type these in the `apps/voxmodel` folder.
+
+**Step a. Sign in.** You do this one time only on each computer.
 ```
 bun run login
 ```
-Your browser opens. Sign in to Cloudflare and click **Allow**. You do this once per computer.
+Your web browser opens. Sign in to Cloudflare. Click **Allow**.
+
+**Step b. Look before you change anything.**
 ```
 bun run plan
 ```
-This shows what it will make (one Worker, free) and changes nothing yet.
+This shows what it will make. It does not change anything yet.
+
+**Step c. Put it on the internet.**
 ```
 bun run deploy
 ```
-The first time, it asks you to type `voxmodel` to confirm. When it's done, it prints your address, such as
-`https://voxmodel.<your-name>.workers.dev`.
+The first time, it asks you to type `voxmodel`. This makes sure you want to continue.
 
-Want your online copy to use your own voice model? You'd need a Cloudflare Tunnel to your computer and
-Cloudflare Access in front of the app. Without Access, anyone with the link could use your graphics card. Ask for
-help before you try it.
+**Check:** At the end, you see your web address, for example `https://voxmodel.<your-name>.workers.dev`.
 
 ---
 
 ## If something goes wrong
 
-| What you see | Do this |
+| What you see | What to do |
 |---|---|
-| `bun: command not found` | Close the terminal and open a new one (part 1). Still there? Run the install line again. |
-| `error: could not resolve` or `Cannot find module` | Go to the `RustyBuns` folder and run `bun install`. |
-| `Port 5173 is in use` | Another copy is running. Find its terminal and press <kbd>Ctrl</kbd> + <kbd>C</kbd>, or open the address it printed instead. |
-| The microphone icon stays grey | Hover over it to see why. Most often the bridge isn't running (part 4d). Start it, then click the refresh icon. |
-| `externally-managed-environment` when you run `pip` | Run the `venv` and `activate` lines in part 4b first. |
-| `No module named voxcpm` | You're in a new terminal: run the `activate` line from part 4b, then `bun run bridge`. |
-| `no voice 'x'` | Put `x.wav` (and `x.txt`) in `apps/voxmodel/voices`, then click the refresh icon. |
-| A render takes very long | The first VoxCPM2 render is the slowest. Without a strong graphics card, every render is slow. |
-| My script didn't load | It must be a list of lines, each with `"text"` and `"pauseAfter"`, as below. The red note says what's wrong. |
+| `bun: command not found` | Close the terminal. Open a new terminal. If you still see it, do part 1 again. |
+| `Cannot find module` or `could not resolve` | Go to the `RustyBuns` folder. Type `bun install`. |
+| `Port 5173 is in use` | The editor is already open in a different terminal. Use that one, or stop it with <kbd>Ctrl</kbd> + <kbd>C</kbd>. |
+| The microphone icon is grey | Put the mouse on it to see why. Usually the voice helper is not on. Do part 4, step d. Then click the arrows icon. |
+| `externally-managed-environment` | Do the first two commands of part 4, step b. Then do `pip install` again. |
+| `No module named voxcpm` | You are in a new terminal. Type the `activate` line from part 4, step b. Then type `bun run bridge` again. |
+| `no voice` | Put the `.wav` file and the `.txt` file in the `voices` folder. Click the arrows icon. |
+| The voice takes a long time | The first try is the slowest. Without a strong graphics card, all tries are slow. |
+| My script does not open | Look at the red message. Make sure your file looks like the example below. |
 
-## Your own script
+## Use your own script
 
-Open it with the folder icon in the toolbar. A script is a JSON file: a list of lines, or `{ "segments": [...] }`:
+Click the folder icon at the top to open your script. A script is a JSON file: a list of lines like this one.
 
 ```json
 [
@@ -206,38 +288,44 @@ Open it with the folder icon in the toolbar. A script is a JSON file: a list of 
 ]
 ```
 
-`pauseAfter` is the silence after the line, in seconds. `tone` is an optional label. The save icon downloads the
-script as `script.json`, in the same layout you opened. v1 keeps `text`, `pauseAfter` and `tone`, and drops any
-other fields. The editor saves your work in this browser, so a reload keeps it. Takes are lost when you close the tab.
+- `text` is the words.
+- `pauseAfter` is the silence after the line, in seconds.
+- `tone` is a label for you. You do not have to use it.
+
+Click the download icon to save your script. The app also keeps your script in this web browser, so it is still there
+after you reload the page. Your tries are lost when you close the tab.
 
 ---
 
-## How it works (for developers)
+## For developers: how it works
 
 | Engine | Where it runs | What you hear |
 |---|---|---|
 | Pacing sketch | everywhere, free, no model | a hum per syllable, a pause per mark: `,` 0.25 s, `.` 0.55 s, `...` 0.9 s |
 | VoxCPM2 | your computer, through `scripts/voxcpm_bridge.py` | your cloned voice |
 
+It is one rwsdk Worker. `rustybuns.config.ts` has `targets.edge` (Cloudflare) and `targets.desktop`
+(`mode: "worker"`, the same Worker on Bun). There are no secrets and no storage, so varlock and 1Password are not used.
+
 The page never talks to a model. It asks `GET /api/engines` what exists and sends `POST /api/render
 { engine, voice, text }`, which answers with the audio. `src/engines/index.ts` lists the engines. Each one is a
-`VoxEngine` (`src/engines/types.ts`): `info()` says whether it's ready and lists its voices, and `render()` turns
-text into audio.
+`VoxEngine` (`src/engines/types.ts`): `info()` says if it is ready and lists its voices, and `render()` turns text into
+audio.
 
-**Adding a model:** if it can sit behind the same two HTTP calls as the bridge (`GET /voices`, `POST /render
+**Add a model:** if it can answer the same two HTTP calls as the bridge (`GET /voices`, and `POST /render
 { text, voice }` that answers `audio/wav`), add one line: `bridgeEngine("other", "Other model",
-"http://127.0.0.1:8809")`. If not, write a `VoxEngine` of your own in `src/engines/`. The editor needs no change.
+"http://127.0.0.1:8809")`. If not, write a `VoxEngine` of your own in `src/engines/`. The editor does not change.
 
 - `src/worker.tsx`: the rwsdk routes. The two handlers are in `src/api.ts`.
-- `src/wire.ts`: one guard per shape on the wire, imported by the Worker and the page.
+- `src/wire.ts`: one guard for each shape on the wire, used by the Worker and the page.
 - `src/engines/`: `pacing.ts` (a WAV made in TypeScript), `voxcpm.ts` (any local bridge), `index.ts` (the list).
 - `src/app/Studio.tsx`: the editor. `Strip.tsx`: one line's waveform and pause. `player.ts`: the playhead store.
 - `scripts/voxcpm_bridge.py`: keeps VoxCPM2 loaded. It listens on 127.0.0.1 only. Settings: `VOXCPM_PORT`,
   `VOXCPM_VOICES`, `VOXCPM_MODEL`. It passes VoxCPM's documented `generate()` arguments (`reference_wav_path`, plus
-  `prompt_wav_path` and `prompt_text` when the `.txt` is there). Check them against the version you have installed.
-- `rustybuns.config.ts`: `targets.edge` (Cloudflare) and `targets.desktop` (`mode: "worker"`, the same Worker on
-  Bun). `VOXCPM_URL` points the Worker at a bridge somewhere else. Your own studio server works too, if it answers
-  the two calls.
+  `prompt_wav_path` and `prompt_text` when the `.txt` exists). Check them against the version you installed.
+- `VOXCPM_URL` in the config points the Worker at a bridge on a different address. Your own studio server also works,
+  if it answers the two calls. To let a copy on the internet use your model, you need a Cloudflare Tunnel and
+  Cloudflare Access in front of the app. Without Access, anyone with the link can use your graphics card.
 
 `bun run probe voxmodel` reads `voxmodel.state()`. Cmd/Ctrl+K lists the same commands (`vm_render`,
-`vm_play_all`, `vm_set_text`, ...), which agents also get as WebMCP tools.
+`vm_play_all`, `vm_set_text`, ...). Agents get them as WebMCP tools too.
