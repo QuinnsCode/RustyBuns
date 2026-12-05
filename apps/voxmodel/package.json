@@ -8,6 +8,7 @@
     "build": "vite build",
     "gen": "bun ../../packages/cli/src/index.ts generate",
     "test": "bun test test",
+    "login": "bun ../../packages/cli/src/index.ts login cloudflare",
     "plan": "bun ../../packages/cli/src/index.ts plan",
     "deploy": "bun ../../packages/cli/src/index.ts deploy",
     "desktop:dev": "rustybuns build desktop --dev --check && rustybuns run desktop",

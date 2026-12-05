@@ -50,7 +50,7 @@ That's it. Now pick an app.
 | [What Would Fantano Say?](#what-would-fantano-say) | Get a joke review of your favourite song | ⭐ Easy |
 | [AT Lens](#at-lens) | See how a social network finds your account, step by step | ⭐ Easy |
 | [GeoBoxQ](#geoboxq) | Find the smallest box that fits all your stuff, boxes inside boxes too | ⭐ Easy |
-| [VoxModel](#voxmodel) | Hear how a comma or a "..." changes the pace of a spoken line | ⭐ Easy |
+| [VoxModel](#voxmodel) | Hear how a comma or a "..." changes the pace of a spoken line, in your own cloned voice | ⭐ Easy (⭐⭐ for your own voice) |
 | [codeSplitter](#codesplitter) | Watch AI helpers edit the same file at the same time | ⭐⭐ Takes a minute |
 | [qCRM](#qcrm) | Keep track of customers, with AI helpers that can use it too | ⭐⭐ Takes a minute |
 | [Splat Desktop](#splat-desktop) | Edit 3D scans of real places | ⭐⭐ Takes a minute |
@@ -440,7 +440,7 @@ Turn **Box in a box** off to see the answer a tool that treats everything as sol
 
 ## VoxModel
 
-**Tune how a script sounds, one line at a time.** Select some words, render them, change a comma to a "...", and render again. Each take stays under its line, so you can compare them. **Play all** plays the whole script with its pauses.
+**Tune how a script sounds, one line at a time.** Select some words, render them, change a comma to a "...", and render again. Each line shows its take as a waveform and its pause as a block, with a playhead running through both, so you can compare takes by ear and by eye.
 
 **Start it:**
 ```
@@ -448,7 +448,15 @@ cd apps/voxmodel
 bun run dev
 ```
 
-Open the address it prints. With no voice model, you hear the pacing as soft hums and pauses. To hear a cloned voice, run VoxCPM2 on your computer (the guide shows how).
+Open the address it prints (`http://localhost:5173/`) and click **Render** on any line. Without a voice model you hear soft hums: one per syllable, with a pause for each comma, full stop or "...". That's on purpose. It lets you hear the rhythm before you set up a voice.
+
+**Hear your own voice (about 20 minutes, plus a big download):**
+1. Install [Python 3.10 or newer](https://www.python.org/downloads/).
+2. In `apps/voxmodel`, run `python3 -m venv .venv`, then `source .venv/bin/activate` (Windows: `.venv\Scripts\activate`), then `pip install voxcpm soundfile`.
+3. Put `me.wav` (you, talking for about 10 seconds) and `me.txt` (exactly what you say) in a new `voices` folder there.
+4. Run `bun run bridge` and leave it running. In a second terminal, start the editor, click the refresh icon, then the microphone.
+
+**Also:** `bun run desktop:dev` opens it as a desktop app. `bun run login`, then `bun run plan`, then `bun run deploy` puts it online on Cloudflare (no secrets needed). Each one, step by step, plus a fix-it table, is in the full guide.
 
 [Full guide →](apps/voxmodel/README.md)
 
