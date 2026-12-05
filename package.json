@@ -9,6 +9,7 @@
     "!apps/tscircuit-desktop"
   ],
   "scripts": {
+    "get": "bun scripts/get.ts",
     "typecheck": "bun scripts/typecheck.ts",
     "docs": "bun scripts/docs.ts",
     "engine": "bun scripts/engine.ts",

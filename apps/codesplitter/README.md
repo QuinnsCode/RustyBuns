@@ -54,8 +54,8 @@ Open a file, edit a line, start an agent on a branch, review and merge it.
 **Run it on your machine** (free; needs [Bun](https://bun.sh) and git; your data lives in `~/.codesplitters`):
 
 ```sh
-git clone https://github.com/QuinnsCode/RustyBuns.git
-cd RustyBuns && bun install --frozen-lockfile   # once, at the repo root
+git clone --depth 1 --filter=blob:none --sparse https://github.com/QuinnsCode/RustyBuns.git
+cd RustyBuns && bun run get codesplitter          # this app and what it needs, not all 50
 cd apps/codesplitter
 bun run desktop                                  # the app, in a window
 ```

@@ -95,19 +95,21 @@ You do this part one time only. You need **git**, a program that downloads code.
 [git-scm.com/downloads](https://git-scm.com/downloads). On a Mac, the computer asks to install it the first time.
 Say yes.
 
+The Rusty Buns project has more than 50 apps. These commands download VoxModel only, not all of them.
+
 ```
-git clone https://github.com/QuinnsCode/RustyBuns.git
+git clone --depth 1 --filter=blob:none --sparse https://github.com/QuinnsCode/RustyBuns.git
 ```
 ```
 cd RustyBuns
 ```
 ```
-bun install
+bun run get voxmodel
 ```
 
-The last command downloads all the parts the apps need. It can take 2 minutes.
+The last command downloads VoxModel and the parts it needs. It can take 2 minutes.
 
-**Check:** The last line says `Checked` and a number of installs. You see no red `error`.
+**Check:** At the end, you see `Done. Now type:`. You see no red `error`.
 
 ### 3. Start the editor
 
@@ -268,7 +270,7 @@ The first time, it asks you to type `voxmodel`. This makes sure you want to cont
 | What you see | What to do |
 |---|---|
 | `bun: command not found` | Close the terminal. Open a new terminal. If you still see it, do part 1 again. |
-| `Cannot find module` or `could not resolve` | Go to the `RustyBuns` folder. Type `bun install`. |
+| `Cannot find module` or `could not resolve` | Go to the `RustyBuns` folder. Type `bun run get voxmodel`. |
 | `Port 5173 is in use` | The editor is already open in a different terminal. Use that one, or stop it with <kbd>Ctrl</kbd> + <kbd>C</kbd>. |
 | The microphone icon is grey | Put the mouse on it to see why. Usually the voice helper is not on. Do part 4, step d. Then click the arrows icon. |
 | `externally-managed-environment` | Do the first two commands of part 4, step b. Then do `pip install` again. |
