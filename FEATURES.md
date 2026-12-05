@@ -597,7 +597,7 @@ Your app needs neither Rust nor Bun: on the edge it is a plain Worker. The tool 
 
 TypeScript connects to all of the parts. Bun is the host on the desktop and on a box, and it can call directly into Rust. In the browser, the same Rust runs as WebAssembly.
 
-- **Deploy tools are opt-in.** A project that builds only the desktop binary does not run `add deploy`, and thus it does not get Alchemy or Effect.
+- **Deploy tools come when you deploy.** The first `plan`, `deploy` or `dev` in an app without Alchemy installs the pinned Alchemy + Effect set once into `~/.rustybuns/tools/deploy/<version>/` and links `.rustybuns/node_modules` to it. Every app on that version shares the one copy (about 575 MB), and an app that only builds the desktop binary never gets it. `add deploy` still puts the set in the app's own `package.json`, for an app that wants its own copy. `rustybuns tools` lists what is installed; `tools prune` removes old versions and `tools clean` removes all of it.
 - **Rust is an optional engine** with a TypeScript twin.
 - **Each deploy target is one Layer.** You can replace it with a different Layer or omit it.
 
