@@ -1283,11 +1283,10 @@ function drawJournal(edit = true) {
   if (tab === "lineup") {
     const row = (mm: Journey["party"][number], i: number) => {
       const c = creature(mm.id);
-      const pic = ART[c.id]?.bw ?? ART[c.id]?.color; // a small inked portrait at the head of its row, as the bestiary prints it
       // written as an entry in the book, not a row of a form (#3662 round 79): its name, a sentence on what it is and how
       // it is, the ink still owed underlined in that sentence; raising and resting it are small marks in the margin
       const hp = hpOf(mm), health = hp >= 1 ? "" : hp > 0 ? `, wounded (${Math.round(hp * 100)}% of its health)` : ", down, and waiting to be woken";
-      return `<li class="${picked === i ? "on" : ""}" data-pick="${i}">${pic ? `<span class="mini" aria-hidden="true"><img src="/${esc(pic.src)}" alt="" decoding="async"/></span>` : ""}<p class="entry"><b>${esc(c.name)}</b>${i ? "" : `<span class="gloss">it leads</span>`}
+      return `<li class="${picked === i ? "on" : ""}" data-pick="${i}"><span class="mini" aria-hidden="true">${notePlate(c, hp <= 0)}</span><p class="entry"><b>${esc(c.name)}</b>${i ? "" : `<span class="gloss">it leads</span>`}
         <span class="prose">${aOrAn(c.archetype)} ${esc(c.archetype)} of ${c.fields.map(esc).join(" and ")}, at its ${ordinal(mm.level)} level${health}; <span class="xp" title="${mm.xp} / ${toNext(mm.level)} to the next level"><i style="width:${((mm.xp / toNext(mm.level)) * 100).toFixed(0)}%"></i><em>${mm.xp} of ${toNext(mm.level)}</em></span> drops of ink toward the ${ordinal(mm.level + 1)}.</span></p>
         <span class="marks"><button data-act="up" data-i="${i}" title="Move up (the top one leads)" aria-label="Move up"${i ? "" : " disabled"}>${icon("arrow-up")}</button>
         <button data-act="rest" data-i="${i}" title="Rest it in the compendium" aria-label="Rest it in the compendium"${j.party.length > 1 ? "" : " disabled"}>${icon("book-open")}</button>
