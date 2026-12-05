@@ -196,6 +196,11 @@
         "app": "pixel-rag",
         "name": "Pixel RAG",
         "line": "Add your screenshots and find the parts that look the same in all of them. Each worker, web or desktop, shares one Rust index."
+      },
+      {
+        "app": "voxmodel",
+        "name": "VoxModel",
+        "line": "Edit a voice script line by line. Select words, render them, change a comma to a \"...\", and render again. One rwsdk Worker on Cloudflare and on the desktop, with voice models plugged in behind it."
       }
     ]
   },

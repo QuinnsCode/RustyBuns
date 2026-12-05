@@ -1,0 +1,93 @@
+/* A quiet script page: white paper, ink, one teal for "go" and coral for the line that is playing.
+   Icons only, each with a tooltip (data-tip) on hover and keyboard focus. */
+:root {
+  --bg: #ffffff; --ink: #141a1c; --dim: #5b6669; --line: #dfe5e5; --card: #f4f7f7;
+  --teal: #0f6b70; --tealbg: #e3f1f1; --coral: #d9482b; --coralbg: #fde6df;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0f1416; --ink: #e8eeee; --dim: #9aa7aa; --line: #253033; --card: #162024; --teal: #4fc2c4; --tealbg: #123236; --coral: #ff8a6e; --coralbg: #3a1f19; color-scheme: dark; }
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body { font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 900px; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) 16px 48px; }
+h1 { margin: 0 0 14px; font: 600 clamp(28px, 5vw, 38px)/1.05 Georgia, "Times New Roman", serif; }
+:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+/* The toolbar: engines, voice, play, file. Sticks to the top while the script scrolls. */
+.studio { display: flex; flex-direction: column; gap: 14px; }
+.bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 8px; background: var(--card); border-radius: 14px; }
+.group { display: flex; gap: 4px; align-items: center; }
+.group.end { margin-left: auto; }
+.ic { position: relative; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; border: 0; background: transparent; color: var(--ink); cursor: pointer; padding: 0; font: inherit; }
+.ic:hover:not(:disabled) { background: var(--tealbg); color: var(--teal); }
+.ic.on { background: var(--bg); color: var(--teal); box-shadow: inset 0 0 0 1.5px var(--teal); }
+.ic.off { color: var(--dim); cursor: help; }
+.ic.off svg { opacity: 0.5; }
+.ic.go { background: var(--teal); color: var(--bg); }
+.ic.go:hover:not(:disabled) { filter: brightness(1.1); background: var(--teal); color: var(--bg); }
+.ic:disabled { opacity: 0.45; cursor: default; }
+.ic.sm { width: 32px; height: 32px; color: var(--teal); }
+.ic input[type="file"] { display: none; }
+.help { cursor: help; color: var(--dim); }
+.voice { position: relative; display: flex; align-items: center; gap: 6px; padding-left: 8px; color: var(--dim); }
+select, input { font: inherit; font-size: 15px; min-height: 36px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 4px 8px; }
+.spin { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+
+/* Tooltips: below the control, on hover or keyboard focus. Long ones (an engine's "why") wrap. */
+[data-tip]::after {
+  content: attr(data-tip); position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+  background: var(--ink); color: var(--bg); font: 500 12.5px/1.35 system-ui, sans-serif; padding: 6px 9px; border-radius: 7px;
+  width: max-content; max-width: 260px; text-align: left; white-space: normal; pointer-events: none; opacity: 0; transition: opacity 0.12s 0.25s; z-index: 30;
+}
+[data-tip]:hover::after, [data-tip]:focus-visible::after, [data-tip]:focus-within::after { opacity: 1; }
+.bar > .group:first-child [data-tip]::after { left: 0; transform: none; }
+.group.end [data-tip]::after { left: auto; right: 0; transform: none; }
+
+.msg { margin: 0; background: var(--coralbg); border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+
+.segs { display: flex; flex-direction: column; gap: 12px; }
+/* A line: number, text, tone on top; below it the timeline (play, waveform + pause block, render). */
+.seg { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px 12px; background: var(--bg); display: flex; flex-direction: column; gap: 8px; }
+.seg.now { border-color: var(--coral); box-shadow: 0 0 0 2px var(--coralbg); }
+.top { display: flex; gap: 10px; align-items: flex-start; }
+.top .n { font-weight: 700; font-size: 14px; color: var(--dim); padding-top: 9px; min-width: 1.2em; }
+.seg textarea { flex: 1; border: 0; resize: none; background: transparent; color: inherit; font: 19px/1.55 Georgia, "Times New Roman", serif; padding: 4px; field-sizing: content; min-height: 1.6em; }
+.seg textarea::selection { background: var(--coralbg); }
+.tone { position: relative; display: flex; align-items: center; gap: 4px; color: var(--dim); padding-top: 6px; }
+.tone input { width: 6.5em; min-height: 30px; font-size: 13px; border-radius: 999px; padding: 2px 10px; }
+
+.line { display: flex; gap: 8px; align-items: center; }
+.ic.play { width: 40px; height: 40px; color: var(--teal); flex: none; }
+.strip { flex: 1; display: flex; gap: 3px; height: 48px; }
+.strip.busy .wave { animation: pulse 1s ease-in-out infinite alternate; }
+@keyframes pulse { to { opacity: 0.5; } }
+.wave { position: relative; flex-basis: 0; min-width: 80px; background: var(--card); border-radius: 9px 3px 3px 9px; cursor: pointer; }
+.wave .layer { position: absolute; inset: 4px 6px; }
+.wave .layer svg { width: 100%; height: 100%; display: block; fill: var(--teal); }
+.wave .played svg { fill: var(--coral); }
+.wave .head { position: absolute; top: 2px; bottom: 2px; width: 2px; margin-left: 5px; background: var(--ink); border-radius: 1px; pointer-events: none; }
+.wave .flat { position: absolute; left: 10px; right: 10px; top: 50%; border-top: 2px dashed var(--line); }
+.gap { position: relative; flex-basis: 0; min-width: 64px; display: flex; align-items: center; justify-content: center; gap: 2px; border-radius: 3px 9px 9px 3px; overflow: visible;
+  background: repeating-linear-gradient(135deg, var(--card) 0 6px, transparent 6px 12px); border: 1px solid var(--line); color: var(--dim); font-size: 13px; }
+.gap .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--coralbg); border-radius: inherit; pointer-events: none; }
+.gap input { position: relative; width: 3.4em; min-height: 28px; padding: 2px 4px; text-align: right; border: 0; background: transparent; font-size: 14px; }
+.gap span { position: relative; }
+.render { position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.render.due { background: var(--teal); border-color: var(--teal); color: var(--bg); }
+.render:disabled { opacity: 0.5; cursor: default; }
+@media (max-width: 560px) { .render span { display: none; } .tone input { width: 5em; } }
+
+.takes { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding-left: 48px; }
+.chip { position: relative; min-width: 28px; height: 28px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--dim); font: inherit; font-size: 13px; cursor: pointer; }
+.chip.on { border-color: var(--teal); color: var(--teal); font-weight: 700; }
+.part { font: italic 14px/1.4 Georgia, serif; color: var(--dim); }
+.add { align-self: center; border: 1px dashed var(--line); }
+
+.menu { position: fixed; z-index: 40; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 5px; box-shadow: 0 10px 28px rgb(0 0 0 / 0.18); display: flex; flex-direction: column; min-width: 180px; }
+.menu button { display: flex; gap: 10px; align-items: center; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 14px; text-align: left; min-height: 36px; padding: 6px 10px; border-radius: 7px; cursor: pointer; }
+.menu button:disabled { opacity: 0.45; cursor: default; }
+.menu button:hover:not(:disabled) { background: var(--tealbg); color: var(--teal); }
