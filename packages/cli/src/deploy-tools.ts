@@ -4,7 +4,7 @@
 // the generated .rustybuns/alchemy.run.ts resolves its imports there first, and the rest
 // (@rustybuns/cli, the app's own code) from the app's node_modules as before.
 // An app that installs its own Alchemy (a Rat Stack app, an ejected stack) keeps using that one.
-import { existsSync, lstatSync, mkdirSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { DEPLOY_DEPS, DEPLOY_OVERRIDES } from "./glue/deploy-deps.ts";
@@ -19,9 +19,10 @@ export const toolsDir = (set: ToolSet = DEPLOY_SET) => join(toolsHome(), set.nam
 /** The link the generated stack resolves through. */
 export const stackModules = (app: string) => join(app, ".rustybuns", "node_modules");
 
-/** The app installs Alchemy itself (or stubs its bin, as the CLI's tests do). */
+/** The app brings Alchemy itself: listed in its package.json (installed or not: then `install` is the fix), or a stub bin, as the CLI's tests use. */
 export function appHasAlchemy(app: string): boolean {
   if (existsSync(join(app, "node_modules", ".bin", "alchemy"))) return true;
+  try { if (/"alchemy"\s*:/.test(readFileSync(join(app, "package.json"), "utf8"))) return true; } catch { /* no package.json */ }
   try {
     const pkg = Bun.resolveSync("alchemy/package.json", app);
     // Bun's auto-install resolves from its global cache; that copy has no peers, so it isn't the app's.
