@@ -19,9 +19,10 @@
   "artifacts": [{ "binding": "ARTIFACTS", "namespace": "agentworld" }],
   // The .glb models beside the worlds (src/files.ts). The bucket has to exist before a deploy.
   "r2_buckets": [{ "binding": "MODELS", "bucket_name": "agentworld-models" }],
-  // No EQOSYS service binding yet: the Galaxy fetches token keys from EQOSYS_URL (src/edge/galaxy.ts whoFor). eqosys deploys
-  // through Alchemy, so its Worker is not named "eqosys", and binding that name fails the deploy (code 10143). Add
-  // "services": [{ "binding": "EQOSYS", "service": "<name>" }] once the real name is read from the dashboard (#6750).
+  // eqosys's Worker, so the Galaxy reads its token keys without a public request (src/edge/galaxy.ts whoFor); unbound (dev,
+  // tests) it fetches EQOSYS_URL. eqosys deploys through Alchemy, so this is the name Alchemy gave it, read from the
+  // Cloudflare dashboard by the owner (#6750). If eqosys is ever recreated under a new name, this deploy fails (code 10143).
+  "services": [{ "binding": "EQOSYS", "service": "eqosys-worker-live-ryanquinn-l7yjh6iolavzwsgk" }],
   "vars": { "EQOSYS_URL": "https://eqosys.qntbr.com" },
   "observability": { "enabled": true }
 }
