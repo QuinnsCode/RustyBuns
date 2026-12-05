@@ -50,6 +50,7 @@ That's it. Now pick an app.
 | [What Would Fantano Say?](#what-would-fantano-say) | Get a joke review of your favourite song | ⭐ Easy |
 | [AT Lens](#at-lens) | See how a social network finds your account, step by step | ⭐ Easy |
 | [GeoBoxQ](#geoboxq) | Find the smallest box that fits all your stuff, boxes inside boxes too | ⭐ Easy |
+| [VoxModel](#voxmodel) | Hear how a comma or a "..." changes the pace of a spoken line | ⭐ Easy |
 | [codeSplitter](#codesplitter) | Watch AI helpers edit the same file at the same time | ⭐⭐ Takes a minute |
 | [qCRM](#qcrm) | Keep track of customers, with AI helpers that can use it too | ⭐⭐ Takes a minute |
 | [Splat Desktop](#splat-desktop) | Edit 3D scans of real places | ⭐⭐ Takes a minute |
@@ -436,6 +437,20 @@ bun run dev
 Turn **Box in a box** off to see the answer a tool that treats everything as solid would give.
 
 [Full guide →](apps/geoboxq/README.md)
+
+## VoxModel
+
+**Tune how a script sounds, one line at a time.** Select some words, render them, change a comma to a "...", and render again. Each take stays under its line, so you can compare them. **Play all** plays the whole script with its pauses.
+
+**Start it:**
+```
+cd apps/voxmodel
+bun run dev
+```
+
+Open the address it prints. With no voice model, you hear the pacing as soft hums and pauses. To hear a cloned voice, run VoxCPM2 on your computer (the guide shows how).
+
+[Full guide →](apps/voxmodel/README.md)
 
 ## codeSplitter
 

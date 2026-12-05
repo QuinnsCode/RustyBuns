@@ -1,0 +1,51 @@
+{
+  "name": "voxmodel",
+  "private": true,
+  "type": "module",
+  "version": "0.0.1",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "gen": "bun ../../packages/cli/src/index.ts generate",
+    "test": "bun test test",
+    "plan": "bun ../../packages/cli/src/index.ts plan",
+    "deploy": "bun ../../packages/cli/src/index.ts deploy",
+    "desktop:dev": "rustybuns build desktop --dev --check && rustybuns run desktop",
+    "desktop:build": "rustybuns build desktop --check",
+    "bridge": "python3 scripts/voxcpm_bridge.py"
+  },
+  "dependencies": {
+    "@rustybuns/util": "^0.1.12",
+    "lucide": "1.55.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-server-dom-webpack": "19.3.1",
+    "rwsdk": "1.7.5"
+  },
+  "devDependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.87",
+    "@alchemy.run/frontend-frameworks": "2.0.0-beta.87",
+    "@alchemy.run/hetzner": "2.0.0-beta.87",
+    "@alchemy.run/neon": "2.0.0-beta.87",
+    "@alchemy.run/railway": "2.0.0-beta.87",
+    "@cloudflare/vite-plugin": "1.66.0",
+    "@cloudflare/workers-types": "5.20261030.1",
+    "@effect/platform-bun": "4.1.4",
+    "@effect/platform-node": "4.1.4",
+    "@rustybuns/cli": "^0.1.12",
+    "@rustybuns/shell-bun": "^0.1.12",
+    "@types/react": "19",
+    "@types/react-dom": "19",
+    "alchemy": "2.0.0-beta.87",
+    "effect": "4.1.4",
+    "vite": "8.3.5",
+    "wrangler": "4.156.0"
+  },
+  "overrides": {
+    "effect": "4.1.4",
+    "@effect/platform-bun": "4.1.4",
+    "@effect/platform-node": "4.1.4",
+    "@effect/platform-node-shared": "4.1.4",
+    "@effect/vitest": "4.1.4"
+  }
+}
