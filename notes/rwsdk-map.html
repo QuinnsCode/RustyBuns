@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RWSDK to Rusty Buns</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain, friendly, one builder talking to another.
+   IDEA: a wiring sheet: left column is the Cloudflare part you know, right is what stands in for it.
+   PICTURE: the binding map, then one box of functions with doors hung on it.
+   COLOUR and TYPE: house look, white and near-black with one orange; Inter, mono only for real names.
+   LAYOUT: title + ask, two big pictures, two small points, details folded. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1117);--ink:light-dark(#1f2328,#e6edf3);--mute:light-dark(#59636e,#9198a1);
+--line:light-dark(#d1d9e0,#30363d);--card:light-dark(#f6f8fa,#161b22);--or:#f0883e;--or2:light-dark(#bc4c00,#ffa657);--orbg:light-dark(#fff1e5,#2a1a0e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font-size:clamp(30px,4.4vw,48px);line-height:1.05;font-weight:800;margin:0 0 14px;text-wrap:balance;letter-spacing:-.02em}
+h2{font-size:22px;line-height:1.2;margin:0 0 6px;text-wrap:balance}
+.ask{font-size:17px;max-width:62ch;color:var(--mute);margin:0}
+.ask b{color:var(--ink)}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.88em}
+.pt{border:1px solid var(--line);border-radius:16px;padding:clamp(16px,2.4vw,28px);background:var(--bg);margin-top:22px}
+.cap{color:var(--mute);margin:0 0 18px;max-width:65ch}
+/* binding map */
+.map{display:grid;grid-template-columns:minmax(0,1fr) 48px minmax(0,1fr) minmax(0,1fr);gap:10px 0;align-items:center}
+.hd{font-size:13px;color:var(--mute);font-weight:600;padding:0 12px 4px}
+.chip{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-weight:600}
+.chip small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.chip.cf{background:var(--orbg);border-color:color-mix(in srgb,var(--or) 45%,transparent)}
+.chip svg{flex:none;width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.chip.cf svg{stroke:var(--or2)}
+.ar{height:2px;background:var(--or);position:relative;margin:0 6px}
+.ar::after{content:"";position:absolute;right:-2px;top:-4px;border:5px solid transparent;border-left:7px solid var(--or);border-right:0}
+.map .r{margin-left:8px}
+/* doors */
+.doors{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.door{text-align:center;padding:12px 6px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:15px}
+.door small{display:block;color:var(--mute);font-weight:400;font-size:13px}
+.door svg{width:22px;height:22px;stroke:var(--ink);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;margin:0 auto 6px}
+.wires{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;height:34px}
+.wires i{display:block;width:2px;height:100%;margin:0 auto;background:var(--or)}
+.core{border-radius:14px;background:var(--ink);color:var(--bg);padding:18px clamp(14px,2vw,24px)}
+.core .t{font-weight:800;font-size:18px;margin-bottom:10px}
+.fns{display:flex;flex-wrap:wrap;gap:8px}
+.fns span{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px;padding:6px 10px;border-radius:8px;background:color-mix(in srgb,var(--bg) 14%,transparent)}
+.under{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px}
+.under div{font-size:14px;text-align:center;padding:8px;border-radius:10px;border:1px dashed var(--line);color:var(--mute)}
+/* small points */
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.two .pt{margin-top:22px}
+.swap{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-weight:600;margin-bottom:12px}
+.tag{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:14px;white-space:nowrap}
+.tag.on{background:var(--or);border-color:var(--or);color:#1f2328}
+pre{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:0;font-size:14px;line-height:1.5}
+.k{color:var(--or2)}
+.note{border-radius:12px;background:var(--orbg);padding:12px 16px;margin-top:22px;font-size:15px}
+details{border-top:1px solid var(--line);padding:16px 0}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+summary:focus-visible{outline:2px solid var(--or);outline-offset:4px;border-radius:6px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+@media(max-width:700px){
+ .map{grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr)}
+ .map .box{display:none}
+ .doors,.wires{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .doors .d4,.doors .d5,.wires .d4,.wires .d5{display:none}
+ .under{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .two{grid-template-columns:minmax(0,1fr);gap:0}
+}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<section class="band"><div class="wrap">
+<h1>If you know RWSDK, you already know Rusty Buns</h1>
+<p class="ask">Same Cloudflare parts, same <code>fetch</code> handler. Rusty Buns gives each part a local twin, so one app runs on Workers, on a desktop or on a box. <b>Next step: start a new app this way, or point <code>rustybuns init</code> at an RWSDK app you have.</b></p>
+
+<div class="pt">
+<h2>1. Each Cloudflare part has a twin</h2>
+<p class="cap">Your <code>wrangler.jsonc</code> bindings keep their names. Off Cloudflare, Rusty Buns puts the twin behind the same name.</p>
+<div class="map" id="map"></div>
+</div>
+
+<div class="pt">
+<h2>2. Write functions. Every door just calls them.</h2>
+<p class="cap">A <code>services/</code> folder of plain functions is the app. The server function, the API route, the CLI and the MCP tool are a few lines each that check the input and call one function.</p>
+<div class="doors" id="doors"></div>
+<div class="wires"><i></i><i></i><i></i><i class="d4"></i><i class="d5"></i></div>
+<div class="core">
+ <div class="t">services/ &nbsp;plain async functions</div>
+ <div class="fns"><span>createRoom(input, env)</span><span>listTracks(userId, env)</span><span>saveMix(mix, env)</span><span>exportZip(id, env)</span></div>
+</div>
+<div class="under"><div>env.DB</div><div>env.BUCKET</div><div>env.ROOM (DO)</div><div>env.KV</div></div>
+</div>
+
+<div class="two">
+<div class="pt">
+<h2>3. Moving is a config line</h2>
+<div class="swap"><span class="tag on">Workers</span><span class="tag">Desktop</span><span class="tag">Box (Hetzner, Fly)</span></div>
+<p class="cap" style="margin:0">The functions never learn where they run. Change the target, keep the code.</p>
+</div>
+<div class="pt">
+<h2>4. Leaving is easy too</h2>
+<pre><span class="k">rustybuns eject</span>
+# keeps: a fetch handler,
+# a DO-shaped class,
+# D1/sqlite-shaped storage</pre>
+</div>
+</div>
+
+<div class="note"><b>A lean, not a law.</b> This is how we build Rusty Buns apps. It is not the only way: an app with its logic inside route handlers still runs. Keeping logic in <code>services/</code> just makes new doors and new hosts cheap.</div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<details><summary>Full binding table</summary>
+<table class="stack"><thead><tr><th>RWSDK / Cloudflare</th><th>Desktop (Bun host)</th><th>Box or other cloud</th></tr></thead><tbody id="tbl"></tbody></table>
+</details>
+<details><summary>What a door looks like</summary>
+<pre><span class="k">// services/rooms.ts: the only place the logic lives</span>
+export async function createRoom(input: RoomInput, env: Env) {
+  const id = crypto.randomUUID();
+  await env.DB.prepare("insert into rooms (id, name) values (?, ?)").bind(id, input.name).run();
+  return { id };
+}
+
+<span class="k">// server function (RWSDK "use server")</span>
+export const create = async (raw: unknown) =&gt; createRoom(readRoomInput(raw), env);
+
+<span class="k">// API route</span>
+route("/api/rooms", async ({ request }) =&gt; Response.json(await createRoom(readRoomInput(await request.json()), env)));
+
+<span class="k">// MCP / WebMCP tool, CLI command, Cmd+K entry: same call</span>
+tool("create_room", (raw) =&gt; createRoom(readRoomInput(raw), env));</pre>
+<p class="cap" style="margin-top:12px"><code>readRoomInput</code> is a guard from <code>@rustybuns/util/guard</code>: outside data is <code>unknown</code> until a guard reads it, and every door shares the same guard.</p>
+</details>
+<details><summary>Where this lives in the repo</summary>
+<ul>
+<li><code>notes/ADOPTION.md</code>: the five primitives (http, comms, storage, memory, identity) and every provider for each.</li>
+<li><code>rustybuns init</code> reads <code>wrangler.*</code> and writes <code>rustybuns.config.ts</code>; nothing in your source changes.</li>
+<li><code>@rustybuns/util/commands</code> (<code>addCommands</code>): one command list behind buttons, Cmd+K and WebMCP.</li>
+<li>Rusty Buns grew out of Druids' Curse, an RWSDK + bitECS + three.js game.</li>
+</ul>
+</details>
+</div></section>
+
+<script>
+{
+const I={
+ cloud:'<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+ box:'<path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
+ db:'<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>',
+ folder:'<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+ plug:'<path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
+ key:'<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>',
+ server:'<rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01M6 18h.01"/>',
+ laptop:'<path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55A1 1 0 0 1 20.38 20H3.62a1 1 0 0 1-.9-1.45L4 16"/>',
+ click:'<path d="M9 9l5 12 1.8-5.2L21 14Z"/><path d="M7.2 2.2 8 5.1M5.1 8l-2.9-.8M14 4.1 12 6M6 12l-1.9 2"/>',
+ globe:'<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"/>',
+ term:'<path d="m4 17 6-6-6-6M12 19h8"/>',
+ bot:'<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M12 8V4H8M2 14h2M20 14h2M9 13v2M15 13v2"/>',
+ cmd:'<path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/>'
+};
+const ic=k=>`<svg viewBox="0 0 24 24">${I[k]}</svg>`;
+const rows=[
+ ['cloud','Worker','fetch handler','server','serve()','Bun host on your laptop','Same Bun host on a VM'],
+ ['folder','R2','env.BUCKET','folder','A folder','beside the app or bundled in','Folder on a volume'],
+ ['db','D1','env.DB','db','sqlite','same SQL, same migrations','Postgres, Neon, PlanetScale'],
+ ['box','Durable Object','env.ROOM','box','In-process DO','sockets, storage, alarms','In-process DO'],
+ ['key','KV','env.KV','db','sqlite table','get / put / list','sqlite or Redis']
+];
+document.getElementById('map').innerHTML=
+ '<div class="hd">Cloudflare (RWSDK)</div><div></div><div class="hd r">Desktop twin</div><div class="hd box">Box twin</div>'+
+ rows.map(r=>`<div class="chip cf">${ic(r[0])}<div>${r[1]}<small>${r[2]}</small></div></div><div class="ar"></div><div class="chip r">${ic(r[3])}<div>${r[4]}<small>${r[5]}</small></div></div><div class="chip box" style="margin-left:8px">${ic('server')}<div>${r[6]}</div></div>`).join('');
+document.getElementById('tbl').innerHTML=rows.map(r=>`<tr><td>${r[1]} <span class="mono">${r[2]}</span></td><td>${r[4]}: ${r[5]}</td><td>${r[6]}</td></tr>`).join('')+
+ '<tr><td>Auth in front of the Worker</td><td>Launch token</td><td>Box middleware sets the same user header</td></tr>';
+const doors=[['click','Server fn','"use server"'],['globe','API','/api/...'],['term','CLI','bun run ...'],['bot','MCP','agent tools'],['cmd','Cmd+K','palette']];
+document.getElementById('doors').innerHTML=doors.map((d,i)=>`<div class="door d${i+1}">${ic(d[0])}${d[1]}<small>${d[2]}</small></div>`).join('');
+}
+</script>
+</body>
+</html>

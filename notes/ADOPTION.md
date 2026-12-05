@@ -18,6 +18,8 @@ primitive you would want anyway, so leaving is a `git rm`, not a rewrite.
 React is our reference because our example app is React. Nothing in the
 framework knows what the client is; it serves a directory and a WebSocket.
 
+Coming from RWSDK? [rwsdk-map.html](rwsdk-map.html) shows the mapping in one page: each Cloudflare binding and its local twin, and the `services/` habit (plain functions; server functions, API, CLI and MCP are thin doors onto them).
+
 ## The primitives
 
 Your app is abstracted to five things. Each has a real implementation on every
