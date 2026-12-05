@@ -440,7 +440,7 @@ Turn **Box in a box** off to see the answer a tool that treats everything as sol
 
 ## VoxModel
 
-**Tune how a script sounds, one line at a time.** Select some words, render them, change a comma to a "...", and render again. Each line shows its take as a waveform and its pause as a block, with a playhead running through both, so you can compare takes by ear and by eye.
+**Hear how a comma changes a computer voice.** Type a line and click **Render**. The computer reads it to you. Change a comma to "..." and listen again. Each line shows its sound as a wave, and a line moves across the wave while it plays.
 
 **Start it:**
 ```
@@ -448,15 +448,11 @@ cd apps/voxmodel
 bun run dev
 ```
 
-Open the address it prints (`http://localhost:5173/`) and click **Render** on any line. Without a voice model you hear soft hums: one per syllable, with a pause for each comma, full stop or "...". That's on purpose. It lets you hear the rhythm before you set up a voice.
+Open the address it shows (`http://localhost:5173/`). Click **Render** on a line. You hear soft hums with silences between them. This is correct: with no voice model, the app plays the timing only.
 
-**Hear your own voice (about 20 minutes, plus a big download):**
-1. Install [Python 3.10 or newer](https://www.python.org/downloads/).
-2. In `apps/voxmodel`, run `python3 -m venv .venv`, then `source .venv/bin/activate` (Windows: `.venv\Scripts\activate`), then `pip install voxcpm soundfile`.
-3. Put `me.wav` (you, talking for about 10 seconds) and `me.txt` (exactly what you say) in a new `voices` folder there.
-4. Run `bun run bridge` and leave it running. In a second terminal, start the editor, click the refresh icon, then the microphone.
+**Want your own voice?** The app can copy your voice from a 10-second recording. You need Python and about 20 minutes. Do part 4 of the full guide.
 
-**Also:** `bun run desktop:dev` opens it as a desktop app. `bun run login`, then `bun run plan`, then `bun run deploy` puts it online on Cloudflare (no secrets needed). Each one, step by step, plus a fix-it table, is in the full guide.
+**Also in the full guide:** how to make it a desktop app (part 5), how to put it on the internet (part 6), and what to do if something goes wrong.
 
 [Full guide →](apps/voxmodel/README.md)
 
