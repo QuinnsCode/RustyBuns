@@ -63,6 +63,8 @@ import { inkOff, openPages } from "./overflow.ts";
 import { emblem, frame as ring, inkUrl, seal, tear } from "./ornaments.ts";
 import { stitchUrl } from "./stitch.ts";
 import { quill } from "./quill.ts";
+import { bleed } from "./bleed.ts";
+import { chatter, CHATTER, type Chatter, type Hold } from "./chatter.ts";
 import { answer as answerBook, holdOf, lossBeats, momentFor, notesOf, signedOf, spendInk, tally, type Beat, type Ctx, type Moment } from "./book.ts";
 import { bookParty, type Seat } from "./book-party.ts";
 import { peek } from "@rustybuns/util/token";
@@ -720,6 +722,8 @@ const isleRegion = (p: Pack): Region => ({ n: ISLE_N, id: p.id, name: p.name, bl
 // The boat to a pack's island (world/ferry.ts): its lines play as a tape where you stand, and the view swaps once they end
 // (or are skipped, or cut). `started` because a scene can wait behind one already playing.
 let boat: { s: ReturnType<typeof found>; then: () => void; started: boolean } | null = null;
+/** The Book's chatter on the trail (src/chatter.ts), seeded per session; made before the world, whose arrivals hush it. */
+const chat = chatter((Math.random() * 2 ** 32) >>> 0);
 const world = worldView(scene, camera, {
   ferry: (p, lines, then) => {
     const s = found(p.name, p.director[lines], world.here(), lines === "arrival" ? 1 : 0, lines === "crossing" ? "THE CROSSING" : lines === "arrival" ? "LANDED" : "LEAVING");
@@ -742,6 +746,7 @@ const world = worldView(scene, camera, {
   firstNight: () => { if (!journey || journey.nights) return false; journey.nights = 1; saveJourney(); return true; },
   arrived: (g, fresh) => {
     if (journey?.factions && arrivedFactions(journey, g.n)) saveJourney(); // the factions stop at the Ozarks
+    if (fresh) chat.mark("arrival");
     if (fresh && worldUp && world.shown && journey) director.play(memories.mark(arrival(g.n, world.here(), world.vista()), { id: `arrival:${g.n}`, scene: "arrival", title: `Arriving in ${g.name}`, args: { n: g.n } })); },
   places: {
     log: () => journey,
@@ -2085,6 +2090,23 @@ let moveCardOn = (() => { try { return localStorage.getItem(MOVE_CARD) !== "off"
 const moveCard = Object.assign(document.createElement("aside"), { id: "moveKeys", className: "move-keys", hidden: true, ariaLabel: "Movement keys" });
 document.body.append(moveCard);
 const cineEl = $("#cine"), goalEl = $("#worldHud .goal");
+// The Book speaks up on the trail (src/chatter.ts says when, src/bleed.ts writes it in blood ink): Settings > Controls
+// > Book chatter (saved per browser). Seeded per session; a step is STRIDE metres walked.
+const CHATTER_KEY = `${KEY}.chatter`, STRIDE = 0.8;
+let chatterPace: Chatter = (() => { try { const v = localStorage.getItem(CHATTER_KEY); return CHATTER.find((c) => c === v) ?? "normal"; } catch { return "normal"; } })();
+const voice = bleed(() => document.getElementById("openJournal"), (n, step) => pen.write(n, step));
+let strode: { x: number; z: number } | null = null;
+/** One frame of the Book's chatter: what holds it quiet, the steps walked, and a line when it speaks. */
+function chatterFrame(dt: number) {
+  const fighting = !!m && !m.over && !world.shown;
+  const hold: Hold | null = fighting ? "fight" : versusOn || params.has("duel") || !world.shown ? "menu"
+    : !cineEl.hidden || director.holding ? "beat" : paused || journalOpen || !!talking || !!sheet || !!camp ? "menu" : world.foe() < 40 ? "foe" : null;
+  let walked = 0;
+  if (world.shown) { const p = world.pose(); if (strode) walked = Math.min(5, Math.hypot(p.x - strode.x, p.z - strode.z)) / STRIDE; strode = { x: p.x, z: p.z }; } else strode = null;
+  if (hold && hold !== "foe") voice.hush();
+  const said = chat.tick({ dt, walked, hold }, chatterPace, () => (journey ? nextStep(journey).line : null));
+  if (said) voice.say(said.line);
+}
 let moveCardFor: "fight" | "hunt" | "world" | null = null;
 function drawMoveCard(where: "fight" | "hunt" | "world") {
   moveCardFor = where;
@@ -2133,7 +2155,14 @@ function layoutRows(pane: HTMLElement) {
   const row = document.createElement("label");
   row.append(Object.assign(document.createElement("span"), { className: "gc-lab", textContent: "Movement keys on screen" }), box);
   pane.append(row);
-  return { sync: () => { presets(); box.checked = moveCardOn; drawHints(); } };
+  // how often the Book speaks up on the trail, unasked (src/chatter.ts)
+  const talk = Object.assign(document.createElement("select"), { name: "bookChatter" });
+  talk.append(...CHATTER.map((c) => Object.assign(document.createElement("option"), { value: c, textContent: c[0]!.toUpperCase() + c.slice(1), selected: c === chatterPace })));
+  talk.onchange = () => { chatterPace = CHATTER.find((c) => c === talk.value) ?? "normal"; if (chatterPace === "off") voice.hush(); try { localStorage.setItem(CHATTER_KEY, chatterPace); } catch { /* this session only */ } };
+  const talkRow = document.createElement("label");
+  talkRow.append(Object.assign(document.createElement("span"), { className: "gc-lab", textContent: "Book chatter" }), talk);
+  pane.append(talkRow);
+  return { sync: () => { presets(); box.checked = moveCardOn; talk.value = chatterPace; drawHints(); } };
 }
 
 /** Your ground's colour, under the Account tab: the 64 as swatches, the ones friends in your room wear taken. */
@@ -2419,6 +2448,7 @@ function frame(now: number) {
   if (boat) { if (director.scene === boat.s) boat.started = true; else if (boat.started || !director.beat) { const b = boat; boat = null; b.then(); } }
   if (pending && !director.holding) { const p = pending; pending = null; finish(p.m, p.bound); }
   nextTalk();
+  chatterFrame(dt);
   const step = versusOn ? versus.link()?.step ?? null : null;
   shareLair();
   // A fight against a friend never pauses: a menu open over it only stops your hands.
@@ -2584,6 +2614,8 @@ Object.assign(window, {
     chart,
     start: (a: string, b: string, skin = "stadium", watch = false) => start(a, b, skin, watch),
     /** The movement card: whether it shows, and the keys on it (`moveKeys(false)` switches it off as Settings does). */
+    /** The Book's chatter on the trail: its pace (`chatter("often")` sets it as Settings does), steps and quiet owed, and whether it is speaking. */
+    chatter: (pace?: Chatter) => { if (pace) chatterPace = pace; return { pace: chatterPace, ...chat.state, speaking: voice.speaking }; },
     moveKeys: (on?: boolean) => { if (on !== undefined) moveCardOn = on; return { shown: !moveCard.hidden, on: moveCardOn, where: moveCardFor, keys: moveKeys(moveCardFor ?? "fight") }; },
     /** Hold these key codes or action ids (["KeyW", "KeyJ"] or ["forward", "light"]) in place of the keyboard; `null` gives it back. */
     hold: (codes: string[] | null) => { held = codes ? new Set(codes.map((c) => actionOf(c) || c)) : null; },

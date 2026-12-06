@@ -1068,6 +1068,16 @@ Open a saved journey and the game recaps it: where you are, the last thing that 
 
 </details>
 
+### The Book speaks up while you walk
+
+After you have walked a while, the Book speaks unasked, in blood ink that bleeds out of its edge and writes across the top of the screen. Sometimes it says where to go next. Sometimes it is only hungry for more creatures. It never speaks close to a fight or a story scene, and it never pauses the game.
+
+<details><summary>More</summary>
+
+- Mythic Masters decides when with a pure, seeded scheduler (`src/chatter.ts`). It counts the steps walked and speaks only in a dead zone, with buffers around a fight, a beast close by, a story beat, an arrival and a lookout. There is a minimum gap and a soft maximum. `src/bleed.ts` draws the voice with no bubble and the quill's scratch. The lines are in `content/chatter.json`. Settings > Controls > Book chatter sets it to often, normal, rare or off.
+
+</details>
+
 ### Trailers cut from real play
 
 A script plays each app for real in Chrome, records it, and cuts short reels from it with zooms, slow motion and captions. eqosys plays a reel when you rest the pointer on a tile.
