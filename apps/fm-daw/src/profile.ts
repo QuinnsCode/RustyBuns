@@ -10,7 +10,7 @@ import { keptStore } from "./kept-store.ts";
 import { isKind } from "./kept.ts";
 import { partyStore } from "./party-store.ts";
 import { stageStore } from "./stage-store.ts";
-import { layoutStore } from "./layout-store.ts";
+import { isKeptPath, smallStore } from "./layout-store.ts";
 
 export const CHAT_MIN_H = 140;
 export const CHAT_MAX_H = 900;
@@ -45,7 +45,7 @@ export default class Profile {
     if (owner !== null) {
       const path = new URL(req.url).pathname;
       if (path === "/designs") return designStore(this.ctx.storage, req);
-      if (path === "/layout") return layoutStore(this.ctx.storage, req);
+      if (isKeptPath(path)) return smallStore(this.ctx.storage, req, path);
       const kept = path.slice(1);
       if (isKind(kept)) return keptStore(this.ctx.storage, req, kept);
       return path === "/stage-builds" ? stageStore(this.ctx.storage, req, owner) : partyStore(this.ctx.storage, req, owner);

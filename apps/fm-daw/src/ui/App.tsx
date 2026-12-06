@@ -1,5 +1,5 @@
 import { hear } from "../scope-tap.ts";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AudioOut, START_DB, dbToGain, fetchWasm } from "./audio.ts";
 import { connect, roomName, shareBounce, type Net, type NetStatus } from "./net.ts";
 import { Cursors, dropAllCursors, dropCursor, moveCursor } from "./Cursors.tsx";
@@ -31,7 +31,9 @@ import { withValue, type TrackPlugin } from "../plugin-track.ts";
 import { pageRack, type PageAudio } from "./wam.ts";
 import { loadMine, loadSoloTakes, saveMine, saveSoloTakes } from "./mine.ts";
 import { lastTick, pushEqPlayed, pushTick, useTick } from "./store.ts";
-import { TRACK_COLORS, trackColor } from "./colors.ts";
+import { onTrackColors, trackColor, trackColors } from "./colors.ts";
+import type { SchemeKeeper } from "../scheme-client.ts";
+import { schemePicker } from "../scheme-picker.ts";
 import { DEVICES, Glyph, Panel, type Device, type Glyphs } from "./Panel.tsx";
 import type { PanelLayout } from "../profile.ts";
 import { DOOR } from "../paths.ts";
@@ -149,7 +151,9 @@ const shapeAtKey = (key: string): ShapeAt => (key === "master" ? { master: true 
 /** What the page's web plugins play into, once the audio is on. */
 const pageAudio = (a: AudioOut | null): PageAudio | null => a && { ctx: a.ctx, taps: a.webTaps, fxIn: a.fxIn, webIn: a.webIn, fxOut: a.fxOut, web: (t, g) => a.web(t, g), route: (t, on) => a.routeWeb(t, on) };
 
-export function App() {
+export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
+  // the track colours from your colour scheme (src/scheme.ts): a change repaints every track
+  const paint = useSyncExternalStore(onTrackColors, trackColors);
   // `?song=wobble-lab` opens that song solo, so a jump link never overwrites the sesh's groove
   const [asked] = useState(() => fromAddress(location.search));
   const [project, setProject] = useState<Project>(() => asked?.project ?? demoProject());
@@ -1246,6 +1250,7 @@ export function App() {
         {!!bounce.missed?.length && <span className="err">Bounced without {bounce.missed.join(", ")}</span>}
         {bounce.error && <span className="err">{bounce.error}</span>}
         {bounce.decks && <span className="dim" title="A DJ booth's deck plays this bounce: load the sesh's name on a deck in Sound Guy Simulator">On the decks as {roomName()}</span>}
+        {scheme && <SchemeBox scheme={scheme} names={project.tracks.map((t) => t.name)} />}
       </>);
       case "rec": return (<>
         <label className="check"><input type="checkbox" checked={countIn} onChange={(e) => setCountIn(e.currentTarget.checked)} /> Count-in</label>
@@ -1375,7 +1380,7 @@ export function App() {
             onLand={(plan) => { if (imports.ask) imports.land(plan, imports.ask.song.bpm, imports.ask.file); }} onCancel={imports.cancel} />}
           <div className="editor">
             {t.kind === "drum" && asNotes ? (
-              <Timeline view={shownView} win={win} loop={L} beatsPerBar={BEATS_PER_BAR} tracks={project.tracks} colors={TRACK_COLORS}
+              <Timeline view={shownView} win={win} loop={L} beatsPerBar={BEATS_PER_BAR} tracks={project.tracks} colors={paint}
                 follow={follow} onFollow={setFollow} onView={changeView} onPx={setEditorPx}>
                 {(() => {
                   // every drum track as one row of a roll: a hit's m is its row from the bottom while it is shown here
@@ -1399,7 +1404,7 @@ export function App() {
                 {clipLane}
               </Timeline>
             ) : t.kind !== "drum" && !asNotes ? (
-              <Timeline view={shownView} win={win} loop={L} beatsPerBar={BEATS_PER_BAR} tracks={project.tracks} colors={TRACK_COLORS}
+              <Timeline view={shownView} win={win} loop={L} beatsPerBar={BEATS_PER_BAR} tracks={project.tracks} colors={paint}
                 follow={follow} onFollow={setFollow} onView={changeView} onPx={setEditorPx}>
                 {(() => {
                   // the synth's notes as steps, one row per key from its lowest to its highest (an octave at least, two at most)
@@ -1416,11 +1421,11 @@ export function App() {
                 {clipLane}
               </Timeline>
             ) : t.kind === "drum" ? (
-              <Timeline view={shownView} win={win} loop={L} beatsPerBar={BEATS_PER_BAR} tracks={project.tracks} colors={TRACK_COLORS}
+              <Timeline view={shownView} win={win} loop={L} beatsPerBar={BEATS_PER_BAR} tracks={project.tracks} colors={paint}
                 follow={follow} onFollow={setFollow} onView={changeView} onPx={setEditorPx}>
                 {(() => {
                   const shown = project.tracks.map(windowed);
-                  return <DrumGrid tracks={project.tracks.map((tr, i) => ({ ...tr, notes: shown[i].notes }))} colors={TRACK_COLORS} selected={selected}
+                  return <DrumGrid tracks={project.tracks.map((tr, i) => ({ ...tr, notes: shown[i].notes }))} colors={paint} selected={selected}
                     loopBeats={win.span} from={win.from} step={step}
                     onSelect={setSelected} onAudition={audition}
                     onNotes={(i, notes) => commit({ t: "notes", track: i, notes: shown[i].back(notes) })} />;
@@ -1428,7 +1433,7 @@ export function App() {
                 {clipLane}
               </Timeline>
             ) : (
-              <Timeline view={shownView} win={win} loop={L} beatsPerBar={BEATS_PER_BAR} tracks={project.tracks} colors={TRACK_COLORS}
+              <Timeline view={shownView} win={win} loop={L} beatsPerBar={BEATS_PER_BAR} tracks={project.tracks} colors={paint}
                 follow={follow} onFollow={setFollow} onView={changeView} onPx={setEditorPx}>
                 {(() => {
                   const shown = windowed(t);
@@ -1486,6 +1491,18 @@ export function App() {
 }
 
 /** A track holding a recorded take: lucide's audio-waveform (ISC). */
+/** The colour scheme picker (src/scheme-picker.ts) in the Session pop-up: presets, your main colour and any one track's. */
+function SchemeBox({ scheme, names }: { scheme: SchemeKeeper; names: string[] }) {
+  const box = useRef<HTMLDivElement>(null), named = useRef(names);
+  named.current = names;
+  useEffect(() => {
+    const p = schemePicker(scheme, () => named.current);
+    box.current?.append(p.el);
+    return () => { p.stop(); p.el.remove(); };
+  }, [scheme]);
+  return <div className="pop-scheme" ref={box} aria-label="Colour scheme" role="group" />;
+}
+
 function TakeMark() {
   return (
     <svg className="take-mark" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" role="img" aria-label="Recorded take">

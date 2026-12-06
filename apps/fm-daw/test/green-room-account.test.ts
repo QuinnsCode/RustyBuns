@@ -1,16 +1,21 @@
 // The Green Room on your account (its app column, pinned places and landing tab): arranged on one browser, the same on a second one signed in to the same
 // account, nobody else's, nothing without a token, and a body that isn't a column refused. Through the real Worker,
-// Profile and token check.
+// Profile and token check. Their colour scheme (/scheme, src/scheme.ts) is kept the same way.
 import { afterAll, expect, test } from "bun:test";
 import Profile from "../src/profile.ts";
 import worker from "../src/worker.ts";
 import { APP } from "../src/account.ts";
 import { FRESH, moved, opened, pinned, starred, type Layout } from "../src/green-room-layout.ts";
+import { FRESH_SCHEME, type Scheme } from "../src/scheme.ts";
 import { jwksOf, newKey, sign } from "@rustybuns/util/token";
 
 const EQ = "https://eqosys.layout.test", HERE = "https://fm-daw.test";
 const signer = { EQOSYS_SIGNING_KEY: await newKey() };
-const tokenFor = (id: string) => sign(signer, EQ, { app: APP, user: { id, email: `${id}@b.test`, name: id }, source: "password", access: [] });
+const tokenFor = async (id: string) => {
+  const t = await sign(signer, EQ, { app: APP, user: { id, email: `${id}@b.test`, name: id }, source: "password", access: [] });
+  if (t === null) throw new Error(`no token for ${id}`);
+  return t;
+};
 const ana = await tokenFor("ana"), bo = await tokenFor("bo");
 
 const objects = new Map<string, Profile>();
@@ -58,4 +63,20 @@ test("a body that isn't an app column is refused, and an unknown app is left out
   const kept = await put(ana, { ...FRESH, favorites: ["daw", "kazoo"], order: ["event"] });
   expect(kept.favorites).toEqual(["daw"]);
   expect(kept.order).toEqual(["event", "favorites", "recent", "learn", "studio"]); // every section once, the missing ones after
+});
+
+test("a colour scheme picked on one browser is the next one's, and a body that isn't a scheme is refused", async () => {
+  const sAt = (t: string | null) => `${HERE}/scheme${t ? `?token=${t}` : ""}`;
+  const sPut = async (t: string, body: unknown) => { const r = await fetch(sAt(t), { method: "PUT", body: typeof body === "string" ? body : JSON.stringify(body) }); return r.ok ? r.json() : r.status; };
+  const sGet = async (t: string | null) => { const r = await fetch(sAt(t)); return r.ok ? r.json() : r.status; };
+  expect(await sGet(ana)).toEqual(FRESH_SCHEME);
+  const mine: Scheme = { preset: "moss-rose", main: "#a07040", tracks: [{ i: 3, c: "#336699" }] };
+  expect(await sPut(ana, mine)).toEqual(mine);
+  expect(await sGet(ana)).toEqual(mine);
+  expect(await sGet(bo)).toEqual(FRESH_SCHEME);
+  expect(await sGet(null)).toBe(401);
+  expect(await sPut(ana, "not json")).toBe(400);
+  expect(await sPut(ana, { ...mine, preset: "rainbow" })).toBe(400);
+  expect(await sPut(ana, { ...mine, main: "red" })).toBe(400);
+  expect((await sPut(ana, { ...mine, tracks: [{ i: 3, c: "#111111" }, { i: 999, c: "#222222" }, { i: 3, c: "#333333" }] })).tracks).toEqual([{ i: 3, c: "#333333" }]); // one colour a track, the last kept
 });

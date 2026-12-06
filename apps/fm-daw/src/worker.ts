@@ -13,7 +13,7 @@ import Profile from "./profile.ts";
 import { partyOwner, PARTIES_MAX } from "./party-store.ts";
 import { DESIGN_MAX } from "./studio/designs.ts";
 import { isKind } from "./kept.ts";
-import { LAYOUT_MAX } from "./green-room-layout.ts";
+import { isKeptPath, keptMax } from "./layout-store.ts";
 import { STAGE_MAX } from "./stage-store.ts";
 import { personId } from "./chat.ts";
 import { RoomMintGate } from "@rustybuns/util/limits";
@@ -172,14 +172,14 @@ export default {
     }
     const kept = isKind(url.pathname.slice(1));
     const designs = url.pathname === "/designs" || kept;
-    if ((url.pathname === "/parties" || url.pathname === "/stage-builds" || url.pathname === "/layout" || designs) && (req.method === "GET" || req.method === "PUT" || (designs && req.method === "DELETE"))) {
-      // your Qevent parties (#5932), Stage Builder builds (#6583), designs (#6623) and Green Room column on your eqosys account: only with a token (a bare uid is a guest's, and a guest has none)
+    if ((url.pathname === "/parties" || url.pathname === "/stage-builds" || isKeptPath(url.pathname) || designs) && (req.method === "GET" || req.method === "PUT" || (designs && req.method === "DELETE"))) {
+      // your Qevent parties (#5932), Stage Builder builds (#6583), designs (#6623), Green Room column and colour scheme on your eqosys account: only with a token (a bare uid is a guest's, and a guest has none)
       if (!url.searchParams.has("token")) return new Response("sign in with eqosys", { status: 401 });
       const who = await whoIs(url, { app: APP, ...eqosysAt(env, EQOSYS), fallbackName: "Someone" });
       if (who instanceof Response) return who;
       const owner = await partyOwner(who.uid);
       if (req.method !== "GET" && ip && !partyGate.allow(ip, crypto.randomUUID(), Date.now())) return new Response("try again in a minute", { status: 429, headers: { "Retry-After": "60" } });
-      const body = req.method === "PUT" ? (await req.text()).slice(0, (designs ? DESIGN_MAX : url.pathname === "/parties" ? PARTIES_MAX : url.pathname === "/layout" ? LAYOUT_MAX : STAGE_MAX) + 1) : undefined;
+      const body = req.method === "PUT" ? (await req.text()).slice(0, (designs ? DESIGN_MAX : url.pathname === "/parties" ? PARTIES_MAX : isKeptPath(url.pathname) ? keptMax(url.pathname) : STAGE_MAX) + 1) : undefined;
       return env.PROFILE.get(env.PROFILE.idFromName(`parties:${owner}`)).fetch(new Request(`https://profile${url.pathname}${designs ? `?id=${encodeURIComponent(url.searchParams.get("id") ?? "")}` : ""}`, { method: req.method, body, headers: { "X-Party-Owner": owner } }));
     }
     const liveOf = /^\/party\/([0-9a-f]{24})$/.exec(url.pathname)?.[1];

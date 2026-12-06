@@ -16,7 +16,7 @@ import {
   EQ_BANDS, EQ_LIMITS, EQ_SLOPES, bandResponse, eqLane, eqLaneName, hasGain, hasReso, isCut, listenOf, response, flatEq,
   type EqBand, type EqDoc, type EqKind, type EqListen,
 } from "../engine/eq.ts";
-import { TRACK_COLORS } from "./colors.ts";
+import { trackColor } from "./colors.ts";
 import { useEqPlayed } from "./store.ts";
 import type { Lane } from "../project.ts";
 import "./shape.css";
@@ -210,7 +210,7 @@ export function Shape(props: { doc: EqDoc; sampleRate: number; analyser: Analyse
       const s = live.current.sel;
       bands.forEach((db, i) => {
         if (!db) return;
-        const col = TRACK_COLORS[i % TRACK_COLORS.length];
+        const col = trackColor(i);
         ctx.beginPath();
         for (let x = 0; x < w; x++) { const y = yOfDb(clamp(db[x], -RANGE * 2, RANGE * 2), h); if (x) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
         ctx.strokeStyle = col; ctx.globalAlpha = 0.55;
@@ -241,7 +241,7 @@ export function Shape(props: { doc: EqDoc; sampleRate: number; analyser: Analyse
       // dots
       live.current.shown.forEach((b, i) => {
         if (!b) return;
-        const x = xOfF(b.f, w), y = yOfDb(dotDb(b), h), col = TRACK_COLORS[i % TRACK_COLORS.length];
+        const x = xOfF(b.f, w), y = yOfDb(dotDb(b), h), col = trackColor(i);
         if (i === live.current.listening) { ctx.beginPath(); ctx.arc(x, y, 14, 0, Math.PI * 2); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]); }
         ctx.beginPath(); ctx.arc(x, y, i === s ? 9 : 7.5, 0, Math.PI * 2);
         ctx.fillStyle = b.on ? col : "transparent"; ctx.fill();
@@ -351,7 +351,7 @@ export function Shape(props: { doc: EqDoc; sampleRate: number; analyser: Analyse
         {!used && <span className="shape-empty dim">Flat. Double-click the curve to add a band.</span>}
       </div>
       {band && sel !== null && (
-        <div className="shape-band" style={{ "--track": TRACK_COLORS[sel % TRACK_COLORS.length] } as React.CSSProperties}>
+        <div className="shape-band" style={{ "--track": trackColor(sel) } as React.CSSProperties}>
           <span className="shape-num">{sel + 1}</span>
           <div className="seg shape-kinds" role="radiogroup" aria-label="Filter type">
             {KIND_ORDER.map((k) => (
@@ -389,7 +389,7 @@ export function Shape(props: { doc: EqDoc; sampleRate: number; analyser: Analyse
       )}
       <div className="shape-dots" aria-label="Bands">
         {doc.map((b, i) => b && (
-          <button key={i} className={i === sel ? "on" : ""} style={{ "--track": TRACK_COLORS[i % TRACK_COLORS.length] } as React.CSSProperties}
+          <button key={i} className={i === sel ? "on" : ""} style={{ "--track": trackColor(i) } as React.CSSProperties}
             onClick={() => setSel(i)} title={`${KIND_INFO[b.kind].label} ${fmtHz(b.f)}${hasGain(b.kind) ? ` ${b.g > 0 ? "+" : ""}${b.g} dB` : ""}${b.on ? "" : " (off)"}`}>
             <span className="shape-num">{i + 1}</span>
             <svg viewBox="0 0 24 14" width="20" height="12" aria-hidden="true"><path d={KIND_INFO[b.kind].path} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>

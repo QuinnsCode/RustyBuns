@@ -7,7 +7,7 @@ import { MASTER_MIN, type Live, type Op, type Project, type TrackDoc } from "../
 import { P } from "../engine/params.ts";
 import { may, type Can, type GrantServer } from "../grants.ts";
 import type { Floor } from "../project.ts";
-import { TRACK_COLORS } from "../ui/colors.ts";
+import { trackColor } from "../ui/colors.ts";
 import { trackFor } from "../studio/jam.ts";
 import type { StudioDef } from "../studio/room.ts";
 
@@ -17,7 +17,7 @@ export { MASTER_MIN };
 export interface Strip { track: number; name: string; color: string; level: number; mute: boolean }
 
 export const strips = (p: Project): Strip[] =>
-  p.tracks.map((t, i) => ({ track: i, name: t.name, color: TRACK_COLORS[i % TRACK_COLORS.length], level: t.params[P.GAIN], mute: t.mute }));
+  p.tracks.map((t, i) => ({ track: i, name: t.name, color: trackColor(i), level: t.params[P.GAIN], mute: t.mute }));
 
 /**
  * The tone knob, 0 dark to 1 bright: the track's own hi-cut (a low-pass after its voices) turned the other way round,

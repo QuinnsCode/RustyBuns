@@ -27,6 +27,8 @@ import { joinTarget } from "./join.ts";
 import { mountShell, settingsMenu } from "./shell.ts";
 import { followTheme } from "./ui/theme.ts";
 import { loadFont, wearFont } from "./studio/font-pick.ts";
+import { keepScheme } from "./scheme-client.ts";
+import { schemePicker } from "./scheme-picker.ts";
 
 followTheme();
 wearFont(loadFont(), false);
@@ -38,7 +40,7 @@ const MAP = `${DOOR}?map=1`;
 /** The studio a new account walks into (src/studio/door.ts FIRST_STUDIO), and the picture of "My studio". */
 const HOME_STUDIO = "desert-gathering";
 
-// lucide (ISC): grip-vertical, chevron-down, chevron-up, star, cloud, panel-left, pin, plus, flag, x
+// lucide (ISC): grip-vertical, chevron-down, chevron-up, star, cloud, panel-left, pin, plus, flag, x, palette
 const svg = (inner: string, size = 14) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
 const GRIP = '<circle cx="9" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="18" r="1"/>';
 const DOWN = '<path d="m6 9 6 6 6-6"/>', UP = '<path d="m18 15-6-6-6 6"/>';
@@ -49,6 +51,7 @@ const PIN = '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2
 const PLUS = '<path d="M5 12h14"/><path d="M12 5v14"/>';
 const FLAG = '<path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/>';
 const X = '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>';
+const PALETTE = '<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>';
 
 const TAB_SAY: Record<TabId, { word: string; rune: RuneId; title: string }> = {
   home: { word: "Home", rune: "favorites", title: "Your places" },
@@ -65,6 +68,7 @@ root.innerHTML = `
   <div class="gr-foot">
     <span class="gr-saved">${svg(CLOUD)}<span>Saved to your account</span></span>
     <button class="gr-icons" type="button">${svg(PANEL, 18)}<span>Just icons</span></button>
+    <button class="gr-colours" type="button" aria-haspopup="dialog">${svg(PALETTE, 18)}<span>Colours</span></button>
   </div>
 </nav>
 <main class="gr-main">
@@ -89,13 +93,23 @@ root.innerHTML = `
   </div>
 </main>
 <dialog class="gr-fly" aria-labelledby="gr-fly-h"><header><h2 id="gr-fly-h"></h2><button class="x" type="button" aria-label="Close">${svg(X, 18)}</button></header><ul></ul></dialog>
-<dialog class="gr-pick" aria-labelledby="gr-pick-h"><header><h2 id="gr-pick-h">Pin a place</h2><button class="x" type="button" aria-label="Close">${svg(X, 18)}</button></header><div class="lists"></div></dialog>`;
+<dialog class="gr-pick" aria-labelledby="gr-pick-h"><header><h2 id="gr-pick-h">Pin a place</h2><button class="x" type="button" aria-label="Close">${svg(X, 18)}</button></header><div class="lists"></div></dialog>
+<dialog class="gr-scheme" aria-labelledby="gr-scheme-h"><header><h2 id="gr-scheme-h">Colours</h2><button class="x" type="button" aria-label="Close">${svg(X, 18)}</button></header><div class="body"></div></dialog>`;
 document.body.append(root);
 // the shared bar (shell.ts) over the column and the middle: the greeting in its name slot, Where to? its search, the account at its right
 const shell = mountShell({ into: root, search: "Where to?", account: false });
 shell.slot("name").innerHTML = `<div class="hi"><p class="gr-eyebrow">GREEN ROOM</p><h1>Hey <span class="gr-name"></span></h1></div>`;
 settingsMenu(shell, [{ label: "Full map", href: MAP }, { label: "Just icons or names", run: () => arrange({ ...layout, icons: !layout.icons }) }]);
 const $ = <T extends HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
+
+// ---- your colour scheme (src/scheme.ts): presets, your main colour; kept on the account like the column ----
+const scheme = keepScheme({ token, ready: eq.ready });
+{
+  const d = $<HTMLDialogElement>(".gr-scheme");
+  d.querySelector(".body")!.append(schemePicker(scheme).el);
+  d.querySelector(".x")!.addEventListener("click", () => d.close());
+  $(".gr-colours").addEventListener("click", () => d.showModal());
+}
 
 // ---- the arrangement: this browser's copy at once, the account's once it answers ----
 const KEEP = "qollab-studio:green-room";

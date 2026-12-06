@@ -12,7 +12,7 @@ import { flatEq } from "../engine/eq.ts";
 import { loopBeats } from "../project.ts";
 import { KIT, randomPatch } from "../presets.ts";
 import { loadSound } from "../sounds.ts";
-import { TRACK_COLORS } from "../ui/colors.ts";
+import { trackColor, trackColors } from "../ui/colors.ts";
 import { PatchEditor } from "../ui/PatchEditor.tsx";
 import { Shape } from "../ui/Shape.tsx";
 import { Slider } from "../ui/Slider.tsx";
@@ -61,7 +61,7 @@ function View({ m }: { m: LaneModel }) {
   const host = m.host, seat = host.seat(), p = host.project(), i = m.track(), t = p.tracks[i];
   if (!seat || !t) return null;
   if (!m.isOpen()) return <button className="jl-btn" type="button" title="Open this track's lane (Tab)" aria-label="Open this track's lane" onClick={() => m.open()}><Icon name="sliders" />Tab</button>;
-  const tab = m.tab(), s = m.state(), color = TRACK_COLORS[i % TRACK_COLORS.length]!;
+  const tab = m.tab(), s = m.state(), color = trackColor(i);
   const ro = tab === "mixer" ? s.readOnly.edit && s.readOnly.mix : tab === "eq" ? s.readOnly.mix : s.readOnly.edit;
   const withParams = (params: number[]) => m.edit({ t: "replace", project: { ...p, tracks: p.tracks.map((x, k) => (k === i ? { ...x, params } : x)) } });
   const param = (k: number, v: number) => m.edit({ t: "param", track: i, i: k, v });
@@ -106,7 +106,7 @@ function View({ m }: { m: LaneModel }) {
           </div>
         )}
         {tab === "notes" && (t.kind === "drum"
-          ? <DrumGrid tracks={p.tracks} colors={TRACK_COLORS} selected={i} loopBeats={loopBeats(p)}
+          ? <DrumGrid tracks={p.tracks} colors={trackColors()} selected={i} loopBeats={loopBeats(p)}
               onSelect={(k) => m.pick(k)} onAudition={(k) => host.audition(k)}
               onNotes={(k, notes) => m.edit({ t: "notes", track: k, notes })} />
           : <PianoRoll key={i} track={t} color={color} loopBeats={loopBeats(p)} grid={0.25}
