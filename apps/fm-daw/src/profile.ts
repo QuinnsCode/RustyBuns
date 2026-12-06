@@ -1,8 +1,8 @@
-// A person's own settings: the name they chat under and how they like the chat sized.
+// A person's own settings: the name they chat under, how they like the chat sized, and how QDAW's device panel shows.
 // Online it's a Durable Object per person (keyed by the id from their browser's key), so it
 // waits for them in any sesh; the page also keeps a copy in localStorage, which is all the
 // desktop has. A sign-in can later point more than one key at the same profile.
-import { bool, check, int, obj, opt, str } from "@rustybuns/util/guard";
+import { bool, check, int, obj, oneOf, opt, str } from "@rustybuns/util/guard";
 import { json } from "@rustybuns/util/http";
 import { NAME_MAX } from "./chat.ts";
 import { designStore } from "./design-store.ts";
@@ -15,14 +15,19 @@ import { layoutStore } from "./layout-store.ts";
 export const CHAT_MIN_H = 140;
 export const CHAT_MAX_H = 900;
 export type ChatLayout = { open: boolean; wide: boolean; h: number };
-export type Me = { name: string; chat: ChatLayout };
+/** How QDAW's device panel shows (src/ui/Panel.tsx): docked under the grid, as a carousel of devices, or as a window over it. */
+export const PANEL_SHOWS = ["dock", "carousel", "modal"] as const;
+export type PanelShow = (typeof PANEL_SHOWS)[number];
+export type PanelLayout = { show: PanelShow; open: boolean };
+export type Me = { name: string; chat: ChatLayout; panel: PanelLayout };
 const LAYOUT = obj({ open: bool(true), wide: bool(false), h: int(CHAT_MIN_H, CHAT_MAX_H, 260) });
-export const defaultMe = (): Me => ({ name: "", chat: { open: true, wide: false, h: 260 } });
+const PANEL = obj({ show: oneOf(PANEL_SHOWS, "dock"), open: bool(false) });
+export const defaultMe = (): Me => ({ name: "", chat: { open: true, wide: false, h: 260 }, panel: { show: "dock", open: false } });
 
 /** Whatever was stored or sent, as a profile: a missing or wrong field takes its default. */
 export function sanitizeMe(v: unknown): Me {
-  const o = check(obj({ name: opt(str(NAME_MAX, { min: 0, dflt: "" })), chat: opt(LAYOUT) }), v);
-  return { name: o?.name ?? "", chat: o?.chat ?? defaultMe().chat };
+  const o = check(obj({ name: opt(str(NAME_MAX, { min: 0, dflt: "" })), chat: opt(LAYOUT), panel: opt(PANEL) }), v);
+  return { name: o?.name ?? "", chat: o?.chat ?? defaultMe().chat, panel: o?.panel ?? defaultMe().panel };
 }
 
 /** Bytes a saved profile may take on the way in. */
