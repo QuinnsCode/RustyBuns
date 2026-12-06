@@ -13,6 +13,7 @@ import { connections } from "../connect/github.ts";
 import { fileSecrets } from "../connect/keychain.ts";
 import { cameraOf, logFile, record } from "../live/camera.ts";
 import { asksRoute, answerAsk, outboundRoute, pendingAsks } from "../live/floorguard.ts";
+import { checksWatch } from "../live/checks-done.ts";
 import { boxRoute } from "../sandbox/server.ts";
 import { fakeGitHub } from "./fake-github.ts";
 import { esc } from "@rustybuns/util";
@@ -33,6 +34,7 @@ interface World {
   log: string[];
   queued: string[];
   helpers: Record<"ester" | "mervin", Timeline>;
+  checks: ReturnType<typeof checksWatch>;
 }
 
 const toast = () => {};
@@ -61,7 +63,11 @@ async function build(name: string, now = Date.now()): Promise<World> {
   const timeline = (r: (typeof sc)["ester"]): Timeline => r.phase === "idle" ? { phase: "idle" }
     : r.phase === "running" ? { phase: "running", startedAt: now - (r.age ?? 0) * 1000 }
     : { phase: r.phase, startedAt: now - RUN_SECONDS * 1000 - 5000, endedAt: now - 5000 };
-  const w: World = { name, dir, gh, setup, workers: sc.workers.map((x) => ({ ...x })), log: [], queued: [], helpers: { ester: timeline(sc.ester), mervin: timeline(sc.mervin) } };
+  // Ester's checks-done watch on the fake GitHub's GraphQL, every look let through (the office's waits 2 minutes between them)
+  const checks = checksWatch({ everyMs: 0, gql: (_d, query) => fetch(`${gh.base}/graphql`, { method: "POST", body: JSON.stringify({ query }) }).then((r) => r.text()),
+    log: async () => "apps 1/3\tbun test\t2026-12-05T10:00:00Z (fail) room setup > opens the door [5012ms]" });
+  const w: World = { name, dir, gh, setup, workers: sc.workers.map((x) => ({ ...x })), log: [], queued: [], helpers: { ester: timeline(sc.ester), mervin: timeline(sc.mervin) }, checks };
+  for (const x of sc.workers) if (x.pr) gh.checks(x.pr, "pending");
   if (sc.ask) void push(w, sc.ask.who, sc.ask.command);
   if (sc.box) seedBox(w, sc.box, now);
   return w;
@@ -145,6 +151,19 @@ export async function startStage({ scenario, port = 0 }: { scenario: string; por
         if (!w.workers.some((x) => x.name === who)) return json({ error: `no worker called ${who}` }, 400);
         void push(w, who, command);
         return json({ ok: true });
+      }
+      if (p === "/__stage/checks" && m === "POST") {
+        // a PR's checks move on at the fake GitHub; then Ester looks, and whatever she tells a worker lands in the log
+        const pr = Number(url.searchParams.get("pr")), to = url.searchParams.get("to");
+        if (to !== "pending" && to !== "green" && to !== "red") return json({ error: "to is pending, green or red" }, 400);
+        if (!w.workers.some((x) => x.pr === pr)) return json({ error: `no worker has PR ${pr}` }, 400);
+        w.gh.checks(pr, to, url.searchParams.get("head") ?? undefined);
+        return json({ ok: true });
+      }
+      if (p === "/__stage/look" && m === "POST") {
+        const workers = { list: () => w.workers.map((x) => ({ id: x.name, name: x.name, pr: x.pr ? { number: x.pr } : undefined })),
+          prompt: (id: string, text: string) => { w.log.push(`${id} heard: ${text}`); return undefined; } };
+        return json({ sent: await w.checks.pass([{ dir: w.dir, workers }]) });
       }
       if (p === "/__stage/type" && m === "POST") {
         // the person typing the code at github.com/login/device: the fake GitHub starts accepting it

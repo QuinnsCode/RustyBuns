@@ -70,7 +70,7 @@ Read [its AGENTS.md](apps/codesplitter/AGENTS.md) first (contest conditions). Ne
 ## Finishing
 
 - Do what was asked, no more. A question or plan gets an answer, note or artifact, not a PR.
-- Push, see checks start, leave. Red checks and conflicts are the PR agent's.
+- Push, see checks start (`bun run pr <n> --no-wait`, once), end your turn. Don't poll or `sleep`: in the office, Ester tells you once when the checks finish ("green" or "red: <job> › <test>"). Red checks and conflicts are the PR agent's.
 - Undone work becomes an issue or a hire, never chat or a PR note. The owner's hands: a manual run.
 - Last message: "N of M done" and a link per leftover.
 - Base PRs on `main`, never on another PR's branch.
