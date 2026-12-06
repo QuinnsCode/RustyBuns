@@ -38,9 +38,9 @@ export function bleed(from: () => HTMLElement | null, scratch: (strokes: number,
         thread.setAttribute("d", `M${x0},${y0} C${x0 + (x1 - x0) * 0.1},${y0 - 120} ${x1},${y1 + 140} ${x1},${y1}`);
         const len = thread.getTotalLength?.() ?? 1200;
         thread.style.strokeDasharray = `${len}`; thread.style.strokeDashoffset = `${len}`;
-        svg.hidden = false;
+        svg.style.display = "";
         requestAnimationFrame(() => { thread.style.strokeDashoffset = "0"; });
-      } else svg.hidden = true;
+      } else svg.style.display = "none";
       const beats = Math.ceil(words.length / WORDS_A_BEAT), written = BLEED_MS + beats * BEAT_MS;
       later(BLEED_MS, () => scratch(beats, BEAT_MS));
       later(written + DRY_MS, () => root.classList.add("dry"));
