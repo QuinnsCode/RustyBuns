@@ -34,7 +34,7 @@ export function CodeEditor({ path, text, onSave, onDirty }: {
         <code>{path}</code>
         <span className={`save-state ${state}`}>{{ clean: "Saved", dirty: "Unsaved changes", saving: "Saving…", error: "Save failed. Check the file is writable.", conflict: "Changed on disk since you started editing" }[state]}</span>
         {state === "conflict" && <button onClick={reload}>Discard mine, load disk</button>}
-        <button className="primary" onClick={save} disabled={state === "clean" || state === "saving"}>{state === "conflict" ? "Overwrite" : "Save"}</button>
+        <button className="primary" data-cmd="save" onClick={save} disabled={state === "clean" || state === "saving"}>{state === "conflict" ? "Overwrite" : "Save"}</button>
       </div>
       <textarea
         spellCheck={false}

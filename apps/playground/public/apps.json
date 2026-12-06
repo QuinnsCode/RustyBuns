@@ -162,9 +162,8 @@
   },
   {
     "name": "tscircuit Desktop",
-    "line": "tscircuit's circuit editor as one desktop file, with a Rust engine up to 22x faster. It works; parked until tscircuit updates its own dependencies.",
+    "line": "tscircuit's circuit editor as one desktop file, with a Rust engine up to 22x faster.",
     "app": "tscircuit-desktop",
-    "note": "Parked for now",
     "stage": 2,
     "best": ["desktop"],
     "group": "apps"

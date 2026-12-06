@@ -46,7 +46,7 @@ export function Workspace({ status, onClose }: { status: Status; onClose: () => 
       <aside className="files">
         <header>
           <strong title={files.dir}>{files.name}</strong>
-          <button className="link" onClick={onClose}>Switch</button>
+          <button className="link" data-cmd="switch" onClick={onClose}>Switch</button>
         </header>
         <h3>Boards</h3>
         <ul className="plain">
