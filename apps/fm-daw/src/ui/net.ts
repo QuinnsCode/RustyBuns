@@ -18,6 +18,7 @@ import { decodeLanternServer, type LanternClient, type LanternServer } from "../
 import { decodeGuestServer, type GuestClient, type GuestServer } from "../guest-list.ts";
 import type { Acted, GuestAct, GuestList } from "@rustybuns/util/guests";
 import { decodeDesignServer, type DesignClient, type DesignServer } from "../studio/designs.ts";
+import { decodeOnTrackServer, type OnTrackClient, type OnTrackServer } from "../presence.ts";
 
 /** `locked`: the sesh is private (it has a code). */
 export type NetStatus = { state: "connecting" | "online" | "offline" | "full"; peers: number; full?: Full; fullN?: number; floor?: FloorState; locked?: boolean; /** offline: closes in a row, and the soonest the next try goes (ms since 1970) */ tries?: number; retryAt?: number };
@@ -58,6 +59,8 @@ export interface Net {
   design(m: DesignClient): void;
   /** Take an open-air room's lantern or set yours down (src/lanterns.ts); dropped while offline. */
   lantern(m: LanternClient): void;
+  /** The track this page is on, for everyone's strip (src/presence.ts); said again after each reconnect's hello. */
+  onTrack(track: number | null): void;
   /** Waiting to try again after a drop: try now. */
   retry(): void;
   close(): void;
@@ -134,6 +137,8 @@ export function connect(opts: {
   onLanterns?(m: LanternServer): void;
   /** Online, the room's tier as it stands (src/tiers.ts): its seats and when it closes. */
   onSession?(s: Session): void;
+  /** Who's in and the track each is on (src/presence.ts), whenever that changes. */
+  onTracksOn?(on: Record<string, number | null>): void;
   /** Who this is, said on every open so the room knows the chat's people. */
   hello(): { key: string; name: string };
   /** An eqosys token, asked on every try (it lasts minutes): the Worker seats you under your eqosys id. Null plays as a guest. */
@@ -160,15 +165,16 @@ export function connect(opts: {
   let locked = false;
   let full: Full | null = null;
   let fullN: number | undefined;
+  let onTrack: number | null | undefined;
   opts.onStatus({ state: "connecting", peers });
-  const link = connectSocket<ServerMsg | ChatServer | GrantServer | SpinServer | RtcServer | ClockServer | StudioServer | LanternServer | GuestServer | DesignServer, ClientMsg | ChatClient | GrantClient | GuestClient | SpinClient | RtcClient | ClockClient | StudioClient | LanternClient | DesignClient>(() => {
+  const link = connectSocket<ServerMsg | ChatServer | GrantServer | SpinServer | RtcServer | ClockServer | StudioServer | LanternServer | GuestServer | DesignServer | OnTrackServer, ClientMsg | ChatClient | GrantClient | GuestClient | SpinClient | RtcClient | ClockClient | StudioClient | LanternClient | DesignClient | OnTrackClient>(() => {
     const t = opts.token?.();
     if (!t) return url;
     const signed = new URL(url);
     signed.searchParams.set("token", t);
     return signed;
   }, {
-    decode: (v) => decodeServer(v) ?? decodeChatServer(v) ?? decodeGrantServer(v) ?? decodeSpinServer(v) ?? decodeRtcServer(v) ?? decodeClockServer(v) ?? decodeStudioServer(v) ?? decodeLanternServer(v) ?? decodeGuestServer(v) ?? decodeDesignServer(v), queue: 200,
+    decode: (v) => decodeServer(v) ?? decodeChatServer(v) ?? decodeGrantServer(v) ?? decodeSpinServer(v) ?? decodeRtcServer(v) ?? decodeClockServer(v) ?? decodeStudioServer(v) ?? decodeLanternServer(v) ?? decodeGuestServer(v) ?? decodeDesignServer(v) ?? decodeOnTrackServer(v), queue: 200,
     onMessage: (m) => {
       if (m.t === "snapshot") { opts.onSnapshot(m.project); opts.onStatus({ state: "online", peers, floor, locked }); }
       else if (m.t === "op") opts.onOp(m.op);
@@ -188,6 +194,7 @@ export function connect(opts: {
       else if (m.t === "lanterns") opts.onLanterns?.(m);
       else if (m.t === "designs" || m.t === "design-put" || m.t === "design-bin") opts.onDesign?.(m);
       else if (m.t === "guests") opts.onGuests?.(m.list);
+      else if (m.t === "tracks-on") opts.onTracksOn?.(m.on);
       else if (m.t === "guest-said") asked.shift()?.(m.ok && m.list ? { ok: true, list: m.list } : { ok: false, why: m.why ?? "That didn't go through." });
       else if (m.t === "lock") {
         // the maker changed it: keep the new one, or this tab's next reconnect is turned away
@@ -207,7 +214,7 @@ export function connect(opts: {
       opts.onStatus({ state: "offline", peers: 0, tries: e.tries, retryAt: Date.now() + wait });
       return wait;
     },
-    onOpen: () => { opts.onStatus({ state: "connecting", peers, floor }); link.send({ t: "hello", ...opts.hello() }); },
+    onOpen: () => { opts.onStatus({ state: "connecting", peers, floor }); link.send({ t: "hello", ...opts.hello() }); if (onTrack !== undefined) link.send({ t: "on-track", track: onTrack }); },
   });
   return {
     send: (op) => { link.send({ t: "op", op }); },
@@ -230,6 +237,7 @@ export function connect(opts: {
     studio: (step) => { if (link.open) link.send({ t: "studio", op: step }); },
     board: (board) => { if (link.open) link.send({ t: "studio-board", board }); },
     design: (m) => { if (link.open) link.send(m); },
+    onTrack: (track) => { onTrack = track; if (link.open) link.send({ t: "on-track", track }); },
     lantern: (m) => { if (link.open) link.send(m); },
     retry: () => link.retry(),
     close: () => link.close(),

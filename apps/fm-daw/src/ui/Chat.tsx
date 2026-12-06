@@ -70,7 +70,7 @@ export function Icon({ name }: { name: keyof typeof ICONS }) {
 }
 
 /** A steady colour per person, from their id. */
-const hue = (who: string) => parseInt(who.slice(0, 6), 16) % 360;
+export const hue = (who: string) => parseInt(who.slice(0, 6), 16) % 360;
 const time = (at: number) => new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 export function Chat(props: {
