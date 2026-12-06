@@ -135,6 +135,8 @@ export interface WorldHooks {
   ferry?(p: Pack, lines: "crossing" | "arrival" | "leaving", then?: () => void): void;
   /** Walked into the mouth of pack p's lair on its island (pack.json `lair`): its fight, in the pocket's look. */
   lair?(p: Pack): void;
+  /** The Book's one objective (src/next.ts): its line under where you are, and the region (and section) the map's ink line points at. */
+  next?(): { line: string; n?: number; k?: number } | null;
 }
 
 export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, hooks: WorldHooks) {
@@ -1029,7 +1031,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   const ctx = map.getContext("2d"), img = ctx?.createImageData(MW, MH), base = new Uint8ClampedArray(MW * MH * 4);
   // A toast's 3.5 s run only while the world does: the Book talking over it, a pause or a fight holds it (#4145).
   let toastUntil = 0, ranAt = 0, mapAt = 0, mapStale = false;
-  function toast(html: string) { toastEl.innerHTML = html; toastEl.hidden = false; toastUntil = (ranAt = performance.now()) + 3500; }
+  function toast(html: string, ms = 3500) { toastEl.innerHTML = html; toastEl.hidden = false; toastUntil = (ranAt = performance.now()) + ms; }
   const places = poiView(group, camera, drawnY, hooks.places, (p) => enterTown(p.id));
   const pines = pinesView(group, groundY);
   // The rivers turn the colour of tea, and less clear, over a few seconds as you come into the Pine Barrens, and back as
@@ -1266,7 +1268,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     const g = regionN(me.region), tier = TIER[g.tier], pct = Math.round(explored(seen, g.n) * 100);
     const t = TRAILS.get(g.n), done = hooks.cleared(g.n), b = trekAt.band;
     const sec = t && b ? `<small class="sec">${icon("flag")}${b}/${SECTIONS} ${esc(sections(g)[b - 1]!.name)}${done >= SECTIONS ? "" : ` · ${done} cleared`}</small>` : "";
-    where.innerHTML = `<b>${g.n}. ${esc(g.name)}</b>${sec}${tier ? `<span class="tier ${g.tier}">${icon("triangle-alert")}${tier}</span>` : beaten.has(g.n) ? `<span class="tier won">arena won</span>` : ""}<small>${esc(tales(g, hiddenName))}</small><small class="seen">${icon("footprints")}${pct}% explored</small>`;
+    where.innerHTML = `<b>${g.n}. ${esc(g.name)}</b>${sec}${tier ? `<span class="tier ${g.tier}">${icon("triangle-alert")}${tier}</span>` : beaten.has(g.n) ? `<span class="tier won">arena won</span>` : ""}<small>${esc(tales(g, hiddenName))}</small><small class="seen">${icon("footprints")}${pct}% explored</small>${(() => { const nx = hooks.next?.(); return nx ? `<small class="next">${icon("feather")}${esc(nx.line)}</small>` : ""; })()}`;
   }
   /** The map's land and sea from the ground's current colours; the fog and you go on top in drawMap. */
   function paintMap() {
@@ -1326,6 +1328,14 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       ctx.fill(); ctx.stroke();
     }
     ctx.globalAlpha = 1;
+    // the Book's objective (src/next.ts): a faint dashed ink line from you to its stone, or to its region's arena
+    const nx = hooks.next?.(), to = nx?.n === undefined ? null : (nx.k !== undefined && TRAILS.get(nx.n)?.stones[nx.k]) || arenaOf(regionN(nx.n));
+    if (to) {
+      ctx.save(); ctx.strokeStyle = "#2a2118"; ctx.globalAlpha = 0.55; ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(me.x * k, me.z * k); ctx.lineTo(to.x * k, to.z * k); ctx.stroke();
+      ctx.setLineDash([]); ctx.beginPath(); ctx.arc(to.x * k, to.z * k, 3, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
     ctx.save(); ctx.translate(me.x * k, me.z * k); ctx.rotate(facing);
     ctx.fillStyle = "#fff"; ctx.strokeStyle = "#1d3a52"; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(5, 0); ctx.lineTo(-3, 3.5); ctx.lineTo(-1.5, 0); ctx.lineTo(-3, -3.5); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -1490,8 +1500,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       if (!lair && !stone) calm.set(den, performance.now() + CALM_MS);
       toast(`${icon("users")} ${esc(who || "A friend")} is fighting ${esc(shrouded(id) ? "something" : creature(id).name)}${lair ? " at its lair. Go and help" : den.startsWith("mythic:") ? " in the cave. Go and help" : stone ? " at the lit stone" : ""}.`);
     },
-    /** A line from the party (src/net/online.ts), in the world's toast. */
-    note: (html: string) => toast(html),
+    /** A line in the world's toast: the party's (src/net/online.ts), the Book's; `ms` keeps a long one up longer. */
+    note: (html: string, ms?: number) => toast(html, ms),
     /** Walk as the line-up's lead, the rest of it following; an empty line-up is you alone (a new game's Tape 1). */
     show(party: Creature[]) {
       setTravel(party);

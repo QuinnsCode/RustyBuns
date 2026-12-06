@@ -143,7 +143,7 @@ button.go { background: var(--hot); color: #1b1408; border-color: transparent; f
   .world-hud .map { width: 168px; }
   .world-hud .info { right: auto; left: 16px; bottom: calc(16px + 112px + 8px + 48px); }
   .touch.world .buttons { bottom: calc(16px + 112px + 12px); }
-  .world-hud .where { max-width: calc(100% - 8px); }
+  .world-hud .where { max-width: calc(100% - 56px); } /* clear of the cog and the colour wheel top right */
   .picks { grid-template-columns: 1fr; }
   .tiles { grid-template-columns: repeat(2, 1fr); max-height: 30vh; }
 }
@@ -189,6 +189,9 @@ button:disabled { opacity: 0.35; cursor: default; }
 .pages b { margin-right: 6px; }
 .result .page { display: inline-flex; gap: 6px; align-items: baseline; max-width: 560px; text-align: left; background: rgba(125, 255, 176, 0.08); border-radius: 8px; padding: 8px 10px; }
 .world-hud .where .sec { display: inline-flex; align-items: center; gap: 6px; color: #cfe8d6; }
+/* the Book's one objective (src/next.ts), in its hand: what to do next, always on screen while you walk */
+.world-hud .where .next { display: inline-flex; align-items: center; gap: 6px; font: 400 17px/1.15 var(--f-hand); color: #f3e2b8; }
+.world-hud .where .next svg { flex: none; }
 .world-hud .book { position: absolute; right: 16px; bottom: calc(16px + 168px + 8px); pointer-events: auto; padding: 10px; border-radius: 50%; }
 /* a screen's words, out of the way (index.html): a small "?" opens them as a popover; a click outside or Escape shuts it */
 button.info { display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0 !important; box-sizing: border-box; border-radius: 50%; vertical-align: middle; opacity: 0.75; cursor: help; }

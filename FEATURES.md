@@ -1058,6 +1058,16 @@ A scene that the game selects becomes a memory when it plays to its end. The gam
 
 </details>
 
+### Come back to a saved game and know what to do next
+
+Open a saved journey and the game recaps it: where you are, the last thing that happened and the one thing to do now. That one thing stays on screen while you play.
+
+<details><summary>More</summary>
+
+- Mythic Masters works the objective out from the save alone with a pure function (`src/next.ts`), so a test can play it. The Book says the recap on a scrap of its paper and keeps the objective under the region's name, and a faint ink line on the map points at the stone. The line-up page says what bound cryptids are for, with a "use me for" line for each one. The words are in `content/next.json`.
+
+</details>
+
 ### Trailers cut from real play
 
 A script plays each app for real in Chrome, records it, and cuts short reels from it with zooms, slow motion and captions. eqosys plays a reel when you rest the pointer on a tile.
