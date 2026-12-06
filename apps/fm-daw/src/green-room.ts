@@ -11,7 +11,7 @@ import "./brand.css";
 import "./studio/fonts.css";
 import "./green-room.css";
 import { eqosys, hub, type HubFriend } from "@rustybuns/util/eqosys";
-import { getJson } from "@rustybuns/util/http";
+import { getJson, parseJson } from "@rustybuns/util/http";
 import { addCommands } from "@rustybuns/util/commands";
 import { mountPalette } from "@rustybuns/util/palette";
 import { check, obj, oneOf, str } from "@rustybuns/util/guard";
@@ -104,7 +104,7 @@ const $ = <T extends HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
 // ---- the arrangement: this browser's copy at once, the account's once it answers ----
 const KEEP = "qollab-studio:green-room";
 const layoutAt = (t: string) => `${location.origin}/layout?token=${encodeURIComponent(t)}`;
-let layout: Layout = (() => { try { return layoutOf(JSON.parse(localStorage.getItem(KEEP) ?? "null")); } catch { return layoutOf(null); } })();
+let layout = (() => { try { return layoutOf(parseJson(localStorage.getItem(KEEP))); } catch { return layoutOf(null); } })(); // no storage: a fresh one
 let pushing = 0;
 /** Keeps `next` here at once and on the account a moment later (a link that leaves the page sends it on the way out). */
 function arrange(next: Layout, leaving = false) {
