@@ -1,7 +1,7 @@
 {
   "id": "agropelter",
   "name": "Agropelter",
-  "about": "Lumber-camp tales of the north woods: a crouched, shaggy rust-orange ape with whip-like arms that curl in loops, big hands and short bent legs. It lives in hollow trunks, tears branches off trees and hurls them at anyone passing. Built from the owner's reference sheet (docs/agropelter-reference.png).",
+  "about": "Lumber-camp tales of the north woods: a crouched, shaggy rust-orange ape with long, loose rubber-hose arms that hang to the ground, big hands and short bent legs. It lives in hollow trunks, tears branches off trees and hurls them at anyone passing. Built from the owner's reference sheet (docs/agropelter-reference.png).",
   "archetype": "bruiser",
   "feet": 2,
   "wings": 0,
@@ -73,16 +73,16 @@
       0
     ],
     "bark": [
-      0.2,
-      0.085,
-      0.03,
+      0.3,
+      0.14,
+      0.05,
       0.95,
       0
     ],
     "wood": [
-      0.36,
-      0.2,
-      0.09,
+      0.55,
+      0.34,
+      0.16,
       0.9,
       0
     ],
@@ -190,51 +190,51 @@
       0.06
     ],
     "ra1": [
-      0.06,
-      0.74,
+      0.07,
+      0.72,
       -0.27,
       0.045
     ],
     "ra2": [
-      0.02,
-      0.64,
-      -0.34,
+      0.05,
+      0.62,
+      -0.33,
       0.043
     ],
     "ra3": [
-      -0.01,
-      0.54,
-      -0.38,
+      0.05,
+      0.52,
+      -0.36,
       0.041
     ],
     "ra4": [
-      -0.01,
-      0.46,
-      -0.4,
+      0.07,
+      0.43,
+      -0.37,
       0.04
     ],
     "ra5": [
-      0.03,
-      0.4,
-      -0.39,
+      0.11,
+      0.36,
+      -0.36,
       0.039
     ],
     "ra6": [
-      0.09,
-      0.37,
-      -0.35,
+      0.16,
+      0.34,
+      -0.34,
       0.038
     ],
     "ra7": [
-      0.16,
-      0.37,
+      0.22,
+      0.33,
       -0.31,
       0.037
     ],
     "rhand": [
-      0.22,
-      0.38,
-      -0.28,
+      0.28,
+      0.35,
+      -0.29,
       0.036
     ],
     "lsh": [
@@ -244,75 +244,51 @@
       0.06
     ],
     "la1": [
-      0.03,
-      0.75,
+      0.07,
+      0.72,
       0.27,
       0.045
     ],
     "la2": [
-      -0.06,
-      0.68,
-      0.32,
+      0.05,
+      0.62,
+      0.33,
       0.043
     ],
     "la3": [
-      -0.18,
-      0.64,
-      0.35,
-      0.042
-    ],
-    "la4": [
-      -0.3,
-      0.68,
-      0.37,
+      0.05,
+      0.52,
+      0.36,
       0.041
     ],
-    "la5": [
-      -0.37,
-      0.79,
-      0.39,
+    "la4": [
+      0.07,
+      0.43,
+      0.37,
       0.04
     ],
-    "la6": [
-      -0.37,
-      0.92,
-      0.4,
+    "la5": [
+      0.11,
+      0.36,
+      0.36,
       0.039
     ],
+    "la6": [
+      0.16,
+      0.31,
+      0.34,
+      0.038
+    ],
     "la7": [
-      -0.3,
-      1.01,
-      0.41,
-      0.038
-    ],
-    "la8": [
-      -0.18,
-      1.05,
-      0.41,
-      0.038
-    ],
-    "la9": [
-      -0.04,
-      1.02,
-      0.4,
+      0.22,
+      0.29,
+      0.31,
       0.037
-    ],
-    "la10": [
-      0.09,
-      0.96,
-      0.39,
-      0.037
-    ],
-    "la11": [
-      0.19,
-      0.88,
-      0.36,
-      0.036
     ],
     "lhand": [
       0.27,
-      0.81,
-      0.32,
+      0.33,
+      0.29,
       0.036
     ]
   },
@@ -427,22 +403,6 @@
     ],
     [
       "la7",
-      "la8"
-    ],
-    [
-      "la8",
-      "la9"
-    ],
-    [
-      "la9",
-      "la10"
-    ],
-    [
-      "la10",
-      "la11"
-    ],
-    [
-      "la11",
       "lhand"
     ]
   ],
@@ -705,36 +665,22 @@
       "material": "fur"
     },
     {
-      "kind": "tuft",
+      "kind": "lock",
       "along": [
         "head",
         "neck",
         "chest"
       ],
-      "n": 9,
-      "len": 0.16,
-      "base": 0.09,
-      "rows": 9,
-      "spread": 260,
-      "sweep": 1.5,
-      "curve": 35,
-      "material": "mane"
-    },
-    {
-      "kind": "tuft",
-      "along": [
-        "chest",
-        "belly",
-        "hip"
-      ],
-      "n": 7,
-      "len": 0.13,
-      "base": 0.07,
-      "rows": 6,
+      "n": 6,
+      "len": 0.1,
+      "base": 0.08,
+      "rows": 5,
       "spread": 200,
-      "sweep": 1.4,
-      "curve": 30,
-      "material": "fur"
+      "sweep": 1.5,
+      "curve": 70,
+      "material": "fur",
+      "flat": 0.6,
+      "twist": 30
     },
     {
       "kind": "limb",
@@ -806,18 +752,10 @@
         "la5",
         "la6",
         "la7",
-        "la8",
-        "la9",
-        "la10",
-        "la11",
         "lhand"
       ],
       "radii": [
         0.068,
-        0.055,
-        0.055,
-        0.055,
-        0.055,
         0.055,
         0.055,
         0.055,
@@ -832,49 +770,13 @@
       "material": "fur"
     },
     {
-      "kind": "tuft",
-      "along": [
-        "ra1",
-        "ra3",
-        "ra5",
-        "ra7"
-      ],
-      "n": 7,
-      "len": 0.07,
-      "base": 0.045,
-      "rows": 3,
-      "spread": 150,
-      "sweep": 1.4,
-      "curve": 25,
-      "material": "fur"
-    },
-    {
-      "kind": "tuft",
-      "along": [
-        "la1",
-        "la3",
-        "la5",
-        "la7",
-        "la9",
-        "la11"
-      ],
-      "n": 10,
-      "len": 0.06,
-      "base": 0.04,
-      "rows": 3,
-      "spread": 150,
-      "sweep": 1.4,
-      "curve": 25,
-      "material": "fur"
-    },
-    {
       "kind": "foot",
       "form": "hand",
       "at": "rhand",
       "dir": [
-        0.85,
-        -0.45,
-        0.05
+        0.9,
+        -0.3,
+        0
       ],
       "palm": [
         0,
@@ -883,7 +785,7 @@
       ],
       "len": 0.24,
       "width": 0.13,
-      "curl": 75,
+      "curl": 50,
       "fingers": 4,
       "claw": 0.012,
       "claw_mat": "claw",
@@ -894,8 +796,8 @@
       "form": "hand",
       "at": "lhand",
       "dir": [
-        1,
-        0,
+        0.6,
+        -0.8,
         0
       ],
       "palm": [
@@ -915,18 +817,18 @@
       "kind": "horn",
       "at": "lhand",
       "off": [
-        0.07,
-        0.07,
-        -0.05
+        0.009,
+        -0.079,
+        -0.035
       ],
       "dir": [
-        0.12,
-        -1,
-        -0.02
+        0.82,
+        0.57,
+        0
       ],
       "len": 0.5,
-      "base": 0.036,
-      "tip_base": 0.044,
+      "base": 0.04,
+      "tip_base": 0.046,
       "curve": 4,
       "material": "bark"
     },
@@ -934,17 +836,17 @@
       "kind": "horn",
       "at": "lhand",
       "off": [
-        0.13,
-        -0.42,
-        -0.06
+        0.409,
+        0.206,
+        -0.035
       ],
       "dir": [
-        0.3,
-        -1,
+        1,
+        0.9,
         0.2
       ],
       "len": 0.06,
-      "base": 0.014,
+      "base": 0.015,
       "tip_base": 0.003,
       "material": "wood"
     },
@@ -952,16 +854,34 @@
       "kind": "horn",
       "at": "lhand",
       "off": [
-        0.11,
-        -0.43,
-        -0.03
+        0.409,
+        0.206,
+        -0.015000000000000003
       ],
       "dir": [
-        -0.2,
-        -1,
-        -0.1
+        1,
+        0.3,
+        -0.3
       ],
       "len": 0.05,
+      "base": 0.013,
+      "tip_base": 0.003,
+      "material": "wood"
+    },
+    {
+      "kind": "horn",
+      "at": "lhand",
+      "off": [
+        0.40399999999999997,
+        0.216,
+        -0.05500000000000001
+      ],
+      "dir": [
+        0.6,
+        1,
+        -0.5
+      ],
+      "len": 0.045,
       "base": 0.012,
       "tip_base": 0.003,
       "material": "wood"
@@ -970,34 +890,16 @@
       "kind": "horn",
       "at": "lhand",
       "off": [
-        0.12,
-        -0.42,
-        -0.08
+        0.255,
+        0.092,
+        -0.035
       ],
       "dir": [
-        0.05,
-        -1,
+        0.2,
+        1,
         -0.4
       ],
-      "len": 0.045,
-      "base": 0.011,
-      "tip_base": 0.003,
-      "material": "wood"
-    },
-    {
-      "kind": "horn",
-      "at": "lhand",
-      "off": [
-        0.1,
-        -0.18,
-        -0.05
-      ],
-      "dir": [
-        0.7,
-        0.35,
-        -0.45
-      ],
-      "len": 0.18,
+      "len": 0.17,
       "base": 0.014,
       "tip_base": 0.006,
       "curve": 15,
@@ -1007,17 +909,17 @@
       "kind": "ear",
       "at": "lhand",
       "off": [
-        0.2,
-        -0.11,
-        -0.12
+        0.335,
+        0.252,
+        -0.095
       ],
       "dir": [
         0.6,
         0.6,
         -0.3
       ],
-      "len": 0.11,
-      "width": 0.04,
+      "len": 0.13,
+      "width": 0.05,
       "tilt": 20,
       "cup": 15,
       "point": 0.4,
@@ -1027,17 +929,17 @@
       "kind": "ear",
       "at": "lhand",
       "off": [
-        0.23,
-        -0.09,
-        -0.15
+        0.365,
+        0.232,
+        -0.125
       ],
       "dir": [
         0.9,
         -0.1,
         -0.5
       ],
-      "len": 0.11,
-      "width": 0.04,
+      "len": 0.13,
+      "width": 0.05,
       "tilt": -20,
       "cup": 15,
       "point": 0.4,
@@ -1047,17 +949,17 @@
       "kind": "ear",
       "at": "lhand",
       "off": [
-        0.17,
-        -0.13,
-        -0.1
+        0.305,
+        0.222,
+        -0.075
       ],
       "dir": [
-        0.3,
-        -0.5,
+        -0.3,
+        0.5,
         -0.8
       ],
-      "len": 0.11,
-      "width": 0.04,
+      "len": 0.13,
+      "width": 0.05,
       "tilt": 30,
       "cup": 15,
       "point": 0.4,
@@ -1067,18 +969,38 @@
       "kind": "ear",
       "at": "lhand",
       "off": [
-        0.25,
-        -0.06,
-        -0.15
+        0.355,
+        0.272,
+        -0.115
       ],
       "dir": [
-        0.5,
+        0.2,
         0.9,
         -0.2
       ],
-      "len": 0.11,
-      "width": 0.04,
+      "len": 0.13,
+      "width": 0.05,
       "tilt": 0,
+      "cup": 15,
+      "point": 0.4,
+      "material": "leaf"
+    },
+    {
+      "kind": "ear",
+      "at": "lhand",
+      "off": [
+        0.315,
+        0.282,
+        -0.095
+      ],
+      "dir": [
+        -0.6,
+        0.6,
+        0.1
+      ],
+      "len": 0.13,
+      "width": 0.05,
+      "tilt": 10,
       "cup": 15,
       "point": 0.4,
       "material": "leaf"
