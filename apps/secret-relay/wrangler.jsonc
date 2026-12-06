@@ -1,9 +1,12 @@
 // Secret relay example: the Worker (src/worker.ts) reads the board and serves the page from dist/ui.
 // RELAY_WORKER_KEY (a secret, from `bun run relay keygen prod`) and BOARD_URL (a var) make it real; without them it
-// runs the demo, playing sealer and board host too. No KV, no Durable Object, nothing paid.
+// runs the demo, playing sealer and board host too. The demo lives in one SQLite Durable Object (free tier) so every
+// visitor sees one board; it holds only throwaway demo keys. Live mode never uses it. No KV, nothing paid.
 {
   "name": "secret-relay",
   "main": "src/worker.ts",
   "compatibility_date": "2026-09-01",
+  "durable_objects": { "bindings": [{ "name": "DEMO", "class_name": "Demo" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Demo"] }],
   "assets": { "directory": "dist/ui", "run_worker_first": ["/api/*", "/board.json"] }
 }

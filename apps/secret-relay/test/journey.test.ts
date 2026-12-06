@@ -1,7 +1,7 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { parseJson } from "@rustybuns/util/http";
 import { Bad } from "@rustybuns/util/guard";
-import { makeApp } from "../src/app.ts";
+import { DEMO_MAX_NOTES, makeApp } from "../src/app.ts";
 import { Board, BreakReply, KINDS, RotateReply, State } from "../src/board.ts";
 
 setDefaultTimeout(30_000);
@@ -39,6 +39,19 @@ test("rotate, and the Worker uses the new value without a redeploy; every card i
   // None of them touched the live board or the Worker's value.
   now += 1500;
   expect(State(await ask("GET", "/api/state"))).toMatchObject({ seq: 3, fingerprint: rotated.fingerprint });
+});
+
+test("many visitors rotating at once: no fork, and the demo board starts over at its cap", async () => {
+  let now = Date.parse("2026-12-05T12:00:00Z");
+  const app = makeApp({}, { now: () => now, every: 1000 });
+  const ask = async (method: string, path: string) => parseJson(await (await app(new Request(`http://relay.test${path}`, { method })))!.text());
+  // The board starts at 2 notes; 10 more reach the cap, the 11th starts a fresh board (notes 1 and 2).
+  const replies = await Promise.all(Array.from({ length: DEMO_MAX_NOTES - 1 }, () => ask("POST", "/api/rotate").then(RotateReply)));
+  expect(replies.map((r) => r.seq)).toEqual([...Array.from({ length: DEMO_MAX_NOTES - 2 }, (_, i) => i + 3), 2]);
+  now += 1500;
+  const s = State(await ask("GET", "/api/state"));
+  expect(s).toMatchObject({ seq: 2, boardSeq: 2, notes: 2, fingerprint: replies.at(-1)!.fingerprint });
+  expect(s.refused).toBeUndefined();
 });
 
 test("a board of the wrong shape is refused by the guard before any crypto, naming the field", () => {

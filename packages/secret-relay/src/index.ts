@@ -33,7 +33,9 @@ export type Board = { v: 1; notes: Note[] };
 /** Why a board was refused. The Worker keeps the last value it trusted. */
 export type Refusal = "replay" | "signature" | "fork" | "skipped" | "expired" | "chain" | "empty" | "lock" | "board";
 export class Refused extends Error {
-  constructor(readonly kind: Refusal, why: string) { super(`${kind}: ${why}`); }
+  // A plain field, not a parameter property: Node's type stripping (vite.config, plain `node`) can't run those.
+  readonly kind: Refusal;
+  constructor(kind: Refusal, why: string) { super(`${kind}: ${why}`); this.kind = kind; }
 }
 
 /** What a Worker trusts after opening a board: the head note's number, hash and end time, and the value. */
