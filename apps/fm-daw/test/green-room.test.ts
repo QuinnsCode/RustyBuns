@@ -14,7 +14,7 @@ useBrowser();
 type Tab = Awaited<ReturnType<typeof openTab>>;
 const until = (tab: Tab, ready: string) => pageUntil(tab, ready, ready, 60_000);
 interface Green { sections: { id: string; folded: boolean; apps: string[] }[]; masters: string[]; fly: { section: string; apps: string[] } | null; favorites: string[]; icons: boolean;
-  tab: string; land: string; shown: string[]; places: { kind: string; name: string }[]; home: { name: string; href: string; suggest: boolean; pinned: boolean; picture: boolean }[] }
+  tab: string; land: string; shown: string[]; places: { kind: string; id: string; name: string }[]; home: { name: string; href: string; suggest: boolean; pinned: boolean; picture: boolean }[] }
 const LOGIN = JSON.stringify({ name: "Ada", email: "ada@b.test", token: "x" });
 
 test.skipIf(!hasChrome)("signed in, the door is the Green Room: star an app, pin a place, land on Learn, reload, all kept; the column folds to section buttons", async () => {
