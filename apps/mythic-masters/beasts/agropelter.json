@@ -5,7 +5,7 @@
   "archetype": "bruiser",
   "feet": 2,
   "wings": 0,
-  "budget": 7400,
+  "budget": 8000,
   "root": "chest",
   "material": "fur",
   "palette": {
@@ -703,15 +703,31 @@
     {
       "kind": "foot",
       "at": "l_foot",
-      "form": "digits",
-      "len": 0.22,
-      "width": 0.13,
-      "toes": 4,
-      "claw": 0.012,
-      "sole": 0.06,
+      "form": "hand",
+      "off": [
+        -0.04,
+        -0.035,
+        0
+      ],
+      "dir": [
+        1,
+        0,
+        0.08
+      ],
+      "palm": [
+        0,
+        -1,
+        0
+      ],
+      "len": 0.27,
+      "width": 0.15,
+      "thick": 0.05,
+      "curl": 22,
+      "fingers": 4,
+      "claw": 0.008,
+      "claw_mat": "claw",
       "mirror": true,
-      "material": "hand",
-      "claw_mat": "claw"
+      "material": "hand"
     },
     {
       "kind": "limb",
@@ -1037,7 +1053,7 @@
     "map": 256
   },
   "round": {
-    "hand": 900
+    "hand": 1700
   },
   "rig": {
     "boneLength": 0.02,
