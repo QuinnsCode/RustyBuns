@@ -35,3 +35,20 @@ export function sectionPick(den: string, wilds: readonly string[], level: number
 /** A night one out on a trail section keeps its den, but scary means stronger (#3779): it stands a level above the section's
  *  own wild ones plus its tier's lift (`lift`), or at its region's level (`own`) where that is higher. */
 export const nightLevel = (own: number, lift: number, sectionLevel: number) => Math.max(own, sectionLevel + 1 + lift);
+
+/** Salts of the rolls for the life along a trail section between its fights (src/world/trail-life.ts, #7207). */
+export const LIFE_SALT = { busy: 61, deer: 62, fox: 63, shade: 64, camp: 65, truck: 66, litter: 67 } as const;
+/** How much lives along section k of region n's trail: deer and foxes at the tree line, a far shape or two, maybe a
+ *  campfire or a ranger's truck, and litter worth a look. A roll per section, so the same journey looks the same each
+ *  time; some sections are busy and some quiet, but none is empty. */
+export function sectionLife(n: number, k: number) {
+  const r = (s: number) => hash(n, k, s), busy = 0.5 + r(LIFE_SALT.busy);
+  return {
+    deer: Math.round((1 + 3 * r(LIFE_SALT.deer)) * busy),
+    fox: Math.round((0.6 + 2 * r(LIFE_SALT.fox)) * busy),
+    shade: r(LIFE_SALT.shade) < 0.55 ? 1 : 0,
+    camp: r(LIFE_SALT.camp) < 0.45 ? 1 : 0,
+    truck: r(LIFE_SALT.truck) < 0.3 ? 1 : 0,
+    litter: Math.round((1 + 3 * r(LIFE_SALT.litter)) * busy),
+  };
+}
