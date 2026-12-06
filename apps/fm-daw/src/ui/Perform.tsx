@@ -18,8 +18,8 @@ const RATES = [3, 4, 5, 6, 7, 8];
 
 /** A column's four macro knobs: track params that sound on every FM and analog voice. */
 export const MACROS: { i: number; label: string; tip: string }[] = [
-  { i: P.HICUT, label: "Hi-cut", tip: "The track's low-pass: turn up to close it" },
-  { i: P.LOCUT, label: "Lo-cut", tip: "The track's high-pass: turn up to thin it" },
+  { i: P.HICUT, label: "Cut", tip: "Hi-cut, the track's low-pass: turn up to close it" },
+  { i: P.LOCUT, label: "Thin", tip: "Lo-cut, the track's high-pass: turn up to thin it" },
   { i: P.SEND, label: "Space", tip: "How much goes to Space, the shared reverb and delay" },
   { i: P.GAIN, label: "Level", tip: "The track's level" },
 ];
