@@ -62,7 +62,7 @@ export const POCKETS: Record<string, Pocket> = {
     name: "The bunkers in the TNT area",
     region: "appalachian-hollows",
     walls: { out: 4, height: 9, jag: 0.4, color: 0x6a6a62 }, // poured concrete, gone green
-    roof: { height: 12, color: 0x4a4a44 },
+    roof: { height: 15, color: 0x4a4a44 }, // high enough for its giant (giants.ts) to fly under
     fog: { near: 12, far: 44, color: 0x14161a },
     lights: [
       { at: [-11, 5, 6], color: 0xffc070, power: 80, flicker: 0.15 }, // a sodium work lamp still on its cable
