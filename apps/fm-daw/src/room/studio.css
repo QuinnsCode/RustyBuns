@@ -157,3 +157,9 @@ body > #desk { position: fixed; z-index: 32; max-height: calc(100% - 72px); }
 :root[data-theme="light"] .tip::after { color: #f4f1ea; }
 /* the lesson card (?lesson=guitar): the start card has the lesson in its own section, so this one waits until you walk in */
 main:has(#menu:not([hidden])) #lesson { display: none; }
+/* in the shared bar (shell.ts): the speakers' mute is its sound slot, Controls its settings slot, each the bar's 44px control */
+.qs-shell #speakers { position: static; padding: 0; gap: 0; border-radius: var(--qs-r); border-color: var(--qs-line); background: var(--qs-panel); color: var(--qs-text); }
+.qs-shell #speakers kbd { display: none; }
+.qs-shell #controls-host { position: static; display: flex; }
+/* the start card stays centred in the room under the bar */
+.qs-shell ~ main #menu { top: calc(50% + var(--qs-under) / 2); max-height: calc(100% - var(--qs-content) - 16px); }

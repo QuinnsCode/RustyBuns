@@ -63,9 +63,9 @@ test.skipIf(!hasChrome)("signed in, the door is the Green Room: star an app, pin
     await tab.eval(`document.querySelector('[data-sec="studio"] .mv').click()`);
     await tab.eval(`document.querySelector('[data-sec="learn"] .fold').click()`);
     // every section folded, nothing in the column moves up or down when it goes to icons: each section's button is its
-    // head's row, and the logo, the saved line and the toggle stay put
+    // head's row, and the bar's logo, the saved line and the toggle stay put
     await tab.eval(`for (const s of ["favorites", "recent", "studio", "event"]) document.querySelector('[data-sec="' + s + '"] .fold').click()`);
-    const rows = (each: string) => tab.eval<number[][]>(`["${each}", ".gr-logo", ".gr-saved", ".gr-icons"].flatMap((q) => [...document.querySelectorAll(q)])
+    const rows = (each: string) => tab.eval<number[][]>(`["${each}", ".qs-logo", ".gr-saved", ".gr-icons"].flatMap((q) => [...document.querySelectorAll(q)])
       .map((el) => { const r = el.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; })`);
     const full = await rows(".gr-head");
     expect(full).toHaveLength(8);
