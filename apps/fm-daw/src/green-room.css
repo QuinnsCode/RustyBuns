@@ -138,9 +138,18 @@
 .gr-place { position: relative; }
 .gr-place.big { grid-column: span 2; }
 @media (max-width: 520px) { .gr-place.big { grid-column: auto; } }
-.gr-place a { display: flex; flex-direction: column; height: 100%; border-radius: 18px; overflow: hidden; background: var(--panel); border: 1px solid var(--line); transition: border-color .15s, transform .15s; }
-.gr-place a:hover { border-color: color-mix(in srgb, var(--tone) 70%, transparent); transform: translateY(-2px); }
-.gr-place.suggest a { border-style: dashed; }
+/* no border on a box that clips a picture: the picture's edge meets it in a crescent at the corners (a fingernail,
+   scripts/fingernails.ts). The ring is drawn over the picture instead, lit from the top left like the rune buttons,
+   with a lift under the card: a raised button, not an outline. */
+.gr-place a { position: relative; display: flex; flex-direction: column; height: 100%; border-radius: 18px; overflow: hidden; background: var(--panel);
+  box-shadow: 0 1px 0 1px #000, 0 8px 22px #0000008c; transition: transform .15s, box-shadow .15s; }
+.gr-place a::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(150deg, #ffffff40, #ffffff12 30%, #ffffff0d 70%, #ffffff1a);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; transition: background .15s; }
+.gr-place a:is(:hover, :focus-visible) { transform: translateY(-2px); box-shadow: 0 1px 0 1px #000, 0 14px 30px #000000a6; }
+.gr-place a:is(:hover, :focus-visible)::after { background: linear-gradient(150deg, var(--tone), color-mix(in srgb, var(--tone) 35%, transparent) 40%, #ffffff14); }
+.gr-place.suggest a { opacity: .82; }
+.gr-place.suggest a:is(:hover, :focus-visible) { opacity: 1; }
 .gr-place .shot { position: relative; aspect-ratio: 16 / 9; display: grid; place-items: center; background: radial-gradient(120% 100% at 30% 0%, color-mix(in srgb, var(--tone) 22%, #1d1a20), #121014); }
 .gr-place.big .shot { aspect-ratio: 32 / 11; }
 .gr-place .shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -148,10 +157,10 @@
 .gr-place .info { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px 12px; min-width: 0; }
 .gr-place .kind { font: 700 10px var(--qs-body); letter-spacing: .18em; color: var(--tone); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gr-place b { font: 400 18px/1.15 var(--qs-head); overflow-wrap: anywhere; }
-.gr-place .load { position: absolute; right: 12px; top: 12px; padding: 5px 10px; border-radius: 8px; background: #0c0c0ecc; border: 1px solid #ffffff2b; font: 700 11px var(--qs-body); letter-spacing: .14em; opacity: 0; transition: opacity .15s; }
+.gr-place .load { position: absolute; z-index: 2; right: 12px; top: 12px; padding: 5px 10px; border-radius: 8px; background: #0c0c0ecc; border: 1px solid #ffffff2b; font: 700 11px var(--qs-body); letter-spacing: .14em; opacity: 0; transition: opacity .15s; }
 .gr-place a:is(:hover, :focus-visible) .load { opacity: 1; background: var(--tone); color: #111; border-color: transparent; }
 @media (hover: none) { .gr-place .load { opacity: 1; } }
-.gr-place .pin { position: absolute; left: 10px; top: 10px; padding: 7px; line-height: 0; border-radius: 10px; background: #0c0c0ecc; border: 1px solid #ffffff2b; color: #cfc6d6; }
+.gr-place .pin { position: absolute; z-index: 2; left: 10px; top: 10px; padding: 7px; line-height: 0; border-radius: 10px; background: #0c0c0ecc; border: 1px solid #ffffff2b; color: #cfc6d6; }
 .gr-place .pin[aria-pressed="true"] { color: var(--tone); }
 .gr-place .pin[aria-pressed="true"] svg { fill: currentColor; }
 .gr-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 150px; padding: 16px; border-radius: 18px; background: transparent; border: 2px dashed #3a3342; color: var(--soft); text-align: center; }
