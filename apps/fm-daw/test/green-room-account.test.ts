@@ -11,7 +11,11 @@ import { jwksOf, newKey, sign } from "@rustybuns/util/token";
 
 const EQ = "https://eqosys.layout.test", HERE = "https://fm-daw.test";
 const signer = { EQOSYS_SIGNING_KEY: await newKey() };
-const tokenFor = (id: string) => sign(signer, EQ, { app: APP, user: { id, email: `${id}@b.test`, name: id }, source: "password", access: [] });
+const tokenFor = async (id: string) => {
+  const t = await sign(signer, EQ, { app: APP, user: { id, email: `${id}@b.test`, name: id }, source: "password", access: [] });
+  if (t === null) throw new Error(`no token for ${id}`);
+  return t;
+};
 const ana = await tokenFor("ana"), bo = await tokenFor("bo");
 
 const objects = new Map<string, Profile>();
