@@ -21,6 +21,7 @@
 // Exits 1 on any placement, routing or DRC error on any board.
 import { mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import type { ReactElement } from "react";
 import { Circuit } from "@tscircuit/core";
 import { runAllChecks } from "@tscircuit/checks";
 import { convertCircuitJsonToPcbSvg, convertCircuitJsonToSchematicSvg } from "circuit-to-svg";
@@ -37,7 +38,7 @@ const app = join(import.meta.dir, "..");
 const circuits = join(app, "circuits");
 
 /** A board (its JSX element) packed, autorouted and checked: its circuit JSON. */
-async function render(board: Parameters<Circuit["add"]>[0]) {
+async function render(board: ReactElement) {
   const c = new Circuit();
   c.add(board);
   await c.renderUntilSettled();
