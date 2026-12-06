@@ -7,6 +7,7 @@ import { apply, decodeClient, lettingGo, sanitize, type Floor, type Full, type P
 import { decodeChatClient, empty, personId, rename, sanitizeChat, say, unsay, type Chat, type ChatClient, type ChatServer } from "../../src/chat.ts";
 import { applyStudio, boardsIn, decodeStudioClient, emptyStudio, letGo, sanitizeBoards, sanitizePatch, withBoard, type Board, type Studio, type StudioOp, type StudioServer } from "../../src/studio.ts";
 import { applyLantern, decodeLanternClient, dropLanterns, noLanterns, sanitizeLanterns, type LanternClient, type Lanterns, type LanternServer } from "../../src/lanterns.ts";
+import { decodeOnTrackClient, tracksOn, type OnTrackServer } from "../../src/presence.ts";
 import { decodeDesignClient, MAX_STUDIO_DESIGNS, putDesign, sanitizeDesigns, type Design, type DesignClient, type DesignServer } from "../../src/studio/designs.ts";
 import { Sockets, type RoomCtx, type RoomSocket } from "@rustybuns/util/room";
 import { TokenBucket } from "@rustybuns/util/limits";
@@ -110,7 +111,7 @@ export interface WorldEnv {
 type DeckHeld = { peer: number; who: string | undefined; name: string; playing: boolean };
 /** `invite`: the code the page brought on ?invite=, run as a join once its hello names the person. `tab`: the hash of the
  *  page's own name for itself, when it sent one: a reconnect with the same name gets its peer number back. */
-type Seat = { userId: string; peer: number; room: string; host: boolean; me?: string; invite?: string; tab?: string; /** What they last said they plugged in is their mic. */ mic?: boolean; /** Their role on the room's event, as its door said. */ role?: string };
+type Seat = { userId: string; peer: number; room: string; host: boolean; me?: string; invite?: string; tab?: string; /** What they last said they plugged in is their mic. */ mic?: boolean; /** Their role on the room's event, as its door said. */ role?: string; /** The track their page has selected (src/presence.ts). */ on?: number | null };
 /** An invite code as a page brings it. */
 const INVITE = /^[A-Za-z0-9_-]{4,40}$/;
 /** An invite's code: random and too long to guess. */
@@ -130,7 +131,7 @@ interface Ctx extends RoomCtx {
 export default class World {
   private project: Project | null = null;
   private dirty = false;
-  private sockets: Sockets<Seat, ServerMsg | ChatServer | StudioServer | GrantServer | SpinServer | RtcServer | ClockServer | LanternServer | GuestServer | DesignServer>;
+  private sockets: Sockets<Seat, ServerMsg | ChatServer | StudioServer | GrantServer | SpinServer | RtcServer | ClockServer | LanternServer | GuestServer | DesignServer | OnTrackServer>;
   /** The studio in this sesh: its patch is saved with the groove, who holds what only lives while they're in. */
   private studio: Studio = emptyStudio();
   private studioDirty = false;
@@ -510,6 +511,8 @@ export default class World {
       if (dz) { void this.onDesign(ws, dz); return; }
       const st = decodeStudioClient(frame.value);
       if (st) { if (st.t === "studio") this.onStudio(ws, st.op); else this.onBoard(ws, st.board); return; }
+      const ot = decodeOnTrackClient(frame.value);
+      if (ot) { this.onTrack(ws, ot.track); return; }
       const lan = decodeLanternClient(frame.value);
       if (lan) { this.onLantern(ws, lan); return; }
       const sp = decodeSpinClient(frame.value);
@@ -792,7 +795,8 @@ export default class World {
     if (m.t === "hello") {
       // blocked: turned away at the door, before the chat or anyone hears they came
       if (this.guests?.blocked[me]) { this.turnAway(ws); return; }
-      this.sockets.attach(ws, { ...seat, me });
+      // read again: what the page said while its id was being worked out (its track) stays
+      this.sockets.attach(ws, { ...(this.sockets.who(ws) ?? seat), me });
       // A new key is a new person: the hand the old one raised goes down, or hellos pile hands up past what a page reads.
       if (seat.me && seat.me !== me && !this.sockets.open().some((w) => w !== ws && this.sockets.who(w)?.me === seat.me)) delete this.asks[seat.me];
       this.chat = rename(this.chat, me, m.name);
@@ -803,6 +807,8 @@ export default class World {
       if (seat.host && this.grants.maker !== me) await this.setGrants({ ...this.grants, maker: me });
       else if (this.host) this.broadcast(this.grantsMsg());
       this.sockets.send(ws, { t: "spin", spin: this.spin });
+      // someone new is in: everyone's strip lists them
+      this.broadcast(this.tracksOnMsg());
       await this.helloGuests(ws, seat, me);
       // an event's artist or crew walks in with their role's grant, unless the leader or the room's list has had a say
       const cans = seat.role && !seat.host && this.host && !this.guests?.guests[me] && !this.grants.who[me] ? eventCans(seat.role, this.floor) : null;
@@ -964,6 +970,20 @@ export default class World {
     this.broadcast(this.grantsMsg());
   }
 
+  /** A page said which track it's on: everyone hears it, once it changed (src/presence.ts). */
+  private onTrack(ws: RoomSocket, track: number | null) {
+    const seat = this.sockets.who(ws);
+    if (!seat?.peer || seat.on === track) return;
+    this.sockets.attach(ws, { ...seat, on: track });
+    // before its hello names it, the track is kept for the hello's own message
+    if (seat.me) this.broadcast(this.tracksOnMsg());
+  }
+
+  /** Who's in and the track each is on. `gone`: a socket on its way out, not counted in. */
+  private tracksOnMsg(gone?: RoomSocket): OnTrackServer {
+    return tracksOn(this.sockets.open().flatMap((w) => { const s = w !== gone && this.sockets.who(w); return s && s.me && s.peer ? [{ me: s.me, on: s.on ?? null }] : []; }));
+  }
+
   /** `gone`: a socket on its way out, not counted in. */
   private grantsMsg(gone?: RoomSocket) {
     const seats = this.sockets.open().flatMap((w) => { const s = w !== gone && this.sockets.who(w); return s && s.me && s.peer ? [{ peer: s.peer, me: s.me }] : []; });
@@ -1005,6 +1025,7 @@ export default class World {
   /** Someone left for good: the room hears it, and what they held lets go. */
   private gone(ws: RoomSocket, seat: Seat) {
     this.broadcast({ t: "gone", from: seat.peer }, ws);
+    if (seat.me) this.broadcast(this.tracksOnMsg(ws), ws);
     // who's in changed, and a raised hand goes down with the last tab its person has in the room
     if (seat.me && this.host) {
       if (!this.sockets.open().some((w) => w !== ws && this.sockets.who(w)?.me === seat.me)) delete this.asks[seat.me];
@@ -1131,7 +1152,7 @@ export default class World {
     void this.ctx.storage.setAlarm(Date.now() + SAVE_AFTER_MS);
   }
 
-  private broadcast(m: ServerMsg | ChatServer | StudioServer | GrantServer | SpinServer | DesignServer, except?: RoomSocket) { this.sockets.broadcast(m, except); }
+  private broadcast(m: ServerMsg | ChatServer | StudioServer | GrantServer | SpinServer | DesignServer | OnTrackServer, except?: RoomSocket) { this.sockets.broadcast(m, except); }
 
   private broadcastPeers() {
     this.broadcast({ t: "peers", n: this.sockets.open().length });

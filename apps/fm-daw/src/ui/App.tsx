@@ -7,6 +7,7 @@ import { FullCard } from "./Full.tsx";
 import { ChatDock, useChat } from "./Chat.tsx";
 import { LockButton } from "./Lock.tsx";
 import { People } from "./People.tsx";
+import { NOT_NAMED, SeshStrip, TrackDots } from "./Sesh.tsx";
 import { opNeeds, type Can, type GrantServer } from "../grants.ts";
 import { mayHere } from "../guest-list.ts";
 import type { GuestList } from "@rustybuns/util/guests";
@@ -259,6 +260,8 @@ export function App() {
   const [grants, setGrants] = useState<GrantServer | null>(null);
   // the guest list (src/guest-list.ts): someone on it gets their role's grants
   const [guests, setGuests] = useState<GuestList | null>(null);
+  // who's in and the track each is on (src/presence.ts), for the strip under the track list and the dots on the tracks
+  const [tracksOn, setTracksOn] = useState<Record<string, number | null>>({});
   // ---- the desk beyond the tracks (src/mixer.ts): a channel for each player the live line plays sound for, and the
   // aux 2 return over what the sesh's gear room has cabled into it ----
   const [heard, setHeard] = useState<number[]>([]);
@@ -611,6 +614,11 @@ export function App() {
   const [attempt, setAttempt] = useState(0);
   // solo: off the sesh, playing your own project; it's saved in this browser and never sent
   const [solo, setSolo] = useState(asked !== null);
+  // the room hears which track you're on (said again on each reconnect by net.ts)
+  useEffect(() => { net.current?.onTrack(solo ? null : selected); }, [selected, solo, netStatus.state]);
+  // you're on your track here at once, and listed before the room has heard you (offline too)
+  const you = chat.view.you ?? NOT_NAMED;
+  const onNow = useMemo(() => ({ ...(netStatus.state === "online" ? tracksOn : {}), [you]: selected }), [tracksOn, netStatus.state, you, selected]);
   // a plugin track playing here goes to the sesh too, as sound: nobody else has the plugin (src/studio/plugin-line.ts)
   const online = !solo && netStatus.state === "online";
   useEffect(() => {
@@ -642,6 +650,7 @@ export function App() {
       onChat: chat.onChat,
       onGrants: setGrants,
       onGuests: setGuests,
+      onTracksOn: setTracksOn,
       onStudio(m) {
         // a bench pedal's board: read here, so the aux 2 return plays its circuit (a new patch object: aux 2 is worked out again)
         if (m.t === "studio-board") { if (boardIn(m.board)) setPatch({ ...studio.current.patch }); return; }
@@ -1309,12 +1318,16 @@ export function App() {
           {project.tracks.map((tr, i) => (
             <div key={i} className={`track${i === selected ? " sel" : ""}${imports.dropOn === i ? " drop" : ""}`} style={{ "--track": trackColor(i) } as React.CSSProperties} {...imports.dropProps(i, win.from)}>
               <button className="track-name" data-track={i} onClick={() => { setSelected(i); }} onDoubleClick={() => audition(i)}>
-                {i < 10 && <kbd>{(i + 1) % 10}</kbd>} {tr.name}{clipsOf(tr).length > 0 && <TakeMark />}<span className="kind" title={tr.voiceless ? "No instrument: its notes go out, silent here" : undefined}>{tr.voiceless ? "midi" : tr.plugin ? "plugin" : tr.kind}</span>
+                {i < 10 && <kbd>{(i + 1) % 10}</kbd>} {tr.name}{clipsOf(tr).length > 0 && <TakeMark />}{!solo && <TrackDots who={Object.keys(onNow).filter((w) => onNow[w] === i)} chat={chat.view} you={you} />}<span className="kind" title={tr.voiceless ? "No instrument: its notes go out, silent here" : undefined}>{tr.voiceless ? "midi" : tr.plugin ? "plugin" : tr.kind}</span>
               </button>
               <button className={tr.mute ? "ms on" : "ms"} aria-pressed={tr.mute} onClick={() => commit({ t: "track", track: i, mute: !tr.mute })} title="Mute">M</button>
               <button className={tr.solo ? "ms solo on" : "ms solo"} aria-pressed={tr.solo} onClick={() => commit({ t: "track", track: i, solo: !tr.solo })} title="Solo">S</button>
             </div>
           ))}
+          {roomName() && !solo && (
+            <SeshStrip on={onNow} chat={chat.view} you={you} trackNames={project.tracks.map((x) => x.name)} online={netStatus.state === "online" && !!chat.view.you} quiet={!allowed.speak} locked={!!netStatus.locked}
+              onSay={(text) => net.current?.chat({ t: "say", text })} onOpenChat={() => { if (!chat.me.chat.open) chat.update({ ...chat.me, chat: { ...chat.me.chat, open: true } }); }} />
+          )}
         </nav>
 
         <main className="center">
