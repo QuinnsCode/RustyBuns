@@ -230,3 +230,18 @@ The starters got two builders: foot form `hand` and form `digits`. This round pu
 Every sheet rigs its feet and wings as before. With fewer toe nodes, some rigs have fewer joints and tips.
 
 **Hydra toes and Kelpie knees (#5677).** The Hydra's feet are `digits` (4 toes with fang claws) and the Kelpie's `limb`s have `elbow` 0.2. Neither sheet was the trouble; the puppet was. A shake swung the heads by their order, every other one, so the two outer heads of three swung together and the spread only opened when the rig happened to settle well. Each head now swings out to its own side of the group. A grab's rake on the strike (0.12 of the height) was no further back than a plain strike's feet already stop at the end of the leg's reach, so the feet only moved back when the rig happened to land them right. It is 0.18 now, and the feet come back about 0.2 on both the old rig and the new one.
+
+## Lessons from the agropelter rebuild (#7198)
+
+The agropelter was rebuilt from code to match the owner's own drawing (`docs/agropelter-reference.png`). The next rebuild can follow these:
+
+- **The owner's drawing beats web references.** Ask for theirs first, list its traits, and judge every build against it.
+- **A pose in a drawing may not be the rest pose.** The arm looped up behind the back was a wind-up to throw. Built into the model, it read as an arm on backwards. Throws and attacks are animations for the movement work.
+- **Build the rest pose as a plain stance.** For an ape: both arms hang down and forward, the same length, with the hands near the ground. Legs are short, bent and wide. A held prop (the branch) sits low in one hand.
+- **Rubber-hose arms need dense bone chains.** A sheet may set `rig: {boneLength, maxBonesPerChain}` for the voxel rigger (`scripts/beasts.ts`). The agropelter uses 0.02 and 16, for 10 to 16 bones an arm instead of 2 or 3. `@rustybuns/rig` caps a chain at 16 (it was 8). The setting covers the whole beast, so legs, spine and neck get 16-bone chains too: 96 joints, up from 26. Run `bun scripts/skeleton-audit.ts <id>` to check the puppet still poses it with no stretch. Arms of even thickness, with no taper and no elbow, read as hoses.
+- **Keep limbs apart.** A forearm that touches a knee fuses with it in the voxel skeleton, and the hand's chain grows out of the leg. Hang the arms wide enough to clear the knees. Read the joint tree, not just the counts.
+- **The thickest part becomes the rig's root.** A big round head thicker than the torso pulls the root into the head. The head is then no tip, and the puppet takes an ear for its head. Keep the torso the thickest part.
+- **Keep a hand clear of the ground.** Any tip below 15% of the height counts as a foot (`feetOf`), so a hand on the ground makes 3 feet of 2. Stop the hands just above it.
+- **Ape feet are palm-down hands.** Use a `foot` with `form: "hand"`: `palm` [0, -1, 0], a low `curl` (about 20), thick fingers (`width` about 0.15), and `off` down to the floor. The thumb becomes the big toe on the inside. Give the `hand` material more of the budget with `round`, or the toes facet.
+- **Check that new pictures are new.** `sips` crops into an existing file name didn't replace the file, and one artifact round shipped stale pictures. Write each round under new names, and look at them before you publish.
+- **Show it all before the PR.** Put front, side, three-quarter, head and feet close-ups beside the reference (`bun scripts/beast-refs.ts --closeups <id>`, `--limb l_foot`). For a rig change, also show the skeleton over the model and one bent test pose.
