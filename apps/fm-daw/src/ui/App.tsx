@@ -35,7 +35,7 @@ import { DEVICES, Glyph, Panel, type Device, type Glyphs } from "./Panel.tsx";
 import type { PanelLayout } from "../profile.ts";
 import { DOOR } from "../paths.ts";
 import { DrumGrid } from "./DrumGrid.tsx";
-import { PianoRoll } from "./PianoRoll.tsx";
+import { noteName, PianoRoll } from "./PianoRoll.tsx";
 import { PatchEditor } from "./PatchEditor.tsx";
 import { Keys } from "./Keys.tsx";
 import { Meter } from "./Meter.tsx";
@@ -48,7 +48,7 @@ import { Perform, STUTTERS } from "./Perform.tsx";
 import { loadSound } from "../sounds.ts";
 import { TAKE_RATE, TakeShelf, clipsOf, encodeTake, newTakeId, toChunks } from "../take.ts";
 import { ClipLane } from "./ClipLane.tsx";
-import { apply, audible, voiceless, roomGain, lettingGo, loopBeats, punchLane, Take, BAR_CHOICES, BEATS_PER_BAR, type Live, type Note, type Op, type Project, type TrackDoc } from "../project.ts";
+import { apply, audible, voiceless, roomGain, lettingGo, loopBeats, punchLane, Take, BAR_CHOICES, BEATS_PER_BAR, byStart, type Live, type Note, type Op, type Project, type TrackDoc } from "../project.ts";
 import { demoProject, KIT, randomPatch } from "../presets.ts";
 import { GROOVES, KITS, applyGroove, applyKit } from "../drums.ts";
 import { SONGS, fromAddress } from "../songs.ts";
@@ -185,6 +185,19 @@ export function App() {
   const [timeView, setTimeView] = useState<View>({ from: 0, span: 8 * BEATS_PER_BAR });
   const [editorPx, setEditorPx] = useState(800);
   const [follow, setFollow] = useState(false);
+  /** Steps or Notes, kept per kind of track: drums open on Steps, synths on Notes. Switching never touches the notes. */
+  const [editAs, setEditAsState] = useState<Record<"drum" | "synth", "steps" | "notes">>(() => {
+    const read = (k: string, dflt: "steps" | "notes") => { try { const v = localStorage.getItem(`fm-daw.edit-as.${k}`); return v === "steps" || v === "notes" ? v : dflt; } catch { return dflt; } };
+    return { drum: read("drum", "steps"), synth: read("synth", "notes") };
+  });
+  const setEditAs = (kind: "drum" | "synth", as: "steps" | "notes") => {
+    setEditAsState((e) => ({ ...e, [kind]: as }));
+    try { localStorage.setItem(`fm-daw.edit-as.${kind}`, as); } catch { /* private mode: lasts the visit */ }
+  };
+  const editAsRef = useRef(editAs);
+  editAsRef.current = editAs;
+  /** One undo step for an edit the drum note view splits over several tracks. */
+  const laneEdits = useRef(0);
   /** The window the editors showed last render, for the probe handle. */
   const viewRef = useRef<View>({ from: 0, span: 0 });
   /** Every view change goes through here, so the view stays inside the loop. */
@@ -524,7 +537,7 @@ export function App() {
     };
     Object.assign(window, { fmdaw: {
       state: () => ({
-        view: viewRef.current,
+        view: viewRef.current, editAs: editAsRef.current,
         audio: audioRef.current?.ctx.state ?? null, playing: live.current.transportOn, selected: live.current.selected, peak: Math.max(lastTick().peakL, lastTick().peakR), out: out(), sides: sides(),
         line: Object.fromEntries(linePeaks.current),
         bars: proj.current.bars, song: proj.current.song ?? null, bpm: proj.current.bpm, recording: live.current.recording, armed: armedRef.current,
@@ -546,6 +559,8 @@ export function App() {
       chain: (chain: number[] | null) => commit({ t: "song", chain }),
       lesson: (id?: string | null) => { if (id === null) lesson.leave(); else if (id === BEAT_LESSON.id) lesson.start(); lessonCard.current?.frame(); return { lesson: lesson.state(), finished: lesson.finished }; },
       // a drum step clicked on the grid, as DrumGrid's cells do (steps.ts toggle): track, 16th
+      // a track's notes as they are stored; with `notes`, set them first (as a recording or an import lands them)
+      notes: (track: number, notes?: Note[]) => { if (notes) commit({ t: "notes", track, notes }); return proj.current.tracks[track]?.notes ?? null; },
       step: (track: number, s: number) => { const t = proj.current.tracks[track]; if (t) commit({ t: "notes", track, notes: toggle(t, s, FINE) }); },
       pan: (track: number, v: number) => commit({ t: "param", track, i: P.PAN, v }),
       // a track's Shape (its EQ bands), as the desk's Shape panel sets it
@@ -1026,6 +1041,8 @@ export function App() {
 
   const windowed = (tr: TrackDoc) => windowNotes(tr.notes, win);
   const color = trackColor(selected);
+  const kindKey = t.kind === "drum" ? "drum" : "synth";
+  const asNotes = editAs[kindKey] === "notes";
   // a track's Insert: an FM track's, or a web plugin track's (#5551), the effect's pick and then its sliders
   const insertPick = <TrackSound slot="insert" track={t} choices={effectChoices} onPlugin={(insert) => commit({ t: "insert", track: selected, insert })} />;
   const insertPanel = (
@@ -1303,6 +1320,10 @@ export function App() {
         <main className="center">
           <div className="toolbar">
             <span className="track-now" style={{ "--track": color } as React.CSSProperties}>{t.name}</span>
+            <div className="view-switch" role="group" aria-label="Steps or notes" title="Steps or Notes: one click, on any track, and the notes stay exactly as they are">
+              <button aria-pressed={!asNotes} onClick={() => setEditAs(kindKey, "steps")} title="Steps: one cell per step, hits off the grid striped where they sit">Steps</button>
+              <button aria-pressed={asNotes} onClick={() => setEditAs(kindKey, "notes")} title="Notes: draw, erase, move off the grid, change length and velocity. Snap on, hold Alt to place freely">Notes</button>
+            </div>
             <div className="tool-group" role="group" aria-label="Quantize">
               <button className="ghost" onClick={desk.quantize} title={`Quantize ${t.name}: pull its notes to ${grid.label} at ${pct}%`}>Quantize</button>
               <select value={gridIdx} onChange={(e) => desk.grid(Number(e.currentTarget.value))} aria-label="Quantize grid" title="Grid: what Quantize and input quantize snap to">
@@ -1333,7 +1354,48 @@ export function App() {
           {imports.ask && <MidiLand song={imports.ask.song} file={imports.ask.file} project={project} track={imports.ask.track} at={imports.ask.at}
             onLand={(plan) => { if (imports.ask) imports.land(plan, imports.ask.song.bpm, imports.ask.file); }} onCancel={imports.cancel} />}
           <div className="editor">
-            {t.kind === "drum" ? (
+            {t.kind === "drum" && asNotes ? (
+              <Timeline view={shownView} win={win} loop={L} beatsPerBar={BEATS_PER_BAR} tracks={project.tracks} colors={TRACK_COLORS}
+                follow={follow} onFollow={setFollow} onView={changeView} onPx={setEditorPx}>
+                {(() => {
+                  // every drum track as one row of a roll: a hit's m is its row from the bottom while it is shown here
+                  const drums = project.tracks.flatMap((tr, i) => (tr.kind === "drum" ? [i] : []));
+                  const top = drums.length - 1;
+                  const shown = drums.map((i) => windowed(project.tracks[i]));
+                  const lane = (m: number) => drums[top - Math.min(Math.max(m, 0), top)];
+                  return <PianoRoll key="drum-lanes" track={{ ...t, notes: drums.flatMap((_, r) => shown[r].notes.map((n) => ({ ...n, m: top - r }))) }}
+                    color={color} loopBeats={win.span} from={win.from} grid={step}
+                    lanes={drums.map((i) => ({ name: project.tracks[i].name, color: trackColor(i) }))}
+                    onNotes={(notes: Note[], group?: string) => {
+                      const g = group ?? `lanes:${++laneEdits.current}`;
+                      drums.forEach((i, r) => {
+                        const mine = notes.filter((n) => lane(n.m) === i).map((n) => ({ ...n, m: project.tracks[i].root }));
+                        const was = shown[r].notes.map((n) => ({ ...n, m: project.tracks[i].root }));
+                        if (JSON.stringify([...mine].sort(byStart)) !== JSON.stringify([...was].sort(byStart))) commit({ t: "notes", track: i, notes: shown[r].back(mine) }, { group: g });
+                      });
+                    }}
+                    onPreview={(m, on) => (on ? noteOn(`roll:${m}`, lane(m), project.tracks[lane(m)].root, 0.8) : noteOff(`roll:${m}`))} />;
+                })()}
+                {clipLane}
+              </Timeline>
+            ) : t.kind !== "drum" && !asNotes ? (
+              <Timeline view={shownView} win={win} loop={L} beatsPerBar={BEATS_PER_BAR} tracks={project.tracks} colors={TRACK_COLORS}
+                follow={follow} onFollow={setFollow} onView={changeView} onPx={setEditorPx}>
+                {(() => {
+                  // the synth's notes as steps, one row per key from its lowest to its highest (an octave at least, two at most)
+                  const shown = windowed(t);
+                  const keys = [...shown.notes.map((n) => n.m), t.root];
+                  const hi = Math.min(Math.max(...keys, t.root + 12), 127), lo = Math.max(Math.min(...keys), hi - 24);
+                  const pitches = Array.from({ length: hi - lo + 1 }, (_, k) => hi - k);
+                  return <DrumGrid tracks={pitches.map((m) => ({ ...t, kind: "drum" as const, name: noteName(m), root: m, notes: shown.notes.filter((n) => n.m === m) }))}
+                    colors={pitches.map(() => color)} selected={-1} loopBeats={win.span} from={win.from} step={step}
+                    onSelect={() => {}}
+                    onAudition={(k) => { const m = pitches[k]; noteOn(`roll:${m}`, selected, m, 0.8); setTimeout(() => noteOff(`roll:${m}`), 300); }}
+                    onNotes={(k, row) => commit({ t: "notes", track: selected, notes: shown.back([...shown.notes.filter((n) => n.m !== pitches[k]), ...row]) })} />;
+                })()}
+                {clipLane}
+              </Timeline>
+            ) : t.kind === "drum" ? (
               <Timeline view={shownView} win={win} loop={L} beatsPerBar={BEATS_PER_BAR} tracks={project.tracks} colors={TRACK_COLORS}
                 follow={follow} onFollow={setFollow} onView={changeView} onPx={setEditorPx}>
                 {(() => {
