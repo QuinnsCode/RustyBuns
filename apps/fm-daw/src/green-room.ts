@@ -20,7 +20,7 @@ import { SKIN } from "./guest-list.ts";
 import { lessonsDone } from "./lessons-done.ts";
 import { COURSE_PAGE, DOOR, LESSON_GROUPS, LESSONS, PATHS, pathOf, savedHref, SECTORS, STUDIO_START, type PathId } from "./paths.ts";
 import { appsIn, folded, isPinned, Layout, layoutOf, moved, opened, pinned, starred, TABS, type Place, type SectionId, type TabId } from "./green-room-layout.ts";
-import { RUNES, runeButton, type RuneId } from "./runes.ts";
+import { runeButton, type RuneId } from "./runes.ts";
 import { myDesigns } from "./studio/my-designs.ts";
 import { keptClient } from "./kept-client.ts";
 import { PedalsReply, SetsReply, StacksReply } from "./kept.ts";
@@ -51,11 +51,11 @@ const PLUS = '<path d="M5 12h14"/><path d="M12 5v14"/>';
 const FLAG = '<path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/>';
 const X = '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>';
 
-const TAB_SAY: Record<TabId, { word: string; rune: RuneId; tone: string; title: string }> = {
-  home: { word: "Home", rune: "favorites", tone: "#fbbf24", title: "Your places" },
-  learn: { word: "Learn", rune: "learn", tone: RUNES.learn.tone, title: "The course" },
-  build: { word: "Build", rune: "builder", tone: RUNES.daw.tone, title: "Your workbench" },
-  event: { word: "Event", rune: "event", tone: RUNES.event.tone, title: "Tonight" },
+const TAB_SAY: Record<TabId, { word: string; rune: RuneId; title: string }> = {
+  home: { word: "Home", rune: "favorites", title: "Your places" },
+  learn: { word: "Learn", rune: "learn", title: "The course" },
+  build: { word: "Build", rune: "builder", title: "Your workbench" },
+  event: { word: "Event", rune: "event", title: "Tonight" },
 };
 
 const root = document.createElement("div");
@@ -82,8 +82,8 @@ root.innerHTML = `
       <section class="gr-panel" id="gr-home" role="tabpanel" data-tab="home">
         <div class="gr-places"></div>
         <div class="gr-row">
-          <section class="gr-card gr-lesson" style="--tone:${RUNES.learn.tone}" aria-labelledby="gr-lesson"><h3 id="gr-lesson">Next lesson</h3></section>
-          <section class="gr-card gr-on" style="--tone:#86efac" aria-labelledby="gr-on" hidden><h3 id="gr-on">On now</h3><ul></ul></section>
+          <section class="gr-card gr-lesson" aria-labelledby="gr-lesson"><h3 id="gr-lesson">Next lesson</h3></section>
+          <section class="gr-card gr-on" aria-labelledby="gr-on" hidden><h3 id="gr-on">On now</h3><ul></ul></section>
         </div>
       </section>
       <section class="gr-panel" id="gr-learn" role="tabpanel" data-tab="learn" hidden><div class="gr-trail"></div></section>
@@ -126,10 +126,10 @@ async function pull() {
   draw();
 }
 
-const SAY: Record<SectionId, { word: string; tone: string; rune: RuneId }> = {
-  favorites: { word: "Favorites", tone: "#fbbf24", rune: "favorites" }, recent: { word: "Recent", tone: "#bfb3c4", rune: "recent" },
-  learn: { word: SECTORS[0]!.word, tone: RUNES.learn.tone, rune: "learn" }, studio: { word: SECTORS[1]!.word, tone: RUNES.daw.tone, rune: "studio" },
-  event: { word: SECTORS[2]!.word, tone: RUNES.event.tone, rune: "event" },
+const SAY: Record<SectionId, { word: string; rune: RuneId }> = {
+  favorites: { word: "Favorites", rune: "favorites" }, recent: { word: "Recent", rune: "recent" },
+  learn: { word: SECTORS[0]!.word, rune: "learn" }, studio: { word: SECTORS[1]!.word, rune: "studio" },
+  event: { word: SECTORS[2]!.word, rune: "event" },
 };
 const shortName = (id: PathId) => (id === "learn" ? "Lessons" : pathOf(id).name);
 /** Opening an app from the Green Room puts it first in Recent. */
@@ -175,14 +175,14 @@ function master(s: SectionId): HTMLButtonElement {
   const say = SAY[s], b = document.createElement("button");
   b.type = "button"; b.className = "gr-master"; b.dataset.sec = s;
   b.setAttribute("aria-haspopup", "dialog"); b.setAttribute("aria-label", say.word); b.title = say.word;
-  b.innerHTML = runeButton(say.rune, 32, true, say.tone);
+  b.innerHTML = runeButton(say.rune, 32, true);
   b.addEventListener("click", () => { drawFly(s); fly.showModal(); });
   return b;
 }
 function section(s: SectionId): HTMLElement {
   const say = SAY[s], ids = appsIn(layout, s), shut = layout.folded.includes(s);
   const sec = document.createElement("section");
-  sec.className = `gr-sec${shut ? " shut" : ""}`; sec.dataset.sec = s; sec.style.setProperty("--tone", say.tone);
+  sec.className = `gr-sec${shut ? " shut" : ""}`; sec.dataset.sec = s;
   sec.innerHTML = `<div class="gr-head" draggable="true"><span class="grip">${svg(GRIP)}</span>
     <button class="fold" type="button" aria-expanded="${!shut}"><b></b><small></small>${svg(DOWN)}</button>
     <button class="mv" type="button" data-by="-1">${svg(UP)}</button><button class="mv" type="button" data-by="1">${svg(DOWN)}</button></div><ul></ul>`;
@@ -226,8 +226,7 @@ let flying: SectionId | null = null;
 function drawFly(s: SectionId) {
   flying = s;
   const say = SAY[s], ids = appsIn(layout, s);
-  fly.style.setProperty("--tone", say.tone);
-  fly.querySelector("h2")!.innerHTML = `${runeButton(say.rune, 30, true, say.tone)}<span class="lb"></span>`;
+  fly.querySelector("h2")!.innerHTML = `${runeButton(say.rune, 30, true)}<span class="lb"></span>`;
   fly.querySelector("h2 .lb")!.textContent = say.word;
   fly.querySelector("ul")!.replaceChildren(...(ids.length ? ids.map(appRow) : [emptyRow(s)]));
 }
@@ -255,21 +254,20 @@ const words = (id: string) => id.replace(/-/g, " ").replace(/^./, (c) => c.toUpp
 /** A room's link in the jam room (src/studio/door.ts inviteLink, kept light here: that module carries every studio). */
 const roomHref = (room: string, studio: string, name: string) => `/jam.html?${new URLSearchParams({ room, studio, ...(name ? { name } : {}) })}`;
 
-interface Card { href: string; pic: string | null; rune: RuneId; tone: string; kind: string; name: string; place: Place | null; opens: PathId | null }
+interface Card { href: string; pic: string | null; rune: RuneId; kind: string; name: string; place: Place | null; opens: PathId | null }
 function cardOf(p: Place): Card {
-  if (p.kind === "room") return { href: roomHref(p.id, p.studio, p.name), pic: p.studio || HOME_STUDIO, rune: "playground", tone: RUNES.playground.tone, kind: `ROOM · ${words(p.studio)}`, name: p.name || words(p.id), place: p, opens: "playground" };
-  if (p.kind === "saved") return { href: savedHref(p.path, p.id), pic: APP_PIC[p.path] ?? null, rune: p.path, tone: RUNES[p.path].tone, kind: `${kindOf(p.path).toUpperCase()} · ${shortName(p.path)}`, name: p.name || kindOf(p.path), place: p, opens: p.path };
-  return { href: pathOf(p.path).href, pic: APP_PIC[p.path] ?? null, rune: p.path, tone: RUNES[p.path].tone, kind: "APP", name: shortName(p.path), place: p, opens: p.path };
+  if (p.kind === "room") return { href: roomHref(p.id, p.studio, p.name), pic: p.studio || HOME_STUDIO, rune: "playground", kind: `ROOM · ${words(p.studio)}`, name: p.name || words(p.id), place: p, opens: "playground" };
+  if (p.kind === "saved") return { href: savedHref(p.path, p.id), pic: APP_PIC[p.path] ?? null, rune: p.path, kind: `${kindOf(p.path).toUpperCase()} · ${shortName(p.path)}`, name: p.name || kindOf(p.path), place: p, opens: p.path };
+  return { href: pathOf(p.path).href, pic: APP_PIC[p.path] ?? null, rune: p.path, kind: "APP", name: shortName(p.path), place: p, opens: p.path };
 }
 const appPlace = (id: PathId): Place => ({ kind: "app", id, path: id, studio: "", name: "" });
-const MY_STUDIO: Card = { href: STUDIO_START, pic: HOME_STUDIO, rune: "studio", tone: RUNES.studio.tone, kind: "YOUR STUDIO", name: "My studio", place: null, opens: null };
+const MY_STUDIO: Card = { href: STUDIO_START, pic: HOME_STUDIO, rune: "studio", kind: "YOUR STUDIO", name: "My studio", place: null, opens: null };
 
 /** A place card: the picture (the rune in its colour until it loads, or if it's missing), what it is, and Load in. */
 function placeCard(c: Card, o: { suggest?: boolean; big?: boolean } = {}): HTMLElement {
   const wrap = document.createElement("div");
   wrap.className = `gr-place${o.suggest ? " suggest" : ""}${o.big ? " big" : ""}`;
-  wrap.style.setProperty("--tone", c.tone);
-  wrap.innerHTML = `<a href="${c.href}"><span class="shot">${runeButton(c.rune, 46, true, c.tone)}</span><span class="info"><span class="kind"></span><b></b></span><span class="load">LOAD IN</span></a>`;
+  wrap.innerHTML = `<a href="${c.href}"><span class="shot">${runeButton(c.rune, 46, true)}</span><span class="info"><span class="kind"></span><b></b></span><span class="load">LOAD IN</span></a>`;
   const a = wrap.querySelector("a")!;
   a.querySelector(".kind")!.textContent = c.kind; a.querySelector("b")!.textContent = c.name;
   a.setAttribute("aria-label", `${c.name}, ${c.kind.toLowerCase()}: load in`);
@@ -410,7 +408,7 @@ function drawBuild() {
   for (const k of KINDS) {
     const mine = saved.filter((s) => s.path === k.path);
     const shelf = document.createElement("section"), h = document.createElement("h3"), row = document.createElement("div");
-    shelf.className = "shelf"; shelf.style.setProperty("--tone", RUNES[k.path].tone);
+    shelf.className = "shelf";
     h.innerHTML = `${runeButton(k.path, 26)}<span class="lb"></span><small></small>`;
     h.querySelector(".lb")!.textContent = k.many; h.querySelector("small")!.textContent = `in ${shortName(k.path)}`;
     row.className = "row";
@@ -495,14 +493,12 @@ function drawTabs() {
     const say = TAB_SAY[t], b = document.createElement("button");
     b.type = "button"; b.className = "gr-tab"; b.id = `gr-tab-${t}`; b.dataset.tab = t;
     b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(t === tab)); b.setAttribute("aria-controls", `gr-${t}`); b.tabIndex = t === tab ? 0 : -1;
-    b.style.setProperty("--tone", say.tone);
-    b.innerHTML = `${runeButton(say.rune, 34, true, say.tone)}<span class="lb"></span>${t === layout.land ? `<i class="lands" title="You land here">${svg(FLAG, 11)}</i>` : ""}`;
+    b.innerHTML = `${runeButton(say.rune, 34, true)}<span class="lb"></span>${t === layout.land ? `<i class="lands" title="You land here">${svg(FLAG, 11)}</i>` : ""}`;
     b.querySelector(".lb")!.textContent = say.word;
     b.addEventListener("click", () => show(t));
     return b;
   }));
   for (const p of root.querySelectorAll<HTMLElement>(".gr-panel")) { p.hidden = p.dataset.tab !== tab; p.setAttribute("aria-labelledby", `gr-tab-${p.dataset.tab}`); }
-  root.style.setProperty("--tab", TAB_SAY[tab].tone);
   $(".gr-title").textContent = TAB_SAY[tab].title;
   const land = $<HTMLButtonElement>(".gr-land"), here = tab === layout.land;
   land.setAttribute("aria-pressed", String(here)); land.disabled = here;
