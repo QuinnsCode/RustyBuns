@@ -166,7 +166,9 @@ describe("a puppet looks, swings its tail, and puts its body into an attack", ()
   }, 30_000);
 
   test("a strike stops where the bodies meet: with the other fighter close, the head stays on its own side", async () => {
-    const c = ROSTER.find((x) => x.archetype === "bruiser")!;
+    // a bruiser that strikes head first: the agropelter (the first bruiser) holds its branch out in front of its head,
+    // so its blow lands branch first and the head stays behind by design (#7198)
+    const c = ROSTER.find((x) => x.id === "sasquatch")!;
     const b = await beast(c.id);
     const strikeHead = (foe: number) => {
       const p = new Puppet(b, body(c), c.archetype);
