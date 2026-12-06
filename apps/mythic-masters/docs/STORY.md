@@ -22,9 +22,9 @@ Open `docs/story.html` for the map: regions as columns, the four kinds as rows, 
 | S1 | every playable region has 1 main, 2 sub, 3 side, 1 unlock | 100% | 1.00 |
 | S2 | every playable region's world names all 7 senses (place, life, weather, sound, people, history, craft) | 100% | 1.00 |
 | S3 | written beats tied to another arc (40% is full marks) | 100% | 1.00 |
-| S4 | written beats the game plays (built) | 39% | 0.39 |
+| S4 | written beats the game plays (built) | 36% | 0.36 |
 | S5 | world wants the game has (built) | 32% | 0.32 |
-| | **total** | | **3.71 of 5** |
+| | **total** | | **3.68 of 5** |
 
 ## Threads
 
@@ -42,6 +42,7 @@ Open `docs/story.html` for the map: regions as columns, the four kinds as rows, 
 | The Office's lost reels | sub | 8 | 8 | The Office films its subjects too, and Agent Quist loses a reel in every region. Each one is a page of the Office's file on you and the Book, read over the history of the place, with what the agents would never log said off the record. The last one says where Quist keeps the rest. |
 | The last bearer | sub | 3 | 0 | The rust thumbprint on every page belongs to someone. Their trail runs through lumber camps, a ghost town and a bayou: a hat, a field guide, a pirogue. Who they were is the owner's to write. |
 | Letters between the fires | sub | 8 | 8 | The eight believer groups write to each other but never meet. Carry their letters camp to camp along the road and, at the end, they hold their first convention at the Howl-Back Club's ridge. Each letter makes the next camp trust you sooner. |
+| Missing pages | sub | 5 | 0 | The Book is not whole: leaves were cut out of it long ago and scattered down the road. They turn up as the loose torn notes you meet, a believer's sheet, a note pinned in a lair, a page in the water. Bring one back and it flies onto the open Book and is bound in at its stub, written in the Book's own hand on a spread. Some give back a page of the Book you were missing. |
 | Evenings in the east | side | 6 | 0 | One place, one evening each: a fire tower, a flooded bog, a logging train, a feud, a county fair, a portage. |
 | Evenings in the west | side | 6 | 0 | A fallen giant, a missing reel, an island with no cars, a wolf count, a cave of bats, a crater survey. |
 | Evenings in the south | side | 4 | 0 | A faith healer, a smugglers' bay, a diamond field, a storm chase. |
@@ -62,8 +63,10 @@ Region 1, from level 2.
 **sub**
 
 - **A letter in foil** (The Hatters of Ong's Hat; built). The Hatters of Ong's Hat give you a letter wrapped in tin foil for the Porchlight Vigil, 'so the mothmen can't read it'.
+- **The foil-backed page** (The Hatters of Ong's Hat; idea). The Hatters' tin-foil letter is written on the back of a ruled page with the Book's border on it. Hold it to the Book and the Book says: that is mine. The Hatters let you take it once the letter is read. It is the first page bound back in. *After: Stubs in the gutter, A letter in foil.*
 - **Gary and the cedar water** (Pine Barrens: Batsto Village, level 2; built). The first Gary tape, in a stump at Batsto: cedar water, tannins, 'the water just moved'. Nobody knows who Gary is; the Lamplighters have heard of a man with a camera.
 - **First Lamp** (Lamplighters: First Lamp, level 3; built, from the game). Wren Ashby stopped me at a path light in Wharton Forest and asked why I carry the Book.
+- **Stubs in the gutter** (Pine Barrens: Atsion Lake, level 3; idea). Open the Compendium at a campfire and the gutter shows stubs where leaves were cut, close to the spine. The Book will not say who cut them. It counts them for you, one a region, and asks for them back. *After: Item 1.*
 - **Form 9-C** (the Office: Form 9-C, level 4; built, from the game). The Office stopped you under the fire tower on Apple Pie Hill and opened a file.
 - **Apple Pie Hill** (Pine Barrens: Apple Pie Hill, level 4; built). Agent Quist's first reel, dropped under the fire tower: the file on you opens, the Pine Barrens' iron and glass are read into it, and off the record nobody stands under the tower after dark. *After: Form 9-C.*
 - **Baseline** (the Institute: Baseline, level 6; built, from the game). Toby Reyes of the Halloway Institute asked for a baseline at Blue Hole.
@@ -127,6 +130,7 @@ Region 2, from level 10.
 - **Green Bank** (Appalachian hollows: Green Bank, level 13; built). In the Radio Quiet Zone the Book makes a sound nothing should make; Pell files it as wind. The hollows' raid and feud go into the file, and Quist's question about the mothman gets an answer from the Book, not from you. *After: Quiet Zone.*
 - **Dead Drop** (Lamplighters: Dead Drop, level 14; built, from the game). Pip asked me to carry a paper message past the Office cordon on the Tug Fork. *After: First Lamp.*
 - **Cold Room** (the Institute: Cold Room, level 15; built, from the game). Dr. Vale offered Reagent 12 at the McClintic igloos, for data on the Book. *After: Baseline.*
+- **A page on the pier** (Appalachian hollows: Point Pleasant, level 18; idea, owner writes). After Mothman, a page is nailed to the Silver Bridge's old pier, dry in the rain. Bound back in, it is the page of the Book that lists who carried it before you, with the last name torn off. *After: The foil-backed page, The warning on the pier.*
 
 **side**
 
@@ -174,6 +178,7 @@ Region 3, from level 18.
 - **Gary walks first** (Great North Woods: Logging camp, level 19; built). A Gary tape on a stump at the logging camp. Old Dutch told him never to walk last on a north-woods trail, so he walked first, alone, and heard a second set of boots stop when his did. He left the camera running for whoever came next. *After: Hold the shot, Tall Tales.*
 - **Wisconsin River** (Great North Woods: Wisconsin River, level 19; built). Agent Pell's reel on the river the logs came down: the white pine boom and the hodag hoax, read aloud like procedure, and the crate that moved in the night from the inside. *After: The Wooden One.*
 - **The camp ledger** (Great North Woods: Logging camp, level 19; idea, owner writes). The logging camp's 1908 ledger has one man paid in cryptids: hodag, squonk, agropelter, the Book's own starters, with the same thumbprint by his mark. *After: The hat in the pine, Tall Tales.*
+- **The chart leaf** (Great North Woods: Bray Road, level 20; idea). In a lumber camp's cookhouse a leaf of the Book lines a shelf, the twelve fields drawn round a wheel. Bound back in, the Book writes the field chart in its own hand on a spread, and from then on reads a matchup to you in the fight before it. *Opens: the Book's own page of the field chart, and its word on a matchup before a fight.* *After: The foil-backed page.*
 - **Field Guide** (the Institute: Field Guide, level 24; built, from the game). Dr. Vale asked for squonk tears at Cox's field guide. *After: Cold Room.*
 
 **side**
@@ -222,6 +227,7 @@ Region 5, from level 26.
 - **The Count** (the Institute: The Count, level 29; built, from the game). Ms. Carrow counted deliverables on Isle Royale: twelve needed, nine held. *After: Field Guide.*
 - **The Road Shut** (Lamplighters: The Road Shut, level 30; built, from the game). Wren Ashby shut the road west at Lake Champlain and asked me for a promise about the giant. *After: Tall Tales.*
 - **Valcour Island** (Great Lakes and Lake Champlain: Valcour Island, level 32; built). The Office wanted your camcorder tape and did not get it. Quist's reel from Valcour Island reads the lake's battles, wrecks and one photograph into the file. *After: The Frames.*
+- **Every stub filled** (Great Lakes and Lake Champlain: Champ's water, level 34; idea, owner writes). With Champ's wet page back in (the torn page), the last stub of the eastern road is filled. The Book closes by itself for the first time, and when it opens the pages are in an order you have not seen. Owner writes what the whole Book says. *After: A page on the pier, The chart leaf, The page comes home.*
 
 **side**
 
@@ -480,6 +486,13 @@ flowchart LR
     letter_counters("Thirteen beans")
     convention("The first convention")
   end
+  subgraph missing_pages_arc ["Missing pages"]
+    stubs_in_the_gutter("Stubs in the gutter")
+    foil_backed_page("The foil-backed page")
+    page_on_the_pier("A page on the pier")
+    the_chart_leaf("The chart leaf")
+    every_stub_filled("Every stub filled")
+  end
   subgraph sides_east_arc ["Evenings in the east"]
     fire_tower_watch("Fire tower watch")
     flood_the_bog("Flood the bog")
@@ -584,6 +597,15 @@ flowchart LR
   letter_blurry --> letter_antlers
   letter_antlers --> letter_counters
   letter_counters --> convention
+  item_one --> stubs_in_the_gutter
+  stubs_in_the_gutter --> foil_backed_page
+  letter_hatters --> foil_backed_page
+  foil_backed_page --> page_on_the_pier
+  the_warning --> page_on_the_pier
+  foil_backed_page --> the_chart_leaf
+  page_on_the_pier --> every_stub_filled
+  the_chart_leaf --> every_stub_filled
+  page_comes_home --> every_stub_filled
   lamplighters_1 --> fire_tower_watch
   board_2_6 --> feud_lines
   office_3 --> fair_hodag

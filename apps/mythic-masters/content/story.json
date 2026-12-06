@@ -541,6 +541,71 @@
       ]
     },
     {
+      "id": "missing-pages",
+      "kind": "sub",
+      "title": "Missing pages",
+      "pitch": "The Book is not whole: leaves were cut out of it long ago and scattered down the road. They turn up as the loose torn notes you meet, a believer's sheet, a note pinned in a lair, a page in the water. Bring one back and it flies onto the open Book and is bound in at its stub, written in the Book's own hand on a spread. Some give back a page of the Book you were missing.",
+      "beats": [
+        {
+          "id": "stubs-in-the-gutter",
+          "title": "Stubs in the gutter",
+          "text": "Open the Compendium at a campfire and the gutter shows stubs where leaves were cut, close to the spine. The Book will not say who cut them. It counts them for you, one a region, and asks for them back.",
+          "at": "section:1:3",
+          "needs": [
+            "item-one"
+          ],
+          "status": "idea"
+        },
+        {
+          "id": "foil-backed-page",
+          "title": "The foil-backed page",
+          "text": "The Hatters' tin-foil letter is written on the back of a ruled page with the Book's border on it. Hold it to the Book and the Book says: that is mine. The Hatters let you take it once the letter is read. It is the first page bound back in.",
+          "at": "believers:hatters",
+          "needs": [
+            "stubs-in-the-gutter",
+            "letter-hatters"
+          ],
+          "status": "idea"
+        },
+        {
+          "id": "page-on-the-pier",
+          "title": "A page on the pier",
+          "text": "After Mothman, a page is nailed to the Silver Bridge's old pier, dry in the rain. Bound back in, it is the page of the Book that lists who carried it before you, with the last name torn off.",
+          "at": "mythic:2",
+          "needs": [
+            "foil-backed-page",
+            "the-warning"
+          ],
+          "owner": true,
+          "status": "idea"
+        },
+        {
+          "id": "the-chart-leaf",
+          "title": "The chart leaf",
+          "text": "In a lumber camp's cookhouse a leaf of the Book lines a shelf, the twelve fields drawn round a wheel. Bound back in, the Book writes the field chart in its own hand on a spread, and from then on reads a matchup to you in the fight before it.",
+          "at": "section:3:4",
+          "needs": [
+            "foil-backed-page"
+          ],
+          "opens": "the Book's own page of the field chart, and its word on a matchup before a fight",
+          "status": "idea"
+        },
+        {
+          "id": "every-stub-filled",
+          "title": "Every stub filled",
+          "text": "With Champ's wet page back in (the torn page), the last stub of the eastern road is filled. The Book closes by itself for the first time, and when it opens the pages are in an order you have not seen. Owner writes what the whole Book says.",
+          "at": "mythic:5",
+          "needs": [
+            "page-on-the-pier",
+            "the-chart-leaf",
+            "page-comes-home"
+          ],
+          "owner": true,
+          "status": "idea"
+        }
+      ]
+    },
+    {
       "id": "sides-east",
       "kind": "side",
       "title": "Evenings in the east",
