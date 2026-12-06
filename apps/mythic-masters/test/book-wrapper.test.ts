@@ -31,7 +31,8 @@ test.skipIf(!chromePath())("pause, the field chart and the line-up all open in t
       /** The page `id` is open, and once it has settled nothing on any open page is past its paper. */
       const onPage = async (what: string, id: string) => {
         await sees(what, `mythicMasters.overflow().pages.includes(${JSON.stringify(id)})`);
-        await Bun.sleep(1200); // the leaf swings down and the ink soaks in
+        // the leaf swings down and the ink soaks in: measure once every finite animation is done (a slow runner takes long)
+        await sees(`${what} settled`, "!document.getAnimations().some((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity) && !document.querySelector('.turning')");
         const o = await ink();
         expect({ size: size.name, what, spills: o.spills }).toEqual({ size: size.name, what, spills: [] });
       };
