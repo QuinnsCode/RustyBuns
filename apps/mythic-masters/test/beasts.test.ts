@@ -363,3 +363,39 @@ test("the sasquatch and the agropelter walk like apes, low and hunched, the arms
   expect(agropelter!.hands).toBeLessThan(0.25);  // the knuckles down by the feet, not swinging at the hips
   expect(yeti!.lean).toBeGreaterThan(-0.06);
 }, 30_000);
+
+// #7224: four feet keep time. A walk lifts one foot at a time, the hind before the front on each side (left hind,
+// left front, right hind, right front, a quarter apart); a trot lifts the diagonal pairs together. The old stepping
+// moved both hinds, then both fronts, a hop at every pace.
+test.each([["walk", 0.8], ["trot", 1.8]] as const)("the black shuck's feet %s in a dog's order", async (pace, perHeight) => {
+  const c = ROSTER.find((x) => x.id === "black-shuck")!;
+  const b = await beast(c.id), p = new Puppet(b, body(c), c.archetype), f = newMatch(c, c).f[0];
+  f.pos = { x: 0, y: 0, z: 0 }; f.vel = { x: 0, y: 0, z: 0 }; f.yaw = 0; f.onGround = true;
+  // each foot by where it stands: front or hind, left or right
+  const homes = b.sheet.feet.map((tip) => [b.rig.joints[tip * 3]!, b.rig.joints[tip * 3 + 2]!] as const);
+  const midZ = homes.reduce((a, [, z]) => a + z, 0) / 4, xs = homes.map(([x]) => x).sort((a, b) => b - a);
+  const name = homes.map(([x, z]) => (z > midZ ? "R" : "L") + (x >= xs[1]! ? "F" : "H"));
+  const lifts: string[][] = [], air = name.map(() => false), at: [string, number][] = [];
+  let tick = 0;
+  for (let i = 0; i < 60; i++) p.update(f, 1 / 60, tick++);
+  const v = perHeight * p.tall;
+  for (let i = 0; i < 240; i++) {
+    f.vel = { x: v, y: 0, z: 0 }; f.pos.x += v / 60;
+    // a foot is up once it rises past 3% of the height, and down again under 1% (the drawn foot wobbles a little)
+    p.update(f, 1 / 60, tick++);
+    const ys = p.feetWorld().map((w) => w.y), up = name.filter((_, k) => !air[k] && ys[k]! > 0.03 * p.tall);
+    ys.forEach((y, k) => { air[k] = air[k] ? y > 0.01 * p.tall : y > 0.03 * p.tall; });
+    if (i > 90 && up.length) { lifts.push(up.sort()); for (const u of up) at.push([u, i]); }
+  }
+  const seq = lifts.map((l) => l.join("+")).join(" ");
+  if (pace === "walk") {
+    expect(lifts.every((l) => l.length === 1)).toBe(true);                       // one foot at a time
+    expect(`${seq} `).toMatch(/(LH LF RH RF |LF RH RF LH |RH RF LH LF |RF LH LF RH )/);  // round the body in order
+  } else {
+    // the diagonals together (within 3 frames), never two feet of one side
+    const near = (a: string, b: string) => at.some(([n, t]) => n === a && at.some(([m, u]) => m === b && Math.abs(t - u) <= 3));
+    expect(at.length).toBeGreaterThan(6);
+    expect(near("LH", "RF") && near("LF", "RH")).toBe(true);
+    expect(near("LH", "LF") || near("RH", "RF")).toBe(false);
+  }
+}, 30_000);
