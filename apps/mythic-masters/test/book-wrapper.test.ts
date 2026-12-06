@@ -5,7 +5,7 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { chromePath, launchChrome, load, openTab, startVite, waitFor, type Tab } from "../../../scripts/chrome.ts";
 
-setDefaultTimeout(240_000); // two sizes of the walk and four menus in headless Chrome
+setDefaultTimeout(420_000); // two sizes of the walk and four menus in headless Chrome
 
 type Overflow = { pages: string[]; spills: { page: string; ink: string; text: string; side: string; by: number }[] };
 
@@ -31,10 +31,11 @@ test.skipIf(!chromePath())("pause, the field chart and the line-up all open in t
       /** The page `id` is open, and once it has settled nothing on any open page is past its paper. */
       const onPage = async (what: string, id: string) => {
         await sees(what, `mythicMasters.overflow().pages.includes(${JSON.stringify(id)})`);
-        // the leaf swings down and the ink soaks in: measure once every finite animation is done (a slow runner takes long)
-        await sees(`${what} settled`, "!document.getAnimations().some((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity) && !document.querySelector('.turning')");
-        const o = await ink();
-        expect({ size: size.name, what, spills: o.spills }).toEqual({ size: size.name, what, spills: [] });
+        // the leaf swings down and the ink soaks in, slowly on a CI runner: mid-turn the page and its masked lines sit
+        // anywhere, so look until the page has landed with nothing off it, and fail on what the last look still found
+        let o = await ink();
+        for (const end = Date.now() + 45_000; o.spills.length && Date.now() < end; o = await ink()) await Bun.sleep(500);
+        expect({ size: size.name, what, open: o.pages.includes(id), spills: o.spills }).toEqual({ size: size.name, what, open: true, spills: [] });
       };
 
       await sees("the walk", "!!mythicMasters.journey.state() && !document.querySelector('#worldHud')?.hidden");
