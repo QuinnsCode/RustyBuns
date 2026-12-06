@@ -1,0 +1,53 @@
+// The Green Room's app column on your account: arranged on one browser, the same on a second one signed in to the same
+// account, nobody else's, nothing without a token, and a body that isn't a column refused. Through the real Worker,
+// Profile and token check.
+import { afterAll, expect, test } from "bun:test";
+import Profile from "../src/profile.ts";
+import worker from "../src/worker.ts";
+import { APP } from "../src/account.ts";
+import { FRESH, moved, opened, starred, type Layout } from "../src/green-room-layout.ts";
+import { jwksOf, newKey, sign } from "@rustybuns/util/token";
+
+const EQ = "https://eqosys.layout.test", HERE = "https://fm-daw.test";
+const signer = { EQOSYS_SIGNING_KEY: await newKey() };
+const tokenFor = (id: string) => sign(signer, EQ, { app: APP, user: { id, email: `${id}@b.test`, name: id }, source: "password", access: [] });
+const ana = await tokenFor("ana"), bo = await tokenFor("bo");
+
+const objects = new Map<string, Profile>();
+function object(name: string) {
+  let p = objects.get(name);
+  if (!p) {
+    const kept = new Map<string, unknown>();
+    objects.set(name, p = new Profile({ storage: { get: async (k) => kept.get(k), put: async (k, v) => { kept.set(k, structuredClone(v)); } } }));
+  }
+  return p;
+}
+const env = { EQOSYS_URL: EQ, PROFILE: { idFromName: (n: string) => n, get: (id: unknown) => object(String(id)) } } as unknown as Parameters<typeof worker.fetch>[1];
+const real = globalThis.fetch;
+globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+  const req = new Request(input, init);
+  return req.url.startsWith(EQ) ? Response.json(await jwksOf(signer)) : worker.fetch(req, env);
+}) as typeof fetch;
+afterAll(() => { globalThis.fetch = real; });
+
+const at = (t: string | null) => `${HERE}/layout${t ? `?token=${t}` : ""}`;
+const get = async (t: string | null) => { const r = await fetch(at(t)); return r.ok ? r.json() : r.status; };
+const put = async (t: string | null, body: unknown) => { const r = await fetch(at(t), { method: "PUT", body: typeof body === "string" ? body : JSON.stringify(body) }); return r.ok ? r.json() : r.status; };
+
+test("the column arranged on the laptop is the phone's, and nobody else's", async () => {
+  const mine: Layout = { ...moved(starred(opened(FRESH, "daw"), "amps"), "studio", { before: "favorites" }), folded: ["learn"], icons: true };
+  expect(await put(ana, mine)).toEqual(mine);
+  expect(await get(ana)).toEqual(mine); // the phone, signed in as the same person
+  expect((await get(ana)).order).toEqual(["studio", "favorites", "recent", "learn", "event"]);
+  expect(await get(bo)).toEqual(FRESH);
+  expect(await get(null)).toBe(401);
+});
+
+test("a body that isn't an app column is refused, and an unknown app is left out", async () => {
+  expect(await put(ana, "not json")).toBe(400);
+  expect(await put(ana, ["daw"])).toBe(400);
+  expect(await put(ana, { ...FRESH, icons: "yes" })).toBe(400);
+  const kept = await put(ana, { ...FRESH, favorites: ["daw", "kazoo"], order: ["event"] });
+  expect(kept.favorites).toEqual(["daw"]);
+  expect(kept.order).toEqual(["event", "favorites", "recent", "learn", "studio"]); // every section once, the missing ones after
+});

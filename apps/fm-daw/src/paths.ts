@@ -257,3 +257,5 @@ export const DEMOS: readonly { id: string; say: string; path: PathId }[] = [
 
 /** A path by its id. */
 export const pathOf = (id: PathId): Path => PATHS.find((p) => p.id === id)!;
+/** Where one of your saved things opens: the tool that made it, at it (the Event Planner a room, Q Amps a board, Speakers a stack, Q Instruments a set). */
+export const savedHref = (path: PathId, id: string): string => DESIGN_OPENS[path]?.href(id) ?? pathOf(path).href;

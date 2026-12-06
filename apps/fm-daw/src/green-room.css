@@ -1,0 +1,133 @@
+/* The Green Room (src/green-room.ts): the app column on the left, folding down to its rune buttons, and what's yours in
+   the middle. Dark and calm, the lanes' colours only where they mean something. */
+#green { --bg: #121014; --panel: #1b181e; --line: #2c2731; --soft: #a79db0; --text: #f4ede4;
+  display: flex; min-height: 100vh; min-height: 100svh; background: var(--bg); color: var(--text); font: 400 15px/1.45 var(--qs-body), system-ui, sans-serif; }
+#green a { color: inherit; text-decoration: none; }
+#green button { font: inherit; color: inherit; cursor: pointer; }
+#green :focus-visible { outline: 2px solid #fb923c; outline-offset: 2px; }
+
+/* the rune buttons: raised matte black, a crisp ring, the light caught on the top-left edge only, the mark dim until
+   its row is pointed at */
+#green .rune { --size: 34px; position: relative; flex: 0 0 var(--size); width: var(--size); height: var(--size); border-radius: calc(var(--size) * .32);
+  display: flex; align-items: center; justify-content: center; background: linear-gradient(180deg, #1d1d21, #0c0c0e);
+  box-shadow: inset 1px 1px 0 #ffffff0f, inset 0 -1px 0 #0009, 0 0 0 1px #ffffff17, 0 1px 0 1px #000, 0 4px 10px #00000080; transition: box-shadow .15s, transform .15s; }
+#green .rune::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(135deg, #ffffff6b 0%, #ffffff14 28%, transparent 50%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+#green .rune svg { width: 58%; height: 58%; fill: none; stroke: var(--tone); stroke-width: 2; stroke-linecap: square; stroke-linejoin: miter; color: var(--tone); opacity: .6; transition: opacity .15s, filter .15s; }
+#green :is(.app, .tile, .cover):is(:hover, :focus-visible) .rune { transform: translateY(-1px); box-shadow: inset 1px 1px 0 #ffffff1a, inset 0 -1px 0 #0009, 0 0 0 1px #ffffff2b, 0 2px 0 1px #000, 0 6px 14px #0000008c; }
+#green :is(.app, .tile, .cover):is(:hover, :focus-visible) .rune svg { opacity: 1; filter: drop-shadow(0 0 3px currentColor); }
+
+/* the column */
+.gr-nav { position: sticky; top: 0; align-self: flex-start; flex: 0 0 240px; box-sizing: border-box; height: 100vh; height: 100svh; overflow-y: auto;
+  display: flex; flex-direction: column; padding: 14px 10px; background: #18151a; border-right: 1px solid var(--line); transition: flex-basis .2s; }
+.gr-logo { display: flex; align-items: center; gap: 10px; padding: 4px 6px 10px; }
+.gr-logo .q { flex: 0 0 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: #fb923c; color: #1a120b; font: 400 20px var(--qs-head); }
+.gr-logo b { font: 400 18px var(--qs-head); white-space: nowrap; }
+.gr-logo b span { color: #fb923c; }
+.gr-sec { border-radius: 10px; }
+.gr-sec.drop-before { box-shadow: 0 -2px 0 #fb923c; }
+.gr-sec.drop-after { box-shadow: 0 2px 0 #fb923c; }
+.gr-sec.dragging { opacity: .4; }
+.gr-head { display: flex; align-items: center; gap: 2px; padding: 10px 2px 2px; cursor: grab; }
+.gr-head .grip { color: #5d5464; line-height: 0; }
+.gr-head .fold { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; background: none; border: 0; padding: 4px; text-align: left; }
+.gr-head .fold b { font-size: 11px; letter-spacing: .16em; font-weight: 700; color: var(--tone, #bfb3c4); text-transform: uppercase; white-space: nowrap; }
+.gr-head .fold small { font-size: 11px; color: #8a8090; white-space: nowrap; }
+.gr-head .fold svg { margin-left: auto; transition: transform .15s; }
+.gr-sec.shut .gr-head .fold svg { transform: rotate(-90deg); }
+.gr-head .mv { background: none; border: 0; padding: 3px; color: #6d6475; line-height: 0; border-radius: 6px; opacity: 0; transition: opacity .15s; }
+.gr-head:is(:hover, :focus-within) .mv { opacity: 1; }
+@media (hover: none) { .gr-head .mv { opacity: 1; } }
+.gr-head .mv:hover { color: var(--text); background: #2a2530; }
+.gr-sec ul { list-style: none; margin: 0; padding: 0; }
+.gr-sec.shut ul { display: none; }
+.gr-sec li { display: flex; align-items: center; }
+.gr-sec .app { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; padding: 4px 6px; border-radius: 11px; }
+.gr-sec .app:hover { background: #221d24; }
+.gr-sec .app span.nm { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gr-sec .star { background: none; border: 0; padding: 7px; line-height: 0; color: #5d5464; border-radius: 8px; }
+.gr-sec .star[aria-pressed="true"] { color: #fbbf24; }
+.gr-sec .star[aria-pressed="true"] svg { fill: currentColor; }
+.gr-sec .empty { font-size: 13px; color: #8a8090; padding: 4px 8px 6px; }
+.gr-foot { margin-top: auto; padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.gr-saved { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #8a8090; padding: 0 6px; }
+.gr-saved svg { color: #4ade80; flex: 0 0 auto; }
+.gr-icons { display: flex; align-items: center; gap: 12px; padding: 9px; border-radius: 12px; background: transparent; border: 1px solid var(--line); color: #bfb3c4; }
+.gr-icons svg { flex: 0 0 auto; }
+
+/* just icons: by choice, or always on a narrow screen */
+#green.icons .gr-nav { flex-basis: 68px; }
+#green.icons :is(.gr-logo b, .gr-head .fold b, .gr-head .fold small, .gr-head .grip, .gr-head .mv, .gr-sec .nm, .gr-sec .star, .gr-sec .empty, .gr-saved, .gr-icons span) { display: none; }
+#green.icons .gr-head { padding: 8px 0 2px; justify-content: center; }
+#green.icons .gr-head .fold { flex: 0 0 auto; justify-content: center; border-top: 1px solid var(--line); border-radius: 0; width: 100%; }
+#green.icons .gr-head .fold svg { margin: 0 auto; }
+#green.icons .gr-sec .app { justify-content: center; }
+#green.icons .gr-icons { justify-content: center; }
+@media (max-width: 720px) {
+  #green .gr-nav { flex-basis: 64px; padding: 10px 6px; }
+  #green :is(.gr-logo b, .gr-head .fold b, .gr-head .fold small, .gr-head .grip, .gr-head .mv, .gr-sec .nm, .gr-sec .star, .gr-sec .empty, .gr-saved, .gr-icons) { display: none; }
+  #green .gr-head { padding: 8px 0 2px; justify-content: center; }
+  #green .gr-head .fold { justify-content: center; border-top: 1px solid var(--line); border-radius: 0; }
+  #green .gr-head .fold svg { margin: 0 auto; }
+  #green .gr-sec .app { justify-content: center; padding: 4px 0; }
+}
+
+/* the middle */
+.gr-main { flex: 1; min-width: 0; box-sizing: border-box; padding: 22px clamp(14px, 3vw, 40px) 40px; display: flex; flex-direction: column; gap: 26px; }
+.gr-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.gr-top .hi { margin-right: auto; }
+.gr-eyebrow { margin: 0; font: 700 12px var(--qs-body); letter-spacing: .24em; color: #4ade80; }
+.gr-top h1 { margin: 2px 0 0; font: 400 clamp(26px, 4vw, 34px)/1.1 var(--qs-head); }
+.gr-where { display: flex; align-items: center; gap: 10px; min-width: min(300px, 100%); padding: 10px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); color: var(--soft) !important; text-align: left; }
+.gr-where kbd { margin-left: auto; font: inherit; font-size: 12px; border: 1px solid #3a3342; border-radius: 6px; padding: 1px 6px; }
+.gr-map { color: var(--soft) !important; font-size: 14px; }
+.gr-map:hover { color: var(--text) !important; }
+.gr-main h2 { margin: 0 0 12px; font: 400 21px var(--qs-head); }
+.gr-main h2 small { margin-left: 10px; font: 400 14px var(--qs-body); color: var(--soft); }
+
+.gr-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.tile { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); transition: border-color .15s; }
+.tile:hover { border-color: #4a4252; }
+.tile.home { background: #2a1d12; border: 2px solid #fb923c; }
+.tile b { display: block; font-size: 17px; }
+.tile span.sub { font-size: 13px; color: var(--soft); }
+
+/* Your realms: a crate of records. Each saved thing stands as a thin spine; the one under the pointer (or the drag, or
+   the keys) opens flat to its cover and pushes its neighbours out to either side, each a little less open the further
+   it is from it. */
+.crate { position: relative; height: 280px; overflow: hidden; perspective: 1100px; touch-action: pan-y; user-select: none; -webkit-user-select: none; border-radius: 18px;
+  background: radial-gradient(120% 90% at 50% 120%, #2a2230, transparent 70%); }
+.crate .track { position: absolute; top: 18px; bottom: 18px; left: 0; display: flex; gap: 6px; align-items: stretch; transition: transform .28s cubic-bezier(.2, .8, .2, 1); }
+.cover { --tone: #fb923c; position: relative; flex: 0 0 var(--w, 44px); border-radius: 8px; overflow: hidden; transform-style: preserve-3d;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tone) 42%, #121014), #0c0c0e 85%); box-shadow: 0 0 0 1px #ffffff14, 0 10px 24px #0009;
+  transition: flex-basis .28s cubic-bezier(.2, .8, .2, 1), transform .28s cubic-bezier(.2, .8, .2, 1), filter .28s; }
+.cover[data-side="l"] { transform: rotateY(24deg); transform-origin: right center; filter: brightness(.75); }
+.cover[data-side="r"] { transform: rotateY(-24deg); transform-origin: left center; filter: brightness(.75); }
+.cover.try { background: repeating-linear-gradient(135deg, #ffffff06 0 8px, transparent 8px 16px), #141216; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--tone) 45%, transparent), 0 10px 24px #0009; }
+.cover .spine { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; writing-mode: vertical-rl; transform: rotate(180deg);
+  font: 700 12px var(--qs-body); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; overflow: hidden; padding: 10px 0; color: color-mix(in srgb, var(--tone) 70%, #fff); transition: opacity .2s; }
+.cover .face { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 4px; padding: 16px; opacity: 0; transition: opacity .2s .05s; min-width: 200px; box-sizing: border-box; }
+.cover[data-d="0"] .spine { opacity: 0; }
+.cover[data-d="0"] .face { opacity: 1; }
+.cover .face .kind { font: 700 11px var(--qs-body); letter-spacing: .2em; color: var(--tone); }
+.cover .face .title { font: 400 24px/1.1 var(--qs-head); overflow-wrap: anywhere; }
+.cover .face .when { font-size: 13px; color: var(--soft); }
+#green .cover .face .rune { position: absolute; left: 16px; bottom: 16px; }
+.cover .face .go { position: absolute; right: 14px; bottom: 16px; font-weight: 700; font-size: 13px; color: var(--tone); }
+.cover .disc { position: absolute; top: 50%; right: -60%; width: 120%; aspect-ratio: 1; border-radius: 50%; transform: translateY(-50%); opacity: 0; pointer-events: none;
+  background: radial-gradient(circle, var(--tone) 0 7%, #111 7.5% 9%, #0b0b0b 9.5% 100%), repeating-radial-gradient(circle, #ffffff08 0 1px, transparent 1px 3px); background-blend-mode: screen; transition: right .35s .05s, opacity .2s; }
+.cover[data-d="0"] .disc { right: -78%; opacity: .55; }
+@media (prefers-reduced-motion: reduce) { .crate .track, .cover, .cover .disc { transition: none; } }
+
+.gr-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.gr-card[hidden] { display: none; }
+.gr-card { display: flex; flex-direction: column; gap: 10px; padding: 20px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); }
+.gr-card h2 { margin: 0; font-size: 19px; color: var(--tone); }
+.gr-card .bar { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--tone) 18%, #121014); }
+.gr-card .bar i { display: block; height: 100%; border-radius: inherit; background: var(--tone); }
+.gr-card .soft { font-size: 13px; color: var(--soft); }
+.gr-card .act { margin-top: auto; align-self: flex-start; padding: 10px 18px; border-radius: 10px; background: var(--tone); color: #111 !important; font-weight: 700; }
+.gr-card ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.gr-card li { display: flex; align-items: center; gap: 12px; }
+.gr-card li .dot { width: 32px; height: 32px; border-radius: 50%; background: color-mix(in srgb, var(--tone) 40%, #222); display: grid; place-items: center; font-weight: 700; }
