@@ -939,6 +939,8 @@ A request body or a fetch reply is "unknown" until a guard looks at it. CI finds
 
 ### Tests that bite
 
+A test file a PR changes cannot add a plain sleep, a browser test's own polling loop (use `until()` from `scripts/chrome.ts`) or a time limit over 30 s without a `// slow:` reason: `bun scripts/flake-lint.ts` checks only the added lines, and the `flakes` job runs it on every PR.
+
 A new test that still passes on the old code proves nothing. `bun scripts/test-bites.ts` runs your new tests against `main` and names each one that does.
 
 <details><summary>More</summary>

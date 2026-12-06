@@ -96,6 +96,22 @@ jobs:
           GH_TOKEN: "${{ github.token }}"
         run: bun scripts/ci-test-count.ts "${{ matrix.test }}"
 
+  # No new flaky waits: the lines a PR adds to test files can't add a plain sleep, a browser test's own polling loop
+  # or a time limit over 30 s without a `// slow:` reason (scripts/flake-lint.ts, #7263). Every PR, not only the ones
+  # that touch scripts/, since app tests are where the waits go.
+  flakes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with: { bun-version: "1.4.3" }
+      - env: { PR_BASE: "${{ github.event.pull_request.base.sha }}", PR_HEAD: "${{ github.event.pull_request.head.sha }}" }
+        run: bun scripts/ci-base.ts >> "$GITHUB_ENV"
+      - run: bun scripts/flake-lint.ts "$BASE"
+
   # Do the PR's new tests bite? Report only, never a gate (a refactor's tests pass on the old code on purpose), and not
   # in the `apps` check below: the test files the PR adds or edits run once more on the base's source, and the job
   # summary names the ones that pass there anyway and the changed lines they never ran (scripts/test-bites.ts, #4154).
@@ -256,7 +272,7 @@ jobs:
   # One check for the ruleset on main to require (.github/rulesets/main.json): the jobs above only run for the
   # apps a PR touched, so their names come and go. This passes when none of them failed or got cancelled.
   apps:
-    needs: [plan, packages, hooks, scripts, test]
+    needs: [plan, packages, hooks, scripts, test, flakes]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -280,5 +296,5 @@ jobs:
             { echo '### Failed first'; cat; } | tee -a "$GITHUB_STEP_SUMMARY"
       - env: { RESULTS: "${{ join(needs.*.result, ' ') }}" }
         run: |
-          echo "plan, packages, hooks, scripts, test: $RESULTS"
+          echo "plan, packages, hooks, scripts, test, flakes: $RESULTS"
           case " $RESULTS " in *" failure "*|*" cancelled "*) exit 1 ;; esac
