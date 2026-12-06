@@ -76,7 +76,7 @@ export function qBox(p: Pedal) {
   const [w, h] = p.size ?? [58, 68], film = p.film ?? FILM;
   const pin = (name: string, label: string) => `.${name} > .${label}`;
   return (
-    <board width={`${w}mm`} height={`${h}mm`} pcbPack pcbPackGap={`${p.gap ?? 1.5}mm`}>
+    <board width={`${w}mm`} height={`${h}mm`} pcbPack pcbPackGap={`${p.gap ?? 1.5}mm`} preflightRoutingCheckPolicy="none">
       {p.parts}
       <capacitor name={OUT_CAP} capacitance="1uF" footprint={film} />
 

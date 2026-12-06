@@ -263,7 +263,7 @@ circuit on its own thread, not your guitar through Q Amp's audio thread, and onl
 **Missing:**
 - Routing a new layout for a changed circuit (or a new footprint) happens in the repo (`circuits/<board>.tsx` from
   the remake, then `bun scripts/boards.ts <board>`), not in the app. The schematic doesn't redraw a changed circuit,
-  and Q Amp's pedal plays the stock circuit with your swaps, not Q Builder's added or rewired parts. tscircuit itself is parked (`apps/tscircuit-desktop`: it pins zod 3).
+  and Q Amp's pedal plays the stock circuit with your swaps, not Q Builder's added or rewired parts. tscircuit runs only in those scripts, from the workspace (the repo's one zod 4 build).
 - A board dropped on the bench plays and turns its knobs, but has no board view yet, so its parts can't be changed in the app.
 - No board has been built yet, so step 7 has never run. A prototype order is the owner's call, with its price.
 - Selling kits or built boards needs owner decisions first (compliance, the hardware licence, price per board: [ANALOG.md](ANALOG.md#8-from-the-screen-to-your-hands)).

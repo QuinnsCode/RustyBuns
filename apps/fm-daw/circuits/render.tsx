@@ -1,10 +1,10 @@
-// Renders one board: `bun render.tsx <board.tsx> <out prefix>`. It runs inside a
-// scratch folder with tscircuit installed (scripts/boards.ts sets that up: tscircuit
-// pins zod 3 and stays out of the workspace), and writes three files the app reads:
+// Renders one board: `bun render.tsx <board.tsx> <out prefix>` (scripts/boards.ts runs it for
+// every board). It uses the workspace's @tscircuit/core and the schematic pass only (no
+// autorouting: these boards are for the board view), and writes three files the app reads:
 //   <prefix>.circuit.json  the board's source_* elements, the netlist (src/circuit/tscircuit.ts)
 //   <prefix>.schematic.svg and <prefix>.pcb.svg, each part's group tagged data-part="R1"
 // The SVGs lose their own <style> and size so the board view (src/amp/board.ts) styles them.
-import { Circuit } from "tscircuit";
+import { Circuit } from "@tscircuit/core";
 import { convertCircuitJsonToPcbSvg, convertCircuitJsonToSchematicSvg } from "circuit-to-svg";
 
 const [file, prefix] = process.argv.slice(2);

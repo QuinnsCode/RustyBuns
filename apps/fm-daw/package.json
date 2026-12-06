@@ -31,10 +31,16 @@
     "three": "^0.180.0"
   },
   "devDependencies": {
+    "@tscircuit/checks": "^0.0.284",
+    "@tscircuit/core": "github:QuinnsCode/core#zod-v4-dist",
     "@types/react": "19",
     "@types/react-dom": "19",
     "@types/three": "^0.180.0",
     "@webaudiomodules/api": "2.0.0-alpha.6",
+    "circuit-json-to-bom-csv": "^0.0.26",
+    "circuit-json-to-gerber": "^0.0.127",
+    "circuit-json-to-pnp-csv": "^0.0.18",
+    "circuit-to-svg": "^0.0.473",
     "vite": "^6.4.4"
   },
   "overrides": {
