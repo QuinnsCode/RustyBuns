@@ -7,18 +7,20 @@ import { hue } from "./Chat.tsx";
 
 /** A person's avatar letters: their name's first two, or their tag's. */
 const initials = (name: string) => (name.replace(/[^\p{L}\p{N}]/gu, "").slice(0, 2) || "?").toUpperCase();
+/** You, before the room has named you (offline, or still saying hello). */
+export const NOT_NAMED = "00000000";
 /** A person's colour, the chat's own for them. */
 export const personColor = (who: string) => `hsl(${hue(who)} 70% 62%)`;
 
 export function SeshStrip(props: {
-  on: Record<string, number | null>; chat: ChatView; trackNames: string[]; online: boolean; quiet: boolean; locked: boolean;
+  on: Record<string, number | null>; chat: ChatView; you: string; trackNames: string[]; online: boolean; quiet: boolean; locked: boolean;
   onSay(text: string): void; onOpenChat(): void;
 }) {
-  const { on, chat } = props;
+  const { on, chat, you } = props;
   const [draft, setDraft] = useState("");
   const [copied, setCopied] = useState(false);
   // you first, then the others in the order the room lists them
-  const people = Object.keys(on).sort((a, b) => Number(b === chat.you) - Number(a === chat.you));
+  const people = Object.keys(on).sort((a, b) => Number(b === you) - Number(a === you));
   const last = [...chat.lines].reverse().find((l) => !l.deleted);
   function invite() {
     const link = location.origin + location.pathname;
@@ -41,10 +43,10 @@ export function SeshStrip(props: {
       </div>
       <ul className="sesh-people">
         {people.map((who) => {
-          const name = who === chat.you ? "You" : nameOf(chat, who), t = on[who];
+          const name = who === you ? "You" : nameOf(chat, who), t = on[who];
           return (
             <li key={who} data-who={who}>
-              <span className="avatar" style={{ "--who": personColor(who) } as React.CSSProperties} aria-hidden="true">{initials(who === chat.you ? nameOf(chat, who) : name)}</span>
+              <span className="avatar" style={{ "--who": personColor(who) } as React.CSSProperties} aria-hidden="true">{initials(who === you ? chat.names[who] || "You" : name)}</span>
               <span className="sesh-name">{name}</span>
               <span className="dim sesh-on">{t !== null && t !== undefined ? props.trackNames[t] ?? "" : ""}</span>
             </li>
@@ -65,9 +67,9 @@ export function SeshStrip(props: {
 }
 
 /** The dot on a track row for each person on it. */
-export function TrackDots({ who, chat }: { who: string[]; chat: ChatView }) {
+export function TrackDots({ who, chat, you }: { who: string[]; chat: ChatView; you: string }) {
   return <>{who.map((w) => {
-    const name = w === chat.you ? "You" : nameOf(chat, w);
-    return <span key={w} className="track-who" style={{ "--who": personColor(w) } as React.CSSProperties} title={`${name} ${w === chat.you ? "are" : "is"} on this track`} aria-label={`${name} on this track`} role="img" />;
+    const name = w === you ? "You" : nameOf(chat, w);
+    return <span key={w} className="track-who" style={{ "--who": personColor(w) } as React.CSSProperties} title={`${name} ${w === you ? "are" : "is"} on this track`} aria-label={`${name} on this track`} role="img" />;
   })}</>;
 }
