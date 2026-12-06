@@ -6,7 +6,7 @@ import { load, openTab, until } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite } from "./browser-kit.ts";
 import { setup, useWorld, type Sock } from "./world-kit.ts";
 
-setDefaultTimeout(120_000);
+setDefaultTimeout(120_000); // slow: two Chrome tabs boot the QDAW page through vite and share one World
 useBrowser();
 useWorld();
 
