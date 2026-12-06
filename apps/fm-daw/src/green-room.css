@@ -3,7 +3,7 @@
    progress and the main button; orange only on Load in. --dim is the quiet marks, --hover a row pointed at. */
 #green { --gr-row: 40px; --bg: var(--qs-bg); --panel: var(--qs-panel); --line: var(--qs-line); --soft: var(--qs-soft); --text: var(--qs-text);
   --dim: color-mix(in srgb, var(--qs-soft) 55%, var(--qs-bg)); --hover: color-mix(in srgb, var(--qs-line) 55%, var(--qs-panel));
-  display: flex; min-height: 100vh; min-height: 100svh; background: var(--bg); color: var(--text); font: 400 15px/1.45 var(--qs-body), system-ui, sans-serif; }
+  box-sizing: border-box; padding-top: var(--qs-under); display: flex; min-height: 100vh; min-height: 100svh; background: var(--bg); color: var(--text); font: 400 15px/1.45 var(--qs-body), system-ui, sans-serif; }
 #green a { color: inherit; text-decoration: none; }
 #green button { font: inherit; color: inherit; cursor: pointer; }
 #green :focus-visible { outline: 2px solid var(--qs-teal-text); outline-offset: 2px; }
@@ -28,12 +28,8 @@
 #green :is(.gr-master, .gr-tab, .gr-place a):is(:hover, :focus-visible) .rune.master svg { opacity: 1; filter: none; }
 
 /* the column */
-.gr-nav { position: sticky; top: 0; align-self: flex-start; flex: 0 0 240px; box-sizing: border-box; height: 100vh; height: 100svh; overflow-y: auto;
-  display: flex; flex-direction: column; padding: 14px 10px; background: var(--panel); border-right: 1px solid var(--line); transition: flex-basis .2s; }
-.gr-logo { display: flex; align-items: center; gap: 10px; padding: 4px 6px 10px; }
-.gr-logo .q { flex: 0 0 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--qs-teal); color: var(--qs-on-teal); font: 400 20px var(--qs-head); }
-.gr-logo b { font: 400 18px var(--qs-head); white-space: nowrap; }
-.gr-logo b span { color: var(--qs-teal-text); }
+.gr-nav { position: sticky; top: var(--qs-under); align-self: flex-start; flex: 0 0 240px; box-sizing: border-box; height: calc(100vh - var(--qs-under)); height: calc(100svh - var(--qs-under)); overflow-y: auto;
+  display: flex; flex-direction: column; padding: 16px 10px 14px; background: var(--panel); border-right: 1px solid var(--line); transition: flex-basis .2s; }
 .gr-sec { border-radius: 10px; }
 .gr-sec.drop-before { box-shadow: 0 -2px 0 var(--qs-teal-text); }
 .gr-sec.drop-after { box-shadow: 0 2px 0 var(--qs-teal-text); }
@@ -67,16 +63,15 @@
 
 /* just icons: by choice, or always on a narrow screen (the page draws a button per section then). Nothing moves up or
    down: each section's button is its folded head's row (--gr-row) at the same height, and the words that go keep their
-   line, at no width, so the logo, the saved line and the toggle stay where they were. */
+   line, at no width, so the saved line and the toggle stay where they were. */
 #green.icons .gr-nav { flex-basis: 68px; align-items: center; }
-#green.icons .gr-logo b { display: none; }
 #green.icons :is(.gr-saved, .gr-icons) { gap: 0; }
 #green.icons :is(.gr-saved, .gr-icons) > span { width: 0; overflow: hidden; }
 #green.icons .gr-sections { display: flex; flex-direction: column; align-items: center; }
 .gr-master { box-sizing: border-box; height: var(--gr-row); display: flex; align-items: center; background: none; border: 0; padding: 0 2px; border-radius: 14px; line-height: 0; }
 #green.icons .gr-icons { justify-content: center; }
 @media (max-width: 720px) {
-  #green .gr-nav { flex-basis: 60px; padding: 10px 6px; }
+  #green .gr-nav { flex-basis: 60px; padding: 16px 6px 10px; }
   #green .gr-icons { display: none; }
 }
 
@@ -106,30 +101,25 @@
 .gr-fly .empty { color: var(--soft); font-size: 14px; padding: 8px; }
 
 /* the middle */
-.gr-main { flex: 1; min-width: 0; box-sizing: border-box; padding: 22px clamp(14px, 3vw, 40px) 40px; display: flex; flex-direction: column; gap: 26px; }
-.gr-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.gr-top .hi { margin-right: auto; }
-.gr-eyebrow { margin: 0; font: 700 12px var(--qs-body); letter-spacing: .24em; color: var(--soft); }
-.gr-top h1 { margin: 2px 0 0; font: 400 clamp(26px, 4vw, 34px)/1.1 var(--qs-head); }
+.gr-main { flex: 1; min-width: 0; box-sizing: border-box; padding: 16px var(--qs-inset) 40px 24px; display: flex; flex-direction: column; gap: 26px; }
+.gr-eyebrow { margin: 0; font: 700 10px var(--qs-body); letter-spacing: .24em; color: var(--soft); }
+#green .qs-name h1 { margin: 2px 0 0; font: 400 18px/1.1 var(--qs-head); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#green .qs-name .hi { min-width: 0; }
 #green .gr-name { color: inherit; } /* the door colours every h1 span; here your name is plain */
-.gr-where { display: flex; align-items: center; gap: 10px; min-width: min(300px, 100%); padding: 10px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); color: var(--soft) !important; text-align: left; }
-.gr-where kbd { margin-left: auto; font: inherit; font-size: 12px; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
-.gr-map { color: var(--soft) !important; font-size: 14px; }
-.gr-map:hover { color: var(--text) !important; }
 .gr-main h2 { margin: 0 0 12px; font: 400 21px var(--qs-head); }
 .gr-main h2 small { margin-left: 10px; font: 400 14px var(--qs-body); color: var(--soft); }
 
 /* the middle: the panel, and the tab rail at its right (along the top on a narrow screen) */
-.gr-body { display: flex; gap: 22px; align-items: flex-start; }
+.gr-body { display: flex; gap: 24px; align-items: flex-start; }
 .gr-panels { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 .gr-panel { display: flex; flex-direction: column; gap: 22px; }
 .gr-panel[hidden] { display: none; }
-.gr-panel-head { display: flex; align-items: center; gap: 12px; }
+.gr-panel-head { display: flex; align-items: center; gap: 12px; min-height: var(--qs-ctl); }
 .gr-panel-head h2 { margin: 0 auto 0 0; font: 400 26px var(--qs-head); }
-.gr-land { display: flex; align-items: center; gap: 7px; white-space: nowrap; flex: 0 0 auto; padding: 7px 12px; border-radius: 999px; background: transparent; border: 1px solid var(--line); color: var(--soft); font-size: 13px !important; }
+.gr-land { box-sizing: border-box; display: flex; align-items: center; gap: 7px; white-space: nowrap; flex: 0 0 auto; height: var(--qs-ctl); padding: 0 16px; border-radius: 999px; background: transparent; border: 1px solid var(--line); color: var(--soft); font-size: 13px !important; }
 .gr-land:hover:not(:disabled) { border-color: var(--soft); color: var(--text); }
 .gr-land:disabled { cursor: default; border-color: transparent; color: var(--qs-teal-text); }
-.gr-tabs { position: sticky; top: 22px; flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 20px; background: var(--panel); border: 1px solid var(--line); }
+.gr-tabs { box-sizing: border-box; width: 88px; position: sticky; top: var(--qs-content); flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 20px; background: var(--panel); border: 1px solid var(--line); }
 .gr-tab { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 70px; padding: 10px 4px 8px; border-radius: 14px; background: none; border: 1px solid transparent; color: var(--soft); }
 .gr-tab .lb { font: 700 11px var(--qs-body); letter-spacing: .14em; text-transform: uppercase; }
 .gr-tab:hover { background: var(--hover); color: var(--text); }
@@ -137,7 +127,7 @@
 .gr-tab .lands { position: absolute; top: 5px; right: 6px; line-height: 0; color: var(--soft); }
 @media (max-width: 900px) {
   .gr-body { flex-direction: column-reverse; align-items: stretch; }
-  .gr-tabs { position: static; flex-direction: row; justify-content: space-between; }
+  .gr-tabs { position: static; flex-direction: row; justify-content: space-between; width: auto; }
   .gr-tab { flex: 1; width: auto; }
 }
 
