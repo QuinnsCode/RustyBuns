@@ -224,6 +224,11 @@
         "line": "A small business site on the built-in CMS: its words and news posts are JSON files you edit as forms and translate, with no code to touch."
       },
       {
+        "app": "secret-relay",
+        "name": "Secret Relay",
+        "line": "Rotate a Worker's secret from a public board with no redeploy: locked and signed post-quantum, and five try-to-break-it cards that run the real checks."
+      },
+      {
         "app": "hyperlamp",
         "name": "Hyperlamp",
         "line": "A tesseract traced by 512 lava lamps, where every wax bubble holds the tesseract again: click a lamp to focus it, Tab to walk the edges, click again to fall into its bubble."

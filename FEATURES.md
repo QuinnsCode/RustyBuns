@@ -559,6 +559,16 @@ Tell me if you want more support here.
 
 </details>
 
+### Rotate a Worker's secret from a public board, post-quantum
+
+Change a secret without a redeploy. You post a locked, signed note to a public board, and only your Worker can open it. There is no secrets server.
+
+<details><summary>More</summary>
+
+`@rustybuns/secret-relay` locks each note with X25519 + ML-KEM-768 and signs it with Ed25519 + ML-DSA-65. Both halves must hold, so a note collected today stays shut when quantum computers arrive. Each note names the one before it and has an end time. The Worker refuses a replay, a forged signature, a fork, a skipped number and an expired note, and keeps its last good value. The board is any JSON file served over HTTPS. Each env has its own keys and its own board. See [apps/secret-relay](apps/secret-relay/README.md): press rotate, the Worker uses the new value, and five "try to break it" cards run the real checks. Setup is five steps. The [Limits](packages/secret-relay/README.md#limits) section is honest: the unlock key is still one secret.
+
+</details>
+
 ### qCRM: a booking link that puts the meeting on the contact
 
 Send a lead one link. They pick a free slot on their own clock, and the meeting is on their contact in your CRM.

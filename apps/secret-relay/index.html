@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Secret relay</title>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Secret relay</h1>
+      <p class="lede">Change a Worker's secret without a redeploy. Locked, signed notes go on a public board, and only this Worker can open them. Post-quantum: X25519 + ML-KEM-768 to lock, Ed25519 + ML-DSA-65 to sign.</p>
+    </header>
+    <section class="flow">
+      <article class="panel">
+        <h2><span class="ico" data-icon="key"></span>Sealer</h2>
+        <p class="muted">Makes a new value, locks it to the Worker and signs it.</p>
+        <button id="rotate" class="primary"><span class="ico" data-icon="rotate"></span>Rotate</button>
+        <p class="small" id="sealed">&nbsp;</p>
+      </article>
+      <article class="panel">
+        <h2><span class="ico" data-icon="board"></span>Public board</h2>
+        <p class="big" id="board-head">-</p>
+        <p class="small muted" id="board-size">&nbsp;</p>
+        <a class="small" href="/board.json" target="_blank" rel="noopener">board.json</a>
+      </article>
+      <article class="panel">
+        <h2><span class="ico" data-icon="server"></span>Worker</h2>
+        <p class="big" id="worker-seq">-</p>
+        <p class="small"><span class="muted">Value fingerprint</span> <code id="worker-fp">-</code></p>
+        <p class="small muted" id="worker-checked">&nbsp;</p>
+      </article>
+    </section>
+    <h2 class="cards-title">Try to break it</h2>
+    <section class="cards" id="cards"></section>
+    <p class="small muted foot" id="mode">&nbsp;</p>
+  </main>
+  <script type="module" src="/src/page.ts"></script>
+</body>
+</html>
