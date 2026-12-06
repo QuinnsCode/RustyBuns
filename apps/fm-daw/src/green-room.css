@@ -1,6 +1,6 @@
 /* The Green Room (src/green-room.ts): the app column on the left, folding down to a coloured button per section, your
    places and the lanes' dashboards in the middle, their tabs on a rail at the right. Dark and calm, the lanes' colours only where they mean something. */
-#green { --bg: #121014; --panel: #1b181e; --line: #2c2731; --soft: #a79db0; --text: #f4ede4;
+#green { --gr-row: 40px; --bg: #121014; --panel: #1b181e; --line: #2c2731; --soft: #a79db0; --text: #f4ede4;
   display: flex; min-height: 100vh; min-height: 100svh; background: var(--bg); color: var(--text); font: 400 15px/1.45 var(--qs-body), system-ui, sans-serif; }
 #green a { color: inherit; text-decoration: none; }
 #green button { font: inherit; color: inherit; cursor: pointer; }
@@ -34,7 +34,7 @@
 .gr-sec.drop-before { box-shadow: 0 -2px 0 #fb923c; }
 .gr-sec.drop-after { box-shadow: 0 2px 0 #fb923c; }
 .gr-sec.dragging { opacity: .4; }
-.gr-head { display: flex; align-items: center; gap: 2px; padding: 10px 2px 2px; cursor: grab; }
+.gr-head { box-sizing: border-box; min-height: var(--gr-row); display: flex; align-items: center; gap: 2px; padding: 10px 2px 2px; cursor: grab; }
 .gr-head .grip { color: #5d5464; line-height: 0; }
 .gr-head .fold { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; background: none; border: 0; padding: 4px; text-align: left; }
 .gr-head .fold b { font-size: 11px; letter-spacing: .16em; font-weight: 700; color: var(--tone, #bfb3c4); text-transform: uppercase; white-space: nowrap; }
@@ -56,16 +56,20 @@
 .gr-sec .star[aria-pressed="true"] svg { fill: currentColor; }
 .gr-sec .empty { font-size: 13px; color: #8a8090; padding: 4px 8px 6px; }
 .gr-foot { margin-top: auto; padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
-.gr-saved { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #8a8090; padding: 0 6px; }
+.gr-saved { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #8a8090; padding: 0 6px; white-space: nowrap; }
 .gr-saved svg { color: #4ade80; flex: 0 0 auto; }
-.gr-icons { display: flex; align-items: center; gap: 12px; padding: 9px; border-radius: 12px; background: transparent; border: 1px solid var(--line); color: #bfb3c4; }
+.gr-icons { display: flex; align-items: center; gap: 12px; white-space: nowrap; padding: 9px; border-radius: 12px; background: transparent; border: 1px solid var(--line); color: #bfb3c4; }
 .gr-icons svg { flex: 0 0 auto; }
 
-/* just icons: by choice, or always on a narrow screen (the page draws a button per section then) */
+/* just icons: by choice, or always on a narrow screen (the page draws a button per section then). Nothing moves up or
+   down: each section's button is its folded head's row (--gr-row) at the same height, and the words that go keep their
+   line, at no width, so the logo, the saved line and the toggle stay where they were. */
 #green.icons .gr-nav { flex-basis: 68px; align-items: center; }
-#green.icons :is(.gr-logo b, .gr-saved, .gr-icons span) { display: none; }
-#green.icons .gr-sections { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 8px; }
-.gr-master { background: none; border: 0; padding: 2px; border-radius: 14px; line-height: 0; }
+#green.icons .gr-logo b { display: none; }
+#green.icons :is(.gr-saved, .gr-icons) { gap: 0; }
+#green.icons :is(.gr-saved, .gr-icons) > span { width: 0; overflow: hidden; }
+#green.icons .gr-sections { display: flex; flex-direction: column; align-items: center; }
+.gr-master { box-sizing: border-box; height: var(--gr-row); display: flex; align-items: center; background: none; border: 0; padding: 0 2px; border-radius: 14px; line-height: 0; }
 #green.icons .gr-icons { justify-content: center; }
 @media (max-width: 720px) {
   #green .gr-nav { flex-basis: 60px; padding: 10px 6px; }

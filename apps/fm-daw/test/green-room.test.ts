@@ -1,7 +1,7 @@
 // The Green Room (#green-room), the way a signed-in person meets it in headless Chrome: /door.html opens it instead of
 // the three-lane door, every app is in the column, a star moves an app into Favorites and a reload keeps it; Home shows
 // your studio and places with their pictures, a place pins from the picker, Learn becomes the tab you land on; the
-// column folds to a button per section, which opens that section's apps. ?map=1 still opens the door.
+// column folds to a button per section, with nothing moving up or down, which opens that section's apps. ?map=1 still opens the door.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab, until as pageUntil } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite } from "./browser-kit.ts";
@@ -62,7 +62,17 @@ test.skipIf(!hasChrome)("signed in, the door is the Green Room: star an app, pin
     // Studio moves up, Learn folds, the column goes to its buttons
     await tab.eval(`document.querySelector('[data-sec="studio"] .mv').click()`);
     await tab.eval(`document.querySelector('[data-sec="learn"] .fold').click()`);
+    // every section folded, nothing in the column moves up or down when it goes to icons: each section's button is its
+    // head's row, and the logo, the saved line and the toggle stay put
+    await tab.eval(`for (const s of ["favorites", "recent", "studio", "event"]) document.querySelector('[data-sec="' + s + '"] .fold').click()`);
+    const rows = (each: string) => tab.eval<number[][]>(`["${each}", ".gr-logo", ".gr-saved", ".gr-icons"].flatMap((q) => [...document.querySelectorAll(q)])
+      .map((el) => { const r = el.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; })`);
+    const full = await rows(".gr-head");
+    expect(full).toHaveLength(8);
     await tab.eval(`document.querySelector('.gr-icons').click()`);
+    const icons = await rows(".gr-master");
+    const shift = icons.map(([top, h], i) => Math.max(Math.abs(top! - full[i]![0]!), Math.abs(h! - full[i]![1]!)));
+    expect(Math.max(...shift), JSON.stringify({ full, icons })).toBeLessThanOrEqual(1);
     g = await tab.eval<Green>("qgreen.state()");
     expect(g.sections.map((s) => s.id)).toEqual(["favorites", "recent", "studio", "learn", "event"]);
     expect(g.icons).toBe(true);
