@@ -16,12 +16,15 @@
 //
 // --size WxH (default 1280x720), --mobile (phone size, touch, 2x), --settle <ms> (default 3000) to wait before the
 // expression, --url <http://...> to use a server already running instead of starting one, --shot <file.png>.
+// Every look also checks for fingernails (scripts/fingernails.ts: a rounded box with a border on some sides only, which
+// curls round its corners) and fails when it finds one.
 // --before-after <dir> (#5909) shoots the app twice, as `--base` (default origin/main) has it and as the working tree
 // has it, and writes before.png, after.png and before-after.html (both side by side, one file) there. The base copy
 // is the app's own folder only: packages/ and node_modules are the working tree's. With --push (#5951) the PNGs also go
 // to the shots branch of the private manual-run repo (scripts/pr-shots.ts), and it prints the "Before / after" markdown a
 // PR that changes how an app looks pastes into its body.
 // The expression is the body of an async function: `await` and statements work, and its last expression (or a `return`) is the answer.
+import { FINGERNAILS } from "./fingernails.ts";
 import { existsSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { esc } from "../packages/util/src/index.ts";
@@ -201,6 +204,9 @@ if (import.meta.main) {
       try { console.log(show(await tab.eval(`(async () => {\n${asyncBody(p.js)}\n})()`))); }
       catch (e) { console.log(`error: ${(e as Error).message.split("\n")[0]}`); code = 1; }
     }
+    // fingernails (scripts/fingernails.ts) are never right: every look checks for them
+    const nails = await tab.eval<string[]>(FINGERNAILS).catch(() => []);
+    if (nails.length) { console.log(`fingernails (${nails.length}): rounded boxes with a one-sided border; give them a full ring or a raised edge\n  ${nails.slice(0, 12).join("\n  ")}`); code = 1; }
     let png: Uint8Array | undefined;
     if (shot) {
       const { data } = await tab.call("Page.captureScreenshot", { format: shot.endsWith(".jpg") ? "jpeg" : "png", quality: 80 });

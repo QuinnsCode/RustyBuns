@@ -79,7 +79,14 @@
 #green dialog header h2 { flex: 1; display: flex; align-items: center; gap: 12px; margin: 0; font: 400 22px var(--qs-head); }
 #green dialog .x { background: none; border: 0; padding: 6px; line-height: 0; color: var(--soft); border-radius: 10px; }
 #green dialog .x:hover { background: #2a2530; color: var(--text); }
-.gr-fly { width: min(360px, calc(100vw - 24px)); border-top: 3px solid var(--tone) !important; }
+/* raised, not striped: a full ring lit in the section's colour from the top and fading round the sides (never a border
+   on one side of a rounded box, scripts/fingernails.ts), and a lift under it */
+.gr-fly { width: min(360px, calc(100vw - 24px)); position: relative; overflow: visible;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tone) 9%, var(--panel)), var(--panel) 90px) !important;
+  box-shadow: 0 1px 0 1px #000, 0 30px 80px #000c !important; }
+.gr-fly::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tone) 75%, transparent), #ffffff14 45%, #ffffff0a);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
 .gr-fly ul { list-style: none; margin: 0; padding: 4px 10px 14px; }
 .gr-fly li { display: flex; align-items: center; }
 .gr-fly .app { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 6px 8px; border-radius: 12px; }

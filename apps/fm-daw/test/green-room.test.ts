@@ -6,6 +6,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab, until as pageUntil } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite } from "./browser-kit.ts";
 import { DOOR, PATHS } from "../src/paths.ts";
+import { FINGERNAILS } from "../../../scripts/fingernails.ts";
 
 setDefaultTimeout(180_000);
 useBrowser();
@@ -70,6 +71,7 @@ test.skipIf(!hasChrome)("signed in, the door is the Green Room: star an app, pin
     expect(g.masters).toEqual(["favorites", "recent", "studio", "learn", "event"]);
     const fly = await tab.eval<Green["fly"]>("qgreen.fly('studio')");
     expect(fly!.apps).toContain("amps");
+    expect(await tab.eval<string[]>(FINGERNAILS)).toEqual([]); // no rounded box with a one-sided border, pop-up open
     await tab.eval("document.querySelector('.gr-fly').close(); document.querySelector('.gr-icons').click()");
     expect((await tab.eval<Green>("qgreen.state()")).sections.find((s) => s.id === "learn")!.folded).toBe(true);
 
