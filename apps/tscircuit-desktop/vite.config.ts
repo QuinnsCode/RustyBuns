@@ -33,6 +33,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "circuit-json-to-altium": resolve(__dirname, "src/stubs/unavailable.ts"),
+      "circuit-json-to-step": resolve(__dirname, "src/stubs/unavailable.ts"),
       "@tscircuit/system-block-viewer": resolve(__dirname, "src/stubs/cdn-viewers.tsx"),
       "@tscircuit/drawing-viewer": resolve(__dirname, "src/stubs/cdn-viewers.tsx"),
     },
