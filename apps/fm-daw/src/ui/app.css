@@ -100,7 +100,7 @@ h2 { font: 600 1.2rem/1.1 var(--silk); margin: 0; }
 
 /* ---- body ---- */
 .body { position: relative; display: grid; grid-template-columns: 236px minmax(0, 1fr) 60px; min-height: 0; }
-.tracks { display: grid; align-content: start; gap: 2px; padding: 16px 10px; background: var(--panel); border-right: 1px solid var(--edge); overflow-y: auto; min-height: 0; }
+.tracks { display: flex; flex-direction: column; gap: 2px; padding: 16px 10px; background: var(--panel); border-right: 1px solid var(--edge); overflow-y: auto; min-height: 0; }
 .track { display: grid; grid-template-columns: 1fr auto auto; gap: 3px; align-items: center; border-radius: 4px; }
 .track-name {
   display: flex; align-items: center; gap: 8px; text-align: left; padding: 8px 8px 8px 10px;
@@ -110,6 +110,24 @@ h2 { font: 600 1.2rem/1.1 var(--silk); margin: 0; }
 .track-name::before { content: ""; flex: none; width: 4px; align-self: stretch; border-radius: 2px; background: var(--track); }
 .track-name .take-mark { margin-left: 6px; color: color-mix(in srgb, var(--track) var(--track-text), var(--ink)); flex: none; }
 .track-name .kind { margin-left: auto; font: 600 .7rem var(--silk); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+/* the dot for each person on a track (src/presence.ts), in their chat colour */
+.track-who { flex: none; width: 10px; height: 10px; margin-left: 6px; border-radius: 50%; background: var(--who); box-shadow: 0 0 0 2px var(--panel); }
+.track-who + .track-who { margin-left: -3px; }
+/* "In the sesh": who's in, Invite, the last chat line and a box to say something (Sesh.tsx) */
+.sesh { flex: none; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--edge); display: grid; gap: 7px; }
+/* the lesson button floats bottom left (studio/lesson-card.css): the strip's say box sits above it */
+body:has(.lesson-ask.lesson-float) .sesh { margin-bottom: 46px; }
+.sesh-head { display: flex; align-items: center; gap: 6px; }
+.sesh-head .silk { flex: 1; font: 600 .7rem var(--silk); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+.ghost.sesh-invite { min-height: 26px; padding: 0 10px; border-radius: 999px; font-size: .75rem; }
+.sesh-people { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.sesh-people li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sesh .avatar { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--who); color: var(--bg); font: 700 .68rem/24px var(--body); text-align: center; }
+.sesh-name { flex: 1; min-width: 0; font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sesh-on { flex: none; font-size: .75rem; }
+.sesh-last { all: unset; cursor: pointer; font-size: .75rem; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sesh-last:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
+.sesh-say input { width: 100%; box-sizing: border-box; height: 30px; padding: 0 10px; background: var(--raised); border: 1px solid var(--edge); border-radius: 999px; color: var(--ink); font: .8rem var(--body); }
 .track.sel .track-name { background: color-mix(in srgb, var(--track) 22%, var(--raised)); }
 .ms { width: 26px; height: 26px; border: 1px solid var(--edge); border-radius: 3px; background: var(--raised); font: 700 .78rem var(--silk); color: var(--dim); }
 .ms.on { background: var(--warn); color: #1b1300; border-color: var(--warn); }
@@ -298,7 +316,8 @@ h2 { font: 600 1.2rem/1.1 var(--silk); margin: 0; }
   .transport { order: 3; flex-basis: 100%; justify-content: flex-start; overflow-x: auto; }
   .transport .master .silk, .transport .meter { display: none; }
   .body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
-  .tracks { display: flex; gap: 6px; padding: 8px 10px; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid var(--edge); }
+  .sesh { display: none; }
+  .tracks { display: flex; flex-direction: row; gap: 6px; padding: 8px 10px; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid var(--edge); }
   .track { flex: none; }
   .track .kind, .track .ms { display: none; }
   .center { padding: 8px 8px 0; }
@@ -334,6 +353,29 @@ h2 { font: 600 1.2rem/1.1 var(--silk); margin: 0; }
 .xy .puck { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: var(--track); box-shadow: 0 0 10px var(--track); pointer-events: none; }
 .xy .axis { position: absolute; font: 600 .66rem var(--silk); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); pointer-events: none; }
 .bend { width: 220px; accent-color: var(--track); }
+/* Perform on many tracks: a column per track, six across, more scroll sideways */
+.perform-view { display: grid; gap: 12px; min-width: 0; }
+.perf-cols { --gap: 8px; display: grid; grid-auto-flow: column; grid-auto-columns: max(150px, calc((100% - 5 * var(--gap)) / 6)); gap: var(--gap);
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding-bottom: 4px; }
+.perf-col { display: grid; gap: 8px; align-content: start; min-width: 0; padding: 8px; scroll-snap-align: start; background: var(--raised); border: 1px solid var(--edge); border-radius: 10px; }
+.perf-col.on { box-shadow: 0 0 0 2px var(--track); }
+.perf-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.perf-name { flex: 1; min-width: 0; padding: 2px 0; border: 0; background: none; color: var(--track); font: 400 .85rem var(--display, inherit); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.perf-col .arm { flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: radial-gradient(circle, var(--edge) 0 5px, transparent 6px); }
+.perf-col .arm.takes { background: radial-gradient(circle, color-mix(in srgb, var(--hot) 45%, var(--edge)) 0 5px, transparent 6px); }
+.perf-col .arm.on { background: radial-gradient(circle, var(--hot) 0 5px, transparent 6px); }
+.perf-col .xy { width: 100%; height: 96px; }
+.knobs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.knob { display: grid; justify-items: center; gap: 2px; min-width: 0; }
+.knob .silk { max-width: 100%; overflow: hidden; font-size: .6rem; letter-spacing: .02em; white-space: nowrap; text-overflow: ellipsis; }
+.knob .dial { position: relative; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--edge); background: var(--panel); touch-action: none; cursor: ns-resize; transform: rotate(var(--turn)); }
+.knob .dial::after { content: ""; position: absolute; left: 11px; top: 2px; width: 2px; height: 9px; border-radius: 1px; background: var(--track); }
+.knob .dial:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.knob.learn .dial { border-color: var(--dim); }
+.knob.learn.armed .dial { border-color: var(--hot); }
+.perf-col .stut { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+.perf-col .stut button { min-width: 0; padding: 4px 0; font-size: .7rem; touch-action: none; user-select: none; }
+.dev-card[data-dev="perform"] { flex-basis: min(1100px, 95%); }
 @media (max-width: 760px) {
   .perform { grid-template-columns: 1fr; }
   .xy, .bend { width: 100%; }

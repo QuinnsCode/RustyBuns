@@ -7,6 +7,7 @@ import { FullCard } from "./Full.tsx";
 import { ChatDock, useChat } from "./Chat.tsx";
 import { LockButton } from "./Lock.tsx";
 import { People } from "./People.tsx";
+import { NOT_NAMED, SeshStrip, TrackDots } from "./Sesh.tsx";
 import { opNeeds, type Can, type GrantServer } from "../grants.ts";
 import { mayHere } from "../guest-list.ts";
 import type { GuestList } from "@rustybuns/util/guests";
@@ -214,6 +215,8 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   const [bounce, setBounce] = useState<{ busy: boolean; path?: string; saved?: boolean; error?: string; decks?: boolean; missed?: string[] }>({ busy: false });
   /** The track the input records onto while recording, or null with the input off. */
   const [armed, setArmed] = useState<number | null>(null);
+  /** The Perform columns armed: Rec keeps their moves (none: the selected track's). This page's, not saved or shared. */
+  const [perfArmed, setPerfArmed] = useState<number[]>([]);
   const armedRef = useRef<number | null>(null);
   armedRef.current = armed;
   const [inputNote, setInputNote] = useState<string | null>(null);
@@ -263,6 +266,8 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   const [grants, setGrants] = useState<GrantServer | null>(null);
   // the guest list (src/guest-list.ts): someone on it gets their role's grants
   const [guests, setGuests] = useState<GuestList | null>(null);
+  // who's in and the track each is on (src/presence.ts), for the strip under the track list and the dots on the tracks
+  const [tracksOn, setTracksOn] = useState<Record<string, number | null>>({});
   // ---- the desk beyond the tracks (src/mixer.ts): a channel for each player the live line plays sound for, and the
   // aux 2 return over what the sesh's gear room has cabled into it ----
   const [heard, setHeard] = useState<number[]>([]);
@@ -276,8 +281,8 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   const allowed = { play: may1("play"), edit: may1("edit"), mix: may1("mix"), lights: may1("lights"), speak: may1("speak"), lead: may1("lead") };
   // a grant of some tracks plays the selected track when it is one of them
   const locked = !may1("play", selected);
-  const live = useRef({ selected, octave, recording, gridIdx, strength, inputQ, view, transportOn, countIn, repeat, bend, locked, floor, allowed });
-  live.current = { selected, octave, recording, gridIdx, strength, inputQ, view, transportOn, countIn, repeat, bend, locked, floor, allowed };
+  const live = useRef({ selected, octave, recording, gridIdx, strength, inputQ, view, transportOn, countIn, repeat, bend, locked, floor, allowed, perfArmed });
+  live.current = { selected, octave, recording, gridIdx, strength, inputQ, view, transportOn, countIn, repeat, bend, locked, floor, allowed, perfArmed };
 
   const send = (m: ToWorklet, transfer?: Transferable[]) => audioRef.current?.send(m, transfer);
 
@@ -465,8 +470,11 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);
 
-  /** One of your Perform moves: heard now, and kept as automation if you're recording. */
-  const move = (track: number, i: number, v: number, was: number) => send({ t: "move", track, i, v, was });
+  /** One of your Perform moves: heard now, and kept as automation if you're recording and its track takes moves (armed, or selected with none armed). */
+  const move = (track: number, i: number, v: number, was: number) => {
+    const { perfArmed: a, selected: s } = live.current;
+    if (track === MASTER || (a.length ? a.includes(track) : track === s)) send({ t: "move", track, i, v, was });
+  };
 
   async function startAudio() {
     setStartError(null);
@@ -544,10 +552,10 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
         view: viewRef.current, editAs: editAsRef.current,
         audio: audioRef.current?.ctx.state ?? null, playing: live.current.transportOn, selected: live.current.selected, peak: Math.max(lastTick().peakL, lastTick().peakR), out: out(), sides: sides(),
         line: Object.fromEntries(linePeaks.current),
-        bars: proj.current.bars, song: proj.current.song ?? null, bpm: proj.current.bpm, recording: live.current.recording, armed: armedRef.current,
+        bars: proj.current.bars, song: proj.current.song ?? null, bpm: proj.current.bpm, recording: live.current.recording, armed: armedRef.current, perfArmed: live.current.perfArmed,
         tracks: proj.current.tracks.map((tr, i) => {
           const shown = (p: TrackPlugin, s: PluginShown | undefined) => ({ name: p.name, path: p.path, web: !!p.web, starting: s?.starting ?? true, error: s?.error ?? null, site: s?.site ?? null, sliders: (s?.params ?? []).map((q) => ({ name: q.name, value: q.value })) });
-          return { name: tr.name, mute: tr.mute, level: tr.params[P.GAIN], notes: tr.notes.length, take: clipsOf(tr)[0] ? { beat: clipsOf(tr)[0].beat, seconds: clipsOf(tr)[0].frames / TAKE_RATE } : null, clips: clipsOf(tr), plays: tr.voiceless ? "none" : tr.plugin ? shown(tr.plugin, pump.current?.state.get(i)) : "fm", insert: tr.insert ? shown(tr.insert, fxPump.current?.state.get(i)) : null };
+          return { name: tr.name, mute: tr.mute, level: tr.params[P.GAIN], notes: tr.notes.length, moves: (tr.auto ?? []).map((l) => ({ i: l.i, pts: l.pts.length })),take: clipsOf(tr)[0] ? { beat: clipsOf(tr)[0].beat, seconds: clipsOf(tr)[0].frames / TAKE_RATE } : null, clips: clipsOf(tr), plays: tr.voiceless ? "none" : tr.plugin ? shown(tr.plugin, pump.current?.state.get(i)) : "fm", insert: tr.insert ? shown(tr.insert, fxPump.current?.state.get(i)) : null };
         }),
       }),
       start: startAudio,
@@ -615,6 +623,11 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   const [attempt, setAttempt] = useState(0);
   // solo: off the sesh, playing your own project; it's saved in this browser and never sent
   const [solo, setSolo] = useState(asked !== null);
+  // the room hears which track you're on (said again on each reconnect by net.ts)
+  useEffect(() => { net.current?.onTrack(solo ? null : selected); }, [selected, solo, netStatus.state]);
+  // you're on your track here at once, and listed before the room has heard you (offline too)
+  const you = chat.view.you ?? NOT_NAMED;
+  const onNow = useMemo(() => ({ ...(netStatus.state === "online" ? tracksOn : {}), [you]: selected }), [tracksOn, netStatus.state, you, selected]);
   // a plugin track playing here goes to the sesh too, as sound: nobody else has the plugin (src/studio/plugin-line.ts)
   const online = !solo && netStatus.state === "online";
   useEffect(() => {
@@ -646,6 +659,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
       onChat: chat.onChat,
       onGrants: setGrants,
       onGuests: setGuests,
+      onTracksOn: setTracksOn,
       onStudio(m) {
         // a bench pedal's board: read here, so the aux 2 return plays its circuit (a new patch object: aux 2 is worked out again)
         if (m.t === "studio-board") { if (boardIn(m.board)) setPatch({ ...studio.current.patch }); return; }
@@ -820,8 +834,8 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   }
 
   // ---- performance: not saved, not undone ----
-  function setRepeat(beats: number) {
-    move(live.current.selected, LANE_STUTTER, beats, live.current.repeat);
+  function setRepeat(beats: number, track = live.current.selected) {
+    move(track, LANE_STUTTER, beats, live.current.repeat);
     setRepeatState(beats); send({ t: "repeat", beats }); live1({ t: "repeat", beats, ...band.stamp() });
   }
   function setBend(semis: number) {
@@ -1073,9 +1087,11 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   const device = (d: Device): React.ReactNode => {
     switch (d) {
       case "perform": return (
-        <Perform track={t} color={color} repeat={repeat} bend={bend} onRepeat={setRepeat} onBend={setBend}
+        <Perform tracks={project.tracks} colors={project.tracks.map((_, i) => trackColor(i))} selected={selected} armed={perfArmed}
+          repeat={repeat} bend={bend} onRepeat={(track, beats) => setRepeat(beats, track)} onBend={setBend} onSelect={setSelected}
+          onArm={(track, on) => setPerfArmed((a) => (on ? [...a.filter((x) => x !== track), track] : a.filter((x) => x !== track)))}
           onParam={(i, v) => commit({ t: "param", track: selected, i, v }, { group: `p:${selected}:${i}` })}
-          onPad={(i, v) => { move(selected, i, v, t.params[i]); commit({ t: "param", track: selected, i, v }, { group: `p:${selected}:${i}` }); }}
+          onPad={(track, i, v) => { move(track, i, v, proj.current.tracks[track].params[i]); commit({ t: "param", track, i, v }, { group: `p:${track}:${i}` }); }}
           onLanes={(lanes) => commit({ t: "auto", track: selected, lanes })} />
       );
       case "groove": return (
@@ -1314,12 +1330,16 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
           {project.tracks.map((tr, i) => (
             <div key={i} className={`track${i === selected ? " sel" : ""}${imports.dropOn === i ? " drop" : ""}`} style={{ "--track": trackColor(i) } as React.CSSProperties} {...imports.dropProps(i, win.from)}>
               <button className="track-name" data-track={i} onClick={() => { setSelected(i); }} onDoubleClick={() => audition(i)}>
-                {i < 10 && <kbd>{(i + 1) % 10}</kbd>} {tr.name}{clipsOf(tr).length > 0 && <TakeMark />}<span className="kind" title={tr.voiceless ? "No instrument: its notes go out, silent here" : undefined}>{tr.voiceless ? "midi" : tr.plugin ? "plugin" : tr.kind}</span>
+                {i < 10 && <kbd>{(i + 1) % 10}</kbd>} {tr.name}{clipsOf(tr).length > 0 && <TakeMark />}{!solo && <TrackDots who={Object.keys(onNow).filter((w) => onNow[w] === i)} chat={chat.view} you={you} />}<span className="kind" title={tr.voiceless ? "No instrument: its notes go out, silent here" : undefined}>{tr.voiceless ? "midi" : tr.plugin ? "plugin" : tr.kind}</span>
               </button>
               <button className={tr.mute ? "ms on" : "ms"} aria-pressed={tr.mute} onClick={() => commit({ t: "track", track: i, mute: !tr.mute })} title="Mute">M</button>
               <button className={tr.solo ? "ms solo on" : "ms solo"} aria-pressed={tr.solo} onClick={() => commit({ t: "track", track: i, solo: !tr.solo })} title="Solo">S</button>
             </div>
           ))}
+          {roomName() && !solo && (
+            <SeshStrip on={onNow} chat={chat.view} you={you} trackNames={project.tracks.map((x) => x.name)} online={netStatus.state === "online" && !!chat.view.you} quiet={!allowed.speak} locked={!!netStatus.locked}
+              onSay={(text) => net.current?.chat({ t: "say", text })} onOpenChat={() => { if (!chat.me.chat.open) chat.update({ ...chat.me, chat: { ...chat.me.chat, open: true } }); }} />
+          )}
         </nav>
 
         <main className="center">
