@@ -48,8 +48,11 @@ export const FIELDS = "number,title,url,state,isDraft,mergeable,mergeStateStatus
 
 export interface Outcome { name: string; outcome: "pass" | "fail" | "skip" | "pending" | "other"; seconds?: number; url?: string }
 
+/** One check as `outcomes` reads it: a rollup entry from `gh pr view` or from GraphQL (live/checks-done.ts). */
+export interface Check { name?: string; status?: string; conclusion?: string; detailsUrl?: string; context?: string; state?: string; startedAt?: string; completedAt?: string }
+
 /** Each check as pass / fail / skip / pending, in rollup order. */
-export function outcomes(pr: Pr): Outcome[] {
+export function outcomes(pr: { statusCheckRollup: readonly Check[] }): Outcome[] {
   return pr.statusCheckRollup.map((c) => {
     const name = c.name ?? c.context ?? "?", url = c.detailsUrl;
     const verdict = (c.conclusion ?? c.state ?? "").toUpperCase();
@@ -285,6 +288,14 @@ export async function failedLog(url: string | undefined, keep = 40): Promise<str
 
 if (import.meta.main) {
   const args = process.argv.slice(2), mi = args.indexOf("--minutes"), rest = args.filter((a, i) => !a.startsWith("--") && (mi < 0 || i !== mi + 1));
+  if (args.includes("--help") || args.includes("-h")) {
+    console.log(`bun run pr <number | branch> [--no-wait] [--minutes <m>]: a PR's checks in one call (it waits up to 20 min unless --no-wait).
+
+In Agent Office, after you push: run \`bun run pr <n> --no-wait\` once to see the checks start, then end your turn.
+Don't loop on it: Ester tells you once when every check has finished, "green" or "red: <job> › <test>" (apps/agent-office/live/checks-done.ts).
+Wait without --no-wait only outside the office, where nobody will tell you.`);
+    process.exit(0);
+  }
   const branch = rest.find((a) => !/^\d+$/.test(a)), n: number | string = Number(rest.find((a) => /^\d+$/.test(a))) || branch || 0;
   if (!n) { console.error("usage: bun run pr <number | branch> [--no-wait] [--minutes <m>]"); process.exit(2); }
   const wait = !args.includes("--no-wait"), minutes = Number(args[mi + 1]) || 20, until = Date.now() + minutes * 60_000;

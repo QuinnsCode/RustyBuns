@@ -3,7 +3,7 @@
 import type { Screen } from "../screens/read.ts";
 
 export type WorkerState = "working" | "idle" | "asking";
-export interface DemoWorker { name: string; state: WorkerState; task: string }
+export interface DemoWorker { name: string; state: WorkerState; task: string; /** its open PR, whose checks start pending */ pr?: number }
 export interface Account { login: string; /** false: GitHub no longer accepts its token, so Test turns the light red */ good: boolean; access?: "read" | "write" }
 export interface Run { phase: "idle" | "running" | "green" | "red"; /** seconds into the run when the page opens */ age?: number }
 
@@ -53,6 +53,7 @@ export const SCENARIOS: Record<string, Scenario> = {
   "writes-ask-pending": s("Gizmo's git push is held on an Allow / Deny / Always card; Always lets the next push through and lists the grant", [111], { ask: { who: "Gizmo", command: "git push origin office/gizmo-221a" }, workers: crew("asking", "working", "idle") }),
   "writes-grants": s("The GitHub writes switches: the office on, one repo on and one off; flip each, then Ask again", [7], { repos: [{ repo: "QuinnsCode/RustyBuns", on: true }, { repo: "QuinnsCode/other", on: false }] }),
   "box-first-run": s("The office in the box, first run: the shield opens the set-up page, the scroll the whole log, and the box reaching a host off its list waits on Deny / Always / Allow", [7], { box: { log: 40, held: "pypi.org" } }),
+  "checks-done": s("Gizmo and Byte each pushed a PR and ended their turn; flip a PR's checks on the stage and Ester tells its worker once", [7264], { workers: [{ name: "Gizmo", state: "idle", task: "Wire the setup page", pr: 201 }, { name: "Byte", state: "idle", task: "Fix the PR line", pr: 202 }] }),
   "wall-gitpath": s("gitpath with open PRs as cars between open and main; click a car to open its PR", [7], { screens: ["gitpath"], mervin: { phase: "green" }, ester: { phase: "green" } }),
   "wall-mervin": s("Mervin finished: conflicts avoided, file tiles, his running tally top right", [7], { screens: ["gitpath", "mervin", "ester"], keep: true, mervin: { phase: "green" }, ester: { phase: "idle" } }),
   "wall-ester-running": s("Ester mid-run: the clock ticks and the PR blocks pulse (it finishes green after about two minutes)", [], { screens: ["gitpath", "mervin", "ester"], mervin: { phase: "green" }, ester: { phase: "running", age: 45 } }),

@@ -30,6 +30,7 @@ export { startReaper } from "../live/reaper.ts";
 export { startCiLoop } from "../live/ci-loop.ts";
 import { spread, spreadNow } from "../live/spread.ts";
 export { startSpreadWatch } from "../live/spread.ts";
+export { startChecksWatch } from "../live/checks-done.ts";
 import { officeReload } from "../live/reload.ts";
 import { cpuWatch } from "../live/cpu.ts";
 import type { ContextReply } from "../live/replies.ts";
