@@ -331,3 +331,33 @@ test("a blow's twist swings the sasquatch back past square, then settles", async
   expect(Math.min(...yaw.slice(15, 40).map((y) => y * away))).toBeLessThan(-1.5);   // past square the other way
   expect(Math.abs(yaw.at(-1)!)).toBeLessThan(2);                     // and square again by 0.9 s
 }, 30_000);
+
+// #7198: beasts walk their own way. An ape walks low and pitched forward, its arms drawn down to the ground ahead; the
+// rest keep the plain walk.
+test("the sasquatch and the agropelter walk like apes, low and hunched, the arms down; the yeti walks the plain way", async () => {
+  const walk = async (id: string) => {
+    const c = ROSTER.find((x) => x.id === id)!;
+    const p = new Puppet(await beast(c.id), body(c), c.archetype), f = newMatch(c, c).f[0];
+    f.pos = { x: 0, y: 0, z: 0 }; f.vel = { x: 0, y: 0, z: 0 }; f.yaw = 0; f.onGround = true;
+    let tick = 0;
+    for (let i = 0; i < 60; i++) p.update(f, 1 / 60, tick++);
+    const hips0 = p.rootWorld().y, v = 0.8 * p.tall;   // a brisk walk for its size
+    f.vel = { x: v, y: 0, z: 0 };
+    let lean = 0, hips = 0, hands = 0;
+    for (let i = 0; i < 150; i++) {
+      f.pos.x += v / 60; p.update(f, 1 / 60, tick++);
+      if (i < 60) continue;
+      lean += p.group.children[0]!.rotation.z / 90; hips += p.rootWorld().y / 90;
+      const ls = p.limbsWorld(); hands += ls.reduce((a, l) => a + l.drawn.y, 0) / (ls.length || 1) / 90;
+    }
+    return { lean, drop: (hips0 - hips) / p.tall, hands: hands / p.tall, arms: p.limbsWorld().length };
+  };
+  const [sasquatch, agropelter, yeti] = await Promise.all(["sasquatch", "agropelter", "yeti"].map(walk));
+  for (const ape of [sasquatch!, agropelter!]) {
+    expect(ape.lean).toBeLessThan(-0.12);   // pitched forward over its arms (the plain walk leans about 0.03)
+    expect(ape.drop).toBeGreaterThan(0.04);  // down on bent knees
+  }
+  expect(agropelter!.arms).toBe(2);
+  expect(agropelter!.hands).toBeLessThan(0.25);  // the knuckles down by the feet, not swinging at the hips
+  expect(yeti!.lean).toBeGreaterThan(-0.06);
+}, 30_000);

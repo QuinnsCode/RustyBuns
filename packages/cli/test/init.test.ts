@@ -1,10 +1,10 @@
 import { test, expect, setDefaultTimeout } from "bun:test";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inferTsconfigAliases, detectPm, inferPostgres, viteProxyPaths, viteProxyTargets, proxyServers, type SiblingServer } from "../src/glue/infer.ts";
 import { parseWranglerToml, droppedWranglerKeys } from "../src/wrangler.ts";
-import { workspaceRoot } from "../src/glue/deploy-deps.ts";
+import { DEPLOY_DEPS, workspaceRoot } from "../src/glue/deploy-deps.ts";
 import { craProxy, viteConfig, vueCliProxy } from "../src/glue/port-vite.ts";
 import { assetIgnore } from "@rustybuns/shell-bun/assetsignore";
 
@@ -528,15 +528,32 @@ test("init: a proxy to two servers runs both, each with its own paths", () => {
   expect(server).toEqual([{ entry: "../api/server.js", paths: ["/api"] }, { entry: "../media/index.js", paths: ["/img", "/gif"], port: 8888 }]);
 });
 
-test.each([
-  ["never added: add deploy", VITE, "Run `bunx rustybuns add deploy` here first"],
-  ["listed but not installed (a pull added it): install", JSON.stringify({ ...JSON.parse(VITE), devDependencies: { ...JSON.parse(VITE).devDependencies, alchemy: "2.0.0-beta.77" } }), "package.json lists them but they aren't installed. Run `bun install`"],
-])("plan: Alchemy %s, not fix the config", (_, pkg, hint) => {
+test("plan: Alchemy listed but not installed (a pull added it): install, not fix the config, and not the shared tools", () => {
+  const pkg = JSON.stringify({ ...JSON.parse(VITE), devDependencies: { alchemy: "2.0.0-beta.77" } });
   const p = project({ "package.json": pkg, "bun.lock": "", "src/main.tsx": "" });
   expect(p.run("init").code).toBe(0);
   const r = p.run("plan");
   expect(r.code).toBe(1);
-  expect(r.out).toContain(`Alchemy and Effect aren't installed here. ${hint}`);
+  expect(r.out).toContain("Alchemy and Effect aren't installed here. package.json lists them but they aren't installed. Run `bun install`");
+  expect(r.out).not.toContain("installing the deploy tools");
+});
+
+test("plan: an app that never added Alchemy uses the shared tools folder, linked into .rustybuns", () => {
+  // A tools folder already installed (a fake Alchemy at the pinned version), so nothing downloads.
+  const home = mkdtempSync(join(tmpdir(), "rb-tools-home-"));
+  const mods = join(home, "tools", "deploy", DEPLOY_DEPS.alchemy!, "node_modules");
+  mkdirSync(join(mods, "alchemy", "bin"), { recursive: true });
+  writeFileSync(join(mods, ".rustybuns-tools"), "");
+  writeFileSync(join(mods, "alchemy", "package.json"), JSON.stringify({ name: "alchemy", version: DEPLOY_DEPS.alchemy }));
+  writeFileSync(join(mods, "alchemy", "bin", "cli.js"), "console.log('STUB alchemy');\n");
+  const p = project({ "package.json": VITE, "bun.lock": "", "src/main.tsx": "" });
+  expect(p.run("init").code).toBe(0);
+  const x = Bun.spawnSync(["bun", CLI, "plan", "--no-check"], { cwd: p.dir, env: { ...process.env, npm_config_user_agent: "", RUSTYBUNS_HOME: home } });
+  const out = x.stdout.toString() + x.stderr.toString();
+  expect(out).not.toContain("add deploy");
+  expect(out).not.toContain("installing the deploy tools");
+  expect(realpathSync(join(p.dir, ".rustybuns", "node_modules"))).toBe(realpathSync(mods));
+  rmSync(home, { recursive: true, force: true });
 });
 
 test("plan: a config that can't import @rustybuns/cli says how to install it", () => {

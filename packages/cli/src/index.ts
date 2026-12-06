@@ -66,6 +66,7 @@ import { sourceLayout, caseCollisions } from "./glue/source.ts";
 import { analyze, report } from "./glue/boundary.ts";
 import { generateBoundaryFiles, scaffoldDesktopPackage, wireBoundaryPlugin } from "./glue/desktop-scaffold.ts";
 import { installCommand, applyOverrides, workspaceRoot, deployDeps, ownDeploySet, pkgDeps, DEPLOY_DEPS } from "./glue/deploy-deps.ts";
+import { alchemyPackage, ensureDeployTools, toolsCommand } from "./deploy-tools.ts";
 import { workspacePrebuild } from "./glue/workspace-build.ts";
 import { Profiler } from "./profile.ts";
 import { adoptProblem, adoptQuestion, confirmAdopt, forceFresh, isolationFlags, ISOLATION_ARGS, modeLine, stateHoldsAdopted } from "./isolation.ts";
@@ -842,10 +843,10 @@ function ownAlchemy(): string | undefined {
 
 function alchemyCli(): string[] {
   if (existsSync("node_modules/.bin/alchemy")) return ["node_modules/.bin/alchemy"];
-  let pkg: string | undefined;
-  try { pkg = Bun.resolveSync("alchemy/package.json", process.cwd()); } catch { /* not installed */ }
-  // Bun's auto-install resolves from its global cache; that copy has no peers either.
-  const version = pkg && !pkg.includes("/.bun/install/cache/") ? JSON.parse(readFileSync(pkg, "utf8")).version : undefined;
+  // No Alchemy of the app's own: the shared tools folder's, installed the first time (deploy-tools.ts).
+  ensureDeployTools();
+  const pkg = alchemyPackage();
+  const version = pkg ? JSON.parse(readFileSync(pkg, "utf8")).version : undefined;
   if (version && (version === DEPLOY_DEPS.alchemy || version === ownAlchemy())) return ["node", join(dirname(pkg!), "bin", "cli.js")];
   throw new Error(version
     ? `this project has alchemy ${version}, not the pinned ${DEPLOY_DEPS.alchemy} or one package.json pins exactly. Run \`rustybuns add deploy\` to pin it.`
@@ -857,9 +858,8 @@ function alchemyCli(): string[] {
  * against the installed alchemy's `engines.node`. No alchemy package here (a stub) or no node: skip.
  */
 function checkNode() {
-  let pkg: string;
-  try { pkg = Bun.resolveSync("alchemy/package.json", process.cwd()); } catch { return; }
-  if (pkg.includes("/.bun/install/cache/")) return;
+  const pkg = alchemyPackage();
+  if (!pkg) return;
   const r = Bun.which("node") ? Bun.spawnSync(["node", "--version"]) : null;
   const version = r?.success ? r.stdout.toString().trim() : "";
   if (!version) return;
@@ -1184,6 +1184,8 @@ const alchemy = (sub: string, rawArgs: string[]) => runScoped(Effect.gen(functio
   const moves = profiled && !offline ? transferNote(process.cwd(), cfg, stage) : null;
   if (moves) console.log(moves + "\n");
   if (profiled && !offline) guardDeploy(sub, cfg, stage, { force, allowDelete });
+  // The stack's type check and Alchemy both need the deploy tools: the app's own, or the shared folder's.
+  if (check || !offline) yield* step(async () => ensureDeployTools());
   if (sub !== "dev" && !offline) yield* step(async () => checkNode());
   if (check) yield* step(() => checkStack(prof, checker));
   const hash = yield* step(stackHash);
@@ -1545,6 +1547,7 @@ try {
     case "plan": await alchemy("plan", rest); break;
     case "drift": await alchemy("drift", rest); break;
     case "state": await stateCommand(rest); break;
+    case "tools": toolsCommand(rest); break;
     case "login": {
       // Connect a provider account to an Alchemy profile (~/.alchemy, shared by every app).
       const [name, ...flags] = rest;

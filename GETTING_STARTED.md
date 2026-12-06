@@ -48,9 +48,10 @@ pnpm exec rustybuns build desktop       # dist/<name>-<os>-<arch>
 ## 3. Cloudflare
 
 ```sh
-pnpm exec rustybuns add deploy            # pinned Alchemy + Effect
 pnpm exec rustybuns login cloudflare      # once per machine
 ```
+
+The first `plan` installs the deploy tools (Alchemy and Effect) once into `~/.rustybuns/tools`, shared by all your apps. To keep them in this app's own `package.json` instead, run `pnpm exec rustybuns add deploy`.
 
 **The first time, give the config a different `name` than your live app**, so the stack can't touch anything that already exists. If a `var` holds your live URL (an auth base URL, say), point it at `https://<name>.<account>.workers.dev`.
 

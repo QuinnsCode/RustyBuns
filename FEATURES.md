@@ -597,7 +597,7 @@ Your app needs neither Rust nor Bun: on the edge it is a plain Worker. The tool 
 
 TypeScript connects to all of the parts. Bun is the host on the desktop and on a box, and it can call directly into Rust. In the browser, the same Rust runs as WebAssembly.
 
-- **Deploy tools are opt-in.** A project that builds only the desktop binary does not run `add deploy`, and thus it does not get Alchemy or Effect.
+- **Deploy tools come when you deploy.** The first `plan`, `deploy` or `dev` in an app without Alchemy installs the pinned Alchemy + Effect set once into `~/.rustybuns/tools/deploy/<version>/` and links `.rustybuns/node_modules` to it. Every app on that version shares the one copy (about 575 MB), and an app that only builds the desktop binary never gets it. `add deploy` still puts the set in the app's own `package.json`, for an app that wants its own copy. `rustybuns tools` lists what is installed; `tools prune` removes old versions and `tools clean` removes all of it.
 - **Rust is an optional engine** with a TypeScript twin.
 - **Each deploy target is one Layer.** You can replace it with a different Layer or omit it.
 
@@ -1055,6 +1055,36 @@ A scene that the game selects becomes a memory when it plays to its end. The gam
 
 - Mythic Masters lists the tapes, arrivals, landmarks, sightings and first bindings in the journal's Regions chapter, under "Remembered".
 - Git Recon's menu offers the newsreel and the credits after you roll them at the top of the climb. It also offers each in-level set piece that you have seen to its end: the insertion, the strike, the roadster jump, the hovercraft, the landing craft, the barrage, the extraction and the others. A set piece is live gameplay and has no scene of its own, so `src/sim/rewatch.ts` builds its level again, stages the beat there, and plays it with scripted input (`?scene=jump` plays one by name).
+
+</details>
+
+### Come back to a saved game and know what to do next
+
+Open a saved journey and the game recaps it: where you are, the last thing that happened and the one thing to do now. That one thing stays on screen while you play.
+
+<details><summary>More</summary>
+
+- Mythic Masters works the objective out from the save alone with a pure function (`src/next.ts`), so a test can play it. The Book says the recap on a scrap of its paper and keeps the objective under the region's name, and a faint ink line on the map points at the stone. The line-up page says what bound cryptids are for, with a "use me for" line for each one. The words are in `content/next.json`.
+
+</details>
+
+### The Book speaks up while you walk
+
+After you have walked a while, the Book speaks unasked, in blood ink that bleeds out of its edge and writes across the top of the screen. Sometimes it says where to go next. Sometimes it is only hungry for more creatures. It never speaks close to a fight or a story scene, and it never pauses the game.
+
+<details><summary>More</summary>
+
+- Mythic Masters decides when with a pure, seeded scheduler (`src/chatter.ts`). It counts the steps walked and speaks only in a dead zone, with buffers around a fight, a beast close by, a story beat, an arrival and a lookout. There is a minimum gap and a soft maximum. `src/bleed.ts` draws the voice with no bubble and the quill's scratch. The lines are in `content/chatter.json`. Settings > Controls > Book chatter sets it to often, normal, rare or off.
+
+</details>
+
+### Beasts that walk their own way
+
+An ape-like beast walks like an ape: low on bent knees, pitched forward, rolling side to side, its arms hanging to the ground ahead and swinging with its steps. The agropelter's long arms flop and trail like rubber hoses.
+
+<details><summary>More</summary>
+
+- Mythic Masters keeps a table of gaits in `src/beasts.ts` (`gaitOf`), checked frame by frame against Muybridge's baboon walk (plate 747). The sasquatch and the agropelter walk as apes; every other beast keeps the plain walk. Only the drawn puppet changes; the fight sim doesn't.
 
 </details>
 

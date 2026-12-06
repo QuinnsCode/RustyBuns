@@ -97,13 +97,18 @@ Then edit it in codeSplitter and list it on eqosys: [the loop](notes/FULL_CIRCLE
 
 ### Why the install is big
 
-One example app installs about 1 GB on your computer. That is on purpose. Three things make it big:
+An app plus its deploy tools comes to about 1 GB. That is on purpose, and most of it is not new disk space. The big parts:
 
 | Part | About | Why it is there |
 |---|---|---|
-| Cloudflare's runtime (workerd) and the build tools | 470 MB | `dev` on your computer runs the same engine as Cloudflare, so what works here works when deployed |
-| Alchemy, the deploy tool | 500 MB | it can deploy to almost any cloud, so it brings tools for all of them |
+| A map of every AWS and Cloudflare API | 210 MB | Alchemy, the deploy tool, types every cloud it can reach. Its Cloudflare provider brings all 442 AWS services too. Alchemy itself is 10 MB |
+| Cloudflare's runtime (workerd) | 135 MB | `dev` on your computer runs the same engine as Cloudflare, so what works here works when deployed. Wrangler and the Vite plugin share one copy |
+| Effect | 65 MB | what Alchemy is built on, and what we use for retries, cleanup and child processes |
 | Bun | 85 MB | runs everything, and is inside each desktop app |
+
+**The deploy tools are not in each app.** Alchemy, its providers and Effect (about 575 MB) are left out of the apps' `package.json`. The first `rustybuns plan` installs them once into `~/.rustybuns/tools/deploy/<version>/`, and every app on that version shares them. An app you only run locally never downloads them. `rustybuns tools` shows what is there; `tools prune` removes old versions and `tools clean` removes all of it.
+
+**A second app costs almost nothing.** Bun downloads each package once into `~/.bun/install/cache`. On a Mac it then copies it into each app as an APFS clone, which shares the disk blocks with the cache. Measured: a second install of Alchemy and its Cloudflare provider showed 544 MB in `node_modules` and used 6 MB of new disk. Finder and `du` count every clone in full, so look at the free space in `df -h /` before and after an install instead. On Linux and Windows, Bun hardlinks from the same cache when the cache and the app are on the same drive.
 
 Your computer takes the space. The deployed app does not: Cloudflare gets only the app's own built code, and a desktop app is one file. I do not try to make the smallest install. I want apps that run the same everywhere and can do a lot.
 

@@ -226,6 +226,10 @@ export const Journey = obj({
   letters: opt(int(0, 8)),
   /** The cryptids you let go, where and at what level: the wild ones there answer to them (src/released.ts). */
   released: opt(arr(Released, 200, { drop: true })),
+  /** The last thing that happened on the journey, for the Book's recap when you come back (src/next.ts): a bind (its
+   * creature and where), a release (its creature, in region n) or a keeper beaten (section k of region n). Missing on a
+   * save from before the recap, and until the first. */
+  last: opt(obj({ kind: oneOf(["bound", "released", "keeper"] as const), id: opt(str(64)), where: opt(str(120)), n: opt(int(0, 64)), k: opt(int(0, SECTIONS)) })),
 });
 export type Journey = Of<typeof Journey>;
 
@@ -282,6 +286,7 @@ export function bind(j: Journey, id: string, level: number, where = "", at = Dat
   see(j, id);
   if (!roomLeft(j)) return "full";
   const m: Member = { id, level, xp: 0, caught: { at, where, level } };
+  j.last = { kind: "bound", id, where };
   if (j.party.length < slots(j)) { j.party.push(m); return "party"; }
   j.journal.push(m);
   return "journal";
@@ -297,6 +302,7 @@ export const boundLine = (name: string, level: number, went: "party" | "journal"
 export function clearSection(j: Journey, n: number, k: number) {
   if (k > cleared(j, n)) return;
   j.cleared[n] = Math.max(cleared(j, n), k + 1);
+  j.last = { kind: "keeper", n, k };
   const page = `${n}:${k}`;
   if (!j.pages.includes(page)) j.pages.push(page);
 }
@@ -322,6 +328,7 @@ export function release(j: Journey, from: "party" | "journal", i: number, n: num
   if (!list[i] || (from === "party" && j.party.length <= 1)) return null;
   const [m] = list.splice(i, 1);
   (j.released ??= []).push({ id: m!.id, level: m!.level, n, at });
+  j.last = { kind: "released", id: m!.id, n };
   return m!;
 }
 /** Calls journal entry e into the line-up: into a free slot, or swapped with slot `into` when it's full. */

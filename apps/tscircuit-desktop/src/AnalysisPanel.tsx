@@ -136,7 +136,7 @@ export function AnalysisPanel({ native, board, circuitJson, renderedAt }: {
           <section className="race">
             <h3>Engines</h3>
             <p className="muted">Run the same analysis on every engine and compare.</p>
-            <button onClick={compare} disabled={busy}>{busy ? "Running…" : "Compare engines"}</button>
+            <button data-cmd="compare" onClick={compare} disabled={busy}>{busy ? "Running…" : "Compare engines"}</button>
             {race && (
               <ul className="plain bars">
                 {race.map((x) => (
@@ -154,7 +154,7 @@ export function AnalysisPanel({ native, board, circuitJson, renderedAt }: {
             <h3>Export</h3>
             <p className="muted">Files go to <code>exports/</code> in the project folder.</p>
             <div className="row wrap">
-              <button onClick={() => exportAs("gerbers")}>Gerbers + drill (.zip)</button>
+              <button data-cmd="export-gerbers" onClick={() => exportAs("gerbers")}>Gerbers + drill (.zip)</button>
               <button onClick={() => exportAs("bom")}>BOM</button>
               <button onClick={() => exportAs("pnp")}>Pick and place</button>
               <button onClick={() => exportAs("json")}>Circuit JSON</button>
