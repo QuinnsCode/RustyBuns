@@ -383,6 +383,10 @@ export const FOOTFALL = {
 export type Footfall = keyof typeof FOOTFALL;
 /** Which pattern at a pace: a walk below `trot` heights a second, a trot below `gallop`, a gallop past it. */
 const PACES = { trot: 1.1, gallop: 2.4 } as const;
+/** Two feet keep one down: each is in the air at most this share of the cycle. */
+const TWO_AIR = 0.42;
+/** The share of a straight leg a planted foot may sit off its hip (the IK lifts a foot past 0.96). */
+const LEG_FLAT = 0.9;
 /** Moving slower than this (m/s), the feet step only when the body has left them behind, not on the clock. */
 const CLOCK_MIN = 0.25;
 /** Who walks their own way; the rest walk the plain way. The agropelter's arms are rubber hoses on purpose (the owner, #7198). */
@@ -474,6 +478,8 @@ export class Puppet {
   private sway = 0;
   /** Where the feet are in their cycle (0 to 1), run by the ground covered. */
   private cycle = 0;
+  /** Feet whose turn on the clock came while they couldn't lift yet. */
+  private readonly waiting = new Set<Foot>();
   /** Each hanging limb's bones between its top and its tip, top down: what a rubber-hose arm curls. */
   private readonly hose: number[][];
   /** How upright the body stands, 0 (hips half its height up, a four-legged beast) to 1 (hips high, a biped). */
@@ -980,25 +986,34 @@ export class Puppet {
       if (clock) {
         const tall = h * s, pace = speed / tall;
         const ff = FOOTFALL[pace < PACES.trot ? "walk" : pace < PACES.gallop ? "trot" : "gallop"];
-        const span = 2.2 * stride, was = this.cycle;
+        // the patterns are for four feet; two feet (or two sets) always alternate, one down while the other swings
+        const four = this.feet.length === 4, air = four ? ff.air : Math.min(ff.air, TWO_AIR);
+        // a foot is down for (1 - air) of the span, half ahead of its hip and half behind: short legs take quicker steps
+        // rather than plant a foot past what the leg reaches (the hips may sink only so far to meet it)
+        const flat = Math.min(...this.feet.map((q) => Math.sqrt(Math.max(0, (LEG_FLAT * q.reach) ** 2 - q.hip.y ** 2)))) * s;
+        const span = Math.max(0.6 * stride, Math.min(2.2 * stride, (2 * flat) / (1 - air))), was = this.cycle;
         this.cycle = (this.cycle + (speed * dt) / span) % 1;
         const passed = (o: number) => (was <= this.cycle ? o > was && o <= this.cycle : o > was || o <= this.cycle);
         for (const ft of this.feet) {
-          if (ft.t < 1) continue;
-          const o = ft.place >= 0 ? ff.at[ft.place]! : ft.place === -1 ? 0 : 0.5;
-          if (passed(o)) lift.add(ft);
+          const o = four ? ff.at[ft.place]! : ft.place === 0 || ft.place === -1 ? 0 : 0.5;
+          if (passed(o)) this.waiting.add(ft);
+        }
+        // a due foot already stepping is done; on fewer or more than four feet, it waits until another foot is down
+        for (const ft of this.waiting) {
+          if (ft.t < 1) this.waiting.delete(ft);
+          else if (four || this.feet.some((q) => q !== ft && q.t >= 1 && !lift.has(q))) { lift.add(ft); this.waiting.delete(ft); }
         }
         for (const ft of lift) {
           ft.from.copy(ft.planted);
-          ft.swing = Math.max(0.06, Math.min(0.4, (ff.air * span) / speed));
+          ft.swing = Math.max(0.06, Math.min(0.4, (air * span) / speed));
           // land where home will be when it comes down, half a stance ahead of it, so the foot stands as far ahead of
           // home as behind it while it bears weight
           this.homeWorld(ft, ft.to).add(this.tmp.set(f.vel.x, 0, f.vel.z).multiplyScalar(ft.swing));
-          ft.to.add(this.tmp.set(f.vel.x, 0, f.vel.z).normalize().multiplyScalar(((1 - ff.air) * span) / 2));
+          ft.to.add(this.tmp.set(f.vel.x, 0, f.vel.z).normalize().multiplyScalar(((1 - air) * span) / 2));
           ft.to.y = f.pos.y;
           ft.t = 0;
         }
-      }
+      } else this.waiting.clear();
       for (const { ft, d } of due) {
         if (lift.has(ft) || (clock && d < 1.8 * stride)) continue;
         if (budget-- <= 0) break;
