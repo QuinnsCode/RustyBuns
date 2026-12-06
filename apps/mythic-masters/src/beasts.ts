@@ -349,6 +349,9 @@ const CONTACT = (() => {
 interface Foot { tip: number; home: THREE.Vector3; planted: THREE.Vector3; from: THREE.Vector3; to: THREE.Vector3; t: number; swing: number;
   /** Where the leg hangs from at rest, and how long it is when straight: a goal further off than that can't be reached, so the leg would fold itself up trying. */
   hip: THREE.Vector3; reach: number;
+  /** How far ahead of and behind its home the leg holds the foot down with the body at rest (model units, #7222): the joint
+   * limits stop most legs well short of their straight length, so the solver is asked once, at load. */
+  fore: number; aft: number;
   /** The ankle (the joint the foot's own bone turns on), and the rest foot from the toe back to it; -1 for a leg with no knee above it. */
   ankle: number; heel: THREE.Vector3;
   /** Its place in a footfall pattern: 0 left hind, 1 left front, 2 right hind, 3 right front; -1 or -2 for the two sets of a body with other than two or four feet. */
@@ -385,8 +388,12 @@ export type Footfall = keyof typeof FOOTFALL;
 const PACES = { trot: 1.1, gallop: 2.4 } as const;
 /** Two feet keep one down: each is in the air at most this share of the cycle. */
 const TWO_AIR = 0.42;
-/** The share of a straight leg a planted foot may sit off its hip (the IK lifts a foot past 0.96). */
-const LEG_FLAT = 0.9;
+/** A planted foot further than this (of the height) from where the leg can put it is being dragged: it steps instead (#7222). */
+const HOLD_MISS = 0.02;
+/** The share of the room a leg holds its foot down in (`Foot.fore` + `Foot.aft`) a stance uses, for the hips' bob and sway. */
+const HOLD_USE = 0.85;
+/** The shortest a step may be, of the stride: short legs take quick steps rather than plant a foot past what they hold. */
+const SPAN_MIN = 0.25;
 /** Moving slower than this (m/s), the feet step only when the body has left them behind, not on the clock. */
 const CLOCK_MIN = 0.25;
 /** Who walks their own way; the rest walk the plain way. The agropelter's arms are rubber hoses on purpose (the owner, #7198). */
@@ -661,7 +668,7 @@ export class Puppet {
       const a = rig.parents[tip]!, knee = a >= 0 ? rig.parents[a]! : -1;
       const ankle = legJoints.has(a) && legJoints.has(knee) && sheet.feet.filter((o) => rig.parents[o] === a).length === 1 ? a : -1;
       const heel = ankle < 0 ? new THREE.Vector3() : new THREE.Vector3(rig.joints[a * 3]! - x, rig.joints[a * 3 + 1]! - rig.joints[tip * 3 + 1]!, rig.joints[a * 3 + 2]! - z);
-      return { tip, home, planted: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1, swing: SWING, hip, reach, ankle, heel, place: 0 };
+      return { tip, home, planted: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1, swing: SWING, hip, reach, fore: 0, aft: 0, ankle, heel, place: 0 };
     });
     // each foot's place in the footfall: the front pair is the two furthest forward (some rigs stand the front feet behind
     // the root), the side is which way off the middle it stands
@@ -673,6 +680,24 @@ export class Puppet {
       else if (this.feet.length === 2) ft.place = right;
       else ft.place = (byX.indexOf(ft) + (right ? 1 : 0)) % 2 ? -2 : -1;
     }
+    for (const ft of this.feet) { ft.fore = this.holds(ft, 1); ft.aft = this.holds(ft, -1); }
+    this.ik.reset();
+  }
+
+  /** How far (model units) the leg holds its foot down ahead of home (`dir` 1) or behind it (-1), the body at rest:
+   * halving the gap between a spot it reaches and one it can't. */
+  private holds(ft: Foot, dir: 1 | -1): number {
+    const h = this.beast.sheet.height;
+    let lo = 0, hi = 0.8 * h;
+    for (let i = 0; i < 7; i++) {
+      const d = (lo + hi) / 2, x = ft.home.x + dir * d;
+      this.ik.reset();
+      this.ik.moveGoal(ft.tip, x, 0, ft.home.z);
+      this.ik.solve(16);
+      const [px, py, pz] = this.ik.worldPosition(ft.tip);
+      if (Math.hypot(px - x, py, pz - ft.home.z) < HOLD_MISS * h) lo = d; else hi = d;
+    }
+    return lo;
   }
 
   /** A foot's home (where it rests under the body) in the world: it follows the fighter's place and heading but
@@ -990,13 +1015,25 @@ export class Puppet {
         const four = this.feet.length === 4, air = four ? ff.air : Math.min(ff.air, TWO_AIR);
         // a foot is down for (1 - air) of the span, half ahead of its hip and half behind: short legs take quicker steps
         // rather than plant a foot past what the leg reaches (the hips may sink only so far to meet it)
-        const flat = Math.min(...this.feet.map((q) => Math.sqrt(Math.max(0, (LEG_FLAT * q.reach) ** 2 - q.hip.y ** 2)))) * s;
-        const span = Math.max(0.6 * stride, Math.min(2.2 * stride, (2 * flat) / (1 - air))), was = this.cycle;
+        // (#7222: measured, not worked out from the bones' lengths, which let a foot be planted past its reach and dragged)
+        const room = Math.min(...this.feet.map((q) => q.fore + q.aft)) * HOLD_USE * s;
+        const span = Math.max(SPAN_MIN * stride, Math.min(2.2 * stride, room / (1 - air))), was = this.cycle;
+        const stance = (1 - air) * span;
+        // which way the walk goes against the body's heading: ahead, a foot lands toward its `fore`; backing up, its `aft`
+        const fwd = (f.vel.x * Math.cos(f.yaw) + f.vel.z * Math.sin(f.yaw)) / Math.max(speed, 1e-6);
         this.cycle = (this.cycle + (speed * dt) / span) % 1;
         const passed = (o: number) => (was <= this.cycle ? o > was && o <= this.cycle : o > was || o <= this.cycle);
         for (const ft of this.feet) {
           const o = four ? ff.at[ft.place]! : ft.place === 0 || ft.place === -1 ? 0 : 0.5;
           if (passed(o)) this.waiting.add(ft);
+        }
+        // a planted foot the leg can no longer hold where it stands (a turn, a shove, hips that rose) steps rather than
+        // drags, as long as half the feet stay down: it never leaves the body standing on nothing
+        let down = this.feet.filter((q) => q.t >= 1 && !this.waiting.has(q)).length;
+        for (const ft of this.feet) {
+          if (ft.t < 1 || this.waiting.has(ft) || down - 1 < Math.max(1, Math.floor(this.feet.length / 4))) continue;
+          const [gx, gy, gz] = this.ik.goalPosition(ft.tip), [px, py, pz] = this.ik.worldPosition(ft.tip);
+          if (Math.hypot(gx - px, gy - py, gz - pz) > HOLD_MISS * h) { this.waiting.add(ft); down--; }
         }
         // a due foot already stepping is done; on fewer or more than four feet, it waits until another foot is down
         for (const ft of this.waiting) {
@@ -1009,7 +1046,9 @@ export class Puppet {
           // land where home will be when it comes down, half a stance ahead of it, so the foot stands as far ahead of
           // home as behind it while it bears weight
           this.homeWorld(ft, ft.to).add(this.tmp.set(f.vel.x, 0, f.vel.z).multiplyScalar(ft.swing));
-          ft.to.add(this.tmp.set(f.vel.x, 0, f.vel.z).normalize().multiplyScalar(((1 - air) * span) / 2));
+          // centred in the room this leg holds it down in, so it bears weight from its front edge to its back one
+          const centre = (fwd >= 0 ? ft.fore - ft.aft : ft.aft - ft.fore) * Math.abs(fwd) * s / 2;
+          ft.to.add(this.tmp.set(f.vel.x, 0, f.vel.z).normalize().multiplyScalar(stance / 2 + centre));
           ft.to.y = f.pos.y;
           ft.t = 0;
         }
