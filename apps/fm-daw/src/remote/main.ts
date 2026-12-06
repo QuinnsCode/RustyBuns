@@ -14,6 +14,7 @@ import { ROOMS } from "../studio/rooms/index.ts";
 import { yours } from "../studio/builder.ts";
 import { P } from "../engine/params.ts";
 import { levelOp, masterOp, muteOp, myTrack, rights, spaceOp, strips, tone, toneOp, transport } from "./remote.ts";
+import { keepScheme } from "../scheme-client.ts";
 
 const $ = (id: string) => { const e = document.getElementById(id); if (!e) throw new Error(`#${id} is missing`); return e; };
 const eq = eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-studio" });
@@ -23,6 +24,7 @@ void eq.finishSignIn().then((back) => { if (back?.login) location.reload(); });
 // The kept sign-in comes back from IndexedDB (and renews) before the page reads who you are.
 await eq.ready;
 const token = () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; };
+keepScheme({ token }); // the tracks in your colour scheme (src/scheme.ts)
 const name = eq.login()?.name || localMe().name || "Someone";
 const DEFS = [...Object.values(ROOMS), ...[yours()].filter((d) => d !== null)];
 

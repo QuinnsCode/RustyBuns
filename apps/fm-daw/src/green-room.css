@@ -1,12 +1,12 @@
 /* The Green Room (src/green-room.ts): the app column on the left, folding down to a button per section, your
-   places and the lanes' dashboards in the middle, their tabs on a rail at the right. Graphite, 80/15/5 (studio/fonts.css): teal only on the logo, the tab you are on,
-   progress and the main button; orange only on Load in. --dim is the quiet marks, --hover a row pointed at. */
+   places and the lanes' dashboards in the middle, their tabs on a rail at the right. Graphite, 80/15/5 (studio/fonts.css): the main colour only on the logo, the tab you are on,
+   progress and the main button; the accent only on Load in. --dim is the quiet marks, --hover a row pointed at. */
 #green { --gr-row: 40px; --bg: var(--qs-bg); --panel: var(--qs-panel); --line: var(--qs-line); --soft: var(--qs-soft); --text: var(--qs-text);
   --dim: color-mix(in srgb, var(--qs-soft) 55%, var(--qs-bg)); --hover: color-mix(in srgb, var(--qs-line) 55%, var(--qs-panel));
   display: flex; min-height: 100vh; min-height: 100svh; background: var(--bg); color: var(--text); font: 400 15px/1.45 var(--qs-body), system-ui, sans-serif; }
 #green a { color: inherit; text-decoration: none; }
 #green button { font: inherit; color: inherit; cursor: pointer; }
-#green :focus-visible { outline: 2px solid var(--qs-teal-text); outline-offset: 2px; }
+#green :focus-visible { outline: 2px solid var(--qs-main-text); outline-offset: 2px; }
 
 /* the rune buttons: raised matte black, a crisp ring, the light caught on the top-left edge only, the mark dim until
    its row is pointed at */
@@ -20,23 +20,23 @@
 #green :is(.app, .gr-place a, .gr-master, .gr-tab):is(:hover, :focus-visible) .rune { transform: translateY(-1px); box-shadow: inset 1px 1px 0 #ffffff1a, inset 0 -1px 0 #0009, 0 0 0 1px #ffffff2b, 0 2px 0 1px #000, 0 6px 14px #0000008c; }
 #green :is(.app, .gr-place a, .gr-master, .gr-tab):is(:hover, :focus-visible) .rune svg { opacity: 1; filter: drop-shadow(0 0 3px currentColor); }
 
-/* turned over, for a whole section: a lighter graphite button, lit from the top left, the mark bolder; teal on the tab you are on */
+/* turned over, for a whole section: a lighter graphite button, lit from the top left, the mark bolder; the main colour on the tab you are on */
 #green .rune.master { background: linear-gradient(150deg, color-mix(in srgb, var(--line) 70%, #fff 12%), var(--panel)); }
 #green .rune.master svg { opacity: .88; stroke-width: 2.4; }
-#green .gr-tab[aria-selected="true"] .rune.master { background: linear-gradient(150deg, color-mix(in srgb, var(--qs-teal) 88%, #fff), var(--qs-teal)); }
-#green .gr-tab[aria-selected="true"] .rune.master svg { stroke: var(--qs-on-teal); color: var(--qs-on-teal); }
+#green .gr-tab[aria-selected="true"] .rune.master { background: linear-gradient(150deg, color-mix(in srgb, var(--qs-main) 88%, #fff), var(--qs-main)); }
+#green .gr-tab[aria-selected="true"] .rune.master svg { stroke: var(--qs-on-main); color: var(--qs-on-main); }
 #green :is(.gr-master, .gr-tab, .gr-place a):is(:hover, :focus-visible) .rune.master svg { opacity: 1; filter: none; }
 
 /* the column */
 .gr-nav { position: sticky; top: 0; align-self: flex-start; flex: 0 0 240px; box-sizing: border-box; height: 100vh; height: 100svh; overflow-y: auto;
   display: flex; flex-direction: column; padding: 14px 10px; background: var(--panel); border-right: 1px solid var(--line); transition: flex-basis .2s; }
 .gr-logo { display: flex; align-items: center; gap: 10px; padding: 4px 6px 10px; }
-.gr-logo .q { flex: 0 0 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--qs-teal); color: var(--qs-on-teal); font: 400 20px var(--qs-head); }
+.gr-logo .q { flex: 0 0 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--qs-main); color: var(--qs-on-main); font: 400 20px var(--qs-head); }
 .gr-logo b { font: 400 18px var(--qs-head); white-space: nowrap; }
-.gr-logo b span { color: var(--qs-teal-text); }
+.gr-logo b span { color: var(--qs-main-text); }
 .gr-sec { border-radius: 10px; }
-.gr-sec.drop-before { box-shadow: 0 -2px 0 var(--qs-teal-text); }
-.gr-sec.drop-after { box-shadow: 0 2px 0 var(--qs-teal-text); }
+.gr-sec.drop-before { box-shadow: 0 -2px 0 var(--qs-main-text); }
+.gr-sec.drop-after { box-shadow: 0 2px 0 var(--qs-main-text); }
 .gr-sec.dragging { opacity: .4; }
 .gr-head { box-sizing: border-box; min-height: var(--gr-row); display: flex; align-items: center; gap: 2px; padding: 10px 2px 2px; cursor: grab; }
 .gr-head .grip { color: var(--dim); line-height: 0; }
@@ -62,19 +62,19 @@
 .gr-foot { margin-top: auto; padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
 .gr-saved { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--soft); padding: 0 6px; white-space: nowrap; }
 .gr-saved svg { flex: 0 0 auto; }
-.gr-icons { display: flex; align-items: center; gap: 12px; white-space: nowrap; padding: 9px; border-radius: 12px; background: transparent; border: 1px solid var(--line); color: var(--soft); }
-.gr-icons svg { flex: 0 0 auto; }
+:is(.gr-icons, .gr-colours) { display: flex; align-items: center; gap: 12px; white-space: nowrap; padding: 9px; border-radius: 12px; background: transparent; border: 1px solid var(--line); color: var(--soft); }
+:is(.gr-icons, .gr-colours) svg { flex: 0 0 auto; }
 
 /* just icons: by choice, or always on a narrow screen (the page draws a button per section then). Nothing moves up or
    down: each section's button is its folded head's row (--gr-row) at the same height, and the words that go keep their
    line, at no width, so the logo, the saved line and the toggle stay where they were. */
 #green.icons .gr-nav { flex-basis: 68px; align-items: center; }
 #green.icons .gr-logo b { display: none; }
-#green.icons :is(.gr-saved, .gr-icons) { gap: 0; }
-#green.icons :is(.gr-saved, .gr-icons) > span { width: 0; overflow: hidden; }
+#green.icons :is(.gr-saved, .gr-icons, .gr-colours) { gap: 0; }
+#green.icons :is(.gr-saved, .gr-icons, .gr-colours) > span { width: 0; overflow: hidden; }
 #green.icons .gr-sections { display: flex; flex-direction: column; align-items: center; }
 .gr-master { box-sizing: border-box; height: var(--gr-row); display: flex; align-items: center; background: none; border: 0; padding: 0 2px; border-radius: 14px; line-height: 0; }
-#green.icons .gr-icons { justify-content: center; }
+#green.icons :is(.gr-icons, .gr-colours) { justify-content: center; }
 @media (max-width: 720px) {
   #green .gr-nav { flex-basis: 60px; padding: 10px 6px; }
   #green .gr-icons { display: none; }
@@ -128,12 +128,12 @@
 .gr-panel-head h2 { margin: 0 auto 0 0; font: 400 26px var(--qs-head); }
 .gr-land { display: flex; align-items: center; gap: 7px; white-space: nowrap; flex: 0 0 auto; padding: 7px 12px; border-radius: 999px; background: transparent; border: 1px solid var(--line); color: var(--soft); font-size: 13px !important; }
 .gr-land:hover:not(:disabled) { border-color: var(--soft); color: var(--text); }
-.gr-land:disabled { cursor: default; border-color: transparent; color: var(--qs-teal-text); }
+.gr-land:disabled { cursor: default; border-color: transparent; color: var(--qs-main-text); }
 .gr-tabs { position: sticky; top: 22px; flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 20px; background: var(--panel); border: 1px solid var(--line); }
 .gr-tab { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 70px; padding: 10px 4px 8px; border-radius: 14px; background: none; border: 1px solid transparent; color: var(--soft); }
 .gr-tab .lb { font: 700 11px var(--qs-body); letter-spacing: .14em; text-transform: uppercase; }
 .gr-tab:hover { background: var(--hover); color: var(--text); }
-.gr-tab[aria-selected="true"] { background: color-mix(in srgb, var(--qs-teal) 14%, var(--panel)); border-color: color-mix(in srgb, var(--qs-teal) 60%, transparent); color: var(--qs-teal-text); }
+.gr-tab[aria-selected="true"] { background: color-mix(in srgb, var(--qs-main) 14%, var(--panel)); border-color: color-mix(in srgb, var(--qs-main) 60%, transparent); color: var(--qs-main-text); }
 .gr-tab .lands { position: absolute; top: 5px; right: 6px; line-height: 0; color: var(--soft); }
 @media (max-width: 900px) {
   .gr-body { flex-direction: column-reverse; align-items: stretch; }
@@ -166,7 +166,7 @@
 .gr-place .kind { font: 700 10px var(--qs-body); letter-spacing: .18em; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gr-place b { font: 400 18px/1.15 var(--qs-head); overflow-wrap: anywhere; }
 .gr-place .load { position: absolute; z-index: 2; right: 12px; top: 12px; padding: 5px 10px; border-radius: 8px; background: #0c0c0ecc; border: 1px solid #ffffff2b; font: 700 11px var(--qs-body); letter-spacing: .14em; opacity: 0; transition: opacity .15s; }
-.gr-place a:is(:hover, :focus-visible) .load { opacity: 1; background: var(--qs-orange); color: var(--qs-on-orange); border-color: transparent; }
+.gr-place a:is(:hover, :focus-visible) .load { opacity: 1; background: var(--qs-accent); color: var(--qs-on-accent); border-color: transparent; }
 @media (hover: none) { .gr-place .load { opacity: 1; } }
 .gr-place .pin { position: absolute; z-index: 2; left: 10px; top: 10px; padding: 7px; line-height: 0; border-radius: 10px; background: #0c0c0ecc; border: 1px solid #ffffff2b; color: var(--text); }
 .gr-place .pin[aria-pressed="true"] { color: var(--text); }
@@ -195,17 +195,17 @@
 .gr-trail { display: flex; flex-direction: column; gap: 18px; }
 .gr-trail-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .gr-trail-head .bar { flex: 1 1 200px; height: 10px; border-radius: 5px; background: var(--line); }
-.gr-trail-head .bar i { display: block; height: 100%; border-radius: inherit; background: var(--qs-teal); }
+.gr-trail-head .bar i { display: block; height: 100%; border-radius: inherit; background: var(--qs-main); }
 .gr-trail-head span { color: var(--soft); font-size: 14px; }
-.gr-trail .act, .gr-join button { padding: 10px 18px; border-radius: 12px; background: var(--qs-teal); color: var(--qs-on-teal) !important; font-weight: 700; border: 0; }
+.gr-trail .act, .gr-join button { padding: 10px 18px; border-radius: 12px; background: var(--qs-main); color: var(--qs-on-main) !important; font-weight: 700; border: 0; }
 .gr-trail .leg h3 { margin: 0 0 8px; font: 700 11px var(--qs-body); letter-spacing: .18em; text-transform: uppercase; color: var(--soft); }
 .gr-trail ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
 .gr-trail .stop { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); }
 .gr-trail .stop:hover { border-color: var(--dim); }
 .gr-trail .stop .no { flex: 0 0 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--bg); border: 2px solid var(--line); color: var(--soft); }
-.gr-trail .stop.done .no { background: var(--qs-teal); border-color: var(--qs-teal); color: var(--qs-on-teal); }
-.gr-trail .stop.next { border-color: var(--qs-teal); background: color-mix(in srgb, var(--qs-teal) 10%, var(--panel)); }
-.gr-trail .stop.next .no { border-color: var(--qs-teal); color: var(--qs-teal-text); }
+.gr-trail .stop.done .no { background: var(--qs-main); border-color: var(--qs-main); color: var(--qs-on-main); }
+.gr-trail .stop.next { border-color: var(--qs-main); background: color-mix(in srgb, var(--qs-main) 10%, var(--panel)); }
+.gr-trail .stop.next .no { border-color: var(--qs-main); color: var(--qs-main-text); }
 .gr-trail .stop .txt { display: flex; flex-direction: column; min-width: 0; }
 .gr-trail .stop .txt span { font-size: 12px; color: var(--soft); }
 
@@ -231,9 +231,12 @@
 .gr-card { display: flex; flex-direction: column; gap: 10px; padding: 20px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); }
 .gr-card h3 { margin: 0; font: 400 19px var(--qs-head); }
 .gr-card .bar { height: 8px; border-radius: 4px; background: var(--line); }
-.gr-card .bar i { display: block; height: 100%; border-radius: inherit; background: var(--qs-teal); }
+.gr-card .bar i { display: block; height: 100%; border-radius: inherit; background: var(--qs-main); }
 .gr-card .soft { font-size: 13px; color: var(--soft); }
-.gr-card .act { margin-top: auto; align-self: flex-start; padding: 10px 18px; border-radius: 10px; background: var(--qs-teal); color: var(--qs-on-teal) !important; font-weight: 700; }
+.gr-card .act { margin-top: auto; align-self: flex-start; padding: 10px 18px; border-radius: 10px; background: var(--qs-main); color: var(--qs-on-main) !important; font-weight: 700; }
 .gr-card ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .gr-card li { display: flex; align-items: center; gap: 12px; }
 .gr-card li .dot { width: 32px; height: 32px; border-radius: 50%; background: var(--line); display: grid; place-items: center; font-weight: 700; }
+/* the Colours dialog: the scheme picker (src/scheme-picker.ts) */
+#green .gr-scheme { width: min(520px, calc(100vw - 24px)); }
+#green .gr-scheme .body { padding: 4px 20px 20px; }
