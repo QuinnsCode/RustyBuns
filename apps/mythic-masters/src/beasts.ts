@@ -355,9 +355,28 @@ interface Foot { tip: number; home: THREE.Vector3; planted: THREE.Vector3; from:
 /** The hit's twist spring: stiffness (a swing of about 0.6 s), damping ratio, and the kick a full blow gives it (it peaks
  * near 0.55 of a turn unit about 0.12 s on, swings about 0.2 the other way by 0.45 s, and is under 0.05 by 0.9 s). */
 const TURN = { k: 110, damp: 0.28, kick: 8 } as const;
-/** The gait: how high the hips rise over the standing leg mid-step (of the height), how far the body rolls onto it
- * (radians), and how far the hips may drop to keep the planted feet down. */
-const GAIT = { bob: 0.03, roll: 0.05, sink: 0.06 } as const;
+/** A beast's own walk (#7198). `bob`: how high the hips rise over the standing leg mid-step (of the height); `roll`: how
+ * far the body rolls onto it (radians); `sink`: how far the hips may drop to keep the planted feet down; `stride`: the
+ * step's length, times the plain one; `hunch`: how far the body pitches forward at a walk (radians); `crouch`: how far the hips drop at a walk, knees bent (of the height); `shoulder`: how
+ * far the upper body turns with the arm that swings forward (radians); `arms`: how far each arm swings fore and aft
+ * with the far leg's step (radians); `reach`: how far the arms reach forward and down at a walk, the knuckles to the
+ * ground (radians); `hose`: 0 to 1, rubber-hose arms that hang slack, swing past where a bone would stop and curl
+ * along their length as they trail. */
+export interface Gait { bob: number; roll: number; sink: number; stride: number; hunch: number; crouch: number; shoulder: number; arms: number; reach: number; hose: number }
+const GAIT: Gait = { bob: 0.03, roll: 0.05, sink: 0.06, stride: 1, hunch: 0, crouch: 0, shoulder: 0, arms: 0, reach: 0, hose: 0 };
+/** An ape's walk, after a baboon's and a chimpanzee's (Muybridge's plate 747): low on bent knees, the body pitched forward over the
+ * arms, the weight rolling side to side onto the standing leg with the shoulders rolling against it, the long arms
+ * swung out and planted ahead, each with the far leg. */
+const APE: Gait = { bob: 0.045, roll: 0.11, sink: 0.08, stride: 0.7, hunch: 0.14, crouch: 0.06, shoulder: 0.14, arms: 0.4, reach: 0.45, hose: 0 };
+/** Who walks their own way; the rest walk the plain way. The agropelter's arms are rubber hoses on purpose (the owner, #7198). */
+const GAITS: Record<string, Gait> = { sasquatch: APE, agropelter: { ...APE, hose: 1 } };
+export function gaitOf(id: string): Gait { return GAITS[id] ?? GAIT; }
+/** A rubber-hose arm: how much looser its spring is (times the archetype's), how much further than a bone it may swing,
+ * and how much of its trail (the spring's lag, not the walk's reach) the bones below the shoulder take again, shared
+ * out between them, so the arm curls behind the shoulder rather than swinging stiff. */
+const HOSE = { soft: 0.45, swing: 0.9, curl: 1.2 } as const;
+/** In full stride, how much of the way an ape's arm is drawn to where the walk aims it (the rest is its own pose and swing). */
+const ARM_PULL = 0.75;
 /** Giving ground off the other body: the most (in the body's own radii) and how fast it eases (per second). */
 const GIVE = { most: 1.2, rate: 10 } as const;
 const SWING = 0.14;      // seconds a step takes at a walk; a sprint's steps are quicker
@@ -432,6 +451,12 @@ export class Puppet {
   private readonly qw = new THREE.Quaternion();
   private readonly style: (typeof STYLE)[Archetype];
   private readonly archetype: Archetype;
+  /** This beast's walk, and last frame's: how far into a walk (0 to 1) and the weight's side (-1 to 1, from the feet). */
+  private readonly gait: Gait;
+  private walk = 0;
+  private sway = 0;
+  /** Each hanging limb's bones between its top and its tip, top down: what a rubber-hose arm curls. */
+  private readonly hose: number[][];
   /** How upright the body stands, 0 (hips half its height up, a four-legged beast) to 1 (hips high, a biped). */
   private readonly upright: number;
   private landed = false;
@@ -496,6 +521,7 @@ export class Puppet {
     this.top.value = sheet.height;
     this.style = STYLE[archetype];
     this.archetype = archetype;
+    this.gait = gaitOf(model.name);
     // Fit the hurtbox: as tall as the body says, and no wider than the ring it fights in.
     this.radius = b.radius;
     this.scale = Math.min(b.height / sheet.height, (b.radius * 4) / sheet.extent);
@@ -594,6 +620,7 @@ export class Puppet {
     // some flyers), off the centreline (a second tail or a fin hangs from lower down or the middle)
     this.armSide = this.limbs.map((l) => rig.joints[l.top * 3 + 1]! > 0.35 * sheet.height && Math.abs(rig.joints[l.top * 3 + 2]!) > 0.02 * sheet.height ? Math.sign(rig.joints[l.top * 3 + 2]!) : 0);
     this.sec = new Secondary(archetype, head.length, rig.parents.length, this.limbs.length);
+    this.hose = this.limbs.map((l) => { const c: number[] = []; for (let j = rig.parents[l.tip]!; j > l.top && j >= 0; j = rig.parents[j]!) c.unshift(j); return c; });
     for (const t of [...head, ...(tail === null ? [] : [tail])]) this.ik.setPinned(t, true);
     this.feet = sheet.feet.map((tip) => {
       const [x, , z] = this.ik.worldPosition(tip);
@@ -748,7 +775,15 @@ export class Puppet {
       sway -= Math.sign(ft.home.z - this.rest.z) * lift;
     }
     const pace = Math.min(1, speed / 3);
-    roll += Math.max(-1, Math.min(1, sway)) * GAIT.roll * pace * (0.4 + 0.6 * this.upright);
+    const G = this.gait;
+    sway = Math.max(-1, Math.min(1, sway));
+    roll += sway * G.roll * pace * (0.4 + 0.6 * this.upright);
+    // an ape's walk: pitched forward over its arms, the shoulders rolling against the hips with each step
+    // how far into its walk, by its own size: a small beast is in full stride at a slower pace than a giant
+    const walking = grounded && !pose && f.state === "free" ? Math.min(1, speed / (0.6 * h * s)) : 0;
+    pitch -= walking * G.hunch; dip += walking * G.crouch;
+    twist += sway * G.shoulder * walking;
+    this.walk = walking; this.sway = sway;
     if (stunK) roll += Math.sin(tick * 1.7) * 0.07 * stunK;
     // landing: the harder the fall, the deeper the squash, springing back up
     if (grounded && !this.landed) this.squash = Math.min(1, Math.max(0, -this.vy) / 9);
@@ -977,7 +1012,7 @@ export class Puppet {
       wb.y = y;
     }
     // the body breathes, and bobs with each stride; a strike shifts it, the coil pulls it back and down
-    const bob = grounded ? gait * GAIT.bob * h * pace : 0;
+    const bob = grounded ? gait * G.bob * h * pace : 0;
     // follow-through: the strike snaps out past its pose and settles back onto it
     const kt = forward || thrust ? k : 0, kdt = Math.min(dt, 1 / 30);
     this.ksV += (400 * (kt - this.ks) - 2 * 0.35 * 20 * this.ksV) * kdt;
@@ -1002,7 +1037,7 @@ export class Puppet {
     const bounce = mo === "drum" ? Math.sin(tick * 0.9) * 0.05 * wk : 0, arch = mo === "roll" ? mk * 0.04 : 0;
     let ry = bodyY + bob + heave + (rear * 0.12 - lunge * 0.06 - dip - this.recoil * 0.07 * this.upright + bounce + arch) * h;
     // the standing feet stay down: the hips sit no higher than every planted leg reaches (a bob or a sway that lifted them
-    // off it stood the body on a lifted foot, or on none), lowered by up to GAIT.sink of the height for it
+    // off it stood the body on a lifted foot, or on none), lowered by up to the gait's sink of the height for it
     if (grounded && !hanging && !rear) {
       let cap = Infinity;
       for (const ft of this.feet) {
@@ -1013,7 +1048,7 @@ export class Puppet {
         if (flat < r * r) cap = Math.min(cap, goal[1] + Math.sqrt(r * r - flat) - ft.hip.y);
       }
       // eased, so a foot leaving the ground doesn't pop the hips back up in one frame
-      const want = ry > cap ? Math.min(ry - cap, GAIT.sink * h) : 0;
+      const want = ry > cap ? Math.min(ry - cap, G.sink * h) : 0;
       this.sink += (want - this.sink) * (1 - Math.exp(-(want > this.sink ? 30 : 12) * dt));
       ry -= this.sink;
     } else this.sink = 0;
@@ -1143,11 +1178,12 @@ export class Puppet {
    * limb's top bone turns toward where the spring holds the tip, at most LIMB_SWING. A turn swings the arms out, a
    * lunge leaves them behind and they whip through, a hit flails them, a stop rocks them forward and back. */
   private swingLimbs(dt: number) {
-    const w = this.inner.matrixWorld, top = this.tmp, tip = this.tmp2, to = this.tmp4, sf = this.soft;
+    const w = this.inner.matrixWorld, top = this.tmp, tip = this.tmp2, to = this.tmp4, sf = this.soft, G = this.gait;
     this.limbs.forEach((l, i) => {
       top.fromArray(this.ik.worldPosition(l.top)).applyMatrix4(w);
       tip.fromArray(this.ik.worldPosition(l.tip)).applyMatrix4(w);
-      this.sec.hang(i, tip.x, tip.y, tip.z, dt, sf, LIMB_SOFT[this.archetype]);
+      const arm = this.armSide[i]!, hose = arm ? G.hose : 0;
+      this.sec.hang(i, tip.x, tip.y, tip.z, dt, sf, LIMB_SOFT[this.archetype] * (1 - (1 - HOSE.soft) * hose));
       // the arm and where it trails to, as directions in the model's own space (its scale is uniform)
       to.set(tip.x + sf.x, tip.y + sf.y, tip.z + sf.z).sub(top).transformDirection(this.inv);
       tip.sub(top).transformDirection(this.inv);
@@ -1155,13 +1191,30 @@ export class Puppet {
       // so it trails the lean instead of hanging straight down under a chest-down body
       const side = this.armSide[i]!, tk = side ? this.tuck * FLY_TUCK.amount : 0;
       if (tk > 0.001) to.lerp(this.trail.set(FLY_TUCK.back, FLY_TUCK.down, side * FLY_TUCK.out).normalize(), tk).normalize();
-      const angle = Math.min(LIMB_SWING + tk * FLY_TUCK.reach, tip.angleTo(to));
+      // walking, an arm is drawn toward the ground ahead, the knuckles down, swinging forward with the far leg's step and
+      // back with its own: aimed `reach` ahead of straight down (the body faces +x), whatever way the model holds it at rest
+      const lag = hose ? tip.angleTo(to) : 0;   // how far the spring alone trails the arm: all a hose curls by
+      const pull = side && G.reach ? this.walk * ARM_PULL : 0;
+      if (pull > 1e-4) {
+        const r = G.reach + G.arms * this.sway * side, len = to.length();
+        to.lerp(this.trail.set(Math.sin(r), -Math.cos(r), side * 0.15).normalize().multiplyScalar(len), pull);
+      }
+      const angle = Math.min(LIMB_SWING * (1 + HOSE.swing * hose) + tk * FLY_TUCK.reach + pull * Math.PI / 2, tip.angleTo(to));
       if (angle < 1e-4) return;
       // turn about the axis between them, seen from inside the top bone
       top.crossVectors(tip, to).normalize();
       this.m.fromArray(this.ik.matrixWorld(l.top) as number[]);
       top.applyQuaternion(this.qw.setFromRotationMatrix(this.m).invert());
       this.bones[l.top]!.quaternion.multiply(this.q.setFromAxisAngle(top, angle));
+      if (hose < 1e-3) return;
+      // a rubber hose: each bone below takes part of the swing again about the same axis (which the turns above leave
+      // where it is), so the arm bends along its length behind the shoulder, the hand trailing furthest
+      this.trail.copy(top).applyQuaternion(this.qw.invert());   // the axis back in the model's own frame
+      for (const j of this.hose[i]!) {
+        this.m.fromArray(this.ik.matrixWorld(j) as number[]);
+        top.copy(this.trail).applyQuaternion(this.qw.setFromRotationMatrix(this.m).invert());
+        this.bones[j]!.quaternion.multiply(this.q.setFromAxisAngle(top, (Math.min(lag, angle) * HOSE.curl * hose) / this.hose[i]!.length));
+      }
     });
   }
 
@@ -1243,7 +1296,7 @@ export class Puppet {
   rootWorld(): THREE.Vector3 { return new THREE.Vector3(...this.ik.worldPosition(0)).applyMatrix4(this.inner.matrixWorld); }
 
   /** How far a foot is left behind before it steps, in the world: a sprint lengthens the stride, like a gallop. */
-  stride(speed = 0) { return STEP * this.beast.sheet.height * this.scale * Math.min(2.5, 1 + speed / 3); }
+  stride(speed = 0) { return STEP * this.gait.stride * this.beast.sheet.height * this.scale * Math.min(2.5, 1 + speed / 3); }
   /** How tall it is drawn, in metres. */
   get tall() { return this.beast.sheet.height * this.scale; }
 
