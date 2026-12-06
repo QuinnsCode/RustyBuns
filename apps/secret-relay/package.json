@@ -1,0 +1,20 @@
+{
+  "name": "secret-relay",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "relay": "bun src/cli.ts",
+    "test": "bun test test"
+  },
+  "dependencies": {
+    "@rustybuns/secret-relay": "workspace:*",
+    "@rustybuns/util": "^0.1.12",
+    "lucide": "1.55.0"
+  },
+  "devDependencies": {
+    "vite": "^6.4.4"
+  }
+}

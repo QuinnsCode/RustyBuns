@@ -1,0 +1,9 @@
+// Secret relay example: the Worker (src/worker.ts) reads the board and serves the page from dist/ui.
+// RELAY_WORKER_KEY (a secret, from `bun run relay keygen prod`) and BOARD_URL (a var) make it real; without them it
+// runs the demo, playing sealer and board host too. No KV, no Durable Object, nothing paid.
+{
+  "name": "secret-relay",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-09-01",
+  "assets": { "directory": "dist/ui", "run_worker_first": ["/api/*", "/board.json"] }
+}

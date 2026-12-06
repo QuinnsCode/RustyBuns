@@ -1,0 +1,53 @@
+/* Secret relay: a night desk, as in the owner's map. Plum-black and white; rose is the secret, dusk the public. */
+:root {
+  color-scheme: dark;
+  --bg: #1a0f1f; --bg2: #140b18; --card: #24162b; --line: #3a2a44;
+  --ink: #fff; --soft: #d9cfe2; --dusk: #8f7aa8; --rose: #ff8fa3; --ok: #9be3b8; --warn: #ffd27a;
+  font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--ink); overflow-x: clip; }
+main { max-width: 1180px; margin: 0 auto; padding: clamp(20px, 4vw, 56px) max(4vw, 16px) 48px; }
+h1, h2 { font-weight: 300; line-height: 1.08; margin: 0 0 10px; text-wrap: balance; }
+h1 { font-size: clamp(32px, 5vw, 48px); }
+h2 { font-size: 20px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+h3 { margin: 0; font-size: 16px; }
+p { margin: 0 0 8px; color: var(--soft); }
+.lede { max-width: 64ch; font-size: 17px; }
+.muted { color: var(--dusk); }
+.small { font-size: 14px; }
+.big { font-size: 26px; font-weight: 300; color: var(--ink); margin: 6px 0; }
+code { font: 14px ui-monospace, Menlo, monospace; color: var(--rose); }
+a { color: var(--soft); }
+.ico { display: inline-grid; place-items: center; color: var(--rose); }
+
+.flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; margin: 26px 0 34px; }
+.panel { background: var(--card); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 4px; box-shadow: 0 14px 40px rgba(0, 0, 0, .3); }
+
+button {
+  font: inherit; font-weight: 600; font-size: 15px; min-height: 44px; padding: 0 16px; border-radius: 12px;
+  border: 1px solid var(--dusk); background: transparent; color: var(--ink); cursor: pointer; align-self: flex-start;
+  display: inline-flex; align-items: center; gap: 8px; margin-top: 6px;
+}
+button:hover:not(:disabled) { border-color: var(--ink); }
+button:focus-visible { outline: 3px solid var(--rose); outline-offset: 2px; }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--rose); border-color: var(--rose); color: var(--bg); }
+button.primary .ico { color: var(--bg); }
+
+.cards-title { font-size: clamp(24px, 3vw, 32px); font-weight: 300; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 14px; margin-top: 8px; }
+.card { background: var(--card); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 6px; position: relative; overflow: hidden; }
+.why { min-height: 4.5em; overflow-wrap: anywhere; }
+.stamp {
+  position: absolute; bottom: 18px; right: 14px; transform: rotate(-10deg); font-weight: 700; font-size: 15px;
+  padding: 2px 10px; border: 3px solid; border-radius: 8px; opacity: 0; pointer-events: none;
+}
+.stamp.on { opacity: 1; }
+.stamp.no { color: var(--ok); }
+.stamp.miss { color: var(--warn); }
+.foot { margin-top: 28px; max-width: 80ch; }
+@media (prefers-reduced-motion: no-preference) {
+  .stamp.on { animation: thud .35s ease-out; }
+  @keyframes thud { from { transform: rotate(-10deg) scale(1.8); opacity: 0; } }
+}
