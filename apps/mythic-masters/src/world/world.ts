@@ -442,7 +442,8 @@ export const WADE_DEPTH = 0.1; // water this deep over the ground is a wade (or 
 /** The gate holding region g shut: only its arena road is open, but the line-up can't cross. */
 export const gateShut = (g: Region, beaten: ReadonlySet<number>) => GATES[g.n] && reach(beaten).has(g.n) && !openRegions(beaten).has(g.n) ? GATES[g.n] : undefined;
 
-function reach(beaten: ReadonlySet<number>): Set<number> {
+/** Every region the beaten arenas open, the gates aside (`openRegions` holds them; src/next.ts weighs them itself). */
+export function reach(beaten: ReadonlySet<number>): Set<number> {
   const open = new Set<number>([1]);
   for (const n of beaten) {
     const g = REGIONS.find((x) => x.n === n);

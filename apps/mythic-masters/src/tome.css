@@ -1365,6 +1365,11 @@ body.in-fight > .gc-dialog { opacity: 0.74; }
 .world-hud .toast > .demand .ask { text-decoration: underline 1.5px var(--blood); text-underline-offset: 4px; }
 .world-hud .toast > .demand .sig { display: block; text-align: right; font-size: 18px; color: var(--ink-faded); margin-top: 2px; }
 .world-hud .toast > .demand .sig::before { content: "\2014\00a0"; }
+.world-hud .toast > .demand + .demand { margin-top: 6px; } /* the Book's recap when you come back (src/next.ts): a line each */
+/* what bound cryptids are for, in the Book's hand on the line-up page, and each one's "use me for" (src/next.ts) */
+.journal .tome .book-says { margin: 10px 0 0; }
+.journal .tome .book-says p { margin: 0 0 3px; font-family: var(--f-hand); font-size: 16px; line-height: 1.15; color: var(--blood); text-wrap: pretty; }
+.paper .lineup .use, .paper .resting .use { display: block; font-family: var(--f-hand); font-style: normal; font-size: 17px; line-height: 1.15; color: var(--blood); opacity: 0.85; margin-top: 2px; }
 
 /* Remembered: each scene you've seen to its end, with a small inked play mark in the margin to watch it again */
 .paper .pages.memories li { display: flex; align-items: baseline; gap: 8px; }
