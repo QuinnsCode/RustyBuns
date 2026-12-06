@@ -4,6 +4,7 @@
 // so the same journey looks the same every time and a test can walk up to any of it.
 // Some of it answers you (`step`): a deer lifts its head and watches, then bolts; a fox trots after you a little way;
 // a far shape turns and sinks out of sight. No three.js: trail-life-view.ts draws it.
+import WORDS from "../../content/trail-life.json";
 import { SECTIONS } from "../journey.ts";
 import { inBuilding } from "./pines.ts";
 import { hash, sectionLife } from "./seed.ts";
@@ -90,14 +91,16 @@ export interface Pose { x: number; z: number; yaw: number; mode: Mode;
 
 /**
  * One frame of spot `sp` with you at `me` on the clock `t` (seconds). `mem` is its memory (made on first sight);
- * `still` (a scene playing) holds it as it is. True in `bolted` the frame a deer or fox takes off.
+ * `still` (a scene playing) holds it as it is. True in `bolted` the frame a deer or fox takes off, and in `ran` the frame
+ * any of them (a far shape too) starts to run: what a walking party hears (`hear`, #7219).
  */
-export function step(sp: Spot, mem: Map<string, Mem>, me: { x: number; z: number }, t: number, dt: number, still = false): Pose & { bolted: boolean } {
+export function step(sp: Spot, mem: Map<string, Mem>, me: { x: number; z: number }, t: number, dt: number, still = false): Pose & { bolted: boolean; ran: boolean } {
   let m = mem.get(sp.id);
   if (!m) { m = { mode: "idle", at: t, hx: 0, hz: 0, x: sp.x, z: sp.z }; mem.set(sp.id, m); }
   const d = Math.hypot(m.x - me.x, m.z - me.z), toMe = Math.atan2(me.z - m.z, me.x - m.x);
-  let bolted = false;
+  let bolted = false, ran = false;
   const flee = (speed: number) => {
+    ran = true;
     const ax = m!.x - me.x, az = m!.z - me.z, l = Math.hypot(ax, az) || 1;
     m!.mode = "flee"; m!.at = t; m!.hx = (ax / l) * speed; m!.hz = (az / l) * speed;
   };
@@ -130,19 +133,23 @@ export function step(sp: Spot, mem: Map<string, Mem>, me: { x: number; z: number
   const run = Math.atan2(m.hz, m.hx);
   const yaw = m.mode === "flee" ? run : m.mode === "watch" || m.mode === "follow" ? toMe : sp.yaw;
   const gone = m.mode === "gone" ? 1 : m.mode === "flee" ? Math.min(1, (t - m.at) / GONE_AFTER) ** 2 : 0;
-  return { x: m.x, z: m.z, yaw, mode: m.mode, gone, bolted };
+  return { x: m.x, z: m.z, yaw, mode: m.mode, gone, bolted, ran };
 }
 
-/** What a piece of litter turns out to be when you walk up to it, by its id. */
-const FINDS = [
-  "A crushed can of birch beer, the label sun-bleached.",
-  "A cassette shell, the tape pulled out and snagged in the brush.",
-  "A trail map, soaked and dried stiff. Someone circled a spot in red.",
-  "A single hiking boot, laced up tight.",
-  "A disposable camera with two shots left.",
-  "A ranger's flyer: HAVE YOU SEEN THIS ANIMAL? The drawing is mostly teeth.",
-  "Shotgun shells, old ones, green and brass.",
-  "A thermos, still warm.",
-] as const;
+/** The trail thing with id `id` (`kind:region:section:j`), if there is one. */
+export const spotById = (id: string): Spot | undefined => lifeOf(+id.split(":")[1]!).find((s) => s.id === id);
+const SPEED: Partial<Record<LifeKind, number>> = { deer: RUN, fox: RUN * 0.9, shade: SLIP };
+/** A friend scared `sp` off on heading `h` at `t`: it runs that way here too, unless it is already running or gone. True if it
+ *  took off. */
+export function hear(sp: Spot, mem: Map<string, Mem>, h: number, t: number): boolean {
+  const speed = SPEED[sp.kind], m = mem.get(sp.id) ?? { mode: "idle" as Mode, at: t, hx: 0, hz: 0, x: sp.x, z: sp.z };
+  if (!speed || m.mode === "flee" || m.mode === "gone") return false;
+  Object.assign(m, { mode: "flee", at: t, hx: Math.cos(h) * speed, hz: Math.sin(h) * speed });
+  mem.set(sp.id, m);
+  return true;
+}
+
+/** What a piece of litter turns out to be when you walk up to it, by its id: the Book's words (content/trail-life.json, `bun run cms`). */
+const FINDS: readonly string[] = WORDS.finds;
 export const LOOK_R = 3.5;
 export const findOf = (id: string) => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return FINDS[h % FINDS.length]!; };
