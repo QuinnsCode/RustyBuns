@@ -145,7 +145,7 @@ A practice drawing calls no model, needs no account and stays in the page. A liv
 
 ## Deploy
 
-There are no secrets. Workers AI comes with the account. `bunx rustybuns add deploy` once, then `bun run deploy`. That makes the Worker, the `Arena` Durable Object, the `excalibrawl-replays` bucket and the hourly cron. Pointing excalibrawl.com at it is a route in the Cloudflare dashboard.
+There are no secrets. Workers AI comes with the account. `bunx rustybuns plan`, then `bun run deploy` (the first plan installs the deploy tools once into `~/.rustybuns/tools`). That makes the Worker, the `Arena` Durable Object, the `excalibrawl-replays` bucket and the hourly cron. Pointing excalibrawl.com at it is a route in the Cloudflare dashboard.
 
 ## Not built yet
 
