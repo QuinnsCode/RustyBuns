@@ -21,11 +21,11 @@ const LIMIT_MS = 30_000;
 const SLEEP = [/\bawait\s+(?:Bun\.)?sleep(?:Sync)?\s*\(/, /\bBun\.sleepSync\s*\(/, /new\s+Promise\s*(?:<[^>]*>)?\s*\(\s*\(?\s*\w*\s*\)?\s*=>\s*\{?\s*setTimeout\s*\(/];
 const LOOP = /^\s*(?:\}\s*)?(?:while\s*\(|for\s*\(\s*;\s*;\s*\)|do\s*\{|for\s*\(\s*let\s+\w+\s*=)/;
 const WAITS = /\bsleep(?:Sync)?\s*\(|\bsetTimeout\s*\(|Date\.now\(\)/;
-const BROWSER = /from\s+["'][^"']*\/chrome(?:\.ts)?["']/;
+export const BROWSER = /from\s+["'][^"']*\/chrome(?:\.ts)?["']/;
 const LIMITS = [/\bsetDefaultTimeout\s*\(\s*([^)]+)\)/, /\btimeout\s*:\s*([\d_][\d_\s*]*)/, /^\s*\}\s*\)?\s*,\s*([\d_][\d_\s*]*)\s*\)/];
 
 /** A number written as `60_000` or `2 * 60 * 1000`; NaN for anything else (a named constant is left alone). */
-function ms(expr: string): number {
+export function ms(expr: string): number {
   const parts = expr.trim().split(/\s*\*\s*/);
   return parts.every((p) => /^\d[\d_]*$/.test(p)) ? parts.reduce((a, p) => a * Number(p.replaceAll("_", "")), 1) : NaN;
 }

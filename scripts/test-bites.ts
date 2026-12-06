@@ -17,18 +17,26 @@
 // A test file whose diff only touches comments, blank lines or its `setDefaultTimeout(n)` has nothing new in it to bite:
 // it is skipped and counted. No new file or flip starts after `--minutes` (default 12, inside CI's 20); the ones left are named or counted.
 //
+// `--load` runs each new or changed journey test (one that imports scripts/chrome.ts or opens a socket or server) 3
+// times on this tree with one busy process a core, and names any that fail a run or have a test within 20% of its
+// limit (`setDefaultTimeout(n)`, else 5 s). Most repeat CI reds pass alone and time out under load (#7265). Local or
+// builder only, no CI job: `bun run builder run . bun scripts/test-bites.ts --load`.
+//
 //   bun scripts/test-bites.ts                 against origin/main
 //   bun scripts/test-bites.ts --base <ref>    against another ref
 //   bun scripts/test-bites.ts --lines         and the changed lines they never ran
 //   bun scripts/test-bites.ts --mutate 10     and which of 10 flipped changed lines no test notices
+//   bun scripts/test-bites.ts --load          and which changed journey tests strain with the CPU busy
 //   bun scripts/test-bites.ts --lines --facts f.json   and the counts as JSON for scripts/lane.ts (#5429):
 //                                             { tests, failOnBase, changed, unrun } (unrun counts a never-loaded file whole)
 import { $ } from "bun";
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
+import { availableParallelism, tmpdir } from "node:os";
 import { killGroup } from "./chrome.ts";
+import { BROWSER, ms } from "./flake-lint.ts";
 import { help } from "./help.ts";
+import { type Slow, slowest } from "./slowest.ts";
 
 const fork = async (repo: string, base: string) => (await $`git merge-base ${base} HEAD`.cwd(repo).text()).trim();
 
@@ -283,6 +291,41 @@ export function ranges(lines: number[]): string {
   return parts.join(", ");
 }
 
+/** A journey test drives the running app: it imports scripts/chrome.ts (a browser) or opens a socket or server. */
+export const journey = (text: string) => BROWSER.test(text) || /\bnew WebSocket\s*\(|\bBun\.(serve|connect|listen)\s*\(|["']node:net["']/.test(text);
+
+/** The limit each test in `text` runs under: its `setDefaultTimeout(n)`, else bun's 5 s. */
+export const limitOf = (text: string) => ms(text.match(/\bsetDefaultTimeout\s*\(\s*([^)]+)\)/)?.[1] ?? "") || 5000;
+
+export type Strained = { file: string; failed: number; runs: number; slowest?: Slow; limit: number };
+
+/** Runs each of `files` `runs` times with `busy` processes spinning on the CPU (default: one a core) and returns the
+ *  ones that failed a run or had a test within 20% of its limit: the ones most likely to time out on a loaded runner. */
+export async function underLoad(repo: string, files: string[], runs = 3, busy = availableParallelism()): Promise<Strained[]> {
+  const spinners = Array.from({ length: busy }, () => Bun.spawn(["bun", "-e", "for (;;) {}"], { stdout: "ignore", stderr: "ignore", detached: true }));
+  const out = mkdtempSync(join(tmpdir(), "bites-load-"));
+  try {
+    const strained: Strained[] = [];
+    for (const file of files) {
+      const limit = limitOf(await Bun.file(join(repo, file)).text()), cwd = home(repo, file);
+      let failed = 0, worst: Slow | undefined;
+      for (let i = 0; i < runs; i++) {
+        const xml = join(out, `${i}.xml`);
+        const run = Bun.spawn(["bun", "test", "--reporter=junit", `--reporter-outfile=${xml}`, "./" + relative(cwd, join(repo, file))], { cwd, stdout: "ignore", stderr: "ignore", detached: true });
+        if ((await run.exited) !== 0) failed++;
+        await killGroup(run, 0);
+        const top = existsSync(xml) ? slowest(await Bun.file(xml).text())[0] : undefined;
+        if (top && (!worst || top.s > worst.s)) worst = top;
+      }
+      if (failed || (worst && worst.s * 1000 >= 0.8 * limit)) strained.push({ file, failed, runs, slowest: worst, limit });
+    }
+    return strained;
+  } finally {
+    await Promise.all(spinners.map((s) => killGroup(s, 0)));
+    rmSync(out, { recursive: true, force: true });
+  }
+}
+
 if (import.meta.main) {
   help(import.meta.path);
   for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(sig, () => { for (const dir of scratches) reap(dir); process.exit(130); });
@@ -292,13 +335,26 @@ if (import.meta.main) {
   const edited = await changedTests(repo, base);
   const f = process.argv.indexOf("--facts");
   const factsAt = f > 0 ? process.argv[f + 1] : undefined;
+  // --load first, and on every edited file: a changed time limit is exactly what a busy CPU tests
+  let strained = 0;
+  if (process.argv.includes("--load")) {
+    const journeys: string[] = [];
+    for (const t of edited) if (journey(await Bun.file(join(repo, t)).text())) journeys.push(t);
+    const named = await underLoad(repo, journeys);
+    strained = named.length;
+    for (const s of named) {
+      const near = s.slowest ? `slowest ${s.slowest.name} took ${s.slowest.s.toFixed(1)} s of its ${s.limit / 1000} s limit` : "no test times";
+      console.log(`--load: ${s.file}: failed ${s.failed} of ${s.runs} runs, ${near}`);
+    }
+    console.log(`--load: ${journeys.length - strained} of ${journeys.length} journey test files keep clear of their limits with the CPU busy`);
+  }
   const inert = await inertTests(repo, base, edited);
   const files = edited.filter((t) => !inert.includes(t));
   if (inert.length) console.log(`skipped: only timeouts/comments changed in ${inert.length} test file${inert.length === 1 ? "" : "s"}`);
   if (!files.length) {
     if (factsAt) await Bun.write(factsAt, JSON.stringify({ tests: 0, failOnBase: 0, changed: 0, unrun: 0 }));
     console.log(edited.length ? "no test body changed: nothing to run" : `no *.test.ts added or edited since ${base}`);
-    process.exit(0);
+    process.exit(strained ? 1 : 0);
   }
   // CI's job has 20 minutes: past the budget no new file starts, and each result is printed as it lands, so a run cut
   // short still says what it checked
@@ -339,5 +395,5 @@ if (import.meta.main) {
     if (r?.late) console.log(`--mutate: out of time, ${r.late} flipped lines not tried`);
     for (const s of r?.survived ?? []) console.log(`  ${s.file}:${s.line} survives: ${s.now.trim()}`);
   }
-  process.exit(passing.length ? 1 : 0);
+  process.exit(passing.length || strained ? 1 : 0);
 }

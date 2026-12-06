@@ -943,7 +943,7 @@ A new test that still passes on the old code proves nothing. `bun scripts/test-b
 
 <details><summary>More</summary>
 
-It checks `origin/main` out into a scratch worktree, copies your changed test files over it and runs them there. A test that passes on the old code is printed, and the exit code is 1. `--lines` also lists the changed lines that no test ran. That is a report, not a gate, with no percentage to hit.
+It checks `origin/main` out into a scratch worktree, copies your changed test files over it and runs them there. A test that passes on the old code is printed, and the exit code is 1. `--lines` also lists the changed lines that no test ran. That is a report, not a gate, with no percentage to hit. `--load` runs each changed browser or socket test 3 times with every CPU core kept busy. It names each one that fails or comes within 20% of its time limit, as most repeat CI failures do. It runs on your Mac or the builder, not in CI.
 
 A test file a PR changes cannot add a plain sleep, a browser test's own polling loop (use `until()` from `scripts/chrome.ts`) or a time limit over 30 s without a `// slow:` reason: `bun scripts/flake-lint.ts` checks only the added lines, and the `flakes` job runs it on every PR.
 
