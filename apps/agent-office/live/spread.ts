@@ -140,8 +140,10 @@ export function spreadWatch(run: Gh = gh, now = () => Date.now()) {
     return found.sort((a, b) => a - b)[0] ?? mine;
   };
 
+  const openPrs = async (dir: string) => check(Prs, json(await run(dir, ["pr", "list", "--state", "open", "--limit", "300", "--json", "number,headRefName,title,body,isCrossRepository"]))) ?? [];
+
   const once = async (floor: SpreadFloor, all: SpreadFloor[]): Promise<string[]> => {
-    const prs = check(Prs, json(await run(floor.dir, ["pr", "list", "--state", "open", "--limit", "300", "--json", "number,headRefName,title,body,isCrossRepository"]))) ?? [];
+    const prs = await openPrs(floor.dir);
     const fails = await failures(floor.dir, prs), shown: string[] = [];
     for (const s of spreading(fails, now())) {
       let issue: number | undefined = await issueFor(floor.dir, s.test);
@@ -181,6 +183,9 @@ export function spreadWatch(run: Gh = gh, now = () => Date.now()) {
 
   return {
     lines: () => lines,
+    /** The window's failed PR and hourly runs with their failed tests (a log already read isn't read again): the red-check verdict's "red elsewhere too". */
+    recent: async (dir: string) => failures(dir, await openPrs(dir)),
+    issueFor,
     /** One look over the first floor whose checkout has the workflows (they share one repo); a pass already going is joined. */
     pass(floors: Iterable<SpreadFloor>): Promise<string[]> {
       const all = [...floors], floor = all.find((f) => existsSync(path.join(f.dir, ".github", "workflows", WORKFLOWS.pr)));
