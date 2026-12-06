@@ -131,7 +131,7 @@ tscircuit renders a board to circuit JSON. Its `source_*` elements are the schem
 
 **The bench.** Drop a board's circuit JSON on Q Amp's floor and it becomes the fourth pedal, with a knob per pot. First the bench plays a hot note through it with every knob down, centred and up; a board that won't solve (Newton gives up, it blows up, nothing reaches `OUT`, a part with no model) shows the reasons in the slot and never plays. Wire the jacks to `net.IN` and `net.OUT`. The box it becomes is `@rustybuns/gear`'s `Gear`, so the 3D studio can stand it on the floor once the room is built.
 
-tscircuit itself stays out of this app: it is parked in this repo because it pins zod 3 (see `apps/tscircuit-desktop`). The app reads only its JSON. To change a board, edit `circuits/<board>.tsx` and run `bun scripts/boards.ts <board>`: it installs tscircuit once into `~/.cache/rustybuns` and writes the board's JSON and SVGs back into `circuits/`.
+The app reads only tscircuit's JSON; tscircuit itself is a dev dependency for the render scripts. They use the workspace's `@tscircuit/core`, the repo's one zod 4 tscircuit (the root `package.json` overrides point it and its packages at zod 4 builds, shared with `apps/tscircuit-desktop`). To change a board, edit `circuits/<board>.tsx` and run `bun scripts/boards.ts <board>`: it writes the board's JSON and SVGs back into `circuits/`. The Q pedals and wall modules go through `bun scripts/pcb.ts <board>`, which also routes them and writes their fab files.
 
 ## Circuits from pedal kit sites
 

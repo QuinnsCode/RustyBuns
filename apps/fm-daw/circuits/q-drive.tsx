@@ -9,7 +9,7 @@
 //
 // Sockets (`SOCKET` holes, sized for machined-pin socket strips): the clipping
 // diodes D1 and D2, the tone cap C4 and the op-amp U1, the parts the app lets
-// you swap. `bun scripts/pcb.ts q-drive` renders it in a scratch folder.
+// you swap. `bun scripts/pcb.ts q-drive` renders it.
 import { AXIAL, FILM, FILM_SOCKET, SOCKET, qBox } from "./q-box.tsx";
 
 export default qBox({
