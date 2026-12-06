@@ -51,8 +51,10 @@ test.skipIf(!chromePath())("pause, the field chart and the line-up all open in t
       await tab.eval("mythicMasters.chart.close()");
       await sees("the chart shut", "!mythicMasters.overflow().pages.length");
 
-      // the line-up: Tab opens the Compendium at its line-up
-      await tabKey();
+      // the line-up: Tab opens the Compendium at its line-up. The chart unpauses on its dialog's close event, a task
+      // that can land after the look above on a slow runner, and a key while paused is dropped: press until one lands
+      const JOURNAL = "mythicMasters.overflow().pages.includes('journal')";
+      for (let i = 0; i < 10 && !(await tab.eval<boolean>(JOURNAL)); i++) { await tabKey(); for (let k = 0; k < 20 && !(await tab.eval<boolean>(JOURNAL)); k++) await Bun.sleep(150); }
       await onPage("the line-up", "journal");
       expect(await tab.eval<boolean>("!!document.querySelector('#journalBody .lineup')")).toBe(true);
 
