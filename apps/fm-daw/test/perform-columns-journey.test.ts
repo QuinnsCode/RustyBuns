@@ -5,7 +5,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
-setDefaultTimeout(45_000);
+setDefaultTimeout(45_000); // slow: boots Chrome on the desk, records a take on three pads, then plays it back
 useBrowser("--disable-audio-output", "--autoplay-policy=no-user-gesture-required");
 
 const WOBBLE = 43; // P.LFO_CUT: the pad's up and down
@@ -19,6 +19,8 @@ test.skipIf(!hasChrome)("arm two Perform columns, record pad moves on both, play
     const until = (what: string, expr: string) => waitFor(tab, what, expr, 20_000);
     const mouse = (type: string, x: number, y: number) => tab.call("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
     const box = (sel: string) => page<{ x: number; y: number; w: number; h: number }>(`(() => { const b = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; })()`);
+    // each drag step lands in its own frame, so the pad hears a sweep rather than one jump
+    const frame = () => page(`new Promise((r) => requestAnimationFrame(() => r(0)))`);
     const wobble = (t: number) => page<number>(`fmdaw.state().tracks[${t}].moves.find((l) => l.i === ${WOBBLE})?.pts ?? 0`);
 
     await until("the start card", `!!window.fmdaw && !!document.querySelector(".gate .play")`);
@@ -47,7 +49,7 @@ test.skipIf(!hasChrome)("arm two Perform columns, record pad moves on both, play
       const b = await box(`.perf-col[data-track="${t}"] .xy`);
       const x = b.x + b.w / 2;
       await mouse("mousePressed", x, b.y + b.h - 4);
-      for (let k = 1; k <= 8; k++) { await mouse("mouseMoved", x, b.y + b.h - 4 - (k * (b.h - 8)) / 8); await Bun.sleep(40); }
+      for (let k = 1; k <= 8; k++) { await mouse("mouseMoved", x, b.y + b.h - 4 - (k * (b.h - 8)) / 8); await frame(); }
       await mouse("mouseReleased", x, b.y + 4);
     }
     await page(`document.querySelector(".rec-wrap .rec").click()`);
@@ -60,7 +62,7 @@ test.skipIf(!hasChrome)("arm two Perform columns, record pad moves on both, play
     await until("stopped", `!fmdaw.state().playing`);
     await page(`document.querySelector(".transport .play").click()`);
     await until("playing the take back", `fmdaw.state().playing`);
-    await Bun.sleep(1000);
+    await until("the take sounding", `fmdaw.state().playing && fmdaw.state().peak > 0`);
     expect([await wobble(0), await wobble(1)]).toEqual(kept);
     const tracks = await page<Track[]>(`fmdaw.state().tracks`);
     expect(tracks[0].moves.some((l) => l.i === WOBBLE)).toBe(true);
