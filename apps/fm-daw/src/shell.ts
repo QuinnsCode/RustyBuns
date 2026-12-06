@@ -73,8 +73,9 @@ export function settingsMenu(shell: Shell, items: { label: string; href?: string
     e.addEventListener("click", () => { show(false); it.run?.(); });
     list.append(e);
   }
-  const show = (on: boolean) => { list.hidden = !on; b.setAttribute("aria-expanded", String(on)); };
-  b.addEventListener("click", (e) => { e.stopPropagation(); show(list.hidden); });
+  let open = false;
+  const show = (on: boolean) => { open = on; list.hidden = !on; b.setAttribute("aria-expanded", String(on)); };
+  b.addEventListener("click", (e) => { e.stopPropagation(); show(!open); });
   document.addEventListener("click", (e) => { if (!host.contains(e.target instanceof Node ? e.target : null)) show(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") show(false); });
   host.append(b, list);

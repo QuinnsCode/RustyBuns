@@ -6,7 +6,7 @@ import { load, openTab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, noDraws, useBrowser, vite, waitFor } from "./browser-kit.ts";
 import { DOOR } from "../src/paths.ts";
 
-setDefaultTimeout(180_000); // vite serves both pages cold
+setDefaultTimeout(180_000); // slow: vite serves both pages cold
 useBrowser();
 
 const LOGIN = JSON.stringify({ name: "Ada", email: "ada@b.test", token: "x" });
