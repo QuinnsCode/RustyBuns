@@ -115,6 +115,8 @@ h2 { font: 600 1.2rem/1.1 var(--silk); margin: 0; }
 .track-who + .track-who { margin-left: -3px; }
 /* "In the sesh": who's in, Invite, the last chat line and a box to say something (Sesh.tsx) */
 .sesh { flex: none; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--edge); display: grid; gap: 7px; }
+/* the lesson button floats bottom left (studio/lesson-card.css): the strip's say box sits above it */
+body:has(.lesson-ask.lesson-float) .sesh { margin-bottom: 46px; }
 .sesh-head { display: flex; align-items: center; gap: 6px; }
 .sesh-head .silk { flex: 1; font: 600 .7rem var(--silk); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
 .ghost.sesh-invite { min-height: 26px; padding: 0 10px; border-radius: 999px; font-size: .75rem; }

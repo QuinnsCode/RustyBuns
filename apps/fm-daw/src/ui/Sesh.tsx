@@ -8,7 +8,7 @@ import { hue } from "./Chat.tsx";
 /** A person's avatar letters: their name's first two, or their tag's. */
 const initials = (name: string) => (name.replace(/[^\p{L}\p{N}]/gu, "").slice(0, 2) || "?").toUpperCase();
 /** You, before the room has named you (offline, or still saying hello). */
-export const NOT_NAMED = "00000000";
+export const NOT_NAMED = "0000d200"; // a blue (hue 210): never the Rec light's red
 /** A person's colour, the chat's own for them. */
 export const personColor = (who: string) => `hsl(${hue(who)} 70% 62%)`;
 
@@ -46,7 +46,7 @@ export function SeshStrip(props: {
           const name = who === you ? "You" : nameOf(chat, who), t = on[who];
           return (
             <li key={who} data-who={who}>
-              <span className="avatar" style={{ "--who": personColor(who) } as React.CSSProperties} aria-hidden="true">{initials(who === you ? chat.names[who] || "You" : name)}</span>
+              <span className="avatar" style={{ "--who": personColor(who) } as React.CSSProperties} aria-hidden="true">{initials(who === you ? chat.names[who] || "Y" : name)}</span>
               <span className="sesh-name">{name}</span>
               <span className="dim sesh-on">{t !== null && t !== undefined ? props.trackNames[t] ?? "" : ""}</span>
             </li>
