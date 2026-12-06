@@ -3,13 +3,14 @@
 // then Ada moves the room to another studio, and Bo walks into it with her.
 // The page's steps are its own functions (door.ts, account.ts, the eqosys client, the jam's live line), run against the
 // Worker's /ws and a real World on a fake platform; eqosys is a stand-in serving its JWKS, the exchange and /me/avatar.
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, expect, test } from "bun:test";
 import { eqosys, hub, type HubNote } from "@rustybuns/util/eqosys";
 import { jwksOf, newKey, sign } from "@rustybuns/util/token";
 import { cleanAvatar, PARTS, randomAvatar, type Avatar } from "@rustybuns/util/avatar";
 import { mulberry32 } from "@rustybuns/util";
 import { invitedBy } from "@rustybuns/util/lobby";
 import World from "../packages/desktop/world.ts";
+import { Sock, useWorld } from "./world-kit.ts";
 import worker from "../src/worker.ts";
 import { APP, eqosysAvatar, saveEqosysAvatar, SIGN_IN_FROM } from "../src/account.ts";
 import { doorWords, follow, friendOrder, fromLink, inviteLink, inviteNote, invitesIn, loadRecent, remember, roomId, saveRecent } from "../src/studio/door.ts";
@@ -97,22 +98,7 @@ async function signIn(b: ReturnType<typeof browser>, code: string) {
 }
 
 // ---- the edge: the Worker's /ws, into one real World per room on a fake platform
-class Sock {
-  readyState = 1; sent: any[] = []; att: unknown;
-  send(s: string) { this.sent.push(JSON.parse(s)); }
-  close() { this.readyState = 3; }
-  serializeAttachment(v: unknown) { this.att = v; }
-  deserializeAttachment() { return this.att; }
-}
-const RealResponse = Response;
-// an earlier file in the same run may have shell-bun's own WebSocketPair up (it installs it once a process): put back
-// what was there, or the next file's rooms never open a socket (#6802)
-const hadPair = "WebSocketPair" in g, RealPair = g.WebSocketPair;
-beforeAll(() => {
-  g.WebSocketPair = class { 0 = new Sock(); 1 = new Sock(); };
-  g.Response = class extends RealResponse { constructor(b: any, init?: any) { super(b, init?.status === 101 ? { status: 200 } : init); } };
-});
-afterAll(() => { if (hadPair) g.WebSocketPair = RealPair; else delete g.WebSocketPair; g.Response = RealResponse; });
+useWorld();
 const worlds = new Map<string, { world: World; sockets: Sock[] }>();
 function room(name: string) {
   if (worlds.has(name)) return worlds.get(name)!;
@@ -129,7 +115,7 @@ function room(name: string) {
 const env = {
   EQOSYS_URL: EQ, ASSETS: { fetch: async () => new Response("page") },
   WORLD: { idFromName: (n: string) => n, get: (n: unknown) => ({ fetch: (r: Request) => room(String(n)).world.fetch(r) }) },
-  LOBBY: { idFromName: () => "lobby", get: () => ({ fetch: async () => RealResponse.json({ ok: true }) }) },
+  LOBBY: { idFromName: () => "lobby", get: () => ({ fetch: async () => Response.json({ ok: true }) }) },
   PROFILE: { idFromName: (n: string) => n, get: () => ({ fetch: async () => new Response("{}") }) },
 };
 /** The page's socket into the room its address names: the sesh key it keeps, and its eqosys token. */

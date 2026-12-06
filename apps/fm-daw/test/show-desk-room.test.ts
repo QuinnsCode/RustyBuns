@@ -37,7 +37,7 @@ test.skipIf(!hasChrome)("one desk's lamp burns the same in the other's room; the
     await noDraws(tab);
     await load(chrome.cdp, tab, room, 0);
     const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
-    const until = (what: string, expr: string) => waitFor(tab, what, expr, 90_000, "window.qjam?.state().grants");
+    const until = (what: string, expr: string) => waitFor(tab, what, expr, 90_000, "window.qjam && { net: qjam.state().net, peers: qjam.state().peers, grants: qjam.state().grants }");
     await until("the room", `window.qjam?.state().net === "online"`);
     return { page, until };
   };

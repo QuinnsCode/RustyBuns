@@ -13,7 +13,6 @@ import "./green-room.css";
 import { eqosys, hub, type HubFriend } from "@rustybuns/util/eqosys";
 import { getJson, parseJson } from "@rustybuns/util/http";
 import { addCommands } from "@rustybuns/util/commands";
-import { mountPalette } from "@rustybuns/util/palette";
 import { check, obj, oneOf, str } from "@rustybuns/util/guard";
 import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { SKIN } from "./guest-list.ts";
@@ -25,6 +24,7 @@ import { myDesigns } from "./studio/my-designs.ts";
 import { keptClient } from "./kept-client.ts";
 import { PedalsReply, SetsReply, StacksReply } from "./kept.ts";
 import { joinTarget } from "./join.ts";
+import { mountShell, settingsMenu } from "./shell.ts";
 import { followTheme } from "./ui/theme.ts";
 import { loadFont, wearFont } from "./studio/font-pick.ts";
 import { keepScheme } from "./scheme-client.ts";
@@ -40,14 +40,13 @@ const MAP = `${DOOR}?map=1`;
 /** The studio a new account walks into (src/studio/door.ts FIRST_STUDIO), and the picture of "My studio". */
 const HOME_STUDIO = "desert-gathering";
 
-// lucide (ISC): grip-vertical, chevron-down, chevron-up, star, cloud, panel-left, search, pin, plus, flag, x, palette
+// lucide (ISC): grip-vertical, chevron-down, chevron-up, star, cloud, panel-left, pin, plus, flag, x, palette
 const svg = (inner: string, size = 14) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
 const GRIP = '<circle cx="9" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="18" r="1"/>';
 const DOWN = '<path d="m6 9 6 6 6-6"/>', UP = '<path d="m18 15-6-6-6 6"/>';
 const STAR = '<path d="M11.5 2.3a.5.5 0 0 1 1 0l2.3 4.7a2 2 0 0 0 1.5 1.1l5.2.8a.5.5 0 0 1 .3.9l-3.8 3.7a2 2 0 0 0-.6 1.8l.9 5.2a.5.5 0 0 1-.8.6l-4.6-2.5a2 2 0 0 0-1.9 0l-4.6 2.5a.5.5 0 0 1-.8-.6l.9-5.2a2 2 0 0 0-.6-1.8L1.2 9.8a.5.5 0 0 1 .3-.9l5.2-.8a2 2 0 0 0 1.5-1.1z"/>';
 const CLOUD = '<path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9Z"/>';
 const PANEL = '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>';
-const SEARCH = '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>';
 const PIN = '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>';
 const PLUS = '<path d="M5 12h14"/><path d="M12 5v14"/>';
 const FLAG = '<path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/>';
@@ -65,7 +64,6 @@ const root = document.createElement("div");
 root.id = "green";
 root.innerHTML = `
 <nav class="gr-nav" aria-label="Apps">
-  <a class="gr-logo" href="${DOOR}" title="Green Room"><span class="q" aria-hidden="true">Q</span><b>Qollab <span>Studio</span></b></a>
   <div class="gr-sections"></div>
   <div class="gr-foot">
     <span class="gr-saved">${svg(CLOUD)}<span>Saved to your account</span></span>
@@ -74,12 +72,6 @@ root.innerHTML = `
   </div>
 </nav>
 <main class="gr-main">
-  <header class="gr-top">
-    <div class="hi"><p class="gr-eyebrow">GREEN ROOM</p><h1>Hey <span class="gr-name"></span></h1></div>
-    <button class="gr-where" type="button">${svg(SEARCH, 18)}<span>Where to?</span><kbd>⌘K</kbd></button>
-    <a class="gr-map" href="${MAP}">Full map</a>
-    <div class="account"></div>
-  </header>
   <div class="gr-body">
     <div class="gr-panels">
       <div class="gr-panel-head"><h2 class="gr-title"></h2><button class="gr-land" type="button">${svg(FLAG, 16)}<span></span></button></div>
@@ -104,6 +96,10 @@ root.innerHTML = `
 <dialog class="gr-pick" aria-labelledby="gr-pick-h"><header><h2 id="gr-pick-h">Pin a place</h2><button class="x" type="button" aria-label="Close">${svg(X, 18)}</button></header><div class="lists"></div></dialog>
 <dialog class="gr-scheme" aria-labelledby="gr-scheme-h"><header><h2 id="gr-scheme-h">Colours</h2><button class="x" type="button" aria-label="Close">${svg(X, 18)}</button></header><div class="body"></div></dialog>`;
 document.body.append(root);
+// the shared bar (shell.ts) over the column and the middle: the greeting in its name slot, Where to? its search, the account at its right
+const shell = mountShell({ into: root, search: "Where to?", account: false });
+shell.slot("name").innerHTML = `<div class="hi"><p class="gr-eyebrow">GREEN ROOM</p><h1>Hey <span class="gr-name"></span></h1></div>`;
+settingsMenu(shell, [{ label: "Full map", href: MAP }, { label: "Just icons or names", run: () => arrange({ ...layout, icons: !layout.icons }) }]);
 const $ = <T extends HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
 
 // ---- your colour scheme (src/scheme.ts): presets, your main colour; kept on the account like the column ----
@@ -533,8 +529,6 @@ function draw() { drawColumn(); drawTabs(); drawHome(); drawBuild(); if (pick.op
 
 // ---- who you are, Cmd+K, and the account chip (signing out goes back to the front door) ----
 function drawName() { $(".gr-name").textContent = eq.login()?.name || "there"; }
-const palette = mountPalette({ placeholder: "Where to?" });
-$(".gr-where").addEventListener("click", () => palette.open());
 const Pick = obj({ id: str(40) });
 addCommands([
   { name: "qgreen_open", title: "Open an app…", group: "Qollab Studio", ask: "an app", description: `Open an app by its id: ${PATHS.map((p) => p.id).join(", ")}.`, inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
@@ -545,7 +539,7 @@ addCommands([
   { name: "qgreen_map", title: "Full map", group: "Qollab Studio", description: "The three-lane front door: every lane, app, lesson and demo.", execute: () => { location.assign(MAP); return { ok: true }; } },
   ...PATHS.map((p) => ({ name: `qgreen_${p.id}`, title: shortName(p.id), group: "Apps", description: p.does, agent: false, execute: () => { arrange(opened(layout, p.id), true); location.assign(p.href); } })),
 ]);
-const chip = $(".account");
+const chip = shell.slot("account");
 const drawChip = () => eq.accountChip(chip, { onSignIn: () => { drawName(); void pull(); }, onSignOut: () => location.replace(DOOR) });
 
 drawName(); draw(); drawLearn(); drawEvent(); drawLesson(); drawChip();
