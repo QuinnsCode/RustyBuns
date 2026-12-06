@@ -23,7 +23,7 @@ export function Welcome({ status, onOpened }: { status: Status; onOpened: () => 
         <h1>tscircuit, on your machine</h1>
         <p>Open a folder of <code>.circuit.tsx</code> files. Edits you save anywhere show up here, and board analysis runs in native Rust.</p>
         <div className="row">
-          <button className="primary" onClick={pick}>Open folder…</button>
+          <button className="primary" data-cmd="open-folder" onClick={pick}>Open folder…</button>
           <span className={`engine-chip ${status.native ? "on" : ""}`}>
             {status.native ? `Rust engine loaded (${status.platform})` : "Rust engine not built: using TypeScript"}
           </span>
