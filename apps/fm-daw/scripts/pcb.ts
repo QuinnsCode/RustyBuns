@@ -67,7 +67,9 @@ async function pcb(id: string): Promise<number> {
   // The full DRC again on the routed board, on top of what render already checked.
   for (const e of await runAllChecks(j)) if (e.type.endsWith("_error") && !j.some((x) => x.type === e.type && "message" in x && x.message === e.message)) j.push(e);
   await Bun.write(join(out, "pcb.svg"), convertCircuitJsonToPcbSvg(j));
-  await Bun.write(join(out, "bom.csv"), convertBomRowsToCsv(await convertCircuitJsonToBomRows({ circuitJson: j })));
+  // This tscircuit tags a capacitor's footprint "_polarized"/"_nonpolarized"; the parts list (src/kit/parts.ts) keys on the plain name.
+  const bom = (await convertCircuitJsonToBomRows({ circuitJson: j })).map((r) => ({ ...r, footprint: r.footprint.replace(/_(non)?polarized$/, "") }));
+  await Bun.write(join(out, "bom.csv"), convertBomRowsToCsv(bom));
   await Bun.write(join(out, "pnp.csv"), convertCircuitJsonToPickAndPlaceCsv(j));
   if (module) await Bun.write(join(out, "schematic.svg"), convertCircuitJsonToSchematicSvg(j));
   await gerbers(j, join(out, "gerbers"));
