@@ -350,7 +350,9 @@ interface Foot { tip: number; home: THREE.Vector3; planted: THREE.Vector3; from:
   /** Where the leg hangs from at rest, and how long it is when straight: a goal further off than that can't be reached, so the leg would fold itself up trying. */
   hip: THREE.Vector3; reach: number;
   /** The ankle (the joint the foot's own bone turns on), and the rest foot from the toe back to it; -1 for a leg with no knee above it. */
-  ankle: number; heel: THREE.Vector3 }
+  ankle: number; heel: THREE.Vector3;
+  /** Its place in a footfall pattern: 0 left hind, 1 left front, 2 right hind, 3 right front; -1 or -2 for the two sets of a body with other than two or four feet. */
+  place: number }
 
 /** The hit's twist spring: stiffness (a swing of about 0.6 s), damping ratio, and the kick a full blow gives it (it peaks
  * near 0.55 of a turn unit about 0.12 s on, swings about 0.2 the other way by 0.45 s, and is under 0.05 by 0.9 s). */
@@ -368,6 +370,21 @@ const GAIT: Gait = { bob: 0.03, roll: 0.05, sink: 0.06, stride: 1, hunch: 0, cro
  * arms, the weight rolling side to side onto the standing leg with the shoulders rolling against it, the long arms
  * swung out and planted ahead, each with the far leg. */
 const APE: Gait = { bob: 0.045, roll: 0.11, sink: 0.08, stride: 0.7, hunch: 0.14, crouch: 0.06, shoulder: 0.14, arms: 0.4, reach: 0.45, hose: 0 };
+/** Footfall patterns (#7224): when in the stride's cycle (0 to 1) each foot lifts, by its place, left hind, left front,
+ * right hind, right front (Muybridge's walking dog, trotting dog and galloping horse), and how much of the cycle a foot
+ * is in the air. A walk lifts one foot at a time, a quarter apart, the hind before the front on each side; a trot lifts
+ * the diagonal pairs together; a gallop lands the hinds, then the fronts, each pair a little apart. A biped's two feet
+ * take the hinds' places; any other number of feet lift in two alternating sets. */
+export const FOOTFALL = {
+  walk: { at: [0, 0.25, 0.5, 0.75], air: 0.3 },
+  trot: { at: [0, 0.5, 0.5, 0], air: 0.45 },
+  gallop: { at: [0, 0.45, 0.1, 0.55], air: 0.55 },
+} as const;
+export type Footfall = keyof typeof FOOTFALL;
+/** Which pattern at a pace: a walk below `trot` heights a second, a trot below `gallop`, a gallop past it. */
+const PACES = { trot: 1.1, gallop: 2.4 } as const;
+/** Moving slower than this (m/s), the feet step only when the body has left them behind, not on the clock. */
+const CLOCK_MIN = 0.25;
 /** Who walks their own way; the rest walk the plain way. The agropelter's arms are rubber hoses on purpose (the owner, #7198). */
 const GAITS: Record<string, Gait> = { sasquatch: APE, agropelter: { ...APE, hose: 1 } };
 export function gaitOf(id: string): Gait { return GAITS[id] ?? GAIT; }
@@ -455,6 +472,8 @@ export class Puppet {
   private readonly gait: Gait;
   private walk = 0;
   private sway = 0;
+  /** Where the feet are in their cycle (0 to 1), run by the ground covered. */
+  private cycle = 0;
   /** Each hanging limb's bones between its top and its tip, top down: what a rubber-hose arm curls. */
   private readonly hose: number[][];
   /** How upright the body stands, 0 (hips half its height up, a four-legged beast) to 1 (hips high, a biped). */
@@ -636,8 +655,18 @@ export class Puppet {
       const a = rig.parents[tip]!, knee = a >= 0 ? rig.parents[a]! : -1;
       const ankle = legJoints.has(a) && legJoints.has(knee) && sheet.feet.filter((o) => rig.parents[o] === a).length === 1 ? a : -1;
       const heel = ankle < 0 ? new THREE.Vector3() : new THREE.Vector3(rig.joints[a * 3]! - x, rig.joints[a * 3 + 1]! - rig.joints[tip * 3 + 1]!, rig.joints[a * 3 + 2]! - z);
-      return { tip, home, planted: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1, swing: SWING, hip, reach, ankle, heel };
+      return { tip, home, planted: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1, swing: SWING, hip, reach, ankle, heel, place: 0 };
     });
+    // each foot's place in the footfall: the front pair is the two furthest forward (some rigs stand the front feet behind
+    // the root), the side is which way off the middle it stands
+    const midZ = this.feet.reduce((a, ft) => a + ft.home.z, 0) / (this.feet.length || 1);
+    const byX = [...this.feet].sort((a, b) => b.home.x - a.home.x);
+    for (const ft of this.feet) {
+      const right = ft.home.z > midZ ? 2 : 0;
+      if (this.feet.length === 4) ft.place = right + (byX.indexOf(ft) < 2 ? 1 : 0);
+      else if (this.feet.length === 2) ft.place = right;
+      else ft.place = (byX.indexOf(ft) + (right ? 1 : 0)) % 2 ? -2 : -1;
+    }
   }
 
   /** A foot's home (where it rests under the body) in the world: it follows the fighter's place and heading but
@@ -943,7 +972,35 @@ export class Puppet {
         .filter(({ d }) => d > this.stride(speed) * (reeling ? 0.45 : 1)).sort((a, b) => b.d - a.d);
       let budget = Math.max(1, Math.floor(this.feet.length / 2)) - swinging;
       const stride = this.stride(speed);
-      for (const { ft } of due) {
+      // moving, the feet keep time (#7224): the cycle runs with the ground covered, one cycle a foot's step, and each foot
+      // lifts as the cycle passes its place in the pace's pattern. Slow, turning on the spot or reeling, they step when
+      // left behind, as before; on the clock too, a foot left far behind (a sharp turn) steps anyway.
+      const clock = speed > CLOCK_MIN && !reeling;
+      const lift = new Set<Foot>();
+      if (clock) {
+        const tall = h * s, pace = speed / tall;
+        const ff = FOOTFALL[pace < PACES.trot ? "walk" : pace < PACES.gallop ? "trot" : "gallop"];
+        const span = 2.2 * stride, was = this.cycle;
+        this.cycle = (this.cycle + (speed * dt) / span) % 1;
+        const passed = (o: number) => (was <= this.cycle ? o > was && o <= this.cycle : o > was || o <= this.cycle);
+        for (const ft of this.feet) {
+          if (ft.t < 1) continue;
+          const o = ft.place >= 0 ? ff.at[ft.place]! : ft.place === -1 ? 0 : 0.5;
+          if (passed(o)) lift.add(ft);
+        }
+        for (const ft of lift) {
+          ft.from.copy(ft.planted);
+          ft.swing = Math.max(0.06, Math.min(0.4, (ff.air * span) / speed));
+          // land where home will be when it comes down, half a stance ahead of it, so the foot stands as far ahead of
+          // home as behind it while it bears weight
+          this.homeWorld(ft, ft.to).add(this.tmp.set(f.vel.x, 0, f.vel.z).multiplyScalar(ft.swing));
+          ft.to.add(this.tmp.set(f.vel.x, 0, f.vel.z).normalize().multiplyScalar(((1 - ff.air) * span) / 2));
+          ft.to.y = f.pos.y;
+          ft.t = 0;
+        }
+      }
+      for (const { ft, d } of due) {
+        if (lift.has(ft) || (clock && d < 1.8 * stride)) continue;
         if (budget-- <= 0) break;
         ft.from.copy(ft.planted);
         ft.swing = Math.max(0.05, Math.min(SWING, (stride / Math.max(speed, 0.01)) * 0.8));
