@@ -6,7 +6,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { PANEL_SHOWS, type PanelLayout, type PanelShow } from "../profile.ts";
 
 export const DEVICES = [
-  { id: "perform", word: "Perform", tip: "Perform: stutter, wobble, the pad, bend and MIDI learn, on the selected track" },
+  { id: "perform", word: "Perform", tip: "Perform: a pad, four knobs and a stutter per track, arm the ones Rec keeps; bend and MIDI learn on the selected track" },
   { id: "groove", word: "Groove", tip: "Groove and kit: write a drum groove, swap the kit" },
   { id: "sound", word: "Sound", tip: "Sound: the selected track's instrument, its patch and its insert" },
   { id: "shape", word: "Shape", tip: "Shape: an EQ on the master or on any one track (cuts, shelves, bells, notch)" },
