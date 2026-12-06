@@ -58,6 +58,7 @@ import { deckDemandOf, demandOf, menuLineOf, pageLineOf, reactionOf, settingsLin
 import { tierOf } from "./tiers.ts";
 import { menuDir, menuStep } from "./menu-nav.ts";
 import { book, cardTurn, fly, penSound, pressed, soak, thumb, turnLeaf } from "./page.ts";
+import { inkOff, openPages } from "./overflow.ts";
 import { emblem, frame as ring, inkUrl, seal, tear } from "./ornaments.ts";
 import { stitchUrl } from "./stitch.ts";
 import { quill } from "./quill.ts";
@@ -2549,6 +2550,8 @@ Object.assign(window, {
     /** Leave the duel (the room's Leave button), and open or close the Settings menu (the pause menu, over a fight). */
     duelLeave: () => versus.leave(),
     settings: (open = true) => { if (open) controls.open(); else controls.close(); return controls.isOpen(); },
+    // ink off the page (#7210): every title, line or picture on an open page of the Book whose box goes past the paper; [] is right
+    overflow: () => ({ pages: openPages().map((p) => (p.closest("section, dialog") ?? p).id || p.className), spills: inkOff() }),
     duelPick: (i: number) => { const b = document.querySelector<HTMLElement>(`#friends [data-pick="${i}"]`); b?.click(); return !!b; },
     /** The last frame's draw calls and triangles (every pass), the geometries and textures the GPU holds, and the shader programs compiled so far: for scripts/walk-budget.ts. */
     perf: () => { const { render, memory, programs } = renderer.info; return { calls: render.calls, triangles: render.triangles, geometries: memory.geometries, textures: memory.textures, programs: programs?.length ?? 0, particles: moveFx.count, cap: moveFx.cap }; },
