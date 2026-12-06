@@ -175,7 +175,7 @@ function master(s: SectionId): HTMLButtonElement {
   const say = SAY[s], b = document.createElement("button");
   b.type = "button"; b.className = "gr-master"; b.dataset.sec = s;
   b.setAttribute("aria-haspopup", "dialog"); b.setAttribute("aria-label", say.word); b.title = say.word;
-  b.innerHTML = runeButton(say.rune, 40, true, say.tone);
+  b.innerHTML = runeButton(say.rune, 32, true, say.tone);
   b.addEventListener("click", () => { drawFly(s); fly.showModal(); });
   return b;
 }
