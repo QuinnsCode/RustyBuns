@@ -15,7 +15,7 @@
     "@rustybuns/util": "^0.1.12",
     "eqosys": "workspace:*",
     "starter-game": "workspace:*",
-    "wrangler": "4.141.0"
+    "wrangler": "4.156.0"
   },
   "overrides": {
     "effect": "4.1.4",
