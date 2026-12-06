@@ -325,6 +325,29 @@ h2 { font: 600 1.2rem/1.1 var(--silk); margin: 0; }
 .xy .puck { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: var(--track); box-shadow: 0 0 10px var(--track); pointer-events: none; }
 .xy .axis { position: absolute; font: 600 .66rem var(--silk); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); pointer-events: none; }
 .bend { width: 220px; accent-color: var(--track); }
+/* Perform on many tracks: a column per track, six across, more scroll sideways */
+.perform-view { display: grid; gap: 12px; min-width: 0; }
+.perf-cols { --gap: 8px; display: grid; grid-auto-flow: column; grid-auto-columns: max(150px, calc((100% - 5 * var(--gap)) / 6)); gap: var(--gap);
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding-bottom: 4px; }
+.perf-col { display: grid; gap: 8px; align-content: start; min-width: 0; padding: 8px; scroll-snap-align: start; background: var(--raised); border: 1px solid var(--edge); border-radius: 10px; }
+.perf-col.on { box-shadow: 0 0 0 2px var(--track); }
+.perf-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.perf-name { flex: 1; min-width: 0; padding: 2px 0; border: 0; background: none; color: var(--track); font: 400 .85rem var(--display, inherit); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.perf-col .arm { flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: radial-gradient(circle, var(--edge) 0 5px, transparent 6px); }
+.perf-col .arm.takes { background: radial-gradient(circle, color-mix(in srgb, var(--hot) 45%, var(--edge)) 0 5px, transparent 6px); }
+.perf-col .arm.on { background: radial-gradient(circle, var(--hot) 0 5px, transparent 6px); }
+.perf-col .xy { width: 100%; height: 96px; }
+.knobs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.knob { display: grid; justify-items: center; gap: 2px; min-width: 0; }
+.knob .silk { font-size: .6rem; white-space: nowrap; }
+.knob .dial { position: relative; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--edge); background: var(--panel); touch-action: none; cursor: ns-resize; transform: rotate(var(--turn)); }
+.knob .dial::after { content: ""; position: absolute; left: 11px; top: 2px; width: 2px; height: 9px; border-radius: 1px; background: var(--track); }
+.knob .dial:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.knob.learn .dial { border-color: var(--dim); }
+.knob.learn.armed .dial { border-color: var(--hot); }
+.perf-col .stut { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+.perf-col .stut button { min-width: 0; padding: 4px 0; font-size: .7rem; touch-action: none; user-select: none; }
+.dev-card[data-dev="perform"] { flex-basis: min(1100px, 95%); }
 @media (max-width: 760px) {
   .perform { grid-template-columns: 1fr; }
   .xy, .bend { width: 100%; }

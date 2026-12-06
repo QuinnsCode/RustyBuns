@@ -197,6 +197,8 @@ export function App() {
   const [bounce, setBounce] = useState<{ busy: boolean; path?: string; saved?: boolean; error?: string; decks?: boolean; missed?: string[] }>({ busy: false });
   /** The track the input records onto while recording, or null with the input off. */
   const [armed, setArmed] = useState<number | null>(null);
+  /** The Perform columns armed: Rec keeps their moves (none: the selected track's). This page's, not saved or shared. */
+  const [perfArmed, setPerfArmed] = useState<number[]>([]);
   const armedRef = useRef<number | null>(null);
   armedRef.current = armed;
   const [inputNote, setInputNote] = useState<string | null>(null);
@@ -259,8 +261,8 @@ export function App() {
   const allowed = { play: may1("play"), edit: may1("edit"), mix: may1("mix"), lights: may1("lights"), speak: may1("speak"), lead: may1("lead") };
   // a grant of some tracks plays the selected track when it is one of them
   const locked = !may1("play", selected);
-  const live = useRef({ selected, octave, recording, gridIdx, strength, inputQ, view, transportOn, countIn, repeat, bend, locked, floor, allowed });
-  live.current = { selected, octave, recording, gridIdx, strength, inputQ, view, transportOn, countIn, repeat, bend, locked, floor, allowed };
+  const live = useRef({ selected, octave, recording, gridIdx, strength, inputQ, view, transportOn, countIn, repeat, bend, locked, floor, allowed, perfArmed });
+  live.current = { selected, octave, recording, gridIdx, strength, inputQ, view, transportOn, countIn, repeat, bend, locked, floor, allowed, perfArmed };
 
   const send = (m: ToWorklet, transfer?: Transferable[]) => audioRef.current?.send(m, transfer);
 
@@ -448,8 +450,11 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);
 
-  /** One of your Perform moves: heard now, and kept as automation if you're recording. */
-  const move = (track: number, i: number, v: number, was: number) => send({ t: "move", track, i, v, was });
+  /** One of your Perform moves: heard now, and kept as automation if you're recording and its track takes moves (armed, or selected with none armed). */
+  const move = (track: number, i: number, v: number, was: number) => {
+    const { perfArmed: a, selected: s } = live.current;
+    if (track === MASTER || (a.length ? a.includes(track) : track === s)) send({ t: "move", track, i, v, was });
+  };
 
   async function startAudio() {
     setStartError(null);
@@ -527,10 +532,10 @@ export function App() {
         view: viewRef.current,
         audio: audioRef.current?.ctx.state ?? null, playing: live.current.transportOn, selected: live.current.selected, peak: Math.max(lastTick().peakL, lastTick().peakR), out: out(), sides: sides(),
         line: Object.fromEntries(linePeaks.current),
-        bars: proj.current.bars, song: proj.current.song ?? null, bpm: proj.current.bpm, recording: live.current.recording, armed: armedRef.current,
+        bars: proj.current.bars, song: proj.current.song ?? null, bpm: proj.current.bpm, recording: live.current.recording, armed: armedRef.current, perfArmed: live.current.perfArmed,
         tracks: proj.current.tracks.map((tr, i) => {
           const shown = (p: TrackPlugin, s: PluginShown | undefined) => ({ name: p.name, path: p.path, web: !!p.web, starting: s?.starting ?? true, error: s?.error ?? null, site: s?.site ?? null, sliders: (s?.params ?? []).map((q) => ({ name: q.name, value: q.value })) });
-          return { name: tr.name, mute: tr.mute, level: tr.params[P.GAIN], notes: tr.notes.length, take: clipsOf(tr)[0] ? { beat: clipsOf(tr)[0].beat, seconds: clipsOf(tr)[0].frames / TAKE_RATE } : null, clips: clipsOf(tr), plays: tr.voiceless ? "none" : tr.plugin ? shown(tr.plugin, pump.current?.state.get(i)) : "fm", insert: tr.insert ? shown(tr.insert, fxPump.current?.state.get(i)) : null };
+          return { name: tr.name, mute: tr.mute, level: tr.params[P.GAIN], notes: tr.notes.length, moves: (tr.auto ?? []).map((l) => ({ i: l.i, pts: l.pts.length })),take: clipsOf(tr)[0] ? { beat: clipsOf(tr)[0].beat, seconds: clipsOf(tr)[0].frames / TAKE_RATE } : null, clips: clipsOf(tr), plays: tr.voiceless ? "none" : tr.plugin ? shown(tr.plugin, pump.current?.state.get(i)) : "fm", insert: tr.insert ? shown(tr.insert, fxPump.current?.state.get(i)) : null };
         }),
       }),
       start: startAudio,
@@ -801,8 +806,8 @@ export function App() {
   }
 
   // ---- performance: not saved, not undone ----
-  function setRepeat(beats: number) {
-    move(live.current.selected, LANE_STUTTER, beats, live.current.repeat);
+  function setRepeat(beats: number, track = live.current.selected) {
+    move(track, LANE_STUTTER, beats, live.current.repeat);
     setRepeatState(beats); send({ t: "repeat", beats }); live1({ t: "repeat", beats, ...band.stamp() });
   }
   function setBend(semis: number) {
@@ -1052,9 +1057,11 @@ export function App() {
   const device = (d: Device): React.ReactNode => {
     switch (d) {
       case "perform": return (
-        <Perform track={t} color={color} repeat={repeat} bend={bend} onRepeat={setRepeat} onBend={setBend}
+        <Perform tracks={project.tracks} colors={project.tracks.map((_, i) => trackColor(i))} selected={selected} armed={perfArmed}
+          repeat={repeat} bend={bend} onRepeat={(track, beats) => setRepeat(beats, track)} onBend={setBend} onSelect={setSelected}
+          onArm={(track, on) => setPerfArmed((a) => (on ? [...a.filter((x) => x !== track), track] : a.filter((x) => x !== track)))}
           onParam={(i, v) => commit({ t: "param", track: selected, i, v }, { group: `p:${selected}:${i}` })}
-          onPad={(i, v) => { move(selected, i, v, t.params[i]); commit({ t: "param", track: selected, i, v }, { group: `p:${selected}:${i}` }); }}
+          onPad={(track, i, v) => { move(track, i, v, proj.current.tracks[track].params[i]); commit({ t: "param", track, i, v }, { group: `p:${track}:${i}` }); }}
           onLanes={(lanes) => commit({ t: "auto", track: selected, lanes })} />
       );
       case "groove": return (
