@@ -40,7 +40,7 @@ export function mountShell(o: { name?: string; search?: string; slim?: boolean; 
   const bar = document.createElement("header");
   bar.className = `qs-shell${o.see ? " see" : ""}${o.slim ? " slim" : ""}`;
   bar.innerHTML = `
-  <div class="qs-left"><a class="qs-logo qs-ctl" href="${DOOR}" title="Green Room" aria-label="Green Room"><span aria-hidden="true">Q</span></a><div class="qs-slot qs-name"></div></div>
+  <div class="qs-left"><a class="qs-logo qs-ctl" href="${DOOR}" title="Green Room" aria-label="Green Room"><img src="/brand/qollab-mark.svg" alt="" width="34" height="34"></a><div class="qs-slot qs-name"></div></div>
   <div class="qs-slot qs-search"><button class="qs-where" type="button" aria-label="${words}">${icon(SEARCH, 18)}<span></span><kbd>⌘K</kbd></button></div>
   <div class="qs-right"><button class="qs-ctl qs-sound-btn" type="button" aria-label="Sound" title="Sound" aria-expanded="false">${icon(SOUND)}</button><div class="qs-drop"><div class="qs-slot qs-tools"></div><div class="qs-slot qs-sound"></div></div><div class="qs-slot qs-settings"></div><div class="qs-slot qs-account"></div></div>`;
   const slot = (s: Slot) => bar.querySelector<HTMLElement>(`.qs-${s}`)!;
