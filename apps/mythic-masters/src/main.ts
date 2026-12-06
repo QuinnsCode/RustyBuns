@@ -68,6 +68,8 @@ import { party } from "./account.ts";
 import { choosing, dress as dressHud, ring as hudRing, SKINS as HUD_SKINS, skinNow, stepSkin, useSkin } from "./hud/index.ts";
 import { crewHtml, newMemory, pairOf, remember as rememberHud, viewOf } from "./hud/skin.ts";
 import { FX_AMOUNT } from "./effects.ts";
+import { CosmicSky } from "./cosmic.ts";
+import { giantOf } from "./giants.ts";
 import { darken, warmWith } from "./world/walker3d.ts";
 import { abduction, arrival, Director, faceoff, found, freeze, lookout, SCENES, trail, type Scene as CutScene, type Stage, type VsCard, type Where } from "./director.ts";
 import { mountScenes, playNamed, sceneLink } from "@rustybuns/util/director";
@@ -489,6 +491,8 @@ let versusOn = false, mine = 0, wildBot: Bot | null = null;
 let arenaLook = "stadium";
 let m: Match | null = null, arena: THREE.Group | null = null, models: THREE.Group[] = [], puppets: (Puppet | null)[] = [null, null], bots: (Bot | null)[] = [null, null];
 const moveFx = new MoveFx(scene, Math.random, matchMedia("(max-width: 700px)").matches ? MAX_LIVE_PHONE : MAX_LIVE);
+/** A giant's sky (src/cosmic.ts): off unless a fighter is one. */
+const cosmic = new CosmicSky(scene);
 let hitStop = 0; // seconds the fight holds still after a big hit lands, so the blow reads
 let shove = { x: 0, z: 0 }; // a heavy hit's push on the camera along the blow, metres, easing back
 let shake = 0; // how hard the camera is shaking after a hit, in metres, easing off
@@ -553,7 +557,7 @@ function fight(a: Creature, b: Creature, skin: string, watch = false, vs = false
   // A team fight plays on sim.ts (#4400; sim.wasm plays teams too since #4412, a later step).
   if (teams) live = tsSim(teams[0], teams[1]);
   else try { live = sim(a, b); } catch (e) { console.warn("sim.wasm couldn't start this fight; it plays on sim.ts", e); live = tsSim(a, b); }
-  m = live.m;
+  m = live.m; cosmic.start(m);
   if (!watch) void achieve("played");
   hudMem.now = newMemory();
   models = m.f.map((f, i) => { const g = creatureModel(f.c); scene.add(g); wearBeast(f, g, i); return g; });
@@ -647,7 +651,8 @@ function fightTrip() {
   if (!trip || !journey) return;
   const { region, kind, foe } = trip, me = asCreature(journey.party[trip.slot]!);
   shroudFoe = kind !== "deadly" && tierOf(foe.id) === "unknown" && !owns(journey, foe.id);
-  const them = kind === "deadly" ? wildOne(region) : atLevel(creature(foe.id), foe.level, kind === "wild");
+  const met = kind === "deadly" ? wildOne(region) : atLevel(creature(foe.id), foe.level, kind === "wild");
+  const them = kind === "mythic" ? giantOf(met) : met; // a few lairs' mythics are giants, a boss fight (#7206)
   // A sighting board's creature goes by what the witnesses call it, known or not.
   fight(me, foe.title ? { ...them, name: foe.title } : shroudFoe ? { ...them, name: kind === "wild" ? "Wild ???" : "???" } : them, foe.at ?? fightSkin(region, kind === "rival" ? "wild" : kind));
   if (m && trip.foeHp !== null) m.f[1].hp = trip.foeHp;
@@ -1794,6 +1799,12 @@ function draw(m: Match, alpha: number) {
   const want = camMode === "side"
     ? new THREE.Vector3((me.pos.x + them.pos.x) / 2 - uz * side, (me.pos.y + them.pos.y) / 2 + 1.4, (me.pos.z + them.pos.z) / 2 + ux * side) // you on the left, as the bars are
     : new THREE.Vector3().copy(lockCamera(me.pos, them.pos, me.b, them.b));
+  // Against a giant (giants.ts) the camera pulls back and drops to about your head, to look up at it (#7206).
+  const boss = !!them.c.giant && !me.c.giant;
+  if (boss) {
+    want.x = me.pos.x + (want.x - me.pos.x) * GIANT_SHOT.back; want.z = me.pos.z + (want.z - me.pos.z) * GIANT_SHOT.back;
+    want.y = me.pos.y + me.b.height * GIANT_SHOT.eye;
+  }
   // A body going off the ring falls to ARENA.fallKo: the camera rises over the lip as it drops and stands out over the
   // drop, looking down at it, rather than following it under the pitch, where all you see is the ring's underside, or
   // staying over the ring, where the lip hides it (#5732 round 12).
@@ -1816,8 +1827,12 @@ function draw(m: Match, alpha: number) {
   if (sk > 0.002) camera.position.add(new THREE.Vector3((Math.random() - 0.5) * sk, (Math.random() - 0.5) * sk, (Math.random() - 0.5) * sk));
   // at chest height, a little past the middle toward them: you stay at the frame's edge, they hold its centre
   const aim = camMode === "side" ? 0.5 : 0.58, chest = 0.3 + tall * 0.35;
-  camera.lookAt(me.pos.x + dx * aim, me.pos.y + (them.pos.y - me.pos.y) * aim + chest, me.pos.z + dz * aim);
+  const lookY = boss ? them.pos.y + them.b.height * GIANT_SHOT.up : me.pos.y + (them.pos.y - me.pos.y) * aim + chest;
+  camera.lookAt(me.pos.x + dx * aim, lookY, me.pos.z + dz * aim);
 }
+/** The boss shot against a giant: how much further back than the lock camera, its eye height in your own heights, and
+ *  how far up the giant it looks (in its heights). */
+const GIANT_SHOT = { back: 1.3, eye: 1.2, up: 0.55 } as const;
 /** The side camera's line round the two (`sideTurn`), and the match it was turned in. */
 let sideLine = 0, sideOf: Match | null = null;
 /** The lowest the fight camera stands: over the ring's top (y 0), and higher by about the drop of a body below it. */
@@ -2407,7 +2422,7 @@ function frame(now: number) {
       if (!both) { acc = Math.min(acc, 0.25); break; } // the friend's input isn't in yet: wait a frame, never guess
       live.step(both);
       if (step && coopAt) coopRoll(cur, step.binds);
-      moveFx.events(cur, cur.events);
+      moveFx.events(cur, cur.events); cosmic.events(cur, cur.events);
       rememberHud(hudMem.now, cur);
       for (const e of cur.events) if (e.kind === "hit" && !e.guarded) {
         if (trip && e.by === 1 && cur.f[0].hp < cur.f[0].b.hp * 0.3) director.gag("hurt");
@@ -2426,6 +2441,7 @@ function frame(now: number) {
     if (step) versus.link()?.flush(m);
     hud(m);
   }
+  if (!m) cosmic.stop();
   if (!world.shown) rivals.hide();
   if (world.shown && !paused && !journalOpen && !talking && !sheet && !camp) {
     stepRivals(now);
@@ -2439,7 +2455,7 @@ function frame(now: number) {
     world.hue(hue);
     if (online) { const p = world.pose(); online.update(p.region, p.x, p.z, p.yaw, p.lead, now, p.follow, hue); if (online.you) world.seat(online.you); world.friends(friendsNow(online, p.region, now), dt); }
   }
-  else if (m) { const t = director.stage.freeze > 0.5 ? 0 : dt * director.stage.slow; draw(m, t); moveFx.update(t); } else if (shelf) shelf.update(dt); else if (crowdView) crowdCam(now); else { camera.position.set(Math.cos(now / 4000) * 22, 9, Math.sin(now / 4000) * 22); camera.lookAt(0, 0, 0); }
+  else if (m) { const t = director.stage.freeze > 0.5 ? 0 : dt * director.stage.slow; draw(m, t); moveFx.update(t); cosmic.update(m, t); } else if (shelf) shelf.update(dt); else if (crowdView) crowdCam(now); else { camera.position.set(Math.cos(now / 4000) * 22, 9, Math.sin(now / 4000) * 22); camera.lookAt(0, 0, 0); }
   frameShot(director.stage.shot);
   stageSaucer(director.stage.saucer);
   cinema(director.stage);
@@ -2578,6 +2594,15 @@ Object.assign(window, {
     body: (side: 0 | 1 = 0) => {
       const p = puppets[side], at = (v: THREE.Vector3) => ({ x: +v.x.toFixed(2), y: +v.y.toFixed(2), z: +v.z.toFixed(2) });
       return p && { feet: p.feetWorld().map(at), hips: at(p.rootWorld()) };
+    },
+    /** A giant's fight (src/giants.ts, src/cosmic.ts): each fighter's drawn height (null before its model loads), and the
+     *  sky: how far a cosmic move has charged, its look, and how many went off. `fill` tops the giant's energy up, as
+     *  `journey.wear` sets health, so its bot reaches for its ultimate. */
+    giant: (fill = false) => {
+      if (!m) return null;
+      const g = m.f.find((f) => !!f.c.giant);
+      if (fill && g && !m.over) g.energy = 100;
+      return { scale: g?.c.giant ?? null, tall: puppets.map((p) => (p ? +p.tall.toFixed(2) : null)), sky: cosmic.state() };
     },
     /** Where the camera stands in a fight: "lock" (behind you) or "side" (side-on to both, to judge a move). */
     camera: (mode: "lock" | "side") => { camMode = mode; },

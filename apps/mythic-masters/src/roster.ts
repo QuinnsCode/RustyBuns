@@ -32,6 +32,8 @@ export interface Creature {
   soars?: boolean;
   /** Its health is this many times its body's: a wild one facing a team (journey.ts `outnumbered`, #4411). Unset, 1. */
   hpScale?: number;
+  /** A boss many times its size: its height and radius are this many times its body's (giants.ts, a lair's mythic). Unset, 1. */
+  giant?: number;
 }
 
 /** A creature's signature move, from its legend. */
@@ -118,8 +120,9 @@ export const fightMass = (kg: number) => Math.round(60 * (kg / 60) ** 0.3 * 10) 
 export function body(c: Creature): Body {
   const { stats } = c, mass = fightMass(c.massKg);
   // Visual size grows with height, but squashed: a 0.4 m hare and a 3 m sauropod both have to fit one arena.
-  const height = clamp(0.6 + c.heightM * 0.8, 0.8, 2.6);
-  const radius = clamp(0.3 + Math.cbrt(mass) * 0.12, 0.35, 1.2);
+  // A giant (giants.ts) grows past those bounds: its lair is the one ring it has to fit.
+  const height = clamp(0.6 + c.heightM * 0.8, 0.8, 2.6) * (c.giant ?? 1);
+  const radius = clamp(0.3 + Math.cbrt(mass) * 0.12, 0.35, 1.2) * (c.giant ?? 1);
   const heft = Math.log10(mass + 1);  // 27 kg → 1.45, 60 kg → 1.79, 140 kg → 2.15
   const agile = stats.speed / 80;     // about 0.5 for the slowest to 1.6 for the quickest
   const flight = c.archetype === "flyer";

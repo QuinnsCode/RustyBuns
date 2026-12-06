@@ -1244,6 +1244,8 @@ export class Puppet {
 
   /** How far a foot is left behind before it steps, in the world: a sprint lengthens the stride, like a gallop. */
   stride(speed = 0) { return STEP * this.beast.sheet.height * this.scale * Math.min(2.5, 1 + speed / 3); }
+  /** How tall it is drawn, in metres. */
+  get tall() { return this.beast.sheet.height * this.scale; }
 
   /** The furthest any foot is from where it would rest under the body, in the world. */
   drift() {
