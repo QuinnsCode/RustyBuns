@@ -69,6 +69,8 @@ const DEN = /^[a-z0-9:.,_-]{1,48}$/;
 const HUNT = /^[0-9.]{1,32}$/;
 /** A flock's or a food patch's grid cell (src/world/nature.ts ids). */
 const CELL = /^-?[0-9]{1,6},-?[0-9]{1,6}$/;
+/** A trail thing that runs from you (world/trail-life.ts ids): a deer, a fox or a far shape, `kind:region:section:j`. */
+const STIR = /^(deer|fox|shade):[0-9]{1,2}:[0-9]{1,2}:[0-9]{1,2}$/;
 /** A co-op room's code (net/duel.ts DUEL_CODE). */
 const COOP = str(12, { re: /^[A-Z0-9]{6,12}$/ });
 /** A co-op room is offered only this soon after walking into its den: the one who walked in is waiting in it. */
@@ -141,6 +143,8 @@ export const SIGNS = 3;
  *   player's own save, so the room has nothing to check a fight report against, and none goes with it;
  * - `coop`: at the wild den or keeper it just walked into, it opened co-op room `code` (net/duel.ts, #4413), so friends
  *   in its region can join the fight. Told only for the den the room believed, a moment ago (COOP_MS);
+ * - `stir`: a deer, a fox or a far shape on a trail (`id`, world/trail-life.ts) ran from it on heading `h` (#7219), so it runs
+ *   for the whole party. Believed only from someone standing in the region the id names;
  * - `rest`: it lay down at a fire or a cabin for the night (#4383). Once everyone in the room has, at night by the room's
  *   clock, the room moves its clock on to dawn; walking off (REST_DM) gets up again. */
 export type Event =
@@ -151,6 +155,7 @@ export type Event =
   | { e: "fought"; c: string; lv: number; won: boolean; bound: boolean; s: number }
   | { e: "hurt"; d: number }
   | { e: "life"; k: "flush" | "pick"; id: string; h: number }
+  | { e: "stir"; id: string; h: number }
   | { e: "open"; rs: number[] }
   | { e: "rival"; f: FactionId }
   | { e: "coop"; code: string }
@@ -159,6 +164,7 @@ export type Met = Extract<Event, { e: "den" }>;
 const EVENT: Guard<Event> = (v) => {
   const e = typeof v === "object" && v !== null && "e" in v ? v.e : undefined;
   if (e === "life") return obj({ e: oneOf(["life"]), k: oneOf(["flush", "pick"]), id: str(24, { re: CELL }), h: num(-10, 10, 0) })(v);
+  if (e === "stir") return obj({ e: oneOf(["stir"]), id: str(24, { re: STIR }), h: num(-10, 10, 0) })(v);
   if (e === "hunt") return obj({ e: oneOf(["hunt"]), h: str(32, { re: HUNT }), s: int(0, SIGNS) })(v);
   if (e === "fought") return obj({ e: oneOf(["fought"]), c: POSE.l, lv: int(1, 200), won: bool(), bound: bool(), s: int(0, 3600) })(v);
   if (e === "rival") return obj({ e: oneOf(["rival"]), f: oneOf(FACTIONS) })(v);
@@ -255,6 +261,9 @@ export function wildNear(k: "pick" | "flush", cell: string, p: Delta): boolean {
   return Math.hypot((+m[1]! + 0.5) * g - p.x / 10, (+m[2]! + 0.5) * g - p.z / 10) < WILD_M[k];
 }
 
+/** Could a player at pose `p` have scared trail thing `id` (`kind:region:section:j`)? Only from inside the region it names. */
+export const stirNear = (id: string, p: Delta): boolean => STIR.test(id) && p.r === +id.split(":")[1]!;
+
 /** The world's clock starts here for every room at once, so walking into a new region or rejoining never resets it. */
 export const WORLD_EPOCH = Date.UTC(2026, 10, 1);
 /** It wraps every five game days (world/nature.ts DAY is 24 minutes): the sun lands where it was, every page wraps on the
@@ -290,6 +299,7 @@ export type ServerMsg =
   | { t: "rival"; id: string; f: FactionId }
   | { t: "coop"; id: string; den: string; c: string; lv: number; code: string }
   | { t: "life"; id: string; k: "flush" | "pick"; f: string; h: number }
+  | { t: "stir"; id: string; f: string; h: number }
   | { t: "time"; age: number }
   | { t: "rest"; id: string; n: number; of: number }
   | { t: "dawn"; age: number }
@@ -317,6 +327,7 @@ const SERVER: Guard<ServerMsg> = (v) => {
   if (t === "dawn") return obj({ t: oneOf(["dawn"]), age: int(0, 1e12) })(v);
   if (t === "rest") return obj({ t: oneOf(["rest"]), id: PID, n: int(1, MAX_PLAYERS), of: int(1, MAX_PLAYERS) })(v);
   if (t === "life") return obj({ t: oneOf(["life"]), id: PID, k: oneOf(["flush", "pick"]), f: str(24, { re: CELL }), h: num(-10, 10, 0) })(v);
+  if (t === "stir") return obj({ t: oneOf(["stir"]), id: PID, f: str(24, { re: STIR }), h: num(-10, 10, 0) })(v);
   if (t === "hunt") return obj({ t: oneOf(["hunt"]), id: PID, h: str(32, { re: HUNT }), s: int(0, SIGNS) })(v);
   if (t === "fought") return obj({ t: oneOf(["fought"]), id: PID, c: POSE.l, lv: int(1, 200), won: bool(), bound: bool() })(v);
   if (t === "hurt") return obj({ t: oneOf(["hurt"]), id: PID, den: str(48, { re: DEN }), d: int(0, HURT_FULL) })(v);

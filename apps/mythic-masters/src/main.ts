@@ -276,6 +276,7 @@ const online = room ? new Online(room, {
   onDawn: () => { world.woke(); world.note(`${icon("sunrise")} The whole party rested. Dawn.`); },
   onSeen: (s) => world.seenHeard(s),
   onLife: (k, id, h, at) => world.lifeHeard(k === "pick" ? { k, id } : { k, id, h }, at),
+  onStir: (id, h) => world.stirHeard(id, h),
   // Start sends everyone to the room from their own save: walk over to the friend already here, if their region is open to you.
   onLand: (r, x, z, name) => {
     if (world.pose().region !== r) world.travel(r);
@@ -737,6 +738,7 @@ const world = worldView(scene, camera, {
   lair: (p) => { meet.lair(p); learn(); },
   met: (den, id, level) => online?.met(den, id, level),
   life: (e) => online?.life(e.k, e.id, e.k === "flush" ? e.h : 0),
+  stir: (id, h) => online?.stir(id, h),
   cleared: (n) => (journey ? cleared(journey, n) : 0),
   owns: (id) => !!journey && owns(journey, id),
   next: () => (journey ? nextStep(journey) : null),

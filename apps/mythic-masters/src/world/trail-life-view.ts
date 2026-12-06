@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Culled } from "./cull.ts";
-import { findOf, lifeNear, LOOK_R, step, type LifeKind, type Mem, type Spot } from "./trail-life.ts";
+import { findOf, hear, lifeNear, LOOK_R, spotById, step, type LifeKind, type Mem, type Spot } from "./trail-life.ts";
 
 const SEE_R = 300, CULL_MARGIN = 4, PUFFS = 10;
 const CAP: Record<LifeKind, number> = { deer: 32, fox: 20, shade: 8, camp: 8, truck: 6, litter: 48 };
@@ -58,14 +58,14 @@ export function trailLifeView(group: THREE.Group, camera: THREE.Camera) {
   const culled = new Map(all.map((m) => { m.count = 0; m.frustumCulled = false; m.castShadow = m !== smoke && m !== flame; group.add(m); return [m, new Culled(m)] as const; }));
   const mem = new Map<string, Mem>(), looked = new Set<string>(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), at = new THREE.Vector3(), sc = new THREE.Vector3(), c = new THREE.Color();
   const frustum = new THREE.Frustum(), vp = new THREE.Matrix4();
-  let clock = 0, near: Spot[] = [], startled = false, fire = 0, shown = 0;
+  let clock = 0, near: Spot[] = [], startled = false, fire = 0, shown = 0, outbox: { id: string; h: number }[] = [], heard = false;
   const LITTER = [0xc83a2a, 0x2a6ac8, 0xd8d0b8, 0x3a3a3a, 0xe8c040, 0x5a7a3a];
 
   return {
     /** One frame: lays out what's near `me` on `open` regions' trails; returns what you just found in the litter. */
     update(dt: number, me: { x: number; z: number }, open: ReadonlySet<number>, yAt: (x: number, z: number) => number, still = false): string[] {
       clock += dt;
-      startled = false; fire = 0;
+      startled = heard; heard = false; fire = 0;
       const found: string[] = [];
       near = lifeNear(me.x, me.z, SEE_R, open);
       for (const m of all) m.count = 0;
@@ -74,6 +74,7 @@ export function trailLifeView(group: THREE.Group, camera: THREE.Camera) {
         if (mesh.count >= CAP[sp.kind]) continue;
         const p = step(sp, mem, me, clock, dt, still);
         if (p.bolted) startled = true;
+        if (p.ran) outbox.push({ id: sp.id, h: p.yaw }); // walking together: it runs for the whole party
         if (p.gone >= 1) continue;
         const ph = (sp.x * 0.37 + sp.z * 0.11) % 6.28;
         let y = yAt(p.x, p.z), s = sp.kind === "deer" ? 1.15 : sp.kind === "fox" ? 1.3 : 1, tilt = 0;
@@ -116,6 +117,10 @@ export function trailLifeView(group: THREE.Group, camera: THREE.Camera) {
     state() {
       return { shown, near: near.map((sp) => { const m = mem.get(sp.id); return { id: sp.id, kind: sp.kind, x: +(m?.x ?? sp.x).toFixed(1), z: +(m?.z ?? sp.z).toFixed(1), mode: m?.mode ?? "idle" }; }), looked: looked.size };
     },
+    /** What ran from you since the last call, for the party: each thing's id and the heading it took. */
+    drain() { const out = outbox; outbox = []; return out; },
+    /** A friend scared `id` off on heading `h`: here it runs too (and drums its hooves if it's near). */
+    hear(id: string, h: number) { const sp = spotById(id); if (sp && hear(sp, mem, h, clock) && sp.kind !== "shade") heard = true; },
     reset() { mem.clear(); looked.clear(); },
   };
 }

@@ -128,6 +128,8 @@ export interface WorldHooks {
   met?(den: string, id: string, level: number): void;
   /** A flock you flushed or a patch you picked, for the party (src/world/life.ts). */
   life?(e: LifeEvent): void;
+  /** A deer, a fox or a far shape on a trail ran from you on heading `h`, for the party (src/world/trail-life.ts, #7219). */
+  stir?(id: string, h: number): void;
   /** What a town's staff have heard about the factions you have met (src/factions/engine.ts FACTION[f].rumours). */
   rumours?(): readonly string[];
   /** The boat to pack p's island: the director's `crossing` or `leaving` lines as it sails (`then` swaps the view once
@@ -1488,6 +1490,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     share(t: number) { clock = t; life.share(t); },
     /** A friend flushed a flock or picked a patch (src/net/online.ts). */
     lifeHeard: (e: LifeEvent, at?: number) => life.hear(e, at),
+    stirHeard: (id: string, h: number) => trailLife.hear(id, h),
     /** What a friend who just arrived should know: patches picked, flocks up or landed somewhere new, dens busy. */
     seen: () => ({ ...life.recent(), busy: [...calm].filter(([, until]) => until > performance.now()).map(([den]) => den).slice(-12) }),
     /** What a friend who was here first knew: flocks that landed somewhere new, dens they are busy at (quiet here too). */
@@ -1612,6 +1615,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       for (const p of life.update(dt, me, open, groundY, shot !== null, L.night)) toast(`${icon("leaf")} ${esc(hooks.forage?.(p) ?? p.name)}`);
       if (hooks.life) for (const e of life.drain()) hooks.life(e); // walking together: the party sees the same birds and bushes
       for (const f of trailLife.update(dt, me, open, groundY, shot !== null)) toast(`${icon("footprints")} ${esc(f)}`);
+      if (hooks.stir) for (const s of trailLife.drain()) hooks.stir(s.id, s.h);
       const caught = dread >= 1 && stalker ? roamers.get(stalker.den)?.c : undefined;
       if (dread >= 1) { dread = 0; stalkerDen = null; }
       const safe = dark && !!tonight && safeD === 0; // on a lit path, at a house or by a fire: nothing touches you
