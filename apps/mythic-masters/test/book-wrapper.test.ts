@@ -1,0 +1,67 @@
+// The Book is the wrapper (#7210), through the running app: out on the walk, the cog pauses on a page of the Book, the
+// field wheel under it opens the chart in the Book, Tab opens the line-up in the Book, and Tab again is back to play.
+// Every one of them is written inside its page: mythicMasters.overflow() finds no title, line or picture past the paper,
+// on a desk and on a phone.
+import { expect, setDefaultTimeout, test } from "bun:test";
+import { chromePath, launchChrome, load, openTab, startVite, waitFor, type Tab } from "../../../scripts/chrome.ts";
+
+setDefaultTimeout(240_000); // two sizes of the walk and four menus in headless Chrome
+
+type Overflow = { pages: string[]; spills: { page: string; ink: string; text: string; side: string; by: number }[] };
+
+/** Clicks the middle of `sel` as a finger or a mouse would. */
+async function click(tab: Tab, sel: string) {
+  const at = await tab.eval<{ x: number; y: number } | null>(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  if (!at) throw new Error(`nothing to click at ${sel}`);
+  for (const type of ["mousePressed", "mouseReleased"]) await tab.call("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
+}
+
+const SIZES = [{ name: "desk", w: 1440, h: 900, mobile: false }, { name: "phone", w: 390, h: 844, mobile: true }];
+
+test.skipIf(!chromePath())("pause, the field chart and the line-up all open in the Book with no ink off the page, then back to play", async () => {
+  const [chrome, vite] = await Promise.all([launchChrome(), startVite(new URL("..", import.meta.url).pathname)]);
+  try {
+    for (const size of SIZES) {
+      const tab = await openTab(chrome.cdp, size, size.mobile, true);
+      await load(chrome.cdp, tab, `${vite.url.replace(/\/$/, "")}/?world=1&a=hodag`, 2500);
+      const STATE = "({ world: mythicMasters.world.state()?.region ?? null, open: mythicMasters.overflow().pages })";
+      const sees = (what: string, expr: string) => waitFor(tab, `${size.name}: ${what}`, expr, 30_000, STATE);
+      const ink = () => tab.eval<Overflow>("mythicMasters.overflow()");
+      const tabKey = async () => { for (const type of ["keyDown", "keyUp"]) await tab.call("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 }); };
+      /** The page `id` is open, and once it has settled nothing on any open page is past its paper. */
+      const onPage = async (what: string, id: string) => {
+        await sees(what, `mythicMasters.overflow().pages.includes(${JSON.stringify(id)})`);
+        await Bun.sleep(1200); // the leaf swings down and the ink soaks in
+        const o = await ink();
+        expect({ size: size.name, what, spills: o.spills }).toEqual({ size: size.name, what, spills: [] });
+      };
+
+      await sees("the walk", "!!mythicMasters.journey.state() && !document.querySelector('#worldHud')?.hidden");
+      expect((await ink()).pages).toEqual([]); // walking, no page is open
+
+      // pause: the cog over the walk opens Settings as a page of the Book
+      await click(tab, ".controls-host .gc-cog");
+      await onPage("the pause", "gc-card");
+      await tab.eval("mythicMasters.settings(false)");
+      await sees("the pause shut", "!mythicMasters.overflow().pages.length");
+
+      // the field wheel under the cog: the chart, on the Book's paper
+      await click(tab, ".controls-host .fc-open");
+      await onPage("the field chart", "fchart paper");
+      await tab.eval("mythicMasters.chart.close()");
+      await sees("the chart shut", "!mythicMasters.overflow().pages.length");
+
+      // the line-up: Tab opens the Compendium at its line-up
+      await tabKey();
+      await onPage("the line-up", "journal");
+      expect(await tab.eval<boolean>("!!document.querySelector('#journalBody .lineup')")).toBe(true);
+
+      // back to play: Tab closes the Book on the walk
+      await tabKey();
+      await sees("back to play", "!mythicMasters.overflow().pages.length && !document.querySelector('#worldHud')?.hidden");
+      await tab.close();
+    }
+  } finally {
+    chrome.stop(); vite.stop();
+  }
+});
