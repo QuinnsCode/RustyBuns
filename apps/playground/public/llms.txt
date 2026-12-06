@@ -137,7 +137,7 @@ One eqosys account plays them all, and friends and parties carry from game to ga
 ## More apps
 
 - [Auto Rig](https://auto-rig.notryanquinn.workers.dev): The IK engine: drop in a 3D model, get a skeleton, skin weights and inverse kinematics you can drag around, in Rust and TypeScript.
-- [tscircuit Desktop](https://github.com/QuinnsCode/RustyBuns/tree/main/apps/tscircuit-desktop): tscircuit's circuit editor as one desktop file, with a Rust engine up to 22x faster. It works; parked until tscircuit updates its own dependencies.
+- [tscircuit Desktop](https://github.com/QuinnsCode/RustyBuns/tree/main/apps/tscircuit-desktop): tscircuit's circuit editor as one desktop file, with a Rust engine up to 22x faster.
 - [FM Groovebox](https://fm-daw.notryanquinn.workers.dev): A twelve-track FM groovebox with a drum machine, step sequencer, piano roll and reverb.
 - [Motion MIDI](https://github.com/QuinnsCode/RustyBuns/tree/main/apps/motion-midi): One synth written twice, in Rust and in TypeScript, checked sample by sample: press play and race the two engines.
 - [AT Lens](https://github.com/QuinnsCode/RustyBuns/tree/main/apps/at-lens): Type a handle and watch the AT Protocol work step by step, from domain to DID to data server, then follow the account live on the firehose.
