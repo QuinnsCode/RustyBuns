@@ -143,6 +143,7 @@ import { SKIN } from "../guest-list.ts";
 import { mountShow } from "./show.ts";
 import { fixtureOf } from "../control/fixtures.ts";
 import { masterOp } from "../remote/remote.ts";
+import { keepScheme } from "../scheme-client.ts";
 
 const CONTROLS = "qollab-studio:controls";
 const $ = (id: string) => { const e = document.getElementById(id); if (!e) throw new Error(`#${id} is missing`); return e; };
@@ -177,6 +178,8 @@ await eq.ready;
 const signedIn = () => !!eq.login();
 /** A fresh token for /ws, or null: a guest (signed out, or a page eqosys won't send anyone back to). */
 const token = () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; };
+// your colour scheme (src/scheme.ts): the lanes' track colours and the house tokens
+keepScheme({ token });
 const name = eq.login()?.name || localMe().name || "Someone";
 let look: Avatar = savedLook(name);
 /** Where your look came from: your eqosys account once it answers, else this browser's. */
