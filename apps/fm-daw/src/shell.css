@@ -28,8 +28,8 @@
 /* a control a package draws (game-controls' cog) wears the same look */
 .qs-shell .qs-slot .gc-cog { width: var(--qs-ctl); height: var(--qs-ctl); border-radius: var(--qs-r); border: 1px solid var(--qs-line); background: var(--qs-panel); color: var(--qs-text); }
 .qs-shell .qs-slot .gc-cog:hover { border-color: var(--qs-soft); background: var(--qs-panel); }
-.qs-shell :focus-visible { outline: 2px solid var(--qs-teal-text); outline-offset: 2px; }
-.qs-logo { background: var(--qs-teal); border-color: var(--qs-teal); color: var(--qs-on-teal); font: 400 22px var(--qs-head), sans-serif; }
+.qs-shell :focus-visible { outline: 2px solid var(--qs-main-text, var(--qs-teal-text)); outline-offset: 2px; }
+.qs-logo { background: var(--qs-main, var(--qs-teal)); border-color: var(--qs-main, var(--qs-teal)); color: var(--qs-on-main, var(--qs-on-teal)); font: 400 22px var(--qs-head), sans-serif; }
 
 .qs-name { font: 400 18px/1.1 var(--qs-head), sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; line-height: var(--qs-ctl); }
 .qs-name:has(> *) { display: flex; line-height: 1.1; overflow: visible; }
@@ -82,4 +82,4 @@
 .qs-name #qs-way > div { left: 0; right: auto; }
 .qs-shell #q-scope-bar.q-scope-in { margin-left: 0; }
 .qs-shell #q-scope { width: var(--qs-ctl); height: var(--qs-ctl); border-radius: var(--qs-r); border: 1px solid var(--qs-line); background: var(--qs-panel); color: var(--qs-text); box-shadow: none; }
-.qs-shell #q-scope[aria-pressed="true"] { background: var(--qs-teal); color: var(--qs-on-teal); }
+.qs-shell #q-scope[aria-pressed="true"] { background: var(--qs-main, var(--qs-teal)); color: var(--qs-on-main, var(--qs-on-teal)); }
