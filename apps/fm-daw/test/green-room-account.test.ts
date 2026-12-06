@@ -1,11 +1,11 @@
-// The Green Room's app column on your account: arranged on one browser, the same on a second one signed in to the same
+// The Green Room on your account (its app column, pinned places and landing tab): arranged on one browser, the same on a second one signed in to the same
 // account, nobody else's, nothing without a token, and a body that isn't a column refused. Through the real Worker,
 // Profile and token check.
 import { afterAll, expect, test } from "bun:test";
 import Profile from "../src/profile.ts";
 import worker from "../src/worker.ts";
 import { APP } from "../src/account.ts";
-import { FRESH, moved, opened, starred, type Layout } from "../src/green-room-layout.ts";
+import { FRESH, moved, opened, pinned, starred, type Layout } from "../src/green-room-layout.ts";
 import { jwksOf, newKey, sign } from "@rustybuns/util/token";
 
 const EQ = "https://eqosys.layout.test", HERE = "https://fm-daw.test";
@@ -35,7 +35,10 @@ const get = async (t: string | null) => { const r = await fetch(at(t)); return r
 const put = async (t: string | null, body: unknown) => { const r = await fetch(at(t), { method: "PUT", body: typeof body === "string" ? body : JSON.stringify(body) }); return r.ok ? r.json() : r.status; };
 
 test("the column arranged on the laptop is the phone's, and nobody else's", async () => {
-  const mine: Layout = { ...moved(starred(opened(FRESH, "daw"), "amps"), "studio", { before: "favorites" }), folded: ["learn"], icons: true };
+  const mine: Layout = { ...moved(starred(opened(FRESH, "daw"), "amps"), "studio", { before: "favorites" }), folded: ["learn"], icons: true, land: "build" };
+  const placed = pinned(pinned(mine, { kind: "room", id: "moon-fire-abcd", path: "playground", studio: "desert-gathering", name: "Desert night" }), { kind: "app", id: "amps", path: "amps", studio: "", name: "" });
+  expect(await put(ana, placed)).toEqual(placed);
+  expect((await get(ana)).places.map((p: { id: string }) => p.id)).toEqual(["moon-fire-abcd", "amps"]);
   expect(await put(ana, mine)).toEqual(mine);
   expect(await get(ana)).toEqual(mine); // the phone, signed in as the same person
   expect((await get(ana)).order).toEqual(["studio", "favorites", "recent", "learn", "event"]);
@@ -47,6 +50,11 @@ test("a body that isn't an app column is refused, and an unknown app is left out
   expect(await put(ana, "not json")).toBe(400);
   expect(await put(ana, ["daw"])).toBe(400);
   expect(await put(ana, { ...FRESH, icons: "yes" })).toBe(400);
+  expect(await put(ana, { ...FRESH, land: "lobby" })).toBe(400);
+  expect((await put(ana, { ...FRESH, places: [{ kind: "app", id: "../evil", path: "daw" }, { kind: "app", id: "daw", path: "daw" }] })).places.map((p: { id: string }) => p.id)).toEqual(["daw"]); // a place that isn't one is left out
+  // a kept layout from before places and tabs reads whole
+  const old = await put(ana, { favorites: [], recent: [], order: [], folded: [], icons: false });
+  expect([old.places, old.land]).toEqual([[], "home"]);
   const kept = await put(ana, { ...FRESH, favorites: ["daw", "kazoo"], order: ["event"] });
   expect(kept.favorites).toEqual(["daw"]);
   expect(kept.order).toEqual(["event", "favorites", "recent", "learn", "studio"]); // every section once, the missing ones after
