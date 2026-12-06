@@ -26,18 +26,18 @@ test.skipIf(!chromePath())("the lair's mythic towers over your fighter and its c
     await waitFor(tab, "the world", "!!mythicMasters.world.state()", 60_000);
 
     // A keeper is no giant: same size as ever, and no cosmic sky.
-    expect(await tab.eval("mythicMasters.journey.fight('keeper', 0)?.kind")).toBe("keeper");
+    expect(await tab.eval<string>("mythicMasters.journey.fight('keeper', 0)?.kind")).toBe("keeper");
     expect(await tab.eval<Giant>("mythicMasters.giant()")).toMatchObject({ scale: null, sky: { giant: false } });
 
     // The lair's mythic: both bodies drawn, the devil far the taller.
-    expect(await tab.eval("mythicMasters.journey.fight('mythic')?.foe.id")).toBe("jersey-devil");
+    expect(await tab.eval<string>("mythicMasters.journey.fight('mythic')?.foe.id")).toBe("jersey-devil");
     const big = await until<Giant>("both fighters drawn", "mythicMasters.giant()", (g) => !!g && g.tall.every((t) => t !== null));
     expect(big!.scale).toBeGreaterThan(1);
     expect(big!.tall[1]!).toBeGreaterThan(big!.tall[0]! * 3);
 
     // Its energy topped up, its bot reaches for the ultimate: a cosmic move goes off, by its cosmic name.
     const fired = await until<Giant>("a cosmic move", "mythicMasters.giant(true)", (g) => (g?.sky.fired ?? 0) > 0);
-    expect(["Aurora Shriek", "Starfall"]).toContain(fired!.sky.last);
+    expect(["Aurora Shriek", "Starfall"]).toContain(fired!.sky.last ?? "");
   } finally {
     chrome.stop(); vite.stop();
   }
