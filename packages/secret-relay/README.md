@@ -65,6 +65,7 @@ The board is outside data, so read it with a guard before `open()` sees it. The 
 
 - **The unlock key is still one secret.** The relay means fewer secrets in the Worker, not zero. To change the unlock key itself, you must deploy.
 - **Unlocked values stay in memory.** The Worker keeps the current value in memory until the board changes. Use short-lived database users, so that an old value is soon worth nothing.
-- **Each note is about 6 KB.** Most of it is the ML-DSA-65 signature. The board grows with each rotation.
+- **Each note is about 6 KB.** Most of it is the ML-DSA-65 signature. The board grows with each rotation, and a new isolate checks every note's two signatures (a few ms each). Rotating monthly, that is about 70 KB and well under a second after ten years. To start a long board over, run `keygen` again and deploy the new unlock key.
+- **Seal from one place.** Two `seal` runs on the same board at once make a fork, and Workers keep the first note they saw. Run rotations one at a time, for example from one CI job.
 - **A new isolate starts from nothing.** On its first look, a Worker checks the whole chain from note 1 and takes the newest good note. It has no earlier note to compare with, so an attacker could show it a valid older note until that note's `exp`. Short end times keep this window small.
 - **The Worker polls.** v1 has no push. A change is seen within `every` ms, plus any cache in front of the board.

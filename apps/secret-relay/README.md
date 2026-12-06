@@ -13,7 +13,7 @@ Press **Rotate**. A new locked, signed note lands on the board, and within 1.5 s
 
 ## Demo and live
 
-- **Demo** (no `RELAY_WORKER_KEY` or `BOARD_URL`): the Worker plays all three parts in one place: sealer, board host and reader. Its keys and board are kept in memory and start over with each isolate. The page only shows a fingerprint (the first 12 hex digits of the SHA-256), never the value.
+- **Demo** (no `RELAY_WORKER_KEY` or `BOARD_URL`): the Worker plays all three parts in one place: sealer, board host and reader. Its keys and board are kept in memory and start over with each isolate, or when the board reaches 12 notes, so visitors rotating it can't grow memory or CPU. Rotates run one at a time, so two visitors at once never fork the board. The page only shows a fingerprint (the first 12 hex digits of the SHA-256), never the value.
 - **Live:** set `RELAY_WORKER_KEY` (a secret) and `BOARD_URL` (a var). The Worker then only reads. Rotate on your own machine with `bun run relay seal <env> board.json`. The setup is in five steps, in the [package README](../../packages/secret-relay/README.md#setup-in-five-steps).
 
 Nothing here uses KV, a Durable Object or any other paid resource.

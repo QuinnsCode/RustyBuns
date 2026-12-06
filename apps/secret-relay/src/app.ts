@@ -39,18 +39,33 @@ async function attack(kind: Kind, board: Board, sealer: string, now: number): Pr
   }
 }
 
+/** The public demo's board starts over (new keys, new board) at this many notes, so memory and CPU stay bounded. */
+export const DEMO_MAX_NOTES = 12;
+
 export function makeApp(env: Env = {}, o: { now?: () => number; every?: number } = {}) {
   const now = o.now ?? Date.now;
   const demo = !(env.RELAY_WORKER_KEY && env.BOARD_URL);
-  const keys = demo ? keygen() : { worker: env.RELAY_WORKER_KEY!, sealer: "" };
-  let boardText = JSON.stringify({ v: 1, notes: [] });
+  const EMPTY = JSON.stringify({ v: 1, notes: [] });
+  let keys = demo ? keygen() : { worker: env.RELAY_WORKER_KEY!, sealer: "" };
+  let boardText = EMPTY;
   const readBoard = (text: string) => asRelayBoard(Board(parseJson(text)));
   // How the Worker reads the board: a fetch of BOARD_URL, or in the demo the copy this isolate hosts.
   const fetchBoard = async () => readBoard(demo ? boardText : await (await fetch(env.BOARD_URL!)).text());
-  const secret = relay({ board: fetchBoard, worker: keys.worker, every: o.every ?? 1500, now });
+  const newRelay = () => relay({ board: fetchBoard, worker: keys.worker, every: o.every ?? 1500, now });
+  let secret = newRelay();
+  // One rotate at a time: two at once would both seal on the same parent, and the Worker would refuse the fork.
+  let queue: Promise<unknown> = Promise.resolve();
+  const rotate = () => { const r = queue.then(rotateNow); queue = r.catch(() => {}); return r; };
   const ready = demo ? (async () => { for (let i = 0; i < 2; i++) await rotate(); })() : Promise.resolve();
 
-  async function rotate() {
+  async function rotateNow() {
+    // A real board grows by one note per change. The demo's is rotated by anyone, so it starts over instead.
+    if (readBoard(boardText).notes.length >= DEMO_MAX_NOTES) {
+      keys = keygen();
+      boardText = EMPTY;
+      await rotateNow();
+      secret = newRelay();
+    }
     const sealed = await seal(readBoard(boardText), keys.sealer, { now: now(), ttl: 7 * 86_400_000 });
     boardText = JSON.stringify(sealed.board);
     return { seq: sealed.note.seq, fingerprint: await fingerprint(sealed.value) };
