@@ -85,3 +85,6 @@
 .qs-shell #q-scope-bar.q-scope-in { margin-left: 0; }
 .qs-shell #q-scope { width: var(--qs-ctl); height: var(--qs-ctl); border-radius: var(--qs-r); border: 1px solid var(--qs-line); background: var(--qs-panel); color: var(--qs-text); box-shadow: none; }
 .qs-shell #q-scope[aria-pressed="true"] { background: var(--qs-main); color: var(--qs-on-main); }
+/* in the bar a hidden busy chip takes no room (it keeps its box only off the bar, scope-button.css), so the scope sits
+   one gap from the logo in the name slot and the tools slot is the 44px button alone (#7295) */
+.qs-shell #q-load:not([data-show]) { display: none; }
