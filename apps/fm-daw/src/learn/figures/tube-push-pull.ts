@@ -3,12 +3,13 @@
 // and large current on the other. The numbers are Q Amp's power stage (packages/gear/src/circuit/power.ts): B+ 450 V,
 // 4300 Ω plate to plate for one pair on the 8 Ω tap, a pair for a 50 W head and two for 100 W. Canvas 2D.
 // Start it with data-pairs="1" or "2".
+import { B_PLUS } from "@rustybuns/gear/circuit";
 import { sinePower, turnsRatio } from "./amp-maths.ts";
 import { choice, dataPick, dot, figureCanvas, figureFrame, font, frameLoop, legendItem, palette, setReadout, slider, type Canvas } from "./figure-ui.ts";
 import type { MountFigure } from "./index.ts";
 
-/** Q Amp's numbers (power.ts): B_PLUS, ZAA for one pair, TAP. */
-const B_PLUS = 450, ZAA = 4300, TAP = 8;
+/** Q Amp's plate-to-plate load for one pair on its 8 Ω tap (power.ts keeps ZAA and TAP to itself, so they are copied here). */
+const ZAA = 4300, TAP = 8;
 
 export const mount: MountFigure = (el, { still }) => {
   const f = figureFrame(el, "Two power tubes in push-pull on a centre-tapped output transformer driving a speaker");
@@ -31,7 +32,7 @@ export const mount: MountFigure = (el, { still }) => {
   const draw = ({ ctx, w, h }: Canvas) => {
     const { n, s, vp, ip } = numbers(), swing = Math.sin(2 * Math.PI * t), k = Math.sqrt(watts / 100);
     ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, w, h);
-    const narrow = w < 520, tx = narrow ? w * 0.18 : w * 0.18, px = narrow ? w * 0.46 : w * 0.45, spx = narrow ? w * 0.84 : w * 0.78;
+    const narrow = w < 520, tx = w * 0.18, px = narrow ? w * 0.46 : w * 0.45, spx = narrow ? w * 0.84 : w * 0.78;
     const top = 40, bot = h - 40, mid = (top + bot) / 2, rp = (bot - top) / 12, rs = (bot - top) * 0.4 / 12;
     const core = px + rp + 6, sx = core + 10 + rs;
     // each tube's share: class AB, a little idle and its half of the wave
@@ -41,8 +42,11 @@ export const mount: MountFigure = (el, { still }) => {
       ctx.beginPath(); ctx.roundRect(tx - 24, ty - 34, 48, 68, 18); ctx.fill(); ctx.stroke();
       // cathode at the bottom of the bulb, plate at the top; electrons climb
       ctx.fillStyle = pal.soft; ctx.fillRect(tx - 14, ty + 18, 28, 4); ctx.fillRect(tx - 16, ty - 24, 32, 5);
-      const count = Math.round(2 + share[i]! * 10);
+      // a fixed number of electrons, brighter the more current the tube passes, so they never re-space mid-cycle
+      const count = 8;
+      ctx.globalAlpha = 0.2 + 0.8 * Math.min(1, share[i]!);
       for (let d = 0; d < count; d++) { const p = (t * 3 + d / count) % 1; dot(ctx, tx - 10 + ((d * 7) % 20), ty + 16 - p * 38, 2.5, pal.electron); }
+      ctx.globalAlpha = 1;
       font(ctx, 11, 600); ctx.fillStyle = pal.soft; ctx.textAlign = "center"; ctx.textBaseline = "top";
       ctx.fillText(i === 0 ? "pushes" : "pulls", tx, ty + 36);
       // plate wire to the coil's end

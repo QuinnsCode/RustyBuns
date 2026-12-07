@@ -9,10 +9,10 @@ import type { MountFigure } from "./index.ts";
 const V_FULL = 40, OHMS = 8;
 const CLASSES = ["A", "B", "AB", "D"] as const satisfies readonly AmpClass[];
 const SAYS: Record<AmpClass, string> = {
-  A: "Class A: one device, always on. At best 25 % (resistor feed).",
+  A: "Class A: one device, always on. Its current (the band) idles at half its most and swings with the volume. At best 25 % with a resistor feeding it.",
   B: "Class B: two devices, a half each. A notch where they hand over. At best 78.5 %.",
   AB: "Class AB: a small idle current keeps both just on. No notch.",
-  D: "Class D: switches, fully on or off. The pulses' width follows the wave; a filter smooths them.",
+  D: "Class D: switches, fully on or off. The share of time on follows the wave: near half when quiet, wide and narrow when loud. A filter smooths them.",
 };
 /** Pulses per cycle drawn (a real class D stage switches near 400 kHz, thousands of times a 100 Hz cycle). */
 const PULSES = 14;
@@ -38,7 +38,7 @@ export const mount: MountFigure = (el, { still }) => {
     // the devices' currents, as filled bands from the axis
     if (kind === "D") {
       for (let i = 0; i < 300; i++) {
-        const p = at(i), tri = Math.abs(((p * PULSES) % 1) * 4 - 2) - 1, on = wave(p) > tri;
+        const p = at(i), tri = Math.abs(((p * PULSES) % 1) * 4 - 2) - 1, on = level * wave(p) > tri; // the duty swings with the volume: near 50 % when quiet
         ctx.fillStyle = on ? pal.hole : pal.electron;
         ctx.globalAlpha = 0.55;
         ctx.fillRect(xOf(i), on ? mid - amp : mid, (x1 - x0) / 300 + 0.6, amp);
@@ -51,7 +51,7 @@ export const mount: MountFigure = (el, { still }) => {
         ctx.beginPath(); ctx.moveTo(x0, mid);
         for (let i = 0; i <= 300; i++) {
           const [top, bot] = kind === "A" ? [0, 0] : halves(kind, wave(at(i)) * peak, kind === "AB" ? 0.08 * peak + 0.02 : 0);
-          const val = kind === "A" ? (side === 0 ? (1 + wave(at(i))) / 2 : 0) : side === 0 ? top / peak : -bot / peak;
+          const val = kind === "A" ? (side === 0 ? 0.5 + 0.5 * level * wave(at(i)) : 0) : side === 0 ? top / peak : -bot / peak;
           ctx.lineTo(xOf(i), mid - val * amp);
         }
         ctx.lineTo(x1, mid); ctx.closePath(); ctx.fill();

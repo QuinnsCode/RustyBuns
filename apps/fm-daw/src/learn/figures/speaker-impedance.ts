@@ -3,8 +3,8 @@
 // cabinets wired in series and in parallel. The drivers' Fs, Qts and Re are the speaker plans' real drivers
 // (packages/gear/src/plans.ts, DRIVERS); Qms = 5 and Le = 0.5 mH are assumed, typical values (the plans don't list
 // them). Canvas 2D. Start the wiring with data-wiring="one" | "series" | "parallel".
-import { DRIVERS } from "@rustybuns/gear";
-import { impedance, inParallel, inSeries, qesOf, type SpeakerModel } from "./amp-maths.ts";
+import { DRIVERS, parallel, series } from "@rustybuns/gear";
+import { impedance, qesOf, type SpeakerModel } from "./amp-maths.ts";
 import { si } from "./figure-maths.ts";
 import { axisNames, choice, dataPick, dot, figureCanvas, figureFrame, frameLoop, gridX, gridY, legendItem, palette, plotArea, setReadout, slider, type Canvas } from "./figure-ui.ts";
 import type { MountFigure } from "./index.ts";
@@ -21,7 +21,7 @@ export function modelOf(id: (typeof WOOFERS)[number]): SpeakerModel & { name: st
   return { name: d.name, re: d.re, fs: d.fs, qes: qesOf(d.qts, QMS), qms: QMS, le: LE };
 }
 /** Two identical speakers, as the amp sees them. */
-export const wired = (z: number, w: Wiring) => (w === "one" ? z : w === "series" ? inSeries(z, z) : inParallel(z, z));
+export const wired = (z: number, w: Wiring) => (w === "one" ? z : w === "series" ? series(z, z) : parallel(z, z));
 
 export const mount: MountFigure = (el, { still }) => {
   const f = figureFrame(el, "A speaker's impedance against frequency, swept from 20 Hz to 20 kHz, one speaker or two in series or parallel");

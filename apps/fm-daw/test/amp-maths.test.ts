@@ -1,6 +1,6 @@
 // Circuits advanced B's figure maths (#7358): the numbers the four lessons print, and the ends a slider reaches.
 import { expect, test } from "bun:test";
-import { classBWorstHeat, efficiency, impedance, inParallel, inSeries, qesOf, sinePower, stageOut, stagePower, temperatures, turnsRatio } from "../src/learn/figures/amp-maths.ts";
+import { classBWorstHeat, efficiency, impedance, qesOf, sinePower, stageOut, stagePower, temperatures, turnsRatio } from "../src/learn/figures/amp-maths.ts";
 
 test("the lessons' worked numbers", () => {
   // 100 W into 8 Ω: 28.3 V RMS, 40 V peak, 3.54 A RMS, 5 A peak
@@ -22,8 +22,6 @@ test("the lessons' worked numbers", () => {
   expect(turnsRatio(2150, 8)).toBeCloseTo(16.39, 2);
   const whizzer = { re: 6.8, fs: 42, qes: qesOf(0.27, 5), qms: 5, le: 0.5e-3 };
   expect(impedance(whizzer, 42)).toBeCloseTo(125.9, 1);
-  expect(inParallel(inSeries(16, 16), inSeries(16, 16))).toBeCloseTo(16, 9);
-  expect(inParallel(8, 8)).toBe(4);
 });
 
 test("class B's notch, and the ends of the volume slider", () => {

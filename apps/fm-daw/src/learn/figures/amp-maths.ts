@@ -74,9 +74,10 @@ export interface ThermalChain {
 }
 
 /** The temperatures along the chain, °C, for `watts` flowing out of one device into air at `air` °C: Ohm's law for
- *  heat, ΔT = P·θ, one step at a time. */
-export function temperatures(watts: number, air: number, t: ThermalChain) {
-  const sink = air + watts * t.sa, kase = sink + watts * t.cs, junction = kase + watts * t.jc;
+ *  heat, ΔT = P·θ, one step at a time. `sinkWatts` is all the heat in the sink: more than `watts` when
+ *  several devices share it. */
+export function temperatures(watts: number, air: number, t: ThermalChain, sinkWatts = watts) {
+  const sink = air + sinkWatts * t.sa, kase = sink + watts * t.cs, junction = kase + watts * t.jc;
   return { air, sink, kase, junction };
 }
 
@@ -122,6 +123,3 @@ export function impedance(s: SpeakerModel, f: number): number {
   return Math.hypot(s.re + zr, w * s.le + zi);
 }
 
-/** Speakers in series add; in parallel their reciprocals add. */
-export const inSeries = (...z: number[]) => z.reduce((a, b) => a + b, 0);
-export const inParallel = (...z: number[]) => 1 / z.reduce((a, b) => a + 1 / b, 0);
