@@ -1104,11 +1104,13 @@ After you have walked a while, the Book speaks unasked, in blood ink that bleeds
 
 ### Beasts that walk their own way
 
-An ape-like beast walks like an ape: low on bent knees, pitched forward, rolling side to side, its arms hanging to the ground ahead and swinging with its steps. The agropelter's long arms flop and trail like rubber hoses. A four-legged beast walks one foot at a time, trots on the diagonals when it speeds up, and gallops faster still. Each moves like the animal its legend draws on: a dog trots light and springy, a cat slinks low, a horse walks level with its head up, a heavy beast rolls onto each leg and rocks as it stands, and a dragon swings its spine side to side, its belly low.
+An ape-like beast walks like an ape: low on bent knees, pitched forward, rolling side to side, its arms hanging to the ground ahead and swinging with its steps. The agropelter's long arms flop and trail like rubber hoses. A four-legged beast walks one foot at a time, trots on the diagonals when it speeds up, and gallops faster still. Each moves like the animal its legend draws on: a dog trots light and springy, a cat slinks low, a horse walks level with its head up, a heavy beast rolls onto each leg and rocks as it stands, and a dragon swings its spine side to side, its belly low. They fight that way too: a cat gathers low and pounces, a horse rears to strike down, a heavy beast's weight carries on past its blow and it gets up slowly, and a dragon's tail whips round against its bite. The jackalope and the wolpertinger bound like hares.
 
 <details><summary>More</summary>
 
 - Four-legged kinds (`QUADS`, `quadOf` in `src/beasts.ts`): canine, feline, hoofed, heavy and sprawl, each a walk (`Gait`) and a stand (`Idle`: breath depth, a slow weight rock, hips settled). Every four-footed beast has one except the trout on legs and the two hopping hares.
+
+- Strikes and hits per kind (`Strike`, `Hit` in `QUADS`, `strikeOf`, `hitOf`): how deep the wind-up coils, how far the front rears, the lunge, the spine's swing, the overshoot, and the tail's follow-through (a loose spring that swings against the wind-up and whips back past rest, every beast); a blow's flinch, shove and sink, the landing's squash, and the time to get up after a stun. The hares bound (`FOOTFALL.bound`, `bounds`).
 
 - Footfall patterns (`FOOTFALL` in `src/beasts.ts`): walk, trot and gallop, each foot lifting at its own point on a stride clock, checked against Muybridge's lion (plate 722) and horse (plate 574). The pace follows speed per body height. Two-legged beasts alternate left and right; six legs alternate in two sets.
 

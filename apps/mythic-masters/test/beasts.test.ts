@@ -424,7 +424,7 @@ test("a dragon's spine swings as it walks and a kelpie's stays level; a tarasque
   expect(dragon!.yaw).toBeGreaterThan(0.05);              // about 3 degrees each way
   expect(kelpie!.yaw).toBeLessThan(dragon!.yaw / 3);
   expect(tarasque!.roll).toBeGreaterThan(0.03);           // the standing weight rocks side to side
-  expect(yeti!.roll).toBeLessThan(0.01);
+  expect(yeti!.roll).toBeLessThan(tarasque!.roll * 0.65);   // every beast keeps its small standing sway (#5185)
 }, 30_000);
 
 test("every four-footed beast has a kind but the trout on legs and the hares", async () => {
@@ -432,3 +432,44 @@ test("every four-footed beast has a kind but the trout on legs and the hares", a
   for (const [id, path] of SHEETS) if (Expected(await Bun.file(path).json()).feet === 4 && !quadOf(id)) left.push(id);
   expect(left.sort()).toEqual(["fur-bearing-trout", "jackalope", "wolpertinger"]);
 });
+
+// #7291: the four-legged kinds strike their own way and the hares bound. Through a heavy blow a reptile's tail swings
+// across against the wind-up and whips back past rest, where a horse's moves less; a jackalope's hinds leave the
+// ground as a pair, the way a hare's do, where a dog's go one at a time.
+test("a dragon's tail whips through its strike and a kelpie's moves less; a jackalope's hinds bound together", async () => {
+  const swing = async (id: string) => {
+    const c = ROSTER.find((x) => x.id === id)!;
+    const p = new Puppet(await beast(c.id), body(c), c.archetype), f = newMatch(c, c).f[0];
+    f.pos = { x: 0, y: 0, z: 0 }; f.vel = { x: 0, y: 0, z: 0 }; f.yaw = 0; f.onGround = true;
+    for (let i = 0; i < 60; i++) p.update(f, 1 / 60, i);
+    const fr = frames(f.moves.heavy), zs: number[] = [];
+    for (let i = 0; i < fr.startup + fr.active + fr.recovery; i++) {
+      f.state = "attack"; f.act = { move: f.moves.heavy, hit: false, dive: false }; f.t = i;
+      p.update(f, 1 / 60, 60 + i, { x: 8, y: 0, z: 0 });
+      zs.push((p.tailWorld()!.z - p.rootWorld().z) / p.tall);
+    }
+    return Math.max(...zs) - Math.min(...zs);
+  };
+  const [dragon, kelpie] = await Promise.all([swing("red-dragon"), swing("kelpie")]);
+  expect(dragon).toBeGreaterThan(0.45);          // across about half its height (0.26 before the follow-through)
+  expect(kelpie).toBeLessThan(dragon * 0.75);
+
+  const c = ROSTER.find((x) => x.id === "jackalope")!;
+  const b = await beast(c.id), p = new Puppet(b, body(c), c.archetype), f = newMatch(c, c).f[0];
+  f.pos = { x: 0, y: 0, z: 0 }; f.vel = { x: 0, y: 0, z: 0 }; f.yaw = 0; f.onGround = true;
+  const homes = b.sheet.feet.map((tip) => [b.rig.joints[tip * 3]!, b.rig.joints[tip * 3 + 2]!] as const);
+  const midZ = homes.reduce((a, [, z]) => a + z, 0) / 4, xs = homes.map(([x]) => x).sort((a, b) => b - a);
+  const name = homes.map(([x, z]) => (z > midZ ? "R" : "L") + (x >= xs[1]! ? "F" : "H"));
+  const air = name.map(() => false), at: [string, number][] = [];
+  for (let i = 0; i < 60; i++) p.update(f, 1 / 60, i);
+  const v = 1.2 * p.tall;
+  for (let i = 0; i < 240; i++) {
+    f.vel = { x: v, y: 0, z: 0 }; f.pos.x += v / 60;
+    p.update(f, 1 / 60, 60 + i);
+    const ys = p.feetWorld().map((w) => w.y);
+    ys.forEach((y, k) => { if (!air[k] && y > 0.03 * p.tall && i > 90) at.push([name[k]!, i]); air[k] = air[k] ? y > 0.01 * p.tall : y > 0.03 * p.tall; });
+  }
+  const near = (a: string, b: string) => at.some(([n, t]) => n === a && at.some(([m, u]) => m === b && Math.abs(t - u) <= 3));
+  expect(at.filter(([n]) => n.endsWith("H")).length).toBeGreaterThan(3);
+  expect(near("LH", "RH")).toBe(true);
+}, 30_000);
