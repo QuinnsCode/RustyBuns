@@ -1149,6 +1149,18 @@ Learn's Electrical engineering path goes on with three lessons: Capacitors and R
 
 </details>
 
+### Learn how it works: power amps, heat, the tube output stage and the speaker
+
+Learn's Electrical engineering path ends at the speaker with four lessons: Power amp classes (A, B, AB and D, and how much of the supply's power each turns to heat), Supply rails, heat and heatsinks (rails with headroom, class B's worst heat at part volume, a heatsink chosen with thermal resistances, and sag), The tube output stage and its transformer (push-pull, the turns ratio, and why a tube amp must never run without a load) and The speaker as a load (its impedance curve, cabs in series and parallel, matching the tap, and load boxes). Each one opens on a picture you can play with: one sine wave carried by the output devices of each class with a meter of watts out against watts of heat, heat flowing from a transistor's silicon to the air with the temperature at each step, two power tubes pulling in turn on a transformer, and a speaker's impedance swept from 20 Hz to 20 kHz. The worked examples use our gear's numbers: the 100 W head, Q Amp's 450 V supply and 2150 Ω plate load, and the speaker plans' drivers.
+
+<details><summary>More</summary>
+
+- The lessons are `src/learn/lessons/power-amp-classes.ts`, `rails-heat.ts`, `tube-output-stage.ts` and `speaker-load.ts`. Each "Why does that happen?" goes one stop down: to how a transistor amplifies, to Ohm's law, to how a tube amplifies, and to a coil's impedance.
+- The figures are `src/learn/figures/power-classes.ts`, `heat-chain.ts`, `tube-push-pull.ts` and `speaker-impedance.ts`, on the shared figure frame (`figure-ui.ts`). Their maths is `amp-maths.ts`, checked by `test/amp-maths.test.ts`.
+- Each simplification is stated: ideal stages (so the efficiencies are "at best"), an illustrative class D loss model, typical θjc and θcs, an ideal transformer, and an assumed Qms and voice-coil inductance for the drivers. The tube lesson says plainly that a tube amp holds lethal voltages and that it is not a repair guide.
+
+</details>
+
 ### Learn how it works: atoms, bands, silicon and doping
 
 The Solid-state physics path goes on from the electron with four lessons, each one stop above the last: atoms (shells, the Pauli principle, valence electrons, hydrogen's levels and the colour of a jump), bands (why many atoms make bands, metals, insulators and semiconductors, and why silicon's free electrons are rare but not zero), silicon (its four bonds, the diamond lattice, electron-hole pairs, and why most parts are silicon but a germanium fuzz still sounds different) and doping (N and P type, holes, n·p = n_i², and how one dopant in a million changes conductivity millions of times). Each opens on a picture you can play with: an atom you grow shell by shell, levels that split into bands as atoms come close, a silicon crystal you warm until bonds break, and a doped crystal whose spare electron or hole wanders.
