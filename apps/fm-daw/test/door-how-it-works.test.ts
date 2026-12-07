@@ -5,7 +5,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
-setDefaultTimeout(90_000); // the door's dioramas and a lesson page in headless Chrome's software GL
+setDefaultTimeout(90_000); // slow: the door's dioramas and a lesson page in headless Chrome's software GL
 useBrowser();
 
 test.skipIf(!hasChrome)("the door's Learn landing opens a How it works path on its first lesson", async () => {
