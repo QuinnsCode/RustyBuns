@@ -54,6 +54,11 @@ export const FIGURES = {
   "tone-bend": () => import("./tone-bend.ts"),
   "clip-hard-soft": () => import("./clip-hard-soft.ts"),
   "pedal-flow": () => import("./pedal-flow.ts"),
+  "solder-joint": () => import("./solder-joint.ts"),
+  "board-probe": () => import("./board-probe.ts"),
+  "mcu-inside": () => import("./mcu-inside.ts"),
+  "sample-steps": () => import("./sample-steps.ts"),
+  "key-to-note": () => import("./key-to-note.ts"),
 } satisfies Record<string, () => Promise<{ mount: MountFigure }>>;
 
 export type FigureId = keyof typeof FIGURES;
