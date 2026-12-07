@@ -41,7 +41,7 @@ export const lesson: ConceptLesson = {
     ask: "What is the resistance of one square of 35 µm copper? Then: 20 mA of return current goes along 30 mm of ground. How much voltage does it drop on a 0.15 mm trace, and on a 10 mm wide strip of plane?",
     steps: [
       { say: "Copper's resistivity is 1.68 × 10⁻⁸ Ω·m (pure copper at 20 °C). Divide by the thickness:", formula: math(sub(v("R"), o("□")), o("="), frac(row(sci("1.68", -8), u("Ω·m")), row(sci("35", -6), u("m"))), o("="), sci("4.8", -4), u("Ω"), o("="), n("0.48"), u("mΩ")) },
-      { say: "The trace is 30 / 0.15 = 200 squares long:", formula: math(v("R"), o("="), n(200), o("×"), n("0.48"), u("mΩ"), o("="), n("96"), u("mΩ"), o(","), v("V"), o("="), n("0.02"), u("A"), o("×"), n("0.096"), u("Ω"), o("≈"), n("1.92"), u("mV")) },
+      { say: "The trace is 30 / 0.15 = 200 squares long:", formula: math(v("R"), o("="), n(200), o("×"), n("0.48"), u("mΩ"), o("="), n("96"), u("mΩ"), o(","), v("V"), o("="), n("0.02"), u("A"), o("×"), n("0.096"), u("Ω"), o("="), n("1.92"), u("mV")) },
       { say: "The strip of plane is 30 / 10 = 3 squares long:", formula: math(v("R"), o("="), n(3), o("×"), n("0.48"), u("mΩ"), o("="), n("1.44"), u("mΩ"), o(","), v("V"), o("="), n("0.02"), u("A"), o("×"), n("0.00144"), u("Ω"), o("≈"), n("29"), u("µV")) },
     ],
     answer: "About 0.48 mΩ per square. The 0.15 mm trace drops about 1.92 mV, and the 10 mm strip of plane about 29 µV: about 67 times less, for the same current. Any stage whose ground is on that trace sees its ground move by that much.",

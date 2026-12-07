@@ -46,7 +46,7 @@ export interface ConceptLesson {
  * The order a path shows its lessons: the ladder on #7382, one path after another (ee keeps `decibels` before
  * `capacitors-rc`, a call logged there). An `import * as` namespace sorts its keys alphabetically, so the index file's
  * line order can't be the order; this list is. Ids of lessons still in flight may sit here before their file lands, and
- * test/learn.test.ts fails when a lesson in ./lessons/index.ts is missing from it.
+ * test/concept-order.test.ts fails when a lesson in ./lessons/index.ts is missing from it.
  */
 export const LESSON_ORDER: readonly string[] = [
   "electron", "atoms", "bands", "silicon", "doping", "pn-junction", "diode-drop", "breakdown", "bjt", "fet", "tube", "soft-hard-clipping",
