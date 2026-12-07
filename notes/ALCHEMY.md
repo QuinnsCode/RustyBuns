@@ -50,3 +50,5 @@ The cutover for one app:
 2. Set `state: { postgres: { urlOp: "op://..." } }`, `rustybuns generate`, add the two packages.
 3. `rustybuns state import`.
 4. `rustybuns plan` shows no creates for what was deployed; then one `deploy`.
+
+The deploy tools are shared, one copy per Alchemy version, in `~/.rustybuns/tools`: [SHARED_TOOLS.md](SHARED_TOOLS.md).
