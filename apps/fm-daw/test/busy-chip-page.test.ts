@@ -1,6 +1,7 @@
 // The busy chip (#6939) in headless Chrome, on the desk: with the audio clock stubbed to run at half speed, the load
-// reads high, the warning comes up after a few seconds, and the percent setting shows it as 100.0%. The chip's box and
-// the scope button beside it stay where they were through all of it.
+// reads high, the warning comes up after a few seconds, and the percent setting shows it as 100.0%. In the shared bar a
+// hidden chip takes no room (shell.css, #7312), so it has a box only once shown; the scope button beside it stays where
+// it was through all of it, and the chip stays put from the warning to the percent.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
@@ -23,13 +24,16 @@ test.skipIf(!hasChrome)("a busy machine: the warning comes up, the load reads as
     await tab.eval("([...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Start').click(), 1)");
     const state = () => tab.eval<Load>("qscope.load()");
     expect(await state()).toMatchObject({ warn: false, shown: false });
-    const before = await tab.eval<Box[]>(BOXES);
-    expect(before[0]!.w).toBeGreaterThan(0);
+    const [hidden, scope] = await tab.eval<Box[]>(BOXES);
+    expect(hidden!.w).toBe(0);
+    expect(scope!.w).toBeGreaterThan(0);
 
     await tab.eval(SLOW_CLOCK);
     await waitFor(tab, "the busy warning", "qscope.load().warn && qscope.load().shown", 20_000, undefined, 250);
     expect((await state()).load).toBeGreaterThanOrEqual(0.8);
-    expect(await tab.eval<Box[]>(BOXES)).toEqual(before);
+    const before = await tab.eval<Box[]>(BOXES);
+    expect(before[0]!.w).toBeGreaterThan(0);
+    expect(before[1]).toEqual(scope!);
 
     await tab.eval("(document.getElementById('q-load').click(), 1)");
     expect(await state()).toMatchObject({ percent: true, shown: true, text: "100.0%" });
