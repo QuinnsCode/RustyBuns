@@ -85,6 +85,18 @@ opens the best fit that has lessons. Paths that don't fit stay hidden until "See
 again" asks again. The answers stay in the browser, next to `lessons-done.ts`. A path with no lessons yet is a
 "coming soon" card, so #7358 to #7361 only add lessons to `groups`. The journey is `test/learn-paths-journey.test.ts`.
 
+How to add a concept lesson ([#7381](https://github.com/QuinnsCode/RustyBuns/issues/7381)): copy
+`src/learn/lessons/electron.ts` to `src/learn/lessons/<id>.ts`, with the id from the ladder on
+[#7382](https://github.com/QuinnsCode/RustyBuns/issues/7382), and add one line for it to `src/learn/lessons/index.ts`.
+Fill in the `ConceptLesson` fields (`src/learn/concept.ts`). Write one idea a step, and explain each new word the first
+time with `term`. Put the maths after the plain words and write formulas with the helpers in `src/learn/math.ts`. Give
+a worked example with real numbers, three or four problems and one check on a real tool. Write it in our own words
+and only link out in `readMore`. The page and the path's card come from the data: nothing else changes. `why.lesson`
+can name a lesson that is not built yet: it shows "coming soon" until that file is added. A new figure is one file in
+`src/learn/figures/` that exports `mount(el, { still }) => dispose`, plus one line in `src/learn/figures/index.ts`.
+Draw a still frame when `still` is true. Load nothing heavy at the top of a 2D figure: three.js is only for a 3D one.
+Check it with `bun run probe fm-daw "/learn.html?lesson=<id>"` at 360, 768 and 1280 wide.
+
 ## 2. STUDIO: QDAW
 
 **Who:** a producer who wants a music maker in the browser, with no install and no account.

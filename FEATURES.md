@@ -1113,6 +1113,18 @@ Qollab Studio's Learn shows paths: Set up the gear (the 13-lesson course), Elect
 
 </details>
 
+### Learn how it works: What is an electron?
+
+Learn's Solid-state physics path starts with "What is an electron?". It opens on a zoom that plays by itself and that you can scrub: a guitar pedal, its board, a diode, the silicon crystal, one atom, then one electron's cloud, with the size of the view at each stop. Then it says the ideas in plain words, shows the maths, works an example (how slowly electrons drift in a wire) and gives a short problem set with folded answers. It ends with a check in Q Builder and two links: "Why does that happen?" and "Where is it in our gear?".
+
+<details><summary>More</summary>
+
+- A concept lesson is data, one file in `apps/fm-daw/src/learn/lessons/`, typed by `ConceptLesson` (`src/learn/concept.ts`). One page draws any of them (`/learn.html?lesson=<id>`), and each one is a normal lesson card in its path's "How it works" group. Finishing it ticks it on the board. The course's "N of 13 done" doesn't count it.
+- Figures are a registry (`src/learn/figures/`): each loads when it comes on screen, is freed when it goes off, and draws one still frame for prefers-reduced-motion. three.js loads only for a 3D figure. Formulas are native MathML from a small helper of ours (`src/learn/math.ts`).
+- A "Why does that happen?" link to a lesson that isn't built yet says "coming soon", and becomes a link when that lesson's file is added. The journey test is `test/concept-lesson-journey.test.ts`.
+
+</details>
+
 ### The Book speaks up while you walk
 
 After you have walked a while, the Book speaks unasked, in blood ink that bleeds out of its edge and writes across the top of the screen. Sometimes it says where to go next. Sometimes it is only hungry for more creatures. It never speaks close to a fight or a story scene, and it never pauses the game.

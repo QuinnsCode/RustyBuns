@@ -5,7 +5,7 @@
 // Kept in this browser, no account.
 import "./learn-board.css";
 import { check } from "@rustybuns/util/guard";
-import { lessonsDone } from "./lessons-done.ts";
+import { learnDone } from "./lessons-done.ts";
 import { ICON, iconSvg, type LearnPath } from "./paths.ts";
 import { arrange, keepLearnView, LearnView, learnView, QUIZ, SAY, tuned } from "./learn-view.ts";
 
@@ -22,7 +22,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
 
 /** A path's lessons as plain links under their groups, a finished one ticked (lessons-done.ts). */
 function lessonList(p: LearnPath): Node {
-  const done = lessonsDone(), box = el("div", "lb-lessons");
+  const done = learnDone(), box = el("div", "lb-lessons");
   for (const g of p.groups) {
     const ol = el("ol");
     for (const l of g.lessons) {
@@ -81,7 +81,7 @@ export function mountLearnBoard(box: HTMLElement, o: { body?: (p: LearnPath) => 
     d.dataset.path = p.id; d.open = open;
     const sum = el("summary");
     head(sum);
-    sum.append(el("span", "lb-count", `${count} lessons · about ${Math.round(minutes / 5) * 5} min`));
+    sum.append(el("span", "lb-count", `${count} lesson${count === 1 ? "" : "s"} · about ${Math.round(minutes / 5) * 5} min`));
     d.append(sum, (o.body ?? lessonList)(p));
     return d;
   }

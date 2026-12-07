@@ -1,0 +1,61 @@
+// A concept lesson (#7381), walked in headless Chrome over CDP: on the door's Learn board the Solid-state physics path
+// lists "What is an electron?", its link opens the lesson page, the page runs wonder, steps, maths, worked example,
+// problem set, check and the two closing links in that order, a folded answer opens, the zoom mounts when it is on
+// screen, and finishing it ticks it on the board, while the course's "N of 13 done" doesn't count it.
+import { expect, setDefaultTimeout, test } from "bun:test";
+import { load, openTab } from "../../../scripts/chrome.ts";
+import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
+
+setDefaultTimeout(60_000);
+useBrowser();
+
+test.skipIf(!hasChrome)("open the electron lesson from its path, walk it to the end, and it shows as done", async () => {
+  const tab = await openTab(chrome.cdp, { w: 1280, h: 800 });
+  const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
+  const until = (what: string, expr: string) => waitFor(tab, what, expr, 30_000, undefined, 100);
+  try {
+    await load(chrome.cdp, tab, `${vite.url}door.html`, 0);
+    await tab.eval(`localStorage.setItem("qollab-studio:quality", "low"); localStorage.removeItem("qollab-studio:lessons-done"); localStorage.removeItem("qollab-studio:learn-view")`);
+    await load(chrome.cdp, tab, `${vite.url}door.html`, 0);
+    await until("the Learn board's quiz", "!!document.querySelector('.sector[data-sector=learn] .lb-skip')");
+    await page(`document.querySelector(".lb-skip").click()`);
+    // the physics path is a path with lessons now, not "coming soon", and the electron lesson is a card in it
+    await until("the physics path", `!!document.querySelector('.lb-path[data-path="physics"]:not(.soon)')`);
+    const href = await page<string>(`(() => { const d = document.querySelector('.lb-path[data-path="physics"]'); d.open = true; return d.querySelector('a[data-lesson="electron"]').getAttribute("href"); })()`);
+    expect(href).toBe("/learn.html?lesson=electron");
+    await load(chrome.cdp, tab, `${vite.url}${href.slice(1)}`, 0);
+    await until("the lesson page", "!!window.qlearn && window.qlearn.state().lesson === 'electron'");
+    expect(await page<string>(`document.querySelector("h1").textContent`)).toBe("What is an electron?");
+    expect((await page<{ parts: string[] }>("qlearn.state()")).parts).toEqual(["wonder", "steps", "maths", "worked", "problems", "check", "close", "more"]);
+    // the wonder is on screen, so its figure loads (a machine with no WebGL says so instead of breaking the page)
+    await until("the zoom", `["on", "no-webgl"].includes(document.querySelector('[data-figure-id="electron-zoom"]').dataset.figure)`);
+    // formulas are MathML; answers are folded until asked
+    expect(await page<number>(`document.querySelectorAll(".lc-maths math").length`)).toBeGreaterThan(2);
+    expect(await page<boolean>(`document.querySelector(".lc-problem details").open`)).toBe(false);
+    await page(`document.querySelector(".lc-problem summary").click()`);
+    expect(await page<boolean>(`document.querySelector(".lc-problem details").open`)).toBe(true);
+    // the bottom of the line: no lesson below it, said plainly; the gear link goes to Q Amp
+    expect(await page<string>(`document.querySelector(".lc-why .lc-end").textContent`)).toContain("bottom of the line");
+    expect(await page<string>(`document.querySelector(".lc-gear a").getAttribute("href")`)).toBe("/amp.html");
+    // walk to the end: the wonder leaves the screen and is freed, the last button marks it done
+    await page(`(window.scrollTo(0, document.body.scrollHeight), 0)`);
+    await until("the zoom freed off screen", `document.querySelector('[data-figure-id="electron-zoom"]').dataset.figure === "off"`);
+    await page(`document.querySelector("[data-finish]").click()`);
+    expect((await page<{ done: boolean }>("qlearn.state()")).done).toBe(true);
+    // back on the board it wears its tick; the course's count of 13 is untouched
+    await load(chrome.cdp, tab, `${vite.url}door.html`, 0);
+    await until("the board", `!!document.querySelector('.lb-path[data-path="physics"]')`);
+    expect(await page<boolean>(`!!document.querySelector('.lb-path[data-path="physics"] li.done a[data-lesson="electron"]')`)).toBe(true);
+    expect(await page<boolean>(`!!document.querySelector("a[data-course]")?.textContent.includes("of 13 done")`)).toBe(false);
+  } finally { await tab.close(); }
+});
+
+test.skipIf(!hasChrome)("an address that names no lesson says so and links back", async () => {
+  const tab = await openTab(chrome.cdp, { w: 360, h: 740 });
+  try {
+    await load(chrome.cdp, tab, `${vite.url}learn.html?lesson=<b>nope`, 0);
+    await waitFor(tab, "the page", "!!window.qlearn", 30_000, undefined, 100);
+    expect(await tab.eval<string>(`document.querySelector("h1").textContent`)).toBe("No lesson here");
+    expect(await tab.eval<string>(`document.querySelector(".lc-missing a").getAttribute("href")`)).toBe("/door.html");
+  } finally { await tab.close(); }
+});
