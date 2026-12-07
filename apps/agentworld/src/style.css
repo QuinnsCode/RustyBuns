@@ -396,6 +396,16 @@ world-frame { display: contents; }
 .term-pic.one button.big { margin-left: auto; }
 .running { margin: 0; font-size: 12px; color: var(--t-dim); overflow-wrap: anywhere; }
 .dock button.other-link { align-self: center; padding: 2px 4px; border: 0; background: none; color: var(--t-dim); text-decoration: underline; }
+/* The agent folder ("Using another agent?"): what lands on your computer sits above its Copy. */
+.folder { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--t-line); border-radius: 12px; }
+.folder h4 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; }
+.folder-body { display: grid; gap: 8px; }
+.folder .lands, .dock .lands { margin: 0; font-size: 12px; color: var(--t-cmd); overflow-wrap: anywhere; }
+.folder .other-link { justify-self: start; }
+.folder-steps { display: grid; gap: 8px; margin: 0; padding-left: 20px; font-size: 12px; }
+.folder-steps .term-pic { margin-top: 6px; }
+.folder .small { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; font-size: 11px; color: var(--t-dim); }
+.folder .small a { color: var(--t-dim); }
 
 /* Connected: a compact card. */
 

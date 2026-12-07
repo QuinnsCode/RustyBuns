@@ -16,6 +16,7 @@ import { backdropUrl, listing, Page, starter } from "./page.ts";
 import { exportGif, type GifState, shareView, watchGif } from "./pictures.ts";
 import { CLAUDE_INSTALL, claudeStart, linksFor, prompt } from "./doors.ts";
 import { connectCheck } from "./connect.ts";
+import { CLAUDE_LINE_LANDS, cloneLines, GET_GIT, repointLines, shownClone, WE_INSTALL_NOTHING, WHAT_LANDS } from "./folderWords.ts";
 import * as flows from "./flow.ts";
 import { type Asked, step } from "./run.ts";
 import { doing, sizeWords, isoBlocks, wrote, type Wrote } from "./site.ts";
@@ -63,8 +64,14 @@ export const PageMessage = UiSchema.TaggedEnum({
   ClickedBig: {},
   /** Another example ask, now. */
   ClickedShuffle: {},
-  /** "Not using Claude Code?": the prompt for any agent shows, or goes. */
+  /** "Using another agent?": the agent folder shows, or goes. */
   ClickedOther: {},
+  /** "What lands on my computer?", or "Chat-only agent", opens or closes. */
+  ClickedFold: { which: Schema.Literals(["lands", "chat"]) },
+  /** New key: the folder's old key stops working. */
+  ClickedNewKey: {},
+  /** The server's answer about the agent folder (account.ts agentFolder). */
+  GotFolder: { clone: Schema.NullOr(Schema.String), error: Schema.NullOr(Schema.String), rekeyed: Schema.Boolean },
   /** The eye: show the room's secret link in the console, or hide it again. */
   ClickedReveal: {},
   TypedNote: { value: Schema.String },
@@ -109,6 +116,11 @@ export const MarkMade = Command.make("agentworld/MarkMade", { args: { room: Sche
       if (made && signedIn) setTimeout(() => void preloadGalaxy(), 600);
       return PageMessage.MadeWorld({ made });
     })));
+
+/** Your agent folder's clone link, made the first time; `rekey`: New key (account.ts, folder.ts on the server). */
+export const FetchFolder = Command.make("agentworld/FetchFolder", { args: { rekey: Schema.Boolean } }, ({ rekey }) =>
+  Effect.promise(() => import("./account.ts").then((a) => a.agentFolder(rekey))).pipe(Effect.map((got) =>
+    PageMessage.GotFolder("clone" in got ? { clone: got.clone, error: null, rekeyed: rekey } : { clone: null, error: got.error, rekeyed: false }))));
 
 /** "Not connected yet?" asks the room which steps it has heard since the line was copied `within` ms ago (connect.ts). */
 export const CheckConnect = Command.make("agentworld/CheckConnect", { args: { room: Schema.String, within: Schema.Number } }, ({ room, within }) =>
@@ -201,7 +213,7 @@ const Model = Schema.Struct({
   picked: Schema.Boolean,
   /** Where the person is (flow.ts): the console's screen, the MCP pill, the card and the help all read it. */
   flow: Schema.Struct({ state: Schema.Literals(["need-agent", "waiting", "help", "connected", "building", "made", "lost"]),
-    world: Schema.Literals(["none", "building", "made"]), via: Schema.NullOr(Schema.Literals(["line", "prompt"])), agent: Schema.NullOr(Schema.String),
+    world: Schema.Literals(["none", "building", "made"]), via: Schema.NullOr(Schema.Literals(["line", "folder", "prompt"])), agent: Schema.NullOr(Schema.String),
     at: Schema.NullOr(Schema.Number), now: Schema.Number, held: Schema.Boolean, since: Schema.NullOr(Schema.Number), clean: Schema.Boolean }),
   /** The caption over the world: what the agent is doing now, from its last page_status or the file it just wrote, and
    *  when (the flow's clock), so it goes once the agent has been quiet for CAPTION_MS. */
@@ -214,8 +226,12 @@ const Model = Schema.Struct({
   sending: Schema.NullOr(Schema.String),
   /** Which example ask shows (asks.ts), and when it last changed. */
   idea: Schema.Number, ideaAt: Schema.Number,
-  /** "Not using Claude Code?" is open. */
+  /** "Using another agent?" is open. */
   other: Schema.Boolean,
+  /** The agent folder: its clone link once the server gave it, what went wrong, a request out, New key just pressed,
+   *  and which fold is open. */
+  folder: Schema.Struct({ clone: Schema.NullOr(Schema.String), says: Schema.NullOr(Schema.String), busy: Schema.Boolean, rekeyed: Schema.Boolean,
+    lands: Schema.Boolean, chat: Schema.Boolean }),
   /** The room's link shows in the console: only after the eye is pressed. */
   reveal: Schema.Boolean,
   /** Agent Galaxy: the dock drops away and the map takes the window (galaxyView.ts draws it). */
@@ -251,7 +267,7 @@ const ideasFor = (page: Page): readonly string[] => { const on = levelOn(page); 
 const LOG = 40;
 const WRITES: readonly string[] = ["WriteFile", "EditFile", "Build", "EditWorld"];
 /** Copying a line that connects (even by hand, when the clipboard says no) starts the wait. */
-const copiedFlow = (flow: flows.Flow, what: string) => (what === "line" || what === "prompt" ? flows.next(flow, { type: "copied", via: what }) : flow);
+const copiedFlow = (flow: flows.Flow, what: string) => (what === "line" || what === "folder" || what === "prompt" ? flows.next(flow, { type: "copied", via: what }) : flow);
 /** How long an example ask shows, and how far Shuffle jumps (prime to the library's size, so it reaches them all). */
 const IDEA_MS = 10_000;
 const SHUFFLE_BY = 37;
@@ -583,6 +599,7 @@ export const ProfilePageNoDeps = Def.make({
       flow: flows.begin($.props.made), pill: false, big: false,
       checked: null, checkAt: 0,
       marking: false, explain: false, picked: false, caption: null, other: false, reveal: false,
+      folder: { clone: null, says: null, busy: false, rekeyed: false, lands: false, chat: false },
       sending: null, idea: 0, ideaAt: 0 };
     return $.props.back ? $.set(model).run(FocusNext.make({ step: lockLine($.props.who !== null, model.made) === null ? "galaxy" : "first" })) : model;
   },
@@ -621,7 +638,16 @@ export const ProfilePageNoDeps = Def.make({
           .run(ReportPage.make({ call: message.call, error: null, page: model.page }));
       }
       case "Checked": return $.evolve({ checked: message.verdict });
-      case "ClickedOther": return $.evolve({ other: !$.model.other });
+      case "ClickedOther": {
+        const other = !$.model.other, f = $.model.folder;
+        // Opened signed in, the folder is asked for once: the server makes it the first time.
+        return other && $.props.who !== null && f.clone === null && !f.busy
+          ? $.evolve({ other, folder: { ...f, busy: true, says: null } }).run(FetchFolder.make({ rekey: false }))
+          : $.evolve({ other });
+      }
+      case "ClickedFold": return $.evolve({ folder: { ...$.model.folder, [message.which]: !$.model.folder[message.which] } });
+      case "ClickedNewKey": return $.model.folder.busy ? $.model : $.evolve({ folder: { ...$.model.folder, busy: true, says: null } }).run(FetchFolder.make({ rekey: true }));
+      case "GotFolder": return $.evolve({ folder: { ...$.model.folder, busy: false, clone: message.clone ?? $.model.folder.clone, says: message.error, rekeyed: message.rekeyed || ($.model.folder.rekeyed && message.clone === null) } });
       case "ClickedReveal": return $.evolve({ reveal: !$.model.reveal });
       case "TypedNote": return $.evolve({ draft: message.value });
       case "SubmittedNote": return $.model.draft.trim() ? $.set({ ...$.model, draft: "" }).run(SendNote.make({ text: $.model.draft })) : $.model;
@@ -725,7 +751,7 @@ export const ProfilePageNoDeps = Def.make({
     Subscription.make("console", Stream.fromQueue(consoleAsks).pipe(Stream.map((a) => (a === "undo" ? PageMessage.ClickedUndo() : PageMessage.ClickedReset())))),
     Subscription.make("galaxy", Stream.fromQueue(galaxyAsks).pipe(Stream.map((on) => (on ? PageMessage.ClickedGalaxy() : PageMessage.ClickedBack())))),
   ],
-  view: (h, { page, past, log, online, draft, waiting, copied, gif, full, landing, galaxy, explain, flow, made, picked, other, reveal, pill, big, idea, checked, caption }) => {
+  view: (h, { page, past, log, online, draft, waiting, copied, gif, full, landing, galaxy, explain, flow, made, picked, other, folder, reveal, pill, big, idea, checked, caption }) => {
     const { room, origin, who } = h.props;
     const locked = lockLine(who !== null, made);
     // The map is drawn by galaxyView.ts in its own layer over the page, up for as long as this element is (its mount);
@@ -738,10 +764,13 @@ export const ProfilePageNoDeps = Def.make({
     const { state, agent: artist } = flow, inside = flows.connected(flow), past_gate = inside || state === "lost";
     // Which agent this is, for the words that bring it back: Claude Code's terminal, or any other's chat.
     const claude = flow.via === "line" || (flow.via === null && (artist === null || artist === "Claude Code"));
+    // The agent folder's two lines, once the server has given its link.
+    const viaFolder = flow.via === "folder" && folder.clone !== null;
+    const folderText = folder.clone === null ? "" : cloneLines(folder.clone);
     // Only this screen's own copy buttons (and the pill's) leave a line to select by hand.
-    const here = inside ? [{ what: "idea", text: asks[idea % asks.length]! }, { what: "edit", text: EDIT_ASK }] : [{ what: "line", text: line }, { what: "prompt", text: promptText }, { what: "install", text: CLAUDE_INSTALL }];
+    const here = inside ? [{ what: "idea", text: asks[idea % asks.length]! }, { what: "edit", text: EDIT_ASK }] : [{ what: "line", text: line }, { what: "folder", text: folderText }, { what: "repoint", text: folder.clone === null ? "" : repointLines(folder.clone) }, { what: "prompt", text: promptText }, { what: "install", text: CLAUDE_INSTALL }];
     // What the pill offers: the same line as screen one, or the prompt once an agent that isn't Claude Code has left.
-    const back = state === "lost" && !claude ? promptText : line;
+    const back = state === "lost" && !claude ? (viaFolder ? folderText : promptText) : line;
     const failed = [...here, { what: "reconnect", text: back }].find((c) => copied === `failed: ${c.what}`)?.text;
     const doc = worldDoc(page);
     // A signed-in person whose world is still the untouched starter, once their agent is in: one tap says what it starts as.
@@ -764,6 +793,35 @@ export const ProfilePageNoDeps = Def.make({
     // A line to copy, masked like every place the room could show.
     const pasteLine = (what: string, text: string, name: string, label: string, isBig = true) =>
       lineView(h, { label, what, name, text, shown: masked(text.split("\n")[0]! + (text.includes("\n") ? " …" : ""), room, reveal), copied: copied === what, big: isBig });
+    // The folder's lines: the key and the repo as dots, always (folderWords.ts).
+    const folderLine = (what: string, text: string, label: string, isBig = true) =>
+      lineView(h, { label, what, name: label.toLowerCase(), text, shown: text.split("\n").map((l) => l.replace(/https?:\/\/\S+/, (u) => shownClone(u))).join("  ·  "), copied: copied === what, big: isBig });
+    // "Using another agent?": the agent folder (plan section 5). What lands on your computer is said above Copy.
+    const folderView = h.div.class("folder").key("folder").attrs({ role: "group", "aria-label": "Your agent folder" }).children(
+      h.h4.children(icon(h, "box"), "Take your agent folder"),
+      who === null ? h.button.attr("type", "button").class("big").on("click", PageMessage.ClickedCreate()).children("Sign in to get your folder")
+        : h.div.class("folder-body").children(
+          h.p.class("lands").children(WE_INSTALL_NOTHING),
+          h.button.attr("type", "button").class("other-link").attr("aria-expanded", folder.lands ? "true" : "false").on("click", PageMessage.ClickedFold({ which: "lands" })).children("What lands on my computer?"),
+          folder.lands && h.ul.class("help", "lands-list").children(...WHAT_LANDS.map((t, i) => h.li.key(`l${i}`).children(t))),
+          h.ol.class("folder-steps").children(
+            h.li.key("paste").children("Paste these two lines in your terminal",
+              folder.clone !== null ? folderLine("folder", folderText, "The lines for your terminal")
+                : h.p.class("running").attr("role", "status").children(folder.busy ? "Making your folder…" : "")),
+            h.li.key("open").children("Open this folder with your agent. Say yes if it asks you to trust it."),
+            h.li.key("say").children("Say: build my world.")),
+          folder.says !== null && h.p.class("oops").attr("role", "alert").children(icon(h, "info"), folder.says),
+          folder.rekeyed && folder.clone !== null && h.p.class("running").children("New key made: the old one no longer works. Cloned before? Paste these inside my-world:"),
+          folder.rekeyed && folder.clone !== null && folderLine("repoint", repointLines(folder.clone), "The lines for a folder you cloned before", false),
+          h.p.class("small").children(
+            "This folder holds your key. Keep it to yourself. ",
+            h.button.attr("type", "button").class("other-link").attr("aria-busy", folder.busy ? "true" : "false").disabled(folder.busy || folder.clone === null).on("click", PageMessage.ClickedNewKey()).children(icon(h, "key"), "New key"),
+            " ", h.a.attrs(out(GET_GIT)).children("No git? Get it"),
+            " ", h.button.attr("type", "button").class("other-link").attr("aria-expanded", folder.chat ? "true" : "false").on("click", PageMessage.ClickedFold({ which: "chat" })).children("Chat-only agent")),
+          folder.chat && h.p.class("running").children("Paste this into your agent's chat. Any agent that can run curl."),
+          folder.chat && pasteLine("prompt", promptText, "the prompt", "The prompt for any agent", false),
+        ),
+    );
     const gotNote = log.find((l) => l.kind === "sub" && l.tool.startsWith(GOT_NOTE))?.tool;
     // The thread with your agent: what you send as your lines, what it says and does as its replies, and the input line.
     const thread = inside && h.div.class("thread").key("thread").children(
@@ -821,16 +879,15 @@ export const ProfilePageNoDeps = Def.make({
           state === "need-agent" && h.section.class("stage").key(state).attr("aria-label", "Connect your agent").children(
             h.h3.class("stage-title").children("Open Terminal, paste this, press Enter"),
             pasteLine("line", line, "the line", "The line for Terminal"),
-            h.p.class("running").children("Nothing is installed or saved: it starts Claude with your world's tools, for this session only."),
-            h.button.attr("type", "button").class("other-link").attr("aria-expanded", other ? "true" : "false").on("click", PageMessage.ClickedOther()).children("Not using Claude Code?"),
-            other && h.p.class("running").children("Paste this into your agent's chat. Any agent that can run curl."),
-            other && pasteLine("prompt", promptText, "the prompt", "The prompt for any agent", false),
+            h.p.class("running", "lands").children(CLAUDE_LINE_LANDS),
+            h.button.attr("type", "button").class("other-link").attr("aria-expanded", other ? "true" : "false").on("click", PageMessage.ClickedOther()).children("Using another agent?"),
+            other && folderView,
             byHand,
           ),
           state === "waiting" && h.section.class("stage").key(state).attr("aria-label", "Waiting for your agent").children(
-            h.h3.class("stage-title").children(claude ? "Claude asks if you trust this folder: say yes." : "Paste it into your agent's chat. Let it run curl."),
+            h.h3.class("stage-title").children(claude ? "Claude asks if you trust this folder: say yes." : viaFolder ? "Open the folder with your agent and say: build my world." : "Paste it into your agent's chat. Let it run curl."),
             claude && h.p.class("running").children("Claude already open? Type /exit, then paste the line again."),
-            claude ? pasteLine("line", line, "the line", "The line for Terminal", false) : pasteLine("prompt", promptText, "the prompt", "The prompt for any agent", false),
+            claude ? pasteLine("line", line, "the line", "The line for Terminal", false) : viaFolder ? folderLine("folder", folderText, "The lines for your terminal", false) : pasteLine("prompt", promptText, "the prompt", "The prompt for any agent", false),
             byHand,
           ),
           state === "help" && h.section.class("stage").key(state).attr("aria-label", "Not connected yet").children(
@@ -842,18 +899,23 @@ export const ProfilePageNoDeps = Def.make({
               h.li.key("line").children("Your agent hasn't come yet. Paste the line in Terminal, not inside Claude."),
               h.li.key("trust").children("Claude asked if you trust this folder? Say yes."),
               h.li.key("open").children("Claude already open? Type /exit, then paste the line again."),
-              h.li.key("found").children("\"command not found\"? Install Claude Code:", pasteLine("install", CLAUDE_INSTALL, "the install line", "Install Claude Code", false)))
+              h.li.key("found").children("\"command not found\"? This downloads and runs Anthropic's Claude Code installer:", pasteLine("install", CLAUDE_INSTALL, "the install line", "Install Claude Code", false)))
             : claude && checked === "ok" ? h.ol.class("help").children(
               h.li.key("ok").children(icon(h, "check"), "Agent World hears your agent. Reload this page."))
             : claude
               ? h.ol.class("help").children(
-                h.li.key("found").children("\"command not found\"? Install Claude Code:", pasteLine("install", CLAUDE_INSTALL, "the install line", "Install Claude Code", false)),
+                h.li.key("found").children("\"command not found\"? This downloads and runs Anthropic's Claude Code installer:", pasteLine("install", CLAUDE_INSTALL, "the install line", "Install Claude Code", false)),
                 h.li.key("mcp").children("In Claude, type /mcp: agentworld should say connected."),
                 h.li.key("where").children("Paste the line in Terminal, not inside Claude."))
+              : viaFolder ? h.ol.class("help").children(
+                h.li.key("clone").children("Did git clone finish?"),
+                h.li.key("inside").children("Are you inside my-world? Open that folder with your agent."),
+                h.li.key("trust").children("Did you say yes to trust it?"),
+                h.li.key("restart").children("Restart the agent."))
               : h.ol.class("help").children(
                 h.li.key("chat").children("Paste the prompt into your agent's chat."),
                 h.li.key("curl").children("Let it run curl when it asks.")),
-            claude ? pasteLine("line", line, "the line", "The line for Terminal", false) : pasteLine("prompt", promptText, "the prompt", "The prompt for any agent", false),
+            claude ? pasteLine("line", line, "the line", "The line for Terminal", false) : viaFolder ? folderLine("folder", folderText, "The lines for your terminal", false) : pasteLine("prompt", promptText, "the prompt", "The prompt for any agent", false),
             byHand,
           ),
           state === "connected" && h.section.class("stage", "on").key(state).attr("aria-label", "Connected").children(
@@ -903,7 +965,7 @@ export const ProfilePageNoDeps = Def.make({
           !gif.busy && gif.says !== "" && h.p.class("muted").attr("role", "status").children(gif.says),
         ),
       ),
-      pillView(h, { state: mcp, open: pill, artist, held: flow.held, mins: flow.at === null ? null : mins, line: back, shown: masked(back === line ? line : "The prompt for any agent (Copy)", room, reveal), copied: copied === "reconnect" }),
+      pillView(h, { state: mcp, open: pill, artist, held: flow.held, mins: flow.at === null ? null : mins, line: back, shown: masked(back === line ? line : viaFolder && back === folderText ? "The lines for your agent folder (Copy)" : "The prompt for any agent (Copy)", room, reveal), copied: copied === "reconnect" }),
     );
   },
 });

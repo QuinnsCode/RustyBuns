@@ -18,7 +18,10 @@ import { sha256 } from "@rustybuns/util/bytes";
 import { arr, bool, check, int, nul, num, obj, oneOf, opt, str, type Of } from "@rustybuns/util/guard";
 import { json, readJson } from "@rustybuns/util/http";
 import { TokenBucket } from "@rustybuns/util/limits";
-import { AGENT_MCP, type AgentKey, keyHash, mintKey } from "./agentKey.ts";
+import { Effect } from "effect";
+import { AGENT_MCP, keyHash } from "./agentKey.ts";
+import { FOLDER_REPO, type Folder } from "./folderWords.ts";
+import type { Repos } from "./keep.ts";
 import { MAKE_FIRST } from "./lock.ts";
 import { fromPage } from "./relay.ts";
 import { Made } from "./saved.ts";
@@ -129,6 +132,9 @@ export const memoryKv = (): Kv => {
 };
 
 const Cell = obj({ owner: str(210), room: str(32, { re: ROOM }), id: str(32) });
+/** A person's agent folder as the Galaxy keeps it (folder.ts): the key itself only inside the clone link. */
+const KeptFolder = obj({ repo: str(40, { re: FOLDER_REPO }), token: str(200), hash: str(64), clone: str(600) });
+type KeptFolder = Of<typeof KeptFolder>;
 
 /** The id the map knows a room's plot by: a one-way hash, so the map never hands out a room's link. */
 export const plotId = async (room: string) => (await sha256(`agentworld-plot:${room}`)).slice(0, 16);
@@ -141,8 +147,11 @@ export class Galaxy {
   private claims = new TokenBucket(3, 30, Date.now());
   // New keys: five at once, then one a minute, each person.
   private keyBuckets = new Map<string, TokenBucket>();
-  /** `who`: the person behind a request, `eq:<sub>`, or null (who.ts, with the platform's eqosys origin). */
-  constructor(private kv: Kv, private who: (req: Request) => Promise<string | null> = async () => null) {
+  /** A folder being made or re-keyed, each person. */
+  private making = new Map<string, Promise<Folder | Response>>();
+  /** `who`: the person behind a request, `eq:<sub>`, or null (who.ts, with the platform's eqosys origin). `repos`:
+   *  Artifacts, where agent folders go (folder.ts); none, and there are no folders. */
+  constructor(private kv: Kv, private who: (req: Request) => Promise<string | null> = async () => null, private repos: Repos | null = null) {
     this.signs = new Signs(kv);
     this.passports = new Passports(kv, {
       mine: async (person) => (await this.mine(person))?.id ?? null,
@@ -204,16 +213,31 @@ export class Galaxy {
     return run;
   }
 
-  /** A new key for this person's agents, opening `room`: the one they had stops working. Only its hash is kept. */
-  newKey(person: string, room: string): Promise<string> {
-    const run = this.chain.then(async () => {
-      const old = (await this.kv.get([`kp:${person}`])).get(`kp:${person}`);
-      if (typeof old === "string") await this.kv.delete([`k:${old}`]);
-      const key = mintKey(), hash = await keyHash(key);
-      await this.kv.put({ [`k:${hash}`]: room, [`kp:${person}`]: hash });
-      return key;
-    });
-    this.chain = run.catch(() => undefined);
+  /** This person's agent folder as kept: its repo, its key's token id and hash, and the clone link; or null. */
+  async folderOf(person: string): Promise<KeptFolder | null> {
+    return check(KeptFolder, (await this.kv.get([`f:${person}`])).get(`f:${person}`));
+  }
+
+  /** This person's agent folder, made the first time, or with `rekey` given a new key: the old key stops opening
+   *  `room` at once. One at a time per person, so a double press makes one folder. */
+  folder(person: string, room: string, site: string, rekey: boolean): Promise<Folder | Response> {
+    const busy = this.making.get(person);
+    if (busy) return busy;
+    const run = (async (): Promise<Folder | Response> => {
+      const repos = this.repos;
+      if (!repos) return json({ error: "No agent folders here: this server has no Artifacts." }, 503);
+      const had = await this.folderOf(person);
+      if (had && !rekey) return { clone: had.clone, mcp: `${site}${AGENT_MCP}` };
+      // Loaded here, not up top: the page imports this file's shapes, and the folder's git push is the server's.
+      const { makeFolder, newKey } = await import("./folder.ts");
+      const made = await Effect.runPromise(Effect.result(had ? newKey(repos, site, had) : makeFolder(repos, site)));
+      if (made._tag === "Failure") return json({ error: `Your agent folder couldn't be ${had ? "given a new key" : "made"} (${made.failure.step}): try again in a minute.` }, 502);
+      const { repo, token, secret, clone } = made.success, hash = await keyHash(secret);
+      if (had) await this.kv.delete([`k:${had.hash}`]);
+      await this.kv.put({ [`k:${hash}`]: room, [`f:${person}`]: { repo, token, hash, clone } satisfies KeptFolder });
+      return { clone, mcp: `${site}${AGENT_MCP}` };
+    })().finally(() => this.making.delete(person));
+    this.making.set(person, run);
     return run;
   }
 
@@ -306,16 +330,20 @@ export class Galaxy {
       if (!body) return json({ error: "send { room }: the room this browser is in" }, 400);
       return json({ room: await this.myWorld(person, body.room) } satisfies MyWorld);
     }
-    if (rest === "/me/key" && req.method === "POST") {
-      if (!fromPage(req)) return json({ error: "only this site's page may make a key" }, 403);
+    if ((rest === "/me/folder" || rest === "/me/folder/new-key") && req.method === "POST") {
+      if (!fromPage(req)) return json({ error: "only this site's page may hand out your agent folder" }, 403);
       const person = await this.who(req);
-      if (!person) return json({ error: "Sign in with eqosys first: a key opens your own world." }, 401);
+      if (!person) return json({ error: "Sign in with eqosys first: your agent folder opens your own world." }, 401);
       const room = await this.worldOf(person);
-      if (!room) return json({ error: "Open your world first: a key opens it." }, 409);
-      const bucket = this.keyBuckets.get(person) ?? new TokenBucket(1 / 60, 5, Date.now());
-      this.keyBuckets.set(person, bucket);
-      if (!bucket.take(Date.now())) return json({ error: "That's a lot of new keys: try again in a minute." }, 429);
-      return json({ key: await this.newKey(person, room), mcp: `${url.origin}${AGENT_MCP}` } satisfies AgentKey);
+      if (!room) return json({ error: "Open your world first: your agent folder opens it." }, 409);
+      const rekey = rest === "/me/folder/new-key";
+      if (rekey || !(await this.folderOf(person))) {
+        const bucket = this.keyBuckets.get(person) ?? new TokenBucket(1 / 60, 5, Date.now());
+        this.keyBuckets.set(person, bucket);
+        if (!bucket.take(Date.now())) return json({ error: "That's a lot of new keys: try again in a minute." }, 429);
+      }
+      const got = await this.folder(person, room, url.origin, rekey);
+      return got instanceof Response ? got : json(got satisfies Folder);
     }
     if (rest === "/robot" && (req.method === "GET" || req.method === "PUT")) {
       if (req.method === "PUT" && !fromPage(req)) return json({ error: "only this site's page may change your robot" }, 403);

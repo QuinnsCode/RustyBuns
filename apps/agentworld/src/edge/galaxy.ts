@@ -7,6 +7,7 @@
 import { Seats } from "@rustybuns/util/seats";
 import type { RoomCtx, RoomSocket } from "@rustybuns/util/room";
 import { KEY_ROOM } from "../agentKey.ts";
+import type { Repos } from "../keep.ts";
 import { Budget, MODELS_MAX } from "../budget.ts";
 import { prefixed } from "../saved.ts";
 import { Galaxy as Plots, type FromGalaxy, type Hub, joined, type Kv, left, walked, type Walker } from "../galaxy.ts";
@@ -14,7 +15,7 @@ import { eqosysAt, type EqosysBinding } from "@rustybuns/util/token";
 import { EQOSYS, whoSent } from "../who.ts";
 
 interface Stub { fetch(r: Request): Promise<Response> }
-interface Env { ROOM: { idFromName(name: string): unknown; get(id: unknown): Stub }; EQOSYS_URL?: string; /** eqosys's Worker (wrangler.jsonc `services`, #6750); absent in dev and tests. */ EQOSYS?: EqosysBinding }
+interface Env { ROOM: { idFromName(name: string): unknown; get(id: unknown): Stub }; EQOSYS_URL?: string; /** Where agent folders go (../folder.ts). */ ARTIFACTS?: Repos; /** eqosys's Worker (wrangler.jsonc `services`, #6750); absent in dev and tests. */ EQOSYS?: EqosysBinding }
 
 /** Who a request is from, for the Galaxy: its token checked over the EQOSYS binding when bound, else at EQOSYS_URL. */
 export const whoFor = (env: Pick<Env, "EQOSYS_URL" | "EQOSYS">) => (req: Request) => whoSent(req, eqosysAt(env, EQOSYS));
@@ -29,7 +30,7 @@ export class Galaxy {
   private budget: Budget;
   private modelBudget: Budget;
   constructor(ctx: RoomCtx & { storage: Kv }, private env: Env) {
-    this.plots = new Plots(ctx.storage, whoFor(env));
+    this.plots = new Plots(ctx.storage, whoFor(env), env.ARTIFACTS ?? null);
     this.sockets = new Seats(ctx, LIMITS);
     this.budget = new Budget(ctx.storage);
     this.modelBudget = new Budget(prefixed(ctx.storage, "m:"), MODELS_MAX);
