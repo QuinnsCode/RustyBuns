@@ -137,7 +137,7 @@ export function failsOf(log: string): string[] {
     if (g) { file = g[1]!; continue; }
     const f = body.match(/^\(fail\) (.+?)(?: \[[\d.]+m?s\])?$/);
     if (f && !seen.has(f[1]!)) { seen.add(f[1]!); out.add(`${file || "?"} › ${f[1]}`); }
-    const h = body.match(/::error title=hung::.*?last to report: (\S+?)[;,]?\s/);
+    const h = body.match(/::error title=hung::.*?(?:last to report|never reported): (\S+?)[;,]?(?:\s|$)/);
     if (h) out.add(`${h[1]} › (hung)`);
   }
   return [...out];

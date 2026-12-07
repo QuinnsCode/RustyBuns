@@ -733,6 +733,18 @@ async function land(env: Env, owner: string, repo: string, p: Plan, tip: string,
 export function landPushes(env: Env, owner: string, repo: string): Promise<void> {
   return inTurn(owner, repo, () => landNow(env, owner, repo).finally(() => landBranches(env, owner, repo)));
 }
+/**
+ * landPushes for a read that only wants to be up to date, not to write (the branch list, #7145): it waits up to
+ * `ms` for this repo's landings, then answers with what's here. A landing stuck on something that never answers
+ * then holds up only the writes that need it, never every branch read after it. The landing carries on.
+ */
+export function seePushes(env: Env, owner: string, repo: string, ms = SEE_WAIT): Promise<void> {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<void>((ok) => { t = setTimeout(ok, ms); });
+  return Promise.race([landPushes(env, owner, repo).catch(() => {}), late]).finally(() => clearTimeout(t));
+}
+/** How long a read waits on a landing before answering without it. */
+const SEE_WAIT = 5_000;
 const landing = new Map<string, Promise<void>>();
 /** One at a time per repo: a push heard as it arrives, a commit here and edits written back to git all look. */
 function inTurn(owner: string, repo: string, run: () => Promise<void>): Promise<void> {

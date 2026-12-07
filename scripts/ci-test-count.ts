@@ -121,12 +121,14 @@ export function testFiles(cmd: string, cwd = process.cwd()): string[] {
 }
 
 /** The `::error title=hung::` line for a run that ran out of budget. bun prints a file's header as it starts it,
- * one file at a time, so without --parallel the last header is the hung file and the silent ones never started. */
+ * one file at a time, so without --parallel the last header is the hung file and the silent ones never started.
+ * With --parallel a file prints once it's done, so the last to report had finished: the hung one is among those
+ * that never reported, and only they are named (#7145: naming the last one sent the hunt to the wrong file). */
 export function hung(out: string, files: string[], minutes: number, parallel: boolean): string {
   const { seen, last } = reported(out);
   const silent = parallel || !last ? files.filter((f) => !seen.has(f)) : [];
   const list = (fs: string[]) => fs.slice(0, 8).join(", ") + (fs.length > 8 ? ` (+${fs.length - 8} more)` : "");
-  const parts = [last && `last to report: ${last}`, silent.length && `never reported: ${list(silent)}`].filter(Boolean);
+  const parts = [!parallel && last && `last to report: ${last}`, silent.length && `never reported: ${list(silent)}`].filter(Boolean);
   return `::error title=hung::Still running after ${minutes} min, killed. ${parts.join("; ") || "no test file reported"}`;
 }
 

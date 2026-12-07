@@ -24,10 +24,10 @@ test("one file at a time, the last header is the hung file", () => {
     .toBe("::error title=hung::Still running after 10 min, killed. last to report: test/b.test.ts");
 });
 
-test("with --parallel, the files that never reported are suspects too", () => {
+test("with --parallel, only the files that never reported are named: the last to report had finished", () => {
   const files = ["test/a.test.ts", "test/b.test.ts", "test/d.test.ts"];
   expect(hung(parallelOut, files, 10, true))
-    .toBe("::error title=hung::Still running after 10 min, killed. last to report: test/d.test.ts; never reported: test/b.test.ts");
+    .toBe("::error title=hung::Still running after 10 min, killed. never reported: test/b.test.ts");
   expect(hung("", files, 5, false)).toContain("never reported: test/a.test.ts, test/b.test.ts, test/d.test.ts");
   const many = Array.from({ length: 10 }, (_, i) => `t/${i}.test.ts`);
   expect(hung("", many, 5, true)).toEndWith("t/7.test.ts (+2 more)");
