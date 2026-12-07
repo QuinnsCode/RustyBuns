@@ -8,9 +8,12 @@
 import { dataNumber, gridY, legendItem, note, palette, plotArea, setReadout, slider } from "./figure-ui.ts";
 import { GUITAR, glide, guitarAt, say, toneWave, toyFrame, toyHeight, toySound, trace } from "./toy-kit.ts";
 
-const GAINS = [0.25, 0.5, 1, 2, 3, 4, 6] as const;
+export const GAINS = [0.25, 0.5, 1, 2, 3, 4, 6] as const;
+/** Straight through from −1 to 1, and held at ±1 past them: the same cut as on screen, so the sound never passes 1. */
+export const CUT = Float32Array.from([-1, 1]);
 /** The wave going in peaks at a quarter of the most the stage can swing, so × 4 just fills it. */
-const IN = 0.25, STEP = 1 / 240, SPAN = 2.5, NOTE_HZ = 110;
+export const IN = 0.25;
+const STEP = 1 / 240, SPAN = 2.5, NOTE_HZ = 110;
 const db = (g: number) => 20 * Math.log10(g);
 const times = (x: number) => (x === 0.0625 ? "1/16" : x === 0.25 ? "¼" : x === 0.5 ? "½" : x < 10 ? String(Number(x.toFixed(1))) : x.toFixed(0));
 /** How many times the power of the wave going in comes out at gain `g`: the drawn wave, cut off at ±1, averaged over
@@ -88,9 +91,8 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     tone.frequency.value = NOTE_HZ;
     pre = ctx.createGain();
     pre.gain.value = IN * GAINS[k]!;
-    // straight through from −1 to 1, and held at ±1 past them: the same cut as on screen
-    cut.curve = Float32Array.from([-1, 1]);
-    cut.oversample = "4x";
+    // no oversampling: its smoothing filter rings past ±1 at the cut's sharp corners, and the cap is 1
+    cut.curve = CUT;
     tone.connect(pre).connect(cut).connect(outNode);
     tone.start();
     const p = pre;
