@@ -49,14 +49,17 @@ button { cursor: pointer; }
 .screens.wide { grid-template-columns: 1fr; }
 .screens.wide .screen:nth-child(2) { display: none; }
 .screen {
-  display: grid; grid-template-rows: auto 1fr; border-radius: 12px; overflow: hidden; background: #05080a;
-  border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 0 40px rgba(80, 255, 140, 0.05), 0 20px 50px rgba(0, 0, 0, 0.5);
+  position: relative; display: grid; grid-template-rows: auto 1fr; border-radius: 12px; overflow: hidden; background: #05080a;
+  box-shadow: 0 0 40px rgba(80, 255, 140, 0.05), 0 20px 50px rgba(0, 0, 0, 0.5);
 }
 .screen-top { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; background: rgba(255, 255, 255, 0.03); border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
 .screen-title { flex: 1; font: 600 0.82rem/1 var(--silk); letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .modes { display: flex; gap: 4px; }
 .modes .icon-btn { height: 28px; min-width: 28px; padding: 0 5px; border-radius: 8px; }
 .screen-canvas { display: block; width: 100%; height: clamp(170px, 27vh, 320px); }
+/* The ring sits on top of the picture, not round the box, so the canvas never curls at the corners (scripts/fingernails.ts). */
+.screen::after, .stage3d::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px var(--ring); }
+.screen { --ring: rgba(255, 255, 255, 0.1); }
 
 /* ---- the clear amp ---- */
 .rig { display: grid; justify-items: center; align-content: end; gap: 0; }
@@ -288,7 +291,7 @@ button { cursor: pointer; }
 
 
 /* ---- the 3D stage (stage3d.ts): the amp in three.js, the knobs on the panel under it ---- */
-.stage3d { position: relative; height: clamp(280px, 56vh, 640px); border-radius: 14px; overflow: hidden; border: 1px solid var(--qs-line); background: #050608; }
+.stage3d { position: relative; height: clamp(280px, 56vh, 640px); border-radius: 14px; overflow: hidden; background: #050608; --ring: var(--qs-line); }
 .stage3d-canvas { display: block; width: 100%; height: 100%; }
 /* The screens keep drawing off the page: their canvases are the LED walls' pictures. */
 .stage.three .screens { position: fixed; left: -10000px; top: 0; width: 960px; pointer-events: none; }
