@@ -5,7 +5,7 @@ import { EQOSYS } from "./account.ts";
 import { DOOR, DOOR_OPEN, iconSvg } from "./paths.ts";
 import { THEMES, followTheme, loadTheme, saveTheme, type Theme } from "./ui/theme.ts";
 
-export type Here = "paths" | "character" | "jam" | "gear" | "amp" | "builder" | "speakers" | "desk" | "remote";
+export type Here = "paths" | "character" | "jam" | "gear" | "amp" | "builder" | "speakers" | "desk" | "remote" | "surface";
 /** Each place, its page and the word on its door. The lobby and the jam room are one page (jam.html): no ?room is the lobby. */
 export const PLACES: Record<Here, { page: string; label: string; title: string }> = {
   paths: { page: DOOR, label: "Paths", title: "Qollab Studio's front door: learn, build, play" },
@@ -17,8 +17,9 @@ export const PLACES: Record<Here, { page: string; label: string; title: string }
   speakers: { page: "/speakers.html", label: "Speakers", title: "Qollab Studio: speaker boxes from their build plans, the walls and the sound" },
   desk: { page: "/desk", label: "Desk", title: "Qollab Studio: the FM DAW desk" },
   remote: { page: "/remote.html", label: "Remote", title: "Qollab Studio: the remote, one screen for a phone (master faders and the instrument you're at)" },
+  surface: { page: "/surface.html", label: "Deck remote", title: "QDJs: a phone or tablet as a control surface for the room's decks" },
 };
-const ORDER: Here[] = ["paths", "character", "jam", "gear", "amp", "builder", "speakers", "desk", "remote"];
+const ORDER: Here[] = ["paths", "character", "jam", "gear", "amp", "builder", "speakers", "desk", "remote", "surface"];
 const KEEP = ["room", "studio", "name"];
 
 /** The doors from `here`: every other place, carrying the room in `search` along (never to eqosys or the front door, which need none). */

@@ -4,9 +4,10 @@
 // not on the deck, to drag (or press) back on; Reset brings back the owner's default. `keepDeckLayout` keeps the
 // layout in this browser at once and on the account a moment later (/deck-layout, src/layout-store.ts), as the Green
 // Room keeps its column. Both decks share one layout: a change on either redraws both.
+import "./surface-face.css";
 import { getJson, parseJson } from "@rustybuns/util/http";
 import { button, el, svg } from "./dom.ts";
-import { DECK_H, DECK_W, DEFAULT_DECK_LAYOUT, defaultSize, DeckLayout, deckLayoutOf, offDeck, place, remove, signalName, type SignalId, type Slot } from "./surface.ts";
+import { DECK_H, DECK_W, DEFAULT_DECK_LAYOUT, defaultSlot, DeckLayout, deckLayoutOf, offDeck, place, remove, signalName, type SignalId, type Slot } from "./surface.ts";
 
 const ICON = {
   edit: svg('<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/>', 16),
@@ -19,14 +20,16 @@ export type LayoutKeeper = { now(): DeckLayout; set(next: DeckLayout): void; on(
 
 const KEEP = "qdj.deck-layout";
 
-export function keepDeckLayout(o: { token?: () => string | null; ready?: Promise<unknown> } = {}): LayoutKeeper {
-  let layout = (() => { try { return deckLayoutOf(parseJson(localStorage.getItem(KEEP))); } catch { return deckLayoutOf(null); } })();
+/** `key`: where this browser keeps it (a phone's remote surface keeps its own); `fallback`: the layout before any edit. */
+export function keepDeckLayout(o: { token?: () => string | null; ready?: Promise<unknown>; key?: string; fallback?: DeckLayout } = {}): LayoutKeeper {
+  const key = o.key ?? KEEP, of = (v: unknown) => deckLayoutOf(v, o.fallback);
+  let layout = (() => { try { return of(parseJson(localStorage.getItem(key))); } catch { return of(null); } })();
   const told = new Set<(l: DeckLayout) => void>();
   const at = (t: string) => `${location.origin}/deck-layout?token=${encodeURIComponent(t)}`;
   let pushing = 0;
   const take = (next: DeckLayout) => {
-    layout = deckLayoutOf(next);
-    try { localStorage.setItem(KEEP, JSON.stringify(layout)); } catch { /* private mode: this visit only */ }
+    layout = of(next);
+    try { localStorage.setItem(key, JSON.stringify(layout)); } catch { /* private mode: this visit only */ }
     for (const f of told) f(layout);
   };
   void (async () => {
@@ -46,9 +49,12 @@ export function keepDeckLayout(o: { token?: () => string | null; ready?: Promise
   };
 }
 
-/** Deck `letter`'s face in `box`: `controls` is what goes in each signal's slot. */
-export function mountSurface(o: { box: HTMLElement; letter: string; controls: ReadonlyMap<SignalId, HTMLElement>; keeper: LayoutKeeper }) {
-  const { box, controls, keeper } = o;
+/**
+ * Deck `letter`'s face in `box`: `controls` is what goes in each signal's slot. A signal with no control here (a
+ * remote surface has fewer) is never drawn nor offered in the tray. `fallback` is what Reset brings back.
+ */
+export function mountSurface(o: { box: HTMLElement; letter: string; controls: ReadonlyMap<SignalId, HTMLElement>; keeper: LayoutKeeper; fallback?: DeckLayout }) {
+  const { box, controls, keeper } = o, fallback = o.fallback ?? DEFAULT_DECK_LAYOUT;
   const bar = el("div", { class: "dj-face-bar" });
   const editB = button(ICON.edit, `Edit layout: move, resize, take off and put back deck ${o.letter}'s controls (both decks share it)`, "dj-edit");
   const resetB = button(`${ICON.reset}<span>Reset</span>`, "Reset the layout to the default deck", "dj-edit-reset");
@@ -82,12 +88,12 @@ export function mountSurface(o: { box: HTMLElement; letter: string; controls: Re
   const put = (s: HTMLElement, at: Pick<Slot, "x" | "y" | "w" | "h">) => Object.assign(s.style, { left: `${at.x}px`, top: `${at.y}px`, width: `${at.w}px`, height: `${at.h}px` });
   function apply(l: DeckLayout) {
     const on = new Set(l.map((s) => s.signal));
-    for (const slot of l) { const s = slots.get(slot.signal)!; put(s, slot); if (s.parentElement !== face) face.append(s); }
+    for (const slot of l) { const s = slots.get(slot.signal); if (!s) continue; put(s, slot); if (s.parentElement !== face) face.append(s); }
     for (const [id, s] of slots) if (!on.has(id)) s.remove();
     drawTray(l);
   }
   function drawTray(l: DeckLayout) {
-    tray.replaceChildren(...offDeck(l).map((id) => {
+    tray.replaceChildren(...offDeck(l).filter((id) => slots.has(id)).map((id) => {
       const chip = button(signalName(id), `${signalName(id)}: drag it onto the deck, or press to put it back where it was`, "dj-chip");
       chip.dataset.signal = id;
       chip.setAttribute("role", "listitem");
@@ -117,7 +123,7 @@ export function mountSurface(o: { box: HTMLElement; letter: string; controls: Re
     for (const [id, g] of grips) if (on) slots.get(id)!.append(g); else g.remove();
   }
   editB.addEventListener("click", () => edit(!editing));
-  resetB.addEventListener("click", () => keeper.set(DEFAULT_DECK_LAYOUT));
+  resetB.addEventListener("click", () => keeper.set(fallback));
 
   /** A grip dragged: the slot follows the hand (deck px), and the layout takes it on letting go. */
   function drag(e: PointerEvent, id: SignalId, s: HTMLElement, g: HTMLElement, how: "move" | "size") {
@@ -160,8 +166,8 @@ export function mountSurface(o: { box: HTMLElement; letter: string; controls: Re
       chip.removeEventListener("pointermove", move); chip.removeEventListener("pointerup", up); chip.removeEventListener("pointercancel", up);
       ghost.remove();
       if (u.type === "pointercancel") return;
-      const { w, h } = defaultSize(id);
-      if (!moved) { keeper.set(place(keeper.now(), id, DEFAULT_DECK_LAYOUT.find((d) => d.signal === id)!)); return; }
+      const back = defaultSlot(id, fallback), { w, h } = back;
+      if (!moved) { keeper.set(place(keeper.now(), id, back)); return; }
       const r = face.getBoundingClientRect();
       if (u.clientX < r.left || u.clientX > r.right || u.clientY < r.top || u.clientY > r.bottom) return;
       keeper.set(place(keeper.now(), id, { x: (u.clientX - r.left) / k - w / 2, y: (u.clientY - r.top) / k - h / 2, w, h }));
