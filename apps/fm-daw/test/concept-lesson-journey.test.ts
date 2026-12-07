@@ -87,7 +87,8 @@ test.skipIf(!hasChrome)("on a 360 px touch phone the physics path never scrolls 
     expect(wide).toEqual([]);
     // atoms has both kinds of control: the element picker's buttons and the levels' sliders, and folded answers
     await load(chrome.cdp, tab, `${vite.url}learn.html?lesson=atoms`, 0);
-    await waitFor(tab, "the atoms page", "!!window.qlearn", 30_000, undefined, 100);
+    // qlearn is up with the lesson's frame; its body (and the figures' hosts) comes after its lesson file loads (#7451)
+    await waitFor(tab, "the atoms page", `!!document.querySelector('[data-figure-id="hydrogen-levels"]')`, 30_000, undefined, 100);
     const short: string[] = [];
     for (const id of ["atom-shells", "hydrogen-levels"]) {
       await page(`document.querySelector('[data-figure-id="${id}"]').scrollIntoView({ block: "center" })`);
