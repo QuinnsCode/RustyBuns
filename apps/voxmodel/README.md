@@ -104,6 +104,9 @@ git clone --depth 1 --filter=blob:none --sparse https://github.com/QuinnsCode/Ru
 cd RustyBuns
 ```
 ```
+git sparse-checkout add scripts
+```
+```
 bun run get voxmodel
 ```
 

@@ -4,6 +4,7 @@
 //
 //   git clone --depth 1 --filter=blob:none --sparse https://github.com/QuinnsCode/RustyBuns.git
 //   cd RustyBuns
+//   git sparse-checkout add scripts
 //   bun run get voxmodel
 //
 // this checks out apps/<app>, the shared folders every app uses (packages, patches, scripts), and any other app
