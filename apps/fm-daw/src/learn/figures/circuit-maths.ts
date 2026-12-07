@@ -1,6 +1,9 @@
 // The maths under the Circuit basics figures of the second half (#7358): a capacitor charging through a resistor,
 // a coil's reactance, a pickup and its cable as a resonance, and a ground loop's hum. Closed-form equations only, apart
 // from the drawing so a test can check them. Q Amp's circuits are its solver's (packages/gear/src/circuit/mna.ts).
+import { cableFarads, PICKUP_HENRIES } from "../../amp/pickup.ts";
+
+export { cableFarads };
 
 /** A capacitor charging from 0 V through R towards `volts`: v(t) = V·(1 − exp(−t/RC)). */
 export const chargeVolts = (volts: number, t: number, tau: number): number => volts * -Math.expm1(-t / tau);
@@ -14,12 +17,9 @@ export const reactanceC = (hz: number, farads: number): number => 1 / (2 * Math.
 /** The resonant frequency of a coil and a capacitor, Hz: f₀ = 1 / (2π√(LC)). */
 export const resonance = (henries: number, farads: number): number => 1 / (2 * Math.PI * Math.sqrt(henries * farads));
 
-/** A passive pickup as the lessons take it: a 2.5 H coil with 7 kΩ of wire in series (the same 7 kΩ as Ohm's law). */
-export const PICKUP = { henries: 2.5, ohms: 7e3 } as const;
-/** Guitar cable as Q Amp's board plan takes it (apps/fm-daw/src/amp/board-plan.ts, `pickupCorner`): 100 pF a metre,
- *  and the pickup's own winding and the jack another 150 pF. */
-export const CABLE = { perMetre: 100e-12, fixed: 150e-12 } as const;
-export const cableFarads = (metres: number): number => CABLE.fixed + CABLE.perMetre * metres;
+/** A passive pickup as the lessons take it: Q Amp's 2.5 H coil (amp/pickup.ts, which also has the cable's capacitance)
+ *  with 7 kΩ of wire in series (the same 7 kΩ as the series and parallel lesson). */
+export const PICKUP = { henries: PICKUP_HENRIES, ohms: 7e3 } as const;
 
 /**
  * How much of a pickup's voltage reaches the amp's input at `hz`: the coil (R + jωL) is the top of a divider, the

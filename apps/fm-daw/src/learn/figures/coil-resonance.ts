@@ -29,6 +29,9 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   const f = figureFrame(el, "A coil's field and its push back, and a pickup's resonance with its cable");
   // the coil view's clock, in L/R: 0 to 5 switched on, 5 to 10 off
   let clock = opts.still ? 0.6 : 0, sweep = 0;
+  /** How far the electrons have gone round the turns, radians: the current, added up frame by frame. It never runs
+   *  backwards, because the coil's current only grows and decays, it does not reverse. */
+  let spin = 0;
   const phase = () => clock % 10;
   /** The current as a share of V/R, and the coil's voltage as a share of V (v = L·di/dt). */
   const coil = () => {
@@ -51,7 +54,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
       ctx.globalAlpha = 0.25 + 0.12 * (5 - k);
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.ellipse(cx, cy, coilW / 2 + k * 16, r + k * 13, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy, Math.min(coilW / 2 + k * 16, c.w / 2 - 4), Math.min(r + k * 13, cy - 4), 0, 0, Math.PI * 2);
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
@@ -93,7 +96,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     ctx.fillText(phase() < 5 ? `switched on: ${VOLTS} V through R` : "switched off: a wire in place of the battery", bx, by - 14);
     // electrons along the turns, as fast as the current
     for (let k = 0; k < turns; k++) {
-      const x = cx - coilW / 2 + ((k + 0.5) * coilW) / turns, a = -sweep * 6 * s.i + k;
+      const x = cx - coilW / 2 + ((k + 0.5) * coilW) / turns, a = -spin + k;
       dot(ctx, x + Math.cos(a) * (coilW / turns / 2.2), cy + Math.sin(a) * r, 3, pal.electron);
     }
     // the coil's push back: an arrow along it, its length v = L·di/dt
@@ -112,7 +115,12 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     // the graph: current and the coil's voltage against time
     const p = { x0: 50, x1: c.w - 14, y0: h + 14, y1: c.h - 34 };
     const X = (t: number) => p.x0 + (t / 10) * (p.x1 - p.x0), Y = (share: number) => (p.y0 + p.y1) / 2 - share * (p.y1 - p.y0) * 0.45;
-    for (let k = 0; k <= 10; k += 5) gridX(c, p, pal, X(k), k === 0 ? "0" : `${k} L/R`);
+    for (let k = 0; k <= 10; k += 5) gridX(c, p, pal, X(k), k === 0 ? "0" : k === 5 ? "5 L/R" : "");
+    font(ctx, 11);
+    ctx.fillStyle = pal.soft;
+    ctx.textAlign = "right";
+    ctx.textBaseline = "top";
+    ctx.fillText("10 L/R", p.x1, p.y1 + 5);
     gridY(c, p, pal, Y(0), "0", true);
     gridY(c, p, pal, Y(1), "max");
     gridY(c, p, pal, Y(-1), "−max");
@@ -237,6 +245,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   frameLoop(f, opts.still, (dt) => {
     clock += dt;
     sweep += dt;
+    spin += coil().i * dt * 6;
     shownAt += dt;
     if (shownAt > 0.1) { shownAt = 0; show(); }
     redraw();

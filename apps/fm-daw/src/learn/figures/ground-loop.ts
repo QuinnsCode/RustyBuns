@@ -59,7 +59,8 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     const top = Math.round(c.h * 0.56), bw = Math.min(130, c.w * 0.3), bh = 54;
     const ax = 16, bx = c.w - 16 - bw, by = 30;
     const live = fix !== "transformer" && fix !== "lift";
-    const lit = amps() > 1e-5;
+    // a lift or a transformer leaves no copper path round the loop, so nothing is drawn running round it
+    const lit = live && amps() > 1e-5;
     // the wall sockets' earths: two sockets, joined through the building's wiring (one strip: one socket)
     const ey = top - 30, wallA = ax + bw / 2, wallB = fix === "strip" ? ax + bw / 2 + 44 : bx + bw / 2;
     // the loop: amp chassis → shield → desk chassis → desk's earth → the building → amp's earth
@@ -219,7 +220,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   choice(f, "Sound", [{ id: "hum", words: "Hum" }, { id: "buzz", words: "Buzz" }], sound, (s) => { sound = s; redraw(); });
   const note = document.createElement("p");
   note.className = "lf-note";
-  note.textContent = "Every fix here is on the signal side. The safety earth stays connected: it is what keeps a fault from making the metal live.";
+  note.textContent = "Every fix here is on the signal side. How much each cuts the loop current is an example value, not a law: ground lift ×1/1000 (10 mA gives −100 dB), transformer ×1/10 000 (−120 dB), one strip ×1/100 (−80 dB). The safety earth stays connected: it is what keeps a fault from making the metal live.";
   f.controls.append(note);
 
   show();
