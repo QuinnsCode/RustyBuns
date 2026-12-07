@@ -3,7 +3,7 @@
 // again a moment after they close, so each close is read in the same turn as the press.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load } from "../../../scripts/chrome.ts";
-import { chrome, hasChrome, openTab, useBrowser, vite, waitFor } from "./browser-kit.ts";
+import { chrome, hasChrome, openTab, vite, waitFor } from "./browser-kit.ts";
 
 setDefaultTimeout(120_000); // vite serves the decks page cold
 
