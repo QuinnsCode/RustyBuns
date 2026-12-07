@@ -15,6 +15,10 @@ export const FIGURES = {
   "band-diagram": () => import("./band-diagram.ts"),
   "junction-bias": () => import("./junction-bias.ts"),
   "rc-filter": () => import("./rc-filter.ts"),
+  "bjt-flow": () => import("./bjt-flow.ts"),
+  "fet-channel": () => import("./fet-channel.ts"),
+  "tube-emission": () => import("./tube-emission.ts"),
+  "clip-compare": () => import("./clip-compare.ts"),
 } satisfies Record<string, () => Promise<{ mount: MountFigure }>>;
 
 export type FigureId = keyof typeof FIGURES;

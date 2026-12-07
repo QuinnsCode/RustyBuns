@@ -1125,6 +1125,17 @@ Learn's Solid-state physics path starts with "What is an electron?". It opens on
 
 </details>
 
+### Learn how it works: transistors, tubes and clipping
+
+Solid-state physics has four more lessons: "How does a transistor amplify?" (the BJT), "How does a field switch a current?" (the FET), "How does a vacuum tube amplify?" and "Why do tubes and transistors distort differently?". Each opens on a picture you can move. A transistor cut open pours electrons from emitter to collector as you turn up the base current. A MOSFET's channel lights up as the gate passes its threshold. A tube's cathode boils off electrons that the grid steers to the plate, and they stop when you cut the heater. One sine goes through a tube stage and a transistor stage side by side, with each one's harmonics as bars. Each lesson has worked numbers from our own gear and a check on Q Amp or Q Builder.
+
+<details><summary>More</summary>
+
+- The lessons are `bjt`, `fet`, `tube` and `soft-hard-clipping` in `apps/fm-daw/src/learn/lessons/`. Their figures are in `src/learn/figures/` (`bjt-flow`, `fet-channel`, `tube-emission`, `clip-compare`), on packages/models' cut-away transistor and tube.
+- The numbers in the figures come from our circuit solver (`@rustybuns/gear/circuit`, in `figures/physics-c.ts`): its 2N3904-like transistor, its 12AX7, and the BJT lesson's common-emitter stage. The test is `test/learn-physics-c.test.ts`.
+
+</details>
+
 ### The Book speaks up while you walk
 
 After you have walked a while, the Book speaks unasked, in blood ink that bleeds out of its edge and writes across the top of the screen. Sometimes it says where to go next. Sometimes it is only hungry for more creatures. It never speaks close to a fight or a story scene, and it never pauses the game.
