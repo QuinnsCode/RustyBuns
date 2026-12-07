@@ -207,15 +207,28 @@ export function firstFailure(out: string): string | undefined {
 
 // A lane of a split app ("test fm-daw 2/6") stops once another lane of that app has failed (#5920): the check is red
 // already, and the runner is freed. GitHub can't cancel one job of a matrix, so each lane asks the run's jobs list.
-const Jobs = obj({ jobs: arr(obj({ name: str(300), conclusion: opt(str(40)), steps: or(arr(obj({ conclusion: opt(str(40)) }), 200), []) }), 100) });
+const Jobs = obj({ jobs: arr(obj({ name: str(300), conclusion: opt(str(40)), completed_at: opt(str(60)),
+  steps: or(arr(obj({ conclusion: opt(str(40)), completed_at: opt(str(60)) }), 200), []) }), 100) });
 export type Jobs = Of<typeof Jobs>["jobs"];
 
-/** The first other lane of `lane`'s app ("test fm-daw 2/6" -> "test fm-daw k/6") that failed or has a failed step. */
+/** When a job went red: its first failed step's end, else the job's own end; never, if it hasn't. */
+const redAt = (j: Jobs[number]) => {
+  const at = [...j.steps.filter((s) => s.conclusion === "failure"), ...(j.conclusion === "failure" ? [j] : [])].map((s) => Date.parse(s.completed_at ?? ""));
+  return at.length ? Math.min(...at.map((t) => (Number.isFinite(t) ? t : Infinity))) : undefined;
+};
+
+/** The other lane of `lane`'s app ("test fm-daw 2/6" -> "test fm-daw k/6") that went red first. Stopped lanes fail too,
+ * after the one that tripped them, so the earliest failure is the real one and every stopped lane names it (#7327). */
 export function failedSibling(jobs: Jobs, lane: string): string | undefined {
   const app = lane.match(/^(.*) \d+\/(\d+)$/);
   if (!app) return;
   const sibling = new RegExp(`^${app[1]!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\d+/${app[2]}$`);
-  return jobs.find((j) => j.name !== lane && sibling.test(j.name) && (j.conclusion === "failure" || j.steps.some((s) => s.conclusion === "failure")))?.name;
+  let first: { name: string; at: number } | undefined;
+  for (const j of jobs) {
+    const at = j.name !== lane && sibling.test(j.name) ? redAt(j) : undefined;
+    if (at !== undefined && (!first || at < first.at)) first = { name: j.name, at };
+  }
+  return first?.name;
 }
 
 /** What a stopped lane says, and how to know one by its job log, where the annotation's title is gone. */
