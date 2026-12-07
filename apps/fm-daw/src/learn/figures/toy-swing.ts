@@ -48,8 +48,8 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
       }
       say(g, push === 0 ? "no push: the electrons stay put" : swing ? "swinging push: the electrons rock back and forth" : "steady push: the electrons go one way round", lx, y1 + 22, { px: 12, color: pal.soft });
       // the push over the last few seconds
-      traceLine(g, pal, past.vals, { x0: 12, y0: h * 0.72, x1: w - 12, y1: h - 8 }, -MAX * 1.5, MAX * 1.5, HOLE);
-      say(g, "push over the last few seconds (now is on the right)", w / 2, h * 0.72 + 12, { px: 11, color: pal.soft });
+      traceLine(g, pal, past.vals, { x0: 12, y0: h * 0.72 + 12, x1: w - 12, y1: h - 8 }, -MAX * 1.5, MAX * 1.5, HOLE);
+      say(g, "push over the last few seconds (now is on the right)", w / 2, h * 0.72 + 2, { px: 11, color: pal.soft });
     },
   });
   legendItem(f, ELECTRON, "dot", "electron (− charge)");
