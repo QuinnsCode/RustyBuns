@@ -107,7 +107,7 @@ export function listTools(set: ToolSet = DEPLOY_SET): ToolsEntry[] {
   for (const kind of dirs(home)) {
     for (const n of dirs(join(home, kind))) {
       const name = join(kind, n), dir = join(home, name);
-      out.push({ name, dir, current: name === set.name, partial: /\.tmp-\d+$/.test(n) || !existsSync(join(dir, "node_modules", ".rustybuns-tools")) });
+      out.push({ name, dir, current: name === join(set.name), partial: /\.tmp-\d+$/.test(n) || !existsSync(join(dir, "node_modules", ".rustybuns-tools")) });
     }
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
