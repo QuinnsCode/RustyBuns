@@ -15,7 +15,7 @@
 //   minutes.
 
 import { networkInterfaces } from "node:os";
-import { noControls } from "../ester/blockers.ts";
+import { noControls } from "../../../scripts/ci-blockers.ts";
 import { allowHost } from "../sandbox/box.ts";
 import { boxDir, cameraOf, logFile, record, type Entry } from "./camera.ts";
 import type { Ask } from "./replies.ts";

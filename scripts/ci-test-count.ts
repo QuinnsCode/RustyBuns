@@ -40,6 +40,7 @@ import { appendFileSync, existsSync, readFileSync, statSync } from "node:fs";
 import { join, normalize, relative } from "node:path";
 import { MARK } from "./ci-group.ts";
 import { arr, check, obj, opt, or, str, type Of } from "../packages/util/src/guard.ts";
+import { failing, held, heldLine, openBlockers, unbailed } from "./quarantine.ts";
 
 export type TestCount = { pass: number; fail: number; skip: number };
 
@@ -305,7 +306,7 @@ if (import.meta.main) {
   const unwatch = watchSiblings(lane, (sibling) => { stoppedBy = sibling; kill(); });
   const add = (text: string) => { out += text; };
   const pumped = Promise.all([pump(child.stdout, process.stdout, add), pump(child.stderr, process.stderr, add)]);
-  const code = await child.exited;
+  let code = await child.exited;
   const closed = (ms: number) => Promise.race([pumped.then(() => true), Bun.sleep(ms).then(() => false)]);
   if (!(await closed(5000))) {
     console.log(`::warning title=left running::The command exited ${code}, but something it started still held its output after 5 s. Killed it.`);
@@ -318,6 +319,38 @@ if (import.meta.main) {
   // Its own test had already failed when the stop landed: that is a real failure, not a stopped lane.
   if (/^\(fail\) /m.test(strip(out))) stoppedBy = "";
   const say = (line: string) => process.env.GITHUB_STEP_SUMMARY && appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${line}\n`);
+  // Quarantine (#7388, scripts/quarantine.ts): a red lane whose every failure has an open ci-blocker issue, in test files
+  // the PR didn't edit, runs once more without --bail (the first run stopped at that failure), and passes only when the
+  // full run is quarantined-only too. QUARANTINE=true only on apps.yml's PR test jobs, never on main's hourly.
+  if (code && !timedOut && !stoppedBy && process.env.QUARANTINE === "true") {
+    const root = join(import.meta.dir, ".."), changed = new Set((process.env.CHANGED_TESTS ?? "").split(/\s+/).filter(Boolean));
+    const fails = failing(out, process.cwd(), root);
+    const blockers = fails.length ? await openBlockers() : [];
+    const first = held(fails, blockers, changed, lane);
+    if (first) {
+      const again = unbailed(cmd);
+      console.log(`::notice title=quarantine::only quarantined tests failed; running the lane once more without --bail to check the rest: ${again}`);
+      const re = Bun.spawn(["sh", "-c", again], { stdin: "inherit", stdout: "pipe", stderr: "pipe", detached: true });
+      let out2 = "", late = false;
+      const stop = setTimeout(() => { late = true; try { process.kill(-re.pid, "SIGKILL"); } catch { re.kill("SIGKILL"); } }, minutes * 60_000);
+      const add2 = (text: string) => { out2 += text; };
+      const pumped2 = Promise.all([pump(re.stdout, process.stdout, add2), pump(re.stderr, process.stderr, add2)]);
+      const code2 = await re.exited;
+      await Promise.race([pumped2, Bun.sleep(5000)]);
+      clearTimeout(stop);
+      const second = late ? null : code2 ? held(failing(out2, process.cwd(), root), blockers, changed, lane) : [];
+      if (second) {
+        const seen = new Set<string>();
+        for (const h of [...first, ...second]) if (!seen.has(h.f.key)) { seen.add(h.f.key); console.log(heldLine(h)); say(`Quarantined: ${h.f.key} (#${h.issue})`); }
+        out = out2;
+        code = 0;
+      } else if (!late) {
+        // The full run found a failure that isn't quarantined: that one is the lane's answer.
+        out = out2;
+        code = code2 || 1;
+      }
+    }
+  }
   if (stoppedBy) {
     // apps.yml's `apps` job reads these two titles back off each failed lane to name the first failure.
     console.log(`::notice title=stopped::${stoppedSaid(stoppedBy, lane)}`);
