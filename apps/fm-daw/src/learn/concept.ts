@@ -2,10 +2,10 @@
 // file per lesson in ./lessons/, listed by one line in ./lessons/index.ts. One page (/learn.html?lesson=<id>, page.ts)
 // draws any of them: the wonder (one big moving picture), the steps in plain words, the maths, a worked example, a
 // problem set with folded answers, one check on a real tool of ours, then "Why does that happen?" (one stop down) and
-// "Where is it in our gear?". Pure: no DOM here, so paths.ts (and the Worker) can read the list.
+// "Where is it in our gear?". Pure: no DOM here. Menus read a lesson's head (heads.ts, generated from the bodies by
+// scripts/learn-heads.ts); only the lesson page loads a body, one at a time (#7441).
 import type { FigureId } from "./figures/index.ts";
 import type { Formula } from "./math.ts";
-import * as LESSON_FILES from "./lessons/index.ts";
 
 /** The Learn paths a concept lesson can sit in (paths.ts LEARN_PATHS ids). */
 export type ConceptPath = "ee" | "physics" | "boards" | "explore-setup" | "explore-ee" | "explore-physics" | "explore-boards";
@@ -14,6 +14,13 @@ export type ConceptPath = "ee" | "physics" | "boards" | "explore-setup" | "explo
 export interface ConceptStep { say: string; term?: { word: string; means: string }; figure?: FigureId }
 /** A link out, or into one of our tools. */
 export interface Link { name: string; href: string }
+
+/** What a menu, the Learn board and the door show of a lesson (heads.ts, one line each), and `body`, which loads the
+ *  whole lesson from its own file: only /learn.html calls it. `does` is its opening line, `terms` its first three new words. */
+export interface LessonHead<P extends ConceptPath, L> {
+  id: string; path: P; title: string; minutes: number; does: string; canNow: string; terms: readonly string[]; body: () => Promise<L>;
+}
+export type ConceptHead = LessonHead<ConceptPath, ConceptLesson>;
 
 export interface ConceptLesson {
   /** Its address (/learn.html?lesson=<id>) and its done mark. The full ladder of ids is on #7382. */
@@ -55,11 +62,5 @@ export const LESSON_ORDER: readonly string[] = [
   "power-amp-classes", "rails-heat", "tube-output-stage", "speaker-load", "wire-a-stack",
   "schematic-netlist", "layout-routing", "ground-planes", "fab-files", "soldering", "board-test", "microcontroller", "adc-dac", "firmware",
 ];
-const rank = (id: string) => { const i = LESSON_ORDER.indexOf(id); return i < 0 ? LESSON_ORDER.length : i; };
-
-/** Every concept lesson, in LESSON_ORDER (a lesson missing from it goes last, and the unit test says so). */
-export const CONCEPT_LESSONS: readonly ConceptLesson[] = Object.values(LESSON_FILES).sort((a, b) => rank(a.id) - rank(b.id));
-export const CONCEPT_IDS = CONCEPT_LESSONS.map((l) => l.id);
-export const conceptOf = (id: string): ConceptLesson | null => CONCEPT_LESSONS.find((l) => l.id === id) ?? null;
 /** A concept lesson's page. */
 export const conceptHref = (id: string) => `/learn.html?lesson=${encodeURIComponent(id)}`;

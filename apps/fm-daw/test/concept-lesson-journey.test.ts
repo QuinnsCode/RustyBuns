@@ -71,3 +71,26 @@ test.skipIf(!hasChrome)("an address that names no lesson says so and links back"
     expect(await tab.eval<string>(`document.querySelector(".lc-missing a").getAttribute("href")`)).toBe("/door.html");
   } finally { await tab.close(); }
 });
+
+test.skipIf(!hasChrome)("only the lesson page asks for a lesson's text, and only its own (#7441)", async () => {
+  const tab = await openTab(chrome.cdp, { w: 1280, h: 800 });
+  const asked: string[] = [];
+  chrome.cdp.on((m) => {
+    const url: unknown = m.sessionId === tab.sessionId && m.method === "Network.requestWillBeSent" ? m.params?.request?.url : null;
+    const body = typeof url === "string" ? url.split("?")[0]!.match(/\/src\/learn\/((?:lessons|explore)\/[^/]+\.ts)$/) : null;
+    if (body) asked.push(body[1]!);
+  });
+  const bodiesOn = async (path: string, ready: string) => {
+    asked.length = 0;
+    await load(chrome.cdp, tab, `${vite.url}${path}`, 0);
+    await waitFor(tab, path, ready, 30_000, undefined, 100);
+    return [...new Set(asked)];
+  };
+  try {
+    // the door's Learn board lists every lesson from its head alone; a tool page with the menu, likewise
+    expect(await bodiesOn("door.html", "!!document.querySelector('.sector[data-sector=learn]')")).toEqual([]);
+    expect(await bodiesOn("builder.html", "document.readyState === 'complete'")).toEqual([]);
+    expect(await bodiesOn("learn.html?lesson=ohms-law", "!!window.qlearn && window.qlearn.state().lesson === 'ohms-law'")).toEqual(["lessons/ohms-law.ts"]);
+    expect(await bodiesOn("learn.html?lesson=explore-resistor", "!!window.qlearn && window.qlearn.state().lesson === 'explore-resistor'")).toEqual(["explore/resistor.ts"]);
+  } finally { await tab.close(); }
+});

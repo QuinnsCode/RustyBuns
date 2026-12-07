@@ -9,8 +9,9 @@ import { check, oneOf } from "@rustybuns/util/guard";
 import { mountPalette } from "@rustybuns/util/palette";
 import { learnDone, markLessonDone } from "../lessons-done.ts";
 import { DOOR, ICON, iconSvg, learnPathOf } from "../paths.ts";
-import { CONCEPT_IDS, conceptHref, conceptOf, type ConceptLesson } from "./concept.ts";
-import { EXPLORE_IDS, exploreOf, type ExploreLesson } from "./explore.ts";
+import { conceptHref, type ConceptLesson } from "./concept.ts";
+import type { ExploreLesson } from "./explore.ts";
+import { CONCEPT_HEADS, EXPLORE_HEADS } from "./heads.ts";
 import { FIGURES, type FigureId } from "./figures/index.ts";
 
 // lucide (ISC): arrow-down-to-dot, wrench, sparkles, book-open, arrow-left, external-link, circle-help
@@ -36,6 +37,8 @@ const section = (id: string, title: string) => {
   return s;
 };
 const formula = (f: { mathml: string }) => { const d = el("div", "lc-formula"); d.innerHTML = f.mathml; return d; };
+/** A concept lesson's head, for a link to it: its title, not its body. */
+const headOf = (id: string) => CONCEPT_HEADS.find((h) => h.id === id) ?? null;
 
 // ---- figures: loaded when on screen, freed when off ----
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -104,7 +107,7 @@ function draw(l: ConceptLesson): HTMLElement {
   close.dataset.part = "close";
   const why = el("div", "lc-card lc-why");
   why.append(el("h3", undefined, "Why does that happen?"), el("p", undefined, l.why.say));
-  const below = l.why.lesson === null ? null : conceptOf(l.why.lesson);
+  const below = l.why.lesson === null ? null : headOf(l.why.lesson);
   if (l.why.lesson === null) { const p = el("p", "lc-end"); p.append(icon(DOWN, 16), "The bottom of the line"); why.append(p); }
   else if (below) { const a = el("a", "lc-link"); a.href = conceptHref(below.id); a.dataset.why = below.id; a.append(icon(WHY, 16), below.title); why.append(a); }
   else { const p = el("p", "lc-soon"); p.dataset.why = l.why.lesson; p.append(icon(SOON, 14), "The lesson one stop down is coming soon"); why.append(p); }
@@ -179,7 +182,7 @@ function drawExplore(l: ExploreLesson): HTMLElement {
 
   const close = el("section", "lc-close");
   close.dataset.part = "real";
-  const real = el("div", "lc-card lc-real"), twin = conceptOf(l.real.lesson);
+  const real = el("div", "lc-card lc-real"), twin = headOf(l.real.lesson);
   real.append(el("h3", undefined, "Want the real version?"), el("p", undefined, l.real.say));
   if (twin) { const a = el("a", "lc-link"); a.href = conceptHref(twin.id); a.dataset.real = twin.id; a.append(icon(DOWN, 16), twin.title); real.append(a); }
   else { const p = el("p", "lc-soon"); p.dataset.real = l.real.lesson; p.append(icon(SOON, 14), "The real version is coming soon"); real.append(p); }
@@ -196,8 +199,10 @@ function missing(): HTMLElement {
   return main;
 }
 
-const asked = check(oneOf([...CONCEPT_IDS, ...EXPLORE_IDS]), new URLSearchParams(location.search).get("lesson"));
-const concept = asked === null ? null : conceptOf(asked), young = asked === null ? null : exploreOf(asked);
+const asked = check(oneOf([...CONCEPT_HEADS, ...EXPLORE_HEADS].map((h) => h.id)), new URLSearchParams(location.search).get("lesson"));
+// only the asked lesson's body loads, from its own file (#7441)
+const conceptHead = CONCEPT_HEADS.find((h) => h.id === asked), youngHead = EXPLORE_HEADS.find((h) => h.id === asked);
+const concept = conceptHead ? await conceptHead.body() : null, young = youngHead ? await youngHead.body() : null;
 const lesson = concept ?? young;
 document.body.append(concept ? draw(concept) : young ? drawExplore(young) : missing());
 if (lesson) document.title = `${lesson.title} · Qollab Studio Learn`;
