@@ -26,23 +26,27 @@ export const heatStep = (t: number, src: number, tau: number, dt: number) => src
 
 /** The datasheet's typical supply current of one TL071, in mA (Texas Instruments' table; it gives 2.5 mA at most). */
 export const TL071_MA = 1.4;
-/** A red LED's forward drop at a milliamp or two, in volts: a typical value, as an example (ours is "5mm red LED"). */
-export const RED_LED_V = 1.8;
 
-/** Q Dist's DC numbers with `adapter` volts in, the effect on (LED lit) or bypassed. The 1N5817's drop comes from the
+/** Q Dist's DC numbers with `adapter` volts in, the effect on (LED lit) or bypassed. The LED's drop is the app's own
+ *  red LED model (DIODES.led) at its current. The 1N5817's drop comes from the
  *  sim's Schottky model (made for its smaller sister, the B5819W): a simplification, close at these few milliamps. The
  *  current and the drop depend on each other, so this goes round a few times until they agree. */
 export function qDistPower(adapter = 9, on = true) {
-  let ma = 3, drop = 0, v9 = adapter;
-  for (let i = 0; i < 20; i++) {
+  let ma = 3, drop = 0, v9 = adapter, ledMa = on ? 1.5 : 0, ledV = 0;
+  for (let i = 0; i < 30; i++) {
     drop = diodeVoltage(ma / 1000, DIODES.schottky);
     v9 = adapter - drop;
-    const bias = v9 / 20, led = on ? (v9 - RED_LED_V) / 4.7 : 0;
-    ma = TL071_MA + bias + led;
+    ledV = on ? diodeVoltage(Math.max(ledMa, 1e-6) / 1000, DIODES.led) : 0;
+    ledMa = on ? (v9 - ledV) / 4.7 : 0;
+    ma = TL071_MA + v9 / 20 + ledMa;
   }
-  const biasMa = v9 / 20, ledMa = on ? (v9 - RED_LED_V) / 4.7 : 0;
-  return { drop, v9, vref: v9 * 10 / (10 + 10), biasMa, ledMa, ma: TL071_MA + biasMa + ledMa };
+  const biasMa = v9 / 20;
+  return { drop, v9, vref: v9 * 10 / (10 + 10), biasMa, ledV, ledMa, ma: TL071_MA + biasMa + ledMa };
 }
+
+/** What a meter of input resistance `meterOhms` (10 MΩ is typical for a digital meter) reads on a net that is really at `v`
+ *  volts but is fed through `sourceOhms`: the meter and the source make a divider. */
+export const meterReads = (v: number, sourceOhms: number, meterOhms = 10e6) => (v * meterOhms) / (meterOhms + sourceOhms);
 
 // ---- a pin and its LED ----
 
@@ -76,7 +80,9 @@ export const keysDiv = (adc: number) => [24, 12, 6][Math.min(2, Math.floor((adc 
 export const MIDI_BYTE_US = (10 / 31250) * 1e6;
 
 /** A key's latency, from the contact closing to the note-on's last bit leaving, for a keyboard that scans every
- *  `scanMs` and waits `debounceMs` of steady contact. Each wait ends on a scan, so it rounds up to whole scans. */
+ *  `scanMs` and accepts it on the first look at least `debounceMs` after the first look that found it down (every look
+ *  between finding it down too). So the wait rounds up to whole scans. A simplification: bounce is left out, so a key
+ *  that bounces past a look restarts the wait and can take longer than `worst`. */
 export function keyLatencyMs(scanMs: number, debounceMs: number, bytes = 3) {
   const wire = (bytes * MIDI_BYTE_US) / 1000, settle = Math.ceil(debounceMs / scanMs - 1e-9) * scanMs;
   return { best: settle + wire, worst: scanMs + settle + wire, wire };

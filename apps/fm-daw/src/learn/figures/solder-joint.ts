@@ -7,7 +7,6 @@ import { heatStep, MELT } from "./boards-b-maths.ts";
 import { dot, figureCanvas, figureFrame, font, frameLoop, HOLE, legendItem, palette, setReadout, slider, type Canvas } from "./figure-ui.ts";
 import type { MountFigure } from "./index.ts";
 
-const COPPER = "#8f6239", SOLDER = "#c9ced3", FLUX = "#d9b25a", OXIDE = "#4a3b33", BOARD = "#3c5a3a";
 /** One joint's state: pad and leg temperatures (°C), oxide left (1 to 0), solder melted (0 to 1), wetting of each. */
 interface Joint { pad: number; leg: number; oxide: number; solder: number; wetPad: number; wetLeg: number }
 const fresh = (): Joint => ({ pad: 25, leg: 25, oxide: 1, solder: 0, wetPad: 0, wetLeg: 0 });
@@ -21,9 +20,10 @@ function step(j: Joint, t: number, dt: number, iron: number, melt: number, both:
   // touched, the pad heats from the iron; untouched, only a little through the leg and the solder
   const padSrc = touching && both ? iron : 25 + 0.25 * (j.leg - 25);
   j.pad = heatStep(j.pad, padSrc, touching && both ? 1.1 : 3, dt);
-  // flux is active once it is warm (about 150 °C, an example): it clears the oxide where it is hot
-  if (Math.min(j.pad, j.leg) > 150 || (!both && j.leg > 150)) j.oxide = Math.max(both ? 0 : 0.6, j.oxide - dt * 0.8);
+  // the flux is in the solder wire's core, so it arrives with the solder; on hot metal (about 150 °C, an example) it clears
+  // the oxide. On the cold joint it reaches only the hot leg, so the pad keeps most of its oxide.
   const feeding = t > 3 && t < 6;
+  if (feeding && (both ? Math.min(j.pad, j.leg) : j.leg) > 150) j.oxide = Math.max(both ? 0 : 0.6, j.oxide - dt * 1.2);
   if (feeding && Math.max(j.pad, j.leg) > melt) j.solder = Math.min(1, j.solder + dt / 3);
   const clean = j.oxide < 0.3;
   if (j.solder > 0 && j.leg > melt) j.wetLeg = Math.min(1, j.wetLeg + dt * 0.7);
@@ -33,6 +33,8 @@ function step(j: Joint, t: number, dt: number, iron: number, melt: number, both:
 export const mount: MountFigure = (el, { still }) => {
   const f = figureFrame(el, "A solder joint in cross-section: a good joint where the iron heats pad and leg together, and a cold joint where it heats only the leg");
   const pal = palette();
+  // every colour from the palette: copper is clay, solder grey, the board a panel, heat a pale glow
+  const COPPER = HOLE, SOLDER = pal.soft, FLUX = pal.text, OXIDE = pal.line, BOARD = pal.panel, GLOW = pal.text;
   let iron = 330, alloy: "snpb" | "sac" = "sac", t = still ? 7.5 : 0;
   let good = fresh(), cold = fresh();
   const reset = () => { good = fresh(); cold = fresh(); };
@@ -43,11 +45,11 @@ export const mount: MountFigure = (el, { still }) => {
     const padW = Math.min(w * 0.36, 90), cu = 4;
     g.fillStyle = pal.text; font(g, 13, 600); g.textAlign = "center"; g.fillText(name, cx, y + 16);
     // the board, its hole's plated barrel, the pads
-    g.fillStyle = BOARD; g.fillRect(x + 8, top, w - 16, thick);
+    g.fillStyle = BOARD; g.fillRect(x + 8, top, w - 16, thick); g.strokeStyle = pal.line; g.lineWidth = 1; g.strokeRect(x + 8, top, w - 16, thick);
     g.fillStyle = pal.bg; g.fillRect(cx - hole / 2, top, hole, thick);
     const hot = (temp: number) => Math.min(1, Math.max(0, (temp - 60) / 260));
     const copper = (temp: number) => { g.fillStyle = COPPER; return hot(temp); };
-    const glow = (k: number, rx: number, ry: number, rw: number, rh: number) => { if (k <= 0) return; g.globalAlpha = k * 0.75; g.fillStyle = HOLE; g.fillRect(rx, ry, rw, rh); g.globalAlpha = 1; };
+    const glow = (k: number, rx: number, ry: number, rw: number, rh: number) => { if (k <= 0) return; g.globalAlpha = k * 0.6; g.fillStyle = GLOW; g.fillRect(rx, ry, rw, rh); g.globalAlpha = 1; };
     let k = copper(j.pad);
     g.fillRect(cx - padW / 2, top - cu, padW, cu); g.fillRect(cx - padW / 2, top + thick, padW, cu);
     g.fillRect(cx - hole / 2, top, 2, thick); g.fillRect(cx + hole / 2 - 2, top, 2, thick);
@@ -57,7 +59,7 @@ export const mount: MountFigure = (el, { still }) => {
     // the leg
     const legTop = y + h * 0.24, legBot = top + thick + 22;
     k = copper(j.leg);
-    g.fillStyle = "#b9bcc0"; g.fillRect(cx - legW / 2, legTop, legW, legBot - legTop);
+    g.globalAlpha = 0.55; g.fillStyle = pal.text; g.fillRect(cx - legW / 2, legTop, legW, legBot - legTop); g.globalAlpha = 1;
     glow(k, cx - legW / 2, legTop, legW, top - legTop);
     // the solder: a fillet that climbs both (wetted), or a ball on the leg (the pad never wet)
     if (j.solder > 0.01) {
@@ -77,14 +79,14 @@ export const mount: MountFigure = (el, { still }) => {
       }
     }
     // flux smoke while it works
-    if (j.oxide > 0.05 && j.oxide < 0.99) { g.fillStyle = FLUX; for (let i = 0; i < 4; i++) dot(g, cx - padW / 3 + i * padW / 4.5, top - cu - 10 - ((i * 7 + j.oxide * 40) % 22), 2.5, FLUX); }
+    if (both && j.oxide > 0.05 && j.oxide < 0.99) { g.fillStyle = FLUX; for (let i = 0; i < 4; i++) dot(g, cx - padW / 3 + i * padW / 4.5, top - cu - 10 - ((i * 7 + j.oxide * 40) % 22), 2.5, FLUX); }
     // the iron: a wedge on the pad and leg, or on the leg alone
     const touching = t > 0.5 && t < 8;
     const tipX = both ? cx - legW / 2 - 4 : cx - legW / 2, tipY = both ? top - cu - 2 : legTop + (top - legTop) * 0.35;
     const off = touching ? 0 : 30;
     g.save(); g.beginPath(); g.rect(x, y + 24, w, h - 24); g.clip();
-    g.fillStyle = "#6b7177"; g.beginPath();
-    g.moveTo(tipX - off, tipY - off * 0.6); g.lineTo(tipX - off - w * 0.32, tipY - off * 0.6 - h * 0.34); g.lineTo(tipX - off - w * 0.24, tipY - off * 0.6 - h * 0.40); g.closePath(); g.fill();
+    g.fillStyle = pal.line; g.strokeStyle = pal.soft; g.lineWidth = 1; g.beginPath();
+    g.moveTo(tipX - off, tipY - off * 0.6); g.lineTo(tipX - off - w * 0.32, tipY - off * 0.6 - h * 0.34); g.lineTo(tipX - off - w * 0.24, tipY - off * 0.6 - h * 0.40); g.closePath(); g.fill(); g.stroke();
     g.restore();
     // labels with units
     font(g, 12, 600); g.textAlign = "left"; g.fillStyle = pal.text;
@@ -105,7 +107,7 @@ export const mount: MountFigure = (el, { still }) => {
   legendItem(f, SOLDER, "band", "solder");
   legendItem(f, OXIDE, "band", "oxide skin");
   legendItem(f, FLUX, "dot", "flux at work");
-  legendItem(f, HOLE, "band", "clay glow: hot");
+  legendItem(f, GLOW, "band", "pale glow: hot metal");
   const show = () => setReadout(f, [["time", `${t.toFixed(1)} s`], ["good pad", `${Math.round(good.pad)} °C`], ["cold pad", `${Math.round(cold.pad)} °C`], ["melts at", `${MELT[alloy]} °C`]]);
   slider(f, { label: "Iron", min: 250, max: 400, step: 5, value: iron, show: (v) => `${v} °C`, onInput: (v) => { iron = v; if (still) run(t); redraw(); show(); } });
   slider(f, { label: "Solder", min: 0, max: 1, step: 1, value: 1, show: (v) => (v ? "lead-free SAC, 217 to 220 °C" : "tin-lead 63/37, 183 °C"), onInput: (v) => { alloy = v ? "sac" : "snpb"; if (still) run(t); redraw(); show(); } });

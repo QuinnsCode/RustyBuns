@@ -4,7 +4,7 @@
 // 9 V in and the effect on: the DC voltage a working board shows there. Those voltages are worked out in
 // boards-b-maths.ts (qDistPower) from the circuit; the table below says which one each net sits at, and why.
 import { traceMilliohms } from "./board-maths.ts";
-import { qDistPower } from "./boards-b-maths.ts";
+import { meterReads, qDistPower } from "./boards-b-maths.ts";
 import { fit, LOOK, mountFrame, type Frame } from "./board-ui.ts";
 import { ELECTRON } from "./figure-ui.ts";
 import type { MountFigure } from "./index.ts";
@@ -16,7 +16,7 @@ const VOLTS: Record<string, [number | null, string]> = {
   "D3.pin1 · J3.POS": [9, "the adapter"],
   V9: [P.v9, "9 V less D3's drop"],
   VREF: [P.vref, "half of V9: R6 = R7"],
-  "C1.pin2 · R1.pin1 · U1.INP": [P.vref, "R1 to VREF, no DC current"],
+  "C1.pin2 · R1.pin1 · U1.INP": [meterReads(P.vref, 1e6), `really ${P.vref.toFixed(2)} V: R1 (1 MΩ) and the 10 MΩ meter divide it`],
   "U1.INN · R2.pin1 · RV1.pin3 · RV1.pin2": [P.vref, "the op-amp holds it at INP"],
   "U1.OUT · R3.pin1 · R4.pin1": [P.vref, "DC gain 1: C2 blocks DC"],
   "R2.pin2 · C2.pin1": [P.vref, "no DC current in R2"],
@@ -28,7 +28,7 @@ const VOLTS: Record<string, [number | null, string]> = {
   "C4.pin2 · RV2.pin3": [0, "RV2 to ground"],
   OUT: [0, "RV2's wiper, from ground"],
   "J2.TIP · J4.B2": [0, "the switch joins it to OUT"],
-  "R9.pin2 · LED1.A": [1.8, "the LED's drop (typical)"],
+  "R9.pin2 · LED1.A": [P.ledV, "the LED's drop"],
   "LED1.K · J4.C2": [0, "the switch grounds it"],
   "J4.A1 · J4.B1": [null, "floats with the effect on"],
   GND: [0, "ground"],
@@ -56,7 +56,12 @@ export const mount: MountFigure = (el, { still }) => {
     const dt = Math.min(0.1, Math.max(0, sec - lastSec)); lastSec = sec;
     if (auto) {
       if (last >= 0 && f.values[0] !== last) auto = false;
-      else { const k = Math.floor(sec / 3); if (k !== cycle) { cycle = k; f.set(0, (f.values[0] + 1) % shown.length); } last = f.values[0]; }
+      else {
+        // each net twice: its continuity, then its voltage
+        const k = Math.floor(sec / 2.5);
+        if (k !== cycle) { cycle = k; f.set(1, k % 2); if (k % 2 === 0) f.set(0, (f.values[0] + 1) % shown.length); }
+        last = f.values[0];
+      }
     }
     const s = shown[Math.round(f.values[0])] ?? shown[0], volts = f.values[1] >= 0.5;
     const a = s.pads[0], b = volts ? gnd : s.pads[s.pads.length - 1];
@@ -97,7 +102,7 @@ export const mount: MountFigure = (el, { still }) => {
     g.fillStyle = LOOK.clayLit; g.font = `700 ${narrow ? 15 : 17}px ui-monospace,monospace`; g.textAlign = "left"; g.textBaseline = "middle";
     g.fillText(reading, mx + 10, my + (narrow ? 14 : mh / 2));
     g.fillStyle = LOOK.dim; g.font = "500 12px system-ui,sans-serif";
-    const label = `${s.n.name === "GND" || s.n.named ? s.n.name : s.n.pins.slice(0, 2).join(", ")}: ${volts ? why : "same net"}`;
+    const label = volts ? why : `${s.n.named ? s.n.name : s.n.pins.slice(0, 2).join(", ")}: same net`;
     if (narrow) g.fillText(label, mx + 10, my + 34); else { g.textAlign = "right"; g.fillText(label, mx + mw - 10, my + mh / 2); }
     g.textBaseline = "alphabetic";
   };

@@ -37,9 +37,9 @@ export const lesson: ConceptLesson = {
       { say: "Its mass:", formula: math(v("m"), o("="), n("8.96"), o("×"), sup(n(10), n("−3")), o("×"), n("1.508"), o("×"), n("0.035"), o("="), n("4.73"), o("×"), sup(n(10), n("−4")), u("g")) },
       { say: "The heat for 200 °C:", formula: math(v("Q"), o("="), n("4.73"), o("×"), sup(n(10), n("−4")), o("×"), n("0.385"), o("×"), n(200), o("="), n("0.036"), u("J")) },
       { say: "The 10 mm × 10 mm area is 100 mm², so:", formula: math(v("Q"), o("="), n(100), o("×"), n("0.035"), o("×"), n("8.96"), o("×"), sup(n(10), n("−3")), o("×"), n("0.385"), o("×"), n(200), o("="), n("2.41"), u("J")) },
-      { say: "Compare them:", formula: math(frac(n("2.41"), n("0.036")), o("≈"), n(66)) },
+      { say: "Compare them, with one more digit kept than printed above (0.0364 J and 2.415 J), so the rounding does not show in the ratio:", formula: math(frac(n("2.415"), n("0.0364")), o("≈"), n("66.3")) },
     ],
-    answer: "About 0.036 J for the pad, and about 2.41 J for the area: some 66 times as much. And the area keeps carrying heat away while you wait, which is why a pad on a pour needs a thermal relief, or a bigger tip.",
+    answer: "About 0.036 J for the pad, and about 2.41 J for the area: about 66 times as much. And the area keeps carrying heat away while you wait, which is why a pad on a pour needs a thermal relief, or a bigger tip.",
   },
   problems: [
     { ask: "Your iron is set to 330 °C. How far above the melting point of lead-free SAC solder (taken as 220 °C) and of 63/37 tin-lead (183 °C) is that?", answer: "330 − 220 = 110 °C above SAC; 330 − 183 = 147 °C above tin-lead. The iron must be well above the melting point, because the joint is cooler than the tip." },

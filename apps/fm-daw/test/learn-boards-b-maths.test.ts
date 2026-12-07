@@ -1,7 +1,7 @@
 // Boards B's lessons (#7360) print these numbers: the sums behind them, and the matrix ghost the microcontroller
 // figure shows. Behaviour only: each value is the one a lesson's worked example or problem states.
 import { describe, expect, test } from "bun:test";
-import { aliasOf, copperHeatJ, keyLatencyMs, keysDiv, keysPitchCode, keysVelCode, ledOhms, qDistPower, ringArea, snrDb, stepV } from "../src/learn/figures/boards-b-maths.ts";
+import { aliasOf, copperHeatJ, keyLatencyMs, keysDiv, keysPitchCode, keysVelCode, ledOhms, meterReads, qDistPower, ringArea, snrDb, stepV } from "../src/learn/figures/boards-b-maths.ts";
 import { seenOnRow } from "../src/learn/figures/mcu-inside.ts";
 
 describe("Boards B numbers", () => {
@@ -12,6 +12,10 @@ describe("Boards B numbers", () => {
     expect(on.vref).toBeCloseTo(4.39, 2);
     expect(on.ma).toBeCloseTo(3.32, 2);
     expect(off.ma).toBeCloseTo(1.84, 2);
+    expect(on.ledV).toBeCloseTo(1.81, 2);
+    // U1's + input, fed from VREF through R1 = 1 MΩ, on a 10 MΩ meter and on a 1 MΩ one
+    expect(meterReads(on.vref, 1e6)).toBeCloseTo(3.99, 2);
+    expect(meterReads(on.vref, 1e6, 1e6)).toBeCloseTo(2.195, 3);
   });
   test("a pad's heat, an LED's resistor, a converter's step and SNR, an alias", () => {
     expect(ringArea(1.6, 0.8)).toBeCloseTo(1.508, 3);
