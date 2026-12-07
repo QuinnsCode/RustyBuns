@@ -174,38 +174,6 @@ export function arrow(g: CanvasRenderingContext2D, x0: number, y0: number, x1: n
   g.beginPath(); g.moveTo(x1, y1); g.lineTo(x1 - hd * Math.cos(a - 0.45), y1 - hd * Math.sin(a - 0.45)); g.lineTo(x1 - hd * Math.cos(a + 0.45), y1 - hd * Math.sin(a + 0.45)); g.closePath(); g.fill();
 }
 
-/** Play and Stop buttons in one row of the frame's controls; each click calls `play` or `stop`; freed on dispose. */
-export function playButton(f: Frame, words: string, play: () => void, stop?: () => void): HTMLButtonElement {
-  const row = document.createElement("div");
-  row.className = "lf-seg";
-  const button = (svg: string, text: string, fn: () => void, data: string) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.dataset[data] = "";
-    b.innerHTML = svg;
-    b.append(text);
-    b.addEventListener("click", fn);
-    f.onDispose(() => b.removeEventListener("click", fn));
-    row.append(b);
-    return b;
-  };
-  // lucide (ISC): play, square
-  const b = button('<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>', words, play, "play");
-  if (stop) button('<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="5" y="5" rx="2"/></svg>', "Stop", stop, "stop");
-  f.controls.append(row);
-  return b;
-}
-
-/** Fades a sound's gain to nothing over about a tenth of a second, then stops its source: a sound never cuts off dead. */
-export function fadeOut(ctx: AudioContext, gain: GainNode | null, src: AudioScheduledSourceNode | null) {
-  if (!gain || !src) return;
-  const t = ctx.currentTime;
-  gain.gain.cancelScheduledValues(t);
-  gain.gain.setValueAtTime(gain.gain.value, t);
-  gain.gain.setTargetAtTime(0, t, 0.03);
-  try { src.stop(t + 0.2); } catch { /* already over */ }
-}
-
 /** Electrons evenly spaced `gap` apart along an open path `pts`, moved `off` px along it (off grows: they go from the
  *  first point toward the last). Even spacing means one leaving the end and one coming in at the start look like flow. */
 export function flowDots(g: CanvasRenderingContext2D, pts: readonly (readonly [number, number])[], off: number, gap = 22, r = 3.6) {
@@ -219,19 +187,8 @@ export function flowDots(g: CanvasRenderingContext2D, pts: readonly (readonly [n
   }
 }
 
-/** The last `n` values of something, one taken every `every` seconds of `add`'s dt: a trace that scrolls in real time. */
-export function history(n: number, every: number, start = 0) {
-  const vals = new Array<number>(n).fill(start);
-  let acc = 0;
-  return {
-    vals,
-    add: (dt: number, v: number) => { acc += dt; while (acc >= every) { acc -= every; vals.shift(); vals.push(v); } },
-    fill: (fn: (ago: number) => number) => { for (let i = 0; i < n; i++) vals[i] = fn((n - 1 - i) * every); },
-  };
-}
-
-/** A trace of `vals` (oldest first) in the box x0..x1, y0..y1, from `lo` (bottom) to `hi` (top), with its zero line. */
-export function traceLine(g: CanvasRenderingContext2D, pal: Palette, vals: readonly number[], box: { x0: number; y0: number; x1: number; y1: number }, lo: number, hi: number, color: string) {
+/** A scope's memory (`trace`) drawn oldest first in the box x0..x1, y0..y1, from `lo` (bottom) to `hi` (top), with its zero line. */
+export function traceLine(g: CanvasRenderingContext2D, pal: Palette, mem: Memory, box: { x0: number; y0: number; x1: number; y1: number }, lo: number, hi: number, color: string) {
   const y = (v: number) => box.y1 - ((v - lo) / (hi - lo)) * (box.y1 - box.y0);
   g.fillStyle = pal.bg;
   g.strokeStyle = pal.line;
@@ -244,7 +201,7 @@ export function traceLine(g: CanvasRenderingContext2D, pal: Palette, vals: reado
   g.strokeStyle = color;
   g.lineWidth = 2.5;
   g.beginPath();
-  vals.forEach((v, i) => { const x = box.x0 + 4 + (i / (vals.length - 1)) * (box.x1 - box.x0 - 8); if (i) g.lineTo(x, y(v)); else g.moveTo(x, y(v)); });
+  for (let i = 0; i < mem.n; i++) { const x = box.x0 + 4 + (i / (mem.n - 1)) * (box.x1 - box.x0 - 8), v = mem.at(i); if (i) g.lineTo(x, y(v)); else g.moveTo(x, y(v)); }
   g.stroke();
   return y;
 }
@@ -320,13 +277,17 @@ export function trace(n: number, step: number, next: () => number) {
   const one = () => { buf[head] = next(); head = (head + 1) % n; };
   return {
     advance(dt: number) { acc += dt; while (acc >= step) { acc -= step; one(); } },
-    fill() { for (let i = 0; i < n; i++) one(); },
+    n,
+    /** Runs it a whole memory long; or, given `byAge`, sets each value to `byAge(seconds ago)`. */
+    fill(byAge?: (ago: number) => number) { for (let i = 0; i < n; i++) if (byAge) buf[(head + i) % n] = byAge((n - 1 - i) * step); else one(); },
     /** The value `i` steps after the oldest (0 is the oldest, n − 1 the newest). */
     at: (i: number) => buf[(head + Math.max(0, Math.min(n - 1, Math.round(i)))) % n]!,
     /** The value from `ago` seconds back (0 is now). */
     ago: (sec: number) => buf[(head + n - 1 - Math.max(0, Math.min(n - 1, Math.round(sec / step)))) % n]!,
   };
 }
+
+export type Memory = ReturnType<typeof trace>;
 
 // lucide (ISC): play, square
 const PLAY = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>';
@@ -361,10 +322,15 @@ let playing: { end: () => void } | null = null;
  * clicks; it is never louder than TOY_LOUD, and only one toy sounds at a time on the page (starting one fades out any
  * other); the same button stops it; dispose fades it out and then closes its AudioContext. A note under the button
  * says to start with the volume low. `build(ctx, out)` connects its sources to `out`, peaking at 1 or less there (so at
- * TOY_LOUD or less out of the speakers), and returns what stops them. Keep every tone it makes at full level below
- * about 4 kHz. The host's `data-sound` says "on" or "off".
+ * TOY_LOUD or less out of the speakers), and returns what stops them; a sound that ends by itself calls `done` then,
+ * so the button goes back to Play. Keep every tone it makes at full level below about 4 kHz. Every toy that makes a
+ * sound uses this and nothing else. The host's `data-sound` says "on" or "off".
  */
-export function toySound(f: Frame, words: string, build: (ctx: AudioContext, out: AudioNode) => () => void) {
+export function toySound(f: Frame, words: string, build: (ctx: AudioContext, out: AudioNode, done: () => void) => () => void) {
+  if (typeof AudioContext === "undefined") {
+    note(f, "This browser has no Web Audio.");
+    return { live: () => null, stop: () => {}, quiet: (_: boolean) => {} };
+  }
   let ctx: AudioContext | null = null, out: GainNode | null = null, stop: (() => void) | null = null;
   const b = document.createElement("button");
   b.type = "button";
@@ -385,7 +351,8 @@ export function toySound(f: Frame, words: string, build: (ctx: AudioContext, out
     out.gain.value = 0;
     out.connect(ctx.destination);
     glide(ctx, out.gain, TOY_LOUD);
-    stop = build(ctx, out);
+    const mine = out;
+    stop = build(ctx, out, () => { if (out === mine && stop) me.end(); });
   };
   /** Fades the sound out, then stops it; `then` runs after (dispose closes the context there). */
   const end = (then?: () => void) => {
@@ -402,19 +369,54 @@ export function toySound(f: Frame, words: string, build: (ctx: AudioContext, out
   row.append(b);
   f.controls.append(row);
   note(f, "Start with your volume low.");
+  const hush = note(f, "Nothing to hear at this setting.");
+  hush.style.display = "none";
   f.onDispose(() => {
     b.removeEventListener("click", press);
     const c = ctx;
     end(() => { void c?.close(); });
   });
   show();
-  /** The running context while the sound is on, for a toy to glide its settings. */
-  return { live: () => (stop && ctx ? ctx : null) };
+  return {
+    /** The running context while the sound is on, for a toy to glide its settings. */
+    live: () => (stop && ctx ? ctx : null),
+    /** Fades the sound out, if it is on. */
+    stop: () => { if (stop) me.end(); },
+    /** Says there is nothing to hear at a near-silent setting, so nobody turns their volume up to find it. */
+    quiet: (q: boolean) => { hush.style.display = q ? "" : "none"; },
+  };
 }
 
-/** A tone with these overtone sizes (index 1 is the note itself), scaled so its peak is 1, for an OscillatorNode. */
-export function toneWave(ctx: AudioContext, sizes: readonly number[]): PeriodicWave {
-  const real = new Float32Array(sizes.length), imag = Float32Array.from(sizes);
+/**
+ * A path from `input` to `dest` through one filter (or a plain wire for null) that can change while the sound plays:
+ * the new path fades in while the old one fades out, so a change of setting never clicks.
+ */
+export function swapPath(ctx: AudioContext, input: AudioNode, dest: AudioNode) {
+  let path: { gain: GainNode; first: AudioNode } | null = null;
+  const drop = (p: { gain: GainNode; first: AudioNode }) => {
+    try { input.disconnect(p.first); } catch { /* the input was already let go (the sound stopped) */ }
+    p.first.disconnect(); p.gain.disconnect();
+  };
+  return {
+    set(node: AudioNode | null) {
+      const old = path, gain = ctx.createGain();
+      gain.gain.value = old ? 0 : 1;
+      input.connect(node ?? gain);
+      if (node) node.connect(gain);
+      gain.connect(dest);
+      path = { gain, first: node ?? gain };
+      if (!old) return;
+      glide(ctx, gain.gain, 1);
+      glide(ctx, old.gain.gain, 0);
+      setTimeout(() => drop(old), 250);
+    },
+    end() { if (path) drop(path); path = null; },
+  };
+}
+
+/** A tone's overtone sizes (index 1 is the note itself) scaled so the wave they add up to peaks at 1. */
+export function toneParts(sizes: readonly number[]): Float32Array {
+  const parts = Float32Array.from(sizes);
   let peak = 0;
   for (let i = 0; i < 2048; i++) {
     const p = (i / 2048) * 2 * Math.PI;
@@ -422,8 +424,13 @@ export function toneWave(ctx: AudioContext, sizes: readonly number[]): PeriodicW
     for (let k = 1; k < sizes.length; k++) v += sizes[k]! * Math.sin(k * p);
     peak = Math.max(peak, Math.abs(v));
   }
-  for (let k = 0; k < imag.length; k++) imag[k] = imag[k]! / (peak || 1);
-  return ctx.createPeriodicWave(real, imag, { disableNormalization: true });
+  for (let k = 0; k < parts.length; k++) parts[k] = parts[k]! / (peak || 1);
+  return parts;
+}
+
+/** A tone with these overtone sizes, peaking at 1 (`toneParts`), for an OscillatorNode. */
+export function toneWave(ctx: AudioContext, sizes: readonly number[]): PeriodicWave {
+  return ctx.createPeriodicWave(new Float32Array(sizes.length), toneParts(sizes), { disableNormalization: true });
 }
 
 /**

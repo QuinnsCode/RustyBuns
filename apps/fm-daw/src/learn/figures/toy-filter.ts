@@ -8,7 +8,7 @@
 // through the same one-resistor, one-capacitor filter (`rcIir`). Presets: data-kind="off|low|high", data-hz (200 to 4000, nearest step, default 300).
 import { rcIir } from "./figure-maths.ts";
 import { choice, dataNumber, dataPick, legendItem, note, palette, slider } from "./figure-ui.ts";
-import { glide, say, toneWave, toyFrame, toySound, trace } from "./toy-kit.ts";
+import { say, swapPath, toneWave, toyFrame, toySound, trace } from "./toy-kit.ts";
 
 const NOTE_HZ = 110, PARTS = 36, LO = 80, HI = 5000;
 export const CORNERS = [200, 300, 500, 800, 1200, 2000, 3000, 4000] as const;
@@ -128,41 +128,25 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   legendItem(f, pal.main, "line", "the wave coming out");
   // the sound: the note through the very filter drawn, one resistor and one capacitor (`rcIir`, as the rc-filter
   // figure plays it). A new setting gets a new filter, faded in while the old one fades out, so nothing clicks.
-  let tone: OscillatorNode | null = null, level: GainNode | null = null, dest: AudioNode | null = null, path: { gain: GainNode; node: AudioNode | null } | null = null;
-  const route = (ctx: AudioContext, fade: boolean) => {
-    if (!level || !dest) return;
-    const old = path, gain = ctx.createGain();
-    const want = kind, c = want === "off" ? null : rcIir(CORNERS[k]!, ctx.sampleRate, want);
-    const node = c ? ctx.createIIRFilter(c.feedforward, c.feedback) : null;
-    gain.gain.value = fade ? 0 : 1;
-    if (node) level.connect(node).connect(gain); else level.connect(gain);
-    gain.connect(dest);
-    path = { gain, node };
-    if (fade) glide(ctx, gain.gain, 1);
-    if (old) {
-      glide(ctx, old.gain.gain, 0);
-      setTimeout(() => { old.node?.disconnect(); old.gain.disconnect(); }, 250);
-    }
-  };
+  let path: ReturnType<typeof swapPath> | null = null;
+  const filterNow = (ctx: AudioContext) => { const c = kind === "off" ? null : rcIir(CORNERS[k]!, ctx.sampleRate, kind); return c ? ctx.createIIRFilter(c.feedforward, c.feedback) : null; };
   const live = () => {
     now(); redraw();
     const ctx = sound.live();
-    if (ctx) route(ctx, true);
+    if (ctx) path?.set(filterNow(ctx));
   };
   choice(f, "Filter", [{ id: "off", words: "Off" }, { id: "low", words: "Cuts highs" }, { id: "high", words: "Cuts lows" }], kind, (id) => { kind = id; live(); });
   slider(f, { label: "Corner", min: 0, max: CORNERS.length - 1, step: 1, value: k, show: (i) => `${CORNERS[i]} Hz`, onInput: (i) => { k = i; live(); } });
-  const sound = toySound(f, "Play the note", (ctx, outNode) => {
-    tone = ctx.createOscillator();
-    level = ctx.createGain();
+  const sound = toySound(f, "Play the note", (ctx, out) => {
+    const tone = ctx.createOscillator(), level = ctx.createGain(), p = swapPath(ctx, level, out);
     tone.setPeriodicWave(toneWave(ctx, SIZES));
     tone.frequency.value = NOTE_HZ;
     level.gain.value = LEVEL;
-    dest = outNode;
     tone.connect(level);
-    route(ctx, false);
+    p.set(filterNow(ctx));
+    path = p;
     tone.start();
-    const t = tone, l = level;
-    return () => { t.stop(); t.disconnect(); l.disconnect(); path?.node?.disconnect(); path?.gain.disconnect(); path = null; };
+    return () => { tone.stop(); tone.disconnect(); level.disconnect(); p.end(); if (path === p) path = null; };
   });
   note(f, "The wave is slowed right down: a real 110 Hz note makes 110 waves a second. The bars are drawn as tall as each pitch is strong.");
   redraw();

@@ -63,6 +63,42 @@ test.skipIf(!hasChrome)("a Physics C wonder on screen reports itself on to qlear
   } finally { await tab.close(); }
 });
 
+test.skipIf(!hasChrome)("on a 360 px touch phone the physics path never scrolls sideways, and its controls take a finger (44 px)", async () => {
+  const tab = await openTab(chrome.cdp, { w: 360, h: 740 }, true);
+  const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
+  try {
+    // the path's lessons, as its card on the door lists them
+    await load(chrome.cdp, tab, `${vite.url}door.html`, 0);
+    await tab.eval(`localStorage.setItem("qollab-studio:quality", "low"); localStorage.removeItem("qollab-studio:learn-view")`);
+    await load(chrome.cdp, tab, `${vite.url}door.html`, 0);
+    await waitFor(tab, "the Learn board's quiz", "!!document.querySelector('.sector[data-sector=learn] .lb-skip')", 30_000, undefined, 100);
+    await page(`document.querySelector(".lb-skip").click()`);
+    await waitFor(tab, "the physics path", `!!document.querySelector('.lb-path[data-path="physics"] a[data-lesson]')`, 30_000, undefined, 100);
+    const lessons = await page<string[]>(`[...document.querySelectorAll('.lb-path[data-path="physics"] a[data-lesson]')].map((a) => a.dataset.lesson)`);
+    expect(lessons.length).toBeGreaterThanOrEqual(12);
+    const wide: string[] = [];
+    for (const id of lessons) {
+      await load(chrome.cdp, tab, `${vite.url}learn.html?lesson=${id}`, 0);
+      await waitFor(tab, `${id} loaded`, "!!window.qlearn", 30_000, undefined, 100);
+      // every answer open: a long one or a formula scrolls in its own box, never the page
+      const over = await page<number>(`(document.querySelectorAll(".lc details").forEach((d) => (d.open = true)), document.documentElement.scrollWidth - innerWidth)`);
+      if (over > 0) wide.push(`${id} +${over}px`);
+    }
+    expect(wide).toEqual([]);
+    // atoms has both kinds of control: the element picker's buttons and the levels' sliders, and folded answers
+    await load(chrome.cdp, tab, `${vite.url}learn.html?lesson=atoms`, 0);
+    await waitFor(tab, "the atoms page", "!!window.qlearn", 30_000, undefined, 100);
+    const short: string[] = [];
+    for (const id of ["atom-shells", "hydrogen-levels"]) {
+      await page(`document.querySelector('[data-figure-id="${id}"]').scrollIntoView({ block: "center" })`);
+      await waitFor(tab, `${id} mounted`, `!!document.querySelector('[data-figure-id="${id}"] .lf-ctl')`, 30_000, undefined, 100);
+      short.push(...await page<string[]>(`[...document.querySelectorAll('[data-figure-id="${id}"] button, [data-figure-id="${id}"] input')].filter((e) => e.getBoundingClientRect().height < 44).map((e) => "${id} " + (e.textContent || e.type))`));
+    }
+    short.push(...await page<string[]>(`[...document.querySelectorAll(".lc-problem summary")].filter((e) => e.getBoundingClientRect().height < 44).map(() => "Show the answer")`));
+    expect(short).toEqual([]);
+  } finally { await tab.close(); }
+}, 150_000); // slow: fourteen page loads, the path card and twelve lessons and atoms again
+
 test.skipIf(!hasChrome)("an address that names no lesson says so and links back", async () => {
   const tab = await openTab(chrome.cdp, { w: 360, h: 740 });
   try {
