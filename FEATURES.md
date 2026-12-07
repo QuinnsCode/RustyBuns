@@ -1137,6 +1137,30 @@ Learn's Electrical engineering path has four lessons on circuit basics: Voltage 
 
 </details>
 
+### Learn how it works: Circuit basics, second half
+
+Learn's Electrical engineering path goes on with three lessons: Capacitors and RC filters, Inductors, reactance and impedance, and Ground, ground loops and hum. Each opens on a picture you can play with: a capacitor filling through a resistor to 63 % in one RC, then smoothing a bright guitar wave as you turn R; a coil whose field grows, collapses and pushes back, then a pickup and its cable as a peak that slides down as the cable gets longer; and an amp and a desk whose ground loop lights up and hums on a scope until you break it the safe way. Each has the plain words, the maths, a worked example on our own gear (Q Dist's 100 nF into 1 MΩ, a 2.5 H pickup, a 0.1 Ω shield), problems with folded answers and one check in Q Builder or on Q Amp's board.
+
+<details><summary>More</summary>
+
+- The lessons are `src/learn/lessons/capacitors-rc.ts`, `inductors-impedance.ts` and `ground-hum.ts`; the figures `src/learn/figures/rc-charge.ts`, `coil-resonance.ts` and `ground-loop.ts`, on the shared figure frame, with their maths in `circuit-maths.ts` (checked by `test/circuit-maths.test.ts`). Capacitors and RC also uses the shared `rc-filter` figure.
+- Each simplification is stated where it is made: the pickup as 2.5 H with 7 kΩ of wire and no eddy losses (so its peak is taller than a real one's), the cable left out of the load sum, a closed ground loop of about 1 Ω against a lift's 1 kΩ.
+- Ground and hum says plainly to never cut or lift the mains safety earth; every fix it shows is on the signal side.
+
+</details>
+
+### Learn how it works: power amps, heat, the tube output stage and the speaker
+
+Learn's Electrical engineering path ends at the speaker with four lessons: Power amp classes (A, B, AB and D, and how much of the supply's power each turns to heat), Supply rails, heat and heatsinks (rails with headroom, class B's worst heat at part volume, a heatsink chosen with thermal resistances, and sag), The tube output stage and its transformer (push-pull, the turns ratio, and why a tube amp must never run without a load) and The speaker as a load (its impedance curve, cabs in series and parallel, matching the tap, and load boxes). Each one opens on a picture you can play with: one sine wave carried by the output devices of each class with a meter of watts out against watts of heat, heat flowing from a transistor's silicon to the air with the temperature at each step, two power tubes pulling in turn on a transformer, and a speaker's impedance swept from 20 Hz to 20 kHz. The worked examples use our gear's numbers: the 100 W head, Q Amp's 450 V supply and 2150 Ω plate load, and the speaker plans' drivers.
+
+<details><summary>More</summary>
+
+- The lessons are `src/learn/lessons/power-amp-classes.ts`, `rails-heat.ts`, `tube-output-stage.ts` and `speaker-load.ts`. Each "Why does that happen?" goes one stop down: to how a transistor amplifies, to Ohm's law, to how a tube amplifies, and to a coil's impedance.
+- The figures are `src/learn/figures/power-classes.ts`, `heat-chain.ts`, `tube-push-pull.ts` and `speaker-impedance.ts`, on the shared figure frame (`figure-ui.ts`). Their maths is `amp-maths.ts`, checked by `test/amp-maths.test.ts`.
+- Each simplification is stated: ideal stages (so the efficiencies are "at best"), an illustrative class D loss model, typical θjc and θcs, an ideal transformer, and an assumed Qms and voice-coil inductance for the drivers. The tube lesson says plainly that a tube amp holds lethal voltages and that it is not a repair guide.
+
+</details>
+
 ### Learn how it works: atoms, bands, silicon and doping
 
 The Solid-state physics path goes on from the electron with four lessons, each one stop above the last: atoms (shells, the Pauli principle, valence electrons, hydrogen's levels and the colour of a jump), bands (why many atoms make bands, metals, insulators and semiconductors, and why silicon's free electrons are rare but not zero), silicon (its four bonds, the diamond lattice, electron-hole pairs, and why most parts are silicon but a germanium fuzz still sounds different) and doping (N and P type, holes, n·p = n_i², and how one dopant in a million changes conductivity millions of times). Each opens on a picture you can play with: an atom you grow shell by shell, levels that split into bands as atoms come close, a silicon crystal you warm until bonds break, and a doped crystal whose spare electron or hole wanders.
