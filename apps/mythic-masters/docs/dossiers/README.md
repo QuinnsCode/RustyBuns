@@ -4,7 +4,7 @@ Every one of the 79 cryptids in the roster, one file each: who it is, where you 
 every file it owns, and whether it starts up. Written by `bun run dossier` from the roster, the sheets and the
 files; don't edit them by hand, run it again.
 
-**79 of 79 start up.** Look: 68 older look, 3 house model, 5 check vs style, 3 house pilot (docs/ART-STYLE.md, #5759).
+**79 of 79 start up.** Look: 68 older look, 3 house model, 1 rebuilt from reference, 4 check vs style, 3 house pilot (docs/ART-STYLE.md, #7198).
 
 | # | Cryptid | Tier | Region | Look | Model | Refs | Trail | Starts up | Still missing |
 |---|---|---|---|---|---|---|---|---|---|
@@ -12,9 +12,9 @@ files; don't edit them by hand, run it again.
 | 2 | [Mothman](mothman.md) | rare | 2. Appalachian hollows | older look | 4.0k verts, 2 feet | 6 | 5 places | yes |  |
 | 3 | [Wampus Cat](wampus-cat.md) | uncommon | 2. Appalachian hollows | older look | 3.7k verts, 4 feet | 6 | 19 places | yes |  |
 | 4 | [Hodag](hodag.md) | common | 3. Great North Woods | house model | 2.8k verts, 4 feet | 6 | 1 place | yes |  |
-| 5 | [Squonk](squonk.md) | common | 3. Great North Woods | house model | 4.7k verts, 4 feet | 5 | 1 place | yes | no colour card picture |
+| 5 | [Squonk](squonk.md) | common | 3. Great North Woods | house model | 4.4k verts, 4 feet | 5 | 1 place | yes | no colour card picture |
 | 6 | [Hidebehind](hidebehind.md) | unknown | 3. Great North Woods | older look | 3.3k verts, 2 feet | 2 | 6 places | yes | no colour card picture |
-| 7 | [Agropelter](agropelter.md) | common | 3. Great North Woods | check vs style | 2.2k verts, 2 feet | 3 | 1 place | yes | no colour card picture |
+| 7 | [Agropelter](agropelter.md) | common | 3. Great North Woods | rebuilt from reference | 3.8k verts, 2 feet | 3 | 1 place | yes | no colour card picture |
 | 8 | [Sasquatch](sasquatch.md) | legendary | 4. Pacific Northwest rainforest | older look | 2.4k verts, 2 feet | none | 3 places | yes | no reference pictures |
 | 9 | [Champ](champ.md) | legendary | 5. Great Lakes and Lake Champlain | older look | 4.1k verts, 4 feet | 6 | 13 places | yes |  |
 | 10 | [Chupacabra](chupacabra.md) | uncommon | 6. Southwest desert | older look | 3.1k verts, 2 feet | 6 | 9 places | yes |  |
@@ -45,7 +45,7 @@ files; don't edit them by hand, run it again.
 | 35 | [Troll](troll.md) | rare | 33. Norway and Sweden | older look | 2.4k verts, 2 feet | none | none | yes | no reference pictures; on no trail |
 | 36 | [Yule Cat](yule-cat.md) | event | 34. Iceland | older look | 4.4k verts, 4 feet | none | none | yes | no black and white card picture; no reference pictures; on no trail |
 | 37 | [Wolpertinger](wolpertinger.md) | common | 36. Black Forest and the Rhine | older look | 3.3k verts, 4 feet | none | none | yes | no reference pictures; on no trail |
-| 38 | [Tatzelwurm](tatzelwurm.md) | common | 37. The Alps | check vs style | 2.7k verts, 4 feet | 6 | 1 place | yes | no colour card picture |
+| 38 | [Tatzelwurm](tatzelwurm.md) | common | 37. The Alps | check vs style | 2.5k verts, 4 feet | 6 | 1 place | yes | no colour card picture |
 | 39 | [Tarasque](tarasque.md) | legendary | 38. France | older look | 4.5k verts, 4 feet | none | none | yes | no reference pictures; on no trail |
 | 40 | [Beast of Gévaudan](gevaudan.md) | rare | 38. France | older look | 4.8k verts, 4 feet | none | none | yes | no reference pictures; on no trail |
 | 41 | [Hydra](hydra.md) | mythic | 41. Greece and the Aegean | older look | 4.7k verts, 4 feet | none | none | yes | no black and white card picture; no reference pictures; on no trail |

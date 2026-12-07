@@ -1,6 +1,6 @@
 # 7. Agropelter
 
-> Case file agropelter · common · bruiser · grove / wild · 1.3 m, 50 kg · check vs style
+> Case file agropelter · common · bruiser · grove / wild · 1.3 m, 50 kg · rebuilt from reference
 
 **Starts up:** yes
 
@@ -10,7 +10,7 @@
 
 It lives in hollow trees and hurls dead branches down on any logger passing underneath.
 
-Lumber-camp tales of the north woods: a lean ape with whip-thin arms longer than its legs, living in hollow trunks and pelting anyone who passes with dead branches. Hunched, long-armed, knuckles near the ground.
+Lumber-camp tales of the north woods: a crouched, shaggy rust-orange ape with long, loose rubber-hose arms that hang to the ground, big hands and short bent legs. It lives in hollow trunks, tears branches off trees and hurls them at anyone passing. Built from the owner's reference sheet (docs/agropelter-reference.png).
 
 ## Where it comes from
 
@@ -47,9 +47,9 @@ Lumber camps passed long winters inventing beasts to scare the new men. The hoda
 
 | File | What | Size |
 |---|---|---|
-| `beasts/agropelter.json` | the sheet: body, palette, parts (`bun run beasts agropelter` builds it) | 12 KB |
-| `public/models/agropelter.glb` | the model: 1 mesh, 2,158 vertices | 271 KB |
-| `public/models/agropelter.rig.json` | the rig: 2 feet | 135 KB |
+| `beasts/agropelter.json` | the sheet: body, palette, parts (`bun run beasts agropelter` builds it) | 14 KB |
+| `public/models/agropelter.glb` | the model: 1 mesh, 3,794 vertices | 311 KB |
+| `public/models/agropelter.rig.json` | the rig: 2 feet | 161 KB |
 | `public/art/agropelter-bw.jpg` | card, black and white: Fearsome Critters, Written by Henry H. Tryon • Illustrated by Margaret R. Tryon, CC0 | 59 KB |
 | card, colour | | **missing** |
 | `refs/agropelter.json` | 3 reference pictures (credits; pictures fetched, not committed) | 1 KB |

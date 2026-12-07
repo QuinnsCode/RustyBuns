@@ -49,9 +49,9 @@ Lumber camps passed long winters inventing beasts to scare the new men. The hoda
 
 | File | What | Size |
 |---|---|---|
-| `beasts/squonk.json` | the sheet: body, palette, parts (`bun run beasts squonk` builds it) | 17 KB |
-| `public/models/squonk.glb` | the model: 1 mesh, 4,689 vertices | 324 KB |
-| `public/models/squonk.rig.json` | the rig: 4 feet | 162 KB |
+| `beasts/squonk.json` | the sheet: body, palette, parts (`bun run beasts squonk` builds it) | 14 KB |
+| `public/models/squonk.glb` | the model: 1 mesh, 4,409 vertices | 315 KB |
+| `public/models/squonk.rig.json` | the rig: 4 feet | 159 KB |
 | `public/art/squonk-bw.jpg` | card, black and white: Fearsome Critters, Written by Henry H. Tryon • Illustrated by Margaret R. Tryon, CC0 | 111 KB |
 | card, colour | | **missing** |
 | `refs/squonk.json` | 5 reference pictures (credits; pictures fetched, not committed) | 2 KB |
