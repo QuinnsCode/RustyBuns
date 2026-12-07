@@ -13,10 +13,12 @@ export interface Ambient { wind: number; rain: number; night: number; birds: num
   /** In the Pine Barrens (0 or 1), and the hour: its whip-poor-wills call at dusk and before dawn, its tree frogs quonk after dark, and thunder rolls in its storms. */
   /** A deer or fox bolted this frame (trail-life.ts), and how near a campfire you are, 0 to 1: hoofbeats and a crackle (#7207). */
   startle?: boolean; fire?: number;
-  pines?: number; hour?: number }
+  pines?: number; hour?: number;
+  /** How near the Pine Barrens diner's neon sign you are, 0 to 1: its tubes hum (pines.ts neonHum). */
+  hum?: number }
 
 export function ambience(loudness: () => number) {
-  let ctx: AudioContext | null = null, out: GainNode | null = null, windG: GainNode | null = null, rainG: GainNode | null = null, cricketG: GainNode | null = null, waterG: GainNode | null = null, rumbleG: GainNode | null = null, windF: BiquadFilterNode | null = null;
+  let ctx: AudioContext | null = null, out: GainNode | null = null, windG: GainNode | null = null, rainG: GainNode | null = null, cricketG: GainNode | null = null, waterG: GainNode | null = null, rumbleG: GainNode | null = null, humG: GainNode | null = null, windF: BiquadFilterNode | null = null;
   let nextPop = 0, nextChirp = 0, nextBeat = 0, nextWhip = 4, nextFrog = 2, nextThunder = 6, heard: number | null = null;
 
   /** A loop of noise through a filter into a gain at 0. */
@@ -40,6 +42,11 @@ export function ambience(loudness: () => number) {
     cricketG = bed(ctx, out, "bandpass", 4200, 12, false).g;
     waterG = bed(ctx, out, "bandpass", 900, 0.8, false).g;
     rumbleG = bed(ctx, out, "lowpass", 110, 0.7, true).g;
+    // neon's hum: a buzzy 120 Hz (the mains twice over) with its overtones, softened, at 0 until you are near the sign
+    humG = new GainNode(ctx, { gain: 0 });
+    const buzz = new OscillatorNode(ctx, { type: "sawtooth", frequency: 120 });
+    buzz.connect(new BiquadFilterNode(ctx, { type: "lowpass", frequency: 900, Q: 0.7 })).connect(humG).connect(out);
+    buzz.start();
     return ctx;
   }
   /** A bird: two or three short swept notes. */
@@ -155,6 +162,7 @@ export function ambience(loudness: () => number) {
       cricketG.gain.setTargetAtTime(0.06 * a.night * (1 - a.rain) * (1 - a.near), t, k);
       rumbleG.gain.setTargetAtTime(0.5 * a.near, t, k);
       waterG.gain.setTargetAtTime(0.18 * a.water, t, k);
+      humG?.gain.setTargetAtTime(0.035 * (a.hum ?? 0) ** 2, t, k);
       if (vol <= 0) return;
       nextChirp -= dt;
       if (a.birds > 0 && (1 - a.night) > 0.3 && nextChirp <= 0) { chirp(c, vol); nextChirp = 1.5 + Math.random() * 6 / Math.min(3, a.birds); }
