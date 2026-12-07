@@ -6,21 +6,25 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { freePort } from "../../../scripts/chrome.ts";
 import { fakeEqosys, type Person } from "./eqosys-kit.ts";
 
-setDefaultTimeout(60_000);
+setDefaultTimeout(60_000); // slow: boots the dev server and runs real git clone/pull over HTTP
 
 const ada: Person = { id: "u_ada_folder", email: "ada@example.com", name: "Ada" };
 const eqosys = await fakeEqosys();
 const scratch = mkdtempSync(join(tmpdir(), "agentworld-folder-"));
-let server: ReturnType<typeof Bun.spawn>;
+let server: ReturnType<typeof Bun.spawn<"ignore", "pipe", "inherit">>;
 let base = "";
 beforeAll(async () => {
-  const port = await freePort();
-  base = `http://127.0.0.1:${port}`;
-  server = Bun.spawn(["bun", "scripts/dev.ts", "--port", String(port), "--with-parent"], { cwd: join(import.meta.dir, ".."), env: { ...process.env, EQOSYS_URL: eqosys.url }, stdout: "ignore", stderr: "inherit" });
-  for (let i = 0; i < 300; i++) { if (await fetch(`${base}/api/galaxy/plots`).then((r) => r.ok, () => false)) break; await Bun.sleep(100); }
+  // The dev server prints its URL once it listens: wait for that line, not a poll.
+  server = Bun.spawn(["bun", "scripts/dev.ts", "--port", "0", "--with-parent"], { cwd: join(import.meta.dir, ".."), env: { ...process.env, EQOSYS_URL: eqosys.url }, stdout: "pipe", stderr: "inherit", stdin: "ignore" });
+  const out = server.stdout.getReader();
+  for (let text = ""; !base;) {
+    const { value, done } = await out.read();
+    if (done) throw new Error(`the dev server stopped: ${text}`);
+    text += new TextDecoder().decode(value);
+    base = text.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0] ?? "";
+  }
 });
 afterAll(() => { server?.kill(); eqosys.stop(); rmSync(scratch, { recursive: true, force: true }); });
 
