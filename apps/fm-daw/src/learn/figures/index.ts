@@ -49,6 +49,11 @@ export const FIGURES = {
   "heat-chain": () => import("./heat-chain.ts"),
   "tube-push-pull": () => import("./tube-push-pull.ts"),
   "speaker-impedance": () => import("./speaker-impedance.ts"),
+  "opamp-seesaw": () => import("./opamp-seesaw.ts"),
+  "buffer-load": () => import("./buffer-load.ts"),
+  "tone-bend": () => import("./tone-bend.ts"),
+  "clip-hard-soft": () => import("./clip-hard-soft.ts"),
+  "pedal-flow": () => import("./pedal-flow.ts"),
 } satisfies Record<string, () => Promise<{ mount: MountFigure }>>;
 
 export type FigureId = keyof typeof FIGURES;
