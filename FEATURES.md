@@ -1125,6 +1125,18 @@ Learn's first Explore track, for kids to high school: five short lessons, each b
 
 </details>
 
+### Learn Explore: Circuits
+
+Learn's second Explore track: six short lessons on circuits, each with a toy. Give a lamp a steady push or a swinging one, and see which way the electrons go and which way current is counted. Pick a resistor and read the meter. Put two lamps in a row or side by side. Fill a capacitor and empty it again, at the real speed for its parts. Turn a tone up 10 dB at a time and hear it, with the power drawn as squares ten times bigger each step. Make a speaker's cone move, and hear the click of a steady push and the buzz of a swinging one. Each ends with "Want the real version?", a link to the Electrical engineering lesson it is the young twin of.
+
+<details><summary>More</summary>
+
+- The lessons are `apps/fm-daw/src/learn/explore/{push-flow,resistor,row-side,capacitor,decibels,speaker}.ts`, on the `explore-ee` card, and their toys are `toy-swing`, `toy-resist`, `toy-lamps`, `toy-fill`, `toy-loud` and `toy-buzz`. Lamps, wires, batteries, flowing electrons, traces and the Play button come from `toy-kit.ts`.
+- The tone and the buzz start only on a click, peak at 0.3 or less, and close their audio when the page leaves.
+- The journey test (`test/explore-journey.test.ts`) walks back to the board, opens the Circuits card and plays the resistor toy.
+
+</details>
+
 ### Learn how it works: What is an electron?
 
 Learn's Solid-state physics path starts with "What is an electron?". It opens on a zoom that plays by itself and that you can scrub: a guitar pedal, its board, a diode, the silicon crystal, one atom, then one electron's cloud, with the size of the view at each stop. The pedal, the board, the diode (cut open, its N and P halves showing), the crystal and the atom are the same models the other Learn lessons use. Then it says the ideas in plain words, shows the maths, works an example (how slowly electrons drift in a wire) and gives a short problem set with folded answers. It ends with a check in Q Builder and two links: "Why does that happen?" and "Where is it in our gear?".

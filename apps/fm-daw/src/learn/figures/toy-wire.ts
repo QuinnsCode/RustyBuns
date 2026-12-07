@@ -4,7 +4,7 @@
 // jiggling. The Push slider adds AA cells, 1.5 V each: more push, faster creep, a brighter lamp. Not to scale, and the
 // picture says so. Presets as data attributes: data-on="0|1" (default 1), data-push (volts, 0 to 9, default 4.5).
 import { choice, dataNumber, dataPick, ELECTRON, HOLE, legendItem, LOOK, note, palette, setReadout, slider } from "./figure-ui.ts";
-import { alongLoop, say, seeded, toyFrame, toyHeight } from "./toy-kit.ts";
+import { alongLoop, battery, lamp, say, seeded, toyFrame, toyHeight } from "./toy-kit.ts";
 
 const MAX = 9, N = 44;
 
@@ -34,19 +34,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
       g.stroke();
       // the lamp: glows as the flow grows (its power goes as the square of the push)
       const lx = (x0 + x1) / 2, glow = flow() ** 2;
-      if (glow > 0) {
-        const grad = g.createRadialGradient(lx, y0, r * 0.2, lx, y0, r * 3.2);
-        grad.addColorStop(0, `rgba(255, 214, 150, ${0.9 * glow})`);
-        grad.addColorStop(1, "rgba(255, 214, 150, 0)");
-        g.fillStyle = grad;
-        g.beginPath(); g.arc(lx, y0, r * 3.2, 0, 6.283); g.fill();
-      }
-      g.fillStyle = glow > 0 ? `rgb(${Math.round(60 + 195 * glow)}, ${Math.round(60 + 160 * glow)}, ${Math.round(60 + 90 * glow)})` : pal.panel;
-      g.strokeStyle = pal.soft;
-      g.lineWidth = 2;
-      g.beginPath(); g.arc(lx, y0, r, 0, 6.283); g.fill(); g.stroke();
-      g.beginPath(); g.moveTo(lx - r * 0.6, y0 + r * 0.2); g.lineTo(lx - r * 0.2, y0 - r * 0.4); g.lineTo(lx + r * 0.2, y0 + r * 0.2); g.lineTo(lx + r * 0.6, y0 - r * 0.4); g.stroke();
-      say(g, "lamp", lx, y0 - r - 12, { color: pal.text });
+      lamp(g, pal, lx, y0, r, glow);
       // the free electrons, each jiggling as it creeps (hidden inside the battery)
       for (const d of dots) {
         const [x, y] = alongLoop(loop, d.s);
@@ -58,16 +46,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
         g.beginPath(); g.arc(x + jx, y + jy, 3.6, 0, 6.283); g.fill();
       }
       // the battery: + (clay) on top, − (teal) below
-      const bw = 26;
-      g.fillStyle = pal.panel;
-      g.strokeStyle = pal.soft;
-      g.lineWidth = 2;
-      g.beginPath(); g.roundRect(x0 - bw / 2, bt, bw, bb - bt, 6); g.fill(); g.stroke();
-      g.fillStyle = HOLE; g.fillRect(x0 - bw / 2 + 3, bt + 3, bw - 6, (bb - bt) / 2 - 3);
-      g.fillStyle = ELECTRON; g.fillRect(x0 - bw / 2 + 3, ym, bw - 6, (bb - bt) / 2 - 3);
-      say(g, "+", x0, bt + (bb - bt) / 4, { px: 18, weight: 700, color: pal.bg });
-      say(g, "−", x0, bb - (bb - bt) / 4, { px: 18, weight: 700, color: pal.bg });
-      say(g, `battery ${push.toFixed(1)} V`, x0 + bw / 2 + 8, ym, { color: pal.text, align: "left" });
+      battery(g, pal, x0, bt, bb, `battery ${push.toFixed(1)} V`);
       // the switch: a lever across the gap, closed or lifted
       g.strokeStyle = pal.text;
       g.lineWidth = 5;

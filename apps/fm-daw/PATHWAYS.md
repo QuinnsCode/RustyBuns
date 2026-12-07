@@ -90,7 +90,7 @@ How to add an Explore lesson ([#7361](https://github.com/QuinnsCode/RustyBuns/is
 `EXPLORE_LESSONS` in `src/learn/explore.ts` where it goes in the track (that list is the order the card shows; never an
 import namespace). Fill in the `ExploreLesson` fields: `path` is the subject's Explore card (`explore-ee`,
 `explore-physics`, `explore-boards`, `explore-setup`); `toy` is one figure of its own, made on `src/learn/figures/toy-kit.ts`
-(big buttons or a real slider, teal electrons, clay for +, a still frame when `still`, a note saying what is not to
+(its `lamp`, `battery`, `wires`, `flowDots`, `traceLine` and `playButton` draw the usual parts; big buttons or a real slider, teal electrons, clay for +, a still frame when `still`, a note saying what is not to
 scale); 3 to 6 `steps`, one idea each, every one with a `figure` (the toy, or a real lesson's figure, started with `set`:
 its data attributes, which the top of each figure file names; a real lesson's figure comes in plain, with no readout, so no formula reaches the page); one `tryIt` on a real tool; and `real`, the concept
 lesson it is the young twin of. Short words, each new word in a `term` the first time, no formulas (a number with a unit
