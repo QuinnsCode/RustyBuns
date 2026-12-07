@@ -53,7 +53,6 @@
   "scripts/slowest.test.ts": 1,
   "scripts/stable.test.ts": 9,
   "scripts/steer-score.test.ts": 5,
-  "scripts/steer-vec.test.ts": 1,
   "scripts/task-specs.test.ts": 3,
   "scripts/test-bites.test.ts": 195,
   "scripts/test-times.test.ts": 1,

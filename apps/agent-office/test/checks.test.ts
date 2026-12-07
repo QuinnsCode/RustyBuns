@@ -81,7 +81,8 @@ test("a job that ran out of time: the bar says which test file it hung in (#1218
   const out = "test/a.test.ts:\n(pass) one\ntest/b.test.ts:\n";
   const said = (line: string) => ({ title: "hung", message: line.split("::")[2] });
   expect(hungOf([said(hung(out, ["test/a.test.ts", "test/b.test.ts"], 10, false))])).toBe("test/b.test.ts");
-  expect(hungOf([said(hung(out, ["test/a.test.ts", "test/b.test.ts", "test/c.test.ts"], 10, true))])).toBe("test/b.test.ts");
+  // with --parallel b had reported, so it finished: the hung file is one that never reported (#7145)
+  expect(hungOf([said(hung(out, ["test/a.test.ts", "test/b.test.ts", "test/c.test.ts"], 10, true))])).toBe("test/c.test.ts");
   expect(hungOf([said(hung("", ["test/c.test.ts", "test/d.test.ts"], 10, true))])).toBe("test/c.test.ts");
   expect(hungOf([said(hung("", [], 10, false))])).toBe("setup");
   expect(hungOf([{ title: "tests", message: "1 pass, 0 fail, 0 skip" }])).toBeUndefined();

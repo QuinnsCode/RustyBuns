@@ -9,16 +9,18 @@ tools and the rules.
 below that starts it, headless included: the Mac was forced off twice that night. Every Blender step goes through
 the Blender queue (`bun run blender`, `scripts/blender-queue.ts`, #6007) to the builder Mac (Bob), one job at a time:
 the scripts below queue themselves (`await queued()`), `runBlender` refuses to start Blender where `BUILDER_HOST`
-is set, and the guard hook turns a direct `blender` away. On 2026-11-23 a `bun run builder run` on Bob did not find
-`blender` on its `PATH`: a queue job fails "no Blender on Bob" until it does (or `BLENDER_PATH` points at it).
+is set, and the guard hook turns a direct `blender` away. Bare `blender` is not on Bob's `PATH` in a builder run;
+`findBlender()` finds `/Applications/Blender.app` there instead (or `BLENDER_PATH` points at another).
 `beast-refs.ts` stays on the office Mac (its judge runs `claude -p` here) and sends only its close-ups, one queue job
 each (`blender()` in the queue script). On Bob one Blender runs at a time across everything (#6035): a queue job, a
 test in a builder slot (`runBlender`) and the warm Blender below all take `~/.rustybuns/blender.lock` and wait their
 turn; `bun run blender` and the builder board name who holds it.
 
-Blender 5.2 LTS is at `/opt/homebrew/bin/blender` on the office Mac and is on `PATH`. The builder Mac (Bob)
-has it too ([MAC_SETUP.md](../../../MAC_SETUP.md)). The beast build runs on 5.2.0 only: 5.2.1 writes other GLB bytes from the same
-sheets (#4129), so `beasts.ts` stops on another version and says what to install. Every script starts it through `runBlender` in
+Bob has Blender 5.2.0 ([MAC_SETUP.md](../../../MAC_SETUP.md)); the agropelter (#7227) was the first beast built there
+through the queue. The office Mac still has a copy at `/opt/homebrew/bin/blender`, which must not run. The beast build
+runs on 5.2.0 only: 5.2.1 writes other GLB bytes from the same sheets (#4129), so `beasts.ts` stops on another version
+and says what to install. (#5759 planned to move the pin to 5.2.1 for Bob; Bob got 5.2.0 instead, so the pin and every
+committed GLB stay as they are.) Every script starts it through `runBlender` in
 `@rustybuns/cli/blender` (`-b --factory-startup --python-exit-code 1`, a failure throws its Traceback lines);
 `BLENDER_PATH` picks another Blender. Write a new tool on it, not on `Bun.spawn`.
 

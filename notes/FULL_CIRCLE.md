@@ -137,6 +137,28 @@ Done since 11-08: new game from a template (#4053), the shelf (#4054), the Libra
 measurement (#4056), the shared box host (#4083, #5515), and order items 1 to 4: Sign in with eqosys (#6700), each
 product shows the next step (#6703), the hosting interest list (#6701) and "Make an app in the eqoverse" (#6702).
 
+## Overnight 2026-11-30: calls that stand
+
+Order items 1 to 4 shipped that night in two PRs, both merged: **#6708** (codeSplitter: Continue with eqosys, and
+List it on eqosys after a deploy) and **#6710** (eqosys: the hosting ask, Make an app from Home, the loop's next-step
+lines). Every call, with the other options and the undo cost, is in
+[#6707](https://github.com/QuinnsCode/RustyBuns/issues/6707). Its one leftover, Make links adding `?signin=eqosys`
+(#6709), went out in #6710. Nearly every call is cheap to undo. These are the ones to know before changing the code:
+
+| Call | PR | Why look |
+| --- | --- | --- |
+| A codeSplitter account is linked to an eqosys sign-in only when eqosys says the email is verified; a verified eqosys email counts like GitHub or Google, handle grants and `ADMIN_EMAIL` included [[log]](https://github.com/QuinnsCode/RustyBuns/issues/6707#issuecomment-7273884549) | #6708 | Medium to undo: linked accounts stay linked |
+| An unverified eqosys email that matches an existing codeSplitter account is refused, not given a second account (emails are unique) [[log]](https://github.com/QuinnsCode/RustyBuns/issues/6707#issuecomment-7274007411) | #6708 | Differs from the lead's call; medium to undo |
+| The button shows only when `EQOSYS_ISSUER` is set: prod sets it, `office-preview` sets it empty, because eqosys hands a sign-in back only to the live address [[log]](https://github.com/QuinnsCode/RustyBuns/issues/6707#issuecomment-7274007411) | #6708 | No eqosys sign-in on a preview |
+| `?signin=eqosys` is followed by the page, not a server redirect, so the `#/…` part survives [[log]](https://github.com/QuinnsCode/RustyBuns/issues/6707#issuecomment-7274007411) | #6708 | Don't move it to a 302 |
+| The hosting ask and the two Ship choices show only on a studio's own games, not on QNTBR's apps or a pulled game; any studio member may ask, one ask per person per game [[log]](https://github.com/QuinnsCode/RustyBuns/issues/6707#issuecomment-7274088971) | #6710 | Who sees the ask |
+| The ask is personal data (consent): on the privacy page and in the download, gone with the account or studio, but with no withdraw button and no expiry [[log]](https://github.com/QuinnsCode/RustyBuns/issues/6707#issuecomment-7274088971) | #6710 | Privacy wording |
+| The ask is a plain form post (`/do/studio-host`), with no `eq_` tool or JSON API; only the super admin reads the **Hosting asks** list (newest 200) [[log]](https://github.com/QuinnsCode/RustyBuns/issues/6707#issuecomment-7274088971) | #6710 | Agents can't ask or read it |
+| "Deploy to my own Cloudflare" links to the deploy guide until #3978 builds the button [[log]](https://github.com/QuinnsCode/RustyBuns/issues/6707#issuecomment-7273884549) | #6710 | Swap the link when #3978 lands |
+
+The **List it on eqosys** card and the Qollab line are closed per repo or per game in this browser only
+(localStorage), not on the account.
+
 ## Overnight 2026-12-03: what it left
 
 The whole night, with every decision and report, is [#6974](https://github.com/QuinnsCode/RustyBuns/issues/6974).
