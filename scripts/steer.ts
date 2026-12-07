@@ -5,7 +5,6 @@
 //   bun run steer --text "..."       a task's own words ("issue #N" in them pulls that issue's body in, as task-specs does)
 //   bun run steer --eval             hold out the last 2 weeks of PRs and score the guesses against what happened
 //   bun run steer --sync             refresh the saved history now (a call does it itself when it is 6 hours old)
-//   bun run steer --dump docs.json   write the history as tasks, for scripts/steer-vec-exp.ts on the builder (#6200)
 //   bun run steer --train            fit v2 (scripts/steer-model.ts) on the saved history, score it against v1 on the newest fifth
 //   bun run steer --label N closed   the owner's word on issue N (rescoped, steered or closed): a label that wins over what happened
 //
@@ -168,15 +167,13 @@ export function steer(text: string, docs: Doc[], graph: ReturnType<typeof coChan
 
 const short = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 3)}...` : s);
 
-export type Finder = (past: Doc[], ix: ReturnType<typeof bm25Index>) => (text: string) => { doc: number; score: number }[];
-
-export function evaluate(docs: Doc[], days = 14, finder?: Finder, label = "") {
+export function evaluate(docs: Doc[], days = 14) {
   const cut = Date.now() - days * DAY;
   const past = docs.filter((d) => d.created < cut), held = docs.filter((d) => d.created >= cut && d.pr && d.ask);
-  const graph = coChange(past.map((d) => d.files)), ix = bm25Index(past.map((d) => d.text)), apps = areas(), find = finder?.(past, ix);
+  const graph = coChange(past.map((d) => d.files)), ix = bm25Index(past.map((d) => d.text)), apps = areas();
   let app = 0, appN = 0, file = 0, steered = 0, caught = 0, flagged = 0, flaggedRight = 0, runs = 0;
   for (const h of held) {
-    const c = steer(h.text.slice(0, h.ask), past, graph, apps, [], undefined, ix, find);
+    const c = steer(h.text.slice(0, h.ask), past, graph, apps, [], undefined, ix);
     if (h.merged && h.files.length) {
       appN++;
       if (c.app === h.app) app++;
@@ -188,7 +185,7 @@ export function evaluate(docs: Doc[], days = 14, finder?: Finder, label = "") {
     if (c.risky) { flagged++; if (h.steers >= 3) flaggedRight++; }
   }
   const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : "-");
-  console.log([`steer --eval${label}: the last ${days} days held out, ${past.length} older tasks to learn from`,
+  console.log([`steer --eval: the last ${days} days held out, ${past.length} older tasks to learn from`,
     `  right app in the top 1        ${pct(app, appN)} (${app} of ${appN} merged PRs)`,
     `  a touched file in the top 5   ${pct(file, appN)} (${file} of ${appN})`,
     `  risky vs steered 3+ times     caught ${caught} of ${steered} such runs; ${flaggedRight} of ${flagged} flagged runs were (${runs} runs with a session)`].join("\n"));
@@ -312,8 +309,6 @@ if (import.meta.main) {
   if (argv.includes("--sync") ||Date.now() - Number(getMeta(db, "synced") ?? 0) > 6 * HOUR) sync(db);
   if (argv.includes("--sync")) process.exit(0);
   const docs = load(db);
-  const dump = flag("--dump");
-  if (dump) { writeFileSync(dump, JSON.stringify(docs satisfies Doc[])); console.log(`wrote ${docs.length} tasks to ${dump}`); process.exit(0); }
   if (argv.includes("--eval")) { evaluate(docs, Number(flag("--days") ?? 14)); process.exit(0); }
   const n = Number(argv.find((a) => /^#?\d+$/.test(a))?.replace("#", ""));
   let text = flag("--text") ?? "", title = short(text.trim().split("\n")[0] ?? "", 80);

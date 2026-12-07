@@ -9,6 +9,13 @@ The models to copy are the starters: the **Hodag**, the **Squonk** and the **Jac
 (`bun scripts/beast-refs.ts --closeups hodag`). When a new model stands next to those three in the gallery, it
 must look like it came out of the same box.
 
+**Where this stands (owner, 2026-12-06).** The plan to rebuild the whole roster on the kit below (#5759) is closed.
+Beasts are now rebuilt one at a time, the worst first, from a reference picture (the owner's drawing when there is one),
+with front, side, three-quarter, head and feet views beside it before the PR (#7198; the lessons are in
+[MODEL-TOOLING.md](MODEL-TOOLING.md), "Lessons from the agropelter rebuild"). The rules on this page still say what
+a good beast looks like. The kit is one way to build a head, face and limbs, not the required way. Its open fixes (the
+upper lid, glad brows, the mouth, smooth heads, hooves and paws, the blink material) are listed on #7198.
+
 ## Why this page exists
 
 On 2026-11-22 the gallery held three styles at once: the chunky starters, a set of lean, small-headed
