@@ -23,7 +23,7 @@ import { link, members } from "./members.ts";
 import { countsOf, unlocksOf } from "./achievements.ts";
 import { newKey } from "@rustybuns/util/token";
 import type { Env as AppEnv } from "./env.ts";
-import { house, invitesOf, studiosOf } from "./studios.ts";
+import { house, inStudio, invitesOf, studiosOf } from "./studios.ts";
 import { markStaff, tally, visitorsOf } from "./visitors.ts";
 import { loadOf } from "./scale.ts";
 import { regionAt } from "@rustybuns/util/privacy";
@@ -94,10 +94,10 @@ const app = defineApp([
       if (!me) return see("/login");
       const tab = tabOf(new URL(request.url).searchParams.get("tab"));
       // Everything the page shows, read at once. Your spaces and party sit beside the library alone.
-      const [, [mine], hub, unlocks, everyone, , side] = await Promise.all([
+      const [, [mine], hub, unlocks, everyone, , side, maker] = await Promise.all([
         link(conf, me.id, null, regionAt(request)), members(conf, me.id), conf.HUB ? hubAsk(conf.HUB, atHome(me), { op: "state" }) : null,
         unlocksOf(conf, me.id), isAdmin(me, conf) ? members(conf) : null, isAdmin(me, conf) ? house(conf, me.id) : null,
-        tab === "library" ? sideOf(conf, me.id).catch(() => null) : null,
+        tab === "library" ? sideOf(conf, me.id).catch(() => null) : null, tab === "library" ? inStudio(conf, me.id) : false,
       ]);
       const invite = tab === "friends" ? await invitedBy(request, conf) : null;
       const ways = tab === "account" ? await waysOf(request, conf) : null;
@@ -109,7 +109,7 @@ const app = defineApp([
         tab === "studio" ? hostAsks(conf, me) : null, tab === "studio" ? myHostAsks(conf, me.id) : []]);
       const query = new URL(request.url).searchParams;
       return <Home ways={ways} social={providers(conf)} invite={invite} origin={new URL(request.url).origin} apps={apps} visitors={visitors} counts={counts} t0={phaseAt(new URL(request.url).searchParams.get("at"))} me={me} mine={mine} hub={shown} side={side} everyone={everyone} unlocks={unlocks}
-        error={query.get("e") ?? undefined} tab={tab} studios={studios} invites={invites}
+        error={query.get("e") ?? undefined} tab={tab} studios={studios} invites={invites} maker={maker}
         hosting={{ all: asks, mine: myAsks, said: query.get("asked") ?? "" }} making={query.get("new") === "1"}
         scale={everyone && tab === "scale" ? loadOf(new URL(request.url).searchParams) : null} />;
     }),
