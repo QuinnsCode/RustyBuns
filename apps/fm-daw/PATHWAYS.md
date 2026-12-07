@@ -125,8 +125,8 @@ Figures ready to use (each has a legend, sliders and a readout; the top of each 
   `data-wiring`, `data-amp`.
 
 Run the show's stops (the crew line on the Learn map): a stop is a concept lesson like the rest, built on our gear
-catalog and the gear package's checkers, and the Crew flow's step (`FLOWS` in `src/paths.ts`) links to it. The
-Speakers stop is `wire-a-stack`, the Crew flow's Speakers step; its "why" is `speaker-load`.
+catalog and the gear package's checkers. The Speakers stop is `wire-a-stack`, in the Electrical engineering path after
+`speaker-load` (its "why"). A flow step can link to a stop only once the door's Learn landing reaches it ([#7429](https://github.com/QuinnsCode/RustyBuns/issues/7429)).
 
 ## 2. STUDIO: QDAW
 
