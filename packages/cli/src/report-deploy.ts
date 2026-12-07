@@ -37,6 +37,18 @@ export async function versionHere(cwd = process.cwd()): Promise<string> {
   return sha ? `${v}+${sha}` : v;
 }
 
+/**
+ * The commit a deploy from `cwd` ships, when that is exactly what it ships: HEAD, with no uncommitted change to a
+ * tracked file anywhere in the repo (a package edit changes the app too). Undefined otherwise, or outside git.
+ */
+export function cleanCommit(cwd = process.cwd()): string | undefined {
+  const head = Bun.spawnSync(["git", "rev-parse", "HEAD"], { cwd, stdout: "pipe", stderr: "ignore" });
+  if (head.exitCode !== 0) return undefined;
+  const dirty = Bun.spawnSync(["git", "status", "--porcelain", "--untracked-files=no"], { cwd, stdout: "pipe", stderr: "ignore" });
+  if (dirty.exitCode !== 0 || dirty.stdout.toString().trim()) return undefined;
+  return head.stdout.toString().trim() || undefined;
+}
+
 /** Send one report. Answers a line for the deploy's log. */
 export async function reportDeploy(r: Report, env: Record<string, string | undefined> = process.env, send: typeof fetch = fetch): Promise<string> {
   const key = env.RB_DEPLOY_REPORT_KEY;

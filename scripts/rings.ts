@@ -19,6 +19,10 @@
 //   bun scripts/rings.ts rollback <ring> <app> <target> [--from <sha>]
 //                                                            downloads the saved build of the green before the ring's
 //                                                            current one (or before --from) into apps/<app>/dist/ring-<sha7>/
+//   bun scripts/rings.ts rollback <ring> <app> worker --name <worker> [--from <sha>] [--go]
+//                                                            finds the Worker version a deploy tagged with that green
+//                                                            commit and prints the `wrangler rollback`; --go runs it.
+//                                                            Needs a Cloudflare sign-in (#4519)
 //   bun scripts/rings.ts pick daily <sha>                    prints sha=<pick> and run=true|false: the newest commit at
 //                                                            or under <sha> with 3 green hourlies in a row (its own and
 //                                                            the next two), or a newer one when it and every commit
@@ -116,6 +120,27 @@ export function rollbackCandidates(history: Tested[], from?: string): string[] {
   if (!from) return greens.slice(1);
   const at = history.findIndex((c) => c.sha === from);
   return at < 0 ? [] : history.slice(at + 1).filter((c) => greens.includes(c.sha)).map((c) => c.sha);
+}
+
+/** `wrangler versions list --json`: a Worker's recent deployable versions, oldest first. A deploy tags each with the
+ * start of the clean commit it shipped (`versionProps` in packages/cli/src/gen/alchemy.ts, #4519). */
+export const Versions = arr(obj({
+  id: str(64, { re: /^[0-9a-f-]{36}$/ }),
+  annotations: opt(obj({ "workers/tag": opt(str(100)) })),
+}), 1000);
+type Version = Of<typeof Versions>[number];
+
+/** The Worker version to roll back to: the newest one tagged with the best candidate commit that has one. A tag under
+ * 7 characters names no commit. */
+export function versionFor(candidates: string[], versions: Version[]): { sha: string; id: string } | undefined {
+  for (const sha of candidates) {
+    const hit = versions.findLast((v) => {
+      const tag = v.annotations?.["workers/tag"];
+      return tag !== undefined && tag.length >= 7 && sha.startsWith(tag);
+    });
+    if (hit) return { sha, id: hit.id };
+  }
+  return undefined;
 }
 
 /** The markdown line for the failure issue. */
@@ -301,6 +326,34 @@ async function rollback(repo: string, ring: string, app: string, target: string,
   process.exit(1);
 }
 
+/** A Worker's rollback: Cloudflare keeps its recent versions, so it is `wrangler rollback <version>`, never a rebuild.
+ * Needs a Cloudflare sign-in (the owner's machine). Prints the plan; `go` runs it. */
+async function rollbackWorker(repo: string, ring: string, app: string, name: string, go: boolean, from?: string) {
+  from ??= await ringRef(repo, ring);
+  const head = (await Bun.$`gh api repos/${repo}/commits/main -q .sha`.quiet().text()).trim();
+  const candidates = rollbackCandidates(await history(repo, ring, head), from);
+  const cwd = appDir(app);
+  const list = await Bun.$`bunx wrangler versions list --name ${name} --json`.cwd(cwd).quiet().nothrow();
+  const text = list.stdout.toString();
+  if (list.exitCode !== 0 || !text.includes("[")) {
+    console.error(`wrangler versions list --name ${name} failed: signed in to Cloudflare, and is ${name} the Worker's name in the dashboard?\n${list.stderr.toString().trim()}`);
+    process.exit(1);
+  }
+  const hit = versionFor(candidates, Versions(JSON.parse(text.slice(text.indexOf("[")))));
+  if (!hit) {
+    console.error(`none of ${name}'s recent versions is tagged with a green commit on ring/${ring} older than ${from ? from.slice(0, 7) : "the newest"}: only a deploy from a clean tree tags its version (#4519)`);
+    process.exit(1);
+  }
+  const sha7 = hit.sha.slice(0, 7);
+  const cmd = ["bunx", "wrangler", "rollback", hit.id, "--name", name, "--message", `ring/${ring} rollback to ${sha7}`, "--yes"];
+  if (!go) {
+    console.log(`${name} would roll back to version ${hit.id} (commit ${sha7}). Run again with --go, or: ${cmd.join(" ")}`);
+    return;
+  }
+  await Bun.$`${cmd}`.cwd(cwd);
+  console.log(`${name} rolled back to version ${hit.id} (commit ${sha7}, the green before ${from ? from.slice(0, 7) : "the newest"})`);
+}
+
 if (import.meta.main) {
   help(import.meta.path);
   if (!process.argv[2]) {
@@ -317,6 +370,16 @@ if (import.meta.main) {
     if (!/^[a-z]+$/.test(ring) || !/^[\w-]+$/.test(app) || !/^[\w-]+$/.test(target) || (from !== undefined && !/^[0-9a-f]{40}$/.test(from))) {
       console.error("usage: bun scripts/rings.ts rollback <ring> <app> <target> [--from <40-char sha>]; --help");
       process.exit(2);
+    }
+    if (target === "worker") {
+      const n = process.argv.indexOf("--name");
+      const name = n > 0 ? process.argv[n + 1] ?? "" : "";
+      if (!/^[a-z0-9][a-z0-9_-]*$/.test(name)) {
+        console.error("usage: bun scripts/rings.ts rollback <ring> <app> worker --name <the Worker's name in Cloudflare> [--from <sha>] [--go]");
+        process.exit(2);
+      }
+      await rollbackWorker(repo, ring, app, name, process.argv.includes("--go"), from);
+      process.exit(0);
     }
     await rollback(repo, ring, app, target, from);
     process.exit(0);

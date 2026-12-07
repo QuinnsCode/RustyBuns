@@ -79,7 +79,7 @@ import { isProtected } from "./protect.ts";
 import { commitsBehindMain, protectedClassDrops, statefulDeletes, strayState } from "./guard.ts";
 import { checkSpend, costReport } from "./costs.ts";
 import { cloudflareEnv, cloudflareProblem, withAccount, realTokenCheck, realWrangler, wranglerCli, PINNED_WRANGLER } from "./cloudflare-auth.ts";
-import { logDeploy, reportDeploy, versionHere } from "./report-deploy.ts";
+import { cleanCommit, logDeploy, reportDeploy, versionHere } from "./report-deploy.ts";
 import { tidySourceMaps } from "./sourcemaps.ts";
 import { formatOfflinePlan, plannedResources } from "./offline-plan.ts";
 import { infraGraph, infraText } from "./infra.ts";
@@ -775,7 +775,10 @@ async function generate(opts: { adopt: boolean; stage?: string; dev?: boolean })
   if (cpu !== undefined && !(Number.isInteger(cpu) && cpu >= 10 && cpu <= 300_000)) throw new Error(`worker.cpuMs: ${cpu} isn't a whole number of ms from 10 to 300000`);
   await mkdir(".rustybuns", { recursive: true });
   const guests = (await loadGuests(stack, loadRawConfig)).map((g) => g.guest);
-  await Bun.write(".rustybuns/alchemy.run.ts", generateAlchemy(stack, guests, opts.dev ? undefined : opts.stage));   // a stage picks edge: "do" twins
+  // A real deploy tags its Worker version with the commit it ships, for `rings.ts rollback <ring> <app> worker`.
+  const commit = opts.dev || !cfg.worker ? undefined : cleanCommit();
+  if (!opts.dev && cfg.worker && !commit) console.log("uncommitted changes (or no git): this deploy's Worker version gets no commit tag, so rings.ts rollback can't pick it");
+  await Bun.write(".rustybuns/alchemy.run.ts", generateAlchemy(stack, guests, opts.dev ? undefined : opts.stage, commit));   // a stage picks edge: "do" twins
   console.log("wrote .rustybuns/alchemy.run.ts");
   await writeEnvSchema(cfg);
   if (!cfg.worker) return;   // box-only: no wrangler.jsonc
