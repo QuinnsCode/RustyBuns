@@ -836,6 +836,8 @@ function redraw() {
   send();
 }
 const peak = (wave: Float32Array) => wave.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+// The shared bar first: its account chip reads the login before myPedals' own sign-in takes an older page's one out of storage.
+const qs = mountShell({ search: "Add a pedal, load a board…" });
 const mine = myPedals();
 const host = rackHost({
   state: S,
@@ -863,7 +865,6 @@ const rack = mountRack(host, document.body, framed ? () => window.parent.postMes
 addCommands(rackCommands(host, rack));
 // The shared bar (shell.ts), so Q Amp's corners are the Green Room's: the room pill in its name slot, the scope in
 // tools, the mute in sound, the amp's settings in settings. Its search is the page's Cmd+K.
-const qs = mountShell({ search: "Add a pedal, load a board…" });
 mountWay("amp", { into: ".qs-name" });
 mountScope({ into: ".qs-tools" });
 const mute = iconButton("volume-2", "Mute the speakers", () => {

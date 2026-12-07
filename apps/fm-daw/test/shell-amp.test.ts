@@ -23,6 +23,7 @@ test.skipIf(!hasChrome)("Green Room to Q Amp: the logo, settings and account sta
   await waitFor(tab, "the Green Room", `!!window.qgreen && !!document.querySelector('.qs-settings .qs-cog') && ${SIGNED_IN}`, 60_000);
   const green = await tab.eval<number[][]>(BOXES);
 
+  await tab.eval(SIGN_IN);
   await load(chrome.cdp, tab, `${vite.url}amp.html`, 0);
   await waitFor(tab, "Q Amp", `!!window.qamp && !!document.querySelector('.qs-settings .qs-cog') && !!document.querySelector('.qs-name #qs-way') && !!document.querySelector('.qs-tools #q-scope') && ${SIGNED_IN}`, 60_000);
   const amp = await tab.eval<number[][]>(BOXES);
