@@ -55,8 +55,9 @@ export const mount: MountFigure = (el, { still }) => mountFrame(el, {
     };
     wave(1, COLOR.dim, 1.5);
     wave(ratio, COLOR.pine, 3);
-    const db = ratio > 0 ? `${dbVolts(ratio).toFixed(1)} dB` : "silent";
-    text(g, `Vout / Vin = ${ratio.toFixed(3)}  (${db})`, (wx0 + wx1) / 2, h - 12, { size: 13 });
-    text(g, `R2 ∥ load = ${si(r2 === 0 ? 0 : (r2 * rl) / (r2 + rl), "Ω")}`, (wx0 + wx1) / 2, 22, { size: 12, color: COLOR.dim });
+    const db = ratio > 0 ? `${dbVolts(ratio).toFixed(1).replace("-", "−")} dB` : "silent";
+    const narrow = w < 520, tx = narrow ? w / 2 : (wx0 + wx1) / 2;
+    text(g, `Vout / Vin = ${ratio.toFixed(3)}  (${db})`, tx, h - 12, { size: 13 });
+    text(g, `${narrow ? "R2 with the load" : "R2 and the load in parallel"}: ${si(r2 === 0 ? 0 : (r2 * rl) / (r2 + rl), "Ω")}`, tx, 22, { size: 12, color: COLOR.dim });
   },
 });

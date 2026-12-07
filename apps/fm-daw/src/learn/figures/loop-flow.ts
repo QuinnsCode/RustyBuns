@@ -18,7 +18,7 @@ export const mount: MountFigure = (el, { still }) => {
     legend: [{ color: COLOR.pine, text: "electrons" }, { color: COLOR.clay, text: "conventional current (+ to −)" }, { color: COLOR.ink, text: "voltage of the source" }],
     controls: [
       { name: "Peak voltage", min: 0, max: 9, step: 0.1, value: 4.5, show: (x) => `${x.toFixed(1)} V` },
-      { name: "Swing (slowed down)", min: 0, max: 2, step: 0.05, value: 0.5, show: (x) => (x === 0 ? "DC" : `${x.toFixed(2)} per second`) },
+      { name: "Swing", min: 0, max: 2, step: 0.05, value: 0.5, show: (x) => (x === 0 ? "DC" : `${x.toFixed(2)} a second, slowed`) },
     ],
     draw: ({ g, w, h, values }, sec) => {
       const [peak = 0, hz = 0] = values;
@@ -42,6 +42,9 @@ export const mount: MountFigure = (el, { still }) => {
       };
       g.strokeStyle = COLOR.clay; g.lineWidth = 3;
       g.strokeRect(x0, y0, lw, lh);
+      // the electrons
+      g.fillStyle = COLOR.pine;
+      for (const d of dots) { const [x, y] = at(d + shift); g.beginPath(); g.arc(x, y, 4, 0, 6.283); g.fill(); }
       // the source on the left side, the resistor on the right
       const my = (y0 + y1) / 2;
       g.fillStyle = "#0b0e14"; g.fillRect(x0 - 16, my - 22, 32, 44); g.fillRect(x1 - 12, my - 26, 24, 52);
@@ -60,13 +63,10 @@ export const mount: MountFigure = (el, { still }) => {
       for (let i = 0; i <= 8; i++) { const y = my - 22 + (i * 44) / 8, x = x1 + (i === 0 || i === 8 ? 0 : i % 2 ? 8 : -8); if (i) g.lineTo(x, y); else g.moveTo(x, y); }
       g.stroke();
       text(g, "1 kΩ", x1 - 14, my + 4, { align: "right", size: 12 });
-      // the electrons
-      g.fillStyle = COLOR.pine;
-      for (const d of dots) { const [x, y] = at(d + shift); g.beginPath(); g.arc(x, y, 4, 0, 6.283); g.fill(); }
       // the conventional current: clockwise when the top terminal is +, the other way when it swings negative
       const cy = y0 - 14, mid = (x0 + x1) / 2, len = Math.min(lw * 0.3, 90) * Math.min(1, Math.abs(amps) / 0.009 + 0.25);
       if (Math.abs(amps) > 1e-6) { const s = Math.sign(amps); arrow(g, mid - (s * len) / 2, cy, mid + (s * len) / 2, cy, COLOR.clay); }
-      text(g, `V = ${vNow.toFixed(2)} V   I = V / R = ${si(amps, "A")}`, mid, y1 + 22, { size: 13 });
+      text(g, `V = ${vNow.toFixed(2)} V   I = V / R = ${si(amps, "A")}`.replaceAll("-", "−"), mid, y1 + 22, { size: 13 });
 
       // the trace: the source's voltage over the last 2 s
       const cx0 = wide ? w * 0.6 : 26, cx1 = w - 18, cy0 = wide ? 40 : y1 + 44, cy1 = h - 12;
@@ -75,14 +75,14 @@ export const mount: MountFigure = (el, { still }) => {
       g.strokeRect(cx0, cy0, cx1 - cx0, cy1 - cy0);
       g.beginPath(); g.moveTo(cx0, zero); g.lineTo(cx1, zero); g.stroke();
       text(g, "0 V", cx0 + 4, zero - 4, { align: "left", size: 11, color: COLOR.dim });
-      const mark = (v: number, name: string) => {
+      const mark = (v: number, name: string, below = false) => {
         g.setLineDash([4, 4]); g.strokeStyle = COLOR.dim;
         g.beginPath(); g.moveTo(cx0, zero - v * k); g.lineTo(cx1, zero - v * k); g.stroke(); g.setLineDash([]);
-        text(g, name, cx1 - 4, zero - v * k - 4, { align: "right", size: 11, color: COLOR.dim });
+        text(g, name, cx1 - 4, zero - v * k + (below ? 13 : -4), { align: "right", size: 11, color: COLOR.dim });
       };
       if (hz > 0 && peak > 0) {
         mark(peak, `peak ${peak.toFixed(1)} V`);
-        mark(peak / Math.SQRT2, `RMS ${(peak / Math.SQRT2).toFixed(2)} V`);
+        mark(peak / Math.SQRT2, `RMS ${(peak / Math.SQRT2).toFixed(2)} V`, true);
         if (wide || h > 300) text(g, `peak-to-peak ${(2 * peak).toFixed(1)} V`, (cx0 + cx1) / 2, cy1 - 6, { size: 11, color: COLOR.dim });
       }
       g.strokeStyle = COLOR.ink; g.lineWidth = 2; g.beginPath();

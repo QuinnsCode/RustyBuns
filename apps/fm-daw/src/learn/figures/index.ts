@@ -11,6 +11,10 @@ export type MountFigure = (el: HTMLElement, opts: FigureOptions) => () => void;
 export const FIGURES = {
   "electron-zoom": () => import("./electron-zoom.ts"),
   "wire-drift": () => import("./wire-drift.ts"),
+  "loop-flow": () => import("./loop-flow.ts"),
+  "stretch-wire": () => import("./stretch-wire.ts"),
+  "divider-pot": () => import("./divider-pot.ts"),
+  "db-ladder": () => import("./db-ladder.ts"),
 } satisfies Record<string, () => Promise<{ mount: MountFigure }>>;
 
 export type FigureId = keyof typeof FIGURES;

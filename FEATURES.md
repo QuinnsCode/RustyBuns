@@ -1125,6 +1125,18 @@ Learn's Solid-state physics path starts with "What is an electron?". It opens on
 
 </details>
 
+### Learn how it works: Circuit basics, first half
+
+Learn's Electrical engineering path has four lessons on circuit basics: Voltage and current, Ohm's law and power, Series, parallel and the voltage divider, and Decibels. Each one opens on a picture you can play with: charge going round a loop that you turn from DC to AC, a wire you stretch, thin or heat while the current and the heat change, a volume pot that shrinks a wave and gets loaded by the next input, and a ladder from a whisper to a PA stack, where each rung is ten times the power. Then come the plain words, the maths, a worked example with numbers from real gear, problems with folded answers and one check in Q Builder.
+
+<details><summary>More</summary>
+
+- The lessons are `src/learn/lessons/voltage-current.ts`, `ohms-law.ts`, `series-parallel.ts` and `decibels.ts`. Each "Why does that happen?" goes one stop down: to the electron, to bands, and twice to Ohm's law.
+- The figures are `src/learn/figures/loop-flow.ts`, `stretch-wire.ts`, `divider-pot.ts` and `db-ladder.ts`. They share one frame (`ee-kit.ts`: a canvas, a legend and a range input for each control) and their maths (`ee-maths.ts`, checked by `test/ee-maths.test.ts`).
+- Each simplification is stated in the lesson: a speaker as an 8 Ω resistor, a pickup as a 7 kΩ resistance, an LED's drop as a fixed 2.0 V, lumped circuits at audio frequencies, and "+10 dB sounds about twice as loud" as a rule of thumb.
+
+</details>
+
 ### The Book speaks up while you walk
 
 After you have walked a while, the Book speaks unasked, in blood ink that bleeds out of its edge and writes across the top of the screen. Sometimes it says where to go next. Sometimes it is only hungry for more creatures. It never speaks close to a fight or a story scene, and it never pauses the game.

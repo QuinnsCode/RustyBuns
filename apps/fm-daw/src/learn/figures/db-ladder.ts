@@ -54,7 +54,7 @@ export const mount: MountFigure = (el, { still }) => mountFrame(el, {
     const steps = (level - LOW) / 10, times = 10 ** steps;
     const pow = times >= 1e3 ? sciText(times) : times.toFixed(times < 10 ? 1 : 0);
     const pa = splToPascals(level);
-    const a = `${pow} × the power of a whisper`, b = `about ${(2 ** steps).toFixed(steps < 3 ? 1 : 0)} × as loud · ${pa < 1 ? `${(pa * 1000).toPrecision(2)} mPa` : `${pa.toPrecision(2)} Pa`}`;
+    const a = `${pow} × the power of a whisper`, b = `about ${(2 ** steps).toFixed(steps < 3 ? 1 : 0)} × as loud · ${pa < 1 ? `${Number((pa * 1000).toPrecision(2))} mPa` : `${Number(pa.toPrecision(2))} Pa`}`;
     if (narrow) { text(g, a, w / 2, h - 24, { size: 12 }); text(g, b, w / 2, h - 8, { size: 12 }); }
     else text(g, `${a} · ${b}`, w / 2, h - 10, { size: 13 });
   },
