@@ -39,3 +39,4 @@ export { lesson as boardTest } from "./board-test.ts";
 export { lesson as microcontroller } from "./microcontroller.ts";
 export { lesson as adcDac } from "./adc-dac.ts";
 export { lesson as firmware } from "./firmware.ts";
+export { lesson as midi } from "./midi.ts";

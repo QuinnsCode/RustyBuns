@@ -1255,6 +1255,17 @@ Five more lessons end Learn's Computer engineering path, from a bare board to Q 
 
 </details>
 
+### Learn how it works: MIDI, what travels on the wire
+
+One more stop after Firmware on the Computer engineering path. "MIDI: what travels on the wire" opens on one message drawn bit by bit: pick a note-on, a note-off, running status, a clock, start, stop, a song position or a clock landing inside a note-on, and watch each byte's start bit, eight bits smallest first and stop bit go by, with what Q Keys does with it. Then the current loop through Q Keys' own opto input and why it is light, status and data bytes, channels, running status, real-time bytes, the clock at 24 a beat and song position, each worked on Q Keys' real parts and firmware.
+
+<details><summary>More</summary>
+
+- The numbers are in `apps/fm-daw/src/learn/figures/midi-maths.ts`, checked by `test/learn-midi-maths.test.ts`: 32 µs a bit, 320 µs a byte, at most 1 041 three-byte messages a second, about 5.30 mA in the loop (the sender's two 220 Ω and the LED's 1.5 V are typical values, said so), 20.83 ms a clock at 120 bpm, the ATtiny1614's baud register of 2 560.
+- The check is in the gear room: Q Keys' Clock into Q Steps, counting steps for each Div setting.
+
+</details>
+
 ### Learn how it works: transistors, tubes and clipping
 
 Solid-state physics has four more lessons: "How does a transistor amplify?" (the BJT), "How does a field switch a current?" (the FET), "How does a vacuum tube amplify?" and "Why do tubes and transistors distort differently?". Each opens on a picture you can move. A transistor cut open pours electrons from emitter to collector as you turn up the base current. A MOSFET's channel lights up as the gate passes its threshold. A tube's cathode boils off electrons that the grid steers to the plate, and they stop when you cut the heater. One sine goes through a tube stage and a transistor stage side by side, with each one's harmonics as bars. Each lesson has worked numbers from our own gear and a check on Q Amp or Q Builder.
