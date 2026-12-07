@@ -28,7 +28,7 @@ test.skipIf(!hasChrome)("wire two subs on one channel in parallel and then in se
     expect(await readout()).toContain("under its floor");
     await press("series");
     expect(await readout()).toContain("5.33 Ω");
-    expect(await readout()).toContain("600 W of the 6000 W");
+    expect(await readout()).toContain("600 W; it is rated for 6000 W");
     expect(await page<string>(`document.querySelector(".lc-why a").getAttribute("href")`)).toBe("/learn.html?lesson=speaker-load");
     // nothing is wider than the phone
     expect(await page<number>("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
