@@ -17,6 +17,8 @@ declare namespace Cloudflare {
     };
     ARCHIVE?: Bucket;
     DAILY_CALLS?: string;
+    /** The MCP door's rate limit, per address (src/mcp.ts). */
+    MCP_LIMIT?: { limit(o: { key: string }): Promise<{ success: boolean }> };
     /** Where eqosys is, for the cron's read of the prompt posts (src/board.ts). Unset, the live one. */
     EQOSYS_URL?: string;
     /** eqosys's Worker, bound when it is deployed beside this one. */
