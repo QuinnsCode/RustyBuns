@@ -10,6 +10,12 @@ import { lesson as conductors } from "./explore/conductors.ts";
 import { lesson as silicon } from "./explore/silicon.ts";
 import { lesson as diode } from "./explore/diode.ts";
 import { lesson as squash } from "./explore/squash.ts";
+import { lesson as pushFlow } from "./explore/push-flow.ts";
+import { lesson as resistor } from "./explore/resistor.ts";
+import { lesson as rowSide } from "./explore/row-side.ts";
+import { lesson as capacitor } from "./explore/capacitor.ts";
+import { lesson as decibels } from "./explore/decibels.ts";
+import { lesson as speaker } from "./explore/speaker.ts";
 import { lesson as sound } from "./explore/sound.ts";
 import { lesson as mic } from "./explore/mic.ts";
 import { lesson as gain } from "./explore/gain.ts";
@@ -41,6 +47,7 @@ export interface ExploreLesson {
 /** Every Explore lesson, in the order each subject's card shows them. */
 export const EXPLORE_LESSONS: readonly ExploreLesson[] = [
   electricity, conductors, silicon, diode, squash,
+  pushFlow, resistor, rowSide, capacitor, decibels, speaker,
   // Make it loud (#7422)
   sound, mic, gain, hum, filter,
 ];

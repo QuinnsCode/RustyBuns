@@ -1126,6 +1126,18 @@ Learn's first Explore track, for kids to high school: five short lessons, each b
 
 </details>
 
+### Learn Explore: Circuits
+
+Learn's second Explore track: six short lessons on circuits, each with a toy. Give a lamp a steady push or a swinging one, and see which way the electrons go and which way current is counted. Pick a resistor and read the meter. Put two lamps in a row or side by side. Fill a capacitor and empty it again, at the real speed for its parts. Turn a tone up 10 dB at a time and hear it, with the power drawn as squares ten times bigger each step. Make a speaker's cone move, and hear the click of a steady push and the buzz of a swinging one. Each ends with "Want the real version?", a link to the Electrical engineering lesson it is the young twin of.
+
+<details><summary>More</summary>
+
+- The lessons are `apps/fm-daw/src/learn/explore/{push-flow,resistor,row-side,capacitor,decibels,speaker}.ts`, on the `explore-ee` card, and their toys are `toy-swing`, `toy-resist`, `toy-lamps`, `toy-fill`, `toy-loud` and `toy-buzz`. Lamps, wires, batteries, flowing electrons, traces and the Play button come from `toy-kit.ts`.
+- The tone and the buzz start only on a click, peak at 0.3 or less, and close their audio when the page leaves.
+- The journey test (`test/explore-journey.test.ts`) walks back to the board, opens the Circuits card and plays the resistor toy.
+
+</details>
+
 ### Learn Explore: Make it loud
 
 Learn's sound and signals track for kids to high school: five short lessons, each with a toy you can hear. Watch a speaker cone push air into waves while each bit of air only rocks in place, and change the pitch and the size. Follow a sound into a microphone, along the cable as a signal, and out of a speaker, then pull the cable out. Turn the gain up until the wave is cut off. Hear mains hum ride on a guitar note, and break the ground loop. Put a filter on a buzzy note and watch which pitches it turns down. A sound plays only after you press Play, fades in and out, stays quiet and has a Stop. Each lesson ends with "Want the real version?". No account needed.
