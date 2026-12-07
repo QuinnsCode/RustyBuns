@@ -41,7 +41,9 @@ import { BUILD_LESSON, clipperNow } from "./build-lesson.ts";
 import { AMP_SLOT, freshOrder, grip, isMachine, loadChip, MACHINES, moveTo, tidyOrder, type MachineId } from "./pedalboard.ts";
 import { freshLoop, KnobsGuard, LoopGuard } from "./loop-state.ts";
 import { addCommands } from "@rustybuns/util/commands";
-import { mountPalette } from "@rustybuns/util/palette";
+import { mountShell, settingsMenu } from "../shell.ts";
+import { mountWay } from "../way.ts";
+import { mountScope } from "../scope-button.ts";
 import { rackHost } from "../rack/host.ts";
 import { mountRack } from "../rack/view.ts";
 import { rackCommands } from "../rack/commands.ts";
@@ -134,6 +136,8 @@ const save = () => {
 };
 /** Taking up another window's save: nothing is written back, or the two would answer each other for ever. */
 let following = false;
+/** The mute in the shared bar's sound slot: the speakers silent, the level kept. */
+let muted = false;
 const loopOf = () => (S.loop ??= freshLoop());
 const ampOf = (id: string): AmpDef => AMPS.find((a) => a.id === id) ?? AMPS[0];
 
@@ -285,7 +289,7 @@ function settings(): AmpSettings {
 const patched = (s: AmpSettings): AmpSettings => (sound.pedals ? s : { ...s, pedal: null, drive: 0 });
 /** The speakers' level: silent when nothing cabled reaches them through the amp. */
 function setLevel() {
-  if (out && ctx) out.gain.setTargetAtTime(sound.audible ? dbToGain(S.level) : 0, ctx.currentTime, 0.02);
+  if (out && ctx) out.gain.setTargetAtTime(sound.audible && !muted ? dbToGain(S.level) : 0, ctx.currentTime, 0.02);
 }
 function send() {
   save();
@@ -417,7 +421,7 @@ async function start() {
     takeScope(m.scope);
     watchLoad(meter);
   });
-  out = new GainNode(ctx, { gain: sound.audible ? dbToGain(S.level) : 0 });
+  out = new GainNode(ctx, { gain: sound.audible && !muted ? dbToGain(S.level) : 0 });
   analyser = new AnalyserNode(ctx, { fftSize: 16384, smoothingTimeConstant: 0.6, minDecibels: -110, maxDecibels: -10 });
   node.connect(analyser);
   inMeter = new AnalyserNode(ctx, { fftSize: inWave.length });
@@ -524,7 +528,6 @@ function build() {
     save();
   });
   const bar = h("header", "bar",
-    h("div", "brand", h("span", "q", "Q"), h("span", "", "AMP")),
     h("div", "group", ...sourceButtons, devices), bypass,
     h("label", "group", icon("volume-2", 16), level), load, hop, latency, h("span", "spacer"), rackBtn, stageBtn, boardBtn, layout);
 
@@ -858,7 +861,25 @@ const host = rackHost({
 });
 const rack = mountRack(host, document.body, framed ? () => window.parent.postMessage({ type: "q-rack-close" } satisfies ReturnType<typeof RackClose>, location.origin) : null);
 addCommands(rackCommands(host, rack));
-mountPalette({ button: true, placeholder: "Add a pedal, load a board…" });
+// The shared bar (shell.ts), so Q Amp's corners are the Green Room's: the room pill in its name slot, the scope in
+// tools, the mute in sound, the amp's settings in settings. Its search is the page's Cmd+K.
+const qs = mountShell({ search: "Add a pedal, load a board…" });
+mountWay("amp", { into: ".qs-name" });
+mountScope({ into: ".qs-tools" });
+const mute = iconButton("volume-2", "Mute the speakers", () => {
+  muted = !muted;
+  mute.setAttribute("aria-pressed", String(muted));
+  mute.replaceChildren(icon(muted ? "volume-x" : "volume-2"));
+  setLevel();
+});
+mute.setAttribute("aria-label", "Mute");
+mute.setAttribute("aria-pressed", "false");
+qs.slot("sound").append(mute);
+settingsMenu(qs, [
+  { label: "Clean: 4× oversampling", run: () => setQuality("hq") },
+  { label: "Eco: 2×, half the work", run: () => setQuality("eco") },
+  { label: "Pedal rack", run: () => rack.open() },
+]);
 // The same board in another window (a Q Amp tab beside the rack over Qollab Studio): its changes land here as they happen.
 window.addEventListener("storage", (e) => {
   if (e.key !== KEY || !e.newValue) return;
