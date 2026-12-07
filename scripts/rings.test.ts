@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { expressByOwner, previewApps, rangeLine, ringLines, rollbackCandidates, savesBuilds, sinceLastGreen, soaked, soakedLanes, laneLine, type Commit, type LabelEvent, type Tested } from "./rings.ts";
+import { expressByOwner, previewApps, rangeLine, ringLines, rollbackCandidates, savesBuilds, versionFor, Versions, sinceLastGreen, soaked, soakedLanes, laneLine, type Commit, type LabelEvent, type Tested } from "./rings.ts";
 
 const sha = (c: string) => c.repeat(40);
 const [a, b, c, d] = ["a", "b", "c", "d"].map(sha) as [string, string, string, string];
@@ -39,6 +39,27 @@ test.each<[string, string | undefined, string[]]>([
   ["a SHA that scrolled out of view", "9".repeat(40), []],
 ])("rollbackCandidates: %s", (_, from, want) => {
   expect(rollbackCandidates(line, from)).toEqual(want);
+});
+
+test("versionFor: the Worker version a green commit deployed (#4519)", () => {
+  const id = (n: number) => `0000000${n}-0000-4000-8000-000000000000`;
+  // wrangler's list, oldest first; tags are the start of the commit
+  const versions = Versions([
+    { id: id(1), annotations: { "workers/tag": f.slice(0, 12) } },
+    { id: id(2), annotations: { "workers/tag": d.slice(0, 12) }, metadata: { created_on: "2026-12-06T00:00:00Z" } },
+    { id: id(3) },
+    { id: id(4), annotations: { "workers/tag": "dd" } },
+    { id: id(5), annotations: { "workers/tag": d.slice(0, 12) } },
+  ]);
+  // the best candidate wins, and a redeploy of it means its newest version
+  expect(versionFor([d, f], versions)).toEqual({ sha: d, id: id(5) });
+  // a candidate never deployed falls through to the next
+  expect(versionFor([b, f], versions)).toEqual({ sha: f, id: id(1) });
+  // a short tag names no commit, an untagged version nothing
+  expect(versionFor([b], versions)).toBeUndefined();
+  // the wrong shape is refused, not guessed at
+  expect(() => Versions([{ id: "not-a-version", annotations: {} }])).toThrow();
+  expect(() => Versions({ id: id(1) })).toThrow();
 });
 
 const G = "SUCCESS", R = "FAILURE";

@@ -910,6 +910,10 @@ test("version, access, turnstile: a gradual rollout, Access in front, a widget m
   expect(prod).toContain(`  version: {"traffic":50},`);
   const plain = generateAlchemy(c({}));
   for (const s of ["version:", "access:", "Turnstile"]) expect(plain).not.toContain(s);
+  // A real deploy's clean commit rides on the version as its tag (#4519): alone it is a plain full deploy; a rollout keeps its traffic.
+  const sha = "0123456789abcdef0123456789abcdef01234567";
+  expect(generateAlchemy(c({}), [], undefined, sha)).toContain(`  version: {"tag":"0123456789ab","message":"commit 0123456789ab"},  // the commit, for rings.ts rollback`);
+  expect(generateAlchemy(all, [], undefined, sha)).toContain(`  version: {"tag":"0123456789ab","message":"commit 0123456789ab","traffic":10,"alias":"canary"},`);
   // The desktop host gets the always-pass test keys under the same names.
   const ts = c({ turnstile: { domains: ["g.example.com"], siteKey: "SITE" } });
   for (const desk of [desktopEntry(ts), spaEntry(ts)]) {

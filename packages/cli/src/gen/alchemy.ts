@@ -4,7 +4,7 @@
 // Cloudflare.InferEnv. The generated file is readable and committable; the
 // eject path is "keep this file, delete the config".
 
-import { hyperdriveUrlEnv, turnstileEnv, workerName, type AiGateway, type WorkerAccess, type Binding, type RustyBunsConfig } from "../config.ts";
+import { hyperdriveUrlEnv, turnstileEnv, workerName, type AiGateway, type WorkerAccess, type WorkerVersion, type Binding, type RustyBunsConfig } from "../config.ts";
 import { BOX_DIR, RAILWAY_DATA, RAILWAY_DIR, boxDefaults, railwayDefaults, type BoxGuest } from "../box.ts";
 import { checkWheel, mintedSecrets } from "../wheel.ts";
 import { isProtected, workerKept } from "../protect.ts";
@@ -192,10 +192,26 @@ function edgeRoutes(edge: RustyBunsConfig["targets"]["edge"]): { pattern: string
   return routes;
 }
 
+/** How much of the commit a version's tag keeps: unique in this repo, and short enough for Cloudflare's tag field. */
+export const COMMIT_TAG = 12;
+
+/**
+ * The Worker's `version` prop: worker.version (a gradual rollout) plus the commit this deploy ships as its tag and
+ * message, so `bun scripts/rings.ts rollback <ring> <app> worker` can find the version a green commit deployed and
+ * `wrangler rollback` to it. A tag alone, with no traffic, is a full deploy like any other. worker.version's own tag
+ * or message wins.
+ */
+export function versionProps(v: WorkerVersion | undefined, commit: string | undefined): Partial<WorkerVersion> | undefined {
+  if (!commit) return v;
+  const tag = commit.slice(0, COMMIT_TAG);
+  return { tag, message: `commit ${tag}`, ...v };
+}
+
 /** `guests`: the apps sharing a Hetzner box (`targets.box.apps`, read by loadGuests). */
 /** `stage`: the stage this stack deploys (unset: the config as written, or rustybuns dev). A hyperdrive with `edge: "do"`
  *  reaches the Durable Object only in an EPHEMERAL stage, so it needs the name. */
-export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] = [], stage?: string): string {
+/** `commit`: the clean commit a real deploy ships, tagged on the Worker version (see versionProps). */
+export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] = [], stage?: string, commit?: string): string {
   // Edge is on when asked for, or when nothing else is (configs from before targets.box).
   const edge = !!c.targets.edge || !c.targets.box;
   if (edge && !c.worker) throw new Error("this config has no worker section (desktop-only app); there is no edge stack to generate");
@@ -353,7 +369,9 @@ export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] 
     if (w.placement) wb.push(`  placement: ${JSON.stringify(w.placement)},  // Smart Placement: run near D1 and the Durable Objects`);
     if (w.codeUpdate) wb.push(`  codeUpdateStrategy: ${JSON.stringify(w.codeUpdate === "immediate" ? { mode: "immediate" } : { mode: "deferred", maxDelay: `${w.codeUpdate.maxDelay} seconds` })},  // worker.codeUpdate: busy Durable Objects`);
     // worker.version: a gradual rollout. Alchemy refuses one that changes Durable Object classes.
-    if (w.version) wb.push(`  version: ${JSON.stringify(w.version)},  // worker.version: gradual rollout`);
+    // With no traffic it is a plain full deploy that only carries the commit tag.
+    const version = versionProps(w.version, commit);
+    if (version) wb.push(`  version: ${JSON.stringify(version)},  // ${w.version ? "worker.version: gradual rollout" : "the commit, for rings.ts rollback"}`);
     if (w.access) wb.push(`  access: ${JSON.stringify(accessProps(w.access))},  // worker.access: Cloudflare Access in front`);
     if (w.crons?.length) wb.push(`  crons: ${JSON.stringify(w.crons)},  // Cron Triggers: the Worker exports scheduled()`);
     if (w.observability || w.redactQueryStrings) wb.push(`  observability: ${JSON.stringify(observability(w))},`);
