@@ -15,7 +15,9 @@ import "../brand.css";
 import "./rooms.css";
 import { esc } from "@rustybuns/util";
 import { addCommands } from "@rustybuns/util/commands";
-import { mountPalette } from "@rustybuns/util/palette";
+import { mountShell, settingsMenu } from "../shell.ts";
+import { mountScope } from "../scope-button.ts";
+import { followTheme, saveTheme } from "../ui/theme.ts";
 import { SOURCES } from "./sources.ts";
 import { check, oneOf } from "@rustybuns/util/guard";
 import { boothMiddle, builtLink, DECOR, DECOR_KINDS, OUTDOOR_DECOR, type DecorKind, Edit, edit, furnish, newSpot, type Surface, venueSrc, yours, YOURS } from "./builder.ts";
@@ -42,6 +44,35 @@ import { myDesigns } from "./my-designs.ts";
 import { designBack } from "./design-back.ts";
 import { localMe } from "../ui/me.ts";
 import { PLAN_LESSON, PLAN_ROOM } from "./plan-lesson.ts";
+
+// The shared bar (shell.ts), so the builder's corners are the Green Room's: the logo home, the page's name and the
+// room you start from in the name slot, the scope in tools, the clap's mute in sound, the light or dark look in
+// settings. Its search is the page's Cmd+K.
+followTheme();
+const qs = mountShell({ search: "Add a source…" });
+const named = document.createElement("span");
+named.className = "page-name"; named.textContent = "Studio builder";
+qs.slot("name").append(named, document.getElementById("room-pick") ?? "");
+mountScope({ into: ".qs-tools" });
+// lucide (ISC): volume-2, volume-x
+const LOUD = '<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/>';
+const HUSH = '<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>';
+/** The mute in the shared bar's sound slot: Clap plays nothing while it is down. */
+let muted = false;
+const mute = document.createElement("button");
+mute.type = "button"; mute.title = "Mute the clap"; mute.setAttribute("aria-label", "Mute");
+const showMute = () => {
+  mute.setAttribute("aria-pressed", String(muted));
+  mute.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${muted ? HUSH : LOUD}</svg>`;
+};
+showMute();
+mute.addEventListener("click", () => { muted = !muted; showMute(); });
+qs.slot("sound").append(mute);
+settingsMenu(qs, [
+  { label: "Look: follow the system", run: () => saveTheme("system") },
+  { label: "Look: light", run: () => saveTheme("light") },
+  { label: "Look: dark", run: () => saveTheme("dark") },
+]);
 
 const $ = (id: string) => { const el = document.getElementById(id); if (!el) throw new Error(`#${id} missing`); return el; };
 const plan = document.querySelector<SVGSVGElement>("#plan")!;
@@ -712,7 +743,7 @@ function clap() {
   const n = Math.round(ctx.sampleRate * 0.03), hit = ctx.createBuffer(1, n, ctx.sampleRate), d = hit.getChannelData(0);
   for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.004));
   const src = ctx.createBufferSource(); src.buffer = hit;
-  const out = ctx.createGain(); out.gain.value = 0.5;
+  const out = ctx.createGain(); out.gain.value = muted ? 0 : 0.5;
   src.connect(conv).connect(out).connect(ctx.destination);
   const off = hear(out);
   src.addEventListener("ended", () => setTimeout(off, buf.duration * 1000)); // the room rings on after the hit
@@ -1046,7 +1077,6 @@ function addSpot(kind: SpotKind): boolean {
 }
 // every sound source (sources.ts), added from Cmd+K or by an agent
 addCommands(SOURCES.map((s) => ({ group: "Sources", name: `rooms_add_${s.id}`, title: `Add ${s.name.toLowerCase()} to the room`, description: `Put a ${s.name.toLowerCase()} in the studio being built, in the first free place.`, execute: () => ({ ok: addSpot(s.spots[0]), why }) })));
-mountPalette({ placeholder: "Add a source…" });
 if (askedFor(location.search, PLAN_LESSON.id)) lesson.start();
 render();
 // the front door's The Event (#6440) opens on the Party panel, where Open as event takes the plan live
