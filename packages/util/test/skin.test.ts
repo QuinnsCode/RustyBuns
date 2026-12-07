@@ -185,7 +185,8 @@ test.skipIf(!chromePath())("on a phone the Report flag sits in the spaces header
       const flag = document.querySelector(".rb-report > .eq-btn"), f = flag.getBoundingClientRect();
       const covered = [...document.querySelectorAll("button, input, select, textarea")].filter((el) => !flag.parentElement.contains(el)).filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.left < f.right && r.right > f.left && r.top < f.bottom && r.bottom > f.top; }).map((el) => el.getAttribute("aria-label") || el.placeholder || el.textContent);
       const h = document.querySelector(".rb-spaces-head").getBoundingClientRect();
-      return { covered, onScreen: f.top >= 0 && f.bottom <= innerHeight, inHeader: f.left >= h.left - 1 && f.right <= h.right + 1 && f.top >= h.top - 1 && f.bottom <= h.bottom + 1 };
+      // in to a tenth of a pixel: the slot is the header's tallest item, so a flag a fraction over it hangs off the header's edge (#7167)
+      return { covered, onScreen: f.top >= 0 && f.bottom <= innerHeight, inHeader: f.left >= h.left - 0.1 && f.right <= h.right + 0.1 && f.top >= h.top - 0.1 && f.bottom <= h.bottom + 0.1 };
     })()`);
     await tab.close();
     expect({ look, ...got }).toEqual({ look, covered: [], onScreen: true, inHeader: true });
