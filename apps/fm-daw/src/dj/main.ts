@@ -42,9 +42,9 @@ function start(): DecksPanel {
   document.getElementById("start")?.remove();
   // the lesson's cap button: one more in the header now, not over deck A's CUE
   const cap = document.querySelector(".lesson-ask");
-  if (cap) { cap.classList.remove("lesson-float"); document.querySelector("#dj .dj-tg-help")?.prepend(cap); }
+  if (cap) { cap.classList.remove("lesson-float"); document.querySelector("#dj .dj-head-tools")?.prepend(cap); }
   // the sound card button moves from beside the start button into the decks' header
-  document.querySelector("#dj .dj-tg-sound")?.insertBefore(cardButton, document.querySelector("#dj .dj-tg-sound > :nth-child(2)"));
+  document.querySelector("#dj .dj-head-tools")?.append(cardButton);
   return panel;
 }
 // the shared sound card picker (../sound-card-panel.ts): this page wears no shared bar, so it sits by the start button
