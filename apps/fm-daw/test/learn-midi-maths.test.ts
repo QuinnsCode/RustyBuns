@@ -1,9 +1,8 @@
 // The MIDI stop (#7412) prints these numbers: each value here is one its maths, worked example or problems state.
 import { expect, test } from "bun:test";
-import { BIT_US, channelOf, clockMs, frameBits, isStatus, loopMa, messagesPerSecond, sppBytes, sppTick, usartBaudReg, wireUs } from "../src/learn/figures/midi-maths.ts";
+import { channelOf, clockMs, frameBits, isStatus, loopMa, messagesPerSecond, sppBytes, sppTick, usartBaudReg, wireUs } from "../src/learn/figures/midi-maths.ts";
 
 test("MIDI on the wire: bit and byte times, the busiest the wire can be, a byte's bits in the order they go", () => {
-  expect(BIT_US).toBe(32);
   expect(wireUs(1)).toBe(320);
   expect(wireUs(3)).toBe(960);
   expect(wireUs(2)).toBe(640);

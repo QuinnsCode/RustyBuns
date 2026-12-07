@@ -54,6 +54,7 @@ export const mount: MountFigure = (el, { still }) => {
       const levels = byte === undefined ? Array<number>(FRAME_BITS).fill(1) : frameBits(byte);
       for (let i = 0; i < FRAME_BITS; i++) {
         const x = x0 + i * cell;
+        if (byte === undefined) continue;
         g.fillStyle = pal.line; g.fillRect(Math.round(x), hi - 4, 1, lo - hi + 8);
         font(g, 10); g.fillStyle = pal.soft; g.textAlign = "center";
         g.fillText(i === 0 ? "start" : i === 9 ? "stop" : `bit ${i - 1}`, x + cell / 2, lo + 16);
@@ -76,7 +77,8 @@ export const mount: MountFigure = (el, { still }) => {
       font(g, 12, 700); g.textAlign = "center";
       for (let i = 0; i < Math.floor(upTo) && byte !== undefined; i++) {
         const lv = levels[i] ?? 1;
-        g.fillStyle = lv ? HOLE : ELECTRON; g.fillText(String(lv), x0 + (i + 0.5) * cell, (lv ? lo : hi) - 6);
+        g.fillStyle = lv ? HOLE : pal.text; g.textBaseline = "middle"; g.fillText(String(lv), x0 + (i + 0.5) * cell, (hi + lo) / 2);
+        g.textBaseline = "alphabetic";
       }
       // the playhead
       if (byte !== undefined && upTo > 0 && upTo < FRAME_BITS) { g.fillStyle = pal.main; g.fillRect(x0 + upTo * cell - 1, hi - 8, 2, lo - hi + 16); }

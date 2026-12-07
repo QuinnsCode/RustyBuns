@@ -40,12 +40,13 @@ export const lesson: ConceptLesson = {
     { say: "Why so slow and so simple? MIDI is from 1983. Bytes on a serial line were what cheap chips of the time already did; the opto keeps hum out; the top bit lets a device plugged in mid-stream find the next message. And 31 250 divides evenly from a 1 MHz clock (1 000 000 / 32), as it does from Q Keys' 20 MHz." },
   ],
   maths: [
-    { say: "One bit, and one byte of 10 bits:", formula: math(sub(v("t"), up("bit")), o("="), frac(n(1), row(n("31 250"), u("bit/s"))), o("="), n(32), u("µs"), o(","), sub(v("t"), up("byte")), o("="), n(10), o("×"), n(32), u("µs"), o("="), n(320), u("µs")) },
+    { say: "One bit at 31 250 bits a second:", formula: math(sub(v("t"), up("bit")), o("="), frac(n(1), n("31 250")), u("s"), o("="), n(32), u("µs")) },
+    { say: "One byte, 10 bits with its start and stop bits:", formula: math(sub(v("t"), up("byte")), o("="), n(10), o("×"), n(32), u("µs"), o("="), n(320), u("µs")) },
     { say: "A message of b bytes, and the most whole messages a second the wire can carry, back to back (⌊ ⌋ is rounding down):", formula: math(v("t"), o("="), v("b"), o("×"), n(320), u("µs"), o(","), sub(v("N"), up("max")), o("="), o("⌊"), frac(n("31 250"), row(n(10), v("b"))), o("⌋")) },
-    { say: "The loop current while a 0 is sent, from the sender's supply V_s, the LED's drop V_F, the sender's low pin V_low, and the three resistors in the loop (the cable's resistance left out):", formula: math(v("I"), o("="), frac(row(sub(v("V"), up("s")), o("−"), sub(v("V"), up("F")), o("−"), sub(v("V"), up("low"))), row(sub(v("R"), up("pin 4")), o("+"), sub(v("R"), up("pin 5")), o("+"), sub(v("R"), n(1))))) },
+    { say: "The loop current while a 0 is sent, from the sender's supply, the LED's drop, the voltage left on the sender's pin when it is low, and the three resistors in the loop (the cable's resistance left out):", formula: math(v("I"), o("="), frac(row(sub(v("V"), up("s")), o("−"), sub(v("V"), up("F")), o("−"), sub(v("V"), up("low"))), row(sub(v("R"), up("pin 4")), o("+"), sub(v("R"), up("pin 5")), o("+"), sub(v("R"), n(1))))) },
     { say: "The clock's period at a tempo of B quarter notes a minute:", formula: math(sub(v("t"), up("clock")), o("="), frac(n(60), row(v("B"), o("×"), n(24))), u("s")) },
     { say: "The ATtiny1614's baud register for its serial port, from its 20 MHz clock (16 clocks a bit, with 6 bits of fraction in the register):", formula: math(up("BAUD"), o("="), frac(row(n(64), o("×"), sub(v("f"), up("cpu"))), row(n(16), o("×"), v("baud"))), o("="), frac(row(n(4), o("×"), sub(v("f"), up("cpu"))), v("baud"))) },
-    { say: "Q Keys' place in the beat after a song position S (in sixteenths):", formula: math(up("tick"), o("="), o("("), v("S"), up(" mod "), n(4), o(")"), o("×"), n(6)) },
+    { say: "Q Keys' place in the beat after a song position S (in sixteenths):", formula: math(up("tick"), o("="), o("("), v("S"), o("mod"), n(4), o(")"), o("×"), n(6)) },
   ],
   worked: {
     ask: "A typical 5 V MIDI out sends Q Keys a note-on for C4 (note 60) at velocity 100 on channel 1. What current flows while a 0 bit is on the wire? What are the bytes, and the status byte's ten bits in the order they are sent? How long until Q Keys' firmware has the whole message? And what does Q Keys' firmware put in its baud register?",
