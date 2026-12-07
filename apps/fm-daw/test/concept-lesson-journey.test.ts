@@ -6,7 +6,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
-setDefaultTimeout(60_000);
+setDefaultTimeout(60_000); // slow: three page loads and a three.js scene drawn in software on CI
 useBrowser();
 
 test.skipIf(!hasChrome)("open the electron lesson from its path, walk it to the end, and it shows as done", async () => {

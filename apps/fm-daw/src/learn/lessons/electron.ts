@@ -1,6 +1,6 @@
 // What is an electron? The bottom of the How it works line (#7381): every lesson above it ends up here.
 import type { ConceptLesson } from "../concept.ts";
-import { frac, math, n, o, row, sci, sub, sup, u, v } from "../math.ts";
+import { frac, math, n, o, row, sci, sup, u, v } from "../math.ts";
 
 export const lesson: ConceptLesson = {
   id: "electron",
