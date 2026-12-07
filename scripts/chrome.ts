@@ -36,7 +36,8 @@ export class Cdp {
       this.ws.send(JSON.stringify({ id, method, params, sessionId }));
     });
   }
-  on = (f: (m: any) => void) => void this.subs.push(f);
+  /** Hears every event from now on; call what it returns to stop. */
+  on = (f: (m: any) => void) => { this.subs.push(f); return () => { this.subs = this.subs.filter((s) => s !== f); }; };
   close = () => this.ws.close();
 }
 

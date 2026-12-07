@@ -2,8 +2,9 @@
 // (everything before an event) and EVENT (the live show), and under each its apps with an icon, a short name, what you
 // do there, and the page it opens on, at that app's first step. Pure: the page is src/front.ts.
 import { ACCENT, FRESH_SCHEME, mainOf, shade } from "./scheme.ts";
-import { CONCEPT_LESSONS, conceptHref, type ConceptPath } from "./learn/concept.ts";
-import { EXPLORE_LESSONS, type ExploreLesson } from "./learn/explore.ts";
+import { conceptHref, type ConceptPath, type LessonHead } from "./learn/concept.ts";
+import type { ExploreLesson } from "./learn/explore.ts";
+import { CONCEPT_HEADS, EXPLORE_HEADS } from "./learn/heads.ts";
 
 export type SectorId = "learn" | "studio" | "event";
 export interface Sector {
@@ -106,21 +107,19 @@ export type LessonGroup = { say: string; lessons: readonly Lesson[] };
 /** One of Learn's paths: its lessons in groups, like the course's. A path with no lessons yet is a "coming soon" card;
  *  the content PRs (#7358 to #7361) only fill in `groups`. The tune-your-view quiz (src/learn-view.ts) orders them. */
 export interface LearnPath { id: string; name: string; why: string; level: PathLevel; subject: Subject; groups: readonly LessonGroup[] }
-/** A path's concept lessons (src/learn/concept.ts, one file each in src/learn/lessons/) as its "How it works" group of
- *  ordinary lesson cards: each opens on /learn.html. */
+/** A Learn lesson's head (src/learn/heads.ts: never its body, #7441) as an ordinary lesson card: it opens on /learn.html. */
+const card = (l: LessonHead<ConceptPath, unknown>): Lesson => ({
+  id: l.id, name: l.title, does: l.does, href: conceptHref(l.id), on: "learn", signIn: false, minutes: l.minutes,
+  learn: l.terms.map((w) => `What "${w}" means`), canNow: l.canNow,
+});
+/** A path's concept lessons (src/learn/concept.ts, one file each in src/learn/lessons/) as its "How it works" group. */
 function conceptGroups(path: ConceptPath): LessonGroup[] {
-  const lessons = CONCEPT_LESSONS.filter((l) => l.path === path).map((l): Lesson => ({
-    id: l.id, name: l.title, does: l.wonder.say, href: conceptHref(l.id), on: "learn", signIn: false, minutes: l.minutes,
-    learn: l.steps.flatMap((s) => (s.term ? [`What "${s.term.word}" means`] : [])).slice(0, 3), canNow: l.canNow,
-  }));
+  const lessons = CONCEPT_HEADS.filter((l) => l.path === path).map(card);
   return lessons.length ? [{ say: "How it works", lessons }] : [];
 }
 /** A subject's Explore lessons (src/learn/explore.ts, in the order EXPLORE_LESSONS lists them) on its "Explore" card. */
 function exploreGroups(path: ExploreLesson["path"]): LessonGroup[] {
-  const lessons = EXPLORE_LESSONS.filter((l) => l.path === path).map((l): Lesson => ({
-    id: l.id, name: l.title, does: l.toy.say, href: conceptHref(l.id), on: "learn", signIn: false, minutes: l.minutes,
-    learn: l.steps.flatMap((s) => (s.term ? [`What "${s.term.word}" means`] : [])).slice(0, 3), canNow: l.canNow,
-  }));
+  const lessons = EXPLORE_HEADS.filter((l) => l.path === path).map(card);
   // the card's own chip already says "Explore", so the list's heading says what is in it
   return lessons.length ? [{ say: "Each with a toy to play with", lessons }] : [];
 }
@@ -137,7 +136,7 @@ export const LEARN_PATHS: readonly LearnPath[] = [
 export const learnPathOf = (id: string) => LEARN_PATHS.find((p) => p.id === id) ?? null;
 /** A Learn path's lessons, first to last. */
 export const pathLessons = (p: LearnPath): readonly Lesson[] => p.groups.flatMap((g) => g.lessons);
-const ladder = (p: LearnPath) => { const first = pathLessons(p)[0]; return CONCEPT_LESSONS.findIndex((l) => l.id === first?.id); };
+const ladder = (p: LearnPath) => { const first = pathLessons(p)[0]; return CONCEPT_HEADS.findIndex((l) => l.id === first?.id); };
 /** "How it works" as the door's Learn landing shows it: every path past the set-up course that has lessons yet, the
  *  formal paths first in the ladder's order (LESSON_ORDER: physics from the electron, then EE, then the boards), then
  *  the Explore tracks in LEARN_PATHS order. A path whose first lesson lands tomorrow shows up by itself. */

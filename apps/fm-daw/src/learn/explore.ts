@@ -3,7 +3,9 @@
 // tool of ours, and "Want the real version?" to its twin. No maths block, no problem set. One file per lesson in
 // ./explore/, listed below in the order they are shown: this list is the order (never an import namespace, which sorts
 // by name). The page is the concept lessons' own (page.ts), and each subject's Explore card on the Learn board lists them.
-import type { ConceptPath } from "./concept.ts";
+// This list holds every body: only scripts/learn-heads.ts and tests import it. Menus read EXPLORE_HEADS (heads.ts) and the
+// page loads one body by its head's `body()` (#7441). After adding a lesson here, run `bun scripts/learn-heads.ts`.
+import type { ConceptPath, LessonHead } from "./concept.ts";
 import type { FigureId } from "./figures/index.ts";
 import { lesson as electricity } from "./explore/electricity.ts";
 import { lesson as conductors } from "./explore/conductors.ts";
@@ -58,5 +60,5 @@ export const EXPLORE_LESSONS: readonly ExploreLesson[] = [
   // Make it loud (#7422)
   sound, mic, gain, hum, filter,
 ];
-export const EXPLORE_IDS = EXPLORE_LESSONS.map((l) => l.id);
-export const exploreOf = (id: string): ExploreLesson | null => EXPLORE_LESSONS.find((l) => l.id === id) ?? null;
+
+export type ExploreHead = LessonHead<ExploreLesson["path"], ExploreLesson>;
