@@ -1149,6 +1149,18 @@ Learn's Electrical engineering path goes on with three lessons: Capacitors and R
 
 </details>
 
+### Learn how it works: power amps, heat, the tube output stage and the speaker
+
+Learn's Electrical engineering path ends at the speaker with four lessons: Power amp classes (A, B, AB and D, and how much of the supply's power each turns to heat), Supply rails, heat and heatsinks (rails with headroom, class B's worst heat at part volume, a heatsink chosen with thermal resistances, and sag), The tube output stage and its transformer (push-pull, the turns ratio, and why a tube amp must never run without a load) and The speaker as a load (its impedance curve, cabs in series and parallel, matching the tap, and load boxes). Each one opens on a picture you can play with: one sine wave carried by the output devices of each class with a meter of watts out against watts of heat, heat flowing from a transistor's silicon to the air with the temperature at each step, two power tubes pulling in turn on a transformer, and a speaker's impedance swept from 20 Hz to 20 kHz. The worked examples use our gear's numbers: the 100 W head, Q Amp's 450 V supply and 2150 Ω plate load, and the speaker plans' drivers.
+
+<details><summary>More</summary>
+
+- The lessons are `src/learn/lessons/power-amp-classes.ts`, `rails-heat.ts`, `tube-output-stage.ts` and `speaker-load.ts`. Each "Why does that happen?" goes one stop down: to how a transistor amplifies, to Ohm's law, to how a tube amplifies, and to a coil's impedance.
+- The figures are `src/learn/figures/power-classes.ts`, `heat-chain.ts`, `tube-push-pull.ts` and `speaker-impedance.ts`, on the shared figure frame (`figure-ui.ts`). Their maths is `amp-maths.ts`, checked by `test/amp-maths.test.ts`.
+- Each simplification is stated: ideal stages (so the efficiencies are "at best"), an illustrative class D loss model, typical θjc and θcs, an ideal transformer, and an assumed Qms and voice-coil inductance for the drivers. The tube lesson says plainly that a tube amp holds lethal voltages and that it is not a repair guide.
+
+</details>
+
 ### Learn how it works: atoms, bands, silicon and doping
 
 The Solid-state physics path goes on from the electron with four lessons, each one stop above the last: atoms (shells, the Pauli principle, valence electrons, hydrogen's levels and the colour of a jump), bands (why many atoms make bands, metals, insulators and semiconductors, and why silicon's free electrons are rare but not zero), silicon (its four bonds, the diamond lattice, electron-hole pairs, and why most parts are silicon but a germanium fuzz still sounds different) and doping (N and P type, holes, n·p = n_i², and how one dopant in a million changes conductivity millions of times). Each opens on a picture you can play with: an atom you grow shell by shell, levels that split into bands as atoms come close, a silicon crystal you warm until bonds break, and a doped crystal whose spare electron or hole wanders.
@@ -1191,6 +1203,18 @@ Three Solid-state physics lessons answer "why does a pedal clip?" one layer at a
 
 - The lessons are `apps/fm-daw/src/learn/lessons/{pn-junction,diode-drop,breakdown}.ts`, and their wonder figures are `junction-form`, `diode-clip` (`@rustybuns/models/cutaways` `diode`) and `avalanche`. They reuse `iv-curve`, `band-diagram` and `junction-bias` as step figures.
 - The clipper's wave comes from Q Amp's own circuit solver (`@rustybuns/gear/circuit` `Circuit`), with the same diode constants as the pedal. The rest of the maths (Vbi, W, leakage growth, Miller's multiplication, the Zener's resistor, and the toy junction that grows and then holds) is in `src/learn/figures/physics-b-maths.ts`, tested in `test/physics-b-maths.test.ts`.
+
+</details>
+
+### Learn how it works: op-amps, buffers, tone stacks, clipping and the pedal floor
+
+The Electrical engineering path reaches the gear you play, with five lessons: what an op-amp does, why pedals have buffers and how gain adds up, how a tone stack shapes the sound, where a pedal clips and why it sounds the way it does, and why the order of pedals matters. Each opens on a picture you can play with. An op-amp is a seesaw with a huge lever: its feedback holds the two inputs level while the output wave grows. A pickup sags under a load and goes dull on a long cable, then stands back up behind a buffer. Q Brit 3's tone stack bends under its real Bass, Mid and Treble knobs. One sine rises into Q Dist's diodes and Q Drive's, hard against soft, with the harmonics beside each. And Q Dist's blocks light up in turn, with the wave after each. The worked examples use our own boards' part values: Q Dist's gain of 100, its diodes' 0.64 V, the tone stack's 11.7 dB scoop, and 3.32 mA for each of our pedals.
+
+<details><summary>More</summary>
+
+- The lessons are `op-amp`, `buffers-gain`, `tone-stack`, `clipping` and `pedal-floor` in `apps/fm-daw/src/learn/lessons/`. Each "Why does that happen?" goes one stop down: to the transistor, the op-amp, the RC filter, the diode's drop and clipping.
+- The figures are `opamp-seesaw`, `buffer-load`, `tone-bend`, `clip-hard-soft` and `pedal-flow` in `src/learn/figures/`, on the shared frame (`figure-ui.ts`, with `pedal-ui.ts`). Their numbers come from our circuit solver running the boards Q Amp plays (`hardClip` and `overdrive` in `src/circuit/circuits.ts`) and the heads' tone stack, in `figures/pedal-maths.ts`, with the op-amp constants the solver exports. The test is `test/pedal-maths.test.ts`.
+- Each simplification is stated in the lesson: the solver's ±4 V rails (a TL071 on 9 V gets about ±3 V), a pickup as Q Amp's 7 kΩ and 2.5 H (`src/amp/pickup.ts`, with its 150 pF of winding and jack) and the guitar's 250 kΩ pots across it, a buffer's 100 Ω out, the tone stack driven from 0 Ω, and the TL071's typical 1.4 mA.
 
 </details>
 
