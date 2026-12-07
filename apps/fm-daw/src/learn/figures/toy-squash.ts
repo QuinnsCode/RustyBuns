@@ -78,10 +78,12 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
       // the label sits on a patch of the page's dark, over the lines, so it never reads through them
       const tag = "dotted: about 0.6 V, where the diodes open";
       g.font = `600 12px ${getComputedStyle(document.body).fontFamily || "system-ui, sans-serif"}`;
-      const tw = g.measureText(tag).width;
+      // too wide for the plot (a phone), it goes on two lines at its comma, clear of the volt labels on the left
+      const lines = g.measureText(tag).width > p.x1 - p.x0 - 8 ? ["dotted: about 0.6 V,", "where the diodes open"] : [tag];
+      const tw = Math.max(...lines.map((l) => g.measureText(l).width));
       g.fillStyle = pal.bg;
-      g.beginPath(); g.roundRect(p.x1 - tw - 10, p.y0 - 2, tw + 8, 18, 6); g.fill();
-      say(g, tag, p.x1 - 6, p.y0 + 7, { px: 12, color: pal.soft, align: "right" });
+      g.beginPath(); g.roundRect(p.x1 - tw - 10, p.y0 - 2, tw + 8, 3 + 15 * lines.length, 6); g.fill();
+      lines.forEach((l, i) => say(g, l, p.x1 - 6, p.y0 + 7 + 15 * i, { px: 12, color: pal.soft, align: "right" }));
       // the caption follows the wave: cut once the peak coming out falls 5 % short of the peak going in
       say(g, diodes ? (Math.abs(out(drive)) < 0.95 * drive ? "the top and bottom are cut" : "low enough: almost untouched") : "no diodes: the wave goes through whole", (p.x0 + p.x1) / 2, c.h - 10, { px: 13, color: pal.soft });
     },

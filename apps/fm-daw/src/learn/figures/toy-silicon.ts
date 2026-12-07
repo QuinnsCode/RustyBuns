@@ -88,7 +88,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
         g.fillStyle = d ? LOOK.silk : LOOK.dim;
         g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
         if (d) { g.strokeStyle = HOLE; g.lineWidth = 2; g.stroke(); }
-        say(g, name, x, y + 1, { px: d ? 9 : 11, weight: 700, color: pal.bg });
+        say(g, name, x, y + 1, { px: 11, weight: 700, color: pal.bg });
         // the ion's charge once its carrier has gone
         if (d && (mix === "phosphorus" ? loose() : spare[dopants.indexOf(i)]?.hole !== bondOf(i))) {
           const plus = mix === "phosphorus";
