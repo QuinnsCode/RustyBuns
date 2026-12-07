@@ -1115,7 +1115,7 @@ Qollab Studio's Learn shows paths: Set up the gear (the 13-lesson course), Elect
 
 ### Learn how it works: What is an electron?
 
-Learn's Solid-state physics path starts with "What is an electron?". It opens on a zoom that plays by itself and that you can scrub: a guitar pedal, its board, a diode, the silicon crystal, one atom, then one electron's cloud, with the size of the view at each stop. Then it says the ideas in plain words, shows the maths, works an example (how slowly electrons drift in a wire) and gives a short problem set with folded answers. It ends with a check in Q Builder and two links: "Why does that happen?" and "Where is it in our gear?".
+Learn's Solid-state physics path starts with "What is an electron?". It opens on a zoom that plays by itself and that you can scrub: a guitar pedal, its board, a diode, the silicon crystal, one atom, then one electron's cloud, with the size of the view at each stop. The pedal, the board, the diode (cut open, its N and P halves showing), the crystal and the atom are the same models the other Learn lessons use. Then it says the ideas in plain words, shows the maths, works an example (how slowly electrons drift in a wire) and gives a short problem set with folded answers. It ends with a check in Q Builder and two links: "Why does that happen?" and "Where is it in our gear?".
 
 <details><summary>More</summary>
 

@@ -18,7 +18,7 @@ export interface Stage {
 /** The stage in `f.pic`, or null (and a note) where WebGL is missing. */
 export function stage(f: Frame, still: boolean, noWebgl: string): Stage | null {
   let renderer: THREE.WebGLRenderer;
-  try { renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: still }); } catch { note(f, noWebgl); return null; }
+  try { renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: still }); } catch { note(f, noWebgl); f.host.dataset.figure = "no-webgl"; return null; }
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.setClearColor(0x0b0e14);
   f.pic.classList.add("lf-fill");
@@ -54,6 +54,7 @@ export function stage(f: Frame, still: boolean, noWebgl: string): Stage | null {
   const ro = new ResizeObserver(() => { place(); render(); });
   ro.observe(f.pic);
   let raf = 0;
+  f.host.dataset.figure = "on";
   f.onDispose(() => {
     cancelAnimationFrame(raf);
     ro.disconnect();

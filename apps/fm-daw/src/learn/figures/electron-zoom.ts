@@ -1,13 +1,16 @@
 // The electron lesson's wonder: one continuous zoom, from a guitar pedal into its board, into a diode, into the
 // silicon crystal, into one atom, to one electron's cloud, with the width of the view at each stop. It plays by itself
-// and a slider scrubs it. three.js, loaded only when this figure is on screen. The pedal is packages/models' stompbox;
-// the crystal and the atom are simple stand-ins drawn here until packages/models has the real ones (#7390).
+// and a slider scrubs it. three.js, loaded only when this figure is on screen. Every stop but the last is a packages/models
+// model (#7390): the stompbox, the board's layer stack and the diode (cutaways.ts), the silicon crystal and the atom
+// (atoms.ts). The last, one electron's 2p cloud, is drawn here: the atom model draws a whole shell, not one orbital.
 import * as THREE from "three";
+import { atom, ELEMENTS, meanRadius, siliconCrystal, slaterZeff } from "@rustybuns/models/atoms";
+import { boardStack, diode } from "@rustybuns/models/cutaways";
 import { gearLook, STOMP_SIZE, stompbox } from "@rustybuns/models/gear";
 import { ICON, iconSvg } from "../../paths.ts";
 import type { MountFigure } from "./index.ts";
 
-const CLAY = 0xb5774a, PINE = 0x0b7d68, PINE_LIT = 0x2fb79c, COPPER = 0xc98a4b, SKY = 0x0b0e14;
+const CLAY = 0xb5774a, PINE_LIT = 0x2fb79c, SKY = 0x0b0e14;
 /** The stops, in the order the zoom reaches them: what is on screen and how wide the view is there. */
 export const STOPS = [
   { name: "A guitar pedal", scale: "10 cm" },
@@ -37,71 +40,58 @@ function pedal(): THREE.Group {
   return g;
 }
 
-function board(): THREE.Group {
+/** A model drawn in its own unit (mm, Å), scaled to `k` scene units per unit and moved so `centre` (its unit) is the origin. */
+function fitted(o: THREE.Object3D, k: number, centre = new THREE.Vector3()): THREE.Group {
   const g = new THREE.Group();
-  const pcb = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.03, 0.9), std(PINE, 0.7));
-  pcb.position.y = -0.015; g.add(pcb);
-  const copper = std(COPPER, 0.35, 0.8);
-  for (let i = 0; i < 9; i++) {
-    const t = new THREE.Mesh(new THREE.BoxGeometry(0.2 + rnd() * 0.5, 0.004, 0.012), copper);
-    t.position.set((rnd() - 0.5) * 0.9, 0.002, (rnd() - 0.5) * 0.75); g.add(t);
-  }
-  const res = std(0xd9c7a3, 0.6);
-  for (let i = 0; i < 5; i++) {
-    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.14, 12), res);
-    r.rotation.z = Math.PI / 2; r.position.set(-0.45 + i * 0.22, 0.03, i % 2 ? 0.28 : -0.3); g.add(r);
-  }
-  const ic = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.14), std(0x15171b, 0.5));
-  ic.position.set(0.38, 0.02, 0.05); g.add(ic);
-  g.add(diode(0.16));
+  o.position.sub(centre);
+  g.add(o);
+  g.scale.setScalar(k);
   return g;
 }
 
-/** A small glass diode along x, `len` long, its die in the middle. */
-function diode(len: number): THREE.Group {
-  const g = new THREE.Group(), r = len * 0.2;
-  const glass = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 24), new THREE.MeshStandardMaterial({ color: 0xe08a3c, roughness: 0.15, transparent: true, opacity: 0.55 }));
-  glass.rotation.z = Math.PI / 2; glass.position.y = r; glass.userData.glass = 0.55; g.add(glass);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.02, r * 1.02, len * 0.12, 24), std(0x111315, 0.5));
-  band.rotation.z = Math.PI / 2; band.position.set(len * 0.36, r, 0); g.add(band);
-  const lead = std(0xb8bcc2, 0.3, 0.9);
-  for (const s of [-1, 1]) {
-    const l = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.12, r * 0.12, len * 1.2, 8), lead);
-    l.rotation.z = Math.PI / 2; l.position.set(s * len * 1.1, r, 0); g.add(l);
+/** packages/models' silicon diode lying along x as it sits on a board, its die at the origin; 1 unit = 1 mm. `lead` is
+ *  how far each lead reaches past the body, mm (a model's leads are a full 26 mm, for a part held in the hand). */
+function lyingDiode(view: "whole" | "cutaway", lead: number): THREE.Group {
+  const d = diode({ kind: "silicon", view, seed: 3 }), g = new THREE.Group();
+  for (const name of ["lead-anode", "lead-cathode"]) {
+    const l = d.parts[name];
+    if (!(l instanceof THREE.Mesh)) continue;
+    // shorten it from where it leaves the body: scale along the part's axis about the lead's inner end
+    l.geometry.computeBoundingBox();
+    const b = l.geometry.boundingBox!, up = name === "lead-anode", y0 = up ? b.min.y : b.max.y, reach = up ? b.max.y - y0 : y0 - b.min.y;
+    const k = Math.min(1, (lead + 0.4) / reach);
+    l.scale.y = k;
+    l.position.y = y0 * (1 - k);
   }
-  const die = new THREE.Mesh(new THREE.BoxGeometry(r * 0.7, r * 0.7, r * 0.7), std(0x5b6270, 0.3, 0.6));
-  die.position.y = r; g.add(die);
+  d.group.rotation.z = -Math.PI / 2; // anode to +x, the cathode band to −x
+  g.add(d.group);
   return g;
 }
 
+/** The pedal's board: packages/models' piece of a two-layer board (20 × 12 mm, traces, mask, a part's outline in
+ *  silkscreen), with the diode lying in that outline at the middle of the view. 1.3 scene units across, as the zoom has it. */
+function board(): THREE.Group {
+  const b = boardStack({ seed: 4 }), k = 1.3 / 20;
+  b.group.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(b.group);
+  // the outline sits round the through-hole pad, 1 mm back from it: put its middle under the diode
+  const pad = b.parts["through-hole"]!.position, R = 0.9;
+  b.group.position.set(-pad.x, -box.max.y - R, 1);
+  const g = fitted(b.group, k);
+  g.add(lyingDiode("whole", 2));
+  return g;
+}
+
+/** The same diode up close and cut open: the glass, the two metal slugs, and the die between them (its N and P halves). */
 function closeDiode(): THREE.Group {
-  const g = diode(1.4);
-  g.position.y = -0.28;
-  return g;
+  return fitted(lyingDiode("cutaway", 30), 1.1 / 3.8);
 }
 
-/** Silicon's diamond lattice: two cells each way, every atom bonded to its four nearest neighbours. */
+/** packages/models' silicon: two cells of the diamond lattice each way, every atom bonded to its four neighbours,
+ *  each bond's shared pair of electrons on it. 1 Å is 0.42 / 5.431 scene units. */
 function crystal(): THREE.Group {
-  const g = new THREE.Group(), a = 0.42, cells = 2, at: THREE.Vector3[] = [];
-  const fcc = [[0, 0, 0], [0.5, 0.5, 0], [0.5, 0, 0.5], [0, 0.5, 0.5]];
-  for (let i = 0; i <= cells; i++) for (let j = 0; j <= cells; j++) for (let k = 0; k <= cells; k++)
-    for (const [x, y, z] of fcc) for (const b of [0, 0.25]) {
-      const p = new THREE.Vector3(i + x! + b, j + y! + b, k + z! + b);
-      if (p.x <= cells && p.y <= cells && p.z <= cells) at.push(p.multiplyScalar(a).subScalar((cells * a) / 2));
-    }
-  const ball = new THREE.SphereGeometry(0.045, 16, 12), ballMat = std(0x9aa3b2, 0.35, 0.4);
-  for (const p of at) { const m = new THREE.Mesh(ball, ballMat); m.position.copy(p); g.add(m); }
-  const bondLen = a * Math.sqrt(3) / 4, rod = new THREE.CylinderGeometry(0.012, 0.012, 1, 6), rodMat = std(PINE_LIT, 0.5);
-  for (let i = 0; i < at.length; i++) for (let j = i + 1; j < at.length; j++) {
-    const d = at[i]!.distanceTo(at[j]!);
-    if (Math.abs(d - bondLen) > 0.01) continue;
-    const m = new THREE.Mesh(rod, rodMat);
-    m.position.copy(at[i]!).add(at[j]!).multiplyScalar(0.5);
-    m.scale.y = d;
-    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), at[j]!.clone().sub(at[i]!).normalize());
-    g.add(m);
-  }
-  return g;
+  const c = siliconCrystal({ seed: 5, cells: 2 });
+  return fitted(c.group, 0.42 / c.a);
 }
 
 /** Points scattered as a density: `keep(x, y, z)` says how likely a point is there (0..1). */
@@ -116,13 +106,13 @@ function cloud(count: number, reach: number, keep: (x: number, y: number, z: num
   return new THREE.Points(geo, new THREE.PointsMaterial({ color, size, sizeAttenuation: true, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
 }
 
-/** One silicon atom: a small nucleus, its inner electrons close in, its outer ones in a wide, thin cloud. */
-function atom(): THREE.Group {
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 12), std(CLAY, 0.4)));
-  g.add(cloud(2500, 0.25, (x, y, z) => Math.exp(-Math.hypot(x, y, z) / 0.05), 0xf4f1ea, 0.012));
-  g.add(cloud(3500, 0.62, (x, y, z) => { const r = Math.hypot(x, y, z) / 0.2; return r * r * Math.exp(-r * 1.4) * 1.6; }, PINE_LIT, 0.014));
-  return g;
+/** packages/models' silicon atom: its nucleus (14 protons, 14 neutrons) and its 14 electrons as probability clouds, one
+ *  per shell, the outer four (the ones that bond) in the accent. Scaled so the outer shell's mean radius is 0.36 units. */
+function siAtom(): THREE.Group {
+  const k = 0.36 / meanRadius(3, 1, slaterZeff(ELEMENTS.Si, 3, 1));
+  // a cloud point's size is in scene units whatever the group's scale: three.js doesn't scale a point with its object
+  const a = atom({ element: "Si", seed: 6, pointsPerElectron: 700, nucleusRadius: 0.03 / k, pointSize: 0.01 });
+  return fitted(a.group, k);
 }
 
 /** One electron's cloud (a 2p state, its lobes across the view): two lobes, dense where it is likely to be found, never a path. */
@@ -140,6 +130,7 @@ function own(g: THREE.Object3D): THREE.Material[] {
     if (!(o instanceof THREE.Mesh || o instanceof THREE.Points)) return;
     const list = (Array.isArray(o.material) ? o.material : [o.material]).map((m: THREE.Material) => {
       const c = m.clone();
+      m.dispose(); // the model's own, never drawn: the clone takes its place
       c.transparent = true; c.userData.full = m.opacity;
       mats.push(c);
       return c;
@@ -183,7 +174,7 @@ export const mount: MountFigure = (el, { still }) => {
   sun.position.set(1.5, 3, 2); scene.add(sun);
   const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 50);
   camera.position.set(0, 0.95, 1.9); camera.lookAt(0, 0, 0);
-  const stops = [pedal(), board(), closeDiode(), crystal(), atom(), electronCloud()].map((g) => {
+  const stops = [pedal(), board(), closeDiode(), crystal(), siAtom(), electronCloud()].map((g) => {
     const mats = own(g), holder = new THREE.Group();
     holder.add(g); scene.add(holder);
     return { holder, inner: g, mats };
@@ -260,6 +251,7 @@ export const mount: MountFigure = (el, { still }) => {
     ro.disconnect();
     scene.traverse((o) => {
       if (o instanceof THREE.Mesh || o instanceof THREE.Points) o.geometry.dispose();
+      if (o instanceof THREE.InstancedMesh) o.dispose(); // its instance matrices
     });
     for (const s of stops) for (const m of s.mats) m.dispose();
     renderer.dispose();
