@@ -5,11 +5,9 @@
 // cut does; both play at about the same loudness, so you hear the shape, not the volume. The wave on screen is slowed
 // right down, and the note says so. Presets: data-drive (volts, 0.2 to 4, default 2), data-diodes="in|out".
 import { choice, dataNumber, dataPick, gridY, HOLE, legendItem, note, palette, plotArea, setReadout, slider } from "./figure-ui.ts";
-import { diodeTable, say, toyFrame, toyHeight } from "./toy-kit.ts";
+import { diodeTable, playButton, say, toyFrame, toyHeight } from "./toy-kit.ts";
 
 const LO = 0.2, HI = 4, NOTE_HZ = 110;
-// lucide (ISC): play
-const PLAY = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>';
 
 /** A guitar-like wave: a note and two of its overtones, scaled so its peak is 1. */
 const shape = (p: number) => Math.sin(p) + 0.45 * Math.sin(2 * p + 0.4) + 0.2 * Math.sin(3 * p + 1.1);
@@ -68,11 +66,6 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
 
   // ---- hear it: a plucked string (Karplus-Strong), through the same diodes ----
   let ctx: AudioContext | null = null, src: AudioBufferSourceNode | null = null;
-  const play = document.createElement("button");
-  play.type = "button";
-  play.dataset.play = "";
-  play.innerHTML = PLAY;
-  play.append("Play the note");
   const pluck = () => {
     ctx ??= new AudioContext();
     void ctx.resume();
@@ -97,12 +90,8 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     src.start();
     el.dataset.played = String(Number(el.dataset.played ?? "0") + 1);
   };
-  play.addEventListener("click", pluck);
-  const row = document.createElement("div");
-  row.className = "lf-seg";
-  row.append(play);
-  f.controls.append(row);
-  f.onDispose(() => { play.removeEventListener("click", pluck); try { src?.stop(); } catch { /* not started */ } void ctx?.close(); });
+  playButton(f, "Play the note", pluck);
+  f.onDispose(() => { try { src?.stop(); } catch { /* not started */ } void ctx?.close(); });
 
   note(f, "Slowed right down: a real guitar note swings up and down a hundred or more times a second. Both sounds play at about the same loudness.");
   read();
