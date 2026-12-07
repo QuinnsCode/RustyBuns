@@ -20,7 +20,7 @@ import { join } from "node:path";
 import { arr, check, num, obj, opt, str, type Guard, type Of } from "../packages/util/src/guard.ts";
 import { stoppedLog } from "./ci-test-count.ts";
 import { help } from "./help.ts";
-import { blockerMark, inert } from "../apps/agent-office/ester/blockers.ts";
+import { blockerMark, inert } from "./ci-blockers.ts";
 import { appsUsing, reach, touchedBy } from "./ci-reach.ts";
 
 const REPO = "QuinnsCode/RustyBuns", WORKFLOWS = ["apps.yml", "typecheck.yml"];
