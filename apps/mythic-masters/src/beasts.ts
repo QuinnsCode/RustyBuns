@@ -389,9 +389,48 @@ const TWO_AIR = 0.42;
 const LEG_FLAT = 0.9;
 /** Moving slower than this (m/s), the feet step only when the body has left them behind, not on the clock. */
 const CLOCK_MIN = 0.25;
+/** How a beast stands between moves (#7224). `breath`: how deep it breathes, times its archetype's; `shift`: how far
+ * (radians) its weight rocks slowly from side to side as it stands; `crouch`: how far its hips sit down at rest (of the
+ * height). */
+export interface Idle { breath: number; shift: number; crouch: number }
+const IDLE: Idle = { breath: 1, shift: 0, crouch: 0 };
+/** Seconds one slow rock of the standing weight takes, there and back. */
+const SHIFT_PERIOD = 4.5;
+/** The four-legged kinds (#7224), each split as the references are, its walk and its stand. The footfall order is
+ * `FOOTFALL`'s for all of them; these set how the body rides on it.
+ * - canine (Muybridge's dog, plate 704): a light, springy walk, the head carried low, a little bounce each step.
+ * - feline (the cat, plate 720; the lion, 722): low and smooth, a long reach, the shoulder blades rolling; it stands
+ *   settled on its haunches and breathes slow.
+ * - hoofed (the horse, 574; the deer, 676): stiff-legged and level, the head up, hardly any roll.
+ * - heavy (the elephant, 733; the ox, 676; bear and hippo): short steps, a deep roll onto each leg, the hips sinking to
+ *   meet the ground; it stands rocking its weight and breathes deep.
+ * - sprawl (the alligator, a lizard): the legs out to the sides, the belly low, the spine swinging side to side with
+ *   each step, the body hardly rising; it lies low at rest. */
+export type Quad = "canine" | "feline" | "hoofed" | "heavy" | "sprawl";
+export const QUADS: Record<Quad, { gait: Gait; idle: Idle }> = {
+  canine: { gait: { ...GAIT, bob: 0.04, roll: 0.06, stride: 1.05, hunch: 0.04, shoulder: 0.04 }, idle: { breath: 1.2, shift: 0.01, crouch: 0 } },
+  feline: { gait: { ...GAIT, bob: 0.015, roll: 0.09, sink: 0.07, stride: 1.15, hunch: 0.02, crouch: 0.05, shoulder: 0.06 }, idle: { breath: 0.8, shift: 0.008, crouch: 0.04 } },
+  hoofed: { gait: { ...GAIT, bob: 0.025, roll: 0.025, sink: 0.04, stride: 1.1, hunch: -0.04, shoulder: 0.015 }, idle: { breath: 1, shift: 0.006, crouch: 0 } },
+  heavy: { gait: { ...GAIT, bob: 0.02, roll: 0.16, sink: 0.09, stride: 0.75, hunch: 0.04, crouch: 0.03, shoulder: 0.03 }, idle: { breath: 1.5, shift: 0.03, crouch: 0.02 } },
+  sprawl: { gait: { ...GAIT, bob: 0.008, roll: 0.05, sink: 0.08, stride: 0.8, crouch: 0.07, shoulder: 0.24 }, idle: { breath: 0.7, shift: 0, crouch: 0.06 } },
+};
+/** Each four-footed beast's kind, by the animal its legend draws on. One left out walks the plain way (the trout on
+ * legs, and the hopping hares, which want a bound of their own). */
+const FOURS: Record<string, Quad> = {
+  "black-shuck": "canine", cadejo: "canine", gevaudan: "canine", lobizon: "canine", "beast-of-bray-road": "canine",
+  "ozark-howler": "canine", kyubi: "canine", ahuizotl: "canine", teakettler: "canine",
+  "wampus-cat": "feline", splintercat: "feline", "yule-cat": "feline", manticore: "feline", sphinx: "feline",
+  chimera: "feline", nian: "feline", nue: "feline", raiju: "feline",
+  kelpie: "hoofed", puca: "hoofed", qilin: "hoofed", camahueto: "hoofed", squonk: "hoofed",
+  tarasque: "heavy", "mokele-mbembe": "heavy", "emela-ntouka": "heavy", bunyip: "heavy", "drop-bear": "heavy",
+  hodag: "heavy", grootslang: "heavy", nessie: "heavy", champ: "heavy",
+  zmey: "sprawl", "red-dragon": "sprawl", tatzelwurm: "sprawl", hydra: "sprawl", "ninki-nanka": "sprawl", afanc: "sprawl",
+};
+export function quadOf(id: string): Quad | null { return FOURS[id] ?? null; }
 /** Who walks their own way; the rest walk the plain way. The agropelter's arms are rubber hoses on purpose (the owner, #7198). */
 const GAITS: Record<string, Gait> = { sasquatch: APE, agropelter: { ...APE, hose: 1 } };
-export function gaitOf(id: string): Gait { return GAITS[id] ?? GAIT; }
+export function gaitOf(id: string): Gait { const q = quadOf(id); return GAITS[id] ?? (q ? QUADS[q].gait : GAIT); }
+export function idleOf(id: string): Idle { const q = quadOf(id); return q ? QUADS[q].idle : IDLE; }
 /** A rubber-hose arm: how much looser its spring is (times the archetype's), how much further than a bone it may swing,
  * and how much of its trail (the spring's lag, not the walk's reach) the bones below the shoulder take again, shared
  * out between them, so the arm curls behind the shoulder rather than swinging stiff. */
@@ -474,6 +513,9 @@ export class Puppet {
   private readonly archetype: Archetype;
   /** This beast's walk, and last frame's: how far into a walk (0 to 1) and the weight's side (-1 to 1, from the feet). */
   private readonly gait: Gait;
+  /** How it stands between moves, and the clock its weight rocks on. */
+  private readonly idle: Idle;
+  private idleT = 0;
   private walk = 0;
   private sway = 0;
   /** Where the feet are in their cycle (0 to 1), run by the ground covered. */
@@ -547,6 +589,7 @@ export class Puppet {
     this.style = STYLE[archetype];
     this.archetype = archetype;
     this.gait = gaitOf(model.name);
+    this.idle = idleOf(model.name);
     // Fit the hurtbox: as tall as the body says, and no wider than the ring it fights in.
     this.radius = b.radius;
     this.scale = Math.min(b.height / sheet.height, (b.radius * 4) / sheet.extent);
@@ -818,6 +861,11 @@ export class Puppet {
     const walking = grounded && !pose && f.state === "free" ? Math.min(1, speed / (0.6 * h * s)) : 0;
     pitch -= walking * G.hunch; dip += walking * G.crouch;
     twist += sway * G.shoulder * walking;
+    // standing between moves: the hips settle to its rest and the weight rocks slowly side to side
+    const still = grounded && !pose && f.state === "free" ? 1 - walking : 0;
+    this.idleT = (this.idleT + dt) % SHIFT_PERIOD;
+    roll += Math.sin((this.idleT / SHIFT_PERIOD) * Math.PI * 2) * this.idle.shift * still;
+    dip += this.idle.crouch * still;
     this.walk = walking; this.sway = sway;
     if (stunK) roll += Math.sin(tick * 1.7) * 0.07 * stunK;
     // landing: the harder the fall, the deeper the squash, springing back up
@@ -892,7 +940,7 @@ export class Puppet {
     // anticipation: the wind-up squats and widens, the strike stretches tall and thin
     const sq = (wind * (1 - mk) * (0.05 + wt * 0.06) - mk * (0.04 + wt * 0.03)) * A.amp - this.jolt * 0.16;
     this.sec.step(dt);
-    const br = this.sec.breath() * this.sec.depth;   // the chest swells and settles
+    const br = this.sec.breath() * this.sec.depth * this.idle.breath;   // the chest swells and settles
     const bl = this.blow * 0.3;
     this.pivot.scale.set(1 + sq * 0.5 + br * 0.5 + bl, 1 - sq + br - bl * 0.5, 1 + sq * 0.5 + br * 0.5 - bl * 0.5);
     // the curl: the same blow folds the spine around where it struck, hips punched back, chest hunched over it, head

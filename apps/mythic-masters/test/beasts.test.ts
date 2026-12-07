@@ -5,7 +5,7 @@ import { rigFromWire } from "@rustybuns/rig";
 import { int, obj, opt } from "@rustybuns/util/guard";
 import { loadGlb } from "@rustybuns/rig/model";
 import * as THREE from "three";
-import { BeastRig, feetPaired, headAndTail, Puppet, wingsOf, type Beast } from "../src/beasts.ts";
+import { BeastRig, feetPaired, headAndTail, Puppet, quadOf, wingsOf, type Beast } from "../src/beasts.ts";
 import { body, ROSTER } from "../src/roster.ts";
 import { frames, newMatch, type Fighter } from "../src/sim.ts";
 
@@ -401,3 +401,34 @@ test.each([["walk", 0.8], ["trot", 1.8]] as const)("the black shuck's feet %s in
     expect(near("LH", "LF") || near("RH", "RF")).toBe(false);
   }
 }, 30_000);
+
+// #7224: the four-legged kinds ride the same footfall their own way. A reptile's spine swings side to side with each
+// step where a horse's stays level; a heavy beast rocks its weight as it stands, where a plain one stands square.
+test("a dragon's spine swings as it walks and a kelpie's stays level; a tarasque rocks as it stands", async () => {
+  const run = async (id: string, perHeight: number) => {
+    const c = ROSTER.find((x) => x.id === id)!;
+    const p = new Puppet(await beast(c.id), body(c), c.archetype), f = newMatch(c, c).f[0];
+    f.pos = { x: 0, y: 0, z: 0 }; f.vel = { x: 0, y: 0, z: 0 }; f.yaw = 0; f.onGround = true;
+    const v = perHeight * p.tall, yaw: number[] = [], roll: number[] = [];
+    for (let i = 0; i < 360; i++) {
+      f.vel = { x: v, y: 0, z: 0 }; f.pos.x += v / 60;
+      p.update(f, 1 / 60, i);
+      if (i < 90) continue;
+      const r = p.group.children[0]!.rotation;
+      yaw.push(r.y); roll.push(r.x);
+    }
+    const spread = (a: number[]) => Math.max(...a) - Math.min(...a);
+    return { yaw: spread(yaw), roll: spread(roll) };
+  };
+  const [dragon, kelpie, tarasque, yeti] = await Promise.all([run("red-dragon", 0.8), run("kelpie", 0.8), run("tarasque", 0), run("yeti", 0)]);
+  expect(dragon!.yaw).toBeGreaterThan(0.05);              // about 3 degrees each way
+  expect(kelpie!.yaw).toBeLessThan(dragon!.yaw / 3);
+  expect(tarasque!.roll).toBeGreaterThan(0.03);           // the standing weight rocks side to side
+  expect(yeti!.roll).toBeLessThan(0.01);
+}, 30_000);
+
+test("every four-footed beast has a kind but the trout on legs and the hares", async () => {
+  const left: string[] = [];
+  for (const [id, path] of SHEETS) if (Expected(await Bun.file(path).json()).feet === 4 && !quadOf(id)) left.push(id);
+  expect(left.sort()).toEqual(["fur-bearing-trout", "jackalope", "wolpertinger"]);
+});
