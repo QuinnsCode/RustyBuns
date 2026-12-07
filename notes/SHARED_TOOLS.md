@@ -65,5 +65,5 @@ The version is the one this CLI pins, so a CLI upgrade gets a new folder and lea
 
 ## Next
 
-- Wrap Alchemy and keep only the pieces we use (Cloudflare and any AWS services we need). The bundle builds to about 6 MB, but it carries more risk: #7302.
+- A slim Alchemy (Cloudflare only) measures 29 MB instead of 576 MB, but `dev` and ejected stacks break and every bump needs a recheck: [ALCHEMY_SLIM_SPIKE.md](ALCHEMY_SLIM_SPIKE.md) (#7302). The owner decides.
 - `bun run get`'s slim clone does not check out `scripts/`, so `bun run get` can't find `scripts/get.ts` until you run `git sparse-checkout add scripts` (reported on #7194).
