@@ -1,6 +1,6 @@
 // Learn's paths (#7356), on the front door's Learn shelf in headless Chrome over CDP: a first visit is asked the short
 // tune-your-view quiz, one tap per question; "build a pedal", grown up, has set up gear puts Electrical engineering on
-// top, still a "coming soon" card, and leaves some paths hidden. "See everything" shows every path, a reload keeps the
+// top, with its Circuit basics lessons, and leaves some paths hidden. "See everything" shows every path, a reload keeps the
 // view, and "Tune my view again" asks again. A wrong shape in the key reads as a first visit.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
@@ -27,10 +27,10 @@ test.skipIf(!hasChrome)("the tune-your-view quiz puts the chosen path on top, an
     expect(await page<string>(`document.querySelector(".lb-step").textContent`)).toContain("2 of 3");
     await tap("age", "adult");
     await tap("gear", "yes");
-    // the chosen path on top, a "coming soon" card while its lessons are written; the ones that don't fit are hidden
+    // the chosen path on top, with its first lesson (Circuit basics, #7358); the ones that don't fit are hidden
     const tuned = await shown();
     expect(tuned[0]).toBe("ee");
-    expect(await page<boolean>(`!!document.querySelector('.lb-path.soon[data-path="ee"] .lb-soon')`)).toBe(true);
+    expect(await page<boolean>(`!!document.querySelector('.lb-path[data-path="ee"]:not(.soon) a[data-lesson="voltage-current"]')`)).toBe(true);
     expect(tuned.length).toBeLessThan(LEARN_PATHS.length);
     expect(tuned).not.toContain("explore-boards");
     // See everything: every path, the chosen one still first
