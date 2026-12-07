@@ -56,9 +56,9 @@ export type ToWorklet =
   | { t: "on"; track: number; midi: number; vel: number; rec?: boolean }
   | { t: "off"; track: number; midi: number }
   | { t: "panic" }
-  /** Performance, not saved: pitch bend in semitones, and beat repeat (0 off). */
+  /** Performance, not saved: pitch bend in semitones, and beat repeat (0 off): on every track, or on `track` alone (a Perform column). */
   | { t: "bend"; track: number; semis: number }
-  | { t: "repeat"; beats: number }
+  | { t: "repeat"; beats: number; track?: number }
   /** A Perform move of yours, sent beside the bend, repeat or param that makes the sound: recorded as automation while recording. */
   | { t: "move"; track: number; i: number; v: number; was: number }
   | { t: "engine"; kind: "ts" | "rust"; bytes?: ArrayBuffer }

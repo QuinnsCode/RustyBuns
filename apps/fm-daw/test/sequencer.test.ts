@@ -154,3 +154,29 @@ test("a take's stutter and bend, recorded as automation, play back the way they 
   expect(live.log.filter((x) => x === "on 0 61").length).toBeGreaterThan(1); // it did stutter
   expect(live.log).toContain("bend 0 7");
 });
+
+test("a stutter on one track, held or recorded on its lane, leaves the other tracks on their own beats", () => {
+  const notes = [{ s: 0, l: 0.1, m: 60, v: 1 }, { s: 1, l: 0.1, m: 62, v: 1 }, { s: 2, l: 0.1, m: 64, v: 1 }];
+  const setup = (lanes: Lane[]) => {
+    const { e, log } = spy();
+    const s = new Sequencer(e, 1000);
+    s.bpm = 60; s.setLoopBeats(4);
+    s.setNotes(0, notes); s.setNotes(1, notes); s.setAuto(1, lanes);
+    s.play();
+    return { s, log };
+  };
+  // held: track 1 loops beat 0..0.5 while track 0 plays on
+  const held = setup([]);
+  run(held.s, 0.2); held.s.setRepeat(0.5, 1); run(held.s, 2.5);
+  expect(held.log).toContain("on 0 62");
+  expect(held.log).toContain("on 0 64");
+  expect(held.log).not.toContain("on 1 62");
+  expect(held.log.filter((x) => x === "on 1 60").length).toBeGreaterThan(3);
+  expect(held.log.filter((x) => x === "on 0 60").length).toBe(1);
+  // recorded: the same, from track 1's stutter lane alone
+  const lane = setup([{ i: LANE_STUTTER, pts: [[0, 0.5], [3, 0.5]] }]);
+  run(lane.s, 2.7);
+  expect(lane.log).toContain("on 0 62");
+  expect(lane.log).not.toContain("on 1 62");
+  expect(lane.log.filter((x) => x === "on 0 60").length).toBe(1);
+});

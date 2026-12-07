@@ -834,9 +834,10 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   }
 
   // ---- performance: not saved, not undone ----
-  function setRepeat(beats: number, track = live.current.selected) {
+  // `own`: a Perform column's, which repeats its track alone; the keys repeat every track
+  function setRepeat(beats: number, track = live.current.selected, own = false) {
     move(track, LANE_STUTTER, beats, live.current.repeat);
-    setRepeatState(beats); send({ t: "repeat", beats }); live1({ t: "repeat", beats, ...band.stamp() });
+    setRepeatState(beats); send(own ? { t: "repeat", beats, track } : { t: "repeat", beats }); live1({ t: "repeat", beats, ...band.stamp() });
   }
   function setBend(semis: number) {
     const track = live.current.selected;
@@ -1088,7 +1089,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
     switch (d) {
       case "perform": return (
         <Perform tracks={project.tracks} colors={project.tracks.map((_, i) => trackColor(i))} selected={selected} armed={perfArmed}
-          repeat={repeat} bend={bend} onRepeat={(track, beats) => setRepeat(beats, track)} onBend={setBend} onSelect={setSelected}
+          repeat={repeat} bend={bend} onRepeat={(track, beats) => setRepeat(beats, track, true)} onBend={setBend} onSelect={setSelected}
           onArm={(track, on) => setPerfArmed((a) => (on ? [...a.filter((x) => x !== track), track] : a.filter((x) => x !== track)))}
           onParam={(i, v) => commit({ t: "param", track: selected, i, v }, { group: `p:${selected}:${i}` })}
           onPad={(track, i, v) => { move(track, i, v, proj.current.tracks[track].params[i]); commit({ t: "param", track, i, v }, { group: `p:${track}:${i}` }); }}
