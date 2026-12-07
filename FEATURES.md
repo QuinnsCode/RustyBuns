@@ -1141,6 +1141,20 @@ An ape-like beast walks like an ape: low on bent knees, pitched forward, rolling
 
 </details>
 
+### Your sound card's inputs and outputs, on every Qollab Studio page
+
+Plug a guitar into input 2 of an 8-in interface and Qollab Studio hears it. Press the sound card button in the top bar of any page (the jam room, the studio, Q Amp, the decks, the desk). You see a meter for each input, and the one that moves is the jack that has signal. Press it, or pick a stereo pair. Then pick the output device and which of its output pairs to play out of. A Test button beeps from that pair. The browser keeps your choice, and every page follows it straight away, even while it plays.
+
+<details><summary>More</summary>
+
+- It all runs on browser Web Audio (CoreAudio, WASAPI, PulseAudio/PipeWire), with no native drivers and no ASIO. An input asks the device for all its channels, and a `ChannelSplitterNode` takes the channel you picked (`openInput` in `apps/fm-daw/src/sound-card.ts`). Pages play into `speakers(ctx)` instead of `ctx.destination`. It goes to the output you picked with `AudioContext.setSinkId`, and to the pair you picked with a `ChannelMergerNode`. Chrome and Edge can pick an output. Safari and Firefox play to the system's output, and the picker says so.
+
+- The decks' line in takes the stereo pair from the channel you picked, so it can be inputs 3-4 and not only 1-2. The decks' second "master out to" output (for OBS or a stream app) stays as it was. The decks' headphone cue split is its own issue (#7362).
+
+- `window.qsound` (`open`, `state`, `card`) is for probes. An agent sets the channels with the `qs_sound_card_pick` command. `test/sound-card-journey.test.ts` fakes a 4-in interface with a tone in input 2 only and checks that Q Amp hears it after you pick input 2.
+
+</details>
+
 ### Trailers cut from real play
 
 A script plays each app for real in Chrome, records it, and cuts short reels from it with zooms, slow motion and captions. eqosys plays a reel when you rest the pointer on a tile.

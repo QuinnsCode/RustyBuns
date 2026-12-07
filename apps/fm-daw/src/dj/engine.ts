@@ -12,6 +12,7 @@ import { beatPhase, detectGrid, inLoop, keyOf, loopAt, phaseJump, rangeFor, snap
 import { ADJUST_S, adjustLoop, BRAKE_MAX_S, MIN_LOOP_S, rampS, speedAt, START_MAX_S, travel, type Motion } from "./player.ts";
 import deckWorkletUrl from "./deck-worklet.ts?worker&url";
 import { DECK_CHANNEL, Mixer, type ChannelKnob } from "./mixer.ts";
+import { speakers as cardSpeakers } from "../sound-card.ts";
 
 export type Side = 0 | 1;
 /** What a deck has on: the file's name, its sound (mono copy for the waveform and the beat finder), its grid and key, and where the grid came from (tags.ts), and the hot cues the DJ's software set (put on the deck's four when it loads). */
@@ -277,7 +278,7 @@ export class Decks {
   readonly mixer: Mixer;
   quantize = true;
 
-  constructor(readonly ctx: AudioContext, speakers: AudioNode = ctx.destination) {
+  constructor(readonly ctx: AudioContext, speakers: AudioNode = cardSpeakers(ctx)) {
     this.mixer = new Mixer(ctx, speakers);
     this.decks = [new Deck(ctx, this.mixer.channels[DECK_CHANNEL[0]]!.input), new Deck(ctx, this.mixer.channels[DECK_CHANNEL[1]]!.input)];
     // each filter's LFO keeps to a deck's tempo and beat

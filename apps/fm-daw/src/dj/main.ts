@@ -13,6 +13,7 @@ import { mountLessonCard } from "../studio/lesson-card.ts";
 import { askedFor, PageLesson } from "../studio/page-lesson.ts";
 import { loadShelf, onShelfSaved, saveShelf, shelveTube } from "./youtube.ts";
 import { mySets } from "../kept-page.ts";
+import { mountSoundCard } from "../sound-card-panel.ts";
 
 /** On a narrow screen the decks are a carousel: which piece is in view (0 deck A, 1 the mixer, 2 deck B), or null when all three fit. */
 function carousel(): number | null {
@@ -42,8 +43,12 @@ function start(): DecksPanel {
   // the lesson's cap button: one more in the header now, not over deck A's CUE
   const cap = document.querySelector(".lesson-ask");
   if (cap) { cap.classList.remove("lesson-float"); document.querySelector("#dj .dj-head-tools")?.prepend(cap); }
+  // the sound card button moves from beside the start button into the decks' header
+  document.querySelector("#dj .dj-head-tools")?.append(cardButton);
   return panel;
 }
+// the shared sound card picker (../sound-card-panel.ts): this page wears no shared bar, so it sits by the start button
+const cardButton = mountSoundCard(document.getElementById("start") ?? document.body);
 document.querySelector("#start button")?.addEventListener("click", () => void start());
 
 /** Q Instruments' lesson (lesson.ts), read from the decks' own state a few times a second; the cap button in the corner

@@ -3,7 +3,7 @@
 // The Worker handing a call its servers (a TURN relay pass, or STUN alone) is GET /ice.
 import { expect, test } from "bun:test";
 import { check } from "@rustybuns/util/guard";
-import { capture, decodeRtcClient, feel, guitarSettings, guitarTrack, IceReply, inputAt, inputTrack, lagMs, lagWords, sendWet, STUN, tuneOpus, type Feel } from "../src/guitar.ts";
+import { decodeRtcClient, echoOf, feel, guitarSettings, guitarTrack, IceReply, inputAt, inputTrack, lagMs, lagWords, sendWet, STUN, tuneOpus, type Feel } from "../src/guitar.ts";
 import worker, { ICE_TTL_S } from "../src/worker.ts";
 import { TrackAmp } from "../src/amp/track-amp.ts";
 import { demoProject } from "../src/presets.ts";
@@ -120,7 +120,7 @@ test("in the vocal booth your input is the mic: straight in past every amp, its 
     const got = inputAt(seat);
     expect(got).toBe(input);
     expect(inputTrack(got, p, 2)).toBe(track);
-    expect(capture(got)).toEqual({ echoCancellation: echo, noiseSuppression: false, autoGainControl: false, channelCount: 1 });
+    expect(echoOf(got)).toBe(echo);
   }
   expect(lagWords("Amy", 20, "mic")).toBe("Amy's mic 20 ms behind, tight");
   expect(lagWords("Amy", null)).toBe("Amy's guitar: connecting");

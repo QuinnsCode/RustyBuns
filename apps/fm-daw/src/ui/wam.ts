@@ -11,6 +11,7 @@
 // is fine, on this computer (`trust`); until then the track is silent and says why.
 import { check, field, num, obj, opt, raw, rec, str } from "@rustybuns/util/guard";
 import type { ParamChange, PluginChoice, PluginEvent, PluginParam, TrackPlugin } from "../plugin-track.ts";
+import { speakers } from "../sound-card.ts";
 
 /** The modules FM DAW carries itself: no site to trust, and there with no network. `effect`: one for a track's Insert. */
 export const BUILT_IN: Record<string, { name: string; effect?: boolean; load: () => Promise<unknown> }> = {
@@ -337,7 +338,7 @@ export function offlineRig(sampleRate: number, frames: number): OfflineRig {
   return {
     host: () => wamHost(ctx),
     make: (cls, group) => cls.createInstance(group, ctx),
-    out: (node) => { node.connect(ctx.destination); },
+    out: (node) => { node.connect(speakers(ctx)); },
     feed(node, pcm) {
       if (!(node instanceof AudioNode)) throw new Error("that module's node isn't on the bounce's audio");
       const n = Math.max(1, pcm.length >> 1), b = ctx.createBuffer(2, n, sampleRate), l = b.getChannelData(0), r = b.getChannelData(1);
