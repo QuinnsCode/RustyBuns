@@ -47,6 +47,8 @@ const CSS = `
 .lf-fill { height: clamp(240px, 56vw, 440px); border-radius: 10px; overflow: hidden; background: #0b0e14; }
 .lf-fill canvas { position: absolute; inset: 0; height: 100%; border-radius: 0; background: none; touch-action: auto; }
 .lf-tag { position: absolute; transform: translate(-50%, -50%); pointer-events: none; font-weight: 700; font-size: 12px; white-space: nowrap; text-shadow: 0 1px 4px #000; }
+/* a finger needs 44 px to hit: pickers and sliders grow on a touch screen, the mouse keeps the slim ones */
+@media (pointer: coarse) { .lf button { min-height: 44px; } .lf-row input[type=range] { height: 44px; margin: 0; } }
 @media (max-width: 420px) { .lf { padding: 10px; } .lf-row { grid-template-columns: 1fr minmax(64px, max-content); } .lf-row input[type=range] { grid-column: 1 / -1; grid-row: 2; } }
 `;
 
@@ -82,6 +84,8 @@ export function figureFrame(el: HTMLElement, name: string): Frame {
   root.append(style, pic, legend, readout, controls);
   root.style.margin = "0";
   el.append(root);
+  // a mounted frame is a figure on screen: qlearn.state() reads this, and a figure that forgot to say so read "off"
+  el.dataset.figure = "on";
   // the lesson page sizes a host whose direct child is .lf to fit it: the picture and its controls set the height
   const undo: (() => void)[] = [];
   let gone = false;
