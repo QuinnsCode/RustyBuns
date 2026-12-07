@@ -54,8 +54,8 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
       else say(g, "battery out: a plain wire", x0 + 12, ym, { px: 12, color: pal.soft, align: "left" });
       const caption = filling ? (v > VOLTS * 0.99 ? "full: the plates push back as hard as the battery" : "filling: fast at first, then slower") : v < 0.09 ? "empty" : "emptying: the electrons go back round";
       say(g, caption, w / 2, y1 + 22, { px: 12, color: pal.soft });
-      traceLine(g, pal, past.vals, { x0: 12, y0: h * 0.72 + 12, x1: w - 12, y1: h - 8 }, -0.6, VOLTS * 1.45, HOLE);
-      say(g, "push across the plates, the last 8 seconds", w / 2, h * 0.72 + 2, { px: 11, color: pal.soft });
+      traceLine(g, pal, past.vals, { x0: 12, y0: h * 0.77 + 12, x1: w - 12, y1: h - 8 }, -0.6, VOLTS * 1.45, HOLE);
+      say(g, "push across the plates, the last 8 seconds", w / 2, h * 0.77 + 2, { px: 11, color: pal.soft });
     },
   });
   legendItem(f, ELECTRON, "dot", "electron (− charge)");
