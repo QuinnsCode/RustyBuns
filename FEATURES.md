@@ -1161,6 +1161,17 @@ Learn's Electrical engineering path ends at the speaker with four lessons: Power
 
 </details>
 
+### Learn how it works: wire a stack, the load an amp channel sees
+
+The Speakers stop on Run the show, for crew: Wire a stack (`/learn.html?lesson=wire-a-stack`). You pick a passive box from our gear list (the 8 Ω guitar cab and 15" top, the 16 Ω horn, the 4 Ω 18" sub, the 8/3 Ω triple 21" sub), one to four of them, wire them in series or in parallel on the guitar head or one channel of the rack amp, and see the load the channel sees, whether it is under the amp's floor, the watts the channel gives and the watts each box gets against its rating. The current runs along the wires, faster where more flows. The worked example is the triple 21" sub linked twice (1.33 Ω, under the 2 Ω floor) against two in series (5.33 Ω, 600 W each). The Crew flow's Speakers step opens it; "Why does that happen?" goes down to The speaker as a load, and the check is on the Speakers page.
+
+<details><summary>More</summary>
+
+- The lesson is `src/learn/lessons/wire-a-stack.ts`, the figure `src/learn/figures/stack-wiring.ts` on the shared figure frame. Its sums are the gear package's own `series`, `parallel`, `ampWatts` and `minLoad` (the patch checker's), and `sinePower` from `amp-maths.ts` for the volts and amps on the cable: no new maths.
+- Each simplification is stated where it is made: nominal ohms (not a box's real lowest impedance), the amp's watts between its ratings estimated on a straight line in 1/Z, and the cable's resistance left out. It says plainly that a load under the floor can overheat or shut down an amp and that a tube head must never run with no load.
+
+</details>
+
 ### Learn how it works: atoms, bands, silicon and doping
 
 The Solid-state physics path goes on from the electron with four lessons, each one stop above the last: atoms (shells, the Pauli principle, valence electrons, hydrogen's levels and the colour of a jump), bands (why many atoms make bands, metals, insulators and semiconductors, and why silicon's free electrons are rare but not zero), silicon (its four bonds, the diamond lattice, electron-hole pairs, and why most parts are silicon but a germanium fuzz still sounds different) and doping (N and P type, holes, n·p = n_i², and how one dopant in a million changes conductivity millions of times). Each opens on a picture you can play with: an atom you grow shell by shell, levels that split into bands as atoms come close, a silicon crystal you warm until bonds break, and a doped crystal whose spare electron or hole wanders.

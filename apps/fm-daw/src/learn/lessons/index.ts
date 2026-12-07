@@ -16,6 +16,7 @@ export { lesson as powerAmpClasses } from "./power-amp-classes.ts";
 export { lesson as railsHeat } from "./rails-heat.ts";
 export { lesson as tubeOutputStage } from "./tube-output-stage.ts";
 export { lesson as speakerLoad } from "./speaker-load.ts";
+export { lesson as wireAStack } from "./wire-a-stack.ts";
 export { lesson as atoms } from "./atoms.ts";
 export { lesson as bands } from "./bands.ts";
 export { lesson as silicon } from "./silicon.ts";

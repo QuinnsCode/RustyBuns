@@ -70,7 +70,7 @@ lesson is checked on our real tools, and the circuits are all in the audio range
 | Path | Level | What it teaches | Runs on | Issue |
 |---|---|---|---|---|
 | Set up the gear | path | Today's 13 lessons, unchanged | gear room, the tools | — |
-| Electrical engineering | path | Parts, then circuit basics, then audio circuits, then 100 W power: output stages, speaker loads, load boxes. Built so far, as concept lessons (`/learn.html?lesson=<id>`): `voltage-current`, `ohms-law`, `series-parallel`, `decibels`, `capacitors-rc`, `inductors-impedance`, `ground-hum`; and at the end, `power-amp-classes`, `rails-heat`, `tube-output-stage`, `speaker-load`; Circuits advanced A: what an op-amp does (`op-amp`), buffers and gain (`buffers-gain`), the tone stack (`tone-stack`), where a pedal clips (`clipping`), the order of pedals (`pedal-floor`) | Q Builder, Q Amp's circuits, the bench | [#7358](https://github.com/QuinnsCode/RustyBuns/issues/7358) |
+| Electrical engineering | path | Parts, then circuit basics, then audio circuits, then 100 W power: output stages, speaker loads, load boxes. Built so far, as concept lessons (`/learn.html?lesson=<id>`): `voltage-current`, `ohms-law`, `series-parallel`, `decibels`, `capacitors-rc`, `inductors-impedance`, `ground-hum`; and at the end, `power-amp-classes`, `rails-heat`, `tube-output-stage`, `speaker-load`, then the Speakers stop on Run the show for crew, wire a stack (`wire-a-stack`, [#7408](https://github.com/QuinnsCode/RustyBuns/issues/7408)); Circuits advanced A: what an op-amp does (`op-amp`), buffers and gain (`buffers-gain`), the tone stack (`tone-stack`), where a pedal clips (`clipping`), the order of pedals (`pedal-floor`) | Q Builder, Q Amp's circuits, the bench | [#7358](https://github.com/QuinnsCode/RustyBuns/issues/7358) |
 | Solid-state physics | path | Why parts behave as they do: bands, doping, the PN junction, forward drop, Zener and avalanche breakdown, saturation, tubes | concept lessons, built: electron, atoms, bands, silicon, doping, pn-junction, diode-drop, breakdown (on Q Dist's clipper and Q Germ), how a transistor amplifies (`bjt`), how a field switches a current (`fet`), how a vacuum tube amplifies (`tube`), why tubes and transistors distort differently (`soft-hard-clipping`); explorers tied to the parts in our circuits | [#7359](https://github.com/QuinnsCode/RustyBuns/issues/7359) |
 | Computer engineering | path | Making the boards: schematic, layout, Gerbers, soldering, firmware. Built: From a schematic to a netlist, Placing the parts and routing the copper, Ground planes and the way current comes back, The files a board house needs (all on Q Dist's own kit) | the tscircuit boards, Q Builder, wall kits | [#7360](https://github.com/QuinnsCode/RustyBuns/issues/7360) |
 | Explore | explore | The same subjects for kids to high school, sorted by subject; each lesson links to the full lesson in the matching path | toys and pictures | [#7361](https://github.com/QuinnsCode/RustyBuns/issues/7361) |
@@ -107,6 +107,14 @@ Figures ready to use (each has a legend, sliders and a readout; the top of each 
 - `rc-charge`: a capacitor charging through a resistor to 63.2 % in one τ, or the same R and C smoothing a guitar wave.
 - `coil-resonance`: a coil's field and its push back L·di/dt, or a 2.5 H pickup and its cable's resonance into 1 MΩ or 10 kΩ.
 - `ground-loop`: a ground loop between an amp and a desk, its hum on a scope, and the safe ways to break it.
+- `stack-wiring`: one to four of a passive box from the gear catalog, in series or parallel on the guitar head or a
+  rack amp channel; the load, the amp's floor, watts per box against its rating, volts and amps on the cable. Its sums
+  are `@rustybuns/gear`'s `series`, `parallel`, `ampWatts` and `minLoad`. Start: `data-box`, `data-count`,
+  `data-wiring`, `data-amp`.
+
+Run the show's stops (the crew line on the Learn map): a stop is a concept lesson like the rest, built on our gear
+catalog and the gear package's checkers, and the Crew flow's step (`FLOWS` in `src/paths.ts`) links to it. The
+Speakers stop is `wire-a-stack`, the Crew flow's Speakers step; its "why" is `speaker-load`.
 
 ## 2. STUDIO: QDAW
 

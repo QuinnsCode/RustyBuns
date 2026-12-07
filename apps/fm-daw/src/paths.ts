@@ -234,7 +234,7 @@ export const FLOWS: readonly Flow[] = [
   ] },
   { id: "crew", who: "Crew", icon: "planner", steps: [
     { say: "Cabling", does: "Lesson one: a guitar through a pedal into an amp, checked as you cable.", path: "learn", href: "/studio.html?lesson=guitar" },
-    { say: "Speakers", does: "Speaker boxes from the makers' drawings: sizes, drivers, cut sheets.", path: "speakers" },
+    { say: "Speakers", does: "Wire boxes to an amp channel: the load it sees, the amp's floor, the watts each box gets.", path: "speakers", href: conceptHref("wire-a-stack") },
     { say: "Coverage", does: "Plan the PA for a field: two stacks, aimed, on a generator that holds them.", path: "planner", href: "/rooms.html?lesson=plan" },
     { say: "Live", does: "Run it on the night.", path: "event" },
   ] },
