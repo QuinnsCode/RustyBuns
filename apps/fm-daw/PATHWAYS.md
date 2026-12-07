@@ -96,7 +96,8 @@ to (`FLOWS`) and no tile opens gets its own tile under **Stops on the walks**, s
 How to add an Explore lesson ([#7361](https://github.com/QuinnsCode/RustyBuns/issues/7361)): copy
 `src/learn/explore/electricity.ts` to `src/learn/explore/<name>.ts`, give it an id that starts `explore-`, and add it to
 `EXPLORE_LESSONS` in `src/learn/explore.ts` where it goes in the track (that list is the order the card shows; never an
-import namespace). Fill in the `ExploreLesson` fields: `path` is the subject's Explore card (`explore-ee`,
+import namespace). Then run `bun scripts/learn-heads.ts`: it writes the lesson's head line in `src/learn/heads.ts`, which
+menus read (no page but the lesson page loads a body; `test/learn-heads.test.ts` fails on a stale one). Fill in the `ExploreLesson` fields: `path` is the subject's Explore card (`explore-ee`,
 `explore-physics`, `explore-boards`, `explore-setup`); `toy` is one figure of its own, made on `src/learn/figures/toy-kit.ts`
 (its `lamp`, `battery`, `wires`, `flowDots` and `traceLine` draw the usual parts; big buttons or a real slider, teal electrons, clay for +, a still frame when `still`, a note saying what is not to
 scale). A toy that makes sound uses `toySound` and nothing else: it gives the one Play/Stop button, the fades, the 0.3
@@ -108,7 +109,7 @@ is fine), never the formal lesson's wording, and every sentence true. Check it w
 
 How to add a concept lesson ([#7381](https://github.com/QuinnsCode/RustyBuns/issues/7381)): copy
 `src/learn/lessons/electron.ts` to `src/learn/lessons/<id>.ts`, with the id from the ladder on
-[#7382](https://github.com/QuinnsCode/RustyBuns/issues/7382), and add one line for it to `src/learn/lessons/index.ts` and its id, in ladder order, to `LESSON_ORDER` in `src/learn/concept.ts` (a path shows its lessons in that order; `test/concept-order.test.ts` fails on a lesson left out).
+[#7382](https://github.com/QuinnsCode/RustyBuns/issues/7382), and add one line for it to `src/learn/lessons/index.ts` and its id, in ladder order, to `LESSON_ORDER` in `src/learn/concept.ts` (a path shows its lessons in that order; `test/concept-order.test.ts` fails on a lesson left out). Then run `bun scripts/learn-heads.ts` for its head line in `src/learn/heads.ts`.
 Fill in the `ConceptLesson` fields (`src/learn/concept.ts`). Write one idea a step, and explain each new word the first
 time with `term`. Put the maths after the plain words and write formulas with the helpers in `src/learn/math.ts`. Give
 a worked example with real numbers, three or four problems and one check on a real tool. Write it in our own words

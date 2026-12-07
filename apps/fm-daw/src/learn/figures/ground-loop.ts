@@ -54,17 +54,20 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     return (Math.sin(w) + 0.4 * Math.sin(2 * w + 0.6) + 0.2 * Math.sin(3 * w + 1.1)) / 1.45;
   };
 
-  const { redraw } = figureCanvas(f, "Two boxes, the loop between them, and a scope", (w) => Math.round(Math.min(540, Math.max(400, w * 0.8))), (c) => draw(c));
+  // narrow (a phone): the loop's caption is too wide to sit between the mains leads, so it gets two lines of its own
+  // under the safety earth, and the canvas grows by them
+  const narrow = (w: number) => w < 446, CAPTION_ROOM = 40;
+  const { redraw } = figureCanvas(f, "Two boxes, the loop between them, and a scope", (w) => Math.round(Math.min(540, Math.max(400, w * 0.8))) + (narrow(w) ? CAPTION_ROOM : 0), (c) => draw(c));
 
   function draw(c: Canvas) {
     const { ctx } = c;
-    const top = Math.round(c.h * 0.56), bw = Math.min(130, c.w * 0.3), bh = 54;
+    const room = narrow(c.w) ? CAPTION_ROOM : 0, base = Math.round((c.h - room) * 0.56), top = base + room, bw = Math.min(130, c.w * 0.3), bh = 54;
     const ax = 16, bx = c.w - 16 - bw, by = 30;
     const live = fix !== "transformer" && fix !== "lift";
     // a lift or a transformer leaves no copper path round the loop, so nothing is drawn running round it
     const lit = live && amps() > 1e-5;
     // the wall sockets' earths: two sockets, joined through the building's wiring (one strip: one socket)
-    const ey = top - 30, wallA = ax + bw / 2, wallB = fix === "strip" ? ax + bw / 2 + 44 : bx + bw / 2;
+    const ey = base - 30, wallA = ax + bw / 2, wallB = fix === "strip" ? ax + bw / 2 + 44 : bx + bw / 2;
     // the loop: amp chassis → shield → desk chassis → desk's earth → the building → amp's earth
     const loop: [number, number][] = [[ax + bw, by + bh / 2], [bx, by + bh / 2], [bx + bw / 2, by + bh], [wallB, ey], [wallA, ey], [ax + bw / 2, by + bh]];
     if (lit) {
@@ -89,6 +92,8 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
       ctx.fill();
       ctx.stroke();
       font(ctx, 13, 600);
+      // a box name keeps clear of the box's sides, where the loop's dots run
+      if (ctx.measureText(name).width > bw - 20) font(ctx, 12, 600);
       ctx.fillStyle = pal.text;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -144,8 +149,9 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     ctx.textBaseline = "bottom";
     ctx.textAlign = "left";
     ctx.fillText("mains lead", ax + bw / 2 + 8, by + bh + 18);
-    ctx.textAlign = "right";
-    ctx.fillText("mains lead", bx + bw / 2 - 8, by + bh + 18);
+    // one strip: the desk's lead runs down and to the left, so its name sits to the right of it
+    ctx.textAlign = fix === "strip" ? "left" : "right";
+    ctx.fillText("mains lead", fix === "strip" ? Math.min(bx + bw / 2 + 8, c.w - 6 - ctx.measureText("mains lead").width) : bx + bw / 2 - 8, by + bh + 18);
     // what the loop is, in the middle of it
     font(ctx, 13, 600);
     ctx.fillStyle = lit ? pal.text : pal.soft;
@@ -154,8 +160,19 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     const say = !live ? ["Loop broken on the signal side:", "almost no current round it"]
       : fix === "strip" ? ["Still a loop, but both earths meet", "at one point: almost nothing drives it"]
       : ["Two ground paths, one loop:", "the shield and the mains earth"];
-    ctx.fillText(say[0]!, c.w / 2, (cy + ey) / 2 - 9);
-    ctx.fillText(say[1]!, c.w / 2, (cy + ey) / 2 + 9);
+    if (room) {
+      // under the safety earth's own words, clear of every wire
+      ctx.fillText(say[0]!, c.w / 2, ey + 32);
+      ctx.fillText(say[1]!, c.w / 2, ey + 50);
+    } else if (fix === "strip") {
+      // the desk's lead crosses the middle on its way to the one strip: the words go in the corner it leaves empty
+      ctx.textAlign = "right";
+      ctx.fillText(say[0]!, c.w - 16, ey - 34);
+      ctx.fillText(say[1]!, c.w - 16, ey - 16);
+    } else {
+      ctx.fillText(say[0]!, c.w / 2, (cy + ey) / 2 - 9);
+      ctx.fillText(say[1]!, c.w / 2, (cy + ey) / 2 + 9);
+    }
     font(ctx, 11);
     ctx.fillStyle = pal.soft;
     ctx.textAlign = "center";

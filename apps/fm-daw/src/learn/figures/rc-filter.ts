@@ -100,7 +100,16 @@ export function mount(el: HTMLElement, opts: { still: boolean } & RcPreset): () 
         ctx.stroke();
         ctx.textAlign = kind === "low" ? "right" : "left";
         ctx.textBaseline = "middle";
-        const lx = kind === "low" ? x1 - 6 : x1 + 6;
+        const lx = kind === "low" ? x1 - 6 : x1 + 6, ly = (top + bot) / 2;
+        // a decade too narrow for the words (a phone): they sit on a patch of the background over the dashed slope
+        const tw = Math.max(ctx.measureText("−20 dB").width, ctx.measureText("per decade").width);
+        if (tw > (x1 - x0) / 2 - 10) {
+          ctx.fillStyle = pal.bg;
+          ctx.beginPath();
+          ctx.roundRect(kind === "low" ? lx - tw - 4 : lx - 4, ly - 9, tw + 8, 32, 4);
+          ctx.fill();
+          ctx.fillStyle = pal.soft;
+        }
         ctx.fillText("−20 dB", lx, (top + bot) / 2);
         ctx.fillText("per decade", lx, (top + bot) / 2 + 14);
       }
