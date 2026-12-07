@@ -4,7 +4,7 @@
 import { arr, int, maybe, nul, num, obj, oneOf, opt, str, type Of } from "@rustybuns/util/guard";
 
 /** One test red on PR after PR, its issue and its fix: defined in blockers.ts, which after.ts imports without an install. */
-export { Blocker, blockerMark, blockerOf } from "./blockers.ts";
+export { Blocker, blockerMark, blockerOf } from "../../../scripts/ci-blockers.ts";
 
 export const EsterPhase =oneOf(["idle", "running", "green", "red", "error"]);
 export type EsterPhase = Of<typeof EsterPhase>;

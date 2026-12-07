@@ -967,6 +967,8 @@ It checks `origin/main` out into a scratch worktree, copies your changed test fi
 
 A test file a PR changes cannot add a plain sleep, a browser test's own polling loop (use `until()` from `scripts/chrome.ts`) or a time limit over 30 s without a `// slow:` reason: `bun scripts/flake-lint.ts` checks only the added lines, and the `flakes` job runs it on every PR.
 
+A test with an open `ci-blocker` issue fails no PR but its own: when every failing test in a PR's test lane has one, and the PR edited none of their files, `scripts/ci-test-count.ts` runs the lane once more without `--bail` and passes it with a `quarantined` warning if that full run is quarantined-only too (`scripts/quarantine.ts`, #7388). The test still runs every time, and main's hourly never quarantines, so the blocker stays red until its fix lands.
+
 `bun scripts/flake-checkin.ts` checks whether all this cuts CI friction. It puts the last 3 days of failed jobs, reruns, tests that blocked many PRs, runner waits and agents' time spent polling checks beside the baseline in #7261, per day. `--post` adds that table to #7261 as a comment, once every 3 days, and `--install` runs it daily on the office Mac.
 
 </details>
