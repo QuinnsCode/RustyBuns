@@ -16,7 +16,7 @@ export function countOf(annotations: { title?: string | null; message?: string |
   return m ? { pass: Number(m[1]), fail: Number(m[2]), skip: Number(m[3]) } : undefined;
 }
 
-/** Where a job that ran out of time hung, from its `hung` annotation: the last test file to report, else the first
+/** Where a job that ran out of time hung, from its `hung` annotation: the last test file to report (one file at a time), else the first
  *  that never did, else the setup before any file. undefined when it didn't hang. */
 export function hungOf(annotations: { title?: string | null; message?: string | null }[]): string | undefined {
   const m = annotations.find((x) => x.title === "hung")?.message;
