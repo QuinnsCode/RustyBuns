@@ -204,9 +204,9 @@ class FmProcessor extends AudioWorkletProcessor {
       case "latency": this.outLatency = m.seconds; this.setLatency(); break;
       case "on": s.liveOn(m.track, m.midi, m.vel, m.rec ?? true); break;
       case "off": s.liveOff(m.track, m.midi); break;
-      case "panic": s.stop(); s.setRepeat(0); this.engine.panic(); this.ducks.reset(); this.plugins.allOff(); this.space.reset(); this.squash.reset(); this.eq.reset(); this.sendDelay?.reset(); break;
+      case "panic": s.stop(); s.stopRepeats(); this.engine.panic(); this.ducks.reset(); this.plugins.allOff(); this.space.reset(); this.squash.reset(); this.eq.reset(); this.sendDelay?.reset(); break;
       case "bend": s.liveBend(m.track, m.semis); break;
-      case "repeat": s.setRepeat(m.beats); break;
+      case "repeat": s.setRepeat(m.beats, m.track); break;
       case "move": s.move(m.track, m.i, m.v, m.was); break;
       case "engine": await this.swap(m); break;
       case "grid": this.gridCtx = m.ctx; this.gridBeat = m.beat ?? NaN; if (m.beat === null) s.sync(NaN); break;
