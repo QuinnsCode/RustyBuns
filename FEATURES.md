@@ -1125,6 +1125,18 @@ Learn's Solid-state physics path starts with "What is an electron?". It opens on
 
 </details>
 
+### Learn how it works: making the boards
+
+Learn's Computer engineering path has four lessons on how a circuit becomes a board you can order. Each one runs on Q Dist's own board files. "From a schematic to a netlist" moves every pin from the schematic, to its line in the netlist, to its real pad, with one net lit the whole way. "Placing the parts and routing the copper" sends the signal through the board's copper and sizes a trace for a current you pick. "Ground planes and the way current comes back" shows the return current in the plane: it spreads at low frequency, follows the trace at high frequency, and goes round a slot. "The files a board house needs" reads the board's Gerbers and drill file one command at a time and draws as it reads.
+
+<details><summary>More</summary>
+
+- The figures read the kit in `apps/fm-daw/circuits/q-dist/` (`src/learn/figures/board-data.ts`): pads and copper from `pcb.svg`, the outline from `Edge_Cuts.gbr`, the netlist from `q-dist.circuit.json` through the simulator's own guards. They draw the Gerbers with Q Builder's reader (`src/kit/gerber.ts`). A board's layer stack in 3D (`@rustybuns/models/cutaways`) is a step figure in two of the lessons.
+- The maths is in `src/learn/figures/board-maths.ts`: IPC-2221's trace width rule of thumb, a copper sheet's resistance, and how a return current spreads. `test/board-lessons.test.ts` checks it, and checks that Q Dist's copper joins exactly the nets of its netlist.
+- The lessons state what they found on our boards. Fixing it is #7394.
+
+</details>
+
 ### Learn how it works: Circuit basics, first half
 
 Learn's Electrical engineering path has four lessons on circuit basics: Voltage and current, Ohm's law and power, Series, parallel and the voltage divider, and Decibels. Each one opens on a picture you can play with: charge going round a loop that you turn from DC to AC, a wire you stretch, thin or heat while the current and the heat change, a volume pot that shrinks a wave and gets loaded by the next input, and a ladder from a whisper to a PA stack, where each rung is ten times the power. Then come the plain words, the maths, a worked example with numbers from real gear, problems with folded answers and one check in Q Builder.
