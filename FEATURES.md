@@ -1110,6 +1110,7 @@ Qollab Studio's Learn shows paths: Set up the gear (the 13-lesson course), Elect
 
 - A path is data next to the course (`LEARN_PATHS` in `apps/fm-daw/src/paths.ts`): name, one-line why, level, subject and lesson groups. A path with no lessons yet shows as a "coming soon" card, so a content PR only adds lessons.
 - The answers and the switch stay in the browser (`src/learn-view.ts`, read through a guard). `arrange()` ranks the paths and opens the best fit that has lessons. The board (`src/learn-board.ts`) is on the door's Learn shelf and the Green Room's Learn tab. The journey test is `test/learn-paths-journey.test.ts`.
+- The level select's Learn landing (`/door.html?menu=1#learn`) shows How it works too: a tile for each path with lessons (Solid-state physics, Electrical engineering, Computer engineering) and for each Explore track, each opening its first lesson with its lesson count. A concept lesson a flow step links to gets a tile under Stops on the walks. Cmd+K finds each path by name. The list is `HOW_IT_WORKS` in `apps/fm-daw/src/paths.ts`; the journey test is `test/door-how-it-works.test.ts`.
 
 </details>
 
@@ -1179,6 +1180,7 @@ The Speakers stop on Run the show, for crew: Wire a stack (`/learn.html?lesson=w
 
 <details><summary>More</summary>
 
+- The Crew flow's Speakers step on the door opens it, and the door's Learn landing lists it under Stops on the walks.
 - The lesson is `src/learn/lessons/wire-a-stack.ts`, the figure `src/learn/figures/stack-wiring.ts` on the shared figure frame. Its sums are the gear package's own `series`, `parallel`, `ampWatts` and `minLoad` (the patch checker's), and `sinePower` from `amp-maths.ts` for the volts and amps on the cable: no new maths.
 - Each simplification is stated where it is made: nominal ohms (not a box's real lowest impedance), the amp's watts between its ratings estimated on a straight line in 1/Z, and the cable's resistance left out. It says plainly that a load under the floor can overheat or shut down an amp and that a tube head must never run with no load.
 

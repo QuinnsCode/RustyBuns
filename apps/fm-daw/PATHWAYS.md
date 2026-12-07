@@ -85,6 +85,14 @@ opens the best fit that has lessons. Paths that don't fit stay hidden until "See
 again" asks again. The answers stay in the browser, next to `lessons-done.ts`. A path with no lessons yet is a
 "coming soon" card, so #7358 to #7361 only add lessons to `groups`. The journey is `test/learn-paths-journey.test.ts`.
 
+The level select's Learn landing (`/door.html?menu=1#learn`, `things("learn")` in `src/menu.ts`, [#7429](https://github.com/QuinnsCode/RustyBuns/issues/7429))
+lists, under the course and the gear room, **How it works**: one tile per path with lessons (Solid-state physics, Electrical
+engineering, Computer engineering), in the ladder's order (`LESSON_ORDER`), then **Explore**: one tile per Explore track
+with lessons. Each tile opens its path's first lesson and says how many it has. The list is `HOW_IT_WORKS` in
+`src/paths.ts`, read from the data, so a new path or lesson shows up by itself. A concept lesson that a flow step links
+to (`FLOWS`) and no tile opens gets its own tile under **Stops on the walks**, so every flow link is on a landing
+(`test/front-door-menu.test.ts`). Cmd+K finds each path by name. The journey is `test/door-how-it-works.test.ts`.
+
 How to add an Explore lesson ([#7361](https://github.com/QuinnsCode/RustyBuns/issues/7361)): copy
 `src/learn/explore/electricity.ts` to `src/learn/explore/<name>.ts`, give it an id that starts `explore-`, and add it to
 `EXPLORE_LESSONS` in `src/learn/explore.ts` where it goes in the track (that list is the order the card shows; never an
@@ -126,7 +134,7 @@ Figures ready to use (each has a legend, sliders and a readout; the top of each 
 
 Run the show's stops (the crew line on the Learn map): a stop is a concept lesson like the rest, built on our gear
 catalog and the gear package's checkers. The Speakers stop is `wire-a-stack`, in the Electrical engineering path after
-`speaker-load` (its "why"). A flow step can link to a stop only once the door's Learn landing reaches it ([#7429](https://github.com/QuinnsCode/RustyBuns/issues/7429)).
+`speaker-load` (its "why"). The Crew flow's Speakers step opens it; the door's Learn landing lists it under Stops on the walks ([#7429](https://github.com/QuinnsCode/RustyBuns/issues/7429)).
 
 ## 2. STUDIO: QDAW
 
