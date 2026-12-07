@@ -6,7 +6,7 @@ import { load } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, openTab, useBrowser, vite, waitFor } from "./browser-kit.ts";
 import { DEFAULT_DECK_LAYOUT, deckLayoutOf } from "../src/dj/surface.ts";
 
-setDefaultTimeout(120_000); // vite serves the decks page cold
+setDefaultTimeout(30_000); // the decks page twice, as test/dj-midi-page.test.ts opens it
 useBrowser("--autoplay-policy=no-user-gesture-required");
 
 type Box = { x: number; y: number; w: number; h: number };
