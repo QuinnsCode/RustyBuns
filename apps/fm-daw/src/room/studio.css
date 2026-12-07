@@ -1,33 +1,41 @@
 /* The gear room's and the jam room's cards (this, door.css, help.css): one set of tokens, dark and light (the pick in
-   the room pill, theme.ts). The 3D room under them, and the words written over it (#hud), keep the dark look. */
+   the room pill, theme.ts). The 3D room under them, and the words written over it (#hud), keep the dark look.
+   Every colour is one of the house roles (studio/fonts.css, a person's scheme overrides them): graphite for the cards,
+   --hot the main colour (clay) as a fill and --hot-ink as words, --qs-accent only on Enter, the one thing to press now. */
 :root {
-  --bg: #15171b; --ink: #f4f1ea; --dim: #a9adb4; --soft: #cfcbc4; --hot: #ff6b4a; --line: #3a3e45; --well: #23262c;
-  --card: rgba(21, 23, 27, 0.86); --glass: rgba(18, 20, 27, 0.88); --sheet: rgba(18, 20, 27, 0.95); --strip: rgba(21, 23, 27, 0.7);
+  --bg: var(--qs-bg); --ink: var(--qs-text); --dim: var(--qs-soft); --soft: color-mix(in srgb, var(--qs-text) 75%, var(--qs-soft));
+  --hot: var(--qs-main); --hot-ink: var(--qs-main-text); --line: var(--qs-line); --well: var(--qs-panel);
+  --card: color-mix(in srgb, var(--qs-bg) 86%, transparent); --glass: color-mix(in srgb, var(--qs-bg) 88%, transparent);
+  --sheet: color-mix(in srgb, var(--qs-bg) 95%, transparent); --strip: color-mix(in srgb, var(--qs-bg) 70%, transparent);
   --tint: 255, 255, 255; color-scheme: dark;
 }
+/* light: the same roles turned over, graphite words on the light end of the ramp */
 :root[data-theme="light"] {
-  --bg: #e4e6e9; --ink: #17191c; --dim: #555c66; --soft: #3d434b; --hot: #e2553a; --line: #b9bec4; --well: #eceef0;
-  --card: rgba(246, 247, 248, 0.9); --glass: rgba(246, 247, 248, 0.9); --sheet: rgba(246, 247, 248, 0.97); --strip: rgba(246, 247, 248, 0.85);
+  --bg: color-mix(in srgb, var(--qs-text) 92%, var(--qs-soft)); --ink: var(--qs-bg); --dim: color-mix(in srgb, var(--qs-soft) 45%, var(--qs-bg));
+  --soft: color-mix(in srgb, var(--qs-soft) 25%, var(--qs-bg)); --hot-ink: color-mix(in srgb, var(--qs-main) 75%, var(--qs-bg));
+  --line: color-mix(in srgb, var(--qs-soft) 50%, var(--qs-text)); --well: var(--qs-text);
+  --card: color-mix(in srgb, var(--qs-text) 90%, transparent); --glass: color-mix(in srgb, var(--qs-text) 90%, transparent);
+  --sheet: color-mix(in srgb, var(--qs-text) 97%, transparent); --strip: color-mix(in srgb, var(--qs-text) 85%, transparent);
   --tint: 0, 0, 0; color-scheme: light;
 }
-:root[data-theme="light"] #hud { --bg: #15171b; --ink: #f4f1ea; --dim: #a9adb4; --card: rgba(21, 23, 27, 0.86); --line: #3a3e45; color: var(--ink); }
+:root[data-theme="light"] #hud { --bg: var(--qs-bg); --ink: var(--qs-text); --dim: var(--qs-soft); --card: color-mix(in srgb, var(--qs-bg) 86%, transparent); --line: var(--qs-line); color: var(--ink); }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 15px/1.45 var(--q-thin); overflow: hidden; }
 main { position: fixed; inset: 0; }
 #stage { display: block; width: 100%; height: 100%; }
 #hud { position: absolute; inset: 0; pointer-events: none; }
 #cross { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--ink); opacity: 0.8; }
-#hint { position: absolute; left: 0; right: 0; top: calc(50% + 18px); margin: 0; text-align: center; text-shadow: 0 1px 3px #000; }
+#hint { position: absolute; left: 0; right: 0; top: calc(50% + 18px); margin: 0; text-align: center; text-shadow: 0 1px 3px var(--qs-bg); }
 /* the jam room: the hint sits low, off the instrument you look down at */
 #hint.low { top: auto; bottom: 40px; left: 16px; right: 16px; }
-#heard { position: absolute; left: 16px; right: 16px; bottom: 14px; margin: 0; color: var(--dim); font-size: 13px; text-shadow: 0 1px 3px #000; }
+#heard { position: absolute; left: 16px; right: 16px; bottom: 14px; margin: 0; color: var(--dim); font-size: 13px; text-shadow: 0 1px 3px var(--qs-bg); }
 #speakers { position: absolute; top: 14px; left: 16px; pointer-events: auto; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font: inherit; cursor: pointer; }
 #controls-host { position: absolute; top: 12px; right: 16px; pointer-events: auto; }
 /* the start card: a level card (number, slanted name, place), what is going on now, then titled sections that drop open */
 #menu { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px 20px; display: grid; gap: 14px; backdrop-filter: blur(8px); }
 #menu[hidden] { display: none; }
 #menu .lvl { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-#menu .lvl-no { font: 600 46px/0.9 var(--qs-head, var(--q-thick)), sans-serif; color: var(--hot); }
+#menu .lvl-no { font: 600 46px/0.9 var(--qs-head, var(--q-thick)), sans-serif; color: var(--hot-ink); }
 #menu h1 { margin: 0; font: 600 40px/0.9 var(--qs-head, var(--q-thick)), sans-serif; text-transform: uppercase; letter-spacing: 0.03em; transform: skewX(-10deg); background: var(--ink); color: var(--bg); padding: 4px 12px 2px; }
 #menu .lvl-at { color: var(--dim); font: 600 15px var(--qs-head, var(--q-thin)), sans-serif; text-transform: uppercase; letter-spacing: 0.12em; }
 /* a pad moved to it (main.ts padMenu): the title or button it is on */
@@ -39,21 +47,21 @@ main { position: fixed; inset: 0; }
 #menu summary svg { width: 20px; height: 20px; color: var(--dim); transition: transform 0.15s; }
 #menu details[open] > summary svg { transform: rotate(180deg); }
 #menu h2 { margin: 0; font: 600 20px/1.1 var(--qs-head, var(--q-thin)), sans-serif; text-transform: uppercase; letter-spacing: 0.06em; }
-#menu h3 { margin: 0 0 8px; font: 600 18px/1.2 var(--qs-head, var(--q-thin)), sans-serif; color: var(--hot); }
+#menu h3 { margin: 0 0 8px; font: 600 18px/1.2 var(--qs-head, var(--q-thin)), sans-serif; color: var(--hot-ink); }
 #menu .sec-body { padding: 0 0 14px; font-size: 14px; line-height: 1.4; }
 #menu .sec-body p { margin: 0 0 10px; }
 #menu .sec-body ol, #menu .sec-body ul { margin: 0; padding: 0; display: grid; gap: 8px; }
 #menu .steps { list-style: decimal inside; color: var(--dim); }
-#menu .steps li.done { text-decoration: line-through; text-decoration-color: #6fcf8e; }
+#menu .steps li.done { text-decoration: line-through; text-decoration-color: var(--qs-soft); }
 #menu .steps li.next { color: var(--ink); }
-#menu .steps li.next::marker { color: var(--hot); font-weight: 600; }
+#menu .steps li.next::marker { color: var(--hot-ink); font-weight: 600; }
 #menu .steps b { font-weight: 600; }
 #menu .steps li:not(.next) b { font-weight: 400; }
 #menu .steps span { display: block; margin: 2px 0 0 18px; color: var(--dim); }
-#menu .steps .why { color: var(--hot); }
+#menu .steps .why { color: var(--hot-ink); }
 #menu [data-lesson] { margin-top: 12px; min-height: 40px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
 #menu .builds { list-style: decimal inside; }
-#menu .builds li::marker { color: var(--hot); font-weight: 600; }
+#menu .builds li::marker { color: var(--hot-ink); font-weight: 600; }
 #menu .chain { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; vertical-align: middle; color: var(--dim); }
 #menu .chain svg { width: 18px; height: 18px; display: block; }
 #menu .to { width: 10px; height: 2px; background: var(--dim); position: relative; }
@@ -62,13 +70,13 @@ main { position: fixed; inset: 0; }
 #menu .keys-list li { display: grid; grid-template-columns: 92px 1fr; gap: 8px; align-items: center; }
 #menu .key { display: flex; align-items: center; gap: 6px; }
 #menu .key svg { width: 18px; height: 18px; color: var(--dim); }
-#menu kbd, #speakers kbd { font: 600 14px/1 var(--qs-head, var(--q-thin)), sans-serif; padding: 3px 6px; border-radius: 4px; background: var(--ink); color: var(--bg); box-shadow: 0 2px 0 #8a8d93; }
+#menu kbd, #speakers kbd { font: 600 14px/1 var(--qs-head, var(--q-thin)), sans-serif; padding: 3px 6px; border-radius: 4px; background: var(--ink); color: var(--bg); box-shadow: 0 2px 0 var(--qs-soft); }
 .tip { position: relative; cursor: help; outline: none; }
 .tip:hover, .tip.on, .tip:focus-visible { z-index: 6; }
-.tip::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); width: max-content; max-width: 220px; padding: 6px 9px; border-radius: 8px; background: #000; color: var(--ink); font: 400 13px/1.3 var(--q-thin); text-transform: none; letter-spacing: 0; opacity: 0; pointer-events: none; transition: opacity 0.12s; z-index: 5; }
+.tip::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); width: max-content; max-width: 220px; padding: 6px 9px; border-radius: 8px; background: var(--qs-bg); color: var(--ink); font: 400 13px/1.3 var(--q-thin); text-transform: none; letter-spacing: 0; opacity: 0; pointer-events: none; transition: opacity 0.12s; z-index: 5; }
 @media (hover: hover) { .tip:hover::after { opacity: 1; } }
 .tip.on::after, .tip:focus-visible::after { opacity: 1; }
-#play { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; background: var(--hot); color: #1d1f23; border: 0; border-radius: 10px; padding: 12px 22px; font: 600 22px var(--qs-head, var(--q-thick)), sans-serif; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
+#play { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; background: var(--qs-accent); color: var(--qs-on-accent); border: 0; border-radius: 10px; padding: 12px 22px; font: 600 22px var(--qs-head, var(--q-thick)), sans-serif; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
 #play svg { width: 20px; height: 20px; fill: currentColor; }
 #look { background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 9px 16px; font: 600 18px var(--qs-head, var(--q-thin)), sans-serif; cursor: pointer; margin-left: 8px; }
 /* the desk view (Tab): strips side by side, scrolling sideways inside the panel when they don't fit */
@@ -84,10 +92,10 @@ main { position: fixed; inset: 0; }
 #desk[hidden] { display: none; }
 #desk header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 #desk h2 { margin: 0; font: 600 26px/1 var(--qs-head, var(--q-thick)), sans-serif; letter-spacing: 0.02em; }
-#desk-close { background: var(--hot); color: #1d1f23; border: 0; border-radius: 10px; padding: 8px 16px; font: 600 16px var(--qs-head, var(--q-thin)), sans-serif; cursor: pointer; white-space: nowrap; }
+#desk-close { background: var(--hot); color: var(--qs-on-main); border: 0; border-radius: 10px; padding: 8px 16px; font: 600 16px var(--qs-head, var(--q-thin)), sans-serif; cursor: pointer; white-space: nowrap; }
 #desk-strips { display: flex; align-items: flex-start; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
 .desk-strip { flex: 0 0 150px; display: flex; flex-direction: column; gap: 6px; background: var(--well); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
-.desk-strip.desk-return { border-color: #5a3a32; }
+.desk-strip.desk-return { border-color: color-mix(in srgb, var(--qs-main) 40%, var(--qs-line)); }
 .desk-strip h3 { margin: 0; font: 600 17px/1.1 var(--qs-head, var(--q-thin)), sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .desk-what { margin: 0; color: var(--dim); font-size: 12px; min-height: 2.6em; }
 .desk-knob, .desk-fader { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 6px; font-size: 12px; color: var(--dim); }
@@ -97,7 +105,7 @@ main { position: fixed; inset: 0; }
 .desk-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .desk-row { display: flex; gap: 6px; }
 .desk-toggle { flex: 1; background: var(--well); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 5px 0; font: 600 15px var(--qs-head, var(--q-thin)), sans-serif; cursor: pointer; }
-.desk-toggle.on { background: var(--hot); color: #1d1f23; border-color: var(--hot); }
+.desk-toggle.on { background: var(--hot); color: var(--qs-on-main); border-color: var(--hot); }
 /* a strip's Shape button (src/room/desk.ts): its curve as the face, the full editor on a click */
 .desk-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .desk-head h3 { flex: 1; min-width: 0; }
@@ -116,22 +124,22 @@ main { position: fixed; inset: 0; }
 #decks-open[hidden] { display: none; }
 body > #desk { position: fixed; z-index: 32; max-height: calc(100% - 72px); }
 #desk.ro #desk-strips { pointer-events: none; opacity: 0.7; }
-.desk-note { margin: 0 0 10px; padding: 6px 10px; border-radius: 8px; background: var(--well); color: var(--hot); font-size: 13px; }
+.desk-note { margin: 0 0 10px; padding: 6px 10px; border-radius: 8px; background: var(--well); color: var(--hot-ink); font-size: 13px; }
 .desk-note[hidden] { display: none; }
 .desk-source { margin: 0; font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; }
 /* every sound source (src/studio/source-apps.ts): the list's button and sidebar, the button by a source, and its panel */
 #sources-open { position: fixed; left: 16px; bottom: 160px; z-index: 30; display: flex; align-items: center; gap: 6px; padding: 8px 12px; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; font: 600 15px var(--qs-head, var(--q-thin)), sans-serif; cursor: pointer; }
 #source-near { position: fixed; left: 50%; transform: translateX(-50%); bottom: 112px; z-index: 30; display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: var(--card); color: var(--ink); border: 1px solid var(--hot); border-radius: 999px; font: 600 15px var(--qs-head, var(--q-thin)), sans-serif; cursor: pointer; white-space: nowrap; }
 #source-near kbd { font: 600 12px monospace; padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; }
-#sources, #source-app { position: fixed; z-index: 33; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 18px 50px rgb(0 0 0 / .4); font: 14px var(--q-thin), sans-serif; overflow: auto; }
-#sources { top: 56px; bottom: 16px; left: 16px; width: min(300px, calc(100% - 32px)); padding: 12px; }
-#source-app { top: 56px; right: 16px; width: min(360px, calc(100% - 32px)); max-height: calc(100% - 72px); padding: 14px; }
+#sources, #source-app { position: fixed; z-index: 33; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 18px 50px color-mix(in srgb, var(--qs-bg) 40%, transparent); font: 14px var(--q-thin), sans-serif; overflow: auto; }
+#sources { top: var(--qs-content); bottom: 16px; left: 16px; width: min(300px, calc(100% - 32px)); padding: 12px; }
+#source-app { top: var(--qs-content); right: 16px; width: min(360px, calc(100% - 32px)); max-height: calc(100% - var(--qs-content) - 16px); padding: 14px; }
 #source-app[data-source="guitar"] { left: 16px; width: auto; bottom: 16px; display: flex; flex-direction: column; }
 #sources[hidden], #source-app[hidden], #source-near[hidden], #sources-open[hidden] { display: none; }
 #sources header, #source-app header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 #sources h2, #source-app h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 18px; }
 #sources button, #source-app button, #source-app select, #source-app a.sa-plug { background: var(--well); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: inherit; cursor: pointer; }
-#sources [aria-pressed="true"], #source-app [aria-pressed="true"] { border-color: var(--hot); color: var(--hot); }
+#sources [aria-pressed="true"], #source-app [aria-pressed="true"] { border-color: var(--hot); color: var(--hot-ink); }
 .src-row { display: flex; gap: 6px; margin-bottom: 6px; }
 .src-row .src-open { flex: 1; min-width: 0; display: grid; grid-template-columns: 20px 1fr; align-items: center; column-gap: 8px; text-align: left; }
 .src-open small { grid-column: 2; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -154,7 +162,7 @@ body > #desk { position: fixed; z-index: 32; max-height: calc(100% - 72px); }
 #speakers { display: flex; align-items: center; gap: 6px; padding: 6px 8px; }
 #speakers svg { width: 20px; height: 20px; }
 /* a tip is a black label in both looks */
-:root[data-theme="light"] .tip::after { color: #f4f1ea; }
+:root[data-theme="light"] .tip::after { color: var(--qs-text); }
 /* the lesson card (?lesson=guitar): the start card has the lesson in its own section, so this one waits until you walk in */
 main:has(#menu:not([hidden])) #lesson { display: none; }
 /* in the shared bar (shell.ts): the speakers' mute is its sound slot, Controls its settings slot, each the bar's 44px control */

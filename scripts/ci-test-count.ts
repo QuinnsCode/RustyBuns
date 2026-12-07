@@ -121,12 +121,14 @@ export function testFiles(cmd: string, cwd = process.cwd()): string[] {
 }
 
 /** The `::error title=hung::` line for a run that ran out of budget. bun prints a file's header as it starts it,
- * one file at a time, so without --parallel the last header is the hung file and the silent ones never started. */
+ * one file at a time, so without --parallel the last header is the hung file and the silent ones never started.
+ * With --parallel a file prints once it's done, so the last to report had finished: the hung one is among those
+ * that never reported, and only they are named (#7145: naming the last one sent the hunt to the wrong file). */
 export function hung(out: string, files: string[], minutes: number, parallel: boolean): string {
   const { seen, last } = reported(out);
   const silent = parallel || !last ? files.filter((f) => !seen.has(f)) : [];
   const list = (fs: string[]) => fs.slice(0, 8).join(", ") + (fs.length > 8 ? ` (+${fs.length - 8} more)` : "");
-  const parts = [last && `last to report: ${last}`, silent.length && `never reported: ${list(silent)}`].filter(Boolean);
+  const parts = [!parallel && last && `last to report: ${last}`, silent.length && `never reported: ${list(silent)}`].filter(Boolean);
   return `::error title=hung::Still running after ${minutes} min, killed. ${parts.join("; ") || "no test file reported"}`;
 }
 
@@ -205,15 +207,28 @@ export function firstFailure(out: string): string | undefined {
 
 // A lane of a split app ("test fm-daw 2/6") stops once another lane of that app has failed (#5920): the check is red
 // already, and the runner is freed. GitHub can't cancel one job of a matrix, so each lane asks the run's jobs list.
-const Jobs = obj({ jobs: arr(obj({ name: str(300), conclusion: opt(str(40)), steps: or(arr(obj({ conclusion: opt(str(40)) }), 200), []) }), 100) });
+const Jobs = obj({ jobs: arr(obj({ name: str(300), conclusion: opt(str(40)), completed_at: opt(str(60)),
+  steps: or(arr(obj({ conclusion: opt(str(40)), completed_at: opt(str(60)) }), 200), []) }), 100) });
 export type Jobs = Of<typeof Jobs>["jobs"];
 
-/** The first other lane of `lane`'s app ("test fm-daw 2/6" -> "test fm-daw k/6") that failed or has a failed step. */
+/** When a job went red: its first failed step's end, else the job's own end; never, if it hasn't. */
+const redAt = (j: Jobs[number]) => {
+  const at = [...j.steps.filter((s) => s.conclusion === "failure"), ...(j.conclusion === "failure" ? [j] : [])].map((s) => Date.parse(s.completed_at ?? ""));
+  return at.length ? Math.min(...at.map((t) => (Number.isFinite(t) ? t : Infinity))) : undefined;
+};
+
+/** The other lane of `lane`'s app ("test fm-daw 2/6" -> "test fm-daw k/6") that went red first. Stopped lanes fail too,
+ * after the one that tripped them, so the earliest failure is the real one and every stopped lane names it (#7327). */
 export function failedSibling(jobs: Jobs, lane: string): string | undefined {
   const app = lane.match(/^(.*) \d+\/(\d+)$/);
   if (!app) return;
   const sibling = new RegExp(`^${app[1]!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\d+/${app[2]}$`);
-  return jobs.find((j) => j.name !== lane && sibling.test(j.name) && (j.conclusion === "failure" || j.steps.some((s) => s.conclusion === "failure")))?.name;
+  let first: { name: string; at: number } | undefined;
+  for (const j of jobs) {
+    const at = j.name !== lane && sibling.test(j.name) ? redAt(j) : undefined;
+    if (at !== undefined && (!first || at < first.at)) first = { name: j.name, at };
+  }
+  return first?.name;
 }
 
 /** What a stopped lane says, and how to know one by its job log, where the annotation's title is gone. */

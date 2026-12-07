@@ -23,8 +23,8 @@ Open `docs/story.html` for the map: regions as columns, the four kinds as rows, 
 | S2 | every playable region's world names all 7 senses (place, life, weather, sound, people, history, craft) | 100% | 1.00 |
 | S3 | written beats tied to another arc (40% is full marks) | 100% | 1.00 |
 | S4 | written beats the game plays (built) | 39% | 0.39 |
-| S5 | world wants the game has (built) | 32% | 0.32 |
-| | **total** | | **3.71 of 5** |
+| S5 | world wants the game has (built) | 33% | 0.33 |
+| | **total** | | **3.72 of 5** |
 
 ## Threads
 
@@ -91,6 +91,7 @@ Region 1, from level 2.
 - [x] place: Sugar-sand roads: white, soft and deep-rutted, with the pines close on both sides and puddles the colour of tea.
 - [x] place: Cranberry bogs in rows behind low dykes and sluice gates, flooded red at harvest.
 - [x] place: Atsion Lake: cedar water the colour of strong tea, a sand beach and a dock, white cedars dark round the far shore.
+- [x] place: Harrisville: the roofless ironstone shell of a ghost town's paper mill, its brick stack and the stone cellar holes of its houses, pitch pines grown up inside them.
 - [x] place: Rivers and streams the colour of tea from the cedar swamps, running out dark into the bay.
 - [x] place: Two soft wheel ruts down every sugar-sand road, packed darker than the loose white sand of the crown.
 - [x] life: Short, crooked pitch pines, none much over ten metres, standing open over waist-high scrub oak and huckleberry.
@@ -105,7 +106,8 @@ Region 1, from level 2.
 - [ ] sound: Wind in pitch pine needles, sand squeaking underfoot.
 - [x] people: Pineys: old families who cut cedar, pick berries and know every sand road by name; the Hatters of Ong's Hat at the first fire.
 - [x] history: Bog iron, glass works and charcoal pits of the 1700s and 1800s; cannonballs for the Revolution cast at Batsto.
-- [ ] craft: Cedar shingles, wood-fired glass, cranberry scoops, a diner on the highway with a neon sign that hums.
+- [x] craft: Split cedar shingles stacked to dry by a Piney's shed, and a diner by the road with a neon sign that hums.
+- [ ] craft: Wood-fired glass and cranberry scoops.
 
 ## 2. Appalachian hollows
 

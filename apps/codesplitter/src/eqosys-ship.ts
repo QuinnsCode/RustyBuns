@@ -52,19 +52,24 @@ export async function reportShip(env: Env, user: string, s: Ship): Promise<boole
   return !!r?.ok && !!check(Shipped, await r.json().catch(() => null));
 }
 
-/** After a deploy finished well: when it was a starter game's first to `prod`, fill in its eqosys listing and its SIGN_IN_FROM. */
-export async function afterRealDeploy(env: Env, owner: string, repo: string, by: string, d: { stage: string; url?: string; commit?: string; dir: string }) {
-  if (d.stage !== REAL_STAGE || !d.url || !eqosysOf(env)) return;
+/** What the deploy panel says when eqosys didn't take a first deploy (#7116): the deploy itself still went. */
+export const UNTOLD = "eqosys didn't hear about this deploy, so your game has no address there yet. Sign in to codeSplitter with eqosys and deploy again, or put the address on your Studio's Change it form.";
+
+/**
+ * After a deploy finished well: when it was a starter game's first to `prod`, fill in its eqosys listing and its SIGN_IN_FROM.
+ * UNTOLD when eqosys didn't take it (the maker never signed in with eqosys, or it said no), else null.
+ */
+export async function afterRealDeploy(env: Env, owner: string, repo: string, by: string, d: { stage: string; url?: string; commit?: string; dir: string }): Promise<string | null> {
+  if (d.stage !== REAL_STAGE || !d.url || !eqosysOf(env)) return null;
   let origin: string;
-  try { const u = new URL(d.url); if (u.protocol !== "https:") return; origin = u.origin; } catch { return; }
+  try { const u = new URL(d.url); if (u.protocol !== "https:") return null; origin = u.origin; } catch { return null; }
   const path = `${d.dir ? `${d.dir}/` : ""}${EQOSYS_FILE}`;
-  if ("error" in await materialize(env, owner, repo, path)) return;
+  if ("error" in await materialize(env, owner, repo, path)) return null;
   const doc: Doc = await fileDoc(env, owner, repo, path, by);
   const was = text(doc), app = eqosysApp(was), next = app && signInFrom(was, origin);
-  if (!app || !next) return;
+  if (!app || !next) return null;
   const told = await reportShip(env, by, { id: app, origin, stage: d.stage, version: (d.commit ?? "unknown").slice(0, 64) });
-  if (!told) console.error(`codeSplitter: eqosys didn't take ${owner}/${repo}'s first deploy (${app})`);
   const res = await toFile(env, owner, repo, path, by, "ops", { method: "POST", body: JSON.stringify({ ops: diffToOps(doc.lines, next.split("\n")), ifRev: doc.rev }) });
-  if (!res.ok) return;
-  await commitMain(env, owner, repo, by, `Sign in from ${origin}`, [path], {}, { added: [], modified: [path], removed: [] });
+  if (res.ok) await commitMain(env, owner, repo, by, `Sign in from ${origin}`, [path], {}, { added: [], modified: [path], removed: [] });
+  return told ? null : UNTOLD;
 }

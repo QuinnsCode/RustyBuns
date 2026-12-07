@@ -2,7 +2,9 @@
 // sawmill and a row of weathered cedar cottages by a tea-brown lake; the galvanised fire tower with its glass cab on
 // Apple Pie Hill; the cranberry bogs, a floating mat of berries or still in bronze vines, each behind a sandy dyke
 // with a board flume for its sluice; Atsion Lake's cedar water with its beach, dock, ring of dark white cedars and
-// the crooked pitch pines over them across the water; and the sand road's two wheel
+// the crooked pitch pines over them across the water; the Harrisville ghost town, a roofless ironstone mill, its brick
+// stack and cellar holes with pines grown up in them; a stainless diner on a gravel lot under a neon EAT sign, with a
+// Piney's shed and its split cedar shingles; and the sand road's two wheel
 // ruts and tea-coloured puddles. Every part is one merged, vertex-coloured mesh built once (about
 // thirty draw calls, only near one of them), stood on the drawn ground every half second while you are in range.
 import * as THREE from "three";
@@ -15,7 +17,9 @@ const STUCCO = 0xf0e6cc, ROOF = 0x55585a, SHUTTER = 0x2f4a36, TRIM = 0xeeeae0, G
   SHINGLE = 0x4a4541, IRONSTONE = 0x8b5a3e, MORTAR = 0x9a7a62, TIN = 0x7c5c48, DOOR = 0x4a3626, BRICK = 0x8a4a3a, STEEL = 0x9aa1a6,
   CAB = 0xd4d2c8, CAB_GLASS = 0x3c4c5a, DYKE = 0xbfb08a, PLANK = 0x5e4a36, TEA = 0x7a4a1c, LOGS = 0x7a5a3c,
   BEACH = 0xf0dcae, CEDAR_BARK = 0x6a4a36, CEDAR_LEAF = [0x2c4436, 0x33503c, 0x283c30, 0x3a5640], SEDGE = [0x8a8a4a, 0x6e7a3c, 0xa69a5c, 0x7c6e3a, 0x5c6a34],
-  PITCH_BARK = 0x3a2c26, PITCH_LEAF = [0x3e5a34, 0x46623a, 0x354e2e, 0x50683e];
+  PITCH_BARK = 0x3a2c26, PITCH_LEAF = [0x3e5a34, 0x46623a, 0x354e2e, 0x50683e],
+  STAINLESS = 0xc3c8cc, DINER_RED = 0xa82a2c, SKIRT = 0x3a3a3c, GRAVEL = [0xb8ad96, 0xa89e88, 0xc4b8a0, 0x9c927c], LITTER = [0x5a4630, 0x4e3c2a, 0x6a5238],
+  SHINGLE_NEW = 0xc8a878, RUIN = [0xa47a5a, 0x96705a, 0xb08664, 0x8e6a50], FIELDSTONE = [0x8a7c6c, 0x7a6e60, 0x9a8c78], NEON_PINK = 0xff4fa0, NEON_BLUE = 0x5ad8ff;
 
 type G = THREE.BufferGeometry;
 /** A geometry painted one colour, non-indexed and without uvs, so any of them merge. */
@@ -167,6 +171,73 @@ function build(p: Part, seed: number): G[] {
       out.push(g);
       return out;
     }
+    // A roofless ironstone shell: walls 0.6 m thick whose tops break off ragged, high at the gable ends, empty window
+    // holes (no frames, no glass) every couple of metres, and a doorway gaping in the front
+    case "ruin": {
+      const rnd = mulberry32(seed), t = 0.6, out: G[] = [], stone = () => RUIN[Math.floor(rnd() * RUIN.length)]!;
+      const wall = (len: number, at: (u: number, h: number, y: number, run: number) => G, gableEnd: boolean, door: boolean) => {
+        for (let u = -len / 2; u < len / 2 - 0.01; u += 2) {
+          const mid = u + 1, peak = gableEnd ? 3 * (1 - Math.abs(mid) / (len / 2)) : 0, h = Math.max(1.2, 3.6 + peak + 2.4 * Math.sin(mid * 0.7 + seed) * rnd() - (rnd() < 0.2 ? 2.5 : 0));
+          const bay = Math.abs(mid) < len / 2 - 1.5;
+          if (door && Math.abs(mid) < 1.1) { out.push(at(mid, Math.max(0, h - 2.6), 2.6 + Math.max(0, h - 2.6) / 2, 2)); continue; }
+          if (!bay || h < 3) { out.push(at(mid, h, h / 2, 2)); continue; }
+          // a pier, the sill under the hole, and the wall over it if the top didn't fall below the lintel
+          out.push(at(mid - 0.6, h, h / 2, 0.8), at(mid + 0.4, 1.1, 0.55, 1.2));
+          if (h > 2.8) out.push(at(mid + 0.4, h - 2.6, 2.6 + (h - 2.6) / 2, 1.2));
+        }
+      };
+      wall(w, (u, h, y, run) => box(run, h, t, stone(), u, y, d / 2 - t / 2), false, true);
+      wall(w, (u, h, y, run) => box(run, h, t, stone(), u, y, -d / 2 + t / 2), false, false);
+      wall(d, (u, h, y, run) => box(t, h, run, stone(), w / 2 - t / 2, y, u), true, false);
+      wall(d, (u, h, y, run) => box(t, h, run, stone(), -w / 2 + t / 2, y, u), true, false);
+      // rubble fallen at the feet of the walls, and the floor gone to leaf litter
+      for (let i = 0; i < 18; i++) { const s = 0.3 + 0.5 * rnd(); out.push(box(s, s * 0.6, s * 0.8, rnd() < 0.5 ? stone() : MORTAR, (rnd() - 0.5) * w, s * 0.3, (rnd() - 0.5) * d)); }
+      out.push(surface(w - t * 2, d - t * 2, seed, pickOf(LITTER)).translate(0, 0.04, 0));
+      return out;
+    }
+    // the boiler house's stack: square brick tapering as it climbs, a corbelled cap, its top course gone
+    case "chimney": return [
+      box(w + 0.6, 1.6, d + 0.6, IRONSTONE, 0, 0.6, 0), paint(new THREE.CylinderGeometry(w * 0.42, w * 0.7, 14, 4).rotateY(Math.PI / 4).translate(0, 8, 0), BRICK),
+      paint(new THREE.CylinderGeometry(w * 0.55, w * 0.5, 0.6, 4).rotateY(Math.PI / 4).translate(0, 14.6, 0), 0x6e3a2e),
+    ];
+    // a house's stone cellar hole, its walls just over the ground, leaf litter in the bottom
+    case "cellar": {
+      const rnd = mulberry32(seed), out: G[] = [surface(w, d, seed, pickOf(LITTER)).translate(0, 0.03, 0)];
+      // fieldstones laid round the hole, a few fallen in, none more than knee-high
+      for (let i = 0; i < 2 * (w + d) / 0.55; i++) {
+        const u = (i * 0.55) % (2 * (w + d)), [x, z, along] = u < w ? [u - w / 2, d / 2, true] : u < w + d ? [w / 2, u - w - d / 2, false] : u < 2 * w + d ? [u - w - d - w / 2, -d / 2, true] : [-w / 2, u - 2 * w - d - d / 2, false];
+        if (rnd() < 0.18) continue;
+        const s = 0.35 + 0.25 * rnd(), h = 0.15 + 0.4 * rnd();
+        out.push(box(along ? s * 1.4 : s, h, along ? s : s * 1.4, FIELDSTONE[Math.floor(rnd() * FIELDSTONE.length)]!, x + (rnd() - 0.5) * 0.15, h / 2 - 0.05, z + (rnd() - 0.5) * 0.15));
+      }
+      return out;
+    }
+    // A stainless dining car: fluted sides under a barrel roof, a red band at the counter line, a long run of windows,
+    // the door in the middle up three steps, a dark skirt hiding its wheels
+    case "diner": {
+      const out: G[] = [
+        box(w, 0.7, d - 0.2, SKIRT, 0, 0.35, 0), box(w, 2.6, d, STAINLESS, 0, 1.95, 0),
+        paint(new THREE.CylinderGeometry(d / 2, d / 2, w, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).scale(1, 0.32, 1).translate(0, 3.25, 0), STAINLESS),
+        box(w + 0.04, 0.32, d + 0.04, DINER_RED, 0, 1.25, 0), box(w + 0.06, 0.08, d + 0.06, TRIM, 0, 3.22, 0),
+        ...windows(4, w * 0.32, 2.25, f, 1.1, 0.95, false).map((g) => g.translate(-w * 0.27, 0, 0)), ...windows(4, w * 0.32, 2.25, f, 1.1, 0.95, false).map((g) => g.translate(w * 0.27, 0, 0)),
+        box(1.0, 2.1, 0.1, 0x8a2224, 0, 1.75, f + 0.02), box(1.6, 0.18, 0.5, SKIRT, 0, 0.18, f + 0.9), box(1.6, 0.18, 0.4, SKIRT, 0, 0.42, f + 0.55),
+      ];
+      // the flutes: a fine bright line every 0.3 m up the steel below the windows
+      for (let x = -w / 2 + 0.15; x < w / 2; x += 0.3) if (Math.abs(x) > 0.6) out.push(box(0.04, 0.45, 0.04, 0xe2e6e8, x, 0.95, f + 0.01));
+      return out;
+    }
+    // the sign's posts and its dark board; its tubes are glow(), drawn unlit so they burn at night
+    case "neon": return [rod(V(-w / 2 + 0.3, 0, 0), V(-w / 2 + 0.3, 6.2, 0), 0.1, STEEL), rod(V(w / 2 - 0.3, 0, 0), V(w / 2 - 0.3, 6.2, 0), 0.1, STEEL), box(w, 1.8, 0.25, 0x24262c, 0, 6.9, 0)];
+    case "lot": return [surface(w, d, seed, pickOf(GRAVEL))];
+    // bundles of split cedar shingles stacked three high to dry, each tied with two dark bands
+    case "shingles": {
+      const rnd = mulberry32(seed), out: G[] = [];
+      for (let i = 0; i < 3; i++) {
+        const y = 0.22 + i * 0.44, j = (rnd() - 0.5) * 0.15;
+        out.push(box(w, 0.42, d, SHINGLE_NEW, j, y, 0), box(0.06, 0.44, d + 0.02, 0x3e3024, j - w * 0.3, y, 0), box(0.06, 0.44, d + 0.02, 0x3e3024, j + w * 0.3, y, 0));
+      }
+      return out;
+    }
     case "shed": return [box(w, 4, d, CEDAR, 0, 0.6, 0), gable(w, d, 1.2, TIN, 2.6, 0.3), box(0.9, 1.8, 0.08, DOOR, 0, 0.9, f)];
     case "lake": return [surface(w, d, seed, pickOf([TEA, 0x84521f, 0x6e4319, 0x8f5c26]), true)];
     // a flooded bed at harvest: the berries float up in a mat, deep cranberry mottled darker and brighter in drifts,
@@ -218,11 +289,30 @@ function build(p: Part, seed: number): G[] {
  *  at the highest, so a flooded bed never shows ground through it, and a lake just over its highest ground (never more than 0.6 m over its lowest, so it never floats). */
 /** A sight's plants: merged into one mesh round its middle, not a mesh each. */
 const GROVE: ReadonlySet<PartKind> = new Set(["cedar", "pitch", "sedge"]);
-const HIGH: ReadonlySet<PartKind> = new Set(["bog", "vines", "dyke", "sluice", "beach"]);
+const HIGH: ReadonlySet<PartKind> = new Set(["bog", "vines", "dyke", "sluice", "beach", "lot"]);
+
+/** The diner sign's neon, on the board's face: a pink border round it and EAT in blue capitals, each tube a thin rod. */
+function glow(p: Part): G[] {
+  const V = (x: number, y: number) => new THREE.Vector3(x, y, 0.16), out: G[] = [], hw = p.w / 2 - 0.15, y0 = 6.1, y1 = 7.7, r = 0.045;
+  for (const [a, b] of [[V(-hw, y0), V(hw, y0)], [V(hw, y0), V(hw, y1)], [V(hw, y1), V(-hw, y1)], [V(-hw, y1), V(-hw, y0)]] as const) out.push(rod(a, b, r, NEON_PINK));
+  // each letter's strokes in a 0.6 by 0.9 box, the three spaced across the board
+  const lo = 6.45, hi = 7.35, letters: [number, number, number, number][][] = [
+    [[0, 0, 0, 1], [0, 1, 0.6, 1], [0, 0.5, 0.45, 0.5], [0, 0, 0.6, 0]],
+    [[0, 0, 0.3, 1], [0.3, 1, 0.6, 0], [0.12, 0.4, 0.48, 0.4]],
+    [[0, 1, 0.6, 1], [0.3, 1, 0.3, 0]],
+  ];
+  letters.forEach((strokes, i) => {
+    const x0 = -1.3 + i * 1.0;
+    for (const [ax, ay, bx, by] of strokes) out.push(rod(V(x0 + ax, lo + ay * (hi - lo)), V(x0 + bx, lo + by * (hi - lo)), r, NEON_BLUE));
+  });
+  return out;
+}
 
 export function pinesView(group: THREE.Group, groundY: (x: number, z: number) => number) {
   const solid = new THREE.MeshLambertMaterial({ vertexColors: true });
   const wet = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 70, specular: 0x55483a });
+  // neon: unlit and past tone mapping, so it burns as bright by night as by day and the bloom catches it
+  const neon = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   // A lake: tea-brown looking down into it, the pale sky across it the lower you look (a cheap Fresnel, no reflection pass)
   const lake = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0x6a5a48 });
   lake.onBeforeCompile = (sh) => {
@@ -246,8 +336,9 @@ export function pinesView(group: THREE.Group, groundY: (x: number, z: number) =>
     const parts = s.parts.flatMap((p, pi) => {
       if (GROVE.has(p.kind)) return [];
       const geo = mergeGeometries(build(p, si * 101 + pi)) ?? new THREE.BufferGeometry();
-      const m = new THREE.Mesh(geo, p.kind === "lake" ? lake : p.kind === "bog" ? wet : solid);
+      const m = new THREE.Mesh(geo, p.kind === "lake" ? lake : p.kind === "bog" || p.kind === "diner" ? wet : solid);
       m.rotation.y = p.yaw; m.position.set(p.x, 0, p.z); m.matrixAutoUpdate = false; m.updateMatrix();
+      if (p.kind === "neon") m.add(new THREE.Mesh(mergeGeometries(glow(p)) ?? new THREE.BufferGeometry(), neon));
       g.add(m);
       return [{ p, m }];
     });

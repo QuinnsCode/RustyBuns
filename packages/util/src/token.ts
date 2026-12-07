@@ -1,10 +1,15 @@
-// The token eqosys hands an app at sign-in: an ES256 JWT, signed by eqosys with the one EC P-256 private JWK
-// in EQOSYS_SIGNING_KEY and checked by the app against the JWKS at eqosys's /.well-known/jwks.json, so its
-// server or Durable Object knows who someone is without calling eqosys per player. Both halves live here:
-// eqosys signs with `sign` and serves `jwksOf`; an app verifies with `TokenChecker`, and its test signs its
-// own with `newKey` and `sign` instead of reaching into eqosys.
+// The token eqosys hands an app at sign-in: a JWT signed by eqosys and checked by the app against the JWKS at
+// eqosys's /.well-known/jwks.json, so its server or Durable Object knows who someone is without calling eqosys per
+// player. Both halves live here: eqosys signs with `sign` and serves `jwksOf`; an app verifies with `TokenChecker`,
+// and its test signs its own with `newKey` and `sign` instead of reaching into eqosys.
+//
+// Post-quantum (#6958, notes/POST_QUANTUM.md): eqosys signs with an EC P-256 key (EQOSYS_SIGNING_KEY, ES256), an
+// ML-DSA-44 key (EQOSYS_PQ_SIGNING_KEY, FIPS 204), or both. With both, the token has four parts, `head.claims.es256.mldsa`,
+// and its head says `alg: "ES256+ML-DSA-44"`, `kid` the EC key and `pq` the ML-DSA one. The JWKS says which signatures
+// every token must carry (`require`), so while eqosys signs with both an app refuses a token missing either; dropping
+// ES256 later is unsetting EQOSYS_SIGNING_KEY and moving it to EQOSYS_PREVIOUS_KEYS until its last token expires.
 import { b64url, digest, unb64url } from "./bytes.ts";
-import { arr, bool, check, int, num, obj, oneOf, opt, str, type Of } from "./guard.ts";
+import { arr, bool, check, field, int, num, obj, oneOf, opt, str, type Guard, type Of } from "./guard.ts";
 
 /** The most studios a token names: a token travels in a query, so it stays a few KB (TOKEN). */
 export const STUDIOS_MAX = 8;
@@ -32,14 +37,30 @@ export type Claims = Of<typeof Claims>;
 /** One studio a token names, with the person's role in it. */
 export type StudioRole = NonNullable<Claims["studios"]>[number];
 
-const Coord = str(64, { min: 43, re: /^[A-Za-z0-9_-]+$/ });
-export const PublicJwk = obj({ kty: oneOf(["EC"]), crv: oneOf(["P-256"]), x: Coord, y: Coord, kid: str(64), alg: oneOf(["ES256"]), use: oneOf(["sig"]) });
-export type PublicJwk = Of<typeof PublicJwk>;
-export const Jwks = obj({ keys: arr(PublicJwk, 8) });
+const B64 = /^[A-Za-z0-9_-]+$/;
+const Coord = str(64, { min: 43, re: B64 });
+/** An ML-DSA-44 public key: 1312 bytes, base64url. */
+const PqPub = str(1750, { min: 1750, re: B64 });
+/** An EC P-256 public key, as the JWKS serves it. */
+export const EcJwk = obj({ kty: oneOf(["EC"]), crv: oneOf(["P-256"]), x: Coord, y: Coord, kid: str(64), alg: oneOf(["ES256"]), use: oneOf(["sig"]) });
+export type EcJwk = Of<typeof EcJwk>;
+/** An ML-DSA-44 public key, as the JWKS serves it (the IETF JOSE draft's `AKP` key type). */
+export const PqJwk = obj({ kty: oneOf(["AKP"]), alg: oneOf(["ML-DSA-44"]), pub: PqPub, kid: str(64), use: oneOf(["sig"]) });
+export type PqJwk = Of<typeof PqJwk>;
+export type PublicJwk = EcJwk | PqJwk;
+/** Either kind of public key; its `kty` says which shape it must have. */
+export const PublicJwk: Guard<PublicJwk> = (v) => field(v, "kty") === "AKP" ? PqJwk(v) : EcJwk(v);
+/** The signatures eqosys can put on a token. */
+export const ALGS = ["ES256", "ML-DSA-44"] as const;
+export type Alg = typeof ALGS[number];
+/** Both at once: the head's `alg` on a four-part token. */
+export const HYBRID = "ES256+ML-DSA-44";
+/** The public keys, and the signatures every token must carry (when left out: one of each kind of key served). */
+export const Jwks = obj({ keys: arr(PublicJwk, 8), require: opt(arr(oneOf(ALGS), 2)) });
 export type Jwks = Of<typeof Jwks>;
 
-/** A token as it travels in a query: three base64url parts, never longer than a few KB. */
-export const TOKEN = /^[A-Za-z0-9_-]{1,2048}\.[A-Za-z0-9_-]{1,2048}\.[A-Za-z0-9_-]{1,512}$/;
+/** A token as it travels: three base64url parts, or four when it carries both signatures; a few KB at most (an ML-DSA-44 signature is 3227 characters). */
+export const TOKEN = /^[A-Za-z0-9_-]{1,2048}\.[A-Za-z0-9_-]{1,2048}\.[A-Za-z0-9_-]{1,3300}(\.[A-Za-z0-9_-]{1,3300})?$/;
 
 export const EC = { name: "ECDSA", namedCurve: "P-256" } as const;
 export const SIGN = { name: "ECDSA", hash: "SHA-256" } as const;
@@ -62,38 +83,54 @@ export interface Handoff {
 }
 
 const PrivateJwk = obj({ kty: oneOf(["EC"]), crv: oneOf(["P-256"]), x: Coord, y: Coord, d: Coord });
+/** An ML-DSA-44 private key as EQOSYS_PQ_SIGNING_KEY holds it: the 32-byte seed (`priv`) and the public key it makes. */
+const PqPrivateJwk = obj({ kty: oneOf(["AKP"]), alg: oneOf(["ML-DSA-44"]), pub: PqPub, priv: str(43, { min: 43, re: B64 }) });
 
-/** The only binding signing reads, so a test or another app's harness can sign with just a key. */
+/** The only bindings signing reads, so a test or another app's harness can sign with just a key. */
 export interface Signer {
+  /** An EC P-256 private JWK (newKey): signs ES256. */
   EQOSYS_SIGNING_KEY?: string;
-  /** Rotation: a JSON array of the retired keys' JWKs (public or private), still served in the JWKS so tokens they signed verify until they expire. */
+  /** An ML-DSA-44 private JWK (newPqKey): signs ML-DSA-44. With both set, every token carries both signatures. */
+  EQOSYS_PQ_SIGNING_KEY?: string;
+  /** Rotation: a JSON array of the retired keys' JWKs (public or private, either kind), still served in the JWKS so tokens they signed verify until they expire. */
   EQOSYS_PREVIOUS_KEYS?: string;
 }
 
-interface Key { kid: string; priv: CryptoKey; pub: PublicJwk }
-const keys = new Map<string, Promise<Key | null>>();
+/** ML-DSA-44, loaded the first time a token is signed or checked with it, so a page that only peeks never downloads it. */
+const mlDsa = () => import("@noble/post-quantum/ml-dsa.js").then((m) => m.ml_dsa44);
+/** A key's id: its public half's hash, so a new key gets a new kid without anyone picking one. */
+const kidOf = async (pub: string) => b64url(await digest(pub)).slice(0, 16);
 
-/** The signing key from EQOSYS_SIGNING_KEY, or null when it is unset or isn't an EC P-256 private JWK. */
-function keyOf(conf: Signer): Promise<Key | null> {
-  const raw = conf.EQOSYS_SIGNING_KEY;
+interface EcKey { priv: CryptoKey; pub: EcJwk }
+interface PqKey { secret: Uint8Array; pub: PqJwk }
+const ecKeys = new Map<string, Promise<EcKey | null>>(), pqKeys = new Map<string, Promise<PqKey | null>>();
+const once = <T>(cache: Map<string, Promise<T | null>>, raw: string | undefined, make: (parsed: unknown) => Promise<T | null>): Promise<T | null> => {
   if (!raw) return Promise.resolve(null);
-  let got = keys.get(raw);
+  let got = cache.get(raw);
   if (!got) {
-    got = (async () => {
-      let parsed: unknown;
-      try { parsed = JSON.parse(raw); } catch { return null; }
-      const jwk = check(PrivateJwk, parsed);
-      if (!jwk) return null;
-      const priv = await crypto.subtle.importKey("jwk", jwk, EC, false, ["sign"]).catch(() => null);
-      if (!priv) return null;
-      // The kid is the public point's hash: a new key gets a new kid without anyone picking one.
-      const kid = b64url(await digest(`${jwk.x}.${jwk.y}`)).slice(0, 16);
-      return { kid, priv, pub: { kty: "EC", crv: "P-256", x: jwk.x, y: jwk.y, kid, alg: "ES256", use: "sig" } };
-    })();
-    keys.set(raw, got);
+    got = (async () => { try { return await make(JSON.parse(raw)); } catch { return null; } })();
+    cache.set(raw, got);
   }
   return got;
-}
+};
+
+/** The EC signing key from EQOSYS_SIGNING_KEY, or null when it is unset or isn't an EC P-256 private JWK. */
+const ecKeyOf = (conf: Signer) => once<EcKey>(ecKeys, conf.EQOSYS_SIGNING_KEY, async (parsed) => {
+  const jwk = check(PrivateJwk, parsed);
+  if (!jwk) return null;
+  const priv = await crypto.subtle.importKey("jwk", jwk, EC, false, ["sign"]);
+  return { priv, pub: { kty: "EC", crv: "P-256", x: jwk.x, y: jwk.y, kid: await kidOf(`${jwk.x}.${jwk.y}`), alg: "ES256", use: "sig" } };
+});
+
+/** The ML-DSA signing key from EQOSYS_PQ_SIGNING_KEY, or null when it is unset, isn't an ML-DSA-44 private JWK, or its seed doesn't make its `pub`. */
+const pqKeyOf = (conf: Signer) => once<PqKey>(pqKeys, conf.EQOSYS_PQ_SIGNING_KEY, async (parsed) => {
+  const jwk = check(PqPrivateJwk, parsed);
+  const seed = jwk && unb64url(jwk.priv);
+  if (!jwk || seed?.length !== 32) return null;
+  const pair = (await mlDsa()).keygen(seed);
+  if (b64url(pair.publicKey) !== jwk.pub) return null;
+  return { secret: pair.secretKey, pub: { kty: "AKP", alg: "ML-DSA-44", pub: jwk.pub, kid: await kidOf(jwk.pub), use: "sig" } };
+});
 
 /** A fresh EC P-256 private JWK, as EQOSYS_SIGNING_KEY wants it (eqosys's scripts/keygen.ts, its dev server's throwaway, and tests). */
 export async function newKey(): Promise<string> {
@@ -102,28 +139,42 @@ export async function newKey(): Promise<string> {
   return JSON.stringify({ kty, crv, x, y, d });
 }
 
-const PublicPoint = obj({ kty: oneOf(["EC"]), crv: oneOf(["P-256"]), x: Coord, y: Coord });
-
-/** A retired key's public half; its kid is the point's hash, so it matches what that key signed with. */
-async function retired(raw: unknown): Promise<PublicJwk | null> {
-  const p = check(PublicPoint, raw);
-  if (!p) return null;
-  const kid = b64url(await digest(`${p.x}.${p.y}`)).slice(0, 16);
-  return { kty: "EC", crv: "P-256", x: p.x, y: p.y, kid, alg: "ES256", use: "sig" };
+/** A fresh ML-DSA-44 private JWK, as EQOSYS_PQ_SIGNING_KEY wants it (`keygen.ts --pq`, the dev server, tests). */
+export async function newPqKey(): Promise<string> {
+  const seed = crypto.getRandomValues(new Uint8Array(32));
+  return JSON.stringify({ kty: "AKP", alg: "ML-DSA-44", pub: b64url((await mlDsa()).keygen(seed).publicKey), priv: b64url(seed) });
 }
 
-/** The public halves, for /.well-known/jwks.json: the signing key first, then the retired ones (at most 8 in all). */
+const RetiredEc = obj({ kty: oneOf(["EC"]), crv: oneOf(["P-256"]), x: Coord, y: Coord });
+const RetiredPq = obj({ kty: oneOf(["AKP"]), alg: oneOf(["ML-DSA-44"]), pub: PqPub });
+
+/** A retired key's public half; its kid is the public half's hash, so it matches what that key signed with. */
+async function retired(raw: unknown): Promise<PublicJwk | null> {
+  const pq = check(RetiredPq, raw);
+  if (pq) return { kty: "AKP", alg: "ML-DSA-44", pub: pq.pub, kid: await kidOf(pq.pub), use: "sig" };
+  const ec = check(RetiredEc, raw);
+  return ec && { kty: "EC", crv: "P-256", x: ec.x, y: ec.y, kid: await kidOf(`${ec.x}.${ec.y}`), alg: "ES256", use: "sig" };
+}
+
+/** The public halves, for /.well-known/jwks.json: the signing keys first, then the retired ones (at most 8 in all), and the signatures every token must carry. */
 export const jwksOf = async (conf: Signer): Promise<Jwks> => {
-  const k = await keyOf(conf);
-  const out: PublicJwk[] = k ? [k.pub] : [];
+  const ec = await ecKeyOf(conf), pq = await pqKeyOf(conf);
+  const out: PublicJwk[] = [...(ec ? [ec.pub] : []), ...(pq ? [pq.pub] : [])];
   let list: unknown = [];
   try { list = JSON.parse(conf.EQOSYS_PREVIOUS_KEYS ?? "[]"); } catch { /* not JSON: no retired keys */ }
   if (Array.isArray(list)) for (const raw of list) {
     const pub = await retired(raw);
     if (pub && !out.some((o) => o.kid === pub.kid) && out.length < 8) out.push(pub);
   }
-  return { keys: out };
+  const require: Alg[] = [...(ec ? ["ES256" as const] : []), ...(pq ? ["ML-DSA-44" as const] : [])];
+  return require.length ? { keys: out, require } : { keys: out };
 };
+
+/** The signing algorithms eqosys's OpenID discovery names: what its id_tokens carry with the keys it has now. */
+export async function algsOf(conf: Signer): Promise<string[]> {
+  const ec = await ecKeyOf(conf), pq = await pqKeyOf(conf);
+  return ec && pq ? [HYBRID] : ec ? ["ES256"] : pq ? ["ML-DSA-44"] : [];
+}
 
 /**
  * Extras a token may carry beyond the claims: OpenID's (the client's nonce, whether the email is known to be theirs),
@@ -133,12 +184,17 @@ export interface IdExtras { nonce?: string; email_verified?: boolean; room?: str
 
 /** `who` as a token for their app, good for TOKEN_S seconds; null with no signing key. `extras` make it an OpenID id_token; `life` is seconds. */
 export async function sign(conf: Signer, iss: string, who: Handoff, now = Date.now(), extras: IdExtras = {}, life = TOKEN_S): Promise<string | null> {
-  const k = await keyOf(conf);
-  if (!k) return null;
+  const ec = await ecKeyOf(conf), pq = await pqKeyOf(conf);
+  if (!ec && !pq) return null;
   const iat = Math.floor(now / 1000);
   const claims: Claims & IdExtras = { iss, aud: who.app, sub: who.user.id, email: who.user.email, name: who.user.name, source: who.source, access: who.access, iat, exp: iat + life, ...(who.studios ? { studios: who.studios } : {}), ...extras };
-  const head = `${part({ alg: "ES256", typ: "JWT", kid: k.kid })}.${part(claims)}`;
-  return `${head}.${b64url(new Uint8Array(await crypto.subtle.sign(SIGN, k.priv, text.encode(head))))}`;
+  const top = ec && pq ? { alg: HYBRID, typ: "JWT", kid: ec.pub.kid, pq: pq.pub.kid } : ec ? { alg: "ES256", typ: "JWT", kid: ec.pub.kid } : { alg: "ML-DSA-44", typ: "JWT", kid: pq!.pub.kid };
+  const head = `${part(top)}.${part(claims)}`, msg = text.encode(head);
+  const sigs = [
+    ...(ec ? [b64url(new Uint8Array(await crypto.subtle.sign(SIGN, ec.priv, msg)))] : []),
+    ...(pq ? [b64url((await mlDsa()).sign(msg, pq.secret))] : []),
+  ];
+  return [head, ...sigs].join(".");
 }
 
 /** What a token says, before anything is checked: for which app, who, until when. A page reads its own token this way. */
@@ -149,21 +205,38 @@ export function peek(token: string): Claims | null {
 /** The app a token says it is for, before anything is checked: which `aud` to verify it against. */
 export const audOf = (token: string): string | null => peek(token)?.aud ?? null;
 
-const Head = obj({ alg: oneOf(["ES256"]), kid: str(64) });
+const Head = obj({ alg: oneOf(["ES256", "ML-DSA-44", HYBRID]), kid: str(64), pq: opt(str(64)) });
+type Head = Of<typeof Head>;
+/** Which key signed each signature a token's head names, in the order the signatures follow it. */
+const signersOf = (head: Head): { alg: Alg; kid: string }[] | null =>
+  head.alg === HYBRID ? (head.pq ? [{ alg: "ES256", kid: head.kid }, { alg: "ML-DSA-44", kid: head.pq }] : null) : [{ alg: head.alg, kid: head.kid }];
+const headOf = (token: string): Head | null => { try { return check(Head, decode(token.split(".")[0] ?? "")); } catch { return null; } };
+
+/** Whether `jwk` signed `sig` over `msg`. */
+async function signedBy(jwk: PublicJwk, sig: Uint8Array<ArrayBuffer>, msg: Uint8Array<ArrayBuffer>): Promise<boolean> {
+  if (jwk.kty === "AKP") return (await mlDsa()).verify(sig, msg, unb64url(jwk.pub));
+  const pub = await crypto.subtle.importKey("jwk", { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y }, EC, false, ["verify"]);
+  return crypto.subtle.verify(SIGN, pub, sig, msg);
+}
 
 /**
- * What an app runs on a token: its claims when one of `jwks`' keys signed it, for `aud`, from `iss`, and not
- * yet expired; else null. Fetch the JWKS once and keep it a few minutes; a kid it doesn't know means fetch again.
+ * What an app runs on a token: its claims when `jwks`' keys signed it, with every signature `jwks` requires, for `aud`, from
+ * `iss`, and not yet expired; else null. Fetch the JWKS once and keep it a few minutes; a kid it doesn't know means fetch again.
  */
 export async function verify(token: string, jwks: Jwks, want: { iss: string; aud: string }, now = Date.now()): Promise<Claims | null> {
-  const [h, p, s, extra] = token.split(".");
-  if (!h || !p || !s || extra !== undefined) return null;
+  const [h, p, ...sigs] = token.split(".");
+  if (!h || !p) return null;
   try {
     const head = check(Head, decode(h));
-    const jwk = head && jwks.keys.find((k) => k.kid === head.kid);
-    if (!jwk) return null;
-    const pub = await crypto.subtle.importKey("jwk", { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y }, EC, false, ["verify"]);
-    if (!await crypto.subtle.verify(SIGN, pub, unb64url(s), text.encode(`${h}.${p}`))) return null;
+    const signers = head && signersOf(head);
+    if (!signers || sigs.length !== signers.length) return null;
+    const need = jwks.require ?? ALGS.filter((a) => jwks.keys.some((k) => k.alg === a));
+    if (need.some((a) => !signers.some((s) => s.alg === a))) return null;
+    const msg = text.encode(`${h}.${p}`);
+    for (const [i, s] of signers.entries()) {
+      const jwk = jwks.keys.find((k) => k.kid === s.kid && k.alg === s.alg);
+      if (!jwk || !await signedBy(jwk, unb64url(sigs[i] ?? ""), msg)) return null;
+    }
     const claims = check(Claims, decode(p));
     const at = now / 1000;
     return claims && claims.iss === want.iss && claims.aud === want.aud && claims.exp > at && claims.iat <= at + 60 ? claims : null;
@@ -189,9 +262,9 @@ export class TokenChecker {
   async check(token: string, now = Date.now()): Promise<Claims | null> {
     if (!TOKEN.test(token)) return null;
     const want = { iss: this.eqosys, aud: this.app };
-    const kid = (() => { try { return check(Head, decode(token.split(".")[0] ?? ""))?.kid ?? null; } catch { return null; } })();
-    if (!kid) return null;
-    const stale = now - this.fetchedAt > JWKS_KEEP_MS, unknown = !this.jwks.keys.some((k) => k.kid === kid);
+    const head = headOf(token), signers = head && signersOf(head);
+    if (!signers) return null;
+    const stale = now - this.fetchedAt > JWKS_KEEP_MS, unknown = signers.some((s) => !this.jwks.keys.some((k) => k.kid === s.kid));
     if ((stale || unknown) && now - this.fetchedAt > JWKS_RETRY_MS) await this.load(now);
     return verify(token, this.jwks, want, now);
   }

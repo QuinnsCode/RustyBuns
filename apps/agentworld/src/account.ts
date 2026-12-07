@@ -4,6 +4,8 @@
 // site's root (`/`, its APPS row's default return), so signing in leaves from there and main.ts opens their world.
 import { eqosys } from "@rustybuns/util/eqosys";
 import { getJson } from "@rustybuns/util/http";
+import { check } from "@rustybuns/util/guard";
+import { Folder, FolderRefused } from "./folderWords.ts";
 import { MyWorld } from "./galaxy.ts";
 import { APP, EQOSYS } from "./who.ts";
 
@@ -32,6 +34,18 @@ export async function myWorld(room: string): Promise<string | null> {
   const got = await getJson("/api/me/world", MyWorld, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ room }) });
   if (got) keepMine(got.room);
   return got?.room ?? null;
+}
+
+/** Your agent folder's clone link (folderWords.ts), made the first time; `rekey`: with a new key, the old one dead.
+ *  Or what stopped it, in words for the screen. */
+export async function agentFolder(rekey: boolean): Promise<{ clone: string } | { error: string }> {
+  const auth = await bearer();
+  if (!auth.authorization) return { error: "Sign in to get your folder." };
+  const r = await fetch(rekey ? "/api/me/folder/new-key" : "/api/me/folder", { method: "POST", headers: auth }).catch(() => null);
+  if (!r) return { error: "Agent World can't be reached: check your internet, then try again." };
+  const body: unknown = await r.json().catch(() => null);
+  const got = r.ok ? check(Folder, body) : null;
+  return got ? { clone: got.clone } : { error: check(FolderRefused, body)?.error ?? `Agent World said ${r.status}: try again in a minute.` };
 }
 
 /** Your world is made: keep that on your eqosys account (`agentworld` in eqosys's achievements.ts). Signed out, it is

@@ -52,6 +52,8 @@ export default defineConfig({
     SUPER_ADMIN_EMAIL: { type: "secret", op: "op://eqosys/admin/password", optional: true },
     // Signs the tokens apps check against /.well-known/jwks.json; `bun scripts/keygen.ts` makes one. No key, no token.
     EQOSYS_SIGNING_KEY: { type: "secret", op: "op://eqosys/signing-key/password", optional: true },
+    // The post-quantum half (ML-DSA-44, #6958): `bun scripts/keygen.ts --pq`. Set it only once the apps run a @rustybuns/util that reads ML-DSA keys.
+    EQOSYS_PQ_SIGNING_KEY: { type: "secret", op: "op://eqosys/pq-signing-key/password", optional: true },
     // Where an event's first report is pushed (src/event-reports.ts): the owner's ntfy topic URL, the same item FM DAW's
     // room-tier alerts use, so one phone hears both. Missing, reports still wait on /events and nothing is pushed.
     ALERT_NTFY: { type: "secret", op: "op://fm-daw/alert-ntfy/password", optional: true },

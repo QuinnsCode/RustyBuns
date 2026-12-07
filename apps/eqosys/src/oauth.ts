@@ -14,7 +14,7 @@ import { askOf, askQuery, see } from "./handle.ts";
 import { cors, issuer, standing } from "./door.ts";
 import { emailVerified, exchange, mintRefresh, revokeRefresh, spendRefresh } from "./members.ts";
 import { json, loopbackOn, type Env } from "./env.ts";
-import { audOf, checkDpop, jwksOf, sign, TOKEN_S, verify, type Handoff } from "@rustybuns/util/token";
+import { algsOf, audOf, checkDpop, jwksOf, sign, TOKEN_S, verify, type Handoff } from "@rustybuns/util/token";
 import { json as publicJson } from "@rustybuns/util/http";
 import { check, obj, oneOf, opt, str } from "@rustybuns/util/guard";
 
@@ -24,7 +24,7 @@ const Grant = obj({
 });
 
 /** Where an OIDC client finds everything, from eqosys's own origin. */
-export const discovery = (iss: string) => ({
+export const discovery = (iss: string, algs: string[]) => ({
   issuer: iss,
   authorization_endpoint: `${iss}/oauth/authorize`,
   token_endpoint: `${iss}/oauth/token`,
@@ -34,7 +34,7 @@ export const discovery = (iss: string) => ({
   response_types_supported: ["code"],
   grant_types_supported: ["authorization_code", "refresh_token"],
   subject_types_supported: ["public"],
-  id_token_signing_alg_values_supported: ["ES256"],
+  id_token_signing_alg_values_supported: algs,
   code_challenge_methods_supported: ["S256"],
   token_endpoint_auth_methods_supported: ["none"],
   scopes_supported: ["openid", "email", "profile", "offline_access"],
@@ -84,7 +84,7 @@ export async function oauth(req: Request, conf: Env): Promise<Response | null> {
   const iss = issuer(req, conf);
 
   if (pathname === "/.well-known/openid-configuration" && req.method === "GET")
-    return publicJson(discovery(iss), 200, { "cache-control": "public, max-age=300", "access-control-allow-origin": "*" });
+    return publicJson(discovery(iss, await algsOf(conf)), 200, { "cache-control": "public, max-age=300", "access-control-allow-origin": "*" });
 
   if (pathname === "/oauth/authorize" && req.method === "GET") {
     const q = url.searchParams;

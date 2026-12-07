@@ -57,6 +57,10 @@ const draftOf = (l: Listing): Draft => ({ studio: l.studio.id, id: l.id, name: l
   ...(l.returns ? { returns: l.returns } : {}), ...(l.erase ? { erase: l.erase } : {}), ...(l.blurb ? { blurb: l.blurb } : {}) });
 
 /** The studios a person is in, with their role, who else is in (owners first), and each app on the shelf. */
+/** Whether the person is in any studio: Home features codeSplitter for them, a game for a player (#7048). */
+export const inStudio = async (conf: Pick<Env, "DB">, userId: string) =>
+  !!(await conf.DB.prepare("SELECT 1 AS y FROM studio_members WHERE user_id = ? LIMIT 1").bind(userId).first("y"));
+
 export async function studiosOf(conf: Env, userId: string): Promise<Studio[]> {
   const { results: mine } = await conf.DB.prepare(
     `SELECT s.id, s.name, s.kind, m.role, (SELECT COUNT(*) FROM studio_members c WHERE c.studio_id = s.id) AS members,

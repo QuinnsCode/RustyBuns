@@ -85,9 +85,17 @@ export class Home {
     if (heard) await this.kv.put({ [HEARD]: { ...heard, at: 0 } satisfies Heard });
   }
 
-  /** A world built here that no page has taken yet: read after the calls already under way, so it has them. */
+  /** A world built here that no page has taken yet, handed to the page being greeted: read after the calls already
+   *  under way, so it has them, and marked taken in the same step. Left marked until the page saved (#7144), a page
+   *  whose socket opened again within that second (a reload, a dropped socket) was handed it a second time, over the
+   *  writes the agent had made on the page since: all of them lost. A build made after this marks it again. */
   waiting(): Promise<Page | null> {
-    const run = this.chain.then(async () => ((await this.kv.get([FRESH])).get(FRESH) === true ? this.saved.read() : null));
+    const run = this.chain.then(async () => {
+      if ((await this.kv.get([FRESH])).get(FRESH) !== true) return null;
+      const page = await this.saved.read();
+      await this.kv.delete([FRESH]);
+      return page;
+    });
     this.chain = run.catch(() => undefined);
     return run;
   }

@@ -21,9 +21,9 @@ const FIRST: Record<PathId, { ready: string; back: string }> = {
   // won't send anyone back (this test's 127.0.0.1)
   playground: { ready: "['door-out', 'door-lobby'].some((id) => document.getElementById(id)?.hidden === false)", back: "#qs-way a[data-to=paths]" },
   // the live show: the Event Planner, on its Party panel's Open as event
-  event: { ready: "!!window.qrooms && !!document.getElementById('event-open')", back: "#qs-back" },
+  event: { ready: "!!window.qrooms && !!document.getElementById('event-open')", back: ".qs-logo" },
   instruments: { ready: "!!window.qdecks && qdecks.start().library.length >= 2", back: "#qs-back" },
-  planner: { ready: "!!window.qrooms && !!qrooms.state()", back: "#qs-back" },
+  planner: { ready: "!!window.qrooms && !!qrooms.state()", back: ".qs-logo" },
   amps: { ready: "!!window.qamp && !!qamp.state().amp", back: "#qs-way a[data-to=paths]" },
   speakers: { ready: "!!window.qspeakers", back: "#qs-way a[data-to=paths]" },
   builder: { ready: "!!window.qbuilder && !!qbuilder.state().probe", back: "#qs-way a[data-to=paths]" },

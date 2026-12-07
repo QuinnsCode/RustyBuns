@@ -9,6 +9,13 @@ The models to copy are the starters: the **Hodag**, the **Squonk** and the **Jac
 (`bun scripts/beast-refs.ts --closeups hodag`). When a new model stands next to those three in the gallery, it
 must look like it came out of the same box.
 
+**Where this stands (owner, 2026-12-06).** The plan to rebuild the whole roster on the kit below (#5759) is closed.
+Beasts are now rebuilt one at a time, the worst first, from a reference picture (the owner's drawing when there is one),
+with front, side, three-quarter, head and feet views beside it before the PR (#7198; the lessons are in
+[MODEL-TOOLING.md](MODEL-TOOLING.md), "Lessons from the agropelter rebuild"). The rules on this page still say what
+a good beast looks like. The kit is one way to build a head, face and limbs, not the required way. Its open fixes (the
+upper lid, glad brows, the mouth, smooth heads, hooves and paws, the blink material) are listed on #7198.
+
 ## Why this page exists
 
 On 2026-11-22 the gallery held three styles at once: the chunky starters, a set of lean, small-headed
@@ -30,7 +37,8 @@ Each rule has a number, so a model can be checked against it, not argued about.
    them. Legs are short: the belly clears the ground by no more than 0.5 of the trunk's depth (a biped's legs
    are no longer than its trunk plus head).
 4. **The house face.** It comes from the kit (below), never placed by hand:
-   - Eyes are 0.28 to 0.36 of the head's width each, set a little wide, on the front half of the head.
+   - Eyes are 0.24 to 0.30 of the head's width each, set a little wide, on the front half of the head, and look
+     mostly forward (about 15 degrees out). Bigger or turned further out reads bug-eyed and looking away (owner, 2026-12-06).
    - Each eye has a white (or pale tinted) ball, a coloured iris 0.75 of it, a dark pupil 0.45 of it, and one
      white catchlight up and out. Eye glow is 0.5 at most.
    - A soft upper lid in the body's colour covers the top fifth of the eye. Brows tip **up** in the middle.

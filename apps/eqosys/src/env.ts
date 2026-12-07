@@ -44,6 +44,8 @@ export interface Env {
   APPLE_APP_BUNDLE_ID?: string;
   /** Signs the tokens /api/exchange hands apps: one EC P-256 private JWK (`sign` in @rustybuns/util/token). Without it, no token. */
   EQOSYS_SIGNING_KEY?: string;
+  /** Signs the tokens with ML-DSA-44 too (post-quantum, #6958): one ML-DSA-44 private JWK (`newPqKey`). With both keys set, every token carries both signatures and apps refuse one missing either. */
+  EQOSYS_PQ_SIGNING_KEY?: string;
   /** After a rotation: the retired keys' JWKs as a JSON array, still served in the JWKS until their tokens have expired. */
   EQOSYS_PREVIOUS_KEYS?: string;
   /** "1" lets a registered app's return URL be on localhost, 127.0.0.1 or [::1], for developing it locally. Off in production. */

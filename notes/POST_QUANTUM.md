@@ -20,9 +20,9 @@ curves (ECC) as already broken. This note lists where the repo still uses them a
 | All Workers traffic (HTTPS, WebSockets) | TLS at Cloudflare's edge | Hybrid X25519 + ML-KEM is already on for every browser that offers it. Nothing to do. |
 | codeSplitter ssh gate (`apps/codesplitter/ssh`) | sshd key exchange | **Post-quantum only** (`mlkem768x25519-sha256`, `sntrup761x25519-sha512`). Alpine 3.22 gives OpenSSH 10.0. Clients need OpenSSH 9.0 or newer. |
 | codeSplitter ssh gate | Host key and user keys (ed25519, ECDSA, RSA) | Waits on OpenSSH: it has no post-quantum signature keys yet. Recorded sessions stay safe because the key exchange is post-quantum. |
-| eqosys sign-in tokens (`packages/util/src/token.ts`) | ES256 (ECDSA P-256) JWTs and the JWKS | Our own keys on both ends, so this can move to ML-DSA. Blocked by size: #6958. |
+| eqosys sign-in tokens (`packages/util/src/token.ts`) | ES256 (ECDSA P-256) and ML-DSA-44 JWTs and the JWKS | Built (#6958): with `EQOSYS_PQ_SIGNING_KEY` set, every token carries both signatures and apps want both (`require` in the JWKS). Off until the owner sets the key, after the apps and Qlave run the new verifier. Then ES256 is dropped. |
 | DPoP proof keys (`packages/util/src/secrets.ts`) | ECDSA P-256 | RFC 9449 has no post-quantum algorithm yet. Moves together with the tokens. |
-| Qlave tickets (`apps/eqosys/src/qollab/qlave.ts`) | ES256 through `token.ts` | Moves together with the tokens. |
+| Qlave tickets (`apps/eqosys/src/qollab/qlave.ts`) | Through `token.ts` | Signed like the tokens. Qlave (qlave.dev, outside this repo) must read four-part tokens before the key is set. |
 | Sign in with Apple / Google (`apps/eqosys/src/jwks.ts`, `apple.ts`, `scripts/apple-secret.ts`) | RS256 and ES256 | The provider picks the algorithm. Nothing we can change. |
 
 ## Not checked

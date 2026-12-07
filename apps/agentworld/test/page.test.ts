@@ -6,7 +6,8 @@ import { Effect } from "effect";
 import { BUILD_TOOLS, decode, decodeReadFile, inputSchema, type Request, TOOLS } from "../src/tools.ts";
 import { apply, FILE_MAX, listing, type Page, starter, WORLD_MAX } from "../src/page.ts";
 import { worldDoc, WORLD_CSP } from "../src/world.ts";
-import { CheckConnect, CoolCopy, CopyText, CreateWorld, FocusNext, MarkMade, PageMessage, ProfilePageNoDeps, ReportPage } from "../src/ProfilePage.ts";
+import { CLAUDE_LINE_LANDS, cloneLines, WE_INSTALL_NOTHING } from "../src/folderWords.ts";
+import { CheckConnect, CoolCopy, CopyText, CreateWorld, FetchFolder, FocusNext, MarkMade, PageMessage, ProfilePageNoDeps, ReportPage } from "../src/ProfilePage.ts";
 import { ASKS } from "../src/asks.ts";
 import { BACK_ASK, claudeStart, CLAUDE_INSTALL, linksFor, prompt } from "../src/doors.ts";
 import { clampSpot } from "../src/drag.ts";
@@ -112,7 +113,7 @@ test("world_build on a plain-script page gives it an index.html that runs a modu
   expect(step(built.model, { _tag: "Undo" }).model.page).toEqual(page);
 });
 
-test("screen one is the Terminal line, with the prompt for other agents behind a link; the room never shows until the eye", () =>
+test("screen one is the Terminal line, with the agent folder behind a link; the room never shows until the eye", () =>
   run(Effect.gen(function* () {
     const links = linksFor(props.origin, props.room), whole = prompt(links), line = claudeStart(links);
     // One command: no folder, nothing saved, and Claude starts on the build.
@@ -120,12 +121,12 @@ test("screen one is the Terminal line, with the prompt for other agents behind a
     // The other agent is asked to say it's connected before anything else, with curl alone.
     expect(whole.split("\n")[1]).toContain(`curl -sd 'connected' ${links.api}/status`);
     const s = yield* HtmlScene.make(ProfilePageNoDeps, props);
-    s.expect(Locator.text("Nothing is installed or saved", { exact: false })).toExist()
+    s.expect(Locator.text(CLAUDE_LINE_LANDS)).toExist()
       .expect(Locator.text(props.room, { exact: false })).toBeAbsent()
       .expect(HtmlLocator.role("button", { name: /Agent Galaxy/ })).toBeAbsent()
-      .expect(HtmlLocator.role("button", { name: "Copy the prompt" })).toBeAbsent()
-      .click(HtmlLocator.role("button", { name: "Not using Claude Code?" }))
-      .expect(HtmlLocator.role("button", { name: "Copy the prompt" })).toExist()
+      // Signed out, the folder is one button: sign in.
+      .click(HtmlLocator.role("button", { name: "Using another agent?" }))
+      .expect(HtmlLocator.role("button", { name: "Sign in to get your folder" })).toExist()
       .click(HtmlLocator.role("button", { name: "Show the secret link" }))
       .expect(Locator.text(line)).toExist()
       .click(HtmlLocator.role("button", { name: "Hide the secret link" }))
@@ -136,6 +137,23 @@ test("screen one is the Terminal line, with the prompt for other agents behind a
       .resolve(CoolCopy, PageMessage.CooledCopy({ what: "line" }))
       .expect(HtmlLocator.role("region", { name: "Waiting for your agent" })).toExist()
       .expect(Locator.text("Claude asks if you trust this folder: say yes.")).toExist();
+  })));
+
+test("signed in, Using another agent? gets your folder: what lands on your computer above Copy, the key never on screen", () =>
+  run(Effect.gen(function* () {
+    const key = "art_v1_0123456789abcdef0123456789abcdef", clone = `https://x:${key}@acct.artifacts.cloudflare.net/git/agentworld/agent-0123456789abcdef.git`;
+    const s = yield* HtmlScene.make(ProfilePageNoDeps, { ...props, who: "Ada" });
+    s.click(HtmlLocator.role("button", { name: "Using another agent?" }))
+      .expectExact(FetchFolder.make({ rekey: false }))
+      .resolve(FetchFolder, PageMessage.GotFolder({ clone, error: null, rekeyed: false }))
+      .expect(Locator.text(WE_INSTALL_NOTHING)).toExist()
+      .expect(Locator.text("git clone https://x:••••••@…/agent-••••.git my-world", { exact: false })).toExist()
+      .expect(Locator.text(key, { exact: false })).toBeAbsent()
+      .click(HtmlLocator.role("button", { name: "Copy the lines for your terminal" }))
+      .expectExact(CopyText.make({ what: "folder", text: cloneLines(clone) }))
+      .resolve(CopyText, PageMessage.CompletedCopy({ what: "folder" }))
+      .resolve(CoolCopy, PageMessage.CooledCopy({ what: "folder" }))
+      .expect(Locator.text("Open the folder with your agent and say: build my world.")).toExist();
   })));
 
 test("Hide puts the console away, Show brings it back, and ?full opens with it put away", () =>
