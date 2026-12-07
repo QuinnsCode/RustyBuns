@@ -65,7 +65,7 @@ Use it for cleanup, cancel, retry or losable state where the kind of failure mat
 
 ## codeSplitter
 
-Read [its AGENTS.md](apps/codesplitter/AGENTS.md) first (contest conditions). Never destroy `office-preview` or send home its driver.
+Read [its AGENTS.md](apps/codesplitter/AGENTS.md) first.
 
 ## Finishing
 
