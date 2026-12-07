@@ -26,6 +26,18 @@ the orbital's does.
 - **Returns** `shells` (each with `n`, `electrons`, `valence`, `points` and `radius`), plus `protons`, `neutrons` and
   `electrons`.
 
+## `orbital({ n, l, m, zeff, seed })`
+
+One electron's orbital as a probability cloud, one `Points` named `orbital-<n><s|p|d>-<m>`, sampled the way `atom()`
+samples its shells. `m` picks the real orbital: p is x, y, z (0, 1, 2); d is xy, yz, xz, x²−y², z² (0 to 4). `zeff`
+is the charge the electron feels: 1 for hydrogen, `slaterZeff` for one in a bigger atom. There is no nucleus; draw
+one at the origin at the size your view needs.
+
+- **Units:** 1 unit = 1 Å.
+- **Options:** `points` (default 600), `reach` (no point farther out, Å), `pointSize`, `color` (default teal),
+  `opacity`.
+- **Throws** a `RangeError` for an orbital that doesn't exist (l ≥ n, m out of range, zeff ≤ 0).
+
 ## `siliconCrystal({ cells, seed, dopants })`
 
 The diamond-cubic lattice: two face-centred cubic lattices, offset by a/4 (1,1,1), with a = 5.431 Å. Each atom bonds
