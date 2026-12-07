@@ -1,7 +1,9 @@
-// A three.js stage for the physics C figures: renderer, lights, a camera framed on one box, HTML tags that follow
+// A three.js stage for the physics C figures, in a figure frame (figure-ui.ts): renderer, lights, a camera framed on one box, HTML tags that follow
 // points in the scene, a stream of electrons, and a loop that stops (or one still frame). Imported only by 3D figures.
+// stage3d.ts is the other 3D helper: it turns its camera round the middle when dragged, so it keeps its own canvas sizing.
 import * as THREE from "three";
-import type { Lab } from "./lab.ts";
+import { note, type Frame } from "./figure-ui.ts";
+import { freeAll } from "./stage3d.ts";
 
 export interface Stage {
   scene: THREE.Scene;
@@ -14,11 +16,12 @@ export interface Stage {
 }
 
 /** The stage in `f.pic`, or null (and a note) where WebGL is missing. */
-export function stage(f: Lab, still: boolean, noWebgl: string): Stage | null {
+export function stage(f: Frame, still: boolean, noWebgl: string): Stage | null {
   let renderer: THREE.WebGLRenderer;
-  try { renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: still }); } catch { f.note(noWebgl); return null; }
+  try { renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: still }); } catch { note(f, noWebgl); return null; }
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.setClearColor(0x0b0e14);
+  f.pic.classList.add("lf-fill");
   f.pic.append(renderer.domElement);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 0.01, 1000);
   scene.add(new THREE.HemisphereLight(0xe6edf2, 0x1a1410, 1.5));
@@ -54,12 +57,7 @@ export function stage(f: Lab, still: boolean, noWebgl: string): Stage | null {
   f.onDispose(() => {
     cancelAnimationFrame(raf);
     ro.disconnect();
-    scene.traverse((o) => {
-      if (o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Line) {
-        o.geometry.dispose();
-        for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.dispose();
-      }
-    });
+    freeAll(scene);
     renderer.dispose();
   });
   return {
@@ -67,7 +65,7 @@ export function stage(f: Lab, still: boolean, noWebgl: string): Stage | null {
     frame: (box, dir) => { aim = { box, dir }; place(); },
     tag: (text, color, at) => {
       const el = document.createElement("div");
-      el.className = "lfl-tag";
+      el.className = "lf-tag";
       el.textContent = text;
       el.style.color = color;
       f.pic.append(el);

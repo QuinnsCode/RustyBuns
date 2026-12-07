@@ -9,7 +9,7 @@ import fmask from "../../../circuits/q-dist/gerbers/F_Mask.gbr?raw";
 import fsilk from "../../../circuits/q-dist/gerbers/F_SilkScreen.gbr?raw";
 import drill from "../../../circuits/q-dist/gerbers/drill-L1-L2.drl?raw";
 import { outline, readDrill, readGerber, type Layer } from "../../kit/gerber.ts";
-import { fit, LOOK, mountFrame, type Frame } from "./board-ui.ts";
+import { boardHeight, drawnFigure, fit, font, LOOK, type Drawing } from "./figure-ui.ts";
 import type { MountFigure } from "./index.ts";
 
 interface File { name: string; say: string; text: string; color: string; drill?: boolean }
@@ -43,7 +43,7 @@ export const mount: MountFigure = (el, { still }) => {
   };
   let auto = !still, last = -1, lastFile = 0;
 
-  const draw = (fr: Frame, sec: number) => {
+  const draw = (fr: Drawing, sec: number) => {
     const { g, w, h } = fr;
     if (auto) {
       if (last >= 0 && (Math.abs(fr.values[1] - last) > 1e-6 || Math.round(fr.values[0]) !== lastFile)) auto = false;
@@ -63,7 +63,7 @@ export const mount: MountFigure = (el, { still }) => {
       paint(g, got, FILES[i].color, bf.s, at);
     }
     g.globalAlpha = 1;
-    g.fillStyle = LOOK.ink; g.font = "700 13px system-ui,sans-serif"; g.textAlign = "left";
+    g.fillStyle = LOOK.ink; font(g, 13, 700); g.textAlign = "left";
     g.fillText(`${FILES[fi].name}: ${FILES[fi].say}`, 12, 16);
     // the text, the lit command in the middle
     const tx = wide ? 10 : 10, ty = wide ? 26 : h - textH - 10;
@@ -77,18 +77,18 @@ export const mount: MountFigure = (el, { still }) => {
       g.fillStyle = r === mid ? LOOK.clayLit : LOOK.dim;
       g.fillText(s.length > max ? `${s.slice(0, max - 1)}…` : s, tx + 8, ty + 16 + r * lh);
     }
-    g.textAlign = "right"; g.fillStyle = LOOK.dim; g.font = "500 11px system-ui,sans-serif";
+    g.textAlign = "right"; g.fillStyle = LOOK.dim; font(g, 11, 500);
     if (w >= 560) g.fillText(`command ${upto} of ${all} · ${box[2] - box[0]} × ${box[3] - box[1]} mm`, w - 12, 16);
     else { g.textAlign = "left"; g.fillText(`command ${upto} of ${all}`, 12, 30); }
   };
-  return mountFrame(el, {
+  return drawnFigure(el, {
     label: "Q Dist's fab files read one command at a time, each drawing as it is read: outline, top copper, bottom copper, solder mask, silkscreen, then the drill file's holes, with the file's text running beside it.",
-    still,
+    still, height: boardHeight(el),
     controls: [
       { label: "File", min: 0, max: FILES.length - 1, step: 1, value: still ? 1 : 0, show: (v) => FILES[Math.round(v)].name },
       { label: "Read", min: 0, max: 100, step: 0.5, value: still ? 100 : 0, show: (v) => `${v.toFixed(0)} %` },
     ],
-    legend: FILES.map((f) => ({ color: f.color, text: f.say.split(":")[0] })),
+    legend: FILES.map((f) => ({ color: f.color, text: f.say.split(":")[0], mark: "band" })),
     draw,
   });
 };

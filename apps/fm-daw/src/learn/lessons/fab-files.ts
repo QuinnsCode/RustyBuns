@@ -32,7 +32,7 @@ export const lesson: ConceptLesson = {
       term: { word: "finish", means: "the coat on the exposed copper pads, which keeps them from oxidising and lets solder wet them." } },
   ],
   maths: [
-    { say: "Q Dist's Gerbers say %FSLAX46Y46*%: leading zeros left out, absolute coordinates, 4 digits before the decimal point and 6 after. So a coordinate is the number in the file divided by 10⁶, in millimetres (%MOMM*%):", formula: math(v("x"), o("="), frac(v("N"), sup(n(10), n(6))), u("mm")) },
+    { say: "Q Dist's Gerbers say %FSLAX46Y46*%: leading zeros may be left out, absolute coordinates, 4 digits before the decimal point and 6 after. Our writer still pads some numbers with a leading zero (Y-01270000), so a reader must take both. So a coordinate is the number in the file divided by 10⁶, in millimetres (%MOMM*%):", formula: math(v("x"), o("="), frac(v("N"), sup(n(10), n(6))), u("mm")) },
     { say: "The annular ring round a hole, from the pad's diameter D and the hole's diameter d:", formula: math(v("ring"), o("="), frac(row(v("D"), o("−"), v("d")), n(2))) },
     { say: "The smallest pad for a hole d, if the fab asks for a ring of at least r:", formula: math(v("D"), o("≥"), v("d"), o("+"), n(2), v("r")) },
   ],
