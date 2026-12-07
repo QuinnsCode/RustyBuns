@@ -2,10 +2,10 @@
 // lower one: its energy, its wavelength and its colour. Canvas 2D.
 import { dot, ELECTRON, figureCanvas, figureFrame, font, gridY, legendItem, palette, plotArea, setReadout, slider } from "./figure-ui.ts";
 import type { MountFigure } from "./index.ts";
-import { hydrogenLevel, lightName, photonEv, wavelengthNm } from "./physics-maths.ts";
+import { hydrogenLevel, lightColour, lightName, photonEv, wavelengthNm } from "./physics-maths.ts";
 
-/** A wavelength's colour to draw with: the visible range as hues, grey outside it. */
-const hue = (nm: number) => (nm < 380 || nm > 750 ? "#9aa3ab" : `hsl(${Math.round(270 - ((nm - 380) / 370) * 270)} 90% 60%)`);
+/** A wavelength's colour to draw with, as eyes see it; grey outside what eyes see (the readout names it ultraviolet or infrared). */
+const hue = (nm: number) => { const c = lightColour(nm); return c ? `hsl(${Math.round(c.hue)} 90% ${Math.round(22 + 38 * c.bright)}%)` : "#9aa3ab"; };
 
 export const mount: MountFigure = (el) => {
   const f = figureFrame(el, "Hydrogen's energy levels and the photon of one jump");
@@ -14,15 +14,21 @@ export const mount: MountFigure = (el) => {
   const { redraw } = figureCanvas(f, "Hydrogen's levels from n = 1 to n = 6, with an arrow for the chosen drop", (w) => Math.min(Math.max(w * 0.6, 220), 340), (c) => {
     const p = plotArea(c, { l: 64, r: 16, t: 14, b: 16 }), { ctx } = c;
     const y = (ev: number) => p.y0 + ((0.5 - ev) / 14.5) * (p.y1 - p.y0);
+    // n = 4, 5 and 6 sit a few px apart under 0 eV: a level is named only where its words clear the ones already
+    // named, the chosen drop's two levels first, so the names never pile up (its lines are all drawn)
+    const named: number[] = [], clear = (at: number) => named.every((o) => Math.abs(o - at) >= 13);
+    const order = [hi, lo, 1, 2, 3, 0, 4, 5, 6];
+    const say = new Set(order.filter((n) => { const at = y(n ? hydrogenLevel(n) : 0); return clear(at) && named.push(at) > 0; }));
     for (let n = 1; n <= 6; n++) {
       const e = hydrogenLevel(n);
-      gridY(c, p, pal, y(e), `${e.toFixed(2)} eV`, n === hi || n === lo);
+      gridY(c, p, pal, y(e), say.has(n) ? `${e.toFixed(2)} eV` : "", n === hi || n === lo);
+      if (!say.has(n)) continue;
       font(ctx, 12, 600);
       ctx.fillStyle = pal.soft;
       ctx.textAlign = "left";
       ctx.fillText(`n = ${n}`, p.x1 - 44, y(e) - 6);
     }
-    gridY(c, p, pal, y(0), "0 eV: free", false);
+    gridY(c, p, pal, y(0), say.has(0) ? "0 eV: free" : "", false);
     const x = p.x0 + (p.x1 - p.x0) * 0.32, ev = photonEv(hi, lo), nm = wavelengthNm(ev);
     ctx.strokeStyle = ELECTRON;
     ctx.lineWidth = 3;
@@ -35,7 +41,9 @@ export const mount: MountFigure = (el) => {
     ctx.strokeStyle = hue(nm);
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    for (let i = 0; i <= 60; i++) { const px = x + 14 + i * 2; ctx.lineTo(px, my + Math.sin(i * 0.6) * 6); }
+    // it stops short of the levels' names on the right
+    const waves = Math.min(60, Math.floor((p.x1 - 52 - (x + 14)) / 2));
+    for (let i = 0; i <= waves; i++) { const px = x + 14 + i * 2; ctx.lineTo(px, my + Math.sin(i * 0.6) * 6); }
     ctx.stroke();
   });
   legendItem(f, ELECTRON, "dot", "the electron (−), before the drop");

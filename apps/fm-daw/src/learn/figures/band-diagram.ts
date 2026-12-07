@@ -155,7 +155,10 @@ export function mount(el: HTMLElement, opts: { still: boolean } & BandPreset): (
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     const lab = `q(Vbi − V) = ${barrier(vbi, bias).toFixed(2)} eV`, lw = ctx.measureText(lab).width;
-    const lx = Math.min(Math.max(bx - lw / 2, p.x0 + 4), p.x1 - lw - 4), ly = top - 16;
+    // under a big reverse bias the arrow's top reaches the N / depletion / P row: the label goes under that row, left
+    // of the arrow, so it never sits on those words
+    const under = p.y0 + 34, high = top - 16 < under;
+    const lx = Math.min(Math.max(high ? bx - lw - 10 : bx - lw / 2, p.x0 + 4), p.x1 - lw - 4), ly = high ? under : top - 16;
     ctx.fillStyle = pal.bg + "cc";
     ctx.fillRect(lx - 3, ly - 9, lw + 6, 18);
     ctx.fillStyle = pal.main;

@@ -45,7 +45,8 @@ export const mount: MountFigure = (el, { still }) => {
     flow = electrons(s.scene, 220, 0.45, SPARK, (t, lane, out) => at(radii.cathode + (radii.plate - radii.cathode) * t, lane, out), 0.9);
     cloud = electrons(s.scene, 160, 0.4, SPARK, (t, lane, out) => at(radii.cathode + (radii.grid - radii.cathode) * 0.7 * Math.sin(Math.PI * t), lane, out), 0.7);
     s.tag("Plate", "#d8dde2", new THREE.Vector3(axis.x + radii.plate, u.max.y - 2, axis.z + radii.plate));
-    s.tag("Grid", "#d8dde2", new THREE.Vector3(axis.x, cat.max.y + 1.5, axis.z + radii.grid + 1));
+    // the grid named halfway down its coil: at the cathode's top a narrow screen drew it on the plate's name
+    s.tag("Grid", "#d8dde2", new THREE.Vector3(axis.x, cat.min.y + (cat.max.y - cat.min.y) * 0.55, axis.z + radii.grid + 1));
     s.tag("Cathode", HOLE, new THREE.Vector3(axis.x - radii.plate * 0.4, cat.min.y + 2, axis.z + radii.cathode + 1));
     s.frame(u.expandByScalar(1), new THREE.Vector3(0.35, 0.3, 1));
     s.loop((dt) => {
