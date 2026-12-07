@@ -1,12 +1,12 @@
 :root {
-  --ink: #eceef1; --dim: #9aa1ab; --hot: #ff6b4a; --warn: #ffb000;
+  --ink: var(--qs-text); --dim: var(--qs-soft); --hot: var(--qs-main); --warn: var(--qs-main-text);
   --edge: rgba(255, 255, 255, 0.16); --glass: rgba(255, 255, 255, 0.05);
   --silk: var(--q-thin);
   --body: var(--q-thin);
   --mono: "IBM Plex Mono", ui-monospace, monospace;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; min-height: 100%; background: #0b0c0f; color: var(--ink); font: 14px/1.45 var(--body); }
+html, body { margin: 0; min-height: 100%; background: var(--qs-bg); color: var(--ink); font: 14px/1.45 var(--body); }
 button, select, input { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--warn); outline-offset: 2px; }
 
@@ -16,14 +16,14 @@ button, select, input { font: inherit; color: inherit; }
 .sp-row-label { flex: none; width: 3.6em; font: 600 12px/1 var(--silk); letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
 [hidden] { display: none !important; }
 .sp-tab { flex: none; border: 1px solid var(--edge); background: var(--glass); border-radius: 999px; padding: 7px 14px; cursor: pointer; white-space: nowrap; font: 600 15px/1 var(--silk); letter-spacing: 0.04em; }
-.sp-tab.on { border-color: var(--hot); background: rgba(255, 107, 74, 0.14); color: #fff; }
+.sp-tab.on { border-color: var(--hot); background: color-mix(in srgb, var(--qs-main) 14%, transparent); color: #fff; }
 
-.sp-view { position: sticky; top: 60px; height: min(72vh, 640px); min-height: 360px; border-radius: 18px; background: radial-gradient(120% 90% at 50% 20%, #23262d, #101115 70%); overflow: hidden; }
+.sp-view { position: sticky; top: 60px; height: min(72vh, 640px); min-height: 360px; border-radius: 18px; background: radial-gradient(120% 90% at 50% 20%, var(--qs-panel), var(--qs-bg) 70%); overflow: hidden; }
 .sp-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 .sp-tools { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
-.sp-field { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; background: rgba(10, 11, 14, 0.78); border: 1px solid var(--edge); backdrop-filter: blur(6px); }
+.sp-field { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; background: color-mix(in srgb, var(--qs-bg) 78%, transparent); border: 1px solid var(--edge); backdrop-filter: blur(6px); }
 .sp-field > span { font: 600 13px/1 var(--silk); letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
-.sp-select { background: #15171b; border: 1px solid var(--edge); border-radius: 8px; padding: 4px 6px; max-width: 13em; }
+.sp-select { background: var(--qs-bg); border: 1px solid var(--edge); border-radius: 8px; padding: 4px 6px; max-width: 13em; }
 .sp-range { width: 110px; accent-color: var(--hot); }
 .sp-num { font: 500 14px/1 var(--mono); min-width: 1.2em; text-align: center; }
 .icon-btn { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--edge); background: var(--glass); cursor: pointer; }
@@ -34,9 +34,9 @@ button, select, input { font: inherit; color: inherit; }
 .sp-what, .sp-from { margin: 0; color: var(--dim); }
 .sp-from { font-size: 12px; }
 .sp-sound { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.sp-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--hot); background: var(--hot); color: #160806; font-weight: 600; cursor: pointer; }
+.sp-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--hot); background: var(--hot); color: var(--qs-on-main); font-weight: 600; cursor: pointer; }
 .sp-btn.ghost { background: var(--glass); border-color: var(--edge); color: var(--ink); }
-.sp-btn.on { box-shadow: 0 0 0 3px rgba(255, 107, 74, 0.35); }
+.sp-btn.on { box-shadow: 0 0 0 3px color-mix(in srgb, var(--qs-main) 35%, transparent); }
 .sp-btn.ghost.on { border-color: var(--hot); color: #fff; }
 .sp-chip { margin-left: auto; font: 500 12px/1 var(--mono); color: var(--dim); border: 1px solid var(--edge); border-radius: 999px; padding: 5px 9px; }
 
@@ -44,7 +44,7 @@ button, select, input { font: inherit; color: inherit; }
 .sp-chart .grid { stroke: rgba(255, 255, 255, 0.07); }
 .sp-chart .grid.zero { stroke: rgba(255, 255, 255, 0.2); }
 .sp-chart .tick { fill: var(--dim); font: 10px var(--mono); }
-.sp-chart .mode { stroke: rgba(255, 176, 0, 0.35); stroke-dasharray: 2 3; }
+.sp-chart .mode { stroke: color-mix(in srgb, var(--warn) 35%, transparent); stroke-dasharray: 2 3; }
 .sp-chart .cone { fill: none; stroke: rgba(255, 255, 255, 0.45); stroke-width: 1.5; stroke-dasharray: 5 4; }
 .sp-chart .box { fill: none; stroke: var(--hot); stroke-width: 2.4; }
 
@@ -63,13 +63,13 @@ button, select, input { font: inherit; color: inherit; }
 }
 
 /* the light look (the pick in the room pill, theme.ts): the page and its tables go light; the 3D view stays a dark stage */
-:root[data-theme="light"] { --ink: #17191c; --dim: #555c66; --hot: #d4432a; --warn: #a86f00; --edge: rgba(23, 25, 28, 0.16); --glass: rgba(255, 255, 255, 0.6); color-scheme: light; }
+:root[data-theme="light"] { --ink: #17191c; --dim: #555c66; --hot: color-mix(in srgb, var(--qs-main) 70%, #000); --warn: color-mix(in srgb, var(--qs-main) 70%, #000); --edge: rgba(23, 25, 28, 0.16); --glass: rgba(255, 255, 255, 0.6); color-scheme: light; }
 :root[data-theme="light"] body { background: #e4e6e9; }
 :root[data-theme="light"] .sp-tab.on, :root[data-theme="light"] .sp-btn.ghost.on { color: var(--ink); }
 :root[data-theme="light"] .sp-btn:not(.ghost) { color: #fff; }
 :root[data-theme="light"] .sp-view { --ink: #eceef1; --dim: #9aa1ab; --edge: rgba(255, 255, 255, 0.16); --glass: rgba(255, 255, 255, 0.05); color: var(--ink); }
 :root[data-theme="light"] .sp-chart .grid { stroke: rgba(0, 0, 0, 0.08); }
 :root[data-theme="light"] .sp-chart .grid.zero { stroke: rgba(0, 0, 0, 0.25); }
-:root[data-theme="light"] .sp-chart .mode { stroke: rgba(168, 111, 0, 0.5); }
+:root[data-theme="light"] .sp-chart .mode { stroke: color-mix(in srgb, var(--warn) 50%, transparent); }
 :root[data-theme="light"] .sp-chart .cone { stroke: rgba(0, 0, 0, 0.45); }
 :root[data-theme="light"] .sp-walls td, :root[data-theme="light"] .sp-cuts td { border-bottom-color: rgba(0, 0, 0, 0.07); }

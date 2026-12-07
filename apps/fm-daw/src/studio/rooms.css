@@ -1,4 +1,4 @@
-/* The studio builder (/rooms.html). The page's colours are the house roles (studio/fonts.css; a person's scheme
+/* The studio builder (/rooms.html). The page's colours are the house roles (brand.css; a person's scheme
    overrides them): graphite for the page, --qs-main (clay) on what is picked, pressed or on, --qs-main-text where words
    carry it, --qs-accent only on Stage Builder, the one thing to press now. The page starts under the shared bar
    (shell.ts) on --qs-content; the side rail lines up with the plan's top. */

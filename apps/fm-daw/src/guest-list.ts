@@ -30,10 +30,10 @@ export function withNewPerms(l: GuestList): GuestList {
   return { ...l, roles: [...had, ...added].slice(0, LIMITS.roles).sort((a, b) => b.rank - a.rank) };
 }
 
-/** The jam room's look for every eqosys surface, the guest list's included. */
+/** The jam room's look for every eqosys surface, the guest list's included: the house tokens (brand.css), so a person's scheme shows there too. */
 export const SKIN: Skin = { theme: {
-  "--ui-bg": "rgba(21, 23, 27, 0.94)", "--ui-ink": "#f4f1ea", "--ui-dim": "#a9adb4", "--ui-line": "#3a3e45", "--ui-soft": "#23262c",
-  "--ui-accent": "#ff6b4a", "--ui-on-accent": "#15171b", "--ui-radius": "14px", "--ui-radius-sm": "8px",
+  "--ui-bg": "color-mix(in srgb, var(--qs-bg) 94%, transparent)", "--ui-ink": "var(--qs-text)", "--ui-dim": "var(--qs-soft)", "--ui-line": "var(--qs-line)", "--ui-soft": "var(--qs-panel)",
+  "--ui-accent": "var(--qs-main)", "--ui-on-accent": "var(--qs-on-main)", "--ui-radius": "14px", "--ui-radius-sm": "8px",
 } };
 
 /** What an event's roles (@rustybuns/util/events EVENT_ROLES, and its owner) may do in its room. */

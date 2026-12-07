@@ -98,12 +98,13 @@ export const holdBend = (dir: -1 | 0 | 1, ms: number) => 1 + dir * Math.min(BEND
 // ---- the waveform's colours
 
 /**
- * Each deck's gradient from bass to highs, as [stop 0..1, r, g, b]: deck A fire, from deep red through orange and
- * yellow to near white; deck B from a blue-green (the kick, the bass) to a whitish purple (the clap, the hats).
+ * Each deck's gradient from bass to highs, as [stop 0..1, r, g, b], in the house colours (src/scheme.ts): deck A the
+ * main colour, clay, from a deep clay up to near white; deck B the accent, pine teal, the same way (the kick and the bass
+ * dark, the clap and the hats pale).
  */
 export const TONE_STOPS: readonly (readonly (readonly [number, number, number, number])[])[] = [
-  [[0, 170, 18, 8], [0.35, 255, 80, 16], [0.7, 255, 196, 52], [1, 255, 246, 214]],
-  [[0, 18, 196, 160], [0.45, 70, 130, 255], [0.75, 170, 140, 255], [1, 238, 226, 255]],
+  [[0, 140, 82, 46], [0.35, 181, 119, 74], [0.7, 218, 176, 140], [1, 246, 236, 226]],
+  [[0, 11, 125, 104], [0.45, 60, 165, 145], [0.75, 140, 205, 190], [1, 226, 242, 238]],
 ];
 /** Deck `side`'s colour at `t` (0 all bass, 1 all highs). */
 export function toneRgb(side: Side, t: number): [number, number, number] {

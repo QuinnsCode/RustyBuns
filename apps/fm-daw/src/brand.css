@@ -5,3 +5,11 @@
 @font-face { font-family: "Russo One"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("/fonts/russo-one-400.woff2") format("woff2"); }
 @font-face { font-family: "Exo 2"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("/fonts/exo-2-var.woff2") format("woff2"); }
 :root { --q-thick: "Russo One", "Arial Black", sans-serif; --q-thin: "Exo 2", system-ui, sans-serif; }
+/* The house colours, 80/15/5 (owner, 2026-12-06), by role: 80% neutral graphite; 15% --qs-main (clay) on the logo tile,
+   the active tab or row, progress bars and the main button (--qs-on-main text on it), --qs-main-text where text itself
+   is the main colour on the dark; 5% --qs-accent (pine teal) only on the one thing to press now. A person's colour
+   scheme (src/scheme.ts, worn by src/scheme-client.ts) overrides these on <html>; these are the Clay defaults.
+   Every fm-daw page loads this file; canvas and WebGL read the tokens through src/tokens.ts. */
+:root { --qs-bg: #111315; --qs-panel: #191c1f; --qs-line: #2a2f33; --qs-text: #eef1f2; --qs-soft: #99a2a7;
+  --qs-main: #b5774a; --qs-on-main: #111315; --qs-main-text: color-mix(in srgb, #b5774a 75%, #fff);
+  --qs-accent: #0b7d68; --qs-on-accent: #fff; }

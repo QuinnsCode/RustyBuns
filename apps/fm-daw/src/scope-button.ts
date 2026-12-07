@@ -6,6 +6,7 @@ import { addCommands } from "@rustybuns/util/commands";
 import { loadWords, onLoad, warnStep, type Warn } from "./audio-load.ts";
 import { iconSvg } from "./paths.ts";
 import { watchHeard } from "./scope-tap.ts";
+import { token } from "./tokens.ts";
 import "./scope-button.css";
 
 // lucide (ISC): audio-waveform
@@ -99,9 +100,9 @@ export function mountScope(o: { into?: string } = {}) {
     if (!g) return;
     const { width: w, height: h } = canvas, gain = 1 / Math.max(0.1, peak); // quiet sounds are drawn up to 10x
     g.clearRect(0, 0, w, h);
-    g.lineWidth = 1; g.strokeStyle = "rgba(244,241,234,.16)";
+    g.lineWidth = 1; g.strokeStyle = token("--qs-text") + "29";
     g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
-    g.lineWidth = 3; g.strokeStyle = "#5eead4";
+    g.lineWidth = 3; g.strokeStyle = token("--qs-main");
     g.beginPath();
     for (let i = 0; i < SPAN; i++) g.lineTo((i / (SPAN - 1)) * w, h / 2 - mix[from + i]! * gain * (h / 2 - 8));
     g.stroke();
