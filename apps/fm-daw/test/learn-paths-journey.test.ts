@@ -39,6 +39,9 @@ test.skipIf(!hasChrome)("the tune-your-view quiz puts the chosen path on top, an
     const all = await shown();
     expect(all[0]).toBe("ee");
     expect([...all].sort()).toEqual(LEARN_PATHS.map((p) => p.id).sort());
+    // each path's lessons in ladder order (#7414): physics from the electron, boards from the schematic
+    const first = (path: string) => page<string>(`document.querySelector('.lb-path[data-path="${path}"] a[data-lesson]')?.dataset.lesson`);
+    expect([await first("physics"), await first("boards")]).toEqual(["electron", "schematic-netlist"]);
     // the set-up course is a path with its 13 lessons, each a link that starts it
     expect(await page<number>(`document.querySelectorAll('.lb-path[data-path="setup"] a[data-lesson]').length`)).toBe(13);
     // kept in this browser

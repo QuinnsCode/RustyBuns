@@ -87,7 +87,7 @@ again" asks again. The answers stay in the browser, next to `lessons-done.ts`. A
 
 How to add a concept lesson ([#7381](https://github.com/QuinnsCode/RustyBuns/issues/7381)): copy
 `src/learn/lessons/electron.ts` to `src/learn/lessons/<id>.ts`, with the id from the ladder on
-[#7382](https://github.com/QuinnsCode/RustyBuns/issues/7382), and add one line for it to `src/learn/lessons/index.ts`.
+[#7382](https://github.com/QuinnsCode/RustyBuns/issues/7382), and add one line for it to `src/learn/lessons/index.ts` and its id, in ladder order, to `LESSON_ORDER` in `src/learn/concept.ts` (a path shows its lessons in that order; `test/concept-order.test.ts` fails on a lesson left out).
 Fill in the `ConceptLesson` fields (`src/learn/concept.ts`). Write one idea a step, and explain each new word the first
 time with `term`. Put the maths after the plain words and write formulas with the helpers in `src/learn/math.ts`. Give
 a worked example with real numbers, three or four problems and one check on a real tool. Write it in our own words
