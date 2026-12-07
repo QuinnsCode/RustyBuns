@@ -15,6 +15,8 @@ import { yours } from "../studio/builder.ts";
 import { P } from "../engine/params.ts";
 import { levelOp, masterOp, muteOp, myTrack, rights, spaceOp, strips, tone, toneOp, transport } from "./remote.ts";
 import { keepScheme } from "../scheme-client.ts";
+import { mountShell, settingsMenu } from "../shell.ts";
+import { mountWay } from "../way.ts";
 
 const $ = (id: string) => { const e = document.getElementById(id); if (!e) throw new Error(`#${id} is missing`); return e; };
 const eq = eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-studio" });
@@ -25,6 +27,16 @@ void eq.finishSignIn().then((back) => { if (back?.login) location.reload(); });
 await eq.ready;
 const token = () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; };
 keepScheme({ token }); // the tracks in your colour scheme (src/scheme.ts)
+// the shared bar (shell.ts), slim as on a phone: the room menu and the line's dot in the name slot, settings, the account
+const shell = mountShell({ slim: true, search: "Search the remote", account: false });
+mountWay("remote", { into: ".qs-name" });
+shell.slot("name").append($("net"));
+settingsMenu(shell, [{ label: "Follow my seat", run: () => { picked = null; draw(); } }]);
+// eqosys opens in a small window beside the remote (sign in, or make an account there); the remote stays on this room,
+// and opens fresh once the login is back, so its socket carries the token. Where eqosys can't send anyone back to
+// this page (run locally, or the desktop app), the chip offers no sign-in: the remote works as a guest.
+eq.accountChip(shell.slot("account"), { onSignIn: () => location.reload(), onSignOut: () => location.reload() });
+document.head.append(Object.assign(document.createElement("meta"), { name: "theme-color", content: getComputedStyle(document.documentElement).getPropertyValue("--qs-bg").trim() }));
 const name = eq.login()?.name || localMe().name || "Someone";
 const DEFS = [...Object.values(ROOMS), ...[yours()].filter((d) => d !== null)];
 
@@ -172,16 +184,6 @@ const net = connect({
   onTakeBytes() {},
   hello: () => ({ key: myKey(), name }),
   token,
-});
-// eqosys opens in a small window beside the remote (sign in, or make an account there); the remote stays on this room,
-// and opens fresh once the login is back, so its socket carries the token. Where eqosys can't send anyone back to
-// this page (run locally, or the desktop app), there's no button: the remote works as a guest.
-$("sign").hidden = !!eq.login() || !eq.canSignIn();
-$("sign").addEventListener("click", () => {
-  void eq.signInHere(location.search).then((r) => {
-    if (r.login) { location.reload(); return; }
-    if (r.error) { const b = $("sign"); b.textContent = "Try again"; b.title = r.error; }
-  });
 });
 draw();
 
