@@ -1113,6 +1113,18 @@ Qollab Studio's Learn shows paths: Set up the gear (the 13-lesson course), Elect
 
 </details>
 
+### Learn Explore: What's inside a part
+
+Learn's first Explore track, for kids to high school: five short lessons, each built round one toy you play with. Push electrons round a loop of wire and light a lamp. Put copper, silicon or plastic between a battery's ends and see which lets electrons through. Warm silicon, or swap in phosphorus or boron, and watch electrons and holes get loose. Light an LED the right way round, then turn it round and it stays dark. Turn up a drive pedal's diodes on a guitar-like wave and hear it distort. Short words, no formulas, every picture that is not to scale says so, and each lesson ends with "Want the real version?", a link to the full lesson it is the young twin of. No account needed.
+
+<details><summary>More</summary>
+
+- An Explore lesson is data, typed by `ExploreLesson` (`apps/fm-daw/src/learn/explore.ts`), one file each in `src/learn/explore/`. `EXPLORE_LESSONS` is the order each subject's Explore card shows them. The concept lessons' page (`src/learn/page.ts`) draws them: the toy, 3 to 6 steps each with a picture, Try it on a real tool, the real version.
+- The toys are `src/learn/figures/toy-*.ts` on the shared figure frame, with big buttons and real sliders (`toy-kit.ts`). The LED and the clipper are worked out by Q Amp's own circuit solver. A step can start any figure with presets (`set`, its data attributes).
+- The journey test is `test/explore-journey.test.ts`. The other three tracks are #7421, #7422 and #7423.
+
+</details>
+
 ### Learn how it works: What is an electron?
 
 Learn's Solid-state physics path starts with "What is an electron?". It opens on a zoom that plays by itself and that you can scrub: a guitar pedal, its board, a diode, the silicon crystal, one atom, then one electron's cloud, with the size of the view at each stop. Then it says the ideas in plain words, shows the maths, works an example (how slowly electrons drift in a wire) and gives a short problem set with folded answers. It ends with a check in Q Builder and two links: "Why does that happen?" and "Where is it in our gear?".
