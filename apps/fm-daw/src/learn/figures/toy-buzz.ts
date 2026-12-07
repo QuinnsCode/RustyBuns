@@ -102,7 +102,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     }
     src.onended = done;
     src.start(t);
-    return () => { src.onended = null; src.stop(); src.disconnect(); g.disconnect(); osc = null; };
+    return () => { src.onended = null; src.stop(); src.disconnect(); g.disconnect(); if (osc === src) osc = null; };
   });
   note(f, "Not to scale, and slowed right down: at a pitch of 110 the real cone moves out and in 110 times a second, only a few millimetres each way.");
   read();

@@ -17,6 +17,12 @@ export const KINDS = ["low", "high"] as const satisfies readonly FilterKind[];
 /** The noise's level, as a share of the toy sound's full level (TOY_LOUD, 0.3). */
 export const NOISE = 0.4;
 
+/** How much of the noise's power gets through at `sampleRate` (the sum of the impulse response's squares), in dB. */
+export function noiseDb(kind: FilterKind, fc: number, sampleRate: number): number {
+  const { feedforward: [b0, b1], feedback: [, a1] } = rcIir(fc, sampleRate, kind);
+  return 10 * Math.log10(b0! ** 2 + (b1! - b0! * a1!) ** 2 / (1 - a1! ** 2));
+}
+
 /**
  * The most the noise can reach through the filter at `sampleRate`: noise never goes past ±1, so the filtered noise
  * never goes past the sum of the filter's impulse response's sizes, b0 + |b1 − b0·a1| / (1 − |a1|) for this one-pole
@@ -27,8 +33,6 @@ export function noisePeak(kind: FilterKind, fc: number, sampleRate: number): num
   return NOISE * (Math.abs(b0!) + Math.abs(b1! - b0! * a1!) / (1 - Math.abs(a1!)));
 }
 const F_TICKS = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
-
-// lucide (ISC): volume-2, square
 
 export interface RcPreset { r?: number; c?: number; kind?: FilterKind }
 
@@ -145,7 +149,11 @@ export function mount(el: HTMLElement, opts: { still: boolean } & RcPreset): () 
   // new filter, so nothing clicks
   let path: ReturnType<typeof swapPath> | null = null;
   const filterFor = (ctx: AudioContext) => { const k = rcIir(corner(R(), C()), ctx.sampleRate, kind); return ctx.createIIRFilter(k.feedforward, k.feedback); };
-  const retune = () => { const ctx = sound.live(); if (ctx) path?.set(filterFor(ctx)); };
+  const retune = () => {
+    // below −30 dB of the noise's power (a low-pass cornered under about 15 Hz) there is nothing to hear
+    sound.quiet(noiseDb(kind, corner(R(), C()), 48000) < -30);
+    const ctx = sound.live(); if (ctx) path?.set(filterFor(ctx));
+  };
   const update = () => { read(); redraw(); retune(); };
 
   slider(f, { label: "R", min: 0, max: RS.length - 1, step: 1, value: ri, show: (i) => si(RS[i]!, "Ω"), onInput: (i) => { ri = i; update(); } });
@@ -163,7 +171,7 @@ export function mount(el: HTMLElement, opts: { still: boolean } & RcPreset): () 
     p.set(filterFor(ctx));
     path = p;
     src.start();
-    return () => { src.stop(); src.disconnect(); level.disconnect(); p.end(); path = null; };
+    return () => { src.stop(); src.disconnect(); level.disconnect(); p.end(); if (path === p) path = null; };
   });
   note(f, "Noise through the same filter.");
 

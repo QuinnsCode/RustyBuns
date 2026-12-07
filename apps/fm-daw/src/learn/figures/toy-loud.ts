@@ -60,9 +60,9 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     osc.start(t);
     osc.stop(t + 3);
     level = lv;
-    return () => { osc.onended = null; osc.stop(); osc.disconnect(); lv.disconnect(); tail.disconnect(); level = null; };
+    return () => { osc.onended = null; osc.stop(); osc.disconnect(); lv.disconnect(); tail.disconnect(); if (level === lv) level = null; };
   });
-  note(f, "Each square has ten times the area of the one inside it, drawn to scale; the smallest at +40 dB is too small to see. Start with your volume low: +40 dB is ten thousand times the power of 0 dB.");
+  note(f, "Each square has ten times the area of the one inside it, drawn to scale; the smallest at +40 dB is too small to see. +40 dB is ten thousand times the power of 0 dB.");
   read();
   redraw();
   el.dataset.figure = "on";

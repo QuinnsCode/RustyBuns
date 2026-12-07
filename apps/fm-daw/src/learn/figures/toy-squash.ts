@@ -15,7 +15,8 @@ const clip = () => (table ??= diodeTable("clip", "si", -4.2, 4.2));
 
 /**
  * Two seconds of a plucked string (Karplus-Strong) at `sr`, driven to `drive` volts through the diodes (or not), then
- * scaled so it peaks at 1: both play at about the same loudness, so you hear the shape, not the volume.
+ * scaled so it peaks at 1: both play at about the same loudness, so you hear the shape, not the volume. Its last
+ * 0.15 s fades to nothing, so a note that ends by itself never clicks.
  */
 export function pluck(sr: number, drive: number, diodes: boolean): Float32Array {
   const n = Math.round(sr * 2), d = new Float32Array(n), out = diodes ? clip() : (v: number) => v;
@@ -31,7 +32,8 @@ export function pluck(sr: number, drive: number, diodes: boolean): Float32Array 
   }
   let loud = 0;
   for (let i = 0; i < n; i++) { d[i] = out((d[i]! / peak) * drive); loud = Math.max(loud, Math.abs(d[i]!)); }
-  for (let i = 0; i < n; i++) d[i] = d[i]! / (loud || 1);
+  const tail = Math.round(sr * 0.15);
+  for (let i = 0; i < n; i++) d[i] = (d[i]! / (loud || 1)) * Math.min(1, (n - 1 - i) / tail);
   return d;
 }
 

@@ -146,7 +146,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     p.set(filterNow(ctx));
     path = p;
     tone.start();
-    return () => { tone.stop(); tone.disconnect(); level.disconnect(); p.end(); path = null; };
+    return () => { tone.stop(); tone.disconnect(); level.disconnect(); p.end(); if (path === p) path = null; };
   });
   note(f, "The wave is slowed right down: a real 110 Hz note makes 110 waves a second. The bars are drawn as tall as each pitch is strong.");
   redraw();

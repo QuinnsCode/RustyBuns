@@ -9,6 +9,8 @@
 import { choice, dataPick, legendItem, note, palette } from "./figure-ui.ts";
 import { airDots, GUITAR, glide, guitarAt, say, toneWave, toyFrame, toySound, trace } from "./toy-kit.ts";
 
+/** The two waves it plays (sizes for `toneWave`), and its level while plugged in. */
+export const WAVES = { smooth: [0, 1], guitar: GUITAR } as const, ON = 1;
 const STEP = 1 / 120, SCOPE = 3, CROSS = 2.5, NOTE_HZ = 220;
 const shapeOf = (wave: "smooth" | "guitar", p: number) => (wave === "smooth" ? Math.sin(p) : guitarAt(p));
 /** How far the air in a band `len` px long swings: the guitar-like wave is steepest at about 1.9 times a smooth one's, so
@@ -73,18 +75,27 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   let tone: OscillatorNode | null = null, level: GainNode | null = null;
   choice(f, "Wave", [{ id: "smooth", words: "Smooth" }, { id: "guitar", words: "Guitar-like" }], wave, (id) => {
     wave = id; now(); redraw();
-    const ctx = sound.live(); if (ctx && tone) tone.setPeriodicWave(toneWave(ctx, id === "smooth" ? [0, 1] : GUITAR));
+    // fade down, swap the wave, fade back up: a wave swapped at full level jumps
+    const ctx = sound.live(), t = tone, l = level;
+    if (!ctx || !t || !l) return;
+    glide(ctx, l.gain, 0);
+    setTimeout(() => {
+      const c = sound.live();
+      if (!c || tone !== t) return;
+      t.setPeriodicWave(toneWave(c, WAVES[wave]));
+      glide(c, l.gain, plugged ? ON : 0);
+    }, 120);
   });
   choice(f, "Cable", [{ id: "in", words: "Plugged in" }, { id: "out", words: "Unplugged" }], plugged ? "in" : "out", (id) => {
     plugged = id === "in"; now(); redraw();
-    const ctx = sound.live(); if (ctx && level) glide(ctx, level.gain, plugged ? 1 : 0);
+    const ctx = sound.live(); if (ctx && level) glide(ctx, level.gain, plugged ? ON : 0);
   });
   const sound = toySound(f, "Play the sound", (ctx, out) => {
     tone = ctx.createOscillator();
-    tone.setPeriodicWave(toneWave(ctx, wave === "smooth" ? [0, 1] : GUITAR));
+    tone.setPeriodicWave(toneWave(ctx, WAVES[wave]));
     tone.frequency.value = NOTE_HZ;
     level = ctx.createGain();
-    level.gain.value = plugged ? 1 : 0;
+    level.gain.value = plugged ? ON : 0;
     tone.connect(level).connect(out);
     tone.start();
     const t = tone, l = level;

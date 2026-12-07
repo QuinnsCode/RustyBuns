@@ -9,10 +9,11 @@ import { corner } from "../src/learn/figures/figure-maths.ts";
 import { SIZES } from "../src/learn/figures/toy-air.ts";
 import { buzzSizes, HI, LEVEL as BUZZ, LO } from "../src/learn/figures/toy-buzz.ts";
 import { CORNERS, LEVEL, soundPeak, type Kind } from "../src/learn/figures/toy-filter.ts";
-import { CUT } from "../src/learn/figures/toy-gain.ts";
+import { CUT, GAINS, IN } from "../src/learn/figures/toy-gain.ts";
 import { GUITAR_SIZE, HUM, HUM_SIZE } from "../src/learn/figures/toy-hum.ts";
 import { GUITAR, toneParts, TOY_LOUD } from "../src/learn/figures/toy-kit.ts";
 import { gainAt, TOP } from "../src/learn/figures/toy-loud.ts";
+import { ON, WAVES } from "../src/learn/figures/toy-mic.ts";
 import { HI as DRIVE_HI, LO as DRIVE_LO, pluck } from "../src/learn/figures/toy-squash.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
@@ -21,12 +22,12 @@ useBrowser();
 
 const RATES = [44100, 48000];
 /** The peak of a `toneWave` made from `sizes`, looked for on a grid four times finer than the one that scaled it. */
-const tonePeak = (sizes: readonly number[]) => {
+const tonePeak = (sizes: readonly number[], keep = (_k: number) => true, grid = 8192) => {
   const parts = toneParts(sizes);
   let peak = 0;
-  for (let i = 0; i < 8192; i++) {
+  for (let i = 0; i < grid; i++) {
     let v = 0;
-    for (let k = 1; k < parts.length; k++) v += parts[k]! * Math.sin((k * i * 2 * Math.PI) / 8192);
+    for (let k = 1; k < parts.length; k++) if (keep(k)) v += parts[k]! * Math.sin((k * i * 2 * Math.PI) / grid);
     peak = Math.max(peak, Math.abs(v));
   }
   return peak;
@@ -38,6 +39,13 @@ const peakOf = (d: Float32Array) => d.reduce((m, v) => Math.max(m, Math.abs(v)),
 const worst: Record<string, () => number> = {
   "toy-loud": () => TOY_LOUD * Math.max(...steps(0, TOP, 10).map(gainAt)),
   "toy-buzz": () => TOY_LOUD * BUZZ * Math.max(1, ...steps(LO, HI, 10).map((hz) => tonePeak(buzzSizes(hz)))),
+  // the pitch slid while it plays: the wave keeps the overtones it started with, and the browser drops those past half
+  // the sample rate at the new pitch, which changes its shape
+  "toy-buzz, its pitch slid while playing": () => {
+    let m = 0;
+    for (const sr of RATES) for (const from of [LO, 110, 200, 300]) for (const to of steps(LO, HI, 10)) m = Math.max(m, tonePeak(buzzSizes(from), (k) => k * to < sr / 2, 4096));
+    return TOY_LOUD * BUZZ * m;
+  },
   "toy-squash": () => {
     let m = 0;
     for (const sr of RATES) for (const drive of steps(DRIVE_LO, DRIVE_HI, 0.1)) for (const diodes of [true, false]) m = Math.max(m, peakOf(pluck(sr, drive, diodes)));
@@ -54,8 +62,9 @@ const worst: Record<string, () => number> = {
     return TOY_LOUD * m;
   },
   "toy-air": () => TOY_LOUD * Math.max(...SIZES) * tonePeak([0, 1]),
-  "toy-mic": () => TOY_LOUD * Math.max(tonePeak([0, 1]), tonePeak(GUITAR)),
-  "toy-gain": () => TOY_LOUD * Math.max(...CUT.map(Math.abs)),
+  "toy-mic": () => TOY_LOUD * ON * Math.max(...Object.values(WAVES).map((w) => tonePeak(w))),
+  // the note at each gain, held by the cut
+  "toy-gain": () => TOY_LOUD * Math.max(...GAINS.map((g) => Math.min(IN * g * tonePeak(GUITAR), Math.max(...CUT.map(Math.abs))))),
   // the guitar and the hum add, so the worst is both at their peaks at once, the loop joined
   "toy-hum": () => TOY_LOUD * (GUITAR_SIZE * tonePeak(GUITAR) + HUM_SIZE * tonePeak(HUM)),
 };
@@ -91,10 +100,11 @@ test.skipIf(!hasChrome)("starting a second toy's sound ends the first, whichever
       }
       return 0;
     })()`);
-    // three sound toys on the page: the decibels one the lesson mounts, the air one (Make it loud) and the squash one
+    // four sound toys on the page: the decibels one the lesson mounts, the air one (Make it loud), the squash one and the
+    // formal RC filter
     await waitFor(tab, "the decibels toy", `!!document.querySelector('[data-figure-id="toy-loud"] [data-play]')`, 30_000);
     await page(`(async () => {
-      for (const id of ["toy-air", "toy-squash"]) {
+      for (const id of ["toy-air", "toy-squash", "rc-filter"]) {
         const el = document.createElement("div");
         el.dataset.mine = id;
         document.body.append(el);
@@ -110,7 +120,9 @@ test.skipIf(!hasChrome)("starting a second toy's sound ends the first, whichever
       await page(`(${host(id)}.querySelector("[data-play]").click(), 0)`);
       await waitFor(tab, `${n} sounding after ${id}`, `${sounding} === ${n}`, 10_000);
     };
-    for (const [a, b] of [["toy-loud", "toy-air"], ["toy-air", "toy-squash"], ["toy-squash", "toy-loud"]] as const) {
+    // the first of each pair plays until stopped (the air tone, the RC filter's noise), so only the second's Play can
+    // have ended it
+    for (const [a, b] of [["toy-air", "toy-loud"], ["rc-filter", "toy-squash"], ["toy-air", "rc-filter"], ["rc-filter", "toy-air"]] as const) {
       await press(a, 1);
       await press(b, 1); // the first one faded out and stopped
       expect(await page<string>(`${host(a)}.dataset.sound ?? ""`)).not.toBe("on");

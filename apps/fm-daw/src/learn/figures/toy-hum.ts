@@ -70,6 +70,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   let humTone: OscillatorNode | null = null, humLevel: GainNode | null = null, guitarLevel: GainNode | null = null;
   const live = () => {
     now(); read(); redraw();
+    sound.quiet(!guitar && !joined);
     const ctx = sound.live();
     if (!ctx || !humTone || !humLevel || !guitarLevel) return;
     glide(ctx, humTone.frequency, mains); glide(ctx, humLevel.gain, humWant()); glide(ctx, guitarLevel.gain, guitarWant());
@@ -92,6 +93,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     const nodes = [pluck, humTone, guitarLevel, humLevel], tones = [pluck, humTone];
     return () => { for (const t of tones) t.stop(); for (const x of nodes) x.disconnect(); };
   });
+  sound.quiet(!guitar && !joined);
   note(f, "Slowed right down: 60 thousandths of a second takes about 2.5 seconds to cross. This is a bad case of hum, so it is easy to see. Small speakers hardly play 50 Hz: headphones help.");
   read();
   redraw();

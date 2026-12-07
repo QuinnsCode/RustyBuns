@@ -327,6 +327,10 @@ let playing: { end: () => void } | null = null;
  * sound uses this and nothing else. The host's `data-sound` says "on" or "off".
  */
 export function toySound(f: Frame, words: string, build: (ctx: AudioContext, out: AudioNode, done: () => void) => () => void) {
+  if (typeof AudioContext === "undefined") {
+    note(f, "This browser has no Web Audio.");
+    return { live: () => null, stop: () => {}, quiet: (_: boolean) => {} };
+  }
   let ctx: AudioContext | null = null, out: GainNode | null = null, stop: (() => void) | null = null;
   const b = document.createElement("button");
   b.type = "button";
@@ -365,6 +369,8 @@ export function toySound(f: Frame, words: string, build: (ctx: AudioContext, out
   row.append(b);
   f.controls.append(row);
   note(f, "Start with your volume low.");
+  const hush = note(f, "Nothing to hear at this setting.");
+  hush.style.display = "none";
   f.onDispose(() => {
     b.removeEventListener("click", press);
     const c = ctx;
@@ -376,6 +382,8 @@ export function toySound(f: Frame, words: string, build: (ctx: AudioContext, out
     live: () => (stop && ctx ? ctx : null),
     /** Fades the sound out, if it is on. */
     stop: () => { if (stop) me.end(); },
+    /** Says there is nothing to hear at a near-silent setting, so nobody turns their volume up to find it. */
+    quiet: (q: boolean) => { hush.style.display = q ? "" : "none"; },
   };
 }
 
