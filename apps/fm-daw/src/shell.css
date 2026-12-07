@@ -55,6 +55,7 @@
 .qs-menu > :is(a, button):is(:hover, :focus-visible) { background: var(--qs-line); outline: none; }
 /* a laptop: tools and sound are slots in the row; the sound button is the phone's */
 .qs-drop { display: contents; }
+.qs-card-at { display: contents; }
 .qs-sound-btn { display: none; }
 
 /* search as a 44px button by the right corner: a phone, or a page that asks (`slim`, the 3D rooms) */

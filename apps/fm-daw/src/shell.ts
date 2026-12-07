@@ -43,7 +43,7 @@ export function mountShell(o: { name?: string; search?: string; slim?: boolean; 
   bar.innerHTML = `
   <div class="qs-left"><a class="qs-logo qs-ctl" href="${DOOR}" title="Green Room" aria-label="Green Room"><img src="/brand/qollab-mark.svg" alt="" width="34" height="34"></a><div class="qs-slot qs-name"></div></div>
   <div class="qs-slot qs-search"><button class="qs-where" type="button" aria-label="${words}">${icon(SEARCH, 18)}<span></span><kbd>⌘K</kbd></button></div>
-  <div class="qs-right"><button class="qs-ctl qs-sound-btn" type="button" aria-label="Sound" title="Sound" aria-expanded="false">${icon(SOUND)}</button><div class="qs-drop"><div class="qs-slot qs-tools"></div><div class="qs-slot qs-sound"></div></div><div class="qs-slot qs-settings"></div><div class="qs-slot qs-account"></div></div>`;
+  <div class="qs-right"><button class="qs-ctl qs-sound-btn" type="button" aria-label="Sound" title="Sound" aria-expanded="false">${icon(SOUND)}</button><div class="qs-drop"><div class="qs-slot qs-tools"></div><div class="qs-slot qs-sound"></div><div class="qs-card-at"></div></div><div class="qs-slot qs-settings"></div><div class="qs-slot qs-account"></div></div>`;
   const slot = (s: Slot) => bar.querySelector<HTMLElement>(`.qs-${s}`)!;
   if (o.name) slot("name").textContent = o.name;
   bar.querySelector(".qs-where span")!.textContent = words;
@@ -55,7 +55,8 @@ export function mountShell(o: { name?: string; search?: string; slim?: boolean; 
   more.addEventListener("click", (e) => { e.stopPropagation(); drop(!right.classList.contains("open")); });
   document.addEventListener("click", (e) => { if (!right.contains(e.target instanceof Node ? e.target : null)) drop(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") drop(false); });
-  mountSoundCard(slot("sound"));
+  // its own spot after the sound slot, so a page's own sound controls stay first in theirs
+  mountSoundCard(bar.querySelector<HTMLElement>(".qs-card-at")!);
   (o.into ?? document.body).prepend(bar);
   if (o.account !== false) eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-studio", skin: SKIN }).accountChip(slot("account"));
   return { bar, slot, palette };

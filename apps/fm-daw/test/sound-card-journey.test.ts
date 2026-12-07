@@ -5,7 +5,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, until } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, openTab, useBrowser, vite } from "./browser-kit.ts";
 
-setDefaultTimeout(120_000); // vite serves the page cold
+setDefaultTimeout(120_000); // slow: vite serves the page cold
 useBrowser("--autoplay-policy=no-user-gesture-required");
 
 /** Before the page loads: one interface in and out, its getUserMedia a 4-channel stream with a tone on channel 2 only. */
@@ -28,19 +28,19 @@ test.skipIf(!hasChrome)("picking input 2 of a multi-input interface hears input 
   const tab = await openTab(chrome.cdp, { w: 1280, h: 800 });
   await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: FAKE_CARD });
   const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
-  const loudest = (expr: string) => page<number>(`(async () => { let m = 0; for (let i = 0; i < 10; i++) { m = Math.max(m, ${expr}); await new Promise((r) => setTimeout(r, 50)); } return m; })()`);
+  const loudest = (expr: string) => page<number>(`(async () => { let m = 0; for (let i = 0; i < 10; i++) { m = Math.max(m, ${expr}); await new Promise((r) => setTimeout(r, 50)); } return m; })()`); // sleep: the loudest of ten readings half a second apart, a meter over time
 
   await load(chrome.cdp, tab, `${vite.url}amp.html`, 0);
   await until(tab, "!!window.qamp && !!window.qsound", "Q Amp and its sound card button", 60_000);
   await page("qamp.start()");
   await page(`document.querySelector('[aria-label="Play your guitar (audio input)"]').click()`);
   await until(tab, `qamp.state().source === "guitar" && qamp.rack().devices.length > 0`, "the guitar plugged in");
-  await page("new Promise((r) => setTimeout(r, 300))"); // the riff out of the meter's window
+  await page("new Promise((r) => setTimeout(r, 300))"); // sleep: the riff's last samples leaving the meter's window
   expect(await loudest("qamp.inLevel()")).toBeLessThan(0.01); // input 1: nothing in it
 
   await page(`document.querySelector(".qs-shell .qs-card-btn").click()`);
   await until(tab, "qsound.state().open && document.querySelectorAll('.qs-card-chs button').length === 4", "a meter per input");
-  const levels = await page<number[]>("(async () => { await new Promise((r) => setTimeout(r, 300)); return qsound.state().levels; })()");
+  const levels = await page<number[]>("(async () => { await new Promise((r) => setTimeout(r, 300)); return qsound.state().levels; })()"); // sleep: the meters fill with a few blocks of sound
   expect(levels[1]).toBeGreaterThan(0.05); // the jack that's live shows
   expect(levels[0]).toBeLessThan(0.01);
 
