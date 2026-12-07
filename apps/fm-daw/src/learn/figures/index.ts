@@ -29,6 +29,7 @@ export const FIGURES = {
   "toy-layers": () => import("./toy-layers.ts"),
   "toy-films": () => import("./toy-films.ts"),
   "toy-melt": () => import("./toy-melt.ts"),
+  "toy-beep": () => import("./toy-beep.ts"),
   // the sound and signals track (#7422)
   "toy-air": () => import("./toy-air.ts"),
   "toy-mic": () => import("./toy-mic.ts"),

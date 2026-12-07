@@ -75,7 +75,7 @@ test.skipIf(!hasChrome)("open an Explore lesson from the Learn board, play its t
   }
 });
 
-// The making boards track (#7423): the "Make a board" card lists its five lessons in order; its first lesson's toy
+// The making boards track (#7423): the "Make a board" card lists its six lessons in order; its first lesson's toy
 // lights the net you pick on Q Dist's real board, and its real version is the schematic lesson.
 test.skipIf(!hasChrome)("open the Make a board track's first lesson, pick a net on its toy, and follow it to the real version", async () => {
   const tab = await openTab(chrome.cdp, { w: 360, h: 760 });
@@ -90,7 +90,7 @@ test.skipIf(!hasChrome)("open the Make a board track's first lesson, pick a net 
     await page(`document.querySelector(".lb-skip").click()`);
     await until("the Make a board card", `!!document.querySelector(${card} + ":not(.soon)")`);
     const ids = await page<string[]>(`(() => { const d = document.querySelector(${card}); d.open = true; return [...d.querySelectorAll("a[data-lesson]")].map((a) => a.dataset.lesson); })()`);
-    expect(ids).toEqual(["explore-schematic", "explore-route", "explore-layers", "explore-fab", "explore-solder"]);
+    expect(ids).toEqual(["explore-schematic", "explore-route", "explore-layers", "explore-fab", "explore-solder", "explore-test"]);
 
     await page(`(setTimeout(() => document.querySelector(${card} + ' a[data-lesson="explore-schematic"]').click(), 0), 0)`);
     await until("the lesson", "!!window.qlearn && window.qlearn.state().lesson === 'explore-schematic'");
