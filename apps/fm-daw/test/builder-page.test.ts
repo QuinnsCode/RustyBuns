@@ -147,6 +147,13 @@ test.skipIf(!hasChrome)("a capacitor added on Q Builder is on Q Amp's fuzz as it
     expect(await page<string>("qbuilder.unedit(null)")).toBe("");
     await waitFor(amp, "the stock circuit back on Q Amp", "qamp.state().edits.length === 0", 10_000);
     expect((await onAmp<{ fits: boolean }>("qamp.sheet()")).fits).toBe(true);
+
+    // #7172: a change in Q Amp's copy of the store that no `storage` event brought (Chrome drops one now and then on a
+    // busy machine; a page's own write never fires one, so this tab writes it) is on its fuzz all the same
+    const key = JSON.stringify(PARTS_KEY);
+    await onAmp("qamp.pedal('fuzz')"); // the footswitch above put Q Drive on: state() shows the playing pedal's swaps
+    await onAmp(`localStorage.setItem(${key}, JSON.stringify({ ...JSON.parse(localStorage.getItem(${key})), swaps: { fuzz: { D3: "germanium" } } }))`);
+    await waitFor(amp, "a change no event brought, on Q Amp", "qamp.state().swaps.D3 === 'germanium'", 10_000);
   } finally { await builder.eval("window.qbuilder?.unedit(null)"); await builder.close(); await amp.close(); }
 });
 
