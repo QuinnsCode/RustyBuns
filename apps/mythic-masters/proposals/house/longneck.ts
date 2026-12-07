@@ -112,7 +112,7 @@ const BEASTS: Record<string, () => ReturnType<typeof longneck>> = {
     k: 1, feet: "flipper", footSize: 1.55, body: [1.9, 1.0, 1.2], humps: [[-0.4, 0.34], [0.15, 0.3]],
     reach: [0.6, 1.6], neck: [0.3, 0.19], bow: 0.14, leg: 0.24, clear: 0.18, tail: 1.05, tailThick: 0.3,
     head: { w: 0.36, tall: 0.9, long: 1.05, muzzle: 0.26, snout: 0.62, flat: 0.8, drop: 0.25, cheeks: 0.42 },
-    face: { eye: 0.32, wide: 34, high: 10, teeth: "row", grin: 0.55, nose: "dots" },
+    face: { eye: 0.27, wide: 34, high: 10, teeth: "row", grin: 0.55, nose: "dots" },
     pal: { body: [0.25, 0.46, 0.42], belly: [0.76, 0.8, 0.64], accent: [0.95, 0.56, 0.38], iris: [0.95, 0.7, 0.2] },
     skin: { pattern: "wet", size: 0.22, contrast: 0.08, cover: 0.1 },
     trait: ({ neck }) => [

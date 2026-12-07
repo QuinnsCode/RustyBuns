@@ -8,7 +8,7 @@
 // The eye, and how it gets along with the game: src/eyes.ts gives every ball in the `eye` material a slit pupil at
 // runtime (and darkens that material for a blink). The house eye draws its own round pupil, so it uses no `eye`
 // material at all and the game adds nothing: a `white` ball, an `iris` lens, a `pupil` lens and a `glint`, all
-// turned to the game's gaze (forward, turned out 37 degrees: `gaze` in src/eyes.ts, `eye_gaze` in blender/beast.py),
+// turned to the game's gaze (forward, turned out about 15 degrees: `gaze` in src/eyes.ts, `eye_gaze` in blender/beast.py),
 // so the builder's lid ring (`eyes: {lids: true}`), which hoods the eye along that gaze, sits where the kit drew it.
 import { readFileSync, writeFileSync } from "node:fs";
 import { int, num, obj, opt } from "@rustybuns/util/guard";
@@ -25,7 +25,7 @@ export type Entry = number[];
 export const APP = `${import.meta.dir}/../..`;
 const deg = (a: number) => (a * Math.PI) / 180;
 /** The game's gaze for a left eye (src/eyes.ts `gaze`): forward, turned out to its side. */
-export const GAZE: V = norm([1, 0, 0.75]);
+export const GAZE: V = norm([1, 0, 0.27]);
 /** A sheet's `dense`: the face's materials keep every triangle through the decimator (the body pays), so a thin
  *  smile line or a brow isn't collapsed away and the eyes stay round. */
 export const DENSE = { white: 1, iris: 1, pupil: 1, glint: 1, mouth: 1, brow: 1, tooth: 1 };
@@ -113,7 +113,7 @@ export type Teeth = "fangs" | "fang" | "buck" | "row" | "none";
 export type Mood = "glad" | "fierce" | "shy";
 
 export interface FaceOpts {
-  /** Each eye's width as a share of the head's width (0.32; rule 4 says 0.28 to 0.36). */
+  /** Each eye's width as a share of the head's width (0.27; rule 4 says 0.24 to 0.30). */
   eye?: number;
   /** How far round the head the eyes sit, degrees from straight ahead (32): more is wider apart. */
   wide?: number;
@@ -152,7 +152,7 @@ const MOODS: Record<Mood, Partial<FaceOpts>> = {
 export interface Face {
   parts: Part[];
   /** The sheet's `eyes` setting: the builder keeps the kit's sizes and draws only the lid ring. */
-  eyes: { scale: 1; sink: 0; lids: boolean; brows: false };
+  eyes: { scale: 1; sink: 0; turn: 0; lids: boolean; brows: false };
   /** Measured, for the style checks: each eye's width over the head's, and the eye's centre (an offset). */
   share: number;
   eyeAt: V;
@@ -163,7 +163,7 @@ export interface Face {
 export function face(h: Head, opts: FaceOpts = {}): Face {
   const o: FaceOpts = { ...MOODS[opts.mood ?? "glad"], ...opts };
   const w = h.w, at = h.at, c0 = h.cran.c;
-  const share = o.eye ?? 0.32, R = (share * h.width) / 2;
+  const share = o.eye ?? 0.27, R = (share * h.width) / 2;
   const az = deg(o.wide ?? 32), el = deg(o.high ?? 8);
   const look: V = [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)];
   const surf = onHead(h, c0, look, 0, [h.cran, ...h.ells.slice(h.muz ? 2 : 1)]);
@@ -231,7 +231,7 @@ export function face(h: Head, opts: FaceOpts = {}): Face {
   } else if (nose === "dots") {
     parts.push({ kind: "eye", at, off: onHead(h, mc, [1, 0.2, 0.32], 0.035 * w, set), r: f4(0.065 * w), mirror: true, material: "dark" });
   }
-  return { parts, eyes: { scale: 1, sink: 0, lids: o.lid ?? true, brows: false }, share, eyeAt: white };
+  return { parts, eyes: { scale: 1, sink: 0, turn: 0, lids: o.lid ?? true, brows: false }, share, eyeAt: white };
 }
 
 /** An ear on the head's skin: `from` a direction off the cranium's middle, `len` and `width` in `w`. */
