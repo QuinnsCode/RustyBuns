@@ -392,6 +392,8 @@ export function drawnFigure(el: HTMLElement, o: { label: string; controls: reado
 export const LOOK = {
   sky: "#0b0e14", board: "#15382b", ink: "#f4f1ea", dim: "#8b9096", line: "#2a3038",
   clay: "#b5774a", clayLit: "#e0a476", pine: "#2fb79c", top: "#c98a4b", bottom: "#5b8fd6", silk: "#f3f1e8", hole: "#05070a",
+  /** A pad's tinned copper, the board's cut edge and a hole to drill, as the fab-file figures draw them. */
+  pad: "#d8b25c", edge: "#e8d9a8", drill: "#ff8f6b",
 };
 
 /** A board figure's height: as a lesson's wonder (lc-big) 58 % of the window's width, from `min` to 440 px; in a step 230 px. */

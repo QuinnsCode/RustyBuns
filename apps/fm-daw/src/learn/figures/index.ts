@@ -17,6 +17,12 @@ export const FIGURES = {
   "toy-silicon": () => import("./toy-silicon.ts"),
   "toy-led": () => import("./toy-led.ts"),
   "toy-squash": () => import("./toy-squash.ts"),
+  // the making boards track (#7423), each on the real Q Dist board but toy-melt
+  "toy-nets": () => import("./toy-nets.ts"),
+  "toy-route": () => import("./toy-route.ts"),
+  "toy-layers": () => import("./toy-layers.ts"),
+  "toy-films": () => import("./toy-films.ts"),
+  "toy-melt": () => import("./toy-melt.ts"),
   "atom-shells": () => import("./atom-shells.ts"),
   "hydrogen-levels": () => import("./hydrogen-levels.ts"),
   "level-splitting": () => import("./level-splitting.ts"),
