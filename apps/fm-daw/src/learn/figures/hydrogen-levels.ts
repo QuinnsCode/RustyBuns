@@ -19,16 +19,21 @@ export const mount: MountFigure = (el) => {
     const named: number[] = [], clear = (at: number) => named.every((o) => Math.abs(o - at) >= 13);
     const order = [hi, lo, 1, 2, 3, 0, 4, 5, 6];
     const say = new Set(order.filter((n) => { const at = y(n ? hydrogenLevel(n) : 0); return clear(at) && named.push(at) > 0; }));
+    for (let n = 1; n <= 6; n++) { const e = hydrogenLevel(n); gridY(c, p, pal, y(e), say.has(n) ? `${e.toFixed(2)} eV` : "", n === hi || n === lo); }
+    gridY(c, p, pal, y(0), say.has(0) ? "0 eV: free" : "", false);
+    // the names go on after every line: near 0 eV the lines above a level run through its name, so it sits on a
+    // backing of the plot's own colour
     for (let n = 1; n <= 6; n++) {
-      const e = hydrogenLevel(n);
-      gridY(c, p, pal, y(e), say.has(n) ? `${e.toFixed(2)} eV` : "", n === hi || n === lo);
       if (!say.has(n)) continue;
+      const e = hydrogenLevel(n);
       font(ctx, 12, 600);
+      const name = `n = ${n}`, nw = ctx.measureText(name).width;
+      ctx.fillStyle = pal.bg;
+      ctx.fillRect(p.x1 - 46, y(e) - 17, nw + 4, 14);
       ctx.fillStyle = pal.soft;
       ctx.textAlign = "left";
-      ctx.fillText(`n = ${n}`, p.x1 - 44, y(e) - 6);
+      ctx.fillText(name, p.x1 - 44, y(e) - 6);
     }
-    gridY(c, p, pal, y(0), say.has(0) ? "0 eV: free" : "", false);
     const x = p.x0 + (p.x1 - p.x0) * 0.32, ev = photonEv(hi, lo), nm = wavelengthNm(ev);
     ctx.strokeStyle = ELECTRON;
     ctx.lineWidth = 3;
@@ -48,9 +53,12 @@ export const mount: MountFigure = (el) => {
   });
   legendItem(f, ELECTRON, "dot", "the electron (−), before the drop");
   legendItem(f, pal.soft, "line", "an allowed level, eV");
-  legendItem(f, "hsl(0 90% 60%)", "line", "the photon given out, in its colour");
+  // the photon's swatch takes the colour of the wave drawn now; out of sight it is grey and says which side
+  const photon = legendItem(f, hue(wavelengthNm(photonEv(hi, lo))), "line", "");
   const read = () => {
     const ev = photonEv(hi, lo), nm = wavelengthNm(ev);
+    photon.querySelector("line")?.setAttribute("stroke", hue(nm));
+    photon.lastChild?.replaceWith(lightColour(nm) ? "the photon given out, in its colour" : `the photon given out, no colour: ${nm < 380 ? "ultraviolet" : "infrared"}`);
     setReadout(f, [["Drop", `n = ${hi} to n = ${lo}`], ["Photon energy", `${ev.toFixed(2)} eV`], ["Wavelength", `${Math.round(nm)} nm, ${lightName(nm)}`]]);
     redraw();
   };
