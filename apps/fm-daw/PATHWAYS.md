@@ -75,9 +75,15 @@ lesson is checked on our real tools, and the circuits are all in the audio range
 | Computer engineering | path | Making the boards: schematic, layout, Gerbers, soldering, firmware | the tscircuit boards, Q Builder, wall kits | [#7360](https://github.com/QuinnsCode/RustyBuns/issues/7360) |
 | Explore | explore | The same subjects for kids to high school, sorted by subject; each lesson links to the full lesson in the matching path | toys and pictures | [#7361](https://github.com/QuinnsCode/RustyBuns/issues/7361) |
 
-How the paths are shown ([#7356](https://github.com/QuinnsCode/RustyBuns/issues/7356), which goes first): the first visit
-asks a short "tune your view" quiz that you can skip, and it puts the paths you picked on top. A "See everything" switch is
-always there, and so is "Tune my view again".
+How the paths are shown ([#7356](https://github.com/QuinnsCode/RustyBuns/issues/7356), shipped): the paths are data,
+`LEARN_PATHS` in `src/paths.ts` (name, one-line why, level, subject, lesson groups). Explore has four tracks, one per
+subject: Make it loud, Circuits, Inside a part, Make a board. The door's Learn shelf and the Green Room's Learn tab
+carry one board (`src/learn-board.ts`). On a first visit it asks three one-tap questions that you can skip: what you
+want to do (play, build a pedal, know why a diode does that, make boards, just starting out), your age (under 13, 13 to
+18, 18 or over) and how much gear you have set up. `arrange()` in `src/learn-view.ts` puts the best fit on top and
+opens the best fit that has lessons. Paths that don't fit stay hidden until "See everything" is on. "Tune my view
+again" asks again. The answers stay in the browser, next to `lessons-done.ts`. A path with no lessons yet is a
+"coming soon" card, so #7358 to #7361 only add lessons to `groups`. The journey is `test/learn-paths-journey.test.ts`.
 
 ## 2. STUDIO: QDAW
 

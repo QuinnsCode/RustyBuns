@@ -96,6 +96,26 @@ export const COURSE_MINUTES = LESSONS.reduce((n, l) => n + l.minutes, 0);
 /** The teacher's page: every lesson, its minutes and what it teaches, to print. */
 export const COURSE_PAGE = "/course.html";
 
+/** What a Learn path is about: the gear set-up course, the circuitry, the physics of the parts, or making the boards. */
+export type Subject = "setup" | "ee" | "physics" | "boards";
+/** A path is formal and goes deep; Explore is the same subject for kids to high school: pictures and toys, short words. */
+export type PathLevel = "path" | "explore";
+export type LessonGroup = { say: string; lessons: readonly Lesson[] };
+/** One of Learn's paths: its lessons in groups, like the course's. A path with no lessons yet is a "coming soon" card;
+ *  the content PRs (#7358 to #7361) only fill in `groups`. The tune-your-view quiz (src/learn-view.ts) orders them. */
+export interface LearnPath { id: string; name: string; why: string; level: PathLevel; subject: Subject; groups: readonly LessonGroup[] }
+export const LEARN_PATHS: readonly LearnPath[] = [
+  { id: "setup", name: "Set up the gear", why: "Plug in, set levels and run a PA, checked on the real gear as you go.", level: "path", subject: "setup", groups: LESSON_GROUPS },
+  { id: "ee", name: "Electrical engineering", why: "The circuits: from one part to a 100 W power stage.", level: "path", subject: "ee", groups: [] },
+  { id: "physics", name: "Solid-state physics", why: "Why a diode does what it does: atoms, bands and junctions.", level: "path", subject: "physics", groups: [] },
+  { id: "boards", name: "Computer engineering", why: "Make the boards: schematic, layout, fab files and solder.", level: "path", subject: "boards", groups: [] },
+  { id: "explore-setup", name: "Make it loud", why: "Plug things in and hear what each box does.", level: "explore", subject: "setup", groups: [] },
+  { id: "explore-ee", name: "Circuits", why: "Light an LED, make a speaker buzz.", level: "explore", subject: "ee", groups: [] },
+  { id: "explore-physics", name: "Inside a part", why: "See what is inside a diode, and why it squashes a wave.", level: "explore", subject: "physics", groups: [] },
+  { id: "explore-boards", name: "Make a board", why: "Draw a circuit and see it become a real board.", level: "explore", subject: "boards", groups: [] },
+];
+export const learnPathOf = (id: string) => LEARN_PATHS.find((p) => p.id === id) ?? null;
+
 export type PathId = "learn" | "planner" | "daw" | "instruments" | "amps" | "builder" | "speakers" | "playground" | "event";
 export interface Path {
   id: PathId;

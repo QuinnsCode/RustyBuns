@@ -15,6 +15,7 @@ import { eqosys } from "@rustybuns/util/eqosys";
 import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { SKIN } from "./guest-list.ts";
 import { lessonsDone } from "./lessons-done.ts";
+import { mountLearnBoard } from "./learn-board.ts";
 import { COURSE_PAGE, DEMOS, DOOR, FLOWS, ICON, iconSvg, LESSON_GROUPS, LESSONS, PATHS, pathOf, SECTORS, STUDIO_RECORD, stepHref, TONES, type Newest, type PathId, type Sector, type SectorId } from "./paths.ts";
 import { myDesigns } from "./studio/my-designs.ts";
 import { newest } from "./studio/designs.ts";
@@ -130,6 +131,8 @@ for (const s of SECTORS) {
   writeLine(section.querySelector<HTMLElement>(".line")!, s);
   const cards = section.querySelector(".cards")!;
   cards.before(appList(s.id));
+  // Learn's shelf: the paths, the tune-your-view quiz on a first visit (learn-board.ts)
+  if (s.id === "learn") { const board = document.createElement("div"); board.className = "lb"; cards.before(board); mountLearnBoard(board); }
   for (const p of appsOf(s.id)) {
     const a = document.createElement("a");
     a.className = "path";
