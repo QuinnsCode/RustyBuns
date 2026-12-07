@@ -117,10 +117,10 @@ public struct Claims: Codable, Equatable, Sendable {
     public let exp: Double
     public let nonce: String?
 
-    /// The middle part of a JWT, decoded.
+    /// The middle part of a JWT, decoded: three parts, or four when eqosys signs with both ES256 and ML-DSA-44 (#6958).
     public static func peek(_ jwt: String) -> Claims? {
         let parts = jwt.split(separator: ".")
-        guard parts.count == 3, let data = unb64url(String(parts[1])) else { return nil }
+        guard parts.count == 3 || parts.count == 4, let data = unb64url(String(parts[1])) else { return nil }
         return try? JSONDecoder().decode(Claims.self, from: data)
     }
 }

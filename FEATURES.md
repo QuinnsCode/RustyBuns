@@ -559,6 +559,16 @@ Tell me if you want more support here.
 
 </details>
 
+### eqosys sign-in tokens that hold up after quantum computers
+
+Every token eqosys gives a game carries two signatures: the usual one and a post-quantum one. A game's server accepts a token only when both check out.
+
+<details><summary>More</summary>
+
+`@rustybuns/util/token` signs with ES256 and ML-DSA-44 (FIPS 204, through `@noble/post-quantum`) when eqosys has both keys. The token then has four parts. The JWKS at `/.well-known/jwks.json` serves the ML-DSA key as `kty: "AKP"` and says which signatures every token must carry (`require`). So someone who rebuilds the EC key from the public JWKS still can't sign anyone in. `TokenChecker` and `verify` do this with no change to a game's code. Later, ES256 is dropped: the EC key moves to the retired list until its last token expires, and tokens go back to three parts. The ML-DSA code loads only when a token is signed or checked (24 KB, 9 KB gzipped), so a page that only reads its own token does not download it.
+
+</details>
+
 ### Rotate a Worker's secret from a public board, post-quantum
 
 Change a secret without a redeploy. You post a locked, signed note to a public board, and only your Worker can open it. There is no secrets server.
