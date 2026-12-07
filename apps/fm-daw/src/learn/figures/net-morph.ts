@@ -97,7 +97,7 @@ export const mount: MountFigure = (el, { still }) => {
       // the op-amp
       const [ax, ay] = sch([30, 22]), [bx, by] = sch([30, 44]), [cx, cy] = sch([46, 33]);
       g.strokeStyle = LOOK.ink; g.fillStyle = LOOK.sky; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.lineTo(cx, cy); g.closePath(); g.fill(); g.stroke();
-      g.fillStyle = LOOK.dim; font(g, Math.max(9, 2.4 * ss), 600); g.textAlign = "center";
+      g.fillStyle = LOOK.dim; font(g, Math.max(11, 2.4 * ss), 600); g.textAlign = "center";
       g.fillText("U1", (ax + cx) / 2 + ss, (ay + by) / 2 + ss);
       // wires: a net with no name is drawn as lines from pin to pin; a named net as a label at each pin (no wire)
       for (const { n, i } of shown) {
@@ -106,8 +106,17 @@ export const mount: MountFigure = (el, { still }) => {
         g.strokeStyle = on ? LOOK.clayLit : LOOK.dim; g.lineWidth = on ? 2.5 : 1.2;
         if (!n.named) { g.beginPath(); ps.forEach(([x, y], j) => { if (j) { const [px] = ps[j - 1]; g.lineTo(px, y); g.lineTo(x, y); } else g.moveTo(x, y); }); g.stroke(); }
         else {
-          g.fillStyle = on ? LOOK.clayLit : LOOK.dim; font(g, Math.max(8, 2.2 * ss), 700);
-          for (const [x, y] of ps) g.fillText(n.name, x, y + (n.name === "GND" || n.name === "VREF" ? 3.6 : -1.6) * ss);
+          g.fillStyle = on ? LOOK.clayLit : LOOK.dim; font(g, Math.max(11, 2.2 * ss), 700);
+          // at phone size one label serves two pins of a net whose labels would sit on each other
+          const lw = g.measureText(n.name).width, put: number[][] = [];
+          for (const p of n.pins.filter((q) => SCH[q])) {
+            const [x, y] = sch(SCH[p]), body = BODIES.find(([a, b]) => a === p || b === p), o = body && SCH[body[0] === p ? body[1] : body[0]];
+            // the label sits on the side of its pin away from the part it ends (C2's GND is above it)
+            const down = o && o[1] !== SCH[p][1] ? o[1] < SCH[p][1] : n.name === "GND" || n.name === "VREF";
+            const ly = down ? y + Math.max(3.6 * ss, 13) : y - Math.max(1.6 * ss, 6);
+            if (put.some(([px, py]) => Math.abs(px - x) < lw + 2 && Math.abs(py - ly) < 14)) continue;
+            put.push([x, ly]); g.fillText(n.name, x, ly);
+          }
         }
       }
       g.globalAlpha = 1;
@@ -115,7 +124,7 @@ export const mount: MountFigure = (el, { still }) => {
     // the netlist's rows, in the middle of the way
     const listA = t <= 1 ? a : 1 - b;
     if (listA > 0.02) {
-      g.globalAlpha = listA; g.textAlign = "right"; font(g, Math.max(9, Math.min(12, rowH * 0.75)), 600);
+      g.globalAlpha = listA; g.textAlign = "right"; font(g, Math.max(11, Math.min(12, rowH * 0.75)), 600);
       nets.forEach((n, row) => {
         const y = area.y + (row + 0.5) * rowH, on = row === pick.i;
         g.fillStyle = on ? LOOK.clayLit : LOOK.dim;

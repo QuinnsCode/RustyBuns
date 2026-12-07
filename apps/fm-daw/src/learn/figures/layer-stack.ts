@@ -62,7 +62,7 @@ export const mount: MountFigure = (el, { still }) => {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     // keep the 20 mm piece in view at any width: back off on a narrow screen
-    const d = 30 / Math.min(1, camera.aspect * 0.9);
+    const d = 30 / Math.min(1, camera.aspect / 1.7);
     camera.position.set(d * 0.55, d * 0.45, d * 0.75); camera.lookAt(0, 0, 0);
     camera.updateProjectionMatrix();
   };

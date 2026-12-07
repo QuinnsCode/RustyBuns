@@ -1,7 +1,7 @@
 // The board lessons' figure maths and board reading (#7360): the numbers the lessons print, and Q Dist's copper read
 // back into the nets its netlist says.
 import { describe, expect, test } from "bun:test";
-import { returnShare, sheetMilliohms, traceAmps, traceMilliohms, traceWidthMm } from "../src/learn/figures/board-maths.ts";
+import { mmText, returnShare, sheetMilliohms, traceAmps, traceMilliohms, traceWidthMm } from "../src/learn/figures/board-maths.ts";
 import { netsOf, readBoardSvg, traceNets } from "../src/learn/figures/board-data.ts";
 
 const kit = (p: string) => Bun.file(new URL(`../circuits/${p}`, import.meta.url)).text();
@@ -11,6 +11,10 @@ describe("board maths", () => {
     expect(traceWidthMm(1, 10)).toBeCloseTo(0.3, 2);
     expect(traceAmps(traceWidthMm(1, 10), 10)).toBeCloseTo(1, 6);
     expect(traceAmps(0.15, 10)).toBeCloseTo(0.6, 2);
+  });
+  test("the figure prints the thinnest width it asks for (0.05 A) as a number, not 0.00 mm", () => {
+    expect(mmText(traceWidthMm(0.05, 10))).toBe("0.005 mm");
+    expect(mmText(traceWidthMm(1, 10))).toBe("0.30 mm");
   });
   test("35 µm copper is about 0.48 mΩ a square; a 30 mm × 0.15 mm trace is 200 squares", () => {
     expect(sheetMilliohms()).toBeCloseTo(0.48, 6);
