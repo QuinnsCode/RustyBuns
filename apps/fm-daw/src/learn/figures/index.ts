@@ -11,6 +11,11 @@ export type MountFigure = (el: HTMLElement, opts: FigureOptions) => () => void;
 export const FIGURES = {
   "electron-zoom": () => import("./electron-zoom.ts"),
   "wire-drift": () => import("./wire-drift.ts"),
+  "atom-shells": () => import("./atom-shells.ts"),
+  "hydrogen-levels": () => import("./hydrogen-levels.ts"),
+  "level-splitting": () => import("./level-splitting.ts"),
+  "silicon-lattice": () => import("./silicon-lattice.ts"),
+  "doped-crystal": () => import("./doped-crystal.ts"),
 } satisfies Record<string, () => Promise<{ mount: MountFigure }>>;
 
 export type FigureId = keyof typeof FIGURES;

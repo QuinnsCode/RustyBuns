@@ -1125,6 +1125,17 @@ Learn's Solid-state physics path starts with "What is an electron?". It opens on
 
 </details>
 
+### Learn how it works: atoms, bands, silicon and doping
+
+The Solid-state physics path goes on from the electron with four lessons, each one stop above the last: atoms (shells, the Pauli principle, valence electrons, hydrogen's levels and the colour of a jump), bands (why many atoms make bands, metals, insulators and semiconductors, and why silicon's free electrons are rare but not zero), silicon (its four bonds, the diamond lattice, electron-hole pairs, and why most parts are silicon but a germanium fuzz still sounds different) and doping (N and P type, holes, n·p = n_i², and how one dopant in a million changes conductivity millions of times). Each opens on a picture you can play with: an atom you grow shell by shell, levels that split into bands as atoms come close, a silicon crystal you warm until bonds break, and a doped crystal whose spare electron or hole wanders.
+
+<details><summary>More</summary>
+
+- The lessons are `apps/fm-daw/src/learn/lessons/{atoms,bands,silicon,doping}.ts`. The 3D figures use `@rustybuns/models/atoms` (`atom`, `siliconCrystal`) on a small shared stage (`src/learn/figures/stage3d.ts`). Every number a figure prints comes from `src/learn/figures/physics-maths.ts`, the same numbers the worked steps compute by hand, tested in `test/physics-maths.test.ts`.
+- Each lesson's check is on a real tool: the LED and germanium clipper swaps on Q Amp's drive pedal, the Q Germ fuzz's Warm knob, and the clipper net in Q Builder.
+
+</details>
+
 ### The Book speaks up while you walk
 
 After you have walked a while, the Book speaks unasked, in blood ink that bleeds out of its edge and writes across the top of the screen. Sometimes it says where to go next. Sometimes it is only hungry for more creatures. It never speaks close to a fight or a story scene, and it never pauses the game.

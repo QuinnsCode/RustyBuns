@@ -71,7 +71,7 @@ lesson is checked on our real tools, and the circuits are all in the audio range
 |---|---|---|---|---|
 | Set up the gear | path | Today's 13 lessons, unchanged | gear room, the tools | — |
 | Electrical engineering | path | Parts, then circuit basics, then audio circuits, then 100 W power: output stages, speaker loads, load boxes | Q Builder, Q Amp's circuits, the bench | [#7358](https://github.com/QuinnsCode/RustyBuns/issues/7358) |
-| Solid-state physics | path | Why parts behave as they do: bands, doping, the PN junction, forward drop, Zener and avalanche breakdown, saturation, tubes | explorers tied to the parts in our circuits | [#7359](https://github.com/QuinnsCode/RustyBuns/issues/7359) |
+| Solid-state physics | path | Why parts behave as they do: bands, doping, the PN junction, forward drop, Zener and avalanche breakdown, saturation, tubes | concept lessons, built: electron, atoms, bands, silicon, doping; explorers tied to the parts in our circuits | [#7359](https://github.com/QuinnsCode/RustyBuns/issues/7359) |
 | Computer engineering | path | Making the boards: schematic, layout, Gerbers, soldering, firmware | the tscircuit boards, Q Builder, wall kits | [#7360](https://github.com/QuinnsCode/RustyBuns/issues/7360) |
 | Explore | explore | The same subjects for kids to high school, sorted by subject; each lesson links to the full lesson in the matching path | toys and pictures | [#7361](https://github.com/QuinnsCode/RustyBuns/issues/7361) |
 
