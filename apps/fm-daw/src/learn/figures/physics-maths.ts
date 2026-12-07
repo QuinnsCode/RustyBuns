@@ -20,6 +20,20 @@ export function lightName(nm: number): string {
   return nm < 450 ? "violet" : nm < 495 ? "blue" : nm < 570 ? "green" : nm < 590 ? "yellow" : nm < 620 ? "orange" : "red";
 }
 
+/** Where the eye's colours sit, nm → hue: the spectrum is far from even (red alone runs from about 645 to 750 nm). */
+const SPECTRUM: readonly (readonly [number, number])[] = [[380, 280], [420, 270], [440, 255], [490, 185], [510, 120], [580, 60], [645, 0], [750, 0]];
+/** The colour of light at `nm` as a hue (0-360) and how bright it looks (0-1, dimmer toward both ends of what eyes
+ *  see), or null outside 380 to 750 nm (ultraviolet, infrared): no colour to see. */
+export function lightColour(nm: number): { hue: number; bright: number } | null {
+  if (!(nm >= 380 && nm <= 750)) return null;
+  let i = 1;
+  while (i < SPECTRUM.length - 1 && nm > SPECTRUM[i]![0]) i++;
+  const [n0, h0] = SPECTRUM[i - 1]!, [n1, h1] = SPECTRUM[i]!;
+  const hue = h0 + ((nm - n0) / (n1 - n0)) * (h1 - h0);
+  const bright = nm < 420 ? 0.35 + 0.65 * ((nm - 380) / 40) : nm > 700 ? 1 - 0.65 * ((nm - 700) / 50) : 1;
+  return { hue, bright };
+}
+
 /** Thermal energy kT, eV. */
 export const kT = (kelvin: number) => K_OVER_Q * kelvin;
 

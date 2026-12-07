@@ -2,10 +2,10 @@
 // lower one: its energy, its wavelength and its colour. Canvas 2D.
 import { dot, ELECTRON, figureCanvas, figureFrame, font, gridY, legendItem, palette, plotArea, setReadout, slider } from "./figure-ui.ts";
 import type { MountFigure } from "./index.ts";
-import { hydrogenLevel, lightName, photonEv, wavelengthNm } from "./physics-maths.ts";
+import { hydrogenLevel, lightColour, lightName, photonEv, wavelengthNm } from "./physics-maths.ts";
 
-/** A wavelength's colour to draw with: the visible range as hues, grey outside it. */
-const hue = (nm: number) => (nm < 380 || nm > 750 ? "#9aa3ab" : `hsl(${Math.round(270 - ((nm - 380) / 370) * 270)} 90% 60%)`);
+/** A wavelength's colour to draw with, as eyes see it; grey outside what eyes see (the readout names it ultraviolet or infrared). */
+const hue = (nm: number) => { const c = lightColour(nm); return c ? `hsl(${Math.round(c.hue)} 90% ${Math.round(22 + 38 * c.bright)}%)` : "#9aa3ab"; };
 
 export const mount: MountFigure = (el) => {
   const f = figureFrame(el, "Hydrogen's energy levels and the photon of one jump");
