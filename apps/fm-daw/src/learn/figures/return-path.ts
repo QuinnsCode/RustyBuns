@@ -97,13 +97,17 @@ export const mount: MountFigure = (el, { still }) => {
     // the scale, and what the numbers are now
     const [bx, by] = at([2, 2]);
     g.strokeStyle = LOOK.ink; g.lineWidth = 2; g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + 10 * bf.s, by); g.stroke();
-    font(g, 10, 600); g.textAlign = "left"; g.fillStyle = LOOK.ink; g.fillText("10 mm", bx, by - 4);
+    font(g, 11, 600); g.textAlign = "left"; g.fillStyle = LOOK.ink; g.fillText("10 mm", bx, by - 4);
     font(g, 13, 700); g.fillStyle = LOOK.ink;
     const a = hugsTrace(hz, KNEE);
-    g.fillText(a > 0.7 ? "High frequency: the return hugs the trace" : a < 0.3 ? "Low frequency: the return takes the wide, short way" : "In between: the return is moving under the trace", 12, 15);
+    const head = a > 0.7 ? "High frequency: the return hugs the trace" : a < 0.3 ? "Low frequency: the return takes the wide, short way" : "In between: the return is moving under the trace";
+    // on a phone a heading too wide for the canvas goes on two lines, split at its colon, the loop beside its first
+    const two = narrow && g.measureText(head).width > w - 24, cut = head.indexOf(": ");
+    g.fillText(two ? head.slice(0, cut + 1) : head, 12, 15);
+    if (two) g.fillText(head.slice(cut + 2), 12, 31);
     g.fillStyle = LOOK.clayLit; font(g, 12, 600);
     const loop = `loop ${Math.round(loopArea(hz, slot))} mm²`;
-    if (narrow) g.fillText(loop, 12, 31);
+    if (narrow && !two) g.fillText(loop, 12, 31);
     else { g.textAlign = "right"; g.fillText(loop, w - 12, 15); }
   };
   return drawnFigure(el, {

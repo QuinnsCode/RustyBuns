@@ -35,7 +35,7 @@ export const mount: MountFigure = (el, { still }) => {
   const rescan = () => { for (let r = 0; r < N; r++) seen[r] = seenOnRow(held(), r, diodes > 0); };
   rescan();
 
-  const { redraw } = figureCanvas(f, "The clock, the program, the output pin and the key matrix", (w) => (w < 520 ? w * 1.85 : w * 0.6), (c) => {
+  const { redraw } = figureCanvas(f, "The clock, the program, the output pin and the key matrix", (w) => (w < 520 ? Math.max(620, w * 1.85) : Math.max(470, w * 0.6)), (c) => {
     const g = c.ctx, narrow = c.w < 520, W = c.w, H = c.h;
     g.fillStyle = pal.bg; g.fillRect(0, 0, W, H);
     // 1. the clock: a square wave sliding left as the tick's time runs on (acc is how far into this tick we are)
@@ -106,7 +106,9 @@ export const mount: MountFigure = (el, { still }) => {
     if (L && diodes) { font(g, 11, 700); g.fillStyle = pal.text; g.textAlign = "center"; g.fillText("blocked", cx(0), cyy(0) - size * 0.36); g.textAlign = "left"; }
     for (let r = 0; r < N; r++) for (let k = 0; k < N; k++) {
       if (!(r === row && seen[r][k] && !hk.some(([a, b]) => a === r && b === k))) continue;
-      font(g, 11, 700); g.fillStyle = pal.text; g.textAlign = "left"; g.fillText("ghost", cx(k) + size * 0.34, cyy(r) + 4);
+      // on a patch of the background: the word sits on the driven row's line
+      font(g, 11, 700); g.textAlign = "left"; g.fillStyle = pal.bg; g.fillRect(cx(k) + size * 0.34 - 2, cyy(r) - 6, g.measureText("ghost").width + 4, 13);
+      g.fillStyle = pal.text; g.fillText("ghost", cx(k) + size * 0.34, cyy(r) + 4);
     }
     font(g, 11); g.fillStyle = pal.soft;
     for (let r = 0; r < N; r++) g.fillText(`R${r}`, mx, cyy(r) + 4);
@@ -135,5 +137,6 @@ export const mount: MountFigure = (el, { still }) => {
     redraw();
     if (moved) show();
   });
+  el.dataset.figure = "on";
   return f.dispose;
 };

@@ -67,7 +67,8 @@ export function mount(el: HTMLElement, { still }: { still: boolean }): () => voi
     ctx.fillStyle = pal.text;
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
-    ctx.fillText(`${out >= 0 ? "+" : ""}${out.toFixed(2)} V`, tip - 14, pxOut(out) - 14);
+    // at the top rail on a short canvas (a phone) the number would sit on "output (V)": it stays under that line
+    ctx.fillText(`${out >= 0 ? "+" : ""}${out.toFixed(2)} V`, tip - 14, Math.max(top + 12, pxOut(out) - 14));
     ctx.textAlign = "left";
     ctx.fillText(`+ ${(p * 1000).toFixed(1)} mV   − ${(minus * 1000).toFixed(1)} mV`, 8, top + seeH - 2);
     // the waves: input (scaled up to show) and output, one period, the cursor at now

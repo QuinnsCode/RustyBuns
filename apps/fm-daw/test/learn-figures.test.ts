@@ -4,6 +4,7 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
 import { barrier, bandsAt, builtIn, corner, DIODES, diodeCurrent, diodeVoltage, rcIir, responseDb, SI_JUNCTION, slopeResistance, VT } from "../src/learn/figures/figure-maths.ts";
+import { currentText, OVER_RATED } from "../src/learn/figures/iv-curve.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
 setDefaultTimeout(120_000); // slow: vite serves the page cold and Chrome starts in this file's first test
@@ -22,6 +23,14 @@ test("each diode's knee: the voltage for 1 mA", () => {
   expect(diodeCurrent(knee(DIODES.si), DIODES.si)).toBeCloseTo(1e-3, 9);
   expect(diodeCurrent(-1, DIODES.si) / DIODES.si.is).toBeCloseTo(-1, 6);
   expect(slopeResistance(knee(DIODES.si), DIODES.si)).toBeCloseTo((DIODES.si.n * VT) / 1e-3, 3);
+});
+
+test("the diode readout at the Voltage slider's top end: past the part's rating it says so, never a number like mega-amps", () => {
+  // Shockley with no series resistance gave the Schottky 6.9e15 A at 1.74 V; silicon and germanium go as wild
+  for (const part of ["schottky", "si", "ge"] as const) expect(currentText(1.74, part)).toBe(OVER_RATED);
+  // under the rating it is still the number, with no prefix above amps
+  expect(currentText(0.6, "si")).toBe("1.43 mA");
+  expect(currentText(0.3, "schottky")).toMatch(/^[\d.]+ m?A$/);
 });
 
 test("an RC filter: 10 kΩ and 10 nF corner at 1.59 kHz, −3.01 dB there, −20 dB a decade on", () => {

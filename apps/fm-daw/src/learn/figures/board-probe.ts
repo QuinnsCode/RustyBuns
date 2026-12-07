@@ -102,7 +102,10 @@ export const mount: MountFigure = (el, { still }) => {
     g.fillText(reading, mx + 10, my + 14);
     g.fillStyle = LOOK.dim; font(g, 12, 500);
     const label = volts ? why : `${s.n.named ? s.n.name : s.n.pins.slice(0, 2).join(", ")}: same net`;
-    g.fillText(label, mx + 10, my + 34);
+    // a line too long for a narrow meter goes on two, split at its colon
+    const cut = label.indexOf(": ");
+    if (g.measureText(label).width > mw - 20 && cut > 0) { font(g, 11, 500); g.fillText(label.slice(0, cut + 1), mx + 10, my + 29); g.fillText(label.slice(cut + 2), mx + 10, my + 41); }
+    else g.fillText(label, mx + 10, my + 34);
     g.textBaseline = "alphabetic";
   };
   return drawnFigure(el, {

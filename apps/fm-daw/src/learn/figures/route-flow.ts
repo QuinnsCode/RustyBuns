@@ -2,7 +2,7 @@
 // glow, net by net from the input to the output, along its own copper. Beside it, a trace's cross-section to scale:
 // the width IPC-2221's rule of thumb asks for the current and the temperature rise you set, against the 0.15 mm traces
 // this board was routed with. Canvas 2D; the board is the kit's (q-dist.ts).
-import { traceAmps, traceWidthMm } from "./board-maths.ts";
+import { mmText, traceAmps, traceWidthMm } from "./board-maths.ts";
 import { boardHeight, drawnFigure, fit, font, LOOK, type Drawing } from "./figure-ui.ts";
 import type { MountFigure } from "./index.ts";
 import { qDist } from "./q-dist.ts";
@@ -58,11 +58,11 @@ export const mount: MountFigure = (el, { still }) => {
     let y = py + 17;
     g.fillStyle = LOOK.ink; font(g, 12, 700); g.fillText("A trace, cut across (thickness not to scale)", x, y);
     y += 16; font(g, 11, 600); g.fillStyle = LOOK.clayLit;
-    g.fillText(`needed: ${need.toFixed(2)} mm for ${amps.toFixed(2)} A at ${rise} °C`, x, y);
+    g.fillText(`needed: ${mmText(need)} for ${amps.toFixed(2)} A at ${rise} °C`, x, y);
     y += 6; g.fillStyle = LOOK.clay; g.fillRect(x, y, need * scale, cu);
     y += cu + 6; g.fillStyle = LOOK.pine; g.fillRect(x, y, OURS * scale, cu);
     y += cu + 13; g.fillText(`ours: ${OURS.toFixed(2)} mm, carries ${ourAmps.toFixed(2)} A`, x, y);
-    g.fillStyle = LOOK.dim; font(g, 10.5, 500);
+    g.fillStyle = LOOK.dim; font(g, 11, 500);
     g.fillText("35 µm copper, outer layer:", x, y + 16);
     g.fillText("IPC-2221's rule of thumb, not a guarantee.", x, y + 29);
   };

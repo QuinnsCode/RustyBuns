@@ -17,6 +17,19 @@ type Scale = (typeof SCALES)[number];
 
 export interface IvPreset { part?: DiodeId; v?: number; scale?: Scale }
 
+/** Each part's rated forward current, amps (its datasheet's maximum): past it Shockley's equation, with no series
+ *  resistance, gives numbers no real diode reaches (a Schottky at 1.74 V would carry 10¹⁶ A). */
+export const RATED_AMPS: Record<DiodeId, number> = { si: 0.3, ge: 0.05, led: 0.03, schottky: 1 };
+export const OVER_RATED = "more than the part can carry: a real diode's own resistance takes over here, and it would overheat";
+
+/** The readout's current at `v` volts on `part`: a number up to the part's rating (never a prefix above A), past it
+ *  the sentence. */
+export function currentText(v: number, part: DiodeId): string {
+  const i = diodeCurrent(v, DIODES[part]);
+  if (i > RATED_AMPS[part]) return OVER_RATED;
+  return Math.abs(i) >= 1 ? `${Number(i.toPrecision(3))} A` : si(i, "A");
+}
+
 export function mount(el: HTMLElement, opts: { still: boolean } & IvPreset): () => void {
   let part: DiodeId = opts.part ?? dataPick(el, "part", DIODE_IDS) ?? "si";
   let v = opts.v ?? dataNumber(el, "v", V_LO, V_HI) ?? 0.6;
@@ -82,8 +95,15 @@ export function mount(el: HTMLElement, opts: { still: boolean } & IvPreset): () 
     const leak = `reverse: about −Is = ${si(-d.is, "A")}`;
     // plain (an Explore page): no leak formula on the plot
     if (el.dataset.plain === "1") { /* nothing */ }
-    else if (scale === "lin") { ctx.fillText(leak, p.x0 + 6, p.y0 + 4); ctx.fillText("too small to see here: try log", p.x0 + 6, p.y0 + 19); }
-    else ctx.fillText(leak, p.x0 + 6, Math.min(yOf(c, d.is) + 6, p.y1 - 16));
+    else {
+      // on a narrow plot the curves run under these words: they wear a patch of the background, as the knee's do
+      const lines = scale === "lin" ? [leak, "too small to see here: try log"] : [leak], y0 = scale === "lin" ? p.y0 + 4 : Math.min(yOf(c, d.is) + 6, p.y1 - 16);
+      const tw = Math.max(...lines.map((t) => ctx.measureText(t).width));
+      ctx.fillStyle = pal.bg;
+      ctx.fillRect(p.x0 + 2, y0 - 2, tw + 8, lines.length * 15 + 2);
+      ctx.fillStyle = pal.soft;
+      lines.forEach((t, k) => ctx.fillText(t, p.x0 + 6, y0 + k * 15));
+    }
 
     // the dot
     const i = diodeCurrent(v, d), x = xOf(c, v), y = yOf(c, i);
@@ -118,9 +138,10 @@ export function mount(el: HTMLElement, opts: { still: boolean } & IvPreset): () 
   legendItem(f, pal.soft, "dash", "1 mA: the knee");
 
   const read = () => {
-    const d = DIODES[part], i = diodeCurrent(v, d), r = slopeResistance(v, d);
-    setReadout(f, [["V", `${v.toFixed(3)} V`], ["I", si(i, "A")], ["slope r = n·Vt/I", si(r, "Ω")], [d.name, `${d.part}, Is ${si(d.is, "A")}, n ${d.n}`]]);
-    c.canvas.setAttribute("aria-label", `${d.name} diode: at ${v.toFixed(2)} volts the current is ${si(i, "A")}. It reaches 1 mA at ${diodeVoltage(1e-3, d).toFixed(2)} volts.`);
+    const d = DIODES[part], amps = currentText(v, part), over = amps === OVER_RATED, r = slopeResistance(v, d);
+    // past the rating the slope resistance is the part's own, not n·Vt/I: no number for it either
+    setReadout(f, [["V", `${v.toFixed(3)} V`], ["I", amps], ["slope r = n·Vt/I", over ? "—" : si(r, "Ω")], [d.name, `${d.part}, Is ${si(d.is, "A")}, n ${d.n}`]]);
+    c.canvas.setAttribute("aria-label", `${d.name} diode: at ${v.toFixed(2)} volts the current is ${over ? `${OVER_RATED}` : amps}. It reaches 1 mA at ${diodeVoltage(1e-3, d).toFixed(2)} volts.`);
   };
   const update = () => { read(); redraw(); };
 

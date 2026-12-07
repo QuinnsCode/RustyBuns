@@ -93,7 +93,13 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     ctx.stroke();
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
-    ctx.fillText(phase() < 5 ? `switched on: ${VOLTS} V through R` : "switched off: a wire in place of the battery", bx, by - 14);
+    const say = phase() < 5 ? `switched on: ${VOLTS} V through R` : "switched off: a wire in place of the battery";
+    // too wide to stay clear of R and the side wires (a phone): the words before the colon go on a line of their own
+    const cut = say.indexOf(": ");
+    if (ctx.measureText(say).width > c.w - 2 * 52 && cut > 0) {
+      ctx.fillText(say.slice(0, cut + 1), bx, by - 30);
+      ctx.fillText(say.slice(cut + 2), bx, by - 14);
+    } else ctx.fillText(say, bx, by - 14);
     // electrons along the turns, as fast as the current
     for (let k = 0; k < turns; k++) {
       const x = cx - coilW / 2 + ((k + 0.5) * coilW) / turns, a = -spin + k;
@@ -153,7 +159,15 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     const X = (hz: number) => p.x0 + (Math.log10(hz / F_LO) / Math.log10(F_HI / F_LO)) * (p.x1 - p.x0);
     const Y = (db: number) => p.y0 + ((DB_HI - Math.max(DB_LO, Math.min(DB_HI, db))) / (DB_HI - DB_LO)) * (p.y1 - p.y0);
     const narrow = c.w < 420;
-    for (const hz of F_TICKS) gridX(c, p, pal, X(hz), narrow && (hz === 200 || hz === 2000) ? "" : si(hz, "Hz", 2).replace(" ", ""));
+    // a phone has room for one name a decade; the last one ends at the plot's edge instead of past the canvas
+    for (const hz of F_TICKS) gridX(c, p, pal, X(hz), hz === F_HI || (narrow ? ![100, 1000, 10000].includes(hz) : hz === 200 || hz === 2000) ? "" : si(hz, "Hz", 2).replace(" ", ""));
+    if (!narrow) {
+      font(ctx, 11);
+      ctx.fillStyle = pal.soft;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "top";
+      ctx.fillText(si(F_HI, "Hz", 2).replace(" ", ""), p.x1, p.y1 + 5);
+    }
     for (const db of [20, 10, 0, -10, -20, -30]) gridY(c, p, pal, Y(db), `${db} dB`, db === 0);
     const farads = cableFarads(metres), ohms = LOAD_OHMS[load];
     const curve = (lo: number, color: string, width: number) => {

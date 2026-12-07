@@ -47,8 +47,11 @@ export const mount: MountFigure = (el, { still }) => {
     }
     g.stroke();
     for (let n = 0; n < WINDOW; n++) { g.fillStyle = pal.text; g.beginPath(); g.arc(X(at(n)), Y(wave(at(n))), 3, 0, 7); g.fill(); }
-    font(g, 11, 600); g.fillStyle = pal.soft; g.textAlign = "right";
-    g.fillText(tone > fs / 2 ? `above fs/2: heard as ${(aliasOf(tone, fs) / 1000).toFixed(1)} kHz` : "below fs/2: kept", p.x1, p.y0 + 10);
+    font(g, 11, 600); g.textAlign = "right";
+    const fold = tone > fs / 2 ? `above fs/2: heard as ${(aliasOf(tone, fs) / 1000).toFixed(1)} kHz` : "below fs/2: kept", fw = g.measureText(fold).width;
+    // a patch of the background under the words: they sit where the curve's peaks run
+    g.fillStyle = pal.bg; g.fillRect(p.x1 - fw - 4, p.y0, fw + 4, 14);
+    g.fillStyle = pal.soft; g.fillText(fold, p.x1, p.y0 + 10);
     g.textAlign = "left";
   });
   legendItem(f, pal.soft, "line", "the tone going in");
@@ -72,5 +75,6 @@ export const mount: MountFigure = (el, { still }) => {
     off = (((off - slow * fs) % 1) + 1) % 1;
     redraw();
   });
+  el.dataset.figure = "on";
   return f.dispose;
 };

@@ -83,7 +83,7 @@ export const mount: MountFigure = (el, { still }) => {
   };
   return drawnFigure(el, {
     label: "Q Dist's fab files read one command at a time, each drawing as it is read: outline, top copper, bottom copper, solder mask, silkscreen, then the drill file's holes, with the file's text running beside it.",
-    still, height: boardHeight(el),
+    still, height: boardHeight(el, 380),
     controls: [
       { label: "File", min: 0, max: FILES.length - 1, step: 1, value: still ? 1 : 0, show: (v) => FILES[Math.round(v)].name },
       { label: "Read", min: 0, max: 100, step: 0.5, value: still ? 100 : 0, show: (v) => `${v.toFixed(0)} %` },
