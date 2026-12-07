@@ -36,6 +36,10 @@ export const FIGURES = {
   "junction-form": () => import("./junction-form.ts"),
   "diode-clip": () => import("./diode-clip.ts"),
   avalanche: () => import("./avalanche.ts"),
+  "power-classes": () => import("./power-classes.ts"),
+  "heat-chain": () => import("./heat-chain.ts"),
+  "tube-push-pull": () => import("./tube-push-pull.ts"),
+  "speaker-impedance": () => import("./speaker-impedance.ts"),
 } satisfies Record<string, () => Promise<{ mount: MountFigure }>>;
 
 export type FigureId = keyof typeof FIGURES;
