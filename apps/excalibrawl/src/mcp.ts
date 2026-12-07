@@ -107,3 +107,31 @@ export async function mcp(req: Request, door: Door): Promise<Response> {
       return rpcError(id, -32601, `no method ${method}`);
   }
 }
+
+/** How long a pen drawing lives after its last eb_draw or eb_clear. */
+export const PEN_DAYS = 7;
+
+/** The part of the archive bucket the sweep needs: list a prefix, delete keys. */
+export interface PenSweepStore {
+  list(o: { prefix: string; cursor?: string; limit?: number }): Promise<{ objects: { key: string; uploaded: Date }[]; truncated: boolean; cursor?: string }>;
+  delete(keys: string[]): Promise<unknown>;
+}
+
+/**
+ * The hourly cron's clean-up: deletes pens/ drawings last written more than PEN_DAYS ago. Only the pens/ prefix is
+ * listed, so fight replays (matches/) and index.json are never seen. At most `pages` pages of 1,000 a run; the next
+ * hour takes the rest. Returns how many it deleted.
+ */
+export async function sweepPens(store: PenSweepStore, now: number, pages = 5): Promise<number> {
+  const before = now - PEN_DAYS * 86_400_000;
+  let cursor: string | undefined, gone = 0;
+  for (let i = 0; i < pages; i++) {
+    const page = await store.list({ prefix: "pens/", cursor, limit: 1000 });
+    const old = page.objects.filter((o) => o.key.startsWith("pens/") && o.uploaded.getTime() < before).map((o) => o.key);
+    if (old.length) await store.delete(old);
+    gone += old.length;
+    if (!page.truncated || !page.cursor) break;
+    cursor = page.cursor;
+  }
+  return gone;
+}

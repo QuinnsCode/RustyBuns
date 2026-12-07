@@ -6,6 +6,9 @@ declare namespace Cloudflare {
   interface Bucket {
     get(key: string): Promise<{ body: ReadableStream; json(): Promise<unknown> } | null>;
     put(key: string, value: string, o?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
+    /** For the hourly sweep of old pen drawings (src/mcp.ts sweepPens). */
+    list(o: { prefix: string; cursor?: string; limit?: number }): Promise<{ objects: { key: string; uploaded: Date }[]; truncated: boolean; cursor?: string }>;
+    delete(keys: string[]): Promise<unknown>;
   }
   interface Env {
     ASSETS: { fetch(req: Request): Promise<Response> };
