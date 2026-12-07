@@ -42,6 +42,7 @@ import { AMP_SLOT, freshOrder, grip, isMachine, loadChip, MACHINES, moveTo, tidy
 import { freshLoop, KnobsGuard, LoopGuard } from "./loop-state.ts";
 import { addCommands } from "@rustybuns/util/commands";
 import { mountShell, settingsMenu } from "../shell.ts";
+import { card, openInput, setCard, speakers, type CardInput } from "../sound-card.ts";
 import { mountWay } from "../way.ts";
 import { mountScope } from "../scope-button.ts";
 import { rackHost } from "../rack/host.ts";
@@ -153,7 +154,7 @@ let threads: AmpThreads | null = null;
 let out: GainNode | null = null;
 let analyser: AnalyserNode | null = null;
 let riffNode: AudioBufferSourceNode | null = null;
-let mic: { stream: MediaStream; node: MediaStreamAudioSourceNode } | null = null;
+let mic: CardInput | null = null;
 /** What comes in, for the rack's input meter. */
 let inMeter: AnalyserNode | null = null;
 const inWave = new Float32Array(2048);
@@ -425,7 +426,7 @@ async function start() {
   analyser = new AnalyserNode(ctx, { fftSize: 16384, smoothingTimeConstant: 0.6, minDecibels: -110, maxDecibels: -10 });
   node.connect(analyser);
   inMeter = new AnalyserNode(ctx, { fftSize: inWave.length });
-  node.connect(out).connect(ctx.destination);
+  node.connect(out).connect(speakers(ctx));
   hear(out);
   send();
   // Any MIDI input's chosen controller (11, expression, unless `qamp.cc(n)` picked another) rocks the wah; no MIDI, drag it.
@@ -441,7 +442,7 @@ async function setSource(src: "riff" | "guitar", deviceId?: string) {
   S.source = src;
   save();
   riffNode?.stop(); riffNode?.disconnect(); riffNode = null;
-  if (mic) { mic.node.disconnect(); mic.stream.getTracks().forEach((t) => t.stop()); mic = null; }
+  if (mic) { mic.close(); mic = null; }
   ui.sourceButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.src === src)));
   ui.devices.hidden = src !== "guitar";
   if (!ctx || !node) return;
@@ -456,12 +457,13 @@ async function setSource(src: "riff" | "guitar", deviceId?: string) {
     return;
   }
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: deviceId ? { exact: deviceId } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-    mic = { stream, node: new MediaStreamAudioSourceNode(ctx, { mediaStream: stream }) };
+    // the sound card's picked input and channel (sound-card.ts); this page's own list just changes its device
+    if (deviceId !== undefined && deviceId !== card().in) setCard({ in: deviceId, ch: 0 });
+    mic = await openInput(ctx);
     mic.node.connect(node);
     if (inMeter) mic.node.connect(inMeter);
     ui.note.textContent = "";
-    await listDevices(stream.getAudioTracks()[0]?.getSettings().deviceId);
+    await listDevices(mic.track()?.getSettings().deviceId);
   } catch (e) {
     ui.note.textContent = `No guitar input: ${e instanceof Error ? e.message : String(e)}. Playing the riff.`;
     await setSource("riff");
@@ -999,6 +1001,8 @@ Object.assign(window, {
     /** Puts a board (tscircuit circuit JSON) on the bench, as dropping its file does: the bench's verdict back. */
     bench: (json: unknown, name = "Bench pedal") => ui.bench.load(json, name),
     start,
+    /** The input meter's peak right now, 0 to 1: what reaches the amp from the guitar (or the riff). */
+    inLevel: () => { inMeter?.getFloatTimeDomainData(inWave); return peak(inWave); },
     setAmp,
     /** The page's lessons: "amp" (Q Amps', lesson.ts) or "build" (Q Builder's, build-lesson.ts) starts one, null leaves it; then the lesson as it stands. */
     lesson: (id?: string | null) => {

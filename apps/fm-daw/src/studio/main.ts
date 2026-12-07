@@ -49,6 +49,7 @@ import { b64url } from "@rustybuns/util/bytes";
 import { OpusOut, webOpus, type MakeEncoder } from "./opus.ts";
 import { FarSound } from "./plugin-line.ts";
 import { brickWall, peerCeilingSetting } from "./limiter.ts";
+import { openInput, type CardInput } from "../sound-card.ts";
 import { connect, roomName, savedCode, saveCode, type Net, type NetStatus } from "../ui/net.ts";
 import { localMe, myKey, saveLook, savedLook } from "../ui/me.ts";
 import { type Answer, BODY_HZ, DRUM_KEYS, SIT_REACH, sitter, blendShot, body, cameraPose, orbitPose, gone, hear, hop, keyNote, nearSpot, newJam, sit, snapshot, spotOf, stand, step, toggleCam, trackFor, walkTo } from "./jam.ts";
@@ -115,7 +116,7 @@ import { NightAir } from "./night-air.ts";
 import { turnWheels } from "@rustybuns/models/monosynth";
 import { crowdFront, Dancers } from "./dancers.ts";
 import { RoomTubes } from "../dj/room-tube.ts";
-import { capture, guitarSettings, inputAt, inputTrack, lagWords, type Input, type Lag, boardSettings } from "../guitar.ts";
+import { echoOf, guitarSettings, inputAt, inputTrack, lagWords, type Input, type Lag, boardSettings } from "../guitar.ts";
 import { mountLane } from "./lane.tsx";
 import { mountHelp } from "./help.ts";
 import { mountLessonCard } from "./lesson-card.ts";
@@ -766,7 +767,7 @@ async function guitar(want?: Input, aux?: () => Promise<MediaStream>): Promise<v
   if (myGuitar !== null) {
     onBoard = false;
     guitars?.unplug(); myGuitar = null; live({ t: "guitar", track: null }); deskSync(); recorder.unplugged(0);
-    out?.send({ t: "send", on: false, inLatency: 0 }); mySource?.disconnect(); mySource = null;
+    out?.send({ t: "send", on: false, inLatency: 0 }); mySource?.disconnect(); mySource = null; myCard?.close(); myCard = null;
     opusOut?.close(); opusOut = null;
     return void say({ ok: false, why: `Your ${myInput} is out` });
   }
@@ -775,10 +776,11 @@ async function guitar(want?: Input, aux?: () => Promise<MediaStream>): Promise<v
   const allow = may(player), seat = spotOf(jam, jam.me.seat), input = want ?? (allow.play ? inputAt(seat?.kind) : "mic");
   if (input === "mic" && !aux ? !allow.speak : !allow.play) return void say({ ok: false, why: allow.play ? "The leader hasn't let you speak to the room" : "Listen only: the leader hasn't let you play or speak. H raises your hand" });
   await startAudio();
-  if (!guitars) return;
+  if (!guitars || !out) return;
   let stream: MediaStream;
   try {
-    stream = await (aux ? aux() : navigator.mediaDevices.getUserMedia({ audio: capture(input) }));
+    // the sound card's picked channel (sound-card.ts), not just the first one of a multi-input interface
+    stream = aux ? await aux() : (myCard = await openInput(out.ctx, { echo: echoOf(input) })).stream();
   } catch (e) {
     refused = (e as Error).name === "NotAllowedError" ? `Your browser refused the ${input === "mic" ? "mic" : "audio input"}. Allow the microphone for this site (by the address bar), then press again` : `No ${input}: ${(e as Error).message}`;
     return void say({ ok: false, why: refused });
@@ -795,9 +797,9 @@ async function guitar(want?: Input, aux?: () => Promise<MediaStream>): Promise<v
   if (opusEncoder) opusOut = new OpusOut(opusEncoder, live, () => project.bpm, () => myGuitar);
   // and into the audio thread, which cuts it into stamped slices for whoever hears the band a loop late or at the desk
   if (out) {
-    mySource = out.ctx.createMediaStreamSource(stream);
+    mySource = myCard && !aux ? myCard.node : out.ctx.createMediaStreamSource(stream);
     mySource.connect(out.node);
-    const got: MediaTrackSettings & { latency?: number } = stream.getAudioTracks()[0]?.getSettings() ?? {};
+    const got: MediaTrackSettings & { latency?: number } = (myCard && !aux ? myCard.track() : stream.getAudioTracks()[0])?.getSettings() ?? {};
     out.send({ t: "send", on: true, inLatency: (got.latency ?? 0) + out.ctx.baseLatency });
   }
   live(guitarLive());
@@ -834,7 +836,9 @@ async function playToRoom(stream: MediaStream | null, name = ""): Promise<Answer
   live({ t: "pa", on: true, name: myPa.name });
   return { ok: true };
 }
-let mySource: MediaStreamAudioSourceNode | null = null;
+let mySource: AudioNode | null = null;
+/** Your guitar or mic off the sound card, open while it is in. */
+let myCard: CardInput | null = null;
 /** Each guitar through its track's amp, at your mutes, where its player stands; you, where you are. */
 function hearGuitars() {
   // a set on the PA follows your mutes and the leader's, as a guitar does

@@ -45,6 +45,7 @@ import { myDesigns } from "./my-designs.ts";
 import { designBack } from "./design-back.ts";
 import { localMe } from "../ui/me.ts";
 import { PLAN_LESSON, PLAN_ROOM } from "./plan-lesson.ts";
+import { speakers } from "../sound-card.ts";
 
 // The shared bar (shell.ts), so the builder's corners are the Green Room's: the logo home, the page's name and the
 // room you start from in the name slot, the scope in tools, the clap's mute in sound, the light or dark look in
@@ -745,7 +746,7 @@ function clap() {
   for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.004));
   const src = ctx.createBufferSource(); src.buffer = hit;
   const out = ctx.createGain(); out.gain.value = muted ? 0 : 0.5;
-  src.connect(conv).connect(out).connect(ctx.destination);
+  src.connect(conv).connect(out).connect(speakers(ctx));
   const off = hear(out);
   src.addEventListener("ended", () => setTimeout(off, buf.duration * 1000)); // the room rings on after the hit
   src.start();

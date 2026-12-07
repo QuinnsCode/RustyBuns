@@ -7,6 +7,7 @@
 // any input past full scale to the curve's ends, and every point on the curve sits inside the ceiling.
 import { hear } from "../scope-tap.ts";
 import { CEILING } from "../engine/params.ts";
+import { speakers } from "../sound-card.ts";
 
 /** Where the bend starts, as a share of the ceiling: under it a signal passes as it is. */
 const KNEE = 0.7;
@@ -39,7 +40,7 @@ export function limiter(ctx: BaseAudioContext, db: number) {
 /** The room's brick wall, last before the speakers, at the engine's own ceiling (-1 dBFS). Everything heard plays into what this returns. */
 export function brickWall(ctx: AudioContext): AudioNode {
   const node = new WaveShaperNode(ctx, { curve: clipCurve(CEILING), oversample: "4x" });
-  node.connect(ctx.destination);
+  node.connect(speakers(ctx));
   hear(node);
   return node;
 }

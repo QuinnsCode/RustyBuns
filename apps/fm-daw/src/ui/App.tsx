@@ -84,6 +84,7 @@ import "@fontsource/ibm-plex-mono/500.css";
 import "./app.css";
 import COPY from "../../content/first-screen.json";
 import { backToRoom } from "../studio/jam-take.ts";
+import { openInput as openCardInput, type CardInput } from "../sound-card.ts";
 
 const UNDO_LIMIT = 100;
 /** A song (past 32 bars) bounces once; a loop four times. */
@@ -435,7 +436,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   }
   // ---- takes: the input recorded onto a track. Its sound goes to the sesh in chunks, then the edit that places it ----
   const takes = useRef(new TakeShelf());
-  const input = useRef<{ stream: MediaStream; node: MediaStreamAudioSourceNode } | null>(null);
+  const input = useRef<CardInput | null>(null);
   const syncTakes = (p: Project) => takes.current.sync(p, send);
   function landTake(track: number, beat: number, pcm: Float32Array, rate: number) {
     if (!live.current.allowed.edit) return;
@@ -448,14 +449,13 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
     commit({ t: "take", track, take: { id, beat, frames: s16.length } }, { group: "rec" });
   }
   const inLatency = (a: AudioOut) => {
-    const got: MediaTrackSettings & { latency?: number } = input.current?.stream.getAudioTracks()[0]?.getSettings() ?? {};
+    const got: MediaTrackSettings & { latency?: number } = input.current?.track()?.getSettings() ?? {};
     return (got.latency ?? 0) + a.ctx.baseLatency;
   };
   /** The input closed: nothing records audio onto a track or is heard through its amp. */
   function closeInput() {
     if (input.current) {
-      input.current.node.disconnect();
-      for (const tr of input.current.stream.getTracks()) tr.stop();
+      input.current.close();
       input.current = null;
     }
     setArmed(null);
@@ -469,11 +469,10 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
     setInputNote(null);
     if (!input.current) {
       try {
-        // a guitar or the desk's out, as it is: no echo cancelling, gating or levelling
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-        const node = a.ctx.createMediaStreamSource(stream);
-        node.connect(a.node);
-        input.current = { stream, node };
+        // a guitar or the desk's out, as it is (no echo cancelling, gating or levelling), on the sound card's picked channel
+        const got = await openCardInput(a.ctx);
+        got.node.connect(a.node);
+        input.current = got;
       } catch (e) {
         const why = e instanceof DOMException ? e.name : "";
         setInputNote(why === "NotAllowedError" || why === "SecurityError"

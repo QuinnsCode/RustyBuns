@@ -12,6 +12,7 @@
 // The arithmetic is plain functions at the top, so it can be checked without a browser.
 import { hear } from "../scope-tap.ts";
 import { crossfade, faderGain } from "./analyze.ts";
+import { speakers as cardSpeakers } from "../sound-card.ts";
 
 export const CHANNELS = 4;
 export type Ch = 0 | 1 | 2 | 3;
@@ -272,7 +273,7 @@ export class Mixer {
   private readonly phonesGain: GainNode;
   private readonly buf = new Float32Array(512);
 
-  constructor(readonly ctx: AudioContext, speakers: AudioNode = ctx.destination) {
+  constructor(readonly ctx: AudioContext, speakers: AudioNode = cardSpeakers(ctx)) {
     const filter = (): FilterState => ({ on: false, types: ["lp"], freq: 0.6, res: 0.3, depth: 0, beats: 4, bpm: 120, shape: "sine", follow: "a" });
     this.filters = [filter(), { ...filter(), types: ["hp"], freq: 0.3, follow: "b" }];
     const idle = (): Lfo => ({ osc: null, t0: 0, ph0: 0, hz: 0, shape: "sine" });

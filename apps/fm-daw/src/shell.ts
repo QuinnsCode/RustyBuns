@@ -13,6 +13,7 @@ import { mountPalette, type Palette } from "@rustybuns/util/palette";
 import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { SKIN } from "./guest-list.ts";
 import { DOOR } from "./paths.ts";
+import { mountSoundCard } from "./sound-card-panel.ts";
 
 export const SLOTS = ["name", "search", "tools", "sound", "settings", "account"] as const;
 export type Slot = (typeof SLOTS)[number];
@@ -54,6 +55,7 @@ export function mountShell(o: { name?: string; search?: string; slim?: boolean; 
   more.addEventListener("click", (e) => { e.stopPropagation(); drop(!right.classList.contains("open")); });
   document.addEventListener("click", (e) => { if (!right.contains(e.target instanceof Node ? e.target : null)) drop(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") drop(false); });
+  mountSoundCard(slot("sound"));
   (o.into ?? document.body).prepend(bar);
   if (o.account !== false) eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-studio", skin: SKIN }).accountChip(slot("account"));
   return { bar, slot, palette };
