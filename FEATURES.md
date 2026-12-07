@@ -741,6 +741,16 @@ Use Rust only when TypeScript is not fast enough. `@rustybuns/native` loads a cd
 
 </details>
 
+### A game kit that gives the same bits on every machine
+
+A game's sim gets its math, dice and state hash from one shared Rust core, so a browser, a phone, a desktop and a server stepping the same tick agree on every bit.
+
+<details><summary>More</summary>
+
+`native/crates/rb_core` is the bottom layer of the game kit: fdlibm math in plain `+ - * /` (line for line with `@rustybuns/util/dmath`), the mulberry32 stream `@rustybuns/util` draws, and FNV-1a for the tick-by-tick check against a TypeScript twin. Mythic Masters' fight sim and Hippo Tycoon's rules both build on it, native and in wasm. Physics and a world with save and rewind come next, each inside a real game first. [README](native/crates/rb_core/README.md).
+
+</details>
+
 ### On the home screen, and playable with no signal
 
 One vite plugin makes a browser build installable: a full-screen icon on a phone's home screen, and the page plays offline.

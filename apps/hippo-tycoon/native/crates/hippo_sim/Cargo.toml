@@ -3,6 +3,10 @@ name = "hippo_sim"
 version = "0.1.0"
 edition = "2021"
 
+[dependencies]
+# The game kit's core: mulberry32 and the FNV-1a state hash, shared with every Rust game core.
+rb_core = { path = "../../../../../native/crates/rb_core" }
+
 [lib]
 crate-type = ["cdylib", "rlib"]
 

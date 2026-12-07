@@ -63,19 +63,14 @@ fn way_out(a: &Area, me: &Fighter) -> (f64, f64) {
 const WINGS_LAND: f64 = 0.1;
 const WINGS_FLY: f64 = if TAKEOFF > 0.9 { TAKEOFF } else { 0.9 };
 
-/// `@rustybuns/util` nextRandom: mulberry32 on a u32, the JS `>>> 0` and `Math.imul` as wrapping u32 math.
+/// `@rustybuns/util` mulberry32, seeded `seed >>> 0` (the seeds are small whole numbers).
 pub struct Rng(u32);
 impl Rng {
     pub fn new(seed: f64) -> Self {
-        // `seed >>> 0`: the seeds are small whole numbers.
         Rng((seed as i64) as u32)
     }
     pub fn float(&mut self) -> f64 {
-        self.0 = self.0.wrapping_add(0x6d2b79f5);
-        let mut t = self.0;
-        t = (t ^ (t >> 15)).wrapping_mul(t | 1);
-        t ^= t.wrapping_add((t ^ (t >> 7)).wrapping_mul(t | 61));
-        (t ^ (t >> 14)) as f64 / 4294967296.0
+        rb_core::rng::next(&mut self.0)
     }
 }
 

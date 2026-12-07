@@ -2,7 +2,8 @@
 // apps.yml and desktop-drop.yml both read this, so adding an app is one entry here.
 //
 //   bun scripts/ci-apps.ts test <base-ref>     apps a PR touched (all of them if the CI pipeline itself changed;
-//                                              code under packages/ also runs the apps that import it (packageUsers);
+//                                              code under packages/ also runs the apps that import it (packageUsers),
+//                                              and a crate under native/crates/ the apps that depend on it (crateUsers);
 //                                              packages/ or the lockfile moving runs bun test packages, and every
 //                                              other app waits for the hourly ring), whether .claude/ moved
 //                                              (the guard hook tests). With the root commit as base: every app.
@@ -230,6 +231,21 @@ const SPECIFIER = /["'`]((?:\.{1,2}\/|@rustybuns\/)[^"'`\s?#$]*)/g;
 const CODE = /\.(ts|tsx|js|jsx|mjs|cjs|css|html)$/;
 const PackageJson = obj({ exports: opt(rec(str())) });
 
+// The apps a change to a shared crate under native/crates/ can break: each app with a Cargo.toml (its crate or a
+// crate in its own workspace) that takes it as a path dependency, as Mythic Masters and Hippo Tycoon take rb_core.
+const CARGO_TOMLS = ["apps/*/*/Cargo.toml", "apps/*/*/crates/*/Cargo.toml"];
+export function crateUsers(changed: string[], root = join(import.meta.dir, "..")): string[] {
+  const crates = new Set(changed.filter((f) => !/\.md$/i.test(f)).map((f) => /^native\/crates\/([^/]+)\//.exec(f)?.[1]).filter((c): c is string => !!c));
+  if (!crates.size) return [];
+  const found = new Set<string>();
+  for (const pattern of CARGO_TOMLS)
+    for (const f of new Bun.Glob(pattern).scanSync({ cwd: root })) {
+      const text = readFileSync(join(root, f), "utf8"), app = appOf(f);
+      if (app && [...crates].some((c) => text.includes(`native/crates/${c}"`))) found.add(app);
+    }
+  return [...found].sort();
+}
+
 export function packageUsers(changed: string[], root = join(import.meta.dir, "..")): string[] {
   const targets = new Set(changed.filter((f) => f.startsWith("packages/") && sharedCode(f)));
   if (!targets.size) return [];
@@ -392,7 +408,7 @@ if (cmd === "drop") {
   const shared = rows === "all" || changed.includes(".github/workflows/apps.yml");
   const deps = changed.some(sharedCode) || (changed.includes("package.json") && await rootDepsChanged(arg));
   const touched = new Set([...(generatedOnly(changed) ? [] : changed.filter((f) => docRead(f)).flatMap(appsFor)), ...(rows === "all" ? [] : rows)]);
-  const users = new Set(packageUsers(changed));
+  const users = new Set([...packageUsers(changed), ...crateUsers(changed)]);
   const names = Object.keys(APPS).filter((n) => (APPS[n]!.test || APPS[n]!.boot) && (shared || touched.has(n) || users.has(n) || !!APPS[n]!.with?.some((w) => touched.has(w))));
   const files = new Map(await Promise.all(names.map(async (n) => [n, APPS[n]!.test ? await weighed(n, APPS[n]!.test!) : []] as const)));
   const small = names.filter((n) => isSmall(APPS[n]!, files.get(n)!));
