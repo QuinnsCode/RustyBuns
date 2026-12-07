@@ -2,12 +2,12 @@
 // solver (pedal-maths.ts): Q Dist (hard: op-amp gain, then the diodes to the bias) and Q Drive (soft: the diodes in the
 // op-amp's feedback), side by side (stacked on a phone). Each shows its wave and its harmonics 1 to 9 as bars. One
 // Input slider pushes both; each has its own Drive knob turned to the same place; the part picker swaps the diodes.
-import { DIODES, type DiodeId } from "./figure-maths.ts";
+import { DIODES } from "./figure-maths.ts";
 import { ELECTRON, HOLE, choice, figureCanvas, figureFrame, font, frameLoop, legendItem, palette, setReadout, slider, type Canvas } from "./figure-ui.ts";
-import { DIST_RG, DRIVE_RG, PERIOD, analyse, distNet, distRf, driveNet, driveRf, nonInverting, runNodes } from "./pedal-maths.ts";
+import { DIST_RG, DRIVE_RG, PERIOD, analyse, distNet, distRf, driveNet, driveRf, nonInverting, runNodes, stageNodes, type ClipDiode } from "./pedal-maths.ts";
 import { bars, wave } from "./pedal-ui.ts";
 
-const PARTS = [{ id: "si", words: "Silicon" }, { id: "ge", words: "Germanium" }, { id: "led", words: "Red LED" }] as const satisfies readonly { id: DiodeId; words: string }[];
+const PARTS = [{ id: "si", words: "Silicon" }, { id: "ge", words: "Germanium" }, { id: "led", words: "Red LED" }] as const satisfies readonly { id: ClipDiode; words: string }[];
 
 export function mount(el: HTMLElement, { still }: { still: boolean }): () => void {
   const f = figureFrame(el, "A sine into two diodes: hard clipping (diodes to the bias) and soft clipping (diodes in the feedback)");
@@ -15,7 +15,7 @@ export function mount(el: HTMLElement, { still }: { still: boolean }): () => voi
   legendItem(f, HOLE, "line", "the wave above zero (positive), and the odd harmonics");
   legendItem(f, ELECTRON, "line", "below zero (negative)");
   legendItem(f, pal.soft, "dash", "the sine that went in, scaled to fit");
-  let peak = 0.05, drive = 4.45, part: DiodeId = "si", shift = 0;
+  let peak = 0.05, drive = 4.45, part: ClipDiode = "si", shift = 0;
   type Side = { name: string; wave: Float32Array; a: ReturnType<typeof analyse> };
   let sides: Side[] = [];
   const draw = ({ ctx, w, h }: Canvas) => {
@@ -40,7 +40,8 @@ export function mount(el: HTMLElement, { still }: { still: boolean }): () => voi
   };
   const { redraw } = figureCanvas(f, "Each pedal's wave and its harmonics", (w) => (w < 560 ? Math.max(520, w * 1.5) : Math.max(320, Math.min(400, w * 0.42))), draw);
   const show = () => {
-    const [dist] = runNodes(distNet(drive, part), peak, ["clip"]), [od] = runNodes(driveNet(drive, part), peak, ["out"]);
+    const dn = distNet(drive, part), on = driveNet(drive, part);
+    const [dist] = runNodes(dn, peak, [stageNodes(dn).clip]), [od] = runNodes(on, peak, [stageNodes(on).out]);
     sides = [
       { name: "Hard: Q Dist (diodes to the bias)", wave: dist!, a: analyse(dist!) },
       { name: "Soft: Q Drive (diodes in the feedback)", wave: od!, a: analyse(od!) },

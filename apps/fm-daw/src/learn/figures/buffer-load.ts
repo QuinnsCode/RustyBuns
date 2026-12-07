@@ -6,7 +6,8 @@
 import { E12, partValues, si } from "./figure-maths.ts";
 import { ELECTRON, HOLE, axisNames, choice, figureCanvas, figureFrame, frameLoop, gridX, gridY, legendItem, palette, plotArea, setReadout, slider, type Canvas } from "./figure-ui.ts";
 import { dbVolts as db } from "./ee-maths.ts";
-import { FIRST_CABLE_M, chainAt, logFreqs, resonance, CABLE_PF_PER_M } from "./pedal-maths.ts";
+import { FIRST_CABLE_M, chainAt, chainPeak, logFreqs, pickupResonance } from "./pedal-maths.ts";
+import { cableFarads } from "../../amp/pickup.ts";
 import { F_TICKS, logX, wave } from "./pedal-ui.ts";
 
 const LOADS = partValues(E12, 4.7e3, 1e6);
@@ -44,12 +45,12 @@ export function mount(el: HTMLElement, { still }: { still: boolean }): () => voi
   };
   const { redraw } = figureCanvas(f, "The note at the load over the pickup's own, and the gain from 20 Hz to 20 kHz", (w) => Math.max(320, Math.min(460, w * 0.66)), draw);
   const show = () => {
-    const pf = (FIRST_CABLE_M + (buffer ? 0 : metres)) * CABLE_PF_PER_M * 1e-12;
+    const m = FIRST_CABLE_M + (buffer ? 0 : metres), pf = cableFarads(m), peak = chainPeak(metres, load, buffer);
     setReadout(f, [
       ["Pickup drives", `${buffer ? FIRST_CABLE_M : FIRST_CABLE_M + metres} m (${si(pf, "F")}) and ${buffer ? "1 MΩ" : si(load, "Ω")}`],
       ["Level at 100 Hz", `${db(gainAt(100)).toFixed(1)} dB`],
       ["At 5 kHz", `${db(gainAt(5000)).toFixed(1)} dB`],
-      ["Pickup's resonance", si(resonance(pf), "Hz")],
+      ["Bright peak", peak ? `${peak.db >= 0 ? "+" : ""}${peak.db.toFixed(1)} dB at ${si(peak.hz, "Hz")}` : `none (f₀ ${si(pickupResonance(m), "Hz")} is damped flat)`],
     ]);
     redraw();
   };
@@ -58,7 +59,7 @@ export function mount(el: HTMLElement, { still }: { still: boolean }): () => voi
   slider(f, { label: "Cable after", min: 1, max: 20, step: 1, value: metres, show: (v) => `${v} m`, onInput: (v) => { metres = v; show(); } });
   const tip = document.createElement("p");
   tip.className = "lf-note";
-  tip.textContent = "The pickup is its coil, 7 kΩ and 2.5 H (a typical single-coil), with the guitar's own 250 kΩ volume and tone pots across it and 100 pF of cable a metre. The buffer has 1 MΩ in (Q Dist's R1) and 100 Ω out. Simplification: the note's harmonics keep their phase, so only how big each one is changes.";
+  tip.textContent = "The pickup is its coil, 7 kΩ and 2.5 H (a typical single-coil), with the guitar's own 250 kΩ volume and tone pots across it and 100 pF of cable a metre plus 150 pF in the pickup and jack (Q Amp's values). The buffer has 1 MΩ in (Q Dist's R1) and 100 Ω out. Simplification: the note's harmonics keep their phase, so only how big each one is changes.";
   f.controls.append(tip);
   show();
   frameLoop(f, still, (step) => { const dt = Math.max(0, step); t = (t + dt * 0.5) % 1; redraw(); });

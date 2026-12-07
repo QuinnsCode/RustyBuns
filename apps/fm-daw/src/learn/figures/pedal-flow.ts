@@ -1,10 +1,10 @@
 // Figure `pedal-flow` (the pedal-floor lesson's wonder): Q Dist, one of the pedals on Q Amp's floor, as its blocks in
 // the order the signal meets them (circuits/q-dist.tsx): the input (the op-amp's + pin, 1 MΩ to the bias: its
 // buffer), the gain, the clipping diodes, the tone filter and the Level pot. A glowing line runs through them, and each
-// block shows the wave there, from our solver (pedal-maths.ts, `distNet`). In a row on a wide screen, a column on a phone.
+// block shows the wave there, from our solver (pedal-maths.ts, `distNet`: the board Q Amp plays). In a row on a wide screen, a column on a phone.
 import { DIODES } from "./figure-maths.ts";
 import { ELECTRON, HOLE, figureCanvas, figureFrame, font, frameLoop, legendItem, palette, setReadout, slider, type Canvas } from "./figure-ui.ts";
-import { DIST_RG, PERIOD, distNet, distRf, levelShare, nonInverting, runNodes } from "./pedal-maths.ts";
+import { DIST_RG, PERIOD, distNet, distRf, levelShare, nonInverting, runNodes, stageNodes } from "./pedal-maths.ts";
 import { block, wave } from "./pedal-ui.ts";
 
 const BLOCKS = [
@@ -60,7 +60,8 @@ export function mount(el: HTMLElement, { still }: { still: boolean }): () => voi
   };
   const { redraw } = figureCanvas(f, "Q Dist's five blocks, each with its wave", (w) => (w >= 560 ? 230 : 640), draw);
   const show = () => {
-    const [plus, out, clip, tone] = runNodes(distNet(drive), peak, ["plus", "out", "clip", "tone"]), share = levelShare(level);
+    const net = distNet(drive), at = stageNodes(net), share = levelShare(level);
+    const [plus, out, clip, tone] = runNodes(net, peak, [at.plus, at.out, at.clip, at.tone]);
     const lvl = tone!.map((v) => v * share);
     waves = [plus!, out!, clip!, tone!, lvl];
     peaks = waves.map((wv) => wv.reduce((m, v) => Math.max(m, Math.abs(v)), 0));

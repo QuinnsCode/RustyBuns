@@ -70,7 +70,7 @@ lesson is checked on our real tools, and the circuits are all in the audio range
 | Path | Level | What it teaches | Runs on | Issue |
 |---|---|---|---|---|
 | Set up the gear | path | Today's 13 lessons, unchanged | gear room, the tools | — |
-| Electrical engineering | path | Parts, then circuit basics, then audio circuits, then 100 W power: output stages, speaker loads, load boxes. Built so far, as concept lessons (`/learn.html?lesson=<id>`): `voltage-current`, `ohms-law`, `series-parallel`, `decibels`; Circuits advanced A: what an op-amp does (`op-amp`), buffers and gain (`buffers-gain`), the tone stack (`tone-stack`), where a pedal clips (`clipping`), the order of pedals (`pedal-floor`) | Q Builder, Q Amp's circuits, the bench | [#7358](https://github.com/QuinnsCode/RustyBuns/issues/7358) |
+| Electrical engineering | path | Parts, then circuit basics, then audio circuits, then 100 W power: output stages, speaker loads, load boxes. Built so far, as concept lessons (`/learn.html?lesson=<id>`): `voltage-current`, `ohms-law`, `series-parallel`, `decibels`, `capacitors-rc`, `inductors-impedance`, `ground-hum`; Circuits advanced A: what an op-amp does (`op-amp`), buffers and gain (`buffers-gain`), the tone stack (`tone-stack`), where a pedal clips (`clipping`), the order of pedals (`pedal-floor`) | Q Builder, Q Amp's circuits, the bench | [#7358](https://github.com/QuinnsCode/RustyBuns/issues/7358) |
 | Solid-state physics | path | Why parts behave as they do: bands, doping, the PN junction, forward drop, Zener and avalanche breakdown, saturation, tubes | concept lessons, built: electron, atoms, bands, silicon, doping, pn-junction, diode-drop, breakdown (on Q Dist's clipper and Q Germ), how a transistor amplifies (`bjt`), how a field switches a current (`fet`), how a vacuum tube amplifies (`tube`), why tubes and transistors distort differently (`soft-hard-clipping`); explorers tied to the parts in our circuits | [#7359](https://github.com/QuinnsCode/RustyBuns/issues/7359) |
 | Computer engineering | path | Making the boards: schematic, layout, Gerbers, soldering, firmware. Built: From a schematic to a netlist, Placing the parts and routing the copper, Ground planes and the way current comes back, The files a board house needs (all on Q Dist's own kit) | the tscircuit boards, Q Builder, wall kits | [#7360](https://github.com/QuinnsCode/RustyBuns/issues/7360) |
 | Explore | explore | The same subjects for kids to high school, sorted by subject; each lesson links to the full lesson in the matching path | toys and pictures | [#7361](https://github.com/QuinnsCode/RustyBuns/issues/7361) |
@@ -104,6 +104,9 @@ Figures ready to use (each has a legend, sliders and a readout; the top of each 
 - `junction-bias`: the 3D N/P junction (`pnJunction`) from −5 V to +0.65 V, labelled, with the depletion width.
 - `rc-filter`: an RC low-pass or high-pass from real R and C values, its corner 1/(2πRC), the dB plot from 20 Hz to
   20 kHz with the −3 dB point and the −20 dB per decade slope, and noise through the same filter after a tap.
+- `rc-charge`: a capacitor charging through a resistor to 63.2 % in one τ, or the same R and C smoothing a guitar wave.
+- `coil-resonance`: a coil's field and its push back L·di/dt, or a 2.5 H pickup and its cable's resonance into 1 MΩ or 10 kΩ.
+- `ground-loop`: a ground loop between an amp and a desk, its hum on a scope, and the safe ways to break it.
 
 ## 2. STUDIO: QDAW
 

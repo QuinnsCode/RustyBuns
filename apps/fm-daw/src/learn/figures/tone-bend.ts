@@ -7,7 +7,7 @@ import { ELECTRON, HOLE, axisNames, choice, dot, figureCanvas, figureFrame, fram
 import { logFreqs, scoop, toneOf, toneResponse, type ToneHead } from "./pedal-maths.ts";
 import { F_TICKS, logX } from "./pedal-ui.ts";
 
-const FREQS = logFreqs(72), DB_LO = -36, DB_HI = 3;
+const FREQS = logFreqs(72), SPOTS = [100, 1000, 5000], DB_LO = -36, DB_HI = 3;
 const HEADS_SHOWN = [{ id: "brit", words: "Q Brit 3" }, { id: "triple", words: "Q Triple" }] as const;
 
 export function mount(el: HTMLElement, { still }: { still: boolean }): () => void {
@@ -44,12 +44,14 @@ export function mount(el: HTMLElement, { still }: { still: boolean }): () => voi
   };
   const { redraw } = figureCanvas(f, "The tone stack's gain against frequency, with its scoop marked", (w) => Math.max(260, Math.min(400, w * 0.55)), draw);
   const show = () => {
-    dbs = toneResponse(toneOf(head, knobs.bass, knobs.mid, knobs.treble), FREQS);
-    const s = scoop(FREQS, dbs), at = (fr: number) => toneResponse(toneOf(head, knobs.bass, knobs.mid, knobs.treble), [fr])[0]!;
-    setReadout(f, [["Scoop", `${s.db.toFixed(1)} dB at ${si(s.f, "Hz", 2)}`], ["At 100 Hz", `${at(100).toFixed(1)} dB`], ["At 1 kHz", `${at(1000).toFixed(1)} dB`], ["At 5 kHz", `${at(5000).toFixed(1)} dB`]]);
+    // one solve for the curve and the three readouts
+    const all = toneResponse(toneOf(head, knobs.bass, knobs.mid, knobs.treble), [...FREQS, ...SPOTS]);
+    dbs = all.slice(0, FREQS.length);
+    const s = scoop(FREQS, dbs), [lo, mid, hi] = all.slice(FREQS.length).map((d) => `${d.toFixed(1)} dB`);
+    setReadout(f, [["Scoop", `${s.db.toFixed(1)} dB at ${si(s.f, "Hz", 2)}`], ["At 100 Hz", lo!], ["At 1 kHz", mid!], ["At 5 kHz", hi!]]);
     redraw();
   };
-  // a solve takes a few milliseconds: one per frame at most while a knob is dragged
+  // one solve (24 000 steps) and 75 Goertzel bins, about 9 ms on a laptop: at most one a frame while a knob is dragged
   const soon = () => { if (!pending) pending = requestAnimationFrame(() => { pending = 0; show(); }); };
   f.onDispose(() => cancelAnimationFrame(pending));
   choice(f, "Head", HEADS_SHOWN, head, (id) => { head = id; soon(); });

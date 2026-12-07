@@ -39,9 +39,9 @@ export const lesson: ConceptLesson = {
       { say: "Knob at zero, R = 10 kΩ:", formula: math(f("c"), o("="), frac(n(1), row(n(2), v("π"), o("×"), sci("1", 4), o("×"), sci("1", -8))), o("="), frac(n(1), sci("6.283", -4)), o("≈"), n(1592), u("Hz")) },
       { say: "Knob at full, R = 10 + 50 = 60 kΩ:", formula: math(f("c"), o("="), frac(n(1), row(n(2), v("π"), o("×"), sci("6", 4), o("×"), sci("1", -8))), o("="), frac(n(1), sci("3.770", -3)), o("≈"), n("265"), u("Hz")) },
       { say: "The ratio of the corners is the ratio of the resistances: 1592 / 265 ≈ 6.0, and 60 / 10 = 6." },
-      { say: "Simplification: we took the source as R5 alone. With the diodes not clipping, R4 (1 kΩ) is in series too, and the 500 kΩ Level pot loads the node: 11 kΩ ∥ 500 kΩ ≈ 10.76 kΩ, so the stock corner is 1/(2π × 10 760 × 10⁻⁸) ≈ 1479 Hz. While the diodes clip they hold that node, and the corner is back near 1.59 kHz." },
+      { say: "Simplification: we took the source as R5 alone. With the diodes not clipping, R4 (1 kΩ) is in series too, and the 500 kΩ Level pot loads the node: 11 kΩ ∥ 500 kΩ ≈ 10.76 kΩ, so the stock corner is 1/(2π × 10 760 × 10⁻⁸) ≈ 1479 Hz. While the diodes clip they hold that node, so R5 alone drives C3, still loaded by the Level pot: 10 kΩ ∥ 500 kΩ ≈ 9.80 kΩ, and 1/(2π × 9 804 × 10⁻⁸) ≈ 1623 Hz." },
     ],
-    answer: "From about 1.59 kHz (bright) to about 265 Hz (dark): six times lower, as the resistance is six times bigger. On the stock board the corner is near 1.48 kHz while clean and 1.59 kHz while clipping.",
+    answer: "From about 1.59 kHz (bright) to about 265 Hz (dark): six times lower, as the resistance is six times bigger. On the stock board, with the Level pot across C3, the corner is near 1.48 kHz while clean and 1.62 kHz while clipping.",
   },
   problems: [
     { ask: "Q Drive's tone is R4 (1 kΩ) and C4 (220 nF). Where is its corner?", answer: "1/(2π × 1000 × 220 × 10⁻⁹) = 1/(1.382 × 10⁻³) ≈ 723 Hz." },
