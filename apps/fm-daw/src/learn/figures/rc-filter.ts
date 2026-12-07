@@ -8,17 +8,27 @@
 //   <div data-r="4700" data-c="1e-7" data-kind="high"></div>           // or mount(el, { still, r: 4700, c: 1e-7, kind: "high" })
 //   r: ohms (default 10 kΩ); c: farads (default 10 nF); kind: low | high (default low). Each snaps to the nearest part.
 import { corner, E12, E6, partValues, rcIir, responseDb, si, type FilterKind } from "./figure-maths.ts";
-import { axisNames, choice, dataNumber, dataPick, dot, figureCanvas, figureFrame, font, gridX, gridY, legendItem, palette, plotArea, setReadout, slider, type Canvas } from "./figure-ui.ts";
+import { axisNames, choice, dataNumber, dataPick, dot, figureCanvas, figureFrame, font, gridX, gridY, legendItem, note, palette, plotArea, setReadout, slider, type Canvas } from "./figure-ui.ts";
+import { swapPath, toySound } from "./toy-kit.ts";
 
 const F_LO = 20, F_HI = 20000, DB_LO = -42, DB_HI = 3;
-const RS = partValues(E12, 100, 1e6), CS = partValues(E6, 1e-10, 1e-5);
-const KINDS = ["low", "high"] as const satisfies readonly FilterKind[];
+export const RS = partValues(E12, 100, 1e6), CS = partValues(E6, 1e-10, 1e-5);
+export const KINDS = ["low", "high"] as const satisfies readonly FilterKind[];
+/** The noise's level, as a share of the toy sound's full level (TOY_LOUD, 0.3). */
+export const NOISE = 0.4;
+
+/**
+ * The most the noise can reach through the filter at `sampleRate`: noise never goes past ±1, so the filtered noise
+ * never goes past the sum of the filter's impulse response's sizes, b0 + |b1 − b0·a1| / (1 − |a1|) for this one-pole
+ * `rcIir`. The worst case for the 0.3 cap.
+ */
+export function noisePeak(kind: FilterKind, fc: number, sampleRate: number): number {
+  const { feedforward: [b0, b1], feedback: [, a1] } = rcIir(fc, sampleRate, kind);
+  return NOISE * (Math.abs(b0!) + Math.abs(b1! - b0! * a1!) / (1 - Math.abs(a1!)));
+}
 const F_TICKS = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
 
 // lucide (ISC): volume-2, square
-const SPEAKER = '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/>';
-const STOP = '<rect width="18" height="18" x="3" y="3" rx="2"/>';
-const svg = (body: string) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 
 export interface RcPreset { r?: number; c?: number; kind?: FilterKind }
 
@@ -131,56 +141,31 @@ export function mount(el: HTMLElement, opts: { still: boolean } & RcPreset): () 
     c.canvas.setAttribute("aria-label", `${kind === "low" ? "Low" : "High"}-pass RC filter, R ${si(R(), "ohms")}, C ${si(C(), "farads")}: the corner is at ${hzText(fc)}, where the gain is 3 dB down.`);
   };
 
-  // hear it: built on the first tap, never before
-  let audio: { ctx: AudioContext; src: AudioBufferSourceNode; filter: IIRFilterNode; out: GainNode } | undefined;
+  // hear it: noise through the same filter, built on the first tap, never before; a change of setting crossfades to the
+  // new filter, so nothing clicks
+  let path: ReturnType<typeof swapPath> | null = null;
   const filterFor = (ctx: AudioContext) => { const k = rcIir(corner(R(), C()), ctx.sampleRate, kind); return ctx.createIIRFilter(k.feedforward, k.feedback); };
-  const retune = () => {
-    if (!audio) return;
-    const next = filterFor(audio.ctx);
-    audio.src.disconnect();
-    audio.filter.disconnect();
-    audio.src.connect(next).connect(audio.out);
-    audio.filter = next;
-  };
+  const retune = () => { const ctx = sound.live(); if (ctx) path?.set(filterFor(ctx)); };
   const update = () => { read(); redraw(); retune(); };
 
   slider(f, { label: "R", min: 0, max: RS.length - 1, step: 1, value: ri, show: (i) => si(RS[i]!, "Ω"), onInput: (i) => { ri = i; update(); } });
   slider(f, { label: "C", min: 0, max: CS.length - 1, step: 1, value: ci, show: (i) => si(CS[i]!, "F"), onInput: (i) => { ci = i; update(); } });
   choice(f, "Filter", [{ id: "low", words: "Low-pass" }, { id: "high", words: "High-pass" }] as const, kind, (k) => { kind = k; update(); });
 
-  const row = document.createElement("div"), hear = document.createElement("button"), note = document.createElement("p");
-  row.className = "lf-seg";
-  note.className = "lf-note";
-  note.textContent = "Noise through the same filter. Turn your volume down first.";
-  hear.type = "button";
-  const label = () => { hear.innerHTML = audio ? `${svg(STOP)}Stop` : `${svg(SPEAKER)}Hear it`; hear.setAttribute("aria-pressed", String(!!audio)); };
-  const stop = () => {
-    if (!audio) return;
-    const a = audio;
-    audio = undefined;
-    try { a.src.stop(); } catch { /* not started */ }
-    void a.ctx.close();
-    label();
-  };
-  const start = () => {
-    if (typeof AudioContext === "undefined") { note.textContent = "This browser has no Web Audio."; return; }
-    const ctx = new AudioContext(), buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = buf.getChannelData(0);
+  const sound = toySound(f, "Hear it", (ctx, out) => {
+    const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    const src = ctx.createBufferSource(), out = ctx.createGain(), filter = filterFor(ctx);
+    const src = ctx.createBufferSource(), level = ctx.createGain(), p = swapPath(ctx, level, out);
     src.buffer = buf;
     src.loop = true;
-    out.gain.value = 0.12;
-    src.connect(filter).connect(out).connect(ctx.destination);
+    level.gain.value = NOISE;
+    src.connect(level);
+    p.set(filterFor(ctx));
+    path = p;
     src.start();
-    audio = { ctx, src, filter, out };
-    label();
-  };
-  const tap = () => (audio ? stop() : start());
-  hear.addEventListener("click", tap);
-  f.onDispose(() => { hear.removeEventListener("click", tap); stop(); });
-  label();
-  row.append(hear, note);
-  f.controls.append(row);
+    return () => { src.stop(); src.disconnect(); level.disconnect(); p.end(); path = null; };
+  });
+  note(f, "Noise through the same filter.");
 
   update();
   return f.dispose;
