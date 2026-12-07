@@ -18,7 +18,7 @@ export const mount: MountFigure = (el, { still }) => {
     legend: [{ color: COLOR.pine, text: "electrons" }, { color: COLOR.clay, text: "conventional current (+ to −)" }, { color: COLOR.ink, text: "voltage of the source" }],
     controls: [
       { name: "Peak voltage", min: 0, max: 9, step: 0.1, value: 4.5, show: (x) => `${x.toFixed(1)} V` },
-      { name: "Swing", min: 0, max: 2, step: 0.05, value: 0.5, show: (x) => (x === 0 ? "DC" : `${x.toFixed(2)} a second, slowed`) },
+      { name: "Swing (slowed)", min: 0, max: 2, step: 0.05, value: 0.5, show: (x) => (x === 0 ? "DC" : `${x.toFixed(2)} /s`) },
     ],
     draw: ({ g, w, h, values }, sec) => {
       const [peak = 0, hz = 0] = values;

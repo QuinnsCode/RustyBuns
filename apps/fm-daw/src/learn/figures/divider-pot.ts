@@ -23,7 +23,7 @@ export const mount: MountFigure = (el, { still }) => mountFrame(el, {
     const t = still ? 0.15 : sec;
 
     // the pot: a tall resistor from Vin (top) to ground (bottom), the wiper an arrow from the right
-    const px = Math.min(110, w * 0.26), top = 34, bot = h - 34, len = bot - top, wy = bot - (knob / 10) * len;
+    const narrow = w < 520, px = Math.min(110, w * 0.26), top = 34, bot = h - (narrow ? 56 : 34), len = bot - top, wy = bot - (knob / 10) * len;
     g.lineWidth = 10; g.lineCap = "butt";
     g.strokeStyle = COLOR.clay; g.beginPath(); g.moveTo(px, top); g.lineTo(px, wy); g.stroke();
     g.strokeStyle = "#7b5132"; g.beginPath(); g.moveTo(px, wy); g.lineTo(px, bot); g.stroke();
@@ -56,7 +56,7 @@ export const mount: MountFigure = (el, { still }) => mountFrame(el, {
     wave(1, COLOR.dim, 1.5);
     wave(ratio, COLOR.pine, 3);
     const db = ratio > 0 ? `${dbVolts(ratio).toFixed(1).replace("-", "−")} dB` : "silent";
-    const narrow = w < 520, tx = narrow ? w / 2 : (wx0 + wx1) / 2;
+    const tx = narrow ? w / 2 : (wx0 + wx1) / 2;
     text(g, `Vout / Vin = ${ratio.toFixed(3)}  (${db})`, tx, h - 12, { size: 13 });
     text(g, `${narrow ? "R2 with the load" : "R2 and the load in parallel"}: ${si(r2 === 0 ? 0 : (r2 * rl) / (r2 + rl), "Ω")}`, tx, 22, { size: 12, color: COLOR.dim });
   },
