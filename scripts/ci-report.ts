@@ -9,6 +9,7 @@
 //   bun scripts/ci-report.ts --days 3      a shorter window
 //   bun scripts/ci-report.ts --top 5       how many suites the rings section lists (10)
 //   bun scripts/ci-report.ts --no-logs     skip the jobs' logs (no per-test failure names, no slow files)
+//   bun scripts/ci-report.ts --json        no report: the friction numbers as one JSON line (Summary below; flake-checkin.ts, #7261)
 //   bun scripts/ci-report.ts --file        no report: open an issue (label ci-blocker) for each test that failed on
 //                                          3+ PRs in one day of the last day, once per test (ci-blockers.yml, #5566)
 //
@@ -247,7 +248,7 @@ export function minutesBy(rows: { wf: string; jobs: Job[] }[]): { wf: string; ru
   return [...by].map(([wf, e]) => ({ wf, ...e, share: total ? e.min / total : 0 })).sort((a, b) => b.min - a.min);
 }
 
-function perRun(rows: Row[], say: (s: string) => void) {
+function perRun(rows: Row[], say: (s: string) => void): { reruns: number; rerunMin: number; waitMin: number; workMin: number } {
   say("## 1. Runs: queue, wall time, job-minutes\n");
   say(`Every workflow, since they share one concurrent-job ceiling; sections 2 to 5 read only ${WORKFLOWS.join(" and ")}.\n`);
   say("| workflow | runs | created → first job, p50 / p90 | queue wait per run, p50 / p90 (job-min) | wall, p50 / p90 / max | job-min per run, p50 / total |\n|---|---:|---:|---:|---:|---:|");
@@ -307,7 +308,9 @@ function perRun(rows: Row[], say: (s: string) => void) {
     say(`| ${String(i).padStart(2, "0")}:00 | ${m1(mean(h.rq))} / ${pct(h.rq, 1)} | ${m1(mean(h.q))} / ${pct(h.q, 1)} | ${pct(h.r, 1)} | ${td ? `${td.rq} / ${td.r}` : ""} |`);
   });
   const busy = [...running].filter((_, i) => queued[i]! > 0);
+  const totals = { reruns: reruns.length, rerunMin: sum(reruns.map((j) => span(j.started_at, j.completed_at))), waitMin: sum(waits), workMin: sum(js.map((j) => span(j.started_at, j.completed_at))) };
   say(`\nWhile any job was waiting, ${pct(busy, 0.5)} jobs were running at the median (${pct(busy, 0.9)} at p90; ${Math.max(...running)} at the very most, a GitHub burst). That is the account's concurrent-job ceiling: past it a run queues, however fast its tests are. Minutes with a job waiting: ${busy.length} of ${n} (${share(busy.length, n)}).\n`);
+  return totals;
 }
 
 /** The job name without the shard: "test two-fronts 2/4" -> "test two-fronts". */
@@ -402,6 +405,21 @@ async function failures(rows: Row[], using: Map<string, Set<string>>, logs: bool
   if (!big.length) say("| - | none | | | |");
   say("");
   return fails;
+}
+
+/** The friction numbers #7261 tracks, for scripts/flake-checkin.ts: one guard, both ends. */
+export const Summary = obj({
+  days: num(0, 400), failed: num(0, 1e7), untouched: num(0, 1e7), fmDaw: num(0, 1e7), blockers: num(0, 1e7),
+  reruns: num(0, 1e7), rerunMin: num(0, 1e9), waitMin: num(0, 1e9), workMin: num(0, 1e9),
+});
+export type Summary = Of<typeof Summary>;
+
+/** Failed jobs (stopped lanes are already out), the untouched ones, fm-daw's, tests red on 3+ PRs in a day, and the run totals. */
+export function summaryOf(days: number, totals: { reruns: number; rerunMin: number; waitMin: number; workMin: number }, fs: Failed[]): Summary {
+  return {
+    days, failed: fs.length, untouched: fs.filter((f) => f.touched === false).length,
+    fmDaw: fs.filter((f) => /^test fm-daw\b/.test(f.suite)).length, blockers: blockersOf(fs).length, ...totals,
+  };
 }
 
 export type Failed = { suite: string; tests: string[]; touched?: boolean; at: string; pr: number | string; run: number };
@@ -560,7 +578,7 @@ async function rings(rows: Row[], fails: Fail[], using: Map<string, Set<string>>
 if (import.meta.main) {
   help(import.meta.path);
   const argv = process.argv.slice(2), file = argv.includes("--file");
-  const days = Number(argv[argv.indexOf("--days") + 1]) || (file ? 1 : 7), logs = !argv.includes("--no-logs");
+  const days = Number(argv[argv.indexOf("--days") + 1]) || (file ? 1 : 7), logs = !argv.includes("--no-logs"), json = argv.includes("--json");
   const since = Date.now() - days * 86_400_000;
   const [runs, pulls] = await Promise.all([
     Promise.all((file ? WORKFLOWS : [...WORKFLOWS, ...SHARED]).map(async (wf) => (await runsOf(wf, days).catch((e: Error) => {
@@ -581,9 +599,10 @@ if (import.meta.main) {
   say(`# CI report: ${WORKFLOWS.join(" and ")}, last ${days} days\n`);
   const pr = rows.filter((r) => WORKFLOWS.includes(r.wf));
   say(`${rows.length} runs (${[...WORKFLOWS, ...SHARED].filter((w) => rows.some((r) => r.wf === w)).map((w) => `${rows.filter((r) => r.wf === w).length} ${w}`).join(", ")}), ${rows.reduce((n, r) => n + r.jobs.filter(ran).length, 0)} jobs that ran, ${day(new Date(since).toISOString())} to ${day(new Date().toISOString())}${missed ? `; ${missed} runs left out (GitHub wouldn't list their jobs)` : ""}. Times are ${Intl.DateTimeFormat().resolvedOptions().timeZone}. Made by \`bun scripts/ci-report.ts\`.\n`);
-  perRun(rows, say);
+  const totals = perRun(rows, say);
   const jobs = perJob(pr, say);
   const fails = await failures(pr, using, logs, say);
+  if (json) { console.log(JSON.stringify(summaryOf(days, totals, fails.map((f) => ({ ...f, pr: prKey(f.row), run: f.row.run.id }))))); process.exit(0); }
   await suggestions(pr, jobs, fails, using, days, say);
   await rings(pr, fails, using, days, Number(argv[argv.indexOf("--top") + 1]) || 10, logs, say);
   console.log(out.join("\n"));
