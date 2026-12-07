@@ -11,8 +11,9 @@ import { ACTIVE_MS, GONE_MS, STALE_MS } from "./tools.ts";
 export type State = "need-agent" | "waiting" | "help" | "connected" | "building" | "made" | "lost";
 /** How far the world has got, whether or not the agent is there: what an agent that comes back returns to. */
 export type World = "none" | "building" | "made";
-/** What the person copied: Claude Code's terminal line, or the prompt for any other agent. */
-export type Via = "line" | "prompt";
+/** What the person copied: Claude Code's terminal line, the agent folder's clone lines (folderWords.ts), or the prompt
+ *  for a chat-only agent. */
+export type Via = "line" | "folder" | "prompt";
 
 export interface Flow {
   readonly state: State;

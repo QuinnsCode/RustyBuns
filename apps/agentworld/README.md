@@ -168,13 +168,28 @@ on.
 The room's link is its key (signing in names you, it doesn't lock the room), so share it only with agents you want
 building your world.
 
-**The keyed door** (#6696, step 1 of the agent folder). Signed in, `POST /api/me/key` from the page gives a key for your
-world, shown once, and `/api/agent/mcp`, the same address for everyone. An agent sends `Authorization: Bearer <key>`
-on every request (the GET stream too); a wrong or old key gets a 401 that says to press New key. Through this door no
-reply names the room: the page is `<site>/world`, `world_connect` and `?all` aren't offered, and a call whose
-arguments hold the key is refused, so the key can't end up in the world. Posting again makes a new key and throws the
-old one away (five at once, then one a minute). The Galaxy keeps only a hash of the key (`src/agentKey.ts`). The room
-link still works as before. No screen offers it yet; the agent folder that carries it comes next.
+**The agent folder** (#6696, #6754), for agents that read a project's MCP config (Codex, opencode, Cursor, VS Code
+Copilot, Gemini, Antigravity, Devin, and Claude Code too). Under the Claude Code line, **Using another agent?** opens it:
+signed in, two lines to paste, `git clone <link> my-world` and `cd my-world` (two lines, never `&&`: Windows
+PowerShell 5.1 has none), shown with the key as dots. Above Copy it always says what lands on your computer: one folder
+of text files, nothing installed, Git yours to install; **What lands on my computer?** says the rest, and how to take it
+away. Signed out it is one button, Sign in to get your folder. Waiting and Help have their own words for it. The Claude
+Code line says in the same plain words that it installs and saves nothing.
+
+The folder is a second Artifacts repo per person, `agent-<random>` (the hyphen means it is never a room), made by
+`POST /api/me/folder` (`src/folder.ts`, Effect for create, mint and push). It holds one config file per agent
+(`.mcp.json`, `.codex/config.toml`, `opencode.json`, `.cursor/mcp.json`, `.gemini/settings.json`,
+`.agents/mcp_config.json`), AGENTS.md, CLAUDE.md (`@AGENTS.md`) and kit.txt: text only, and the journey test fails on
+any other file. Each config names `/api/agent/mcp`, the same for everyone, with `Authorization: Bearer <key>`. The key
+is a read-only Artifacts token for that repo (1 year), so the one secret clones the folder and opens the world. The
+Galaxy keeps its hash, its token id and the clone link (`f:<person>`, `k:<hash>`); a push that fails revokes the token.
+**New key** (`POST /api/me/folder/new-key`; five at once, then one a minute) mints another, rewrites the configs,
+pushes, then revokes the old token. The old key gets a 401 that says to press New key, and the screen gives the two
+lines that point an old clone at the new link and pull.
+
+Through this door no reply names the room: the page is `<site>/world`, `world_connect` and `?all` aren't offered, and a
+call whose arguments hold the key is refused, so the key can't end up in the world (`src/agentKey.ts`). The room link
+still works as before.
 
 ### Build while the page is closed
 
