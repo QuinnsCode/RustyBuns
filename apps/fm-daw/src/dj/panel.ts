@@ -340,11 +340,7 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
       ioBox.append(names);
     }
   }
-  // the header's buttons in groups, a thin rule between: the set (REC, live), the sound (in and out, the sound card, MIDI),
-  // the library, help (the lesson, settings), the room (who may play, and back to it last). main.ts adds the lesson's cap
-  // to .dj-tg-help and the sound card to .dj-tg-sound
-  const group = (name: string, ...kids: HTMLElement[]) => { const g = el("div", { class: `dj-tg dj-tg-${name}` }); g.append(...kids); return g; };
-  tools.append(group("set", recB, liveB), group("sound", ioB, ...midi.buttons), group("lib", libB), group("help", prefsB), group("room", peopleB, closeB));
+  tools.append(recB, liveB, ioB, libB, ...midi.buttons, prefsB, peopleB, closeB);
   head.append(title, src, ...(room?.card ? [room.card] : []), tools, people, prefsBox, ioBox, liveBox);
   const zoom = el("canvas", { class: "dj-zoom", width: "1200", height: "150", "aria-label": "Both decks' waveforms, around the playheads" });
   // the close-up's zoom: right in to watch a kick race past, out to see the phrase
