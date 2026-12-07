@@ -108,11 +108,15 @@ export interface Moved { ctl: string; hi: number; lo: number }
  * drop at about 1 mA. A diode with no part number, or one not here, is a silicon 1N4148. A remade board (Q Builder)
  * carries its clipper swaps this way, so it plays the same read on its own.
  */
+/** A B5819W Schottky's junction (about 0.25 V at 10 mA): a clipper swap, and the sound wall's gate diode (wall/sims.ts). */
+export const SCHOTTKY_JUNCTION: Junction = { is: 1e-6, n: 1.05 };
+
 export const DIODE_PARTS: Partial<Record<string, Junction>> = {
   "1N4148": { is: 2.52e-9, n: 1.752 },
   "1N34A": { is: 1.4e-7, n: 1.3 },
   "LED-RED-3MM": { is: 5e-18, n: 2 },
   BS170: { is: 2e-10, n: 3 },
+  B5819W: SCHOTTKY_JUNCTION,
 };
 
 /** The units a multi-amp package's pin labels end in. */
