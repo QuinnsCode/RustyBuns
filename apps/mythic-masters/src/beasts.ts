@@ -457,17 +457,47 @@ const FOURS: Record<string, Quad> = {
   zmey: "sprawl", "red-dragon": "sprawl", tatzelwurm: "sprawl", hydra: "sprawl", "ninki-nanka": "sprawl", afanc: "sprawl",
 };
 export function quadOf(id: string): Quad | null { return FOURS[id] ?? null; }
+/** The two-legged kinds (#7352), each after a public-domain motion study, its walk, stand, blow and fall. The apes walk
+ * their own way (`APE`); the winged ones are their own family.
+ * - upright (Muybridge's man walking, plate 1, and a man striking a blow): tall over the hips, the shoulders turning
+ *   against the hips and the arms swinging with the far leg; the weight rests on one leg at a time as it stands.
+ * - hopper (the frog, a kangaroo's hop): squat on folded legs, both feet leaving and landing together, the arms held
+ *   forward; it springs from a deep crouch and lands deep.
+ * - birdleg (an ostrich's and a cassowary's stride; a goat on its hind legs): the body pitched forward over long legs
+ *   that bend back at the hock, long steps, the head carried level; it rears up and kicks. */
+export type Biped = "upright" | "hopper" | "birdleg";
+export const BIPEDS: Record<Biped, { gait: Gait; idle: Idle; strike: Strike; hit: Hit }> = {
+  // a man turns his shoulders into a punch and follows through; a blow knocks him back about as much as anyone
+  upright: { gait: { ...GAIT, bob: 0.03, roll: 0.05, stride: 1, hunch: 0.01, shoulder: 0.08, arms: 0.35, reach: 0.04 }, idle: { breath: 1, shift: 0.008, crouch: 0 },
+    strike: { coil: 1, rear: 0.04, reach: 1.1, twist: 1.4, follow: 1.1, tail: 0.03 }, hit: { flinch: 1.1, shove: 1, sink: 1, land: 1, rise: 0.25 } },
+  // a frog gathers deep on its folded legs and springs the whole body at it; light, it is thrown far and lands deep
+  hopper: { gait: { ...GAIT, bob: 0.07, roll: 0.02, sink: 0.08, stride: 1.2, hunch: 0.08, crouch: 0.07, reach: 0.4 }, idle: { breath: 1.4, shift: 0, crouch: 0.07 },
+    strike: { coil: 2, rear: 0.14, reach: 1.5, twist: 0.4, follow: 0.9, tail: 0.05 }, hit: { flinch: 1, shove: 1.3, sink: 1.2, land: 1.5, rise: 0.15 } },
+  // a long-legged biped rears back on its hocks and kicks forward, its tail swinging to balance it
+  birdleg: { gait: { ...GAIT, bob: 0.02, roll: 0.03, stride: 1.25, hunch: 0.12, crouch: 0.04, shoulder: 0.02, arms: 0.15, reach: 0.25 }, idle: { breath: 1, shift: 0.005, crouch: 0.03 },
+    strike: { coil: 0.8, rear: 0.22, reach: 1.2, twist: 0.6, follow: 1.15, tail: 0.08 }, hit: { flinch: 1.2, shove: 1.1, sink: 0.8, land: 0.9, rise: 0.22 } },
+};
+/** Each two-footed walker's kind, by the body its legend gives it. */
+const TWOS: Record<string, Biped> = {
+  curupira: "upright", dokkaebi: "upright", "dover-demon": "upright", "fresno-nightcrawler": "upright", hidebehind: "upright",
+  leshy: "upright", mapinguari: "upright", minotaur: "upright", oni: "upright", tanuki: "upright", troll: "upright",
+  yeti: "upright", gryla: "upright",
+  chupacabra: "hopper", kappa: "hopper", "loveland-frogman": "hopper",
+  "lizard-man": "birdleg", rougarou: "birdleg", tikbalang: "birdleg", krampus: "birdleg", kallikantzaros: "birdleg",
+};
+export function bipedOf(id: string): Biped | null { return TWOS[id] ?? null; }
+function kindOf(id: string) { const q = quadOf(id), b = bipedOf(id); return q ? QUADS[q] : b ? BIPEDS[b] : null; }
 /** Who walks their own way; the rest walk the plain way. The agropelter's arms are rubber hoses on purpose (the owner, #7198). */
 /** A hare's bound (#7291, Muybridge's rabbit): each step a hop, the back arched over the hinds, the body hardly rolling. */
 const HARE: Gait = { ...GAIT, bob: 0.08, roll: 0.02, sink: 0.05, stride: 1.2, hunch: 0.06, crouch: 0.04 };
 /** The hopping hares: they bound at every pace past a step. */
 const HARES = new Set(["jackalope", "wolpertinger"]);
-export function bounds(id: string): boolean { return HARES.has(id); }
+export function bounds(id: string): boolean { return HARES.has(id) || bipedOf(id) === "hopper"; }
 const GAITS: Record<string, Gait> = { sasquatch: APE, agropelter: { ...APE, hose: 1 }, jackalope: HARE, wolpertinger: HARE };
-export function gaitOf(id: string): Gait { const q = quadOf(id); return GAITS[id] ?? (q ? QUADS[q].gait : GAIT); }
-export function idleOf(id: string): Idle { const q = quadOf(id); return q ? QUADS[q].idle : IDLE; }
-export function strikeOf(id: string): Strike { const q = quadOf(id); return q ? QUADS[q].strike : STRIKE; }
-export function hitOf(id: string): Hit { const q = quadOf(id); return q ? QUADS[q].hit : HIT; }
+export function gaitOf(id: string): Gait { return GAITS[id] ?? kindOf(id)?.gait ?? GAIT; }
+export function idleOf(id: string): Idle { return kindOf(id)?.idle ?? IDLE; }
+export function strikeOf(id: string): Strike { return kindOf(id)?.strike ?? STRIKE; }
+export function hitOf(id: string): Hit { return kindOf(id)?.hit ?? HIT; }
 /** A rubber-hose arm: how much looser its spring is (times the archetype's), how much further than a bone it may swing,
  * and how much of its trail (the spring's lag, not the walk's reach) the bones below the shoulder take again, shared
  * out between them, so the arm curls behind the shoulder rather than swinging stiff. */
@@ -1095,7 +1125,8 @@ export class Puppet {
         const tall = h * s, pace = speed / tall;
         const ff = FOOTFALL[this.bound ? "bound" : pace < PACES.trot ? "walk" : pace < PACES.gallop ? "trot" : "gallop"];
         // the patterns are for four feet; two feet (or two sets) always alternate, one down while the other swings
-        const four = this.feet.length === 4, air = four ? ff.air : Math.min(ff.air, TWO_AIR);
+        // a two-footed hopper (#7352) lifts both feet together and lands them together, the way a frog does
+        const four = this.feet.length === 4, hop = this.bound && !four, air = four || hop ? ff.air : Math.min(ff.air, TWO_AIR);
         // a foot is down for (1 - air) of the span, half ahead of its hip and half behind: short legs take quicker steps
         // rather than plant a foot past what the leg reaches (the hips may sink only so far to meet it)
         const flat = Math.min(...this.feet.map((q) => Math.sqrt(Math.max(0, (LEG_FLAT * q.reach) ** 2 - q.hip.y ** 2)))) * s;
@@ -1103,13 +1134,13 @@ export class Puppet {
         this.cycle = (this.cycle + (speed * dt) / span) % 1;
         const passed = (o: number) => (was <= this.cycle ? o > was && o <= this.cycle : o > was || o <= this.cycle);
         for (const ft of this.feet) {
-          const o = four ? ff.at[ft.place]! : ft.place === 0 || ft.place === -1 ? 0 : 0.5;
+          const o = four ? ff.at[ft.place]! : hop ? 0 : ft.place === 0 || ft.place === -1 ? 0 : 0.5;
           if (passed(o)) this.waiting.add(ft);
         }
         // a due foot already stepping is done; on fewer or more than four feet, it waits until another foot is down
         for (const ft of this.waiting) {
           if (ft.t < 1) this.waiting.delete(ft);
-          else if (four || this.feet.some((q) => q !== ft && q.t >= 1 && !lift.has(q))) { lift.add(ft); this.waiting.delete(ft); }
+          else if (four || hop || this.feet.some((q) => q !== ft && q.t >= 1 && !lift.has(q))) { lift.add(ft); this.waiting.delete(ft); }
         }
         for (const ft of lift) {
           ft.from.copy(ft.planted);
