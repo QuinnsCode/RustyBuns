@@ -75,7 +75,43 @@ test.skipIf(!hasChrome)("open an Explore lesson from the Learn board, play its t
   }
 });
 
+// The making boards track (#7423): the "Make a board" card lists its five lessons in order; its first lesson's toy
+// lights the net you pick on Q Dist's real board, and its real version is the schematic lesson.
 // "Make it loud" (#7422): its card lists the sound lessons; the sound toy is silent until Play, a pitch change reads
+test.skipIf(!hasChrome)("open the Make a board track's first lesson, pick a net on its toy, and follow it to the real version", async () => {
+  const tab = await openTab(chrome.cdp, { w: 360, h: 760 });
+  const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
+  const until = (what: string, expr: string) => waitFor(tab, what, expr, 30_000, undefined, 100);
+  const card = `'.lb-path[data-path="explore-boards"]'`;
+  try {
+    await load(chrome.cdp, tab, `${vite.url}door.html`, 0);
+    await tab.eval(`localStorage.setItem("qollab-studio:quality", "low"); localStorage.removeItem("qollab-studio:learn-view")`);
+    await load(chrome.cdp, tab, `${vite.url}door.html`, 0);
+    await until("the Learn board's quiz", "!!document.querySelector('.sector[data-sector=learn] .lb-skip')");
+    await page(`document.querySelector(".lb-skip").click()`);
+    await until("the Make a board card", `!!document.querySelector(${card} + ":not(.soon)")`);
+    const ids = await page<string[]>(`(() => { const d = document.querySelector(${card}); d.open = true; return [...d.querySelectorAll("a[data-lesson]")].map((a) => a.dataset.lesson); })()`);
+    expect(ids).toEqual(["explore-schematic", "explore-route", "explore-layers", "explore-fab", "explore-solder"]);
+
+    await page(`(setTimeout(() => document.querySelector(${card} + ' a[data-lesson="explore-schematic"]').click(), 0), 0)`);
+    await until("the lesson", "!!window.qlearn && window.qlearn.state().lesson === 'explore-schematic'");
+    expect((await page<{ parts: string[] }>("qlearn.state()")).parts).toEqual(["toy", "steps", "try", "real"]);
+    const toy = `document.querySelector('.lc-big[data-figure-id="toy-nets"]')`;
+    await until("the toy", `${toy}.dataset.figure === "on"`);
+    expect(await page<string>(`${toy}.querySelector(".lf-read").textContent`)).toContain("Pins on it3");
+    // ground joins 13 of the board's pins
+    await page(`${toy}.querySelector('.lf-seg button[data-id="GND"]').click()`);
+    expect(await page<string>(`${toy}.querySelector(".lf-read").textContent`)).toContain("Pins on it13");
+    expect(await page<number>("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
+
+    expect(await page<string>(`document.querySelector(".lc-real a[data-real]").getAttribute("href")`)).toBe("/learn.html?lesson=schematic-netlist");
+    await page(`(setTimeout(() => document.querySelector(".lc-real a[data-real]").click(), 0), 0)`);
+    await until("the real version", "!!window.qlearn && window.qlearn.state().lesson === 'schematic-netlist'");
+  } finally {
+    await tab.close();
+  }
+});
+
 // out in waves a second, Stop stops it, and the real version is the decibels lesson.
 test.skipIf(!hasChrome)("open a Make it loud lesson, play its sound only on a press, and follow it to the real version", async () => {
   const tab = await openTab(chrome.cdp, { w: 360, h: 760 });
