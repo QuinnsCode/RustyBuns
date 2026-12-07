@@ -16,7 +16,7 @@ import { addCommands } from "@rustybuns/util/commands";
 import { check, obj, oneOf, str } from "@rustybuns/util/guard";
 import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { SKIN } from "./guest-list.ts";
-import { lessonsDone } from "./lessons-done.ts";
+import { learnDone, lessonsDone } from "./lessons-done.ts";
 import { mountLearnBoard } from "./learn-board.ts";
 import { COURSE_PAGE, DOOR, LESSONS, type LearnPath, type Lesson, PATHS, pathOf, savedHref, SECTORS, STUDIO_START, type PathId } from "./paths.ts";
 import { appsIn, folded, isPinned, Layout, layoutOf, moved, opened, pinned, starred, TABS, type Place, type SectionId, type TabId } from "./green-room-layout.ts";
@@ -398,7 +398,7 @@ function drawLearn() {
   // the paths under it, the tune-your-view quiz on a first visit (learn-board.ts); an open path is its trail of stops
   const board = document.createElement("div");
   board.className = "lb"; box.append(board);
-  mountLearnBoard(board, { body: (p) => trail(p, done, next) });
+  mountLearnBoard(board, { body: (p) => trail(p, learnDone(), next) });
 }
 /** A path's lessons as legs of stops, the done ones ticked and the next one marked. */
 function trail(p: LearnPath, done: readonly string[], next: Lesson | undefined) {

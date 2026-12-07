@@ -2,6 +2,7 @@
 // (everything before an event) and EVENT (the live show), and under each its apps with an icon, a short name, what you
 // do there, and the page it opens on, at that app's first step. Pure: the page is src/front.ts.
 import { ACCENT, FRESH_SCHEME, mainOf, shade } from "./scheme.ts";
+import { CONCEPT_LESSONS, conceptHref, type ConceptPath } from "./learn/concept.ts";
 
 export type SectorId = "learn" | "studio" | "event";
 export interface Sector {
@@ -104,15 +105,24 @@ export type LessonGroup = { say: string; lessons: readonly Lesson[] };
 /** One of Learn's paths: its lessons in groups, like the course's. A path with no lessons yet is a "coming soon" card;
  *  the content PRs (#7358 to #7361) only fill in `groups`. The tune-your-view quiz (src/learn-view.ts) orders them. */
 export interface LearnPath { id: string; name: string; why: string; level: PathLevel; subject: Subject; groups: readonly LessonGroup[] }
+/** A path's concept lessons (src/learn/concept.ts, one file each in src/learn/lessons/) as its "How it works" group of
+ *  ordinary lesson cards: each opens on /learn.html. */
+function conceptGroups(path: ConceptPath): LessonGroup[] {
+  const lessons = CONCEPT_LESSONS.filter((l) => l.path === path).map((l): Lesson => ({
+    id: l.id, name: l.title, does: l.wonder.say, href: conceptHref(l.id), on: "learn", signIn: false, minutes: l.minutes,
+    learn: l.steps.flatMap((s) => (s.term ? [`What "${s.term.word}" means`] : [])).slice(0, 3), canNow: l.canNow,
+  }));
+  return lessons.length ? [{ say: "How it works", lessons }] : [];
+}
 export const LEARN_PATHS: readonly LearnPath[] = [
   { id: "setup", name: "Set up the gear", why: "Plug in, set levels and run a PA, checked on the real gear as you go.", level: "path", subject: "setup", groups: LESSON_GROUPS },
-  { id: "ee", name: "Electrical engineering", why: "The circuits: from one part to a 100 W power stage.", level: "path", subject: "ee", groups: [] },
-  { id: "physics", name: "Solid-state physics", why: "Why a diode does what it does: atoms, bands and junctions.", level: "path", subject: "physics", groups: [] },
-  { id: "boards", name: "Computer engineering", why: "Make the boards: schematic, layout, fab files and solder.", level: "path", subject: "boards", groups: [] },
-  { id: "explore-setup", name: "Make it loud", why: "Plug things in and hear what each box does.", level: "explore", subject: "setup", groups: [] },
-  { id: "explore-ee", name: "Circuits", why: "Light an LED, make a speaker buzz.", level: "explore", subject: "ee", groups: [] },
-  { id: "explore-physics", name: "Inside a part", why: "See what is inside a diode, and why it squashes a wave.", level: "explore", subject: "physics", groups: [] },
-  { id: "explore-boards", name: "Make a board", why: "Draw a circuit and see it become a real board.", level: "explore", subject: "boards", groups: [] },
+  { id: "ee", name: "Electrical engineering", why: "The circuits: from one part to a 100 W power stage.", level: "path", subject: "ee", groups: conceptGroups("ee") },
+  { id: "physics", name: "Solid-state physics", why: "Why a diode does what it does: atoms, bands and junctions.", level: "path", subject: "physics", groups: conceptGroups("physics") },
+  { id: "boards", name: "Computer engineering", why: "Make the boards: schematic, layout, fab files and solder.", level: "path", subject: "boards", groups: conceptGroups("boards") },
+  { id: "explore-setup", name: "Make it loud", why: "Plug things in and hear what each box does.", level: "explore", subject: "setup", groups: conceptGroups("explore-setup") },
+  { id: "explore-ee", name: "Circuits", why: "Light an LED, make a speaker buzz.", level: "explore", subject: "ee", groups: conceptGroups("explore-ee") },
+  { id: "explore-physics", name: "Inside a part", why: "See what is inside a diode, and why it squashes a wave.", level: "explore", subject: "physics", groups: conceptGroups("explore-physics") },
+  { id: "explore-boards", name: "Make a board", why: "Draw a circuit and see it become a real board.", level: "explore", subject: "boards", groups: conceptGroups("explore-boards") },
 ];
 export const learnPathOf = (id: string) => LEARN_PATHS.find((p) => p.id === id) ?? null;
 
