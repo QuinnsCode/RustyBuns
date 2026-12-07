@@ -64,6 +64,21 @@ track recorded through it plays at The Event, and the rig planned in the Event P
 
 **Missing:** gain staging on a mixing desk, and why a room rings (gain staging is taught on the guitar rig). The lessons need the sesh's gear room, so a page with no World (plain `vite`) can't take them.
 
+**Next: paths, planned 2026-12-06.** Learn grows from one course into paths. The tone is formal and taught, and still fun. Each
+lesson is checked on our real tools, and the circuits are all in the audio range (20 Hz to 20 kHz), so simple models hold.
+
+| Path | Level | What it teaches | Runs on | Issue |
+|---|---|---|---|---|
+| Set up the gear | path | Today's 13 lessons, unchanged | gear room, the tools | — |
+| Electrical engineering | path | Parts, then circuit basics, then audio circuits, then 100 W power: output stages, speaker loads, load boxes | Q Builder, Q Amp's circuits, the bench | [#7358](https://github.com/QuinnsCode/RustyBuns/issues/7358) |
+| Solid-state physics | path | Why parts behave as they do: bands, doping, the PN junction, forward drop, Zener and avalanche breakdown, saturation, tubes | explorers tied to the parts in our circuits | [#7359](https://github.com/QuinnsCode/RustyBuns/issues/7359) |
+| Computer engineering | path | Making the boards: schematic, layout, Gerbers, soldering, firmware | the tscircuit boards, Q Builder, wall kits | [#7360](https://github.com/QuinnsCode/RustyBuns/issues/7360) |
+| Explore | explore | The same subjects for kids to high school, sorted by subject; each lesson links to the full lesson in the matching path | toys and pictures | [#7361](https://github.com/QuinnsCode/RustyBuns/issues/7361) |
+
+How the paths are shown ([#7356](https://github.com/QuinnsCode/RustyBuns/issues/7356), which goes first): the first visit
+asks a short "tune your view" quiz that you can skip, and it puts the paths you picked on top. A "See everything" switch is
+always there, and so is "Tune my view again".
+
 ## 2. STUDIO: QDAW
 
 **Who:** a producer who wants a music maker in the browser, with no install and no account.
