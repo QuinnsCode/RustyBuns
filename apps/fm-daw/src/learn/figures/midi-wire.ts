@@ -56,7 +56,7 @@ export const mount: MountFigure = (el, { still }) => {
         const x = xs + i * cell;
         if (byte === undefined) continue;
         g.fillStyle = pal.line; g.fillRect(Math.round(x), hi - 4, 1, lo - hi + 8);
-        font(g, 10); g.fillStyle = pal.soft; g.textAlign = "center";
+        font(g, 11); g.fillStyle = pal.soft; g.textAlign = "center";
         g.fillText(i === 0 ? "start" : i === 9 ? "stop" : `bit ${i - 1}`, x + cell / 2, lo + 16);
       }
       // the top bit's cell: a box round it, clay for a status byte, teal for data
@@ -100,5 +100,6 @@ export const mount: MountFigure = (el, { still }) => {
   show();
   redraw();
   frameLoop(f, still, (dt) => { bits += dt * 6; if (bits > total() + 9) bits = 0; redraw(); });
+  el.dataset.figure = "on";
   return f.dispose;
 };

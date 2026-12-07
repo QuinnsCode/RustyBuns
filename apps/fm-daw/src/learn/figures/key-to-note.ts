@@ -44,14 +44,14 @@ export const mount: MountFigure = (el, { still }) => {
     const lanes = ["switch (example keyboard)", "scan (example keyboard)", "debounce (example keyboard)", "MIDI wire, 31 250 baud: 0.96 ms", "the same 30 bits, zoomed", "Q Keys"];
     const laneH = narrow ? 72 : 58, top = 16;
     const yOf = (i: number) => top + i * laneH + 22;
+    // a tick every millisecond
+    font(g, 11); g.fillStyle = pal.soft; g.textAlign = "center";
+    for (let ms = 0; ms <= end; ms += end > 20 ? 5 : 1) { g.fillText(`${ms}`, X(ms), c.h - 6); g.fillStyle = pal.line; g.fillRect(X(ms), top, 1, c.h - top - 20); g.fillStyle = pal.soft; }
+    g.textAlign = "right"; g.fillText("ms", x1, c.h - 18);
     lanes.forEach((name, i) => {
       font(g, 12, 600); g.fillStyle = pal.text; g.textAlign = "left";
       g.fillText(name, lx, top + i * laneH + 12);
     });
-    // a tick every millisecond
-    font(g, 10); g.fillStyle = pal.soft; g.textAlign = "center";
-    for (let ms = 0; ms <= end; ms += end > 20 ? 5 : 1) { g.fillText(`${ms}`, X(ms), c.h - 6); g.fillStyle = pal.line; g.fillRect(X(ms), top, 1, c.h - top - 20); g.fillStyle = pal.soft; }
-    g.textAlign = "right"; g.fillText("ms", x1, c.h - 18);
     // 1. the switch's contact, drawn up to the playhead
     const y1 = yOf(0), hi = y1, lo = y1 + 24;
     g.strokeStyle = HOLE; g.lineWidth = 2; g.beginPath();
@@ -110,5 +110,6 @@ export const mount: MountFigure = (el, { still }) => {
   on();
   // the playhead runs the whole line in 8 s, rests 2 s, and starts again
   frameLoop(f, still, (dt) => { const end = Math.max(12, Math.ceil(tl.gateAt + 2)); now += (dt * end) / 8; if (now > end * 1.25) now = 0; redraw(); });
+  el.dataset.figure = "on";
   return f.dispose;
 };

@@ -93,7 +93,7 @@ export const mount: MountFigure = (el, { still }) => {
     g.fillText(`pad ${Math.round(j.pad)} °C`, x + 10, top + thick + 18);
     g.textAlign = "right"; g.fillText(`leg ${Math.round(j.leg)} °C`, x + w - 10, legTop + 4);
     g.textAlign = "center"; g.fillStyle = pal.soft; font(g, 11);
-    g.fillText(j.wetPad > 0.5 ? "wetted: a smooth fillet" : j.solder > 0.05 ? "not wetted: a ball, a gap under it" : "", cx, y + h - 6);
+    g.fillText(j.wetPad > 0.05 ? "wetted: a smooth fillet" : j.solder > 0.05 ? "not wetted: a ball, a gap under it" : "", cx, y + h - 6);
   };
 
   const { redraw } = figureCanvas(f, "Two solder joints in cross-section, heating and melting", (w) => (w < 520 ? w * 1.25 : w * 0.5), (cv) => {
@@ -120,5 +120,6 @@ export const mount: MountFigure = (el, { still }) => {
     step(cold, t, dt, iron, MELT[alloy], false);
     redraw(); show();
   });
+  el.dataset.figure = "on";
   return f.dispose;
 };

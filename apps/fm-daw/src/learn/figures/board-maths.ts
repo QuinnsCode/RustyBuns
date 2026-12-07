@@ -24,6 +24,9 @@ export function traceAmps(widthMm: number, riseC: number, thickMm = 0.035): numb
   return K_OUTER * riseC ** 0.44 * areaMil2 ** 0.725;
 }
 
+/** A trace width for the page: two decimals, three under 0.01 mm (0.05 A needs about 0.005 mm, not "0.00 mm"). */
+export const mmText = (mm: number) => `${mm.toFixed(mm < 0.01 ? 3 : 2)} mm`;
+
 /** A copper sheet's resistance per square, in milliohms: ρ / t. Any square of it, of any size, has this resistance. */
 export const sheetMilliohms = (thickMm = 0.035) => (COPPER.rho / (thickMm / 1000)) * 1000;
 
