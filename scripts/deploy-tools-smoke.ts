@@ -19,6 +19,13 @@ const check = (what: string, ok: boolean, detail = "") => {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
   if (!ok) fails.push(detail ? `${what}\n${detail}` : what);
 };
+// One spelling per path: realpathSync.native expands Windows 8.3 short names (tmpdir() can be
+// C:\Users\RUNNER~1\...) that the JS realpath keeps, and Windows paths compare case-blind.
+const real = (p: string) => {
+  const r = realpathSync.native(p);
+  return process.platform === "win32" ? r.toLowerCase() : r;
+};
+const under = (p: string, dir: string) => !!p && existsSync(p) && real(p).startsWith(real(dir));
 const run = (args: string[], cwd = app) => {
   const r = Bun.spawnSync([process.execPath, ...args], { cwd, env, stdout: "pipe", stderr: "pipe" });
   return { code: r.exitCode, out: r.stdout.toString() + r.stderr.toString() };
@@ -51,8 +58,8 @@ try {
   const stat = lstatSync(link, { throwIfNoEntry: false });
   check(`.rustybuns/node_modules is a link${process.platform === "win32" ? " (junction)" : ""}`, !!stat?.isSymbolicLink());
   const sets = join(home, "tools", "deploy");
-  const target = stat ? realpathSync(link) : "";
-  check("the link points into the tools folder", target.startsWith(realpathSync(sets)), target);
+  const target = stat ? realpathSync.native(link) : "";
+  check("the link points into the tools folder", under(target, sets), target);
   check("the set is marked done", existsSync(join(link, ".rustybuns-tools")));
 
   // Resolved from the stack's folder, as the generated alchemy.run.ts does.
@@ -60,7 +67,7 @@ try {
   for (const name of ["alchemy", "@alchemy.run/cloudflare"]) {
     const r = run(["-e", `console.log(Bun.resolveSync(${JSON.stringify(`${name}/package.json`)}, ${JSON.stringify(stackDir)}))`], stackDir);
     const where = r.out.trim();
-    check(`${name} resolves through the link`, r.code === 0 && (where.includes(join(".rustybuns", "node_modules")) || where.startsWith(realpathSync(sets))), r.out);
+    check(`${name} resolves through the link`, r.code === 0 && (where.includes(join(".rustybuns", "node_modules")) || under(where, sets)), `${r.out}\ntools folder: ${real(sets)}`);
   }
   const imp = run(["-e", `const m = await import("alchemy"); console.log(typeof m)`], stackDir);
   check("alchemy imports from the stack's folder", imp.code === 0 && imp.out.includes("object"), imp.out);
