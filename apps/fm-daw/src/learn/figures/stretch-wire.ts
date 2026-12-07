@@ -2,7 +2,8 @@
 // resistance R = ρL/A changes; the current I = V/R and the heat P = VI follow at once, and the wire glows with the
 // power it turns to heat. Canvas 2D.
 import { ohm, wireOhms } from "./ee-maths.ts";
-import { COLOR, mountFrame, si, text } from "./ee-kit.ts";
+import { COLOR, mountFrame, text } from "./ee-kit.ts";
+import { si } from "./figure-maths.ts";
 import type { MountFigure } from "./index.ts";
 
 /** Dot speed for each ampere, in wire lengths per second (much faster than real drift, so it can be seen). */

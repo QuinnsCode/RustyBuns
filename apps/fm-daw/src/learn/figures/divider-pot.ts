@@ -2,7 +2,8 @@
 // it is a voltage divider. Turn the knob and the output wave shrinks; lower the next stage's input resistance and it
 // loads the divider, so the wave shrinks more. Canvas 2D.
 import { dbVolts, potDivider } from "./ee-maths.ts";
-import { COLOR, mountFrame, si, text } from "./ee-kit.ts";
+import { COLOR, mountFrame, text } from "./ee-kit.ts";
+import { si } from "./figure-maths.ts";
 import type { MountFigure } from "./index.ts";
 
 const POT = 500e3;

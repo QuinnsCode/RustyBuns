@@ -22,7 +22,7 @@ const LOW = 30, HIGH = 120;
 
 export const mount: MountFigure = (el, { still }) => mountFrame(el, {
   still,
-  height: "clamp(360px,60vw,440px)",
+  height: (w) => (w < 520 ? 380 : 440),
   label: "A ladder of sound levels from 30 to 120 dB SPL. Beside it, the sound power on a straight scale and the level in decibels.",
   legend: [{ color: COLOR.clay, text: "level in dB: even steps" }, { color: COLOR.pine, text: "power on a straight scale" }],
   controls: [{ name: "Sound level", min: LOW, max: HIGH, step: 1, value: 90, show: (x) => `${x} dB SPL` }],

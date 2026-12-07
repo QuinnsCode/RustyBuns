@@ -1,7 +1,8 @@
 // The voltage-current lesson's wonder (#7358): a closed loop, a source and a 1 kΩ resistor. Turn the voltage up and the
 // electrons go round faster; give the source a swing and it becomes AC: the electrons rock back and forth, the current
 // arrow flips, and the trace beside it marks the peak, the peak-to-peak and the RMS. Canvas 2D.
-import { arrow, COLOR, mountFrame, si, text } from "./ee-kit.ts";
+import { arrow, COLOR, mountFrame, text } from "./ee-kit.ts";
+import { si } from "./figure-maths.ts";
 import type { MountFigure } from "./index.ts";
 
 const R = 1000;
@@ -13,7 +14,7 @@ export const mount: MountFigure = (el, { still }) => {
   const dots = Array.from({ length: 36 }, (_, i) => i / 36);
   return mountFrame(el, {
     still,
-    height: "clamp(340px,52vw,400px)",
+    height: (w) => (w < 520 ? 340 : 400),
     label: "A loop with a source and a 1 kΩ resistor. Electrons go round it one way, the conventional current arrow points the other way, and a trace shows the voltage over time.",
     legend: [{ color: COLOR.pine, text: "electrons" }, { color: COLOR.clay, text: "conventional current (+ to −)" }, { color: COLOR.ink, text: "voltage of the source" }],
     controls: [
