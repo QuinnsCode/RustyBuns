@@ -134,7 +134,7 @@ Figures ready to use (each has a legend, sliders and a readout; the top of each 
 
 Run the show's stops (the crew line on the Learn map): a stop is a concept lesson like the rest, built on our gear
 catalog and the gear package's checkers. The Speakers stop is `wire-a-stack`, in the Electrical engineering path after
-`speaker-load` (its "why"). A flow step can link to a stop only once the door's Learn landing reaches it ([#7429](https://github.com/QuinnsCode/RustyBuns/issues/7429)).
+`speaker-load` (its "why"). The Crew flow's Speakers step opens it; the door's Learn landing lists it under Stops on the walks ([#7429](https://github.com/QuinnsCode/RustyBuns/issues/7429)).
 
 ## 2. STUDIO: QDAW
 

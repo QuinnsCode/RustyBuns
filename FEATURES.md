@@ -1180,6 +1180,7 @@ The Speakers stop on Run the show, for crew: Wire a stack (`/learn.html?lesson=w
 
 <details><summary>More</summary>
 
+- The Crew flow's Speakers step on the door opens it, and the door's Learn landing lists it under Stops on the walks.
 - The lesson is `src/learn/lessons/wire-a-stack.ts`, the figure `src/learn/figures/stack-wiring.ts` on the shared figure frame. Its sums are the gear package's own `series`, `parallel`, `ampWatts` and `minLoad` (the patch checker's), and `sinePower` from `amp-maths.ts` for the volts and amps on the cable: no new maths.
 - Each simplification is stated where it is made: nominal ohms (not a box's real lowest impedance), the amp's watts between its ratings estimated on a straight line in 1/Z, and the cable's resistance left out. It says plainly that a load under the floor can overheat or shut down an amp and that a tube head must never run with no load.
 
