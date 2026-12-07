@@ -35,7 +35,7 @@ export const mount: MountFigure = (el, { still }) => {
   const rescan = () => { for (let r = 0; r < N; r++) seen[r] = seenOnRow(held(), r, diodes > 0); };
   rescan();
 
-  const { redraw } = figureCanvas(f, "The clock, the program, the output pin and the key matrix", (w) => (w < 520 ? w * 2.05 : w * 0.6), (c) => {
+  const { redraw } = figureCanvas(f, "The clock, the program, the output pin and the key matrix", (w) => (w < 520 ? w * 1.85 : w * 0.6), (c) => {
     const g = c.ctx, narrow = c.w < 520, W = c.w, H = c.h;
     g.fillStyle = pal.bg; g.fillRect(0, 0, W, H);
     // 1. the clock: a square wave sliding left as the tick's time runs on (acc is how far into this tick we are)

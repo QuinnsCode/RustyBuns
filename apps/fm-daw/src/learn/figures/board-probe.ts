@@ -70,7 +70,7 @@ export const mount: MountFigure = (el, { still }) => {
     if (red.x === 0 && red.y === 0) { red.x = a.x; red.y = a.y; }
     red.x += (a.x - red.x) * k; red.y += (a.y - red.y) * k; black.x += (b.x - black.x) * k; black.y += (b.y - black.y) * k;
 
-    const narrow = w < 520, top = narrow ? 64 : 48;
+    const narrow = w < 520, top = 64;
     const bf = fit(board.box, 8, top, w - 16, h - top - 8), X = bf.px, Y = bf.py;
     g.fillStyle = LOOK.sky; g.fillRect(0, 0, w, h);
     g.fillStyle = LOOK.board; g.beginPath(); g.roundRect(X(board.box[0]), Y(board.box[3]), (board.box[2] - board.box[0]) * bf.s, (board.box[3] - board.box[1]) * bf.s, 6); g.fill();
@@ -88,7 +88,7 @@ export const mount: MountFigure = (el, { still }) => {
       g.fillStyle = LOOK.hole; g.beginPath(); g.arc(X(p.x), Y(p.y), Math.max(1, (p.drill * bf.s) / 2), 0, 7); g.fill();
     }
     // the meter, top left, and its leads to the probe tips
-    const mx = 12, my = 8, mw = Math.min(w - 24, 330), mh = top - 16;
+    const mx = 12, my = 8, mw = Math.min(w - 24, 430), mh = top - 16;
     const lead = (px: number, py: number, color: string) => {
       g.strokeStyle = color; g.lineWidth = 2; g.beginPath(); g.moveTo(mx + mw * (color === LOOK.clay ? 0.7 : 0.85), my + mh);
       g.quadraticCurveTo(X(px) + 30, (my + mh + Y(py)) / 2, X(px), Y(py)); g.stroke();
@@ -100,10 +100,10 @@ export const mount: MountFigure = (el, { still }) => {
     const mohm = squares.get(s.i) ?? 0;
     const reading = volts ? (v === null ? "floats" : `${v.toFixed(2)} V DC`) : `${mohm < 1 ? "< 1" : mohm.toFixed(0)} mΩ: beep`;
     g.fillStyle = LOOK.clayLit; g.font = `700 ${narrow ? 15 : 17}px ui-monospace,monospace`; g.textAlign = "left"; g.textBaseline = "middle";
-    g.fillText(reading, mx + 10, my + (narrow ? 14 : mh / 2));
+    g.fillText(reading, mx + 10, my + 14);
     g.fillStyle = LOOK.dim; g.font = "500 12px system-ui,sans-serif";
     const label = volts ? why : `${s.n.named ? s.n.name : s.n.pins.slice(0, 2).join(", ")}: same net`;
-    if (narrow) g.fillText(label, mx + 10, my + 34); else { g.textAlign = "right"; g.fillText(label, mx + mw - 10, my + mh / 2); }
+    g.fillText(label, mx + 10, my + 34);
     g.textBaseline = "alphabetic";
   };
   return mountFrame(el, {
