@@ -4,6 +4,7 @@
 //
 //   git clone --depth 1 --filter=blob:none --sparse https://github.com/QuinnsCode/RustyBuns.git
 //   cd RustyBuns
+//   git sparse-checkout add scripts
 //   bun run get voxmodel
 //
 // this checks out apps/<app>, the shared folders every app uses (packages, patches, scripts), and any other app
@@ -17,10 +18,13 @@ import { $ } from "bun";
 const SHARED = ["packages", "patches", "scripts"];
 const SKIP = new Set(["node_modules", "dist", ".rustybuns", ".wrangler", ".venv", "target"]);
 const CODE = /\.(ts|tsx|js|mjs|cjs|jsx|json|html|css|toml)$/;
+/** Tests only run in the repo, and a JSON file that isn't config is data (a catalog, a level) that names paths as text: neither needs the app it names. */
+const LISTS_ONLY = /(^|\/)(tests?|__tests__)\/|\.(test|spec)\.[a-z]+$|(?<!(^|\/)(package|tsconfig[^/]*|[^/]*\.config))\.json$/;
 
 /** What one file points at in other apps: `imports` it loads as code, `files` it only names (data, assets). */
 export function refsIn(file: string, text: string, apps: ReadonlySet<string>, self: string): { imports: Set<string>; files: Set<string> } {
   const imports = new Set<string>(), files = new Set<string>();
+  if (LISTS_ONLY.test(file)) return { imports, files };
   const appOf = (spec: string): string | null => {
     if (spec.startsWith("apps/")) return spec.split("/")[1] ?? null;
     if (!spec.startsWith("../")) return null;

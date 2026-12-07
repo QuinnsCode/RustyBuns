@@ -55,7 +55,7 @@ Open a file, edit a line, start an agent on a branch, review and merge it.
 
 ```sh
 git clone --depth 1 --filter=blob:none --sparse https://github.com/QuinnsCode/RustyBuns.git
-cd RustyBuns && bun run get codesplitter          # this app and what it needs, not all 50
+cd RustyBuns && git sparse-checkout add scripts && bun run get codesplitter          # this app and what it needs, not all 50
 cd apps/codesplitter
 bun run desktop                                  # the app, in a window
 ```

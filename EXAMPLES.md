@@ -15,6 +15,7 @@ Games, music makers and 3D tools you can run on your own computer. This page cov
    ```
    git clone --depth 1 --filter=blob:none --sparse https://github.com/QuinnsCode/RustyBuns.git
    cd RustyBuns
+   git sparse-checkout add scripts
    ```
 
 That's it. Now pick an app. Under each app, the **Start it** box begins with `bun run get <app>`. That line downloads that app (and any app it needs), and installs only its parts. You can get as many apps as you want, one at a time. To see the list, type `bun run get`.
