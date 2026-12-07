@@ -721,7 +721,7 @@ async function land(env: Env, owner: string, repo: string, p: Plan, tip: string,
  * back over it. repos.git_seen is main's tip as the app last knew it (set when
  * the repo's made, see seeGit; its own commits move it, see archive.ts, and so
  * do syncs and this): the commits since came in from outside, and land in open
- * files as line edits by the owner (only the owner gets a remote that writes),
+ * files as line edits by `by`: the pusher, the owner unless the ssh door says (#7096),
  * merged into any live edits. Where those touch the same lines (or lines right
  * beside them) it's a clash (#788): the edits here stay as they are, the file
  * goes in repos.git_clash with the pushed commit, and its commit here waits for
@@ -730,8 +730,8 @@ async function land(env: Env, owner: string, repo: string, p: Plan, tip: string,
  * empty git's baseline. Not for a repo with private lines: no push back is offered there.
  * Its other branches open codeSplitter branches (landBranches, #7068).
  */
-export function landPushes(env: Env, owner: string, repo: string): Promise<void> {
-  return inTurn(owner, repo, () => landNow(env, owner, repo).finally(() => landBranches(env, owner, repo)));
+export function landPushes(env: Env, owner: string, repo: string, by = owner): Promise<void> {
+  return inTurn(owner, repo, () => landNow(env, owner, repo, by).finally(() => landBranches(env, owner, repo)));
 }
 /**
  * landPushes for a read that only wants to be up to date, not to write (the branch list, #7145): it waits up to
@@ -753,7 +753,7 @@ function inTurn(owner: string, repo: string, run: () => Promise<void>): Promise<
   next.finally(() => { if (landing.get(key) === next) landing.delete(key); }).catch(() => {});
   return next;
 }
-async function landNow(env: Env, owner: string, repo: string) {
+async function landNow(env: Env, owner: string, repo: string, by: string) {
   const r = await repoRow<{ artifact: string | null; branch: string | null; crew_artifact: string | null; git_seen: string | null; git_clash: string | null }>(env, owner, repo, "artifact, branch, crew_artifact, git_seen, git_clash");
   if (!r?.artifact || r.crew_artifact) return;
   const g = await gitRead(env, owner, repo, r.artifact), tip = g && await g.tip(r.branch ?? "main");
@@ -765,7 +765,7 @@ async function landNow(env: Env, owner: string, repo: string) {
     const changes = await liveChanges(env, owner, repo, g, seen, tip);
     const message = (await g.subject(tip)) || `pushed ${tip.slice(0, 7)}`;
     for (const p of changes.plans) {
-      await land(env, owner, repo, p, tip, owner, message);
+      await land(env, owner, repo, p, tip, by, message);
       // A file that clashed before takes this push's lines when that side is picked.
       if (clashes[p.path]) clashes[p.path] = tip;
     }

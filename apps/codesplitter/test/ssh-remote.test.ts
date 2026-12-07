@@ -17,7 +17,7 @@ async function sh(cmd: string[], cwd: string) {
 }
 
 describe("ssh remote lookup", () => {
-  test("read for whoever may see it, write for the owner, a push lands in the files, and the reason for each no", async () => {
+  test("read for whoever may see it, write for whoever may write, a push lands in the files, and the reason for each no", async () => {
     const call = await local({ GH_CLI: "off", SSH_GATE_SECRET: SECRET });
     for (const u of ["ana", "bo", "cy"]) await post(call, u, "/api/login", { name: u });
     expect((await post(call, "ana", "/api/repos", { name: "lab", visibility: "public" })).status).toBe(201);
@@ -48,8 +48,8 @@ describe("ssh remote lookup", () => {
     await sh(["git", "fetch", "-q", "origin", "main"], bo);
     expect(await sh(["git", "show", "FETCH_HEAD:README"], bo)).toBe("hello");
 
-    // Write is the owner's alone: a crew member is pointed at a branch, a stranger can only read.
-    expect(await lookup("bo", "ana/lab", "write")).toEqual({ status: 403, text: "only the owner pushes over ssh: the crew's changes go on a branch" });
+    // Write is for whoever may write (#7096): crew bo gets a token, a stranger can only read.
+    expect((await lookup("bo", "ana/lab", "write")).status).toBe(200);
     expect(await lookup("cy", "ana/lab", "write")).toEqual({ status: 403, text: "you can read it but not push to it" });
 
     // ana pushes, and the push comes into the file here as her edit.

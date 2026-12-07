@@ -53,13 +53,13 @@ async function app(cloud: boolean) {
 }
 
 /** Change README in `dir` and commit it as ana would on her laptop. */
-async function edit(dir: string, text: string) {
+async function edit(dir: string, text: string, who = "Ana") {
   writeFileSync(join(dir, "README"), `${text}\n`);
-  await sh(["git", "-c", "user.name=Ana", "-c", "user.email=ana@example.com", "commit", "-qam", text], dir);
+  await sh(["git", "-c", `user.name=${who}`, "-c", `user.email=${who.toLowerCase()}@example.com`, "commit", "-qam", text], dir);
 }
 
-/** The ssh door on this machine: git-serve.sh as sshd's forced command for ana, its lookup the app served over HTTP. */
-async function sshDoor(call: Awaited<ReturnType<typeof local>>) {
+/** The ssh door on this machine: git-serve.sh as sshd's forced command for `user`, its lookup the app served over HTTP. */
+async function sshDoor(call: Awaited<ReturnType<typeof local>>, user = "ana") {
   const site = Bun.serve({
     hostname: "127.0.0.1", port: 0,
     fetch: async (req) => {
@@ -71,7 +71,7 @@ async function sshDoor(call: Awaited<ReturnType<typeof local>>) {
   writeFileSync(join(dir, "gate.env"), `LOOKUP_URL=http://127.0.0.1:${site.port}/api/ssh/remote\nGATE_SECRET=${SECRET}\n`);
   // git runs `ssh <host> "git-receive-pack '/ana/lab.git'"`; sshd would hand that command to the forced one.
   const ssh = join(dir, "ssh");
-  writeFileSync(ssh, `#!/bin/sh\nfor a; do last=$a; done\nSSH_ORIGINAL_COMMAND=$last GATE_ENV=${join(dir, "gate.env")} exec sh ${SERVE} ana\n`);
+  writeFileSync(ssh, `#!/bin/sh\nfor a; do last=$a; done\nSSH_ORIGINAL_COMMAND=$last GATE_ENV=${join(dir, "gate.env")} exec sh ${SERVE} ${user}\n`);
   chmodSync(ssh, 0o755);
   return { env: { GIT_SSH_COMMAND: ssh }, url: "ssh://git@codesplitter.local/ana/lab.git", stop: () => site.stop(true) };
 }
@@ -100,6 +100,32 @@ describe("a push over ssh:// on Cloudflare", () => {
       await edit(dir, "a rewrite");
       await expect(sh(["git", "push", "-q", "--force", "origin", "main"], dir, door.env)).rejects.toThrow();
       expect(await cloud.lines()).toEqual(want);
+    } finally { door.stop(); }
+  });
+
+  test("a crew member's push to main lands as their own edits; a branch, or main once protected, is turned away", async () => {
+    const cloud = await app(true);
+    await post(cloud.call, "bo", "/api/login", { name: "bo" });
+    await post(cloud.call, "ana", "/api/repos/ana/lab/collaborators", { name: "bo" });
+    const door = await sshDoor(cloud.call, "bo");
+    try {
+      const dir = mkdtempSync(join(tmpdir(), "cs-ssh-bo-"));
+      await sh(["git", "clone", "-q", door.url, dir], tmpdir(), door.env);
+      await edit(dir, "hello from bo", "Bo");
+      await sh(["git", "push", "-q", "origin", "main"], dir, door.env);
+      expect(await cloud.lines()).toEqual([["hello from bo", "bo"]]);
+
+      // A git branch of bo's would open as the owner's: the door sends bo to the app for it.
+      await sh(["git", "checkout", "-q", "-b", "idea"], dir);
+      await edit(dir, "an idea", "Bo");
+      await expect(sh(["git", "push", "-q", "origin", "idea"], dir, door.env)).rejects.toThrow(/open a branch in the app/);
+
+      // With main protected, bo's push to it is turned away too, and nothing moves.
+      expect((await cloud.call("ana", "/api/repos/ana/lab/protect", { method: "PUT", body: JSON.stringify({ on: true }) })).status).toBe(200);
+      await sh(["git", "checkout", "-q", "main"], dir);
+      await edit(dir, "bo on a protected main", "Bo");
+      await expect(sh(["git", "push", "-q", "origin", "main"], dir, door.env)).rejects.toThrow(/main is protected/);
+      expect(await cloud.lines()).toEqual([["hello from bo", "bo"]]);
     } finally { door.stop(); }
   });
 
