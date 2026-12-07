@@ -14,12 +14,12 @@ import type { MountFigure } from "./index.ts";
 
 interface File { name: string; say: string; text: string; color: string; drill?: boolean }
 const FILES: File[] = [
-  { name: "Edge_Cuts.gbr", say: "the outline: where the board is cut", text: edge, color: "#e8d9a8" },
+  { name: "Edge_Cuts.gbr", say: "the outline: where the board is cut", text: edge, color: LOOK.edge },
   { name: "F_Cu.gbr", say: "top copper", text: fcu, color: LOOK.top },
   { name: "B_Cu.gbr", say: "bottom copper", text: bcu, color: LOOK.bottom },
   { name: "F_Mask.gbr", say: "top solder mask: the openings", text: fmask, color: "#3fbf7f" },
   { name: "F_SilkScreen.gbr", say: "top silkscreen: the white print", text: fsilk, color: LOOK.silk },
-  { name: "drill-L1-L2.drl", say: "the drill file (Excellon): every hole", text: drill, color: "#ff8f6b", drill: true },
+  { name: "drill-L1-L2.drl", say: "the drill file (Excellon): every hole", text: drill, color: LOOK.drill, drill: true },
 ];
 /** Each file cut into the commands a reader takes one at a time: a Gerber's words end in * (or sit between % signs),
  *  a drill file's are its lines. `end` is where the command ends in the text. */
