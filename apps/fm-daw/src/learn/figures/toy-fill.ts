@@ -6,7 +6,7 @@
 // step by step from the push left across the resistor; the drawing is not to scale and says so. A trace under it draws
 // the push across the plates. Presets: data-ohms="4700|22000" (default 4700), data-mode="fill|empty" (default fill).
 import { choice, dataPick, ELECTRON, HOLE, legendItem, note, palette, setReadout } from "./figure-ui.ts";
-import { battery, flowDots, history, resistor, say, toyFrame, toyHeight, traceLine, wires } from "./toy-kit.ts";
+import { battery, flowDots, resistor, say, toyFrame, toyHeight, trace, traceLine, wires } from "./toy-kit.ts";
 
 const VOLTS = 9, FARADS = 100e-6, SIZES = ["4700", "22000"] as const, SPEED = 90, DOTS = 10;
 const ohmsText = (r: string) => `${Number(r) / 1000} kΩ`;
@@ -18,8 +18,9 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   // a still frame: one resistor-times-capacitor into filling (or emptying)
   let v = opts.still ? (filling ? VOLTS * (1 - Math.exp(-1)) : VOLTS * Math.exp(-1)) : filling ? 0 : VOLTS, off = 0;
   const amps = () => ((filling ? VOLTS : 0) - v) / ohms();
-  const past = history(240, 1 / 30, v);
+  const past = trace(240, 1 / 30, () => v);
   if (opts.still) past.fill((ago) => { const k = Math.max(0, 1 - ago / (ohms() * FARADS)); return filling ? VOLTS * (1 - Math.exp(-k)) : VOLTS * Math.exp(-k); });
+  else past.fill();
 
   const { f, redraw } = toyFrame(el, {
     name: "A battery, a resistor and a capacitor in a loop, filling or emptying",
@@ -29,7 +30,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
       // small steps, so the 0.47 s fill stays smooth however long a frame takes
       for (let s = 0; s < 4; s++) v += (amps() / FARADS) * (dt / 4);
       off += (amps() / most) * SPEED * dt;
-      past.add(dt, v);
+      past.advance(dt);
       read();
     },
     draw: ({ ctx: g, w, h }) => {
@@ -54,7 +55,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
       else say(g, "battery out: a plain wire", x0 + 12, ym, { px: 12, color: pal.soft, align: "left" });
       const caption = filling ? (v > VOLTS * 0.99 ? "full: the plates push back as hard as the battery" : "filling: fast at first, then slower") : v < 0.09 ? "empty" : "emptying: the electrons go back round";
       say(g, caption, w / 2, y1 + 22, { px: 12, color: pal.soft });
-      traceLine(g, pal, past.vals, { x0: 12, y0: h * 0.77 + 12, x1: w - 12, y1: h - 8 }, -0.6, VOLTS * 1.45, HOLE);
+      traceLine(g, pal, past, { x0: 12, y0: h * 0.77 + 12, x1: w - 12, y1: h - 8 }, -0.6, VOLTS * 1.45, HOLE);
       say(g, "push across the plates, the last 8 seconds", w / 2, h * 0.77 + 2, { px: 11, color: pal.soft });
     },
   });
@@ -65,7 +66,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     if (!opts.still) return;
     const from = v, to = filling ? VOLTS : 0, tau = ohms() * FARADS;
     past.fill((ago) => (ago > 7.9 ? from : to + (from - to) * Math.exp(-(7.9 - ago) / tau)));
-    v = past.vals[past.vals.length - 1]!;
+    v = past.ago(0);
   };
   let said = "";
   const read = () => {
