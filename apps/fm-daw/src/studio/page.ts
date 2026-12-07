@@ -22,6 +22,7 @@ import { boothMiddle, builtLink, DECOR, DECOR_KINDS, OUTDOOR_DECOR, type DecorKi
 import { BuildView, type Hit, type WallsMode } from "./build-view.ts";
 import { footprint, gearPlace } from "./gear-wall.ts";
 import type { Side, SpotKind, StudioDef } from "./room.ts";
+import type { SplatFrame } from "./splat-frame.ts";
 import { ROOM_LIST } from "./rooms/index.ts";
 import { acoustics, BANDS, impulse, MATERIAL_IDS, MATERIALS, type Material, PLAIN, wallMaterial } from "./sound.ts";
 import { surface, wallSurface } from "./look.ts";
@@ -804,12 +805,15 @@ function partyDo(d: Done): boolean {
   render();
   return d.ok;
 }
-/** The open party's venue (#5933): a ShareSplat capture of the real place, round every scene, and how it sits. */
+/** The open party's venue (#5933): a ShareSplat capture of the real place, or a splat room put online through it (#6772),
+ *  round every scene, and how it sits. */
 function venueRows(): string {
   const v = room.venue, drawn = build?.venue.state;
-  const note = !v ? "Put the place online with ShareSplat (a walk round it, every wall), paste its link here, and every scene is laid out inside it."
-    : drawn?.state === "failed" ? `The capture would not load: ${drawn.why}` : drawn?.state === "loading" ? "Loading the capture" : "Every scene stands in this venue. Size, height and turn line it up with the seats.";
+  const isRoom = v?.frame === "room";
+  const note = !v ? "Put the place online with ShareSplat (a walk round it, every wall), or drop a Splat Rooms room's 3dgs_compressed.ply on it, paste its link here, and every scene is laid out inside it."
+    : drawn?.state === "failed" ? `The ${isRoom ? "room" : "capture"} would not load: ${drawn.why}` : drawn?.state === "loading" ? `Loading the ${isRoom ? "room" : "capture"}` : "Every scene stands in this venue. Size, height and turn line it up with the seats.";
   return `<h2>Venue</h2>
+      <div class="row"><label>What it is<select id="venue-frame"><option value="capture"${isRoom ? "" : " selected"}>A capture of a place</option><option value="room"${isRoom ? " selected" : ""}>A splat room</option></select></label></div>
       <div class="row"><label>ShareSplat link<input id="venue-link" value="${esc(v?.src ?? "")}" placeholder="https://sharesplat.notryanquinn.workers.dev/p/..."></label></div>
       <div class="row"><label>Size<input id="venue-scale" type="number" step="0.1" min="0.05" max="100" value="${v?.scale ?? 1}"></label><label>Height (m)<input id="venue-y" type="number" step="0.1" min="-50" max="50" value="${v?.at[1] ?? 0}"></label><label>Turn (deg)<input id="venue-yaw" type="number" step="15" value="${Math.round(((v?.yaw ?? 0) * 180) / Math.PI)}"></label></div>
       <div class="row"><button type="button" id="venue-set">${v ? "Update venue" : "Use venue"}</button>${v ? `<button type="button" id="venue-drop">No venue</button>` : ""}</div>
@@ -908,7 +912,7 @@ function renderParty() {
   document.getElementById("version-save")?.addEventListener("click", () => partyDo(saveVersion(parties, val("version-note"), Date.now())));
   document.getElementById("venue-set")?.addEventListener("click", () => {
     const src = venueSrc(val("venue-link")), num = (id: string, d: number) => Number.isFinite(parseFloat(val(id))) ? parseFloat(val(id)) : d;
-    partyDo(src ? setVenue(parties, { src, scale: num("venue-scale", 1), at: [room.venue?.at[0] ?? 0, num("venue-y", 0), room.venue?.at[2] ?? 0], yaw: (num("venue-yaw", 0) * Math.PI) / 180 })
+    partyDo(src ? setVenue(parties, { src, scale: num("venue-scale", 1), at: [room.venue?.at[0] ?? 0, num("venue-y", 0), room.venue?.at[2] ?? 0], yaw: (num("venue-yaw", 0) * Math.PI) / 180, ...(val("venue-frame") === "room" ? { frame: "room" as const } : {}) })
       : { ok: false, store: parties, why: "That isn't a ShareSplat link: paste the link it gave you when you put the capture online" });
   });
   document.getElementById("venue-drop")?.addEventListener("click", () => partyDo(setVenue(parties, null)));
@@ -1009,12 +1013,12 @@ const harness = {
       };
     },
     make: (name: string, when: number | null = null) => ({ ok: partyDo(makeParty(parties, name, when, room)), why }),
-    /** Lay every scene out in a captured venue (any ShareSplat link), or none; `land` its ground's heights when they are
-     *  known already (else they are read off the capture once it is in). */
-    venue: (link: string | null, place: { scale?: number; at?: [number, number, number]; yaw?: number; land?: HeightMap } = {}) => {
+    /** Lay every scene out in a captured venue (any ShareSplat link), or none; `frame: "room"` when the link is a splat
+     *  room (#6772); `land` its ground's heights when they are known already (else they are read off the capture once it is in). */
+    venue: (link: string | null, place: { scale?: number; at?: [number, number, number]; yaw?: number; frame?: SplatFrame; land?: HeightMap } = {}) => {
       const src = link === null ? null : venueSrc(link);
       if (link !== null && !src) return { ok: false, why: "not a ShareSplat link" };
-      return { ok: partyDo(setVenue(parties, src ? { src, scale: place.scale ?? 1, at: place.at ?? [0, 0, 0], yaw: place.yaw ?? 0, ...(place.land ? { land: place.land } : {}) } : null)), why };
+      return { ok: partyDo(setVenue(parties, src ? { src, scale: place.scale ?? 1, at: place.at ?? [0, 0, 0], yaw: place.yaw ?? 0, ...(place.frame === "room" ? { frame: "room" as const } : {}), ...(place.land ? { land: place.land } : {}) } : null)), why };
     },
     open: (id?: string) => ({ ok: partyDo(open(parties, id)), why }),
     drop: (id: string) => ({ ok: partyDo(dropParty(parties, id)), why }),
