@@ -4,6 +4,5 @@ import { cloudflare } from "@cloudflare/vite-plugin";
 
 export default defineConfig({
   plugins: [cloudflare({ viteEnvironment: { name: "worker" } }), redwood()],
-  // Server-rendered pages and forms: no client bundle.
-
+  // Server-rendered pages and forms. rwsdk's client build still needs src/client.tsx (a stub, never loaded by the pages).
 });

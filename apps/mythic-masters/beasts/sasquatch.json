@@ -6,6 +6,9 @@
   "feet": 2,
   "wings": 0,
   "budget": 8000,
+  "rig": {
+    "resolution": 160
+  },
   "root": "chest",
   "material": "fur",
   "blend": 0.03,

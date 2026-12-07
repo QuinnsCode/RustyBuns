@@ -1,3 +1,4 @@
+| tscircuit-desktop | `build desktop` (a heavy Vite app plus a Rust engine; desktop only) |
 # borg
 
 > **What it proves:** the local twins behave like Cloudflare, not just look like it. One small Worker uses every binding once, and the same suite checks it on the desktop host and on a deploy. One of the [Rusty Buns](../../README.md#see-it-work) examples; all of them are in [EXAMPLES.md](../../EXAMPLES.md).
@@ -64,7 +65,7 @@ Slim borg checks each primitive once. What's left for it: the edge run on a Free
 
 ## Fatty borg
 
-`bun fatty.ts [app...]` lists the steps for codeSplitter, park-hide-seek and agent-office and runs nothing. `bun fatty.ts --run` does them, on demand or weekly, never per PR, because it costs money.
+`bun fatty.ts [app...]` lists the steps for codeSplitter, tscircuit-desktop, park-hide-seek and agent-office and runs nothing. `bun fatty.ts --run` does them, on demand or weekly, never per PR, because it costs money.
 
 | App | Steps |
 |---|---|

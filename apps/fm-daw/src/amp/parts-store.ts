@@ -35,7 +35,7 @@ const stored = (): unknown => {
     if (!isRecord(kept) || kept.edits || !isRecord(old) || !old.edits) return kept;
     // Written at once: Q Builder's next save of its own store leaves the edits out.
     const moved = check(Parts, { ...kept, edits: old.edits });
-    if (moved) localStorage.setItem(PARTS_KEY, JSON.stringify(moved));
+    if (moved) put(moved);
     return moved ?? kept;
   } catch { return {}; }
 };
@@ -61,7 +61,13 @@ export function readParts(raw?: string | null): Parts {
   return parts;
 }
 
-const put = (p: Parts) => localStorage.setItem(PARTS_KEY, JSON.stringify(p));
+/** The raw value of the key this page last wrote or took from another page; undefined until `onParts` listens. */
+let took: string | null | undefined;
+function put(p: Parts) {
+  const raw = JSON.stringify(p);
+  localStorage.setItem(PARTS_KEY, raw);
+  took = raw;
+}
 
 /** Every pedal's knobs and swaps, written only if this page changed them since it last read or wrote them. A save of
  *  the page's old copy (a Q Amp footswitch just after Q Builder's swap, before its `storage` event lands) then never
@@ -89,7 +95,17 @@ export function writeEdits(pedal: string, edits: readonly Edit[]): void {
   try { put({ ...p, edits: kept }); } catch { /* private window or full: not kept, fine */ }
 }
 
-/** Calls `then` with the parts whenever another page (a tab of Q Amp or Q Builder) changes them. */
+/** Calls `then` with the parts whenever another page (a tab of Q Amp or Q Builder) changes them. Chrome can change a
+ *  tab's copy of the store and fire no `storage` event: one queued while the page is frozen, or one in flight when it
+ *  reloads its copy after dropping it to save memory (a busy CI runner). So a look at the key every half second
+ *  catches a change no event brought (#7172). */
 export function onParts(then: (p: Parts) => void): void {
-  window.addEventListener("storage", (e) => { if (e.key === PARTS_KEY || e.key === null) then(readParts(e.newValue)); });
+  const take = (raw: string | null) => { took = raw; then(readParts(raw)); };
+  try { took ??= localStorage.getItem(PARTS_KEY); } catch { return; }
+  window.addEventListener("storage", (e) => { if (e.key === PARTS_KEY || e.key === null) take(e.key === null ? null : e.newValue); });
+  setInterval(() => {
+    let raw: string | null;
+    try { raw = localStorage.getItem(PARTS_KEY); } catch { return; }
+    if (raw !== took) take(raw);
+  }, 500);
 }

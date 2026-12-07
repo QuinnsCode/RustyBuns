@@ -6,6 +6,7 @@
   "nextFight": "Next live fight in {clock}",
   "untilThen": ". Until then, a sample fight.",
   "pastFights": "Past fights",
+  "downloadTitle": "Download this fight to open in Excalidraw",
   "noneYet": "None yet. Each live fight lands here when it ends.",
   "askTitle": "Pick the next fight",
   "askSub": "Post something for them to draw. The prompt with the most reactions this hour is the next live fight.",

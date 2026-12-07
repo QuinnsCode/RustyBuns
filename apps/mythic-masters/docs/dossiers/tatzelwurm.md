@@ -42,8 +42,8 @@ Region 37, **The Alps** (Europe, coming-soon, mountains).
 | File | What | Size |
 |---|---|---|
 | `beasts/tatzelwurm.json` | the sheet: body, palette, parts (`bun run beasts tatzelwurm` builds it) | 24 KB |
-| `public/models/tatzelwurm.glb` | the model: 1 mesh, 2,654 vertices | 364 KB |
-| `public/models/tatzelwurm.rig.json` | the rig: 4 feet | 116 KB |
+| `public/models/tatzelwurm.glb` | the model: 1 mesh, 2,550 vertices | 362 KB |
+| `public/models/tatzelwurm.rig.json` | the rig: 4 feet | 114 KB |
 | `public/art/tatzelwurm-bw.jpg` | card, black and white: Johann Jakob Scheuchzer, Public domain | 87 KB |
 | card, colour | | **missing** |
 | `refs/tatzelwurm.json` | 6 reference pictures (credits; pictures fetched, not committed) | 2 KB |

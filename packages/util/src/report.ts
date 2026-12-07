@@ -98,12 +98,15 @@ function keepClear(root: HTMLElement, flag: HTMLElement): () => void {
   const dock = () => {
     const slot = phone.matches ? document.querySelector<HTMLElement>("[data-eq-flag]") : null;
     if (!slot) return false;
-    const w = `${flag.offsetWidth}px`, h = `${flag.offsetHeight}px`;
+    // The slot takes the flag's box as drawn, rounded up: a skin that tilts the flag (Skate) or a 2x screen's fonts make it a
+    // fraction bigger than offsetWidth says, and the slot is the header's tallest item, so a short slot left the flag over its edge (#7167).
+    const f = flag.getBoundingClientRect(), w = `${Math.ceil(f.width)}px`, h = `${Math.ceil(f.height)}px`;
     if (slot.style.width !== w || slot.style.height !== h) Object.assign(slot.style, { width: w, height: h });
-    const at = slot.getBoundingClientRect(), f = flag.getBoundingClientRect();
+    const at = slot.getBoundingClientRect();
     if (!at.width || at.top < 8 || at.bottom > innerHeight - 8) return false;
-    root.style.setProperty("--eq-lift", `${Math.round(f.bottom - at.bottom)}px`);
-    root.style.setProperty("--eq-shift", `${Math.round(f.right - at.right)}px`);
+    // Lifted and shifted to the fraction, so the flag's bottom-right meets the slot's exactly.
+    root.style.setProperty("--eq-lift", `${f.bottom - at.bottom}px`);
+    root.style.setProperty("--eq-shift", `${f.right - at.right}px`);
     return true;
   };
   const place = () => {

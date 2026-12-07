@@ -855,6 +855,12 @@
         },
         {
           "kind": "place",
+          "what": "Harrisville: the roofless ironstone shell of a ghost town's paper mill, its brick stack and the stone cellar holes of its houses, pitch pines grown up inside them.",
+          "at": "section:1:3",
+          "status": "built"
+        },
+        {
+          "kind": "place",
           "what": "Rivers and streams the colour of tea from the cedar swamps, running out dark into the bay.",
           "status": "built"
         },
@@ -922,7 +928,13 @@
         },
         {
           "kind": "craft",
-          "what": "Cedar shingles, wood-fired glass, cranberry scoops, a diner on the highway with a neon sign that hums.",
+          "what": "Split cedar shingles stacked to dry by a Piney's shed, and a diner by the road with a neon sign that hums.",
+          "at": "section:1:5",
+          "status": "built"
+        },
+        {
+          "kind": "craft",
+          "what": "Wood-fired glass and cranberry scoops.",
           "status": "idea"
         },
         {

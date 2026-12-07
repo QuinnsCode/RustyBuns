@@ -47,9 +47,9 @@ Goats found drained of blood in Puerto Rico in 1995 gave the goat-sucker its nam
 
 | File | What | Size |
 |---|---|---|
-| `beasts/jackalope.json` | the sheet: body, palette, parts (`bun run beasts jackalope` builds it) | 7 KB |
-| `public/models/jackalope.glb` | the model: 1 mesh, 2,667 vertices | 231 KB |
-| `public/models/jackalope.rig.json` | the rig: 4 feet | 110 KB |
+| `beasts/jackalope.json` | the sheet: body, palette, parts (`bun run beasts jackalope` builds it) | 8 KB |
+| `public/models/jackalope.glb` | the model: 1 mesh, 2,658 vertices | 230 KB |
+| `public/models/jackalope.rig.json` | the rig: 4 feet | 109 KB |
 | `public/art/jackalope-bw.jpg` | card, black and white: Robert Bénard, Public domain | 13 KB |
 | `public/art/jackalope-color.jpg` | card, colour: Joris Hoefnagel, Public domain | 21 KB |
 | `refs/jackalope.json` | 6 reference pictures (credits; pictures fetched, not committed) | 2 KB |

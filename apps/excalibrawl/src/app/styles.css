@@ -55,6 +55,7 @@ h2 { margin: 32px 0 8px; font-size: 18px; }
 .react:hover:not(:disabled) { border-color: var(--ink); }
 .react.on { border-color: var(--hot); color: var(--hot); background: color-mix(in srgb, var(--hot) 10%, transparent); }
 .react:disabled { opacity: 0.6; cursor: default; }
+.download { margin-top: 10px; text-decoration: none; }
 .react-note { flex-basis: 100%; color: var(--dim); font-size: 13px; }
 
 .ask .sub { margin-top: 0; }

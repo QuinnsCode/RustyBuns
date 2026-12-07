@@ -21,12 +21,13 @@ const APP = join(import.meta.dir, "..");
 const OUT = join(APP, "docs/dossiers");
 const at = (p: string) => join(APP, p);
 
-// Where each beast stands against the house look (docs/ART-STYLE.md, #5759): the models to copy, the pilots
-// rebuilt on the kit, the five to check against the style; every other beast is still in an older look.
+// Where each beast stands against the house look (docs/ART-STYLE.md): the models to copy, the pilots rebuilt on the
+// kit, the beasts rebuilt from a reference picture (#7198), the four to check against the style; every other beast is
+// still in an older look.
 const LOOK: Record<string, string> = {
   hodag: "house model", squonk: "house model", jackalope: "house model",
   kelpie: "house pilot", minotaur: "house pilot", nessie: "house pilot",
-  agropelter: "check vs style", tatzelwurm: "check vs style", chimera: "check vs style", sphinx: "check vs style", snallygaster: "check vs style",
+  agropelter: "rebuilt from reference", tatzelwurm: "check vs style", chimera: "check vs style", sphinx: "check vs style", snallygaster: "check vs style",
 };
 const lookOf = (id: string) => LOOK[id] ?? "older look";
 
@@ -179,7 +180,7 @@ writeFileSync(join(OUT, "README.md"), [
   "every file it owns, and whether it starts up. Written by `bun run dossier` from the roster, the sheets and the",
   "files; don't edit them by hand, run it again.",
   "",
-  `**${rows.length - failing.length} of ${rows.length} start up.** Look: ${looks} (docs/ART-STYLE.md, #5759).`,
+  `**${rows.length - failing.length} of ${rows.length} start up.** Look: ${looks} (docs/ART-STYLE.md, #7198).`,
   "",
   "| # | Cryptid | Tier | Region | Look | Model | Refs | Trail | Starts up | Still missing |",
   "|---|---|---|---|---|---|---|---|---|---|",

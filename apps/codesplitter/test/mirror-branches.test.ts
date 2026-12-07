@@ -1,7 +1,7 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { git, pushBranch, upstreamMessages } from "../src/mirror.ts";
+import { git, landPushes, pushBranch, upstreamMessages } from "../src/mirror.ts";
 import type { Exec } from "../src/agent-run.ts";
 import { drained } from "../src/ci-runner.ts";
 import { root, up, sh, post, get, sync, file, editHere, upstreamRewrite, mirrored, upstreamCommit, upLog, commit, upShow } from "./mirror-kit.ts";
@@ -349,4 +349,23 @@ describe("mirrors: branches and this copy's own git", () => {
     expect([runs.map((r: any) => r.status), log]).toEqual([["passed"], expect.stringContaining("$ grep -q tidied README")]);
     await drained("ana", "up");
   });
+});
+
+// #7145: a landing that never finishes (on CI a git whose end Bun never heard, #7155) held up every branch read
+// behind it in the repo's queue, and the test reading them hung to its timeout. A read waits a while, then answers.
+test("a branch list answers while a landing for its repo is stuck", async () => {
+  const call = await mirrored("stuck");
+  // A landing whose database doesn't answer sits first in ana/up's queue, as a stuck git did.
+  let free = () => {};
+  const held = new Promise<null>((ok) => { free = () => ok(null); });
+  const stuck = landPushes({ DB: { prepare: () => ({ bind: () => ({ first: () => held }) }) } } as any, "ana", "up");
+  try {
+    const at = Date.now();
+    const list = await get(call, "/api/repos/ana/up/branches");
+    expect(Array.isArray(list)).toBe(true);
+    expect(Date.now() - at).toBeLessThan(10_000);
+  } finally {
+    free();
+    await stuck.catch(() => {});
+  }
 });
