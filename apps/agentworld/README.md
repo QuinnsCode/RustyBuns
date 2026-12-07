@@ -181,7 +181,7 @@ link still works as before. No screen offers it yet; the agent folder that carri
 With the page open, the page holds the world and runs every call. With no page open, the room's server makes the same
 change to the saved world itself (the same Schema, `apply` and undo, `src/run.ts`), and the next page opened is given
 it. A call that comes while a page is being given it waits until it has been, so it is made on that world, never lost
-under it (`greet` in `src/relay.ts`; the page takes both from one queue, `src/agent.ts`; #7137). Nothing runs the code there, so the reply says so instead of reporting errors:
+under it (`greet` in `src/relay.ts`; the page takes both from one queue, `src/agent.ts`; #7137). It is given once: a page whose socket opens again before it has saved is not handed it over what the agent wrote since (`Home.waiting`, #7144). Nothing runs the code there, so the reply says so instead of reporting errors:
 
 ```
 $ curl -sS --data-binary @world.js <room>/build
