@@ -1243,7 +1243,7 @@ Learn's Computer engineering path has four lessons on how a circuit becomes a bo
 
 - The figures read the kit in `apps/fm-daw/circuits/q-dist/` (`src/learn/figures/board-data.ts`): pads and copper from `pcb.svg`, the outline from `Edge_Cuts.gbr`, the netlist from `q-dist.circuit.json` through the simulator's own guards. They draw the Gerbers with Q Builder's reader (`src/kit/gerber.ts`). A board's layer stack in 3D (`@rustybuns/models/cutaways`) is a step figure in two of the lessons.
 - The maths is in `src/learn/figures/board-maths.ts`: IPC-2221's trace width rule of thumb, a copper sheet's resistance, and how a return current spreads. `test/board-lessons.test.ts` checks it, and checks that Q Dist's copper joins exactly the nets of its netlist.
-- The lessons state what they found on our boards. Fixing it is #7394.
+- Q Dist's board passes a typical low-cost fab: 0.3 mm vias in 0.6 mm pads (a 0.15 mm ring), and C7, its 100 nF, 2.8 mm from U1's V+ pin. `scripts/pcb.ts` fails any pedal or wall board with a smaller via or a pedal chip whose 100 nF is more than 5 mm away (#7394); the other kits are regenerated one board at a time (#7499). The lessons say what the first layout got wrong.
 
 </details>
 
