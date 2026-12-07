@@ -1286,6 +1286,7 @@
       "name": "@rustybuns/util",
       "version": "0.1.12",
       "dependencies": {
+        "@noble/post-quantum": "^0.7.1",
         "@rustybuns/ui": "workspace:*",
         "postal-mime": "^4.2.1",
       },
