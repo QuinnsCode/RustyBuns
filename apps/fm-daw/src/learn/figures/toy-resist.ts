@@ -50,7 +50,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   const settle = () => { if (opts.still) needle = amps() / full; };
   const read = () => setReadout(f, [["Resistor", ohmsText(ohms())], ["Push", `${push.toFixed(1)} V`], ["Flow", `${(amps() * 1000).toFixed(1)} mA`]]);
   choice(f, "Resistor", SIZES.map((id) => ({ id, words: ohmsText(Number(id)) })), size, (id) => { size = id; settle(); read(); redraw(); });
-  slider(f, { label: "Push", min: 0, max: MAX, step: 1.5, value: push, show: (v) => `${v.toFixed(1)} V · ${Math.round(v / 1.5)} AA`, onInput: (v) => { push = v; settle(); read(); redraw(); } });
+  slider(f, { label: "Push", min: 0, max: MAX, step: 1.5, value: push, show: (v) => `${v.toFixed(1)} V · ${Math.round(v / 1.5)} AA ${Math.round(v / 1.5) === 1 ? "cell" : "cells"}`, onInput: (v) => { push = v; settle(); read(); redraw(); } });
   note(f, "Not to scale: real electrons are far too small to see and creep far more slowly. A real resistor is about the size of a grain of rice.");
   read();
   redraw();

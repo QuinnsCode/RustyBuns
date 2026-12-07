@@ -63,7 +63,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   legendItem(f, HOLE, "band", "battery + end");
   const read = () => setReadout(f, [["Push", `${push.toFixed(1)} V`], ["Flow", !on ? "none: the loop has a gap" : push === 0 ? "none: no push" : push <= 3 ? "small" : push <= 6 ? "medium" : "big"]]);
   choice(f, "Switch", [{ id: "0", words: "Off" }, { id: "1", words: "On" }], on ? "1" : "0", (id) => { on = id === "1"; read(); redraw(); });
-  slider(f, { label: "Push", min: 0, max: MAX, step: 1.5, value: push, show: (v) => `${v.toFixed(1)} V · ${Math.round(v / 1.5)} AA`, onInput: (v) => { push = v; read(); redraw(); } });
+  slider(f, { label: "Push", min: 0, max: MAX, step: 1.5, value: push, show: (v) => `${v.toFixed(1)} V · ${Math.round(v / 1.5)} AA ${Math.round(v / 1.5) === 1 ? "cell" : "cells"}`, onInput: (v) => { push = v; read(); redraw(); } });
   note(f, "Not to scale: real electrons are far too small to see, a wire holds far more of them, and they creep far more slowly than this.");
   read();
   redraw();
