@@ -28,7 +28,7 @@ import { h, iconButton } from "./dom.ts";
 import { benchSlot } from "./bench-slot.ts";
 import { swapWontPlay } from "../circuit/bench.ts";
 import { changedJson } from "../circuit/edits.ts";
-import { DEFAULT_DRIVE, keepParts, onParts, readParts } from "./parts-store.ts";
+import { DEFAULT_DRIVE, keepParts, onParts, partsLooks, readParts } from "./parts-store.ts";
 import { knob, type KnobEl } from "./knob.ts";
 import { startMidi } from "../ui/input.ts";
 import { MODES, Screen, lightLevels, topHz, hzLabel, type ScreenMode } from "./screens.ts";
@@ -982,6 +982,8 @@ const lessonCard = mountLessonCard(document.body, lessons, { float: true, offer:
 // Ask the page instead of screenshotting it (scripts/probe.ts).
 Object.assign(window, {
   qamp: {
+    /** How many times the page has looked at the parts store for a change no event brought (parts-store.ts). */
+    partsLooks,
     state: () => ({
       started: !!ctx, running: ctx?.state === "running", amp: S.amp, name: ampOf(S.amp).name, knobs: S.knobs[S.amp], pedal: S.pedal,
       drive: S.pedal ? S.drive[S.pedal] : null, swaps: S.pedal ? { ...S.swaps[S.pedal] } : {}, edits: S.pedal ? edits[S.pedal] ?? [] : [], board: S.board === 1, bypass: S.bypass === 1, quality: S.quality, source: S.source, layout: S.layout, modes: [...S.modes], mic: settings().mic,
