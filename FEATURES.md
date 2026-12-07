@@ -1141,6 +1141,17 @@ An ape-like beast walks like an ape: low on bent knees, pitched forward, rolling
 
 </details>
 
+### The jam room's door loads as the panel that's coming
+
+While the jam room works out who you are, the card already shows the panel you are about to get: a room's link shows that room's entry panel at the bottom with its name, and the bare door shows what this browser saw last time (sign in, or the lobby with as many room cards). Its headings and buttons are the real ones, waiting. Only the unknown parts are blocks: your name, your character, your rooms, who's in. A standing wave swings through each block, one a beat behind the next.
+
+<details><summary>More</summary>
+
+- `apps/fm-daw/src/studio/door-wait.ts` picks the panel (`waitFor`); `door()` in `main.ts` ends the wait and keeps what it showed.
+- The wave moves only `transform`, so the compositor draws it. It stops with reduced motion.
+
+</details>
+
 ### Your sound card's inputs and outputs, on every Qollab Studio page
 
 Plug a guitar into input 2 of an 8-in interface and Qollab Studio hears it. Press the sound card button in the top bar of any page (the jam room, the studio, Q Amp, the decks, the desk). You see a meter for each input, and the one that moves is the jack that has signal. Press it, or pick a stereo pair. Then pick the output device and which of its output pairs to play out of. A Test button beeps from that pair. The browser keeps your choice, and every page follows it straight away, even while it plays.

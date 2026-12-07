@@ -9,6 +9,7 @@ import type { StudioDef } from "./room.ts";
 import type { HubFriend, HubNote } from "@rustybuns/util/eqosys";
 import type { Full } from "../project.ts";
 import { GUEST_ROOMS_A_DAY } from "../tiers.ts";
+import { linkRoom } from "./door-wait.ts";
 
 /** A studio as the pickers show it: its id, name, a line on what it is, and the room itself (for its shot). */
 /** Why an event's room turned this page away or sent it out (world.ts eventDoor and endEvent, #6428, #6554), in plain words for the entry panel; null for
@@ -91,12 +92,10 @@ export function doorWords(here: { room: string; name: string } | null, from: str
 
 /** What an invite link (or the address bar) says: the room and its studio, or null on the front door. */
 export function fromLink(search: string): { room: string; studio: string; name: string } | null {
-  const q = new URLSearchParams(search);
-  const room = q.get("room");
-  if (!room || !/^[a-z0-9-]{1,64}$/.test(room)) return null;
-  const studio = q.get("studio") ?? "";
-  const name = (q.get("name") ?? "").replace(/\p{C}/gu, "").trim().slice(0, 60);
-  return { room, studio: ROOMS[studio] || studio === "yours" ? studio : LIVE_ROOM.id, name };
+  const here = linkRoom(search);
+  if (!here) return null;
+  const studio = new URLSearchParams(search).get("studio") ?? "";
+  return { ...here, studio: ROOMS[studio] || studio === "yours" ? studio : LIVE_ROOM.id };
 }
 
 /** A room in the lobby's list. */

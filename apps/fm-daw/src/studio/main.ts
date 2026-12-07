@@ -21,6 +21,7 @@ import { FOLLOW_MS, invitedWords, LiveParty, partyFollow, partyFrom } from "./pa
 import { getJson } from "@rustybuns/util/http";
 import { invitedBy } from "@rustybuns/util/lobby";
 import { FIRST_STUDIO } from "./door.ts";
+import { endWait, keepDoor, NO_ROOMS, waiting } from "./door-wait.ts";
 import type { Session } from "../tiers.ts";
 import { doorWords, turnedAway, follow, friendOrder, fromLink, inviteLink, inviteNote, invitesIn, loadRecent, remember, roomId, saveRecent, studios } from "./door.ts";
 import { sideways } from "./picker.ts";
@@ -1952,7 +1953,7 @@ document.addEventListener("keydown", (e) => {
   // the character dialog closes itself on Esc, back to wherever you were
   if (character.isOpen()) return;
   if (settings?.isOpen()) return settings.close();
-  if (phase === "menu" && here && !$("door-room").hidden) return play();
+  if (phase === "menu" && here && !$("door-room").hidden && !waiting()) return play();
   if (phase !== "play") return;
   if (social?.isOpen()) return void social.open(false);
   if (sources.isOpen()) return sources.close();
@@ -2048,7 +2049,7 @@ function door() {
   // signed out, a room's link walks you in as a guest (a practice room, src/tiers.ts); the sign-in door is for making one from the lobby
   const out = !signedIn() && eq.canSignIn() && !here;
   tierChip();
-  $("door-wait").hidden = true; // the lobby's shape held the card while we found out (jam.html)
+  endWait(); // the coming panel held the card, inert, while we found out (door-wait.ts)
   $("door-out").hidden = !out;
   $("door-lobby").hidden = out || !!here;
   $("door-room").hidden = out || !here;
@@ -2080,7 +2081,7 @@ function door() {
   const list = $("rooms");
   list.replaceChildren();
   const rooms = loadRecent();
-  if (!rooms.length) { const li = document.createElement("li"); li.className = "none"; li.textContent = "Rooms you make or join show up here."; list.append(li); }
+  if (!rooms.length) { const li = document.createElement("li"); li.className = "none"; li.textContent = NO_ROOMS; list.append(li); }
   for (const r of rooms) {
     const li = document.createElement("li"), a = document.createElement("a"), t = document.createElement("span"), m = document.createElement("small");
     a.href = inviteLink(location.origin, r.room, r.studio, r.name);
@@ -2088,6 +2089,7 @@ function door() {
     m.textContent = r.mine ? "Yours" : "Joined";
     a.append(t, m); li.append(a); list.append(li);
   }
+  if (!here) keepDoor(out ? "out" : signedIn() ? "lobby" : "guest", rooms.length);
 }
 // a room made here, with no event behind it, opens in the desert gathering: nobody is asked at the door. An event's room
 // comes with the setup its Stage Builder build has (page.ts eventLink), and the owner edits either one in Settings.
