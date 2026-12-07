@@ -1182,6 +1182,18 @@ Three Solid-state physics lessons answer "why does a pedal clip?" one layer at a
 
 </details>
 
+### Learn how it works: op-amps, buffers, tone stacks, clipping and the pedal floor
+
+The Electrical engineering path reaches the gear you play, with five lessons: what an op-amp does, why pedals have buffers and how gain adds up, how a tone stack shapes the sound, where a pedal clips and why it sounds the way it does, and why the order of pedals matters. Each opens on a picture you can play with. An op-amp is a seesaw with a huge lever: its feedback holds the two inputs level while the output wave grows. A pickup sags under a load and goes dull on a long cable, then stands back up behind a buffer. Q Brit 3's tone stack bends under its real Bass, Mid and Treble knobs. One sine rises into Q Dist's diodes and Q Drive's, hard against soft, with the harmonics beside each. And Q Dist's blocks light up in turn, with the wave after each. The worked examples use our own boards' part values: Q Dist's gain of 100, its diodes' 0.64 V, the tone stack's 11.7 dB scoop, and 3.32 mA for each of our pedals.
+
+<details><summary>More</summary>
+
+- The lessons are `op-amp`, `buffers-gain`, `tone-stack`, `clipping` and `pedal-floor` in `apps/fm-daw/src/learn/lessons/`. Each "Why does that happen?" goes one stop down: to the transistor, the op-amp, the RC filter, the diode's drop and clipping.
+- The figures are `opamp-seesaw`, `buffer-load`, `tone-bend`, `clip-hard-soft` and `pedal-flow` in `src/learn/figures/`, on the shared frame (`figure-ui.ts`, with `pedal-ui.ts`). Their numbers come from our circuit solver, with circuits built from `circuits/q-dist.tsx`, `q-drive.tsx` and the heads' tone stack, in `figures/pedal-maths.ts`. The test is `test/pedal-maths.test.ts`.
+- Each simplification is stated in the lesson: the solver's ±4 V rails (a TL071 on 9 V gets about ±3 V), a pickup as 7 kΩ and 2.5 H with the guitar's 250 kΩ pots across it, a buffer's 100 Ω out, the tone stack driven from 0 Ω, and the TL071's typical 1.4 mA.
+
+</details>
+
 ### The Book speaks up while you walk
 
 After you have walked a while, the Book speaks unasked, in blood ink that bleeds out of its edge and writes across the top of the screen. Sometimes it says where to go next. Sometimes it is only hungry for more creatures. It never speaks close to a fight or a story scene, and it never pauses the game.

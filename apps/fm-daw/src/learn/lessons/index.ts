@@ -19,3 +19,8 @@ export { lesson as schematicNetlist } from "./schematic-netlist.ts";
 export { lesson as layoutRouting } from "./layout-routing.ts";
 export { lesson as groundPlanes } from "./ground-planes.ts";
 export { lesson as fabFiles } from "./fab-files.ts";
+export { lesson as opAmp } from "./op-amp.ts";
+export { lesson as buffersGain } from "./buffers-gain.ts";
+export { lesson as toneStack } from "./tone-stack.ts";
+export { lesson as clipping } from "./clipping.ts";
+export { lesson as pedalFloor } from "./pedal-floor.ts";
