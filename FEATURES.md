@@ -947,6 +947,8 @@ It checks `origin/main` out into a scratch worktree, copies your changed test fi
 
 A test file a PR changes cannot add a plain sleep, a browser test's own polling loop (use `until()` from `scripts/chrome.ts`) or a time limit over 30 s without a `// slow:` reason: `bun scripts/flake-lint.ts` checks only the added lines, and the `flakes` job runs it on every PR.
 
+`bun scripts/flake-checkin.ts` checks whether all this cuts CI friction. It puts the last 3 days of failed jobs, reruns, tests that blocked many PRs, runner waits and agents' time spent polling checks beside the baseline in #7261, per day. `--post` adds that table to #7261 as a comment, once every 3 days, and `--install` runs it daily on the office Mac.
+
 </details>
 
 ### Tests that cover more than their examples

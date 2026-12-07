@@ -302,6 +302,18 @@ export function docRead(file: string, root = join(import.meta.dir, "..")): boole
   const name = file.split("/").pop()!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`["'\`/]${name}["'\`]`).test(codeText.get(key)!);
 }
+// Generated output: files a script writes from sources in this repo. A PR whose changed files are ALL on this list runs
+// no app tests, and the required `apps` check passes with nothing to run (#7231): 23 per-board fab PRs were starting
+// ~230 jobs to re-test files that had already passed together. A PR that mixes one of these with anything else (source,
+// package.json, bun.lock) runs as before. The after-the-fact check is the hourly ring on main (desktop-hourly.yml),
+// which runs every suite and names the merged PR when it goes red. Add an app's generated paths here, never a source file.
+export const GENERATED: RegExp[] = [
+  // fm-daw boards, from scripts/pcb.ts and scripts/boards.ts: each board's folder (Gerbers, drill, pcb.svg, pnp/bom csv,
+  // panel/) and the circuits/<board>.circuit.json and .svg files beside its .tsx source.
+  /^apps\/fm-daw\/circuits\/(q|wall)-[^/]+\/.+\.(gbr|drl|svg|csv)$/,
+  /^apps\/fm-daw\/circuits\/[^/]+\.(circuit\.json|svg)$/,
+];
+export const generatedOnly = (changed: string[]) => changed.length > 0 && changed.every((f) => GENERATED.some((r) => r.test(f)));
 export const sharedCode = (f: string) => /^(packages\/|bun\.lock$|\.github\/workflows\/apps\.yml$)/.test(f) && !/\.md$/i.test(f);
 // The apps whose tests a changed file can break: the app whose folder it is in, and playground for a package's
 // package.json. playground's shelf.json is built from each package.json (its description and shelf field) and its apps
@@ -379,7 +391,7 @@ if (cmd === "drop") {
   const rows = changed.includes("scripts/ci-apps.ts") ? await rowChanges(arg) : new Set<string>();
   const shared = rows === "all" || changed.includes(".github/workflows/apps.yml");
   const deps = changed.some(sharedCode) || (changed.includes("package.json") && await rootDepsChanged(arg));
-  const touched = new Set([...changed.filter((f) => docRead(f)).flatMap(appsFor), ...(rows === "all" ? [] : rows)]);
+  const touched = new Set([...(generatedOnly(changed) ? [] : changed.filter((f) => docRead(f)).flatMap(appsFor)), ...(rows === "all" ? [] : rows)]);
   const users = new Set(packageUsers(changed));
   const names = Object.keys(APPS).filter((n) => (APPS[n]!.test || APPS[n]!.boot) && (shared || touched.has(n) || users.has(n) || !!APPS[n]!.with?.some((w) => touched.has(w))));
   const files = new Map(await Promise.all(names.map(async (n) => [n, APPS[n]!.test ? await weighed(n, APPS[n]!.test!) : []] as const)));

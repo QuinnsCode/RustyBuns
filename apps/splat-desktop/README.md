@@ -25,7 +25,7 @@ You need [Bun](https://bun.sh) 1.4+ and git.
 
 ```
 git clone --depth 1 --filter=blob:none --sparse https://github.com/QuinnsCode/RustyBuns.git
-cd RustyBuns && bun run get splat-desktop   # this app only, not all 50
+cd RustyBuns && git sparse-checkout add scripts && bun run get splat-desktop   # this app only, not all 50
 cd apps/splat-desktop
 bun run desktop:dev          # first run fetches and builds SuperSplat (a minute or two)
 bun run desktop:build        # the single file: dist/splat-desktop-<os>-<arch>
