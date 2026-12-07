@@ -78,7 +78,9 @@ const GROUND = new Set(["gnd", "GND", "0"]);
 const VT = 0.02585; // thermal voltage at room temperature
 const GMIN = 1e-12; // a whisper of conductance from every node to ground, so no node floats
 // Op-amp: a TL072-ish open-loop gain and gain-bandwidth, and its hidden node's resistance.
-const OPAMP_A0 = 2e5, OPAMP_GBW = 3e6, OPAMP_R0 = 1e6;
+/** The op-amp's open-loop gain and gain-bandwidth product (Hz), and its rails when a part gives none (± volts). */
+export const OPAMP_A0 = 2e5, OPAMP_GBW = 3e6, OPAMP_RAIL = 4;
+const OPAMP_R0 = 1e6;
 // 12AX7 (Koren): amplification, exponent, and fitted constants.
 /** Koren's constants for each tube: amplification, exponent, and the fitted kg1, kp, kvb. */
 export const TUBES = {
@@ -145,7 +147,7 @@ function values(p: Part): [number, number[], number] {
     case "C": return [1, [p.farads], 0];
     case "V": return [2, [p.volts], 0];
     case "D": return [3, [p.is ?? 2.52e-9, p.n ?? 1.752], 0];
-    case "Opamp": return [4, [p.rail ?? 4], 0];
+    case "Opamp": return [4, [p.rail ?? OPAMP_RAIL], 0];
     case "Triode": return [5, [], 0];
     case "L": return [6, [p.henries, Math.max(p.ohms ?? 1, 1e-3)], 0];
     case "BJT": { const d = p.ge ? GE : SI; return [7, [p.is ?? d.is, p.bf ?? d.bf, p.br ?? d.br, p.leak ?? d.leak], p.pnp ? 1 : 0]; }
