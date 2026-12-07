@@ -19,6 +19,10 @@ import { backFromSignIn, login, mine, ready, worldBuilder } from "./account.ts";
 import { galaxyLock, lockLine } from "./lock.ts";
 import { Made } from "./saved.ts";
 import { startGalaxy } from "./galaxyView.ts";
+import { keepInvite } from "./invite.ts";
+
+// An invite onto a neighbour's open land (/?invite=<address>) is kept through signing in, for the claim.
+keepInvite();
 
 // Back from signing in with eqosys (account.ts): the person's own world opens, landing passed.
 const back = location.pathname === "/" ? await backFromSignIn() : null;
@@ -103,6 +107,9 @@ addCommands([
   { name: "page_passport", title: "My passport", group: "Galaxy", agent: false, answers: false,
     description: "The worlds you have visited in the galaxy, signed in: N of M, and a button that clears them.",
     execute: () => galaxyLock.why ?? void galaxy.passport() },
+  { name: "page_invite", title: "Invite a neighbour", group: "Galaxy", agent: false, answers: true,
+    description: "Copies a link to an open plot next to yours: whoever opens it builds their world there. The same plot keeps the same link.",
+    execute: async () => galaxyLock.why ?? (await galaxy.invite()).says },
   { name: "page_galaxy_back", title: "Back to my world", group: "Galaxy", agent: false,
     description: "Leave the galaxy and go back to your world and its console.", execute: () => { void galaxy.leave(); } },
 ]);
