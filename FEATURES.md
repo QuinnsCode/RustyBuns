@@ -1128,7 +1128,7 @@ Learn's first Explore track, for kids to high school: five short lessons, each b
 
 ### Learn how it works: What is an electron?
 
-Learn's Solid-state physics path starts with "What is an electron?". It opens on a zoom that plays by itself and that you can scrub: a guitar pedal, its board, a diode, the silicon crystal, one atom, then one electron's cloud, with the size of the view at each stop. Then it says the ideas in plain words, shows the maths, works an example (how slowly electrons drift in a wire) and gives a short problem set with folded answers. It ends with a check in Q Builder and two links: "Why does that happen?" and "Where is it in our gear?".
+Learn's Solid-state physics path starts with "What is an electron?". It opens on a zoom that plays by itself and that you can scrub: a guitar pedal, its board, a diode, the silicon crystal, one atom, then one electron's cloud, with the size of the view at each stop. The pedal, the board, the diode (cut open, its N and P halves showing), the crystal and the atom are the same models the other Learn lessons use. Then it says the ideas in plain words, shows the maths, works an example (how slowly electrons drift in a wire) and gives a short problem set with folded answers. It ends with a check in Q Builder and two links: "Why does that happen?" and "Where is it in our gear?".
 
 <details><summary>More</summary>
 
@@ -1174,6 +1174,17 @@ Learn's Electrical engineering path ends at the speaker with four lessons: Power
 
 </details>
 
+### Learn how it works: wire a stack, the load an amp channel sees
+
+The Speakers stop on Run the show, for crew: Wire a stack (`/learn.html?lesson=wire-a-stack`). You pick a passive box from our gear list (the 8 Ω guitar cab and 15" top, the 16 Ω horn, the 4 Ω 18" sub, the 8/3 Ω triple 21" sub), one to four of them, wire them in series or in parallel on the tube head (taps for 8 Ω and 4 Ω) or one channel of the rack amp (a 2 Ω floor), and see the load the channel sees, whether it is under the floor or matches a tap, whether our gear can cable it, the watts the channel gives and the watts each box gets against its rating. The current runs along the wires, faster where more flows. The worked example is the triple 21" sub linked twice (1.33 Ω, under the 2 Ω floor) against two in series (5.33 Ω, 600 W each). It sits in the Electrical engineering path after The speaker as a load; "Why does that happen?" goes down to The speaker as a load, and the check is on the Speakers page.
+
+<details><summary>More</summary>
+
+- The lesson is `src/learn/lessons/wire-a-stack.ts`, the figure `src/learn/figures/stack-wiring.ts` on the shared figure frame. Its sums are the gear package's own `series`, `parallel`, `ampWatts` and `minLoad` (the patch checker's), and `sinePower` from `amp-maths.ts` for the volts and amps on the cable: no new maths.
+- Each simplification is stated where it is made: nominal ohms (not a box's real lowest impedance), the amp's watts between its ratings estimated on a straight line in 1/Z, and the cable's resistance left out. It says plainly that a load under the floor can overheat or shut down an amp and that a tube head must never run with no load.
+
+</details>
+
 ### Learn how it works: atoms, bands, silicon and doping
 
 The Solid-state physics path goes on from the electron with four lessons, each one stop above the last: atoms (shells, the Pauli principle, valence electrons, hydrogen's levels and the colour of a jump), bands (why many atoms make bands, metals, insulators and semiconductors, and why silicon's free electrons are rare but not zero), silicon (its four bonds, the diamond lattice, electron-hole pairs, and why most parts are silicon but a germanium fuzz still sounds different) and doping (N and P type, holes, n·p = n_i², and how one dopant in a million changes conductivity millions of times). Each opens on a picture you can play with: an atom you grow shell by shell, levels that split into bands as atoms come close, a silicon crystal you warm until bonds break, and a doped crystal whose spare electron or hole wanders.
@@ -1194,6 +1205,17 @@ Learn's Computer engineering path has four lessons on how a circuit becomes a bo
 - The figures read the kit in `apps/fm-daw/circuits/q-dist/` (`src/learn/figures/board-data.ts`): pads and copper from `pcb.svg`, the outline from `Edge_Cuts.gbr`, the netlist from `q-dist.circuit.json` through the simulator's own guards. They draw the Gerbers with Q Builder's reader (`src/kit/gerber.ts`). A board's layer stack in 3D (`@rustybuns/models/cutaways`) is a step figure in two of the lessons.
 - The maths is in `src/learn/figures/board-maths.ts`: IPC-2221's trace width rule of thumb, a copper sheet's resistance, and how a return current spreads. `test/board-lessons.test.ts` checks it, and checks that Q Dist's copper joins exactly the nets of its netlist.
 - The lessons state what they found on our boards. Fixing it is #7394.
+
+</details>
+
+### Learn how it works: from a bare board to a note
+
+Five more lessons end Learn's Computer engineering path, from a bare board to Q Keys playing a note. "Soldering: how metal joins metal" shows a good joint and a cold one side by side as the iron heats them, with the safety lines first. "Testing a board before and after power" puts a meter's probes on Q Dist's real board, net by net: continuity with the power off, then the voltage each net must show on 9 V. "A microcontroller: a computer on one chip" shows the clock, the program, a pin's two transistors and a key matrix scanned row by row, with the ghost key that diodes stop. "From a smooth voltage to numbers and back" samples a tone into steps: drag the sample rate and the bits, and push a tone past half the rate to hear it fold down. "Firmware: from a key press to a note" follows one press through the bounce, the scan, the debounce and the MIDI wire to Q Keys' gate.
+
+<details><summary>More</summary>
+
+- The numbers are worked in `src/learn/figures/boards-b-maths.ts` and checked by `test/learn-boards-b-maths.test.ts`: Q Dist's first-power voltages and current (D3's drop from the sim's Schottky model, the TL071's typical 1.4 mA), a pad's heat, an LED's resistor, a converter's step and best SNR, an alias, and Q Keys' firmware sums (the same integer maths as `firmware/keys/keys.c`).
+- Q Keys has no key matrix and no USB: it gets MIDI on a DIN-style opto input and is programmed over UPDI. The lessons say so, and mark the keyboard in the matrix and firmware figures as an example one.
 
 </details>
 
