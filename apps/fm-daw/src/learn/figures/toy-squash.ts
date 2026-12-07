@@ -5,9 +5,37 @@
 // cut does; both play at about the same loudness, so you hear the shape, not the volume. The wave on screen is slowed
 // right down, and the note says so. Presets: data-drive (volts, 0.2 to 4, default 2), data-diodes="in|out".
 import { choice, dataNumber, dataPick, gridY, HOLE, legendItem, note, palette, plotArea, setReadout, slider } from "./figure-ui.ts";
-import { diodeTable, playButton, say, toyFrame, toyHeight } from "./toy-kit.ts";
+import { diodeTable, say, toyFrame, toyHeight, toySound } from "./toy-kit.ts";
 
-const LO = 0.2, HI = 4, NOTE_HZ = 110;
+export const LO = 0.2, HI = 4;
+const NOTE_HZ = 110;
+let table: ((v: number) => number) | null = null;
+/** The two diodes' table, made the first time it is needed. */
+const clip = () => (table ??= diodeTable("clip", "si", -4.2, 4.2));
+
+/**
+ * Two seconds of a plucked string (Karplus-Strong) at `sr`, driven to `drive` volts through the diodes (or not), then
+ * scaled so it peaks at 1: both play at about the same loudness, so you hear the shape, not the volume. Its last
+ * 0.15 s fades to nothing, so a note that ends by itself never clicks.
+ */
+export function pluck(sr: number, drive: number, diodes: boolean): Float32Array {
+  const n = Math.round(sr * 2), d = new Float32Array(n), out = diodes ? clip() : (v: number) => v;
+  const period = Math.round(sr / NOTE_HZ), ring = new Float32Array(period);
+  let seed = 9;
+  for (let i = 0; i < period; i++) ring[i] = ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
+  let peak = 0;
+  for (let i = 0; i < n; i++) {
+    const k = i % period, v = ring[k]!;
+    ring[k] = 0.996 * 0.5 * (v + ring[(k + 1) % period]!);
+    d[i] = v;
+    peak = Math.max(peak, Math.abs(v));
+  }
+  let loud = 0;
+  for (let i = 0; i < n; i++) { d[i] = out((d[i]! / peak) * drive); loud = Math.max(loud, Math.abs(d[i]!)); }
+  const tail = Math.round(sr * 0.15);
+  for (let i = 0; i < n; i++) d[i] = (d[i]! / (loud || 1)) * Math.min(1, (n - 1 - i) / tail);
+  return d;
+}
 
 /** A guitar-like wave: a note and two of its overtones, scaled so its peak is 1. */
 const shape = (p: number) => Math.sin(p) + 0.45 * Math.sin(2 * p + 0.4) + 0.2 * Math.sin(3 * p + 1.1);
@@ -18,8 +46,8 @@ const wave = (p: number) => shape(p) / peakOf;
 export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   let drive = dataNumber(el, "drive", LO, HI) ?? 2;
   let diodes = (dataPick(el, "diodes", ["in", "out"] as const) ?? "in") === "in";
-  const pal = palette(), clip = diodeTable("clip", "si", -4.2, 4.2);
-  const out = (v: number) => (diodes ? clip(v) : v);
+  const pal = palette();
+  const out = (v: number) => (diodes ? clip()(v) : v);
   let phase = 0;
 
   const { f, redraw } = toyFrame(el, {
@@ -65,33 +93,15 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   choice(f, "Diodes", [{ id: "in", words: "In" }, { id: "out", words: "Out" }], diodes ? "in" : "out", (id) => { diodes = id === "in"; read(); redraw(); });
 
   // ---- hear it: a plucked string (Karplus-Strong), through the same diodes ----
-  let ctx: AudioContext | null = null, src: AudioBufferSourceNode | null = null;
-  const pluck = () => {
-    ctx ??= new AudioContext();
-    void ctx.resume();
-    const sr = ctx.sampleRate, n = Math.round(sr * 2), buf = ctx.createBuffer(1, n, sr), d = buf.getChannelData(0);
-    const period = Math.round(sr / NOTE_HZ), ring = new Float32Array(period);
-    let seed = 9;
-    for (let i = 0; i < period; i++) ring[i] = ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
-    let peak = 0;
-    for (let i = 0; i < n; i++) {
-      const k = i % period, v = ring[k]!;
-      ring[k] = 0.996 * 0.5 * (v + ring[(k + 1) % period]!);
-      d[i] = v;
-      peak = Math.max(peak, Math.abs(v));
-    }
-    let loud = 0;
-    for (let i = 0; i < n; i++) { d[i] = out((d[i]! / peak) * drive); loud = Math.max(loud, Math.abs(d[i]!)); }
-    for (let i = 0; i < n; i++) d[i] = (d[i]! / (loud || 1)) * 0.3;
-    src?.stop();
-    src = ctx.createBufferSource();
+  toySound(f, "Play the note", (ctx, outNode, done) => {
+    const d = pluck(ctx.sampleRate, drive, diodes), buf = ctx.createBuffer(1, d.length, ctx.sampleRate), src = ctx.createBufferSource();
+    buf.getChannelData(0).set(d);
     src.buffer = buf;
-    src.connect(ctx.destination);
+    src.connect(outNode);
+    src.onended = done;
     src.start();
-    el.dataset.played = String(Number(el.dataset.played ?? "0") + 1);
-  };
-  playButton(f, "Play the note", pluck);
-  f.onDispose(() => { try { src?.stop(); } catch { /* not started */ } void ctx?.close(); });
+    return () => { src.onended = null; src.stop(); src.disconnect(); };
+  });
 
   note(f, "Slowed right down: a real guitar note swings up and down a hundred or more times a second. Both sounds play at about the same loudness.");
   read();

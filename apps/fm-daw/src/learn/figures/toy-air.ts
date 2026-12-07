@@ -9,7 +9,8 @@
 import { dataNumber, legendItem, note, palette, setReadout, slider } from "./figure-ui.ts";
 import { airDots, glide, say, toneWave, toyFrame, toyHeight, toySound, trace } from "./toy-kit.ts";
 
-const SIZES = [0.25, 0.45, 0.7, 1] as const, SIZE_WORDS = ["small", "medium", "big", "biggest"] as const;
+export const SIZES = [0.25, 0.45, 0.7, 1] as const;
+const SIZE_WORDS = ["small", "medium", "big", "biggest"] as const;
 /** On screen, one wave a second for each 440 Hz, and they move 100 px a second at every width. A column swings at
  *  most a tenth of its wave (20 px at 220 Hz), so none ever passes the next. */
 const SLOW = 440, STEP = 1 / 120, MEMORY = 14, AIR = 343;

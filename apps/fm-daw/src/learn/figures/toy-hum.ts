@@ -9,8 +9,9 @@ import { choice, dataPick, gridY, legendItem, note, palette, plotArea, setReadou
 import { GUITAR, glide, guitarAt, say, toneWave, toyFrame, toyHeight, toySound, trace } from "./toy-kit.ts";
 
 const WINDOW = 0.06, N = 640, STEP = WINDOW / N, SLOW = 40, NOTE_HZ = 196;
-const HUM = [0, 1, 0.5, 0.35] as const;
-const GUITAR_SIZE = 0.6, HUM_SIZE = 0.35, BROKEN = 0.03;
+export const HUM = [0, 1, 0.5, 0.35] as const;
+export const GUITAR_SIZE = 0.6, HUM_SIZE = 0.35;
+const BROKEN = 0.03;
 const shape = (sizes: readonly number[], p: number) => sizes.reduce((s, a, k) => s + a * Math.sin(k * p), 0);
 const peakOf = (sizes: readonly number[]) => { let m = 0; for (let i = 0; i < 2000; i++) m = Math.max(m, Math.abs(shape(sizes, (i / 2000) * 2 * Math.PI))); return m; };
 const HUM_PEAK = peakOf(HUM);
@@ -69,6 +70,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   let humTone: OscillatorNode | null = null, humLevel: GainNode | null = null, guitarLevel: GainNode | null = null;
   const live = () => {
     now(); read(); redraw();
+    sound.quiet(!guitar && !joined);
     const ctx = sound.live();
     if (!ctx || !humTone || !humLevel || !guitarLevel) return;
     glide(ctx, humTone.frequency, mains); glide(ctx, humLevel.gain, humWant()); glide(ctx, guitarLevel.gain, guitarWant());
@@ -91,6 +93,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     const nodes = [pluck, humTone, guitarLevel, humLevel], tones = [pluck, humTone];
     return () => { for (const t of tones) t.stop(); for (const x of nodes) x.disconnect(); };
   });
+  sound.quiet(!guitar && !joined);
   note(f, "Slowed right down: 60 thousandths of a second takes about 2.5 seconds to cross. This is a bad case of hum, so it is easy to see. Small speakers hardly play 50 Hz: headphones help.");
   read();
   redraw();
