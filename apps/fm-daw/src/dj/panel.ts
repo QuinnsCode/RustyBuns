@@ -33,10 +33,15 @@ import { mountMidi, type MidiPanel } from "./midi.ts";
 import { button, el, svg } from "./dom.ts";
 import { loadShelf, saveShelf, shelveTube, TubeDeck, tubeTitle, tubeVolume, videoId, type Shelved } from "./youtube.ts";
 import { CRATE_MAX, forgetTrack, keepTrack, keptTracks } from "./crate.ts";
+import { token, tokenShade } from "../tokens.ts";
 import { fileKey, FROM_LABEL, readCollection, settle, type Tempo } from "./tags.ts";
 
-/** The waveforms' colours: deck A fire, deck B blue, what's played greyed, the cue and the four hot cues. */
-const LOOKS_DECK = { wave: ["#ff9a3c", "#4aa8ff"] as const, played: "#5b5f68", cue: "#ffd23c", hot: ["#ff4a6a", "#4affa0", "#4ab8ff", "#d84aff"] };
+/** The waveforms' colours, from the house tokens (src/tokens.ts) as they stand: deck A the main colour and deck B the
+ *  accent, both lifted to read on the dark, what's played greyed, the cue a pale main, and the four hot cues as their pads. */
+const looksDeck = () => ({
+  wave: [tokenShade("--qs-main", 0.25), tokenShade("--qs-accent", 0.45)] as const, played: "#5b5f68", cue: tokenShade("--qs-main", 0.6),
+  hot: [token("--qs-main"), tokenShade("--qs-main", 0.25), token("--qs-accent"), tokenShade("--qs-accent", 0.45)],
+});
 
 const ICON = {
   upload: svg('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>'),
@@ -743,36 +748,36 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
     drawWave(c, over.get(t) ?? peaks(t.mono, 600), t.buffer.duration, pos, cue, hot, loop, side, overTones.get(t));
   }
   function drawWave(c: HTMLCanvasElement, p: Float32Array, dur: number, pos: number, cue: number, hot: (number | null)[], loop: { start: number; end: number } | null, side: Side, tone?: Float32Array) {
-    const lut = prefs.wave === "tone" && tone?.length === p.length ? TONE_LUT[side]! : null;
+    const lut = prefs.wave === "tone" && tone?.length === p.length ? TONE_LUT[side]! : null, looks = looksDeck();
     const g = c.getContext("2d"); if (!g) return;
     const w = c.width, h = c.height;
     g.clearRect(0, 0, w, h);
     if (!dur) return;
     const at = (pos / dur) * w;
     // no peaks (a YouTube video): a bar, played and to come
-    if (!p.length) { g.fillStyle = LOOKS_DECK.played; g.fillRect(0, h / 2 - 3, at, 6); g.fillStyle = LOOKS_DECK.wave[side]; g.fillRect(at, h / 2 - 3, w - at, 6); }
+    if (!p.length) { g.fillStyle = looks.played; g.fillRect(0, h / 2 - 3, at, 6); g.fillStyle = looks.wave[side]; g.fillRect(at, h / 2 - 3, w - at, 6); }
     for (let i = 0; i < p.length; i++) {
       const x = (i / p.length) * w, v = p[i]! * (h / 2 - 2);
-      g.fillStyle = x < at ? LOOKS_DECK.played : lut ? lut[Math.round(tone![i]! * (TONE_STEPS - 1))]! : LOOKS_DECK.wave[side];
+      g.fillStyle = x < at ? looks.played : lut ? lut[Math.round(tone![i]! * (TONE_STEPS - 1))]! : looks.wave[side];
       g.fillRect(x, h / 2 - v, Math.max(1, w / p.length), v * 2);
     }
-    if (loop) { g.fillStyle = "rgba(90, 220, 120, 0.25)"; g.fillRect((loop.start / dur) * w, 0, ((loop.end - loop.start) / dur) * w, h); }
-    g.fillStyle = LOOKS_DECK.cue; g.fillRect((cue / dur) * w - 1, 0, 2, h);
-    hot.forEach((v, i) => { if (v == null) return; g.fillStyle = LOOKS_DECK.hot[i]!; g.fillRect((v / dur) * w - 1, 0, 3, 10); });
+    if (loop) { g.fillStyle = token("--qs-accent") + "40"; g.fillRect((loop.start / dur) * w, 0, ((loop.end - loop.start) / dur) * w, h); }
+    g.fillStyle = looks.cue; g.fillRect((cue / dur) * w - 1, 0, 2, h);
+    hot.forEach((v, i) => { if (v == null) return; g.fillStyle = looks.hot[i]!; g.fillRect((v / dur) * w - 1, 0, 3, 10); });
     g.fillStyle = "#fff"; g.fillRect(at - 1, 0, 2, h);
   }
   const bins: number[][] = Array.from({ length: TONE_STEPS }, () => []);
   function drawZoom() {
     const g = zoom.getContext("2d"); if (!g) return;
-    const w = zoom.width, h = zoom.height, lane = h / 2;
-    g.fillStyle = "#0d0e11"; g.fillRect(0, 0, w, h);
+    const w = zoom.width, h = zoom.height, lane = h / 2, looks = looksDeck();
+    g.fillStyle = token("--qs-bg"); g.fillRect(0, 0, w, h);
     decks.decks.forEach((d, side) => {
       const t = d.track, y0 = side * lane, mid = y0 + lane / 2, theirs = far(side === 0 ? 0 : 1);
       if (theirs) { const v = view(side === 0 ? 0 : 1); gridLines(g, theirs.say.grid, v.pos, zoomS() * theirs.say.rate, w / (2 * zoomS() * theirs.say.rate), y0, lane); return; }
       if (!t) {
         if (tubes[side]) return;
         g.font = '500 22px "IBM Plex Mono", ui-monospace, monospace'; g.textAlign = "center"; g.textBaseline = "middle";
-        g.fillStyle = LOOKS_DECK.wave[side as Side]; g.globalAlpha = 0.55;
+        g.fillStyle = looks.wave[side as Side]; g.globalAlpha = 0.55;
         g.fillText(`Deck ${side ? "B" : "A"}: press here or drop a track`, w / 2, mid);
         g.globalAlpha = 1;
         return;
@@ -786,15 +791,15 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
       bars(levels, s.pos, span, w, (x, bw, v, t) => { bins[tone ? Math.round(t * (TONE_STEPS - 1)) : 0]!.push(x, mid - v * amp, Math.max(1, bw - (bw > 3 ? 1 : 0)), v * amp * 2); });
       bins.forEach((b, k) => {
         if (!b.length) return;
-        g.fillStyle = tone ? TONE_LUT[side]![k]! : LOOKS_DECK.wave[side as Side];
+        g.fillStyle = tone ? TONE_LUT[side]![k]! : looks.wave[side as Side];
         g.beginPath();
         for (let i = 0; i < b.length; i += 4) g.rect(b[i]!, b[i + 1]!, b[i + 2]!, b[i + 3]!);
         g.fill();
       });
       gridLines(g, s.grid, s.pos, span, pxPerS, y0, lane);
-      if (s.loop) { g.fillStyle = "rgba(90, 220, 120, 0.2)"; g.fillRect(w / 2 + (s.loop.start - s.pos) * pxPerS, y0, (s.loop.end - s.loop.start) * pxPerS, lane); }
+      if (s.loop) { g.fillStyle = token("--qs-accent") + "33"; g.fillRect(w / 2 + (s.loop.start - s.pos) * pxPerS, y0, (s.loop.end - s.loop.start) * pxPerS, lane); }
     });
-    g.fillStyle = "#ff6b4a"; g.fillRect(w / 2 - 1, 0, 2, h);
+    g.fillStyle = token("--qs-main"); g.fillRect(w / 2 - 1, 0, 2, h);
   }
 
   /** A deck's beats across the zoomed view, the bar lines brighter. */

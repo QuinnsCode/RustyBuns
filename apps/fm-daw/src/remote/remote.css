@@ -1,6 +1,6 @@
 /* The remote: one column, phone first, every target at least 48 px. */
 :root {
-  --bg: #15171b; --soft: #23262c; --line: #3a3e45; --ink: #f4f1ea; --dim: #a9adb4; --accent: #ff6b4a;
+  --bg: var(--qs-bg); --soft: var(--qs-panel); --line: var(--qs-line); --ink: var(--qs-text); --dim: var(--qs-soft); --accent: var(--qs-main);
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -10,7 +10,7 @@ body { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 header { display: flex; align-items: center; gap: 10px; }
 h1, h2 { font: 600 22px/1 var(--q-thick), system-ui, sans-serif; letter-spacing: .02em; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--dim); flex: none; }
-.dot.online { background: #7bd389; }
+.dot.online { background: var(--qs-accent); }
 .dot.offline, .dot.full { background: var(--accent); }
 .sign { font: inherit; cursor: pointer; margin-left: auto; color: var(--ink); background: var(--soft); border: 1px solid var(--line); border-radius: 999px; padding: 10px 16px; text-decoration: none; white-space: nowrap; }
 
@@ -49,5 +49,5 @@ input[type=range]:disabled { opacity: .4; }
 .strip.muted input { opacity: .45; }
 
 /* the light look (the pick in the room pill, theme.ts) */
-:root[data-theme="light"] { --bg: #e4e6e9; --soft: #f4f5f6; --line: #b4b9bf; --ink: #17191c; --dim: #555c66; --accent: #d4432a; color-scheme: light; }
-:root[data-theme="light"] .dot.online { background: #158a4f; }
+:root[data-theme="light"] { --bg: #e4e6e9; --soft: #f4f5f6; --line: #b4b9bf; --ink: #17191c; --dim: #555c66; --accent: color-mix(in srgb, var(--qs-main) 70%, #000); color-scheme: light; }
+:root[data-theme="light"] .dot.online { background: var(--qs-accent); }

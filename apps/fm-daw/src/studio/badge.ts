@@ -2,6 +2,7 @@
 // listen only, speaker off muted for everyone) on the name tag's dark pill. None when they have no marks.
 import * as THREE from "three";
 import type { Marks } from "./hands.ts";
+import { token, tokenShade } from "../tokens.ts";
 
 const PATHS = {
   crown: ["M11.56 3.27a.5.5 0 0 1 .88 0l2.95 5.6a1 1 0 0 0 1.52.29l4.27-3.66a.5.5 0 0 1 .82.5l-2.83 10.25a1 1 0 0 1-.96.75H5.8a1 1 0 0 1-.96-.75L2.02 6a.5.5 0 0 1 .82-.5l4.27 3.66a1 1 0 0 0 1.52-.29z", "M5 21h14"],
@@ -13,10 +14,10 @@ const PATHS = {
 /** The icons for these marks, left to right, and the colour each is drawn in. */
 function icons(m: Marks): [keyof typeof PATHS, string][] {
   const out: [keyof typeof PATHS, string][] = [];
-  if (m.lead) out.push(["crown", "#f2c14e"]);
-  if (m.hand) out.push(["hand", "#ff6b4a"]);
-  if (m.listen) out.push(["headphones", "#a9adb4"]);
-  if (m.muted) out.push(["muted", "#ff6b4a"]);
+  if (m.lead) out.push(["crown", tokenShade("--qs-main", 0.45)]);
+  if (m.hand) out.push(["hand", token("--qs-main")]);
+  if (m.listen) out.push(["headphones", token("--qs-soft")]);
+  if (m.muted) out.push(["muted", token("--qs-main")]);
   return out;
 }
 

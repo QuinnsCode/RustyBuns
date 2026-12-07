@@ -1,6 +1,7 @@
 // Qollab Studio's three lanes and their apps (PATHWAYS.md), as the front door (/door.html) names them: LEARN, STUDIO
 // (everything before an event) and EVENT (the live show), and under each its apps with an icon, a short name, what you
 // do there, and the page it opens on, at that app's first step. Pure: the page is src/front.ts.
+import { ACCENT, FRESH_SCHEME, mainOf, shade } from "./scheme.ts";
 
 export type SectorId = "learn" | "studio" | "event";
 export interface Sector {
@@ -40,8 +41,9 @@ export const SECTORS: readonly Sector[] = [
   { id: "event", word: "Event", tag: "Take it live for a crowd.", line: "Take your studio pieces to a 3D hangout and experience the sound and the worlds.", weigh: "experience", start: { say: "Host or join", href: "/rooms.html#party", icon: TICKET, fork: { host: "Host", join: "Join", icon: LOG_IN } }, soon: "More is on the way" },
 ];
 
-/** Each lane's colour, on the front door and the level select. */
-export const TONES: Record<SectorId, string> = { learn: "#2dd4bf", studio: "#fb923c", event: "#818cf8" };
+/** Each lane's colour, on the front door and the level select: steps of the house main colour and accent (src/scheme.ts),
+ *  hex so a canvas can add an alpha and WebGL can read it. Learn a pale main, Studio the main, Event a pale accent. */
+export const TONES: Record<SectorId, string> = { learn: shade(mainOf(FRESH_SCHEME), 0.45), studio: mainOf(FRESH_SCHEME), event: shade(ACCENT, 0.45) };
 
 /** One lesson of Learn's course as its card lists it: a link that starts it. `on` is the app whose page it runs on (its
  *  icon). `minutes` is about how long a class takes on it, `learn` the 1 to 3 things it teaches (its "You will learn"),
