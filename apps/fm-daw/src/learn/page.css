@@ -59,4 +59,6 @@ body { margin: 0; background: var(--qs-bg); color: var(--qs-text); font: 17px/1.
 .lc-finish [data-finish] { background: var(--qs-accent); color: var(--qs-on-accent) !important; }
 .lc-done { display: inline-flex; gap: 8px; align-items: center; margin: 0; font: 400 20px var(--q-thick); color: var(--qs-main-text); }
 .lc-missing { text-align: center; padding-top: 80px; }
+.lc-failed-say { margin: 24px 0 16px; font-size: 19px; }
+.lc-failed-row { display: flex; flex-wrap: wrap; gap: 12px; }
 @media (max-width: 480px) { .lc-formula { font-size: 15px; padding: 10px 12px; } }

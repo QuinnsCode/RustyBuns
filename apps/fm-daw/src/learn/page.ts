@@ -9,12 +9,12 @@ import { check, oneOf } from "@rustybuns/util/guard";
 import { mountPalette } from "@rustybuns/util/palette";
 import { learnDone, markLessonDone } from "../lessons-done.ts";
 import { DOOR, ICON, iconSvg, learnPathOf } from "../paths.ts";
-import { conceptHref, type ConceptLesson } from "./concept.ts";
+import { conceptHref, type ConceptLesson, type ConceptPath, type LessonHead } from "./concept.ts";
 import type { ExploreLesson } from "./explore.ts";
 import { CONCEPT_HEADS, EXPLORE_HEADS } from "./heads.ts";
 import { FIGURES, type FigureId } from "./figures/index.ts";
 
-// lucide (ISC): arrow-down-to-dot, wrench, sparkles, book-open, arrow-left, external-link, circle-help
+// lucide (ISC): arrow-down-to-dot, wrench, sparkles, book-open, arrow-left, external-link, circle-help, rotate-ccw
 const DOWN = '<path d="M12 2v14"/><path d="m19 9-7 7-7-7"/><circle cx="12" cy="21" r="1"/>';
 const WRENCH = '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z"/>';
 const SOON = '<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/>';
@@ -22,6 +22,7 @@ const BOOK = '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5
 const BACK = '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>';
 const OUT = '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>';
 const WHY = '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>';
+const AGAIN = '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
   const e = document.createElement(tag);
@@ -199,28 +200,62 @@ function missing(): HTMLElement {
   return main;
 }
 
-const asked = check(oneOf([...CONCEPT_HEADS, ...EXPLORE_HEADS].map((h) => h.id)), new URLSearchParams(location.search).get("lesson"));
-// only the asked lesson's body loads, from its own file (#7441)
-const conceptHead = CONCEPT_HEADS.find((h) => h.id === asked), youngHead = EXPLORE_HEADS.find((h) => h.id === asked);
-const concept = conceptHead ? await conceptHead.body() : null, young = youngHead ? await youngHead.body() : null;
-const lesson = concept ?? young;
-document.body.append(concept ? draw(concept) : young ? drawExplore(young) : missing());
-if (lesson) document.title = `${lesson.title} · Qollab Studio Learn`;
+type Head = LessonHead<ConceptPath, unknown>;
+/** The coming lesson itself, drawn from its head at once (#7451): the way back, its path, minutes and title, the stage
+ *  its picture will fill and its opening line. Its body replaces it when it lands; no spinner. */
+function frame(h: Head): HTMLElement {
+  const main = el("main", h.path.startsWith("explore-") ? "lc lc-explore" : "lc");
+  main.dataset.lesson = h.id;
+  main.dataset.loading = "";
+  const stage = el("section", "lc-wonder");
+  stage.append(el("div", "lc-big"), el("p", "lc-wonder-say", h.does));
+  main.append(header(h.path, h.minutes, h.title), stage);
+  return main;
+}
 
-const state = () => ({
-  lesson: lesson?.id ?? null,
-  level: young ? "explore" : concept ? "path" : null,
-  real: young?.real.lesson ?? null,
-  parts: [...document.querySelectorAll<HTMLElement>("[data-part]")].map((s) => s.dataset.part),
-  figures: [...live].map(([host, f]) => ({ id: f.id, state: host.dataset.figure, stop: host.dataset.stop ?? null })),
-  why: concept?.why.lesson ?? null,
-  done: lesson ? learnDone().includes(lesson.id) : false,
-  still,
-});
+/** The body didn't arrive (the connection dropped, or a deploy landed between the page and its lesson): say so, and
+ *  offer to try again (a fresh load) or go back to Learn. */
+function failed(h: Head): HTMLElement {
+  const main = el("main", "lc lc-failed"), row = el("div", "lc-failed-row"), again = el("button", "lc-go"), back = el("a", "lc-go");
+  main.dataset.lesson = h.id;
+  again.type = "button"; again.dataset.retry = ""; again.append(icon(AGAIN), "Try again");
+  again.addEventListener("click", () => location.reload());
+  back.href = DOOR; back.append(icon(BACK), "Back to Learn");
+  row.append(again, back);
+  main.append(header(h.path, h.minutes, h.title), el("p", "lc-failed-say", "This lesson didn't load. Try again."), row);
+  return main;
+}
+
+const asked = check(oneOf([...CONCEPT_HEADS, ...EXPLORE_HEADS].map((h) => h.id)), new URLSearchParams(location.search).get("lesson"));
+const conceptHead = CONCEPT_HEADS.find((h) => h.id === asked), youngHead = EXPLORE_HEADS.find((h) => h.id === asked);
+const asHead = conceptHead ?? youngHead ?? null;
+let concept: ConceptLesson | null = null, young: ExploreLesson | null = null, broke = false;
+const shown = asHead ? frame(asHead) : missing();
+document.body.append(shown);
+if (asHead) document.title = `${asHead.title} · Qollab Studio Learn`;
+
+const state = () => {
+  const lesson = concept ?? young;
+  return {
+    lesson: lesson?.id ?? null,
+    level: young ? "explore" : concept ? "path" : null,
+    real: young?.real.lesson ?? null,
+    parts: [...document.querySelectorAll<HTMLElement>("[data-part]")].map((s) => s.dataset.part),
+    figures: [...live].map(([host, f]) => ({ id: f.id, state: host.dataset.figure, stop: host.dataset.stop ?? null })),
+    why: concept?.why.lesson ?? null,
+    done: lesson ? learnDone().includes(lesson.id) : false,
+    failed: broke,
+    still,
+  };
+};
 const finishNow = () => { document.querySelector<HTMLButtonElement>("[data-finish]")?.click(); return state(); };
 Object.assign(window, { qlearn: { state, finish: finishNow } });
 addCommands([
-  { name: "qlearn_lesson", title: "This lesson's parts", group: "Qollab Studio", description: "The concept lesson on this page: its id, its parts in order, its figures (on, off or no-webgl, and the zoom's stop), the lesson one stop down and whether this browser finished it.", execute: state },
+  { name: "qlearn_lesson", title: "This lesson's parts", group: "Qollab Studio", description: "The concept lesson on this page: its id, its parts in order, its figures (on, off or no-webgl, and the zoom's stop), the lesson one stop down, whether this browser finished it, and failed: its text didn't load.", execute: state },
   { name: "qlearn_finish", title: "Finish this lesson", group: "Qollab Studio", description: "Marks the lesson on this page done, as its last button does.", execute: finishNow },
 ]);
 mountPalette({ button: true, placeholder: "Lesson…" });
+
+// only the asked lesson's body loads, from its own file (#7441), into the frame drawn above
+const body = conceptHead ? conceptHead.body().then((l) => draw(concept = l)) : youngHead ? youngHead.body().then((l) => drawExplore(young = l)) : null;
+if (body && asHead) shown.replaceWith(await body.catch(() => { broke = true; return failed(asHead); }));

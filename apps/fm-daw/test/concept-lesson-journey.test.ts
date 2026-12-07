@@ -3,6 +3,7 @@
 // problem set, check and the two closing links in that order, a folded answer opens, the zoom mounts when it is on
 // screen, and finishing it ticks it on the board, while the course's "N of 13 done" doesn't count it.
 import { expect, setDefaultTimeout, test } from "bun:test";
+import { check, obj, str } from "@rustybuns/util/guard";
 import { load, openTab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
@@ -72,13 +73,16 @@ test.skipIf(!hasChrome)("an address that names no lesson says so and links back"
   } finally { await tab.close(); }
 });
 
+/** A request Chrome is about to send, as CDP reports it. */
+const Sent = obj({ request: obj({ url: str(4096) }) });
+
 test.skipIf(!hasChrome)("only the lesson page asks for a lesson's text, and only its own (#7441)", async () => {
   const tab = await openTab(chrome.cdp, { w: 1280, h: 800 });
   const asked: string[] = [];
-  chrome.cdp.on((m) => {
-    const url: unknown = m.sessionId === tab.sessionId && m.method === "Network.requestWillBeSent" ? m.params?.request?.url : null;
-    const body = typeof url === "string" ? url.split("?")[0]!.match(/\/src\/learn\/((?:lessons|explore)\/[^/]+\.ts)$/) : null;
-    if (body) asked.push(body[1]!);
+  const stop = chrome.cdp.on((m) => {
+    if (m.sessionId !== tab.sessionId || m.method !== "Network.requestWillBeSent") return;
+    const file = (check(Sent, m.params)?.request.url.split("?")[0] ?? "").match(/\/src\/learn\/((?:lessons|explore)\/[^/]+\.ts)$/)?.[1];
+    if (file) asked.push(file);
   });
   const bodiesOn = async (path: string, ready: string) => {
     asked.length = 0;
@@ -92,5 +96,25 @@ test.skipIf(!hasChrome)("only the lesson page asks for a lesson's text, and only
     expect(await bodiesOn("builder.html", "document.readyState === 'complete'")).toEqual([]);
     expect(await bodiesOn("learn.html?lesson=ohms-law", "!!window.qlearn && window.qlearn.state().lesson === 'ohms-law'")).toEqual(["lessons/ohms-law.ts"]);
     expect(await bodiesOn("learn.html?lesson=explore-resistor", "!!window.qlearn && window.qlearn.state().lesson === 'explore-resistor'")).toEqual(["explore/resistor.ts"]);
+  } finally { stop(); await tab.close(); }
+});
+
+test.skipIf(!hasChrome)("a lesson whose text doesn't arrive says so, keeps Cmd+K, and Try again loads it (#7451)", async () => {
+  const tab = await openTab(chrome.cdp, { w: 1280, h: 800 });
+  const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
+  try {
+    await tab.call("Network.setBlockedURLs", { urls: ["*/src/learn/lessons/ohms-law.ts*"] });
+    await load(chrome.cdp, tab, `${vite.url}learn.html?lesson=ohms-law`, 0);
+    await waitFor(tab, "the didn't-load card", "!!document.querySelector('.lc-failed [data-retry]')", 30_000, undefined, 100);
+    // the frame from the lesson's head still names it, and says plainly what went wrong
+    expect(await page<string>(`document.querySelector(".lc-failed h1").textContent`)).toBe("Ohm's law and power");
+    expect(await page<string>(`document.querySelector(".lc-failed-say").textContent`)).toBe("This lesson didn't load. Try again.");
+    expect(await page<string>(`document.querySelector(".lc-failed-row a").getAttribute("href")`)).toBe("/door.html");
+    expect(await page<boolean>(`!!document.querySelector(".rb-pal-btn") && qlearn.state().failed`)).toBe(true);
+    // the connection is back: Try again loads the lesson
+    await tab.call("Network.setBlockedURLs", { urls: [] });
+    await page(`document.querySelector("[data-retry]").click()`);
+    await waitFor(tab, "the lesson after Try again", "!!window.qlearn && window.qlearn.state().lesson === 'ohms-law'", 30_000, undefined, 100);
+    expect((await page<{ parts: string[] }>("qlearn.state()")).parts[0]).toBe("wonder");
   } finally { await tab.close(); }
 });
