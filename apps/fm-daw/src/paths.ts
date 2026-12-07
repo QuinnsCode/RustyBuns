@@ -135,6 +135,17 @@ export const LEARN_PATHS: readonly LearnPath[] = [
   { id: "explore-boards", name: "Make a board", why: "Draw a circuit and see it become a real board.", level: "explore", subject: "boards", groups: exploreGroups("explore-boards") },
 ];
 export const learnPathOf = (id: string) => LEARN_PATHS.find((p) => p.id === id) ?? null;
+/** A Learn path's lessons, first to last. */
+export const pathLessons = (p: LearnPath): readonly Lesson[] => p.groups.flatMap((g) => g.lessons);
+const ladder = (p: LearnPath) => { const first = pathLessons(p)[0]; return CONCEPT_LESSONS.findIndex((l) => l.id === first?.id); };
+/** "How it works" as the door's Learn landing shows it: every path past the set-up course that has lessons yet, the
+ *  formal paths first in the ladder's order (LESSON_ORDER: physics from the electron, then EE, then the boards), then
+ *  the Explore tracks in LEARN_PATHS order. A path whose first lesson lands tomorrow shows up by itself. */
+export const HOW_IT_WORKS: readonly LearnPath[] = LEARN_PATHS
+  .filter((p) => p.id !== "setup" && pathLessons(p).length > 0)
+  .map((p, i) => ({ p, i }))
+  .sort((a, b) => (a.p.level === b.p.level ? (a.p.level === "path" ? ladder(a.p) - ladder(b.p) : a.i - b.i) : a.p.level === "path" ? -1 : 1))
+  .map(({ p }) => p);
 
 export type PathId = "learn" | "planner" | "daw" | "instruments" | "amps" | "builder" | "speakers" | "playground" | "event";
 export interface Path {
@@ -244,7 +255,7 @@ export const FLOWS: readonly Flow[] = [
   ] },
   { id: "crew", who: "Crew", icon: "planner", steps: [
     { say: "Cabling", does: "Lesson one: a guitar through a pedal into an amp, checked as you cable.", path: "learn", href: "/studio.html?lesson=guitar" },
-    { say: "Speakers", does: "Speaker boxes from the makers' drawings: sizes, drivers, cut sheets.", path: "speakers" },
+    { say: "Speakers", does: "Wire boxes to an amp channel: the load it sees, the amp's floor, the watts each box gets.", path: "learn", href: conceptHref("wire-a-stack") },
     { say: "Coverage", does: "Plan the PA for a field: two stacks, aimed, on a generator that holds them.", path: "planner", href: "/rooms.html?lesson=plan" },
     { say: "Live", does: "Run it on the night.", path: "event" },
   ] },
