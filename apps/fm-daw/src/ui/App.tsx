@@ -1,5 +1,6 @@
 import { hear } from "../scope-tap.ts";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { AudioOut, START_DB, dbToGain, fetchWasm } from "./audio.ts";
 import { connect, roomName, shareBounce, type Net, type NetStatus } from "./net.ts";
 import { Cursors, dropAllCursors, dropCursor, moveCursor } from "./Cursors.tsx";
@@ -36,7 +37,7 @@ import type { SchemeKeeper } from "../scheme-client.ts";
 import { schemePicker } from "../scheme-picker.ts";
 import { DEVICES, Glyph, Panel, type Device, type Glyphs } from "./Panel.tsx";
 import type { PanelLayout } from "../profile.ts";
-import { DOOR } from "../paths.ts";
+import { mountShell, settingsMenu } from "../shell.ts";
 import { DrumGrid } from "./DrumGrid.tsx";
 import { noteName, PianoRoll } from "./PianoRoll.tsx";
 import { PatchEditor } from "./PatchEditor.tsx";
@@ -151,7 +152,34 @@ const shapeAtKey = (key: string): ShapeAt => (key === "master" ? { master: true 
 /** What the page's web plugins play into, once the audio is on. */
 const pageAudio = (a: AudioOut | null): PageAudio | null => a && { ctx: a.ctx, taps: a.webTaps, fxIn: a.fxIn, webIn: a.webIn, fxOut: a.fxOut, web: (t, g) => a.web(t, g), route: (t, on) => a.routeWeb(t, on) };
 
+/** Whether the transport (`t`) fits in the bar's name slot, between what else is there and the search: its parts'
+ * own widths, so the answer is the same wherever it sits now. */
+function fitsInBar(t: HTMLElement, name: HTMLElement, search: HTMLElement): boolean {
+  const kids = [...t.children], gap = 10;
+  const need = kids.reduce((w, e) => w + e.getBoundingClientRect().width, 0) + gap * Math.max(0, kids.length - 1);
+  const from = [...name.children].filter((e) => e !== t).reduce((x, e) => Math.max(x, e.getBoundingClientRect().right), name.getBoundingClientRect().left);
+  return need <= search.getBoundingClientRect().left - from - 2 * gap;
+}
+const PALETTE_WORDS = "Quantize, undo, play, a view…";
+
 export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
+  // the desk's palette first (a second mountPalette, the shell's, answers with it), then the shared bar (shell.ts),
+  // once: index.html docks the room menu in its name slot and the scope in its tools
+  const [shell] = useState(() => {
+    mountPalette({ placeholder: PALETTE_WORDS, foot: "Every command here is a WebMCP tool an agent in the browser can call too." });
+    return mountShell({ slim: true, search: PALETTE_WORDS });
+  });
+  // the transport sits in the bar while it fits there, else in a row under it (a phone, a long account name)
+  const transportEl = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  const fitTransport = useRef(() => {});
+  fitTransport.current = () => { const t = transportEl.current; if (t) setNarrow(!fitsInBar(t, shell.slot("name"), shell.slot("search"))); };
+  useEffect(() => {
+    const look = new ResizeObserver(() => fitTransport.current());
+    look.observe(shell.bar);
+    for (const s of ["name", "account", "sound", "tools"] as const) look.observe(shell.slot(s));
+    return () => look.disconnect();
+  }, [shell]);
   // the track colours from your colour scheme (src/scheme.ts): a change repaints every track
   const paint = useSyncExternalStore(onTrackColors, trackColors);
   // `?song=wobble-lab` opens that song solo, so a jump link never overwrites the sesh's groove
@@ -1052,10 +1080,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   };
   const deskNow = useRef(desk);
   deskNow.current = desk;
-  useEffect(() => {
-    mountPalette({ placeholder: "Quantize, undo, play, a view…", foot: "Every command here is a WebMCP tool an agent in the browser can call too." });
-    return addCommands(deskTools(() => deskNow.current));
-  }, []);
+  useEffect(() => addCommands(deskTools(() => deskNow.current)), []);
   const pct = Math.round(strength * 100);
 
   const windowed = (tr: TrackDoc) => windowNotes(tr.notes, win);
@@ -1260,6 +1285,15 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
     }
   };
   const popOpen = (p: PopId) => setPop((was) => (was === p ? null : p));
+  // the shared bar's settings: the rail's set-up pop-ups by name
+  useEffect(() => {
+    settingsMenu(shell, [
+      { label: POPS.keys.word, run: () => setPop("keys") },
+      { label: POPS.engine.word, run: () => setPop("engine") },
+      { label: "Colour scheme", run: () => setPop("session") },
+    ]);
+    return () => shell.slot("settings").replaceChildren();
+  }, [shell]);
   const railPop = (p: PopId) => (
     <button key={p} className={pop === p ? "rail-btn on" : "rail-btn"} data-pop={p} aria-label={POPS[p].word} title={POPS[p].word} aria-expanded={pop === p} onClick={() => popOpen(p)}><Glyph {...POPS[p].g} /></button>
   );
@@ -1271,53 +1305,57 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
     );
   };
 
+  // what changes the transport's width: measured again before it paints
+  useLayoutEffect(() => fitTransport.current(), [narrow, transportOn, recording, counting, project.song, project.bars]);
+  // Play, Rec, BPM and Bars: in the shared bar's name slot while they fit there, else a row under the bar
+  const transport = (
+    <div className="transport" aria-label="Transport" ref={transportEl}>
+      <button className={transportOn ? "play on" : "play"} onClick={transportOn ? stop : play} disabled={!audio} title="Play / stop (Space)">
+        {transportOn ? "■ Stop" : "▶ Play"}
+      </button>
+      <div className="rec-wrap">
+        <button className={recording ? "rec on" : "rec"} onClick={toggleRecord} disabled={!audio} title="Record (R)" aria-pressed={recording}>
+          ● {counting ? counting : "Rec"}
+        </button>
+        <button className={pop === "rec" ? "rec-more on" : "rec-more"} data-pop="rec" aria-label={POPS.rec.word} title={POPS.rec.word} aria-expanded={pop === "rec"} onClick={() => popOpen("rec")}><Glyph d={["m6 9 6 6 6-6"]} /></button>
+        {pop === "rec" && <div className="pop pop-rec" role="dialog" aria-label={POPS.rec.word}>{popBody("rec")}</div>}
+      </div>
+      <label className="field inline"><span className="silk">BPM</span>
+        <input type="number" min={40} max={240} value={project.bpm}
+          onChange={(e) => { const v = Number(e.currentTarget.value); if (v >= 40 && v <= 240) commit({ t: "global", bpm: v }, { group: "bpm" }); }} />
+      </label>
+      {!project.song && <div className="field inline"><span className="silk">Bars</span>
+        <div className="seg">
+          {!(BAR_CHOICES as readonly number[]).includes(project.bars) && <button className="on">{project.bars}</button>}
+          {BAR_CHOICES.map((b) => (
+            <button key={b} className={project.bars === b ? "on" : ""} onClick={() => commit({ t: "global", bars: b })}
+              title={b < project.bars ? "Notes past the new end are removed (undo brings them back)" : undefined}>{b}</button>
+          ))}
+        </div>
+      </div>}
+    </div>
+  );
+
   return (
     <div className="app">
-      {/* The shared Qollab shell's top bar (Widget's sheet, https://claude.ai/artifact/CWFMJHpzwRE5wBurtE5kU9): 64px tall,
-          44px controls, home at x16, the page name at x68, the corner menus 16px in from the right edge, content from y80.
-          The numbers are matched in app.css (.top); swap this for the shell module once it lands. */}
-      <header className="top">
-        <a className="home" href={DOOR} aria-label="Qollab Studio home" title="Qollab Studio home">Q</a>
+      {/* the shared bar (shell.ts): the page's name and the transport in its name slot (beside the room menu, way.ts),
+          under it on a phone; Master, the meter and Panic in its sound slot */}
+      {createPortal(
         <div className="page-name">
           <h1>QDAW</h1>
           <span className={`dot ${solo ? "online" : netStatus.state}`} role="img" aria-label={statusText} title={statusText} />
           {roomBack && <a className="room-back" href={roomBack} title="Back to the jam room this take came from">Back to the room</a>}
-        </div>
-
-        <div className="transport" aria-label="Transport">
-          <button className={transportOn ? "play on" : "play"} onClick={transportOn ? stop : play} disabled={!audio} title="Play / stop (Space)">
-            {transportOn ? "■ Stop" : "▶ Play"}
-          </button>
-          <div className="rec-wrap">
-            <button className={recording ? "rec on" : "rec"} onClick={toggleRecord} disabled={!audio} title="Record (R)" aria-pressed={recording}>
-              ● {counting ? counting : "Rec"}
-            </button>
-            <button className={pop === "rec" ? "rec-more on" : "rec-more"} data-pop="rec" aria-label={POPS.rec.word} title={POPS.rec.word} aria-expanded={pop === "rec"} onClick={() => popOpen("rec")}><Glyph d={["m6 9 6 6 6-6"]} /></button>
-            {pop === "rec" && <div className="pop pop-rec" role="dialog" aria-label={POPS.rec.word}>{popBody("rec")}</div>}
-          </div>
-          <label className="field inline"><span className="silk">BPM</span>
-            <input type="number" min={40} max={240} value={project.bpm}
-              onChange={(e) => { const v = Number(e.currentTarget.value); if (v >= 40 && v <= 240) commit({ t: "global", bpm: v }, { group: "bpm" }); }} />
-          </label>
-          {!project.song && <div className="field inline"><span className="silk">Bars</span>
-            <div className="seg">
-              {!(BAR_CHOICES as readonly number[]).includes(project.bars) && <button className="on">{project.bars}</button>}
-              {BAR_CHOICES.map((b) => (
-                <button key={b} className={project.bars === b ? "on" : ""} onClick={() => commit({ t: "global", bars: b })}
-                  title={b < project.bars ? "Notes past the new end are removed (undo brings them back)" : undefined}>{b}</button>
-              ))}
-            </div>
-          </div>}
+        </div>, shell.slot("name"))}
+      {narrow ? <div className="phone-bar">{transport}</div> : createPortal(transport, shell.slot("name"))}
+      {createPortal(
+        <div className="desk-sound">
           <label className="field inline master"><span className="silk">Master {masterDb <= -60 ? "−∞" : `${masterDb} dB`}</span>
             <input type="range" min={-60} max={0} value={masterDb} aria-label="Master" title={`Master ${masterDb <= -60 ? "−∞" : `${masterDb} dB`}`}
               onChange={(e) => { const v = Number(e.currentTarget.value); setMasterDb(v); }} />
           </label>
           <Meter />
           <button className="panic" onClick={panic} title="Stop all sound (Esc)">Panic</button>
-        </div>
-        {/* the room pill (way.ts: the other rooms and the light or dark look) moves in here: the shell's settings slot */}
-        <div className="corner-r" />
-      </header>
+        </div>, shell.slot("sound"))}
 
       <div className="notes">
         {engineNote && <p className="note-bar" role="status">{engineNote}</p>}
