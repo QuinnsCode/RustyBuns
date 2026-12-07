@@ -164,7 +164,7 @@ test.skipIf(!hasChrome)("on a phone the Cmd+K button gets off the lesson text wh
   const clear = `(() => { const b = document.querySelector(".rb-pal-btn"); const r = b.getBoundingClientRect(); return r.left >= innerWidth || getComputedStyle(b).pointerEvents === "none" && getComputedStyle(b).opacity === "0"; })()`;
   try {
     await load(chrome.cdp, tab, `${vite.url}learn.html?lesson=bands`, 0);
-    await until("the bands lesson", "!!window.qlearn && window.qlearn.state().lesson === 'bands' && !!document.querySelector('.rb-pal-btn')");
+    await until("the bands lesson", "!!window.qlearn && window.qlearn.state().lesson === 'bands' && !!document.querySelector('[data-part=problems]') && !!document.querySelector('.rb-pal-btn')");
     expect(await page<boolean>(clear)).toBe(false);
     await page(`document.querySelector('[data-part="problems"]').scrollIntoView()`);
     await until("the button off the problems' text", clear);
