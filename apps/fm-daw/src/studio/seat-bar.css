@@ -1,16 +1,16 @@
 /* The symbols where you sit or stand (seat-bar.ts): the room's HUD look, over the 3D, top middle. */
-#seat { position: fixed; top: 62px; left: 50%; transform: translateX(-50%); z-index: 31; display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: calc(100vw - 20px); }
+#seat { position: fixed; top: var(--qs-content); left: 50%; transform: translateX(-50%); z-index: 31; display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: calc(100vw - 20px); }
 #seat[hidden], #seat-panel[hidden], #seat-note[hidden] { display: none; }
-#seat button, #seat a { background: rgba(21, 23, 27, 0.86); color: #f4f1ea; border: 1px solid #3a3e45; border-radius: 10px; font: 600 13px var(--q-thin); cursor: pointer; text-decoration: none; }
-#seat button[aria-pressed="true"] { background: #f4f1ea; color: #15171b; border-color: #f4f1ea; }
+#seat button, #seat a { background: color-mix(in srgb, var(--qs-bg) 86%, transparent); color: var(--qs-text); border: 1px solid var(--qs-line); border-radius: 10px; font: 600 13px var(--q-thin); cursor: pointer; text-decoration: none; }
+#seat button[aria-pressed="true"] { background: var(--qs-main); color: var(--qs-on-main); border-color: var(--qs-main); }
 #seat-bar { display: flex; align-items: center; gap: 6px; }
 #seat-bar button { width: 46px; height: 46px; display: grid; place-items: center; padding: 0; }
-#seat kbd { font: 600 13px/1 var(--q-thin); padding: 4px 7px; border-radius: 5px; background: #f4f1ea; color: #15171b; }
-#seat-note { margin: 0; max-width: 340px; padding: 8px 12px; border-radius: 10px; background: rgba(21, 23, 27, 0.92); border: 1px solid #ff6b4a; color: #f4f1ea; font-size: 13px; text-align: center; }
-#seat-panel { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px; border-radius: 14px; background: rgba(21, 23, 27, 0.92); border: 1px solid #3a3e45; color: #f4f1ea; max-width: 100%; max-height: calc(100vh - 210px); overflow: auto; box-sizing: border-box; }
+#seat kbd { font: 600 13px/1 var(--q-thin); padding: 4px 7px; border-radius: 5px; background: var(--qs-text); color: var(--qs-bg); }
+#seat-note { margin: 0; max-width: 340px; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--qs-bg) 92%, transparent); border: 1px solid var(--qs-main); color: var(--qs-text); font-size: 13px; text-align: center; }
+#seat-panel { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px; border-radius: 14px; background: color-mix(in srgb, var(--qs-bg) 92%, transparent); border: 1px solid var(--qs-line); color: var(--qs-text); max-width: 100%; max-height: calc(100vh - 210px); overflow: auto; box-sizing: border-box; }
 .seat-chain, .seat-list, .seat-cards { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; }
-.seat-pedal { display: grid; grid-template-columns: 1fr auto; gap: 4px; align-items: center; width: 116px; padding: 6px; border-radius: 10px; background: #23262c; border: 1px solid #3a3e45; }
-.seat-pedal[data-looped] { border-color: #ff6b4a; }
+.seat-pedal { display: grid; grid-template-columns: 1fr auto; gap: 4px; align-items: center; width: 116px; padding: 6px; border-radius: 10px; background: var(--qs-panel); border: 1px solid var(--qs-line); }
+.seat-pedal[data-looped] { border-color: var(--qs-main); }
 .seat-pedal b { display: flex; gap: 4px; align-items: center; font: 600 13px var(--q-thin); cursor: grab; touch-action: none; user-select: none; white-space: nowrap; }
 .seat-pedal input { grid-column: 1 / -1; grid-row: 2; width: 100%; margin: 0; }
 .seat-pedal button { grid-column: 2; grid-row: 1; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; }
@@ -18,9 +18,9 @@
 .seat-list button { padding: 8px 10px; }
 .seat-cards button, .seat-cards a { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; min-width: 96px; }
 .seat-designs, .seat-shelf { display: flex; flex-direction: column; gap: 6px; width: min(300px, 100%); }
-.seat-shelf h4 { margin: 4px 0 0; font-size: 12px; color: #a9adb4; text-transform: uppercase; letter-spacing: 0.06em; }
+.seat-shelf h4 { margin: 4px 0 0; font-size: 12px; color: var(--qs-soft); text-transform: uppercase; letter-spacing: 0.06em; }
 .seat-design { display: flex; align-items: center; gap: 6px; }
 .seat-design > :first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.seat-design input { background: #15171b; color: inherit; border: 1px solid #3a3e45; border-radius: 8px; padding: 5px 8px; font: inherit; }
-.seat-how { display: flex; gap: 5px; align-items: center; margin: 0; color: #a9adb4; font-size: 12px; }
-@media (max-width: 520px) { #seat { top: 108px; } .seat-pedal { width: 100px; } .seat-cards button, .seat-cards a { min-width: 78px; font-size: 12px; } .seat-cards svg { max-width: 62px; } }
+.seat-design input { background: var(--qs-bg); color: inherit; border: 1px solid var(--qs-line); border-radius: 8px; padding: 5px 8px; font: inherit; }
+.seat-how { display: flex; gap: 5px; align-items: center; margin: 0; color: var(--qs-soft); font-size: 12px; }
+@media (max-width: 520px) { #seat { top: calc(var(--qs-content) + 46px); } .seat-pedal { width: 100px; } .seat-cards button, .seat-cards a { min-width: 78px; font-size: 12px; } .seat-cards svg { max-width: 62px; } }

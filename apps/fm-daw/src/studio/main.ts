@@ -95,7 +95,7 @@ import { doorways } from "./doors.ts";
 import { dress, loadGraphics, loadQuality, metreUV, paintFor, runningLook, saveGraphics, surface, useKit, wallSurface, type Look, type Quality } from "./look.ts";
 import { preset, PRESETS, stepWords, type Graphics } from "./graphics.ts";
 import { graphicsCommands, watchPicture } from "./graphics-panel.ts";
-import { mountPalette } from "@rustybuns/util/palette";
+import { mountShell } from "../shell.ts";
 import { gearKit, gearKitLook } from "./gear-kit.ts";
 import { Keys, Kit, lowC, partOf, type Part } from "./played.ts";
 import { drumKit } from "@rustybuns/models/drums";
@@ -200,7 +200,23 @@ const character = characterDialog({
   },
   wear: (a) => { look = a; wear(); door(); },
 });
-const way = mountWay("jam", { character: () => void character.open(), right: 68 }); // clear of the settings cog
+// the shared bar (shell.ts), see-through over the room: the room menu in its name slot, your room mute (N) in sound,
+// Controls in settings, so its corners are the Green Room's. Its search is the page's Cmd+K.
+const qs = mountShell({ see: true, slim: true, search: "Sit, stand, graphics…" });
+const way = mountWay("jam", { character: () => void character.open(), into: ".qs-name" });
+qs.slot("settings").append($("controls-host"));
+// lucide (ISC): volume-2, volume-x
+const LOUD = '<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/>';
+const HUSH = '<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>';
+const roomMute = document.createElement("button");
+roomMute.type = "button"; roomMute.title = "Mute the room for you (N)"; roomMute.setAttribute("aria-label", "Mute room");
+const showMute = (on: boolean) => {
+  roomMute.setAttribute("aria-pressed", String(on));
+  roomMute.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${on ? HUSH : LOUD}</svg>`;
+};
+showMute(false);
+roomMute.addEventListener("click", () => muteAll());
+qs.slot("sound").append(roomMute);
 
 let phase: "menu" | "play" = "menu";
 let ctl: Settings = DEFAULTS;
@@ -1233,6 +1249,7 @@ function roster() {
 function people() {
   const list = $("people"), lead = iLead();
   $("mute-room").textContent = mutes.room ? "Unmute room" : "Mute room";
+  showMute(mutes.room);
   list.replaceChildren();
   for (const [peer, o] of jam.others) {
     const li = document.createElement("li"), n = document.createElement("span");
@@ -1490,7 +1507,6 @@ const show = here ? mountShow({
   onOpen: () => { document.exitPointerLock?.(); },
 }) : null;
 if (show) { addCommands(show.commands); $("show-open").addEventListener("click", () => show.open()); showLamps = show.follow; show.follow(project.lights?.lamps); }
-mountPalette({ button: true, placeholder: "Sit, stand, graphics…" });
 // Tab, seated: the track's lane over the room (lane.tsx), its edits over the sesh as the player's
 /** A source's lane opened without sitting at it (the source list, sources.ts). */
 let sourceSeat: Seat | null = null;
