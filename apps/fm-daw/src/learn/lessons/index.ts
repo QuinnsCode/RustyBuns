@@ -4,3 +4,7 @@ export { lesson as voltageCurrent } from "./voltage-current.ts";
 export { lesson as ohmsLaw } from "./ohms-law.ts";
 export { lesson as seriesParallel } from "./series-parallel.ts";
 export { lesson as decibels } from "./decibels.ts";
+export { lesson as schematicNetlist } from "./schematic-netlist.ts";
+export { lesson as layoutRouting } from "./layout-routing.ts";
+export { lesson as groundPlanes } from "./ground-planes.ts";
+export { lesson as fabFiles } from "./fab-files.ts";

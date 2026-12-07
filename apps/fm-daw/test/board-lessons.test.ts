@@ -1,0 +1,38 @@
+// The board lessons' figure maths and board reading (#7360): the numbers the lessons print, and Q Dist's copper read
+// back into the nets its netlist says.
+import { describe, expect, test } from "bun:test";
+import { returnShare, sheetMilliohms, traceAmps, traceMilliohms, traceWidthMm } from "../src/learn/figures/board-maths.ts";
+import { netsOf, readBoardSvg, traceNets } from "../src/learn/figures/board-data.ts";
+
+const kit = (p: string) => Bun.file(new URL(`../circuits/${p}`, import.meta.url)).text();
+
+describe("board maths", () => {
+  test("IPC-2221: 1 A at a 10 °C rise in 35 µm copper is about 0.30 mm, and back again", () => {
+    expect(traceWidthMm(1, 10)).toBeCloseTo(0.3, 2);
+    expect(traceAmps(traceWidthMm(1, 10), 10)).toBeCloseTo(1, 6);
+    expect(traceAmps(0.15, 10)).toBeCloseTo(0.6, 2);
+  });
+  test("35 µm copper is about 0.49 mΩ a square; a 30 mm × 0.15 mm trace is 200 squares", () => {
+    expect(sheetMilliohms()).toBeCloseTo(0.491, 3);
+    expect(traceMilliohms(30, 0.15)).toBeCloseTo(98.3, 1);
+  });
+  test("half the fast return current is within h of the trace, about 80 % within 3h", () => {
+    expect(returnShare(1.5, 1.5)).toBeCloseTo(0.5, 6);
+    expect(returnShare(4.5, 1.5)).toBeCloseTo(0.795, 3);
+  });
+});
+
+describe("Q Dist's board", () => {
+  test("its copper joins exactly the nets of its netlist: no trace on no net, no island on two", async () => {
+    const board = readBoardSvg(await kit("q-dist/pcb.svg"), await kit("q-dist/gerbers/Edge_Cuts.gbr"));
+    const nets = netsOf(JSON.parse(await kit("q-dist.circuit.json")));
+    expect(board.box).toEqual([-29, -34, 29, 34]);
+    expect([board.pads.length, board.vias.length, nets.length]).toEqual([69, 16, 19]);
+    expect(traceNets(board, nets).filter((n) => n < 0)).toEqual([]);
+    expect(nets.find((n) => n.name === "VREF")?.pins).toHaveLength(6);
+  });
+  test("a netlist of the wrong shape is turned away", () => {
+    expect(() => netsOf([{ type: "source_port", name: 3 }])).toThrow();
+    expect(() => netsOf({ not: "a list" })).toThrow();
+  });
+});

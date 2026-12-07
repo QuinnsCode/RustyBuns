@@ -19,6 +19,11 @@ export const FIGURES = {
   "stretch-wire": () => import("./stretch-wire.ts"),
   "divider-pot": () => import("./divider-pot.ts"),
   "db-ladder": () => import("./db-ladder.ts"),
+  "net-morph": () => import("./net-morph.ts"),
+  "route-flow": () => import("./route-flow.ts"),
+  "return-path": () => import("./return-path.ts"),
+  "gerber-draw": () => import("./gerber-draw.ts"),
+  "layer-stack": () => import("./layer-stack.ts"),
 } satisfies Record<string, () => Promise<{ mount: MountFigure }>>;
 
 export type FigureId = keyof typeof FIGURES;

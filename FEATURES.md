@@ -1132,8 +1132,20 @@ Learn's Electrical engineering path has four lessons on circuit basics: Voltage 
 <details><summary>More</summary>
 
 - The lessons are `src/learn/lessons/voltage-current.ts`, `ohms-law.ts`, `series-parallel.ts` and `decibels.ts`. Each "Why does that happen?" goes one stop down: to the electron, to bands, and twice to Ohm's law.
-- The figures are `src/learn/figures/loop-flow.ts`, `stretch-wire.ts`, `divider-pot.ts` and `db-ladder.ts`. They share one frame (`ee-kit.ts`: a canvas, a legend and a range input for each control) and their maths (`ee-maths.ts`, checked by `test/ee-maths.test.ts`).
+- The figures are `src/learn/figures/loop-flow.ts`, `stretch-wire.ts`, `divider-pot.ts` and `db-ladder.ts`. They sit on Learn's shared figure frame (`figure-ui.ts`, through a thin `ee-kit.ts`) and share their maths (`ee-maths.ts`, checked by `test/ee-maths.test.ts`).
 - Each simplification is stated in the lesson: a speaker as an 8 Ω resistor, a pickup as a 7 kΩ resistance, an LED's drop as a fixed 2.0 V, lumped circuits at audio frequencies, and "+10 dB sounds about twice as loud" as a rule of thumb.
+
+</details>
+
+### Learn how it works: making the boards
+
+Learn's Computer engineering path has four lessons on how a circuit becomes a board you can order. Each one runs on Q Dist's own board files. "From a schematic to a netlist" moves every pin from the schematic, to its line in the netlist, to its real pad, with one net lit the whole way. "Placing the parts and routing the copper" sends the signal through the board's copper and sizes a trace for a current you pick. "Ground planes and the way current comes back" shows the return current in the plane: it spreads at low frequency, follows the trace at high frequency, and goes round a slot. "The files a board house needs" reads the board's Gerbers and drill file one command at a time and draws as it reads.
+
+<details><summary>More</summary>
+
+- The figures read the kit in `apps/fm-daw/circuits/q-dist/` (`src/learn/figures/board-data.ts`): pads and copper from `pcb.svg`, the outline from `Edge_Cuts.gbr`, the netlist from `q-dist.circuit.json` through the simulator's own guards. They draw the Gerbers with Q Builder's reader (`src/kit/gerber.ts`). A board's layer stack in 3D (`@rustybuns/models/cutaways`) is a step figure in two of the lessons.
+- The maths is in `src/learn/figures/board-maths.ts`: IPC-2221's trace width rule of thumb, a copper sheet's resistance, and how a return current spreads. `test/board-lessons.test.ts` checks it, and checks that Q Dist's copper joins exactly the nets of its netlist.
+- The lessons state what they found on our boards. Fixing it is #7394.
 
 </details>
 
