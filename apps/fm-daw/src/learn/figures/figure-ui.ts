@@ -71,11 +71,8 @@ export function figureFrame(el: HTMLElement, name: string): Frame {
   root.append(style, pic, legend, readout, controls);
   root.style.margin = "0";
   el.append(root);
-  // the picture and its controls set the height, not the host's box (a lesson's step box is sized for a picture alone)
-  const had = { height: el.style.height, overflow: el.style.overflow };
-  el.style.height = "auto";
-  el.style.overflow = "visible";
-  const undo: (() => void)[] = [() => Object.assign(el.style, had)];
+  // the lesson page sizes a host whose direct child is .lf to fit it: the picture and its controls set the height
+  const undo: (() => void)[] = [];
   let gone = false;
   return {
     root, pic, legend, readout, controls,
