@@ -29,6 +29,12 @@ export const FIGURES = {
   "toy-layers": () => import("./toy-layers.ts"),
   "toy-films": () => import("./toy-films.ts"),
   "toy-melt": () => import("./toy-melt.ts"),
+  // the sound and signals track (#7422)
+  "toy-air": () => import("./toy-air.ts"),
+  "toy-mic": () => import("./toy-mic.ts"),
+  "toy-gain": () => import("./toy-gain.ts"),
+  "toy-hum": () => import("./toy-hum.ts"),
+  "toy-filter": () => import("./toy-filter.ts"),
   "atom-shells": () => import("./atom-shells.ts"),
   "hydrogen-levels": () => import("./hydrogen-levels.ts"),
   "level-splitting": () => import("./level-splitting.ts"),
@@ -72,6 +78,7 @@ export const FIGURES = {
   "mcu-inside": () => import("./mcu-inside.ts"),
   "sample-steps": () => import("./sample-steps.ts"),
   "key-to-note": () => import("./key-to-note.ts"),
+  "midi-wire": () => import("./midi-wire.ts"),
 } satisfies Record<string, () => Promise<{ mount: MountFigure }>>;
 
 export type FigureId = keyof typeof FIGURES;

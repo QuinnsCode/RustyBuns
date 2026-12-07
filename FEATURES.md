@@ -1149,6 +1149,18 @@ Learn's Explore track for making boards, for kids to high school: five short les
 
 </details>
 
+### Learn Explore: Make it loud
+
+Learn's sound and signals track for kids to high school: five short lessons, each with a toy you can hear. Watch a speaker cone push air into waves while each bit of air only rocks in place, and change the pitch and the size. Follow a sound into a microphone, along the cable as a signal, and out of a speaker, then pull the cable out. Turn the gain up until the wave is cut off. Hear mains hum ride on a guitar note, and break the ground loop. Put a filter on a buzzy note and watch which pitches it turns down. A sound plays only after you press Play, fades in and out, stays quiet and has a Stop. Each lesson ends with "Want the real version?". No account needed.
+
+<details><summary>More</summary>
+
+- The lessons are `apps/fm-daw/src/learn/explore/{sound,mic,gain,hum,filter}.ts` on the `explore-setup` card. Their toys are `src/learn/figures/toy-{air,mic,gain,hum,filter}.ts`.
+- `toy-kit.ts` has what they share: `toySound` (silent until pressed, fades so nothing clicks, never above slice 1's level, closes its AudioContext on dispose), `trace` (a scope's memory, so a change comes in at one end and moves along instead of jumping), `airDots` and `toneWave`.
+- The hum lesson shows the `ground-loop` figure in plain mode: no example cut sizes.
+
+</details>
+
 ### Learn how it works: What is an electron?
 
 Learn's Solid-state physics path starts with "What is an electron?". It opens on a zoom that plays by itself and that you can scrub: a guitar pedal, its board, a diode, the silicon crystal, one atom, then one electron's cloud, with the size of the view at each stop. The pedal, the board, the diode (cut open, its N and P halves showing), the crystal and the atom are the same models the other Learn lessons use. Then it says the ideas in plain words, shows the maths, works an example (how slowly electrons drift in a wire) and gives a short problem set with folded answers. It ends with a check in Q Builder and two links: "Why does that happen?" and "Where is it in our gear?".
@@ -1240,6 +1252,17 @@ Five more lessons end Learn's Computer engineering path, from a bare board to Q 
 
 - The numbers are worked in `src/learn/figures/boards-b-maths.ts` and checked by `test/learn-boards-b-maths.test.ts`: Q Dist's first-power voltages and current (D3's drop from the sim's Schottky model, the TL071's typical 1.4 mA), a pad's heat, an LED's resistor, a converter's step and best SNR, an alias, and Q Keys' firmware sums (the same integer maths as `firmware/keys/keys.c`).
 - Q Keys has no key matrix and no USB: it gets MIDI on a DIN-style opto input and is programmed over UPDI. The lessons say so, and mark the keyboard in the matrix and firmware figures as an example one.
+
+</details>
+
+### Learn how it works: MIDI, what travels on the wire
+
+One more stop after Firmware on the Computer engineering path. "MIDI: what travels on the wire" opens on one message drawn bit by bit: pick a note-on, a note-off, running status, a clock, start, stop, a song position or a clock landing inside a note-on, and watch each byte's start bit, eight bits smallest first and stop bit go by, with what Q Keys does with it. Then the current loop through Q Keys' own opto input and why it is light, status and data bytes, channels, running status, real-time bytes, the clock at 24 a beat and song position, each worked on Q Keys' real parts and firmware.
+
+<details><summary>More</summary>
+
+- The numbers are in `apps/fm-daw/src/learn/figures/midi-maths.ts`, checked by `test/learn-midi-maths.test.ts`: 32 µs a bit, 320 µs a byte, at most 1 041 three-byte messages a second, about 5.30 mA in the loop (the sender's two 220 Ω and the LED's 1.5 V are typical values, said so), 20.83 ms a clock at 120 bpm, the ATtiny1614's baud register of 2 560.
+- The check is in the gear room: Q Keys' Clock into Q Steps, counting steps for each Div setting.
 
 </details>
 

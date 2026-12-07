@@ -53,7 +53,7 @@ export const LESSON_ORDER: readonly string[] = [
   "voltage-current", "ohms-law", "series-parallel", "decibels", "capacitors-rc", "inductors-impedance", "ground-hum",
   "op-amp", "buffers-gain", "tone-stack", "clipping", "pedal-floor",
   "power-amp-classes", "rails-heat", "tube-output-stage", "speaker-load", "wire-a-stack",
-  "schematic-netlist", "layout-routing", "ground-planes", "fab-files", "soldering", "board-test", "microcontroller", "adc-dac", "firmware",
+  "schematic-netlist", "layout-routing", "ground-planes", "fab-files", "soldering", "board-test", "microcontroller", "adc-dac", "firmware", "midi",
 ];
 const rank = (id: string) => { const i = LESSON_ORDER.indexOf(id); return i < 0 ? LESSON_ORDER.length : i; };
 
