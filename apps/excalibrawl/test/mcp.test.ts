@@ -1,7 +1,7 @@
 // The pen's MCP door, as a person's own Claude Code uses it: connect, read the card, draw, say done, open the file.
 import { expect, test } from "bun:test";
 import { check, obj, str, arr, raw } from "@rustybuns/util/guard";
-import { mcp, readPen, type PenStore } from "../src/mcp.ts";
+import { mcp, readPen, sweepPens, type PenStore, type PenSweepStore } from "../src/mcp.ts";
 import { toExcalidraw } from "../src/engine/excalidraw.ts";
 
 const memory = (): PenStore & { m: Map<string, string> } => {
@@ -56,4 +56,20 @@ test("a drawing that isn't one, or an id that isn't ours, reads as none", async 
   store.m.set(`pens/${id}.json`, JSON.stringify({ scene: [{ id: "x", type: "blob" }], turn: "one" }));
   expect(await readPen(store, id)).toBeNull();
   expect(await readPen(store, "../matches/m-1")).toBeNull();
+});
+
+test("the hourly sweep deletes week-old pen drawings and leaves replays alone", async () => {
+  const now = Date.parse("2026-12-06T12:00:00Z"), day = 86_400_000;
+  const files = new Map<string, Date>([
+    ["pens/p-old.json", new Date(now - 8 * day)],
+    ["pens/p-new.json", new Date(now - 1 * day)],
+    ["matches/m-old.json", new Date(now - 90 * day)],
+    ["index.json", new Date(now - 90 * day)],
+  ]);
+  const bucket: PenSweepStore = {
+    list: async ({ prefix }) => ({ objects: [...files].filter(([k]) => k.startsWith(prefix)).map(([key, uploaded]) => ({ key, uploaded })), truncated: false }),
+    delete: async (keys) => keys.forEach((k) => files.delete(k)),
+  };
+  expect(await sweepPens(bucket, now)).toBe(1);
+  expect([...files.keys()].sort()).toEqual(["index.json", "matches/m-old.json", "pens/p-new.json"]);
 });

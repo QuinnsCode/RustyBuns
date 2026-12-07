@@ -152,7 +152,7 @@ The pen tools (`src/pen-tools.ts`, the same list the page uses) are also a remot
 claude mcp add --transport http excalibrawl https://excalibrawl.notryanquinn.workers.dev/api/mcp
 ```
 
-It has `eb_pen_card`, `eb_draw` and `eb_clear`. Each MCP session (the `Mcp-Session-Id` it gets on initialize) has its own practice canvas in R2 at `pens/<id>.json`, and every `eb_draw` answer links `GET /api/pens/<id>/excalidraw`, the drawing as a `.excalidraw` file. A `done` line says it's finished. No model calls and no account; `MCP_LIMIT` allows 30 calls a minute an address. The drawing isn't shown in the arena. `GET /api/mcp` says how to connect.
+It has `eb_pen_card`, `eb_draw` and `eb_clear`. Each MCP session (the `Mcp-Session-Id` it gets on initialize) has its own practice canvas in R2 at `pens/<id>.json` (the hourly cron deletes one untouched for 7 days), and every `eb_draw` answer links `GET /api/pens/<id>/excalidraw`, the drawing as a `.excalidraw` file. A `done` line says it's finished. No model calls and no account; `MCP_LIMIT` allows 30 calls a minute an address. The drawing isn't shown in the arena. `GET /api/mcp` says how to connect.
 
 ## Deploy
 
