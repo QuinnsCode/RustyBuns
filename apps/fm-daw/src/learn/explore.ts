@@ -21,6 +21,11 @@ import { lesson as route } from "./explore/route.ts";
 import { lesson as layers } from "./explore/layers.ts";
 import { lesson as fab } from "./explore/fab.ts";
 import { lesson as solder } from "./explore/solder.ts";
+import { lesson as sound } from "./explore/sound.ts";
+import { lesson as mic } from "./explore/mic.ts";
+import { lesson as gain } from "./explore/gain.ts";
+import { lesson as hum } from "./explore/hum.ts";
+import { lesson as filter } from "./explore/filter.ts";
 
 /** One idea, with its picture: a figure (the toy itself, or a real lesson's), started as `set` says (its data presets). */
 export interface ExploreStep { say: string; term?: { word: string; means: string }; figure: FigureId; set?: Readonly<Record<string, string>> }
@@ -50,6 +55,8 @@ export const EXPLORE_LESSONS: readonly ExploreLesson[] = [
   pushFlow, resistor, rowSide, capacitor, decibels, speaker,
   // Make a board (#7423)
   schematic, route, layers, fab, solder,
+  // Make it loud (#7422)
+  sound, mic, gain, hum, filter,
 ];
 export const EXPLORE_IDS = EXPLORE_LESSONS.map((l) => l.id);
 export const exploreOf = (id: string): ExploreLesson | null => EXPLORE_LESSONS.find((l) => l.id === id) ?? null;
