@@ -132,6 +132,14 @@ test("a lane's siblings are the other lanes of its own app", () => {
   for (const [jobs, lane, want] of rows) expect(failedSibling(jobs, lane)).toBe(want);
 });
 
+test("every stopped lane names the lane that went red first, not another stopped one (#7327)", () => {
+  const at = (s: number) => new Date(Date.UTC(2026, 11, 6, 12, 0, s)).toISOString();
+  const red = (n: number, s: number) => ({ name: `test fm-daw ${n}/10`, conclusion: "failure", completed_at: at(s + 5), steps: [{ conclusion: "failure", completed_at: at(s) }] });
+  // 10 failed at 0 s; 5 and 2 were stopped by it later, and are listed ahead of it.
+  const jobs = [red(5, 20), red(2, 35), { name: "test fm-daw 7/10", steps: [] }, red(10, 0)];
+  for (const lane of ["test fm-daw 1/10", "test fm-daw 7/10", "test fm-daw 4/10"]) expect(failedSibling(jobs, lane)).toBe("test fm-daw 10/10");
+});
+
 test("a lane whose sibling failed stops its tests and says which lane went red first", async () => {
   const api = Bun.serve({ port: 0, fetch: () => Response.json({ jobs: [{ name: "test fm-daw 1/6", conclusion: null, steps: [] }, { name: "test fm-daw 2/6", conclusion: "failure", steps: [] }] }) });
   try {

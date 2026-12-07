@@ -24,7 +24,9 @@ export function designBack(deps: {
   const button = document.createElement("button");
   button.type = "button"; button.className = "go"; button.id = "put-back"; button.hidden = true;
   button.textContent = "Put back in the studio";
-  document.querySelector("header")?.insertBefore(button, document.getElementById("about"));
+  // beside the start-from line in the page's top row (the old header went into the shared bar)
+  const about = document.getElementById("about");
+  about?.parentElement?.insertBefore(button, about);
 
   const net = connect({
     onSnapshot() {}, onOp() {}, onLive() {}, onGone() {}, onTakeBytes() {},

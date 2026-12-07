@@ -559,6 +559,16 @@ Tell me if you want more support here.
 
 </details>
 
+### eqosys sign-in tokens that hold up after quantum computers
+
+Every token eqosys gives a game carries two signatures: the usual one and a post-quantum one. A game's server accepts a token only when both check out.
+
+<details><summary>More</summary>
+
+`@rustybuns/util/token` signs with ES256 and ML-DSA-44 (FIPS 204, through `@noble/post-quantum`) when eqosys has both keys. The token then has four parts. The JWKS at `/.well-known/jwks.json` serves the ML-DSA key as `kty: "AKP"` and says which signatures every token must carry (`require`). So someone who rebuilds the EC key from the public JWKS still can't sign anyone in. `TokenChecker` and `verify` do this with no change to a game's code. Later, ES256 is dropped: the EC key moves to the retired list until its last token expires, and tokens go back to three parts. The ML-DSA code loads only when a token is signed or checked (24 KB, 9 KB gzipped), so a page that only reads its own token does not download it.
+
+</details>
+
 ### Rotate a Worker's secret from a public board, post-quantum
 
 Change a secret without a redeploy. You post a locked, signed note to a public board, and only your Worker can open it. There is no secrets server.
@@ -894,7 +904,7 @@ When many agents change the same files, Mervin settles the merges and Ester tell
 In one week this repo merged 966 pull requests, built by many agents at once. The thing that ran short was not the agents' intelligence. It was git: two agents add a line to the same list, two migrations get the same number, a red check that nobody can tell is theirs. Each one cost an agent a turn and tokens that bought no new work.
 
 - **Mervin** merges by meaning, not by line. Two additions to one list both go in. A case that a person must choose becomes a card, not a conflict marker. A merge that settled every line but no longer parses (TypeScript, JavaScript, Rust or Python) becomes a card too. In Python, two different additions at one spot become a card, because the indentation decides which block each line belongs to. A file one side rewrote while the other side edited it becomes one card for the whole file. The merge train takes one PR at a time onto a green `main` (when GitHub's hourly budget runs out it waits for the reset, and every PR keeps its place), and `bun scripts/preflight.ts` asks Mervin before you open a PR (below).
-- **Ester** sorts red checks: caused by this PR, already red on `main`, or flaky. Thus an agent does not fix what it did not break. In Agent Office she also watches each seated worker's open PR, and when its checks all finish she tells that worker once: "green" or "red: <job> › <test>". So no agent spends turns polling checks.
+- **Ester** sorts red checks: caused by this PR, already red on `main`, or flaky. Thus an agent does not fix what it did not break. In Agent Office she also watches each seated worker's open PR, and when its checks all finish she tells that worker once: "green" or "red: <job> › <test>", and for each red test whether it is theirs. A test is "not yours" when the PR changed nothing that test checks, or it is red on other PRs or the hourly run too. So no agent spends turns polling checks, or fixing what it did not break.
 - **Dexter** reads the agents' session transcripts and names the chores that they do by hand, which became the one-call tools below.
 
 They are part of [codeSplitter](apps/codesplitter/README.md). The full story, with the numbers, is in [Mervin and Ester](apps/codesplitter/docs/mervin-and-ester.md).
@@ -1094,9 +1104,13 @@ After you have walked a while, the Book speaks unasked, in blood ink that bleeds
 
 ### Beasts that walk their own way
 
-An ape-like beast walks like an ape: low on bent knees, pitched forward, rolling side to side, its arms hanging to the ground ahead and swinging with its steps. The agropelter's long arms flop and trail like rubber hoses. A four-legged beast walks one foot at a time, trots on the diagonals when it speeds up, and gallops faster still.
+An ape-like beast walks like an ape: low on bent knees, pitched forward, rolling side to side, its arms hanging to the ground ahead and swinging with its steps. The agropelter's long arms flop and trail like rubber hoses. A four-legged beast walks one foot at a time, trots on the diagonals when it speeds up, and gallops faster still. Each moves like the animal its legend draws on: a dog trots light and springy, a cat slinks low, a horse walks level with its head up, a heavy beast rolls onto each leg and rocks as it stands, and a dragon swings its spine side to side, its belly low. They fight that way too: a cat gathers low and pounces, a horse rears to strike down, a heavy beast's weight carries on past its blow and it gets up slowly, and a dragon's tail whips round against its bite. The jackalope and the wolpertinger bound like hares.
 
 <details><summary>More</summary>
+
+- Four-legged kinds (`QUADS`, `quadOf` in `src/beasts.ts`): canine, feline, hoofed, heavy and sprawl, each a walk (`Gait`) and a stand (`Idle`: breath depth, a slow weight rock, hips settled). Every four-footed beast has one except the trout on legs and the two hopping hares.
+
+- Strikes and hits per kind (`Strike`, `Hit` in `QUADS`, `strikeOf`, `hitOf`): how deep the wind-up coils, how far the front rears, the lunge, the spine's swing, the overshoot, and the tail's follow-through (a loose spring that swings against the wind-up and whips back past rest, every beast); a blow's flinch, shove and sink, the landing's squash, and the time to get up after a stun. The hares bound (`FOOTFALL.bound`, `bounds`).
 
 - Footfall patterns (`FOOTFALL` in `src/beasts.ts`): walk, trot and gallop, each foot lifting at its own point on a stride clock, checked against Muybridge's lion (plate 722) and horse (plate 574). The pace follows speed per body height. Two-legged beasts alternate left and right; six legs alternate in two sets.
 

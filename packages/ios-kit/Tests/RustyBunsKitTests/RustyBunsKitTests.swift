@@ -111,6 +111,13 @@ final class RustyBunsKitTests: XCTestCase {
         XCTAssertNil(store.load())
     }
 
+    func testATokenSignedWithBothKeysStillReads() {
+        let part = { (o: [String: Any]) in b64url(try! JSONSerialization.data(withJSONObject: o)) }
+        let both = "\(part(["alg": "ES256+ML-DSA-44", "kid": "k", "pq": "p"])).\(part(FakeEqosys().claims())).es.mldsa"
+        XCTAssertEqual(Claims.peek(both)?.sub, "u1")
+        XCTAssertNil(Claims.peek("\(both).extra"))
+    }
+
     func testTheEdgeHandshake() {
         let pv = EdgeProtocol(3)
         XCTAssertEqual(pv.stamp(URL(string: "wss://x.dev/ws?room=PIKA&pv=1")!).absoluteString, "wss://x.dev/ws?room=PIKA&pv=3")

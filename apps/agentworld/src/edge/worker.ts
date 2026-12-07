@@ -57,7 +57,7 @@ export default {
     // An MCP client asks whether it must sign in first (OAuth discovery): no.
     if (url.pathname.startsWith("/.well-known/")) return json({ error: "no sign-in: the room's link is its key" }, 404);
     const galaxy = env.GALAXY.get(env.GALAXY.idFromName("galaxy"));
-    if (url.pathname === "/api/galaxy" || url.pathname.startsWith("/api/galaxy/") || url.pathname === "/api/me/world" || url.pathname === "/api/me/key") return galaxy.fetch(req);
+    if (url.pathname === "/api/galaxy" || url.pathname.startsWith("/api/galaxy/") || url.pathname === "/api/me/world" || url.pathname.startsWith("/api/me/folder")) return galaxy.fetch(req);
     if (url.pathname.startsWith("/api/view/")) return viewing(req, env);
     // An agent's stream is held here, so the room it belongs to can sleep (../stream.ts).
     const hold = (room: string) => {

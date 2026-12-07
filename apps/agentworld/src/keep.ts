@@ -10,7 +10,8 @@ import type { Page } from "./page.ts";
 /** The slice of Cloudflare's Artifacts binding a room uses. */
 export interface Repo extends TreeReader {
   info(): Promise<{ remote: string }>;
-  createToken(scope: "read" | "write", ttl: number): Promise<{ plaintext: string }>;
+  createToken(scope: "read" | "write", ttl: number): Promise<{ id: string; plaintext: string }>;
+  revokeToken(tokenOrId: string): Promise<unknown>;
   log(opts: { ref: string; limit: number }): Promise<{ treeHash: string }[]>;
   readFile(args: { ref: string; path: string }): Promise<Blob | null>;
 }
@@ -38,8 +39,8 @@ async function under(repo: Repo, dir: string): Promise<string[]> {
   return top ? walk(top.hash, "") : [];
 }
 
-/** One commit of `changes`, making the room's repo first when it has none. */
-async function commit(repos: Repos, room: string, changes: Record<string, Change>, message: string) {
+/** One commit of `changes`, making the repo first when it has none (the agent folder's too: folder.ts). */
+export async function commit(repos: Repos, room: string, changes: Record<string, Change>, message: string) {
   let repo = await find(repos, room);
   if (!repo) {
     await repos.create(room, { description: "An Agent World room", setDefaultBranch: "main" }).catch((e: unknown) => { if (!/ALREADY_EXISTS|already exists/i.test(String(e))) throw e; });

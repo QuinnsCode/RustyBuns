@@ -62,9 +62,10 @@ A finished fight is `matches/<id>.json` in R2. The fight's log is the replay: ev
 
 - `GET /api/matches`: the index.
 - `GET /api/matches/:id`: one fight. `scenesAt(match, turn)` in `src/engine/match.ts` rebuilds the canvases at any turn.
+- `GET /api/matches/:id/excalidraw`: one fight's final shapes, both sides, as a `.excalidraw` file to open in Excalidraw (`src/engine/excalidraw.ts`). The Download button under a finished fight is this link.
 - `GET /api/live` (WebSocket): `hello` with the fight so far, then `start`, `turn` and `end`.
 
-Watching never calls a model. The Agent Office whiteboard slideshow is built on these three.
+Watching never calls a model. The Agent Office whiteboard slideshow is built on the index, one fight and the socket.
 
 The page plays a fight the moment it opens: the live one, or else the newest fight that drew on both sides, looped, with the countdown to the next hour above it. Before any fight is archived (a fresh deploy, local dev) it loops a sample fight, written by hand in the pen and labelled as a sample (`src/app/sample.ts`).
 
@@ -142,6 +143,16 @@ The page has the house Cmd/Ctrl+K menu (`src/app/commands.ts`, `mountPalette` fr
 | `eb_clear` | Wipe the practice canvas and go back to the fights |
 
 A practice drawing calls no model, needs no account and stays in the page. A live fight takes the arena while it runs and then gives the drawing back.
+
+### The pen over MCP
+
+The pen tools (`src/pen-tools.ts`, the same list the page uses) are also a remote MCP server at `/api/mcp` (`src/mcp.ts`, Streamable HTTP, JSON answers), so a person's own Claude Code or Codex can draw:
+
+```
+claude mcp add --transport http excalibrawl https://excalibrawl.notryanquinn.workers.dev/api/mcp
+```
+
+It has `eb_pen_card`, `eb_draw` and `eb_clear`. Each MCP session (the `Mcp-Session-Id` it gets on initialize) has its own practice canvas in R2 at `pens/<id>.json` (the hourly cron deletes one untouched for 7 days), and every `eb_draw` answer links `GET /api/pens/<id>/excalidraw`, the drawing as a `.excalidraw` file. A `done` line says it's finished. No model calls and no account; `MCP_LIMIT` allows 30 calls a minute an address. The drawing isn't shown in the arena. `GET /api/mcp` says how to connect.
 
 ## Deploy
 

@@ -37,7 +37,8 @@ Each rule has a number, so a model can be checked against it, not argued about.
    them. Legs are short: the belly clears the ground by no more than 0.5 of the trunk's depth (a biped's legs
    are no longer than its trunk plus head).
 4. **The house face.** It comes from the kit (below), never placed by hand:
-   - Eyes are 0.28 to 0.36 of the head's width each, set a little wide, on the front half of the head.
+   - Eyes are 0.24 to 0.30 of the head's width each, set a little wide, on the front half of the head, and look
+     mostly forward (about 15 degrees out). Bigger or turned further out reads bug-eyed and looking away (owner, 2026-12-06).
    - Each eye has a white (or pale tinted) ball, a coloured iris 0.75 of it, a dark pupil 0.45 of it, and one
      white catchlight up and out. Eye glow is 0.5 at most.
    - A soft upper lid in the body's colour covers the top fifth of the eye. Brows tip **up** in the middle.
