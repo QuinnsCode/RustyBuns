@@ -6,14 +6,14 @@
 // at the newest end. Play sounds the same mix. Presets: data-mains="50|60", data-loop="joined|broken",
 // data-guitar="on|off".
 import { choice, dataPick, gridY, legendItem, note, palette, plotArea, setReadout } from "./figure-ui.ts";
-import { glide, say, toneWave, toyFrame, toyHeight, toySound, trace } from "./toy-kit.ts";
+import { GUITAR, glide, guitarAt, say, toneWave, toyFrame, toyHeight, toySound, trace } from "./toy-kit.ts";
 
 const WINDOW = 0.06, N = 640, STEP = WINDOW / N, SLOW = 40, NOTE_HZ = 196;
-const GUITAR = [0, 1, 0.45, 0.2] as const, HUM = [0, 1, 0.5, 0.35] as const;
+const HUM = [0, 1, 0.5, 0.35] as const;
 const GUITAR_SIZE = 0.6, HUM_SIZE = 0.35, BROKEN = 0.03;
 const shape = (sizes: readonly number[], p: number) => sizes.reduce((s, a, k) => s + a * Math.sin(k * p), 0);
 const peakOf = (sizes: readonly number[]) => { let m = 0; for (let i = 0; i < 2000; i++) m = Math.max(m, Math.abs(shape(sizes, (i / 2000) * 2 * Math.PI))); return m; };
-const GUITAR_PEAK = peakOf(GUITAR), HUM_PEAK = peakOf(HUM);
+const HUM_PEAK = peakOf(HUM);
 
 export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   let mains = Number(dataPick(el, "mains", ["50", "60"] as const) ?? "50");
@@ -21,7 +21,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   let guitar = (dataPick(el, "guitar", ["on", "off"] as const) ?? "on") === "on";
   const pal = palette();
   const humWant = () => HUM_SIZE * (joined ? 1 : BROKEN), guitarWant = () => (guitar ? GUITAR_SIZE : 0);
-  let pg = 0, ph = 0, hz = mains, humAt = humWant(), guitarAt = guitarWant();
+  let pg = 0, ph = 0, hz = mains, humAt = humWant(), guitarNow = guitarWant();
   const ease = (from: number, to: number) => from + (to - from) * Math.min(1, (STEP * SLOW) * 10);
   const hum = trace(N, STEP, () => {
     hz = ease(hz, mains); humAt = ease(humAt, humWant());
@@ -29,15 +29,15 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     return (humAt * shape(HUM, ph)) / HUM_PEAK;
   });
   const both = trace(N, STEP, () => {
-    guitarAt = ease(guitarAt, guitarWant());
+    guitarNow = ease(guitarNow, guitarWant());
     pg += 2 * Math.PI * NOTE_HZ * STEP;
-    return hum.ago(0) + (guitarAt * shape(GUITAR, pg)) / GUITAR_PEAK;
+    return hum.ago(0) + guitarNow * guitarAt(pg);
   });
   let acc = 0;
   const step = (sec: number) => { acc += sec; while (acc >= STEP) { acc -= STEP; hum.advance(STEP); both.advance(STEP); } };
   step(WINDOW);
   // a still picture has no frames to move on: a change is drawn settled at once
-  const now = () => { if (opts.still) { hz = mains; humAt = humWant(); guitarAt = guitarWant(); step(WINDOW); } };
+  const now = () => { if (opts.still) { hz = mains; humAt = humWant(); guitarNow = guitarWant(); step(WINDOW); } };
 
   const { f, redraw } = toyFrame(el, {
     name: "A scope on a guitar signal with mains hum on it",

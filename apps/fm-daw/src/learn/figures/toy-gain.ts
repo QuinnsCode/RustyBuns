@@ -6,22 +6,30 @@
 // new gain comes in from the right. Slowed right down; the note says so. Play sounds the same note through the same
 // gain and the same cut. Presets: data-gain (0.25 to 6, the nearest step, default 1).
 import { dataNumber, gridY, legendItem, note, palette, plotArea, setReadout, slider } from "./figure-ui.ts";
-import { glide, say, toneWave, toyFrame, toyHeight, toySound, trace } from "./toy-kit.ts";
+import { GUITAR, glide, guitarAt, say, toneWave, toyFrame, toyHeight, toySound, trace } from "./toy-kit.ts";
 
 const GAINS = [0.25, 0.5, 1, 2, 3, 4, 6] as const;
 /** The wave going in peaks at a quarter of the most the stage can swing, so × 4 just fills it. */
 const IN = 0.25, STEP = 1 / 240, SPAN = 2.5, NOTE_HZ = 110;
-const GUITAR = [0, 1, 0.45, 0.2] as const;
-const shape = (p: number) => (Math.sin(p) + 0.45 * Math.sin(2 * p) + 0.2 * Math.sin(3 * p)) / 1.3;
 const db = (g: number) => 20 * Math.log10(g);
 const times = (x: number) => (x === 0.0625 ? "1/16" : x === 0.25 ? "¼" : x === 0.5 ? "½" : x < 10 ? String(Number(x.toFixed(1))) : x.toFixed(0));
+/** How many times the power of the wave going in comes out at gain `g`: the drawn wave, cut off at ±1, averaged over
+ *  one swing. Below the cut it is g × g; past it, less, since the cut wave is no taller. */
+function powerOut(g: number) {
+  let inP = 0, outP = 0;
+  for (let i = 0; i < 2000; i++) {
+    const v = IN * guitarAt((i / 2000) * 2 * Math.PI), o = Math.max(-1, Math.min(1, v * g));
+    inP += v * v; outP += o * o;
+  }
+  return outP / inP;
+}
 
 export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   const want = dataNumber(el, "gain", 0.25, 6) ?? 1;
   let k = GAINS.reduce((best, g, i) => (Math.abs(Math.log(g / want)) < Math.abs(Math.log(GAINS[best]! / want)) ? i : best), 0);
   const pal = palette();
   let phase = 0, gain = GAINS[k]!;
-  const wave = trace(Math.round(SPAN / STEP), STEP, () => { phase += 2 * Math.PI * STEP; return shape(phase); });
+  const wave = trace(Math.round(SPAN / STEP), STEP, () => { phase += 2 * Math.PI * STEP; return guitarAt(phase); });
   const out = trace(Math.round(SPAN / STEP), STEP, () => {
     gain += (GAINS[k]! - gain) * Math.min(1, STEP * 10);
     return Math.max(-1, Math.min(1, wave.ago(0) * IN * gain));
@@ -61,12 +69,12 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   legendItem(f, pal.soft, "dash", "the wave going in");
   legendItem(f, pal.main, "line", "the wave coming out");
   const read = () => {
-    const g = GAINS[k]!, cut = g > 4, tall = Math.min(g, 4), d = db(tall), loud = 2 ** (d / 10);
+    const g = GAINS[k]!, cut = g > 4, tall = Math.min(g, 4), power = powerOut(g), loud = 2 ** Math.log10(power);
     setReadout(f, [
       ["Gain", `× ${times(g)} (${String(Number(db(g).toFixed(1))).replace("-", "−")} dB)`],
-      ["Wave out", cut ? "4 × as tall, and cut off" : `${times(tall)} × as tall`],
-      ["Power", cut ? "more than 16 × as much" : `${times(tall * tall)} × as much`],
-      ["Sounds", cut ? "about 2.3 × as loud, and buzzy" : `about ${Number(loud.toFixed(1))} × as loud`],
+      ["Wave out", cut ? `4 × as tall: cut off, so less than × ${times(g)}` : `${times(tall)} × as tall`],
+      ["Power", cut ? `about ${Math.round(power)} × as much` : `${times(tall * tall)} × as much`],
+      ["Sounds", cut ? `about ${Number(loud.toFixed(1))} × as loud, and buzzy` : `about ${Number(loud.toFixed(1))} × as loud`],
     ]);
   };
   let pre: GainNode | null = null;
@@ -88,7 +96,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     const p = pre;
     return () => { tone.stop(); tone.disconnect(); p.disconnect(); cut.disconnect(); };
   });
-  note(f, "Slowed right down: a real note swings up and down a hundred or more times a second. How loud a sound seems is a rule of thumb: ears differ.");
+  note(f, "Slowed right down: a real note swings up and down a hundred or more times a second. How loud a sound seems is a rule of thumb: ears differ. At × ¼ it is very quiet: leave your volume where it is, since × 6 is far louder.");
   read();
   redraw();
   el.dataset.figure = "on";

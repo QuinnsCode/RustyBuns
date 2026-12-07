@@ -3,7 +3,7 @@
 // a diode circuit settled by Q Amp's own solver (packages/gear `Circuit`), so the toys show what the real parts do.
 import { Circuit } from "@rustybuns/gear/circuit";
 import { DIODES, type DiodeId } from "./figure-maths.ts";
-import { figureCanvas, figureFrame, font, frameLoop, type Canvas, type Frame } from "./figure-ui.ts";
+import { figureCanvas, figureFrame, font, frameLoop, note, type Canvas, type Frame } from "./figure-ui.ts";
 
 const CSS = `
 .lf-toy .lf-seg button { min-height: 44px; padding: 8px 16px; font-size: 15px; }
@@ -103,8 +103,10 @@ const PLAY = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke
 const STOP = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="5" y="5" rx="2"/></svg>';
 /** The loudest a toy plays, as slice 1's squash toy does. */
 export const TOY_LOUD = 0.3;
-/** A fade's time constant (seconds): fast enough to feel instant, slow enough that nothing clicks. */
+/** A glide's time constant (seconds): fast enough to feel instant, slow enough that nothing clicks. */
 const FADE = 0.03;
+/** How long a stop fades out before its sound is cut and its context closed (seconds). */
+const FADE_OUT = 0.03;
 
 /** Moves an audio setting to `v` smoothly (no click), from wherever it is now. */
 export function glide(ctx: AudioContext, p: AudioParam, v: number) {
@@ -113,16 +115,27 @@ export function glide(ctx: AudioContext, p: AudioParam, v: number) {
   p.setTargetAtTime(v, ctx.currentTime, FADE);
 }
 
+/** Ramps `p` to silence over FADE_OUT, then calls `done` once the ramp is over (a little after, to be sure). */
+function fadeAway(ctx: AudioContext, p: AudioParam, done: () => void) {
+  p.cancelScheduledValues(ctx.currentTime);
+  p.setValueAtTime(p.value, ctx.currentTime);
+  p.linearRampToValueAtTime(0, ctx.currentTime + FADE_OUT);
+  setTimeout(done, FADE_OUT * 1000 + 40);
+}
+
+/** The one toy sound playing on the page, if any: starting another fades it out first, so two never stack. */
+let playing: { end: () => void } | null = null;
+
 /**
  * A toy's sound (#7422), safe by how it is made: silent until its button is pressed; it fades in and out, so it never
- * clicks; it is never louder than TOY_LOUD; the same button stops it; and dispose stops it and closes its AudioContext.
- * `build(ctx, out)` connects its sources to `out`, peaking at about 1 there (so at TOY_LOUD out of the speakers), and
- * returns what stops them. Keep every tone it makes at full level below about 4 kHz. The host's `data-sound` says
- * "on" or "off".
+ * clicks; it is never louder than TOY_LOUD, and only one toy sounds at a time on the page (starting one fades out any
+ * other); the same button stops it; dispose fades it out and then closes its AudioContext. A note under the button
+ * says to start with the volume low. `build(ctx, out)` connects its sources to `out`, peaking at 1 or less there (so at
+ * TOY_LOUD or less out of the speakers), and returns what stops them. Keep every tone it makes at full level below
+ * about 4 kHz. The host's `data-sound` says "on" or "off".
  */
 export function toySound(f: Frame, words: string, build: (ctx: AudioContext, out: AudioNode) => () => void) {
   let ctx: AudioContext | null = null, out: GainNode | null = null, stop: (() => void) | null = null;
-  const timers = new Set<ReturnType<typeof setTimeout>>();
   const b = document.createElement("button");
   b.type = "button";
   b.dataset.play = "";
@@ -132,7 +145,10 @@ export function toySound(f: Frame, words: string, build: (ctx: AudioContext, out
     b.append(stop ? "Stop" : words);
     f.host.dataset.sound = stop ? "on" : "off";
   };
+  const me = { end: () => { end(); show(); } };
   const start = () => {
+    playing?.end();
+    playing = me;
     ctx ??= new AudioContext();
     void ctx.resume();
     out = ctx.createGain();
@@ -141,13 +157,13 @@ export function toySound(f: Frame, words: string, build: (ctx: AudioContext, out
     glide(ctx, out.gain, TOY_LOUD);
     stop = build(ctx, out);
   };
-  const end = () => {
-    if (!ctx || !out || !stop) return;
+  /** Fades the sound out, then stops it; `then` runs after (dispose closes the context there). */
+  const end = (then?: () => void) => {
+    if (playing === me) playing = null;
+    if (!ctx || !out || !stop) { then?.(); return; }
     const g = out, s = stop;
-    glide(ctx, g.gain, 0);
     stop = null;
-    const t = setTimeout(() => { timers.delete(t); s(); g.disconnect(); }, 250);
-    timers.add(t);
+    fadeAway(ctx, g.gain, () => { try { s(); } catch { /* already stopped */ } g.disconnect(); then?.(); });
   };
   const press = () => { if (stop) end(); else start(); show(); };
   b.addEventListener("click", press);
@@ -155,11 +171,11 @@ export function toySound(f: Frame, words: string, build: (ctx: AudioContext, out
   row.className = "lf-seg";
   row.append(b);
   f.controls.append(row);
+  note(f, "Start with your volume low.");
   f.onDispose(() => {
     b.removeEventListener("click", press);
-    for (const t of timers) clearTimeout(t);
-    try { stop?.(); } catch { /* already stopped */ }
-    void ctx?.close();
+    const c = ctx;
+    end(() => { void c?.close(); });
   });
   show();
   /** The running context while the sound is on, for a toy to glide its settings. */
@@ -196,3 +212,11 @@ export function airDots(g: CanvasRenderingContext2D, color: string, x0: number, 
     }
   }
 }
+
+/** A guitar-like wave (#7422): a note and two of its overtones. These are its sizes for `toneWave`. */
+export const GUITAR = [0, 1, 0.45, 0.2] as const;
+const guitarRaw = (p: number) => Math.sin(p) + 0.45 * Math.sin(2 * p) + 0.2 * Math.sin(3 * p);
+let guitarPeak = 0;
+for (let i = 0; i < 2000; i++) guitarPeak = Math.max(guitarPeak, Math.abs(guitarRaw((i / 2000) * 2 * Math.PI)));
+/** The same guitar-like wave as `GUITAR`, at phase `p`, for drawing, scaled so its peak is 1. */
+export const guitarAt = (p: number) => guitarRaw(p) / guitarPeak;

@@ -6,9 +6,9 @@ export const lesson: ExploreLesson = {
   id: "explore-sound",
   level: "explore",
   path: "explore-setup",
-  title: "What sound is: air pushed and pulled",
+  title: "What sound is: waves in the air",
   minutes: 8,
-  toy: { figure: "toy-air", say: "Slide the pitch and the size, and watch the cone push the air into waves. Follow the big dot: it only rocks in place. Press Play to hear it." },
+  toy: { figure: "toy-air", say: "Slide the pitch (in hertz, Hz: waves a second) and the size, and watch the cone push the air into waves. Follow the big dot: it only rocks in place. Press Play to hear it." },
   steps: [
     { say: "A speaker has a cone that moves out and back. Moving out, it presses the air in front of it together; moving back, it leaves that air thinner. Each press and each thin patch moves on through the air, and that is sound.", figure: "toy-air", set: { size: "2" },
       term: { word: "sound", means: "air pressed and thinned in waves that travel out from whatever made them." } },
@@ -21,6 +21,6 @@ export const lesson: ExploreLesson = {
       term: { word: "eardrum", means: "the thin skin inside your ear that the air's waves move." } },
   ],
   tryIt: { say: "Open Q Amp, play the riff and press Spectrum above a screen. Each bar is one band of pitches, low on the left and high on the right; the taller the bar, the stronger those pitches are in the sound.", href: "/amp.html" },
-  real: { say: "See how loudness is measured, in decibels, from a whisper to the front of a PA stack.", lesson: "decibels" },
+  real: { say: "See how loudness is measured, in decibels, from a whisper to right beside a PA stack, the tall pile of speakers at a gig.", lesson: "decibels" },
   canNow: "say what sound is, and what pitch and loudness are",
 };

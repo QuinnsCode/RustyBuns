@@ -7,12 +7,13 @@
 // is slowed right down; the note says so. Play sounds the wave at 220 Hz, and goes quiet while unplugged.
 // Presets: data-wave="smooth|guitar", data-cable="in|out".
 import { choice, dataPick, legendItem, note, palette } from "./figure-ui.ts";
-import { airDots, glide, say, toneWave, toyFrame, toySound, trace } from "./toy-kit.ts";
+import { airDots, GUITAR, glide, guitarAt, say, toneWave, toyFrame, toySound, trace } from "./toy-kit.ts";
 
 const STEP = 1 / 120, SCOPE = 3, CROSS = 2.5, NOTE_HZ = 220;
-/** The guitar-like wave's overtones (a note, then two higher ones): the same shape as the squash toy's. */
-const GUITAR = [0, 1, 0.45, 0.2] as const;
-const shapeOf = (wave: "smooth" | "guitar", p: number) => (wave === "smooth" ? Math.sin(p) : (Math.sin(p) + 0.45 * Math.sin(2 * p) + 0.2 * Math.sin(3 * p)) / 1.3);
+const shapeOf = (wave: "smooth" | "guitar", p: number) => (wave === "smooth" ? Math.sin(p) : guitarAt(p));
+/** How far the air in a band `len` px long swings: the guitar-like wave is steepest at about 1.9 times a smooth one's, so
+ *  at len / 45 the steepest stretch moves a column 0.67 of the gap to the next (under 1), and none ever passes another. */
+const swingFor = (len: number) => Math.min(18, len / 45);
 
 export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   let wave = dataPick(el, "wave", ["smooth", "guitar"] as const) ?? "smooth";
@@ -41,7 +42,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
       const tops = [6, 6 + band, 6 + 2 * band];
       // sound in: air moving right into the microphone at the right end
       const micX = x1 - 30;
-      airDots(g, pal.soft, x0, tops[0]! + 22, micX - 12, tops[0]! + band - gap, Math.min(18, (micX - 12 - x0) / 25), (x) => air.ago((x - x0) / ((micX - 12 - x0) / CROSS)));
+      airDots(g, pal.soft, x0, tops[0]! + 22, micX - 12, tops[0]! + band - gap, swingFor(micX - 12 - x0), (x) => air.ago((x - x0) / ((micX - 12 - x0) / CROSS)));
       const skin = micX - 6 + air.ago(CROSS) * 5;
       g.strokeStyle = pal.text; g.lineWidth = 3;
       g.beginPath(); g.moveTo(skin, tops[0]! + 30); g.lineTo(skin, tops[0]! + band - 12); g.stroke();
@@ -63,7 +64,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
       g.fillStyle = pal.line; g.fillRect(x0, tops[2]! + 34, 14, band - 50);
       g.strokeStyle = pal.text; g.lineWidth = 3;
       g.beginPath(); g.moveTo(cone, tops[2]! + 30); g.lineTo(cone, tops[2]! + band - 12); g.stroke();
-      airDots(g, pal.soft, spX + 18, tops[2]! + 22, x1, tops[2]! + band - gap, Math.min(18, (x1 - spX - 18) / 25), (x) => signal.ago((x - spX - 18) / ((x1 - spX - 18) / CROSS)));
+      airDots(g, pal.soft, spX + 18, tops[2]! + 22, x1, tops[2]! + band - gap, swingFor(x1 - spX - 18), (x) => signal.ago((x - spX - 18) / ((x1 - spX - 18) / CROSS)));
       say(g, "speaker → sound out", x0, tops[2]! + 10, { px: 13, color: pal.soft, align: "left" });
     },
   });

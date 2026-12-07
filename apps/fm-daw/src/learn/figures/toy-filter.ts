@@ -5,14 +5,37 @@
 // and one capacitor: "Cuts highs" turns down the pitches above its corner, "Cuts lows" those below, more the further
 // they are. Each bar and the wave move to the new setting over a moment (the wave is a `trace`, and each pitch's
 // size and timing glide), so nothing jumps. The wave is slowed right down; the note says so. Play sounds the same note
-// through a filter set at the same corner. Presets: data-kind="off|low|high", data-hz (200 to 4000, nearest step, default 300).
+// through the same one-resistor, one-capacitor filter (`rcIir`). Presets: data-kind="off|low|high", data-hz (200 to 4000, nearest step, default 300).
+import { rcIir } from "./figure-maths.ts";
 import { choice, dataNumber, dataPick, legendItem, note, palette, slider } from "./figure-ui.ts";
 import { glide, say, toneWave, toyFrame, toySound, trace } from "./toy-kit.ts";
 
 const NOTE_HZ = 110, PARTS = 36, LO = 80, HI = 5000;
-const CORNERS = [200, 300, 500, 800, 1200, 2000, 3000, 4000] as const;
-type Kind = "off" | "low" | "high";
+export const CORNERS = [200, 300, 500, 800, 1200, 2000, 3000, 4000] as const;
+export type Kind = "off" | "low" | "high";
 const SIZES = [0, ...Array.from({ length: PARTS }, (_, i) => 1 / (i + 1))];
+/** The note's level going into the filter: low enough that its loudest setting peaks at TOY_LOUD at most (a lows-cut
+ *  buzz peaks above its input). `soundPeak` and test/explore-sound.test.ts check every setting. */
+export const LEVEL = 0.55;
+
+/**
+ * The highest the filtered note reaches (its input peaking at 1, as `toneWave` makes it) at `sampleRate`, the same
+ * sum of pitches through the same `rcIir` filter the sound uses: the worst case for the 0.3 cap.
+ */
+export function soundPeak(kind: Kind, fc: number, sampleRate: number): number {
+  const at = (t: number) => { let v = 0; for (let n = 1; n <= PARTS; n++) v += SIZES[n]! * Math.sin(2 * Math.PI * n * NOTE_HZ * t); return v; };
+  let norm = 0;
+  for (let i = 0; i < 2048; i++) norm = Math.max(norm, Math.abs(at(i / 2048 / NOTE_HZ)));
+  const c = kind === "off" ? null : rcIir(fc, sampleRate, kind);
+  let x1 = 0, y1 = 0, peak = 0;
+  const n = Math.round(sampleRate * 0.3);
+  for (let i = 0; i < n; i++) {
+    const x = at(i / sampleRate) / norm, y = c ? c.feedforward[0]! * x + c.feedforward[1]! * x1 - c.feedback[1]! * y1 : x;
+    x1 = x; y1 = y;
+    if (i > n / 3) peak = Math.max(peak, Math.abs(y));
+  }
+  return peak;
+}
 /** How much of a pitch gets through, and how far it is moved in its wave (radians), for one resistor and one capacitor. */
 function through(kind: Kind, hz: number, fc: number): [number, number] {
   if (kind === "off") return [1, 0];
@@ -103,33 +126,43 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   legendItem(f, pal.electron, "dash", "how much the filter lets through");
   legendItem(f, pal.soft, "dash", "the wave going in");
   legendItem(f, pal.main, "line", "the wave coming out");
-  let lows: BiquadFilterNode | null = null, highs: BiquadFilterNode | null = null, mix: GainNode[] = [];
+  // the sound: the note through the very filter drawn, one resistor and one capacitor (`rcIir`, as the rc-filter
+  // figure plays it). A new setting gets a new filter, faded in while the old one fades out, so nothing clicks.
+  let tone: OscillatorNode | null = null, level: GainNode | null = null, dest: AudioNode | null = null, path: { gain: GainNode; node: AudioNode | null } | null = null;
+  const route = (ctx: AudioContext, fade: boolean) => {
+    if (!level || !dest) return;
+    const old = path, gain = ctx.createGain();
+    const want = kind, c = want === "off" ? null : rcIir(CORNERS[k]!, ctx.sampleRate, want);
+    const node = c ? ctx.createIIRFilter(c.feedforward, c.feedback) : null;
+    gain.gain.value = fade ? 0 : 1;
+    if (node) level.connect(node).connect(gain); else level.connect(gain);
+    gain.connect(dest);
+    path = { gain, node };
+    if (fade) glide(ctx, gain.gain, 1);
+    if (old) {
+      glide(ctx, old.gain.gain, 0);
+      setTimeout(() => { old.node?.disconnect(); old.gain.disconnect(); }, 250);
+    }
+  };
   const live = () => {
     now(); redraw();
     const ctx = sound.live();
-    if (!ctx || !lows || !highs || mix.length < 3) return;
-    glide(ctx, lows.frequency, CORNERS[k]!); glide(ctx, highs.frequency, CORNERS[k]!);
-    (["off", "low", "high"] as const).forEach((id, i) => glide(ctx, mix[i]!.gain, id === kind ? 1 : 0));
+    if (ctx) route(ctx, true);
   };
   choice(f, "Filter", [{ id: "off", words: "Off" }, { id: "low", words: "Cuts highs" }, { id: "high", words: "Cuts lows" }], kind, (id) => { kind = id; live(); });
   slider(f, { label: "Corner", min: 0, max: CORNERS.length - 1, step: 1, value: k, show: (i) => `${CORNERS[i]} Hz`, onInput: (i) => { k = i; live(); } });
   const sound = toySound(f, "Play the note", (ctx, outNode) => {
-    const tone = ctx.createOscillator(), level = ctx.createGain();
+    tone = ctx.createOscillator();
+    level = ctx.createGain();
     tone.setPeriodicWave(toneWave(ctx, SIZES));
     tone.frequency.value = NOTE_HZ;
-    // a little under full, since a filter can make a wave's peak a little taller
-    level.gain.value = 0.8;
-    lows = ctx.createBiquadFilter(); lows.type = "lowpass";
-    highs = ctx.createBiquadFilter(); highs.type = "highpass";
-    for (const b of [lows, highs]) { b.frequency.value = CORNERS[k]!; b.Q.value = Math.SQRT1_2; }
-    mix = (["off", "low", "high"] as const).map((id) => { const m = ctx.createGain(); m.gain.value = id === kind ? 1 : 0; m.connect(outNode); return m; });
+    level.gain.value = LEVEL;
+    dest = outNode;
     tone.connect(level);
-    level.connect(mix[0]!);
-    level.connect(lows).connect(mix[1]!);
-    level.connect(highs).connect(mix[2]!);
+    route(ctx, false);
     tone.start();
-    const nodes: AudioNode[] = [tone, level, lows, highs, ...mix];
-    return () => { tone.stop(); for (const x of nodes) x.disconnect(); };
+    const t = tone, l = level;
+    return () => { t.stop(); t.disconnect(); l.disconnect(); path?.node?.disconnect(); path?.gain.disconnect(); path = null; };
   });
   note(f, "The wave is slowed right down: a real 110 Hz note makes 110 waves a second. The bars are drawn as tall as each pitch is strong.");
   redraw();

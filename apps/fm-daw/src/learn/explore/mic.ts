@@ -10,8 +10,8 @@ export const lesson: ExploreLesson = {
   minutes: 8,
   toy: { figure: "toy-mic", say: "Sound comes in at the top, the microphone turns it into a signal, and the speaker at the bottom turns it back into sound. Try a guitar-like wave, or pull out the cable. Press Play to hear it." },
   steps: [
-    { say: "A microphone has a thin skin that the air's waves push and pull. In a dynamic microphone, the usual kind on a stage, a tiny coil of wire is fixed to that skin, close to a magnet. A coil moving near a magnet makes a voltage.", figure: "toy-mic",
-      term: { word: "voltage", means: "the push that moves electrons along a wire, measured in volts (V)." } },
+    { say: "A microphone has a thin skin that the air's waves push and pull. In a dynamic microphone, the usual kind on a stage, a tiny coil of wire is glued to that skin and sits in a magnet's field. Move a coil through a magnet's field and a voltage appears across its ends.", figure: "toy-mic",
+      term: { word: "voltage", means: "the push that moves electrons along a wire; it is counted in volts (V)." } },
     { say: "The voltage goes up while the air is pressed and down while it is thinned, so it copies the sound's wave. A voltage that carries sound like this is a signal. A microphone's is small: a few thousandths of a volt for a voice.", figure: "toy-mic", set: { wave: "smooth" },
       term: { word: "signal", means: "a voltage that goes up and down in the same shape as a sound." } },
     { say: "The middle band of the toy is a scope. A guitar-like wave has bumps in its shape, and the signal has the very same bumps: the microphone copies the shape, not just the pitch.", figure: "toy-mic", set: { wave: "guitar" },
