@@ -25,7 +25,7 @@ const BUF = amp("U1", "A"), MILLER = amp("U1", "B"), SUM = amp("U1", "C"), SENS 
 
 export default qBox({
   drive: { ohms: "500k", part: "Alpha 16mm 500k A" },
-  gap: 0.3,
+  gap: 0.8,
   parts: <>
     <capacitor name="C5" capacitance="1uF" footprint={FILM} />
     <resistor name="R1" resistance="15k" footprint={AXIAL} />
