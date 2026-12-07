@@ -167,7 +167,8 @@ function drawExplore(l: ExploreLesson): HTMLElement {
     const li = el("li");
     li.append(el("p", undefined, s.say));
     if (s.term) li.append(termOf(s.term));
-    li.append(figure(s.figure, "lc-step-figure", s.set));
+    // a real lesson's figure comes in plain (no readout, so no formula); the toys' readouts are in short words
+    li.append(figure(s.figure, "lc-step-figure", s.figure.startsWith("toy-") ? s.set : { ...s.set, plain: "1" }));
     ol.append(li);
   }
   steps.append(ol);

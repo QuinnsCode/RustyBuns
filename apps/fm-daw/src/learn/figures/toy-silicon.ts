@@ -5,8 +5,8 @@
 // Swap in boron: it brings only three, so one bond is short an electron, a hole that hops from bond to bond as
 // neighbours fill it (the boron is left a − ion): P type. Flat, not to scale, and far more swapped atoms than a real
 // chip: the picture says so. Presets: data-mix="pure|phosphorus|boron" (default pure), data-warm="0|1|2" (default 1).
-import { choice, dataNumber, dataPick, ELECTRON, HOLE, legendItem, palette, ring, setReadout, slider } from "./figure-ui.ts";
-import { say, scaleNote, seeded, toyFrame, toyHeight } from "./toy-kit.ts";
+import { choice, dataNumber, dataPick, ELECTRON, HOLE, legendItem, LOOK, note, palette, ring, setReadout, slider } from "./figure-ui.ts";
+import { say, seeded, toyFrame, toyHeight } from "./toy-kit.ts";
 
 const MIXES = ["pure", "phosphorus", "boron"] as const;
 type Mix = (typeof MIXES)[number];
@@ -35,8 +35,9 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   const dopants = [cols + 1, 2 * cols + cols - 2];
   const bondOf = (atom: number) => bonds.findIndex(([a]) => a === atom);
   // three loose pairs at most from heat, plus one carrier for each dopant
-  const heat = [5, 14, 25].map((b) => ({ hole: b, e: { x: rnd(), y: rnd(), vx: rnd() - 0.5, vy: rnd() - 0.5 } as Mover }));
-  const spare = dopants.map((d) => ({ hole: bondOf(d), e: { x: rnd(), y: rnd(), vx: rnd() - 0.5, vy: rnd() - 0.5 } as Mover }));
+  const mover = (): Mover => ({ x: rnd(), y: rnd(), vx: rnd() - 0.5, vy: rnd() - 0.5 });
+  const heat = [5, 14, 25].map((b) => ({ hole: b, e: mover() }));
+  const spare = dopants.map((d) => ({ hole: bondOf(d), e: mover() }));
   let hop = 0, sec0 = 0;
   const pairs = () => (mix === "pure" ? PAIRS[warm]! : warm === 2 ? 1 : 0);
   const loose = () => mix !== "pure" && warm > 0;
@@ -65,7 +66,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     draw: ({ ctx: g, w, h }) => {
       const x0 = w * 0.08, x1 = w * 0.92, y0 = h * 0.08, y1 = h * 0.82, bw = x1 - x0, bh = y1 - y0;
       const at = (i: number): [number, number] => [x0 + (((i % cols) + 0.5) * bw) / cols, y0 + ((Math.floor(i / cols) + 0.5) * bh) / rows];
-      g.fillStyle = "#151a22";
+      g.fillStyle = pal.bg;
       g.beginPath(); g.roundRect(x0, y0, bw, bh, 10); g.fill();
       // where electrons are missing from a bond: heat's holes, and boron's
       const missing = new Set<number>(heat.slice(0, pairs()).map((p) => p.hole));
@@ -82,17 +83,18 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
       });
       for (let i = 0; i < cols * rows; i++) {
         const [x, y] = at(i), d = mix !== "pure" && dopants.includes(i);
-        const name = d ? (mix === "phosphorus" ? "P" : "B") : "Si";
-        g.fillStyle = d ? "#5b4636" : "#3b4350";
-        g.beginPath(); g.arc(x, y, 12, 0, 6.283); g.fill();
+        // a dopant is named in full, so no letter P sits beside "P type" (that is boron)
+        const name = d ? (mix === "phosphorus" ? "phos." : "boron") : "Si", r = d ? 16 : 12;
+        g.fillStyle = d ? LOOK.silk : LOOK.dim;
+        g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
         if (d) { g.strokeStyle = HOLE; g.lineWidth = 2; g.stroke(); }
-        say(g, name, x, y + 1, { px: 11, weight: 700, color: pal.text });
+        say(g, name, x, y + 1, { px: d ? 9 : 11, weight: 700, color: pal.bg });
         // the ion's charge once its carrier has gone
         if (d && (mix === "phosphorus" ? loose() : spare[dopants.indexOf(i)]?.hole !== bondOf(i))) {
           const plus = mix === "phosphorus";
           g.fillStyle = plus ? HOLE : ELECTRON;
-          g.beginPath(); g.arc(x + 10, y - 10, 7, 0, 6.283); g.fill();
-          say(g, plus ? "+" : "−", x + 10, y - 9, { px: 12, weight: 700, color: "#111315" });
+          g.beginPath(); g.arc(x + 13, y - 13, 7, 0, 6.283); g.fill();
+          say(g, plus ? "+" : "−", x + 13, y - 12, { px: 12, weight: 700, color: pal.bg });
         }
       }
       g.fillStyle = ELECTRON;
@@ -101,7 +103,8 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
         const s = spare[k]!;
         let ex = x0 + s.e.x * bw, ey = y0 + s.e.y * bh;
         // very cold, the spare electron stays close to its phosphorus atom
-        if (!loose()) { const [px, py] = at(dopants[k]!), a = opts.still ? 0.8 : sec0 * 3 + k; ex = px + Math.cos(a) * 20; ey = py + Math.sin(a) * 20; }
+        // (it keeps that spot, so when it warms up it wanders off from where it is)
+        if (!loose()) { const [px, py] = at(dopants[k]!), a = opts.still ? 0.8 : sec0 * 3 + k; ex = px + Math.cos(a) * 24; ey = py + Math.sin(a) * 24; s.e.x = (ex - x0) / bw; s.e.y = (ey - y0) / bh; }
         g.beginPath(); g.arc(ex, ey, 4.2, 0, 6.283); g.fill();
       }
       const words = mix === "pure" ? (pairs() ? "heat shook a few bonds loose" : "every electron held in a bond") : mix === "phosphorus" ? (loose() ? "N type: spare electrons wander" : "too cold: each spare stays home") : loose() ? "P type: holes wander" : "too cold: each hole stays home";
@@ -110,6 +113,8 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   });
   legendItem(f, ELECTRON, "dot", "electron");
   legendItem(f, HOLE, "ring", "hole (an electron missing)");
+  legendItem(f, HOLE, "plus", "+ badge: a phosphorus atom that gave its spare electron away");
+  legendItem(f, ELECTRON, "minus", "− badge: a boron atom that took in an electron to fill its bond");
   const read = () => {
     // too cold to wander: each boron's hole goes back to its own bond
     if (!loose()) spare.forEach((s, k) => { s.hole = bondOf(dopants[k]!); });
@@ -118,7 +123,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   };
   choice(f, "Mix in", MIXES.map((id) => ({ id, words: id === "pure" ? "Nothing" : id[0]!.toUpperCase() + id.slice(1) })), mix, (id) => { mix = id; read(); redraw(); });
   slider(f, { label: "Warmth", min: 0, max: 2, step: 1, value: warm, show: (v) => WARM[v] ?? "", onInput: (v) => { warm = v; read(); redraw(); } });
-  scaleNote(f, "Flat and not to scale: real silicon is a 3D crystal, warm pure silicon has only about one loose electron for every few million million atoms, and a real chip swaps far fewer atoms than this.");
+  note(f, "Flat and not to scale: real silicon is a 3D crystal, warm pure silicon has only about one loose electron for every few million million atoms, and a real chip swaps far fewer atoms than this.");
   read();
   redraw();
   el.dataset.figure = "on";

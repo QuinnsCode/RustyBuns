@@ -4,8 +4,8 @@
 // out and it goes through whole. Play plucks a string (made in the page) through the same table, so you hear what the
 // cut does; both play at about the same loudness, so you hear the shape, not the volume. The wave on screen is slowed
 // right down, and the note says so. Presets: data-drive (volts, 0.2 to 4, default 2), data-diodes="in|out".
-import { choice, dataNumber, dataPick, gridY, HOLE, legendItem, palette, plotArea, setReadout, slider } from "./figure-ui.ts";
-import { diodeTable, say, scaleNote, toyFrame, toyHeight } from "./toy-kit.ts";
+import { choice, dataNumber, dataPick, gridY, HOLE, legendItem, note, palette, plotArea, setReadout, slider } from "./figure-ui.ts";
+import { diodeTable, say, toyFrame, toyHeight } from "./toy-kit.ts";
 
 const LO = 0.2, HI = 4, NOTE_HZ = 110;
 // lucide (ISC): play
@@ -56,7 +56,8 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
       g.fillStyle = pal.bg;
       g.beginPath(); g.roundRect(p.x1 - tw - 10, p.y0 - 2, tw + 8, 18, 6); g.fill();
       say(g, tag, p.x1 - 6, p.y0 + 7, { px: 12, color: pal.soft, align: "right" });
-      say(g, diodes ? (drive > 0.7 ? "the top and bottom are cut" : "below 0.6 V: almost untouched") : "no diodes: the wave goes through whole", (p.x0 + p.x1) / 2, c.h - 10, { px: 13, color: pal.soft });
+      // the caption follows the wave: cut once the peak coming out falls 5 % short of the peak going in
+      say(g, diodes ? (Math.abs(out(drive)) < 0.95 * drive ? "the top and bottom are cut" : "low enough: almost untouched") : "no diodes: the wave goes through whole", (p.x0 + p.x1) / 2, c.h - 10, { px: 13, color: pal.soft });
     },
   });
   legendItem(f, pal.soft, "dash", "the wave going in");
@@ -103,7 +104,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   f.controls.append(row);
   f.onDispose(() => { play.removeEventListener("click", pluck); try { src?.stop(); } catch { /* not started */ } void ctx?.close(); });
 
-  scaleNote(f, "Slowed right down: a real guitar note swings up and down a hundred or more times a second. Both sounds play at about the same loudness.");
+  note(f, "Slowed right down: a real guitar note swings up and down a hundred or more times a second. Both sounds play at about the same loudness.");
   read();
   redraw();
   el.dataset.figure = "on";

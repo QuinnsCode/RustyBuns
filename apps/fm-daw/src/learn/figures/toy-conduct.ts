@@ -4,8 +4,8 @@
 // atoms, every electron held in a bond along a chain, so the battery moves none of them. Silicon sits in between: its
 // electrons are in bonds too, but a few shake loose, each leaving a hole (a clay ring), so a trickle flows. Flat and not
 // to scale, and the picture says so. Preset: data-stuff="copper|silicon|plastic" (default copper), data-on="0|1".
-import { choice, dataPick, ELECTRON, HOLE, legendItem, palette, ring, setReadout } from "./figure-ui.ts";
-import { say, scaleNote, seeded, toyFrame, toyHeight } from "./toy-kit.ts";
+import { choice, dataPick, ELECTRON, HOLE, legendItem, LOOK, note, palette, ring, setReadout } from "./figure-ui.ts";
+import { say, seeded, toyFrame, toyHeight } from "./toy-kit.ts";
 
 const STUFF = ["copper", "silicon", "plastic"] as const;
 type Stuff = (typeof STUFF)[number];
@@ -46,7 +46,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     },
     draw: ({ ctx: g, w, h }, sec) => {
       const x0 = w * 0.12, x1 = w * 0.88, y0 = h * 0.12, y1 = h * 0.8, bw = x1 - x0, bh = y1 - y0;
-      g.fillStyle = "#151a22";
+      g.fillStyle = pal.bg;
       g.beginPath(); g.roundRect(x0, y0, bw, bh, 10); g.fill();
       // the battery's ends
       g.fillStyle = on ? ELECTRON : pal.line; g.fillRect(x0 - 16, y0, 8, bh);
@@ -59,7 +59,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
         for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
           const x = x0 + ((c + 0.5) * bw) / cols, y = y0 + ((r + 0.5) * bh) / rows;
           g.fillStyle = HOLE; g.beginPath(); g.arc(x, y, 9, 0, 6.283); g.fill();
-          say(g, "+", x, y + 1, { px: 13, weight: 700, color: "#111315" });
+          say(g, "+", x, y + 1, { px: 13, weight: 700, color: pal.bg });
         }
         g.fillStyle = ELECTRON;
         for (const p of free.slice(0, cols * rows)) { g.beginPath(); g.arc(x0 + p.x * bw, y0 + p.y * bh, 3.6, 0, 6.283); g.fill(); }
@@ -71,8 +71,14 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
           if (c < cols - 1) { const [nx] = at(c + 1, r); g.beginPath(); g.moveTo(x, y); g.lineTo(nx, y); g.stroke(); }
           if (r < rows - 1) { const [, ny] = at(c, r + 1); g.beginPath(); g.moveTo(x, y); g.lineTo(x, ny); g.stroke(); }
         }
-        // two electrons on every bond to the right, but where a hole sits one is missing
+        // two electrons on every bond, across and down, but where a hole sits one is missing
         let i = 0;
+        for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols; c++) {
+          const [x, y] = at(c, r), [, ny] = at(c, r + 1), my = (y + ny) / 2;
+          g.fillStyle = ELECTRON;
+          g.beginPath(); g.arc(x + jig(i++), my - 5, 3, 0, 6.283); g.fill();
+          g.beginPath(); g.arc(x + jig(i++), my + 5, 3, 0, 6.283); g.fill();
+        }
         for (let r = 0; r < rows; r++) for (let c = 0; c < cols - 1; c++) {
           const [x, y] = at(c, r), [nx] = at(c + 1, r), mx = (x + nx) / 2;
           const hole = holes.some((hl) => hl.c === c && hl.r === r);
@@ -81,8 +87,8 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
         }
         for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
           const [x, y] = at(c, r);
-          g.fillStyle = "#3b4350"; g.beginPath(); g.arc(x, y, 11, 0, 6.283); g.fill();
-          say(g, "Si", x, y + 1, { px: 11, weight: 700, color: pal.text });
+          g.fillStyle = LOOK.dim; g.beginPath(); g.arc(x, y, 11, 0, 6.283); g.fill();
+          say(g, "Si", x, y + 1, { px: 11, weight: 700, color: pal.bg });
         }
         g.fillStyle = ELECTRON;
         for (const p of loose) { g.beginPath(); g.arc(x0 + p.x * bw, y0 + p.y * bh, 4, 0, 6.283); g.fill(); }
@@ -100,20 +106,26 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
             g.beginPath(); g.arc((ax * 2 + bx) / 3, (ay * 2 + by) / 3 + jig(i++), 2.6, 0, 6.283); g.fill();
             g.beginPath(); g.arc((ax + bx * 2) / 3, (ay + by * 2) / 3 + jig(i++), 2.6, 0, 6.283); g.fill();
           }
-          for (const [x, y] of pts) { g.fillStyle = "#3b4350"; g.beginPath(); g.arc(x, y, 6, 0, 6.283); g.fill(); }
+          for (const [x, y] of pts) { g.fillStyle = LOOK.dim; g.beginPath(); g.arc(x, y, 6, 0, 6.283); g.fill(); }
         }
       }
       const words = stuff === "copper" ? "free electrons drift toward +" : stuff === "silicon" ? "a few loose ones: a trickle" : "every electron held: no flow";
       say(g, on ? words : "battery off: nothing pushes", w / 2, y1 + (h - y1) / 2, { px: 13, color: pal.soft });
     },
   });
-  legendItem(f, ELECTRON, "dot", "electron (− charge)");
-  legendItem(f, HOLE, "dot", "copper atom short one electron (+)");
-  legendItem(f, HOLE, "ring", "hole (a missing electron)");
+  // the legend names only what this stuff shows
+  const keys = () => {
+    f.legend.replaceChildren();
+    legendItem(f, ELECTRON, "dot", "electron (− charge)");
+    if (stuff === "copper") legendItem(f, HOLE, "dot", "copper atom short one electron (+)");
+    if (stuff === "silicon") legendItem(f, HOLE, "ring", "hole (a missing electron)");
+    if (stuff !== "copper") legendItem(f, LOOK.dim, "dot", stuff === "silicon" ? "silicon atom" : "atom in a chain");
+  };
   const read = () => setReadout(f, [["Stuff", stuff[0]!.toUpperCase() + stuff.slice(1)], ["Flow", on ? FLOW[stuff] : "none: battery off"]]);
-  choice(f, "Stuff", STUFF.map((id) => ({ id, words: id[0]!.toUpperCase() + id.slice(1) })), stuff, (id) => { stuff = id; read(); redraw(); });
+  choice(f, "Stuff", STUFF.map((id) => ({ id, words: id[0]!.toUpperCase() + id.slice(1) })), stuff, (id) => { stuff = id; keys(); read(); redraw(); });
   choice(f, "Battery", [{ id: "0", words: "Off" }, { id: "1", words: "On" }], on ? "1" : "0", (id) => { on = id === "1"; read(); redraw(); });
-  scaleNote(f, "Flat and not to scale: real atoms sit in 3D, packed far closer, and pure silicon has far fewer loose electrons than this.");
+  note(f, "Flat and not to scale: real atoms sit in 3D, packed far closer, and pure silicon has far fewer loose electrons than this.");
+  keys();
   read();
   redraw();
   el.dataset.figure = "on";

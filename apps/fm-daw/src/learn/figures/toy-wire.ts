@@ -3,8 +3,8 @@
 // back in at its + end, and the lamp lights; open it and the flow stops all the way round, though each electron keeps
 // jiggling. The Push slider adds AA cells, 1.5 V each: more push, faster creep, a brighter lamp. Not to scale, and the
 // picture says so. Presets as data attributes: data-on="0|1" (default 1), data-push (volts, 0 to 9, default 4.5).
-import { choice, dataNumber, dataPick, ELECTRON, HOLE, legendItem, palette, setReadout, slider } from "./figure-ui.ts";
-import { alongLoop, say, scaleNote, seeded, toyFrame, toyHeight } from "./toy-kit.ts";
+import { choice, dataNumber, dataPick, ELECTRON, HOLE, legendItem, LOOK, note, palette, setReadout, slider } from "./figure-ui.ts";
+import { alongLoop, say, seeded, toyFrame, toyHeight } from "./toy-kit.ts";
 
 const MAX = 9, N = 44;
 
@@ -25,7 +25,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
       const bt = ym - h * 0.11, bb = ym + h * 0.11, r = Math.min(w, h) * 0.07;
       // the loop: − end of the battery, down, along the bottom, up past the switch, along the top past the lamp, into +
       const loop: [number, number][] = [[x0, bb], [x0, y1], [x1, y1], [x1, y0], [x0, y0], [x0, bt]];
-      g.strokeStyle = "#7a5a40";
+      g.strokeStyle = LOOK.top;
       g.lineWidth = 10;
       g.lineJoin = "round";
       g.beginPath();
@@ -51,6 +51,8 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
       for (const d of dots) {
         const [x, y] = alongLoop(loop, d.s);
         if (x === x0 && y > bt - 4 && y < bb + 4) continue;
+        // the switch off: the gap has no wire, so no electron sits in it
+        if (!on && x === x1 && Math.abs(y - ym) < 22) continue;
         const jx = Math.cos(d.a + sec * 8) * 2.5, jy = Math.sin(d.a * 1.7 + sec * 10) * 2.5;
         g.fillStyle = ELECTRON;
         g.beginPath(); g.arc(x + jx, y + jy, 3.6, 0, 6.283); g.fill();
@@ -63,8 +65,8 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
       g.beginPath(); g.roundRect(x0 - bw / 2, bt, bw, bb - bt, 6); g.fill(); g.stroke();
       g.fillStyle = HOLE; g.fillRect(x0 - bw / 2 + 3, bt + 3, bw - 6, (bb - bt) / 2 - 3);
       g.fillStyle = ELECTRON; g.fillRect(x0 - bw / 2 + 3, ym, bw - 6, (bb - bt) / 2 - 3);
-      say(g, "+", x0, bt + (bb - bt) / 4, { px: 18, weight: 700, color: "#111315" });
-      say(g, "−", x0, bb - (bb - bt) / 4, { px: 18, weight: 700, color: "#111315" });
+      say(g, "+", x0, bt + (bb - bt) / 4, { px: 18, weight: 700, color: pal.bg });
+      say(g, "−", x0, bb - (bb - bt) / 4, { px: 18, weight: 700, color: pal.bg });
       say(g, `battery ${push.toFixed(1)} V`, x0 + bw / 2 + 8, ym, { color: pal.text, align: "left" });
       // the switch: a lever across the gap, closed or lifted
       g.strokeStyle = pal.text;
@@ -83,7 +85,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   const read = () => setReadout(f, [["Push", `${push.toFixed(1)} V`], ["Flow", !on ? "none: the loop has a gap" : push === 0 ? "none: no push" : push <= 3 ? "small" : push <= 6 ? "medium" : "big"]]);
   choice(f, "Switch", [{ id: "0", words: "Off" }, { id: "1", words: "On" }], on ? "1" : "0", (id) => { on = id === "1"; read(); redraw(); });
   slider(f, { label: "Push", min: 0, max: MAX, step: 1.5, value: push, show: (v) => `${v.toFixed(1)} V · ${Math.round(v / 1.5)} AA`, onInput: (v) => { push = v; read(); redraw(); } });
-  scaleNote(f, "Not to scale: real electrons are far too small to see, a wire holds far more of them, and they creep far more slowly than this.");
+  note(f, "Not to scale: real electrons are far too small to see, a wire holds far more of them, and they creep far more slowly than this.");
   read();
   redraw();
   el.dataset.figure = "on";

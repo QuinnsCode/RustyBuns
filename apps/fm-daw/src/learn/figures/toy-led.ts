@@ -4,9 +4,9 @@
 // current is Q Amp's own solver on the real loop with the red LED Q Amp models (toy-kit.ts `diodeTable`), not a
 // made-up curve. Electrons (teal) creep round as fast as the current lets them: not to scale, and the picture says so.
 // Presets: data-flip="0|1" (default 0), data-push (volts, 0 to 4.5, default 3).
-import { choice, dataNumber, dataPick, ELECTRON, HOLE, legendItem, palette, setReadout, slider } from "./figure-ui.ts";
+import { choice, dataNumber, dataPick, ELECTRON, HOLE, legendItem, LOOK, note, palette, setReadout, slider } from "./figure-ui.ts";
 import { si } from "./figure-maths.ts";
-import { alongLoop, diodeTable, say, scaleNote, seeded, toyFrame, toyHeight } from "./toy-kit.ts";
+import { alongLoop, diodeTable, say, seeded, toyFrame, toyHeight } from "./toy-kit.ts";
 
 const MAX = 4.5, OHMS = 220, FULL = 0.012;
 
@@ -27,7 +27,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
       const x0 = w * 0.14, x1 = w * (w < 500 ? 0.68 : 0.8), y0 = h * 0.22, y1 = h * 0.8, ym = (y0 + y1) / 2;
       const bt = ym - h * 0.11, bb = ym + h * 0.11, lit = Math.min(1, amps() / FULL);
       const loop: [number, number][] = [[x0, bb], [x0, y1], [x1, y1], [x1, y0], [x0, y0], [x0, bt]];
-      g.strokeStyle = "#7a5a40"; g.lineWidth = 8; g.lineJoin = "round";
+      g.strokeStyle = LOOK.top; g.lineWidth = 8; g.lineJoin = "round";
       g.beginPath(); g.moveTo(x0, bt); g.lineTo(x0, y0); g.lineTo(x1, y0); g.lineTo(x1, y1); g.lineTo(x0, y1); g.lineTo(x0, bb); g.stroke();
       for (const d of dots) {
         const [x, y] = alongLoop(loop, d.s);
@@ -50,7 +50,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
         grad.addColorStop(0, `rgba(255, 80, 70, ${0.85 * lit})`); grad.addColorStop(1, "rgba(255, 80, 70, 0)");
         g.fillStyle = grad; g.beginPath(); g.arc(x1, ym, 70, 0, 6.283); g.fill();
       }
-      g.fillStyle = lit > 0.01 ? `rgb(255, ${Math.round(90 + 60 * lit)}, ${Math.round(80 + 40 * lit)})` : "#5a2a2a";
+      g.fillStyle = lit > 0.01 ? `rgb(255, ${Math.round(90 + 60 * lit)}, ${Math.round(80 + 40 * lit)})` : LOOK.line;
       g.strokeStyle = pal.text; g.lineWidth = 2;
       g.beginPath(); g.moveTo(x1 - s, ym - dir * s * 0.8); g.lineTo(x1 + s, ym - dir * s * 0.8); g.lineTo(x1, ym + dir * s * 0.8); g.closePath(); g.fill(); g.stroke();
       g.lineWidth = 3; g.beginPath(); g.moveTo(x1 - s, ym + dir * s * 0.8); g.lineTo(x1 + s, ym + dir * s * 0.8); g.stroke();
@@ -62,8 +62,8 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
       g.beginPath(); g.roundRect(x0 - bw / 2, bt, bw, bb - bt, 6); g.fill(); g.stroke();
       g.fillStyle = HOLE; g.fillRect(x0 - bw / 2 + 3, bt + 3, bw - 6, (bb - bt) / 2 - 3);
       g.fillStyle = ELECTRON; g.fillRect(x0 - bw / 2 + 3, ym, bw - 6, (bb - bt) / 2 - 3);
-      say(g, "+", x0, bt + (bb - bt) / 4, { px: 18, weight: 700, color: "#111315" });
-      say(g, "−", x0, bb - (bb - bt) / 4, { px: 18, weight: 700, color: "#111315" });
+      say(g, "+", x0, bt + (bb - bt) / 4, { px: 18, weight: 700, color: pal.bg });
+      say(g, "−", x0, bb - (bb - bt) / 4, { px: 18, weight: 700, color: pal.bg });
       say(g, `${push.toFixed(1)} V`, x0 + bw / 2 + 8, ym, { color: pal.text, align: "left" });
       say(g, lit > 0.01 ? "current flows: the LED lights" : flip ? "the gate is shut: almost no current" : "not enough push to open the gate yet", (x0 + x1) / 2, y1 + (h - y1) / 2, { px: 13, color: pal.soft });
     },
@@ -76,7 +76,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   };
   choice(f, "LED", [{ id: "0", words: "Right way round" }, { id: "1", words: "Wrong way round" }], flip ? "1" : "0", (id) => { flip = id === "1"; read(); redraw(); });
   slider(f, { label: "Push", min: 0, max: MAX, step: 0.1, value: push, show: (v) => `${v.toFixed(1)} V`, onInput: (v) => { push = v; read(); redraw(); } });
-  scaleNote(f, "Not to scale: real electrons are far too small to see, and far more of them move. The resistor keeps the current safe for the LED.");
+  note(f, "The arrow on the LED shows the way current is counted, from + to −; the electrons themselves move the other way. Not to scale: real electrons are far too small to see, and far more of them move.");
   read();
   redraw();
   el.dataset.figure = "on";

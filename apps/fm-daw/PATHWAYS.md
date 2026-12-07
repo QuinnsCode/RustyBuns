@@ -92,7 +92,7 @@ import namespace). Fill in the `ExploreLesson` fields: `path` is the subject's E
 `explore-physics`, `explore-boards`, `explore-setup`); `toy` is one figure of its own, made on `src/learn/figures/toy-kit.ts`
 (big buttons or a real slider, teal electrons, clay for +, a still frame when `still`, a note saying what is not to
 scale); 3 to 6 `steps`, one idea each, every one with a `figure` (the toy, or a real lesson's figure, started with `set`:
-its data attributes, which the top of each figure file names); one `tryIt` on a real tool; and `real`, the concept
+its data attributes, which the top of each figure file names; a real lesson's figure comes in plain, with no readout, so no formula reaches the page); one `tryIt` on a real tool; and `real`, the concept
 lesson it is the young twin of. Short words, each new word in a `term` the first time, no formulas (a number with a unit
 is fine), never the formal lesson's wording, and every sentence true. Check it with `bun run probe fm-daw
 "/learn.html?lesson=<id>"` at 360 and 1280 wide.

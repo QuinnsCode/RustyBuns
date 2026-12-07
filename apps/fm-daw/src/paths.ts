@@ -115,13 +115,14 @@ function conceptGroups(path: ConceptPath): LessonGroup[] {
   }));
   return lessons.length ? [{ say: "How it works", lessons }] : [];
 }
-/** A subject's Explore lessons (src/learn/explore.ts, in the order EXPLORE_LESSONS lists them) under an "Explore" heading. */
+/** A subject's Explore lessons (src/learn/explore.ts, in the order EXPLORE_LESSONS lists them) on its "Explore" card. */
 function exploreGroups(path: ExploreLesson["path"]): LessonGroup[] {
   const lessons = EXPLORE_LESSONS.filter((l) => l.path === path).map((l): Lesson => ({
     id: l.id, name: l.title, does: l.toy.say, href: conceptHref(l.id), on: "learn", signIn: false, minutes: l.minutes,
     learn: l.steps.flatMap((s) => (s.term ? [`What "${s.term.word}" means`] : [])).slice(0, 3), canNow: l.canNow,
   }));
-  return lessons.length ? [{ say: "Explore", lessons }] : [];
+  // the card's own chip already says "Explore", so the list's heading says what is in it
+  return lessons.length ? [{ say: "Each with a toy to play with", lessons }] : [];
 }
 export const LEARN_PATHS: readonly LearnPath[] = [
   { id: "setup", name: "Set up the gear", why: "Plug in, set levels and run a PA, checked on the real gear as you go.", level: "path", subject: "setup", groups: LESSON_GROUPS },

@@ -3,7 +3,7 @@
 // a diode circuit settled by Q Amp's own solver (packages/gear `Circuit`), so the toys show what the real parts do.
 import { Circuit } from "@rustybuns/gear/circuit";
 import { DIODES, type DiodeId } from "./figure-maths.ts";
-import { figureCanvas, figureFrame, frameLoop, type Canvas, type Frame } from "./figure-ui.ts";
+import { figureCanvas, figureFrame, font, frameLoop, type Canvas } from "./figure-ui.ts";
 
 const CSS = `
 .lf-toy .lf-seg button { min-height: 44px; padding: 8px 16px; font-size: 15px; }
@@ -12,6 +12,8 @@ const CSS = `
 `;
 
 /** A toy: the frame, one canvas `height(w)` tall that `draw` paints each frame (once when `still`, and after `redraw`). */
+// Not figure-ui's `drawnFigure`: that one builds sliders only and hands back nothing but dispose, and a toy needs the
+// frame itself for its rows of big buttons, a readout and a legend that change, and a tick for the state it moves.
 export function toyFrame(el: HTMLElement, o: { name: string; still: boolean; height: (w: number) => number; draw: (c: Canvas, sec: number) => void; tick?: (dt: number) => void }) {
   const f = figureFrame(el, o.name);
   f.root.classList.add("lf-toy");
@@ -29,14 +31,6 @@ export function toyFrame(el: HTMLElement, o: { name: string; still: boolean; hei
 /** The usual toy height: tall on a phone, wide and short on a desk. */
 export const toyHeight = (w: number) => Math.round(Math.min(380, Math.max(240, w < 560 ? w * 0.82 : w * 0.46)));
 
-/** The note under a toy that says what is not to scale. */
-export function scaleNote(f: Frame, text: string) {
-  const p = document.createElement("p");
-  p.className = "lf-note";
-  p.textContent = text;
-  f.controls.append(p);
-}
-
 /** A seeded random from 0 to 1. */
 export function seeded(seed: number) {
   let s = seed;
@@ -45,7 +39,7 @@ export function seeded(seed: number) {
 
 /** Text in the page's face on a canvas. */
 export function say(g: CanvasRenderingContext2D, text: string, x: number, y: number, o: { px?: number; weight?: number; color: string; align?: CanvasTextAlign; base?: CanvasTextBaseline }) {
-  g.font = `${o.weight ?? 600} ${o.px ?? 13}px ${getComputedStyle(document.body).fontFamily || "system-ui, sans-serif"}`;
+  font(g, o.px ?? 13, o.weight ?? 600);
   g.fillStyle = o.color;
   g.textAlign = o.align ?? "center";
   g.textBaseline = o.base ?? "middle";

@@ -1,5 +1,5 @@
 // An Explore lesson (#7361), walked in headless Chrome over CDP at phone width: on the door's Learn board the "What's
-// inside a part" Explore card lists its five lessons under an "Explore" heading in their own order, the first opens on
+// inside a part" card, marked Explore, lists its five lessons in their own order, and clicking the first opens
 // the lesson page (toy, steps, Try it, real version: no maths, no problem set), its toy plays (switch the wire off and
 // the flow stops), and "Want the real version?" opens the electron lesson.
 import { expect, setDefaultTimeout, test } from "bun:test";
@@ -22,12 +22,14 @@ test.skipIf(!hasChrome)("open an Explore lesson from the Learn board, play its t
     await until("the Explore card", `!!document.querySelector('.lb-path[data-path="explore-physics"]:not(.soon)')`);
     const card = await page<{ heading: string; ids: string[] }>(`(() => {
       const d = document.querySelector('.lb-path[data-path="explore-physics"]'); d.open = true;
-      return { heading: d.querySelector("h4").textContent, ids: [...d.querySelectorAll("a[data-lesson]")].map((a) => a.dataset.lesson) };
+      return { heading: d.querySelector(".lb-level").textContent, ids: [...d.querySelectorAll("a[data-lesson]")].map((a) => a.dataset.lesson) };
     })()`);
     expect(card.heading).toBe("Explore");
     expect(card.ids).toEqual(["explore-electricity", "explore-conductors", "explore-silicon", "explore-diode", "explore-squash"]);
 
-    await load(chrome.cdp, tab, `${vite.url}learn.html?lesson=explore-electricity`, 0);
+    // click the lesson on the board, as a person does
+    // (a beat later, so this call returns before the page goes)
+    await page(`(setTimeout(() => document.querySelector('.lb-path[data-path="explore-physics"] a[data-lesson="explore-electricity"]').click(), 0), 0)`);
     await until("the Explore lesson", "!!window.qlearn && window.qlearn.state().lesson === 'explore-electricity'");
     const s = await page<{ level: string; parts: string[] }>("qlearn.state()");
     expect(s.level).toBe("explore");
@@ -41,9 +43,8 @@ test.skipIf(!hasChrome)("open an Explore lesson from the Learn board, play its t
     // nothing wider than the phone
     expect(await page<number>("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
 
-    const href = await page<string>(`document.querySelector(".lc-real a[data-real]").getAttribute("href")`);
-    expect(href).toBe("/learn.html?lesson=electron");
-    await load(chrome.cdp, tab, `${vite.url}${href.slice(1)}`, 0);
+    expect(await page<string>(`document.querySelector(".lc-real a[data-real]").getAttribute("href")`)).toBe("/learn.html?lesson=electron");
+    await page(`(setTimeout(() => document.querySelector(".lc-real a[data-real]").click(), 0), 0)`);
     await until("the real version", "!!window.qlearn && window.qlearn.state().lesson === 'electron'");
     expect((await page<{ level: string }>("qlearn.state()")).level).toBe("path");
   } finally {
