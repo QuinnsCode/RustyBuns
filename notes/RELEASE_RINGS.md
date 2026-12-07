@@ -39,6 +39,12 @@ versions list` (the last 10), picks the newest version tagged with the best gree
 rollback`; `--go` runs it. It needs a Cloudflare sign-in, so it is the owner's. Until a ring deploys Workers, "green"
 is the hourly ring's verdict on the commit a deploy happened to ship.
 
+Agent Office shell rollback (#4519): no stored bundle and no code. The owner tags the last good commit with the next
+version (bad `agent-office-v0.1.4` → `agent-office-v0.1.5` on `v0.1.3`'s commit), and `agent-office-shell.yml` builds,
+signs and publishes it like any release. Tauri's updater only installs a higher version, so pointing `latest.json` at
+an older bundle would keep offering the same "update"; a higher number on the old code doesn't. The tag runs the
+workflow as it was at that commit.
+
 ## Build order (one PR each, off `main`)
 
 1. `desktop-hourly.yml` skips when `main` hasn't moved, sweeps every app, writes `ring/hourly`, moves the ref on green.
