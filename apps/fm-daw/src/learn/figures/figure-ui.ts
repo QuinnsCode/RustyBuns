@@ -7,6 +7,8 @@ import { token } from "../../tokens.ts";
  *  packages/models/src/atoms.ts), so a 2D figure and a 3D one agree. */
 export const ELECTRON = "#2fbf9f";
 export const HOLE = "#b5774a";
+/** Electrons as dots: a lighter teal, so they read over the teal N-type silicon they cross. */
+export const SPARK = "#a6f7e3";
 
 /** The colours a drawing needs, read from the page's tokens (a person's scheme on top) when it mounts. */
 export function palette() {
@@ -40,6 +42,9 @@ const CSS = `
 .lf button:focus-visible { outline: 2px solid var(--qs-main, #b5774a); outline-offset: 2px; }
 .lf [hidden] { display: none !important; }
 .lf-note { font-size: 12px; color: var(--qs-soft, #99a2a7); margin: 0; }
+.lf-fill { height: clamp(240px, 56vw, 440px); border-radius: 10px; overflow: hidden; background: #0b0e14; }
+.lf-fill canvas { position: absolute; inset: 0; height: 100%; border-radius: 0; background: none; touch-action: auto; }
+.lf-tag { position: absolute; transform: translate(-50%, -50%); pointer-events: none; font-weight: 700; font-size: 12px; white-space: nowrap; text-shadow: 0 1px 4px #000; }
 @media (max-width: 420px) { .lf { padding: 10px; } .lf-row { grid-template-columns: 1fr minmax(64px, max-content); } .lf-row input[type=range] { grid-column: 1 / -1; grid-row: 2; } }
 `;
 
@@ -111,6 +116,15 @@ export function legendItem(f: Frame, color: string, mark: Mark, words: string) {
   }
   li.append(svg, words);
   f.legend.append(li);
+}
+
+/** A small note under the controls. */
+export function note(f: Frame, text: string): HTMLParagraphElement {
+  const p = document.createElement("p");
+  p.className = "lf-note";
+  p.textContent = text;
+  f.controls.append(p);
+  return p;
 }
 
 /** Sets the readout to `pairs` of a name and a value. */
@@ -224,7 +238,8 @@ export function frameLoop(f: Frame, still: boolean, tick: (dt: number) => void) 
   if (still) return;
   let raf = 0, last = performance.now();
   const step = (now: number) => {
-    tick(Math.min((now - last) / 1000, 0.1));
+    // a frame can be stamped a little before the loop began, so a step is never below 0
+    tick(Math.min(Math.max(0, (now - last) / 1000), 0.1));
     last = now;
     raf = requestAnimationFrame(step);
   };
@@ -256,8 +271,16 @@ export function plotArea(c: Canvas, pad = { l: 56, r: 14, t: 14, b: 44 }): Plot 
   return { x0: pad.l, y0: pad.t, x1: c.w - pad.r, y1: c.h - pad.b };
 }
 
+let face = "";
+/** The page's body face (`--q-thin` on Learn), read from its computed style once: canvas text wears the letters the words around it do. */
+export function bodyFace(): string {
+  if (!face) face = getComputedStyle(document.body).fontFamily || "system-ui, sans-serif";
+  return face;
+}
+
+/** Sets canvas text to the page's body face at `px` and `weight`. */
 export function font(ctx: CanvasRenderingContext2D, px: number, weight = 400) {
-  ctx.font = `${weight} ${px}px "Exo 2", system-ui, sans-serif`;
+  ctx.font = `${weight} ${px}px ${bodyFace()}`;
 }
 
 /** The axes' names, units in brackets: the x one under the plot, the y one turned up its left side. */
@@ -327,3 +350,52 @@ export function dot(ctx: CanvasRenderingContext2D, x: number, y: number, r: numb
 
 /** The figure's contract (the lesson frame's registry loads a file and calls this). */
 export type Mount = (el: HTMLElement, opts: { still: boolean }) => () => void;
+
+// ---------------------------------------------------------------------------------------------------------------
+// A drawn figure: one canvas, a slider per control, a legend, and `draw` each frame (or once when still, and on input)
+
+export interface Control { label: string; min: number; max: number; step: number; value: number; show: (v: number) => string }
+export interface Key { color: string; text: string; mark?: Mark }
+/** What `draw` gets: the canvas, its size in CSS px, each control's value, and `set` to move a control from the figure's own clock. */
+export interface Drawing { g: CanvasRenderingContext2D; w: number; h: number; values: number[]; set: (i: number, v: number) => void }
+
+/** Builds the figure in `el` and returns its dispose. `height(w)` is the canvas height for a width, in CSS px. */
+export function drawnFigure(el: HTMLElement, o: { label: string; controls: readonly Control[]; legend: readonly Key[]; still: boolean; height: (w: number) => number; draw: (d: Drawing, sec: number) => void }): () => void {
+  const f = figureFrame(el, o.label);
+  const values = o.controls.map((c) => c.value), inputs: HTMLInputElement[] = [];
+  const set = (i: number, v: number) => {
+    const input = inputs[i], c = o.controls[i];
+    values[i] = v;
+    if (!input || !c) return;
+    input.value = String(v);
+    const t = c.show(v), out = input.parentElement?.querySelector("output");
+    if (out) out.textContent = t;
+    input.setAttribute("aria-valuetext", t);
+  };
+  let sec = 0;
+  const { c, redraw } = figureCanvas(f, o.label, o.height, (cv) => o.draw({ g: cv.ctx, w: cv.w, h: cv.h, values, set }, sec));
+  // nothing here is dragged, so a finger on the picture still scrolls the page
+  c.canvas.style.touchAction = "auto";
+  for (const k of o.legend) legendItem(f, k.color, k.mark ?? "dot", k.text);
+  o.controls.forEach((ctl, i) => inputs.push(slider(f, { ...ctl, onInput: (v) => { values[i] = v; redraw(); } })));
+  redraw();
+  frameLoop(f, o.still, (dt) => { sec += dt; redraw(); });
+  el.dataset.figure = "on";
+  return f.dispose;
+}
+
+/** The board lessons' colours: the night sky, board green, ink, copper on each side, silkscreen and a drilled hole. */
+export const LOOK = {
+  sky: "#0b0e14", board: "#15382b", ink: "#f4f1ea", dim: "#8b9096", line: "#2a3038",
+  clay: "#b5774a", clayLit: "#e0a476", pine: "#2fb79c", top: "#c98a4b", bottom: "#5b8fd6", silk: "#f3f1e8", hole: "#05070a",
+};
+
+/** A board figure's height: as a lesson's wonder (lc-big) 58 % of the window's width, from `min` to 440 px; in a step 230 px. */
+export const boardHeight = (el: HTMLElement, min = 250) => () => (el.classList.contains("lc-big") ? Math.min(440, Math.max(min, 0.58 * innerWidth)) : 230);
+
+/** Fits a box in millimetres ([left, bottom, right, top], Y up) into a rectangle of the canvas: mm → px. */
+export function fit(box: readonly [number, number, number, number], x: number, y: number, w: number, h: number) {
+  const s = Math.min(w / (box[2] - box[0]), h / (box[3] - box[1]));
+  const ox = x + (w - (box[2] - box[0]) * s) / 2, oy = y + (h - (box[3] - box[1]) * s) / 2;
+  return { s, px: (mx: number) => ox + (mx - box[0]) * s, py: (my: number) => oy + (box[3] - my) * s };
+}

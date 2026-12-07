@@ -3,21 +3,24 @@
 // its first nine harmonics as bars in dB. One drive slider pushes both equally hard: in dB from each stage's own 1%
 // distortion point. 2D canvas, no three.js.
 import type { MountFigure } from "./index.ts";
-import { CLAY, TEAL, lab, unit } from "./lab.ts";
-import { ONSET, STAGES, runStage } from "./physics-c.ts";
+import { ELECTRON, figureFrame, font, HOLE, legendItem, note, setReadout, slider } from "./figure-ui.ts";
+import { ONSET, STAGES, runStage, unit } from "./physics-c.ts";
 
 const SIDES = [
-  { id: "tube", name: "Tube stage (12AX7)", color: CLAY },
-  { id: "bjt", name: "Transistor stage (BJT)", color: TEAL },
+  { id: "tube", name: "Tube stage (12AX7)", color: HOLE },
+  { id: "bjt", name: "Transistor stage (BJT)", color: ELECTRON },
 ] as const;
 const DB_FLOOR = -100;
 
 export const mount: MountFigure = (el, { still }) => {
-  const f = lab(el, "One sine through a tube stage and a transistor stage, with the harmonics each one adds");
-  f.legend([[CLAY, "tube stage's output"], [TEAL, "transistor stage's output"], ["#7d868c", "the sine that went in (dashed)"]]);
+  const f = figureFrame(el, "One sine through a tube stage and a transistor stage, with the harmonics each one adds");
+  legendItem(f, HOLE, "dot", "tube stage's output");
+  legendItem(f, ELECTRON, "dot", "transistor stage's output");
+  legendItem(f, "#7d868c", "dot", "the sine that went in (dashed)");
   const canvas = document.createElement("canvas");
   canvas.setAttribute("role", "img");
   canvas.setAttribute("aria-label", "Each stage's output wave over its input, and its harmonics as bars");
+  f.pic.classList.add("lf-fill");
   f.pic.append(canvas);
   const ctx = canvas.getContext("2d");
   let drive = 6, runs = SIDES.map((s) => runStage(STAGES[s.id], ONSET[s.id] * 10 ** (drive / 20))), shift = 0, raf = 0;
@@ -30,7 +33,7 @@ export const mount: MountFigure = (el, { still }) => {
     const tall = w < 560, pw = tall ? w : w / 2, ph = tall ? h / 2 : h;
     SIDES.forEach((side, k) => {
       const run = runs[k]!, x0 = tall ? 0 : k * pw, y0 = tall ? k * ph : 0, pad = 12;
-      ctx.font = `600 13px system-ui, sans-serif`;
+      font(ctx, 13, 600);
       ctx.fillStyle = side.color;
       ctx.textAlign = "left";
       ctx.fillText(`${side.name}: ${(run.thd * 100).toFixed(run.thd < 0.1 ? 1 : 0)}% distortion`, x0 + pad, y0 + 18);
@@ -54,7 +57,7 @@ export const mount: MountFigure = (el, { still }) => {
       ctx.stroke();
       // the bars: harmonics 1 to 9, 0 dB at the top, DB_FLOOR at the bottom
       const by = y0 + ph * 0.5 + 8, bh = ph * 0.5 - 30, bx = x0 + pad + 30, bw = pw - pad * 2 - 30, slot = bw / run.db.length;
-      ctx.font = `11px system-ui, sans-serif`;
+      font(ctx, 11);
       ctx.fillStyle = "#99a2a7";
       ctx.textAlign = "right";
       for (const d of [0, -50, -100]) { const y = by + (d / DB_FLOOR) * bh; ctx.fillText(`${d} dB`, bx - 4, y + 4); ctx.fillRect(bx, y, bw, 0.5); }
@@ -72,7 +75,7 @@ export const mount: MountFigure = (el, { still }) => {
   };
   const show = () => {
     runs = SIDES.map((s) => runStage(STAGES[s.id], ONSET[s.id] * 10 ** (drive / 20)));
-    f.read(SIDES.flatMap((s, k) => [[s.id === "tube" ? "Tube in" : "Transistor in", unit(ONSET[s.id] * 10 ** (drive / 20), "V peak")], [s.id === "tube" ? "Tube gain" : "Transistor gain", unit(runs[k]!.gain, "×", 2)]] as [string, string][]));
+    setReadout(f, SIDES.flatMap((s, k) => [[s.id === "tube" ? "Tube in" : "Transistor in", unit(ONSET[s.id] * 10 ** (drive / 20), "V peak")], [s.id === "tube" ? "Tube gain" : "Transistor gain", unit(runs[k]!.gain, "×", 2)]] as [string, string][]));
     draw();
   };
   const ro = new ResizeObserver(draw);
@@ -82,8 +85,8 @@ export const mount: MountFigure = (el, { still }) => {
     const tick = () => { shift = (shift + 0.6) % 96; draw(); raf = requestAnimationFrame(tick); };
     raf = requestAnimationFrame(tick);
   }
-  f.slider({ label: "Drive", min: -12, max: 24, step: 1, value: drive, show: (v) => `${v > 0 ? "+" : ""}${v} dB`, onInput: (v) => { drive = v; show(); } });
-  f.note("Drive is in dB from each stage's own 1% distortion point, so both are pushed equally hard (their input volts are in the readout). The bars are harmonics 1 to 9 of the 1 kHz note, in dB below the first. Both stages turn the wave upside down; it is drawn turned back. Simplification: the waves are scaled to fit, so read the true gain in the readout.");
+  slider(f, { label: "Drive", min: -12, max: 24, step: 1, value: drive, show: (v) => `${v > 0 ? "+" : ""}${v} dB`, onInput: (v) => { drive = v; show(); } });
+  note(f, "Drive is in dB from each stage's own 1% distortion point, so both are pushed equally hard (their input volts are in the readout). The bars are harmonics 1 to 9 of the 1 kHz note, in dB below the first. Both stages turn the wave upside down; it is drawn turned back. Simplification: the waves are scaled to fit, so read the true gain in the readout.");
   show();
   return f.dispose;
 };

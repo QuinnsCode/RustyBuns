@@ -1,6 +1,7 @@
 // A copper wire from a battery's − end to its + end: the free electrons jitter fast at random and drift slowly toward
 // +, while the push (the signal) sweeps the whole wire at once. The current arrow points the other way. Canvas 2D.
 import type { MountFigure } from "./index.ts";
+import { font } from "./figure-ui.ts";
 
 const CLAY = "#b5774a", PINE = "#2fb79c", INK = "#f4f1ea", DIM = "#8b9096", WIRE = "#3a2a1f";
 
@@ -27,7 +28,7 @@ export const mount: MountFigure = (el, { still }) => {
     g.strokeStyle = color; g.fillStyle = color; g.lineWidth = 3;
     g.beginPath(); g.moveTo(x0, y); g.lineTo(x1 - dir * 10, y); g.stroke();
     g.beginPath(); g.moveTo(x1, y); g.lineTo(x1 - dir * 12, y - 7); g.lineTo(x1 - dir * 12, y + 7); g.closePath(); g.fill();
-    g.font = "600 13px system-ui, sans-serif"; g.textAlign = "center";
+    font(g, 13, 600); g.textAlign = "center";
     g.fillText(text, (x0 + x1) / 2, y - 10);
   };
   const draw = (sec: number) => {
@@ -48,11 +49,11 @@ export const mount: MountFigure = (el, { still }) => {
       const x = pad + 8 + (((d.x + sec * 0.025) % 1) * (len - 16)) + jx, y = top + 8 + d.y * (bot - top - 16) + jy;
       g.fillStyle = PINE; g.beginPath(); g.arc(x, y, 4, 0, 6.283); g.fill();
     }
-    g.fillStyle = INK; g.font = "700 22px system-ui, sans-serif"; g.textAlign = "center";
+    g.fillStyle = INK; font(g, 22, 700); g.textAlign = "center";
     g.fillText("−", pad / 2, (top + bot) / 2 + 7); g.fillText("+", w - pad / 2, (top + bot) / 2 + 7);
     arrow(pad + len * 0.3, pad + len * 0.7, top - 14, PINE, "electrons drift (slow)");
     arrow(pad + len * 0.7, pad + len * 0.3, bot + 34, CLAY, "conventional current");
-    g.fillStyle = DIM; g.font = "12px system-ui, sans-serif";
+    g.fillStyle = DIM; font(g, 12);
     g.fillText(still ? "The push crosses the wire at a large part of the speed of light" : "The glow is the push: it crosses the wire at once", w / 2, h - 8);
   };
   const tick = (now: number) => { draw((now - t0) / 1000); raf = requestAnimationFrame(tick); };

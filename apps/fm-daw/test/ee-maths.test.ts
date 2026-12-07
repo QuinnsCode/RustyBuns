@@ -1,6 +1,6 @@
 // The Circuit basics figures' maths (#7358) gives the numbers the lessons print, and the corner cases a slider reaches.
 import { expect, test } from "bun:test";
-import { dbPower, dbuToVolts, dbVolts, loadRatio, ohm, parallel, potDivider, splToPascals, wireOhms } from "../src/learn/figures/ee-maths.ts";
+import { dbPower, dbuToVolts, dbVolts, loadRatio, ohm, parallel, potDivider, splToPascals, wireOhms, COPPER } from "../src/learn/figures/ee-maths.ts";
 
 test("the lessons' worked numbers", () => {
   // 100 W into 8 Ω is 28.3 V RMS and 3.54 A RMS
@@ -17,7 +17,7 @@ test("the lessons' worked numbers", () => {
   expect(splToPascals(120)).toBeCloseTo(20, 6);
   // 20 m of 0.75 mm² copper (0.977 mm across) is 0.448 Ω
   const d = 2 * Math.sqrt(0.75 / Math.PI);
-  expect(wireOhms(20, d, 20, { rho: 1.68e-8, alpha: 0.00393 })).toBeCloseTo(0.448, 3);
+  expect(wireOhms(20, d, 20, COPPER)).toBeCloseTo(0.448, 3);
 });
 
 test("a pot at its ends and with no load", () => {

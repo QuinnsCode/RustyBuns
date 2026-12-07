@@ -4,6 +4,8 @@
 /** Two resistances in parallel, in ohms. An open end (Infinity) leaves the other one. */
 export const parallel = (a: number, b: number) => (a === Infinity ? b : b === Infinity ? a : (a * b) / (a + b));
 
+/** Pure copper: resistivity at 20 °C in Ω·m, and its rise for each kelvin. Every Learn copper number comes from this one. */
+export const COPPER = { rho: 1.68e-8, alpha: 0.00393 } as const;
 /** Nichrome heater wire: resistivity at 20 °C in Ω·m, and how much it rises for each kelvin above that. */
 export const NICHROME = { rho: 1.1e-6, alpha: 0.0004 } as const;
 /** A round wire's resistance: R = ρ(1 + α(T − 20 °C))·L / A, with A = π(d/2)². Length in m, diameter in mm, °C. */

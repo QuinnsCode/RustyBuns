@@ -42,8 +42,23 @@ export interface ConceptLesson {
   readMore: readonly Link[];
 }
 
-/** Every concept lesson, in the order ./lessons/index.ts lists them. */
-export const CONCEPT_LESSONS: readonly ConceptLesson[] = Object.values(LESSON_FILES);
+/**
+ * The order a path shows its lessons: the ladder on #7382, one path after another (ee keeps `decibels` before
+ * `capacitors-rc`, a call logged there). An `import * as` namespace sorts its keys alphabetically, so the index file's
+ * line order can't be the order; this list is. Ids of lessons still in flight may sit here before their file lands, and
+ * test/concept-order.test.ts fails when a lesson in ./lessons/index.ts is missing from it.
+ */
+export const LESSON_ORDER: readonly string[] = [
+  "electron", "atoms", "bands", "silicon", "doping", "pn-junction", "diode-drop", "breakdown", "bjt", "fet", "tube", "soft-hard-clipping",
+  "voltage-current", "ohms-law", "series-parallel", "decibels", "capacitors-rc", "inductors-impedance", "ground-hum",
+  "op-amp", "buffers-gain", "tone-stack", "clipping", "pedal-floor",
+  "power-amp-classes", "rails-heat", "tube-output-stage", "speaker-load",
+  "schematic-netlist", "layout-routing", "ground-planes", "fab-files", "soldering", "board-test", "microcontroller", "adc-dac", "firmware",
+];
+const rank = (id: string) => { const i = LESSON_ORDER.indexOf(id); return i < 0 ? LESSON_ORDER.length : i; };
+
+/** Every concept lesson, in LESSON_ORDER (a lesson missing from it goes last, and the unit test says so). */
+export const CONCEPT_LESSONS: readonly ConceptLesson[] = Object.values(LESSON_FILES).sort((a, b) => rank(a.id) - rank(b.id));
 export const CONCEPT_IDS = CONCEPT_LESSONS.map((l) => l.id);
 export const conceptOf = (id: string): ConceptLesson | null => CONCEPT_LESSONS.find((l) => l.id === id) ?? null;
 /** A concept lesson's page. */
