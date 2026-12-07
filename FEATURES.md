@@ -1137,6 +1137,17 @@ Learn's Electrical engineering path has four lessons on circuit basics: Voltage 
 
 </details>
 
+### Learn how it works: atoms, bands, silicon and doping
+
+The Solid-state physics path goes on from the electron with four lessons, each one stop above the last: atoms (shells, the Pauli principle, valence electrons, hydrogen's levels and the colour of a jump), bands (why many atoms make bands, metals, insulators and semiconductors, and why silicon's free electrons are rare but not zero), silicon (its four bonds, the diamond lattice, electron-hole pairs, and why most parts are silicon but a germanium fuzz still sounds different) and doping (N and P type, holes, n·p = n_i², and how one dopant in a million changes conductivity millions of times). Each opens on a picture you can play with: an atom you grow shell by shell, levels that split into bands as atoms come close, a silicon crystal you warm until bonds break, and a doped crystal whose spare electron or hole wanders.
+
+<details><summary>More</summary>
+
+- The lessons are `apps/fm-daw/src/learn/lessons/{atoms,bands,silicon,doping}.ts`. The 3D figures use `@rustybuns/models/atoms` (`atom`, `siliconCrystal`) on a small shared stage (`src/learn/figures/stage3d.ts`). Every number a figure prints comes from `src/learn/figures/physics-maths.ts`, the same numbers the worked steps compute by hand, tested in `test/physics-maths.test.ts`.
+- Each lesson's check is on a real tool: the LED and germanium clipper swaps on Q Amp's drive pedal, the Q Germ fuzz's Warm knob, and the clipper net in Q Builder.
+
+</details>
+
 ### Learn how it works: making the boards
 
 Learn's Computer engineering path has four lessons on how a circuit becomes a board you can order. Each one runs on Q Dist's own board files. "From a schematic to a netlist" moves every pin from the schematic, to its line in the netlist, to its real pad, with one net lit the whole way. "Placing the parts and routing the copper" sends the signal through the board's copper and sizes a trace for a current you pick. "Ground planes and the way current comes back" shows the return current in the plane: it spreads at low frequency, follows the trace at high frequency, and goes round a slot. "The files a board house needs" reads the board's Gerbers and drill file one command at a time and draws as it reads.
