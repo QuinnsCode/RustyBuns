@@ -47,9 +47,9 @@ Lumber camps passed long winters inventing beasts to scare the new men. The hoda
 
 | File | What | Size |
 |---|---|---|
-| `beasts/hodag.json` | the sheet: body, palette, parts (`bun run beasts hodag` builds it) | 11 KB |
-| `public/models/hodag.glb` | the model: 1 mesh, 2,793 vertices | 357 KB |
-| `public/models/hodag.rig.json` | the rig: 4 feet | 136 KB |
+| `beasts/hodag.json` | the sheet: body, palette, parts (`bun run beasts hodag` builds it) | 12 KB |
+| `public/models/hodag.glb` | the model: 1 mesh, 2,787 vertices | 359 KB |
+| `public/models/hodag.rig.json` | the rig: 4 feet | 139 KB |
 | `public/art/hodag-bw.jpg` | card, black and white: The Wide World Magazine, Public domain | 49 KB |
 | `public/art/hodag-color.jpg` | card, colour: Gourami Watcher, CC BY-SA 3.0 | 40 KB |
 | `refs/hodag.json` | 6 reference pictures (credits; pictures fetched, not committed) | 3 KB |

@@ -18,7 +18,8 @@ import { currentPage, unsavedKey, watchPage } from "./agent.ts";
 import { COMMON_CITY } from "./commonCity.ts";
 import { type Land, walkable } from "./land.ts";
 import type { Content, Person, Scene3d } from "./land3d.ts";
-import { Claimed, FromGalaxy, type Look, lookOf, type Plot, Plots, Robot, type ToGalaxy, VIEW_MAX, type Walker } from "./galaxy.ts";
+import { cellOf, Claimed, FromGalaxy, keptFree, type Look, lookOf, type Plot, Plots, Robot, type ToGalaxy, VIEW_MAX, type Walker } from "./galaxy.ts";
+import { copyInvite, dropInvite, heldInvite } from "./invite.ts";
 import { ROBOT_ICON, robotShop, type RobotShop } from "./robotShop.ts";
 import { listing, Page } from "./page.ts";
 import { bearer } from "./account.ts";
@@ -86,9 +87,15 @@ const lanes: Promise<unknown>[] = [Promise.resolve(), Promise.resolve(), Promise
 let turn = 0, myPlot: string | null = null;
 const forget = (id: string) => { lands.delete(id); asked.delete(id); };
 
-/** Your plot: the server hands one to a signed-in person whose world is made and who has signed, the same one each time. */
-const claim = async (room: string) =>
-  getJson("/api/galaxy/claim", Claimed, { method: "POST", headers: { ...await bearer(), "content-type": "application/json" }, body: JSON.stringify({ room }) });
+/** Your plot: the server hands one to a signed-in person whose world is made and who has signed, the same one each time.
+ *  An invite this browser holds (invite.ts) asks for the plot it names; once a plot is held it is spent. */
+const claim = async (room: string) => {
+  const got = await getJson("/api/galaxy/claim", Claimed, { method: "POST", headers: { ...await bearer(), "content-type": "application/json" }, body: JSON.stringify({ room, invite: heldInvite() }) });
+  if (got) dropInvite();
+  return got;
+};
+/** An open plot kept for invites: the only kind an invite can be to. */
+const invitable = (p: { x: number; y: number }) => keptFree(cellOf(p.x, p.y));
 /** Your robot as your account keeps it. */
 const keptRobot = async () => getJson("/api/galaxy/robot", Robot, { headers: await bearer() });
 
@@ -199,7 +206,8 @@ function show(s: Pick<G, "scene" | "plot" | "three"> & { signs?: GallerySigns },
   s.signs?.plot(p, next);
   const set = (shows: string, content: Content) => s.scene?.setPlot(p.x, p.y, shows, content);
   if (p.city) return set("town", { kind: "town" });
-  if (!p.id) return set(next ? "open:sign" : "open", { kind: "open", sign: next });
+  const sign = next && invitable(p);
+  if (!p.id) return set(sign ? "open:sign" : "open", { kind: "open", sign });
   const id = p.id, known = lands.get(id);
   if (known) return set(`land:${id}`, { kind: "land", land: known });
   // Something at once, and the land when its world has said it. Only the plots around you are read.
@@ -354,6 +362,11 @@ function mount(room: string) {
   dress.title = "My robot";
   dress.setAttribute("aria-label", "My robot");
   dress.innerHTML = ROBOT_ICON;
+  const ask = el("button", "galaxy-invite", layer);
+  ask.type = "button";
+  ask.title = "Invite a neighbour";
+  ask.setAttribute("aria-label", "Invite a neighbour");
+  ask.innerHTML = INVITE_ICON;
   document.body.append(layer);
   // Neighbours may have built since your last visit: read their land afresh (a galaxy got ready for this visit just
   // read it). Yours is forgotten when it changes.
@@ -365,6 +378,7 @@ function mount(room: string) {
     raf: 0, sentAt: 0, sent: "", token: 0, moving: Promise.resolve(), look: null, shop: null, fresh: false, off: [], signs: gallerySigns(layer), done: false, passport: passportView(layer),
   };
   dress.addEventListener("click", () => openShop(s));
+  ask.addEventListener("click", () => void invite(s));
   const on = (t: EventTarget, type: string, f: (e: Event) => void) => { t.addEventListener(type, f); s.off.push(() => t.removeEventListener(type, f)); };
   on(window, "keydown", (e) => {
     if (!(e instanceof KeyboardEvent) || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.metaKey || e.ctrlKey || s.signs.signing()) return;
@@ -477,6 +491,18 @@ function unmount() {
   s.layer.remove();
 }
 
+/** Lucide's user-plus. */
+const INVITE_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>';
+
+/** Copy the invite to the open plot you stand on, when it is one next to yours; else to the first one next to yours. */
+async function invite(s: G) {
+  if (!s.me) return { says: "Walk into the galaxy first", invite: null };
+  const here = s.plot, onOpen = !s.plots.get(key(here.x, here.y))?.id && invitable(here) && near(here, s.me);
+  const got = await copyInvite(onOpen ? here : undefined);
+  if (g === s) s.where.textContent = got.says;
+  return got;
+}
+
 /** The page's galaxy element: the layer goes up with it and comes down with its Scope, when the element goes. */
 export const ShowGalaxy = Mount.make("ShowGalaxy", { args: { room: Schema.String } }, (_host, { room }) =>
   Effect.acquireRelease(Effect.sync(() => mount(room)), () => Effect.sync(unmount)).pipe(Effect.andThen(Effect.never)));
@@ -550,6 +576,8 @@ export function startGalaxy(room: string) {
       if (g?.me) { closeShop(g); g.passport.open(); }
       return g ? galaxyState() : state;
     },
+    /** Copy an invite to an open plot next to yours (the one you stand on, when it is one), as the invite button does. */
+    invite: async () => (g?.me ? invite(g) : { says: "Walk into the galaxy first", invite: null }),
     /** Clear every stamp in your passport. */
     clearPassport: async () => { await g?.passport.clear(); return galaxyState(); },
     /** Walk by (dx, dz) plots at once (off an edge is the plot next door), once the plot you land on has loaded. */
