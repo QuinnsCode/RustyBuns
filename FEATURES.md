@@ -1125,6 +1125,17 @@ Learn's Solid-state physics path starts with "What is an electron?". It opens on
 
 </details>
 
+### Learn how it works: atoms, bands, silicon and doping
+
+The Solid-state physics path goes on from the electron with four lessons, each one stop above the last: atoms (shells, the Pauli principle, valence electrons, hydrogen's levels and the colour of a jump), bands (why many atoms make bands, metals, insulators and semiconductors, and why silicon's free electrons are rare but not zero), silicon (its four bonds, the diamond lattice, electron-hole pairs, and why most parts are silicon but a germanium fuzz still sounds different) and doping (N and P type, holes, n·p = n_i², and how one dopant in a million changes conductivity millions of times). Each opens on a picture you can play with: an atom you grow shell by shell, levels that split into bands as atoms come close, a silicon crystal you warm until bonds break, and a doped crystal whose spare electron or hole wanders.
+
+<details><summary>More</summary>
+
+- The lessons are `apps/fm-daw/src/learn/lessons/{atoms,bands,silicon,doping}.ts`. The 3D figures use `@rustybuns/models/atoms` (`atom`, `siliconCrystal`) on a small shared stage (`src/learn/figures/stage3d.ts`). Every number a figure prints comes from `src/learn/figures/physics-maths.ts`, the same numbers the worked steps compute by hand, tested in `test/physics-maths.test.ts`.
+- Each lesson's check is on a real tool: the LED and germanium clipper swaps on Q Amp's drive pedal, the Q Germ fuzz's Warm knob, and the clipper net in Q Builder.
+
+</details>
+
 ### Learn how it works: Circuit basics, first half
 
 Learn's Electrical engineering path has four lessons on circuit basics: Voltage and current, Ohm's law and power, Series, parallel and the voltage divider, and Decibels. Each one opens on a picture you can play with: charge going round a loop that you turn from DC to AC, a wire you stretch, thin or heat while the current and the heat change, a volume pot that shrinks a wave and gets loaded by the next input, and a ladder from a whisper to a PA stack, where each rung is ten times the power. Then come the plain words, the maths, a worked example with numbers from real gear, problems with folded answers and one check in Q Builder.
