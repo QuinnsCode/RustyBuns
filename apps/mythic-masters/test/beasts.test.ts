@@ -5,7 +5,7 @@ import { rigFromWire } from "@rustybuns/rig";
 import { int, obj, opt } from "@rustybuns/util/guard";
 import { loadGlb } from "@rustybuns/rig/model";
 import * as THREE from "three";
-import { BeastRig, feetPaired, headAndTail, Puppet, quadOf, wingsOf, type Beast } from "../src/beasts.ts";
+import { BeastRig, bipedOf, feetPaired, headAndTail, Puppet, quadOf, wingsOf, type Beast } from "../src/beasts.ts";
 import { body, ROSTER } from "../src/roster.ts";
 import { frames, newMatch, type Fighter } from "../src/sim.ts";
 
@@ -336,7 +336,7 @@ test("a blow's twist swings the sasquatch back past square, then settles", async
 
 // #7198: beasts walk their own way. An ape walks low and pitched forward, its arms drawn down to the ground ahead; the
 // rest keep the plain walk.
-test("the sasquatch and the agropelter walk like apes, low and hunched, the arms down; the yeti walks the plain way", async () => {
+test("the sasquatch and the agropelter walk like apes, low and hunched, the arms down; the yeti walks upright", async () => {
   const walk = async (id: string) => {
     const c = ROSTER.find((x) => x.id === id)!;
     const p = new Puppet(await beast(c.id), body(c), c.archetype), f = newMatch(c, c).f[0];
@@ -472,4 +472,42 @@ test("a dragon's tail whips through its strike and a kelpie's moves less; a jack
   const near = (a: string, b: string) => at.some(([n, t]) => n === a && at.some(([m, u]) => m === b && Math.abs(t - u) <= 3));
   expect(at.filter(([n]) => n.endsWith("H")).length).toBeGreaterThan(3);
   expect(near("LH", "RH")).toBe(true);
+}, 30_000);
+
+// #7352: the two-legged kinds walk, stand, strike and fall their own way. A frog-man's feet leave the ground together,
+// where an oni's go one at a time; a lizard man strides pitched forward over its long legs, where an oni stands tall;
+// and every two-footed walker but the apes and the flyers has a kind.
+test("a frogman hops on both feet and an oni steps; a lizard man strides pitched forward; every walker on two feet has a kind", async () => {
+  const walk = async (id: string, perHeight: number) => {
+    const c = ROSTER.find((x) => x.id === id)!;
+    const p = new Puppet(await beast(c.id), body(c), c.archetype), f = newMatch(c, c).f[0];
+    f.pos = { x: 0, y: 0, z: 0 }; f.vel = { x: 0, y: 0, z: 0 }; f.yaw = 0; f.onGround = true;
+    for (let i = 0; i < 60; i++) p.update(f, 1 / 60, i);
+    const v = perHeight * p.tall, air = [false, false], lifts: number[][] = [];
+    let lean = 0;
+    for (let i = 0; i < 240; i++) {
+      f.vel = { x: v, y: 0, z: 0 }; f.pos.x += v / 60;
+      p.update(f, 1 / 60, 60 + i);
+      const ys = p.feetWorld().map((w) => w.y);
+      ys.forEach((y, k) => { if (!air[k] && y > 0.03 * p.tall && i > 90) lifts.push([k, i]); air[k] = air[k] ? y > 0.01 * p.tall : y > 0.03 * p.tall; });
+      if (i > 90) lean += p.group.children[0]!.rotation.z / 150;
+    }
+    // how many lifts had the other foot leave within 3 frames of it
+    const paired = lifts.filter(([k, t]) => lifts.some(([m, u]) => m !== k && Math.abs(t! - u!) <= 3)).length;
+    return { lifts: lifts.length, paired, lean };
+  };
+  const [frog, oni, lizard] = await Promise.all([walk("loveland-frogman", 0.8), walk("oni", 0.8), walk("lizard-man", 0.8)]);
+  expect(frog!.lifts).toBeGreaterThan(3);
+  expect(frog!.paired).toBe(frog!.lifts);    // every hop both feet together
+  expect(oni!.lifts).toBeGreaterThan(3);
+  expect(oni!.paired).toBe(0);               // one foot, then the other
+  expect(lizard!.lean).toBeLessThan(oni!.lean - 0.06);   // pitched forward over its legs, about 4 degrees past an oni
+
+  const flyers = new Set(ROSTER.filter((c) => c.archetype === "flyer").map((c) => c.id));
+  const left: string[] = [];
+  for (const [id, path] of SHEETS) {
+    const e = Expected(await Bun.file(path).json());
+    if (e.feet === 2 && !e.wings && !flyers.has(id) && !bipedOf(id)) left.push(id);
+  }
+  expect(left.sort()).toEqual(["agropelter", "sasquatch"]);
 }, 30_000);
