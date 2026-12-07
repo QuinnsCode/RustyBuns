@@ -126,6 +126,7 @@ export function legendItem(f: Frame, color: string, mark: Mark, words: string) {
   }
   li.append(svg, words);
   f.legend.append(li);
+  return li;
 }
 
 /** A small note under the controls. */
