@@ -1149,6 +1149,18 @@ Learn's Explore track for making boards, for kids to high school: five short les
 
 </details>
 
+### Learn Explore: Make it loud
+
+Learn's sound and signals track for kids to high school: five short lessons, each with a toy you can hear. Watch a speaker cone push air into waves while each bit of air only rocks in place, and change the pitch and the size. Follow a sound into a microphone, along the cable as a signal, and out of a speaker, then pull the cable out. Turn the gain up until the wave is cut off. Hear mains hum ride on a guitar note, and break the ground loop. Put a filter on a buzzy note and watch which pitches it turns down. A sound plays only after you press Play, fades in and out, stays quiet and has a Stop. Each lesson ends with "Want the real version?". No account needed.
+
+<details><summary>More</summary>
+
+- The lessons are `apps/fm-daw/src/learn/explore/{sound,mic,gain,hum,filter}.ts` on the `explore-setup` card. Their toys are `src/learn/figures/toy-{air,mic,gain,hum,filter}.ts`.
+- `toy-kit.ts` has what they share: `toySound` (silent until pressed, fades so nothing clicks, never above slice 1's level, closes its AudioContext on dispose), `trace` (a scope's memory, so a change comes in at one end and moves along instead of jumping), `airDots` and `toneWave`.
+- The hum lesson shows the `ground-loop` figure in plain mode: no example cut sizes.
+
+</details>
+
 ### Learn how it works: What is an electron?
 
 Learn's Solid-state physics path starts with "What is an electron?". It opens on a zoom that plays by itself and that you can scrub: a guitar pedal, its board, a diode, the silicon crystal, one atom, then one electron's cloud, with the size of the view at each stop. The pedal, the board, the diode (cut open, its N and P halves showing), the crystal and the atom are the same models the other Learn lessons use. Then it says the ideas in plain words, shows the maths, works an example (how slowly electrons drift in a wire) and gives a short problem set with folded answers. It ends with a check in Q Builder and two links: "Why does that happen?" and "Where is it in our gear?".
@@ -1273,6 +1285,17 @@ Three Solid-state physics lessons answer "why does a pedal clip?" one layer at a
 
 - The lessons are `apps/fm-daw/src/learn/lessons/{pn-junction,diode-drop,breakdown}.ts`, and their wonder figures are `junction-form`, `diode-clip` (`@rustybuns/models/cutaways` `diode`) and `avalanche`. They reuse `iv-curve`, `band-diagram` and `junction-bias` as step figures.
 - The clipper's wave comes from Q Amp's own circuit solver (`@rustybuns/gear/circuit` `Circuit`), with the same diode constants as the pedal. The rest of the maths (Vbi, W, leakage growth, Miller's multiplication, the Zener's resistor, and the toy junction that grows and then holds) is in `src/learn/figures/physics-b-maths.ts`, tested in `test/physics-b-maths.test.ts`.
+
+</details>
+
+### Hear a Schottky in Q Dist and Q Drive
+
+The clipping diodes of Q Dist and Q Drive take a Schottky now, next to silicon, germanium, a red LED and a MOSFET. It cuts lowest of them all: about 0.22 V with 4 V in, against silicon's 0.64 V. So the diode-drop lesson's fourth diode is one you can play.
+
+<details><summary>More</summary>
+
+- The part is a B5819W (`SCHOTTKY_JUNCTION` in `apps/fm-daw/src/circuit/tscircuit.ts`, the one the sound wall's gate diode uses too). It is `schottky` in `CLIPPERS` (`src/circuit/circuits.ts`), so the board view's socket menu, the kit's `bom.csv` and a remade board's part number all carry it. `qamp.swap("D1", "schottky")` does it from a probe.
+- `test/clipper-swaps.test.ts` solves Q Dist's clipper with each swap part and checks where it cuts.
 
 </details>
 

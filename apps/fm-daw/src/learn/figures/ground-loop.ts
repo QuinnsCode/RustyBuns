@@ -35,6 +35,8 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   let ma = dataNumber(el, "ma", 0, 50) ?? 10;
   let fix: Fix = dataPick(el, "fix", FIXES) ?? "none";
   let sound: Sound = "hum";
+  // plain (an Explore page): no part values or millivolts, and no loop-current slider; the picture and the fixes stay
+  const plain = el.dataset.plain === "1";
   const pal = palette();
   const f = figureFrame(el, "A ground loop between an amp and a desk, and the hum it puts on the signal");
   let t = opts.still ? 0.3 : 0;
@@ -106,7 +108,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     ctx.fillStyle = pal.soft;
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
-    ctx.fillText(bx - ax - bw > 170 ? `signal cable, shield ${SHIELD} Ω` : `shield ${SHIELD} Ω`, (ax + bw + bx) / 2, cy - 6);
+    ctx.fillText(plain ? (bx - ax - bw > 170 ? "signal cable and its shield" : "shield") : bx - ax - bw > 170 ? `signal cable, shield ${SHIELD} Ω` : `shield ${SHIELD} Ω`, (ax + bw + bx) / 2, cy - 6);
     // where the loop is broken (on the signal side only)
     if (!live) {
       const mx = fix === "lift" ? bx - 14 : (ax + bw + bx) / 2, tx = fix === "lift" ? bx - 4 : mx;
@@ -182,9 +184,11 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     ctx.fillStyle = pal.soft;
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
-    ctx.fillText("+100 mV", p.x0 - 4, mid - SIGNAL * scale);
-    ctx.fillText("0", p.x0 - 4, mid);
-    ctx.fillText("−100 mV", p.x0 - 4, mid + SIGNAL * scale);
+    if (!plain) {
+      ctx.fillText("+100 mV", p.x0 - 4, mid - SIGNAL * scale);
+      ctx.fillText("0", p.x0 - 4, mid);
+      ctx.fillText("−100 mV", p.x0 - 4, mid + SIGNAL * scale);
+    }
     const span = 0.05; // 50 ms on screen: two or three mains swings, ten guitar swings
     const trace = (fn: (s: number) => number, color: string, width: number) => {
       ctx.strokeStyle = color;
@@ -215,10 +219,12 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   legendItem(f, pal.text, "line", "guitar with hum, on the scope");
   legendItem(f, pal.hole, "line", `the hum alone, ${ZOOM} times bigger`);
   choice(f, "Mains", [{ id: "50", words: "50 Hz" }, { id: "60", words: "60 Hz" }], mains, (m) => { mains = m; show(); redraw(); });
-  slider(f, { label: "Loop current", min: 0, max: 50, step: 1, value: ma, show: (v) => `${v} mA`, onInput: (v) => { ma = v; show(); redraw(); } });
+  if (!plain) slider(f, { label: "Loop current", min: 0, max: 50, step: 1, value: ma, show: (v) => `${v} mA`, onInput: (v) => { ma = v; show(); redraw(); } });
   choice(f, "Break it", [{ id: "none", words: "Not broken" }, { id: "lift", words: "Ground lift" }, { id: "transformer", words: "Transformer" }, { id: "strip", words: "One strip" }], fix, (x) => { fix = x; show(); redraw(); });
   choice(f, "Sound", [{ id: "hum", words: "Hum" }, { id: "buzz", words: "Buzz" }], sound, (s) => { sound = s; redraw(); });
-  note(f, "Every fix here is on the signal side. How much each cuts the loop current is an example value, not a law: ground lift ×1/1000 (10 mA gives −100 dB), transformer ×1/10 000 (−120 dB), one strip ×1/100 (−80 dB). The safety earth stays connected: it is what keeps a fault from making the metal live.");
+  // plain: the same safety words, without the example cut sizes
+  if (plain) note(f, "Not to scale. Every fix here is on the signal side. The safety earth stays connected: it is what keeps a fault from making the metal live.");
+  else note(f, "Every fix here is on the signal side. How much each cuts the loop current is an example value, not a law: ground lift ×1/1000 (10 mA gives −100 dB), transformer ×1/10 000 (−120 dB), one strip ×1/100 (−80 dB). The safety earth stays connected: it is what keeps a fault from making the metal live.");
 
   show();
   redraw();

@@ -13,7 +13,7 @@
 // Volts in and volts out, Eurorack's levels: audio +-5 V, 1 V an octave, gates 0 to 10 V.
 import { clamp, mulberry32 } from "@rustybuns/util";
 import { Biquad, Brigade, Circuit, fixPots, gains, potShare, type Gains, type Netlist, type Part } from "@rustybuns/gear/circuit";
-import { netlistOf, readBoard, type Board, type BoardOptions, type BoardPart } from "../circuit/tscircuit.ts";
+import { SCHOTTKY_JUNCTION, netlistOf, readBoard, type Board, type BoardOptions, type BoardPart } from "../circuit/tscircuit.ts";
 import { panel } from "../../circuits/wall-panels.ts";
 import seqBoard from "../../circuits/wall-seq.circuit.json";
 import keysBoard from "../../circuits/wall-keys.circuit.json";
@@ -56,8 +56,6 @@ const GBW = 3e6;
 const JUNCTION_RMS = 0.02;
 /** A Schottky's drop at the sequencer bus's few microamps, and a 555's high output on 12 V. */
 const SCHOTTKY = 0.15, GATE_HIGH = 10.5;
-/** A B5819W Schottky's junction (about 0.25 V at 10 mA), where a board has one and the solver models its diode. */
-const SCHOTTKY_JUNCTION = { is: 1e-6, n: 1.05 };
 /** A small silicon transistor's base-emitter drop, where a clock input's threshold hangs on one. */
 const VBE = 0.65;
 

@@ -6,7 +6,7 @@
 // part, and hear it while you play (once the bench has found it still plays).
 import type { Edit } from "../circuit/edits.ts";
 import { redraw } from "../circuit/redraw.ts";
-import { BOARDS, STEPS, CLIPPERS, stepValue, farads, ohms, sockets, type BoardId, type Socket, type Swaps } from "../circuit/circuits.ts";
+import { BOARDS, STEPS, CLIPPERS, isClipper, stepValue, farads, ohms, sockets, type BoardId, type Socket, type Swaps } from "../circuit/circuits.ts";
 import "./board.css";
 import { h } from "./dom.ts";
 import { icon } from "./icons.ts";
@@ -31,7 +31,7 @@ const isBoard = (b: string): b is BoardId => Object.hasOwn(BOARDS, b);
 /** What a socket holds now, in a word. */
 export function holding(s: Socket, swaps: Swaps): string {
   const v = swaps[s.id];
-  if (s.kind === "clipper") return v && Object.hasOwn(CLIPPERS, v) ? CLIPPERS[v as keyof typeof CLIPPERS].label : CLIPPERS.silicon.label;
+  if (s.kind === "clipper") return isClipper(v) ? CLIPPERS[v].label : CLIPPERS.silicon.label;
   return valueAt(s, STEPS.some((x) => x === v) ? Number(v) : 1);
 }
 
