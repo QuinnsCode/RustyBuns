@@ -359,8 +359,10 @@ test("the sasquatch and the agropelter walk like apes, low and hunched, the arms
     expect(ape.lean).toBeLessThan(-0.12);   // pitched forward over its arms (the plain walk leans about 0.03)
     expect(ape.drop).toBeGreaterThan(0.04);  // down on bent knees
   }
-  expect(agropelter!.arms).toBe(2);
-  expect(agropelter!.hands).toBeLessThan(0.25);  // the knuckles down by the feet, not swinging at the hips
+  for (const ape of [sasquatch!, agropelter!]) {
+    expect(ape.arms).toBe(2);  // each arm its own chain from the chest (#7221: the sasquatch's hung off its hips)
+    expect(ape.hands).toBeLessThan(0.25);  // the knuckles down by the feet, not swinging at the hips
+  }
   expect(yeti!.lean).toBeGreaterThan(-0.06);
 }, 30_000);
 
