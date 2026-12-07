@@ -16,6 +16,10 @@ export const FIGURES = {
   "level-splitting": () => import("./level-splitting.ts"),
   "silicon-lattice": () => import("./silicon-lattice.ts"),
   "doped-crystal": () => import("./doped-crystal.ts"),
+  "iv-curve": () => import("./iv-curve.ts"),
+  "band-diagram": () => import("./band-diagram.ts"),
+  "junction-bias": () => import("./junction-bias.ts"),
+  "rc-filter": () => import("./rc-filter.ts"),
 } satisfies Record<string, () => Promise<{ mount: MountFigure }>>;
 
 export type FigureId = keyof typeof FIGURES;
