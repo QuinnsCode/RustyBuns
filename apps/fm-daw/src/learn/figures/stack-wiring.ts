@@ -198,7 +198,7 @@ export const mount: MountFigure = (el, { still }) => {
       if (s.under) rows.push(["the amp", "under its floor: it can overheat or shut down"]);
     }
     if (s.watts > 0) {
-      rows.push(["at full power the channel gives", wattText(s.watts)], ["each box could get", `${wattText(s.perBox)} of the ${s.rated} W it takes`], ["on the cable", `${fmt(s.vRms, 1)} V, ${fmt(s.iRms, 2)} A`]);
+      rows.push(["at full power the channel gives", wattText(s.watts)], ["each box could get", `${wattText(s.perBox)}; it is rated for ${s.rated} W`], ["on the cable", `${fmt(s.vRms, 1)} V, ${fmt(s.iRms, 2)} A`]);
       if (s.perBox > s.rated + EPS) rows.push(["the box", "over its rating: turn the channel down, or the voice coils can burn"]);
     }
     if (!s.cabled) rows.push(["with our gear", `the ${words} has no link jack and this channel has ${s.outs} out${s.outs === 1 ? "" : "s"}: ${count} can't be cabled`]);
