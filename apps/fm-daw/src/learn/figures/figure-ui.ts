@@ -75,6 +75,8 @@ export function figureFrame(el: HTMLElement, name: string): Frame {
   readout.className = "lf-read";
   readout.setAttribute("aria-live", "polite");
   controls.className = "lf-ctl";
+  // plain (data-plain="1", an Explore page's picture): no readout, so no formula or symbol reaches a young lesson
+  if (el.dataset.plain === "1") readout.hidden = true;
   root.append(style, pic, legend, readout, controls);
   root.style.margin = "0";
   el.append(root);

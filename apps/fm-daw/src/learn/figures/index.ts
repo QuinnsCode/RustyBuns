@@ -11,6 +11,12 @@ export type MountFigure = (el: HTMLElement, opts: FigureOptions) => () => void;
 export const FIGURES = {
   "electron-zoom": () => import("./electron-zoom.ts"),
   "wire-drift": () => import("./wire-drift.ts"),
+  // Explore's toys (#7361): one each, on toy-kit.ts
+  "toy-wire": () => import("./toy-wire.ts"),
+  "toy-conduct": () => import("./toy-conduct.ts"),
+  "toy-silicon": () => import("./toy-silicon.ts"),
+  "toy-led": () => import("./toy-led.ts"),
+  "toy-squash": () => import("./toy-squash.ts"),
   "atom-shells": () => import("./atom-shells.ts"),
   "hydrogen-levels": () => import("./hydrogen-levels.ts"),
   "level-splitting": () => import("./level-splitting.ts"),
@@ -48,6 +54,11 @@ export const FIGURES = {
   "tone-bend": () => import("./tone-bend.ts"),
   "clip-hard-soft": () => import("./clip-hard-soft.ts"),
   "pedal-flow": () => import("./pedal-flow.ts"),
+  "solder-joint": () => import("./solder-joint.ts"),
+  "board-probe": () => import("./board-probe.ts"),
+  "mcu-inside": () => import("./mcu-inside.ts"),
+  "sample-steps": () => import("./sample-steps.ts"),
+  "key-to-note": () => import("./key-to-note.ts"),
 } satisfies Record<string, () => Promise<{ mount: MountFigure }>>;
 
 export type FigureId = keyof typeof FIGURES;

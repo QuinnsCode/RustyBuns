@@ -1113,6 +1113,18 @@ Qollab Studio's Learn shows paths: Set up the gear (the 13-lesson course), Elect
 
 </details>
 
+### Learn Explore: What's inside a part
+
+Learn's first Explore track, for kids to high school: five short lessons, each built round one toy you play with. Push electrons round a loop of wire and light a lamp. Put copper, silicon or plastic between a battery's ends and see which lets electrons through. Warm silicon, or swap in phosphorus or boron, and watch electrons and holes get loose. Light an LED the right way round, then turn it round and it stays dark. Turn up a drive pedal's diodes on a guitar-like wave and hear it distort. Short words, no formulas, every picture that is not to scale says so, and each lesson ends with "Want the real version?", a link to the full lesson it is the young twin of. No account needed.
+
+<details><summary>More</summary>
+
+- An Explore lesson is data, typed by `ExploreLesson` (`apps/fm-daw/src/learn/explore.ts`), one file each in `src/learn/explore/`. `EXPLORE_LESSONS` is the order each subject's Explore card shows them. The concept lessons' page (`src/learn/page.ts`) draws them: the toy, 3 to 6 steps each with a picture, Try it on a real tool, the real version.
+- The toys are `src/learn/figures/toy-*.ts` on the shared figure frame, with big buttons and real sliders (`toy-kit.ts`). The LED and the clipper are worked out by Q Amp's own circuit solver. A step can start any figure with presets (`set`, its data attributes).
+- The journey test is `test/explore-journey.test.ts`. The other three tracks are #7421, #7422 and #7423.
+
+</details>
+
 ### Learn how it works: What is an electron?
 
 Learn's Solid-state physics path starts with "What is an electron?". It opens on a zoom that plays by itself and that you can scrub: a guitar pedal, its board, a diode, the silicon crystal, one atom, then one electron's cloud, with the size of the view at each stop. The pedal, the board, the diode (cut open, its N and P halves showing), the crystal and the atom are the same models the other Learn lessons use. Then it says the ideas in plain words, shows the maths, works an example (how slowly electrons drift in a wire) and gives a short problem set with folded answers. It ends with a check in Q Builder and two links: "Why does that happen?" and "Where is it in our gear?".
@@ -1181,6 +1193,17 @@ Learn's Computer engineering path has four lessons on how a circuit becomes a bo
 - The figures read the kit in `apps/fm-daw/circuits/q-dist/` (`src/learn/figures/board-data.ts`): pads and copper from `pcb.svg`, the outline from `Edge_Cuts.gbr`, the netlist from `q-dist.circuit.json` through the simulator's own guards. They draw the Gerbers with Q Builder's reader (`src/kit/gerber.ts`). A board's layer stack in 3D (`@rustybuns/models/cutaways`) is a step figure in two of the lessons.
 - The maths is in `src/learn/figures/board-maths.ts`: IPC-2221's trace width rule of thumb, a copper sheet's resistance, and how a return current spreads. `test/board-lessons.test.ts` checks it, and checks that Q Dist's copper joins exactly the nets of its netlist.
 - The lessons state what they found on our boards. Fixing it is #7394.
+
+</details>
+
+### Learn how it works: from a bare board to a note
+
+Five more lessons end Learn's Computer engineering path, from a bare board to Q Keys playing a note. "Soldering: how metal joins metal" shows a good joint and a cold one side by side as the iron heats them, with the safety lines first. "Testing a board before and after power" puts a meter's probes on Q Dist's real board, net by net: continuity with the power off, then the voltage each net must show on 9 V. "A microcontroller: a computer on one chip" shows the clock, the program, a pin's two transistors and a key matrix scanned row by row, with the ghost key that diodes stop. "From a smooth voltage to numbers and back" samples a tone into steps: drag the sample rate and the bits, and push a tone past half the rate to hear it fold down. "Firmware: from a key press to a note" follows one press through the bounce, the scan, the debounce and the MIDI wire to Q Keys' gate.
+
+<details><summary>More</summary>
+
+- The numbers are worked in `src/learn/figures/boards-b-maths.ts` and checked by `test/learn-boards-b-maths.test.ts`: Q Dist's first-power voltages and current (D3's drop from the sim's Schottky model, the TL071's typical 1.4 mA), a pad's heat, an LED's resistor, a converter's step and best SNR, an alias, and Q Keys' firmware sums (the same integer maths as `firmware/keys/keys.c`).
+- Q Keys has no key matrix and no USB: it gets MIDI on a DIN-style opto input and is programmed over UPDI. The lessons say so, and mark the keyboard in the matrix and firmware figures as an example one.
 
 </details>
 
