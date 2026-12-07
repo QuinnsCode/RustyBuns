@@ -6,6 +6,7 @@
 import { execFile } from "node:child_process";
 import { arr, check, int, obj, opt, str, type Of } from "@rustybuns/util/guard";
 import { jobOf, outcomes } from "../../../scripts/pr.ts";
+import { notYours } from "./not-yours.ts";
 import { failedTests } from "./spread.ts";
 
 export const EVERY_MS = 2 * 60_000;
@@ -20,10 +21,11 @@ export type JobLog = (dir: string, run: string, job: string) => Promise<string>;
 /** What a failed check came to: the check's name and the tests that failed in it. */
 export interface Red { job: string; tests: string[] }
 /**
- * The spot for the flake verdict (#7262): given a red head's failures, a short word to add after them ("flaky, known
- * since #123"), or nothing. The plain message goes out when it answers nothing or throws.
+ * The verdict on a red head (#7262, live/not-yours.ts): given its failures, a short word to add after them ("<test> is
+ * not yours (red on #7250 too; #7300), don't rerun or fix it"), or nothing. The plain message goes out when it answers
+ * nothing or throws.
  */
-export type VerdictOf = (pr: number, reds: Red[]) => Promise<string | undefined>;
+export type VerdictOf = (dir: string, pr: number, reds: Red[]) => Promise<string | undefined>;
 
 export interface ChecksFloor {
   dir: string;
@@ -101,7 +103,7 @@ export function checksWatch(o: { gql?: Gql; log?: JobLog; verdict?: VerdictOf; n
       if (!line) continue;
       told.add(key);
       if (h.endedAt && h.endedAt < born - STALE_MS) continue; // finished long before the office came up: they already know
-      const verdict = reds?.length ? await o.verdict?.(h.number, reds).catch(() => undefined) : undefined;
+      const verdict = reds?.length ? await o.verdict?.(floor.dir, h.number, reds).catch(() => undefined) : undefined;
       for (const s of mine) if (!s.f.workers!.prompt(s.w.id, tellLine(h.number, line, verdict), "Ester")) sent++;
     }
     return sent;
@@ -119,7 +121,7 @@ export function checksWatch(o: { gql?: Gql; log?: JobLog; verdict?: VerdictOf; n
 
 /** Every `everyMs`, the checks-done watch over the office's floors; the office starts it once. */
 export function startChecksWatch(floors: () => Iterable<ChecksFloor>, everyMs = EVERY_MS) {
-  const watch = checksWatch({ everyMs });
+  const watch = checksWatch({ everyMs, verdict: notYours.verdict });
   const timer = setInterval(() => void watch.pass(floors()), everyMs);
   timer.unref?.();
   return () => clearInterval(timer);

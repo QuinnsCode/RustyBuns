@@ -6,9 +6,8 @@ import { getJson } from "@rustybuns/util/http";
 import { esc } from "@rustybuns/util";
 import { check } from "@rustybuns/util/guard";
 import { LiveMessage, Replay, Summaries, type LiveMatch, type ReplayEntry } from "../live-wire.ts";
-import { CANVAS, scenesAt } from "../engine/match.ts";
-import { regionFor } from "../engine/ops.ts";
-import { penScene, penSystem, penTurn } from "../engine/pen.ts";
+import { scenesAt } from "../engine/match.ts";
+import { penStep } from "../pen-tools.ts";
 import { sceneSvg } from "../engine/svg.ts";
 import type { Scene } from "../engine/types.ts";
 import { mountCommands } from "./commands.ts";
@@ -36,11 +35,11 @@ function said(e: ReplayEntry | undefined): string {
   return d.action === "add" ? `${d.size >= 3 ? "big " : d.size < 1 ? "tiny " : ""}${d.color} ${d.shape}` : `${d.action} ${d.target ?? ""}`.trim();
 }
 
-/** Paint the fight into `arena` and the replay list into `replays`; `onShow` hears which fight is up (null for the sample). Returns the cleanup. */
-export function watch(arena: HTMLElement | null, replays: HTMLElement | null, next?: HTMLElement | null, onShow?: (id: string | null) => void): () => void {
+/** Paint the fight into `arena` and the replay list into `replays`; `onShow` hears which fight is up (null for the sample) and whether it's live. Returns the cleanup. */
+export function watch(arena: HTMLElement | null, replays: HTMLElement | null, next?: HTMLElement | null, onShow?: (id: string | null, live: boolean) => void): () => void {
   if (!arena || !replays) return () => {};
   let shown: string | null | undefined;
-  const show = (id: string | null) => { if (id !== shown) { shown = id; onShow?.(id); } };
+  const show = (id: string | null, live = false) => { const k = `${id}${live}`; if (k !== shown) { shown = k; onShow?.(id, live); } };
   let closed = false;
   let match: (LiveMatch & { log: ReplayEntry[] }) | null = null;
   let replay: { m: Replay; label: string; turn: number; timer: ReturnType<typeof setInterval> } | null = null;
@@ -103,15 +102,14 @@ export function watch(arena: HTMLElement | null, replays: HTMLElement | null, ne
   };
   // Pen lines on the practice canvas, as a pen fighter's turn is drawn: the same parser, the same clamp.
   const penDraw = (lines: string) => {
-    const region = regionFor(0, 1, CANVAS);
     const p = (practice ??= { scene: new Map(), log: [] as ReplayEntry[], turn: 0, done: false });
-    const r = penTurn(lines, p.scene, region, "0-");
+    const { r, answer } = penStep(p.scene, lines);
     p.scene = r.scene;
     p.turn++;
     p.done = r.done;
     p.log.push({ side: 0, turn: p.turn, ops: r.ops, pen: { lines: r.lines, skipped: r.skipped.length, ...(r.done && { done: true }) } });
     drawPractice();
-    return { canvas: penScene(r.scene, region, "0-"), skipped: r.skipped.map((s) => `${s.line} → ${s.reason}`), done: r.done, ...(match && { note: "A live fight has the arena; your drawing is kept and shows after it." }) };
+    return { ...answer, ...(match && { note: "A live fight has the arena; your drawing is kept and shows after it." }) };
   };
   const clearPractice = () => {
     practice = null;
@@ -160,7 +158,7 @@ export function watch(arena: HTMLElement | null, replays: HTMLElement | null, ne
         void loadReplays().then(() => { if (practice) drawPractice(); else void playReplay(msg.id, "last fight"); });
         return;
       }
-      if (match) { show(match.id); draw(match, match.log, match.turn, "live"); }
+      if (match) { show(match.id, true); draw(match, match.log, match.turn, "live"); }
     };
     ws.onopen = () => (wait = 1000);
     ws.onclose = () => setTimeout(() => connect(Math.min(wait * 2, 30_000)), wait);
@@ -188,7 +186,6 @@ export function watch(arena: HTMLElement | null, replays: HTMLElement | null, ne
     state,
     fights: () => index.map((s) => ({ id: s.id, prompt: s.prompt, startedAt: s.startedAt, fighters: s.fighters.map((f) => f.name) })),
     play: (id) => playReplay(id).catch(() => false),
-    card: () => penSystem(regionFor(0, 1, CANVAS), false),
     draw: penDraw,
     clear: clearPractice,
   });

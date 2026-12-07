@@ -114,7 +114,7 @@ const BEASTS: Record<string, () => ReturnType<typeof quadruped>> = {
     k: 1, feet: "hoof", trunk: [1.0, 0.66, 0.62], leg: 0.14, thin: 0.66, footSize: 1.5, footTall: 1.5,
     neck: 0.4, lean: 30, thick: 0.21,
     head: { w: 0.21, tall: 0.95, long: 1.0, muzzle: 0.32, snout: 0.7, flat: 0.88, drop: 0.3, droop: 20, cheeks: 0.45 },
-    face: { eye: 0.33, wide: 34, high: 8, sink: 0.38, teeth: "buck", grin: 0.55, nose: "dots" },
+    face: { eye: 0.28, wide: 34, high: 8, sink: 0.38, teeth: "buck", grin: 0.55, nose: "dots" },
     tail: 0.5, droop: 0.5,
     pal: { body: [0.17, 0.27, 0.36], belly: [0.42, 0.55, 0.6], accent: [0.22, 0.56, 0.42], iris: [0.25, 0.7, 0.78], roughness: 0.6, extra: { hooves: [0.3, 0.27, 0.25, 0.85, 0] } },
     skin: { pattern: "wet", size: 0.18, contrast: 0.14, cover: 0.08 },

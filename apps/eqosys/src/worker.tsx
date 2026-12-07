@@ -21,7 +21,7 @@ import { hubAsk } from "./qollab/hub.ts";
 import { sideOf } from "./qollab/side.ts";
 import { link, members } from "./members.ts";
 import { countsOf, unlocksOf } from "./achievements.ts";
-import { newKey } from "@rustybuns/util/token";
+import { newKey, newPqKey } from "@rustybuns/util/token";
 import type { Env as AppEnv } from "./env.ts";
 import { house, inStudio, invitesOf, studiosOf } from "./studios.ts";
 import { markStaff, tally, visitorsOf } from "./visitors.ts";
@@ -35,14 +35,14 @@ import { spaceOf } from "./qollab/space.ts";
 // vite dev gives the Worker the production BETTER_AUTH_URL and no secret: on the dev server the request's own
 // origin is the trusted one, a throwaway secret signs sessions, a throwaway key signs tokens, loopback return
 // URLs are allowed, and admin@eqosys.local is the super admin.
-let devKey: string | undefined;
+let devKey: string | undefined, devPqKey: string | undefined;
 const e = (req?: Request): AppEnv => {
   // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- Cloudflare's runtime types and ours describe the same object differently
   const base = env as unknown as AppEnv;
   if (!import.meta.env.VITE_IS_DEV_SERVER || !req) return base;
   return {
     ...base, BETTER_AUTH_URL: new URL(req.url).origin, BETTER_AUTH_SECRET: base.BETTER_AUTH_SECRET ?? "dev-only-secret-never-in-production-0000",
-    SUPER_ADMIN_EMAIL: base.SUPER_ADMIN_EMAIL ?? "admin@eqosys.local", EQOSYS_SIGNING_KEY: base.EQOSYS_SIGNING_KEY ?? devKey, LOOPBACK_RETURNS: base.LOOPBACK_RETURNS ?? "1",
+    SUPER_ADMIN_EMAIL: base.SUPER_ADMIN_EMAIL ?? "admin@eqosys.local", EQOSYS_SIGNING_KEY: base.EQOSYS_SIGNING_KEY ?? devKey, EQOSYS_PQ_SIGNING_KEY: base.EQOSYS_PQ_SIGNING_KEY ?? devPqKey, LOOPBACK_RETURNS: base.LOOPBACK_RETURNS ?? "1",
   };
 };
 
@@ -78,7 +78,7 @@ const app = defineApp([
     response.headers.set("Content-Security-Policy", pageCsp(`${await themeHash()} 'nonce-${rw.nonce}'`, new URL(request.url).pathname === "/spaces" ? spacesConnect(e(request)) : undefined));
   },
   async ({ request }) => {
-    if (import.meta.env.VITE_IS_DEV_SERVER) { await devMigrate(e().DB); devKey ??= await newKey(); }
+    if (import.meta.env.VITE_IS_DEV_SERVER) { await devMigrate(e().DB); devKey ??= await newKey(); devPqKey ??= await newPqKey(); }
     return (await handle(request, e(request))) ?? undefined;
   },
   except((error, { response }) => {

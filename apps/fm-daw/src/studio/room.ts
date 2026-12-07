@@ -4,6 +4,7 @@
 import type { Material } from "./sound.ts";
 import { banks, heightMap, highest, type Bank, type GeneratorId, type Ground, type HeightMap, type Row, type SystemId, type Terrain, type TopsOn } from "@rustybuns/gear";
 import type { PolyKind } from "@rustybuns/models/polysynth";
+import type { SplatFrame } from "./splat-frame.ts";
 
 /** What a spot is for. `keys`, `bass` and `drums` play a track; `desk` and `couch` are a seat to listen from; `dj` is a DJ booth (two decks and a mixer on a table); `piano` plays a track; `guitar`, `aux` (a line input) and `rack` (plugins) are sources you stand at (sources.ts). */
 export type SpotKind = "keys" | "drums" | "bass" | "desk" | "booth" | "couch" | "dj" | "piano" | "guitar" | "aux" | "rack";
@@ -103,8 +104,9 @@ export function inStage(st: StagePiece, x: number, z: number, pad = 0): boolean 
 }
 
 /** A captured venue: the hosted splat, how big it is drawn (1 = as captured), where its middle sits and its turn, and
- *  its ground's heights as captured (@rustybuns/gear `groundMap`, read off the splat once it is in; placed the same way). */
-export interface Venue { src: string; scale: number; at: [number, number, number]; yaw: number; land?: HeightMap }
+ *  its ground's heights as captured (@rustybuns/gear `groundMap`, read off the splat once it is in; placed the same way).
+ *  `frame` says which way up the file is (splat-frame.ts): a ShareSplat capture when left out, or a splat room (#6772). */
+export interface Venue { src: string; scale: number; at: [number, number, number]; yaw: number; frame?: SplatFrame; land?: HeightMap }
 
 /**
  * An open-air party's rig, drawn by open-air.ts: the speaker stacks (each a horn bin, a mid-bass horn and a mid-high horn

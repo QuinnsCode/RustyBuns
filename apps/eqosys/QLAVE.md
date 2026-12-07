@@ -19,7 +19,7 @@ and `src/sdk/voice.ts` in clave. Its end-to-end test of the whole flow is `tests
 A member's page sends `{ t: "talk", channel: <voice channel id> }` over the space socket. The `Space` DO answers that
 socket alone with `{ t: "ticket", channel, url: "https://qlave.dev", ticket }`, and the page passes both to `join`.
 
-- The ticket is an ES256 JWT from `sign` in `packages/util/src/token.ts`: `aud: "qlave"`, `iss: "https://eqosys.qntbr.com"`,
+- The ticket is a JWT (ES256, plus ML-DSA-44 once that key is set) from `sign` in `packages/util/src/token.ts`: `aud: "qlave"`, `iss: "https://eqosys.qntbr.com"`,
   `sub` and `name` the member, `room: "space:<space id>:<channel id>"`, a fresh `jti`, and `exp` 60 seconds out. No email.
 - Qlave refuses a wrong `aud`, a bad signature, an expired ticket, one that lives longer than it should, and any ticket
   a second time (it keeps the `jti`). Once in, the room hands the client a resume ticket for reconnects.
@@ -47,7 +47,7 @@ and after a leave or `onGone`, `{ t: "voice" }`.
 
 ## 3. Orders from eqosys
 
-eqosys POSTs JSON to `https://qlave.dev/eqosys` (`QLAVE_URL` moves it) with `Authorization: Bearer <token>`: an ES256
+eqosys POSTs JSON to `https://qlave.dev/eqosys` (`QLAVE_URL` moves it) with `Authorization: Bearer <token>`: an eqosys-signed (ES256, plus ML-DSA-44 once set)
 JWT from the same key, `aud: "qlave-admin"`, 60 seconds.
 
 | Body | When eqosys sends it | Qlave does |

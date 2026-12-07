@@ -14,10 +14,11 @@
   "engines": {
     "bun": ">=1.4.0"
   },
-  "description": "Small helpers the Rusty Buns apps share (bytes, guards, http, limits, rooms, sockets, eqosys). Plain TS; its dependencies are the house UI kit (@rustybuns/ui), whose tokens the eqosys skin and mail read, and postal-mime for inbound email.",
+  "description": "Small helpers the Rusty Buns apps share (bytes, guards, http, limits, rooms, sockets, eqosys). Plain TS; its dependencies are the house UI kit (@rustybuns/ui), whose tokens the eqosys skin and mail read, postal-mime for inbound email, and @noble/post-quantum for the ML-DSA half of eqosys tokens.",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "dependencies": {
+    "@noble/post-quantum": "^0.7.1",
     "@rustybuns/ui": "workspace:*",
     "postal-mime": "^4.2.1"
   },
