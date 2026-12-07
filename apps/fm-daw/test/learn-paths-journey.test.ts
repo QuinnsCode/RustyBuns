@@ -7,13 +7,13 @@ import { load, openTab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
 import { LEARN_PATHS } from "../src/paths.ts";
 
-setDefaultTimeout(120_000);
+setDefaultTimeout(30_000);
 useBrowser();
 
 test.skipIf(!hasChrome)("the tune-your-view quiz puts the chosen path on top, and See everything shows them all", async () => {
   const tab = await openTab(chrome.cdp, { w: 1280, h: 800 });
   const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
-  const until = (what: string, expr: string) => waitFor(tab, what, expr, 60_000, undefined, 100);
+  const until = (what: string, expr: string) => waitFor(tab, what, expr, 20_000, undefined, 100);
   const shown = () => page<string[]>(`[...document.querySelectorAll(".lb .lb-path")].map((p) => p.dataset.path)`);
   const tap = (q: string, pick: string) => page(`document.querySelector('.lb-pick[data-q="${q}"][data-pick="${pick}"]').click()`);
   try {
