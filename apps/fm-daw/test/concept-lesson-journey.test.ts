@@ -50,6 +50,18 @@ test.skipIf(!hasChrome)("open the electron lesson from its path, walk it to the 
   } finally { await tab.close(); }
 });
 
+test.skipIf(!hasChrome)("a Physics C wonder on screen reports itself on to qlearn.state, 3D or 2D (#7418)", async () => {
+  const tab = await openTab(chrome.cdp, { w: 1280, h: 800 });
+  try {
+    for (const [lesson, id] of [["bjt", "bjt-flow"], ["soft-hard-clipping", "clip-compare"]] as const) {
+      await load(chrome.cdp, tab, `${vite.url}learn.html?lesson=${lesson}`, 0);
+      await waitFor(tab, `${id} mounted`, `!!window.qlearn && !!document.querySelector('[data-figure-id="${id}"] > .lf')`, 30_000, undefined, 100);
+      const fig = (await tab.eval<{ id: string; state: string }[]>("qlearn.state().figures")).find((f) => f.id === id);
+      expect(["on", "no-webgl"]).toContain(fig?.state ?? "missing");
+    }
+  } finally { await tab.close(); }
+});
+
 test.skipIf(!hasChrome)("an address that names no lesson says so and links back", async () => {
   const tab = await openTab(chrome.cdp, { w: 360, h: 740 });
   try {

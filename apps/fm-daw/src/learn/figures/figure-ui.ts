@@ -49,6 +49,8 @@ const CSS = `
 `;
 
 export interface Frame {
+  /** The figure's host: the element the lesson page mounted it in (its `data-figure` is the state `qlearn.state()` reads). */
+  host: HTMLElement;
   root: HTMLElement;
   pic: HTMLElement;
   legend: HTMLUListElement;
@@ -82,7 +84,7 @@ export function figureFrame(el: HTMLElement, name: string): Frame {
   const undo: (() => void)[] = [];
   let gone = false;
   return {
-    root, pic, legend, readout, controls,
+    host: el, root, pic, legend, readout, controls,
     onDispose: (fn) => { undo.push(fn); },
     dispose: () => {
       if (gone) return;

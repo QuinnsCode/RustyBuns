@@ -88,5 +88,6 @@ export const mount: MountFigure = (el, { still }) => {
   slider(f, { label: "Drive", min: -12, max: 24, step: 1, value: drive, show: (v) => `${v > 0 ? "+" : ""}${v} dB`, onInput: (v) => { drive = v; show(); } });
   note(f, "Drive is in dB from each stage's own 1% distortion point, so both are pushed equally hard (their input volts are in the readout). The bars are harmonics 1 to 9 of the 1 kHz note, in dB below the first. Both stages turn the wave upside down; it is drawn turned back. Simplification: the waves are scaled to fit, so read the true gain in the readout.");
   show();
+  el.dataset.figure = "on";
   return f.dispose;
 };
