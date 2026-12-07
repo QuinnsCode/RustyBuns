@@ -73,17 +73,29 @@ lesson is checked on our real tools, and the circuits are all in the audio range
 | Electrical engineering | path | Parts, then circuit basics, then audio circuits, then 100 W power: output stages, speaker loads, load boxes. Built so far, as concept lessons (`/learn.html?lesson=<id>`): `voltage-current`, `ohms-law`, `series-parallel`, `decibels`, `capacitors-rc`, `inductors-impedance`, `ground-hum`; and at the end, `power-amp-classes`, `rails-heat`, `tube-output-stage`, `speaker-load`; Circuits advanced A: what an op-amp does (`op-amp`), buffers and gain (`buffers-gain`), the tone stack (`tone-stack`), where a pedal clips (`clipping`), the order of pedals (`pedal-floor`) | Q Builder, Q Amp's circuits, the bench | [#7358](https://github.com/QuinnsCode/RustyBuns/issues/7358) |
 | Solid-state physics | path | Why parts behave as they do: bands, doping, the PN junction, forward drop, Zener and avalanche breakdown, saturation, tubes | concept lessons, built: electron, atoms, bands, silicon, doping, pn-junction, diode-drop, breakdown (on Q Dist's clipper and Q Germ), how a transistor amplifies (`bjt`), how a field switches a current (`fet`), how a vacuum tube amplifies (`tube`), why tubes and transistors distort differently (`soft-hard-clipping`); explorers tied to the parts in our circuits | [#7359](https://github.com/QuinnsCode/RustyBuns/issues/7359) |
 | Computer engineering | path | Making the boards: schematic, layout, Gerbers, soldering, firmware. Built: From a schematic to a netlist, Placing the parts and routing the copper, Ground planes and the way current comes back, The files a board house needs (all on Q Dist's own kit); then Soldering, Testing a board before and after power (on Q Dist), A microcontroller, From a smooth voltage to numbers and back, Firmware: from a key press to a note (on Q Keys' chip and firmware) | the tscircuit boards, Q Builder, wall kits | [#7360](https://github.com/QuinnsCode/RustyBuns/issues/7360) |
-| Explore | explore | The same subjects for kids to high school, sorted by subject; each lesson links to the full lesson in the matching path | toys and pictures | [#7361](https://github.com/QuinnsCode/RustyBuns/issues/7361) |
+| Explore | explore | The same subjects for kids to high school, sorted by subject; each lesson links to the full lesson in the matching path. Built: What's inside a part (`explore-electricity`, `explore-conductors`, `explore-silicon`, `explore-diode`, `explore-squash`) | toys and pictures | [#7361](https://github.com/QuinnsCode/RustyBuns/issues/7361) |
 
 How the paths are shown ([#7356](https://github.com/QuinnsCode/RustyBuns/issues/7356), shipped): the paths are data,
 `LEARN_PATHS` in `src/paths.ts` (name, one-line why, level, subject, lesson groups). Explore has four tracks, one per
-subject: Make it loud, Circuits, Inside a part, Make a board. The door's Learn shelf and the Green Room's Learn tab
+subject: Make it loud, Circuits, What's inside a part, Make a board. The door's Learn shelf and the Green Room's Learn tab
 carry one board (`src/learn-board.ts`). On a first visit it asks three one-tap questions that you can skip: what you
 want to do (play, build a pedal, know why a diode does that, make boards, just starting out), your age (under 13, 13 to
 18, 18 or over) and how much gear you have set up. `arrange()` in `src/learn-view.ts` puts the best fit on top and
 opens the best fit that has lessons. Paths that don't fit stay hidden until "See everything" is on. "Tune my view
 again" asks again. The answers stay in the browser, next to `lessons-done.ts`. A path with no lessons yet is a
 "coming soon" card, so #7358 to #7361 only add lessons to `groups`. The journey is `test/learn-paths-journey.test.ts`.
+
+How to add an Explore lesson ([#7361](https://github.com/QuinnsCode/RustyBuns/issues/7361)): copy
+`src/learn/explore/electricity.ts` to `src/learn/explore/<name>.ts`, give it an id that starts `explore-`, and add it to
+`EXPLORE_LESSONS` in `src/learn/explore.ts` where it goes in the track (that list is the order the card shows; never an
+import namespace). Fill in the `ExploreLesson` fields: `path` is the subject's Explore card (`explore-ee`,
+`explore-physics`, `explore-boards`, `explore-setup`); `toy` is one figure of its own, made on `src/learn/figures/toy-kit.ts`
+(big buttons or a real slider, teal electrons, clay for +, a still frame when `still`, a note saying what is not to
+scale); 3 to 6 `steps`, one idea each, every one with a `figure` (the toy, or a real lesson's figure, started with `set`:
+its data attributes, which the top of each figure file names; a real lesson's figure comes in plain, with no readout, so no formula reaches the page); one `tryIt` on a real tool; and `real`, the concept
+lesson it is the young twin of. Short words, each new word in a `term` the first time, no formulas (a number with a unit
+is fine), never the formal lesson's wording, and every sentence true. Check it with `bun run probe fm-daw
+"/learn.html?lesson=<id>"` at 360 and 1280 wide.
 
 How to add a concept lesson ([#7381](https://github.com/QuinnsCode/RustyBuns/issues/7381)): copy
 `src/learn/lessons/electron.ts` to `src/learn/lessons/<id>.ts`, with the id from the ladder on
