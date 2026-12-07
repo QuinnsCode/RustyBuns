@@ -32,18 +32,18 @@
 import { arr, bool, check, int, num, obj, oneOf, opt, raw, str } from "@rustybuns/util/guard";
 import type { Netlist, Part, TubeName } from "@rustybuns/gear/circuit";
 
-const Kind = obj({ type: str(80) });
-const Component = obj({
+export const Kind = obj({ type: str(80) });
+export const Component = obj({
   source_component_id: str(200), ftype: str(80), name: str(80),
   resistance: opt(num(1e-3, 1e12)), capacitance: opt(num(1e-15, 10)), inductance: opt(num(1e-12, 1e3)),
   max_resistance: opt(num(1e-3, 1e12)), transistor_type: opt(oneOf(["npn", "pnp"])),
   manufacturer_part_number: opt(str(120)),
 });
-const Port = obj({
+export const Port = obj({
   source_port_id: str(200), source_component_id: str(200), name: str(80),
   pin_number: opt(int(0, 10_000)), port_hints: opt(arr(str(80), 32)), subcircuit_connectivity_map_key: opt(str(400)),
 });
-const Net = obj({ name: str(200), is_ground: opt(bool()), subcircuit_connectivity_map_key: opt(str(400)) });
+export const Net = obj({ name: str(200), is_ground: opt(bool()), subcircuit_connectivity_map_key: opt(str(400)) });
 const PcbBoard = obj({ width: num(0, 10_000), height: num(0, 10_000) });
 
 type Named<P> = P extends unknown ? P & { name: string } : never;
