@@ -50,7 +50,7 @@ test.skipIf(!hasChrome)("a controller: the jog out of the box, tags that move no
   expect(await page<number>("qdecks.state().channels[1].fader")).toBe(1);
 
   // a knob (channel 2's HI) and deck A's play pad, through the probe's learn
-  const hi = await id("mixer: HI", "channel 2"), play = await id("A: Play");
+  const hi = await id("mixer: HI", "channel 2"), play = await id("A: play");
   await page(`qdecks.midi.learn(${JSON.stringify(hi)})`);
   await send([0xb1, 7, 0]);
   await send([0xb1, 7, 127]);

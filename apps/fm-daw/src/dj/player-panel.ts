@@ -4,6 +4,7 @@
 // out point, clockwise longer), beat jumps, and the tempo column: the tempo range (a drop-down, 6 to 100 per cent),
 // MT (master tempo, the key held) right over the fader, the fader, and the START, BRAKE and WEIGHT knobs (how long play
 // takes to come up to speed and pause to stop, as a turntable's motor and brake, and how far a flicked platter spins on).
+// Each control is a signal in a slot the deck layout places (surface.ts, surface-face.ts: Edit layout moves them).
 // The buttons are icons, the words in their tooltips. `Jog` drives the deck
 // from the wheel (player.ts has its arithmetic): pointer, touch, a scroll on the wheel, or a MIDI jog (midi.ts).
 // The wheel is drawn as two rings with a gap between: the top platter, which turns with the record in VINYL, and
@@ -17,6 +18,8 @@ import scratchWorkletUrl from "./scratch-worklet.ts?worker&url";
 import { button, el, slider, svg } from "./dom.ts";
 import { FROM_LABEL } from "./tags.ts";
 import { FAST_TIMES, holdBend, tapShift, type Prefs } from "./prefs.ts";
+import { mountSurface, type LayoutKeeper } from "./surface-face.ts";
+import type { SignalId } from "./surface.ts";
 
 type Deck = Decks["decks"][number];
 
@@ -176,6 +179,8 @@ export interface PlayerHost {
   prefs(): Prefs;
   /** A nudge on this deck: a tap (back or on), or the fast one held (0 lets go). */
   nudge(kind: "tap" | "hold", dir: -1 | 0 | 1): void;
+  /** The deck layout both decks share (surface-face.ts). */
+  layout: LayoutKeeper;
 }
 
 /** The tempo fader as a percent of its range: 0%, +3.2%, -12.0%, +100% (six characters at most). */
@@ -205,16 +210,13 @@ export function playerFace(h: PlayerHost) {
   const info = el("div", { class: "dj-info" });
   const cell = (k: string, title: string) => el("span", { class: `dj-i dj-i-${k}`, title });
   const iBpm = cell("bpm", "Tempo, BPM"), iKey = cell("key", "Key"), iPos = cell("pos", "Played"), iLeft = cell("left", "Left to play");
-  info.append(iBpm, iKey, iPos, iLeft);
   /** The readings, short: the tempo in BPM and the key in Camelot; where the tempo came from (a tag, a grid, by ear) and the key's name go in their tooltips. */
   const setInfo = (bpm: string, key: string, pos: string, left: string, from = "") => {
     iBpm.textContent = bpm; iKey.textContent = key.split(" ")[0] ?? ""; iKey.title = key ? `Key: ${key}` : "Key"; iPos.textContent = pos; iLeft.textContent = left;
     iBpm.title = from ? `Tempo, BPM: ${from}` : "Tempo, BPM";
   };
-  const top = el("div", { class: "dj-top" });
   const upload = button(ICON.upload, `Load a track onto deck ${letter} from this computer`, "dj-load");
   upload.addEventListener("click", () => h.upload());
-  top.append(name, info);
   // a YouTube video's player sits here while one is on (the panel fills it)
   const video = el("div", { class: "dj-video" });
   video.hidden = true;
@@ -262,45 +264,37 @@ export function playerFace(h: PlayerHost) {
   const back = button(ICON.back, "Jump back 4 beats"), fwd = button(ICON.fwd, "Jump on 4 beats");
   back.addEventListener("click", () => h.press("back")); fwd.addEventListener("click", () => h.press("fwd"));
   // the nudge: a tap moves the track a little (press again for more: it never repeats), the fast one is held
-  const nudge = el("div", { class: "dj-nudge", role: "group", "aria-label": `Deck ${letter} nudge` });
   const nudgeTitle = (dir: -1 | 1) => `Nudge ${dir < 0 ? "back" : "on"} ${h.prefs().nudgeMs} ms a press (press again for more; the amount is in Settings)`;
   const fastTitle = (dir: -1 | 1) => `Hold: ${FAST_TIMES}× nudge ${dir < 0 ? "back" : "on"}, the deck drifts while held`;
   const tapB = ([-1, 1] as const).map((dir) => {
-    const b = button(dir < 0 ? ICON.nudgeBack : ICON.nudgeOn, nudgeTitle(dir));
+    const b = button(dir < 0 ? ICON.nudgeBack : ICON.nudgeOn, nudgeTitle(dir), "dj-nudge");
     b.addEventListener("pointerdown", (e) => { e.preventDefault(); h.nudge("tap", dir); });
     b.addEventListener("pointerenter", () => { b.title = nudgeTitle(dir); });
     return b;
   });
   const fastB = ([-1, 1] as const).map((dir) => {
-    const b = button(dir < 0 ? ICON.fastBack : ICON.fastOn, fastTitle(dir), "dj-fast");
+    const b = button(dir < 0 ? ICON.fastBack : ICON.fastOn, fastTitle(dir), "dj-nudge dj-fast");
     b.addEventListener("pointerdown", (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); h.nudge("hold", dir); });
     for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(ev, () => h.nudge("hold", 0));
     return b;
   });
-  nudge.append(fastB[0]!, tapB[0]!, tapB[1]!, fastB[1]!);
 
   // the pads: hot cues and loops
-  const hot = el("div", { class: "dj-hot" });
   const hots = [0, 1, 2, 3].map((i) => {
-    const b = button(String(i + 1), `Hot cue ${i + 1} (${side ? "7890"[i] : i + 1}): set it here, or jump to it; shift-click clears it`);
+    const b = button(String(i + 1), `Hot cue ${i + 1} (${side ? "7890"[i] : i + 1}): set it here, or jump to it; shift-click clears it`, "dj-hot");
     b.addEventListener("click", (e) => { if (e.shiftKey && !h.theirs()) d.clearHot(i); else h.press((["hot1", "hot2", "hot3", "hot4"] as const)[i]!); });
-    hot.append(b);
     return b;
   });
-  const loops = el("div", { class: "dj-loops" });
   // LOOP IN, LOOP OUT and RELOOP / EXIT, as a club player has them
-  const manual = el("div", { class: "dj-loopio" });
   const inB = button(ICON.loopIn, "Loop in: mark where a loop starts (looping: the jog moves the in point; again, done)");
   const outB = button(ICON.loopOut, "Loop out: the loop ends here and plays round from IN (looping: the jog moves the out point, clockwise longer, back shorter; again, done)");
   const reB = button(ICON.reloop, "Reloop / exit: out of the loop and play on, or back into the last loop");
   inB.addEventListener("click", () => d.loopInPress(h.quantize()));
   outB.addEventListener("click", () => d.loopOutPress(h.quantize()));
   reB.addEventListener("click", () => d.reloop());
-  manual.append(inB, outB, reB);
   const loopBs = LOOPS.filter((b) => b >= 0.5 && b <= 16).map((beats) => {
-    const b = button(beats < 1 ? "½" : String(beats), `Loop ${beats} beat${beats === 1 ? "" : "s"} (again: off)`);
+    const b = button(beats < 1 ? "½" : String(beats), `Loop ${beats} beat${beats === 1 ? "" : "s"} (again: off)`, "dj-loop");
     b.addEventListener("click", () => d.setLoop(d.loop?.beats === beats ? null : beats));
-    loops.append(b);
     return { b, beats };
   });
 
@@ -353,33 +347,33 @@ export function playerFace(h: PlayerHost) {
   const startK = knob({ label: "START", title: `Deck ${letter} start: how long play takes to come up to speed, a turntable's motor (0 to ${START_MAX_S} s)`, min: 0, max: 1, reset: 0, size: "m", get: () => d.ramp.start, put: (v) => d.setRamp("start", v), show: (v) => secs(rampS(v, START_MAX_S)) });
   const brakeK = knob({ label: "BRAKE", title: `Deck ${letter} brake: how long pause takes to stop, the pitch falling with it (0 to ${BRAKE_MAX_S} s)`, min: 0, max: 1, reset: 0, size: "m", get: () => d.ramp.brake, put: (v) => d.setRamp("brake", v), show: (v) => secs(rampS(v, BRAKE_MAX_S)) });
   const weightK = knob({ label: "WEIGHT", title: `Deck ${letter} platter weight: HEAVY (left), a flick of the platter or the close-up settles soon; LIGHT (right), it runs on a long way. Playing, it eases back to play speed and plays on`, min: 0, max: 1, reset: WEIGHT_START, size: "m", get: () => jog.weight, put: (v) => { jog.weight = v; }, show: (v) => (v < 0.02 ? "HEAVY" : v > 0.98 ? "LIGHT" : `${Math.round(v * 100)}% light`) });
-  // the owner's layout (12-03): the name has the top line, the deck's letter beside the overview, one row of load,
-  // sync, loops, nudges and the tempo range, then the platter with controls tucked into its four corners (loop
-  // in/out top left, the jog mode and the motor knobs round the top right, the hot cues down the bottom left, MT
-  // bottom right), a tall tempo fader beside it, and CUE, PLAY and the jumps under it with the fader's percent
-  const pitchCol = el("div", { class: "dj-pitchcol" });
-  // the tempo fader's percent, under it, in a zone of its own width
+  // the tempo fader's percent, in a zone of its own width
   const pitchRead = el("output", { class: "dj-pitchread", title: `Deck ${letter} tempo fader` });
-  pitchCol.append(pitch, pitchRead);
-  const overRow = el("div", { class: "dj-overrow" });
-  overRow.append(el("b", { class: "dj-letter", "aria-hidden": "true" }, letter), overview);
-  const pads = el("div", { class: "dj-pads" });
-  pads.append(upload, sync, loops, nudge, range);
-  const corner = (where: string, ...kids: HTMLElement[]) => { const c = el("div", { class: `dj-corner dj-${where}` }); c.append(...kids); return c; };
-  const motor = corner("tr", mode, weightK.box, startK.box, brakeK.box);
-  motor.classList.add("dj-motor");
+  // the platter's slot keeps the wheel round, with its sheen over it
   const jogRow = el("div", { class: "dj-jogrow" });
-  jogRow.append(wheel, corner("tl", manual), motor, corner("bl", hot), corner("br", mt));
-  const transport = el("div", { class: "dj-transport" });
-  const side2 = el("div", { class: "dj-transport-side" });
-  side2.append(back, fwd);
-  transport.append(cue, play, side2);
-  const controls = el("div", { class: "dj-controls" });
-  controls.append(jogRow, transport);
-  const body = el("div", { class: "dj-body" });
-  // both decks the same way round, the pitch column on the right: a DJ moves between them without relearning one
-  body.append(controls, pitchCol);
-  box.append(top, overRow, video, pads, body);
+  jogRow.append(wheel);
+  const times = el("div", { class: "dj-info dj-times" });
+  times.append(iPos, iLeft);
+  info.append(iBpm, iKey);
+  // every control is a signal (surface.ts) in a slot of its own; the layout (the owner's by default, each DJ's own once
+  // they edit it) says where each one sits. MIDI drives the same signals, wherever they sit.
+  const dial = (k: { box: HTMLElement }) => k.box.querySelector<HTMLElement>(".mx-dial") ?? k.box;
+  const loopId = (beats: number) => (beats < 1 ? "loop-half" : `loop-${beats}`) as SignalId;
+  const placed: [SignalId, HTMLElement, HTMLElement?][] = [
+    ["track-name", name], ["bpm-key", info], ["times", times], ["deck-letter", el("b", { class: "dj-letter", "aria-hidden": "true" }, letter)],
+    ["overview", overview], ["upload", upload], ["sync", sync],
+    ...loopBs.map(({ b, beats }): [SignalId, HTMLElement] => [loopId(beats), b]),
+    ["jog-mode", mode], ["search-back", fastB[0]!], ["nudge-back", tapB[0]!], ["nudge-forward", tapB[1]!], ["search-forward", fastB[1]!],
+    ["master-tempo", mt], ["loop-in", inB], ["loop-out", outB], ["reloop", reB],
+    ["weight", weightK.box, dial(weightK)], ["tempo-range", range], ["start", startK.box, dial(startK)], ["brake", brakeK.box, dial(brakeK)],
+    ["platter", jogRow, wheel], ["tempo", pitch], ["tempo-percent", pitchRead],
+    ...hots.map((b, i): [SignalId, HTMLElement] => [`hot-cue-${i + 1}` as SignalId, b]),
+    ["cue", cue], ["play", play], ["jump-back", back], ["jump-forward", fwd],
+  ];
+  const surface = mountSurface({ box, letter, keeper: h.layout, controls: new Map(placed.map(([id, node]) => [id, node])) });
+  /** Each signal on this deck and the element a hand (or MIDI) drives for it. */
+  const signals = placed.map(([signal, node, drives]) => ({ signal, side, el: drives ?? node }));
+  box.append(surface.bar, surface.stage, video);
   box.addEventListener("dragover", (e) => { e.preventDefault(); box.classList.add("over"); });
   box.addEventListener("dragleave", () => box.classList.remove("over"));
   box.addEventListener("drop", (e) => { e.preventDefault(); box.classList.remove("over"); const f = e.dataTransfer?.files[0]; if (f) h.drop(f); });
@@ -427,6 +421,10 @@ export function playerFace(h: PlayerHost) {
   return {
     box,
     video,
+    signals,
+    /** Edit layout on this deck, on or off (and whether it is). */
+    edit: surface.edit,
+    editing: surface.editing,
     draw(now: number) {
       jog.tick(now);
       const theirs = h.theirs(), tube = theirs ? null : h.tube(), v = theirs ?? tube;

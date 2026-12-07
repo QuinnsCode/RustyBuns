@@ -1166,6 +1166,19 @@ Plug a guitar into input 2 of an 8-in interface and Qollab Studio hears it. Pres
 
 </details>
 
+### Build your own deck face on the QDJs
+
+Each QDJs deck is a control surface. Press **Edit layout** (the pencil over a deck) and the controls stop playing. Drag one to move it, pull its corner to resize it, or press its × to take it off. A control you took off waits in the tray: drag it back onto the deck, or press it to put it back where it was. **Reset** brings back the default deck. Both decks share one layout. It is kept on your account when you are signed in, so it follows you to any device, and in this browser when you are not.
+
+<details><summary>More</summary>
+
+- Every control is a signal with an id that never changes (`play`, `cue`, `loop-4`, `tempo`, `hot-cue-1`, and more), listed in `SIGNALS` in `apps/fm-daw/src/dj/surface.ts`. The deck is drawn from a layout, `[{ signal, x, y, w, h }]` in deck px. The default is the owner's own deck, laid out by hand on a drag canvas.
+- MIDI learn pairs a controller with a signal (`A: play`), not with a spot on the screen, so a pairing keeps working wherever the control sits. Pairings learned before this move across once.
+- One guard (`DeckLayout`) reads a layout in the browser and on the Worker (`GET`/`PUT /deck-layout`, `src/layout-store.ts`). A layout of the wrong shape reads as the default.
+- `qdecks.layout()` and `qdecks.editLayout(side, on)` are for probes. `test/deck-layout.test.ts` moves PLAY in Edit layout, reloads, and checks that PLAY stayed where it was put and still plays.
+
+</details>
+
 ### Trailers cut from real play
 
 A script plays each app for real in Chrome, records it, and cuts short reels from it with zooms, slow motion and captions. eqosys plays a reel when you rest the pointer on a tile.
