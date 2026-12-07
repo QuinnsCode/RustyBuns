@@ -39,7 +39,7 @@ export const mount: MountFigure = (el, { still }) => {
     model = atom({ element: symbol, seed: 7, pointsPerElectron: 500, pointSize: 0.05 });
     stage.scene.add(model.group);
     const r = Math.max(...model.shells.map((s) => s.radius));
-    stage.turn.distance = Math.max(1.6, r * 4.2);
+    stage.turn.distance = Math.max(1.6, r * 3);
     stage.camera.far = stage.turn.distance * 20;
     stage.camera.updateProjectionMatrix();
     const count = model.shells.length;

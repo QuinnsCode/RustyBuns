@@ -11,13 +11,16 @@ import { DOPANTS, intrinsic, ionised, sciText } from "./physics-maths.ts";
 import { freeAll, noWebgl, stage3d } from "./stage3d.ts";
 
 const DOPING = 1e16;
+/** The dopant atom, apart from both carriers: a pale gold. */
+const DOPANT = "#e3c27a";
 let seed = 9;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
 export const mount: MountFigure = (el, { still }) => {
   const f = figureFrame(el, "Doped silicon: a phosphorus atom's spare electron, or a boron atom's hole");
-  const stage = stage3d(f, "A block of silicon with one dopant atom; its free carrier moves through the crystal", 24, (w) => Math.min(Math.max(w * 0.62, 240), 440));
-  legendItem(f, "#50565e", "dot", "silicon atom");
+  const stage = stage3d(f, "A block of silicon with one dopant atom; its free carrier moves through the crystal", 28, (w) => Math.min(Math.max(w * 0.62, 240), 440));
+  legendItem(f, "#50565e", "dot", "silicon atom (4 valence electrons)");
+  legendItem(f, "#e3c27a", "dot", "dopant atom: phosphorus (5) or boron (3)");
   legendItem(f, ELECTRON, "dot", "electron (−): phosphorus's spare one");
   legendItem(f, HOLE, "dot", "hole (+): boron's missing bond electron");
   if (!stage) {
@@ -34,6 +37,8 @@ export const mount: MountFigure = (el, { still }) => {
     crystal = siliconCrystal({ cells: 2, seed: 4, dopants: [{ kind }] });
     stage.scene.add(crystal.group);
     for (const name of ["free-electrons", "holes"]) { const o = crystal.group.getObjectByName(name); if (o) o.visible = false; }
+    const ion = crystal.group.getObjectByName(kind === "P" ? "atoms-p" : "atoms-b");
+    if (ion instanceof THREE.Mesh && ion.material instanceof THREE.MeshStandardMaterial) ion.material.color.set(DOPANT);
     const sites = crystal.sites, c = crystal;
     mids.length = 0; next.length = 0;
     c.bonds.forEach(([a, b]) => mids.push(sites[a]!.position.clone().add(sites[b]!.position).multiplyScalar(0.5)));

@@ -20,7 +20,7 @@ const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
 export const mount: MountFigure = (el, { still }) => {
   const f = figureFrame(el, "The silicon crystal, and electron-hole pairs made by heat");
-  const stage = stage3d(f, "Silicon's diamond lattice: each atom bonded to four neighbours; warm it and a few bonds break into an electron and a hole", 24, (w) => Math.min(Math.max(w * 0.62, 240), 440));
+  const stage = stage3d(f, "Silicon's diamond lattice: each atom bonded to four neighbours; warm it and a few bonds break into an electron and a hole", 28, (w) => Math.min(Math.max(w * 0.62, 240), 440));
   legendItem(f, "#50565e", "dot", "silicon atom (4 valence electrons)");
   legendItem(f, ELECTRON, "dot", "free electron (−)");
   legendItem(f, HOLE, "dot", "hole (+): a bond missing one electron");

@@ -23,6 +23,7 @@ export const mount: MountFigure = (el, { still }) => {
     font(ctx, 12, 600);
     ctx.fillStyle = pal.soft;
     ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
     ctx.fillText("distance between atoms, nm (closer to the right)", (p.x0 + p.x1) / 2, c.h - 6);
     // the band each level becomes with very many atoms: E0 ± 2t
     for (const [lv, color] of [[LOW, ELECTRON], [HIGH, HOLE]] as const) {
