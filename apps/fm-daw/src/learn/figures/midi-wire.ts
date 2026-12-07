@@ -35,7 +35,7 @@ export const mount: MountFigure = (el, { still }) => {
   const total = () => msg().bytes.length * FRAME_BITS;
 
   const { redraw } = figureCanvas(f, "The message's bytes as rows of bits on the wire", (w) => 14 + ROWS * (w < 520 ? 84 : 78), (c) => {
-    const g = c.ctx, W = c.w, narrow = W < 520, rowH = narrow ? 84 : 78, x0 = 10, x1 = W - 10, cell = (x1 - x0) / FRAME_BITS;
+    const g = c.ctx, W = c.w, narrow = W < 520, rowH = narrow ? 84 : 78, x0 = 10, x1 = W - 10, lead = narrow ? 16 : 26, xs = x0 + lead, cell = (x1 - xs) / FRAME_BITS;
     const m = msg(), shown = still ? total() : Math.min(bits, total());
     g.fillStyle = pal.bg; g.fillRect(0, 0, W, c.h);
     for (let r = 0; r < ROWS; r++) {
@@ -53,20 +53,22 @@ export const mount: MountFigure = (el, { still }) => {
       // faint cell lines and the bit names under them: S, 0 to 7, P (the stop bit)
       const levels = byte === undefined ? Array<number>(FRAME_BITS).fill(1) : frameBits(byte);
       for (let i = 0; i < FRAME_BITS; i++) {
-        const x = x0 + i * cell;
+        const x = xs + i * cell;
         if (byte === undefined) continue;
         g.fillStyle = pal.line; g.fillRect(Math.round(x), hi - 4, 1, lo - hi + 8);
         font(g, 10); g.fillStyle = pal.soft; g.textAlign = "center";
         g.fillText(i === 0 ? "start" : i === 9 ? "stop" : `bit ${i - 1}`, x + cell / 2, lo + 16);
       }
       // the top bit's cell: a box round it, clay for a status byte, teal for data
-      if (byte !== undefined) { g.strokeStyle = isStatus(byte) ? HOLE : ELECTRON; g.lineWidth = 1.5; g.strokeRect(x0 + 8 * cell + 2, hi - 6, cell - 4, lo - hi + 12); }
+      if (byte !== undefined) { g.strokeStyle = isStatus(byte) ? HOLE : ELECTRON; g.lineWidth = 1.5; g.strokeRect(xs + 8 * cell + 2, hi - 6, cell - 4, lo - hi + 12); }
       // the line, drawn up to the playhead (rest rows are always drawn: the line is high before and after)
       const upTo = byte === undefined ? FRAME_BITS : Math.max(0, Math.min(FRAME_BITS, shown - r * FRAME_BITS));
       g.strokeStyle = pal.text; g.lineWidth = 2; g.beginPath();
       let prev = -1;
+      // a little of the line at rest before the start bit (the stop bit before it, or idle), so its falling edge shows
+      if (upTo > 0) { g.moveTo(x0, hi); g.lineTo(xs, hi); prev = 1; }
       for (let i = 0; i < FRAME_BITS && i < upTo; i++) {
-        const lv = levels[i] ?? 1, y = lv ? hi : lo, xa = x0 + i * cell, xb = x0 + Math.min(i + 1, upTo) * cell;
+        const lv = levels[i] ?? 1, y = lv ? hi : lo, xa = xs + i * cell, xb = xs + Math.min(i + 1, upTo) * cell;
         if (lv === 0) { g.save(); g.globalAlpha = 0.28; g.fillStyle = ELECTRON; g.fillRect(xa, hi, xb - xa, lo - hi); g.restore(); }
         if (prev < 0) g.moveTo(xa, y); else if (prev !== lv) g.lineTo(xa, y);
         g.lineTo(xb, y);
@@ -77,15 +79,15 @@ export const mount: MountFigure = (el, { still }) => {
       font(g, 12, 700); g.textAlign = "center";
       for (let i = 0; i < Math.floor(upTo) && byte !== undefined; i++) {
         const lv = levels[i] ?? 1;
-        g.fillStyle = lv ? HOLE : pal.text; g.textBaseline = "middle"; g.fillText(String(lv), x0 + (i + 0.5) * cell, (hi + lo) / 2);
+        g.fillStyle = lv ? HOLE : pal.text; g.textBaseline = "middle"; g.fillText(String(lv), xs + (i + 0.5) * cell, (hi + lo) / 2);
         g.textBaseline = "alphabetic";
       }
       // the playhead
-      if (byte !== undefined && upTo > 0 && upTo < FRAME_BITS) { g.fillStyle = pal.main; g.fillRect(x0 + upTo * cell - 1, hi - 8, 2, lo - hi + 16); }
+      if (byte !== undefined && upTo > 0 && upTo < FRAME_BITS) { g.fillStyle = pal.main; g.fillRect(xs + upTo * cell - 1, hi - 8, 2, lo - hi + 16); }
     }
   });
   legendItem(f, pal.text, "line", "high: a 1, no current (the line at rest)");
-  legendItem(f, ELECTRON, "band", `low: a 0, about ${loopMa().toFixed(1)} mA in the loop`);
+  legendItem(f, ELECTRON, "band", `low: a 0, ${loopMa().toFixed(1)} mA from a typical 5 V out`);
   legendItem(f, HOLE, "box", "top bit 1: a status byte");
   legendItem(f, ELECTRON, "box", "top bit 0: a data byte");
 

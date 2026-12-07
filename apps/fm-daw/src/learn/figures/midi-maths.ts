@@ -2,6 +2,7 @@
 // the current loop through Q Keys' opto input (R1 220 Ω, U2 an HCPL-0601, R2 1 kΩ in circuits/wall-keys.tsx), the
 // clock's period, the song position's tick and the ATtiny1614's baud register (firmware/keys/main.c). Pure: the
 // figure draws with these, and test/learn-midi-maths.test.ts checks the values the lesson prints.
+import { MIDI_BYTE_US } from "./boards-b-maths.ts";
 
 /** MIDI's bit rate, in bits a second. */
 export const MIDI_BAUD = 31250;
@@ -10,8 +11,8 @@ export const BIT_US = 1e6 / MIDI_BAUD;
 /** Bits on the wire for each byte: a start bit, 8 data bits and a stop bit. */
 export const FRAME_BITS = 10;
 
-/** The time `bytes` bytes take on the wire, back to back, in µs. */
-export const wireUs = (bytes: number) => bytes * FRAME_BITS * BIT_US;
+/** The time `bytes` bytes take on the wire, back to back, in µs (Boards B's byte time, 320 µs). */
+export const wireUs = (bytes: number) => bytes * MIDI_BYTE_US;
 
 /** The most whole messages of `bytes` bytes the wire can carry in one second, sent back to back. */
 export const messagesPerSecond = (bytes: number) => Math.floor(MIDI_BAUD / (FRAME_BITS * bytes));
