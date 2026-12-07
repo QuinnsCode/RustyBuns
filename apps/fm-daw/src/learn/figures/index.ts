@@ -17,6 +17,12 @@ export const FIGURES = {
   "toy-silicon": () => import("./toy-silicon.ts"),
   "toy-led": () => import("./toy-led.ts"),
   "toy-squash": () => import("./toy-squash.ts"),
+  // the sound and signals track (#7422)
+  "toy-air": () => import("./toy-air.ts"),
+  "toy-mic": () => import("./toy-mic.ts"),
+  "toy-gain": () => import("./toy-gain.ts"),
+  "toy-hum": () => import("./toy-hum.ts"),
+  "toy-filter": () => import("./toy-filter.ts"),
   "atom-shells": () => import("./atom-shells.ts"),
   "hydrogen-levels": () => import("./hydrogen-levels.ts"),
   "level-splitting": () => import("./level-splitting.ts"),

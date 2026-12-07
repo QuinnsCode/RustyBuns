@@ -5,11 +5,9 @@
 // cut does; both play at about the same loudness, so you hear the shape, not the volume. The wave on screen is slowed
 // right down, and the note says so. Presets: data-drive (volts, 0.2 to 4, default 2), data-diodes="in|out".
 import { choice, dataNumber, dataPick, gridY, HOLE, legendItem, note, palette, plotArea, setReadout, slider } from "./figure-ui.ts";
-import { diodeTable, say, toyFrame, toyHeight } from "./toy-kit.ts";
+import { diodeTable, PLAY, say, toyFrame, toyHeight } from "./toy-kit.ts";
 
 const LO = 0.2, HI = 4, NOTE_HZ = 110;
-// lucide (ISC): play
-const PLAY = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>';
 
 /** A guitar-like wave: a note and two of its overtones, scaled so its peak is 1. */
 const shape = (p: number) => Math.sin(p) + 0.45 * Math.sin(2 * p + 0.4) + 0.2 * Math.sin(3 * p + 1.1);

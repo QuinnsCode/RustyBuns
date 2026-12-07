@@ -10,6 +10,11 @@ import { lesson as conductors } from "./explore/conductors.ts";
 import { lesson as silicon } from "./explore/silicon.ts";
 import { lesson as diode } from "./explore/diode.ts";
 import { lesson as squash } from "./explore/squash.ts";
+import { lesson as sound } from "./explore/sound.ts";
+import { lesson as mic } from "./explore/mic.ts";
+import { lesson as gain } from "./explore/gain.ts";
+import { lesson as hum } from "./explore/hum.ts";
+import { lesson as filter } from "./explore/filter.ts";
 
 /** One idea, with its picture: a figure (the toy itself, or a real lesson's), started as `set` says (its data presets). */
 export interface ExploreStep { say: string; term?: { word: string; means: string }; figure: FigureId; set?: Readonly<Record<string, string>> }
@@ -34,6 +39,10 @@ export interface ExploreLesson {
 }
 
 /** Every Explore lesson, in the order each subject's card shows them. */
-export const EXPLORE_LESSONS: readonly ExploreLesson[] = [electricity, conductors, silicon, diode, squash];
+export const EXPLORE_LESSONS: readonly ExploreLesson[] = [
+  electricity, conductors, silicon, diode, squash,
+  // Make it loud (#7422)
+  sound, mic, gain, hum, filter,
+];
 export const EXPLORE_IDS = EXPLORE_LESSONS.map((l) => l.id);
 export const exploreOf = (id: string): ExploreLesson | null => EXPLORE_LESSONS.find((l) => l.id === id) ?? null;

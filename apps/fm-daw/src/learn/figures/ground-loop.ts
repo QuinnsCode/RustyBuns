@@ -218,7 +218,9 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   slider(f, { label: "Loop current", min: 0, max: 50, step: 1, value: ma, show: (v) => `${v} mA`, onInput: (v) => { ma = v; show(); redraw(); } });
   choice(f, "Break it", [{ id: "none", words: "Not broken" }, { id: "lift", words: "Ground lift" }, { id: "transformer", words: "Transformer" }, { id: "strip", words: "One strip" }], fix, (x) => { fix = x; show(); redraw(); });
   choice(f, "Sound", [{ id: "hum", words: "Hum" }, { id: "buzz", words: "Buzz" }], sound, (s) => { sound = s; redraw(); });
-  note(f, "Every fix here is on the signal side. How much each cuts the loop current is an example value, not a law: ground lift ×1/1000 (10 mA gives −100 dB), transformer ×1/10 000 (−120 dB), one strip ×1/100 (−80 dB). The safety earth stays connected: it is what keeps a fault from making the metal live.");
+  // plain (an Explore page): the same safety words, without the example cut sizes
+  if (el.dataset.plain === "1") note(f, "Not to scale. Every fix here is on the signal side. The safety earth stays connected: it is what keeps a fault from making the metal live.");
+  else note(f, "Every fix here is on the signal side. How much each cuts the loop current is an example value, not a law: ground lift ×1/1000 (10 mA gives −100 dB), transformer ×1/10 000 (−120 dB), one strip ×1/100 (−80 dB). The safety earth stays connected: it is what keeps a fault from making the metal live.");
 
   show();
   redraw();

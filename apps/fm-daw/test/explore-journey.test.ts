@@ -51,3 +51,43 @@ test.skipIf(!hasChrome)("open an Explore lesson from the Learn board, play its t
     await tab.close();
   }
 });
+
+// "Make it loud" (#7422): its card lists the sound lessons; the sound toy is silent until Play, a pitch change reads
+// out in waves a second, Stop stops it, and the real version is the decibels lesson.
+test.skipIf(!hasChrome)("open a Make it loud lesson, play its sound only on a press, and follow it to the real version", async () => {
+  const tab = await openTab(chrome.cdp, { w: 360, h: 760 });
+  const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
+  const until = (what: string, expr: string) => waitFor(tab, what, expr, 30_000, undefined, 100);
+  try {
+    await load(chrome.cdp, tab, `${vite.url}door.html`, 0);
+    await tab.eval(`localStorage.setItem("qollab-studio:quality", "low"); localStorage.removeItem("qollab-studio:learn-view")`);
+    await load(chrome.cdp, tab, `${vite.url}door.html`, 0);
+    await until("the Learn board's quiz", "!!document.querySelector('.sector[data-sector=learn] .lb-skip')");
+    await page(`document.querySelector(".lb-skip").click()`);
+    await until("the Make it loud card", `!!document.querySelector('.lb-path[data-path="explore-setup"]:not(.soon)')`);
+    const ids = await page<string[]>(`(() => {
+      const d = document.querySelector('.lb-path[data-path="explore-setup"]'); d.open = true;
+      return [...d.querySelectorAll("a[data-lesson]")].map((a) => a.dataset.lesson);
+    })()`);
+    expect(ids).toEqual(["explore-sound", "explore-mic", "explore-gain", "explore-hum", "explore-filter"]);
+    await page(`(setTimeout(() => document.querySelector('.lb-path[data-path="explore-setup"] a[data-lesson="explore-sound"]').click(), 0), 0)`);
+    await until("the sound lesson", "!!window.qlearn && window.qlearn.state().lesson === 'explore-sound'");
+    const toy = `document.querySelector('.lc-big[data-figure-id="toy-air"]')`;
+    await until("the toy", `${toy}.dataset.figure === "on"`);
+    // silent until a press
+    expect(await page<string>(`${toy}.dataset.sound`)).toBe("off");
+    await page(`${toy}.querySelector("button[data-play]").click()`);
+    expect(await page<string>(`${toy}.dataset.sound`)).toBe("on");
+    await page(`(() => { const r = ${toy}.querySelector("input[type=range]"); r.value = "440"; r.dispatchEvent(new Event("input")); })()`);
+    expect(await page<string>(`${toy}.querySelector(".lf-read").textContent`)).toContain("440 waves a second");
+    await page(`${toy}.querySelector("button[data-play]").click()`);
+    expect(await page<string>(`${toy}.dataset.sound`)).toBe("off");
+    expect(await page<number>("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
+
+    expect(await page<string>(`document.querySelector(".lc-real a[data-real]").getAttribute("href")`)).toBe("/learn.html?lesson=decibels");
+    await page(`(setTimeout(() => document.querySelector(".lc-real a[data-real]").click(), 0), 0)`);
+    await until("the real version", "!!window.qlearn && window.qlearn.state().lesson === 'decibels'");
+  } finally {
+    await tab.close();
+  }
+});

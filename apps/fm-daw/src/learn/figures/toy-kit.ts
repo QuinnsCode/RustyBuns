@@ -3,7 +3,7 @@
 // a diode circuit settled by Q Amp's own solver (packages/gear `Circuit`), so the toys show what the real parts do.
 import { Circuit } from "@rustybuns/gear/circuit";
 import { DIODES, type DiodeId } from "./figure-maths.ts";
-import { figureCanvas, figureFrame, font, frameLoop, type Canvas } from "./figure-ui.ts";
+import { figureCanvas, figureFrame, font, frameLoop, type Canvas, type Frame } from "./figure-ui.ts";
 
 const CSS = `
 .lf-toy .lf-seg button { min-height: 44px; padding: 8px 16px; font-size: 15px; }
@@ -76,4 +76,123 @@ export function alongLoop(corners: readonly [number, number][], s: number): [num
     at -= len;
   }
   return corners[0]!;
+}
+
+/**
+ * A scope's memory (#7422): the last `n` values of a signal, one every `step` seconds of the signal's own time, oldest
+ * first. `advance(dt)` moves that time on, calling `next()` once a step, so a toy that changes what `next` makes sees
+ * the change come in at the newest end and move along: nothing already drawn jumps. `fill()` runs it a whole memory
+ * long, for the first frame and the still one.
+ */
+export function trace(n: number, step: number, next: () => number) {
+  const buf = new Float32Array(n);
+  let head = 0, acc = 0;
+  const one = () => { buf[head] = next(); head = (head + 1) % n; };
+  return {
+    advance(dt: number) { acc += dt; while (acc >= step) { acc -= step; one(); } },
+    fill() { for (let i = 0; i < n; i++) one(); },
+    /** The value `i` steps after the oldest (0 is the oldest, n − 1 the newest). */
+    at: (i: number) => buf[(head + Math.max(0, Math.min(n - 1, Math.round(i)))) % n]!,
+    /** The value from `ago` seconds back (0 is now). */
+    ago: (sec: number) => buf[(head + n - 1 - Math.max(0, Math.min(n - 1, Math.round(sec / step)))) % n]!,
+  };
+}
+
+// lucide (ISC): play, square
+export const PLAY = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>';
+const STOP = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="5" y="5" rx="2"/></svg>';
+/** The loudest a toy plays, as slice 1's squash toy does. */
+export const TOY_LOUD = 0.3;
+/** A fade's time constant (seconds): fast enough to feel instant, slow enough that nothing clicks. */
+const FADE = 0.03;
+
+/** Moves an audio setting to `v` smoothly (no click), from wherever it is now. */
+export function glide(ctx: AudioContext, p: AudioParam, v: number) {
+  p.cancelScheduledValues(ctx.currentTime);
+  p.setValueAtTime(p.value, ctx.currentTime);
+  p.setTargetAtTime(v, ctx.currentTime, FADE);
+}
+
+/**
+ * A toy's sound (#7422), safe by how it is made: silent until its button is pressed; it fades in and out, so it never
+ * clicks; it is never louder than TOY_LOUD; the same button stops it; and dispose stops it and closes its AudioContext.
+ * `build(ctx, out)` connects its sources to `out`, peaking at about 1 there (so at TOY_LOUD out of the speakers), and
+ * returns what stops them. Keep every tone it makes at full level below about 4 kHz. The host's `data-sound` says
+ * "on" or "off".
+ */
+export function toySound(f: Frame, words: string, build: (ctx: AudioContext, out: AudioNode) => () => void) {
+  let ctx: AudioContext | null = null, out: GainNode | null = null, stop: (() => void) | null = null;
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  const b = document.createElement("button");
+  b.type = "button";
+  b.dataset.play = "";
+  const show = () => {
+    b.setAttribute("aria-pressed", String(stop !== null));
+    b.innerHTML = stop ? STOP : PLAY;
+    b.append(stop ? "Stop" : words);
+    f.host.dataset.sound = stop ? "on" : "off";
+  };
+  const start = () => {
+    ctx ??= new AudioContext();
+    void ctx.resume();
+    out = ctx.createGain();
+    out.gain.value = 0;
+    out.connect(ctx.destination);
+    glide(ctx, out.gain, TOY_LOUD);
+    stop = build(ctx, out);
+  };
+  const end = () => {
+    if (!ctx || !out || !stop) return;
+    const g = out, s = stop;
+    glide(ctx, g.gain, 0);
+    stop = null;
+    const t = setTimeout(() => { timers.delete(t); s(); g.disconnect(); }, 250);
+    timers.add(t);
+  };
+  const press = () => { if (stop) end(); else start(); show(); };
+  b.addEventListener("click", press);
+  const row = document.createElement("div");
+  row.className = "lf-seg";
+  row.append(b);
+  f.controls.append(row);
+  f.onDispose(() => {
+    b.removeEventListener("click", press);
+    for (const t of timers) clearTimeout(t);
+    try { stop?.(); } catch { /* already stopped */ }
+    void ctx?.close();
+  });
+  show();
+  /** The running context while the sound is on, for a toy to glide its settings. */
+  return { live: () => (stop && ctx ? ctx : null) };
+}
+
+/** A tone with these overtone sizes (index 1 is the note itself), scaled so its peak is 1, for an OscillatorNode. */
+export function toneWave(ctx: AudioContext, sizes: readonly number[]): PeriodicWave {
+  const real = new Float32Array(sizes.length), imag = Float32Array.from(sizes);
+  let peak = 0;
+  for (let i = 0; i < 2048; i++) {
+    const p = (i / 2048) * 2 * Math.PI;
+    let v = 0;
+    for (let k = 1; k < sizes.length; k++) v += sizes[k]! * Math.sin(k * p);
+    peak = Math.max(peak, Math.abs(v));
+  }
+  for (let k = 0; k < imag.length; k++) imag[k] = imag[k]! / (peak || 1);
+  return ctx.createPeriodicWave(real, imag, { disableNormalization: true });
+}
+
+/**
+ * Bits of air (#7422) in the box from (x0, y0) to (x1, y1): columns of dots 7 px apart, each column moved `swing` px
+ * times `push(its home x)`. Columns, not a scatter, so the pressed and thinned bands of a sound wave can be seen. Keep
+ * `swing` well under a sixth of the shortest wave drawn, so no column passes the next.
+ */
+export function airDots(g: CanvasRenderingContext2D, color: string, x0: number, y0: number, x1: number, y1: number, swing: number, push: (x: number) => number) {
+  const cols = Math.max(8, Math.round((x1 - x0) / 7)), rows = Math.max(3, Math.round((y1 - y0) / 11)), rand = seeded(5);
+  g.fillStyle = color;
+  for (let i = 0; i < cols; i++) {
+    const home = x0 + ((i + 0.5) / cols) * (x1 - x0), x = home + push(home) * swing;
+    for (let j = 0; j < rows; j++) {
+      const y = y0 + ((j + rand()) / rows) * (y1 - y0), jig = (rand() - 0.5) * 2.4;
+      g.beginPath(); g.arc(x + jig, y, 2, 0, 2 * Math.PI); g.fill();
+    }
+  }
 }
