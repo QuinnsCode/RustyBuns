@@ -1,0 +1,16 @@
+// Learn's figures: id → a loader for its file, one line each, so lesson workers add figures without touching the same
+// lines. A figure file exports `mount`. It loads only when its figure comes on screen (page.ts), so three.js is fetched
+// only for a 3D figure that is showing.
+export interface FigureOptions {
+  /** prefers-reduced-motion: draw one still frame and don't animate on your own. */
+  still: boolean;
+}
+/** Draw into `el`; the returned function stops every loop and frees what it made. */
+export type MountFigure = (el: HTMLElement, opts: FigureOptions) => () => void;
+
+export const FIGURES = {
+  "electron-zoom": () => import("./electron-zoom.ts"),
+  "wire-drift": () => import("./wire-drift.ts"),
+} satisfies Record<string, () => Promise<{ mount: MountFigure }>>;
+
+export type FigureId = keyof typeof FIGURES;
