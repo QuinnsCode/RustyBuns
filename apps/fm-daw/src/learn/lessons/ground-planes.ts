@@ -40,14 +40,14 @@ export const lesson: ConceptLesson = {
   worked: {
     ask: "What is the resistance of one square of 35 µm copper? Then: 20 mA of return current goes along 30 mm of ground. How much voltage does it drop on a 0.15 mm trace, and on a 10 mm wide strip of plane?",
     steps: [
-      { say: "Copper's resistivity is 1.72 × 10⁻⁸ Ω·m. Divide by the thickness:", formula: math(sub(v("R"), o("□")), o("="), frac(row(sci("1.72", -8), u("Ω·m")), row(sci("35", -6), u("m"))), o("≈"), sci("4.91", -4), u("Ω"), o("≈"), n("0.49"), u("mΩ")) },
-      { say: "The trace is 30 / 0.15 = 200 squares long:", formula: math(v("R"), o("="), n(200), o("×"), n("0.4914"), u("mΩ"), o("≈"), n("98.3"), u("mΩ"), o(","), v("V"), o("="), n("0.02"), u("A"), o("×"), n("0.0983"), u("Ω"), o("≈"), n("1.97"), u("mV")) },
-      { say: "The strip of plane is 30 / 10 = 3 squares long:", formula: math(v("R"), o("="), n(3), o("×"), n("0.4914"), u("mΩ"), o("≈"), n("1.47"), u("mΩ"), o(","), v("V"), o("="), n("0.02"), u("A"), o("×"), n("0.00147"), u("Ω"), o("≈"), n("29"), u("µV")) },
+      { say: "Copper's resistivity is 1.68 × 10⁻⁸ Ω·m (pure copper at 20 °C). Divide by the thickness:", formula: math(sub(v("R"), o("□")), o("="), frac(row(sci("1.68", -8), u("Ω·m")), row(sci("35", -6), u("m"))), o("="), sci("4.8", -4), u("Ω"), o("="), n("0.48"), u("mΩ")) },
+      { say: "The trace is 30 / 0.15 = 200 squares long:", formula: math(v("R"), o("="), n(200), o("×"), n("0.48"), u("mΩ"), o("="), n("96"), u("mΩ"), o(","), v("V"), o("="), n("0.02"), u("A"), o("×"), n("0.096"), u("Ω"), o("="), n("1.92"), u("mV")) },
+      { say: "The strip of plane is 30 / 10 = 3 squares long:", formula: math(v("R"), o("="), n(3), o("×"), n("0.48"), u("mΩ"), o("="), n("1.44"), u("mΩ"), o(","), v("V"), o("="), n("0.02"), u("A"), o("×"), n("0.00144"), u("Ω"), o("≈"), n("29"), u("µV")) },
     ],
-    answer: "About 0.49 mΩ per square. The 0.15 mm trace drops about 1.97 mV, and the 10 mm strip of plane about 29 µV: about 67 times less, for the same current. Any stage whose ground is on that trace sees its ground move by that much.",
+    answer: "About 0.48 mΩ per square. The 0.15 mm trace drops about 1.92 mV, and the 10 mm strip of plane about 29 µV: about 67 times less, for the same current. Any stage whose ground is on that trace sees its ground move by that much.",
   },
   problems: [
-    { ask: "What is the sheet resistance of 70 µm (2 oz) copper?", answer: "1.72 × 10⁻⁸ / 70 × 10⁻⁶ ≈ 2.46 × 10⁻⁴ Ω, about 0.25 mΩ per square: half that of 35 µm copper." },
+    { ask: "What is the sheet resistance of 70 µm (2 oz) copper?", answer: "1.68 × 10⁻⁸ / 70 × 10⁻⁶ = 2.4 × 10⁻⁴ Ω, about 0.24 mΩ per square: half that of 35 µm copper." },
     { ask: "At high frequency, what share of the return current is within h of the line under the trace? Within 3h?", answer: "(2/π) arctan(1) = (2/π)(π/4) = 0.5, so 50 %. (2/π) arctan(3) ≈ (2/π)(1.249) ≈ 0.795, so about 80 %." },
     { ask: "On a 1.6 mm two-layer board, h ≈ 1.5 mm. How wide a strip of plane carries about 80 % of a fast return current?", answer: "±3h = ±4.5 mm, so a strip about 9 mm wide, centred under the trace. Keep that strip free of slots." },
     { ask: "A ground loop hums in a room in Europe. At what frequency is the hum, and at what frequency is its second harmonic? And in the United States?", answer: "Europe: 50 Hz, second harmonic 2 × 50 = 100 Hz. United States: 60 Hz and 2 × 60 = 120 Hz." },

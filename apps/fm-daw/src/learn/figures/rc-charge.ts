@@ -9,7 +9,7 @@
 // Presets, as data attributes on the element: data-mode="charge|filter", data-r (ohms), data-c (farads).
 import { chargeVolts, dischargeVolts } from "./circuit-maths.ts";
 import { corner, E12, E6, partValues, si } from "./figure-maths.ts";
-import { choice, dataNumber, dataPick, dot, figureCanvas, figureFrame, font, frameLoop, legendItem, palette, ring, setReadout, slider, type Canvas } from "./figure-ui.ts";
+import { choice, dataNumber, dataPick, dot, figureCanvas, figureFrame, font, frameLoop, legendItem, note, palette, ring, setReadout, slider, type Canvas } from "./figure-ui.ts";
 
 const VOLTS = 9;
 const MODES = ["charge", "filter"] as const;
@@ -275,10 +275,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   choice(f, "View", [{ id: "charge", words: "Charge it" }, { id: "filter", words: "As a filter" }], mode, (m) => { mode = m; show(); redraw(); });
   slider(f, { label: "R", min: 0, max: RS.length - 1, step: 1, value: ri, show: (i) => si(RS[i]!, "Ω"), onInput: (i) => { ri = i; show(); redraw(); } });
   slider(f, { label: "C", min: 0, max: CS.length - 1, step: 1, value: ci, show: (i) => si(CS[i]!, "F"), onInput: (i) => { ci = i; show(); redraw(); } });
-  const note = document.createElement("p");
-  note.className = "lf-note";
-  note.textContent = `The charging view runs at one τ each second. The filter view is the real ${NOTE} Hz wave, worked out from v(t) for every sample.`;
-  f.controls.append(note);
+  note(f, `The charging view runs at one τ each second. The filter view is the real ${NOTE} Hz wave, worked out from v(t) for every sample.`);
 
   show();
   redraw();
