@@ -180,7 +180,7 @@ export interface PlayerHost {
   /** A nudge on this deck: a tap (back or on), or the fast one held (0 lets go). */
   nudge(kind: "tap" | "hold", dir: -1 | 0 | 1): void;
   /** The deck layout both decks share (surface-face.ts). */
-  layout: LayoutKeeper;
+  layout: LayoutKeeper<SignalId>;
 }
 
 /** The tempo fader as a percent of its range: 0%, +3.2%, -12.0%, +100% (six characters at most). */
@@ -370,7 +370,7 @@ export function playerFace(h: PlayerHost) {
     ...hots.map((b, i): [SignalId, HTMLElement] => [`hot-cue-${i + 1}` as SignalId, b]),
     ["cue", cue], ["play", play], ["jump-back", back], ["jump-forward", fwd],
   ];
-  const surface = mountSurface({ box, letter, keeper: h.layout, controls: new Map(placed.map(([id, node]) => [id, node])) });
+  const surface = mountSurface({ box, what: `deck ${letter}'s controls (both decks share it)`, keeper: h.layout, controls: new Map(placed.map(([id, node]) => [id, node])) });
   /** Each signal on this deck and the element a hand (or MIDI) drives for it. */
   const signals = placed.map(([signal, node, drives]) => ({ signal, side, el: drives ?? node }));
   box.append(surface.bar, surface.stage, video);

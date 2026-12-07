@@ -144,6 +144,10 @@ const harness = {
   layout: () => panel?.layout.now() ?? null,
   /** Edit layout on deck `side`, on or off: whether it is now. */
   editLayout: (side: Side, on?: boolean) => panel?.editLayout(side, on) ?? false,
+  /** The mixer's layout (src/dj/mixer-surface.ts): each signal's x, y, w, h in mixer px. */
+  mixerLayout: () => panel?.mixerLayout.now() ?? null,
+  /** Edit layout on the mixer, on or off: whether it is now. */
+  editMixer: (on?: boolean) => panel?.editMixer(on) ?? false,
   /** Press cue down or let it go (the big CUE button). */
   cue: (side: Side, down: boolean) => panel?.press(side, down ? "cueDown" : "cueUp"),
   /** A knob on deck `side`'s own channel (A is channel 2, B channel 3). */

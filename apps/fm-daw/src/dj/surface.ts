@@ -1,14 +1,90 @@
-// The deck face as a control surface (#7380): a list of signals, each one thing a DJ drives or reads (play, cue, the tempo
-// fader, a hot cue, the track's name), and a layout that says where each sits on the deck, in deck px (0,0 the deck's
-// top left, DECK_W × DECK_H in all). The face (player-panel.ts) draws itself from the layout; MIDI (midi.ts) and any
-// later remote drive the same signals, whatever sits where. The default is the owner's own, laid out by hand on a drag
-// canvas. Pure: no DOM, so the Worker's account store (src/layout-store.ts) reads a layout with the same guard.
-import { arr, check, int, obj, oneOf, type Of } from "@rustybuns/util/guard";
+// A face as a control surface (#7380, #7464): a list of signals, each one thing a DJ drives or reads (play, a fader, a
+// knob, the track's name), and a layout that says where each sits on the face, in face px (0,0 its top left, w × h in
+// all). A face (player-panel.ts for a deck, mixer-panel.ts for the mixer) draws itself from its layout; MIDI (midi.ts)
+// and any later remote drive the same signals, whatever sits where. `surface()` makes one kind of face: its signals,
+// size, guard and default; the deck's is here, the mixer's in mixer-surface.ts. Pure: no DOM, so the Worker's account
+// store (src/layout-store.ts) reads a layout with the same guard.
+import { arr, Bad, check, int, obj, oneOf, type Guard } from "@rustybuns/util/guard";
 
-/** A button presses; a range is a fader; a dial is a knob; a jog is the platter; a readout only shows. */
-export type SignalKind = "button" | "range" | "dial" | "jog" | "readout";
+/** A button presses; a range is a fader; a dial is a knob; a jog is the platter; a readout only shows; a plate frames others (it sits under them). */
+export type SignalKind = "button" | "range" | "dial" | "jog" | "readout" | "plate";
 
-/** Every deck signal: an id that never changes, its kind, and its name in words (the tray's chip, a MIDI tag). */
+/** A signal: an id that never changes, its kind, and its name in words (the tray's chip, a MIDI tag). */
+type SignalSpec = readonly (readonly [string, SignalKind, string])[];
+
+/** The smallest a control may be pulled, face px. */
+export const MIN_SIDE = 12;
+
+/** Where one signal sits on a face, face px. */
+export type Slot<Id extends string = string> = { signal: Id; x: number; y: number; w: number; h: number };
+/** A layout: where each signal on the face sits. A signal not in it is in the tray, off the face. */
+export type Layout<Id extends string = string> = Slot<Id>[];
+type Box = { x: number; y: number; w: number; h: number };
+
+/** One kind of face: what's on it and how its layout is read, kept and changed. */
+export interface Surface<Id extends string> {
+  /** "deck" or "mixer": the face's name in words, and where its layout is kept (`qdj.<key>-layout`, `/<key>-layout`). */
+  key: string;
+  ids: readonly Id[];
+  w: number;
+  h: number;
+  /** The layout's guard: the same on the page and the Worker. */
+  Layout: Guard<Layout<Id>>;
+  /** The most characters a layout takes on the way in. */
+  max: number;
+  /** The default layout (a fresh copy each read is `layoutOf(null)`). */
+  defaults: Layout<Id>;
+  kind(id: Id): SignalKind;
+  name(id: Id): string;
+  /** A layout as kept: the guard's reading of it, each signal once (the first wins); anything else is `fallback` (the default). */
+  layoutOf(v: unknown, fallback?: Layout<Id>): Layout<Id>;
+  /** The signals not on the face: the tray's chips, in the list's order. */
+  off(l: Layout<Id>): Id[];
+  /** A control moved or pulled to `to`, kept on the face (at least half of it inside) and at least MIN_SIDE a side. */
+  place(l: Layout<Id>, signal: Id, to: Box): Layout<Id>;
+  /** A control taken off the face (back to the tray). */
+  remove(l: Layout<Id>, signal: Id): Layout<Id>;
+  /** Where a control goes back to from the tray: its slot in `fallback` (the default), else the default's. */
+  home(signal: Id, fallback?: Layout<Id>): Box;
+}
+
+export function surface<const S extends SignalSpec>(o: { key: string; signals: S; w: number; h: number; layout: readonly (readonly [S[number][0], number, number, number, number])[] }): Surface<S[number][0]> {
+  type Id = S[number][0];
+  const { w: W, h: H, signals } = o;
+  const ids = signals.map((s) => s[0]) as readonly Id[];
+  // the signal read as a string, then narrowed to the face's own ids (a generic id defeats obj()'s inference)
+  const names: readonly string[] = ids;
+  const isId = (s: string): s is Id => names.includes(s);
+  const Raw = obj({ signal: oneOf(names), x: int(-W, W * 2), y: int(-H, H * 2), w: int(MIN_SIDE, W), h: int(MIN_SIDE, H) });
+  const Slot: Guard<Slot<Id>> = (v) => { const { signal, x, y, w, h } = Raw(v); if (!isId(signal)) throw new Bad("a signal on this face", ["signal"]); return { signal, x, y, w, h }; };
+  const Layout: Guard<Layout<Id>> = arr(Slot, ids.length);
+  const defaults: Layout<Id> = o.layout.map(([signal, x, y, w, h]) => ({ signal, x, y, w, h }));
+  const spec = (id: Id) => signals.find((s) => s[0] === id)!;
+  return {
+    key: o.key, ids, w: W, h: H, Layout, defaults,
+    // each slot about 60 characters, and room to spare
+    max: 2 ** Math.ceil(Math.log2(ids.length * 80)),
+    kind: (id) => spec(id)[1],
+    name: (id) => spec(id)[2],
+    layoutOf(v, fallback = defaults) {
+      const l = v == null ? null : check(Layout, v);
+      if (!l) return fallback.map((s) => ({ ...s }));
+      const seen = new Set<Id>();
+      return l.filter((s) => !seen.has(s.signal) && !!seen.add(s.signal));
+    },
+    off: (l) => ids.filter((id) => !l.some((s) => s.signal === id)),
+    place(l, signal, to) {
+      const w = Math.round(Math.min(W, Math.max(MIN_SIDE, to.w))), h = Math.round(Math.min(H, Math.max(MIN_SIDE, to.h)));
+      const x = Math.round(Math.min(W - w / 2, Math.max(-w / 2, to.x))), y = Math.round(Math.min(H - h / 2, Math.max(-h / 2, to.y)));
+      const slot = { signal, x, y, w, h };
+      return l.some((s) => s.signal === signal) ? l.map((s) => (s.signal === signal ? slot : s)) : [...l, slot];
+    },
+    remove: (l, signal) => l.filter((s) => s.signal !== signal),
+    home: (signal, fallback = defaults) => { const s = fallback.find((d) => d.signal === signal) ?? defaults.find((d) => d.signal === signal)!; return { x: s.x, y: s.y, w: s.w, h: s.h }; },
+  };
+}
+
+/** Every deck signal. */
 export const SIGNALS = [
   ["track-name", "readout", "Track name"],
   ["bpm-key", "readout", "Tempo and key"],
@@ -47,63 +123,27 @@ export const SIGNALS = [
   ["play", "button", "Play / pause"],
   ["jump-back", "button", "Jump back 4 beats"],
   ["jump-forward", "button", "Jump on 4 beats"],
-] as const satisfies readonly (readonly [string, SignalKind, string])[];
+] as const satisfies SignalSpec;
+
+/** The deck: its signals and the owner's layout (issue #7380, from their drag canvas), deck px. Both decks share it. */
+export const DECK = surface({
+  key: "deck", signals: SIGNALS, w: 476, h: 574,
+  layout: [
+    ["track-name", 8, 7, 270, 23], ["bpm-key", 286, 12, 65, 15], ["times", 362, 12, 105, 15],
+    ["deck-letter", 8, 33, 26, 40], ["overview", 40, 33, 429, 40],
+    ["upload", 8, 80, 31, 30], ["sync", 47, 80, 31, 30],
+    ["loop-half", 100, 81, 23, 22], ["loop-1", 128, 81, 22, 22], ["loop-2", 154, 81, 23, 22],
+    ["loop-4", 102, 107, 22, 22], ["loop-8", 128, 107, 22, 22], ["loop-16", 154, 107, 24, 22],
+    ["jog-mode", 220, 81, 34, 30], ["search-back", 268, 80, 31, 30], ["nudge-back", 303, 80, 31, 30],
+    ["nudge-forward", 337, 80, 31, 30], ["search-forward", 372, 80, 31, 30], ["master-tempo", 438, 80, 31, 30],
+    ["loop-in", 8, 120, 31, 30], ["loop-out", 47, 120, 31, 30], ["reloop", 8, 158, 31, 30],
+    ["weight", 356, 116, 35, 40], ["tempo-range", 412, 116, 62, 22], ["start", 400, 154, 35, 40], ["brake", 400, 198, 35, 40],
+    ["platter", 56, 154, 357, 357], ["tempo", 437, 150, 20, 398], ["tempo-percent", 440, 553, 25, 13],
+    ["hot-cue-1", 8, 387, 31, 31], ["hot-cue-2", 8, 428, 31, 31], ["hot-cue-3", 8, 468, 31, 31], ["hot-cue-4", 47, 468, 31, 31],
+    ["cue", 10, 507, 59, 59], ["play", 78, 505, 62, 62], ["jump-back", 334, 519, 38, 34], ["jump-forward", 378, 519, 38, 34],
+  ],
+});
 
 export type SignalId = (typeof SIGNALS)[number][0];
-export const SIGNAL_IDS = SIGNALS.map((s) => s[0]) as readonly SignalId[];
-export const signalKind = (id: SignalId): SignalKind => SIGNALS.find((s) => s[0] === id)![1];
-export const signalName = (id: SignalId): string => SIGNALS.find((s) => s[0] === id)![2];
-
-/** The deck's size in deck px. */
-export const DECK_W = 476, DECK_H = 574;
-/** The smallest a control may be pulled, deck px. */
-export const MIN_SIDE = 12;
-
-const Slot = obj({ signal: oneOf(SIGNAL_IDS), x: int(-DECK_W, DECK_W * 2), y: int(-DECK_H, DECK_H * 2), w: int(MIN_SIDE, DECK_W), h: int(MIN_SIDE, DECK_H) });
-export type Slot = Of<typeof Slot>;
-/** A layout: where each signal on the deck sits. A signal not in it is in the tray, off the deck. */
-export const DeckLayout = arr(Slot, SIGNALS.length);
-export type DeckLayout = Of<typeof DeckLayout>;
-/** The most characters a layout takes on the way in (each slot about 60). */
-export const DECK_LAYOUT_MAX = 4096;
-
-/** The owner's deck (issue #7380, from their drag canvas), deck px. */
-export const DEFAULT_DECK_LAYOUT: DeckLayout = ([
-  ["track-name", 8, 7, 270, 23], ["bpm-key", 286, 12, 65, 15], ["times", 362, 12, 105, 15],
-  ["deck-letter", 8, 33, 26, 40], ["overview", 40, 33, 429, 40],
-  ["upload", 8, 80, 31, 30], ["sync", 47, 80, 31, 30],
-  ["loop-half", 100, 81, 23, 22], ["loop-1", 128, 81, 22, 22], ["loop-2", 154, 81, 23, 22],
-  ["loop-4", 102, 107, 22, 22], ["loop-8", 128, 107, 22, 22], ["loop-16", 154, 107, 24, 22],
-  ["jog-mode", 220, 81, 34, 30], ["search-back", 268, 80, 31, 30], ["nudge-back", 303, 80, 31, 30],
-  ["nudge-forward", 337, 80, 31, 30], ["search-forward", 372, 80, 31, 30], ["master-tempo", 438, 80, 31, 30],
-  ["loop-in", 8, 120, 31, 30], ["loop-out", 47, 120, 31, 30], ["reloop", 8, 158, 31, 30],
-  ["weight", 356, 116, 35, 40], ["tempo-range", 412, 116, 62, 22], ["start", 400, 154, 35, 40], ["brake", 400, 198, 35, 40],
-  ["platter", 56, 154, 357, 357], ["tempo", 437, 150, 20, 398], ["tempo-percent", 440, 553, 25, 13],
-  ["hot-cue-1", 8, 387, 31, 31], ["hot-cue-2", 8, 428, 31, 31], ["hot-cue-3", 8, 468, 31, 31], ["hot-cue-4", 47, 468, 31, 31],
-  ["cue", 10, 507, 59, 59], ["play", 78, 505, 62, 62], ["jump-back", 334, 519, 38, 34], ["jump-forward", 378, 519, 38, 34],
-] as const).map(([signal, x, y, w, h]) => ({ signal, x, y, w, h }));
-
-/** A layout as kept: the guard's reading of it, each signal once (the first wins); anything else is the default. */
-export function deckLayoutOf(v: unknown): DeckLayout {
-  const l = v == null ? null : check(DeckLayout, v);
-  if (!l) return DEFAULT_DECK_LAYOUT.map((s) => ({ ...s }));
-  const seen = new Set<SignalId>();
-  return l.filter((s) => !seen.has(s.signal) && !!seen.add(s.signal));
-}
-
-/** The signals not on the deck: the tray's chips, in the list's order. */
-export const offDeck = (l: DeckLayout): SignalId[] => SIGNAL_IDS.filter((id) => !l.some((s) => s.signal === id));
-
-/** A control moved or pulled to `to`, kept on the deck (at least half of it inside) and at least MIN_SIDE a side. */
-export function place(l: DeckLayout, signal: SignalId, to: { x: number; y: number; w: number; h: number }): DeckLayout {
-  const w = Math.round(Math.min(DECK_W, Math.max(MIN_SIDE, to.w))), h = Math.round(Math.min(DECK_H, Math.max(MIN_SIDE, to.h)));
-  const x = Math.round(Math.min(DECK_W - w / 2, Math.max(-w / 2, to.x))), y = Math.round(Math.min(DECK_H - h / 2, Math.max(-h / 2, to.y)));
-  const slot = { signal, x, y, w, h };
-  return l.some((s) => s.signal === signal) ? l.map((s) => (s.signal === signal ? slot : s)) : [...l, slot];
-}
-
-/** A control taken off the deck (back to the tray). */
-export const remove = (l: DeckLayout, signal: SignalId): DeckLayout => l.filter((s) => s.signal !== signal);
-
-/** A control's size when it comes back from the tray: its default size. */
-export const defaultSize = (signal: SignalId) => { const s = DEFAULT_DECK_LAYOUT.find((d) => d.signal === signal)!; return { w: s.w, h: s.h }; };
+export type DeckLayout = Layout<SignalId>;
+export const { ids: SIGNAL_IDS, w: DECK_W, h: DECK_H, Layout: DeckLayout, max: DECK_LAYOUT_MAX, defaults: DEFAULT_DECK_LAYOUT, kind: signalKind, name: signalName, layoutOf: deckLayoutOf } = DECK;
