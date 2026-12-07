@@ -20,7 +20,13 @@ export class Cdp {
     // Chrome crashed or was stopped: every call still waiting fails now, not at its 60 s
     ws.onclose = () => { this.gone = true; for (const w of this.waiting.values()) w({ gone: true }); this.waiting.clear(); };
   }
-  static open = (url: string) => new Promise<Cdp>((ok, no) => { const ws = new WebSocket(url); ws.onopen = () => ok(new Cdp(ws)); ws.onerror = () => no(new Error("cannot reach Chrome")); });
+  /** Its DevTools socket, or a clear error within `ms`: a socket that never opens would otherwise wait out the test's whole limit (#7168). */
+  static open = (url: string, ms = openMs) => new Promise<Cdp>((ok, no) => {
+    const ws = new WebSocket(url);
+    const t = setTimeout(() => (ws.close(), no(new Error(`Chrome's DevTools socket ${url} did not open in ${ms / 1000} s`))), ms);
+    ws.onopen = () => (clearTimeout(t), ok(new Cdp(ws)));
+    ws.onerror = () => (clearTimeout(t), no(new Error("cannot reach Chrome")));
+  });
   send(method: string, params: object = {}, sessionId?: string): Promise<any> {
     const id = ++this.id;
     return new Promise((ok, no) => {
@@ -53,12 +59,14 @@ const quietStart = ["--no-first-run", "--no-default-browser-check", "--password-
  * has sat silent past 30 s while the next went straight up (#3350, #3435). Each stall's error says what Chrome's processes were blocked on. */
 export interface Chrome { cdp: Cdp; dir: string; stop: () => void }
 
-const startWaits = [20_000, 30_000];
+const startWaits = [15_000, 22_000];
 /** The longest the cold-disk warm-up (`warmDisk`) holds a start back; past it Chrome starts anyway. */
-const warmMs = 10_000;
-/** The longest `launchChrome` takes to start or to throw why it couldn't (both waits plus the clean-up after each stall). A test
- *  that launches Chrome sizes its timeout past this, or bun's timeout cuts the stall report off (#4915). */
-export const chromeStartMs = warmMs + startWaits.reduce((a, b) => a + b + 3000, 0);
+const warmMs = 8_000;
+/** The longest Chrome's DevTools socket gets to open once it has said its address. */
+const openMs = 3_000;
+/** The longest `launchChrome` takes to start or to throw why it couldn't (each wait, the socket's open and the clean-up after a
+ *  stall). It stays under a 60 s test hook, so a stall is reported, not cut off by bun's timeout (#4915, #7168). */
+export const chromeStartMs = warmMs + startWaits.reduce((a, b) => a + b + openMs + 2000, 0);
 
 /** A headless Chrome; `flags` are added to its command line (a check that needs no sound card asks for `--disable-audio-output`). */
 export async function launchChrome(flags: string[] = []): Promise<Chrome> {
@@ -112,18 +120,19 @@ async function startChrome(bin: string, wait: number, flags: string[]): Promise<
   const fromFile = () => { const l = existsSync(portFile) ? readFileSync(portFile, "utf8").trim().split("\n") : []; return l.length >= 2 ? `ws://127.0.0.1:${l[0]}${l[1]}` : ""; };
   const ready = () => wsUrl || fromFile();
   while (!ready() && proc.exitCode === null && Date.now() - t0 < wait) await Bun.sleep(100);
-  if (!ready()) {
+  // Up, but its socket may still never open (#7168): that is a stall too, and gets the retry.
+  const cdp = ready() ? await Cdp.open(ready()).catch((e: unknown) => String(e)) : "";
+  if (!(cdp instanceof Cdp)) {
     const exited = proc.exitCode !== null;
     const blocked = exited ? "" : await blockedOn(dir);
     proc.kill();
     watch.kill(9);
     await Promise.race([drained, Bun.sleep(2000)]);
     rmSync(dir, { recursive: true, force: true });
-    const how = exited ? `exited ${proc.exitCode}` : `no DevTools port in ${wait / 1000} s`;
+    const how = exited ? `exited ${proc.exitCode}` : cdp || `no DevTools port in ${wait / 1000} s`;
     return { exited, stall: [`- ${how}`, ...blocked.split("\n").filter(Boolean).map((l) => `  ps: ${l}`), ...said.map((l) => `  stderr: ${l}`)].join("\n") };
   }
   if (Date.now() - t0 > 5000) console.warn(`Chrome took ${((Date.now() - t0) / 1000).toFixed(1)} s to start`);
-  const cdp = await Cdp.open(ready());
   return { cdp, dir, stop: () => { cdp.close(); proc.kill(); watch.kill(9); rmSync(dir, { recursive: true, force: true }); } };
 }
 
