@@ -20,6 +20,9 @@ export const toolsDir = (set: ToolSet = DEPLOY_SET) => join(toolsHome(), set.nam
 /** The link the generated stack resolves through. */
 export const stackModules = (app: string) => join(app, ".rustybuns", "node_modules");
 
+/** A path inside Bun's global install cache, on any OS (Windows paths use backslashes). */
+const inBunCache = (p: string) => p.replaceAll("\\", "/").includes("/.bun/install/cache/");
+
 /** The app brings Alchemy itself: listed in its package.json (installed or not: then `install` is the fix), or a stub bin, as the CLI's tests use. */
 export function appHasAlchemy(app: string): boolean {
   if (existsSync(join(app, "node_modules", ".bin", "alchemy"))) return true;
@@ -27,7 +30,7 @@ export function appHasAlchemy(app: string): boolean {
   try {
     const pkg = Bun.resolveSync("alchemy/package.json", app);
     // Bun's auto-install resolves from its global cache; that copy has no peers, so it isn't the app's.
-    return !pkg.includes("/.bun/install/cache/");
+    return !inBunCache(pkg);
   } catch { return false; }
 }
 
@@ -56,6 +59,9 @@ export function installTools(set: ToolSet = DEPLOY_SET, log: (s: string) => void
   return dir;
 }
 
+/** Where our link points, absolute. A junction's target can come back as \\?\C:\..., which no path we build starts with. */
+const linkTarget = (app: string, link: string) => resolve(join(app, ".rustybuns"), readlinkSync(link).replace(/^\\\\\?\\/, ""));
+
 /**
  * Make the deploy tools reachable from this app's generated stack. Returns the tools folder, or
  * null when the app has its own Alchemy (then a link left from before is taken away, so the stack
@@ -64,14 +70,14 @@ export function installTools(set: ToolSet = DEPLOY_SET, log: (s: string) => void
 export function ensureDeployTools(app: string = process.cwd(), set: ToolSet = DEPLOY_SET, log?: (s: string) => void): string | null {
   const link = stackModules(app);
   const stat = lstatSync(link, { throwIfNoEntry: false });
-  const ours = stat?.isSymbolicLink() && resolve(join(app, ".rustybuns"), readlinkSync(link)).startsWith(toolsHome());
+  const ours = stat?.isSymbolicLink() && linkTarget(app, link).startsWith(toolsHome());
   if (appHasAlchemy(app)) {
     if (ours) rmSync(link);
     return null;
   }
   const dir = installTools(set, log);
   const want = join(dir, "node_modules");
-  if (stat?.isSymbolicLink() && resolve(join(app, ".rustybuns"), readlinkSync(link)) === want) return dir;
+  if (stat?.isSymbolicLink() && linkTarget(app, link) === want) return dir;
   if (stat && !ours) throw new Error(`${link} is in the way of the deploy tools link: move or delete it, then run again.`);
   if (ours) rmSync(link);
   mkdirSync(join(app, ".rustybuns"), { recursive: true });
@@ -84,7 +90,7 @@ export function ensureDeployTools(app: string = process.cwd(), set: ToolSet = DE
 export function alchemyPackage(app: string = process.cwd()): string | undefined {
   try {
     const own = Bun.resolveSync("alchemy/package.json", app);
-    if (!own.includes("/.bun/install/cache/")) return own;
+    if (!inBunCache(own)) return own;
   } catch { /* not in the app */ }
   const p = join(stackModules(app), "alchemy", "package.json");
   return existsSync(p) ? p : undefined;
