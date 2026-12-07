@@ -2,24 +2,27 @@
 // silicon crystal, into one atom, to one electron's cloud, with the width of the view at each stop. It plays by itself
 // and a slider scrubs it. three.js, loaded only when this figure is on screen. Every stop but the last is a packages/models
 // model (#7390): the stompbox, the board's layer stack and the diode (cutaways.ts), the silicon crystal and the atom
-// (atoms.ts). The last, one electron's 2p cloud, is drawn here: the atom model draws a whole shell, not one orbital.
+// (atoms.ts). Drawn here: the resistor and chip on the board (packages/models has none yet), and the last stop, one
+// electron's 2p cloud: the atom model draws whole shells, not one orbital (#7428).
 import * as THREE from "three";
 import { atom, ELEMENTS, meanRadius, siliconCrystal, slaterZeff } from "@rustybuns/models/atoms";
-import { boardStack, diode } from "@rustybuns/models/cutaways";
+import { boardStack, diode, transistor } from "@rustybuns/models/cutaways";
 import { gearLook, STOMP_SIZE, stompbox } from "@rustybuns/models/gear";
 import { ICON, iconSvg } from "../../paths.ts";
+import { ELECTRON } from "./figure-ui.ts";
 import type { MountFigure } from "./index.ts";
 
 const CLAY = 0xb5774a, PINE_LIT = 0x2fb79c, SKY = 0x0b0e14;
-/** The stops, in the order the zoom reaches them: what is on screen and how wide the view is there. */
-export const STOPS = [
+/** The stops, in the order the zoom reaches them: what is on screen, how wide the view is there, and (`drawn`) what
+ *  is not drawn to that scale, so the label never claims more than the picture shows. */
+export const STOPS: readonly { name: string; scale: string; drawn?: string }[] = [
   { name: "A guitar pedal", scale: "10 cm" },
-  { name: "Its circuit board", scale: "3 cm" },
-  { name: "One diode", scale: "3 mm" },
+  { name: "Its circuit board", scale: "3 cm", drawn: "Copper and mask drawn 6 times thicker" },
+  { name: "One diode", scale: "3 mm", drawn: "Die drawn 3 times its size" },
   { name: "The silicon crystal in the diode", scale: "2 nm" },
-  { name: "One silicon atom", scale: "0.2 nm" },
-  { name: "One electron's cloud: where it is likely to be found", scale: "0.1 nm" },
-] as const;
+  { name: "One silicon atom", scale: "0.2 nm", drawn: "Shown smaller to fit; nucleus far bigger than life" },
+  { name: "One electron's cloud: where it is likely to be found", scale: "0.1 nm", drawn: "Nucleus far bigger than life" },
+];
 /** How much a stop grows while the next one comes in. */
 const GROW = 9;
 /** Seconds each stop takes when it plays by itself. */
@@ -68,29 +71,102 @@ function lyingDiode(view: "whole" | "cutaway", lead: number): THREE.Group {
   return g;
 }
 
-/** The pedal's board: packages/models' piece of a two-layer board (20 × 12 mm, traces, mask, a part's outline in
- *  silkscreen), with the diode lying in that outline at the middle of the view. 1.3 scene units across, as the zoom has it. */
+/** Scene units per mm, per Å: each stop fitted to its label, a view about 1.55 units across (the crystal's, #7427). */
+const VIEW = 1.55;
+const SOLDER = 0xc9ced4;
+
+/** A model part's legs, cut to end `to` mm below its origin (a model's legs are long, for a part held in the hand). */
+function shortLegs(parts: Record<string, THREE.Object3D>, names: string[], to: number) {
+  for (const name of names) {
+    const l = parts[name];
+    if (!(l instanceof THREE.Mesh)) continue;
+    l.geometry.computeBoundingBox();
+    l.scale.y = to / -l.geometry.boundingBox!.min.y;
+  }
+}
+
+/** The pedal's board, 3 cm across: packages/models' piece of a two-layer board (20 × 12 mm: traces, mask, a part's
+ *  outline in silkscreen) with real parts soldered on: the diode the zoom goes into, a transistor in the outline, a
+ *  resistor and a small chip. Every lead ends in a copper pad and a fillet of solder. The diode's die is the origin. */
 function board(): THREE.Group {
-  const b = boardStack({ seed: 4 }), k = 1.3 / 20;
+  const b = boardStack({ seed: 4 }), parts = new THREE.Group();
   b.group.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(b.group);
-  // the outline sits round the through-hole pad, 1 mm back from it: put its middle under the diode
-  const pad = b.parts["through-hole"]!.position, R = 0.9;
-  b.group.position.set(-pad.x, -box.max.y - R, 1);
-  const g = fitted(b.group, k);
-  g.add(lyingDiode("whole", 2));
+  const T = new THREE.Box3().setFromObject(b.group).max.y, R = 0.9, D = new THREE.Vector3(-1.2, T + R, 1.2);
+  const copper = new THREE.MeshStandardMaterial({ color: 0xc27a45, roughness: 0.3, metalness: 0.45 });
+  const solder = std(SOLDER, 0.25, 0.6), padGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.06, 16);
+  /** A pad on the board under (x, z), and solder rising `h` mm from it to the lead. */
+  const joint = (x: number, z: number, h: number) => {
+    const p = new THREE.Mesh(padGeo, copper);
+    p.position.set(x, T + 0.03, z);
+    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.5, h, 12), solder);
+    s.position.set(x, T + h / 2, z);
+    parts.add(p, s);
+  };
+  // the diode, lying in the middle; its leads reach 1.2 mm past the body, onto their pads
+  const d = lyingDiode("whole", 1.2);
+  d.position.copy(D);
+  parts.add(d);
+  for (const s of [-1, 1]) joint(D.x + s * 3.1, D.z, R);
+  // the transistor, standing in the silkscreen outline (round the through-hole pad, 1 mm back), 1.5 mm off the board
+  const t = transistor({ die: "bjt", view: "whole", seed: 2 }), pad = b.parts["through-hole"]!.position;
+  shortLegs(t.parts, t.leads.map((n) => `lead-${n}`), 1.5);
+  t.group.position.set(pad.x, T + 1.5, -1.5);
+  parts.add(t.group);
+  t.group.updateMatrixWorld(true);
+  for (const n of t.leads) {
+    const foot = new THREE.Box3().setFromObject(t.parts[`lead-${n}`]!);
+    joint((foot.min.x + foot.max.x) / 2, (foot.min.z + foot.max.z) / 2, 0.5);
+  }
+  // a resistor lying at the back, behind the diode from the camera: a sand body with its colour bands (10 kΩ: brown, black, orange, gold)
+  const res = new THREE.Group(), rx = -4.6, rz = -3.9, rr = 0.8;
+  const along = (m: THREE.Mesh) => { m.rotation.z = Math.PI / 2; return m; };
+  res.add(along(new THREE.Mesh(new THREE.CylinderGeometry(rr, rr, 5.4, 20), std(0xd9c7a3, 0.6))));
+  [0x6b3d1f, 0x15171b, 0xd9772b, 0xc9a646].forEach((c, i) => {
+    const band = along(new THREE.Mesh(new THREE.CylinderGeometry(rr * 1.03, rr * 1.03, 0.45, 20), std(c, 0.5)));
+    band.position.x = -1.8 + i * (i === 3 ? 1.25 : 0.9);
+    res.add(band);
+  });
+  const leadGeo = new THREE.CylinderGeometry(0.25, 0.25, 1.4, 8), leadMat = std(0xa9adb3, 0.35, 0.45);
+  for (const s of [-1, 1]) { const l = along(new THREE.Mesh(leadGeo, leadMat)); l.position.x = s * 3.3; res.add(l); joint(rx + s * 3.8, rz, rr); }
+  res.position.set(rx, T + rr, rz);
+  parts.add(res);
+  // a small chip at the front left (an 8-pin SO package), lower than the diode so it hides none of it: its legs on their pads
+  const chip = new THREE.Mesh(new THREE.BoxGeometry(4.9, 1.5, 3.9), std(0x15171b, 0.5));
+  chip.position.set(-7.4, T + 1, 2.9);
+  parts.add(chip);
+  const legGeo = new THREE.BoxGeometry(0.42, 0.25, 1.1), padRect = new THREE.BoxGeometry(0.6, 0.06, 1.3);
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
+    const x = -7.4 - 1.905 + i * 1.27, z = 2.9 + s * 2.4;
+    const leg = new THREE.Mesh(legGeo, leadMat), p = new THREE.Mesh(padRect, copper);
+    leg.position.set(x, T + 0.15, z);
+    p.position.set(x, T + 0.03, z);
+    parts.add(leg, p);
+  }
+  const g = new THREE.Group();
+  g.add(b.group, parts);
+  g.position.copy(D).multiplyScalar(-1); // the diode's die at the origin, the board about the middle of the view
+  return fitted(g, VIEW / 30);
+}
+
+/** The same diode up close, 3 mm across, cut open toward the camera in a three-quarter pose: the glass, the two metal
+ *  slugs and the die between them, its N and P halves meeting at the junction the zoom goes into next. It rocks a
+ *  little (`userData.rock`, the yaw it rocks about) instead of turning, so the cut never faces away. */
+function closeDiode(): THREE.Group {
+  const d = lyingDiode("cutaway", 1.5);
+  d.traverse((o) => {
+    // the model's glass (0.28) is near invisible on the night sky: thicker here, so the body reads
+    if (o instanceof THREE.Mesh && o.name === "body" && o.material instanceof THREE.MeshStandardMaterial) { o.material.opacity = 0.5; o.material.emissive.set(0x24343a); }
+  });
+  d.rotation.x = -0.5; // the cut, facing +z, tipped up toward the camera above
+  const g = fitted(d, VIEW / 4.2); // the 3.8 mm body a little wider than the view, its middle in it
+  g.userData.rock = -0.35;
   return g;
 }
 
-/** The same diode up close and cut open: the glass, the two metal slugs, and the die between them (its N and P halves). */
-function closeDiode(): THREE.Group {
-  return fitted(lyingDiode("cutaway", 30), 1.1 / 3.8);
-}
-
 /** packages/models' silicon: two cells of the diamond lattice each way, every atom bonded to its four neighbours,
- *  each bond's shared pair of electrons on it. 1 Å is 0.42 / 5.431 scene units. */
+ *  each bond's shared pair of electrons on it, in teal: electrons are teal in every figure. 1 Å is 0.42 / 5.431 units. */
 function crystal(): THREE.Group {
-  const c = siliconCrystal({ seed: 5, cells: 2 });
+  const c = siliconCrystal({ seed: 5, cells: 2, colors: { graphite: 0x9aa3b2, paper: new THREE.Color(ELECTRON).getHex() } });
   return fitted(c.group, 0.42 / c.a);
 }
 
@@ -177,10 +253,12 @@ export const mount: MountFigure = (el, { still }) => {
   const stops = [pedal(), board(), closeDiode(), crystal(), siAtom(), electronCloud()].map((g) => {
     const mats = own(g), holder = new THREE.Group();
     holder.add(g); scene.add(holder);
-    return { holder, inner: g, mats };
+    const rock = typeof g.userData.rock === "number" ? g.userData.rock : null;
+    if (rock !== null) g.rotation.y = rock;
+    return { holder, inner: g, mats, rock };
   });
 
-  let at = 0, playing = !still, raf = 0, last = performance.now(), shown = -1;
+  let at = 0, clock = 0, playing = !still, raf = 0, last = performance.now(), shown = -1;
   const place = (t: number) => {
     const i = Math.min(STOPS.length - 1, Math.floor(t)), f = t - i, k = ease(f);
     stops.forEach((s, j) => {
@@ -198,6 +276,8 @@ export const mount: MountFigure = (el, { still }) => {
       const b = document.createElement("b"), s = document.createElement("span");
       b.textContent = STOPS[now]!.name; s.textContent = `View ${STOPS[now]!.scale} across`;
       label.append(b, s);
+      const drawn = STOPS[now]!.drawn;
+      if (drawn) { const n = document.createElement("small"); n.textContent = drawn; label.append(n); }
       el.dataset.stop = String(now);
     }
   };
@@ -216,7 +296,9 @@ export const mount: MountFigure = (el, { still }) => {
       if (at > STOPS.length - 1 + 0.6) at = 0; // hold on the cloud a moment, then start again
       scrub.value = String(Math.min(at, STOPS.length - 1));
     }
-    for (const s of stops) s.inner.rotation.y += dt * 0.25;
+    clock += dt;
+    // each stop turns slowly; one with a pose to keep (the cut-open diode) rocks 15° either side of it instead
+    for (const s of stops) s.inner.rotation.y = s.rock === null ? s.inner.rotation.y + dt * 0.25 : s.rock + Math.sin(clock * 0.7) * 0.26;
     place(Math.min(at, STOPS.length - 1));
     render();
     if (playing) raf = requestAnimationFrame(tick);
