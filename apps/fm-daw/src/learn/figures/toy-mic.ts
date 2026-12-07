@@ -60,7 +60,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
         if (x === x0) g.moveTo(x, y); else g.lineTo(x, y);
       }
       g.stroke();
-      say(g, plugged ? "the signal: a voltage that copies the air's push" : "unplugged: no signal gets through", x0, tops[1]! + 10, { px: 13, color: pal.soft, align: "left" });
+      say(g, plugged ? "the signal: a voltage that copies the air's push" : "unplugged: no signal gets through", x0, tops[1]! + 10, { px: 12, color: pal.soft, align: "left" });
       // sound out: a speaker cone at the left, moved by the signal now, pushing air to the right
       const spX = x0 + 22, cone = spX + 6 + signal.ago(0) * 5;
       g.fillStyle = pal.line; g.fillRect(x0, tops[2]! + 34, 14, band - 50);

@@ -56,8 +56,11 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
           const [x, y] = v.at(p.x, p.y), tag = PART[ref] ?? ref;
           font(g, 12, 700);
           const tw = g.measureText(tag).width + 8, lx = Math.min(w - tw / 2 - 4, Math.max(tw / 2 + 4, x));
-          g.fillStyle = "rgba(11,14,20,.8)"; g.fillRect(lx - tw / 2, y - 27, tw, 17);
-          say(g, tag, lx, y - 18, { px: 12, weight: 700, color: LOOK.clayLit });
+          // above the pad, unless that would sit on the heading: then below it
+          g.fillStyle = "rgba(11,14,20,.8)";
+          const ty = y - 18 < 30 ? y + 18 : y - 18;
+          g.fillRect(lx - tw / 2, ty - 9, tw, 17);
+          say(g, tag, lx, ty, { px: 12, weight: 700, color: LOOK.clayLit });
         }
       }
       // straight lines: which pads are joined, drawn in as the pick comes in
