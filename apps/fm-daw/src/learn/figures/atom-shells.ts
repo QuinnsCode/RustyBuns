@@ -20,6 +20,7 @@ export const mount: MountFigure = (el, { still }) => {
     return f.dispose;
   }
   let model: AtomModel | null = null, shown = 99;
+  const shellCount = () => model?.shells.length ?? 0;
   const show = () => {
     if (!model) return;
     model.shells.forEach((s) => { s.points.visible = s.n <= shown; });
@@ -49,8 +50,8 @@ export const mount: MountFigure = (el, { still }) => {
   choice(f, "Element", PICK.map((id) => ({ id, words: id })), symbol, (id) => { symbol = id; build(); });
   build();
   shellInput = slider(f, {
-    label: "Shells shown", min: 1, max: model?.shells.length ?? 3, step: 1, value: shown,
-    show: (v) => `${v} of ${model?.shells.length ?? v}`,
+    label: "Shells shown", min: 1, max: shown, step: 1, value: shown,
+    show: (v) => `${v} of ${shellCount()}`,
     onInput: (v) => { shown = v; show(); },
   });
   frameLoop(f, still, (dt) => { stage.turn.yaw += dt * 0.25; stage.render(); });
