@@ -71,10 +71,14 @@ export class Sequencer {
    * Beat repeat: while > 0, the notes come from the slice of `repeat` beats it
    * was pressed in (on its grid), over and over. The transport runs on
    * underneath, so letting go lands where the song would have been, and a
-   * recorded stutter plays back on the same beats.
+   * recorded stutter plays back on the same beats. `repeat` is everyone's (the keys, the sesh); `trackRep`
+   * a Perform column's or a recorded lane's, for its own track only, and it wins over `repeat` there.
    */
   private repeat = 0;
   private repFrom = 0;
+  private trackRep = new Float64Array(TRACKS);
+  private trackRepFrom = new Float64Array(TRACKS);
+  private trackReps = 0;
   private notes: Note[][] = Array.from({ length: TRACKS }, () => []);
   private warped: Float64Array[] = Array.from({ length: TRACKS }, () => new Float64Array(0));
   private audible = new Uint8Array(TRACKS).fill(1);
@@ -204,12 +208,24 @@ export class Sequencer {
     this.warped[t] = w;
   }
 
-  /** Stutter: loop the current slice of `beats` (1, 1/2, 1/4...) until called with 0. */
-  setRepeat(beats: number) {
-    if (!(beats > 0) || beats > this.loopBeats) { this.repeat = 0; return; }
-    if (this.repeat === beats) return;
-    this.repeat = beats;
-    this.repFrom = Math.floor(this.pos / beats) * beats;
+  /** Stutter: loop the current slice of `beats` (1, 1/2, 1/4...) until called with 0; on `track` alone when given. */
+  setRepeat(beats: number, track = -1) {
+    const on = beats > 0 && beats <= this.loopBeats;
+    const from = on ? Math.floor(this.pos / beats) * beats : 0;
+    if (track < 0) {
+      if (!on) this.repeat = 0;
+      else if (this.repeat !== beats) { this.repeat = beats; this.repFrom = from; }
+      return;
+    }
+    if (track >= TRACKS || this.trackRep[track] === (on ? beats : 0)) return;
+    if (!on) { this.trackRep[track] = 0; this.trackReps--; return; }
+    if (this.trackRep[track] === 0) this.trackReps++;
+    this.trackRep[track] = beats; this.trackRepFrom[track] = from;
+  }
+  /** Every stutter lets go: everyone's and each track's. */
+  stopRepeats() {
+    this.repeat = 0;
+    this.trackRep.fill(0); this.trackReps = 0;
   }
 
   play(countInBeats = 0) {
@@ -228,7 +244,7 @@ export class Sequencer {
     // a recorded bend or stutter lets go with the transport, like a hand would
     for (let t = 0; t < TRACKS; t++) for (const l of this.lanes[t]) {
       if (l.i === LANE_BEND && l.last !== 0) this.engine.setBend(t, 0);
-      else if (l.i === LANE_STUTTER && l.last > 0) this.setRepeat(0);
+      else if (l.i === LANE_STUTTER && l.last > 0) this.setRepeat(0, t);
       l.last = NaN;
     }
   }
@@ -332,7 +348,7 @@ export class Sequencer {
         if (v === l.last) continue;
         l.last = v;
         if (l.i === LANE_BEND) this.engine.setBend(t, v);
-        else if (l.i === LANE_STUTTER) this.setRepeat(v);
+        else if (l.i === LANE_STUTTER) this.setRepeat(v, t);
         else this.engine.setParam(t, l.i, v);
       }
     }
@@ -347,31 +363,29 @@ export class Sequencer {
       const beat = Math.ceil(b0);
       if (beat < b1) this.engine.click((beat % L) % 4 === 0);
     }
-    if (this.repeat > 0) {
-      // where the slice is up to (synced LFOs follow it, so the wobble repeats too)
-      const r0 = this.repFrom + ((((b0 - this.repFrom) % this.repeat) + this.repeat) % this.repeat);
-      const end = this.repFrom + this.repeat;
-      this.engine.setBeat(r0);
-      if (r0 + span > end) {
-        this.fireRange(r0, end, bpf);
-        this.fireRange(this.repFrom, this.repFrom + Math.min(r0 + span - end, this.repeat), bpf);
-      } else this.fireRange(r0, r0 + span, bpf);
-    } else {
-      this.engine.setBeat(b0);
-      this.fireRange(b0, b1, bpf);
+    // where everyone's slice is up to (synced LFOs follow it, so the wobble repeats too)
+    this.engine.setBeat(this.repeat > 0 ? sliceAt(b0, this.repFrom, this.repeat) : b0);
+    for (let t = 0; t < TRACKS; t++) {
+      const own = this.trackReps > 0 && this.trackRep[t] > 0;
+      const rep = own ? this.trackRep[t] : this.repeat, from = own ? this.trackRepFrom[t] : this.repFrom;
+      if (rep > 0) {
+        const r0 = sliceAt(b0, from, rep), end = from + rep;
+        if (r0 + span > end) {
+          this.fireRange(t, r0, end, bpf);
+          this.fireRange(t, from, from + Math.min(r0 + span - end, rep), bpf);
+        } else this.fireRange(t, r0, r0 + span, bpf);
+      } else this.fireRange(t, b0, b1, bpf);
     }
     if (b1 >= L) { this.pos = b1 - L; this.touched.clear(); } else this.pos = b1;
     if (this.synced) this.pos = this.wrap(this.abs);
   }
 
-  private fireRange(b0: number, b1: number, bpf: number) {
+  private fireRange(t: number, b0: number, b1: number, bpf: number) {
+    if (!this.audible[t]) return;
     const L = this.loopBeats;
-    for (let t = 0; t < TRACKS; t++) {
-      if (!this.audible[t]) continue;
-      const ns = this.notes[t], w = this.warped[t];
-      for (let i = firstAtOrAfter(w, b0); i < ns.length && w[i] < b1; i++) this.fire(t, ns[i], bpf);
-      if (b1 > L) for (let i = 0; i < ns.length && w[i] < b1 - L; i++) this.fire(t, ns[i], bpf);
-    }
+    const ns = this.notes[t], w = this.warped[t];
+    for (let i = firstAtOrAfter(w, b0); i < ns.length && w[i] < b1; i++) this.fire(t, ns[i], bpf);
+    if (b1 > L) for (let i = 0; i < ns.length && w[i] < b1 - L; i++) this.fire(t, ns[i], bpf);
   }
 
   private fire(t: number, n: Note, bpf: number) {
@@ -382,6 +396,9 @@ export class Sequencer {
     this.hold(t, id, Math.max(1, Math.round(n.l / bpf)));
   }
 }
+
+/** Where a stutter of `rep` beats from `from` is up to when the transport is at `b`. */
+const sliceAt = (b: number, from: number, rep: number) => from + ((((b - from) % rep) + rep) % rep);
 
 /** Index of the first value >= x in a sorted array (length if none). */
 function firstAtOrAfter(a: Float64Array, x: number): number {
