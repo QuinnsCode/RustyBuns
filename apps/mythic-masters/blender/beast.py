@@ -1291,15 +1291,20 @@ def resolve(nodes, p):
 # in an eye-ish material that sit together: a white, its iris, pupil and glint) is shrunk about its biggest ball,
 # pushed back into the head along where it looks, ringed by a lid in the head's own flesh (heavier on top, so it
 # hoods the eye) and given an arched brow, unless the sheet already lays a ridge just above it. A sheet tunes it
-# with `eyes: {scale: 0.72, sink: 0.2, lids: true, brows: true, brow_mat}`, or turns it off with `eyes: false`.
+# with `eyes: {scale: 0.62, sink: 0.2, lids: true, brows: true, turn: 22, brow_mat}`, or turns it off with `eyes: false`.
 EYE_MATS = ("eye", "pupil", "glint", "white", "iris", "ring", "kohl")
-EYE_DEFAULTS = {"scale": 0.72, "sink": 0.2, "lids": True, "brows": True}
+# `turn`: sheets were drawn when eyes looked 37 degrees out to the side, so their pupils, irises and glints point
+# there; each eye's contents turn this many degrees in toward the nose about the eye's centre, to look along the gaze
+# (EYE_OUT, about 15 degrees out). The owner, 2026-12-06: the eyes looked away and were bug-eyed; relax them a bit.
+EYE_DEFAULTS = {"scale": 0.62, "sink": 0.2, "lids": True, "brows": True, "turn": 22}
+# How far out to its side an eye looks: the tangent of the turn from straight ahead (src/eyes.ts `gaze` has the same).
+EYE_OUT = 0.27
 
 
 def eye_gaze(c, r):
     """Where an eye looks, as src/eyes.ts has it: forward (+x), turned out to its side; on the centreline ahead."""
     side = 0 if abs(c.z) < r * 0.5 else math.copysign(1, c.z)
-    return Vector((1, 0, side * 0.75)).normalized(), side
+    return Vector((1, 0, side * EYE_OUT)).normalized(), side
 
 
 def head_mat(sheet, at):
@@ -1390,11 +1395,15 @@ def eye_faces(sheet, nodes):
     for n, ((i, side, at, c, size), members) in enumerate(eyes):
         g, gside = eye_gaze(c, size)
         r = size * scale
+        # the eye's contents turn in about its centre (about y, toward +x), the turn mirrored on the right eye
+        t = math.radians(cfg["turn"]) * gside
+        ct, st = math.cos(t), math.sin(t)
+        spin = lambda d: Vector((d.x * ct + d.z * st, d.y, d.z * ct - d.x * st))
         # the smaller ball's front sits `sink` of the old radius behind the old front, so an eye already set deep
         # in the head keeps showing, and one perched on the skin settles into it
         c2 = c + g * (size - r - size * sink)
         for (j, s, _, cm, _) in members:
-            adjust[(j, s)] = (c2 + (cm - c) * scale, scale)
+            adjust[(j, s)] = (c2 + spin(cm - c) * scale, scale)
         flesh = head_mat(sheet, at)
         if cfg["lids"]:
             extra.append(lid(f"lid{n}", c2, g, r, flesh))

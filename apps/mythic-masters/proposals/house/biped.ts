@@ -106,7 +106,7 @@ const BEASTS: Record<string, () => ReturnType<typeof biped>> = {
     hands: { size: 1.5, curl: 60 },
     head: { w: 0.34, tall: 0.95, long: 0.95, muzzle: 0.3, snout: 0.86, flat: 0.74, drop: 0.42, droop: 6, cheeks: 0.4 },
     jut: 0.3,
-    face: { eye: 0.3, wide: 36, high: 6, teeth: "fangs", tooth: 0.14, grin: 0.6, nose: "pad", mood: "fierce" },
+    face: { eye: 0.26, wide: 36, high: 6, teeth: "fangs", tooth: 0.14, grin: 0.6, nose: "pad", mood: "fierce" },
     pal: { body: [0.5, 0.3, 0.19], belly: [0.84, 0.68, 0.5], accent: [0.95, 0.89, 0.72], iris: [0.95, 0.62, 0.15], extra: { hooves: [0.3, 0.24, 0.2, 0.85, 0] } },
     skin: { pattern: "velvet", size: 0.18, contrast: 0.06 },
     trait: ({ head: h }) => [
