@@ -8,7 +8,7 @@
 // Preset: data-bias="-2" on the element, or mount(el, { still, bias: -2 }): volts, −5 to 0.65 (default 0).
 import * as THREE from "three";
 import { pnJunction } from "@rustybuns/models/atoms";
-import { dataNumber, figureFrame, legendItem, palette, setReadout, slider } from "./figure-ui.ts";
+import { dataNumber, figureFrame, legendItem, note, palette, setReadout, slider } from "./figure-ui.ts";
 
 const B_LO = -5, B_HI = 0.65;
 
@@ -115,10 +115,7 @@ export function mount(el: HTMLElement, opts: { still: boolean } & JunctionPreset
     renderer.domElement.setAttribute("aria-label", `An N/P junction at ${bias.toFixed(2)} volts: the depletion region is ${s.width.toFixed(2)} micrometres wide.`);
   };
   slider(f, { label: "Bias", min: B_LO, max: B_HI, step: 0.05, value: bias, show: (v) => `${v >= 0 ? "+" : ""}${v.toFixed(2)} V`, onInput: (v) => { bias = v; read(); render(); } });
-  const note = document.createElement("p");
-  note.className = "lf-note";
-  note.textContent = "Reverse bias (below 0) pulls carriers away and widens the region; forward bias pushes them in and narrows it.";
-  f.controls.append(note);
+  note(f, "Reverse bias (below 0) pulls carriers away and widens the region; forward bias pushes them in and narrows it.");
 
   let raf = 0, last = performance.now();
   const step = (now: number) => {

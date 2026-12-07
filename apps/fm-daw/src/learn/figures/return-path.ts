@@ -5,7 +5,7 @@
 // the trace grows, and its area is printed. The blend between the two ways is one pole (board-maths.ts `hugsTrace`),
 // a simplification that shows the trend, not a field solver.
 import { hugsTrace } from "./board-maths.ts";
-import { fit, LOOK, mountFrame, type Frame } from "./board-ui.ts";
+import { boardHeight, drawnFigure, fit, font, LOOK, type Drawing } from "./figure-ui.ts";
 import type { MountFigure } from "./index.ts";
 
 type P = [number, number];
@@ -68,7 +68,7 @@ export function loopArea(hz: number, slotLen: number): number {
 const hzText = (v: number) => { const f = 10 ** v; return f >= 1e6 ? `${(f / 1e6).toFixed(1)} MHz` : f >= 1e3 ? `${(f / 1e3).toFixed(1)} kHz` : `${f.toFixed(0)} Hz`; };
 
 export const mount: MountFigure = (el, { still }) => {
-  const draw = (f: Frame, sec: number) => {
+  const draw = (f: Drawing, sec: number) => {
     const { g, w, h } = f, hz = 10 ** f.values[0], slot = f.values[1];
     const narrow = w < 520, bf = fit(BOX, 10, narrow ? 38 : 24, w - 20, h - (narrow ? 48 : 34));
     const at = (p: P): P => [bf.px(p[0]), bf.py(p[1])];
@@ -92,32 +92,32 @@ export const mount: MountFigure = (el, { still }) => {
     for (const [p, say] of [[S, "chip"], [L, "load"]] as const) {
       const [x, y] = at(p);
       g.fillStyle = LOOK.ink; g.fillRect(x - 6, y - 6, 12, 12);
-      g.font = "700 11px system-ui,sans-serif"; g.textAlign = "center"; g.fillText(say, x, y + 20);
+      font(g, 11, 700); g.textAlign = "center"; g.fillText(say, x, y + 20);
     }
     // the scale, and what the numbers are now
     const [bx, by] = at([2, 2]);
     g.strokeStyle = LOOK.ink; g.lineWidth = 2; g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + 10 * bf.s, by); g.stroke();
-    g.font = "600 10px system-ui,sans-serif"; g.textAlign = "left"; g.fillStyle = LOOK.ink; g.fillText("10 mm", bx, by - 4);
-    g.font = "700 13px system-ui,sans-serif"; g.fillStyle = LOOK.ink;
+    font(g, 10, 600); g.textAlign = "left"; g.fillStyle = LOOK.ink; g.fillText("10 mm", bx, by - 4);
+    font(g, 13, 700); g.fillStyle = LOOK.ink;
     const a = hugsTrace(hz, KNEE);
     g.fillText(a > 0.7 ? "High frequency: the return hugs the trace" : a < 0.3 ? "Low frequency: the return takes the wide, short way" : "In between: the return is moving under the trace", 12, 15);
-    g.fillStyle = LOOK.clayLit; g.font = "600 12px system-ui,sans-serif";
+    g.fillStyle = LOOK.clayLit; font(g, 12, 600);
     const loop = `loop ${Math.round(loopArea(hz, slot))} mm²`;
     if (narrow) g.fillText(loop, 12, 31);
     else { g.textAlign = "right"; g.fillText(loop, w - 12, 15); }
   };
-  return mountFrame(el, {
+  return drawnFigure(el, {
     label: "A trace over a ground plane and its return current: spread out at low frequency, under the trace at high frequency, and forced round a slot cut in the plane, which makes the loop bigger.",
-    still,
+    still, height: boardHeight(el),
     controls: [
       { label: "Frequency", min: 1, max: 7, step: 0.05, value: 6, show: hzText },
       { label: "Slot in the plane", min: 0, max: 30, step: 1, value: 0, show: (v) => `${v} mm` },
     ],
     legend: [
-      { color: LOOK.clay, text: "trace (top copper)", line: true },
-      { color: LOOK.pine, text: "return current in the plane" },
-      { color: "#1d3a2f", text: "ground plane (bottom copper)" },
-      { color: LOOK.sky, text: "slot: no copper" },
+      { color: LOOK.clay, text: "trace (top copper)", mark: "line" },
+      { color: LOOK.pine, text: "return current in the plane", mark: "band" },
+      { color: "#1d3a2f", text: "ground plane (bottom copper)", mark: "band" },
+      { color: LOOK.sky, text: "slot: no copper", mark: "band" },
     ],
     draw,
   });

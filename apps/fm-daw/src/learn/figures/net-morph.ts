@@ -2,7 +2,7 @@
 // real board, with every pin a dot that travels from its place on the drawing to its line in the list to its pad. One
 // net glows the whole way, its copper too on the board. The netlist and the pads are the kit's own (q-dist.ts); the
 // schematic's places are drawn here, on a grid, the way a person would draw this circuit.
-import { fit, LOOK, mountFrame, type Frame } from "./board-ui.ts";
+import { boardHeight, drawnFigure, fit, font, LOOK, type Drawing } from "./figure-ui.ts";
 import type { MountFigure } from "./index.ts";
 import { qDist } from "./q-dist.ts";
 
@@ -39,7 +39,7 @@ export const mount: MountFigure = (el, { still }) => {
   const pins = nets.flatMap((n, row) => n.pins.map((name, col) => ({ name, row, col, pad: padOf.get(name) ?? null })));
   let auto = !still, lastT = 0, lastNet = -1, cycle = 0;
 
-  const draw = (f: Frame, sec: number) => {
+  const draw = (f: Drawing, sec: number) => {
     const { g, w, h } = f;
     if (auto) {
       if (Math.abs(f.values[0] - lastT) > 1e-6 || (lastNet >= 0 && f.values[1] !== lastNet)) auto = false;
@@ -97,7 +97,7 @@ export const mount: MountFigure = (el, { still }) => {
       // the op-amp
       const [ax, ay] = sch([30, 22]), [bx, by] = sch([30, 44]), [cx, cy] = sch([46, 33]);
       g.strokeStyle = LOOK.ink; g.fillStyle = LOOK.sky; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.lineTo(cx, cy); g.closePath(); g.fill(); g.stroke();
-      g.fillStyle = LOOK.dim; g.font = `600 ${Math.max(9, 2.4 * ss)}px system-ui,sans-serif`; g.textAlign = "center";
+      g.fillStyle = LOOK.dim; font(g, Math.max(9, 2.4 * ss), 600); g.textAlign = "center";
       g.fillText("U1", (ax + cx) / 2 + ss, (ay + by) / 2 + ss);
       // wires: a net with no name is drawn as lines from pin to pin; a named net as a label at each pin (no wire)
       for (const { n, i } of shown) {
@@ -106,7 +106,7 @@ export const mount: MountFigure = (el, { still }) => {
         g.strokeStyle = on ? LOOK.clayLit : LOOK.dim; g.lineWidth = on ? 2.5 : 1.2;
         if (!n.named) { g.beginPath(); ps.forEach(([x, y], j) => { if (j) { const [px] = ps[j - 1]; g.lineTo(px, y); g.lineTo(x, y); } else g.moveTo(x, y); }); g.stroke(); }
         else {
-          g.fillStyle = on ? LOOK.clayLit : LOOK.dim; g.font = `700 ${Math.max(8, 2.2 * ss)}px system-ui,sans-serif`;
+          g.fillStyle = on ? LOOK.clayLit : LOOK.dim; font(g, Math.max(8, 2.2 * ss), 700);
           for (const [x, y] of ps) g.fillText(n.name, x, y + (n.name === "GND" || n.name === "VREF" ? 3.6 : -1.6) * ss);
         }
       }
@@ -115,7 +115,7 @@ export const mount: MountFigure = (el, { still }) => {
     // the netlist's rows, in the middle of the way
     const listA = t <= 1 ? a : 1 - b;
     if (listA > 0.02) {
-      g.globalAlpha = listA; g.textAlign = "right"; g.font = `600 ${Math.max(9, Math.min(12, rowH * 0.75))}px system-ui,sans-serif`;
+      g.globalAlpha = listA; g.textAlign = "right"; font(g, Math.max(9, Math.min(12, rowH * 0.75)), 600);
       nets.forEach((n, row) => {
         const y = area.y + (row + 0.5) * rowH, on = row === pick.i;
         g.fillStyle = on ? LOOK.clayLit : LOOK.dim;
@@ -138,26 +138,26 @@ export const mount: MountFigure = (el, { still }) => {
     }
     g.globalAlpha = 1;
     // what is on screen, and the lit net's line of the netlist
-    g.textAlign = "left"; g.fillStyle = LOOK.ink; g.font = "700 14px system-ui,sans-serif";
+    g.textAlign = "left"; g.fillStyle = LOOK.ink; font(g, 14, 700);
     const stage = STAGES[Math.min(2, Math.round(t))];
     g.fillText(stage, 12, 16);
-    g.fillStyle = LOOK.clayLit; g.font = "600 12px system-ui,sans-serif";
+    g.fillStyle = LOOK.clayLit; font(g, 12, 600);
     const line = `${pick.n.named ? pick.n.name : `N${pick.i + 1}`}: ${pick.n.pins.join(", ")}`;
     g.fillText(line.length * 6.4 > w - 24 ? `${line.slice(0, Math.max(10, Math.floor((w - 40) / 6.4)))}…` : line, 12, 30);
-    if (t > 1.5) { g.textAlign = "right"; g.fillStyle = LOOK.dim; g.font = "500 11px system-ui,sans-serif"; g.fillText(`${board.box[2] - board.box[0]} × ${board.box[3] - board.box[1]} mm`, w - 12, 16); }
+    if (t > 1.5) { g.textAlign = "right"; g.fillStyle = LOOK.dim; font(g, 11, 500); g.fillText(`${board.box[2] - board.box[0]} × ${board.box[3] - board.box[1]} mm`, w - 12, 16); }
   };
-  return mountFrame(el, {
+  return drawnFigure(el, {
     label: "Q Dist's signal path as a schematic, then its netlist, then its real board; each pin moves from its place on the drawing to its line in the list to its pad, and one net glows in all three.",
-    still,
+    still, height: boardHeight(el),
     controls: [
       { label: "Schematic to board", min: 0, max: 2, step: 0.01, value: still ? 2 : 0, show: (v) => STAGES[Math.min(2, Math.round(v))] },
       { label: "Net", min: 0, max: shown.length - 1, step: 1, value: Math.max(0, shown.findIndex((s) => s.n.name === "VREF")), show: (v) => { const s = shown[Math.round(v)]; return s ? (s.n.named ? s.n.name : `N${s.i + 1}`) : ""; } },
     ],
     legend: [
-      { color: LOOK.clayLit, text: "the net you picked" },
-      { color: LOOK.ink, text: "a pin" },
-      { color: "rgba(201,138,75,.8)", text: "top copper", line: true },
-      { color: "rgba(91,143,214,.8)", text: "bottom copper", line: true },
+      { color: LOOK.clayLit, text: "the net you picked", mark: "band" },
+      { color: LOOK.ink, text: "a pin", mark: "band" },
+      { color: "rgba(201,138,75,.8)", text: "top copper", mark: "line" },
+      { color: "rgba(91,143,214,.8)", text: "bottom copper", mark: "line" },
     ],
     draw,
   });

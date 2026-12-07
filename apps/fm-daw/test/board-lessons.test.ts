@@ -12,9 +12,9 @@ describe("board maths", () => {
     expect(traceAmps(traceWidthMm(1, 10), 10)).toBeCloseTo(1, 6);
     expect(traceAmps(0.15, 10)).toBeCloseTo(0.6, 2);
   });
-  test("35 µm copper is about 0.49 mΩ a square; a 30 mm × 0.15 mm trace is 200 squares", () => {
-    expect(sheetMilliohms()).toBeCloseTo(0.491, 3);
-    expect(traceMilliohms(30, 0.15)).toBeCloseTo(98.3, 1);
+  test("35 µm copper is about 0.48 mΩ a square; a 30 mm × 0.15 mm trace is 200 squares", () => {
+    expect(sheetMilliohms()).toBeCloseTo(0.48, 6);
+    expect(traceMilliohms(30, 0.15)).toBeCloseTo(96, 6);
   });
   test("half the fast return current is within h of the trace, about 80 % within 3h", () => {
     expect(returnShare(1.5, 1.5)).toBeCloseTo(0.5, 6);

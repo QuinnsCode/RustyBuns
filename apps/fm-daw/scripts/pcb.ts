@@ -70,7 +70,8 @@ async function pcb(id: string): Promise<number> {
   // This tscircuit tags a capacitor's footprint "_polarized"/"_nonpolarized"; the parts list (src/kit/parts.ts) keys on the plain name.
   const bom = (await convertCircuitJsonToBomRows({ circuitJson: j })).map((r) => ({ ...r, footprint: r.footprint.replace(/_(non)?polarized$/, "") }));
   await Bun.write(join(out, "bom.csv"), convertBomRowsToCsv(bom));
-  await Bun.write(join(out, "pnp.csv"), convertCircuitJsonToPickAndPlaceCsv(j));
+  // The converter prints float noise in the rotation (-90.00000000000001): a fab should read -90. Rounds the last column.
+  await Bun.write(join(out, "pnp.csv"), convertCircuitJsonToPickAndPlaceCsv(j).replace(/,(-?\d+\.\d+)(\r?)$/gm, (_, deg: string, cr: string) => `,${Number(Number(deg).toFixed(6))}${cr}`));
   if (module) await Bun.write(join(out, "schematic.svg"), convertCircuitJsonToSchematicSvg(j));
   await gerbers(j, join(out, "gerbers"));
 
