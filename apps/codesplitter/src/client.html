@@ -159,9 +159,10 @@
   .gfiles { flex-basis: 100%; display: flex; gap: 4px 10px; flex-wrap: wrap; padding: 2px 0 4px; color: var(--muted); }
   .gfiles[hidden] { display: none; }
   .repohead .btn { padding: 2px 10px; }
-  .flow { display: inline-flex; gap: 4px; flex-wrap: wrap; padding-right: 8px; margin-right: 4px; border-right: 1px solid var(--border); }
-  .flow .btn { padding: 2px 9px; }
-  @media (max-width: 900px) { .flow .flow-step span { display: none; } }
+  /* The repo bar's usual path (#flow). Its own id: as `.flow` its wrap and right border also fell on every step row (#7032). */
+  #flow { display: inline-flex; gap: 4px; flex-wrap: wrap; padding-right: 8px; margin-right: 4px; border-right: 1px solid var(--border); }
+  #flow .btn { padding: 2px 9px; }
+  @media (max-width: 900px) { #flow .flow-step span { display: none; } }
   /* The branch you're editing on (#701): the switcher names it, and an orange bar says edits land there, not main. */
   .branch-pop > .panel { left: 0; right: auto; width: 320px; }
   #branch-switch span { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -359,9 +360,9 @@
   .ghacct { display: inline-flex; } .ghacct .btn:first-child { border-radius: 5px 0 0 5px; } .ghacct .btn:not(:first-child) { border-radius: 0; border-left: 0; padding-inline: 6px; } .ghacct .btn:last-child { border-radius: 0 5px 5px 0; }
   .ghacct .btn[data-gh-agent]:not(.on) { opacity: .55; }
   .ghacct.on .btn:first-child { opacity: 1; font-weight: 600; }
-  .flow { display: flex; align-items: center; margin: 6px 0 4px; }
-  .flow .ln { flex: 1; height: 2px; background: var(--border-2); min-width: 6px; } .flow .ln.done { background: #2f9e44; }
-  .flow button { display: grid; justify-items: center; gap: 3px; background: none; border: 0; padding: 2px; cursor: pointer; font: 500 10px/1 var(--mono); color: var(--faint); }
+  .flow { display: flex; align-items: flex-start; min-width: 0; margin: 6px 0 4px; }
+  .flow .ln { flex: 1; height: 2px; margin-top: 16px; background: var(--border-2); min-width: 6px; } .flow .ln.done { background: #2f9e44; }
+  .flow button { display: grid; justify-items: center; gap: 3px; min-width: min-content; text-align: center; background: none; border: 0; padding: 2px; cursor: pointer; font: 500 10px/1 var(--mono); color: var(--faint); }
   .flow button .dot { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid var(--border-2); background: var(--paper); }
   .flow button svg.lucide { width: 15px; height: 15px; vertical-align: 0; }
   .flow button.sel { color: var(--fg); } .flow button.sel .dot { box-shadow: 0 0 0 3px var(--select); }
@@ -2212,6 +2213,10 @@ function popover(btn) {
       let clip = 0;
       for (let p = panel.parentElement; p; p = p.parentElement) if (getComputedStyle(p).overflowX !== "visible") { clip = p.getBoundingClientRect().left; break; }
       if (panel.getBoundingClientRect().left < clip + 8) panel.classList.add("open-right");
+      // A wide panel (Ship) from a button mid-row fits neither way on a tablet: slide it back inside the window (#7032).
+      panel.style.translate = "";
+      const r = panel.getBoundingClientRect(), dx = Math.max(Math.min(0, innerWidth - 8 - r.right), 8 - r.left);
+      if (dx) panel.style.translate = `${dx}px 0`;
     }
     panel.querySelector("input")?.focus();
   });

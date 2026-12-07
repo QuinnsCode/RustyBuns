@@ -1,6 +1,7 @@
 // The app shell (src/shell.ts) on the studio's lobby (/jam.html) in headless Chrome: signed in, from the Green Room to
 // the lobby, the logo, settings and the account keep the same box, within 1px, under the same 64px bar; the room pill
-// sits in the name slot and the room mute in sound.
+// sits in the name slot and the room mute in sound. The name slot's first control stands one 8px gap right of the logo,
+// and in the gear room the tools slot is the scope's 44px button alone: a hidden busy chip takes no room (#7295).
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, noDraws, openTab, useBrowser, vite, waitFor } from "./browser-kit.ts";
@@ -12,6 +13,8 @@ useBrowser();
 const LOGIN = JSON.stringify({ name: "Ada", email: "ada@b.test", token: "x" });
 const SIGN_IN = `localStorage.setItem("qollab-studio.eqosys", "http://127.0.0.1:9"); localStorage.setItem("qollab-studio.login", ${JSON.stringify(LOGIN)})`;
 const BOXES = `[".qs-logo", ".qs-settings", ".qs-account", ".qs-shell"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); })`;
+// from the logo's right edge to the first control seen in the name slot, and the tools slot's width
+const SLOTS = `(() => { const logo = document.querySelector(".qs-logo").getBoundingClientRect().right; const first = [...document.querySelectorAll(".qs-name *")].map((e) => e.getBoundingClientRect()).find((r) => r.width > 0); return [Math.round(first.left - logo), Math.round(document.querySelector(".qs-tools").getBoundingClientRect().width)]; })()`;
 const SIGNED_IN = "!!document.querySelector('.qs-account .eq-who')";
 
 test.skipIf(!hasChrome)("Green Room to the studio lobby: the logo, settings and account stay in the same place", async () => {
@@ -30,7 +33,13 @@ test.skipIf(!hasChrome)("Green Room to the studio lobby: the logo, settings and 
   const off = green.map((b, i) => Math.max(...b.map((v, j) => Math.abs(v - jam[i]![j]!))));
   expect(Math.max(...off), JSON.stringify({ green, jam })).toBeLessThanOrEqual(1);
   expect(jam[3]![3]).toBe(64);
+  expect((await tab.eval<number[]>(SLOTS))[0], "logo to name").toBe(8);
   // the room mute in the sound slot mutes the room for you, as N does
   await tab.eval(`document.querySelector('.qs-sound button').click()`);
   expect(await tab.eval<string | null>(`document.querySelector('.qs-sound button').getAttribute('aria-pressed')`)).toBe("true");
+
+  // the gear room docks the scope in the tools slot
+  await load(chrome.cdp, tab, `${vite.url}studio.html`, 0);
+  await waitFor(tab, "the gear room", `!!document.querySelector('.qs-tools #q-scope') && !!document.querySelector('.qs-name #qs-way')`, 60_000);
+  expect(await tab.eval<number[]>(SLOTS), "logo to name, tools width").toEqual([8, 44]);
 });

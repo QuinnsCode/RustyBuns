@@ -594,13 +594,15 @@ const NEW_FOR = 30 * 86_400_000;
 // lucide: x.
 const SHUT = ["M18 6 6 18", "m6 6 12 12"];
 
-/** Home: codeSplitter up top, the ones you opened last, then a row a category (Games, Productivity, Business), each one folding shut,
+/** Home: a featured game up top (codeSplitter for someone in a studio, #7048), the ones you opened last, then a row a category (Games, Productivity, Business), each one folding shut,
  * yours first (most recent first), then the featured ones, then the rest in catalogue order; friends beside. */
-function Library({ apps, mine, unlocks, hub, side, now = Date.now() }: { apps: QApp[]; mine: Member | undefined; unlocks: Unlocks; hub: HubState | null; side: Side | null; now?: number }) {
+function Library({ apps, mine, unlocks, hub, side, maker = false, now = Date.now() }: { apps: QApp[]; mine: Member | undefined; unlocks: Unlocks; hub: HubState | null; side: Side | null; maker?: boolean; now?: number }) {
   const used = new Map(mine?.apps.map((a) => [a.app, a]));
   const recent = (a: QApp) => used.get(a.id)?.last_at ?? -1;
   const sorted = (list: QApp[]) => [...list].sort((a, b) => recent(b) - recent(a) || +!!b.featured - +!!a.featured);
-  const top = apps.find((a) => a.hero) ?? sorted(apps.filter((a) => a.featured))[0] ?? apps[0]!;
+  // A player came to play: their first card is a featured game, the one they played last first. "Git for agents" is for makers.
+  const featured = sorted(apps.filter((a) => a.featured));
+  const top = (maker && apps.find((a) => a.hero)) || featured.find((a) => a.kind === "game") || featured[0] || apps[0]!;
   const last = sorted(apps.filter((a) => used.has(a.id) && a.id !== top.id)).slice(0, 4);
   // New in the Library (#7047): a studio's game listed in the last 30 days that you haven't played yet, newest first, so it
   // isn't the 14th card of a sideways row on a phone. Once you've played it, it moves up to "Pick up where you left off".
@@ -798,7 +800,7 @@ function Visitors({ v }: { v: Counts }) {
 export type Tab = (typeof TABS)[number][0];
 export const tabOf = (v: unknown): Tab => TABS.find(([k]) => k === v)?.[0] ?? "library";
 
-export function Home({ apps = APPS, me, mine, hub, side, everyone, unlocks, counts, error, t0, tab, visitors, scale, studios, invites, invite, origin = "", ways, social = [], hosting, making }: { hosting?: Hosting; /** Came to make a game: the Studio tab's New game form is open. */ making?: boolean; /** The Account tab: how they sign in now, and the providers switched on here. */ ways?: Way[] | null; social?: string[]; invite?: { id: string; name: string; game?: string | null } | null; origin?: string; apps?: QApp[]; side?: Side | null; visitors?: Counts | null; scale?: Load | null; studios?: Studio[] | null; invites?: Invite[] | null; counts: Map<string, number>; me: Me; mine: Member | undefined; hub: HubState | null; everyone: Member[] | null; unlocks: Unlocks; error?: string; t0: number; tab: Tab }) {
+export function Home({ maker, apps = APPS, me, mine, hub, side, everyone, unlocks, counts, error, t0, tab, visitors, scale, studios, invites, invite, origin = "", ways, social = [], hosting, making }: { /** In a studio: Home's first card is codeSplitter, not a game. */ maker?: boolean; hosting?: Hosting; /** Came to make a game: the Studio tab's New game form is open. */ making?: boolean; /** The Account tab: how they sign in now, and the providers switched on here. */ ways?: Way[] | null; social?: string[]; invite?: { id: string; name: string; game?: string | null } | null; origin?: string; apps?: QApp[]; side?: Side | null; visitors?: Counts | null; scale?: Load | null; studios?: Studio[] | null; invites?: Invite[] | null; counts: Map<string, number>; me: Me; mine: Member | undefined; hub: HubState | null; everyone: Member[] | null; unlocks: Unlocks; error?: string; t0: number; tab: Tab }) {
     const tabs = TABS.filter(([k]) => !ADMIN_TABS.has(k) || everyone);
   const asked = hub?.incoming.length ?? 0;
   return (
@@ -818,7 +820,7 @@ export function Home({ apps = APPS, me, mine, hub, side, everyone, unlocks, coun
         </div>
 
         <div className="body">
-        {tab === "library" && <Library apps={apps} mine={mine} unlocks={unlocks} hub={hub} side={side ?? null} />}
+        {tab === "library" && <Library apps={apps} mine={mine} unlocks={unlocks} hub={hub} side={side ?? null} maker={maker} />}
 
         {tab === "achievements" && <><h2>Achievements</h2><Achievements apps={apps} unlocks={unlocks} /></>}
 
