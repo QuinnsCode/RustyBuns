@@ -36,6 +36,9 @@ export const FIGURES = {
   "fet-channel": () => import("./fet-channel.ts"),
   "tube-emission": () => import("./tube-emission.ts"),
   "clip-compare": () => import("./clip-compare.ts"),
+  "junction-form": () => import("./junction-form.ts"),
+  "diode-clip": () => import("./diode-clip.ts"),
+  avalanche: () => import("./avalanche.ts"),
 } satisfies Record<string, () => Promise<{ mount: MountFigure }>>;
 
 export type FigureId = keyof typeof FIGURES;
