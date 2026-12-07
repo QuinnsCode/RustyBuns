@@ -1,7 +1,8 @@
 // An Explore lesson (#7361), walked in headless Chrome over CDP at phone width: on the door's Learn board the "What's
 // inside a part" card, marked Explore, lists its five lessons in their own order, and clicking the first opens
 // the lesson page (toy, steps, Try it, real version: no maths, no problem set), its toy plays (switch the wire off and
-// the flow stops), and "Want the real version?" opens the electron lesson.
+// the flow stops), and "Want the real version?" opens the electron lesson; then back by the page's Learn link to the
+// Circuits card, its six lessons in order, the resistor toy's meter, and on to Ohm's law.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
@@ -47,6 +48,28 @@ test.skipIf(!hasChrome)("open an Explore lesson from the Learn board, play its t
     await page(`(setTimeout(() => document.querySelector(".lc-real a[data-real]").click(), 0), 0)`);
     await until("the real version", "!!window.qlearn && window.qlearn.state().lesson === 'electron'");
     expect((await page<{ level: string }>("qlearn.state()")).level).toBe("path");
+
+    // back to the board by the page's own link, then the Circuits card: its lessons in order, and one of them played
+    await page(`(setTimeout(() => document.querySelector("a.lc-back").click(), 0), 0)`);
+    await until("the board again", `!!document.querySelector('.sector[data-sector=learn] .lb-skip, .lb-path[data-path="explore-ee"]:not(.soon)')`);
+    await page(`(document.querySelector(".lb-skip")?.click(), 0)`);
+    await until("the Circuits card", `!!document.querySelector('.lb-path[data-path="explore-ee"]:not(.soon)')`);
+    const ee = await page<string[]>(`(() => {
+      const d = document.querySelector('.lb-path[data-path="explore-ee"]'); d.open = true;
+      return [...d.querySelectorAll("a[data-lesson]")].map((a) => a.dataset.lesson);
+    })()`);
+    expect(ee).toEqual(["explore-push-flow", "explore-resistor", "explore-row-side", "explore-capacitor", "explore-decibels", "explore-speaker"]);
+    await page(`(setTimeout(() => document.querySelector('.lb-path[data-path="explore-ee"] a[data-lesson="explore-resistor"]').click(), 0), 0)`);
+    await until("the resistor lesson", "!!window.qlearn && window.qlearn.state().lesson === 'explore-resistor'");
+    // the toy: a resistor three times as big lets the same 4.5 V drive a third of the current
+    const meter = `document.querySelector('.lc-big[data-figure-id="toy-resist"]')`;
+    await until("the resistor toy", `${meter}.dataset.figure === "on"`);
+    expect(await page<string>(`${meter}.querySelector(".lf-read").textContent`)).toContain("13.6 mA");
+    await page(`${meter}.querySelector('.lf-seg button[data-id="1000"]').click()`);
+    expect(await page<string>(`${meter}.querySelector(".lf-read").textContent`)).toContain("4.5 mA");
+    expect(await page<number>("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
+    await page(`(setTimeout(() => document.querySelector(".lc-real a[data-real]").click(), 0), 0)`);
+    await until("the resistor's real version", "!!window.qlearn && window.qlearn.state().lesson === 'ohms-law'");
   } finally {
     await tab.close();
   }
