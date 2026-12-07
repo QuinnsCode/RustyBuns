@@ -5,8 +5,7 @@
 // boards-b-maths.ts (qDistPower) from the circuit; the table below says which one each net sits at, and why.
 import { traceMilliohms } from "./board-maths.ts";
 import { meterReads, qDistPower } from "./boards-b-maths.ts";
-import { fit, LOOK, mountFrame, type Frame } from "./board-ui.ts";
-import { ELECTRON } from "./figure-ui.ts";
+import { boardHeight, drawnFigure, ELECTRON, fit, font, LOOK, type Drawing } from "./figure-ui.ts";
 import type { MountFigure } from "./index.ts";
 import { qDist } from "./q-dist.ts";
 
@@ -51,7 +50,7 @@ export const mount: MountFigure = (el, { still }) => {
   let auto = !still, last = -1, lastSec = 0, cycle = 0;
   const red = { x: 0, y: 0 }, black = { x: gnd.x, y: gnd.y };
 
-  const draw = (f: Frame, sec: number) => {
+  const draw = (f: Drawing, sec: number) => {
     const { g, w, h } = f;
     const dt = Math.min(0.1, Math.max(0, sec - lastSec)); lastSec = sec;
     if (auto) {
@@ -99,26 +98,26 @@ export const mount: MountFigure = (el, { still }) => {
     const [v, why] = VOLTS[s.n.name] ?? [null, "no DC path"];
     const mohm = squares.get(s.i) ?? 0;
     const reading = volts ? (v === null ? "floats" : `${v.toFixed(2)} V DC`) : `${mohm < 1 ? "< 1" : mohm.toFixed(0)} mΩ: beep`;
-    g.fillStyle = LOOK.clayLit; g.font = `700 ${narrow ? 15 : 17}px ui-monospace,monospace`; g.textAlign = "left"; g.textBaseline = "middle";
+    g.fillStyle = LOOK.clayLit; font(g, narrow ? 15 : 17, 700); g.textAlign = "left"; g.textBaseline = "middle";
     g.fillText(reading, mx + 10, my + 14);
-    g.fillStyle = LOOK.dim; g.font = "500 12px system-ui,sans-serif";
+    g.fillStyle = LOOK.dim; font(g, 12, 500);
     const label = volts ? why : `${s.n.named ? s.n.name : s.n.pins.slice(0, 2).join(", ")}: same net`;
     g.fillText(label, mx + 10, my + 34);
     g.textBaseline = "alphabetic";
   };
-  return mountFrame(el, {
+  return drawnFigure(el, {
     label: "Q Dist's board with a meter's red and black probes on one net at a time, reading continuity or its DC voltage",
-    still, minHeight: 300, draw,
+    still, height: boardHeight(el, 300), draw,
     controls: [
       { label: "Net", min: 0, max: shown.length - 1, step: 1, value: 0, show: (i) => { const n = shown[Math.round(i)]?.n; return n ? (n.named ? n.name : `${n.pins[0]} …`) : ""; } },
       { label: "Meter", min: 0, max: 1, step: 1, value: still ? 1 : 0, show: (m) => (m >= 0.5 ? "volts, 9 V in" : "continuity, power off") },
     ],
     legend: [
-      { color: LOOK.clayLit, text: "the net under test" },
-      { color: LOOK.clay, text: "red probe (+)", line: true },
-      { color: ELECTRON, text: "black probe (COM, −)", line: true },
-      { color: LOOK.top, text: "top copper" },
-      { color: LOOK.bottom, text: "bottom copper" },
+      { color: LOOK.clayLit, text: "the net under test", mark: "band" },
+      { color: LOOK.clay, text: "red probe (+)", mark: "line" },
+      { color: ELECTRON, text: "black probe (COM, −)", mark: "line" },
+      { color: LOOK.top, text: "top copper", mark: "band" },
+      { color: LOOK.bottom, text: "bottom copper", mark: "band" },
     ],
   });
 };
