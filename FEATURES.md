@@ -1160,6 +1160,17 @@ Learn's Computer engineering path has four lessons on how a circuit becomes a bo
 
 </details>
 
+### Learn how it works: from a bare board to a note
+
+Five more lessons end Learn's Computer engineering path, from a bare board to Q Keys playing a note. "Soldering: how metal joins metal" shows a good joint and a cold one side by side as the iron heats them, with the safety lines first. "Testing a board before and after power" puts a meter's probes on Q Dist's real board, net by net: continuity with the power off, then the voltage each net must show on 9 V. "A microcontroller: a computer on one chip" shows the clock, the program, a pin's two transistors and a key matrix scanned row by row, with the ghost key that diodes stop. "From a smooth voltage to numbers and back" samples a tone into steps: drag the sample rate and the bits, and push a tone past half the rate to hear it fold down. "Firmware: from a key press to a note" follows one press through the bounce, the scan, the debounce and the MIDI wire to Q Keys' gate.
+
+<details><summary>More</summary>
+
+- The numbers are worked in `src/learn/figures/boards-b-maths.ts` and checked by `test/learn-boards-b-maths.test.ts`: Q Dist's first-power voltages and current (D3's drop from the sim's Schottky model, the TL071's typical 1.4 mA), a pad's heat, an LED's resistor, a converter's step and best SNR, an alias, and Q Keys' firmware sums (the same integer maths as `firmware/keys/keys.c`).
+- Q Keys has no key matrix and no USB: it gets MIDI on a DIN-style opto input and is programmed over UPDI. The lessons say so, and mark the keyboard in the matrix and firmware figures as an example one.
+
+</details>
+
 ### Learn how it works: transistors, tubes and clipping
 
 Solid-state physics has four more lessons: "How does a transistor amplify?" (the BJT), "How does a field switch a current?" (the FET), "How does a vacuum tube amplify?" and "Why do tubes and transistors distort differently?". Each opens on a picture you can move. A transistor cut open pours electrons from emitter to collector as you turn up the base current. A MOSFET's channel lights up as the gate passes its threshold. A tube's cathode boils off electrons that the grid steers to the plate, and they stop when you cut the heater. One sine goes through a tube stage and a transistor stage side by side, with each one's harmonics as bars. Each lesson has worked numbers from our own gear and a check on Q Amp or Q Builder.

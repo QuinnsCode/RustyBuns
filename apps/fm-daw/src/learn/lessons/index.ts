@@ -19,3 +19,8 @@ export { lesson as schematicNetlist } from "./schematic-netlist.ts";
 export { lesson as layoutRouting } from "./layout-routing.ts";
 export { lesson as groundPlanes } from "./ground-planes.ts";
 export { lesson as fabFiles } from "./fab-files.ts";
+export { lesson as soldering } from "./soldering.ts";
+export { lesson as boardTest } from "./board-test.ts";
+export { lesson as microcontroller } from "./microcontroller.ts";
+export { lesson as adcDac } from "./adc-dac.ts";
+export { lesson as firmware } from "./firmware.ts";
