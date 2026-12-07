@@ -38,6 +38,7 @@
     "./fire": "./src/fire.ts",
     "./drums": "./src/drums.ts",
     "./pedals": "./src/pedals.ts",
+    "./atoms": "./src/atoms.ts",
     "./flora": "./src/flora.ts",
     "./character": "./src/character.ts",
     "./human": "./src/human.ts",
