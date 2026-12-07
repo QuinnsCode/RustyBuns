@@ -211,6 +211,7 @@ export const mount: MountFigure = (el, { still }) => {
   choice(f, "Amp", AMPS, ampId, (x) => { ampId = x; show(); });
   note(f, "Ohms and watts are our gear list's: nominal ohms, not each box's real lowest impedance. Between its ratings the rack amp's watts are estimated. Equal boxes only.");
   show();
+  el.dataset.figure = "on";
   // each run's dashes advance by its own current × dt: 5 px a second per amp, and fast (at least 150) under the floor
   frameLoop(f, still, (dt) => {
     const total = segs.reduce((m, sg) => Math.max(m, sg.amps), 0), boost = stackLoad(boxId, count, wiring, ampId).under && total > 0 ? Math.max(1, 30 / total) : 1;
