@@ -1,4 +1,4 @@
-//! packages/util/src/dmath.ts (re-exported as src/dmath.ts) line for line: fdlibm's kernels in plain + - * /, so native, wasm and every JS engine agree on
+//! packages/util/src/dmath.ts line for line: fdlibm's kernels in plain + - * /, so native, wasm and every JS engine agree on
 //! every bit. Rust never fuses a multiply-add unasked, and these never call the platform libm.
 
 /// |(x, z)|: sqrt(x² + z²), exact everywhere.

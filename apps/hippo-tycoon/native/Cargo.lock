@@ -9,3 +9,10 @@ version = "0.1.0"
 [[package]]
 name = "hippo_sim"
 version = "0.1.0"
+dependencies = [
+ "rb_core",
+]
+
+[[package]]
+name = "rb_core"
+version = "0.1.0"

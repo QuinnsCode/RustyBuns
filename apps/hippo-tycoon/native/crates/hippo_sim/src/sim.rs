@@ -2,6 +2,7 @@
 //! arithmetic in the same order, so the state agrees bit for bit.
 use crate::math::{between, cos_sin, int_between, js_round, len, next, pick};
 use crate::rules::*;
+use rb_core::hash::Fnv;
 
 #[derive(Clone, Copy, Default)]
 pub struct Input { pub mv: f64, pub gulp: bool, pub bellow: bool }
@@ -178,11 +179,8 @@ impl State {
 
     // ---- hash.ts ---------------------------------------------------------
     pub fn hash(&self) -> u32 {
-        let mut h: u32 = 0x811c_9dc5;
-        let mut mix = |n: f64| {
-            let mut v = js_round(n * 10000.0) as i64 as u32;      // `| 0`, then `>>>` as unsigned
-            for _ in 0..4 { h ^= v & 0xff; h = h.wrapping_mul(0x0100_0193); v >>= 8; }
-        };
+        let mut h = Fnv::new();
+        let mut mix = |n: f64| h.bytes(js_round(n * 10000.0) as i64 as u32); // `| 0`, then `>>>` as unsigned, low byte first
         mix(self.tick as f64); mix(self.rng as i32 as f64); mix(self.next_id as f64); mix(self.spawn_cd as f64);
         mix(self.burst as f64); mix(if self.over { 1.0 } else { 0.0 });
         for c in &self.hippos {
@@ -191,7 +189,7 @@ impl State {
         }
         for d in &self.drops { mix(d.id as f64); mix(d.kind as f64); mix(d.x); mix(d.y); mix(d.vx); mix(d.vy); mix(d.age as f64); }
         for k in &self.slicks { mix(k.id as f64); mix(k.x); mix(k.y); mix(k.life as f64); }
-        h
+        h.0
     }
 }
 
