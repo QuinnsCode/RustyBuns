@@ -23,6 +23,12 @@ export const FIGURES = {
   "toy-lamps": () => import("./toy-lamps.ts"),
   "toy-resist": () => import("./toy-resist.ts"),
   "toy-swing": () => import("./toy-swing.ts"),
+  // the making boards track (#7423), each on the real Q Dist board but toy-melt
+  "toy-nets": () => import("./toy-nets.ts"),
+  "toy-route": () => import("./toy-route.ts"),
+  "toy-layers": () => import("./toy-layers.ts"),
+  "toy-films": () => import("./toy-films.ts"),
+  "toy-melt": () => import("./toy-melt.ts"),
   // the sound and signals track (#7422)
   "toy-air": () => import("./toy-air.ts"),
   "toy-mic": () => import("./toy-mic.ts"),

@@ -16,6 +16,11 @@ import { lesson as rowSide } from "./explore/row-side.ts";
 import { lesson as capacitor } from "./explore/capacitor.ts";
 import { lesson as decibels } from "./explore/decibels.ts";
 import { lesson as speaker } from "./explore/speaker.ts";
+import { lesson as schematic } from "./explore/schematic.ts";
+import { lesson as route } from "./explore/route.ts";
+import { lesson as layers } from "./explore/layers.ts";
+import { lesson as fab } from "./explore/fab.ts";
+import { lesson as solder } from "./explore/solder.ts";
 import { lesson as sound } from "./explore/sound.ts";
 import { lesson as mic } from "./explore/mic.ts";
 import { lesson as gain } from "./explore/gain.ts";
@@ -48,6 +53,8 @@ export interface ExploreLesson {
 export const EXPLORE_LESSONS: readonly ExploreLesson[] = [
   electricity, conductors, silicon, diode, squash,
   pushFlow, resistor, rowSide, capacitor, decibels, speaker,
+  // Make a board (#7423)
+  schematic, route, layers, fab, solder,
   // Make it loud (#7422)
   sound, mic, gain, hum, filter,
 ];
