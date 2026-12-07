@@ -28,7 +28,7 @@ export const lesson: ConceptLesson = {
       term: { word: "Schottky diode", means: "a diode made of a metal on a semiconductor, with no PN junction: a low forward drop, and fast because no minority carriers are stored in it." } },
     { say: "A small change of voltage on top of the working point gives a small change of current. Their ratio is the diode's slope resistance, n·Vt/I: 25.9 Ω at 1 mA for an ideal diode, and half that at 2 mA. The more current, the lower it is, so a conducting diode holds its voltage almost still.",
       term: { word: "slope resistance", means: "the small-signal resistance of a diode at its working point: a small change of voltage divided by the change of current it causes. Also called dynamic resistance." } },
-    { say: "In a pedal, two diodes back to back across the signal cut the wave at their forward drop, on the top and the bottom. Germanium cuts low (a quieter, softer sound), silicon near 0.6 V, LEDs high (louder and more open). A Schottky would cut lower still. How soft the cut sounds depends on how wide the knee is next to the clipping level." },
+    { say: "In a pedal, two diodes back to back across the signal cut the wave at their forward drop, on the top and the bottom. Germanium cuts low (a quieter, softer sound), silicon near 0.6 V, LEDs high (louder and more open). A Schottky cuts lower still: Q Dist and Q Drive take one in their clipper socket. How soft the cut sounds depends on how wide the knee is next to the clipping level." },
   ],
   maths: [
     { say: "Shockley's diode equation, with Vt = kT/q:", formula: math(v("I"), o("="), Is, row(o("("), sup(v("e"), frac(v("V"), nVt)), o("−"), n(1), o(")"))) },
@@ -46,7 +46,7 @@ export const lesson: ConceptLesson = {
       { say: "The voltage that current needs:", formula: math(v("V"), o("="), n("45.3"), u("mV"), o("×"), v("ln"), frac(sci("3.4", -3), sci("2.52", -9)), o("="), n("45.3"), u("mV"), o("×"), n("14.12"), o("≈"), n("0.639"), u("V")) },
       { say: "Put that back in: I = (4 − 0.639) / 1000 = 3.36 mA, and the voltage moves by less than a millivolt:", formula: math(v("V"), o("="), n("45.3"), u("mV"), o("×"), v("ln"), frac(sci("3.36", -3), sci("2.52", -9)), o("≈"), n("0.639"), u("V")) },
     ],
-    answer: "The top is cut at about 0.64 V, and the bottom at −0.64 V. Q Amp's solver gives 0.639 V for the same circuit. With 3.4 mA in the diode, the cut sits above the \"0.6 V\" rule of thumb. Swapped for germanium the same sum gives about 0.34 V, for red LEDs 1.83 V, and for Schottkys 0.22 V.",
+    answer: "The top is cut at about 0.64 V, and the bottom at −0.64 V. Q Amp's solver gives 0.639 V for the same circuit, and 0.224 V with the Schottky swapped into D1. With 3.4 mA in the diode, the cut sits above the \"0.6 V\" rule of thumb. Swapped for germanium the same sum gives about 0.34 V, for red LEDs 1.83 V, and for Schottkys 0.22 V.",
   },
   problems: [
     { ask: "An ideal diode (n = 1) passes 1 mA at 0.600 V. About how much does it pass at 0.660 V?", answer: "60 mV is just over one decade (59.6 mV), so about ten times more: 10^(60 / 59.6) ≈ 10.2 mA." },
@@ -56,9 +56,9 @@ export const lesson: ConceptLesson = {
     { ask: "In Q Dist, LEDs cut the wave at 1.83 V and silicon at 0.64 V. How much louder, in decibels, are the LED's clipped peaks?", answer: "The ratio is 1.83 / 0.64 ≈ 2.86. In decibels: 20 × log₁₀ 2.86 ≈ 20 × 0.456 ≈ 9.1 dB louder." },
     { ask: "Why does germanium clipping sound softer than an LED's, even though both have an exponential knee?", answer: "Compare the width of each knee to the clipping level. Germanium (n = 1.3) needs 1.3 × 59.6 ≈ 77 mV for ten times the current, which is about a quarter of its 0.34 V level. A red LED (n = 2) needs about 119 mV, but that is only about a fifteenth of its 1.83 V level. So, next to the wave's size, germanium's turn into clipping is far more gradual." },
   ],
-  check: { say: "Open Q Amp and switch on Q Drive, then open its board. Click D1 (the pair drawn pointing both ways) and swap it from silicon to germanium, then to LED, and play the riff each time. The card reads out each peak: germanium lowest and softest, LEDs highest and most open, silicon between. Those are the forward drops of this lesson.", href: "/amp.html" },
+  check: { say: "Open Q Amp and switch on Q Drive, then open its board. Click D1 (the pair drawn pointing both ways) and swap it from silicon to Schottky, then germanium, then LED, and play the riff each time. The card reads out each peak: the Schottky lowest, then germanium, silicon, and LEDs highest and most open. Those are the forward drops of this lesson.", href: "/amp.html" },
   why: { say: "Why does the current grow exponentially as the barrier falls? That is the PN junction: the barrier is q(Vbi − V), and only the carriers with enough energy from heat get over it. One stop down.", lesson: "pn-junction" },
-  gear: { say: "Q Dist's clipper: D1 and D2 after R4 cut the wave at their forward drop. In Q Amp's clipper sockets the swaps are silicon (1N4148), germanium (1N34A), red LED and MOSFET; the Schottky (B5819W) is in the sound wall's builds.", href: "/amp.html" },
+  gear: { say: "Q Dist's clipper: D1 and D2 after R4 cut the wave at their forward drop. In Q Amp's clipper sockets the swaps are silicon (1N4148), germanium (1N34A), Schottky (B5819W), red LED and MOSFET. Put the Schottky in D1 and the cut drops to about 0.22 V, the lowest of them all.", href: "/amp.html" },
   canNow: "use Shockley's equation to find a diode's drop, its slope resistance and where a clipper cuts the wave",
   readMore: [
     { name: "MIT OpenCourseWare 6.012: Microelectronic Devices and Circuits (the diode's I-V)", href: "https://ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2005/" },

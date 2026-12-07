@@ -1265,6 +1265,17 @@ Three Solid-state physics lessons answer "why does a pedal clip?" one layer at a
 
 </details>
 
+### Hear a Schottky in Q Dist and Q Drive
+
+The clipping diodes of Q Dist and Q Drive take a Schottky now, next to silicon, germanium, a red LED and a MOSFET. It cuts lowest of them all: about 0.22 V with 4 V in, against silicon's 0.64 V. So the diode-drop lesson's fourth diode is one you can play.
+
+<details><summary>More</summary>
+
+- The part is a B5819W (`SCHOTTKY_JUNCTION` in `apps/fm-daw/src/circuit/tscircuit.ts`, the one the sound wall's gate diode uses too). It is `schottky` in `CLIPPERS` (`src/circuit/circuits.ts`), so the board view's socket menu, the kit's `bom.csv` and a remade board's part number all carry it. `qamp.swap("D1", "schottky")` does it from a probe.
+- `test/clipper-swaps.test.ts` solves Q Dist's clipper with each swap part and checks where it cuts.
+
+</details>
+
 ### Learn how it works: op-amps, buffers, tone stacks, clipping and the pedal floor
 
 The Electrical engineering path reaches the gear you play, with five lessons: what an op-amp does, why pedals have buffers and how gain adds up, how a tone stack shapes the sound, where a pedal clips and why it sounds the way it does, and why the order of pedals matters. Each opens on a picture you can play with. An op-amp is a seesaw with a huge lever: its feedback holds the two inputs level while the output wave grows. A pickup sags under a load and goes dull on a long cable, then stands back up behind a buffer. Q Brit 3's tone stack bends under its real Bass, Mid and Treble knobs. One sine rises into Q Dist's diodes and Q Drive's, hard against soft, with the harmonics beside each. And Q Dist's blocks light up in turn, with the wave after each. The worked examples use our own boards' part values: Q Dist's gain of 100, its diodes' 0.64 V, the tone stack's 11.7 dB scoop, and 3.32 mA for each of our pedals.

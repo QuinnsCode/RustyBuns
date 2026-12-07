@@ -33,12 +33,13 @@ export type BoardId = keyof typeof BOARDS;
 /** What can sit in a clipper socket: the part (a `DIODE_PARTS` number, '' for none) and its junction. */
 const diode = (part: string): { part: string; junction: Junction } => {
   const junction = DIODE_PARTS[part];
-  if (!junction) throw new Error(`no diode part `);
+  if (!junction) throw new Error(`no diode part ${part}`);
   return { part, junction };
 };
 export const CLIPPERS = {
   silicon: { label: "Silicon", note: "about 0.6 V, a sharp knee", ...diode("1N4148") },
   germanium: { label: "Germanium", note: "about 0.3 V, soft and early", ...diode("1N34A") },
+  schottky: { label: "Schottky", note: "about 0.2 V, the lowest cut", ...diode("B5819W") },
   led: { label: "LED", note: "about 1.7 V, louder and more open", ...diode("LED-RED-3MM") },
   mosfet: { label: "MOSFET", note: "about 1.2 V, the softest knee", ...diode("BS170") },
   none: { label: "None", note: "an empty socket: the op-amp clips on its own", part: "", junction: null },
