@@ -10,6 +10,7 @@ import { mountPalette } from "@rustybuns/util/palette";
 import { learnDone, markLessonDone } from "../lessons-done.ts";
 import { DOOR, ICON, iconSvg, learnPathOf } from "../paths.ts";
 import { CONCEPT_IDS, conceptHref, conceptOf, type ConceptLesson } from "./concept.ts";
+import { EXPLORE_IDS, exploreOf, type ExploreLesson } from "./explore.ts";
 import { FIGURES, type FigureId } from "./figures/index.ts";
 
 // lucide (ISC): arrow-down-to-dot, wrench, sparkles, book-open, arrow-left, external-link, circle-help
@@ -48,8 +49,10 @@ const watch = new IntersectionObserver((seen) => {
     else if (!f.want && f.dispose) { f.dispose(); f.dispose = null; host.dataset.figure = "off"; }
   }
 }, { rootMargin: "120px" });
-function figure(id: FigureId, cls: string): HTMLElement {
+function figure(id: FigureId, cls: string, presets: Readonly<Record<string, string>> = {}): HTMLElement {
   const host = el("div", `lc-figure ${cls}`);
+  // a figure's presets are its data attributes (the top of each figure file says which it reads)
+  for (const [k, v] of Object.entries(presets)) host.dataset[k] = v;
   host.dataset.figureId = id; host.dataset.figure = "off";
   live.set(host, { id, dispose: null, want: false });
   watch.observe(host);
@@ -60,10 +63,7 @@ function figure(id: FigureId, cls: string): HTMLElement {
 function draw(l: ConceptLesson): HTMLElement {
   const main = el("main", "lc");
   main.dataset.lesson = l.id;
-  const head = el("header", "lc-head"), back = el("a", "lc-back");
-  back.href = DOOR; back.append(icon(BACK, 16), "Learn");
-  const kicker = el("p", "lc-kicker", `${learnPathOf(l.path)?.name ?? "Learn"} · about ${l.minutes} min`);
-  head.append(back, kicker, el("h1", undefined, l.title));
+  const head = header(l.path, l.minutes, l.title);
 
   const wonder = el("section", "lc-wonder");
   wonder.dataset.part = "wonder";
@@ -73,7 +73,7 @@ function draw(l: ConceptLesson): HTMLElement {
   for (const s of l.steps) {
     const li = el("li");
     li.append(el("p", undefined, s.say));
-    if (s.term) { const t = el("p", "lc-term"), d = el("dfn", undefined, s.term.word); t.append(icon(BOOK, 16), d, `: ${s.term.means}`); li.append(t); }
+    if (s.term) li.append(termOf(s.term));
     if (s.figure) li.append(figure(s.figure, "lc-step-figure"));
     ol.append(li);
   }
@@ -118,18 +118,73 @@ function draw(l: ConceptLesson): HTMLElement {
   for (const r of l.readMore) { const li = el("li"), a = el("a", undefined, r.name); a.href = r.href; a.target = "_blank"; a.rel = "noopener"; a.append(icon(OUT, 14)); li.append(a); ul.append(li); }
   more.append(ul);
 
+  main.append(head, wonder, steps, maths, worked, problems, checkS, close, more, finishRow(l.id));
+  return main;
+}
+
+/** The last row: "I finished this lesson", which marks it done and turns into "Lesson done". */
+function finishRow(id: string): HTMLElement {
   const end = el("footer", "lc-finish");
   const finish = () => {
-    markLessonDone(l.id);
+    markLessonDone(id);
     end.replaceChildren();
     const p = el("p", "lc-done"); p.innerHTML = iconSvg(ICON.done, 20); p.append("Lesson done");
     const a = el("a", "lc-go"); a.href = DOOR; a.append(icon(BACK), "Back to Learn");
     end.append(p, a);
   };
-  if (learnDone().includes(l.id)) finish();
+  if (learnDone().includes(id)) finish();
   else { const b = el("button", "lc-go"); b.type = "button"; b.dataset.finish = ""; b.append(icon(ICON.done), "I finished this lesson"); b.addEventListener("click", finish); end.append(b); }
+  return end;
+}
 
-  main.append(head, wonder, steps, maths, worked, problems, checkS, close, more, end);
+/** The lesson's head: the way back, its path and minutes, its title. */
+function header(path: string, minutes: number, title: string): HTMLElement {
+  const head = el("header", "lc-head"), back = el("a", "lc-back");
+  back.href = DOOR; back.append(icon(BACK, 16), "Learn");
+  head.append(back, el("p", "lc-kicker", `${learnPathOf(path)?.name ?? "Learn"} · about ${minutes} min`), el("h1", undefined, title));
+  return head;
+}
+
+/** A new word, explained the first time. */
+function termOf(term: { word: string; means: string }): HTMLElement {
+  const t = el("p", "lc-term"), d = el("dfn", undefined, term.word);
+  t.append(icon(BOOK, 16), d, `: ${term.means}`);
+  return t;
+}
+
+// ---- an Explore lesson (explore.ts): the toy, short steps each with a picture, Try it, and its real version ----
+function drawExplore(l: ExploreLesson): HTMLElement {
+  const main = el("main", "lc lc-explore");
+  main.dataset.lesson = l.id;
+  main.dataset.level = "explore";
+
+  const toy = el("section", "lc-wonder");
+  toy.dataset.part = "toy";
+  toy.append(figure(l.toy.figure, "lc-big"), el("p", "lc-wonder-say", l.toy.say));
+
+  const steps = section("steps", "Step by step"), ol = el("ol");
+  for (const s of l.steps) {
+    const li = el("li");
+    li.append(el("p", undefined, s.say));
+    if (s.term) li.append(termOf(s.term));
+    li.append(figure(s.figure, "lc-step-figure", s.set));
+    ol.append(li);
+  }
+  steps.append(ol);
+
+  const tryS = section("try", "Try it"), go = el("a", "lc-go");
+  go.href = l.tryIt.href; go.append(icon(WRENCH), "Open it");
+  tryS.append(el("p", undefined, l.tryIt.say), go);
+
+  const close = el("section", "lc-close");
+  close.dataset.part = "real";
+  const real = el("div", "lc-card lc-real"), twin = conceptOf(l.real.lesson);
+  real.append(el("h3", undefined, "Want the real version?"), el("p", undefined, l.real.say));
+  if (twin) { const a = el("a", "lc-link"); a.href = conceptHref(twin.id); a.dataset.real = twin.id; a.append(icon(DOWN, 16), twin.title); real.append(a); }
+  else { const p = el("p", "lc-soon"); p.dataset.real = l.real.lesson; p.append(icon(SOON, 14), "The real version is coming soon"); real.append(p); }
+  close.append(real);
+
+  main.append(header(l.path, l.minutes, l.title), toy, steps, tryS, close, finishRow(l.id));
   return main;
 }
 
@@ -140,16 +195,19 @@ function missing(): HTMLElement {
   return main;
 }
 
-const asked = check(oneOf(CONCEPT_IDS), new URLSearchParams(location.search).get("lesson"));
-const lesson = asked === null ? null : conceptOf(asked);
-document.body.append(lesson ? draw(lesson) : missing());
+const asked = check(oneOf([...CONCEPT_IDS, ...EXPLORE_IDS]), new URLSearchParams(location.search).get("lesson"));
+const concept = asked === null ? null : conceptOf(asked), young = asked === null ? null : exploreOf(asked);
+const lesson = concept ?? young;
+document.body.append(concept ? draw(concept) : young ? drawExplore(young) : missing());
 if (lesson) document.title = `${lesson.title} · Qollab Studio Learn`;
 
 const state = () => ({
   lesson: lesson?.id ?? null,
+  level: young ? "explore" : concept ? "path" : null,
+  real: young?.real.lesson ?? null,
   parts: [...document.querySelectorAll<HTMLElement>("[data-part]")].map((s) => s.dataset.part),
   figures: [...live].map(([host, f]) => ({ id: f.id, state: host.dataset.figure, stop: host.dataset.stop ?? null })),
-  why: lesson?.why.lesson ?? null,
+  why: concept?.why.lesson ?? null,
   done: lesson ? learnDone().includes(lesson.id) : false,
   still,
 });
