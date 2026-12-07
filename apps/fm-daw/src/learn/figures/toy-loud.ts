@@ -4,7 +4,7 @@
 // that level (peak 0.3 at the top, a hundred times smaller in swing at 0 dB), and moving the slider while it plays
 // glides it to the new level. The squares grow smoothly to each new step. Preset: data-db (0 to 40, default 20).
 import { dataNumber, HOLE, note, palette, setReadout, slider } from "./figure-ui.ts";
-import { playButton, say, toyFrame, toyHeight } from "./toy-kit.ts";
+import { fadeOut, playButton, say, toyFrame, toyHeight } from "./toy-kit.ts";
 
 const TOP = 40, PEAK = 0.3, TONE_HZ = 262;
 /** The tone's swing at `db`: +10 dB is ten times the power, which is about 3.16 times the swing. */
@@ -43,13 +43,15 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   // ---- hear it: a soft tone at the level picked ----
   let ctx: AudioContext | null = null, gain: GainNode | null = null, osc: OscillatorNode | null = null;
   slider(f, { label: "Turn it up", min: 0, max: TOP, step: 10, value: db, show: (v) => (v === 0 ? "0 dB" : `+${v} dB`), onInput: (v) => {
-    db = v; read(); redraw();
+    db = v; if (opts.still) shown = db; read(); redraw();
     if (ctx && gain) gain.gain.setTargetAtTime(gainAt(db), ctx.currentTime, 0.05);
   } });
+  const stop = () => { if (ctx) fadeOut(ctx, gain, osc); gain = null; osc = null; };
   playButton(f, "Play the tone", () => {
     ctx ??= new AudioContext();
     void ctx.resume();
-    try { osc?.stop(); } catch { /* already over */ }
+    // the tone already playing fades out under the new one, never cut off
+    stop();
     const t = ctx.currentTime;
     gain = ctx.createGain();
     gain.gain.setValueAtTime(0, t);
@@ -61,9 +63,9 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     osc.start(t);
     osc.stop(t + 3);
     el.dataset.played = String(Number(el.dataset.played ?? "0") + 1);
-  });
+  }, stop);
   f.onDispose(() => { try { osc?.stop(); } catch { /* not started */ } void ctx?.close(); });
-  note(f, "Each square has ten times the area of the one inside it, drawn to scale; the smallest at +40 dB is too small to see. At 0 dB the tone is very quiet: turn your speakers up a little first.");
+  note(f, "Each square has ten times the area of the one inside it, drawn to scale; the smallest at +40 dB is too small to see. Start with your volume low: +40 dB is ten thousand times the power of 0 dB.");
   read();
   redraw();
   el.dataset.figure = "on";

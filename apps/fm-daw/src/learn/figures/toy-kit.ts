@@ -78,37 +78,57 @@ export function alongLoop(corners: readonly [number, number][], s: number): [num
   return corners[0]!;
 }
 
-
 /** A lamp at (x, y), radius r, glowing from 0 (dark) to 1 (full), with its name above it. */
 export function lamp(g: CanvasRenderingContext2D, pal: Palette, x: number, y: number, r: number, glow: number, name = "lamp") {
   const k = Math.min(1, Math.max(0, glow));
   if (k > 0) {
     const grad = g.createRadialGradient(x, y, r * 0.2, x, y, r * 3.2);
-    grad.addColorStop(0, `rgba(255, 214, 150, ${0.9 * k})`);
-    grad.addColorStop(1, "rgba(255, 214, 150, 0)");
+    grad.addColorStop(0, `${pal.lamp}e6`);
+    grad.addColorStop(1, `${pal.lamp}00`);
+    g.globalAlpha = k;
     g.fillStyle = grad;
     g.beginPath(); g.arc(x, y, r * 3.2, 0, 6.283); g.fill();
+    g.globalAlpha = 1;
   }
-  g.fillStyle = k > 0 ? `rgb(${Math.round(60 + 195 * k)}, ${Math.round(60 + 160 * k)}, ${Math.round(60 + 90 * k)})` : pal.panel;
+  g.fillStyle = pal.panel;
   g.strokeStyle = pal.soft;
   g.lineWidth = 2;
-  g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill(); g.stroke();
+  g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
+  if (k > 0) { g.globalAlpha = k; g.fillStyle = pal.lamp; g.fill(); g.globalAlpha = 1; }
+  g.stroke();
   g.beginPath(); g.moveTo(x - r * 0.6, y + r * 0.2); g.lineTo(x - r * 0.2, y - r * 0.4); g.lineTo(x + r * 0.2, y + r * 0.2); g.lineTo(x + r * 0.6, y - r * 0.4); g.stroke();
   if (name) say(g, name, x, y - r - 12, { color: pal.text });
 }
 
-/** A battery standing up at x from `top` to `bottom`: + (clay) on top, − (teal) below, `words` to its right. */
-export function battery(g: CanvasRenderingContext2D, pal: Palette, x: number, top: number, bottom: number, words: string) {
+/** A battery standing up at x from `top` to `bottom`: + (clay) on top, − (teal) below (the other way when `flip`),
+ *  `words` to its right. */
+export function battery(g: CanvasRenderingContext2D, pal: Palette, x: number, top: number, bottom: number, words: string, flip = false) {
   const bw = 26, mid = (top + bottom) / 2;
   g.fillStyle = pal.panel;
   g.strokeStyle = pal.soft;
   g.lineWidth = 2;
   g.beginPath(); g.roundRect(x - bw / 2, top, bw, bottom - top, 6); g.fill(); g.stroke();
-  g.fillStyle = HOLE; g.fillRect(x - bw / 2 + 3, top + 3, bw - 6, (bottom - top) / 2 - 3);
-  g.fillStyle = ELECTRON; g.fillRect(x - bw / 2 + 3, mid, bw - 6, (bottom - top) / 2 - 3);
-  say(g, "+", x, top + (bottom - top) / 4, { px: 18, weight: 700, color: pal.bg });
-  say(g, "−", x, bottom - (bottom - top) / 4, { px: 18, weight: 700, color: pal.bg });
+  g.fillStyle = flip ? ELECTRON : HOLE; g.fillRect(x - bw / 2 + 3, top + 3, bw - 6, (bottom - top) / 2 - 3);
+  g.fillStyle = flip ? HOLE : ELECTRON; g.fillRect(x - bw / 2 + 3, mid, bw - 6, (bottom - top) / 2 - 3);
+  say(g, flip ? "−" : "+", x, top + (bottom - top) / 4, { px: 18, weight: 700, color: pal.bg });
+  say(g, flip ? "+" : "−", x, bottom - (bottom - top) / 4, { px: 18, weight: 700, color: pal.bg });
   if (words) say(g, words, x + bw / 2 + 8, mid, { color: pal.text, align: "left" });
+}
+
+/** A resistor lying along a wire at (x, y), `w` wide: a zigzag in a rounded body, warm (clay) as `heat` goes from 0
+ *  to 1, with `words` above it. */
+export function resistor(g: CanvasRenderingContext2D, pal: Palette, x: number, y: number, w: number, heat: number, words: string) {
+  g.fillStyle = pal.panel; g.strokeStyle = pal.soft; g.lineWidth = 2;
+  g.beginPath(); g.roundRect(x - w / 2, y - 14, w, 28, 8); g.fill();
+  if (heat > 0) { g.globalAlpha = Math.min(1, heat); g.fillStyle = HOLE; g.fill(); g.globalAlpha = 1; }
+  g.stroke();
+  g.strokeStyle = pal.text; g.beginPath();
+  for (let i = 0; i <= 8; i++) {
+    const px = x - w / 2 + 10 + (i / 8) * (w - 20), py = y + (i === 0 || i === 8 ? 0 : i % 2 ? -7 : 7);
+    if (i) g.lineTo(px, py); else g.moveTo(px, py);
+  }
+  g.stroke();
+  say(g, words, x, y - 30, { color: pal.text });
 }
 
 /** Wire: a thick copper line through `pts`, each run a [from, to] pair. */
@@ -137,21 +157,36 @@ export function arrow(g: CanvasRenderingContext2D, x0: number, y0: number, x1: n
   g.beginPath(); g.moveTo(x1, y1); g.lineTo(x1 - hd * Math.cos(a - 0.45), y1 - hd * Math.sin(a - 0.45)); g.lineTo(x1 - hd * Math.cos(a + 0.45), y1 - hd * Math.sin(a + 0.45)); g.closePath(); g.fill();
 }
 
-/** A Play button in its own row of the frame's controls, calling `play` on a click; it is freed on dispose. */
-export function playButton(f: Frame, words: string, play: () => void): HTMLButtonElement {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.dataset.play = "";
-  // lucide (ISC): play
-  b.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>';
-  b.append(words);
-  b.addEventListener("click", play);
+/** Play and Stop buttons in one row of the frame's controls; each click calls `play` or `stop`; freed on dispose. */
+export function playButton(f: Frame, words: string, play: () => void, stop?: () => void): HTMLButtonElement {
   const row = document.createElement("div");
   row.className = "lf-seg";
-  row.append(b);
+  const button = (svg: string, text: string, fn: () => void, data: string) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset[data] = "";
+    b.innerHTML = svg;
+    b.append(text);
+    b.addEventListener("click", fn);
+    f.onDispose(() => b.removeEventListener("click", fn));
+    row.append(b);
+    return b;
+  };
+  // lucide (ISC): play, square
+  const b = button('<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>', words, play, "play");
+  if (stop) button('<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="5" y="5" rx="2"/></svg>', "Stop", stop, "stop");
   f.controls.append(row);
-  f.onDispose(() => b.removeEventListener("click", play));
   return b;
+}
+
+/** Fades a sound's gain to nothing over about a tenth of a second, then stops its source: a sound never cuts off dead. */
+export function fadeOut(ctx: AudioContext, gain: GainNode | null, src: AudioScheduledSourceNode | null) {
+  if (!gain || !src) return;
+  const t = ctx.currentTime;
+  gain.gain.cancelScheduledValues(t);
+  gain.gain.setValueAtTime(gain.gain.value, t);
+  gain.gain.setTargetAtTime(0, t, 0.03);
+  try { src.stop(t + 0.2); } catch { /* already over */ }
 }
 
 /** Electrons evenly spaced `gap` apart along an open path `pts`, moved `off` px along it (off grows: they go from the

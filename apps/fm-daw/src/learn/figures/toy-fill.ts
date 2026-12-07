@@ -6,7 +6,7 @@
 // step by step from the push left across the resistor; the drawing is not to scale and says so. A trace under it draws
 // the push across the plates. Presets: data-ohms="4700|22000" (default 4700), data-mode="fill|empty" (default fill).
 import { choice, dataPick, ELECTRON, HOLE, legendItem, note, palette, setReadout } from "./figure-ui.ts";
-import { battery, flowDots, history, say, toyFrame, toyHeight, traceLine, wires } from "./toy-kit.ts";
+import { battery, flowDots, history, resistor, say, toyFrame, toyHeight, traceLine, wires } from "./toy-kit.ts";
 
 const VOLTS = 9, FARADS = 100e-6, SIZES = ["4700", "22000"] as const, SPEED = 90, DOTS = 10;
 const ohmsText = (r: string) => `${Number(r) / 1000} kΩ`;
@@ -33,15 +33,12 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
       read();
     },
     draw: ({ ctx: g, w, h }) => {
-      const x0 = w * 0.14, x1 = w * 0.8, y0 = h * 0.16, y1 = h * 0.62, ym = (y0 + y1) / 2;
+      const x0 = w * 0.14, x1 = w * 0.8, y0 = h * 0.16, y1 = h * 0.6, ym = (y0 + y1) / 2;
       const bt = ym - h * 0.08, bb = ym + h * 0.08, gap = 9, pw = Math.min(90, w * 0.2), rx = (x0 + x1) / 2, rw = Math.min(100, w * 0.22);
       wires(g, [[[x0, filling ? bt : bb], [x0, y0], [x1, y0], [x1, ym - gap]], [[x1, ym + gap], [x1, y1], [x0, y1], [x0, bb]]]);
       flowDots(g, [[x0, bb], [x0, y1], [x1, y1], [x1, ym + gap]], off);
       flowDots(g, [[x1, ym - gap], [x1, y0], [x0, y0], [x0, filling ? bt : bb]], off);
-      // the resistor
-      g.fillStyle = pal.panel; g.strokeStyle = pal.soft; g.lineWidth = 2;
-      g.beginPath(); g.roundRect(rx - rw / 2, y0 - 13, rw, 26, 8); g.fill(); g.stroke();
-      say(g, `resistor ${ohmsText(size)}`, rx, y0 - 28, { color: pal.text });
+      resistor(g, pal, rx, y0, rw, 0, `resistor ${ohmsText(size)}`);
       // the capacitor: two plates and the gap between them
       g.fillStyle = pal.text;
       g.fillRect(x1 - pw / 2, ym - gap - 4, pw, 4);
@@ -63,6 +60,13 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   });
   legendItem(f, ELECTRON, "dot", "electron (− charge)");
   legendItem(f, HOLE, "plus", "+ left where electrons were pulled off");
+  // reduced motion: no frames run, so a change shows the last 8 s since it, the plates (nearly) settled
+  const settle = () => {
+    if (!opts.still) return;
+    const from = v, to = filling ? VOLTS : 0, tau = ohms() * FARADS;
+    past.fill((ago) => (ago > 7.9 ? from : to + (from - to) * Math.exp(-(7.9 - ago) / tau)));
+    v = past.vals[past.vals.length - 1]!;
+  };
   let said = "";
   const read = () => {
     const t = `${v.toFixed(1)} V|${(Math.abs(amps()) * 1000).toFixed(2)} mA`;
@@ -70,8 +74,8 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     said = t;
     setReadout(f, [["Across the plates", `${v.toFixed(1)} V`], ["Flow", `${(Math.abs(amps()) * 1000).toFixed(2)} mA`]]);
   };
-  choice(f, "Battery", [{ id: "fill", words: "Fill" }, { id: "empty", words: "Empty" }], filling ? "fill" : "empty", (id) => { filling = id === "fill"; read(); redraw(); });
-  choice(f, "Resistor", SIZES.map((id) => ({ id, words: ohmsText(id) })), size, (id) => { size = id; read(); redraw(); });
+  choice(f, "Battery", [{ id: "fill", words: "Fill" }, { id: "empty", words: "Empty" }], filling ? "fill" : "empty", (id) => { filling = id === "fill"; settle(); read(); redraw(); });
+  choice(f, "Resistor", SIZES.map((id) => ({ id, words: ohmsText(id) })), size, (id) => { size = id; settle(); read(); redraw(); });
   note(f, "Not to scale: real electrons are far too small to see, and the plates hold far more of them. The timing is real: a 100 µF capacitor filling through these resistors takes this long.");
   read();
   redraw();

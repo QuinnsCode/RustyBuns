@@ -4,7 +4,7 @@
 // resistor lets the same push drive less current. The electrons (teal) creep round as fast as the current lets them;
 // not to scale, and the picture says so. Presets: data-ohms="100|330|1000" (default 330), data-push (volts, default 4.5).
 import { choice, dataNumber, dataPick, ELECTRON, HOLE, legendItem, note, palette, setReadout, slider } from "./figure-ui.ts";
-import { battery, flowDots, say, toyFrame, toyHeight, wires } from "./toy-kit.ts";
+import { battery, flowDots, resistor, say, toyFrame, toyHeight, wires } from "./toy-kit.ts";
 
 const MAX = 9, SIZES = ["100", "330", "1000"] as const, SPEED = 60;
 const ohmsText = (r: number) => (r >= 1000 ? `${r / 1000} kΩ` : `${r} Ω`);
@@ -28,14 +28,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
       flowDots(g, [[x0, bb], [x0, y1], [x1, y1], [x1, y0], [x0, y0], [x0, bt]], off);
       // the resistor: warm with the heat it makes, up to 0.81 W
       const heat = (push * amps()) / (MAX * full);
-      g.fillStyle = pal.panel; g.strokeStyle = pal.soft; g.lineWidth = 2;
-      g.beginPath(); g.roundRect(rx - rw / 2, y0 - 14, rw, 28, 8); g.fill();
-      g.globalAlpha = Math.min(1, heat); g.fillStyle = HOLE; g.fill(); g.globalAlpha = 1;
-      g.stroke();
-      g.strokeStyle = pal.text; g.lineWidth = 2; g.beginPath();
-      for (let i = 0; i <= 8; i++) { const x = rx - rw / 2 + 10 + (i / 8) * (rw - 20), y = y0 + (i % 2 ? -7 : 7) * (i === 0 || i === 8 ? 0 : 1); if (i) g.lineTo(x, y); else g.moveTo(x, y); }
-      g.stroke();
-      say(g, `resistor ${ohmsText(ohms())}`, rx, y0 - 30, { color: pal.text });
+      resistor(g, pal, rx, y0, rw, heat, `resistor ${ohmsText(ohms())}`);
       battery(g, pal, x0, bt, bb, `battery ${push.toFixed(1)} V`);
       // the meter: a dial on the right side of the loop, full scale 90 mA
       g.fillStyle = pal.bg; g.strokeStyle = pal.soft; g.lineWidth = 2;
@@ -53,9 +46,11 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   });
   legendItem(f, ELECTRON, "dot", "electron (− charge)");
   legendItem(f, HOLE, "band", "warm: the resistor turns some energy to heat");
+  // reduced motion: no frames run, so a change shows the needle already at its reading
+  const settle = () => { if (opts.still) needle = amps() / full; };
   const read = () => setReadout(f, [["Resistor", ohmsText(ohms())], ["Push", `${push.toFixed(1)} V`], ["Flow", `${(amps() * 1000).toFixed(1)} mA`]]);
-  choice(f, "Resistor", SIZES.map((id) => ({ id, words: ohmsText(Number(id)) })), size, (id) => { size = id; read(); redraw(); });
-  slider(f, { label: "Push", min: 0, max: MAX, step: 1.5, value: push, show: (v) => `${v.toFixed(1)} V · ${Math.round(v / 1.5)} AA`, onInput: (v) => { push = v; read(); redraw(); } });
+  choice(f, "Resistor", SIZES.map((id) => ({ id, words: ohmsText(Number(id)) })), size, (id) => { size = id; settle(); read(); redraw(); });
+  slider(f, { label: "Push", min: 0, max: MAX, step: 1.5, value: push, show: (v) => `${v.toFixed(1)} V · ${Math.round(v / 1.5)} AA`, onInput: (v) => { push = v; settle(); read(); redraw(); } });
   note(f, "Not to scale: real electrons are far too small to see and creep far more slowly. A real resistor is about the size of a grain of rice.");
   read();
   redraw();

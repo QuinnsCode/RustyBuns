@@ -3,19 +3,19 @@
 // so it shoves the cone out and holds it there: one click, then silence. A swinging push shoves it out and pulls it in
 // over and over, and the cone pushes the air into waves of sound. Pitch sets how many swings a second. Play makes the
 // sound (a buzz at the pitch picked, or for a steady push one click in and one out), starting only on the click, at a
-// peak of 0.25. The cone's swing on screen is slowed right down and the note says so. Presets: data-kind="steady|swing"
+// peak of 0.2. The cone's swing on screen is slowed right down and the note says so. Presets: data-kind="steady|swing"
 // (default swing), data-hz (60 to 600, default 110).
 import { choice, dataNumber, dataPick, ELECTRON, HOLE, legendItem, note, palette, setReadout, slider } from "./figure-ui.ts";
-import { playButton, say, toyFrame, toyHeight } from "./toy-kit.ts";
+import { fadeOut, playButton, say, toyFrame, toyHeight } from "./toy-kit.ts";
 
-const LO = 60, HI = 600, PEAK = 0.25;
+const LO = 60, HI = 600, PEAK = 0.2;
 
 export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   let swing = (dataPick(el, "kind", ["steady", "swing"] as const) ?? "swing") === "swing";
   let hz = dataNumber(el, "hz", LO, HI) ?? 110;
   const pal = palette();
   // the picture's swing: slowed to a few a second, still faster for a higher pitch; out = where the cone is (0 to 1)
-  let phase = opts.still ? Math.PI / 2 : 0, out = swing ? 0 : 1, rings = 0;
+  let phase = opts.still ? Math.PI / 2 : 0, out = swing && !opts.still ? 0 : 1, rings = 0;
   const shown = () => 0.6 + (hz / HI) * 3;
 
   const { f, redraw } = toyFrame(el, {
@@ -63,45 +63,52 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   legendItem(f, ELECTRON, "line", "push the other way");
   const read = () => setReadout(f, [["Push", swing ? "swinging" : "steady"], ["Pitch", swing ? `${Math.round(hz)} swings a second` : "none: no swing"]]);
   // ---- hear it ----
-  let ctx: AudioContext | null = null, osc: OscillatorNode | null = null, src: AudioBufferSourceNode | null = null;
-  const stop = () => {
-    for (const n of [osc, src]) { try { n?.stop(); } catch { /* already over */ } }
-    osc = null; src = null;
-  };
-  choice(f, "Push", [{ id: "steady", words: "Steady" }, { id: "swing", words: "Swinging" }], swing ? "swing" : "steady", (id) => { swing = id === "swing"; stop(); read(); redraw(); });
+  let ctx: AudioContext | null = null, gain: GainNode | null = null, src: AudioScheduledSourceNode | null = null, osc: OscillatorNode | null = null;
+  // the sound playing fades out (Stop, a new Play, a new push), never cut off
+  const stop = () => { if (ctx) fadeOut(ctx, gain, src); gain = null; src = null; osc = null; };
+  // reduced motion: no frames run, so a change shows the cone where it settles (pushed out)
+  const settle = () => { if (opts.still) out = 1; };
+  choice(f, "Push", [{ id: "steady", words: "Steady" }, { id: "swing", words: "Swinging" }], swing ? "swing" : "steady", (id) => { swing = id === "swing"; stop(); settle(); read(); redraw(); });
   slider(f, { label: "Pitch", min: LO, max: HI, step: 10, value: hz, show: (v) => `${Math.round(v)} a second`, onInput: (v) => {
-    hz = v; read(); redraw();
+    hz = v; settle(); read(); redraw();
     if (ctx && osc) osc.frequency.setTargetAtTime(hz, ctx.currentTime, 0.03);
   } });
   playButton(f, "Play it", () => {
     ctx ??= new AudioContext();
     void ctx.resume();
     stop();
-    const t = ctx.currentTime, gain = ctx.createGain();
-    gain.connect(ctx.destination);
+    const t = ctx.currentTime, g = ctx.createGain();
+    g.connect(ctx.destination);
     if (swing) {
-      gain.gain.setValueAtTime(0, t);
-      gain.gain.setTargetAtTime(PEAK, t, 0.01);
-      gain.gain.setTargetAtTime(0, t + 1.5, 0.04);
+      // a sawtooth through a gentle low-pass: a speaker's buzz, with the harsh top taken off
+      const soft = ctx.createBiquadFilter();
+      soft.type = "lowpass";
+      soft.frequency.value = 1200;
+      soft.connect(g);
+      g.gain.setValueAtTime(0, t);
+      g.gain.setTargetAtTime(PEAK, t, 0.01);
+      g.gain.setTargetAtTime(0, t + 1.5, 0.04);
       osc = ctx.createOscillator();
       osc.type = "sawtooth";
       osc.frequency.value = hz;
-      osc.connect(gain);
+      osc.connect(soft);
       osc.start(t);
       osc.stop(t + 1.8);
+      src = osc;
     } else {
       // a steady push held for a second: the speaker clicks as the cone goes out, and again as it comes back
       const sr = ctx.sampleRate, buf = ctx.createBuffer(1, Math.round(sr * 1.2), sr), d = buf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = i > sr * 0.05 && i < sr * 1.05 ? PEAK : 0;
-      gain.gain.value = 1;
-      src = ctx.createBufferSource();
-      src.buffer = buf;
-      src.connect(gain);
-      src.start(t);
+      const b = ctx.createBufferSource();
+      b.buffer = buf;
+      b.connect(g);
+      b.start(t);
+      src = b;
     }
+    gain = g;
     el.dataset.played = String(Number(el.dataset.played ?? "0") + 1);
-  });
-  f.onDispose(() => { stop(); void ctx?.close(); });
+  }, stop);
+  f.onDispose(() => { try { src?.stop(); } catch { /* already over */ } void ctx?.close(); });
   note(f, "Not to scale, and slowed right down: at a pitch of 110 the real cone moves out and in 110 times a second, only a few millimetres each way.");
   read();
   redraw();
