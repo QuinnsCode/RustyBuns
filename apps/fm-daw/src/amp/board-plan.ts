@@ -4,6 +4,7 @@
 // tests read the same answers. The sizes and draws are our own pedals' (a 9 V op-amp pedal is about 8 mA).
 import { GEAR, seriesCables, type Cable } from "../circuit/patch.ts";
 import { num, obj, oneOf } from "@rustybuns/util/guard";
+import { pickupCorner } from "./pickup.ts";
 
 /** What a pedal is for, which sets where Auto route puts it. */
 type Role = "dynamics" | "filter" | "fuzz" | "gain" | "modulation" | "machine-mod" | "echo" | "reverb";
@@ -114,8 +115,8 @@ function power(kit: Kit, on: readonly string[]): { used: number; total: number; 
 export const leadsUsed = (cables: readonly Cable[]): number =>
   cables.filter((c) => (c.kind ?? "instrument") === "instrument" && ![c.from[0], c.to[0]].some((id) => id === "guitar" || id === "head")).length;
 
-/** A pickup (about 2.5 H) and cable (100 pF a metre, the pickup and jack another 150 pF) peak and roll off here. */
-export const pickupCorner = (metres: number): number => 1 / (2 * Math.PI * Math.sqrt(2.5 * (150e-12 + 100e-12 * metres)));
+/** A pickup (about 2.5 H) and cable (100 pF a metre, the pickup and jack another 150 pF) peak and roll off here (pickup.ts). */
+export { pickupCorner };
 /** Highs below this, and the long cable is heard: the Tone limit is hit and the page rolls the input off there. */
 export const TONE_FLOOR = 3500;
 const GUITAR_CABLE = 3, AMP_CABLE = 3, PER_PEDAL = 0.3;
