@@ -4,7 +4,7 @@
 // ones are drawn 6 times thicker so they show). three.js, loaded only when this figure is on screen.
 import * as THREE from "three";
 import { boardStack, type BoardStackModel } from "@rustybuns/models/cutaways";
-import { figureFrame, LOOK, slider } from "./figure-ui.ts";
+import { dataNumber, dataPick, figureFrame, LOOK, slider } from "./figure-ui.ts";
 import type { MountFigure } from "./index.ts";
 import { freeAll } from "./stage3d.ts";
 
@@ -36,7 +36,8 @@ export const mount: MountFigure = (el, { still }) => {
   const pivot = new THREE.Group();
   scene.add(pivot);
 
-  let model: BoardStackModel | null = null, explode = still ? 0.7 : 0.5, layers: 2 | 4 = 2, raf = 0;
+  // presets (a step can start it apart, or with four layers): data-explode (0 to 1), data-layers="2|4"
+  let model: BoardStackModel | null = null, explode = dataNumber(el, "explode", 0, 1) ?? (still ? 0.7 : 0.5), layers: 2 | 4 = dataPick(el, "layers", ["2", "4"] as const) === "4" ? 4 : 2, raf = 0;
   const t0 = performance.now();
   const build = () => {
     if (model) { pivot.remove(model.group); freeAll(model.group); }

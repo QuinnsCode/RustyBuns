@@ -1138,6 +1138,17 @@ Learn's second Explore track: six short lessons on circuits, each with a toy. Gi
 
 </details>
 
+### Learn Explore: Make a board
+
+Learn's Explore track for making boards, for kids to high school: five short lessons on Q Dist, our real distortion pedal board. Pick a net and see which pins it joins, then the copper that really joins them. Lay the board's own copper one net at a time and watch the dashed "still to join" lines go. Show the top or bottom copper, turn the board over and find its vias. Take the board apart into the files a factory gets: the outline, each copper layer and the holes. Heat a solder joint past its melting point and watch the solder flow round the leg, then set solid. The soldering lesson starts with the safety lines, and it explains rather than sends anyone to an iron. Each lesson ends with a Try it in Q Builder and "Want the real version?", a link to its Computer engineering lesson. No account needed.
+
+<details><summary>More</summary>
+
+- The lessons are `src/learn/explore/schematic.ts`, `route.ts`, `layers.ts`, `fab.ts` and `solder.ts` in `apps/fm-daw`, on the `explore-boards` card. Their toys are `toy-nets`, `toy-route`, `toy-layers`, `toy-films` and `toy-melt`. The four board toys draw Q Dist's kit files through the board lessons' reader (`q-dist.ts`), with `boardView` in `toy-kit.ts`.
+- The journey test walks the first lesson from the card: `test/explore-journey.test.ts`.
+
+</details>
+
 ### Learn how it works: What is an electron?
 
 Learn's Solid-state physics path starts with "What is an electron?". It opens on a zoom that plays by itself and that you can scrub: a guitar pedal, its board, a diode, the silicon crystal, one atom, then one electron's cloud, with the size of the view at each stop. The pedal, the board, the diode (cut open, its N and P halves showing), the crystal and the atom are the same models the other Learn lessons use. Then it says the ideas in plain words, shows the maths, works an example (how slowly electrons drift in a wire) and gives a short problem set with folded answers. It ends with a check in Q Builder and two links: "Why does that happen?" and "Where is it in our gear?".
