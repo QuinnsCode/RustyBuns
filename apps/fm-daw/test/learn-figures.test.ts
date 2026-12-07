@@ -6,7 +6,7 @@ import { load, openTab } from "../../../scripts/chrome.ts";
 import { barrier, bandsAt, builtIn, corner, DIODES, diodeCurrent, diodeVoltage, rcIir, responseDb, SI_JUNCTION, slopeResistance, VT } from "../src/learn/figures/figure-maths.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
-setDefaultTimeout(120_000); // vite serves the page cold
+setDefaultTimeout(120_000); // slow: vite serves the page cold and Chrome starts in this file's first test
 
 test("each diode's knee: the voltage for 1 mA", () => {
   const knee = (d: (typeof DIODES)[keyof typeof DIODES]) => diodeVoltage(1e-3, d);
@@ -65,7 +65,8 @@ const JOURNEY = `(async () => {
   const real = window.requestAnimationFrame.bind(window);
   window.__rafs = 0;
   window.requestAnimationFrame = (cb) => { window.__rafs++; return real(cb); };
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  // n of the page's own frames, on the unwrapped requestAnimationFrame so they aren't counted as a figure's
+  const frames = (n) => new Promise((r) => { let k = 0; const f = () => (++k >= n ? r() : real(f)); real(f); });
   const move = (input, v) => { input.value = String(v); input.dispatchEvent(new Event("input")); };
   const press = (el, words) => [...el.querySelectorAll("button")].find((b) => b.textContent.trim() === words).click();
   const steps = {
@@ -81,19 +82,18 @@ const JOURNEY = `(async () => {
     document.body.append(el);
     const { mount } = await import("/src/learn/figures/" + id + ".ts");
     const dispose = mount(el, { still: false });
-    await wait(150);
+    await frames(2);
     const read = () => el.querySelector(".lf-read").textContent;
     const before = read();
     steps[id](el);
-    await wait(100);
     const after = read();
     const fig = el.firstElementChild;
     const fits = fig.scrollWidth <= 360 && fig.getBoundingClientRect().width <= 360;
     const ranges = el.querySelectorAll("input[type=range]").length, legend = el.querySelectorAll(".lf-legend li").length;
     dispose();
-    await wait(100);
+    await frames(2);
     const n0 = window.__rafs;
-    await wait(300);
+    await frames(10); // a figure's loop left running would ask for a frame in each of these
     out.push({ id, ranges, legend, before, after, fits, left: el.childNodes.length, loopsAfter: window.__rafs - n0 });
     el.remove();
   }
