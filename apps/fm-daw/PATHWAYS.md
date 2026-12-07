@@ -96,6 +96,14 @@ can name a lesson that is not built yet: it shows "coming soon" until that file 
 `src/learn/figures/` that exports `mount(el, { still }) => dispose`, plus one line in `src/learn/figures/index.ts`.
 Draw a still frame when `still` is true. Load nothing heavy at the top of a 2D figure: three.js is only for a 3D one.
 Check it with `bun run probe fm-daw "/learn.html?lesson=<id>"` at 360, 768 and 1280 wide.
+Figures ready to use (each has a legend, sliders and a readout; the top of each file says how to set its start):
+- `iv-curve`: a diode's current against voltage (Shockley), drag along it; silicon, germanium, red LED and Schottky
+  from Q Amp's own diode models, the knee at 1 mA, the slope resistance, a log axis for the reverse leakage.
+- `band-diagram`: a metal, a semiconductor and an insulator's bands with their gaps; or a PN junction's bands bending
+  with a bias slider: the barrier q(Vbi − V), the Fermi level splitting qV, electrons and holes crossing when it's low.
+- `junction-bias`: the 3D N/P junction (`pnJunction`) from −5 V to +0.65 V, labelled, with the depletion width.
+- `rc-filter`: an RC low-pass or high-pass from real R and C values, its corner 1/(2πRC), the dB plot from 20 Hz to
+  20 kHz with the −3 dB point and the −20 dB per decade slope, and noise through the same filter after a tap.
 
 ## 2. STUDIO: QDAW
 
