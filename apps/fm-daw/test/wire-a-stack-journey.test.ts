@@ -5,7 +5,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
-setDefaultTimeout(60_000); // one page load and a figure drawn on CI
+setDefaultTimeout(60_000); // slow: a vite page load and a canvas figure drawn in software on CI
 useBrowser();
 
 test.skipIf(!hasChrome)("wire two subs on one channel in parallel and then in series, and read the load", async () => {
