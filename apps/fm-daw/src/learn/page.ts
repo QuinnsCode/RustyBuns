@@ -103,6 +103,10 @@ function draw(l: ConceptLesson): HTMLElement {
   const checkS = section("check", "Check it on our gear"), go = el("a", "lc-go");
   go.href = l.check.href; go.append(icon(WRENCH), "Open it");
   checkS.append(el("p", undefined, l.check.say), go);
+  if (l.check.then) {
+    const then = el("a", "lc-go"); then.href = l.check.then.href; then.dataset.then = ""; then.append(icon(WRENCH), "Open it");
+    checkS.append(el("p", undefined, l.check.then.say), then);
+  }
 
   const close = el("section", "lc-close");
   close.dataset.part = "close";
