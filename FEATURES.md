@@ -1159,6 +1159,17 @@ Solid-state physics has four more lessons: "How does a transistor amplify?" (the
 
 </details>
 
+### Learn how it works: the PN junction, the diode's drop and breakdown
+
+Three Solid-state physics lessons answer "why does a pedal clip?" one layer at a time. "The PN junction" opens on N and P silicon sliding together: the electrons and holes cross and cancel, and the fixed ions they leave build the field that stops them. It works out the built-in voltage (about 0.72 V) and the depletion width. "Why a diode drops 0.6 V" zooms into Q Dist's clipping diode in 3D while a wave pushes on it, and shows the cut move as you swap silicon, germanium, a red LED or a Schottky. "Leakage, breakdown and heat" turns the voltage up on a 12 V Zener until one fast carrier knocks loose two, then four. It sizes a Zener's resistor from a 9 V battery and explains why heat makes diodes conduct more.
+
+<details><summary>More</summary>
+
+- The lessons are `apps/fm-daw/src/learn/lessons/{pn-junction,diode-drop,breakdown}.ts`, and their wonder figures are `junction-form`, `diode-clip` (`@rustybuns/models/cutaways` `diode`) and `avalanche`. They reuse `iv-curve`, `band-diagram` and `junction-bias` as step figures.
+- The clipper's wave comes from Q Amp's own circuit solver (`@rustybuns/gear/circuit` `Circuit`), with the same diode constants as the pedal. The rest of the maths (Vbi, W, leakage growth, Miller's multiplication, the Zener's resistor, and the toy junction that grows and then holds) is in `src/learn/figures/physics-b-maths.ts`, tested in `test/physics-b-maths.test.ts`.
+
+</details>
+
 ### The Book speaks up while you walk
 
 After you have walked a while, the Book speaks unasked, in blood ink that bleeds out of its edge and writes across the top of the screen. Sometimes it says where to go next. Sometimes it is only hungry for more creatures. It never speaks close to a fight or a story scene, and it never pauses the game.
