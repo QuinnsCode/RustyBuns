@@ -54,7 +54,6 @@
 #dj .dj-lane-load { pointer-events: auto; align-self: center; min-height: 28px; padding: 0 6px; background: color-mix(in srgb, var(--qs-bg) 80%, transparent); }
 #dj .dj-lane-a { color: var(--qs-main-text); border-color: color-mix(in srgb, var(--qs-main) 45%, var(--qs-bg)); }
 #dj .dj-lane-b { color: color-mix(in srgb, var(--qs-accent) 55%, #fff); border-color: color-mix(in srgb, var(--qs-accent) 45%, var(--qs-bg)); }
-.dj-top { align-items: center; }
 #dj .dj-load { min-height: 26px; min-width: 26px; padding: 0 4px; flex: none; }
 .dj-a .dj-load { color: var(--qs-main-text); }
 .dj-b .dj-load { color: color-mix(in srgb, var(--qs-accent) 55%, #fff); }
@@ -70,10 +69,9 @@
 .dj-deck.over { border-color: var(--qs-main); }
 /* someone else's deck: its play, cue, sync, hot cues and jumps reach them; the pitch, loops and jog are theirs alone */
 .dj-deck.far { border-style: dashed; }
-.dj-deck.far .dj-pitchcol, .dj-deck.far .dj-loops, .dj-deck.far .dj-range, .dj-deck.far .dj-mt, .dj-deck.far .dj-motor > :not(.dj-mode) { opacity: 0.35; pointer-events: none; }
+.dj-deck.far .dj-slot:is([data-signal=tempo], [data-signal=tempo-percent], [data-signal=tempo-range], [data-signal=master-tempo], [data-signal=weight], [data-signal=start], [data-signal=brake]), .dj-deck.far .dj-loop { opacity: 0.35; pointer-events: none; }
 /* a YouTube deck: no beat, so no loops or sync; the pitch fader is its speed */
-.dj-deck.tube .dj-loops, .dj-deck.tube .dj-sync { opacity: 0.35; pointer-events: none; }
-.dj-top { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.dj-deck.tube .dj-loop, .dj-deck.tube .dj-sync { opacity: 0.35; pointer-events: none; }
 .dj-name { font: 600 18px/1.1 var(--q-thin); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1 1 0; min-width: 0; }
 .dj-a .dj-name { color: var(--qs-main-text); }
 .dj-b .dj-name { color: color-mix(in srgb, var(--qs-accent) 55%, #fff); }
@@ -85,39 +83,29 @@
 .dj-i-key { width: 3ch; text-align: left; }
 .dj-i-pos { width: 7ch; }
 .dj-i-left { width: 8ch; }
-.dj-over { width: 100%; height: 40px; background: var(--qs-bg); border-radius: 6px; cursor: pointer; display: block; flex: none; touch-action: none; }
+.dj-over { width: 100%; height: 100%; background: var(--qs-bg); border-radius: 6px; cursor: pointer; display: block; flex: none; touch-action: none; }
 .dj-over.live { cursor: default; }
 .dj-video { flex: none; width: 100%; aspect-ratio: 16 / 9; max-height: 26vh; border-radius: 8px; overflow: hidden; background: #000; }
 .dj-video[hidden] { display: none; }
 .dj-video iframe { width: 100%; height: 100%; border: 0; display: block; }
-.dj-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 8px; }
-.dj-controls { display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; }
-/* the club player: pads over the jog wheel, the big CUE and PLAY under it */
-.dj-pads { display: flex; gap: 4px 10px; flex-wrap: wrap; justify-content: space-between; flex: none; }
-.dj-hot, .dj-loops, .dj-transport-side { display: flex; gap: 4px; }
-#dj .dj-pads button { min-height: 30px; min-width: 30px; padding: 0 6px; }
-/* the platter takes every bit of height left: as wide as it can be and still round */
-.dj-jogrow { position: relative; flex: 1; min-height: 140px; container-type: size; display: grid; place-items: center; }
+.dj-jogrow { position: relative; width: 100%; height: 100%; container-type: size; display: grid; place-items: center; }
 .dj-wheel { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); touch-action: none; cursor: grab; display: block; }
 .dj-wheel:active { cursor: grabbing; }
 #dj .dj-mode { min-height: 32px; min-width: 32px; font-size: 12px; }
 #dj .dj-mode.on { background: var(--dj-on); border-color: var(--dj-read); color: var(--dj-ink); }
-.dj-transport { display: flex; gap: 8px; align-items: center; flex: none; }
-.dj-transport-side { margin-left: auto; justify-content: flex-end; }
-#dj .dj-play, #dj .dj-cue { width: 58px; height: 58px; flex: none; border-radius: 50%; font-size: 17px; border-width: 2px; }
+#dj .dj-play, #dj .dj-cue { width: 100%; height: 100%; flex: none; border-radius: 50%; font-size: 17px; border-width: 2px; }
 #dj .dj-cue { color: var(--qs-main-text); border-color: color-mix(in srgb, var(--qs-main) 55%, var(--qs-bg)); }
 #dj .dj-cue.on { background: var(--qs-main-text); color: var(--qs-bg); border-color: var(--qs-main-text); }
 #dj .dj-play { color: var(--qs-accent); border-color: color-mix(in srgb, var(--qs-accent) 55%, var(--qs-bg)); }
 #dj .dj-play.on { background: var(--qs-accent); border-color: var(--qs-accent); color: var(--qs-on-accent); }
-.dj-hot button:nth-child(1).set { background: var(--qs-main) !important; color: var(--qs-on-main) !important; }
-.dj-hot button:nth-child(2).set { background: var(--qs-main-text) !important; color: var(--qs-bg) !important; }
-.dj-hot button:nth-child(3).set { background: var(--qs-accent) !important; color: var(--qs-on-accent) !important; }
-.dj-hot button:nth-child(4).set { background: color-mix(in srgb, var(--qs-accent) 55%, #fff) !important; color: var(--qs-bg) !important; }
-.dj-loops button.on { background: var(--qs-accent) !important; border-color: var(--qs-accent) !important; color: var(--qs-on-accent) !important; }
-.dj-pitchcol { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 0; }
+#dj [data-signal=hot-cue-1] > .set { background: var(--qs-main) !important; color: var(--qs-on-main) !important; }
+#dj [data-signal=hot-cue-2] > .set { background: var(--qs-main-text) !important; color: var(--qs-bg) !important; }
+#dj [data-signal=hot-cue-3] > .set { background: var(--qs-accent) !important; color: var(--qs-on-accent) !important; }
+#dj [data-signal=hot-cue-4] > .set { background: color-mix(in srgb, var(--qs-accent) 55%, #fff) !important; color: var(--qs-bg) !important; }
+#dj .dj-loop.on { background: var(--qs-accent) !important; border-color: var(--qs-accent) !important; color: var(--qs-on-accent) !important; }
 /* the tempo fader's percent under it: one width and one height, empty or not */
-.dj-pitchread { display: block; width: 100%; height: 14px; font: 500 11px/14px "IBM Plex Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; text-align: center; color: var(--dj-read); white-space: nowrap; overflow: hidden; flex: none; }
-.dj-pitch { writing-mode: vertical-lr; direction: ltr; flex: 1; min-height: 100px; width: 26px; margin: 0; accent-color: var(--dj-read); }
+.dj-pitchread { display: block; width: 100%; height: 100%; font: 500 11px/13px "IBM Plex Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; text-align: center; color: var(--dj-read); white-space: nowrap; overflow: hidden; flex: none; }
+.dj-pitch { writing-mode: vertical-lr; direction: ltr; margin: 0; accent-color: var(--dj-read); }
 @media (max-width: 1100px) {
   .dj-row { grid-template-columns: minmax(0, 1fr) minmax(340px, 380px) minmax(0, 1fr); }
 }
@@ -135,8 +123,6 @@
   .dj-row::-webkit-scrollbar { display: none; }
   .dj-row > * { flex: 0 0 100%; box-sizing: border-box; scroll-snap-align: center; scroll-snap-stop: always; }
   .dj-deck { overflow: visible; }
-  .dj-jogrow { flex: none; height: min(88vw, 52vh); }
-  .dj-pitch { min-height: 0; height: min(88vw, 52vh); flex: none; }
   .dj-video { max-height: none; }
 }
 @media (max-height: 820px) and (min-width: 900px) {
@@ -146,22 +132,17 @@
    WEIGHT knobs; the edge being moved by the jog blinks */
 #dj { --acc: var(--qs-main); --acc-glow: color-mix(in srgb, var(--qs-main) 55%, transparent); --ink: var(--qs-text); --dim: var(--qs-soft); }
 #dj h2 small { font-size: 15px; color: var(--dim); letter-spacing: 0.06em; }
-.dj-loopio { display: flex; gap: 4px; }
-#dj .dj-loopio button.on, #dj .dj-mt.on { background: var(--acc); border-color: var(--acc); color: var(--qs-on-main); box-shadow: 0 0 8px var(--acc-glow); }
-#dj .dj-loopio button.adj { animation: dj-adj 0.5s steps(2, jump-none) infinite; }
+#dj :is([data-signal=loop-in], [data-signal=loop-out], [data-signal=reloop]) button.on, #dj .dj-mt.on { background: var(--acc); border-color: var(--acc); color: var(--qs-on-main); box-shadow: 0 0 8px var(--acc-glow); }
+#dj .dj-slot button.adj { animation: dj-adj 0.5s steps(2, jump-none) infinite; }
 @keyframes dj-adj { from { box-shadow: 0 0 2px var(--acc-glow); filter: brightness(0.7); } to { box-shadow: 0 0 14px var(--acc-glow); filter: brightness(1.2); } }
 #dj .dj-mt { width: 100%; min-height: 30px; min-width: 0; padding: 0 2px; font-size: 12px; border-radius: 6px; flex: none; }
 /* the tempo range: one drop-down where eight buttons were, its width fixed so nothing moves as it changes */
 #dj .dj-range { width: 100%; height: 30px; flex: none; box-sizing: border-box; padding: 0 2px; border-radius: 6px; border: 1px solid var(--dj-line); background: var(--dj-field); color: var(--dj-read); font: 500 12px "IBM Plex Mono", ui-monospace, monospace; text-align: center; text-align-last: center; cursor: pointer; }
 #dj .dj-range:focus-visible { outline: none; border-color: var(--acc); }
-.dj-motor { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
-.dj-body { grid-template-columns: minmax(0, 1fr) 64px; }
-.dj-pitchcol .dj-pitch { height: auto; flex: 1; width: 32px; }
 .dj-deck { align-content: start; }
 /* the nudge (a tap each press, the 10x one held), Settings, a locked wheel, and the close-up you can grab */
-.dj-nudge { display: flex; gap: 4px; }
-#dj .dj-nudge button { flex: 1; min-width: 0; touch-action: none; }
-#dj .dj-nudge .dj-fast.on { background: var(--acc); border-color: var(--acc); color: var(--qs-on-main); box-shadow: 0 0 8px var(--acc-glow); }
+#dj button.dj-nudge { touch-action: none; }
+#dj .dj-fast.on { background: var(--acc); border-color: var(--acc); color: var(--qs-on-main); box-shadow: 0 0 8px var(--acc-glow); }
 .dj-wheel.locked { opacity: 0.55; cursor: not-allowed; }
 .dj-zoom { cursor: grab; touch-action: none; }
 .dj-zoom:active { cursor: grabbing; }
@@ -209,11 +190,8 @@ body > .lesson-ask.lesson-float { z-index: 41; }
 .dj-letter { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; font: 700 13px/1 var(--q-thick); color: var(--qs-bg); }
 .dj-a .dj-letter { background: var(--qs-main-text); }
 .dj-b .dj-letter { background: color-mix(in srgb, var(--qs-accent) 55%, #fff); }
-/* every pad big enough to hit mid-set */
-#dj .dj-pads button { min-height: 32px; min-width: 32px; padding: 0 6px; }
-#dj .dj-transport-side button { min-height: 36px; min-width: 40px; }
 /* CUE and PLAY: round rubber, lit from above; PLAY's ring blinks while the deck waits paused, as a club player's does */
-#dj .dj-play, #dj .dj-cue { width: 62px; height: 62px; background: radial-gradient(circle at 50% 30%, #2c2f36, var(--qs-bg) 72%); box-shadow: 0 0 0 3px var(--qs-bg), 0 3px 6px rgba(0, 0, 0, 0.6); }
+#dj .dj-play, #dj .dj-cue { background: radial-gradient(circle at 50% 30%, #2c2f36, var(--qs-bg) 72%); box-shadow: 0 0 0 3px var(--qs-bg), 0 3px 6px rgba(0, 0, 0, 0.6); }
 #dj .dj-cue.on { background: var(--qs-main-text); box-shadow: 0 0 0 3px var(--qs-bg), 0 0 16px color-mix(in srgb, var(--qs-main) 55%, transparent); }
 #dj .dj-play.on { background: var(--qs-accent); box-shadow: 0 0 0 3px var(--qs-bg), 0 0 16px color-mix(in srgb, var(--qs-accent) 50%, transparent); }
 #dj .dj-play.ready { animation: dj-ready 1s steps(2, jump-none) infinite; }
@@ -223,29 +201,39 @@ body > .lesson-ask.lesson-float { z-index: 41; }
 .dj-jogrow::after { content: ""; width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); border-radius: 50%; pointer-events: none; mix-blend-mode: screen; background: conic-gradient(from -70deg, transparent 0deg, rgba(255, 255, 255, 0.11) 28deg, transparent 62deg, transparent 180deg, rgba(255, 255, 255, 0.06) 208deg, transparent 242deg); -webkit-mask: radial-gradient(circle closest-side, transparent 36%, #000 37%, #000 73%, transparent 74%); mask: radial-gradient(circle closest-side, transparent 36%, #000 37%, #000 73%, transparent 74%); }
 :root[data-theme="light"] .dj-jogrow::after { display: none; }
 
-/* the owner's deck layout (12-03): the name scrolls when it's long, the letter by the overview, the controls in the platter's corners */
+/* the track's name scrolls across and back when it's long */
 .dj-name-run { white-space: nowrap; }
 .dj-name.long { text-overflow: clip; }
 .dj-name.long .dj-name-run { display: inline-block; animation: dj-name-run var(--run-s, 10s) ease-in-out infinite alternate; }
 @keyframes dj-name-run { 0%, 15% { transform: none; } 85%, 100% { transform: translateX(var(--run, 0)); } }
 @media (prefers-reduced-motion: reduce) { .dj-name.long { text-overflow: ellipsis; } .dj-name.long .dj-name-run { display: inline; animation: none; } }
-.dj-overrow { display: flex; gap: 6px; align-items: stretch; flex: none; }
-.dj-overrow .dj-letter { height: auto; width: 26px; font-size: 15px; }
-.dj-overrow .dj-over { flex: 1; width: auto; min-width: 0; }
-.dj-pads { align-items: center; }
-#dj .dj-pads .dj-range { width: 72px; flex: none; }
-.dj-corner { position: absolute; z-index: 1; display: flex; gap: 4px; }
-.dj-tl { top: 0; left: 0; }
-.dj-tr { top: 0; right: 0; display: grid; grid-template-columns: auto auto; grid-template-areas: "mode weight" ". start" ". brake"; gap: 2px 6px; align-items: center; justify-items: center; }
-.dj-tr > .dj-mode { grid-area: mode; }
-.dj-tr > :nth-child(2) { grid-area: weight; }
-.dj-tr > :nth-child(3) { grid-area: start; }
-.dj-tr > :nth-child(4) { grid-area: brake; justify-self: end; transform: translateX(10px); }
-.dj-bl { bottom: 0; left: 0; flex-direction: column; }
-.dj-bl .dj-hot { flex-direction: column; }
-.dj-br { bottom: 0; right: 0; }
-#dj .dj-corner button { min-height: 32px; min-width: 32px; padding: 0 6px; }
-#dj .dj-br .dj-mt { width: auto; min-width: 48px; }
-.dj-body { grid-template-columns: minmax(0, 1fr) 44px; }
-.dj-pitchcol { justify-content: stretch; }
-@media (max-width: 899px) { .dj-pitchcol .dj-pitch { flex: none; height: calc(min(88vw, 52vh) + 52px); } }
+/* the deck as a control surface (surface.ts, surface-face.ts): each control in a slot at its x, y, w, h in deck px, the
+   whole face scaled to fit its room (on a phone, its width); Edit layout lays a grip over each, and the tray holds what's off */
+.dj-face-bar { display: flex; align-items: center; gap: 6px; flex: none; min-width: 0; }
+#dj .dj-face-bar button { min-height: 26px; min-width: 26px; padding: 0 6px; font-size: 12px; }
+#dj .dj-face-bar .dj-edit-reset, .dj-tray { display: none; }
+#dj .dj-deck.editing .dj-edit-reset { display: inline-flex; }
+.dj-deck.editing .dj-tray { display: flex; flex: 1; min-width: 0; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
+.dj-face-bar .dj-edit-reset { margin-left: auto; }
+#dj .dj-chip { flex: none; cursor: grab; touch-action: none; border-style: dashed; }
+.dj-ghost { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; margin: -14px 0 0 -40px; padding: 6px 10px; border-radius: 8px; background: var(--qs-main); color: var(--qs-on-main); font: 600 12px var(--q-thin); white-space: nowrap; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5); }
+.dj-stage { position: relative; flex: 1; min-height: 0; }
+.dj-face { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.dj-slot { position: absolute; box-sizing: border-box; display: grid; min-width: 0; min-height: 0; }
+.dj-slot > :not(.dj-grip) { grid-area: 1 / 1; width: 100%; height: 100%; box-sizing: border-box; min-width: 0; min-height: 0; }
+#dj .dj-slot > button { min-height: 0; min-width: 0; padding: 0; }
+#dj .dj-slot > .dj-loop, #dj .dj-slot > .dj-hot { font-size: 12px; }
+#dj .dj-mt { font-size: 11px; }
+#dj .dj-range { height: 100%; padding: 0; font-size: 11px; }
+.dj-slot > .dj-name { display: flex; align-items: center; }
+.dj-slot > .dj-info { display: flex; align-items: center; justify-content: flex-end; }
+.dj-times { font-size: 11px; }
+.dj-slot > .dj-letter { width: 100%; height: 100%; font-size: 15px; }
+.dj-slot > .mx-knob { align-content: start; }
+.dj-slot > .dj-pitch { width: 100%; height: 100%; }
+/* Edit layout: the controls stop playing; a grip over each moves it, its corner resizes it, its × takes it off */
+.dj-grip { position: absolute; inset: 0; z-index: 2; border: 1px dashed var(--qs-main); border-radius: 4px; background: color-mix(in srgb, var(--qs-main) 14%, transparent); cursor: move; touch-action: none; }
+.dj-grip:hover { background: color-mix(in srgb, var(--qs-main) 26%, transparent); }
+#dj .dj-grip-x { position: absolute; right: -7px; top: -7px; width: 16px; height: 16px; min-width: 0; min-height: 0; padding: 0; border-radius: 50%; background: var(--qs-main); border-color: var(--qs-main); color: var(--qs-on-main); box-shadow: none; }
+.dj-grip-size { position: absolute; right: -4px; bottom: -4px; width: 10px; height: 10px; border-radius: 3px; background: var(--qs-main); cursor: nwse-resize; }
+.dj-deck.editing .dj-wheel { cursor: move; }

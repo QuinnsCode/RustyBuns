@@ -1583,6 +1583,7 @@ async function deckPanel(): Promise<DecksPanel> {
   await Promise.race([startAudio(), new Promise((r) => setTimeout(r, 1500))]);
   decks ??= mountDecks({
     ctx: out?.ctx ?? new AudioContext({ latencyHint: "interactive" }),
+    account: { token, ready: eq.ready },
     onToggle: (open) => { if (open) { lane?.close(); desk.close(); releaseAll(); document.exitPointerLock?.(); } else if (phase === "play") lock(); },
     room: here ? {
       booth, now: roomNow,

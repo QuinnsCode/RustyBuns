@@ -107,14 +107,14 @@ test.skipIf(!hasChrome)("the nudge, a hand on the waveform, and a key of your ow
 
   // a tap of the nudge moves the stopped track 25 ms on, each press; a key held down is still one press
   const p0 = (await deck()).pos;
-  await click(".dj-a .dj-nudge button:nth-child(3)"); await click(".dj-a .dj-nudge button:nth-child(3)");
+  await click(".dj-a [data-signal=nudge-forward] button"); await click(".dj-a [data-signal=nudge-forward] button");
   expect((await deck()).pos).toBeCloseTo(p0 + 0.05, 3);
   await key("keyDown", "KeyS"); await key("keyDown", "KeyS", true); await key("keyDown", "KeyS", true); await key("keyUp", "KeyS");
   expect((await deck()).pos).toBeCloseTo(p0 + 0.075, 3);
 
   // the 10x nudge held: playing, the deck runs 250 ms a second fast (the jog's most) until it's let go
   await page("qdecks.play(0)");
-  const fast = await box(".dj-a .dj-nudge button:nth-child(4)");
+  const fast = await box(".dj-a [data-signal=search-forward] button");
   await mouse("mousePressed", fast.x, fast.y);
   expect((await deck()).rate).toBeCloseTo(1 + BEND_MAX, 3);
   await mouse("mouseReleased", fast.x, fast.y);
