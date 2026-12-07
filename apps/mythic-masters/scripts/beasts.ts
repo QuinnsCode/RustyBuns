@@ -20,8 +20,9 @@
 //                         blender/out/judge.md for the PR body (take BEFORE first: --shots --as before)
 //
 // Blenders run --jobs at a time (default: one per core). All 76 at once took about 350 MB each, more than a
-// 16 GB Mac has. Each runs on 8 threads and on Blender 5.2.0 only (BLENDER_THREADS, BLENDER_VERSION below), so any
-// Mac writes the committed GLBs byte for byte; another Blender stops with what to install.
+// 16 GB Mac has. Each runs on 8 threads and on Blender 5.2.0 only (BLENDER_THREADS, BLENDER_VERSION below), so Bob
+// (the one Mac that runs Blender, through the queue) writes the committed GLBs byte for byte; another Blender stops with
+// what to install.
 import { readdirSync, watch } from "node:fs";
 import { runBlender, warmBlender, type WarmBlender } from "@rustybuns/cli/blender";
 import { availableParallelism } from "node:os";

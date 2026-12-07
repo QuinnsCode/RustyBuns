@@ -101,7 +101,8 @@ limb, foot and palette come from one kit, `proposals/house/kit.ts`, and a beast 
 body plan beside it (`quadruped.ts`, `biped.ts`, `longneck.ts`) that writes its sheet. The Kelpie, the Minotaur and
 the Loch Ness Monster are built this way; `bun proposals/house/lineup.ts <id ...>` draws beasts side by side at
 true scale ([the three beside the starters](docs/shots-2026-11-22-house/lineup-pilots.jpg)). The rest of the roster
-is still in its older looks.
+is still in its older looks. The plan to move every beast onto the kit (#5759) closed on 2026-12-06: the worst beasts
+are rebuilt one at a time from a reference picture instead (#7198, the agropelter first).
 
 Each creature is one sheet, `beasts/<id>.json`, and one form: a legend has no young or elder version. A bound
 creature grows by level (`atLevel` in `src/journey.ts` scales its stats) while its body stays the sheet's (#3502). Its body is a stick figure (nodes with a radius, links
