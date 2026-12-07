@@ -11,6 +11,12 @@ export type MountFigure = (el: HTMLElement, opts: FigureOptions) => () => void;
 export const FIGURES = {
   "electron-zoom": () => import("./electron-zoom.ts"),
   "wire-drift": () => import("./wire-drift.ts"),
+  // Explore's toys (#7361): one each, on toy-kit.ts
+  "toy-wire": () => import("./toy-wire.ts"),
+  "toy-conduct": () => import("./toy-conduct.ts"),
+  "toy-silicon": () => import("./toy-silicon.ts"),
+  "toy-led": () => import("./toy-led.ts"),
+  "toy-squash": () => import("./toy-squash.ts"),
   "atom-shells": () => import("./atom-shells.ts"),
   "hydrogen-levels": () => import("./hydrogen-levels.ts"),
   "level-splitting": () => import("./level-splitting.ts"),

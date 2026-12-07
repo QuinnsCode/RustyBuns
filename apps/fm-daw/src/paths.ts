@@ -3,6 +3,7 @@
 // do there, and the page it opens on, at that app's first step. Pure: the page is src/front.ts.
 import { ACCENT, FRESH_SCHEME, mainOf, shade } from "./scheme.ts";
 import { CONCEPT_LESSONS, conceptHref, type ConceptPath } from "./learn/concept.ts";
+import { EXPLORE_LESSONS, type ExploreLesson } from "./learn/explore.ts";
 
 export type SectorId = "learn" | "studio" | "event";
 export interface Sector {
@@ -114,15 +115,24 @@ function conceptGroups(path: ConceptPath): LessonGroup[] {
   }));
   return lessons.length ? [{ say: "How it works", lessons }] : [];
 }
+/** A subject's Explore lessons (src/learn/explore.ts, in the order EXPLORE_LESSONS lists them) on its "Explore" card. */
+function exploreGroups(path: ExploreLesson["path"]): LessonGroup[] {
+  const lessons = EXPLORE_LESSONS.filter((l) => l.path === path).map((l): Lesson => ({
+    id: l.id, name: l.title, does: l.toy.say, href: conceptHref(l.id), on: "learn", signIn: false, minutes: l.minutes,
+    learn: l.steps.flatMap((s) => (s.term ? [`What "${s.term.word}" means`] : [])).slice(0, 3), canNow: l.canNow,
+  }));
+  // the card's own chip already says "Explore", so the list's heading says what is in it
+  return lessons.length ? [{ say: "Each with a toy to play with", lessons }] : [];
+}
 export const LEARN_PATHS: readonly LearnPath[] = [
   { id: "setup", name: "Set up the gear", why: "Plug in, set levels and run a PA, checked on the real gear as you go.", level: "path", subject: "setup", groups: LESSON_GROUPS },
   { id: "ee", name: "Electrical engineering", why: "The circuits: from one part to a 100 W power stage.", level: "path", subject: "ee", groups: conceptGroups("ee") },
   { id: "physics", name: "Solid-state physics", why: "Why a diode does what it does: atoms, bands and junctions.", level: "path", subject: "physics", groups: conceptGroups("physics") },
   { id: "boards", name: "Computer engineering", why: "Make the boards: schematic, layout, fab files and solder.", level: "path", subject: "boards", groups: conceptGroups("boards") },
-  { id: "explore-setup", name: "Make it loud", why: "Plug things in and hear what each box does.", level: "explore", subject: "setup", groups: conceptGroups("explore-setup") },
-  { id: "explore-ee", name: "Circuits", why: "Light an LED, make a speaker buzz.", level: "explore", subject: "ee", groups: conceptGroups("explore-ee") },
-  { id: "explore-physics", name: "Inside a part", why: "See what is inside a diode, and why it squashes a wave.", level: "explore", subject: "physics", groups: conceptGroups("explore-physics") },
-  { id: "explore-boards", name: "Make a board", why: "Draw a circuit and see it become a real board.", level: "explore", subject: "boards", groups: conceptGroups("explore-boards") },
+  { id: "explore-setup", name: "Make it loud", why: "Plug things in and hear what each box does.", level: "explore", subject: "setup", groups: exploreGroups("explore-setup") },
+  { id: "explore-ee", name: "Circuits", why: "Light an LED, make a speaker buzz.", level: "explore", subject: "ee", groups: exploreGroups("explore-ee") },
+  { id: "explore-physics", name: "What's inside a part", why: "See what is inside a diode, and why it squashes a wave.", level: "explore", subject: "physics", groups: exploreGroups("explore-physics") },
+  { id: "explore-boards", name: "Make a board", why: "Draw a circuit and see it become a real board.", level: "explore", subject: "boards", groups: exploreGroups("explore-boards") },
 ];
 export const learnPathOf = (id: string) => LEARN_PATHS.find((p) => p.id === id) ?? null;
 

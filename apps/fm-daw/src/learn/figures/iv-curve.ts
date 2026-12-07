@@ -80,7 +80,9 @@ export function mount(el: HTMLElement, opts: { still: boolean } & IvPreset): () 
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
     const leak = `reverse: about −Is = ${si(-d.is, "A")}`;
-    if (scale === "lin") { ctx.fillText(leak, p.x0 + 6, p.y0 + 4); ctx.fillText("too small to see here: try log", p.x0 + 6, p.y0 + 19); }
+    // plain (an Explore page): no leak formula on the plot
+    if (el.dataset.plain === "1") { /* nothing */ }
+    else if (scale === "lin") { ctx.fillText(leak, p.x0 + 6, p.y0 + 4); ctx.fillText("too small to see here: try log", p.x0 + 6, p.y0 + 19); }
     else ctx.fillText(leak, p.x0 + 6, Math.min(yOf(c, d.is) + 6, p.y1 - 16));
 
     // the dot
