@@ -4,6 +4,8 @@
 /* under the row of rooms (way.ts) and clear of a phone's notch, and as wide as the screen allows: wide on a desktop
    and on a phone on its side, edge to edge on a phone held upright */
 #menu { --way: calc(60px + env(safe-area-inset-top, 0px)); top: var(--way); transform: translateX(-50%); width: min(1240px, calc(100% - 64px)); max-height: calc(100% - var(--way) - 16px - env(safe-area-inset-bottom, 0px)); }
+/* under the shared bar (shell.ts): its first box starts on --qs-content, as the Green Room's does (not studio.css's centred card) */
+.qs-shell ~ main #menu { --way: var(--qs-content); top: var(--way); max-height: calc(100% - var(--way) - 16px - env(safe-area-inset-bottom, 0px)); }
 @media (max-width: 600px) { #menu { width: calc(100% - 16px); } }
 @media (max-height: 520px) and (orientation: landscape) { #menu { --way: calc(52px + env(safe-area-inset-top, 0px)); width: calc(100% - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); padding: 14px 18px; } }
 #menu h2 { margin: 18px 0 8px; font: 600 22px/1 var(--qs-head, var(--q-thick)), sans-serif; letter-spacing: 0.02em; }
