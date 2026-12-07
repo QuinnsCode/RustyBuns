@@ -53,11 +53,12 @@ const ROWS: { key: keyof Numbers; label: string; total?: true }[] = [
 
 const fmt = (x: number) => (x >= 100 ? Math.round(x).toLocaleString("en-US") : x.toFixed(1));
 
-/** Which way a number went against the baseline: within 10% is flat. Every number here is better lower except working minutes. */
+/** Which way a number went against the baseline: within 10% is flat. Lower is better, except working minutes, which only
+ *  say how busy CI was. */
 export function arrow(now: number, base: number, key: keyof Numbers): string {
   if (!base || Math.abs(now - base) / base < 0.1) return "flat";
-  const better = key === "workMin" ? now > base : now < base;
-  return `${better ? "better" : "worse"} ${now > base ? "+" : "−"}${Math.round((100 * Math.abs(now - base)) / base)}%`;
+  const change = `${now > base ? "+" : "−"}${Math.round((100 * Math.abs(now - base)) / base)}%`;
+  return key === "workMin" ? change : `${now < base ? "better" : "worse"} ${change}`;
 }
 
 /** The comment: a table of now beside the baseline, per day, and how it was made. */
@@ -144,7 +145,7 @@ if (import.meta.main) {
     const again = Bun.spawnSync([process.execPath, import.meta.path, ...args], { cwd: repo, stdio: ["inherit", "inherit", "inherit"], env: { ...process.env, FLAKE_CHECKIN_CAUGHT_UP: "1" } });
     process.exit(again.exitCode ?? 1);
   }
-  const body = comment(await measure(days), days, new Date().toISOString().slice(0, 10));
+  const body = comment(await measure(days), days, new Date().toLocaleDateString("en-CA"));
   if (!post) { console.log(body); process.exit(); }
   const r = Bun.spawnSync(["gh", "issue", "comment", String(ISSUE), "--body-file", "-"], { cwd: repo, stdin: new TextEncoder().encode(body), stdout: "inherit", stderr: "inherit" });
   process.exit(r.exitCode ?? 1);

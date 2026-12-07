@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
 import { BASELINE, MARK, comment, lastCheckin, opusWaits } from "./flake-checkin.ts";
 
-test("the comment puts each per-day number beside the baseline's, fewer failures better and more working minutes better", () => {
+test("the comment puts each per-day number beside the baseline's, fewer failures better, working minutes without a verdict", () => {
   const body = comment({ ...BASELINE, failed: 21.5, workMin: BASELINE.workMin * 2, sleeps: 193 }, 3, "2026-12-08");
   expect(body.startsWith(MARK)).toBe(true);
   expect(body).toContain("| Failed CI jobs (stopped lanes left out) / day | 21.5 | 43.3 | better −50% |");
-  expect(body).toContain("| Job-min working / day | 10,500 | 5,250 | better +100% |");
+  expect(body).toContain("| Job-min working / day | 10,500 | 5,250 | +100% |");
   expect(body).toContain("| Test files with plain sleeps | 193 | 193 | flat |");
 });
 
