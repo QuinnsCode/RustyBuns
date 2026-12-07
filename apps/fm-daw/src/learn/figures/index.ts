@@ -29,6 +29,10 @@ export const FIGURES = {
   "return-path": () => import("./return-path.ts"),
   "gerber-draw": () => import("./gerber-draw.ts"),
   "layer-stack": () => import("./layer-stack.ts"),
+  "bjt-flow": () => import("./bjt-flow.ts"),
+  "fet-channel": () => import("./fet-channel.ts"),
+  "tube-emission": () => import("./tube-emission.ts"),
+  "clip-compare": () => import("./clip-compare.ts"),
 } satisfies Record<string, () => Promise<{ mount: MountFigure }>>;
 
 export type FigureId = keyof typeof FIGURES;

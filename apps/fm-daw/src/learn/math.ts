@@ -10,6 +10,8 @@ const join = (ps: readonly Part[]) => ps.map((p) => p.ml).join("");
 
 /** A quantity's letter, in italics: I, Q, t. */
 export const v = (name: string) => part(`<mi>${esc(name)}</mi>`);
+/** A label in a formula, upright: the C in I_C, the "sat" in V_CE(sat). */
+export const up = (name: string) => part(`<mi mathvariant="normal">${esc(name)}</mi>`);
 /** A number. */
 export const n = (num: string | number) => part(`<mn>${esc(String(num))}</mn>`);
 /** An operator: =, ×, −, ≈. */
