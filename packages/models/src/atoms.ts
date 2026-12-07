@@ -36,10 +36,11 @@ export interface LearnColors {
 }
 export const LEARN_COLORS: LearnColors = { graphite: 0x50565e, clay: 0xb5774a, teal: 0x2fbf9f, paper: 0xe9e4da, metal: 0xa9adb3 };
 
-const vec = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const solid = (color: number, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.05, ...o });
+// Shared with cutaways.ts.
+export const vec = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+export const solid = (color: number, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.05, ...o });
 /** An InstancedMesh holding these matrices, named, with its count set (it may be 0). */
-function instanced(name: string, geo: THREE.BufferGeometry, mat: THREE.Material, mats: THREE.Matrix4[], capacity = mats.length): THREE.InstancedMesh {
+export function instanced(name: string, geo: THREE.BufferGeometry, mat: THREE.Material, mats: THREE.Matrix4[], capacity = mats.length): THREE.InstancedMesh {
   const m = new THREE.InstancedMesh(geo, mat, Math.max(1, capacity));
   m.name = name;
   mats.forEach((x, i) => m.setMatrixAt(i, x));
@@ -48,7 +49,7 @@ function instanced(name: string, geo: THREE.BufferGeometry, mat: THREE.Material,
   m.frustumCulled = false;
   return m;
 }
-const at = (p: THREE.Vector3, s = 1) => new THREE.Matrix4().compose(p, new THREE.Quaternion(), vec(s, s, s));
+export const at = (p: THREE.Vector3, s = 1) => new THREE.Matrix4().compose(p, new THREE.Quaternion(), vec(s, s, s));
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The atom
