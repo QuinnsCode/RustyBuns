@@ -37,7 +37,16 @@ body { margin: 0; background: var(--qs-bg); color: var(--qs-text); font: 17px/1.
 /* a figure that brings its own frame (picture, legend, readout, inputs: class "lf") sizes the box itself */
 .lc-step-figure:has(> .lf), .lc-big:has(> .lf) { height: auto; overflow: visible; }
 
-.lc-formula { margin: 8px 0 16px; padding: 12px 16px; border-radius: 12px; background: var(--qs-panel); overflow-x: auto; font-size: 20px; }
+/* a formula wider than its box scrolls sideways: a clay glow sits on each edge that has more to see. The panel-coloured
+   covers ride the content (local) and hide the glow once that end is reached; the glows stay put on the box (scroll). */
+.lc-formula { margin: 8px 0 16px; padding: 12px 16px; border-radius: 12px; overflow-x: auto; font-size: 20px;
+  --lc-glow: color-mix(in srgb, var(--qs-main) 70%, transparent);
+  background:
+    linear-gradient(to right, var(--qs-panel) 40%, transparent) left / 32px 100% no-repeat local,
+    linear-gradient(to left, var(--qs-panel) 40%, transparent) right / 32px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, var(--lc-glow), transparent) left / 16px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, var(--lc-glow), transparent) right / 16px 100% no-repeat scroll,
+    var(--qs-panel); }
 .lc-formula math { font-family: "STIX Two Math", "Cambria Math", math; }
 .lc-ask { font-weight: 600; }
 .lc-answer { padding: 12px 16px; border-radius: 12px; background: color-mix(in srgb, var(--qs-main) 18%, var(--qs-panel)); }
