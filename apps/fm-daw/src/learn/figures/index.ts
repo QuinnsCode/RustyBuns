@@ -78,6 +78,7 @@ export const FIGURES = {
   "mcu-inside": () => import("./mcu-inside.ts"),
   "sample-steps": () => import("./sample-steps.ts"),
   "key-to-note": () => import("./key-to-note.ts"),
+  "midi-wire": () => import("./midi-wire.ts"),
 } satisfies Record<string, () => Promise<{ mount: MountFigure }>>;
 
 export type FigureId = keyof typeof FIGURES;
