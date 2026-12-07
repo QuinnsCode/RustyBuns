@@ -26,6 +26,10 @@ test.skipIf(!hasChrome)("Green Room to the gear room: the logo, settings and acc
     // the column, the panel's title row and the tab rail all start 16px under the bar
     const tops = await tab.eval<number[]>(`[".gr-sections", ".gr-panel-head", ".gr-tabs"].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().top))`);
     expect(tops).toEqual([80, 80, 80]);
+    // the logo is the snare Q, drawn (not a broken picture), and the tab's icon is its favicon
+    await waitFor(tab, "the logo drawn", "document.querySelector('.qs-logo img')?.naturalWidth > 0", 30_000);
+    const icon = await tab.eval<string>(`(async () => { const r = await fetch(document.querySelector("link[rel=icon]").href); return r.status + " " + r.headers.get("content-type"); })()`);
+    expect(icon).toMatch(/^200 image\/svg\+xml/);
 
     await tab.eval(SIGN_IN); // the sign-in moves into IndexedDB in the background: hand it to the next page again
     await load(chrome.cdp, tab, `${vite.url}studio.html?lesson=guitar`, 0);
