@@ -4,6 +4,9 @@
 // - Plots sit on a square grid that spirals out from the middle. Plot 0, at (0, 0), is the common city
 //   (commonCity.ts): ours, nobody's. Each claim takes the next cell of the spiral, but every third cell stays
 //   free, kept for invites, so there are empty plots to walk past.
+// - An invite is a kept-free plot's address: one per plot, made the first time someone next to it asks, and never
+//   changed after, so it can be handed out like a street address. Whoever claims with it gets that plot, while it is
+//   empty; once it is taken the address leads nowhere new. Nothing in it names the room or the person who asked.
 // - A plot is known to the page by a public id, never by its room: a room's link is its key (it can drive the room's
 //   agent tools), so the map hands out a one-way hash of it and the server looks the room up when a page asks for a
 //   plot's picture, world or one of its models.
@@ -57,7 +60,8 @@ export function cellOf(x: number, y: number): number {
   return base + 6 * k + (x + k - 1);
 }
 
-/** Every third cell is never claimed: it waits for an invite (PR 5), so the map always has empty plots. */
+/** Every third cell is never claimed by the spiral: it waits for an invite (`Galaxy.invite`), so the map always has
+ *  empty plots. */
 export const keptFree = (n: number) => n > 0 && n % 3 === 0;
 
 // ---------- what goes over the wire ----------
@@ -72,8 +76,16 @@ export type Plots = Of<typeof Plots>;
 /** A claim's answer: the plot this room holds. */
 export const Claimed = obj({ x: Coord, y: Coord, id: str(32) });
 export type Claimed = Of<typeof Claimed>;
-/** A claim's body, and POST /api/me/world's: the room the page is in. */
-export const RoomBody = obj({ room: str(32, { re: ROOM }) });
+/** An invite's address: twelve letters and digits, one per kept-free plot (`Galaxy.invite`). */
+export const ADDRESS = /^[a-z0-9]{12}$/;
+/** A claim's body, and POST /api/me/world's: the room the page is in. A claim may bring an invite's address. */
+export const RoomBody = obj({ room: str(32, { re: ROOM }), invite: opt(str(16, { re: ADDRESS })) });
+/** POST /api/galaxy/invite's body: the open plot to invite someone onto, or nothing for the first one next to yours. */
+export const InviteBody = obj({ x: opt(Coord), y: opt(Coord) });
+/** An invite: the plot's address, where it is, and whether it is still open. POST /api/galaxy/invite and
+ *  GET /api/galaxy/invite/<address> answer it. */
+export const Invite = obj({ address: str(16, { re: ADDRESS }), x: Coord, y: Coord, open: bool() });
+export type Invite = Of<typeof Invite>;
 /** POST /api/me/world's answer: the room that is this person's world (the first one they sent, kept for good). */
 export const MyWorld = obj({ room: str(32, { re: ROOM }) });
 export type MyWorld = Of<typeof MyWorld>;
@@ -162,12 +174,49 @@ export class Galaxy {
   private signs: Signs;
   private passports: Passports;
 
-  /** How many plots are held: every cell the spiral handed out, less those kept free. */
+  /** How many plots are held: every cell the spiral handed out, less those kept free, and those taken by invite. */
   async held(): Promise<number> {
-    const next = (await this.kv.get(["next"])).get("next");
-    let n = 0;
+    const got = await this.kv.get(["next", "invited"]);
+    const next = got.get("next"), invited = got.get("invited");
+    let n = typeof invited === "number" ? invited : 0;
     for (let c = 1; c < (typeof next === "number" ? next : 1); c++) if (!keptFree(c)) n++;
     return n;
+  }
+
+  /** The invite for the open plot (x, y) next to this owner's, made the first time it is asked and the same ever
+   *  after; or, with no (x, y), for the first such plot. Null when the owner holds no plot, or none is there to give. */
+  invite(owner: string, at: { x?: number; y?: number }): Promise<Invite | null> {
+    const run = this.chain.then(async () => {
+      const mine = await this.mine(owner);
+      if (!mine) return null;
+      const cells: number[] = [];
+      if (at.x !== undefined && at.y !== undefined) cells.push(cellOf(at.x, at.y));
+      else for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) cells.push(cellOf(mine.x + dx, mine.y + dy));
+      const free = cells.filter((n) => keptFree(n) && near(spiral(n), mine));
+      const held = await this.kv.get(free.map((n) => `c:${n}`));
+      const n = free.find((c) => !held.has(`c:${c}`));
+      if (n === undefined) return null;
+      const had = (await this.kv.get([`ad:${n}`])).get(`ad:${n}`);
+      if (typeof had === "string" && ADDRESS.test(had)) return { address: had, ...spiral(n), open: true };
+      const address = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
+      await this.kv.put({ [`ad:${n}`]: address, [`at:${address}`]: n });
+      return { address, ...spiral(n), open: true };
+    });
+    this.chain = run.catch(() => undefined);
+    return run;
+  }
+
+  /** The cell an invite's address names, or null for one never made. */
+  private async addressed(address: string): Promise<number | null> {
+    const n = (await this.kv.get([`at:${address}`])).get(`at:${address}`);
+    return typeof n === "number" && keptFree(n) ? n : null;
+  }
+
+  /** Where an invite leads and whether that plot is still open, or null for an address never made. */
+  async invited(address: string): Promise<Invite | null> {
+    const n = await this.addressed(address);
+    if (n === null) return null;
+    return { address, ...spiral(n), open: !(await this.kv.get([`c:${n}`])).has(`c:${n}`) };
   }
 
   /** The plot at the cell `key` points to (`o:<owner>` or `r:<room>`), or null. */
@@ -248,11 +297,18 @@ export class Galaxy {
     return typeof room === "string" && ROOM.test(room) ? room : null;
   }
 
-  /** The plot this owner already has, or the next free cell of the spiral. One plot per owner. */
-  claim(owner: string, room: string): Promise<Claimed> {
+  /** The plot this owner already has; else the plot an invite's address names, while it is open; else the next free
+   *  cell of the spiral. One plot per owner. */
+  claim(owner: string, room: string, invite?: string): Promise<Claimed> {
     const run = this.chain.then(async () => {
       const had = await this.mine(owner);
       if (had) return had;
+      const asked = invite ? await this.addressed(invite) : null;
+      if (asked !== null && !(await this.kv.get([`c:${asked}`])).has(`c:${asked}`)) {
+        const id = await plotId(room), count = (await this.kv.get(["invited"])).get("invited");
+        await this.kv.put({ invited: (typeof count === "number" ? count : 0) + 1, [`o:${owner}`]: asked, [`r:${room}`]: asked, [`c:${asked}`]: { owner, room, id }, [`i:${id}`]: room });
+        return { ...spiral(asked), id };
+      }
       const got = await this.kv.get(["next"]);
       const from = got.get("next");
       let n = typeof from === "number" ? from : 1;
@@ -368,7 +424,22 @@ export class Galaxy {
       if (!made?.made) return json({ error: MAKE_FIRST }, 409);
       if (!(await this.signs.read(person))) return json({ error: SIGN_FIRST }, 409);
       if (!this.claims.take(Date.now())) return json({ error: "too many new plots at once: try again in a moment" }, 429);
-      return json((await this.claim(person, body.room)) satisfies Claimed);
+      return json((await this.claim(person, body.room, body.invite)) satisfies Claimed);
+    }
+    if (rest === "/invite" && req.method === "POST") {
+      if (!fromPage(req)) return json({ error: "only this site's page may make an invite" }, 403);
+      const person = await this.who(req);
+      if (!person) return json({ error: "Sign in with eqosys first: an invite is to the land next to yours." }, 401);
+      const body = await readJson(req, InviteBody);
+      if (!body) return json({ error: "send {} or { x, y }: an open plot next to yours" }, 400);
+      if (!(await this.mine(person))) return json({ error: "Walk into the galaxy first: an invite is to the land next to yours." }, 409);
+      const got = await this.invite(person, body);
+      return got ? json(got satisfies Invite) : json({ error: "No open plot next to yours to invite someone onto." }, 409);
+    }
+    const address = rest.match(/^\/invite\/([a-z0-9]{12})$/);
+    if (address && req.method === "GET") {
+      const got = await this.invited(address[1]!);
+      return got ? json(got satisfies Invite) : json({ error: "no such invite" }, 404);
     }
     if (rest === "/sign") {
       if (req.method !== "GET" && !fromPage(req)) return json({ error: "only this site's page may sign" }, 403);

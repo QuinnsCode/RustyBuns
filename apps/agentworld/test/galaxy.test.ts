@@ -52,9 +52,9 @@ afterAll(() => { chrome?.stop(); server?.kill(); eqosys.stop(); });
 const roomName = (tag: string) => `${tag}${Math.random().toString(36).slice(2, 12).padEnd(10, "0")}`.slice(0, 16);
 
 /** A room in its own browser, signed in as `who`, its world made: the AI's write loaded clean and was saved. */
-async function open(cdp: Cdp, room: string, who: string) {
+async function open(cdp: Cdp, room: string, who: string, query = "") {
   const tab = await openTab(cdp, { w: 1024, h: 720 }, false, true);
-  await load(cdp, tab, `${base}/r/${room}`, 0);
+  await load(cdp, tab, `${base}/r/${room}${query}`, 0);
   const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
   await waitFor(tab, "the galaxy handle", "!!window.agentGalaxy");
   eqosys.as({ id: `u_${who}`, email: `${who}@example.com`, name: who });
@@ -204,6 +204,22 @@ describe("two rooms in Agent Galaxy", () => {
     expect((await fetch(`${base}/api/galaxy/file/${meA.id}/hero.glb`)).status).toBe(200);
     expect((await fetch(`${base}/api/galaxy/file/${meA.id}/world.json`)).status).toBe(404);
   }, KIT_MS);
+
+  test("an invite is an open plot's own address: the same each time, and whoever opens it builds right there", async () => {
+    await a.enter();
+    type Asked = { says: string; invite: { address: string; x: number; y: number; open: boolean } | null };
+    const first = await a.page<Asked>("agentGalaxy.invite()");
+    expect(first.invite).toMatchObject({ open: true });
+    const at = first.invite!;
+    expect(Math.abs(at.x - meA.x) <= 1 && Math.abs(at.y - meA.y) <= 1).toBe(true);
+    expect((await a.page<Asked>("agentGalaxy.invite()")).invite?.address).toBe(at.address);
+    const c = await open(chrome.cdp, roomName("c"), "cat", `?invite=${at.address}`);
+    expect(await c.page<string>("location.search")).not.toContain(at.address);
+    expect((await c.enter()).me).toMatchObject({ x: at.x, y: at.y });
+    // Taken: the address still says where it was, and no longer that it is open.
+    expect(await fetch(`${base}/api/galaxy/invite/${at.address}`).then((r) => r.json())).toMatchObject({ x: at.x, y: at.y, open: false });
+    expect((await a.page<Asked>("agentGalaxy.invite()")).invite?.address).not.toBe(at.address);
+  });
 });
 
 test("a page from another site can't claim a plot, save a room's world or open a player's socket", async () => {

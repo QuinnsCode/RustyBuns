@@ -337,8 +337,16 @@ and whose lands are read. Signed out, the locked tile is the way to sign in.
   space. Anything reaching past its own plot is left out. A world's own animation and stars stay home.
 - A device that can't hold 33 frames a second drops sharpness, then shadows.
 - A world without the kit (a flat canvas drawing, say) shows its latest picture laid on its ground.
-- The middle plot is the common town. Empty plots are open land, with a sign next to you: "Invite someone to build
-  here". Every third cell of the spiral stays free for invites (the invite link and sign-in come next).
+- The middle plot is the common town. Empty plots are open land. Every third cell of the spiral stays free for
+  invites, and those next to you carry a sign: "Invite someone to build here".
+- **Invite a neighbour** (the person-plus button under the passport, or Cmd+K) copies an invite: the address of an
+  open plot next to yours (the one you stand on, when it is one). Each such plot has one address, made the first time
+  someone asks and never changed, so it can be handed out like a street address: `/?invite=<address>`. Whoever opens
+  it keeps it in their browser through signing in and making their world, and their first claim lands on that plot
+  while it is still open (else the next cell of the spiral). The address names no room and no person.
+  `POST /api/galaxy/invite` (`{}` or `{ x, y }`) makes or reads one; `GET /api/galaxy/invite/<address>` says where
+  it leads and whether it is still open; `agentGalaxy.invite()` does what the button does. A read-only visit link
+  onto someone's plot is not built (owner, 2026-12-04: not yet).
 - Your page saves your world to the server a second after each change that lands (`PUT /api/r/<room>/world`, checked
   with the same Schema and limits as a write), so your neighbours see what you built.
 - You see the other people on your plot and the ones touching it. They are robots with no names.
@@ -361,7 +369,7 @@ its owner is asked to sign again on their next visit, and a new sign starts the 
   `GET /api/galaxy/sign/<plot id>` reads a plot's, and the page checks it before drawing it (`src/sign.ts`).
 - The server gives out no plot until you have signed.
 
-From a script or the probe: `window.agentGalaxy` has `state()`, `enter()`, `leave()`, `robot()` and `walk(dx, dz)` and `sign()` (before your first visit `enter()` answers `signing: true`, the pad up for a person):
+From a script or the probe: `window.agentGalaxy` has `state()`, `enter()`, `leave()`, `robot()`, `walk(dx, dz)`, `sign()` and `invite()` (before your first visit `enter()` answers `signing: true`, the pad up for a person):
 
 ```
 bun run probe agentworld --url http://127.0.0.1:4799/r/<room> --js 'await agentGalaxy.enter()' --shot galaxy.png
