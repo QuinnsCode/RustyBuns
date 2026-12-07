@@ -37,12 +37,12 @@ export const mount: MountFigure = (el, { still }) => {
   const shown = nets.map((n, i) => ({ n, i })).filter(({ n }) => n.pins.some((p) => SCH[p]));
   const padOf = new Map(board.pads.map((p) => [p.name, p]));
   const pins = nets.flatMap((n, row) => n.pins.map((name, col) => ({ name, row, col, pad: padOf.get(name) ?? null })));
-  let auto = !still, lastT = 0, cycle = 0;
+  let auto = !still, lastT = 0, lastNet = -1, cycle = 0;
 
   const draw = (f: Frame, sec: number) => {
     const { g, w, h } = f;
     if (auto) {
-      if (Math.abs(f.values[0] - lastT) > 1e-6) auto = false;
+      if (Math.abs(f.values[0] - lastT) > 1e-6 || (lastNet >= 0 && f.values[1] !== lastNet)) auto = false;
       else {
         // 0 → 2 → 0 in 16 s, resting a little at each stage
         const p = (sec % 16) / 16, k = Math.floor(sec / 16);
@@ -50,6 +50,7 @@ export const mount: MountFigure = (el, { still }) => {
         lastT = Math.round(held * 100) / 100;
         f.set(0, lastT);
         if (k !== cycle) { cycle = k; f.set(1, (f.values[1] + 1) % shown.length); }
+        lastNet = f.values[1];
       }
     }
     const t = f.values[0], pick = shown[Math.round(f.values[1])] ?? shown[0];

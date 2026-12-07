@@ -1125,6 +1125,18 @@ Learn's Solid-state physics path starts with "What is an electron?". It opens on
 
 </details>
 
+### Learn how it works: making the boards
+
+Learn's Computer engineering path has four lessons on how a circuit becomes a board you can order. Each one runs on Q Dist's own board files. "From a schematic to a netlist" moves every pin from the schematic, to its line in the netlist, to its real pad, with one net lit the whole way. "Placing the parts and routing the copper" sends the signal through the board's copper and sizes a trace for a current you pick. "Ground planes and the way current comes back" shows the return current in the plane: it spreads at low frequency, follows the trace at high frequency, and goes round a slot. "The files a board house needs" reads the board's Gerbers and drill file one command at a time and draws as it reads.
+
+<details><summary>More</summary>
+
+- The figures read the kit in `apps/fm-daw/circuits/q-dist/` (`src/learn/figures/board-data.ts`): pads and copper from `pcb.svg`, the outline from `Edge_Cuts.gbr`, the netlist from `q-dist.circuit.json` through the simulator's own guards. They draw the Gerbers with Q Builder's reader (`src/kit/gerber.ts`). A board's layer stack in 3D (`@rustybuns/models/cutaways`) is a step figure in two of the lessons.
+- The maths is in `src/learn/figures/board-maths.ts`: IPC-2221's trace width rule of thumb, a copper sheet's resistance, and how a return current spreads. `test/board-lessons.test.ts` checks it, and checks that Q Dist's copper joins exactly the nets of its netlist.
+- The lessons state what they found on our boards. Fixing it is #7394.
+
+</details>
+
 ### The Book speaks up while you walk
 
 After you have walked a while, the Book speaks unasked, in blood ink that bleeds out of its edge and writes across the top of the screen. Sometimes it says where to go next. Sometimes it is only hungry for more creatures. It never speaks close to a fight or a story scene, and it never pauses the game.

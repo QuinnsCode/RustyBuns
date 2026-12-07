@@ -20,6 +20,8 @@ export interface FrameOptions {
   /** Draws one frame. `sec` is the clock (0 when still). */
   draw: (f: Frame, sec: number) => void;
   still: boolean;
+  /** The picture's smallest height in px on a phone (default 250). */
+  minHeight?: number;
 }
 
 export const LOOK = {
@@ -34,7 +36,7 @@ export function mountFrame(el: HTMLElement, o: FrameOptions): () => void {
   wrap.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr)";
   const view = document.createElement("div");
   const big = el.classList.contains("lc-big");
-  view.style.cssText = `position:relative;height:${big ? "clamp(250px, 58vw, 440px)" : "230px"}`;
+  view.style.cssText = `position:relative;height:${big ? `clamp(${o.minHeight ?? 250}px, 58vw, 440px)` : "230px"}`;
   const canvas = document.createElement("canvas");
   canvas.setAttribute("role", "img");
   canvas.setAttribute("aria-label", o.label);
@@ -83,7 +85,8 @@ export function mountFrame(el: HTMLElement, o: FrameOptions): () => void {
     g.setTransform(k, 0, 0, k, 0, 0);
   };
   paint = () => { f.g.clearRect(0, 0, f.w, f.h); o.draw(f, sec); };
-  const tick = (now: number) => { sec = (now - t0) / 1000; paint(); raf = requestAnimationFrame(tick); };
+  // a frame can be stamped a little before the mount, so the clock never goes below 0
+  const tick = (now: number) => { sec = Math.max(0, (now - t0) / 1000); paint(); raf = requestAnimationFrame(tick); };
   const ro = new ResizeObserver(() => { size(); paint(); });
   ro.observe(view);
   size();

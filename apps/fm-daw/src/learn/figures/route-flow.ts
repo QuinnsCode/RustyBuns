@@ -20,7 +20,7 @@ export const mount: MountFigure = (el, { still }) => {
 
   const draw = (f: Frame, sec: number) => {
     const { g, w, h } = f, amps = f.values[0], rise = f.values[1];
-    const wide = w > h * 1.25, side = wide ? Math.min(250, w * 0.38) : 0, low = wide ? 0 : Math.min(118, h * 0.42);
+    const wide = w >= 560 && w > h * 1.25, side = wide ? Math.min(250, w * 0.38) : 0, low = wide ? 0 : 140;
     const bf = fit(board.box, 10, 22, w - side - 20, h - low - 30);
     const at = (x: number, y: number): [number, number] => [bf.px(x), bf.py(y)];
     const [x0, y0] = at(board.box[0], board.box[3]), [x1, y1] = at(board.box[2], board.box[1]);
@@ -40,7 +40,7 @@ export const mount: MountFigure = (el, { still }) => {
       g.fillStyle = LOOK.hole; g.beginPath(); g.arc(px, py, Math.max(0.6, (p.drill / 2) * bf.s), 0, 6.283); g.fill();
     }
     g.font = "600 11px system-ui,sans-serif"; g.textAlign = "center";
-    for (const [ref, say] of tags) {
+    for (const [ref, say] of wide ? tags : tags.filter(([r]) => r !== "J3" && r !== "J4" && r !== "RV1" && r !== "RV2")) {
       const c = part(ref);
       if (!c) continue;
       const [px, py] = at(c[0], c[1]);
@@ -48,30 +48,27 @@ export const mount: MountFigure = (el, { still }) => {
       g.fillStyle = LOOK.ink; g.fillText(say, px, py - 7);
     }
     g.textAlign = "left"; g.fillStyle = LOOK.ink; g.font = "700 13px system-ui,sans-serif";
-    g.fillText(`Q Dist, ${board.box[2] - board.box[0]} × ${board.box[3] - board.box[1]} mm: the signal, input to output`, 12, 15);
+    g.fillText(`Q Dist, ${board.box[2] - board.box[0]} × ${board.box[3] - board.box[1]} mm${wide ? ": the signal, input to output" : ""}`, 12, 15);
 
-    // the cross-section: needed width against ours, to the same scale
+    // the cross-section: needed width against ours, to the same scale, in rows
     const need = traceWidthMm(amps, rise), ourAmps = traceAmps(OURS, rise);
     const px = wide ? w - side - 4 : 12, py = wide ? 30 : h - low + 2, pw = wide ? side - 10 : w - 24, ph = wide ? h - 40 : low - 8;
     g.fillStyle = "rgba(21,24,30,.92)"; g.beginPath(); g.roundRect(px, py, pw, ph, 10); g.fill();
-    g.fillStyle = LOOK.ink; g.font = "700 12px system-ui,sans-serif";
-    g.fillText("A trace, cut across", px + 10, py + 18);
-    const scale = Math.min((pw - 20) / Math.max(need, OURS, 0.4), 260);
-    const base = py + ph * (wide ? 0.42 : 0.5), cu = Math.max(3, 0.035 * scale * 3);
-    g.fillStyle = "#2c4a3c"; g.fillRect(px + 10, base, pw - 20, 6);
-    g.fillStyle = LOOK.clay; g.fillRect(px + 10, base - cu, need * scale, cu);
-    g.fillStyle = LOOK.pine; g.fillRect(px + 10, base + 14, OURS * scale, cu);
-    g.font = "600 11px system-ui,sans-serif"; g.fillStyle = LOOK.clayLit;
-    g.fillText(`needed: ${need.toFixed(2)} mm for ${amps.toFixed(2)} A`, px + 10, base - cu - 6);
-    g.fillStyle = LOOK.pine;
-    g.fillText(`ours: ${OURS.toFixed(2)} mm, ${ourAmps.toFixed(2)} A`, px + 10, base + 14 + cu + 13);
+    const scale = Math.min((pw - 20) / Math.max(need, OURS, 0.4), 260), cu = Math.min(12, Math.max(4, 0.035 * scale * 3)), x = px + 10;
+    let y = py + 17;
+    g.fillStyle = LOOK.ink; g.font = "700 12px system-ui,sans-serif"; g.fillText("A trace, cut across (thickness not to scale)", x, y);
+    y += 16; g.font = "600 11px system-ui,sans-serif"; g.fillStyle = LOOK.clayLit;
+    g.fillText(`needed: ${need.toFixed(2)} mm for ${amps.toFixed(2)} A at ${rise} °C`, x, y);
+    y += 6; g.fillStyle = LOOK.clay; g.fillRect(x, y, need * scale, cu);
+    y += cu + 6; g.fillStyle = LOOK.pine; g.fillRect(x, y, OURS * scale, cu);
+    y += cu + 13; g.fillText(`ours: ${OURS.toFixed(2)} mm, carries ${ourAmps.toFixed(2)} A`, x, y);
     g.fillStyle = LOOK.dim; g.font = "500 10.5px system-ui,sans-serif";
-    const say = [`35 µm copper (drawn 3× thicker), outer layer, ${rise} °C rise.`, "IPC-2221's rule of thumb, not a guarantee."];
-    say.forEach((s, i) => g.fillText(s, px + 10, py + ph - 22 + i * 13));
+    g.fillText("35 µm copper, outer layer:", x, y + 16);
+    g.fillText("IPC-2221's rule of thumb, not a guarantee.", x, y + 29);
   };
   return mountFrame(el, {
     label: "Q Dist's board with the signal glowing net by net from the input jack to the output, and a trace cross-section sized for the current you pick against the board's own 0.15 mm traces.",
-    still,
+    still, minHeight: 380,
     controls: [
       { label: "Current", min: 0.05, max: 3, step: 0.05, value: 1, show: (v) => `${v.toFixed(2)} A` },
       { label: "Temperature rise", min: 5, max: 40, step: 1, value: 10, show: (v) => `${v} °C` },

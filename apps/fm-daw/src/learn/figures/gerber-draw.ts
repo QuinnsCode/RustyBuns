@@ -41,17 +41,17 @@ export const mount: MountFigure = (el, { still }) => {
     cache.set(key, out);
     return out;
   };
-  let auto = !still, last = -1;
+  let auto = !still, last = -1, lastFile = 0;
 
   const draw = (fr: Frame, sec: number) => {
     const { g, w, h } = fr;
     if (auto) {
-      if (last >= 0 && Math.abs(fr.values[1] - last) > 1e-6) auto = false;
-      else { const p = (sec / 7) % FILES.length; fr.set(0, Math.floor(p)); last = Math.min(100, Math.round((p % 1) * 115)); fr.set(1, last); }
+      if (last >= 0 && (Math.abs(fr.values[1] - last) > 1e-6 || Math.round(fr.values[0]) !== lastFile)) auto = false;
+      else { const p = (sec / 7) % FILES.length; lastFile = Math.floor(p); fr.set(0, lastFile); last = Math.min(100, Math.round((p % 1) * 115)); fr.set(1, last); }
     }
     const fi = Math.round(fr.values[0]), pct = fr.values[1], all = WORDS[fi].length, upto = Math.round((all * pct) / 100);
-    const wide = w > h * 1.2, textW = wide ? Math.min(300, w * 0.42) : w - 20, textH = wide ? h - 30 : Math.min(96, h * 0.36);
-    const area = wide ? { x: textW + 22, y: 26, w: w - textW - 32, h: h - 34 } : { x: 10, y: 26, w: w - 20, h: h - textH - 42 };
+    const wide = w >= 560 && w > h * 1.2, textW = wide ? Math.min(300, w * 0.42) : w - 20, textH = wide ? h - 30 : Math.min(96, h * 0.36);
+    const area = wide ? { x: textW + 22, y: 26, w: w - textW - 32, h: h - 34 } : { x: 10, y: 36, w: w - 20, h: h - textH - 52 };
     const bf = fit(box, area.x, area.y, area.w, area.h);
     const at = (x: number, y: number): [number, number] => [bf.px(x), bf.py(y)];
     const [x0, y0] = at(box[0], box[3]), [x1, y1] = at(box[2], box[1]);
@@ -78,7 +78,8 @@ export const mount: MountFigure = (el, { still }) => {
       g.fillText(s.length > max ? `${s.slice(0, max - 1)}…` : s, tx + 8, ty + 16 + r * lh);
     }
     g.textAlign = "right"; g.fillStyle = LOOK.dim; g.font = "500 11px system-ui,sans-serif";
-    g.fillText(`command ${upto} of ${all} · ${box[2] - box[0]} × ${box[3] - box[1]} mm`, w - 12, 16);
+    if (w >= 560) g.fillText(`command ${upto} of ${all} · ${box[2] - box[0]} × ${box[3] - box[1]} mm`, w - 12, 16);
+    else { g.textAlign = "left"; g.fillText(`command ${upto} of ${all}`, 12, 30); }
   };
   return mountFrame(el, {
     label: "Q Dist's fab files read one command at a time, each drawing as it is read: outline, top copper, bottom copper, solder mask, silkscreen, then the drill file's holes, with the file's text running beside it.",

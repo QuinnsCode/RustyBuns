@@ -70,7 +70,7 @@ const hzText = (v: number) => { const f = 10 ** v; return f >= 1e6 ? `${(f / 1e6
 export const mount: MountFigure = (el, { still }) => {
   const draw = (f: Frame, sec: number) => {
     const { g, w, h } = f, hz = 10 ** f.values[0], slot = f.values[1];
-    const bf = fit(BOX, 10, 24, w - 20, h - 34);
+    const narrow = w < 520, bf = fit(BOX, 10, narrow ? 38 : 24, w - 20, h - (narrow ? 48 : 34));
     const at = (p: P): P => [bf.px(p[0]), bf.py(p[1])];
     const [x0, y0] = at([BOX[0], BOX[3]]), [x1, y1] = at([BOX[2], BOX[1]]);
     g.fillStyle = "#1d3a2f"; g.beginPath(); g.roundRect(x0, y0, x1 - x0, y1 - y0, 6); g.fill();
@@ -101,8 +101,10 @@ export const mount: MountFigure = (el, { still }) => {
     g.font = "700 13px system-ui,sans-serif"; g.fillStyle = LOOK.ink;
     const a = hugsTrace(hz, KNEE);
     g.fillText(a > 0.7 ? "High frequency: the return hugs the trace" : a < 0.3 ? "Low frequency: the return takes the wide, short way" : "In between: the return is moving under the trace", 12, 15);
-    g.textAlign = "right"; g.fillStyle = LOOK.clayLit; g.font = "600 12px system-ui,sans-serif";
-    g.fillText(`loop ${Math.round(loopArea(hz, slot))} mm²`, w - 12, 15);
+    g.fillStyle = LOOK.clayLit; g.font = "600 12px system-ui,sans-serif";
+    const loop = `loop ${Math.round(loopArea(hz, slot))} mm²`;
+    if (narrow) g.fillText(loop, 12, 31);
+    else { g.textAlign = "right"; g.fillText(loop, w - 12, 15); }
   };
   return mountFrame(el, {
     label: "A trace over a ground plane and its return current: spread out at low frequency, under the trace at high frequency, and forced round a slot cut in the plane, which makes the loop bigger.",

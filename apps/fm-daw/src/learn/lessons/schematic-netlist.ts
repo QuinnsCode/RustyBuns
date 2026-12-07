@@ -2,7 +2,7 @@
 // netlist but many layouts. Runs on Q Dist's real board (circuits/q-dist.tsx and its kit). One stop down: series and
 // parallel, which is what joining pins into nets does to the parts.
 import type { ConceptLesson } from "../concept.ts";
-import { frac, math, n, o, row, u, v } from "../math.ts";
+import { frac, math, n, o, row, sub, u, v } from "../math.ts";
 
 export const lesson: ConceptLesson = {
   id: "schematic-netlist",
