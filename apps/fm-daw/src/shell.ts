@@ -1,7 +1,7 @@
 // The app shell: one top bar that every Qollab Studio page wears, so going from page to page nothing in the
 // corners moves. 64px tall; every control in it is a 44px square with one radius and border (shell.css). Its slots
 // stand in fixed places: the logo (home, the Green Room) at the top left, the page's or room's name beside it,
-// search in the middle, then at the right the page's own tools, sound, settings and the account. A page puts its
+// search in the middle, then at the right the page's own tools, sound, settings, your You menu and the account. A page puts its
 // own controls into the slots (`slot`); an empty slot takes no room, and the ones right of it stay put. Over a 3D
 // room the bar is see-through (`see`) and only the controls show. The left nav and right rail under it line up on
 // --qs-under (the bar's bottom) and --qs-content (16px under it).
@@ -14,6 +14,7 @@ import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { SKIN } from "./guest-list.ts";
 import { DOOR } from "./paths.ts";
 import { mountSoundCard } from "./sound-card-panel.ts";
+import { mountYou } from "./you-menu.ts";
 
 export const SLOTS = ["name", "search", "tools", "sound", "settings", "account"] as const;
 export type Slot = (typeof SLOTS)[number];
@@ -58,7 +59,10 @@ export function mountShell(o: { name?: string; search?: string; slim?: boolean; 
   // its own spot after the sound slot, so a page's own sound controls stay first in theirs
   mountSoundCard(bar.querySelector<HTMLElement>(".qs-card-at")!);
   (o.into ?? document.body).prepend(bar);
-  if (o.account !== false) eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-studio", skin: SKIN }).accountChip(slot("account"));
+  const eq = eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-studio", skin: SKIN });
+  if (o.account !== false) eq.accountChip(slot("account"));
+  // your own settings (you-menu.ts, #7385), top right just before the account (whose chip redraws its own slot)
+  slot("account").before(mountYou({ token: () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; }, ready: eq.ready, name: () => eq.login()?.name ?? "" }).chip);
   return { bar, slot, palette };
 }
 

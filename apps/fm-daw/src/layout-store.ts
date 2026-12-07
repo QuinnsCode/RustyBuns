@@ -1,11 +1,13 @@
 // Small settings kept whole on the owner's account, in the same Durable Object as their parties and designs, behind the
-// same token check: the Green Room's app column (src/green-room-layout.ts), their colour scheme (src/scheme.ts) and their QDJs deck layout (src/dj/surface.ts).
+// same token check: the Green Room's app column (src/green-room-layout.ts), their colour scheme (src/scheme.ts), their QDJs deck layout (src/dj/surface.ts) and their own
+// settings from the You menu (src/you.ts).
 // Each is one small value, read whole and written whole.
 import { check, type Guard } from "@rustybuns/util/guard";
 import { json, privateJson } from "@rustybuns/util/http";
 import { Layout, LAYOUT_MAX, layoutOf } from "./green-room-layout.ts";
 import { Scheme, SCHEME_MAX, schemeOf } from "./scheme.ts";
 import { DECK_LAYOUT_MAX, DeckLayout, deckLayoutOf } from "./dj/surface.ts";
+import { You, YOU_MAX, youOf } from "./you.ts";
 import type { Storage } from "./party-store.ts";
 
 type Kept<T> = { key: string; max: number; guard: Guard<T>; whole: (v: unknown) => T; not: string };
@@ -13,13 +15,14 @@ const KEPT = {
   "/layout": { key: "layout", max: LAYOUT_MAX, guard: Layout, whole: layoutOf, not: "that isn't an app column" },
   "/scheme": { key: "scheme", max: SCHEME_MAX, guard: Scheme, whole: schemeOf, not: "that isn't a colour scheme" },
   "/deck-layout": { key: "deck-layout", max: DECK_LAYOUT_MAX, guard: DeckLayout, whole: deckLayoutOf, not: "that isn't a deck layout" },
+  "/you": { key: "you", max: YOU_MAX, guard: You, whole: youOf, not: "that isn't your settings" },
 } satisfies Record<string, Kept<unknown>>;
 export type KeptPath = keyof typeof KEPT;
 export const isKeptPath = (p: string): p is KeptPath => Object.hasOwn(KEPT, p);
 /** The most characters `path`'s value may take on the way in. */
 export const keptMax = (path: KeptPath): number => KEPT[path].max;
 
-/** `/layout`, `/scheme` or `/deck-layout` (GET, PUT): the value as it now stands. */
+/** `/layout`, `/scheme`, `/deck-layout` or `/you` (GET, PUT): the value as it now stands. */
 export async function smallStore(storage: Storage, req: Request, path: KeptPath): Promise<Response> {
   const k: Kept<unknown> = KEPT[path];
   if (req.method === "GET") return privateJson(k.whole(await storage.get(k.key)));

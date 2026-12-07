@@ -1,16 +1,13 @@
-// The jam room's Settings (#6420). The setup is the event's, decided when it was made (the Stage Builder's build for the
+// The jam room's Room box (#6420, #7385). The setup is the event's, decided when it was made (the Stage Builder's build for the
 // studio, speakers and tops, #6053; the room's password), and with no event the desert gathering: nobody picks it at the
-// door. Two tabs. The gathering is where the owner edits it (a guest never sees it): the picked studio on a third of the
-// width, then Studio and Speakers as plain text lists in their own scroll boxes (a gamepad walks them), what the tops sit
-// on, and who can come in (anyone with the link, or with the room's password); a change goes on the sesh, so it reaches
-// everyone in the room. You is everyone's: the font (this viewer only, kept in this browser), and Character, Controls,
-// Plug in and Sound, which the entry panel's old buttons did.
+// door. Only the owner sees it: the picked studio on a third of the width, then Studio and Speakers as plain text lists
+// in their own scroll boxes (a gamepad walks them), what the tops sit on, and who can come in (anyone with the link, or
+// with the room's password); a change goes on the sesh, so it reaches everyone in the room. Your own settings (sound,
+// controls, look, character, plug in) are the You menu's (../you-menu.ts).
 import { SYSTEM_IDS, SYSTEMS, type SystemId } from "@rustybuns/gear";
 import { TOPS, type Tops } from "../project.ts";
 import type { Studio } from "./door.ts";
 import { shot } from "./picker.ts";
-import { DEFAULT_FONT, FONTS, loadFont, wearFont } from "./font-pick.ts";
-import { renderGraphics, type GraphicsDeps } from "./graphics-panel.ts";
 
 export const TOPS_WORDS: Record<Tops, string> = { subs: "The subs", pole: "A pole over the subs", stands: "Their own stands" };
 const TOPS_CHIP: Record<Tops, string> = { subs: "tops on the subs", pole: "tops on poles", stands: "tops on stands" };
@@ -38,7 +35,6 @@ export const studioLine = (s: Pick<Studio, "id" | "about">) => STUDIO_LINES[s.id
 
 /** The gathering as it stands: the sesh's choices, with what the room shows when the owner hasn't picked yet. */
 export interface Setup { studio: string; rig: SystemId | null; tops: Tops; locked: boolean }
-export type Tab = "room" | "you" | "graphics";
 export interface SettingsDeps {
   /** May this viewer change the gathering (the owner, or alone in an offline room)? */
   owner(): boolean;
@@ -49,15 +45,12 @@ export interface SettingsDeps {
   pickTops(t: Tops): void;
   /** Lock the room with this password, or open it to anyone with the link (""). */
   setPassword(code: string): void;
-  /** Also yours: what each row does, and its line (Plug in says Unplug once plugged). */
-  mine: { name: string; line(): string; act(): void }[];
-  /** Everyone's too: the 3D room's graphics (graphics.ts). */
-  graphics: GraphicsDeps;
   onClose(): void;
 }
 
 const $ = (id: string) => { const e = document.getElementById(id); if (!e) throw new Error(`#${id} is missing`); return e; };
-function row(name: string, line: string, on: boolean, pick: () => void, font?: string) {
+/** One pick in a list: its name, a line under it, pressed when it's the one picked (You > Look's graphics use it too). */
+export function row(name: string, line: string, on: boolean, pick: () => void, font?: string) {
   const b = document.createElement("button");
   b.type = "button"; b.className = "set-row"; b.setAttribute("aria-pressed", String(on));
   const n = document.createElement("b"); n.textContent = name;
@@ -76,22 +69,15 @@ function chip(name: string, on: boolean, pick: () => void) {
 /** Fill `host` with `kids`, keeping its scroll (a pick redraws the list under the pointer). */
 function fill(host: HTMLElement, kids: HTMLElement[]) { const top = host.scrollTop; host.replaceChildren(...kids); host.scrollTop = top; }
 
-/** Settings over the room (the #settings section in jam.html): open, close, redraw when the sesh changes. */
+/** The Room box over the room (the #settings section in jam.html), the owner's alone: open, close, redraw when the sesh changes. */
 export function mountSettings(d: SettingsDeps) {
-  let tab: Tab = "you", font = loadFont();
-  wearFont(font, false);
   const box = $("settings");
   const isOpen = () => !box.hidden;
   function render() {
     if (!isOpen()) return;
-    const owner = d.owner();
-    if (!owner && tab === "room") tab = "you";
-    $("tab-room").hidden = !owner;
-    for (const [id, t] of [["tab-room", "room"], ["tab-you", "you"], ["tab-gfx", "graphics"]] as const) $(id).setAttribute("aria-selected", String(tab === t));
-    $("set-room").hidden = tab !== "room";
-    $("set-you").hidden = tab !== "you";
-    $("set-gfx").hidden = tab !== "graphics";
-    if (tab === "room") room(); else if (tab === "you") you(); else renderGraphics($("set-gfx-presets"), $("set-gfx-knobs"), d.graphics, row);
+    // the owner left, or handed the room on: nothing here is theirs to change now
+    if (!d.owner()) { close(); return; }
+    room();
   }
   function room() {
     const s = d.setup(), list = d.studios(), here = list.find((x) => x.id === s.studio) ?? list[0];
@@ -113,16 +99,8 @@ export function mountSettings(d: SettingsDeps) {
     $("set-lock").setAttribute("aria-pressed", String(s.locked));
     $("set-lock").textContent = s.locked ? "Change password" : "Password";
   }
-  function you() {
-    $("set-font-name").textContent = font === DEFAULT_FONT ? `${font} (the default)` : font;
-    fill($("set-fonts"), FONTS.map((f) => row(f, "", f === font, () => { font = f; wearFont(f); render(); }, f)));
-    fill($("set-mine"), d.mine.map((m) => row(m.name, m.line(), false, m.act)));
-  }
-  function open(want: Tab = d.owner() ? "room" : "you") { tab = want; box.hidden = false; render(); $(tab === "room" ? "tab-room" : tab === "you" ? "tab-you" : "tab-gfx").focus(); }
+  function open() { if (!d.owner()) return; box.hidden = false; render(); $("settings-done").focus(); }
   function close() { if (!isOpen()) return; box.hidden = true; d.onClose(); }
-  $("tab-room").addEventListener("click", () => { tab = "room"; render(); });
-  $("tab-you").addEventListener("click", () => { tab = "you"; render(); });
-  $("tab-gfx").addEventListener("click", () => { tab = "graphics"; render(); });
   $("settings-done").addEventListener("click", close);
   // who can come in: anyone with the link, or with the room's password (the World's sesh code, world.ts locked)
   const code = $("set-code");
@@ -139,7 +117,7 @@ export function mountSettings(d: SettingsDeps) {
   });
   return {
     open, close, isOpen, render,
-    /** For the harness: which tabs show, the one open, and the picks as they stand. */
-    state: () => ({ open: isOpen(), tab, tabs: d.owner() ? ["room", "you", "graphics"] : ["you", "graphics"], font, setup: d.setup() }),
+    /** For the harness: open or not, whether it's this viewer's to change, and the gathering's setup as it stands. */
+    state: () => ({ open: isOpen(), owner: d.owner(), setup: d.setup() }),
   };
 }

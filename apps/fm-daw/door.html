@@ -16,7 +16,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
 <style>
   /* the level select (?menu=1, src/menu.ts) builds its own page: the door's own pieces stand aside, its dialogs stay */
-  html.menu body > :not(#menu, dialog, script) { display: none !important; }
+  html.menu body > :not(#menu, dialog, script, #qs-you-panel) { display: none !important; }
   /* the Green Room (src/green-room.ts) builds its own page too: the door's pieces stand aside */
   html.green :is(#hero, #cover, #tabs, #lane-view, body > main) { display: none !important; }
   html, body { margin: 0; min-height: 100%; background: var(--qs-bg); color: var(--qs-text); font: 400 15px/1.45 var(--qs-body), system-ui, sans-serif; }

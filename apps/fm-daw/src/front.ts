@@ -37,7 +37,7 @@ const ITEMS: Record<PathId, ShelfItem> = { learn: "guitar", planner: "stack", da
 const isSector = (v: string): v is SectorId => SECTORS.some((s) => s.id === v);
 
 followTheme();
-// headings and buttons in this viewer's Settings > You pick, again on a page the back button brings back
+// headings and buttons in this viewer's You > Look pick, again on a page the back button brings back
 wearFont(loadFont(), false);
 addEventListener("pageshow", () => wearFont(loadFont(), false));
 /** A lane's line: plain, with its weighed word strong, or as the console prompt whose last word rolls (door.html .roll). */

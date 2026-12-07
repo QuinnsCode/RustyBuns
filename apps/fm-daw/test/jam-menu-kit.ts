@@ -1,11 +1,11 @@
 // The jam room's way in (#6420), in headless Chrome over CDP (scripts/chrome.ts): the entry panel is a gateway, the
-// gathering's name, whose it is and who's here, then Settings, Leave, a big Enter and one row of share buttons, with
+// gathering's name, whose it is and who's here, then Room (the owner's), Leave, a big Enter and one row of share buttons, with
 // nothing to choose (and no password field: this room has none). Show desk ends the share row (#6474). Wide along the bottom on a landscape screen, stacked on
-// a phone (Enter on top, Settings and Leave side by side). A room made with no event is the desert gathering; alone in
-// it with no live line you are its owner, so Settings > The gathering shows it, and an edit there goes on the sesh. You
-// picks a font for this browser only. (The password's door is world.test.ts's: the World holds it.)
-// (A guest's view, no gathering tab, rests on the World refusing their edits: door.test.ts.) The way to the other rooms
-// is one pill that drops them down, and closes once you play.
+// a phone (Enter on top, Room and Leave side by side). A room made with no event is the desert gathering; alone in
+// it with no live line you are its owner, so the Room box shows it, and an edit there goes on the sesh. Your own
+// settings are the You menu's, beside the room pill: a font picked in its Look is kept with them. (The password's door
+// is world.test.ts's: the World holds it.) (A guest's view, no Room box, rests on the World refusing their edits:
+// door.test.ts.) The way to the other rooms is one pill that drops them down, and closes once you play.
 // One screen size a file (jam-menu-*.test.ts), so CI's lanes can run them side by side (#5922).
 import { expect, test } from "bun:test";
 import { load, openTab, until } from "../../../scripts/chrome.ts";
@@ -55,10 +55,10 @@ async function wayIn(tab: Awaited<ReturnType<typeof openTab>>, w: number, h: num
   }
   expect(await page<number>("document.documentElement.scrollWidth")).toBe(w);
 
-  // Settings: the owner's gathering tab, Desert Gathering picked, every list in its own box
+  // Room: the owner's box, Desert Gathering picked, every list in its own box
   await page(`(document.getElementById("settings-open").click(), 1)`);
-  const opened = await page<{ tab: string; tabs: string[]; setup: { studio: string; tops: string } }>(`qjam.settings()`);
-  expect(opened).toMatchObject({ tab: "room", tabs: ["room", "you", "graphics"], setup: { studio: "desert-gathering" } });
+  const opened = await page<{ open: boolean; owner: boolean; setup: { studio: string; tops: string } }>(`qjam.settings()`);
+  expect(opened).toMatchObject({ open: true, owner: true, setup: { studio: "desert-gathering" } });
   expect(await page<boolean>(`document.getElementById("menu").hidden`)).toBe(true);
   expect(await page<string[]>(`[...document.querySelectorAll("#set-studios [aria-pressed=true] b")].map((b) => b.textContent)`)).toEqual(["Desert Gathering"]);
   const settings = await box("settings");
@@ -70,21 +70,26 @@ async function wayIn(tab: Awaited<ReturnType<typeof openTab>>, w: number, h: num
   // who can come in: anyone with the link, until the owner sets a password
   expect(await page<string | null>(`document.getElementById("set-open").getAttribute("aria-pressed")`)).toBe("true");
 
-  // You: the 20 fonts, each in its own; a pick changes this page's headings and is kept
-  await page(`(document.getElementById("tab-you").click(), 1)`);
-  const fonts = await page<{ name: string; font: string }[]>(`[...document.querySelectorAll("#set-fonts b")].map((b) => ({ name: b.textContent, font: b.style.fontFamily }))`);
-  expect(fonts).toHaveLength(21); // Qollab's own face, then the board's 20
-  expect(fonts[0]?.name).toBe("Russo One");
-  for (const f of fonts) expect(f.font).toContain(f.name);
-  await page(`([...document.querySelectorAll("#set-fonts button")].find((b) => b.textContent === "Oswald").click(), 1)`);
-  expect(await page<string>(`getComputedStyle(document.getElementById("room-title")).fontFamily`)).toContain("Oswald");
-  expect(await page<string | null>(`localStorage.getItem("qollab-studio:font")`)).toBe("Oswald");
-  // Character, Controls, Plug in and Sound live here now
-  expect(await page<string[]>(`[...document.querySelectorAll("#set-mine b")].map((b) => b.textContent)`)).toEqual(["Character", "Controls", "Plug in", "Sound"]);
-
   // Done: back to the entry panel
   await page(`(document.getElementById("settings-done").click(), 1)`);
   expect(await page<boolean>(`document.getElementById("menu").hidden`)).toBe(false);
+
+  // You, beside the room pill: five sections, each by its own name, and the panel inside the screen
+  await page(`(document.getElementById("qs-you").click(), 1)`);
+  expect(await page<string[]>(`[...document.querySelectorAll("#qs-you-panel .tab")].map((t) => t.title)`)).toEqual(["Sound", "Controls", "Look", "Character", "Plug in"]);
+  const you = await box("qs-you-panel");
+  expect(you.x).toBeGreaterThanOrEqual(0);
+  expect(you.x + you.w).toBeLessThanOrEqual(w);
+  // Look: the 20 fonts, each in its own face; a pick changes this page's headings and is kept with your settings
+  await page(`(document.getElementById("qs-you-look").click(), 1)`);
+  const fonts = await page<{ name: string; font: string }[]>(`[...document.querySelectorAll("#qs-you-panel .fonts button")].map((b) => ({ name: b.textContent, font: b.style.fontFamily }))`);
+  expect(fonts).toHaveLength(21); // Qollab's own face, then the board's 20
+  expect(fonts[0]?.name).toBe("Russo One");
+  for (const f of fonts) expect(f.font).toContain(f.name);
+  await page(`([...document.querySelectorAll("#qs-you-panel .fonts button")].find((b) => b.textContent === "Oswald").click(), 1)`);
+  expect(await page<string>(`getComputedStyle(document.getElementById("room-title")).fontFamily`)).toContain("Oswald");
+  expect(await page<string>(`qjam.you().font`)).toBe("Oswald");
+  await page(`qjam.you("close")`);
 
   // the way to the other rooms is one pill naming this one; pressing it drops a door to each of the others (Paths
   // first, #5880), and playing closes it again

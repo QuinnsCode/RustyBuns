@@ -60,7 +60,7 @@
         </p>
       </div>
       <div class="entry-go">
-        <button id="settings-open" type="button" class="ghost square" aria-label="Settings" title="Settings"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="lbl">Settings</span></button>
+        <button id="settings-open" type="button" class="ghost square" aria-label="Room setup" title="Room setup: the studio, the speakers, who can come in"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="lbl">Room</span></button>
         <a id="lobby" href="/jam.html" class="ghost square-ish" title="Leave: back to the lobby"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>Leave</a>
         <button id="play" type="button" class="go enter"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" x2="3" y1="12" y2="12"/></svg>Enter</button>
       </div>
@@ -77,10 +77,9 @@
       </div>
     </div>
   </section>
-  <section id="settings" hidden aria-label="Settings">
+  <section id="settings" hidden aria-label="Room">
     <header>
-      <h2>Settings</h2>
-      <div class="tabs" role="tablist"><button id="tab-room" type="button" role="tab">The gathering</button><button id="tab-you" type="button" role="tab">You</button><button id="tab-gfx" type="button" role="tab">Graphics</button></div>
+      <h2>Room</h2>
       <button id="settings-done" type="button" class="go">Done</button>
     </header>
     <div id="set-room" class="set-body">
@@ -100,40 +99,28 @@
           <form id="set-code-form" class="set-code" hidden><input id="set-code" type="text" minlength="4" maxlength="32" autocomplete="off" placeholder="A password, 4 to 32 characters" aria-label="Room password"><button type="submit" class="set-chip">Set password</button></form></div>
       </div>
     </div>
-    <div id="set-you" class="set-body" hidden>
-      <div class="set-pick">
-        <div id="set-sample" class="set-sample"><b id="set-sample-name" class="h"></b><span id="set-sample-line"></span><b class="accent">Enter · Settings · Leave</b></div>
-        <p class="keys"><span id="set-font-name"></span>. This changes how Qollab looks for you only.</p>
-        <div id="set-sound" class="set-sound" hidden>
-          <h4>Sound</h4>
-          <div class="levels" role="group" aria-label="What you hear">
-            <label class="level" title="Music: the band, the DJ's set, the room's videos, guitars, the sound wall"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><input id="level-music" type="range" min="0" max="1" step="0.01" aria-label="Music"></label>
-            <label class="level" title="Crowd: people's mics, the dancers, the night air, the generator"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><input id="level-crowd" type="range" min="0" max="1" step="0.01" aria-label="Crowd"></label>
-          </div>
-          <p class="row"><span id="me-may"></span><button id="raise" type="button" class="ghost" hidden>Raise hand</button><button id="mute-room" type="button" class="ghost">Mute room</button><label for="loudest">Loudest</label><select id="loudest"></select></p>
-          <ul id="people"></ul>
-          <p id="people-none" class="keys">Just you</p>
-          <h4>Lights</h4>
-          <p id="light-none" class="keys">The leader grants who runs them</p>
-          <div id="light-level" class="row" role="group" aria-label="Room lights"></div>
-          <div id="light-beam" class="row" role="group" aria-label="Moving heads' colour"></div>
-          <div id="light-lasers" class="row" role="group" aria-label="Lasers"></div>
-        </div>
-      </div>
-      <div class="set-lists">
-        <div class="set-col"><h4>Font</h4><div id="set-fonts" class="set-list" aria-label="Font"></div></div>
-        <div class="set-col"><h4>Also yours</h4><div id="set-mine" class="set-list" aria-label="Also yours"></div></div>
-      </div>
-    </div>
-    <div id="set-gfx" class="set-body" hidden>
-      <div class="set-pick">
-        <h4>Preset</h4>
-        <div id="set-gfx-presets" class="set-list" aria-label="Graphics preset"></div>
-        <p class="keys">Kept in this browser. A change loads the room again: the lights and shadows are built once.</p>
-      </div>
-      <div id="set-gfx-knobs" class="set-lists set-gfx-knobs"></div>
-    </div>
   </section>
+  <!-- yours, not the room's: You > Sound and You > Look take these (you-menu.ts, #7385) -->
+  <div id="set-sound" class="set-sound" hidden>
+    <div class="levels" role="group" aria-label="What you hear">
+      <label class="level" title="Music: the band, the DJ's set, the room's videos, guitars, the sound wall"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><input id="level-music" type="range" min="0" max="1" step="0.01" aria-label="Music"></label>
+      <label class="level" title="Crowd: people's mics, the dancers, the night air, the generator"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><input id="level-crowd" type="range" min="0" max="1" step="0.01" aria-label="Crowd"></label>
+    </div>
+    <p class="row"><span id="me-may"></span><button id="raise" type="button" class="ghost" hidden>Raise hand</button><button id="mute-room" type="button" class="ghost">Mute room</button><label for="loudest">Loudest</label><select id="loudest"></select></p>
+    <ul id="people"></ul>
+    <p id="people-none" class="keys">Just you</p>
+    <h4>Lights</h4>
+    <p id="light-none" class="keys">The leader grants who runs them</p>
+    <div id="light-level" class="row" role="group" aria-label="Room lights"></div>
+    <div id="light-beam" class="row" role="group" aria-label="Moving heads' colour"></div>
+    <div id="light-lasers" class="row" role="group" aria-label="Lasers"></div>
+  </div>
+  <div id="you-gfx" hidden>
+    <h4>Graphics</h4>
+    <div id="set-gfx-presets" class="set-list" aria-label="Graphics preset"></div>
+    <p class="keys">A change loads the room again: the lights and shadows are built once.</p>
+    <div id="set-gfx-knobs" class="set-lists set-gfx-knobs"></div>
+  </div>
   <section id="modules" hidden aria-label="Sound wall modules">
     <header><h2>Add a module</h2><button id="modules-close" type="button">Back to the room</button></header>
     <p class="keys">It comes to your hands: set it into a free spot in the gear wall's case. A module only plays in the case.</p>

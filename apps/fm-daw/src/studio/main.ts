@@ -16,6 +16,7 @@ import { defaultAvatar, drawAvatar, type Avatar } from "@rustybuns/util/avatar";
 import { eqosys, hub, type HubView } from "@rustybuns/util/eqosys";
 import { APP, EQOSYS, SIGN_IN_FROM, eqosysAvatar, eqosysKept, saveEqosysAvatar } from "../account.ts";
 import { mountWay } from "../way.ts";
+import { mountYou, type Section } from "../you-menu.ts";
 import { characterDialog } from "./character.ts";
 import { FOLLOW_MS, invitedWords, LiveParty, partyFollow, partyFrom } from "./party.ts";
 import { getJson } from "@rustybuns/util/http";
@@ -25,7 +26,7 @@ import { endWait, keepDoor, NO_ROOMS, waiting } from "./door-wait.ts";
 import type { Session } from "../tiers.ts";
 import { doorWords, turnedAway, follow, friendOrder, fromLink, inviteLink, inviteNote, invitesIn, loadRecent, remember, roomId, saveRecent, studios } from "./door.ts";
 import { sideways } from "./picker.ts";
-import { mountSettings } from "./settings.ts";
+import { mountSettings, row } from "./settings.ts";
 import { apply, loopBeats, roomGain, TOPS, type Live, type Op, type Project, type Tops } from "../project.ts";
 import { demoProject } from "../presets.ts";
 import { AudioOut, CALL_SENDS, START_DB, dbToGain } from "../ui/audio.ts";
@@ -96,7 +97,7 @@ import { cotton, drape, tabletop, tapestry } from "./tapestry.ts";
 import { doorways } from "./doors.ts";
 import { dress, loadGraphics, loadQuality, metreUV, paintFor, runningLook, saveGraphics, surface, useKit, wallSurface, type Look, type Quality } from "./look.ts";
 import { preset, PRESETS, stepWords, type Graphics } from "./graphics.ts";
-import { graphicsCommands, watchPicture } from "./graphics-panel.ts";
+import { graphicsCommands, renderGraphics, watchPicture } from "./graphics-panel.ts";
 import { mountShell } from "../shell.ts";
 import { gearKit, gearKitLook } from "./gear-kit.ts";
 import { Keys, Kit, lowC, partOf, type Part } from "./played.ts";
@@ -165,7 +166,7 @@ const picked = (pick === "yours" ? fromBuilt(location.search) ?? seshBuilt() ?? 
 const rigAsked = new URLSearchParams(location.search).get("rig");
 // ?keys= tries another family at the keys seat (wood-poly, fm-slab, drawbar, tine-ep, combo, strings); the spot's id picks one otherwise
 const keysAsked = POLY_KINDS.find((k) => k === new URLSearchParams(location.search).get("keys"));
-// ?tops= stands the rig's tops on the subs, a pole or their own stands (the sesh's pick, Settings > The gathering)
+// ?tops= stands the rig's tops on the subs, a pole or their own stands (the sesh's pick, the owner's Room box)
 const topsAsked = TOPS.find((t) => t === new URLSearchParams(location.search).get("tops"));
 const def: StudioDef = picked.outdoor && (rigAsked || topsAsked)
   ? { ...picked, outdoor: { ...picked.outdoor, ...(rigAsked ? { rig: system(rigAsked).id, stacks: picked.outdoor.stacks.map(({ rows: _own, ...st }) => st) } : {}), ...(topsAsked ? { tops: topsAsked } : {}) } }
@@ -182,6 +183,8 @@ const signedIn = () => !!eq.login();
 const token = () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; };
 // your colour scheme (src/scheme.ts): the lanes' track colours and the house tokens
 keepScheme({ token });
+// your own settings, on your account when signed in (../you-menu.ts): its chip sits beside the room pill
+const you = mountYou({ token, ready: eq.ready, name: () => eq.login()?.name || localMe().name });
 const name = eq.login()?.name || localMe().name || "Someone";
 let look: Avatar = savedLook(name);
 /** Where your look came from: your eqosys account once it answers, else this browser's. */
@@ -1681,17 +1684,20 @@ settings = mountSettings({
   pickTops: (tops) => { if (owner()) { player.edit({ t: "setup", tops }); settings?.render(); } },
   // the World takes it from the room's maker only, and tells everyone in the new one so their reconnects still work
   setPassword: (code) => { if (owner()) net?.lock(code); },
-  // what the entry panel's old buttons did
-  mine: [
-    { name: "Character", line: () => "How you look", act: () => void character.open() },
-    { name: "Controls", line: () => "Keys, mouse, gamepad", act: () => help.open() },
-    { name: "Plug in", line: () => myGuitar === null ? "Your instrument" : "Plugged in: press to unplug", act: () => void guitar().then(() => settings?.render()) },
-    { name: "Sound", line: () => "Your volume and mic, who's here", act: () => { $("set-sound").hidden = !$("set-sound").hidden; } },
-  ],
-  graphics: graphicsDeps,
   onClose: () => menu(),
 });
 $("settings-open").addEventListener("click", () => { $("menu").hidden = true; settings?.open(); });
+// ---- the You menu (../you-menu.ts, #7385): your own settings, this room's part of each section ----
+you.add("sound", $("set-sound"));
+you.add("controls", { name: "Keys, mouse, gamepad", line: () => "What you can do here, and the keys for it", run: () => { you.close(); help.open(); } });
+you.add("look", $("you-gfx"));
+you.add("character", { name: "How you look", line: () => "Your character", run: () => { you.close(); void character.open(); } });
+you.add("plug", { name: "Your instrument", line: () => myGuitar === null ? "Plug in a guitar or a mic" : "Plugged in: press to unplug", run: () => void guitar().then(() => you.render()) });
+you.onToggle((open) => {
+  // the graphics as they stand now (a pick keeps them and loads the room again)
+  if (open) { renderGraphics($("set-gfx-presets"), $("set-gfx-knobs"), graphicsDeps, row); document.exitPointerLock?.(); }
+  else if (phase === "play") lock();
+});
 
 // ---- what shows over the room once you are in: paused, away, the line lost (../room-states.ts); the entry panel is the
 // arrival card alone, and Room and invites brings it back ----
@@ -1701,9 +1707,10 @@ const states = mountRoomStates({
     lessons.state()
       ? { id: "lesson", label: "Leave the lesson", icon: "graduation-cap", run: () => { lessons.leave(); lessonCard.frame(); play(); } }
       : { id: "lesson", label: "Lessons", icon: "graduation-cap", run: () => help.open() },
-    { id: "keys", label: "Keys", icon: "keyboard", run: () => help.open() },
-    { id: "settings", label: "Settings", icon: "settings", run: () => settings?.open() },
-    { id: "sound", label: "Sound", icon: "volume-2", run: () => { settings?.open("you"); $("set-sound").hidden = false; } },
+    // your own settings, one door: sound, controls, look, character, plug in
+    { id: "you", label: "You", icon: "user-round", run: () => you.open() },
+    // the room's setup is the owner's alone
+    ...(owner() ? [{ id: "room-setup", label: "Room setup", icon: "settings", run: () => { states.pause(false); $("menu").hidden = true; settings?.open(); } }] : []),
     { id: "room", label: "Room and invites", icon: "users", run: () => { states.pause(false); menu(); } },
     { id: "leave", label: "Leave room", icon: "log-out", run: () => { location.href = "/jam.html"; } },
   ],
@@ -1712,7 +1719,7 @@ const states = mountRoomStates({
   retry: () => net?.retry(),
   // song edits go through the socket's queue (net.ts send); gear wall moves are dropped offline and the World sends its own back
   safe: "The music here plays on. Song edits wait on this page and go to the room when it is back; gear wall moves made now are not kept.",
-  coveredBy: () => !!settings?.isOpen() || help.isOpen() || character.isOpen(),
+  coveredBy: () => !!settings?.isOpen() || help.isOpen() || character.isOpen() || you.isOpen(),
   canIdle: () => phase === "play" && !panelOpen(),
   onIdle: () => document.exitPointerLock?.(),
 });
@@ -1924,6 +1931,7 @@ function keyDown(code: string, shift = false) {
 }
 document.addEventListener("keydown", (e) => {
   if (decks?.isOpen()) return; // the decks have the keys (src/dj/panel.ts)
+  if (you.isOpen()) return; // so does the You menu (a show name typed there walks nobody)
   // a source's panel or the list has the keys too: Tab closes it, and the rest are its own (a slider, a select)
   if (sources.isOpen() && e.code !== "Tab") return;
   if (e.code === "Space" || e.code === "Tab") e.preventDefault();
@@ -1945,7 +1953,7 @@ function openModules(open: boolean) {
 }
 $("modules-close").addEventListener("click", () => openModules(false));
 /** Something over the room has the mouse: a panel, the decks, the help card, the module list. */
-const panelOpen = () => viewHeld || !!settings?.isOpen() || character.isOpen() || !$("modules").hidden || !!lane?.isOpen() || help.isOpen() || desk.isOpen() || !!decks?.isOpen() || !!social?.isOpen() || sources.isOpen();
+const panelOpen = () => viewHeld || !!settings?.isOpen() || you.isOpen() || character.isOpen() || !$("modules").hidden || !!lane?.isOpen() || help.isOpen() || desk.isOpen() || !!decks?.isOpen() || !!social?.isOpen() || sources.isOpen();
 /** Esc in the menu takes you back into the room; out of it, Esc steps back out of whatever is over the room, one at a time. */
 document.addEventListener("keydown", (e) => {
   if (e.code !== "Escape" || e.repeat) return;
@@ -2019,8 +2027,8 @@ function hereLine() {
   const count = jam.others.size + 1;
   const line = `${ownerName ? `${ownerName}'s gathering · ` : ""}${count} here`;
   $("here-line").textContent = line;
-  $("set-sample-name").textContent = here ? here.name || here.room : def.name;
-  $("set-sample-line").textContent = line;
+  // the room's setup is the owner's: a guest's own settings are the You menu's
+  $("settings-open").hidden = !owner();
   const faces = [name, ...[...jam.others.values()].map((o) => o.name || "Someone")].slice(0, 4).map((n, i) => {
     const s = document.createElement("span");
     s.textContent = n.trim().charAt(0).toUpperCase() || "?";
@@ -2598,8 +2606,10 @@ const harness = {
   /** How you hear the others: "loop" (a loop late), "now", or (the leader) "desk"; then the clock. */
   listen: (l: Listen) => { setListen(l); return harness.clock(); },
   /** The studio: this page's and the sesh's, and every one the picker shows; with an id, the leader moves the sesh there. */
-  /** Settings (settings.ts): open it on a tab ("room" is the owner's), or with no tab just read it: the tabs this viewer sees, the font, the gathering's setup. */
-  settings: (tab?: "room" | "you" | "close") => { if (tab === "close") settings?.close(); else if (tab) { $("menu").hidden = true; settings?.open(tab); } return settings?.state() ?? null; },
+  /** The Room box (settings.ts, the owner's): "open" or "close" it, or with nothing just read it: open, owner, the gathering's setup. */
+  settings: (to?: "open" | "close") => { if (to === "close") settings?.close(); else if (to) { $("menu").hidden = true; settings?.open(); } return settings?.state() ?? null; },
+  /** The You menu (../you-menu.ts): open it on a section, close it, or with nothing just read it. */
+  you: (to?: Section | "close") => { if (to === "close") you.close(); else if (to) you.open(to); return you.state(); },
   studio: (id?: string) => ({ ...(id ? moveStudio(id) : {}), here: pick, sesh: project.studio ?? null, lead: iLead(), owner: owner(), studios: studios().map((x) => x.id), moving: movingTo }),
   /** The groove and its click on the shared beat, for everyone (P). */
   groove: (on: boolean) => { playGroove(on); return harness.clock(); },
