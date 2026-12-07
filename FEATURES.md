@@ -1110,6 +1110,7 @@ Qollab Studio's Learn shows paths: Set up the gear (the 13-lesson course), Elect
 
 - A path is data next to the course (`LEARN_PATHS` in `apps/fm-daw/src/paths.ts`): name, one-line why, level, subject and lesson groups. A path with no lessons yet shows as a "coming soon" card, so a content PR only adds lessons.
 - The answers and the switch stay in the browser (`src/learn-view.ts`, read through a guard). `arrange()` ranks the paths and opens the best fit that has lessons. The board (`src/learn-board.ts`) is on the door's Learn shelf and the Green Room's Learn tab. The journey test is `test/learn-paths-journey.test.ts`.
+- The level select's Learn landing (`/door.html?menu=1#learn`) shows How it works too: a tile for each path with lessons (Solid-state physics, Electrical engineering, Computer engineering) and for each Explore track, each opening its first lesson with its lesson count. A concept lesson a flow step links to gets a tile under Stops on the walks. Cmd+K finds each path by name. The list is `HOW_IT_WORKS` in `apps/fm-daw/src/paths.ts`; the journey test is `test/door-how-it-works.test.ts`.
 
 </details>
 
