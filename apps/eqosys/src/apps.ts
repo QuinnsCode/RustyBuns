@@ -27,7 +27,7 @@ export interface QApp {
   maturity?: Maturity;
   /** Put first in its row while you have not opened it. */
   featured?: boolean;
-  /** The big card at the top of the home, always (codeSplitter). */
+  /** The big card at the top of the home for someone in a studio (codeSplitter); a player gets a featured game. */
   hero?: boolean;
   /** A studio's own game's card line (listings.ts); ours come from cards.json. */
   blurb?: string;
