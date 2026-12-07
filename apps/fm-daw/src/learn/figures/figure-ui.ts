@@ -9,10 +9,12 @@ export const ELECTRON = "#2fbf9f";
 export const HOLE = "#b5774a";
 /** Electrons as dots: a lighter teal, so they read over the teal N-type silicon they cross. */
 export const SPARK = "#a6f7e3";
+/** A lit lamp's warm light (the Explore toys). */
+export const LAMP = "#ffd696";
 
 /** The colours a drawing needs, read from the page's tokens (a person's scheme on top) when it mounts. */
 export function palette() {
-  return { bg: token("--qs-bg"), panel: token("--qs-panel"), line: token("--qs-line"), text: token("--qs-text"), soft: token("--qs-soft"), main: token("--qs-main"), electron: ELECTRON, hole: HOLE };
+  return { bg: token("--qs-bg"), panel: token("--qs-panel"), line: token("--qs-line"), text: token("--qs-text"), soft: token("--qs-soft"), main: token("--qs-main"), electron: ELECTRON, hole: HOLE, lamp: LAMP };
 }
 export type Palette = ReturnType<typeof palette>;
 
