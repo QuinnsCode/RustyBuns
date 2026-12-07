@@ -61,5 +61,6 @@ export const mount: MountFigure = (el, { still }) => {
   ro.observe(el);
   size();
   if (still) draw(0); else raf = requestAnimationFrame(tick);
+  el.dataset.figure = "on";
   return () => { cancelAnimationFrame(raf); ro.disconnect(); canvas.remove(); t0 = 0; };
 };
