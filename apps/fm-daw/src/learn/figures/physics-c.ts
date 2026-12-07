@@ -78,3 +78,6 @@ export function runStage(net: Netlist, peak: number) {
   const thd = Math.sqrt(h.slice(1).reduce((s, x) => s + x * x, 0)) / h[0]!;
   return { wave, db, thd, gain: h[0]! / peak };
 }
+
+/** A number with its unit, to `digits` significant figures. */
+export const unit = (x: number, u: string, digits = 3) => `${Number(x.toPrecision(digits))} ${u}`;

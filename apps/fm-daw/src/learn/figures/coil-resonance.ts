@@ -10,7 +10,7 @@
 // Presets, as data attributes on the element: data-mode="coil|pickup", data-metres (cable, 1 to 10), data-load="1M|10k".
 import { cableFarads, PICKUP, pickupGain, pickupPeak, reactanceL, resonance } from "./circuit-maths.ts";
 import { si } from "./figure-maths.ts";
-import { choice, dataNumber, dataPick, dot, figureCanvas, figureFrame, font, frameLoop, gridX, gridY, legendItem, palette, ring, setReadout, slider, type Canvas } from "./figure-ui.ts";
+import { choice, dataNumber, dataPick, dot, figureCanvas, figureFrame, font, frameLoop, gridX, gridY, legendItem, note, palette, ring, setReadout, slider, type Canvas } from "./figure-ui.ts";
 
 const MODES = ["coil", "pickup"] as const;
 type Mode = (typeof MODES)[number];
@@ -226,16 +226,13 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   choice(f, "View", [{ id: "coil", words: "A coil" }, { id: "pickup", words: "Pickup and cable" }], mode, (m) => { mode = m; pickupOnly(); show(); redraw(); });
   const metresInput = slider(f, { label: "Cable", min: 1, max: 10, step: 0.5, value: metres, show: (m) => `${m} m`, onInput: (m) => { metres = m; show(); redraw(); } });
   const loadRow = choice(f, "Amp input", [{ id: "1M", words: "1 MΩ" }, { id: "10k", words: "10 kΩ" }], load, (l) => { load = l; show(); redraw(); });
-  const note = document.createElement("p");
-  note.className = "lf-note";
-  note.textContent = "The pickup here is 2.5 H with 7 kΩ of wire and nothing else. A real one also loses energy in its magnets and covers, so its peak is lower and wider.";
-  f.controls.append(note);
+  const pickupNote = note(f, "The pickup here is 2.5 H with 7 kΩ of wire and nothing else. A real one also loses energy in its magnets and covers, so its peak is lower and wider.");
   const pickupOnly = () => {
     const hide = mode !== "pickup";
     const row = metresInput.closest(".lf-row");
     if (row instanceof HTMLElement) row.hidden = hide;
     loadRow.hidden = hide;
-    note.hidden = hide;
+    pickupNote.hidden = hide;
   };
   pickupOnly();
 

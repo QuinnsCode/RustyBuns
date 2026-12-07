@@ -1,10 +1,10 @@
 // The board lessons' numbers (#7360): trace width for current (IPC-2221's chart fit), a copper sheet's resistance, and
 // how a return current spreads in a ground plane. Pure: the figures draw with these and the unit test checks them.
 
+import { COPPER } from "./ee-maths.ts";
+
 /** Millimetres in one mil (a thousandth of an inch). */
 export const MM_PER_MIL = 0.0254;
-/** Copper's resistivity at 20 °C, in Ω·m (the annealed-copper standard). */
-export const RHO_CU = 1.72e-8;
 /** IPC-2221's constant for a trace on an outer layer (k = 0.024 for an inner one). */
 export const K_OUTER = 0.048;
 
@@ -25,7 +25,7 @@ export function traceAmps(widthMm: number, riseC: number, thickMm = 0.035): numb
 }
 
 /** A copper sheet's resistance per square, in milliohms: ρ / t. Any square of it, of any size, has this resistance. */
-export const sheetMilliohms = (thickMm = 0.035) => (RHO_CU / (thickMm / 1000)) * 1000;
+export const sheetMilliohms = (thickMm = 0.035) => (COPPER.rho / (thickMm / 1000)) * 1000;
 
 /** A trace's resistance in milliohms: its number of squares (length ÷ width) times the sheet's. */
 export const traceMilliohms = (lengthMm: number, widthMm: number, thickMm = 0.035) => (lengthMm / widthMm) * sheetMilliohms(thickMm);
