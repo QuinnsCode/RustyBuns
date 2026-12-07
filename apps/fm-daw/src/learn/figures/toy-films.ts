@@ -9,8 +9,8 @@ import { boardView, say, sayWrap, toyFrame, toyHeight } from "./toy-kit.ts";
 
 const FILES = [
   { id: "outline", words: "Outline", file: "Edge_Cuts.gbr", what: "where the board is cut out" },
-  { id: "top", words: "Top", file: "F_Cu.gbr", what: "the top copper and its pads" },
-  { id: "bottom", words: "Bottom", file: "B_Cu.gbr", what: "the bottom copper and its pads" },
+  { id: "top", words: "Top", file: "F_Cu.gbr", what: "the top copper, its pads and the via rings" },
+  { id: "bottom", words: "Bottom", file: "B_Cu.gbr", what: "the bottom copper, its pads and the via rings" },
   { id: "holes", words: "Holes", file: "drill-L1-L2.drl", what: "every hole: its spot and its size" },
   { id: "all", words: "All", file: "All four files", what: "the board, put back together" },
 ] as const;
@@ -44,6 +44,9 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
         g.globalAlpha = alpha[k] * (pick === "all" && k === "bottom" ? 0.6 : 1);
         for (const tr of board.traces) if (tr.layer === k) v.trace(g, tr, COLOR[k]);
         for (const p of board.pads) v.pad(g, p, COLOR[k], pal.bg);
+        // each via has a small copper ring on both layers
+        g.fillStyle = COLOR[k];
+        for (const x of board.vias) { const [px, py] = v.at(x.x, x.y); g.beginPath(); g.arc(px, py, Math.max(1.6, (x.d / 2) * v.s), 0, 6.283); g.fill(); }
       };
       layer("bottom");
       layer("top");

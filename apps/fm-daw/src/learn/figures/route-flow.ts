@@ -35,7 +35,7 @@ export const mount: MountFigure = (el, { still }) => {
     });
     for (const p of board.pads) {
       const [px, py] = at(p.x, p.y), r = Math.max(1.5, (p.w / 2) * bf.s);
-      g.fillStyle = "#d8b25c";
+      g.fillStyle = LOOK.pad;
       if (p.square) g.fillRect(px - r, py - r, r * 2, r * 2); else { g.beginPath(); g.arc(px, py, r, 0, 6.283); g.fill(); }
       g.fillStyle = LOOK.hole; g.beginPath(); g.arc(px, py, Math.max(0.6, (p.drill / 2) * bf.s), 0, 6.283); g.fill();
     }
@@ -77,7 +77,7 @@ export const mount: MountFigure = (el, { still }) => {
       { color: LOOK.clayLit, text: "the signal, now", mark: "line" },
       { color: "rgba(201,138,75,.8)", text: "top copper", mark: "line" },
       { color: "rgba(91,143,214,.8)", text: "bottom copper", mark: "line" },
-      { color: "#d8b25c", text: "pad (square: pin 1)", mark: "band" },
+      { color: LOOK.pad, text: "pad (square: pin 1)", mark: "band" },
     ],
     draw,
   });

@@ -73,8 +73,8 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   legendItem(f, LOOK.silk, "band", "melted solder");
   const read = () => setReadout(f, [["Joint", `${Math.round(temp)} °C`], ["Solder", molten() ? "melted" : "solid"]]);
   slider(f, { label: "Heat", min: LO, max: HI, step: 10, value: heat, show: (v) => `${v} °C`, onInput: (v) => { heat = v; if (opts.still) { temp = v; if (molten()) flow = 1; } read(); redraw(); } });
-  choice(f, "Solder", [{ id: "free", words: "Lead-free" }, { id: "lead", words: "Tin-lead" }], alloy, (id) => { alloy = id; read(); redraw(); });
-  note(f, "Not to scale: a real joint is a few millimetres across, and the times are rough. Lead-free solder melts at about 217 °C, tin-lead at 183 °C.");
+  choice(f, "Solder", [{ id: "free", words: "Lead-free" }, { id: "lead", words: "Tin-lead" }], alloy, (id) => { alloy = id; if (opts.still && molten()) flow = 1; read(); redraw(); });
+  note(f, "A real iron is hot enough to burn skin at once: only ever solder with an adult beside you. Not to scale: a real joint is a few millimetres across, and the times are rough. Lead-free solder melts at about 217 °C, tin-lead at 183 °C.");
   read();
   redraw();
   el.dataset.figure = "on";
