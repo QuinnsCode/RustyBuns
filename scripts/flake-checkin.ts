@@ -14,6 +14,7 @@ import path from "node:path";
 import { arr, check, num, obj, rec, str } from "../packages/util/src/guard.ts";
 import { Summary } from "./ci-report.ts";
 import { BROWSER, LIMITS, SLEEP, TEST_FILE } from "./flake-lint.ts";
+import { day } from "../apps/agent-office/ester/ledger.ts";
 import { help } from "./help.ts";
 import { catchUp, install, jobCheckout, uninstall } from "./launchd.ts";
 
@@ -145,7 +146,7 @@ if (import.meta.main) {
     const again = Bun.spawnSync([process.execPath, import.meta.path, ...args], { cwd: repo, stdio: ["inherit", "inherit", "inherit"], env: { ...process.env, FLAKE_CHECKIN_CAUGHT_UP: "1" } });
     process.exit(again.exitCode ?? 1);
   }
-  const body = comment(await measure(days), days, new Date().toLocaleDateString("en-CA"));
+  const body = comment(await measure(days), days, day(Date.now()));
   if (!post) { console.log(body); process.exit(); }
   const r = Bun.spawnSync(["gh", "issue", "comment", String(ISSUE), "--body-file", "-"], { cwd: repo, stdin: new TextEncoder().encode(body), stdout: "inherit", stderr: "inherit" });
   process.exit(r.exitCode ?? 1);
