@@ -17,7 +17,9 @@ test.skipIf(!hasChrome)("Why it sounds like that: the real amp bakes, sounds onl
   try {
     await load(chrome.cdp, tab, `${vite.url}tour.html?page=why-it-sounds`, 0);
     await until("the page", "window.qtour?.state().page === 'why-it-sounds'");
-    expect((await page<{ parts: string[] }>("qtour.state()")).parts).toEqual(["hero", "soft-hard", "warm", "tone-curve", "tone-hear", "output", "master", "who", "try", "others"]);
+    // "others" (More of the Tour) shows only once there is a second page
+    expect((await page<{ parts: string[] }>("qtour.state()")).parts.filter((p) => p !== "others"))
+      .toEqual(["hero", "soft-hard", "warm", "tone-curve", "tone-hear", "output", "master", "who", "try"]);
     await until("the first bake", `${hero}?.dataset.baked === "ready"`);
     expect(await page<string>(`${hero}.dataset.sound`)).toBe("off");
     const clean = await page<number>(overtones);
