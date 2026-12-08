@@ -14,7 +14,9 @@ test.skipIf(!hasChrome)("Leave the decks: asks first, Stay stays, Leave leaves, 
   const tab = await openTab(chrome.cdp, { w: 1280, h: 900 });
   await load(chrome.cdp, tab, `${vite.url}/decks.html`, 0);
   const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
-  await waitFor(tab, "the decks", "!!window.qdecks && !document.getElementById('dj').hidden");
+  await waitFor(tab, "the page", "!!window.qdecks");
+  await page("qdecks.start()"); // the page waits for a press before it mounts the decks
+  await waitFor(tab, "the decks", "!!document.getElementById('dj') && !document.getElementById('dj').hidden");
   const look = `({ open: !document.getElementById("dj").hidden, asking: !document.querySelector(".dj-ask").hidden,
     leave: !document.querySelector(".dj-leave").hidden, words: document.querySelector(".dj-ask").textContent })`;
   const click = (sel: string) => `(document.querySelector("${sel}").click(), ${look})`;
