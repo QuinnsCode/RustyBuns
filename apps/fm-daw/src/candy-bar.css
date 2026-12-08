@@ -1,0 +1,20 @@
+/* The candy bar (candy-bar.ts): one radius, a ring all the way round, graphite to the app's colour on one diagonal. */
+.candy { --tone: #b5774a; position: relative; box-sizing: border-box; display: grid; grid-template-rows: auto auto 1fr; align-content: start; min-height: 84px; padding: 10px 12px;
+  border-radius: 14px; overflow: hidden; text-decoration: none; color: #eef1f2;
+  background: linear-gradient(135deg, #1b1e21 0%, #1b1e21 34%, var(--tone) 78%) 0 0 / 220% 220%;
+  box-shadow: inset 0 0 0 1px rgba(238, 241, 242, .12); transition: background-position .35s ease, box-shadow .2s; }
+.candy:is(:hover, :focus-visible) { background-position: 100% 100%; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 70%, #fff); outline: none; }
+.candy-name { position: relative; z-index: 1; max-width: calc(100% - 52px); font: 700 15px/1.15 "Josefin Sans", var(--q-thick, sans-serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.candy-mark { position: relative; z-index: 1; display: flex; align-items: center; gap: 4px; margin-top: 5px; color: var(--tone); }
+.candy:is(:hover, :focus-visible) .candy-mark { color: #eef1f2; }
+.candy-mark i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+.candy-mark svg { margin-right: 2px; }
+.candy-does { position: relative; z-index: 1; align-self: end; justify-self: end; margin-top: 8px; font: 400 11px/1.2 var(--q-thin, sans-serif); color: rgba(238, 241, 242, .82); text-align: right; }
+.candy-pic { position: absolute; top: 8px; right: 8px; color: rgba(238, 241, 242, .7); }
+/* a phone: two to a row still, the picture and the words smaller */
+@media (max-width: 520px) {
+  .candy { min-height: 76px; padding: 9px 10px; }
+  .candy-name { max-width: calc(100% - 38px); font-size: 13px; }
+  .candy-pic { width: 34px; height: 23px; top: 7px; right: 7px; }
+  .candy-does { font-size: 10px; }
+}

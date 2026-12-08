@@ -199,8 +199,8 @@ export function mountSources(host: SourceHost) {
     const ready = host.ready();
     open.hidden = !ready || listing || !!panel || host.desk.isOpen();
     const n = nearby();
-    // seated at a played instrument or the desk, the lane and the mixer have their own way in
-    near.hidden = !ready || !n || listing || !!panel || host.busy() || (!!host.here().seat && ["lane", "desk"].includes(sourceOf(n.id).app));
+    // seated, this is the instrument's own main button in the dock (curate.ts, #7512): the lane or the mixer too
+    near.hidden = !ready || !n || listing || !!panel || host.busy();
     if (n && !near.hidden && near.dataset.source !== `${n.id} ${host.here().seat}`) {
       near.dataset.source = `${n.id} ${host.here().seat}`;
       near.replaceChildren(icon(sourceOf(n.id).icon), `Open ${sourceOf(n.id).name.toLowerCase()}`, el("kbd", {}, host.here().seat ? "Tab" : "O"));

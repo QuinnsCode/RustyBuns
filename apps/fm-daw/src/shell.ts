@@ -16,7 +16,7 @@ import { DOOR } from "./paths.ts";
 import { mountSoundCard } from "./sound-card-panel.ts";
 import { mountYou } from "./you-menu.ts";
 
-export const SLOTS = ["name", "search", "tools", "sound", "settings", "account"] as const;
+export const SLOTS = ["name", "search", "tools", "sound", "settings", "account", "faces"] as const;
 export type Slot = (typeof SLOTS)[number];
 
 export interface Shell {
@@ -24,6 +24,21 @@ export interface Shell {
   /** The slot's element, to put a page's own control in. */
   slot: (s: Slot) => HTMLElement;
   palette: Palette;
+  /** The logo menu, on a page that asked for one (`menu`), else null. */
+  menu: LogoMenu | null;
+}
+
+/** The logo as a menu button (#7512): the page's one panel under the logo, holding every menu. */
+export interface LogoMenu {
+  /** The panel's body, where the page adds its own sections (`section`) before the room line and the foot. */
+  panel: HTMLElement;
+  /** A titled section in the panel, in order of calls. */
+  section(title: string, cls?: string): HTMLElement;
+  open(on?: boolean): void;
+  isOpen(): boolean;
+  /** The room's name under the menu's word, beside the logo. */
+  room(name: string): void;
+  onToggle(f: (open: boolean) => void): void;
 }
 
 // lucide (ISC): search, settings, volume-2
@@ -41,14 +56,14 @@ type SignIn = Pick<ReturnType<typeof eqosys>, "login" | "fresh" | "ready" | "acc
  * holds the eqosys chip unless `account` is false (a page that draws its own there). A page with its own eqosys
  * sign-in passes it as `eq`, so the page has one.
  */
-export function mountShell(o: { name?: string; search?: string; slim?: boolean; see?: boolean; into?: HTMLElement; account?: false; eq?: SignIn } = {}): Shell {
+export function mountShell(o: { name?: string; search?: string; slim?: boolean; see?: boolean; into?: HTMLElement; account?: false; eq?: SignIn; menu?: { word: string; room: string; keys?: () => void } } = {}): Shell {
   const words = o.search ?? "Search Qollab Studio";
   const bar = document.createElement("header");
-  bar.className = `qs-shell${o.see ? " see" : ""}${o.slim ? " slim" : ""}`;
+  bar.className = `qs-shell${o.see ? " see" : ""}${o.slim ? " slim" : ""}${o.menu ? " has-menu" : ""}`;
   bar.innerHTML = `
   <div class="qs-left"><a class="qs-logo qs-ctl" href="${DOOR}" title="Green Room" aria-label="Green Room"><img src="/brand/qollab-mark.svg" alt="" width="34" height="34"></a><div class="qs-slot qs-name"></div></div>
   <div class="qs-slot qs-search"><button class="qs-where" type="button" aria-label="${words}">${icon(SEARCH, 18)}<span></span><kbd>⌘K</kbd></button></div>
-  <div class="qs-right"><button class="qs-ctl qs-sound-btn" type="button" aria-label="Sound" title="Sound" aria-expanded="false">${icon(SOUND)}</button><div class="qs-drop"><div class="qs-slot qs-tools"></div><div class="qs-slot qs-sound"></div><div class="qs-card-at"></div></div><div class="qs-slot qs-settings"></div><div class="qs-slot qs-account"></div></div>`;
+  <div class="qs-right"><div class="qs-slot qs-faces"></div><button class="qs-ctl qs-sound-btn" type="button" aria-label="Sound" title="Sound" aria-expanded="false">${icon(SOUND)}</button><div class="qs-drop"><div class="qs-slot qs-tools"></div><div class="qs-slot qs-sound"></div><div class="qs-card-at"></div></div><div class="qs-slot qs-settings"></div><div class="qs-slot qs-account"></div></div>`;
   const slot = (s: Slot) => bar.querySelector<HTMLElement>(`.qs-${s}`)!;
   if (o.name) slot("name").textContent = o.name;
   bar.querySelector(".qs-where span")!.textContent = words;
@@ -67,8 +82,87 @@ export function mountShell(o: { name?: string; search?: string; slim?: boolean; 
   const eq = o.eq ?? eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-studio", skin: SKIN });
   if (o.account !== false) eq.accountChip(slot("account"));
   // your own settings (you-menu.ts, #7385), top right just before the account (whose chip redraws its own slot)
-  slot("account").before(mountYou({ token: () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; }, ready: eq.ready, name: () => eq.login()?.name ?? "" }).chip);
-  return { bar, slot, palette };
+  const you = mountYou({ token: () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; }, ready: eq.ready, name: () => eq.login()?.name ?? "" });
+  slot("account").before(you.chip);
+  const menu = o.menu ? logoMenu(bar, slot, palette, o.menu) : null;
+  // with a logo menu the account folds into You > Character (sign-out there too), so your name shows once
+  if (menu) { const acct = slot("account"); acct.classList.add("qs-you-account"); you.add("character", acct); }
+  return { bar, slot, palette, menu };
+}
+
+// lucide (ISC): chevron-down, keyboard
+const CHEVRON = '<path d="m6 9 6 6 6-6"/>';
+const KEYS = '<path d="M10 8h.01M12 12h.01M14 8h.01M16 12h.01M18 8h.01M6 8h.01M7 16h10M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/>';
+
+/** The logo becomes the menu's button (the logo, the menu's word over the room's name, a chevron) and the bar's
+ * search, sound and settings move into the panel's foot; Esc or a click outside closes it. */
+function logoMenu(bar: HTMLElement, slot: (s: Slot) => HTMLElement, palette: Palette, o: { word: string; room: string; keys?: () => void }): LogoMenu {
+  const left = bar.querySelector<HTMLElement>(".qs-left")!, logo = bar.querySelector<HTMLElement>(".qs-logo")!;
+  const button = document.createElement("button");
+  button.type = "button"; button.className = "qs-logo-menu";
+  button.setAttribute("aria-haspopup", "dialog"); button.setAttribute("aria-expanded", "false"); button.title = "Menu";
+  const tile = document.createElement("span");
+  tile.className = "qs-logo qs-ctl"; tile.innerHTML = logo.innerHTML;
+  const words = document.createElement("span"), word = document.createElement("small"), room = document.createElement("b");
+  words.className = "qs-lm-words"; word.textContent = o.word; room.textContent = o.room;
+  words.append(word, room);
+  button.append(tile, words);
+  button.insertAdjacentHTML("beforeend", icon(CHEVRON, 16));
+  logo.replaceWith(button);
+  button.setAttribute("aria-label", `Menu: ${o.word}, ${o.room}`);
+
+  const panel = document.createElement("div");
+  panel.className = "qs-panel"; panel.hidden = true;
+  panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", "Menu");
+  const body = document.createElement("div"); body.className = "qs-pm-body";
+  // the room line: the room switch (the name slot, where way.ts docks), the Green Room, then Cmd+K
+  const line = document.createElement("div"); line.className = "qs-pm-room";
+  const green = Object.assign(document.createElement("a"), { href: DOOR, className: "qs-pm-green", textContent: "Green Room" });
+  const find = document.createElement("button");
+  find.type = "button"; find.className = "qs-pm-find"; find.innerHTML = `${icon(SEARCH, 16)}<span>Search</span><kbd>⌘K</kbd>`;
+  find.addEventListener("click", () => { show(false); palette.open(); });
+  line.append(slot("name"), green, find);
+  // the foot: Sound, Settings, Keys
+  const foot = document.createElement("div"); foot.className = "qs-pm-foot";
+  foot.append(bar.querySelector(".qs-drop")!, slot("settings"));
+  if (o.keys) {
+    const keys = document.createElement("button");
+    keys.type = "button"; keys.className = "qs-ctl qs-pm-keys"; keys.title = "Keys"; keys.setAttribute("aria-label", "Keys");
+    keys.innerHTML = icon(KEYS);
+    const run = o.keys;
+    keys.addEventListener("click", () => { show(false); run(); });
+    foot.append(keys);
+  }
+  slot("search").remove();
+  bar.querySelector(".qs-sound-btn")?.remove();
+  panel.append(body, line, foot);
+  left.append(panel);
+
+  const toggles = new Set<(open: boolean) => void>();
+  const show = (on: boolean) => {
+    if (on === !panel.hidden) return;
+    panel.hidden = !on; button.setAttribute("aria-expanded", String(on));
+    for (const f of toggles) f(on);
+  };
+  button.addEventListener("click", (e) => { e.stopPropagation(); show(!!panel.hidden); });
+  // a click on the room (or anywhere else) closes it; a link or button inside that leaves for elsewhere closes it too
+  document.addEventListener("pointerdown", (e) => { const t = e.target instanceof Node ? e.target : null; if (!panel.hidden && t && !panel.contains(t) && !button.contains(t)) show(false); }, true);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) { e.stopPropagation(); show(false); } }, true);
+  return {
+    panel: body,
+    section(title, cls) {
+      const s = document.createElement("section");
+      s.className = `qs-pm-sec${cls ? ` ${cls}` : ""}`;
+      const h = document.createElement("h3"); h.textContent = title;
+      s.append(h);
+      body.append(s);
+      return s;
+    },
+    open: (on = true) => show(on),
+    isOpen: () => !panel.hidden,
+    room(name) { room.textContent = name; button.setAttribute("aria-label", `Menu: ${o.word}, ${name}`); },
+    onToggle(f) { toggles.add(f); },
+  };
 }
 
 /** A settings button for the settings slot that drops a short list down under it: links, or buttons that run. */
