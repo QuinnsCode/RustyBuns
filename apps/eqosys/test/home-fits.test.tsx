@@ -18,9 +18,9 @@ const me = { id: "1", email: "a@example.com", name: "Ada" } as never;
 // A studio as the Studio tab shows it: a long name, a few people, and a shelf with every kind of door.
 const studios: Studio[] = [{ id: "qntbr", name: "QNTBR, a business with a long enough name to wrap", kind: "business", role: "owner", members: 3, space: null,
   people: [{ name: "Ada Lovelace-Byron", email: "ada@example.com", role: "owner" }, { name: "Bo", email: "bo@example.com", role: "admin" }, { name: "Cy", email: "cy@example.com", role: "maker" }],
-  apps: [...APPS.slice(0, 8).map((a, i) => ({ id: a.id, name: a.name, play: a.origins[0] ?? null, make: i % 2 ? "qntbr/repo" : null, ship: a.origins.length ? "live" : "not deployed", shipped: i === 0 ? { stage: "production", version: "0.0.1+abc1234", at: Date.UTC(2026, 10, 6, 14, 2) } : null })),
+  apps: [...APPS.slice(0, 8).map((a, i) => ({ id: a.id, name: a.name, play: a.origins[0] ?? null, make: i % 2 ? "qntbr/repo" : null, ship: a.origins.length ? "live" as const : "not deployed" as const, shipped: i === 0 ? { stage: "production", version: "0.0.1+abc1234", at: Date.UTC(2026, 10, 6, 14, 2) } : null })),
     // A studio's own game, listed: its row says where players find it, with a link inside the sentence (#7122).
-    { id: "moon-hop", name: "Moon Hop", play: null, make: null, ship: "live", shipped: null, state: "listed",
+    { id: "moon-hop", name: "Moon Hop", play: null, make: null, ship: "live" as const, shipped: null, state: "listed" as const,
       draft: { studio: "qntbr", id: "moon-hop", name: "Moon Hop", genre: "Games", origins: ["https://moon-hop.example"] } }] }];
 // A studio's game listed yesterday, so the library shows its New in the Library shelf too.
 const fresh: Listing = { id: "moon-hop", name: "Moon Hop, a studio game with a long enough name to wrap", kind: "game", genre: "Games", origins: ["https://moon-hop.example"], starts: ["play"],
@@ -72,7 +72,7 @@ test("a game's page puts its picture beside the words on a wide window and above
 // The Studio row's next step and the sign-up page's game card (#7122). The Listed line was a flex row, so "its page" and its full stop
 // each took a line of their own; the card's 16:9 frame, meant for its picture, shaped its words too and left a tall empty box.
 test("the Listed line keeps its link inside the sentence and the sign-up card hugs its words, phone to desktop", async () => {
-  const together = `(() => { const a = [...document.querySelectorAll(".shelf .step a")].find((e) => e.textContent === "its page"), r = a.getBoundingClientRect(),
+  const together = `(() => { const a = [...document.querySelectorAll(".shelf .step a")].find((e) => e.textContent === "its page"), r = [...a.getClientRects()].at(-1),
     dot = document.createRange(); dot.selectNode(a.nextSibling); const d = dot.getBoundingClientRect(); return Math.abs(d.left - r.right) < 2 && Math.abs(d.bottom - r.bottom) < 4; })()`;
   const hugs = `(() => { const c = document.querySelector(".came"), h = (q) => c.querySelector(q)?.getBoundingClientRect().height ?? 0;
     return c.getBoundingClientRect().height <= Math.max(h("img, svg"), h("b") + h("small")) + 20; })()`;
