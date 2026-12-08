@@ -32,12 +32,16 @@ const SEARCH = '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>';
 const SOUND = '<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/>';
 export const COG = '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>';
 
+/** The page's own eqosys sign-in, as the bar reads it. */
+type SignIn = Pick<ReturnType<typeof eqosys>, "login" | "fresh" | "ready" | "accountChip">;
+
 /**
  * Draws the bar once, at the top of `into` (the body unless given). `name` is the page's name in words (a page can
  * put its own element in the name slot instead), `search` the search's words, which open Cmd+K (`slim`: a 44px search button by the right corner, not the field). The account slot
- * holds the eqosys chip unless `account` is false (a page that draws its own there).
+ * holds the eqosys chip unless `account` is false (a page that draws its own there). A page with its own eqosys
+ * sign-in passes it as `eq`, so the page has one.
  */
-export function mountShell(o: { name?: string; search?: string; slim?: boolean; see?: boolean; into?: HTMLElement; account?: false } = {}): Shell {
+export function mountShell(o: { name?: string; search?: string; slim?: boolean; see?: boolean; into?: HTMLElement; account?: false; eq?: SignIn } = {}): Shell {
   const words = o.search ?? "Search Qollab Studio";
   const bar = document.createElement("header");
   bar.className = `qs-shell${o.see ? " see" : ""}${o.slim ? " slim" : ""}`;
@@ -59,7 +63,8 @@ export function mountShell(o: { name?: string; search?: string; slim?: boolean; 
   // its own spot after the sound slot, so a page's own sound controls stay first in theirs
   mountSoundCard(bar.querySelector<HTMLElement>(".qs-card-at")!);
   (o.into ?? document.body).prepend(bar);
-  const eq = eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-studio", skin: SKIN });
+  // one sign-in a page: a page that makes its own passes it, or the two race for the login kept in localStorage
+  const eq = o.eq ?? eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-studio", skin: SKIN });
   if (o.account !== false) eq.accountChip(slot("account"));
   // your own settings (you-menu.ts, #7385), top right just before the account (whose chip redraws its own slot)
   slot("account").before(mountYou({ token: () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; }, ready: eq.ready, name: () => eq.login()?.name ?? "" }).chip);

@@ -98,7 +98,7 @@ root.innerHTML = `
 <dialog class="gr-scheme" aria-labelledby="gr-scheme-h"><header><h2 id="gr-scheme-h">Colours</h2><button class="x" type="button" aria-label="Close">${svg(X, 18)}</button></header><div class="body"></div></dialog>`;
 document.body.append(root);
 // the shared bar (shell.ts) over the column and the middle: the greeting in its name slot, Where to? its search, the account at its right
-const shell = mountShell({ into: root, search: "Where to?", account: false });
+const shell = mountShell({ into: root, search: "Where to?", account: false, eq });
 shell.slot("name").innerHTML = `<div class="hi"><p class="gr-eyebrow">GREEN ROOM</p><h1>Hey <span class="gr-name"></span></h1></div>`;
 settingsMenu(shell, [{ label: "Full map", href: MAP }, { label: "Just icons or names", run: () => arrange({ ...layout, icons: !layout.icons }) }]);
 const $ = <T extends HTMLElement>(sel: string) => root.querySelector<T>(sel)!;

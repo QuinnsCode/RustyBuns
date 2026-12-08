@@ -5,7 +5,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab, until as pageUntil } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite } from "./browser-kit.ts";
 
-setDefaultTimeout(240_000); // a jam room in software GL on CI's runners, loaded three times
+setDefaultTimeout(240_000); // slow: a jam room in software GL on CI's runners, loaded three times
 useBrowser();
 
 test.skipIf(!hasChrome)("You: open it, change the music, reload, still set", async () => {

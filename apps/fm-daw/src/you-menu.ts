@@ -245,6 +245,9 @@ export function mountYou(o: { token?: () => string | null; ready?: Promise<unkno
   });
   onYou(draw);
   draw();
+  // the sign-in comes back from IndexedDB after this: draw your name again then, or the chip's width (and every
+  // control left of it) differs from page to page
+  void acct.ready?.then(draw, () => {});
   show(section);
 
   made = {
