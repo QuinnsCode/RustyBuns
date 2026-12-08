@@ -9,7 +9,7 @@
     "test:rust": "bun scripts/build-native.ts --wasm && bun test test/circuit.test.ts test/enclosure.test.ts",
     "bench": "bun bench/engines.ts",
     "dev": "vite",
-    "build": "bun scripts/build-native.ts --wasm --optional && bunx rustybuns boundary && vite build --outDir dist/client",
+    "build": "bun scripts/build-native.ts --wasm --optional && bunx rustybuns boundary && vite build --outDir dist/client && bun scripts/learn-split-check.ts",
     "desktop:dev": "bunx rustybuns build desktop --dev --check && bunx rustybuns run desktop",
     "desktop:build": "bunx rustybuns build desktop --check",
     "deploy": "bunx rustybuns deploy"
@@ -31,19 +31,16 @@
     "three": "^0.180.0"
   },
   "devDependencies": {
-    "@alchemy.run/cloudflare": "2.0.0-beta.87",
-    "@alchemy.run/frontend-frameworks": "2.0.0-beta.87",
-    "@alchemy.run/hetzner": "2.0.0-beta.87",
-    "@alchemy.run/neon": "2.0.0-beta.87",
-    "@alchemy.run/railway": "2.0.0-beta.87",
-    "@effect/platform-bun": "4.1.4",
-    "@effect/platform-node": "4.1.4",
+    "@tscircuit/checks": "^0.0.284",
+    "@tscircuit/core": "github:QuinnsCode/core#zod-v4-dist",
     "@types/react": "19",
     "@types/react-dom": "19",
     "@types/three": "^0.180.0",
     "@webaudiomodules/api": "2.0.0-alpha.6",
-    "alchemy": "2.0.0-beta.87",
-    "effect": "4.1.4",
+    "circuit-json-to-bom-csv": "^0.0.26",
+    "circuit-json-to-gerber": "^0.0.127",
+    "circuit-json-to-pnp-csv": "^0.0.18",
+    "circuit-to-svg": "^0.0.473",
     "vite": "^6.4.4"
   },
   "overrides": {

@@ -16,23 +16,20 @@
 
 ## Changing this code
 
-The repo's [AGENTS.md](../../AGENTS.md) holds for this app too. This file adds the contest conditions and the helpers that only
+The repo's [AGENTS.md](../../AGENTS.md) holds for this app too. This file adds the rules and the helpers that only
 codeSplitter has, so agents working on the games don't load them.
 
-## codeSplitter is the Cloudflare git competition entry
+## Rules that still hold
 
-`apps/codesplitter` is our entry in Cloudflare's "Build the Next-Gen Git Platform on Cloudflare" competition
-([rules](docs/contest-rules.md)). The contest is over and the submitted commit is tagged
-`contest-submission`, so codeSplitter work merges as normal. What still holds:
+codeSplitter was our entry in Cloudflare's git platform contest. The contest is over (the entry is tagged
+`contest-submission`), so its work merges as normal, but these stay:
 
 - It runs on Cloudflare Workers and Artifacts, with several agents working on changes at once. Keep it that way.
 - Keep the `LICENSE` file (MIT, Apache 2.0 or BSD), and keep the run instructions accurate.
 - No weapons, sexual or political content, and no attacks on competitor products in the app, demo or docs.
-- The Druids-skinned Agent Office running inside codeSplitter is the owner's priority but **not built yet** (tracked in
-  [#3423](https://github.com/QuinnsCode/RustyBuns/issues/3423); #1384, #1412 and #2952 were closed without it; plan in
-  [apps/agent-office/MOVE.md](../agent-office/MOVE.md)). Once it is deployed and until the owner says they have seen it running, never
-  `rustybuns destroy --stage office-preview` and don't send home the worker driving it. codeSplitter stays in this
-  repo for now (owner, 2026-11-09). The build order and prices are in MOVE.md's "Build order".
+- The Agent Office inside codeSplitter is **not built yet** ([#3423](https://github.com/QuinnsCode/RustyBuns/issues/3423),
+  plan in [apps/agent-office/MOVE.md](../agent-office/MOVE.md)). Once it runs on the `office-preview` stage, never destroy
+  that stage or send home its driver until the owner has seen it running.
 
 ## Cut before you add: codeSplitter's helpers
 

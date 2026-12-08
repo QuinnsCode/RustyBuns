@@ -124,7 +124,7 @@ export const RULES: Rule[] = [
       `You can try to bind a creature when its health is under ${pc(bindBelow(false))}%. For a region's boss it must be under ${pc(bindBelow(true))}%. Press ${key("bind")}.`,
       `You get ${INK} tries of ink in each fight. A try holds ${pc(bindChance(bindBelow(false), false))}% of the time at the line and up to ${pc(bindChance(0, false))}% as its health goes to nothing. A boss is half as easy: ${pc(bindChance(bindBelow(true), true))}% up to ${pc(bindChance(0, true))}%.`,
       `You cannot bind a creature that is knocked out. If you knock it out first, it gets away.`,
-      `In a fight the Book says this itself, on its scrap of paper under the bind box: how far to wear the foe down, when to press, and how a try went. On a journey's first fight with ink, it says what ink is.`,
+      `In a fight the Book says this itself, on its scrap of paper under the bind box: how far to wear the foe down, the odds a try holds at the foe's health now (in tenths, from the same chance the fight rolls), that a knocked-out one can't be bound, when to press, and how a try went. On a journey's first fight with ink, it says what ink is.`,
     ],
   },
   {

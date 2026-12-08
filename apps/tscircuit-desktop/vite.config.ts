@@ -31,7 +31,12 @@ function thirdPartyLicenses(): Plugin {
 export default defineConfig({
   plugins: [react(), thirdPartyLicenses()],
   resolve: {
-    alias: { "circuit-json-to-altium": resolve(__dirname, "src/stubs/unavailable.ts") },
+    alias: {
+      "circuit-json-to-altium": resolve(__dirname, "src/stubs/unavailable.ts"),
+      "circuit-json-to-step": resolve(__dirname, "src/stubs/unavailable.ts"),
+      "@tscircuit/system-block-viewer": resolve(__dirname, "src/stubs/cdn-viewers.tsx"),
+      "@tscircuit/drawing-viewer": resolve(__dirname, "src/stubs/cdn-viewers.tsx"),
+    },
     // tscircuit packages share these as peers; one copy each, the app's.
     dedupe: ["react", "react-dom", "circuit-json", "@tscircuit/core", "@tscircuit/props", "zod"],
   },

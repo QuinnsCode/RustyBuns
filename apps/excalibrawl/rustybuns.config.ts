@@ -29,6 +29,8 @@ export default defineConfig({
     // The arena's daily cap on model calls: a Clef fight is 52 (24 turns a side, 2 plans, 2 judgings) and a pen fight
     // 18 (8 pen turns a side, 2 judgings), so 840 a day; 1,000 leaves room. ~$0.60 a day at worst.
     DAILY_CALLS: { type: "var", value: "1000" },
+    // The pen's MCP door (/api/mcp): no model calls, only an R2 read and write a drawing call. 30 calls a minute an address.
+    MCP_LIMIT: { type: "ratelimit", namespaceId: "8209", simple: { limit: 30, period: 60 } },
     ARCHIVE: { type: "r2", bucketName: "excalibrawl-replays", protect: true },
   },
   targets: {

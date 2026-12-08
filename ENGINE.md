@@ -50,7 +50,7 @@ import it (`bun run engine util/eqosys` for one part and all its users, `--json`
 
 ### eqosys (the store side)
 
-Sign-in for every game (`@rustybuns/util/eqosys`, an ES256 token checked by `@rustybuns/util/token`), the library,
+Sign-in for every game (`@rustybuns/util/eqosys`, an ES256 + ML-DSA-44 token checked by `@rustybuns/util/token`), the library,
 saves, achievements, studios (one person, a team or a business), the Studio tab, store listings after a review
 ([LIBRARY.md](apps/eqosys/LIBRARY.md)), privacy and account delete.
 

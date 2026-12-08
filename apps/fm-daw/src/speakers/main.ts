@@ -13,13 +13,15 @@ import { BoxFilter, GEAR_IDS, MATERIALS, PLANS, curveOf, cutList, design, encode
 import { GEAR_SIZES, gear as gearModel, gearLook, type GearId } from "@rustybuns/models/gear";
 import { cabinet, cabinetParts } from "@rustybuns/models/speaker";
 import { h, iconButton } from "../amp/dom.ts";
-import { myStacks } from "../kept-page.ts";
+import { myStacks, signIn } from "../kept-page.ts";
+import { keepScheme } from "../scheme-client.ts";
 import { idOf } from "../kept.ts";
 import { icon } from "../amp/icons.ts";
 import { fetchWasm } from "../ui/audio.ts";
 import { instantiateFm, type Exports } from "../engine/wasm.ts";
 import { RustBox, rustCurve } from "./rust.ts";
 
+keepScheme(signIn()); // the picked colour scheme (src/scheme.ts), as on every Qollab Studio page (#7370)
 const FREQS = logFreqs(10, 2000, 240);
 const LO = 10, HI = 2000, TOP = 10, BOTTOM = -40;
 

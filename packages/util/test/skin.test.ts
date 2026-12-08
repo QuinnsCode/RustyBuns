@@ -185,7 +185,8 @@ test.skipIf(!chromePath())("on a phone the Report flag sits in the spaces header
       const flag = document.querySelector(".rb-report > .eq-btn"), f = flag.getBoundingClientRect();
       const covered = [...document.querySelectorAll("button, input, select, textarea")].filter((el) => !flag.parentElement.contains(el)).filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.left < f.right && r.right > f.left && r.top < f.bottom && r.bottom > f.top; }).map((el) => el.getAttribute("aria-label") || el.placeholder || el.textContent);
       const h = document.querySelector(".rb-spaces-head").getBoundingClientRect();
-      return { covered, onScreen: f.top >= 0 && f.bottom <= innerHeight, inHeader: f.left >= h.left - 1 && f.right <= h.right + 1 && f.top >= h.top - 1 && f.bottom <= h.bottom + 1 };
+      // in to a tenth of a pixel: the slot is the header's tallest item, so a flag a fraction over it hangs off the header's edge (#7167)
+      return { covered, onScreen: f.top >= 0 && f.bottom <= innerHeight, inHeader: f.left >= h.left - 0.1 && f.right <= h.right + 0.1 && f.top >= h.top - 0.1 && f.bottom <= h.bottom + 0.1 };
     })()`);
     await tab.close();
     expect({ look, ...got }).toEqual({ look, covered: [], onScreen: true, inHeader: true });
@@ -308,5 +309,30 @@ test.skipIf(!chromePath())("the open report form keeps 16 px clear of the spaces
     })()`);
     await tab.close();
     expect({ w, look, clear: gap >= 16 }).toEqual({ w, look, clear: true });
+  }
+});
+
+// Two Fronts bolts its plates at the four corners (--bolts: 15 px bolts, 6 px in from the padding edge). Content sits clear of
+// them, so no bolt covers a word, a logo or a control: the toast's eqosys logo, the lobby's "Party", the form's email link.
+const boltHits = `(() => {
+  const hits = [], meets = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  for (const sel of [".eq-toast", ".rb-lobby", ".rb-report .eq-form", ".rb-spaces"]) for (const plate of document.querySelectorAll(sel)) {
+    const r = plate.getBoundingClientRect(), s = getComputedStyle(plate);
+    const box = { left: r.left + parseFloat(s.borderLeftWidth), right: r.right - parseFloat(s.borderRightWidth), top: r.top + parseFloat(s.borderTopWidth), bottom: r.bottom - parseFloat(s.borderBottomWidth) };
+    const bolts = [[box.left + 6, box.top + 6], [box.right - 21, box.top + 6], [box.left + 6, box.bottom - 21], [box.right - 21, box.bottom - 21]].map(([x, y]) => ({ left: x, top: y, right: x + 15, bottom: y + 15 }));
+    const content = [], walk = document.createTreeWalker(plate, NodeFilter.SHOW_TEXT);
+    for (let n; (n = walk.nextNode());) if (n.textContent.trim()) { const g = document.createRange(); g.selectNodeContents(n); for (const q of g.getClientRects()) content.push([n.textContent.trim(), q]); }
+    for (const el of plate.querySelectorAll("svg, img, button, input, select, textarea, a")) content.push([el.getAttribute("aria-label") || el.textContent.trim() || el.tagName, el.getBoundingClientRect()]);
+    for (const [what, q] of content) if (q.width && q.height && bolts.some((b) => meets(b, q))) hits.push(sel + ": " + what.slice(0, 40));
+  }
+  return [...new Set(hits)];
+})()`;
+test.skipIf(!chromePath())("no Two Fronts corner bolt sits on a plate's content on a tablet and a desktop", async () => {
+  for (const [w, h] of [[820, 1180], [1024, 700]] as const) {
+    const tab = await openTab(chrome!.cdp, { w, h }, w < 1000);
+    await load(chrome!.cdp, tab, `http://127.0.0.1:${server.port}/?game=two-fronts`, 300);
+    const hits = await tab.eval<string[]>(boltHits);
+    await tab.close();
+    expect({ w, hits }).toEqual({ w, hits: [] });
   }
 });

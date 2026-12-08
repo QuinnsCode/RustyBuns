@@ -196,6 +196,11 @@
         "app": "pixel-rag",
         "name": "Pixel RAG",
         "line": "Add your screenshots and find the parts that look the same in all of them. Each worker, web or desktop, shares one Rust index."
+      },
+      {
+        "app": "voxmodel",
+        "name": "VoxModel",
+        "line": "Edit a voice script line by line. Select words, render them, change a comma to a \"...\", and render again. One rwsdk Worker on Cloudflare and on the desktop, with voice models plugged in behind it."
       }
     ]
   },
@@ -217,6 +222,16 @@
         "app": "copy-desk",
         "name": "Copy Desk",
         "line": "A small business site on the built-in CMS: its words and news posts are JSON files you edit as forms and translate, with no code to touch."
+      },
+      {
+        "app": "secret-relay",
+        "name": "Secret Relay",
+        "line": "Rotate a Worker's secret from a public board with no redeploy: locked and signed post-quantum, and five try-to-break-it cards that run the real checks."
+      },
+      {
+        "app": "hyperlamp",
+        "name": "Hyperlamp",
+        "line": "A tesseract traced by 512 lava lamps, where every wax bubble holds the tesseract again: click a lamp to focus it, Tab to walk the edges, click again to fall into its bubble."
       },
       {
         "app": "work-map",

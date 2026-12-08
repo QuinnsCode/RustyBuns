@@ -53,15 +53,21 @@ describe("with no page open", () => {
     expect(JSON.parse(read.result.content[0].text)).toMatchObject({ text: "// the first session's harbour" });
   });
 
-  test("a page that opens afterwards is given the world that was built, until it saves it", async () => {
+  test("a page that opens afterwards is given the world that was built, once", async () => {
     const r = room();
+    const builtIn = async () => field(field((await r.opening()).map((f) => check(Built, f)).find(Boolean)?.page, "files"), "world.js");
     expect(await r.opening()).toEqual([]);
     await r.post("/build", "// built while you slept");
-    const built = (await r.opening()).map((f) => check(Built, f)).find(Boolean);
-    expect(field(field(built?.page, "files"), "world.js")).toBe("// built while you slept");
+    expect(await builtIn()).toBe("// built while you slept");
+    // The page's socket opens again before it has saved (a reload, a dropped socket): it has that world, and what the
+    // agent wrote on it since. Handed the build again, the page would lose those writes (#7144).
+    expect(await builtIn()).toBeUndefined();
     const save = await r.saved.http(new Request(`${links.api}/world`, { method: "PUT", headers: { origin: "http://localhost:4799" }, body: JSON.stringify(starter satisfies Page) }));
     expect(save.status).toBe(200);
-    expect((await r.opening()).filter((f) => check(Built, f))).toEqual([]);
+    expect(await builtIn()).toBeUndefined();
+    // A build made with no page open after that is handed to the next page.
+    await r.post("/build", "// and again");
+    expect(await builtIn()).toBe("// and again");
   });
 
   test("a change that can't be made says why and saves nothing", async () => {

@@ -1254,10 +1254,11 @@ export async function branchRoutes(req: Request, env: Env, p: string[], owner: s
   }
   if (p[4] !== "branches") return null;
   const name = p[5];
-  // On the desktop, a git branch pushed to the repo's git is a branch here by the time it's looked for (#7068).
+  // On the desktop, a git branch pushed to the repo's git is a branch here by the time it's looked for (#7068),
+  // unless its landing is stuck: then the read answers with what's here (#7145).
   if (req.method === "GET" && !p[6]) {
     const m = await import("./mirror.ts");
-    if (m.mirrorsOn(env)) await m.landPushes(env, owner, repo).catch(() => {});
+    if (m.mirrorsOn(env)) await m.seePushes(env, owner, repo);
   }
 
   // GET /api/repos/:o/:r/branches

@@ -118,8 +118,13 @@ export async function finish(env: Env, run: Run) {
   // A starter game's first real deploy fills in its eqosys listing and its SIGN_IN_FROM, for its maker (eqosys-ship.ts, #6833).
   if (d && ok && run.url && (d.trigger === "button" || d.trigger === "commit")) {
     const dir = (await settings(env, d.owner, d.repo)).dir;
-    await (await import("./eqosys-ship.ts")).afterRealDeploy(env, d.owner, d.repo, d.by, { stage: run.stage, url: run.url, commit: run.commit, dir })
-      .catch((e: Error) => console.error(`codeSplitter: after ${d.owner}/${d.repo}'s deploy: ${e.message}`));
+    const untold = await (await import("./eqosys-ship.ts")).afterRealDeploy(env, d.owner, d.repo, d.by, { stage: run.stage, url: run.url, commit: run.commit, dir })
+      .catch((e: Error) => { console.error(`codeSplitter: after ${d.owner}/${d.repo}'s deploy: ${e.message}`); return null; });
+    // eqosys didn't hear of it: the panel's note says so and how to fix it (#7116), on the live run and in the log.
+    if (untold) {
+      run.note = run.note ? `${run.note}. ${untold}` : untold;
+      await env.DB.prepare("UPDATE deploys SET note = ? WHERE id = ?").bind(run.note, run.id).run();
+    }
   }
 }
 

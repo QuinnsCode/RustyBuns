@@ -1,5 +1,5 @@
 // Deterministic math for seeded sims (mythic-masters' fight, fleet-commander's battles): the same bits on every JS engine and OS, in Rust native and in wasm
-// (apps/mythic-masters/sim-rs/src/dmath.rs is this file line for line). `Math.sin`, `atan2`, `exp`, `pow` and `hypot` don't have to be
+// (native/crates/rb_core/src/dmath.rs is this file line for line). `Math.sin`, `atan2`, `exp`, `pow` and `hypot` don't have to be
 // exact in JS, and Rust calls the platform's libm, so one last bit can drift a whole fight apart (#3628).
 // These are fdlibm's (musl's) kernels in plain + - * / only: IEEE 754 rounds those the same everywhere, and neither
 // JS nor Rust fuses a multiply-add unasked. Bit tricks are swapped for comparisons that land on the same branches.

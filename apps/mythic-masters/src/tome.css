@@ -1006,19 +1006,19 @@ body > .gc-dialog .gc-card button.gc-sec-h svg:last-child { opacity: 0.5; }
  * three, a line in the Book's hand) and the cedar boards round both, so the leaf turns onto a book, not onto the
  * world. The dialog and the result screen are grids already: the two pseudo-elements are their verso and boards. */
 @media (min-width: 900px) { @supports (-webkit-mask-box-image: none) {
-  body > .gc-dialog, .result { grid-template-columns: repeat(2, min(440px, 44vw)); place-content: center; place-items: stretch; column-gap: 0; }
-  body > .gc-dialog { grid-template-rows: min(720px, calc(100dvh - 72px)); }
+  body > .gc-dialog, .result, .friends { grid-template-columns: repeat(2, min(440px, 44vw)); place-content: center; place-items: stretch; column-gap: 0; }
+  body > .gc-dialog, .friends { grid-template-rows: min(720px, calc(100dvh - 72px)); }
   body > .gc-dialog .gc-card, .result .note { grid-column: 2; grid-row: 1; width: auto; max-width: none; max-height: none; }
   .result .note { align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
   .result .note h2 { font-size: clamp(30px, 3.2vw, 40px); line-height: 1.05; }
   body > .gc-dialog.gc-dialog { background: radial-gradient(ellipse at center, rgba(8, 5, 2, 0.9), rgba(4, 2, 1, 0.97)); } /* the book under it goes dark: one book at a time */
-  body > .gc-dialog::before, .result::before { grid-column: 1; grid-row: 1; display: grid; align-content: start; justify-content: center; padding: 316px 15% 0; text-align: center; white-space: pre-line;
+  body > .gc-dialog::before, .result::before, .friends::before { grid-column: 1; grid-row: 1; display: grid; align-content: start; justify-content: center; padding: 316px 15% 0; text-align: center; white-space: pre-line;
     font-family: var(--f-hand); font-size: 23px; line-height: 1.25; color: var(--blood); text-shadow: 0.4px 0.4px 0 rgba(77, 15, 9, 0.35);
     background: url("/paper/gutter.png") calc(100% + 167px) 0 / 320px 384px repeat-y, var(--parchment); -webkit-mask-box-image: url("/paper/deckle.png") 48 / 30px 0 30px 30px round; }
   body > .gc-dialog::before { background: var(--verso-hands, none), url("/paper/gutter.png") calc(100% + 167px) 0 / 320px 384px repeat-y, var(--parchment); content: "Tell me how you hold me,\A and I will learn your hands.\A \A \2014\00a0the Book\A \A \A Red for the hands,\A blue for the eye,\A green for the ear,\A gold for your name."; }
   .result::before { background: var(--verso-rest, none), url("/paper/gutter.png") calc(100% + 167px) 0 / 320px 384px repeat-y, var(--parchment); content: "What is written here rests here,\A and comes when it is called.\A \A \2014\00a0inside the cover"; color: var(--moss); font-family: var(--f-book); font-style: italic; font-size: 19px; text-shadow: none; }
   .result[data-verso]::before { content: attr(data-verso); } /* a win with nothing bound: the line on the facing leaf says so */
-  body > .gc-dialog::after, .result::after { content: ""; grid-column: 1 / 3; grid-row: 1; z-index: -1; margin: -24px -27px -28px; border-radius: 9px 12px 12px 9px; pointer-events: none;
+  body > .gc-dialog::after, .result::after, .friends::after, dialog.fchart::after { content: ""; grid-column: 1 / 3; grid-row: 1; z-index: -1; margin: -24px -27px -28px; border-radius: 9px 12px 12px 9px; pointer-events: none;
     /* the edges of the leaves under the open ones, inside the boards as on the journal (#3671 round 84): every spread
      * is the one binding */
     border: solid transparent; border-width: 10px 13px 12px;
@@ -1030,6 +1030,22 @@ body > .gc-dialog .gc-card button.gc-sec-h svg:last-child { opacity: 0.5; }
       linear-gradient(#9c8155, #9c8155) padding-box,
       radial-gradient(ellipse at 50% 40%, transparent 60%, rgba(10, 5, 2, 0.55)) border-box, url("/paper/bark.png") 0 0 / 192px 192px repeat border-box;
     box-shadow: 0 22px 44px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 225, 190, 0.12), inset 0 0 14px rgba(0, 0, 0, 0.6); }
+  /* the Book is the wrapper (#7210): every menu out of play is written on its pages, so the friends list and the duel
+   * lobby open as the right-hand leaf of the same spread as Settings, and the field chart across both leaves of one */
+  .friends:not([hidden]) { display: grid; }
+  .friends .sheet.paper { grid-column: 2; grid-row: 1; margin: 0; width: auto; max-width: none; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 40px 24px 24px 40px;
+    background: url("/paper/gutter.png") -160px 0 / 320px 384px repeat-y, var(--parchment); -webkit-mask-box-image: url("/paper/deckle.png") 48 / 30px 30px 30px 0 round; }
+  .friends .sheet.paper::before { display: none; }
+  .friends::before { align-content: center; padding: 0 15%; content: "Ink is thicker shared.\A Bring a friend to the page\A and I will write you both down.\A \A \2014\00a0the Book"; }
+  dialog.fchart { width: min(1040px, 100vw - 80px); height: min(720px, calc(100dvh - 72px)); }
+  dialog.fchart::before { filter: none; background: url("/paper/gutter.png") 50% 0 / 320px 384px repeat-y, var(--parchment); -webkit-mask-box-image: url("/paper/deckle.png") 48 / 30px round; }
+  dialog.fchart::after { position: absolute; inset: 0; z-index: -2; }
+  /* two leaves: how fields work on the left, the chart and the asking on the right, the gutter between them */
+  .fchart .fc-scroll { height: 100%; max-height: none; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 64px; align-content: start; align-items: start; }
+  .fchart header { grid-column: 1 / -1; }
+  .fchart [data-part="how"] { grid-column: 1; grid-row: 2 / span 2; }
+  .fchart [data-part="grid"], .fchart [data-part="ask"] { grid-column: 2; margin-top: 0; }
+  .fchart .fc-table { width: 100%; }
 } }
 /* the end-of-fight book is the Book's one size (--book-w by --book-h, below), and what is written in it is drawn to
  * that size (#3963), not to the old 440px leaf: words, buttons, engravings, seal and plate are in --u, one pixel of a
@@ -1354,9 +1370,9 @@ body > .gc-dialog .gc-card button.gc-close:hover, .journal #closeJournal:hover, 
 .friends .note { color: var(--blood); font-style: italic; }
 .friends .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 
-/* The pause menu over a fight is see-through: the fight shows behind it (and against a friend it never stops) */
-body.in-fight > .gc-dialog { background: radial-gradient(ellipse at center, rgba(10, 6, 3, 0.05), rgba(5, 3, 1, 0.35)); }
-body.in-fight > .gc-dialog { opacity: 0.74; }
+/* The pause menu over a fight lets the fight show round the Book (and against a friend it never stops), but the Book's
+ * paper is paper (#7210): nothing of the fight shows through a page, so the leaves stay solid and only the room goes clear */
+body.in-fight > .gc-dialog.gc-dialog { background: radial-gradient(ellipse at center, rgba(10, 6, 3, 0.05), rgba(5, 3, 1, 0.35)); }
 
 /* the Book's line in the world's toast after a fight (src/demand.ts worldLineOf): a scrap of its paper, its hand, a thumbprint */
 .world-hud .toast:has(> .demand) { display: block; overflow: hidden; max-width: min(460px, calc(100% - 32px)); padding: 12px 18px 10px; color: var(--ink-b); border: 1px solid #b48b4f; border-radius: 3px; box-shadow: 2px 4px 0 rgba(40, 22, 10, 0.35);
@@ -1365,6 +1381,11 @@ body.in-fight > .gc-dialog { opacity: 0.74; }
 .world-hud .toast > .demand .ask { text-decoration: underline 1.5px var(--blood); text-underline-offset: 4px; }
 .world-hud .toast > .demand .sig { display: block; text-align: right; font-size: 18px; color: var(--ink-faded); margin-top: 2px; }
 .world-hud .toast > .demand .sig::before { content: "\2014\00a0"; }
+.world-hud .toast > .demand + .demand { margin-top: 6px; } /* the Book's recap when you come back (src/next.ts): a line each */
+/* what bound cryptids are for, in the Book's hand on the line-up page, and each one's "use me for" (src/next.ts) */
+.journal .tome .book-says { margin: 10px 0 0; }
+.journal .tome .book-says p { margin: 0 0 3px; font-family: var(--f-hand); font-size: 16px; line-height: 1.15; color: var(--blood); text-wrap: pretty; }
+.paper .lineup .use, .paper .resting .use { display: block; font-family: var(--f-hand); font-style: normal; font-size: 17px; line-height: 1.15; color: var(--blood); opacity: 0.85; margin-top: 2px; }
 
 /* Remembered: each scene you've seen to its end, with a small inked play mark in the margin to watch it again */
 .paper .pages.memories li { display: flex; align-items: baseline; gap: 8px; }
@@ -1565,20 +1586,12 @@ body:has(#journal:not([hidden])) #worldHud { visibility: hidden; }
   .journal #closeJournal svg.seal { width: 34px; height: 34px; }
 }
 
-/* --- round 119 (#6117): on a phone the closed chapter ribbons carry a small drawn emblem, not an initial: a horned
+/* --- round 119 (#6117): on a phone the closed chapter ribbons carry a small emblem, not an initial (sewn since round 120, src/stitch.ts): a horned
  * beast for the Bestiary, a folded chart for Regions, a shield for Factions, a quill for the Line-up. The cloth is
  * dyed unevenly (blotches where the dye took, a pale fold) with a loose thread or two at the tail. The button keeps
  * its aria-label; the emblem is the hidden initial's box. Three takes, `?ribbons=a|b|c` (fieldchart.ts sets
- * body[data-emblems]): a, embroidered in gold thread; b, inked on a linen patch stitched on; c, the dye resisted, so
+ * body[data-emblems]): a, embroidered in gold thread (each ribbon's `--em`, set in main.ts); b, inked on a linen patch stitched on; c, the dye resisted, so
  * the emblem shows pale in the cloth */
-.journal .tome > .ribbons {
-  --em-bestiary: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.2 9.4Q3 8.6 2.6 3.4q3.2 1.2 5.6 4.4M16.8 9.4q4.2-.8 4.6-6-3.2 1.2-5.6 4.4'/%3E%3Cpath d='M5.8 11q.6-4 6.2-4t6.2 4l-.4 4.6Q17 20.4 12 21.4 7 20.4 6.2 15.6z'/%3E%3Cpath d='M8.4 17.4l1.2 1.1 1.2-1.1 1.2 1.1 1.2-1.1 1.2 1.1 1.2-1.1'/%3E%3Ccircle cx='9.3' cy='12.6' r='1.5' fill='%23000'/%3E%3Ccircle cx='14.7' cy='12.6' r='1.5' fill='%23000'/%3E%3C/svg%3E");
-  --em-regions: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.2 8.8 4l6.4 2.2L21.5 4v13.8l-6.3 2.2-6.4-2.2-6.3 2.2z'/%3E%3Cpath d='M8.8 4v13.8M15.2 6.2V20' stroke-width='1'/%3E%3Cpath d='M5 15.6q2.4-3.6 5.4-2.2t4.6-3.4' stroke-dasharray='1.4 1.6'/%3E%3Cpath d='M16.6 7.6l2.6 2.6m0-2.6-2.6 2.6'/%3E%3C/svg%3E");
-  --em-factions: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2.6 19.4 5v6q0 6.6-7.4 10.4Q4.6 17.6 4.6 11V5z'/%3E%3Cpath d='M7.4 13.2 12 9l4.6 4.2'/%3E%3Cpath d='M12 13.6v4.2M10 15.6h4' stroke-width='1.3'/%3E%3Ccircle cx='12' cy='6.2' r='1.1' fill='%23000'/%3E%3C/svg%3E");
-  --em-lineup: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20.6 3.2C12.6 4 8.2 10 6.2 18.4M20.6 3.2c-.6 7.4-6 11.4-12.6 12.2'/%3E%3Cpath d='M15.4 6.4l.8 2.6M12.6 9l1 2.4M10.4 11.6l1 2' stroke-width='1.1'/%3E%3Cpath d='M6.2 18.4 4.4 21.2'/%3E%3C/svg%3E");
-}
-.journal .tome > .ribbons .r-bestiary { --em: var(--em-bestiary); } .journal .tome > .ribbons .r-regions { --em: var(--em-regions); }
-.journal .tome > .ribbons .r-factions { --em: var(--em-factions); } .journal .tome > .ribbons .r-lineup { --em: var(--em-lineup); }
 @media (max-width: 640px) {
   /* frayed, dyed cloth: blotches where the dye took deep or thin, a pale fold, two threads loose at the tail */
   .journal .tome > .ribbons .ribbon:not(.on) { position: relative; min-width: 40px; padding: 7px 7px 15px;
@@ -1591,10 +1604,9 @@ body:has(#journal:not([hidden])) #worldHud { visibility: hidden; }
       linear-gradient(90deg, transparent 54%, rgba(255, 240, 210, 0.12) 57%, transparent 61%),
       repeating-linear-gradient(90deg, rgba(255, 240, 210, 0.07) 0 1px, transparent 1px 3px), repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.08) 0 1px, transparent 1px 3px), var(--rb);
     clip-path: polygon(0 0, 100% 0, 100% 97%, 91% 92%, 84% 100%, 76% 90%, 66% 95%, 50% 80%, 36% 93%, 28% 99%, 20% 90%, 11% 97%, 0 93%); }
-  .journal .tome > .ribbons .ribbon:not(.on) .ri { display: block; width: 26px; height: 26px; font-size: 0; color: transparent; text-shadow: none;
-    background: linear-gradient(135deg, #f3d692, #c49a4a 45%, #8a6424 60%, #e7c680), repeating-linear-gradient(60deg, rgba(255, 245, 210, 0.35) 0 0.7px, transparent 0.7px 1.8px);
-    background-blend-mode: overlay; -webkit-mask: var(--em) center / contain no-repeat; mask: var(--em) center / contain no-repeat;
-    filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.6)); }
+  /* a: sewn in satin stitch, gold and cream thread (src/stitch.ts, round 120), standing a little proud of the cloth */
+  .journal .tome > .ribbons .ribbon:not(.on) .ri { display: block; width: 28px; height: 28px; font-size: 0; color: transparent; text-shadow: none;
+    background: var(--em) center / contain no-repeat; filter: drop-shadow(0 0.8px 0.6px rgba(0, 0, 0, 0.55)); }
   /* b: a square of linen tacked on with running stitches, the emblem inked on it in the Book's brown */
   body[data-emblems="b"] .journal .tome > .ribbons .ribbon:not(.on) .ri { position: relative; width: 28px; height: 28px; -webkit-mask: none; mask: none; filter: none;
     background: radial-gradient(ellipse at 35% 30%, #efe2c2, #d8c497 80%), repeating-linear-gradient(0deg, rgba(90, 60, 20, 0.12) 0 1px, transparent 1px 2px);
@@ -1602,7 +1614,7 @@ body:has(#journal:not([hidden])) #worldHud { visibility: hidden; }
   body[data-emblems="b"] .journal .tome > .ribbons .ribbon:not(.on) .ri::before { content: ""; position: absolute; inset: 3px; background: #3a2414;
     -webkit-mask: var(--em) center / contain no-repeat; mask: var(--em) center / contain no-repeat; }
   /* c: tied off before the dye bath, so the emblem stays the cloth's own pale, a little uneven */
-  body[data-emblems="c"] .journal .tome > .ribbons .ribbon:not(.on) .ri { width: 28px; height: 28px;
+  body[data-emblems="c"] .journal .tome > .ribbons .ribbon:not(.on) .ri { width: 28px; height: 28px; -webkit-mask: var(--em) center / contain no-repeat; mask: var(--em) center / contain no-repeat;
     background: radial-gradient(ellipse at 40% 35%, rgba(246, 230, 196, 0.95), rgba(222, 200, 160, 0.7) 70%), repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.12) 0 1px, transparent 1px 3px);
     background-blend-mode: normal; filter: blur(0.25px) drop-shadow(0 0 1.5px rgba(246, 230, 196, 0.35)); }
 }
@@ -1635,3 +1647,43 @@ body.still .ink { -webkit-mask-image: none; mask-image: none; }
 body.still .wet, body.still .booktalk.first-open .tome > .cover { display: none; }
 body.still .miasma .mote { opacity: 0.5; }
 body.still #hud.bind-ready .bind { animation: none; filter: brightness(1.3) drop-shadow(0 0 8px #7dffb0); }
+
+/* #6117 round 121: each line-up row opens on the medallion the facing leaf draws it in (notePlate), small. The plate is
+   printed as gently as the large ones, in a soft sepia vignette inside the thorn ring, so the row no longer starts on a
+   dark blot; the ring's lines are drawn thicker so they still read at 52px, and one that is down is struck through. */
+.paper ol.lineup .mini { width: 52px; height: 52px; border-radius: 0; filter: none; mix-blend-mode: normal; overflow: visible; }
+.paper ol.lineup .mini .note-plate { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; display: grid; place-items: center; border-radius: 50%; filter: none; mix-blend-mode: multiply; } /* #torn tears a 52px ring into a blob */
+.paper ol.lineup .mini .note-plate img { position: absolute; inset: 9%; width: 82%; height: 82%; border-radius: 50%; object-fit: cover; mix-blend-mode: multiply;
+  /* the row's ink soak puts a filter on its li, which groups it, so multiply has no paper under it to darken: the
+     lights are toned to the leaf by hand instead (sepia, then down to the parchment's value), and the hatching that
+     speckles at this size is softened to a wash */
+  filter: sepia(1) saturate(1.5) brightness(0.74) contrast(1.1) blur(0.45px);
+  -webkit-mask-image: radial-gradient(circle, #000 42%, rgba(0, 0, 0, 0.55) 60%, transparent 71%); mask-image: radial-gradient(circle, #000 42%, rgba(0, 0, 0, 0.55) 60%, transparent 71%); }
+.paper ol.lineup .mini .note-plate .initial { font-family: var(--f-title); font-size: 26px; color: rgba(42, 27, 16, 0.5); }
+.paper ol.lineup .mini .note-plate .frame { position: absolute; inset: -6%; width: 112%; height: 112%; color: var(--ink-b); opacity: 0.85; }
+.paper ol.lineup .mini .note-plate .frame .briar circle:first-child { stroke-width: 2.6; }
+.paper ol.lineup .mini .note-plate .frame .briar circle + circle { stroke-width: 1.2; opacity: 0.7; }
+.paper ol.lineup .mini .note-plate .frame .briar path { stroke-width: 2; }
+.paper ol.lineup .mini .note-plate .frame .buds path { stroke-width: 1.6; }
+.paper ol.lineup .mini .note-plate.fell img { filter: grayscale(1) sepia(0.35) contrast(0.95) brightness(1.1); opacity: 0.7; }
+.paper ol.lineup .mini .note-plate .struck { position: absolute; inset: 4%; width: 92%; height: 92%; color: var(--blood); opacity: 0.88; stroke-width: 2.4; }
+@media (max-width: 640px) { .paper ol.lineup .mini { width: 46px; height: 46px; } }
+
+/* #6117 round 123: "raise" and "rest" are words the keeper pencilled in the margin, not links: the hand, in the body's
+   ink, each over a pen stroke that wobbles, and every row's pair leaning its own way. One that can't be done is crossed
+   out with a quick stroke rather than greyed. The ink still owed sits on the same wobbling stroke, not a ruled line. */
+.journal .tome ol.lineup .marks { align-self: start; gap: 12px; }
+.journal .tome ol.lineup .marks button { font-family: var(--f-hand); font-style: normal; font-size: 19px; line-height: 1; padding: 2px 3px 7px; color: var(--ink-b);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 6' preserveAspectRatio='none' fill='none' stroke='%232a1b10' stroke-linecap='round'%3E%3Cpath d='M2 3.6C10 2.4 17 4.4 26 3.2S43 2.2 50 3.6 56 3 58 2.6' stroke-width='1.1' opacity='.75'/%3E%3C/svg%3E") left bottom / 100% 6px no-repeat; }
+.journal .tome ol.lineup > li:nth-child(3n + 1) .marks { transform: rotate(-2.2deg); }
+.journal .tome ol.lineup > li:nth-child(3n + 2) .marks { transform: rotate(1.6deg) translateY(2px); }
+.journal .tome ol.lineup > li:nth-child(3n) .marks { transform: rotate(-0.8deg) translateX(-3px); }
+.journal .tome ol.lineup .marks button:hover:not(:disabled), .journal .tome ol.lineup .marks button:focus-visible { color: var(--blood); text-decoration: none; transform: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 6' preserveAspectRatio='none' fill='none' stroke='%237b1d14' stroke-linecap='round'%3E%3Cpath d='M2 3.6C10 2.4 17 4.4 26 3.2S43 2.2 50 3.6 56 3 58 2.6' stroke-width='1.8'/%3E%3C/svg%3E") left bottom / 100% 6px no-repeat; }
+.journal .tome ol.lineup .marks button:disabled { opacity: 0.55; background: none; position: relative; }
+.journal .tome ol.lineup .marks button:disabled::before { content: ""; position: absolute; left: -2px; right: -2px; top: 38%; height: 5px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 6' preserveAspectRatio='none' fill='none' stroke='%232a1b10' stroke-linecap='round'%3E%3Cpath d='M1 4.4C14 3.4 30 2.8 59 1.2' stroke-width='1.3'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+.journal .tome ol.lineup .entry .xp::after { border-bottom: 0; height: 5px; bottom: -2px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 6' preserveAspectRatio='none' fill='none' stroke='%232a1b10' stroke-linecap='round'%3E%3Cpath d='M1 3.2C9 4.2 20 2.4 31 3.4S50 4 59 2.8' stroke-width='0.9' opacity='.6'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+.journal .tome ol.lineup .marks button[data-act=release], .journal .tome ol.lineup .marks button[data-act=release]:is(:hover, :focus-visible) { background: none; }
+.journal .tome ol.lineup .marks button[data-act=release]:disabled::before { content: none; } /* it has no word on this page, so no stroke under or through one */

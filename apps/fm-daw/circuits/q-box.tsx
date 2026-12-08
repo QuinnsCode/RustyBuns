@@ -51,7 +51,7 @@ export interface Pedal {
   gap?: number;
   /** The footprint of the box's own film caps (default FILM). */
   film?: string;
-  /** The op-amp chips the box powers, VPOS from 9 V and VNEG to ground (default U1; none on a board without one). */
+  /** The op-amp chips the box powers, VPOS from 9 V and VNEG to ground, each with its own 100 nF beside VPOS (default U1; none on a board without one). */
   opamps?: string[];
 }
 
@@ -72,11 +72,14 @@ export function qBox(p: Pedal) {
   const OUT_CAP = next("C"), BULK = next("C"), BIAS_CAP = next("C"), DECOUPLE = next("C");
   const BIAS_HI = next("R"), BIAS_LO = next("R"), PULLDOWN = next("R"), LED_R = next("R");
   const LEVEL = next("RV"), SUPPLY = next("D");
+  // Each powered chip's own 100 nF: the first keeps the box's old name, more chips take the next free numbers.
+  const chips = p.opamps ?? ["U1"];
+  const decouple = new Map(chips.map((u, i) => [u, i === 0 ? DECOUPLE : next("C")]));
   const level = p.level ?? { ohms: "100k", part: "Alpha 16mm 100k A" };
   const [w, h] = p.size ?? [58, 68], film = p.film ?? FILM;
   const pin = (name: string, label: string) => `.${name} > .${label}`;
   return (
-    <board width={`${w}mm`} height={`${h}mm`} pcbPack pcbPackGap={`${p.gap ?? 1.5}mm`}>
+    <board width={`${w}mm`} height={`${h}mm`} pcbPack pcbPackGap={`${p.gap ?? 1.5}mm`} preflightRoutingCheckPolicy="none" minViaHoleDiameter="0.3mm" minViaPadDiameter="0.6mm">
       {p.parts}
       <capacitor name={OUT_CAP} capacitance="1uF" footprint={film} />
 
@@ -87,7 +90,7 @@ export function qBox(p: Pedal) {
       {/* Power: 9 V centre-negative, a series diode so a wrong adapter does nothing. */}
       <diode name={SUPPLY} manufacturerPartNumber="1N5817" footprint={AXIAL} />
       <capacitor name={BULK} capacitance="100uF" polarized footprint={ELECTROLYTIC} />
-      <capacitor name={DECOUPLE} capacitance="100nF" footprint={film} />
+      {chips.length ? beside(p.parts, decouple) : <capacitor name={DECOUPLE} capacitance="100nF" footprint={film} />}
       <resistor name={BIAS_HI} resistance="10k" footprint={AXIAL} />
       <resistor name={BIAS_LO} resistance="10k" footprint={AXIAL} />
       <capacitor name={BIAS_CAP} capacitance="22uF" polarized footprint={ELECTROLYTIC} />
@@ -114,8 +117,7 @@ export function qBox(p: Pedal) {
       <trace from=".J3 > .NEG" to="net.GND" />
       <trace from={pin(BULK, "pin1")} to="net.V9" />
       <trace from={pin(BULK, "pin2")} to="net.GND" />
-      <trace from={pin(DECOUPLE, "pin1")} to="net.V9" />
-      <trace from={pin(DECOUPLE, "pin2")} to="net.GND" />
+      {chips.length ? null : <><trace from={pin(DECOUPLE, "pin1")} to="net.V9" /><trace from={pin(DECOUPLE, "pin2")} to="net.GND" /></>}
       <trace from={pin(BIAS_HI, "pin1")} to="net.V9" />
       <trace from={pin(BIAS_HI, "pin2")} to="net.VREF" />
       <trace from={pin(BIAS_LO, "pin1")} to="net.VREF" />
@@ -126,6 +128,8 @@ export function qBox(p: Pedal) {
         <Fragment key={u}>
           <trace from={`.${u} > .VPOS`} to="net.V9" />
           <trace from={`.${u} > .VNEG`} to="net.GND" />
+          <trace from={pin(decouple.get(u) ?? DECOUPLE, "pin1")} to="net.V9" />
+          <trace from={pin(decouple.get(u) ?? DECOUPLE, "pin2")} to="net.GND" />
         </Fragment>
       ))}
       <trace from={pin(PULLDOWN, "pin1")} to="net.IN" />
@@ -145,6 +149,46 @@ export function qBox(p: Pedal) {
       <trace from=".J2 > .SLEEVE" to="net.GND" />
     </board>
   );
+}
+
+type ChipProps = { name?: unknown; footprint?: unknown; pinLabels?: Record<string, string>; pcbX?: unknown; pcbY?: unknown; children?: ReactNode };
+
+/**
+ * Each chip in `caps` gets its 100 nF beside its VPOS pin, held there by two pcb constraints so the packer moves the
+ * pair as one (a chip the pedal places itself, with pcbX and pcbY, gets its cap placed beside it too): the cap's pin 1
+ * (V9) level with VPOS and 2.8 mm out, its pin 2 (ground) towards the chip's middle. A low-cost fab's rule is under 5 mm,
+ * and scripts/pcb.ts checks it on every pedal (#7394).
+ * A DIP's pins run down the left (1 to n/2) and back up the right, 2.54 mm apart, the rows 7.62 mm apart.
+ */
+function beside(parts: ReactElement<{ children?: ReactNode }>, caps: Map<string, string>): ReactNode[] {
+  const out: ReactNode[] = [];
+  const walk = (nodes: ReactNode): void => {
+    for (const c of Children.toArray(nodes)) {
+      if (!isValidElement<ChipProps>(c)) continue;
+      const chip = typeof c.props.name === "string" ? c.props.name : "", cap = caps.get(chip);
+      if (!cap) { walk(c.props.children); continue; }
+      const pins = Number(/^dip(\d+)$/.exec(String(c.props.footprint))?.[1]);
+      const vpos = Number(Object.entries(c.props.pinLabels ?? {}).find(([, label]) => label === "VPOS")?.[0].slice(3));
+      if (!pins || !vpos) throw new Error(`${chip}: a powered chip needs a dipN footprint and a VPOS pin`);
+      const half = pins / 2, top = (half - 1) * 1.27, left = vpos <= half;
+      const x = left ? -3.81 - 2.8 : 3.81 + 2.8, y = left ? top - (vpos - 1) * 2.54 : -top + (vpos - half - 1) * 2.54;
+      // The slim 5 mm film outline (a radial one is a 10 mm circle that would sit on the chip). Its pin 1 is at -2.5
+      // on x: turned 270 it is on top, turned 90 below.
+      const up = y >= 0, cy = up ? y - 2.5 : y + 2.5;
+      const turn = up ? 270 : 90, { pcbX, pcbY } = c.props;
+      if (typeof pcbX === "number" && typeof pcbY === "number") {
+        out.push(<capacitor key={cap} name={cap} capacitance="100nF" footprint={FILM_SHORT} pcbRotation={turn} pcbX={pcbX + x} pcbY={pcbY + cy} />);
+        continue;
+      }
+      out.push(
+        <capacitor key={cap} name={cap} capacitance="100nF" footprint={FILM_SHORT} pcbRotation={turn} />,
+        <constraint key={`${cap}x`} pcb xDist={Math.abs(x)} left={`.${left ? cap : chip}`} right={`.${left ? chip : cap}`} />,
+        <constraint key={`${cap}y`} pcb yDist={Math.abs(cy)} top={`.${cy >= 0 ? cap : chip}`} bottom={`.${cy >= 0 ? chip : cap}`} />,
+      );
+    }
+  };
+  walk(parts.props.children);
+  return out;
 }
 
 type Amp = ReturnType<typeof amp>;

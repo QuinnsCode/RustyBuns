@@ -1,5 +1,6 @@
 import { hear } from "../scope-tap.ts";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { AudioOut, START_DB, dbToGain, fetchWasm } from "./audio.ts";
 import { connect, roomName, shareBounce, type Net, type NetStatus } from "./net.ts";
 import { Cursors, dropAllCursors, dropCursor, moveCursor } from "./Cursors.tsx";
@@ -7,6 +8,7 @@ import { FullCard } from "./Full.tsx";
 import { ChatDock, useChat } from "./Chat.tsx";
 import { LockButton } from "./Lock.tsx";
 import { People } from "./People.tsx";
+import { NOT_NAMED, SeshStrip, TrackDots } from "./Sesh.tsx";
 import { opNeeds, type Can, type GrantServer } from "../grants.ts";
 import { mayHere } from "../guest-list.ts";
 import type { GuestList } from "@rustybuns/util/guests";
@@ -30,9 +32,14 @@ import { withValue, type TrackPlugin } from "../plugin-track.ts";
 import { pageRack, type PageAudio } from "./wam.ts";
 import { loadMine, loadSoloTakes, saveMine, saveSoloTakes } from "./mine.ts";
 import { lastTick, pushEqPlayed, pushTick, useTick } from "./store.ts";
-import { TRACK_COLORS } from "./colors.ts";
+import { onTrackColors, trackColor, trackColors } from "./colors.ts";
+import type { SchemeKeeper } from "../scheme-client.ts";
+import { schemePicker } from "../scheme-picker.ts";
+import { DEVICES, Glyph, Panel, type Device, type Glyphs } from "./Panel.tsx";
+import type { PanelLayout } from "../profile.ts";
+import { mountShell, settingsMenu } from "../shell.ts";
 import { DrumGrid } from "./DrumGrid.tsx";
-import { PianoRoll } from "./PianoRoll.tsx";
+import { noteName, PianoRoll } from "./PianoRoll.tsx";
 import { PatchEditor } from "./PatchEditor.tsx";
 import { Keys } from "./Keys.tsx";
 import { Meter } from "./Meter.tsx";
@@ -45,7 +52,7 @@ import { Perform, STUTTERS } from "./Perform.tsx";
 import { loadSound } from "../sounds.ts";
 import { TAKE_RATE, TakeShelf, clipsOf, encodeTake, newTakeId, toChunks } from "../take.ts";
 import { ClipLane } from "./ClipLane.tsx";
-import { apply, audible, voiceless, roomGain, lettingGo, loopBeats, punchLane, Take, BAR_CHOICES, BEATS_PER_BAR, type Live, type Note, type Op, type Project, type TrackDoc } from "../project.ts";
+import { apply, audible, voiceless, roomGain, lettingGo, loopBeats, punchLane, Take, BAR_CHOICES, BEATS_PER_BAR, byStart, type Live, type Note, type Op, type Project, type TrackDoc } from "../project.ts";
 import { demoProject, KIT, randomPatch } from "../presets.ts";
 import { GROOVES, KITS, applyGroove, applyKit } from "../drums.ts";
 import { SONGS, fromAddress } from "../songs.ts";
@@ -77,6 +84,7 @@ import "@fontsource/ibm-plex-mono/500.css";
 import "./app.css";
 import COPY from "../../content/first-screen.json";
 import { backToRoom } from "../studio/jam-take.ts";
+import { openInput as openCardInput, type CardInput } from "../sound-card.ts";
 
 const UNDO_LIMIT = 100;
 /** A song (past 32 bars) bounces once; a loop four times. */
@@ -86,6 +94,29 @@ const roomBack = backToRoom(location.search);
 
 const GROUP_MS = 800;
 const COUNT_IN = 4;
+
+/** The small pop-ups: the rail's and Rec's caret. Icons are lucide's (ISC) or drawn like them. */
+type PopId = "song" | "feel" | "keys" | "engine" | "session" | "rec";
+const POPS: Record<PopId, { word: string; g: Glyphs }> = {
+  song: { word: "Song and band", g: { d: ["M9 18V5l12-2v13"], circles: [[6, 18, 3], [18, 16, 3]] } },
+  feel: { word: "Feel: swing, space, squash", g: { d: ["M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1", "M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1", "M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"] } },
+  keys: { word: "Keys and MIDI", g: { d: ["M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", "M2 12h20", "M6 12v8", "M10 12v8", "M14 12v8", "M18 12v8"] } },
+  engine: { word: "Engine: TS or Rust", g: { d: ["M6 6h12v12H6z", "M9 9h6v6H9z", "M9 2v4", "M15 2v4", "M9 18v4", "M15 18v4", "M2 9h4", "M2 15h4", "M18 9h4", "M18 15h4"] } },
+  session: { word: "Session: save, solo, people, bounce", g: { d: ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M22 21v-2a4 4 0 0 0-3-3.87", "M16 3.13a4 4 0 0 1 0 7.75"], circles: [[9, 7, 4]] } },
+  rec: { word: "Count-in and click", g: { d: ["m6 9 6 6 6-6"] } },
+};
+const RAIL_POPS: PopId[] = ["song", "feel", "keys", "engine", "session"];
+/** The rail's device buttons: each opens the panel under the grid at that device. */
+const RAIL_DEVS: [Device, Glyphs][] = [
+  ["perform", { d: ["M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"] }],
+  ["groove", { d: ["M2 8c0-2 4.5-4 10-4s10 2 10 4-4.5 4-10 4S2 10 2 8z", "M2 8v8c0 2 4.5 4 10 4s10-2 10-4V8"] }],
+  ["sound", { d: ["M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"] }],
+  ["shape", { d: ["M3 17c3 0 4-10 7-10s3 6 6 6 3-3 5-3"] }],
+  ["amp", { d: ["M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z", "M12 6h.01"], circles: [[12, 14, 4]] }],
+  ["desk", { d: ["M4 21v-7", "M4 10V3", "M12 21v-9", "M12 8V3", "M20 21v-5", "M20 12V3", "M2 14h4", "M10 8h4", "M18 16h4"] }],
+];
+/** The panel's devices that are also desk views (desk-tools.ts): the palette's and WebMCP's desk_view opens them. */
+const isView = (d: Device): d is Exclude<DeskView, "pattern"> => d === "shape" || d === "amp" || d === "desk" || d === "engines";
 
 /** The smallest worklet update for an op that's already been applied. */
 function opMsg(op: Op, next: Project): ToWorklet {
@@ -122,7 +153,36 @@ const shapeAtKey = (key: string): ShapeAt => (key === "master" ? { master: true 
 /** What the page's web plugins play into, once the audio is on. */
 const pageAudio = (a: AudioOut | null): PageAudio | null => a && { ctx: a.ctx, taps: a.webTaps, fxIn: a.fxIn, webIn: a.webIn, fxOut: a.fxOut, web: (t, g) => a.web(t, g), route: (t, on) => a.routeWeb(t, on) };
 
-export function App() {
+/** Whether the transport (`t`) fits in the bar's name slot, between what else is there and the search: its parts'
+ * own widths, so the answer is the same wherever it sits now. */
+function fitsInBar(t: HTMLElement, name: HTMLElement, search: HTMLElement): boolean {
+  const kids = [...t.children], gap = 10;
+  const need = kids.reduce((w, e) => w + e.getBoundingClientRect().width, 0) + gap * Math.max(0, kids.length - 1);
+  const from = [...name.children].filter((e) => e !== t).reduce((x, e) => Math.max(x, e.getBoundingClientRect().right), name.getBoundingClientRect().left);
+  return need <= search.getBoundingClientRect().left - from - 2 * gap;
+}
+const PALETTE_WORDS = "Quantize, undo, play, a view…";
+
+export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
+  // the desk's palette first (a second mountPalette, the shell's, answers with it), then the shared bar (shell.ts),
+  // once: index.html docks the room menu in its name slot and the scope in its tools
+  const [shell] = useState(() => {
+    mountPalette({ placeholder: PALETTE_WORDS, foot: "Every command here is a WebMCP tool an agent in the browser can call too." });
+    return mountShell({ slim: true, search: PALETTE_WORDS });
+  });
+  // the transport sits in the bar while it fits there, else in a row under it (a phone, a long account name)
+  const transportEl = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  const fitTransport = useRef(() => {});
+  fitTransport.current = () => { const t = transportEl.current; if (t) setNarrow(!fitsInBar(t, shell.slot("name"), shell.slot("search"))); };
+  useEffect(() => {
+    const look = new ResizeObserver(() => fitTransport.current());
+    look.observe(shell.bar);
+    for (const s of ["name", "account", "sound", "tools"] as const) look.observe(shell.slot(s));
+    return () => look.disconnect();
+  }, [shell]);
+  // the track colours from your colour scheme (src/scheme.ts): a change repaints every track
+  const paint = useSyncExternalStore(onTrackColors, trackColors);
   // `?song=wobble-lab` opens that song solo, so a jump link never overwrites the sesh's groove
   const [asked] = useState(() => fromAddress(location.search));
   const [project, setProject] = useState<Project>(() => asked?.project ?? demoProject());
@@ -151,13 +211,27 @@ export function App() {
   const midiOut = useRef<MidiOut | null>(null);
   const [outPorts, setOutPorts] = useState<{ ports: string[]; picked: string | null }>({ ports: [], picked: null });
   const [netStatus, setNetStatus] = useState<NetStatus>({ state: "connecting", peers: 0 });
-  const [view, setView] = useState<DeskView>("pattern");
+  const [dev, setDev] = useState<Device>("perform");
+  const [pop, setPop] = useState<PopId | null>(null);
   /** Which Shape the tab shows: "master", or a channel on the desk by id (`track-1`, `player-<who>`, `aux-1`). */
   const [shapeOn, setShapeOn] = useState("master");
   /** What the drum grid and the roll show (view.ts): any stretch of the loop, as the user zoomed and scrolled it. */
   const [timeView, setTimeView] = useState<View>({ from: 0, span: 8 * BEATS_PER_BAR });
   const [editorPx, setEditorPx] = useState(800);
   const [follow, setFollow] = useState(false);
+  /** Steps or Notes, kept per kind of track: drums open on Steps, synths on Notes. Switching never touches the notes. */
+  const [editAs, setEditAsState] = useState<Record<"drum" | "synth", "steps" | "notes">>(() => {
+    const read = (k: string, dflt: "steps" | "notes") => { try { const v = localStorage.getItem(`fm-daw.edit-as.${k}`); return v === "steps" || v === "notes" ? v : dflt; } catch { return dflt; } };
+    return { drum: read("drum", "steps"), synth: read("synth", "notes") };
+  });
+  const setEditAs = (kind: "drum" | "synth", as: "steps" | "notes") => {
+    setEditAsState((e) => ({ ...e, [kind]: as }));
+    try { localStorage.setItem(`fm-daw.edit-as.${kind}`, as); } catch { /* private mode: lasts the visit */ }
+  };
+  const editAsRef = useRef(editAs);
+  editAsRef.current = editAs;
+  /** One undo step for an edit the drum note view splits over several tracks. */
+  const laneEdits = useRef(0);
   /** The window the editors showed last render, for the probe handle. */
   const viewRef = useRef<View>({ from: 0, span: 0 });
   /** Every view change goes through here, so the view stays inside the loop. */
@@ -170,6 +244,8 @@ export function App() {
   const [bounce, setBounce] = useState<{ busy: boolean; path?: string; saved?: boolean; error?: string; decks?: boolean; missed?: string[] }>({ busy: false });
   /** The track the input records onto while recording, or null with the input off. */
   const [armed, setArmed] = useState<number | null>(null);
+  /** The Perform columns armed: Rec keeps their moves (none: the selected track's). This page's, not saved or shared. */
+  const [perfArmed, setPerfArmed] = useState<number[]>([]);
   const armedRef = useRef<number | null>(null);
   armedRef.current = armed;
   const [inputNote, setInputNote] = useState<string | null>(null);
@@ -200,10 +276,27 @@ export function App() {
   // the keyboard and MIDI handlers are registered once; they read these
   // the sesh's floor and the leader's grants (src/grants.ts): what this page may send; the rest stays in it
   const chat = useChat();
+  // the panel under the grid: how it shows and whether it is open are the person's (their profile, src/profile.ts)
+  const panel = chat.me.panel;
+  const setPanel = (p: PanelLayout) => chat.update({ ...chat.me, panel: p });
+  const view: DeskView = panel.open && isView(dev) ? dev : "pattern";
+  // a pop-up closes on a press anywhere else on the page (its own icon toggles it)
+  useEffect(() => {
+    if (!pop) return;
+    const off = (e: PointerEvent) => {
+      const el = e.target instanceof Element ? e.target : null;
+      if (!el || !document.getElementById("root")?.contains(el) || el.closest(".pop, [data-pop]")) return;
+      setPop(null);
+    };
+    document.addEventListener("pointerdown", off);
+    return () => document.removeEventListener("pointerdown", off);
+  }, [pop]);
   const floor = netStatus.state === "online" ? netStatus.floor : undefined;
   const [grants, setGrants] = useState<GrantServer | null>(null);
   // the guest list (src/guest-list.ts): someone on it gets their role's grants
   const [guests, setGuests] = useState<GuestList | null>(null);
+  // who's in and the track each is on (src/presence.ts), for the strip under the track list and the dots on the tracks
+  const [tracksOn, setTracksOn] = useState<Record<string, number | null>>({});
   // ---- the desk beyond the tracks (src/mixer.ts): a channel for each player the live line plays sound for, and the
   // aux 2 return over what the sesh's gear room has cabled into it ----
   const [heard, setHeard] = useState<number[]>([]);
@@ -217,8 +310,8 @@ export function App() {
   const allowed = { play: may1("play"), edit: may1("edit"), mix: may1("mix"), lights: may1("lights"), speak: may1("speak"), lead: may1("lead") };
   // a grant of some tracks plays the selected track when it is one of them
   const locked = !may1("play", selected);
-  const live = useRef({ selected, octave, recording, gridIdx, strength, inputQ, view, transportOn, countIn, repeat, bend, locked, floor, allowed });
-  live.current = { selected, octave, recording, gridIdx, strength, inputQ, view, transportOn, countIn, repeat, bend, locked, floor, allowed };
+  const live = useRef({ selected, octave, recording, gridIdx, strength, inputQ, view, transportOn, countIn, repeat, bend, locked, floor, allowed, perfArmed });
+  live.current = { selected, octave, recording, gridIdx, strength, inputQ, view, transportOn, countIn, repeat, bend, locked, floor, allowed, perfArmed };
 
   const send = (m: ToWorklet, transfer?: Transferable[]) => audioRef.current?.send(m, transfer);
 
@@ -343,7 +436,7 @@ export function App() {
   }
   // ---- takes: the input recorded onto a track. Its sound goes to the sesh in chunks, then the edit that places it ----
   const takes = useRef(new TakeShelf());
-  const input = useRef<{ stream: MediaStream; node: MediaStreamAudioSourceNode } | null>(null);
+  const input = useRef<CardInput | null>(null);
   const syncTakes = (p: Project) => takes.current.sync(p, send);
   function landTake(track: number, beat: number, pcm: Float32Array, rate: number) {
     if (!live.current.allowed.edit) return;
@@ -356,14 +449,13 @@ export function App() {
     commit({ t: "take", track, take: { id, beat, frames: s16.length } }, { group: "rec" });
   }
   const inLatency = (a: AudioOut) => {
-    const got: MediaTrackSettings & { latency?: number } = input.current?.stream.getAudioTracks()[0]?.getSettings() ?? {};
+    const got: MediaTrackSettings & { latency?: number } = input.current?.track()?.getSettings() ?? {};
     return (got.latency ?? 0) + a.ctx.baseLatency;
   };
   /** The input closed: nothing records audio onto a track or is heard through its amp. */
   function closeInput() {
     if (input.current) {
-      input.current.node.disconnect();
-      for (const tr of input.current.stream.getTracks()) tr.stop();
+      input.current.close();
       input.current = null;
     }
     setArmed(null);
@@ -377,11 +469,10 @@ export function App() {
     setInputNote(null);
     if (!input.current) {
       try {
-        // a guitar or the desk's out, as it is: no echo cancelling, gating or levelling
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-        const node = a.ctx.createMediaStreamSource(stream);
-        node.connect(a.node);
-        input.current = { stream, node };
+        // a guitar or the desk's out, as it is (no echo cancelling, gating or levelling), on the sound card's picked channel
+        const got = await openCardInput(a.ctx);
+        got.node.connect(a.node);
+        input.current = got;
       } catch (e) {
         const why = e instanceof DOMException ? e.name : "";
         setInputNote(why === "NotAllowedError" || why === "SecurityError"
@@ -406,8 +497,11 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);
 
-  /** One of your Perform moves: heard now, and kept as automation if you're recording. */
-  const move = (track: number, i: number, v: number, was: number) => send({ t: "move", track, i, v, was });
+  /** One of your Perform moves: heard now, and kept as automation if you're recording and its track takes moves (armed, or selected with none armed). */
+  const move = (track: number, i: number, v: number, was: number) => {
+    const { perfArmed: a, selected: s } = live.current;
+    if (track === MASTER || (a.length ? a.includes(track) : track === s)) send({ t: "move", track, i, v, was });
+  };
 
   async function startAudio() {
     setStartError(null);
@@ -482,13 +576,13 @@ export function App() {
     };
     Object.assign(window, { fmdaw: {
       state: () => ({
-        view: viewRef.current,
+        view: viewRef.current, editAs: editAsRef.current,
         audio: audioRef.current?.ctx.state ?? null, playing: live.current.transportOn, selected: live.current.selected, peak: Math.max(lastTick().peakL, lastTick().peakR), out: out(), sides: sides(),
         line: Object.fromEntries(linePeaks.current),
-        bars: proj.current.bars, song: proj.current.song ?? null, bpm: proj.current.bpm, recording: live.current.recording, armed: armedRef.current,
+        bars: proj.current.bars, song: proj.current.song ?? null, bpm: proj.current.bpm, recording: live.current.recording, armed: armedRef.current, perfArmed: live.current.perfArmed,
         tracks: proj.current.tracks.map((tr, i) => {
           const shown = (p: TrackPlugin, s: PluginShown | undefined) => ({ name: p.name, path: p.path, web: !!p.web, starting: s?.starting ?? true, error: s?.error ?? null, site: s?.site ?? null, sliders: (s?.params ?? []).map((q) => ({ name: q.name, value: q.value })) });
-          return { name: tr.name, mute: tr.mute, level: tr.params[P.GAIN], notes: tr.notes.length, take: clipsOf(tr)[0] ? { beat: clipsOf(tr)[0].beat, seconds: clipsOf(tr)[0].frames / TAKE_RATE } : null, clips: clipsOf(tr), plays: tr.voiceless ? "none" : tr.plugin ? shown(tr.plugin, pump.current?.state.get(i)) : "fm", insert: tr.insert ? shown(tr.insert, fxPump.current?.state.get(i)) : null };
+          return { name: tr.name, mute: tr.mute, level: tr.params[P.GAIN], notes: tr.notes.length, moves: (tr.auto ?? []).map((l) => ({ i: l.i, pts: l.pts.length })),take: clipsOf(tr)[0] ? { beat: clipsOf(tr)[0].beat, seconds: clipsOf(tr)[0].frames / TAKE_RATE } : null, clips: clipsOf(tr), plays: tr.voiceless ? "none" : tr.plugin ? shown(tr.plugin, pump.current?.state.get(i)) : "fm", insert: tr.insert ? shown(tr.insert, fxPump.current?.state.get(i)) : null };
         }),
       }),
       start: startAudio,
@@ -504,6 +598,8 @@ export function App() {
       chain: (chain: number[] | null) => commit({ t: "song", chain }),
       lesson: (id?: string | null) => { if (id === null) lesson.leave(); else if (id === BEAT_LESSON.id) lesson.start(); lessonCard.current?.frame(); return { lesson: lesson.state(), finished: lesson.finished }; },
       // a drum step clicked on the grid, as DrumGrid's cells do (steps.ts toggle): track, 16th
+      // a track's notes as they are stored; with `notes`, set them first (as a recording or an import lands them)
+      notes: (track: number, notes?: Note[]) => { if (notes) commit({ t: "notes", track, notes }); return proj.current.tracks[track]?.notes ?? null; },
       step: (track: number, s: number) => { const t = proj.current.tracks[track]; if (t) commit({ t: "notes", track, notes: toggle(t, s, FINE) }); },
       pan: (track: number, v: number) => commit({ t: "param", track, i: P.PAN, v }),
       // a track's Shape (its EQ bands), as the desk's Shape panel sets it
@@ -554,6 +650,11 @@ export function App() {
   const [attempt, setAttempt] = useState(0);
   // solo: off the sesh, playing your own project; it's saved in this browser and never sent
   const [solo, setSolo] = useState(asked !== null);
+  // the room hears which track you're on (said again on each reconnect by net.ts)
+  useEffect(() => { net.current?.onTrack(solo ? null : selected); }, [selected, solo, netStatus.state]);
+  // you're on your track here at once, and listed before the room has heard you (offline too)
+  const you = chat.view.you ?? NOT_NAMED;
+  const onNow = useMemo(() => ({ ...(netStatus.state === "online" ? tracksOn : {}), [you]: selected }), [tracksOn, netStatus.state, you, selected]);
   // a plugin track playing here goes to the sesh too, as sound: nobody else has the plugin (src/studio/plugin-line.ts)
   const online = !solo && netStatus.state === "online";
   useEffect(() => {
@@ -585,6 +686,7 @@ export function App() {
       onChat: chat.onChat,
       onGrants: setGrants,
       onGuests: setGuests,
+      onTracksOn: setTracksOn,
       onStudio(m) {
         // a bench pedal's board: read here, so the aux 2 return plays its circuit (a new patch object: aux 2 is worked out again)
         if (m.t === "studio-board") { if (boardIn(m.board)) setPatch({ ...studio.current.patch }); return; }
@@ -759,9 +861,10 @@ export function App() {
   }
 
   // ---- performance: not saved, not undone ----
-  function setRepeat(beats: number) {
-    move(live.current.selected, LANE_STUTTER, beats, live.current.repeat);
-    setRepeatState(beats); send({ t: "repeat", beats }); live1({ t: "repeat", beats, ...band.stamp() });
+  // `own`: a Perform column's, which repeats its track alone; the keys repeat every track
+  function setRepeat(beats: number, track = live.current.selected, own = false) {
+    move(track, LANE_STUTTER, beats, live.current.repeat);
+    setRepeatState(beats); send(own ? { t: "repeat", beats, track } : { t: "repeat", beats }); live1({ t: "repeat", beats, ...band.stamp() });
   }
   function setBend(semis: number) {
     const track = live.current.selected;
@@ -952,7 +1055,11 @@ export function App() {
         notes: (tr?.notes ?? []).map((n) => ({ s: n.s, l: n.l, m: n.m, v: n.v })),
       };
     },
-    view: setView,
+    view: (v) => {
+      if (v === "pattern") { setPanel({ ...panel, open: false }); return; }
+      setDev(v);
+      setPanel({ ...panel, open: true });
+    },
     grid: setGridIdx,
     strength: setStrength,
     inputQuantize: setInputQ,
@@ -972,14 +1079,13 @@ export function App() {
   };
   const deskNow = useRef(desk);
   deskNow.current = desk;
-  useEffect(() => {
-    mountPalette({ placeholder: "Quantize, undo, play, a view…", foot: "Every command here is a WebMCP tool an agent in the browser can call too." });
-    return addCommands(deskTools(() => deskNow.current));
-  }, []);
+  useEffect(() => addCommands(deskTools(() => deskNow.current)), []);
   const pct = Math.round(strength * 100);
 
   const windowed = (tr: TrackDoc) => windowNotes(tr.notes, win);
-  const color = TRACK_COLORS[selected];
+  const color = trackColor(selected);
+  const kindKey = t.kind === "drum" ? "drum" : "synth";
+  const asNotes = editAs[kindKey] === "notes";
   // a track's Insert: an FM track's, or a web plugin track's (#5551), the effect's pick and then its sliders
   const insertPick = <TrackSound slot="insert" track={t} choices={effectChoices} onPlugin={(insert) => commit({ t: "insert", track: selected, insert })} />;
   const insertPanel = (
@@ -998,115 +1104,288 @@ export function App() {
     onPlugin={(plugin) => { const group = `sound:${performance.now()}`; if (t.voiceless) commit({ t: "voiceless", track: selected, on: false }, { group }); commit({ t: "plugin", track: selected, plugin }, { group }); }}
     onNone={() => { const group = `sound:${performance.now()}`; if (t.plugin) commit({ t: "plugin", track: selected, plugin: null }, { group }); commit({ t: "voiceless", track: selected, on: true }, { group }); }} />;
 
-  return (
-    <div className="app">
-      <header className="top">
-        <div className="brand">
-          <h1>FM DAW</h1>
-          <span className="dim">12 tracks · FM or analog · Rust or TS</span>
-          {roomBack && <a className="room-back" href={roomBack} title="Back to the jam room this take came from">Back to the room</a>}
-        </div>
+  const statusText = solo ? "Solo · saved in this browser, never shared" : netStatus.state === "online"
+    ? netStatus.peers > 1 ? `Saved · jamming with ${netStatus.peers - 1} other${netStatus.peers > 2 ? "s" : ""}` : roomName() ? "Saved" : "Saved to this machine"
+    : netStatus.state === "connecting" ? "Connecting…" : netStatus.state === "full" ? `${netStatus.full === "closed" ? "Closed by its maker" : netStatus.full === "blocked" ? "Not let in" : netStatus.full === "code" || netStatus.full === "tries" ? "Private sesh" : "No room"}: playing alone, not saving` : "Not saving (no world)";
 
+  // what each device of the panel under the grid is (Panel.tsx lays them out)
+  const device = (d: Device): React.ReactNode => {
+    switch (d) {
+      case "perform": return (
+        <Perform tracks={project.tracks} colors={project.tracks.map((_, i) => trackColor(i))} selected={selected} armed={perfArmed}
+          repeat={repeat} bend={bend} onRepeat={(track, beats) => setRepeat(beats, track, true)} onBend={setBend} onSelect={setSelected}
+          onArm={(track, on) => setPerfArmed((a) => (on ? [...a.filter((x) => x !== track), track] : a.filter((x) => x !== track)))}
+          onParam={(i, v) => commit({ t: "param", track: selected, i, v }, { group: `p:${selected}:${i}` })}
+          onPad={(track, i, v) => { move(track, i, v, proj.current.tracks[track].params[i]); commit({ t: "param", track, i, v }, { group: `p:${track}:${i}` }); }}
+          onLanes={(lanes) => commit({ t: "auto", track: selected, lanes })} />
+      );
+      case "groove": return (
+        <div className="machine" aria-label="Drum machine">
+          <label className="field"><span className="silk">Groove</span>
+            <select value="" onChange={(e) => { const g = GROOVES[Number(e.currentTarget.value)]; if (g) commit({ t: "replace", project: applyGroove(proj.current, g) }); }}>
+              <option value="" disabled>Write a groove…</option>
+              {GROOVES.map((g, i) => <option key={g.name} value={i}>{g.name} · {g.bpm}</option>)}
+            </select>
+          </label>
+          <label className="field"><span className="silk">Kit</span>
+            <select value="" onChange={(e) => { const k = KITS[Number(e.currentTarget.value)]; if (k) commit({ t: "replace", project: applyKit(proj.current, k) }); }}>
+              <option value="" disabled>Swap the kit…</option>
+              {KITS.map((k, i) => <option key={k.name} value={i}>{k.name}</option>)}
+            </select>
+          </label>
+        </div>
+      );
+      case "sound": return t.plugin ? (<>
+        <PluginPanel track={t} color={color} shown={plugins.get(selected)} duck={{ names: project.tracks.map((x) => x.name), self: selected }} head={t.plugin.web ? <>{trackSound}{insertPick}</> : trackSound}
+          onValue={(id, v) => { if (t.plugin) commit({ t: "plugin", track: selected, plugin: withValue(t.plugin, id, v) }, { group: `plug:${selected}:${id}` }); }}
+          onParam={(i, v) => commit({ t: "param", track: selected, i, v }, { group: `p:${selected}:${i}` })}
+          onEditor={() => pump.current?.openEditor(selected, `${t.name} · ${t.plugin?.name ?? ""}`) ?? Promise.resolve("start the sound first")}
+          onTrust={() => pump.current?.trust(selected, proj.current)} />
+        {t.plugin.web && insertPanel}</>
+      ) : (<>
+        <PatchEditor track={t} color={color} duck={{ names: project.tracks.map((x) => x.name), self: selected }} head={<>{trackSound}{insertPick}</>}
+          onSound={(s) => commit({ t: "replace", project: { ...project, tracks: project.tracks.map((x, i) => (i === selected ? { ...x, params: loadSound(x.params, s) } : x)) } })}
+          onParam={(i, v) => commit({ t: "param", track: selected, i, v }, { group: `p:${selected}:${i}` })}
+          onRandom={() => commit({ t: "replace", project: { ...project, tracks: project.tracks.map((x, i) => (i === selected ? { ...x, params: randomPatch(x.kind, x.params) } : x)) } })}
+          onReset={() => commit({ t: "replace", project: { ...project, tracks: project.tracks.map((x, i) => (i === selected ? { ...x, params: KIT[i].params.slice() } : x)) } })}
+          onAudition={() => audition(selected)} />
+        {insertPanel}</>);
+      case "engines": return <Bench project={project} wasm={fetchWasm} />;
+      case "desk": return (
+        <DeskPanel project={project} players={deskPlayers} cabled={aux2.label} onOps={(ops, group) => { for (const o of ops) commit(o, { group: group ?? "desk" }); }}
+          sampleRate={audio?.ctx.sampleRate ?? 48000} analyser={audio?.analyser ?? null} heard={audio?.heard ?? null} onShape={setDeskShape} />
+      );
+      case "amp": return (
+        <AmpPanel name={t.name} amp={t.amp} onChange={(amp, group) => commit({ t: "amp", track: selected, amp }, group ? { group } : {})}
+          armed={armed === selected} monitor={monitor && armed === selected}
+          onMonitor={(on) => { setMonitor(on); audio?.send({ t: "monitor", on }); }}
+          roundTripMs={audio && armed !== null ? (inLatency(audio) + (audio.ctx.outputLatency || 0)) * 1000 : null}
+          misses={ampMisses} />
+      );
+      case "shape": {
+        // every Shape on the desk: the master's (it listens and automates), each track's, each player's, each return's
+        const desk = seshDesk(project, deskPlayers);
+        const ats: { key: string; at: ShapeAt }[] = [
+          { key: "master", at: { master: true } },
+          ...desk.channels.map((c) => ({ key: c.id, at: { channel: c.id } })),
+          ...desk.returns.map((r) => ({ key: `aux-${r.aux}`, at: { aux: r.aux } })),
+        ];
+        const on = ats.find((x) => x.key === shapeOn) ?? ats[0];
+        const doc = seshShape(project, deskPlayers, on.at);
+        const head = (
+          <label className="field inline"><span className="silk">Shape on</span>
+            <select value={on.key} onChange={(e) => setShapeOn(e.currentTarget.value)} aria-label="Which Shape to edit">
+              {ats.map((x) => <option key={x.key} value={x.key}>{shapeName(desk, x.at)}{x.key !== "master" && seshShape(project, deskPlayers, x.at).some(Boolean) ? " ·" : ""}</option>)}
+            </select>
+          </label>
+        );
+        const sr = audio?.ctx.sampleRate ?? 48000, an = audio?.analyser ?? null;
+        return on.key === "master" ? (
+          <Shape key="master" head={head} doc={project.eq} sampleRate={sr} analyser={an}
+            onChange={(bands, group) => commit({ t: "eq", bands }, group ? { group } : {})}
+            onListen={(band) => audio?.send({ t: "eqListen", band })}
+            lanes={project.eqAuto ?? []} onLanes={(lanes) => commit({ t: "eqAuto", lanes })}
+            onMove={(i, v, was) => move(MASTER, i, v, was)} followsPlay
+            linear={!!project.eqLinear} onLinear={(linear) => commit({ t: "eqPhase", linear })} />
+        ) : (
+          <Shape key={on.key} head={head} doc={doc} sampleRate={sr} analyser={audio?.heard ?? null}
+            onChange={(bands, group) => { for (const o of shapeOps(proj.current, deskPlayers, on.at, bands)) commit(o, group ? { group } : {}); }} />
+        );
+      }
+    }
+  };
+
+  // the small pop-ups behind the rail's icons: one open at a time, a click outside or its icon again closes it
+  const popBody = (p: PopId): React.ReactNode => {
+    switch (p) {
+      case "song": return (<>
         <label className="field"><span className="silk">Song</span>
           <select value="" onChange={(e) => { const s = SONGS[Number(e.currentTarget.value)]; if (s) commit({ t: "replace", project: s.make() }); }}>
             <option value="" disabled>Load a song…</option>
             {SONGS.map((s, i) => <option key={s.name} value={i}>{s.name}</option>)}
           </select>
         </label>
-
-        <div className="transport" aria-label="Transport">
-          <button className={transportOn ? "play on" : "play"} onClick={transportOn ? stop : play} disabled={!audio} title="Play / stop (Space)">
-            {transportOn ? "■ Stop" : "▶ Play"}
-          </button>
-          <button className={recording ? "rec on" : "rec"} onClick={toggleRecord} disabled={!audio} title="Record (R)" aria-pressed={recording}>
-            ● {counting ? counting : "Rec"}
-          </button>
-          <label className="check"><input type="checkbox" checked={countIn} onChange={(e) => setCountIn(e.currentTarget.checked)} /> Count-in</label>
-          <label className="check"><input type="checkbox" checked={metro} onChange={(e) => { setMetro(e.currentTarget.checked); send({ t: "metro", on: e.currentTarget.checked }); }} /> Click</label>
-          {!solo && (
-            <label className="field" title="How you hear the others: a loop late (everyone in time, a loop behind), at the desk (the leader: the whole band a fixed delay behind, lined up), or as it comes"><span className="silk">Hear the band</span>
-              <select value={listen} onChange={(e) => { const v = e.currentTarget.value, l = LISTENS.find((x) => x === v); if (l) chooseListen(l); }}>
-                {LISTENS.filter((l) => l !== "desk" || floor?.host).map((l) => (
-                  <option key={l} value={l}>{l === "loop" ? "A loop late" : l === "desk" ? `At the desk (${DESK_MS} ms)` : "As it comes"}</option>
-                ))}
-              </select>
-            </label>
-          )}
-        </div>
-
-        <div className="tempo">
-          <label className="field"><span className="silk">BPM</span>
-            <input type="number" min={40} max={240} value={project.bpm}
-              onChange={(e) => { const v = Number(e.currentTarget.value); if (v >= 40 && v <= 240) commit({ t: "global", bpm: v }, { group: "bpm" }); }} />
-          </label>
-          <label className="field"><span className="silk">Swing {Math.round(project.swing * 100)}%</span>
-            <input type="range" min={0} max={60} value={Math.round(project.swing * 100)}
-              onChange={(e) => commit({ t: "global", swing: Number(e.currentTarget.value) / 100 }, { group: "swing" })} />
-          </label>
-          <label className="field" title="Reverb and dotted-eighth delay on everything above the bass"><span className="silk">Space {Math.round(project.space * 100)}%</span>
-            <input type="range" min={0} max={100} value={Math.round(project.space * 100)}
-              onChange={(e) => commit({ t: "global", space: Number(e.currentTarget.value) / 100 }, { group: "space" })} />
-          </label>
-          <label className="field" title="Multiband squash on the master: loud parts down, quiet ones up, in three bands. Dense and in your face"><span className="silk">Squash {Math.round(project.squash * 100)}%</span>
-            <input type="range" min={0} max={100} value={Math.round(project.squash * 100)}
-              onChange={(e) => commit({ t: "global", squash: Number(e.currentTarget.value) / 100 }, { group: "squash" })} />
-          </label>
-          {!project.song && <div className="field"><span className="silk">Bars</span>
-            <div className="seg">
-              {!(BAR_CHOICES as readonly number[]).includes(project.bars) && <button className="on">{project.bars}</button>}
-              {BAR_CHOICES.map((b) => (
-                <button key={b} className={project.bars === b ? "on" : ""} onClick={() => commit({ t: "global", bars: b })}
-                  title={b < project.bars ? "Notes past the new end are removed (undo brings them back)" : undefined}>{b}</button>
+        <SongStrip song={project.song} bars={project.bars} onChain={(chain) => commit({ t: "song", chain })} />
+        {!solo && (
+          <label className="field" title="How you hear the others: a loop late (everyone in time, a loop behind), at the desk (the leader: the whole band a fixed delay behind, lined up), or as it comes"><span className="silk">Hear the band</span>
+            <select value={listen} onChange={(e) => { const v = e.currentTarget.value, l = LISTENS.find((x) => x === v); if (l) chooseListen(l); }}>
+              {LISTENS.filter((l) => l !== "desk" || floor?.host).map((l) => (
+                <option key={l} value={l}>{l === "loop" ? "A loop late" : l === "desk" ? `At the desk (${DESK_MS} ms)` : "As it comes"}</option>
               ))}
-            </div>
-          </div>}
-          <SongStrip song={project.song} bars={project.bars} onChain={(chain) => commit({ t: "song", chain })} />
-        </div>
-
-        <div className="out">
-          <div className="field"><span className="silk">Engine</span>
-            <div className="seg">
-              <button className={engine === "ts" ? "on" : ""} onClick={() => chooseEngine("ts")} disabled={!audio}>TS</button>
-              <button className={engine === "rust" ? "on" : ""} onClick={() => chooseEngine("rust")} disabled={!audio}>Rust</button>
-            </div>
+            </select>
+          </label>
+        )}
+      </>);
+      case "feel": return (<>
+        <label className="field"><span className="silk">Swing {Math.round(project.swing * 100)}%</span>
+          <input type="range" min={0} max={60} value={Math.round(project.swing * 100)}
+            onChange={(e) => commit({ t: "global", swing: Number(e.currentTarget.value) / 100 }, { group: "swing" })} />
+        </label>
+        <label className="field" title="Reverb and dotted-eighth delay on everything above the bass"><span className="silk">Space {Math.round(project.space * 100)}%</span>
+          <input type="range" min={0} max={100} value={Math.round(project.space * 100)}
+            onChange={(e) => commit({ t: "global", space: Number(e.currentTarget.value) / 100 }, { group: "space" })} />
+        </label>
+        <label className="field" title="Multiband squash on the master: loud parts down, quiet ones up, in three bands. Dense and in your face"><span className="silk">Squash {Math.round(project.squash * 100)}%</span>
+          <input type="range" min={0} max={100} value={Math.round(project.squash * 100)}
+            onChange={(e) => commit({ t: "global", squash: Number(e.currentTarget.value) / 100 }, { group: "squash" })} />
+        </label>
+      </>);
+      case "keys": return (
+        <Keys base={keyBase(selected, octave)} octave={octave} held={held} midiDevices={midiDevices} color={color}
+          outPorts={outPorts} onOutPort={(name) => { releaseAll(); midiOut.current?.pick(name); }}
+          onKey={(m, on) => (on ? noteOn(`ui:${m}`, selected, m, 0.8) : noteOff(`ui:${m}`))}
+          onOctave={(d) => setOctave((o) => Math.min(Math.max(o + d, -3), 3))} />
+      );
+      case "engine": return (<>
+        <div className="field"><span className="silk">Engine</span>
+          <div className="seg">
+            <button className={engine === "ts" ? "on" : ""} onClick={() => chooseEngine("ts")} disabled={!audio}>TS</button>
+            <button className={engine === "rust" ? "on" : ""} onClick={() => chooseEngine("rust")} disabled={!audio}>Rust</button>
           </div>
-          <label className="field master"><span className="silk">Master {masterDb <= -60 ? "−∞" : `${masterDb} dB`}</span>
-            <input type="range" min={-60} max={0} value={masterDb}
+        </div>
+        <button className="ghost" onClick={() => { setPop(null); desk.view("engines"); }}>Race them side by side</button>
+      </>);
+      case "session": return (<>
+        <p className="pop-status"><span className={`dot ${solo ? "online" : netStatus.state}`} /> {statusText}</p>
+        {roomName() && !solo && <span className="dim" title={netStatus.locked ? "Private: share the link and the code" : "Keep this link: the name is the key to this groove"}>sesh {roomName()}</span>}
+        <div className="pop-row">
+          <button className="ghost" onClick={() => setMySetup(saveMine("setup", proj.current))} title="Keep a copy of this groove in this browser to come back to">Save my setup</button>
+          <button className="ghost" disabled={!mySetup} onClick={() => { const p = loadMine("setup"); if (p) commit({ t: "replace", project: p }); }}
+            title={solo ? "Load your saved setup (undo brings this one back)" : "Put your saved setup into the sesh, for everyone (undo brings theirs back)"}>Back to my setup</button>
+          {roomName() && (solo
+            ? <button className="ghost" onClick={backToSesh} title="Back to the shared groove; your solo project stays saved here">Back to the sesh</button>
+            : <button className="ghost" onClick={goSolo} title="Play your own project, apart from the sesh: saved in this browser, never sent">Go solo</button>)}
+        </div>
+        <div className="pop-row">
+          {floor && grants && !solo && netStatus.state === "online" && <People grants={grants} guests={guests} floor={floor.state} chat={chat.view} maker={floor.host} onGrant={(m) => net.current?.grant(m)}
+            onGuest={(a) => net.current?.guest(a) ?? Promise.resolve({ ok: false, why: "Offline" })} />}
+          {allowed.lead && floor && !solo && <>
+            {floor.state !== "closed" && <button className={floor.state === "held" ? "ghost on" : "ghost"} aria-pressed={floor.state === "held"}
+              title={floor.state === "held" ? "Let everyone edit and play again" : "Only you edit and play into the room (Esc)"}
+              onClick={() => net.current?.floor(floor.state === "held" ? "free" : "held")}>{floor.state === "held" ? "Freezone" : "Hold"}</button>}
+            <button className="ghost" title={floor.state === "closed" ? "Let everyone back in" : "End the jam: everyone else is sent away, the groove is kept"}
+              onClick={() => net.current?.floor(floor.state === "closed" ? "free" : "closed")}>{floor.state === "closed" ? "Reopen" : "Close out"}</button>
+            {netStatus.state === "online" && <LockButton locked={!!netStatus.locked} onLock={(c) => net.current?.lock(c)} />}
+          </>}
+        </div>
+        {!solo && netStatus.state === "online" && <WindBack rewound={rewound} leads={allowed.lead} onAsk={(ago) => net.current?.rewind(ago)} onBack={() => endLook()} onBring={bringBack} />}
+        <button className="ghost" onClick={doBounce} disabled={bounce.busy}>{bounce.busy ? "Bouncing…" : bounceLoops(project) === 1 ? "Bounce the song to WAV" : "Bounce 4 loops to WAV"}</button>
+        {bounce.path && <span className="dim">{bounce.path}</span>}
+        {bounce.saved && <button className="ghost" onClick={() => reveal(bounce.path!)}>Show</button>}
+        {!!bounce.missed?.length && <span className="err">Bounced without {bounce.missed.join(", ")}</span>}
+        {bounce.error && <span className="err">{bounce.error}</span>}
+        {bounce.decks && <span className="dim" title="A DJ booth's deck plays this bounce: load the sesh's name on a deck in Sound Guy Simulator">On the decks as {roomName()}</span>}
+        {scheme && <SchemeBox scheme={scheme} names={project.tracks.map((t) => t.name)} />}
+      </>);
+      case "rec": return (<>
+        <label className="check"><input type="checkbox" checked={countIn} onChange={(e) => setCountIn(e.currentTarget.checked)} /> Count-in</label>
+        <label className="check"><input type="checkbox" checked={metro} onChange={(e) => { setMetro(e.currentTarget.checked); send({ t: "metro", on: e.currentTarget.checked }); }} /> Click</label>
+      </>);
+    }
+  };
+  const popOpen = (p: PopId) => setPop((was) => (was === p ? null : p));
+  // the shared bar's settings: the rail's set-up pop-ups by name
+  useEffect(() => {
+    settingsMenu(shell, [
+      { label: POPS.keys.word, run: () => setPop("keys") },
+      { label: POPS.engine.word, run: () => setPop("engine") },
+      { label: "Colour scheme", run: () => setPop("session") },
+    ]);
+    return () => shell.slot("settings").replaceChildren();
+  }, [shell]);
+  const railPop = (p: PopId) => (
+    <button key={p} className={pop === p ? "rail-btn on" : "rail-btn"} data-pop={p} aria-label={POPS[p].word} title={POPS[p].word} aria-expanded={pop === p} onClick={() => popOpen(p)}><Glyph {...POPS[p].g} /></button>
+  );
+  const railDev = (d: Device, g: Glyphs) => {
+    const word = DEVICES.find((x) => x.id === d)?.word ?? d, on = panel.open && dev === d;
+    return (
+      <button key={d} className={on ? "rail-btn on" : "rail-btn"} aria-label={word} title={`${word}, in the panel`} aria-pressed={on}
+        onClick={() => { if (on) setPanel({ ...panel, open: false }); else { setDev(d); setPanel({ ...panel, open: true }); } }}><Glyph {...g} /></button>
+    );
+  };
+
+  // what changes the transport's width: measured again before it paints
+  useLayoutEffect(() => fitTransport.current(), [narrow, transportOn, recording, counting, project.song, project.bars]);
+  // Play, Rec, BPM and Bars: in the shared bar's name slot while they fit there, else a row under the bar
+  const transport = (
+    <div className="transport" aria-label="Transport" ref={transportEl}>
+      <button className={transportOn ? "play on" : "play"} onClick={transportOn ? stop : play} disabled={!audio} title="Play / stop (Space)">
+        {transportOn ? "■ Stop" : "▶ Play"}
+      </button>
+      <div className="rec-wrap">
+        <button className={recording ? "rec on" : "rec"} onClick={toggleRecord} disabled={!audio} title="Record (R)" aria-pressed={recording}>
+          ● {counting ? counting : "Rec"}
+        </button>
+        <button className={pop === "rec" ? "rec-more on" : "rec-more"} data-pop="rec" aria-label={POPS.rec.word} title={POPS.rec.word} aria-expanded={pop === "rec"} onClick={() => popOpen("rec")}><Glyph d={["m6 9 6 6 6-6"]} /></button>
+        {pop === "rec" && <div className="pop pop-rec" role="dialog" aria-label={POPS.rec.word}>{popBody("rec")}</div>}
+      </div>
+      <label className="field inline"><span className="silk">BPM</span>
+        <input type="number" min={40} max={240} value={project.bpm}
+          onChange={(e) => { const v = Number(e.currentTarget.value); if (v >= 40 && v <= 240) commit({ t: "global", bpm: v }, { group: "bpm" }); }} />
+      </label>
+      {!project.song && <div className="field inline"><span className="silk">Bars</span>
+        <div className="seg">
+          {!(BAR_CHOICES as readonly number[]).includes(project.bars) && <button className="on">{project.bars}</button>}
+          {BAR_CHOICES.map((b) => (
+            <button key={b} className={project.bars === b ? "on" : ""} onClick={() => commit({ t: "global", bars: b })}
+              title={b < project.bars ? "Notes past the new end are removed (undo brings them back)" : undefined}>{b}</button>
+          ))}
+        </div>
+      </div>}
+    </div>
+  );
+
+  return (
+    <div className="app">
+      {/* the shared bar (shell.ts): the page's name and the transport in its name slot (beside the room menu, way.ts),
+          under it on a phone; Master, the meter and Panic in its sound slot */}
+      {createPortal(
+        <div className="page-name">
+          <h1>QDAW</h1>
+          <span className={`dot ${solo ? "online" : netStatus.state}`} role="img" aria-label={statusText} title={statusText} />
+          {roomBack && <a className="room-back" href={roomBack} title="Back to the jam room this take came from">Back to the room</a>}
+        </div>, shell.slot("name"))}
+      {narrow ? <div className="phone-bar">{transport}</div> : createPortal(transport, shell.slot("name"))}
+      {createPortal(
+        <div className="desk-sound">
+          <label className="field inline master"><span className="silk">Master {masterDb <= -60 ? "−∞" : `${masterDb} dB`}</span>
+            <input type="range" min={-60} max={0} value={masterDb} aria-label="Master" title={`Master ${masterDb <= -60 ? "−∞" : `${masterDb} dB`}`}
               onChange={(e) => { const v = Number(e.currentTarget.value); setMasterDb(v); }} />
           </label>
           <Meter />
           <button className="panic" onClick={panic} title="Stop all sound (Esc)">Panic</button>
-        </div>
-      </header>
-      {engineNote && <p className="note-bar" role="status">{engineNote}</p>}
-      {inputNote && <p className="note-bar" role="status">{inputNote}</p>}
-      {imports.note && <p className="note-bar" role="status">{imports.note} <button className="ghost tiny" onClick={() => imports.say(null)} aria-label="Dismiss" title="Dismiss">✕</button></p>}
+        </div>, shell.slot("sound"))}
+
+      <div className="notes">
+        {engineNote && <p className="note-bar" role="status">{engineNote}</p>}
+        {inputNote && <p className="note-bar" role="status">{inputNote}</p>}
+        {imports.note && <p className="note-bar" role="status">{imports.note} <button className="ghost tiny" onClick={() => imports.say(null)} aria-label="Dismiss" title="Dismiss">✕</button></p>}
+        {locked && !solo && <p className="note-bar" role="status">You're listening: heard only here. Raise a hand to play</p>}
+      </div>
 
       <div className="body">
         <nav className="tracks" aria-label="Tracks">
           {project.tracks.map((tr, i) => (
-            <div key={i} className={`track${i === selected ? " sel" : ""}${imports.dropOn === i ? " drop" : ""}`} style={{ "--track": TRACK_COLORS[i] } as React.CSSProperties} {...imports.dropProps(i, win.from)}>
+            <div key={i} className={`track${i === selected ? " sel" : ""}${imports.dropOn === i ? " drop" : ""}`} style={{ "--track": trackColor(i) } as React.CSSProperties} {...imports.dropProps(i, win.from)}>
               <button className="track-name" data-track={i} onClick={() => { setSelected(i); }} onDoubleClick={() => audition(i)}>
-                {i < 10 && <kbd>{(i + 1) % 10}</kbd>} {tr.name}{clipsOf(tr).length > 0 && <TakeMark />}<span className="kind" title={tr.voiceless ? "No instrument: its notes go out, silent here" : undefined}>{tr.voiceless ? "midi" : tr.plugin ? "plugin" : tr.kind}</span>
+                {i < 10 && <kbd>{(i + 1) % 10}</kbd>} {tr.name}{clipsOf(tr).length > 0 && <TakeMark />}{!solo && <TrackDots who={Object.keys(onNow).filter((w) => onNow[w] === i)} chat={chat.view} you={you} />}<span className="kind" title={tr.voiceless ? "No instrument: its notes go out, silent here" : undefined}>{tr.voiceless ? "midi" : tr.plugin ? "plugin" : tr.kind}</span>
               </button>
               <button className={tr.mute ? "ms on" : "ms"} aria-pressed={tr.mute} onClick={() => commit({ t: "track", track: i, mute: !tr.mute })} title="Mute">M</button>
               <button className={tr.solo ? "ms solo on" : "ms solo"} aria-pressed={tr.solo} onClick={() => commit({ t: "track", track: i, solo: !tr.solo })} title="Solo">S</button>
             </div>
           ))}
+          {roomName() && !solo && (
+            <SeshStrip on={onNow} chat={chat.view} you={you} trackNames={project.tracks.map((x) => x.name)} online={netStatus.state === "online" && !!chat.view.you} quiet={!allowed.speak} locked={!!netStatus.locked}
+              onSay={(text) => net.current?.chat({ t: "say", text })} onOpenChat={() => { if (!chat.me.chat.open) chat.update({ ...chat.me, chat: { ...chat.me.chat, open: true } }); }} />
+          )}
         </nav>
 
         <main className="center">
           <div className="toolbar">
-            <div className="seg tabs" role="group" aria-label="View">
-              {([
-                ["pattern", "Pattern", "Pattern: the notes or the drum grid of the selected track"],
-                ["shape", "Shape", "Shape: an EQ on the master or on any one track (cuts, shelves, bells, notch)"],
-                ["amp", "Amp", "Amp: play this track's take, or your guitar live, through a Q Amp head"],
-                ["desk", "Mixer", "Mixer: the sesh's desk, a strip per track (level, pan, Shape, Space send, mute, solo) and the Space return, for everyone in the sesh"],
-                ["engines", "Engines", "Engine race: the TypeScript and Rust engines side by side"],
-              ] as const).map(([v, word, tip]) => (
-                <button key={v} className={view === v ? "on" : ""} aria-pressed={view === v} onClick={() => desk.view(v)} title={tip}>{word}</button>
-              ))}
+            <span className="track-now" style={{ "--track": color } as React.CSSProperties}>{t.name}</span>
+            <div className="view-switch" role="group" aria-label="Steps or notes" title="Steps or Notes: one click, on any track, and the notes stay exactly as they are">
+              <button aria-pressed={!asNotes} onClick={() => setEditAs(kindKey, "steps")} title="Steps: one cell per step, hits off the grid striped where they sit">Steps</button>
+              <button aria-pressed={asNotes} onClick={() => setEditAs(kindKey, "notes")} title="Notes: draw, erase, move off the grid, change length and velocity. Snap on, hold Alt to place freely">Notes</button>
             </div>
             <div className="tool-group" role="group" aria-label="Quantize">
               <button className="ghost" onClick={desk.quantize} title={`Quantize ${t.name}: pull its notes to ${grid.label} at ${pct}%`}>Quantize</button>
@@ -1137,145 +1416,88 @@ export function App() {
 
           {imports.ask && <MidiLand song={imports.ask.song} file={imports.ask.file} project={project} track={imports.ask.track} at={imports.ask.at}
             onLand={(plan) => { if (imports.ask) imports.land(plan, imports.ask.song.bpm, imports.ask.file); }} onCancel={imports.cancel} />}
-          {view === "engines" ? (
-            <Bench project={project} wasm={fetchWasm} />
-          ) : view === "desk" ? (
-            <DeskPanel project={project} players={deskPlayers} cabled={aux2.label} onOps={(ops, group) => { for (const o of ops) commit(o, { group: group ?? "desk" }); }}
-              sampleRate={audio?.ctx.sampleRate ?? 48000} analyser={audio?.analyser ?? null} heard={audio?.heard ?? null} onShape={setDeskShape} />
-          ) : view === "amp" ? (
-            <AmpPanel name={t.name} amp={t.amp} onChange={(amp, group) => commit({ t: "amp", track: selected, amp }, group ? { group } : {})}
-              armed={armed === selected} monitor={monitor && armed === selected}
-              onMonitor={(on) => { setMonitor(on); audio?.send({ t: "monitor", on }); }}
-              roundTripMs={audio && armed !== null ? (inLatency(audio) + (audio.ctx.outputLatency || 0)) * 1000 : null}
-              misses={ampMisses} />
-          ) : view === "shape" ? (() => {
-            // every Shape on the desk: the master's (it listens and automates), each track's, each player's, each return's
-            const desk = seshDesk(project, deskPlayers);
-            const ats: { key: string; at: ShapeAt }[] = [
-              { key: "master", at: { master: true } },
-              ...desk.channels.map((c) => ({ key: c.id, at: { channel: c.id } })),
-              ...desk.returns.map((r) => ({ key: `aux-${r.aux}`, at: { aux: r.aux } })),
-            ];
-            const on = ats.find((x) => x.key === shapeOn) ?? ats[0];
-            const doc = seshShape(project, deskPlayers, on.at);
-            const head = (
-              <label className="field inline"><span className="silk">Shape on</span>
-                <select value={on.key} onChange={(e) => setShapeOn(e.currentTarget.value)} aria-label="Which Shape to edit">
-                  {ats.map((x) => <option key={x.key} value={x.key}>{shapeName(desk, x.at)}{x.key !== "master" && seshShape(project, deskPlayers, x.at).some(Boolean) ? " ·" : ""}</option>)}
-                </select>
-              </label>
-            );
-            const sr = audio?.ctx.sampleRate ?? 48000, an = audio?.analyser ?? null;
-            return on.key === "master" ? (
-              <Shape key="master" head={head} doc={project.eq} sampleRate={sr} analyser={an}
-                onChange={(bands, group) => commit({ t: "eq", bands }, group ? { group } : {})}
-                onListen={(band) => audio?.send({ t: "eqListen", band })}
-                lanes={project.eqAuto ?? []} onLanes={(lanes) => commit({ t: "eqAuto", lanes })}
-                onMove={(i, v, was) => move(MASTER, i, v, was)} followsPlay
-                linear={!!project.eqLinear} onLinear={(linear) => commit({ t: "eqPhase", linear })} />
+          <div className="editor">
+            {t.kind === "drum" && asNotes ? (
+              <Timeline view={shownView} win={win} loop={L} beatsPerBar={BEATS_PER_BAR} tracks={project.tracks} colors={paint}
+                follow={follow} onFollow={setFollow} onView={changeView} onPx={setEditorPx}>
+                {(() => {
+                  // every drum track as one row of a roll: a hit's m is its row from the bottom while it is shown here
+                  const drums = project.tracks.flatMap((tr, i) => (tr.kind === "drum" ? [i] : []));
+                  const top = drums.length - 1;
+                  const shown = drums.map((i) => windowed(project.tracks[i]));
+                  const lane = (m: number) => drums[top - Math.min(Math.max(m, 0), top)];
+                  return <PianoRoll key="drum-lanes" track={{ ...t, notes: drums.flatMap((_, r) => shown[r].notes.map((n) => ({ ...n, m: top - r }))) }}
+                    color={color} loopBeats={win.span} from={win.from} grid={step}
+                    lanes={drums.map((i) => ({ name: project.tracks[i].name, color: trackColor(i) }))}
+                    onNotes={(notes: Note[], group?: string) => {
+                      const g = group ?? `lanes:${++laneEdits.current}`;
+                      drums.forEach((i, r) => {
+                        const mine = notes.filter((n) => lane(n.m) === i).map((n) => ({ ...n, m: project.tracks[i].root }));
+                        const was = shown[r].notes.map((n) => ({ ...n, m: project.tracks[i].root }));
+                        if (JSON.stringify([...mine].sort(byStart)) !== JSON.stringify([...was].sort(byStart))) commit({ t: "notes", track: i, notes: shown[r].back(mine) }, { group: g });
+                      });
+                    }}
+                    onPreview={(m, on) => (on ? noteOn(`roll:${m}`, lane(m), project.tracks[lane(m)].root, 0.8) : noteOff(`roll:${m}`))} />;
+                })()}
+                {clipLane}
+              </Timeline>
+            ) : t.kind !== "drum" && !asNotes ? (
+              <Timeline view={shownView} win={win} loop={L} beatsPerBar={BEATS_PER_BAR} tracks={project.tracks} colors={paint}
+                follow={follow} onFollow={setFollow} onView={changeView} onPx={setEditorPx}>
+                {(() => {
+                  // the synth's notes as steps, one row per key from its lowest to its highest (an octave at least, two at most)
+                  const shown = windowed(t);
+                  const keys = [...shown.notes.map((n) => n.m), t.root];
+                  const hi = Math.min(Math.max(...keys, t.root + 12), 127), lo = Math.max(Math.min(...keys), hi - 24);
+                  const pitches = Array.from({ length: hi - lo + 1 }, (_, k) => hi - k);
+                  return <DrumGrid tracks={pitches.map((m) => ({ ...t, kind: "drum" as const, name: noteName(m), root: m, notes: shown.notes.filter((n) => n.m === m) }))}
+                    colors={pitches.map(() => color)} selected={-1} loopBeats={win.span} from={win.from} step={step}
+                    onSelect={() => {}}
+                    onAudition={(k) => { const m = pitches[k]; noteOn(`roll:${m}`, selected, m, 0.8); setTimeout(() => noteOff(`roll:${m}`), 300); }}
+                    onNotes={(k, row) => commit({ t: "notes", track: selected, notes: shown.back([...shown.notes.filter((n) => n.m !== pitches[k]), ...row]) })} />;
+                })()}
+                {clipLane}
+              </Timeline>
+            ) : t.kind === "drum" ? (
+              <Timeline view={shownView} win={win} loop={L} beatsPerBar={BEATS_PER_BAR} tracks={project.tracks} colors={paint}
+                follow={follow} onFollow={setFollow} onView={changeView} onPx={setEditorPx}>
+                {(() => {
+                  const shown = project.tracks.map(windowed);
+                  return <DrumGrid tracks={project.tracks.map((tr, i) => ({ ...tr, notes: shown[i].notes }))} colors={paint} selected={selected}
+                    loopBeats={win.span} from={win.from} step={step}
+                    onSelect={setSelected} onAudition={audition}
+                    onNotes={(i, notes) => commit({ t: "notes", track: i, notes: shown[i].back(notes) })} />;
+                })()}
+                {clipLane}
+              </Timeline>
             ) : (
-              <Shape key={on.key} head={head} doc={doc} sampleRate={sr} analyser={audio?.heard ?? null}
-                onChange={(bands, group) => { for (const o of shapeOps(proj.current, deskPlayers, on.at, bands)) commit(o, group ? { group } : {}); }} />
-            );
-          })() : t.kind === "drum" ? (<>
-            <div className="machine" aria-label="Drum machine">
-              <span className="silk">Drum machine</span>
-              <label className="field inline"><span className="silk">Groove</span>
-                <select value="" onChange={(e) => { const g = GROOVES[Number(e.currentTarget.value)]; if (g) commit({ t: "replace", project: applyGroove(proj.current, g) }); }}>
-                  <option value="" disabled>Write a groove…</option>
-                  {GROOVES.map((g, i) => <option key={g.name} value={i}>{g.name} · {g.bpm}</option>)}
-                </select>
-              </label>
-              <label className="field inline"><span className="silk">Kit</span>
-                <select value="" onChange={(e) => { const k = KITS[Number(e.currentTarget.value)]; if (k) commit({ t: "replace", project: applyKit(proj.current, k) }); }}>
-                  <option value="" disabled>Swap the kit…</option>
-                  {KITS.map((k, i) => <option key={k.name} value={i}>{k.name}</option>)}
-                </select>
-              </label>
-            </div>
-            <Timeline view={shownView} win={win} loop={L} beatsPerBar={BEATS_PER_BAR} tracks={project.tracks} colors={TRACK_COLORS}
-              follow={follow} onFollow={setFollow} onView={changeView} onPx={setEditorPx}>
-              {(() => {
-                const shown = project.tracks.map(windowed);
-                return <DrumGrid tracks={project.tracks.map((tr, i) => ({ ...tr, notes: shown[i].notes }))} colors={TRACK_COLORS} selected={selected}
-                  loopBeats={win.span} from={win.from} step={step}
-                  onSelect={setSelected} onAudition={audition}
-                  onNotes={(i, notes) => commit({ t: "notes", track: i, notes: shown[i].back(notes) })} />;
-              })()}
-              {clipLane}
-            </Timeline>
-          </>) : (<>
-            <Timeline view={shownView} win={win} loop={L} beatsPerBar={BEATS_PER_BAR} tracks={project.tracks} colors={TRACK_COLORS}
-              follow={follow} onFollow={setFollow} onView={changeView} onPx={setEditorPx}>
-              {(() => {
-                const shown = windowed(t);
-                return <PianoRoll key={selected} track={{ ...t, notes: shown.notes }} color={color} loopBeats={win.span} from={win.from} grid={step}
-                  onNotes={(notes: Note[], group?: string) => commit({ t: "notes", track: selected, notes: shown.back(notes) }, { group })}
-                  onPreview={(m, on) => (on ? noteOn(`roll:${m}`, selected, m, 0.8) : noteOff(`roll:${m}`))} />;
-              })()}
-              {clipLane}
-            </Timeline>
-          </>)}
-
-          <Perform track={t} color={color} repeat={repeat} bend={bend} onRepeat={setRepeat} onBend={setBend}
-            onParam={(i, v) => commit({ t: "param", track: selected, i, v }, { group: `p:${selected}:${i}` })}
-            onPad={(i, v) => { move(selected, i, v, t.params[i]); commit({ t: "param", track: selected, i, v }, { group: `p:${selected}:${i}` }); }}
-            onLanes={(lanes) => commit({ t: "auto", track: selected, lanes })} />
-
-          {t.plugin ? (<>
-            <PluginPanel track={t} color={color} shown={plugins.get(selected)} duck={{ names: project.tracks.map((x) => x.name), self: selected }} head={t.plugin.web ? <>{trackSound}{insertPick}</> : trackSound}
-              onValue={(id, v) => { if (t.plugin) commit({ t: "plugin", track: selected, plugin: withValue(t.plugin, id, v) }, { group: `plug:${selected}:${id}` }); }}
-              onParam={(i, v) => commit({ t: "param", track: selected, i, v }, { group: `p:${selected}:${i}` })}
-              onEditor={() => pump.current?.openEditor(selected, `${t.name} · ${t.plugin?.name ?? ""}`) ?? Promise.resolve("start the sound first")}
-              onTrust={() => pump.current?.trust(selected, proj.current)} />
-            {t.plugin.web && insertPanel}</>
-          ) : <><PatchEditor track={t} color={color} duck={{ names: project.tracks.map((x) => x.name), self: selected }} head={<>{trackSound}{insertPick}</>}
-            onSound={(s) => commit({ t: "replace", project: { ...project, tracks: project.tracks.map((x, i) => (i === selected ? { ...x, params: loadSound(x.params, s) } : x)) } })}
-            onParam={(i, v) => commit({ t: "param", track: selected, i, v }, { group: `p:${selected}:${i}` })}
-            onRandom={() => commit({ t: "replace", project: { ...project, tracks: project.tracks.map((x, i) => (i === selected ? { ...x, params: randomPatch(x.kind, x.params) } : x)) } })}
-            onReset={() => commit({ t: "replace", project: { ...project, tracks: project.tracks.map((x, i) => (i === selected ? { ...x, params: KIT[i].params.slice() } : x)) } })}
-            onAudition={() => audition(selected)} />
-            {insertPanel}</>}
+              <Timeline view={shownView} win={win} loop={L} beatsPerBar={BEATS_PER_BAR} tracks={project.tracks} colors={paint}
+                follow={follow} onFollow={setFollow} onView={changeView} onPx={setEditorPx}>
+                {(() => {
+                  const shown = windowed(t);
+                  return <PianoRoll key={selected} track={{ ...t, notes: shown.notes }} color={color} loopBeats={win.span} from={win.from} grid={step}
+                    onNotes={(notes: Note[], group?: string) => commit({ t: "notes", track: selected, notes: shown.back(notes) }, { group })}
+                    onPreview={(m, on) => (on ? noteOn(`roll:${m}`, selected, m, 0.8) : noteOff(`roll:${m}`))} />;
+                })()}
+                {clipLane}
+              </Timeline>
+            )}
+          </div>
+          <Panel layout={panel} onLayout={setPanel} dev={dev} onDev={setDev} render={device} />
         </main>
+
+        <aside className="rail" aria-label="Tools">
+          {RAIL_POPS.map(railPop)}
+          <span className="rail-gap" />
+          {RAIL_DEVS.map(([d, g]) => railDev(d, g))}
+        </aside>
+        {pop && pop !== "rec" && (
+          <div className={`pop pop-${pop}`} role="dialog" aria-label={POPS[pop].word}>
+            <h2 className="silk">{POPS[pop].word}</h2>
+            {popBody(pop)}
+          </div>
+        )}
       </div>
-
-      <Keys base={keyBase(selected, octave)} octave={octave} held={held} midiDevices={midiDevices} color={color}
-        outPorts={outPorts} onOutPort={(name) => { releaseAll(); midiOut.current?.pick(name); }}
-        onKey={(m, on) => (on ? noteOn(`ui:${m}`, selected, m, 0.8) : noteOff(`ui:${m}`))}
-        onOctave={(d) => setOctave((o) => Math.min(Math.max(o + d, -3), 3))} />
-
-      <footer className="status">
-        <span className={`dot ${solo ? "online" : netStatus.state}`} />
-        <span>{solo ? "Solo · saved in this browser, never shared" : netStatus.state === "online"
-          ? netStatus.peers > 1 ? `Saved · jamming with ${netStatus.peers - 1} other${netStatus.peers > 2 ? "s" : ""}` : roomName() ? "Saved" : "Saved to this machine"
-          : netStatus.state === "connecting" ? "Connecting…" : netStatus.state === "full" ? `${netStatus.full === "closed" ? "Closed by its maker" : netStatus.full === "blocked" ? "Not let in" : netStatus.full === "code" || netStatus.full === "tries" ? "Private sesh" : "No room"}: playing alone, not saving` : "Not saving (no world)"}</span>
-        {roomName() && !solo && <span className="dim" title={netStatus.locked ? "Private: share the link and the code" : "Keep this link: the name is the key to this groove"}>sesh {roomName()}</span>}
-        <button className="ghost" onClick={() => setMySetup(saveMine("setup", proj.current))} title="Keep a copy of this groove in this browser to come back to">Save my setup</button>
-        <button className="ghost" disabled={!mySetup} onClick={() => { const p = loadMine("setup"); if (p) commit({ t: "replace", project: p }); }}
-          title={solo ? "Load your saved setup (undo brings this one back)" : "Put your saved setup into the sesh, for everyone (undo brings theirs back)"}>Back to my setup</button>
-        {roomName() && (solo
-          ? <button className="ghost" onClick={backToSesh} title="Back to the shared groove; your solo project stays saved here">Back to the sesh</button>
-          : <button className="ghost" onClick={goSolo} title="Play your own project, apart from the sesh: saved in this browser, never sent">Go solo</button>)}
-        {floor && grants && !solo && netStatus.state === "online" && <People grants={grants} guests={guests} floor={floor.state} chat={chat.view} maker={floor.host} onGrant={(m) => net.current?.grant(m)}
-          onGuest={(a) => net.current?.guest(a) ?? Promise.resolve({ ok: false, why: "Offline" })} />}
-        {allowed.lead && floor && !solo && <>
-          {floor.state !== "closed" && <button className={floor.state === "held" ? "ghost on" : "ghost"} aria-pressed={floor.state === "held"}
-            title={floor.state === "held" ? "Let everyone edit and play again" : "Only you edit and play into the room (Esc)"}
-            onClick={() => net.current?.floor(floor.state === "held" ? "free" : "held")}>{floor.state === "held" ? "Freezone" : "Hold"}</button>}
-          <button className="ghost" title={floor.state === "closed" ? "Let everyone back in" : "End the jam: everyone else is sent away, the groove is kept"}
-            onClick={() => net.current?.floor(floor.state === "closed" ? "free" : "closed")}>{floor.state === "closed" ? "Reopen" : "Close out"}</button>
-          {netStatus.state === "online" && <LockButton locked={!!netStatus.locked} onLock={(c) => net.current?.lock(c)} />}
-        </>}
-        {locked && !solo && <span className="warn-text" role="status">You're listening: heard only here. Raise a hand to play</span>}
-        {!solo && netStatus.state === "online" && <WindBack rewound={rewound} leads={allowed.lead} onAsk={(ago) => net.current?.rewind(ago)} onBack={() => endLook()} onBring={bringBack} />}
-        <span className="spacer" />
-        {bounce.path && <span className="dim">{bounce.path}</span>}
-        {bounce.saved && <button className="ghost" onClick={() => reveal(bounce.path!)}>Show</button>}
-        {!!bounce.missed?.length && <span className="err">Bounced without {bounce.missed.join(", ")}</span>}
-        {bounce.error && <span className="err">{bounce.error}</span>}
-        {bounce.decks && <span className="dim" title="A DJ booth's deck plays this bounce: load the sesh's name on a deck in Sound Guy Simulator">On the decks as {roomName()}</span>}
-        <button className="ghost" onClick={doBounce} disabled={bounce.busy}>{bounce.busy ? "Bouncing…" : bounceLoops(project) === 1 ? "Bounce the song to WAV" : "Bounce 4 loops to WAV"}</button>
-      </footer>
 
       <Cursors />
       {roomName() && !solo && <ChatDock chat={chat} net={net.current} online={netStatus.state === "online"} quiet={!allowed.speak} />}
@@ -1307,6 +1529,18 @@ export function App() {
 }
 
 /** A track holding a recorded take: lucide's audio-waveform (ISC). */
+/** The colour scheme picker (src/scheme-picker.ts) in the Session pop-up: presets, your main colour and any one track's. */
+function SchemeBox({ scheme, names }: { scheme: SchemeKeeper; names: string[] }) {
+  const box = useRef<HTMLDivElement>(null), named = useRef(names);
+  named.current = names;
+  useEffect(() => {
+    const p = schemePicker(scheme, () => named.current);
+    box.current?.append(p.el);
+    return () => { p.stop(); p.el.remove(); };
+  }, [scheme]);
+  return <div className="pop-scheme" ref={box} aria-label="Colour scheme" role="group" />;
+}
+
 function TakeMark() {
   return (
     <svg className="take-mark" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" role="img" aria-label="Recorded take">

@@ -702,6 +702,14 @@ export interface RustyBunsConfig {
      */
     connect?: { port: number };
     /**
+     * Inbound email: mail to each address in `to` reaches the Worker's `email(message, env, ctx)`
+     * (read it with `onEmail` from `@rustybuns/util/mail-in`). The stack makes one Email Routing rule
+     * per address on `zone` (the addresses' own domain when left out), its action this Worker. The
+     * zone needs Email Routing on first: that onboarding is the owner's step, outside the stack.
+     * The desktop and box hosts take `POST /__rb/email?from=&to=` with the raw message as its body.
+     */
+    email?: { to: string[]; zone?: string };
+    /**
      * CPU time one invocation may use, in ms (`limits.cpu_ms`). Workers Paid
      * defaults to 30,000 and allows up to 300,000; the free plan is fixed at 10.
      * Billed per CPU ms used, not per ms allowed. The desktop and box hosts
@@ -851,9 +859,12 @@ export interface RustyBunsConfig {
    * Where Alchemy keeps this app's deploy state. "shared" (the default) links
    * `.alchemy/state` into the repo's git dir, so every worktree and the main
    * checkout share it and deleting a worktree doesn't lose it; one deploy at a
-   * time holds it. "project" keeps it in this directory's `.alchemy/state`.
+   * time holds it. "project" keeps it in this directory's `.alchemy/state`. "postgres" keeps it in
+   * Postgres (Alchemy's postgresState), so CI and every machine see one state; its URL is
+   * ALCHEMY_STATE_DATABASE_URL, named in .env.schema (needs experimental.wheel), and
+   * `{ postgres: { urlOp } }` resolves it from 1Password. Read by state-store.ts's StateStore guard.
    */
-  state?: "shared" | "project";
+  state?: "shared" | "project" | "postgres" | { postgres: { urlOp?: string } };
   /** Opt-in features that may change or go away between releases. */
   experimental?: {
     /**

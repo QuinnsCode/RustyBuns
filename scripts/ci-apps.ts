@@ -2,7 +2,8 @@
 // apps.yml and desktop-drop.yml both read this, so adding an app is one entry here.
 //
 //   bun scripts/ci-apps.ts test <base-ref>     apps a PR touched (all of them if the CI pipeline itself changed;
-//                                              code under packages/ also runs the apps that import it (packageUsers);
+//                                              code under packages/ also runs the apps that import it (packageUsers),
+//                                              and a crate under native/crates/ the apps that depend on it (crateUsers);
 //                                              packages/ or the lockfile moving runs bun test packages, and every
 //                                              other app waits for the hourly ring), whether .claude/ moved
 //                                              (the guard hook tests). With the root commit as base: every app.
@@ -100,6 +101,7 @@ export const APPS: Record<string, App> = {
   "sveltekit-example": { test: "bun test test", boot: true },
   "two-fronts":        { test: "bun test test", shards: 4, drop: false },
   "terraviz-demo":     { test: "bun test test", drop: false },
+  "tscircuit-desktop": { test: "bun test", prep: "bun run native", perOs: true, boot: true },
   "tanstack-start-example": { test: "bun test test", boot: true },
   "what-would-fantano-say": { test: "bun test test", drop: false },
   "mythic-masters":    { test: "bun test test", drop: false },
@@ -234,6 +236,21 @@ const SPECIFIER = /["'`]((?:\.{1,2}\/|@rustybuns\/)[^"'`\s?#$]*)/g;
 const CODE = /\.(ts|tsx|js|jsx|mjs|cjs|css|html)$/;
 const PackageJson = obj({ exports: opt(rec(str())) });
 
+// The apps a change to a shared crate under native/crates/ can break: each app with a Cargo.toml (its crate or a
+// crate in its own workspace) that takes it as a path dependency, as Mythic Masters and Hippo Tycoon take rb_core.
+const CARGO_TOMLS = ["apps/*/*/Cargo.toml", "apps/*/*/crates/*/Cargo.toml"];
+export function crateUsers(changed: string[], root = join(import.meta.dir, "..")): string[] {
+  const crates = new Set(changed.filter((f) => !/\.md$/i.test(f)).map((f) => /^native\/crates\/([^/]+)\//.exec(f)?.[1]).filter((c): c is string => !!c));
+  if (!crates.size) return [];
+  const found = new Set<string>();
+  for (const pattern of CARGO_TOMLS)
+    for (const f of new Bun.Glob(pattern).scanSync({ cwd: root })) {
+      const text = readFileSync(join(root, f), "utf8"), app = appOf(f);
+      if (app && [...crates].some((c) => text.includes(`native/crates/${c}"`))) found.add(app);
+    }
+  return [...found].sort();
+}
+
 export function packageUsers(changed: string[], root = join(import.meta.dir, "..")): string[] {
   const targets = new Set(changed.filter((f) => f.startsWith("packages/") && sharedCode(f)));
   if (!targets.size) return [];
@@ -306,6 +323,18 @@ export function docRead(file: string, root = join(import.meta.dir, "..")): boole
   const name = file.split("/").pop()!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`["'\`/]${name}["'\`]`).test(codeText.get(key)!);
 }
+// Generated output: files a script writes from sources in this repo. A PR whose changed files are ALL on this list runs
+// no app tests, and the required `apps` check passes with nothing to run (#7231): 23 per-board fab PRs were starting
+// ~230 jobs to re-test files that had already passed together. A PR that mixes one of these with anything else (source,
+// package.json, bun.lock) runs as before. The after-the-fact check is the hourly ring on main (desktop-hourly.yml),
+// which runs every suite and names the merged PR when it goes red. Add an app's generated paths here, never a source file.
+export const GENERATED: RegExp[] = [
+  // fm-daw boards, from scripts/pcb.ts and scripts/boards.ts: each board's folder (Gerbers, drill, pcb.svg, pnp/bom csv,
+  // panel/) and the circuits/<board>.circuit.json and .svg files beside its .tsx source.
+  /^apps\/fm-daw\/circuits\/(q|wall)-[^/]+\/.+\.(gbr|drl|svg|csv)$/,
+  /^apps\/fm-daw\/circuits\/[^/]+\.(circuit\.json|svg)$/,
+];
+export const generatedOnly = (changed: string[]) => changed.length > 0 && changed.every((f) => GENERATED.some((r) => r.test(f)));
 export const sharedCode = (f: string) => /^(packages\/|bun\.lock$|\.github\/workflows\/apps\.yml$)/.test(f) && !/\.md$/i.test(f);
 // The apps whose tests a changed file can break: the app whose folder it is in, and playground for a package's
 // package.json. playground's shelf.json is built from each package.json (its description and shelf field) and its apps
@@ -383,8 +412,8 @@ if (cmd === "drop") {
   const rows = changed.includes("scripts/ci-apps.ts") ? await rowChanges(arg) : new Set<string>();
   const shared = rows === "all" || changed.includes(".github/workflows/apps.yml");
   const deps = changed.some(sharedCode) || (changed.includes("package.json") && await rootDepsChanged(arg));
-  const touched = new Set([...changed.filter((f) => docRead(f)).flatMap(appsFor), ...(rows === "all" ? [] : rows)]);
-  const users = new Set(packageUsers(changed));
+  const touched = new Set([...(generatedOnly(changed) ? [] : changed.filter((f) => docRead(f)).flatMap(appsFor)), ...(rows === "all" ? [] : rows)]);
+  const users = new Set([...packageUsers(changed), ...crateUsers(changed)]);
   const names = Object.keys(APPS).filter((n) => (APPS[n]!.test || APPS[n]!.boot) && (shared || touched.has(n) || users.has(n) || !!APPS[n]!.with?.some((w) => touched.has(w))));
   const files = new Map(await Promise.all(names.map(async (n) => [n, APPS[n]!.test ? await weighed(n, APPS[n]!.test!) : []] as const)));
   const small = names.filter((n) => isSmall(APPS[n]!, files.get(n)!));

@@ -38,7 +38,7 @@ export function balls(g: THREE.BufferGeometry): Ball[] {
 /** Where a ball looks: forward (+x), turned out to the side it sits on; one on the centreline looks straight ahead. */
 export function gaze(b: Ball): THREE.Vector3 {
   const side = Math.abs(b.centre.z) < b.r * 0.5 ? 0 : Math.sign(b.centre.z);
-  return new THREE.Vector3(1, 0, side * 0.75).normalize();
+  return new THREE.Vector3(1, 0, side * 0.27).normalize(); // about 15 degrees out (EYE_OUT in blender/beast.py)
 }
 
 /**

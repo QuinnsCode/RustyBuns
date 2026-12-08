@@ -20,8 +20,9 @@
 //                         blender/out/judge.md for the PR body (take BEFORE first: --shots --as before)
 //
 // Blenders run --jobs at a time (default: one per core). All 76 at once took about 350 MB each, more than a
-// 16 GB Mac has. Each runs on 8 threads and on Blender 5.2.0 only (BLENDER_THREADS, BLENDER_VERSION below), so any
-// Mac writes the committed GLBs byte for byte; another Blender stops with what to install.
+// 16 GB Mac has. Each runs on 8 threads and on Blender 5.2.0 only (BLENDER_THREADS, BLENDER_VERSION below), so Bob
+// (the one Mac that runs Blender, through the queue) writes the committed GLBs byte for byte; another Blender stops with
+// what to install.
 import { readdirSync, watch } from "node:fs";
 import { runBlender, warmBlender, type WarmBlender } from "@rustybuns/cli/blender";
 import { availableParallelism } from "node:os";
@@ -35,9 +36,16 @@ import { judge, OUT, shoot } from "./beast-loop.ts";
 import { help } from "../../../scripts/help.ts";
 import { queued } from "../../../scripts/blender-queue.ts";
 
-await queued(); // Blender runs on the builder Mac, one job at a time (scripts/blender-queue.ts)
+// Blender runs on the builder Mac, one job at a time (scripts/blender-queue.ts); --rig-only reads the committed GLB and
+// runs no Blender, so it stays here
+if (!process.argv.includes("--rig-only")) await queued();
 const APP = join(import.meta.dir, "..");
-const Sheet = obj({ ...SHEET_WHO, feet: int(0, 8), wings: opt(int(0, 8)), budget: num(100, 20000, 3000) });
+// `rig` (optional): the voxel rigger's bone length (a share of the model's diagonal) and most bones a limb splits into,
+// for a beast whose limbs must bend along their whole length (the agropelter's rubber-hose arms), and its voxel grid
+// (default 96 a side), finer for a beast whose arms hang close to its legs (the sasquatch's hands by its thighs merge
+// into the legs at 96, #7221); others keep the defaults
+const RigKnobs = obj({ resolution: opt(int(16, 320)), boneLength: opt(num(0.01, 0.3)), maxBonesPerChain: opt(int(1, 16)) });
+const Sheet = obj({ ...SHEET_WHO, feet: int(0, 8), wings: opt(int(0, 8)), budget: num(100, 20000, 3000), rig: opt(RigKnobs) });
 
 help(import.meta.path);
 const argv = process.argv.slice(2);
@@ -117,11 +125,11 @@ async function closeWarm() {
   await (await w?.catch(() => null))?.close();
 }
 
-async function rig(id: string, feet: number, expectWings?: number) {
+async function rig(id: string, feet: number, expectWings?: number, knobs?: ReturnType<typeof RigKnobs>) {
   const glb = Bun.file(join(APP, "public", "models", `${id}.glb`));
   const model = await loadGlb(await glb.arrayBuffer(), id);
   const t0 = performance.now();
-  const r = analyze(model.positions, model.indices, { resolution: 96 });
+  const r = analyze(model.positions, model.indices, { resolution: 96, ...Object.fromEntries(Object.entries(knobs ?? {}).filter(([, v]) => v !== undefined)) });
   const ms = performance.now() - t0;
   const tips: number[] = [];
   const hasKids = new Array<boolean>(r.parents.length).fill(false);
@@ -143,11 +151,11 @@ async function rig(id: string, feet: number, expectWings?: number) {
 
 async function build(id: string): Promise<Built> {
   const sheet = Sheet(await Bun.file(join(APP, SHEETS.get(id)!)).json());
-  if (flags.has("--rig-only")) return { id, sheet, notes: [], r: await rig(id, sheet.feet, sheet.wings) };
+  if (flags.has("--rig-only")) return { id, sheet, notes: [], r: await rig(id, sheet.feet, sheet.wings, sheet.rig) };
   let built: Built | undefined;
   for (const step of SNAP_STEPS) {
     const notes = await blender(id, step);
-    const r = await rig(id, sheet.feet, sheet.wings);
+    const r = await rig(id, sheet.feet, sheet.wings, sheet.rig);
     built = { id, sheet, notes: step === SNAP_STEPS[0] ? notes : [...notes, `snap step ${step} m, the first that rigs`], r };
     if (r.ok) break;
   }

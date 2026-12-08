@@ -62,9 +62,9 @@ test.skipIf(!findBlender())("an eye sits in a socket: a smaller ball set back, a
   const got = await build([eye], undefined, {});
   const centre = (vs: number[][]) => [0, 1, 2].map((k) => vs.reduce((s, v) => s + v[k]!, 0) / vs.length);
   const ball = got["eye0"]!, c = centre(ball);
-  expect(Math.max(...ball.map((v) => Math.hypot(v[0]! - c[0]!, v[1]! - c[1]!, v[2]! - c[2]!)))).toBeCloseTo(0.04 * 0.72, 3);
+  expect(Math.max(...ball.map((v) => Math.hypot(v[0]! - c[0]!, v[1]! - c[1]!, v[2]! - c[2]!)))).toBeCloseTo(0.04 * 0.62, 3);
   // its front no further out along its gaze than the old ball's front
-  const g = [1, 0, 0.75].map((x) => x / 1.25);
+  const g = [1, 0, 0.27].map((x) => x / Math.hypot(1, 0.27));
   expect(Math.max(...ball.map((v) => v[0]! * g[0]! + (v[1]! - 1) * g[1]! + v[2]! * g[2]!))).toBeLessThan(0.08 * g[0]! + 0.05 * g[2]! + 0.04);
   expect(got["lid0"]).toBeDefined();
   expect(got["lid1"]).toBeDefined(); // the mirrored eye's own

@@ -1,18 +1,21 @@
-// The decks' sound card, in and out. OUT: the master (what the room's PA and REC get) also plays to an output you
-// pick: an interface's outputs, or a virtual cable into OBS or a streaming app, so a set goes anywhere your computer
-// can send sound, with nothing uploaded by us. IN: an input (a turntable, a mic, another computer) into mixer channel
-// 1 or 4, the two the decks leave free, raw (no echo cancelling, no noise gate, no auto gain), in stereo when it is.
-// Picking an output needs `setSinkId` on a media element (Chrome, Edge, Firefox 116+); Safari plays to the default.
+// The decks' sound card, in and out. OUT: your speakers are the shared sound card's picked output and pair
+// (../sound-card.ts); the master (what the room's PA and REC get) can also play to a second output you pick here: an
+// interface's other outputs, or a virtual cable into OBS or a streaming app, so a set goes anywhere your computer can
+// send sound, with nothing uploaded by us. IN: an input (a turntable, a mic, another computer) into mixer channel 1 or
+// 4, the two the decks leave free, raw (no echo cancelling, no noise gate, no auto gain), the stereo pair from the
+// sound card's picked channel (inputs 3-4 of an 8-in interface, not only 1-2).
+// Picking that second output needs `setSinkId` on a media element (Chrome, Edge, Firefox 116+); Safari plays to the default.
+import { devices, openInput, type CardInput, type Device } from "../sound-card.ts";
 import { DECK_CHANNEL, type Ch, type Mixer } from "./mixer.ts";
 
-export interface Device { id: string; label: string }
+export type { Device };
 /** The channels a line in may take: the ones no deck plays into. */
 export const LINE_CHANNELS: readonly Ch[] = ([0, 1, 2, 3] as const).filter((c) => !(DECK_CHANNEL as readonly number[]).includes(c));
 
 type Sinkable = HTMLAudioElement & { setSinkId(id: string): Promise<void>; sinkId: string };
 const sinkable = (a: HTMLAudioElement): a is Sinkable => "setSinkId" in a;
 
-interface LineIn { id: string; stream: MediaStream; src: MediaStreamAudioSourceNode }
+interface LineIn { id: string; input: CardInput }
 
 export class DeckIo {
   private out: { id: string; tag: Sinkable } | null = null;
@@ -23,15 +26,7 @@ export class DeckIo {
   static canPickOutput(): boolean { return typeof HTMLAudioElement !== "undefined" && "setSinkId" in HTMLAudioElement.prototype; }
 
   /** The sound card's inputs and outputs. `names`: ask for the microphone once, so the browser gives their names. */
-  async devices(names = false): Promise<{ inputs: Device[]; outputs: Device[] }> {
-    if (names) {
-      const s = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
-      s?.getTracks().forEach((t) => t.stop());
-    }
-    const all = await navigator.mediaDevices.enumerateDevices();
-    const of = (kind: MediaDeviceKind) => all.filter((d) => d.kind === kind && d.deviceId).map((d, i) => ({ id: d.deviceId, label: d.label || `${kind === "audioinput" ? "Input" : "Output"} ${i + 1}` }));
-    return { inputs: of("audioinput"), outputs: of("audiooutput") };
-  }
+  devices(names = false): Promise<{ inputs: Device[]; outputs: Device[] }> { return devices(names); }
 
   /** Send the master to output `id` as well as your speakers (null: stop). Resolves false when the output can't be used. */
   async sendTo(id: string | null): Promise<boolean> {
@@ -50,14 +45,13 @@ export class DeckIo {
   /** Input `id` into channel `ch` (1 or 4 on the mixer; null: unplug it). Resolves false when the input can't be opened. */
   async lineIn(ch: Ch, id: string | null): Promise<boolean> {
     if (!LINE_CHANNELS.includes(ch)) return false;
-    const had = this.ins.get(ch);
-    if (had) { had.src.disconnect(); had.stream.getTracks().forEach((t) => t.stop()); this.ins.delete(ch); }
+    this.ins.get(ch)?.input.close();
+    this.ins.delete(ch);
     if (id === null) return true;
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: id }, echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 } } }).catch(() => null);
-    if (!stream) return false;
-    const src = this.mixer.ctx.createMediaStreamSource(stream);
-    src.connect(this.mixer.channels[ch]!.input);
-    this.ins.set(ch, { id, stream, src });
+    const input = await openInput(this.mixer.ctx, { device: id, stereo: true }).catch(() => null);
+    if (!input) return false;
+    input.node.connect(this.mixer.channels[ch]!.input);
+    this.ins.set(ch, { id, input });
     return true;
   }
 

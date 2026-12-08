@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { chromePath, launchChrome, load, LoadStalled, NeverTrue, openTab, startVite, until } from "./chrome.ts";
+import { Cdp, chromePath, chromeStartMs, launchChrome, load, LoadStalled, NeverTrue, openTab, startVite, until } from "./chrome.ts";
 
 setDefaultTimeout(90_000); // a Chrome left running a minute after its parent is killed, and Chrome's own start
 
@@ -78,3 +78,15 @@ test("startVite brings up an app whose vite config imports the boundary glue it 
     try { expect(await (await fetch(vite.url)).text()).toContain("<title>glue</title>"); } finally { vite.stop(); }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+// #7168: Chrome said its DevTools address but the socket never opened, and the start sat until the test hook's 60 s limit.
+test("a DevTools socket that never opens fails fast, and Chrome's whole start fits inside a 60 s hook", async () => {
+  const mute = Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { data() {} } }); // takes the connection, never answers
+  try {
+    const t0 = Date.now();
+    const err = await Cdp.open(`ws://127.0.0.1:${mute.port}/devtools/browser/x`, 500).then(() => null, (e: unknown) => e);
+    expect(String(err)).toMatch(/did not open in 0\.5 s/);
+    expect(Date.now() - t0).toBeLessThan(3000);
+  } finally { mute.stop(true); }
+  expect(chromeStartMs).toBeLessThan(60_000);
+}, 5000);

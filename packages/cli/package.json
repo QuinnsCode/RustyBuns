@@ -26,6 +26,7 @@
     "./pg-do": "./src/pg-do.ts",
     "./fit": "./src/glue/fit.ts",
     "./spa-fallback": "./src/spa-fallback.ts",
+    "./state-store": "./src/state-store.ts",
     "./triage": "./src/triage.ts"
   },
   "files": [

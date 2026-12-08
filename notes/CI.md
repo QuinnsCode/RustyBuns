@@ -30,9 +30,11 @@ CI runs `bun run typecheck` repo-wide (`typecheck.yml`) and the tests of each ap
   for time says `test <app> k/n (planned m min) Still running after 10 min` and stops none of its sibling lanes.
 - No root `bun test`, no whole-app suites, no repo-wide typecheck "to be safe". Push; CI does it.
 - Don't rerun a passing test or loop on a flaky one. Note it; file an issue if real.
+- A test with an open `ci-blocker` issue is quarantined on PRs (`scripts/quarantine.ts`, #7388): when it is a lane's only failure and the PR didn't edit its file, the lane reruns once without `--bail` and passes with a `quarantined` warning if nothing else fails. It still runs; main's hourly never quarantines.
 - A fix's or a feature's tests should fail on the old code: `bun scripts/test-bites.ts` runs your changed test files on
   `origin/main`'s source and names the ones that pass there anyway (exit 1); `--lines` lists the changed lines they
-  never ran. It runs tests, so with the valve shut: `bun run builder run . bun scripts/test-bites.ts --lines`.
+  never ran; `--load` runs your changed journey tests 3 times with the CPU busy and names any that fail or come within
+  20% of their limit. It runs tests, so with the valve shut: `bun run builder run . bun scripts/test-bites.ts --lines --load`.
 - Before `gh pr create`, commit and run `bun scripts/preflight.ts` (the guard hook turns the create away until it has run on HEAD): it lists open PRs that change your files and how Mervin's board merges your branch after them (#3118), and names any file your branch puts back to an older copy main has since changed (a worktree reset onto a newer main, #5687): take main's copy unless you meant the revert. Paste the `Merge after #N` line it prints into the PR body (the guard turns the create away without it): the `after` workflow (`scripts/after.ts`, #5344) merges main into your branch and pushes once those land (sooner if main already conflicts with it), or comments and tags you if main no longer merges clean. A `card` or `clash` (exit 1) is a warning, not a stop: open the PR with the `Merge after` line, and Mervin and the `after` workflow order the merges.
 - After pushing, `bun run pr <n> --no-wait` once to see the checks started, then finish (below). Don't wait on CI or tend your PR: a red check later is the PR agent's to fix or hire for.
 - Claude Code's `/ship` and `/steward` (2.1.330+) keep tending a PR until it merges: they fix red checks, merge main in

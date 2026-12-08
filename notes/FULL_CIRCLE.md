@@ -134,4 +134,67 @@ always-busy room on Cloudflare is $4. The same run on Linux is [#4084](https://g
    deploy already packs several apps on one server (`targets.box.apps`, #5515).
 
 Done since 11-08: new game from a template (#4053), the shelf (#4054), the Library listing design and build (#4055, #4075), the one-box
-measurement (#4056) and the shared box host (#4083, #5515).
+measurement (#4056), the shared box host (#4083, #5515), and order items 1 to 4: Sign in with eqosys (#6700), each
+product shows the next step (#6703), the hosting interest list (#6701) and "Make an app in the eqoverse" (#6702).
+
+## Overnight 2026-11-30: calls that stand
+
+Order items 1 to 4 shipped that night in two PRs, both merged: **#6708** (codeSplitter: Continue with eqosys, and
+List it on eqosys after a deploy) and **#6710** (eqosys: the hosting ask, Make an app from Home, the loop's next-step
+lines). Every call, with the other options and the undo cost, is in
+[#6707](https://github.com/QuinnsCode/RustyBuns/issues/6707). Its one leftover, Make links adding `?signin=eqosys`
+(#6709), went out in #6710. Nearly every call is cheap to undo. These are the ones to know before changing the code:
+
+| Call | PR | Why look |
+| --- | --- | --- |
+| A codeSplitter account is linked to an eqosys sign-in only when eqosys says the email is verified; a verified eqosys email counts like GitHub or Google, handle grants and `ADMIN_EMAIL` included [[log]](https://github.com/QuinnsCode/RustyBuns/issues/6707#issuecomment-7273884549) | #6708 | Medium to undo: linked accounts stay linked |
+| An unverified eqosys email that matches an existing codeSplitter account is refused, not given a second account (emails are unique) [[log]](https://github.com/QuinnsCode/RustyBuns/issues/6707#issuecomment-7274007411) | #6708 | Differs from the lead's call; medium to undo |
+| The button shows only when `EQOSYS_ISSUER` is set: prod sets it, `office-preview` sets it empty, because eqosys hands a sign-in back only to the live address [[log]](https://github.com/QuinnsCode/RustyBuns/issues/6707#issuecomment-7274007411) | #6708 | No eqosys sign-in on a preview |
+| `?signin=eqosys` is followed by the page, not a server redirect, so the `#/…` part survives [[log]](https://github.com/QuinnsCode/RustyBuns/issues/6707#issuecomment-7274007411) | #6708 | Don't move it to a 302 |
+| The hosting ask and the two Ship choices show only on a studio's own games, not on QNTBR's apps or a pulled game; any studio member may ask, one ask per person per game [[log]](https://github.com/QuinnsCode/RustyBuns/issues/6707#issuecomment-7274088971) | #6710 | Who sees the ask |
+| The ask is personal data (consent): on the privacy page and in the download, gone with the account or studio, but with no withdraw button and no expiry [[log]](https://github.com/QuinnsCode/RustyBuns/issues/6707#issuecomment-7274088971) | #6710 | Privacy wording |
+| The ask is a plain form post (`/do/studio-host`), with no `eq_` tool or JSON API; only the super admin reads the **Hosting asks** list (newest 200) [[log]](https://github.com/QuinnsCode/RustyBuns/issues/6707#issuecomment-7274088971) | #6710 | Agents can't ask or read it |
+| "Deploy to my own Cloudflare" links to the deploy guide until #3978 builds the button [[log]](https://github.com/QuinnsCode/RustyBuns/issues/6707#issuecomment-7273884549) | #6710 | Swap the link when #3978 lands |
+
+The **List it on eqosys** card and the Qollab line are closed per repo or per game in this browser only
+(localStorage), not on the account.
+
+## Overnight 2026-12-03: what it left
+
+The whole night, with every decision and report, is [#6974](https://github.com/QuinnsCode/RustyBuns/issues/6974).
+This is what stands now.
+
+**The maker's half of the loop works outside the monorepo.** A proof run on main `1afc40848` made a new game from the
+starter, cloned it out, ran `bun install`, `bun run dev`, the probe handle, this machine's checks and a (faked) preview:
+10 of 10 steps passed. The build is covered by `scripts/new-game.test.ts` in CI.
+
+| PR | What a maker gets |
+| --- | --- |
+| #6992 | New game keeps a draft with no studio (a solo studio `<name>'s games` is made first); Make opens a game already made; a draft says what's next; party buttons hide inside a party |
+| #7000 | A new game installs and builds in its own repo before 0.1.12 is on npm (vendored tarballs, #6842) |
+| #6996 | codeSplitter desktop with GitHub out of reach: the starter comes from this checkout, backups on any repo, no bare status numbers |
+| #7035 | A repo started on the desktop can go out to GitHub later, as a Push out mirror (#6993) |
+| #7029 | A preview shows no git words, and a green one points to Deploy, then the Studio (#6987, #6988) |
+| #7014 | The four READMEs open with this page's Says line, then the next step of the loop |
+| #6983 | Park Hide & Seek iOS: a Privacy link and the App Store text (not compiled yet: Bob was off) |
+
+**Calls to know before changing these** (the undo cost is in each #6974 line):
+
+- The starter's vendored tarballs (`apps/starter-game/vendor/`) are temporary. Once `@rustybuns/*` 0.1.12 is on npm,
+  delete `standalone` and `VENDOR` in `apps/codesplitter/src/starter.ts`, the folder, and `--vendor` in
+  `scripts/new-game.ts`. Until then, repack with `bun run new-game --vendor` after a util change the starter uses.
+- On the desktop the starter comes from the files git tracks in this checkout; if any is missing on disk, it digs from
+  GitHub instead. GitHub not answering is `503 GitHubUnreachable`.
+- A preview still comes down right after its check. A green one reuses the **List it on eqosys** card, with Deploy first.
+- Sending a repo out always starts as **Push out**; old commits go up as they are, not restamped. A repo with a crew's
+  copy is refused (`CrewCopy`).
+
+**Waiting on the owner:** pick one of the four front-page tries (links in #6974), turn Bob on so the iOS shell and
+Park Hide & Seek build in a simulator (rustybuns-manual#15), and deploy eqosys and codeSplitter from main.
+
+**Still open from the night:** [#6842](https://github.com/QuinnsCode/RustyBuns/issues/6842) (until 0.1.12 is on npm),
+[#6990](https://github.com/QuinnsCode/RustyBuns/issues/6990) (a local `git clone` hang),
+[#6994](https://github.com/QuinnsCode/RustyBuns/issues/6994) (checks drop proxy settings, a decision first),
+[#6995](https://github.com/QuinnsCode/RustyBuns/issues/6995) (small labels in a starter repo),
+[#7032](https://github.com/QuinnsCode/RustyBuns/issues/7032) (preview panel at three widths) and
+[#6654](https://github.com/QuinnsCode/RustyBuns/issues/6654) (the owner's boxes on local-first git).

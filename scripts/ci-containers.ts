@@ -62,8 +62,7 @@ async function baseSize(app: string, b: ContainerBinding, base: string): Promise
 async function plan(base: string) {
   const changed = (await Bun.$`git diff --name-only ${base}...HEAD`.text()).split("\n").filter(Boolean);
   const include: { app: string; bindings: string }[] = [];
-  // A parked app (tscircuit-desktop) has no installed dependencies, so its config can't load.
-  for (const [app, at] of [...appDirs()].filter(([d, at]) => d !== "tscircuit-desktop" && existsSync(`${at}/rustybuns.config.ts`))) {
+  for (const [app, at] of [...appDirs()].filter(([, at]) => existsSync(`${at}/rustybuns.config.ts`))) {
     const hit = touched(containerBindings(await configOf(app)), changed, at);
     for (const binding of hit) include.push({ app, bindings: binding });
   }

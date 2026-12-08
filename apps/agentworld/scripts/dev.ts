@@ -77,7 +77,7 @@ const card = async (req: Request, srv: { url: URL }) =>
     return (await rooms.get((api === "view" ? views.get(id) : id) ?? "")?.pictures.get()) !== undefined;
   });
 
-const galaxy = new Galaxy(memoryKv(), (req) => whoSent(req, { eqosys: process.env.EQOSYS_URL || EQOSYS }));
+const galaxy = new Galaxy(memoryKv(), (req) => whoSent(req, { eqosys: process.env.EQOSYS_URL || EQOSYS }), artifacts);
 const walkers = new Set<ServerWebSocket<Tag>>();
 const hub: Hub<ServerWebSocket<Tag>> = {
   list: () => [...walkers].flatMap((s) => (s.data.walker ? [{ s, p: s.data.walker }] : [])),
@@ -103,7 +103,7 @@ const { server, moved } = onPortOrFree(port, (p) => Bun.serve<Tag>({
   async fetch(req, srv) {
     const url = new URL(req.url);
     if (url.pathname.startsWith("/.well-known/")) return json({ error: "no sign-in: the room's link is its key" }, 404);
-    if (url.pathname === "/api/galaxy" || url.pathname.startsWith("/api/galaxy/") || url.pathname === "/api/me/world" || url.pathname === "/api/me/key") {
+    if (url.pathname === "/api/galaxy" || url.pathname.startsWith("/api/galaxy/") || url.pathname === "/api/me/world" || url.pathname.startsWith("/api/me/folder")) {
       const rest = url.pathname.startsWith("/api/me/") ? url.pathname.slice("/api".length) : url.pathname.slice("/api/galaxy".length);
       if (rest === "/socket") {
         const w = await galaxy.seat(req);

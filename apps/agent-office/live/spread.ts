@@ -5,13 +5,13 @@
 // For each one: ONE issue (a comment on the open one that names the test instead, only when it has PRs that issue
 // doesn't name yet), ONE task on the floor's queue when nobody holds it (no open issue, PR or queued task names it),
 // and each worker whose PR is red on that test alone is told once to wait for the holder. Her card shows a line per test.
-// She never merges, skips or quarantines a test, and never pushes. AGENT_OFFICE_SPREAD_WATCH=off turns it off.
+// She never merges or skips a test, and never pushes; while her issue is open, PR lanes quarantine the test (scripts/quarantine.ts, #7388). AGENT_OFFICE_SPREAD_WATCH=off turns it off.
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { arr, check, int, obj, str, bool, opt } from "@rustybuns/util/guard";
 import { trimLog } from "../../../scripts/pr.ts";
-import { BLOCKER_LABEL, blockerMark, inert } from "../ester/blockers.ts";
+import { BLOCKER_LABEL, blockerMark, inert } from "../../../scripts/ci-blockers.ts";
 
 export const BY = "Ester";
 export const WINDOW_MS = 6 * 3600_000;
@@ -140,8 +140,10 @@ export function spreadWatch(run: Gh = gh, now = () => Date.now()) {
     return found.sort((a, b) => a - b)[0] ?? mine;
   };
 
+  const openPrs = async (dir: string) => check(Prs, json(await run(dir, ["pr", "list", "--state", "open", "--limit", "300", "--json", "number,headRefName,title,body,isCrossRepository"]))) ?? [];
+
   const once = async (floor: SpreadFloor, all: SpreadFloor[]): Promise<string[]> => {
-    const prs = check(Prs, json(await run(floor.dir, ["pr", "list", "--state", "open", "--limit", "300", "--json", "number,headRefName,title,body,isCrossRepository"]))) ?? [];
+    const prs = await openPrs(floor.dir);
     const fails = await failures(floor.dir, prs), shown: string[] = [];
     for (const s of spreading(fails, now())) {
       let issue: number | undefined = await issueFor(floor.dir, s.test);
@@ -181,6 +183,9 @@ export function spreadWatch(run: Gh = gh, now = () => Date.now()) {
 
   return {
     lines: () => lines,
+    /** The window's failed PR and hourly runs with their failed tests (a log already read isn't read again): the red-check verdict's "red elsewhere too". */
+    recent: async (dir: string) => failures(dir, await openPrs(dir)),
+    issueFor,
     /** One look over the first floor whose checkout has the workflows (they share one repo); a pass already going is joined. */
     pass(floors: Iterable<SpreadFloor>): Promise<string[]> {
       const all = [...floors], floor = all.find((f) => existsSync(path.join(f.dir, ".github", "workflows", WORKFLOWS.pr)));

@@ -25,7 +25,7 @@ import { smoothstep as smooth } from "./motion.ts";
 import type { SweepShot, Vec3 } from "./sweep.ts";
 
 /** A camera at an instant. `fov` is the vertical lens in degrees (none: the page's own), `roll` a tilt in radians. */
-export interface Cam { from: Vec3; at: Vec3; fov?: number; roll?: number }
+export interface Cam { from: Vec3; at: Vec3; fov?: number | undefined; roll?: number | undefined }
 /** A camera through a take: `u` 0 at its start to 1 at its end. */
 export type Shot = (u: number) => Cam;
 
@@ -34,11 +34,11 @@ export interface Take {
   seconds: number;
   shot: Shot;
   /** How it joins the take before (the first take's is ignored). Default: a cut. */
-  into?: Into;
+  into?: Into | undefined;
   /** 0..1: time runs this fast while it plays (1: normal). */
-  slow?: number;
+  slow?: number | undefined;
   /** 0..1: anime speed lines over it. */
-  speed?: number;
+  speed?: number | undefined;
 }
 /** What the page draws at one second of a reel. */
 export interface ReelFrame extends SweepShot {
@@ -84,7 +84,7 @@ const glide = (u: number) => 0.5 * clamp(u, 0, 1) + 0.5 * smooth(u);
  * and slides `travel` metres sideways across that line (`side` 1 or -1 for which way), looking level toward the
  * vista. `keep` (0..1) turns it toward the subject too, so it stays in frame rather than passing through.
  */
-export function truck(subject: Vec3, vista: Vec3, o: { back?: number; height?: number; travel?: number; side?: number; keep?: number; lens?: number } = {}): Shot {
+export function truck(subject: Vec3, vista: Vec3, o: { back?: number | undefined; height?: number | undefined; travel?: number | undefined; side?: number | undefined; keep?: number | undefined; lens?: number | undefined } = {}): Shot {
   const { back = 7, height = 1.4, travel = 9, side = 1, keep = 0.35, lens = 32 } = o;
   const [dx, dz] = heading(subject, vista), nx = -dz * side, nz = dx * side;
   return (u) => {
@@ -97,7 +97,7 @@ export function truck(subject: Vec3, vista: Vec3, o: { back?: number; height?: n
 }
 
 /** A full turn (or `turns`) round `focus`, `radius` out and `height` up, rising by `rise` as it goes. */
-export function orbit(focus: Vec3, o: { radius?: number; height?: number; turns?: number; start?: number; rise?: number; look?: number; lens?: number } = {}): Shot {
+export function orbit(focus: Vec3, o: { radius?: number | undefined; height?: number | undefined; turns?: number | undefined; start?: number | undefined; rise?: number | undefined; look?: number | undefined; lens?: number | undefined } = {}): Shot {
   const { radius = 6, height = 1.6, turns = 1, start = 0, rise = 0, look = 1.2, lens = 42 } = o;
   return (u) => {
     const e = glide(u), a = start + turns * Math.PI * 2 * e;
@@ -109,7 +109,7 @@ export function orbit(focus: Vec3, o: { radius?: number; height?: number; turns?
  * The reveal: low over `subject`'s shoulder facing `vista`, then up to `height` and `back` metres behind while the
  * look lifts off the subject toward the land. The lens widens as it rises.
  */
-export function crane(subject: Vec3, vista: Vec3, o: { back?: [from: number, to: number]; height?: [from: number, to: number]; shoulder?: number; lens?: [from: number, to: number]; reach?: number } = {}): Shot {
+export function crane(subject: Vec3, vista: Vec3, o: { back?: [from: number, to: number] | undefined; height?: [from: number, to: number] | undefined; shoulder?: number | undefined; lens?: [from: number, to: number] | undefined; reach?: number | undefined } = {}): Shot {
   const { back = [2.6, 9], height = [1.7, 6], shoulder = 0.9, lens = [38, 52], reach = 0.7 } = o;
   const [dx, dz] = heading(subject, vista), nx = -dz, nz = dx;
   return (u) => {
@@ -124,7 +124,7 @@ export function crane(subject: Vec3, vista: Vec3, o: { back?: [from: number, to:
  * The vertigo: from `near` to `far` metres off `focus` along the level direction `toward` (radians, 0 is +z),
  * the lens narrowing so the subject keeps the size it had at `lens` degrees and `near` metres.
  */
-export function dollyZoom(focus: Vec3, o: { toward?: number; near?: number; far?: number; height?: number; lens?: number; look?: number } = {}): Shot {
+export function dollyZoom(focus: Vec3, o: { toward?: number | undefined; near?: number | undefined; far?: number | undefined; height?: number | undefined; lens?: number | undefined; look?: number | undefined } = {}): Shot {
   const { toward = 0, near = 4, far = 14, height = 1.2, lens = 55, look = 1 } = o;
   const frame = 2 * near * Math.tan((lens * Math.PI) / 360);
   return (u) => {

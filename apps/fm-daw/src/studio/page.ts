@@ -15,13 +15,16 @@ import "../brand.css";
 import "./rooms.css";
 import { esc } from "@rustybuns/util";
 import { addCommands } from "@rustybuns/util/commands";
-import { mountPalette } from "@rustybuns/util/palette";
+import { mountShell, settingsMenu } from "../shell.ts";
+import { mountScope } from "../scope-button.ts";
+import { followTheme, saveTheme } from "../ui/theme.ts";
 import { SOURCES } from "./sources.ts";
 import { check, oneOf } from "@rustybuns/util/guard";
 import { boothMiddle, builtLink, DECOR, DECOR_KINDS, OUTDOOR_DECOR, type DecorKind, Edit, edit, furnish, newSpot, type Surface, venueSrc, yours, YOURS } from "./builder.ts";
 import { BuildView, type Hit, type WallsMode } from "./build-view.ts";
 import { footprint, gearPlace } from "./gear-wall.ts";
 import type { Side, SpotKind, StudioDef } from "./room.ts";
+import type { SplatFrame } from "./splat-frame.ts";
 import { ROOM_LIST } from "./rooms/index.ts";
 import { acoustics, BANDS, impulse, MATERIAL_IDS, MATERIALS, type Material, PLAIN, wallMaterial } from "./sound.ts";
 import { surface, wallSurface } from "./look.ts";
@@ -42,6 +45,36 @@ import { myDesigns } from "./my-designs.ts";
 import { designBack } from "./design-back.ts";
 import { localMe } from "../ui/me.ts";
 import { PLAN_LESSON, PLAN_ROOM } from "./plan-lesson.ts";
+import { speakers } from "../sound-card.ts";
+
+// The shared bar (shell.ts), so the builder's corners are the Green Room's: the logo home, the page's name and the
+// room you start from in the name slot, the scope in tools, the clap's mute in sound, the light or dark look in
+// settings. Its search is the page's Cmd+K.
+followTheme();
+const qs = mountShell({ search: "Add a source…" });
+const named = document.createElement("span");
+named.className = "page-name"; named.textContent = "Studio builder";
+qs.slot("name").append(named, document.getElementById("room-pick") ?? "");
+mountScope({ into: ".qs-tools" });
+// lucide (ISC): volume-2, volume-x
+const LOUD = '<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/>';
+const HUSH = '<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>';
+/** The mute in the shared bar's sound slot: Clap plays nothing while it is down. */
+let muted = false;
+const mute = document.createElement("button");
+mute.type = "button"; mute.title = "Mute the clap"; mute.setAttribute("aria-label", "Mute");
+const showMute = () => {
+  mute.setAttribute("aria-pressed", String(muted));
+  mute.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${muted ? HUSH : LOUD}</svg>`;
+};
+showMute();
+mute.addEventListener("click", () => { muted = !muted; showMute(); });
+qs.slot("sound").append(mute);
+settingsMenu(qs, [
+  { label: "Look: follow the system", run: () => saveTheme("system") },
+  { label: "Look: light", run: () => saveTheme("light") },
+  { label: "Look: dark", run: () => saveTheme("dark") },
+]);
 
 const $ = (id: string) => { const el = document.getElementById(id); if (!el) throw new Error(`#${id} missing`); return el; };
 const plan = document.querySelector<SVGSVGElement>("#plan")!;
@@ -712,8 +745,8 @@ function clap() {
   const n = Math.round(ctx.sampleRate * 0.03), hit = ctx.createBuffer(1, n, ctx.sampleRate), d = hit.getChannelData(0);
   for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.004));
   const src = ctx.createBufferSource(); src.buffer = hit;
-  const out = ctx.createGain(); out.gain.value = 0.5;
-  src.connect(conv).connect(out).connect(ctx.destination);
+  const out = ctx.createGain(); out.gain.value = muted ? 0 : 0.5;
+  src.connect(conv).connect(out).connect(speakers(ctx));
   const off = hear(out);
   src.addEventListener("ended", () => setTimeout(off, buf.duration * 1000)); // the room rings on after the hit
   src.start();
@@ -804,12 +837,15 @@ function partyDo(d: Done): boolean {
   render();
   return d.ok;
 }
-/** The open party's venue (#5933): a ShareSplat capture of the real place, round every scene, and how it sits. */
+/** The open party's venue (#5933): a ShareSplat capture of the real place, or a splat room put online through it (#6772),
+ *  round every scene, and how it sits. */
 function venueRows(): string {
   const v = room.venue, drawn = build?.venue.state;
-  const note = !v ? "Put the place online with ShareSplat (a walk round it, every wall), paste its link here, and every scene is laid out inside it."
-    : drawn?.state === "failed" ? `The capture would not load: ${drawn.why}` : drawn?.state === "loading" ? "Loading the capture" : "Every scene stands in this venue. Size, height and turn line it up with the seats.";
+  const isRoom = v?.frame === "room";
+  const note = !v ? "Put the place online with ShareSplat (a walk round it, every wall), or drop a Splat Rooms room's 3dgs_compressed.ply on it, paste its link here, and every scene is laid out inside it."
+    : drawn?.state === "failed" ? `The ${isRoom ? "room" : "capture"} would not load: ${drawn.why}` : drawn?.state === "loading" ? `Loading the ${isRoom ? "room" : "capture"}` : "Every scene stands in this venue. Size, height and turn line it up with the seats.";
   return `<h2>Venue</h2>
+      <div class="row"><label>What it is<select id="venue-frame"><option value="capture"${isRoom ? "" : " selected"}>A capture of a place</option><option value="room"${isRoom ? " selected" : ""}>A splat room</option></select></label></div>
       <div class="row"><label>ShareSplat link<input id="venue-link" value="${esc(v?.src ?? "")}" placeholder="https://sharesplat.notryanquinn.workers.dev/p/..."></label></div>
       <div class="row"><label>Size<input id="venue-scale" type="number" step="0.1" min="0.05" max="100" value="${v?.scale ?? 1}"></label><label>Height (m)<input id="venue-y" type="number" step="0.1" min="-50" max="50" value="${v?.at[1] ?? 0}"></label><label>Turn (deg)<input id="venue-yaw" type="number" step="15" value="${Math.round(((v?.yaw ?? 0) * 180) / Math.PI)}"></label></div>
       <div class="row"><button type="button" id="venue-set">${v ? "Update venue" : "Use venue"}</button>${v ? `<button type="button" id="venue-drop">No venue</button>` : ""}</div>
@@ -908,7 +944,7 @@ function renderParty() {
   document.getElementById("version-save")?.addEventListener("click", () => partyDo(saveVersion(parties, val("version-note"), Date.now())));
   document.getElementById("venue-set")?.addEventListener("click", () => {
     const src = venueSrc(val("venue-link")), num = (id: string, d: number) => Number.isFinite(parseFloat(val(id))) ? parseFloat(val(id)) : d;
-    partyDo(src ? setVenue(parties, { src, scale: num("venue-scale", 1), at: [room.venue?.at[0] ?? 0, num("venue-y", 0), room.venue?.at[2] ?? 0], yaw: (num("venue-yaw", 0) * Math.PI) / 180 })
+    partyDo(src ? setVenue(parties, { src, scale: num("venue-scale", 1), at: [room.venue?.at[0] ?? 0, num("venue-y", 0), room.venue?.at[2] ?? 0], yaw: (num("venue-yaw", 0) * Math.PI) / 180, ...(val("venue-frame") === "room" ? { frame: "room" as const } : {}) })
       : { ok: false, store: parties, why: "That isn't a ShareSplat link: paste the link it gave you when you put the capture online" });
   });
   document.getElementById("venue-drop")?.addEventListener("click", () => partyDo(setVenue(parties, null)));
@@ -1009,12 +1045,12 @@ const harness = {
       };
     },
     make: (name: string, when: number | null = null) => ({ ok: partyDo(makeParty(parties, name, when, room)), why }),
-    /** Lay every scene out in a captured venue (any ShareSplat link), or none; `land` its ground's heights when they are
-     *  known already (else they are read off the capture once it is in). */
-    venue: (link: string | null, place: { scale?: number; at?: [number, number, number]; yaw?: number; land?: HeightMap } = {}) => {
+    /** Lay every scene out in a captured venue (any ShareSplat link), or none; `frame: "room"` when the link is a splat
+     *  room (#6772); `land` its ground's heights when they are known already (else they are read off the capture once it is in). */
+    venue: (link: string | null, place: { scale?: number; at?: [number, number, number]; yaw?: number; frame?: SplatFrame; land?: HeightMap } = {}) => {
       const src = link === null ? null : venueSrc(link);
       if (link !== null && !src) return { ok: false, why: "not a ShareSplat link" };
-      return { ok: partyDo(setVenue(parties, src ? { src, scale: place.scale ?? 1, at: place.at ?? [0, 0, 0], yaw: place.yaw ?? 0, ...(place.land ? { land: place.land } : {}) } : null)), why };
+      return { ok: partyDo(setVenue(parties, src ? { src, scale: place.scale ?? 1, at: place.at ?? [0, 0, 0], yaw: place.yaw ?? 0, ...(place.frame === "room" ? { frame: "room" as const } : {}), ...(place.land ? { land: place.land } : {}) } : null)), why };
     },
     open: (id?: string) => ({ ok: partyDo(open(parties, id)), why }),
     drop: (id: string) => ({ ok: partyDo(dropParty(parties, id)), why }),
@@ -1046,7 +1082,6 @@ function addSpot(kind: SpotKind): boolean {
 }
 // every sound source (sources.ts), added from Cmd+K or by an agent
 addCommands(SOURCES.map((s) => ({ group: "Sources", name: `rooms_add_${s.id}`, title: `Add ${s.name.toLowerCase()} to the room`, description: `Put a ${s.name.toLowerCase()} in the studio being built, in the first free place.`, execute: () => ({ ok: addSpot(s.spots[0]), why }) })));
-mountPalette({ placeholder: "Add a source…" });
 if (askedFor(location.search, PLAN_LESSON.id)) lesson.start();
 render();
 // the front door's The Event (#6440) opens on the Party panel, where Open as event takes the plan live

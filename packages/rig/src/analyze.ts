@@ -416,7 +416,7 @@ export function analyze(pos: Float32Array, idx: Uint32Array, opts: Partial<RigOp
   o.resolution = Math.min(Math.max(Math.floor(o.resolution), 16), 320);
   o.seal = Math.min(Math.max(Math.floor(o.seal), 0), 4);
   o.bands = Math.min(Math.max(Math.floor(o.bands), 4), 256);
-  o.maxBonesPerChain = Math.min(Math.max(Math.floor(o.maxBonesPerChain), 1), 8);
+  o.maxBonesPerChain = Math.min(Math.max(Math.floor(o.maxBonesPerChain), 1), 16); // 16: a rubber-hose arm bends along its whole length (agropelter)
   if (pos.length < 9 || idx.length < 3) throw new Error("mesh has no triangles");
   const nv = Math.floor(pos.length / 3);
   for (let i = 0; i < idx.length; i++) if (idx[i] >= nv) throw new Error("index out of range");

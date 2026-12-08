@@ -4,7 +4,7 @@
 // find it all still there after a reload. A second party going live takes the first off: only one room is live.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab, until as pageUntil } from "../../../scripts/chrome.ts";
-import { chrome, hasChrome, useBrowser, vite } from "./browser-kit.ts";
+import { chrome, hasChrome, noDraws, useBrowser, vite } from "./browser-kit.ts";
 
 setDefaultTimeout(240_000);
 useBrowser();
@@ -15,6 +15,8 @@ type Party = { open: { id: string; scene: string; scenes: { id: string; performe
 
 test.skipIf(!hasChrome)("make a party, a scene per performer with its own undo, everyone at once, bring a version back, go live, reload and it's all there", async () => {
   const tab = await openTab(chrome.cdp, { w: 1280, h: 800 });
+  // nothing here reads pixels: the builder's 3D view skips drawing in software GL, across the reload too
+  await noDraws(tab);
   try {
     await load(chrome.cdp, tab, `${vite.url}rooms.html`, 0);
     await until(tab, "!!window.qrooms");

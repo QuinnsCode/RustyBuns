@@ -147,6 +147,16 @@ test.skipIf(!hasChrome)("a capacitor added on Q Builder is on Q Amp's fuzz as it
     expect(await page<string>("qbuilder.unedit(null)")).toBe("");
     await waitFor(amp, "the stock circuit back on Q Amp", "qamp.state().edits.length === 0", 10_000);
     expect((await onAmp<{ fits: boolean }>("qamp.sheet()")).fits).toBe(true);
+
+    // #7172: a change in Q Amp's copy of the store that no `storage` event brought (Chrome drops one now and then on a
+    // busy machine; a page's own write never fires one, so this tab writes it) is on its fuzz all the same
+    const key = JSON.stringify(PARTS_KEY);
+    await onAmp("qamp.pedal('fuzz')"); // the footswitch above put Q Drive on: state() shows the playing pedal's swaps
+    // A headless tab is hidden, and Chrome holds a hidden tab's timers back on a busy runner: wait for the page's next
+    // whole look at the store after the write, not for a time (#7442). A look that came and missed it is the bug.
+    const before = await onAmp<number>(`(localStorage.setItem(${key}, JSON.stringify({ ...JSON.parse(localStorage.getItem(${key})), swaps: { fuzz: { D3: "germanium" } } })), qamp.partsLooks())`);
+    await waitFor(amp, "Q Amp's look at the store after the write", `qamp.partsLooks() > ${before + 1}`, 60_000);
+    expect(await onAmp<string | undefined>("qamp.state().swaps.D3")).toBe("germanium");
   } finally { await builder.eval("window.qbuilder?.unedit(null)"); await builder.close(); await amp.close(); }
 });
 

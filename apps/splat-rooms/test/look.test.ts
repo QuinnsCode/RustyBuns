@@ -1,9 +1,11 @@
 import { expect, test } from "bun:test";
-import { DEFAULT_LOOK, lookFrom } from "../src/ui/look.ts";
+import { lookFrom } from "../src/ui/look.ts";
 
-test("?look= picks a take; anything else gets the default", () => {
+test("no ?look= gets the dark-glass dossier (c); a, b and d stay on the flag", () => {
+  expect(lookFrom("")).toBe("c");
+  expect(lookFrom("?look=")).toBe("c");
+  expect(lookFrom("?look=z")).toBe("c");
+  expect(lookFrom("?look=a")).toBe("a");
+  expect(lookFrom("?look=b")).toBe("b");
   expect(lookFrom("?look=d")).toBe("d");
-  expect(lookFrom("?look=z")).toBe(DEFAULT_LOOK);
-  expect(lookFrom("?look=")).toBe(DEFAULT_LOOK);
-  expect(lookFrom("")).toBe(DEFAULT_LOOK);
 });

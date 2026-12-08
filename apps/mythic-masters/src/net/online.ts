@@ -53,6 +53,8 @@ export interface OnlineOpts {
   onHurt?: (den: string, id: string, d: number) => void;
   /** A friend flushed a flock (`h`: its heading) or picked a food patch; `at` is when on the world clock, when it was earlier. */
   onLife?: (k: "flush" | "pick", id: string, h: number, at?: number) => void;
+  /** A friend scared a deer, a fox or a far shape off the trail, on heading `h` (#7219). */
+  onStir?: (id: string, h: number) => void;
   /** Someone in the room lay down for the night (`who` empty: us), and `n` of the `of` here are resting now. */
   onRest?: (who: string, n: number, of: number) => void;
   /** Everyone in the room rested: its clock moved on to dawn. */
@@ -157,6 +159,7 @@ export class Online {
     else if (m.t === "rest") { this.o.onRest?.(m.id === this.you ? "" : this.ghosts.get(m.id)?.name ?? "", m.n, m.of); return; }
     else if (m.t === "time") { this.heard.push({ age: m.age, at: now }); if (this.heard.length > 8) this.heard.shift(); return; }
     else if (m.t === "life") this.o.onLife?.(m.k, m.f, m.h);
+    else if (m.t === "stir") this.o.onStir?.(m.f, m.h);
     else if (m.t === "seen") this.told(m);
     else if (m.t === "hunt") this.o.onHunt?.(m.h, m.s, this.ghosts.get(m.id)?.name ?? "");
     else if (m.t === "hurt") { this.o.onHurt?.(m.den, m.id, m.d); return; }
@@ -283,6 +286,11 @@ export class Online {
   life(k: "flush" | "pick", id: string, h = 0) {
     if (!this.nearby()) return;
     this.link?.send({ e: "life", k, id, h: Math.round(h * 1000) / 1000 });
+  }
+  /** We scared a trail thing off: only worth telling while a friend is in our region. */
+  stir(id: string, h: number) {
+    if (!this.nearby()) return;
+    this.link?.send({ e: "stir", id, h: Math.round(h * 1000) / 1000 });
   }
   /** We took contract `h` (`s` 0) or read its `s`-th sign: the party can follow. */
   hunt(h: string, s: number) { this.refresh(); if (this.sendPose()) this.link?.send({ e: "hunt", h, s }); } // where we stand first: the room checks the board

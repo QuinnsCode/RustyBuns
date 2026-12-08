@@ -9,6 +9,7 @@
 //   bun scripts/ci-report.ts --days 3      a shorter window
 //   bun scripts/ci-report.ts --top 5       how many suites the rings section lists (10)
 //   bun scripts/ci-report.ts --no-logs     skip the jobs' logs (no per-test failure names, no slow files)
+//   bun scripts/ci-report.ts --json        no report: the friction numbers as one JSON line (Summary below; flake-checkin.ts, #7261)
 //   bun scripts/ci-report.ts --file        no report: open an issue (label ci-blocker) for each test that failed on
 //                                          3+ PRs in one day of the last day, once per test (ci-blockers.yml, #5566)
 //
@@ -16,11 +17,11 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { arr, check, num, obj, opt, rec, str, type Guard, type Of } from "../packages/util/src/guard.ts";
+import { arr, check, num, obj, opt, str, type Guard, type Of } from "../packages/util/src/guard.ts";
 import { stoppedLog } from "./ci-test-count.ts";
 import { help } from "./help.ts";
-import { blockerMark, inert } from "../apps/agent-office/ester/blockers.ts";
-import { appDir, appDirs, appOf as appOfPath } from "./app-dirs.ts";
+import { blockerMark, inert } from "./ci-blockers.ts";
+import { appsUsing, reach, touchedBy } from "./ci-reach.ts";
 
 const REPO = "QuinnsCode/RustyBuns", WORKFLOWS = ["apps.yml", "typecheck.yml"];
 /** Every other workflow: not a PR check, but its jobs take runners from the same account ceiling (#5567). */
@@ -119,12 +120,6 @@ export function splitOf(j: { name: string; started_at?: string; completed_at?: s
   return k;
 }
 
-/** The app a job tests, from its name: "test two-fronts 2/4" is two-fronts; the plain jobs map to the folder they test. */
-export function appOf(job: string): string | undefined {
-  const m = job.match(/^(?:test|containers) (\S+)/);
-  if (m) return `${appDir(m[1]!)}/`;
-  return ({ packages: "packages/", scripts: "scripts/", hooks: ".claude/" } as Record<string, string>)[job];
-}
 
 /** The failing tests in a bun test log: "file › test name", each once, under the file whose group it printed in. */
 export function failsOf(log: string): string[] {
@@ -136,7 +131,7 @@ export function failsOf(log: string): string[] {
     if (g) { file = g[1]!; continue; }
     const f = body.match(/^\(fail\) (.+?)(?: \[[\d.]+m?s\])?$/);
     if (f && !seen.has(f[1]!)) { seen.add(f[1]!); out.add(`${file || "?"} › ${f[1]}`); }
-    const h = body.match(/::error title=hung::.*?last to report: (\S+?)[;,]?\s/);
+    const h = body.match(/::error title=hung::.*?(?:last to report|never reported): (\S+?)[;,]?(?:\s|$)/);
     if (h) out.add(`${h[1]} › (hung)`);
   }
   return [...out];
@@ -218,21 +213,6 @@ function prFor(run: Run, pulls: Pull[]): { number: number; base: string } | unde
   return p && { number: p.number, base: "main" };
 }
 
-/** Which apps import each package, directly or through another package: what a packages/ change can actually break. */
-function appsUsing(): Map<string, Set<string>> {
-  const deps = (file: string) => { try { const j: unknown = JSON.parse(readFileSync(file, "utf8")); const d = check(obj({ name: opt(str(200)), dependencies: opt(rec(str(200), 200)), devDependencies: opt(rec(str(200), 200)) }), j); return d && { name: d.name, deps: Object.keys({ ...d.dependencies, ...d.devDependencies }) }; } catch { return undefined; } };
-  const pkgs = new Map<string, string[]>(), apps = new Map<string, string[]>();
-  for (const f of new Bun.Glob("packages/*/package.json").scanSync()) { const d = deps(f); if (d?.name) pkgs.set(f.split("/")[1]!, d.deps); }
-  for (const [id, dir] of appDirs()) { const d = deps(`${dir}/package.json`); if (d) apps.set(id, d.deps); }
-  const nameOf = (dir: string) => `@rustybuns/${dir}`;
-  const out = new Map<string, Set<string>>();
-  for (const dir of pkgs.keys()) {
-    const hit = new Set([nameOf(dir)]);
-    for (let grew = true; grew;) { grew = false; for (const [d, ds] of pkgs) if (!hit.has(nameOf(d)) && ds.some((x) => hit.has(x))) { hit.add(nameOf(d)); grew = true; } }
-    out.set(dir, new Set([...apps].filter(([, ds]) => ds.some((x) => hit.has(x))).map(([a]) => a)));
-  }
-  return out;
-}
 
 // ---------- report
 
@@ -247,7 +227,7 @@ export function minutesBy(rows: { wf: string; jobs: Job[] }[]): { wf: string; ru
   return [...by].map(([wf, e]) => ({ wf, ...e, share: total ? e.min / total : 0 })).sort((a, b) => b.min - a.min);
 }
 
-function perRun(rows: Row[], say: (s: string) => void) {
+function perRun(rows: Row[], say: (s: string) => void): { reruns: number; rerunMin: number; waitMin: number; workMin: number } {
   say("## 1. Runs: queue, wall time, job-minutes\n");
   say(`Every workflow, since they share one concurrent-job ceiling; sections 2 to 5 read only ${WORKFLOWS.join(" and ")}.\n`);
   say("| workflow | runs | created → first job, p50 / p90 | queue wait per run, p50 / p90 (job-min) | wall, p50 / p90 / max | job-min per run, p50 / total |\n|---|---:|---:|---:|---:|---:|");
@@ -307,7 +287,9 @@ function perRun(rows: Row[], say: (s: string) => void) {
     say(`| ${String(i).padStart(2, "0")}:00 | ${m1(mean(h.rq))} / ${pct(h.rq, 1)} | ${m1(mean(h.q))} / ${pct(h.q, 1)} | ${pct(h.r, 1)} | ${td ? `${td.rq} / ${td.r}` : ""} |`);
   });
   const busy = [...running].filter((_, i) => queued[i]! > 0);
+  const totals = { reruns: reruns.length, rerunMin: sum(reruns.map((j) => span(j.started_at, j.completed_at))), waitMin: sum(waits), workMin: sum(js.map((j) => span(j.started_at, j.completed_at))) };
   say(`\nWhile any job was waiting, ${pct(busy, 0.5)} jobs were running at the median (${pct(busy, 0.9)} at p90; ${Math.max(...running)} at the very most, a GitHub burst). That is the account's concurrent-job ceiling: past it a run queues, however fast its tests are. Minutes with a job waiting: ${busy.length} of ${n} (${share(busy.length, n)}).\n`);
+  return totals;
 }
 
 /** The job name without the shard: "test two-fronts 2/4" -> "test two-fronts". */
@@ -343,28 +325,6 @@ async function filesOf(row: Row): Promise<string[] | undefined> {
   return c?.files.map((f) => f.filename);
 }
 
-/** The apps a change can break, the way scripts/ci-apps.ts decides it but scoped by imports: an app it touched, an app
- * that imports a package it touched, or "all" for the lockfile, the apps workflow, ci-apps.ts and root package.json. */
-export function reach(files: string[], using: Map<string, Set<string>>): Set<string> | "all" {
-  if (files.some((f) => /^(bun\.lock|package\.json|\.github\/workflows\/apps\.yml|scripts\/ci-apps\.ts)$/.test(f))) return "all";
-  const out = new Set<string>();
-  for (const f of files) {
-    const a = appOfPath(f), p = f.match(/^packages\/([^/]+)\//)?.[1];
-    if (a) out.add(a);
-    if (p) for (const x of using.get(p) ?? []) out.add(x);
-  }
-  return out;
-}
-
-/** Whether a failed job's code was in the change's reach; undefined for typecheck and when the PR is unknown. */
-function touchedBy(job: string, files: string[] | undefined, using: Map<string, Set<string>>): boolean | undefined {
-  const dir = appOf(job);
-  if (!files || !dir) return undefined;
-  const r = reach(files, using);
-  if (r === "all") return true;
-  const app = appOfPath(dir);
-  return app ? r.has(app) : files.some((f) => f.startsWith(dir));
-}
 
 type Fail = { job: string; suite: string; row: Row; at: string; touched?: boolean; tests: string[] };
 const prKey = (r: Row) => r.pr?.number ?? r.run.head_branch ?? r.run.id;
@@ -402,6 +362,21 @@ async function failures(rows: Row[], using: Map<string, Set<string>>, logs: bool
   if (!big.length) say("| - | none | | | |");
   say("");
   return fails;
+}
+
+/** The friction numbers #7261 tracks, for scripts/flake-checkin.ts: one guard, both ends. */
+export const Summary = obj({
+  days: num(0, 400), failed: num(0, 1e7), untouched: num(0, 1e7), fmDaw: num(0, 1e7), blockers: num(0, 1e7),
+  reruns: num(0, 1e7), rerunMin: num(0, 1e9), waitMin: num(0, 1e9), workMin: num(0, 1e9),
+});
+export type Summary = Of<typeof Summary>;
+
+/** Failed jobs (stopped lanes are already out), the untouched ones, fm-daw's, tests red on 3+ PRs in a day, and the run totals. */
+export function summaryOf(days: number, totals: { reruns: number; rerunMin: number; waitMin: number; workMin: number }, fs: Failed[]): Summary {
+  return {
+    days, failed: fs.length, untouched: fs.filter((f) => f.touched === false).length,
+    fmDaw: fs.filter((f) => /^test fm-daw\b/.test(f.suite)).length, blockers: blockersOf(fs).length, ...totals,
+  };
 }
 
 export type Failed = { suite: string; tests: string[]; touched?: boolean; at: string; pr: number | string; run: number };
@@ -560,7 +535,7 @@ async function rings(rows: Row[], fails: Fail[], using: Map<string, Set<string>>
 if (import.meta.main) {
   help(import.meta.path);
   const argv = process.argv.slice(2), file = argv.includes("--file");
-  const days = Number(argv[argv.indexOf("--days") + 1]) || (file ? 1 : 7), logs = !argv.includes("--no-logs");
+  const days = Number(argv[argv.indexOf("--days") + 1]) || (file ? 1 : 7), logs = !argv.includes("--no-logs"), json = argv.includes("--json");
   const since = Date.now() - days * 86_400_000;
   const [runs, pulls] = await Promise.all([
     Promise.all((file ? WORKFLOWS : [...WORKFLOWS, ...SHARED]).map(async (wf) => (await runsOf(wf, days).catch((e: Error) => {
@@ -581,9 +556,10 @@ if (import.meta.main) {
   say(`# CI report: ${WORKFLOWS.join(" and ")}, last ${days} days\n`);
   const pr = rows.filter((r) => WORKFLOWS.includes(r.wf));
   say(`${rows.length} runs (${[...WORKFLOWS, ...SHARED].filter((w) => rows.some((r) => r.wf === w)).map((w) => `${rows.filter((r) => r.wf === w).length} ${w}`).join(", ")}), ${rows.reduce((n, r) => n + r.jobs.filter(ran).length, 0)} jobs that ran, ${day(new Date(since).toISOString())} to ${day(new Date().toISOString())}${missed ? `; ${missed} runs left out (GitHub wouldn't list their jobs)` : ""}. Times are ${Intl.DateTimeFormat().resolvedOptions().timeZone}. Made by \`bun scripts/ci-report.ts\`.\n`);
-  perRun(rows, say);
+  const totals = perRun(rows, say);
   const jobs = perJob(pr, say);
   const fails = await failures(pr, using, logs, say);
+  if (json) { console.log(JSON.stringify(summaryOf(days, totals, fails.map((f) => ({ ...f, pr: prKey(f.row), run: f.row.run.id }))))); process.exit(0); }
   await suggestions(pr, jobs, fails, using, days, say);
   await rings(pr, fails, using, days, Number(argv[argv.indexOf("--top") + 1]) || 10, logs, say);
   console.log(out.join("\n"));

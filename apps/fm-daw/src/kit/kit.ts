@@ -2,7 +2,7 @@
 // `drill.svg`), read into a parts list with the player's part swaps in it, a short build sheet in plain words, and
 // one zip of the lot. No DOM and no Vite here: the page (sheet.ts) and the tests hand in the kit's files as text.
 import { check, obj, str, type Of } from "@rustybuns/util/guard";
-import { CLIPPERS, stepValue, STEPS, farads, ohms, sockets, type BoardId, type Swaps } from "../circuit/circuits.ts";
+import { CLIPPERS, isClipper, stepValue, STEPS, farads, ohms, sockets, type BoardId, type Swaps } from "../circuit/circuits.ts";
 import type { Panel } from "../../circuits/wall-panels.ts";
 import { sourceOf } from "./parts.ts";
 import { zip } from "./zip.ts";
@@ -63,7 +63,7 @@ export function readBom(text: string): BomRow[] {
 export interface Part { ref: string; part: string; value: string; footprint: string; socketed: boolean; swapped: boolean; maker: string; mpn: string }
 
 /** What each clipper choice is as a part you can buy. */
-const DIODE: Record<keyof typeof CLIPPERS, string> = { silicon: "1N4148", germanium: "1N34A", led: "3 mm red LED", mosfet: "BS170 wired as a diode", none: "none: leave the socket empty" };
+const DIODE: Record<keyof typeof CLIPPERS, string> = { silicon: "1N4148", germanium: "1N34A", schottky: "B5819W Schottky", led: "3 mm red LED", mosfet: "BS170 wired as a diode", none: "none: leave the socket empty" };
 
 const kindOf = (ref: string, footprint: string, comment: string): string => {
   const p = ref.replace(/\d.*$/, "");
@@ -101,7 +101,7 @@ export function partsOf(rows: BomRow[], board: BoardId | undefined, swaps: Swaps
     // A resistor's or capacitor's Comment, when it isn't the value, is how good it must be ("0.1%", "C0G").
     let value = r.Value && r.Comment && r.Comment !== r.Value ? `${r.Value} ${r.Comment}` : r.Value || r.Comment, swapped = false;
     if (s?.kind === "clipper") {
-      const c = choice !== undefined && Object.hasOwn(CLIPPERS, choice) ? (choice as keyof typeof CLIPPERS) : "silicon";
+      const c = isClipper(choice) ? choice : "silicon";
       value = DIODE[c]; swapped = c !== "silicon";
     } else if (s?.kind === "cap" && choice !== undefined && choice !== "1" && STEPS.some((x) => x === choice)) {
       value = farads(stepValue(s.farads, Number(choice))).replace("F", ""); swapped = true;

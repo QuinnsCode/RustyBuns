@@ -25,6 +25,7 @@ import { rigStacks, roomRig } from "./pa-room.ts";
 import { cotton, drape, rugs, tapestry } from "./tapestry.ts";
 import { wallMaterial, type Material } from "./sound.ts";
 import { VenueSplat } from "./venue-splat.ts";
+import { token, tokenShade } from "../tokens.ts";
 
 /** What the pointer is over. */
 export type Hit = { spot: string } | { booth: string } | { wall: number } | { gear: true } | { prop: number } | { door: true } | { stack: number } | { bank: number } | { side: Side; at?: [number, number] } | { stage: true } | { floor: true } | null;
@@ -33,7 +34,8 @@ const propMat = (name: string, color: string) => surface(name, color);
 /** The outside walls: cut down on the sides toward you, all cut down, or all standing. */
 export type WallsMode = "cutaway" | "down" | "up";
 
-const CUT = 0.18, ORANGE = new THREE.Color("#ff6b4a"), GLOW = new THREE.Color("#3ddc84");
+// the picked thing and the door in the main colour, the crowd's floor in the accent lifted to read (house tokens, as the page loads)
+const CUT = 0.18, MAIN = new THREE.Color(token("--qs-main")), GLOW = new THREE.Color(tokenShade("--qs-accent", 0.3));
 
 /** The crowd's floor: its zone washed and edged in green, and what it holds written over it, `half` the view's half height. */
 function crowdModel(crowd: Crowd, half: number): THREE.Group {
@@ -303,7 +305,7 @@ export class BuildView {
     // the Stage Builder places an arena's big pieces: no gear wall or way in to look at
     if (!this.iso) add(gearG, "gear", { gear: true });
     // the way in: a chevron on the floor
-    const [dx, dz] = room.door.at, chev = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.3, 3, 1, -Math.PI / 6, Math.PI * 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: ORANGE }));
+    const [dx, dz] = room.door.at, chev = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.3, 3, 1, -Math.PI / 6, Math.PI * 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: MAIN }));
     chev.position.set(dx, 0.01, dz); chev.rotation.y = room.door.yaw;
     const doorG = new THREE.Group(); doorG.add(chev); if (!this.iso) add(doorG, "door", { door: true });
     if (room.stage) add(stageModel(room.stage, this.iso), "stage", { stage: true });
@@ -319,10 +321,10 @@ export class BuildView {
       const on = stagesOf(room).find((st) => inStage(st, s.at[0], s.at[1])), up = on ? deckHeight(on) : 0;
       model.position.set(b.cx, up, b.cz); model.rotation.y = b.turn;
       g.add(model);
-      const seat = new THREE.Mesh(new THREE.CircleGeometry(0.2, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: s.id === this.picked ? ORANGE : new THREE.Color("#c9ccd2"), transparent: true, opacity: 0.7 }));
+      const seat = new THREE.Mesh(new THREE.CircleGeometry(0.2, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: s.id === this.picked ? MAIN : new THREE.Color("#c9ccd2"), transparent: true, opacity: 0.7 }));
       seat.position.set(s.at[0], 0.008, s.at[1]); if (!this.iso) g.add(seat);
       if (s.id === this.picked) {
-        const r = Math.hypot(b.hw, b.hd) + 0.12, ring = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.05, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: ORANGE }));
+        const r = Math.hypot(b.hw, b.hd) + 0.12, ring = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.05, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: MAIN }));
         ring.position.set(b.cx, 0.01, b.cz); g.add(ring);
       }
       add(g, `spot:${s.id}`, { spot: s.id });
@@ -395,7 +397,7 @@ export class BuildView {
     const o = key ? this.keyed.get(key) : null;
     if (o) {
       const box = new THREE.Box3().setFromObject(o).expandByScalar(0.03);
-      this.outline = new THREE.Box3Helper(box, ORANGE);
+      this.outline = new THREE.Box3Helper(box, MAIN);
       this.preview.add(this.outline);
     }
     this.draw();
@@ -406,7 +408,7 @@ export class BuildView {
     this.preview.clear(); this.outline = null; this.hovered = null;
     if (a && b && Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.01) {
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]), tall = this.walls === "up" ? (this.room?.size.h ?? 2.6) : 1.15;
-      const o = new THREE.Mesh(new THREE.BoxGeometry(len, tall, 0.12), new THREE.MeshStandardMaterial({ color: ORANGE, transparent: true, opacity: 0.55 }));
+      const o = new THREE.Mesh(new THREE.BoxGeometry(len, tall, 0.12), new THREE.MeshStandardMaterial({ color: MAIN, transparent: true, opacity: 0.55 }));
       o.position.set((a[0] + b[0]) / 2, tall / 2, (a[1] + b[1]) / 2); o.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]);
       this.preview.add(o);
     }

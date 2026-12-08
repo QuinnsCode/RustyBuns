@@ -66,6 +66,17 @@ test("the sign-in page draws Lexend from eqosys's own /fonts, and no page or pol
   }
 });
 
+test("a player's first card on Home is a game they can play; someone in a studio gets codeSplitter (#7048)", () => {
+  const featured = (maker: boolean) => {
+    const html = renderToStaticMarkup(<Home maker={maker} counts={new Map()} t0={0} me={{ id: "1", email: "a@example.com", name: "Ada" }} mine={undefined} hub={null} everyone={null} unlocks={new Map()} tab="library" />);
+    return html.slice(html.indexOf('aria-label="Featured"'), html.indexOf("</section>", html.indexOf('aria-label="Featured"')));
+  };
+  const game = APPS.find((a) => a.featured && a.kind === "game")!;
+  expect(featured(false)).toContain(`/cards/${game.id}.jpg`);
+  expect(featured(false)).not.toContain("/cards/codesplitter.jpg");
+  expect(featured(true)).toContain("/cards/codesplitter.jpg");
+});
+
 test("a studio's game listed this month and not played yet sits in New in the Library, above the rows; none new, no shelf", () => {
   const now = Date.now(), day = 86_400_000;
   const listing = (id: string, name: string, at: number): Listing => ({ id, name, kind: "game", genre: "Games", origins: [`https://${id}.example`], starts: ["play"], maturity: "experimental",

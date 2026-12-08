@@ -80,6 +80,9 @@
 #           sole             `toes` ribs. `len` forward (+x), `width` across, `sole` the part's floor in metres below the node
 #           r                (centre), `r` the paw's size in metres (the node's radius), so a slim leg node can carry a deep paw
 #           tall             `tall` (1) scales the pad's height alone (not its toes), for a round, padded paw
+#           dew              hoof: `dew` metres, two dewclaws behind and above (a pig's). digits: real toes, and
+#                            `pads`, `splay`, `lift`, `reach`, `inner`, `thick`, `claw_curve`, `claw_r` shape them to
+#                            the animal (digits_paw says what each does)
 #   wing    hub, tips, body, a membrane that sags between finger bones: from `hub` (a wrist) a bone to each of `tips`
 #           sag, scallop,    (points or nodes, leading edge first), panels between them closing on the `body` points;
 #           bone, bone_mat,  each panel's far edge pulled in by `scallop` (0.25) and hung `sag` metres under its fingers,
@@ -917,8 +920,15 @@ def hand_part(name, at, p, side, mat, nail_mat):
 def digits_paw(name, base, floor, r, p, side, mat, claw_mat):
     """A walking paw with real toes: the leg narrows at the wrist (the node) into a foot that slopes down and forward
     to the knuckles, a heel pad under it, and `toes` (4) of two bones each that rise out of the knuckle and curl
-    `curl` (95) degrees down to the ground, the middle ones longest; each ends in a `claw` hooked out of its tip."""
+    `curl` (95) degrees down to the ground, the middle ones longest; each ends in a `claw` hooked out of its tip.
+    Shaped after the real animal's foot: `pads` (true) the heel pad and toe beans (false for scaled or furred soles);
+    `splay` (0.22) how far the outer toes turn out sideways (a lizard's fan near 0.8, a hare's tight foot 0.05);
+    `lift` (0.6) how steeply each toe rises out of the knuckle (low for toes that lie flat); `reach` (0.5) the toes'
+    length as a share of `len`; `inner` (0) shortens the inner toe by that share and sets it back, as on a lizard;
+    `thick` (1) scales the toes' girth; `claw_curve` (40) degrees of hook and `claw_r` (0.5) the claw's root as a
+    share of the toe's radius."""
     ln, wd, n = p["len"], p["width"], p.get("toes", 4)
+    pads, splay, lift, reach = p.get("pads", True), p.get("splay", 0.22), p.get("lift", 0.6), p.get("reach", 0.5)
     tall = p.get("tall", 1)
     knuckle = Vector((base.x + ln * 0.32, floor + r * 0.5 * tall, base.z))
     rings = []
@@ -929,18 +939,22 @@ def digits_paw(name, base, floor, r, p, side, mat, claw_mat):
     for f in foot.data.polygons:
         f.use_smooth = True
     pad_mat = p.get("pad_mat", "pad" if "pad" in PALETTE else mat)
-    out = [foot, ball(f"{name}_heel", Vector((base.x + ln * 0.08, floor + r * 0.28, base.z)), [ln * 0.2, r * 0.28, wd * 0.3], pad_mat)]
-    tr = wd / (n * 2) * 0.95
+    out = [foot]
+    if pads:
+        out.append(ball(f"{name}_heel", Vector((base.x + ln * 0.08, floor + r * 0.28, base.z)), [ln * 0.2, r * 0.28, wd * 0.3], pad_mat))
+    tr = wd / (n * 2) * 0.95 * p.get("thick", 1)
     for j in range(n):
-        u = 0 if n == 1 else 2 * j / (n - 1) - 1
-        root = knuckle + Vector((-ln * 0.1 * u * u, r * 0.08, u * wd * 0.36 * side))
-        d = Vector((1, 0.6, u * 0.22 * side)).normalized()
-        toe, tip, td = digit(f"{name}_t{j}", root, d, Vector((0, -1, 0)), ln * 0.5 * (1 - 0.18 * u * u), tr, p.get("curl", 95), mat, bones=(0.5, 0.5))
+        u = 0 if n == 1 else 2 * j / (n - 1) - 1  # -1 the inner toe, 1 the outer
+        short = p.get("inner", 0) if j == 0 and n > 2 else 0
+        root = knuckle + Vector((-ln * (0.1 * u * u + 0.15 * short), r * 0.08, u * wd * 0.36 * side))
+        d = Vector((1, lift, u * splay * side)).normalized()
+        toe, tip, td = digit(f"{name}_t{j}", root, d, Vector((0, -1, 0)), ln * reach * (1 - 0.18 * u * u) * (1 - short), tr, p.get("curl", 95), mat, bones=(0.5, 0.5))
         out.append(toe)
-        out.append(ball(f"{name}_b{j}", tip + Vector((-tr * 0.2, -tr * 0.55, 0)), [tr * 0.9, tr * 0.45, tr * 0.8], pad_mat))  # its toe bean
+        if pads:
+            out.append(ball(f"{name}_b{j}", tip + Vector((-tr * 0.2, -tr * 0.55, 0)), [tr * 0.9, tr * 0.45, tr * 0.8], pad_mat))  # its toe bean
         if p.get("claw"):
-            out.append(tube(f"{name}_c{j}", tip + td * (tr * 0.15), (td + Vector((0.5, 0, 0))).normalized(), p["claw"], tr * 0.5, 0, claw_mat,
-                            curve=40, bend=(0, -1, 0), segments=6, rings=4))
+            out.append(tube(f"{name}_c{j}", tip + td * (tr * 0.15), (td + Vector((0.5, 0, 0))).normalized(), p["claw"], tr * p.get("claw_r", 0.5), 0, claw_mat,
+                            curve=p.get("claw_curve", 40), bend=(0, -1, 0), segments=6, rings=4))
     return out
 
 
@@ -973,6 +987,11 @@ def foot_part(name, at, r, p, side, mat, only=None):
                 s, u = Vector((0, 0, 1)), Vector((0, 1, 0))
                 rings.append([section(c, s, u, w * fw, top * 0.5 * fh, 0.35 if form == "hoof" else 0.0, 2 * math.pi * j / seg) for j in range(seg)])
             out.append(ring_loft(f"{name}_{lobe}", rings, mat))
+        if form == "hoof" and p.get("dew"):
+            # a pig's or deer's dewclaws: two small hooves behind and above the main pair, pointing down and back
+            for lobe in (-1, 1):
+                at_dew = Vector((base.x - max(ln * 0.3, r * 1.05), floor + top * 0.75, base.z + lobe * wd * 0.33 * side))  # on the back of the leg, past its skin
+                out.append(cone(f"{name}_dew{lobe}", at_dew, (-0.45, -1, lobe * 0.25 * side), p["dew"], p["dew"] * 0.4, claw_mat))
         if form == "paw":
             for j in range(p.get("toes", 3)):
                 u = 0 if p.get("toes", 3) == 1 else 2 * j / (p.get("toes", 3) - 1) - 1
@@ -1272,15 +1291,20 @@ def resolve(nodes, p):
 # in an eye-ish material that sit together: a white, its iris, pupil and glint) is shrunk about its biggest ball,
 # pushed back into the head along where it looks, ringed by a lid in the head's own flesh (heavier on top, so it
 # hoods the eye) and given an arched brow, unless the sheet already lays a ridge just above it. A sheet tunes it
-# with `eyes: {scale: 0.72, sink: 0.2, lids: true, brows: true, brow_mat}`, or turns it off with `eyes: false`.
+# with `eyes: {scale: 0.62, sink: 0.2, lids: true, brows: true, turn: 22, brow_mat}`, or turns it off with `eyes: false`.
 EYE_MATS = ("eye", "pupil", "glint", "white", "iris", "ring", "kohl")
-EYE_DEFAULTS = {"scale": 0.72, "sink": 0.2, "lids": True, "brows": True}
+# `turn`: sheets were drawn when eyes looked 37 degrees out to the side, so their pupils, irises and glints point
+# there; each eye's contents turn this many degrees in toward the nose about the eye's centre, to look along the gaze
+# (EYE_OUT, about 15 degrees out). The owner, 2026-12-06: the eyes looked away and were bug-eyed; relax them a bit.
+EYE_DEFAULTS = {"scale": 0.62, "sink": 0.2, "lids": True, "brows": True, "turn": 22}
+# How far out to its side an eye looks: the tangent of the turn from straight ahead (src/eyes.ts `gaze` has the same).
+EYE_OUT = 0.27
 
 
 def eye_gaze(c, r):
     """Where an eye looks, as src/eyes.ts has it: forward (+x), turned out to its side; on the centreline ahead."""
     side = 0 if abs(c.z) < r * 0.5 else math.copysign(1, c.z)
-    return Vector((1, 0, side * 0.75)).normalized(), side
+    return Vector((1, 0, side * EYE_OUT)).normalized(), side
 
 
 def head_mat(sheet, at):
@@ -1371,11 +1395,15 @@ def eye_faces(sheet, nodes):
     for n, ((i, side, at, c, size), members) in enumerate(eyes):
         g, gside = eye_gaze(c, size)
         r = size * scale
+        # the eye's contents turn in about its centre (about y, toward +x), the turn mirrored on the right eye
+        t = math.radians(cfg["turn"]) * gside
+        ct, st = math.cos(t), math.sin(t)
+        spin = lambda d: Vector((d.x * ct + d.z * st, d.y, d.z * ct - d.x * st))
         # the smaller ball's front sits `sink` of the old radius behind the old front, so an eye already set deep
         # in the head keeps showing, and one perched on the skin settles into it
         c2 = c + g * (size - r - size * sink)
         for (j, s, _, cm, _) in members:
-            adjust[(j, s)] = (c2 + (cm - c) * scale, scale)
+            adjust[(j, s)] = (c2 + spin(cm - c) * scale, scale)
         flesh = head_mat(sheet, at)
         if cfg["lids"]:
             extra.append(lid(f"lid{n}", c2, g, r, flesh))

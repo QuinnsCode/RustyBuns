@@ -52,6 +52,7 @@ track recorded through it plays at The Event, and the rig planned in the Event P
 - A fourth, "Know your plugs: XLR" ([#6029](https://github.com/QuinnsCode/RustyBuns/issues/6029)): the mic into the mixer, the mixer into a powered speaker's combo input A, its thru on to the next speaker. Each step reads the connector off `@rustybuns/util/connectors`, the same list Sound Guy Simulator plugs by (what it carries, its pins), and an XLR out into an out is refused with why (an out is male, an in female).
 - A class card for the teacher (**L**, `src/studio/class.ts`, [#6087](https://github.com/QuinnsCode/RustyBuns/issues/6087)): everyone in the studio, the lesson each is in, a dot per step done, the step they are on and what is in their way, live. Whoever is stuck comes first. A class is the people in one room: the teacher sends the room's link, and nobody needs an account beyond what the studio already asks.
 - A fifth, "Run an amp rack: power apart from audio" ([#6030](https://github.com/QuinnsCode/RustyBuns/issues/6030)): a power distro, a mixer, a rolling amp rack and two passive 15" tops. Mains go on cables of their own: a cord from the distro into the rack's blue powerCON and the mixer's IEC, and a box whose cord isn't in stays dark with its switch up. The mixer's outs into the amp's XLR inputs, a speakON from each amp channel to a speaker. Then keep the mains off the signal: carry the mixer out front and its cord from the distro lies along its XLRs, so the step asks you to move the distro until the cords leave them at an angle. Power on mixer first, amp last, or it thumps. Every jack in the PA kits now has its real socket from `@rustybuns/util/connectors`, and a cable only goes between sockets that carry the same thing: an XLR out into a speakON, or an amp's speaker line into a powered speaker's combo, is refused in the connector list's words.
+- "Two subs on one amp channel" ([#7425](https://github.com/QuinnsCode/RustyBuns/issues/7425), `/jam.html?lesson=subs`): Learn's wire-a-stack, on the room's own patch. An amp rack and two triple 21" subs (8/3 Ω, a speakON in and a speakON link each) land on the floor. Link both on amp out 1 and the step under it reads the patch checker's own warning (`@rustybuns/gear` `low-load`: 1.33 Ω, under the amp's 2 Ω floor); then move the second sub to out 2. Wiring one sub a channel before ever linking them sends you back to link them first, so the warning is read. Learn's wire-a-stack check links here as its second check (`check.then`).
 - A lesson on a STUDIO app's own page ([#6085](https://github.com/QuinnsCode/RustyBuns/issues/6085)), started from the round cap button at its bottom left or `?lesson=<id>`, on the same checker and card (`src/studio/page-lesson.ts`, `lesson-card.ts`): the Event Planner's "Plan the PA for a field" (`/rooms.html?lesson=plan`, `src/studio/plan-lesson.ts`: two stacks 10 m or more apart either side of the front, aimed at the middle, a generator that holds the rig, the gear list) and Q Amps' "A clean amp, a drive, an echo" (`/amp.html?lesson=amp`, `src/amp/lesson.ts`: Gain down, Q Drive in front at a low Drive, Q Tape in the amp's loop), and Q Builder's "Swap one part and hear why" ([#6173](https://github.com/QuinnsCode/RustyBuns/issues/6173), `/amp.html?lesson=build`, `src/amp/build-lesson.ts`: Q Drive on with its board open, its clipping diodes D1 and D2 swapped for germanium, then LEDs, each read off the solved circuit as the volts it peaks at against silicon's, and a capacitor or resistor swapped by mistake told what it does instead). The cap button on `/amp.html` lists both of its lessons. QDAW's and Q Instruments' wait in [#6171](https://github.com/QuinnsCode/RustyBuns/issues/6171) and [#6172](https://github.com/QuinnsCode/RustyBuns/issues/6172). The journeys are `test/sector-lessons.test.ts` and `test/pa-lesson.test.ts`.
 - **Lesson mode, plain to see:** while any lesson is on (the gear room, the jam room's, or a tool page's), a teal frame runs round the whole view and a small tab on it reads "Lesson: <name> · Step n of m" with **Leave** (`src/studio/lesson-frame.ts`, hung on the lesson card, so every lesson page has it). Done or left, both go and it is the open studio again. The frame takes no clicks; the tab stands on the bottom edge, between the front door link and Cmd+K, off the tools' own top bars. `test/first-lesson-journey.test.ts` checks it on at the start and gone after Leave.
 - The studio's "What you can do here" card (`?`, `src/studio/help.ts`) and the key strip: what each key does where you stand.
@@ -63,6 +64,80 @@ track recorded through it plays at The Event, and the rig planned in the Event P
 - Sound Guy Simulator (`apps/load-in`) already teaches load-in, cabling and aiming speakers as a game, level by level.
 
 **Missing:** gain staging on a mixing desk, and why a room rings (gain staging is taught on the guitar rig). The lessons need the sesh's gear room, so a page with no World (plain `vite`) can't take them.
+
+**Next: paths, planned 2026-12-06.** Learn grows from one course into paths. The tone is formal and taught, and still fun. Each
+lesson is checked on our real tools, and the circuits are all in the audio range (20 Hz to 20 kHz), so simple models hold.
+
+| Path | Level | What it teaches | Runs on | Issue |
+|---|---|---|---|---|
+| Set up the gear | path | Today's 13 lessons, unchanged | gear room, the tools | — |
+| Electrical engineering | path | Parts, then circuit basics, then audio circuits, then 100 W power: output stages, speaker loads, load boxes. Built so far, as concept lessons (`/learn.html?lesson=<id>`): `voltage-current`, `ohms-law`, `series-parallel`, `decibels`, `capacitors-rc`, `inductors-impedance`, `ground-hum`; and at the end, `power-amp-classes`, `rails-heat`, `tube-output-stage`, `speaker-load`, then the Speakers stop on Run the show for crew, wire a stack (`wire-a-stack`, [#7408](https://github.com/QuinnsCode/RustyBuns/issues/7408)); Circuits advanced A: what an op-amp does (`op-amp`), buffers and gain (`buffers-gain`), the tone stack (`tone-stack`), where a pedal clips (`clipping`), the order of pedals (`pedal-floor`) | Q Builder, Q Amp's circuits, the bench | [#7358](https://github.com/QuinnsCode/RustyBuns/issues/7358) |
+| Solid-state physics | path | Why parts behave as they do: bands, doping, the PN junction, forward drop, Zener and avalanche breakdown, saturation, tubes | concept lessons, built: electron, atoms, bands, silicon, doping, pn-junction, diode-drop, breakdown (on Q Dist's clipper and Q Germ), how a transistor amplifies (`bjt`), how a field switches a current (`fet`), how a vacuum tube amplifies (`tube`), why tubes and transistors distort differently (`soft-hard-clipping`); explorers tied to the parts in our circuits | [#7359](https://github.com/QuinnsCode/RustyBuns/issues/7359) |
+| Computer engineering | path | Making the boards: schematic, layout, Gerbers, soldering, firmware. Built: From a schematic to a netlist, Placing the parts and routing the copper, Ground planes and the way current comes back, The files a board house needs (all on Q Dist's own kit); then Soldering, Testing a board before and after power (on Q Dist), A microcontroller, From a smooth voltage to numbers and back, Firmware: from a key press to a note (on Q Keys' chip and firmware), MIDI: what travels on the wire (on Q Keys' opto input and firmware) | the tscircuit boards, Q Builder, wall kits | [#7360](https://github.com/QuinnsCode/RustyBuns/issues/7360) |
+| Explore | explore | The same subjects for kids to high school, sorted by subject; each lesson links to the full lesson in the matching path. Built: What's inside a part (`explore-electricity`, `explore-conductors`, `explore-silicon`, `explore-diode`, `explore-squash`); Circuits (`explore-push-flow`, `explore-resistor`, `explore-row-side`, `explore-capacitor`, `explore-decibels`, `explore-speaker`); Make a board (`explore-schematic`, `explore-route`, `explore-layers`, `explore-fab`, `explore-solder`, on Q Dist's real board); Make it loud (`explore-sound`, `explore-mic`, `explore-gain`, `explore-hum`, `explore-filter`: toys you can hear, through `toySound`) | toys and pictures | [#7361](https://github.com/QuinnsCode/RustyBuns/issues/7361) |
+
+How the paths are shown ([#7356](https://github.com/QuinnsCode/RustyBuns/issues/7356), shipped): the paths are data,
+`LEARN_PATHS` in `src/paths.ts` (name, one-line why, level, subject, lesson groups). Explore has four tracks, one per
+subject: Make it loud, Circuits, What's inside a part, Make a board. The door's Learn shelf and the Green Room's Learn tab
+carry one board (`src/learn-board.ts`). On a first visit it asks three one-tap questions that you can skip: what you
+want to do (play, build a pedal, know why a diode does that, make boards, just starting out), your age (under 13, 13 to
+18, 18 or over) and how much gear you have set up. `arrange()` in `src/learn-view.ts` puts the best fit on top and
+opens the best fit that has lessons. Paths that don't fit stay hidden until "See everything" is on. "Tune my view
+again" asks again. The answers stay in the browser, next to `lessons-done.ts`. A path with no lessons yet is a
+"coming soon" card, so #7358 to #7361 only add lessons to `groups`. The journey is `test/learn-paths-journey.test.ts`.
+
+The level select's Learn landing (`/door.html?menu=1#learn`, `things("learn")` in `src/menu.ts`, [#7429](https://github.com/QuinnsCode/RustyBuns/issues/7429))
+lists, under the course and the gear room, **How it works**: one tile per path with lessons (Solid-state physics, Electrical
+engineering, Computer engineering), in the ladder's order (`LESSON_ORDER`), then **Explore**: one tile per Explore track
+with lessons. Each tile opens its path's first lesson and says how many it has. The list is `HOW_IT_WORKS` in
+`src/paths.ts`, read from the data, so a new path or lesson shows up by itself. A concept lesson that a flow step links
+to (`FLOWS`) and no tile opens gets its own tile under **Stops on the walks**, so every flow link is on a landing
+(`test/front-door-menu.test.ts`). Cmd+K finds each path by name. The journey is `test/door-how-it-works.test.ts`.
+
+How to add an Explore lesson ([#7361](https://github.com/QuinnsCode/RustyBuns/issues/7361)): copy
+`src/learn/explore/electricity.ts` to `src/learn/explore/<name>.ts`, give it an id that starts `explore-`, and add it to
+`EXPLORE_LESSONS` in `src/learn/explore.ts` where it goes in the track (that list is the order the card shows; never an
+import namespace). Then run `bun scripts/learn-heads.ts`: it writes the lesson's head line in `src/learn/heads.ts`, which
+menus read (no page but the lesson page loads a body; `test/learn-heads.test.ts` fails on a stale one). Fill in the `ExploreLesson` fields: `path` is the subject's Explore card (`explore-ee`,
+`explore-physics`, `explore-boards`, `explore-setup`); `toy` is one figure of its own, made on `src/learn/figures/toy-kit.ts`
+(its `lamp`, `battery`, `wires`, `flowDots` and `traceLine` draw the usual parts; big buttons or a real slider, teal electrons, clay for +, a still frame when `still`, a note saying what is not to
+scale). A toy that makes sound uses `toySound` and nothing else: it gives the one Play/Stop button, the fades, the 0.3
+cap, one sound a page and the volume line (add its worst case to `test/explore-sound.test.ts`). 3 to 6 `steps`, one idea each, every one with a `figure` (the toy, or a real lesson's figure, started with `set`:
+its data attributes, which the top of each figure file names; a real lesson's figure comes in plain, with no readout, so no formula reaches the page); one `tryIt` on a real tool; and `real`, the concept
+lesson it is the young twin of. Short words, each new word in a `term` the first time, no formulas (a number with a unit
+is fine), never the formal lesson's wording, and every sentence true. Check it with `bun run probe fm-daw
+"/learn.html?lesson=<id>"` at 360 and 1280 wide.
+
+How to add a concept lesson ([#7381](https://github.com/QuinnsCode/RustyBuns/issues/7381)): copy
+`src/learn/lessons/electron.ts` to `src/learn/lessons/<id>.ts`, with the id from the ladder on
+[#7382](https://github.com/QuinnsCode/RustyBuns/issues/7382), and add one line for it to `src/learn/lessons/index.ts` and its id, in ladder order, to `LESSON_ORDER` in `src/learn/concept.ts` (a path shows its lessons in that order; `test/concept-order.test.ts` fails on a lesson left out). Then run `bun scripts/learn-heads.ts` for its head line in `src/learn/heads.ts`.
+Fill in the `ConceptLesson` fields (`src/learn/concept.ts`). Write one idea a step, and explain each new word the first
+time with `term`. Put the maths after the plain words and write formulas with the helpers in `src/learn/math.ts`. Give
+a worked example with real numbers, three or four problems and one check on a real tool. Write it in our own words
+and only link out in `readMore`. The page and the path's card come from the data: nothing else changes. `why.lesson`
+can name a lesson that is not built yet: it shows "coming soon" until that file is added. A new figure is one file in
+`src/learn/figures/` that exports `mount(el, { still }) => dispose`, plus one line in `src/learn/figures/index.ts`.
+Draw a still frame when `still` is true. Load nothing heavy at the top of a 2D figure: three.js is only for a 3D one.
+Check it with `bun run probe fm-daw "/learn.html?lesson=<id>"` at 360, 768 and 1280 wide.
+Figures ready to use (each has a legend, sliders and a readout; the top of each file says how to set its start):
+- `iv-curve`: a diode's current against voltage (Shockley), drag along it; silicon, germanium, red LED and Schottky
+  from Q Amp's own diode models, the knee at 1 mA, the slope resistance, a log axis for the reverse leakage.
+- `band-diagram`: a metal, a semiconductor and an insulator's bands with their gaps; or a PN junction's bands bending
+  with a bias slider: the barrier q(Vbi − V), the Fermi level splitting qV, electrons and holes crossing when it's low.
+- `junction-bias`: the 3D N/P junction (`pnJunction`) from −5 V to +0.65 V, labelled, with the depletion width.
+- `rc-filter`: an RC low-pass or high-pass from real R and C values, its corner 1/(2πRC), the dB plot from 20 Hz to
+  20 kHz with the −3 dB point and the −20 dB per decade slope, and noise through the same filter after a tap.
+- `rc-charge`: a capacitor charging through a resistor to 63.2 % in one τ, or the same R and C smoothing a guitar wave.
+- `coil-resonance`: a coil's field and its push back L·di/dt, or a 2.5 H pickup and its cable's resonance into 1 MΩ or 10 kΩ.
+- `ground-loop`: a ground loop between an amp and a desk, its hum on a scope, and the safe ways to break it.
+- `stack-wiring`: one to four of a passive box from the gear catalog, in series or parallel on the guitar head or a
+  rack amp channel; the load, the amp's floor, watts per box against its rating, volts and amps on the cable. Its sums
+  are `@rustybuns/gear`'s `series`, `parallel`, `ampWatts` and `minLoad`. Start: `data-box`, `data-count`,
+  `data-wiring`, `data-amp`.
+
+Run the show's stops (the crew line on the Learn map): a stop is a concept lesson like the rest, built on our gear
+catalog and the gear package's checkers. The Speakers stop is `wire-a-stack`, in the Electrical engineering path after
+`speaker-load` (its "why"). The Crew flow's Speakers step opens it; the door's Learn landing lists it under Stops on the walks ([#7429](https://github.com/QuinnsCode/RustyBuns/issues/7429)).
 
 ## 2. STUDIO: QDAW
 
@@ -263,7 +338,7 @@ circuit on its own thread, not your guitar through Q Amp's audio thread, and onl
 **Missing:**
 - Routing a new layout for a changed circuit (or a new footprint) happens in the repo (`circuits/<board>.tsx` from
   the remake, then `bun scripts/boards.ts <board>`), not in the app. The schematic doesn't redraw a changed circuit,
-  and Q Amp's pedal plays the stock circuit with your swaps, not Q Builder's added or rewired parts. tscircuit itself is parked (`apps/tscircuit-desktop`: it pins zod 3).
+  and Q Amp's pedal plays the stock circuit with your swaps, not Q Builder's added or rewired parts. tscircuit runs only in those scripts, from the workspace (the repo's one zod 4 build).
 - A board dropped on the bench plays and turns its knobs, but has no board view yet, so its parts can't be changed in the app.
 - No board has been built yet, so step 7 has never run. A prototype order is the owner's call, with its price.
 - Selling kits or built boards needs owner decisions first (compliance, the hardware licence, price per board: [ANALOG.md](ANALOG.md#8-from-the-screen-to-your-hands)).

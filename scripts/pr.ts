@@ -6,6 +6,7 @@
 //   bun run pr 3155              wait (up to 20 min), then the summary
 //   bun run pr 3155 --no-wait    the summary now
 //   bun run pr 3155 --minutes 5  wait at most 5 min
+//   bun run pr office/me         by branch; while GitHub is down, a codeSplitter branch (below)
 //
 // It also spots the GitHub miss from AGENTS.md (#2828): a head pushed minutes ago with no typecheck or apps run
 // attached, which an empty commit won't fix and a rebase + force-with-lease does. A run that is only queued (no runner
@@ -24,10 +25,15 @@
 // When the budget is spent it says "rate limited until HH:MM UTC" once, waits for the reset if that's inside the wait,
 // and otherwise exits 75 (try again later), never a GitHub miss read from an empty answer.
 // When gh never reaches GitHub (no network, a timeout; not a "no" GitHub gave) it says so in one line, with what to use
-// meanwhile, and exits 75 too (#7067).
+// meanwhile, and exits 75 too (#7067). Given a branch (`bun run pr office/me`) and CODESPLITTER_REPO=owner/name (where
+// and as whom: site() in packages/util/src/codesplitter-site.ts), it reads that codeSplitter branch instead: GET
+// …/branches/:b, …/branches/:b/hooks (an ask hook waiting for a person) and …/checks?ref=, its first line saying it
+// read codeSplitter, not GitHub. A PR number has nothing to look up there, so that still exits 75.
 import { classify, learn } from "./ci-tier.ts";
 import { hhmm, limitedUntil, rateLimited, unreachable } from "../packages/util/src/github-rate.ts";
 import { arr, bool, check, num, obj, oneOf, opt, str, type Of } from "../packages/util/src/guard.ts";
+import { BranchHooks, BranchRow, Checks } from "../packages/util/src/codesplitter.ts";
+import { desk, type Desk } from "../packages/util/src/codesplitter-site.ts";
 
 const text = (max: number) => opt(str(max, { min: 0 }));
 /** `gh pr view --json` with FIELDS. A StatusContext (a non-Actions check) has `context` and `state` where a CheckRun has `name`, `status` and `conclusion`; `gh` leaves the others as "" or null. */
@@ -42,8 +48,11 @@ export const FIELDS = "number,title,url,state,isDraft,mergeable,mergeStateStatus
 
 export interface Outcome { name: string; outcome: "pass" | "fail" | "skip" | "pending" | "other"; seconds?: number; url?: string }
 
+/** One check as `outcomes` reads it: a rollup entry from `gh pr view` or from GraphQL (live/checks-done.ts). */
+export interface Check { name?: string; status?: string; conclusion?: string; detailsUrl?: string; context?: string; state?: string; startedAt?: string; completedAt?: string }
+
 /** Each check as pass / fail / skip / pending, in rollup order. */
-export function outcomes(pr: Pr): Outcome[] {
+export function outcomes(pr: { statusCheckRollup: readonly Check[] }): Outcome[] {
   return pr.statusCheckRollup.map((c) => {
     const name = c.name ?? c.context ?? "?", url = c.detailsUrl;
     const verdict = (c.conclusion ?? c.state ?? "").toUpperCase();
@@ -165,6 +174,30 @@ export function summarize(pr: Pr, now = Date.now(), runs: Runs = [], stopped: Se
   return out;
 }
 
+/** A codeSplitter branch's hooks and checks as outcomes (#7067): each run, each hook (`hook <at> (<mode>)`), and the required checks put off while GitHub is down as skips. */
+export function deskOutcomes(hooks: BranchHooks, checks: Checks): Outcome[] {
+  const run = (s: string): Outcome["outcome"] => s === "passed" ? "pass" : s === "failed" || s === "cancelled" ? "fail" : s === "queued" || s === "running" ? "pending" : "other";
+  const say = (s: string): Outcome["outcome"] => s === "yay" ? "pass" : s === "nay" ? "fail" : "pending";
+  return [
+    ...checks.runs.map((r) => ({ name: r.name, outcome: run(r.status), seconds: r.started_at && r.finished_at ? Math.round((r.finished_at - r.started_at) / 1000) : undefined, url: r.url })),
+    ...(checks.gate?.deferred ?? []).map((name) => ({ name: `${name} (GitHub's, put off)`, outcome: "skip" as const })),
+    ...hooks.hooks.map((h) => ({ name: `hook ${h.at} (${h.mode})${h.say === "waiting" ? " waiting for a person" : ""}`, outcome: say(h.say) })),
+  ];
+}
+
+/** `bun run pr <branch>`'s lines from codeSplitter, the first saying it read codeSplitter, not GitHub. */
+export function deskSummary(repo: string, row: BranchRow, hooks: BranchHooks, checks: Checks): string[] {
+  const os = deskOutcomes(hooks, checks), of = (k: Outcome["outcome"]) => os.filter((o) => o.outcome === k);
+  const out = [`Read codeSplitter (${repo}), not GitHub: GitHub did not answer.`, `${row.name} (${row.status}${row.by ? `, by ${row.by}` : ""})${checks.sha ? ` at ${checks.sha.slice(0, 9)}` : ""}`];
+  if (!os.length) out.push("  no checks or hooks yet");
+  for (const [kind, label] of [["pass", "pass"], ["skip", "skip"], ["other", "other"], ["pending", "running"]] as const)
+    if (of(kind).length) out.push(`  ${label.padEnd(7)} ${of(kind).map((o) => o.name + (kind === "pass" ? dur(o.seconds) : "")).join(" | ")}`);
+  for (const o of of("fail")) out.push(`  FAIL    ${o.name}${dur(o.seconds)}  ${o.url ?? ""}`.trimEnd());
+  if (checks.stale) out.push("  stale: the branch changed since these runs, so every required check waits again");
+  if (checks.gate) out.push(checks.gate.ok ? "  gate    a merge may go" : `  gate    a merge waits${checks.gate.waiting.length ? ` on ${checks.gate.waiting.join(", ")}` : ""}${checks.gate.failed.length ? `, failed ${checks.gate.failed.join(", ")}` : ""}`);
+  return out;
+}
+
 /** The run and job ids in an Actions details URL. */
 export const jobOf = (url: string) => { const m = /\/actions\/runs\/(\d+)\/job\/(\d+)/.exec(url); return m ? { run: m[1]!, job: m[2]! } : null; };
 
@@ -223,7 +256,14 @@ async function downNow(pr: Pr, runs: Runs): Promise<boolean> {
   return !!main && repoDown(main, await runsOn(main.sha));
 }
 
-export async function view(n: number): Promise<Pr> {
+/** A codeSplitter branch's row, hooks and checks: GET …/branches/:b, …/branches/:b/hooks and …/checks?ref=. */
+export async function deskRead(cs: Desk, branch: string) {
+  const b = encodeURIComponent(branch);
+  const [row, hooks, checks] = await Promise.all([cs.read(`/branches/${b}`, BranchRow), cs.read(`/branches/${b}/hooks`, BranchHooks), cs.read(`/checks?ref=${b}`, Checks)]);
+  return { row, hooks, checks };
+}
+
+export async function view(n: number | string): Promise<Pr> {
   const r = await gh("pr", "view", String(n), "--json", FIELDS);
   if (r.code) throw new Error(r.err.trim() || `gh pr view ${n} failed`);
   const pr = check(Pr, JSON.parse(r.out));
@@ -247,16 +287,37 @@ export async function failedLog(url: string | undefined, keep = 40): Promise<str
 }
 
 if (import.meta.main) {
-  const args = process.argv.slice(2), n = Number(args.find((a) => /^\d+$/.test(a)));
-  if (!n) { console.error("usage: bun run pr <number> [--no-wait] [--minutes <m>]"); process.exit(2); }
-  const wait = !args.includes("--no-wait"), minutes = Number(args[args.indexOf("--minutes") + 1]) || 20, until = Date.now() + minutes * 60_000;
+  const args = process.argv.slice(2), mi = args.indexOf("--minutes"), rest = args.filter((a, i) => !a.startsWith("--") && (mi < 0 || i !== mi + 1));
+  if (args.includes("--help") || args.includes("-h")) {
+    console.log(`bun run pr <number | branch> [--no-wait] [--minutes <m>]: a PR's checks in one call (it waits up to 20 min unless --no-wait).
+
+In Agent Office, after you push: run \`bun run pr <n> --no-wait\` once to see the checks start, then end your turn.
+Don't loop on it: Ester tells you once when every check has finished, "green" or "red: <job> › <test>" (apps/agent-office/live/checks-done.ts).
+Wait without --no-wait only outside the office, where nobody will tell you.`);
+    process.exit(0);
+  }
+  const branch = rest.find((a) => !/^\d+$/.test(a)), n: number | string = Number(rest.find((a) => /^\d+$/.test(a))) || branch || 0;
+  if (!n) { console.error("usage: bun run pr <number | branch> [--no-wait] [--minutes <m>]"); process.exit(2); }
+  const wait = !args.includes("--no-wait"), minutes = Number(args[mi + 1]) || 20, until = Date.now() + minutes * 60_000;
+  const label = typeof n === "number" ? `#${n}` : n;
+  /** GitHub didn't answer: a branch's state from the CODESPLITTER_REPO repo, waiting while its checks run; exits 1 on a red one. */
+  const fromDesk = async (cs: Desk, b: string): Promise<never> => {
+    let got = await deskRead(cs, b);
+    const running = () => deskOutcomes(got.hooks, got.checks).some((o) => o.outcome === "pending" && !o.name.startsWith("hook "));
+    for (let i = 0; wait && running() && Date.now() < until; i++) { await Bun.sleep(gapAfter(i)); got = await deskRead(cs, b); }
+    console.log(deskSummary(cs.repo, got.row, got.hooks, got.checks).join("\n"));
+    if (wait && running()) console.log(`  still running after ${minutes} min`);
+    process.exit(deskOutcomes(got.hooks, got.checks).some((o) => o.outcome === "fail") ? 1 : 0);
+  };
   let told = false;
   /** Runs `f`; while GitHub's budget is spent, says so once and waits for the reset, or exits 75 when that is past the wait. */
   const unlimited = async <T>(f: () => Promise<T>): Promise<T> => {
     for (;;) {
       try { return await f(); } catch (e) {
         if (e instanceof Unreachable) {
-          console.log(`GitHub did not answer, so #${n}'s checks can't be read now. Meanwhile run your test files on Bob (bun run builder run apps/<app> bun test test/<file>), and try again later.`);
+          const cs = desk();
+          if (cs && branch) await fromDesk(cs, branch).catch((d: Error) => { console.log(`GitHub did not answer, and ${d.message}.`); process.exit(75); });
+          console.log(`GitHub did not answer, so ${label}'s checks can't be read now. Meanwhile run your test files on Bob (bun run builder run apps/<app> bun test test/<file>), and try again later.${cs ? ` codeSplitter has no PR numbers: bun run pr <branch> reads that branch on ${cs.repo}.` : ""}`);
           process.exit(75);
         }
         if (!(e instanceof Limited)) throw e;

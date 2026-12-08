@@ -39,6 +39,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "rb_core"
+version = "0.1.0"
+
+[[package]]
 name = "rb_genome"
 version = "0.0.1"
 

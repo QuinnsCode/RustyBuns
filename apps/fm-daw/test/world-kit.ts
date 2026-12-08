@@ -13,16 +13,23 @@ export class Sock {
 // Swapped in for these tests only: bun test runs every file in one process, so a fake left
 // behind breaks later files that use the real ones (shell-bun's DO tests).
 const FakePair = class { 0 = new Sock(); 1 = new Sock(); };
-// Bun's Response refuses status 101; the world's reply shape is not what these tests check.
-const RealResponse = Response;
-const FakeResponse = class extends RealResponse {
-  constructor(body: any, init?: any) { super(body, init?.status === 101 ? { status: 200 } : init); }
-};
-let realPair: unknown;
-/** The platform's WebSocketPair and Response, swapped in for one test file's tests. */
+const g = globalThis as any;
+/**
+ * The platform's WebSocketPair and Response, swapped in for one test file's tests (Bun's Response refuses status 101;
+ * the world's reply shape is not what these tests check). What was there is read when the file starts, not when this
+ * module loads: an earlier file's serve() may have put shell-bun's own Response (the one that carries the socket) and
+ * WebSocketPair up since, once a process, and putting a staler one back leaves every later file's rooms without a
+ * socket (#7284, #6802).
+ */
 export function useWorld() {
-  beforeAll(() => { realPair = (globalThis as any).WebSocketPair; (globalThis as any).WebSocketPair = FakePair; (globalThis as any).Response = FakeResponse; });
-  afterAll(() => { (globalThis as any).WebSocketPair = realPair; (globalThis as any).Response = RealResponse; });
+  let was: { pair?: unknown; response: typeof Response };
+  beforeAll(() => {
+    const Real: typeof Response = g.Response;
+    was = { ...("WebSocketPair" in g ? { pair: g.WebSocketPair } : {}), response: Real };
+    g.WebSocketPair = FakePair;
+    g.Response = class extends Real { constructor(body: any, init?: any) { super(body, init?.status === 101 ? { status: 200 } : init); } };
+  });
+  afterAll(() => { if ("pair" in was) g.WebSocketPair = was.pair; else delete g.WebSocketPair; g.Response = was.response; });
 }
 
 export async function setup(env: WorldEnv = {}, room = "") {

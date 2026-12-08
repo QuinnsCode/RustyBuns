@@ -5,15 +5,15 @@
   "workspaces": [
     "packages/*",
     "apps/*",
-    "apps/frameworks/*",
-    "!apps/tscircuit-desktop"
+    "apps/frameworks/*"
   ],
   "scripts": {
+    "get": "bun scripts/get.ts",
     "typecheck": "bun scripts/typecheck.ts",
     "docs": "bun scripts/docs.ts",
     "engine": "bun scripts/engine.ts",
     "lint": "bun scripts/lint.ts",
-    "knip": "knip --include exports,types,files --workspace apps/cron-swanson --workspace apps/at-lens",
+    "knip": "knip --include exports,types,files --workspace apps/cron-swanson --workspace apps/at-lens --workspace apps/hemyviz",
     "site": "bun scripts/site.ts",
     "test": "bun test",
     "blender": "bun scripts/blender-queue.ts",
@@ -69,7 +69,17 @@
     "@hono/node-server": "^1.19.10",
     "valibot": "^1.4.2",
     "lodash": "^4.18.1",
-    "zod": "^4.6.6"
+    "zod": "^4.6.6",
+    "circuit-json": "github:QuinnsCode/circuit-json#zod-v4-dist",
+    "@tscircuit/circuit-json-util": "github:QuinnsCode/circuit-json-util#zod-v4-dist",
+    "@tscircuit/footprinter": "github:QuinnsCode/footprinter#zod-v4-dist",
+    "@tscircuit/modelprinter": "github:QuinnsCode/modelprinter#zod-v4-dist",
+    "@tscircuit/props": "github:QuinnsCode/props#zod-v4-dist",
+    "@tscircuit/core": "github:QuinnsCode/core#zod-v4-dist",
+    "@tscircuit/eval": "github:QuinnsCode/eval#zod-v4-dist",
+    "@tscircuit/runframe": "github:QuinnsCode/runframe#zod-v4-dist",
+    "react-router": "^7.18.5",
+    "react-router-dom": "^7.18.5"
   },
   "patchedDependencies": {
     "@alchemy.run/cloudflare@2.0.0-beta.87": "patches/@alchemy.run%2Fcloudflare@2.0.0-beta.87.patch"

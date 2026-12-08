@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { APPS, appsFor, docRead, dropSample, laneCommands, packageUsers, sharedCode, slowRun, sparseDirs, wideLanes } from "./ci-apps.ts";
+import { APPS, appsFor, crateUsers, docRead, dropSample, generatedOnly, laneCommands, packageUsers, sharedCode, slowRun, sparseDirs, wideLanes } from "./ci-apps.ts";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -80,6 +80,13 @@ test("a packages/ change runs the apps whose imports reach the changed file, how
 // The issue's own check, on this repo.
 test("a change to the shared human model runs Park Hide & Seek", () => {
   expect(packageUsers(["packages/models/src/human.ts"])).toContain("park-hide-seek");
+});
+
+// The game kit's core crate: a change to it runs the games built on it, and a README edit runs nothing.
+test("a change to native/crates/rb_core runs Mythic Masters and Hippo Tycoon", () => {
+  expect(crateUsers(["native/crates/rb_core/src/rng.rs"])).toEqual(["hippo-tycoon", "mythic-masters"]);
+  expect(crateUsers(["native/crates/rb_core/README.md"])).toEqual([]);
+  expect(crateUsers(["apps/hippo-tycoon/src/main.ts"])).toEqual([]);
 });
 
 // #5229: every app's tests in up to three lanes by time, the heavy files apart, and never an empty job.
@@ -182,4 +189,17 @@ test("codeSplitter's tour smoke runs only when the page, the feature strip or th
   ];
   for (const [changed, row, want] of cases) expect([changed, slowRun(cs, changed, row)]).toEqual([changed, want]);
   expect(slowRun(APPS["two-fronts"]!, ["apps/two-fronts/src/client.html"], true)).toBe("");
+});
+
+// #7231: 23 per-board fab PRs each started fm-daw's 10 lanes to re-test Gerbers; the hourly ring on main tests them after.
+test("a PR of only generated board files runs no app tests; one more file of any other kind runs them as before", () => {
+  const fab = [
+    "apps/fm-daw/circuits/wall-bbd/gerbers/B_Cu.gbr", "apps/fm-daw/circuits/wall-bbd/panel/gerbers/drill_npth.drl",
+    "apps/fm-daw/circuits/wall-bbd/pcb.svg", "apps/fm-daw/circuits/q-fuzz/bom.csv",
+    "apps/fm-daw/circuits/q-fuzz.circuit.json", "apps/fm-daw/circuits/autowah.pcb.svg",
+  ];
+  expect(generatedOnly(fab)).toBe(true);
+  for (const extra of ["apps/fm-daw/circuits/q-fuzz.tsx", "apps/fm-daw/circuits/q-fuzz/board.ts", "apps/fm-daw/scripts/pcb.ts", "apps/fm-daw/package.json", "bun.lock"])
+    expect([extra, generatedOnly([...fab, extra])]).toEqual([extra, false]);
+  expect(generatedOnly([])).toBe(false);
 });

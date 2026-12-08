@@ -1,0 +1,91 @@
+/* The app shell (shell.ts): one bar, one control size, fixed slots. Colours are the shared --qs-* tokens
+   (brand.css). --qs-under is where a page's left nav and right rail start, --qs-content where its first box
+   starts (16px under the bar): every page lines its edges up on these two. */
+:root { --qs-bar: 64px; --qs-ctl: 44px; --qs-r: 12px; --qs-gap: 8px; --qs-inset: 16px;
+  --qs-under: calc(var(--qs-bar) + env(safe-area-inset-top, 0px)); --qs-content: calc(var(--qs-under) + 16px); }
+@media (max-width: 720px) { :root { --qs-inset: 10px; } }
+
+.qs-shell { position: fixed; z-index: 40; top: 0; left: 0; right: 0; box-sizing: border-box; height: var(--qs-under);
+  padding: env(safe-area-inset-top, 0px) calc(var(--qs-inset) + env(safe-area-inset-right, 0px)) 0 calc(var(--qs-inset) + env(safe-area-inset-left, 0px));
+  display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, 480px) minmax(max-content, 1fr); align-items: center; gap: var(--qs-gap);
+  background: var(--qs-bg); border-bottom: 1px solid var(--qs-line); color: var(--qs-text); font: 600 14px/1.2 var(--qs-body), system-ui, sans-serif; }
+/* over a 3D room: no bar, only its controls, and clicks between them reach the room */
+.qs-shell.see { background: none; border-bottom-color: transparent; pointer-events: none; }
+.qs-shell.see :is(.qs-left, .qs-search, .qs-right) > * { pointer-events: auto; }
+
+.qs-left, .qs-right, .qs-slot { display: flex; align-items: center; gap: var(--qs-gap); min-width: 0; height: var(--qs-ctl); }
+.qs-right { justify-content: flex-end; }
+.qs-slot:empty { display: none; }
+/* the account keeps its corner even with nothing to show, so settings never slides into it */
+.qs-account:empty { display: flex; width: var(--qs-ctl); }
+/* the tools slot keeps its box when empty: pages dock into it once it is there (scope-button.ts looks for a box) */
+.qs-tools:empty { display: flex; width: 0; margin-left: calc(-1 * var(--qs-gap)); }
+
+/* every control: a 44px square, one radius, one border */
+.qs-ctl, .qs-slot > :is(button, a):not(.qs-where) { box-sizing: border-box; flex: none; display: grid; place-items: center; width: var(--qs-ctl); height: var(--qs-ctl); padding: 0;
+  border-radius: var(--qs-r); border: 1px solid var(--qs-line); background: var(--qs-panel); color: var(--qs-text); font: inherit; cursor: pointer; text-decoration: none; }
+.qs-ctl:hover, .qs-slot > :is(button, a):not(.qs-where):hover { border-color: var(--qs-soft); }
+/* a control a package draws (game-controls' cog) wears the same look */
+.qs-shell .qs-slot .gc-cog { width: var(--qs-ctl); height: var(--qs-ctl); border-radius: var(--qs-r); border: 1px solid var(--qs-line); background: var(--qs-panel); color: var(--qs-text); }
+.qs-shell .qs-slot .gc-cog:hover { border-color: var(--qs-soft); background: var(--qs-panel); }
+.qs-shell :focus-visible { outline: 2px solid var(--qs-main-text); outline-offset: 2px; }
+.qs-logo { background: var(--qs-main); border-color: var(--qs-main); }
+/* the logo: the snare Q (public/brand/qollab-mark.svg), graphite on the clay tile */
+.qs-logo img { display: block; width: 34px; height: 34px; }
+
+.qs-name { font: 400 18px/1.1 var(--qs-head), sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; line-height: var(--qs-ctl); }
+.qs-name:has(> *) { display: flex; line-height: 1.1; overflow: visible; }
+
+.qs-search { justify-content: center; }
+.qs-where { box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; height: var(--qs-ctl); padding: 0 14px; border-radius: var(--qs-r);
+  border: 1px solid var(--qs-line); background: var(--qs-panel); color: var(--qs-soft); font: 400 14px var(--qs-body), system-ui, sans-serif; text-align: left; cursor: pointer; }
+.qs-where span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qs-where kbd { font: inherit; font-size: 12px; border: 1px solid var(--qs-line); border-radius: 6px; padding: 1px 6px; }
+.qs-where:hover { border-color: var(--qs-soft); color: var(--qs-text); }
+
+/* the account chip (eqosys) stands as tall as a control */
+.qs-account .eq-chip { box-sizing: border-box; min-height: var(--qs-ctl); }
+
+/* the settings list and the phone's sound menu, under their buttons */
+.qs-settings, .qs-right { position: relative; }
+.qs-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 41; display: flex; flex-direction: column; min-width: 180px; padding: 4px;
+  border-radius: var(--qs-r); border: 1px solid var(--qs-line); background: var(--qs-panel); box-shadow: 0 8px 24px color-mix(in srgb, var(--qs-bg) 70%, transparent); }
+.qs-menu[hidden] { display: none; }
+.qs-menu > :is(a, button) { min-height: var(--qs-ctl); display: flex; align-items: center; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--qs-text); font: 600 14px var(--qs-body), system-ui, sans-serif; text-align: left; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.qs-menu > :is(a, button):is(:hover, :focus-visible) { background: var(--qs-line); outline: none; }
+/* a laptop: tools and sound are slots in the row; the sound button is the phone's */
+.qs-drop { display: contents; }
+.qs-card-at { display: contents; }
+.qs-sound-btn { display: none; }
+
+/* search as a 44px button by the right corner: a phone, or a page that asks (`slim`, the 3D rooms) */
+.qs-shell.slim { grid-template-columns: minmax(0, 1fr) auto auto; }
+.qs-shell.slim .qs-where { width: var(--qs-ctl); padding: 0; justify-content: center; }
+.qs-shell.slim .qs-where :is(span, kbd) { display: none; }
+
+/* a phone: the name takes what is left; tools and sound fold into one sound menu under the sound button (kept laid
+   out while shut, so what docks in the tools slot still finds its box), the account into its badge */
+@media (max-width: 720px) {
+  .qs-shell { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .qs-where { width: var(--qs-ctl); padding: 0; justify-content: center; }
+  .qs-where :is(span, kbd) { display: none; }
+  .qs-right:has(.qs-drop .qs-slot:not(:empty)) .qs-sound-btn { display: grid; }
+  .qs-drop { position: absolute; z-index: 41; top: calc(100% + 6px); right: 0; display: flex; gap: var(--qs-gap); padding: 6px; visibility: hidden;
+    border-radius: var(--qs-r); border: 1px solid var(--qs-line); background: var(--qs-panel); box-shadow: 0 8px 24px color-mix(in srgb, var(--qs-bg) 70%, transparent); }
+  .qs-right.open .qs-drop { visibility: visible; }
+  .qs-drop .qs-tools:empty { margin: 0; }
+  .qs-account .eq-who { display: none; }
+  .qs-name #qs-way, .qs-name #qs-way > button { min-width: 0; max-width: 100%; }
+  .qs-name #qs-way > button { overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* what other modules dock into the slots: the room menu (way.ts) in the name slot, the scope (scope-button.ts) in tools */
+.qs-name #qs-way { margin-left: 0 !important; } /* way.ts sets margin-left: auto inline when it docks */
+.qs-name #qs-way > button { height: var(--qs-ctl); padding: 0 14px; border-radius: var(--qs-r); border-color: var(--qs-line); background: var(--qs-panel); color: var(--qs-text); box-shadow: none; font: 600 14px var(--qs-body), system-ui, sans-serif; }
+.qs-name #qs-way > div { left: 0; right: auto; }
+.qs-shell #q-scope-bar.q-scope-in { margin-left: 0; }
+.qs-shell #q-scope { width: var(--qs-ctl); height: var(--qs-ctl); border-radius: var(--qs-r); border: 1px solid var(--qs-line); background: var(--qs-panel); color: var(--qs-text); box-shadow: none; }
+.qs-shell #q-scope[aria-pressed="true"] { background: var(--qs-main); color: var(--qs-on-main); }
+/* in the bar a hidden busy chip takes no room (it keeps its box only off the bar, scope-button.css), so the scope sits
+   one gap from the logo in the name slot and the tools slot is the 44px button alone (#7295) */
+.qs-shell #q-load:not([data-show]) { display: none; }

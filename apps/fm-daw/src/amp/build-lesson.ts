@@ -15,7 +15,7 @@ export type BuildAt = { pedal: string | null; lit: readonly string[]; board: boo
 const DRIVE = PEDALS.find((p) => p.id === "drive")!;
 const ENDS = ["germanium", "led"] as const;
 const clipperOf = (swaps: Swaps) => swaps.D1 ?? "silicon";
-const nameOf = (c: string) => (c === "led" ? "LEDs" : c === "germanium" ? "germanium" : c === "mosfet" ? "a MOSFET" : c === "none" ? "nothing" : "silicon");
+const nameOf = (c: string) => (c === "led" ? "LEDs" : c === "germanium" ? "germanium" : c === "mosfet" ? "a MOSFET" : c === "schottky" ? "Schottkys" : c === "none" ? "nothing" : "silicon");
 
 const solved = new Map<string, number>();
 /** Q Drive's peak volts out with these parts in at this Drive, from the solved circuit (a hot 220 Hz note, 50 ms). */
@@ -62,6 +62,7 @@ const STEPS: GuidedStep<BuildAt>[] = [
     why: (s) => {
       const c = clipperOf(s.swaps);
       if (c === "mosfet") return `A MOSFET opens at about 1.2 V, close to silicon, so the change is small. Try germanium (0.3 V) or LEDs (1.7 V)`;
+      if (c === "schottky") return `A Schottky opens at about 0.2 V, the lowest of all: ${vsSilicon(s)}. Now try germanium (0.3 V) or LEDs (1.7 V)`;
       if (c === "none") return `With D1 and D2 out, nothing clips the wave early: ${vsSilicon(s)}, loud and hard. Put germanium or LEDs in`;
       const other = Object.keys(s.swaps).find((k) => k !== "D1");
       if (other) return `${otherPart(other)}. The clipping diodes are D1 and D2: the pair drawn pointing both ways`;

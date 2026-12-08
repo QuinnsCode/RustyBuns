@@ -15,6 +15,9 @@
 import { hear as toScope } from "../scope-tap.ts";
 import "../brand.css";
 import "./studio.css";
+import { mountShell } from "../shell.ts";
+import { mountWay } from "../way.ts";
+import { mountScope } from "../scope-button.ts";
 import * as THREE from "three";
 import { DEFAULTS, loadPad, mountControls, type Settings } from "@rustybuns/game-controls";
 import { RUN_PAD, runHeld } from "../studio/walk.ts";
@@ -56,6 +59,7 @@ import { mountLessonCard } from "../studio/lesson-card.ts";
 import { roomGuide } from "../studio/lesson-guide.ts";
 import { GuideCam, type Pose, aimOff } from "./guide-cam.ts";
 import { askedFor } from "../studio/page-lesson.ts";
+import { speakers as cardSpeakers } from "../sound-card.ts";
 
 const KEY = "q-studio", CONTROLS = "q-studio.controls", DESK = "q-studio.desk";
 const $ = (id: string) => { const el = document.getElementById(id); if (!el) throw new Error(`#${id} missing`); return el; };
@@ -313,7 +317,7 @@ async function speakers(up: boolean) {
     ctx = new AudioContext({ latencyHint: "interactive" });
     await ctx.audioWorklet.addModule(workletUrl);
     await ctx.audioWorklet.addModule(deskWorkletUrl);
-    wallLine = await WallLine.start(ctx, ctx.destination);
+    wallLine = await WallLine.start(ctx, cardSpeakers(ctx));
     // A MIDI keyboard plays Q Keys too, whenever the speakers are up.
     void startMidi({
       on: (n, v) => wallLine?.note(n, v),
@@ -326,7 +330,7 @@ async function speakers(up: boolean) {
     threads = new AmpThreads(node, ctx.sampleRate, () => new Worker(new URL("../amp/part-worker.ts", import.meta.url), { type: "module" }), (m) => { meter = m; });
     panner = new PannerNode(ctx, { panningModel: "HRTF", distanceModel: "inverse", refDistance: 1, rolloffFactor: 0.8 });
     const level = new GainNode(ctx, { gain: 0.5 });
-    node.connect(deskNode).connect(panner).connect(level).connect(ctx.destination);
+    node.connect(deskNode).connect(panner).connect(level).connect(cardSpeakers(ctx));
     toScope(level);
     const data = riff(ctx.sampleRate), buf = ctx.createBuffer(1, data.length, ctx.sampleRate);
     buf.copyToChannel(data, 0);
@@ -726,6 +730,13 @@ $("menu").addEventListener("click", (e) => {
 });
 lessonShown();
 tapTips(document);
+// the shared bar (shell.ts), see-through over the room: the room menu in its name slot, the scope in its tools, the
+// speakers' mute in sound, Controls in settings, so its corners are the Green Room's
+const shell = mountShell({ see: true, slim: true, search: "Search the gear room" });
+mountWay("gear", { into: ".qs-name" });
+mountScope({ into: ".qs-tools" });
+shell.slot("sound").append($("speakers"));
+shell.slot("settings").append($("controls-host"));
 speakersButton($("speakers"), false);
 $("play").addEventListener("click", play);
 $("desk-close").addEventListener("click", () => openDesk(false));

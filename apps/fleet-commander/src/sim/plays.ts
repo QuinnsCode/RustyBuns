@@ -217,9 +217,9 @@ export function runFleetPlay(w: World, id: PlayId, ships: Ship[], target = 0): s
 /** An order on the radio: a play for wings (or, `fleet`, for destroyers), or a route drawn on the table. Plain data
  *  (ids and points), so a lockstep game can send it as it is. */
 export type Pending =
-  | { at: number; k: "play"; id: PlayId; wings: number[]; ships: number[]; target: number; fleet: boolean; place?: { x: number; z: number }; push?: Push }
+  | { at: number; k: "play"; id: PlayId; wings: number[]; ships: number[]; target: number; fleet: boolean; place?: { x: number; z: number } | undefined; push?: Push | undefined }
   | { at: number; k: "route"; wings: number[]; route: { x: number; z: number }[]; end: WingOrder; group: number; push?: Push }
-  | { at: number; k: "card"; card: string; target: number; push?: Push }
+  | { at: number; k: "card"; card: string; target: number; push?: Push | undefined }
   /** The line one step deeper (-1) or higher (+1): every wing holding a zone moves with it. */
   | { at: number; k: "line"; by: -1 | 1 }
   /** The hunt (#6824): these wings off the deck now, with the orders they hold (an escort of their ship: our line). */

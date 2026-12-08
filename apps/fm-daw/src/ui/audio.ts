@@ -4,6 +4,7 @@ import workletUrl from "../engine/worklet.ts?worker&url";
 import type { FromWorklet, ToWorklet } from "../engine/messages.ts";
 import { TRACKS } from "../engine/params.ts";
 import type { ShapeAt } from "../desk.ts";
+import { speakers as cardSpeakers } from "../sound-card.ts";
 
 export const START_DB = -12;
 export const dbToGain = (db: number) => (db <= -60 ? 0 : Math.pow(10, db / 20));
@@ -92,7 +93,7 @@ export class AudioOut {
   }
 
   /** @param latency "playback" asks for a bigger buffer: more delay, and room for a busy page (picture first, #6475) */
-  static async start(onMessage: (m: FromWorklet) => void, speakers: (ctx: AudioContext) => AudioNode = (ctx) => ctx.destination, latency: "interactive" | "playback" = "interactive"): Promise<AudioOut> {
+  static async start(onMessage: (m: FromWorklet) => void, speakers: (ctx: AudioContext) => AudioNode = cardSpeakers, latency: "interactive" | "playback" = "interactive"): Promise<AudioOut> {
     const ctx = new AudioContext({ latencyHint: latency });
     await ctx.audioWorklet.addModule(workletUrl);
     // inputs: yours (a guitar or mic), nothing (it was the page's own plugins, which come back on the returns now), the aux sends of guitars heard on calls (CALL_SENDS), the

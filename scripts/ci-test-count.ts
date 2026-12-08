@@ -41,6 +41,7 @@ import { appendFileSync, existsSync, readFileSync, statSync } from "node:fs";
 import { join, normalize, relative } from "node:path";
 import { MARK } from "./ci-group.ts";
 import { arr, check, obj, opt, or, str, type Of } from "../packages/util/src/guard.ts";
+import { failing, held, heldLine, openBlockers, unbailed } from "./quarantine.ts";
 
 export type TestCount = { pass: number; fail: number; skip: number };
 
@@ -123,12 +124,14 @@ export function testFiles(cmd: string, cwd = process.cwd()): string[] {
 
 /** The `::error title=hung::` line for a run that ran out of budget. bun prints a file's header as it starts it,
  * one file at a time, so without --parallel the last header is the hung file and the silent ones never started.
- * A split app's lane names itself and the minutes ci-apps.ts planned for it (#7037), so a lane planned too long shows. */
+ * A split app's lane names itself and the minutes ci-apps.ts planned for it (#7037), so a lane planned too long shows.
+ * With --parallel a file prints once it's done, so the last to report had finished: the hung one is among those
+ * that never reported, and only they are named (#7145: naming the last one sent the hunt to the wrong file). */
 export function hung(out: string, files: string[], minutes: number, parallel: boolean, lane = "", planned = ""): string {
   const { seen, last } = reported(out);
   const silent = parallel || !last ? files.filter((f) => !seen.has(f)) : [];
   const list = (fs: string[]) => fs.slice(0, 8).join(", ") + (fs.length > 8 ? ` (+${fs.length - 8} more)` : "");
-  const parts = [last && `last to report: ${last}`, silent.length && `never reported: ${list(silent)}`].filter(Boolean);
+  const parts = [!parallel && last && `last to report: ${last}`, silent.length && `never reported: ${list(silent)}`].filter(Boolean);
   const which = lane ? `${lane} (planned ${planned || "?"} min) ` : "";
   return `::error title=hung::${which}Still running after ${minutes} min, killed. ${parts.join("; ") || "no test file reported"}`;
 }
@@ -210,24 +213,34 @@ export function firstFailure(out: string): string | undefined {
 // already, and the runner is freed. GitHub can't cancel one job of a matrix, so each lane asks the run's jobs list.
 // A lane this script killed for time is no reason to stop the others (#7037): their tests are as good as ever, and
 // stopping them turned one slow runner into a whole red app. Its test step (named for this script) failed after the budget.
-const Step = obj({ name: opt(str(500)), conclusion: opt(str(40)), started_at: opt(str(40)), completed_at: opt(str(40)) });
-const Jobs = obj({ jobs: arr(obj({ name: str(300), conclusion: opt(str(40)), steps: or(arr(Step, 200), []) }), 100) });
+const Step = obj({ name: opt(str(500)), conclusion: opt(str(40)), started_at: opt(str(60)), completed_at: opt(str(60)) });
+const Jobs = obj({ jobs: arr(obj({ name: str(300), conclusion: opt(str(40)), completed_at: opt(str(60)), steps: or(arr(Step, 200), []) }), 100) });
 export type Jobs = Of<typeof Jobs>["jobs"];
 type Step = Jobs[number]["steps"][number];
 const outOfTime = (s: Step, budgetMs: number) => !!s.name?.includes("ci-test-count.ts") && !!s.started_at && !!s.completed_at
   && Date.parse(s.completed_at) - Date.parse(s.started_at) >= budgetMs;
 
-/** The first other lane of `lane`'s app ("test fm-daw 2/6" -> "test fm-daw k/6") that failed or has a failed step,
- *  unless all it failed is its tests running out of `budgetMs`. */
+/** When a job went red: its first failed step's end, else the job's own end; never, if it hasn't, or if all it failed
+ *  is its tests running out of `budgetMs` (#7037). */
+const redAt = (j: Jobs[number], budgetMs: number) => {
+  const failed = j.steps.filter((s) => s.conclusion === "failure");
+  const real = failed.filter((s) => !outOfTime(s, budgetMs));
+  const at = [...real, ...(j.conclusion === "failure" && !failed.length ? [j] : [])].map((s) => Date.parse(s.completed_at ?? ""));
+  return at.length ? Math.min(...at.map((t) => (Number.isFinite(t) ? t : Infinity))) : undefined;
+};
+
+/** The other lane of `lane`'s app ("test fm-daw 2/6" -> "test fm-daw k/6") that went red first. Stopped lanes fail too,
+ * after the one that tripped them, so the earliest failure is the real one and every stopped lane names it (#7327). */
 export function failedSibling(jobs: Jobs, lane: string, budgetMs = 10 * 60_000): string | undefined {
   const app = lane.match(/^(.*) \d+\/(\d+)$/);
   if (!app) return;
   const sibling = new RegExp(`^${app[1]!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\d+/${app[2]}$`);
-  return jobs.find((j) => {
-    if (j.name === lane || !sibling.test(j.name)) return false;
-    const failed = j.steps.filter((s) => s.conclusion === "failure");
-    return failed.some((s) => !outOfTime(s, budgetMs)) || (j.conclusion === "failure" && !failed.length);
-  })?.name;
+  let first: { name: string; at: number } | undefined;
+  for (const j of jobs) {
+    const at = j.name !== lane && sibling.test(j.name) ? redAt(j, budgetMs) : undefined;
+    if (at !== undefined && (!first || at < first.at)) first = { name: j.name, at };
+  }
+  return first?.name;
 }
 
 /** What a stopped lane says, and how to know one by its job log, where the annotation's title is gone. */
@@ -304,7 +317,7 @@ if (import.meta.main) {
   const unwatch = watchSiblings(lane, minutes * 60_000, (sibling) => { stoppedBy = sibling; kill(); });
   const add = (text: string) => { out += text; };
   const pumped = Promise.all([pump(child.stdout, process.stdout, add), pump(child.stderr, process.stderr, add)]);
-  const code = await child.exited;
+  let code = await child.exited;
   const closed = (ms: number) => Promise.race([pumped.then(() => true), Bun.sleep(ms).then(() => false)]);
   if (!(await closed(5000))) {
     console.log(`::warning title=left running::The command exited ${code}, but something it started still held its output after 5 s. Killed it.`);
@@ -317,6 +330,38 @@ if (import.meta.main) {
   // Its own test had already failed when the stop landed: that is a real failure, not a stopped lane.
   if (/^\(fail\) /m.test(strip(out))) stoppedBy = "";
   const say = (line: string) => process.env.GITHUB_STEP_SUMMARY && appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${line}\n`);
+  // Quarantine (#7388, scripts/quarantine.ts): a red lane whose every failure has an open ci-blocker issue, in test files
+  // the PR didn't edit, runs once more without --bail (the first run stopped at that failure), and passes only when the
+  // full run is quarantined-only too. QUARANTINE=true only on apps.yml's PR test jobs, never on main's hourly.
+  if (code && !timedOut && !stoppedBy && process.env.QUARANTINE === "true") {
+    const root = join(import.meta.dir, ".."), changed = new Set((process.env.CHANGED_TESTS ?? "").split(/\s+/).filter(Boolean));
+    const fails = failing(out, process.cwd(), root);
+    const blockers = fails.length ? await openBlockers() : [];
+    const first = held(fails, blockers, changed, lane);
+    if (first) {
+      const again = unbailed(cmd);
+      console.log(`::notice title=quarantine::only quarantined tests failed; running the lane once more without --bail to check the rest: ${again}`);
+      const re = Bun.spawn(["sh", "-c", again], { stdin: "inherit", stdout: "pipe", stderr: "pipe", detached: true });
+      let out2 = "", late = false;
+      const stop = setTimeout(() => { late = true; try { process.kill(-re.pid, "SIGKILL"); } catch { re.kill("SIGKILL"); } }, minutes * 60_000);
+      const add2 = (text: string) => { out2 += text; };
+      const pumped2 = Promise.all([pump(re.stdout, process.stdout, add2), pump(re.stderr, process.stderr, add2)]);
+      const code2 = await re.exited;
+      await Promise.race([pumped2, Bun.sleep(5000)]);
+      clearTimeout(stop);
+      const second = late ? null : code2 ? held(failing(out2, process.cwd(), root), blockers, changed, lane) : [];
+      if (second) {
+        const seen = new Set<string>();
+        for (const h of [...first, ...second]) if (!seen.has(h.f.key)) { seen.add(h.f.key); console.log(heldLine(h)); say(`Quarantined: ${h.f.key} (#${h.issue})`); }
+        out = out2;
+        code = 0;
+      } else if (!late) {
+        // The full run found a failure that isn't quarantined: that one is the lane's answer.
+        out = out2;
+        code = code2 || 1;
+      }
+    }
+  }
   if (stoppedBy) {
     // apps.yml's `apps` job reads these two titles back off each failed lane to name the first failure.
     console.log(`::notice title=stopped::${stoppedSaid(stoppedBy, lane)}`);

@@ -11,11 +11,15 @@ export interface Ambient { wind: number; rain: number; night: number; birds: num
   /** Your heartbeat, 0 (none) to 1 (pounding), and how close the nearest night one is: night.ts darkSounds. */
   heart: number; near: number;
   /** In the Pine Barrens (0 or 1), and the hour: its whip-poor-wills call at dusk and before dawn, its tree frogs quonk after dark, and thunder rolls in its storms. */
-  pines?: number; hour?: number }
+  /** A deer or fox bolted this frame (trail-life.ts), and how near a campfire you are, 0 to 1: hoofbeats and a crackle (#7207). */
+  startle?: boolean; fire?: number;
+  pines?: number; hour?: number;
+  /** How near the Pine Barrens diner's neon sign you are, 0 to 1: its tubes hum (pines.ts neonHum). */
+  hum?: number }
 
 export function ambience(loudness: () => number) {
-  let ctx: AudioContext | null = null, out: GainNode | null = null, windG: GainNode | null = null, rainG: GainNode | null = null, cricketG: GainNode | null = null, waterG: GainNode | null = null, rumbleG: GainNode | null = null, windF: BiquadFilterNode | null = null;
-  let nextChirp = 0, nextBeat = 0, nextWhip = 4, nextFrog = 2, nextThunder = 6, heard: number | null = null;
+  let ctx: AudioContext | null = null, out: GainNode | null = null, windG: GainNode | null = null, rainG: GainNode | null = null, cricketG: GainNode | null = null, waterG: GainNode | null = null, rumbleG: GainNode | null = null, humG: GainNode | null = null, windF: BiquadFilterNode | null = null;
+  let nextPop = 0, nextChirp = 0, nextBeat = 0, nextWhip = 4, nextFrog = 2, nextThunder = 6, heard: number | null = null;
 
   /** A loop of noise through a filter into a gain at 0. */
   function bed(c: AudioContext, into: GainNode, type: BiquadFilterType, freq: number, q: number, brown: boolean) {
@@ -38,6 +42,11 @@ export function ambience(loudness: () => number) {
     cricketG = bed(ctx, out, "bandpass", 4200, 12, false).g;
     waterG = bed(ctx, out, "bandpass", 900, 0.8, false).g;
     rumbleG = bed(ctx, out, "lowpass", 110, 0.7, true).g;
+    // neon's hum: a buzzy 120 Hz (the mains twice over) with its overtones, softened, at 0 until you are near the sign
+    humG = new GainNode(ctx, { gain: 0 });
+    const buzz = new OscillatorNode(ctx, { type: "sawtooth", frequency: 120 });
+    buzz.connect(new BiquadFilterNode(ctx, { type: "lowpass", frequency: 900, Q: 0.7 })).connect(humG).connect(out);
+    buzz.start();
     return ctx;
   }
   /** A bird: two or three short swept notes. */
@@ -89,6 +98,25 @@ export function ambience(loudness: () => number) {
     src.start(t);
   }
 
+  /** Something bolting through the brush: quick soft thuds running off, each a little fainter. */
+  function hooves(c: AudioContext, vol: number) {
+    const t = c.currentTime;
+    for (let i = 0; i < 9; i++) {
+      const s = t + i * 0.11 + (i % 2) * 0.03, o = new OscillatorNode(c, { type: "sine", frequency: 140 + Math.random() * 40 }), g = new GainNode(c, { gain: 0 }), k = 1 - i / 10;
+      o.frequency.exponentialRampToValueAtTime(60, s + 0.06);
+      g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(vol * 0.12 * k, s + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, s + 0.08);
+      o.connect(g).connect(out!); o.start(s); o.stop(s + 0.1);
+    }
+  }
+  /** A campfire: one pop of a knot in the wood. */
+  function pop(c: AudioContext, vol: number) {
+    const t = c.currentTime, len = Math.floor(c.sampleRate * 0.03), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3;
+    const src = new AudioBufferSourceNode(c, { buffer: buf }), g = new GainNode(c, { gain: vol });
+    src.connect(new BiquadFilterNode(c, { type: "highpass", frequency: 1200 + Math.random() * 1500 })).connect(g).connect(out!);
+    src.start(t);
+  }
+
   /** One heartbeat: lub-dub, two low thumps. */
   function beat(c: AudioContext, vol: number) {
     const t = c.currentTime;
@@ -134,10 +162,14 @@ export function ambience(loudness: () => number) {
       cricketG.gain.setTargetAtTime(0.06 * a.night * (1 - a.rain) * (1 - a.near), t, k);
       rumbleG.gain.setTargetAtTime(0.5 * a.near, t, k);
       waterG.gain.setTargetAtTime(0.18 * a.water, t, k);
+      humG?.gain.setTargetAtTime(0.035 * (a.hum ?? 0) ** 2, t, k);
       if (vol <= 0) return;
       nextChirp -= dt;
       if (a.birds > 0 && (1 - a.night) > 0.3 && nextChirp <= 0) { chirp(c, vol); nextChirp = 1.5 + Math.random() * 6 / Math.min(3, a.birds); }
       if (a.flush) flap(c, vol);
+      if (a.startle) hooves(c, vol);
+      nextPop -= dt;
+      if ((a.fire ?? 0) > 0 && a.rain < 0.6 && nextPop <= 0) { pop(c, vol * 0.25 * a.fire!); nextPop = 0.08 + Math.random() * 0.6; }
       nextBeat -= dt;
       if (a.heart > 0 && nextBeat <= 0) { beat(c, vol * (0.15 + 0.35 * a.heart)); nextBeat = 60 / (60 + 80 * a.heart); }
       if (cried) shriek(c, vol);

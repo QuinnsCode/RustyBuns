@@ -91,6 +91,7 @@ party ending (its age, the host shortening it, the host's account deleted) ends 
    the erase call above, which gets its own `aud` and a 60-second life.
 4. **Key rotation**: `Jwks` accepts up to 8 keys; `jwksOf` serves the key in `EQOSYS_SIGNING_KEY` first, then any retired keys in `EQOSYS_PREVIOUS_KEYS` (a JSON array of JWKs). Rotation is: put the new key in `EQOSYS_SIGNING_KEY` and the old one in `EQOSYS_PREVIOUS_KEYS`, wait longer than the
    longest JWKS cache (`TokenChecker` keeps one a few minutes, and refetches on an unknown key id), remove the old one from the list a day later. `rotation.test.ts` signs with A, rotates to B, and checks A's token still verifies.
+   Post-quantum (#6958): `EQOSYS_PQ_SIGNING_KEY` (ML-DSA-44, `bun scripts/keygen.ts --pq`) signs beside the EC key, so a token has four parts and the JWKS says `require: ["ES256", "ML-DSA-44"]`; an app refuses a token missing either. Dropping ES256 later: unset `EQOSYS_SIGNING_KEY`, put its public half in `EQOSYS_PREVIOUS_KEYS` until its last token expires; `require` becomes `["ML-DSA-44"]`.
 5. **Revocation lag**: ten minutes is fine for a lobby. For chat it is not: a muted or banned person must go
    quiet now. The party DO keeps a `muted` set it checks on every `say`, and eqosys's ban writes to the
    person's `Hub`, which the party reads on join. No `tokens_valid_after` table.

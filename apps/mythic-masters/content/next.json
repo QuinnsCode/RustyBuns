@@ -1,0 +1,38 @@
+{
+  "next": {
+    "keeper": "Beat or bind the {keeper} at {section}.",
+    "mythic": "The {keeper} waits at {section}. Beat it, then bind it.",
+    "heal": "Everyone you carry is flat. Sit at a lit campfire first.",
+    "fill": "Your line-up has an empty slot. Bind a wild one to fill it.",
+    "call": "Your line-up has an empty slot. Call the {name} up from my back pages at a campfire.",
+    "flier": "Bind a flier and keep it in your line-up. Nothing else gets you to {region}.",
+    "swimmer": "Bind one more water creature and keep it in your line-up. {region} is over the water.",
+    "carrier": "The {name} on my back pages can get you to {region}. Call it into your line-up at a campfire.",
+    "loose": "Every trail is walked. {left} cryptids are still loose. Go and get them.",
+    "full": "Every trail walked, every cryptid held. I am full. Do not get used to it."
+  },
+  "recap": {
+    "where": "You came back. {region}, at {section}: {cleared} of {sections} stones behind you.",
+    "start": "You came back. {region}, at {section}, the first stone. You have beaten nothing yet.",
+    "done": "You came back. {region} is walked to the end. {walked} of {trails} trails are done.",
+    "bound": "Last time you bound the {name} at {where}.",
+    "released": "Last time you let the {name} go. The wild ones there still talk about it.",
+    "keeper": "Last time you beat the keeper at {section}.",
+    "begun": "Last time you took the {name} off my page and walked off with it.",
+    "now": "Now: {next}"
+  },
+  "cryptids": {
+    "fight": "They fight for you. The top one goes in first; when it drops, the next one steps up. A win teaches the rest half of what it learned.",
+    "swap": "Move one up to lead. At a lit campfire, swap one with a beast resting on my back pages.",
+    "slot": "{slots} slots now. Beat a region's mythic for one more, {max} at most.",
+    "slotsFull": "{max} slots. That is all the slots there are.",
+    "release": "I hold {own} at most. Past that, release one. It stays in that country: the wild ones there grow stronger, and its prey goes scarce."
+  },
+  "uses": {
+    "skirmisher": "Use me for quick fights: I hit, I leave, I hit again.",
+    "flyer": "Use me for the air: I strike from above, and I carry you over gorges.",
+    "tank": "Use me for the big hitters: I take the blows so the others need not.",
+    "bruiser": "Use me for the stubborn ones: I hit hard enough to break a guard.",
+    "swimmer": "And I carry you over water."
+  }
+}

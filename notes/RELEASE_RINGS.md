@@ -30,6 +30,20 @@ line per ring.
 Saved builds (#4497): each hourly smoke row keeps the binary it built as the Actions artifact
 `ring-<sha>-<app>-<target>` for 7 days (free on a public repo, no tags or releases). `bun scripts/rings.ts rollback
 <ring> <app> <target>` downloads the newest green build older than the ring's current one: a download, not a rebuild.
+Checked on a real build on 2026-12-06 (#4519): agent-office darwin-arm64 downloaded in 30 s and served in 2 s.
+
+Worker rollback (#4519): a real deploy from a clean tree tags its Worker version with the first 12 characters of the
+commit (`versionProps` in `packages/cli/src/gen/alchemy.ts`; with no `traffic` that is a plain full deploy). A dirty
+tree deploys untagged and says so. `bun scripts/rings.ts rollback <ring> <app> worker --name <worker>` reads `wrangler
+versions list` (the last 10), picks the newest version tagged with the best green commit, and prints the `wrangler
+rollback`; `--go` runs it. It needs a Cloudflare sign-in, so it is the owner's. Until a ring deploys Workers, "green"
+is the hourly ring's verdict on the commit a deploy happened to ship.
+
+Agent Office shell rollback (#4519): no stored bundle and no code. The owner tags the last good commit with the next
+version (bad `agent-office-v0.1.4` → `agent-office-v0.1.5` on `v0.1.3`'s commit), and `agent-office-shell.yml` builds,
+signs and publishes it like any release. Tauri's updater only installs a higher version, so pointing `latest.json` at
+an older bundle would keep offering the same "update"; a higher number on the old code doesn't. The tag runs the
+workflow as it was at that commit.
 
 ## Build order (one PR each, off `main`)
 

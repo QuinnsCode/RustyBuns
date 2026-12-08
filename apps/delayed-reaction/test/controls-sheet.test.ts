@@ -1,5 +1,6 @@
 // The Controls sheet in the running page, in headless Chrome over CDP (scripts/chrome.ts), every channel open: on a desktop
-// it shows down to Reset without a scroll, and on a phone held upright its header stays pinned at the top while it scrolls.
+// and on a phone on its side it shows down to Reset without a scroll, on a phone held upright its header stays pinned at the top while it scrolls, and
+// the station display prints its numbers at 10 px or more at every size.
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
 import { launchChrome, load, openTab, startVite, waitFor } from "../../../scripts/chrome.ts";
@@ -81,3 +82,26 @@ for (const [w, h] of [[1280, 720], [1024, 768]]) {
     await s.close();
   });
 }
+
+for (const [w, h] of [[390, 844], [844, 390], [1280, 720]]) {
+  test(`at ${w}x${h} the station display's numbers and labels print at 10 px or more`, async () => {
+    const s = await sheet(w, h, w < 1000);
+    const small = await s.read<string[]>(`[...document.querySelectorAll(".gc-dialog .dr-monitor text")]
+      .filter((t) => t.textContent.trim() && t.getBoundingClientRect().width > 0)
+      .map((t) => [t.textContent, parseFloat(t.getAttribute("font-size")) * t.getScreenCTM().a])
+      .filter(([, px]) => px < 9.95).map(([text, px]) => text + " " + px.toFixed(1) + "px")`);
+    expect(small).toEqual([]);
+    await s.close();
+  });
+}
+
+test("on a phone on its side the sheet shows down to Reset without a scroll", async () => {
+  const s = await sheet(844, 390, true);
+  const m = await s.read<{ bottom: number; vh: number; scroll: number }>(`(() => {
+    const card = document.querySelector(".gc-dialog .gc-card");
+    return { bottom: document.querySelector(".gc-dialog .gc-reset").getBoundingClientRect().bottom, vh: innerHeight, scroll: card.scrollHeight - card.clientHeight };
+  })()`);
+  expect(m.bottom).toBeLessThanOrEqual(m.vh);
+  expect(m.scroll).toBe(0);
+  await s.close();
+});

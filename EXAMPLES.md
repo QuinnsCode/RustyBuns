@@ -6,20 +6,21 @@ Games, music makers and 3D tools you can run on your own computer. This page cov
 
 ## Before your first app (do this once)
 
-1. **Install Bun** (the program that runs everything). Paste this into the terminal and press Enter:
+1. **Install Bun** (the program that runs everything). On a Mac or Linux, paste this into the terminal and press Enter (on Windows, paste `powershell -c "irm bun.sh/install.ps1 | iex"` instead):
    ```
    curl -fsSL https://bun.sh/install | bash
    ```
    Then close the terminal and open a new one.
-2. **Get the code and set it up:**
+2. **Get a small copy of the code.** This downloads the shared parts only, not all 50 apps:
    ```
-   git clone https://github.com/QuinnsCode/RustyBuns.git
+   git clone --depth 1 --filter=blob:none --sparse https://github.com/QuinnsCode/RustyBuns.git
    cd RustyBuns
-   bun install
+   git sparse-checkout add scripts
    ```
-   In a fresh or throwaway checkout (a worktree, a sandbox), nothing is installed yet: run `bun install` first and wait for it to finish, or every command fails on a missing package.
 
-That's it. Now pick an app.
+That's it. Now pick an app. Under each app, the **Start it** box begins with `bun run get <app>`. That line downloads that app (and any app it needs), and installs only its parts. You can get as many apps as you want, one at a time. To see the list, type `bun run get`.
+
+**Want every app at once?** Use `git clone https://github.com/QuinnsCode/RustyBuns.git`, then `cd RustyBuns` and `bun install`. This is a big download: more than 1 GB of code and many GB of packages.
 
 **Just want to play?** Hippo Tycoon, Park Hide & Seek, Super Spy Splat Shot and FM Groovebox also come as a ready-made download: no Bun, no clone. Use the **Download** link under the app, pick the file for your computer, and follow the steps on that page to open it (it's not signed yet, so your Mac or Windows will ask once).
 
@@ -50,6 +51,7 @@ That's it. Now pick an app.
 | [What Would Fantano Say?](#what-would-fantano-say) | Get a joke review of your favourite song | ⭐ Easy |
 | [AT Lens](#at-lens) | See how a social network finds your account, step by step | ⭐ Easy |
 | [GeoBoxQ](#geoboxq) | Find the smallest box that fits all your stuff, boxes inside boxes too | ⭐ Easy |
+| [VoxModel](#voxmodel) | Hear how a comma or a "..." changes the pace of a spoken line, in your own cloned voice | ⭐ Easy (⭐⭐ for your own voice) |
 | [codeSplitter](#codesplitter) | Watch AI helpers edit the same file at the same time | ⭐⭐ Takes a minute |
 | [qCRM](#qcrm) | Keep track of customers, with AI helpers that can use it too | ⭐⭐ Takes a minute |
 | [Splat Desktop](#splat-desktop) | Edit 3D scans of real places | ⭐⭐ Takes a minute |
@@ -70,6 +72,7 @@ That's it. Now pick an app.
 
 **Start it:**
 ```
+bun run get hippo-tycoon
 cd apps/hippo-tycoon
 bun run desktop:dev
 ```
@@ -96,6 +99,7 @@ Gamepads work too.
 
 **Start it:**
 ```
+bun run get park-hide-seek
 cd apps/park-hide-seek
 bun run desktop:dev
 ```
@@ -122,6 +126,7 @@ bun run desktop:dev
 
 **Start it:**
 ```
+bun run get splat-spray
 cd apps/splat-spray
 bun run desktop:dev
 ```
@@ -145,6 +150,7 @@ bun run desktop:dev
 
 **Start it:**
 ```
+bun run get fm-daw
 cd apps/fm-daw
 bun run desktop:dev
 ```
@@ -171,6 +177,7 @@ On drums, click squares in the grid to add hits. On synths, drag to draw notes.
 
 **Start it:**
 ```
+bun run get auto-rig
 cd apps/auto-rig
 bun run desktop:dev
 ```
@@ -191,6 +198,7 @@ bun run desktop:dev
 
 **Start it:**
 ```
+bun run get motion-midi
 cd apps/motion-midi
 bun run desktop:dev
 ```
@@ -295,6 +303,7 @@ bun run office
 
 **Start it:**
 ```
+bun run get git-recon
 cd apps/git-recon
 bun run desktop:dev
 ```
@@ -311,6 +320,7 @@ In the desktop app, **Host** opens a battle to friends on the same Wi-Fi, and th
 
 **Start it:**
 ```
+bun run get two-fronts
 cd apps/two-fronts
 bun run desktop:dev
 ```
@@ -325,6 +335,7 @@ bun run desktop:dev
 
 **Start it:**
 ```
+bun run get skate-tech-park
 cd apps/skate-tech-park
 bun run desktop:dev
 ```
@@ -337,6 +348,7 @@ bun run desktop:dev
 
 **Start it:**
 ```
+bun run get mythic-masters
 cd apps/mythic-masters
 bun run dev
 ```
@@ -351,6 +363,7 @@ Open the address it prints in your browser.
 
 **Start it:**
 ```
+bun run get delayed-reaction
 cd apps/delayed-reaction
 bun run dev
 ```
@@ -367,6 +380,7 @@ It prints a LAN address: open it on your phone (same Wi-Fi). `bun run desktop:de
 
 **Start it:**
 ```
+bun run get alien-disc-golf
 cd apps/alien-disc-golf
 bun run desktop:dev
 ```
@@ -383,6 +397,7 @@ The desktop app plays on made-up wind; the browser version has the real forecast
 
 **Start it:**
 ```
+bun run get excalibrawl
 cd apps/excalibrawl
 bun run dev
 ```
@@ -399,6 +414,7 @@ Open the address it prints. Fights start on the hour; open `/api/practice` on th
 
 **Start it:**
 ```
+bun run get what-would-fantano-say
 cd apps/what-would-fantano-say
 bun run dev
 ```
@@ -413,6 +429,7 @@ Open the address it prints. Run on your own computer, the reviews are guesses fr
 
 **Start it:**
 ```
+bun run get at-lens
 cd apps/at-lens
 bun run edge:dev
 ```
@@ -429,6 +446,7 @@ Open [http://localhost:8787](http://localhost:8787).
 
 **Start it:**
 ```
+bun run get geoboxq
 cd apps/geoboxq
 bun run dev
 ```
@@ -436,6 +454,25 @@ bun run dev
 Turn **Box in a box** off to see the answer a tool that treats everything as solid would give.
 
 [Full guide →](apps/geoboxq/README.md)
+
+## VoxModel
+
+**Hear how a comma changes a computer voice.** Type a line and click **Render**. The computer reads it to you. Change a comma to "..." and listen again. Each line shows its sound as a wave, and a line moves across the wave while it plays.
+
+**Start it:**
+```
+bun run get voxmodel
+cd apps/voxmodel
+bun run dev
+```
+
+Open the address it shows (`http://localhost:5173/`). Click **Render** on a line. You hear soft hums with silences between them. This is correct: with no voice model, the app plays the timing only.
+
+**Want your own voice?** The app can copy your voice from a 10-second recording. You need Python and about 20 minutes. Do part 4 of the full guide.
+
+**Also in the full guide:** how to make it a desktop app (part 5), how to put it on the internet (part 6), and what to do if something goes wrong.
+
+[Full guide →](apps/voxmodel/README.md)
 
 ## codeSplitter
 
@@ -445,6 +482,7 @@ Turn **Box in a box** off to see the answer a tool that treats everything as sol
 
 **Start it:**
 ```
+bun run get codesplitter
 cd apps/codesplitter
 bun run welcome
 ```
@@ -461,6 +499,7 @@ That brings in a small app and has three helpers edit one file at once, on your 
 
 **Start it:**
 ```
+bun run get qcrm
 cd apps/qcrm
 bun run dev
 ```

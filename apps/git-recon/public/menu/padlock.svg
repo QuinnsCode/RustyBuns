@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <!-- A locked head's seal: a rubber-stamped orange padlock, inked unevenly, with a keyhole knocked out. -->
+  <g fill="none" stroke="#e8590c" stroke-width="2.4" stroke-linecap="round">
+    <path d="M7.6 11V7.8a4.4 4.4 0 0 1 8.8 0V11"/>
+  </g>
+  <path fill="#e8590c" d="M4.6 11.2q7.4-.7 14.8 0l.3 9.4q-7.7.8-15.3 0zM12 14a1.5 1.5 0 0 0-.8 2.8l-.4 2h2.4l-.4-2A1.5 1.5 0 0 0 12 14z" fill-rule="evenodd"/>
+  <g fill="#fff">
+    <circle cx="6.6" cy="13" r=".6"/><circle cx="17.4" cy="19.2" r=".7"/><circle cx="16.8" cy="12.6" r=".4"/><path d="M5.6 18.6l2.2-.3-.1.6z"/>
+  </g>
+</svg>

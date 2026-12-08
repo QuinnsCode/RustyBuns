@@ -54,8 +54,8 @@ Open a file, edit a line, start an agent on a branch, review and merge it.
 **Run it on your machine** (free; needs [Bun](https://bun.sh) and git; your data lives in `~/.codesplitters`):
 
 ```sh
-git clone https://github.com/QuinnsCode/RustyBuns.git
-cd RustyBuns && bun install --frozen-lockfile   # once, at the repo root
+git clone --depth 1 --filter=blob:none --sparse https://github.com/QuinnsCode/RustyBuns.git
+cd RustyBuns && git sparse-checkout add scripts && bun run get codesplitter          # this app and what it needs, not all 50
 cd apps/codesplitter
 bun run desktop                                  # the app, in a window
 ```
@@ -274,7 +274,7 @@ There's no downloadable build yet; that's one command from source.
 - **A security model you can read, and that the tests hold to.** Your code, your app, your provisioning and your destruction: what each is promised, and the test that proves each promise, in [REFERENCE.md](REFERENCE.md#the-security-model-your-code-your-app-your-provisioning-your-destruction).
   Every delete the API offers is in a table of what goes and what stays.
   A promise whose test is renamed or dropped fails CI, and `bun run smoke` runs every cited test and the stress script with a row per promise.
-- **Accounts and limits.** GitHub, Google or email sign-in, or **Continue with eqosys** (shown when `EQOSYS_ISSUER` is set; `?signin=eqosys` on any address starts it). It joins an account you already have only when eqosys says the email is verified. After a deploy succeeds, a card you can close points to eqosys's Studio to list the app.
+- **Accounts and limits.** GitHub, Google or email sign-in, or **Continue with eqosys** (shown when `EQOSYS_ISSUER` is set; `?signin=eqosys` on any address starts it). It joins an account you already have only when eqosys says the email is verified. After a deploy succeeds, a card you can close points to eqosys's Studio to list the app. When a starter game's first deploy to `prod` couldn't tell eqosys (you didn't sign in with eqosys, or it said no), the deploy still counts and the panel says how to fix it: sign in with eqosys and deploy again, or put the address on the Studio's Change it form.
   Rate limits on everything that costs money, which an admin can set to reject, log, flag or queue. Paid tiers named for gems (Tanzanite 2x, Alexandrite 5x, Painite 10x) multiply a person's caps and stamp their name.
 - **What a stranger can browse.** There is no site-wide list of public repos: no explore page, and `/api/repos`, `/api/explore` and `/api/public` don't exist. A public repo is open to anyone with its link, with no sign-in, and a person's public repos are listed on their profile (`GET /api/users/:name`) and in their code city. Private repos show only to their owner and crew. Without a link or a handle there are the imported levels, and search: a signed-out `GET /api/search?q=` also lists matches in strangers' public repos, from the 50 most recently committed.
 - **Pricing.** Free, and nothing here takes payment. A gem tier is set by an admin by hand (`PUT /api/admin/limits/tier`); there is no checkout.
@@ -334,7 +334,7 @@ What would take someone else the longest to build:
   It's the same app.
 - **Private lines in a public repo**, kept blank in git, in search and on the live socket, with a second remote for the crew.
 - **Git that survives an outage**: a two-way mirror that merges without a checkout, stops at a clash or a force-push, never force-pushes a whole repo, and never loses a commit.
-  On the desktop, a `git push` of a branch (from a worktree, say) opens a codeSplitter branch of that name, to review, check and merge.
+  On the desktop, a `git push` of a branch (from a worktree, say) opens a codeSplitter branch of that name, to review, check and merge. Edits you make on it here reach its git branch, so the worker pulls them.
 - **A safety model for agents that ship.** Agents get branches, containers and their own keys, never deploy keys.
   Deploy keys are write-only and sealed; nothing ships that a person hasn't read, and crew and agents can't deploy.
   Hosted agents run in throwaway containers that bill nothing while idle.

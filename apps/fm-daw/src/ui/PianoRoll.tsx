@@ -75,6 +75,8 @@ export function PianoRoll(props: {
   /** The roll's notes as they now are; `group` ties edits into one undo step (a "drag:" group: one gesture). */
   onNotes(notes: Note[], group?: string): void;
   onPreview(midi: number, on: boolean): void;
+  /** Named rows in place of keys (the drums, one row each, top first): a note's m is its row counted from the bottom. */
+  lanes?: { name: string; color: string }[];
 }) {
   const { track: t, loopBeats, grid } = props;
   const [low, setLow] = useState(() => defaultLow(t));
@@ -90,7 +92,10 @@ export function PianoRoll(props: {
   // the notes as the last edit left them: two edits in one frame (a rub across notes) each see the other's
   const notes = useRef(t.notes);
   notes.current = t.notes;
-  const high = low + ROWS - 1;
+  const rows = props.lanes?.length ?? ROWS;
+  const bottom = props.lanes ? 0 : low;
+  const high = bottom + rows - 1;
+  const nameOf = (m: number) => props.lanes?.[high - m]?.name ?? noteName(m);
   // the lines never get closer than a few pixels: a long window draws every 2nd, 4th... line
   const cols = Math.max(1, Math.round(loopBeats / grid));
   const beatCols = Math.max(1, Math.round(1 / grid));
@@ -125,6 +130,12 @@ export function PianoRoll(props: {
       return { index: notes.current.indexOf(now), ...now };
     },
     /** Note `k` `beats` later and `semis` higher, off the grid. The note and its index now. */
+    /** Note `k` played at velocity `v` (the velocity lane). */
+    vel(k: number, v: number, group?: string) {
+      const n = notes.current[k];
+      if (!n) return;
+      act.set(editNotes(notes.current, k, [{ ...n, v: Math.round(Math.min(Math.max(v, 0.05), 1) * 100) / 100 }]), group);
+    },
     move(k: number, beats: number, semis: number) {
       const n = notes.current[k];
       if (!n) return null;
@@ -183,7 +194,7 @@ export function PianoRoll(props: {
   const at = (e: { clientX: number; clientY: number }) => {
     const r = area.current!.getBoundingClientRect();
     const b = Math.min(Math.max(((e.clientX - r.left) / r.width) * loopBeats, 0), loopBeats);
-    const row = Math.min(Math.max(Math.floor(((e.clientY - r.top) / r.height) * ROWS), 0), ROWS - 1);
+    const row = Math.min(Math.max(Math.floor(((e.clientY - r.top) / r.height) * rows), 0), rows - 1);
     return { b, m: high - row };
   };
   const noteAt = (x: number, y: number) => {
@@ -299,7 +310,7 @@ export function PianoRoll(props: {
   const editing = edit && t.notes[edit.k] ? edit : null;
 
   return (
-    <div className={`roll tool-${tool}`} style={{ "--track": props.color } as React.CSSProperties}>
+    <div className={`roll tool-${tool}${props.lanes ? " lanes" : ""}`} style={{ "--track": props.color, "--rows": rows } as React.CSSProperties}>
       <div className="roll-tools" role="toolbar" aria-label="Piano roll tools">
         {TOOLS.map((k) => (
           <button key={k} className={tool === k ? "ghost tiny on" : "ghost tiny"} aria-pressed={tool === k} onClick={() => act.pick(k)}
@@ -313,14 +324,22 @@ export function PianoRoll(props: {
         </button>
         <span className="silk roll-snap">{snapOn ? "Snap" : "Free"}</span>
       </div>
-      <div className="roll-keys" aria-hidden>
-        <button className="ghost tiny" onClick={() => setLow((l) => Math.min(l + 12, 127 - ROWS + 1))} title="Octave up">▲</button>
-        {Array.from({ length: ROWS }, (_, r) => {
-          const m = high - r;
-          return <div key={m} className={black(m) ? "rk black" : "rk"}>{m % 12 === 0 ? noteName(m) : ""}</div>;
-        })}
-        <button className="ghost tiny" onClick={() => setLow((l) => Math.max(l - 12, 0))} title="Octave down">▼</button>
-      </div>
+      {props.lanes ? (
+        <div className="roll-keys" aria-hidden>
+          <span />
+          {props.lanes.map((l) => <div key={l.name} className="rk lane-name" style={{ color: l.color }}>{l.name}</div>)}
+          <span />
+        </div>
+      ) : (
+        <div className="roll-keys" aria-hidden>
+          <button className="ghost tiny" onClick={() => setLow((l) => Math.min(l + 12, 127 - ROWS + 1))} title="Octave up">▲</button>
+          {Array.from({ length: ROWS }, (_, r) => {
+            const m = high - r;
+            return <div key={m} className={black(m) ? "rk black" : "rk"}>{m % 12 === 0 ? noteName(m) : ""}</div>;
+          })}
+          <button className="ghost tiny" onClick={() => setLow((l) => Math.max(l - 12, 0))} title="Octave down">▼</button>
+        </div>
+      )}
       <div
         className="roll-area" ref={area}
         style={{ "--cols": cols, "--beat": beatCols } as React.CSSProperties}
@@ -335,23 +354,26 @@ export function PianoRoll(props: {
           act.erase(Number(el.dataset.k));
         }}
       >
-        {Array.from({ length: ROWS }, (_, r) => <div key={r} className={black(high - r) ? "lane black" : "lane"} style={{ top: `${(r / ROWS) * 100}%` }} />)}
+        {Array.from({ length: rows }, (_, r) => <div key={r} className={!props.lanes && black(high - r) ? "lane black" : "lane"} style={{ top: `${(r / rows) * 100}%` }} />)}
         {t.notes.map((n, k) => {
           const shown = k === heldK && held ? held.now : n;
-          return shown.m < low || shown.m > high ? null : (
+          return shown.m < bottom || shown.m > high ? null : (
             <button
               key={k} data-k={k} className={k === heldK || k === editing?.k ? "note held" : "note"}
-              aria-label={`${noteName(shown.m)} at beat ${(shown.s + (props.from ?? 0) + 1).toFixed(2)}, ${shown.l.toFixed(2)} beats long. Arrows move it, Shift and arrows stretch it, Delete takes it off`}
-              style={pos(shown, high, loopBeats)}
+              aria-label={`${nameOf(shown.m)} at beat ${(shown.s + (props.from ?? 0) + 1).toFixed(2)}, ${shown.l.toFixed(2)} beats long. Arrows move it, Shift and arrows stretch it, Delete takes it off`}
+              style={{ ...pos(shown, high, loopBeats, rows), ...(props.lanes ? { "--track": props.lanes[high - shown.m]?.color } : {}) } as React.CSSProperties}
               onKeyDown={(e) => key(e, k)}
             />
           );
         })}
-        {draft && <div className="note draft" style={pos(draft, high, loopBeats)} />}
+        {draft && <div className="note draft" style={pos(draft, high, loopBeats, rows)} />}
         <Playhead loopBeats={loopBeats} from={props.from} />
       </div>
+      <span className="silk vel-name" aria-hidden>Vel</span>
+      <Velocity notes={t.notes} loopBeats={loopBeats} nameOf={nameOf} colorOf={(n) => props.lanes?.[high - n.m]?.color}
+        onVel={(k, v, group) => act.vel(k, v, group)} />
       {editing && area.current && (
-        <Trim edit={editing} note={t.notes[editing.k]!} rect={area.current.getBoundingClientRect()} loopBeats={loopBeats} high={high}
+        <Trim edit={editing} note={t.notes[editing.k]!} rect={area.current.getBoundingClientRect()} loopBeats={loopBeats} high={high} rows={rows}
           from={props.from ?? 0} step={(alt) => (alt || !snapOn ? 1 / 32 : grid)} snapFor={snapFor} pop={pop}
           onTrim={(start, end, moved) => {
             // a start trimmed past another note's moves it in the list: the popover follows it
@@ -369,7 +391,7 @@ export function PianoRoll(props: {
  * touch-drag it, scroll over it or arrow it.
  */
 function Trim(props: {
-  edit: Edit; note: Note; rect: DOMRect; loopBeats: number; high: number; from: number;
+  edit: Edit; note: Note; rect: DOMRect; loopBeats: number; high: number; rows: number; from: number;
   step(alt: boolean): number; snapFor(e: { altKey: boolean }): number | null;
   pop: React.RefObject<HTMLDivElement | null>;
   onTrim(start: number, end: number, moved: "start" | "end"): void;
@@ -403,8 +425,8 @@ function Trim(props: {
 
   const w = innerWidth / 3;
   const cx = r.left + ((n.s + n.l / 2) / loopBeats) * r.width;
-  const below = r.top + ((props.high - n.m + 1) / ROWS) * r.height + 8;
-  const above = r.top + ((props.high - n.m) / ROWS) * r.height - 8 - 88;
+  const below = r.top + ((props.high - n.m + 1) / props.rows) * r.height + 8;
+  const above = r.top + ((props.high - n.m) / props.rows) * r.height - 8 - 88;
   const style: React.CSSProperties = {
     width: w, left: Math.min(Math.max(cx - w / 2, 0), Math.max(innerWidth - w, 0)),
     top: below + 88 > innerHeight && above > 0 ? above : below,
@@ -458,14 +480,57 @@ export function Icon({ d, circles = [] }: { d: string[]; circles?: [number, numb
   );
 }
 
-function pos(n: Note, high: number, loopBeats: number): React.CSSProperties {
+function pos(n: Note, high: number, loopBeats: number, rows: number): React.CSSProperties {
   return {
     left: `${(n.s / loopBeats) * 100}%`,
     width: `${(Math.min(n.l, loopBeats - n.s) / loopBeats) * 100}%`,
-    top: `${((high - n.m) / ROWS) * 100}%`,
-    height: `${100 / ROWS}%`,
+    top: `${((high - n.m) / rows) * 100}%`,
+    height: `${100 / rows}%`,
     opacity: 0.45 + 0.55 * n.v,
   };
+}
+
+/**
+ * The velocity lane under the roll: a bar per note where it starts, as tall as it is loud. Drag a bar up or down (the
+ * nearest bar to where you press), or focus it and use the arrows. One drag is one undo step.
+ */
+function Velocity(props: {
+  notes: Note[]; loopBeats: number; nameOf(m: number): string; colorOf(n: Note): string | undefined;
+  onVel(k: number, v: number, group?: string): void;
+}) {
+  const lane = useRef<HTMLDivElement>(null);
+  const held = useRef<{ k: number; group: string } | null>(null);
+  const vAt = (y: number) => { const r = lane.current!.getBoundingClientRect(); return 1 - (y - r.top) / r.height; };
+  function down(e: React.PointerEvent) {
+    if (e.button !== 0 || !props.notes.length) return;
+    const r = lane.current!.getBoundingClientRect();
+    const b = ((e.clientX - r.left) / r.width) * props.loopBeats;
+    const k = props.notes.reduce((best, n, i) => (Math.abs(n.s - b) < Math.abs(props.notes[best]!.s - b) ? i : best), 0);
+    if ((Math.abs(props.notes[k]!.s - b) / props.loopBeats) * r.width > 12) return;
+    try { lane.current!.setPointerCapture(e.pointerId); } catch { /* gone already */ }
+    held.current = { k, group: session("vel") };
+    props.onVel(k, vAt(e.clientY), held.current.group);
+  }
+  function move(e: React.PointerEvent) {
+    const h = held.current;
+    if (h) props.onVel(h.k, vAt(e.clientY), h.group);
+  }
+  return (
+    <div className="vel-lane" ref={lane} aria-label="Velocity" onPointerDown={down} onPointerMove={move}
+      onPointerUp={() => { held.current = null; }} onPointerCancel={() => { held.current = null; }}>
+      {props.notes.map((n, k) => n.s < 0 || n.s >= props.loopBeats ? null : (
+        <button key={k} className="vel" role="slider" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(n.v * 100)}
+          aria-label={`Velocity of ${props.nameOf(n.m)} at beat ${(n.s + 1).toFixed(2)}`}
+          style={{ left: `${(n.s / props.loopBeats) * 100}%`, height: `${n.v * 100}%`, ...(props.colorOf(n) ? { "--track": props.colorOf(n) } : {}) } as React.CSSProperties}
+          onKeyDown={(e) => {
+            const d = e.key === "ArrowUp" ? 0.05 : e.key === "ArrowDown" ? -0.05 : 0;
+            if (!d) return;
+            props.onVel(k, n.v + d);
+            e.preventDefault(); e.stopPropagation();
+          }} />
+      ))}
+    </div>
+  );
 }
 
 function defaultLow(t: TrackDoc) {

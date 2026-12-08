@@ -1,5 +1,5 @@
 // Every example must still install and deploy once it is copied out of the monorepo (#3353):
-// a deploy app carries the pinned set `rustybuns add deploy` writes, and a published
+// a deploy app gets its deploy tools from the first plan (or keeps the pinned set, see KEEPS_DEPLOY_SET), and a published
 // @rustybuns/* package is a version range the workspace satisfies, not `workspace:*`.
 import { test, expect } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -43,13 +43,26 @@ async function deploys(dir: string): Promise<boolean> {
   return ("worker" in config && !!config.worker) || (!!targets && typeof targets === "object" && "box" in targets && !!targets.box);
 }
 
-test("every app that deploys carries the pinned deploy set and its overrides", async () => {
+/**
+ * The apps that keep the deploy set in their own package.json, and why. Every other app gets it from
+ * the shared tools folder the first time it plans (deploy-tools.ts), so a fresh copy downloads ~575 MB less.
+ */
+const KEEPS_DEPLOY_SET: Record<string, string> = {
+  "eqosys": "test/deploy-route.test.ts imports Alchemy",
+  "hippo-tycoon": "scripts/check-alchemy-bundle.ts bundles with Alchemy's own rolldown",
+  "borg-postgres": "state: \"postgres\" imports @alchemy.run/sql, which needs Alchemy beside it",
+  "frameworks/elysia-conduit": "state: \"postgres\" imports @alchemy.run/sql, which needs Alchemy beside it",
+};
+// effect stays wherever an app's own code imports it; the rest is only the deploy tools.
+const deployOnly = (n: string) => n in DEPLOY_DEPS && n !== "effect";
+
+test("an app that deploys carries no deploy set, unless it keeps one for a reason, and then the pinned one", async () => {
   const deployers = (await Promise.all(apps.map(async (a) => ("alchemy" in a.all || await deploys(a.dir) ? [a] : [])))).flat();
   expect(deployers.length).toBeGreaterThan(10);
-  const wrong = deployers.flatMap((a) => [
+  const wrong = deployers.flatMap((a) => a.dir in KEEPS_DEPLOY_SET ? [
     ...Object.entries(DEPLOY_DEPS).filter(([n, v]) => a.all[n] !== v).map(([n, v]) => `${a.dir}: ${n} is ${a.all[n] ?? "missing"}, want ${v}`),
     ...Object.entries(DEPLOY_OVERRIDES).filter(([n, v]) => a.overrides[n] !== v).map(([n, v]) => `${a.dir}: overrides.${n} is ${a.overrides[n] ?? "missing"}, want ${v}`),
-  ]);
+  ] : Object.keys(a.all).filter(deployOnly).map((n) => `${a.dir}: lists ${n}; plan brings the deploy tools now (or add it to KEEPS_DEPLOY_SET with a reason)`));
   expect(wrong).toEqual([]);
 });
 

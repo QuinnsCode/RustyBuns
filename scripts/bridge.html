@@ -115,9 +115,12 @@
     .grid { grid-template-columns: 1fr; }
     .controls input { width: 100%; }
   }
+  #unsaved { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 9; max-width: min(640px, calc(100vw - 24px));
+    background: var(--red); color: #000; font: 600 15px/1.35 system-ui, sans-serif; padding: 10px 16px; border-radius: 10px; }
 </style>
 </head>
 <body>
+<div id="unsaved" role="alert" hidden>Not saved: the bridge server isn't answering. Your tiers are kept in this browser. Start <code>bun run bridge</code> again and reload, and they go back to it.</div>
 <div class="frame">
   <div class="elbow-top">
     <div class="corner"></div>
@@ -188,30 +191,56 @@ function move(t, m) {
 async function load(kind = "GET") {
   if (SNAP) {
     scan = window.BRIDGE.scan;
-    tiers = window.BRIDGE.tiers;
-    try { const saved = JSON.parse(localStorage.getItem(KEY) || "null"); if (saved && TIERS.every((t) => Array.isArray(saved[t]))) tiers = saved; } catch {}
+    tiers = keptTiers() ?? window.BRIDGE.tiers;
     return render();
   }
   try {
     const r = await fetch(kind === "POST" ? "/api/refresh" : "/api/data", { method: kind });
     const d = await r.json();
     if (d.scan) scan = d.scan;
-    tiers = d.tiers; scanning = d.scanning;
-  } catch { scanning = false; }
+    scanning = d.scanning;
+    // The server came back empty but this browser kept a ranking (the server stopped, or tiers.json went
+    // away): send the kept ranking back to it rather than lose it.
+    const kept = keptTiers();
+    if (count(d.tiers) === 0 && kept && count(kept) > 0) { tiers = kept; await resend(); }
+    else { tiers = d.tiers; keep(); }
+  } catch { scanning = false; tiers = keptTiers() ?? tiers; unsaved(true); }
   render();
   if (scanning) setTimeout(load, 3000);
+}
+
+// Every ranking is also kept in this browser, so a stopped server can't eat an hour of dragging.
+const count = (t) => TIERS.reduce((n, k) => n + (t?.[k]?.length ?? 0), 0);
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(tiers)); } catch {} };
+function keptTiers() {
+  try { const saved = JSON.parse(localStorage.getItem(KEY) || "null"); return saved && TIERS.every((t) => Array.isArray(saved[t])) ? saved : null; } catch { return null; }
+}
+function unsaved(on) {
+  $("unsaved").hidden = !on;
+}
+async function save(m) {
+  try {
+    const r = await fetch("/api/tiers", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(m) });
+    if (!r.ok) throw new Error(String(r.status));
+    unsaved(false);
+    return (await r.json()).tiers ?? null;
+  } catch { unsaved(true); return null; }
+}
+// Send the whole kept ranking to the server, one move per app, in order.
+async function resend() {
+  const want = tiers;
+  for (const t of TIERS) for (const app of want[t]) if (!(await save({ app, tier: t, index: -1 }))) return;
+  unsaved(false);
 }
 
 async function place(app, tier, index = -1) {
   const m = { app, tier, index };
   tiers = move(tiers, m);
+  keep();
   render();
-  if (SNAP) { try { localStorage.setItem(KEY, JSON.stringify(tiers)); } catch {} return; }
-  try {
-    const r = await fetch("/api/tiers", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(m) });
-    const d = await r.json();
-    if (d.tiers) { tiers = d.tiers; render(); }
-  } catch {}
+  if (SNAP) return;
+  const back = await save(m);
+  if (back) { tiers = back; keep(); render(); }
 }
 
 const RANK = { red: 0, amber: 1, off: 2, green: 3 };

@@ -4,12 +4,13 @@
 // Cloudflare.InferEnv. The generated file is readable and committable; the
 // eject path is "keep this file, delete the config".
 
-import { hyperdriveUrlEnv, turnstileEnv, workerName, type AiGateway, type WorkerAccess, type Binding, type RustyBunsConfig } from "../config.ts";
+import { hyperdriveUrlEnv, turnstileEnv, workerName, type AiGateway, type WorkerAccess, type WorkerVersion, type Binding, type RustyBunsConfig } from "../config.ts";
 import { BOX_DIR, RAILWAY_DATA, RAILWAY_DIR, boxDefaults, railwayDefaults, type BoxGuest } from "../box.ts";
 import { checkWheel, mintedSecrets } from "../wheel.ts";
 import { isProtected, workerKept } from "../protect.ts";
 import { environmentOf } from "../environment.ts";
 import { PG_DO_BINDING, PG_DO_WORKER, PgDoEdge, pgDoBinding, type PgDo } from "../pg-do.ts";
+import { StateStore, stateLayer } from "../state-store.ts";
 
 const ident = (s: string) => s.replace(/[^A-Za-z0-9_]/g, "_");
 /** A guest's Service id, which also names its systemd unit. */
@@ -132,6 +133,15 @@ export const referencedApps = (bindings: Record<string, Binding>): string[] =>
 const appRef = (app: string) => `App_${ident(app)}`;
 const appVar = (app: string) => appRef(app).toLowerCase();
 
+/** worker.email's addresses, each with its zone: `zone` when set, else the address's own domain. A malformed address throws. */
+export function emailRules(e: { to: string[]; zone?: string } | undefined): { address: string; zone: string }[] {
+  return (e?.to ?? []).map((address) => {
+    const at = address.lastIndexOf("@");
+    if (at < 1 || at === address.length - 1 || /[\s<>,;]/.test(address)) throw new Error(`worker.email.to: ${JSON.stringify(address)} is not an email address`);
+    return { address, zone: e!.zone ?? address.slice(at + 1) };
+  });
+}
+
 /** protect: destroy skips the provider's delete, so the resource and its data stay on the account. */
 const keep = (decl: string) => decl.replace(/^(export const \w+ = )([\s\S]*);$/, "$1($2).pipe(Alchemy.RemovalPolicy.retain());");
 
@@ -182,10 +192,26 @@ function edgeRoutes(edge: RustyBunsConfig["targets"]["edge"]): { pattern: string
   return routes;
 }
 
+/** How much of the commit a version's tag keeps: unique in this repo, and short enough for Cloudflare's tag field. */
+export const COMMIT_TAG = 12;
+
+/**
+ * The Worker's `version` prop: worker.version (a gradual rollout) plus the commit this deploy ships as its tag and
+ * message, so `bun scripts/rings.ts rollback <ring> <app> worker` can find the version a green commit deployed and
+ * `wrangler rollback` to it. A tag alone, with no traffic, is a full deploy like any other. worker.version's own tag
+ * or message wins.
+ */
+export function versionProps(v: WorkerVersion | undefined, commit: string | undefined): Partial<WorkerVersion> | undefined {
+  if (!commit) return v;
+  const tag = commit.slice(0, COMMIT_TAG);
+  return { tag, message: `commit ${tag}`, ...v };
+}
+
 /** `guests`: the apps sharing a Hetzner box (`targets.box.apps`, read by loadGuests). */
 /** `stage`: the stage this stack deploys (unset: the config as written, or rustybuns dev). A hyperdrive with `edge: "do"`
  *  reaches the Durable Object only in an EPHEMERAL stage, so it needs the name. */
-export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] = [], stage?: string): string {
+/** `commit`: the clean commit a real deploy ships, tagged on the Worker version (see versionProps). */
+export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] = [], stage?: string, commit?: string): string {
   // Edge is on when asked for, or when nothing else is (configs from before targets.box).
   const edge = !!c.targets.edge || !c.targets.box;
   if (edge && !c.worker) throw new Error("this config has no worker section (desktop-only app); there is no edge stack to generate");
@@ -196,6 +222,7 @@ export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] 
   const bindings = c.bindings ?? {};
   const renamedFrom = c.targets.edge?.renamedFrom;
   checkWheel(c);
+  const store = StateStore(c.state);
   // experimental.wheel "agent": these secrets are minted by the stack itself.
   const minted = new Set(mintedSecrets(c));
   for (const [name, b] of Object.entries(bindings))
@@ -235,7 +262,8 @@ export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] 
   if (neon.length) lines.push(`import * as Neon from "@alchemy.run/neon";`);
   if (onDo.size) lines.push(`import { pgDoPlugin } from "@rustybuns/cli/pg-do";`);
   lines.push(`import * as Effect from "effect/Effect";`);
-  if (edge) lines.push(`import * as Config from "effect/Config";`);
+  if (store.kind === "postgres") lines.push(`import { postgresState } from "@alchemy.run/sql/PostgresState";`);
+  if (edge || store.kind === "postgres") lines.push(`import * as Config from "effect/Config";`);
   if (pg) lines.push(`import * as Redacted from "effect/Redacted";`);
   // Without the edge, Random's provider has to be named: Railway.providers() registers it but its type doesn't say so.
   const randomProvider = minted.size > 0 && !edge;
@@ -341,7 +369,9 @@ export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] 
     if (w.placement) wb.push(`  placement: ${JSON.stringify(w.placement)},  // Smart Placement: run near D1 and the Durable Objects`);
     if (w.codeUpdate) wb.push(`  codeUpdateStrategy: ${JSON.stringify(w.codeUpdate === "immediate" ? { mode: "immediate" } : { mode: "deferred", maxDelay: `${w.codeUpdate.maxDelay} seconds` })},  // worker.codeUpdate: busy Durable Objects`);
     // worker.version: a gradual rollout. Alchemy refuses one that changes Durable Object classes.
-    if (w.version) wb.push(`  version: ${JSON.stringify(w.version)},  // worker.version: gradual rollout`);
+    // With no traffic it is a plain full deploy that only carries the commit tag.
+    const version = versionProps(w.version, commit);
+    if (version) wb.push(`  version: ${JSON.stringify(version)},  // ${w.version ? "worker.version: gradual rollout" : "the commit, for rings.ts rollback"}`);
     if (w.access) wb.push(`  access: ${JSON.stringify(accessProps(w.access))},  // worker.access: Cloudflare Access in front`);
     if (w.crons?.length) wb.push(`  crons: ${JSON.stringify(w.crons)},  // Cron Triggers: the Worker exports scheduled()`);
     if (w.observability || w.redactQueryStrings) wb.push(`  observability: ${JSON.stringify(observability(w))},`);
@@ -457,7 +487,7 @@ export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] 
   const out = [edge && "url: worker.url", (box || rail) && "box: service.url", shared.length && `apps: { ${shared.join(", ")} }`].filter(Boolean).join(", ");
   lines.push(`export default Alchemy.Stack(`);
   lines.push(`  ${JSON.stringify(c.name)},`);
-  lines.push(`  { providers: ${providers}, state: Alchemy.localState() },`);
+  lines.push(`  { providers: ${providers}, state: ${stateLayer(store)} },`);
   lines.push(`  Effect.gen(function* () {`);
   if (edge && w.build) lines.push(`    yield* Build;`);
   // Vectorize metadata indexes: the properties a query may filter on. Before the Worker:
@@ -468,6 +498,12 @@ export function generateAlchemy(c: RustyBunsConfig, guests: readonly BoxGuest[] 
       lines.push(`    yield* Cloudflare.Vectorize.MetadataIndex(${JSON.stringify(`${name}_${prop}`)}, { indexName: (yield* ${ident(name)}).indexName, propertyName: ${JSON.stringify(prop)}, indexType: ${JSON.stringify(type)} });`);
   }
   if (edge) lines.push(`    const worker = yield* Worker;`);
+  // worker.email: one Email Routing rule per address, its action this Worker's email(). The zone's
+  // Email Routing is switched on outside the stack (the owner's step), so the stack makes only the rules.
+  for (const to of edge ? emailRules(w.email) : []) {
+    const rule = { zone: to.zone, name: `${c.name}: ${to.address}`, matchers: [{ type: "literal", field: "to", value: to.address }] };
+    lines.push(`    yield* Cloudflare.Email.Rule(${JSON.stringify(`EmailTo_${ident(to.address)}`)}, { ...${JSON.stringify(rule)}, actions: [{ type: "worker", value: [worker.workerName] }] });`);
+  }
   // Queues this Worker consumes: its queue() handler gets their batches.
   for (const [name, b] of edge ? Object.entries(bindings) : []) {
     if (b.type !== "queue" || b.consumer === false) continue;

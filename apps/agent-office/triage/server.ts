@@ -29,7 +29,9 @@ import { officeHistory, officeMem } from "../live/mem.ts";
 export { startReaper } from "../live/reaper.ts";
 export { startCiLoop } from "../live/ci-loop.ts";
 import { spread, spreadNow } from "../live/spread.ts";
+import { notYours } from "../live/not-yours.ts";
 export { startSpreadWatch } from "../live/spread.ts";
+export { startChecksWatch } from "../live/checks-done.ts";
 import { officeReload } from "../live/reload.ts";
 import { cpuWatch } from "../live/cpu.ts";
 import type { ContextReply } from "../live/replies.ts";
@@ -107,7 +109,7 @@ export function officeTriage(
       return { status: 200, body: { snapshots } };
     }
     if (p === "/__rb/context") return method === "GET" ? { status: 200, body: (() => { const sessions = meter.scan(projects); const reply = { sessions: sessions.map((c) => ({ ...c, name: nameOf(c) })), lines: sessionLines(sessions), ...context.check(sessions), code: modes.check(sessions), stalled: stalls.check(sessions).stalled.map((x) => x.message) }; return reply satisfies ContextReply; })() } : only("GET");
-    if (p === "/__rb/helpers") return method === "GET" ? { status: 200, body: { ester: helpers.ester.state(), mervin: helpers.mervin.state(), dexter: helpers.dexter.state(), tally: tally(), rings: rings(repoWith(RINGS, [...floors()].map((f) => f.dir))), spread: spread.lines(), steer: steerLine() } satisfies HelpersReply } : only("GET");
+    if (p === "/__rb/helpers") return method === "GET" ? { status: 200, body: { ester: helpers.ester.state(), mervin: helpers.mervin.state(), dexter: helpers.dexter.state(), tally: tally(), rings: rings(repoWith(RINGS, [...floors()].map((f) => f.dir))), spread: [...notYours.lines(), ...spread.lines()], steer: steerLine() } satisfies HelpersReply } : only("GET");
     if (p === "/__rb/line") {
       if (method !== "GET") return only("GET");
       const dir = [...floors()][0]?.dir;

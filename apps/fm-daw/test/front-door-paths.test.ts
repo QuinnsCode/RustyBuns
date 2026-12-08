@@ -19,11 +19,11 @@ const FIRST: Record<PathId, { ready: string; back: string }> = {
   daw: { ready: "!!window.fmdaw && fmdaw.state().tracks.length > 0", back: "#qs-way a[data-to=paths]" },
   // the jam room is a room you share: its lobby asks you to sign in (live), or makes a room as a guest where eqosys
   // won't send anyone back (this test's 127.0.0.1)
-  playground: { ready: "['door-out', 'door-lobby'].some((id) => document.getElementById(id)?.hidden === false)", back: "#qs-way a[data-to=paths]" },
+  playground: { ready: "!document.getElementById('menu')?.hasAttribute('data-wait') && ['door-out', 'door-lobby'].some((id) => document.getElementById(id)?.hidden === false)", back: "#qs-way a[data-to=paths]" },
   // the live show: the Event Planner, on its Party panel's Open as event
-  event: { ready: "!!window.qrooms && !!document.getElementById('event-open')", back: "#qs-back" },
+  event: { ready: "!!window.qrooms && !!document.getElementById('event-open')", back: ".qs-logo" },
   instruments: { ready: "!!window.qdecks && qdecks.start().library.length >= 2", back: "#qs-back" },
-  planner: { ready: "!!window.qrooms && !!qrooms.state()", back: "#qs-back" },
+  planner: { ready: "!!window.qrooms && !!qrooms.state()", back: ".qs-logo" },
   amps: { ready: "!!window.qamp && !!qamp.state().amp", back: "#qs-way a[data-to=paths]" },
   speakers: { ready: "!!window.qspeakers", back: "#qs-way a[data-to=paths]" },
   builder: { ready: "!!window.qbuilder && !!qbuilder.state().probe", back: "#qs-way a[data-to=paths]" },

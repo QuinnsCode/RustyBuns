@@ -89,7 +89,7 @@ export function wallBoard(m: Module) {
   const w = boardWidth(m.panel.hp), h = BOARD_H;
   const pin = (part: string, label: string) => `.${part} > .${label}`;
   return (
-    <board width={`${w}mm`} height={`${h}mm`} pcbPack pcbPackGap={`${m.gap ?? 0.6}mm`}>
+    <board width={`${w}mm`} height={`${h}mm`} pcbPack pcbPackGap={`${m.gap ?? 0.6}mm`} preflightRoutingCheckPolicy="none" minViaHoleDiameter="0.3mm" minViaPadDiameter="0.6mm">
       {m.parts}
 
       {m.panel.jacks.map((j) => (

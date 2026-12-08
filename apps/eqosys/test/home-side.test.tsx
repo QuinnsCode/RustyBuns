@@ -63,7 +63,13 @@ const until = async (what: string, f: () => Promise<unknown> | unknown, ms = 10_
 };
 /** A step that names itself when it doesn't finish, so a hang says where. */
 const step = <T,>(what: string, p: Promise<T>, ms = 15_000) => Promise.race([p, Bun.sleep(ms).then(() => { throw new Error(`stuck: ${what}`); })]);
-const opened = (ws: WebSocket, what: string) => step(what, new Promise((ok, no) => { ws.onopen = ok; ws.onclose = (e) => no(new Error(`${what} closed ${e.code} ${e.reason}`)); }));
+/** A socket's open, read off its state: an open event that fired before anyone listened (Bo's, while Ada's was awaited) still counts (#7169). */
+const opened = async (ws: WebSocket, what: string) => {
+  let closed = "";
+  ws.addEventListener("close", (e) => { closed = `${e.code} ${e.reason}`; });
+  await until(what, () => ws.readyState !== WebSocket.CONNECTING);
+  if (ws.readyState !== WebSocket.OPEN) throw new Error(`${what} closed ${closed}`);
+};
 const sock = (path: string, token: string, origin: string) => new WebSocket(`ws://127.0.0.1:${shell.port}${path}`, { headers: { origin }, protocols: ["eqosys", token] } as never);
 
 test("the home shows your party and your spaces beside your friends, and a space opens on /spaces", async () => {

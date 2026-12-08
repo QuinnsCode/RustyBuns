@@ -1,0 +1,42 @@
+// Every concept lesson, one line each: add yours as its own line, and its id to LESSON_ORDER in concept.ts (that list, not
+// this file, is the order a path shows), then run `bun scripts/learn-heads.ts`. Only that script and tests import this
+// file: menus read CONCEPT_HEADS (heads.ts) and the lesson page loads one body at a time (#7441).
+export { lesson as electron } from "./electron.ts";
+export { lesson as voltageCurrent } from "./voltage-current.ts";
+export { lesson as ohmsLaw } from "./ohms-law.ts";
+export { lesson as seriesParallel } from "./series-parallel.ts";
+export { lesson as decibels } from "./decibels.ts";
+export { lesson as capacitorsRc } from "./capacitors-rc.ts";
+export { lesson as inductorsImpedance } from "./inductors-impedance.ts";
+export { lesson as groundHum } from "./ground-hum.ts";
+export { lesson as opAmp } from "./op-amp.ts";
+export { lesson as buffersGain } from "./buffers-gain.ts";
+export { lesson as toneStack } from "./tone-stack.ts";
+export { lesson as clipping } from "./clipping.ts";
+export { lesson as pedalFloor } from "./pedal-floor.ts";
+export { lesson as powerAmpClasses } from "./power-amp-classes.ts";
+export { lesson as railsHeat } from "./rails-heat.ts";
+export { lesson as tubeOutputStage } from "./tube-output-stage.ts";
+export { lesson as speakerLoad } from "./speaker-load.ts";
+export { lesson as wireAStack } from "./wire-a-stack.ts";
+export { lesson as atoms } from "./atoms.ts";
+export { lesson as bands } from "./bands.ts";
+export { lesson as silicon } from "./silicon.ts";
+export { lesson as doping } from "./doping.ts";
+export { lesson as pnJunction } from "./pn-junction.ts";
+export { lesson as diodeDrop } from "./diode-drop.ts";
+export { lesson as breakdown } from "./breakdown.ts";
+export { lesson as bjt } from "./bjt.ts";
+export { lesson as fet } from "./fet.ts";
+export { lesson as tube } from "./tube.ts";
+export { lesson as softHardClipping } from "./soft-hard-clipping.ts";
+export { lesson as schematicNetlist } from "./schematic-netlist.ts";
+export { lesson as layoutRouting } from "./layout-routing.ts";
+export { lesson as groundPlanes } from "./ground-planes.ts";
+export { lesson as fabFiles } from "./fab-files.ts";
+export { lesson as soldering } from "./soldering.ts";
+export { lesson as boardTest } from "./board-test.ts";
+export { lesson as microcontroller } from "./microcontroller.ts";
+export { lesson as adcDac } from "./adc-dac.ts";
+export { lesson as firmware } from "./firmware.ts";
+export { lesson as midi } from "./midi.ts";

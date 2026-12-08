@@ -105,7 +105,7 @@ Done in #4831: every circuit is a board in `circuits/`, the netlist is read from
 
 - **Every circuit is a `.tsx` board.** The netlist is derived from it, never written twice. Tests check each board plays like its voicing.
 - **A board view in Q Amp:** the schematic and the PCB of the pedal you are playing, its tube or diodes glowing with the signal.
-- **Swap parts and hear it.** Real kit builders put sockets on the clipping diodes and some capacitors so they can try parts. Our board view does the same: click the clipper socket, pick silicon, germanium, LED, MOSFET or none, and hear it while you play. Change a capacitor to tighten the lows. Each change is saved as your version of the board.
+- **Swap parts and hear it.** Real kit builders put sockets on the clipping diodes and some capacitors so they can try parts. Our board view does the same: click the clipper socket, pick silicon, germanium, Schottky, LED, MOSFET or none, and hear it while you play. Change a capacitor to tighten the lows. Each change is saved as your version of the board.
 
 ## 8. From the screen to your hands
 
@@ -132,7 +132,7 @@ What the hardware path needs, for the spike (#4832):
 - **Sockets:** D1, D2 (the clipping diodes) and C4 (the tone cap) have 1.1 mm holes for machined-pin socket strips, and U1 is a DIP-8, so a kit builder can try the same swaps the app offers (#4831).
 - **It still plays like the voicing:** `test/circuit.test.ts` reads the board's own netlist back (9 V and bias as AC ground, the box parts left out, the Drive knob at 0, 0.5 and 1) and compares it with `overdrive()`. It is within 1.6%, and that gap is the Level pot and output cap the voicing doesn't have.
 - **Drill template:** the pot and LED holes come from where their legs sit on the PCB, so the box and the board can't disagree. The footswitch, jacks and DC jack go where kit builders usually put them on a 125B box. Two guesses to check by hand: the 7.5 mm from the pot's legs to its shaft, and the 3PDT lug wiring (#4937).
-- **tscircuit stays parked:** it pins zod 3, so the script installs it in a scratch folder. The Gerber exporter needs a newer helper than tscircuit pins, so it gets its own folder. Rendering takes about 4 seconds, and the files come out the same each time apart from their timestamps.
+- **tscircuit from the workspace:** the script renders with the repo's one zod 4 `@tscircuit/core` and runs the exporters (Gerber, BOM, pick-and-place, SVG) in the same process. Rendering takes about 4 seconds, and the files come out the same each time apart from their timestamps.
 
 **Prices (before ordering; ordering is the owner's, #4937):**
 

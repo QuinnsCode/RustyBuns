@@ -1,8 +1,8 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { addedLines, changedTests, inertFiles, mutate, onlyTests, passesOnBase, ranges, survivors, unrunLines } from "./test-bites.ts";
+import { addedLines, changedTests, inertFiles, journey, limitOf, mutate, onlyTests, passesOnBase, ranges, survivors, underLoad, unrunLines } from "./test-bites.ts";
 
 setDefaultTimeout(30_000);
 
@@ -80,7 +80,9 @@ test("--mutate: a flip the tests check is caught, one they only run survives, an
   writeFileSync(join(repo, "price.test.ts"), `import { expect, test } from "bun:test";\nimport { free, total } from "./price.ts";\ntest("x", () => { expect(total(2, 3)).toBe(5); free(0); });\n`);
 
   const r = await survivors(repo, base, ["price.test.ts"]);
-  expect(r).toEqual({ tried: 2, survived: [{ file: "price.ts", line: 2, now: "export const free = (a: number) => a !== 0;" }] });
+  expect(r).toEqual({ tried: 2, survived: [{ file: "price.ts", line: 2, now: "export const free = (a: number) => a !== 0;" }], late: 0 });
+  // past the --minutes budget no flip starts, and the ones left are counted
+  expect(await survivors(repo, base, ["price.test.ts"], 20, Date.now())).toEqual({ tried: 0, survived: [], late: 2 });
   expect(await Bun.file(join(repo, "price.ts")).text()).toBe(src);
   expect((await git("worktree", "list")).text().trim().split("\n")).toHaveLength(1);
 });
@@ -113,4 +115,16 @@ test("a test file whose diff only touches timeouts, comments or blank lines is s
   for (const [minus, plus, inert] of cases) expect(inertFiles(diff(minus, plus)).has("x.test.ts")).toBe(inert);
   // two files in one diff: only the one with no test body changed is inert
   expect([...inertFiles(diff("// a", "// b") + diff("a()", "b()").replaceAll("x.test.ts", "y.test.ts"))]).toEqual(["x.test.ts"]);
+});
+
+test("--load: a journey test that sleeps near its limit is named under a busy CPU, a quick one isn't", async () => {
+  const repo = mkdtempSync(join(tmpdir(), "bites-load-"));
+  const socket = (body: string) => `import { setDefaultTimeout, test } from "bun:test";\nsetDefaultTimeout(1000);\ntest("x", async () => { const s = Bun.serve({ port: 0, fetch: () => new Response("ok") }); ${body} s.stop(); });\n`;
+  writeFileSync(join(repo, "slow.test.ts"), socket("await Bun.sleep(900);")); // sleep: the fixture's point is to sit near its limit
+  writeFileSync(join(repo, "quick.test.ts"), socket(""));
+  writeFileSync(join(repo, "unit.test.ts"), `import { test } from "bun:test";\ntest("x", () => {});\n`);
+  expect(["slow.test.ts", "quick.test.ts", "unit.test.ts"].filter((f) => journey(readFileSync(join(repo, f), "utf8")))).toEqual(["slow.test.ts", "quick.test.ts"]);
+  expect(limitOf(readFileSync(join(repo, "slow.test.ts"), "utf8"))).toBe(1000);
+  const named = await underLoad(repo, ["slow.test.ts", "quick.test.ts"], 3, 2);
+  expect(named.map((s) => s.file)).toEqual(["slow.test.ts"]);
 });

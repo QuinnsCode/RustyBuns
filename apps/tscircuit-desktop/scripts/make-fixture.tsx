@@ -1,6 +1,6 @@
 // Renders a small real board with tscircuit and saves its Circuit JSON.
 // The Rust and TS analyzers are checked against this exact file.
-import { Circuit } from "tscircuit";
+import { Circuit } from "@tscircuit/core";
 
 const circuit = new Circuit();
 circuit.add(

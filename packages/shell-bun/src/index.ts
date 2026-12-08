@@ -30,7 +30,7 @@ export { vectorize, LocalVectorize, type VectorizeMetric, type VectorizeVector, 
 export { ai, LocalAi } from "./bindings/ai.ts";
 export { browser, LocalBrowser } from "./bindings/browser.ts";
 export { analyticsEngine, LocalAnalyticsEngine, type AnalyticsEngineDataPoint } from "./bindings/analytics.ts";
-export { sendEmail, LocalSendEmail, type EmailBuilder } from "./bindings/email.ts";
+export { sendEmail, LocalSendEmail, inboundEmail, type EmailBuilder, type LocalInbound } from "./bindings/email.ts";
 export { workerLoader, LocalWorkerLoader, LocalWorkerStub, type WorkerCode } from "./bindings/worker-loader.ts";
 export { durableObject, LocalDurableObjectNamespace, LocalDurableObjectState, WebSocketPair, installCloudflareGlobals, type DurableObjectCtor } from "./bindings/durable-object.ts";
 

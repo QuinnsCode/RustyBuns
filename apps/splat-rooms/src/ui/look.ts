@@ -8,8 +8,8 @@ import { check, oneOf } from "@rustybuns/util/guard";
 
 export const LOOKS = ["a", "b", "c", "d"] as const;
 export type Look = (typeof LOOKS)[number];
-/** The judge's pick for round 14; the others stay on the flag. */
-export const DEFAULT_LOOK: Look = "a";
+/** The owner picked c, the dark-glass dossier (#6973); the others stay on the flag. */
+export const DEFAULT_LOOK: Look = "c";
 
 export const lookFrom = (search: string): Look => check(oneOf(LOOKS), new URLSearchParams(search).get("look")) ?? DEFAULT_LOOK;
 
