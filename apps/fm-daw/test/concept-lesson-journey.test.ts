@@ -159,3 +159,20 @@ test.skipIf(!hasChrome)("a lesson whose text doesn't arrive says so, keeps Cmd+K
     expect((await page<{ parts: string[] }>("qlearn.state()")).parts[0]).toBe("wonder");
   } finally { await tab.close(); }
 });
+
+test.skipIf(!hasChrome)("on a phone the Cmd+K button gets off the lesson text while you read down, and comes back going up (#7445)", async () => {
+  const tab = await openTab(chrome.cdp, { w: 360, h: 740 }, true);
+  const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
+  const until = (what: string, expr: string) => waitFor(tab, what, expr, 30_000, undefined, 100);
+  // the button is on screen when nothing under it is hidden: fully past the right edge, or not there to tap
+  const clear = `(() => { const b = document.querySelector(".rb-pal-btn"); const r = b.getBoundingClientRect(); return r.left >= innerWidth || getComputedStyle(b).pointerEvents === "none" && getComputedStyle(b).opacity === "0"; })()`;
+  try {
+    await load(chrome.cdp, tab, `${vite.url}learn.html?lesson=bands`, 0);
+    await until("the bands lesson", "!!window.qlearn && window.qlearn.state().lesson === 'bands' && !!document.querySelector('[data-part=problems]') && !!document.querySelector('.rb-pal-btn')");
+    expect(await page<boolean>(clear)).toBe(false);
+    await page(`document.querySelector('[data-part="problems"]').scrollIntoView()`);
+    await until("the button off the problems' text", clear);
+    await page(`scrollBy(0, -200)`);
+    await until("the button back on the way up", `!(${clear})`);
+  } finally { await tab.close(); }
+});

@@ -1142,11 +1142,11 @@ Learn's second Explore track: six short lessons on circuits, each with a toy. Gi
 
 ### Learn Explore: Make a board
 
-Learn's Explore track for making boards, for kids to high school: five short lessons on Q Dist, our real distortion pedal board. Pick a net and see which pins it joins, then the copper that really joins them. Lay the board's own copper one net at a time and watch the dashed "still to join" lines go. Show the top or bottom copper, turn the board over and find its vias. Take the board apart into the files a factory gets: the outline, each copper layer and the holes. Heat a solder joint past its melting point and watch the solder flow round the leg, then set solid. The soldering lesson starts with the safety lines, and it explains rather than sends anyone to an iron. Each lesson ends with a Try it in Q Builder and "Want the real version?", a link to its Computer engineering lesson. No account needed.
+Learn's Explore track for making boards, for kids to high school: six short lessons on Q Dist, our real distortion pedal board. Pick a net and see which pins it joins, then the copper that really joins them. Lay the board's own copper one net at a time and watch the dashed "still to join" lines go. Show the top or bottom copper, turn the board over and find its vias. Take the board apart into the files a factory gets: the outline, each copper layer and the holes. Heat a solder joint past its melting point and watch the solder flow round the leg, then set solid. The soldering lesson starts with the safety lines, and it explains rather than sends anyone to an iron. Then test the board with the power off: put a meter's two probes on two pads and it beeps when copper joins them, and a blob of solder across two pads makes 9 V to ground beep where it never should. Each lesson ends with a Try it in Q Builder and "Want the real version?", a link to its Computer engineering lesson. No account needed.
 
 <details><summary>More</summary>
 
-- The lessons are `src/learn/explore/schematic.ts`, `route.ts`, `layers.ts`, `fab.ts` and `solder.ts` in `apps/fm-daw`, on the `explore-boards` card. Their toys are `toy-nets`, `toy-route`, `toy-layers`, `toy-films` and `toy-melt`. The four board toys draw Q Dist's kit files through the board lessons' reader (`q-dist.ts`), with `boardView` in `toy-kit.ts`.
+- The lessons are `src/learn/explore/schematic.ts`, `route.ts`, `layers.ts`, `fab.ts`, `solder.ts` and `test.ts` in `apps/fm-daw`, on the `explore-boards` card. Their toys are `toy-nets`, `toy-route`, `toy-layers`, `toy-films`, `toy-melt` and `toy-beep`. The five board toys draw Q Dist's kit files through the board lessons' reader (`q-dist.ts`), with `boardView` in `toy-kit.ts`.
 - The journey test walks the first lesson from the card: `test/explore-journey.test.ts`.
 
 </details>
@@ -1391,6 +1391,30 @@ Each QDJs deck is a control surface. Press **Edit layout** (the pencil over a de
 - MIDI learn pairs a controller with a signal (`A: play`), not with a spot on the screen, so a pairing keeps working wherever the control sits. Pairings learned before this move across once.
 - One guard (`DeckLayout`) reads a layout in the browser and on the Worker (`GET`/`PUT /deck-layout`, `src/layout-store.ts`). A layout of the wrong shape reads as the default.
 - `qdecks.layout()` and `qdecks.editLayout(side, on)` are for probes. `test/deck-layout.test.ts` moves PLAY in Edit layout, reloads, and checks that PLAY stayed where it was put and still plays.
+
+</details>
+
+### Leave the QDJs decks
+
+**Leave the decks** sits at the bottom right of the decks. On a phone it is a bar along the bottom that stays in reach as you scroll. Press it and the page asks "Leave the decks? Your music keeps playing.", with **Leave** and **Stay**. Esc and the × at the top ask the same question. A second Esc, or Enter, leaves, so you can leave from the keyboard quickly.
+
+<details><summary>More</summary>
+
+- Leaving only hides the decks. A playing deck plays on, and in a room the PA still carries it. The ask is in the page, never a browser dialog (`asking` in `apps/fm-daw/src/dj/panel.ts`).
+- `test/dj-leave-page.test.ts` presses Leave, then Stay, then Leave and Leave, and then Esc twice.
+
+</details>
+
+### Build your own mixer face on the QDJs
+
+The Qone mixer is a control surface too. Press **Edit layout** (the pencil over the mixer) and its controls stop working while you move them. Drag one to move it, pull its corner to resize it, or press its × to take it off. Take it back from the tray, as on the decks. **Reset** brings back the mixer as it was. The mixer's layout is its own, kept on your account when you are signed in and in this browser when you are not. On a phone the mixer is scaled to the screen's width, and the page scrolls down.
+
+<details><summary>More</summary>
+
+- Every control is a signal (`ch2-fader`, `ch1-low`, `f1-freq`, `crossfader`, `master`, and more), listed in `apps/fm-daw/src/dj/mixer-surface.ts`. The default layout is the face as it stood before, measured at 1440 × 1000. The black panel, the filters' frames and the crossfader's bed are plates: they move like controls and sit under them.
+- The deck and the mixer share one kit. `surface()` in `src/dj/surface.ts` makes the signals, guard and default for each, and `keepLayout` and `mountSurface` in `src/dj/surface-face.ts` keep a layout and draw its editor. The guard reads a layout on the Worker too (`GET`/`PUT /mixer-layout`).
+- MIDI learn pairs a mixer control by its signal (`mixer: ch2-fader`, a switch's positions `mixer: ch2-xf: OFF`). Pairings learned before this move across once. The sound and the 3D mixer are unchanged.
+- `qdecks.mixerLayout()` and `qdecks.editMixer(on)` are for probes. `test/mixer-layout.test.ts` moves channel 2's fader in Edit layout, reloads, and checks that it stayed where it was put and still turns channel 2 down.
 
 </details>
 

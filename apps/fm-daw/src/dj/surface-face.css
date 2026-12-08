@@ -1,16 +1,18 @@
-/* the deck as a control surface (surface.ts, surface-face.ts): each control in a slot at its x, y, w, h in deck px, the
+/* a deck or the mixer as a control surface (surface.ts, surface-face.ts): each control in a slot at its x, y, w, h in face px, the
    whole face scaled to fit its room (on a phone, its width); Edit layout lays a grip over each, and the tray holds what's off */
 .dj-face-bar { display: flex; align-items: center; gap: 6px; flex: none; min-width: 0; }
 :is(#dj, #surface) .dj-face-bar button { min-height: 26px; min-width: 26px; padding: 0 6px; font-size: 12px; }
 :is(#dj, #surface) .dj-face-bar .dj-edit-reset, .dj-tray { display: none; }
-:is(#dj, #surface) .dj-deck.editing .dj-edit-reset { display: inline-flex; }
-.dj-deck.editing .dj-tray { display: flex; flex: 1; min-width: 0; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
+:is(#dj, #surface) .dj-surface.editing .dj-edit-reset { display: inline-flex; }
+.dj-surface.editing .dj-tray { display: flex; flex: 1; min-width: 0; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
 .dj-face-bar .dj-edit-reset { margin-left: auto; }
 :is(#dj, #surface) .dj-chip { flex: none; cursor: grab; touch-action: none; border-style: dashed; }
 .dj-ghost { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; margin: -14px 0 0 -40px; padding: 6px 10px; border-radius: 8px; background: var(--qs-main); color: var(--qs-on-main); font: 600 12px var(--q-thin); white-space: nowrap; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5); }
 .dj-stage { position: relative; flex: 1; min-height: 0; }
 .dj-face { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-.dj-slot { position: absolute; box-sizing: border-box; display: grid; min-width: 0; min-height: 0; }
+.dj-slot { position: absolute; z-index: 1; box-sizing: border-box; display: grid; min-width: 0; min-height: 0; }
+/* a plate (a panel, a frame) sits under the controls on it */
+.dj-slot[data-kind="plate"] { z-index: 0; }
 .dj-slot > :not(.dj-grip) { grid-area: 1 / 1; width: 100%; height: 100%; box-sizing: border-box; min-width: 0; min-height: 0; }
 :is(#dj, #surface) .dj-slot > button { min-height: 0; min-width: 0; padding: 0; }
 :is(#dj, #surface) .dj-slot > .dj-loop, #dj .dj-slot > .dj-hot { font-size: 12px; }
@@ -25,6 +27,6 @@
 /* Edit layout: the controls stop playing; a grip over each moves it, its corner resizes it, its × takes it off */
 .dj-grip { position: absolute; inset: 0; z-index: 2; border: 1px dashed var(--qs-main); border-radius: 4px; background: color-mix(in srgb, var(--qs-main) 14%, transparent); cursor: move; touch-action: none; }
 .dj-grip:hover { background: color-mix(in srgb, var(--qs-main) 26%, transparent); }
-:is(#dj, #surface) .dj-grip-x { position: absolute; right: -7px; top: -7px; width: 16px; height: 16px; min-width: 0; min-height: 0; padding: 0; border-radius: 50%; background: var(--qs-main); border-color: var(--qs-main); color: var(--qs-on-main); box-shadow: none; }
+:is(#dj, #surface) .dj-face .dj-grip > button.dj-grip-x { position: absolute; right: -7px; top: -7px; width: 16px; height: 16px; min-width: 0; min-height: 0; padding: 0; border-radius: 50%; background: var(--qs-main); border-color: var(--qs-main); color: var(--qs-on-main); box-shadow: none; }
 .dj-grip-size { position: absolute; right: -4px; bottom: -4px; width: 10px; height: 10px; border-radius: 3px; background: var(--qs-main); cursor: nwse-resize; }
 .dj-deck.editing .dj-wheel { cursor: move; }

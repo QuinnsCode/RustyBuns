@@ -23,6 +23,7 @@ import { lesson as route } from "./explore/route.ts";
 import { lesson as layers } from "./explore/layers.ts";
 import { lesson as fab } from "./explore/fab.ts";
 import { lesson as solder } from "./explore/solder.ts";
+import { lesson as boardTest } from "./explore/test.ts";
 import { lesson as sound } from "./explore/sound.ts";
 import { lesson as mic } from "./explore/mic.ts";
 import { lesson as gain } from "./explore/gain.ts";
@@ -56,7 +57,7 @@ export const EXPLORE_LESSONS: readonly ExploreLesson[] = [
   electricity, conductors, silicon, diode, squash,
   pushFlow, resistor, rowSide, capacitor, decibels, speaker,
   // Make a board (#7423)
-  schematic, route, layers, fab, solder,
+  schematic, route, layers, fab, solder, boardTest,
   // Make it loud (#7422)
   sound, mic, gain, hum, filter,
 ];

@@ -30,7 +30,9 @@ import { bars, coastTau, flickSpeed, FLICK_WINDOW_MS, overTone, peakLevels, TURN
 import { ACTION_LABEL, ACTIONS, actionOf, bindKey, deckAction, DEFAULT_PREFS, FAST_TIMES, keyName, keysOf, loadPrefs, NUDGE_MS, savePrefs, TONE_LUT, TONE_STEPS, type Action, type Prefs } from "./prefs.ts";
 import { Jog, playerFace } from "./player-panel.ts";
 import { mountMidi, type MidiPanel } from "./midi.ts";
-import { keepDeckLayout, type LayoutKeeper } from "./surface-face.ts";
+import { keepLayout, type LayoutKeeper } from "./surface-face.ts";
+import { DECK, type SignalId } from "./surface.ts";
+import { MIXER, type MixerSignalId } from "./mixer-surface.ts";
 import { button, el, svg } from "./dom.ts";
 import { loadShelf, saveShelf, shelveTube, TubeDeck, tubeTitle, tubeVolume, videoId, type Shelved } from "./youtube.ts";
 import { CRATE_MAX, forgetTrack, keepTrack, keptTracks } from "./crate.ts";
@@ -63,6 +65,7 @@ const ICON = {
   rec: svg('<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4" fill="currentColor"/>'),
   radio: svg('<path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/>'),
   copy: svg('<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>'),
+  out: svg('<path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>'),
   hand: svg('<path d="M18 11V6a2 2 0 0 0-4 0v5"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>'),
 };
 
@@ -154,8 +157,11 @@ export interface DecksPanel {
   /** The sound card in and out (io.ts): the master to an output, a line in on channel 1 or 4. */
   io: DeckIo;
   /** The deck layout both decks share (surface.ts), and Edit layout on deck `side`. */
-  layout: LayoutKeeper;
+  layout: LayoutKeeper<SignalId>;
   editLayout(side: Side, on?: boolean): boolean;
+  /** The mixer's layout (mixer-surface.ts), and Edit layout on it. */
+  mixerLayout: LayoutKeeper<MixerSignalId>;
+  editMixer(on?: boolean): boolean;
 }
 
 /** A let-go of the close-up slower than this (CSS px a second) stops dead, as a slow drag always has. */
@@ -172,7 +178,9 @@ interface Coast { v: number; end: number; vinyl: boolean; last: number; toPlay: 
 /** Mount the decks on the page, closed. `ctx` is the page's audio; `onToggle` hears it open and close. */
 export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggle?: (open: boolean) => void; startOpen?: boolean; room?: DeckRoom; /** The eqosys account the deck layout is kept on (signed out: this browser only). */ account?: { token: () => string | null; ready?: Promise<unknown> } }): DecksPanel {
   /** The deck layout (surface.ts), one for both decks: here at once, on the account once it answers. */
-  const layout = keepDeckLayout(o.account);
+  const layout = keepLayout(DECK, o.account);
+  /** The mixer's layout (mixer-surface.ts), kept the same way. */
+  const mixerLayout = keepLayout(MIXER, o.account);
   const decks = new Decks(o.ctx), room = o.room ?? null;
   /** Someone else's deck on `side`, or null when it's yours or free. */
   const far = (side: Side) => room?.booth.sides[side] ?? null;
@@ -189,14 +197,14 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
   root.hidden = true;
   const head = el("header");
   const title = el("h2", {}, "QDJs <small>+ Qone mixer</small>");
-  const closeB = button(ICON.x, "Back to the room (Esc)", "dj-close");
+  const closeB = button(ICON.x, "Leave the decks (Esc)", "dj-close");
   const peopleB = button(ICON.users, "Who may play the decks: add the DJ for the night", "dj-people-open");
   const people = el("div", { class: "dj-people", role: "dialog", "aria-label": "Who may play the decks" });
   people.hidden = true;
   peopleB.hidden = !room;
   peopleB.addEventListener("click", () => { people.hidden = !people.hidden; drawPeople(); });
   const tools = el("div", { class: "dj-head-tools" });
-  const midi = mountMidi({ root, jogs: () => jogs, signals: () => players.flatMap((p) => p.signals), flash: (t) => flash(t) });
+  const midi = mountMidi({ root, jogs: () => jogs, signals: () => players.flatMap((p) => p.signals), mixer: () => mixer.signals, flash: (t) => flash(t) });
   // the two ways music comes on: a file from this computer, or a YouTube link (played in YouTube's own player)
   const src = el("div", { class: "dj-src" });
   const add = button(ICON.music, "Add music from this computer (mp3, wav, m4a, ogg, flac): it stays on this computer", "dj-add");
@@ -470,13 +478,22 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
   libB.addEventListener("click", () => { lib.hidden = !lib.hidden; libB.classList.toggle("on", !lib.hidden); });
   const count = libB.querySelector(".dj-count")!;
   const note = el("p", { class: "dj-note", role: "status" });
-  root.append(head, lib, zoomBox, tabs, row, note);
+  // the way out, at the bottom: Leave the decks asks first, in the page (Esc too; a second Esc or Enter leaves)
+  const foot = el("footer", { class: "dj-foot" });
+  const leaveB = button(`${ICON.out}<span>Leave the decks</span>`, "Leave the decks (Esc)", "dj-leave");
+  const ask = el("div", { class: "dj-ask", role: "alertdialog", "aria-label": "Leave the decks?" });
+  ask.hidden = true;
+  const askWords = el("span", {}, "<b>Leave the decks?</b> <small>Your music keeps playing.</small>");
+  const askLeave = button("Leave", "Leave the decks (Enter or Esc)", "dj-ask-leave"), askStay = button("Stay", "Stay at the decks", "dj-ask-stay");
+  ask.append(askWords, askLeave, askStay);
+  foot.append(leaveB, ask);
+  root.append(head, lib, zoomBox, tabs, row, note, foot);
   (o.parent ?? document.body).append(root);
 
   // ---- the mixer (mixer-panel.ts): a deck someone else plays dims its channel
   const quant = button(ICON.magnet, "Quantize: cues and loops land on the beat", "dj-quant on");
   quant.addEventListener("click", () => { decks.quantize = !decks.quantize; });
-  const mixer = mountMixer(decks.mixer, { far: (ch) => DECK_CHANNEL.some((c, side) => c === ch && !!far(side as Side)), extra: [quant] });
+  const mixer = mountMixer(decks.mixer, { layout: mixerLayout, far: (ch) => DECK_CHANNEL.some((c, side) => c === ch && !!far(side as Side)), quantize: quant });
 
   // ---- the two players (player-panel.ts)
   const jogs = [new Jog(decks.decks[0], o.ctx), new Jog(decks.decks[1], o.ctx)] as const;
@@ -1002,7 +1019,8 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
       e.preventDefault(); e.stopPropagation();
       return;
     }
-    if (e.code === "Escape") { if (!prefsBox.hidden) { prefsBox.hidden = true; prefsB.classList.remove("on"); } else close(); e.preventDefault(); return; }
+    if (e.code === "Escape") { if (!prefsBox.hidden) { prefsBox.hidden = true; prefsB.classList.remove("on"); } else if (!ask.hidden) close(); else asking(true); e.preventDefault(); return; }
+    if (!ask.hidden && (e.code === "Enter" || e.code === "NumpadEnter") && document.activeElement !== askStay) { close(); e.preventDefault(); e.stopPropagation(); return; }
     const a = actionOf(prefs, e.code);
     if (!a) return;
     e.preventDefault(); e.stopPropagation();
@@ -1072,8 +1090,12 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
   }
 
   function open() { if (!root.hidden) return; root.hidden = false; void o.ctx.resume(); o.onToggle?.(true); }
-  function close() { if (root.hidden) return; root.hidden = true; o.onToggle?.(false); }
-  closeB.addEventListener("click", close);
+  function close() { if (root.hidden) return; asking(false); root.hidden = true; o.onToggle?.(false); }
+  /** The in-page "Leave the decks?" up or down: the button gives way to it, and it starts on Leave. */
+  function asking(on: boolean) { ask.hidden = !on; leaveB.hidden = on; if (on) askLeave.focus(); }
+  for (const b of [closeB, leaveB]) b.addEventListener("click", () => asking(true));
+  askLeave.addEventListener("click", close);
+  askStay.addEventListener("click", () => { asking(false); leaveB.focus(); });
   if (o.startOpen) open();
   void raf;
   return { decks, press, heard, view, open, close, isOpen: () => !root.hidden, load: (side, name, bytes) => load(side, name, bytes), library: () => shelf.map((s) => s.track.name), waiting: () => ({ names: waiting.map((f) => f.name), reading: reading?.name ?? null }), demos, jogs, midi,
@@ -1081,6 +1103,8 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
     tube: (side, link) => { const id = videoId(link); return id ? putTube(side, id) : Promise.resolve(false); },
     layout,
     editLayout: (side, on) => { const p = players[side]; if (on !== undefined) p.edit(on); return p.editing(); },
+    mixerLayout,
+    editMixer: (on) => { if (on !== undefined) mixer.edit(on); return mixer.editing(); },
     shelf: () => tubeShelf,
     addTube: async (link) => { const id = videoId(link); if (!id) return false; await addTube(id); return true; },
     tubes: () => tubes.map((t) => (t ? { id: t.id, title: t.title, pos: t.pos(), playing: t.isPlaying() } : null)),
