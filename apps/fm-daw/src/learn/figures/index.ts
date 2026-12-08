@@ -38,6 +38,9 @@ export const FIGURES = {
   "toy-filter": () => import("./toy-filter.ts"),
   // the Tour (#7509): one riff seen five ways, for "Every dimension"
   "riff-five": () => import("./riff-five.ts"),
+  // the Tour (#7509): Q Dist to stomp and hear, and its parts list on the board, for "Build the pedal you played"
+  "pedal-play": () => import("./pedal-play.ts"),
+  "pedal-parts": () => import("./pedal-parts.ts"),
   "atom-shells": () => import("./atom-shells.ts"),
   "hydrogen-levels": () => import("./hydrogen-levels.ts"),
   "level-splitting": () => import("./level-splitting.ts"),
@@ -71,6 +74,8 @@ export const FIGURES = {
   "tube-push-pull": () => import("./tube-push-pull.ts"),
   "speaker-impedance": () => import("./speaker-impedance.ts"),
   "stack-wiring": () => import("./stack-wiring.ts"),
+  // the Tour (#7509): the stack you wired, on a stage, heard from where you stand, for "Stack it"
+  "stack-stage": () => import("./stack-stage.ts"),
   "opamp-seesaw": () => import("./opamp-seesaw.ts"),
   "buffer-load": () => import("./buffer-load.ts"),
   "tone-bend": () => import("./tone-bend.ts"),

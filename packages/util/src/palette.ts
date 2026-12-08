@@ -131,11 +131,16 @@ export function mountPalette(o: PaletteOptions = {}): Palette {
     document.body.append(b);
     // On a phone it would sit on the text you read (#7445): scrolling down the page tucks it away, scrolling up or
     // the top of the page brings it back, as a phone browser does its toolbar. A page that doesn't scroll keeps it.
-    let last = window.scrollY;
+    // The page getting shorter above you (a figure freed off screen) moves scrollY up too, through scroll anchoring:
+    // that isn't the reader going back up, so a step up while the page's height changed leaves it tucked (#7533).
+    const tall = () => document.documentElement.scrollHeight;
+    let last = window.scrollY, h = tall();
     window.addEventListener("scroll", () => {
-      const y = window.scrollY;
+      const y = window.scrollY, now = tall(), same = now === h;
+      h = now;
       if (Math.abs(y - last) < 8) return;
-      b.classList.toggle("away", y > last && y > 40);
+      if (y > last) b.classList.toggle("away", y > 40);
+      else if (same || y <= 40) b.classList.remove("away");
       last = y;
     }, { passive: true });
   }
