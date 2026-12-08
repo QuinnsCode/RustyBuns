@@ -4,7 +4,9 @@
   --signal: 0; position: relative; width: min(940px, 100%); justify-self: center; border-radius: 12px; overflow: visible;
   background: #05080a; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
 }
-.board-top { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; color: var(--dim); background: rgba(255, 255, 255, 0.03); border-bottom: 1px solid rgba(255, 255, 255, 0.06); border-radius: 12px 12px 0 0; }
+.board-top { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; color: var(--dim); background: rgba(255, 255, 255, 0.03); border-radius: 12px 12px 0 0; }
+/* The divider under the bar is its own unrounded line: a bottom border on a rounded box is a fingernail. */
+.board-top::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: rgba(255, 255, 255, 0.06); pointer-events: none; }
 .board-title { font: 600 0.82rem/1 var(--silk); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink); white-space: nowrap; }
 .board-hint { flex: 1; min-width: 0; font: 500 11px/1.2 var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .board-view .modes .icon-btn:disabled { opacity: 0.35; cursor: default; }
