@@ -79,7 +79,9 @@ export const mount: MountFigure = (el, { still }) => {
       const mark = (v: number, name: string, below = false) => {
         g.setLineDash([4, 4]); g.strokeStyle = COLOR.dim;
         g.beginPath(); g.moveTo(cx0, zero - v * k); g.lineTo(cx1, zero - v * k); g.stroke(); g.setLineDash([]);
-        text(g, name, cx1 - 4, zero - v * k + (below ? 13 : -4), { align: "right", size: 11, color: COLOR.dim });
+        // a short plot leaves no room between this line and 0 V: the words go under the 0 V line
+        const y = below && v * k < 17 ? zero + 13 : zero - v * k + (below ? 13 : -4);
+        text(g, name, cx1 - 4, y, { align: "right", size: 11, color: COLOR.dim });
       };
       if (hz > 0 && peak > 0) {
         mark(peak, `peak ${peak.toFixed(1)} V`);

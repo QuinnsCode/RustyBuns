@@ -190,7 +190,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     ctx.fillStyle = pal.text;
     ctx.textAlign = "left";
     ctx.textBaseline = "bottom";
-    ctx.fillText(`63.2 % = ${v1.toFixed(2)} V at 1τ`, X(1) + 8, Y(v1) - 4);
+    ctx.fillText(`63.2 % = ${v1.toFixed(2)} V at 1τ`, X(1) + 12, Y(v1) - 4);
     if (phase() < 5) dot(ctx, X(phase()), Y(vNow()), 5, pal.hole);
     else {
       ctx.fillStyle = pal.soft;
