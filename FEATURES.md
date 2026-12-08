@@ -1139,6 +1139,17 @@ The Tour page "Every dimension" plays one guitar riff and shows it five ways at 
 
 </details>
 
+### The Qollab Studio Tour: Stack it
+
+The Tour page "Stack it" lets you wire a speaker stack and then stand in front of it. Pick a box, one to four of them, series or parallel, on the tube head or the rack amp. The load, the watts, each box's share, the power from the wall and the heat change as you wire it, and a wrong load goes quiet with a warning. Turn the master, slide where you stand from 1 m to 40 m, and tap Play the riff: the level at your spot, how late the sound arrives and how long your ears would last there change as you walk back. The stops between go through the speaker as a load, wiring a stack, the tube output stage, power amp classes, and rails and heat, each a Learn figure with its lesson. The page ends in the Event Planner.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/stack-it.ts`. The hero and the last stop are the Learn figure `stack-stage` (`src/learn/figures/stack-stage.ts`). It builds on `stackLoad` from `stack-wiring.ts`, the gear package's own sums. The level is the catalog's sensitivity plus 10·log10 of each box's watts and of the box count, minus 20·log10 of the distance, held at maxSpl. The wall draw is the catalog's idle draw plus the speakers' watts over a typical efficiency (½ for the tube head, ⅘ for the rack amp). The 3D boxes and amps are `@rustybuns/models/gear`.
+- Presets: `data-box`, `data-count`, `data-wiring`, `data-amp`, `data-master` and `data-stand`. `data-state` on the host reads them back. The journey test is `test/tour-stack-it.test.ts`.
+
+</details>
+
 ### Learn Explore: What's inside a part
 
 Learn's first Explore track, for kids to high school: five short lessons, each built round one toy you play with. Push electrons round a loop of wire and light a lamp. Put copper, silicon or plastic between a battery's ends and see which lets electrons through. Warm silicon, or swap in phosphorus or boron, and watch electrons and holes get loose. Light an LED the right way round, then turn it round and it stays dark. Turn up a drive pedal's diodes on a guitar-like wave and hear it distort. Short words, no formulas, every picture that is not to scale says so, and each lesson ends with "Want the real version?", a link to the full lesson it is the young twin of. No account needed.
