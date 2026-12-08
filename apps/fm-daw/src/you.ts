@@ -3,8 +3,9 @@
 // Signed in, it is kept on your eqosys account (layout-store.ts, `/you`), so it follows you to another computer;
 // signed out, in this browser (you-keep.ts). Your sound card and MIDI ports are this computer's hardware and stay in
 // this browser. Pure: the Worker reads it too.
-import { check, num, obj, oneOf, str, type Guard, type Of } from "@rustybuns/util/guard";
+import { arr, check, num, obj, oneOf, str, type Guard, type Of } from "@rustybuns/util/guard";
 import { Graphics } from "./studio/graphics.ts";
+import { INTERESTS, WHO } from "./join-picks.ts";
 
 export const THEMES = ["system", "light", "dark"] as const;
 export type Theme = (typeof THEMES)[number];
@@ -31,6 +32,12 @@ export const You = obj({
   ceiling: oneOf(PEER_STEPS, PEER_DEFAULT),
   /** The 3D rooms' graphics knobs, or null for the page's own pick (high, or low on a phone). */
   graphics,
+  /** What you said you are into on the first-visit join (join-picks.ts), any number; editable in You > Interests. */
+  interests: arr(oneOf(INTERESTS), INTERESTS.length, { drop: true }),
+  /** Who you play with, or "" until you say. */
+  who: oneOf(["", ...WHO], ""),
+  /** When you answered (or skipped) the join (ms): 0 means it hasn't asked yet, so it asks once. */
+  joined: num(0, Number.MAX_SAFE_INTEGER, 0),
   /** When this was last changed (ms): the newer of this browser's and the account's wins. 0: never. */
   at: num(0, Number.MAX_SAFE_INTEGER, 0),
 });
@@ -38,7 +45,7 @@ export type You = Of<typeof You>;
 
 /** Characters a saved record may take on the way in. */
 export const YOU_MAX = 2048;
-export const defaultYou = (): You => ({ show: "", theme: "system", font: DEFAULT_FONT, music: 1, crowd: 1, ceiling: PEER_DEFAULT, graphics: null, at: 0 });
+export const defaultYou = (): You => ({ show: "", theme: "system", font: DEFAULT_FONT, music: 1, crowd: 1, ceiling: PEER_DEFAULT, graphics: null, interests: [], who: "", joined: 0, at: 0 });
 /** Whatever was stored or sent, whole: a missing or wrong field takes its default. */
 export const youOf = (v: unknown): You => check(You, v) ?? defaultYou();
 

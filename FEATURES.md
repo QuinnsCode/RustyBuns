@@ -1400,7 +1400,7 @@ While the jam room works out who you are, the card already shows the panel you a
 
 ### Your own settings in one You menu, on your account
 
-Every Qollab Studio page with the top bar has one chip in the top-right corner: your initial and a short show name. Press it to open your own settings in five sections: Sound, Controls, Look, Character and Plug in. Each section has its own name as its title. The pause menu in the jam room has one **You** entry for it. The room's setup (studio, speakers, tops, password) is the owner's alone. It stays in the room's **Room** box.
+Every Qollab Studio page with the top bar has one chip in the top-right corner: your initial and a short show name. Press it to open your own settings in six sections: Sound, Controls, Look, Character, Interests and Plug in. Each section has its own name as its title. The pause menu in the jam room has one **You** entry for it. The room's setup (studio, speakers, tops, password) is the owner's alone. It stays in the room's **Room** box.
 
 <details><summary>More</summary>
 
@@ -1409,6 +1409,18 @@ Every Qollab Studio page with the top bar has one chip in the top-right corner: 
 - The show name has 3 to 8 letters. Until you pick one, the chip shows the first 8 letters of your name. On a phone, the chip shows only your initial.
 - The settings that had their own keys before (light or dark, font, music and crowd levels, voice ceiling, graphics) are read in once and then deleted.
 - `qjam.you()` reads or opens the menu. `test/you-menu-journey.test.ts` opens it, moves the music level, reloads, and checks that the level is still set.
+
+</details>
+
+### A new account says what it's into and walks into a room that fits
+
+The first time a new account opens the Green Room or the studio door, Qollab Studio asks two short questions before anything else. **What are you into?** (Make beats, Mix, DJ, Play in a band, Sing, Guitar and pedals, Learn the gear, Host nights, Stream a show: any number) and **Who with?** (Just me, Friends, A class, A crowd: one). Then **Rooms for you** shows two or three ready-made rooms that fit, each with its picture and what's in it, and **See all**. Pick one and you walk into a room of your own there. **Skip** on the first question closes it for good. Change your answers any time in **You > Interests**, or Cmd+K **Change my interests**.
+
+<details><summary>More</summary>
+
+- Which rooms, things to add and lesson each interest leads to is one table, `apps/fm-daw/src/join-picks.ts`: beats to the console room; mix to the mixing room (the console room until #7530 adds it, `MIX_ROOM`); DJ to the desert; band and sing to the live room and the desk concert; guitar to the live room and the gear room; learn to the gear room and lesson 1; host to the desert and the orchestra room; stream to the sound stage. Who with breaks a tie. The things to add are plain ids for now (`drum-machine`, `decks`, `qdaw-screen`...): #7529's catalog (`src/studio/addables.ts`) names them.
+- The answers (`interests`, `who`, and `joined`, when you answered or skipped) are in your You record (`src/you.ts`), on your account. It asks only when your account has answered and says you never have, so a second computer doesn't ask again.
+- The flow is `src/join-flow.ts`; `qjoin.state()` and `qjoin.open()` are its probe handle. `test/join-journey.test.ts` picks, sees the rooms, walks in and skips, at phone, tablet and laptop sizes.
 
 </details>
 
