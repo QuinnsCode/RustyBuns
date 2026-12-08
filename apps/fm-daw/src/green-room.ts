@@ -30,6 +30,7 @@ import { followTheme } from "./ui/theme.ts";
 import { loadFont, wearFont } from "./studio/font-pick.ts";
 import { keepScheme } from "./scheme-client.ts";
 import { schemePicker } from "./scheme-picker.ts";
+import { joinOnce } from "./join-flow.ts";
 
 followTheme();
 wearFont(loadFont(), false);
@@ -585,6 +586,8 @@ const drawChip = () => eq.accountChip(chip, { onSignIn: () => { drawName(); void
 drawName(); draw(); drawLearn(); drawEvent(); drawLesson(); drawChip();
 void eq.ready.then(() => { drawName(); if (!eq.login()) location.replace(MAP); });
 void pull(); void loadSaved(); void loadRooms(); void drawOnNow();
+// a new account is asked what it's into, and walked into a room that fits, once (src/join-flow.ts)
+void joinOnce({ token, ready: eq.ready });
 
 // ---- the harness: what the page shows, in words, for the journey test and `bun run probe` ----
 const harness = {

@@ -76,7 +76,7 @@ async function wayIn(tab: Awaited<ReturnType<typeof openTab>>, w: number, h: num
 
   // You, beside the room pill: five sections, each by its own name, and the panel inside the screen
   await page(`(document.getElementById("qs-you").click(), 1)`);
-  expect(await page<string[]>(`[...document.querySelectorAll("#qs-you-panel .tab")].map((t) => t.title)`)).toEqual(["Sound", "Controls", "Look", "Character", "Plug in"]);
+  expect(await page<string[]>(`[...document.querySelectorAll("#qs-you-panel .tab")].map((t) => t.title)`)).toEqual(["Sound", "Controls", "Look", "Character", "Interests", "Plug in"]);
   const you = await box("qs-you-panel");
   expect(you.x).toBeGreaterThanOrEqual(0);
   expect(you.x + you.w).toBeLessThanOrEqual(w);
