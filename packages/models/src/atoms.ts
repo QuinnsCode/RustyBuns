@@ -118,9 +118,10 @@ const ANGULAR: ((x: number, y: number, z: number) => number)[][] = [
 /** Which of a subshell's orbitals each electron goes in: one in each before any pairs up (Hund's rule). */
 const orbitalsFor = (l: number, count: number) => Array.from({ length: count }, (_, i) => i % (2 * l + 1));
 
-/** A point drawn from one orbital: radius from its radial density's table, direction by rejection from its lobes. */
-function sampler(n: number, l: number, zeff: number) {
-  const rMax = meanRadius(n, l, zeff) * 4 + BOHR, bins = 512, cdf = new Float64Array(bins + 1);
+/** A point drawn from one orbital: radius from its radial density's table, direction by rejection from its lobes.
+ *  Radii stop at `rMax` Å (default four mean radii and a Bohr radius, past nearly all of it). */
+function sampler(n: number, l: number, zeff: number, rMax = meanRadius(n, l, zeff) * 4 + BOHR) {
+  const bins = 512, cdf = new Float64Array(bins + 1);
   for (let i = 1; i <= bins; i++) cdf[i] = cdf[i - 1]! + radialDensity(n, l, zeff, ((i - 0.5) / bins) * rMax);
   const total = cdf[bins]!;
   return (rnd: () => number, m: number, out: THREE.Vector3) => {
@@ -247,6 +248,44 @@ export function atom(opts: AtomOptions): AtomModel {
   }
   group.add(cloud);
   return { group, element: info, protons: info.z, neutrons: A - info.z, electrons: shells.reduce((s, x) => s + x.electrons, 0), shells, unit: "Å" };
+}
+
+export interface OrbitalOptions {
+  /** Principal quantum number, 1 up. */
+  n: number;
+  /** 0 s, 1 p, 2 d; below `n`. */
+  l: number;
+  /** Which real orbital of the subshell: p is x, y, z (0, 1, 2); d is xy, yz, xz, x²−y², z² (0..4). */
+  m: number;
+  /** The charge the electron feels (1 for hydrogen; `slaterZeff` for one in a bigger atom). */
+  zeff: number;
+  seed: number;
+  /** Points sampled (default 600). */
+  points?: number;
+  /** Draw no point farther out than this, Å (default: four mean radii and a Bohr radius). */
+  reach?: number;
+  /** Size of a point in scene units (three.js doesn't scale a point with its object). */
+  pointSize?: number;
+  /** Default: the accent, as the valence shell in `atom()`. */
+  color?: THREE.ColorRepresentation;
+  opacity?: number;
+}
+
+/** One electron's orbital as a probability cloud, 1 unit = 1 Å: dense where it is likely to be found, never a path.
+ *  No nucleus: the caller draws it, at the origin, to whatever size its view needs. */
+export function orbital(opts: OrbitalOptions): THREE.Points {
+  const { n, l, m, zeff } = opts;
+  if (!(Number.isInteger(n) && n >= 1 && Number.isInteger(l) && l >= 0 && l < n && l < ANGULAR.length && Number.isInteger(m) && m >= 0 && m <= 2 * l && zeff > 0)) {
+    throw new RangeError(`orbital: no orbital n=${n} l=${l} m=${m} zeff=${zeff}`);
+  }
+  const count = opts.points ?? 600, rnd = mulberry32(opts.seed), draw = sampler(n, l, zeff, opts.reach), p = vec();
+  const pos = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) { draw(rnd, m, p); pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z; }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  const points = new THREE.Points(geo, new THREE.PointsMaterial({ color: opts.color ?? LEARN_COLORS.teal, size: opts.pointSize ?? 0.05, sizeAttenuation: true, transparent: true, opacity: opts.opacity ?? 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
+  points.name = `orbital-${n}${"spd"[l]}-${m}`;
+  return points;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
