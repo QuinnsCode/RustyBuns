@@ -1139,6 +1139,17 @@ The Tour page "Every dimension" plays one guitar riff and shows it five ways at 
 
 </details>
 
+### The Qollab Studio Tour: Stack it
+
+The Tour page "Stack it" lets you wire a speaker stack and then stand in front of it. Pick a box, one to four of them, series or parallel, on the tube head or the rack amp. The load, the watts, each box's share, the power from the wall and the heat change as you wire it, and a wrong load goes quiet with a warning. Turn the master, slide where you stand from 1 m to 40 m, and tap Play the riff: the level at your spot, how late the sound arrives and how long your ears would last there change as you walk back. The stops between go through the speaker as a load, wiring a stack, the tube output stage, power amp classes, and rails and heat, each a Learn figure with its lesson. The page ends in the Event Planner.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/stack-it.ts`. The hero and the last stop are the Learn figure `stack-stage` (`src/learn/figures/stack-stage.ts`). It builds on `stackLoad` from `stack-wiring.ts`, the gear package's own sums. The level is the catalog's sensitivity plus 10·log10 of each box's watts and of the box count, minus 20·log10 of the distance, held at maxSpl. The wall draw is the catalog's idle draw plus the speakers' watts over a typical efficiency (½ for the tube head, ⅘ for the rack amp). The 3D boxes and amps are `@rustybuns/models/gear`.
+- Presets: `data-box`, `data-count`, `data-wiring`, `data-amp`, `data-master` and `data-stand`. `data-state` on the host reads them back. The journey test is `test/tour-stack-it.test.ts`.
+
+</details>
+
 ### Tour: Why it sounds like that
 
 A Tour page about an amp's voice: soft and hard clipping, the tone stack, and the tube output stage. For each one you bend a curve with a knob, then hear it on a real tube amp. The amp is Q Amp's own Q Brit 3 or Q Triple head, worked out sample by sample: a guitar riff goes through its tubes, tone stack, power tubes and cabinet. Tap Play, turn Gain, and the held note grows corners and its overtones climb. Turn Bass, Mid or Treble and the bars bend the way the tone curve did. Turn up Master at low gain and the level stops climbing as the power tubes run out of swing. It ends with "Open Q Amp". Open it at `/tour.html?page=why-it-sounds` or from the Tour's index.
