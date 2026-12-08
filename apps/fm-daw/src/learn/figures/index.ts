@@ -76,6 +76,8 @@ export const FIGURES = {
   "stack-wiring": () => import("./stack-wiring.ts"),
   // the Tour (#7509): the stack you wired, on a stage, heard from where you stand, for "Stack it"
   "stack-stage": () => import("./stack-stage.ts"),
+  // the Tour (#7509): a robot drummer (the desk's drum machine), a friend on bass and your pads, for "Wait, is that your robot?"
+  "bot-jam": () => import("./bot-jam.ts"),
   "opamp-seesaw": () => import("./opamp-seesaw.ts"),
   "buffer-load": () => import("./buffer-load.ts"),
   "tone-bend": () => import("./tone-bend.ts"),
