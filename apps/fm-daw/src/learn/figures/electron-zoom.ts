@@ -5,7 +5,7 @@
 // (atoms.ts). Drawn here: the resistor and chip on the board (packages/models has none yet), and the last stop, one
 // electron's 2p cloud: the atom model draws whole shells, not one orbital (#7428).
 import * as THREE from "three";
-import { atom, ELEMENTS, meanRadius, siliconCrystal, slaterZeff } from "@rustybuns/models/atoms";
+import { atom, BOHR, ELEMENTS, meanRadius, orbital, siliconCrystal, slaterZeff } from "@rustybuns/models/atoms";
 import { boardStack, diode, transistor } from "@rustybuns/models/cutaways";
 import { gearLook, STOMP_SIZE, stompbox } from "@rustybuns/models/gear";
 import { ICON, iconSvg } from "../../paths.ts";
@@ -28,8 +28,6 @@ const GROW = 9;
 /** Seconds each stop takes when it plays by itself. */
 const DWELL = 3.2;
 
-let seed = 11;
-const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const std = (color: number, roughness = 0.6, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 
 function pedal(): THREE.Group {
@@ -170,18 +168,6 @@ function crystal(): THREE.Group {
   return fitted(c.group, 0.42 / c.a);
 }
 
-/** Points scattered as a density: `keep(x, y, z)` says how likely a point is there (0..1). */
-function cloud(count: number, reach: number, keep: (x: number, y: number, z: number) => number, color: number, size: number): THREE.Points {
-  const pos: number[] = [];
-  for (let tries = 0; pos.length < count * 3 && tries < count * 200; tries++) {
-    const x = (rnd() * 2 - 1) * reach, y = (rnd() * 2 - 1) * reach, z = (rnd() * 2 - 1) * reach;
-    if (rnd() < keep(x, y, z)) pos.push(x, y, z);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  return new THREE.Points(geo, new THREE.PointsMaterial({ color, size, sizeAttenuation: true, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
-}
-
 /** packages/models' silicon atom: its nucleus (14 protons, 14 neutrons) and its 14 electrons as probability clouds, one
  *  per shell, the outer four (the ones that bond) in the accent. Scaled so the outer shell's mean radius is 0.36 units. */
 function siAtom(): THREE.Group {
@@ -191,12 +177,13 @@ function siAtom(): THREE.Group {
   return fitted(a.group, k);
 }
 
-/** One electron's cloud (a 2p state, its lobes across the view): two lobes, dense where it is likely to be found, never a path. */
+/** packages/models' hydrogen 2p orbital (its lobes along x, across the view): one electron's cloud, dense where it is
+ *  likely to be found, never a path. One Bohr radius is 0.11 units; the cloud is cut off 0.8 units out, at the view's edge. */
 function electronCloud(): THREE.Group {
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), std(CLAY, 0.4)));
-  g.add(cloud(7000, 0.8, (x, y, z) => { const r = Math.hypot(x, y, z) / 0.11, c = r ? x / (r * 0.11) : 0; return r * r * Math.exp(-r) * c * c * 1.85; }, PINE_LIT, 0.014));
-  return g;
+  const k = 0.11 / BOHR, g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(0.012 / k, 12, 8), std(CLAY, 0.4)));
+  g.add(orbital({ n: 2, l: 1, m: 0, zeff: 1, seed: 11, points: 7000, reach: 0.8 / k, pointSize: 0.014, color: PINE_LIT, opacity: 0.8 }));
+  return fitted(g, k);
 }
 
 /** Every material of `g` its own, see-through, so a stop can fade without touching another's. */

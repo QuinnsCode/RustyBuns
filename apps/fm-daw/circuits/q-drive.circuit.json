@@ -1712,32 +1712,6 @@
   "type": "source_trace",
   "source_trace_id": "source_trace_30",
   "connected_source_port_ids": [
-   "source_port_40"
-  ],
-  "connected_source_net_ids": [
-   "source_net_5"
-  ],
-  "subcircuit_id": "subcircuit_source_group_0",
-  "display_name": ".C8 > .pin1 to net.V9",
-  "subcircuit_connectivity_map_key": "unnamedsubcircuitsubcircuit_source_group_0_connectivity_net12"
- },
- {
-  "type": "source_trace",
-  "source_trace_id": "source_trace_31",
-  "connected_source_port_ids": [
-   "source_port_41"
-  ],
-  "connected_source_net_ids": [
-   "source_net_2"
-  ],
-  "subcircuit_id": "subcircuit_source_group_0",
-  "display_name": ".C8 > .pin2 to net.GND",
-  "subcircuit_connectivity_map_key": "unnamedsubcircuitsubcircuit_source_group_0_connectivity_net5"
- },
- {
-  "type": "source_trace",
-  "source_trace_id": "source_trace_32",
-  "connected_source_port_ids": [
    "source_port_42"
   ],
   "connected_source_net_ids": [
@@ -1749,7 +1723,7 @@
  },
  {
   "type": "source_trace",
-  "source_trace_id": "source_trace_33",
+  "source_trace_id": "source_trace_31",
   "connected_source_port_ids": [
    "source_port_43"
   ],
@@ -1762,7 +1736,7 @@
  },
  {
   "type": "source_trace",
-  "source_trace_id": "source_trace_34",
+  "source_trace_id": "source_trace_32",
   "connected_source_port_ids": [
    "source_port_44"
   ],
@@ -1775,7 +1749,7 @@
  },
  {
   "type": "source_trace",
-  "source_trace_id": "source_trace_35",
+  "source_trace_id": "source_trace_33",
   "connected_source_port_ids": [
    "source_port_45"
   ],
@@ -1788,7 +1762,7 @@
  },
  {
   "type": "source_trace",
-  "source_trace_id": "source_trace_36",
+  "source_trace_id": "source_trace_34",
   "connected_source_port_ids": [
    "source_port_47"
   ],
@@ -1801,7 +1775,7 @@
  },
  {
   "type": "source_trace",
-  "source_trace_id": "source_trace_37",
+  "source_trace_id": "source_trace_35",
   "connected_source_port_ids": [
    "source_port_46"
   ],
@@ -1814,7 +1788,7 @@
  },
  {
   "type": "source_trace",
-  "source_trace_id": "source_trace_38",
+  "source_trace_id": "source_trace_36",
   "connected_source_port_ids": [
    "source_port_10"
   ],
@@ -1827,7 +1801,7 @@
  },
  {
   "type": "source_trace",
-  "source_trace_id": "source_trace_39",
+  "source_trace_id": "source_trace_37",
   "connected_source_port_ids": [
    "source_port_7"
   ],
@@ -1836,6 +1810,32 @@
   ],
   "subcircuit_id": "subcircuit_source_group_0",
   "display_name": ".U1 > .VNEG to net.GND",
+  "subcircuit_connectivity_map_key": "unnamedsubcircuitsubcircuit_source_group_0_connectivity_net5"
+ },
+ {
+  "type": "source_trace",
+  "source_trace_id": "source_trace_38",
+  "connected_source_port_ids": [
+   "source_port_40"
+  ],
+  "connected_source_net_ids": [
+   "source_net_5"
+  ],
+  "subcircuit_id": "subcircuit_source_group_0",
+  "display_name": ".C8 > .pin1 to net.V9",
+  "subcircuit_connectivity_map_key": "unnamedsubcircuitsubcircuit_source_group_0_connectivity_net12"
+ },
+ {
+  "type": "source_trace",
+  "source_trace_id": "source_trace_39",
+  "connected_source_port_ids": [
+   "source_port_41"
+  ],
+  "connected_source_net_ids": [
+   "source_net_2"
+  ],
+  "subcircuit_id": "subcircuit_source_group_0",
+  "display_name": ".C8 > .pin2 to net.GND",
   "subcircuit_connectivity_map_key": "unnamedsubcircuitsubcircuit_source_group_0_connectivity_net5"
  },
  {

@@ -27,7 +27,7 @@ export const lesson: ConceptLesson = {
       term: { word: "soft clipping", means: "the gain falling gradually as the wave grows, so the top is rounded, not cut. Here: diodes in the op-amp's feedback." } },
     { say: "Two matched diodes clip both halves alike (symmetric), so only odd harmonics come out: 3rd, 5th, 7th. Make the halves differ (two diodes one way and one the other, or a silicon diode against an LED) and even harmonics come in too: the 2nd is an octave up and sounds full." },
     { say: "The hardest clip is a square wave. Its harmonics are all odd and fall only as 1/n: the 3rd is a third of the first, the 5th a fifth. That slow fall is the buzz of hard clipping; a soft clip's harmonics fall away faster." },
-    { say: "Swap the diodes and the clip moves. Germanium (1N34A) clamps near 0.3 V: quieter, and it starts clipping sooner. A red LED clamps near 1.75 V: louder and more open, and it needs more gain before it clips at all. Silicon sits between. Q Builder lets you swap them in the same socket." },
+    { say: "Swap the diodes and the clip moves. Germanium (1N34A) clamps near 0.3 V: quieter, and it starts clipping sooner. A red LED clamps near 1.8 V: louder and more open, and it needs more gain before it clips at all. Silicon sits between. Q Builder lets you swap them in the same socket." },
   ],
   maths: [
     { say: "What the gain stage asks for:", formula: math(V("asked"), o("="), v("G"), V("in")) },
@@ -49,13 +49,13 @@ export const lesson: ConceptLesson = {
   },
   problems: [
     { ask: "Swap the 1N4148s for germanium 1N34As (Is = 140 nA, n = 1.3). The op-amp still sits at 4 V. About what level comes out?", answer: "Guess 0.34 V: I = (4 − 0.34)/1000 = 3.66 mA. nV_T = 1.3 × 25.85 mV = 33.6 mV, and V = 0.0336 × ln(3.66 × 10⁻³ / 1.4 × 10⁻⁷) = 0.0336 × 10.17 ≈ 0.342 V. The solver gives 0.343 V: about half the silicon level." },
-    { ask: "Now red LEDs (Q Amp's model: Is = 5 × 10⁻¹⁸ A, n = 2). What level, and how many dB louder than silicon?", answer: "Guess 1.75 V: I = (4 − 1.75)/1000 = 2.25 mA, and V = 2 × 0.02585 × ln(2.25 × 10⁻³ / 5 × 10⁻¹⁸) = 0.0517 × 33.74 ≈ 1.744 V. The solver gives 1.746 V, which is 20 log₁₀(1.746 / 0.640) ≈ 8.7 dB louder than silicon." },
+    { ask: "Now red LEDs (Q Amp's model: Is = 1 × 10⁻¹⁸ A, n = 2). What level, and how many dB louder than silicon?", answer: "Guess 1.83 V: I = (4 − 1.83)/1000 = 2.17 mA, and V = 2 × 0.02585 × ln(2.17 × 10⁻³ / 1 × 10⁻¹⁸) = 0.0517 × 35.31 ≈ 1.826 V. The solver gives 1.826 V, which is 20 log₁₀(1.826 / 0.639) ≈ 9.1 dB louder than silicon." },
     { ask: "Take Q Dist's output as a square wave of ±0.64 V. How big are its 1st and 3rd harmonics?", answer: "4 × 0.64/π ≈ 0.815 V and 4 × 0.64/(3π) ≈ 0.272 V: the 3rd is a third of the 1st, −9.5 dB." },
-    { ask: "One silicon diode one way and one LED the other way. What does the wave look like, and which harmonics come out?", answer: "One half is clamped near 0.64 V, the other near 1.75 V: the halves differ, so even harmonics (2nd, 4th) join the odd ones." },
+    { ask: "One silicon diode one way and one LED the other way. What does the wave look like, and which harmonics come out?", answer: "One half is clamped near 0.64 V, the other near 1.83 V: the halves differ, so even harmonics (2nd, 4th) join the odd ones." },
     { ask: "On our solver, Q Drive at Drive 5 puts out 0.27 V for 10 mV in, 0.41 V for 50 mV and 0.62 V for 200 mV. The input grew 20 times. How much did the output grow, and what does that say?", answer: "0.62 / 0.27 ≈ 2.3 times, about 7.2 dB for a 26 dB rise in. The gain falls as the wave grows: soft clipping. A hard clipper's output would barely move at all once clipping." },
   ],
   check: { say: "Open Q Builder and pick Q Dist. Click the trace at the diodes (D1 and D2) to put the scope there, and Play: the swing stops near ±0.6 V. Click the diodes and swap them to Germanium, then LED, and Play each time: about half the swing, then about three times it.", href: "/builder.html" },
-  why: { say: "Why does a diode clamp where it does: about 0.6 V for silicon, 0.3 V for germanium, 1.75 V for a red LED? That is the diode's forward drop, one stop down.", lesson: "diode-drop" },
+  why: { say: "Why does a diode clamp where it does: about 0.6 V for silicon, 0.3 V for germanium, 1.8 V for a red LED? That is the diode's forward drop, one stop down.", lesson: "diode-drop" },
   gear: { say: "Q Dist clips hard (diodes to the reference after its op-amp), Q Drive soft (diodes in its feedback), and Q Fuzz does both: a ×2000 op-amp into soft diodes, then hard ones. Q Amp's heads clip in their 12AX7 stages instead.", href: "/amp.html" },
   canNow: "say where the diodes sit in a hard and a soft clipper, work out the level a diode clipper puts out, and say what germanium or an LED changes",
   readMore: [
