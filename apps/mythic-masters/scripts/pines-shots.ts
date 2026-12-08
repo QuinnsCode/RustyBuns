@@ -1,6 +1,6 @@
 // The Pine Barrens from six fixed spots, for the world depth climb (#5622): `bun scripts/pines-shots.ts <outdir> <label>`.
 // Atsion Lake from its beach, a stream where it crosses the sand road, the road itself, the woods off it, the cranberry
-// bogs, and the road again at phone size, all at 11 in the morning with the weather held clear and the wild ones at peace.
+// bogs, the glassworks ruin, the scoops by the bogs' shed, and the road again at phone size, all at 11 in the morning with the weather held clear and the wild ones at peace.
 // Writes <outdir>/<label>-<spot>.png. The spots come from pines.ts and the rivers, so they are the same on every branch
 // that has them: shoot main as `before`, your branch as `after`, and hand a fresh judge both sets.
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -42,6 +42,8 @@ const SPOTS: Spot[] = [
   { name: "road", at: road, face: [st[6]!.x, st[6]!.z] },
   { name: "woods", at: [woods[0] + 70, woods[1] - 40], face: [woods[0] + 170, woods[1] - 60] },
   { name: "bogs", at: local("bogs", -8, 42), face: local("bogs", 0, 0) },
+  { name: "glassworks", at: local("glassworks", 10, 24), face: local("glassworks", -2, -4) },
+  { name: "scoops", at: local("bogs", 21, 4), face: local("bogs", 24, -2) },
   { name: "phone-road", at: road, face: [st[6]!.x, st[6]!.z], phone: true },
 ];
 

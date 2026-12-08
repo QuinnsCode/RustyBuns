@@ -30,7 +30,7 @@ test.skipIf(!hasChrome)("the door's Learn landing opens a How it works path on i
     expect(await page<number>("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
     // (a beat later, so this call returns before the page goes)
     await page(`(setTimeout(() => document.querySelector('#menu a[data-path="physics"]').click(), 0), 0)`);
-    await until("the electron lesson", "!!window.qlearn && window.qlearn.state().lesson === 'electron'");
+    await until("the electron lesson", "!!window.qlearn?.state().ready && window.qlearn.state().lesson === 'electron'");
     expect(await page<string>("location.pathname + location.search")).toBe("/learn.html?lesson=electron");
   } finally { await tab.close(); }
 });

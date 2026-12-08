@@ -33,6 +33,8 @@ test("drag a roster row and its number key follows; click a row to pick that win
     await settle();
   };
 
+  // The HUD draws the roster on a later frame; on a loaded CI box that can take well past one settle (#7463).
+  await waitFor(tab, "the roster's rows", `document.querySelectorAll("#roster [data-slot]").length >= 3`, 30_000);
   await settle();
   const before = await rows();
   expect(before.length).toBeGreaterThanOrEqual(3);

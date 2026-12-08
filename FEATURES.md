@@ -1170,7 +1170,7 @@ Learn's Solid-state physics path starts with "What is an electron?". It opens on
 <details><summary>More</summary>
 
 - A concept lesson is data, one file in `apps/fm-daw/src/learn/lessons/`, typed by `ConceptLesson` (`src/learn/concept.ts`). One page draws any of them (`/learn.html?lesson=<id>`), and each one is a normal lesson card in its path's "How it works" group. Finishing it ticks it on the board. The course's "N of 13 done" doesn't count it.
-- Menus, the board and the door read only each lesson's head (`src/learn/heads.ts`, written from the bodies by `bun scripts/learn-heads.ts`); the lesson page loads its one body by `import()` (#7441), so no other page downloads a lesson's text.
+- Menus, the board and the door read only each lesson's head (`src/learn/heads.ts`, written from the bodies by `bun scripts/learn-heads.ts`); the lesson page loads its one body by `import()` (#7441), so no other page downloads a lesson's text. The production build ends on `bun scripts/learn-split-check.ts`, which fails it when a lesson has no chunk of its own or its text sits in what a page loads up front or in the Worker; the Worker names the door and the Green Room's apps without `src/paths.ts`, so it carries no lesson (#7456).
 - Figures are a registry (`src/learn/figures/`): each loads when it comes on screen, is freed when it goes off, and draws one still frame for prefers-reduced-motion. three.js loads only for a 3D figure. Formulas are native MathML from a small helper of ours (`src/learn/math.ts`).
 - A "Why does that happen?" link to a lesson that isn't built yet says "coming soon", and becomes a link when that lesson's file is added. The journey test is `test/concept-lesson-journey.test.ts`.
 
@@ -1243,7 +1243,7 @@ Learn's Computer engineering path has four lessons on how a circuit becomes a bo
 
 - The figures read the kit in `apps/fm-daw/circuits/q-dist/` (`src/learn/figures/board-data.ts`): pads and copper from `pcb.svg`, the outline from `Edge_Cuts.gbr`, the netlist from `q-dist.circuit.json` through the simulator's own guards. They draw the Gerbers with Q Builder's reader (`src/kit/gerber.ts`). A board's layer stack in 3D (`@rustybuns/models/cutaways`) is a step figure in two of the lessons.
 - The maths is in `src/learn/figures/board-maths.ts`: IPC-2221's trace width rule of thumb, a copper sheet's resistance, and how a return current spreads. `test/board-lessons.test.ts` checks it, and checks that Q Dist's copper joins exactly the nets of its netlist.
-- The lessons state what they found on our boards. Fixing it is #7394.
+- Q Dist's board passes a typical low-cost fab: 0.3 mm vias in 0.6 mm pads (a 0.15 mm ring), and C7, its 100 nF, 2.8 mm from U1's V+ pin. `scripts/pcb.ts` fails any pedal or wall board with a smaller via or a pedal chip whose 100 nF is more than 5 mm away (#7394); the other kits are regenerated one board at a time (#7499). The lessons say what the first layout got wrong.
 
 </details>
 

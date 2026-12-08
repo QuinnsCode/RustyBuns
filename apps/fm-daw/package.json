@@ -9,7 +9,7 @@
     "test:rust": "bun scripts/build-native.ts --wasm && bun test test/circuit.test.ts test/enclosure.test.ts",
     "bench": "bun bench/engines.ts",
     "dev": "vite",
-    "build": "bun scripts/build-native.ts --wasm --optional && bunx rustybuns boundary && vite build --outDir dist/client",
+    "build": "bun scripts/build-native.ts --wasm --optional && bunx rustybuns boundary && vite build --outDir dist/client && bun scripts/learn-split-check.ts",
     "desktop:dev": "bunx rustybuns build desktop --dev --check && bunx rustybuns run desktop",
     "desktop:build": "bunx rustybuns build desktop --check",
     "deploy": "bunx rustybuns deploy"

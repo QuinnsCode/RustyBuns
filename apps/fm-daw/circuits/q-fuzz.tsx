@@ -12,6 +12,7 @@
 import { AXIAL, ELECTROLYTIC, FILM, FILM_SOCKET, SOCKET, qBox } from "./q-box.tsx";
 
 export default qBox({
+  gap: 1,
   drive: { ohms: "2M", part: "16mm 2M A" },
   level: { ohms: "500k", part: "Alpha 16mm 500k A" },
   parts: <>

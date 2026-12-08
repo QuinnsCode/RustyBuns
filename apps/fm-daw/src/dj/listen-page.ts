@@ -7,9 +7,11 @@ import { check } from "@rustybuns/util/guard";
 import { LIVE_TYPE, SetSays, listenSocket, setFromPath } from "./live-wire.ts";
 import { stamp, type Cue } from "./record.ts";
 import { followTheme } from "../ui/theme.ts";
+import { keepScheme } from "../scheme-client.ts";
 import { waitlistCard } from "./waitlist.ts";
 
 followTheme();
+keepScheme({ token: () => null }); // the scheme picked on this browser: the page has no sign-in (#7370)
 const id = setFromPath(location.pathname);
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 const nameEl = $("#name"), statusEl = $("#status"), list = $<HTMLOListElement>("#cues"), playB = $<HTMLButtonElement>("#play");

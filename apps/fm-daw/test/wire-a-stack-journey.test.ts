@@ -17,7 +17,7 @@ test.skipIf(!hasChrome)("wire two subs on one channel in parallel and then in se
   const readout = () => page<string>(`${fig}.querySelector(".lf-read").textContent`);
   try {
     await load(chrome.cdp, tab, `${vite.url}learn.html?lesson=wire-a-stack`, 0);
-    await until("the lesson page", "!!window.qlearn && window.qlearn.state().lesson === 'wire-a-stack'");
+    await until("the lesson page", "!!window.qlearn?.state().ready && window.qlearn.state().lesson === 'wire-a-stack'");
     expect(await page<string>(`document.querySelector("h1").textContent`)).toBe("Wire a stack: the load an amp channel sees");
     await until("the wiring figure", `${fig}?.dataset.figure === "on"`);
     await press("triple-21-sub");
