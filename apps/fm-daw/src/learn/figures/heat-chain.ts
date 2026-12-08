@@ -62,8 +62,14 @@ export const mount: MountFigure = (el, { still }) => {
       ctx.fillText(`${temp.toFixed(1)} °C`, lx, ly + (narrow ? 8 : 0) - (narrow ? 0 : -76));
     });
     if (T.junction > T_MAX) {
-      font(ctx, 12, 600); ctx.fillStyle = pal.text; ctx.textAlign = "left"; ctx.textBaseline = "top";
-      ctx.fillText(`over ${T_MAX} °C: the silicon is past its limit`, 10, 8);
+      font(ctx, 12, 600); ctx.fillStyle = pal.text; ctx.textAlign = "left";
+      // on a phone the junction's label fills the top-left corner, so the warning goes beside the junction, on two lines
+      if (narrow) {
+        const p = pos(0);
+        ctx.textBaseline = "middle";
+        ctx.fillText(`over ${T_MAX} °C:`, p.x + 30, p.y - 8);
+        ctx.fillText("the silicon is past its limit", p.x + 30, p.y + 8);
+      } else { ctx.textBaseline = "top"; ctx.fillText(`over ${T_MAX} °C: the silicon is past its limit`, 10, 8); }
     }
   };
   const { redraw } = figureCanvas(f, "A chain from junction to case to heatsink to air, each joined by a thermal resistance, the temperatures written at each", (w) => (w < 520 ? Math.max(340, w * 1.1) : w * 0.36), draw);

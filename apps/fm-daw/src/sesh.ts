@@ -21,3 +21,7 @@ export function seshFromPath(path: string): string | null {
   const m = /^\/sesh\/([a-z0-9-]{1,64})\/?$/.exec(path);
   return m ? m[1] : null;
 }
+
+/** The front door's address, which every page's way back opens and a bare visit lands on. Here, not in src/paths.ts,
+ *  so the Worker names it without bundling every Learn lesson paths.ts can load (#7456). */
+export const DOOR = "/door.html";

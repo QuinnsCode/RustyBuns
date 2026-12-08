@@ -31,7 +31,7 @@ test.skipIf(!hasChrome)("open an Explore lesson from the Learn board, play its t
     // click the lesson on the board, as a person does
     // (a beat later, so this call returns before the page goes)
     await page(`(setTimeout(() => document.querySelector('.lb-path[data-path="explore-physics"] a[data-lesson="explore-electricity"]').click(), 0), 0)`);
-    await until("the Explore lesson", "!!window.qlearn && window.qlearn.state().lesson === 'explore-electricity'");
+    await until("the Explore lesson", "!!window.qlearn?.state().ready && window.qlearn.state().lesson === 'explore-electricity'");
     const s = await page<{ level: string; parts: string[] }>("qlearn.state()");
     expect(s.level).toBe("explore");
     expect(s.parts).toEqual(["toy", "steps", "try", "real"]);
@@ -46,7 +46,7 @@ test.skipIf(!hasChrome)("open an Explore lesson from the Learn board, play its t
 
     expect(await page<string>(`document.querySelector(".lc-real a[data-real]").getAttribute("href")`)).toBe("/learn.html?lesson=electron");
     await page(`(setTimeout(() => document.querySelector(".lc-real a[data-real]").click(), 0), 0)`);
-    await until("the real version", "!!window.qlearn && window.qlearn.state().lesson === 'electron'");
+    await until("the real version", "!!window.qlearn?.state().ready && window.qlearn.state().lesson === 'electron'");
     expect((await page<{ level: string }>("qlearn.state()")).level).toBe("path");
 
     // back to the board by the page's own link, then the Circuits card: its lessons in order, and one of them played
@@ -60,7 +60,7 @@ test.skipIf(!hasChrome)("open an Explore lesson from the Learn board, play its t
     })()`);
     expect(ee).toEqual(["explore-push-flow", "explore-resistor", "explore-row-side", "explore-capacitor", "explore-decibels", "explore-speaker"]);
     await page(`(setTimeout(() => document.querySelector('.lb-path[data-path="explore-ee"] a[data-lesson="explore-resistor"]').click(), 0), 0)`);
-    await until("the resistor lesson", "!!window.qlearn && window.qlearn.state().lesson === 'explore-resistor'");
+    await until("the resistor lesson", "!!window.qlearn?.state().ready && window.qlearn.state().lesson === 'explore-resistor'");
     // the toy: a resistor three times as big lets the same 4.5 V drive a third of the current
     const meter = `document.querySelector('.lc-big[data-figure-id="toy-resist"]')`;
     await until("the resistor toy", `${meter}.dataset.figure === "on"`);
@@ -69,7 +69,7 @@ test.skipIf(!hasChrome)("open an Explore lesson from the Learn board, play its t
     expect(await page<string>(`${meter}.querySelector(".lf-read").textContent`)).toContain("4.5 mA");
     expect(await page<number>("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
     await page(`(setTimeout(() => document.querySelector(".lc-real a[data-real]").click(), 0), 0)`);
-    await until("the resistor's real version", "!!window.qlearn && window.qlearn.state().lesson === 'ohms-law'");
+    await until("the resistor's real version", "!!window.qlearn?.state().ready && window.qlearn.state().lesson === 'ohms-law'");
   } finally {
     await tab.close();
   }
@@ -93,7 +93,7 @@ test.skipIf(!hasChrome)("open the Make a board track's first lesson, pick a net 
     expect(ids).toEqual(["explore-schematic", "explore-route", "explore-layers", "explore-fab", "explore-solder"]);
 
     await page(`(setTimeout(() => document.querySelector(${card} + ' a[data-lesson="explore-schematic"]').click(), 0), 0)`);
-    await until("the lesson", "!!window.qlearn && window.qlearn.state().lesson === 'explore-schematic'");
+    await until("the lesson", "!!window.qlearn?.state().ready && window.qlearn.state().lesson === 'explore-schematic'");
     expect((await page<{ parts: string[] }>("qlearn.state()")).parts).toEqual(["toy", "steps", "try", "real"]);
     const toy = `document.querySelector('.lc-big[data-figure-id="toy-nets"]')`;
     await until("the toy", `${toy}.dataset.figure === "on"`);
@@ -105,7 +105,7 @@ test.skipIf(!hasChrome)("open the Make a board track's first lesson, pick a net 
 
     expect(await page<string>(`document.querySelector(".lc-real a[data-real]").getAttribute("href")`)).toBe("/learn.html?lesson=schematic-netlist");
     await page(`(setTimeout(() => document.querySelector(".lc-real a[data-real]").click(), 0), 0)`);
-    await until("the real version", "!!window.qlearn && window.qlearn.state().lesson === 'schematic-netlist'");
+    await until("the real version", "!!window.qlearn?.state().ready && window.qlearn.state().lesson === 'schematic-netlist'");
   } finally {
     await tab.close();
   }
@@ -130,7 +130,7 @@ test.skipIf(!hasChrome)("open a Make it loud lesson, play its sound only on a pr
     })()`);
     expect(ids).toEqual(["explore-sound", "explore-mic", "explore-gain", "explore-hum", "explore-filter"]);
     await page(`(setTimeout(() => document.querySelector('.lb-path[data-path="explore-setup"] a[data-lesson="explore-sound"]').click(), 0), 0)`);
-    await until("the sound lesson", "!!window.qlearn && window.qlearn.state().lesson === 'explore-sound'");
+    await until("the sound lesson", "!!window.qlearn?.state().ready && window.qlearn.state().lesson === 'explore-sound'");
     const toy = `document.querySelector('.lc-big[data-figure-id="toy-air"]')`;
     await until("the toy", `${toy}.dataset.figure === "on"`);
     // silent until a press
@@ -145,7 +145,7 @@ test.skipIf(!hasChrome)("open a Make it loud lesson, play its sound only on a pr
 
     expect(await page<string>(`document.querySelector(".lc-real a[data-real]").getAttribute("href")`)).toBe("/learn.html?lesson=decibels");
     await page(`(setTimeout(() => document.querySelector(".lc-real a[data-real]").click(), 0), 0)`);
-    await until("the real version", "!!window.qlearn && window.qlearn.state().lesson === 'decibels'");
+    await until("the real version", "!!window.qlearn?.state().ready && window.qlearn.state().lesson === 'decibels'");
   } finally {
     await tab.close();
   }

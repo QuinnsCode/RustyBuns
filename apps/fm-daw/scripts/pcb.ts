@@ -18,7 +18,8 @@
 //   bun scripts/pcb.ts wall         every module; `vco` or `wall-vco` one
 // It renders in this process with the workspace's @tscircuit/core (the repo's one zod 4 tscircuit,
 // see the root package.json overrides) and the exporters in apps/fm-daw's devDependencies.
-// Exits 1 on any placement, routing or DRC error on any board.
+// Exits 1 on any placement, routing or DRC error on any board, on a via a low-cost fab turns away (a hole under
+// 0.3 mm or a ring under 0.13 mm), or on a pedal chip whose 100 nF is more than 5 mm from its VPOS pin.
 import { mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { ReactElement } from "react";
@@ -31,7 +32,7 @@ import { convertCircuitJsonToPickAndPlaceCsv } from "circuit-json-to-pnp-csv";
 import { help } from "../../../scripts/help.ts";
 import { drillHoles, drillSvg, panelSvg } from "../src/circuit/enclosure.ts";
 import { panel } from "../circuits/wall-panels.ts";
-import { check, num, obj, str } from "@rustybuns/util/guard";
+import { arr, check, num, obj, opt, str } from "@rustybuns/util/guard";
 
 help(import.meta.path);
 const app = join(import.meta.dir, "..");
@@ -81,6 +82,8 @@ async function pcb(id: string): Promise<number> {
   const count = (t: string) => els.filter((e) => check(obj({ type: str(80) }), e)?.type === t).length;
   console.log(`parts ${count("source_component")}, traces ${count("pcb_trace")}, vias ${count("pcb_via")}, holes ${count("pcb_plated_hole")}, errors ${errors.length}`);
   for (const e of errors) console.log("  " + e);
+  const fab = [...viaRule(els), ...(module ? [] : decoupling(els))];
+  for (const e of fab) console.log("  " + e);
 
   // The schematic half is what the sim reads; the layout is in the Gerbers.
   const keep = new Set(["source_component", "source_port", "source_net", "source_trace"]);
@@ -88,11 +91,11 @@ async function pcb(id: string): Promise<number> {
 
   if (module) {
     const wrong = powerColumns(els);
-    if (wrong) { console.log("  " + wrong); return errors.length + 1; }
+    if (wrong) { console.log("  " + wrong); return errors.length + fab.length + 1; }
     // A module's panel parts sit where its panel says (wall-panels.ts), so the template is drawn from that.
     await Bun.write(join(out, "drill.svg"), panelSvg(module));
     console.log(`drill.svg: ${module.hp} HP panel, ${module.jacks.length} jacks, ${module.knobs.length} knobs`);
-    return errors.length + await panelPcb(module.id, join(out, "panel"));
+    return errors.length + fab.length + await panelPcb(module.id, join(out, "panel"));
   }
   // Alpha 16 mm board-mount pots: the shaft sits about 7.5 mm from the leg row
   // (check your pot's datasheet before drilling). 3PDT bushing 12 mm, jacks 10 mm, DC jack 12 mm.
@@ -107,7 +110,7 @@ async function pcb(id: string): Promise<number> {
   });
   await Bun.write(join(out, "drill.svg"), drillSvg(holes, `${title}, 125B box`));
   console.log(`drill.svg: ${holes.map((h) => `${h.name} ${h.face} (${h.x.toFixed(1)}, ${h.y.toFixed(1)})`).join(", ")}`);
-  return errors.length;
+  return errors.length + fab.length;
 }
 
 /** The Gerber and drill files for a rendered board's circuit JSON, into `dir`. */
@@ -145,4 +148,52 @@ function powerColumns(els: unknown[]): string | null {
   const xs = ports.map((q) => x(q.name)), lo = Math.min(...xs), hi = Math.max(...xs), near = (a: number, b: number) => Math.abs(a - b) < 0.01;
   const ok = near(x("N1"), x("N2")) && near(x("P1"), x("P2")) && ((near(x("N1"), lo) && near(x("P1"), hi)) || (near(x("N1"), hi) && near(x("P1"), lo)));
   return ok ? null : `power_header_error: JP1's -12 V (N1 ${x("N1")}, N2 ${x("N2")}) and +12 V (P1 ${x("P1")}, P2 ${x("P2")}) aren't its two end columns`;
+}
+
+/** The vias' smallest hole and ring, printed; an error for each size a typical low-cost two-layer fab won't drill (#7394). */
+function viaRule(els: unknown[]): string[] {
+  const Via = obj({ type: str(80), hole_diameter: num(0, 100), outer_diameter: num(0, 100) });
+  const vias = els.flatMap((e) => { const v = check(Via, e); return v?.type === "pcb_via" ? [v] : []; });
+  if (!vias.length) return [];
+  const hole = Math.min(...vias.map((v) => v.hole_diameter)), ring = Math.min(...vias.map((v) => (v.outer_diameter - v.hole_diameter) / 2));
+  console.log(`vias: smallest hole ${hole.toFixed(2)} mm, ring ${ring.toFixed(3)} mm`);
+  return [
+    ...(hole < 0.3 - 1e-9 ? [`via_hole_error: a ${hole} mm via hole, under 0.3 mm`] : []),
+    ...(ring < 0.13 - 1e-9 ? [`via_ring_error: a ${ring.toFixed(3)} mm via ring, under 0.13 mm`] : []),
+  ];
+}
+
+/**
+ * Each chip with a VPOS pin: how far the nearest 100 nF on its net sits from that pin, printed; an error over 5 mm.
+ * The nets come from the source traces (a trace joins its ports and nets into one), the places from the pcb ports.
+ */
+function decoupling(els: unknown[]): string[] {
+  const Comp = obj({ type: str(80), name: str(80), source_component_id: str(200), capacitance: opt(num(0, 1)) });
+  const Port = obj({ type: str(80), name: str(80), source_port_id: str(200), source_component_id: str(200) });
+  const Trace = obj({ type: str(80), connected_source_port_ids: arr(str(200), 100), connected_source_net_ids: arr(str(200), 100) });
+  const At = obj({ type: str(80), source_port_id: str(200), x: num(-1e4, 1e4), y: num(-1e4, 1e4) });
+  const comps = els.flatMap((e) => { const c = check(Comp, e); return c?.type === "source_component" ? [c] : []; });
+  const ports = els.flatMap((e) => { const p = check(Port, e); return p?.type === "source_port" ? [p] : []; });
+  const at = new Map(els.flatMap((e) => { const a = check(At, e); return a?.type === "pcb_port" ? [[a.source_port_id, a] as const] : []; }));
+  const up = new Map<string, string>();
+  const root = (id: string): string => { const u = up.get(id); return u && u !== id ? root(u) : id; };
+  for (const e of els) {
+    const t = check(Trace, e);
+    if (t?.type !== "source_trace") continue;
+    const [first, ...rest] = [...t.connected_source_port_ids, ...t.connected_source_net_ids].map(root);
+    for (const r of rest) if (first) up.set(r, first);
+  }
+  const caps = new Set(comps.filter((c) => c.capacitance !== undefined && Math.abs(c.capacitance - 100e-9) < 1e-12).map((c) => c.source_component_id));
+  const capPins = ports.filter((p) => caps.has(p.source_component_id));
+  const out: string[] = [];
+  for (const v of ports.filter((p) => p.name === "VPOS")) {
+    const chip = comps.find((c) => c.source_component_id === v.source_component_id)?.name, here = at.get(v.source_port_id);
+    const near = capPins.filter((p) => root(p.source_port_id) === root(v.source_port_id)).flatMap((p) => {
+      const a = at.get(p.source_port_id);
+      return a && here ? [{ name: comps.find((c) => c.source_component_id === p.source_component_id)?.name, d: Math.hypot(a.x - here.x, a.y - here.y) }] : [];
+    }).sort((a, b) => a.d - b.d)[0];
+    console.log(`decoupling: ${chip} ${near ? `${near.name} ${near.d.toFixed(1)} mm from VPOS` : "no 100 nF on VPOS"}`);
+    if (!near || near.d > 5) out.push(`decoupling_error: ${chip}'s 100 nF is ${near ? `${near.d.toFixed(1)} mm` : "missing"} from its VPOS pin, over 5 mm`);
+  }
+  return out;
 }
