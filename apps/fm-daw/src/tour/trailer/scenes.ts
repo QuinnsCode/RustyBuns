@@ -100,7 +100,7 @@ const smooth = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k 
 /** The cut at `t` seconds: the zoom moves steadily from each layer to the next across the layer's beats, so it never
  *  stops and never jumps; the readout's width moves in log between the two layers' widths. */
 export function frameAt(cut: Cut, t: number): Frame {
-  const b = (t * BPM) / 60, { starts, beats } = timeline(cut), n = cut.layers.length;
+  const b = (t * BPM) / 60, { starts } = timeline(cut), n = cut.layers.length;
   const last = starts[n - 1]! + layer(cut.layers[n - 1]!).beats;
   let k = 0;
   while (k + 1 < n && b >= starts[k + 1]!) k++;
