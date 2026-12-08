@@ -13,7 +13,7 @@ useBrowser();
 
 type Tab = Awaited<ReturnType<typeof openTab>>;
 const until = (tab: Tab, ready: string) => pageUntil(tab, ready, ready, 60_000);
-interface Green { sections: { id: string; folded: boolean; apps: string[] }[]; masters: string[]; fly: { section: string; apps: string[] } | null; favorites: string[]; icons: boolean;
+interface Green { sections: { id: string; folded: boolean; apps: string[] }[]; masters: string[]; fly: { section: string; apps: string[] } | null; favorites: string[]; icons: boolean; arranging: boolean;
   tab: string; land: string; shown: string[]; places: { kind: string; id: string; name: string }[]; home: { name: string; href: string; suggest: boolean; pinned: boolean; picture: boolean }[] }
 const LOGIN = JSON.stringify({ name: "Ada", email: "ada@b.test", token: "x" });
 
@@ -59,8 +59,14 @@ test.skipIf(!hasChrome)("signed in, the door is the Green Room: star an app, pin
     expect(g.home.map((h) => [h.name, h.pinned, h.picture])).toEqual([["My studio", false, true], ["The barn", true, true]]);
     expect(g.home[1]!.href).toContain("studio=barn");
 
+    // the column opens locked: no grips or arrows until Arrange; Done puts them away again
+    expect([g.arranging, await tab.eval<number>("document.querySelectorAll('.gr-head .mv, .gr-head .grip').length")]).toEqual([false, 0]);
+    await tab.eval(`document.querySelector('.gr-arrange').click()`);
     // Studio moves up, Learn folds, the column goes to its buttons
     await tab.eval(`document.querySelector('[data-sec="studio"] .mv').click()`);
+    await tab.eval(`document.querySelector('.gr-arrange').click()`);
+    g = await tab.eval<Green>("qgreen.state()");
+    expect([g.arranging, await tab.eval<number>("document.querySelectorAll('.gr-head .mv').length")]).toEqual([false, 0]);
     await tab.eval(`document.querySelector('[data-sec="learn"] .fold').click()`);
     // every section folded, nothing in the column moves up or down when it goes to icons: each section's button is its
     // head's row, and the bar's logo, the saved line and the toggle stay put
