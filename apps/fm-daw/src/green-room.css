@@ -63,10 +63,10 @@
 .gr-sec .app span.nm { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gr-sec .star { background: none; border: 0; padding: 7px; line-height: 0; color: var(--dim); border-radius: 8px; }
 .gr-sec .star[aria-pressed="true"] { color: var(--text); }
-/* a star shows on the row you point at or tab to, and stays on an app you starred; on a touch screen it always shows */
+/* a star shows on the row you point at or tab to, and stays on an app you starred; on a touch screen (no hover, a finger for a pointer) it always shows; a headless browser has neither, so it hides there too */
 .gr-sec .star[aria-pressed="false"] { opacity: 0; transition: opacity .15s; }
 .gr-sec li:is(:hover, :focus-within) .star { opacity: 1; }
-@media (hover: none) { .gr-sec .star[aria-pressed="false"] { opacity: 1; } }
+@media (hover: none) and (pointer: coarse) { .gr-sec .star[aria-pressed="false"] { opacity: 1; } }
 .gr-sec .star[aria-pressed="true"] svg { fill: currentColor; }
 .gr-sec .empty { font-size: 13px; color: var(--soft); padding: 4px 8px 6px; }
 .gr-foot { margin-top: auto; padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
