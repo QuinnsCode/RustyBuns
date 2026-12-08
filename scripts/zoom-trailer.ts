@@ -82,8 +82,8 @@ if (import.meta.main) {
           }
           if (tab.noise.length) report.push(`noise ${cut.id}: ${tab.noise.slice(0, 3).join(" | ")}`);
           const file = join(outDir, `quantum-${cut.id}.mp4`);
-          ff(["-framerate", String(FPS), "-i", join(dir, "%05d.jpg"), "-i", join(cache, `${cut.id}.wav`), "-c:v", "libx264", "-crf", "27", "-preset", "slow",
-            "-profile:v", "high", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", file]);
+          ff(["-framerate", String(FPS), "-i", join(dir, "%05d.jpg"), "-i", join(cache, `${cut.id}.wav`), "-vf", "scale=854:480", "-c:v", "libx264", "-crf", "31", "-preset", "slow",
+            "-profile:v", "high", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-shortest", "-movflags", "+faststart", file]);
           // the poster: the first layer, once the title card has gone
           ff(["-ss", (seconds(cut.intro) + 2).toFixed(2), "-i", file, "-frames:v", "1", "-q:v", "4", file.replace(/\.mp4$/, ".jpg")]);
           ff(["-i", file, "-vf", `fps=0.5,scale=320:-1,tile=6x${Math.ceil(cutSeconds(cut) / 12)}`, "-frames:v", "1", "-q:v", "4", join(cache, `${cut.id}-sheet.jpg`)]);
