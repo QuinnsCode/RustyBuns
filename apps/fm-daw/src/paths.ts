@@ -5,6 +5,7 @@ import { ACCENT, FRESH_SCHEME, mainOf, shade } from "./scheme.ts";
 import { conceptHref, type ConceptPath, type LessonHead } from "./learn/concept.ts";
 import type { ExploreLesson } from "./learn/explore.ts";
 import { CONCEPT_HEADS, EXPLORE_HEADS } from "./learn/heads.ts";
+import { APP_SECTORS } from "./green-room-layout.ts";
 
 export type SectorId = "learn" | "studio" | "event";
 export interface Sector {
@@ -167,8 +168,7 @@ export interface Path {
   icon: string;
 }
 
-/** The front door's address, which every page's way back opens. */
-export const DOOR = "/door.html";
+export { DOOR } from "./sesh.ts";
 
 // lucide (ISC): graduation-cap, tent, audio-lines, disc-3, speaker, circuit-board, volume-2, users, ticket
 export const PATHS: readonly Path[] = [
@@ -218,6 +218,8 @@ export const PATHS: readonly Path[] = [
     icon: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/>',
   },
 ];
+const lanes = (l: readonly (readonly [string, string])[]) => l.map(([id, sector]) => `${id}:${sector}`).join();
+if (lanes(PATHS.map((p) => [p.id, p.sector])) !== lanes(APP_SECTORS)) throw new Error("APP_SECTORS in src/green-room-layout.ts is out of step with PATHS");
 
 /** A Lucide icon as an inline SVG at `size` px. */
 export const iconSvg = (body: string, size = 24) =>

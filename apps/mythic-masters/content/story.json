@@ -934,8 +934,15 @@
         },
         {
           "kind": "craft",
-          "what": "Wood-fired glass and cranberry scoops.",
-          "status": "idea"
+          "what": "Wood-fired glass: a glassworks gone to ruin, its brick beehive furnace, cordwood stacked to fire it, and heaps of green cullet glinting.",
+          "at": "section:1:1",
+          "status": "built"
+        },
+        {
+          "kind": "craft",
+          "what": "Wooden cranberry scoops with long tines, on a bench by the bogs' pump shed.",
+          "at": "section:1:6",
+          "status": "built"
         },
         {
           "kind": "place",

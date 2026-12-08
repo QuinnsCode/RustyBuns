@@ -5,13 +5,13 @@
 // For each one: ONE issue (a comment on the open one that names the test instead, only when it has PRs that issue
 // doesn't name yet), ONE task on the floor's queue when nobody holds it (no open issue, PR or queued task names it),
 // and each worker whose PR is red on that test alone is told once to wait for the holder. Her card shows a line per test.
-// She never merges, skips or quarantines a test, and never pushes. AGENT_OFFICE_SPREAD_WATCH=off turns it off.
+// She never merges or skips a test, and never pushes; while her issue is open, PR lanes quarantine the test (scripts/quarantine.ts, #7388). AGENT_OFFICE_SPREAD_WATCH=off turns it off.
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { arr, check, int, obj, str, bool, opt } from "@rustybuns/util/guard";
 import { trimLog } from "../../../scripts/pr.ts";
-import { BLOCKER_LABEL, blockerMark, inert } from "../ester/blockers.ts";
+import { BLOCKER_LABEL, blockerMark, inert } from "../../../scripts/ci-blockers.ts";
 
 export const BY = "Ester";
 export const WINDOW_MS = 6 * 3600_000;

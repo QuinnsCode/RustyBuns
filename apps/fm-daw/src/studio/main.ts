@@ -124,7 +124,7 @@ import { mountHelp } from "./help.ts";
 import { mountLessonCard } from "./lesson-card.ts";
 import { roomGuide } from "./lesson-guide.ts";
 import { GuideCam } from "../room/guide-cam.ts";
-import { type Mark, Lessons, markAt } from "./lessons.ts";
+import { type Mark, Lessons, bringsKit, markAt } from "./lessons.ts";
 import { mountRoomStates, padCard } from "../room-states.ts";
 import { classOf, lessonLine } from "./class.ts";
 import { mountClassCard } from "./class-card.ts";
@@ -1072,7 +1072,7 @@ const lessonCard = mountLessonCard($("hud"), lessons, {
 });
 /** Start the lesson a link asked for (?lesson=), waiting up to ten seconds for the sesh's gear where the lesson brings a kit. */
 function learnWhenReady(id: string, tries = 40) {
-  if ((id === "pa" || id === "plugs" || id === "rack") && !atWall.joined && tries > 0) { setTimeout(() => learnWhenReady(id, tries - 1), 250); return; }
+  if (bringsKit(id) && !atWall.joined && tries > 0) { setTimeout(() => learnWhenReady(id, tries - 1), 250); return; }
   learn(id); lessonCard.frame();
 }
 let lessonTick = 0, lessonMark: Mark | null = null;

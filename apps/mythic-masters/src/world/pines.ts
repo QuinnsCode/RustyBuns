@@ -1,6 +1,6 @@
 // The Pine Barrens' own landmarks (region 1, the story bible's pine-barrens wants, #5622): Batsto Village by its
-// trail section (k=0), Atsion Lake's cedar water ringed by white cedar (k=2), the steel fire tower on Apple Pie Hill
-// (k=4), the roofless ironstone mill of the Harrisville ghost town (k=3), a stainless diner under a humming neon sign by the road (k=5), and the cranberry bogs in rows behind low dykes and sluice gates (k=6); and along the trail, which the ground
+// trail section (k=0), a wood-fired glassworks gone to ruin, its beehive furnace and heaps of green cullet (k=1), Atsion Lake's cedar water ringed by white cedar (k=2), the steel fire tower on Apple Pie Hill
+// (k=4), the roofless ironstone mill of the Harrisville ghost town (k=3), a stainless diner under a humming neon sign by the road (k=5), and the cranberry bogs in rows behind low dykes and sluice gates, the pickers' scoops by their shed (k=6); and along the trail, which the ground
 // draws as a white sugar-sand road there, two wheel ruts and puddles the colour of tea. Each sight is laid near its section's keeper stone on the flattest dry ground that keeps clear of the
 // trail, the stones and the region's other places (the tower takes the highest instead), the same every time.
 // No three.js and no DOM: pines-view.ts draws them, flora.ts keeps the trees out of their clearings, the tests walk to them.
@@ -12,10 +12,10 @@ export const PINE_N = 1;
 /** Metres kept clear round a keeper's stone (poi.ts NO_STONE) and either side of the trail. */
 const STONE_GAP = 30, TRAIL_GAP = 8, PLACE_GAP = 14;
 
-export type PartKind = "mansion" | "tower" | "mill" | "gristmill" | "cottage" | "lake" | "bog" | "vines" | "dyke" | "sluice" | "firetower" | "shed" | "beach" | "dock" | "cedar" | "pitch" | "sedge" | "ruin" | "chimney" | "cellar" | "diner" | "neon" | "lot" | "shingles";
+export type PartKind = "mansion" | "tower" | "mill" | "gristmill" | "cottage" | "lake" | "bog" | "vines" | "dyke" | "sluice" | "firetower" | "shed" | "beach" | "dock" | "cedar" | "pitch" | "sedge" | "ruin" | "chimney" | "cellar" | "diner" | "neon" | "lot" | "shingles" | "furnace" | "cullet" | "cordwood" | "scoops";
 /** One built thing: its centre, which way it faces (radians about y), and its footprint, metres (w along its own x). */
 export interface Part { kind: PartKind; x: number; z: number; yaw: number; w: number; d: number }
-export interface Sight { id: "batsto" | "atsion" | "harrisville" | "fire-tower" | "diner" | "bogs"; name: string; k: number; x: number; z: number; yaw: number; r: number; parts: Part[] }
+export interface Sight { id: "batsto" | "glassworks" | "atsion" | "harrisville" | "fire-tower" | "diner" | "bogs"; name: string; k: number; x: number; z: number; yaw: number; r: number; parts: Part[] }
 
 const hash = (a: number, b: number) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
@@ -130,8 +130,29 @@ function bogs(laid: readonly Sight[]): Sight | undefined {
     const x = (i - 1) * (W + 3), z = row === 0 ? 10 : -22;
     parts.push({ kind: row === 0 ? "bog" : "vines", x, z, w: W, d: D }, { kind: "dyke", x, z, w: W + 2.4, d: D + 2.4 }, { kind: "sluice", x, z: z + D / 2 + 1.6, w: 2.2, d: 1.2 });
   }
-  parts.push({ kind: "shed", x: 24, z: -6, w: 5, d: 4 });
+  // the pump shed, and by its door the pickers' wooden scoops (long tines to comb the berries off the vines) on a bench
+  parts.push({ kind: "shed", x: 24, z: -6, w: 5, d: 4 }, { kind: "scoops", x: 24, z: -1.6, w: 3, d: 0.9 });
   return { id: "bogs", name: "Cranberry bogs", k: 6, x: p.x, z: p.z, yaw, r: 44, parts: stand(p, yaw, parts) };
+}
+
+function glassworks(laid: readonly Sight[]): Sight | undefined {
+  const p = site(1, 28, false, laid);
+  if (!p) return undefined;
+  const yaw = faceTrail(p);
+  // A glass house gone to ruin: its roofless walls round the brick beehive furnace that melted the sand, the cordwood
+  // stacked to fire it, and heaps of green and aqua cullet (broken glass) glinting where the blowers threw it out.
+  const parts: Omit<Part, "yaw">[] = [
+    { kind: "ruin", x: -6, z: -6, w: 18, d: 13 },
+    { kind: "furnace", x: -6, z: -6, w: 5.5, d: 5.5 },
+    { kind: "cullet", x: 9, z: 2, w: 6, d: 4.5 },
+    { kind: "cullet", x: 4, z: 10, w: 4, d: 3 },
+    ...[0, 1, 2].map((i) => ({ kind: "cordwood" as const, x: 12 + (i % 2) * 0.4, z: -14 + i * 2.6, w: 5, d: 1.3 })),
+  ];
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + hash(i, 81), r = 20 + 5 * hash(i, 82), wide = 3 + 3 * hash(i, 83);
+    parts.push({ kind: "pitch", x: Math.cos(a) * r, z: Math.sin(a) * r, w: wide, d: wide });
+  }
+  return { id: "glassworks", name: "Glassworks ruin", k: 1, x: p.x, z: p.z, yaw, r: 28, parts: stand(p, yaw, parts) };
 }
 
 function harrisville(laid: readonly Sight[]): Sight | undefined {
@@ -172,11 +193,11 @@ function diner(laid: readonly Sight[]): Sight | undefined {
   return { id: "diner", name: "Roadside diner", k: 5, x: p.x, z: p.z, yaw, r: 26, parts: stand(p, yaw, parts) };
 }
 
-/** The Pine Barrens' landmarks: Batsto, Atsion Lake, the Harrisville ruins, the fire tower, the diner and the bogs, in
+/** The Pine Barrens' landmarks: Batsto, the glassworks, Atsion Lake, the Harrisville ruins, the fire tower, the diner and the bogs, in
  *  trail order (any whose ground won't take it is left out; each later one keeps clear of those laid before it). */
 export const SIGHTS: Sight[] = (() => {
   const out: Sight[] = [];
-  for (const make of [batsto, atsion, harrisville, fireTower, diner, bogs]) { const s = make(out); if (s) out.push(s); }
+  for (const make of [batsto, glassworks, atsion, harrisville, fireTower, diner, bogs]) { const s = make(out); if (s) out.push(s); }
   return out;
 })();
 
@@ -195,7 +216,7 @@ export function cleared(x: number, z: number) {
 
 /** Inside a building's walls (or a dyke's bank) at (x, z), so you walk round them, not through. The bog beds and lake
  *  don't count: their dykes and shore keep you out. */
-const SOLID: ReadonlySet<PartKind> = new Set(["mansion", "tower", "mill", "gristmill", "cottage", "shed", "sluice", "chimney", "diner"]);
+const SOLID: ReadonlySet<PartKind> = new Set(["mansion", "tower", "mill", "gristmill", "cottage", "shed", "sluice", "chimney", "diner", "furnace", "cordwood"]);
 export function inBuilding(x: number, z: number, body = 0.4) {
   for (const s of SIGHTS) {
     if (Math.abs(x - s.x) > s.r + 4 || Math.abs(z - s.z) > s.r + 4) continue;
