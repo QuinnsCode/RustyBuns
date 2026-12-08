@@ -76,15 +76,21 @@ export function memoryVault(): Vault {
   return { load: async () => held, save: async (k) => { held = k; } };
 }
 
-/** IndexedDB database `eqosys`, one entry per `name` (the client's prefix); null where the page has no IndexedDB. */
-export function idbVault(name: string): Vault | null {
+/**
+ * IndexedDB database `eqosys`, one entry per `name` (the client's prefix); null where the page has no IndexedDB.
+ * An open that hasn't answered in `wait` ms fails (#7443: a page left while it was creating the database can leave the
+ * next page's open hanging), so the sign-in goes on from memory for this page and the next call tries again.
+ */
+export function idbVault(name: string, { wait = 3_000 }: { wait?: number } = {}): Vault | null {
   if (typeof indexedDB === "undefined") return null;
   let db: Promise<IDBDatabase> | null = null;
   const open = () => db ??= new Promise((ok, no) => {
     const r = indexedDB.open("eqosys", 1);
+    let gaveUp = false;
+    const late = setTimeout(() => { gaveUp = true; db = null; no(new Error(`IndexedDB did not answer in ${wait} ms`)); }, wait);
     r.onupgradeneeded = () => r.result.createObjectStore("kept");
-    r.onsuccess = () => ok(r.result);
-    r.onerror = () => { db = null; no(r.error); };
+    r.onsuccess = () => { clearTimeout(late); if (gaveUp) r.result.close(); else ok(r.result); };
+    r.onerror = () => { clearTimeout(late); db = null; no(r.error); };
   });
   const run = <T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>) => open().then((d) => new Promise<T>((ok, no) => {
     const q = f(d.transaction("kept", mode).objectStore("kept"));
