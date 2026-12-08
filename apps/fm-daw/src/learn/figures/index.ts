@@ -74,6 +74,8 @@ export const FIGURES = {
   "tube-push-pull": () => import("./tube-push-pull.ts"),
   "speaker-impedance": () => import("./speaker-impedance.ts"),
   "stack-wiring": () => import("./stack-wiring.ts"),
+  // the Tour (#7509): the stack you wired, on a stage, heard from where you stand, for "Stack it"
+  "stack-stage": () => import("./stack-stage.ts"),
   "opamp-seesaw": () => import("./opamp-seesaw.ts"),
   "buffer-load": () => import("./buffer-load.ts"),
   "tone-bend": () => import("./tone-bend.ts"),
