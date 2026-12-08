@@ -110,11 +110,14 @@ export interface Moved { ctl: string; hi: number; lo: number }
  */
 /** A B5819W Schottky's junction (about 0.25 V at 10 mA): a clipper swap, and the sound wall's gate diode (wall/sims.ts). */
 export const SCHOTTKY_JUNCTION: Junction = { is: 1e-6, n: 1.05 };
+/** A 3 mm red LED's junction (about 1.8 V at 1 mA): the solver's own LED (packages/gear mna.ts, LED_IS and LED_N), the
+ *  clipper's LED swap, and the LED in Learn's figures. */
+export const LED_JUNCTION: Junction = { is: 1e-18, n: 2 };
 
 export const DIODE_PARTS: Partial<Record<string, Junction>> = {
   "1N4148": { is: 2.52e-9, n: 1.752 },
   "1N34A": { is: 1.4e-7, n: 1.3 },
-  "LED-RED-3MM": { is: 5e-18, n: 2 },
+  "LED-RED-3MM": LED_JUNCTION,
   BS170: { is: 2e-10, n: 3 },
   B5819W: SCHOTTKY_JUNCTION,
 };
