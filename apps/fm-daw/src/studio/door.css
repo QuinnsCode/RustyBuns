@@ -212,23 +212,27 @@
 /* the light look (tokens in room/studio.css): a light card over the dark room needs more of itself to read */
 :root[data-theme="light"] #menu { background: rgba(246, 247, 248, 0.97); }
 
-/* the wait (jam.html #door-wait): the lobby's own shape in soft blocks, a light sweeping across them, until door() knows
-   which panel to show. Same sizes as the real thing, so nothing jumps when it lands. */
-#menu .door-wait { display: flow-root; min-width: 0; }
-#menu .sk { display: block; border-radius: 10px; background: linear-gradient(100deg, rgba(var(--tint), 0.06) 40%, rgba(var(--tint), 0.14) 50%, rgba(var(--tint), 0.06) 60%) 0 0 / 300% 100%, var(--well); animation: door-sweep 1.4s linear infinite; }
-#menu .sk-look { width: 72px; height: 99px; flex: none; }
-#menu .sk-who { display: grid; gap: 8px; flex: 1; min-width: 0; }
-#menu .sk-name { width: min(220px, 70%); height: 24px; border-radius: 6px; }
-#menu .sk-line { width: min(300px, 90%); height: 14px; border-radius: 6px; }
-#menu .sk-pills, #menu .sk-make, #menu .sk-rooms { display: flex; gap: 8px; min-width: 0; }
-#menu .sk-make { margin-top: 12px; }
-#menu .sk-pill { width: 110px; height: 44px; }
-#menu .sk-pills { margin-top: 4px; }
-#menu .sk-head { width: 160px; height: 22px; border-radius: 6px; margin: 18px 0 8px; }
-#menu .sk-field { flex: 1 1 180px; height: 44px; }
-#menu .sk-go { flex: none; width: 150px; height: 44px; }
-#menu .sk-rooms { overflow: hidden; max-width: 100%; }
-#menu .sk-room { flex: 0 0 180px; height: 44px; }
-@media (max-width: 480px) { #menu .sk-room { flex-basis: 150px; } #menu .sk-go { width: 110px; } }
-@keyframes door-sweep { from { background-position: 100% 0, 0 0; } to { background-position: 0 0, 0 0; } }
-@media (prefers-reduced-motion: reduce) { #menu .sk { animation: none; } }
+/* the wait (src/studio/door-wait.ts): until door() knows who you are, the card already shows the panel that's coming, its
+   own headings and buttons, inert. Only what isn't known yet is a block, the size of what lands there: your name and
+   where you signed in, your character, your rooms, who's in the room. Hidden for the moment before a panel is picked,
+   so a room's link never flashes the lobby. */
+#menu[data-wait]:not([data-for]) { visibility: hidden; }
+#menu[data-wait] { cursor: progress; }
+#menu[data-wait] :is(button, a.ghost, input) { opacity: 0.6; }
+#menu[data-wait] :is(#me-name, #me-from, #here-line, #rooms > li > a) { position: relative; overflow: hidden; color: transparent; background: var(--well); border-radius: 8px; }
+#menu[data-wait] #me-name { display: block; width: 220px; max-width: 50vw; height: 1lh; --i: 1; }
+#menu[data-wait] #me-from { width: 300px; max-width: 55vw; height: 1lh; --i: 2; }
+#menu[data-wait] #here-line { display: block; width: min(20em, 100%); height: 1lh; --i: 1; }
+#menu[data-wait] #rooms > li > a { border-radius: 10px; }
+#menu[data-wait] #me-look { animation: door-breathe 2.4s ease-in-out infinite; }
+/* the shimmer is a standing wave: filled sine lobes that swing through the line and back, each block a beat behind
+   the one before. Only transform moves, so it stays on the compositor (no repaint a frame, as a sliding gradient has). */
+#menu[data-wait] :is(#me-name, #me-from, #here-line, #rooms > li > a)::after {
+  content: ""; position: absolute; inset: 0; background: rgba(var(--tint), 0.16);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' preserveAspectRatio='none'%3E%3Cpath d='M0 16Q8-4 16 16T32 16Z'/%3E%3C/svg%3E") 0 50% / 48px 100% repeat-x;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' preserveAspectRatio='none'%3E%3Cpath d='M0 16Q8-4 16 16T32 16Z'/%3E%3C/svg%3E") 0 50% / 48px 100% repeat-x;
+  animation: door-standing 0.6s ease-in-out infinite alternate; animation-delay: calc(var(--i, 0) * -0.15s); will-change: transform;
+}
+@keyframes door-standing { from { transform: scaleY(1); } to { transform: scaleY(-1); } }
+@keyframes door-breathe { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { #menu[data-wait] :is(#me-name, #me-from, #here-line, #rooms > li > a)::after, #menu[data-wait] #me-look { animation: none; } }

@@ -15,7 +15,7 @@ const Box = obj({ id: text(200), type: oneOf(["rectangle", "ellipse", "diamond"]
 const Linear = obj({ id: text(200), type: oneOf(["line", "arrow"]), x: at, y: at, points, ...style });
 const Text = obj({ id: text(200), type: oneOf(["text"]), x: at, y: at, text: text(10_000), fontSize: opt(num(0, 1000)), ...style });
 /** One shape, by its type. */
-const Element: Guard<SkeletonEl> = (v) => { const t = field(v, "type"); return t === "line" || t === "arrow" ? Linear(v) : t === "text" ? Text(v) : Box(v); };
+export const Element: Guard<SkeletonEl> = (v) => { const t = field(v, "type"); return t === "line" || t === "arrow" ? Linear(v) : t === "text" ? Text(v) : Box(v); };
 /** An update's fields: never its id or type (engine/ops.ts drops those before it logs one). */
 const Patch = obj({ x: opt(at), y: opt(at), width: opt(at), height: opt(at), points: opt(points), text: opt(text(10_000)), fontSize: opt(num(0, 1000)), ...style });
 const Add = obj({ element: Element }), Ref = obj({ id: text(200) }), Update = obj({ id: text(200), patch: Patch });

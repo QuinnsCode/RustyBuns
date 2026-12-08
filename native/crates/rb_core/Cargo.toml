@@ -1,0 +1,14 @@
+[package]
+name = "rb_core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The bottom of the game kit: same-bits math, seeded dice and the state hash, shared by every Rust game core"
+
+# A library for other crates only: no cdylib, never a desktop library of its own.
+# No dependencies: it builds native and to wasm32-unknown-unknown, offline.
+[lib]
+crate-type = ["rlib"]
+
+[package.metadata.rustybuns]
+desktop = false

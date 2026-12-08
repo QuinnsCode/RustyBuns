@@ -11,6 +11,7 @@ import { keyLabel, msgKey, parseMidi, type MidiMsg } from "../control/midi.ts";
 import { button, el, svg } from "./dom.ts";
 import { midiJog, TICKS_PER_TURN } from "./player.ts";
 import type { Jog } from "./player-panel.ts";
+import type { SignalId } from "./surface.ts";
 
 // ---- the learned map, kept in this browser: controller name -> message key -> control id (control/map.ts)
 
@@ -23,28 +24,39 @@ interface Control { id: string; kind: Kind; el: HTMLElement; side: 0 | 1 | null 
 const PICK = "button, input[type=range], [role=slider], canvas.dj-wheel";
 const kindOf = (e: Element): Kind => e instanceof HTMLButtonElement ? "button" : e instanceof HTMLInputElement ? "range" : e instanceof HTMLCanvasElement ? "jog" : "dial";
 
-/** Every control on the two decks and the mixer, each with an id that stays put between visits (where it is and its name). */
-function controlsIn(root: HTMLElement): Control[] {
-  const out: Control[] = [];
-  const scopes: [Element, string, 0 | 1 | null][] = [...root.querySelectorAll(".dj-deck")].map((d, i) => [d, i ? "B" : "A", i ? 1 : 0] as [Element, string, 0 | 1]);
+/** A deck signal (surface.ts) on deck `side`, and the element a hand drives it through. */
+export interface DeckSignal { signal: SignalId; side: 0 | 1; el: HTMLElement }
+const saidOf = (e: Element) => (e.getAttribute("aria-label") || (e instanceof HTMLElement ? e.title : "") || e.textContent || "?").trim().slice(0, 120);
+const deckName = (side: 0 | 1) => (side ? "B" : "A");
+
+/** Every control on the two decks (their signals: "A: play", wherever it sits) and the mixer (by its name, as it stands). */
+function controlsIn(root: HTMLElement, deck: readonly DeckSignal[]): Control[] {
+  const out: Control[] = deck.filter((s) => s.el.matches(PICK)).map((s) => ({ id: `${deckName(s.side)}: ${s.signal}`, kind: kindOf(s.el), el: s.el, side: s.side }));
   const mx = root.querySelector(".mx");
-  if (mx) scopes.push([mx, "mixer", null]);
-  for (const [scope, name, side] of scopes) {
-    const seen = new Map<string, number>();
-    for (const e of scope.querySelectorAll<HTMLElement>(PICK)) {
-      const said = (e.getAttribute("aria-label") || e.title || e.textContent || "?").trim().slice(0, 120);
-      const n = (seen.get(said) ?? 0) + 1;
-      seen.set(said, n);
-      out.push({ id: `${name}: ${said}${n > 1 ? ` #${n}` : ""}`, kind: kindOf(e), el: e, side });
-    }
+  const seen = new Map<string, number>();
+  if (mx) for (const e of mx.querySelectorAll<HTMLElement>(PICK)) {
+    const said = saidOf(e), n = (seen.get(said) ?? 0) + 1;
+    seen.set(said, n);
+    out.push({ id: `mixer: ${said}${n > 1 ? ` #${n}` : ""}`, kind: kindOf(e), el: e, side: null });
   }
   return out;
 }
 
 /** What a controller does: the decks' jogs, the root the decks and mixer sit in, and the page's flash line. */
-export function mountMidi(o: { root: HTMLElement; jogs: () => readonly [Jog, Jog]; flash: (text: string) => void }) {
+export function mountMidi(o: { root: HTMLElement; jogs: () => readonly [Jog, Jog]; signals: () => readonly DeckSignal[]; flash: (text: string) => void }) {
   const { root, flash } = o, jogs = (side: 0 | 1) => o.jogs()[side];
   const map = learnedMap(KEY);
+  // a pairing learned before the decks had signals named its control by its words ("A: Play / pause (Q)"): move it onto the signal, once
+  let moved = false;
+  const controls = () => {
+    const deck = o.signals();
+    if (!moved && deck.length) {
+      moved = true;
+      const was = new Map(deck.map((s) => [`${deckName(s.side)}: ${saidOf(s.el)}`, `${deckName(s.side)}: ${s.signal}`]));
+      for (const [source, keys] of Object.entries(map.all())) for (const [key, id] of Object.entries(keys)) { const now = was.get(id); if (now) map.pair(source, key, now); }
+    }
+    return controlsIn(root, deck);
+  };
   let access: MIDIAccess | null = null;
   /** Controllers fed by hand (the probe's), as if plugged in. */
   const fakes = new Set<string>();
@@ -116,7 +128,7 @@ export function mountMidi(o: { root: HTMLElement; jogs: () => readonly [Jog, Jog
       return;
     }
     const id = map.get(device, key);
-    const c = id ? controlsIn(root).find((x) => x.id === id) : undefined;
+    const c = id ? controls().find((x) => x.id === id) : undefined;
     if (c) { drive(c, m); return; }
     const j = midiJog(data);
     if (!j) return;
@@ -162,7 +174,7 @@ export function mountMidi(o: { root: HTMLElement; jogs: () => readonly [Jog, Jog
     if (!hit || !hit.closest(".dj-deck, .mx")) return;
     e.preventDefault(); e.stopPropagation();
     if (e.type !== "pointerdown") return;
-    armed = controlsIn(root).find((c) => c.el === hit)?.id ?? null;
+    armed = controls().find((c) => c.el === hit)?.id ?? null;
   };
   for (const t of ["pointerdown", "pointerup", "click", "dblclick"]) root.addEventListener(t, pick, true);
 
@@ -180,7 +192,7 @@ export function mountMidi(o: { root: HTMLElement; jogs: () => readonly [Jog, Jog
     frame = requestAnimationFrame(paint);
     const box = root.getBoundingClientRect();
     const ox = box.left + root.clientLeft, oy = box.top + root.clientTop;
-    const cs = controlsIn(root);
+    const cs = controls();
     const lines = new Map<string, { text: string; device: string; key: string | null; gone: boolean }[]>();
     for (const [device, keys] of Object.entries(map.all())) for (const [key, id] of Object.entries(keys)) {
       const l = lines.get(id) ?? []; l.push({ text: `${device} · ${keyLabel(key)}`, device, key, gone: !seen.get(device) }); lines.set(id, l);
@@ -235,9 +247,9 @@ export function mountMidi(o: { root: HTMLElement; jogs: () => readonly [Jog, Jog
     state: () => ({ devices: devices(), mappings: structuredClone(map.all()), shown, armed, tags: [...tags.keys()] }),
     show,
     /** The controls a controller can drive: their ids and kinds. */
-    controls: () => controlsIn(root).map((c) => ({ id: c.id, kind: c.kind })),
+    controls: () => controls().map((c) => ({ id: c.id, kind: c.kind })),
     /** Pick a control to pair, as a click on it with the tags shown (null: none). */
-    learn: (id: string | null) => { armed = id && controlsIn(root).some((c) => c.id === id) ? id : null; return armed; },
+    learn: (id: string | null) => { armed = id && controls().some((c) => c.id === id) ? id : null; return armed; },
     /** A message as controller `device` sends it (a fake one plugs it in). */
     feed: (device: string, data: number[]) => { if (!access || ![...access.inputs.values()].some((i) => i.name === device)) fakes.add(device); feed(device, data); },
     /** Plug a fake controller in or pull it out. */

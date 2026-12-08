@@ -5,6 +5,7 @@
 import { arr, Bad, bool, check, int, nul, num, obj, oneOf, opt, str, type Guard } from "@rustybuns/util/guard";
 import { inStage, onStage, stagesOf, PROP_KINDS, propBlocks, propBox, stageCorners, STAGE_SIZE, thingBox, type Prop, type Side, type Spot, type SpotKind, type StudioDef, type Venue, type Wall } from "./room.ts";
 import { footprint, inFootprint } from "./gear-wall.ts";
+import { SPLAT_FRAMES } from "./splat-frame.ts";
 import { MAX_LANTERNS } from "../lanterns.ts";
 import { MATERIAL_IDS, MATERIALS, type Material, PLAIN } from "./sound.ts";
 import { POLY_KINDS } from "@rustybuns/models/polysynth";
@@ -89,7 +90,7 @@ export function venueSrc(link: string): string | null {
 const XYZ = (v: unknown): [number, number, number] => { const [x, y, z] = arr(num(-50, 50), 3, { min: 3 })(v); return [x, y, z]; };
 /** A captured ground's heights (@rustybuns/gear groundMap): at most 32 samples a side. */
 const LAND = obj({ x0: num(-500, 500), z0: num(-500, 500), cell: num(0.05, 50), cols: int(2, 32), h: arr(num(-200, 200), 32 * 32, { min: 4 }) });
-const VENUE: Guard<Venue> = obj({ src: str(300, { re: VENUE_SRC }), scale: num(0.05, 100), at: XYZ, yaw: num(-7, 7), land: opt(LAND) });
+const VENUE: Guard<Venue> = obj({ src: str(300, { re: VENUE_SRC }), scale: num(0.05, 100), at: XYZ, yaw: num(-7, 7), frame: opt(oneOf(SPLAT_FRAMES)), land: opt(LAND) });
 
 /** A studio from the wire or this browser's storage, checked. */
 export const Studio: Guard<StudioDef> = obj({

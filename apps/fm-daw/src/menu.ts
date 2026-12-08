@@ -14,19 +14,21 @@ import { addCommands } from "@rustybuns/util/commands";
 import { mountPalette } from "@rustybuns/util/palette";
 import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { SKIN } from "./guest-list.ts";
-import { DOOR_OPEN, iconSvg, LESSON_GROUPS, PATHS, pathOf, SECTORS, TONES, type Path, type Sector, type SectorId } from "./paths.ts";
+import { DOOR_OPEN, FLOWS, HOW_IT_WORKS, iconSvg, LESSON_GROUPS, PATHS, pathLessons, pathOf, SECTORS, stepHref, TONES, type LearnPath, type Path, type Sector, type SectorId, type Subject } from "./paths.ts";
 import { joinDialog } from "./join-dialog.ts";
 import { followTheme, loadTheme, saveTheme, THEMES, type Theme } from "./ui/theme.ts";
 import { FONTS, loadFont, wearFont } from "./studio/font-pick.ts";
 import { hasWebGL, mountDioramas } from "./menu-scene.ts";
 
-// lucide (ISC): chevron-left, chevron-right, settings, x, house, log-in
+// lucide (ISC): chevron-left, chevron-right, settings, x, house, log-in, atom, zap
 const CHEVRON_LEFT = '<path d="m15 18-6-6 6-6"/>';
 const CHEVRON_RIGHT = '<path d="m9 18 6-6-6-6"/>';
 const SETTINGS = '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>';
 const CLOSE = '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>';
 const HOUSE = '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>';
 const LOG_IN = '<path d="m10 17 5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>';
+const ATOM = '<circle cx="12" cy="12" r="1"/><path d="M20.2 20.2c2.04-2.03.02-7.36-4.5-11.9-4.54-4.52-9.87-6.54-11.9-4.5-2.04 2.03-.02 7.36 4.5 11.9 4.54 4.52 9.87 6.54 11.9 4.5Z"/><path d="M15.7 15.7c4.52-4.54 6.54-9.87 4.5-11.9-2.03-2.04-7.36-.02-11.9 4.5-4.52 4.54-6.54 9.87-4.5 11.9 2.03 2.04 7.36.02 11.9-4.5Z"/>';
+const ZAP = '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>';
 /** The picture a level is without WebGL: its plinth, flat, with its icon standing on it. */
 const ICONS: Record<SectorId, string> = { learn: pathOf("learn").icon, studio: SECTORS[1]!.start.icon, event: pathOf("event").icon };
 
@@ -154,12 +156,35 @@ function group(say: string, tiles: HTMLElement[]) {
   return sec;
 }
 const appTile = (p: Path) => tile(p.href, p.icon, p.name, p.features, { app: p.id });
+/** A "How it works" path's picture: its subject's (the atom, a bolt, the board; the set-up course's cap). */
+const SUBJECT_ICON: Record<Subject, string> = { physics: ATOM, ee: ZAP, boards: pathOf("builder").icon, setup: pathOf("learn").icon };
+/** What a path is called on the landing and in Cmd+K: an Explore track says so. */
+const pathName = (p: LearnPath) => (p.level === "explore" ? `Explore: ${p.name}` : p.name);
+/** A path's tile: it opens on its first lesson, and says how many there are and why. */
+function pathTile(p: LearnPath) {
+  const all = pathLessons(p), first = all[0]!;
+  return tile(first.href, SUBJECT_ICON[p.subject], p.name, `${all.length} lesson${all.length === 1 ? "" : "s"}. ${p.why}`, { path: p.id });
+}
+/** Learn's landing past the course: the "How it works" paths, the Explore tracks, and the walks' stops among them. */
+function learnGroups(): HTMLElement[] {
+  const out: HTMLElement[] = [], formal = HOW_IT_WORKS.filter((p) => p.level === "path"), explore = HOW_IT_WORKS.filter((p) => p.level === "explore"), stops = flowStops();
+  if (formal.length) out.push(group("How it works", formal.map(pathTile)));
+  if (explore.length) out.push(group("Explore", explore.map(pathTile)));
+  if (stops.length) out.push(group("Stops on the walks", stops.map(({ p, l }) => tile(l.href, SUBJECT_ICON[p.subject], l.name, l.does, { lesson: l.id }))));
+  return out;
+}
+/** The concept lessons a flow step opens that no path tile already does: on the landing too, so the walk's stop is. */
+function flowStops() {
+  const tiles = new Set(HOW_IT_WORKS.map((p) => pathLessons(p)[0]!.href)), hrefs = new Set(FLOWS.flatMap((f) => f.steps.map((s) => stepHref(s))));
+  return HOW_IT_WORKS.flatMap((p) => pathLessons(p).filter((l) => hrefs.has(l.href) && !tiles.has(l.href)).map((l) => ({ p, l })));
+}
 
 /** What a level's landing holds below its Enter: Learn its lessons, Studio your rooms and the tools, Event its way in. */
 async function things(id: SectorId): Promise<HTMLElement[]> {
   if (id === "learn") return [
     ...LESSON_GROUPS.map((g) => group(g.say, g.lessons.map((l) => tile(l.href, pathOf(l.on).icon, l.name, l.does, { lesson: l.id })))),
     group("The gear room", [appTile(pathOf("learn"))]),
+    ...learnGroups(),
   ];
   if (id === "studio") {
     const out: HTMLElement[] = [];
@@ -268,6 +293,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 addCommands(SECTORS.map((s) => ({ name: `qmenu_${s.id}`, title: s.word, group: "Levels", description: `${s.word}'s landing: ${s.tag}`, execute: () => { void open(s.id); return { ok: true, level: s.id }; } })));
+addCommands(HOW_IT_WORKS.map((p) => ({ name: `qmenu_learn_${p.id.replace(/-/g, "_")}`, title: pathName(p), group: "How it works", description: `Opens ${pathName(p)}'s first lesson: ${p.why}`, answers: false, execute: () => { location.href = pathLessons(p)[0]!.href; return { ok: true, path: p.id }; } })));
 mountPalette({ button: true, placeholder: "Learn, Studio, Event…" });
 
 show();

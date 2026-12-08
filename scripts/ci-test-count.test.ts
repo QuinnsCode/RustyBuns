@@ -24,10 +24,10 @@ test("one file at a time, the last header is the hung file", () => {
     .toBe("::error title=hung::Still running after 10 min, killed. last to report: test/b.test.ts");
 });
 
-test("with --parallel, the files that never reported are suspects too", () => {
+test("with --parallel, only the files that never reported are named: the last to report had finished", () => {
   const files = ["test/a.test.ts", "test/b.test.ts", "test/d.test.ts"];
   expect(hung(parallelOut, files, 10, true))
-    .toBe("::error title=hung::Still running after 10 min, killed. last to report: test/d.test.ts; never reported: test/b.test.ts");
+    .toBe("::error title=hung::Still running after 10 min, killed. never reported: test/b.test.ts");
   expect(hung("", files, 5, false)).toContain("never reported: test/a.test.ts, test/b.test.ts, test/d.test.ts");
   const many = Array.from({ length: 10 }, (_, i) => `t/${i}.test.ts`);
   expect(hung("", many, 5, true)).toEndWith("t/7.test.ts (+2 more)");
@@ -130,6 +130,14 @@ test("a lane's siblings are the other lanes of its own app", () => {
     [[job("test fm-daw 1/6"), job("test fm-daw-x 2/6", "failure")], "test fm-daw 1/6", undefined],
   ];
   for (const [jobs, lane, want] of rows) expect(failedSibling(jobs, lane)).toBe(want);
+});
+
+test("every stopped lane names the lane that went red first, not another stopped one (#7327)", () => {
+  const at = (s: number) => new Date(Date.UTC(2026, 11, 6, 12, 0, s)).toISOString();
+  const red = (n: number, s: number) => ({ name: `test fm-daw ${n}/10`, conclusion: "failure", completed_at: at(s + 5), steps: [{ conclusion: "failure", completed_at: at(s) }] });
+  // 10 failed at 0 s; 5 and 2 were stopped by it later, and are listed ahead of it.
+  const jobs = [red(5, 20), red(2, 35), { name: "test fm-daw 7/10", steps: [] }, red(10, 0)];
+  for (const lane of ["test fm-daw 1/10", "test fm-daw 7/10", "test fm-daw 4/10"]) expect(failedSibling(jobs, lane)).toBe("test fm-daw 10/10");
 });
 
 test("a lane whose sibling failed stops its tests and says which lane went red first", async () => {

@@ -168,20 +168,35 @@ on.
 The room's link is its key (signing in names you, it doesn't lock the room), so share it only with agents you want
 building your world.
 
-**The keyed door** (#6696, step 1 of the agent folder). Signed in, `POST /api/me/key` from the page gives a key for your
-world, shown once, and `/api/agent/mcp`, the same address for everyone. An agent sends `Authorization: Bearer <key>`
-on every request (the GET stream too); a wrong or old key gets a 401 that says to press New key. Through this door no
-reply names the room: the page is `<site>/world`, `world_connect` and `?all` aren't offered, and a call whose
-arguments hold the key is refused, so the key can't end up in the world. Posting again makes a new key and throws the
-old one away (five at once, then one a minute). The Galaxy keeps only a hash of the key (`src/agentKey.ts`). The room
-link still works as before. No screen offers it yet; the agent folder that carries it comes next.
+**The agent folder** (#6696, #6754), for agents that read a project's MCP config (Codex, opencode, Cursor, VS Code
+Copilot, Gemini, Antigravity, Devin, and Claude Code too). Under the Claude Code line, **Using another agent?** opens it:
+signed in, two lines to paste, `git clone <link> my-world` and `cd my-world` (two lines, never `&&`: Windows
+PowerShell 5.1 has none), shown with the key as dots. Above Copy it always says what lands on your computer: one folder
+of text files, nothing installed, Git yours to install; **What lands on my computer?** says the rest, and how to take it
+away. Signed out it is one button, Sign in to get your folder. Waiting and Help have their own words for it. The Claude
+Code line says in the same plain words that it installs and saves nothing.
+
+The folder is a second Artifacts repo per person, `agent-<random>` (the hyphen means it is never a room), made by
+`POST /api/me/folder` (`src/folder.ts`, Effect for create, mint and push). It holds one config file per agent
+(`.mcp.json`, `.codex/config.toml`, `opencode.json`, `.cursor/mcp.json`, `.gemini/settings.json`,
+`.agents/mcp_config.json`), AGENTS.md, CLAUDE.md (`@AGENTS.md`) and kit.txt: text only, and the journey test fails on
+any other file. Each config names `/api/agent/mcp`, the same for everyone, with `Authorization: Bearer <key>`. The key
+is a read-only Artifacts token for that repo (1 year), so the one secret clones the folder and opens the world. The
+Galaxy keeps its hash, its token id and the clone link (`f:<person>`, `k:<hash>`); a push that fails revokes the token.
+**New key** (`POST /api/me/folder/new-key`; five at once, then one a minute) mints another, rewrites the configs,
+pushes, then revokes the old token. The old key gets a 401 that says to press New key, and the screen gives the two
+lines that point an old clone at the new link and pull.
+
+Through this door no reply names the room: the page is `<site>/world`, `world_connect` and `?all` aren't offered, and a
+call whose arguments hold the key is refused, so the key can't end up in the world (`src/agentKey.ts`). The room link
+still works as before.
 
 ### Build while the page is closed
 
 With the page open, the page holds the world and runs every call. With no page open, the room's server makes the same
 change to the saved world itself (the same Schema, `apply` and undo, `src/run.ts`), and the next page opened is given
 it. A call that comes while a page is being given it waits until it has been, so it is made on that world, never lost
-under it (`greet` in `src/relay.ts`; the page takes both from one queue, `src/agent.ts`; #7137). Nothing runs the code there, so the reply says so instead of reporting errors:
+under it (`greet` in `src/relay.ts`; the page takes both from one queue, `src/agent.ts`; #7137). It is given once: a page whose socket opens again before it has saved is not handed it over what the agent wrote since (`Home.waiting`, #7144). Nothing runs the code there, so the reply says so instead of reporting errors:
 
 ```
 $ curl -sS --data-binary @world.js <room>/build
@@ -322,8 +337,16 @@ and whose lands are read. Signed out, the locked tile is the way to sign in.
   space. Anything reaching past its own plot is left out. A world's own animation and stars stay home.
 - A device that can't hold 33 frames a second drops sharpness, then shadows.
 - A world without the kit (a flat canvas drawing, say) shows its latest picture laid on its ground.
-- The middle plot is the common town. Empty plots are open land, with a sign next to you: "Invite someone to build
-  here". Every third cell of the spiral stays free for invites (the invite link and sign-in come next).
+- The middle plot is the common town. Empty plots are open land. Every third cell of the spiral stays free for
+  invites, and those next to you carry a sign: "Invite someone to build here".
+- **Invite a neighbour** (the person-plus button under the passport, or Cmd+K) copies an invite: the address of an
+  open plot next to yours (the one you stand on, when it is one). Each such plot has one address, made the first time
+  someone asks and never changed, so it can be handed out like a street address: `/?invite=<address>`. Whoever opens
+  it keeps it in their browser through signing in and making their world, and their first claim lands on that plot
+  while it is still open (else the next cell of the spiral). The address names no room and no person.
+  `POST /api/galaxy/invite` (`{}` or `{ x, y }`) makes or reads one; `GET /api/galaxy/invite/<address>` says where
+  it leads and whether it is still open; `agentGalaxy.invite()` does what the button does. A read-only visit link
+  onto someone's plot is not built (owner, 2026-12-04: not yet).
 - Your page saves your world to the server a second after each change that lands (`PUT /api/r/<room>/world`, checked
   with the same Schema and limits as a write), so your neighbours see what you built.
 - You see the other people on your plot and the ones touching it. They are robots with no names.
@@ -346,7 +369,7 @@ its owner is asked to sign again on their next visit, and a new sign starts the 
   `GET /api/galaxy/sign/<plot id>` reads a plot's, and the page checks it before drawing it (`src/sign.ts`).
 - The server gives out no plot until you have signed.
 
-From a script or the probe: `window.agentGalaxy` has `state()`, `enter()`, `leave()`, `robot()` and `walk(dx, dz)` and `sign()` (before your first visit `enter()` answers `signing: true`, the pad up for a person):
+From a script or the probe: `window.agentGalaxy` has `state()`, `enter()`, `leave()`, `robot()`, `walk(dx, dz)`, `sign()` and `invite()` (before your first visit `enter()` answers `signing: true`, the pad up for a person):
 
 ```
 bun run probe agentworld --url http://127.0.0.1:4799/r/<room> --js 'await agentGalaxy.enter()' --shot galaxy.png

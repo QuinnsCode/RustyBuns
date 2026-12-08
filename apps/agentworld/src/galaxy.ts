@@ -4,6 +4,9 @@
 // - Plots sit on a square grid that spirals out from the middle. Plot 0, at (0, 0), is the common city
 //   (commonCity.ts): ours, nobody's. Each claim takes the next cell of the spiral, but every third cell stays
 //   free, kept for invites, so there are empty plots to walk past.
+// - An invite is a kept-free plot's address: one per plot, made the first time someone next to it asks, and never
+//   changed after, so it can be handed out like a street address. Whoever claims with it gets that plot, while it is
+//   empty; once it is taken the address leads nowhere new. Nothing in it names the room or the person who asked.
 // - A plot is known to the page by a public id, never by its room: a room's link is its key (it can drive the room's
 //   agent tools), so the map hands out a one-way hash of it and the server looks the room up when a page asks for a
 //   plot's picture, world or one of its models.
@@ -18,7 +21,10 @@ import { sha256 } from "@rustybuns/util/bytes";
 import { arr, bool, check, int, nul, num, obj, oneOf, opt, str, type Of } from "@rustybuns/util/guard";
 import { json, readJson } from "@rustybuns/util/http";
 import { TokenBucket } from "@rustybuns/util/limits";
-import { AGENT_MCP, type AgentKey, keyHash, mintKey } from "./agentKey.ts";
+import { Effect } from "effect";
+import { AGENT_MCP, keyHash } from "./agentKey.ts";
+import { FOLDER_REPO, type Folder } from "./folderWords.ts";
+import type { Repos } from "./keep.ts";
 import { MAKE_FIRST } from "./lock.ts";
 import { fromPage } from "./relay.ts";
 import { Made } from "./saved.ts";
@@ -54,7 +60,8 @@ export function cellOf(x: number, y: number): number {
   return base + 6 * k + (x + k - 1);
 }
 
-/** Every third cell is never claimed: it waits for an invite (PR 5), so the map always has empty plots. */
+/** Every third cell is never claimed by the spiral: it waits for an invite (`Galaxy.invite`), so the map always has
+ *  empty plots. */
 export const keptFree = (n: number) => n > 0 && n % 3 === 0;
 
 // ---------- what goes over the wire ----------
@@ -69,8 +76,16 @@ export type Plots = Of<typeof Plots>;
 /** A claim's answer: the plot this room holds. */
 export const Claimed = obj({ x: Coord, y: Coord, id: str(32) });
 export type Claimed = Of<typeof Claimed>;
-/** A claim's body, and POST /api/me/world's: the room the page is in. */
-export const RoomBody = obj({ room: str(32, { re: ROOM }) });
+/** An invite's address: twelve letters and digits, one per kept-free plot (`Galaxy.invite`). */
+export const ADDRESS = /^[a-z0-9]{12}$/;
+/** A claim's body, and POST /api/me/world's: the room the page is in. A claim may bring an invite's address. */
+export const RoomBody = obj({ room: str(32, { re: ROOM }), invite: opt(str(16, { re: ADDRESS })) });
+/** POST /api/galaxy/invite's body: the open plot to invite someone onto, or nothing for the first one next to yours. */
+export const InviteBody = obj({ x: opt(Coord), y: opt(Coord) });
+/** An invite: the plot's address, where it is, and whether it is still open. POST /api/galaxy/invite and
+ *  GET /api/galaxy/invite/<address> answer it. */
+export const Invite = obj({ address: str(16, { re: ADDRESS }), x: Coord, y: Coord, open: bool() });
+export type Invite = Of<typeof Invite>;
 /** POST /api/me/world's answer: the room that is this person's world (the first one they sent, kept for good). */
 export const MyWorld = obj({ room: str(32, { re: ROOM }) });
 export type MyWorld = Of<typeof MyWorld>;
@@ -129,6 +144,9 @@ export const memoryKv = (): Kv => {
 };
 
 const Cell = obj({ owner: str(210), room: str(32, { re: ROOM }), id: str(32) });
+/** A person's agent folder as the Galaxy keeps it (folder.ts): the key itself only inside the clone link. */
+const KeptFolder = obj({ repo: str(40, { re: FOLDER_REPO }), token: str(200), hash: str(64), clone: str(600) });
+type KeptFolder = Of<typeof KeptFolder>;
 
 /** The id the map knows a room's plot by: a one-way hash, so the map never hands out a room's link. */
 export const plotId = async (room: string) => (await sha256(`agentworld-plot:${room}`)).slice(0, 16);
@@ -141,8 +159,11 @@ export class Galaxy {
   private claims = new TokenBucket(3, 30, Date.now());
   // New keys: five at once, then one a minute, each person.
   private keyBuckets = new Map<string, TokenBucket>();
-  /** `who`: the person behind a request, `eq:<sub>`, or null (who.ts, with the platform's eqosys origin). */
-  constructor(private kv: Kv, private who: (req: Request) => Promise<string | null> = async () => null) {
+  /** A folder being made or re-keyed, each person. */
+  private making = new Map<string, Promise<Folder | Response>>();
+  /** `who`: the person behind a request, `eq:<sub>`, or null (who.ts, with the platform's eqosys origin). `repos`:
+   *  Artifacts, where agent folders go (folder.ts); none, and there are no folders. */
+  constructor(private kv: Kv, private who: (req: Request) => Promise<string | null> = async () => null, private repos: Repos | null = null) {
     this.signs = new Signs(kv);
     this.passports = new Passports(kv, {
       mine: async (person) => (await this.mine(person))?.id ?? null,
@@ -153,12 +174,49 @@ export class Galaxy {
   private signs: Signs;
   private passports: Passports;
 
-  /** How many plots are held: every cell the spiral handed out, less those kept free. */
+  /** How many plots are held: every cell the spiral handed out, less those kept free, and those taken by invite. */
   async held(): Promise<number> {
-    const next = (await this.kv.get(["next"])).get("next");
-    let n = 0;
+    const got = await this.kv.get(["next", "invited"]);
+    const next = got.get("next"), invited = got.get("invited");
+    let n = typeof invited === "number" ? invited : 0;
     for (let c = 1; c < (typeof next === "number" ? next : 1); c++) if (!keptFree(c)) n++;
     return n;
+  }
+
+  /** The invite for the open plot (x, y) next to this owner's, made the first time it is asked and the same ever
+   *  after; or, with no (x, y), for the first such plot. Null when the owner holds no plot, or none is there to give. */
+  invite(owner: string, at: { x?: number; y?: number }): Promise<Invite | null> {
+    const run = this.chain.then(async () => {
+      const mine = await this.mine(owner);
+      if (!mine) return null;
+      const cells: number[] = [];
+      if (at.x !== undefined && at.y !== undefined) cells.push(cellOf(at.x, at.y));
+      else for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) cells.push(cellOf(mine.x + dx, mine.y + dy));
+      const free = cells.filter((n) => keptFree(n) && near(spiral(n), mine));
+      const held = await this.kv.get(free.map((n) => `c:${n}`));
+      const n = free.find((c) => !held.has(`c:${c}`));
+      if (n === undefined) return null;
+      const had = (await this.kv.get([`ad:${n}`])).get(`ad:${n}`);
+      if (typeof had === "string" && ADDRESS.test(had)) return { address: had, ...spiral(n), open: true };
+      const address = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
+      await this.kv.put({ [`ad:${n}`]: address, [`at:${address}`]: n });
+      return { address, ...spiral(n), open: true };
+    });
+    this.chain = run.catch(() => undefined);
+    return run;
+  }
+
+  /** The cell an invite's address names, or null for one never made. */
+  private async addressed(address: string): Promise<number | null> {
+    const n = (await this.kv.get([`at:${address}`])).get(`at:${address}`);
+    return typeof n === "number" && keptFree(n) ? n : null;
+  }
+
+  /** Where an invite leads and whether that plot is still open, or null for an address never made. */
+  async invited(address: string): Promise<Invite | null> {
+    const n = await this.addressed(address);
+    if (n === null) return null;
+    return { address, ...spiral(n), open: !(await this.kv.get([`c:${n}`])).has(`c:${n}`) };
   }
 
   /** The plot at the cell `key` points to (`o:<owner>` or `r:<room>`), or null. */
@@ -204,16 +262,31 @@ export class Galaxy {
     return run;
   }
 
-  /** A new key for this person's agents, opening `room`: the one they had stops working. Only its hash is kept. */
-  newKey(person: string, room: string): Promise<string> {
-    const run = this.chain.then(async () => {
-      const old = (await this.kv.get([`kp:${person}`])).get(`kp:${person}`);
-      if (typeof old === "string") await this.kv.delete([`k:${old}`]);
-      const key = mintKey(), hash = await keyHash(key);
-      await this.kv.put({ [`k:${hash}`]: room, [`kp:${person}`]: hash });
-      return key;
-    });
-    this.chain = run.catch(() => undefined);
+  /** This person's agent folder as kept: its repo, its key's token id and hash, and the clone link; or null. */
+  async folderOf(person: string): Promise<KeptFolder | null> {
+    return check(KeptFolder, (await this.kv.get([`f:${person}`])).get(`f:${person}`));
+  }
+
+  /** This person's agent folder, made the first time, or with `rekey` given a new key: the old key stops opening
+   *  `room` at once. One at a time per person, so a double press makes one folder. */
+  folder(person: string, room: string, site: string, rekey: boolean): Promise<Folder | Response> {
+    const busy = this.making.get(person);
+    if (busy) return busy;
+    const run = (async (): Promise<Folder | Response> => {
+      const repos = this.repos;
+      if (!repos) return json({ error: "No agent folders here: this server has no Artifacts." }, 503);
+      const had = await this.folderOf(person);
+      if (had && !rekey) return { clone: had.clone, mcp: `${site}${AGENT_MCP}` };
+      // Loaded here, not up top: the page imports this file's shapes, and the folder's git push is the server's.
+      const { makeFolder, newKey } = await import("./folder.ts");
+      const made = await Effect.runPromise(Effect.result(had ? newKey(repos, site, had) : makeFolder(repos, site)));
+      if (made._tag === "Failure") return json({ error: `Your agent folder couldn't be ${had ? "given a new key" : "made"} (${made.failure.step}): try again in a minute.` }, 502);
+      const { repo, token, secret, clone } = made.success, hash = await keyHash(secret);
+      if (had) await this.kv.delete([`k:${had.hash}`]);
+      await this.kv.put({ [`k:${hash}`]: room, [`f:${person}`]: { repo, token, hash, clone } satisfies KeptFolder });
+      return { clone, mcp: `${site}${AGENT_MCP}` };
+    })().finally(() => this.making.delete(person));
+    this.making.set(person, run);
     return run;
   }
 
@@ -224,11 +297,18 @@ export class Galaxy {
     return typeof room === "string" && ROOM.test(room) ? room : null;
   }
 
-  /** The plot this owner already has, or the next free cell of the spiral. One plot per owner. */
-  claim(owner: string, room: string): Promise<Claimed> {
+  /** The plot this owner already has; else the plot an invite's address names, while it is open; else the next free
+   *  cell of the spiral. One plot per owner. */
+  claim(owner: string, room: string, invite?: string): Promise<Claimed> {
     const run = this.chain.then(async () => {
       const had = await this.mine(owner);
       if (had) return had;
+      const asked = invite ? await this.addressed(invite) : null;
+      if (asked !== null && !(await this.kv.get([`c:${asked}`])).has(`c:${asked}`)) {
+        const id = await plotId(room), count = (await this.kv.get(["invited"])).get("invited");
+        await this.kv.put({ invited: (typeof count === "number" ? count : 0) + 1, [`o:${owner}`]: asked, [`r:${room}`]: asked, [`c:${asked}`]: { owner, room, id }, [`i:${id}`]: room });
+        return { ...spiral(asked), id };
+      }
       const got = await this.kv.get(["next"]);
       const from = got.get("next");
       let n = typeof from === "number" ? from : 1;
@@ -306,16 +386,20 @@ export class Galaxy {
       if (!body) return json({ error: "send { room }: the room this browser is in" }, 400);
       return json({ room: await this.myWorld(person, body.room) } satisfies MyWorld);
     }
-    if (rest === "/me/key" && req.method === "POST") {
-      if (!fromPage(req)) return json({ error: "only this site's page may make a key" }, 403);
+    if ((rest === "/me/folder" || rest === "/me/folder/new-key") && req.method === "POST") {
+      if (!fromPage(req)) return json({ error: "only this site's page may hand out your agent folder" }, 403);
       const person = await this.who(req);
-      if (!person) return json({ error: "Sign in with eqosys first: a key opens your own world." }, 401);
+      if (!person) return json({ error: "Sign in with eqosys first: your agent folder opens your own world." }, 401);
       const room = await this.worldOf(person);
-      if (!room) return json({ error: "Open your world first: a key opens it." }, 409);
-      const bucket = this.keyBuckets.get(person) ?? new TokenBucket(1 / 60, 5, Date.now());
-      this.keyBuckets.set(person, bucket);
-      if (!bucket.take(Date.now())) return json({ error: "That's a lot of new keys: try again in a minute." }, 429);
-      return json({ key: await this.newKey(person, room), mcp: `${url.origin}${AGENT_MCP}` } satisfies AgentKey);
+      if (!room) return json({ error: "Open your world first: your agent folder opens it." }, 409);
+      const rekey = rest === "/me/folder/new-key";
+      if (rekey || !(await this.folderOf(person))) {
+        const bucket = this.keyBuckets.get(person) ?? new TokenBucket(1 / 60, 5, Date.now());
+        this.keyBuckets.set(person, bucket);
+        if (!bucket.take(Date.now())) return json({ error: "That's a lot of new keys: try again in a minute." }, 429);
+      }
+      const got = await this.folder(person, room, url.origin, rekey);
+      return got instanceof Response ? got : json(got satisfies Folder);
     }
     if (rest === "/robot" && (req.method === "GET" || req.method === "PUT")) {
       if (req.method === "PUT" && !fromPage(req)) return json({ error: "only this site's page may change your robot" }, 403);
@@ -340,7 +424,22 @@ export class Galaxy {
       if (!made?.made) return json({ error: MAKE_FIRST }, 409);
       if (!(await this.signs.read(person))) return json({ error: SIGN_FIRST }, 409);
       if (!this.claims.take(Date.now())) return json({ error: "too many new plots at once: try again in a moment" }, 429);
-      return json((await this.claim(person, body.room)) satisfies Claimed);
+      return json((await this.claim(person, body.room, body.invite)) satisfies Claimed);
+    }
+    if (rest === "/invite" && req.method === "POST") {
+      if (!fromPage(req)) return json({ error: "only this site's page may make an invite" }, 403);
+      const person = await this.who(req);
+      if (!person) return json({ error: "Sign in with eqosys first: an invite is to the land next to yours." }, 401);
+      const body = await readJson(req, InviteBody);
+      if (!body) return json({ error: "send {} or { x, y }: an open plot next to yours" }, 400);
+      if (!(await this.mine(person))) return json({ error: "Walk into the galaxy first: an invite is to the land next to yours." }, 409);
+      const got = await this.invite(person, body);
+      return got ? json(got satisfies Invite) : json({ error: "No open plot next to yours to invite someone onto." }, 409);
+    }
+    const address = rest.match(/^\/invite\/([a-z0-9]{12})$/);
+    if (address && req.method === "GET") {
+      const got = await this.invited(address[1]!);
+      return got ? json(got satisfies Invite) : json({ error: "no such invite" }, 404);
     }
     if (rest === "/sign") {
       if (req.method !== "GET" && !fromPage(req)) return json({ error: "only this site's page may sign" }, 403);

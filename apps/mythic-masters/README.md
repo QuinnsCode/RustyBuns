@@ -64,9 +64,10 @@ bun scripts/party.ts           # the edge for walking together and duels on :879
 bun scripts/edge.ts            # the same edge under workerd (`wrangler dev`); MM_EDGE=workerd runs test/together.test.ts against it
 bun scripts/cost.ts            # six bots walk one region for a minute: messages, bytes and the price per player-hour
 bun scripts/factions.ts        # check the factions' words against docs/FACTIONS.md (one of office, institute, lamplighters, weave for one file; --behind 3 lists the creatures a team may hold by region 3)
+bun scripts/bench.ts oni jackalope:1.2   # side-on bench: each beast's walk, heavy strike and a blow taken, ten frames on a metre grid, PNG strips in .cache/bench to put beside a Muybridge plate before a gait PR (#7352)
 ```
 
-The fight sim and its bot also run in Rust (`sim-rs/`, #3628), for the tuner: a plain synchronous crate with no dependencies that builds native (the CLI fans pairings over threads) and to wasm, and plays every fight bit for bit the same as `src/sim.ts`. The TS stays the source of truth: the roster, moves, bodies and balance go in as JSON (`scripts/sim-rust.ts`), and `--rust` checks a sample of fights hash for hash before it trusts the build. What makes that possible is `src/dmath.ts` (and its line-for-line twin `sim-rs/src/dmath.rs`): the sim's sin, cos, atan2, exp, pow and hypot in plain `+ - * /`, since `Math.sin` and friends may differ in the last bit between engines, and one bit drifts a whole fight. A change to `sim.ts` or `bot.ts` goes into `sim-rs/` in the same PR, or `--rust` stops and says where they part.
+The fight sim and its bot also run in Rust (`sim-rs/`, #3628), for the tuner: a plain synchronous crate, on the game kit's core (`native/crates/rb_core`) and nothing else, that builds native (the CLI fans pairings over threads) and to wasm, and plays every fight bit for bit the same as `src/sim.ts`. The TS stays the source of truth: the roster, moves, bodies and balance go in as JSON (`scripts/sim-rust.ts`), and `--rust` checks a sample of fights hash for hash before it trusts the build. What makes that possible is `src/dmath.ts` (and its line-for-line twin `native/crates/rb_core/src/dmath.rs`): the sim's sin, cos, atan2, exp, pow and hypot in plain `+ - * /`, since `Math.sin` and friends may differ in the last bit between engines, and one bit drifts a whole fight. A change to `sim.ts` or `bot.ts` goes into `sim-rs/` in the same PR, or `--rust` stops and says where they part.
 
 The page plays its fights on that wasm too (#3657): `src/sim.wasm` is checked in, `src/sim-wasm.ts` steps it a tick at a time and reads its state (one flat list of numbers, `sim-rs/src/state.rs`) back into the same Match the puppets, effects and bots read, and a fighter the page writes to (health carried into a fight) goes back in before the next tick. Until the wasm loads, or if it won't, the fight plays on `sim.ts`; `mythicMasters.state().engine` says which. CI plays the checked-in wasm against `sim.ts` tick for tick (`test/sim-rust.test.ts`), so rebuild it (`bun scripts/sim-rust.ts`) with any sim change. A tick costs about 13 µs that way against 5 µs on `sim.ts` (`--bench`), both far inside a frame: the point is one sim a server can replay, not speed.
 
@@ -101,7 +102,8 @@ limb, foot and palette come from one kit, `proposals/house/kit.ts`, and a beast 
 body plan beside it (`quadruped.ts`, `biped.ts`, `longneck.ts`) that writes its sheet. The Kelpie, the Minotaur and
 the Loch Ness Monster are built this way; `bun proposals/house/lineup.ts <id ...>` draws beasts side by side at
 true scale ([the three beside the starters](docs/shots-2026-11-22-house/lineup-pilots.jpg)). The rest of the roster
-is still in its older looks.
+is still in its older looks. The plan to move every beast onto the kit (#5759) closed on 2026-12-06: the worst beasts
+are rebuilt one at a time from a reference picture instead (#7198, the agropelter first).
 
 Each creature is one sheet, `beasts/<id>.json`, and one form: a legend has no young or elder version. A bound
 creature grows by level (`atLevel` in `src/journey.ts` scales its stats) while its body stays the sheet's (#3502). Its body is a stick figure (nodes with a radius, links

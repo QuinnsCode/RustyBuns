@@ -46,7 +46,7 @@ test.skipIf(!hasChrome)("deck A: loop in and out, the jog stretching the loop, m
   expect((await a()).loop!.end).toBeCloseTo(l.end + 0.15, 3);
   expect((await a()).playing).toBe(true); // the platter moved the loop, it didn't stop the record
   // OUT on the face once more: done; RELOOP: out of the loop and on
-  await page(`document.querySelector(".dj-a .dj-loopio button:nth-child(2)").click()`);
+  await page(`document.querySelector(".dj-a [data-signal=loop-out] button").click()`);
   expect((await a()).adjust).toBeNull();
   await page("qdecks.reloop(0)");
   expect((await a()).loop).toBeNull();

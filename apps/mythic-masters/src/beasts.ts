@@ -379,6 +379,9 @@ export const FOOTFALL = {
   walk: { at: [0, 0.25, 0.5, 0.75], air: 0.3 },
   trot: { at: [0, 0.5, 0.5, 0], air: 0.45 },
   gallop: { at: [0, 0.45, 0.1, 0.55], air: 0.55 },
+  /** A hare's bound (#7291, Muybridge's rabbit): the fronts land one just after the other, then the hinds swing past
+   * them together and push off as a pair. */
+  bound: { at: [0.5, 0, 0.5, 0.12], air: 0.5 },
 } as const;
 export type Footfall = keyof typeof FOOTFALL;
 /** Which pattern at a pace: a walk below `trot` heights a second, a trot below `gallop`, a gallop past it. */
@@ -389,9 +392,112 @@ const TWO_AIR = 0.42;
 const LEG_FLAT = 0.9;
 /** Moving slower than this (m/s), the feet step only when the body has left them behind, not on the clock. */
 const CLOCK_MIN = 0.25;
+/** How a beast stands between moves (#7224). `breath`: how deep it breathes, times its archetype's; `shift`: how far
+ * (radians) its weight rocks slowly from side to side as it stands; `crouch`: how far its hips sit down at rest (of the
+ * height). */
+export interface Idle { breath: number; shift: number; crouch: number }
+const IDLE: Idle = { breath: 1, shift: 0, crouch: 0 };
+/** Seconds one slow rock of the standing weight takes, there and back. */
+const SHIFT_PERIOD = 4.5;
+/** The four-legged kinds (#7224), each split as the references are, its walk and its stand. The footfall order is
+ * `FOOTFALL`'s for all of them; these set how the body rides on it.
+ * - canine (Muybridge's dog, plate 704): a light, springy walk, the head carried low, a little bounce each step.
+ * - feline (the cat, plate 720; the lion, 722): low and smooth, a long reach, the shoulder blades rolling; it stands
+ *   settled on its haunches and breathes slow.
+ * - hoofed (the horse, 574; the deer, 676): stiff-legged and level, the head up, hardly any roll.
+ * - heavy (the elephant, 733; the ox, 676; bear and hippo): short steps, a deep roll onto each leg, the hips sinking to
+ *   meet the ground; it stands rocking its weight and breathes deep.
+ * - sprawl (the alligator, a lizard): the legs out to the sides, the belly low, the spine swinging side to side with
+ *   each step, the body hardly rising; it lies low at rest. */
+export type Quad = "canine" | "feline" | "hoofed" | "heavy" | "sprawl";
+/** How a beast throws a blow (#7291): wind-up, strike, follow-through. `coil`: how deep it sinks into the wind-up,
+ * times its archetype's crouch; `rear`: how far its front rises through the wind-up (radians; below 0 it flattens);
+ * `reach`: the lunge, times the plain one; `twist`: the spine's swing, times its archetype's; `follow`: how far the
+ * strike carries past its pose, times the plain overshoot; `tail`: how far the tail swings across against the wind-up
+ * and whips back through the strike past rest (of the height), on a loose spring of its own. */
+export interface Strike { coil: number; rear: number; reach: number; twist: number; follow: number; tail: number }
+const STRIKE: Strike = { coil: 1, rear: 0, reach: 1, twist: 1, follow: 1, tail: 0.05 };
+/** How a beast takes a blow and a fall (#7291): recoil, stagger, landing, getting up. `flinch`: how far a blow pitches
+ * it back, times the plain; `shove`: how far a big blow pushes it, times the plain; `sink`: how deep it sits into its
+ * legs, stunned, times the plain; `land`: how deep a landing squashes it, times the plain; `rise`: seconds it takes,
+ * once the stun is over, to get its legs back under it (the hips come up from low). */
+export interface Hit { flinch: number; shove: number; sink: number; land: number; rise: number }
+const HIT: Hit = { flinch: 1, shove: 1, sink: 1, land: 1, rise: 0.2 };
+/** How far down (of the height) the hips start as a beast gets up from a stun. */
+const RISE_DIP = 0.07;
+export const QUADS: Record<Quad, { gait: Gait; idle: Idle; strike: Strike; hit: Hit }> = {
+  // a dog snaps in fast and long, head low, and is knocked about and back up quickly
+  canine: { gait: { ...GAIT, bob: 0.04, roll: 0.06, stride: 1.05, hunch: 0.04, shoulder: 0.04 }, idle: { breath: 1.2, shift: 0.01, crouch: 0 },
+    strike: { coil: 1, rear: 0, reach: 1.25, twist: 0.8, follow: 1.2, tail: 0.06 }, hit: { flinch: 1.2, shove: 1.3, sink: 0.8, land: 0.8, rise: 0.18 } },
+  // a cat gathers low on its haunches, its front lifting for the pounce, and lands soft and deep
+  feline: { gait: { ...GAIT, bob: 0.015, roll: 0.09, sink: 0.07, stride: 1.15, hunch: 0.02, crouch: 0.05, shoulder: 0.06 }, idle: { breath: 0.8, shift: 0.008, crouch: 0.04 },
+    strike: { coil: 1.8, rear: 0.12, reach: 1.4, twist: 0.7, follow: 1, tail: 0.1 }, hit: { flinch: 0.9, shove: 1, sink: 1.3, land: 1.4, rise: 0.14 } },
+  // a horse goes up on its hind legs and strikes down, stiff; a blow flings its head up
+  hoofed: { gait: { ...GAIT, bob: 0.025, roll: 0.025, sink: 0.04, stride: 1.1, hunch: -0.04, shoulder: 0.015 }, idle: { breath: 1, shift: 0.006, crouch: 0 },
+    strike: { coil: 0.6, rear: 0.3, reach: 0.8, twist: 0.5, follow: 0.8, tail: 0.03 }, hit: { flinch: 1.3, shove: 1.1, sink: 0.6, land: 0.6, rise: 0.3 } },
+  // a heavy beast sinks a long way into its coil and its mass carries on past the strike; a blow hardly moves it, and
+  // it lands deep and gets up slow
+  heavy: { gait: { ...GAIT, bob: 0.02, roll: 0.16, sink: 0.09, stride: 0.75, hunch: 0.04, crouch: 0.03, shoulder: 0.03 }, idle: { breath: 1.5, shift: 0.03, crouch: 0.02 },
+    strike: { coil: 1.4, rear: 0, reach: 0.7, twist: 0.6, follow: 1.6, tail: 0.05 }, hit: { flinch: 0.5, shove: 0.5, sink: 0.7, land: 1.6, rise: 0.55 } },
+  // a reptile stays flat and swings its whole spine into the bite, the tail whipping round the other way; struck, it
+  // flattens onto its belly
+  sprawl: { gait: { ...GAIT, bob: 0.008, roll: 0.05, sink: 0.08, stride: 0.8, crouch: 0.07, shoulder: 0.24 }, idle: { breath: 0.7, shift: 0, crouch: 0.06 },
+    strike: { coil: 0.8, rear: -0.05, reach: 0.9, twist: 2, follow: 1.2, tail: 0.14 }, hit: { flinch: 0.7, shove: 0.8, sink: 1.4, land: 1.2, rise: 0.4 } },
+};
+/** Each four-footed beast's kind, by the animal its legend draws on. One left out walks the plain way (the trout on
+ * legs) or bounds (the hopping hares, `HARES`). */
+const FOURS: Record<string, Quad> = {
+  "black-shuck": "canine", cadejo: "canine", gevaudan: "canine", lobizon: "canine", "beast-of-bray-road": "canine",
+  "ozark-howler": "canine", kyubi: "canine", ahuizotl: "canine", teakettler: "canine",
+  "wampus-cat": "feline", splintercat: "feline", "yule-cat": "feline", manticore: "feline", sphinx: "feline",
+  chimera: "feline", nian: "feline", nue: "feline", raiju: "feline",
+  kelpie: "hoofed", puca: "hoofed", qilin: "hoofed", camahueto: "hoofed", squonk: "hoofed",
+  tarasque: "heavy", "mokele-mbembe": "heavy", "emela-ntouka": "heavy", bunyip: "heavy", "drop-bear": "heavy",
+  hodag: "heavy", grootslang: "heavy", nessie: "heavy", champ: "heavy",
+  zmey: "sprawl", "red-dragon": "sprawl", tatzelwurm: "sprawl", hydra: "sprawl", "ninki-nanka": "sprawl", afanc: "sprawl",
+};
+export function quadOf(id: string): Quad | null { return FOURS[id] ?? null; }
+/** The two-legged kinds (#7352), each after a public-domain motion study, its walk, stand, blow and fall. The apes walk
+ * their own way (`APE`); the winged ones are their own family.
+ * - upright (Muybridge's man walking, plate 1, and a man striking a blow): tall over the hips, the shoulders turning
+ *   against the hips and the arms swinging with the far leg; the weight rests on one leg at a time as it stands.
+ * - hopper (the frog, a kangaroo's hop): squat on folded legs, both feet leaving and landing together, the arms held
+ *   forward; it springs from a deep crouch and lands deep.
+ * - birdleg (an ostrich's and a cassowary's stride; a goat on its hind legs): the body pitched forward over long legs
+ *   that bend back at the hock, long steps, the head carried level; it rears up and kicks. */
+export type Biped = "upright" | "hopper" | "birdleg";
+export const BIPEDS: Record<Biped, { gait: Gait; idle: Idle; strike: Strike; hit: Hit }> = {
+  // a man turns his shoulders into a punch and follows through; a blow knocks him back about as much as anyone
+  upright: { gait: { ...GAIT, bob: 0.03, roll: 0.05, stride: 1, hunch: 0.01, shoulder: 0.08, arms: 0.35, reach: 0.04 }, idle: { breath: 1, shift: 0.008, crouch: 0 },
+    strike: { coil: 1, rear: 0.04, reach: 1.1, twist: 1.4, follow: 1.1, tail: 0.03 }, hit: { flinch: 1.1, shove: 1, sink: 1, land: 1, rise: 0.25 } },
+  // a frog gathers deep on its folded legs and springs the whole body at it; light, it is thrown far and lands deep
+  hopper: { gait: { ...GAIT, bob: 0.07, roll: 0.02, sink: 0.08, stride: 1.2, hunch: 0.08, crouch: 0.07, reach: 0.4 }, idle: { breath: 1.4, shift: 0, crouch: 0.07 },
+    strike: { coil: 2, rear: 0.14, reach: 1.5, twist: 0.4, follow: 0.9, tail: 0.05 }, hit: { flinch: 1, shove: 1.3, sink: 1.2, land: 1.5, rise: 0.15 } },
+  // a long-legged biped rears back on its hocks and kicks forward, its tail swinging to balance it
+  birdleg: { gait: { ...GAIT, bob: 0.02, roll: 0.03, stride: 1.25, hunch: 0.12, crouch: 0.04, shoulder: 0.02, arms: 0.15, reach: 0.25 }, idle: { breath: 1, shift: 0.005, crouch: 0.03 },
+    strike: { coil: 0.8, rear: 0.22, reach: 1.2, twist: 0.6, follow: 1.15, tail: 0.08 }, hit: { flinch: 1.2, shove: 1.1, sink: 0.8, land: 0.9, rise: 0.22 } },
+};
+/** Each two-footed walker's kind, by the body its legend gives it. */
+const TWOS: Record<string, Biped> = {
+  curupira: "upright", dokkaebi: "upright", "dover-demon": "upright", "fresno-nightcrawler": "upright", hidebehind: "upright",
+  leshy: "upright", mapinguari: "upright", minotaur: "upright", oni: "upright", tanuki: "upright", troll: "upright",
+  yeti: "upright", gryla: "upright",
+  chupacabra: "hopper", kappa: "hopper", "loveland-frogman": "hopper",
+  "lizard-man": "birdleg", rougarou: "birdleg", tikbalang: "birdleg", krampus: "birdleg", kallikantzaros: "birdleg",
+};
+export function bipedOf(id: string): Biped | null { return TWOS[id] ?? null; }
+function kindOf(id: string) { const q = quadOf(id), b = bipedOf(id); return q ? QUADS[q] : b ? BIPEDS[b] : null; }
 /** Who walks their own way; the rest walk the plain way. The agropelter's arms are rubber hoses on purpose (the owner, #7198). */
-const GAITS: Record<string, Gait> = { sasquatch: APE, agropelter: { ...APE, hose: 1 } };
-export function gaitOf(id: string): Gait { return GAITS[id] ?? GAIT; }
+/** A hare's bound (#7291, Muybridge's rabbit): each step a hop, the back arched over the hinds, the body hardly rolling. */
+const HARE: Gait = { ...GAIT, bob: 0.08, roll: 0.02, sink: 0.05, stride: 1.2, hunch: 0.06, crouch: 0.04 };
+/** The hopping hares: they bound at every pace past a step. */
+const HARES = new Set(["jackalope", "wolpertinger"]);
+export function bounds(id: string): boolean { return HARES.has(id) || bipedOf(id) === "hopper"; }
+const GAITS: Record<string, Gait> = { sasquatch: APE, agropelter: { ...APE, hose: 1 }, jackalope: HARE, wolpertinger: HARE };
+export function gaitOf(id: string): Gait { return GAITS[id] ?? kindOf(id)?.gait ?? GAIT; }
+export function idleOf(id: string): Idle { return kindOf(id)?.idle ?? IDLE; }
+export function strikeOf(id: string): Strike { return kindOf(id)?.strike ?? STRIKE; }
+export function hitOf(id: string): Hit { return kindOf(id)?.hit ?? HIT; }
 /** A rubber-hose arm: how much looser its spring is (times the archetype's), how much further than a bone it may swing,
  * and how much of its trail (the spring's lag, not the walk's reach) the bones below the shoulder take again, shared
  * out between them, so the arm curls behind the shoulder rather than swinging stiff. */
@@ -474,6 +580,19 @@ export class Puppet {
   private readonly archetype: Archetype;
   /** This beast's walk, and last frame's: how far into a walk (0 to 1) and the weight's side (-1 to 1, from the feet). */
   private readonly gait: Gait;
+  /** How it stands between moves, and the clock its weight rocks on. */
+  private readonly idle: Idle;
+  private idleT = 0;
+  /** How it throws a blow and takes one, and whether it bounds. */
+  private readonly strike: Strike;
+  private readonly hit: Hit;
+  private readonly bound: boolean;
+  /** The tail's follow-through: a loose spring chasing the strike (less the wind-up), so it lags, overshoots, swings back. */
+  private tailS = 0;
+  private tailV = 0;
+  /** Getting up: seconds left until the legs are back under it after a stun, and whether it was stunned last frame. */
+  private riseT = 0;
+  private wasStun = false;
   private walk = 0;
   private sway = 0;
   /** Where the feet are in their cycle (0 to 1), run by the ground covered. */
@@ -547,6 +666,10 @@ export class Puppet {
     this.style = STYLE[archetype];
     this.archetype = archetype;
     this.gait = gaitOf(model.name);
+    this.idle = idleOf(model.name);
+    this.strike = strikeOf(model.name);
+    this.hit = hitOf(model.name);
+    this.bound = bounds(model.name);
     // Fit the hurtbox: as tall as the body says, and no wider than the ring it fights in.
     this.radius = b.radius;
     this.scale = Math.min(b.height / sheet.height, (b.radius * 4) / sheet.extent);
@@ -765,7 +888,8 @@ export class Puppet {
     const thrust = !!pose && (pose.fx === "jab" || pose.fx === "orb" || pose.fx === "beam");
     const k = pose ? pose.k * A.amp : 0, wind = pose ? pose.wind : 0;
     const mo = pose?.motion, mk = pose ? pose.k : 0, wk = Math.max(wind, mk);   // a signature's own motion, by wind-up and strike
-    const lunge = forward ? k : 0, rear = (upward || mo === "shriek") && grounded ? k : 0, jab = thrust ? k : 0;
+    const S = this.strike, H = this.hit;
+    const lunge = forward ? k * S.reach : 0, rear = (upward || mo === "shriek") && grounded ? k : 0, jab = thrust ? k : 0;
     // the coil before a strike, back and down, big enough to read from the stands: what the other fighter (and the
     // player) sees coming
     const back = (forward ? wind : thrust ? wind * 0.6 : 0) * 1.6;
@@ -775,13 +899,22 @@ export class Puppet {
     if (thrust) { pitch = -k * 0.05; dip = wind * A.crouch * 0.5; twist = (wind * 0.15 - k * 0.1) * A.twist; }
     if (mo === "shriek") { pitch = grounded ? k * 0.4 : k * 0.3; dip = wind * A.crouch * 1.5; }
     if (mo === "roll") { pitch -= mk * 0.14; dip += (wind * 0.8 + mk * 0.4) * A.crouch * 2; }
+    // its kind's wind-up (#7291): how deep it gathers, how far the front lifts (and then strikes down), how far the spine swings
+    if (forward || thrust) { dip += wind * A.crouch * (S.coil - 1); pitch += wind * S.rear - mk * S.rear * 0.5; twist *= S.twist; }
     // weight: a heavy move sinks the body into its coil and then leans its whole mass through the swing
     const wt = pose ? WEIGHT[pose.slot] : 0;
     dip += wind * wt * 0.06; pitch -= mk * wt * 0.1 * A.amp;
     const stunK = f.state === "stun" ? Math.min(1, f.stun / 20) : 0;
     // a blow sits the body down into its legs for the whole stun, deepest on a heavy one (#4046 round 5: struck bodies
     // stood upright through the burst, so a hit read only as a tint)
-    if (stunK) { pitch += 0.24 * stunK; dip += (0.04 + 0.08 * this.stagger) * stunK; }
+    if (stunK) { pitch += 0.24 * stunK * H.flinch; dip += (0.04 + 0.08 * this.stagger) * stunK * H.sink; }
+    // getting up (#7291): once the stun is over the hips come up from low, over its kind's time
+    const stunned = f.state === "stun";
+    if (this.wasStun && !stunned) this.riseT = H.rise;
+    this.wasStun = stunned;
+    const riseK = H.rise > 0 ? Math.max(0, this.riseT / H.rise) : 0;
+    this.riseT = Math.max(0, this.riseT - dt);
+    dip += riseK * riseK * RISE_DIP * H.sink;
     if (f.state === "guard") { dip += 0.09; pitch -= 0.08; }
     if (held(f) > 0) { dip += 0.06 + Math.sin(tick * 1.3) * 0.008; roll = Math.sin(tick * 0.9) * 0.02; }
     if (f.state === "dash") { pitch -= 0.22; dip += 0.05; }
@@ -818,10 +951,15 @@ export class Puppet {
     const walking = grounded && !pose && f.state === "free" ? Math.min(1, speed / (0.6 * h * s)) : 0;
     pitch -= walking * G.hunch; dip += walking * G.crouch;
     twist += sway * G.shoulder * walking;
+    // standing between moves: the hips settle to its rest and the weight rocks slowly side to side
+    const still = grounded && !pose && f.state === "free" ? 1 - walking : 0;
+    this.idleT = (this.idleT + dt) % SHIFT_PERIOD;
+    roll += Math.sin((this.idleT / SHIFT_PERIOD) * Math.PI * 2) * this.idle.shift * still;
+    dip += this.idle.crouch * still;
     this.walk = walking; this.sway = sway;
     if (stunK) roll += Math.sin(tick * 1.7) * 0.07 * stunK;
     // landing: the harder the fall, the deeper the squash, springing back up
-    if (grounded && !this.landed) this.squash = Math.min(1, Math.max(0, -this.vy) / 9);
+    if (grounded && !this.landed) this.squash = Math.min(1.6, (Math.max(0, -this.vy) / 9) * H.land);
     this.squash *= Math.exp(-7 * dt);
     this.vy = f.vel.y;
     dip += this.squash * 0.14;
@@ -892,7 +1030,7 @@ export class Puppet {
     // anticipation: the wind-up squats and widens, the strike stretches tall and thin
     const sq = (wind * (1 - mk) * (0.05 + wt * 0.06) - mk * (0.04 + wt * 0.03)) * A.amp - this.jolt * 0.16;
     this.sec.step(dt);
-    const br = this.sec.breath() * this.sec.depth;   // the chest swells and settles
+    const br = this.sec.breath() * this.sec.depth * this.idle.breath;   // the chest swells and settles
     const bl = this.blow * 0.3;
     this.pivot.scale.set(1 + sq * 0.5 + br * 0.5 + bl, 1 - sq + br - bl * 0.5, 1 + sq * 0.5 + br * 0.5 - bl * 0.5);
     // the curl: the same blow folds the spine around where it struck, hips punched back, chest hunched over it, head
@@ -904,7 +1042,7 @@ export class Puppet {
     const shut = this.sec.lids();
     for (const l of this.lids) l.m.color.lerpColors(l.open, l.shut, shut);
     for (const p of this.pupilMeshes) p.visible = shut < 0.5;
-    pitch += this.stagger * 0.2;
+    pitch += this.stagger * 0.2 * H.flinch;
     // the lean rides a spring that overshoots a little: a strike carries the body past its pose and it settles
     // back (the follow-through), and the coil's rock back snaps forward instead of easing
     const lk = 180, ld = 2 * 0.6 * Math.sqrt(lk), ldt = Math.min(dt, 1 / 30);
@@ -985,9 +1123,10 @@ export class Puppet {
       const lift = new Set<Foot>();
       if (clock) {
         const tall = h * s, pace = speed / tall;
-        const ff = FOOTFALL[pace < PACES.trot ? "walk" : pace < PACES.gallop ? "trot" : "gallop"];
+        const ff = FOOTFALL[this.bound ? "bound" : pace < PACES.trot ? "walk" : pace < PACES.gallop ? "trot" : "gallop"];
         // the patterns are for four feet; two feet (or two sets) always alternate, one down while the other swings
-        const four = this.feet.length === 4, air = four ? ff.air : Math.min(ff.air, TWO_AIR);
+        // a two-footed hopper (#7352) lifts both feet together and lands them together, the way a frog does
+        const four = this.feet.length === 4, hop = this.bound && !four, air = four || hop ? ff.air : Math.min(ff.air, TWO_AIR);
         // a foot is down for (1 - air) of the span, half ahead of its hip and half behind: short legs take quicker steps
         // rather than plant a foot past what the leg reaches (the hips may sink only so far to meet it)
         const flat = Math.min(...this.feet.map((q) => Math.sqrt(Math.max(0, (LEG_FLAT * q.reach) ** 2 - q.hip.y ** 2)))) * s;
@@ -995,13 +1134,13 @@ export class Puppet {
         this.cycle = (this.cycle + (speed * dt) / span) % 1;
         const passed = (o: number) => (was <= this.cycle ? o > was && o <= this.cycle : o > was || o <= this.cycle);
         for (const ft of this.feet) {
-          const o = four ? ff.at[ft.place]! : ft.place === 0 || ft.place === -1 ? 0 : 0.5;
+          const o = four ? ff.at[ft.place]! : hop ? 0 : ft.place === 0 || ft.place === -1 ? 0 : 0.5;
           if (passed(o)) this.waiting.add(ft);
         }
         // a due foot already stepping is done; on fewer or more than four feet, it waits until another foot is down
         for (const ft of this.waiting) {
           if (ft.t < 1) this.waiting.delete(ft);
-          else if (four || this.feet.some((q) => q !== ft && q.t >= 1 && !lift.has(q))) { lift.add(ft); this.waiting.delete(ft); }
+          else if (four || hop || this.feet.some((q) => q !== ft && q.t >= 1 && !lift.has(q))) { lift.add(ft); this.waiting.delete(ft); }
         }
         for (const ft of lift) {
           ft.from.copy(ft.planted);
@@ -1089,8 +1228,8 @@ export class Puppet {
     const kt = forward || thrust ? k : 0, kdt = Math.min(dt, 1 / 30);
     this.ksV += (400 * (kt - this.ks) - 2 * 0.35 * 20 * this.ksV) * kdt;
     this.ks += this.ksV * kdt;
-    const past = Math.max(0, this.ks - kt);
-    let rx = (past * 0.18 + lunge * 0.14 + jab * 0.03 - rear * 0.06 - back * 0.08 - stunK * 0.07 - this.stagger * 0.12 - curl * 0.14 + rebound * 0.12 - this.recoil * 0.1) * h; // a hit knocks the hips back
+    const past = Math.max(0, this.ks - kt) * this.strike.follow;
+    let rx = (past * 0.18 + lunge * 0.14 + jab * 0.03 - rear * 0.06 - back * 0.08 - stunK * 0.07 - this.stagger * 0.12 * this.hit.shove - curl * 0.14 + rebound * 0.12 - this.recoil * 0.1) * h; // a hit knocks the hips back
     // contact: the bodies meet instead of passing through. Each keeps its front (snout, horns) outside the other's
     // body (taken as wide as its own); a lunge that would cross it stops there, and the stop jars the striker: a squash along
     // the blow, the same spring a hit rings. Already too close, the body leans back from the other, a little.
@@ -1198,6 +1337,12 @@ export class Puppet {
       if (forward) { this.tmp.z += (wind * 0.12 - k * 0.12) * h; if (pose?.fx === "wave") this.tmp.y -= k * 0.1 * h; }
       // a volley rears the tail up over the back through the wind-up, then flicks it forward on the strike
       if (mo === "volley") { this.tmp.y += (wind * 0.5 - mk * 0.15) * h; this.tmp.x += (wind * 0.25 + mk * (0.2 + Math.sin(tick * 1.6) * 0.1)) * h; }
+      // follow-through (#7291): against the wind-up the tail swings across and lifts (the counterweight), then whips back
+      // through the strike past rest and swings home on a loose spring
+      const tk = 90, tdt = Math.min(dt, 1 / 30);
+      this.tailV += (tk * ((forward || thrust ? mk : 0) - wind - this.tailS) - 2 * 0.22 * Math.sqrt(tk) * this.tailV) * tdt;
+      this.tailS += this.tailV * tdt;
+      this.tmp.z -= this.tailS * this.strike.tail * h; this.tmp.y += wind * this.strike.tail * 0.5 * h;
       // a run counterweights the tail up a little and swings it opposite the head, so the spine snakes
       // the tail's tip lags and overshoots the goal on a spring of its own
       const sf = this.soft;

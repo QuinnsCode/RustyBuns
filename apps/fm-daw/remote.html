@@ -1,22 +1,17 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="theme-color" content="#15171b" />
 <title>Qollab Studio remote</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
 </head><body>
 <main id="remote">
-  <header>
-    <span id="net" class="dot connecting" title="Connecting"></span>
-    <h1>Remote</h1>
-    <button id="sign" type="button" class="sign" title="Sign in with eqosys (or make an account) in a small window; the remote stays here" hidden>Sign in</button>
-  </header>
+  <span id="net" class="dot connecting" title="Connecting"></span>
   <section id="top" aria-label="Master"></section>
   <p id="why" class="why" hidden></p>
   <section id="mine" class="card" aria-label="My instrument"></section>
   <section id="strips" aria-label="Tracks"></section>
 </main>
 <script type="module" src="/src/remote/main.ts"></script>
-<script type="module">import { mountWay } from "/src/way.ts"; mountWay("remote");</script></body></html>
+</body></html>

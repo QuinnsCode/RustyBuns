@@ -1,0 +1,71 @@
+// The side-on bench's page (#7352), driven by scripts/bench.ts: a side camera that follows the body, a metre grid behind
+// it (light lines every 25 cm), the puppet driven at a steady pace. `window.bench(id, run, pace)` draws ten frames of a
+// walk, a heavy strike or a blow taken side by side into one strip and returns it as a PNG data URL.
+import * as THREE from "three";
+import { loadBeast, Puppet } from "../src/beasts.ts";
+import { body, ROSTER } from "../src/roster.ts";
+import { frames, newMatch } from "../src/sim.ts";
+
+export type Run = "walk" | "strike" | "hit";
+declare global { interface Window { bench: (id: string, run: Run, perHeight: number) => Promise<string> } }
+
+const W = 240, H = 240, N = 10;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1);
+document.body.appendChild(renderer.domElement);
+
+function grid(scene: THREE.Scene) {
+  const lines = (step: number, color: number, skipWhole: boolean) => {
+    const pts: THREE.Vector3[] = [];
+    for (let x = -40; x <= 200; x += step) if (!skipWhole || x % 1) pts.push(new THREE.Vector3(x, 0, -1.5), new THREE.Vector3(x, 8, -1.5));
+    if (!skipWhole) for (let y = 0; y <= 8; y++) pts.push(new THREE.Vector3(-40, y, -1.5), new THREE.Vector3(200, y, -1.5));
+    scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color })));
+  };
+  lines(1, 0x9a9a9a, false); lines(0.25, 0xc8c8c8, true);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 4), new THREE.MeshBasicMaterial({ color: 0x777777 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.set(80, -0.002, 0); scene.add(floor);
+}
+
+window.bench = async (id, run, perHeight) => {
+  const c = ROSTER.find((x) => x.id === id);
+  const b = c && await loadBeast(id);
+  if (!c || !b) throw new Error(`no beast ${id}`);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0xe8e4da);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x666655, 1.6));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(2, 5, 6); scene.add(sun);
+  grid(scene);
+  const p = new Puppet(b, body(c), c.archetype); scene.add(p.group);
+  const f = newMatch(c, c).f[0];
+  f.pos = { x: 0, y: 0, z: 0 }; f.vel = { x: 0, y: 0, z: 0 }; f.yaw = 0; f.onGround = true;
+  const half = p.tall * 0.62;
+  const cam = new THREE.OrthographicCamera(-half, half, half * 1.8, -half * 0.2, 0.1, 50);
+  const out = document.createElement("canvas"); out.width = W * N; out.height = H;
+  const g = out.getContext("2d")!;
+  let tick = 0;
+  const step = () => p.update(f, 1 / 60, tick++, run === "walk" ? undefined : { x: run === "hit" ? 3 : 8, y: 0, z: 0 });
+  for (let i = 0; i < 60; i++) step();
+  // a walk settles into its stride for two seconds first, then shows one second; a strike runs wind-up to recovery
+  let total = 48;
+  if (run === "walk") {
+    const v = perHeight * p.tall; f.vel = { x: v, y: 0, z: 0 };
+    for (let i = 0; i < 120; i++) { f.pos.x += v / 60; step(); }
+    total = 60;
+  }
+  if (run === "strike") { const fr = frames(f.moves.heavy); total = fr.startup + fr.active + fr.recovery - 1; }
+  const shots = Array.from({ length: N }, (_, k) => Math.round((k * total) / (run === "strike" ? N - 1 : N)));
+  for (let i = 0, k = 0; i <= total && k < N; i++) {
+    if (run === "walk") f.pos.x += f.vel.x / 60;
+    if (run === "strike") { f.state = "attack"; f.act = { move: f.moves.heavy, hit: false, dive: false }; f.t = i; }
+    if (run === "hit") { if (i === 0) { f.state = "stun"; f.stun = 22; } else { f.stun = Math.max(0, f.stun - 1); if (!f.stun) f.state = "free"; } }
+    step();
+    if (i !== shots[k]) continue;
+    const x = run === "walk" ? f.pos.x : 0;
+    cam.position.set(x, 0, 10); cam.lookAt(x, 0, 0);
+    renderer.render(scene, cam);
+    g.drawImage(renderer.domElement, k * W, 0);
+    g.fillStyle = "#222"; g.font = "13px sans-serif"; g.fillText(`${(i / 60).toFixed(2)}s`, k * W + 6, H - 8);
+    k++;
+  }
+  scene.remove(p.group);
+  return out.toDataURL("image/png");
+};

@@ -3,6 +3,8 @@
 # bundles with the minisign key (TAURI_SIGNING_PRIVATE_KEY, no password), and publishes them plus latest.json to the
 # rolling `agent-office-latest` release: that is the endpoint in the shell's tauri.conf.json, so the tray's
 # "Check for updates" finds it. A beta tag (agent-office-v1.3.0-beta.1) builds nothing here.
+# Rollback (#4519): tag the last good commit with the NEXT version (bad v0.1.4 → agent-office-v0.1.5 on v0.1.3's
+# commit). The updater only installs a higher number, so this rebuilds and ships the old code like any update.
 # A PR that changes the shell or this file builds the shell unsigned and publishes nothing, so a broken build shows before merge.
 # With the Apple secrets (APPLE_SIGNING.md step 7) the .app is also signed with the Developer ID certificate and
 # notarized, so a fresh download opens without Gatekeeper's warning; without them it builds unsigned, as a PR does.

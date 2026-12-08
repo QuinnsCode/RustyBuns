@@ -1,6 +1,11 @@
 // Qollab Studio's three lanes and their apps (PATHWAYS.md), as the front door (/door.html) names them: LEARN, STUDIO
 // (everything before an event) and EVENT (the live show), and under each its apps with an icon, a short name, what you
 // do there, and the page it opens on, at that app's first step. Pure: the page is src/front.ts.
+import { ACCENT, FRESH_SCHEME, mainOf, shade } from "./scheme.ts";
+import { conceptHref, type ConceptPath, type LessonHead } from "./learn/concept.ts";
+import type { ExploreLesson } from "./learn/explore.ts";
+import { CONCEPT_HEADS, EXPLORE_HEADS } from "./learn/heads.ts";
+import { APP_SECTORS } from "./green-room-layout.ts";
 
 export type SectorId = "learn" | "studio" | "event";
 export interface Sector {
@@ -40,8 +45,9 @@ export const SECTORS: readonly Sector[] = [
   { id: "event", word: "Event", tag: "Take it live for a crowd.", line: "Take your studio pieces to a 3D hangout and experience the sound and the worlds.", weigh: "experience", start: { say: "Host or join", href: "/rooms.html#party", icon: TICKET, fork: { host: "Host", join: "Join", icon: LOG_IN } }, soon: "More is on the way" },
 ];
 
-/** Each lane's colour, on the front door and the level select. */
-export const TONES: Record<SectorId, string> = { learn: "#2dd4bf", studio: "#fb923c", event: "#818cf8" };
+/** Each lane's colour, on the front door and the level select: steps of the house main colour and accent (src/scheme.ts),
+ *  hex so a canvas can add an alpha and WebGL can read it. Learn a pale main, Studio the main, Event a pale accent. */
+export const TONES: Record<SectorId, string> = { learn: shade(mainOf(FRESH_SCHEME), 0.45), studio: mainOf(FRESH_SCHEME), event: shade(ACCENT, 0.45) };
 
 /** One lesson of Learn's course as its card lists it: a link that starts it. `on` is the app whose page it runs on (its
  *  icon). `minutes` is about how long a class takes on it, `learn` the 1 to 3 things it teaches (its "You will learn"),
@@ -94,6 +100,53 @@ export const COURSE_MINUTES = LESSONS.reduce((n, l) => n + l.minutes, 0);
 /** The teacher's page: every lesson, its minutes and what it teaches, to print. */
 export const COURSE_PAGE = "/course.html";
 
+/** What a Learn path is about: the gear set-up course, the circuitry, the physics of the parts, or making the boards. */
+export type Subject = "setup" | "ee" | "physics" | "boards";
+/** A path is formal and goes deep; Explore is the same subject for kids to high school: pictures and toys, short words. */
+export type PathLevel = "path" | "explore";
+export type LessonGroup = { say: string; lessons: readonly Lesson[] };
+/** One of Learn's paths: its lessons in groups, like the course's. A path with no lessons yet is a "coming soon" card;
+ *  the content PRs (#7358 to #7361) only fill in `groups`. The tune-your-view quiz (src/learn-view.ts) orders them. */
+export interface LearnPath { id: string; name: string; why: string; level: PathLevel; subject: Subject; groups: readonly LessonGroup[] }
+/** A Learn lesson's head (src/learn/heads.ts: never its body, #7441) as an ordinary lesson card: it opens on /learn.html. */
+const card = (l: LessonHead<ConceptPath, unknown>): Lesson => ({
+  id: l.id, name: l.title, does: l.does, href: conceptHref(l.id), on: "learn", signIn: false, minutes: l.minutes,
+  learn: l.terms.map((w) => `What "${w}" means`), canNow: l.canNow,
+});
+/** A path's concept lessons (src/learn/concept.ts, one file each in src/learn/lessons/) as its "How it works" group. */
+function conceptGroups(path: ConceptPath): LessonGroup[] {
+  const lessons = CONCEPT_HEADS.filter((l) => l.path === path).map(card);
+  return lessons.length ? [{ say: "How it works", lessons }] : [];
+}
+/** A subject's Explore lessons (src/learn/explore.ts, in the order EXPLORE_LESSONS lists them) on its "Explore" card. */
+function exploreGroups(path: ExploreLesson["path"]): LessonGroup[] {
+  const lessons = EXPLORE_HEADS.filter((l) => l.path === path).map(card);
+  // the card's own chip already says "Explore", so the list's heading says what is in it
+  return lessons.length ? [{ say: "Each with a toy to play with", lessons }] : [];
+}
+export const LEARN_PATHS: readonly LearnPath[] = [
+  { id: "setup", name: "Set up the gear", why: "Plug in, set levels and run a PA, checked on the real gear as you go.", level: "path", subject: "setup", groups: LESSON_GROUPS },
+  { id: "ee", name: "Electrical engineering", why: "The circuits: from one part to a 100 W power stage.", level: "path", subject: "ee", groups: conceptGroups("ee") },
+  { id: "physics", name: "Solid-state physics", why: "Why a diode does what it does: atoms, bands and junctions.", level: "path", subject: "physics", groups: conceptGroups("physics") },
+  { id: "boards", name: "Computer engineering", why: "Make the boards: schematic, layout, fab files and solder.", level: "path", subject: "boards", groups: conceptGroups("boards") },
+  { id: "explore-setup", name: "Make it loud", why: "Plug things in and hear what each box does.", level: "explore", subject: "setup", groups: exploreGroups("explore-setup") },
+  { id: "explore-ee", name: "Circuits", why: "Light an LED, make a speaker buzz.", level: "explore", subject: "ee", groups: exploreGroups("explore-ee") },
+  { id: "explore-physics", name: "What's inside a part", why: "See what is inside a diode, and why it squashes a wave.", level: "explore", subject: "physics", groups: exploreGroups("explore-physics") },
+  { id: "explore-boards", name: "Make a board", why: "Draw a circuit and see it become a real board.", level: "explore", subject: "boards", groups: exploreGroups("explore-boards") },
+];
+export const learnPathOf = (id: string) => LEARN_PATHS.find((p) => p.id === id) ?? null;
+/** A Learn path's lessons, first to last. */
+export const pathLessons = (p: LearnPath): readonly Lesson[] => p.groups.flatMap((g) => g.lessons);
+const ladder = (p: LearnPath) => { const first = pathLessons(p)[0]; return CONCEPT_HEADS.findIndex((l) => l.id === first?.id); };
+/** "How it works" as the door's Learn landing shows it: every path past the set-up course that has lessons yet, the
+ *  formal paths first in the ladder's order (LESSON_ORDER: physics from the electron, then EE, then the boards), then
+ *  the Explore tracks in LEARN_PATHS order. A path whose first lesson lands tomorrow shows up by itself. */
+export const HOW_IT_WORKS: readonly LearnPath[] = LEARN_PATHS
+  .filter((p) => p.id !== "setup" && pathLessons(p).length > 0)
+  .map((p, i) => ({ p, i }))
+  .sort((a, b) => (a.p.level === b.p.level ? (a.p.level === "path" ? ladder(a.p) - ladder(b.p) : a.i - b.i) : a.p.level === "path" ? -1 : 1))
+  .map(({ p }) => p);
+
 export type PathId = "learn" | "planner" | "daw" | "instruments" | "amps" | "builder" | "speakers" | "playground" | "event";
 export interface Path {
   id: PathId;
@@ -115,8 +168,7 @@ export interface Path {
   icon: string;
 }
 
-/** The front door's address, which every page's way back opens. */
-export const DOOR = "/door.html";
+export { DOOR } from "./sesh.ts";
 
 // lucide (ISC): graduation-cap, tent, audio-lines, disc-3, speaker, circuit-board, volume-2, users, ticket
 export const PATHS: readonly Path[] = [
@@ -166,6 +218,8 @@ export const PATHS: readonly Path[] = [
     icon: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/>',
   },
 ];
+const lanes = (l: readonly (readonly [string, string])[]) => l.map(([id, sector]) => `${id}:${sector}`).join();
+if (lanes(PATHS.map((p) => [p.id, p.sector])) !== lanes(APP_SECTORS)) throw new Error("APP_SECTORS in src/green-room-layout.ts is out of step with PATHS");
 
 /** A Lucide icon as an inline SVG at `size` px. */
 export const iconSvg = (body: string, size = 24) =>
@@ -202,7 +256,7 @@ export const FLOWS: readonly Flow[] = [
   ] },
   { id: "crew", who: "Crew", icon: "planner", steps: [
     { say: "Cabling", does: "Lesson one: a guitar through a pedal into an amp, checked as you cable.", path: "learn", href: "/studio.html?lesson=guitar" },
-    { say: "Speakers", does: "Speaker boxes from the makers' drawings: sizes, drivers, cut sheets.", path: "speakers" },
+    { say: "Speakers", does: "Wire boxes to an amp channel: the load it sees, the amp's floor, the watts each box gets.", path: "learn", href: conceptHref("wire-a-stack") },
     { say: "Coverage", does: "Plan the PA for a field: two stacks, aimed, on a generator that holds them.", path: "planner", href: "/rooms.html?lesson=plan" },
     { say: "Live", does: "Run it on the night.", path: "event" },
   ] },

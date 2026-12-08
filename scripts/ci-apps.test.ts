@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { APPS, appsFor, docRead, dropSample, generatedOnly, laneCommands, packageUsers, sharedCode, slowRun, sparseDirs, wideLanes } from "./ci-apps.ts";
+import { APPS, appsFor, crateUsers, docRead, dropSample, generatedOnly, laneCommands, packageUsers, sharedCode, slowRun, sparseDirs, wideLanes } from "./ci-apps.ts";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -80,6 +80,13 @@ test("a packages/ change runs the apps whose imports reach the changed file, how
 // The issue's own check, on this repo.
 test("a change to the shared human model runs Park Hide & Seek", () => {
   expect(packageUsers(["packages/models/src/human.ts"])).toContain("park-hide-seek");
+});
+
+// The game kit's core crate: a change to it runs the games built on it, and a README edit runs nothing.
+test("a change to native/crates/rb_core runs Mythic Masters and Hippo Tycoon", () => {
+  expect(crateUsers(["native/crates/rb_core/src/rng.rs"])).toEqual(["hippo-tycoon", "mythic-masters"]);
+  expect(crateUsers(["native/crates/rb_core/README.md"])).toEqual([]);
+  expect(crateUsers(["apps/hippo-tycoon/src/main.ts"])).toEqual([]);
 });
 
 // #5229: every app's tests in up to three lanes by time, the heavy files apart, and never an empty job.

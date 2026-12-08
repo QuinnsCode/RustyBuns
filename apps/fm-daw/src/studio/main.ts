@@ -21,6 +21,7 @@ import { FOLLOW_MS, invitedWords, LiveParty, partyFollow, partyFrom } from "./pa
 import { getJson } from "@rustybuns/util/http";
 import { invitedBy } from "@rustybuns/util/lobby";
 import { FIRST_STUDIO } from "./door.ts";
+import { endWait, keepDoor, NO_ROOMS, waiting } from "./door-wait.ts";
 import type { Session } from "../tiers.ts";
 import { doorWords, turnedAway, follow, friendOrder, fromLink, inviteLink, inviteNote, invitesIn, loadRecent, remember, roomId, saveRecent, studios } from "./door.ts";
 import { sideways } from "./picker.ts";
@@ -49,6 +50,7 @@ import { b64url } from "@rustybuns/util/bytes";
 import { OpusOut, webOpus, type MakeEncoder } from "./opus.ts";
 import { FarSound } from "./plugin-line.ts";
 import { brickWall, peerCeilingSetting } from "./limiter.ts";
+import { openInput, type CardInput } from "../sound-card.ts";
 import { connect, roomName, savedCode, saveCode, type Net, type NetStatus } from "../ui/net.ts";
 import { localMe, myKey, saveLook, savedLook } from "../ui/me.ts";
 import { type Answer, BODY_HZ, DRUM_KEYS, SIT_REACH, sitter, blendShot, body, cameraPose, orbitPose, gone, hear, hop, keyNote, nearSpot, newJam, sit, snapshot, spotOf, stand, step, toggleCam, trackFor, walkTo } from "./jam.ts";
@@ -115,13 +117,13 @@ import { NightAir } from "./night-air.ts";
 import { turnWheels } from "@rustybuns/models/monosynth";
 import { crowdFront, Dancers } from "./dancers.ts";
 import { RoomTubes } from "../dj/room-tube.ts";
-import { capture, guitarSettings, inputAt, inputTrack, lagWords, type Input, type Lag, boardSettings } from "../guitar.ts";
+import { echoOf, guitarSettings, inputAt, inputTrack, lagWords, type Input, type Lag, boardSettings } from "../guitar.ts";
 import { mountLane } from "./lane.tsx";
 import { mountHelp } from "./help.ts";
 import { mountLessonCard } from "./lesson-card.ts";
 import { roomGuide } from "./lesson-guide.ts";
 import { GuideCam } from "../room/guide-cam.ts";
-import { type Mark, Lessons, markAt } from "./lessons.ts";
+import { type Mark, Lessons, bringsKit, markAt } from "./lessons.ts";
 import { mountRoomStates, padCard } from "../room-states.ts";
 import { classOf, lessonLine } from "./class.ts";
 import { mountClassCard } from "./class-card.ts";
@@ -766,7 +768,7 @@ async function guitar(want?: Input, aux?: () => Promise<MediaStream>): Promise<v
   if (myGuitar !== null) {
     onBoard = false;
     guitars?.unplug(); myGuitar = null; live({ t: "guitar", track: null }); deskSync(); recorder.unplugged(0);
-    out?.send({ t: "send", on: false, inLatency: 0 }); mySource?.disconnect(); mySource = null;
+    out?.send({ t: "send", on: false, inLatency: 0 }); mySource?.disconnect(); mySource = null; myCard?.close(); myCard = null;
     opusOut?.close(); opusOut = null;
     return void say({ ok: false, why: `Your ${myInput} is out` });
   }
@@ -775,10 +777,11 @@ async function guitar(want?: Input, aux?: () => Promise<MediaStream>): Promise<v
   const allow = may(player), seat = spotOf(jam, jam.me.seat), input = want ?? (allow.play ? inputAt(seat?.kind) : "mic");
   if (input === "mic" && !aux ? !allow.speak : !allow.play) return void say({ ok: false, why: allow.play ? "The leader hasn't let you speak to the room" : "Listen only: the leader hasn't let you play or speak. H raises your hand" });
   await startAudio();
-  if (!guitars) return;
+  if (!guitars || !out) return;
   let stream: MediaStream;
   try {
-    stream = await (aux ? aux() : navigator.mediaDevices.getUserMedia({ audio: capture(input) }));
+    // the sound card's picked channel (sound-card.ts), not just the first one of a multi-input interface
+    stream = aux ? await aux() : (myCard = await openInput(out.ctx, { echo: echoOf(input) })).stream();
   } catch (e) {
     refused = (e as Error).name === "NotAllowedError" ? `Your browser refused the ${input === "mic" ? "mic" : "audio input"}. Allow the microphone for this site (by the address bar), then press again` : `No ${input}: ${(e as Error).message}`;
     return void say({ ok: false, why: refused });
@@ -795,9 +798,9 @@ async function guitar(want?: Input, aux?: () => Promise<MediaStream>): Promise<v
   if (opusEncoder) opusOut = new OpusOut(opusEncoder, live, () => project.bpm, () => myGuitar);
   // and into the audio thread, which cuts it into stamped slices for whoever hears the band a loop late or at the desk
   if (out) {
-    mySource = out.ctx.createMediaStreamSource(stream);
+    mySource = myCard && !aux ? myCard.node : out.ctx.createMediaStreamSource(stream);
     mySource.connect(out.node);
-    const got: MediaTrackSettings & { latency?: number } = stream.getAudioTracks()[0]?.getSettings() ?? {};
+    const got: MediaTrackSettings & { latency?: number } = (myCard && !aux ? myCard.track() : stream.getAudioTracks()[0])?.getSettings() ?? {};
     out.send({ t: "send", on: true, inLatency: (got.latency ?? 0) + out.ctx.baseLatency });
   }
   live(guitarLive());
@@ -834,7 +837,9 @@ async function playToRoom(stream: MediaStream | null, name = ""): Promise<Answer
   live({ t: "pa", on: true, name: myPa.name });
   return { ok: true };
 }
-let mySource: MediaStreamAudioSourceNode | null = null;
+let mySource: AudioNode | null = null;
+/** Your guitar or mic off the sound card, open while it is in. */
+let myCard: CardInput | null = null;
 /** Each guitar through its track's amp, at your mutes, where its player stands; you, where you are. */
 function hearGuitars() {
   // a set on the PA follows your mutes and the leader's, as a guitar does
@@ -1064,7 +1069,7 @@ const lessonCard = mountLessonCard($("hud"), lessons, {
 });
 /** Start the lesson a link asked for (?lesson=), waiting up to ten seconds for the sesh's gear where the lesson brings a kit. */
 function learnWhenReady(id: string, tries = 40) {
-  if ((id === "pa" || id === "plugs" || id === "rack") && !atWall.joined && tries > 0) { setTimeout(() => learnWhenReady(id, tries - 1), 250); return; }
+  if (bringsKit(id) && !atWall.joined && tries > 0) { setTimeout(() => learnWhenReady(id, tries - 1), 250); return; }
   learn(id); lessonCard.frame();
 }
 let lessonTick = 0, lessonMark: Mark | null = null;
@@ -1578,6 +1583,7 @@ async function deckPanel(): Promise<DecksPanel> {
   await Promise.race([startAudio(), new Promise((r) => setTimeout(r, 1500))]);
   decks ??= mountDecks({
     ctx: out?.ctx ?? new AudioContext({ latencyHint: "interactive" }),
+    account: { token, ready: eq.ready },
     onToggle: (open) => { if (open) { lane?.close(); desk.close(); releaseAll(); document.exitPointerLock?.(); } else if (phase === "play") lock(); },
     room: here ? {
       booth, now: roomNow,
@@ -1948,7 +1954,7 @@ document.addEventListener("keydown", (e) => {
   // the character dialog closes itself on Esc, back to wherever you were
   if (character.isOpen()) return;
   if (settings?.isOpen()) return settings.close();
-  if (phase === "menu" && here && !$("door-room").hidden) return play();
+  if (phase === "menu" && here && !$("door-room").hidden && !waiting()) return play();
   if (phase !== "play") return;
   if (social?.isOpen()) return void social.open(false);
   if (sources.isOpen()) return sources.close();
@@ -2044,7 +2050,7 @@ function door() {
   // signed out, a room's link walks you in as a guest (a practice room, src/tiers.ts); the sign-in door is for making one from the lobby
   const out = !signedIn() && eq.canSignIn() && !here;
   tierChip();
-  $("door-wait").hidden = true; // the lobby's shape held the card while we found out (jam.html)
+  endWait(); // the coming panel held the card, inert, while we found out (door-wait.ts)
   $("door-out").hidden = !out;
   $("door-lobby").hidden = out || !!here;
   $("door-room").hidden = out || !here;
@@ -2076,7 +2082,7 @@ function door() {
   const list = $("rooms");
   list.replaceChildren();
   const rooms = loadRecent();
-  if (!rooms.length) { const li = document.createElement("li"); li.className = "none"; li.textContent = "Rooms you make or join show up here."; list.append(li); }
+  if (!rooms.length) { const li = document.createElement("li"); li.className = "none"; li.textContent = NO_ROOMS; list.append(li); }
   for (const r of rooms) {
     const li = document.createElement("li"), a = document.createElement("a"), t = document.createElement("span"), m = document.createElement("small");
     a.href = inviteLink(location.origin, r.room, r.studio, r.name);
@@ -2084,6 +2090,7 @@ function door() {
     m.textContent = r.mine ? "Yours" : "Joined";
     a.append(t, m); li.append(a); list.append(li);
   }
+  if (!here) keepDoor(out ? "out" : signedIn() ? "lobby" : "guest", rooms.length);
 }
 // a room made here, with no event behind it, opens in the desert gathering: nobody is asked at the door. An event's room
 // comes with the setup its Stage Builder build has (page.ts eventLink), and the owner edits either one in Settings.

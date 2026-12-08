@@ -7,12 +7,12 @@
 //! In and out is one JSON command (scripts/sim-rust.ts writes it from the TS roster, so the TS stays the source
 //! of truth): `{ roster, cmd: "rates" | "trace", pairs: [[i, j]], n?, seeds?, threads? }`. A fight in either can also be
 //! a team fight, `[[i, j], [k]]`: two against one (#3929, the tuner's 2v1 table #4411).
-// dmath's constants are fdlibm's, digit for digit the same literals as src/dmath.ts, and the sim indexes both sides by number.
-#![allow(clippy::approx_constant, clippy::excessive_precision, clippy::needless_range_loop)]
+// The sim indexes both sides by number.
+#![allow(clippy::needless_range_loop)]
 
 pub mod bot;
 pub mod data;
-pub mod dmath;
+pub use rb_core::dmath;
 pub mod json;
 pub mod live;
 pub mod sim;

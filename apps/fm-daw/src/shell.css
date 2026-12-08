@@ -1,5 +1,5 @@
 /* The app shell (shell.ts): one bar, one control size, fixed slots. Colours are the shared --qs-* tokens
-   (studio/fonts.css). --qs-under is where a page's left nav and right rail start, --qs-content where its first box
+   (brand.css). --qs-under is where a page's left nav and right rail start, --qs-content where its first box
    starts (16px under the bar): every page lines its edges up on these two. */
 :root { --qs-bar: 64px; --qs-ctl: 44px; --qs-r: 12px; --qs-gap: 8px; --qs-inset: 16px;
   --qs-under: calc(var(--qs-bar) + env(safe-area-inset-top, 0px)); --qs-content: calc(var(--qs-under) + 16px); }
@@ -55,6 +55,7 @@
 .qs-menu > :is(a, button):is(:hover, :focus-visible) { background: var(--qs-line); outline: none; }
 /* a laptop: tools and sound are slots in the row; the sound button is the phone's */
 .qs-drop { display: contents; }
+.qs-card-at { display: contents; }
 .qs-sound-btn { display: none; }
 
 /* search as a 44px button by the right corner: a phone, or a page that asks (`slim`, the 3D rooms) */
@@ -85,3 +86,6 @@
 .qs-shell #q-scope-bar.q-scope-in { margin-left: 0; }
 .qs-shell #q-scope { width: var(--qs-ctl); height: var(--qs-ctl); border-radius: var(--qs-r); border: 1px solid var(--qs-line); background: var(--qs-panel); color: var(--qs-text); box-shadow: none; }
 .qs-shell #q-scope[aria-pressed="true"] { background: var(--qs-main); color: var(--qs-on-main); }
+/* in the bar a hidden busy chip takes no room (it keeps its box only off the bar, scope-button.css), so the scope sits
+   one gap from the logo in the name slot and the tools slot is the 44px button alone (#7295) */
+.qs-shell #q-load:not([data-show]) { display: none; }

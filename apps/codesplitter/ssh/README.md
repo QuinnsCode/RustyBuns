@@ -63,8 +63,8 @@ The token goes in the scratch repo's config (`http.extraHeader`), not argv or th
 codeSplitter's Worker answers it at `GET /api/ssh/remote` (`src/ssh-remote.ts`), behind its `SSH_GATE_SECRET` (the
 gate's `GATE_SECRET`, a varlock secret; the route is a 404 without it). Tokens last 10 minutes. `read` takes read access, as
 the API does (a private repo you can't see is "not found"), and the crew get the crew remote once there is one. `write` is
-what the app can land as it lands the desktop's Push back: the owner's, with no private lines. It comes into the open
-files as the owner's edits through `landPushes` in `src/mirror.ts`, which reads the desktop's own git there and the
+what the app can land as it lands the desktop's Push back, for a repo with no private lines: the owner pushes any
+branch, the crew push main alone and not while it's protected (#7096). It comes into the open files as the pusher's edits through `landPushes` in `src/mirror.ts`, which reads the desktop's own git there and the
 Artifacts handle on Cloudflare. The desktop hears the push as it lands (`hearPushes`). Cloudflare Artifacts doesn't tell
 the Worker of a push made outside it (#5699), so once `git-receive-pack` is done `git-serve.sh` posts
 `POST /api/ssh/pushed {user, repo}` (same bearer; the guard is `SshPushed` in `src/ssh-key.ts`), and a notice that went

@@ -94,11 +94,12 @@ export const inputAt = (seatKind: string | undefined): Input => (seatKind === "b
 /** Where your input goes: a guitar as guitarTrack says, a voice straight in (-1), never through a guitar amp. */
 export const inputTrack = (input: Input, p: Project, seatTrack: number): number => (input === "mic" ? -1 : guitarTrack(p, seatTrack));
 /**
- * What to ask the browser for. Both dry and unlevelled (a voice call's noise gate and gain riding chew up a held note
- * or a quiet verse), one channel. A guitar on a jack can't hear the room; a mic hears your speakers, so it cancels
- * their echo, or everyone would hear the band come back a moment late through your mic.
+ * Whether to cancel your speakers' echo in the input. Both stay dry and unlevelled (a voice call's noise gate and gain
+ * riding chew up a held note or a quiet verse), on the sound card's picked channel (sound-card.ts). A guitar on a jack
+ * can't hear the room; a mic hears your speakers, so it cancels their echo, or everyone would hear the band come back
+ * a moment late through your mic.
  */
-export const capture = (input: Input): { echoCancellation: boolean; noiseSuppression: false; autoGainControl: false; channelCount: 1 } => ({ echoCancellation: input === "mic", noiseSuppression: false, autoGainControl: false, channelCount: 1 });
+export const echoOf = (input: Input): boolean => input === "mic";
 
 /**
  * Q Amp's settings for a track's amp: no pedal, the mic where the page starts it, no hiss while the track is quiet.

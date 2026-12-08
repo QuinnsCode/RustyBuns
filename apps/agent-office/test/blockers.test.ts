@@ -4,7 +4,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { blockerLines, blockerMark, blockerOf, jumpLine, withFixes } from "../ester/blockers.ts";
+import { blockerLines, blockerMark, blockerOf, jumpLine, withFixes } from "../../../scripts/ci-blockers.ts";
 import { line, mervinBoard, openPrs } from "../screens/read.ts";
 import { type AfterPr, type Gh, pass } from "../../../scripts/after.ts";
 

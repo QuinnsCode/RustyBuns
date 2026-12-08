@@ -559,6 +559,16 @@ Tell me if you want more support here.
 
 </details>
 
+### eqosys sign-in tokens that hold up after quantum computers
+
+Every token eqosys gives a game carries two signatures: the usual one and a post-quantum one. A game's server accepts a token only when both check out.
+
+<details><summary>More</summary>
+
+`@rustybuns/util/token` signs with ES256 and ML-DSA-44 (FIPS 204, through `@noble/post-quantum`) when eqosys has both keys. The token then has four parts. The JWKS at `/.well-known/jwks.json` serves the ML-DSA key as `kty: "AKP"` and says which signatures every token must carry (`require`). So someone who rebuilds the EC key from the public JWKS still can't sign anyone in. `TokenChecker` and `verify` do this with no change to a game's code. Later, ES256 is dropped: the EC key moves to the retired list until its last token expires, and tokens go back to three parts. The ML-DSA code loads only when a token is signed or checked (24 KB, 9 KB gzipped), so a page that only reads its own token does not download it.
+
+</details>
+
 ### Rotate a Worker's secret from a public board, post-quantum
 
 Change a secret without a redeploy. You post a locked, signed note to a public board, and only your Worker can open it. There is no secrets server.
@@ -693,7 +703,7 @@ A Worker that exports `connect(socket, env, ctx)` beside `fetch` takes raw TCP c
 - **Deploy.** The app's own entry ships unchanged, `connect` export and all.
 - **The edge.** A Spectrum app on a Pro zone sends one public port to the Worker. Alchemy cannot make one with a Worker origin yet, so the zone's owner runs one `cf spectrum apps create` call ([REFERENCE.md](REFERENCE.md#config), "Inbound TCP").
 
-codeSplitter's git over `ssh://` runs on it (`apps/codesplitter/ssh/`). A push over it to a cloud repo lands in the open files as the owner's edits, as a push to the desktop's git does: the gate posts `/api/ssh/pushed` once git is done (#5699).
+codeSplitter's git over `ssh://` runs on it (`apps/codesplitter/ssh/`). A push over it to a cloud repo lands in the open files as the pusher's edits, as a push to the desktop's git does: the gate posts `/api/ssh/pushed` once git is done (#5699). The crew may push main too, unless it's protected (#7096).
 
 </details>
 
@@ -728,6 +738,16 @@ Add a Rust engine for the hot path. It comes with a TypeScript twin that gives t
 <details><summary>More</summary>
 
 Use Rust only when TypeScript is not fast enough. `@rustybuns/native` loads a cdylib through `bun:ffi` on the host, or you ship the crate as wasm in the page. It returns null when it cannot load, and then you use the TypeScript path. These examples run the two side by side, to show the speed that Rust gives you: [tscircuit-desktop](apps/tscircuit-desktop/README.md) (up to 22x), [fm-daw](apps/fm-daw/README.md) (bit-identical audio) and [auto-rig](apps/auto-rig/README.md).
+
+</details>
+
+### A game kit that gives the same bits on every machine
+
+A game's sim gets its math, dice and state hash from one shared Rust core, so a browser, a phone, a desktop and a server stepping the same tick agree on every bit.
+
+<details><summary>More</summary>
+
+`native/crates/rb_core` is the bottom layer of the game kit: fdlibm math in plain `+ - * /` (line for line with `@rustybuns/util/dmath`), the mulberry32 stream `@rustybuns/util` draws, and FNV-1a for the tick-by-tick check against a TypeScript twin. Mythic Masters' fight sim and Hippo Tycoon's rules both build on it, native and in wasm. Physics and a world with save and rewind come next, each inside a real game first. [README](native/crates/rb_core/README.md).
 
 </details>
 
@@ -879,7 +899,7 @@ A pull request proves its own feature and merges. "Safe to ship" moves to three 
 
 **When a ring goes red**, it stops moving and the rest of the work goes on. `scripts/ring-red.ts` checks that the red commit also fails on the builder Mac (not a flake), bisects the merges since the last green, and tells the worker whose PR did it. If no fix lands in 60 minutes, it opens a revert of that one commit.
 
-**Rollback is a download, not a rebuild.** Each hourly keeps the binaries it built for 7 days, and `bun scripts/rings.ts rollback <ring> <app> <target>` fetches the newest green one. `bun run rings` prints one line for each ring: its commit, its age, its last red and how many PRs wait to climb into it.
+**Rollback is a download, not a rebuild.** Each hourly keeps the binaries it built for 7 days, and `bun scripts/rings.ts rollback <ring> <app> <target>` fetches the newest green one. A Worker needs no saved build: each deploy from a clean tree tags its Cloudflare version with the commit, and `bun scripts/rings.ts rollback <ring> <app> worker --name <worker>` finds the version from the last green commit and prints the `wrangler rollback` for it (`--go` runs it). The Agent Office Mac shell rolls back by tagging the last good commit with the next version, so the updater ships the old code as a new release. `bun run rings` prints one line for each ring: its commit, its age, its last red and how many PRs wait to climb into it.
 
 **Lanes.** Normal PRs wait for the clocks. An owner-only express lane, which runs each ring's tests on one commit at once with no soak, is next ([#4586](https://github.com/QuinnsCode/RustyBuns/issues/4586)). The design is in [notes/RELEASE_RINGS.md](notes/RELEASE_RINGS.md).
 
@@ -894,7 +914,7 @@ When many agents change the same files, Mervin settles the merges and Ester tell
 In one week this repo merged 966 pull requests, built by many agents at once. The thing that ran short was not the agents' intelligence. It was git: two agents add a line to the same list, two migrations get the same number, a red check that nobody can tell is theirs. Each one cost an agent a turn and tokens that bought no new work.
 
 - **Mervin** merges by meaning, not by line. Two additions to one list both go in. A case that a person must choose becomes a card, not a conflict marker. A merge that settled every line but no longer parses (TypeScript, JavaScript, Rust or Python) becomes a card too. In Python, two different additions at one spot become a card, because the indentation decides which block each line belongs to. A file one side rewrote while the other side edited it becomes one card for the whole file. The merge train takes one PR at a time onto a green `main` (when GitHub's hourly budget runs out it waits for the reset, and every PR keeps its place), and `bun scripts/preflight.ts` asks Mervin before you open a PR (below).
-- **Ester** sorts red checks: caused by this PR, already red on `main`, or flaky. Thus an agent does not fix what it did not break. In Agent Office she also watches each seated worker's open PR, and when its checks all finish she tells that worker once: "green" or "red: <job> › <test>". So no agent spends turns polling checks.
+- **Ester** sorts red checks: caused by this PR, already red on `main`, or flaky. Thus an agent does not fix what it did not break. In Agent Office she also watches each seated worker's open PR, and when its checks all finish she tells that worker once: "green" or "red: <job> › <test>", and for each red test whether it is theirs. A test is "not yours" when the PR changed nothing that test checks, or it is red on other PRs or the hourly run too. So no agent spends turns polling checks, or fixing what it did not break.
 - **Dexter** reads the agents' session transcripts and names the chores that they do by hand, which became the one-call tools below.
 
 They are part of [codeSplitter](apps/codesplitter/README.md). The full story, with the numbers, is in [Mervin and Ester](apps/codesplitter/docs/mervin-and-ester.md).
@@ -946,6 +966,8 @@ A new test that still passes on the old code proves nothing. `bun scripts/test-b
 It checks `origin/main` out into a scratch worktree, copies your changed test files over it and runs them there. A test that passes on the old code is printed, and the exit code is 1. `--lines` also lists the changed lines that no test ran. That is a report, not a gate, with no percentage to hit. `--load` runs each changed browser or socket test 3 times with every CPU core kept busy. It names each one that fails or comes within 20% of its time limit, as most repeat CI failures do. It runs on your Mac or the builder, not in CI.
 
 A test file a PR changes cannot add a plain sleep, a browser test's own polling loop (use `until()` from `scripts/chrome.ts`) or a time limit over 30 s without a `// slow:` reason: `bun scripts/flake-lint.ts` checks only the added lines, and the `flakes` job runs it on every PR.
+
+A test with an open `ci-blocker` issue fails no PR but its own: when every failing test in a PR's test lane has one, and the PR edited none of their files, `scripts/ci-test-count.ts` runs the lane once more without `--bail` and passes it with a `quarantined` warning if that full run is quarantined-only too (`scripts/quarantine.ts`, #7388). The test still runs every time, and main's hourly never quarantines, so the blocker stays red until its fix lands.
 
 `bun scripts/flake-checkin.ts` checks whether all this cuts CI friction. It puts the last 3 days of failed jobs, reruns, tests that blocked many PRs, runner waits and agents' time spent polling checks beside the baseline in #7261, per day. `--post` adds that table to #7261 as a comment, once every 3 days, and `--install` runs it daily on the office Mac.
 
@@ -1082,6 +1104,216 @@ Open a saved journey and the game recaps it: where you are, the last thing that 
 
 </details>
 
+### Learn paths, tuned to you with three taps
+
+Qollab Studio's Learn shows paths: Set up the gear (the 13-lesson course), Electrical engineering, Solid-state physics and Computer engineering, and an Explore track of each for kids to high school. On the first visit, three one-tap questions (what you want to do, your age, how much gear you have set up) put the paths that fit on top. "See everything" shows them all, and "Tune my view again" asks again. No account needed.
+
+<details><summary>More</summary>
+
+- A path is data next to the course (`LEARN_PATHS` in `apps/fm-daw/src/paths.ts`): name, one-line why, level, subject and lesson groups. A path with no lessons yet shows as a "coming soon" card, so a content PR only adds lessons.
+- The answers and the switch stay in the browser (`src/learn-view.ts`, read through a guard). `arrange()` ranks the paths and opens the best fit that has lessons. The board (`src/learn-board.ts`) is on the door's Learn shelf and the Green Room's Learn tab. The journey test is `test/learn-paths-journey.test.ts`.
+- The level select's Learn landing (`/door.html?menu=1#learn`) shows How it works too: a tile for each path with lessons (Solid-state physics, Electrical engineering, Computer engineering) and for each Explore track, each opening its first lesson with its lesson count. A concept lesson a flow step links to gets a tile under Stops on the walks. Cmd+K finds each path by name. The list is `HOW_IT_WORKS` in `apps/fm-daw/src/paths.ts`; the journey test is `test/door-how-it-works.test.ts`.
+
+</details>
+
+### Learn Explore: What's inside a part
+
+Learn's first Explore track, for kids to high school: five short lessons, each built round one toy you play with. Push electrons round a loop of wire and light a lamp. Put copper, silicon or plastic between a battery's ends and see which lets electrons through. Warm silicon, or swap in phosphorus or boron, and watch electrons and holes get loose. Light an LED the right way round, then turn it round and it stays dark. Turn up a drive pedal's diodes on a guitar-like wave and hear it distort. Short words, no formulas, every picture that is not to scale says so, and each lesson ends with "Want the real version?", a link to the full lesson it is the young twin of. No account needed.
+
+<details><summary>More</summary>
+
+- An Explore lesson is data, typed by `ExploreLesson` (`apps/fm-daw/src/learn/explore.ts`), one file each in `src/learn/explore/`. `EXPLORE_LESSONS` is the order each subject's Explore card shows them. The concept lessons' page (`src/learn/page.ts`) draws them: the toy, 3 to 6 steps each with a picture, Try it on a real tool, the real version.
+- The toys are `src/learn/figures/toy-*.ts` on the shared figure frame, with big buttons and real sliders (`toy-kit.ts`). The LED and the clipper are worked out by Q Amp's own circuit solver. A step can start any figure with presets (`set`, its data attributes).
+- The journey test is `test/explore-journey.test.ts`. The other three tracks are #7421, #7422 and #7423.
+
+</details>
+
+### Learn Explore: Circuits
+
+Learn's second Explore track: six short lessons on circuits, each with a toy. Give a lamp a steady push or a swinging one, and see which way the electrons go and which way current is counted. Pick a resistor and read the meter. Put two lamps in a row or side by side. Fill a capacitor and empty it again, at the real speed for its parts. Turn a tone up 10 dB at a time and hear it, with the power drawn as squares ten times bigger each step. Make a speaker's cone move, and hear the click of a steady push and the buzz of a swinging one. Each ends with "Want the real version?", a link to the Electrical engineering lesson it is the young twin of.
+
+<details><summary>More</summary>
+
+- The lessons are `apps/fm-daw/src/learn/explore/{push-flow,resistor,row-side,capacitor,decibels,speaker}.ts`, on the `explore-ee` card, and their toys are `toy-swing`, `toy-resist`, `toy-lamps`, `toy-fill`, `toy-loud` and `toy-buzz`. Lamps, wires, batteries, flowing electrons, traces and the Play button come from `toy-kit.ts`.
+- The tone and the buzz start only on a click, peak at 0.3 or less, and close their audio when the page leaves.
+- The journey test (`test/explore-journey.test.ts`) walks back to the board, opens the Circuits card and plays the resistor toy.
+
+</details>
+
+### Learn Explore: Make a board
+
+Learn's Explore track for making boards, for kids to high school: five short lessons on Q Dist, our real distortion pedal board. Pick a net and see which pins it joins, then the copper that really joins them. Lay the board's own copper one net at a time and watch the dashed "still to join" lines go. Show the top or bottom copper, turn the board over and find its vias. Take the board apart into the files a factory gets: the outline, each copper layer and the holes. Heat a solder joint past its melting point and watch the solder flow round the leg, then set solid. The soldering lesson starts with the safety lines, and it explains rather than sends anyone to an iron. Each lesson ends with a Try it in Q Builder and "Want the real version?", a link to its Computer engineering lesson. No account needed.
+
+<details><summary>More</summary>
+
+- The lessons are `src/learn/explore/schematic.ts`, `route.ts`, `layers.ts`, `fab.ts` and `solder.ts` in `apps/fm-daw`, on the `explore-boards` card. Their toys are `toy-nets`, `toy-route`, `toy-layers`, `toy-films` and `toy-melt`. The four board toys draw Q Dist's kit files through the board lessons' reader (`q-dist.ts`), with `boardView` in `toy-kit.ts`.
+- The journey test walks the first lesson from the card: `test/explore-journey.test.ts`.
+
+</details>
+
+### Learn Explore: Make it loud
+
+Learn's sound and signals track for kids to high school: five short lessons, each with a toy you can hear. Watch a speaker cone push air into waves while each bit of air only rocks in place, and change the pitch and the size. Follow a sound into a microphone, along the cable as a signal, and out of a speaker, then pull the cable out. Turn the gain up until the wave is cut off. Hear mains hum ride on a guitar note, and break the ground loop. Put a filter on a buzzy note and watch which pitches it turns down. A sound plays only after you press Play, fades in and out, stays quiet and has a Stop. Each lesson ends with "Want the real version?". No account needed.
+
+<details><summary>More</summary>
+
+- The lessons are `apps/fm-daw/src/learn/explore/{sound,mic,gain,hum,filter}.ts` on the `explore-setup` card. Their toys are `src/learn/figures/toy-{air,mic,gain,hum,filter}.ts`.
+- `toy-kit.ts` has what they share: `toySound` (silent until pressed, fades so nothing clicks, never above slice 1's level, closes its AudioContext on dispose), `trace` (a scope's memory, so a change comes in at one end and moves along instead of jumping), `airDots` and `toneWave`.
+- The hum lesson shows the `ground-loop` figure in plain mode: no example cut sizes.
+
+</details>
+
+### Learn how it works: What is an electron?
+
+Learn's Solid-state physics path starts with "What is an electron?". It opens on a zoom that plays by itself and that you can scrub: a guitar pedal, its board, a diode, the silicon crystal, one atom, then one electron's cloud, with the size of the view at each stop. The pedal, the board, the diode (cut open, its N and P halves showing), the crystal and the atom are the same models the other Learn lessons use. Then it says the ideas in plain words, shows the maths, works an example (how slowly electrons drift in a wire) and gives a short problem set with folded answers. It ends with a check in Q Builder and two links: "Why does that happen?" and "Where is it in our gear?".
+
+<details><summary>More</summary>
+
+- A concept lesson is data, one file in `apps/fm-daw/src/learn/lessons/`, typed by `ConceptLesson` (`src/learn/concept.ts`). One page draws any of them (`/learn.html?lesson=<id>`), and each one is a normal lesson card in its path's "How it works" group. Finishing it ticks it on the board. The course's "N of 13 done" doesn't count it.
+- Menus, the board and the door read only each lesson's head (`src/learn/heads.ts`, written from the bodies by `bun scripts/learn-heads.ts`); the lesson page loads its one body by `import()` (#7441), so no other page downloads a lesson's text. The production build ends on `bun scripts/learn-split-check.ts`, which fails it when a lesson has no chunk of its own or its text sits in what a page loads up front or in the Worker; the Worker names the door and the Green Room's apps without `src/paths.ts`, so it carries no lesson (#7456).
+- Figures are a registry (`src/learn/figures/`): each loads when it comes on screen, is freed when it goes off, and draws one still frame for prefers-reduced-motion. three.js loads only for a 3D figure. Formulas are native MathML from a small helper of ours (`src/learn/math.ts`).
+- A "Why does that happen?" link to a lesson that isn't built yet says "coming soon", and becomes a link when that lesson's file is added. The journey test is `test/concept-lesson-journey.test.ts`.
+
+</details>
+
+### Learn how it works: Circuit basics, first half
+
+Learn's Electrical engineering path has four lessons on circuit basics: Voltage and current, Ohm's law and power, Series, parallel and the voltage divider, and Decibels. Each one opens on a picture you can play with: charge going round a loop that you turn from DC to AC, a wire you stretch, thin or heat while the current and the heat change, a volume pot that shrinks a wave and gets loaded by the next input, and a ladder from a whisper to a PA stack, where each rung is ten times the power. Then come the plain words, the maths, a worked example with numbers from real gear, problems with folded answers and one check in Q Builder.
+
+<details><summary>More</summary>
+
+- The lessons are `src/learn/lessons/voltage-current.ts`, `ohms-law.ts`, `series-parallel.ts` and `decibels.ts`. Each "Why does that happen?" goes one stop down: to the electron, to bands, and twice to Ohm's law.
+- The figures are `src/learn/figures/loop-flow.ts`, `stretch-wire.ts`, `divider-pot.ts` and `db-ladder.ts`. They sit on Learn's shared figure frame (`figure-ui.ts`, through a thin `ee-kit.ts`) and share their maths (`ee-maths.ts`, checked by `test/ee-maths.test.ts`).
+- Each simplification is stated in the lesson: a speaker as an 8 Ω resistor, a pickup as a 7 kΩ resistance, an LED's drop as a fixed 2.0 V, lumped circuits at audio frequencies, and "+10 dB sounds about twice as loud" as a rule of thumb.
+
+</details>
+
+### Learn how it works: Circuit basics, second half
+
+Learn's Electrical engineering path goes on with three lessons: Capacitors and RC filters, Inductors, reactance and impedance, and Ground, ground loops and hum. Each opens on a picture you can play with: a capacitor filling through a resistor to 63 % in one RC, then smoothing a bright guitar wave as you turn R; a coil whose field grows, collapses and pushes back, then a pickup and its cable as a peak that slides down as the cable gets longer; and an amp and a desk whose ground loop lights up and hums on a scope until you break it the safe way. Each has the plain words, the maths, a worked example on our own gear (Q Dist's 100 nF into 1 MΩ, a 2.5 H pickup, a 0.1 Ω shield), problems with folded answers and one check in Q Builder or on Q Amp's board.
+
+<details><summary>More</summary>
+
+- The lessons are `src/learn/lessons/capacitors-rc.ts`, `inductors-impedance.ts` and `ground-hum.ts`; the figures `src/learn/figures/rc-charge.ts`, `coil-resonance.ts` and `ground-loop.ts`, on the shared figure frame, with their maths in `circuit-maths.ts` (checked by `test/circuit-maths.test.ts`). Capacitors and RC also uses the shared `rc-filter` figure.
+- Each simplification is stated where it is made: the pickup as 2.5 H with 7 kΩ of wire and no eddy losses (so its peak is taller than a real one's), the cable left out of the load sum, a closed ground loop of about 1 Ω against a lift's 1 kΩ.
+- Ground and hum says plainly to never cut or lift the mains safety earth; every fix it shows is on the signal side.
+
+</details>
+
+### Learn how it works: power amps, heat, the tube output stage and the speaker
+
+Learn's Electrical engineering path ends at the speaker with four lessons: Power amp classes (A, B, AB and D, and how much of the supply's power each turns to heat), Supply rails, heat and heatsinks (rails with headroom, class B's worst heat at part volume, a heatsink chosen with thermal resistances, and sag), The tube output stage and its transformer (push-pull, the turns ratio, and why a tube amp must never run without a load) and The speaker as a load (its impedance curve, cabs in series and parallel, matching the tap, and load boxes). Each one opens on a picture you can play with: one sine wave carried by the output devices of each class with a meter of watts out against watts of heat, heat flowing from a transistor's silicon to the air with the temperature at each step, two power tubes pulling in turn on a transformer, and a speaker's impedance swept from 20 Hz to 20 kHz. The worked examples use our gear's numbers: the 100 W head, Q Amp's 450 V supply and 2150 Ω plate load, and the speaker plans' drivers.
+
+<details><summary>More</summary>
+
+- The lessons are `src/learn/lessons/power-amp-classes.ts`, `rails-heat.ts`, `tube-output-stage.ts` and `speaker-load.ts`. Each "Why does that happen?" goes one stop down: to how a transistor amplifies, to Ohm's law, to how a tube amplifies, and to a coil's impedance.
+- The figures are `src/learn/figures/power-classes.ts`, `heat-chain.ts`, `tube-push-pull.ts` and `speaker-impedance.ts`, on the shared figure frame (`figure-ui.ts`). Their maths is `amp-maths.ts`, checked by `test/amp-maths.test.ts`.
+- Each simplification is stated: ideal stages (so the efficiencies are "at best"), an illustrative class D loss model, typical θjc and θcs, an ideal transformer, and an assumed Qms and voice-coil inductance for the drivers. The tube lesson says plainly that a tube amp holds lethal voltages and that it is not a repair guide.
+
+</details>
+
+### Learn how it works: wire a stack, the load an amp channel sees
+
+The Speakers stop on Run the show, for crew: Wire a stack (`/learn.html?lesson=wire-a-stack`). You pick a passive box from our gear list (the 8 Ω guitar cab and 15" top, the 16 Ω horn, the 4 Ω 18" sub, the 8/3 Ω triple 21" sub), one to four of them, wire them in series or in parallel on the tube head (taps for 8 Ω and 4 Ω) or one channel of the rack amp (a 2 Ω floor), and see the load the channel sees, whether it is under the floor or matches a tap, whether our gear can cable it, the watts the channel gives and the watts each box gets against its rating. The current runs along the wires, faster where more flows. The worked example is the triple 21" sub linked twice (1.33 Ω, under the 2 Ω floor) against two in series (5.33 Ω, 600 W each). It sits in the Electrical engineering path after The speaker as a load; "Why does that happen?" goes down to The speaker as a load, and the check is on the Speakers page.
+
+<details><summary>More</summary>
+
+- The Crew flow's Speakers step on the door opens it, and the door's Learn landing lists it under Stops on the walks.
+- The lesson is `src/learn/lessons/wire-a-stack.ts`, the figure `src/learn/figures/stack-wiring.ts` on the shared figure frame. Its sums are the gear package's own `series`, `parallel`, `ampWatts` and `minLoad` (the patch checker's), and `sinePower` from `amp-maths.ts` for the volts and amps on the cable: no new maths.
+- Each simplification is stated where it is made: nominal ohms (not a box's real lowest impedance), the amp's watts between its ratings estimated on a straight line in 1/Z, and the cable's resistance left out. It says plainly that a load under the floor can overheat or shut down an amp and that a tube head must never run with no load.
+
+</details>
+
+### Learn how it works: atoms, bands, silicon and doping
+
+The Solid-state physics path goes on from the electron with four lessons, each one stop above the last: atoms (shells, the Pauli principle, valence electrons, hydrogen's levels and the colour of a jump), bands (why many atoms make bands, metals, insulators and semiconductors, and why silicon's free electrons are rare but not zero), silicon (its four bonds, the diamond lattice, electron-hole pairs, and why most parts are silicon but a germanium fuzz still sounds different) and doping (N and P type, holes, n·p = n_i², and how one dopant in a million changes conductivity millions of times). Each opens on a picture you can play with: an atom you grow shell by shell, levels that split into bands as atoms come close, a silicon crystal you warm until bonds break, and a doped crystal whose spare electron or hole wanders.
+
+<details><summary>More</summary>
+
+- The lessons are `apps/fm-daw/src/learn/lessons/{atoms,bands,silicon,doping}.ts`. The 3D figures use `@rustybuns/models/atoms` (`atom`, `siliconCrystal`) on a small shared stage (`src/learn/figures/stage3d.ts`). Every number a figure prints comes from `src/learn/figures/physics-maths.ts`, the same numbers the worked steps compute by hand, tested in `test/physics-maths.test.ts`.
+- Each lesson's check is on a real tool: the LED and germanium clipper swaps on Q Amp's drive pedal, the Q Germ fuzz's Warm knob, and the clipper net in Q Builder.
+
+</details>
+
+### Learn how it works: making the boards
+
+Learn's Computer engineering path has four lessons on how a circuit becomes a board you can order. Each one runs on Q Dist's own board files. "From a schematic to a netlist" moves every pin from the schematic, to its line in the netlist, to its real pad, with one net lit the whole way. "Placing the parts and routing the copper" sends the signal through the board's copper and sizes a trace for a current you pick. "Ground planes and the way current comes back" shows the return current in the plane: it spreads at low frequency, follows the trace at high frequency, and goes round a slot. "The files a board house needs" reads the board's Gerbers and drill file one command at a time and draws as it reads.
+
+<details><summary>More</summary>
+
+- The figures read the kit in `apps/fm-daw/circuits/q-dist/` (`src/learn/figures/board-data.ts`): pads and copper from `pcb.svg`, the outline from `Edge_Cuts.gbr`, the netlist from `q-dist.circuit.json` through the simulator's own guards. They draw the Gerbers with Q Builder's reader (`src/kit/gerber.ts`). A board's layer stack in 3D (`@rustybuns/models/cutaways`) is a step figure in two of the lessons.
+- The maths is in `src/learn/figures/board-maths.ts`: IPC-2221's trace width rule of thumb, a copper sheet's resistance, and how a return current spreads. `test/board-lessons.test.ts` checks it, and checks that Q Dist's copper joins exactly the nets of its netlist.
+- Q Dist's board passes a typical low-cost fab: 0.3 mm vias in 0.6 mm pads (a 0.15 mm ring), and C7, its 100 nF, 2.8 mm from U1's V+ pin. `scripts/pcb.ts` fails any pedal or wall board with a smaller via or a pedal chip whose 100 nF is more than 5 mm away (#7394); the other kits are regenerated one board at a time (#7499). The lessons say what the first layout got wrong.
+
+</details>
+
+### Learn how it works: from a bare board to a note
+
+Five more lessons end Learn's Computer engineering path, from a bare board to Q Keys playing a note. "Soldering: how metal joins metal" shows a good joint and a cold one side by side as the iron heats them, with the safety lines first. "Testing a board before and after power" puts a meter's probes on Q Dist's real board, net by net: continuity with the power off, then the voltage each net must show on 9 V. "A microcontroller: a computer on one chip" shows the clock, the program, a pin's two transistors and a key matrix scanned row by row, with the ghost key that diodes stop. "From a smooth voltage to numbers and back" samples a tone into steps: drag the sample rate and the bits, and push a tone past half the rate to hear it fold down. "Firmware: from a key press to a note" follows one press through the bounce, the scan, the debounce and the MIDI wire to Q Keys' gate.
+
+<details><summary>More</summary>
+
+- The numbers are worked in `src/learn/figures/boards-b-maths.ts` and checked by `test/learn-boards-b-maths.test.ts`: Q Dist's first-power voltages and current (D3's drop from the sim's Schottky model, the TL071's typical 1.4 mA), a pad's heat, an LED's resistor, a converter's step and best SNR, an alias, and Q Keys' firmware sums (the same integer maths as `firmware/keys/keys.c`).
+- Q Keys has no key matrix and no USB: it gets MIDI on a DIN-style opto input and is programmed over UPDI. The lessons say so, and mark the keyboard in the matrix and firmware figures as an example one.
+
+</details>
+
+### Learn how it works: MIDI, what travels on the wire
+
+One more stop after Firmware on the Computer engineering path. "MIDI: what travels on the wire" opens on one message drawn bit by bit: pick a note-on, a note-off, running status, a clock, start, stop, a song position or a clock landing inside a note-on, and watch each byte's start bit, eight bits smallest first and stop bit go by, with what Q Keys does with it. Then the current loop through Q Keys' own opto input and why it is light, status and data bytes, channels, running status, real-time bytes, the clock at 24 a beat and song position, each worked on Q Keys' real parts and firmware.
+
+<details><summary>More</summary>
+
+- The numbers are in `apps/fm-daw/src/learn/figures/midi-maths.ts`, checked by `test/learn-midi-maths.test.ts`: 32 µs a bit, 320 µs a byte, at most 1 041 three-byte messages a second, about 5.30 mA in the loop (the sender's two 220 Ω and the LED's 1.5 V are typical values, said so), 20.83 ms a clock at 120 bpm, the ATtiny1614's baud register of 2 560.
+- The check is in the gear room: Q Keys' Clock into Q Steps, counting steps for each Div setting.
+
+</details>
+
+### Learn how it works: transistors, tubes and clipping
+
+Solid-state physics has four more lessons: "How does a transistor amplify?" (the BJT), "How does a field switch a current?" (the FET), "How does a vacuum tube amplify?" and "Why do tubes and transistors distort differently?". Each opens on a picture you can move. A transistor cut open pours electrons from emitter to collector as you turn up the base current. A MOSFET's channel lights up as the gate passes its threshold. A tube's cathode boils off electrons that the grid steers to the plate, and they stop when you cut the heater. One sine goes through a tube stage and a transistor stage side by side, with each one's harmonics as bars. Each lesson has worked numbers from our own gear and a check on Q Amp or Q Builder.
+
+<details><summary>More</summary>
+
+- The lessons are `bjt`, `fet`, `tube` and `soft-hard-clipping` in `apps/fm-daw/src/learn/lessons/`. Their figures are in `src/learn/figures/` (`bjt-flow`, `fet-channel`, `tube-emission`, `clip-compare`), on packages/models' cut-away transistor and tube.
+- The numbers in the figures come from our circuit solver (`@rustybuns/gear/circuit`, in `figures/physics-c.ts`): its 2N3904-like transistor, its 12AX7, and the BJT lesson's common-emitter stage. The test is `test/learn-physics-c.test.ts`.
+
+</details>
+
+### Learn how it works: the PN junction, the diode's drop and breakdown
+
+Three Solid-state physics lessons answer "why does a pedal clip?" one layer at a time. "The PN junction" opens on N and P silicon sliding together: the electrons and holes cross and cancel, and the fixed ions they leave build the field that stops them. It works out the built-in voltage (about 0.72 V) and the depletion width. "Why a diode drops 0.6 V" zooms into Q Dist's clipping diode in 3D while a wave pushes on it, and shows the cut move as you swap silicon, germanium, a red LED or a Schottky. "Leakage, breakdown and heat" turns the voltage up on a 12 V Zener until one fast carrier knocks loose two, then four. It sizes a Zener's resistor from a 9 V battery and explains why heat makes diodes conduct more.
+
+<details><summary>More</summary>
+
+- The lessons are `apps/fm-daw/src/learn/lessons/{pn-junction,diode-drop,breakdown}.ts`, and their wonder figures are `junction-form`, `diode-clip` (`@rustybuns/models/cutaways` `diode`) and `avalanche`. They reuse `iv-curve`, `band-diagram` and `junction-bias` as step figures.
+- The clipper's wave comes from Q Amp's own circuit solver (`@rustybuns/gear/circuit` `Circuit`), with the same diode constants as the pedal. The rest of the maths (Vbi, W, leakage growth, Miller's multiplication, the Zener's resistor, and the toy junction that grows and then holds) is in `src/learn/figures/physics-b-maths.ts`, tested in `test/physics-b-maths.test.ts`.
+
+</details>
+
+### Hear a Schottky in Q Dist and Q Drive
+
+The clipping diodes of Q Dist and Q Drive take a Schottky now, next to silicon, germanium, a red LED and a MOSFET. It cuts lowest of them all: about 0.22 V with 4 V in, against silicon's 0.64 V. So the diode-drop lesson's fourth diode is one you can play.
+
+<details><summary>More</summary>
+
+- The part is a B5819W (`SCHOTTKY_JUNCTION` in `apps/fm-daw/src/circuit/tscircuit.ts`, the one the sound wall's gate diode uses too). It is `schottky` in `CLIPPERS` (`src/circuit/circuits.ts`), so the board view's socket menu, the kit's `bom.csv` and a remade board's part number all carry it. `qamp.swap("D1", "schottky")` does it from a probe.
+- `test/clipper-swaps.test.ts` solves Q Dist's clipper with each swap part and checks where it cuts.
+
+</details>
+
+### Learn how it works: op-amps, buffers, tone stacks, clipping and the pedal floor
+
+The Electrical engineering path reaches the gear you play, with five lessons: what an op-amp does, why pedals have buffers and how gain adds up, how a tone stack shapes the sound, where a pedal clips and why it sounds the way it does, and why the order of pedals matters. Each opens on a picture you can play with. An op-amp is a seesaw with a huge lever: its feedback holds the two inputs level while the output wave grows. A pickup sags under a load and goes dull on a long cable, then stands back up behind a buffer. Q Brit 3's tone stack bends under its real Bass, Mid and Treble knobs. One sine rises into Q Dist's diodes and Q Drive's, hard against soft, with the harmonics beside each. And Q Dist's blocks light up in turn, with the wave after each. The worked examples use our own boards' part values: Q Dist's gain of 100, its diodes' 0.64 V, the tone stack's 11.7 dB scoop, and 3.32 mA for each of our pedals.
+
+<details><summary>More</summary>
+
+- The lessons are `op-amp`, `buffers-gain`, `tone-stack`, `clipping` and `pedal-floor` in `apps/fm-daw/src/learn/lessons/`. Each "Why does that happen?" goes one stop down: to the transistor, the op-amp, the RC filter, the diode's drop and clipping.
+- The figures are `opamp-seesaw`, `buffer-load`, `tone-bend`, `clip-hard-soft` and `pedal-flow` in `src/learn/figures/`, on the shared frame (`figure-ui.ts`, with `pedal-ui.ts`). Their numbers come from our circuit solver running the boards Q Amp plays (`hardClip` and `overdrive` in `src/circuit/circuits.ts`) and the heads' tone stack, in `figures/pedal-maths.ts`, with the op-amp constants the solver exports. The test is `test/pedal-maths.test.ts`.
+- Each simplification is stated in the lesson: the solver's ±4 V rails (a TL071 on 9 V gets about ±3 V), a pickup as Q Amp's 7 kΩ and 2.5 H (`src/amp/pickup.ts`, with its 150 pF of winding and jack) and the guitar's 250 kΩ pots across it, a buffer's 100 Ω out, the tone stack driven from 0 Ω, and the TL071's typical 1.4 mA.
+
+</details>
+
 ### The Book speaks up while you walk
 
 After you have walked a while, the Book speaks unasked, in blood ink that bleeds out of its edge and writes across the top of the screen. Sometimes it says where to go next. Sometimes it is only hungry for more creatures. It never speaks close to a fight or a story scene, and it never pauses the game.
@@ -1094,13 +1326,57 @@ After you have walked a while, the Book speaks unasked, in blood ink that bleeds
 
 ### Beasts that walk their own way
 
-An ape-like beast walks like an ape: low on bent knees, pitched forward, rolling side to side, its arms hanging to the ground ahead and swinging with its steps. The agropelter's long arms flop and trail like rubber hoses. A four-legged beast walks one foot at a time, trots on the diagonals when it speeds up, and gallops faster still.
+An ape-like beast walks like an ape: low on bent knees, pitched forward, rolling side to side, its arms hanging to the ground ahead and swinging with its steps. The agropelter's long arms flop and trail like rubber hoses. A four-legged beast walks one foot at a time, trots on the diagonals when it speeds up, and gallops faster still. Each moves like the animal its legend draws on: a dog trots light and springy, a cat slinks low, a horse walks level with its head up, a heavy beast rolls onto each leg and rocks as it stands, and a dragon swings its spine side to side, its belly low. They fight that way too: a cat gathers low and pounces, a horse rears to strike down, a heavy beast's weight carries on past its blow and it gets up slowly, and a dragon's tail whips round against its bite. The jackalope and the wolpertinger bound like hares. Two-legged beasts move one of three ways: an upright one walks like a person, its shoulders turning against its hips and its arms swinging; a frog-like hopper pushes off and lands on both feet at once and springs from a deep crouch; and a long-legged one strides pitched forward and rears up to kick.
 
 <details><summary>More</summary>
+
+- Four-legged kinds (`QUADS`, `quadOf` in `src/beasts.ts`): canine, feline, hoofed, heavy and sprawl, each a walk (`Gait`) and a stand (`Idle`: breath depth, a slow weight rock, hips settled). Every four-footed beast has one except the trout on legs and the two hopping hares.
+
+- Strikes and hits per kind (`Strike`, `Hit` in `QUADS`, `strikeOf`, `hitOf`): how deep the wind-up coils, how far the front rears, the lunge, the spine's swing, the overshoot, and the tail's follow-through (a loose spring that swings against the wind-up and whips back past rest, every beast); a blow's flinch, shove and sink, the landing's squash, and the time to get up after a stun. The hares bound (`FOOTFALL.bound`, `bounds`).
+
+- Two-legged kinds (`BIPEDS`, `bipedOf` in `src/beasts.ts`): upright, hopper and long-legged (`birdleg`), each a walk, a stand, a strike and a hit, checked beside Muybridge's man walking (plate 44), men boxing (340), kangaroo (752), ostrich (772) and goat (676). Every two-footed walker has one except the two apes; the flyers are their own family. Hoppers lift both feet on one beat.
 
 - Footfall patterns (`FOOTFALL` in `src/beasts.ts`): walk, trot and gallop, each foot lifting at its own point on a stride clock, checked against Muybridge's lion (plate 722) and horse (plate 574). The pace follows speed per body height. Two-legged beasts alternate left and right; six legs alternate in two sets.
 
 - Mythic Masters keeps a table of gaits in `src/beasts.ts` (`gaitOf`), checked frame by frame against Muybridge's baboon walk (plate 747). The sasquatch and the agropelter walk as apes; every other beast keeps the plain walk. Only the drawn puppet changes; the fight sim doesn't.
+
+</details>
+
+### The jam room's door loads as the panel that's coming
+
+While the jam room works out who you are, the card already shows the panel you are about to get: a room's link shows that room's entry panel at the bottom with its name, and the bare door shows what this browser saw last time (sign in, or the lobby with as many room cards). Its headings and buttons are the real ones, waiting. Only the unknown parts are blocks: your name, your character, your rooms, who's in. A standing wave swings through each block, one a beat behind the next.
+
+<details><summary>More</summary>
+
+- `apps/fm-daw/src/studio/door-wait.ts` picks the panel (`waitFor`); `door()` in `main.ts` ends the wait and keeps what it showed.
+- The wave moves only `transform`, so the compositor draws it. It stops with reduced motion.
+
+</details>
+
+### Your sound card's inputs and outputs, on every Qollab Studio page
+
+Plug a guitar into input 2 of an 8-in interface and Qollab Studio hears it. Press the sound card button in the top bar of any page (the jam room, the studio, Q Amp, the decks, the desk). You see a meter for each input, and the one that moves is the jack that has signal. Press it, or pick a stereo pair. Then pick the output device and which of its output pairs to play out of. A Test button beeps from that pair. The browser keeps your choice, and every page follows it straight away, even while it plays.
+
+<details><summary>More</summary>
+
+- It all runs on browser Web Audio (CoreAudio, WASAPI, PulseAudio/PipeWire), with no native drivers and no ASIO. An input asks the device for all its channels, and a `ChannelSplitterNode` takes the channel you picked (`openInput` in `apps/fm-daw/src/sound-card.ts`). Pages play into `speakers(ctx)` instead of `ctx.destination`. It goes to the output you picked with `AudioContext.setSinkId`, and to the pair you picked with a `ChannelMergerNode`. Chrome and Edge can pick an output. Safari and Firefox play to the system's output, and the picker says so.
+
+- The decks' line in takes the stereo pair from the channel you picked, so it can be inputs 3-4 and not only 1-2. The decks' second "master out to" output (for OBS or a stream app) stays as it was. The decks' headphone cue split is its own issue (#7362).
+
+- `window.qsound` (`open`, `state`, `card`) is for probes. An agent sets the channels with the `qs_sound_card_pick` command. `test/sound-card-journey.test.ts` fakes a 4-in interface with a tone in input 2 only and checks that Q Amp hears it after you pick input 2.
+
+</details>
+
+### Build your own deck face on the QDJs
+
+Each QDJs deck is a control surface. Press **Edit layout** (the pencil over a deck) and the controls stop playing. Drag one to move it, pull its corner to resize it, or press its × to take it off. A control you took off waits in the tray: drag it back onto the deck, or press it to put it back where it was. **Reset** brings back the default deck. Both decks share one layout. It is kept on your account when you are signed in, so it follows you to any device, and in this browser when you are not.
+
+<details><summary>More</summary>
+
+- Every control is a signal with an id that never changes (`play`, `cue`, `loop-4`, `tempo`, `hot-cue-1`, and more), listed in `SIGNALS` in `apps/fm-daw/src/dj/surface.ts`. The deck is drawn from a layout, `[{ signal, x, y, w, h }]` in deck px. The default is the owner's own deck, laid out by hand on a drag canvas.
+- MIDI learn pairs a controller with a signal (`A: play`), not with a spot on the screen, so a pairing keeps working wherever the control sits. Pairings learned before this move across once.
+- One guard (`DeckLayout`) reads a layout in the browser and on the Worker (`GET`/`PUT /deck-layout`, `src/layout-store.ts`). A layout of the wrong shape reads as the default.
+- `qdecks.layout()` and `qdecks.editLayout(side, on)` are for probes. `test/deck-layout.test.ts` moves PLAY in Edit layout, reloads, and checks that PLAY stayed where it was put and still plays.
 
 </details>
 

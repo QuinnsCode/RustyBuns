@@ -13,8 +13,10 @@ import { mountHero } from "./front-hero.ts";
 import { mountShelf, type ShelfItem } from "./front-shelf.ts";
 import { eqosys } from "@rustybuns/util/eqosys";
 import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
+import { keepScheme } from "./scheme-client.ts";
 import { SKIN } from "./guest-list.ts";
 import { lessonsDone } from "./lessons-done.ts";
+import { mountLearnBoard } from "./learn-board.ts";
 import { COURSE_PAGE, DEMOS, DOOR, FLOWS, ICON, iconSvg, LESSON_GROUPS, LESSONS, PATHS, pathOf, SECTORS, STUDIO_RECORD, stepHref, TONES, type Newest, type PathId, type Sector, type SectorId } from "./paths.ts";
 import { myDesigns } from "./studio/my-designs.ts";
 import { newest } from "./studio/designs.ts";
@@ -130,6 +132,8 @@ for (const s of SECTORS) {
   writeLine(section.querySelector<HTMLElement>(".line")!, s);
   const cards = section.querySelector(".cards")!;
   cards.before(appList(s.id));
+  // Learn's shelf: the paths, the tune-your-view quiz on a first visit (learn-board.ts)
+  if (s.id === "learn") { const board = document.createElement("div"); board.className = "lb"; cards.before(board); mountLearnBoard(board); }
   for (const p of appsOf(s.id)) {
     const a = document.createElement("a");
     a.className = "path";
@@ -251,6 +255,7 @@ const drawChips = (note?: string) => { for (const c of chips) eq.accountChip(c, 
 drawChips();
 // signed in, a step opens your own setup (#6623): the newest design on your Profile, where the step's tool can open one
 const token = () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; };
+keepScheme({ token, ready: eq.ready }); // the picked colour scheme (src/scheme.ts), on the map too (#7370)
 async function aimSteps() {
   const mine = token() ? await myDesigns(location.origin, token, localStorage).list() : null;
   const [pedals, stacks, sets] = await Promise.all([keptClient("pedals", PedalsReply, location.origin, token), keptClient("stacks", StacksReply, location.origin, token), keptClient("sets", SetsReply, location.origin, token)].map((k) => k.list()));

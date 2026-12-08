@@ -2,8 +2,8 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { members } from "../src/members.ts";
 import { waysOf } from "../src/auth.ts";
 import { ADMIN, asks, boot, codeIn, ORIGIN, PARK, PASSWORD, QCRM } from "./kit.ts";
-import { Jwks, newKey, verify } from "@rustybuns/util/token";
-import { check } from "@rustybuns/util/guard";
+import { Jwks, newKey, newPqKey, sign, TokenChecker, verify } from "@rustybuns/util/token";
+import { arr, check, obj, str } from "@rustybuns/util/guard";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AppPage } from "../src/app/pages.tsx";
@@ -75,6 +75,22 @@ test("the token an app's server checks on its own: signed, for that app, from eq
     [forged, jwks, want, Date.now()],
     [traded.token, other, want, Date.now()],
   ] as const) expect(await verify(token, keys, w, at)).toBeNull();
+});
+
+test("post-quantum: signed in through a game, its server checks a token carrying ES256 and ML-DSA-44, and wants both", async () => {
+  const ec = await newKey(), { call } = await boot({ EQOSYS_SIGNING_KEY: ec, EQOSYS_PQ_SIGNING_KEY: await newPqKey() });
+  const park = await asks("park-hide-seek", PARK);
+  const up = await call("/do/signup", { form: { ...park.form, name: "Ada", email: "ada@example.com", password: PASSWORD } });
+  const traded = check(obj({ token: str(8192) }), await (await call("/api/exchange", { json: { app: "park-hide-seek", code: codeIn(up.to), verifier: park.verifier } })).res.json())!;
+  expect(traded.token.split(".")).toHaveLength(4);
+  expect(check(obj({ id_token_signing_alg_values_supported: arr(str(40), 4) }), await (await call("/.well-known/openid-configuration")).res.json())?.id_token_signing_alg_values_supported).toEqual(["ES256+ML-DSA-44"]);
+
+  // The game's Worker: fetches eqosys's JWKS once, checks the token on its own.
+  const game = new TokenChecker(ORIGIN, "park-hide-seek", async (url) => (await call(new URL(url).pathname)).res);
+  expect(await game.check(traded.token)).toMatchObject({ email: "ada@example.com", access: ["play"] });
+  // Someone who rebuilt the EC key from the JWKS signs their own ES256 token: refused, it has no ML-DSA signature.
+  const forged = (await sign({ EQOSYS_SIGNING_KEY: ec }, ORIGIN, { user: { id: "eq:someone", email: "x@example.com", name: "X" }, app: "park-hide-seek", source: "park-hide-seek", access: ["admin"] }))!;
+  expect(await game.check(forged)).toBeNull();
 });
 
 test("loopback returns, for running an app locally, only with the flag on; no signing key means no token", async () => {

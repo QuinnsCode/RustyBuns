@@ -1,0 +1,84 @@
+// Learn's figures: id → a loader for its file, one line each, so lesson workers add figures without touching the same
+// lines. A figure file exports `mount`. It loads only when its figure comes on screen (page.ts), so three.js is fetched
+// only for a 3D figure that is showing.
+export interface FigureOptions {
+  /** prefers-reduced-motion: draw one still frame and don't animate on your own. */
+  still: boolean;
+}
+/** Draw into `el`; the returned function stops every loop and frees what it made. */
+export type MountFigure = (el: HTMLElement, opts: FigureOptions) => () => void;
+
+export const FIGURES = {
+  "electron-zoom": () => import("./electron-zoom.ts"),
+  "wire-drift": () => import("./wire-drift.ts"),
+  // Explore's toys (#7361): one each, on toy-kit.ts
+  "toy-wire": () => import("./toy-wire.ts"),
+  "toy-conduct": () => import("./toy-conduct.ts"),
+  "toy-silicon": () => import("./toy-silicon.ts"),
+  "toy-led": () => import("./toy-led.ts"),
+  "toy-squash": () => import("./toy-squash.ts"),
+  "toy-buzz": () => import("./toy-buzz.ts"),
+  "toy-fill": () => import("./toy-fill.ts"),
+  "toy-loud": () => import("./toy-loud.ts"),
+  "toy-lamps": () => import("./toy-lamps.ts"),
+  "toy-resist": () => import("./toy-resist.ts"),
+  "toy-swing": () => import("./toy-swing.ts"),
+  // the making boards track (#7423), each on the real Q Dist board but toy-melt
+  "toy-nets": () => import("./toy-nets.ts"),
+  "toy-route": () => import("./toy-route.ts"),
+  "toy-layers": () => import("./toy-layers.ts"),
+  "toy-films": () => import("./toy-films.ts"),
+  "toy-melt": () => import("./toy-melt.ts"),
+  // the sound and signals track (#7422)
+  "toy-air": () => import("./toy-air.ts"),
+  "toy-mic": () => import("./toy-mic.ts"),
+  "toy-gain": () => import("./toy-gain.ts"),
+  "toy-hum": () => import("./toy-hum.ts"),
+  "toy-filter": () => import("./toy-filter.ts"),
+  "atom-shells": () => import("./atom-shells.ts"),
+  "hydrogen-levels": () => import("./hydrogen-levels.ts"),
+  "level-splitting": () => import("./level-splitting.ts"),
+  "silicon-lattice": () => import("./silicon-lattice.ts"),
+  "doped-crystal": () => import("./doped-crystal.ts"),
+  "iv-curve": () => import("./iv-curve.ts"),
+  "band-diagram": () => import("./band-diagram.ts"),
+  "junction-bias": () => import("./junction-bias.ts"),
+  "rc-filter": () => import("./rc-filter.ts"),
+  "loop-flow": () => import("./loop-flow.ts"),
+  "stretch-wire": () => import("./stretch-wire.ts"),
+  "divider-pot": () => import("./divider-pot.ts"),
+  "db-ladder": () => import("./db-ladder.ts"),
+  "rc-charge": () => import("./rc-charge.ts"),
+  "coil-resonance": () => import("./coil-resonance.ts"),
+  "ground-loop": () => import("./ground-loop.ts"),
+  "net-morph": () => import("./net-morph.ts"),
+  "route-flow": () => import("./route-flow.ts"),
+  "return-path": () => import("./return-path.ts"),
+  "gerber-draw": () => import("./gerber-draw.ts"),
+  "layer-stack": () => import("./layer-stack.ts"),
+  "bjt-flow": () => import("./bjt-flow.ts"),
+  "fet-channel": () => import("./fet-channel.ts"),
+  "tube-emission": () => import("./tube-emission.ts"),
+  "clip-compare": () => import("./clip-compare.ts"),
+  "junction-form": () => import("./junction-form.ts"),
+  "diode-clip": () => import("./diode-clip.ts"),
+  avalanche: () => import("./avalanche.ts"),
+  "power-classes": () => import("./power-classes.ts"),
+  "heat-chain": () => import("./heat-chain.ts"),
+  "tube-push-pull": () => import("./tube-push-pull.ts"),
+  "speaker-impedance": () => import("./speaker-impedance.ts"),
+  "stack-wiring": () => import("./stack-wiring.ts"),
+  "opamp-seesaw": () => import("./opamp-seesaw.ts"),
+  "buffer-load": () => import("./buffer-load.ts"),
+  "tone-bend": () => import("./tone-bend.ts"),
+  "clip-hard-soft": () => import("./clip-hard-soft.ts"),
+  "pedal-flow": () => import("./pedal-flow.ts"),
+  "solder-joint": () => import("./solder-joint.ts"),
+  "board-probe": () => import("./board-probe.ts"),
+  "mcu-inside": () => import("./mcu-inside.ts"),
+  "sample-steps": () => import("./sample-steps.ts"),
+  "key-to-note": () => import("./key-to-note.ts"),
+  "midi-wire": () => import("./midi-wire.ts"),
+} satisfies Record<string, () => Promise<{ mount: MountFigure }>>;
+
+export type FigureId = keyof typeof FIGURES;

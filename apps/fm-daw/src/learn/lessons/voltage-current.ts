@@ -1,0 +1,66 @@
+// Voltage and current: the first lesson of Circuit basics (#7358). One stop down is the electron.
+import type { ConceptLesson } from "../concept.ts";
+import { frac, math, n, o, row, sub, u, v } from "../math.ts";
+
+export const lesson: ConceptLesson = {
+  id: "voltage-current",
+  path: "ee",
+  title: "Voltage and current",
+  minutes: 25,
+  wonder: { figure: "loop-flow", say: "Turn the voltage up and the charge goes round the loop faster. Give it a swing and it rocks back and forth: that is AC, the kind of signal every guitar sends." },
+  steps: [
+    { say: "A battery does work on charge. Inside it, a chemical reaction pushes charge from its − end to its + end, so each coulomb of charge that leaves it carries energy into the circuit.",
+      term: { word: "voltage", means: "the energy each unit of charge gets or gives between two points, measured in volts (V). 1 V is 1 joule for each coulomb (1 J/C)." } },
+    { say: "So a 9 V pedal battery gives 9 joules to each coulomb that goes through the circuit. The charge gives that energy to the parts it goes through: as heat in a resistor, as light in an LED." },
+    { say: "Voltage is always between two points. A meter has two probes for this reason. When we say \"the output is at 4.5 V\", we mean 4.5 V above a point we call 0 V: the ground.",
+      term: { word: "ground", means: "the point in a circuit that we call 0 V and measure other voltages from. In a pedal it is the battery's − end." } },
+    { say: "Current is how much charge goes past a point each second. If 0.02 C goes past in one second, the current is 0.02 A, which is 20 mA.",
+      term: { word: "current", means: "the rate of flow of charge, measured in amperes (A). 1 A is 1 coulomb each second." } },
+    { say: "Charge can only flow round a closed loop: out of the source, through the parts and back into it. Open a switch anywhere in the loop and the current stops everywhere in it at once.",
+      term: { word: "circuit", means: "a closed loop of conductors and parts that charge can flow round." } },
+    { say: "On a schematic, the current arrow points from + to −, through the circuit outside the source. That is the way a positive charge would move. In a metal wire it is electrons that move, and they go the other way. Both pictures give the same answers.",
+      term: { word: "conventional current", means: "current drawn as positive charge flowing from + to − outside the source. Schematics use it." } },
+    { say: "A battery's voltage stays the same, so its current flows one way only. A guitar's signal is different: the voltage swings above and below 0 V, so the current goes one way, then the other.",
+      term: { word: "DC and AC", means: "DC (direct current) flows one way only. AC (alternating current) changes direction again and again." } },
+    { say: "Audio is AC because sound is AC. A sound is air pushed and pulled back and forth, and a string or a speaker cone moves the same way. The high E string's fifth fret plays 440 Hz: the string, the pickup's voltage and the speaker all swing 440 times each second.",
+      term: { word: "frequency", means: "how many full swings happen each second, measured in hertz (Hz). 440 Hz is 440 swings each second." } },
+    { say: "A swing has three sizes we use. The peak is the highest it goes above 0 V. Peak-to-peak is from the lowest point to the highest. RMS is the steady DC voltage that would heat a resistor by the same amount. Meters and level specs give RMS.",
+      term: { word: "RMS", means: "root mean square: the square root of the average of the voltage squared. For a sine wave it is the peak divided by √2, about 0.707 of the peak." } },
+    { say: "Typical sizes in our gear: a passive guitar pickup gives about 100 mV, more on a hard strum and less on a soft note. Pro line level, called +4 dBu, is 1.228 V RMS (the decibels lesson explains the dBu). The output of a power amp into a speaker is tens of volts." },
+  ],
+  maths: [
+    { say: "Voltage V is the energy W given to each unit of charge Q:", formula: math(v("V"), o("="), frac(v("W"), v("Q")), o(","), n(1), u("V"), o("="), n(1), u("J/C")) },
+    { say: "Current I is the charge Q that goes past a point in the time t:", formula: math(v("I"), o("="), frac(v("Q"), v("t"))) },
+    { say: "A sine wave of peak voltage V_peak and frequency f, at the time t:", formula: math(v("v"), o("("), v("t"), o(")"), o("="), sub(v("V"), u("peak")), o("·"), u("sin"), o("("), n(2), v("π"), v("f"), v("t"), o(")")) },
+    { say: "One swing takes the period T. At 440 Hz that is about 2.27 ms:", formula: math(v("T"), o("="), frac(n(1), v("f")), o("="), frac(n(1), row(n(440), u("Hz"))), o("≈"), n("2.27"), u("ms")) },
+    { say: "For a sine wave only, the RMS voltage and the peak-to-peak voltage are:", formula: math(sub(v("V"), u("RMS")), o("="), frac(sub(v("V"), u("peak")), row(o("√"), n(2))), o(","), sub(v("V"), u("pp")), o("="), n(2), sub(v("V"), u("peak"))) },
+  ],
+  worked: {
+    ask: "A 9 V pedal takes a steady 20 mA from its battery. In one hour, how much charge goes through it, and how much energy does the battery give?",
+    steps: [
+      { say: "Change the units first: 20 mA is 0.020 A, and one hour is 3600 s." },
+      { say: "Charge is current times time:", formula: math(v("Q"), o("="), v("I"), v("t"), o("="), n("0.020"), u("A"), o("×"), n(3600), u("s"), o("="), n(72), u("C")) },
+      { say: "Each coulomb gets 9 J, so the energy is:", formula: math(v("W"), o("="), v("V"), v("Q"), o("="), n(9), u("J/C"), o("×"), n(72), u("C"), o("="), n(648), u("J")) },
+      { say: "We take the battery's voltage as fixed at 9 V. A real battery's voltage falls slowly as it empties, so this is a simplification." },
+    ],
+    answer: "72 C of charge, and 648 J of energy: about the energy it takes to lift a 66 kg person 1 m.",
+  },
+  problems: [
+    { ask: "A note is at 440 Hz. How long is one swing?", answer: "T = 1 / f = 1 / 440 Hz ≈ 0.00227 s, which is 2.27 ms." },
+    { ask: "A pickup gives a sine wave of 100 mV peak. What is its RMS voltage and its peak-to-peak voltage?", answer: "V_RMS = 100 mV / √2 = 100 / 1.414 ≈ 70.7 mV. V_pp = 2 × 100 mV = 200 mV." },
+    { ask: "Line level is 1.228 V RMS. On a scope, what peak and peak-to-peak voltage does a sine wave at line level show?", answer: "V_peak = 1.228 V × √2 = 1.228 × 1.414 ≈ 1.737 V. V_pp = 2 × 1.737 ≈ 3.474 V." },
+    { ask: "A scope across a speaker shows a sine wave 56.6 V peak-to-peak. What is the RMS voltage?", answer: "V_peak = 56.6 V / 2 = 28.3 V. V_RMS = 28.3 V / √2 ≈ 20.0 V." },
+    { ask: "A 9 V battery pushes 2 C of charge through a pedal. How much energy does it give?", answer: "W = VQ = 9 J/C × 2 C = 18 J." },
+  ],
+  check: { say: "Open Q Builder and put the scope on the net at the pedal's input while the riff plays. You see AC: the trace goes above and below 0 V. Read how high the peaks go, then halve the distance from the lowest to the highest point to get the peak. For a pure tone, the RMS is that peak divided by 1.414. The riff is many notes at once, not one sine, so its RMS is not exactly that.", href: "/builder.html" },
+  why: { say: "Why does charge flow at all, and what is it that moves? In a copper wire it is free electrons, pushed along by the voltage. The electron lesson shows how fast they really go: much slower than you would think.", lesson: "electron" },
+  gear: { say: "Q Amp's floor: the pedals run on 9 V DC, and the guitar signal that goes through them is AC of about 100 mV. The head's output into the cab is tens of volts.", href: "/amp.html" },
+  canNow: "say what voltage and current are, and work out the RMS and the period of a sine wave",
+  readMore: [
+    { name: "OpenStax University Physics 2: Electric potential and potential difference", href: "https://openstax.org/books/university-physics-volume-2/pages/7-2-electric-potential-and-potential-difference" },
+    { name: "OpenStax University Physics 2: Electrical current", href: "https://openstax.org/books/university-physics-volume-2/pages/9-1-electrical-current" },
+    { name: "OpenStax University Physics 2: AC sources", href: "https://openstax.org/books/university-physics-volume-2/pages/15-1-ac-sources" },
+    { name: "MIT OpenCourseWare 6.002: Circuits and Electronics", href: "https://ocw.mit.edu/courses/6-002-circuits-and-electronics-spring-2007/" },
+    { name: "All About Circuits: Alternating current (free textbook)", href: "https://www.allaboutcircuits.com/textbook/alternating-current/" },
+  ],
+};

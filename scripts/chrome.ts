@@ -36,7 +36,8 @@ export class Cdp {
       this.ws.send(JSON.stringify({ id, method, params, sessionId }));
     });
   }
-  on = (f: (m: any) => void) => void this.subs.push(f);
+  /** Hears every event from now on; call what it returns to stop. */
+  on = (f: (m: any) => void) => { this.subs.push(f); return () => { this.subs = this.subs.filter((s) => s !== f); }; };
   close = () => this.ws.close();
 }
 
@@ -336,10 +337,18 @@ export function boundaryGlue(cwd: string): boolean {
   return true;
 }
 
-/** The app's `vite` dev server on a free port; resolves once it answers. Runs vite on Node when the config needs it (`needsNode`) or `node` says so. */
+/** The app's `vite` dev server on a free port; resolves once it answers. Runs vite on Node when the config needs it (`needsNode`) or `node` says so.
+ *  freePort's port is only free when asked: something else can take it before vite binds it (Chrome starts alongside),
+ *  so a port taken in between gets a new one, up to three tries (#7341). */
 export async function startVite(cwd: string, node = needsNode(cwd)): Promise<{ url: string; stop: () => void }> {
   boundaryGlue(cwd);
-  const port = await freePort();
+  for (let tries = 1; ; tries++) {
+    try { return await viteOn(cwd, node, await freePort()); }
+    catch (e) { if (tries >= 3 || !(e instanceof Error && e.message.includes("is already in use"))) throw e; }
+  }
+}
+
+async function viteOn(cwd: string, node: boolean, port: number): Promise<{ url: string; stop: () => void }> {
   const server = Bun.spawn(["bun", ...(node ? [] : ["--bun"]), "x", "vite", "--port", String(port), "--strictPort", "--host", "127.0.0.1"], { cwd, stdout: "pipe", stderr: "pipe", env: { ...process.env, BROWSER: "none" } });
   const url = `http://127.0.0.1:${port}/`;
   // Read vite's output as it comes: an unread pipe can fill and stall vite before it serves, and the last lines say

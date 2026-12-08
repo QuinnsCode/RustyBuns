@@ -12,8 +12,9 @@ crate-type = ["cdylib", "rlib"]
 name = "mythic-sim"
 path = "src/main.rs"
 
-# No dependencies: the same code builds native and to wasm32-unknown-unknown, offline.
+# One path dependency, the game kit's core (same-bits math, dice, hash): still builds native and to wasm32-unknown-unknown, offline.
 [dependencies]
+rb_core = { path = "../../../native/crates/rb_core" }
 
 [profile.release]
 opt-level = 3

@@ -30,7 +30,7 @@ export const Made = obj({ made: bool() });
 export type Made = Of<typeof Made>;
 /** A world this small is stored without asking the budget (it was the cap once): a push of it is still counted. */
 export const FREE_BYTES = 400_000;
-/** A build made with no page open (home.ts), which no page has taken yet: a page's save takes it. */
+/** A build made with no page open (home.ts), which no page has taken yet: the greeting that hands it to a page takes it, and so does a page's save. */
 export const FRESH = "h:fresh";
 /** A build made with no page open since the room's latest picture: a view link's page may take the next one (share.ts). */
 export const PICTURE_DUE = "p:due";

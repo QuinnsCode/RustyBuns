@@ -8,6 +8,7 @@
 //! page's own writes (health carried between fights, a fighter put on the ledge).
 use crate::data::{Delivery, FIELDS, SLOTS};
 use crate::sim::{Act, Aim, Event, Fighter, How, Input, Key, Marks, Match, State, V3};
+use rb_core::hash::Fnv;
 use std::rc::Rc;
 
 pub trait Sink {
@@ -17,22 +18,9 @@ pub trait Sink {
     }
 }
 
-pub struct Fnv(pub u32);
-impl Fnv {
-    fn word(&mut self, w: u32) {
-        self.0 = (self.0 ^ w).wrapping_mul(16777619);
-    }
-}
 impl Sink for Fnv {
     fn num(&mut self, x: f64) {
-        if x.is_nan() {
-            self.word(0);
-            self.word(0x7ff80000);
-            return;
-        }
-        let b = x.to_bits();
-        self.word(b as u32);
-        self.word((b >> 32) as u32);
+        self.f64(x);
     }
 }
 impl Sink for Vec<f64> {
@@ -62,7 +50,7 @@ fn state(s: State) -> f64 {
 }
 
 pub fn hash_match(m: &Match) -> u32 {
-    let mut h = Fnv(2166136261);
+    let mut h = Fnv::new();
     walk(m, &mut h);
     h.0
 }

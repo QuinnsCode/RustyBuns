@@ -55,7 +55,7 @@ export const mainOf = (s: Scheme): string => s.main || presetOf(s.preset).colors
 
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 /** `h` moved toward white (t > 0) or graphite (t < 0) by |t|. */
-function shade(h: string, t: number): string {
+export function shade(h: string, t: number): string {
   const to = t > 0 ? [255, 255, 255] : rgb(GRAPHITE), k = Math.abs(t);
   return "#" + rgb(h).map((v, i) => Math.round(v + (to[i]! - v) * k).toString(16).padStart(2, "0")).join("");
 }
@@ -77,7 +77,7 @@ export function onColor(h: string): string {
   return (1.05) / (l + 0.05) >= (l + 0.05) / 0.0565 ? "#fff" : GRAPHITE;
 }
 
-/** The --qs-* colour tokens this scheme sets (studio/fonts.css has the defaults). */
+/** The --qs-* colour tokens this scheme sets (brand.css has the defaults). */
 export function schemeVars(s: Scheme): Record<string, string> {
   const main = mainOf(s), acc = main === ACCENT ? ACCENT_ALT : ACCENT;
   return {

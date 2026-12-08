@@ -28,7 +28,7 @@ import { h, iconButton } from "./dom.ts";
 import { benchSlot } from "./bench-slot.ts";
 import { swapWontPlay } from "../circuit/bench.ts";
 import { changedJson } from "../circuit/edits.ts";
-import { DEFAULT_DRIVE, keepParts, onParts, readParts } from "./parts-store.ts";
+import { DEFAULT_DRIVE, keepParts, onParts, partsLooks, readParts } from "./parts-store.ts";
 import { knob, type KnobEl } from "./knob.ts";
 import { startMidi } from "../ui/input.ts";
 import { MODES, Screen, lightLevels, topHz, hzLabel, type ScreenMode } from "./screens.ts";
@@ -41,7 +41,10 @@ import { BUILD_LESSON, clipperNow } from "./build-lesson.ts";
 import { AMP_SLOT, freshOrder, grip, isMachine, loadChip, MACHINES, moveTo, tidyOrder, type MachineId } from "./pedalboard.ts";
 import { freshLoop, KnobsGuard, LoopGuard } from "./loop-state.ts";
 import { addCommands } from "@rustybuns/util/commands";
-import { mountPalette } from "@rustybuns/util/palette";
+import { mountShell, settingsMenu } from "../shell.ts";
+import { card, openInput, setCard, speakers, type CardInput } from "../sound-card.ts";
+import { mountWay } from "../way.ts";
+import { mountScope } from "../scope-button.ts";
 import { rackHost } from "../rack/host.ts";
 import { mountRack } from "../rack/view.ts";
 import { rackCommands } from "../rack/commands.ts";
@@ -134,6 +137,8 @@ const save = () => {
 };
 /** Taking up another window's save: nothing is written back, or the two would answer each other for ever. */
 let following = false;
+/** The mute in the shared bar's sound slot: the speakers silent, the level kept. */
+let muted = false;
 const loopOf = () => (S.loop ??= freshLoop());
 const ampOf = (id: string): AmpDef => AMPS.find((a) => a.id === id) ?? AMPS[0];
 
@@ -149,7 +154,7 @@ let threads: AmpThreads | null = null;
 let out: GainNode | null = null;
 let analyser: AnalyserNode | null = null;
 let riffNode: AudioBufferSourceNode | null = null;
-let mic: { stream: MediaStream; node: MediaStreamAudioSourceNode } | null = null;
+let mic: CardInput | null = null;
 /** What comes in, for the rack's input meter. */
 let inMeter: AnalyserNode | null = null;
 const inWave = new Float32Array(2048);
@@ -285,7 +290,7 @@ function settings(): AmpSettings {
 const patched = (s: AmpSettings): AmpSettings => (sound.pedals ? s : { ...s, pedal: null, drive: 0 });
 /** The speakers' level: silent when nothing cabled reaches them through the amp. */
 function setLevel() {
-  if (out && ctx) out.gain.setTargetAtTime(sound.audible ? dbToGain(S.level) : 0, ctx.currentTime, 0.02);
+  if (out && ctx) out.gain.setTargetAtTime(sound.audible && !muted ? dbToGain(S.level) : 0, ctx.currentTime, 0.02);
 }
 function send() {
   save();
@@ -417,11 +422,11 @@ async function start() {
     takeScope(m.scope);
     watchLoad(meter);
   });
-  out = new GainNode(ctx, { gain: sound.audible ? dbToGain(S.level) : 0 });
+  out = new GainNode(ctx, { gain: sound.audible && !muted ? dbToGain(S.level) : 0 });
   analyser = new AnalyserNode(ctx, { fftSize: 16384, smoothingTimeConstant: 0.6, minDecibels: -110, maxDecibels: -10 });
   node.connect(analyser);
   inMeter = new AnalyserNode(ctx, { fftSize: inWave.length });
-  node.connect(out).connect(ctx.destination);
+  node.connect(out).connect(speakers(ctx));
   hear(out);
   send();
   // Any MIDI input's chosen controller (11, expression, unless `qamp.cc(n)` picked another) rocks the wah; no MIDI, drag it.
@@ -437,7 +442,7 @@ async function setSource(src: "riff" | "guitar", deviceId?: string) {
   S.source = src;
   save();
   riffNode?.stop(); riffNode?.disconnect(); riffNode = null;
-  if (mic) { mic.node.disconnect(); mic.stream.getTracks().forEach((t) => t.stop()); mic = null; }
+  if (mic) { mic.close(); mic = null; }
   ui.sourceButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.src === src)));
   ui.devices.hidden = src !== "guitar";
   if (!ctx || !node) return;
@@ -452,12 +457,13 @@ async function setSource(src: "riff" | "guitar", deviceId?: string) {
     return;
   }
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: deviceId ? { exact: deviceId } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-    mic = { stream, node: new MediaStreamAudioSourceNode(ctx, { mediaStream: stream }) };
+    // the sound card's picked input and channel (sound-card.ts); this page's own list just changes its device
+    if (deviceId !== undefined && deviceId !== card().in) setCard({ in: deviceId, ch: 0 });
+    mic = await openInput(ctx);
     mic.node.connect(node);
     if (inMeter) mic.node.connect(inMeter);
     ui.note.textContent = "";
-    await listDevices(stream.getAudioTracks()[0]?.getSettings().deviceId);
+    await listDevices(mic.track()?.getSettings().deviceId);
   } catch (e) {
     ui.note.textContent = `No guitar input: ${e instanceof Error ? e.message : String(e)}. Playing the riff.`;
     await setSource("riff");
@@ -524,7 +530,6 @@ function build() {
     save();
   });
   const bar = h("header", "bar",
-    h("div", "brand", h("span", "q", "Q"), h("span", "", "AMP")),
     h("div", "group", ...sourceButtons, devices), bypass,
     h("label", "group", icon("volume-2", 16), level), load, hop, latency, h("span", "spacer"), rackBtn, stageBtn, boardBtn, layout);
 
@@ -833,6 +838,8 @@ function redraw() {
   send();
 }
 const peak = (wave: Float32Array) => wave.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+// The shared bar first: its account chip reads the login before myPedals' own sign-in takes an older page's one out of storage.
+const qs = mountShell({ search: "Add a pedal, load a board…" });
 const mine = myPedals();
 const host = rackHost({
   state: S,
@@ -858,7 +865,24 @@ const host = rackHost({
 });
 const rack = mountRack(host, document.body, framed ? () => window.parent.postMessage({ type: "q-rack-close" } satisfies ReturnType<typeof RackClose>, location.origin) : null);
 addCommands(rackCommands(host, rack));
-mountPalette({ button: true, placeholder: "Add a pedal, load a board…" });
+// The shared bar (shell.ts), so Q Amp's corners are the Green Room's: the room pill in its name slot, the scope in
+// tools, the mute in sound, the amp's settings in settings. Its search is the page's Cmd+K.
+mountWay("amp", { into: ".qs-name" });
+mountScope({ into: ".qs-tools" });
+const mute = iconButton("volume-2", "Mute the speakers", () => {
+  muted = !muted;
+  mute.setAttribute("aria-pressed", String(muted));
+  mute.replaceChildren(icon(muted ? "volume-x" : "volume-2"));
+  setLevel();
+});
+mute.setAttribute("aria-label", "Mute");
+mute.setAttribute("aria-pressed", "false");
+qs.slot("sound").append(mute);
+settingsMenu(qs, [
+  { label: "Clean: 4× oversampling", run: () => setQuality("hq") },
+  { label: "Eco: 2×, half the work", run: () => setQuality("eco") },
+  { label: "Pedal rack", run: () => rack.open() },
+]);
 // The same board in another window (a Q Amp tab beside the rack over Qollab Studio): its changes land here as they happen.
 window.addEventListener("storage", (e) => {
   if (e.key !== KEY || !e.newValue) return;
@@ -958,6 +982,8 @@ const lessonCard = mountLessonCard(document.body, lessons, { float: true, offer:
 // Ask the page instead of screenshotting it (scripts/probe.ts).
 Object.assign(window, {
   qamp: {
+    /** How many times the page has looked at the parts store for a change no event brought (parts-store.ts). */
+    partsLooks,
     state: () => ({
       started: !!ctx, running: ctx?.state === "running", amp: S.amp, name: ampOf(S.amp).name, knobs: S.knobs[S.amp], pedal: S.pedal,
       drive: S.pedal ? S.drive[S.pedal] : null, swaps: S.pedal ? { ...S.swaps[S.pedal] } : {}, edits: S.pedal ? edits[S.pedal] ?? [] : [], board: S.board === 1, bypass: S.bypass === 1, quality: S.quality, source: S.source, layout: S.layout, modes: [...S.modes], mic: settings().mic,
@@ -977,6 +1003,8 @@ Object.assign(window, {
     /** Puts a board (tscircuit circuit JSON) on the bench, as dropping its file does: the bench's verdict back. */
     bench: (json: unknown, name = "Bench pedal") => ui.bench.load(json, name),
     start,
+    /** The input meter's peak right now, 0 to 1: what reaches the amp from the guitar (or the riff). */
+    inLevel: () => { inMeter?.getFloatTimeDomainData(inWave); return peak(inWave); },
     setAmp,
     /** The page's lessons: "amp" (Q Amps', lesson.ts) or "build" (Q Builder's, build-lesson.ts) starts one, null leaves it; then the lesson as it stands. */
     lesson: (id?: string | null) => {

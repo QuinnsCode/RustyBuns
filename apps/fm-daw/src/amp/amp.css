@@ -1,41 +1,42 @@
-/* Q Amp: a stage at night. Always dark, the way a stage is. */
+/* Q Amp: a stage at night. The page's colours are the house roles (brand.css; a person's scheme overrides them):
+   graphite for the page, --qs-main (clay) on what is on and as --warn's words, --qs-accent only on Plug in, the one thing
+   to press now. The amp, the pedals, the cabinet, the jacks and the LED screens are gear and keep their own paint.
+   --hot and --ok stay red and green: they say broken and fine. */
 :root {
-  --ink: #eceef1; --dim: #9aa1ab; --hot: #ff4d3d; --warn: #ffb000; --ok: #4fd18b;
-  --edge: rgba(255, 255, 255, 0.22); --glass: rgba(255, 255, 255, 0.06);
+  --ink: var(--qs-text); --dim: var(--qs-soft); --hot: #ff4d3d; --warn: var(--qs-main-text); --ok: #4fd18b;
+  --edge: var(--qs-line); --glass: color-mix(in srgb, var(--qs-text) 6%, transparent);
   --silk: var(--q-thin);
   --body: var(--q-thin);
   --mono: "IBM Plex Mono", ui-monospace, monospace;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; min-height: 100%; background: #060709; color: var(--ink); font: 14px/1.45 var(--body); }
+html, body { margin: 0; min-height: 100%; background: var(--qs-bg); color: var(--ink); font: 14px/1.45 var(--body); }
 button, select, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
-:focus-visible { outline: 2px solid var(--warn); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--qs-main-text); outline-offset: 2px; }
 [hidden] { display: none !important; }
 
 .stage {
-  min-height: 100vh; display: grid; grid-template-rows: auto auto auto 1fr auto; gap: 18px; padding: 0 16px 24px;
+  min-height: 100vh; display: grid; grid-template-rows: auto auto auto 1fr auto; gap: 18px; padding: var(--qs-under) 16px 24px;
   background:
-    radial-gradient(ellipse 60% 55% at 50% 38%, rgba(255, 214, 150, 0.13), transparent 70%),
-    linear-gradient(to bottom, transparent 70%, #121418 70.2%, #0b0c0f 100%);
+    radial-gradient(ellipse 60% 55% at 50% 38%, color-mix(in srgb, var(--qs-main) 13%, transparent), transparent 70%),
+    linear-gradient(to bottom, transparent 70%, var(--qs-panel) 70.2%, var(--qs-bg) 100%);
 }
 
-/* ---- top bar ---- */
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
-.brand { display: flex; align-items: baseline; gap: 6px; font: 700 1.4rem/1 var(--silk); letter-spacing: 0.08em; margin-right: 6px; }
+/* ---- the amp's own bar, under the shared one (shell.ts) ---- */
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 0; border-bottom: 1px solid var(--qs-line); }
 .q { display: inline-grid; place-items: center; width: 1.4em; height: 1.4em; border-radius: 50%; border: 2px solid currentColor; font: 700 0.9em/1 var(--silk); }
-.brand .q { color: var(--warn); }
 .group { display: flex; align-items: center; gap: 6px; }
 .spacer { flex: 1; }
 .icon-btn, .pill {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; min-width: 34px; padding: 0 9px;
-  border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.05); white-space: nowrap;
+  border-radius: 10px; border: 1px solid var(--qs-line); background: var(--qs-panel); white-space: nowrap;
 }
-.icon-btn:hover, .pill:hover { background: rgba(255, 255, 255, 0.1); }
-.icon-btn[aria-pressed="true"], .pill[aria-pressed="true"] { border-color: var(--warn); color: var(--warn); background: rgba(255, 176, 0, 0.1); }
-.devices { height: 34px; max-width: 220px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.14); background: #111317; padding: 0 8px; }
-.level { width: 110px; accent-color: var(--warn); }
+.icon-btn:hover, .pill:hover { border-color: var(--qs-soft); }
+.icon-btn[aria-pressed="true"], .pill[aria-pressed="true"] { border-color: var(--qs-main); color: var(--qs-on-main); background: var(--qs-main); }
+.devices { height: 34px; max-width: 220px; border-radius: 10px; border: 1px solid var(--qs-line); background: var(--qs-panel); padding: 0 8px; }
+.level { width: 110px; accent-color: var(--qs-main); }
 .chip { border: 0; background: none; padding: 0; display: inline-flex; align-items: center; gap: 5px; font: 500 12px/1 var(--mono); color: var(--dim); white-space: nowrap; }
 .chip.warn { color: var(--warn); }
 .chip.hot { color: var(--hot); }
@@ -48,14 +49,17 @@ button { cursor: pointer; }
 .screens.wide { grid-template-columns: 1fr; }
 .screens.wide .screen:nth-child(2) { display: none; }
 .screen {
-  display: grid; grid-template-rows: auto 1fr; border-radius: 12px; overflow: hidden; background: #05080a;
-  border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 0 40px rgba(80, 255, 140, 0.05), 0 20px 50px rgba(0, 0, 0, 0.5);
+  position: relative; display: grid; grid-template-rows: auto 1fr; border-radius: 12px; overflow: hidden; background: #05080a;
+  box-shadow: 0 0 40px rgba(80, 255, 140, 0.05), 0 20px 50px rgba(0, 0, 0, 0.5);
 }
 .screen-top { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; background: rgba(255, 255, 255, 0.03); border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
 .screen-title { flex: 1; font: 600 0.82rem/1 var(--silk); letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .modes { display: flex; gap: 4px; }
 .modes .icon-btn { height: 28px; min-width: 28px; padding: 0 5px; border-radius: 8px; }
 .screen-canvas { display: block; width: 100%; height: clamp(170px, 27vh, 320px); }
+/* The ring sits on top of the picture, not round the box, so the canvas never curls at the corners (scripts/fingernails.ts). */
+.screen::after, .stage3d::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px var(--ring); }
+.screen { --ring: rgba(255, 255, 255, 0.1); }
 
 /* ---- the clear amp ---- */
 .rig { display: grid; justify-items: center; align-content: end; gap: 0; }
@@ -103,7 +107,7 @@ button { cursor: pointer; }
 .models { display: flex; flex-wrap: wrap; gap: 8px; }
 .model { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.04); font: 600 0.95rem/1 var(--silk); letter-spacing: 0.05em; white-space: nowrap; }
 .led { width: 8px; height: 8px; border-radius: 50%; background: #3a1512; }
-.model[aria-pressed="true"] { border-color: rgba(255, 176, 0, 0.6); }
+.model[aria-pressed="true"] { border-color: var(--qs-main); }
 .model[aria-pressed="true"] .led { background: #ff4d3d; box-shadow: 0 0 8px #ff4d3d; }
 .knobs { display: flex; flex-wrap: wrap; justify-content: space-around; gap: 12px 8px; }
 .blurb { margin: 14px 0 0; max-width: 60ch; text-align: center; color: var(--dim); }
@@ -179,7 +183,7 @@ button { cursor: pointer; }
 .pedal .mode { min-width: 74px; text-transform: capitalize; }
 /* the board: each tile in a slot with its grip and load on top; after the amp, the loop */
 .slot { display: grid; justify-items: center; align-content: start; gap: 6px; padding: 6px; border-radius: 14px; }
-.slot.in-loop { background: rgba(79, 179, 217, 0.08); box-shadow: inset 0 0 0 1px rgba(79, 179, 217, 0.25); }
+.slot.in-loop { background: color-mix(in srgb, var(--qs-main) 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--qs-main) 30%, transparent); }
 .slot-top { display: flex; align-items: center; justify-content: space-between; width: 100%; min-width: 0; }
 .grip { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--dim); cursor: grab; touch-action: none; }
 .grip:hover { color: var(--ink); background: var(--glass); }
@@ -267,11 +271,11 @@ button { cursor: pointer; }
 /* ---- plug in ---- */
 .start-card {
   position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 16px; text-align: center;
-  background: rgba(4, 5, 7, 0.72); backdrop-filter: blur(6px); z-index: 10;
+  background: color-mix(in srgb, var(--qs-bg) 72%, transparent); backdrop-filter: blur(6px); z-index: 10;
 }
 .start-card h1 { margin: 0; font: 700 3rem/1 var(--q-thick); letter-spacing: 0.06em; }
 .start-card p { margin: 0; max-width: 42ch; color: var(--dim); }
-.start { display: inline-flex; align-items: center; gap: 10px; padding: 12px 26px; border-radius: 999px; border: 0; background: var(--warn); color: #1a1205; font: 700 1.15rem/1 var(--silk); letter-spacing: 0.08em; text-transform: uppercase; }
+.start { display: inline-flex; align-items: center; gap: 10px; padding: 12px 26px; border-radius: 999px; border: 0; background: var(--qs-accent); color: var(--qs-on-accent); font: 700 1.15rem/1 var(--silk); letter-spacing: 0.08em; text-transform: uppercase; }
 
 @media (max-width: 760px) {
   .screens.split { grid-template-columns: 1fr; }
@@ -287,29 +291,27 @@ button { cursor: pointer; }
 
 
 /* ---- the 3D stage (stage3d.ts): the amp in three.js, the knobs on the panel under it ---- */
-.stage3d { position: relative; height: clamp(280px, 56vh, 640px); border-radius: 14px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.08); background: #050608; }
+.stage3d { position: relative; height: clamp(280px, 56vh, 640px); border-radius: 14px; overflow: hidden; background: #050608; --ring: var(--qs-line); }
 .stage3d-canvas { display: block; width: 100%; height: 100%; }
 /* The screens keep drawing off the page: their canvases are the LED walls' pictures. */
 .stage.three .screens { position: fixed; left: -10000px; top: 0; width: 960px; pointer-events: none; }
 .stage.three .tubes, .stage.three .cab .speaker { display: none; }
 .stage.three .cab { margin-top: 10px; }
 
-/* the light look (the pick in the room pill, theme.ts): the stage with the house lights up. The bar, the panels and the
-   floor go light; the amp, the pedals, the cabinet and the LED screens are gear and keep their own colours. */
-:root[data-theme="light"] { --ink: #17191c; --dim: #555c66; --hot: #d42a1c; --warn: #a86f00; --ok: #158a4f; --edge: rgba(23, 25, 28, 0.2); --glass: rgba(255, 255, 255, 0.55); color-scheme: light; }
-:root[data-theme="light"] body { background: #d9dcdf; }
+/* the light look (the pick in the room pill, theme.ts): the same roles turned over, graphite words on the light end of
+   the ramp. The amp, the pedals, the cabinet and the LED screens are gear and keep their own colours. */
+:root[data-theme="light"] { --ink: var(--qs-bg); --dim: color-mix(in srgb, var(--qs-soft) 45%, var(--qs-bg)); --hot: #d42a1c; --warn: color-mix(in srgb, var(--qs-main) 75%, var(--qs-bg)); --ok: #158a4f;
+  --edge: color-mix(in srgb, var(--qs-soft) 50%, var(--qs-text)); --glass: color-mix(in srgb, var(--qs-text) 55%, transparent); color-scheme: light; }
+:root[data-theme="light"] body { background: color-mix(in srgb, var(--qs-text) 85%, var(--qs-soft)); }
 :root[data-theme="light"] .stage {
   background:
-    radial-gradient(ellipse 60% 55% at 50% 38%, rgba(255, 236, 200, 0.6), transparent 70%),
-    linear-gradient(to bottom, transparent 70%, #c4c8cd 70.2%, #b5b9bf 100%);
+    radial-gradient(ellipse 60% 55% at 50% 38%, color-mix(in srgb, var(--qs-main) 18%, transparent), transparent 70%),
+    linear-gradient(to bottom, transparent 70%, color-mix(in srgb, var(--qs-text) 70%, var(--qs-soft)) 70.2%, color-mix(in srgb, var(--qs-text) 60%, var(--qs-soft)) 100%);
 }
-:root[data-theme="light"] .bar { border-bottom-color: rgba(0, 0, 0, 0.1); }
-:root[data-theme="light"] .icon-btn, :root[data-theme="light"] .pill, :root[data-theme="light"] .model { border-color: rgba(0, 0, 0, 0.14); background: rgba(255, 255, 255, 0.55); }
-:root[data-theme="light"] .icon-btn:hover, :root[data-theme="light"] .pill:hover { background: rgba(255, 255, 255, 0.85); }
-:root[data-theme="light"] .icon-btn[aria-pressed="true"], :root[data-theme="light"] .pill[aria-pressed="true"] { background: rgba(168, 111, 0, 0.12); }
-:root[data-theme="light"] .devices { border-color: rgba(0, 0, 0, 0.14); background: #f4f5f6; }
-:root[data-theme="light"] .panel { background: rgba(255, 255, 255, 0.55); border-color: rgba(0, 0, 0, 0.1); }
-:root[data-theme="light"] .start-card { background: rgba(228, 230, 233, 0.8); }
-:root[data-theme="light"] .start { background: #ffb000; }
+:root[data-theme="light"] .bar { border-bottom-color: var(--edge); }
+:root[data-theme="light"] :is(.icon-btn, .pill, .model, .devices):not([aria-pressed="true"]) { border-color: var(--edge); background: var(--glass); }
+:root[data-theme="light"] :is(.icon-btn, .pill):not([aria-pressed="true"]):hover { background: var(--qs-text); }
+:root[data-theme="light"] .panel { background: var(--glass); border-color: var(--edge); }
+:root[data-theme="light"] .start-card { background: color-mix(in srgb, var(--qs-text) 80%, transparent); }
 /* the LED screens and the 3D stage are screens: dark in both looks */
-:root[data-theme="light"] .screen, :root[data-theme="light"] .stage3d { --ink: #eceef1; --dim: #9aa1ab; --warn: #ffb000; color: var(--ink); }
+:root[data-theme="light"] .screen, :root[data-theme="light"] .stage3d { --ink: var(--qs-text); --dim: var(--qs-soft); --warn: var(--qs-main-text); color: var(--ink); }

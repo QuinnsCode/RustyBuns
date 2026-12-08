@@ -1,0 +1,39 @@
+// The app shell (src/shell.ts) on the studio builder (/rooms.html) in headless Chrome: signed in, from the Green Room to
+// the builder, the logo, settings and the account keep the same box, within 1px, under the same 64px bar; the room you
+// start from sits in the name slot, the scope in tools, the page starts under the bar, and the mute in sound goes down.
+import { expect, setDefaultTimeout, test } from "bun:test";
+import { load } from "../../../scripts/chrome.ts";
+import { chrome, hasChrome, noDraws, openTab, useBrowser, vite, waitFor } from "./browser-kit.ts";
+import { DOOR } from "../src/paths.ts";
+
+setDefaultTimeout(180_000); // slow: vite serves both pages cold
+useBrowser();
+
+const LOGIN = JSON.stringify({ name: "Ada", email: "ada@b.test", token: "x" });
+const SIGN_IN = `localStorage.setItem("qollab-studio.eqosys", "http://127.0.0.1:9"); localStorage.setItem("qollab-studio.login", ${JSON.stringify(LOGIN)})`;
+const BOXES = `[".qs-logo", ".qs-settings", ".qs-account", ".qs-shell"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); })`;
+const SIGNED_IN = "!!document.querySelector('.qs-account .eq-who')";
+
+test.skipIf(!hasChrome)("Green Room to the studio builder: the logo, settings and account stay in the same place", async () => {
+  const tab = await openTab(chrome.cdp, { w: 1280, h: 800 }, false);
+  await noDraws(tab);
+  await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}`, 0);
+  await tab.eval(SIGN_IN);
+  await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}`, 0);
+  await waitFor(tab, "the Green Room", `!!window.qgreen && !!document.querySelector('.qs-settings .qs-cog') && ${SIGNED_IN}`, 60_000);
+  const green = await tab.eval<number[][]>(BOXES);
+
+  await tab.eval(SIGN_IN);
+  await load(chrome.cdp, tab, `${vite.url}rooms.html`, 0);
+  await waitFor(tab, "the studio builder", `!!window.qrooms && !!document.querySelector('.qs-settings .qs-cog') && !!document.querySelector('.qs-name #preset') && !!document.querySelector('.qs-tools #q-scope') && ${SIGNED_IN}`, 60_000);
+  const rooms = await tab.eval<number[][]>(BOXES);
+  const off = green.map((b, i) => Math.max(...b.map((v, j) => Math.abs(v - rooms[i]![j]!))));
+  expect(Math.max(...off), JSON.stringify({ green, rooms })).toBeLessThanOrEqual(1);
+  expect(rooms[3]![3]).toBe(64);
+  // the page's own row and the side rail start under the shared bar, the old corner door is gone
+  expect(await tab.eval<number>(`Math.round(Math.min(document.querySelector('.top').getBoundingClientRect().top, document.querySelector('#side').getBoundingClientRect().top))`)).toBeGreaterThanOrEqual(64);
+  expect(await tab.eval<boolean>(`!document.getElementById('qs-back')`)).toBe(true);
+  // the mute in the sound slot
+  await tab.eval(`document.querySelector('.qs-sound button').click()`);
+  expect(await tab.eval<string | null>(`document.querySelector('.qs-sound button').getAttribute('aria-pressed')`)).toBe("true");
+});

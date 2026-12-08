@@ -4,6 +4,8 @@
 // itself, held still on a rising zero crossing; or, with a scope on a pedal's net,
 // that net's volts from the audio thread), and Focus (three zoomed bands: low mids, mids, highs).
 
+import { tokenShade } from "../tokens.ts";
+
 export type ScreenMode = "spectrum" | "analog" | "scope" | "focus";
 export const MODES: { id: ScreenMode; label: string }[] = [
   { id: "spectrum", label: "Spectrum" },
@@ -18,11 +20,11 @@ export interface Frame { db: Float32Array; wave: Float32Array; sampleRate: numbe
 export const F_MIN = 40;
 export const topHz = (sampleRate: number) => Math.min(25_000, sampleRate / 2);
 const DB_LO = -110, DB_HI = -10;
-/** The three Focus bands: name, low and high edge (Hz; Infinity is the top of the range), colour. */
+/** The three Focus bands: name, low and high edge (Hz; Infinity is the top of the range), and the house token each is drawn in. */
 export const BANDS = [
-  { name: "Low mids", lo: 150, hi: 1000, color: "#ffb000" },
-  { name: "Mids", lo: 1000, hi: 2500, color: "#ff6b4a" },
-  { name: "Highs", lo: 5000, hi: Infinity, color: "#6bc8ff" },
+  { name: "Low mids", lo: 150, hi: 1000, tone: ["--qs-main", 0.45] },
+  { name: "Mids", lo: 1000, hi: 2500, tone: ["--qs-main", 0] },
+  { name: "Highs", lo: 5000, hi: Infinity, tone: ["--qs-accent", 0.45] },
 ] as const;
 const GRID_HZ = [50, 100, 200, 500, 1000, 2000, 5000, 10_000, 20_000];
 
@@ -174,7 +176,7 @@ export class Screen {
     const stacked = w < 520, gap = 8;
     const pw = stacked ? w : (w - gap * 2) / 3, ph = stacked ? (h - gap * 2) / 3 : h;
     BANDS.forEach((b, i) => {
-      const x0 = stacked ? 0 : i * (pw + gap), y0 = stacked ? i * (ph + gap) : 0, hi = Math.min(b.hi, top);
+      const x0 = stacked ? 0 : i * (pw + gap), y0 = stacked ? i * (ph + gap) : 0, hi = Math.min(b.hi, top), color = tokenShade(b.tone[0], b.tone[1]);
       g.save();
       g.translate(x0, y0);
       g.beginPath(); g.rect(0, 0, pw, ph); g.clip();
@@ -190,9 +192,9 @@ export class Screen {
         g.lineTo(x, yOfDb(d, ph));
       }
       g.lineTo(pw, ph); g.closePath();
-      g.fillStyle = b.color + "55"; g.fill();
-      g.strokeStyle = b.color; g.lineWidth = 1.4; g.stroke();
-      g.fillStyle = b.color; g.font = "600 12px 'Exo 2', sans-serif";
+      g.fillStyle = color + "55"; g.fill();
+      g.strokeStyle = color; g.lineWidth = 1.4; g.stroke();
+      g.fillStyle = color; g.font = "600 12px 'Exo 2', sans-serif";
       g.fillText(`${b.name.toUpperCase()}  ${hzLabel(b.lo)}–${hzLabel(hi)}`, 6, 15);
       g.font = "10px 'IBM Plex Mono', ui-monospace, monospace";
       if (best > DB_LO) g.fillText(`peak ${hzLabel(bestHz)} Hz ${Math.round(best)} dB`, 6, 29);

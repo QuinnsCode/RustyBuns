@@ -26,6 +26,7 @@ CI runs `bun run typecheck` repo-wide (`typecheck.yml`) and the tests of each ap
   `test <app> 2/3` is one lane: `bun scripts/ci-apps.ts lanes <app>` prints each lane's `builder run` line.
 - No root `bun test`, no whole-app suites, no repo-wide typecheck "to be safe". Push; CI does it.
 - Don't rerun a passing test or loop on a flaky one. Note it; file an issue if real.
+- A test with an open `ci-blocker` issue is quarantined on PRs (`scripts/quarantine.ts`, #7388): when it is a lane's only failure and the PR didn't edit its file, the lane reruns once without `--bail` and passes with a `quarantined` warning if nothing else fails. It still runs; main's hourly never quarantines.
 - A fix's or a feature's tests should fail on the old code: `bun scripts/test-bites.ts` runs your changed test files on
   `origin/main`'s source and names the ones that pass there anyway (exit 1); `--lines` lists the changed lines they
   never ran; `--load` runs your changed journey tests 3 times with the CPU busy and names any that fail or come within

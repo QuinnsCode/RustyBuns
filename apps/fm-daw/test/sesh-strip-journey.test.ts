@@ -47,6 +47,8 @@ test.skipIf(!hasChrome)("two people in one sesh: both listed, one's track shows 
     await open(amy);
     await open(bo);
     await until(amy, "document.querySelectorAll('.sesh-people li').length === 2", "both listed on Amy's", 30_000);
+    // Bo's page hears the join on its own socket, a moment after Amy's (#7341)
+    await until(bo, "document.querySelectorAll('.sesh-people li').length === 2", "both listed on Bo's", 30_000);
     expect(await count(bo)).toBe(2);
     expect(await page<string>(amy, "document.querySelector('.sesh-head .silk').textContent")).toBe("In the sesh · 2");
 

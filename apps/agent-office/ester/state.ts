@@ -4,7 +4,7 @@
 import { arr, int, maybe, nul, num, obj, oneOf, opt, str, type Of } from "@rustybuns/util/guard";
 
 /** One test red on PR after PR, its issue and its fix: defined in blockers.ts, which after.ts imports without an install. */
-export { Blocker, blockerMark, blockerOf } from "./blockers.ts";
+export { Blocker, blockerMark, blockerOf } from "../../../scripts/ci-blockers.ts";
 
 export const EsterPhase =oneOf(["idle", "running", "green", "red", "error"]);
 export type EsterPhase = Of<typeof EsterPhase>;
@@ -36,7 +36,7 @@ export const HelpersReply = obj({
   tally: maybe(nul(Tally)),
   /** The release rings' lines (scripts/rings.ts). */
   rings: arr(str(500, { min: 0 }), 20, { drop: true }),
-  /** A line per test failing on PR after PR (live/spread.ts): the test, how many PRs it hit, who holds it. */
+  /** A line per red PR Ester called (live/not-yours.ts), then per test failing on PR after PR (live/spread.ts): the test, how many PRs it hit, who holds it. */
   spread: maybe(arr(str(1000, { min: 0 }), 50, { drop: true })),
   /** steer's call on the newest hire's task (scripts/steer.ts --advise), its worker first; advice only, never a hold. */
   steer: maybe(nul(str(1500, { min: 0 }))),

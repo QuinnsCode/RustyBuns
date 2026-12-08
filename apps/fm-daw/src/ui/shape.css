@@ -14,7 +14,7 @@
 .shape-band input[type="number"] { width: 72px; padding: 4px 6px; background: var(--panel); border: 1px solid var(--edge); border-radius: 4px; font: 500 .9rem var(--mono); }
 .shape-band input:disabled { opacity: .4; }
 .shape-kinds button { padding: 4px 8px; display: grid; place-items: center; }
-.shape-num { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--track); color: #111; font: 700 .8rem var(--silk); }
+.shape-num { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--track); color: var(--qs-bg); font: 700 .8rem var(--silk); }
 .shape-dots { display: flex; flex-wrap: wrap; gap: 6px; }
 .shape-dots:empty { display: none; }
 .shape-dots button { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px 3px 4px; border: 1px solid var(--edge); border-radius: 12px; background: var(--raised); font: 500 .75rem var(--mono); }
