@@ -23,8 +23,8 @@ test.skipIf(!hasChrome)("Green Room to the gear room: the logo, settings and acc
     await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}`, 0);
     await waitFor(tab, "the Green Room", `!!window.qgreen && !!document.querySelector('.qs-settings .qs-cog') && ${SIGNED_IN}`, 60_000);
     const green = await tab.eval<number[][]>(BOXES);
-    // the column, the panel's title row and the tab rail all start 16px under the bar
-    const tops = await tab.eval<number[]>(`[".gr-sections", ".gr-panel-head", ".gr-tabs"].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().top))`);
+    // the column (its Arrange row first), the panel's title row and the tab rail all start 16px under the bar
+    const tops = await tab.eval<number[]>(`[".gr-tools", ".gr-panel-head", ".gr-tabs"].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().top))`);
     expect(tops).toEqual([80, 80, 80]);
     // the logo is the snare Q, drawn (not a broken picture), and the tab's icon is its favicon
     await waitFor(tab, "the logo drawn", "document.querySelector('.qs-logo img')?.naturalWidth > 0", 30_000);
