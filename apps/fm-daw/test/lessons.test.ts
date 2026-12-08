@@ -290,6 +290,43 @@ test("run an amp rack: a desk out into a speakON is refused, mains off the distr
   expect(now()).toMatchObject({ done: true });
 });
 
+test("two subs on one channel: each on its own out is sent back to link them, the amp's warning, then one sub a channel", async () => {
+  const { lessons, jam, hands, g, go, click, now, marked } = await walkIn();
+  const b = hands.room.bounds!, mid = { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 };
+  go([mid.x, mid.z + 1.5]);
+  jam.me.yaw = g.yaw; jam.me.pitch = -0.6;
+  expect(lessons.start("subs", jam)).toEqual({ ok: true });
+  expect(marked()).toEqual({ id: "subs-amp", part: "speaker-out-1", from: { id: "subs-sub-1", part: "speaker-in" } });
+
+  const reach = (id: string, part: string) => {
+    const p = hands.room.studio.patch.placed.find((x) => x.id === id)!, gd = gearOf(p)!;
+    const s = gd.jacks.find((x) => x.name === part)!.face === "back" ? -1 : 1;
+    go([p.at[0] + s * Math.sin(p.turn) * 0.9, p.at[2] + s * Math.cos(p.turn) * 0.9]);
+    return click(id, part);
+  };
+  const cable = (a: string, ja: string, b2: string, jb: string) => { expect(reach(a, ja)).toEqual({ ok: true }); expect(reach(b2, jb)).toEqual({ ok: true }); };
+
+  // straight to one sub a channel: not linked yet, so the amp's warning was never read
+  cable("subs-amp", "speaker-out-1", "subs-sub-1", "speaker-in");
+  cable("subs-amp", "speaker-out-2", "subs-sub-2", "speaker-in");
+  expect(now()).toMatchObject({ next: 0, done: false });
+  expect(now().steps[0].why).toContain("link the second sub from the first sub's Link out");
+
+  // the second sub's cable off out 2 and onto the first sub's Link out: the checker calls the load low
+  expect(reach("subs-amp", "speaker-out-2")).toEqual({ ok: true });
+  hands.letGo();
+  cable("subs-sub-1", "speaker-out", "subs-sub-2", "speaker-in");
+  expect(now()).toMatchObject({ next: 1, done: false });
+  expect(now().steps[1].why).toContain("1.33 ohms is below this amp's 2 ohm minimum");
+  expect(marked()).toEqual({ id: "subs-amp", part: "speaker-out-2", from: { id: "subs-sub-2", part: "speaker-in" } });
+
+  // the link off, and the second sub back on out 2
+  expect(reach("subs-sub-1", "speaker-out")).toEqual({ ok: true });
+  hands.letGo();
+  cable("subs-amp", "speaker-out-2", "subs-sub-2", "speaker-in");
+  expect(now()).toMatchObject({ done: true });
+});
+
 test("a teacher's class card: a second page in the sesh sees the student's lesson, where they're stuck and why, and when they finish", async () => {
   const { lessons, jam, hands, go, turn, join, sayLesson } = await walkIn();
   const cable = (a: string, ja: string, b: string, jb: string) => { hands.lookAt(jam, a, ja); hands.click(jam); hands.lookAt(jam, b, jb); hands.click(jam); };
