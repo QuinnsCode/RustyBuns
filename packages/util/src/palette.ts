@@ -129,6 +129,15 @@ export function mountPalette(o: PaletteOptions = {}): Palette {
     b.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/></svg>`;
     b.addEventListener("click", () => (el.hidden ? open() : close()));
     document.body.append(b);
+    // On a phone it would sit on the text you read (#7445): scrolling down the page tucks it away, scrolling up or
+    // the top of the page brings it back, as a phone browser does its toolbar. A page that doesn't scroll keeps it.
+    let last = window.scrollY;
+    window.addEventListener("scroll", () => {
+      const y = window.scrollY;
+      if (Math.abs(y - last) < 8) return;
+      b.classList.toggle("away", y > last && y > 40);
+      last = y;
+    }, { passive: true });
   }
   watchCommands(() => { if (!el.hidden) render(); });
   return (mounted = { open, close, el });
@@ -145,6 +154,8 @@ const SKIN = `
 .rb-pal-btn { position: fixed; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); z-index: 2147482999; width: 40px; height: 40px; display: grid; place-items: center; padding: 0; cursor: pointer;
   border: 2px solid var(--rb-pal-line, #cfcfcf); border-radius: 12px; background: var(--rb-pal-bg, #fff); color: var(--rb-pal-fg, #0a0a0a); opacity: .85; }
 @media (prefers-color-scheme: dark) { .rb-pal-btn { border-color: var(--rb-pal-line, #3d3d3d); background: var(--rb-pal-bg, #121212); color: var(--rb-pal-fg, #f2f2f2); } }
+.rb-pal-btn { transition: transform .2s ease, opacity .2s ease; }
+@media (max-width: 640px) { .rb-pal-btn.away { transform: translateX(calc(100% + 16px)); opacity: 0; pointer-events: none; } }
 body:has(.rb-report) .rb-pal-btn { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 46px); }
 .rb-pal[hidden] { display: none; }
 .rb-pal-sheet { width: min(600px, 100%); background: var(--_bg); border: 2px solid var(--_line); border-radius: 14px; box-shadow: 0 24px 64px -16px rgba(0,0,0,.3); overflow: hidden; }
