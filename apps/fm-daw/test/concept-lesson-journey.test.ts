@@ -163,15 +163,27 @@ test.skipIf(!hasChrome)("a lesson whose text doesn't arrive says so, keeps Cmd+K
 test.skipIf(!hasChrome)("on a phone the Cmd+K button gets off the lesson text while you read down, and comes back going up (#7445)", async () => {
   const tab = await openTab(chrome.cdp, { w: 360, h: 740 }, true);
   const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
-  const until = (what: string, expr: string) => waitFor(tab, what, expr, 30_000, undefined, 100);
+  // a failure says where the page and the button were, not just "false"
+  const seen = `(() => { const b = document.querySelector(".rb-pal-btn"); return { y: scrollY, away: b?.classList.contains("away"), left: b && Math.round(b.getBoundingClientRect().left), opacity: b && getComputedStyle(b).opacity }; })()`;
+  // A loaded CI tab can skip the frames that fire `scroll` and run the button's 0.2 s slide (#7525, #7533), so each
+  // look sends the scroll event the page would have had, and slides are off: the look sees where the button ends up.
+  const until = (what: string, expr: string) => waitFor(tab, what, `(dispatchEvent(new Event("scroll")), ${expr})`, 30_000, seen, 100);
   // the button is on screen when nothing under it is hidden: fully past the right edge, or not there to tap
   const clear = `(() => { const b = document.querySelector(".rb-pal-btn"); const r = b.getBoundingClientRect(); return r.left >= innerWidth || getComputedStyle(b).pointerEvents === "none" && getComputedStyle(b).opacity === "0"; })()`;
+  const frames = `new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))`;
   try {
     await load(chrome.cdp, tab, `${vite.url}learn.html?lesson=bands`, 0);
-    await until("the bands lesson", "!!window.qlearn && window.qlearn.state().lesson === 'bands' && !!document.querySelector('[data-part=problems]') && !!document.querySelector('.rb-pal-btn')");
+    await until("the bands lesson", "!!window.qlearn?.state().ready && window.qlearn.state().lesson === 'bands' && !!document.querySelector('[data-part=problems]') && !!document.querySelector('.rb-pal-btn')");
+    await page(`(document.head.append(Object.assign(document.createElement("style"), { textContent: ".rb-pal-btn { transition: none !important; }" })), 0)`);
     expect(await page<boolean>(clear)).toBe(false);
     await page(`document.querySelector('[data-part="problems"]').scrollIntoView()`);
     await until("the button off the problems' text", clear);
+    // the page getting shorter above you (a figure freed off screen) pulls scrollY up; that isn't you going up (#7533)
+    const y = await page<number>("scrollY");
+    await page(`(document.querySelector('[data-part="wonder"]').style.display = "none", 0)`);
+    await until("the page shorter above the reader", `scrollY < ${y} - 8`);
+    await page(frames);
+    expect(await page<boolean>(clear)).toBe(true);
     await page(`scrollBy(0, -200)`);
     await until("the button back on the way up", `!(${clear})`);
   } finally { await tab.close(); }

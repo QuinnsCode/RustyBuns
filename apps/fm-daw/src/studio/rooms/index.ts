@@ -8,6 +8,7 @@ import { CONSOLE_ROOM } from "./console-room.ts";
 import { DESK_CONCERT } from "./desk-concert.ts";
 import { all, colors, seat } from "./kit.ts";
 import { LIVE_ROOM } from "./live.ts";
+import { MIXING_ROOM } from "./mixing-room.ts";
 import { ORCHESTRA_ROOM } from "./orchestra.ts";
 import { SOUND_STAGE } from "./sound-stage.ts";
 import { DESERT_GATHERING } from "./desert-gathering.ts";
@@ -81,7 +82,7 @@ export const BARN: StudioDef = {
   gear: { at: [2, -5.25], yaw: -Math.PI / 2 },
 };
 
-export const ROOM_LIST: StudioDef[] = [LIVE_ROOM, SCORING_HALL, BASEMENT, STONE_ROOM, BARN, DESK_CONCERT, ORCHESTRA_ROOM, CONSOLE_ROOM, SOUND_STAGE, DESERT_GATHERING];
+export const ROOM_LIST: StudioDef[] = [LIVE_ROOM, SCORING_HALL, BASEMENT, STONE_ROOM, BARN, DESK_CONCERT, ORCHESTRA_ROOM, CONSOLE_ROOM, MIXING_ROOM, SOUND_STAGE, DESERT_GATHERING];
 /** Every room, by id. */
 export const ROOMS: Record<string, StudioDef> = Object.fromEntries(ROOM_LIST.map((r) => [r.id, r]));
 export { LIVE_ROOM };

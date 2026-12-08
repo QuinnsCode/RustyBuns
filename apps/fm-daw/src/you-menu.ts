@@ -10,17 +10,20 @@ import { localMe } from "./ui/me.ts";
 import { saveTheme } from "./ui/theme.ts";
 import { wearFont } from "./studio/font-pick.ts";
 import { loadYou, onYou, setYou, youOnAccount } from "./you-keep.ts";
+import { INTERESTS, INTEREST_WORDS, WHO, WHO_WORDS } from "./join-picks.ts";
+import { addCommands } from "@rustybuns/util/commands";
 import { FONTS, showName, SHOW_MAX, SHOW_MIN, THEMES, typedShow, type Theme } from "./you.ts";
 
-export const SECTIONS = ["sound", "controls", "look", "character", "plug"] as const;
+export const SECTIONS = ["sound", "controls", "look", "character", "interests", "plug"] as const;
 export type Section = (typeof SECTIONS)[number];
-const NAMES: Record<Section, string> = { sound: "Sound", controls: "Controls", look: "Look", character: "Character", plug: "Plug in" };
-// lucide (ISC): volume-2, gamepad-2, sun-moon, user-round, plug
+const NAMES: Record<Section, string> = { sound: "Sound", controls: "Controls", look: "Look", character: "Character", interests: "Interests", plug: "Plug in" };
+// lucide (ISC): volume-2, gamepad-2, sun-moon, user-round, heart, plug
 const ICONS: Record<Section, string> = {
   sound: '<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.8"/>',
   controls: '<path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-4 3.6l-.7 6.4a3 3 0 0 0 5.4 2.1L9 15h6l1.6 2.1a3 3 0 0 0 5.4-2.1l-.7-6.4A4 4 0 0 0 17.3 5z"/>',
   look: '<path d="M12 8a2.8 2.8 0 0 0 4 4 4 4 0 1 1-4-4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/>',
   character: '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
+  interests: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
   plug: '<path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/>',
 };
 /** What a section says while the page has added nothing to it. */
@@ -29,6 +32,7 @@ const EMPTY: Record<Section, string> = {
   controls: "Each room shows its keys, mouse and gamepad controls with ?.",
   look: "",
   character: "",
+  interests: "",
   plug: "Plug in a guitar, a mic or a keyboard inside a room.",
 };
 const THEME_WORDS: Record<Theme, string> = { system: "System", light: "Light", dark: "Dark" };
@@ -72,6 +76,9 @@ const CSS = `#qs-you,#qs-way>#qs-you{display:inline-flex;width:auto;height:auto;
 #qs-you-panel .fonts{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:4px;max-height:240px;overflow-y:auto}
 #qs-you-panel .fonts button{min-height:38px;padding:6px 10px;border:0;border-radius:8px;background:var(--y-hover);color:var(--y-ink);font-size:15px;text-align:left;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #qs-you-panel .fonts button[aria-pressed="true"]{background:var(--y-clay);color:#fff}
+#qs-you-panel .chips{display:flex;flex-wrap:wrap;gap:6px}
+#qs-you-panel .chips button{min-height:38px;padding:6px 12px;border:0;border-radius:999px;background:var(--y-hover);color:var(--y-ink);font:500 14px system-ui,sans-serif;cursor:pointer}
+#qs-you-panel .chips button[aria-pressed="true"]{background:var(--y-clay);color:#fff}
 #qs-you-panel .row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 #qs-you-panel input.show{width:9em;min-height:38px;padding:6px 10px;border:1px solid var(--y-line);border-radius:8px;background:var(--y-rail);color:var(--y-ink);font:600 16px system-ui,sans-serif}
 #qs-you-panel .count{color:var(--y-mute);font-size:13px}
@@ -201,6 +208,28 @@ export function mountYou(o: { token?: () => string | null; ready?: Promise<unkno
   look.innerHTML = "How you look<small>Your character, on eqosys</small>";
   bodies.character.append(showH, showRow, showNote, look);
 
+  // ---- Interests: what you said you're into and who with, on the first-visit join (join-flow.ts), changed here ----
+  const intoH = document.createElement("h4"); intoH.textContent = "What are you into?";
+  const into = document.createElement("div"); into.className = "chips"; into.setAttribute("aria-label", "What are you into?");
+  for (const i of INTERESTS) {
+    const b = document.createElement("button");
+    b.type = "button"; b.dataset.interest = i; b.textContent = INTEREST_WORDS[i];
+    b.addEventListener("click", () => { const now = loadYou().interests; setYou({ interests: INTERESTS.filter((x) => x === i ? !now.includes(i) : now.includes(x)) }); });
+    into.append(b);
+  }
+  const withH = document.createElement("h4"); withH.textContent = "Who with?";
+  const withSeg = document.createElement("div"); withSeg.className = "seg"; withSeg.setAttribute("role", "radiogroup"); withSeg.setAttribute("aria-label", "Who with?");
+  for (const w of WHO) {
+    const b = document.createElement("button");
+    b.type = "button"; b.dataset.who = w; b.setAttribute("role", "radio"); b.textContent = WHO_WORDS[w];
+    b.addEventListener("click", () => setYou({ who: w }));
+    withSeg.append(b);
+  }
+  const intoNote = document.createElement("p"); intoNote.className = "note";
+  intoNote.textContent = "The rooms and gear Qollab Studio offers you follow these.";
+  bodies.interests.append(intoH, into, withH, withSeg, intoNote);
+  addCommands([{ name: "you_interests", title: "Change my interests", group: "You", description: "What you're into and who you play with: the rooms and gear offered to you follow them.", execute: () => { open("interests"); return { ok: true }; } }]);
+
   let section: Section = "sound";
   const toggles = new Set<(open: boolean) => void>();
   function draw() {
@@ -210,6 +239,8 @@ export function mountYou(o: { token?: () => string | null; ready?: Promise<unkno
     chip.title = `You: ${name}`; chip.setAttribute("aria-label", `You: ${name}`);
     for (const b of seg.querySelectorAll<HTMLButtonElement>("button")) b.setAttribute("aria-checked", String(b.dataset.theme === y.theme));
     for (const b of fonts.querySelectorAll<HTMLButtonElement>("button")) b.setAttribute("aria-pressed", String(b.dataset.font === y.font));
+    for (const b of into.querySelectorAll<HTMLButtonElement>("button")) b.setAttribute("aria-pressed", String(y.interests.some((x) => x === b.dataset.interest)));
+    for (const b of withSeg.querySelectorAll<HTMLButtonElement>("button")) b.setAttribute("aria-checked", String(b.dataset.who === y.who));
     if (document.activeElement !== input) { input.value = y.show; input.placeholder = name; count.textContent = `${[...y.show].length} of ${SHOW_MAX}`; }
     for (const a of acts) { const sm = a.el.querySelector("small"); if (sm && a.act.line) sm.textContent = a.act.line(); }
     saved.textContent = acct.token() ? "Kept on your account" : "Kept in this browser. Sign in to keep it on your account.";

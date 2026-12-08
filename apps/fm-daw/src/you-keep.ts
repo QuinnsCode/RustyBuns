@@ -59,23 +59,33 @@ export function setYou(patch: Partial<Omit<YouT, "at">>): YouT {
 export function onYou(f: (y: YouT) => void): () => void { told.add(f); return () => { told.delete(f); }; }
 
 const at = (t: string) => `${location.origin}/you?token=${encodeURIComponent(t)}`;
+function send() {
+  const t = token?.();
+  if (t && mine) void fetch(at(t), { method: "PUT", body: JSON.stringify(mine), keepalive: true }).catch(() => null);
+}
 function push() {
   clearTimeout(pushing);
-  pushing = setTimeout(() => {
-    const t = token?.();
-    if (t && mine) void fetch(at(t), { method: "PUT", body: JSON.stringify(mine), keepalive: true }).catch(() => null);
-  }, 600);
+  pushing = setTimeout(send, 600);
 }
+/** Send a change to your account now, not a moment later: the page is about to leave. */
+export function keepYouNow() { clearTimeout(pushing); send(); }
 
-/** Keep your settings on your eqosys account from now on. `tok` is your token now (null signed out); `ready` settles once it can say. Once a page. */
-export async function youOnAccount(tok: () => string | null, ready?: Promise<unknown>) {
-  if (token) return;
+let settled: Promise<boolean> | null = null;
+
+/** Keep your settings on your eqosys account from now on. `tok` is your token now (null signed out); `ready` settles once it can say. Once a page:
+ *  answers true once the account has answered (your settings are then the newest there are), false signed out or when it couldn't say. */
+export function youOnAccount(tok: () => string | null, ready?: Promise<unknown>): Promise<boolean> {
+  if (token && settled) return settled;
   token = tok;
+  return (settled = pullYou(tok, ready).catch(() => false));
+}
+async function pullYou(tok: () => string | null, ready?: Promise<unknown>) {
   await ready;
   const t = tok();
   const kept = t ? await getJson(at(t), You) : null;
-  if (!kept) return;
+  if (!kept) return false;
   const here = loadYou();
   if (kept.at > here.at) { mine = kept; store(kept); tell(); }
   else if (here.at > kept.at) push();
+  return true;
 }
