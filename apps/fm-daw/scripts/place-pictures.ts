@@ -9,7 +9,7 @@ import { join } from "node:path";
 const url = process.argv[process.argv.indexOf("--url") + 1] ?? "";
 if (!url.startsWith("http")) throw new Error("give --url <the dev server>");
 const OUT = join(import.meta.dir, "../public/places"), TMP = join(OUT, ".raw");
-const STUDIOS = ["desert-gathering", "live-room", "scoring-hall", "basement", "stone-room", "barn", "desk-concert", "orchestra-room", "console-room", "sound-stage"];
+const STUDIOS = ["desert-gathering", "live-room", "mixing-room", "scoring-hall", "basement", "stone-room", "barn", "desk-concert", "orchestra-room", "console-room", "sound-stage"];
 /** Hide everything but the 3D canvas (and what holds it). */
 const BARE = "for (const el of document.querySelectorAll('body *')) if (el.tagName !== 'CANVAS' && !el.querySelector('canvas')) el.style.visibility = 'hidden';";
 /** Hide whatever covers the whole page (a first-visit card and its dark backdrop). */

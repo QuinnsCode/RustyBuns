@@ -23,6 +23,7 @@ const STUDIO_LINES: Record<string, string> = {
   "desert-gathering": "Open air under a full moon: a booth on the sand, fire, vans, a crowd",
   "sound-stage": "Late-night TV studio: band riser, host desk, lights overhead",
   "live-room": "Our own room: wood floor, brick wall, tile ceiling",
+  "mixing-room": "The big desk, monitors in the wall, an empty room past the glass",
   "console-room": "A big analog desk, racks of gear, monitors, a couch",
   "desk-concert": "A band crammed behind an office desk, shelves all round",
   "orchestra-room": "Huge wooden room, a balcony, a grand piano",
