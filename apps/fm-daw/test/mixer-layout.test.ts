@@ -30,27 +30,35 @@ test.skipIf(!hasChrome)("move channel 2's fader in Edit layout, reload: it stays
   await load(chrome.cdp, tab, `${vite.url}/decks.html`, 0);
   await page("localStorage.removeItem('qdj.mixer-layout')");
   await open();
-  const was = await box(FADER), level = await fader();
+  // where the fader sits on the face (face px on screen), so the mixer's scroll doesn't count
+  const onFace = async () => { const [a, f] = [await box(FADER), await box(".mx .dj-face")]; return { x: a.x - f.x, y: a.y - f.y }; };
+  const was = await onFace(), level = await fader();
 
   // Edit layout: the fader's grip takes the press (the fader doesn't move), and the drag takes it 60 px right, 40 down
   await click(".mx .dj-edit");
   expect(await page<boolean>("qdecks.editMixer()")).toBe(true);
-  const at = { x: was.x + was.w / 2, y: was.y + was.h / 2 };
+  // the mixer scrolls: bring the fader into view and press only once its grip is what's under the hand
+  await page(`document.querySelector("${FADER}").scrollIntoView({ block: "center" })`);
+  const here = await box(FADER), at = { x: here.x + here.w / 2, y: here.y + here.h / 2 };
+  await until("channel 2's grip under the hand", `!!document.elementFromPoint(${at.x}, ${at.y})?.closest("${FADER} .dj-grip")`);
   await mouse("mousePressed", at.x, at.y);
   for (let i = 1; i <= 6; i++) await mouse("mouseMoved", at.x + 10 * i, at.y + (40 / 6) * i);
   await mouse("mouseReleased", at.x + 60, at.y + 40);
   expect(await fader()).toBe(level);
+  await until("the move kept in the layout", `qdecks.mixerLayout().find((s) => s.signal === "ch2-fader").x > ${MIXER.defaults.find((s) => s.signal === "ch2-fader")!.x + 40}`);
   await click(".mx .dj-edit");
   expect(await page<boolean>("qdecks.editMixer()")).toBe(false);
 
   // after a reload it's still there, kept in the layout, and a drag down the fader turns channel 2 down
   await open();
-  const now = await box(FADER);
-  expect(now.x - was.x).toBeCloseTo(60, -1);
-  expect(now.y - was.y).toBeCloseTo(40, -1);
+  const moved = await onFace();
+  expect(moved.x - was.x).toBeCloseTo(60, -1);
+  expect(moved.y - was.y).toBeCloseTo(40, -1);
   const def = MIXER.defaults.find((s) => s.signal === "ch2-fader")!;
   const kept = (await page<{ signal: string; x: number }[]>("qdecks.mixerLayout()")).find((s) => s.signal === "ch2-fader")!;
   expect(kept.x).toBeGreaterThan(def.x + 40);
+  await page(`document.querySelector("${FADER}").scrollIntoView({ block: "center" })`);
+  const now = await box(FADER);
   const cx = now.x + now.w / 2, top = now.y + 10;
   await mouse("mousePressed", cx, top);
   for (let i = 1; i <= 6; i++) await mouse("mouseMoved", cx, top + 30 * i);
