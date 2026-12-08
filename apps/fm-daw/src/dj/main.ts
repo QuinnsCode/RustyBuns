@@ -16,6 +16,7 @@ import { mySets } from "../kept-page.ts";
 import { mountSoundCard } from "../sound-card-panel.ts";
 import { eqosys } from "@rustybuns/util/eqosys";
 import { APP, EQOSYS, SIGN_IN_FROM } from "../account.ts";
+import { keepScheme } from "../scheme-client.ts";
 
 /** On a narrow screen the decks are a carousel: which piece is in view (0 deck A, 1 the mixer, 2 deck B), or null when all three fit. */
 function carousel(): number | null {
@@ -38,6 +39,7 @@ if (askedSet) void mine.list().then((list) => {
 // signed in, your deck layout (Edit layout on each deck) is kept on your account, so it follows you to any device
 const eq = eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-studio" });
 const token = () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; };
+keepScheme({ token, ready: eq.ready }); // the picked colour scheme (src/scheme.ts) (#7370)
 
 let panel: DecksPanel | null = null;
 function start(): DecksPanel {

@@ -156,6 +156,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      issues: read  # quarantine reads the open ci-blocker issues (scripts/quarantine.ts, #7388)
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.apps) }}
@@ -203,6 +204,8 @@ jobs:
           CHANGED_TESTS: "${{ needs.plan.outputs.tests }}"
           LANE: "${{ matrix.shard && format('test {0} {1}', matrix.app, matrix.shard) || '' }}"
           GH_TOKEN: "${{ github.token }}"
+          # A test with an open ci-blocker issue fails no PR but its own (scripts/quarantine.ts, #7388); never on main.
+          QUARANTINE: "${{ github.event_name == 'pull_request' }}"
         run: bun ${{ matrix.up }}scripts/ci-test-count.ts "${{ matrix.test }}"
       # Borg tier 1: the dev host builds and boots on the local twins (scripts/boot.ts).
       - if: matrix.boot

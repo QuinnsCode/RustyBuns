@@ -36,8 +36,8 @@ export interface ConceptLesson {
   worked: { ask: string; steps: readonly { say: string; formula?: Formula }[]; answer: string };
   /** A short problem set; each answer is folded until asked for. */
   problems: readonly { ask: string; answer: string }[];
-  /** One check done on a real tool of ours (Q Builder, Q Amp, the bench), not a quiz. */
-  check: { say: string; href: string };
+  /** One check done on a real tool of ours (Q Builder, Q Amp, the bench), not a quiz; `then`, a second one after it. */
+  check: { say: string; href: string; then?: { say: string; href: string } };
   /** "Why does that happen?": the lesson one stop down, or null at the bottom of the line. A lesson not built yet is
    *  "coming soon" and turns into a link once its file is in ./lessons/. */
   why: { say: string; lesson: string | null };

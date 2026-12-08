@@ -9,7 +9,7 @@
 //
 // No Bun, DOM or package imports: after.yml runs `bun scripts/after.ts` without an install, so the guard comes by path.
 
-import { arr, check, int, opt, obj, str, type Of } from "../../../packages/util/src/guard.ts";
+import { arr, check, int, opt, obj, str, type Of } from "../packages/util/src/guard.ts";
 
 /** The label both filers put on a blocker issue. */
 export const BLOCKER_LABEL = "ci-blocker";
