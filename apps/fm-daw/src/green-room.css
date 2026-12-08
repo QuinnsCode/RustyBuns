@@ -39,7 +39,9 @@
 #green.icons .gr-arrange { gap: 0; padding: 0 7px; }
 #green.icons .gr-arrange > span { width: 0; overflow: hidden; }
 /* a hairline between sections, named or as icons, so each reads as its own block */
-.gr-sections > * + * { border-top: 1px solid var(--line); margin-top: 6px; }
+/* drawn, not a border, so it takes no room: a section head and its icon button keep the same top */
+.gr-sections > * + * { position: relative; margin-top: 7px; }
+.gr-sections > * + *::before { content: ""; position: absolute; left: 0; right: 0; top: -4px; height: 1px; background: var(--line); pointer-events: none; }
 .gr-sec { border-radius: 10px; }
 .gr-sec.drop-before { box-shadow: 0 -2px 0 var(--qs-main-text); }
 .gr-sec.drop-after { box-shadow: 0 2px 0 var(--qs-main-text); }
