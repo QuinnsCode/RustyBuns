@@ -5,7 +5,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
-setDefaultTimeout(60_000);
+setDefaultTimeout(60_000); // slow: one journey through a phone tab that mounts the pedal's audio and the board figures in software on CI
 useBrowser();
 
 test.skipIf(!hasChrome)("Build the pedal: stomp Q Dist, hear it after a tap, then its parts on the board", async () => {
