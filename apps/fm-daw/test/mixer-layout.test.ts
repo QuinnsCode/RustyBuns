@@ -33,22 +33,34 @@ test.skipIf(!hasChrome)("move channel 2's fader in Edit layout, reload: it stays
   await load(chrome.cdp, tab, `${vite.url}/decks.html`, 0, COLD);
   await page("localStorage.removeItem('qdj.mixer-layout')");
   await open();
-  // where the fader sits on the face (face px on screen), so the mixer's scroll doesn't count
-  const onFace = async () => { const [a, f] = [await box(FADER), await box(".mx .dj-face")]; return { x: a.x - f.x, y: a.y - f.y }; };
+  // the face's scale (screen px per face px): it follows the room the mixer has, so the test moves and measures in face px
+  const scale = () => page<number>(`document.querySelector(".mx .dj-face").getBoundingClientRect().width / ${MIXER.w}`);
+  // where the fader sits on the face (face px), so the mixer's scroll and scale don't count
+  const onFace = async () => { const [a, f, k] = [await box(FADER), await box(".mx .dj-face"), await scale()]; return { x: (a.x - f.x) / k, y: (a.y - f.y) / k }; };
+  const def = MIXER.defaults.find((s) => s.signal === "ch2-fader")!;
+  const kept = `qdecks.mixerLayout().find((s) => s.signal === "ch2-fader")`;
   const was = await onFace(), level = await fader();
 
   // Edit layout: the fader's grip takes the press (the fader doesn't move), and the drag takes it 60 px right, 40 down
   await click(".mx .dj-edit");
   expect(await page<boolean>("qdecks.editMixer()")).toBe(true);
-  // the mixer scrolls: bring the fader into view and press only once its grip is what's under the hand
+  // the mixer scrolls, and Edit layout's tray can refit the face a frame later: bring the fader into view and press
+  // only once it has stopped moving for two frames and its grip is what's under the hand
   await page(`document.querySelector("${FADER}").scrollIntoView({ block: "center" })`);
-  const here = await box(FADER), at = { x: here.x + here.w / 2, y: here.y + here.h / 2 };
-  await until("channel 2's grip under the hand", `!!document.elementFromPoint(${at.x}, ${at.y})?.closest("${FADER} .dj-grip")`);
+  await until("channel 2's grip still and under the hand", `(async () => {
+    const e = document.querySelector("${FADER}"), r = () => JSON.stringify(e.getBoundingClientRect());
+    const a = r(); await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    const b = e.getBoundingClientRect();
+    return a === r() && !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest("${FADER} .dj-grip");
+  })()`);
+  const here = await box(FADER), at = { x: here.x + here.w / 2, y: here.y + here.h / 2 }, k = await scale();
+  // 60 face px right, 40 down, in screen px at this scale
   await mouse("mousePressed", at.x, at.y);
-  for (let i = 1; i <= 6; i++) await mouse("mouseMoved", at.x + 10 * i, at.y + (40 / 6) * i);
-  await mouse("mouseReleased", at.x + 60, at.y + 40);
+  for (let i = 1; i <= 6; i++) await mouse("mouseMoved", at.x + 10 * k * i, at.y + (40 / 6) * k * i);
+  await mouse("mouseReleased", at.x + 60 * k, at.y + 40 * k);
   expect(await fader()).toBe(level);
-  await until("the move kept in the layout", `qdecks.mixerLayout().find((s) => s.signal === "ch2-fader").x > ${MIXER.defaults.find((s) => s.signal === "ch2-fader")!.x + 40}`);
+  await waitFor(tab, "the move kept in the layout", `${kept}.x > ${def.x + 40}`, STEP,
+    `({ kept: ${kept}, scale: document.querySelector(".mx .dj-face").getBoundingClientRect().width / ${MIXER.w}, under: document.elementFromPoint(${at.x}, ${at.y})?.className, editing: qdecks.editMixer() })`);
   await click(".mx .dj-edit");
   expect(await page<boolean>("qdecks.editMixer()")).toBe(false);
 
@@ -57,9 +69,7 @@ test.skipIf(!hasChrome)("move channel 2's fader in Edit layout, reload: it stays
   const moved = await onFace();
   expect(moved.x - was.x).toBeCloseTo(60, -1);
   expect(moved.y - was.y).toBeCloseTo(40, -1);
-  const def = MIXER.defaults.find((s) => s.signal === "ch2-fader")!;
-  const kept = (await page<{ signal: string; x: number }[]>("qdecks.mixerLayout()")).find((s) => s.signal === "ch2-fader")!;
-  expect(kept.x).toBeGreaterThan(def.x + 40);
+  expect(await page<number>(`${kept}.x`)).toBeGreaterThan(def.x + 40);
   await page(`document.querySelector("${FADER}").scrollIntoView({ block: "center" })`);
   const now = await box(FADER);
   const cx = now.x + now.w / 2, top = now.y + 10;
