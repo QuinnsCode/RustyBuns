@@ -65,7 +65,10 @@ import { ROOMS, LIVE_ROOM } from "./rooms/index.ts";
 import { fromBuilt, yours, Studio } from "./builder.ts";
 import { addCommands, buttonCommand } from "@rustybuns/util/commands";
 import { lookBack, may, studioTools, syncRoom, type Player, type Rights } from "./agent.ts";
-import { madeSpot } from "./instrument.ts";
+import { MADE_THING, madeSpot, place, roomWith } from "./instrument.ts";
+import { ADDABLE_IDS, ADDABLES, MAX_ADDED, addableNamed, firstForm, formsOf, FORMS, type Added, type AddableId, type Form } from "./addables.ts";
+import { addedThing, screenMiddle } from "./added-3d.ts";
+import { mountAddPanel } from "./add-panel.ts";
 import { bassReach, bassSynth, keysKind, keysSynth, madeKind, seedOf } from "./gear-models.ts";
 import { mountSeatBar, type SeatState } from "./seat-bar.ts";
 import { designDesk } from "./design-desk.ts";
@@ -87,7 +90,7 @@ import { heard as heardAt, loadLevels, peerLevel, saveLevels, setPeer } from "./
 import { floorCans, isMuted, leaders, type Can, type GrantServer } from "../grants.ts";
 import { mayHere } from "../guest-list.ts";
 import { BEAM_WORDS, HOUSE_LIGHTS, LEVEL_GAIN, LIGHT_LEVELS, type StageLights } from "./stage-lights.ts";
-import { check } from "@rustybuns/util/guard";
+import { check, obj, oneOf, opt, str } from "@rustybuns/util/guard";
 import { mayCue, runs as runsDecks, Spin, type SpinServer } from "../spin.ts";
 import { spinCard } from "./spin-card.ts";
 import { handsUp, marks, words, type Marks } from "./hands.ts";
@@ -100,7 +103,7 @@ import { dress, loadGraphics, loadQuality, metreUV, paintFor, runningLook, saveG
 import { preset, PRESETS, stepWords, type Graphics } from "./graphics.ts";
 import { graphicsCommands, renderGraphics, watchPicture } from "./graphics-panel.ts";
 import { mountShell } from "../shell.ts";
-import { clockShows, curateStudio } from "./curate.ts";
+import { appLink, clockShows, curateStudio } from "./curate.ts";
 import { gearKit, gearKitLook } from "./gear-kit.ts";
 import { Keys, Kit, lowC, partOf, type Part } from "./played.ts";
 import { drumKit } from "@rustybuns/models/drums";
@@ -1336,10 +1339,103 @@ function drawMade() {
     madeGroup.add(model, seat, leg);
   }
 }
+// ---- what the room has added to it (addables.ts, #7529): 3D gear and app screens, the sesh's, for everyone in it ----
+const addedGroup = new THREE.Group();
+scene.add(addedGroup);
+let addedKey = "";
+let addPanel: ReturnType<typeof mountAddPanel> | null = null;
+function drawAdded() {
+  const key = JSON.stringify(project.added ?? []);
+  if (key === addedKey) return;
+  addedKey = key;
+  for (const c of [...addedGroup.children]) {
+    addedGroup.remove(c);
+    c.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); for (const mt of [o.material].flat()) { if (mt instanceof THREE.MeshBasicMaterial) mt.map?.dispose(); mt.dispose(); } } });
+  }
+  for (const a of project.added ?? []) addedGroup.add(addedThing(a));
+  addPanel?.refresh();
+}
+/** Put a thing in the room in front of you, as this form: clear of the walls, the seats and what's added already. */
+function addThing(id: AddableId, want?: Form): { ok: true; added: Added } | { ok: false; why: string } {
+  if (!here) return { ok: false, why: "Not in a room" };
+  if (!may(player).play) return { ok: false, why: "Listen only: the leader hasn't let you play" };
+  const a = ADDABLES[id], form = firstForm(a, want);
+  const fx = -Math.sin(jam.me.yaw), fz = -Math.cos(jam.me.yaw), ahead: [number, number] = [jam.me.x + fx * 1.8, jam.me.z + fz * 1.8];
+  const now = project.added ?? [];
+  // what's added already stands as a seat to keep clear of
+  const room = roomWith(def, project), kept = { ...room, spots: [...room.spots, ...now.map((x): Spot => ({ id: x.key, kind: "keys", label: "", at: [x.at[0], x.at[1]], yaw: x.yaw, thing: MADE_THING }))] };
+  const at = place(kept, ahead)?.at ?? ahead;
+  const yaw = Math.round(Math.atan2(jam.me.x - at[0], jam.me.z - at[1]) * 1000) / 1000;
+  const added: Added = { key: `${id.slice(0, 20)}-${Date.now().toString(36)}`, id, form, at: [at[0], at[1]], yaw };
+  player.edit({ t: "added", added: [...now, added].slice(-MAX_ADDED) });
+  return { ok: true, added };
+}
+function removeThing(key: string): string | null {
+  if (!may(player).play) return "Listen only: the leader hasn't let you play";
+  const now = project.added ?? [];
+  if (!now.some((x) => x.key === key)) return "That isn't in the room";
+  player.edit({ t: "added", added: now.filter((x) => x.key !== key) });
+  return null;
+}
+/** A screen's middle on the page, px, or null when it's behind you, off the page or more than 12 m off. */
+function addedOnScreen(key: string): [number, number] | null {
+  const a = (project.added ?? []).find((x) => x.key === key);
+  if (!a || Math.hypot(a.at[0] - jam.me.x, a.at[1] - jam.me.z) > 12) return null;
+  const v = screenMiddle(a).project(camera);
+  if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return null;
+  return [Math.round((v.x + 1) / 2 * innerWidth), Math.round((1 - v.y) / 2 * innerHeight)];
+}
+/** The app screen a tap or click at (x, y) lands on (within its panel's size on the page), or null. */
+function screenAt(x: number, y: number): Added | null {
+  let best: Added | null = null, bestD = Infinity;
+  for (const a of project.added ?? []) {
+    if (a.form !== "app") continue;
+    const p = addedOnScreen(a.key);
+    if (!p) continue;
+    const far = Math.max(1, Math.hypot(a.at[0] - jam.me.x, a.at[1] - jam.me.z)), reach = Math.max(40, 0.6 * innerHeight / far);
+    const d = Math.hypot(p[0] - x, p[1] - y);
+    if (d < reach && d < bestD) { best = a; bestD = d; }
+  }
+  return best;
+}
+/** Open the app a screen shows, its full page (carrying the room along where the app does). */
+function openScreen(a: Added) {
+  const app = ADDABLES[a.id].app;
+  if (!app) return;
+  document.exitPointerLock?.();
+  location.href = app.path ? appLink(app.path, app.href) : app.href;
+}
+const formWord = (f: Form) => (f === "3d" ? "in 3D" : "as a screen");
+// Cmd+K: "Add <thing>" (and, for one with both, "in 3D" and "as a screen"); an agent's studio_add and studio_remove
+addCommands([
+  ...ADDABLE_IDS.flatMap((id) => {
+    const a = ADDABLES[id], forms = formsOf(a);
+    return forms.map((f) => ({
+      group: "Add", name: `studio_add_${id.replace(/-/g, "_")}${forms.length > 1 ? `_${f}` : ""}`, agent: false, icon: a.icon,
+      title: forms.length > 1 ? `Add ${a.name} ${formWord(f)}` : `Add ${a.name}`,
+      description: `Put ${a.name} in the room in front of you ${formWord(f)}, for everyone in it.`,
+      execute: () => { const r = addThing(id, f); say(r.ok ? { ok: true } : r); return r; },
+    }));
+  }),
+  { group: "Add", name: "studio_add", palette: false, title: "Add to the room",
+    description: `Put a thing in the room in front of you, for everyone in it (needs play). thing: a catalog id (${ADDABLE_IDS.join(", ")}) or its name; form: "3d" (a model) or "app" (a screen that opens the app's page), left out its first. Answers with what went in, its key and where it stands.`,
+    inputSchema: { type: "object", properties: { thing: { type: "string" }, form: { type: "string", enum: [...FORMS] } }, required: ["thing"] },
+    execute: (args) => {
+      const g = check(obj({ thing: str(60), form: opt(oneOf(FORMS)) }), args);
+      const a = g && addableNamed(g.thing);
+      return a ? addThing(a.id, g.form) : { ok: false, why: `No such thing to add: try one of ${ADDABLE_IDS.join(", ")}` };
+    } },
+  { group: "Add", name: "studio_added", palette: false, annotations: { readOnlyHint: true }, title: "What's added to the room",
+    description: "What the room has added to it now: each thing's key, id, form (3d or app) and where it stands.", execute: () => project.added ?? [] },
+  { group: "Add", name: "studio_remove", palette: false, title: "Take a thing out of the room",
+    description: "Take an added thing away by its key (studio_added lists them), for everyone in the room (needs play).",
+    inputSchema: { type: "object", properties: { key: { type: "string" } }, required: ["key"] },
+    execute: (args) => { const g = check(obj({ key: str(32) }), args); const why = g ? removeThing(g.key) : "key: a string"; return why ? { ok: false, why } : { ok: true }; } },
+]);
 let lane: LaneModel | null = null;
 /** What you hear: the room's level (the remote's master fader, src/remote/) on the jam room's own. */
 const masterMsg = (p: Project) => ({ t: "master" as const, gain: dbToGain(START_DB) * roomGain(p) });
-function groove(p: Project) { const was = project.master; project = p; out?.send(loadMsg(p)); syncTakes(p); deskSync(); if (p.master !== was) out?.send(masterMsg(p)); drawMade(); dressKeys(); lane?.refresh(); keepBuilt(p); walkOver(p); rigOver(p); ampsOver(); lightRoom(); }
+function groove(p: Project) { const was = project.master; project = p; out?.send(loadMsg(p)); syncTakes(p); deskSync(); if (p.master !== was) out?.send(masterMsg(p)); drawMade(); drawAdded(); dressKeys(); lane?.refresh(); keepBuilt(p); walkOver(p); rigOver(p); ampsOver(); lightRoom(); }
 /** The sesh's built room: kept for this sesh, and walked into again when it isn't the one standing here. */
 function keepBuilt(p: Project) {
   if (!here) return;
@@ -1832,6 +1928,8 @@ function tapRoom(x: number, y: number) {
   if (jam.me.seat) return; // seated, Stand gets you up
   if (atWall.wants(jam)) return void say(atWall.click(jam));
   if (lit.wants(jam)) return void say(lit.use(jam));
+  const scr = screenAt(x, y);
+  if (scr) return openScreen(scr);
   tapGoal = spotAt(x, y); goalWas = Infinity; goalStuck = 0;
 }
 /** One frame of walking to the tapped spot: the walk it takes (relative to where you look), or null when there's none. */
@@ -1866,12 +1964,14 @@ canvas.addEventListener("mousedown", (e) => {
   if (phase !== "play") return;
   if (lane?.isOpen()) return lane.close();
   if (desk.isOpen()) return desk.close();
-  if (!locked()) { if (e.button === 0 && touchDecks(e)) return; return lock(); }
+  if (!locked()) { if (e.button === 0 && touchDecks(e)) return; const scr = e.button === 0 ? screenAt(e.clientX, e.clientY) : null; if (scr) return openScreen(scr); return lock(); }
   if (e.button === 0 && touchDecks(e)) return;
   // at the gear wall a click is the gear's: right-click lets go of a cable
   if (e.button === 2 && !jam.me.seat) return void say(atWall.letGo());
   if (atWall.wants(jam)) return void say(atWall.click(jam));
   if (lit.wants(jam)) return void say(lit.use(jam));
+  const ahead = e.button === 0 ? screenAt(innerWidth / 2, innerHeight / 2) : null;
+  if (ahead) return openScreen(ahead);
   sitOrStand();
 });
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -2240,7 +2340,13 @@ addCommands([
 ]);
 // the logo menu holds Sources, the mixer and the decks; sat down, the dock holds the seat's buttons and the instrument's own
 const peopleBtn = document.getElementById("social-open");
-if (here && peopleBtn) curated = curateStudio({ shell: qs, room: [$("sources-open"), $("desk-open"), decksBtn, states.button], plug: (input) => void guitar(input), take: takeBar.el, seat: $("seat"), main: $("source-near"), people: peopleBtn, heard: $("heard") });
+if (here) addPanel = mountAddPanel({
+  added: () => project.added ?? [],
+  add: (id, form) => { const r = addThing(id, form); return r.ok ? null : r.why; },
+  remove: removeThing,
+  onToggle: (open) => { if (open) { releaseAll(); keys.clear(); document.exitPointerLock?.(); } },
+});
+if (here && peopleBtn) curated = curateStudio({ shell: qs, add: () => addPanel?.toggle(true), room: [$("sources-open"), $("desk-open"), decksBtn, states.button], plug: (input) => void guitar(input), take: takeBar.el, seat: $("seat"), main: $("source-near"), people: peopleBtn, heard: $("heard") });
 
 function menu() { if (phase !== "play") seatBar.sync(false); states.button.hidden = phase !== "play" || !here; social?.show(phase === "play"); tune.show(!!here && phase === "play"); decksBtn.hidden = phase !== "play"; way.fold(phase === "play"); $("menu").hidden = phase === "play" || !!settings?.isOpen() || states.paused; door(); people(); invites(); if (phase === "menu") void refreshHub(); }
 /** The room has a password and turned this page away for it (world.ts locked): the entry panel asks for it. */
@@ -2615,6 +2721,10 @@ const harness = {
   keep: () => { keepThat(); return harness.take(); },
   /** The curated screen (curate.ts, #7512): the logo menu open, the dock up, the apps in the menu, the dock's label, faces, the status line faded. */
   screen: () => curated?.state() ?? null,
+  /** What the room has added to it (addables.ts, #7529), and the Add panel open or not. */
+  added: () => ({ added: project.added ?? [], drawn: addedGroup.children.length, panel: addPanel?.isOpen() ?? false }),
+  /** An added screen's middle on the page (px), to tap or click it; null when it's off the page. */
+  addedOnScreen: (key: string) => addedOnScreen(key),
   /** What Rec records now (null: nothing), and each track's take. */
   recording: () => ({ rec: recorder.state(), takes: project.tracks.map((t) => clipsOf(t)[0] ?? null) }),
   /** The shared clock: whose it is, your offset to it and round trip (ms), how you hear the band, and the beat here. */
