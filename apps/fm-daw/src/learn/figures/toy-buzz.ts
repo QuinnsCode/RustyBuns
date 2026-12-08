@@ -88,7 +88,6 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
       g.gain.setValueAtTime(LEVEL, t + 1.5);
       g.gain.setTargetAtTime(0, t + 1.5, 0.04);
       o.connect(g);
-      o.stop(t + 1.8);
       osc = o;
       src = o;
     } else {
@@ -102,6 +101,8 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     }
     src.onended = done;
     src.start(t);
+    // a node may only be told when to stop after it is told when to start: the other way round throws
+    if (swing) src.stop(t + 1.8);
     return () => { src.onended = null; src.stop(); src.disconnect(); g.disconnect(); if (osc === src) osc = null; };
   });
   note(f, "Not to scale, and slowed right down: at a pitch of 110 the real cone moves out and in 110 times a second, only a few millimetres each way.");

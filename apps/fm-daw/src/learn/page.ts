@@ -103,6 +103,10 @@ function draw(l: ConceptLesson): HTMLElement {
   const checkS = section("check", "Check it on our gear"), go = el("a", "lc-go");
   go.href = l.check.href; go.append(icon(WRENCH), "Open it");
   checkS.append(el("p", undefined, l.check.say), go);
+  if (l.check.then) {
+    const then = el("a", "lc-go"); then.href = l.check.then.href; then.dataset.then = ""; then.append(icon(WRENCH), "Open it");
+    checkS.append(el("p", undefined, l.check.then.say), then);
+  }
 
   const close = el("section", "lc-close");
   close.dataset.part = "close";
@@ -229,7 +233,7 @@ function failed(h: Head): HTMLElement {
 const asked = check(oneOf([...CONCEPT_HEADS, ...EXPLORE_HEADS].map((h) => h.id)), new URLSearchParams(location.search).get("lesson"));
 const conceptHead = CONCEPT_HEADS.find((h) => h.id === asked), youngHead = EXPLORE_HEADS.find((h) => h.id === asked);
 const asHead = conceptHead ?? youngHead ?? null;
-let concept: ConceptLesson | null = null, young: ExploreLesson | null = null, broke = false;
+let concept: ConceptLesson | null = null, young: ExploreLesson | null = null, broke = false, ready = false;
 const shown = asHead ? frame(asHead) : missing();
 document.body.append(shown);
 if (asHead) document.title = `${asHead.title} · Qollab Studio Learn`;
@@ -244,6 +248,8 @@ const state = () => {
     figures: [...live].map(([host, f]) => ({ id: f.id, state: host.dataset.figure, stop: host.dataset.stop ?? null })),
     why: concept?.why.lesson ?? null,
     done: lesson ? learnDone().includes(lesson.id) : false,
+    // the lesson's body is on the page (#7460): false on the frame drawn from its head, on the failed card and on "No lesson here"
+    ready,
     failed: broke,
     still,
   };
@@ -251,11 +257,11 @@ const state = () => {
 const finishNow = () => { document.querySelector<HTMLButtonElement>("[data-finish]")?.click(); return state(); };
 Object.assign(window, { qlearn: { state, finish: finishNow } });
 addCommands([
-  { name: "qlearn_lesson", title: "This lesson's parts", group: "Qollab Studio", description: "The concept lesson on this page: its id, its parts in order, its figures (on, off or no-webgl, and the zoom's stop), the lesson one stop down, whether this browser finished it, and failed: its text didn't load.", execute: state },
+  { name: "qlearn_lesson", title: "This lesson's parts", group: "Qollab Studio", description: "The concept lesson on this page: its id, its parts in order, its figures (on, off or no-webgl, and the zoom's stop), the lesson one stop down, whether this browser finished it, ready: its body is on the page, and failed: its text didn't load.", execute: state },
   { name: "qlearn_finish", title: "Finish this lesson", group: "Qollab Studio", description: "Marks the lesson on this page done, as its last button does.", execute: finishNow },
 ]);
 mountPalette({ button: true, placeholder: "Lesson…" });
 
 // only the asked lesson's body loads, from its own file (#7441), into the frame drawn above
 const body = conceptHead ? conceptHead.body().then((l) => draw(concept = l)) : youngHead ? youngHead.body().then((l) => drawExplore(young = l)) : null;
-if (body && asHead) shown.replaceWith(await body.catch(() => { broke = true; return failed(asHead); }));
+if (body && asHead) { shown.replaceWith(await body.catch(() => { broke = true; return failed(asHead); })); ready = !broke; }
