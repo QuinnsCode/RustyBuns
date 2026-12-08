@@ -4,14 +4,20 @@
 // the Worker's token check: src/layout-store.ts) so it follows them to any device, and in this browser until that answers.
 // One guard for the page and the Worker. Pure: no DOM.
 import { arr, bool, check, obj, oneOf, or, str, type Of } from "@rustybuns/util/guard";
-import { PATHS, type PathId, type SectorId } from "./paths.ts";
+import type { PathId, SectorId } from "./paths.ts";
 
 /** The column's sections, in the order a new account sees them. */
 export const SECTIONS = ["favorites", "recent", "learn", "studio", "event"] as const;
 export type SectionId = (typeof SECTIONS)[number];
 /** How many apps Recent keeps. */
 export const RECENT_MAX = 10;
-const APPS = PATHS.map((p) => p.id);
+/** Each app and its lane, in PATHS order (src/paths.ts checks they agree). Kept here, not read off PATHS, so the Worker
+ *  checks a layout without bundling paths.ts and every Learn lesson it can load (#7456). */
+export const APP_SECTORS: readonly (readonly [PathId, SectorId])[] = [
+  ["learn", "learn"], ["planner", "studio"], ["daw", "studio"], ["instruments", "studio"], ["amps", "studio"],
+  ["builder", "studio"], ["speakers", "studio"], ["playground", "studio"], ["event", "event"],
+];
+const APPS = APP_SECTORS.map(([id]) => id);
 const apps = (max: number) => or(arr(oneOf(APPS), max, { drop: true }), []);
 const sections = or(arr(oneOf(SECTIONS), SECTIONS.length, { drop: true }), []);
 
@@ -66,4 +72,4 @@ export const isPinned = (l: Layout, p: Pick<Place, "kind" | "id">) => l.places.s
 
 /** The apps a section lists: the starred ones, the recent ones, or a lane's own. */
 export const appsIn = (l: Layout, s: SectionId): PathId[] =>
-  s === "favorites" ? l.favorites : s === "recent" ? l.recent : PATHS.filter((p) => p.sector === (s satisfies SectorId)).map((p) => p.id);
+  s === "favorites" ? l.favorites : s === "recent" ? l.recent : APP_SECTORS.filter(([, sector]) => sector === (s satisfies SectorId)).map(([id]) => id);

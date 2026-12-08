@@ -25,7 +25,7 @@ test.skipIf(!hasChrome)("open the electron lesson from its path, walk it to the 
     const href = await page<string>(`(() => { const d = document.querySelector('.lb-path[data-path="physics"]'); d.open = true; return d.querySelector('a[data-lesson="electron"]').getAttribute("href"); })()`);
     expect(href).toBe("/learn.html?lesson=electron");
     await load(chrome.cdp, tab, `${vite.url}${href.slice(1)}`, 0);
-    await until("the lesson page", "!!window.qlearn && window.qlearn.state().lesson === 'electron'");
+    await until("the lesson page", "!!window.qlearn?.state().ready && window.qlearn.state().lesson === 'electron'");
     expect(await page<string>(`document.querySelector("h1").textContent`)).toBe("What is an electron?");
     expect((await page<{ parts: string[] }>("qlearn.state()")).parts).toEqual(["wonder", "steps", "maths", "worked", "problems", "check", "close", "more"]);
     // the wonder is on screen, so its figure loads (a machine with no WebGL says so instead of breaking the page)
@@ -79,9 +79,11 @@ test.skipIf(!hasChrome)("on a 360 px touch phone the physics path never scrolls 
     const wide: string[] = [];
     for (const id of lessons) {
       await load(chrome.cdp, tab, `${vite.url}learn.html?lesson=${id}`, 0);
-      await waitFor(tab, `${id} loaded`, "!!window.qlearn", 30_000, undefined, 100);
-      // every answer open: a long one or a formula scrolls in its own box, never the page
-      const over = await page<number>(`(document.querySelectorAll(".lc details").forEach((d) => (d.open = true)), document.documentElement.scrollWidth - innerWidth)`);
+      await waitFor(tab, `${id} loaded`, "!!window.qlearn?.state().ready", 30_000, undefined, 100);
+      // every answer open: a long one or a formula scrolls in its own box, never the page; measured with the lesson's
+      // body on the page, not the frame drawn from its head alone (#7460)
+      const { over, parts } = await page<{ over: number; parts: number }>(`(document.querySelectorAll(".lc details").forEach((d) => (d.open = true)), { over: document.documentElement.scrollWidth - innerWidth, parts: qlearn.state().parts.length })`);
+      if (!parts) wide.push(`${id} measured with no body`);
       if (over > 0) wide.push(`${id} +${over}px`);
     }
     expect(wide).toEqual([]);
@@ -104,7 +106,8 @@ test.skipIf(!hasChrome)("an address that names no lesson says so and links back"
   const tab = await openTab(chrome.cdp, { w: 360, h: 740 });
   try {
     await load(chrome.cdp, tab, `${vite.url}learn.html?lesson=<b>nope`, 0);
-    await waitFor(tab, "the page", "!!window.qlearn", 30_000, undefined, 100);
+    await waitFor(tab, "the page", "!!document.querySelector('.lc-missing')", 30_000, undefined, 100);
+    expect(await tab.eval<boolean>("qlearn.state().ready")).toBe(false);
     expect(await tab.eval<string>(`document.querySelector("h1").textContent`)).toBe("No lesson here");
     expect(await tab.eval<string>(`document.querySelector(".lc-missing a").getAttribute("href")`)).toBe("/door.html");
   } finally { await tab.close(); }
@@ -131,8 +134,8 @@ test.skipIf(!hasChrome)("only the lesson page asks for a lesson's text, and only
     // the door's Learn board lists every lesson from its head alone; a tool page with the menu, likewise
     expect(await bodiesOn("door.html", "!!document.querySelector('.sector[data-sector=learn]')")).toEqual([]);
     expect(await bodiesOn("builder.html", "document.readyState === 'complete'")).toEqual([]);
-    expect(await bodiesOn("learn.html?lesson=ohms-law", "!!window.qlearn && window.qlearn.state().lesson === 'ohms-law'")).toEqual(["lessons/ohms-law.ts"]);
-    expect(await bodiesOn("learn.html?lesson=explore-resistor", "!!window.qlearn && window.qlearn.state().lesson === 'explore-resistor'")).toEqual(["explore/resistor.ts"]);
+    expect(await bodiesOn("learn.html?lesson=ohms-law", "!!window.qlearn?.state().ready && window.qlearn.state().lesson === 'ohms-law'")).toEqual(["lessons/ohms-law.ts"]);
+    expect(await bodiesOn("learn.html?lesson=explore-resistor", "!!window.qlearn?.state().ready && window.qlearn.state().lesson === 'explore-resistor'")).toEqual(["explore/resistor.ts"]);
   } finally { stop(); await tab.close(); }
 });
 
@@ -148,10 +151,11 @@ test.skipIf(!hasChrome)("a lesson whose text doesn't arrive says so, keeps Cmd+K
     expect(await page<string>(`document.querySelector(".lc-failed-say").textContent`)).toBe("This lesson didn't load. Try again.");
     expect(await page<string>(`document.querySelector(".lc-failed-row a").getAttribute("href")`)).toBe("/door.html");
     expect(await page<boolean>(`!!document.querySelector(".rb-pal-btn") && qlearn.state().failed`)).toBe(true);
+    expect(await page<boolean>("qlearn.state().ready")).toBe(false);
     // the connection is back: Try again loads the lesson
     await tab.call("Network.setBlockedURLs", { urls: [] });
     await page(`document.querySelector("[data-retry]").click()`);
-    await waitFor(tab, "the lesson after Try again", "!!window.qlearn && window.qlearn.state().lesson === 'ohms-law'", 30_000, undefined, 100);
+    await waitFor(tab, "the lesson after Try again", "!!window.qlearn?.state().ready && window.qlearn.state().lesson === 'ohms-law'", 30_000, undefined, 100);
     expect((await page<{ parts: string[] }>("qlearn.state()")).parts[0]).toBe("wonder");
   } finally { await tab.close(); }
 });
