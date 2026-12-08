@@ -8,6 +8,8 @@
 import { hear } from "../scope-tap.ts";
 import { CEILING } from "../engine/params.ts";
 import { speakers } from "../sound-card.ts";
+import { loadYou, setYou } from "../you-keep.ts";
+import { PEER_DEFAULT, PEER_STEPS } from "../you.ts";
 
 /** Where the bend starts, as a share of the ceiling: under it a signal passes as it is. */
 const KNEE = 0.7;
@@ -45,27 +47,18 @@ export function brickWall(ctx: AudioContext): AudioNode {
   return node;
 }
 
-/** The listener's steps for anyone else (dBFS): the band peaks at -1, so the default holds a full-scale shout to half of that. */
-export const PEER_STEPS = [-3, -6, -12, -18] as const;
-export const PEER_DEFAULT = -6;
-const KEY = "qollab-studio:peer-ceiling";
+export { PEER_DEFAULT, PEER_STEPS };
 
-/** The kept setting, or the default when there's none or it isn't one of the steps. */
-export function peerCeiling(stored: string | null): number {
-  const n = Number(stored);
-  return stored !== null && PEER_STEPS.some((s) => s === n) ? n : PEER_DEFAULT;
-}
-
-/** The Esc menu's "Loudest anyone else can be" select: filled with the steps, kept in this browser, `changed` on a pick. */
+/** You > Sound's "Loudest" select: filled with the steps, kept with your own settings (you-keep.ts), `changed` on a pick. */
 export function peerCeilingSetting(select: HTMLElement, changed: (db: number) => void): () => number {
-  let db = PEER_DEFAULT;
-  try { db = peerCeiling(localStorage.getItem(KEY)); } catch { /* no storage */ }
+  let db: number = loadYou().ceiling;
   if (!(select instanceof HTMLSelectElement)) return () => db;
   const names: Record<(typeof PEER_STEPS)[number], string> = { [-3]: "Loud", [-6]: "Under the band", [-12]: "Quiet", [-18]: "Whisper" };
   select.replaceChildren(...PEER_STEPS.map((s) => new Option(`${names[s]} (${s} dB)`, String(s), false, s === db)));
   select.onchange = () => {
-    db = peerCeiling(select.value);
-    try { localStorage.setItem(KEY, String(db)); } catch { /* this visit only */ }
+    const step = PEER_STEPS.find((s) => s === Number(select.value)) ?? PEER_DEFAULT;
+    db = step;
+    setYou({ ceiling: step });
     changed(db);
   };
   return () => db;

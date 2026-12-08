@@ -623,7 +623,7 @@ export class Lessons {
     if (!isLesson(id)) return { ok: false, why: `no lesson ${id}` };
     const kit = KITS[id];
     if (id === "crossover") {
-      if (this.xo?.rig() !== LESSON_RIG) return { ok: false, why: "This one is on the tri-amp stack out of doors: in Desert Gathering, pick it in Settings, The gathering" };
+      if (this.xo?.rig() !== LESSON_RIG) return { ok: false, why: "This one is on the tri-amp stack out of doors: in Desert Gathering, pick it in Room (the owner's)" };
       if (!this.xo.set(lessonStart())) return { ok: false, why: "Turn the speakers up first: the crossover is the amps'" };
       this.xo.setSubAhead(SUB_AHEAD_M);
     } else if (kit) {

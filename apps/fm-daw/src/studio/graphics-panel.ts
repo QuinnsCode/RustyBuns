@@ -1,4 +1,4 @@
-// The page side of the graphics settings (graphics.ts, #6475): Settings' Graphics tab, a Cmd+K command (and WebMCP
+// The page side of the graphics settings (graphics.ts, #6475): You > Look's graphics, a Cmd+K command (and WebMCP
 // tool) for each knob, and the watch that feeds music first's step-down rule from the frames and the audio clock.
 import type { Command } from "@rustybuns/util/commands";
 import { check, int, num, obj, oneOf } from "@rustybuns/util/guard";
@@ -48,7 +48,7 @@ function col(title: string, ...kids: HTMLElement[]) {
   return c;
 }
 
-/** Fill Settings' Graphics tab: the presets as rows, the knobs as chips, music first vs picture first. */
+/** Fill You > Look's graphics: the presets as rows, the knobs as chips, music first vs picture first. */
 export function renderGraphics(presets: HTMLElement, knobs: HTMLElement, d: GraphicsDeps, row: (name: string, line: string, on: boolean, pick: () => void) => HTMLElement) {
   const g = d.now(), set = (change: Partial<Omit<Graphics, "preset">>) => d.set(tweak(g, change));
   presets.replaceChildren(...PRESETS.map((p) => row(p[0]!.toUpperCase() + p.slice(1), PRESET_LINES[p], g.preset === p, () => d.set(preset(p, g.priority)))));

@@ -12,8 +12,8 @@ export type SignalKind = "button" | "range" | "dial" | "jog" | "readout" | "plat
 /** A signal: an id that never changes, its kind, and its name in words (the tray's chip, a MIDI tag). */
 type SignalSpec = readonly (readonly [string, SignalKind, string])[];
 
-/** The smallest a control may be pulled, face px. */
-export const MIN_SIDE = 12;
+/** The smallest a control may be pulled, face px: under the mixer's 8 px meters, which its default must pass. */
+export const MIN_SIDE = 6;
 
 /** Where one signal sits on a face, face px. */
 export type Slot<Id extends string = string> = { signal: Id; x: number; y: number; w: number; h: number };
@@ -59,6 +59,8 @@ export function surface<const S extends SignalSpec>(o: { key: string; signals: S
   const Slot: Guard<Slot<Id>> = (v) => { const { signal, x, y, w, h } = Raw(v); if (!isId(signal)) throw new Bad("a signal on this face", ["signal"]); return { signal, x, y, w, h }; };
   const Layout: Guard<Layout<Id>> = arr(Slot, ids.length);
   const defaults: Layout<Id> = o.layout.map(([signal, x, y, w, h]) => ({ signal, x, y, w, h }));
+  // a default its own guard turns away would make every edit read back as the default: say so at load instead
+  if (!check(Layout, defaults)) throw new Error(`the ${o.key} surface's default layout fails its own guard`);
   const spec = (id: Id) => signals.find((s) => s[0] === id)!;
   return {
     key: o.key, ids, w: W, h: H, Layout, defaults,

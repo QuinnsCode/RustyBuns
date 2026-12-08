@@ -54,15 +54,13 @@ test.skipIf(!hasChrome)("move channel 2's fader in Edit layout, reload: it stays
     return a === r() && !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest("${FADER} .dj-grip");
   })()`);
   const here = await box(FADER), at = { x: here.x + here.w / 2, y: here.y + here.h / 2 }, k = await scale();
-  // every pointer event the page sees from here, so a drag that moves nothing says which event never came
-  await page(`(() => { window.__ev = []; for (const t of ["pointerdown", "pointermove", "pointerup", "pointercancel", "gotpointercapture", "lostpointercapture"]) document.addEventListener(t, (e) => { if (window.__ev.length < 24) window.__ev.push(\`\${t} \${e.target.className || e.target.tagName} \${e.target.closest?.("[data-signal]")?.dataset.signal ?? ""} \${e.defaultPrevented ? "prevented" : ""}\`); }, true); })()`);
   // 60 face px right, 40 down, in screen px at this scale
   await mouse("mousePressed", at.x, at.y);
   for (let i = 1; i <= 6; i++) await mouse("mouseMoved", at.x + 10 * k * i, at.y + (40 / 6) * k * i);
   await mouse("mouseReleased", at.x + 60 * k, at.y + 40 * k);
   expect(await fader()).toBe(level);
   await waitFor(tab, "the move kept in the layout", `${kept}.x > ${def.x + 40}`, STEP,
-    `({ kept: ${kept}, scale: document.querySelector(".mx .dj-face").getBoundingClientRect().width / ${MIXER.w}, under: document.elementFromPoint(${at.x}, ${at.y})?.className, editing: qdecks.editMixer(), left: document.querySelector("${FADER}").style.left, events: window.__ev })`);
+    `({ kept: ${kept}, scale: document.querySelector(".mx .dj-face").getBoundingClientRect().width / ${MIXER.w}, under: document.elementFromPoint(${at.x}, ${at.y})?.className, editing: qdecks.editMixer(), left: document.querySelector("${FADER}").style.left })`);
   await click(".mx .dj-edit");
   expect(await page<boolean>("qdecks.editMixer()")).toBe(false);
 
@@ -79,6 +77,11 @@ test.skipIf(!hasChrome)("move channel 2's fader in Edit layout, reload: it stays
   for (let i = 1; i <= 6; i++) await mouse("mouseMoved", cx, top + 30 * i);
   await mouse("mouseReleased", cx, top + 180);
   await until("channel 2 turned down", `qdecks.state().channels[1].fader < ${level - 0.2}`);
+});
+
+test("a fader moved on the mixer reads back where it was put, its 8 px meters and all", () => {
+  const moved = MIXER.place(MIXER.defaults, "ch2-fader", { x: 226, y: 426, w: 24, h: 286 });
+  expect(MIXER.layoutOf(moved).find((s) => s.signal === "ch2-fader")).toEqual({ signal: "ch2-fader", x: 226, y: 426, w: 24, h: 286 });
 });
 
 test("a mixer layout of the wrong shape reads as today's face; a signal twice keeps the first", () => {
