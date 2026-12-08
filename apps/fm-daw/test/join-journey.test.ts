@@ -11,7 +11,12 @@ import { DOOR } from "../src/paths.ts";
 setDefaultTimeout(180_000);
 useBrowser();
 
-const LOGIN = JSON.stringify({ name: "Ada", email: "ada@b.test", token: "x" });
+// a token the page reads as fresh for a day (eqosys.ts `fresh` peeks its exp; nothing here checks the signature), so
+// the page asks the account: a bare "x" reads as expired and the join never hears from it
+const now = Math.floor(Date.now() / 1000);
+const claims = { iss: "http://127.0.0.1:9", aud: "qollab-studio", sub: "ada", email: "ada@b.test", name: "Ada", source: "password", access: [], iat: now, exp: now + 86_400 };
+const TOKEN = `e30.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.x`;
+const LOGIN = JSON.stringify({ name: "Ada", email: "ada@b.test", token: TOKEN });
 const ACCOUNT = "test:you-account", WALKED = "test:walked";
 // before every page: the account's /you (a fresh record until the page puts one), and a walk into the jam room noted, not loaded
 const FAKE = `(() => {
