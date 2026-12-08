@@ -2237,7 +2237,7 @@ addCommands([
 ]);
 // the logo menu holds Sources, the mixer and the decks; sat down, the dock holds the seat's buttons and the instrument's own
 const peopleBtn = document.getElementById("social-open");
-if (here && peopleBtn) curated = curateStudio({ shell: qs, room: [$("sources-open"), $("desk-open"), decksBtn], plug: (input) => void guitar(input), take: takeBar.el, seat: $("seat"), main: $("source-near"), people: peopleBtn, heard: $("heard") });
+if (here && peopleBtn) curated = curateStudio({ shell: qs, room: [$("sources-open"), $("desk-open"), decksBtn, states.button], plug: (input) => void guitar(input), take: takeBar.el, seat: $("seat"), main: $("source-near"), people: peopleBtn, heard: $("heard") });
 
 function menu() { if (phase !== "play") seatBar.sync(false); states.button.hidden = phase !== "play" || !here; social?.show(phase === "play"); tune.show(!!here && phase === "play"); decksBtn.hidden = phase !== "play"; way.fold(phase === "play"); $("menu").hidden = phase === "play" || !!settings?.isOpen() || states.paused; door(); people(); invites(); if (phase === "menu") void refreshHub(); }
 /** The room has a password and turned this page away for it (world.ts locked): the entry panel asks for it. */

@@ -6,7 +6,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab, until } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, noDraws, useBrowser, vite } from "./browser-kit.ts";
 
-setDefaultTimeout(240_000); // the jam room is a 3D scene, drawn in software on CI's runners, three times
+setDefaultTimeout(240_000); // slow: the jam room is a 3D scene, drawn in software on CI's runners, three times
 useBrowser();
 
 // a return visit: the key strip and the first-time card have had theirs (help.ts)
@@ -41,7 +41,7 @@ for (const [name, w, h] of [["phone", 390, 844], ["tablet", 820, 1180], ["laptop
       await page(`document.querySelector(".qs-logo-menu").click()`);
       await until(tab, `qjam.screen().menu`, "the menu open");
       expect(await page<string[]>(`qjam.screen().apps`)).toEqual(["amps", "builder", "daw", "instruments", "speakers", "planner"]);
-      expect(await page<boolean>(`!!document.querySelector(".qs-pm-jam #take-bar .tb-keep") && !!document.querySelector(".qs-panel #sources-open")`)).toBe(true);
+      expect(await page<boolean>(`!!document.querySelector(".qs-pm-jam #take-bar .tb-keep") && !!document.querySelector(".qs-panel #sources-open") && !!document.querySelector(".qs-panel .rs-pause-btn")`)).toBe(true);
       expect(await page<boolean>(WIDE)).toBe(true);
       await page(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
       await until(tab, `!qjam.screen().menu`, "the menu shut");

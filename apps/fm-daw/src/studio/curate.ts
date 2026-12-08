@@ -22,7 +22,7 @@ export const STATUS_MS = 4_000;
 
 export interface CurateParts {
   shell: Shell;
-  /** This room's tools for "In this room": Sources, the mixer, the decks (their own buttons, moved in). */
+  /** This room's tools for "In this room": Sources, the mixer, the decks, Pause (their own buttons, moved in). */
   room: HTMLElement[];
   /** Plug in (or pull out) your mic or guitar: the menu's tiles while there's no dock. */
   plug: (input: "mic" | "guitar") => void;
@@ -63,6 +63,8 @@ export function curateStudio(p: CurateParts) {
     return b;
   };
   const mic = tile("mic", "Mic", "mic", () => p.plug("mic")), guitar = tile("guitar", "Guitar", "guitar", () => p.plug("guitar"));
+  // an icon-only button (the pause button) gets its name under the icon, like the rest
+  for (const e of p.room) if (!e.textContent?.trim()) e.append(Object.assign(document.createElement("span"), { textContent: e.getAttribute("aria-label") ?? "" }));
   for (const e of p.room) { e.classList.add("qs-tile"); e.addEventListener("click", () => menu.open(false)); }
   tiles.append(...p.room, mic, guitar);
   roomSec.append(tiles);

@@ -144,7 +144,7 @@ function logoMenu(bar: HTMLElement, slot: (s: Slot) => HTMLElement, palette: Pal
     panel.hidden = !on; button.setAttribute("aria-expanded", String(on));
     for (const f of toggles) f(on);
   };
-  button.addEventListener("click", (e) => { e.stopPropagation(); show(panel.hidden); });
+  button.addEventListener("click", (e) => { e.stopPropagation(); show(!!panel.hidden); });
   // a click on the room (or anywhere else) closes it; a link or button inside that leaves for elsewhere closes it too
   document.addEventListener("pointerdown", (e) => { const t = e.target instanceof Node ? e.target : null; if (!panel.hidden && t && !panel.contains(t) && !button.contains(t)) show(false); }, true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) { e.stopPropagation(); show(false); } }, true);
