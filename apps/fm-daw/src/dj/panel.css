@@ -46,6 +46,14 @@
 /* a word from the decks, over the bottom edge for a few seconds */
 .dj-note { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 4; margin: 0; max-width: calc(100% - 32px); padding: 6px 12px; border-radius: 8px; background: var(--dj-well); color: var(--qs-main-text); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); pointer-events: none; }
 .dj-note:empty { display: none; }
+/* the way out, at the bottom right: Leave the decks, and the in-page "Leave the decks?" that takes its place */
+.dj-foot { flex: none; display: flex; justify-content: flex-end; align-items: center; min-height: 32px; }
+#dj .dj-leave[hidden], .dj-ask[hidden] { display: none; }
+.dj-ask { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.dj-ask span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.dj-ask b { font-weight: 600; }
+.dj-ask small { font-size: inherit; color: var(--dj-dim); }
+#dj .dj-ask-leave { background: var(--qs-main); border-color: var(--qs-main); color: var(--qs-on-main); }
 /* the close-up, both decks on one time scale, and its zoom */
 .dj-zoombox { position: relative; flex: none; }
 .dj-zoom { width: 100%; height: clamp(100px, 18vh, 200px); border-radius: 8px; background: var(--qs-bg); display: block; touch-action: pan-y; }
@@ -124,6 +132,12 @@
   .dj-row > * { flex: 0 0 100%; box-sizing: border-box; scroll-snap-align: center; scroll-snap-stop: always; }
   .dj-deck { overflow: visible; }
   .dj-video { max-height: none; }
+  /* the bottom bar: Leave stays in reach as the page scrolls */
+  .dj-foot { position: sticky; bottom: -6px; margin: 0 -8px -6px; padding: 6px 8px; background: var(--dj-bg); border-top: 1px solid var(--dj-line); }
+  #dj .dj-leave { flex: 1; }
+  /* the question over its answer, each on its own line */
+  .dj-ask { flex: 1; }
+  .dj-ask span { flex: 1; display: flex; flex-direction: column; }
 }
 @media (max-height: 820px) and (min-width: 900px) {
   .dj-zoom { height: clamp(84px, 14vh, 120px); }

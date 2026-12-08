@@ -1394,6 +1394,17 @@ Each QDJs deck is a control surface. Press **Edit layout** (the pencil over a de
 
 </details>
 
+### Leave the QDJs decks
+
+**Leave the decks** sits at the bottom right of the decks. On a phone it is a bar along the bottom that stays in reach as you scroll. Press it and the page asks "Leave the decks? Your music keeps playing.", with **Leave** and **Stay**. Esc and the × at the top ask the same question. A second Esc, or Enter, leaves, so you can leave from the keyboard quickly.
+
+<details><summary>More</summary>
+
+- Leaving only hides the decks. A playing deck plays on, and in a room the PA still carries it. The ask is in the page, never a browser dialog (`asking` in `apps/fm-daw/src/dj/panel.ts`).
+- `test/dj-leave-page.test.ts` presses Leave, then Stay, then Leave and Leave, and then Esc twice.
+
+</details>
+
 ### Build your own mixer face on the QDJs
 
 The Qone mixer is a control surface too. Press **Edit layout** (the pencil over the mixer) and its controls stop working while you move them. Drag one to move it, pull its corner to resize it, or press its × to take it off. Take it back from the tray, as on the decks. **Reset** brings back the mixer as it was. The mixer's layout is its own, kept on your account when you are signed in and in this browser when you are not. On a phone the mixer is scaled to the screen's width, and the page scrolls down.
