@@ -188,8 +188,20 @@ function drawColumn() {
   toggle.querySelector("span")!.textContent = layout.icons ? "Show names" : "Just icons";
   const box = $(".gr-sections");
   box.replaceChildren();
-  for (const s of layout.order) box.append(icons ? master(s) : section(s));
+  for (const s of layout.order) {
+    const ids = listed(s, icons);
+    if (!arranging && !ids.length && (s === "favorites" || s === "recent")) continue; // an empty Favorites or Recent stays out of the way until Arrange
+    box.append(icons ? master(s) : section(s, ids));
+  }
   if (fly.open && flying) drawFly(flying);
+}
+/** A section's apps as the column lists them. Named, Recent leaves out an app its own section already shows below it
+ *  (open, not folded), so nothing is listed twice; as icons each section is one button, so Recent keeps them all. */
+function listed(s: SectionId, icons: boolean): PathId[] {
+  const ids = appsIn(layout, s);
+  if (s !== "recent" || icons) return ids;
+  const below = layout.order.slice(layout.order.indexOf("recent") + 1).filter((b) => !layout.folded.includes(b));
+  return ids.filter((id) => !below.some((b) => appsIn(layout, b).includes(id)));
 }
 /** A whole section as one button, turned over (in its colour, the rune cut black): it opens the section's apps. */
 function master(s: SectionId): HTMLButtonElement {
@@ -200,18 +212,17 @@ function master(s: SectionId): HTMLButtonElement {
   b.addEventListener("click", () => { drawFly(s); fly.showModal(); });
   return b;
 }
-function section(s: SectionId): HTMLElement {
-  const say = SAY[s], ids = appsIn(layout, s), shut = layout.folded.includes(s);
+function section(s: SectionId, ids: PathId[]): HTMLElement {
+  const say = SAY[s], shut = layout.folded.includes(s);
   const sec = document.createElement("section");
   sec.className = `gr-sec${shut ? " shut" : ""}`; sec.dataset.sec = s;
   sec.innerHTML = arranging
     ? `<div class="gr-head" draggable="true"><span class="grip">${svg(GRIP)}</span>
-    <button class="fold" type="button" aria-expanded="${!shut}"><b></b><small></small>${svg(DOWN)}</button>
+    <button class="fold" type="button" aria-expanded="${!shut}"><b></b>${svg(DOWN)}</button>
     <button class="mv" type="button" data-by="-1">${svg(UP)}</button><button class="mv" type="button" data-by="1">${svg(DOWN)}</button></div><ul></ul>`
-    : `<div class="gr-head"><button class="fold" type="button" aria-expanded="${!shut}"><b></b><small></small>${svg(DOWN)}</button></div><ul></ul>`;
+    : `<div class="gr-head"><button class="fold" type="button" aria-expanded="${!shut}"><b></b>${svg(DOWN)}</button></div><ul></ul>`;
   const fold = sec.querySelector<HTMLButtonElement>(".fold")!;
   fold.querySelector("b")!.textContent = say.word;
-  fold.querySelector("small")!.textContent = s === "recent" ? "last 10" : String(ids.length);
   fold.title = `${shut ? "Open" : "Fold"} ${say.word}`;
   fold.addEventListener("click", () => arrange(folded(layout, s)));
   for (const mv of sec.querySelectorAll<HTMLButtonElement>(".mv")) {
@@ -254,7 +265,7 @@ const fly = $<HTMLDialogElement>(".gr-fly");
 let flying: SectionId | null = null;
 function drawFly(s: SectionId) {
   flying = s;
-  const say = SAY[s], ids = appsIn(layout, s);
+  const say = SAY[s], ids = listed(s, true);
   fly.querySelector("h2")!.innerHTML = `${runeButton(say.rune, 30, true)}<span class="lb"></span>`;
   fly.querySelector("h2 .lb")!.textContent = say.word;
   fly.querySelector("ul")!.replaceChildren(...(ids.length ? ids.map(appRow) : [emptyRow(s)]));
@@ -579,6 +590,7 @@ void pull(); void loadSaved(); void loadRooms(); void drawOnNow();
 const harness = {
   state: () => ({
     icons: iconsNow(), arranging: root.classList.contains("arranging"),
+    column: [...root.querySelectorAll<HTMLElement>(".gr-sections > [data-sec]")].map((el) => el.dataset.sec ?? ""),
     sections: layout.order.map((s) => ({ id: s, folded: layout.folded.includes(s), apps: [...root.querySelectorAll<HTMLElement>(`.gr-sec[data-sec="${s}"] .app`)].map((a) => a.dataset.app ?? "") })),
     masters: [...root.querySelectorAll<HTMLElement>(".gr-master")].map((b) => b.dataset.sec ?? ""),
     fly: fly.open ? { section: flying, apps: [...fly.querySelectorAll<HTMLElement>(".app")].map((a) => a.dataset.app ?? "") } : null,
