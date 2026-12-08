@@ -1128,6 +1128,17 @@ The Tour is a set of pages that show Qollab Studio to someone new, one page for 
 
 </details>
 
+### The Qollab Studio Tour: Every dimension
+
+The Tour page "Every dimension" plays one guitar riff and shows it five ways at once: the wave on a scope, its pitches as bars, the current through a distortion pedal's clipping diodes, a 3D room where a speaker pushes rings of air, and two avatars, you on guitar and a friend nodding to the beat. Each view has a switch. Turn up Drive and watch all five change on the same note; tap Play the riff to hear it. Below the hero, one stop goes deeper on each view with a Learn toy and a link to its lesson, and the page ends in the jam room.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/every-dimension.ts`. The hero is the Learn figure `riff-five` (`src/learn/figures/riff-five.ts`): sixteen notes at 112 BPM through Q Dist's clipper, 1 kΩ into two 1N4148s solved with the solver's own diode. The sound is the same curve as a WaveShaper. Presets: `data-views` and `data-drive`.
+- The room and avatars (`riff-room.ts`) load only when Room or Players is on. The bodies are the studio's own (`src/studio/figure.ts`). The journey test is `test/tour-every-dimension.test.ts`.
+
+</details>
+
 ### Tour: Why it sounds like that
 
 A Tour page about an amp's voice: soft and hard clipping, the tone stack, and the tube output stage. For each one you bend a curve with a knob, then hear it on a real tube amp. The amp is Q Amp's own Q Brit 3 or Q Triple head, worked out sample by sample: a guitar riff goes through its tubes, tone stack, power tubes and cabinet. Tap Play, turn Gain, and the held note grows corners and its overtones climb. Turn Bass, Mid or Treble and the bars bend the way the tone curve did. Turn up Master at low gain and the level stops climbing as the power tubes run out of swing. It ends with "Open Q Amp". Open it at `/tour.html?page=why-it-sounds` or from the Tour's index.
@@ -1388,6 +1399,18 @@ Every Qollab Studio page with the top bar has one chip in the top-right corner: 
 - The show name has 3 to 8 letters. Until you pick one, the chip shows the first 8 letters of your name. On a phone, the chip shows only your initial.
 - The settings that had their own keys before (light or dark, font, music and crowd levels, voice ceiling, graphics) are read in once and then deleted.
 - `qjam.you()` reads or opens the menu. `test/you-menu-journey.test.ts` opens it, moves the music level, reloads, and checks that the level is still set.
+
+</details>
+
+### The studio room shows one thing at a time; the logo holds the menus
+
+In the studio room, walking around shows only the Qollab logo at the top left, the faces of who is here and your You chip at the top right, and one prompt at the bottom ("E or click: sit at the bass synth"). Press the logo to open one panel with everything else: the apps as candy bars, this room's tools (Sources, Mixer, Decks, Mic, Guitar), Keep that and Record, the room switch, the Green Room and search, then Sound, Settings and Keys. Esc or a click on the room closes it. Sit at an instrument and a small dock comes up at the bottom with the instrument's name, your mic and guitar, the instrument's own button and Keep that / Record. Stand up and it goes.
+
+<details><summary>More</summary>
+
+- The room clock is hidden until the last 15 minutes, then shows at the top in clay. The key hints show on your first visit only; after that they are behind `?`. A status line fades 4 seconds after it changes. The account is in You > Character, sign-out too, so your name shows once.
+- The candy bar is one shared card (`apps/fm-daw/src/candy-bar.ts`): the app's name, its rune and three dots in its colour, what it does, a mini picture, and a graphite to clay or pine teal wipe that slides on hover.
+- The logo menu is `mountShell({ menu })` in `src/shell.ts`; other pages keep their bar. `src/studio/curate.ts` moves the room's own buttons into the menu and the dock. `qjam.screen()` reads it; `test/studio-screen.test.ts` walks, opens the menu, sits and stands at a phone's, a tablet's and a laptop's size.
 
 </details>
 

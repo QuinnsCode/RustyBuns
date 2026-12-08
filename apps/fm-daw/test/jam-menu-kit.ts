@@ -95,6 +95,8 @@ async function wayIn(tab: Awaited<ReturnType<typeof openTab>>, w: number, h: num
   // first, #5880), and playing closes it again
   const doors = () => page<string[]>(`[...document.querySelectorAll("#qs-way a")].filter((e) => e.getClientRects().length).map((a) => a.dataset.to)`);
   expect(await doors()).toEqual([]);
+  // the studio keeps the pill in its logo menu (shell.ts, #7512): open that first
+  await page(`(document.querySelector(".qs-logo-menu[aria-expanded=false]")?.click(), 1)`);
   await page(`(document.querySelector("#qs-way [aria-current]").click(), 1)`);
   const open = await doors();
   expect(open.length).toBe(Object.keys(PLACES).length - 1);

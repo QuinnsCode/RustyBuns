@@ -1,7 +1,7 @@
 // The Green Room: where a signed-in person lands on /door.html instead of the three-lane front door (src/front.ts,
 // still there signed out and as "Full map", ?map=1). On the left every app in a column, each a black button with its
 // rune (src/runes.ts): Favorites (star any app), Recent (the last ten opened), then Learn, Studio and Event. Each
-// section folds and moves (drag its head, or its arrows); folded down to icons, the column is one coloured button per
+// section folds; Arrange (top of the column) lets them move (drag a head, or its arrows), and Done locks them again. Folded down to icons, the column is one coloured button per
 // section that opens that section's apps. In the middle, a tab per part of the game, picked on the rail at the right:
 // Home (your places: your studio, then the apps, rooms and saved things you pinned, each with a small picture of it),
 // Learn (the course as a trail), Build (your saved things on shelves) and Event (host a night or join one). Any tab
@@ -52,6 +52,7 @@ const PIN = '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2
 const PLUS = '<path d="M5 12h14"/><path d="M12 5v14"/>';
 const FLAG = '<path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/>';
 const X = '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>';
+const SORT = '<path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/>', CHECK = '<path d="M20 6 9 17l-5-5"/>';
 const PALETTE = '<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>';
 
 const TAB_SAY: Record<TabId, { word: string; rune: RuneId; title: string }> = {
@@ -65,6 +66,7 @@ const root = document.createElement("div");
 root.id = "green";
 root.innerHTML = `
 <nav class="gr-nav" aria-label="Apps">
+  <div class="gr-tools"><button class="gr-arrange" type="button" aria-pressed="false"></button></div>
   <div class="gr-sections"></div>
   <div class="gr-foot">
     <span class="gr-saved">${svg(CLOUD)}<span>Saved to your account</span></span>
@@ -169,17 +171,37 @@ const narrow = matchMedia("(max-width: 720px)");
 const iconsNow = () => layout.icons || narrow.matches;
 narrow.addEventListener("change", () => drawColumn());
 let dragging: SectionId | null = null;
+/** The column stands still until you press Arrange: then each head shows its grip and arrows, and Done puts them away.
+ *  Each visit opens locked. */
+let arranging = false;
 function drawColumn() {
   const icons = iconsNow();
   root.classList.toggle("icons", icons);
+  root.classList.toggle("arranging", arranging && !icons);
+  const arr = $<HTMLButtonElement>(".gr-arrange"), on = arranging && !icons;
+  arr.setAttribute("aria-pressed", String(on));
+  arr.title = on ? "Done arranging" : "Arrange the column";
+  arr.innerHTML = `${svg(on ? CHECK : SORT, 16)}<span>${on ? "Done" : "Arrange"}</span>`;
   const toggle = $<HTMLButtonElement>(".gr-icons");
   toggle.setAttribute("aria-pressed", String(layout.icons));
   toggle.title = layout.icons ? "Show names" : "Just icons";
   toggle.querySelector("span")!.textContent = layout.icons ? "Show names" : "Just icons";
   const box = $(".gr-sections");
   box.replaceChildren();
-  for (const s of layout.order) box.append(icons ? master(s) : section(s));
+  for (const s of layout.order) {
+    const ids = listed(s, icons);
+    if (!arranging && !ids.length && (s === "favorites" || s === "recent")) continue; // an empty Favorites or Recent stays out of the way until Arrange
+    box.append(icons ? master(s) : section(s, ids));
+  }
   if (fly.open && flying) drawFly(flying);
+}
+/** A section's apps as the column lists them. Named, Recent leaves out an app its own section already shows below it
+ *  (open, not folded), so nothing is listed twice; as icons each section is one button, so Recent keeps them all. */
+function listed(s: SectionId, icons: boolean): PathId[] {
+  const ids = appsIn(layout, s);
+  if (s !== "recent" || icons) return ids;
+  const below = layout.order.slice(layout.order.indexOf("recent") + 1).filter((b) => !layout.folded.includes(b));
+  return ids.filter((id) => !below.some((b) => appsIn(layout, b).includes(id)));
 }
 /** A whole section as one button, turned over (in its colour, the rune cut black): it opens the section's apps. */
 function master(s: SectionId): HTMLButtonElement {
@@ -190,16 +212,17 @@ function master(s: SectionId): HTMLButtonElement {
   b.addEventListener("click", () => { drawFly(s); fly.showModal(); });
   return b;
 }
-function section(s: SectionId): HTMLElement {
-  const say = SAY[s], ids = appsIn(layout, s), shut = layout.folded.includes(s);
+function section(s: SectionId, ids: PathId[]): HTMLElement {
+  const say = SAY[s], shut = layout.folded.includes(s);
   const sec = document.createElement("section");
   sec.className = `gr-sec${shut ? " shut" : ""}`; sec.dataset.sec = s;
-  sec.innerHTML = `<div class="gr-head" draggable="true"><span class="grip">${svg(GRIP)}</span>
-    <button class="fold" type="button" aria-expanded="${!shut}"><b></b><small></small>${svg(DOWN)}</button>
-    <button class="mv" type="button" data-by="-1">${svg(UP)}</button><button class="mv" type="button" data-by="1">${svg(DOWN)}</button></div><ul></ul>`;
+  sec.innerHTML = arranging
+    ? `<div class="gr-head" draggable="true"><span class="grip">${svg(GRIP)}</span>
+    <button class="fold" type="button" aria-expanded="${!shut}"><b></b>${svg(DOWN)}</button>
+    <button class="mv" type="button" data-by="-1">${svg(UP)}</button><button class="mv" type="button" data-by="1">${svg(DOWN)}</button></div><ul></ul>`
+    : `<div class="gr-head"><button class="fold" type="button" aria-expanded="${!shut}"><b></b>${svg(DOWN)}</button></div><ul></ul>`;
   const fold = sec.querySelector<HTMLButtonElement>(".fold")!;
   fold.querySelector("b")!.textContent = say.word;
-  fold.querySelector("small")!.textContent = s === "recent" ? "last 10" : String(ids.length);
   fold.title = `${shut ? "Open" : "Fold"} ${say.word}`;
   fold.addEventListener("click", () => arrange(folded(layout, s)));
   for (const mv of sec.querySelectorAll<HTMLButtonElement>(".mv")) {
@@ -230,13 +253,19 @@ function section(s: SectionId): HTMLElement {
   return sec;
 }
 $(".gr-icons").addEventListener("click", () => arrange({ ...layout, icons: !layout.icons }));
+// Arrange from icons first brings the names back, since only the named column moves
+$(".gr-arrange").addEventListener("click", () => {
+  if (iconsNow()) { arranging = true; if (layout.icons) return arrange({ ...layout, icons: false }); }
+  else arranging = !arranging;
+  drawColumn();
+});
 
 // the section's apps over the page, from its button in icons mode
 const fly = $<HTMLDialogElement>(".gr-fly");
 let flying: SectionId | null = null;
 function drawFly(s: SectionId) {
   flying = s;
-  const say = SAY[s], ids = appsIn(layout, s);
+  const say = SAY[s], ids = listed(s, true);
   fly.querySelector("h2")!.innerHTML = `${runeButton(say.rune, 30, true)}<span class="lb"></span>`;
   fly.querySelector("h2 .lb")!.textContent = say.word;
   fly.querySelector("ul")!.replaceChildren(...(ids.length ? ids.map(appRow) : [emptyRow(s)]));
@@ -560,7 +589,8 @@ void pull(); void loadSaved(); void loadRooms(); void drawOnNow();
 // ---- the harness: what the page shows, in words, for the journey test and `bun run probe` ----
 const harness = {
   state: () => ({
-    icons: iconsNow(),
+    icons: iconsNow(), arranging: root.classList.contains("arranging"),
+    column: [...root.querySelectorAll<HTMLElement>(".gr-sections > [data-sec]")].map((el) => el.dataset.sec ?? ""),
     sections: layout.order.map((s) => ({ id: s, folded: layout.folded.includes(s), apps: [...root.querySelectorAll<HTMLElement>(`.gr-sec[data-sec="${s}"] .app`)].map((a) => a.dataset.app ?? "") })),
     masters: [...root.querySelectorAll<HTMLElement>(".gr-master")].map((b) => b.dataset.sec ?? ""),
     fly: fly.open ? { section: flying, apps: [...fly.querySelectorAll<HTMLElement>(".app")].map((a) => a.dataset.app ?? "") } : null,

@@ -1,5 +1,6 @@
 // The jam room's "What you can do here" card and the key strip by the hint (#5395), both drawn from actions.ts.
-// The card opens with ?, from the menu, and by itself the first time you walk in; the strip changes with where you are.
+// The card opens with ?, from the menu, and by itself the first time you walk in; the strip changes with where you are,
+// and shows on your first visit only (#7512): after that the keys sit behind ?.
 import "./help.css";
 import { icon } from "../amp/icons.ts";
 import { NOT_YET, card, strip, type Action } from "./actions.ts";
@@ -7,6 +8,8 @@ import { LESSONS, type LessonId } from "./lessons.ts";
 import type { SpotKind } from "./room.ts";
 
 const SEEN = "qs-help-seen";
+/** The key strip has had its visit in this browser. */
+export const STRIP_SEEN = "qs-keystrip-seen";
 const ISSUES = "https://github.com/QuinnsCode/RustyBuns/issues/";
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
@@ -34,6 +37,10 @@ export function mountHelp(o: { parent: HTMLElement; hint: HTMLElement; seat: () 
   box.addEventListener("click", (e) => { if (e.target === box) close(); });
 
   let drawnFor: string | null = null, stripFor: string | null = null;
+  // the strip's one visit: this page load, if it never had one before
+  let stripOn = false;
+  try { stripOn = !localStorage.getItem(STRIP_SEEN); } catch {}
+  let stripKept = false;
 
   function draw(seat: SpotKind | null) {
     const head = el("header"), h = el("h2", undefined, "What you can do here"), x = el("button", "help-x");
@@ -114,7 +121,8 @@ export function mountHelp(o: { parent: HTMLElement; hint: HTMLElement; seat: () 
     firstTime: () => { try { return !localStorage.getItem(SEEN); } catch { return false; } },
     /** Each frame: the strip for where you are (hidden off the play phase), and the open card redrawn if you moved seat. */
     frame(playing: boolean) {
-      bar.hidden = !playing;
+      bar.hidden = !playing || !stripOn;
+      if (playing && stripOn && !stripKept) { stripKept = true; try { localStorage.setItem(STRIP_SEEN, "1"); } catch {} }
       const seat = o.seat(), key = String(seat);
       if (playing && key !== stripFor) {
         bar.replaceChildren(...strip(seat).map((a) => { const s = el("span"); s.append(kbd(a.key), document.createTextNode(` ${a.short}`)); s.title = a.does; return s; }));
