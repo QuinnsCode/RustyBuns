@@ -31,6 +31,7 @@ const svg = (k: keyof typeof ICON, size = 18) => `<svg width="${size}" height="$
 // graphite and clay; pine teal only on the one thing to press on each step. Rings, never a one-sided border.
 const CSS = `#qjoin{--j-bg:#1e2124;--j-card:#26292c;--j-ink:#ece8e3;--j-mute:#a5a09a;--j-line:#33373b;--j-clay:#b5774a;--j-teal:#2f7f78;position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:16px;background:rgba(12,13,15,.72);backdrop-filter:blur(6px);overflow-y:auto;font:15px/1.45 system-ui,sans-serif;color:var(--j-ink)}
 :root[data-theme="light"] #qjoin{--j-bg:#fbfaf8;--j-card:#f1eee9;--j-ink:#1f2326;--j-mute:#5d646a;--j-line:#ddd6ce;background:rgba(40,36,32,.45)}
+#qjoin,#qjoin *{box-sizing:border-box}
 #qjoin[hidden]{display:none}
 #qjoin .box{width:min(720px,100%);background:var(--j-bg);border-radius:20px;padding:24px;box-shadow:0 0 0 1px var(--j-line),0 30px 60px -12px rgba(0,0,0,.6)}
 #qjoin .dots{display:flex;gap:6px;margin-bottom:14px}#qjoin .dots i{width:28px;height:4px;border-radius:2px;background:var(--j-line)}#qjoin .dots i.on{background:var(--j-clay)}

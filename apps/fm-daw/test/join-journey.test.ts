@@ -8,7 +8,7 @@ import { load, until as pageUntil } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, openTab, useBrowser, vite } from "./browser-kit.ts";
 import { DOOR } from "../src/paths.ts";
 
-setDefaultTimeout(180_000);
+setDefaultTimeout(180_000); // slow: three Green Room visits and a walk into the jam room, in software GL on CI's runners
 useBrowser();
 
 // a token the page reads as fresh for a day (eqosys.ts `fresh` peeks its exp; nothing here checks the signature), so
