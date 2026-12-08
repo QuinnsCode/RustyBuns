@@ -69,7 +69,7 @@ for (const size of SIZES) {
     await pageUntil(tab, "[...document.querySelectorAll('#qjoin .room img')].every((i) => i.complete && i.naturalWidth > 0)", "the rooms' pictures", 30_000);
     expect(await tab.eval<boolean>("document.querySelector('#qjoin .box').getBoundingClientRect().width <= innerWidth")).toBe(true);
     await click("#qjoin .see-all");
-    expect((await state()).rooms.length).toBe(7);
+    expect((await state()).rooms.length).toBe(8);
     await click("#qjoin .see-all");
     // walk into the best one: a room of your own in the live room, and the answers on the account
     await click("#qjoin .room.best");
