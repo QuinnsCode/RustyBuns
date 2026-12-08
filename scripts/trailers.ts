@@ -23,7 +23,7 @@ type Tab = Page & { cdp: Cdp };
 import { serve, type Serve } from "./card-shots.ts";
 import { help } from "./help.ts";
 import { arr, check, num, obj, rec, str, type Of } from "../packages/util/src/guard.ts";
-import { STAGES, type Reel, type Step, type Take } from "./trailer-plans.ts";
+import { STAGES, type Ad, type Reel, type Stage, type Step, type Take } from "./trailer-plans.ts";
 
 const root = resolve(import.meta.dir, "..");
 const cache = join(homedir(), ".cache/rustybuns-trailers");
@@ -153,7 +153,7 @@ function look(fx: string[], len: number): string {
 }
 
 /** Cuts a reel out of its app's takes. */
-async function cut(tab: Tab, app: string, reel: Reel, takes: string): Promise<{ file: string; secs: number }> {
+async function cut(tab: Tab, app: string, reel: Reel, takes: string, file = `${app}-${reel.name}.mp4`): Promise<{ file: string; secs: number }> {
   const work = join(cache, app, `reel-${reel.name}`);
   rmSync(work, { recursive: true, force: true });
   mkdirSync(work, { recursive: true });
@@ -189,7 +189,6 @@ async function cut(tab: Tab, app: string, reel: Reel, takes: string): Promise<{ 
   }
   writeFileSync(join(work, "list.txt"), parts.map((p) => `file '${p}'`).join("\n"));
   mkdirSync(outDir, { recursive: true });
-  const file = `${app}-${reel.name}.mp4`;
   ff(["-f", "concat", "-safe", "0", "-i", join(work, "list.txt"), "-an", "-c:v", "libx264", "-crf", String(reel.crf ?? 30), "-preset", "slow", "-profile:v", "high", "-pix_fmt", "yuv420p", "-movflags", "+faststart", join(outDir, file)]);
   // The poster: a frame a third of the way in.
   ff(["-ss", (total / 3).toFixed(2), "-i", join(outDir, file), "-frames:v", "1", "-q:v", "5", join(outDir, file.replace(/\.mp4$/, ".jpg"))]);
@@ -201,17 +200,28 @@ const Manifest = rec(arr(obj({ file: str(120), title: str(60), secs: num(0, 300)
 type Manifest = Of<typeof Manifest>;
 const manifestFile = join(root, "apps/eqosys/src/trailers.json");
 
+/** The ads (scripts/trailer-ads/<name>.ts), each a stage of its own named ad-<name>; its one reel is listed in
+ *  apps/eqosys/src/ads/<name>.json, not trailers.json, so two ads never touch the same file. */
+const adsIn = join(root, "scripts/trailer-ads"), adsOut = join(root, "apps/eqosys/src/ads");
+const ADS = new Map<string, Ad>();
+for (const f of [...new Bun.Glob("*.ts").scanSync(adsIn)].sort()) {
+  const m: { ad?: Ad } = await import(join(adsIn, f));
+  if (m.ad) ADS.set(`ad-${f.replace(/\.ts$/, "")}`, m.ad);
+}
+const PLANS: Record<string, Stage> = { ...STAGES, ...Object.fromEntries([...ADS].map(([k, a]): [string, Stage] => [k, { app: a.app ?? a.for, serve: a.serve, takes: a.takes, reels: [{ name: k, ...a.reel }] }])) };
+
 if (import.meta.main) {
   const argv = process.argv.slice(2);
   help(import.meta.path);
   const retake = argv.includes("--retake"), takesOnly = argv.includes("--takes-only"), want = argv.filter((a) => !a.startsWith("-"));
-  const unknown = want.filter((a) => !(a in STAGES));
-  if (unknown.length) { console.error(`no trailers for ${unknown.join(", ")}: add it to STAGES in scripts/trailer-plans.ts`); process.exit(2); }
+  const unknown = want.filter((a) => !(a in PLANS));
+  if (unknown.length) { console.error(`no trailers for ${unknown.join(", ")}: add it to STAGES in scripts/trailer-plans.ts, or an ad as scripts/trailer-ads/<name>.ts`); process.exit(2); }
   const manifest = (existsSync(manifestFile) ? check(Manifest, JSON.parse(readFileSync(manifestFile, "utf8"))) : null) ?? {};
   const { cdp, stop } = await launchChrome(["--autoplay-policy=no-user-gesture-required", "--mute-audio"]);
   const report: string[] = [];
+  let cutStage = false;
   try {
-    for (const [app, plan] of Object.entries(STAGES)) {
+    for (const [app, plan] of Object.entries(PLANS)) {
       if (want.length && !want.includes(app)) continue;
       console.log(app);
       const takes = join(cache, app);
@@ -229,6 +239,15 @@ if (import.meta.main) {
         if (takesOnly) { report.push(`ok   ${app}: takes in ${takes}`); continue; }
         const tab = { ...(await openTab(cdp, { w: OUT_W, h: OUT_H })), cdp };
         try {
+          const ad = ADS.get(app);
+          if (ad) {
+            const { file, secs } = await cut(tab, app, plan.reels[0]!, takes, `${app}.mp4`);
+            mkdirSync(adsOut, { recursive: true });
+            writeFileSync(join(adsOut, `${app.slice(3)}.json`), JSON.stringify({ for: ad.for, file, title: ad.reel.title, secs }, null, 2) + "\n");
+            report.push(`ok   ${file} ${secs}s ${(Bun.file(join(outDir, file)).size / 1024).toFixed(0)} KB`);
+            continue;
+          }
+          cutStage = true;
           manifest[app] = [];
           for (const r of plan.reels) {
             const { file, secs } = await cut(tab, app, r, takes);
@@ -240,7 +259,7 @@ if (import.meta.main) {
       finally { server?.stop(); }
     }
   } finally { stop(); }
-  if (!takesOnly) writeFileSync(manifestFile, JSON.stringify(Object.fromEntries(Object.entries(manifest).sort()), null, 2) + "\n");
+  if (cutStage) writeFileSync(manifestFile, JSON.stringify(Object.fromEntries(Object.entries(manifest).sort()), null, 2) + "\n");
   console.log(report.join("\n"));
   if (report.some((r) => r.startsWith("FAIL"))) process.exitCode = 1;
 }

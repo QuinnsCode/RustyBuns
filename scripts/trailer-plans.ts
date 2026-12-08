@@ -14,9 +14,16 @@ export interface Take { name: string; path: string; /** The window, for a page l
 export type Cut = { take: string; at: number; len?: number; fx?: string[]; say?: string; sub?: string } | { card: string; kicker?: string; line?: string; code?: string; len?: number; end?: boolean };
 export interface Reel { name: string; title: string; cuts: Cut[]; crf?: number }
 export interface Stage { /** The app folder it runs from, when not the key (a reel about a part of another app). */ app?: string; serve?: unknown; takes: Take[]; reels: Reel[] }
+/**
+ * An ad: one reel in a file of its own under scripts/trailer-ads/<name>.ts (`export const ad: Ad`), so two ads in flight never
+ * touch the same file. It shoots its own takes (or borrows another app's cached ones, "fm-daw/basement"), cuts to
+ * apps/eqosys/public/trailers/ad-<name>.mp4 and lists itself in apps/eqosys/src/ads/<name>.json, under the app whose page
+ * plays it (`for`).
+ */
+export interface Ad { for: string; app?: string; serve?: unknown; takes: Take[]; reel: Omit<Reel, "name"> }
 
 /** Hides a page's own buttons and panels (the HUD) so only the game's picture is left; `keep` stays. */
-const noHud = (keep = "") => `body *:not(canvas):not(:has(canvas))${keep ? `:not(${keep}):not(${keep} *)` : ""}{visibility:hidden !important}`;
+export const noHud = (keep = "") => `body *:not(canvas):not(:has(canvas))${keep ? `:not(${keep}):not(${keep} *)` : ""}{visibility:hidden !important}`;
 const run = (cmd: string, args: unknown) => `return await __commands.run(${JSON.stringify(cmd)}, ${JSON.stringify(args)})`;
 
 /** A take that plays one of a page's director scenes (`?scene=<name>`, @rustybuns/util/director) from its start. */
@@ -34,18 +41,18 @@ const tf = (name: string, q: string, secs: number, play = true): Take => ({ name
 const taps = (keys: string[], secs: number, every: number, from = 0.3): Step[] =>
   Array.from({ length: Math.floor((secs - from) / every) }, (_, i): Step => ({ at: from + i * every, key: keys[(i * 7 + (i >> 2)) % keys.length]!, hold: Math.round(every * 600) }));
 /** Clicks the first button or link whose words start with `text`. */
-const press = (text: string): string => `[...document.querySelectorAll("button,a,[role=button]")].find((e) => e.textContent.trim().toLowerCase().startsWith(${JSON.stringify(text.toLowerCase())}))?.click()`;
+export const press = (text: string): string => `[...document.querySelectorAll("button,a,[role=button]")].find((e) => e.textContent.trim().toLowerCase().startsWith(${JSON.stringify(text.toLowerCase())}))?.click()`;
 const mm = (name: string, q: string, secs: number): Take => ({ name, path: `/?${q}`, wait: 8000, secs, css: noHud() });
 
 /** A reel's opening: the calm shots glide in muted colour, then the first burst shot busts in (any app's reel can use it). */
-const calmThenBurst = (calm: Cut[], burst: Cut[]): Cut[] => [
+export const calmThenBurst = (calm: Cut[], burst: Cut[]): Cut[] => [
   ...calm.map((c): Cut => ("take" in c ? { ...c, fx: ["calm", ...(c.fx ?? [])] } : c)),
   ...burst.map((c, i): Cut => (i === 0 && "take" in c ? { ...c, fx: ["burst", ...(c.fx ?? []).filter((f) => f !== "flash")] } : c)),
 ];
 
 // Qollab Studio's jam room with a band in it: three people dressed and seated (qjam.live, the events a sesh brings), so a
 // take shows what meeting up there looks like without a server. `__band.play()` has them press keys on their tracks.
-const BAND = `
+export const BAND = `
 const looks = [
   { skin: "#a8693f", hair: "locs", hairColor: "#16191c", hat: "headphones", eyes: "happy", mouth: "grin", glasses: "none", top: "hoodie", topColor: "#3a6bd8", bottomColor: "#2e3439", build: "tall" },
   { skin: "#f7d6b8", hair: "mohawk", hairColor: "#c23a6b", hat: "none", eyes: "wide", mouth: "tongue", glasses: "shades", top: "tee", topColor: "#16191c", bottomColor: "#3a4a6b", build: "slim" },
@@ -57,7 +64,7 @@ spots.forEach((p, i) => { qjam.live(i + 2, { t: "wear", avatar: looks[i], name: 
 let n = 0;
 window.__band = { play() { n++; spots.forEach((p, i) => { const track = p.track ?? i, midi = 48 + ((n * 5 + i * 7) % 24); qjam.live(i + 2, { t: "on", track, midi, vel: 100 }); setTimeout(() => qjam.live(i + 2, { t: "off", track, midi }), 180); }); } };`;
 /** One of Qollab Studio's rooms (/jam.html?studio=<id>) with the band in it, seen first person: walk in and look round while they play. */
-const studioTake = (id: string, secs = 10, name = id): Take => ({ name, path: `/jam.html?room=trailer&studio=${id}`, wait: 7000, secs, css: noHud(), setup: [{ js: "await qjam.start?.()", after: 6000 }, { js: BAND, after: 1200 }, { js: "qjam.cam(); qjam.look(-0.5, -0.1)", after: 300 }], steps: [
+export const studioTake = (id: string, secs = 10, name = id): Take => ({ name, path: `/jam.html?room=trailer&studio=${id}`, wait: 7000, secs, css: noHud(), setup: [{ js: "await qjam.start?.()", after: 6000 }, { js: BAND, after: 1200 }, { js: "qjam.cam(); qjam.look(-0.5, -0.1)", after: 300 }], steps: [
   { at: 0, key: "KeyW", hold: 1800 }, ...Array.from({ length: 12 }, (_, i): Step => ({ at: 0.2 + i * 0.35, js: `qjam.look(${(-0.5 + i * 0.09).toFixed(2)}, -0.1)` })),
   ...Array.from({ length: Math.floor((secs - 0.5) / 0.25) }, (_, i): Step => ({ at: 0.5 + i * 0.25, js: "__band.play()" })),
   { at: secs * 0.6, key: "KeyW", hold: 1200 },
