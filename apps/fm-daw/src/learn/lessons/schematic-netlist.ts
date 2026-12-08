@@ -37,13 +37,13 @@ export const lesson: ConceptLesson = {
     { say: "An 0805 part's size, from inches to millimetres (the package code rounds it to 2.0 × 1.25 mm):", formula: math(n("0.08"), u("in"), o("×"), n("25.4"), o("≈"), n("2.03"), u("mm"), o(","), n("0.05"), u("in"), o("×"), n("25.4"), o("="), n("1.27"), u("mm")) },
   ],
   worked: {
-    ask: "U1 on Q Dist is a TL071 in a DIP-8 footprint: two rows of four pins, the rows 0.3 in apart, the chip at the board's centre (0, 0). Where are the centres of pins 1, 4 and 7?",
+    ask: "U1 on Q Dist is a TL071 in a DIP-8 footprint: two rows of four pins, the rows 0.3 in apart. Taking the chip's centre as (0, 0), where are the centres of pins 1, 4 and 7?",
     steps: [
       { say: "The rows are 0.3 in apart, which is 7.62 mm. They sit either side of the centre:", formula: math(v("x"), o("="), o("±"), frac(row(n("0.3"), o("×"), n("25.4"), u("mm")), n(2)), o("="), o("±"), n("3.81"), u("mm")) },
       { say: "Pins 1 to 4 go down the left row. From pin 1 to pin 4 is three pitches:", formula: math(v("d"), o("="), n(3), o("×"), n("2.54"), u("mm"), o("="), n("7.62"), u("mm")) },
       { say: "So the row runs from y = +3.81 mm (pin 1) to y = −3.81 mm (pin 4). The pin numbers go on round the chip, so pins 5 to 8 come back up the right row: pin 5 at y = −3.81 mm, pin 6 at −1.27 mm, pin 7 at +1.27 mm.", formula: math(sub(v("y"), n(7)), o("="), o("−"), n("3.81"), o("+"), n(2), o("×"), n("2.54"), o("="), n("1.27"), u("mm")) },
     ],
-    answer: "Pin 1 at (−3.81, 3.81) mm, pin 4 at (−3.81, −3.81) mm, pin 7 at (3.81, 1.27) mm. Q Dist's board file has the same three places: U1's square pin 1 (offset null), pin 4 (V−, on GND) and pin 7 (V+, on the 9 V net).",
+    answer: "Pin 1 at (−3.81, 3.81) mm, pin 4 at (−3.81, −3.81) mm, pin 7 at (3.81, 1.27) mm. Q Dist's board puts U1's centre at (−1.35, 0) mm, so its pads are the same three places moved 1.35 mm left: the square pin 1 (offset null) at (−5.16, 3.81), pin 4 (V−, on GND) at (−5.16, −3.81) and pin 7 (V+, on the 9 V net) at (2.46, 1.27).",
   },
   problems: [
     { ask: "Q Dist's VREF net has 6 pins. How few connections can join them?", answer: "n − 1 = 6 − 1 = 5 connections. More are allowed, but they add nothing to the netlist." },
