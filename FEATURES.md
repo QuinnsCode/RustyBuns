@@ -1150,6 +1150,18 @@ The Tour page "Stack it" lets you wire a speaker stack and then stand in front o
 
 </details>
 
+### Tour: Why it sounds like that
+
+A Tour page about an amp's voice: soft and hard clipping, the tone stack, and the tube output stage. For each one you bend a curve with a knob, then hear it on a real tube amp. The amp is Q Amp's own Q Brit 3 or Q Triple head, worked out sample by sample: a guitar riff goes through its tubes, tone stack, power tubes and cabinet. Tap Play, turn Gain, and the held note grows corners and its overtones climb. Turn Bass, Mid or Treble and the bars bend the way the tone curve did. Turn up Master at low gain and the level stops climbing as the power tubes run out of swing. It ends with "Open Q Amp". Open it at `/tour.html?page=why-it-sounds` or from the Tour's index.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/why-it-sounds.ts`. Its curves are the lessons' figures (`clip-hard-soft`, `clip-compare`, `tone-bend`, `tube-push-pull`).
+- The new figure `amp-hear` (`src/learn/figures/amp-hear.ts`) runs the riff (`circuit/riff.ts`) through `headRig` in a worker (`amp-bake-worker.ts`, shapes in `amp-bake.ts`). A bake takes about 1.5 s, the newest turn wins, and a new bake crossfades into the loop while it plays. Presets: `data-knobs="gain|tone|master"`, `data-head`, and a number for each knob.
+- The journey test is `test/tour-why-it-sounds.test.ts`.
+
+</details>
+
 ### The Qollab Studio Tour: Build the pedal you played
 
 The Tour page "Build the pedal you played" starts with Q Dist as a pedal on the floor: two knobs, an LED and a footswitch, with a scope of the guitar going in and the sound coming out. Tap Play the riff, stomp it on and off, and turn Drive up until the tops go flat. Then the page opens the same pedal: its schematic turning into a netlist and a board, the signal traced block by block, the copper laid net by net, the parts list lit on the board, the factory files drawn one command at a time, and a meter checking the board before power. It ends in Q Builder, where you can change Q Dist and download its kit.
