@@ -22,6 +22,7 @@ export const WHO_WORDS: Record<Who, string> = { solo: "Just me", friends: "Frien
 export interface PickRoom { id: string; name: string; has: string; pic: string; studio?: string; href?: string }
 export const PICK_ROOMS = {
   console: { id: "console", name: "The console room", has: "A big desk, studio monitors and a couch: make a beat and mix it", pic: "console-room", studio: "console-room" },
+  mixing: { id: "mixing", name: "The mixing room", has: "The live room's control room: a big desk, the monitors and the couch, set to mix", pic: "mixing-room", studio: "mixing-room" },
   desert: { id: "desert", name: "Desert Gathering", has: "Decks in a DJ booth, a speaker stack and a crowd under the stars", pic: "desert-gathering", studio: "desert-gathering" },
   live: { id: "live", name: "The live room", has: "A drum kit, keys, a bass synth and a vocal booth, all in view", pic: "live-room", studio: "live-room" },
   desk: { id: "desk", name: "The desk concert", has: "A small set behind a desk: play and sing it close up", pic: "desk-concert", studio: "desk-concert" },
@@ -31,8 +32,8 @@ export const PICK_ROOMS = {
 } as const satisfies Record<string, PickRoom>;
 export type PickRoomId = keyof typeof PICK_ROOMS;
 
-/** The room "Mix" offers. #7530 adds the mixing room (the live room's control room on its own); until then, the console room. */
-export const MIX_ROOM: PickRoomId = "console";
+/** The room "Mix" offers: the mixing room (#7530), the live room's control room on its own. */
+export const MIX_ROOM: PickRoomId = "mixing";
 
 /** Each interest: its rooms (best first), the things to add to your room (#7529's catalog ids), and a lesson (paths.ts LESSONS id) or null. */
 export interface InterestPick { rooms: readonly PickRoomId[]; items: readonly string[]; lesson: string | null }
