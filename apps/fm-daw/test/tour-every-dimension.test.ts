@@ -16,7 +16,7 @@ test.skipIf(!hasChrome)("Every dimension: one riff, five switchable views, sound
   try {
     await load(chrome.cdp, tab, `${vite.url}tour.html?page=every-dimension`, 0);
     await until("the page", "window.qtour?.state().page === 'every-dimension'");
-    expect((await page<{ parts: string[] }>("qtour.state()")).parts).toEqual(["hero", "wave", "pitches", "circuit", "air", "players", "who", "try"]);
+    expect((await page<{ parts: string[] }>("qtour.state()")).parts.filter((p) => p !== "others")).toEqual(["hero", "wave", "pitches", "circuit", "air", "players", "who", "try"]);
     await until("the riff", `${hero}.dataset.figure === "on" && !!${hero}.querySelector("[data-play]")`);
     expect(await page<string[]>(`[...${hero}.querySelectorAll(".rf-switches button")].map((b) => b.textContent + ":" + b.getAttribute("aria-pressed"))`))
       .toEqual(["Wave:true", "Pitches:true", "Circuit:true", "Room:true", "Players:true"]);

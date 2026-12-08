@@ -33,7 +33,8 @@ test.skipIf(!hasChrome)("from the Learn board into the Tour index, then Quantum 
     await until("the page", "window.qtour?.state().page === 'quantum-to-stage'");
     expect(await page<string>(`document.querySelector("h1").textContent`)).toBe("Quantum to stage");
     expect(await page<string>("document.title")).toBe("Quantum to stage · Qollab Studio Tour");
-    expect((await page<{ parts: string[] }>("qtour.state()")).parts)
+    // "others" (More of the Tour) shows only once there is a second page
+    expect((await page<{ parts: string[] }>("qtour.state()")).parts.filter((p) => p !== "others"))
       .toEqual(["hero", "drift", "atom", "doping", "junction", "transistor", "clip", "pedal", "speaker", "who", "try"]);
     // the gain stage you hear: on screen it mounts with its own Play, and no sound starts before that tap
     await page(`(document.querySelector('[data-part="clip"]').scrollIntoView({ block: "center" }), 0)`);
