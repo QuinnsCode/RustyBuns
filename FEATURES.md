@@ -1128,6 +1128,17 @@ The Tour is a set of pages that show Qollab Studio to someone new, one page for 
 
 </details>
 
+### The Qollab Studio Tour: Every dimension
+
+The Tour page "Every dimension" plays one guitar riff and shows it five ways at once: the wave on a scope, its pitches as bars, the current through a distortion pedal's clipping diodes, a 3D room where a speaker pushes rings of air, and two avatars, you on guitar and a friend nodding to the beat. Each view has a switch. Turn up Drive and watch all five change on the same note; tap Play the riff to hear it. Below the hero, one stop goes deeper on each view with a Learn toy and a link to its lesson, and the page ends in the jam room.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/every-dimension.ts`. The hero is the Learn figure `riff-five` (`src/learn/figures/riff-five.ts`): sixteen notes at 112 BPM through Q Dist's clipper, 1 kΩ into two 1N4148s solved with the solver's own diode. The sound is the same curve as a WaveShaper. Presets: `data-views` and `data-drive`.
+- The room and avatars (`riff-room.ts`) load only when Room or Players is on. The bodies are the studio's own (`src/studio/figure.ts`). The journey test is `test/tour-every-dimension.test.ts`.
+
+</details>
+
 ### Learn Explore: What's inside a part
 
 Learn's first Explore track, for kids to high school: five short lessons, each built round one toy you play with. Push electrons round a loop of wire and light a lamp. Put copper, silicon or plastic between a battery's ends and see which lets electrons through. Warm silicon, or swap in phosphorus or boron, and watch electrons and holes get loose. Light an LED the right way round, then turn it round and it stays dark. Turn up a drive pedal's diodes on a guitar-like wave and hear it distort. Short words, no formulas, every picture that is not to scale says so, and each lesson ends with "Want the real version?", a link to the full lesson it is the young twin of. No account needed.
