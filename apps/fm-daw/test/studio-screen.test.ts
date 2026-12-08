@@ -22,9 +22,8 @@ for (const [name, w, h] of [["phone", 390, 844], ["tablet", 820, 1180], ["laptop
     const tab = await openTab(chrome.cdp, { w, h });
     const page = <T>(js: string) => tab.eval(js) as Promise<T>;
     await noDraws(tab); // nothing here reads pixels
+    await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: BEEN }); // before the page reads them, no second load
     try {
-      await load(chrome.cdp, tab, `${vite.url}jam.html?start=keys`, 0);
-      await page(BEEN);
       await load(chrome.cdp, tab, `${vite.url}jam.html?start=keys`, 0);
       await until(tab, `!!window.qjam && !!document.getElementById("play")`, "the room", 60_000);
       await page(`document.getElementById("play").click()`);
