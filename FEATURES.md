@@ -1150,6 +1150,17 @@ The Tour page "Stack it" lets you wire a speaker stack and then stand in front o
 
 </details>
 
+### The Qollab Studio Tour: Build the pedal you played
+
+The Tour page "Build the pedal you played" starts with Q Dist as a pedal on the floor: two knobs, an LED and a footswitch, with a scope of the guitar going in and the sound coming out. Tap Play the riff, stomp it on and off, and turn Drive up until the tops go flat. Then the page opens the same pedal: its schematic turning into a netlist and a board, the signal traced block by block, the copper laid net by net, the parts list lit on the board, the factory files drawn one command at a time, and a meter checking the board before power. It ends in Q Builder, where you can change Q Dist and download its kit.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/build-the-pedal.ts`. Two new Learn figures: `pedal-play` (`src/learn/figures/pedal-play.ts`), riff-five's riff through Q Dist's gain, diodes, one-pole tone (R5, C3) and log Level pot, or straight through in bypass, with presets `data-on`, `data-drive` and `data-level`; and `pedal-parts` (`pedal-parts.ts`), the kit's own `bom.csv` read as Q Builder's build sheet reads it, with preset `data-kind`.
+- The journey test is `test/tour-build-the-pedal.test.ts`.
+
+</details>
+
 ### Learn Explore: What's inside a part
 
 Learn's first Explore track, for kids to high school: five short lessons, each built round one toy you play with. Push electrons round a loop of wire and light a lamp. Put copper, silicon or plastic between a battery's ends and see which lets electrons through. Warm silicon, or swap in phosphorus or boron, and watch electrons and holes get loose. Light an LED the right way round, then turn it round and it stays dark. Turn up a drive pedal's diodes on a guitar-like wave and hear it distort. Short words, no formulas, every picture that is not to scale says so, and each lesson ends with "Want the real version?", a link to the full lesson it is the young twin of. No account needed.
