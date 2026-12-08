@@ -36,6 +36,8 @@ export const FIGURES = {
   "toy-gain": () => import("./toy-gain.ts"),
   "toy-hum": () => import("./toy-hum.ts"),
   "toy-filter": () => import("./toy-filter.ts"),
+  // the Tour (#7509): one riff seen five ways, for "Every dimension"
+  "riff-five": () => import("./riff-five.ts"),
   "atom-shells": () => import("./atom-shells.ts"),
   "hydrogen-levels": () => import("./hydrogen-levels.ts"),
   "level-splitting": () => import("./level-splitting.ts"),

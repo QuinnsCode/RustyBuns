@@ -99,6 +99,8 @@ export const nextLesson = (id: string) => LESSONS[LESSONS.findIndex((l) => l.id 
 export const COURSE_MINUTES = LESSONS.reduce((n, l) => n + l.minutes, 0);
 /** The teacher's page: every lesson, its minutes and what it teaches, to print. */
 export const COURSE_PAGE = "/course.html";
+/** The Tour (src/tour/): marketing pages, one per offering, live demos inside; this address is its index. */
+export const TOUR_PAGE = "/tour.html";
 
 /** What a Learn path is about: the gear set-up course, the circuitry, the physics of the parts, or making the boards. */
 export type Subject = "setup" | "ee" | "physics" | "boards";
