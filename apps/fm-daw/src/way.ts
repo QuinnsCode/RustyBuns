@@ -82,8 +82,9 @@ export function mountWay(here: Here, o: { character?: () => void; right?: number
   nav.append(current, list);
   // your own settings (you-menu.ts; light or dark is there now, in Look): top right, just before the bar's account
   // slot where the page wears the shared bar (shell.ts; the account chip redraws its own slot), else beside this pill
+  // (a page whose shell already placed the chip keeps it where it is: the logo menu's bar, #7512)
   const chip = mountYou().chip, account = document.querySelector(".qs-shell .qs-account");
-  if (account) account.before(chip); else nav.append(chip);
+  if (chip.isConnected) { /* placed */ } else if (account) account.before(chip); else nav.append(chip);
   // a click anywhere else, or Esc, closes it
   document.addEventListener("click", (e) => { if (!nav.contains(e.target instanceof Node ? e.target : null)) show(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") show(false); });

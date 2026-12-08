@@ -99,6 +99,7 @@ import { dress, loadGraphics, loadQuality, metreUV, paintFor, runningLook, saveG
 import { preset, PRESETS, stepWords, type Graphics } from "./graphics.ts";
 import { graphicsCommands, renderGraphics, watchPicture } from "./graphics-panel.ts";
 import { mountShell } from "../shell.ts";
+import { clockShows, curateStudio } from "./curate.ts";
 import { gearKit, gearKitLook } from "./gear-kit.ts";
 import { Keys, Kit, lowC, partOf, type Part } from "./played.ts";
 import { drumKit } from "@rustybuns/models/drums";
@@ -205,9 +206,12 @@ const character = characterDialog({
   },
   wear: (a) => { look = a; wear(); door(); },
 });
-// the shared bar (shell.ts), see-through over the room: the room menu in its name slot, your room mute (N) in sound,
-// Controls in settings, so its corners are the Green Room's. Its search is the page's Cmd+K.
-const qs = mountShell({ see: true, slim: true, search: "Sit, stand, graphics…" });
+// the shared bar (shell.ts), see-through over the room, its logo the menu (#7512): the room switch in its name slot,
+// your room mute (N) in sound, Controls in settings, all in the logo's panel. Its search is the page's Cmd+K.
+const qs = mountShell({ see: true, slim: true, search: "Sit, stand, graphics…", menu: { word: "Studio", room: here?.name || def.name, keys: () => help.open() } });
+qs.menu?.onToggle((open) => { if (open) { releaseAll(); document.exitPointerLock?.(); } });
+/** The studio screen, curated (curate.ts): made once the room's own buttons are, in a room (not the lobby). */
+let curated: ReturnType<typeof curateStudio> | null = null;
 const way = mountWay("jam", { character: () => void character.open(), into: ".qs-name" });
 qs.slot("settings").append($("controls-host"));
 // lucide (ISC): volume-2, volume-x
@@ -1287,6 +1291,7 @@ function people() {
   }
   $("people-none").hidden = jam.others.size > 0;
   social?.redraw();
+  curated?.faces([...jam.others.values()].map((o) => o.name || "Someone"));
   hereLine();
   const me = marksOf(rights.me ?? undefined);
   $("me-may").textContent = !lastGrants ? "" : me.lead ? "You lead" : me.listen ? (me.hand === "play" ? "Hand up" : me.as) : "You play";
@@ -2050,7 +2055,8 @@ function tierChip() {
   $("tier-people").textContent = session ? String(session.people) : "";
   $("tier-time").textContent = clock;
   $("sign-in-room").hidden = !more;
-  $("room-clock").hidden = !session || phase !== "play";
+  // hidden until the room's last 15 minutes (curate.ts)
+  $("room-clock").hidden = !clockShows(phase === "play", session ? left : null);
   $("room-clock-time").textContent = clock;
   $("room-clock").classList.toggle("soon", !!session && left < 5 * 60_000);
 }
@@ -2229,6 +2235,9 @@ addCommands([
   buttonCommand("#social-open", { group: "Studio", name: "studio_people", title: "People: invite, chat, friends", description: "Open or close the social panel." }),
   buttonCommand("#tune-in", { group: "Studio", name: "studio_tune", title: "Tune in to the stage", description: "Hear the stage's set at full level wherever you stand, or from where you stand again." }),
 ]);
+// the logo menu holds Sources, the mixer and the decks; sat down, the dock holds the seat's buttons and the instrument's own
+const peopleBtn = document.getElementById("social-open");
+if (here && peopleBtn) curated = curateStudio({ shell: qs, room: [$("sources-open"), $("desk-open"), decksBtn], plug: (input) => void guitar(input), take: takeBar.el, seat: $("seat"), main: $("source-near"), people: peopleBtn, heard: $("heard") });
 
 function menu() { if (phase !== "play") seatBar.sync(false); states.button.hidden = phase !== "play" || !here; social?.show(phase === "play"); tune.show(!!here && phase === "play"); decksBtn.hidden = phase !== "play"; way.fold(phase === "play"); $("menu").hidden = phase === "play" || !!settings?.isOpen() || states.paused; door(); people(); invites(); if (phase === "menu") void refreshHub(); }
 /** The room has a password and turned this page away for it (world.ts locked): the entry panel asks for it. */
@@ -2422,6 +2431,7 @@ function frame(now: number) {
   $("hint").textContent = now < flash.until ? flash.text : away() ? "Click to look around. Esc: pause" : roomTubes.note() ?? hint();
   help.frame(phase === "play");
   seatBar.sync(phase === "play" && !desk.isOpen() && !decks?.isOpen() && !lane?.isOpen() && !help.isOpen());
+  curated?.frame({ playing: phase === "play", seat: jam.me.seat ? spotOf(jam, jam.me.seat)?.label ?? null : null, busy: myGuitar !== null || seatBar.isOpen() }, now);
   if (++lessonTick % 6 === 0) { lessonCard.frame(); xoPanel.frame(); lessonMark = lessons.state()?.mark ?? null; sayLesson(); classCard.frame(); }   // a few times a second: the steps read the whole patch
   gearScene.mark(lessonMark && markAt(atWall.room, lessonMark), t, lessonMark?.from ? markAt(atWall.room, lessonMark.from) : null);   // every frame: it follows a box in your hands
   watch.frame();
@@ -2600,6 +2610,8 @@ const harness = {
   jam: () => { jamMode(); return harness.take(); },
   record: () => { recordMode(); return harness.take(); },
   keep: () => { keepThat(); return harness.take(); },
+  /** The curated screen (curate.ts, #7512): the logo menu open, the dock up, the apps in the menu, the dock's label, faces, the status line faded. */
+  screen: () => curated?.state() ?? null,
   /** What Rec records now (null: nothing), and each track's take. */
   recording: () => ({ rec: recorder.state(), takes: project.tracks.map((t) => clipsOf(t)[0] ?? null) }),
   /** The shared clock: whose it is, your offset to it and round trip (ms), how you hear the band, and the beat here. */

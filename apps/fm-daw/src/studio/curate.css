@@ -1,0 +1,49 @@
+/* The studio screen, curated (curate.ts, #7512). House colours: graphite, clay, pine teal. Rings all the way round. */
+.qs-candies { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.qs-tiles { display: flex; flex-wrap: wrap; gap: 8px; }
+/* the room's own buttons (Sources, Mixer, Decks) as tiles: out of their fixed corners, into the menu */
+.qs-panel .qs-tile, .qs-panel #sources-open.qs-tile, .qs-panel #desk-open.qs-tile, .qs-panel #decks-open.qs-tile {
+  position: static; box-sizing: border-box; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  width: 76px; height: 64px; padding: 6px; border: 0; border-radius: 12px; background: var(--qs-bg); color: var(--qs-text);
+  box-shadow: inset 0 0 0 1px var(--qs-line); font: 600 12px var(--q-thin, sans-serif); cursor: pointer; transform: none; }
+.qs-panel .qs-tile:is(:hover, :focus-visible) { box-shadow: inset 0 0 0 1px var(--qs-main); outline: none; }
+.qs-panel .qs-tile[hidden] { display: none; }
+.qs-panel .qs-tile svg { width: 20px; height: 20px; }
+.qs-pm-jam[hidden] { display: none; }
+.qs-pm-jam .take-bar { position: static; align-self: flex-start; max-width: 100%; flex-wrap: wrap; background: var(--qs-bg); box-shadow: inset 0 0 0 1px var(--qs-line); }
+
+/* the faces of who's here, on the people button by the You chip */
+.qs-faces #social-open.qs-faces-btn { position: relative; top: auto; right: auto; width: auto; min-width: var(--qs-ctl); height: var(--qs-ctl); padding: 0 8px; display: inline-flex; align-items: center; gap: 0;
+  border: 0; border-radius: 999px; background: var(--qs-panel); color: var(--qs-text); box-shadow: inset 0 0 0 1px var(--qs-line); }
+.qs-faces #social-open.has-faces > svg { display: none; }
+.qs-face-row { display: inline-flex; }
+.qs-face-row i { width: 30px; height: 30px; margin-left: -8px; display: grid; place-items: center; border-radius: 50%; background: var(--qs-accent); color: var(--qs-on-accent);
+  font: 700 13px/1 var(--q-thick, sans-serif); font-style: normal; box-shadow: 0 0 0 2px var(--qs-panel); }
+.qs-face-row i:first-child { margin-left: 0; }
+.qs-face-row i:nth-child(2) { background: var(--qs-main); color: var(--qs-on-main); }
+.qs-face-row i.more { background: var(--qs-line); color: var(--qs-text); font-size: 11px; }
+
+/* the dock: sat at an instrument, bottom centre */
+#qs-dock { position: fixed; z-index: 31; left: 50%; bottom: calc(var(--qs-above-strip, 86px) + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: calc(100vw - 20px); }
+#qs-dock[hidden] { display: none; }
+.dock-label { margin: 0; padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--qs-bg) 80%, transparent); color: var(--qs-soft); font: 600 12px var(--q-thin, sans-serif); letter-spacing: .04em; text-transform: uppercase; }
+.dock-label[hidden] { display: none; }
+.dock-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 8px; padding: 6px; border-radius: 18px; background: color-mix(in srgb, var(--qs-bg) 82%, transparent); box-shadow: inset 0 0 0 1px var(--qs-line); }
+#qs-dock #seat { position: static; transform: none; flex-direction: column-reverse; max-width: none; }
+#qs-dock #source-near { position: static; transform: none; height: 46px; border: 0; border-radius: 12px; background: var(--qs-main); color: var(--qs-on-main); box-shadow: none; }
+#qs-dock #source-near kbd { border: 0; background: color-mix(in srgb, var(--qs-on-main) 18%, transparent); }
+#qs-dock .take-bar { position: static; height: 46px; box-sizing: border-box; padding: 3px; border-radius: 12px; background: var(--qs-panel); }
+#qs-dock .take-bar button, #qs-dock .take-bar a { height: 40px; border-radius: 10px; }
+#qs-dock .take-bar .tb-switch { border-radius: 10px; }
+
+/* sat down, the see-through keys stand on the dock, and its main button is the lane's way in (the lane's own Tab button steps aside) */
+:root.qs-docked .qo { bottom: calc(var(--qs-above-strip, 86px) + var(--qs-dock-h, 0px)) !important; }
+:root.qs-docked { --jl-btn-display: none; } /* lane.tsx draws its button in a shadow root: the variable reaches in */
+
+/* the prompt alone at the bottom centre; the status line fades once it has said its piece */
+#heard { transition: opacity .6s ease; }
+#heard.qs-faded { opacity: 0; }
+/* the room clock: hidden until the last 15 minutes (main.ts), then top centre in clay */
+#room-clock { top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); color: var(--qs-main-text); box-shadow: inset 0 0 0 1px var(--qs-main); }
+@media (max-width: 640px) { #room-clock { top: calc(70px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); } }
+@media (max-width: 520px) { .qs-panel { padding: 12px; } .qs-panel .qs-tile, .qs-panel #sources-open.qs-tile, .qs-panel #desk-open.qs-tile, .qs-panel #decks-open.qs-tile { width: 60px; height: 56px; } }

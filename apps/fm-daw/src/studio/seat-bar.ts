@@ -159,7 +159,6 @@ export function mountSeatBar(parent: HTMLElement, state: () => SeatState, acts: 
     bar.append(input("mic", s.input === "mic" ? "Mic is in: press to pull it out" : "Put your mic in"), input("guitar", s.input === "guitar" ? "Guitar is in: press to pull it out" : "Plug in a guitar"));
     if (s.input === "guitar") bar.append(button("pedals", "Pedal board", svg(ICON.pedals), () => show("pedals")), button("amp", "Amp and cabinet", svg(ICON.amp), () => show("amp")), button("rack", "Pedal rack", svg(ICON.rack), acts.rack));
     if (s.design) bar.append(button("design", "Design", svg(ICON.design), () => show("design")));
-    if (matchMedia("(pointer: fine)").matches) bar.insertAdjacentHTML("beforeend", '<kbd title="The ` key frees the mouse for these">`</kbd>');
     note.textContent = s.refused;
     note.hidden = !s.refused;
     panel.replaceChildren();
