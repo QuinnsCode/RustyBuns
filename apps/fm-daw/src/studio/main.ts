@@ -17,6 +17,7 @@ import { eqosys, hub, type HubView } from "@rustybuns/util/eqosys";
 import { APP, EQOSYS, SIGN_IN_FROM, eqosysAvatar, eqosysKept, saveEqosysAvatar } from "../account.ts";
 import { mountWay } from "../way.ts";
 import { mountYou, type Section } from "../you-menu.ts";
+import { joinOnce } from "../join-flow.ts";
 import { characterDialog } from "./character.ts";
 import { FOLLOW_MS, invitedWords, LiveParty, partyFollow, partyFrom } from "./party.ts";
 import { getJson } from "@rustybuns/util/http";
@@ -2125,6 +2126,8 @@ $("make").addEventListener("submit", (e) => {
 const startAsked = new URLSearchParams(location.search).get("start");
 // a lesson's link from the door's Learn card (paths.ts LESSON_GROUPS, ?lesson=guitar) makes the same room and starts that lesson on Enter
 let lessonAsked = new URLSearchParams(location.search).get("lesson");
+// a new account at the bare door (no room, nothing asked) is asked what it's into first, and picks a room (../join-flow.ts)
+if (!here && !startAsked && !lessonAsked) void joinOnce({ token, ready: eq.ready });
 if (!here && (startAsked || lessonAsked)) {
   const room = roomId("My studio");
   saveRecent(remember(loadRecent(), { room, name: "My studio", studio: LIVE_ROOM.id, mine: true, at: Date.now() }));
