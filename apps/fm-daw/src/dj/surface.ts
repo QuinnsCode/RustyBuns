@@ -83,10 +83,10 @@ export const DEFAULT_DECK_LAYOUT: DeckLayout = ([
   ["cue", 10, 507, 59, 59], ["play", 78, 505, 62, 62], ["jump-back", 334, 519, 38, 34], ["jump-forward", 378, 519, 38, 34],
 ] as const).map(([signal, x, y, w, h]) => ({ signal, x, y, w, h }));
 
-/** A layout as kept: the guard's reading of it, each signal once (the first wins); anything else is the default. */
-export function deckLayoutOf(v: unknown): DeckLayout {
+/** A layout as kept: the guard's reading of it, each signal once (the first wins); anything else is `fallback` (the owner's deck). */
+export function deckLayoutOf(v: unknown, fallback: DeckLayout = DEFAULT_DECK_LAYOUT): DeckLayout {
   const l = v == null ? null : check(DeckLayout, v);
-  if (!l) return DEFAULT_DECK_LAYOUT.map((s) => ({ ...s }));
+  if (!l) return fallback.map((s) => ({ ...s }));
   const seen = new Set<SignalId>();
   return l.filter((s) => !seen.has(s.signal) && !!seen.add(s.signal));
 }
@@ -105,5 +105,6 @@ export function place(l: DeckLayout, signal: SignalId, to: { x: number; y: numbe
 /** A control taken off the deck (back to the tray). */
 export const remove = (l: DeckLayout, signal: SignalId): DeckLayout => l.filter((s) => s.signal !== signal);
 
-/** A control's size when it comes back from the tray: its default size. */
-export const defaultSize = (signal: SignalId) => { const s = DEFAULT_DECK_LAYOUT.find((d) => d.signal === signal)!; return { w: s.w, h: s.h }; };
+/** Where a control goes back to from the tray, pressed: its slot in `fallback`, or the owner's deck's when that has none. */
+export const defaultSlot = (signal: SignalId, fallback: DeckLayout = DEFAULT_DECK_LAYOUT): Slot =>
+  fallback.find((d) => d.signal === signal) ?? DEFAULT_DECK_LAYOUT.find((d) => d.signal === signal)!;

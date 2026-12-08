@@ -1380,6 +1380,18 @@ Each QDJs deck is a control surface. Press **Edit layout** (the pencil over a de
 
 </details>
 
+### Drive the QDJs decks from a phone or tablet
+
+Open **Deck remote** (a door on every Qollab Studio page, `/surface.html?room=<sesh>`) on a phone or tablet in the same room. Pick deck A or B, and its PLAY, CUE, SYNC, hot cues and 4-beat jumps are big pads under your thumb. The track's name, its time, its tempo and key, and its waveform show on top. A press plays on the deck where the DJ loaded it, the way MIDI does. Only people the host lets play the decks can drive them. Everyone else sees the pads greyed out. **Edit layout** works here too, and the remote keeps its own layout in that browser.
+
+<details><summary>More</summary>
+
+- The remote sends the same `press` a hand on someone else's deck sends, over the room socket, to the deck's player. The World checks it with the spin rules (`mayDeck`), as it does a press from the decks. Nothing new goes over the wire.
+- It offers only the signals a press carries (`REMOTE_SIGNALS` in `apps/fm-daw/src/dj/remote-surface.ts`). Loops, the tempo fader and the platter stay on the decks for now.
+- `qsurface.state()` is for probes. `test/deck-remote-journey.test.ts` has a DJ page with a track on deck A and a phone page that presses PLAY, and checks that the deck plays. It then checks the remote at phone, tablet and laptop sizes.
+
+</details>
+
 ### Trailers cut from real play
 
 A script plays each app for real in Chrome, records it, and cuts short reels from it with zooms, slow motion and captions. eqosys plays a reel when you rest the pointer on a tile.
