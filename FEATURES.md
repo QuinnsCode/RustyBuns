@@ -1379,6 +1379,18 @@ Every Qollab Studio page with the top bar has one chip in the top-right corner: 
 
 </details>
 
+### The studio room shows one thing at a time; the logo holds the menus
+
+In the studio room, walking around shows only the Qollab logo at the top left, the faces of who is here and your You chip at the top right, and one prompt at the bottom ("E or click: sit at the bass synth"). Press the logo to open one panel with everything else: the apps as candy bars, this room's tools (Sources, Mixer, Decks, Mic, Guitar), Keep that and Record, the room switch, the Green Room and search, then Sound, Settings and Keys. Esc or a click on the room closes it. Sit at an instrument and a small dock comes up at the bottom with the instrument's name, your mic and guitar, the instrument's own button and Keep that / Record. Stand up and it goes.
+
+<details><summary>More</summary>
+
+- The room clock is hidden until the last 15 minutes, then shows at the top in clay. The key hints show on your first visit only; after that they are behind `?`. A status line fades 4 seconds after it changes. The account is in You > Character, sign-out too, so your name shows once.
+- The candy bar is one shared card (`apps/fm-daw/src/candy-bar.ts`): the app's name, its rune and three dots in its colour, what it does, a mini picture, and a graphite to clay or pine teal wipe that slides on hover.
+- The logo menu is `mountShell({ menu })` in `src/shell.ts`; other pages keep their bar. `src/studio/curate.ts` moves the room's own buttons into the menu and the dock. `qjam.screen()` reads it; `test/studio-screen.test.ts` walks, opens the menu, sits and stands at a phone's, a tablet's and a laptop's size.
+
+</details>
+
 ### Your sound card's inputs and outputs, on every Qollab Studio page
 
 Plug a guitar into input 2 of an 8-in interface and Qollab Studio hears it. Press the sound card button in the top bar of any page (the jam room, the studio, Q Amp, the decks, the desk). You see a meter for each input, and the one that moves is the jack that has signal. Press it, or pick a stereo pair. Then pick the output device and which of its output pairs to play out of. A Test button beeps from that pair. The browser keeps your choice, and every page follows it straight away, even while it plays.

@@ -30,20 +30,30 @@
 /* the column */
 .gr-nav { position: sticky; top: var(--qs-under); align-self: flex-start; flex: 0 0 240px; box-sizing: border-box; height: calc(100vh - var(--qs-under)); height: calc(100svh - var(--qs-under)); overflow-y: auto;
   display: flex; flex-direction: column; padding: 16px 10px 14px; background: var(--panel); border-right: 1px solid var(--line); transition: flex-basis .2s; }
+/* the column stands still until Arrange (top): a quiet bar, the same height named or as icons so nothing below it moves */
+.gr-tools { display: flex; justify-content: flex-end; padding: 0 2px 6px; }
+.gr-arrange { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 10px; background: transparent; border: 1px solid transparent; color: var(--soft); font-size: 12px; font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
+.gr-arrange:hover { border-color: var(--line); color: var(--text); }
+.gr-arrange[aria-pressed="true"] { background: var(--qs-main); border-color: var(--qs-main); color: var(--qs-on-main); }
+#green.icons .gr-tools { justify-content: center; padding-inline: 0; }
+#green.icons .gr-arrange { gap: 0; padding: 0 7px; }
+#green.icons .gr-arrange > span { width: 0; overflow: hidden; }
+/* a hairline between sections, named or as icons, so each reads as its own block */
+/* drawn, not a border, so it takes no room: a section head and its icon button keep the same top */
+.gr-sections > * + * { position: relative; margin-top: 7px; }
+.gr-sections > * + *::before { content: ""; position: absolute; left: 0; right: 0; top: -4px; height: 1px; background: var(--line); pointer-events: none; }
 .gr-sec { border-radius: 10px; }
 .gr-sec.drop-before { box-shadow: 0 -2px 0 var(--qs-main-text); }
 .gr-sec.drop-after { box-shadow: 0 2px 0 var(--qs-main-text); }
 .gr-sec.dragging { opacity: .4; }
-.gr-head { box-sizing: border-box; min-height: var(--gr-row); display: flex; align-items: center; gap: 2px; padding: 10px 2px 2px; cursor: grab; }
+.gr-head { box-sizing: border-box; min-height: var(--gr-row); display: flex; align-items: center; gap: 2px; padding: 6px 2px 2px; }
+#green.arranging .gr-head { cursor: grab; }
 .gr-head .grip { color: var(--dim); line-height: 0; }
 .gr-head .fold { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; background: none; border: 0; padding: 4px; text-align: left; }
 .gr-head .fold b { font-size: 11px; letter-spacing: .16em; font-weight: 700; color: var(--soft); text-transform: uppercase; white-space: nowrap; }
-.gr-head .fold small { font-size: 11px; color: var(--soft); white-space: nowrap; }
 .gr-head .fold svg { margin-left: auto; transition: transform .15s; }
 .gr-sec.shut .gr-head .fold svg { transform: rotate(-90deg); }
-.gr-head .mv { background: none; border: 0; padding: 3px; color: var(--dim); line-height: 0; border-radius: 6px; opacity: 0; transition: opacity .15s; }
-.gr-head:is(:hover, :focus-within) .mv { opacity: 1; }
-@media (hover: none) { .gr-head .mv { opacity: 1; } }
+.gr-head .mv { background: none; border: 0; padding: 3px; color: var(--dim); line-height: 0; border-radius: 6px; }
 .gr-head .mv:hover { color: var(--text); background: var(--line); }
 .gr-sec ul { list-style: none; margin: 0; padding: 0; }
 .gr-sec.shut ul { display: none; }
@@ -53,6 +63,10 @@
 .gr-sec .app span.nm { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gr-sec .star { background: none; border: 0; padding: 7px; line-height: 0; color: var(--dim); border-radius: 8px; }
 .gr-sec .star[aria-pressed="true"] { color: var(--text); }
+/* a star shows on the row you point at or tab to, and stays on an app you starred; on a touch screen (no hover, a finger for a pointer) it always shows; a headless browser has neither, so it hides there too */
+.gr-sec .star[aria-pressed="false"] { opacity: 0; transition: opacity .15s; }
+.gr-sec li:is(:hover, :focus-within) .star { opacity: 1; }
+@media (hover: none) and (pointer: coarse) { .gr-sec .star[aria-pressed="false"] { opacity: 1; } }
 .gr-sec .star[aria-pressed="true"] svg { fill: currentColor; }
 .gr-sec .empty { font-size: 13px; color: var(--soft); padding: 4px 8px 6px; }
 .gr-foot { margin-top: auto; padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
@@ -72,7 +86,7 @@
 #green.icons :is(.gr-icons, .gr-colours) { justify-content: center; }
 @media (max-width: 720px) {
   #green .gr-nav { flex-basis: 60px; padding: 16px 6px 10px; }
-  #green .gr-icons { display: none; }
+  #green :is(.gr-icons, .gr-tools) { display: none; }
 }
 
 /* a section's apps, over the page */

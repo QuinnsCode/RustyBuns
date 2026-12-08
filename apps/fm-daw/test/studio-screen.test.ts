@@ -1,0 +1,60 @@
+// The studio screen, curated (#7512, src/studio/curate.ts), in headless Chrome at a phone's, a tablet's and a laptop's
+// size: walking, only the logo menu, the people button and the You chip are there to press; the logo opens one panel
+// with the apps as candy bars and Keep that in it; sat at the keys, the dock rises with the instrument's own button
+// and Keep that; stood up, it goes. Nothing runs off the side at any size.
+import { expect, setDefaultTimeout, test } from "bun:test";
+import { load, openTab, until } from "../../../scripts/chrome.ts";
+import { chrome, hasChrome, noDraws, useBrowser, vite } from "./browser-kit.ts";
+
+setDefaultTimeout(240_000); // slow: the jam room is a 3D scene, drawn in software on CI's runners, three times
+useBrowser();
+
+// a return visit: the key strip and the first-time card have had theirs (help.ts)
+const BEEN = `localStorage.setItem("qs-keystrip-seen", "1"); localStorage.setItem("qs-help-seen", "1")`;
+/** Every button and link a person can see and press, by its name. */
+const PRESSABLE = `[...document.querySelectorAll("button, a")].filter((e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+  return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && Number(s.opacity) > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; })
+  .map((e) => e.classList.contains("qs-logo-menu") ? "logo" : e.id === "qs-you" ? "you" : e.id === "social-open" ? "people" : e.getAttribute("aria-label") || e.textContent.trim())`;
+const WIDE = `Math.max(...[".qs-panel", "#qs-dock", ".qs-shell"].map((q) => document.querySelector(q)).filter((e) => e && e.getClientRects().length).map((e) => Math.round(e.getBoundingClientRect().right))) <= innerWidth`;
+
+for (const [name, w, h] of [["phone", 390, 844], ["tablet", 820, 1180], ["laptop", 1280, 800]] as const) {
+  test.skipIf(!hasChrome)(`the studio at a ${name}'s size: walk, the logo menu, sit and the dock, stand and it goes`, async () => {
+    const tab = await openTab(chrome.cdp, { w, h });
+    const page = <T>(js: string) => tab.eval(js) as Promise<T>;
+    await noDraws(tab); // nothing here reads pixels
+    await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: BEEN }); // before the page reads them, no second load
+    try {
+      await load(chrome.cdp, tab, `${vite.url}jam.html?start=keys`, 0);
+      await until(tab, `!!window.qjam && !!document.getElementById("play")`, "the room", 60_000);
+      await page(`document.getElementById("play").click()`);
+      await until(tab, `qjam.state().you.seat === "keys"`, "sat at the keys", 60_000);
+
+      // walking: the logo, the people, You, and one prompt
+      await page(`qjam.stand()`);
+      await until(tab, `qjam.state().you.seat === null && qjam.screen().docked === false`, "on your feet");
+      expect((await page<string[]>(PRESSABLE)).sort()).toEqual(["logo", "people", "you"]);
+      expect(await page<boolean>(`document.getElementById("keystrip").hidden`), "the key strip had its visit").toBe(true);
+      expect(await page<boolean>(WIDE)).toBe(true);
+
+      // the logo menu: the apps as candy bars, the room's tools, Keep that; Esc closes it
+      await page(`document.querySelector(".qs-logo-menu").click()`);
+      await until(tab, `qjam.screen().menu`, "the menu open");
+      expect(await page<string[]>(`qjam.screen().apps`)).toEqual(["amps", "builder", "daw", "instruments", "speakers", "planner"]);
+      expect(await page<boolean>(`!!document.querySelector(".qs-pm-jam #take-bar .tb-keep") && !!document.querySelector(".qs-panel #sources-open") && !!document.querySelector(".qs-panel .rs-pause-btn")`)).toBe(true);
+      expect(await page<boolean>(WIDE)).toBe(true);
+      await page(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
+      await until(tab, `!qjam.screen().menu`, "the menu shut");
+
+      // sat at the keys: the dock, its label, the instrument's own button and Keep that
+      await page(`qjam.sit("keys")`);
+      await until(tab, `qjam.screen().docked && !document.getElementById("qs-dock").hidden`, "the dock up", 30_000);
+      expect(await page<string>(`qjam.screen().label`)).not.toBe("");
+      await until(tab, `!!document.querySelector("#qs-dock #source-near:not([hidden])") && !!document.querySelector("#qs-dock #take-bar .tb-keep")`, "the main button and Keep that in the dock");
+      expect(await page<boolean>(WIDE)).toBe(true);
+
+      // stood up: it goes, and Keep that is back in the menu
+      await page(`qjam.stand()`);
+      await until(tab, `!qjam.screen().docked && document.getElementById("qs-dock").hidden && !!document.querySelector(".qs-pm-jam #take-bar")`, "the dock gone");
+    } finally { await tab.close(); }
+  });
+}

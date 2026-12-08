@@ -89,3 +89,42 @@
 /* in the bar a hidden busy chip takes no room (it keeps its box only off the bar, scope-button.css), so the scope sits
    one gap from the logo in the name slot and the tools slot is the 44px button alone (#7295) */
 .qs-shell #q-load:not([data-show]) { display: none; }
+
+/* the logo menu (#7512, `menu`): the logo, the menu's word over the room's name and a chevron, as one button; under it
+   one panel holds every menu. The bar keeps only that button at the left and the faces and You chip at the right. */
+.qs-shell.has-menu { grid-template-columns: minmax(0, 1fr) auto; }
+.qs-logo-menu { display: flex; align-items: center; gap: 10px; min-width: 0; height: var(--qs-ctl); padding: 0 12px 0 0; border: 0; border-radius: var(--qs-r);
+  background: color-mix(in srgb, var(--qs-bg) 72%, transparent); color: var(--qs-text); font: inherit; text-align: left; cursor: pointer;
+  box-shadow: inset 0 0 0 1px var(--qs-line); }
+.qs-logo-menu:hover, .qs-logo-menu[aria-expanded="true"] { box-shadow: inset 0 0 0 1px var(--qs-soft); }
+.qs-logo-menu .qs-logo { cursor: inherit; }
+.qs-lm-words { display: grid; min-width: 0; line-height: 1.1; }
+.qs-lm-words small { font: 600 11px var(--q-thin, sans-serif); color: var(--qs-soft); letter-spacing: .04em; text-transform: uppercase; }
+.qs-lm-words b { font: 400 15px var(--qs-head, var(--q-thick)), sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
+.qs-logo-menu > svg { flex: none; color: var(--qs-soft); transition: transform .15s; }
+.qs-logo-menu[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.qs-left:has(> .qs-logo-menu) { position: relative; }
+.qs-panel { position: absolute; z-index: 45; top: calc(100% + 8px); left: 0; box-sizing: border-box; width: min(460px, calc(100vw - 2 * var(--qs-inset)));
+  max-height: calc(100dvh - var(--qs-under) - 16px); overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 14px;
+  border-radius: 16px; background: var(--qs-panel); color: var(--qs-text); box-shadow: inset 0 0 0 1px var(--qs-line), 0 20px 44px -12px rgba(0, 0, 0, .65); }
+.qs-panel[hidden] { display: none; }
+.qs-pm-body { display: flex; flex-direction: column; gap: 14px; }
+.qs-pm-sec { display: flex; flex-direction: column; gap: 8px; }
+.qs-pm-sec > h3 { margin: 0; font: 600 12px var(--q-thin, sans-serif); color: var(--qs-soft); letter-spacing: .05em; text-transform: uppercase; }
+.qs-pm-room, .qs-pm-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--qs-gap); padding-top: 12px; box-shadow: inset 0 1px 0 var(--qs-line); }
+.qs-pm-room .qs-name { flex: none; height: var(--qs-ctl); }
+.qs-pm-green, .qs-pm-find { box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; height: var(--qs-ctl); padding: 0 14px; border: 0; border-radius: var(--qs-r);
+  background: var(--qs-bg); color: var(--qs-text); box-shadow: inset 0 0 0 1px var(--qs-line); font: 600 14px var(--qs-body, var(--q-thin)), sans-serif; text-decoration: none; cursor: pointer; }
+.qs-pm-green:hover, .qs-pm-find:hover { box-shadow: inset 0 0 0 1px var(--qs-soft); }
+.qs-pm-find kbd { font: inherit; font-size: 12px; color: var(--qs-soft); padding: 1px 6px; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--qs-line); }
+.qs-pm-foot .qs-drop { display: contents; position: static; visibility: visible; }
+.qs-pm-foot .qs-slot { position: relative; }
+/* the account in You > Character: its chip as a row */
+.qs-you-account { display: flex; height: auto; margin-top: 10px; }
+.qs-you-account:empty { display: none; }
+@media (max-width: 720px) {
+  .qs-shell.has-menu { grid-template-columns: minmax(0, 1fr) auto; }
+  .qs-pm-foot .qs-drop { display: contents; position: static; visibility: visible; padding: 0; box-shadow: none; }
+  .qs-lm-words b { max-width: 34vw; }
+}
+@media (max-width: 420px) { .qs-lm-words b { max-width: 30vw; font-size: 14px; } .qs-logo-menu { padding-right: 8px; gap: 8px; } }
