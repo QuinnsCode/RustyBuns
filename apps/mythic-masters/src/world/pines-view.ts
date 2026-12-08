@@ -1,7 +1,8 @@
 // The Pine Barrens' landmarks of pines.ts drawn: Batsto's stucco mansion and its tower, the ironstone gristmill, the
 // sawmill and a row of weathered cedar cottages by a tea-brown lake; the galvanised fire tower with its glass cab on
 // Apple Pie Hill; the cranberry bogs, a floating mat of berries or still in bronze vines, each behind a sandy dyke
-// with a board flume for its sluice; Atsion Lake's cedar water with its beach, dock, ring of dark white cedars and
+// with a board flume for its sluice, the pickers' wooden scoops on a bench by the pump shed; a ruined glassworks, its
+// brick beehive furnace inside roofless walls, cordwood stacked to fire it and heaps of green cullet glinting; Atsion Lake's cedar water with its beach, dock, ring of dark white cedars and
 // the crooked pitch pines over them across the water; the Harrisville ghost town, a roofless ironstone mill, its brick
 // stack and cellar holes with pines grown up in them; a stainless diner on a gravel lot under a neon EAT sign, with a
 // Piney's shed and its split cedar shingles; and the sand road's two wheel
@@ -19,7 +20,8 @@ const STUCCO = 0xf0e6cc, ROOF = 0x55585a, SHUTTER = 0x2f4a36, TRIM = 0xeeeae0, G
   BEACH = 0xf0dcae, CEDAR_BARK = 0x6a4a36, CEDAR_LEAF = [0x2c4436, 0x33503c, 0x283c30, 0x3a5640], SEDGE = [0x8a8a4a, 0x6e7a3c, 0xa69a5c, 0x7c6e3a, 0x5c6a34],
   PITCH_BARK = 0x3a2c26, PITCH_LEAF = [0x3e5a34, 0x46623a, 0x354e2e, 0x50683e],
   STAINLESS = 0xc3c8cc, DINER_RED = 0xa82a2c, SKIRT = 0x3a3a3c, GRAVEL = [0xb8ad96, 0xa89e88, 0xc4b8a0, 0x9c927c], LITTER = [0x5a4630, 0x4e3c2a, 0x6a5238],
-  SHINGLE_NEW = 0xc8a878, RUIN = [0xa47a5a, 0x96705a, 0xb08664, 0x8e6a50], FIELDSTONE = [0x8a7c6c, 0x7a6e60, 0x9a8c78], NEON_PINK = 0xff4fa0, NEON_BLUE = 0x5ad8ff;
+  SHINGLE_NEW = 0xc8a878, RUIN = [0xa47a5a, 0x96705a, 0xb08664, 0x8e6a50], FIELDSTONE = [0x8a7c6c, 0x7a6e60, 0x9a8c78], NEON_PINK = 0xff4fa0, NEON_BLUE = 0x5ad8ff,
+  CULLET = [0x3f8a5a, 0x5aa88a, 0x2e6e4a, 0x7cc4b0, 0x4a7a3a, 0x9ad0c0], SOOT = 0x1e1a18, SCOOP = 0x9a7a52;
 
 type G = THREE.BufferGeometry;
 /** A geometry painted one colour, non-indexed and without uvs, so any of them merge. */
@@ -238,6 +240,53 @@ function build(p: Part, seed: number): G[] {
       }
       return out;
     }
+    // the glass house's furnace: a squat brick beehive on an ironstone plinth, sooted arched mouths (the glory holes)
+    // round it where the blowers gathered, and a short stack out of its crown
+    case "furnace": {
+      const r = w / 2, out: G[] = [
+        paint(new THREE.CylinderGeometry(r + 0.4, r + 0.5, 0.9, 10).translate(0, 0.45, 0), IRONSTONE),
+        paint(new THREE.SphereGeometry(r, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.85, 1).translate(0, 0.9, 0), BRICK),
+        paint(new THREE.CylinderGeometry(0.55, 0.75, 3.2, 6).translate(0, 0.9 + r * 0.85 + 1.2, 0), BRICK),
+        paint(new THREE.CylinderGeometry(0.62, 0.62, 0.3, 6).translate(0, 0.9 + r * 0.85 + 2.75, 0), 0x6e3a2e),
+      ];
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        // each mouth sunk into the dome's face: a dark opening with a round arch over it
+        out.push(box(0.8, 0.9, 0.6, SOOT, 0, 1.55, r - 0.3).rotateY(a), paint(new THREE.CylinderGeometry(0.4, 0.4, 0.7, 8, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2).translate(0, 2.0, r - 0.45).rotateY(a), SOOT));
+      }
+      return out;
+    }
+    // a heap of broken glass: shards in greens and aquas piled highest in the middle, every one at its own tilt to catch the light
+    case "cullet": {
+      const rnd = mulberry32(seed), out: G[] = [];
+      for (let i = 0; i < 70; i++) {
+        const u = (rnd() - 0.5) * w, v = (rnd() - 0.5) * d, k = 1 - Math.hypot(u / (w / 2), v / (d / 2));
+        if (k < 0) continue;
+        const sz = 0.12 + 0.22 * rnd();
+        out.push(paint(new THREE.TetrahedronGeometry(sz).rotateX(rnd() * 3).rotateY(rnd() * 3).translate(u, k * 0.7 + sz * 0.3, v), CULLET[Math.floor(rnd() * CULLET.length)]!));
+      }
+      return out;
+    }
+    // a rick of split pine cordwood for the furnace, cut ends out, between two stakes
+    case "cordwood": {
+      const rnd = mulberry32(seed), out: G[] = [rod(V(-w / 2, 0, 0), V(-w / 2, 1.6, 0), 0.06, PLANK), rod(V(w / 2, 0, 0), V(w / 2, 1.6, 0), 0.06, PLANK)];
+      for (let row = 0; row < 5; row++) for (let x = -w / 2 + 0.2; x < w / 2 - 0.1; x += 0.3) {
+        const r = 0.12 + 0.04 * rnd();
+        out.push(paint(new THREE.CylinderGeometry(r, r, d, 5).rotateX(Math.PI / 2).translate(x + (row % 2) * 0.12, 0.14 + row * 0.27, (rnd() - 0.5) * 0.12), rnd() < 0.5 ? LOGS : 0x8a6a48));
+      }
+      return out;
+    }
+    // a plank bench by the shed door with three cranberry scoops on it: each a wooden box open at the front, a comb of
+    // long tines out of its mouth and a handle over its back
+    case "scoops": {
+      const out: G[] = [box(w, 0.08, d, PLANK, 0, 0.5, 0), box(0.1, 0.5, d - 0.1, PLANK, -w / 2 + 0.2, 0.25, 0), box(0.1, 0.5, d - 0.1, PLANK, w / 2 - 0.2, 0.25, 0)];
+      for (let i = 0; i < 3; i++) {
+        const x = (i - 1) * (w / 3), y = 0.54;
+        out.push(box(0.5, 0.22, 0.32, SCOOP, x, y + 0.11, -0.1), box(0.5, 0.04, 0.04, 0x6a5238, x, y + 0.42, -0.22), rod(V(x - 0.22, y + 0.22, -0.22), V(x - 0.22, y + 0.42, -0.22), 0.02, 0x6a5238), rod(V(x + 0.22, y + 0.22, -0.22), V(x + 0.22, y + 0.42, -0.22), 0.02, 0x6a5238));
+        for (let t = 0; t < 9; t++) out.push(box(0.025, 0.02, 0.36, 0xb89a6e, x - 0.22 + t * 0.055, y + 0.02, 0.24));
+      }
+      return out;
+    }
     case "shed": return [box(w, 4, d, CEDAR, 0, 0.6, 0), gable(w, d, 1.2, TIN, 2.6, 0.3), box(0.9, 1.8, 0.08, DOOR, 0, 0.9, f)];
     case "lake": return [surface(w, d, seed, pickOf([TEA, 0x84521f, 0x6e4319, 0x8f5c26]), true)];
     // a flooded bed at harvest: the berries float up in a mat, deep cranberry mottled darker and brighter in drifts,
@@ -336,7 +385,7 @@ export function pinesView(group: THREE.Group, groundY: (x: number, z: number) =>
     const parts = s.parts.flatMap((p, pi) => {
       if (GROVE.has(p.kind)) return [];
       const geo = mergeGeometries(build(p, si * 101 + pi)) ?? new THREE.BufferGeometry();
-      const m = new THREE.Mesh(geo, p.kind === "lake" ? lake : p.kind === "bog" || p.kind === "diner" ? wet : solid);
+      const m = new THREE.Mesh(geo, p.kind === "lake" ? lake : p.kind === "bog" || p.kind === "diner" || p.kind === "cullet" ? wet : solid);
       m.rotation.y = p.yaw; m.position.set(p.x, 0, p.z); m.matrixAutoUpdate = false; m.updateMatrix();
       if (p.kind === "neon") m.add(new THREE.Mesh(mergeGeometries(glow(p)) ?? new THREE.BufferGeometry(), neon));
       g.add(m);

@@ -142,7 +142,7 @@ export const mount: MountFigure = (el, { still }) => {
       ctx.fillText(label, (bx0 + bx1) / 2, midY(i));
       for (const [x, sign] of [[bx0, "+"], [bx1, "−"]] as const) {
         ctx.fillStyle = pal.text; ctx.beginPath(); ctx.arc(x, midY(i), 3, 0, Math.PI * 2); ctx.fill();
-        font(ctx, bh < 30 ? 12 : 15, 700); ctx.fillText(sign, x + (sign === "+" ? 11 : -11), midY(i));
+        font(ctx, bh < 30 ? 12 : 15, 700); ctx.fillText(sign, x + (sign === "+" ? 11 : -15), midY(i));
       }
     }
     // the wires, as straight runs, each with its own current: no two cross. Back to the amp's − runs along the bottom.
