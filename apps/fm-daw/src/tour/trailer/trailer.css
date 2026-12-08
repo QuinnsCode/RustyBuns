@@ -1,0 +1,20 @@
+/* The trailer's page: the zoom filling the window, its caption, scale readout and cards drawn over it (#7534). */
+html, body { margin: 0; height: 100%; background: #0b0e14; overflow: hidden; }
+.qt-page { position: fixed; inset: 0; }
+.qt { color: #f3efe8; font-family: var(--q-thin, system-ui, sans-serif); }
+.qt canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+.qt-cap { position: absolute; left: 5%; bottom: 8%; max-width: 62%; display: grid; gap: 4px; text-shadow: 0 2px 10px rgba(0, 0, 0, .8); }
+.qt-cap i { font-style: normal; font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #d9a27a; }
+.qt-cap b { font-family: var(--q-thick, system-ui); font-weight: 400; font-size: 34px; line-height: 1.05; }
+.qt-cap span { font-size: 18px; font-weight: 300; line-height: 1.3; }
+.qt-cap small { font-size: 12px; opacity: .6; }
+.qt-scale { position: absolute; right: 5%; top: 7%; width: 180px; display: grid; gap: 2px; text-align: right; text-shadow: 0 2px 8px rgba(0, 0, 0, .8); }
+.qt-scale b { font: 600 30px/1 ui-monospace, Menlo, monospace; font-variant-numeric: tabular-nums; }
+.qt-scale span { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; opacity: .7; }
+.qt-ruler { position: relative; height: 6px; margin-top: 8px; border-radius: 3px; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .35) 0 1px, transparent 1px calc(100% / 11)), rgba(255, 255, 255, .1); }
+.qt-mark { position: absolute; top: -4px; width: 4px; height: 14px; margin-left: -2px; border-radius: 2px; background: #2fb79c; box-shadow: 0 0 10px #2fb79c; }
+.qt-card { position: absolute; inset: 0; display: grid; place-content: center; gap: 10px; text-align: center; padding: 0 8%; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 45%, rgba(11, 14, 20, .35), rgba(11, 14, 20, .85) 75%); }
+.qt-card small { font-size: 14px; font-weight: 700; letter-spacing: .3em; text-transform: uppercase; color: #d9a27a; }
+.qt-card b { font-family: var(--q-thick, system-ui); font-weight: 400; font-size: 64px; line-height: 1; }
+.qt-card span { font-size: 21px; font-weight: 300; opacity: .9; }

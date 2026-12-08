@@ -11,6 +11,9 @@ export interface TourFigure { figure: FigureId; set?: Readonly<Record<string, st
 /** A way on, into the real room, lesson or tool. */
 export interface TourLink { name: string; href: string }
 
+/** One cut of a trailer: a video and its poster under public/, and the label on its button. */
+export interface TourCut { id: string; title: string; file: string; poster: string }
+
 /** One stop down the page: a live figure, a few short lines on what you see, and why it matters. */
 export interface TourSection extends TourFigure {
   id: string;
@@ -37,6 +40,8 @@ export interface TourPage {
   description: string;
   /** The live demo in the hero, and one line under it. */
   hero: TourFigure & { say: string };
+  /** A trailer under the hero: its cuts as buttons over one video, which loads and plays, with sound, only after a tap. */
+  trailer?: { title: string; say: string; cuts: readonly TourCut[] };
   /** Four to six stops. */
   sections: readonly TourSection[];
   /** Who it's for, a short line each. */

@@ -32,7 +32,7 @@ const W = 960, H = 540, FPS = 30;
 /** What a reel is cut down to: small enough that a page of tiles can each start one. */
 const OUT_W = 854, OUT_H = 480;
 
-function ff(args: string[]): void {
+export function ff(args: string[]): void {
   const p = Bun.spawnSync(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", ...args], { stdout: "pipe", stderr: "pipe" });
   if (p.exitCode !== 0) throw new Error(`ffmpeg ${args.slice(-1)[0]}: ${p.stderr.toString().trim().split("\n").slice(-3).join(" | ")}`);
 }

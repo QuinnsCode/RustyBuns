@@ -1,6 +1,7 @@
 // The Tour (#7509), walked in headless Chrome over CDP: the Learn board's "Take the Tour" opens the index, the index
-// lists "Quantum to stage", its card opens the page, the page runs hero, its stops, who it's for and Try it in that
-// order, a stop's figure mounts once it is on screen and is freed once it leaves, and Try it goes into the studio.
+// lists "Quantum to stage", its card opens the page, the page runs hero, its trailer (silent until a tap), its stops, who
+// it's for and Try it in that order, a stop's figure mounts once it is on screen and is freed once it leaves,
+// and Try it goes into the studio.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
@@ -35,7 +36,16 @@ test.skipIf(!hasChrome)("from the Learn board into the Tour index, then Quantum 
     expect(await page<string>("document.title")).toBe("Quantum to stage · Qollab Studio Tour");
     // "others" (More of the Tour) shows only once there is a second page
     expect((await page<{ parts: string[] }>("qtour.state()")).parts.filter((p) => p !== "others"))
-      .toEqual(["hero", "drift", "atom", "doping", "junction", "transistor", "clip", "pedal", "speaker", "who", "try"]);
+      .toEqual(["hero", "trailer", "drift", "atom", "doping", "junction", "transistor", "clip", "pedal", "speaker", "who", "try"]);
+    // the trailer (#7534): nothing loads and nothing sounds until its Play is tapped, then the lead cut loads, with sound
+    type Reel = { cut: string; loaded: boolean; muted: boolean } | null;
+    expect(await page<Reel>("qtour.state().trailer")).toMatchObject({ cut: "out", loaded: false });
+    expect(await page<string | null>(`document.querySelector(".tr-video").getAttribute("src")`)).toBeNull();
+    await page(`document.querySelector(".tr-reel-play").click()`);
+    expect(await page<Reel>("qtour.state().trailer")).toMatchObject({ cut: "out", loaded: true, muted: false });
+    expect(await page<string>(`document.querySelector(".tr-video").getAttribute("src")`)).toBe("/tour/trailer/quantum-out.mp4");
+    await page(`document.querySelectorAll(".tr-reel-cut")[1].click()`);
+    expect(await page<Reel>("qtour.state().trailer")).toMatchObject({ cut: "in", loaded: false });
     // the gain stage you hear: on screen it mounts with its own Play, and no sound starts before that tap
     await page(`(document.querySelector('[data-part="clip"]').scrollIntoView({ block: "center" }), 0)`);
     await until("the gain stage", `document.querySelector('[data-figure-id="toy-gain"]').dataset.figure !== "off"`);
