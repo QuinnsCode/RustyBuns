@@ -184,8 +184,12 @@ test.skipIf(!hasChrome)("Q Phase: the scope on GATE moves with the Rate knob, an
     await load(chrome.cdp, amp, `${vite.url}/amp.html`, 0);
     await waitFor(amp, "Q Amp", "!!window.qamp", 60_000);
     await amp.eval("qamp.pedal('phase')");
+    // Q Amp's tab is hidden, and Chrome holds its timers back on a busy runner: wait for its next whole look at the
+    // store after the swap, not for a time (#7513, as #7442). A look that came and missed it is the bug.
+    const before = await amp.eval<number>("qamp.partsLooks()");
     expect(await page<string>("qbuilder.swap('R1', '2.2')")).toBe("");
-    await waitFor(amp, "the swap on Q Amp", "qamp.state().swaps.R1 === '2.2'", 10_000);
+    await waitFor(amp, "Q Amp's look at the store after the swap", `qamp.partsLooks() > ${before + 1}`, 60_000);
+    expect(await amp.eval<string | undefined>("qamp.state().swaps.R1")).toBe("2.2");
     expect(await page<string | undefined>("qbuilder.state().swaps.R1")).toBe("2.2");
 
     // another tab's swap kept, but not yet heard of here, when Q Amp saves its own store (a footswitch): Q Amp's
