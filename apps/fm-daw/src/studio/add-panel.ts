@@ -76,8 +76,9 @@ export function mountAddPanel(d: AddDeps) {
     inRoom.append(list);
   }
 
-  function toggle(open = panel.hidden) {
-    if (open === !panel.hidden) return;
+  function toggle(want?: boolean) {
+    const open = want ?? panel.hidden === true;
+    if (open === (panel.hidden !== true)) return;
     panel.hidden = !open;
     if (open) { said.textContent = ""; draw(); }
     d.onToggle?.(open);
