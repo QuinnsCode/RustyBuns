@@ -42,7 +42,7 @@ test.skipIf(!hasChrome)("a controller: the jog out of the box, tags that move no
 
   // a click on channel 2's fader picks it; the controller's next move pairs it and is not played
   await page(`document.querySelector('.mx [aria-label="Channel 2 fader"]').dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))`);
-  expect((await midi()).armed).toBe("mixer: Channel 2 fader");
+  expect((await midi()).armed).toBe("mixer: ch2-fader");
   const fader = await page<number>("qdecks.state().channels[1].fader");
   await send([0xb1, 19, 0]);
   expect(await page<number>("qdecks.state().channels[1].fader")).toBe(fader);
@@ -50,7 +50,7 @@ test.skipIf(!hasChrome)("a controller: the jog out of the box, tags that move no
   expect(await page<number>("qdecks.state().channels[1].fader")).toBe(1);
 
   // a knob (channel 2's HI) and deck A's play pad, through the probe's learn
-  const hi = await id("mixer: HI", "channel 2"), play = await id("A: play");
+  const hi = await id("mixer: ch2-high"), play = await id("A: play");
   await page(`qdecks.midi.learn(${JSON.stringify(hi)})`);
   await send([0xb1, 7, 0]);
   await send([0xb1, 7, 127]);
@@ -62,7 +62,7 @@ test.skipIf(!hasChrome)("a controller: the jog out of the box, tags that move no
   await send([0x90, 11, 127]);
   await send([0x80, 11, 0]);
   expect(await page<boolean>("qdecks.state().decks[0].playing")).toBe(true);
-  expect((await midi()).mappings).toEqual({ "DDJ-400": { "cc:1:19": "mixer: Channel 2 fader", "cc:1:7": hi, "note:0:11": play } });
+  expect((await midi()).mappings).toEqual({ "DDJ-400": { "cc:1:19": "mixer: ch2-fader", "cc:1:7": hi, "note:0:11": play } });
 
   // kept across a reload
   await open();
