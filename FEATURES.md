@@ -1128,6 +1128,18 @@ The Tour is a set of pages that show Qollab Studio to someone new, one page for 
 
 </details>
 
+### Tour: Why it sounds like that
+
+A Tour page about an amp's voice: soft and hard clipping, the tone stack, and the tube output stage. For each one you bend a curve with a knob, then hear it on a real tube amp. The amp is Q Amp's own Q Brit 3 or Q Triple head, worked out sample by sample: a guitar riff goes through its tubes, tone stack, power tubes and cabinet. Tap Play, turn Gain, and the held note grows corners and its overtones climb. Turn Bass, Mid or Treble and the bars bend the way the tone curve did. Turn up Master at low gain and the level stops climbing as the power tubes run out of swing. It ends with "Open Q Amp". Open it at `/tour.html?page=why-it-sounds` or from the Tour's index.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/why-it-sounds.ts`. Its curves are the lessons' figures (`clip-hard-soft`, `clip-compare`, `tone-bend`, `tube-push-pull`).
+- The new figure `amp-hear` (`src/learn/figures/amp-hear.ts`) runs the riff (`circuit/riff.ts`) through `headRig` in a worker (`amp-bake-worker.ts`, shapes in `amp-bake.ts`). A bake takes about 1.5 s, the newest turn wins, and a new bake crossfades into the loop while it plays. Presets: `data-knobs="gain|tone|master"`, `data-head`, and a number for each knob.
+- The journey test is `test/tour-why-it-sounds.test.ts`.
+
+</details>
+
 ### Learn Explore: What's inside a part
 
 Learn's first Explore track, for kids to high school: five short lessons, each built round one toy you play with. Push electrons round a loop of wire and light a lamp. Put copper, silicon or plastic between a battery's ends and see which lets electrons through. Warm silicon, or swap in phosphorus or boron, and watch electrons and holes get loose. Light an LED the right way round, then turn it round and it stays dark. Turn up a drive pedal's diodes on a guitar-like wave and hear it distort. Short words, no formulas, every picture that is not to scale says so, and each lesson ends with "Want the real version?", a link to the full lesson it is the young twin of. No account needed.

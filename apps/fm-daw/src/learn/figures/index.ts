@@ -73,6 +73,8 @@ export const FIGURES = {
   "buffer-load": () => import("./buffer-load.ts"),
   "tone-bend": () => import("./tone-bend.ts"),
   "clip-hard-soft": () => import("./clip-hard-soft.ts"),
+  // the Tour (#7509): a riff through a real Q Amp head, for "Why it sounds like that"
+  "amp-hear": () => import("./amp-hear.ts"),
   "pedal-flow": () => import("./pedal-flow.ts"),
   "solder-joint": () => import("./solder-joint.ts"),
   "board-probe": () => import("./board-probe.ts"),
