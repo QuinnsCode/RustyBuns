@@ -139,7 +139,7 @@ const state = () => ({
   tryIt: shown?.tryIt.href ?? null,
   still,
 });
-const Open = obj({ id: str });
+const Open = obj({ id: str() });
 const open = (args: unknown) => {
   const id = check(Open, args)?.id;
   const p = TOUR.find((t) => t.id === id);

@@ -34,7 +34,7 @@ test.skipIf(!hasChrome)("from the Learn board into the Tour index, then Quantum 
     expect(await page<string>(`document.querySelector("h1").textContent`)).toBe("Quantum to stage");
     expect(await page<string>("document.title")).toBe("Quantum to stage · Qollab Studio Tour");
     expect((await page<{ parts: string[] }>("qtour.state()")).parts)
-      .toEqual(["hero", "drift", "atom", "doping", "junction", "transistor", "clip", "pedal", "speaker", "who", "try"]);
+      .toEqual(["hero", "drift", "atom", "doping", "junction", "transistor", "clip", "pedal", "speaker", "who", "try", "others"]);
     // the gain stage you hear: on screen it mounts with its own Play, and no sound starts before that tap
     await page(`(document.querySelector('[data-part="clip"]').scrollIntoView({ block: "center" }), 0)`);
     await until("the gain stage", `document.querySelector('[data-figure-id="toy-gain"]').dataset.figure !== "off"`);
