@@ -127,22 +127,22 @@ export const SIGNALS = [
   ["jump-forward", "button", "Jump on 4 beats"],
 ] as const satisfies SignalSpec;
 
-/** The deck: its signals and the owner's layout (issue #7380, from their drag canvas), deck px. Both decks share it. */
+/** The deck: its signals and the owner's layout (issue #7380, from their drag canvas, last moved 2026-12-07), deck px. Both decks share it. */
 export const DECK = surface({
   key: "deck", signals: SIGNALS, w: 476, h: 574,
   layout: [
-    ["track-name", 8, 7, 270, 23], ["bpm-key", 286, 12, 65, 15], ["times", 362, 12, 105, 15],
+    ["track-name", 8, 7, 270, 23], ["bpm-key", 286, 12, 65, 15], ["times", 363, 12, 105, 15],
     ["deck-letter", 8, 33, 26, 40], ["overview", 40, 33, 429, 40],
-    ["upload", 8, 80, 31, 30], ["sync", 47, 80, 31, 30],
-    ["loop-half", 100, 81, 23, 22], ["loop-1", 128, 81, 22, 22], ["loop-2", 154, 81, 23, 22],
-    ["loop-4", 102, 107, 22, 22], ["loop-8", 128, 107, 22, 22], ["loop-16", 154, 107, 24, 22],
-    ["jog-mode", 220, 81, 34, 30], ["search-back", 268, 80, 31, 30], ["nudge-back", 303, 80, 31, 30],
-    ["nudge-forward", 337, 80, 31, 30], ["search-forward", 372, 80, 31, 30], ["master-tempo", 438, 80, 31, 30],
-    ["loop-in", 8, 120, 31, 30], ["loop-out", 47, 120, 31, 30], ["reloop", 8, 158, 31, 30],
-    ["weight", 356, 116, 35, 40], ["tempo-range", 412, 116, 62, 22], ["start", 400, 154, 35, 40], ["brake", 400, 198, 35, 40],
-    ["platter", 56, 154, 357, 357], ["tempo", 437, 150, 20, 398], ["tempo-percent", 440, 553, 25, 13],
-    ["hot-cue-1", 8, 387, 31, 31], ["hot-cue-2", 8, 428, 31, 31], ["hot-cue-3", 8, 468, 31, 31], ["hot-cue-4", 47, 468, 31, 31],
-    ["cue", 10, 507, 59, 59], ["play", 78, 505, 62, 62], ["jump-back", 334, 519, 38, 34], ["jump-forward", 378, 519, 38, 34],
+    ["upload", 8, 81, 31, 30], ["sync", 47, 81, 31, 30],
+    ["loop-half", 101, 81, 23, 23], ["loop-1", 128, 81, 23, 23], ["loop-2", 155, 81, 24, 23],
+    ["loop-4", 102, 109, 22, 23], ["loop-8", 128, 109, 23, 23], ["loop-16", 155, 109, 25, 23],
+    ["jog-mode", 219, 111, 34, 30], ["search-back", 268, 81, 31, 30], ["nudge-back", 303, 81, 31, 30],
+    ["nudge-forward", 338, 81, 31, 30], ["search-forward", 372, 81, 31, 30], ["master-tempo", 438, 81, 31, 30],
+    ["loop-in", 8, 120, 31, 30], ["loop-out", 47, 121, 31, 30], ["reloop", 8, 158, 31, 30],
+    ["weight", 303, 120, 35, 40], ["tempo-range", 413, 116, 62, 22], ["start", 363, 120, 35, 40], ["brake", 382, 166, 35, 40],
+    ["platter", 56, 154, 361, 353], ["tempo", 438, 151, 20, 398], ["tempo-percent", 440, 553, 25, 13],
+    ["hot-cue-1", 15, 336, 29, 29], ["hot-cue-2", 15, 374, 29, 29], ["hot-cue-3", 15, 413, 29, 29], ["hot-cue-4", 15, 453, 29, 29],
+    ["cue", 10, 507, 59, 59], ["play", 78, 505, 63, 63], ["jump-back", 334, 519, 38, 34], ["jump-forward", 378, 519, 38, 34],
   ],
 });
 

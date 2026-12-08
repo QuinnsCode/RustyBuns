@@ -41,7 +41,7 @@ test.skipIf(!hasChrome)("move channel 2's fader in Edit layout, reload: it stays
   const kept = `qdecks.mixerLayout().find((s) => s.signal === "ch2-fader")`;
   const was = await onFace(), level = await fader();
 
-  // Edit layout: the fader's grip takes the press (the fader doesn't move), and the drag takes it 60 px right, 40 down
+  // Edit layout: the fader's grip takes the press (the fader doesn't move), and the drag takes it 110 px left and 40 up, onto bare panel left of channel 1 (dropped on another control, the one on top would take the drag after the reload)
   await click(".mx .dj-edit");
   expect(await page<boolean>("qdecks.editMixer()")).toBe(true);
   // the mixer scrolls, and Edit layout's tray can refit the face a frame later: bring the fader into view and press
@@ -54,12 +54,12 @@ test.skipIf(!hasChrome)("move channel 2's fader in Edit layout, reload: it stays
     return a === r() && !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest("${FADER} .dj-grip");
   })()`);
   const here = await box(FADER), at = { x: here.x + here.w / 2, y: here.y + here.h / 2 }, k = await scale();
-  // 60 face px right, 40 down, in screen px at this scale
+  // 110 face px left, 40 up, in screen px at this scale
   await mouse("mousePressed", at.x, at.y);
-  for (let i = 1; i <= 6; i++) await mouse("mouseMoved", at.x + 10 * k * i, at.y + (40 / 6) * k * i);
-  await mouse("mouseReleased", at.x + 60 * k, at.y + 40 * k);
+  for (let i = 1; i <= 6; i++) await mouse("mouseMoved", at.x - (110 / 6) * k * i, at.y - (40 / 6) * k * i);
+  await mouse("mouseReleased", at.x - 110 * k, at.y - 40 * k);
   expect(await fader()).toBe(level);
-  await waitFor(tab, "the move kept in the layout", `${kept}.x > ${def.x + 40}`, STEP,
+  await waitFor(tab, "the move kept in the layout", `${kept}.x < ${def.x - 80}`, STEP,
     `({ kept: ${kept}, scale: document.querySelector(".mx .dj-face").getBoundingClientRect().width / ${MIXER.w}, under: document.elementFromPoint(${at.x}, ${at.y})?.className, editing: qdecks.editMixer(), left: document.querySelector("${FADER}").style.left })`);
   await click(".mx .dj-edit");
   expect(await page<boolean>("qdecks.editMixer()")).toBe(false);
@@ -67,9 +67,9 @@ test.skipIf(!hasChrome)("move channel 2's fader in Edit layout, reload: it stays
   // after a reload it's still there, kept in the layout, and a drag down the fader turns channel 2 down
   await open();
   const moved = await onFace();
-  expect(moved.x - was.x).toBeCloseTo(60, -1);
-  expect(moved.y - was.y).toBeCloseTo(40, -1);
-  expect(await page<number>(`${kept}.x`)).toBeGreaterThan(def.x + 40);
+  expect(moved.x - was.x).toBeCloseTo(-110, -1);
+  expect(moved.y - was.y).toBeCloseTo(-40, -1);
+  expect(await page<number>(`${kept}.x`)).toBeLessThan(def.x - 80);
   await page(`document.querySelector("${FADER}").scrollIntoView({ block: "center" })`);
   const now = await box(FADER);
   const cx = now.x + now.w / 2, top = now.y + 10;
