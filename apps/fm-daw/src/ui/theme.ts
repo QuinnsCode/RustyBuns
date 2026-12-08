@@ -1,11 +1,11 @@
-// Qollab Studio's light / dark pick: System (follow the OS), Light or Dark, kept in this browser and read by every
+// Qollab Studio's light / dark pick: System (follow the OS), Light or Dark, kept with your own settings (you-keep.ts) and read by every
 // page. The look shown is set as data-theme="light" | "dark" on <html> (System resolves to the OS's look and follows
-// it), so each page's stylesheet needs one :root[data-theme="light"] block. The pick itself is in the room pill
-// (way.ts). No React here: the plain pages import it too.
+// it), so each page's stylesheet needs one :root[data-theme="light"] block. The pick itself is in the You
+// menu (Look, you-menu.ts). No React here: the plain pages import it too.
+import { loadYou, onYou, setYou } from "../you-keep.ts";
+import { THEMES, type Theme } from "../you.ts";
 
-export const THEMES = ["system", "light", "dark"] as const;
-export type Theme = (typeof THEMES)[number];
-const KEY = "fm-daw.theme";
+export { THEMES, type Theme };
 
 /** A stored value as a choice: anything unknown (nothing saved, an old value) is System. */
 export function themeOf(stored: string | null): Theme {
@@ -20,7 +20,7 @@ export function shownTheme(choice: Theme, osLight: boolean): "light" | "dark" {
 const osLight = () => globalThis.matchMedia?.("(prefers-color-scheme: light)").matches ?? false;
 
 export function loadTheme(): Theme {
-  try { return themeOf(localStorage.getItem(KEY)); } catch { return "system"; }
+  return loadYou().theme;
 }
 
 export function applyTheme(choice: Theme) {
@@ -29,7 +29,7 @@ export function applyTheme(choice: Theme) {
 
 export function saveTheme(choice: Theme) {
   applyTheme(choice);
-  try { if (choice === "system") localStorage.removeItem(KEY); else localStorage.setItem(KEY, choice); } catch { /* private window: this visit only */ }
+  setYou({ theme: choice });
 }
 
 let following = false;
@@ -39,7 +39,7 @@ export function followTheme() {
   if (following) return;
   following = true;
   globalThis.matchMedia?.("(prefers-color-scheme: light)").addEventListener("change", () => applyTheme(loadTheme()));
-  addEventListener("storage", () => applyTheme(loadTheme())); // cheap, so any key will do
+  onYou((y) => applyTheme(y.theme)); // a pick here, in another tab, or from your account
 }
 
 /** Calls `fn` whenever the look changes, so a canvas can redraw in the new colours; returns the unsubscribe. */

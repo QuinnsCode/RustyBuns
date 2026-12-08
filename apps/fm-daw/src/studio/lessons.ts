@@ -29,6 +29,7 @@ export const LESSONS = [
   { id: "pa", title: "Set up a PA for a small room", blurb: "Put two speakers in place, aim them, connect a mic through a mixer, and turn on in order" },
   { id: "plugs", title: "Know your plugs: XLR", blurb: "What an XLR cable carries and what its pins do: mic to mixer, mixer to speaker, speaker to speaker" },
   { id: "rack", title: "Run an amp rack: power apart from audio", blurb: "Power from a distro, the mixer into the amps, the amps to two passive speakers, power cables kept away from audio" },
+  { id: "subs", title: "Two subs on one amp channel", blurb: "Link two triple 21\" subs on one channel, read the amp's warning, then give each sub its own channel" },
   { id: "voice", title: "Patch a synth voice", blurb: "On the sound wall: connect an oscillator, a filter and a level to Q Out" },
   { id: "crossover", title: "Set a tri-amp stack's crossover", blurb: "Out on the sand: set the three splits of the tri-amp stack, then delay the sub into line with the tops" },
 ] as const;
@@ -38,7 +39,7 @@ export const RIG_LESSONS: readonly LessonId[] = ["guitar", "signal", "gain", "sa
 const isLesson = (id: string): id is LessonId => LESSONS.some((l) => l.id === id);
 
 /** What a step reads: the sesh's patch, the box in your hands, the room's walls, and the PA's switch flicks in order. */
-export type At = { patch: Patch; held: string | null; bounds: Bounds; flicks: readonly Flick[]; xo?: { bands: readonly ChannelDsp[]; subAheadM: number } | null };
+export type At = { patch: Patch; held: string | null; bounds: Bounds; flicks: readonly Flick[]; linked?: boolean; xo?: { bands: readonly ChannelDsp[]; subAheadM: number } | null };
 
 /** The room's rig and its crossover, as the page plays it (the crossover lesson's). */
 export type XoRoom = {
@@ -551,6 +552,38 @@ const RACK: Lesson = [
   },
 ];
 
+// ---- 6. two subs on one channel (#7425): Learn's wire-a-stack, on the room's own patch ----
+
+const SUB_AMP = "subs-amp", SUBS = ["subs-sub-1", "subs-sub-2"] as const;
+export const SUBS_KIT = [{ id: SUBS[0], gear: "pa-sub" }, { id: SUB_AMP, gear: "pa-amp" }, { id: SUBS[1], gear: "pa-sub" }];
+/** The amp's channels too low a load, as Sound Guy Simulator's checker says it (packages/gear patch.ts `low-load`). */
+const lowLoad = (p: Patch) => compile(paPlaced(p), paCables(p)).problems.filter((x) => x.kind === "low-load" && x.items[0] === SUB_AMP);
+/** Both subs on one channel of the lesson's amp: the checker's low-load warning names them both. */
+export const subsLinked = (p: Patch) => lowLoad(p).some((x) => SUBS.every((id) => x.items.includes(id)));
+/** The amp out a sub's speakON comes straight from, or null. */
+const subOut = (p: Patch, id: string) => { const e = other(p, [id, "speaker-in"]); return e?.[0] === SUB_AMP ? e[1] : null; };
+/** The lessons that bring a kit to the floor in front of you, and their kit: the page waits for the sesh's gear to start one. */
+const KITS: Partial<Record<LessonId, readonly { id: string; gear: string }[]>> = { pa: PA_KIT, plugs: PA_KIT, rack: RACK_KIT, subs: SUBS_KIT };
+export const bringsKit = (id: string) => isLesson(id) && !!KITS[id];
+const SUBS_STEPS: Lesson = [
+  {
+    job: `Link both triple 21" subs on amp out 1: a ${C.nl4.name} cable from out 1 into the first sub, and one from its Link out into the second`,
+    done: ({ linked }) => !!linked,
+    why: ({ patch }) => (SUBS.every((id) => subOut(patch, id)) ? "Each sub has its own amp out. For this step, link the second sub from the first sub's Link out, so both are on out 1" : null),
+    mark: (s) => (subOut(s.patch, SUBS[0]) ? cableMark(s, [SUBS[0], "speaker-out"], [SUBS[1], "speaker-in"]) : cableMark(s, [SUB_AMP, "speaker-out-1"], [SUBS[0], "speaker-in"])),
+  },
+  {
+    job: "Read the amp's warning, then give each sub its own channel: move the second sub's cable to amp out 2",
+    done: ({ patch, linked }) => !!linked && lowLoad(patch).length === 0 && SUBS.every((id) => subOut(patch, id)) && subOut(patch, SUBS[0]) !== subOut(patch, SUBS[1]),
+    why: ({ patch }) => {
+      const low = lowLoad(patch)[0];
+      if (low) return `The amp says: ${low.message.replace(/^\S+ /, "")}. Two 8/3 Ω subs in parallel are 1.33 Ω. One sub to a channel`;
+      return SUBS.some((id) => !subOut(patch, id)) ? "Each sub's speakON comes straight from the amp: out 1 to one sub, out 2 to the other" : null;
+    },
+    mark: (s) => cableMark(s, [SUB_AMP, "speaker-out-2"], [SUBS[1], "speaker-in"]),
+  },
+];
+
 /** The shared crossover steps, read from the room's rig. */
 const CROSSOVER: Lesson = CROSSOVER_STEPS.map((st) => ({
   job: typeof st.job === "string" ? st.job : "",
@@ -558,7 +591,7 @@ const CROSSOVER: Lesson = CROSSOVER_STEPS.map((st) => ({
   why: ({ xo }) => (xo ? st.why?.(xo) ?? null : "The speakers are down: turn them up to set their crossover"),
   mark: () => null,
 }));
-const STEPS: Record<LessonId, Lesson> = { guitar: GUITAR, signal: SIGNAL, gain: GAIN, safe: SAFE, voice: VOICE, pa: PA, plugs: PLUGS, rack: RACK, crossover: CROSSOVER };
+const STEPS: Record<LessonId, Lesson> = { guitar: GUITAR, signal: SIGNAL, gain: GAIN, safe: SAFE, voice: VOICE, pa: PA, plugs: PLUGS, rack: RACK, subs: SUBS_STEPS, crossover: CROSSOVER };
 
 /** Every step of a lesson checked against what is in the room now. */
 export const checkLesson = (id: LessonId, s: At): Checked[] => checkSteps(STEPS[id], s);
@@ -579,6 +612,8 @@ export class Lessons {
   readonly finished = new Set<LessonId>();
   private flicks: Flick[] = [];
   private seen = new Set<string>();
+  /** The two-subs lesson: the subs have been linked on one channel since it began, so the amp's warning was read. */
+  private linked = false;
 
   /** `hands` is the jam room's GearHands, or the gear room page's own room (/studio.html, which takes only the cabling one). */
   constructor(private hands: Pick<GearHands, "room" | "joined" | "reach">, private xo?: XoRoom) {}
@@ -586,15 +621,18 @@ export class Lessons {
   /** Start a lesson (the PA one brings its kit to the floor in front of you, so it needs `j`); a lesson already on is left for it. */
   start(id: string, j?: Jam): Answer {
     if (!isLesson(id)) return { ok: false, why: `no lesson ${id}` };
+    const kit = KITS[id];
     if (id === "crossover") {
-      if (this.xo?.rig() !== LESSON_RIG) return { ok: false, why: "This one is on the tri-amp stack out of doors: in Desert Gathering, pick it in Settings, The gathering" };
+      if (this.xo?.rig() !== LESSON_RIG) return { ok: false, why: "This one is on the tri-amp stack out of doors: in Desert Gathering, pick it in Room (the owner's)" };
       if (!this.xo.set(lessonStart())) return { ok: false, why: "Turn the speakers up first: the crossover is the amps'" };
       this.xo.setSubAhead(SUB_AHEAD_M);
-    } else if (id === "pa" || id === "plugs" || id === "rack") {
+    } else if (kit) {
       if (!this.hands.joined || !j) return { ok: false, why: "The sesh's gear is on its way" };
-      if (j.me.seat) return { ok: false, why: `Stand up first: the ${id === "rack" ? "rig" : "PA"} goes on the floor in front of you` };
-      if (!bringKit(this.hands.reach(j), id === "rack" ? RACK_KIT : PA_KIT)) return { ok: false, why: "Your hands are full: set it down first" };
+      if (j.me.seat) return { ok: false, why: `Stand up first: the ${id === "pa" || id === "plugs" ? "PA" : "rig"} goes on the floor in front of you` };
+      // a triple 21" is 1.48 m wide: the subs land a box apart
+      if (!bringKit(this.hands.reach(j), kit, id === "subs" ? 1.7 : undefined)) return { ok: false, why: "Your hands are full: set it down first" };
     }
+    this.linked = false;
     this.on = id;
     this.flicks = [];
     this.seen = this.powered();
@@ -623,7 +661,8 @@ export class Lessons {
     this.sync();
     const r: Room = this.hands.room, held = heldId(r) ?? null, h = hand(r);
     const bands = this.xo?.bands(), xo = bands ? { bands, subAheadM: this.xo!.subAheadM() } : null;
-    const look: Look = { patch: r.studio.patch, held, bounds: r.bounds ?? GEAR_ROOM, flicks: this.flicks, lead: h && "lead" in h ? h.lead : null, xo };
+    if (this.on === "subs" && subsLinked(r.studio.patch)) this.linked = true;
+    const look: Look = { patch: r.studio.patch, held, bounds: r.bounds ?? GEAR_ROOM, flicks: this.flicks, linked: this.linked, lead: h && "lead" in h ? h.lead : null, xo };
     const steps = checkLesson(this.on, look);
     const next = steps.findIndex((s) => !s.done), done = next < 0;
     if (done) this.finished.add(this.on);

@@ -1170,7 +1170,7 @@ Learn's Solid-state physics path starts with "What is an electron?". It opens on
 <details><summary>More</summary>
 
 - A concept lesson is data, one file in `apps/fm-daw/src/learn/lessons/`, typed by `ConceptLesson` (`src/learn/concept.ts`). One page draws any of them (`/learn.html?lesson=<id>`), and each one is a normal lesson card in its path's "How it works" group. Finishing it ticks it on the board. The course's "N of 13 done" doesn't count it.
-- Menus, the board and the door read only each lesson's head (`src/learn/heads.ts`, written from the bodies by `bun scripts/learn-heads.ts`); the lesson page loads its one body by `import()` (#7441), so no other page downloads a lesson's text.
+- Menus, the board and the door read only each lesson's head (`src/learn/heads.ts`, written from the bodies by `bun scripts/learn-heads.ts`); the lesson page loads its one body by `import()` (#7441), so no other page downloads a lesson's text. The production build ends on `bun scripts/learn-split-check.ts`, which fails it when a lesson has no chunk of its own or its text sits in what a page loads up front or in the Worker; the Worker names the door and the Green Room's apps without `src/paths.ts`, so it carries no lesson (#7456).
 - Figures are a registry (`src/learn/figures/`): each loads when it comes on screen, is freed when it goes off, and draws one still frame for prefers-reduced-motion. three.js loads only for a 3D figure. Formulas are native MathML from a small helper of ours (`src/learn/math.ts`).
 - A "Why does that happen?" link to a lesson that isn't built yet says "coming soon", and becomes a link when that lesson's file is added. The journey test is `test/concept-lesson-journey.test.ts`.
 
@@ -1243,7 +1243,7 @@ Learn's Computer engineering path has four lessons on how a circuit becomes a bo
 
 - The figures read the kit in `apps/fm-daw/circuits/q-dist/` (`src/learn/figures/board-data.ts`): pads and copper from `pcb.svg`, the outline from `Edge_Cuts.gbr`, the netlist from `q-dist.circuit.json` through the simulator's own guards. They draw the Gerbers with Q Builder's reader (`src/kit/gerber.ts`). A board's layer stack in 3D (`@rustybuns/models/cutaways`) is a step figure in two of the lessons.
 - The maths is in `src/learn/figures/board-maths.ts`: IPC-2221's trace width rule of thumb, a copper sheet's resistance, and how a return current spreads. `test/board-lessons.test.ts` checks it, and checks that Q Dist's copper joins exactly the nets of its netlist.
-- The lessons state what they found on our boards. Fixing it is #7394.
+- Q Dist's board passes a typical low-cost fab: 0.3 mm vias in 0.6 mm pads (a 0.15 mm ring), and C7, its 100 nF, 2.8 mm from U1's V+ pin. `scripts/pcb.ts` fails any pedal or wall board with a smaller via or a pedal chip whose 100 nF is more than 5 mm away (#7394); the other kits are regenerated one board at a time (#7499). The lessons say what the first layout got wrong.
 
 </details>
 
@@ -1353,6 +1353,20 @@ While the jam room works out who you are, the card already shows the panel you a
 
 </details>
 
+### Your own settings in one You menu, on your account
+
+Every Qollab Studio page with the top bar has one chip in the top-right corner: your initial and a short show name. Press it to open your own settings in five sections: Sound, Controls, Look, Character and Plug in. Each section has its own name as its title. The pause menu in the jam room has one **You** entry for it. The room's setup (studio, speakers, tops, password) is the owner's alone. It stays in the room's **Room** box.
+
+<details><summary>More</summary>
+
+- Your choices are kept in one place. When you are signed in, they are kept on your eqosys account, so they follow you to another computer. When you are not signed in, they are kept in this browser. Your sound card and MIDI ports stay in each browser, because they are that computer's hardware.
+- The record is `apps/fm-daw/src/you.ts`. Its guard is shared by the page and the Worker. The page keeps it with `src/you-keep.ts`, and the account keeps it at `/you` (`src/layout-store.ts`). When the two differ, the newer change wins.
+- The show name has 3 to 8 letters. Until you pick one, the chip shows the first 8 letters of your name. On a phone, the chip shows only your initial.
+- The settings that had their own keys before (light or dark, font, music and crowd levels, voice ceiling, graphics) are read in once and then deleted.
+- `qjam.you()` reads or opens the menu. `test/you-menu-journey.test.ts` opens it, moves the music level, reloads, and checks that the level is still set.
+
+</details>
+
 ### Your sound card's inputs and outputs, on every Qollab Studio page
 
 Plug a guitar into input 2 of an 8-in interface and Qollab Studio hears it. Press the sound card button in the top bar of any page (the jam room, the studio, Q Amp, the decks, the desk). You see a meter for each input, and the one that moves is the jack that has signal. Press it, or pick a stereo pair. Then pick the output device and which of its output pairs to play out of. A Test button beeps from that pair. The browser keeps your choice, and every page follows it straight away, even while it plays.
@@ -1388,6 +1402,31 @@ Each QDJs deck is a control surface. Press **Edit layout** (the pencil over a de
 
 - Leaving only hides the decks. A playing deck plays on, and in a room the PA still carries it. The ask is in the page, never a browser dialog (`asking` in `apps/fm-daw/src/dj/panel.ts`).
 - `test/dj-leave-page.test.ts` presses Leave, then Stay, then Leave and Leave, and then Esc twice.
+
+</details>
+
+### Build your own mixer face on the QDJs
+
+The Qone mixer is a control surface too. Press **Edit layout** (the pencil over the mixer) and its controls stop working while you move them. Drag one to move it, pull its corner to resize it, or press its × to take it off. Take it back from the tray, as on the decks. **Reset** brings back the mixer as it was. The mixer's layout is its own, kept on your account when you are signed in and in this browser when you are not. On a phone the mixer is scaled to the screen's width, and the page scrolls down.
+
+<details><summary>More</summary>
+
+- Every control is a signal (`ch2-fader`, `ch1-low`, `f1-freq`, `crossfader`, `master`, and more), listed in `apps/fm-daw/src/dj/mixer-surface.ts`. The default layout is the face as it stood before, measured at 1440 × 1000. The black panel, the filters' frames and the crossfader's bed are plates: they move like controls and sit under them.
+- The deck and the mixer share one kit. `surface()` in `src/dj/surface.ts` makes the signals, guard and default for each, and `keepLayout` and `mountSurface` in `src/dj/surface-face.ts` keep a layout and draw its editor. The guard reads a layout on the Worker too (`GET`/`PUT /mixer-layout`).
+- MIDI learn pairs a mixer control by its signal (`mixer: ch2-fader`, a switch's positions `mixer: ch2-xf: OFF`). Pairings learned before this move across once. The sound and the 3D mixer are unchanged.
+- `qdecks.mixerLayout()` and `qdecks.editMixer(on)` are for probes. `test/mixer-layout.test.ts` moves channel 2's fader in Edit layout, reloads, and checks that it stayed where it was put and still turns channel 2 down.
+
+</details>
+
+### Drive the QDJs decks from a phone or tablet
+
+Open **Deck remote** (a door on every Qollab Studio page, `/surface.html?room=<sesh>`) on a phone or tablet in the same room. Pick deck A or B, and its PLAY, CUE, SYNC, hot cues and 4-beat jumps are big pads under your thumb. The track's name, its time, its tempo and key, and its waveform show on top. A press plays on the deck where the DJ loaded it, the way MIDI does. Only people the host lets play the decks can drive them. Everyone else sees the pads greyed out. **Edit layout** works here too, and the remote keeps its own layout in that browser.
+
+<details><summary>More</summary>
+
+- The remote sends the same `press` a hand on someone else's deck sends, over the room socket, to the deck's player. The World checks it with the spin rules (`mayDeck`), as it does a press from the decks. Nothing new goes over the wire.
+- It offers only the signals a press carries (`REMOTE_SIGNALS` in `apps/fm-daw/src/dj/remote-surface.ts`). Loops, the tempo fader and the platter stay on the decks for now.
+- `qsurface.state()` is for probes. `test/deck-remote-journey.test.ts` has a DJ page with a track on deck A and a phone page that presses PLAY, and checks that the deck plays. It then checks the remote at phone, tablet and laptop sizes.
 
 </details>
 

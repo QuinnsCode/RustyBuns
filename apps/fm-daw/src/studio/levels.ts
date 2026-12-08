@@ -1,28 +1,19 @@
 // How loud the room is for you: MUSIC (the band, the PA's sets, the room's YouTube decks, guitars, the sound wall)
 // against CROWD (people's mics, the dancers and the night air, the generator), and each person on their own. All 0..1,
-// for you alone. The two are kept in this browser; a person's level lasts while they're in the room, as a mute does.
-// Pure, so the page and the tests share it: the page multiplies what it already sets on each line by these.
+// for you alone. The two are kept with your own settings (you-keep.ts); a person's level lasts while they're in the
+// room, as a mute does. The page multiplies what it already sets on each line by these.
+import { loadYou, setYou } from "../you-keep.ts";
 
 export interface Levels { music: number; crowd: number; peers: Map<number, number> }
-const KEY = "qollab-studio:levels";
 
 const unit = (v: unknown, or: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : or);
 
-/** The kept music and crowd levels, or full for whichever isn't there. */
-export function keptLevels(stored: string | null): Levels {
-  let got: unknown = null;
-  try { got = stored ? JSON.parse(stored) : null; } catch { /* not ours */ }
-  const o = typeof got === "object" && got !== null ? got : {};
-  return { music: unit("music" in o ? o.music : null, 1), crowd: unit("crowd" in o ? o.crowd : null, 1), peers: new Map() };
-}
-export const keepLevels = (l: Levels) => JSON.stringify({ music: l.music, crowd: l.crowd });
-
+/** Your music and crowd levels as you last set them. */
 export function loadLevels(): Levels {
-  try { return keptLevels(localStorage.getItem(KEY)); } catch { return keptLevels(null); }
+  const y = loadYou();
+  return { music: y.music, crowd: y.crowd, peers: new Map() };
 }
-export function saveLevels(l: Levels) {
-  try { localStorage.setItem(KEY, keepLevels(l)); } catch { /* this visit only */ }
-}
+export function saveLevels(l: Levels) { setYou({ music: l.music, crowd: l.crowd }); }
 
 /** One person's level for you (full until you move it). */
 export const peerLevel = (l: Levels, peer: number) => l.peers.get(peer) ?? 1;

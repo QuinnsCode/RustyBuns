@@ -30,7 +30,9 @@ import { bars, coastTau, flickSpeed, FLICK_WINDOW_MS, overTone, peakLevels, TURN
 import { ACTION_LABEL, ACTIONS, actionOf, bindKey, deckAction, DEFAULT_PREFS, FAST_TIMES, keyName, keysOf, loadPrefs, NUDGE_MS, savePrefs, TONE_LUT, TONE_STEPS, type Action, type Prefs } from "./prefs.ts";
 import { Jog, playerFace } from "./player-panel.ts";
 import { mountMidi, type MidiPanel } from "./midi.ts";
-import { keepDeckLayout, type LayoutKeeper } from "./surface-face.ts";
+import { keepLayout, type LayoutKeeper } from "./surface-face.ts";
+import { DECK, type SignalId } from "./surface.ts";
+import { MIXER, type MixerSignalId } from "./mixer-surface.ts";
 import { button, el, svg } from "./dom.ts";
 import { loadShelf, saveShelf, shelveTube, TubeDeck, tubeTitle, tubeVolume, videoId, type Shelved } from "./youtube.ts";
 import { CRATE_MAX, forgetTrack, keepTrack, keptTracks } from "./crate.ts";
@@ -155,8 +157,11 @@ export interface DecksPanel {
   /** The sound card in and out (io.ts): the master to an output, a line in on channel 1 or 4. */
   io: DeckIo;
   /** The deck layout both decks share (surface.ts), and Edit layout on deck `side`. */
-  layout: LayoutKeeper;
+  layout: LayoutKeeper<SignalId>;
   editLayout(side: Side, on?: boolean): boolean;
+  /** The mixer's layout (mixer-surface.ts), and Edit layout on it. */
+  mixerLayout: LayoutKeeper<MixerSignalId>;
+  editMixer(on?: boolean): boolean;
 }
 
 /** A let-go of the close-up slower than this (CSS px a second) stops dead, as a slow drag always has. */
@@ -173,7 +178,9 @@ interface Coast { v: number; end: number; vinyl: boolean; last: number; toPlay: 
 /** Mount the decks on the page, closed. `ctx` is the page's audio; `onToggle` hears it open and close. */
 export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggle?: (open: boolean) => void; startOpen?: boolean; room?: DeckRoom; /** The eqosys account the deck layout is kept on (signed out: this browser only). */ account?: { token: () => string | null; ready?: Promise<unknown> } }): DecksPanel {
   /** The deck layout (surface.ts), one for both decks: here at once, on the account once it answers. */
-  const layout = keepDeckLayout(o.account);
+  const layout = keepLayout(DECK, o.account);
+  /** The mixer's layout (mixer-surface.ts), kept the same way. */
+  const mixerLayout = keepLayout(MIXER, o.account);
   const decks = new Decks(o.ctx), room = o.room ?? null;
   /** Someone else's deck on `side`, or null when it's yours or free. */
   const far = (side: Side) => room?.booth.sides[side] ?? null;
@@ -197,7 +204,7 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
   peopleB.hidden = !room;
   peopleB.addEventListener("click", () => { people.hidden = !people.hidden; drawPeople(); });
   const tools = el("div", { class: "dj-head-tools" });
-  const midi = mountMidi({ root, jogs: () => jogs, signals: () => players.flatMap((p) => p.signals), flash: (t) => flash(t) });
+  const midi = mountMidi({ root, jogs: () => jogs, signals: () => players.flatMap((p) => p.signals), mixer: () => mixer.signals, flash: (t) => flash(t) });
   // the two ways music comes on: a file from this computer, or a YouTube link (played in YouTube's own player)
   const src = el("div", { class: "dj-src" });
   const add = button(ICON.music, "Add music from this computer (mp3, wav, m4a, ogg, flac): it stays on this computer", "dj-add");
@@ -486,7 +493,7 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
   // ---- the mixer (mixer-panel.ts): a deck someone else plays dims its channel
   const quant = button(ICON.magnet, "Quantize: cues and loops land on the beat", "dj-quant on");
   quant.addEventListener("click", () => { decks.quantize = !decks.quantize; });
-  const mixer = mountMixer(decks.mixer, { far: (ch) => DECK_CHANNEL.some((c, side) => c === ch && !!far(side as Side)), extra: [quant] });
+  const mixer = mountMixer(decks.mixer, { layout: mixerLayout, far: (ch) => DECK_CHANNEL.some((c, side) => c === ch && !!far(side as Side)), quantize: quant });
 
   // ---- the two players (player-panel.ts)
   const jogs = [new Jog(decks.decks[0], o.ctx), new Jog(decks.decks[1], o.ctx)] as const;
@@ -1096,6 +1103,8 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
     tube: (side, link) => { const id = videoId(link); return id ? putTube(side, id) : Promise.resolve(false); },
     layout,
     editLayout: (side, on) => { const p = players[side]; if (on !== undefined) p.edit(on); return p.editing(); },
+    mixerLayout,
+    editMixer: (on) => { if (on !== undefined) mixer.edit(on); return mixer.editing(); },
     shelf: () => tubeShelf,
     addTube: async (link) => { const id = videoId(link); if (!id) return false; await addTube(id); return true; },
     tubes: () => tubes.map((t) => (t ? { id: t.id, title: t.title, pos: t.pos(), playing: t.isPlaying() } : null)),

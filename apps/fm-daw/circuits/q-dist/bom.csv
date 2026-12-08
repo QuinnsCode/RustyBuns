@@ -15,7 +15,7 @@
 "RV2","Alpha 16mm 500k A","","pinrow3_p5mm_id1.3mm_od2.3mm"
 "D3","1N5817","","axial_p10.16mm"
 "C5","100u","100u","electrolytic_p2.5mm"
-"C7","100n","100n","radial_p5mm"
+"C7","100n","100n","axial_p5mm"
 "R6","10k","10k","axial_p10.16mm"
 "R7","10k","10k","axial_p10.16mm"
 "C6","22u","22u","electrolytic_p2.5mm"

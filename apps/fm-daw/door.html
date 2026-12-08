@@ -16,7 +16,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
 <style>
   /* the level select (?menu=1, src/menu.ts) builds its own page: the door's own pieces stand aside, its dialogs stay */
-  html.menu body > :not(#menu, dialog, script) { display: none !important; }
+  html.menu body > :not(#menu, dialog, script, #qs-you-panel) { display: none !important; }
   /* the Green Room (src/green-room.ts) builds its own page too: the door's pieces stand aside */
   html.green :is(#hero, #cover, #tabs, #lane-view, body > main) { display: none !important; }
   html, body { margin: 0; min-height: 100%; background: var(--qs-bg); color: var(--qs-text); font: 400 15px/1.45 var(--qs-body), system-ui, sans-serif; }
@@ -43,7 +43,9 @@
   .lane b { font: var(--wt, 600) calc(34px * var(--st, 1))/1.1 var(--ft, var(--qs-head)), sans-serif; letter-spacing: var(--tt, .14em); text-transform: uppercase; color: var(--tone); }
   .lane:hover button, .lane button:focus-visible, .lane[aria-current="true"] button { background: color-mix(in srgb, var(--tone) 28%, var(--qs-bg)); box-shadow: 0 0 0 2px var(--tone), 0 0 28px color-mix(in srgb, var(--tone) 45%, transparent); outline: none; }
   .apps { margin: 0; padding: 12px 18px 14px 36px; display: grid; align-content: start; gap: 8px 24px; text-align: left; font: 600 17px/1.3 var(--qs-body), system-ui, sans-serif; }
-  .lane .apps { border-top: 0; border-radius: 0 0 18px 18px; opacity: var(--list, 1); }
+  /* a ring on all four sides (three would bend into a fingernail at the rounded corners), tucked 1px up under the
+     button so the two share one line */
+  .lane .apps { margin-top: -1px; border-radius: 0 0 18px 18px; opacity: var(--list, 1); }
   /* the card's backing, drawn not downloaded and none of it moves: worn ink grain and amp grille cloth on every card,
      a club's haze rising in the lane's tone, and each lane's own gear faint behind its list. Learn a fretboard's
      strings and frets, Studio a speaker cone, Event a cymbal's lathing and a flight case's riveted corners. Strokes

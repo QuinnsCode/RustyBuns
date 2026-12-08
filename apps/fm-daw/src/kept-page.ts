@@ -5,7 +5,7 @@ import { keptClient } from "./kept-client.ts";
 import { PedalsReply, SetsReply, StacksReply } from "./kept.ts";
 
 /** The shared sign-in on a page that has none of its own (the one the front door and the studio keep). */
-function signIn() {
+export function signIn() {
   const eq = eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-studio" });
   return { ready: eq.ready, token: () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; } };
 }

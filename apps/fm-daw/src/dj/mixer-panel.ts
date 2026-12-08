@@ -9,10 +9,12 @@
 // stereo LEDs, master, booth, then the headphones (split cue, cue/master mix, level) and NIGHT. Hover a knob and its
 // value floats over its label in a see-through panel (dB, Hz, Q); nothing on the face moves when a readout or a
 // button's words change. Knobs turn by a drag up or down (Shift for fine), by the wheel and by the arrow
-// keys; a double-click puts one back to where it starts. A narrow mixer (a phone, a small laptop) puts the two filter
-// columns side by side under the channels.
+// keys; a double-click puts one back to where it starts. Every control is a signal (mixer-surface.ts) in a slot of the
+// mixer's layout, today's face by default; Edit layout moves them (surface-face.ts), and the face scales to its room.
 import "./mixer.css";
 import { button, el, svg } from "./dom.ts";
+import { mountSurface, type LayoutKeeper } from "./surface-face.ts";
+import type { MixerSignalId } from "./mixer-surface.ts";
 import { bandDb, CHANNELS, DECK_CHANNEL, filterGain, LFO_BEATS, LFO_FOLLOW, LFO_SHAPES, lfoValue, resQ, sweepHz, trimDb, type Band, type Ch, type FilterType, type LfoFollow, type LfoShape, type Mixer } from "./mixer.ts";
 
 const PHONES_D = '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>';
@@ -45,6 +47,8 @@ const HZ = (hz: number) => (hz >= 1000 ? `${(hz / 1000).toFixed(hz >= 10000 ? 0 
 const BAND_LABEL: Record<Band, string> = { high: "HI", hiMid: "HI MID", loMid: "LO MID", low: "LOW" };
 /** The band's short name under its knob (the long one is in its tooltip). */
 const BAND_SHORT: Record<Band, string> = { high: "HI", hiMid: "MID", loMid: "LMID", low: "LOW" };
+/** The band's part of its signal id (mixer-surface.ts). */
+const BAND_ID = { high: "high", hiMid: "hi-mid", loMid: "lo-mid", low: "low" } as const satisfies Record<Band, string>;
 const TYPE_LABEL: Record<FilterType, string> = { hp: "HPF", bp: "BPF", lp: "LPF" };
 const TYPE_TITLE: Record<FilterType, string> = { hp: "High-pass: cuts the lows below the sweep", bp: "Band-pass: keeps a band around the sweep", lp: "Low-pass: cuts the highs above the sweep" };
 
@@ -125,103 +129,110 @@ function flip<T>(title: string, cls: string, opts: readonly { v: T; label: strin
   return { box, draw() { const at = opts.findIndex((x) => x.v === get()); bs.forEach((b, i) => b.classList.toggle("on", i === at)); lever.dataset.at = String(at); } };
 }
 
-/** Mount the mixer's face for `m`. `far(ch)`: that channel is someone else's deck (dimmed, not yours to touch). */
-export function mountMixer(m: Mixer, o: { far?: (ch: Ch) => boolean; extra?: HTMLElement[] } = {}) {
+/**
+ * Mount the mixer's face for `m`, drawn from `layout` (mixer-surface.ts: Edit layout moves its controls). `far(ch)`:
+ * that channel is someone else's deck (dimmed, not yours to touch). `quantize` is the decks' own button, on the face.
+ */
+export function mountMixer(m: Mixer, o: { layout: LayoutKeeper<MixerSignalId>; far?: (ch: Ch) => boolean; quantize?: HTMLElement }) {
   const root = el("div", { class: "mx", role: "group", "aria-label": "The mixer" });
-  const face = el("div", { class: "mx-face" });
-  const strips = el("div", { class: "mx-strips" });
   const draws: (() => void)[] = [];
   const add = <T extends { draw(): void }>(x: T) => { draws.push(() => x.draw()); return x; };
+  /** Each signal's control, and the element a hand (or MIDI) drives for it when that isn't the control itself. */
+  const placed: [MixerSignalId, HTMLElement, HTMLElement?][] = [];
+  const at = (id: MixerSignalId, node: HTMLElement, drives?: HTMLElement) => { placed.push([id, node, drives]); return node; };
+  const knobAt = (id: MixerSignalId, k: ReturnType<typeof knob>) => at(id, add(k).box, k.box.querySelector<HTMLElement>(".mx-dial")!);
+  const plate = (id: MixerSignalId, cls: string, html = "") => at(id, el("div", { class: `mx-plate ${cls}` }, html));
 
   // the four channels, top to bottom as on the hardware: aux sends, trim, the four bands, the filter and crossfader
   // switches, the cue button, the channel's number, then its LEDs beside the long fader
-  const chans = Array.from({ length: CHANNELS }, (_, n) => {
-    const ch = n as Ch, s = () => m.channels[ch]!.s, strip = el("div", { class: "mx-strip" });
+  const chans = ([1, 2, 3, 4] as const).slice(0, CHANNELS).map((c, n) => {
+    const ch = n as Ch, s = () => m.channels[ch]!.s;
     const deck = DECK_CHANNEL.indexOf(ch as 1 | 2);
-    const k = (key: "trim" | Band | "send1" | "send2", label: string, title: string, show: (v: number) => string, size: "s" | "m" = "m") =>
-      add(knob({ label, title: `${title}, channel ${n + 1}`, min: key.startsWith("send") ? 0 : -1, max: 1, reset: 0, size, get: () => s()[key], put: (v) => m.set(ch, key, v), show })).box;
-    const sends = el("div", { class: "mx-pair mx-sends" });
-    sends.append(k("send1", "", "S: aux send 1", PCT, "s"), k("send2", "", "R: aux send 2", PCT, "s"));
-    strip.append(sends, k("trim", "TRIM", "Input level: -12 to +12 dB", (v) => DB(trimDb(v))));
+    const nodes: HTMLElement[] = [];
+    const k = (id: MixerSignalId, key: "trim" | Band | "send1" | "send2", label: string, title: string, show: (v: number) => string, size: "s" | "m" = "m") =>
+      nodes.push(knobAt(id, knob({ label, title: `${title}, channel ${c}`, min: key.startsWith("send") ? 0 : -1, max: 1, reset: 0, size, get: () => s()[key], put: (v) => m.set(ch, key, v), show })));
+    k(`ch${c}-send1`, "send1", "", "S: aux send 1", PCT, "s");
+    k(`ch${c}-send2`, "send2", "", "R: aux send 2", PCT, "s");
+    k(`ch${c}-trim`, "trim", "TRIM", "Input level: -12 to +12 dB", (v) => DB(trimDb(v)));
     for (const b of ["high", "hiMid", "loMid", "low"] as const)
-      strip.append(k(b, BAND_SHORT[b], b === "high" || b === "low" ? `${BAND_LABEL[b]}: +6 dB to a full kill` : `${BAND_LABEL[b]}: +6 dB to -26 dB`, (v) => (bandDb(b, v) <= -80 ? "KILL" : DB(bandDb(b, v)))));
-    const fa = add(flip(`Channel ${n + 1}'s filter: 1, off or 2`, "mx-fa", [
-      { v: 1, label: "1", title: `Channel ${n + 1} through filter 1` },
-      { v: 0, label: "OFF", title: `Channel ${n + 1} skips the filters` },
-      { v: 2, label: "2", title: `Channel ${n + 1} through filter 2` },
+      k(`ch${c}-${BAND_ID[b]}`, b, BAND_SHORT[b], b === "high" || b === "low" ? `${BAND_LABEL[b]}: +6 dB to a full kill` : `${BAND_LABEL[b]}: +6 dB to -26 dB`, (v) => (bandDb(b, v) <= -80 ? "KILL" : DB(bandDb(b, v))));
+    const fa = add(flip(`Channel ${c}'s filter: 1, off or 2`, "mx-fa", [
+      { v: 1, label: "1", title: `Channel ${c} through filter 1` },
+      { v: 0, label: "OFF", title: `Channel ${c} skips the filters` },
+      { v: 2, label: "2", title: `Channel ${c} through filter 2` },
     ] as const, () => s().filter, (v) => m.assignFilter(ch, v)));
-    const xa = add(flip(`Channel ${n + 1} on the crossfader: X, THRU or Y`, "mx-x", [
-      { v: "x", label: "X", title: `Channel ${n + 1} on the crossfader's left (X)` },
-      { v: "off", label: "OFF", title: `Channel ${n + 1} skips the crossfader (THRU)` },
-      { v: "y", label: "Y", title: `Channel ${n + 1} on the crossfader's right (Y)` },
+    const xa = add(flip(`Channel ${c} on the crossfader: X, THRU or Y`, "mx-x", [
+      { v: "x", label: "X", title: `Channel ${c} on the crossfader's left (X)` },
+      { v: "off", label: "OFF", title: `Channel ${c} skips the crossfader (THRU)` },
+      { v: "y", label: "Y", title: `Channel ${c} on the crossfader's right (Y)` },
     ] as const, () => s().xf, (v) => m.assignX(ch, v)));
-    const cue = round(PHONES, `Cue channel ${n + 1} in the headphones`, "mx-cue");
+    const cue = round(PHONES, `Cue channel ${c} in the headphones`, "mx-cue");
     cue.addEventListener("click", () => m.cue(ch, !s().cue));
-    const row = el("div", { class: "mx-faderrow" }), met = meter();
-    const fd = add(fader(`Channel ${n + 1} fader`, "mx-fader", 0, 1, 0.8, () => s().fader, (v) => m.set(ch, "fader", v)));
-    row.append(met, fd.i);
-    if (deck >= 0) strip.dataset.deck = deck ? "b" : "a"; // the lesson guide rings B's cue by it
-    strip.append(fa.box, xa.box, cue, el("div", { class: "mx-num" }, `${n + 1}${deck >= 0 ? `<small>${deck ? "B" : "A"}</small>` : ""}`), row);
-    strips.append(strip);
-    return { strip, cue, met: met.firstElementChild as HTMLElement, ch };
+    if (deck >= 0) cue.dataset.deck = deck ? "b" : "a"; // the lesson guide rings B's cue by it
+    const met = meter();
+    const fd = add(fader(`Channel ${c} fader`, "mx-fader", 0, 1, 0.8, () => s().fader, (v) => m.set(ch, "fader", v)));
+    nodes.push(
+      at(`ch${c}-filter`, fa.box), at(`ch${c}-xf`, xa.box), at(`ch${c}-cue`, cue),
+      at(`ch${c}-number`, el("div", { class: "mx-num" }, `${c}${deck >= 0 ? `<small>${deck ? "B" : "A"}</small>` : ""}`)),
+      at(`ch${c}-meter`, met), at(`ch${c}-fader`, fd.i),
+    );
+    return { nodes, cue, met: met.firstElementChild as HTMLElement, ch };
   });
 
   // the black panel on the right: the stereo LEDs, master and booth, then the headphones' monitor section
-  const out = el("div", { class: "mx-out" });
-  out.append(el("div", { class: "mx-brand", title: "The Qone mixer" }, "QONE"));
-  const lr = el("div", { class: "mx-lr" }), ml = meter("mx-tall"), mr = meter("mx-tall");
+  plate("master-panel", "mx-out");
+  at("brand", el("div", { class: "mx-brand", title: "The Qone mixer" }, "QONE"));
+  const ml = meter("mx-tall"), mr = meter("mx-tall"), lr = el("div", { class: "mx-lr" }), lrBox = el("div", { class: "mx-lrbox" });
   lr.append(ml, mr);
-  out.append(lr, el("div", { class: "mx-lrtag" }, "<span>L</span><span>R</span>"));
-  out.append(add(knob({ label: "MASTER", title: "Master level: what the room hears", min: 0, max: 1, reset: 0.8, get: () => m.master, put: (v) => m.setMaster(v), show: PCT })).box);
-  out.append(add(knob({ label: "BOOTH", title: "Booth level: your own speakers, apart from the master", min: 0, max: 1, reset: 0.8, get: () => m.booth, put: (v) => m.setBooth(v), show: PCT })).box);
+  lrBox.append(lr, el("div", { class: "mx-lrtag" }, "<span>L</span><span>R</span>"));
+  at("master-meter", lrBox);
+  knobAt("master", knob({ label: "MASTER", title: "Master level: what the room hears", min: 0, max: 1, reset: 0.8, get: () => m.master, put: (v) => m.setMaster(v), show: PCT }));
+  knobAt("booth", knob({ label: "BOOTH", title: "Booth level: your own speakers, apart from the master", min: 0, max: 1, reset: 0.8, get: () => m.booth, put: (v) => m.setBooth(v), show: PCT }));
   const split = round(SPLIT, "Split cue: one output (a laptop's headphones), the cue in your left ear and the master in your right", "mx-split");
   split.addEventListener("click", () => m.setSplit(!m.split));
-  out.append(el("div", { class: "mx-rule" }), split);
-  out.append(add(knob({ label: "CUE/MST", title: "Headphones: what you hear, all cue (left) to all master (right)", min: 0, max: 1, reset: 0, get: () => m.cueBlend, put: (v) => m.setCueBlend(v), show: (v) => `${Math.round((1 - v) * 100)}/${Math.round(v * 100)}` })).box);
-  out.append(add(knob({ label: "LEVEL", title: "Headphone level", min: 0, max: 1, reset: 0.8, size: "s", get: () => m.phones, put: (v) => m.setPhones(v), show: PCT })).box);
-  out.append(el("div", { class: "mx-jack", title: "Headphones" }, `<i></i>${HEADPHONES}`));
+  at("split", split);
+  knobAt("cue-mix", knob({ label: "CUE/MST", title: "Headphones: what you hear, all cue (left) to all master (right)", min: 0, max: 1, reset: 0, get: () => m.cueBlend, put: (v) => m.setCueBlend(v), show: (v) => `${Math.round((1 - v) * 100)}/${Math.round(v * 100)}` }));
+  knobAt("phones", knob({ label: "LEVEL", title: "Headphone level", min: 0, max: 1, reset: 0.8, size: "s", get: () => m.phones, put: (v) => m.setPhones(v), show: PCT }));
+  at("jack", el("div", { class: "mx-jack", title: "Headphones" }, `<i></i>${HEADPHONES}`));
   const night = button(MOON, "Night: the face turned down and the lit controls glowing brighter, for a dark booth", "mx-night");
   night.addEventListener("click", () => root.classList.toggle("night"));
-  const opts = el("div", { class: "mx-opts" });
-  opts.append(night, ...(o.extra ?? []));
-  out.append(opts);
+  at("night", night);
+  if (o.quantize) at("quantize", o.quantize);
 
   // the twin filters, a column either side of the channels: the LFO at the top, then the filter's types, sweep and on
   const filters = ([0, 1] as const).map((n) => {
-    const f = () => m.filters[n], box = el("div", { class: `mx-filter mx-f${n + 1}` });
+    const f = () => m.filters[n], c = ([1, 2] as const)[n];
+    plate(`f${c}-lfo-frame`, "mx-fpart");
+    plate(`f${c}-filter-frame`, "mx-fpart");
     const lamp = el("i", { class: "mx-lamp", "aria-hidden": "true" });
-    const tag = el("div", { class: "mx-silk", title: `LFO ${n + 1}: it swings filter ${n + 1}'s sweep on the beat` }, `${WAVE}LFO`);
+    const tag = el("div", { class: "mx-silk", title: `LFO ${c}: it swings filter ${c}'s sweep on the beat` }, `${WAVE}LFO`);
     tag.append(lamp);
-    const depth = add(knob({ label: "DEPTH", title: `LFO ${n + 1} depth: how far it swings filter ${n + 1}'s sweep`, min: 0, max: 1, reset: 0, get: () => f().depth, put: (v) => m.filter(n, { depth: v }), show: (v) => `±${(v * 3).toFixed(1)}` })).box;
-    const beats = button("", `LFO ${n + 1}: beats a round`, "mx-beats");
-    beats.addEventListener("click", () => { const i = LFO_BEATS.indexOf(f().beats as (typeof LFO_BEATS)[number]); m.filter(n, { beats: LFO_BEATS[(i + 1) % LFO_BEATS.length]! }); });
+    at(`f${c}-lfo`, tag);
+    knobAt(`f${c}-depth`, knob({ label: "DEPTH", title: `LFO ${c} depth: how far it swings filter ${c}'s sweep`, min: 0, max: 1, reset: 0, get: () => f().depth, put: (v) => m.filter(n, { depth: v }), show: (v) => `±${(v * 3).toFixed(1)}` }));
     const shape = button("", "", "mx-shape");
     shape.addEventListener("click", () => m.filter(n, { shape: LFO_SHAPES[(LFO_SHAPES.indexOf(f().shape) + 1) % LFO_SHAPES.length]! }));
+    const beats = button("", `LFO ${c}: beats a round`, "mx-beats");
+    beats.addEventListener("click", () => { const i = LFO_BEATS.indexOf(f().beats as (typeof LFO_BEATS)[number]); m.filter(n, { beats: LFO_BEATS[(i + 1) % LFO_BEATS.length]! }); });
     const follow = button("", "", "mx-follow");
     follow.addEventListener("click", () => m.filter(n, { follow: LFO_FOLLOW[(LFO_FOLLOW.indexOf(f().follow) + 1) % LFO_FOLLOW.length]! }));
-    const tap = round("", `LFO ${n + 1} tempo: tap it on the beat`, "mx-tap");
+    const tap = round("", `LFO ${c} tempo: tap it on the beat`, "mx-tap");
     tap.addEventListener("pointerdown", () => m.tap(n, performance.now()));
-    const lfo = el("div", { class: "mx-lforow" });
-    lfo.append(shape, beats);
-    const res = add(knob({ label: "RES", title: `Filter ${n + 1} resonance: mild to wild`, min: 0, max: 1, reset: 0.3, get: () => f().res, put: (v) => m.filter(n, { res: v }), show: (v) => `Q ${resQ(v).toFixed(1)}` })).box;
-    const curve = el("canvas", { class: "mx-curve", width: "160", height: "64", "aria-label": `Filter ${n + 1}'s curve` });
-    const typesBox = el("div", { class: "mx-types" });
+    at(`f${c}-shape`, shape); at(`f${c}-beats`, beats); at(`f${c}-follow`, follow); at(`f${c}-tap`, tap);
+    knobAt(`f${c}-res`, knob({ label: "RES", title: `Filter ${c} resonance: mild to wild`, min: 0, max: 1, reset: 0.3, get: () => f().res, put: (v) => m.filter(n, { res: v }), show: (v) => `Q ${resQ(v).toFixed(1)}` }));
+    const curve = el("canvas", { class: "mx-curve", width: "160", height: "64", "aria-label": `Filter ${c}'s curve` });
+    at(`f${c}-curve`, curve);
     const types = (["hp", "bp", "lp"] as const).map((t) => {
       const b = round(TYPE_LABEL[t], `${TYPE_TITLE[t]} (press more than one to combine)`);
       b.addEventListener("click", () => m.toggleType(n, t));
-      typesBox.append(b);
+      at(`f${c}-${t}f`, b);
       return { t, b };
     });
-    const freq = add(knob({ label: "FREQ", title: `Filter ${n + 1} sweep: 20 Hz to 20 kHz`, min: 0, max: 1, reset: n ? 0.3 : 0.6, size: "l", get: () => f().freq, put: (v) => m.filter(n, { freq: v }), show: (v) => HZ(sweepHz(v)) })).box;
-    const on = round(`${POWER}<span>${n + 1}</span>`, `Filter ${n + 1} on or off`, "mx-fon");
+    knobAt(`f${c}-freq`, knob({ label: "FREQ", title: `Filter ${c} sweep: 20 Hz to 20 kHz`, min: 0, max: 1, reset: n ? 0.3 : 0.6, size: "l", get: () => f().freq, put: (v) => m.filter(n, { freq: v }), show: (v) => HZ(sweepHz(v)) }));
+    const on = round(`${POWER}<span>${c}</span>`, `Filter ${c} on or off`, "mx-fon");
     on.addEventListener("click", () => m.filter(n, { on: !f().on }));
-    const lfoPart = el("div", { class: "mx-fpart" }), filtPart = el("div", { class: "mx-fpart" });
-    lfoPart.append(tag, depth, lfo, follow, tap, res);
-    filtPart.append(curve, typesBox, freq, on);
-    box.append(lfoPart, filtPart);
+    at(`f${c}-on`, on);
     let drawn = "";
     return {
-      box,
       draw() {
         const s = f(), key = `${s.on}${s.types.join()}${s.freq}${s.res}`;
         on.classList.toggle("on", s.on);
@@ -232,35 +243,43 @@ export function mountMixer(m: Mixer, o: { far?: (ch: Ch) => boolean; extra?: HTM
           tap.dataset.k = tapKey;
           tap.innerHTML = `${TAP}<span>${Math.round(s.follow === "tap" ? s.bpm : m.lfoBpm(n))}</span>`;
           tap.classList.toggle("on", s.follow === "tap");
-          shape.innerHTML = SHAPE_ICON[s.shape]; shape.title = `LFO ${n + 1} shape: ${SHAPE_WORD[s.shape]} (press for the next)`; shape.setAttribute("aria-label", shape.title);
+          shape.innerHTML = SHAPE_ICON[s.shape]; shape.title = `LFO ${c} shape: ${SHAPE_WORD[s.shape]} (press for the next)`; shape.setAttribute("aria-label", shape.title);
           follow.textContent = s.follow === "tap" ? "TAP" : `DECK ${s.follow.toUpperCase()}`;
-          follow.title = `LFO ${n + 1} tempo: from ${FOLLOW_WORD[s.follow]} (press for the next)`; follow.setAttribute("aria-label", follow.title);
+          follow.title = `LFO ${c} tempo: from ${FOLLOW_WORD[s.follow]} (press for the next)`; follow.setAttribute("aria-label", follow.title);
           follow.classList.toggle("on", s.follow !== "tap");
         }
         // the lamp pulses with the LFO, so you can see it sit on the beat
         lamp.style.opacity = String(s.depth > 0 ? 0.15 + 0.85 * ((lfoValue(s.shape, m.lfoPhase(n)) + 1) / 2) : 0.1);
-        if (key !== drawn) { drawn = key; drawCurve(curve, s.on, s.types, sweepHz(s.freq), resQ(s.res), `FILTER ${n + 1}`); }
+        if (key !== drawn) { drawn = key; drawCurve(curve, s.on, s.types, sweepHz(s.freq), resQ(s.res), `FILTER ${c}`); }
       },
     };
   });
 
   // the crossfader in its sunken bed under the channels, its curve switch beside it
+  plate("xf-bed", "mx-xbed");
   const xf = add(fader("Crossfader (← →): X on the left, Y on the right", "mx-xfade", -1, 1, 0, () => m.xfader, (v) => m.cross(v)));
+  const xfBox = el("div", { class: "mx-xf" });
+  xfBox.append(el("b", {}, "X"), xf.i, el("b", {}, "Y"));
+  at("crossfader", xfBox, xf.i);
   const curveB = button("", "The crossfader's curve: smooth for blends, cut for scratching", "mx-curveb");
   curveB.addEventListener("click", () => m.setCurve(m.curve === "smooth" ? "cut" : "smooth"));
-  const xbed = el("div", { class: "mx-xbed" });
-  xbed.append(curveB, el("b", {}, "X"), xf.i, el("b", {}, "Y"));
-  const mid = el("div", { class: "mx-mid" });
-  mid.append(strips, xbed);
-  face.append(filters[0]!.box, mid, filters[1]!.box, out);
-  root.append(face);
+  at("xf-curve", curveB);
+
+  const surface = mountSurface({ box: root, what: "the mixer's controls", keeper: o.layout, controls: new Map(placed.map(([id, node]) => [id, node])) });
+  root.append(surface.bar, surface.stage);
 
   return {
     root,
+    /** Each signal on the face and the element a hand (or MIDI) drives for it. */
+    signals: placed.map(([signal, node, drives]) => ({ signal, el: drives ?? node })),
+    /** Edit layout on the mixer, on or off (and whether it is). */
+    edit: surface.edit,
+    editing: surface.editing,
     /** Each frame: the meters, the buttons lit, and knobs and faders where the mixer has them. */
     draw() {
       for (const c of chans) {
-        c.strip.classList.toggle("far", !!o.far?.(c.ch));
+        const far = !!o.far?.(c.ch);
+        for (const e of c.nodes) e.classList.toggle("far", far);
         c.cue.classList.toggle("on", m.channels[c.ch]!.s.cue);
         lightMeter(c.met, m.level(c.ch));
       }

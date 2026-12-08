@@ -9,8 +9,8 @@ import { DAY, weather } from "../src/world/nature.ts";
 const trail = TRAILS.get(PINE_N)!;
 
 describe("the Pine Barrens' landmarks", () => {
-  test("Batsto, Atsion Lake, the Harrisville ruins, the fire tower, the diner and the bogs stand by their own sections, off the trail and clear of the other places and each other", () => {
-    expect(SIGHTS.map((s) => [s.id, s.k])).toEqual([["batsto", 0], ["atsion", 2], ["harrisville", 3], ["fire-tower", 4], ["diner", 5], ["bogs", 6]]);
+  test("Batsto, the glassworks, Atsion Lake, the Harrisville ruins, the fire tower, the diner and the bogs stand by their own sections, off the trail and clear of the other places and each other", () => {
+    expect(SIGHTS.map((s) => [s.id, s.k])).toEqual([["batsto", 0], ["glassworks", 1], ["atsion", 2], ["harrisville", 3], ["fire-tower", 4], ["diner", 5], ["bogs", 6]]);
     for (const s of SIGHTS) {
       for (const o of SIGHTS) if (o !== s) expect([s.id, o.id, Math.hypot(s.x - o.x, s.z - o.z) > s.r + o.r]).toEqual([s.id, o.id, true]);
       const stone = trail.stones[s.k]!;
@@ -51,6 +51,18 @@ describe("the Pine Barrens' landmarks", () => {
     const co = Math.cos(mill.yaw), sn = Math.sin(mill.yaw), inMill = (p: { x: number; z: number }) => { const dx = p.x - mill.x, dz = p.z - mill.z; return Math.abs(dx * co - dz * sn) < mill.w / 2 && Math.abs(dx * sn + dz * co) < mill.d / 2; };
     expect(town.parts.filter((p) => p.kind === "pitch" && inMill(p)).length).toBeGreaterThan(2);
     expect(town.parts.filter((p) => p.kind === "cellar").length).toBe(4);
+  });
+
+  test("the glassworks' furnace stands inside its roofless walls and you walk round it; the bogs' scoops lie by the pump shed", () => {
+    const works = SIGHTS.find((s) => s.id === "glassworks")!, walls = works.parts.find((p) => p.kind === "ruin")!, kiln = works.parts.find((p) => p.kind === "furnace")!;
+    expect(Math.hypot(kiln.x - walls.x, kiln.z - walls.z)).toBeLessThan(Math.min(walls.w, walls.d) / 2 - kiln.w / 2);
+    expect(inBuilding(kiln.x, kiln.z)).toBe(true);
+    // the cullet heaps lie out in the open, not in the walls, and you can walk onto them
+    const heaps = works.parts.filter((p) => p.kind === "cullet");
+    expect(heaps.length).toBe(2);
+    for (const h of heaps) { expect(Math.hypot(h.x - walls.x, h.z - walls.z)).toBeGreaterThan(walls.w / 2); expect(inBuilding(h.x, h.z)).toBe(false); }
+    const bogs = SIGHTS.find((s) => s.id === "bogs")!, shed = bogs.parts.find((p) => p.kind === "shed")!, scoops = bogs.parts.find((p) => p.kind === "scoops")!;
+    expect(Math.hypot(scoops.x - shed.x, scoops.z - shed.z)).toBeLessThan(6);
   });
 
   test("walking at Batsto's mansion, you stop at its wall", () => {

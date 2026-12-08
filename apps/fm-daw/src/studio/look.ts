@@ -8,7 +8,7 @@
 // control-room window whose glass reflects the room, the cables, tape, wall plates and road cases a room in use collects,
 // the marks and paper of one people work in (scuffed walls, worn floor, posters, a music stand, a set list, a clock, sockets, air grilles), and on high a camera's depth of field focused on what is at the middle of the view, a little bloom, lens fringing toward the edges, a vignette and grain.
 // Graphics settings (graphics.ts, #6475): four presets (low, medium, high, ultra) and the knobs behind them; ?quality=,
-// Q or Settings, Graphics picks them, and `running` steps the picture down for the music.
+// Q or You > Look picks them, and `running` steps the picture down for the music.
 // Other files build their meshes with `surface(name, color)` and mark a lamp or a screen with userData.glow.
 import * as THREE from "three";
 import { paintDesertFloor } from "@rustybuns/models/ground";
@@ -31,20 +31,20 @@ import { inFootprint } from "./gear-wall.ts";
 import { MATERIALS, type Material } from "./sound.ts";
 import { ALL_LIGHTS, pickGraphics, qualityOf, type Graphics, type Quality, type Running } from "./graphics.ts";
 import type { StageLights } from "./stage-lights.ts";
+import { loadYou, setYou } from "../you-keep.ts";
 
 export type { Quality };
-/** Kept per browser: the knobs as JSON (an older visit kept "low" or "high" here, which still reads). */
-const KEY = "qollab-studio:quality";
 
 /** The old two settings, from the same place the graphics come from. */
 export const pickQuality = (search: string, stored: string | null, coarse: boolean): Quality => qualityOf(pickGraphics(search, stored, coarse));
+/** ?quality= first, then the knobs kept with your own settings (you-keep.ts), else the page's own pick. */
 export function loadGraphics(): Graphics {
-  let stored: string | null = null;
-  try { stored = localStorage.getItem(KEY); } catch { /* no storage */ }
-  return pickGraphics(location.search, stored, matchMedia("(pointer: coarse)").matches);
+  const kept = loadYou().graphics;
+  return pickGraphics(location.search, kept ? JSON.stringify(kept) : null, matchMedia("(pointer: coarse)").matches);
 }
 export const loadQuality = (): Quality => qualityOf(loadGraphics());
-export function saveGraphics(g: Graphics) { try { localStorage.setItem(KEY, JSON.stringify(g)); } catch { /* this visit only */ } }
+/** Kept with your own settings, so the same knobs open on your other computer. */
+export function saveGraphics(g: Graphics) { setYou({ graphics: g }); }
 
 // ---- textures, painted on a canvas: one tile covers `metres` of surface, UVs are in metres (metreUV) ----
 interface Painted { map: THREE.Texture; bump?: THREE.Texture; rough?: THREE.Texture; metres: number }

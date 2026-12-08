@@ -16,15 +16,15 @@ import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { SKIN } from "./guest-list.ts";
 import { DOOR_OPEN, FLOWS, HOW_IT_WORKS, iconSvg, LESSON_GROUPS, PATHS, pathLessons, pathOf, SECTORS, stepHref, TONES, type LearnPath, type Path, type Sector, type SectorId, type Subject } from "./paths.ts";
 import { joinDialog } from "./join-dialog.ts";
-import { followTheme, loadTheme, saveTheme, THEMES, type Theme } from "./ui/theme.ts";
-import { FONTS, loadFont, wearFont } from "./studio/font-pick.ts";
+import { followTheme } from "./ui/theme.ts";
+import { loadFont, wearFont } from "./studio/font-pick.ts";
+import { mountYou } from "./you-menu.ts";
 import { hasWebGL, mountDioramas } from "./menu-scene.ts";
 
-// lucide (ISC): chevron-left, chevron-right, settings, x, house, log-in, atom, zap
+// lucide (ISC): chevron-left, chevron-right, user-round, house, log-in, atom, zap
 const CHEVRON_LEFT = '<path d="m15 18-6-6 6-6"/>';
 const CHEVRON_RIGHT = '<path d="m9 18 6-6-6-6"/>';
-const SETTINGS = '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>';
-const CLOSE = '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>';
+const USER = '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>';
 const HOUSE = '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>';
 const LOG_IN = '<path d="m10 17 5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>';
 const ATOM = '<circle cx="12" cy="12" r="1"/><path d="M20.2 20.2c2.04-2.03.02-7.36-4.5-11.9-4.54-4.52-9.87-6.54-11.9-4.5-2.04 2.03-.02 7.36 4.5 11.9 4.54 4.52 9.87 6.54 11.9 4.5Z"/><path d="M15.7 15.7c4.52-4.54 6.54-9.87 4.5-11.9-2.03-2.04-7.36-.02-11.9 4.5-4.52 4.54-6.54 9.87-4.5 11.9 2.03 2.04 7.36.02 11.9-4.5Z"/>';
@@ -52,6 +52,8 @@ for (const [cls, n] of [["far", 260], ["mid", 90], ["near", 24]] as const) sky.q
 const root = el("div");
 root.id = "menu";
 const account = el("div", "account");
+const corner = el("div", "corner");
+corner.append(account);
 const prev = el("button", "nav prev", iconSvg(CHEVRON_LEFT, 34)), next = el("button", "nav next", iconSvg(CHEVRON_RIGHT, 34));
 prev.type = next.type = "button"; prev.setAttribute("aria-label", "Previous level"); next.setAttribute("aria-label", "Next level");
 const track = el("div", "track");
@@ -62,7 +64,7 @@ title.setAttribute("aria-live", "polite");
 levels.append(prev, track, next);
 const landing = el("section", "landing");
 landing.id = "landing"; landing.hidden = true;
-root.append(sky, account, levels, title, landing);
+root.append(sky, corner, levels, title, landing);
 document.body.append(root);
 
 /** A level's art: a canvas for the picture and one under it for its glow, or the flat picture without WebGL. */
@@ -139,6 +141,9 @@ levels.addEventListener("click", (e) => { if (swiped) { swiped = false; e.stopPr
 const eq = eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-studio", skin: SKIN });
 const join = joinDialog();
 const token = () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; };
+// your own settings (you-menu.ts, #7385): the chip in the corner beside your account, and the landings' You button
+const you = mountYou({ token, ready: eq.ready, name: () => eq.login()?.name || "" });
+corner.prepend(you.chip);
 
 /** A tile: an icon, a name and what it does, a link to it. */
 function tile(href: string, icon: string, name: string, does: string, data: Record<string, string> = {}) {
@@ -225,9 +230,10 @@ async function open(id: SectorId = cards[at]!.s.id, push = true) {
     j.addEventListener("click", () => join.ask());
     go_.append(j);
   }
-  const set = el("button", "settings", iconSvg(SETTINGS, 22));
-  set.type = "button"; set.setAttribute("aria-haspopup", "dialog"); set.append("Settings");
-  set.addEventListener("click", () => settings.showModal());
+  // your own settings: the You menu, the same one the corner chip opens
+  const set = el("button", "settings", iconSvg(USER, 22));
+  set.type = "button"; set.setAttribute("aria-haspopup", "dialog"); set.append("You");
+  set.addEventListener("click", (e) => { e.stopPropagation(); you.open("look"); });
   go_.append(set);
   const body = el("div", "things");
   landing.replaceChildren(head, go_, body);
@@ -254,38 +260,15 @@ addEventListener("popstate", () => {
   if (isSector(want)) void open(want, false); else close(true);
 });
 
-// Settings: how every Qollab page looks for you (light or dark, the headings' face), and your eqosys account
-const settings = el("dialog", "menu-settings");
-settings.setAttribute("aria-label", "Settings");
-settings.innerHTML = `<header><h2>Settings</h2><button type="button" class="x" aria-label="Close">${iconSvg(CLOSE, 20)}</button></header>
-<label>Look <span class="chips"></span></label>
-<label>Headings <select name="font" aria-label="The face for headings and buttons"></select></label>
-<div class="row"><span>Account</span><div class="account"></div></div>`;
-for (const t of THEMES) {
-  const b = el("button");
-  b.type = "button"; b.dataset.theme = t; b.textContent = t[0]!.toUpperCase() + t.slice(1);
-  b.addEventListener("click", () => { saveTheme(t); drawThemes(); });
-  settings.querySelector(".chips")!.append(b);
-}
-const drawThemes = (now: Theme = loadTheme()) => { for (const b of settings.querySelectorAll<HTMLButtonElement>("[data-theme]")) b.setAttribute("aria-pressed", String(b.dataset.theme === now)); };
-drawThemes();
-const fontPick = settings.querySelector("select")!;
-for (const f of FONTS) { const o = el("option"); o.value = o.textContent = f; fontPick.append(o); }
-fontPick.value = loadFont();
-fontPick.addEventListener("change", () => wearFont(fontPick.value));
-settings.querySelector(".x")!.addEventListener("click", () => settings.close());
-settings.addEventListener("click", (e) => { if (e.target === settings) settings.close(); });
-document.body.append(settings);
-
 // who you are, in the corner: the door's own eqosys client, so one sign-in is the same session everywhere
-const chips = [account, settings.querySelector<HTMLElement>(".account")!];
+const chips = [account];
 const drawChips = (note?: string) => { for (const c of chips) eq.accountChip(c, { ...(note ? { note } : {}), onSignIn: () => drawChips(), onSignOut: () => drawChips() }); };
 drawChips();
 void eq.finishSignIn().then((back) => { if (back) drawChips(back.error); });
 
 // keys: left and right switch, Enter opens, Esc goes back
 document.addEventListener("keydown", (e) => {
-  if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open]")) return;
+  if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open]") || you.isOpen()) return;
   const t = e.target instanceof HTMLElement ? e.target : null;
   if (open_) { if (e.key === "Escape") { e.preventDefault(); close(); } return; }
   if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); go(at + (e.key === "ArrowLeft" ? -1 : 1)); cards[at]!.fig.focus({ preventScroll: true }); }
