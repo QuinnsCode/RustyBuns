@@ -7,6 +7,7 @@ import { Chip, SMD, wallBoard, wires } from "./wall-kit.tsx";
 import { panel } from "./wall-panels.ts";
 
 export default wallBoard({
+  gap: 0.8,
   panel: panel("out"),
   chips: [{ name: "U1" }],
   pots: {

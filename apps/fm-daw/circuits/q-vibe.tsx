@@ -18,6 +18,9 @@
 // own slow recovery here.
 //
 // Sockets: the op-amps U1 and U2.
+//
+// The two TL074s are placed, 8 mm either side of the middle, not packed: packed with its 100 nF held beside
+// it (q-box.tsx), each chip had small parts set on its body.
 import { Fragment } from "react";
 import { AXIAL_SHORT, FILM_SHORT, QUAD, amp, lfo, qBox } from "./q-box.tsx";
 
@@ -36,8 +39,8 @@ export default qBox({
   gap: 0.3,
   parts: <>
     <capacitor name="C5" capacitance="1uF" footprint={FILM_SHORT} />
-    <chip name="U1" manufacturerPartNumber="TL074" footprint="dip14" pinLabels={QUAD} />
-    <chip name="U2" manufacturerPartNumber="TL074" footprint="dip14" pinLabels={QUAD} />
+    <chip name="U1" manufacturerPartNumber="TL074" footprint="dip14" pcbX={8} pcbY={0} pinLabels={QUAD} />
+    <chip name="U2" manufacturerPartNumber="TL074" footprint="dip14" pcbX={-8} pcbY={0} pinLabels={QUAD} />
     <resistor name="R1" resistance="10k" footprint={AXIAL_SHORT} />
     <resistor name="R2" resistance="10k" footprint={AXIAL_SHORT} />
     {CAPS.map((cap, k) => (

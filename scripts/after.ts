@@ -36,7 +36,7 @@
 // `::warning::` line. A head someone else pushed is theirs, and it stops looking. After a pass that pushed, it waits
 // FOLLOW_UP and checks again, so a miss shows in minutes rather than at the next hourly run.
 //
-// A blocker (one test red on PR after PR, a `ci-blocker` issue: apps/agent-office/ester/blockers.ts) held its PRs red
+// A blocker (one test red on PR after PR, a `ci-blocker` issue: scripts/ci-blockers.ts) held its PRs red
 // until its fix landed. Once its issue closes (the fix's `Fixes #N` closes it), each open PR it names gets main merged
 // in the same way, so its checks rerun on the fix, and a `<!-- after:unblocked #N -->` comment so it happens once.
 // Issues closed more than UNBLOCK_DAYS ago are left alone. Merging then goes on in each PR's `Merge after` order as it
@@ -55,7 +55,7 @@ import { LINE, blockers } from "./after-line.ts";
 import { help } from "./help.ts";
 import { type Allowance, type Finding, allowance, lint } from "./lint.ts";
 import { AFTER_BOT, RUN_FIELDS, Runs, headRuns } from "./pr.ts";
-import { BLOCKER_LABEL, blockerOf } from "../apps/agent-office/ester/blockers.ts";
+import { BLOCKER_LABEL, blockerOf } from "./ci-blockers.ts";
 
 /** One row of `gh pr list --json number,headRefName,body,author,isCrossRepository,labels`. */
 export const AfterPr = obj({

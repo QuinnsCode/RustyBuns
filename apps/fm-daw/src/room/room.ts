@@ -178,6 +178,13 @@ export const PA_GEAR: GearDef[] = [
     jacks: [{ name: "speaker-in", dir: "in", at: [-0.04, 0.27, -0.215], face: "back", socket: "nl4" }, { name: "speaker-out", dir: "out", at: [0.04, 0.27, -0.215], face: "back", socket: "ts" }],
     knobs: [],
   },
+  {
+    // the triple 21" sub (gear's triple-21-sub, 8/3 ohms): a speakON in and a speakON link out on its back, for the
+    // two-subs lesson (#7425): link a second one on and the channel sees 1.33 ohms
+    id: "pa-sub", name: 'triple 21" sub', kind: "pa", pa: "triple-21-sub", size: [1.48, 0.7, 1.22], kg: 214,
+    jacks: [{ name: "speaker-in", dir: "in", at: [-0.1, 0.35, -0.61], face: "back", socket: "nl4" }, { name: "speaker-out", dir: "out", at: [0.1, 0.35, -0.61], face: "back", socket: "nl4" }],
+    knobs: [],
+  },
 ];
 
 /** Every piece of gear the studio has, by id. */
@@ -644,13 +651,13 @@ export function bringModule(r: Room, kind: string): Answer {
  * Boxes onto the floor a step in front of you, side by side and facing you (a lesson's kit): each `bring` and `put` a
  * step the World passes on like any box. Ones already in the room stay where they are. False with your hands full.
  */
-export function bringKit(r: Room, kit: { id: string; gear: string }[]): boolean {
+export function bringKit(r: Room, kit: readonly { id: string; gear: string }[], gap = 0.55): boolean {
   if (hand(r)) return false;
   const b = r.bounds ?? BAY, ids = new Set(r.studio.patch.placed.map((p) => p.id)), fx = -Math.sin(r.you.yaw), fz = -Math.cos(r.you.yaw);
   const pad = 0.4, fit = (v: number, lo: number, hi: number) => Math.min(hi - pad, Math.max(lo + pad, v));
   kit.forEach((k, i) => {
     if (ids.has(k.id)) return;
-    const side = (i - (kit.length - 1) / 2) * 0.55, x = fit(r.you.x + fx * 1.1 - fz * side, b.x0, b.x1), z = fit(r.you.z + fz * 1.1 + fx * side, b.z0, b.z1);
+    const side = (i - (kit.length - 1) / 2) * gap, x = fit(r.you.x + fx * 1.1 - fz * side, b.x0, b.x1), z = fit(r.you.z + fz * 1.1 + fx * side, b.z0, b.z1);
     const turn = r.you.yaw;   // a box's front is +z turned by `turn`; you look down -z turned by yaw: so it faces you
     if (act(r, { t: "bring", id: k.id, gear: k.gear, at: [x, 0, z], turn })) act(r, { t: "put", at: [x, 0, z], turn });
   });

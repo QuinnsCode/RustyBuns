@@ -35,6 +35,14 @@ describe("Q Dist's board", () => {
     expect(traceNets(board, nets).filter((n) => n < 0)).toEqual([]);
     expect(nets.find((n) => n.name === "VREF")?.pins).toHaveLength(6);
   });
+  test("a low-cost fab would make it: vias of 0.3 mm with a 0.13 mm ring or more, the 100 nF within 5 mm of U1's V+ (#7394)", async () => {
+    const board = readBoardSvg(await kit("q-dist/pcb.svg"), await kit("q-dist/gerbers/Edge_Cuts.gbr"));
+    expect(Math.min(...board.vias.map((v) => v.drill))).toBeGreaterThanOrEqual(0.3 - 1e-6);
+    expect(Math.min(...board.vias.map((v) => (v.d - v.drill) / 2))).toBeGreaterThanOrEqual(0.13);
+    const pad = (name: string) => board.pads.find((p) => p.name === name) ?? { x: NaN, y: NaN };
+    const vpos = pad("U1.VPOS");
+    expect(Math.min(...["C7.pin1", "C7.pin2"].map((n) => Math.hypot(pad(n).x - vpos.x, pad(n).y - vpos.y)))).toBeLessThan(5);
+  });
   test("a netlist of the wrong shape is turned away", () => {
     expect(() => netsOf([{ type: "source_port", name: 3 }])).toThrow();
     expect(() => netsOf({ not: "a list" })).toThrow();

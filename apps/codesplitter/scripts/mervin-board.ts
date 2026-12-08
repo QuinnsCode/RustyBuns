@@ -7,7 +7,7 @@
 //
 // With no PR numbers it takes every open PR (`gh pr list`, read only), oldest first, a stacked PR right after
 // the PR it's built on. A PR that fixes an open `ci-blocker` issue (one test red on PR after PR) goes first, and each
-// stage says whether it is that fix or a PR the blocker holds (agent-office/ester/blockers.ts). Each stage merges one PR's files onto the tree the stages before it left, and files
+// stage says whether it is that fix or a PR the blocker holds (scripts/ci-blockers.ts). Each stage merges one PR's files onto the tree the stages before it left, and files
 // each one in a tier:
 //
 //   certain   nothing to merge: no one else changed the file since the PR's base (or it already reads as the PR
@@ -67,7 +67,7 @@ import { PIPELINE_FILE, Pipeline } from "../src/pipeline.ts";
 import type { Lane, LaneStep, Line } from "../src/mervin-replay.ts";
 import { sandbox, shadow, testRuns, testTree, writeTree } from "./shadow.ts";
 import { help } from "../../../scripts/help.ts";
-import { BLOCKER_LABEL, blockerLines, blockerOf, jumpLine, withFixes } from "../../agent-office/ester/blockers.ts";
+import { BLOCKER_LABEL, blockerLines, blockerOf, jumpLine, withFixes } from "../../../scripts/ci-blockers.ts";
 
 help(import.meta.path);
 /** The repo's pipeline file at `top`, for Ester's release-only question, or null when it has none (or one that isn't a pipeline). */

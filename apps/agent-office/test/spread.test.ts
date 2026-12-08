@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { blockerOf } from "../ester/blockers.ts";
+import { blockerOf } from "../../../scripts/ci-blockers.ts";
 import { failedTests, spreadWatch, waitLine, type Gh, type SpreadFloor } from "../live/spread.ts";
 
 const NOW = Date.parse("2026-11-25T06:00:00Z");

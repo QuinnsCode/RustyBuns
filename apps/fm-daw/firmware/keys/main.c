@@ -8,7 +8,7 @@
 #define F_CPU 20000000UL
 #define MIDI_BAUD 31250UL
 
-// The MCP4822's command: channel B in bit 15, gain 2x (bit 13 clear: 2.048 V full scale, 1 mV a step), on (bit 12).
+// The MCP4822's command: channel B in bit 15, gain 2x (bit 13 clear: the 2.048 V reference doubled, 4.096 V full scale, 1 mV a step), on (bit 12).
 #define DAC_A 0x1000
 #define DAC_B 0x9000
 

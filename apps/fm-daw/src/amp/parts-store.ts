@@ -98,14 +98,24 @@ export function writeEdits(pedal: string, edits: readonly Edit[]): void {
 /** Calls `then` with the parts whenever another page (a tab of Q Amp or Q Builder) changes them. Chrome can change a
  *  tab's copy of the store and fire no `storage` event: one queued while the page is frozen, or one in flight when it
  *  reloads its copy after dropping it to save memory (a busy CI runner). So a look at the key every half second
- *  catches a change no event brought (#7172). */
+ *  catches a change no event brought (#7172). A hidden tab's timers can wait far longer than that (Chrome throttles
+ *  them on a busy machine), so the page also looks the moment it is shown or focused (#7442). */
 export function onParts(then: (p: Parts) => void): void {
   const take = (raw: string | null) => { took = raw; then(readParts(raw)); };
   try { took ??= localStorage.getItem(PARTS_KEY); } catch { return; }
   window.addEventListener("storage", (e) => { if (e.key === PARTS_KEY || e.key === null) take(e.key === null ? null : e.newValue); });
-  setInterval(() => {
+  const look = () => {
     let raw: string | null;
     try { raw = localStorage.getItem(PARTS_KEY); } catch { return; }
     if (raw !== took) take(raw);
-  }, 500);
+    looks++;
+  };
+  setInterval(look, 500);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) look(); });
+  window.addEventListener("focus", look);
 }
+
+/** How many times this page has looked at the key for a change no event brought (`onParts`). */
+let looks = 0;
+/** That count: a check waits for a look after its write, not for a time (#7442). */
+export const partsLooks = (): number => looks;
