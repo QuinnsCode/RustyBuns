@@ -18,7 +18,8 @@ const HEADS = join(APP, "src/learn/heads.ts");
 export function lessonMarks(heads = readFileSync(HEADS, "utf8")): { file: string; mark: string }[] {
   const files = [...heads.matchAll(/import\("\.\/([^"]+\.ts)"\)/g)].map((m) => m[1]);
   return files.map((file) => {
-    const src = readFileSync(join(APP, "src/learn", file), "utf8");
+    // Transpiled first, so a quote in a comment is never the mark: the minifier drops comments.
+    const src = new Bun.Transpiler({ loader: "ts" }).transformSync(readFileSync(join(APP, "src/learn", file), "utf8"));
     // Plain words only: a minifier may change quotes and escapes, never letters, spaces, commas or full stops.
     const strings = [...src.matchAll(/"((?:\\.|[^"\\\n])*)"|`((?:\\.|[^`\\])*)`/g)].map((m) => m[1] ?? m[2]);
     const runs = strings.flatMap((s) => s.match(/[A-Za-z][A-Za-z ,.]{39,}/g) ?? []).map((r) => r.trim());
