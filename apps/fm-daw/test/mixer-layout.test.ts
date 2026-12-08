@@ -15,19 +15,22 @@ const FADER = ".mx [data-signal='ch2-fader']";
 test.skipIf(!hasChrome)("move channel 2's fader in Edit layout, reload: it stays where it was put and still moves the channel", async () => {
   const tab = await openTab(chrome.cdp, { w: 1440, h: 1000 });
   const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
-  const until = (what: string, expr: string, ms?: number) => waitFor(tab, what, expr, ms);
+  // each wait gets its own short limit, well under the test's 30 s, so a stall (a reload whose load never fires, #7504)
+  // fails naming its step instead of eating the whole budget (load waits 60 s, waitFor 30 s by default)
+  const STEP = 10_000, COLD = 20_000; // the first load may wait on vite compiling the page
+  const until = (what: string, expr: string, ms = STEP) => waitFor(tab, what, expr, ms);
   const mouse = (type: string, x: number, y: number) => tab.call("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
   const box = (sel: string) => page<Box>(`(() => { const b = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; })()`);
   const click = async (sel: string) => { const b = await box(sel); await mouse("mousePressed", b.x + b.w / 2, b.y + b.h / 2); await mouse("mouseReleased", b.x + b.w / 2, b.y + b.h / 2); };
   const fader = () => page<number>("qdecks.state().channels[1].fader");
   const open = async () => {
-    await load(chrome.cdp, tab, `${vite.url}/decks.html`, 0);
+    await load(chrome.cdp, tab, `${vite.url}/decks.html`, 0, STEP);
     await until("the decks", "!!window.qdecks");
     await page("qdecks.start()");
     await until("the mixer's face", `!!document.querySelector("${FADER}")`);
   };
 
-  await load(chrome.cdp, tab, `${vite.url}/decks.html`, 0);
+  await load(chrome.cdp, tab, `${vite.url}/decks.html`, 0, COLD);
   await page("localStorage.removeItem('qdj.mixer-layout')");
   await open();
   // where the fader sits on the face (face px on screen), so the mixer's scroll doesn't count

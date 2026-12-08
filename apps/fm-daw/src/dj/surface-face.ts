@@ -4,6 +4,7 @@
 // the face, to drag (or press) back on; Reset brings back the default. `keepLayout` keeps a layout in this browser at
 // once and on the account a moment later (/deck-layout or /mixer-layout, src/layout-store.ts), as the Green Room keeps
 // its column. The two decks share one layout (a change on either redraws both); the mixer has its own.
+import "./surface-face.css";
 import { getJson, parseJson } from "@rustybuns/util/http";
 import { button, el, svg } from "./dom.ts";
 import type { Layout, Slot, Surface } from "./surface.ts";

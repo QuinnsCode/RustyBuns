@@ -898,8 +898,11 @@ function onLive(from: number, e: Live) {
   if (e.t === "press") {
     // whoever's at the table, their hand goes to it on every page
     if (e.press === "jog" ? e.touch : e.press !== "cueUp") boothGear.reached(e.side, e.press, performance.now() / 1000);
-    // a press on one of my decks: it plays here, and their fingers leave prints in the dust on it
-    if (e.to !== myPeer()) return;
+    // a press on one of my decks: it plays here, and their fingers leave prints in the dust on it. `to` names one of my
+    // seats, but my phone's remote is me too (one id, random peer numbers), so the deck held on this page is what says
+    // the press is mine, not which of my seats sorts first
+    const held = decks?.view(e.side);
+    if (peerIds[e.to] !== rights.me || !held?.name || held.who !== null) return;
     decks?.heard(from, e);
     if (e.press === "jog" ? e.touch : e.press !== "cueUp") boothGear.pressed(e.side, e.press);
     return;
@@ -1627,8 +1630,6 @@ function onSpin(m: SpinServer) {
 }
 /** The room's shared clock now, ms: where a deck is, everywhere, is worked out on it (src/clock.ts). */
 const roomNow = () => band.clock.leaderTime(wall());
-/** Your peer number on the live line, from the World's grants. */
-const myPeer = () => Number(Object.keys(peerIds).find((p) => peerIds[p] === rights.me) ?? 0);
 const mayPlayDecks = (who: string | undefined) => !!who && !!rights.grants && mayHere(rights.guests, rights.grants, status.floor?.state ?? "free", who, false, "play");
 /** Everyone in the room for the DJ list: you first, then each person, and whether they may play the decks. */
 function djList(): Dj[] {
