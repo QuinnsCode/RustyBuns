@@ -7,8 +7,7 @@
 // call its servers: a short-lived pass to Cloudflare's TURN relay when the TURN key is set, else STUN alone.
 import World, { type WorldEnv } from "../packages/desktop/world.ts";
 import Lobby, { IDLE_MS } from "./lobby.ts";
-import { bounceFromPath, seshFromPath, seshName } from "./sesh.ts";
-import { DOOR } from "./paths.ts";
+import { bounceFromPath, DOOR, seshFromPath, seshName } from "./sesh.ts";
 import Profile from "./profile.ts";
 import { partyOwner, PARTIES_MAX } from "./party-store.ts";
 import { DESIGN_MAX } from "./studio/designs.ts";
