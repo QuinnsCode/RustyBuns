@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { b64url } from "@rustybuns/util/bytes";
 import { CEILING } from "../src/engine/params.ts";
-import { clipCurve, dbGain, peerCeiling, PEER_DEFAULT, shaped } from "../src/studio/limiter.ts";
+import { clipCurve, dbGain, PEER_DEFAULT, shaped } from "../src/studio/limiter.ts";
+import { youOf } from "../src/you.ts";
 import { Band } from "../src/studio/band.ts";
 import { FarSound } from "../src/studio/plugin-line.ts";
 import { decodeServer } from "../src/project.ts";
@@ -28,8 +29,8 @@ describe("the jam room's limiters", () => {
     quiet.forEach((x) => expect(shaped(curve, x)).toBeCloseTo(x, 3));
   });
 
-  test("the listener's setting: a kept step, else the default", () => {
-    expect([peerCeiling("-12"), peerCeiling(null), peerCeiling("0"), peerCeiling("loud")]).toEqual([-12, PEER_DEFAULT, PEER_DEFAULT, PEER_DEFAULT]);
+  test("the listener's setting, as your settings keep it: a step, else the default", () => {
+    expect([youOf({ ceiling: -12 }).ceiling, youOf(null).ceiling, youOf({ ceiling: 0 }).ceiling, youOf({ ceiling: "loud" }).ceiling]).toEqual([-12, PEER_DEFAULT, PEER_DEFAULT, PEER_DEFAULT]);
   });
 
   // Someone shouts into their guitar at full scale; this page hears them a loop late, so their slices play on the

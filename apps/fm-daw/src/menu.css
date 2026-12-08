@@ -19,7 +19,7 @@ html.menu, html.menu body { height: 100%; overflow: hidden; background: #05070f;
 @media (prefers-reduced-motion: reduce) { #menu .sky .stars { animation: none; } }
 
 /* who is signed in, in the corner */
-#menu > .account { position: absolute; z-index: 3; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); }
+#menu > .corner { position: absolute; z-index: 3; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); display: flex; align-items: center; gap: 8px; }
 
 /* the levels: a track of three, the front one big in the middle */
 #menu .levels { --art: min(74vw, 52svh, 520px); --gap: min(54vw, 600px); position: relative; z-index: 1; width: 100%; display: grid; place-items: center; touch-action: pan-y; }
@@ -53,7 +53,7 @@ html.menu, html.menu body { height: 100%; overflow: hidden; background: #05070f;
 #menu .subline { margin: 10px 0 0; font-size: clamp(16px, 2.2vw, 20px); color: #d8d3c8; }
 
 /* a level's landing, over the same sky */
-#menu.landed .levels, #menu.landed .title, #menu.landed > .account { visibility: hidden; }
+#menu.landed .levels, #menu.landed .title, #menu.landed > .corner { visibility: hidden; }
 #menu .landing { position: absolute; inset: 0; z-index: 4; overflow-y: auto; box-sizing: border-box; padding: max(16px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom)); user-select: text; -webkit-user-select: text; }
 #menu .landing[hidden] { display: none; }
 #menu .landing > * { max-width: 980px; margin-left: auto; margin-right: auto; }
@@ -80,16 +80,6 @@ html.menu, html.menu body { height: 100%; overflow: hidden; background: #05070f;
 #menu .tiles a:hover, #menu .tiles a:focus-visible { border-color: var(--tone); box-shadow: 0 0 20px color-mix(in srgb, var(--tone) 30%, transparent); outline: none; }
 
 /* Settings */
-.menu-settings { width: min(420px, calc(100vw - 32px)); box-sizing: border-box; padding: 16px 18px 18px; border-radius: 18px; border: 1px solid #2a2d33; background: #15171bf2; color: #f4f1ea; font: 400 15px/1.45 var(--qs-body), system-ui, sans-serif; }
-.menu-settings::backdrop { background: #05070fb0; backdrop-filter: blur(2px); }
-.menu-settings header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-.menu-settings h2 { margin: 0; font: 700 22px/1 var(--qs-head), sans-serif; letter-spacing: .06em; text-transform: uppercase; }
-.menu-settings .x { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border-radius: 50%; border: 1px solid #ffffff22; background: none; color: inherit; cursor: pointer; }
-.menu-settings label, .menu-settings .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #ffffff12; }
-.menu-settings .chips { display: inline-flex; gap: 6px; }
-.menu-settings .chips button { padding: 6px 12px; border-radius: 999px; border: 1px solid #3a3e46; background: #2a2d33; color: #f4f1ea; cursor: pointer; font: inherit; }
-.menu-settings .chips button[aria-pressed="true"] { background: #f4f1ea; color: #15171b; }
-.menu-settings select { font: inherit; padding: 6px 8px; border-radius: 10px; background: #2a2d33; color: #f4f1ea; border: 1px solid #3a3e46; }
 
 @media (max-width: 560px) {
   #menu .nav { width: 46px; height: 46px; top: auto; bottom: -64px; translate: none; }

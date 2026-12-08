@@ -1353,6 +1353,20 @@ While the jam room works out who you are, the card already shows the panel you a
 
 </details>
 
+### Your own settings in one You menu, on your account
+
+Every Qollab Studio page with the top bar has one chip in the top-right corner: your initial and a short show name. Press it to open your own settings in five sections: Sound, Controls, Look, Character and Plug in. Each section has its own name as its title. The pause menu in the jam room has one **You** entry for it. The room's setup (studio, speakers, tops, password) is the owner's alone. It stays in the room's **Room** box.
+
+<details><summary>More</summary>
+
+- Your choices are kept in one place. When you are signed in, they are kept on your eqosys account, so they follow you to another computer. When you are not signed in, they are kept in this browser. Your sound card and MIDI ports stay in each browser, because they are that computer's hardware.
+- The record is `apps/fm-daw/src/you.ts`. Its guard is shared by the page and the Worker. The page keeps it with `src/you-keep.ts`, and the account keeps it at `/you` (`src/layout-store.ts`). When the two differ, the newer change wins.
+- The show name has 3 to 8 letters. Until you pick one, the chip shows the first 8 letters of your name. On a phone, the chip shows only your initial.
+- The settings that had their own keys before (light or dark, font, music and crowd levels, voice ceiling, graphics) are read in once and then deleted.
+- `qjam.you()` reads or opens the menu. `test/you-menu-journey.test.ts` opens it, moves the music level, reloads, and checks that the level is still set.
+
+</details>
+
 ### Your sound card's inputs and outputs, on every Qollab Studio page
 
 Plug a guitar into input 2 of an 8-in interface and Qollab Studio hears it. Press the sound card button in the top bar of any page (the jam room, the studio, Q Amp, the decks, the desk). You see a meter for each input, and the one that moves is the jack that has signal. Press it, or pick a stereo pair. Then pick the output device and which of its output pairs to play out of. A Test button beeps from that pair. The browser keeps your choice, and every page follows it straight away, even while it plays.

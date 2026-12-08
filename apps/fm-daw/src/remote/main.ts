@@ -28,7 +28,7 @@ await eq.ready;
 const token = () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; };
 keepScheme({ token }); // the tracks in your colour scheme (src/scheme.ts)
 // the shared bar (shell.ts), slim as on a phone: the room menu and the line's dot in the name slot, settings, the account
-const shell = mountShell({ slim: true, search: "Search the remote", account: false });
+const shell = mountShell({ slim: true, search: "Search the remote", account: false, eq });
 mountWay("remote", { into: ".qs-name" });
 shell.slot("name").append($("net"));
 settingsMenu(shell, [{ label: "Follow my seat", run: () => { picked = null; draw(); } }]);
