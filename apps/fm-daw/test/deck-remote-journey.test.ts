@@ -9,7 +9,7 @@ import { chrome, hasChrome, noDraws, openTab, useBrowser, vite } from "./browser
 import worker from "../src/worker.ts";
 import World from "../packages/desktop/world.ts";
 
-setDefaultTimeout(240_000); // a jam room in software GL
+setDefaultTimeout(240_000); // slow: a jam room in software GL
 useBrowser("--disable-audio-output", "--autoplay-policy=no-user-gesture-required");
 
 test.skipIf(!hasChrome)("a phone's deck remote presses PLAY and the DJ's deck plays", async () => {
@@ -42,7 +42,7 @@ test.skipIf(!hasChrome)("a phone's deck remote presses PLAY and the DJ's deck pl
   // every screen size: each pad whole on the screen, none on another
   for (const [w, h, mobile] of [[390, 844, true], [820, 1180, true], [1440, 900, false]] as const) {
     await phone.call("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: mobile ? 2 : 1, mobile });
-    await Bun.sleep(300);
+    await waitFor(phone, `the remote at ${w}`, `innerWidth === ${w}`, 5_000);
     const boxes = await phone.eval<{ id: string; l: number; t: number; r: number; b: number }[]>(`[...document.querySelectorAll(".dj-slot")].map((s) => { const r = s.getBoundingClientRect(); return { id: s.dataset.signal, l: r.left, t: r.top + scrollY, r: r.right, b: r.bottom + scrollY }; })`);
     expect(boxes.length).toBe(13);
     for (const x of boxes) { expect(x.l).toBeGreaterThanOrEqual(0); expect(x.r).toBeLessThanOrEqual(w + 0.5); }
