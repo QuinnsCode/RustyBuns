@@ -15,8 +15,8 @@ import { mountWay } from "../way.ts";
 import { rights } from "./remote.ts";
 import { Booth, waveFrom, type Press } from "../dj/booth.ts";
 import { button, el, svg } from "../dj/dom.ts";
-import { keepDeckLayout, mountSurface } from "../dj/surface-face.ts";
-import { signalName, type SignalId } from "../dj/surface.ts";
+import { keepLayout, mountSurface } from "../dj/surface-face.ts";
+import { DECK, signalName, type SignalId } from "../dj/surface.ts";
 import { DEFAULT_REMOTE_LAYOUT, pressFor, pressTo, readouts, REMOTE_PRESSES, REMOTE_SIGNALS } from "../dj/remote-surface.ts";
 
 const $ = (id: string) => { const e = document.getElementById(id); if (!e) throw new Error(`#${id} is missing`); return e; };
@@ -71,9 +71,9 @@ for (const id of REMOTE_SIGNALS) {
 }
 wave.addEventListener("click", (e) => { const r = wave.getBoundingClientRect(); press("seek", Math.min(1, Math.max(0, (e.clientX - r.left) / r.width))); });
 
-const keeper = keepDeckLayout({ key: "qdj.remote-layout", fallback: DEFAULT_REMOTE_LAYOUT });
+const keeper = keepLayout(DECK, { key: "qdj.remote-layout", fallback: DEFAULT_REMOTE_LAYOUT });
 const box = $("deck");
-const surface = mountSurface({ box, letter: "A", controls, keeper, fallback: DEFAULT_REMOTE_LAYOUT });
+const surface = mountSurface({ box, what: "the remote's controls", controls, keeper });
 box.append(surface.bar, surface.stage);
 
 // ---- which deck

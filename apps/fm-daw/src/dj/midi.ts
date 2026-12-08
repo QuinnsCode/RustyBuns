@@ -12,6 +12,7 @@ import { button, el, svg } from "./dom.ts";
 import { midiJog, TICKS_PER_TURN } from "./player.ts";
 import type { Jog } from "./player-panel.ts";
 import type { SignalId } from "./surface.ts";
+import type { MixerSignalId } from "./mixer-surface.ts";
 
 // ---- the learned map, kept in this browser: controller name -> message key -> control id (control/map.ts)
 
@@ -29,33 +30,39 @@ export interface DeckSignal { signal: SignalId; side: 0 | 1; el: HTMLElement }
 const saidOf = (e: Element) => (e.getAttribute("aria-label") || (e instanceof HTMLElement ? e.title : "") || e.textContent || "?").trim().slice(0, 120);
 const deckName = (side: 0 | 1) => (side ? "B" : "A");
 
-/** Every control on the two decks (their signals: "A: play", wherever it sits) and the mixer (by its name, as it stands). */
-function controlsIn(root: HTMLElement, deck: readonly DeckSignal[]): Control[] {
-  const out: Control[] = deck.filter((s) => s.el.matches(PICK)).map((s) => ({ id: `${deckName(s.side)}: ${s.signal}`, kind: kindOf(s.el), el: s.el, side: s.side }));
-  const mx = root.querySelector(".mx");
-  const seen = new Map<string, number>();
-  if (mx) for (const e of mx.querySelectorAll<HTMLElement>(PICK)) {
-    const said = saidOf(e), n = (seen.get(said) ?? 0) + 1;
-    seen.set(said, n);
-    out.push({ id: `mixer: ${said}${n > 1 ? ` #${n}` : ""}`, kind: kindOf(e), el: e, side: null });
-  }
-  return out;
+/** A mixer signal (mixer-surface.ts) and the element a hand drives it through: a switch drives its positions' buttons. */
+export interface MixerSignal { signal: MixerSignalId; el: HTMLElement }
+/** A mixer signal's controls, each with its id: "mixer: ch2-fader", a switch's positions "mixer: ch2-xf: OFF". */
+const mixerControls = (mixer: readonly MixerSignal[]) => mixer.flatMap((s) => s.el.matches(PICK)
+  ? [{ id: `mixer: ${s.signal}`, el: s.el }]
+  : [...s.el.querySelectorAll<HTMLElement>(PICK)].map((e) => ({ id: `mixer: ${s.signal}: ${(e.textContent ?? "").trim()}`, el: e })));
+
+/** Every control on the two decks and the mixer, by its signal ("A: play", "mixer: ch2-fader"), wherever it sits. */
+function controlsIn(deck: readonly DeckSignal[], mixer: readonly MixerSignal[]): Control[] {
+  return [
+    ...deck.filter((s) => s.el.matches(PICK)).map((s) => ({ id: `${deckName(s.side)}: ${s.signal}`, kind: kindOf(s.el), el: s.el, side: s.side })),
+    ...mixerControls(mixer).map((c) => ({ ...c, kind: kindOf(c.el), side: null })),
+  ];
 }
 
 /** What a controller does: the decks' jogs, the root the decks and mixer sit in, and the page's flash line. */
-export function mountMidi(o: { root: HTMLElement; jogs: () => readonly [Jog, Jog]; signals: () => readonly DeckSignal[]; flash: (text: string) => void }) {
+export function mountMidi(o: { root: HTMLElement; jogs: () => readonly [Jog, Jog]; signals: () => readonly DeckSignal[]; mixer: () => readonly MixerSignal[]; flash: (text: string) => void }) {
   const { root, flash } = o, jogs = (side: 0 | 1) => o.jogs()[side];
   const map = learnedMap(KEY);
-  // a pairing learned before the decks had signals named its control by its words ("A: Play / pause (Q)"): move it onto the signal, once
+  // a pairing learned before the decks and the mixer had signals named its control by its words ("A: Play / pause (Q)",
+  // "mixer: Channel 2 fader"): move it onto the signal, once
   let moved = false;
   const controls = () => {
-    const deck = o.signals();
+    const deck = o.signals(), mixer = o.mixer();
     if (!moved && deck.length) {
       moved = true;
-      const was = new Map(deck.map((s) => [`${deckName(s.side)}: ${saidOf(s.el)}`, `${deckName(s.side)}: ${s.signal}`]));
+      const was = new Map<string, string>([
+        ...deck.map((s): [string, string] => [`${deckName(s.side)}: ${saidOf(s.el)}`, `${deckName(s.side)}: ${s.signal}`]),
+        ...mixerControls(mixer).map((c): [string, string] => [`mixer: ${saidOf(c.el)}`, c.id]),
+      ]);
       for (const [source, keys] of Object.entries(map.all())) for (const [key, id] of Object.entries(keys)) { const now = was.get(id); if (now) map.pair(source, key, now); }
     }
-    return controlsIn(root, deck);
+    return controlsIn(deck, mixer);
   };
   let access: MIDIAccess | null = null;
   /** Controllers fed by hand (the probe's), as if plugged in. */

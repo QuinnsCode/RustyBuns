@@ -2,21 +2,13 @@
    black knurled knobs, round rubber buttons whose rings light in one orange (between a cloud's orange and rust), dot
    LEDs, flip switches and a sunken crossfader; the master and monitor section on a black panel at the right. NIGHT
    turns the face down and the glow up. Labels never wrap, and nothing on the face ever moves: a knob's value floats
-   over its label in a see-through panel, and a button whose words change keeps one width. */
-.mx { --slate: #555a62; --slate2: #474b52; --print: #eef0f2; --ink: #eef0f2; --dim: #d5d8dc; --line: rgba(238, 240, 242, 0.55); --panel: #121315; container: mx / inline-size; background: linear-gradient(170deg, var(--slate), var(--slate2)); border: 1px solid #2b2d31; border-radius: 10px; padding: 8px 6px; min-width: 0; display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 rgba(0, 0, 0, 0.4); }
+   over its label in a see-through panel, and a button whose words change keeps one width. Each control sits in a slot
+   of the mixer's layout (mixer-surface.ts, surface-face.ts); the panel, the filters' frames and the crossfader's bed are plates under them. */
+.mx { --slate: #555a62; --slate2: #474b52; --print: #eef0f2; --ink: #eef0f2; --dim: #d5d8dc; --line: rgba(238, 240, 242, 0.55); --panel: #121315; background: linear-gradient(170deg, var(--slate), var(--slate2)); border: 1px solid #2b2d31; border-radius: 10px; padding: 8px 6px; min-width: 0; display: flex; flex-direction: column; gap: 6px; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 rgba(0, 0, 0, 0.4); }
 .mx.night { --slate: #2a2c30; --slate2: #222327; --print: #a9acb1; --ink: #a9acb1; --dim: #8d9096; --line: rgba(169, 172, 177, 0.35); --panel: #0b0b0c; --acc-glow: rgba(238, 106, 31, 0.95); }
-/* filter 1 | the four channels over the crossfader | filter 2 | the black panel */
-.mx-face { display: grid; grid-template-columns: minmax(56px, 0.95fr) minmax(0, 4fr) minmax(56px, 0.95fr) minmax(60px, 1fr); grid-template-areas: "f1 mid f2 out"; gap: 6px; align-items: stretch; flex: 1 0 0; }
-.mx-f1 { grid-area: f1; }
-.mx-f2 { grid-area: f2; }
-.mx-mid { grid-area: mid; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.mx-out { grid-area: out; }
-.mx-strips { flex: 1 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-/* a channel: no box, a printed line between it and the next */
-.mx-strip { display: flex; flex-direction: column; gap: 4px; align-items: center; padding: 0 2px; min-width: 0; }
-.mx-strip + .mx-strip { border-left: 1px solid var(--line); }
-.mx-strip.far { opacity: 0.35; pointer-events: none; }
-.mx-num { font: italic 600 18px/1 var(--q-thin); color: var(--print); white-space: nowrap; }
+/* a channel someone else plays: its controls dimmed, not yours to touch */
+.mx .far { opacity: 0.35; pointer-events: none; }
+.mx-num { display: flex; justify-content: center; align-items: baseline; font: italic 600 18px/1 var(--q-thin); color: var(--print); white-space: nowrap; }
 .mx-num small { margin-left: 2px; font-size: 11px; font-style: normal; color: var(--dim); }
 .mx-brand { font: italic 700 22px/1 var(--q-thick); letter-spacing: 0.04em; color: var(--print); white-space: nowrap; }
 .mx-silk { display: inline-flex; align-items: center; gap: 3px; font: 600 12px/1 var(--q-thin); letter-spacing: 0.06em; color: var(--print); white-space: nowrap; }
@@ -29,7 +21,7 @@
 .mx-knob.read .mx-read { visibility: visible; }
 .mx-dial { position: relative; width: 26px; height: 26px; border-radius: 50%; background: repeating-conic-gradient(#0d0e10 0 7deg, #26282b 7deg 14deg); box-shadow: 0 2px 3px rgba(0, 0, 0, 0.55); display: grid; place-items: center; cursor: ns-resize; touch-action: none; outline: none; transition: box-shadow 0.12s; }
 .mx-knob:hover .mx-dial, .mx-dial:focus-visible { box-shadow: 0 0 0 1px var(--acc), 0 0 10px var(--acc-glow); }
-.mx-strip .mx-m .mx-dial { width: 30px; height: 30px; }
+.mx [data-signal^="ch"] > .mx-m .mx-dial { width: 30px; height: 30px; }
 .mx-s .mx-dial { width: 20px; height: 20px; }
 .mx-l .mx-dial { width: 44px; height: 44px; }
 .mx-cap { width: 76%; height: 76%; border-radius: 50%; position: relative; background: radial-gradient(circle at 50% 32%, #3b3d42, #141517 68%); box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.12), 0 0 0 1px #000; }
@@ -38,16 +30,14 @@
 /* the printed scale round the mixer's knobs: white dashes from -135 to +135 degrees */
 .mx .mx-m .mx-dial::before, .mx .mx-l .mx-dial::before { content: ""; position: absolute; inset: -5px; border-radius: 50%; pointer-events: none; background: repeating-conic-gradient(from -136deg, var(--print) 0 5deg, transparent 5deg 27deg); -webkit-mask: radial-gradient(circle, transparent 62%, #000 64%), conic-gradient(from 135deg, transparent 0 90deg, #000 90deg); -webkit-mask-composite: source-in; mask: radial-gradient(circle, transparent 62%, #000 64%), conic-gradient(from 135deg, transparent 0 90deg, #000 90deg); mask-composite: intersect; }
 .mx .mx-m, .mx .mx-l { padding-top: 4px; }
-.mx-pair { display: flex; gap: 3px; }
 /* the two aux knobs at the top of a channel: a little S and R printed either side, out of the flow, so nothing moves */
-.mx-sends { position: relative; }
-.mx-sends::before, .mx-sends::after { position: absolute; top: 50%; transform: translateY(-50%); font: 700 10px/1 var(--q-thin); color: var(--dim); pointer-events: none; }
-.mx-sends::before { content: "S"; right: calc(100% + 2px); }
-.mx-sends::after { content: "R"; left: calc(100% + 2px); }
+.mx [data-signal$="-send1"]::before, .mx [data-signal$="-send2"]::after { position: absolute; top: 50%; transform: translateY(-50%); font: 700 10px/1 var(--q-thin); color: var(--dim); pointer-events: none; }
+.mx [data-signal$="-send1"]::before { content: "S"; right: calc(100% + 2px); }
+.mx [data-signal$="-send2"]::after { content: "R"; left: calc(100% + 2px); }
 /* the buttons: plain ones dark, round rubber ones with a ring that lights */
-#dj .mx button { min-height: 22px; min-width: 22px; padding: 0 4px; border-radius: 5px; font-size: 11px; gap: 2px; background: #1b1c1f; border-color: #0c0d0e; color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
-#dj .mx button:hover { border-color: var(--acc); box-shadow: 0 0 6px var(--acc-glow); }
-#dj .mx button.on { background: var(--acc); border-color: var(--acc); color: #141416; box-shadow: 0 0 8px var(--acc-glow); }
+#dj .mx .dj-face :where(button) { min-height: 22px; min-width: 22px; padding: 0 4px; border-radius: 5px; font-size: 11px; gap: 2px; background: #1b1c1f; border-color: #0c0d0e; color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+#dj .mx .dj-face :where(button):hover { border-color: var(--acc); box-shadow: 0 0 6px var(--acc-glow); }
+#dj .mx .dj-face :where(button).on { background: var(--acc); border-color: var(--acc); color: #141416; box-shadow: 0 0 8px var(--acc-glow); }
 #dj .mx .mx-rb { width: 32px; height: 32px; min-height: 0; min-width: 0; padding: 0; border-radius: 50%; border: 2px solid #0b0b0c; background: radial-gradient(circle at 50% 35%, #36383d, #18191c 70%); box-shadow: 0 0 0 2px #2c2e32, 0 2px 4px rgba(0, 0, 0, 0.6); color: #e8eaec; font-size: 10px; }
 #dj .mx .mx-rb.on { background: radial-gradient(circle at 50% 35%, #3a3c41, #18191c 70%); border-color: #18191c; color: #fff; box-shadow: 0 0 0 2px var(--acc), 0 0 12px 2px var(--acc-glow), 0 2px 4px rgba(0, 0, 0, 0.6); }
 #dj .mx .mx-rb:hover:not(.on) { box-shadow: 0 0 0 2px #6b4a35, 0 2px 4px rgba(0, 0, 0, 0.6); }
@@ -61,9 +51,8 @@
 .mx-lever[data-at="0"] { left: calc(50% - 15px); }
 .mx-lever[data-at="2"] { left: calc(50% + 5px); }
 /* the long faders: a black slot with printed ticks either side, a black cap with a white line */
-.mx-faderrow { display: flex; gap: 3px; align-items: stretch; flex: 1 0 132px; }
 .mx input[type="range"] { -webkit-appearance: none; appearance: none; margin: 0; background: transparent; cursor: pointer; }
-.mx-fader { writing-mode: vertical-lr; direction: rtl; height: auto; width: 24px; background: linear-gradient(#050506, #050506) center / 4px calc(100% - 10px) no-repeat, repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px 12px) left 5px / 4px calc(100% - 10px) no-repeat, repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px 12px) right 5px / 4px calc(100% - 10px) no-repeat !important; }
+.mx-fader { writing-mode: vertical-lr; direction: rtl; background: linear-gradient(#050506, #050506) center / 4px calc(100% - 10px) no-repeat, repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px 12px) left 5px / 4px calc(100% - 10px) no-repeat, repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px 12px) right 5px / 4px calc(100% - 10px) no-repeat !important; }
 .mx-fader::-webkit-slider-runnable-track { background: transparent; }
 .mx-fader::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 12px; border-radius: 2px; background: linear-gradient(#2b2d31 0 42%, #f4f5f6 42% 58%, #121315 58%); box-shadow: 0 2px 3px rgba(0, 0, 0, 0.7); }
 .mx-fader::-moz-range-thumb { width: 22px; height: 12px; border: 0; border-radius: 2px; background: linear-gradient(#2b2d31 0 42%, #f4f5f6 42% 58%, #121315 58%); }
@@ -72,58 +61,31 @@
 .mx-meter::before, .mx-meter i { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, #39e05a 0 55%, #4f86ff 55% 82%, #ff3434 82%); -webkit-mask: radial-gradient(circle, #000 2.6px, transparent 3.2px) center bottom / 8px calc(100% / 11) repeat-y; mask: radial-gradient(circle, #000 2.6px, transparent 3.2px) center bottom / 8px calc(100% / 11) repeat-y; }
 .mx-meter::before { opacity: 0.22; }
 .mx-meter i { clip-path: inset(100% 0 0 0); filter: drop-shadow(0 0 3px rgba(120, 200, 255, 0.5)); }
-.mx-lr { display: flex; gap: 6px; height: 120px; flex: none; }
+.mx-lrbox { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.mx-lr { display: flex; gap: 6px; flex: 1; min-height: 0; }
 .mx-lrtag { display: flex; gap: 8px; font: 600 10px/1 var(--q-thin); color: var(--dim); margin-top: -2px; }
-/* the twin filter columns, framed in print like the hardware's: the LFO on top, the filter under it */
-.mx-filter { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.mx-fpart { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 2px; border: 1px solid var(--line); border-radius: 8px; }
-.mx-fpart:last-child { flex: 1; justify-content: space-between; }
-.mx-lforow { display: flex; gap: 2px; }
+/* the twin filters' frames, printed like the hardware's: the LFO on top, the filter under it */
+.mx-fpart { border: 1px solid var(--line); border-radius: 8px; }
 .mx-lamp { width: 7px; height: 7px; border-radius: 50%; background: #ff3a2a; box-shadow: 0 0 8px rgba(255, 58, 42, 0.9); opacity: 0.1; flex: none; margin-left: 2px; }
 /* TAP / DECK A / DECK B and the beats (½ to 16) keep one width, the tap's tempo its digits' width */
 #dj .mx .mx-follow { font-size: 10px; padding: 0 3px; width: 42px; }
 #dj .mx .mx-beats { width: 22px; padding: 0; }
 #dj .mx .mx-tap { width: 36px; height: 36px; flex-direction: column; gap: 0; font-size: 9px; line-height: 1; font-variant-numeric: tabular-nums; }
-.mx-types { display: flex; flex-direction: column; gap: 8px; align-items: center; }
 #dj .mx .mx-fon { flex-direction: column; gap: 0; }
 .mx-fon span { font-size: 10px; }
-.mx-curve { width: 100%; height: 30px; background: #070708; border-radius: 4px; display: block; box-shadow: inset 0 1px 3px #000, 0 1px 0 rgba(255, 255, 255, 0.15); }
+.mx-curve { background: #070708; border-radius: 4px; display: block; box-shadow: inset 0 1px 3px #000, 0 1px 0 rgba(255, 255, 255, 0.15); }
 /* the black panel: the stereo LEDs, master and booth, then the headphones */
-.mx-out { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 2px; background: var(--panel); border-radius: 6px; box-shadow: inset 0 0 0 1px #000; min-width: 0; --dim: #c9ccd1; --print: #eef0f2; }
-.mx.night .mx-out { --dim: #8d9096; --print: #a9acb1; }
-.mx-rule { width: 70%; border-top: 1px solid rgba(238, 240, 242, 0.35); margin: 2px 0; }
+.mx-out { background: var(--panel); border-radius: 6px; box-shadow: inset 0 0 0 1px #000; }
 .mx-jack { position: relative; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle, #000 0 30%, #9da1a8 34% 52%, #2c2e32 56%); color: transparent; }
 .mx-jack svg { position: absolute; }
-.mx-opts { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; margin-top: auto; }
 /* the crossfader, in its sunken bed under the channels */
-.mx-xbed { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 6px 8px; margin-top: auto; background: linear-gradient(#3c4046, #464a51); border-radius: 6px; box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.15); font: italic 700 16px var(--q-thin); color: var(--print); }
-.mx-xfade { width: 100%; height: 24px; background: linear-gradient(#050506, #050506) center / calc(100% - 12px) 4px no-repeat !important; }
+.mx-xbed { background: linear-gradient(#3c4046, #464a51); border-radius: 6px; box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.15); }
+.mx-xf { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; align-items: center; font: italic 700 16px var(--q-thin); color: var(--print); }
+.mx-xfade { width: 100%; height: 100%; background: linear-gradient(#050506, #050506) center / calc(100% - 12px) 4px no-repeat !important; }
 .mx-xfade::-webkit-slider-runnable-track { background: transparent; }
 .mx-xfade::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 24px; border-radius: 2px; background: linear-gradient(to right, #2b2d31 0 42%, #f4f5f6 42% 58%, #121315 58%); box-shadow: 0 2px 3px rgba(0, 0, 0, 0.7); }
 .mx-xfade::-moz-range-thumb { width: 14px; height: 24px; border: 0; border-radius: 2px; background: linear-gradient(to right, #2b2d31 0 42%, #f4f5f6 42% 58%, #121315 58%); }
-/* a narrow mixer (a phone, a small laptop): the channels across the top, the two filters side by side under them
-   (each laid out across rather than down), and the black panel along the bottom */
-@container mx (max-width: 470px) {
-  .mx-face { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "mid mid" "f1 f2" "out out"; }
-  .mx-out { flex-flow: row wrap; justify-content: center; align-items: center; gap: 8px; }
-  .mx-lr { height: 66px; }
-  .mx-rule { display: none; }
-  .mx-opts { margin-top: 0; }
-  .mx-filter { flex-direction: row; gap: 4px; }
-  .mx-fpart { flex: 1; flex-flow: row wrap; justify-content: center; }
-  .mx-fpart:last-child { justify-content: center; }
-  .mx-types { flex-direction: row; }
-  .mx-curve { flex-basis: 100%; }
-}
-/* a short screen (a laptop's 720 lines): the band labels go (the knobs keep their order, HI to LOW; hover one and its
-   value floats under it, the words are in the tooltips) and the faders shorten */
-@media (max-height: 820px) and (min-width: 900px) {
-  .mx-strip .mx-knob:not(.mx-l) span { display: none; }
-  .mx-faderrow { flex-basis: 88px; }
-  .mx-strip .mx-m .mx-dial { width: 26px; height: 26px; }
-  .mx-lr { height: 88px; }
-  .mx-strip, .mx-fpart { gap: 3px; }
-  .mx-filter { gap: 6px; }
-  .mx-types { gap: 5px; }
-  #dj .mx .mx-rb { width: 28px; height: 28px; }
-}
+/* every control fills its slot, so a resize in Edit layout sizes it */
+#dj .mx .dj-face .dj-slot > :not(.dj-grip) { width: 100%; height: 100%; }
+/* narrow (the carousel): the face takes the width at its own height (surface-face.ts sets it), and the page scrolls down */
+@media (max-width: 899px) { .mx { overflow: visible; } .mx .dj-stage { flex: none; } }

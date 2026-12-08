@@ -1394,6 +1394,19 @@ Each QDJs deck is a control surface. Press **Edit layout** (the pencil over a de
 
 </details>
 
+### Build your own mixer face on the QDJs
+
+The Qone mixer is a control surface too. Press **Edit layout** (the pencil over the mixer) and its controls stop working while you move them. Drag one to move it, pull its corner to resize it, or press its × to take it off. Take it back from the tray, as on the decks. **Reset** brings back the mixer as it was. The mixer's layout is its own, kept on your account when you are signed in and in this browser when you are not. On a phone the mixer is scaled to the screen's width, and the page scrolls down.
+
+<details><summary>More</summary>
+
+- Every control is a signal (`ch2-fader`, `ch1-low`, `f1-freq`, `crossfader`, `master`, and more), listed in `apps/fm-daw/src/dj/mixer-surface.ts`. The default layout is the face as it stood before, measured at 1440 × 1000. The black panel, the filters' frames and the crossfader's bed are plates: they move like controls and sit under them.
+- The deck and the mixer share one kit. `surface()` in `src/dj/surface.ts` makes the signals, guard and default for each, and `keepLayout` and `mountSurface` in `src/dj/surface-face.ts` keep a layout and draw its editor. The guard reads a layout on the Worker too (`GET`/`PUT /mixer-layout`).
+- MIDI learn pairs a mixer control by its signal (`mixer: ch2-fader`, a switch's positions `mixer: ch2-xf: OFF`). Pairings learned before this move across once. The sound and the 3D mixer are unchanged.
+- `qdecks.mixerLayout()` and `qdecks.editMixer(on)` are for probes. `test/mixer-layout.test.ts` moves channel 2's fader in Edit layout, reloads, and checks that it stayed where it was put and still turns channel 2 down.
+
+</details>
+
 ### Drive the QDJs decks from a phone or tablet
 
 Open **Deck remote** (a door on every Qollab Studio page, `/surface.html?room=<sesh>`) on a phone or tablet in the same room. Pick deck A or B, and its PLAY, CUE, SYNC, hot cues and 4-beat jumps are big pads under your thumb. The track's name, its time, its tempo and key, and its waveform show on top. A press plays on the deck where the DJ loaded it, the way MIDI does. Only people the host lets play the decks can drive them. Everyone else sees the pads greyed out. **Edit layout** works here too, and the remote keeps its own layout in that browser.
