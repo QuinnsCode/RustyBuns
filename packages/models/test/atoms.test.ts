@@ -119,7 +119,8 @@ test("one orbital: a 2p_x cloud's lobes lie along x, inside its reach, with a no
   }
   expect(pos.length).toBe(9000);
   expect(far).toBe(0);
-  expect(xx).toBeGreaterThan(2 * (yy + zz));
+  expect(xx).toBeGreaterThan(2.5 * yy); // |2p_x|² ∝ x², so <x²> = 3<y²> = 3<z²>
+  expect(xx).toBeGreaterThan(2.5 * zz);
   expect(flat / 3000).toBeLessThan(0.01);
   expect(() => orbital({ n: 1, l: 1, m: 0, zeff: 1, seed: 1 })).toThrow(RangeError);
 });
