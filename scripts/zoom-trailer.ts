@@ -1,7 +1,7 @@
 // The Quantum to stage trailer (#7534): both cuts of one slow zoom, rendered from the scene list in
 // apps/fm-daw/src/tour/trailer/scenes.ts. A sibling of scripts/trailers.ts (its ffmpeg helper, its Chrome):
 //
-//   1. Score: the cut's project (trailer/score.ts) played offline by fm-daw's own TS engine (renderProject), to a WAV.
+//   1. Score: apps/fm-daw/scripts/trailer-score.ts plays the cut's project (trailer/score.ts) on fm-daw's own engine, to a WAV.
 //   2. Picture: fm-daw's dev server, /trailer.html?cut=<id> in headless Chrome, stepped one frame at a time
 //      (window.__trailer.frame(t)) and screenshotted, so a slow machine still gets every frame.
 //   3. Joined by ffmpeg into apps/fm-daw/public/tour/trailer/quantum-<id>.mp4 with a poster (.jpg) beside it, and a
@@ -19,30 +19,12 @@ import { launchChrome, load, openTab, until } from "./chrome.ts";
 import { serve } from "./card-shots.ts";
 import { help } from "./help.ts";
 import { ff } from "./trailers.ts";
-import { TsEngine } from "../apps/fm-daw/src/engine/engine.ts";
-import { renderProject } from "../apps/fm-daw/src/engine/offline.ts";
-import { encodeWav } from "../apps/fm-daw/src/engine/wav.ts";
-import { CUTS, cutSeconds, seconds, type Cut } from "../apps/fm-daw/src/tour/trailer/scenes.ts";
-import { score } from "../apps/fm-daw/src/tour/trailer/score.ts";
+import { CUTS, cutSeconds, seconds } from "../apps/fm-daw/src/tour/trailer/scenes.ts";
 
 const root = resolve(import.meta.dir, "..");
 const cache = join(homedir(), ".cache/rustybuns-trailers/quantum");
 const outDir = join(root, "apps/fm-daw/public/tour/trailer");
-const W = 960, H = 540, FPS = 30, SR = 48000;
-
-/** The cut's score as a WAV: the engine's mix, brought up to -1 dB at its loudest, faded out over its last 2 s. */
-export function renderScore(cut: Cut, file: string): { secs: number; peak: number } {
-  const secs = cutSeconds(cut), out = renderProject(new TsEngine(SR), score(cut), SR, secs, 0.5);
-  let peak = 0;
-  for (const x of out) peak = Math.max(peak, Math.abs(x));
-  const k = peak > 0 ? 0.89 / peak : 1, frames = out.length >> 1, fade = 2 * SR;
-  for (let f = 0; f < frames; f++) {
-    const g = k * Math.min(1, (frames - f) / fade);
-    out[f * 2]! *= g; out[f * 2 + 1]! *= g;
-  }
-  writeFileSync(file, encodeWav(out, SR));
-  return { secs, peak };
-}
+const W = 960, H = 540, FPS = 30;
 
 if (import.meta.main) {
   help(import.meta.path);
@@ -54,8 +36,10 @@ if (import.meta.main) {
   mkdirSync(cache, { recursive: true });
   const report: string[] = [];
   for (const cut of cuts) {
-    const wav = join(cache, `${cut.id}.wav`), { secs, peak } = renderScore(cut, wav);
-    report.push(`score ${cut.id}: ${secs.toFixed(1)} s, engine peak ${peak.toFixed(2)} → ${wav}`);
+    // the score renders in fm-daw's own project (its engine needs fm-daw's types); this script imports only the scene list
+    const p = Bun.spawnSync(["bun", join(root, "apps/fm-daw/scripts/trailer-score.ts"), cut.id, join(cache, `${cut.id}.wav`)], { stdout: "pipe", stderr: "pipe" });
+    if (p.exitCode !== 0) throw new Error(`score ${cut.id}: ${p.stderr.toString().trim()}`);
+    report.push(p.stdout.toString().trim());
   }
   if (!audioOnly) {
     // a long run: keep a Mac from sleeping under it (a sleeping Mac leaves a screenshot unanswered), until this script exits
