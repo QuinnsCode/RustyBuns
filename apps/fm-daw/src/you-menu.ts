@@ -42,7 +42,8 @@ const CSS = `#qs-you,#qs-way>#qs-you{display:inline-flex;width:auto;height:auto;
 #qs-you[aria-expanded="true"]>svg{transform:rotate(180deg)}
 #qs-you:hover .ini,#qs-you:focus-visible .ini,#qs-you[aria-expanded="true"] .ini{background:#fff;color:#8f5a33}
 /* in the shared bar: as tall as its other controls, the initial's circle 5px in all round, so it sits concentric in the pill's end */
-.qs-right>#qs-you{height:var(--qs-ctl,44px);padding:4px 12px 4px 4px;background:var(--qs-panel,#1e2124);border-color:var(--qs-line,#2d3134);color:var(--qs-text,#ece8e3);box-shadow:none}
+/* its own font even inside a page that sets every button to inherit (the Green Room's #green button), so it is one width everywhere */
+.qs-right>#qs-you{font:600 13px/1 system-ui,sans-serif;height:var(--qs-ctl,44px);padding:4px 12px 4px 4px;background:var(--qs-panel,#1e2124);border-color:var(--qs-line,#2d3134);color:var(--qs-text,#ece8e3);box-shadow:none}
 .qs-right>#qs-you .ini{width:34px;height:34px;font-size:15px}
 /* signed out, the bar keeps an empty account slot so its corner never moves: the chip stands in that place */
 .qs-right>#qs-you+.qs-account:empty{display:none}
