@@ -45,7 +45,7 @@ body:has(.sky) main{display:grid;align-content:center}
 .pane .social button.apple{background:var(--ink);border-color:var(--ink);color:rgb(from var(--ink) calc(255 - r) calc(255 - g) calc(255 - b))}
 .pane .social svg{width:1.05em;height:1.05em;fill:currentColor}
 .pane .came{display:grid;grid-template-columns:5.5rem minmax(0,1fr);align-items:center;gap:.4rem .8rem;margin:0 0 1.1rem;padding:.45rem;border-radius:14px;border:1px solid var(--rim);background:var(--field);color:var(--ink);text-decoration:none}
-.pane .came>span{display:block;border-radius:9px;overflow:hidden;aspect-ratio:16/9}.pane .came img,.pane .came svg{display:block;width:100%;height:100%;object-fit:cover}
+.pane .came>span:first-child{display:block;border-radius:9px;overflow:hidden;aspect-ratio:16/9}.pane .came img,.pane .came svg{display:block;width:100%;height:100%;object-fit:cover}
 .pane .came b{display:block;font-weight:500;overflow-wrap:anywhere}.pane .came small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.78rem;line-height:1.35;color:var(--mut)}
 .pane .me{margin-bottom:1.3rem}
 .pane .work{margin-top:1rem;text-align:center;font-size:.88rem;color:var(--mut)}
