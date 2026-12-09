@@ -78,3 +78,25 @@ body.sb-open > :not(#stagebuild):not(#sb-menu):not(#sb-dialog) { visibility: hid
 }
 /* the + in the room builder's header */
 #stage-plus { display: inline-flex; align-items: center; gap: 6px; align-self: center; }
+/* Test it's measurement rig (stage-measure.ts): the subs and the RTA in clay, the tops in the builder's green */
+.sb-test.sb-measure { --clay: #b5774a; width: min(300px, calc(100% - 70px)); max-width: none; justify-items: stretch; max-height: calc(100% - 20px); overflow-y: auto; }
+.sb-measure .sm-tabs, .sb-measure .sm-foot { display: flex; flex-wrap: wrap; gap: 6px; }
+.sb-measure .sm-tabs button.sb-btn { min-height: 30px; padding: 4px 9px; font-size: 12px; }
+.sb-measure .sm-plot { display: block; width: 100%; height: auto; border-radius: 8px; background: rgba(0, 0, 0, 0.35); }
+.sb-measure .sm-plot path { fill: none; stroke-width: 1.4; }
+.sb-measure .sm-grid { stroke: var(--edge); stroke-width: 0.6; stroke-dasharray: 2 2; }
+.sb-measure .sm-hz { fill: var(--quiet); font-size: 8px; }
+.sb-measure .sm-bar { fill: var(--clay); }
+.sb-measure .sm-xo { stroke: var(--words); stroke-width: 0.8; stroke-dasharray: 3 2; }
+.sb-measure .sm-subs, .sb-measure .sm-mag { stroke: var(--clay); }
+.sb-measure .sm-tops, .sb-measure .sm-phase { stroke: var(--glow); }
+.sb-measure .sm-coh { stroke: var(--words); stroke-width: 1; stroke-dasharray: 4 2; }
+.sb-measure small { color: var(--quiet); }
+.sb-measure .sm-k::before { content: ""; display: inline-block; width: 10px; height: 2px; margin: 0 4px 3px 0; background: var(--quiet); }
+.sb-measure .sm-subs-k::before, .sb-measure .sm-mag-k::before { background: var(--clay); }
+.sb-measure .sm-coh-k::before { background: var(--words); }
+.sb-measure .sm-tops-k::before, .sb-measure .sm-phase-k::before { background: var(--glow); }
+.sb-measure .sm-delay { display: flex; align-items: center; gap: 8px; }
+.sb-measure .sm-delay > span { display: grid; flex: 1; text-align: center; }
+.sb-measure .sm-pass { color: var(--glow); font-weight: 600; }
+.sb-measure .sm-trip, .sb-measure .sm-warn { color: #f59e0b; font-weight: 600; }
