@@ -16,7 +16,7 @@ export const page: TourPage = {
   },
   trailer: {
     title: "The whole way, in one zoom",
-    say: "One slow zoom at real scale, from one electron out to a full room, scored with Qollab Studio's own instruments. Tap Play to hear it.",
+    say: "One slow zoom at real scale, from one electron out to a speaker wall at the Desert Gathering, scored with Qollab Studio's own instruments. Tap Play to hear it.",
     cuts: [
       { id: "out", title: "Zoom out", file: "/tour/trailer/quantum-out.mp4", poster: "/tour/trailer/quantum-out.jpg" },
       { id: "in", title: "Zoom in", file: "/tour/trailer/quantum-in.mp4", poster: "/tour/trailer/quantum-in.jpg" },
