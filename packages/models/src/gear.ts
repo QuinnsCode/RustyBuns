@@ -2104,10 +2104,12 @@ function f215Pieces(): Record<string, Build> {
     // its edge a dark strip down one side), three tall ovals through it, 52 x 95 as the drawing's front view has them,
     // their rims chamfered so each catches a thin line of light, and the fin behind its horn-side edge to the back
     braces.pieces.push(brace(bx, cy, f - 0.02, bw, ch, [-1, 0, 1].map((k) => k * ch * 0.29), [mm(52), mm(95)], F215_BRACE_TURN, 0.003));
-    // behind the brace's holes the channel is a dark slot: a black sheet just behind the plate, so each hole reads as
-    // a lit ply edge round a deep oval rather than a flat circle
+    // behind the brace's holes the channel is a dark slot: a sheet just behind the plate in the paint at a fifth, as
+    // dark violet as the channel's back, so each hole reads as a lit ply edge round a deep oval and nothing goes black
     const slot = brace(bx, cy, f - 0.02 - 0.03, bw, ch - 0.01, [], 0, F215_BRACE_TURN);
-    braces.pieces.push({ geo: slot.geo, slot: "cavity" });
+    const dimSlot = new Float32Array(slot.geo.getAttribute("position").count * 3).fill(0.2);
+    slot.geo.setAttribute("color", new THREE.BufferAttribute(dimSlot, 3));
+    braces.pieces.push({ geo: slot.geo, slot: "shade" });
     braces.pieces.push(fade(sheet([t, ch, f - 0.038 - zb], [bx - bw / 2 + t / 2, cy, (f - 0.038 + zb) / 2]), mouth, zb, 0.05, 4));
     // the driver channel: near black at its back, a fixing block in its outer corner by the shelf
     chans.pieces.push(fade(box("violet", [w / 2 - t - cx0, ch, 0.004], [(w / 2 - t + cx0) / 2, cy, zb + 0.003]), f, zb - 0.01, 0.18));
