@@ -165,3 +165,33 @@ export function clashes(f: Festival, stars: Star[]): [Star, Star][] {
 
 /** The stages the crowd sees: approved ones only, in their places' order. */
 export const liveStages = (f: Festival) => f.stages.filter((s) => s.on).sort((a, b) => a.index - b.index);
+
+/** An invite link's code (#7611): the host makes one per crew, and it sits on `invited` until a crew opens it. A crew's
+ * own key is hex, so a code never reads as one. */
+export const INVITE = str(48, { re: /^inv-[A-Za-z0-9_-]{8,40}$/ });
+/** The longest `invited` list (codes and crews together). */
+export const MAX_INVITED = 64;
+/** The links the host made that no crew has opened yet (in this browser). */
+export const openInvites = (f: Festival) => f.invited.filter((x) => check(INVITE, x) !== null);
+
+/** The host makes an invite link's code: it goes on `invited`, so the host sees the links it sent. */
+export function invite(f: Festival, who: string, code: string): Result {
+  if (who !== f.host) return no("only the host invites a crew");
+  if (check(INVITE, code) === null) return no("that isn't an invite code");
+  if (f.invited.includes(code)) return yes(f);
+  if (f.invited.length >= MAX_INVITED) return no(`the invite list holds ${MAX_INVITED}`);
+  return yes({ ...f, invited: [...f.invited, code] });
+}
+
+/** A crew opens an invite link: its key goes on `invited`, in place of the code when this festival made it. With no
+ * server yet (#7610) a device can't ask the host's festival whether it made the code, so any well-formed code is
+ * taken: a link can be forged. `code` comes from the link, so it is read here. */
+export function takeInvite(f: Festival, crew: string, code: unknown): Result {
+  const c = check(INVITE, code);
+  if (c === null) return no("that invite link is broken");
+  if (check(ID, crew) === null) return no("that isn't a crew");
+  if (f.invited.includes(crew) || crew === f.host) return yes(f);
+  const rest = f.invited.filter((x) => x !== c);
+  if (rest.length >= MAX_INVITED) return no(`the invite list holds ${MAX_INVITED}`);
+  return yes({ ...f, invited: [...rest, crew] });
+}

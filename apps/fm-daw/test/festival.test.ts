@@ -2,7 +2,7 @@
 // and the crowd's clash finder catches two starred sets that overlap.
 import { expect, test } from "bun:test";
 import { check } from "@rustybuns/util/guard";
-import { approve, askStage, clashes, festival, FestivalG, hostSets, liveStages, playFrom, setSlots, type Festival, type Result } from "../src/studio/festival.ts";
+import { approve, askStage, clashes, festival, FestivalG, hostSets, invite, liveStages, playFrom, setSlots, takeInvite, type Festival, type Result } from "../src/studio/festival.ts";
 
 const ok = (r: Result): Festival => { if (!r.ok) throw new Error(r.why); return r.festival; };
 const h = (n: number) => n * 60;
@@ -71,4 +71,14 @@ test("a stored festival of the wrong shape, or one breaking its rules, reads as 
   expect(check(FestivalG, { ...f, noiseDb: 140 })).toBeNull();
   expect(check(FestivalG, { ...f, days: [{ open: h(20), close: h(10) }] })).toBeNull();
   expect(check(FestivalG, { ...f, stages: "lots" })).toBeNull();
+});
+
+test("an invite link's code of the wrong shape is refused, and only the host makes codes", () => {
+  const f = ok(hostSets(festival("f", "F", "host", "g"), "host", { adds: "invite" }));
+  expect(invite(f, "crew1", "inv-abcdefgh").ok).toBe(false);
+  for (const bad of [null, 7, "", "abcdefgh", "inv-<script>", "inv-short", { code: "inv-abcdefgh" }]) {
+    expect(takeInvite(f, "crew1", bad)).toEqual({ ok: false, why: "that invite link is broken" });
+  }
+  const sent = ok(invite(f, "host", "inv-abcdefgh"));
+  expect(ok(takeInvite(sent, "crew1", "inv-abcdefgh")).invited).toEqual(["crew1"]);
 });

@@ -3,7 +3,8 @@
 // stage, adds a set (14:00) and drags one (15:00 to 16:00, snapped from a sloppy 15:05), then the timetable shows both
 // stages, and starring our 14:00 set and the other crew's puts a clash mark on each, while our 15:00 set stays clear.
 // The host (#7577, /rooms.html?festival=host) names it, opens it at 16:00 instead of 14:00, keeps approve, then approves
-// one crew's ask and turns one away; the timetable shows the approved stage from 16:00.
+// one crew's ask and turns one away; the timetable shows the approved stage from 16:00. A host on Invite (#7611) makes a
+// crew's link: a crew without it, or with a broken one, is turned away with the model's reason; the link lets it in.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, until as pageUntil } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, noDraws, openTab, useBrowser, vite } from "./browser-kit.ts";
@@ -115,6 +116,52 @@ for (const size of [{ name: "phone", w: 390, h: 844, mobile: true }, { name: "la
     expect((await state()).view).toBe("crowd");
     expect(await tab.eval<string[]>(`[...document.querySelectorAll("#qfest .tt .head[data-stage]")].map((e) => e.textContent)`)).toEqual(["Pine Stage"]);
     expect(await tab.eval<string>(`document.querySelector("#qfest .tt .times span")?.textContent`)).toBe("16:00");
+    expect(await tab.eval<boolean>("document.documentElement.scrollWidth <= innerWidth")).toBe(true);
+  });
+
+  test.skipIf(!hasChrome)(`${size.name}: a host on Invite makes a crew's link; a crew without it is turned away, a broken one too, and the link lets it in`, async () => {
+    const tab = await openTab(chrome.cdp, { w: size.w, h: size.h }, size.mobile);
+    const { until, press } = presses(tab);
+    const state = () => tab.eval<State & { festival: { adds: string; invited: string[] } }>("qfest.state()");
+    const why = () => tab.eval<string>(`document.querySelector("#qfest .why").textContent`);
+    await noDraws(tab);
+    // a fresh festival once per tab (this browser hosts it), kept across the loads that follow
+    await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: `if (!sessionStorage.getItem("seeded")) { localStorage.removeItem("qollab-studio:festival"); sessionStorage.setItem("seeded", "1"); }` });
+    const open = async (path: string) => { await load(chrome.cdp, tab, path, 0); await until("!!window.qfest && qfest.state().open"); };
+    await open(`${vite.url}rooms.html?festival=host`);
+
+    // the host's step 4: Invite, then a link for one crew
+    for (let i = 0; i < 3; i++) await press("#qfest .next");
+    await press('#qfest .opt[data-adds="invite"]');
+    await press("#qfest .make-invite");
+    const [code, link] = await tab.eval<[string, string]>(`(() => { const li = document.querySelector("#qfest li[data-invite]"); return [li.dataset.invite, li.dataset.link]; })()`);
+    expect((await state()).festival).toMatchObject({ adds: "invite", invited: [code] });
+    expect(link).toContain(`?festival&invite=${code}`);
+    expect(await tab.eval<string>(`document.querySelector("#qfest .note").textContent`)).toContain("forge");
+    expect(await tab.eval<boolean>("document.documentElement.scrollWidth <= innerWidth")).toBe(true);
+
+    // now someone else hosts it, so this browser is a crew without a link: asking is turned away with the model's reason
+    await tab.eval(`qfest.load({ ...qfest.state().festival, host: "host1" })`);
+    await open(`${vite.url}rooms.html?festival`);
+    await press("#qfest input");
+    await tab.call("Input.insertText", { text: "Clay Tent" });
+    await press("#qfest .next");
+    expect(await why()).toBe("this festival is invite only");
+    expect((await state()).mine).toBeNull();
+
+    // a broken link (the wrong shape) is read, refused, and lets no one in
+    await open(`${vite.url}rooms.html?festival&invite=%3Cscript%3E`);
+    expect(await why()).toBe("that invite link is broken");
+    expect((await state()).festival.invited).toEqual([code]);
+
+    // the host's link opens the crew steps with this crew on the list, and the stage goes up
+    await open(link.replace(/^https?:\/\/[^/]+\//, vite.url));
+    expect((await state())).toMatchObject({ view: "crew", step: 1, why: "" });
+    expect((await state()).festival.invited).not.toContain(code);
+    await press("#qfest input");
+    await tab.call("Input.insertText", { text: "Clay Tent" });
+    await press("#qfest .next");
+    expect((await state()).mine).toMatchObject({ name: "Clay Tent", on: true });
     expect(await tab.eval<boolean>("document.documentElement.scrollWidth <= innerWidth")).toBe(true);
   });
 }

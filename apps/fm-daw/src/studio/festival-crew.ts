@@ -7,10 +7,11 @@
 // browser, as builder.ts keeps the studio you built (YOURS). `window.qfest` is the harness: state(), view(v), load(festival).
 // The host (#7577, `?festival=host`) takes four steps in the same style: 1 "The grounds" (the festival's name, and a
 // build locked in under Old or the studio you built), 2 "Days and hours", 3 "The noise limit", 4 "Who adds stages"
-// (approve, invite or open); then "Stage asks" lists the crews asking, each with Approve or Turn away (hostSets, approve).
+// (approve, invite or open; under Invite, "Make an invite link" per crew, #7611: `?festival&invite=<code>` puts the
+// opening browser's crew on `invited` and opens the crew steps); then "Stage asks" lists the crews asking, each with Approve or Turn away (hostSets, approve).
 import { arr, check, int, obj } from "@rustybuns/util/guard";
 import { MAX_STAGES } from "./builder.ts";
-import { ADDS, approve, askStage, clashes, festival, FestivalG, hostSets, liveStages, MAX_DAYS, NOISE, setSlots, STEP, type Adds, type Festival, type Result, type Slot, type Stage, type Star } from "./festival.ts";
+import { ADDS, approve, askStage, clashes, festival, FestivalG, hostSets, invite, liveStages, MAX_DAYS, MAX_INVITED, NOISE, openInvites, setSlots, takeInvite, STEP, type Adds, type Festival, type Result, type Slot, type Stage, type Star } from "./festival.ts";
 import { BUILDS, readStore } from "./stage-build.ts";
 import { myKey } from "../ui/me.ts";
 
@@ -97,6 +98,7 @@ const CSS = `#qfest{--j-bg:#1e2124;--j-card:#26292c;--j-ink:#ece8e3;--j-mute:#a5
 #qfest .opt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;padding:12px 16px;border:0;border-radius:14px;background:var(--j-card);color:var(--j-ink);text-align:left;font:600 15px system-ui,sans-serif;cursor:pointer;box-shadow:inset 0 0 0 1px var(--j-line)}
 #qfest .asks li{flex-wrap:wrap;padding-top:6px;padding-bottom:6px}#qfest .asks .row{margin:0 0 0 auto;flex-wrap:nowrap;gap:4px}
 #qfest .opt small{color:var(--j-mute);font:400 13px system-ui,sans-serif}
+#qfest .invites{margin-top:14px}#qfest .note{margin:10px 0 0;color:var(--j-mute);font-size:13px}
 #qfest .opt[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--j-clay)}
 #qfest .list li.dayrow{flex-wrap:wrap;justify-content:flex-start;gap:0 16px;padding:4px 6px 4px 14px}#qfest .dayrow .drop{margin-left:auto}
 #qfest .dayrow>b{min-width:52px;font:600 14px system-ui,sans-serif}
@@ -116,6 +118,8 @@ let root: HTMLElement | null = null, back: HTMLButtonElement | null = null;
 let f: Festival, me = "", view: View = "crew", step: 1 | 2 | 3 = 1, why = "", name = "", stars: Star[] = [], copied = "";
 /** The host's step (5 is the stage asks), and the festival name as typed before Next keeps it. */
 let hstep: 1 | 2 | 3 | 4 | 5 = 1, fname = "";
+/** This visit came in on an invite link that took. */
+let invitedNow = false;
 let openLook: () => void = () => {};
 
 function read(): Festival | null {
@@ -179,7 +183,7 @@ function draw() {
     if (s) {
       lead.textContent = s.on ? `${s.name} is on the grounds, in place ${s.index + 1}.` : `${s.name} waits for the host to say yes.`;
     } else {
-      lead.textContent = "Name it. It takes the next free place on the grounds.";
+      lead.textContent = `${invitedNow ? `You're invited to ${f.name}. ` : ""}Name it. It takes the next free place on the grounds.`;
       const label = document.createElement("label"); label.className = "name"; label.textContent = "Stage name";
       const input = document.createElement("input"); input.maxLength = 60; input.value = name; input.placeholder = "The Clay Tent";
       input.addEventListener("input", () => { name = input.value; next.disabled = !name.trim(); });
@@ -347,6 +351,7 @@ function hosting(h: HTMLElement, lead: Element, body: HTMLElement, foot: HTMLEle
       opts.append(b);
     }
     body.append(opts);
+    if (f.adds === "invite") body.append(invites());
     foot.append(backTo(3), nextTo(5));
   } else {
     h.textContent = "Stage asks";
@@ -374,6 +379,40 @@ function hosting(h: HTMLElement, lead: Element, body: HTMLElement, foot: HTMLEle
     body.append(row);
     foot.append(backTo(4), button("next done", `Timetable ${svg("next")}`, () => go("crowd")));
   }
+}
+
+/** An invite link (#7611): opening it puts that browser's crew on the festival's `invited` and opens the crew steps. */
+const inviteLink = (code: string) => `${location.origin}/rooms.html?festival&invite=${code}`;
+
+/** Under the Invite choice: a link per crew, each to copy, and the plain truth that a link can be forged for now. */
+function invites(): HTMLElement {
+  const wrap = document.createElement("div"); wrap.className = "invites";
+  const codes = openInvites(f);
+  if (codes.length) {
+    const ul = document.createElement("ul"); ul.className = "list"; ul.setAttribute("aria-label", "Invite links");
+    codes.forEach((code, i) => {
+      const li = document.createElement("li"), link = inviteLink(code), words = document.createElement("span");
+      words.textContent = `Invite link ${i + 1}`;
+      li.dataset.invite = code; li.dataset.link = link;
+      li.append(words, button("chip copy", `${svg(copied === link ? "check" : "link")} ${copied === link ? "Copied" : "Copy link"}`, () => {
+        copied = link; void navigator.clipboard?.writeText(link).catch(() => {}); draw();
+      }));
+      ul.append(li);
+    });
+    wrap.append(ul);
+  }
+  const row = document.createElement("div"); row.className = "row";
+  const make = button("chip make-invite", `${svg("plus")} Make an invite link`, () => {
+    // getRandomValues, not randomUUID: that one needs https, and a studio on the LAN may be plain http
+    const code = `inv-${Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("")}`;
+    if (apply(invite(f, me, code))) { copied = inviteLink(code); void navigator.clipboard?.writeText(copied).catch(() => {}); draw(); }
+  });
+  make.disabled = f.invited.length >= MAX_INVITED;
+  row.append(make); wrap.append(row);
+  const note = document.createElement("p"); note.className = "note";
+  note.textContent = "One link per crew. Until festivals live on your account, anyone who knows how can forge one.";
+  wrap.append(note);
+  return wrap;
 }
 
 /** A set's link: the builder's timetable with that set in it (the act's own page is the stage screens', #7575). */
@@ -511,6 +550,12 @@ export function mountFestival(o: { look: () => void }): void {
   window.qfest = harness;
   const v = q.get("festival");
   view = v === "crowd" ? "crowd" : v === "host" ? "host" : "crew";
+  // an invite link: this browser's crew goes on the festival's invited list, or the crew steps say why not
+  if (q.has("invite")) {
+    const r = takeInvite(f, me, q.get("invite"));
+    if (r.ok) { f = r.festival; keep(); invitedNow = true; } else why = r.why;
+    view = "crew";
+  }
   step = mine()?.slots.length ? 2 : 1;
   fname = f.name;
   draw();
