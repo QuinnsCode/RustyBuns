@@ -31,7 +31,12 @@ export type Part =
   /** A current source: `amps` out of `a`, through it, into `b`. `Circuit.push` sets it as it plays (TypeScript only). */
   | { kind: "I"; a: string; b: string; amps: number }
   /** A diode, anode `a`, cathode `k`. Defaults are a 1N4148-ish silicon diode. */
-  | { kind: "D"; a: string; k: string; is?: number; n?: number }
+  /**
+   * With `bv`, a Zener: turned round, it breaks down at `bv` volts (at 5 mA) with a sharp knee. With `pair` too, two
+   * Zeners back to back (a dual Zener, anodes joined): it conducts neither way until one breaks down and the other
+   * conducts forward, about `bv` + 0.6 V either way.
+   */
+  | { kind: "D"; a: string; k: string; is?: number; n?: number; bv?: number; pair?: boolean }
   /**
    * An op-amp (TL072-ish gain and bandwidth) with its output swinging about ±`rail` volts around ground.
    * `rail: 0` leaves the rails off: a stage that never clips (an all-pass, a buffer) costs no Newton.
@@ -95,6 +100,8 @@ const GG = 6.062e-4, CG = 13.9, XI = 1.354, IG0 = 3.917e-8;
 const SI = { is: 6.7e-15, bf: 200, br: 1, leak: 0 }, GE = { is: 1e-7, bf: 90, br: 2, leak: 5e-6 };
 // A small-signal junction (JFET gate, OTA bias pin) and a red LED.
 const JUNCTION_IS = 1e-14, LED_IS = 1e-18, LED_N = 2;
+// A Zener's breakdown: an ideal (n = 1) junction, so the knee is sharp, set to carry 5 mA (the datasheets' test current) at `bv`.
+const ZENER_IS = 1e-12, ZENER_OFF = VT * Math.log(5e-3 / ZENER_IS);
 // An LDR's light against its source's current (10 mA in an LED, 40 mA in a lamp), and its law, R ∝ light^−γ.
 const LED_FULL = 0.01, LAMP_FULL = 0.04, LDR_GAMMA = 0.75;
 // A pot follows its knob over about 10 ms, so a jump is a quick glide, not a click.
@@ -221,8 +228,8 @@ export function encodeNetlist(net: Netlist): Float64Array {
   const rows: number[][] = [];
   let opamps = 0;
   for (const p of net.parts) {
-    if (p.kind === "VarR" || p.kind === "I" || (p.kind === "Opamp" && p.rail === 0)) {
-      throw new Error(`the Rust solver has no ${p.kind === "Opamp" ? "rail-less op-amp" : p.kind === "I" ? "current source" : p.kind} yet`);
+    if (p.kind === "VarR" || p.kind === "I" || (p.kind === "Opamp" && p.rail === 0) || (p.kind === "D" && p.bv)) {
+      throw new Error(`the Rust solver has no ${p.kind === "Opamp" ? "rail-less op-amp" : p.kind === "I" ? "current source" : p.kind === "D" ? "Zener" : p.kind} yet`);
     }
     if (p.kind === "Triode" && (p.tube ?? "12AX7") !== "12AX7") throw new Error(`the Rust solver has only the 12AX7, not ${p.tube}`);
     const ns = legs(p, opamps).map(node), [kind, vals, flag] = values(p);
@@ -384,7 +391,18 @@ export class Circuit {
       } else if (p.kind === "I") {
         this.sources.push({ a, b, amps: p.amps });
       } else if (p.kind === "D") {
-        diode(a, b, 0, v[0], v[1]);
+        if (!p.bv) diode(a, b, 0, v[0], v[1]);
+        else if (!p.pair) {
+          // The forward junction, and the breakdown as a second one turned round and read `bv` less its knee below k−a.
+          diode(a, b, 0, v[0], v[1]);
+          diode(b, a, p.bv - ZENER_OFF, ZENER_IS, 1);
+        } else {
+          // Back to back, one half conducts forward and the other breaks down, in series with the same current. Two
+          // exponentials in series are one: ideality n + 1, and Is the geometric blend. So two ports, no middle node.
+          const n2 = v[1] + 1, is2 = Math.exp((v[1] * Math.log(v[0]) + Math.log(ZENER_IS)) / n2);
+          diode(a, b, p.bv - ZENER_OFF, is2, n2);
+          diode(b, a, p.bv - ZENER_OFF, is2, n2);
+        }
       } else if (p.kind === "VarR") {
         let slot = this.ctlSlots.get(p.ctl);
         if (slot === undefined) { slot = this.ctlSlots.size; this.ctlSlots.set(p.ctl, slot); }
