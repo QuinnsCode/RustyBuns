@@ -46,8 +46,8 @@ const CSS = `#qs-you,#qs-way>#qs-you{display:inline-flex;width:auto;height:auto;
 #qs-you[aria-expanded="true"]>svg{transform:rotate(180deg)}
 #qs-you:hover .ini,#qs-you:focus-visible .ini,#qs-you[aria-expanded="true"] .ini{background:#fff;color:#8f5a33}
 /* in the shared bar: as tall as its other controls, the initial's circle 5px in all round, so it sits concentric in the pill's end */
-/* its own font even inside a page that sets every button to inherit (the Green Room's #green button), so it is one width everywhere */
-.qs-right>#qs-you{font:600 13px/1 system-ui,sans-serif;height:var(--qs-ctl,44px);padding:4px 12px 4px 4px;background:var(--qs-panel,#1e2124);border-color:var(--qs-line,#2d3134);color:var(--qs-text,#ece8e3);box-shadow:none}
+/* its own font even inside a page that sets every button to inherit (the Green Room's #green button), and the bar's shipped one, not system-ui (a Linux browser drew it 2 px off on one page, #7606), so it is one width everywhere */
+.qs-right>#qs-you{font:600 13px/1 var(--qs-body,system-ui),system-ui,sans-serif;height:var(--qs-ctl,44px);padding:4px 12px 4px 4px;background:var(--qs-panel,#1e2124);border-color:var(--qs-line,#2d3134);color:var(--qs-text,#ece8e3);box-shadow:none}
 .qs-right>#qs-you .ini{width:34px;height:34px;font-size:15px}
 /* signed out, the bar keeps an empty account slot so its corner never moves: the chip stands in that place */
 .qs-right>#qs-you+.qs-account:empty{display:none}
@@ -108,6 +108,10 @@ export interface You {
 }
 
 let made: You | null = null;
+/** Who the chip names, from whichever caller knows: the room pill (way.ts) can make the menu before the shell that
+ *  holds the sign-in, and the desk's chip then said "You" where every other page said your name (#7606). */
+let nameOf: (() => string) | undefined;
+let redraw = () => {};
 
 /** The shared sign-in on a page that brings none of its own (as kept-page.ts does). */
 function signIn() {
@@ -118,7 +122,11 @@ function signIn() {
 /** The You menu on this page, made once. A page with its own eqosys sign-in passes its `token` and `ready`, and
  *  the `name` it knows you by (else your chat name). */
 export function mountYou(o: { token?: () => string | null; ready?: Promise<unknown>; name?: () => string } = {}): You {
-  if (made) return made;
+  if (made) {
+    if (o.name && !nameOf) { nameOf = o.name; redraw(); void o.ready?.then(redraw, () => {}); }
+    return made;
+  }
+  nameOf = o.name;
   const style = document.createElement("style");
   style.textContent = CSS;
   document.head.append(style);
@@ -126,7 +134,7 @@ export function mountYou(o: { token?: () => string | null; ready?: Promise<unkno
   void youOnAccount(acct.token, acct.ready);
   wearFont(loadYou().font, false);
 
-  const fullName = () => o.name?.() || localMe().name;
+  const fullName = () => nameOf?.() || localMe().name;
   const shown = () => showName(loadYou(), fullName());
   const initial = () => ([...shown()][0] ?? "Y").toUpperCase();
   const chip = document.createElement("button");
@@ -276,6 +284,7 @@ export function mountYou(o: { token?: () => string | null; ready?: Promise<unkno
     show(next); tabs[next].focus();
   });
   onYou(draw);
+  redraw = draw;
   draw();
   // the sign-in comes back from IndexedDB after this: draw your name again then, or the chip's width (and every
   // control left of it) differs from page to page

@@ -45,6 +45,9 @@
 
 /* the account chip (eqosys) stands as tall as a control */
 .qs-account .eq-chip { box-sizing: border-box; min-height: var(--qs-ctl); }
+/* the name in the bar's own shipped font, not system-ui: that one is whatever the machine has, and a Linux browser drew
+   "Ada" 4 px wider on one page than the next, moving the corner (#7502, #7606) */
+.qs-account .eq-who { font-family: var(--qs-body), system-ui, sans-serif; }
 
 /* the settings list and the phone's sound menu, under their buttons */
 .qs-settings, .qs-right { position: relative; }
