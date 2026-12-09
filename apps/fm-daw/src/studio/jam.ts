@@ -8,6 +8,7 @@ import { QWERTY } from "../ui/input.ts";
 import { doorLeaves, floorAt, propBlocks, propBox, thingBox, wallPieces, type Spot, type StudioDef } from "./room.ts";
 import { PACE, pushOut as walkOut, walkBy, type Rect } from "./walk.ts";
 import { gearSolids } from "./gear-wall.ts";
+import { addedSolids } from "./added-solids.ts";
 
 /** A hop (Space, walking): how fast you leave the ground (m/s), and how hard you come back down. About 25 cm up. */
 export const HOP = { up: 2.2, g: 9.8 };
@@ -47,7 +48,7 @@ export function sitter(j: Jam, id: string): "me" | number | null {
 /** The parked vans' footprints (a little over the body, for the mirrors). */
 const vanSolids = (def: StudioDef): Rect[] => (def.outdoor?.vans ?? []).map((v) => ({ cx: v.at[0], cz: v.at[1], hw: 1.0, hd: 2.5, turn: v.yaw }));
 export function solids(def: StudioDef): Rect[] {
-  return [...def.walls.flatMap((w) => wallPieces(w)), ...def.spots.map(thingBox), ...(def.props ?? []).filter(propBlocks).map(propBox), ...gearSolids(def), ...vanSolids(def), ...doorLeaves(def)];
+  return [...def.walls.flatMap((w) => wallPieces(w)), ...def.spots.map(thingBox), ...(def.props ?? []).filter(propBlocks).map(propBox), ...gearSolids(def), ...vanSolids(def), ...doorLeaves(def), ...addedSolids(def.added ?? [])];
 }
 const pushOut = (def: StudioDef, p: { x: number; z: number }, all = solids(def)) => walkOut(p, all, def.size.w / 2, def.size.d / 2, RADIUS);
 

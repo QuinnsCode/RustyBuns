@@ -3,7 +3,7 @@ import { hasTrail, newJourney } from "../src/journey.ts";
 import { REGIONS } from "../src/regions.ts";
 import { arrive, poiById } from "../src/world/poi.ts";
 import { CLUES, DONE, take, type Spot } from "../src/world/hunts.ts";
-import { beside, BOARD, DOORSTEP, line, outside, roomAt, step, toLocal, toWorld, TOWNS, type Town } from "../src/world/towns.ts";
+import { beside, DOORSTEP, free, KITS, line, outside, roomAt, step, toLocal, toWorld, TOWNS, type Town } from "../src/world/towns.ts";
 
 /** Walks town `t` through `via` in 10 cm steps, the way a held key does; where you end up. */
 function walk(t: Town, from: Spot, ...via: Spot[]): Spot {
@@ -15,6 +15,7 @@ function walk(t: Town, from: Spot, ...via: Spot[]): Spot {
   }
   return at;
 }
+const townIn = (n: number, ok: (t: Town) => boolean = () => true) => [...TOWNS.values()].find((t) => t.n === n && ok(t))!;
 
 describe("towns as pockets (#3966)", () => {
   test("every sighting board hangs in a town whose front door is the board's place, two per playable region", () => {
@@ -23,17 +24,17 @@ describe("towns as pockets (#3966)", () => {
       expect(poiById(t.id)?.kind).toBe("board");
       // the door is the place you walk up to on the open ground, and the town turns round it
       expect(arrive(t.door, new Set()).map((p) => p.id)).toContain(t.id);
-      const back = toLocal(t, toWorld(t, BOARD.read));
-      expect([+back.x.toFixed(6), +back.z.toFixed(6)]).toEqual([BOARD.read.x, BOARD.read.z]);
+      const read = t.kit.board.read, back = toLocal(t, toWorld(t, read));
+      expect([+back.x.toFixed(6), +back.z.toFixed(6)]).toEqual([read.x, read.z]);
     }
   });
 
   test("a visit: in at the door, the board past the counter, a word with everyone through the three rooms, and out", () => {
-    const j = newJourney(["hodag", "squonk", "jackalope"])!, t = TOWNS.values().next().value!;
+    const j = newJourney(["hodag", "squonk", "jackalope"])!, t = townIn(1);
     // the counter is in the way of a beeline to the back wall
     expect(walk(t, DOORSTEP, { x: 0, z: -8 }).z).toBeCloseTo(-6, 1);
     // round the end of it to the board
-    const atBoard = walk(t, DOORSTEP, { x: 2.6, z: -4.4 }, { x: 4.6, z: -4.4 }, BOARD.read);
+    const atBoard = walk(t, DOORSTEP, { x: 2.6, z: -4.4 }, { x: 4.6, z: -4.4 }, t.kit.board.read);
     expect(beside(t, atBoard)).toEqual({ board: true });
     // the witness is one of the people inside, and says something different once the contract is taken and once it's closed
     const witness = t.people.find((p) => p.who === t.hunt.witness)!;
@@ -44,19 +45,71 @@ describe("towns as pockets (#3966)", () => {
     // the gas station on the left, the motel office on the right, each through its doorway (behind the witness, who
     // leans on the counter)
     const gas = walk(t, atBoard, { x: 4.6, z: -4.8 }, { x: -8, z: -4.8 }, { x: -8.3, z: -4.2 });
-    expect([roomAt(gas)?.id, beside(t, gas)]).toEqual(["gas", { person: t.people.find((p) => p.id === "clerk")! }]);
+    expect([roomAt(t, gas)?.id, beside(t, gas)]).toEqual(["gas", { person: t.people.find((p) => p.id === "clerk")! }]);
     const motel = walk(t, gas, { x: -8, z: -4.8 }, { x: 7, z: -4.8 }, { x: 7, z: -3.7 }, { x: 9.7, z: -3.9 });
-    expect([roomAt(motel)?.id, beside(t, motel)]).toEqual(["motel", { person: t.people.find((p) => p.id === "manager")! }]);
+    expect([roomAt(t, motel)?.id, beside(t, motel)]).toEqual(["motel", { person: t.people.find((p) => p.id === "manager")! }]);
     // and back out of the front door onto the street
     const out = walk(t, motel, { x: 7, z: -3.7 }, { x: 7, z: -4.8 }, { x: 0, z: -4.8 }, { x: 0, z: 1.5 });
     expect(outside(out)).toBe(true);
   });
 
+  test("a hollow's town is its own: the union hall's board, the company store and the boarding house, in their own words (#7565)", () => {
+    const t = townIn(2);
+    expect(t.kit.rooms.map((r) => r.id)).toEqual(["store", "hall", "boarding"]);
+    // in between the benches, along the hall to the board on its back wall
+    const atBoard = walk(t, DOORSTEP, { x: 0, z: -4.8 }, { x: 4.6, z: -4.8 }, t.kit.board.read);
+    expect([roomAt(t, atBoard)?.id, beside(t, atBoard)]).toEqual(["hall", { board: true }]);
+    // the company store through the left doorway, the boarding house through the right
+    const store = walk(t, atBoard, { x: 4.6, z: -4.8 }, { x: -10, z: -4.8 });
+    const clerk = t.people.find((p) => p.id === "clerk")!, landlady = t.people.find((p) => p.id === "manager")!;
+    expect([roomAt(t, store)?.id, beside(t, store)]).toEqual(["store", { person: clerk }]);
+    const boarding = walk(t, store, { x: 11, z: -4.8 });
+    expect([roomAt(t, boarding)?.id, beside(t, boarding)]).toEqual(["boarding", { person: landlady }]);
+    // they talk like the hollow, not the Pine Barrens, and pass a faction's rumour on in their own name
+    expect(line(t, clerk, undefined)).toBe(`Store clerk: Scrip or cash, don't matter to me no more. Whatever's up the hollow past ${t.name}, it ain't been in to settle its tab.`);
+    expect(line(t, landlady, DONE)).toStartWith("Landlady: The boys are sitting out on the porch");
+    expect(line(t, clerk, undefined, ["Clerk: He bought every bag we had."], 1)).toBe("Store clerk: He bought every bag we had.");
+    const out = walk(t, boarding, { x: 0, z: -4.8 }, { x: 0, z: 1.5 });
+    expect(outside(out)).toBe(true);
+  });
+
+  test("every region's kit: the floor is all one piece, and the board, everyone in it and the door out are reachable (#7565)", () => {
+    const G = 0.1, key = (i: number, k: number) => i * 1000 + k;
+    for (const kit of KITS.values()) {
+      const real = [...TOWNS.values()].filter((t) => t.n === kit.n);
+      expect([kit.n, real.length]).toEqual([kit.n, 2]);
+      // its towns as they are, and one with a witness by the board as well as all three staff
+      const witness = { id: "witness" as const, who: "Birdwatcher", at: kit.byBoard, room: kit.rooms[1].id };
+      for (const t of [...real, { ...real[0]!, people: [...real[0]!.people.filter((p) => p.id !== "witness"), witness] }]) {
+        const x0 = kit.rooms[0].x0 - 1, at = (i: number, k: number) => ({ x: x0 + i * G, z: -10 + k * G });
+        const cols = Math.ceil((kit.rooms[2].x1 + 1 - x0) / G), rows = Math.ceil(12 / G);
+        const seen = new Set<number>(), todo: [number, number][] = [[Math.round((DOORSTEP.x - x0) / G), Math.round((DOORSTEP.z + 10) / G)]];
+        seen.add(key(...todo[0]!));
+        const hits = new Set<string>();
+        while (todo.length) {
+          const [i, k] = todo.pop()!, here = at(i, k), by = beside(t, here);
+          if (by) hits.add("board" in by ? "board" : by.person.id);
+          if (outside(here)) hits.add("out");
+          for (const [di, dk] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+            const ni = i + di, nk = k + dk, n = at(ni, nk);
+            if (ni < 0 || nk < 0 || ni > cols || nk > rows || seen.has(key(ni, nk)) || !free(t, n.x, n.z)) continue;
+            seen.add(key(ni, nk)); todo.push([ni, nk]);
+          }
+        }
+        // the whole floor is one piece: no free spot you can't walk to from the door
+        let stranded = 0;
+        for (let i = 0; i <= cols; i++) for (let k = 0; k <= rows; k++) { const s = at(i, k); if (free(t, s.x, s.z) && !seen.has(key(i, k))) stranded++; }
+        expect([kit.n, stranded]).toEqual([kit.n, 0]);
+        expect([kit.n, [...hits].sort()]).toEqual([kit.n, ["board", "out", ...t.people.map((p) => p.id)].sort()]);
+      }
+    }
+  });
+
   test("on a second visit the staff pass on a rumour about the factions; the witness never does", () => {
-    const t = [...TOWNS.values()].find((x) => x.hunt.witness !== "Diner cook")!;
+    const t = [...TOWNS.values()].find((x) => x.hunt.witness !== x.kit.staff[1].who)!;
     const cook = t.people.find((p) => p.id === "cook")!, witness = t.people.find((p) => p.who === t.hunt.witness)!;
     const rumours = ["Diner cook: They weighed the coffee.", "Diner cook: They left a form for a tip.", "Clerk: He bought every bag we had."];
-    expect(rumours.slice(0, 2)).toContain(line(t, cook, undefined, rumours, 1));
+    expect(rumours.slice(0, 2).map((r) => r.replace("Diner cook", cook.who))).toContain(line(t, cook, undefined, rumours, 1));
     expect(line(t, witness, undefined, rumours, 1)).toBe(line(t, witness, undefined));
     // a first visit, or nothing heard: everyone says what they always said
     for (const p of t.people) for (const [heard, visit] of [[rumours, 0], [[], 1]] as const) expect(line(t, p, undefined, heard, visit)).toBe(line(t, p, undefined));

@@ -9,7 +9,7 @@ import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
 setDefaultTimeout(120_000); // vite serves the page cold, then the riff plays in real time
 useBrowser("--autoplay-policy=no-user-gesture-required");
 
-type Limit = { kind: string; ok: boolean; why: string[] };
+type Limit = { kind: string; reading: string; ok: boolean; why: string[] };
 type Plan = { on: string[]; limits: Limit[]; routed: string[]; loop: { loop: { pedal: string }[]; gain: number } | null; loopNote: string };
 
 test.skipIf(!hasChrome)("build a five-pedal board, Auto route it, overload its power, and feed a fuzz back safely", async () => {
@@ -20,6 +20,11 @@ test.skipIf(!hasChrome)("build a five-pedal board, Auto route it, overload its p
     const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
     const plan = () => page<Plan>("qamp.boardPlan()");
     await page("qamp.start()");
+
+    // A fresh board with nothing on it takes no patch leads, though the case's pedals are still cabled (#7489).
+    const empty = (await plan()).limits.find((l) => l.kind === "leads");
+    expect(empty?.reading).toStartWith("0 of");
+    expect(empty?.ok).toBe(true);
 
     // From the case onto the board, by the panel's own buttons, in a jumbled order.
     for (const name of ["Q Tape", "Q Phase", "Q Drive", "Q Fuzz", "Q Squeeze"]) {

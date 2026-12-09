@@ -13,6 +13,7 @@ import { PACKS, type Pack } from "../packs.ts";
 import { ALL, ISLE_N, isleLair, islePlaces, POIS, type Poi } from "./poi.ts";
 import { dry, onIsland, ownerAt } from "./world.ts";
 import { bandAt, WORLD } from "./trail.ts";
+import { kitOf } from "./town-kits.ts";
 
 export const CLUES = 3;
 export const DONE = CLUES + 1;   // the stage of a closed contract
@@ -49,7 +50,8 @@ const SIGNS: Record<Archetype, [string, string, string]> = {
   bruiser: ["A sapling snapped at shoulder height", "Knuckle prints between the footprints", "A deer trail torn wide, the brush thrown aside"],
 };
 const NAMES: Record<Archetype, string> = { skirmisher: "Prowler", flyer: "Shrieker", tank: "Crusher", bruiser: "Brute" };
-const WITNESSES = ["Ranger", "Diner cook", "Trucker", "Birdwatcher", "Deputy", "Farmhand"];
+/** Who saw it. "cook" is whoever keeps the middle room of the region's town (town-kits.ts): the diner cook in the Pine Barrens. */
+const WITNESSES = ["Ranger", "cook", "Trucker", "Birdwatcher", "Deputy", "Farmhand"];
 
 /** A spot about STEP metres on from `from`, heading roughly `ang`, on dry open ground of region n's trail. */
 function stepFrom(from: Spot, ang: number, n: number, rnd: () => number): { at: Spot; ang: number } | null {
@@ -72,7 +74,7 @@ function hunt(p: Poi): Hunt | null {
     at = next.at; ang = next.ang;
     if (i < CLUES) clues.push({ at, sign: SIGNS[c.archetype][i]! });
   }
-  const title = `The ${s.name} ${NAMES[c.archetype]}`, who = WITNESSES[Math.floor(rnd() * WITNESSES.length)]!;
+  const title = `The ${s.name} ${NAMES[c.archetype]}`, pick = WITNESSES[Math.floor(rnd() * WITNESSES.length)]!, who = pick === "cook" ? kitOf(p.n).staff[1].who : pick;
   return {
     id: p.id, n: p.n, k: p.k, board: { x: p.x, z: p.z }, creature: id, level: s.level + LEVEL_UP, witness: who, title, lair: at, clues,
     report: [

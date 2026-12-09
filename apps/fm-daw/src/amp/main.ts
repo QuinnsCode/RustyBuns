@@ -15,7 +15,7 @@ import { arr, check, num, nul, obj, oneOf, opt, or, rec, str } from "@rustybuns/
 import { AMPS, PEDALS, boardLinks, type AmpDef, type Knobs } from "../circuit/amps.ts";
 import { SCOPE_SAMPLES, nodeNumbers, type LoopSpec } from "@rustybuns/gear/circuit";
 import { GEAR, STAGE, audibleChains, compile, heard, type Cable, type End, type Patch } from "../circuit/patch.ts";
-import { FEEDBACK, cabledChain, cabledOrder, relay } from "./cabled.ts";
+import { FEEDBACK, cabledChain, cabledOrder, relay, spliceIn } from "./cabled.ts";
 import { BoardKit, SPECS, autoRoute, freshKit, limits, wontFit, type Kit } from "./board-plan.ts";
 import { boardPanel } from "./board-panel.ts";
 import { patchView } from "./patch-view.ts";
@@ -379,17 +379,27 @@ function rockWah(v: number) {
 }
 
 /**
- * A pedal's footswitch (or the bench's): any number can be on. The one switched on last is the one the board
- * view, its sheet and its part swaps act on (`S.pedal`); switched off, that goes to the last one still on.
+ * A pedal's footswitch (or the bench's, or a loop machine's): any number can be on. The one pedal switched on last is
+ * the one the board view, its sheet and its part swaps act on (`S.pedal`); switched off, that goes to the last one still on.
  */
-function footswitch(id: string, isOn = !S.lit.includes(id)) {
+function footswitch(id: string, isOn = isMachine(id) ? !loopOf()[id].on : !S.lit.includes(id)) {
   if (id === "bench" && isOn && !ui.bench.state()?.ok) return;
   // a pedal switched on is on the board, if it fits there
   if (isOn && !putOn(id)) return;
-  S.lit = isOn ? [...S.lit.filter((x) => x !== id), id] : S.lit.filter((x) => x !== id);
-  if (isOn) S.pedal = id; else if (S.pedal === id) S.pedal = S.lit[S.lit.length - 1] ?? null;
+  if (isMachine(id)) loopOf()[id].on = isOn ? 1 : 0;
+  else {
+    S.lit = isOn ? [...S.lit.filter((x) => x !== id), id] : S.lit.filter((x) => x !== id);
+    if (isOn) S.pedal = id; else if (S.pedal === id) S.pedal = S.lit[S.lit.length - 1] ?? null;
+  }
   showPedals();
-  send();
+  // #7613: a preset cables only the tiles it has on, so one switched on that no cable reaches is spliced in at its
+  // place on the board, every other cable (a hand-made split or feedback loop too) left as it is.
+  const chains = audibleChains(patch(), compiled);
+  if (!isOn || chains.some((c) => c.includes(id))) { send(); return; }
+  const spliced = spliceIn(id, S.order, chains, S.cables);
+  // No one cable to cut (the amp unheard, the tile's jacks cabled elsewhere, a split right before its slot): the
+  // board is laid out in a row, as the board plan's Put does, which pulls any hand-made board cables.
+  if (spliced) setCables(spliced); else relayBoard();
 }
 
 /** A tile moves to place `to` on the board: after the amp is in its loop, before it in front. The board is cabled again in that row. */
@@ -637,7 +647,7 @@ function build() {
     sw.type = "button"; sw.title = `${name} on or off`; sw.setAttribute("aria-label", `${name} on or off`);
     const el = h("div", `pedal wide ${kind}`, led, row, ...extra, h("span", "pedal-name", name), sw);
     el.title = blurb;
-    sw.addEventListener("click", () => { const l = loopOf()[kind]; if (!l.on && !putOn(kind)) return; l.on = l.on ? 0 : 1; showPedals(); send(); });
+    sw.addEventListener("click", () => footswitch(kind));
     slot(kind, name, el);
     return { id: kind, el, sync: () => { for (const t of turns) t.k.set(t.get()); } };
   };
