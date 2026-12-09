@@ -67,7 +67,8 @@ import { fromBuilt, yours, Studio } from "./builder.ts";
 import { addCommands, buttonCommand } from "@rustybuns/util/commands";
 import { lookBack, may, studioTools, syncRoom, type Player, type Rights } from "./agent.ts";
 import { MADE_THING, madeSpot, place, roomWith } from "./instrument.ts";
-import { ADDABLE_IDS, ADDABLES, MAX_ADDED, addableNamed, firstForm, formsOf, FORMS, type Added, type AddableId, type Form } from "./addables.ts";
+import { ADDABLE_IDS, ADDABLES, MAX_ADDED, addableNamed, firstForm, formsOf, FORMS, type Added, type AddableId, type Form, type ScreenVideo } from "./addables.ts";
+import { VideoScreens, mountVideoPanel, sourceOf, toggled } from "./video-screen.ts";
 import { addedThing, screenMiddle } from "./added-3d.ts";
 import { mountAddCard, mountAddPanel } from "./add-panel.ts";
 import { bassReach, bassSynth, keysKind, keysSynth, madeKind, seedOf } from "./gear-models.ts";
@@ -91,7 +92,7 @@ import { heard as heardAt, loadLevels, peerLevel, saveLevels, setPeer } from "./
 import { floorCans, isMuted, leaders, type Can, type GrantServer } from "../grants.ts";
 import { mayHere } from "../guest-list.ts";
 import { BEAM_WORDS, HOUSE_LIGHTS, LEVEL_GAIN, LIGHT_LEVELS, type StageLights } from "./stage-lights.ts";
-import { check, obj, oneOf, opt, str } from "@rustybuns/util/guard";
+import { bool, check, obj, oneOf, opt, str } from "@rustybuns/util/guard";
 import { mayCue, runs as runsDecks, Spin, type SpinServer } from "../spin.ts";
 import { spinCard } from "./spin-card.ts";
 import { handsUp, marks, words, type Marks } from "./hands.ts";
@@ -1350,6 +1351,8 @@ function drawMade() {
 // ---- what the room has added to it (addables.ts, #7529): 3D gear and app screens, the sesh's, for everyone in it ----
 const addedGroup = new THREE.Group();
 scene.add(addedGroup);
+/** The video screens' players (video-screen.ts, #7569): YouTube laid over its screen, a file on it, at the room's second. */
+const videos = here ? new VideoScreens(canvas, scene) : null;
 let addedKey = "";
 let addPanel: ReturnType<typeof mountAddPanel> | null = null;
 function drawAdded() {
@@ -1361,7 +1364,9 @@ function drawAdded() {
     c.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); for (const mt of [o.material].flat()) { if (mt instanceof THREE.MeshBasicMaterial) mt.map?.dispose(); mt.dispose(); } } });
   }
   for (const a of project.added ?? []) addedGroup.add(addedThing(a));
+  videos?.sync(project.added ?? [], addedGroup);
   addPanel?.refresh();
+  videoPanel?.refresh();
 }
 /** Put a thing in the room in front of you, as this form: clear of the walls, the seats and what's added already. */
 function addThing(id: AddableId, want?: Form): { ok: true; added: Added } | { ok: false; why: string } {
@@ -1385,6 +1390,27 @@ function removeThing(key: string): string | null {
   player.edit({ t: "added", added: now.filter((x) => x.key !== key) });
   return null;
 }
+/** Change a video screen's video for everyone in the room: `change` gives the new one, or why not. */
+function editVideo(key: string, change: (v: ScreenVideo | undefined) => ScreenVideo | string): string | null {
+  if (!may(player).play) return "Listen only: the leader hasn't let you play";
+  const now = project.added ?? [], a = now.find((x) => x.key === key);
+  if (!a || !ADDABLES[a.id].video) return "That isn't a video screen in this room";
+  const v = change(a.video);
+  if (typeof v === "string") return v;
+  player.edit({ t: "added", added: now.map((x) => (x.key === key ? { ...x, video: v } : x)) });
+  return null;
+}
+/** Put a pasted YouTube link (or id) or a video file's address on a screen, playing from its start. */
+const setVideo = (key: string, text: string) => editVideo(key, () => {
+  const src = sourceOf(text);
+  return src ? { src: src.kind === "tube" ? src.id : src.url, from: Math.round(roomNow()) } : "Paste a YouTube link, or a video file's address (.mp4 or .webm)";
+});
+const playPauseVideo = (key: string) => editVideo(key, (v) => (v ? toggled(v, roomNow()) : "Pick a video for it first"));
+/** The video screen nearest you, or null. */
+function nearestVideo(): Added | null {
+  const all = (project.added ?? []).filter((a) => ADDABLES[a.id].video);
+  return all.sort((a, b) => Math.hypot(a.at[0] - jam.me.x, a.at[1] - jam.me.z) - Math.hypot(b.at[0] - jam.me.x, b.at[1] - jam.me.z))[0] ?? null;
+}
 /** A screen's middle on the page, px, or null when it's behind you, off the page or more than 12 m off. */
 function addedOnScreen(key: string): [number, number] | null {
   const a = (project.added ?? []).find((x) => x.key === key);
@@ -1393,11 +1419,11 @@ function addedOnScreen(key: string): [number, number] | null {
   if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return null;
   return [Math.round((v.x + 1) / 2 * innerWidth), Math.round((1 - v.y) / 2 * innerHeight)];
 }
-/** The app screen a tap or click at (x, y) lands on (within its panel's size on the page), or null. */
+/** The app or video screen a tap or click at (x, y) lands on (within its panel's size on the page), or null. */
 function screenAt(x: number, y: number): Added | null {
   let best: Added | null = null, bestD = Infinity;
   for (const a of project.added ?? []) {
-    if (a.form !== "app") continue;
+    if (a.form !== "app" && !ADDABLES[a.id].video) continue;
     const p = addedOnScreen(a.key);
     if (!p) continue;
     const far = Math.max(1, Math.hypot(a.at[0] - jam.me.x, a.at[1] - jam.me.z)), reach = Math.max(40, 0.6 * innerHeight / far);
@@ -1408,6 +1434,7 @@ function screenAt(x: number, y: number): Added | null {
 }
 /** Open the app a screen shows, its full page (carrying the room along where the app does). */
 function openScreen(a: Added) {
+  if (ADDABLES[a.id].video) { document.exitPointerLock?.(); return videoPanel?.open(a.key); }
   const app = ADDABLES[a.id].app;
   if (!app) return;
   document.exitPointerLock?.();
@@ -1435,6 +1462,18 @@ addCommands([
     } },
   { group: "Add", name: "studio_added", palette: false, annotations: { readOnlyHint: true }, title: "What's added to the room",
     description: "What the room has added to it now: each thing's key, id, form (3d or app) and where it stands.", execute: () => project.added ?? [] },
+  { group: "Add", name: "studio_video", palette: false, title: "Play a video on a video screen",
+    description: "Put a YouTube link (or id) or a video file's address (.mp4, .webm) on a video screen, and play or pause it, for everyone in the room (needs play). key: the screen's (studio_added lists them), left out the nearest; link: what to play; playing: true or false to play or pause.",
+    inputSchema: { type: "object", properties: { key: { type: "string" }, link: { type: "string" }, playing: { type: "boolean" } } },
+    execute: (args) => {
+      const g = check(obj({ key: opt(str(32)), link: opt(str(400)), playing: opt(bool()) }), args);
+      if (!g) return { ok: false, why: "key, link: strings; playing: true or false" };
+      const key = g.key ?? nearestVideo()?.key;
+      if (!key) return { ok: false, why: "No video screen in the room: add one first (studio_add video-screen)" };
+      const why = (g.link !== undefined ? setVideo(key, g.link) : null)
+        ?? (g.playing !== undefined && g.playing !== ((project.added ?? []).find((x) => x.key === key)?.video?.paused === undefined) ? playPauseVideo(key) : null);
+      return why ? { ok: false, why } : { ok: true, key };
+    } },
   { group: "Add", name: "studio_remove", palette: false, title: "Take a thing out of the room",
     description: "Take an added thing away by its key (studio_added lists them), for everyone in the room (needs play).",
     inputSchema: { type: "object", properties: { key: { type: "string" } }, required: ["key"] },
@@ -2360,6 +2399,12 @@ if (here) addPanel = mountAddPanel({
   onToggle: (open) => { if (open) { releaseAll(); keys.clear(); document.exitPointerLock?.(); } },
 });
 const addCard = here ? mountAddCard({ open: () => addPanel?.toggle(true) }) : null;
+const videoPanel = here ? mountVideoPanel({
+  video: (key) => (project.added ?? []).find((x) => x.key === key)?.video,
+  set: setVideo,
+  toggle: playPauseVideo,
+  onToggle: (open) => { if (open) { releaseAll(); keys.clear(); document.exitPointerLock?.(); } },
+}) : null;
 /** The join's checklist (../join-flow.ts, #7531): what it ticked for this room goes in through the Add path, once you're in and the room is live. */
 function addPicked() {
   if (!here || phase !== "play" || status.state !== "online") return;
@@ -2423,6 +2468,7 @@ function resize() {
   picture.resize(w, h);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  videos?.resize(w, h);
 }
 addEventListener("resize", resize);
 resize();
@@ -2573,7 +2619,7 @@ function frame(now: number) {
   camera.position.set(...shown.at);
   camera.rotation.set(shown.pitch, shown.yaw, 0);
   $("cross").hidden = jam.me.cam !== "first" && !atWall.wants(jam);
-  $("hint").textContent = now < flash.until ? flash.text : away() ? "Click to look around. Esc: pause" : roomTubes.note() ?? hint();
+  $("hint").textContent = now < flash.until ? flash.text : away() ? "Click to look around. Esc: pause" : roomTubes.note() ?? videos?.note() ?? hint();
   help.frame(phase === "play");
   seatBar.sync(phase === "play" && !desk.isOpen() && !decks?.isOpen() && !lane?.isOpen() && !help.isOpen());
   curated?.frame({ playing: phase === "play", seat: jam.me.seat ? spotOf(jam, jam.me.seat)?.label ?? null : null, busy: myGuitar !== null || seatBar.isOpen() }, now);
@@ -2584,7 +2630,9 @@ function frame(now: number) {
   const hands = handsUp(lastGrants);
   const playing = [...jam.others.values()].filter((o) => o.seat).map((o) => `${o.name || "Someone"} at ${spotOf(jam, o.seat)?.label ?? o.seat}`);
   $("heard").textContent = `${netWords(status)}${playing.length ? `. ${playing.join(", ")}` : ""}${out ? "" : ". M brings the speakers up"}${walkSet ? ". Walk-through: the planned PA plays a test set, walk the site to hear it" : ""}${mutes.room ? ". The room is muted (N)" : ""}${rights.grants && isMuted(rights.grants, rights.me ?? undefined) ? ". The leader muted you: nobody hears your notes" : ""}${hands.length && iLead() ? `. ${hands.length} hand${hands.length > 1 ? "s" : ""} up: Esc to answer` : ""}${[...plugged.keys()].map((p) => `. ${lagWords(jam.others.get(p)?.name || "Someone", lags.get(p) ?? null, mics.has(p) ? "mic" : "guitar", band.listen === "now")}`).join("")}${myGuitar !== null ? `. Your ${myInput} is in (I)` : ""}${stepped ? `. ${stepped}` : ""}`;
+  videos?.frame(roomNow(), camera);
   picture.render(camera);
+  videos?.render(camera);
   requestAnimationFrame(frame);
 }
 if (here) requestAnimationFrame(frame); // the front door has no room to draw or walk in
@@ -2761,6 +2809,8 @@ const harness = {
   added: () => ({ added: project.added ?? [], drawn: addedGroup.children.length, panel: addPanel?.isOpen() ?? false, card: addCard?.isOpen() ?? false }),
   /** An added screen's middle on the page (px), to tap or click it; null when it's off the page. */
   addedOnScreen: (key: string) => addedOnScreen(key),
+  /** The video screens' players (video-screen.ts, #7569): each one's video, the room's second for it and the player's; and its panel open or not. */
+  videos: () => ({ screens: videos?.state(roomNow()) ?? [], panel: videoPanel?.isOpen() ?? false }),
   /** What Rec records now (null: nothing), and each track's take. */
   recording: () => ({ rec: recorder.state(), takes: project.tracks.map((t) => clipsOf(t)[0] ?? null) }),
   /** The shared clock: whose it is, your offset to it and round trip (ms), how you hear the band, and the beat here. */

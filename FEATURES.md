@@ -1561,13 +1561,25 @@ When you come back to the Green Room, you get no questions. Home opens on one bi
 
 ### Add anything to a studio room, as 3D gear or as its app on a screen
 
-In a studio room, press the logo, then **Add**, or type "add" in Cmd+K. The panel lists everything you can put in the room: a drum machine, sampler, keys, bass synth, drum kit, decks, speaker stack, guitar amp and pedals, synth wall, mixing desk, monitors, mic, cameras and lights, and screens for QDAW, Q Amps, QDJs and the Event Planner. Press the thing (or **3D** or **App** when it comes both ways) and it stands on the floor in front of you, facing you. A screen opens that app's full page when you click or tap it. Everyone in the room sees what you add, and it stays with the room. Take something away with its bin under **In this room**. Everything is open to everyone for now.
+In a studio room, press the logo, then **Add**, or type "add" in Cmd+K. The panel lists everything you can put in the room: a drum machine, sampler, keys, bass synth, drum kit, decks, speaker stack, guitar amp and pedals, synth wall, mixing desk, monitors, mic, cameras and lights, screens for QDAW, Q Amps, QDJs and the Event Planner, and a video screen or wall. Press the thing (or **3D** or **App** when it comes both ways) and it stands on the floor in front of you, facing you. A screen opens that app's full page when you click or tap it. Everyone in the room sees what you add, and it stays with the room. Take something away with its bin under **In this room**. Everything is open to everyone for now.
 
 <details><summary>More</summary>
 
 - The catalog is `apps/fm-daw/src/studio/addables.ts`: each thing's id (the join's checklist ids, `src/join-picks.ts`), name, icon, forms (`3d`, `app`) and the page its screen opens. The 3D forms are built from the gear the rooms already stand (`src/studio/added-3d.ts`); the panel is `src/studio/add-panel.ts`, behind the logo menu's Add tile (`src/studio/curate.ts`).
 - What's added rides the sesh as one list, `added` on the project, changed by the `added` edit (24 things at most, needs play), so the World keeps it with the room's other edits and an undo leaves it standing. A new thing takes the nearest clear floor in front of you (`place` in `src/studio/instrument.ts`).
 - Agents use `studio_add` (`thing`, `form`), `studio_added` and `studio_remove`. `qjam.added()` reads the list and how many are drawn, `qjam.addedOnScreen(key)` gives a screen's place on the page. `test/add-to-room-journey.test.ts` adds a drum machine in 3D and a QDAW screen and clicks the screen into QDAW, at phone, tablet and laptop sizes.
+
+</details>
+
+### A Video screen in a studio room plays the same video for everyone
+
+In a studio room, add a **Video screen** (on a stand) or a **Video wall** (wall-size) from **Add**. Click or tap it, paste a YouTube link or a video file's address, and press **Show it**. Everyone in the room sees the same video at the same second, and someone who comes in later starts at the right spot. **Pause for everyone** stops it for the whole room, and **Play for everyone** starts it again from there. The sound comes from the screen and gets quieter as you walk away. Nothing makes a sound until you have clicked or pressed a key on the page.
+
+<details><summary>More</summary>
+
+- `src/studio/video-screen.ts`. What a screen plays rides the `added` list (`Added.video` in `src/studio/addables.ts`): the source, the room's clock (ms) at the video's second 0, and the second it stopped at when paused. Each page works out the second from the shared clock (`band.clock`) and seeks when it drifts more than 0.35 s.
+- A YouTube frame cannot be a WebGL texture, so its player (`src/dj/youtube.ts`) is laid over the screen with three.js's `CSS3DRenderer` and hidden when the screen faces away, is out of view or is blocked. A video file (.mp4, .webm, https or this site's own path) plays as a `VideoTexture` on the screen and loops. It plays muted until your first press. YouTube waits for that press. Volume is full within 3 m and falls to nothing at 20 m.
+- Agents use `studio_video` (`key`, `link`, `playing`). `qjam.videos()` gives each screen's source, the room's second and the player's. `test/video-screen-journey.test.ts` adds a screen at a laptop's size, puts the fixture clip on it, and checks that a phone-sized page that comes in later plays it at the same second, and that pause stops it on both.
 
 </details>
 

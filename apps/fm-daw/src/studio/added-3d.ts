@@ -14,6 +14,10 @@ import { sourceModel } from "./source-models.ts";
 
 /** A screen's panel, metres, and the height of its middle. */
 export const SCREEN = { w: 1.3, h: 0.75, y: 1.45 } as const;
+/** A video screen's picture, metres, and the height of its middle: on a stand, or wall-size on two legs (#7569). */
+export const VIDEO_SIZE = { stand: { w: 1.6, h: 0.9, y: 1.5 }, wall: { w: 3.2, h: 1.8, y: 1.6 } } as const;
+/** The name a video screen's picture mesh goes by: video-screen.ts lays its video on it. */
+export const VIDEO_FACE = "video-face";
 
 /** A prop with its front toward +z, at the model's middle. */
 const front = (p: Omit<Prop, "at" | "yaw">, x = 0, z = 0): THREE.Group => prop({ ...p, at: [x, z], yaw: Math.PI }, surface);
@@ -46,6 +50,7 @@ function model(a: Added): THREE.Group {
     case "mixing-desk": add(front({ kind: "console", w: 1.8, d: 0.8, h: 0.3, y: 0.8, color: "#5a3a22", seed: 31 })); add(table(1.9)); break;
     case "monitors": for (const side of [-1, 1]) add(front({ kind: "monitor", w: 0.45, d: 0.4, h: 1.3, color: "#1e1f22" }, side * 0.7)); break;
     case "mic": add(front({ kind: "micStand", w: 0.3, d: 0.6, h: 1.6, color: "#c8c8cc" })); break;
+    case "video-screen": case "video-wall": add(videoScreen(ADDABLES[a.id].video ?? "stand")); break;
     case "cameras-lights": {
       add(front({ kind: "camera", w: 0.8, d: 0.8, h: 1.45, color: "#6a6e74", seed: 7 }, -0.5));
       add(front({ kind: "lamp", w: 0.4, d: 0.4, h: 1.8, color: "#2a2420" }, 0.6));
@@ -56,8 +61,8 @@ function model(a: Added): THREE.Group {
   return g;
 }
 
-/** The app's name on a screen: graphite, the app's name in white, a clay bar and "Click to open" under it. */
-function screenFace(name: string): THREE.CanvasTexture {
+/** The app's name on a screen: graphite, the app's name in white, a clay bar and "Click to open" (or `sub`) under it. */
+function screenFace(name: string, sub = "Click to open"): THREE.CanvasTexture {
   const c = document.createElement("canvas");
   c.width = 512; c.height = 296;
   const x = c.getContext("2d");
@@ -67,11 +72,30 @@ function screenFace(name: string): THREE.CanvasTexture {
     x.fillStyle = "#f4f1ec"; x.font = "700 64px system-ui, sans-serif"; x.textBaseline = "alphabetic";
     x.fillText(name, 48, 150, c.width - 96);
     x.fillStyle = "#9aa0a6"; x.font = "500 30px system-ui, sans-serif";
-    x.fillText("Click to open", 48, 236);
+    x.fillText(sub, 48, 236, c.width - 96);
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
+}
+
+/** A video screen: a bezel and its picture (VIDEO_FACE) on a pole, or on two legs when it's wall-size. */
+function videoScreen(size: keyof typeof VIDEO_SIZE): THREE.Group {
+  const g = new THREE.Group(), steel = surface("steel", "#1b1c1f"), { w, h, y } = VIDEO_SIZE[size];
+  for (const x of size === "wall" ? [-w / 2 + 0.2, w / 2 - 0.2] : [0]) {
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.3, 0.04, 24), steel);
+    base.position.set(x, 0.02, 0);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, y, 10), steel);
+    pole.position.set(x, y / 2, -0.04);
+    g.add(base, pole);
+  }
+  const bezel = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, h + 0.08, 0.06), steel);
+  bezel.position.set(0, y, 0);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: screenFace("Video", "Click to pick a video"), toneMapped: false }));
+  face.name = VIDEO_FACE;
+  face.position.set(0, y, 0.032);
+  g.add(bezel, face);
+  return g;
 }
 
 function screen(a: Added): THREE.Group {
@@ -98,4 +122,7 @@ export function addedThing(a: Added): THREE.Group {
 }
 
 /** Where a screen's middle stands in the room, to see whether a tap or the crosshair lands on it. */
-export const screenMiddle = (a: Added): THREE.Vector3 => new THREE.Vector3(a.at[0], SCREEN.y, a.at[1]);
+export function screenMiddle(a: Added): THREE.Vector3 {
+  const v = ADDABLES[a.id].video;
+  return new THREE.Vector3(a.at[0], v ? VIDEO_SIZE[v].y : SCREEN.y, a.at[1]);
+}
