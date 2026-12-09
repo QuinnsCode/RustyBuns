@@ -25,7 +25,8 @@ for (const [name, w, h] of [["phone", 390, 844], ["tablet", 820, 1180], ["laptop
     await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: BEEN }); // before the page reads them, no second load
     try {
       await load(chrome.cdp, tab, `${vite.url}jam.html?start=keys`, 0);
-      await until(tab, `!!window.qjam && !!document.getElementById("play")`, "the room", 60_000);
+      // ?start=keys makes a room of your own and replaces the page with its link (main.ts): press Enter on that page, not the one going away
+      await until(tab, `new URLSearchParams(location.search).has("room") && !!window.qjam && !!document.getElementById("play")`, "the room's own page", 60_000);
       await page(`document.getElementById("play").click()`);
       await until(tab, `qjam.state().you.seat === "keys"`, "sat at the keys", 60_000);
 
