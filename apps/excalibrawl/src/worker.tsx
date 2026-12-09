@@ -5,7 +5,7 @@ import { MATCH_ID } from "./archive.ts";
 import { check } from "@rustybuns/util/guard";
 import { toExcalidraw } from "./engine/excalidraw.ts";
 import { Replay } from "./live-wire.ts";
-import { mcp, readPen, sweepPens, type PenStore } from "./mcp.ts";
+import { mcp, onTheHour, readPen, type PenStore } from "./mcp.ts";
 import { eqosysAt } from "@rustybuns/util/token";
 import { EQOSYS, fightPrompt } from "./board.ts";
 import { Document } from "./app/Document.tsx";
@@ -80,10 +80,11 @@ export default {
   // On the hour: the fight, on the last hour's most reacted prompt post (or the list's). Cron can run a few minutes late; the arena copes.
   async scheduled() {
     const now = Date.now();
-    const at = eqosysAt(env, EQOSYS);
-    const { prompt, post } = await fightPrompt(at.eqosys, now, at.get);
-    console.log("hourly fight", post ? `posted by ${post.by.name}` : "from the list", await arena().start(now, prompt));
-    // MCP pen drawings untouched for a week go (src/mcp.ts); replays and the index stay.
-    if (env.ARCHIVE) console.log("old pens deleted", await sweepPens(env.ARCHIVE, now));
+    // MCP pen drawings untouched for a week go (src/mcp.ts), even in an hour whose fight fails; replays and the index stay.
+    await onTheHour(async () => {
+      const at = eqosysAt(env, EQOSYS);
+      const { prompt, post } = await fightPrompt(at.eqosys, now, at.get);
+      console.log("hourly fight", post ? `posted by ${post.by.name}` : "from the list", await arena().start(now, prompt));
+    }, env.ARCHIVE, now);
   },
 };
