@@ -184,3 +184,26 @@ test("an IndexedDB open that never answers fails in time instead of hanging the 
     expect(await vault.load().then(() => "answered", () => "gave up")).toBe("gave up");
   } finally { delete g.indexedDB; }
 });
+
+test("a page that leaves while it creates the IndexedDB database calls the creation off, so the next page's open isn't stuck behind it (#7372)", async () => {
+  const heard = new Map<string, () => void>();
+  const listen = g.addEventListener;
+  g.addEventListener = (type: string, f: () => void) => void heard.set(type, f);
+  let aborted = 0, opens = 0;
+  const r: { result: { createObjectStore(): void; close(): void }; transaction: { abort(): void } | null; onupgradeneeded?: () => void; onerror?: () => void; error: Error | null } =
+    { result: { createObjectStore: () => {}, close: () => {} }, transaction: { abort: () => { aborted++; } }, error: null };
+  g.indexedDB = { open: () => { opens++; return r; } };
+  try {
+    const vault = idbVault("g", { wait: 5_000 })!;
+    const loading = vault.load().then(() => "loaded", () => "failed");
+    r.onupgradeneeded?.(); // the database is being made
+    heard.get("pagehide")?.(); // and the page leaves (into the back/forward cache) mid-way
+    expect(aborted).toBe(1);
+    r.error = new Error("AbortError");
+    r.onerror?.(); // the browser ends the open with the abort
+    expect(await loading).toBe("failed");
+    void vault.load().catch(() => {}); // back again: it opens afresh
+    expect(opens).toBe(2);
+    r.onerror?.();
+  } finally { delete g.indexedDB; g.addEventListener = listen; }
+});
