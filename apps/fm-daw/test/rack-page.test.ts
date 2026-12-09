@@ -37,6 +37,13 @@ test.skipIf(!hasChrome)("the rack changes Q Amp's board: add, bypass, a preset, 
     expect(stage.pedals[0]).toBe("comp");
     expect(await page<number>(`document.querySelectorAll(".floor .pedal.lit").length`)).toBe(4);
 
+    // #7613: the preset cables only what it has on. Its pedal off, a drive added from the rack is cabled in and plays.
+    await click('.rack-window [aria-label="Bypass Q Squeeze"]');
+    await click(".rack-add");
+    await click('.rack-choice[data-add="drive"]');
+    expect(await chain()).toEqual([["comp", false], ["drive", true], ["amp", true], ["bbd", true], ["tape", true], ["spring", true]]);
+    expect(await page<string[]>("qamp.state().slots.filter((s) => s.on).map((s) => s.id)")).toEqual(["drive", "amp", "bbd", "tape", "spring"]);
+
     // From Studio: the same board, in a window over the room.
     await load(chrome.cdp, tab, `${vite.url}jam.html?room=rack&studio=desert-gathering&quality=low`, 0);
     await waitFor(tab, "the room's rack command", `!!window.__commands?.list().some((c) => c.name === "studio_pedal_rack")`, 60_000);
@@ -44,7 +51,7 @@ test.skipIf(!hasChrome)("the rack changes Q Amp's board: add, bypass, a preset, 
     const inside = "document.getElementById('q-rack-window').contentWindow";
     await waitFor(tab, "the rack in its window", `!!${inside}.qamp?.rack().open`, 60_000);
     const there = await page<Rack>(`${inside}.qamp.rack()`);
-    expect({ preset: there.preset, ids: there.tiles.map((t) => t.id) }).toEqual({ preset: "Ambient", ids: ["comp", "amp", "bbd", "tape", "spring"] });
+    expect({ preset: there.preset, ids: there.tiles.map((t) => t.id) }).toEqual({ preset: "Ambient", ids: ["comp", "drive", "amp", "bbd", "tape", "spring"] });
     await page(`(${inside}.document.querySelector('.rack-window [aria-label^="Close the rack"]').click(), 1)`);
     await waitFor(tab, "the window gone", "!document.getElementById('q-rack-window')", 10_000);
   } finally { await tab.close(); }
