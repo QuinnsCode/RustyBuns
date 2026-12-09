@@ -170,6 +170,13 @@ export function guitarFinish(seed: number, look: GearLook = gearLook()): GearLoo
   return { ...look, lacquer: lacquered(f.body), guard: guarded(f.guard) };
 }
 
+/** `m` with the `shade` paint's colour step (`shadeColor`) in place of three's plain vertex colour. */
+function shadeMaterial(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  m.onBeforeCompile = (shader) => void (shader.fragmentShader = shader.fragmentShader.replace("#include <color_fragment>", shadeColor()));
+  m.customProgramCacheKey = () => "shade";
+  return m;
+}
+
 /** Pale satin maple, its grain drawn by the shader from the neck pieces' metre UVs (so no texture, in any quality):
  * lines about a millimetre across, wandering as they run up, fading to their average where they are too fine to see. */
 function maple(): THREE.MeshStandardMaterial {
@@ -187,6 +194,26 @@ function maple(): THREE.MeshStandardMaterial {
   return m;
 }
 
+/** The `shade` paint's colour step: a `fade` piece's vertex colour is its shade (v, v, v); a `pools` liner's is
+ * (x, y, -n) from the lowest pool's centre in pool radii (b below zero marks it, n the pools in the column), and each
+ * pixel works out its own disc, so the pools come out round whatever the liner's grid. Each is a shaded hollow, as the
+ * photo's are: a lit upper rim, a darker lower half, and the brace's shadow dimming the wall either side of the
+ * column. `wShade` is left for the light (surfaces.ts cuts the sky's reflection by it too). */
+export const shadeColor = (): string => `float wShade = 1.0;
+#if defined( USE_COLOR )
+  wShade = vColor.r;
+  if (vColor.b < 0.0) {
+    float wPitch = ${(1 / POOL.r).toFixed(4)};
+    vec2 wQ = vec2(vColor.r, vColor.g - wPitch * clamp(floor(vColor.g / wPitch + 0.5), 0.0, -vColor.b - 1.0));
+    float wD = length(wQ), wUp = clamp(0.5 + 0.5 * wQ.y, 0.0, 1.0);
+    float wDisc = 1.0 - smoothstep(${POOL.edge.toFixed(3)}, 1.0, wD);
+    float wRim = smoothstep(0.55, 0.85, wD) * (1.0 - smoothstep(0.85, 1.0, wD)) * max(wQ.y, 0.0);
+    float wBand = 1.0 - ${POOL.shadow.toFixed(3)} * (1.0 - smoothstep(1.0, 1.6, abs(wQ.x)));
+    wShade = mix(wBand, 1.0 + ${POOL.gain.toFixed(3)} * (0.2 + 0.8 * wUp), wDisc) + ${POOL.rim.toFixed(3)} * wRim;
+  }
+  diffuseColor.rgb *= wShade;
+#endif`;
+
 export function gearLook(): GearLook {
   const std = (color: number, roughness: number, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
   return {
@@ -196,7 +223,7 @@ export function gearLook(): GearLook {
     shell: std(0x1f6f78, 0.32, 0.1), badge: std(0xd9d6cf, 0.5), ink: std(0xe4e2dc, 0.7),
     mesh: std(0x141518, 0.6, 0.4), hex: std(0x141518, 0.6, 0.4), coat: std(0x1d1e20, 0.9), cheek: std(0x55574f, 0.92), jet: std(0x121314, 0.55), rig: std(0x18191b, 0.45, 0.6),
     glow: new THREE.MeshStandardMaterial({ color: 0xee6a1f, emissive: 0xee6a1f, emissiveIntensity: 0.7, roughness: 0.5 }),
-    horn: std(0xa8abae, 0.55), grime: std(0x4a4a42, 0.85), plug: std(0x6e5636, 0.5, 0.55), violet: std(0x160a2b, 0.86), satin: std(0x15142a, 0.4), facet: Object.assign(std(0xa8abae, 0.45), { vertexColors: true, aoMap: RAMP }), hollow: Object.assign(std(0x15142a, 0.5), { vertexColors: true, aoMap: RAMP }), shade: Object.assign(std(0x160a2b, 0.86), { vertexColors: true }), turbo: std(0x0e1422, 0.82),
+    horn: std(0xa8abae, 0.55), grime: std(0x4a4a42, 0.85), plug: std(0x6e5636, 0.5, 0.55), violet: std(0x160a2b, 0.86), satin: std(0x15142a, 0.4), facet: Object.assign(std(0xa8abae, 0.45), { vertexColors: true, aoMap: RAMP }), hollow: Object.assign(std(0x15142a, 0.5), { vertexColors: true, aoMap: RAMP }), shade: shadeMaterial(Object.assign(std(0x160a2b, 0.86), { vertexColors: true })), turbo: std(0x0e1422, 0.82),
     pcblue: std(0x1f63c4, 0.42), pcgrey: std(0xa3a8ae, 0.5),
     cavity: new THREE.MeshStandardMaterial({ color: 0x050409, roughness: 1, envMapIntensity: 0.02 }),
     lacquer: lacquered(GUITAR_FINISHES[0].body), guard: guarded(GUITAR_FINISHES[0].guard),
@@ -2113,18 +2140,20 @@ const F221: BinSheet = { braceIn: 465, braceW: 82, holes: 3, holeW: 45, holeH: 1
 /** The F218 MkII (F218_MK2-F1-WD=T0117-00, DD=T0209-00): 1326 x 496 x 723, four round holes in each brace. */
 const F218: BinSheet = { braceIn: 347, braceW: 78, holes: 4, holeW: 40, holeH: 76, pitch: 117, trayW: 332, handleGap: 126 };
 
-/** How bright a flare's light pools are at their centres (1 = the paint), and their soft radius in metres. */
-const POOL = { gain: 1.2, r: 0.042 };
+/** How bright a flare's light pools are at their tops (1 = the paint), their radius as a share of the brace holes'
+ * pitch, where in that radius their edge starts to soften, how much brighter their upper rim is, and how much the
+ * brace's shadow darkens the wall either side of the column. */
+const POOL = { gain: 0.9, r: 0.46, edge: 0.5, rim: 0.5, shadow: 0.4 };
 
-/** A thin liner on a curved wall, `at(u)` its (x, z) from `u0` to `u1`, from `y0` to `y1`, lit brighter in soft round
- * pools at each `[u, y]` of `spots` (the vertex shade over 1), round as seen from the front, as light falling through a brace's holes. */
-function pools(s: number, at: (u: number) => [number, number], u0: number, u1: number, y0: number, y1: number, spots: number[][], { gain, r }: { gain: number; r: number }): Piece {
-  const nu = 12, ny = 16, pos: number[] = [], col: number[] = [], idx: number[] = [];
-  const centres = spots.map(([u, y]) => [at(u!)[0], y!]);
+/** A thin liner on a curved wall, `at(u)` its (x, z) from `u0` to `u1`, from `y0` to `y1`, lit brighter in crisp round
+ * pools in a column at `u`, `n` of them from `y` up, `pitch` apart, round as seen from the front, as light
+ * falling through a brace's holes. The pools are drawn per pixel (`shadeColor`): each vertex carries only where it
+ * sits from the column, so the liner needs rows only to follow its curve, and none across its height. */
+function pools(s: number, at: (u: number) => [number, number], u0: number, u1: number, y0: number, y1: number, [u, y, pitch, n]: [number, number, number, number], { r }: { r: number }): Piece {
+  const nu = 12, ny = 1, pos: number[] = [], col: number[] = [], idx: number[] = [], R = r * pitch, cx = at(u)[0];
   for (let i = 0; i <= nu; i++) for (let j = 0; j <= ny; j++) {
-    const [x, z] = at(u0 + (u1 - u0) * i / nu), y = y0 + (y1 - y0) * j / ny;
-    const v = 1 + gain * centres.reduce((m, [cx, cy]) => Math.max(m, Math.exp(-((x - cx!) ** 2 + (y - cy!) ** 2) / (2 * r * r))), 0);
-    pos.push(x, y, z); col.push(v, v, v);
+    const [x, z] = at(u0 + (u1 - u0) * i / nu), yj = y0 + (y1 - y0) * j / ny;
+    pos.push(x, yj, z); col.push(1.3 * (x - cx) / R, (yj - y) / R, -n);
   }
   for (let i = 0; i < nu; i++) for (let j = 0; j < ny; j++) {
     const a = i * (ny + 1) + j, b = a + ny + 1;
@@ -2164,7 +2193,7 @@ function binPieces(id: GearId, bin: BinSheet): Record<string, Build> {
     const curve = Array.from({ length: n + 1 }, (_, i) => { const u = i / n; return [xt + (xf - xt) * u * u, z0 + (z1 - z0) * u]; });
     walls.pieces.push(slab("violet", [...curve, ...[...curve].reverse().map(([x, z]) => [x! + s * t, z!])], t, h - t));
     // the light through the brace's holes lands on the flare as a soft round pool beside each one, as the photo shows
-    walls.pieces.push(pools(s, (u) => [xt + (xf - xt) * u * u - s * 0.0008, z0 + (z1 - z0) * u], 0.2, 0.9, t, h - t, ys.map((y) => [0.55, cy + y]), POOL));
+    walls.pieces.push(pools(s, (u) => [xt + (xf - xt) * u * u - s * 0.0008, z0 + (z1 - z0) * u], 0.2, 0.9, t, h - t, [0.55, cy + ys[0]!, mm(bin.pitch), bin.holes], POOL));
     // the brace: 20 mm back from the front and turned toward the centre, its holes tall full ovals as seen from the
     // front (most of the brace's width, the sheet's height) with a 3 mm chamfer that catches the light all round, as
     // the photo's lit rims do (16 sides each, to stay in the triangle budget), and the fin behind its outer edge to the back

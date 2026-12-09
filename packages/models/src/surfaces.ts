@@ -10,7 +10,7 @@
 // Textures tile by metres: the gear's UVs are in metres across each face (gear.ts), and `tile` below is how many
 // metres one copy of a map covers. Meshes from elsewhere need UVs in metres too, or a `repeat` of their own.
 import * as THREE from "three";
-import { type GearLook, gearLook, RAMP } from "./gear.ts";
+import { type GearLook, gearLook, RAMP, shadeColor } from "./gear.ts";
 
 type Spec = {
   /** Metres one copy of the map covers. */
@@ -329,13 +329,13 @@ export function gearSurfaces(opts: SurfaceOptions): { look: GearLook; ready: Pro
   const flat = gearLook(), loader = opts.loader ?? new THREE.TextureLoader();
   const pick = (name: SurfaceName) => surface(name, { ...opts, loader });
   const parts = { paint: pick("plastic"), grille: pick("grille"), metal: pick("aluminium"), rubber: pick("rubber"), panel: pick("steel"), tolex: pick("tolex"), mesh: pick("mesh"), hex: pick("hex"), coat: pick("coat"), cheek: pick("cheek"), jet: pick("jet"), rig: pick("rig"), horn: pick("horn"), grime: pick("grime"), violet: pick("violet"), satin: pick("satin"), facet: pick("horn"), hollow: pick("satin"), shade: pick("violet"), turbo: pick("turbo") };
-  // the violet down a horn cell, darkened per vertex toward the throat (gear.ts's `fade`): its sheen too, or the sky's
-  // reflection washes the dark faces grey
+  // the violet down a horn cell, darkened per vertex toward the throat (gear.ts's `fade`), or lit in a flare's pools
+  // (`pools`): its sheen too, or the sky's reflection washes the dark faces grey
   const shade = parts.shade.material, coat = shade.onBeforeCompile;
   shade.vertexColors = true;
   shade.onBeforeCompile = (sh, r) => {
     coat.call(shade, sh, r);
-    sh.fragmentShader = put(sh.fragmentShader, "#include <lights_fragment_maps>", "#include <lights_fragment_maps>\n#if defined( RE_IndirectSpecular )\nradiance *= vColor.r * vColor.r;\n#endif");
+    sh.fragmentShader = put(put(sh.fragmentShader, "#include <color_fragment>", shadeColor()), "#include <lights_fragment_maps>", "#include <lights_fragment_maps>\n#if defined( RE_IndirectSpecular )\nradiance *= wShade * wShade;\n#endif");
   };
   const coatKey = shade.customProgramCacheKey.bind(shade);
   shade.customProgramCacheKey = () => `${coatKey()}-shade`;
