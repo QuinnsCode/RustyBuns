@@ -2104,14 +2104,14 @@ function f215Pieces(): Record<string, Build> {
 
 
 /** A folded-horn bin's numbers off its drawing, in mm: the brace's outer edge in from the outside and its width, its
- * holes (how many, their width and height, centre to centre), the strut's distance off the centre line, the tray's
+ * holes (how many, their width and height, centre to centre), the tray's
  * width, and the kidney handles' distance either side of half height. */
-type BinSheet = { braceIn: number; braceW: number; holes: number; holeW: number; holeH: number; pitch: number; strutX: number; trayW: number; handleGap: number };
+type BinSheet = { braceIn: number; braceW: number; holes: number; holeW: number; holeH: number; pitch: number; trayW: number; handleGap: number };
 
 /** The F221 (F221-F1-WD=T0119-00, DD=T0217-00): 1686 x 582 x 867, three tall ovals in each brace. */
-const F221: BinSheet = { braceIn: 465, braceW: 82, holes: 3, holeW: 45, holeH: 134, pitch: 171, strutX: 215, trayW: 480, handleGap: 105 };
+const F221: BinSheet = { braceIn: 465, braceW: 82, holes: 3, holeW: 45, holeH: 134, pitch: 171, trayW: 480, handleGap: 105 };
 /** The F218 MkII (F218_MK2-F1-WD=T0117-00, DD=T0209-00): 1326 x 496 x 723, four round holes in each brace. */
-const F218: BinSheet = { braceIn: 347, braceW: 78, holes: 4, holeW: 40, holeH: 76, pitch: 117, strutX: 166, trayW: 332, handleGap: 126 };
+const F218: BinSheet = { braceIn: 347, braceW: 78, holes: 4, holeW: 40, holeH: 76, pitch: 117, trayW: 332, handleGap: 126 };
 
 /** How bright a flare's light pools are at their centres (1 = the paint), and their soft radius in metres. */
 const POOL = { gain: 1.2, r: 0.042 };
@@ -2145,8 +2145,8 @@ function pools(s: number, at: (u: number) => [number, number], u0: number, u1: n
  * - cabinet: the open-fronted shell, the centre divider, the back
  * - horn walls: in each outer cell a curved wall sweeping from the outer front corner back to the throat behind the brace
  * - braces: a plate each side `braceIn` from the outside, its holes, a fin behind it
- * - channels: the driver channel each side of the divider, near black at the back, a strut down it, the tray across
- *   the middle, deep in
+ * - channels: the driver channel each side of the divider, near black at the back, a thin V brace across the two
+ *   high in the middle, deep in
  * - hardware: the drivers' access lids in both sides with their kidney handles, the four locator recesses in the top
  *   and locator feet under the bottom, the connector panel high on the back
  */
@@ -2170,7 +2170,7 @@ function binPieces(id: GearId, bin: BinSheet): Record<string, Build> {
     // the photo's lit rims do (16 sides each, to stay in the triangle budget), and the fin behind its outer edge to the back
     braces.pieces.push(brace(bx, cy, f - 0.02, bw, ih, ys, [bw * 0.78, Math.min(mm(bin.holeH), mm(bin.pitch) - 0.03)], -s * BRACE_TURN, 0.003, 16));
     braces.pieces.push(box("violet", [t, ih, f - 0.038 - zb], [outer - s * t / 2, cy, (f - 0.038 + zb) / 2]));
-    // the channel: near black at its back, a strut down it, the throat slot's dark back behind the horn wall
+    // the channel: near black at its back, the throat slot's dark back behind the horn wall
     chans.pieces.push(box("cavity", [Math.abs(inner) - t / 2, ih, 0.004], [(inner + s * t / 2) / 2, cy, zb + 0.003]));
     chans.pieces.push(box("cavity", [Math.abs(xt - outer), ih, 0.004], [(xt + outer) / 2, cy, zb + 0.003]));
     // the channel's floor, roof, divider and fin falling off to near black over the back two thirds, as the photo's
@@ -2178,17 +2178,10 @@ function binPieces(id: GearId, bin: BinSheet): Record<string, Build> {
     const cw = Math.abs(inner) - t / 2, cx = (inner + s * t / 2) / 2, zl = f - d / 3, ld = zl - zb, lz = (zl + zb) / 2, dark = (p: Piece) => fade(p, zl, zb, 0.06, 1);
     for (const y of [t + 0.0003, h - t - 0.0003]) chans.pieces.push(dark(sheet([cw, 0.0004, ld], [cx, y, lz])));
     chans.pieces.push(dark(sheet([0.002, ih, ld], [s * (t / 2 + 0.001), cy, lz])), dark(sheet([0.002, ih, ld], [outer - s * (t + 0.001), cy, lz])));
-    // the strut is a wide column, as the sheet's front view draws it (about 46 mm across) and the photo shows it, a
-    // pale strip deep in the dark channel; its bracket at the top is painted, not bare metal
-    chans.pieces.push(box("violet", [0.046, ih, 0.03], [s * mm(bin.strutX), cy, zb + d * 0.23], { bevel: 0.004 }));
-    chans.pieces.push(box("violet", [0.05, 0.03, 0.006], [s * mm(bin.strutX), h - t - 0.03, zb + d * 0.23 + 0.018], { bevel: 0.002 }));
-    // the tray: one half each side of the divider, its front edge swept back from the divider to the strut, so the
-    // photo's tray reads as a V pointing out of the box; a short shelf beside it, below on the left and above on the
-    // right (the sheet's front view)
-    const tw = mm(bin.trayW) / 2, zc = zb + d * 0.4, zo = zc - d * 0.14, deep = d * 0.22;
-    chans.pieces.push(slab("violet", [[s * t / 2, zc], [s * tw, zo], [s * tw, zo - deep], [s * t / 2, zc - deep]], cy - 0.007, cy + 0.007));
-    const sy = cy + s * mm(20);
-    chans.pieces.push(box("violet", [mm(128), 0.012, d * 0.16], [s * mm(160), sy, zb + d * 0.12], { bevel: 0.002 }));
+    // the brace across the channels: one thin flat strap each side of the divider, rising gently from the divider
+    // outward, so the pair reads as the photo's shallow V high in the middle; no straight bars or struts in view
+    const vs = mm(bin.trayW) * 0.36, va = 0.19, vl = vs / Math.cos(va), vy = t + ih * 0.6;
+    chans.pieces.push(box("violet", [vl, 0.012, 0.05], [s * (t / 2 + vs / 2), vy + vs * Math.tan(va) / 2, zb + d * 0.42], { rot: [0, 0, s * va] }));
   }
   // the access lids with their kidney handles, the locator recesses and feet, the connector panel
   for (const s of [-1, 1]) {
