@@ -39,4 +39,4 @@ test("eight probes pushing shots at once all land, nobody's folder dropped (#745
   expect(codes).toEqual(Array(8).fill(0));
   const want = Array.from({ length: 8 }, (_, i) => `race/${i}/after.png`).sort();
   expect(git("ls-tree", "-r", "--name-only", "shots").split("\n").sort()).toEqual(want);
-}, 60_000);
+}, 60_000); // slow: eight bun processes race git pushes with a growing random back-off
