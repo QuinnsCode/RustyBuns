@@ -1469,6 +1469,18 @@ The clipping diodes of Q Dist and Q Drive take a Schottky now, next to silicon, 
 
 </details>
 
+### Hear a Zener's breakdown in Q Dist and Q Drive
+
+The clipping diodes of Q Dist and Q Drive take a Zener pair too: two 2.7 V Zeners back to back in each socket. One breaks down while the other conducts forward, so the cut sits at about 3.2 V with 4 V in, just under the op-amp's own 4 V. It is the breakdown lesson's Zener, in a pedal you can play.
+
+<details><summary>More</summary>
+
+- The circuit solver (`packages/gear/src/circuit/mna.ts`) has a Zener now: a "D" part with `bv` (and `pair` for two back to back). It is built from the solver's offset diode, so the Newton loop has no new code and a board without a Zener plays and costs the same as before. A pair is two ports, not four: two junctions in series with the same current are one junction. The costs are on #7403.
+- The part is a BZB84-C2V7 dual Zener (`DIODE_PARTS` in `apps/fm-daw/src/circuit/tscircuit.ts`), `zener` in `CLIPPERS`. `qamp.swap("D1", "zener")` does it from a probe. The Rust solver has no Zener yet: `encodeNetlist` says so.
+- `packages/gear/test/zener.test.ts` clamps a Zener and a pair in a divider; `test/clipper-swaps.test.ts` checks the swap's cut and that stock Q Dist and Q Drive play as they did.
+
+</details>
+
 ### Learn how it works: op-amps, buffers, tone stacks, clipping and the pedal floor
 
 The Electrical engineering path reaches the gear you play, with five lessons: what an op-amp does, why pedals have buffers and how gain adds up, how a tone stack shapes the sound, where a pedal clips and why it sounds the way it does, and why the order of pedals matters. Each opens on a picture you can play with. An op-amp is a seesaw with a huge lever: its feedback holds the two inputs level while the output wave grows. A pickup sags under a load and goes dull on a long cable, then stands back up behind a buffer. Q Brit 3's tone stack bends under its real Bass, Mid and Treble knobs. One sine rises into Q Dist's diodes and Q Drive's, hard against soft, with the harmonics beside each. And Q Dist's blocks light up in turn, with the wave after each. The worked examples use our own boards' part values: Q Dist's gain of 100, its diodes' 0.64 V, the tone stack's 11.7 dB scoop, and 3.32 mA for each of our pedals.
