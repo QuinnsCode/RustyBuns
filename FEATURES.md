@@ -1186,6 +1186,18 @@ The Tour page "Wait, is that your robot?" is a jam with a robot drummer, a frien
 
 </details>
 
+### The Qollab Studio Tour: One account, every room.
+
+The Tour page "One account, every room." is a map of every place in Qollab Studio you can walk into: each app and each How it works path, as doors under Learn, Studio and Event. Tap a door to read what's behind it and open it. Play the map walks every door with a note each. Most doors open signed out. The two rooms you share with other people, the Playground and The Event, show a lock, and Show signed in opens both at once, as one eqosys sign-in does. Next, the Green Room's column is shown on a phone and a laptop: open or star an app on one, and the other follows, because the layout is kept on your account. Then the page walks into a jam (the 3D room), a lesson (the amp, heard as you turn its gain) and an event (a stack on a stage). It ends at the front door.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/one-account.ts`. The map is the Learn figure `room-map` (`src/learn/figures/room-map.ts`): its doors are `PATHS` and `HOW_IT_WORKS` from `src/paths.ts`, each app with its Green Room rune (`src/runes.ts`), and the locks are each path's `signIn`. Show signed in is a demo: it does not sign you in. Presets: `data-lane="all|learn|studio|event|locked"` and `data-signed="1"`. The host's `data-signed` and `data-picked` read the state back.
+- The column is the Learn figure `green-column` (`src/learn/figures/green-column.ts`), on the Green Room's own `appsIn`, `opened`, `starred` and `layoutOf` (`src/green-room-layout.ts`). The trip between the two screens stays in the page; the real one goes through `/layout`. Presets: `data-mode="open|star"` and `data-start`. The host's `data-recent` and `data-favorites` read the state back.
+- The jam, lesson and event stops reuse `riff-five`, `amp-hear` and `stack-stage`. The journey test is `test/tour-one-account.test.ts`.
+
+</details>
+
 ### Learn Explore: What's inside a part
 
 Learn's first Explore track, for kids to high school: five short lessons, each built round one toy you play with. Push electrons round a loop of wire and light a lamp. Put copper, silicon or plastic between a battery's ends and see which lets electrons through. Warm silicon, or swap in phosphorus or boron, and watch electrons and holes get loose. Light an LED the right way round, then turn it round and it stays dark. Turn up a drive pedal's diodes on a guitar-like wave and hear it distort. Short words, no formulas, every picture that is not to scale says so, and each lesson ends with "Want the real version?", a link to the full lesson it is the young twin of. No account needed.
