@@ -2113,6 +2113,31 @@ const F221: BinSheet = { braceIn: 465, braceW: 82, holes: 3, holeW: 45, holeH: 1
 /** The F218 MkII (F218_MK2-F1-WD=T0117-00, DD=T0209-00): 1326 x 496 x 723, four round holes in each brace. */
 const F218: BinSheet = { braceIn: 347, braceW: 78, holes: 4, holeW: 40, holeH: 76, pitch: 117, strutX: 166, trayW: 332, handleGap: 126 };
 
+/** How bright a flare's light pools are at their centres (1 = the paint), and their soft radius in metres. */
+const POOL = { gain: 1.2, r: 0.042 };
+
+/** A thin liner on a curved wall, `at(u)` its (x, z) from `u0` to `u1`, from `y0` to `y1`, lit brighter in soft round
+ * pools at each `[u, y]` of `spots` (the vertex shade over 1), round as seen from the front, as light falling through a brace's holes. */
+function pools(s: number, at: (u: number) => [number, number], u0: number, u1: number, y0: number, y1: number, spots: number[][], { gain, r }: { gain: number; r: number }): Piece {
+  const nu = 12, ny = 22, pos: number[] = [], col: number[] = [], idx: number[] = [];
+  const centres = spots.map(([u, y]) => [at(u!)[0], y!]);
+  for (let i = 0; i <= nu; i++) for (let j = 0; j <= ny; j++) {
+    const [x, z] = at(u0 + (u1 - u0) * i / nu), y = y0 + (y1 - y0) * j / ny;
+    const v = 1 + gain * centres.reduce((m, [cx, cy]) => Math.max(m, Math.exp(-((x - cx!) ** 2 + (y - cy!) ** 2) / (2 * r * r))), 0);
+    pos.push(x, y, z); col.push(v, v, v);
+  }
+  for (let i = 0; i < nu; i++) for (let j = 0; j < ny; j++) {
+    const a = i * (ny + 1) + j, b = a + ny + 1;
+    idx.push(...(s > 0 ? [a, b, a + 1, b, b + 1, a + 1] : [a, a + 1, b, b, a + 1, b + 1]));
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return { geo: geo.toNonIndexed(), slot: "shade" };
+}
+
 /**
  * A Funktion-One horn bass bin as its drawings show it and it is built, piece by piece (no maker's name): a long low
  * box of 18 mm ply in textured violet paint, mirrored about a centre divider. The F221 and the F218 MkII are the same
@@ -2133,13 +2158,15 @@ function binPieces(id: GearId, bin: BinSheet): Record<string, Build> {
   cab.pieces.push(box("violet", [t, ih, d - back], [0, cy, back / 2]));
   for (const s of [-1, 1]) {
     const bx = s * (w / 2 - mm(bin.braceIn) - bw / 2), inner = bx - s * bw / 2, outer = bx + s * bw / 2;
+    const ys = Array.from({ length: bin.holes }, (_, k) => (k - (bin.holes - 1) / 2) * mm(bin.pitch));
     // the horn wall: x(u) = throat + (mouth - throat) u^2 from the back (u = 0) to the front (u = 1)
     const xf = s * (w / 2 - t), xt = outer + s * mm(60), z0 = zb + 0.005, z1 = f - 0.002, n = 12;
     const curve = Array.from({ length: n + 1 }, (_, i) => { const u = i / n; return [xt + (xf - xt) * u * u, z0 + (z1 - z0) * u]; });
     walls.pieces.push(slab("violet", [...curve, ...[...curve].reverse().map(([x, z]) => [x! + s * t, z!])], t, h - t));
+    // the light through the brace's holes lands on the flare as a soft round pool beside each one, as the photo shows
+    walls.pieces.push(pools(s, (u) => [xt + (xf - xt) * u * u - s * 0.0008, z0 + (z1 - z0) * u], 0.2, 0.9, t, h - t, ys.map((y) => [0.55, cy + y]), POOL));
     // the brace: 20 mm back from the front and turned toward the centre, its round holes (the drawing's ovals seen at
     // the turn), and the fin behind its outer edge to the back
-    const ys = Array.from({ length: bin.holes }, (_, k) => (k - (bin.holes - 1) / 2) * mm(bin.pitch));
     braces.pieces.push(brace(bx, cy, f - 0.02, bw, ih, ys, Math.min(mm(bin.holeH), bw / Math.cos(BRACE_TURN) - 0.03), -s * BRACE_TURN));
     braces.pieces.push(box("violet", [t, ih, f - 0.038 - zb], [outer - s * t / 2, cy, (f - 0.038 + zb) / 2]));
     // the channel: near black at its back, a strut down it, the throat slot's dark back behind the horn wall
