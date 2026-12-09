@@ -1,7 +1,7 @@
 // The trailer's score (#7534): a Qollab Studio project made from a cut of the scene list (scenes.ts), played by the
 // app's own sounds (src/sounds.ts, the drum kit in src/presets.ts) and rendered offline by its own engine
 // (src/engine/offline.ts). Solemn, in D minor at the scene list's tempo: low drones and a slow-rising pulse from the
-// first beat, and each layer as it fills the screen adds one voice (VOICES, in order). The Studio swells; the Event
+// first beat, and each layer as it fills the screen adds one voice (VOICES, in order). The player in the studio swells; the Desert Gathering
 // opens out wide into D major. Every note is placed from the cut's cues, so a re-cut layer re-times the music.
 import { P } from "../../engine/params.ts";
 import { demoProject, KIT } from "../../presets.ts";

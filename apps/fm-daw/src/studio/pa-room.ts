@@ -150,7 +150,7 @@ export function paSpeakers(def: StudioDef): Speaker[] {
 export const paSources = (def: StudioDef): Source[] => paSpeakers(def).flatMap(boxesOf);
 /** The PA's boxes as both harnesses show them (qrooms.pa() and qjam.state().pa, #6020): where each stands and points, and how loud it goes. */
 export const paBoxes = (def: StudioDef) => paSources(def).map((s) => ({ at: [s.pos.x, s.pos.y, s.pos.z].map((v) => +v.toFixed(2)), yaw: +s.yaw.toFixed(3), pitch: +s.pitch.toFixed(3), maxSpl: s.speaker.maxSpl }));
-const boxesOf = (sp: Speaker): Source[] => sp.boxes ?? [source(DEFAULT_TOP, { x: sp.at[0], y: HORN_Y, z: sp.at[1] }, { yaw: sp.yaw })];
+export const boxesOf = (sp: Speaker): Source[] => sp.boxes ?? [source(DEFAULT_TOP, { x: sp.at[0], y: HORN_Y, z: sp.at[1] }, { yaw: sp.yaw })];
 
 /**
  * The amp channels the room's PA runs on: the boxes standing alone (a bar pair, a club's powered tops: gear's
@@ -364,11 +364,21 @@ export class PaRoom {
   /** Silence the whole PA (tuned in to another stage, hear.ts), or bring it back. */
   mute(silent: boolean) {
     if (silent === this.silent) return;
-    this.silent = silent; this.input.gain.setTargetAtTime(silent ? 0 : 1, this.ctx.currentTime, 0.02);
+    this.silent = silent; this.input.gain.setTargetAtTime(silent ? 0 : this.part, this.ctx.currentTime, 0.02);
   }
   /** Whether it is silenced now. */
   muted(): boolean { return this.silent; }
   private silent = false;
+  /** This stage's share of the grounds (hear.ts stageMix, #7574), 0 to 1; 1 on a grounds with one stage or tuned in. */
+  share(part: number) {
+    if (Math.abs(part - this.part) < 1e-3) return;
+    this.part = part;
+    // a slow glide: a step's change in the mix is a crossfade, not a jump
+    if (!this.silent) this.input.gain.setTargetAtTime(part, this.ctx.currentTime, 0.3);
+  }
+  /** The share as set. */
+  shared(): number { return this.part; }
+  private part = 1;
 
   /** The speakers as you hear them now, for the harness. */
   state() {

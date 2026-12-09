@@ -14,11 +14,11 @@ import { thingBox, type Spot, type StudioDef } from "./room.ts";
 /** A made synth's footprint in front of its seat: the widest the model grows (61 keys), so every seed fits. */
 export const MADE_THING = { w: 1.1, d: 0.45, h: 0.95, ahead: 0.5, color: "#2a2c30" };
 
-/** The room with its made instruments, each a keys seat at its own track. */
+/** The room with its made instruments, each a keys seat at its own track, and what the sesh has added to it (solid in 3D). */
 export function roomWith(def: StudioDef, p: Project | null): StudioDef {
-  const made = p?.instruments ?? [];
-  if (!made.length) return def;
-  return { ...def, spots: [...def.spots.filter((s) => !made.some((m) => m.id === s.id)), ...made.map(madeSpot)] };
+  const made = p?.instruments ?? [], added = p?.added ?? [];
+  if (!made.length && !added.length) return def;
+  return { ...def, spots: [...def.spots.filter((s) => !made.some((m) => m.id === s.id)), ...made.map(madeSpot)], ...(added.length ? { added } : {}) };
 }
 
 export const madeSpot = (m: Instrument): Spot => ({

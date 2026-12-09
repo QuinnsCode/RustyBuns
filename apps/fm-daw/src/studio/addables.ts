@@ -3,14 +3,14 @@
 // there that opens the app's full page. What's added is the sesh's (`Project.added`, the `added` edit), so everyone in
 // the room sees it and anyone playing can take it away again. Every thing is open to everyone for now (tiers later).
 // Pure and light, guards only: project.ts, the join (src/join-picks.ts uses these ids) and the World all read it.
-import { arr, num, obj, oneOf, str, type Of } from "@rustybuns/util/guard";
+import { arr, num, obj, oneOf, opt, str, type Of } from "@rustybuns/util/guard";
 import type { PathId } from "../paths.ts";
 import { ROOM_M } from "../studio.ts";
 
 /** Every thing's id, the join's checklist ids (src/join-picks.ts PICKS). */
 export const ADDABLE_IDS = [
   "drum-machine", "sampler", "keys", "bass-synth", "kit", "decks", "speaker-stack", "amp-pedals", "synth-wall",
-  "mixing-desk", "monitors", "mic", "qdaw-screen", "qamps-screen", "qdjs-screen", "planner-screen", "cameras-lights",
+  "mixing-desk", "monitors", "mic", "qdaw-screen", "qamps-screen", "qdjs-screen", "planner-screen", "cameras-lights", "video-screen", "video-wall",
 ] as const;
 export type AddableId = (typeof ADDABLE_IDS)[number];
 export const FORMS = ["3d", "app"] as const;
@@ -27,6 +27,8 @@ export interface Addable {
   model?: true;
   /** The app its screen opens, when it can be a screen. */
   app?: AppScreen;
+  /** A screen that plays a video for the room (video-screen.ts, #7569): on a stand, or wall-size. */
+  video?: "stand" | "wall";
 }
 
 const QDAW: AppScreen = { name: "QDAW", path: "daw", href: "/desk" };
@@ -51,6 +53,8 @@ export const ADDABLES: Record<AddableId, Addable> = {
   "qdjs-screen": { id: "qdjs-screen", name: "QDJs screen", icon: "headphones", app: QDJS },
   "planner-screen": { id: "planner-screen", name: "Event Planner screen", icon: "calendar", app: { name: "Event Planner", path: "planner", href: "/rooms.html" } },
   "cameras-lights": { id: "cameras-lights", name: "Cameras and lights", icon: "camera", model: true },
+  "video-screen": { id: "video-screen", name: "Video screen", icon: "monitor-play", model: true, video: "stand" },
+  "video-wall": { id: "video-wall", name: "Video wall", icon: "tv", model: true, video: "wall" },
 };
 
 /** A thing's forms, 3D first. */
@@ -58,6 +62,17 @@ export const formsOf = (a: Addable): Form[] => [...(a.model ? ["3d" as const] : 
 
 /** At most this many things added to one room: the oldest goes when there'd be more. */
 export const MAX_ADDED = 24;
+
+/**
+ * What a video screen plays, the same for everyone in the room (video-screen.ts): a YouTube id or a video file's
+ * address, the room's clock (ms) when its second 0 was (or would have been) on, and where it stopped when paused.
+ */
+export const ScreenVideo = obj({
+  src: str(400, { min: 1 }),
+  from: num(0, 1e15),
+  paused: opt(num(0, 1e7)),
+});
+export type ScreenVideo = Of<typeof ScreenVideo>;
 
 /** One thing added to the room: which, as what, where it stands (x, z in metres) and the way its front faces (yaw 0 faces -z). */
 export const Added = obj({
@@ -67,6 +82,8 @@ export const Added = obj({
   form: oneOf(FORMS),
   at: arr(num(-ROOM_M, ROOM_M), 2, { min: 2 }),
   yaw: num(-Math.PI * 2, Math.PI * 2),
+  /** A video screen's video, once someone picked one. */
+  video: opt(ScreenVideo),
 });
 export type Added = Of<typeof Added>;
 export const AddedList = arr(Added, MAX_ADDED, { drop: true });

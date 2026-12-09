@@ -4,7 +4,7 @@
 // read that repo (anyone else sees the alt text).
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, extname, join } from "node:path";
 import { MANUAL_REPO } from "./manual-runs-lib.ts";
 
 const BRANCH = "shots";
@@ -32,11 +32,12 @@ export function pushShots(files: string[], folder: string, remote = `https://git
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
-/** The PR body's lines for the PNGs pushed to `folder`; a new app has no before.png. */
+/** The PR body's lines for the pictures pushed to `folder`, each linked by its own name and extension (#7597);
+ *  a new app has no before.png. */
 export function shotsMarkdown(folder: string, files: string[]) {
-  const names = files.map((f) => basename(f, ".png"));
-  const img = (n: string) => `![${n}](https://github.com/${MANUAL_REPO}/blob/${BRANCH}/${folder}/${n}.png?raw=true)`;
+  const names = files.map((f) => basename(f, extname(f)));
+  const img = (f: string, i: number) => `![${names[i]}](https://github.com/${MANUAL_REPO}/blob/${BRANCH}/${folder}/${basename(f)}?raw=true)`;
   const row = (cells: string[]) => `| ${cells.join(" | ")} |`;
-  return ["## Before / after", "", row(names), row(names.map(() => "---")), row(names.map(img)), "",
+  return ["## Before / after", "", row(names), row(names.map(() => "---")), row(files.map(img)), "",
     `These load only for people who can read \`${MANUAL_REPO}\`.`].join("\n");
 }
