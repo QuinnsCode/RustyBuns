@@ -244,3 +244,14 @@
 /* the Colours dialog: the scheme picker (src/scheme-picker.ts) */
 #green .gr-scheme { width: min(520px, calc(100vw - 24px)); }
 #green .gr-scheme .body { padding: 4px 20px 20px; }
+
+/* Back to the room you were last in (#7532): one big card, what's new since under it, above the rest of Home */
+.gr-back { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
+.gr-back[hidden] { display: none; }
+.gr-back .gr-place.big .shot { aspect-ratio: 32 / 9; }
+@media (max-width: 520px) { .gr-back .gr-place.big .shot { aspect-ratio: 16 / 9; } }
+.gr-back .load { opacity: 1; background: var(--qs-accent); color: var(--qs-on-accent); border-color: transparent; }
+.gr-since { padding: 14px 20px; gap: 6px; }
+.gr-since h3 { font-size: 15px; }
+.gr-since ul { padding-left: 18px; }
+.gr-since li { display: list-item; list-style: disc outside; font-size: 14px; color: var(--soft); }

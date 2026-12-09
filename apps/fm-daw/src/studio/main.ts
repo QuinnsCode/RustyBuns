@@ -18,6 +18,7 @@ import { APP, EQOSYS, SIGN_IN_FROM, eqosysAvatar, eqosysKept, saveEqosysAvatar }
 import { mountWay } from "../way.ts";
 import { mountYou, type Section } from "../you-menu.ts";
 import { joinOnce } from "../join-flow.ts";
+import { setYou, youOnAccount } from "../you-keep.ts";
 import { characterDialog } from "./character.ts";
 import { FOLLOW_MS, invitedWords, LiveParty, partyFollow, partyFrom } from "./party.ts";
 import { getJson } from "@rustybuns/util/http";
@@ -2157,6 +2158,9 @@ $("invite").addEventListener("click", () => {
     () => { flash = { text: "Copy didn't work: the link is in the address bar", until: performance.now() + 2500 }; });
 });
 if (here) saveRecent(remember(loadRecent(), { room: here.room, name: here.name, studio: here.studio, mine: false, at: Date.now() }));
+// the room you're in goes on your account for the Green Room's "Back to" card (../green-room.ts, #7532); only once the
+// account has answered, so a fresh browser's blank settings never win over the ones kept there
+if (here) { const last = { room: here.room, studio: here.studio, name: here.name, at: Date.now() }; void youOnAccount(token, eq.ready).then((ok) => { if (ok) setYou({ last }); }); }
 // back from eqosys: the invite's room came along as `then`, so open it signed in (a fresh page, so the socket carries the token)
 void signInBack.then((back) => {
   if (back?.login) { if (back.then.startsWith("?")) location.replace(`${location.pathname}${back.then}`); else location.reload(); return; }
