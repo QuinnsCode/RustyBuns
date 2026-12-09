@@ -5,7 +5,7 @@ import { load, openTab, until as pageUntil } from "../../../scripts/chrome.ts";
 import { modeClusters, modeHint, modeLevel, roomModes, schroeder } from "../src/studio/sound.ts";
 import { chrome, hasChrome, useBrowser, vite } from "./browser-kit.ts";
 
-setDefaultTimeout(120_000); // vite serves the builder cold in headless Chrome
+setDefaultTimeout(120_000); // slow: vite serves the builder cold in headless Chrome
 useBrowser();
 
 test("a 5 × 4 × 3 m room rings first at 34.3, 42.9 and 57.2 Hz, and a cube stacks its modes", () => {
