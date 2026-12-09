@@ -1461,6 +1461,18 @@ The first time a new account opens the Green Room or the studio door, Qollab Stu
 
 </details>
 
+### Coming back opens on the room you were last in
+
+When you come back to the Green Room, you get no questions. Home opens on one big **Back to** card with the room you were last in, its picture and **Go in**. Under it, at most three short lines say what changed since you were last there: a friend who asked you into a room, or a new ready-made room. The rest of Home stays under it.
+
+<details><summary>More</summary>
+
+- The jam room keeps the room you are in as `last` in your You record (`apps/fm-daw/src/you.ts`), on your account, so the card follows you to another computer. It writes it only after your account has answered, so a fresh browser never overwrites your settings.
+- The lines come from `src/since.ts`: your eqosys friends' invites, and `ROOMS_ADDED` (a new ready-made room goes on top of that list with the day it came). Takes kept by someone and events you RSVPed to need a feed from the account first (#7541).
+- `qgreen.state().back` is the probe handle. `test/back-to-journey.test.ts` makes a first visit, walks into a room, and comes back to the card.
+
+</details>
+
 ### The studio room shows one thing at a time; the logo holds the menus
 
 In the studio room, walking around shows only the Qollab logo at the top left, the faces of who is here and your You chip at the top right, and one prompt at the bottom ("E or click: sit at the bass synth"). Press the logo to open one panel with everything else: the apps as candy bars, this room's tools (Sources, Mixer, Decks, Mic, Guitar), Keep that and Record, the room switch, the Green Room and search, then Sound, Settings and Keys. Esc or a click on the room closes it. Sit at an instrument and a small dock comes up at the bottom with the instrument's name, your mic and guitar, the instrument's own button and Keep that / Record. Stand up and it goes.
