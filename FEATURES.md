@@ -1152,6 +1152,17 @@ The Tour page "Stack it" lets you wire a speaker stack and then stand in front o
 
 </details>
 
+### The Qollab Studio Tour: Decks
+
+The Tour page "Decks" shows how a DJ mix works, with two decks you drive on the page. Each deck plays one of the studio decks' demo tracks, and the beat finder hears 124 and 128 BPM. Both tracks scroll past one playhead with their beats marked, so you can see them drift apart. Move B's tempo fader, nudge it, or press Sync B to A, and the middle shows how many milliseconds apart the kicks land. Slide the crossfader (Smooth or Cut), swap the lows and highs between decks, and jump on B's hot cues at bars 1, 5 and 9 without losing the beat. Nothing plays until you tap Play the decks. The page ends in the decks' guided "Mix two tracks" lesson.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/decks.ts`. Every demo is the Learn figure `deck-mix` (`src/learn/figures/deck-mix.ts`), built on the decks' own parts: `demoTrack`, `detectGrid` (scanned at 48 kHz, where its 10 ms hops come out whole), `syncRate`, `phaseJump`, `snap`, `crossfade` and the mixer's `BANDS` and `bandDb` shelves. The tempo fader is a playback rate, so the pitch moves with it, as on a turntable.
+- Presets: `data-show` (all, tempo, match, xf, eq, cue), `data-pitch`, `data-sync`, `data-xf`, `data-curve`, `data-a-low` and `data-b-low`. `data-state` reads them back, and `data-apart` gives B's beat against A's in ms. The journey test is `test/tour-decks.test.ts`.
+
+</details>
+
 ### Tour: Why it sounds like that
 
 A Tour page about an amp's voice: soft and hard clipping, the tone stack, and the tube output stage. For each one you bend a curve with a knob, then hear it on a real tube amp. The amp is Q Amp's own Q Brit 3 or Q Triple head, worked out sample by sample: a guitar riff goes through its tubes, tone stack, power tubes and cabinet. Tap Play, turn Gain, and the held note grows corners and its overtones climb. Turn Bass, Mid or Treble and the bars bend the way the tone curve did. Turn up Master at low gain and the level stops climbing as the power tubes run out of swing. It ends with "Open Q Amp". Open it at `/tour.html?page=why-it-sounds` or from the Tour's index.
