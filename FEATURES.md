@@ -1270,6 +1270,19 @@ The Tour page "Quantum, honestly." is for the curious: the quantum rules under e
 
 </details>
 
+### The Qollab Studio Tour: The whole chain on one page
+
+The Tour page "The whole chain on one page" is the front door of the Tour: one zoomable map from a single electron to a crowd at a festival. It has eleven stops along the way: an electron, an atom, silicon, a junction, a transistor, a circuit, a board, a pedal, an amp and a stack, a room, and the crowd. Each stop holds every Tour page and every Learn lesson about that size of thing, and each one is a link. Drag the map, pinch it or use the buttons to zoom, and tap a stop's name to fly into it. Zoomed out, a stop shows its name and how many pages and lessons it holds. An electron runs along the path, and Play the chain makes a note at each stop as it passes. The note starts as a plain tone at the electron and grows richer up to the crowd, where a cheer joins in. Nothing plays before that tap. Below the map, five stops show the same chain live: the zoom down to one electron, the pedal you stomp, one riff seen five ways, a song in a bedroom and on a festival field, and every door one account opens. The page ends at "Quantum to stage". Open it at `/tour.html?page=whole-chain` or as the first card on the Tour's index.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/whole-chain.ts` (order −1, so it comes first on the index). Its stops are figures that already exist: `electron-zoom`, `pedal-play`, `riff-five`, `room-hear` and `room-map`, each linking to the Tour page it comes from.
+- The new figure is `chain-map` (`src/learn/figures/chain-map.ts`). Nothing on it is a hand-copied list. The Tour pages come from `TOUR` (the Tour's own `import.meta.glob`), and the lessons come from every `LEARN_PATHS` path (the set-up course, How it works and Explore). A page or lesson added later shows up by itself. `stopOf` places each one by the words in its title (counted three times) and its description, against each stop's word list. A short `PLACED` list covers the few titles that point two ways.
+- Presets: `data-stop="<stop id>"` starts flown into that stop. The host's `data-zoom`, `data-stop`, `data-far` and `data-sound` give the state. A plain mouse wheel scrolls the page; Ctrl or a trackpad pinch zooms. The map's keys are + and −, the arrows and 0 (whole chain), and tabbing to a link flies to its stop.
+- The journey test is `test/tour-whole-chain.test.ts`.
+
+</details>
+
 ### Learn Explore: What's inside a part
 
 Learn's first Explore track, for kids to high school: five short lessons, each built round one toy you play with. Push electrons round a loop of wire and light a lamp. Put copper, silicon or plastic between a battery's ends and see which lets electrons through. Warm silicon, or swap in phosphorus or boron, and watch electrons and holes get loose. Light an LED the right way round, then turn it round and it stays dark. Turn up a drive pedal's diodes on a guitar-like wave and hear it distort. Short words, no formulas, every picture that is not to scale says so, and each lesson ends with "Want the real version?", a link to the full lesson it is the young twin of. No account needed.

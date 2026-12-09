@@ -97,6 +97,8 @@ export const FIGURES = {
   "deck-mix": () => import("./deck-mix.ts"),
   // the Tour (#7509): an electron at a wall, each one through a click, for "Quantum, honestly."
   "tunnel-hear": () => import("./tunnel-hear.ts"),
+  // the Tour (#7509): one zoomable map from the electron to the crowd, every Tour page and lesson at its stop, for "The whole chain on one page"
+  "chain-map": () => import("./chain-map.ts"),
   "pedal-flow": () => import("./pedal-flow.ts"),
   "solder-joint": () => import("./solder-joint.ts"),
   "board-probe": () => import("./board-probe.ts"),
