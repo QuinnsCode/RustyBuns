@@ -2145,11 +2145,18 @@ function binPieces(id: GearId, sheet: BinSheet): Record<string, Build> {
     // the channel: near black at its back, a strut down it, the throat slot's dark back behind the horn wall
     chans.pieces.push(box("cavity", [Math.abs(inner) - t / 2, ih, 0.004], [(inner + s * t / 2) / 2, cy, zb + 0.003]));
     chans.pieces.push(box("cavity", [Math.abs(xt - outer), ih, 0.004], [(xt + outer) / 2, cy, zb + 0.003]));
-    chans.pieces.push(box("violet", [0.022, ih, 0.022], [s * mm(sheet.strutX), cy, zb + d * 0.23], { bevel: 0.004 }));
-    chans.pieces.push(box("metal", [0.05, 0.03, 0.006], [s * mm(sheet.strutX), h - t - 0.03, zb + d * 0.23 + 0.012], { bevel: 0.002 }));
+    // the strut is a wide column, as the sheet's front view draws it (about 46 mm across) and the photo shows it, a
+    // pale strip deep in the dark channel; its bracket at the top is painted, not bare metal
+    chans.pieces.push(box("violet", [0.046, ih, 0.03], [s * mm(sheet.strutX), cy, zb + d * 0.23], { bevel: 0.004 }));
+    chans.pieces.push(box("violet", [0.05, 0.03, 0.006], [s * mm(sheet.strutX), h - t - 0.03, zb + d * 0.23 + 0.018], { bevel: 0.002 }));
+    // the tray: one half each side of the divider, its front edge swept back from the divider to the strut, so the
+    // photo's tray reads as a V pointing out of the box; a short shelf beside it, below on the left and above on the
+    // right (the sheet's front view)
+    const tw = mm(sheet.trayW) / 2, zc = zb + d * 0.4, zo = zc - d * 0.14, deep = d * 0.22;
+    chans.pieces.push(slab("violet", [[s * t / 2, zc], [s * tw, zo], [s * tw, zo - deep], [s * t / 2, zc - deep]], cy - 0.007, cy + 0.007));
+    const sy = cy + s * mm(20);
+    chans.pieces.push(box("violet", [mm(128), 0.012, d * 0.16], [s * mm(160), sy, zb + d * 0.12], { bevel: 0.002 }));
   }
-  // the tray across both channels at half height, deep in
-  chans.pieces.push(box("violet", [mm(sheet.trayW), 0.014, d * 0.32], [0, cy, zb + d * 0.16], { bevel: 0.003 }));
   // the access lids with their kidney handles, the locator recesses and feet, the connector panel
   for (const s of [-1, 1]) {
     hw.pieces.push(box("knob", [0.002, h - mm(60), d - mm(110)], [s * (w / 2 + 0.0008), cy, -mm(15)], { bevel: 0.0008 }));
