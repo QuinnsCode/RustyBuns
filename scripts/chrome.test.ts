@@ -98,7 +98,7 @@ test("a DevTools socket that refuses at first, then opens, connects", async () =
   const port = await freePort();
   let up: ReturnType<typeof Bun.serve> | undefined;
   const later = setTimeout(() => {
-    up = Bun.serve({ hostname: "127.0.0.1", port, fetch: (req, srv) => (srv.upgrade(req) ? undefined : new Response("no", { status: 400 })), websocket: { message() {} } });
+    up = Bun.serve({ hostname: "127.0.0.1", port, fetch: (req, srv) => (srv.upgrade(req, { data: undefined }) ? undefined : new Response("no", { status: 400 })), websocket: { message() {} } });
   }, 700);
   try {
     const cdp = await Cdp.open(`ws://127.0.0.1:${port}/devtools/browser/x`, 5000);
