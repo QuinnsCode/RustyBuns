@@ -13,7 +13,8 @@ test("place the mic out front, run pink noise and step the sub delay until the s
   walkTo(w, 1.8, 3.2);
   expect(w.you.z).toBeLessThan(4);
   expect(placeMic(w, t)).toEqual({ ok: false, why: "out front: on the stage the mic hears the band, not the PA" });
-  walkTo(w, 1.8, 7.5);
+  // On the centre line, where the left and right stacks arrive together and don't comb at the crossover.
+  walkTo(w, 0, 7.5);
   expect(placeMic(w, t)).toEqual({ ok: true });
   expect(measure(w, t)).toBeNull();
 

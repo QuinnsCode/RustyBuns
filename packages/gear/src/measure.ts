@@ -72,7 +72,7 @@ export function transfer(rig: Rig, mic: Point, opts: { only?: readonly number[];
   const room = opts.room ?? OPEN_AIR, hz = sweep(20, 20000, opts.perOctave ?? 24), half = 1 / (2 * (opts.smooth ?? 6)), t0 = firstArrivalMs(rig, mic);
   const raw = hz.map((f) => pressureAt(rig, mic, f, opts.only, t0)), noise = Math.pow(10, room.noiseDb / 10);
   const out: Transfer = { hz, magDb: [], phaseDeg: [], coherence: [] };
-  hz.forEach((f, i) => {
+  hz.forEach((f) => {
     let re = 0, im = 0, p = 0, d = 0, n = 0;
     for (let j = 0; j < hz.length; j++) {
       if (Math.abs(Math.log2(hz[j]! / f)) > half + 1e-9) continue;
