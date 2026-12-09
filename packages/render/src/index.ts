@@ -51,9 +51,35 @@ export async function open(url: string, opts: OpenOptions = {}): Promise<Page> {
   const local = pathToFileURL(modules).href;
   let here = url;
 
+  // Once closed, the page's own work stops for good: its timers are cleared and a fetch still in
+  // flight never settles, so none of its code runs after its globals are gone (#7347).
+  let closed = false;
+  const gate = <T>(p: Promise<T>) => new Promise<T>((ok, fail) => void p.then((v) => closed || ok(v), (e) => closed || fail(e)));
+  const bunSetTimeout = globalThis.setTimeout, bunSetInterval = globalThis.setInterval, bunSetImmediate = globalThis.setImmediate;
+  const timers = new Set<ReturnType<typeof bunSetTimeout> | ReturnType<typeof bunSetInterval>>();
+  const immediates = new Set<ReturnType<typeof bunSetImmediate>>();
+  const run = (fn: unknown, rest: unknown[]) => { if (!closed && typeof fn === "function") fn(...rest); };
+  // Bun's own handles, so the page's clearTimeout and clearInterval still work on them.
+  const pageSetTimeout = (fn: unknown, ms?: number, ...rest: unknown[]) => {
+    const h = bunSetTimeout(() => { timers.delete(h); run(fn, rest); }, ms);
+    timers.add(h);
+    return h;
+  };
+  const pageSetInterval = (fn: unknown, ms?: number, ...rest: unknown[]) => {
+    const h = bunSetInterval(() => run(fn, rest), ms);
+    timers.add(h);
+    return h;
+  };
+  const pageSetImmediate = (fn: unknown, ...rest: unknown[]) => {
+    const h = bunSetImmediate(() => { immediates.delete(h); run(fn, rest); });
+    immediates.add(h);
+    return h;
+  };
+
   // The page's fetch: relative to the page, carrying the session, and a module's own
   // `new URL("x.wasm", import.meta.url)` points back at the server it came from.
-  const pageFetch = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+  const pageFetch = (input: string | URL | Request, init?: RequestInit): Promise<Response> => gate(request(input, init));
+  const request = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     let req = input instanceof Request ? new Request(input, init) : new Request(new URL(String(input).replace(local, origin), here), init);
     if (new URL(req.url).origin === origin) {
       const headers = new Headers(req.headers);
@@ -68,7 +94,7 @@ export async function open(url: string, opts: OpenOptions = {}): Promise<Page> {
       jar.set(kv.slice(0, i).trim(), kv.slice(i + 1));
     }
     const to = res.headers.get("location");
-    if (res.status >= 300 && res.status < 400 && to) return pageFetch(new URL(to, req.url).href);
+    if (res.status >= 300 && res.status < 400 && to) return request(new URL(to, req.url).href);
     return res;
   };
 
@@ -99,7 +125,7 @@ export async function open(url: string, opts: OpenOptions = {}): Promise<Page> {
     for (const k of Object.getOwnPropertyNames(o)) if (/^[a-z]/.test(k) && (FORWARD.has(k) || !(k in g))) lower.add(k);
   for (const k of ["window", "self", "globalThis", "fetch", "constructor"]) lower.delete(k);
   const upper = Object.getOwnPropertyNames(window).filter((k) => /^[A-Z]/.test(k) && !KEEP.has(k) && dom(k));
-  const names = [...upper, ...lower, "window", "self", "fetch"].filter((k) => Object.getOwnPropertyDescriptor(g, k)?.configurable !== false);
+  const names = [...upper, ...lower, "window", "self", "fetch", "setTimeout", "setInterval", "setImmediate"].filter((k) => Object.getOwnPropertyDescriptor(g, k)?.configurable !== false);
   const saved = new Map(names.map((k) => [k, Object.getOwnPropertyDescriptor(g, k)] as const));
   const set = (k: string, d: PropertyDescriptor) => names.includes(k) && Object.defineProperty(g, k, { configurable: true, ...d });
   for (const k of upper) set(k, { value: from(k), writable: true });
@@ -111,6 +137,9 @@ export async function open(url: string, opts: OpenOptions = {}): Promise<Page> {
   set("self", { value: globalThis, writable: true });
   set("fetch", { value: pageFetch, writable: true });
   Reflect.set(window, "fetch", pageFetch);
+  set("setTimeout", { value: pageSetTimeout, writable: true });
+  set("setInterval", { value: pageSetInterval, writable: true });
+  set("setImmediate", { value: pageSetImmediate, writable: true });
 
   // A module and everything it imports, copied from the server into one folder by URL path,
   // so the bundle's relative imports resolve as they would in the browser.
@@ -184,10 +213,15 @@ export async function open(url: string, opts: OpenOptions = {}): Promise<Page> {
       fire(input[1], () => new window.Event("input", { bubbles: true }));
     },
     async close() {
+      // Stop the page first, then take its globals away: a React re-render on an interval, or a fetch
+      // landing after this, would otherwise run on a global with no `window`.
+      closed = true;
+      for (const h of timers) clearTimeout(h);
+      for (const h of immediates) clearImmediate(h);
       recorder.close();
+      await window.happyDOM.close();
       for (const [k, d] of saved) { if (d) Object.defineProperty(g, k, d); else Reflect.deleteProperty(g, k); }
       Reflect.deleteProperty(g, "__rbImport");
-      await window.happyDOM.close();
       rmSync(modules, { recursive: true, force: true });
     },
   };
