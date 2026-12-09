@@ -1186,6 +1186,20 @@ The Tour page "Build the pedal you played" starts with Q Dist as a pedal on the 
 
 </details>
 
+### Q Amp: Analyse any pedal
+
+Every pedal on Q Amp's floor, and the bench pedal, has an Analyse button above it. It opens four plots of that pedal, with its knob as you set it and your part changes in. The frequency response shows the gain and phase from 20 Hz to 20 kHz. On a pedal with an LFO or an envelope (Q Phase, Q Vibe, Q Trem, Q Envelope, Q Squeeze) it draws three gain lines, at rest, halfway and at full sweep, from pale to deep clay, so you can see the notch or the peak move. The transfer curve plots the output against the input for a 5 V swing, so you can see where it clips and how hard. The harmonics plot shows the first ten harmonics of a 1 kHz tone at a level you pick, and its THD. The last plot shows THD against input level, so you can see where the pedal starts to break up. Turn the pedal's knob while the panel is open and the plots update. The amp's tile has the button too: it plots the head's tone stack at its Bass, Mid and Treble, so you can see the mid scoop move as you turn them. The Learn lessons on the tone stack and on clipping link straight to the panel.
+
+<details><summary>More</summary>
+
+- The numbers are Q Amp's own circuit solver (`Circuit`, `@rustybuns/gear/circuit`), run on the pedal's netlist in a worker, never on the audio thread: `apps/fm-daw/src/circuit/analyse.ts`. The panel is `src/amp/analyse-panel.ts`, and the worker is `src/amp/analyse-worker.ts`. The messages are read through the guards in `src/amp/analyse-ask.ts`, and runs are cached by pedal, knob, parts and level.
+- The response comes from a tiny click and the one second of echo after it. The transfer curve uses a slow sine in the pedal's passband, not a DC ramp, because every pedal is AC coupled. The input is read at the output's phase, so the curve is a line and not a loop. Pedals with an LFO or envelope (phase, vibe, trem, envelope, squeeze) are analysed with it held at rest. The response is also read at 0.5 and 1 of the sweep, each of the pedal's `mods` controls held still there through its own range and curve (`sweep` in `analyse.ts`, #7615). Each extra point costs about one more response, so there are three points, not five, to keep a run under twice the cost.
+- The amp tile's ask (`pedal: "amp"`) carries the head and its three tone knobs, and the worker builds `toneStack` with that head's caps and slope resistor. The rest of the head (tubes, power stage, cab) isn't in it.
+- Deep link: `/amp.html?analyse=<id>` opens the panel on load, for a pedal id, `bench` or `amp` (#7582).
+- Probe handle: `qamp.analyse("dist")` (or `"amp"`) opens the panel and returns what it drew. `qamp.analysed()` reads the panel. The tests are `test/analyse.test.ts` (the tone stack's mid scoop, the amp tile's ask, Q Dist's ±0.6 V clipping, the guards, and Q Phase's notch moving across its sweep) and `test/amp-analyse-journey.test.ts`.
+
+</details>
+
 ### The Qollab Studio Tour: Wait, is that your robot?
 
 The Tour page "Wait, is that your robot?" is a jam with a robot drummer, a friend on bass and you. The robot is the desk's own drum machine: pick one of its six grooves and the beat and the tempo change. Tap Play with the band, then tap five pads along with it. Each tap is kept, and from the next time round the robot plays your phrase back, pulled onto its beat by the desk's own Quantize as hard as the Pull slider says. The picture shows each note where you played it and where the robot plays it, and the readout says how far off the beat it was before and after, in milliseconds. Every seat is a switch, so you can hear what each player adds. The stops go through the robot's grooves, the pull on a loose phrase someone already played, you and a friend without the robot, the studio's avatars in a 3D room, and the notes a robot plays as MIDI. The robot has no body in the room yet: a robot avatar look is #7544. The page ends at the desk.
