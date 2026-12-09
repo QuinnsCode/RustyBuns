@@ -57,6 +57,14 @@ test("the crowd's clash finder pairs starred sets that overlap across stages", (
   ]);
 });
 
+test("the host picks the grounds until a crew has a stage on them", () => {
+  let f = ok(hostSets(festival("f", "F", "host", "g"), "host", { grounds: "dust-field" }));
+  expect(f.grounds).toBe("dust-field");
+  f = ok(askStage(f, "a", "Forest"));
+  expect(hostSets(f, "host", { grounds: "g" })).toEqual({ ok: false, why: "the grounds are set once a crew has a stage on them" });
+  expect(hostSets(f, "host", { grounds: "dust-field", noiseDb: 90 }).ok).toBe(true);
+});
+
 test("a stored festival of the wrong shape, or one breaking its rules, reads as null", () => {
   const f = festival("f", "F", "host", "g");
   expect(check(FestivalG, JSON.parse(JSON.stringify(f)))).toEqual(f);

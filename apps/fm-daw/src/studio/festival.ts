@@ -98,9 +98,11 @@ export function invalid(f: Festival): string | null {
   return null;
 }
 
-/** Tier 1, the host: days, the noise limit, and who may add a stage. Anyone else is told no. */
-export function hostSets(f: Festival, who: string, patch: Partial<Pick<Festival, "name" | "days" | "noiseDb" | "adds" | "invited">>): Result {
+/** Tier 1, the host: the grounds, days, the noise limit, and who may add a stage. Anyone else is told no. The grounds
+ * stay put once a crew has a stage on them (a stage's place is a place on those grounds). */
+export function hostSets(f: Festival, who: string, patch: Partial<Pick<Festival, "name" | "grounds" | "days" | "noiseDb" | "adds" | "invited">>): Result {
   if (who !== f.host) return no("only the host sets the festival");
+  if (patch.grounds !== undefined && patch.grounds !== f.grounds && f.stages.length) return no("the grounds are set once a crew has a stage on them");
   const next = { ...f, ...patch };
   if (check(FestivalG, next) === null) return no(invalid(next) ?? "that isn't a festival");
   return yes(next);

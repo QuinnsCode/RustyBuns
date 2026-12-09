@@ -5,9 +5,13 @@
 // timetable has a column per live stage; star sets, and a clash mark shows where two of yours overlap. Every change is
 // festival.ts's (askStage, setSlots, clashes, liveStages), so a refused one says why. The festival is kept in this
 // browser, as builder.ts keeps the studio you built (YOURS). `window.qfest` is the harness: state(), view(v), load(festival).
+// The host (#7577, `?festival=host`) takes four steps in the same style: 1 "The grounds" (the festival's name, and a
+// build locked in under Old or the studio you built), 2 "Days and hours", 3 "The noise limit", 4 "Who adds stages"
+// (approve, invite or open); then "Stage asks" lists the crews asking, each with Approve or Turn away (hostSets, approve).
 import { arr, check, int, obj } from "@rustybuns/util/guard";
 import { MAX_STAGES } from "./builder.ts";
-import { askStage, clashes, festival, FestivalG, liveStages, setSlots, STEP, type Festival, type Slot, type Star } from "./festival.ts";
+import { ADDS, approve, askStage, clashes, festival, FestivalG, hostSets, liveStages, MAX_DAYS, NOISE, setSlots, STEP, type Adds, type Festival, type Result, type Slot, type Stage, type Star } from "./festival.ts";
+import { BUILDS, readStore } from "./stage-build.ts";
 import { myKey } from "../ui/me.ts";
 
 /** Where this browser keeps the festival, and the sets you starred. */
@@ -17,8 +21,12 @@ const StarsG = arr(obj({ index: int(0, MAX_STAGES - 1), start: int(0, 100_000) }
 /** A set a click (no drag) on the timeline makes, minutes; and the timetable's height per minute, px. */
 const SET = 60, PX = 1.1;
 
-// lucide (ISC): ticket, clock, link, star, triangle-alert, plus, x, arrow-right, arrow-left, check, palette
+// lucide (ISC): ticket, clock, link, star, triangle-alert, plus, x, arrow-right, arrow-left, check, palette, map-pin,
+// minus, volume-2
 const ICON = {
+  pin: '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+  minus: '<path d="M5 12h14"/>',
+  noise: '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/>',
   stage: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/>',
   clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
@@ -84,13 +92,30 @@ const CSS = `#qfest{--j-bg:#1e2124;--j-card:#26292c;--j-ink:#ece8e3;--j-mute:#a5
 #qfest .set.clash{box-shadow:0 0 0 2px var(--j-clash)}
 #qfest .mark{display:inline-flex;align-items:center;gap:4px;margin-top:auto;padding:1px 7px;border-radius:999px;background:var(--j-bg);color:var(--j-clash);font:700 11px system-ui,sans-serif}
 #qfest .day-name{margin:14px 0 6px;font:600 13px system-ui,sans-serif;color:var(--j-mute)}
+#qfest .chip[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--j-clay)}
+#qfest .opts{display:flex;flex-direction:column;gap:8px}
+#qfest .opt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;padding:12px 16px;border:0;border-radius:14px;background:var(--j-card);color:var(--j-ink);text-align:left;font:600 15px system-ui,sans-serif;cursor:pointer;box-shadow:inset 0 0 0 1px var(--j-line)}
+#qfest .asks li{flex-wrap:wrap;padding-top:6px;padding-bottom:6px}#qfest .asks .row{margin:0 0 0 auto;flex-wrap:nowrap;gap:4px}
+#qfest .opt small{color:var(--j-mute);font:400 13px system-ui,sans-serif}
+#qfest .opt[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--j-clay)}
+#qfest .list li.dayrow{flex-wrap:wrap;justify-content:flex-start;gap:0 16px;padding:4px 6px 4px 14px}#qfest .dayrow .drop{margin-left:auto}
+#qfest .dayrow>b{min-width:52px;font:600 14px system-ui,sans-serif}
+#qfest .edge{display:inline-flex;align-items:center;gap:2px;color:var(--j-mute);font-size:13px}
+#qfest .edge output{min-width:44px;text-align:center;color:var(--j-ink);font:600 15px system-ui,sans-serif}
+#qfest .edge .ghost{padding:8px 12px}
+#qfest .loud{display:flex;align-items:baseline;gap:12px;margin-bottom:8px}
+#qfest .loud b{font:400 40px/1 var(--qs-head,system-ui),sans-serif}#qfest .loud span{color:var(--j-clay);font-weight:600}
+#qfest input[type=range],#qfest input[type=range]:focus{width:100%;min-height:44px;padding:0;background:none;box-shadow:none;accent-color:var(--j-clay)}
+#qfest .bands{display:flex;justify-content:space-between;color:var(--j-mute);font-size:12px}
 #qfest button:focus-visible{outline:2px solid var(--j-teal);outline-offset:2px}
 #qfest-back{position:fixed;left:16px;bottom:16px;z-index:89;min-height:44px;padding:8px 16px;border:0;border-radius:999px;background:#b5774a;color:#fff;font:600 15px system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px;box-shadow:0 10px 30px -8px rgba(0,0,0,.6)}
 @media (max-width:600px){#qfest{padding:8px;place-items:start center}#qfest .box{padding:18px 16px;border-radius:16px}}`;
 
-type View = "crew" | "crowd";
+type View = "crew" | "crowd" | "host";
 let root: HTMLElement | null = null, back: HTMLButtonElement | null = null;
 let f: Festival, me = "", view: View = "crew", step: 1 | 2 | 3 = 1, why = "", name = "", stars: Star[] = [], copied = "";
+/** The host's step (5 is the stage asks), and the festival name as typed before Next keeps it. */
+let hstep: 1 | 2 | 3 | 4 | 5 = 1, fname = "";
 let openLook: () => void = () => {};
 
 function read(): Festival | null {
@@ -114,13 +139,16 @@ function button(cls: string, html: string, run: () => void): HTMLButtonElement {
   const b = document.createElement("button"); b.type = "button"; b.className = cls; b.innerHTML = html; b.addEventListener("click", run); return b;
 }
 
+/** An edit's answer: the new festival is kept, or the old one stays and says why. */
+function apply(r: Result): boolean {
+  if (!r.ok) { why = r.why; draw(); return false; }
+  f = r.festival; why = ""; keep(); draw(); return true;
+}
+
 /** Hand the crew's sets to the festival: they stay only if the festival takes them. */
 function slots(next: Slot[]): boolean {
   const s = mine();
-  if (!s) return false;
-  const r = setSlots(f, me, s.index, [...next].sort((a, b) => a.start - b.start));
-  if (!r.ok) { why = r.why; draw(); return false; }
-  f = r.festival; why = ""; keep(); draw(); return true;
+  return !!s && apply(setSlots(f, me, s.index, [...next].sort((a, b) => a.start - b.start)));
 }
 
 /** The next free set on day `d`: after the last one, an hour long or to closing. */
@@ -138,10 +166,13 @@ function draw() {
   if (back) back.hidden = true;
   const box = root.querySelector<HTMLElement>(".box")!;
   box.className = view === "crowd" ? "box wide" : "box";
-  box.innerHTML = `${view === "crew" ? `<div class="dots" aria-hidden="true">${[1, 2, 3].map((n) => `<i class="${n <= step ? "on" : ""}"></i>`).join("")}</div>` : ""}<h2 id="qfest-h"></h2><p class="lead"></p><div class="body"></div><p class="why" role="status"></p><div class="foot"></div>`;
+  // the crew's three steps, or the host's four (the asks after them keep all four lit)
+  const dots = view === "crew" ? [3, step] : view === "host" ? [4, hstep] : null;
+  box.innerHTML = `${dots ? `<div class="dots" aria-hidden="true">${Array.from({ length: dots[0]! }, (_, i) => `<i class="${i < dots[1]! ? "on" : ""}"></i>`).join("")}</div>` : ""}<h2 id="qfest-h"></h2><p class="lead"></p><div class="body"></div><p class="why" role="status"></p><div class="foot"></div>`;
   const h = box.querySelector("h2")!, lead = box.querySelector(".lead")!, body = box.querySelector<HTMLElement>(".body")!, foot = box.querySelector<HTMLElement>(".foot")!;
   box.querySelector(".why")!.textContent = why;
   if (view === "crowd") return timetable(h, lead, body, foot);
+  if (view === "host") return hosting(h, lead, body, foot);
   const s = mine();
   if (step === 1) {
     h.textContent = "Your stage";
@@ -154,13 +185,7 @@ function draw() {
       input.addEventListener("input", () => { name = input.value; next.disabled = !name.trim(); });
       label.append(input); body.append(label);
     }
-    const places = document.createElement("div"); places.className = "places"; places.setAttribute("aria-label", "Places on the grounds");
-    for (let i = 0; i < MAX_STAGES; i++) {
-      const t = f.stages.find((x) => x.index === i), p = document.createElement("span");
-      p.className = `place${t && t === s ? " mine" : ""}`; p.textContent = t ? t.name : `Place ${i + 1} free`;
-      places.append(p);
-    }
-    body.append(places);
+    body.append(places(s));
     const row = document.createElement("div"); row.className = "row";
     row.append(button("chip look", `${svg("look")} Its look in the Stage Builder`, () => { if (root) root.hidden = true; if (back) back.hidden = false; openLook(); }));
     body.append(row);
@@ -198,6 +223,156 @@ function draw() {
     }
     body.append(ul);
     foot.append(button("ghost", `${svg("back")} Back`, () => { step = 2; draw(); }), button("next done", `Done ${svg("check")}`, () => go("crowd")));
+  }
+}
+
+/** The grounds' places, each free, a stage's (yours lit), or a stage still asking the host. */
+function places(yours: Stage | null): HTMLElement {
+  const el = document.createElement("div"); el.className = "places"; el.setAttribute("aria-label", "Places on the grounds");
+  for (let i = 0; i < MAX_STAGES; i++) {
+    const t = f.stages.find((x) => x.index === i), p = document.createElement("span");
+    p.className = `place${t && t === yours ? " mine" : ""}`; p.textContent = t ? `${t.name}${t.on ? "" : ", asking"}` : `Place ${i + 1} free`;
+    el.append(p);
+  }
+  return el;
+}
+
+/** The noise limit's plain word: under a club's, a park's, or a festival field's. */
+const band = (db: number) => (db <= 92 ? "club" : db <= 99 ? "park" : "festival field");
+const ADDS_WORDS: Record<Adds, [string, string]> = {
+  approve: ["Approve", "Crews ask; a stage goes up when you say yes."],
+  invite: ["Invite", "Only crews you invite put a stage up."],
+  open: ["Open", "Any crew with the link puts a stage up."],
+};
+/** The builds the festival can be on: the studio you built, and each one locked in under Old. */
+function grounds(): { id: string; name: string }[] {
+  let orders: { id: string; name: string }[] = [];
+  try { orders = readStore(localStorage.getItem(BUILDS)).orders; } catch { /* none kept */ }
+  return [{ id: "yours", name: "The studio you built" }, ...orders.map((o) => ({ id: o.id, name: o.name }))];
+}
+const hhmm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
+/** One opening or closing time with an hour earlier and later on either side. */
+function edge(i: number, k: "open" | "close"): HTMLElement {
+  const d = f.days[i]!, el = document.createElement("span"); el.className = "edge";
+  const word = k === "open" ? "opens" : "closes";
+  const shift = (by: number) => {
+    const days = f.days.map((x, j) => (j === i ? { ...x, [k]: x[k] + by } : x));
+    if (days[i]![k] < 0) { why = "the festival starts on its first day"; return draw(); }
+    apply(hostSets(f, me, { days }));
+  };
+  const less = button("ghost hour", svg("minus", 16), () => shift(-60)), more = button("ghost hour", svg("plus", 16), () => shift(60));
+  less.dataset.hour = `${i}-${k}-`; more.dataset.hour = `${i}-${k}+`;
+  less.setAttribute("aria-label", `Day ${i + 1} ${word} an hour earlier`); more.setAttribute("aria-label", `Day ${i + 1} ${word} an hour later`);
+  const t = document.createElement("output"); t.textContent = hhmm(d[k]);
+  el.append(k === "open" ? "Opens" : "Closes", less, t, more);
+  return el;
+}
+
+/** The host's four steps, then the stages asking. Only the host gets past the first line. */
+function hosting(h: HTMLElement, lead: Element, body: HTMLElement, foot: HTMLElement) {
+  const toTimetable = () => button("ghost timetable", `${svg("clock")} Timetable`, () => go("crowd"));
+  const backTo = (n: typeof hstep) => button("ghost", `${svg("back")} Back`, () => { why = ""; hstep = n; draw(); });
+  const nextTo = (n: typeof hstep, ok = () => true) => button("next", `Next ${svg("next")}`, () => { if (ok()) { why = ""; hstep = n; draw(); } });
+  if (me !== f.host) {
+    h.textContent = "Host";
+    lead.textContent = `Only ${f.name}'s host sets it up.`;
+    foot.append(toTimetable());
+    return;
+  }
+  if (hstep === 1) {
+    h.textContent = "The grounds";
+    lead.textContent = "Name the festival and pick where it happens. Crews claim the stage places on it.";
+    const label = document.createElement("label"); label.className = "name"; label.textContent = "Festival name";
+    const input = document.createElement("input"); input.maxLength = 60; input.value = fname; input.placeholder = "Night Field";
+    input.addEventListener("input", () => { fname = input.value; next.disabled = !fname.trim(); });
+    label.append(input); body.append(label);
+    const row = document.createElement("div"); row.className = "row"; row.setAttribute("aria-label", "Grounds");
+    for (const g of grounds()) {
+      const b = button("chip ground", `${svg("pin")} `, () => apply(hostSets(f, me, { grounds: g.id })));
+      b.append(g.name); b.dataset.grounds = g.id; b.setAttribute("aria-pressed", String(f.grounds === g.id));
+      row.append(b);
+    }
+    body.append(row);
+    const next = nextTo(2, () => fname.trim() === f.name || apply(hostSets(f, me, { name: fname.trim() })));
+    next.disabled = !fname.trim();
+    foot.append(toTimetable(), next);
+  } else if (hstep === 2) {
+    h.textContent = "Days and hours";
+    lead.textContent = `Up to ${MAX_DAYS} days, each up to 20 hours. A day can run past midnight.`;
+    const ul = document.createElement("ul"); ul.className = "list"; ul.setAttribute("aria-label", "Days");
+    f.days.forEach((_, i) => {
+      const li = document.createElement("li"); li.className = "dayrow"; li.dataset.day = String(i);
+      const b = document.createElement("b"); b.textContent = `Day ${i + 1}`;
+      li.append(b, edge(i, "open"), edge(i, "close"));
+      if (f.days.length > 1) {
+        const x = button("ghost drop", svg("x", 16), () => apply(hostSets(f, me, { days: f.days.filter((_, j) => j !== i) })));
+        x.setAttribute("aria-label", `Take off day ${i + 1}`); li.append(x);
+      }
+      ul.append(li);
+    });
+    body.append(ul);
+    const row = document.createElement("div"); row.className = "row";
+    const add = button("chip add", `${svg("plus")} Add a day`, () => {
+      const last = f.days[f.days.length - 1]!;
+      apply(hostSets(f, me, { days: [...f.days, { open: last.open + 1440, close: last.close + 1440 }] }));
+    });
+    add.disabled = f.days.length >= MAX_DAYS;
+    row.append(add); body.append(row);
+    foot.append(backTo(1), nextTo(3));
+  } else if (hstep === 3) {
+    h.textContent = "The noise limit";
+    lead.textContent = "How loud it may be at the fence. Neighbours close by want it lower.";
+    const loud = document.createElement("div"); loud.className = "loud";
+    const db = document.createElement("b"), word = document.createElement("span");
+    const say = (v: number) => { db.textContent = `${v} dB`; word.textContent = band(v); };
+    loud.append(db, word);
+    const range = document.createElement("input"); range.type = "range"; range.min = String(NOISE.lo); range.max = String(NOISE.hi); range.step = "1";
+    range.value = String(f.noiseDb); range.setAttribute("aria-label", "Noise limit at the fence, dB");
+    range.addEventListener("input", () => say(Number(range.value)));
+    range.addEventListener("change", () => apply(hostSets(f, me, { noiseDb: Number(range.value) })));
+    say(f.noiseDb);
+    const bands = document.createElement("div"); bands.className = "bands"; bands.setAttribute("aria-hidden", "true");
+    bands.innerHTML = `<span>${NOISE.lo} club</span><span>park</span><span>festival field ${NOISE.hi}</span>`;
+    body.append(loud, range, bands);
+    foot.append(backTo(2), nextTo(4, () => Number(range.value) === f.noiseDb || apply(hostSets(f, me, { noiseDb: Number(range.value) }))));
+  } else if (hstep === 4) {
+    h.textContent = "Who adds stages";
+    lead.textContent = "Each stage is a crew's own event on your grounds.";
+    const opts = document.createElement("div"); opts.className = "opts"; opts.setAttribute("aria-label", "Who adds stages");
+    for (const a of ADDS) {
+      const b = button("opt", "<b></b><small></small>", () => apply(hostSets(f, me, { adds: a })));
+      b.querySelector("b")!.textContent = ADDS_WORDS[a][0]; b.querySelector("small")!.textContent = ADDS_WORDS[a][1];
+      b.dataset.adds = a; b.setAttribute("aria-pressed", String(f.adds === a));
+      opts.append(b);
+    }
+    body.append(opts);
+    foot.append(backTo(3), nextTo(5));
+  } else {
+    h.textContent = "Stage asks";
+    const asking = f.stages.filter((s) => !s.on).sort((a, b) => a.index - b.index);
+    lead.textContent = asking.length ? `${asking.length === 1 ? "A crew asks" : `${asking.length} crews ask`} for a stage.` : "No crew is asking. Send crews the link to ask for a stage.";
+    if (asking.length) {
+      const ul = document.createElement("ul"); ul.className = "list asks"; ul.setAttribute("aria-label", "Stage asks");
+      for (const s of asking) {
+        const li = document.createElement("li"); li.dataset.stage = String(s.index);
+        const words = document.createElement("span"); words.textContent = `${s.name}, place ${s.index + 1}`;
+        const row = document.createElement("span"); row.className = "row";
+        row.append(
+          button("ghost refuse", `${svg("x", 16)} Turn away`, () => apply(approve(f, me, s.index, false))),
+          button("chip approve", `${svg("check", 16)} Approve`, () => apply(approve(f, me, s.index))),
+        );
+        li.append(words, row); ul.append(li);
+      }
+      body.append(ul);
+    }
+    body.append(places(null));
+    const link = `${location.origin}/rooms.html?festival`, row = document.createElement("div"); row.className = "row";
+    row.append(button("chip copy", `${svg(copied === link ? "check" : "link")} ${copied === link ? "Copied" : "Copy the crews' link"}`, () => {
+      copied = link; void navigator.clipboard?.writeText(link).catch(() => {}); draw();
+    }));
+    body.append(row);
+    foot.append(backTo(4), button("next done", `Timetable ${svg("next")}`, () => go("crowd")));
   }
 }
 
@@ -304,21 +479,23 @@ function timetable(h: HTMLElement, lead: Element, body: HTMLElement, foot: HTMLE
     }
     scroll.append(grid); body.append(scroll);
   });
+  if (me === f.host) foot.append(button("ghost host", `${svg("pin")} Host`, () => go("host")));
   foot.append(button("ghost crew", `${svg("stage")} Your stage`, () => go("crew")), button("ghost close", `${svg("x")} Close`, close));
 }
 
-function go(v: View) { view = v; why = ""; if (v === "crew") step = mine()?.slots.length ? 2 : 1; draw(); }
+function go(v: View) { view = v; why = ""; if (v === "crew") step = mine()?.slots.length ? 2 : 1; if (v === "host") fname = f.name; draw(); }
 function close() { if (root) root.hidden = true; if (back) back.hidden = false; }
 
 const harness = {
-  state: () => ({ view, step, why, open: !!root && !root.hidden, mine: mine(), timetable: shown() }),
+  state: () => ({ view, step: view === "host" ? hstep : step, why, open: !!root && !root.hidden, mine: mine(), timetable: shown(), festival: f }),
   view: (v: View) => go(v),
   /** A probe's festival (a fresh browser has none kept): false when it isn't one. */
   load: (v: unknown) => { const g = check(FestivalG, v); if (!g) return false; f = g; keep(); go(view); return true; },
 };
 declare global { interface Window { qfest: typeof harness } }
 
-/** Open the festival over the builder when its link says so (`?festival`, `?festival=crowd` for the timetable). */
+/** Open the festival over the builder when its link says so (`?festival`, `?festival=crowd` for the timetable,
+ * `?festival=host` for the host's steps). */
 export function mountFestival(o: { look: () => void }): void {
   const q = new URLSearchParams(location.search);
   if (!q.has("festival") || root) return;
@@ -332,7 +509,9 @@ export function mountFestival(o: { look: () => void }): void {
   back = button("", `${svg("stage")} Festival`, () => draw()); back.id = "qfest-back"; back.hidden = true;
   document.body.append(root, back);
   window.qfest = harness;
-  view = q.get("festival") === "crowd" ? "crowd" : "crew";
+  const v = q.get("festival");
+  view = v === "crowd" ? "crowd" : v === "host" ? "host" : "crew";
   step = mine()?.slots.length ? 2 : 1;
+  fname = f.name;
   draw();
 }
