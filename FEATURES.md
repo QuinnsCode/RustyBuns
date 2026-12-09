@@ -1715,7 +1715,7 @@ Plug a guitar into input 2 of an 8-in interface and Qollab Studio hears it. Pres
 
 ### Build your own deck face on the QDJs
 
-Each QDJs deck is a control surface. Press **Edit layout** (the pencil over a deck) and the controls stop playing. Drag one to move it, pull its corner to resize it, or press its × to take it off. A control you took off waits in the tray: drag it back onto the deck, or press it to put it back where it was. **Reset** brings back the default deck. Both decks share one layout. It is kept on your account when you are signed in, so it follows you to any device, and in this browser when you are not.
+Each QDJs deck is a control surface. Press **Edit layout** (the pencil over a deck) and the controls stop playing. Drag one to move it (the one you moved last sits on top, so a control dropped on another is the one a press takes), pull its corner to resize it, or press its × to take it off. A control you took off waits in the tray: drag it back onto the deck, or press it to put it back where it was. **Reset** brings back the default deck. Both decks share one layout. It is kept on your account when you are signed in, so it follows you to any device, and in this browser when you are not.
 
 <details><summary>More</summary>
 
@@ -1746,7 +1746,7 @@ The Qone mixer is a control surface too. Press **Edit layout** (the pencil over 
 - Every control is a signal (`ch2-fader`, `ch1-low`, `f1-freq`, `crossfader`, `master`, and more), listed in `apps/fm-daw/src/dj/mixer-surface.ts`. The default layout is the face as it stood before, measured at 1440 × 1000. The black panel, the filters' frames and the crossfader's bed are plates: they move like controls and sit under them.
 - The deck and the mixer share one kit. `surface()` in `src/dj/surface.ts` makes the signals, guard and default for each, and `keepLayout` and `mountSurface` in `src/dj/surface-face.ts` keep a layout and draw its editor. The guard reads a layout on the Worker too (`GET`/`PUT /mixer-layout`).
 - MIDI learn pairs a mixer control by its signal (`mixer: ch2-fader`, a switch's positions `mixer: ch2-xf: OFF`). Pairings learned before this move across once. The sound and the 3D mixer are unchanged.
-- `qdecks.mixerLayout()` and `qdecks.editMixer(on)` are for probes. `test/mixer-layout.test.ts` moves channel 2's fader in Edit layout, reloads, and checks that it stayed where it was put and still turns channel 2 down.
+- `qdecks.mixerLayout()` and `qdecks.editMixer(on)` are for probes. `test/mixer-layout.test.ts` drops channel 2's fader onto channel 3's in Edit layout, reloads, and checks that it stayed where it was put, on top: a drag there turns channel 2 down and leaves channel 3 alone.
 
 </details>
 
