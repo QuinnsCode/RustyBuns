@@ -16,12 +16,26 @@ export type AmpDef = Head;
 export const AMPS: AmpDef[] = HEADS;
 
 /**
- * A pedal: its circuit at its one knob (0 to 10) with the player's part swaps, what the knob is called (Drive if not
+ * A pedal: its circuit at its knob (0 to 10) with the player's part swaps, what the knob is called (Drive if not
  * said), what moves its `VarR`s, and its board (`circuits/<board>.tsx`), if it has one: a pedal dropped on the bench doesn't.
+ * A pedal with more knobs names them in `more`; `net` gets their turns by key (`turnsOf` fills in any not given).
  * Every pedal with a board also reads another copy of it as `net`'s `json`: a remake of it, which
  * is how Q Builder retests one, and how a pedal with its circuit edited plays (`pedalLink`).
  */
-export interface PedalDef { id: string; name: string; blurb: string; knob?: string; board?: BoardId; net: (k: number, swaps?: Swaps, json?: unknown) => Netlist; mods?: (k: number) => Mod[] }
+export interface PedalDef { id: string; name: string; blurb: string; knob?: string; more?: PedalKnob[]; board?: BoardId; net: (k: number, swaps?: Swaps, json?: unknown, turns?: Turns) => Netlist; mods?: (k: number) => Mod[] }
+/** A pedal's knob after its first: its key in `Turns`, its label, and its turn (0 to 10) where nobody has turned it. Each turns a pot on the board (the kit's pot), so the live rig only sets it. */
+export interface PedalKnob { key: string; name: string; dflt: number }
+/** A pedal's other knobs' turns (0 to 10), by `PedalKnob` key. */
+export type Turns = Record<string, number>;
+/** Every one of `def`'s other knobs at its turn in `turns`, or its default. */
+export const turnsOf = (def: PedalDef, turns: Turns = {}): Turns => Object.fromEntries((def.more ?? []).map((k) => [k.key, turns[k.key] ?? k.dflt]));
+/** Where the parts store (parts-store.ts) keeps a pedal's other knob: in the same knob map as its first, under "<pedal>.<key>". */
+export const turnKey = (pedal: string, key: string): string => `${pedal}.${key}`;
+/** `pedal`'s other knobs' turns out of the store's knob map (pedal id or `turnKey` → 0 to 10), defaults for the rest. */
+export function storedTurns(pedal: string, drive: Record<string, number>): Turns {
+  const def = PEDALS.find((p) => p.id === pedal);
+  return def ? Object.fromEntries((def.more ?? []).map((k) => [k.key, drive[turnKey(pedal, k.key)] ?? k.dflt])) : {};
+}
 
 export const PEDALS: PedalDef[] = [
   { id: "drive", name: "Q Drive", blurb: "Diodes in the op-amp's feedback: rounded clipping and a mid push. In front of an amp at low Drive, it tightens the lows.", board: "drive", net: (d, s, j) => overdrive(d / 10, s, j) },
@@ -53,22 +67,28 @@ export const PEDALS: PedalDef[] = [
     id: "germ", name: "Q Germ", knob: "Warm", blurb: "Two germanium transistors. They leak more as the room warms, and the bias moves: cold is spitty, 25 °C at 4, hot is mush.",
     board: "germ", net: (k, s, j) => germaniumFuzz(5 + k * 5, s, j),
   },
-  { id: "boost", name: "Q Boost", knob: "Gain", blurb: "A clean op-amp boost, 0 to +20 dB, then a tilt between a low-pass and a high-pass (flat here). Pushes an amp harder without its own grit.", board: "boost", net: (k, s, j) => cleanBoost(k / 10, s, j) },
   {
-    id: "ring", name: "Q Ring", knob: "Rate", blurb: "Four diodes in a ring flip the guitar with a sine carrier; the carrier cancels and the sum and difference tones stay: metallic, bell-like.",
-    board: "ring", net: (_, s, j) => ringMod(s, j), mods: (k) => [{ ctl: "carrier", hz: ringHz(k) }],
+    id: "boost", name: "Q Boost", knob: "Gain", more: [{ key: "tilt", name: "Tilt", dflt: 5 }], blurb: "A clean op-amp boost, 0 to +20 dB, then a tilt between a low-pass and a high-pass: down brings the lows up, up the highs, 5 is flat. Pushes an amp harder without its own grit.",
+    board: "boost", net: (k, s, j, t) => cleanBoost(k / 10, s, j, (t?.tilt ?? 5) / 10),
   },
-  { id: "sustain", name: "Q Sustain", knob: "Sustain", blurb: "Four transistors: a lift, two stages clipping through diodes, a tone from mid-scoop to flat, and a recovery stage. Thick, singing sustain.", board: "sustain", net: (k, s, j) => sustainer(k / 10, s, j) },
+  {
+    id: "ring", name: "Q Ring", knob: "Rate", more: [{ key: "mix", name: "Mix", dflt: 9.5 }], blurb: "Four diodes in a ring flip the guitar with a sine carrier; the carrier cancels and the sum and difference tones stay: metallic, bell-like. Mix blends it with the dry guitar.",
+    board: "ring", net: (_, s, j, t) => ringMod(s, j, (t?.mix ?? 9.5) / 10), mods: (k) => [{ ctl: "carrier", hz: ringHz(k) }],
+  },
+  {
+    id: "sustain", name: "Q Sustain", knob: "Sustain", more: [{ key: "tone", name: "Tone", dflt: 5 }], blurb: "Four transistors: a lift, two stages clipping through diodes, a tone from mid-scoop (0) to flat (10), and a recovery stage. Thick, singing sustain.",
+    board: "sustain", net: (k, s, j, t) => sustainer(k / 10, s, j, (t?.tone ?? 5) / 10),
+  },
 ];
 
 /** The cab and the jack: where the mic sits, and the ohms on the speaker jack (0 for nothing plugged in). */
 export interface Room { mic: Mic; load: number }
 export const DEFAULT_ROOM: Room = { mic: DEFAULT_MIC, load: 8 };
 
-/** A pedal as one rig link: its knob and the player's part swaps, on its board as they changed it (edits.ts). */
-export interface Played { def: PedalDef; drive: number; swaps?: Swaps; edits?: readonly Edit[] }
-export const pedalLink = ({ def, drive, swaps, edits }: Played): Link =>
-  ({ net: def.net(drive, swaps, changedJson(def.board, edits)), mods: def.mods?.(drive) });
+/** A pedal as one rig link: its knobs and the player's part swaps, on its board as they changed it (edits.ts). */
+export interface Played { def: PedalDef; drive: number; turns?: Turns; swaps?: Swaps; edits?: readonly Edit[] }
+export const pedalLink = ({ def, drive, turns, swaps, edits }: Played): Link =>
+  ({ net: def.net(drive, swaps, changedJson(def.board, edits), turnsOf(def, turns)), mods: def.mods?.(drive) });
 
 /**
  * A board's pedals as rig links, in order, with a `Blend` for each split: what goes ahead of the amp's links.

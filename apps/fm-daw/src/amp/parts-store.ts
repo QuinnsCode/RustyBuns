@@ -17,7 +17,7 @@ const OLD_EDITS_KEY = "qbuilder:v1";
 /** Each pedal's knob where nobody has turned it, by pedal id (5 for the rest). */
 export const DEFAULT_DRIVE: Record<string, number> = { drive: 3, dist: 5, fuzz: 7, germ: 4 };
 
-/** The pedals' knobs (pedal id → 0 to 10), swaps (pedal id → socket → choice) and circuit edits (pedal id → in order). */
+/** The pedals' knobs (pedal id → 0 to 10, and a pedal's other knobs under amps.ts `turnKey`, "boost.tilt"), swaps (pedal id → socket → choice) and circuit edits (pedal id → in order). */
 export const Parts = obj({
   drive: or(rec(num(0, 10, 5), 32), {}),
   swaps: or(rec(rec(str(12), 40), 32), {}),
