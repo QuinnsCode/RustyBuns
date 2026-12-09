@@ -1,6 +1,7 @@
 // Two stages on one grounds (#6622), in headless Chrome over CDP: a field with a main stage at one end and a second at
 // the other, two stacks in front of each, walked into with the walk-through's test sets on (each stage plays its own).
-// The tune-in symbol steps through them: tuned in to one, its set is at full level and the other stage is silent.
+// The tune-in symbol steps through them: tuned in to one, its set is at full level and the other stage is silent. Out of
+// tune the grounds is one sound field (#7574): the louder stage where you stand wins and the other bleeds under it.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab, until } from "../../../scripts/chrome.ts";
 import { builtLink, edit, problems, type Edit } from "../src/studio/builder.ts";
@@ -38,7 +39,7 @@ test("a second stage needs a main one, and two stages can't stand on each other"
   expect(stagePas(grounds()).map((d) => d.outdoor?.stacks.map((s) => s.at))).toEqual([[[-8, -11], [8, -11]], [[-7, 11], [7, 11]]]);
 });
 
-type Stage = { muted: boolean; heard: { db?: number }[] | null };
+type Stage = { muted: boolean; mix: number; heard: { db?: number }[] | null };
 
 test.skipIf(!hasChrome)("tune in to each stage and hear its set, not the other's", async () => {
   const def = grounds();
@@ -75,6 +76,28 @@ test.skipIf(!hasChrome)("tune in to each stage and hear its set, not the other's
     await click();
     // the press sets `tuned` at once; the next frame (hearGuitars) brings the silent stage back
     await until(tab, "qjam.state().pa.tuned === null && qjam.state().pa.stages.every((s) => !s.muted)", "tuned out, both playing", 30_000);
+    expect((await stages()).map((s) => s.muted)).toEqual([false, false]);
+
+    // out of tune the grounds is one sound field (#7574): midway between the stages both play a share of what you
+    // hear, neither whole nor past the bleed (this field's two rigs aren't equal there; stage-mix.test.ts has equal ones)...
+    const mix = (i: number) => `qjam.state().pa.stages[${i}].mix`;
+    type Look = { you: { x: number; z: number }; mix: number[]; gap: number };
+    const look = () => tab.eval<Look>(`({ you: qjam.state().you, mix: qjam.state().pa.stages.map((s) => s.mix), gap: (${level(0)} + ${mix(0)}) - (${level(1)} + ${mix(1)}) })`);
+    // the reading as words when it's wrong, so a red run says where you stood and what the mix was
+    const says = (ok: boolean, l: Look) => (ok ? "ok" : JSON.stringify(l));
+    await tab.eval("(qjam.walkTo(0, 0), true)");
+    const shared = (i: number) => `${mix(i)} < -1 && ${mix(i)} > -6.5`;
+    await until(tab, `${shared(0)} && ${shared(1)}`, "a crossfade midway", 30_000).catch(() => {});
+    const mid = await look();
+    expect(says(mid.mix.every((m) => m < -1 && m > -6.5), mid)).toBe("ok");
+    // ...and walked up to the main stage's right stack, 5 m out on its axis, it wins: the second stage is a bleed 12 dB
+    // or more under it (between the main stacks, 58° off both horns, the far stage beams in louder: the gear model's horns)
+    await tab.eval("(qjam.walkTo(8, -6), true)");
+    // the mix moves at once, the speakers at body rate (pa-room.ts listen): wait for both
+    const gap = `(${level(0)} + ${mix(0)}) - (${level(1)} + ${mix(1)})`;
+    await until(tab, `${mix(0)} > -1 && ${gap} >= 12`, "the main stage wins", 30_000).catch(() => {});
+    const near = await look();
+    expect(says(near.mix[0]! > -1 && near.gap >= 12, near)).toBe("ok");
     expect((await stages()).map((s) => s.muted)).toEqual([false, false]);
   } finally { await tab.close(); }
 });

@@ -2,9 +2,11 @@
 // guitar-line.ts's panner with NEAR, and out on the grounds one heard a loop late (stamped slices, which have no
 // panner) is faded here by the same curve. A stage is the one thing you can tune in to: then its set is heard as
 // from its floor's middle, at the level it was played, wherever you stand. On grounds with several stages (#6622) the
-// symbol steps through them, and while you're tuned in to one the others fall silent.
+// symbol steps through them, and while you're tuned in to one the others fall silent. Out of tune the grounds is one
+// sound field (#7574): each stage plays by its level where you stand, the louder one wins and the others bleed under it.
+import { levelAt } from "@rustybuns/gear";
 import type { ToWorklet } from "../engine/messages.ts";
-import { floorMiddle, type Ears, type Speaker } from "./pa-room.ts";
+import { boxesOf, EAR_Y, floorMiddle, type Ears, type Speaker } from "./pa-room.ts";
 
 /** A person's fade, as a PannerNode takes it: whole up to 1.5 m, then falling with distance. */
 export const NEAR = { distanceModel: "inverse", refDistance: 1.5, rolloffFactor: 0.7 } as const;
@@ -20,6 +22,36 @@ export function fadeSlice(m: ToWorklet, from: readonly [number, number] | undefi
   if (m.t !== "sound" || !from) return m;
   const g = nearGain(Math.hypot(from[0] - me.x, from[1] - me.z));
   return g === 1 ? m : { ...m, pcm: m.pcm.map((v) => v * g) };
+}
+
+// ---- the grounds as one sound field (#7574) ----
+
+/** At most this many stages' sets decode at once; the quietest ones past it are silent (the grounds holds 4, builder.ts MAX_STAGES). */
+export const STAGE_STREAMS = 4;
+/** A stage's mix never falls more than this under the loudest one's: the far stage is a bleed, not silence. dB. */
+export const BLEED_DB = -6;
+
+/**
+ * A stage's level where `ears` stand, dB SPL: @rustybuns/gear's level off every box of its stacks (distance, the boxes'
+ * aim and the field's air and ground, as the coverage map works it out). -Infinity for a stage with no speakers.
+ */
+export function stageSpl(speakers: readonly Speaker[], ears: Pick<Ears, "x" | "z">): number {
+  if (!speakers.length) return -Infinity;
+  return levelAt(speakers.flatMap(boxesOf), { x: ears.x, y: EAR_Y, z: ears.z }, "high", 63, speakers[0]!.field);
+}
+
+/**
+ * Each stage's share of what you hear, 0 to 1, from its level where you stand (`stageSpl`): an equal-power crossfade
+ * (the shares' squares add to about 1, so walking between two stages keeps the same loudness), the loudest wins, a
+ * stage never drops more than BLEED_DB under the loudest's share, and only the STAGE_STREAMS loudest play at all.
+ */
+export function stageMix(db: readonly number[], most = STAGE_STREAMS): number[] {
+  const kept = new Set(db.map((_, i) => i).filter((i) => db[i] > -Infinity).sort((a, b) => db[b] - db[a]).slice(0, most));
+  if (!kept.size) return db.map(() => 0);
+  const top = Math.max(...[...kept].map((i) => db[i]));
+  const power = db.map((d, i) => (kept.has(i) ? 10 ** ((d - top) / 10) : 0)), sum = power.reduce((t, p) => t + p, 0);
+  const share = power.map((p) => Math.sqrt(p / sum)), floor = Math.max(...share) * 10 ** (BLEED_DB / 20);
+  return share.map((s, i) => (kept.has(i) ? Math.max(s, floor) : 0));
 }
 
 // lucide's radio (ISC)

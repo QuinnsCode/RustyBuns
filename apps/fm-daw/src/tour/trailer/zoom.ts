@@ -1,14 +1,20 @@
 // The trailer's picture (#7534): every layer of the scene list (scenes.ts) as a real model, drawn one frame at a time
 // for any time in a cut, so the render script (scripts/zoom-trailer.ts) can step it exactly. The small layers are the
 // electron zoom figure's own (learn/figures/electron-zoom.ts: the electron's cloud, the silicon atom, the crystal, the
-// diode, the board, the pedal), the junction is packages/models' PN junction, the stage is built here from the gear
-// models, and the Studio and the Event are the door's dioramas (menu-scene.ts). A layer grows 9 times while the next
+// diode, the board, the pedal), the junction is packages/models' PN junction; the player in the studio (the studio's own
+// figure with a guitar, the apps and the clipped wave behind) and the Desert Gathering (a speaker wall of the gear models
+// and a crowd on the sand, #7562) are built here. A layer grows 9 times while the next
 // comes in, the way the figure zooms; the scale readout says the real width.
 import * as THREE from "three";
 import { pnJunction } from "@rustybuns/models/atoms";
-import { gearLook, STOMP_SIZE, stompbox } from "@rustybuns/models/gear";
-import { board, CLAY, closeDiode, crystal, electronCloud, fitted, own, pedal, PINE_LIT, siAtom, SKY, VIEW } from "../../learn/figures/electron-zoom.ts";
-import { event, put, slab, stack, studio } from "../../menu-scene.ts";
+import { boulder, joshua } from "@rustybuns/models/flora";
+import { STOMP_SIZE } from "@rustybuns/models/gear";
+import { fromAvatar, human } from "@rustybuns/models/human";
+import { mulberry32 } from "@rustybuns/util";
+import { defaultAvatar, randomAvatar } from "@rustybuns/util/avatar";
+import { figure } from "../../studio/figure.ts";
+import { board, closeDiode, crystal, electronCloud, fitted, own, pedal, PINE_LIT, siAtom, SKY, VIEW } from "../../learn/figures/electron-zoom.ts";
+import { put, slab, stack } from "../../menu-scene.ts";
 import { CUTS, cutSeconds, frameAt, LAYERS, readout, type Cut, type LayerId } from "./scenes.ts";
 
 /** How much a layer grows while the next one comes in (the figure's own step). */
@@ -16,40 +22,149 @@ const GROW = 9;
 
 const std = (color: number, roughness = 0.7, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 
-/** `g` scaled so it is `across` scene units wide and centred on the origin. */
-function fitWidth(g: THREE.Object3D, across: number): THREE.Group {
-  const box = new THREE.Box3().setFromObject(g), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
-  return fitted(g, across / Math.max(size.x, size.z), mid);
+/** A screen on the wall showing one of the apps, drawn on a 2D canvas: `daw` the arrangement (tracks of clips, the
+ *  playhead), `amp` the pedal and amp app (knobs, and the wave going in and coming out clipped). Lit from within. */
+function screen(kind: "daw" | "amp", w: number, h: number): THREE.Mesh {
+  const c = document.createElement("canvas");
+  c.width = 512; c.height = Math.round((512 * h) / w);
+  const g = c.getContext("2d");
+  if (g) {
+    const W = c.width, H = c.height, clay = "#b5774a", pine = "#2fb79c";
+    g.fillStyle = "#15171d"; g.fillRect(0, 0, W, H);
+    g.fillStyle = "#22252d"; g.fillRect(0, 0, W, 26);
+    for (let i = 0; i < 3; i++) { g.fillStyle = ["#e0645a", "#e0b85a", "#5ac46b"][i]!; g.beginPath(); g.arc(14 + i * 16, 13, 5, 0, Math.PI * 2); g.fill(); }
+    if (kind === "daw") {
+      const rows = 6, top = 36, rh = (H - top - 10) / rows;
+      for (let r = 0; r < rows; r++) {
+        g.fillStyle = "#1d2027"; g.fillRect(8, top + r * rh + 2, 70, rh - 4);
+        g.fillStyle = r % 2 ? clay : pine;
+        for (let x = 86 + ((r * 37) % 60); x < W - 20; x += 120 + ((r * 53) % 70)) g.fillRect(x, top + r * rh + 4, 70 + ((r * 29) % 50), rh - 8);
+      }
+      g.fillStyle = "#f3efe8"; g.fillRect(W * 0.58, top, 2, H - top - 6);
+    } else {
+      for (let i = 0; i < 4; i++) {
+        const x = 50 + i * 60, y = 70;
+        g.strokeStyle = "#3a3e48"; g.lineWidth = 8; g.beginPath(); g.arc(x, y, 20, 0.75 * Math.PI, 2.25 * Math.PI); g.stroke();
+        g.strokeStyle = clay; g.beginPath(); g.arc(x, y, 20, 0.75 * Math.PI, (0.75 + 0.4 + i * 0.3) * Math.PI); g.stroke();
+      }
+      const mid = H * 0.68, amp = H * 0.2;
+      const wave = (clip: number, color: string, x0: number, x1: number) => {
+        g.strokeStyle = color; g.lineWidth = 4; g.beginPath();
+        for (let x = x0; x <= x1; x += 2) { const v = Math.max(-clip, Math.min(clip, Math.sin((x - x0) / 14))); x === x0 ? g.moveTo(x, mid - v * amp) : g.lineTo(x, mid - v * amp); }
+        g.stroke();
+      };
+      wave(1, "#6b7080", 20, W * 0.45);
+      wave(0.45, pine, W * 0.55, W - 20);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
 }
 
-/** The pedal where it lives: on a pedalboard at the front of a stage, an amp on its cab behind, a mic, a wedge, the
- *  drums on a riser. The clay pedal in the middle of the board is the origin, so the zoom goes straight into it. */
-function stageLayer(): THREE.Group {
-  const g = new THREE.Group(), look = gearLook();
-  g.add(slab(3.6, 0.06, 2.6, std(0x1b1d22, 0.85), 0, -0.06, -0.6));
-  g.add(slab(0.62, 0.035, 0.3, std(0x2a2d33, 0.6), 0, 0, 0));
-  [[-0.2, std(0x50565e, 0.5, 0.2)], [0, std(CLAY, 0.5, 0.2)], [0.2, std(0x2a5f55, 0.5, 0.2)]].forEach(([x, paint]) => {
-    const l = { ...look, paint: paint as THREE.Material }, p = stompbox(STOMP_SIZE, { look: l });
-    p.position.set(x as number, 0.035, 0);
-    g.add(p);
-  });
-  g.add(stack(["cab-4x12", "amp-head"], -0.85, -0.95, 0.3));
-  g.add(put("mic-stand", 0.55, -0.45, 0, -0.5), put("wedge-12", 0.75, 0.25, 0, Math.PI + 0.35));
-  g.add(slab(1.6, 0.3, 1.2, std(0x22252b, 0.8), 0.9, 0, -1.4), put("drum-kit", 0.9, -1.4, 0.3, -0.25));
-  const holder = new THREE.Group();
-  g.position.y = -0.055;
-  holder.add(g);
-  return fitted(holder, VIEW / 3);
+/** The distortion pedal's signal as a lit line in the air: a sine whose tops and bottoms are cut flat, the clip the
+ *  diodes on the board make. `across` metres wide, `high` from peak to peak. */
+function clippedWave(across: number, high: number, color: number): THREE.Mesh {
+  const pts: THREE.Vector3[] = [];
+  for (let i = 0; i <= 240; i++) {
+    const x = (i / 240 - 0.5) * across, v = Math.max(-0.45, Math.min(0.45, Math.sin((i / 240) * Math.PI * 7)));
+    pts.push(new THREE.Vector3(x, (v / 0.45) * (high / 2), 0));
+  }
+  const m = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: color, emissiveIntensity: 1.6 });
+  return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 480, high * 0.035, 6), m);
 }
 
-/** A door diorama (the Studio's room, the Event's stage and crowd), its floor plate under it, fitted to the view. */
-function room(build: typeof studio, tone: number): THREE.Group {
-  const b = build(new THREE.Color(tone));
-  return fitWidth(b.group, VIEW * 0.95);
+/** Someone with a guitar, standing behind the clay pedal and facing the camera: the studio's own figure (figure.ts),
+ *  strumming. Its `pose` is the clock's. */
+function guitarist(seed: string, far: boolean): { g: THREE.Group; tick: (t: number) => void } {
+  const f = figure(defaultAvatar(seed), null, far);
+  f.group.rotation.y = Math.PI;
+  return { g: f.group, tick: (t) => f.pose({ speed: 0, seated: false, play: "strings", note: true, t, guitar: 0.8 }) };
 }
 
-/** Each layer's model, and how it moves: `turn` spins slowly, `sway` rocks either side of its pose. */
-const BUILD: Record<LayerId, () => { g: THREE.Group; move: "turn" | "sway" }> = {
+/** The pedal at real size (metres), the same clay pedal as the layer below, its middle at the origin. */
+const realPedal = () => fitted(pedal(), STOMP_SIZE[2]);
+
+/** In the studio: the clay pedal on the floor at the origin (the zoom comes straight out of it), the player standing
+ *  over it with a guitar, an amp on its cab beside them, and behind them the apps on two screens and the clipped wave
+ *  lit in the air. Built in metres, then fitted so its 6 m fill the view. */
+function playerLayer(): { g: THREE.Group; tick: (t: number) => void } {
+  const g = new THREE.Group(), floor = std(0x2a2026, 0.9);
+  g.add(slab(7, 0.02, 5, floor, 0, -0.04, -0.9));
+  g.add(slab(3.2, 0.01, 2.2, std(0x4a2f28, 1), 0, -0.02, -0.4));
+  g.add(slab(7, 3, 0.1, std(0x23212b, 0.9), 0, -0.04, -2.5));
+  g.add(realPedal());
+  const p = guitarist("Trailer player", false);
+  p.g.position.set(0, 0, -0.42);
+  g.add(p.g);
+  g.add(stack(["cab-4x12", "amp-head"], 1.25, -1.05, -0.35));
+  const daw = screen("daw", 1.6, 0.9), app = screen("amp", 1.2, 0.9);
+  daw.position.set(-1.1, 1.3, -2.42); app.position.set(1.0, 1.3, -2.42);
+  g.add(daw, app);
+  const wave = clippedWave(5.6, 0.5, PINE_LIT);
+  wave.position.set(0, 2.05, -2.1);
+  g.add(wave);
+  return { g: fitted(g, VIEW / 6), tick: p.tick };
+}
+
+/** The Desert Gathering: night sand, the stage front at the origin with the same player on it over the same pedal, a
+ *  wall of speakers either side (the gear models, subs six high and tops over them), the crowd on the sand in front,
+ *  Joshua trees and boulders out in the dark, a moon and the last coral glow low in the sky. Built in metres, fitted so
+ *  its 60 m fill the view. */
+function gatheringLayer(): { g: THREE.Group; tick: (t: number) => void } {
+  const g = new THREE.Group(), deck = 1.4, ground = -deck;
+  g.add(slab(260, 0.05, 260, std(0x6e5a48, 1), 0, ground - 0.05, -60));
+  g.add(slab(14, deck, 7, std(0x1b1d22, 0.8), 0, ground, -3.4));
+  g.add(slab(14, 7, 0.3, std(0x111216, 0.8), 0, 0, -6.8));
+  g.add(realPedal());
+  const p = guitarist("Trailer player", true);
+  p.g.position.set(0, 0, -0.42);
+  g.add(p.g);
+  // the speaker wall, each side: columns of subs eight high, three rows of tops over them, the gear models
+  const sub = put("sub-18", 0, 0), top = put("top-15-passive", 0, 0);
+  const subH = typeof sub.userData.h === "number" ? sub.userData.h : 0.64, topH = typeof top.userData.h === "number" ? top.userData.h : 0.7;
+  for (const s of [-1, 1]) {
+    const wall = new THREE.Group();
+    for (let c = 0; c < 10; c++) {
+      for (let r = 0; r < 8; r++) { const b = sub.clone(); b.position.set(c * 0.54, r * subH, 0); wall.add(b); }
+      for (let r = 0; r < 3; r++) { const b = top.clone(); b.position.set(c * 0.54, 8 * subH + r * topH, 0.1); wall.add(b); }
+    }
+    wall.position.set(s * 7.6 - (s < 0 ? 9 * 0.54 : 0), ground, -1.2);
+    wall.rotation.y = -s * 0.12;
+    g.add(wall);
+  }
+  // the crowd, facing the stage
+  const rnd = mulberry32(23);
+  for (let i = 0; i < 70; i++) {
+    const { build, outfit, palette } = fromAvatar(randomAvatar(rnd));
+    const h = human(build, outfit, palette, i + 3);
+    h.pose({ speed: 0 }, 0);
+    const x = (rnd() - 0.5) * (16 + i * 0.4), z = 3 + rnd() * 22;
+    h.root.position.set(x, ground, z); h.root.rotation.y = Math.PI + Math.atan2(x, z) * 0.6 + (rnd() - 0.5) * 0.4;
+    g.add(h.root);
+  }
+  const tree = std(0x3d4a2e, 0.9), rock = std(0x6b6058, 0.95);
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2 + 0.3, r = 26 + (i % 3) * 7;
+    const m = new THREE.Mesh(i % 2 ? joshua(i + 1) : boulder(i + 1), i % 2 ? tree : rock);
+    m.position.set(Math.cos(a) * r, ground, Math.sin(a) * r - 12); m.scale.setScalar(i % 2 ? 1.3 : 2.2);
+    g.add(m);
+  }
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(2.4, 24, 16), new THREE.MeshBasicMaterial({ color: 0xf4ecd8 }));
+  moon.scale.setScalar(3); moon.position.set(-60, 55, -180);
+  // the sky behind the ranges: coral at the horizon, up through violet into the night
+  const sky = new THREE.PlaneGeometry(400, 90, 1, 3), tones = [0x0b0e14, 0x2a1d44, 0x6a3a5a, 0xc8644e].map((c) => new THREE.Color(c)), cols: number[] = [];
+  for (let i = 0; i < sky.attributes.position!.count; i++) cols.push(...tones[Math.floor(i / 2)]!.toArray());
+  sky.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
+  const glow = new THREE.Mesh(sky, new THREE.MeshBasicMaterial({ vertexColors: true }));
+  glow.position.set(0, ground + 44, -185);
+  g.add(moon, glow);
+  return { g: fitted(g, VIEW / 60), tick: p.tick };
+}
+
+/** Each layer's model, and how it moves: `turn` spins slowly, `sway` rocks either side of its pose; `tick` poses
+ *  what moves inside it (the player's strum) for the moment drawn. */
+const BUILD: Record<LayerId, () => { g: THREE.Group; move: "turn" | "sway"; tick?: (t: number) => void }> = {
   electron: () => ({ g: electronCloud(), move: "turn" }),
   atom: () => ({ g: siAtom(), move: "turn" }),
   lattice: () => ({ g: crystal([{ kind: "P" }, { kind: "B" }]), move: "turn" }),
@@ -57,9 +172,8 @@ const BUILD: Record<LayerId, () => { g: THREE.Group; move: "turn" | "sway" }> = 
   diode: () => ({ g: closeDiode(), move: "sway" }),
   board: () => ({ g: board(), move: "turn" }),
   pedal: () => ({ g: pedal(), move: "turn" }),
-  stage: () => ({ g: stageLayer(), move: "sway" }),
-  studio: () => ({ g: room(studio, CLAY), move: "sway" }),
-  event: () => ({ g: room(event, PINE_LIT), move: "sway" }),
+  player: () => ({ ...playerLayer(), move: "sway" }),
+  gathering: () => ({ ...gatheringLayer(), move: "sway" }),
 };
 
 const smooth = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
@@ -90,10 +204,10 @@ export function mountTrailer(host: HTMLElement, cut: Cut = CUTS.out): Trailer {
   const used = new Set(cut.layers);
   const layers = LAYERS.map((l, i) => {
     if (!used.has(l.id)) return null;
-    const { g, move } = BUILD[l.id](), holder = new THREE.Group(), mats = own(g), rest = g.rotation.y + (typeof g.userData.rock === "number" ? g.userData.rock : 0);
+    const { g, move, tick } = BUILD[l.id](), holder = new THREE.Group(), mats = own(g), rest = g.rotation.y + (typeof g.userData.rock === "number" ? g.userData.rock : 0);
     holder.add(g);
     scene.add(holder);
-    return { i, holder, inner: g, mats, move, rest };
+    return { i, holder, inner: g, mats, move, rest, tick };
   });
 
   const cap = el("div", "qt-cap"), scale = el("div", "qt-scale"), card = el("div", "qt-card"), end = el("div", "qt-card qt-end");
@@ -129,6 +243,9 @@ export function mountTrailer(host: HTMLElement, cut: Cut = CUTS.out): Trailer {
       for (const m of l.mats) m.opacity = alpha * (typeof m.userData.full === "number" ? m.userData.full : 1);
       l.inner.rotation.y = l.move === "turn" ? l.rest + t * 0.14 + l.i : l.rest + Math.sin(t * 0.32 + l.i) * 0.3;
     }
+    // what moves inside a layer is posed after the layer is placed: the player's hands are placed in the world
+    scene.updateMatrixWorld(true);
+    for (const l of layers) if (l?.holder.visible) l.tick?.(t);
     if (f.shown !== shown) {
       shown = f.shown;
       const layer = shown >= 0 ? LAYERS.find((x) => x.id === cut.layers[shown]) : undefined;

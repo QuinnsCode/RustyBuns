@@ -11,7 +11,8 @@ useBrowser();
 
 const LOGIN = JSON.stringify({ name: "Ada", email: "ada@b.test", token: "x" });
 const SIGN_IN = `localStorage.setItem("qollab-studio.eqosys", "http://127.0.0.1:9"); localStorage.setItem("qollab-studio.login", ${JSON.stringify(LOGIN)})`;
-const BOXES = `[".qs-logo", ".qs-settings", ".qs-account", ".qs-shell"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); })`;
+// The account chip is as wide as its name in the heading font: wait for that font, or a fallback draws it 4 px wider (#7502).
+const BOXES = `(async () => { const who = document.querySelector(".qs-account .eq-who"); if (who) await document.fonts.load(getComputedStyle(who).font); await document.fonts.ready; return [".qs-logo", ".qs-settings", ".qs-account", ".qs-shell"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); }); })()`;
 const SIGNED_IN = "!!document.querySelector('.qs-account .eq-who')";
 
 test.skipIf(!hasChrome)("Green Room to the desk: the logo, settings and account stay in the same place", async () => {
