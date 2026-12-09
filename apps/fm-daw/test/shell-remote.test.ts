@@ -6,6 +6,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { load } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, noDraws, openTab, useBrowser, vite, waitFor, SHELL_BOXES } from "./browser-kit.ts";
 import { DOOR } from "../src/paths.ts";
+import { FINGERNAILS } from "../../../scripts/fingernails.ts";
 
 setDefaultTimeout(180_000); // slow: vite serves both pages cold
 useBrowser();
@@ -34,6 +35,9 @@ test.skipIf(!hasChrome)("the remote on a phone, opened after the Green Room: the
   expect(Math.max(...off), JSON.stringify({ green, remote })).toBeLessThanOrEqual(1);
   // the remote's own controls start under the shared bar
   expect(await tab.eval<number>(`Math.round(document.getElementById('top').getBoundingClientRect().top)`)).toBeGreaterThanOrEqual(64);
+  // every track's name card wears a full ring in its colour, not a stripe down one side (#7364)
+  await waitFor(tab, "the track strips", "document.querySelectorAll('.strip .name').length > 0", 30_000);
+  expect(await tab.eval<string[]>(FINGERNAILS)).toEqual([]);
   // a track picked by hand comes up on the card; settings' "Follow my seat" lets it go
   await tab.eval(`qremote.pick(0)`);
   expect(await tab.eval<number | null>(`qremote.state().mine`)).toBe(0);
