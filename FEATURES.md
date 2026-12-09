@@ -1116,6 +1116,17 @@ Qollab Studio's Learn shows paths: Set up the gear (the 13-lesson course), Elect
 
 </details>
 
+### QDAW: just record
+
+For someone who wants only the DAW. QDAW's Start card asks what you play: **Guitar or mic**, **Synth** or **MIDI keyboard**. One press turns the sound on and puts you on a free track, ready to record. A guitar's input opens and you hear it through the track's amp. A synth plays on the letter keys, and a MIDI keyboard plays as soon as it is plugged in. R records. Every desk is a shared sesh, so **Copy the link** brings friends in to play along live. The front door's **Just record** row (and the Studio level's) opens a new sesh with that pick ready.
+
+<details><summary>More</summary>
+
+- The picks and the track choice are `apps/fm-daw/src/quick-start.ts`: the first synth track with no notes, no audio and no plugin (a guitar takes the last one, and is named Guitar), so a take never lands over the groove. With no free track, the selected one.
+- `/desk?play=guitar` (or `synth`, `midi`) carries the pick through the Worker's new-sesh redirect and puts that button first. `fmdaw.quick("synth")` presses one; `fmdaw.state().quick` reads which. The test is `test/quick-start.test.ts`.
+
+</details>
+
 ### The Qollab Studio Tour: Quantum to stage
 
 The Tour is a set of pages that show Qollab Studio to someone new, one page for each thing it offers, with live demos inside. The first page, "Quantum to stage", goes from one electron to a band in a room in one scroll: the zoom from a pedal down to one electron, an electron drifting in a wire, an atom's shells, doped silicon, a PN junction you bias, a transistor that amplifies, a gain stage you turn up until it clips (Play to hear it), Q Dist block by block, and a speaker cone pushing air. Each stop says what you see and why it matters, and links to its lesson. The page ends with who it's for and "Walk in and play" into the studio. Open it from "Take the Tour" on the Learn board or Cmd+K on the front door. Under the hero, a trailer zooms from one electron out to a player in the studio and on to a festival-size live stage at the Desert Gathering, scored with Qollab Studio's own instruments: tap Play to hear it.
