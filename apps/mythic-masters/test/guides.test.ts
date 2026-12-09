@@ -1,6 +1,9 @@
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
+import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "../../../scripts/chrome.ts";
 import { loadJourney, newJourney } from "../src/journey.ts";
 import { due, GuideBook, GUIDES, mark, type Cue } from "../src/guides.ts";
+
+setDefaultTimeout(180_000); // vite serves the game cold, then the world builds in headless Chrome
 
 test("a new game sees travel step 1 on the trail, combat step 1 at the first fight, and a reload repeats neither", () => {
   const j = newJourney(["hodag", "squonk", "jackalope"], 1000)!;
@@ -32,4 +35,26 @@ test("a new game sees travel step 1 on the trail, combat step 1 at the first fig
 
 test("a guides file of the wrong shape fails at load", () => {
   expect(() => GuideBook({ tracks: [{ id: "travel", title: "Travel", steps: [{ id: "x", cue: "teleport", where: "world", title: "x", say: "x" }] }] })).toThrow();
+});
+
+// On a phone the key caps hide (#7585), so Show me rings the touch controls the step means: on the trail's first card,
+// the move stick (set down where a thumb goes) and Run.
+test.skipIf(!chromePath())("on a phone, the first card's Show me rings the move stick and the Run button", async () => {
+  const [chrome, vite] = await Promise.all([launchChrome(), startVite(new URL("..", import.meta.url).pathname)]);
+  try {
+    const tab = await openTab(chrome.cdp, { w: 390, h: 844 }, true, true);
+    await load(chrome.cdp, tab, new URL("/?world=1&a=hodag&draw=0&quality=low", vite.url).href, 3000);
+    await waitFor(tab, "the world", "!!mythicMasters.world.state()", 60_000);
+    expect(await tab.eval<boolean>(`mythicMasters.journey.begin(["hodag", "squonk", "agropelter"])`)).toBe(true);
+    await tab.eval("mythicMasters.director.skip(); mythicMasters.world.peace(true)");
+    await waitFor(tab, "the walk card", `(mythicMasters.director.skip(), mythicMasters.guides().up === "travel.walk")`, 30_000, "mythicMasters.guides()");
+    const rung = await tab.eval<{ rings: string[]; stick: boolean }>(`(() => {
+      document.querySelector(".mm-guide [data-g=show]").click();
+      return { rings: [...document.querySelectorAll(".guide-ring")].map((e) => e.id || e.dataset.id), stick: document.querySelector("#stick").classList.contains("on") };
+    })()`);
+    expect(rung.rings.sort()).toEqual(["dash", "stick"]);
+    expect(rung.stick).toBe(true);
+  } finally {
+    chrome.stop(); vite.stop();
+  }
 });
