@@ -6,7 +6,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, until as pageUntil } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, noDraws, openTab, useBrowser, vite } from "./browser-kit.ts";
 
-setDefaultTimeout(180_000); // vite serves the builder cold, in software GL on CI's runners
+setDefaultTimeout(180_000); // slow: vite serves the builder cold, in software GL on CI's runners
 useBrowser();
 
 const OTHER = {
