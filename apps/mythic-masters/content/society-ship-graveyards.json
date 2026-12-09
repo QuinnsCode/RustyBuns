@@ -1,0 +1,25 @@
+{
+  "id": "ship-graveyards",
+  "n": 5,
+  "section": 0,
+  "name": "The Ship Graveyards",
+  "want": "A wreck-keepers' crew who know where every ship on the lakes went down, and what sank with it. They want the wrecks left where they lie, and the cargo that should stay down kept down.",
+  "disguise": { "kind": "boathouse", "name": "A boathouse on stilts" },
+  "sign": "Tide marks painted up the stilts: green at the bottom, red in the middle, white at the top. Turn the wheels as the water rises.",
+  "pieces": [
+    { "id": "green-wheel", "kind": "wheel", "name": "The green lock wheel", "at": { "x": -5, "z": 4 }, "says": "The green wheel turns with a groan. Somewhere under the boathouse, water starts to run." },
+    { "id": "red-wheel", "kind": "wheel", "name": "The red lock wheel", "at": { "x": 5, "z": 4 }, "says": "You haul the red wheel round. The water under the floor rises to the middle mark." },
+    { "id": "white-wheel", "kind": "wheel", "name": "The white lock wheel", "at": { "x": 0, "z": 6 }, "says": "The white wheel spins free. The water is up to the top mark, and the boathouse floor lifts." }
+  ],
+  "order": ["green-wheel", "red-wheel", "white-wheel"],
+  "wrong": "The water drains out with a sucking sound and the wheels lock. Start again, low tide first.",
+  "opened": "The boathouse floor floats up on the water like a raft. Under it, a ladder goes down to a dry room lit green.",
+  "room": { "floor": "#3a3830", "wall": "#4a5a5a", "light": "#a0e0d0" },
+  "members": [
+    { "id": "wreck-master", "who": "Wreck-master Abel Thorne", "at": { "x": -2.4, "z": -5.4 }, "line": "Six thousand ships under these lakes, and I can tell you what every one was carrying. All but one schooner. Her hold was humming when she sank." },
+    { "id": "diver", "who": "Diver Pearl Lacasse", "at": { "x": 0, "z": -6.2 }, "line": "I went down to her last month. The barrels were gone, but the lids were on the bottom, cut neat. Someone took them off before she sank." },
+    { "id": "chartmaker", "who": "Old Eli, the chartmaker", "at": { "x": 2.4, "z": -5.4 }, "line": "You read the tide right, so you can read a chart. Take the compass. It doesn't point north. It points at the nearest wreck." }
+  ],
+  "token": { "name": "The Drowned Compass", "says": "A brass compass full of lake water. Its needle points at the nearest wreck, and whatever is still aboard." },
+  "quest": { "title": "The barrels that went dry", "step": "The schooner's log says the honey barrels were sold off before she sank, to a sundial-maker in the southwest desert. The Lodge of the Long Shadow meets under a sundial's stone base by the saguaro forest." }
+}

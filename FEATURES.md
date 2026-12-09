@@ -1566,6 +1566,16 @@ An ape-like beast walks like an ape: low on bent knees, pitched forward, rolling
 
 </details>
 
+### Secret society lodges behind small puzzles
+
+In Mythic Masters, a secret society keeps a hidden lodge beside a landmark in every region. From outside it looks like nothing much: a boarded root cellar in the Pine Barrens, an old well in the hollows, an ice house on a north woods lake, a hollow stump in the rainforest, a boathouse on stilts by Niagara, a sundial in the desert, a tin-roofed oil shack in the bayou, a rail switch stand in the Ozarks. Each quest step points to the next region's lodge. Use the things around it in the order its carved sign shows, and it opens. Inside, the members each say a line. The first one you talk to gives you the society's token and a quest step. The Compendium keeps both in its Factions chapter.
+
+<details><summary>More</summary>
+
+Each society is a file, `content/society-<id>.json`, with its name, what it wants, its puzzle pieces and their order, the room's colours, its members' lines, its token and its quest step. A guard checks the file. It must use every piece once, keep the members at the back of the room, and have no faiths, temples or priests. `src/world/lodges.ts` is the pure logic and `src/world/lodge-view.ts` draws it. The room is a pocket like a town's. A new region's society is one more file. Agents use `world.lodges()`, `enterLodge(id)`, `standLodge(x, z)`, `leaveLodge()` and `state().lodge`.
+
+</details>
+
 ### The jam room's door loads as the panel that's coming
 
 While the jam room works out who you are, the card already shows the panel you are about to get: a room's link shows that room's entry panel at the bottom with its name, and the bare door shows what this browser saw last time (sign in, or the lobby with as many room cards). Its headings and buttons are the real ones, waiting. Only the unknown parts are blocks: your name, your character, your rooms, who's in. A standing wave swings through each block, one a beat behind the next.

@@ -17,6 +17,7 @@ import { atLevel, mythicOf, sections, TRAIL_REGIONS, type Member } from "./journ
 import { TALE } from "./creatures.ts";
 import { REGIONS } from "./regions.ts";
 import { ROSTER, type Creature, type Stats } from "./roster.ts";
+import type { SocietyToken } from "./world/lodges.ts";
 
 export type Known = "bound" | "seen" | "unknown";
 
@@ -302,4 +303,12 @@ export function captureSheet(c: Creature, level: number, o: CaptureOpts): string
     <h2>${esc(c.name)}</h2><p class="kinds">${kinds}</p>${carry}<p class="room">${icon("users")}<span>${room}${grow}</span></p>
     <h3>Stats</h3>${pick}${stats}${verdict}
     <h3>Moves</h3><ol class="moves">${c.moves.map((mv) => `<li>${dot(mv.field)}<b>${esc(mv.name)}</b><small>${mv.slot}</small></li>`).join("")}</ol>`;
+}
+
+// --- society tokens (src/world/lodges.ts, #7566) ------------------------------------------------------------------
+/** The Factions chapter's tokens: each one a society handed you in its lodge, and the step they sent you on. */
+export function societyTokens(rows: readonly SocietyToken[]): string {
+  if (!rows.length) return `<h3>Society tokens</h3><p class="dim">Some lodges hide behind small puzzles out by the landmarks. Nobody has handed you a token yet.</p>`;
+  return `<h3>Society tokens<small class="gloss">${rows.length} kept</small></h3><ol class="pages">${rows.map((r) => `<li data-token="${esc(r.id)}"><b>${esc(r.token.name)}</b>, from ${esc(r.society)} (${esc(r.region)}). ${esc(r.token.says)}</li>`).join("")}</ol>`
+    + rows.map((r) => `<p class="unwritten">Next for ${esc(r.society)}: ${esc(r.quest.title)}. ${esc(r.quest.step)}</p>`).join("");
 }

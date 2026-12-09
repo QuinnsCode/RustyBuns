@@ -224,6 +224,9 @@ export const Journey = obj({
   /** Letters between the fires (believers.ts `ROAD`): how many camps along the road have read the last one and handed
    * you the next; 8 once the Howl-Back Club held the convention. Missing until the Hatters give you the first. */
   letters: opt(int(0, 8)),
+  /** Secret society lodges (src/world/lodges.ts), by society id: 1 once its puzzle opened it, 2 once a member handed you
+   * its token and quest step. Missing until the first opens. */
+  lodges: opt(rec(int(0, 2), 64)),
   /** The cryptids you let go, where and at what level: the wild ones there answer to them (src/released.ts). */
   released: opt(arr(Released, 200, { drop: true })),
   /** The last thing that happened on the journey, for the Book's recap when you come back (src/next.ts): a bind (its
