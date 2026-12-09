@@ -152,6 +152,102 @@ export function acoustics(def: StudioDef, spot?: Pick<Spot, "at">): Acoustics {
   return { space, rt60, mid, word };
 }
 
+// ---- where the bass builds up ----
+
+/** One standing wave: its pitch, how many half waves fit across [w, d, h], and whether it runs between one pair of
+ *  surfaces (axial, the strong ones) or bounces round two pairs (tangential). */
+export interface Mode { hz: number; n: [number, number, number]; kind: "axial" | "tangential" }
+/** The range the panel draws, Hz. */
+export const MODE_HZ = [20, 300] as const;
+
+/** The modes of a w × d × h box from 20 to 300 Hz, low to high: every axial one, and the tangential ones up to two half waves a side. */
+export function roomModes(dims: readonly [number, number, number]): Mode[] {
+  const out: Mode[] = [], top = (s: number) => Math.floor(MODE_HZ[1] * 2 * s / C);
+  for (let a = 0; a <= top(dims[0]); a++) for (let b = 0; b <= top(dims[1]); b++) for (let c = 0; c <= top(dims[2]); c++) {
+    const n: Mode["n"] = [a, b, c], on = n.filter((k) => k > 0).length;
+    if (on === 0 || on === 3 || (on === 2 && Math.max(a, b, c) > 2)) continue;
+    const hz = C / 2 * Math.hypot(a / dims[0], b / dims[1], c / dims[2]);
+    if (hz >= MODE_HZ[0] && hz <= MODE_HZ[1]) out.push({ hz, n, kind: on === 1 ? "axial" : "tangential" });
+  }
+  return out.sort((x, y) => x.hz - y.hz);
+}
+
+/** Axial modes within 5% of the one before them pile up into one boom: each run of two or more, low to high. */
+export function modeClusters(modes: readonly Mode[]): Mode[][] {
+  const runs: Mode[][] = [];
+  for (const m of modes.filter((m) => m.kind === "axial")) {
+    const last = runs.at(-1);
+    if (last && m.hz <= last.at(-1)!.hz * 1.05) last.push(m); else runs.push([m]);
+  }
+  // Two sizes ringing at one pitch is a stack; one size's own overtones crowding in a big hall is not.
+  return runs.filter((r) => new Set(r.map(axis)).size > 1);
+}
+const axis = (m: Mode) => m.n.findIndex((k) => k > 0);
+
+/** Neighbouring axial modes more than 20% apart: notes between them ring for nothing. [low, high] Hz. */
+export function modeGaps(modes: readonly Mode[]): [number, number][] {
+  const ax = modes.filter((m) => m.kind === "axial"), gaps: [number, number][] = [];
+  for (let i = 1; i < ax.length; i++) if (ax[i].hz > ax[i - 1].hz * 1.2) gaps.push([ax[i - 1].hz, ax[i].hz]);
+  return gaps;
+}
+
+/** Below this the room rings as separate modes, above it as one even reverb, Hz (`rt60` seconds, `volume` m³). */
+export const schroeder = (rt60: number, volume: number) => 2000 * Math.sqrt(rt60 / volume);
+
+/** How loud a mode is at `at` (metres from the box's corner along w, d, h): 1 at a peak, 0 in a null. */
+export const modeLevel = (m: Mode, dims: readonly number[], at: readonly number[]) =>
+  Math.abs(m.n.reduce((t, n, i) => t * Math.cos(n * Math.PI * at[i] / dims[i]), 1));
+
+const SIZE_NAMES = ["width", "depth", "height"] as const;
+const cnt = (k: number) => ["", "one", "two", "three", "four", "five"][k] ?? String(k);
+
+/** One thing to do about the bass, in plain words, from the room's modes. */
+export function modeHint(dims: readonly [number, number, number], modes: readonly Mode[], crossover: number): string {
+  // Above the crossover the modes overlap into reverb, so only a stack or a gap below it is worth a word.
+  const run = modeClusters(modes).find((r) => r[0].hz < crossover);
+  const f = (hz: number) => hz.toFixed(0);
+  if (run) {
+    const axes = [...new Set(run.map(axis))].sort();
+    const hz = run.reduce((t, m) => t + m.hz, 0) / run.length;
+    const size = (a: number) => `${dims[a].toFixed(1)} m ${SIZE_NAMES[a]}`;
+    const which = axes.length === 2 && !axes.includes(2) ? `${dims[0].toFixed(1)} × ${dims[1].toFixed(1)} m floor stacks`
+      : `${axes.slice(0, -1).map(size).join(", ")} and ${size(axes.at(-1)!)} stack`;
+    return `Your ${which} ${cnt(run.length)} modes at ${f(hz)} Hz: make one wall longer, or a bass trap in a corner.`;
+  }
+  const gap = modeGaps(modes).filter(([lo]) => lo < crossover).sort((a, b) => b[1] / b[0] - a[1] / a[0])[0];
+  if (gap) return `Nothing rings from ${f(gap[0])} to ${f(gap[1])} Hz, so bass notes there sound thin: a longer or wider room fills the gap.`;
+  return `The modes spread out evenly up to ${f(crossover)} Hz, where the reverb takes over: a good shape for bass.`;
+}
+
+/** Ears of someone sitting, metres up. */
+export const EAR_M = 1.2;
+export interface Bass {
+  dims: [number, number, number];
+  modes: Mode[];
+  /** The stacks and gaps below the crossover (above it the modes overlap into reverb). */
+  clusters: Mode[][];
+  gaps: [number, number][];
+  /** The Schroeder frequency, from the 125 Hz band's ring. */
+  crossover: number;
+  /** The lowest 8 modes and how loud each is at the seat. */
+  seat: { mode: Mode; level: number }[];
+  hint: string;
+}
+
+/** Where the bass builds up in the space at `spot`, treating it as the box it fits in (the middle of the room when no spot is given). */
+export function bass(def: StudioDef, spot?: Pick<Spot, "at">, ac = acoustics(def, spot)): Bass {
+  const [x0, z0, x1, z1] = ac.space.box, at = spot?.at ?? [0, 0];
+  const dims: Bass["dims"] = [x1 - x0, z1 - z0, def.size.h];
+  const ear = [Math.min(dims[0], Math.max(0, at[0] - x0)), Math.min(dims[1], Math.max(0, at[1] - z0)), Math.min(dims[2], EAR_M)];
+  const modes = roomModes(dims), crossover = schroeder(ac.rt60[0], ac.space.volume);
+  return {
+    dims, modes, crossover,
+    clusters: modeClusters(modes).filter((r) => r[0].hz < crossover), gaps: modeGaps(modes).filter(([lo]) => lo < crossover),
+    seat: modes.slice(0, 8).map((mode) => ({ mode, level: modeLevel(mode, dims, ear) })),
+    hint: modeHint(dims, modes, crossover),
+  };
+}
+
 // ---- the impulse response ----
 
 /** How far the room mic stands from the source, metres: far enough that the room is in the sound. */
