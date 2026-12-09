@@ -3,7 +3,7 @@ import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "../
 import { loadJourney, newJourney } from "../src/journey.ts";
 import { due, GuideBook, GUIDES, mark, type Cue } from "../src/guides.ts";
 
-setDefaultTimeout(180_000); // vite serves the game cold, then the world builds in headless Chrome
+setDefaultTimeout(180_000); // slow: vite serves the game cold, then the world builds in headless Chrome
 
 test("a new game sees travel step 1 on the trail, combat step 1 at the first fight, and a reload repeats neither", () => {
   const j = newJourney(["hodag", "squonk", "jackalope"], 1000)!;
