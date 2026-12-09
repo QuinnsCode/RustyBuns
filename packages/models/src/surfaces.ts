@@ -10,7 +10,7 @@
 // Textures tile by metres: the gear's UVs are in metres across each face (gear.ts), and `tile` below is how many
 // metres one copy of a map covers. Meshes from elsewhere need UVs in metres too, or a `repeat` of their own.
 import * as THREE from "three";
-import { type GearLook, gearLook, RAMP } from "./gear.ts";
+import { type GearLook, gearLook, RAMP, shadeColor } from "./gear.ts";
 
 type Spec = {
   /** Metres one copy of the map covers. */
@@ -46,8 +46,11 @@ type Spec = {
  * roughness the coat ever has, `speck` the strength of a sprayed polyurea coat's granules: raised grains about a
  * millimetre across, some paler and some darker than the coat, seen only up close (gone once a pixel covers one),
  * `fleck` how far those granules' colour stands off the coat (1, the default, for a black shell's salt-and-pepper;
- * a painted panel's grains are near its own colour, and its 2.5 mm clumps fade faster than its grains). */
-export type Wear = { chip: number; metal?: number; stipple?: number; scuff?: number; matte?: number; speck?: number; fleck?: number };
+ * a painted panel's grains are near its own colour, and its 2.5 mm clumps fade faster than its grains), `clump` the
+ * size in metres of a rolled cabinet paint's coarse pebbles (pale crowns and dark pits, as a bump), big enough to
+ * read from across a room, where the finer grains have gone under a pixel, `crown` how far the grain's crowns lift the
+ * coat's colour from across a room: every grain catches the light at once, a broad pale lift over each face (no glints). */
+export type Wear = { chip: number; metal?: number; stipple?: number; scuff?: number; matte?: number; speck?: number; fleck?: number; clump?: number; crown?: number };
 
 /** Each surface's folder under textures/ and how it is laid on. */
 export const SURFACES = {
@@ -95,7 +98,7 @@ export const SURFACES = {
   grime: { dir: "plastic", tile: 0.35, tint: 0x403f37, roughness: 0.9, metalness: 0, normalScale: 0.3, wear: { chip: 0x3e3b33, stipple: 0.8, scuff: 0.4, matte: 0.7, speck: 1 } },
   /** A dance stack's cabinets: a deep red-leaning violet over birch in a coarse textured coat (the strong pebble a
    * rolled or sprayed cabinet paint has, its grains near the coat's own colour) with a satin sheen, rubbed pale at the edges. */
-  violet: { dir: "plastic", tile: 0.35, tint: 0x160a2b, roughness: 0.62, metalness: 0, normalScale: 0.9, wear: { chip: 0x8a7656, stipple: 3, scuff: 0.5, matte: 0.74, speck: 1, fleck: 0.8 } },
+  violet: { dir: "plastic", tile: 0.35, tint: 0x160732, roughness: 0.62, metalness: 0, normalScale: 0.9, env: 0.6, wear: { chip: 0x8a7656, stipple: 3, scuff: 0.5, matte: 0.74, speck: 1, fleck: 0.8, clump: 0.006, crown: 0.45 } },
   /** The Res2 top's own coat: a smooth near-black navy with a satin sheen (as its photo shows it), a fine even
    * texture with no granules, so soft highlights roll along its rounded edges and top, rubbed paler at the edges. */
   satin: { dir: "plastic", tile: 0.35, tint: 0x17152e, roughness: 0.32, metalness: 0, normalScale: 0.7, wear: { chip: 0x2c2a44, stipple: 1.8, scuff: 0.45, matte: 0.3, speck: 0.5, fleck: 0.6 } },
@@ -255,9 +258,11 @@ export function wornShader(shader: Shader, backing: number, wear?: Wear, env = 1
   radiance *= ${glsl(env)};
   #endif`);
   if (wear) {
-    const { chip, metal, stipple = 0, scuff = 0, matte = 0, speck = 0, fleck = 1 } = wear;
+    const { chip, metal, stipple = 0, scuff = 0, matte = 0, speck = 0, fleck = 1, clump = 0, crown = 0 } = wear;
     v = put(put(v, "#include <common>", "#include <common>\nvarying vec3 vWearPos;"), "#include <begin_vertex>", "#include <begin_vertex>\nvWearPos = transformed;");
-    f = put(f, "#include <common>", `#include <common>${NOISE}`);
+    // the coarse pebbles' height: crowns and pits about `clump` across
+    const pebble = clump ? `(smoothstep(0.3, 0.7, wNoise(p * ${glsl(1 / clump)} + 13.0)) - 0.5) * 1.4` : "0.0";
+    f = put(f, "#include <common>", `#include <common>${NOISE}\nfloat wPebAt(vec3 p) { return ${pebble}; }`);
     // The edge: how fast the normal turns per metre on screen (1 / the round's radius), from 7 cm rounds (none) to
     // under 2 cm (full): a faint rub all along it and chips through to `chip`, worse near the floor, where gear gets
     // kicked and dragged. The scratches fade out once a pixel covers more than a few millimetres, so they never
@@ -278,13 +283,18 @@ export function wornShader(shader: Shader, backing: number, wear?: Wear, env = 1
   // the coat's grain: fine grains and coarser ones under them, each gone once it is smaller than a pixel or two
   float wFine = 1.0 - smoothstep(0.0007, 0.0016, wPx), wCoarse = 1.0 - smoothstep(0.002, 0.0045, wPx);
   float wGrit = ${glsl(speck)} * (1.0 - smoothstep(0.0008, 0.002, wPx)), wFleck = ${glsl(speck * fleck * fleck)} * (1.0 - smoothstep(0.0018, 0.0045, wPx));
-  float wGrain = wGrainAt(vWearPos, wFine, wCoarse, wGrit);
+  // the pebbles stand in for the grain from across a room: gone again up close, where the grains themselves show
+  float wPeb = smoothstep(${glsl(clump * 0.5)}, ${glsl(clump * 0.65)}, wPx) * (1.0 - smoothstep(${glsl(clump * 0.4)}, ${glsl(clump * 0.9)}, wPx));
+  float wGrain = wGrainAt(vWearPos, wFine, wCoarse, wGrit) + wPebAt(vWearPos) * wPeb;
   // the granules' colour: paler flecks and darker ones in the same coat, a millimetre across up close and, where a
   // pixel covers a millimetre or more (a face seen at a slant, a step back), the clumps of them 2.5 mm across
   float wLite = smoothstep(0.66, 0.76, wNoise(vWearPos * 1000.0 + 21.0)) * wGrit + smoothstep(0.68, 0.8, wNoise(vWearPos * 400.0 + 61.0)) * wFleck * 0.7;
   float wDark = (1.0 - smoothstep(0.22, 0.32, wNoise(vWearPos * 1000.0 + 37.0))) * wGrit + (1.0 - smoothstep(0.2, 0.32, wNoise(vWearPos * 400.0 + 83.0))) * wFleck * 0.7;
   diffuseColor.rgb *= 1.0 + wPatch * 0.1 + wGrain * ${glsl(stipple * 0.3)} - wDark * ${glsl(0.45 * fleck)};
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 2.4 + 0.035, clamp(wLite, 0.0, 1.0) * ${glsl(0.6 * fleck)});
+  // from across a room, where the grains are under a pixel: their crowns, 3 mm patches over most of the face, lift it pale
+  float wCrown = (0.25 + 0.75 * smoothstep(0.45, 0.7, wNoise(vWearPos * 330.0 + 47.0))) * smoothstep(0.0012, 0.0025, wPx) * ${glsl(crown)};
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.4, 0.4, 0.2))) * 1.5 + vec3(0.034, 0.03, 0.04), clamp(wCrown, 0.0, 1.0));
   diffuseColor.rgb = mix(diffuseColor.rgb, ${rgb(chip)}, clamp(wChip + wScratch * 0.07, 0.0, 1.0));`);
     f = put(f, "#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
   roughnessFactor = clamp(max(roughnessFactor, ${glsl(matte)}) * (1.0 + wPatch * 0.2) - wChip * 0.25 - wScratch * 0.15 - wSmear * 0.06, 0.08, 1.0);`);
@@ -294,7 +304,8 @@ export function wornShader(shader: Shader, backing: number, wear?: Wear, env = 1
     // map does, but sampled at each pixel, so it has none of dFdx's 2 by 2 blocks)
     if (stipple) f = put(f, "#include <normal_fragment_maps>", `#include <normal_fragment_maps>
   {
-    float wDx = wGrainAt(vWearPos + dFdx(vWearPos), wFine, wCoarse, wGrit) - wGrain, wDy = wGrainAt(vWearPos + dFdy(vWearPos), wFine, wCoarse, wGrit) - wGrain;
+    vec3 wPx1 = vWearPos + dFdx(vWearPos), wPy1 = vWearPos + dFdy(vWearPos);
+    float wDx = wGrainAt(wPx1, wFine, wCoarse, wGrit) + wPebAt(wPx1) * wPeb - wGrain, wDy = wGrainAt(wPy1, wFine, wCoarse, wGrit) + wPebAt(wPy1) * wPeb - wGrain;
     vec3 wSx = dFdx(vViewPosition), wSy = dFdy(vViewPosition);
     vec3 wR1 = cross(wSy, normal), wR2 = cross(normal, wSx);
     float wDet = dot(wSx, wR1);
@@ -318,8 +329,16 @@ export function gearSurfaces(opts: SurfaceOptions): { look: GearLook; ready: Pro
   const flat = gearLook(), loader = opts.loader ?? new THREE.TextureLoader();
   const pick = (name: SurfaceName) => surface(name, { ...opts, loader });
   const parts = { paint: pick("plastic"), grille: pick("grille"), metal: pick("aluminium"), rubber: pick("rubber"), panel: pick("steel"), tolex: pick("tolex"), mesh: pick("mesh"), hex: pick("hex"), coat: pick("coat"), cheek: pick("cheek"), jet: pick("jet"), rig: pick("rig"), horn: pick("horn"), grime: pick("grime"), violet: pick("violet"), satin: pick("satin"), facet: pick("horn"), hollow: pick("satin"), shade: pick("violet"), turbo: pick("turbo") };
-  // the violet down a horn cell, darkened per vertex toward the throat (gear.ts's `fade`)
-  parts.shade.material.vertexColors = true;
+  // the violet down a horn cell, darkened per vertex toward the throat (gear.ts's `fade`), or lit in a flare's pools
+  // (`pools`): its sheen too, or the sky's reflection washes the dark faces grey
+  const shade = parts.shade.material, coat = shade.onBeforeCompile;
+  shade.vertexColors = true;
+  shade.onBeforeCompile = (sh, r) => {
+    coat.call(shade, sh, r);
+    sh.fragmentShader = put(put(sh.fragmentShader, "#include <color_fragment>", shadeColor()), "#include <lights_fragment_maps>", "#include <lights_fragment_maps>\n#if defined( RE_IndirectSpecular )\nradiance *= wShade * wShade;\n#endif");
+  };
+  const coatKey = shade.customProgramCacheKey.bind(shade);
+  shade.customProgramCacheKey = () => `${coatKey()}-shade`;
   // the Res2's horn lining, and its coat down the bass mouth: shade baked into each vertex (gear.ts's `shaded`)
   for (const { material } of [parts.facet, parts.hollow]) {
     material.vertexColors = true;
