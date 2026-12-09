@@ -43,7 +43,7 @@ const ICON = {
 const svg = (k: keyof typeof ICON, size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 
 // the join's graphite and clay (join-flow.ts); pine teal only on the one thing to press. Rings, never a one-sided border.
-const CSS = `#qfest{--j-bg:#1e2124;--j-card:#26292c;--j-ink:#ece8e3;--j-mute:#a5a09a;--j-line:#33373b;--j-clay:#b5774a;--j-teal:#2f7f78;--j-clash:#e07a6a;position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:16px;background:rgba(12,13,15,.72);backdrop-filter:blur(6px);overflow-y:auto;font:15px/1.45 system-ui,sans-serif;color:var(--j-ink)}
+const CSS = `#qfest{--j-bg:#1e2124;--j-card:#26292c;--j-ink:#ece8e3;--j-mute:#a5a09a;--j-line:#33373b;--j-clay:#b5774a;--j-clay-ink:#8f5a35;--j-teal:#2f7f78;--j-clash:#e07a6a;position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:16px;background:rgba(12,13,15,.72);backdrop-filter:blur(6px);overflow-y:auto;font:15px/1.45 system-ui,sans-serif;color:var(--j-ink)}
 :root[data-theme="light"] #qfest{--j-bg:#fbfaf8;--j-card:#f1eee9;--j-ink:#1f2326;--j-mute:#5d646a;--j-line:#ddd6ce;--j-clash:#b3412f;background:rgba(40,36,32,.45)}
 #qfest,#qfest *{box-sizing:border-box}
 #qfest[hidden],#qfest-back[hidden]{display:none}
@@ -61,7 +61,7 @@ const CSS = `#qfest{--j-bg:#1e2124;--j-card:#26292c;--j-ink:#ece8e3;--j-mute:#a5
 #qfest .row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px}
 #qfest .places{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
 #qfest .place{padding:4px 10px;border-radius:999px;background:var(--j-card);color:var(--j-mute);font:600 12px system-ui,sans-serif;box-shadow:inset 0 0 0 1px var(--j-line)}
-#qfest .place.mine{background:var(--j-clay);color:#fff;box-shadow:none}
+#qfest .place.mine{background:var(--j-clay-ink);color:#fff;box-shadow:none}
 #qfest .day{margin-top:10px}#qfest .day b{display:block;margin-bottom:6px;font:600 13px system-ui,sans-serif;color:var(--j-mute)}
 #qfest .track{position:relative;height:64px;border-radius:12px;background:var(--j-card);box-shadow:inset 0 0 0 1px var(--j-line);touch-action:none;cursor:crosshair;overflow:hidden}
 #qfest .track .hr{position:absolute;top:0;bottom:0;width:1px;background:var(--j-line)}
@@ -87,7 +87,7 @@ const CSS = `#qfest{--j-bg:#1e2124;--j-card:#26292c;--j-ink:#ece8e3;--j-mute:#a5
 #qfest .set{position:absolute;left:4px;right:4px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:6px 8px;border:0;border-radius:10px;background:var(--j-card);color:var(--j-ink);text-align:left;font:500 13px/1.2 system-ui,sans-serif;cursor:pointer;overflow:hidden;box-shadow:inset 0 0 0 1px var(--j-line)}
 #qfest .set small{color:var(--j-mute);font-size:11px}
 #qfest .set .st{position:absolute;right:6px;top:6px;color:var(--j-mute)}
-#qfest .set[aria-pressed="true"]{background:var(--j-clay);color:#fff;box-shadow:none}
+#qfest .set[aria-pressed="true"]{background:var(--j-clay-ink);color:#fff;box-shadow:none}
 #qfest .set[aria-pressed="true"] small,#qfest .set[aria-pressed="true"] .st{color:#fff}
 #qfest .set[aria-pressed="true"] .st svg{fill:currentColor}
 #qfest .set.clash{box-shadow:0 0 0 2px var(--j-clash)}
