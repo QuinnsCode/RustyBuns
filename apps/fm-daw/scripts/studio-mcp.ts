@@ -13,7 +13,7 @@ import { randomAvatar } from "@rustybuns/util/avatar";
 import { help } from "../../../scripts/help.ts";
 import { seshFromPath } from "../src/sesh.ts";
 import { remotePlayer, studioTools } from "../src/studio/agent.ts";
-import { mcpAnswer, Rpc } from "../src/studio/mcp.ts";
+import { McpMessage, mcpAnswer } from "@rustybuns/util/mcp";
 import { ROOMS, LIVE_ROOM } from "../src/studio/rooms/index.ts";
 
 help(import.meta.path);
@@ -43,8 +43,8 @@ const tools = studioTools(seat.player);
 let queue = Promise.resolve();
 for await (const line of console) {
   if (!line.trim()) continue;
-  const m = (() => { try { return check(Rpc, JSON.parse(line)); } catch { return null; } })();
-  if (m) queue = queue.then(async () => { const r = await mcpAnswer(tools, m); if (r) process.stdout.write(JSON.stringify(r) + "\n"); });
+  const m = (() => { try { return check(McpMessage, JSON.parse(line)); } catch { return null; } })();
+  if (m) queue = queue.then(async () => { const r = await mcpAnswer(tools, m, { name: "qollab-studio", version: "0.1.0" }); if (r) process.stdout.write(JSON.stringify(r) + "\n"); });
 }
 await queue;
 sock.close(1000);

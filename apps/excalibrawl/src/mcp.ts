@@ -8,7 +8,8 @@
 // No model calls and no account: the cost is the R2 reads and writes, so the door is rate-limited per address.
 // Each POST is one JSON-RPC message answered with JSON; no server-sent stream.
 
-import { arr, bool, check, int, isRecord, obj, oneOf, opt, raw, str } from "@rustybuns/util/guard";
+import { arr, bool, check, int, isRecord, obj, opt } from "@rustybuns/util/guard";
+import { McpMessage, mcpAnswer } from "@rustybuns/util/mcp";
 import { Element } from "./live-wire.ts";
 import { penCommands, penStep } from "./pen-tools.ts";
 import type { SkeletonEl } from "./engine/types.ts";
@@ -26,7 +27,6 @@ export interface Door {
 }
 
 export const PEN_ID = /^p-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 const INSTRUCTIONS = "Excalibrawl's pen: a tiny drawing language the arena's text-model fighters draw with. Read eb_pen_card, then draw "
   + "with eb_draw, up to 8 lines a call, and finish with a `done` line. Each answer shows the canvas as pen lines and links "
   + "the drawing as a .excalidraw file that opens in Excalidraw.";
@@ -41,12 +41,10 @@ export async function readPen(store: PenStore, id: string) {
   return check(Drawing, await store.get(keyOf(id)));
 }
 
-const Rpc = obj({ jsonrpc: oneOf(["2.0"]), id: raw, method: str(200), params: raw });
-const Params = obj({ protocolVersion: raw, name: raw, arguments: raw });
+const SERVER = { name: "excalibrawl", title: "Excalibrawl pen", version: "0.1.0", instructions: INSTRUCTIONS };
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   Response.json(body, { status, headers: { "cache-control": "no-store", "access-control-allow-origin": "*", "access-control-expose-headers": "mcp-session-id", ...headers } });
-const rpc = (id: unknown, result: unknown, headers?: Record<string, string>) => json({ jsonrpc: "2.0", id, result }, 200, headers);
 const rpcError = (id: unknown, code: number, message: string, status = 200) => json({ jsonrpc: "2.0", id: id ?? null, error: { code, message } }, status);
 
 /** The tools, bound to one session's canvas. */
@@ -75,37 +73,18 @@ export async function mcp(req: Request, door: Door): Promise<Response> {
 
   let sent: unknown;
   try { sent = await req.json(); } catch { return rpcError(null, -32700, "parse error", 400); }
-  const msg = check(Rpc, sent);
-  if (!msg) return rpcError(isRecord(sent) ? sent.id : undefined, -32600, "one JSON-RPC 2.0 message per POST", 400);
-  // Notifications (initialized, cancelled, …) need no answer.
-  if (msg.id === undefined) return new Response(null, { status: 202 });
+  const msg = check(McpMessage, sent);
+  if (!msg?.jsonrpc) return rpcError(isRecord(sent) ? sent.id : undefined, -32600, "one JSON-RPC 2.0 message per POST", 400);
 
-  const { id, method } = msg, params = check(Params, msg.params) ?? {};
-  switch (method) {
-    case "initialize": {
-      const version = VERSIONS.find((v) => v === params.protocolVersion) ?? VERSIONS[0];
-      return rpc(id, { protocolVersion: version, capabilities: { tools: { listChanged: false } }, serverInfo: { name: "excalibrawl", title: "Excalibrawl pen", version: "0.1.0" }, instructions: INSTRUCTIONS },
-        { "mcp-session-id": `p-${crypto.randomUUID()}` });
-    }
-    case "ping":
-      return rpc(id, {});
-    case "tools/list":
-      return rpc(id, { tools: toolsFor(door.store, origin, "").map((t) => ({ name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema ?? { type: "object", properties: {} }, annotations: t.annotations })) });
-    case "tools/call": {
-      const session = req.headers.get("mcp-session-id") ?? "";
-      if (!PEN_ID.test(session)) return rpcError(id, -32600, "no session: initialize first, then send its Mcp-Session-Id header", 400);
-      const tool = toolsFor(door.store, origin, session).find((t) => t.name === params.name);
-      if (!tool) return rpcError(id, -32602, `no tool ${String(params.name)}`);
-      try {
-        const out = await tool.execute(params.arguments ?? {}, "agent");
-        return rpc(id, { content: [{ type: "text", text: typeof out === "string" ? out : JSON.stringify(out) }] });
-      } catch (e) {
-        return rpc(id, { content: [{ type: "text", text: e instanceof Error ? e.message : String(e) }], isError: true });
-      }
-    }
-    default:
-      return rpcError(id, -32601, `no method ${method}`);
+  // Each session draws on its own canvas: a call without one is refused, not drawn on someone else's.
+  const session = req.headers.get("mcp-session-id") ?? "";
+  if (msg.method === "tools/call" && msg.id !== undefined && !PEN_ID.test(session)) {
+    return rpcError(msg.id, -32600, "no session: initialize first, then send its Mcp-Session-Id header", 400);
   }
+  const reply = await mcpAnswer(toolsFor(door.store, origin, session), msg, SERVER);
+  // Notifications (initialized, cancelled, …) need no answer.
+  if (!reply) return new Response(null, { status: 202 });
+  return json(reply, 200, msg.method === "initialize" && "result" in reply ? { "mcp-session-id": `p-${crypto.randomUUID()}` } : {});
 }
 
 /** How long a pen drawing lives after its last eb_draw or eb_clear. */

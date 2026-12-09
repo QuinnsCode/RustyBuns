@@ -25,7 +25,7 @@ import { seshDesk } from "../src/mixer.ts";
 import { randomAvatar, type Avatar } from "@rustybuns/util/avatar";
 import { mulberry32 } from "@rustybuns/util";
 import { may, remotePlayer, studioTools } from "../src/studio/agent.ts";
-import { mcpAnswer } from "../src/studio/mcp.ts";
+import { mcpAnswer } from "@rustybuns/util/mcp";
 import { roomWith } from "../src/studio/instrument.ts";
 import { facing, mutePeer, muteRoom, noMutes, sounds } from "../src/studio/mute.ts";
 import { handsUp, marks, words } from "../src/studio/hands.ts";
@@ -908,7 +908,7 @@ test("jam room agent: no grant, it raises its hand; the leader says yes, and it 
   pump();
   const tools = studioTools(bot.player);
   const call = async (name: string, args: object = {}) => {
-    const r = await mcpAnswer(tools, { id: 1, method: "tools/call", params: { name, arguments: args } });
+    const r = await mcpAnswer(tools, { id: 1, method: "tools/call", params: { name, arguments: args } }, { name: "qollab-studio", version: "0.1.0" });
     pump();
     return JSON.parse((r as { result: { content: { text: string }[] } }).result.content[0].text);
   };
