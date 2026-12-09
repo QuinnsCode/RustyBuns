@@ -8,6 +8,7 @@ import { check } from "@rustybuns/util/guard";
 import { LEVELS, SWING } from "../circuit/analyse.ts";
 import { AnalyseAsk, AnalyseReply, askKey } from "./analyse-ask.ts";
 import { h, iconButton } from "./dom.ts";
+import { onThemeChange } from "../ui/theme.ts";
 
 type Ask = Omit<AnalyseAsk, "id" | "level">;
 type Result = NonNullable<AnalyseReply["result"]>;
@@ -126,6 +127,7 @@ export function analysePanel(): AnalysePanel {
   }
   const ro = new ResizeObserver(() => { if (!el.hidden && shown) paint(); });
   for (const c of cards) ro.observe(c.card);
+  onThemeChange(() => { if (!el.hidden && shown) paint(); }); // the plots draw in the look's colours
 
   const api: AnalysePanel = {
     el,

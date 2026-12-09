@@ -27,3 +27,9 @@
   .analyse-grid { grid-template-columns: minmax(0, 1fr); padding: 8px; gap: 8px; }
   .analyse-pic { height: 190px; }
 }
+/* the light look (theme.ts): the sheet turns over with the page, warm paper and graphite words; the plots read these
+   same roles (colours() in analyse-panel.ts) and repaint when the look changes. */
+:root[data-theme="light"] .analyse {
+  --qs-bg: #fbfaf8; --qs-panel: #f1eee9; --qs-line: #ddd6ce; --qs-text: #1f2326; --qs-soft: #5d646a; --qs-main-text: #7a4a28;
+  box-shadow: 0 24px 60px rgba(40, 36, 32, 0.28);
+}
