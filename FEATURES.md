@@ -1503,6 +1503,16 @@ After you have walked a while, the Book speaks unasked, in blood ink that bleeds
 
 </details>
 
+### Towns that fit their region
+
+Each region's sighting-board towns are built from that region's own buildings. The Pine Barrens keep the gas station, the diner and the motel. A hollow has a company store, a union hall and a boarding house. The north woods have an outfitter, a logging-camp cookhouse and a bunkhouse. The Pacific coast has a bait shop, a chowder house and a ferry office. The Great Lakes have a tackle shop, a lighthouse keeper's kitchen and a boathouse. The desert has a rock shop, a roadside cafe and a motor court. The bayou has bait and ice, a crawfish shack and a dance hall. The Ozarks have a general store, a fiddle hall and a float outfitter. From the street, each row has its own colours and roofs, and each building has a lit sign with a picture of what it is: a fuel pump, a plate with a fork and knife, a bed, a hook. The lighthouse stands on its own base against the keeper's kitchen, and docks reach out behind, on the water side. Everyone inside talks the way people there do.
+
+<details><summary>More</summary>
+
+- Mythic Masters keeps one building kit per region in `src/world/town-kits.ts`: the rooms, the furniture, the board, where the staff stand, and the look of the fronts. The room names and the staff's lines are in `content/towns.json`. The factions' rumours are passed on by whoever holds the same job in that town. A test walks every kit's floor and checks that the board, every person and the door can be reached.
+
+</details>
+
 ### Beasts that walk their own way
 
 An ape-like beast walks like an ape: low on bent knees, pitched forward, rolling side to side, its arms hanging to the ground ahead and swinging with its steps. The agropelter's long arms flop and trail like rubber hoses. A four-legged beast walks one foot at a time, trots on the diagonals when it speeds up, and gallops faster still. Each moves like the animal its legend draws on: a dog trots light and springy, a cat slinks low, a horse walks level with its head up, a heavy beast rolls onto each leg and rocks as it stands, and a dragon swings its spine side to side, its belly low. They fight that way too: a cat gathers low and pounces, a horse rears to strike down, a heavy beast's weight carries on past its blow and it gets up slowly, and a dragon's tail whips round against its bite. The jackalope and the wolpertinger bound like hares. Two-legged beasts move one of three ways: an upright one walks like a person, its shoulders turning against its hips and its arms swinging; a frog-like hopper pushes off and lands on both feet at once and springs from a deep crouch; and a long-legged one strides pitched forward and rears up to kick.

@@ -28,7 +28,7 @@ import type { Ambient } from "./ambience.ts";
 import { fireSpot, inWalls, ISLE_N, isleLair, islePlaces, LAIR_R, marked, poiById, shelterAt, SHELTER_R, type Shelter } from "./poi.ts";
 import { darkSounds, glow as lampGlow, lantern, LANTERN_OUT, lightsNear, nightOf, safePaths, stalk, toSafety, type Light, type Night } from "./night.ts";
 import { HUNTS, isleHunts, stageOf, waiting } from "./hunts.ts";
-import { beside, BOARD, DEEP, DOORSTEP, line as townLine, onLot, outside, roomAt, step as townStep, toLocal, toWorld, TOWNS, type Town } from "./towns.ts";
+import { beside, DEEP, DOORSTEP, line as townLine, onLot, outside, roomAt, roomNames, step as townStep, toLocal, toWorld, TOWNS, type Town } from "./towns.ts";
 import { buildTown } from "./town-view.ts";
 import { atCache, CAVES, metAt, MOUTH as CAVE_MOUTH, outside as caveOutside, pace as cavePace, step as caveStep, toWorld as caveToWorld, chamberAt, floors, type Cave, type P3 } from "./caves.ts";
 import { buildCave, type CaveRoom } from "./cave-view.ts";
@@ -1053,8 +1053,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     seaMat.color.copy(sc.lerpColors(seaC, estC, tea));
   }
 
-  // --- towns (towns.ts): a sighting board's door walks you into the town's pocket, its own small scene: the gas station,
-  // the diner and the motel office, where the board and the people are. The open world is put away while you are in;
+  // --- towns (towns.ts): a sighting board's door walks you into the town's pocket, its own small scene: its region's three rooms,
+  // (town-kits.ts: a gas station, a diner and a motel in the Pine Barrens), where the board and the people are. The open world is put away while you are in;
   // your line-up waits at the door. Out of the front door, you stand on the street again.
   interface Inside { t: Town; at: { x: number; z: number }; facing: number; y: number; room: ReturnType<typeof buildTown>; you: Bearer; near: string | null }
   let inside: Inside | null = null;
@@ -1073,7 +1073,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     scene.background = new THREE.Color(0x0c1220); scene.fog = new THREE.Fog(0x0c1220, 18, 60);
     scene.environmentIntensity = ROOM * 0.4;
     yaw = -t.yaw; snap = true; // looking in, away from the door
-    toast(`${icon("house")} ${esc(t.name)}: the gas station, the diner and the motel office.`);
+    toast(`${icon("house")} ${esc(t.name)}: ${esc(roomNames(t))}.`);
     return true;
   }
   /** Puts the town away, wherever you stand on the open ground (still the door, unless something moved you). */
@@ -1126,7 +1126,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     s.room.tick(clock);
     const here = toWorld(t, s.at), back = eye?.back ?? 4.6;
     const cam = toLocal(t, { x: here.x - Math.sin(yaw) * back, z: here.z + Math.cos(yaw) * back });
-    const kept = toWorld(t, { x: clamp(cam.x, -15.6, 15.6), z: clamp(cam.z, -DEEP + 0.4, -0.3) });
+    const kept = toWorld(t, { x: clamp(cam.x, t.kit.rooms[0].x0 + 0.4, t.kit.rooms[2].x1 - 0.4), z: clamp(cam.z, -DEEP + 0.4, -0.3) });
     follow.lerp(new THREE.Vector3(kept.x, s.y + (eye?.up ?? 2.4), kept.z), snap ? 1 : clamp(dt * 6, 0, 1)); snap = false;
     camera.position.copy(follow);
     camera.lookAt(followLook.set(here.x, s.y + (eye?.look ?? 1.3), here.z));
@@ -1798,7 +1798,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
         plants: plants.spots, far: plants.far, tufts: plants.tufts, litter: litter.pieces, motes: life.motes, wading: waterLevel(me.x, me.z) - fineY(me.x, me.z) > WADE_DEPTH, gait, depth: +(waterLevel(me.x, me.z) - fineY(me.x, me.z)).toFixed(2),
         night: tonight && { night: tonight.night, houses: tonight.houses.map((h) => h.id), paths: tonight.paths.length, boss: tonight.boss, safe: +safeD.toFixed(1), dread: +dread.toFixed(2), stalker: stalker?.id ?? null, lamps: lamp[0].count, sounds: darkNow(), gary: gary && { t: +gary.t.toFixed(1), x: +gary.x.toFixed(1), z: +gary.z.toFixed(1), off: !!gary.to, lantern: +lantern(gary.out ?? -1).toFixed(2) } },
         day: { hour: +L.hour.toFixed(2), dark, shelter: shelter?.id ?? null, wind: +wind(clock).toFixed(2), rain: +W.rain.toFixed(2), snow: +W.snow.toFixed(2), mist: +W.mist.toFixed(2) }, life: life.state(), trailLife: trailLife.state(), places: places.state(g.n), pines: pines.state(), hunts: places.hunts(g.n),
-        town: inside && { id: inside.t.id, name: inside.t.name, x: +inside.at.x.toFixed(2), z: +inside.at.z.toFixed(2), room: roomAt(inside.at)?.id ?? null, near: inside.near, board: BOARD.read, people: inside.t.people.map((p) => ({ id: p.id, who: p.who, ...p.at })) },
+        town: inside && { id: inside.t.id, name: inside.t.name, x: +inside.at.x.toFixed(2), z: +inside.at.z.toFixed(2), room: roomAt(inside.t, inside.at)?.id ?? null, near: inside.near, board: inside.t.kit.board.read, people: inside.t.people.map((p) => ({ id: p.id, who: p.who, ...p.at })) },
         cave: down && { id: down.c.id, name: down.c.name, x: +down.at.x.toFixed(2), z: +down.at.z.toFixed(2), y: +down.at.y.toFixed(2), chamber: chamberAt(down.c, down.at), deepest: down.c.chambers.length - 1, chambers: down.c.chambers.map((h) => ({ x: +h.x.toFixed(1), z: +h.z.toFixed(1), y: +h.y.toFixed(1), r: +h.r.toFixed(1) })), wilds: down.c.wilds, cache: down.c.cache.at },
         sailing, ports: ports.map((p) => ({ id: p.p.id, x: p.slip.x, z: p.slip.z, d: +Math.hypot(me.x - p.slip.x, me.z - p.slip.z).toFixed(1) })),
         isle: isle && { id: isle.port.p.id, x: +isle.at.x.toFixed(1), z: +isle.at.z.toFixed(1), y: +isleY(isle, isle.at.x, isle.at.z).toFixed(2), slip: { x: +isle.slip.x.toFixed(1), z: +isle.slip.z.toFixed(1) }, fire: isle.slip.fire, toSlip: +Math.hypot(isle.at.x - isle.slip.x, isle.at.z - isle.slip.z).toFixed(1), places: islePlaces(isle.port.p).map((p) => ({ id: p.id, kind: p.kind, name: p.name, x: +p.x.toFixed(1), z: +p.z.toFixed(1), done: marked(hooks.places?.log() ?? null, p) })) } };

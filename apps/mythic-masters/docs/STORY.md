@@ -322,7 +322,7 @@ Region 6, from level 42.
 - **The bat flight** (Southwest desert: Carlsbad Caverns, level 43; idea). Summer dusk at Carlsbad Caverns: hundreds of thousands of Mexican free-tailed bats pour out of the cave mouth. Sit in the amphitheatre with the ranger. One shape in the swarm is far too big.
 - **Crater survey** (Southwest desert: Meteor Crater, level 44; idea). Meteor Crater is about 1.2 km across and 50,000 years old. Walk the rim with a survey stake and place five marks. The fourth mark is already there, in rust. *After: Field Strength.*
 - **The Roswell Prowler** (The Roswell Prowler, level 46; built, from the game). A sighting board in Roswell: the ranger saw the Fresno Nightcrawler. Three signs lead to its lair.
-- **The Monument Valley Prowler** (The Monument Valley Prowler, level 49; built, from the game). A sighting board in Monument Valley: the diner cook saw the Hoop Snake. Three signs lead to its lair.
+- **The Monument Valley Prowler** (The Monument Valley Prowler, level 49; built, from the game). A sighting board in Monument Valley: the cafe cook saw the Hoop Snake. Three signs lead to its lair.
 
 **unlock**
 
@@ -367,7 +367,7 @@ Region 7, from level 50.
 - **The traiteur** (Bayou and Everglades: Acadiana, level 51; idea). In Acadiana a traiteur, a Cajun folk healer, treats your knocked-out beast with a prayer said under the breath. It works. She won't take money; she asks for one true story about the rougarou.
 - **By pirogue to Barataria** (Bayou and Everglades: Barataria, level 52; idea). Jean Lafitte's smugglers used the Barataria marshes. Pole a pirogue through the cuts at night with Old Dutch's cousin, lamps out, past the Office's boat. *After: Smugglers' Bay.*
 - **The Atchafalaya Prowler** (The Atchafalaya Prowler, level 54; built, from the game). A sighting board in Atchafalaya: the deputy saw the Hoop Snake. Three signs lead to its lair.
-- **The Okeechobee Prowler** (The Okeechobee Prowler, level 57; built, from the game). A sighting board in Okeechobee: the diner cook saw the Hoop Snake. Three signs lead to its lair.
+- **The Okeechobee Prowler** (The Okeechobee Prowler, level 57; built, from the game). A sighting board in Okeechobee: the boil cook saw the Hoop Snake. Three signs lead to its lair.
 
 **unlock**
 
