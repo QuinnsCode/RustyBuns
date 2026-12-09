@@ -78,17 +78,24 @@ export const FIGURES = {
   "stack-stage": () => import("./stack-stage.ts"),
   // the Tour (#7509): a robot drummer (the desk's drum machine), a friend on bass and your pads, for "Wait, is that your robot?"
   "bot-jam": () => import("./bot-jam.ts"),
+  // the Tour (#7509): every door you can walk into, and the Green Room's column on two screens, for "One account, every room."
+  "room-map": () => import("./room-map.ts"),
+  "green-column": () => import("./green-column.ts"),
   "opamp-seesaw": () => import("./opamp-seesaw.ts"),
   "buffer-load": () => import("./buffer-load.ts"),
   "tone-bend": () => import("./tone-bend.ts"),
   "clip-hard-soft": () => import("./clip-hard-soft.ts"),
   // the Tour (#7509): a riff through a real Q Amp head, for "Why it sounds like that"
   "amp-hear": () => import("./amp-hear.ts"),
+  // the Tour (#7509): two decks and a mixer on QDJs' own parts, for "Decks"
+  "deck-mix": () => import("./deck-mix.ts"),
   "pedal-flow": () => import("./pedal-flow.ts"),
   "solder-joint": () => import("./solder-joint.ts"),
   "board-probe": () => import("./board-probe.ts"),
   "mcu-inside": () => import("./mcu-inside.ts"),
   "sample-steps": () => import("./sample-steps.ts"),
+  // the Tour (#7509): the riff turned into numbers and back, for "What is a sound?"
+  "sample-hear": () => import("./sample-hear.ts"),
   "key-to-note": () => import("./key-to-note.ts"),
   "midi-wire": () => import("./midi-wire.ts"),
 } satisfies Record<string, () => Promise<{ mount: MountFigure }>>;

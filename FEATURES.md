@@ -1152,6 +1152,17 @@ The Tour page "Stack it" lets you wire a speaker stack and then stand in front o
 
 </details>
 
+### The Qollab Studio Tour: Decks
+
+The Tour page "Decks" shows how a DJ mix works, with two decks you drive on the page. Each deck plays one of the studio decks' demo tracks, and the beat finder hears 124 and 128 BPM. Both tracks scroll past one playhead with their beats marked, so you can see them drift apart. Move B's tempo fader, nudge it, or press Sync B to A, and the middle shows how many milliseconds apart the kicks land. Slide the crossfader (Smooth or Cut), swap the lows and highs between decks, and jump on B's hot cues at bars 1, 5 and 9 without losing the beat. Nothing plays until you tap Play the decks. The page ends in the decks' guided "Mix two tracks" lesson.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/decks.ts`. Every demo is the Learn figure `deck-mix` (`src/learn/figures/deck-mix.ts`), built on the decks' own parts: `demoTrack`, `detectGrid` (scanned at 48 kHz, where its 10 ms hops come out whole), `syncRate`, `phaseJump`, `snap`, `crossfade` and the mixer's `BANDS` and `bandDb` shelves. The tempo fader is a playback rate, so the pitch moves with it, as on a turntable.
+- Presets: `data-show` (all, tempo, match, xf, eq, cue), `data-pitch`, `data-sync`, `data-xf`, `data-curve`, `data-a-low` and `data-b-low`. `data-state` reads them back, and `data-apart` gives B's beat against A's in ms. The journey test is `test/tour-decks.test.ts`.
+
+</details>
+
 ### Tour: Why it sounds like that
 
 A Tour page about an amp's voice: soft and hard clipping, the tone stack, and the tube output stage. For each one you bend a curve with a knob, then hear it on a real tube amp. The amp is Q Amp's own Q Brit 3 or Q Triple head, worked out sample by sample: a guitar riff goes through its tubes, tone stack, power tubes and cabinet. Tap Play, turn Gain, and the held note grows corners and its overtones climb. Turn Bass, Mid or Treble and the bars bend the way the tone curve did. Turn up Master at low gain and the level stops climbing as the power tubes run out of swing. It ends with "Open Q Amp". Open it at `/tour.html?page=why-it-sounds` or from the Tour's index.
@@ -1183,6 +1194,30 @@ The Tour page "Wait, is that your robot?" is a jam with a robot drummer, a frien
 
 - The page is `apps/fm-daw/src/tour/pages/your-robot.ts`. The hero and three stops are the Learn figure `bot-jam` (`src/learn/figures/bot-jam.ts`). Its band is `bot-band.ts`: the demo beat with a groove from `drums.ts` on its drums, rendered one loop a seat by the desk's engine (`TsEngine` through `renderProject`) in a worker (`bot-jam-worker.ts`), so the page doesn't stall. Your notes are a guitar-like tone; the playback uses `quantizeNote` from `quantize.ts`.
 - Presets: `data-seats`, `data-groove`, `data-pull`, `data-grid` and `data-demo`. `data-state` on the host reads them back with the count of kept notes, and `data-band` says `off`, `baking` or `on`. The journey test is `test/tour-your-robot.test.ts`.
+
+</details>
+
+### The Qollab Studio Tour: One account, every room.
+
+The Tour page "One account, every room." is a map of every place in Qollab Studio you can walk into: each app and each How it works path, as doors under Learn, Studio and Event. Tap a door to read what's behind it and open it. Play the map walks every door with a note each. Most doors open signed out. The two rooms you share with other people, the Playground and The Event, show a lock, and Show signed in opens both at once, as one eqosys sign-in does. Next, the Green Room's column is shown on a phone and a laptop: open or star an app on one, and the other follows, because the layout is kept on your account. Then the page walks into a jam (the 3D room), a lesson (the amp, heard as you turn its gain) and an event (a stack on a stage). It ends at the front door.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/one-account.ts`. The map is the Learn figure `room-map` (`src/learn/figures/room-map.ts`): its doors are `PATHS` and `HOW_IT_WORKS` from `src/paths.ts`, each app with its Green Room rune (`src/runes.ts`), and the locks are each path's `signIn`. Show signed in is a demo: it does not sign you in. Presets: `data-lane="all|learn|studio|event|locked"` and `data-signed="1"`. The host's `data-signed` and `data-picked` read the state back.
+- The column is the Learn figure `green-column` (`src/learn/figures/green-column.ts`), on the Green Room's own `appsIn`, `opened`, `starred` and `layoutOf` (`src/green-room-layout.ts`). The trip between the two screens stays in the page; the real one goes through `/layout`. Presets: `data-mode="open|star"` and `data-start`. The host's `data-recent` and `data-favorites` read the state back.
+- The jam, lesson and event stops reuse `riff-five`, `amp-hear` and `stack-stage`. The journey test is `test/tour-one-account.test.ts`.
+
+</details>
+
+### The Qollab Studio Tour: What is a sound?
+
+The Tour page "What is a sound?" follows a sound from the air into a computer and back out. A speaker cone pushes the air into waves. A microphone turns the air into a voltage, and a speaker turns it back. Your ear hears loudness in steps of ten. A converter measures the sound many times a second and rounds each measurement to a level. At the top, tap Play the riff and you hear a guitar riff stored as 48,000 numbers a second at 16 bits. Drag Sample rate and Bits down and it turns harsh, out of tune, then gritty. Later stops let you hear too few bits on their own, and smoothing the steps on the way back out. It ends in the Explore sound lessons. Open it at `/tour.html?page=what-is-a-sound` or from the Tour's index.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/what-is-a-sound.ts`. Its other demos are the Explore toys `toy-air`, `toy-mic` and `toy-loud`, and the adc-dac lesson's `sample-steps`.
+- The new figure `sample-hear` (`src/learn/figures/sample-hear.ts`) samples Q Builder's dry riff (`circuit/riff.ts`) at 48,000 down to 1,000 a second with no filter in front, so high pitches fold down. It rounds each sample with the lesson's own `quantise` (16 bits down to 1) and holds it until the next. It can smooth the steps through three `rcIir` stages at 0.4 × the rate. A change crossfades into the loop while it plays. Presets: `data-rate`, `data-bits`, `data-smooth="on|off"`, `data-knobs` (a comma list of rate, bits, smooth).
+- The journey test is `test/tour-what-is-a-sound.test.ts`.
 
 </details>
 
