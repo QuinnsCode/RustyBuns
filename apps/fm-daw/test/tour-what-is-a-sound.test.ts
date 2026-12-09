@@ -5,7 +5,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
-setDefaultTimeout(60_000);
+setDefaultTimeout(60_000); // slow: one journey through a phone tab that plays the converter and redraws its sample figures in software on CI
 useBrowser();
 
 test.skipIf(!hasChrome)("What is a sound?: the riff plays only after a tap, and a lower sample rate keeps fewer numbers", async () => {
