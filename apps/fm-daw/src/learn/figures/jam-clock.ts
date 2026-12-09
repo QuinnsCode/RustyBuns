@@ -149,7 +149,11 @@ export const mount: MountFigure = (el, { still }) => {
     still,
     height: (w) => (w < 560 ? Math.round(Math.max(420, w * 1.2)) : Math.round(Math.min(400, Math.max(300, w * 0.42)))),
     tick: (dt) => {
-      advance(snd ? (snd.ctx.currentTime - snd.t0) * 1000 : T + dt * 1000);
+      // the sound's clock while it runs; a context that isn't running (no audio device, a suspended tab) would freeze
+      // the room, so then the frame clock moves it on and the sound is re-anchored to wherever it got to
+      const heardAt = snd && snd.ctx.state === "running" ? (snd.ctx.currentTime - snd.t0) * 1000 : -Infinity;
+      if (heardAt > T) advance(heardAt);
+      else { advance(T + dt * 1000); if (snd) snd.t0 = snd.ctx.currentTime - T / 1000; }
       ahead();
       if ((wobble += dt) > 0.25) { wobble = 0; show(); }
     },
