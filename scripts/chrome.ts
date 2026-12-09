@@ -302,6 +302,8 @@ export async function load(cdp: Cdp, tab: Tab, url: string, settle = 2000, waitM
   const t0 = Date.now();
   let fired = false;
   const loaded = new Promise<void>((ok) => cdp.on((m) => m.sessionId === tab.sessionId && m.method === "Page.loadEventFired" && !fired && ((fired = true), ok())));
+  // the page being left takes its open requests with it, and Chrome doesn't always say they failed (#7402)
+  tab.pending.clear();
   const nav = await tab.call("Page.navigate", { url });
   if (nav.errorText) throw new LoadFailed(url, nav.errorText);
   await within(loaded, waitMs);
