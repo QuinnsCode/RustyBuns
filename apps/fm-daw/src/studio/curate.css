@@ -97,3 +97,9 @@
 @media (pointer: coarse) { .qs-add-tip { bottom: calc(160px + env(safe-area-inset-bottom, 0px)); } }
 @media (max-width: 420px) { .qs-add-tip { flex-wrap: wrap; } .qs-add-tip-text { flex-basis: calc(100% - 80px); } .qs-add-tip-go { margin-left: 30px; } }
 @media (max-width: 520px) { .qs-add { padding: 12px; } .qs-add-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* the light look (#7616): the jam room's own panels follow it, like the start card over the room. The house roles turned
+   to the You menu's paper (you-menu.ts); the 3D room and the shared bar (faces too) keep theirs. */
+:root[data-theme="light"] :is(.qs-add, .qs-add-tip, .qs-panel, #qs-dock) {
+  --qs-panel: #fbfaf8; --qs-bg: #f1eee9; --qs-text: #1f2326; --qs-soft: #5d646a; --qs-line: #ddd6ce;
+  --qs-main-text: color-mix(in srgb, var(--qs-main) 70%, #000); color-scheme: light; }
+:root[data-theme="light"] :is(.qs-add, .qs-add-tip) { box-shadow: inset 0 0 0 1px var(--qs-line), 0 18px 48px rgb(40 36 32 / .2); }
