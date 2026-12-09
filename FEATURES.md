@@ -1221,6 +1221,17 @@ The Tour page "What is a sound?" follows a sound from the air into a computer an
 
 </details>
 
+### The Qollab Studio Tour: Practice room
+
+The Tour page "Practice room." is four friends in one room from four places for an hour, with the jam room's shared clock shown live. You make the room, so your computer keeps the beat. Three friends walk in from across town, two cities over and over the sea, and each one's computer clock starts seconds off. You watch their pings travel and their error fall to a few milliseconds. Then a bar of clicks counts you in and the band plays. You pick how you hear the others: a loop late (on the beat, one loop behind), at the desk (the whole band lined up 150 ms behind) or as it comes (the far friend late). With the shared clock off, each friend counts from their own computer's time and the count-in lights scatter. The stops go through the invite link, joining, the count-in with and without the clock, the three ways to listen, and the studio's 3D room. The page ends in a practice room of your own, with no sign-in.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/practice-room.ts`. The hero and four stops are the Learn figure `jam-clock` (`src/learn/figures/jam-clock.ts`). Each friend runs a real `Clock` from `src/clock.ts` that pings yours over a pretend network (each place has its own trip time and wobble). How you hear them is `playAt`, `LISTENS` and `DESK_MS` from the same file. The seats and the hour are the guest tier's (`src/tiers.ts`), the count-in is `COUNT_IN` (`src/studio/jam-take.ts`), and the link is the door's own `roomId` and `inviteLink` (`src/studio/door.ts`). The last stop is `riff-five`.
+- Presets: `data-step` (`invite`, `join` or `play`), `data-listen` and `data-clock="off"`. `data-state` on the host reads back the step, the listening mode, the clock and the people in. `data-clock` says `alone`, `settling` or `settled`. The journey test is `test/tour-practice-room.test.ts`.
+
+</details>
+
 ### The Qollab Studio Tour: Bedroom to the big stage
 
 The Tour page "Bedroom to the big stage" plays one song in four of the studio's rooms: a small carpeted room for a bedroom, the live room, the TV sound stage and an open-air festival field. Tap Play the song and switch rooms while it plays. You see the room from above with the band, the speakers, the crowd and you, plus bars for how long the room keeps ringing. Slide where you stand and how many people are in. Indoors the walls hold the level up wherever you stand. Outside there are no walls, so you hear only the stacks, and the level falls 6 dB each time you double the distance. A crowd soaks up sound, so a full room rings shorter, and you hear them talk. The live room, sound stage and festival stops each link into that room in the studio. The last stop is "Stack it"'s stage, for how loud it is at the back. The page ends in the studio builder.
@@ -1493,7 +1504,7 @@ The first time a new account opens the Green Room or the studio door, Qollab Stu
 
 <details><summary>More</summary>
 
-- Which rooms, things to add and lesson each interest leads to is one table, `apps/fm-daw/src/join-picks.ts`: beats to the console room; mix to the mixing room (the console room until #7530 adds it, `MIX_ROOM`); DJ to the desert; band and sing to the live room and the desk concert; guitar to the live room and the gear room; learn to the gear room and lesson 1; host to the desert and the orchestra room; stream to the sound stage. Who with breaks a tie. The things to add are plain ids for now (`drum-machine`, `decks`, `qdaw-screen`...): #7529's catalog (`src/studio/addables.ts`) names them.
+- Which rooms, things to add and lesson each interest leads to is one table, `apps/fm-daw/src/join-picks.ts`: beats to the console room; mix to the mixing room (the console room until #7530 adds it, `MIX_ROOM`); DJ to the desert; band and sing to the live room and the desk concert; guitar to the live room and the gear room; learn to the gear room and lesson 1; host to the desert and the orchestra room; stream to the sound stage. Who with breaks a tie. The things to add are the Add catalog's ids (`drum-machine`, `decks`, `qdaw-screen`...), which `src/studio/addables.ts` names.
 - The answers (`interests`, `who`, and `joined`, when you answered or skipped) are in your You record (`src/you.ts`), on your account. It asks only when your account has answered and says you never have, so a second computer doesn't ask again.
 - The flow is `src/join-flow.ts`; `qjoin.state()` and `qjoin.open()` are its probe handle. `test/join-journey.test.ts` picks, sees the rooms, walks in and skips, at phone, tablet and laptop sizes.
 
@@ -1511,9 +1522,21 @@ When you come back to the Green Room, you get no questions. Home opens on one bi
 
 </details>
 
+### Add anything to a studio room, as 3D gear or as its app on a screen
+
+In a studio room, press the logo, then **Add**, or type "add" in Cmd+K. The panel lists everything you can put in the room: a drum machine, sampler, keys, bass synth, drum kit, decks, speaker stack, guitar amp and pedals, synth wall, mixing desk, monitors, mic, cameras and lights, and screens for QDAW, Q Amps, QDJs and the Event Planner. Press the thing (or **3D** or **App** when it comes both ways) and it stands on the floor in front of you, facing you. A screen opens that app's full page when you click or tap it. Everyone in the room sees what you add, and it stays with the room. Take something away with its bin under **In this room**. Everything is open to everyone for now.
+
+<details><summary>More</summary>
+
+- The catalog is `apps/fm-daw/src/studio/addables.ts`: each thing's id (the join's checklist ids, `src/join-picks.ts`), name, icon, forms (`3d`, `app`) and the page its screen opens. The 3D forms are built from the gear the rooms already stand (`src/studio/added-3d.ts`); the panel is `src/studio/add-panel.ts`, behind the logo menu's Add tile (`src/studio/curate.ts`).
+- What's added rides the sesh as one list, `added` on the project, changed by the `added` edit (24 things at most, needs play), so the World keeps it with the room's other edits and an undo leaves it standing. A new thing takes the nearest clear floor in front of you (`place` in `src/studio/instrument.ts`).
+- Agents use `studio_add` (`thing`, `form`), `studio_added` and `studio_remove`. `qjam.added()` reads the list and how many are drawn, `qjam.addedOnScreen(key)` gives a screen's place on the page. `test/add-to-room-journey.test.ts` adds a drum machine in 3D and a QDAW screen and clicks the screen into QDAW, at phone, tablet and laptop sizes.
+
+</details>
+
 ### The studio room shows one thing at a time; the logo holds the menus
 
-In the studio room, walking around shows only the Qollab logo at the top left, the faces of who is here and your You chip at the top right, and one prompt at the bottom ("E or click: sit at the bass synth"). Press the logo to open one panel with everything else: the apps as candy bars, this room's tools (Sources, Mixer, Decks, Mic, Guitar), Keep that and Record, the room switch, the Green Room and search, then Sound, Settings and Keys. Esc or a click on the room closes it. Sit at an instrument and a small dock comes up at the bottom with the instrument's name, your mic and guitar, the instrument's own button and Keep that / Record. Stand up and it goes.
+In the studio room, walking around shows only the Qollab logo at the top left, the faces of who is here and your You chip at the top right, and one prompt at the bottom ("E or click: sit at the bass synth"). Press the logo to open one panel with everything else: the apps as candy bars, this room's tools (Add, Sources, Mixer, Decks, Mic, Guitar), Keep that and Record, the room switch, the Green Room and search, then Sound, Settings and Keys. Esc or a click on the room closes it. Sit at an instrument and a small dock comes up at the bottom with the instrument's name, your mic and guitar, the instrument's own button and Keep that / Record. Stand up and it goes.
 
 <details><summary>More</summary>
 

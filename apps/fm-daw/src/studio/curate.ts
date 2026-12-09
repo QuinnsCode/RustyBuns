@@ -20,12 +20,20 @@ export const CLOCK_FROM_MS = 15 * 60_000;
 /** A status line stays this long after it changes, then fades. */
 export const STATUS_MS = 4_000;
 
+/** An app's page, carrying this room along when it's one of the pages that do (its Back comes here). */
+export function appLink(id: PathId, href: string): string {
+  const to = CARRY[id];
+  return (to && doors("jam", location.search).find((d) => d.to === to)?.href) || href;
+}
+
 export interface CurateParts {
   shell: Shell;
   /** This room's tools for "In this room": Sources, the mixer, the decks, Pause (their own buttons, moved in). */
   room: HTMLElement[];
   /** Plug in (or pull out) your mic or guitar: the menu's tiles while there's no dock. */
   plug: (input: "mic" | "guitar") => void;
+  /** Open the Add panel (add-panel.ts): the one Add entry, first in "In this room". */
+  add: () => void;
   /** Keep that and Record (jam-take-bar.ts). */
   take: HTMLElement;
   /** The seat's buttons (seat-bar.ts) and the instrument's own main button (source-apps.ts' near button). */
@@ -62,11 +70,12 @@ export function curateStudio(p: CurateParts) {
     b.addEventListener("click", () => { menu.open(false); run(); });
     return b;
   };
+  const addTile = tile("add", "Add", "plus", p.add);
   const mic = tile("mic", "Mic", "mic", () => p.plug("mic")), guitar = tile("guitar", "Guitar", "guitar", () => p.plug("guitar"));
   // an icon-only button (the pause button) gets its name under the icon, like the rest
   for (const e of p.room) if (!e.textContent?.trim()) e.append(Object.assign(document.createElement("span"), { textContent: e.getAttribute("aria-label") ?? "" }));
   for (const e of p.room) { e.classList.add("qs-tile"); e.addEventListener("click", () => menu.open(false)); }
-  tiles.append(...p.room, mic, guitar);
+  tiles.append(addTile, ...p.room, mic, guitar);
   roomSec.append(tiles);
   const jamSec = menu.section("This jam", "qs-pm-jam");
   jamSec.append(p.take);
