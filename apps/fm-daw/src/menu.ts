@@ -16,6 +16,7 @@ import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { SKIN } from "./guest-list.ts";
 import { DOOR_OPEN, FLOWS, HOW_IT_WORKS, iconSvg, LESSON_GROUPS, PATHS, pathLessons, pathOf, SECTORS, stepHref, TONES, type LearnPath, type Path, type Sector, type SectorId, type Subject } from "./paths.ts";
 import { joinDialog } from "./join-dialog.ts";
+import { QUICK_STARTS, quickHref } from "./quick-start.ts";
 import { followTheme } from "./ui/theme.ts";
 import { loadFont, wearFont } from "./studio/font-pick.ts";
 import { mountYou } from "./you-menu.ts";
@@ -198,6 +199,8 @@ async function things(id: SectorId): Promise<HTMLElement[]> {
       const mine = (await myDesigns(location.origin, token, localStorage).list()) ?? [];
       if (mine.length) out.push(group("Your rooms", mine.slice(0, 8).map((m) => tile(`/rooms.html?design=${encodeURIComponent(m.design.id)}`, HOUSE, m.design.name, "Open it in the Event Planner", { room: m.design.id }))));
     }
+    // the DAW and nothing else: a new sesh on a free track, ready to record what you play (quick-start.ts)
+    out.push(group("Just record", QUICK_STARTS.map((q) => tile(quickHref(q.kind), q.icon, q.say, q.line))));
     out.push(group("Tools", PATHS.filter((p) => p.sector === "studio").map(appTile)));
     return out;
   }

@@ -1,0 +1,25 @@
+{
+  "id": "bell-founders",
+  "n": 2,
+  "section": 0,
+  "name": "The Bell-Founders",
+  "want": "They cast bells tuned to calm big beasts, and one bell tuned to wake them. They want that one bell kept quiet, and they want to know who has been ringing it.",
+  "disguise": { "kind": "well", "name": "An old stone well" },
+  "sign": "Cut into the well's lid: a big bell, a small bell, then the crank. Low, then high, then haul.",
+  "pieces": [
+    { "id": "big-bell", "kind": "bell", "name": "The big bell", "at": { "x": -5, "z": 5 }, "says": "The big bell hums low. The hollow hums back." },
+    { "id": "small-bell", "kind": "bell", "name": "The small bell", "at": { "x": 5, "z": 5 }, "says": "The small bell rings high, and the echo lands on top of the low one." },
+    { "id": "crank", "kind": "crank", "name": "The well's crank", "at": { "x": 2.4, "z": 0 }, "says": "You haul on the crank. The rope runs down and down." }
+  ],
+  "order": ["big-bell", "small-bell", "crank"],
+  "wrong": "The notes clash and the echo comes back sour. The crank locks. Start again, low first.",
+  "opened": "The crank catches on the mark. Far down, a bucket knocks on a door, and the door opens.",
+  "room": { "floor": "#3a3a40", "wall": "#5a6066", "light": "#ffd8a0" },
+  "members": [
+    { "id": "foundress", "who": "Foundress Hepsy Cole", "at": { "x": -2.4, "z": -5.4 }, "line": "Every bell we cast calms something. Except one. Somebody rang it last spring, and the hills have been awake since." },
+    { "id": "apprentice", "who": "Apprentice Dell", "at": { "x": 0, "z": -6.2 }, "line": "I sweep the casting pit. Some nights the moulds are warm when I get here, and I never lit the furnace." },
+    { "id": "tuner", "who": "Old Tobias, the tuner", "at": { "x": 2.4, "z": -5.4 }, "line": "You heard the echo land, so you have the ear. Take the clapper. Ring it near a big one and it settles." }
+  ],
+  "token": { "name": "The Quiet Clapper", "says": "A bronze clapper wrapped in felt. Ring it and big things settle." },
+  "quest": { "title": "The wake-bell's note", "step": "Somebody on the frozen lakes up north cut a block with the wake-bell's note in it. Ask the ice cutters for their Union, and hear it before it thaws." }
+}

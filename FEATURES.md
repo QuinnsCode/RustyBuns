@@ -1116,15 +1116,26 @@ Qollab Studio's Learn shows paths: Set up the gear (the 13-lesson course), Elect
 
 </details>
 
+### QDAW: just record
+
+For someone who wants only the DAW. QDAW's Start card asks what you play: **Guitar or mic**, **Synth** or **MIDI keyboard**. One press turns the sound on and puts you on a free track, ready to record. A guitar's input opens and you hear it through the track's amp. A synth plays on the letter keys, and a MIDI keyboard plays as soon as it is plugged in. R records. Every desk is a shared sesh, so **Copy the link** brings friends in to play along live. The front door's **Just record** row (and the Studio level's) opens a new sesh with that pick ready.
+
+<details><summary>More</summary>
+
+- The picks and the track choice are `apps/fm-daw/src/quick-start.ts`: the first synth track with no notes, no audio and no plugin (a guitar takes the last one, and is named Guitar), so a take never lands over the groove. With no free track, the selected one.
+- `/desk?play=guitar` (or `synth`, `midi`) carries the pick through the Worker's new-sesh redirect and puts that button first. `fmdaw.quick("synth")` presses one; `fmdaw.state().quick` reads which. The test is `test/quick-start.test.ts`.
+
+</details>
+
 ### The Qollab Studio Tour: Quantum to stage
 
-The Tour is a set of pages that show Qollab Studio to someone new, one page for each thing it offers, with live demos inside. The first page, "Quantum to stage", goes from one electron to a band in a room in one scroll: the zoom from a pedal down to one electron, an electron drifting in a wire, an atom's shells, doped silicon, a PN junction you bias, a transistor that amplifies, a gain stage you turn up until it clips (Play to hear it), Q Dist block by block, and a speaker cone pushing air. Each stop says what you see and why it matters, and links to its lesson. The page ends with who it's for and "Walk in and play" into the studio. Open it from "Take the Tour" on the Learn board or Cmd+K on the front door. Under the hero, a trailer zooms from one electron out to a player in the studio and on to a speaker wall at the Desert Gathering, scored with Qollab Studio's own instruments: tap Play to hear it.
+The Tour is a set of pages that show Qollab Studio to someone new, one page for each thing it offers, with live demos inside. The first page, "Quantum to stage", goes from one electron to a band in a room in one scroll: the zoom from a pedal down to one electron, an electron drifting in a wire, an atom's shells, doped silicon, a PN junction you bias, a transistor that amplifies, a gain stage you turn up until it clips (Play to hear it), Q Dist block by block, and a speaker cone pushing air. Each stop says what you see and why it matters, and links to its lesson. The page ends with who it's for and "Walk in and play" into the studio. Open it from "Take the Tour" on the Learn board or Cmd+K on the front door. Under the hero, a trailer zooms from one electron out to a player in the studio and on to a festival-size live stage at the Desert Gathering, scored with Qollab Studio's own instruments: tap Play to hear it.
 
 <details><summary>More</summary>
 
 - A Tour page is data, one file in `apps/fm-daw/src/tour/pages/<id>.ts` exporting `page: TourPage` (`src/tour/tour.ts`). The index finds the files with `import.meta.glob`, so a new page adds only its own file. One script (`src/tour/page.ts`) draws `/tour.html` (the index) and `/tour.html?page=<id>`.
 - The demos are Learn's figures, placed by `src/learn/figure-host.ts` (shared with the lesson page): each loads when it comes on screen and is freed when it goes off. Sound plays only after a tap on a figure's Play.
-- The trailer has two cuts: Zoom out (electron, atom, crystal, PN junction, diode, board, pedal, a guitarist in the studio with the apps and the clipped wave behind them, the Desert Gathering with its speaker wall) and Zoom in (the guitarist down to the electron). A readout shows the view's real width, 100 pm to 60 m, in feet and inches too from the pedal up. The music adds one voice per layer over drones, swells at the studio and turns to a major key at the Desert Gathering. Zoom out's words are the owner's script. Nothing loads or sounds until Play is tapped.
+- The trailer has two cuts: Zoom out (electron, atom, crystal, PN junction, diode, board, pedal, a guitarist in the studio with the apps and the clipped wave behind them, a festival-size live stage at the Desert Gathering: a roofed stage, line arrays, a big screen, beams, speaker walls and thousands in the crowd) and Zoom in (the guitarist down to the electron). A readout shows the view's real width, 100 pm to 60 m, in feet and inches too from the pedal up. The music adds one voice per layer over drones, swells at the studio and turns to a major key at the Desert Gathering. Zoom out's words are the owner's script. Nothing loads or sounds until Play is tapped.
 - The trailer is code: one scene list (`src/tour/trailer/scenes.ts`) holds the layers, their widths, captions, lengths in beats and music cues. `src/tour/trailer/zoom.ts` draws any moment of a cut from it with the real models (the electron zoom figure's, packages/models' PN junction and gear, the studio's own figure with a guitar), and `src/tour/trailer/score.ts` writes the music from the same cues as a project that fm-daw's own engine renders offline. `bun scripts/zoom-trailer.ts` renders both cuts to `public/tour/trailer/quantum-{out,in}.mp4` with posters (`--audio-only` writes just the scores to listen to first), stepping `/trailer.html?cut=out` (dev only) frame by frame in headless Chrome. Change a layer, rerun it: the picture and the music move together.
 - The share card is `public/tour/share.png` (1200 × 630, the page's own hero). Each page sets its title and description when it loads. `window.qtour` (`bun run probe fm-daw /tour.html`) gives the page, its parts and figures. The journey test is `test/tour-journey.test.ts`.
 
@@ -1517,6 +1528,16 @@ After you have walked a while, the Book speaks unasked, in blood ink that bleeds
 
 </details>
 
+### The Book teaches one thing at a time
+
+The first time something matters, the Book shows one short card about it: walking and running, the corner map, lit fires, the bog-light curtain, water and gorges, then moving and facing in a fight, the attack and the heavy, guarding, binding a worn-down beast, and what happens when your lead falls. Later it explains the line-up, sighting boards and letting a cryptid go. Each card shows once per journey. "Show me" rings the key or button, or turns the camera to the keeper. On a phone it rings the touch control instead: the move stick or the matching button. A step with nothing on screen to ring shows no "Show me". The Book's Guides chapter lists every step and shows any you have seen again.
+
+<details><summary>More</summary>
+
+- Mythic Masters keeps the steps in `content/guides.json` (checked by `GuideBook`) and picks the step with a pure `due` in `src/guides.ts`. The steps the journey has seen are on the save (`Journey.guides`). A card waits while the Book's chatter is speaking or the first fight's coach is up, and it holds the chatter off while you read. Settings > Controls > Book's guides turns them off.
+
+</details>
+
 ### Towns that fit their region
 
 Each region's sighting-board towns are built from that region's own buildings. The Pine Barrens keep the gas station, the diner and the motel. A hollow has a company store, a union hall and a boarding house. The north woods have an outfitter, a logging-camp cookhouse and a bunkhouse. The Pacific coast has a bait shop, a chowder house and a ferry office. The Great Lakes have a tackle shop, a lighthouse keeper's kitchen and a boathouse. The desert has a rock shop, a roadside cafe and a motor court. The bayou has bait and ice, a crawfish shack and a dance hall. The Ozarks have a general store, a fiddle hall and a float outfitter. From the street, each row has its own colours and roofs, and each building has a lit sign with a picture of what it is: a fuel pump, a plate with a fork and knife, a bed, a hook. The lighthouse stands on its own base against the keeper's kitchen, and docks reach out behind, on the water side. Everyone inside talks the way people there do.
@@ -1542,6 +1563,16 @@ An ape-like beast walks like an ape: low on bent knees, pitched forward, rolling
 - Footfall patterns (`FOOTFALL` in `src/beasts.ts`): walk, trot and gallop, each foot lifting at its own point on a stride clock, checked against Muybridge's lion (plate 722) and horse (plate 574). The pace follows speed per body height. Two-legged beasts alternate left and right; six legs alternate in two sets.
 
 - Mythic Masters keeps a table of gaits in `src/beasts.ts` (`gaitOf`), checked frame by frame against Muybridge's baboon walk (plate 747). The sasquatch and the agropelter walk as apes; every other beast keeps the plain walk. Only the drawn puppet changes; the fight sim doesn't.
+
+</details>
+
+### Secret society lodges behind small puzzles
+
+In Mythic Masters, a secret society keeps a hidden lodge beside a landmark in every region. From outside it looks like nothing much: a boarded root cellar in the Pine Barrens, an old well in the hollows, an ice house on a north woods lake, a hollow stump in the rainforest, a boathouse on stilts by Niagara, a sundial in the desert, a tin-roofed oil shack in the bayou, a rail switch stand in the Ozarks. Each quest step points to the next region's lodge. Use the things around it in the order its carved sign shows, and it opens. Inside, the members each say a line. The first one you talk to gives you the society's token and a quest step. The Compendium keeps both in its Factions chapter.
+
+<details><summary>More</summary>
+
+Each society is a file, `content/society-<id>.json`, with its name, what it wants, its puzzle pieces and their order, the room's colours, its members' lines, its token and its quest step. A guard checks the file. It must use every piece once, keep the members at the back of the room, and have no faiths, temples or priests. `src/world/lodges.ts` is the pure logic and `src/world/lodge-view.ts` draws it. The room is a pocket like a town's. A new region's society is one more file. Agents use `world.lodges()`, `enterLodge(id)`, `standLodge(x, z)`, `leaveLodge()` and `state().lodge`.
 
 </details>
 
@@ -1604,6 +1635,18 @@ In a studio room, press the logo, then **Add**, or type "add" in Cmd+K. The pane
 - The catalog is `apps/fm-daw/src/studio/addables.ts`: each thing's id (the join's checklist ids, `src/join-picks.ts`), name, icon, forms (`3d`, `app`) and the page its screen opens. The 3D forms are built from the gear the rooms already stand (`src/studio/added-3d.ts`); the panel is `src/studio/add-panel.ts`, behind the logo menu's Add tile (`src/studio/curate.ts`).
 - What's added rides the sesh as one list, `added` on the project, changed by the `added` edit (24 things at most, needs play), so the World keeps it with the room's other edits and an undo leaves it standing. A new thing takes the nearest clear floor in front of you (`place` in `src/studio/instrument.ts`).
 - Agents use `studio_add` (`thing`, `form`), `studio_added` and `studio_remove`. `qjam.added()` reads the list and how many are drawn, `qjam.addedOnScreen(key)` gives a screen's place on the page. `test/add-to-room-journey.test.ts` adds a drum machine in 3D and a QDAW screen and clicks the screen into QDAW, at phone, tablet and laptop sizes.
+
+</details>
+
+### Measure the PA you built: a mic on the floor, pink noise, the subs lined up
+
+On `/rooms.html`, open a Stage Builder build, press **Test it**, then **Measure**. Press or drag on the floor to set the measurement mic down on its tripod, and press **Pink noise** to play it through the build's own PA. **RTA** shows what the mic hears in 1/3-octave bands. **Transfer** shows the desk's send against the mic: level, coherence and phase. **Subs vs tops** shows the two phase traces and where they cross. The sub channel starts at 0 ms, so the subs land early and the low end is thin. Step **Subs later** until the traces meet: the line says "Subs and tops lined up", and the summed level at the crossover comes up.
+
+<details><summary>More</summary>
+
+- The maths is `@rustybuns/gear/measure` (Sound Guy Simulator's tune step uses it too). The panel is `apps/fm-daw/src/studio/stage-measure.ts`. It reads the boxes from where the stacks stand (`paSources`), the amp channels from `roomCrossover`, and the room's critical distance from its volume and reverb time (`acoustics`). Out of doors there is no reverberant field.
+- It measures when the mic or the delay moves, never per frame and never in the audio thread. The pink noise plays through the build's `PaRoom`, with the sub delay as set.
+- `qstage.state().test.measure` reads the mic, the delay and the alignment. `test/stage-page.test.ts` drags the mic out front, steps the sub delay and checks the sum comes up.
 
 </details>
 

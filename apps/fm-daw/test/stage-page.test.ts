@@ -12,7 +12,10 @@ type State = {
   on: boolean; why: string; placing: { kind: string; at: [number, number] } | null;
   build: { size: { w: number; d: number }; outdoor: boolean; stage: { w: number; d: number } | null; saves: string[]; stacks: { at: [number, number]; rows: { box: string }[] }[] } | null;
   crowd: { m2: number; cap: number } | null;
-  test: { ref: number; spot: [number, number] | null; listening: boolean; heard: unknown[] | null } | null;
+  test: {
+    ref: number; spot: [number, number] | null; listening: boolean; heard: unknown[] | null;
+    measure: { mic: { x: number; z: number } | null; noise: boolean; view: string; subMs: number; aligned?: boolean; sumDb?: number; suggest?: { band: number; ms: number } } | null;
+  } | null;
   orders: { name: string; stacks: number }[];
 };
 
@@ -31,6 +34,14 @@ test.skipIf(!hasChrome)("build a show: field, stage, two stacks, test it, move o
     await mouse(x, y);
   };
   const floor = async (x: number, z: number) => { const [px, py] = await tab.eval<[number, number]>(`qstage.screen(${x}, ${z})`); await mouse(px, py); };
+  // a press at one floor point, carried to another and let go there
+  const drag = async (from: [number, number], to: [number, number]) => {
+    const [a, b] = await tab.eval<[number, number][]>(`[qstage.screen(${from}), qstage.screen(${to})]`);
+    await tab.call("Input.dispatchMouseEvent", { type: "mouseMoved", x: a![0], y: a![1] });
+    await tab.call("Input.dispatchMouseEvent", { type: "mousePressed", x: a![0], y: a![1], button: "left", clickCount: 1 });
+    for (const k of [0.5, 1]) await tab.call("Input.dispatchMouseEvent", { type: "mouseMoved", x: a![0] + (b![0] - a![0]) * k, y: a![1] + (b![1] - a![1]) * k, button: "left", buttons: 1 });
+    await tab.call("Input.dispatchMouseEvent", { type: "mouseReleased", x: b![0], y: b![1], button: "left", clickCount: 1 });
+  };
   try {
     // the planner and the event's room are 3D scenes in software GL: each press waits on a frame, and nothing here reads
     // pixels (a press on the floor is qstage.screen's sum), so the frames skip the drawing
@@ -64,6 +75,27 @@ test.skipIf(!hasChrome)("build a show: field, stage, two stacks, test it, move o
     expect(heard.spot).toEqual([3, -2]);
     expect(heard.listening).toBe(true);
     expect(heard.heard!.length).toBe(2);
+
+    // measure (#7586): drag the mic out front, pink noise, then step the sub delay until the subs meet the tops
+    await press('.sb-test [data-act="measure"]');
+    await drag([3, -2], [2, -4]);
+    await press('.sb-test [data-act="m-noise"]');
+    const placed = (await state()).test!.measure!;
+    expect(placed).toMatchObject({ mic: { x: 2, z: -4 }, noise: true, view: "align", subMs: 0, aligned: false });
+    expect(await tab.eval<number>(`document.querySelectorAll(".sb-test .sm-subs, .sb-test .sm-tops").length`)).toBe(2);
+    // the subs on 0 ms against the preset's horns: the suggestion is a later sub, a step at a time
+    const steps = Math.round((placed.suggest!.band === 0 ? placed.suggest!.ms : -placed.suggest!.ms) / 0.25);
+    expect(steps).toBeGreaterThan(4);
+    for (let i = 0; i < steps; i++) await press('.sb-test [data-act="m-later"]');
+    const lined = (await state()).test!.measure!;
+    expect(lined.aligned).toBe(true);
+    expect(lined.sumDb!).toBeGreaterThan(placed.sumDb! + 1);
+    // the transfer function's coherence trace draws inside the plot, not along its edge where it is cut off
+    await press('.sb-test [data-act="m-view"][data-view="transfer"]');
+    const cohY = await tab.eval<number[]>(`[...(document.querySelector(".sb-test .sm-coh")?.getAttribute("d") ?? "").matchAll(/[ML][\\d.-]+ ([\\d.-]+)/g)].map((p) => +p[1])`);
+    expect(cohY.filter((y) => y >= 1 && y <= 119).length).toBeGreaterThan(cohY.length / 2);
+    await press('.sb-test [data-act="m-view"][data-view="rta"]');
+    expect(await tab.eval<number>(`document.querySelectorAll(".sb-test .sm-bar").length`)).toBe(30);
     await press('.sb-bar [data-act="test"]');
 
     // pick the left stack up and set it down elsewhere, then roll History back one save

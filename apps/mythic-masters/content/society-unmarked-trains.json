@@ -1,0 +1,25 @@
+{
+  "id": "unmarked-trains",
+  "n": 8,
+  "section": 0,
+  "name": "The Unmarked Trains",
+  "want": "Switchmen who run the trains that aren't on any timetable, carrying what the other lines won't. They want every cargo delivered, and nothing that hums left riding the rails.",
+  "disguise": { "kind": "switchstand", "name": "A rail switch stand" },
+  "sign": "Stamped on the stand's plate: the stones by the track hum low, then high, then in between. Throw the lever by each stone in that order.",
+  "pieces": [
+    { "id": "low-stone", "kind": "lever", "name": "The lever by the low stone", "at": { "x": -5, "z": 4 }, "says": "You throw the lever. The stone beside it hums, low, deep in your chest." },
+    { "id": "high-stone", "kind": "lever", "name": "The lever by the high stone", "at": { "x": 5, "z": 4 }, "says": "The lever clanks over. Its stone hums high and thin, like a wire in the wind." },
+    { "id": "middle-stone", "kind": "lever", "name": "The lever by the middle stone", "at": { "x": 0, "z": 6 }, "says": "You throw the last lever. Its stone hums in between, and the three notes ring together." }
+  ],
+  "order": ["low-stone", "high-stone", "middle-stone"],
+  "wrong": "The stones clash and go silent. The levers spring back. Start again, low first.",
+  "opened": "Far off, a whistle answers. The switch stand swings aside on a rail, and under it a stair goes down to a lit room that smells of coal.",
+  "room": { "floor": "#3a3632", "wall": "#5a4a40", "light": "#ffe0a0" },
+  "members": [
+    { "id": "dispatcher", "who": "Dispatcher Hollis Crane", "at": { "x": -2.4, "z": -5.4 }, "line": "No line has a timetable for us, and we have never been late. We carry what nobody else will, and we know what's in every car." },
+    { "id": "brakeman", "who": "Brakeman Lu", "at": { "x": 0, "z": -6.2 }, "line": "Six oil barrels rode my car last month. They hummed the whole way, and every big thing along the track woke up and followed us." },
+    { "id": "switchman", "who": "Switchman Cora Pike", "at": { "x": 2.4, "z": -5.4 }, "line": "You heard the stones right, so you have the ear. Take the key. It throws any switch on any line, even ones that aren't on a map." }
+  ],
+  "token": { "name": "The Brass Switch Key", "says": "A heavy brass key stamped with no railroad's name. It throws any switch on any line, even the ones no map shows." },
+  "quest": { "title": "The last train east", "step": "The humming barrels rode the last train east, back to the hollows the note came from. Take the key to the Bell-Founders' well by Harpers Ferry: whoever rang their wake-bell bought a ticket." }
+}

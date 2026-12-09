@@ -6,6 +6,7 @@ import { conceptHref, type ConceptPath, type LessonHead } from "./learn/concept.
 import type { ExploreLesson } from "./learn/explore.ts";
 import { CONCEPT_HEADS, EXPLORE_HEADS } from "./learn/heads.ts";
 import { APP_SECTORS } from "./green-room-layout.ts";
+import { quickHref } from "./quick-start.ts";
 
 export type SectorId = "learn" | "studio" | "event";
 export interface Sector {
@@ -234,6 +235,12 @@ export const DOOR_OPEN = '<path d="M10 21H2"/><path d="M10 3H7a2 2 0 0 0-2 2v16"
  *  a real first step (its page, a lesson, a seat in your studio); `does` is its hover tip and what an agent reads. */
 export interface Flow { id: string; who: string; icon: PathId; steps: readonly { say: string; does: string; path: PathId; href?: string }[] }
 export const FLOWS: readonly Flow[] = [
+  // the DAW and nothing else (src/quick-start.ts): a new sesh, its link the invite, on a free track ready to record
+  { id: "record", who: "Just record", icon: "daw", steps: [
+    { say: "Guitar", does: "Plug in a guitar or a mic, hear it through an amp, and record over the loop.", path: "daw", href: quickHref("guitar") },
+    { say: "Synth", does: "Play a synth on your letter keys and record what you play.", path: "daw", href: quickHref("synth") },
+    { say: "MIDI", does: "Plug in a MIDI keyboard and record what you play.", path: "daw", href: quickHref("midi") },
+  ] },
   { id: "scratch", who: "From scratch", icon: "builder", steps: [
     { say: "Circuit", does: "Swap the parts on a pedal's board and hear why it changes.", path: "builder" },
     { say: "Signal", does: "Plug in and play it through an amp, solved as a circuit.", path: "amps" },
