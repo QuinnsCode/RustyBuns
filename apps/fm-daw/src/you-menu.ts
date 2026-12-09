@@ -108,6 +108,10 @@ export interface You {
 }
 
 let made: You | null = null;
+/** Who the chip names, from whichever caller knows: the room pill (way.ts) can make the menu before the shell that
+ *  holds the sign-in, and the desk's chip then said "You" where every other page said your name (#7606). */
+let nameOf: (() => string) | undefined;
+let redraw = () => {};
 
 /** The shared sign-in on a page that brings none of its own (as kept-page.ts does). */
 function signIn() {
@@ -118,7 +122,11 @@ function signIn() {
 /** The You menu on this page, made once. A page with its own eqosys sign-in passes its `token` and `ready`, and
  *  the `name` it knows you by (else your chat name). */
 export function mountYou(o: { token?: () => string | null; ready?: Promise<unknown>; name?: () => string } = {}): You {
-  if (made) return made;
+  if (made) {
+    if (o.name && !nameOf) { nameOf = o.name; redraw(); void o.ready?.then(redraw, () => {}); }
+    return made;
+  }
+  nameOf = o.name;
   const style = document.createElement("style");
   style.textContent = CSS;
   document.head.append(style);
@@ -126,7 +134,7 @@ export function mountYou(o: { token?: () => string | null; ready?: Promise<unkno
   void youOnAccount(acct.token, acct.ready);
   wearFont(loadYou().font, false);
 
-  const fullName = () => o.name?.() || localMe().name;
+  const fullName = () => nameOf?.() || localMe().name;
   const shown = () => showName(loadYou(), fullName());
   const initial = () => ([...shown()][0] ?? "Y").toUpperCase();
   const chip = document.createElement("button");
@@ -276,6 +284,7 @@ export function mountYou(o: { token?: () => string | null; ready?: Promise<unkno
     show(next); tabs[next].focus();
   });
   onYou(draw);
+  redraw = draw;
   draw();
   // the sign-in comes back from IndexedDB after this: draw your name again then, or the chip's width (and every
   // control left of it) differs from page to page

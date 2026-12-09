@@ -26,6 +26,8 @@ test.skipIf(!hasChrome)("Green Room to the desk: the logo, settings and account 
     await load(chrome.cdp, tab, `${vite.url}desk`, 0);
     await waitFor(tab, "the desk", `!!window.fmdaw && !!document.querySelector('.qs-settings .qs-cog') && !!document.querySelector('.transport') && ${SIGNED_IN}`, 60_000);
     const desk = await tab.eval<number[][]>(SHELL_BOXES);
+    // the You chip names you here too, not "You": the room pill made it before the shell that holds the sign-in (#7606)
+    expect(await tab.eval<string>(`document.querySelector("#qs-you .nm").textContent`)).toBe("Ada");
     const off = green.map((b, i) => Math.max(...b.map((v, j) => Math.abs(v - desk[i]![j]!))));
     expect(Math.max(...off), JSON.stringify({ green, desk })).toBeLessThanOrEqual(1);
     expect(desk[3]![3]).toBe(64);
