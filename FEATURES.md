@@ -1197,6 +1197,18 @@ The Tour page "Wait, is that your robot?" is a jam with a robot drummer, a frien
 
 </details>
 
+### The Qollab Studio Tour: What is a sound?
+
+The Tour page "What is a sound?" follows a sound from the air into a computer and back out. A speaker cone pushes the air into waves. A microphone turns the air into a voltage, and a speaker turns it back. Your ear hears loudness in steps of ten. A converter measures the sound many times a second and rounds each measurement to a level. At the top, tap Play the riff and you hear a guitar riff stored as 48,000 numbers a second at 16 bits. Drag Sample rate and Bits down and it turns harsh, out of tune, then gritty. Later stops let you hear too few bits on their own, and smoothing the steps on the way back out. It ends in the Explore sound lessons. Open it at `/tour.html?page=what-is-a-sound` or from the Tour's index.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/what-is-a-sound.ts`. Its other demos are the Explore toys `toy-air`, `toy-mic` and `toy-loud`, and the adc-dac lesson's `sample-steps`.
+- The new figure `sample-hear` (`src/learn/figures/sample-hear.ts`) samples Q Builder's dry riff (`circuit/riff.ts`) at 48,000 down to 1,000 a second with no filter in front, so high pitches fold down. It rounds each sample with the lesson's own `quantise` (16 bits down to 1) and holds it until the next. It can smooth the steps through three `rcIir` stages at 0.4 × the rate. A change crossfades into the loop while it plays. Presets: `data-rate`, `data-bits`, `data-smooth="on|off"`, `data-knobs` (a comma list of rate, bits, smooth).
+- The journey test is `test/tour-what-is-a-sound.test.ts`.
+
+</details>
+
 ### Learn Explore: What's inside a part
 
 Learn's first Explore track, for kids to high school: five short lessons, each built round one toy you play with. Push electrons round a loop of wire and light a lamp. Put copper, silicon or plastic between a battery's ends and see which lets electrons through. Warm silicon, or swap in phosphorus or boron, and watch electrons and holes get loose. Light an LED the right way round, then turn it round and it stays dark. Turn up a drive pedal's diodes on a guitar-like wave and hear it distort. Short words, no formulas, every picture that is not to scale says so, and each lesson ends with "Want the real version?", a link to the full lesson it is the young twin of. No account needed.
