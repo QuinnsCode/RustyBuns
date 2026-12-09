@@ -1688,6 +1688,16 @@ Our aim is WCAG 2.2 AA. The reading settings and the theme are also WebMCP tools
 
 </details>
 
+### Caves you walk down into, on real underground ground
+
+In Mythic Masters, each playable region has a cave mouth on its open ground. Walk in and you go down through 3 to 6 chambers. You wade a pool, push through a squeeze and drop off a ledge into the deepest chamber, where the region's wild ones wait a level or two higher beside a cache. A long slope takes you back up.
+
+<details><summary>More</summary>
+
+`src/world/caves.ts` is a pure layout, seeded from the region's number. Chambers are discs and tunnels are lines, and each has its own floor height. A step climbs no more than 45 cm and drops any distance, so a ledge goes one way only. Each region has its own theme: a bog-iron mine, a coal seam with rails and carts, a talus cave, a lava tube with a skylight, a sea cave with a wreck, a slot canyon mine, a drowned sinkhole and a show cave. `src/world/cave-view.ts` draws it. Agents use `world.enterCave(id)`, `standCave(x, z)` and `state().cave`.
+
+</details>
+
 ## Nerdy things RustyBuns gets you
 
 The parts that a team will be glad to find in the stack. Each has its own entry above:
