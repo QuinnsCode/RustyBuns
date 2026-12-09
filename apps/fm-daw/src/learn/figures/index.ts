@@ -93,6 +93,8 @@ export const FIGURES = {
   "board-probe": () => import("./board-probe.ts"),
   "mcu-inside": () => import("./mcu-inside.ts"),
   "sample-steps": () => import("./sample-steps.ts"),
+  // the Tour (#7509): the riff turned into numbers and back, for "What is a sound?"
+  "sample-hear": () => import("./sample-hear.ts"),
   "key-to-note": () => import("./key-to-note.ts"),
   "midi-wire": () => import("./midi-wire.ts"),
 } satisfies Record<string, () => Promise<{ mount: MountFigure }>>;
