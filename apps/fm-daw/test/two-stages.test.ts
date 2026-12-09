@@ -90,8 +90,9 @@ test.skipIf(!hasChrome)("tune in to each stage and hear its set, not the other's
     await until(tab, `${shared(0)} && ${shared(1)}`, "a crossfade midway", 30_000).catch(() => {});
     const mid = await look();
     expect(says(mid.mix.every((m) => m < -1 && m > -6.5), mid)).toBe("ok");
-    // ...and walked up to the main stage's stacks it wins: the second stage is a bleed 12 dB or more under it
-    await tab.eval("(qjam.walkTo(0, -6), true)");
+    // ...and walked up to the main stage's right stack, 5 m out on its axis, it wins: the second stage is a bleed 12 dB
+    // or more under it (between the main stacks, 58° off both horns, the far stage beams in louder: the gear model's horns)
+    await tab.eval("(qjam.walkTo(8, -6), true)");
     await until(tab, `${mix(0)} > -1 && ${mix(1)} < -3`, "the main stage wins", 30_000).catch(() => {});
     const near = await look();
     expect(says(near.mix[0]! > -1 && near.gap >= 12, near)).toBe("ok");
