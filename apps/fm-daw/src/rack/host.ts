@@ -25,7 +25,7 @@ export interface BoardState {
 /** The page's side of it. */
 export interface RackPage {
   state: BoardState;
-  /** A pedal's or the bench's footswitch. */
+  /** A pedal's, the bench's or a loop machine's footswitch. */
   footswitch(id: string, on: boolean): void;
   /** A tile to place `to` on the whole board. */
   move(id: string, to: number): void;
@@ -103,7 +103,7 @@ export function rackHost(page: RackPage, keeps?: RackKeeps) {
   function toggle(id: string, on = !isOn(id)): boolean {
     if (id === AMP_SLOT || !nameOf(id)) return false;
     if (!S.racked.includes(id)) S.racked.push(id);
-    if (isMachine(id)) { loop()[id].on = on ? 1 : 0; page.redraw(); } else page.footswitch(id, on);
+    page.footswitch(id, on);
     return isOn(id) === on;
   }
   function remove(id: string): boolean {

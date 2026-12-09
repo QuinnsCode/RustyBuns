@@ -38,6 +38,17 @@ test.skipIf(!hasChrome)("the rack changes Q Amp's board: add, bypass, a preset, 
     expect(stage.pedals[0]).toBe("comp");
     expect(await page<number>(`document.querySelectorAll(".floor .pedal.lit").length`)).toBe(4);
 
+    // #7613: the preset cables only what it has on. A feedback loop box patched by hand after Q Squeeze, that pedal
+    // off, then a drive added from the rack: the drive is spliced in at its board place (re-cabling put the tiles off
+    // the chain back where a fresh board has them, drive before Q Squeeze) and plays, and the hand-made cables stay.
+    await page(`(qamp.unplug("comp", "out"), qamp.plug(["comp", "out"], ["fbloop", "in"], "instrument"), qamp.plug(["fbloop", "out"], ["head", "in"], "instrument"), 1)`);
+    await click('.rack-window [aria-label="Bypass Q Squeeze"]');
+    await click(".rack-add");
+    await click('.rack-choice[data-add="drive"]');
+    expect(await chain()).toEqual([["drive", true], ["comp", false], ["amp", true], ["bbd", true], ["tape", true], ["spring", true]]);
+    expect(await page<string[]>("qamp.state().slots.filter((s) => s.on).map((s) => s.id)")).toEqual(["drive", "amp", "bbd", "tape", "spring"]);
+    expect(await page<string[]>(`qamp.state().patch.cables.map((c) => c.from.join(".") + ">" + c.to.join("."))`)).toEqual(expect.arrayContaining(["guitar.out>drive.in", "drive.out>comp.in", "comp.out>fbloop.in", "fbloop.out>head.in"]));
+
     // From Studio: the same board, in a window over the room.
     await load(chrome.cdp, tab, `${vite.url}jam.html?room=rack&studio=desert-gathering&quality=low`, 0);
     await waitFor(tab, "the room's rack command", `!!window.__commands?.list().some((c) => c.name === "studio_pedal_rack")`, 60_000);
@@ -45,7 +56,7 @@ test.skipIf(!hasChrome)("the rack changes Q Amp's board: add, bypass, a preset, 
     const inside = "document.getElementById('q-rack-window').contentWindow";
     await waitFor(tab, "the rack in its window", `!!${inside}.qamp?.rack().open`, 60_000);
     const there = await page<Rack>(`${inside}.qamp.rack()`);
-    expect({ preset: there.preset, ids: there.tiles.map((t) => t.id) }).toEqual({ preset: "Ambient", ids: ["comp", "amp", "bbd", "tape", "spring"] });
+    expect({ preset: there.preset, ids: there.tiles.map((t) => t.id) }).toEqual({ preset: "Ambient", ids: ["drive", "comp", "amp", "bbd", "tape", "spring"] });
     await page(`(${inside}.document.querySelector('.rack-window [aria-label^="Close the rack"]').click(), 1)`);
     await waitFor(tab, "the window gone", "!document.getElementById('q-rack-window')", 10_000);
   } finally { await tab.close(); }

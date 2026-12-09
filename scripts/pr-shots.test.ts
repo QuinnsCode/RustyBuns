@@ -18,5 +18,9 @@ test("shots push to a new shots branch and then onto it, and the PR body points 
   const md = shotsMarkdown("golf/one", files);
   expect(md).toContain("| before | after |");
   expect(md).toContain("/blob/shots/golf/one/after.png?raw=true");
+  const jpg = shotsMarkdown("golf/one", [join(src, "speaker.jpg")]);
+  expect(jpg).toContain("| speaker |");
+  expect(jpg).toContain("/blob/shots/golf/one/speaker.jpg?raw=true");
+  expect(jpg).not.toContain(".jpg.png");
   expect(() => pushShots(files, "golf/three", `file://${src}/nowhere`)).toThrow("could not push the shots");
 });

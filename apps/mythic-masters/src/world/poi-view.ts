@@ -1,7 +1,7 @@
 // The places of src/world/poi.ts drawn on the open ground, and on the corner map. Each kind is one instanced mesh
 // (a handful of draw calls for every place in the world), and only those near you are laid out each frame.
 // A tape is a stump with a tape on it; a fire is logs, and a flame once lit; a landmark is a tall mast and cap; a sighting
-// board hangs in a town, a gas station, a diner and a motel in a row (town-view.ts), whose door walks you in (towns.ts), or on an island at a fish shed; a cabin is log walls under a pitched roof with a plank door and a lamp-lit window beside it (walls you can't walk through: poi.ts inWalls); and the next sign of a contract you took is a pale wisp over the spot (hunts.ts).
+// board hangs in a town, its region's row of three buildings (a gas station, a diner and a motel in the Pine Barrens; town-kits.ts, town-view.ts), whose door walks you in (towns.ts), or on an island at a fish shed; a cabin is log walls under a pitched roof with a plank door and a lamp-lit window beside it (walls you can't walk through: poi.ts inWalls); and the next sign of a contract you took is a pale wisp over the spot (hunts.ts).
 // worldView (view.ts) owns the camera, the toast and the map; this asks it for none of them, it is handed what it needs.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -11,6 +11,7 @@ import { ownerAt } from "./world.ts";
 import { ALL, arrive, CABIN, marked, POIS, SEE_R, yawOf, type Log, type Poi } from "./poi.ts";
 import { huntsIn, nextClues, track, type Hunt } from "./hunts.ts";
 import { townFronts } from "./town-view.ts";
+import { kitOf } from "./town-kits.ts";
 
 export interface PlaceHooks {
   /** What the journey remembers, or null while there is none. */
@@ -32,8 +33,8 @@ const CONTINENT: PlaceSet = { all: ALL, near: (me) => POIS.get(ownerAt(me.x, me.
 
 const DRAW_R = 1800; // metres: places farther than this aren't laid out
 const WISP = 0xe8f4ff;
-const DOOR = 0x4e3220, LAMP = 0xffc766, SHED = 0x7a3b30, CORK = 0xc89b5e, LOGS = 0x9a6a44, FLAME = 0xff9a2e, EMBER = 0x4a3a30, STUMP = 0x6b4a2b, TAPE = 0xf2e27a, MAST = 0xc9c2b4, CAP = 0xd0442e;
-/** `door`: walked up to a town's front door (a sighting board's place); the world walks you in. */
+const DOOR = 0x4e3220, LAMP = 0xffc766, SHED = 0x7a3b30, CORK = 0xc89b5e, LOGS = 0x9a6a44, FLAME = 0xff9a2e, EMBER = 0x4a3a30, STUMP = 0x6b4a2b, ROCK = 0x6a6258, THROAT = 0x050403, TAPE = 0xf2e27a, MAST = 0xc9c2b4, CAP = 0xd0442e;
+/** `door`: walked up to a town's front door (a sighting board's place) or a cave's mouth; the world walks you in. */
 export function poiView(group: THREE.Group, camera: THREE.Camera, groundY: (x: number, z: number) => number, hooks: PlaceHooks | undefined, door?: (p: Poi) => void, set = CONTINENT) {
   const cap = set.all.length || 1;
   const mesh = (g: THREE.BufferGeometry, color: number, basic = false) => {
@@ -44,12 +45,22 @@ export function poiView(group: THREE.Group, camera: THREE.Camera, groundY: (x: n
   const stumps = mesh(new THREE.CylinderGeometry(0.55, 0.7, 0.9, 8), STUMP), tapes = mesh(new THREE.BoxGeometry(1, 0.18, 0.62), TAPE, true);
   const logs = mesh(new THREE.BoxGeometry(1.8, 0.28, 0.32), EMBER), flames = mesh(new THREE.ConeGeometry(0.6, 1.6, 7), FLAME, true);
   const masts = mesh(new THREE.CylinderGeometry(0.6, 1.2, 26, 8), MAST), caps = mesh(new THREE.ConeGeometry(2.4, 3.4, 8), CAP);
-  // A town's fronts: each look one instanced mesh, laid once per town round its door.
-  const fronts = townFronts().map((f) => {
-    const m = new THREE.InstancedMesh(f.geo, f.mat ?? (f.basic ? new THREE.MeshBasicMaterial({ color: f.color }) : new THREE.MeshLambertMaterial({ color: f.color })), cap);
-    m.count = 0; m.frustumCulled = false; group.add(m);
-    return m;
-  });
+  // A town's fronts, its region's building kit (town-kits.ts): each colour one instanced mesh, laid once per town round
+  // its door. A kit's meshes are made the first time one of its towns is near (`fronts` is every kit's made so far).
+  const kits = new Map<number, THREE.InstancedMesh[]>(), fronts: THREE.InstancedMesh[] = [];
+  const frontsOf = (n: number) => {
+    const k = kitOf(n);
+    let ms = kits.get(k.n);
+    if (!ms) {
+      ms = townFronts(k).map((f) => {
+        const m = new THREE.InstancedMesh(f.geo, f.mat ?? (f.basic ? new THREE.MeshBasicMaterial({ color: f.color }) : new THREE.MeshLambertMaterial({ color: f.color })), cap);
+        m.count = 0; m.frustumCulled = false; group.add(m);
+        return m;
+      });
+      kits.set(k.n, ms); fronts.push(...ms); all.push(...ms);
+    }
+    return ms;
+  };
   const wisps = mesh(new THREE.OctahedronGeometry(0.7), WISP, true);
   // A cabin: 5 by 4 m of walls, 2.6 m high, and a four-sided roof over them, merged so it is one draw call for them all.
   // On its +z face a plank door, and beside it a window with a lamp behind it: unlit by the sun, so it glows after dark.
@@ -62,7 +73,12 @@ export function poiView(group: THREE.Group, camera: THREE.Camera, groundY: (x: n
   const shedRoof = new THREE.ConeGeometry(4.6, 1.8, 4).rotateY(Math.PI / 4).scale(1.15, 1, 0.75).translate(0, 3.3, 0);
   const sheds = mesh(mergeGeometries([new THREE.BoxGeometry(6, 2.4, 4).translate(0, 1.2, 0), shedRoof]) ?? new THREE.BoxGeometry(6, 2.4, 4), SHED);
   const corks = mesh(mergeGeometries([new THREE.BoxGeometry(1.8, 1.2, 0.12).translate(0, 1.7, 3.2), new THREE.BoxGeometry(0.12, 2.3, 0.12).translate(-0.8, 1.15, 3.2), new THREE.BoxGeometry(0.12, 2.3, 0.12).translate(0.8, 1.15, 3.2)]) ?? new THREE.BoxGeometry(1.8, 1.2, 0.12), CORK);
-  const all = [stumps, tapes, logs, flames, masts, caps, wisps, cabins, doors, panes, sheds, corks, ...fronts];
+  // A cave mouth (caves.ts): a dome of rock open toward +z, black inside, that you walk into.
+  const MOUTH_R = 5, gap = 2.2;
+  const mouths = mesh(new THREE.SphereGeometry(MOUTH_R, 18, 8, Math.PI / 2 + gap / 2, Math.PI * 2 - gap, 0, Math.PI / 2).scale(1, 0.75, 1), ROCK);
+  (mouths.material as THREE.MeshLambertMaterial).side = THREE.DoubleSide;
+  const throats = mesh(new THREE.CircleGeometry(MOUTH_R * 0.72, 18, 0, Math.PI).scale(1, 0.72, 1).translate(0, 0, -MOUTH_R * 0.55), THROAT, true);
+  const all = [stumps, tapes, logs, flames, masts, caps, wisps, cabins, doors, panes, sheds, corks, mouths, throats, ...fronts];
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), sc = new THREE.Vector3();
   const put = (im: THREE.InstancedMesh, x: number, y: number, z: number, yaw = 0, sx = 1, sy = 1) => {
     q.setFromAxisAngle(up, yaw);
@@ -86,7 +102,8 @@ export function poiView(group: THREE.Group, camera: THREE.Camera, groundY: (x: n
           put(logs, p.x, y + 0.2, p.z, yaw); put(logs, p.x, y + 0.2, p.z, yaw + 1.9);
           if (on) put(flames, p.x, y + 1.0, p.z, 0, 1 + Math.sin(clock * 9 + yaw) * 0.12, 0.9 + Math.sin(clock * 7 + yaw * 2) * 0.25);
         } else if (p.kind === "board" && !door) { put(sheds, p.x, y, p.z, yaw); put(corks, p.x, y, p.z, yaw); }
-        else if (p.kind === "board") { for (const f of fronts) put(f, p.x, y - 0.15, p.z, yaw); }
+        else if (p.kind === "board") { for (const f of frontsOf(p.n)) put(f, p.x, y - 0.15, p.z, yaw); }
+        else if (p.kind === "cave") { put(mouths, p.x, y - 0.4, p.z, yaw); put(throats, p.x, y - 0.4, p.z, yaw); }
         else if (p.kind === "cabin") { put(cabins, p.x, y, p.z, yaw); put(doors, p.x, y, p.z, yaw); put(panes, p.x, y, p.z, yaw); }
         else { put(masts, p.x, y + 13, p.z, yaw); put(caps, p.x, y + 27.7, p.z, yaw); }
       }
@@ -99,7 +116,7 @@ export function poiView(group: THREE.Group, camera: THREE.Camera, groundY: (x: n
       if (!j || still) return out;
       // Walking up to a tape or a fire.
       for (const p of arrive(me, reached, set.near(me))) {
-        if (p.kind === "board" && door) { door(p); continue; }
+        if ((p.kind === "board" || p.kind === "cave") && door) { door(p); continue; }
         const first = !marked(j, p), line = hooks?.reach(p, first);
         if (line) out.push(`${icon(p.kind === "tape" ? "clapperboard" : p.kind === "cabin" ? "house" : "flame")}${esc(line)}`);
       }
@@ -127,7 +144,7 @@ export function poiView(group: THREE.Group, camera: THREE.Camera, groundY: (x: n
         const on = marked(j, p);
         if (!open.has(p.n) || !(on || (p.kind !== "landmark" && explored(p.x, p.z)))) continue;
         const x = p.x * px, y = p.z * px, r = on ? 3.4 : 1.8;
-        ctx.globalAlpha = on ? 1 : 0.55; ctx.fillStyle = p.kind === "fire" ? "#ff9a2e" : p.kind === "tape" ? "#f2e27a" : p.kind === "board" ? "#c89b5e" : p.kind === "cabin" ? "#b07a4e" : "#ffffff"; ctx.strokeStyle = "#1d3a52"; ctx.lineWidth = 0.8;
+        ctx.globalAlpha = on ? 1 : 0.55; ctx.fillStyle = p.kind === "fire" ? "#ff9a2e" : p.kind === "tape" ? "#f2e27a" : p.kind === "board" ? "#c89b5e" : p.kind === "cabin" ? "#b07a4e" : p.kind === "cave" ? "#6a6258" : "#ffffff"; ctx.strokeStyle = "#1d3a52"; ctx.lineWidth = 0.8;
         ctx.beginPath();
         if (p.kind === "fire") ctx.arc(x, y, r, 0, Math.PI * 2);
         else if (p.kind === "tape") ctx.rect(x - r, y - r, r * 2, r * 2);

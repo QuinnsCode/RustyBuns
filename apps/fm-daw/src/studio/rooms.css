@@ -33,6 +33,29 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; pa
 .bars { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; align-items: end; height: 70px; margin: 8px 0 2px; }
 .bars div { background: var(--hot); border-radius: 3px 3px 0 0; min-height: 2px; }
 .bands { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; font-size: 11px; color: var(--dim); text-align: center; }
+/* Where the bass builds up (bass-view.ts): one accent for the modes that matter, greys for the rest. */
+.modes { width: 100%; height: auto; display: block; margin: 6px 0 2px; overflow: visible; }
+.modes text { font-size: 11px; fill: var(--dim); }
+.modes .axis { stroke: var(--line); stroke-width: 1; }
+.modes .ax { stroke: var(--hot); stroke-width: 2; }
+.modes .tan { stroke: var(--dim); stroke-width: 1; }
+.modes .past { opacity: 0.35; }
+.key.seat-says { margin-top: 8px; }
+.key i.null { background: var(--line); }
+.modes .stack { fill: var(--hot); opacity: 0.18; }
+.modes .gap { stroke: var(--dim); stroke-width: 2; stroke-dasharray: 3 3; }
+.modes line.schroeder { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.modes text.schroeder { fill: var(--ink); }
+.key { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--dim); }
+.key span { display: inline-flex; align-items: center; gap: 4px; }
+.key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.key i.ax { width: 3px; background: var(--hot); }
+.key i.tan { width: 1px; background: var(--dim); }
+.key i.stack { background: var(--hot); opacity: 0.3; }
+.key i.gap { height: 2px; border-radius: 0; background: repeating-linear-gradient(90deg, var(--dim) 0 3px, transparent 3px 6px); }
+.bars.seat, .bands.seat { grid-template-columns: repeat(8, 1fr); }
+.bars.seat { height: 40px; }
+.bars.seat div.null { background: var(--line); }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0; }
 .row label { flex: 1 1 90px; display: flex; flex-direction: column; font-size: 12px; color: var(--dim); }
 input, select { background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 7px; padding: 5px 7px; font: inherit; min-width: 0; }

@@ -45,6 +45,7 @@ export const CLIPPERS = {
   schottky: { label: "Schottky", note: "about 0.2 V, the lowest cut", ...diode("B5819W") },
   led: { label: "LED", note: "about 1.8 V, louder and more open", ...diode("LED-RED-3MM") },
   mosfet: { label: "MOSFET", note: "about 1.2 V, the softest knee", ...diode("BS170") },
+  zener: { label: "Zener", note: "about 3.2 V, breakdown: a hard cut just under the op-amp's own", ...diode("BZB84-C2V7") },
   none: { label: "None", note: "an empty socket: the op-amp clips on its own", part: "", junction: null },
 } satisfies Record<string, { label: string; note: string; part: string; junction: Junction | null }>;
 export type Clipper = keyof typeof CLIPPERS;

@@ -105,7 +105,7 @@ Done in #4831: every circuit is a board in `circuits/`, the netlist is read from
 
 - **Every circuit is a `.tsx` board.** The netlist is derived from it, never written twice. Tests check each board plays like its voicing.
 - **A board view in Q Amp:** the schematic and the PCB of the pedal you are playing, its tube or diodes glowing with the signal.
-- **Swap parts and hear it.** Real kit builders put sockets on the clipping diodes and some capacitors so they can try parts. Our board view does the same: click the clipper socket, pick silicon, germanium, Schottky, LED, MOSFET or none, and hear it while you play. Change a capacitor to tighten the lows. Each change is saved as your version of the board.
+- **Swap parts and hear it.** Real kit builders put sockets on the clipping diodes and some capacitors so they can try parts. Our board view does the same: click the clipper socket, pick silicon, germanium, Schottky, LED, MOSFET, a Zener pair or none, and hear it while you play. Change a capacitor to tighten the lows. Each change is saved as your version of the board.
 
 ## 8. From the screen to your hands
 

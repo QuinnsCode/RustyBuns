@@ -1,0 +1,35 @@
+/* Q Amp's Analyse panel (analyse-panel.ts): a dark sheet over the page like the build sheet, four plots in a 2 × 2 grid
+   (one column on a phone). The house roles from brand.css: --qs-main (clay) is the one accent, the plots' lines. */
+.analyse {
+  position: fixed; z-index: 21; left: 50%; top: 68px; transform: translateX(-50%);
+  width: min(1040px, calc(100% - 32px)); max-height: calc(100% - 84px); overflow: auto; display: flex; flex-direction: column;
+  background: var(--qs-bg); color: var(--qs-text); border: 1px solid var(--qs-line); border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6); outline: none;
+}
+.analyse-top { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; background: var(--qs-bg); border-bottom: 1px solid var(--qs-line); }
+.analyse-title { font: 600 1rem/1.2 var(--q-thin); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+.analyse-note { flex: 1; min-width: 0; font: 500 11px/1.2 var(--mono); color: var(--qs-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.analyse-status { margin: 8px 14px 0; min-height: 1.2em; font: 500 12px/1.3 var(--mono); color: var(--qs-main-text); }
+.analyse-status:empty { display: none; }
+.analyse-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 12px; }
+.analyse-card { margin: 0; display: grid; gap: 6px; padding: 10px 12px 8px; border: 1px solid var(--qs-line); border-radius: 12px; background: var(--qs-panel); }
+.analyse-card figcaption { font: 600 13px/1.2 var(--q-thin); letter-spacing: 0.04em; }
+.analyse-pic { position: relative; height: 210px; }
+.analyse-pic canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.analyse.busy .analyse-pic { opacity: 0.45; }
+.analyse-readout { margin: 0; min-height: 1.3em; font: 500 12px/1.3 var(--mono); color: var(--qs-soft); }
+.analyse-slider { display: flex; align-items: center; gap: 8px; font: 500 11px/1 var(--mono); color: var(--qs-soft); }
+.analyse-slider input { flex: 1; min-width: 0; accent-color: var(--qs-main); }
+.analyse-level { min-width: 6ch; text-align: right; color: var(--qs-text); font-variant-numeric: tabular-nums; }
+.slot-top .analyse-btn { height: 28px; min-width: 28px; padding: 0 5px; border-radius: 8px; color: var(--qs-soft); }
+@media (max-width: 720px) {
+  .analyse { top: 56px; width: calc(100% - 16px); max-height: calc(100% - 64px); }
+  .analyse-grid { grid-template-columns: minmax(0, 1fr); padding: 8px; gap: 8px; }
+  .analyse-pic { height: 190px; }
+}
+/* the light look (theme.ts): the sheet turns over with the page, warm paper and graphite words; the plots read these
+   same roles (colours() in analyse-panel.ts) and repaint when the look changes. */
+:root[data-theme="light"] .analyse {
+  --qs-bg: #fbfaf8; --qs-panel: #f1eee9; --qs-line: #ddd6ce; --qs-text: #1f2326; --qs-soft: #5d646a; --qs-main-text: #7a4a28;
+  box-shadow: 0 24px 60px rgba(40, 36, 32, 0.28);
+}

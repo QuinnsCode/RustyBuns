@@ -114,9 +114,12 @@ function power(kit: Kit, on: readonly string[]): { used: number; total: number; 
   return { used, total, why };
 }
 
-/** Patch leads: the short cables between two things on the board (not the guitar's, and not the long runs to the amp). */
-export const leadsUsed = (cables: readonly Cable[]): number =>
-  cables.filter((c) => (c.kind ?? "instrument") === "instrument" && ![c.from[0], c.to[0]].some((id) => id === "guitar" || id === "head")).length;
+/**
+ * Patch leads: the short cables between two things `on` the board (not the guitar's, not the long runs to the amp,
+ * and not the default patch still cabling pedals left in the case).
+ */
+export const leadsUsed = (cables: readonly Cable[], on: readonly string[]): number =>
+  cables.filter((c) => (c.kind ?? "instrument") === "instrument" && [c.from[0], c.to[0]].every((id) => on.includes(id))).length;
 
 /** A pickup (about 2.5 H) and cable (100 pF a metre, the pickup and jack another 150 pF) peak and roll off here (pickup.ts). */
 export { pickupCorner };
@@ -148,7 +151,7 @@ export interface Limit { kind: LimitKind; label: string; reading: string; ok: bo
 /** The board's four limits as they stand: pedals `on` it, the cables, and the audible chain from the guitar. */
 export function limits(kit: Kit, on: readonly string[], cables: readonly Cable[], chain: readonly string[], lit: (id: string) => boolean): Limit[] {
   const size = sizeOf(kit), room = size.rows * size.width, packed = pack(size, on);
-  const p = power(kit, on), leads = leadsUsed(cables), tone = toneLoss(chain, lit);
+  const p = power(kit, on), leads = leadsUsed(cables, on), tone = toneLoss(chain, lit);
   return [
     { kind: "space", label: "Space", reading: `${packed.used} of ${room} cm`, ok: !packed.left.length, why: packed.left.map((id) => `${nameOf(id)} doesn't fit on the ${size.name} board`) },
     {
