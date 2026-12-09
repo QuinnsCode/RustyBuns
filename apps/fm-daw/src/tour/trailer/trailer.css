@@ -17,4 +17,4 @@ html, body { margin: 0; height: 100%; background: #0b0e14; overflow: hidden; }
   background: radial-gradient(ellipse at 50% 45%, rgba(11, 14, 20, .35), rgba(11, 14, 20, .85) 75%); }
 .qt-card small { font-size: 14px; font-weight: 700; letter-spacing: .3em; text-transform: uppercase; color: #d9a27a; }
 .qt-card b { font-family: var(--q-thick, system-ui); font-weight: 400; font-size: 64px; line-height: 1; }
-.qt-card span { font-size: 21px; font-weight: 300; opacity: .9; }
+.qt-card span { font-size: 21px; font-weight: 300; opacity: .9; white-space: pre-line; line-height: 1.5; }

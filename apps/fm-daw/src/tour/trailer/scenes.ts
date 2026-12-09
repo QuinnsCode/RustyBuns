@@ -25,15 +25,15 @@ export interface Layer {
 
 /** Every layer, smallest first. A layer's place in this list is its place on the zoom. */
 export const LAYERS: readonly Layer[] = [
-  { id: "electron", name: "Here we are. One electron.", line: "Never a dot. A probability cloud of where it may be.", across: 1e-10, drawn: "Nucleus far bigger than life", beats: 8 },
-  { id: "atom", name: "One silicon atom", line: "Fourteen electrons. Outer four free to do the work.", across: 2e-10, drawn: "Nucleus far bigger than life", beats: 8 },
+  { id: "electron", name: "Here we are. One electron.", line: "A probability cloud of where it may be.", across: 1e-10, drawn: "Nucleus far bigger than life", beats: 8 },
+  { id: "atom", name: "One silicon atom", line: "Having fourteen electrons, but only outer four do the work.", across: 2e-10, drawn: "Nucleus far bigger than life", beats: 8 },
   { id: "lattice", name: "Silicon crystal", line: "Each atom holds four neighbours. Swap one, and a charge gets free.", across: 2e-9, beats: 8 },
   { id: "junction", name: "A PN junction", line: "N meets P. A thin empty strip decides which way current may go.", across: 1.4e-5, beats: 8 },
   { id: "diode", name: "One diode", line: "That PN junction is sealed in glass.", across: 3e-3, drawn: "Die drawn 3 times its size", beats: 8 },
-  { id: "board", name: "The pedal's circuit board", line: "2 diodes in a circuit clip the sound wave distorting it tastefully.", across: 3e-2, drawn: "Copper drawn 6 times thicker", beats: 8 },
-  { id: "pedal", name: "A distortion pedal", line: "All inside one stomp box; the whole circuit underneath wakes it up.", across: 0.1, beats: 8 },
-  { id: "player", name: "In the studio", line: "Your guitar, your pedal, the apps, your live signal clipping right behind you.", across: 6, beats: 8, music: "swell" },
-  { id: "gathering", name: "Live Event", line: "That electron. That distortion. The same pedal. A wall of speakers, but now a whole live crowd feels it.", across: 60, beats: 8, music: "wide" },
+  { id: "board", name: "A Pedal's circuit board", line: "2 diodes in a circuit clip the sound wave distorting it tastefully.", across: 3e-2, drawn: "Copper drawn 6 times thicker", beats: 8 },
+  { id: "pedal", name: "A Distortion pedal", line: "All inside one stomp box; the whole circuit underneath wakes it up.", across: 0.1, beats: 8 },
+  { id: "player", name: "In the studio", line: "Your guitar, your pedal, Qollab apps, your live signal clipping right behind you.", across: 6, beats: 8, music: "swell" },
+  { id: "gathering", name: "Your Live Event", line: "From that electron. That distortion. That same pedal. A wall of speakers you setup, where a live crowd feels it.", across: 60, beats: 8, music: "wide" },
 ];
 
 export interface Cut {
@@ -57,7 +57,7 @@ export const CUTS: Readonly<Record<Cut["id"], Cut>> = {
   out: {
     id: "out", layers: order("electron", "gathering"), intro: 4, outro: 8,
     card: { title: "From Quantum to Live Stage", line: "Every sound starts smaller than you can see." },
-    end: { title: "Qollab Studio", line: "Learn how it works. Build it from quantum to 3d live. Play it together." },
+    end: { title: "Qollab Studio", line: "LEARN how it works. From quantum to circuit to 3d live.\nPlay it together in STUDIO.\nGo live with friends in EVENT." },
   },
   in: {
     id: "in", layers: order("player", "electron"), intro: 4, outro: 6,
