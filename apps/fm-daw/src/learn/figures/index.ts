@@ -79,8 +79,14 @@ export const FIGURES = {
   // the Tour (#7509): a robot drummer (the desk's drum machine), a friend on bass and your pads, for "Wait, is that your robot?"
   "bot-jam": () => import("./bot-jam.ts"),
   // the Tour (#7509): every door you can walk into, and the Green Room's column on two screens, for "One account, every room."
+  // the Tour (#7509): four friends from four places on the jam room's shared clock, for "Practice room"
+  // the Tour (#7509): one song in a bedroom, the live room, the sound stage and a festival field, for "Bedroom to the big stage"
   "room-map": () => import("./room-map.ts"),
   "green-column": () => import("./green-column.ts"),
+  "jam-clock": () => import("./jam-clock.ts"),
+  "room-hear": () => import("./room-hear.ts"),
+  // the Tour (#7509): the repo's real history, an agents' floor, a PR going green and the engine, for "Built by a room full of agents"
+  "agent-floor": () => import("./agent-floor.ts"),
   "opamp-seesaw": () => import("./opamp-seesaw.ts"),
   "buffer-load": () => import("./buffer-load.ts"),
   "tone-bend": () => import("./tone-bend.ts"),

@@ -1221,6 +1221,43 @@ The Tour page "What is a sound?" follows a sound from the air into a computer an
 
 </details>
 
+### The Qollab Studio Tour: Built by a room full of agents
+
+The Tour page "Built by a room full of agents." shows how Qollab Studio is made: AI agents at desks, one pull request each, from the repo's real history. Watch the day the Tour was built on the office floor: a seat is taken when its PR opens, and the desk lights and drops onto main when it merges. Watch one real PR (#7546, the robot page) go green, check by check, until it merges at 9:39. Then see the engine under it all, the app on RustyBuns' packages on Bun and Vite, with real file counts. Drag the clock to any moment, or tap Hear it and the history plays as a tune: a tap for each PR that opens, a note for each check that passes, a chord for each merge. Then play what that PR shipped (the robot drummer) and the amp every room shares. The page ends at the public repo.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/room-of-agents.ts`. Its new Learn figure is `agent-floor` (`src/learn/figures/agent-floor.ts`). It holds a snapshot of the Tour PRs (workers, branches, open and merge times, lines, files) and #7546's check timings, read from GitHub on 2026-12-08, and the stack's file counts from `git ls-files` that day. Refresh them there when they get stale. Two stops are other figures: `bot-jam` and `amp-hear`.
+- Presets: `data-view="floor|checks|stack"` and `data-at` (the clock, 0 to 1). `data-state` reads `<view> <done>/<all>`. The journey test is `test/tour-room-of-agents.test.ts`.
+
+</details>
+
+### The Qollab Studio Tour: Practice room
+
+The Tour page "Practice room." is four friends in one room from four places for an hour, with the jam room's shared clock shown live. You make the room, so your computer keeps the beat. Three friends walk in from across town, two cities over and over the sea, and each one's computer clock starts seconds off. You watch their pings travel and their error fall to a few milliseconds. Then a bar of clicks counts you in and the band plays. You pick how you hear the others: a loop late (on the beat, one loop behind), at the desk (the whole band lined up 150 ms behind) or as it comes (the far friend late). With the shared clock off, each friend counts from their own computer's time and the count-in lights scatter. The stops go through the invite link, joining, the count-in with and without the clock, the three ways to listen, and the studio's 3D room. The page ends in a practice room of your own, with no sign-in.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/practice-room.ts`. The hero and four stops are the Learn figure `jam-clock` (`src/learn/figures/jam-clock.ts`). Each friend runs a real `Clock` from `src/clock.ts` that pings yours over a pretend network (each place has its own trip time and wobble). How you hear them is `playAt`, `LISTENS` and `DESK_MS` from the same file. The seats and the hour are the guest tier's (`src/tiers.ts`), the count-in is `COUNT_IN` (`src/studio/jam-take.ts`), and the link is the door's own `roomId` and `inviteLink` (`src/studio/door.ts`). The last stop is `riff-five`.
+- Presets: `data-step` (`invite`, `join` or `play`), `data-listen` and `data-clock="off"`. `data-state` on the host reads back the step, the listening mode, the clock and the people in. `data-clock` says `alone`, `settling` or `settled`. The journey test is `test/tour-practice-room.test.ts`.
+
+</details>
+
+### The Qollab Studio Tour: Bedroom to the big stage
+
+The Tour page "Bedroom to the big stage" plays one song in four of the studio's rooms: a small carpeted room for a bedroom, the live room, the TV sound stage and an open-air festival field. Tap Play the song and switch rooms while it plays. You see the room from above with the band, the speakers, the crowd and you, plus bars for how long the room keeps ringing. Slide where you stand and how many people are in. Indoors the walls hold the level up wherever you stand. Outside there are no walls, so you hear only the stacks, and the level falls 6 dB each time you double the distance. A crowd soaks up sound, so a full room rings shorter, and you hear them talk. The live room, sound stage and festival stops each link into that room in the studio. The last stop is "Stack it"'s stage, for how loud it is at the back. The page ends in the studio builder.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/bedroom-to-stage.ts`. Every room stop is the new Learn figure `room-hear` (`src/learn/figures/room-hear.ts`).
+- The song is `bot-jam`'s band: the desk's drum machine and the demo bass line, rendered by the desk's engine in `bot-jam-worker.ts`. The rooms are `src/studio/rooms` (desk concert, live room, sound stage, Desert Gathering). How each one rings is `studio/sound.ts` (`acoustics`, `impulse`), the same impulse response the jam room plays.
+- The speakers are the gear list's (`fill-8-powered`, `top-12-powered`, `top-15-passive`, the horn stack's `stack-mid-high` over `horn-sub-21`). Their sensitivity and watts set the level; their low and high cut set the band you hear.
+- The direct sound from each box is mixed against the room's sound, which is level everywhere (the room constant). Outdoors only the ground's share of the surface sends any sound back. People add the gear package's `PERSON_SABINS`, which shortens the ring. A crowd's talk is shaped noise at about 60 dB a person.
+- Level steps play at half size (each real 2 dB as 1 dB), so the bedroom is still audible on a laptop.
+- Presets: `data-room` (bedroom, live, stage, field), `data-stand`, `data-crowd` and `data-rooms`. `data-state` on the host reads back the room, where you stand and the crowd; `data-db`, `data-share` and `data-rt` read back the level, the room's share and the ring time. The journey test is `test/tour-bedroom-to-stage.test.ts`.
+
+</details>
+
 ### Learn Explore: What's inside a part
 
 Learn's first Explore track, for kids to high school: five short lessons, each built round one toy you play with. Push electrons round a loop of wire and light a lamp. Put copper, silicon or plastic between a battery's ends and see which lets electrons through. Warm silicon, or swap in phosphorus or boron, and watch electrons and holes get loose. Light an LED the right way round, then turn it round and it stays dark. Turn up a drive pedal's diodes on a guitar-like wave and hear it distort. Short words, no formulas, every picture that is not to scale says so, and each lesson ends with "Want the real version?", a link to the full lesson it is the young twin of. No account needed.
