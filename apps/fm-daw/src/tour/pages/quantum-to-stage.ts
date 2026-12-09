@@ -14,6 +14,14 @@ export const page: TourPage = {
     figure: "electron-zoom",
     say: "Drag the slider. This is a real pedal, zoomed in on its board, a diode, the silicon crystal, one atom and one electron. The rest of the page goes back out.",
   },
+  trailer: {
+    title: "The whole way, in one zoom",
+    say: "One slow zoom at real scale, from one electron out to a full room, scored with Qollab Studio's own instruments. Tap Play to hear it.",
+    cuts: [
+      { id: "out", title: "Zoom out", file: "/tour/trailer/quantum-out.mp4", poster: "/tour/trailer/quantum-out.jpg" },
+      { id: "in", title: "Zoom in", file: "/tour/trailer/quantum-in.mp4", poster: "/tour/trailer/quantum-in.jpg" },
+    ],
+  },
   sections: [
     {
       id: "drift", kicker: "One electron", title: "It starts with a slow crowd", figure: "wire-drift",

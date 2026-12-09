@@ -1118,12 +1118,14 @@ Qollab Studio's Learn shows paths: Set up the gear (the 13-lesson course), Elect
 
 ### The Qollab Studio Tour: Quantum to stage
 
-The Tour is a set of pages that show Qollab Studio to someone new, one page for each thing it offers, with live demos inside. The first page, "Quantum to stage", goes from one electron to a band in a room in one scroll: the zoom from a pedal down to one electron, an electron drifting in a wire, an atom's shells, doped silicon, a PN junction you bias, a transistor that amplifies, a gain stage you turn up until it clips (Play to hear it), Q Dist block by block, and a speaker cone pushing air. Each stop says what you see and why it matters, and links to its lesson. The page ends with who it's for and "Walk in and play" into the studio. Open it from "Take the Tour" on the Learn board or Cmd+K on the front door.
+The Tour is a set of pages that show Qollab Studio to someone new, one page for each thing it offers, with live demos inside. The first page, "Quantum to stage", goes from one electron to a band in a room in one scroll: the zoom from a pedal down to one electron, an electron drifting in a wire, an atom's shells, doped silicon, a PN junction you bias, a transistor that amplifies, a gain stage you turn up until it clips (Play to hear it), Q Dist block by block, and a speaker cone pushing air. Each stop says what you see and why it matters, and links to its lesson. The page ends with who it's for and "Walk in and play" into the studio. Open it from "Take the Tour" on the Learn board or Cmd+K on the front door. Under the hero, a trailer zooms from one electron out to a full Event, scored with Qollab Studio's own instruments: tap Play to hear it.
 
 <details><summary>More</summary>
 
 - A Tour page is data, one file in `apps/fm-daw/src/tour/pages/<id>.ts` exporting `page: TourPage` (`src/tour/tour.ts`). The index finds the files with `import.meta.glob`, so a new page adds only its own file. One script (`src/tour/page.ts`) draws `/tour.html` (the index) and `/tour.html?page=<id>`.
 - The demos are Learn's figures, placed by `src/learn/figure-host.ts` (shared with the lesson page): each loads when it comes on screen and is freed when it goes off. Sound plays only after a tap on a figure's Play.
+- The trailer has two cuts: Zoom out (electron, atom, crystal, PN junction, diode, board, pedal, stage, a Studio room, an Event) and Zoom in (stage down to the electron). A readout shows the view's real width, 100 pm to 40 m. The music adds one voice per layer over drones, swells at the Studio and turns to a major key at the Event. Nothing loads or sounds until Play is tapped.
+- The trailer is code: one scene list (`src/tour/trailer/scenes.ts`) holds the layers, their widths, captions, lengths in beats and music cues. `src/tour/trailer/zoom.ts` draws any moment of a cut from it with the real models (the electron zoom figure's, packages/models' PN junction and gear, the door's Studio and Event dioramas), and `src/tour/trailer/score.ts` writes the music from the same cues as a project that fm-daw's own engine renders offline. `bun scripts/zoom-trailer.ts` renders both cuts to `public/tour/trailer/quantum-{out,in}.mp4` with posters (`--audio-only` writes just the scores to listen to first), stepping `/trailer.html?cut=out` (dev only) frame by frame in headless Chrome. Change a layer, rerun it: the picture and the music move together.
 - The share card is `public/tour/share.png` (1200 × 630, the page's own hero). Each page sets its title and description when it loads. `window.qtour` (`bun run probe fm-daw /tour.html`) gives the page, its parts and figures. The journey test is `test/tour-journey.test.ts`.
 
 </details>
@@ -1170,6 +1172,17 @@ The Tour page "Build the pedal you played" starts with Q Dist as a pedal on the 
 
 - The page is `apps/fm-daw/src/tour/pages/build-the-pedal.ts`. Two new Learn figures: `pedal-play` (`src/learn/figures/pedal-play.ts`), riff-five's riff through Q Dist's gain, diodes, one-pole tone (R5, C3) and log Level pot, or straight through in bypass, with presets `data-on`, `data-drive` and `data-level`; and `pedal-parts` (`pedal-parts.ts`), the kit's own `bom.csv` read as Q Builder's build sheet reads it, with preset `data-kind`.
 - The journey test is `test/tour-build-the-pedal.test.ts`.
+
+</details>
+
+### The Qollab Studio Tour: Wait, is that your robot?
+
+The Tour page "Wait, is that your robot?" is a jam with a robot drummer, a friend on bass and you. The robot is the desk's own drum machine: pick one of its six grooves and the beat and the tempo change. Tap Play with the band, then tap five pads along with it. Each tap is kept, and from the next time round the robot plays your phrase back, pulled onto its beat by the desk's own Quantize as hard as the Pull slider says. The picture shows each note where you played it and where the robot plays it, and the readout says how far off the beat it was before and after, in milliseconds. Every seat is a switch, so you can hear what each player adds. The stops go through the robot's grooves, the pull on a loose phrase someone already played, you and a friend without the robot, the studio's avatars in a 3D room, and the notes a robot plays as MIDI. The robot has no body in the room yet: a robot avatar look is #7544. The page ends at the desk.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/your-robot.ts`. The hero and three stops are the Learn figure `bot-jam` (`src/learn/figures/bot-jam.ts`). Its band is `bot-band.ts`: the demo beat with a groove from `drums.ts` on its drums, rendered one loop a seat by the desk's engine (`TsEngine` through `renderProject`) in a worker (`bot-jam-worker.ts`), so the page doesn't stall. Your notes are a guitar-like tone; the playback uses `quantizeNote` from `quantize.ts`.
+- Presets: `data-seats`, `data-groove`, `data-pull`, `data-grid` and `data-demo`. `data-state` on the host reads them back with the count of kept notes, and `data-band` says `off`, `baking` or `on`. The journey test is `test/tour-your-robot.test.ts`.
 
 </details>
 

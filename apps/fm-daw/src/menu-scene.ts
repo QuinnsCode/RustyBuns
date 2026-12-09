@@ -16,20 +16,20 @@ const mat = (color: number, roughness = 0.85, metalness = 0) => new THREE.MeshSt
 /** A strip that lights in the level's colour: the glow layer picks it out. */
 const lit = (tone: THREE.Color, k: number) => new THREE.MeshStandardMaterial({ color: 0x000000, emissive: tone, emissiveIntensity: k });
 /** A box `w` x `h` x `d` standing on `y` at (x, z). */
-function slab(w: number, h: number, d: number, m: THREE.Material, x = 0, y = 0, z = 0) {
+export function slab(w: number, h: number, d: number, m: THREE.Material, x = 0, y = 0, z = 0) {
   const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
   b.position.set(x, y + h / 2, z);
   return b;
 }
 /** A piece of gear standing on `y` at (x, z), turned `turn` about its middle; its height on userData. */
-function put(id: GearId, x: number, z: number, y = 0, turn = 0) {
+export function put(id: GearId, x: number, z: number, y = 0, turn = 0) {
   const m = gear(id, { look }), b = new THREE.Box3().setFromObject(m), g = new THREE.Group();
   m.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
   g.add(m); g.position.set(x, y, z); g.rotation.y = turn; g.userData.h = b.max.y - b.min.y;
   return g;
 }
 /** Gear stood one on another, bottom first. */
-function stack(ids: readonly GearId[], x: number, z: number, turn = 0) {
+export function stack(ids: readonly GearId[], x: number, z: number, turn = 0) {
   const g = new THREE.Group();
   let y = 0;
   for (const id of ids) { const p = put(id, 0, 0, y), h: unknown = p.userData.h; g.add(p); y += typeof h === "number" ? h : 0; }
@@ -42,7 +42,7 @@ function lead(points: [number, number, number][]) {
   return new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.012, 6), mat(0x0d0d0f, 0.6));
 }
 
-interface Built { group: THREE.Group; glow: THREE.MeshStandardMaterial[]; crowd: Human[] }
+export interface Built { group: THREE.Group; glow: THREE.MeshStandardMaterial[]; crowd: Human[] }
 
 /** Learn: a gear wall with a shelf, an amp head on its 4x12, and a guitar leaning on it, plugged in. */
 function learn(tone: THREE.Color): Built {
@@ -63,7 +63,7 @@ function learn(tone: THREE.Color): Built {
 }
 
 /** Studio: a room's corner, a rug, a desk with two decks and a mixer, a speaker on a plinth either side. */
-function studio(tone: THREE.Color): Built {
+export function studio(tone: THREE.Color): Built {
   const g = new THREE.Group(), wall = mat(0x2a2633), strip = lit(tone, 0.9);
   g.add(slab(3, 1.7, 0.08, wall, 0, 0, -1.1), slab(0.08, 1.7, 2.3, wall, -1.5, 0, 0));
   for (const x of [-0.85, 0.85]) g.add(slab(0.55, 0.7, 0.05, mat(0x3b3550, 1), x, 0.75, -1.04));
@@ -82,7 +82,7 @@ function studio(tone: THREE.Color): Built {
 }
 
 /** Event: a stage with a lit wall behind it and a DJ table, a PA stack either side, and a few people in front. */
-function event(tone: THREE.Color): Built {
+export function event(tone: THREE.Color): Built {
   const g = new THREE.Group(), wall = lit(tone, 0.55);
   g.add(slab(2.8, 0.4, 1.2, mat(0x1b1d22, 0.8), 0, 0, -0.8));
   g.add(slab(2.4, 1.3, 0.06, wall, 0, 0.75, -1.33));

@@ -9,8 +9,8 @@ import { addCommands } from "@rustybuns/util/commands";
 import { check, obj, oneOf, str } from "@rustybuns/util/guard";
 import { mountPalette } from "@rustybuns/util/palette";
 import { figureHosts, still } from "../learn/figure-host.ts";
-import { DOOR, iconSvg } from "../paths.ts";
-import { TOUR, TOUR_INDEX, tourHref, type TourPage } from "./tour.ts";
+import { DOOR, ICON, iconSvg } from "../paths.ts";
+import { TOUR, TOUR_INDEX, tourHref, type TourCut, type TourPage } from "./tour.ts";
 
 // lucide (ISC): arrow-left, arrow-right, arrow-down-to-line, users, compass
 const BACK = '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>';
@@ -55,6 +55,51 @@ function meta(title: string, description: string) {
   set("property", "og:url", location.href);
 }
 
+/** The page's trailer: a button per cut over one video. Nothing loads and nothing sounds until a tap on Play, which
+ *  loads that cut and plays it with sound (the house rule: sound only after a tap). Picking another cut stops it. */
+function reel(t: NonNullable<TourPage["trailer"]>): HTMLElement {
+  const sec = el("section", "tr-trailer");
+  sec.dataset.part = "trailer";
+  const box = el("div", "tr-reel"), video = el("video", "tr-video"), play = el("button", "tr-reel-play"), cuts = el("div", "tr-reel-cuts");
+  video.preload = "none";
+  video.playsInline = true;
+  const label = el("span");
+  play.type = "button";
+  play.innerHTML = iconSvg(ICON.play, 28);
+  play.append(label);
+  box.append(video, play);
+  let cut: TourCut = t.cuts[0]!;
+  const buttons = t.cuts.map((c) => {
+    const b = el("button", "tr-reel-cut", c.title);
+    b.type = "button";
+    b.addEventListener("click", () => pick(c));
+    cuts.append(b);
+    return b;
+  });
+  function pick(c: TourCut) {
+    cut = c;
+    video.pause();
+    video.removeAttribute("src");
+    video.controls = false;
+    video.load();
+    video.poster = c.poster;
+    play.hidden = false;
+    label.textContent = "Play, with sound";
+    play.setAttribute("aria-label", `Play the trailer, with sound: ${c.title}`);
+    t.cuts.forEach((x, i) => buttons[i]!.setAttribute("aria-pressed", String(x === c)));
+    sec.dataset.cut = c.id;
+  }
+  play.addEventListener("click", () => {
+    video.src = cut.file;
+    video.controls = true;
+    play.hidden = true;
+    void video.play().catch(() => { play.hidden = false; });
+  });
+  pick(cut);
+  sec.append(el("h2", undefined, t.title), el("p", "tr-reel-say", t.say), box, cuts);
+  return sec;
+}
+
 function drawPage(p: TourPage): HTMLElement {
   const main = el("main", "tr");
   main.dataset.page = p.id;
@@ -89,7 +134,7 @@ function drawPage(p: TourPage): HTMLElement {
   go.dataset.try = "";
   cta.append(el("h2", undefined, "Try it"), el("p", undefined, p.tryIt.say), go);
 
-  main.append(bar(false), hero, stops, who, cta);
+  main.append(bar(false), hero, ...(p.trailer ? [reel(p.trailer)] : []), stops, who, cta);
   const others = TOUR.filter((o) => o.id !== p.id);
   if (others.length) {
     const more = el("section", "tr-others");
@@ -137,6 +182,7 @@ const state = () => ({
   parts: [...document.querySelectorAll<HTMLElement>("[data-part]")].map((s) => s.dataset.part),
   figures: [...live].map(([host, f]) => ({ id: f.id, state: host.dataset.figure, on: !!f.dispose })),
   tryIt: shown?.tryIt.href ?? null,
+  trailer: (() => { const v = document.querySelector<HTMLVideoElement>(".tr-video"); return v ? { cut: v.closest<HTMLElement>("[data-cut]")?.dataset.cut ?? null, loaded: !!v.getAttribute("src"), playing: !v.paused, muted: v.muted } : null; })(),
   still,
 });
 const Open = obj({ id: str() });
@@ -149,7 +195,7 @@ const open = (args: unknown) => {
 };
 Object.assign(window, { qtour: { state, open: (id: string) => open({ id }) } });
 addCommands([
-  { name: "qtour_state", title: "This Tour page", group: "Tour", description: "The Tour page shown (null on the index), every page's id, the parts in page order, each live figure (id, on or off), where its Try it goes.", annotations: { readOnlyHint: true }, execute: state },
+  { name: "qtour_state", title: "This Tour page", group: "Tour", description: "The Tour page shown (null on the index), every page's id, the parts in page order, each live figure (id, on or off), the trailer (which cut, loaded, playing), where its Try it goes.", annotations: { readOnlyHint: true }, execute: state },
   { name: "qtour_open", title: "Open a Tour page…", group: "Tour", ask: "a Tour page's id", description: "Go to a Tour page by its id (qtour_state lists them).", inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] }, execute: open },
   { name: "qtour_index", title: "Tour: every page", group: "Tour", description: "The Tour's index.", agent: false, execute: () => location.assign(TOUR_INDEX) },
   ...TOUR.map((p) => ({ name: `qtour_go_${p.id.replace(/-/g, "_")}`, title: `Tour: ${p.title}`, group: "Tour", description: p.description, agent: false, execute: () => location.assign(tourHref(p.id)) })),
