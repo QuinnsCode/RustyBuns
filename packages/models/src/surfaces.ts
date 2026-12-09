@@ -282,7 +282,8 @@ export function wornShader(shader: Shader, backing: number, wear?: Wear, env = 1
   // the coat's grain: fine grains and coarser ones under them, each gone once it is smaller than a pixel or two
   float wFine = 1.0 - smoothstep(0.0007, 0.0016, wPx), wCoarse = 1.0 - smoothstep(0.002, 0.0045, wPx);
   float wGrit = ${glsl(speck)} * (1.0 - smoothstep(0.0008, 0.002, wPx)), wFleck = ${glsl(speck * fleck * fleck)} * (1.0 - smoothstep(0.0018, 0.0045, wPx));
-  float wPeb = 1.0 - smoothstep(${glsl(clump * 0.4)}, ${glsl(clump * 0.9)}, wPx);
+  // the pebbles stand in for the grain from across a room: gone again up close, where the grains themselves show
+  float wPeb = smoothstep(${glsl(clump * 0.5)}, ${glsl(clump * 0.65)}, wPx) * (1.0 - smoothstep(${glsl(clump * 0.4)}, ${glsl(clump * 0.9)}, wPx));
   float wGrain = wGrainAt(vWearPos, wFine, wCoarse, wGrit) + wPebAt(vWearPos) * wPeb;
   // the granules' colour: paler flecks and darker ones in the same coat, a millimetre across up close and, where a
   // pixel covers a millimetre or more (a face seen at a slant, a step back), the clumps of them 2.5 mm across
