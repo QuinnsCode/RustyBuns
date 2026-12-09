@@ -5,7 +5,7 @@
 /** The tempo the picture and the music share: a layer holds the screen for a whole number of beats. */
 export const BPM = 66;
 
-export type LayerId = "electron" | "atom" | "lattice" | "junction" | "diode" | "board" | "pedal" | "stage" | "studio" | "event";
+export type LayerId = "electron" | "atom" | "lattice" | "junction" | "diode" | "board" | "pedal" | "player" | "gathering";
 
 export interface Layer {
   id: LayerId;
@@ -19,22 +19,21 @@ export interface Layer {
   drawn?: string;
   /** Beats it holds the screen. */
   beats: number;
-  /** The music's moment at this layer: the Studio swells, the Event opens out wide. */
+  /** The music's moment at this layer: the player in the studio swells, the Desert Gathering opens out wide. */
   music?: "swell" | "wide";
 }
 
 /** Every layer, smallest first. A layer's place in this list is its place on the zoom. */
 export const LAYERS: readonly Layer[] = [
-  { id: "electron", name: "One electron", line: "Never a dot. A cloud of where it may be.", across: 1e-10, drawn: "Nucleus far bigger than life", beats: 8 },
-  { id: "atom", name: "One silicon atom", line: "Fourteen electrons. The outer four do the work.", across: 2e-10, drawn: "Nucleus far bigger than life", beats: 8 },
-  { id: "lattice", name: "The silicon crystal", line: "Each atom holds four neighbours. Swap one, and a charge gets free.", across: 2e-9, beats: 8 },
+  { id: "electron", name: "Here we are. One electron.", line: "Never a dot. A probability cloud of where it may be.", across: 1e-10, drawn: "Nucleus far bigger than life", beats: 8 },
+  { id: "atom", name: "One silicon atom", line: "Fourteen electrons. Outer four free to do the work.", across: 2e-10, drawn: "Nucleus far bigger than life", beats: 8 },
+  { id: "lattice", name: "Silicon crystal", line: "Each atom holds four neighbours. Swap one, and a charge gets free.", across: 2e-9, beats: 8 },
   { id: "junction", name: "A PN junction", line: "N meets P. A thin empty strip decides which way current may go.", across: 1.4e-5, beats: 8 },
-  { id: "diode", name: "One diode", line: "That junction, sealed in glass.", across: 3e-3, drawn: "Die drawn 3 times its size", beats: 8 },
-  { id: "board", name: "The pedal's circuit board", line: "Two diodes clip the wave. That clip is the sound.", across: 3e-2, drawn: "Copper drawn 6 times thicker", beats: 8 },
-  { id: "pedal", name: "A distortion pedal", line: "One stomp, and the whole chain under it wakes up.", across: 0.1, beats: 8 },
-  { id: "stage", name: "On the board, on the stage", line: "Guitar in, amp out, into the air.", across: 3, beats: 8 },
-  { id: "studio", name: "Qollab Studio: Studio", line: "A room of your own. Your friends walk in and play.", across: 8, beats: 8, music: "swell" },
-  { id: "event", name: "Qollab: Event", line: "Then the doors open, and the room fills.", across: 40, beats: 8, music: "wide" },
+  { id: "diode", name: "One diode", line: "That PN junction is sealed in glass.", across: 3e-3, drawn: "Die drawn 3 times its size", beats: 8 },
+  { id: "board", name: "The pedal's circuit board", line: "2 diodes in a circuit clip the sound wave distorting it tastefully.", across: 3e-2, drawn: "Copper drawn 6 times thicker", beats: 8 },
+  { id: "pedal", name: "A distortion pedal", line: "All inside one stomp box; the whole circuit underneath wakes it up.", across: 0.1, beats: 8 },
+  { id: "player", name: "In the studio", line: "Your guitar, your pedal, the apps, your live signal clipping right behind you.", across: 6, beats: 8, music: "swell" },
+  { id: "gathering", name: "Live Event", line: "That electron. That distortion. The same pedal. A wall of speakers, but now a whole live crowd feels it.", across: 60, beats: 8, music: "wide" },
 ];
 
 export interface Cut {
@@ -53,15 +52,15 @@ const order = (from: LayerId, to: LayerId): LayerId[] => {
   return Array.from({ length: Math.abs(b - a) + 1 }, (_, i) => LAYERS[a + i * step]!.id);
 };
 
-/** The two cuts. Out is the lead: electron to stage, on into the Studio and out into an Event. In goes back down. */
+/** The two cuts. Out is the lead: electron to pedal, out to a player in the studio and on to the Desert Gathering. In goes back down from the player. Out's words are the owner's script (#7562). */
 export const CUTS: Readonly<Record<Cut["id"], Cut>> = {
   out: {
-    id: "out", layers: order("electron", "event"), intro: 4, outro: 8,
-    card: { title: "Quantum to stage", line: "Every sound starts smaller than you can see." },
-    end: { title: "Qollab Studio", line: "Learn how it works. Build it. Play it together." },
+    id: "out", layers: order("electron", "gathering"), intro: 4, outro: 8,
+    card: { title: "From Quantum to Live Stage", line: "Every sound starts smaller than you can see." },
+    end: { title: "Qollab Studio", line: "Learn how it works. Build it from quantum to 3d live. Play it together." },
   },
   in: {
-    id: "in", layers: order("stage", "electron"), intro: 4, outro: 6,
+    id: "in", layers: order("player", "electron"), intro: 4, outro: 6,
     card: { title: "Stage to quantum", line: "Go inside the sound." },
     end: { title: "Qollab Studio", line: "Every step of it is a lesson you can touch." },
   },
@@ -125,12 +124,18 @@ export function frameAt(cut: Cut, t: number): Frame {
   return { zoom, across: Math.min(Math.max(across, LAYERS[0]!.across), LAYERS[LAYERS.length - 1]!.across * 1.5), shown, card, end, caption: smooth((b - from) / 0.75) };
 }
 
-/** A width for the readout: two figures and the unit that reads best (100 pm, 2.0 nm, 14 µm, 3.0 mm, 3.0 cm, 8.0 m). */
+/** From the pedal's width up, things you hold and rooms you stand in: the readout gives feet and inches too. */
+const IMPERIAL = 0.1 * 0.999;
+
+/** A width for the readout: two figures and the unit that reads best (100 pm, 2 nm, 14 µm, 3 mm, 3 cm), and from the
+ *  pedal up the same in inches or feet beside it (10 cm · 4 in, 6 m · 20 ft, 60 m · 200 ft). */
 export function readout(m: number): string {
   const units: [number, string][] = [[1, "m"], [1e-2, "cm"], [1e-3, "mm"], [1e-6, "µm"], [1e-9, "nm"], [1e-12, "pm"]];
   const [k, u] = units.find(([k]) => m >= k * 0.999) ?? units[units.length - 1]!;
-  const v = m / k;
-  return `${v >= 10 ? Math.round(v) : v.toFixed(1)} ${u}`;
+  const v = m / k, metric = `${v >= 10 ? Math.round(v) : Number(v.toFixed(1))} ${u}`;
+  if (m < IMPERIAL) return metric;
+  const inches = m / 0.0254;
+  return `${metric} · ${inches < 12 ? `${Math.round(inches)} in` : `${Number((inches / 12).toPrecision(2))} ft`}`;
 }
 
 /** Each layer of a cut with the beat it arrives on: what the score adds a voice at. */

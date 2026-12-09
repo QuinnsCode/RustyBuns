@@ -120,7 +120,7 @@ export function hands(group: THREE.Group, root: THREE.Object3D, height: number, 
     return { arm, mesh, stick, turns: rest.map((q) => q.clone()), curls: record(FINGERS, () => [...LIFTED]), at: null, tip: null, note: null, part: null, pitch: PITCH, fore: null };
   });
 
-  const place = new THREE.Matrix4(), world = new THREE.Matrix4(), inv = new THREE.Matrix4(), basis = new THREE.Matrix4(), scale = new THREE.Vector3(k, k, k);
+  const place = new THREE.Matrix4(), world = new THREE.Matrix4(), inv = new THREE.Matrix4(), basis = new THREE.Matrix4(), scale = new THREE.Vector3(k, k, k), sized = new THREE.Vector3(), c2 = new THREE.Vector3();
   const q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), turn = new THREE.Quaternion();
   const a = v(), b = v(), c = v(), d = v(), goal = v(), tip = v();
   /** The character's wrist to the hand frame: fingers down the forearm, the palm toward the body, the thumb forward. */
@@ -152,10 +152,11 @@ export function hands(group: THREE.Group, root: THREE.Object3D, height: number, 
     arm.shoulder.updateMatrixWorld(true);
   }
 
-  /** Put a hand's bones on: its wrist frame `world` (world space, no scale), its joints at `turns`. */
+  /** Put a hand's bones on: its wrist frame `world` (world space, no scale), its joints at `turns`. A figure drawn
+   *  smaller than life (the trailer's zoom, #7562) gets hands to match: the frame is scaled by the figure's own. */
   function put(h: Hand, frame: THREE.Matrix4) {
     group.updateWorldMatrix(true, false);
-    place.copy(inv.copy(group.matrixWorld).invert()).multiply(frame).scale(scale);
+    place.copy(inv.copy(group.matrixWorld).invert()).multiply(frame).scale(sized.copy(scale).multiply(group.getWorldScale(c2)));
     placeHand(h.mesh, place, h.turns);
   }
 
