@@ -1175,6 +1175,17 @@ The Tour page "Build the pedal you played" starts with Q Dist as a pedal on the 
 
 </details>
 
+### The Qollab Studio Tour: Wait, is that your robot?
+
+The Tour page "Wait, is that your robot?" is a jam with a robot drummer, a friend on bass and you. The robot is the desk's own drum machine: pick one of its six grooves and the beat and the tempo change. Tap Play with the band, then tap five pads along with it. Each tap is kept, and from the next time round the robot plays your phrase back, pulled onto its beat by the desk's own Quantize as hard as the Pull slider says. The picture shows each note where you played it and where the robot plays it, and the readout says how far off the beat it was before and after, in milliseconds. Every seat is a switch, so you can hear what each player adds. The stops go through the robot's grooves, the pull on a loose phrase someone already played, you and a friend without the robot, the studio's avatars in a 3D room, and the notes a robot plays as MIDI. The robot has no body in the room yet: a robot avatar look is #7544. The page ends at the desk.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/your-robot.ts`. The hero and three stops are the Learn figure `bot-jam` (`src/learn/figures/bot-jam.ts`). Its band is `bot-band.ts`: the demo beat with a groove from `drums.ts` on its drums, rendered one loop a seat by the desk's engine (`TsEngine` through `renderProject`) in a worker (`bot-jam-worker.ts`), so the page doesn't stall. Your notes are a guitar-like tone; the playback uses `quantizeNote` from `quantize.ts`.
+- Presets: `data-seats`, `data-groove`, `data-pull`, `data-grid` and `data-demo`. `data-state` on the host reads them back with the count of kept notes, and `data-band` says `off`, `baking` or `on`. The journey test is `test/tour-your-robot.test.ts`.
+
+</details>
+
 ### Learn Explore: What's inside a part
 
 Learn's first Explore track, for kids to high school: five short lessons, each built round one toy you play with. Push electrons round a loop of wire and light a lamp. Put copper, silicon or plastic between a battery's ends and see which lets electrons through. Warm silicon, or swap in phosphorus or boron, and watch electrons and holes get loose. Light an LED the right way round, then turn it round and it stays dark. Turn up a drive pedal's diodes on a guitar-like wave and hear it distort. Short words, no formulas, every picture that is not to scale says so, and each lesson ends with "Want the real version?", a link to the full lesson it is the young twin of. No account needed.
@@ -1435,6 +1446,18 @@ The first time a new account opens the Green Room or the studio door, Qollab Stu
 - Which rooms, things to add and lesson each interest leads to is one table, `apps/fm-daw/src/join-picks.ts`: beats to the console room; mix to the mixing room (the console room until #7530 adds it, `MIX_ROOM`); DJ to the desert; band and sing to the live room and the desk concert; guitar to the live room and the gear room; learn to the gear room and lesson 1; host to the desert and the orchestra room; stream to the sound stage. Who with breaks a tie. The things to add are the Add catalog's ids (`drum-machine`, `decks`, `qdaw-screen`...), which `src/studio/addables.ts` names.
 - The answers (`interests`, `who`, and `joined`, when you answered or skipped) are in your You record (`src/you.ts`), on your account. It asks only when your account has answered and says you never have, so a second computer doesn't ask again.
 - The flow is `src/join-flow.ts`; `qjoin.state()` and `qjoin.open()` are its probe handle. `test/join-journey.test.ts` picks, sees the rooms, walks in and skips, at phone, tablet and laptop sizes.
+
+</details>
+
+### Coming back opens on the room you were last in
+
+When you come back to the Green Room, you get no questions. Home opens on one big **Back to** card with the room you were last in, its picture and **Go in**. Under it, at most three short lines say what changed since you were last there: a friend who asked you into a room, or a new ready-made room. The rest of Home stays under it.
+
+<details><summary>More</summary>
+
+- The jam room keeps the room you are in as `last` in your You record (`apps/fm-daw/src/you.ts`), on your account, so the card follows you to another computer. It writes it only after your account has answered, so a fresh browser never overwrites your settings.
+- The lines come from `src/since.ts`: your eqosys friends' invites, and `ROOMS_ADDED` (a new ready-made room goes on top of that list with the day it came). Takes kept by someone and events you RSVPed to need a feed from the account first (#7541).
+- `qgreen.state().back` is the probe handle. `test/back-to-journey.test.ts` makes a first visit, walks into a room, and comes back to the card.
 
 </details>
 
