@@ -1685,6 +1685,20 @@ In the studio room, walking around shows only the Qollab logo at the top left, t
 
 </details>
 
+### Q Amp: three more pedals, a clean boost, a ring modulator and a sustainer fuzz
+
+Q Amp's floor has three new pedals, each a well-known circuit drawn as a real board. **Q Boost** is a clean op-amp boost: Gain takes it from 0 to +20 dB, and a tilt after it can lift the lows or the highs. **Q Ring** is a diode-ring modulator: four diodes flip the guitar with a sine carrier, the carrier cancels out, and what is left is the sum and difference tones, metallic and bell-like. Rate moves the carrier from 40 Hz to about 1.3 kHz. **Q Sustain** is a four-transistor fuzz: a lift, two stages that clip through diodes, a tone from mid-scoop to flat, and a recovery stage. Sustain sets how hard the clippers are driven. Each has a second knob on its tile, on its face in the pedal rack and on its box in the gear room: Q Boost's Tilt, Q Ring's Mix (dry to wet) and Q Sustain's Tone, kept with the first and turned live. All three are on the pedal wall, on Q Amp's board and in Q Builder, with their schematics and part swaps. Each has an orderable kit too: open its build sheet for the parts list, the board files and a drill template for a 125B box with three knobs.
+
+<details><summary>More</summary>
+
+- The boards are `apps/fm-daw/circuits/boost.tsx`, `ring.tsx` and `sustain.tsx`, rendered by `scripts/boards.ts` into the circuit JSON the solver reads and the schematic and board pictures. The voicings are `cleanBoost` and `sustainer` in `src/circuit/circuits.ts` and `ringMod` in `src/circuit/effects.ts`.
+- A second knob turns the same pot (RV2) the kit puts on the board, so the sim and the board agree. A pedal names it in `PedalDef.more`, the parts store keeps it in the knob map as `boost.tilt` and the like, and the live rig sets the pot without a rebuild. The defaults are where the pots sat before: Tilt flat, Mix nearly all wet, Tone halfway. Q Sustain's Volume stays near a volt out; the bench turns it.
+- Q Ring's carrier oscillator is off its sim board, as Q Trem's LFO is. In the sim a JFET in a divider across the rails makes it, swept by the rig's sine (control `carrier`), so the carrier is about ±2.5 V.
+- The kits are `circuits/q-boost.tsx`, `q-ring.tsx` and `q-sustain.tsx`, each the sim board inside the shared box (`q-box.tsx`), rendered by `bun scripts/pcb.ts boost ring sustain` with 0 DRC errors on 58 × 68 mm. They are the first three-knob boards: `qBox({ mid })` puts a pot between the two the box always has, so the Level becomes RV3. Q Ring's kit has a real carrier: a triangle oscillator with a Rate pot (about 46 Hz to 1.3 kHz), rounded into a near-sine by two diodes. Q Boost's Gain is 10k plus a 250k audio pot, a little hotter at the top than the sim.
+- `test/bench.test.ts` puts each board on the bench at every knob down, centred and up. `test/effects.test.ts` plays the riff through Q Ring in Q Amp and checks it sounds different from the plain amp, and turns each second knob end to end: Tilt down lifts 110 Hz against 2.5 kHz. `test/rack-page.test.ts` turns Tilt on the rack while the riff plays and hears the lows and highs trade places (about 17 dB through Q Clean T, `qamp.balance()`: the output's lows over highs less the input's).
+
+</details>
+
 ### Your sound card's inputs and outputs, on every Qollab Studio page
 
 Plug a guitar into input 2 of an 8-in interface and Qollab Studio hears it. Press the sound card button in the top bar of any page (the jam room, the studio, Q Amp, the decks, the desk). You see a meter for each input, and the one that moves is the jack that has signal. Press it, or pick a stereo pair. Then pick the output device and which of its output pairs to play out of. A Test button beeps from that pair. The browser keeps your choice, and every page follows it straight away, even while it plays.

@@ -121,6 +121,63 @@ test("an expression pedal's CC sweep rocks the wah from heel to toe and never re
   expect(peak(0)).toBeLessThan(2200);
 });
 
+test("Q Ring on in Q Amp while the riff plays: you hear the ring, not the plain amp, and turning Rate keeps it playing", () => {
+  const brit = AMPS.find((a) => a.id === "brit");
+  if (!brit) throw new Error("no Q Brit");
+  const input = riff(SR).subarray(0, SR / 2), from = SR / 10;
+  const s: AmpSettings = { amp: "brit", pedal: "ring", drive: 5, knobs: brit.knobs, bypass: false, oversample: 2, swaps: {}, mic: { at: 0.3, angle: 0 } };
+  const play = (x: AmpSettings) => {
+    const live = applySettings(x, null, SR), out = new Float32Array(input.length);
+    live.rig.process(input, out, out.length);
+    return { out, misses: live.rig.misses };
+  };
+  const ring = play(s), plain = play({ ...s, pedal: null });
+  expect([ring.misses, ring.out.every(Number.isFinite)]).toEqual([0, true]);
+  // What the ring changed: the plain amp's sound taken away, a good share of it is left.
+  const changed = Float32Array.from(ring.out, (y, i) => y - plain.out[i]);
+  expect(rms(changed, from, input.length)).toBeGreaterThan(0.3 * rms(plain.out, from, input.length));
+  expect(rms(ring.out, from, input.length)).not.toBeCloseTo(rms(plain.out, from, input.length), 3);
+  // Rate up: the same rig, a faster carrier, still playing.
+  const live = applySettings(s, null, SR), out = new Float32Array(SR / 10);
+  live.rig.process(input, out, out.length);
+  const faster = applySettings({ ...s, drive: 9 }, live, SR);
+  expect(faster.rig).toBe(live.rig);
+  faster.rig.process(input, out, out.length);
+  expect(out.every(Number.isFinite)).toBe(true);
+});
+
+// #7594: the second knob turns the same pot (RV2) the kit puts on the board, live, and you hear it.
+test("Q Boost's Tilt, Q Ring's Mix and Q Sustain's Tone turn their pot in place and change what comes out", () => {
+  const input = Float32Array.from({ length: SR / 5 }, (_, i) => 0.3 * Math.sin((2 * Math.PI * 110 * i) / SR) + 0.3 * Math.sin((2 * Math.PI * 2500 * i) / SR));
+  const from = SR / 10, amp = AMPS[0];
+  /** How much of `hz` is in `b` after the first 0.1 s. */
+  const band = (b: Float32Array, hz: number) => {
+    let re = 0, im = 0;
+    for (let i = from; i < b.length; i++) { re += b[i] * Math.cos((2 * Math.PI * hz * i) / SR); im += b[i] * Math.sin((2 * Math.PI * hz * i) / SR); }
+    return Math.hypot(re, im) / (b.length - from);
+  };
+  const ends = (id: string, key: string) => {
+    const s = (turn: number): AmpSettings => ({ amp: amp.id, pedal: id, drive: 3, turns: { [key]: turn }, knobs: amp.knobs, bypass: false, oversample: 2, swaps: {}, mic: { at: 0.3, angle: 0 }, direct: true });
+    const play = (turn: number) => {
+      const live = applySettings(s(turn), null, SR), out = new Float32Array(input.length);
+      live.rig.process(input, out, out.length);
+      expect([live.rig.misses, out.every(Number.isFinite)]).toEqual([0, true]);
+      // turned the other way: the same rig, its pot set, nothing rebuilt
+      expect(applySettings(s(10 - turn), live, SR).rig).toBe(live.rig);
+      return out;
+    };
+    const lo = play(0), hi = play(10);
+    const changed = Float32Array.from(lo, (y, i) => y - hi[i]);
+    expect(rms(changed, from, input.length)).toBeGreaterThan(0.1 * rms(hi, from, input.length));
+    return { lo, hi };
+  };
+  // Tilt down brings the lows up against the highs; up, the other way.
+  const tilt = ends("boost", "tilt"), lean = (b: Float32Array) => band(b, 110) / band(b, 2500);
+  expect(lean(tilt.lo)).toBeGreaterThan(4 * lean(tilt.hi));
+  ends("ring", "mix");
+  ends("sustain", "tone");
+});
+
 test("the Rust solver says which part it doesn't have yet", () => {
   expect(() => encodeNetlist(pedal("trem").net(4))).toThrow("the Rust solver has no VarR yet");
   expect(encodeNetlist(pedal("germ").net(4)).length).toBeGreaterThan(4); // transistors are in Rust (#4826)

@@ -175,6 +175,9 @@ button { cursor: pointer; }
 .pedal.comp { background: linear-gradient(160deg, #8fa3b8, #4a5d70); }
 .pedal.octave { background: linear-gradient(160deg, #f0d23a, #b4901a); }
 .pedal.germ { background: linear-gradient(160deg, #c0503a, #6e2416); }
+.pedal.boost { background: linear-gradient(160deg, #d8cfb4, #8c8066); }
+.pedal.ring { background: linear-gradient(160deg, #6a78e0, #2b3699); }
+.pedal.sustain { background: linear-gradient(160deg, #a9aeb6, #5c626b); }
 .pedal.wide { width: auto; min-width: 132px; }
 .pedal.bbd { background: linear-gradient(160deg, #4fb3d9, #1f6a8e); }
 .pedal.tape { background: linear-gradient(160deg, #c9a36a, #7a5a2e); }

@@ -12,7 +12,7 @@ import "./amp.css";
 import workletUrl from "./worklet.ts?worker&url";
 import { AmpThreads, type Threads } from "./threads.ts";
 import { arr, check, num, nul, obj, oneOf, opt, or, rec, str } from "@rustybuns/util/guard";
-import { AMPS, PEDALS, boardLinks, type AmpDef, type Knobs } from "../circuit/amps.ts";
+import { AMPS, PEDALS, boardLinks, storedTurns, turnKey, type AmpDef, type Knobs } from "../circuit/amps.ts";
 import { SCOPE_SAMPLES, nodeNumbers, type LoopSpec } from "@rustybuns/gear/circuit";
 import { GEAR, STAGE, audibleChains, compile, heard, type Cable, type End, type Patch } from "../circuit/patch.ts";
 import { FEEDBACK, cabledChain, cabledOrder, relay, spliceIn } from "./cabled.ts";
@@ -178,7 +178,7 @@ function slotOf(id: string): ChainSlot | null {
   if (isMachine(id)) { const sp = machineSpec(id); return sp ? { machine: sp, ...(id === "bbd" ? { stereo: true } : {}) } : null; }
   if (!S.lit.includes(id)) return null;
   if (id === "bench") { const net = ui.bench.net(); return net ? { pedal: "bench", drive: 0, bench: net } : null; }
-  return PEDALS.some((p) => p.id === id) ? { pedal: id, drive: S.drive[id] ?? 5, swaps: S.swaps[id] ?? {}, edits: edits[id] } : null;
+  return PEDALS.some((p) => p.id === id) ? { pedal: id, drive: S.drive[id] ?? 5, turns: storedTurns(id, S.drive), swaps: S.swaps[id] ?? {}, edits: edits[id] } : null;
 }
 /**
  * The board as the audio thread plays it, and each slot's tile id: what the cables run from the guitar through
@@ -285,7 +285,7 @@ function readOrder() {
 readOrder();
 
 function settings(): AmpSettings {
-  return { amp: S.amp, pedal: S.pedal, bench: S.pedal === "bench" ? ui.bench.net() ?? undefined : undefined, drive: S.pedal ? S.drive[S.pedal] ?? 5 : 0, swaps: S.pedal ? S.swaps[S.pedal] ?? {} : {}, edits: S.pedal ? edits[S.pedal] : undefined, knobs: S.knobs[S.amp] ?? ampOf(S.amp).knobs, bypass: S.bypass === 1, oversample: S.quality === "eco" ? 2 : 4, mic: { at: S.micAt / 10, angle: S.micAngle * 9 }, loop: loopSpecs(), chain: board().chain, cable: cableHz() };
+  return { amp: S.amp, pedal: S.pedal, bench: S.pedal === "bench" ? ui.bench.net() ?? undefined : undefined, drive: S.pedal ? S.drive[S.pedal] ?? 5 : 0, turns: S.pedal ? storedTurns(S.pedal, S.drive) : undefined, swaps: S.pedal ? S.swaps[S.pedal] ?? {} : {}, edits: S.pedal ? edits[S.pedal] : undefined, knobs: S.knobs[S.amp] ?? ampOf(S.amp).knobs, bypass: S.bypass === 1, oversample: S.quality === "eco" ? 2 : 4, mic: { at: S.micAt / 10, angle: S.micAngle * 9 }, loop: loopSpecs(), chain: board().chain, cable: cableHz() };
 }
 /** A pedalboard cabled out of the chain is out of the sound, whatever its switch says. */
 const patched = (s: AmpSettings): AmpSettings => (sound.pedals ? s : { ...s, pedal: null, drive: 0 });
@@ -615,14 +615,22 @@ function build() {
   };
   const pedalEls = PEDALS.map((p) => {
     const led = h("span", "pedal-led");
-    const drive = knob(p.knob ?? "Drive", S.drive[p.id] ?? 5, 5, (v) => { S.drive[p.id] = v; if (S.lit.includes(p.id)) send(); else save(); reanalyse(p.id); }, "small");
+    const turned = (key: string) => (v: number) => { S.drive[key] = v; if (S.lit.includes(p.id)) send(); else save(); reanalyse(p.id); };
+    const drive = knob(p.knob ?? "Drive", S.drive[p.id] ?? 5, 5, turned(p.id), "small");
+    // A pedal's other knobs (Q Boost's Tilt...) sit beside its first, kept in the same knob map under `turnKey`.
+    const more = (p.more ?? []).map((k) => {
+      const key = turnKey(p.id, k.key);
+      return { key, dflt: k.dflt, k: knob(k.name, S.drive[key] ?? k.dflt, k.dflt, turned(key), "small") };
+    });
+    const knobsEl = more.length ? h("div", "pedal-knobs", drive.el, ...more.map((m) => m.k.el)) : drive.el;
     const sw = h("button", "footswitch");
     sw.type = "button"; sw.title = `${p.name} on or off`; sw.setAttribute("aria-label", `${p.name} on or off`);
-    const el = h("div", `pedal ${p.id}`, led, drive.el, h("span", "pedal-name", p.name), sw);
+    const el = h("div", `pedal ${more.length ? "wide " : ""}${p.id}`, led, knobsEl, h("span", "pedal-name", p.name), sw);
     el.title = p.blurb;
     sw.addEventListener("click", () => footswitch(p.id));
     slot(p.id, p.name, el, analyseBtn(p.id, p.name));
-    return { id: p.id, el, knob: drive };
+    const sync = () => { drive.set(S.drive[p.id] ?? 5); for (const m of more) m.k.set(S.drive[m.key] ?? m.dflt); };
+    return { id: p.id, el, knob: drive, sync };
   });
   // The bench: a board you drew becomes the fourth pedal (src/circuit/bench.ts).
   const bench = benchSlot(floor, {
@@ -692,7 +700,7 @@ function build() {
   const stageEl = h("div", "stage3d");
   stageEl.hidden = true;
   const syncKnobs = () => {
-    for (const p of pedalEls) p.knob.set(S.drive[p.id] ?? 5);
+    for (const p of pedalEls) p.sync();
     for (const p of loopEls) p.sync();
     bbdMode.textContent = loopOf().bbd.mode;
     micAt.set(S.micAt);
@@ -1001,7 +1009,7 @@ onParts((p) => {
   S.swaps = p.swaps;
   edits = p.edits;
   Object.assign(S.drive, p.drive);
-  for (const e of ui.pedalEls) e.knob.set(S.drive[e.id] ?? 5);
+  for (const e of ui.pedalEls) e.sync();
   send();
   showBoard();
 });
@@ -1049,6 +1057,31 @@ Object.assign(window, {
     /** Puts a board (tscircuit circuit JSON) on the bench, as dropping its file does: the bench's verdict back. */
     bench: (json: unknown, name = "Bench pedal") => ui.bench.load(json, name),
     start,
+    /**
+     * How far the output leans to its lows against what goes in: the output's lows (80 to 400 Hz) over its highs (2.5 to
+     * 8 kHz), less the input's, in dB, over `ms` of sound played with the board as it now is (it waits out the analyser's memory first). The input's own balance
+     * comes off, so which notes of the riff fell in the window doesn't count. What a tone or tilt knob moves; positive is
+     * the lows up. Null before the sound starts.
+     */
+    balance: async (ms = 1500) => {
+      const an = analyser, inA = inMeter;
+      if (!an || !inA || !ctx) return null;
+      await threads?.heardLatest();
+      const sr = ctx.sampleRate;
+      // sleep: the output analyser smooths over blocks of 16384 samples, so it holds the sound from before a change for about a second
+      await new Promise((r) => setTimeout(r, (4 * an.fftSize * 1000) / sr));
+      const reader = (a: AnalyserNode) => {
+        const bins = new Float32Array(a.frequencyBinCount), binHz = sr / a.fftSize;
+        const power = (f0: number, f1: number) => { let p = 0; for (let i = Math.ceil(f0 / binHz); i <= f1 / binHz; i++) p += 10 ** ((bins[i] ?? -Infinity) / 10); return p; };
+        const sum = { low: 0, high: 0 };
+        return { sum, read: () => { a.getFloatFrequencyData(bins); sum.low += power(80, 400); sum.high += power(2500, 8000); } };
+      };
+      const out = reader(an), dry = reader(inA);
+      for (const end = performance.now() + ms; performance.now() < end; await new Promise((r) => setTimeout(r, 50))) { out.read(); dry.read(); }
+      const lean = (s: { low: number; high: number }) => (s.low > 0 && s.high > 0 ? 10 * Math.log10(s.low / s.high) : NaN);
+      const d = lean(out.sum) - lean(dry.sum);
+      return Number.isFinite(d) ? +d.toFixed(2) : null;
+    },
     /** The input meter's peak right now, 0 to 1: what reaches the amp from the guitar (or the riff). */
     inLevel: () => { inMeter?.getFloatTimeDomainData(inWave); return peak(inWave); },
     setAmp,

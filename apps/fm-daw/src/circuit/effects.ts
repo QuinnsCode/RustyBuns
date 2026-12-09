@@ -1,5 +1,5 @@
 // Circuit effects (ANALOG.md section 3): a phaser, a vibe, an optical tremolo, a wah,
-// an envelope wah, an optical compressor, an octave up and a germanium fuzz, each a
+// an envelope wah, an optical compressor, an octave up, a germanium fuzz and a ring modulator, each a
 // tscircuit board in `circuits/<pedal id>.tsx`. Their moving parts are drawn as what
 // moves (a JFET's channel, an LDR under a lamp or in a vactrol, a pot under a foot) and
 // read as `VarR`s through `moved`: the control a rig `Mod` sets, and the range in ohms.
@@ -77,3 +77,16 @@ export function germaniumAt(celsius: number): Pick<BoardOptions, "germanium" | "
 export function germaniumFuzz(celsius = 25, swaps?: Swaps, json?: unknown): Netlist {
   return effect("germ", swaps, json, { supplies: { V_NEG: -9 }, ...germaniumAt(celsius) });
 }
+
+/**
+ * Ring modulator: four diodes in a ring between the guitar (both ways up) and a sine carrier, which flips the guitar's
+ * polarity with the carrier. The difference across the ring keeps the guitar's sum and difference with the carrier and
+ * cancels the carrier itself: metallic, bell-like, out of tune with the notes on purpose. The carrier's oscillator is
+ * off the board (control "carrier", a JFET in a divider across the rails in the sim); `mix` 0 (dry) to 1 (wet) is RV2.
+ */
+export const ringMod = (swaps?: Swaps, json?: unknown, mix = 0.95): Netlist => effect("ring", swaps, json, { ...RING, knobs: { RV2: mix } });
+/** How the ring board reads: its op-amps never clip, Q1 is the carrier's stand-in, and the rails are ±4 V. */
+export const RING: BoardOptions = { linear: ["U1", "U2", "U3", "U4"], moved: each(["Q1"], "carrier", 45e3, 2.2e3), supplies: { V_POS: 4, V_NEG: -4 } };
+
+/** Q Ring's carrier, Hz, at its Rate knob (0 to 10): 40 Hz, an octave every two steps, to about 1.3 kHz. */
+export const ringHz = (rate: number): number => 40 * 2 ** (rate / 2);

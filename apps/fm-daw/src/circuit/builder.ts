@@ -16,7 +16,7 @@ import { readBoard } from "./tscircuit.ts";
  * The pedals Q Builder opens: every one with a board. The clip pedals are the board and its knob; the effects also
  * have an LFO or an envelope moving a part (their `mods`), which the bench steps as Q Amp's rig does.
  */
-export const BUILDER_PEDALS = ["fuzz", "drive", "dist", "germ", "octave", "phase", "vibe", "trem", "wah", "autowah", "comp"] as const;
+export const BUILDER_PEDALS = ["fuzz", "drive", "dist", "germ", "octave", "phase", "vibe", "trem", "wah", "autowah", "comp", "boost", "ring", "sustain"] as const;
 export type BuilderPedal = (typeof BUILDER_PEDALS)[number];
 export const isBuilderPedal = (id: string): id is BuilderPedal => BUILDER_PEDALS.some((p) => p === id);
 

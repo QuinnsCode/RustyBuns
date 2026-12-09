@@ -3,6 +3,7 @@
 // room, and closing it takes the window away.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
+import { riff } from "../src/circuit/riff.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
 setDefaultTimeout(120_000); // vite serves the pages cold
@@ -58,5 +59,42 @@ test.skipIf(!hasChrome)("the rack changes Q Amp's board: add, bypass, a preset, 
     expect({ preset: there.preset, ids: there.tiles.map((t) => t.id) }).toEqual({ preset: "Ambient", ids: ["drive", "comp", "amp", "bbd", "tape", "spring"] });
     await page(`(${inside}.document.querySelector('.rack-window [aria-label^="Close the rack"]').click(), 1)`);
     await waitFor(tab, "the window gone", "!document.getElementById('q-rack-window')", 10_000);
+  } finally { await tab.close(); }
+});
+
+// #7612: Q Boost's second knob, Tilt, on its rack face beside Gain. Turned there while the riff plays, the page's own
+// pedal tile follows and the output leans: down, the lows over the highs; up, the highs.
+test.skipIf(!hasChrome)("turn Q Boost's Tilt on the rack while the riff plays: the lows and highs trade places", async () => {
+  const tab = await openTab(chrome.cdp, { w: 1280, h: 860 });
+  try {
+    const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
+    const click = (selector: string) => page(`(document.querySelector(${JSON.stringify(selector)}).click(), 1)`);
+    // A fresh board: the test above leaves its Ambient preset (comp, chorus, tape echo, spring) in this browser.
+    await load(chrome.cdp, tab, `${vite.url}amp.html`, 0);
+    await page("(localStorage.clear(), 1)");
+    await load(chrome.cdp, tab, `${vite.url}amp.html`, 0);
+    await waitFor(tab, "Q Amp", "!!window.qamp && !!qamp.state().amp", 60_000);
+    expect(await page<string[]>("qamp.rack().tiles.map((t) => t.id)")).toEqual(["amp"]);
+    await page("qamp.start()");
+    // Q Clean T with its tremolo off and its gain low: near enough linear that the tilt is what moves the balance
+    await page(`(qamp.setAmp("clean"), __commands.run("rack_knob", { pedal: "amp", knob: "depth", value: 0 }), __commands.run("rack_knob", { pedal: "amp", knob: "gain", value: 2 }))`);
+    await click('.bar [aria-label^="Pedal rack"]');
+    await click(".rack-add");
+    await click('.rack-choice[data-add="boost"]');
+    expect(await page<string[]>("[...document.querySelectorAll('.rack-window .pedal.boost [role=slider]')].map((d) => d.getAttribute('aria-label'))")).toEqual(["Gain", "Tilt"]);
+
+    const tilt = '.rack-window .pedal.boost [aria-label="Tilt"]';
+    // One whole pass of the riff per reading, so every note is in each (balance waits for the turn to be heard first).
+    const pass = Math.ceil((riff(48_000).length / 48_000) * 1000);
+    const turn = async (key: "Home" | "End") => {
+      await page(`document.querySelector(${JSON.stringify(tilt)}).dispatchEvent(new KeyboardEvent("keydown", { key: ${JSON.stringify(key)}, bubbles: true }))`);
+      return page<number | null>(`qamp.balance(${pass})`);
+    };
+    const down = await turn("Home");
+    expect(await page<string | null>(`document.querySelector('.floor .pedal.boost [aria-label="Tilt"]')?.getAttribute("aria-valuenow") ?? null`)).toBe("0.0");
+    const up = await turn("End");
+    expect(await page<string | null>(`document.querySelector('.floor .pedal.boost [aria-label="Tilt"]')?.getAttribute("aria-valuenow") ?? null`)).toBe("10.0");
+    console.log(`  lows over highs: Tilt 0 ${down} dB, Tilt 10 ${up} dB`);
+    expect((down ?? 0) - (up ?? 0)).toBeGreaterThan(6); // about 17 dB through Q Clean T, its tremolo off
   } finally { await tab.close(); }
 });
