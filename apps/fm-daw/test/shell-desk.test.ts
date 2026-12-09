@@ -3,7 +3,7 @@
 // and rail start under it, and its transport never runs under the search (in the bar while it fits, else under it).
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
-import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
+import { chrome, hasChrome, useBrowser, vite, waitFor, SHELL_BOXES } from "./browser-kit.ts";
 import { DOOR } from "../src/paths.ts";
 
 setDefaultTimeout(180_000); // slow: vite serves both pages cold
@@ -11,8 +11,6 @@ useBrowser();
 
 const LOGIN = JSON.stringify({ name: "Ada", email: "ada@b.test", token: "x" });
 const SIGN_IN = `localStorage.setItem("qollab-studio.eqosys", "http://127.0.0.1:9"); localStorage.setItem("qollab-studio.login", ${JSON.stringify(LOGIN)})`;
-// The account chip is as wide as its name in the heading font: wait for that font, or a fallback draws it 4 px wider (#7502).
-const BOXES = `(async () => { const who = document.querySelector(".qs-account .eq-who"); if (who) await document.fonts.load(getComputedStyle(who).font); await document.fonts.ready; return [".qs-logo", ".qs-settings", ".qs-account", ".qs-shell"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); }); })()`;
 const SIGNED_IN = "!!document.querySelector('.qs-account .eq-who')";
 
 test.skipIf(!hasChrome)("Green Room to the desk: the logo, settings and account stay in the same place", async () => {
@@ -22,12 +20,12 @@ test.skipIf(!hasChrome)("Green Room to the desk: the logo, settings and account 
     await tab.eval(SIGN_IN);
     await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}`, 0);
     await waitFor(tab, "the Green Room", `!!window.qgreen && !!document.querySelector('.qs-settings .qs-cog') && ${SIGNED_IN}`, 60_000);
-    const green = await tab.eval<number[][]>(BOXES);
+    const green = await tab.eval<number[][]>(SHELL_BOXES);
 
     await tab.eval(SIGN_IN); // the sign-in moves into IndexedDB in the background: hand it to the next page again
     await load(chrome.cdp, tab, `${vite.url}desk`, 0);
     await waitFor(tab, "the desk", `!!window.fmdaw && !!document.querySelector('.qs-settings .qs-cog') && !!document.querySelector('.transport') && ${SIGNED_IN}`, 60_000);
-    const desk = await tab.eval<number[][]>(BOXES);
+    const desk = await tab.eval<number[][]>(SHELL_BOXES);
     const off = green.map((b, i) => Math.max(...b.map((v, j) => Math.abs(v - desk[i]![j]!))));
     expect(Math.max(...off), JSON.stringify({ green, desk })).toBeLessThanOrEqual(1);
     expect(desk[3]![3]).toBe(64);
