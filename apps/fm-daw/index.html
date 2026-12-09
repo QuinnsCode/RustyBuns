@@ -6,13 +6,14 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
 <!-- the desk opens at about 75% zoom on a wide screen, so more of the song fits. app.css sizes in calc(N * var(--u, 1px))
-     and calc(N * var(--rem, 1rem)), so these scale it; the shared bar keeps its size on every page (test/shell-desk.test.ts),
+     and calc(N * var(--rem, 1rem)), so these scale it; the shared bar keeps its size on every page (test/shell-desk.test.ts), and so does the
+     transport wherever it sits (fitsInBar in src/ui/App.tsx takes its width as the same in the bar and under it),
      and icons carry their size as an attribute, so they zoom. Every other page leaves both unset and looks the same.
      Phones and tablets keep full size for touch. -->
 <style>@media (min-width: 1200px) {
   :root { --u: .75px; --rem: .75rem; }
-  .qs-shell { --u: 1px; --rem: 1rem; }
-  svg[viewBox="0 0 24 24"]:not(.qs-shell svg) { zoom: .75; }
+  .qs-shell, .transport { --u: 1px; --rem: 1rem; }
+  svg[viewBox="0 0 24 24"]:not(.qs-shell svg, .transport svg) { zoom: .75; }
 }</style>
 </head><body><div id="root"></div><script type="module" src="/src/ui/main.tsx"></script><script type="module">import { mountWay } from "/src/way.ts"; mountWay("desk", { into: ".qs-name" });</script><script type="module">import { mountScope } from "/src/scope-button.ts"; mountScope({ into: ".qs-tools" });</script>
 </body></html>
