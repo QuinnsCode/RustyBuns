@@ -2,9 +2,9 @@
 // (heads.ts) so Sound Guy Simulator plays the same ones; here each stage is built from its tscircuit board.
 // `buildRig` turns an amp, an optional pedal, the knobs, the mic on the cab and what is on the speaker jack into a
 // rig. Names are ours and describe the circuit, never a product.
-import { fuzz, hardClip, overdrive, toneStack, triodeStage, type BoardId, type Swaps } from "./circuits.ts";
+import { cleanBoost, fuzz, hardClip, overdrive, sustainer, toneStack, triodeStage, type BoardId, type Swaps } from "./circuits.ts";
 import { changedJson, type Edit } from "./edits.ts";
-import { envelopeWah, germaniumFuzz, octaveUp, opticalComp, opticalTremolo, phaser, vibe, wah } from "./effects.ts";
+import { envelopeWah, germaniumFuzz, octaveUp, opticalComp, opticalTremolo, phaser, ringHz, ringMod, vibe, wah } from "./effects.ts";
 import { DEFAULT_MIC, HEADS, headRig, type Blend, type Head, type HeadKnobs, type Link, type Mic, type Mod, type Netlist, type RigSpec } from "@rustybuns/gear/circuit";
 import type { BoardPedal, BoardStep } from "../amp/messages.ts";
 
@@ -53,6 +53,12 @@ export const PEDALS: PedalDef[] = [
     id: "germ", name: "Q Germ", knob: "Warm", blurb: "Two germanium transistors. They leak more as the room warms, and the bias moves: cold is spitty, 25 °C at 4, hot is mush.",
     board: "germ", net: (k, s, j) => germaniumFuzz(5 + k * 5, s, j),
   },
+  { id: "boost", name: "Q Boost", knob: "Gain", blurb: "A clean op-amp boost, 0 to +20 dB, then a tilt between a low-pass and a high-pass (flat here). Pushes an amp harder without its own grit.", board: "boost", net: (k, s, j) => cleanBoost(k / 10, s, j) },
+  {
+    id: "ring", name: "Q Ring", knob: "Rate", blurb: "Four diodes in a ring flip the guitar with a sine carrier; the carrier cancels and the sum and difference tones stay: metallic, bell-like.",
+    board: "ring", net: (_, s, j) => ringMod(s, j), mods: (k) => [{ ctl: "carrier", hz: ringHz(k) }],
+  },
+  { id: "sustain", name: "Q Sustain", knob: "Sustain", blurb: "Four transistors: a lift, two stages clipping through diodes, a tone from mid-scoop to flat, and a recovery stage. Thick, singing sustain.", board: "sustain", net: (k, s, j) => sustainer(k / 10, s, j) },
 ];
 
 /** The cab and the jack: where the mic sits, and the ohms on the speaker jack (0 for nothing plugged in). */

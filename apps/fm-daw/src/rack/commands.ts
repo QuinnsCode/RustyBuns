@@ -12,7 +12,7 @@ const Name = obj({ name: str(40) });
 
 const text = { type: "string" };
 const input = (properties: InputSchema["properties"], required: string[]): InputSchema => ({ type: "object", properties, required, additionalProperties: false });
-const PEDAL = { type: "string", description: "A tile's id: drive, fuzz, dist, phase, vibe, trem, wah, autowah, comp, octave, germ, bench, bbd, tape or spring" };
+const PEDAL = { type: "string", description: "A tile's id: drive, fuzz, dist, phase, vibe, trem, wah, autowah, comp, octave, germ, boost, ring, sustain, bench, bbd, tape or spring" };
 
 export function rackCommands(host: RackHost, view: RackView): Command[] {
   /** The rack after a change, or why there was none. */

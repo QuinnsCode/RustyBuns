@@ -21,11 +21,14 @@ import octave from "../../circuits/octave.circuit.json";
 import germ from "../../circuits/germ.circuit.json";
 import spring from "../../circuits/spring.circuit.json";
 import tape from "../../circuits/tape.circuit.json";
+import boost from "../../circuits/boost.circuit.json";
+import ring from "../../circuits/ring.circuit.json";
+import sustain from "../../circuits/sustain.circuit.json";
 
 /** Each board's circuit JSON, read through `readBoard` before anything trusts it. */
-export const BOARDS = { dist, drive, fuzz: fuzzBoard, triode, tone, phase, vibe, trem, wah, autowah, comp, octave, germ, spring, tape };
+export const BOARDS = { dist, drive, fuzz: fuzzBoard, triode, tone, phase, vibe, trem, wah, autowah, comp, octave, germ, spring, tape, boost, ring, sustain };
 /** The effects' boards (effects.ts), named by their pedals' ids. */
-export type EffectBoard = "phase" | "vibe" | "trem" | "wah" | "autowah" | "comp" | "octave" | "germ";
+export type EffectBoard = "phase" | "vibe" | "trem" | "wah" | "autowah" | "comp" | "octave" | "germ" | "ring";
 export type BoardId = keyof typeof BOARDS;
 
 // ---- part swaps ----
@@ -156,6 +159,31 @@ export function overdrive(drive = 0.5, swaps?: Swaps, json?: unknown): Netlist {
 export function fuzz(drive = 0.7, swaps?: Swaps, json?: unknown): Netlist {
   return pedal("fuzz", 20e3 + drive ** 2 * 2e6, swaps, { noisy: ["R1"] }, json);
 }
+
+/**
+ * Clean boost: an op-amp at ×2 to ×20, then a tilt that halves it when centred, so `gain` 0 to 1 is 0 to +20 dB
+ * (2 dB a step of the knob) with nothing clipping until the hottest pickups at the top. `tilt` 0 (lows up, highs down)
+ * to 1 (the other way), 0.5 flat: the Tilt pot, RV2.
+ */
+export function cleanBoost(gain = 0.5, swaps?: Swaps, json?: unknown, tilt = 0.5): Netlist {
+  return pedal("boost", 10e3 * (2 * 10 ** gain - 1), swaps, { knobs: { RV2: tilt } }, json);
+}
+
+/**
+ * Four-transistor sustainer: a lift, two clipping stages with diodes from collector to base, a passive tone from
+ * mid-scoop to flat, and a recovery stage, on 9 V. `sustain` 0 to 1 is how much reaches the clippers (RV1, an
+ * audio-taper turn), `tone` 0 (scooped) to 1 (flat) is RV2, and the Volume (RV3) sits where the output peaks near a
+ * volt, a hot pickup's level, so it can go in front of an amp.
+ */
+export function sustainer(sustain = 0.6, swaps?: Swaps, json?: unknown, tone = 0.5): Netlist {
+  const s = swapOptions("sustain", swaps, json);
+  const share = Math.min(Math.max(sustain, 0.05), 1) ** 2;
+  return boardToNetlist(json ?? BOARDS.sustain, {
+    diodes: s.diodes, values: s.values, supplies: { V9: 9 }, knobs: { RV1: 1 - share, RV2: tone, RV3: SUSTAIN_VOLUME },
+  });
+}
+/** The sustainer's Volume pot turn (travel from the top, so the share left is 1 minus this). */
+const SUSTAIN_VOLUME = 0.6;
 
 /** One 12AX7 gain stage, from the triode board (`StageSpec` and the heads are `@rustybuns/gear/circuit`'s). */
 export function triodeStage(s: StageSpec): Netlist {

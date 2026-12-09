@@ -121,6 +121,31 @@ test("an expression pedal's CC sweep rocks the wah from heel to toe and never re
   expect(peak(0)).toBeLessThan(2200);
 });
 
+test("Q Ring on in Q Amp while the riff plays: you hear the ring, not the plain amp, and turning Rate keeps it playing", () => {
+  const brit = AMPS.find((a) => a.id === "brit");
+  if (!brit) throw new Error("no Q Brit");
+  const input = riff(SR).subarray(0, SR / 2), from = SR / 10;
+  const s: AmpSettings = { amp: "brit", pedal: "ring", drive: 5, knobs: brit.knobs, bypass: false, oversample: 2, swaps: {}, mic: { at: 0.3, angle: 0 } };
+  const play = (x: AmpSettings) => {
+    const live = applySettings(x, null, SR), out = new Float32Array(input.length);
+    live.rig.process(input, out, out.length);
+    return { out, misses: live.rig.misses };
+  };
+  const ring = play(s), plain = play({ ...s, pedal: null });
+  expect([ring.misses, ring.out.every(Number.isFinite)]).toEqual([0, true]);
+  // What the ring changed: the plain amp's sound taken away, a good share of it is left.
+  const changed = Float32Array.from(ring.out, (y, i) => y - plain.out[i]);
+  expect(rms(changed, from, input.length)).toBeGreaterThan(0.3 * rms(plain.out, from, input.length));
+  expect(rms(ring.out, from, input.length)).not.toBeCloseTo(rms(plain.out, from, input.length), 3);
+  // Rate up: the same rig, a faster carrier, still playing.
+  const live = applySettings(s, null, SR), out = new Float32Array(SR / 10);
+  live.rig.process(input, out, out.length);
+  const faster = applySettings({ ...s, drive: 9 }, live, SR);
+  expect(faster.rig).toBe(live.rig);
+  faster.rig.process(input, out, out.length);
+  expect(out.every(Number.isFinite)).toBe(true);
+});
+
 test("the Rust solver says which part it doesn't have yet", () => {
   expect(() => encodeNetlist(pedal("trem").net(4))).toThrow("the Rust solver has no VarR yet");
   expect(encodeNetlist(pedal("germ").net(4)).length).toBeGreaterThan(4); // transistors are in Rust (#4826)

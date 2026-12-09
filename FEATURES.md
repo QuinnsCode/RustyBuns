@@ -1583,6 +1583,20 @@ In the studio room, walking around shows only the Qollab logo at the top left, t
 
 </details>
 
+### Q Amp: three more pedals, a clean boost, a ring modulator and a sustainer fuzz
+
+Q Amp's floor has three new pedals, each a well-known circuit drawn as a real board. **Q Boost** is a clean op-amp boost: Gain takes it from 0 to +20 dB, and a tilt after it can lift the lows or the highs. **Q Ring** is a diode-ring modulator: four diodes flip the guitar with a sine carrier, the carrier cancels out, and what is left is the sum and difference tones, metallic and bell-like. Rate moves the carrier from 40 Hz to about 1.3 kHz. **Q Sustain** is a four-transistor fuzz: a lift, two stages that clip through diodes, a tone from mid-scoop to flat, and a recovery stage. Sustain sets how hard the clippers are driven. All three are on the pedal wall, on Q Amp's board and in Q Builder, with their schematics and part swaps.
+
+<details><summary>More</summary>
+
+- The boards are `apps/fm-daw/circuits/boost.tsx`, `ring.tsx` and `sustain.tsx`, rendered by `scripts/boards.ts` into the circuit JSON the solver reads and the schematic and board pictures. The voicings are `cleanBoost` and `sustainer` in `src/circuit/circuits.ts` and `ringMod` in `src/circuit/effects.ts`.
+- Q Amp turns one knob per pedal, so the other pots sit where they sound best: Q Boost's Tilt flat, Q Ring's Mix nearly all wet, Q Sustain's Tone halfway between scooped and flat and its Volume near a volt out. The bench turns all of them.
+- Q Ring's carrier oscillator is off its board, as Q Trem's LFO is. In the sim a JFET in a divider across the rails makes it, swept by the rig's sine (control `carrier`), so the carrier is about ±2.5 V.
+- None of the three has an orderable kit yet (`circuits/q-*.tsx`): their build sheets say the fab files are not made.
+- `test/bench.test.ts` puts each board on the bench at every knob down, centred and up. `test/effects.test.ts` plays the riff through Q Ring in Q Amp and checks it sounds different from the plain amp.
+
+</details>
+
 ### Your sound card's inputs and outputs, on every Qollab Studio page
 
 Plug a guitar into input 2 of an 8-in interface and Qollab Studio hears it. Press the sound card button in the top bar of any page (the jam room, the studio, Q Amp, the decks, the desk). You see a meter for each input, and the one that moves is the jack that has signal. Press it, or pick a stereo pair. Then pick the output device and which of its output pairs to play out of. A Test button beeps from that pair. The browser keeps your choice, and every page follows it straight away, even while it plays.

@@ -6,7 +6,7 @@ import { arr, int, num, obj, oneOf, opt, type Of } from "@rustybuns/util/guard";
 import { AMP_IDS } from "./track-amp.ts";
 
 /** PEDALS (src/circuit/amps.ts), by id. */
-export const PEDAL_IDS = ["drive", "fuzz", "dist", "phase", "vibe", "trem", "wah", "autowah", "comp", "octave", "germ"] as const;
+export const PEDAL_IDS = ["drive", "fuzz", "dist", "phase", "vibe", "trem", "wah", "autowah", "comp", "octave", "germ", "boost", "ring", "sustain"] as const;
 export type PedalId = (typeof PEDAL_IDS)[number];
 /** CAB_IDS (@rustybuns/gear/circuit cab.ts). */
 export const BOARD_CABS = ["1x12", "2x12", "4x12"] as const;
