@@ -6,6 +6,7 @@
 import { arr, check, num, obj, oneOf, str, type Guard, type Of } from "@rustybuns/util/guard";
 import { Graphics } from "./studio/graphics.ts";
 import { INTERESTS, WHO } from "./join-picks.ts";
+import { ADDABLE_IDS } from "./studio/addables.ts";
 
 export const THEMES = ["system", "light", "dark"] as const;
 export type Theme = (typeof THEMES)[number];
@@ -42,6 +43,10 @@ export const You = obj({
   who: oneOf(["", ...WHO], ""),
   /** When you answered (or skipped) the join (ms): 0 means it hasn't asked yet, so it asks once. */
   joined: num(0, Number.MAX_SAFE_INTEGER, 0),
+  /** Your gear list (studio/addables.ts ids): what you ticked on the join's checklist (#7531), and the gear of each lesson you finish. */
+  gear: arr(oneOf(ADDABLE_IDS), ADDABLE_IDS.length, { drop: true }),
+  /** When the room first showed you "Add anything, any time" (ms): 0 means it hasn't, so it shows once. */
+  addSeen: num(0, Number.MAX_SAFE_INTEGER, 0),
   /** The last room you were in (the jam room sets it), or null before your first. */
   last,
   /** When this was last changed (ms): the newer of this browser's and the account's wins. 0: never. */
@@ -51,7 +56,7 @@ export type You = Of<typeof You>;
 
 /** Characters a saved record may take on the way in. */
 export const YOU_MAX = 2048;
-export const defaultYou = (): You => ({ show: "", theme: "system", font: DEFAULT_FONT, music: 1, crowd: 1, ceiling: PEER_DEFAULT, graphics: null, interests: [], who: "", joined: 0, last: null, at: 0 });
+export const defaultYou = (): You => ({ show: "", theme: "system", font: DEFAULT_FONT, music: 1, crowd: 1, ceiling: PEER_DEFAULT, graphics: null, interests: [], who: "", joined: 0, gear: [], addSeen: 0, last: null, at: 0 });
 /** Whatever was stored or sent, whole: a missing or wrong field takes its default. */
 export const youOf = (v: unknown): You => check(You, v) ?? defaultYou();
 

@@ -17,8 +17,8 @@ import { eqosys, hub, type HubView } from "@rustybuns/util/eqosys";
 import { APP, EQOSYS, SIGN_IN_FROM, eqosysAvatar, eqosysKept, saveEqosysAvatar } from "../account.ts";
 import { mountWay } from "../way.ts";
 import { mountYou, type Section } from "../you-menu.ts";
-import { joinOnce } from "../join-flow.ts";
-import { setYou, youOnAccount } from "../you-keep.ts";
+import { joinOnce, pickedDone, pickedFor } from "../join-flow.ts";
+import { loadYou, setYou, youOnAccount } from "../you-keep.ts";
 import { characterDialog } from "./character.ts";
 import { FOLLOW_MS, invitedWords, LiveParty, partyFollow, partyFrom } from "./party.ts";
 import { getJson } from "@rustybuns/util/http";
@@ -69,7 +69,7 @@ import { lookBack, may, studioTools, syncRoom, type Player, type Rights } from "
 import { MADE_THING, madeSpot, place, roomWith } from "./instrument.ts";
 import { ADDABLE_IDS, ADDABLES, MAX_ADDED, addableNamed, firstForm, formsOf, FORMS, type Added, type AddableId, type Form } from "./addables.ts";
 import { addedThing, screenMiddle } from "./added-3d.ts";
-import { mountAddPanel } from "./add-panel.ts";
+import { mountAddCard, mountAddPanel } from "./add-panel.ts";
 import { bassReach, bassSynth, keysKind, keysSynth, madeKind, seedOf } from "./gear-models.ts";
 import { mountSeatBar, type SeatState } from "./seat-bar.ts";
 import { designDesk } from "./design-desk.ts";
@@ -130,7 +130,7 @@ import { mountHelp } from "./help.ts";
 import { mountLessonCard } from "./lesson-card.ts";
 import { roomGuide } from "./lesson-guide.ts";
 import { GuideCam } from "../room/guide-cam.ts";
-import { type Mark, Lessons, bringsKit, markAt } from "./lessons.ts";
+import { type Mark, LESSON_GEAR, Lessons, bringsKit, markAt } from "./lessons.ts";
 import { mountRoomStates, padCard } from "../room-states.ts";
 import { classOf, lessonLine } from "./class.ts";
 import { mountClassCard } from "./class-card.ts";
@@ -1091,7 +1091,14 @@ let lessonTick = 0, lessonMark: Mark | null = null;
 /** Your lesson as the room last heard it (class.ts): said when it changes, and again when someone new comes in. */
 let myLine = lessonLine(null, []), saidLine = JSON.stringify(myLine);
 const classCard = mountClassCard($("hud"), () => classOf(jam, myLine));
+/** How many finished lessons have put their gear on your list (LESSON_GEAR, #7531). */
+let gearKept = 0;
 function sayLesson() {
+  if (lessons.finished.size > gearKept) {
+    gearKept = lessons.finished.size;
+    const add = [...lessons.finished].map((l) => LESSON_GEAR[l]);
+    void youOnAccount(token, eq.ready).then((ok) => { const was = loadYou().gear, gear = [...new Set([...was, ...add])]; if (ok && gear.length > was.length) setYou({ gear }); });
+  }
   myLine = lessonLine(lessons.state(), lessons.finished);
   const s = JSON.stringify(myLine);
   if (s !== saidLine) { saidLine = s; live(myLine); }
@@ -1776,7 +1783,7 @@ decksBtn.addEventListener("click", () => void openDecks());
 // ? or the menu: what you can do here (help.ts, from actions.ts), and the key strip by the hint
 const help = mountHelp({
   parent: document.body, hint: $("hint"), seat: () => spotOf(jam, jam.me.seat)?.kind ?? null,
-  onToggle: (open) => { if (open) document.exitPointerLock?.(); else if (phase === "play") lock(); },
+  onToggle: (open) => { if (open) document.exitPointerLock?.(); else if (phase === "play") { lock(); addCardOnce(); } },
   learn: (id) => void learn(id),
 });
 settings = mountSettings({
@@ -1863,6 +1870,7 @@ if (here) net = connect({
     const gateWas = gated();
     status = s;
     enforce();
+    addPicked();
     // turned away from an event's room or by the room's tier (its seats, a guest's rooms), or sent out when its time is up: the entry panel says why
     const away = s.state === "full" && !!turnedAway(s.full, signedIn(), s.fullN);
     if (s.state === "full") session = null;
@@ -2347,9 +2355,32 @@ const peopleBtn = document.getElementById("social-open");
 if (here) addPanel = mountAddPanel({
   added: () => project.added ?? [],
   add: (id, form) => { const r = addThing(id, form); return r.ok ? null : r.why; },
+  mine: () => loadYou().gear,
   remove: removeThing,
   onToggle: (open) => { if (open) { releaseAll(); keys.clear(); document.exitPointerLock?.(); } },
 });
+const addCard = here ? mountAddCard({ open: () => addPanel?.toggle(true) }) : null;
+/** The join's checklist (../join-flow.ts, #7531): what it ticked for this room goes in through the Add path, once you're in and the room is live. */
+function addPicked() {
+  if (!here || phase !== "play" || status.state !== "online") return;
+  const items = pickedFor(here.room);
+  if (!items.length) return;
+  pickedDone();
+  for (const x of items) addThing(x.id, x.form);
+}
+/** The first time in a room after joining: "Add anything, any time", once ever (your You record keeps that it showed). */
+let addCardAsked = false;
+function addCardOnce() {
+  if (!addCard || addCardAsked || help.isOpen()) return;
+  addCardAsked = true;
+  // once the account has had its say (signed out, this browser's record): a fresh browser's blank record never joined
+  void youOnAccount(token, eq.ready).then(() => {
+    const y = loadYou();
+    if (!y.joined || y.addSeen) return;
+    setYou({ addSeen: Date.now() });
+    addCard.show();
+  });
+}
 if (here && peopleBtn) curated = curateStudio({ shell: qs, add: () => addPanel?.toggle(true), room: [$("sources-open"), $("desk-open"), decksBtn, states.button], plug: (input) => void guitar(input), take: takeBar.el, seat: $("seat"), main: $("source-near"), people: peopleBtn, heard: $("heard") });
 
 function menu() { if (phase !== "play") seatBar.sync(false); states.button.hidden = phase !== "play" || !here; social?.show(phase === "play"); tune.show(!!here && phase === "play"); decksBtn.hidden = phase !== "play"; way.fold(phase === "play"); $("menu").hidden = phase === "play" || !!settings?.isOpen() || states.paused; door(); people(); invites(); if (phase === "menu") void refreshHub(); }
@@ -2374,6 +2405,7 @@ function play() {
   const lesson = lessonAsked; lessonAsked = null;
   if (help.firstTime() && !spot && !lesson) help.open(); else lock();
   if (lesson) learnWhenReady(lesson);
+  addPicked(); addCardOnce();
   void startAudio();
   if (recAsked) { recAsked = false; recordMode(); const u = new URL(location.href); u.searchParams.delete("rec"); history.replaceState(null, "", u); }
 }
@@ -2725,8 +2757,8 @@ const harness = {
   keep: () => { keepThat(); return harness.take(); },
   /** The curated screen (curate.ts, #7512): the logo menu open, the dock up, the apps in the menu, the dock's label, faces, the status line faded. */
   screen: () => curated?.state() ?? null,
-  /** What the room has added to it (addables.ts, #7529), and the Add panel open or not. */
-  added: () => ({ added: project.added ?? [], drawn: addedGroup.children.length, panel: addPanel?.isOpen() ?? false }),
+  /** What the room has added to it (addables.ts, #7529), and the Add panel open or not, and the join's one-time "add anything" card up or not (#7531). */
+  added: () => ({ added: project.added ?? [], drawn: addedGroup.children.length, panel: addPanel?.isOpen() ?? false, card: addCard?.isOpen() ?? false }),
   /** An added screen's middle on the page (px), to tap or click it; null when it's off the page. */
   addedOnScreen: (key: string) => addedOnScreen(key),
   /** What Rec records now (null: nothing), and each track's take. */
