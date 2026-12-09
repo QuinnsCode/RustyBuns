@@ -2373,9 +2373,10 @@ let addCardAsked = false;
 function addCardOnce() {
   if (!addCard || addCardAsked || help.isOpen()) return;
   addCardAsked = true;
-  void youOnAccount(token, eq.ready).then((ok) => {
+  // once the account has had its say (signed out, this browser's record): a fresh browser's blank record never joined
+  void youOnAccount(token, eq.ready).then(() => {
     const y = loadYou();
-    if (!ok || !y.joined || y.addSeen) return;
+    if (!y.joined || y.addSeen) return;
     setYou({ addSeen: Date.now() });
     addCard.show();
   });

@@ -8,7 +8,10 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, until as pageUntil } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, noDraws, openTab, useBrowser, vite } from "./browser-kit.ts";
+import { durableObject, serve } from "@rustybuns/shell-bun";
 import { DOOR } from "../src/paths.ts";
+import worker from "../src/worker.ts";
+import World from "../packages/desktop/world.ts";
 
 setDefaultTimeout(300_000); // slow: three Green Room visits, a walk into the jam room and (at laptop size) two visits to it, in software GL on CI's runners
 useBrowser();
@@ -33,12 +36,24 @@ const FAKE = `(() => {
 })();`;
 
 interface Join { decided: boolean; open: boolean; step: number; picked: string[]; who: string; rooms: { id: string; name: string; best: boolean; picture: boolean }[]; room: string | null; list: { id: string; on: boolean; form: string; forms: string[] }[] }
+// the laptop pass goes into the room itself, which needs the World behind the Worker (as test/jam-record-journey.test.ts
+// mounts it): vite alone has no /ws, so the room would never come online. Its pages come from vite through ASSETS.
+let site = "";
+function withWorld(): string {
+  if (site) return site;
+  const nothing = { idFromName: (n: string) => n, get: () => ({ fetch: async () => new Response("", { status: 404 }) }) };
+  const shell = serve<Parameters<typeof worker.fetch>[1]>({ headers: {} });
+  const ASSETS = { fetch: (r: Request) => { const u = new URL(r.url); return fetch(`${vite.url.replace(/\/$/, "")}${u.pathname === "/" ? "/index.html" : u.pathname}${u.search}`, { headers: { accept: r.headers.get("accept") ?? "*/*" } }); } };
+  shell.mount(worker, { ASSETS, WORLD: durableObject(World, { ROOM_SEATS: "16" }), LOBBY: nothing, PROFILE: nothing, LISTEN: nothing });
+  return (site = `${shell.url}/`);
+}
+
 const SIZES = [{ name: "phone", w: 390, h: 844, mobile: true }, { name: "tablet", w: 820, h: 1180, mobile: true }, { name: "laptop", w: 1440, h: 900, mobile: false }];
 
 for (const size of SIZES) {
   test.skipIf(!hasChrome)(`${size.name}: a new account picks what it's into and walks into a room that fits; Skip closes it for good`, async () => {
     const tab = await openTab(chrome.cdp, { w: size.w, h: size.h }, size.mobile);
-    const door = `${vite.url}${DOOR.slice(1)}`;
+    const door = `${size.mobile ? vite.url : withWorld()}${DOOR.slice(1)}`;
     const state = () => tab.eval<Join>("qjoin.state()");
     const click = (sel: string) => tab.eval(`(document.querySelector(${JSON.stringify(sel)}).click(), 1)`);
     /** A fresh visit: signed in, and the join has heard from the account. */
@@ -97,8 +112,9 @@ for (const size of SIZES) {
     expect(kept.joined).toBeGreaterThan(0);
 
     if (!size.mobile) {
-      // the room itself: on Enter the two ticked things stand in it, and the card says you can add anything
-      const into = `localStorage.setItem(${JSON.stringify(INTO)}, "1"); localStorage.setItem("qs-keystrip-seen", "1"); localStorage.setItem("qs-help-seen", "1"); 1`;
+      // the room itself: on Enter the two ticked things stand in it, and the card says you can add anything. Signed out:
+      // the World checks a token's signature, which this test's can't pass, and the card reads this browser's record then
+      const into = `localStorage.removeItem("qollab-studio.login"); localStorage.setItem(${JSON.stringify(INTO)}, "1"); localStorage.setItem("qs-keystrip-seen", "1"); localStorage.setItem("qs-help-seen", "1"); 1`;
       await tab.eval(into);
       await noDraws(tab); // nothing here reads pixels
       const enter = async () => {
@@ -116,7 +132,7 @@ for (const size of SIZES) {
       await tab.eval(`document.exitPointerLock?.(); document.querySelector("#qs-add-tip .qs-add-tip-go").click(), 1`);
       expect(await tab.eval<{ panel: boolean; card: boolean }>("qjam.added()")).toMatchObject({ panel: true, card: false });
       expect(await tab.eval<string[]>(`[...document.querySelectorAll("#qs-add .qs-add-card")].slice(0, 3).map((c) => c.dataset.add + (c.hasAttribute("data-mine") ? "*" : ""))`)).toEqual(["drum-machine*", "amp-pedals*", "sampler"]);
-      await pageUntil(tab, `JSON.parse(localStorage.getItem(${JSON.stringify(ACCOUNT)}) ?? "{}").addSeen > 0`, "the card kept as shown on the account", 10_000);
+      await pageUntil(tab, `JSON.parse(localStorage.getItem("qollab-studio:you") ?? "{}").addSeen > 0`, "the card kept as shown on your You record", 10_000);
       // the next time in: nothing added twice, and no card
       await enter();
       await pageUntil(tab, `qjam.added().drawn === 2`, "the room as it was", 30_000);
