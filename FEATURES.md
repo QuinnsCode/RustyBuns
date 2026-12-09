@@ -1571,6 +1571,17 @@ In a studio room, press the logo, then **Add**, or type "add" in Cmd+K. The pane
 
 </details>
 
+### The room builder shows where the bass builds up
+
+In the room builder (`/rooms.html`), the **What it sounds like** panel now shows the room's low notes. Each mode is a tick from 20 to 300 Hz: wall to wall in clay, round a corner in grey. Shading marks two sizes that ring at one pitch, and a dashed line marks a stretch where nothing rings. A dashed upright line marks where the modes give way to reverb. Under the chart, eight bars show how loud the lowest eight modes are at the picked seat, with grey stubs for nulls. Pick a seat off the middle of a wall and you get fewer nulls. One line says what to do about it, for example "Your 3.0 × 3.0 m floor stacks two modes at 57 Hz: make one wall longer, or a bass trap in a corner."
+
+<details><summary>More</summary>
+
+- The maths is pure, in `apps/fm-daw/src/studio/sound.ts` next to `acoustics`. `roomModes` gives the axial modes, plus the tangential ones with up to two half waves a side, of the box that the picked spot's space fits in (`spaceAt`). `modeClusters` marks axial modes from two sizes within 5% of each other. `modeGaps` marks neighbours more than 20% apart. `schroeder` is 2000·√(RT60 / V), from the 125 Hz band. `modeLevel` is the cosine product at the seat (ears 1.2 m up), and `modeHint` writes the line. `bass(def, spot)` puts them together. The view is `src/studio/bass-view.ts`, and open-air rooms don't show it. It doesn't change the impulse response.
+- `test/room-modes.test.ts` checks the numbers (34.3, 42.9 and 57.2 Hz for 5 × 4 × 3 m, a cube's stack, 163 Hz for 0.4 s in 60 m³). It also opens the panel at phone size and checks that the keys, off the middle, have fewer nulls than the bass synth near it.
+
+</details>
+
 ### The studio room shows one thing at a time; the logo holds the menus
 
 In the studio room, walking around shows only the Qollab logo at the top left, the faces of who is here and your You chip at the top right, and one prompt at the bottom ("E or click: sit at the bass synth"). Press the logo to open one panel with everything else: the apps as candy bars, this room's tools (Add, Sources, Mixer, Decks, Mic, Guitar), Keep that and Record, the room switch, the Green Room and search, then Sound, Settings and Keys. Esc or a click on the room closes it. Sit at an instrument and a small dock comes up at the bottom with the instrument's name, your mic and guitar, the instrument's own button and Keep that / Record. Stand up and it goes.
