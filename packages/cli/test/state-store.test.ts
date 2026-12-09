@@ -1,7 +1,7 @@
 // Where Alchemy state lives (#2237): the one guard, the stack it generates for each store, the .env.schema line,
 // whose lock a deploy takes, and `rustybuns state export|import` moving state between two real stores.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Effect } from "effect";
@@ -74,10 +74,15 @@ test("our lock is for the shared local store only: postgres takes its own adviso
 });
 
 // Two real local stores: projects beside this package's own Alchemy (its devDependencies), each with its own .alchemy/state.
-const deps = resolve(import.meta.dir, "../node_modules");
+// Their node_modules is this package's, plus @rustybuns/cli itself (the move script imports it, as an app's would).
+const pkg = resolve(import.meta.dir, ".."), deps = join(pkg, "node_modules");
 function project() {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "rb-state-move-")));
-  symlinkSync(deps, join(dir, "node_modules"), "dir");
+  const nm = join(dir, "node_modules");
+  mkdirSync(join(nm, "@rustybuns"), { recursive: true });
+  for (const name of readdirSync(deps)) if (name !== "@rustybuns") symlinkSync(join(deps, name), join(nm, name), "dir");
+  for (const name of readdirSync(join(deps, "@rustybuns"))) symlinkSync(join(deps, "@rustybuns", name), join(nm, "@rustybuns", name), "dir");
+  symlinkSync(pkg, join(nm, "@rustybuns", "cli"), "dir");
   mkdirSync(join(dir, ".rustybuns"));
   return dir;
 }
@@ -157,7 +162,7 @@ const list = Effect.gen(function* () { const s = yield* yield* State; return yie
 // The outer store holds (shop, prod) for the whole program; a second store asking for it is refused.
 const second = await Effect.runPromise(Effect.gen(function* () {
   yield* list;
-  return yield* Effect.exit(Effect.gen(function* () { const s = yield* yield* State; return yield* s.list({ stack: "shop", stage: "dev" }); }).pipe(Effect.provide(store())));
+  return yield* Effect.exit(list.pipe(Effect.provide(store())));
 }).pipe(Effect.provide(store())));
 console.log(Exit.isFailure(second) ? "SECOND REFUSED" : "SECOND HELD IT TOO");
 `;
