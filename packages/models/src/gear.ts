@@ -2116,7 +2116,7 @@ const F218: BinSheet = { braceIn: 347, braceW: 78, holes: 4, holeW: 40, holeH: 7
 /**
  * A Funktion-One horn bass bin as its drawings show it and it is built, piece by piece (no maker's name): a long low
  * box of 18 mm ply in textured violet paint, mirrored about a centre divider. The F221 and the F218 MkII are the same
- * build at two sizes; `sheet` carries what differs. Metres from the box's centre line, floor and front.
+ * build at two sizes; `bin` carries what differs. Metres from the box's centre line, floor and front.
  * - cabinet: the open-fronted shell, the centre divider, the back
  * - horn walls: in each outer cell a curved wall sweeping from the outer front corner back to the throat behind the brace
  * - braces: a plate each side `braceIn` from the outside, its holes, a fin behind it
@@ -2125,34 +2125,39 @@ const F218: BinSheet = { braceIn: 347, braceW: 78, holes: 4, holeW: 40, holeH: 7
  * - hardware: the drivers' access lids in both sides with their kidney handles, the four locator recesses in the top
  *   and locator feet under the bottom, the connector panel high on the back
  */
-function binPieces(id: GearId, sheet: BinSheet): Record<string, Build> {
+function binPieces(id: GearId, bin: BinSheet): Record<string, Build> {
   const [w, h, d] = GEAR_SIZES[id], t = 0.018, f = d / 2, back = 0.03, zb = -d / 2 + back, mm = (v: number) => v / 1000;
   const P = (): Build => ({ pieces: [], marks: [] }), cab = P(), walls = P(), braces = P(), chans = P(), hw = P();
-  const bw = mm(sheet.braceW), ih = h - 2 * t, cy = h / 2;
+  const bw = mm(bin.braceW), ih = h - 2 * t, cy = h / 2;
   well(cab, "violet", [w, h, d], d - back, t);
   cab.pieces.push(box("violet", [t, ih, d - back], [0, cy, back / 2]));
   for (const s of [-1, 1]) {
-    const bx = s * (w / 2 - mm(sheet.braceIn) - bw / 2), inner = bx - s * bw / 2, outer = bx + s * bw / 2;
+    const bx = s * (w / 2 - mm(bin.braceIn) - bw / 2), inner = bx - s * bw / 2, outer = bx + s * bw / 2;
     // the horn wall: x(u) = throat + (mouth - throat) u^2 from the back (u = 0) to the front (u = 1)
     const xf = s * (w / 2 - t), xt = outer + s * mm(60), z0 = zb + 0.005, z1 = f - 0.002, n = 12;
     const curve = Array.from({ length: n + 1 }, (_, i) => { const u = i / n; return [xt + (xf - xt) * u * u, z0 + (z1 - z0) * u]; });
     walls.pieces.push(slab("violet", [...curve, ...[...curve].reverse().map(([x, z]) => [x! + s * t, z!])], t, h - t));
     // the brace: 20 mm back from the front and turned toward the centre, its round holes (the drawing's ovals seen at
     // the turn), and the fin behind its outer edge to the back
-    const ys = Array.from({ length: sheet.holes }, (_, k) => (k - (sheet.holes - 1) / 2) * mm(sheet.pitch));
-    braces.pieces.push(brace(bx, cy, f - 0.02, bw, ih, ys, Math.min(mm(sheet.holeH), bw / Math.cos(BRACE_TURN) - 0.03), -s * BRACE_TURN));
+    const ys = Array.from({ length: bin.holes }, (_, k) => (k - (bin.holes - 1) / 2) * mm(bin.pitch));
+    braces.pieces.push(brace(bx, cy, f - 0.02, bw, ih, ys, Math.min(mm(bin.holeH), bw / Math.cos(BRACE_TURN) - 0.03), -s * BRACE_TURN));
     braces.pieces.push(box("violet", [t, ih, f - 0.038 - zb], [outer - s * t / 2, cy, (f - 0.038 + zb) / 2]));
     // the channel: near black at its back, a strut down it, the throat slot's dark back behind the horn wall
     chans.pieces.push(box("cavity", [Math.abs(inner) - t / 2, ih, 0.004], [(inner + s * t / 2) / 2, cy, zb + 0.003]));
     chans.pieces.push(box("cavity", [Math.abs(xt - outer), ih, 0.004], [(xt + outer) / 2, cy, zb + 0.003]));
+    // the channel's floor, roof, divider and fin falling off to near black over the back two thirds, as the photo's
+    // do; the front third keeps the plain paint, so the mouth's floor stays lit
+    const cw = Math.abs(inner) - t / 2, cx = (inner + s * t / 2) / 2, zl = f - d / 3, ld = zl - zb, lz = (zl + zb) / 2, dark = (p: Piece) => fade(p, zl, zb, 0.06, 1);
+    for (const y of [t + 0.0003, h - t - 0.0003]) chans.pieces.push(dark(sheet([cw, 0.0004, ld], [cx, y, lz])));
+    chans.pieces.push(dark(sheet([0.002, ih, ld], [s * (t / 2 + 0.001), cy, lz])), dark(sheet([0.002, ih, ld], [outer - s * (t + 0.001), cy, lz])));
     // the strut is a wide column, as the sheet's front view draws it (about 46 mm across) and the photo shows it, a
     // pale strip deep in the dark channel; its bracket at the top is painted, not bare metal
-    chans.pieces.push(box("violet", [0.046, ih, 0.03], [s * mm(sheet.strutX), cy, zb + d * 0.23], { bevel: 0.004 }));
-    chans.pieces.push(box("violet", [0.05, 0.03, 0.006], [s * mm(sheet.strutX), h - t - 0.03, zb + d * 0.23 + 0.018], { bevel: 0.002 }));
+    chans.pieces.push(box("violet", [0.046, ih, 0.03], [s * mm(bin.strutX), cy, zb + d * 0.23], { bevel: 0.004 }));
+    chans.pieces.push(box("violet", [0.05, 0.03, 0.006], [s * mm(bin.strutX), h - t - 0.03, zb + d * 0.23 + 0.018], { bevel: 0.002 }));
     // the tray: one half each side of the divider, its front edge swept back from the divider to the strut, so the
     // photo's tray reads as a V pointing out of the box; a short shelf beside it, below on the left and above on the
     // right (the sheet's front view)
-    const tw = mm(sheet.trayW) / 2, zc = zb + d * 0.4, zo = zc - d * 0.14, deep = d * 0.22;
+    const tw = mm(bin.trayW) / 2, zc = zb + d * 0.4, zo = zc - d * 0.14, deep = d * 0.22;
     chans.pieces.push(slab("violet", [[s * t / 2, zc], [s * tw, zo], [s * tw, zo - deep], [s * t / 2, zc - deep]], cy - 0.007, cy + 0.007));
     const sy = cy + s * mm(20);
     chans.pieces.push(box("violet", [mm(128), 0.012, d * 0.16], [s * mm(160), sy, zb + d * 0.12], { bevel: 0.002 }));
@@ -2161,7 +2166,7 @@ function binPieces(id: GearId, sheet: BinSheet): Record<string, Build> {
   for (const s of [-1, 1]) {
     hw.pieces.push(box("knob", [0.002, h - mm(60), d - mm(110)], [s * (w / 2 + 0.0008), cy, -mm(15)], { bevel: 0.0008 }));
     hw.pieces.push(box("violet", [0.003, h - mm(68), d - mm(118)], [s * (w / 2 + 0.0015), cy, -mm(15)], { bevel: 0.001 }));
-    for (const y of [cy - mm(sheet.handleGap), cy + mm(sheet.handleGap)]) hw.pieces.push(box("cavity", [0.005, mm(110), mm(42)], [s * (w / 2 + 0.002), y, mm(40)], { bevel: 0.002 }));
+    for (const y of [cy - mm(bin.handleGap), cy + mm(bin.handleGap)]) hw.pieces.push(box("cavity", [0.005, mm(110), mm(42)], [s * (w / 2 + 0.002), y, mm(40)], { bevel: 0.002 }));
   }
   for (const x of [-1, 1]) for (const z of [-1, 1]) {
     hw.pieces.push(box("knob", [mm(62), 0.004, mm(62)], [x * (w / 2 - mm(70)), h + 0.0004, z * (d / 2 - mm(70))], { bevel: 0.002 }));

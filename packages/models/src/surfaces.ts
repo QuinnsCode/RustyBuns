@@ -325,8 +325,16 @@ export function gearSurfaces(opts: SurfaceOptions): { look: GearLook; ready: Pro
   const flat = gearLook(), loader = opts.loader ?? new THREE.TextureLoader();
   const pick = (name: SurfaceName) => surface(name, { ...opts, loader });
   const parts = { paint: pick("plastic"), grille: pick("grille"), metal: pick("aluminium"), rubber: pick("rubber"), panel: pick("steel"), tolex: pick("tolex"), mesh: pick("mesh"), hex: pick("hex"), coat: pick("coat"), cheek: pick("cheek"), jet: pick("jet"), rig: pick("rig"), horn: pick("horn"), grime: pick("grime"), violet: pick("violet"), satin: pick("satin"), facet: pick("horn"), hollow: pick("satin"), shade: pick("violet"), turbo: pick("turbo") };
-  // the violet down a horn cell, darkened per vertex toward the throat (gear.ts's `fade`)
-  parts.shade.material.vertexColors = true;
+  // the violet down a horn cell, darkened per vertex toward the throat (gear.ts's `fade`): its sheen too, or the sky's
+  // reflection washes the dark faces grey
+  const shade = parts.shade.material, coat = shade.onBeforeCompile;
+  shade.vertexColors = true;
+  shade.onBeforeCompile = (sh, r) => {
+    coat.call(shade, sh, r);
+    sh.fragmentShader = put(sh.fragmentShader, "#include <lights_fragment_maps>", "#include <lights_fragment_maps>\n#if defined( RE_IndirectSpecular )\nradiance *= vColor.r * vColor.r;\n#endif");
+  };
+  const coatKey = shade.customProgramCacheKey.bind(shade);
+  shade.customProgramCacheKey = () => `${coatKey()}-shade`;
   // the Res2's horn lining, and its coat down the bass mouth: shade baked into each vertex (gear.ts's `shaded`)
   for (const { material } of [parts.facet, parts.hollow]) {
     material.vertexColors = true;
