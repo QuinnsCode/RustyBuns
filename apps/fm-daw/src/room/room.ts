@@ -56,7 +56,9 @@ const ampGear = (a: (typeof AMPS)[number]): GearDef => ({
 const pedalGear = (p: (typeof PEDALS)[number]): GearDef => ({
   id: `pedal-${p.id}`, name: p.name, kind: "pedal", size: [0.12, 0.06, 0.2], kg: 0.5, circuit: p.id,
   jacks: [{ name: "in", dir: "in", at: [0.06, 0.035, -0.04], face: "right" }, { name: "out", dir: "out", at: [-0.06, 0.035, -0.04], face: "left" }],
-  knobs: [{ name: "drive", label: p.knob ?? "Drive", at: [0, 0.06, -0.05], face: "top", dflt: (PEDAL_DRIVE[p.id] ?? 5) / 10 }],
+  // A pedal with more knobs (Q Boost's Tilt...) has them in a row across the lid, its first on the left.
+  knobs: [{ name: "drive", label: p.knob ?? "Drive", dflt: (PEDAL_DRIVE[p.id] ?? 5) / 10 }, ...(p.more ?? []).map((k) => ({ name: k.key, label: k.name, dflt: k.dflt / 10 }))]
+    .map((k, i, all): KnobDef => ({ ...k, at: [(i - (all.length - 1) / 2) * 0.04, 0.06, -0.05], face: "top" })),
 });
 
 /** A loop machine as a box on the floor: line in and out on the front, its knobs on top (Q Amp's loop pedals). */
@@ -952,7 +954,10 @@ export function listen(patch: Patch, oversample: 2 | 4 = 4): Heard {
     const pedalOf = (id: string): BoardPedal => {
       const g = kind(id), at = byId.get(id);
       if (g?.circuit === "bench" && at) return { pedal: "bench", drive: 0, bench: benchNet(patch, at) };
-      return { pedal: g?.circuit ?? "", drive: (patch.knobs[id]?.drive ?? g?.knobs[0]?.dflt ?? 0.5) * 10 };
+      const drive = (patch.knobs[id]?.drive ?? g?.knobs[0]?.dflt ?? 0.5) * 10;
+      // its other knobs (Q Boost's Tilt...) by key, 0 to 10; an old pedal has none and plays as it did
+      const more = g?.kind === "pedal" ? g.knobs.slice(1) : [];
+      return { pedal: g?.circuit ?? "", drive, ...(more.length ? { turns: Object.fromEntries(more.map((k) => [k.name, knobValue(patch, id, k) * 10])) } : {}) };
     };
     const board: BoardStep[] = fronts.map((id) => {
       const s = sides.get(id);

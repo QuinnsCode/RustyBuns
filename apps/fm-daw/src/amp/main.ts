@@ -1011,6 +1011,21 @@ Object.assign(window, {
     /** Puts a board (tscircuit circuit JSON) on the bench, as dropping its file does: the bench's verdict back. */
     bench: (json: unknown, name = "Bench pedal") => ui.bench.load(json, name),
     start,
+    /**
+     * The output's lows (80 to 400 Hz) over its highs (2.5 to 8 kHz), in dB, from the analyser over `ms` of playing:
+     * what a tone or tilt knob moves (null before the sound starts). Positive is the lows on top.
+     */
+    balance: async (ms = 1500) => {
+      if (!analyser || !ctx) return null;
+      const bins = new Float32Array(analyser.frequencyBinCount), binHz = ctx.sampleRate / analyser.fftSize;
+      const power = (f0: number, f1: number) => { let p = 0; for (let i = Math.ceil(f0 / binHz); i <= f1 / binHz; i++) p += 10 ** ((bins[i] ?? -Infinity) / 10); return p; };
+      let low = 0, high = 0;
+      for (const end = performance.now() + ms; performance.now() < end; await new Promise((r) => setTimeout(r, 50))) {
+        analyser.getFloatFrequencyData(bins);
+        low += power(80, 400); high += power(2500, 8000);
+      }
+      return low > 0 && high > 0 ? +(10 * Math.log10(low / high)).toFixed(2) : null;
+    },
     /** The input meter's peak right now, 0 to 1: what reaches the amp from the guitar (or the riff). */
     inLevel: () => { inMeter?.getFloatTimeDomainData(inWave); return peak(inWave); },
     setAmp,
