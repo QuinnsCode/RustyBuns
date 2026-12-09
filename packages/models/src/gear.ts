@@ -2178,6 +2178,15 @@ function binPieces(id: GearId, bin: BinSheet): Record<string, Build> {
     const cw = Math.abs(inner) - t / 2, cx = (inner + s * t / 2) / 2, zl = f - d / 3, ld = zl - zb, lz = (zl + zb) / 2, dark = (p: Piece) => fade(p, zl, zb, 0.06, 1);
     for (const y of [t + 0.0003, h - t - 0.0003]) chans.pieces.push(dark(sheet([cw, 0.0004, ld], [cx, y, lz])));
     chans.pieces.push(dark(sheet([0.002, ih, ld], [s * (t / 2 + 0.001), cy, lz])), dark(sheet([0.002, ih, ld], [outer - s * (t + 0.001), cy, lz])));
+    // the channel's inner panels: one off the brace's side and one off the divider, each angled in toward the back,
+    // so the channel narrows to its throat in a V as the photo's walls do (6 rows each, for the triangle budget)
+    const panel = (x1: number, x2: number) => {
+      const len = Math.hypot(x2 - x1, ld), p = sheet([0.002, ih, len], [0, 0, 0], 6);
+      p.geo.applyMatrix4(new THREE.Matrix4().makeTranslation((x1 + x2) / 2, cy, lz).multiply(new THREE.Matrix4().makeRotationY(Math.atan2(x2 - x1, zb - zl))));
+      return dark(p);
+    };
+    const ex = inner - s * 0.002, dx = s * (t / 2 + 0.002), nar = cw * 0.3;
+    chans.pieces.push(panel(ex, ex - s * nar), panel(dx, dx + s * nar));
     // the brace across the channels: one thin flat strap each side of the divider, rising gently from the divider
     // outward, so the pair reads as the photo's shallow V high in the middle; no straight bars or struts in view
     const vs = mm(bin.trayW) * 0.36, va = 0.19, vl = vs / Math.cos(va), vy = t + ih * 0.6;
