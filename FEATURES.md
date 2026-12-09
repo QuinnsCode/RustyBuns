@@ -1197,6 +1197,18 @@ The Tour page "Wait, is that your robot?" is a jam with a robot drummer, a frien
 
 </details>
 
+### The Qollab Studio Tour: One account, every room.
+
+The Tour page "One account, every room." is a map of every place in Qollab Studio you can walk into: each app and each How it works path, as doors under Learn, Studio and Event. Tap a door to read what's behind it and open it. Play the map walks every door with a note each. Most doors open signed out. The two rooms you share with other people, the Playground and The Event, show a lock, and Show signed in opens both at once, as one eqosys sign-in does. Next, the Green Room's column is shown on a phone and a laptop: open or star an app on one, and the other follows, because the layout is kept on your account. Then the page walks into a jam (the 3D room), a lesson (the amp, heard as you turn its gain) and an event (a stack on a stage). It ends at the front door.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/one-account.ts`. The map is the Learn figure `room-map` (`src/learn/figures/room-map.ts`): its doors are `PATHS` and `HOW_IT_WORKS` from `src/paths.ts`, each app with its Green Room rune (`src/runes.ts`), and the locks are each path's `signIn`. Show signed in is a demo: it does not sign you in. Presets: `data-lane="all|learn|studio|event|locked"` and `data-signed="1"`. The host's `data-signed` and `data-picked` read the state back.
+- The column is the Learn figure `green-column` (`src/learn/figures/green-column.ts`), on the Green Room's own `appsIn`, `opened`, `starred` and `layoutOf` (`src/green-room-layout.ts`). The trip between the two screens stays in the page; the real one goes through `/layout`. Presets: `data-mode="open|star"` and `data-start`. The host's `data-recent` and `data-favorites` read the state back.
+- The jam, lesson and event stops reuse `riff-five`, `amp-hear` and `stack-stage`. The journey test is `test/tour-one-account.test.ts`.
+
+</details>
+
 ### The Qollab Studio Tour: What is a sound?
 
 The Tour page "What is a sound?" follows a sound from the air into a computer and back out. A speaker cone pushes the air into waves. A microphone turns the air into a voltage, and a speaker turns it back. Your ear hears loudness in steps of ten. A converter measures the sound many times a second and rounds each measurement to a level. At the top, tap Play the riff and you hear a guitar riff stored as 48,000 numbers a second at 16 bits. Drag Sample rate and Bits down and it turns harsh, out of tune, then gritty. Later stops let you hear too few bits on their own, and smoothing the steps on the way back out. It ends in the Explore sound lessons. Open it at `/tour.html?page=what-is-a-sound` or from the Tour's index.
