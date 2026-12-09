@@ -1186,6 +1186,20 @@ The Tour page "Build the pedal you played" starts with Q Dist as a pedal on the 
 
 </details>
 
+### Q Amp: Analyse any pedal
+
+Every pedal on Q Amp's floor, and the bench pedal, has an Analyse button above it. It opens four plots of that pedal, with its knob as you set it and your part changes in. The frequency response shows the gain and phase from 20 Hz to 20 kHz. On a pedal with an LFO or an envelope (Q Phase, Q Vibe, Q Trem, Q Envelope, Q Squeeze) it draws three gain lines, at rest, halfway and at full sweep, from pale to deep clay, so you can see the notch or the peak move. The transfer curve plots the output against the input for a 5 V swing, so you can see where it clips and how hard. The harmonics plot shows the first ten harmonics of a 1 kHz tone at a level you pick, and its THD. The last plot shows THD against input level, so you can see where the pedal starts to break up. Turn the pedal's knob while the panel is open and the plots update. The amp's tile has the button too: it plots the head's tone stack at its Bass, Mid and Treble, so you can see the mid scoop move as you turn them. The Learn lessons on the tone stack and on clipping link straight to the panel.
+
+<details><summary>More</summary>
+
+- The numbers are Q Amp's own circuit solver (`Circuit`, `@rustybuns/gear/circuit`), run on the pedal's netlist in a worker, never on the audio thread: `apps/fm-daw/src/circuit/analyse.ts`. The panel is `src/amp/analyse-panel.ts`, and the worker is `src/amp/analyse-worker.ts`. The messages are read through the guards in `src/amp/analyse-ask.ts`, and runs are cached by pedal, knob, parts and level.
+- The response comes from a tiny click and the one second of echo after it. The transfer curve uses a slow sine in the pedal's passband, not a DC ramp, because every pedal is AC coupled. The input is read at the output's phase, so the curve is a line and not a loop. Pedals with an LFO or envelope (phase, vibe, trem, envelope, squeeze) are analysed with it held at rest. The response is also read at 0.5 and 1 of the sweep, each of the pedal's `mods` controls held still there through its own range and curve (`sweep` in `analyse.ts`, #7615). Each extra point costs about one more response, so there are three points, not five, to keep a run under twice the cost.
+- The amp tile's ask (`pedal: "amp"`) carries the head and its three tone knobs, and the worker builds `toneStack` with that head's caps and slope resistor. The rest of the head (tubes, power stage, cab) isn't in it.
+- Deep link: `/amp.html?analyse=<id>` opens the panel on load, for a pedal id, `bench` or `amp` (#7582).
+- Probe handle: `qamp.analyse("dist")` (or `"amp"`) opens the panel and returns what it drew. `qamp.analysed()` reads the panel. The tests are `test/analyse.test.ts` (the tone stack's mid scoop, the amp tile's ask, Q Dist's ±0.6 V clipping, the guards, and Q Phase's notch moving across its sweep) and `test/amp-analyse-journey.test.ts`.
+
+</details>
+
 ### The Qollab Studio Tour: Wait, is that your robot?
 
 The Tour page "Wait, is that your robot?" is a jam with a robot drummer, a friend on bass and you. The robot is the desk's own drum machine: pick one of its six grooves and the beat and the tempo change. Tap Play with the band, then tap five pads along with it. Each tap is kept, and from the next time round the robot plays your phrase back, pulled onto its beat by the desk's own Quantize as hard as the Pull slider says. The picture shows each note where you played it and where the robot plays it, and the readout says how far off the beat it was before and after, in milliseconds. Every seat is a switch, so you can hear what each player adds. The stops go through the robot's grooves, the pull on a loose phrase someone already played, you and a friend without the robot, the studio's avatars in a 3D room, and the notes a robot plays as MIDI. The robot has no body in the room yet: a robot avatar look is #7544. The page ends at the desk.
@@ -1503,6 +1517,16 @@ After you have walked a while, the Book speaks unasked, in blood ink that bleeds
 
 </details>
 
+### The Book teaches one thing at a time
+
+The first time something matters, the Book shows one short card about it: walking and running, the corner map, lit fires, the bog-light curtain, water and gorges, then moving and facing in a fight, the attack and the heavy, guarding, binding a worn-down beast, and what happens when your lead falls. Later it explains the line-up, sighting boards and letting a cryptid go. Each card shows once per journey. "Show me" rings the key or button, or turns the camera to the keeper. On a phone it rings the touch control instead: the move stick or the matching button. A step with nothing on screen to ring shows no "Show me". The Book's Guides chapter lists every step and shows any you have seen again.
+
+<details><summary>More</summary>
+
+- Mythic Masters keeps the steps in `content/guides.json` (checked by `GuideBook`) and picks the step with a pure `due` in `src/guides.ts`. The steps the journey has seen are on the save (`Journey.guides`). A card waits while the Book's chatter is speaking or the first fight's coach is up, and it holds the chatter off while you read. Settings > Controls > Book's guides turns them off.
+
+</details>
+
 ### Towns that fit their region
 
 Each region's sighting-board towns are built from that region's own buildings. The Pine Barrens keep the gas station, the diner and the motel. A hollow has a company store, a union hall and a boarding house. The north woods have an outfitter, a logging-camp cookhouse and a bunkhouse. The Pacific coast has a bait shop, a chowder house and a ferry office. The Great Lakes have a tackle shop, a lighthouse keeper's kitchen and a boathouse. The desert has a rock shop, a roadside cafe and a motor court. The bayou has bait and ice, a crawfish shack and a dance hall. The Ozarks have a general store, a fiddle hall and a float outfitter. From the street, each row has its own colours and roofs, and each building has a lit sign with a picture of what it is: a fuel pump, a plate with a fork and knife, a bed, a hook. The lighthouse stands on its own base against the keeper's kitchen, and docks reach out behind, on the water side. Everyone inside talks the way people there do.
@@ -1603,6 +1627,18 @@ In a studio room, press the logo, then **Add**, or type "add" in Cmd+K. The pane
 
 </details>
 
+### Measure the PA you built: a mic on the floor, pink noise, the subs lined up
+
+On `/rooms.html`, open a Stage Builder build, press **Test it**, then **Measure**. Press or drag on the floor to set the measurement mic down on its tripod, and press **Pink noise** to play it through the build's own PA. **RTA** shows what the mic hears in 1/3-octave bands. **Transfer** shows the desk's send against the mic: level, coherence and phase. **Subs vs tops** shows the two phase traces and where they cross. The sub channel starts at 0 ms, so the subs land early and the low end is thin. Step **Subs later** until the traces meet: the line says "Subs and tops lined up", and the summed level at the crossover comes up.
+
+<details><summary>More</summary>
+
+- The maths is `@rustybuns/gear/measure` (Sound Guy Simulator's tune step uses it too). The panel is `apps/fm-daw/src/studio/stage-measure.ts`. It reads the boxes from where the stacks stand (`paSources`), the amp channels from `roomCrossover`, and the room's critical distance from its volume and reverb time (`acoustics`). Out of doors there is no reverberant field.
+- It measures when the mic or the delay moves, never per frame and never in the audio thread. The pink noise plays through the build's `PaRoom`, with the sub delay as set.
+- `qstage.state().test.measure` reads the mic, the delay and the alignment. `test/stage-page.test.ts` drags the mic out front, steps the sub delay and checks the sum comes up.
+
+</details>
+
 ### A Video screen in a studio room plays the same video for everyone
 
 In a studio room, add a **Video screen** (on a stand) or a **Video wall** (wall-size) from **Add**. Click or tap it, paste a YouTube link or a video file's address, and press **Show it**. Everyone in the room sees the same video at the same second, and someone who comes in later starts at the right spot. **Pause for everyone** stops it for the whole room, and **Play for everyone** starts it again from there. The sound comes from the screen and gets quieter as you walk away. Nothing makes a sound until you have clicked or pressed a key on the page.
@@ -1612,6 +1648,17 @@ In a studio room, add a **Video screen** (on a stand) or a **Video wall** (wall-
 - `src/studio/video-screen.ts`. What a screen plays rides the `added` list (`Added.video` in `src/studio/addables.ts`): the source, the room's clock (ms) at the video's second 0, and the second it stopped at when paused. Each page works out the second from the shared clock (`band.clock`) and seeks when it drifts more than 0.35 s.
 - A YouTube frame cannot be a WebGL texture, so its player (`src/dj/youtube.ts`) is laid over the screen with three.js's `CSS3DRenderer` and hidden when the screen faces away, is out of view or is blocked. A video file (.mp4, .webm, https or this site's own path) plays as a `VideoTexture` on the screen and loops. It plays muted until your first press. YouTube waits for that press. Volume is full within 3 m and falls to nothing at 20 m.
 - Agents use `studio_video` (`key`, `link`, `playing`). `qjam.videos()` gives each screen's source, the room's second and the player's. `test/video-screen-journey.test.ts` adds a screen at a laptop's size, puts the fixture clip on it, and checks that a phone-sized page that comes in later plays it at the same second, and that pause stops it on both.
+
+</details>
+
+### The room builder shows where the bass builds up
+
+In the room builder (`/rooms.html`), the **What it sounds like** panel now shows the room's low notes. Each mode is a tick from 20 to 300 Hz: wall to wall in clay, round a corner in grey. Shading marks two sizes that ring at one pitch, and a dashed line marks a stretch where nothing rings. A dashed upright line marks where the modes give way to reverb. Under the chart, eight bars show how loud the lowest eight modes are at the picked seat, with grey stubs for nulls. Pick a seat off the middle of a wall and you get fewer nulls. One line says what to do about it, for example "Your 3.0 × 3.0 m floor stacks two modes at 57 Hz: make one wall longer, or a bass trap in a corner."
+
+<details><summary>More</summary>
+
+- The maths is pure, in `apps/fm-daw/src/studio/sound.ts` next to `acoustics`. `roomModes` gives the axial modes, plus the tangential ones with up to two half waves a side, of the box that the picked spot's space fits in (`spaceAt`). `modeClusters` marks axial modes from two sizes within 5% of each other. `modeGaps` marks neighbours more than 20% apart. `schroeder` is 2000·√(RT60 / V), from the 125 Hz band. `modeLevel` is the cosine product at the seat (ears 1.2 m up), and `modeHint` writes the line. `bass(def, spot)` puts them together. The view is `src/studio/bass-view.ts`, and open-air rooms don't show it. It doesn't change the impulse response.
+- `test/room-modes.test.ts` checks the numbers (34.3, 42.9 and 57.2 Hz for 5 × 4 × 3 m, a cube's stack, 163 Hz for 0.4 s in 60 m³). It also opens the panel at phone size and checks that the keys, off the middle, have fewer nulls than the bass synth near it.
 
 </details>
 

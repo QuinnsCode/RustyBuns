@@ -2,7 +2,8 @@
 // arena, stage, sound) or Old (the orders you locked in). Then one isometric view over the builder's own 3D
 // (build-view.ts, its canvas borrowed while this is up): what is set draws solid, what you are placing is a glowing
 // green outline that snaps to 0.5 m and turns in 15° steps. Test it lays the coverage map on the floor and plays the
-// walk-through's test set as heard from where you tap; History rolls back to any save; Lock in freezes the build as an
+// walk-through's test set as heard from where you tap, and its Measure is the measurement rig (stage-measure.ts:
+// a mic you drag, pink noise, RTA, transfer function, subs against tops); History rolls back to any save; Lock in freezes the build as an
 // order, which opens as The Event. The model and what is kept are stage-build.ts; every change goes through the
 // builder's edits (builder.ts). `window.qstage` is the harness: state() and screen(x, z).
 import "./stage.css";
@@ -18,6 +19,7 @@ import { deckHeight, floorAt, inStage, STAGE_SIZE, type StagePiece, type StudioD
 import { ARENA, ARENAS, arenaWords, BUILDS, crowdZone, inZone, keep, latest, lockIn, MAX_HIGH, newArena, openBuild, readStore, rollBack, snap, STACK_BOXES, stacksOf, stackStart, STAGES, stageFits, stageStart, startBuild, stepBack, TURN, type Arena, type Order, type Store } from "./stage-build.ts";
 import { stageAccount } from "./stage-account.ts";
 import { stageModel } from "./stage-model.ts";
+import { stageMeasure, type StageMeasure } from "./stage-measure.ts";
 import { playWalkSet } from "./walk-set.ts";
 
 export type StageDeps = {
@@ -49,6 +51,7 @@ const ICON = {
   trash: icon(`<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>`),
   zoomIn: icon(`<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/><path d="M8 11h6"/>`),
   zoomOut: icon(`<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M8 11h6"/>`),
+  measure: icon(`<path d="m11 7.601-5.994 8.19a1 1 0 0 0 .1 1.298l.817.818a1 1 0 0 0 1.314.087L15.09 12"/><path d="M16.5 21.174C15.5 20.5 14.372 20 13 20c-2.058 0-3.928 2.356-6 2-2.072-.356-2.775-3.369-1.5-4.5"/><circle cx="16" cy="7" r="5"/>`),
 };
 const button = (act: string, words: string, glyph = "", cls = "", off = false) =>
   `<button type="button" class="sb-btn ${cls}" data-act="${act}" aria-label="${esc(words)}" title="${esc(words)}"${off ? " disabled" : ""}>${glyph}<span>${esc(words)}</span></button>`;
@@ -90,6 +93,8 @@ export function mountStage(deps: StageDeps) {
   let redo: StudioDef[] = [];
   let picker: Picker | null = null;
   let test: { map: FloorMap; heat: HTMLCanvasElement; spot: [number, number] | null } | null = null;
+  /** Test it's measurement rig (stage-measure.ts), while it is out. */
+  let measure: StageMeasure | null = null;
   let sound: { ctx: AudioContext; pa: PaRoom; stop(): void } | null = null;
   /** What the outline in the view is of. */
   let outlined = "";
@@ -148,6 +153,11 @@ export function mountStage(deps: StageDeps) {
     if (placing) {
       if (key !== outlined) view.ghost(placing.kind === "stage" ? stageModel({ at: [0, 0], yaw: 0, w: placing.w, d: placing.d }) : paStack({ at: [0, 0], yaw: 0, rows: placing.rows }, undefined, SYSTEMS[roomRig(def).id].stack));
       view.ghostAt(...placing.at, placing.yaw);
+    } else if (measure) {
+      // the measurement mic on its tripod, where it stands
+      const at = measure.at();
+      view.ghost(at ? measure.tripod() : null);
+      if (at) view.ghostAt(at[0], at[1], 0);
     } else if (test?.spot) {
       // where you're listening from: a head on a pole
       const [x, z] = test.spot, y = floorAt(def, x, z), r = Math.max(0.25, Math.max(def.size.w, def.size.d) / 120);
@@ -177,11 +187,14 @@ export function mountStage(deps: StageDeps) {
     }
     const panel = q(".sb-test");
     panel.hidden = !test || !!placing;
-    if (test) {
+    panel.classList.toggle("sb-measure", !!measure);
+    if (test && measure) panel.innerHTML = measure.html();
+    else if (test) {
       const stats = floorStats(test.map.grid, (x, z) => !crowd || inZone(crowd.points, x, z));
       const spot = test.spot;
       panel.innerHTML = `<b>Across the ${crowd ? "crowd" : "floor"}</b><span>${stats.mean.toFixed(0)} dB average, ${stats.min.toFixed(0)} to ${stats.max.toFixed(0)} dB</span>
-        ${spot ? `<b>Where you stand</b><span>${mapAt(test.map, ...spot).toFixed(0)} dB, the stacks landing ${arrivalSpread(def, ...spot).toFixed(0)} ms apart</span>${sound ? button("quiet", "Stop listening") : button("listen", "Listen here")}` : `<span>Tap the floor to listen from there.</span>`}`;
+        ${spot ? `<b>Where you stand</b><span>${mapAt(test.map, ...spot).toFixed(0)} dB, the stacks landing ${arrivalSpread(def, ...spot).toFixed(0)} ms apart</span>${sound ? button("quiet", "Stop listening") : button("listen", "Listen here")}` : `<span>Tap the floor to listen from there.</span>`}
+        ${button("measure", "Measure", ICON.measure)}`;
     }
     q(".sb-why").textContent = why;
     q(".sb-counts").textContent = `${stacks} stack${stacks === 1 ? "" : "s"}${crowd ? ` · crowd ${crowd.m2} m² · cap ${crowd.cap}` : ""}`;
@@ -198,7 +211,7 @@ export function mountStage(deps: StageDeps) {
   // ---- changes ----
 
   /** Anything that changes the build ends the test: its map and its sound were of the build as it was. */
-  function endTest() { quiet(); test = null; }
+  function endTest() { quiet(); measure?.stop(); measure = null; test = null; }
 
   function change(e: Edit, note: string): boolean {
     if (!def) return false;
@@ -411,6 +424,8 @@ export function mountStage(deps: StageDeps) {
         return;
       }
       case "listen": if (test?.spot) listen(test.spot); return;
+      case "measure": quiet(); measure = stageMeasure(def!); show(); return;
+      case "m-done": measure?.stop(); measure = null; show(); return;
       case "quiet": quiet(); bars(); return;
       case "lock": open(`<h2>Lock in</h2><p>This freezes the build as it stands as an order, kept under Old.</p><label class="sb-name">Call it<input maxlength="60" value="${esc(openBuild(store)!.name)}"></label><div class="sb-foot">${button("locked", "Lock it in", ICON.lock, "sb-go")}</div>`); return;
       case "locked": {
@@ -427,6 +442,7 @@ export function mountStage(deps: StageDeps) {
       case "zoom-in": deps.view()?.orbit(0, 0, 0.8); return;
       case "zoom-out": deps.view()?.orbit(0, 0, 1.25); return;
       case "spin": deps.view()?.orbit(Math.PI / 2); return;
+      default: if (measure?.act(what, el)) bars();
     }
   }
   function turn(by: number) {
@@ -469,6 +485,13 @@ export function mountStage(deps: StageDeps) {
 
   function follow(e: PointerEvent) {
     const at = deps.view()?.toRoom(e);
+    // the measurement mic is carried while it's pressed: drawn as it goes, measured where it's let go
+    if (measure && press && at && !placing) {
+      const drawn = !!measure.at();
+      measure.carry(snap(at[0]), snap(at[1]));
+      if (drawn) deps.view()!.ghostAt(...measure.at()!, 0); else ghost();
+      return;
+    }
     if (!placing || !at || !def) return;
     const x = snap(Math.max(-def.size.w / 2, Math.min(def.size.w / 2, at[0]))), z = snap(Math.max(-def.size.d / 2, Math.min(def.size.d / 2, at[1])));
     if (x === placing.at[0] && z === placing.at[1]) return;
@@ -499,6 +522,12 @@ export function mountStage(deps: StageDeps) {
     const was = press; press = null;
     if (!was || e.type === "pointercancel" || !def) return;
     if (placing) { follow(e); set(); return; }
+    if (measure) {
+      const at = deps.view()?.toRoom(e);
+      why = at ? measure.drop(snap(at[0]), snap(at[1])) : measure.drop(Infinity, Infinity);
+      ghost();
+      return;
+    }
     if (was.moved) return;
     const view = deps.view()!, at = view.toRoom(e);
     if (test) {
@@ -561,7 +590,7 @@ export function mountStage(deps: StageDeps) {
           placing: placing ? { kind: placing.kind, at: placing.at, yaw: placing.yaw } : null,
           build: b ? { name: b.name, saves: b.saves.map((s) => s.note), size: def!.size, outdoor: !!def!.outdoor, stage: def!.stage ?? null, stacks: stacksOf(def!).map((s) => ({ at: s.at, yaw: s.yaw, rows: s.rows })) } : null,
           crowd: def && on ? crowdZone(def) : null,
-          test: test ? { ref: +test.map.ref.toFixed(1), spot: test.spot, listening: !!sound, heard: sound?.pa.state() ?? null } : null,
+          test: test ? { ref: +test.map.ref.toFixed(1), spot: test.spot, listening: !!sound, heard: sound?.pa.state() ?? null, measure: measure?.state() ?? null } : null,
           orders: store.orders.map((o) => ({ name: o.name, stacks: stacksOf(o.def).length })),
         };
       },

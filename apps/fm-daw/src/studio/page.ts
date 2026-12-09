@@ -26,7 +26,8 @@ import { footprint, gearPlace } from "./gear-wall.ts";
 import type { Side, SpotKind, StudioDef } from "./room.ts";
 import type { SplatFrame } from "./splat-frame.ts";
 import { ROOM_LIST } from "./rooms/index.ts";
-import { acoustics, BANDS, impulse, MATERIAL_IDS, MATERIALS, type Material, PLAIN, wallMaterial } from "./sound.ts";
+import { bassView } from "./bass-view.ts";
+import { acoustics, BANDS, bass, impulse, MATERIAL_IDS, MATERIALS, type Material, PLAIN, wallMaterial } from "./sound.ts";
 import { surface, wallSurface } from "./look.ts";
 import { POLY_KINDS } from "@rustybuns/models/polysynth";
 import { airAbsorption, GENERATOR_IDS, GROUNDS, gear as sheet, gearList, gearListText, powerPlan, PREMADES, rowsSize, speedOfSound, stackRows, SYSTEM_IDS, SYSTEMS, type Ground, type HeightMap } from "@rustybuns/gear";
@@ -613,7 +614,8 @@ function renderSound() {
     <div class="bands">${BANDS.map((b) => `<span>${b < 1000 ? b : `${b / 1000}k`}</span>`).join("")}</div>
     <p class="hint">${ac.space.volume.toFixed(0)} m³ of air.</p>
     <div class="row"><button class="go" id="clap" type="button">Clap at ${esc(spot?.id ?? "the middle")}</button>
-      <a class="button" id="walk" href="/jam.html?studio=${preset() ? encodeURIComponent(room.id) : "yours"}">Enter</a></div>`;
+      <a class="button" id="walk" href="/jam.html?studio=${preset() ? encodeURIComponent(room.id) : "yours"}">Enter</a></div>
+    ${room.outdoor ? "" : bassView(bass(room, spot, ac), `At ${spot?.label ?? "the middle"}`)}`;
   $("clap").addEventListener("click", () => clap());
 }
 

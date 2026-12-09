@@ -233,6 +233,8 @@ export const Journey = obj({
    * creature and where), a release (its creature, in region n) or a keeper beaten (section k of region n). Missing on a
    * save from before the recap, and until the first. */
   last: opt(obj({ kind: oneOf(["bound", "released", "keeper"] as const), id: opt(str(64)), where: opt(str(120)), n: opt(int(0, 64)), k: opt(int(0, SECTIONS)) })),
+  /** The guide steps the Book has shown on this journey, "track.step" (src/guides.ts): each shows once. Missing until the first. */
+  guides: opt(arr(str(40), 100, { drop: true })),
 });
 export type Journey = Of<typeof Journey>;
 
