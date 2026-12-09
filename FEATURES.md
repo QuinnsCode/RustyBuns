@@ -1186,6 +1186,17 @@ The Tour page "Wait, is that your robot?" is a jam with a robot drummer, a frien
 
 </details>
 
+### The Qollab Studio Tour: Built by a room full of agents
+
+The Tour page "Built by a room full of agents." shows how Qollab Studio is made: AI agents at desks, one pull request each, from the repo's real history. Watch the day the Tour was built on the office floor: a seat is taken when its PR opens, and the desk lights and drops onto main when it merges. Watch one real PR (#7546, the robot page) go green, check by check, until it merges at 9:39. Then see the engine under it all, the app on RustyBuns' packages on Bun and Vite, with real file counts. Drag the clock to any moment, or tap Hear it and the history plays as a tune: a tap for each PR that opens, a note for each check that passes, a chord for each merge. Then play what that PR shipped (the robot drummer) and the amp every room shares. The page ends at the public repo.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/room-of-agents.ts`. Its new Learn figure is `agent-floor` (`src/learn/figures/agent-floor.ts`). It holds a snapshot of the Tour PRs (workers, branches, open and merge times, lines, files) and #7546's check timings, read from GitHub on 2026-12-08, and the stack's file counts from `git ls-files` that day. Refresh them there when they get stale. Two stops are other figures: `bot-jam` and `amp-hear`.
+- Presets: `data-view="floor|checks|stack"` and `data-at` (the clock, 0 to 1). `data-state` reads `<view> <done>/<all>`. The journey test is `test/tour-room-of-agents.test.ts`.
+
+</details>
+
 ### Learn Explore: What's inside a part
 
 Learn's first Explore track, for kids to high school: five short lessons, each built round one toy you play with. Push electrons round a loop of wire and light a lamp. Put copper, silicon or plastic between a battery's ends and see which lets electrons through. Warm silicon, or swap in phosphorus or boron, and watch electrons and holes get loose. Light an LED the right way round, then turn it round and it stays dark. Turn up a drive pedal's diodes on a guitar-like wave and hear it distort. Short words, no formulas, every picture that is not to scale says so, and each lesson ends with "Want the real version?", a link to the full lesson it is the young twin of. No account needed.
