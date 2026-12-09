@@ -1491,6 +1491,16 @@ After you have walked a while, the Book speaks unasked, in blood ink that bleeds
 
 </details>
 
+### The Book teaches one thing at a time
+
+The first time something matters, the Book shows one short card about it: walking and running, the corner map, lit fires, the bog-light curtain, water and gorges, then moving and facing in a fight, the attack and the heavy, guarding, binding a worn-down beast, and what happens when your lead falls. Later it explains the line-up, sighting boards and letting a cryptid go. Each card shows once per journey. "Show me" rings the key or button, or turns the camera to the keeper. The Book's Guides chapter lists every step and shows any you have seen again.
+
+<details><summary>More</summary>
+
+- Mythic Masters keeps the steps in `content/guides.json` (checked by `GuideBook`) and picks the step with a pure `due` in `src/guides.ts`. The steps the journey has seen are on the save (`Journey.guides`). A card waits while the Book's chatter is speaking or the first fight's coach is up, and it holds the chatter off while you read. Settings > Controls > Book's guides turns them off.
+
+</details>
+
 ### Beasts that walk their own way
 
 An ape-like beast walks like an ape: low on bent knees, pitched forward, rolling side to side, its arms hanging to the ground ahead and swinging with its steps. The agropelter's long arms flop and trail like rubber hoses. A four-legged beast walks one foot at a time, trots on the diagonals when it speeds up, and gallops faster still. Each moves like the animal its legend draws on: a dog trots light and springy, a cat slinks low, a horse walks level with its head up, a heavy beast rolls onto each leg and rocks as it stands, and a dragon swings its spine side to side, its belly low. They fight that way too: a cat gathers low and pounces, a horse rears to strike down, a heavy beast's weight carries on past its blow and it gets up slowly, and a dragon's tail whips round against its bite. The jackalope and the wolpertinger bound like hares. Two-legged beasts move one of three ways: an upright one walks like a person, its shoulders turning against its hips and its arms swinging; a frog-like hopper pushes off and lands on both feet at once and springs from a deep crouch; and a long-legged one strides pitched forward and rears up to kick.

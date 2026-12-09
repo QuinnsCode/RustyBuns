@@ -65,6 +65,8 @@ import { stitchUrl } from "./stitch.ts";
 import { quill } from "./quill.ts";
 import { bleed } from "./bleed.ts";
 import { chatter, CHATTER, type Chatter, type Hold } from "./chatter.ts";
+import { ALL as GUIDE_STEPS, byKey, due, GUIDES, mark as markGuide, seen as guideSeen, type Cue as GuideCue, type Due, type Where as GuideWhere } from "./guides.ts";
+import { wearSkin } from "@rustybuns/util/skin";
 import { answer as answerBook, holdOf, lossBeats, momentFor, notesOf, signedOf, spendInk, tally, type Beat, type Ctx, type Moment } from "./book.ts";
 import { bookParty, type Seat } from "./book-party.ts";
 import { peek } from "@rustybuns/util/token";
@@ -764,6 +766,7 @@ const world = worldView(scene, camera, {
       }
       // A sighting board: the first visit takes its contract and plays the report; after that, where it stands.
       if (p.kind === "board") {
+        cue("board");
         const h = huntOf(p.id), st = stageOf(journey, p.id);
         if (!h) return;
         if (st === undefined) {
@@ -782,6 +785,7 @@ const world = worldView(scene, camera, {
         return (first ? "An old cabin. The door bars from inside, and nothing comes in after dark." : "The old cabin.") + night();
       }
       const fresh = lightFire(journey, p), mended = heal(journey); saveJourney();
+      cue("fire");
       fireAt = world.here();
       if (CAMPS.has(p.id)) sitAtCamp(p.id);
       else if (fresh) {
@@ -1252,7 +1256,7 @@ $("#starterCards").addEventListener("click", (e) => {
 });
 $("#setOut").addEventListener("click", () => begin(chosen));
 
-type Tab = "lineup" | "bestiary" | "regions" | "factions";
+type Tab = "lineup" | "bestiary" | "regions" | "factions" | "guides";
 let tab: Tab = "lineup", picked = -1, journalOpen = false;
 /** A release asked once and waiting for the second press that makes it so ("party:2", "journal:0"). */
 let letting: string | null = null;
@@ -1265,7 +1269,7 @@ const letGo = (from: "party" | "journal", i: number, can: boolean) => {
  * opening has it (#3747); a turned page, a folio or a shut book ends it (null), and every page after starts on the
  * Book's demand in one line, so the chapter starts at the top of the leaf. */
 let front: Tab | null | undefined;
-const TABS: [Tab, string][] = [["lineup", "Line-up"], ["bestiary", "Bestiary"], ["regions", "Regions"], ["factions", "Factions"]];
+const TABS: [Tab, string][] = [["lineup", "Line-up"], ["bestiary", "Bestiary"], ["regions", "Regions"], ["factions", "Factions"], ["guides", "Guides"]];
 /** A leaf of the tome swings over on its spine when you change chapter, the whole page you were reading on its front
  * and the next one's facing half on its back: forward from the right, back from the left (a phone's single page
  * turns from its left edge). */
@@ -1282,6 +1286,15 @@ function openJournal(open = !journalOpen) {
   pages.show(open ? $("#journal") : null);
   if (open) drawJournal(false);
   else if (front !== undefined) front = null;
+}
+/** The Book's Guides chapter: the three tracks, each step it has shown you with a replay mark, the rest still to come. */
+function guidesPage(j: Journey) {
+  const track = (t: (typeof GUIDES.tracks)[number]) => `<h2>${esc(t.title)}</h2><ol class="guides">${GUIDE_STEPS().filter((d) => d.track === t).map((d) => guideSeen(j, d.key)
+    ? `<li><b>${esc(d.step.title)}</b> <button data-guide="${esc(d.key)}" title="Show it again" aria-label="Show ${esc(d.step.title)} again">${icon("rotate-ccw")}</button></li>`
+    : `<li class="dim">${esc(d.step.title)} <small>when it matters</small></li>`).join("")}</ol>`;
+  const [travel, combat, play] = GUIDES.tracks;
+  const off = guidesOn ? "" : `<p class="dim">The guides are off. Turn them back on under Settings, Controls.</p>`;
+  return spread(track(travel!) + track(combat!), track(play!) + `<div class="book-says"><p>I teach one thing at a time, the first time you need it. Read it again here.</p>${off}</div>`);
 }
 /** Draws the open chapter (or the folio). An `edit` (a row moved, the quill's pick) rewrites only the lines that changed. */
 function drawJournal(edit = true) {
@@ -1302,6 +1315,7 @@ function drawJournal(edit = true) {
     soak(body, edit);
     return;
   }
+  if (tab === "guides") { letting = null; body.innerHTML = guidesPage(j); soak(body, edit); return; }
   if (tab === "lineup") {
     const row = (mm: Journey["party"][number], i: number) => {
       const c = creature(mm.id);
@@ -1484,6 +1498,8 @@ $("#journalTabs").addEventListener("click", (e) => {
 $("#journalBody").addEventListener("click", (e) => {
   const j = journey, el = e.target as HTMLElement, b = el.closest<HTMLButtonElement>("button[data-act]");
   if (!j) return;
+  const again1 = el.closest<HTMLElement>("[data-guide]")?.dataset.guide, d = again1 ? byKey(again1) : null;
+  if (d) { replayGuide = d; openJournal(false); return; }
   const go = el.closest<HTMLElement>("[data-go]")?.dataset.go;
   if (go) { journalNav(go === "back" ? "back" : go === "next" ? "right" : "left"); return; }
   const again = el.closest<HTMLElement>("[data-recall]")?.dataset.recall;
@@ -1954,6 +1970,7 @@ function duelOver(head: string, line: string) {
 /** The page facing a bind's note (compendium.ts `captureSheet`): the new creature against your line-up, the lead
  * first; a chip picks who it is set against. */
 function captured(foe: Creature, level: number, went: "party" | "journal") {
+  cue("bound");
   const j = journey!, mine = went === "party" ? j.party.slice(0, -1) : j.party;
   const vs = mine.map((m) => ({ name: creature(m.id).name, level: m.level, stats: asCreature(m).stats }));
   const sheet = Object.assign(document.createElement("div"), { className: "note paper capture-sheet" });
@@ -2036,6 +2053,7 @@ function tripOver(m: Match, bound: boolean, how: string) {
     const lost = tally(j, true), at = { n: t.region.n, regionId: t.region.id, down: creature(me.id).name };
     lossBeats(lost, left).some((b) => say(b, at));
     if (left) {
+      cue("fell");
       const up = creature(j.party[next]!.id);
       lines.push(`${esc(m.f[1].c.name)} still has ${Math.round(m.f[1].hp)} health. Send in your next creature to keep fighting, or run back to the world.`);
       go = `${icon("arrow-left-right")} Send in ${esc(up.name)}`;
@@ -2109,6 +2127,90 @@ function chatterFrame(dt: number) {
   const said = chat.tick({ dt, walked, hold }, chatterPace, () => (journey ? nextStep(journey).line : null));
   if (said) voice.say(said.line);
 }
+
+// --- the Book's guides (src/guides.ts, content/guides.json): one idea at a time, the first time it matters -------------
+// A cue is raised when something first happens; `due` picks the step, which shows only when the chatter is quiet, the
+// first fight's coach is done and nothing else holds the screen. Shown once per save; the Book's Guides page replays any
+// seen step. Settings > Controls > Book's guides turns them off (saved per browser, as the chatter is).
+const GUIDES_KEY = `${KEY}.guides`, GUIDE_SECS = 11, GUIDE_WALK = 60;
+let guidesOn = (() => { try { return localStorage.getItem(GUIDES_KEY) !== "off"; } catch { return true; } })();
+/** What has happened this session. A cue whose step never got shown before a reload is raised again when it recurs. */
+const cues = new Set<GuideCue>();
+const cue = (c: GuideCue) => { cues.add(c); };
+let guideUp: { d: Due; el: HTMLElement; left: number; where: GuideWhere } | null = null, replayGuide: Due | null = null;
+let guideWalk = 0, guideAt: { x: number; z: number } | null = null, guideLook = 0, fightT = 0, fightHp = 0;
+let keeperStones: ReturnType<typeof world.trails> | null = null;
+/** The next keeper's stone in the region you stand in, or null when its trail is walked. */
+function keeperStone() {
+  const j = journey;
+  if (!j) return null;
+  const { region } = world.pose(), t = (keeperStones ??= world.trails()).find((x) => x.n === region);
+  return t?.stones[cleared(j, region)] ?? null;
+}
+/** Rings a thing on screen for a moment (a concentric outline, never a scale): the corner map, the Book's button, a key cap. */
+function ringIt(el: Element | null) { if (!el) return; el.classList.remove("guide-ring"); void (el as HTMLElement).offsetWidth; el.classList.add("guide-ring"); setTimeout(() => el.classList.remove("guide-ring"), 2600); }
+function closeGuide() { guideUp?.el.remove(); guideUp = null; }
+function showGuide(d: Due, where: GuideWhere) {
+  closeGuide();
+  wearSkin();
+  const el = Object.assign(document.createElement("aside"), { className: `eq eq-coach mm-guide${where === "fight" ? " in-fight" : ""}` });
+  el.setAttribute("role", "status"); el.setAttribute("aria-live", "polite");
+  el.dataset.guide = d.key;
+  const kc = caps(...(d.step.keys ?? [])).map((k) => `<kbd>${esc(k)}</kbd>`).join("");
+  el.innerHTML = `<small>${esc(d.track.title)} · ${d.n} of ${d.of}</small><b>${esc(d.step.title)}</b><p>${kc ? `${kc} ` : ""}${esc(d.step.say)}</p>`
+    + `<span class="mm-guide-acts">${d.step.show && (d.step.show !== "keys" || kc) ? `<button type="button" data-g="show">${icon("binoculars")}Show me</button>` : ""}<button type="button" data-g="ok">Got it</button></span>`;
+  el.addEventListener("click", (e) => {
+    const g = (e.target as HTMLElement).closest<HTMLElement>("[data-g]")?.dataset.g;
+    if (g === "ok") closeGuide();
+    if (g !== "show") return;
+    const show = d.step.show, stone = show === "keeper" ? keeperStone() : null;
+    if (show === "keys") el.querySelectorAll("kbd").forEach(ringIt);
+    if (show === "map") ringIt(document.querySelector("#worldHud .map"));
+    if (show === "book") ringIt(document.querySelector("#openJournal"));
+    if (stone) world.face(stone.x, stone.z);
+  });
+  document.body.append(el);
+  guideUp = { d, el, left: GUIDE_SECS, where };
+  if (journey) { markGuide(journey, d.key); saveJourney(); }
+  chat.mark("guide");
+}
+/** One frame of the guides: raise what just happened, then show the step that is due, if the screen is free for it. */
+function guideFrame(dt: number) {
+  const j = journey, fighting = !!m && !m.over && !world.shown;
+  const busy = paused || journalOpen || !!talking || !!sheet || !!camp || director.holding || !cineEl.hidden || versusOn || params.has("duel");
+  const where: GuideWhere | null = busy ? null : fighting ? "fight" : world.shown && world.foe() >= 40 ? "world" : null;
+  // a card on screen waits, hidden, under the Book, a menu or a scene, and its time runs only while you can read it
+  if (guideUp) { chat.mark("guide"); guideUp.el.hidden = busy; if (!busy) guideUp.left -= dt; if (guideUp.left <= 0 || (where !== guideUp.where && !busy)) closeGuide(); return; }
+  if (!j || !keepJourney) return;
+  if (fighting && m) {
+    const me = m.f[mine];
+    if (fightT === 0) fightHp = me.hp;
+    fightT += dt;
+    cue("fight");
+    if (fightT > 5) cue("fought");
+    if (me.hp < fightHp - 1) cue("hurt");
+    if ((bindView(m)?.chance ?? 0) > 0) cue("worn");
+  } else fightT = 0;
+  if (world.shown && !fighting) {
+    cue("world");
+    const p = world.pose();
+    if (guideAt) guideWalk += Math.min(5, Math.hypot(p.x - guideAt.x, p.z - guideAt.z)) / STRIDE;
+    guideAt = { x: p.x, z: p.z };
+    if (guideWalk > GUIDE_WALK) cue("strode");
+    if ((guideLook -= dt) <= 0) {
+      guideLook = 1;
+      const st = keeperStone();
+      if (st && Math.hypot(st.x - p.x, st.z - p.z) < 30) cue("keeper");
+      if (world.ambient().water > 0.25) cue("water");
+      if (j.journal.length) cue("resting");
+      if (roomLeft(j) <= 1) cue("full");
+    }
+  } else guideAt = null;
+  if (!where || voice.speaking || (where === "fight" && coach.state().running)) return;
+  if (replayGuide && where === "world") { const d = replayGuide; replayGuide = null; showGuide(d, where); return; }
+  const d = due(j, cues, where, guidesOn);
+  if (d) showGuide(d, where);
+}
 let moveCardFor: "fight" | "hunt" | "world" | null = null;
 function drawMoveCard(where: "fight" | "hunt" | "world") {
   moveCardFor = where;
@@ -2164,7 +2266,13 @@ function layoutRows(pane: HTMLElement) {
   const talkRow = document.createElement("label");
   talkRow.append(Object.assign(document.createElement("span"), { className: "gc-lab", textContent: "Book chatter" }), talk);
   pane.append(talkRow);
-  return { sync: () => { presets(); box.checked = moveCardOn; talk.value = chatterPace; drawHints(); } };
+  // the Book's guides (src/guides.ts): one idea at a time, the first time it matters
+  const teach = Object.assign(document.createElement("input"), { type: "checkbox", checked: guidesOn, name: "bookGuides" });
+  teach.onchange = () => { guidesOn = teach.checked; if (!guidesOn) closeGuide(); try { localStorage.setItem(GUIDES_KEY, guidesOn ? "on" : "off"); } catch { /* this session only */ } };
+  const teachRow = document.createElement("label");
+  teachRow.append(Object.assign(document.createElement("span"), { className: "gc-lab", textContent: "Book's guides" }), teach);
+  pane.append(teachRow);
+  return { sync: () => { presets(); box.checked = moveCardOn; talk.value = chatterPace; teach.checked = guidesOn; drawHints(); } };
 }
 
 /** Your ground's colour, under the Account tab: the 64 as swatches, the ones friends in your room wear taken. */
@@ -2451,7 +2559,8 @@ function frame(now: number) {
   if (pending && !director.holding) { const p = pending; pending = null; finish(p.m, p.bound); }
   nextTalk();
   chatterFrame(dt);
-  const step = versusOn ? versus.link()?.step ?? null : null;
+  guideFrame(dt);
+  const step =versusOn ? versus.link()?.step ?? null : null;
   shareLair();
   // A fight against a friend never pauses: a menu open over it only stops your hands.
   if (m && live && !m.over && (step || ((!paused && !journalOpen) && !versusOn)) && !director.holding && !talking) {
@@ -2617,6 +2726,8 @@ Object.assign(window, {
     start: (a: string, b: string, skin = "stadium", watch = false) => start(a, b, skin, watch),
     /** The movement card: whether it shows, and the keys on it (`moveKeys(false)` switches it off as Settings does). */
     /** The Book's chatter on the trail: its pace (`chatter("often")` sets it as Settings does), steps and quiet owed, and whether it is speaking. */
+    /** The Book's guides: whether they are on, the step on screen, the cues raised, and the steps this save has seen. */
+    guides: (on?: boolean) => { if (on !== undefined) guidesOn = on; return { on: guidesOn, up: guideUp?.d.key ?? null, cues: [...cues], seen: journey?.guides ?? [] }; },
     chatter: (pace?: Chatter) => { if (pace) chatterPace = pace; return { pace: chatterPace, ...chat.state, speaking: voice.speaking }; },
     moveKeys: (on?: boolean) => { if (on !== undefined) moveCardOn = on; return { shown: !moveCard.hidden, on: moveCardOn, where: moveCardFor, keys: moveKeys(moveCardFor ?? "fight") }; },
     /** Hold these key codes or action ids (["KeyW", "KeyJ"] or ["forward", "light"]) in place of the keyboard; `null` gives it back. */

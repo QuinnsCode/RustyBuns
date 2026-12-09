@@ -16,7 +16,7 @@ test.skipIf(!chromePath())("on a phone each closed ribbon shows its own sewn emb
     await waitFor(tab, "the world", "!!mythicMasters.world.state()", 60_000);
     expect(await tab.eval<boolean>(`mythicMasters.journey.begin(["hodag", "squonk", "agropelter"])`)).toBe(true);
     await tab.eval("mythicMasters.journey.journal(true)");
-    await waitFor(tab, "the journal's ribbons", "document.querySelectorAll('#journalTabs .ribbon:not(.on) .ri').length === 3");
+    await waitFor(tab, "the journal's ribbons", "document.querySelectorAll('#journalTabs .ribbon:not(.on) .ri').length === 4");
     // the book swings open (page.ts swing): until it lies flat the ribbons are on a sheet turned edge-on, off the
     // screen; a fixed wait ran out before it did on a loaded runner
     await waitFor(tab, "the book to lie open", "[...document.querySelectorAll('#journal .paper')].every((p) => p.getAnimations().every((a) => a.playState === 'finished'))",
@@ -28,7 +28,7 @@ test.skipIf(!chromePath())("on a phone each closed ribbon shows its own sewn emb
       return { tab: b.dataset.tab, x: r.left, y: r.top, w: r.width, h: r.height };
     })`);
     expect(await tab.eval<number>("document.documentElement.scrollWidth")).toBeLessThanOrEqual(390);
-    expect(boxes.map((b) => b?.tab).sort()).toEqual(["bestiary", "factions", "regions"]);
+    expect(boxes.map((b) => b?.tab).sort()).toEqual(["bestiary", "factions", "guides", "regions"]);
 
     // each emblem as it is on screen, four times over: how much of it is pale thread, and a coarse picture of it
     const looks: { pale: number; picture: number[] }[] = [];

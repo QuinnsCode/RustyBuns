@@ -452,3 +452,18 @@ body:has(#hud[hidden]) .hud-chooser { display: none; }
 @keyframes bleed-drip { 0% { height: 0; opacity: 0; } 15% { opacity: 1; } 80% { height: 0.7em; opacity: 0.9; } to { height: 0.8em; opacity: 0; } }
 .still .bleed-line span { animation: none; opacity: 1; filter: none; transform: none; }
 .still .bleed-line span.drip::after, .still .bleed-thread { display: none; }
+
+/* The Book's guide card (src/guides.ts, #7567): the shared coach card, but it can be pressed (Show me, Got it), it sits
+   under the coach's place, and it has no side stripe. "Show me" rings the thing with a concentric outline, never a scale. */
+.eq-coach.mm-guide { pointer-events: auto; top: 84px; box-shadow: var(--ui-shadow); }
+.mm-guide p { margin: 0; }
+.eq.mm-guide kbd { margin-right: 4px; border: 1px solid currentColor; border-bottom-width: 1px; box-shadow: 0 1px 0 #0003; }
+.mm-guide-acts { display: flex; gap: 8px; justify-content: flex-end; }
+.mm-guide-acts button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border-radius: 999px; border: 1px solid currentColor; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.mm-guide-acts button svg { inline-size: 16px; block-size: 16px; }
+.guide-ring { outline: 3px solid #b0301f; outline-offset: 4px; animation: guide-ring 0.9s ease-in-out 3; }
+@keyframes guide-ring { 50% { outline-offset: 9px; outline-color: #b0301f00; } }
+@media (max-width: 600px) { .eq-coach.mm-guide { top: 158px; } }
+/* in a fight the Book's ink scrap (.gapnote) holds the top: the guide sits under it on a phone, at the bottom on a desk */
+.eq-coach.mm-guide.in-fight { top: auto; bottom: 64px; }
+@media (max-width: 600px) { .eq-coach.mm-guide.in-fight { top: 250px; bottom: auto; } }
