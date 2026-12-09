@@ -1,0 +1,59 @@
+// Add anything to a room (#7529, src/studio/addables.ts), in headless Chrome at a phone's, a tablet's and a laptop's
+// size: the logo menu's Add opens the catalog, a drum machine goes in as 3D and stands in the room, a QDAW screen goes
+// in as an app, and a click on that screen opens QDAW's full page.
+import { expect, setDefaultTimeout, test } from "bun:test";
+import { load, openTab, until } from "../../../scripts/chrome.ts";
+import { chrome, hasChrome, noDraws, useBrowser, vite } from "./browser-kit.ts";
+
+setDefaultTimeout(240_000); // slow: the jam room is a 3D scene, drawn in software on CI's runners, three times
+useBrowser();
+
+// a return visit: the key strip and the first-time card have had theirs (help.ts)
+const BEEN = `localStorage.setItem("qs-keystrip-seen", "1"); localStorage.setItem("qs-help-seen", "1")`;
+type Added = { key: string; id: string; form: string; at: [number, number] };
+
+for (const [name, w, h] of [["phone", 390, 844], ["tablet", 820, 1180], ["laptop", 1280, 800]] as const) {
+  test.skipIf(!hasChrome)(`at a ${name}'s size: Add a drum machine in 3D, a QDAW screen, and the screen opens QDAW`, async () => {
+    const tab = await openTab(chrome.cdp, { w, h });
+    const page = <T>(js: string) => tab.eval(js) as Promise<T>;
+    await noDraws(tab); // nothing here reads pixels
+    await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: BEEN });
+    try {
+      await load(chrome.cdp, tab, `${vite.url}jam.html?start=keys`, 0);
+      // ?start=keys makes a room of your own and replaces the page with its link (main.ts): press Enter on that page, not the one going away
+      await until(tab, `new URLSearchParams(location.search).has("room") && !!window.qjam && !!document.getElementById("play")`, "the room's own page", 60_000);
+      await page(`document.getElementById("play").click()`);
+      await until(tab, `qjam.state().you.seat === "keys"`, "sat at the keys", 60_000);
+      await page(`qjam.stand()`);
+      await until(tab, `qjam.state().you.seat === null`, "on your feet");
+
+      // the logo menu's Add opens the catalog
+      await page(`document.querySelector(".qs-logo-menu").click()`);
+      await until(tab, `qjam.screen().menu`, "the menu open");
+      await page(`document.querySelector('.qs-tile[data-tile="add"]').click()`);
+      await until(tab, `qjam.added().panel && !qjam.screen().menu`, "the Add panel");
+      expect(await page<boolean>(`document.getElementById("qs-add").getBoundingClientRect().right <= innerWidth`)).toBe(true);
+
+      // a drum machine in 3D: it stands in the room
+      await page(`document.querySelector('[data-add="drum-machine"] button').click()`);
+      await until(tab, `qjam.added().added.some((a) => a.id === "drum-machine" && a.form === "3d") && qjam.added().drawn === 1`, "the drum machine in the room");
+
+      // QDAW as a screen
+      await page(`document.querySelector('[data-add="qdaw-screen"] button').click()`);
+      await until(tab, `qjam.added().drawn === 2`, "the QDAW screen in the room");
+      const scr = (await page<{ added: Added[] }>(`qjam.added()`)).added.find((a) => a.id === "qdaw-screen");
+      expect(scr?.form).toBe("app");
+      await page(`document.querySelector("#qs-add .qs-add-close").click()`);
+      await until(tab, `!qjam.added().panel`, "the panel shut");
+
+      // face the screen and click it: QDAW's full page opens
+      const me = await page<{ x: number; z: number }>(`qjam.state().you`);
+      await page(`qjam.look(${Math.atan2(-(scr!.at[0] - me.x), -(scr!.at[1] - me.z))}, 0)`);
+      await until(tab, `!!qjam.addedOnScreen(${JSON.stringify(scr!.key)})`, "the screen in view");
+      const [x, y] = await page<[number, number]>(`qjam.addedOnScreen(${JSON.stringify(scr!.key)})`);
+      expect(await page<string>(`document.elementFromPoint(${x}, ${y})?.tagName ?? ""`), "nothing over the screen").toBe("CANVAS");
+      for (const type of ["mousePressed", "mouseReleased"]) await tab.call("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+      await until(tab, `location.pathname === "/desk"`, "QDAW open", 60_000);
+    } finally { await tab.close(); }
+  });
+}
