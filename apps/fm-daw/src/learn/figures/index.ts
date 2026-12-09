@@ -78,6 +78,8 @@ export const FIGURES = {
   "stack-stage": () => import("./stack-stage.ts"),
   // the Tour (#7509): a robot drummer (the desk's drum machine), a friend on bass and your pads, for "Wait, is that your robot?"
   "bot-jam": () => import("./bot-jam.ts"),
+  // the Tour (#7509): four friends from four places on the jam room's shared clock, for "Practice room"
+  "jam-clock": () => import("./jam-clock.ts"),
   "opamp-seesaw": () => import("./opamp-seesaw.ts"),
   "buffer-load": () => import("./buffer-load.ts"),
   "tone-bend": () => import("./tone-bend.ts"),

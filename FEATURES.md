@@ -1186,6 +1186,17 @@ The Tour page "Wait, is that your robot?" is a jam with a robot drummer, a frien
 
 </details>
 
+### The Qollab Studio Tour: Practice room
+
+The Tour page "Practice room." is four friends in one room from four places for an hour, with the jam room's shared clock shown live. You make the room, so your computer keeps the beat. Three friends walk in from across town, two cities over and over the sea, and each one's computer clock starts seconds off. You watch their pings travel and their error fall to a few milliseconds. Then a bar of clicks counts you in and the band plays. You pick how you hear the others: a loop late (on the beat, one loop behind), at the desk (the whole band lined up 150 ms behind) or as it comes (the far friend late). With the shared clock off, each friend counts from their own computer's time and the count-in lights scatter. The stops go through the invite link, joining, the count-in with and without the clock, the three ways to listen, and the studio's 3D room. The page ends in a practice room of your own, with no sign-in.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/practice-room.ts`. The hero and four stops are the Learn figure `jam-clock` (`src/learn/figures/jam-clock.ts`). Each friend runs a real `Clock` from `src/clock.ts` that pings yours over a pretend network (each place has its own trip time and wobble). How you hear them is `playAt`, `LISTENS` and `DESK_MS` from the same file. The seats and the hour are the guest tier's (`src/tiers.ts`), the count-in is `COUNT_IN` (`src/studio/jam-take.ts`), and the link is the door's own `roomId` and `inviteLink` (`src/studio/door.ts`). The last stop is `riff-five`.
+- Presets: `data-step` (`invite`, `join` or `play`), `data-listen` and `data-clock="off"`. `data-state` on the host reads back the step, the listening mode, the clock and the people in. `data-clock` says `alone`, `settling` or `settled`. The journey test is `test/tour-practice-room.test.ts`.
+
+</details>
+
 ### Learn Explore: What's inside a part
 
 Learn's first Explore track, for kids to high school: five short lessons, each built round one toy you play with. Push electrons round a loop of wire and light a lamp. Put copper, silicon or plastic between a battery's ends and see which lets electrons through. Warm silicon, or swap in phosphorus or boron, and watch electrons and holes get loose. Light an LED the right way round, then turn it round and it stays dark. Turn up a drive pedal's diodes on a guitar-like wave and hear it distort. Short words, no formulas, every picture that is not to scale says so, and each lesson ends with "Want the real version?", a link to the full lesson it is the young twin of. No account needed.
