@@ -1,6 +1,6 @@
 // What Q Amp's Analyse panel (analyse-panel.ts) and its worker (analyse-worker.ts) say to each other, read through
 // these guards at both ends, and the pedal an ask names, as a netlist. Plain data, no DOM.
-import type { Netlist } from "@rustybuns/gear/circuit";
+import type { Mod, Netlist } from "@rustybuns/gear/circuit";
 import { arr, int, num, obj, oneOf, opt, raw, rec, str, type Of } from "@rustybuns/util/guard";
 import { AMPS, PEDALS } from "../circuit/amps.ts";
 import { toneStack } from "../circuit/circuits.ts";
@@ -39,6 +39,7 @@ export const AnalyseReply = obj({
     transfer: obj({ vin: list(1000), vout: list(1000), hz: num(1, 1e5) }),
     harmonics: obj({ level: num(0, 10), db: list(20), thd: num(0, 1e9) }),
     thd: obj({ level: list(50), thd: list(50) }),
+    sweep: opt(obj({ at: arr(num(0, 1), 9), db: arr(list(200), 9) })),
     misses: int(0, Number.MAX_SAFE_INTEGER),
   })),
 });
@@ -62,6 +63,9 @@ export function askedNet(a: AnalyseAsk): Netlist {
   if (!def) throw new Error(`no pedal ${a.pedal}`);
   return def.net(a.drive, a.swaps ?? {}, changedJson(def.board, a.edits));
 }
+
+/** What moves the asked pedal's controls (Q Phase's LFO, Q Squeeze's envelope), at its knob: what the sweep holds still. */
+export const askedMods = (a: AnalyseAsk): Mod[] => PEDALS.find((p) => p.id === a.pedal)?.mods?.(a.drive) ?? [];
 
 /** What the panel caches a run by: the same pedal, knob, parts and level is the same answer. */
 export const askKey = (a: Omit<AnalyseAsk, "id">): string =>

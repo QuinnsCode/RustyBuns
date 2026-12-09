@@ -793,7 +793,7 @@ async function openAnalyse(id: string): Promise<boolean> {
   const def = PEDALS.find((p) => p.id === id);
   if (!def) return false;
   const drive = S.drive[id] ?? 5, swaps = S.swaps[id] ?? {}, mine = Object.keys(swaps).length + (edits[id]?.length ?? 0);
-  const held = def.mods ? ", its LFO or envelope held at rest" : "";
+  const held = def.mods ? ", its LFO or envelope swept rest to full" : "";
   await ui.analyse.open({ pedal: id, drive, swaps, edits: edits[id] }, def.name, `${def.knob ?? "Drive"} ${drive}${mine ? `, your ${mine} part change${mine > 1 ? "s" : ""}` : ", stock parts"}${held}`);
   return true;
 }

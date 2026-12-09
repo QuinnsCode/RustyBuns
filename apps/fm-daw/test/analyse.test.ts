@@ -1,12 +1,12 @@
 // Analyse (#7570): the numbers behind Q Amp's Analyse panel, on the circuit solver. The tone stack's sweep has its mid
 // scoop where guitar amps put it, silicon diodes clip Q Dist near ±0.6 V, and the worker's messages are read through
-// guards at both ends.
+// guards at both ends. Q Phase's sweep (#7615) moves its notches.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { check } from "@rustybuns/util/guard";
-import { analyse, response, transfer } from "../src/circuit/analyse.ts";
+import { analyse, HZ, response, transfer } from "../src/circuit/analyse.ts";
 import { PEDALS } from "../src/circuit/amps.ts";
 import { toneStack } from "../src/circuit/circuits.ts";
-import { AnalyseAsk, AnalyseReply, askKey, askedNet } from "../src/amp/analyse-ask.ts";
+import { AnalyseAsk, AnalyseReply, askKey, askedMods, askedNet } from "../src/amp/analyse-ask.ts";
 
 setDefaultTimeout(30_000);
 
@@ -58,4 +58,21 @@ test("an ask and a reply are read through their guards, and the wrong shape is t
   expect(check(AnalyseReply, { id: 3, result: { ...reply.result, thd: { level: "lots", thd: [] } } })).toBeNull();
   // the cache key is the pedal as played: a knob turn is a new run
   expect(askKey(a)).not.toBe(askKey({ ...a, drive: 6 }));
+});
+
+test("Q Phase's sweep moves its upper notch more than an octave from rest to full, and the reply carries it", () => {
+  const a = check(AnalyseAsk, { id: 4, pedal: "phase", drive: 5, level: 0.5 });
+  if (!a) throw new Error("the phase ask was turned away");
+  const result = analyse(askedNet(a), a.level, askedMods(a)), s = result.sweep;
+  if (!s) throw new Error("Q Phase came back without a sweep");
+  // The highest notch: a dip at least 10 dB under the curve's top.
+  const notch = (db: number[]) => {
+    const top = Math.max(...db);
+    return HZ.filter((_, i) => i > 0 && i < HZ.length - 1 && db[i]! < db[i - 1]! && db[i]! < db[i + 1]! && db[i]! < top - 10).at(-1) ?? 0;
+  };
+  const rest = notch(s.db[0]!), full = notch(s.db.at(-1)!);
+  expect(rest).toBeGreaterThan(0);
+  expect(full / rest).toBeGreaterThan(2);
+  expect(check(AnalyseReply, { id: 4, result })?.result?.sweep?.db).toHaveLength(s.at.length);
+  expect(check(AnalyseReply, { id: 4, result: { ...result, sweep: { at: s.at, db: "wide" } } })).toBeNull();
 });

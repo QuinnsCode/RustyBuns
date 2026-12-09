@@ -32,8 +32,8 @@ export interface AnalysePanel {
   /** Opens on `ask` (its name in the title, its knob in the note) and runs it if it isn't cached. */
   open(ask: Ask, name: string, note: string): Promise<void>;
   close(): void;
-  /** What a probe or a test reads: which pedal, how many plots are drawn, the readouts. */
-  state(): { open: boolean; pedal: string | null; busy: boolean; why: string; plots: PlotId[]; readouts: Record<PlotId, string> };
+  /** What a probe or a test reads: which pedal, how many plots are drawn, the readouts, how many sweep lines. */
+  state(): { open: boolean; pedal: string | null; busy: boolean; why: string; plots: PlotId[]; readouts: Record<PlotId, string>; sweep: number };
 }
 
 export function analysePanel(): AnalysePanel {
@@ -142,7 +142,7 @@ export function analysePanel(): AnalysePanel {
     state: () => {
       const readouts: Record<PlotId, string> = { response: "", transfer: "", harmonics: "", thd: "" };
       for (const c of cards) readouts[c.id] = c.readout.textContent ?? "";
-      return { open: !el.hidden, pedal: ask?.pedal ?? null, busy, why, plots: [...drawn], readouts };
+      return { open: !el.hidden, pedal: ask?.pedal ?? null, busy, why, plots: [...drawn], readouts, sweep: shown?.sweep?.db.length ?? 0 };
     },
   };
   return api;
@@ -202,18 +202,58 @@ const HZ_TICKS = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
 const niceStep = (span: number) => [1, 2, 5, 10, 20, 50, 100].find((s) => span / s <= 6) ?? 200;
 const ticks = (lo: number, hi: number, step: number) => { const out: number[] = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(Number(v.toFixed(6))); return out; };
 
+/** `a` to `b` by `k` (0 to 1), both `#rrggbb`; `b` as it is if either isn't. */
+const mix = (a: string, b: string, k: number): string => {
+  const rgb = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) : null);
+  const x = rgb(a), y = rgb(b);
+  if (!x || !y) return b;
+  return `rgb(${x.map((v, i) => Math.round(v + (y[i]! - v) * k)).join(", ")})`;
+};
+/** A sweep point's name in the key: rest, half, full, or how far along. */
+const sweepName = (t: number) => (t === 0 ? "rest" : t === 1 ? "full" : t === 0.5 ? "half" : `${Math.round(t * 100)}%`);
+
+/** The loudest (`sign` 1) or quietest (−1) frequency in 40 Hz to 15 kHz: a wah's peak, a phaser's notch. */
+const extreme = (hzs: readonly number[], db: readonly number[], sign: number) => {
+  let best = -1;
+  hzs.forEach((f, i) => { if (f >= 40 && f <= 15000 && (best < 0 || sign * (db[i]! - db[best]!) > 0)) best = i; });
+  return hzs[Math.max(best, 0)]!;
+};
+
 const PAINT: Record<PlotId, (p: Plot, r: Result) => void> = {
-  response(p, { response: r }) {
-    const top = Math.max(...r.db), lo = Math.max(Math.min(...r.db), top - 60);
+  response(p, { response: r, sweep: s }) {
+    const all = s ? s.db.flat() : r.db;
+    const top = Math.max(...all), lo = Math.max(Math.min(...all), top - 60);
     const step = niceStep(Math.max(top - lo, 12));
     p.x = { lo: 20, hi: 20000, log: true };
     p.y = { lo: Math.floor(lo / step) * step, hi: Math.ceil((top + 1) / step) * step };
+    // A swept pedal's key is one row along the top: room for it above the highest line.
+    while (s && (p.y.hi - top) / (p.y.hi - p.y.lo) < 0.12) p.y.hi += step;
     p.grid(HZ_TICKS, hz, ticks(p.y.lo, p.y.hi, step), (v) => `${v}`, "Hz", "dB");
     // Phase on its own scale, ±180° over the plot's height, faint and dashed: the gain is the line to read.
     p.line(r.hz, r.phase, p.c.dim, 1.25, [4, 4], { lo: -180, hi: 180 });
-    p.line(r.hz, r.db, p.c.accent);
-    p.label("gain", p.R - 4, p.T + 10, p.c.accent, "right");
-    p.label("phase (dashed, ±180°)", p.R - 4, p.T + 22, p.c.dim, "right");
+    if (!s) {
+      p.line(r.hz, r.db, p.c.accent);
+      p.label("gain", p.R - 4, p.T + 10, p.c.accent, "right");
+      p.label("phase (dashed, ±180°)", p.R - 4, p.T + 22, p.c.dim, "right");
+      return;
+    }
+    // A swept pedal (#7615): one gain line per point of its LFO or envelope, one clay in steps, pale at rest, the
+    // house clay halfway, deep at full, each named in the key. The phase is at rest.
+    const n = Math.max(1, s.db.length - 1);
+    const shade = s.db.map((_, i) => (i / n <= 0.5 ? mix(p.c.ink, p.c.accent, 0.3 + 1.4 * (i / n)) : mix(p.c.accent, "#000000", 0.6 * (i / n - 0.5))));
+    s.db.forEach((db, i) => p.line(r.hz, db, shade[i]!, 2));
+    const key = [...s.at.map((t, i) => ({ text: sweepName(t), colour: shade[i]!, dash: [] as number[] })), { text: "phase at rest", colour: p.c.dim, dash: [3, 3] }];
+    let x = p.R - 4;
+    const y = p.T + 8;
+    p.font(10, 600);
+    for (const k of key.reverse()) {
+      const w = p.ctx.measureText(k.text).width;
+      p.label(k.text, x, y + 3, k.colour, "right");
+      x -= w + 4;
+      p.ctx.save(); p.ctx.strokeStyle = k.colour; p.ctx.lineWidth = 2; p.ctx.setLineDash(k.dash);
+      p.ctx.beginPath(); p.ctx.moveTo(x - 12, y); p.ctx.lineTo(x, y); p.ctx.stroke(); p.ctx.restore();
+      x -= 22;
+    }
   },
   transfer(p, { transfer: t }) {
     const peak = Math.max(0.1, ...t.vout.map(Math.abs)) * 1.15;
@@ -254,7 +294,19 @@ const PAINT: Record<PlotId, (p: Plot, r: Result) => void> = {
 };
 
 const READOUT: Record<PlotId, (r: Result) => string> = {
-  response: ({ response: r }) => {
+  response: ({ response: r, sweep: s }) => {
+    if (s && s.db.length > 1) {
+      const first = s.db[0]!, last = s.db[s.db.length - 1]!;
+      const k = r.hz.findIndex((f) => f >= 1000), swing = Math.max(...s.db.map((db) => db[k]!)) - Math.min(...s.db.map((db) => db[k]!));
+      const level = `${swing.toFixed(1)} dB at 1 kHz`;
+      // A flat line (Q Trem's shunt) has nothing to follow but its level. A curve that falls away at both ends
+      // (a wah) has a peak to follow; otherwise (a phaser) a dip.
+      if (!s.db.every((db) => Math.max(...db) - Math.min(...db) > 3)) return `The sweep moves the level ${level}.`;
+      const at = (f: number) => first[r.hz.findIndex((x) => x >= f)]!, top = Math.max(...first);
+      const sign = at(40) < top - 6 && at(15000) < top - 6 ? 1 : -1, what = sign > 0 ? "peak" : "dip";
+      const a = extreme(r.hz, first, sign), b = extreme(r.hz, last, sign);
+      return a !== b ? `The sweep moves the ${what} from ${hz(a)} Hz at rest to ${hz(b)} Hz at full, and the level ${level}.` : `The sweep moves the level ${level}.`;
+    }
     const i = r.db.indexOf(Math.max(...r.db)), j = r.db.indexOf(Math.min(...r.db));
     return `Loudest ${signed(r.db[i]!)} dB at ${hz(r.hz[i]!)} Hz, quietest ${signed(r.db[j]!)} dB at ${hz(r.hz[j]!)} Hz.`;
   },
