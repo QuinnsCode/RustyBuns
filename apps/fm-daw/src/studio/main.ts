@@ -110,7 +110,7 @@ import { Keys, Kit, lowC, partOf, type Part } from "./played.ts";
 import { drumKit } from "@rustybuns/models/drums";
 import { GuitarLine, askIce } from "./guitar-line.ts";
 import { openRack } from "../rack/open.ts";
-import { fadeSlice, mountTune } from "./hear.ts";
+import { fadeSlice, mountTune, stageMix, stageSpl } from "./hear.ts";
 import { mountSocial } from "./social.ts";
 import type { ToWorklet } from "../engine/messages.ts";
 import { PaLine } from "./pa-line.ts";
@@ -325,8 +325,17 @@ const roomTubes = new RoomTubes();
  *  plays on the main one; out on grounds with several, the walk-through plays each its own test set (#6622). */
 const stagesPa = stagePas(def);
 const tubeSpeakers = paSpeakers(stagesPa[0]!);
+const stageSpeakers = stagesPa.map(paSpeakers);
 /** Tuned in to a stage (hear.ts): its set heard as from its floor's middle, wherever you stand, and the others silent. */
-const tune = mountTune(stagesPa.map(paSpeakers));
+const tune = mountTune(stageSpeakers);
+/** Out of tune on grounds with several stages, each stage's share of what you hear by its level where you stand (#7574). */
+let mixAt = { x: Infinity, z: Infinity, shares: stagesPa.map(() => 1) };
+/** Each stage's share at `me`: worked out again once you've moved half a metre, so standing still costs nothing. */
+function stageShares(me: { x: number; z: number }): number[] {
+  if (stagesPa.length < 2 || tune.on() !== null) return stagesPa.map(() => 1);
+  if (Math.hypot(me.x - mixAt.x, me.z - mixAt.z) >= 0.5) mixAt = { x: me.x, z: me.z, shares: stageMix(stageSpeakers.map((sp) => stageSpl(sp, me))).map((g, i) => (stageSpeakers[i]!.length ? g : 1)) }; // a stage with no stacks plays everywhere, as it always has
+  return mixAt.shares;
+}
 addEventListener("pointerdown", () => roomTubes.pressed(), true);
 addEventListener("keydown", () => roomTubes.pressed(), true);
 // a key brings a lesson guide's view straight home (guide-cam.ts)
@@ -855,9 +864,12 @@ let myCard: CardInput | null = null;
 /** Each guitar through its track's amp, at your mutes, where its player stands; you, where you are. */
 function hearGuitars() {
   // a set on the PA follows your mutes and the leader's, as a guitar does
+  const shares = stageShares(jam.me);
   [paRoom, ...farStages].forEach((r, i) => {
     const ears = tune.ears(jam.me, i);
-    r?.mute(!ears);
+    // the grounds is one sound field (#7574): the louder stage where you stand wins, the others bleed under it
+    r?.share(shares[i] ?? 1);
+    r?.mute(!ears || shares[i] === 0);
     if (ears) r?.listen(ears.x, ears.z, ears.yaw);
   });
   nightAir?.listen(jam.me.x, jam.me.z, mutes.room, musicOn());
@@ -2606,8 +2618,9 @@ const harness = {
     gear: atWall.state(jam), lanterns: lit.state(jam), venue: venue.state, levels: harness.levels(),
     /** The PA as planned (the same boxes as the builder's qrooms.pa().sources), the walk-through, and each stack as heard here. */
     pa: { stacks: rigStacks(def), sources: paBoxes(def), walk: walking, testSet: !!walkSet, heard: paRoom?.state() ?? null,
-      /** Each stage's PA, the main one first (#6622): whether it's silent now (tuned in to another) and its stacks as heard here. */
-      stages: [paRoom, ...farStages].map((r) => ({ muted: r?.muted() ?? false, heard: r?.state() ?? null })), tuned: tune.on() } }),
+      /** Each stage's PA, the main one first (#6622): whether it's silent now (tuned in to another), its share of the
+       *  grounds here in dB (0 for the one you're tuned in to or alone; #7574) and its stacks as heard here. */
+      stages: [paRoom, ...farStages].map((r) => ({ muted: r?.muted() ?? false, mix: r ? +(20 * Math.log10(Math.max(r.shared(), 1e-6))).toFixed(1) : 0, heard: r?.state() ?? null })), tuned: tune.on() } }),
   /** What you hear (levels.ts): MUSIC and CROWD as set and as their buses play, each person's level, and each of their lines as heard now. */
   levels: () => {
     const ears = tune.ears(jam.me), at = ears ? roomLevel(tubeSpeakers, ears) : 0, peers = [...jam.others.keys()];
