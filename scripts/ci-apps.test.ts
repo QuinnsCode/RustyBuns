@@ -77,6 +77,14 @@ test("a packages/ change runs the apps whose imports reach the changed file, how
   for (const [file, users] of cases) expect([file, packageUsers([file], root).sort()]).toEqual([file, users]);
 });
 
+// #7481: a PR that changed scripts/ci-test-count.ts ran only codeSplitter's lanes, and agent-office's checks test,
+// which imports it, went red on main. A root script counts as shared code for the apps that import it.
+test("a change to a root script runs the apps whose tests import it", () => {
+  expect(packageUsers(["scripts/ci-test-count.ts"])).toContain("agent-office");
+  expect(packageUsers(["scripts/ci-test-count.ts"])).not.toContain("fm-daw"); // only its dev tools reach it
+  expect(packageUsers(["scripts/README.md"])).toEqual([]);
+});
+
 // The issue's own check, on this repo.
 test("a change to the shared human model runs Park Hide & Seek", () => {
   expect(packageUsers(["packages/models/src/human.ts"])).toContain("park-hide-seek");
