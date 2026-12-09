@@ -2188,9 +2188,10 @@ function binPieces(id: GearId, bin: BinSheet): Record<string, Build> {
     const ex = inner - s * 0.002, dx = s * (t / 2 + 0.002), nar = cw * 0.3;
     chans.pieces.push(panel(ex, ex - s * nar), panel(dx, dx + s * nar));
     // the brace across the channels: one thin flat strap each side of the divider, rising gently from the divider
-    // outward, so the pair reads as the photo's shallow V high in the middle; no straight bars or struts in view
+    // outward, so the pair reads as the photo's shallow V high in the middle; no straight bars or struts in view. It
+    // sits just in front of the inner panels, so both arms run unbroken into the divider and meet there as one V
     const vs = mm(bin.trayW) * 0.36, va = 0.19, vl = vs / Math.cos(va), vy = t + ih * 0.6;
-    chans.pieces.push(box("violet", [vl, 0.012, 0.05], [s * (t / 2 + vs / 2), vy + vs * Math.tan(va) / 2, zb + d * 0.42], { rot: [0, 0, s * va] }));
+    chans.pieces.push(box("violet", [vl, 0.012, 0.05], [s * (t / 2 + vs / 2), vy + vs * Math.tan(va) / 2, zl + 0.03], { rot: [0, 0, s * va] }));
   }
   // the access lids with their kidney handles, the locator recesses and feet, the connector panel
   for (const s of [-1, 1]) {
