@@ -47,3 +47,28 @@
 #room-clock { top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); color: var(--qs-main-text); box-shadow: inset 0 0 0 1px var(--qs-main); }
 @media (max-width: 640px) { #room-clock { top: calc(70px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); } }
 @media (max-width: 520px) { .qs-panel { padding: 12px; } .qs-panel .qs-tile, .qs-panel #sources-open.qs-tile, .qs-panel #desk-open.qs-tile, .qs-panel #decks-open.qs-tile { width: 60px; height: 56px; } }
+
+/* Add (add-panel.ts, #7529): the catalog over the room, each card's 3D / App, and what's in the room with a remove */
+.qs-add { position: fixed; z-index: 40; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(640px, calc(100vw - 20px)); max-height: calc(100dvh - 40px);
+  overflow: auto; padding: 16px; border-radius: 18px; background: var(--qs-panel); color: var(--qs-text); box-shadow: inset 0 0 0 1px var(--qs-line), 0 18px 48px rgb(0 0 0 / .35); font: 500 14px var(--q-thin, sans-serif); }
+.qs-add[hidden] { display: none; }
+.qs-add-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.qs-add h2 { margin: 0; font: 700 18px var(--q-thick, sans-serif); }
+.qs-add h3 { margin: 14px 0 8px; font: 700 13px var(--q-thin, sans-serif); color: var(--qs-soft); letter-spacing: .04em; text-transform: uppercase; }
+.qs-add button { cursor: pointer; font: inherit; color: inherit; border: 0; }
+.qs-add-close, .qs-add-rm { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--qs-bg); box-shadow: inset 0 0 0 1px var(--qs-line); }
+.qs-add-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.qs-add-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 84px; padding: 8px; border-radius: 12px; background: var(--qs-bg); box-shadow: inset 0 0 0 1px var(--qs-line); text-align: center; }
+.qs-add-card:has(.qs-add-one) { padding: 0; }
+.qs-add-one { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 84px; padding: 8px; border-radius: 12px; background: none; }
+.qs-add-one:is(:hover, :focus-visible), .qs-add-form:is(:hover, :focus-visible), .qs-add-close:is(:hover, :focus-visible), .qs-add-rm:is(:hover, :focus-visible) { box-shadow: inset 0 0 0 2px var(--qs-main); outline: none; }
+.qs-add-name { font-weight: 600; font-size: 13px; line-height: 1.2; }
+.qs-add-forms { display: flex; gap: 6px; }
+.qs-add-form { min-width: 48px; height: 30px; padding: 0 10px; border-radius: 999px; background: var(--qs-main); color: var(--qs-on-main) !important; font-weight: 700 !important; }
+.qs-add-form[data-form="app"] { background: var(--qs-accent); color: var(--qs-on-accent) !important; }
+.qs-add-said { min-height: 1.2em; margin: 10px 0 0; color: var(--qs-soft); }
+.qs-add-said.bad { color: var(--qs-main-text); }
+.qs-add ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.qs-add li { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 10px; border-radius: 12px; background: var(--qs-bg); box-shadow: inset 0 0 0 1px var(--qs-line); }
+.qs-add li span { flex: 1; }
+@media (max-width: 520px) { .qs-add { padding: 12px; } .qs-add-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

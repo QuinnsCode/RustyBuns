@@ -107,6 +107,8 @@ export function opNeeds(op: Op): Can {
   // the studio moves everyone in the sesh: the leader's call
   if (op.t === "studio" || op.t === "rig" || op.t === "setup") return "lead";
   if (op.t === "lights") return "lights";
+  // what stands in the room (studio/addables.ts): anyone playing may put a thing in or take one away
+  if (op.t === "added") return "play";
   if (op.t === "param" && MIX_PARAMS.includes(op.i)) return "mix";
   if (op.t === "track" || op.t === "eq" || op.t === "eqAuto" || op.t === "eqPhase" || op.t === "amp" || op.t === "desk" || op.t === "crossover") return "mix";
   if (op.t === "global" && op.bpm === undefined && op.swing === undefined && op.bars === undefined) return "mix";

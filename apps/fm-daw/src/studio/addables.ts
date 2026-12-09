@@ -1,0 +1,86 @@
+// What you can add to a Qollab Studio room (#7529, part of #7527): one catalog, each thing with its name, its Lucide
+// icon and its forms. `3d` stands a model in the room in front of you (added-3d.ts draws it); `app` stands a screen
+// there that opens the app's full page. What's added is the sesh's (`Project.added`, the `added` edit), so everyone in
+// the room sees it and anyone playing can take it away again. Every thing is open to everyone for now (tiers later).
+// Pure and light, guards only: project.ts, the join (src/join-picks.ts uses these ids) and the World all read it.
+import { arr, num, obj, oneOf, str, type Of } from "@rustybuns/util/guard";
+import type { PathId } from "../paths.ts";
+import { ROOM_M } from "../studio.ts";
+
+/** Every thing's id, the join's checklist ids (src/join-picks.ts PICKS). */
+export const ADDABLE_IDS = [
+  "drum-machine", "sampler", "keys", "bass-synth", "kit", "decks", "speaker-stack", "amp-pedals", "synth-wall",
+  "mixing-desk", "monitors", "mic", "qdaw-screen", "qamps-screen", "qdjs-screen", "planner-screen", "cameras-lights",
+] as const;
+export type AddableId = (typeof ADDABLE_IDS)[number];
+export const FORMS = ["3d", "app"] as const;
+export type Form = (typeof FORMS)[number];
+
+/** The page a screen opens: one of the apps (its href carries the room along, curate.ts appLink) or a page of its own. */
+export interface AppScreen { name: string; path?: PathId; href: string }
+export interface Addable {
+  id: AddableId;
+  name: string;
+  /** A Lucide icon's name, as amp/icons.ts draws it. */
+  icon: string;
+  /** What it stands as in 3D, when it can: added-3d.ts builds the model. */
+  model?: true;
+  /** The app its screen opens, when it can be a screen. */
+  app?: AppScreen;
+}
+
+const QDAW: AppScreen = { name: "QDAW", path: "daw", href: "/desk" };
+const QAMPS: AppScreen = { name: "Q Amps", path: "amps", href: "/amp.html" };
+const QDJS: AppScreen = { name: "QDJs", path: "instruments", href: "/decks.html" };
+
+export const ADDABLES: Record<AddableId, Addable> = {
+  "drum-machine": { id: "drum-machine", name: "Drum machine", icon: "keyboard", model: true },
+  sampler: { id: "sampler", name: "Sampler", icon: "audio-waveform", model: true },
+  keys: { id: "keys", name: "Keys", icon: "keyboard-music", model: true },
+  "bass-synth": { id: "bass-synth", name: "Bass synth", icon: "waves", model: true },
+  kit: { id: "kit", name: "Drum kit", icon: "circle-dot", model: true },
+  decks: { id: "decks", name: "Decks", icon: "disc-3", model: true, app: QDJS },
+  "speaker-stack": { id: "speaker-stack", name: "Speaker stack", icon: "speaker", model: true },
+  "amp-pedals": { id: "amp-pedals", name: "Guitar amp and pedals", icon: "guitar", model: true, app: QAMPS },
+  "synth-wall": { id: "synth-wall", name: "Synth wall", icon: "circuit-board", model: true, app: { name: "The gear room", href: "/studio.html" } },
+  "mixing-desk": { id: "mixing-desk", name: "Mixing desk", icon: "sliders-horizontal", model: true, app: QDAW },
+  monitors: { id: "monitors", name: "Studio monitors", icon: "volume-2", model: true },
+  mic: { id: "mic", name: "Mic", icon: "mic", model: true },
+  "qdaw-screen": { id: "qdaw-screen", name: "QDAW screen", icon: "chart-column", app: QDAW },
+  "qamps-screen": { id: "qamps-screen", name: "Q Amps screen", icon: "power", app: QAMPS },
+  "qdjs-screen": { id: "qdjs-screen", name: "QDJs screen", icon: "headphones", app: QDJS },
+  "planner-screen": { id: "planner-screen", name: "Event Planner screen", icon: "calendar", app: { name: "Event Planner", path: "planner", href: "/rooms.html" } },
+  "cameras-lights": { id: "cameras-lights", name: "Cameras and lights", icon: "camera", model: true },
+};
+
+/** A thing's forms, 3D first. */
+export const formsOf = (a: Addable): Form[] => [...(a.model ? ["3d" as const] : []), ...(a.app ? ["app" as const] : [])];
+
+/** At most this many things added to one room: the oldest goes when there'd be more. */
+export const MAX_ADDED = 24;
+
+/** One thing added to the room: which, as what, where it stands (x, z in metres) and the way its front faces (yaw 0 faces -z). */
+export const Added = obj({
+  /** Its own name in the room, so taking one away takes that one. */
+  key: str(32, { re: /^[a-z0-9-]+$/ }),
+  id: oneOf(ADDABLE_IDS),
+  form: oneOf(FORMS),
+  at: arr(num(-ROOM_M, ROOM_M), 2, { min: 2 }),
+  yaw: num(-Math.PI * 2, Math.PI * 2),
+});
+export type Added = Of<typeof Added>;
+export const AddedList = arr(Added, MAX_ADDED, { drop: true });
+
+/** The thing a few words name ("drum machine", "QDAW", "amp"), or null: Cmd+K's "add <thing>". */
+export function addableNamed(words: string): Addable | null {
+  const w = words.toLowerCase().replace(/^\s*add\s+/, "").replace(/\b(a|an|the|screen|in 3d|as an app)\b/g, " ").replace(/\s+/g, " ").trim();
+  if (!w) return null;
+  const all = ADDABLE_IDS.map((id) => ADDABLES[id]);
+  return all.find((a) => a.id === w || a.name.toLowerCase() === w)
+    ?? all.find((a) => a.app?.name.toLowerCase() === w && !a.model)
+    ?? all.find((a) => a.name.toLowerCase().includes(w) || a.id.includes(w.replace(/ /g, "-")))
+    ?? null;
+}
+
+/** The form a thing goes in as when none was picked: its 3D model if it has one, else its screen. */
+export const firstForm = (a: Addable, want?: Form): Form => (want && formsOf(a).includes(want) ? want : formsOf(a)[0]!);

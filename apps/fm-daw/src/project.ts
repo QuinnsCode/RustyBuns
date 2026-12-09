@@ -13,6 +13,7 @@ import { ClipGuard, MAX_CLIPS, MAX_TAKES, MIN_CLIP_FRAMES, TAKE_RATE, TakeBytesG
 import { ROOM_M } from "./studio.ts";
 import { TierNameGuard, type Session } from "./tiers.ts";
 import { Instrument, MAX_MADE } from "./studio/made.ts";
+import { Added, AddedList } from "./studio/addables.ts";
 import { cleanAvatar, type Avatar } from "@rustybuns/util/avatar";
 import { SYSTEM_IDS, TOPS_ON, type SystemId, type TopsOn } from "@rustybuns/gear";
 import { Studio } from "./studio/builder.ts";
@@ -75,7 +76,7 @@ export interface TrackDoc {
  * master: the room's level, dB (MASTER_MIN to 0), on top of each listener's own; set from the remote (src/remote/), only there below 0. A bounce leaves it out.
  * song: song mode (src/song.ts), the loop as a chain of patterns, bars × chain slots long; only there when on.
  */
-export interface Project { v: 1; bpm: number; swing: number; space: number; squash: number; master?: number; eq: EqDoc; eqAuto?: Lane[]; eqLinear?: boolean; bars: number; tracks: TrackDoc[]; instruments?: Instrument[]; desk?: SeshDesk; studio?: string; rig?: SystemId; tops?: Tops; crossover?: Amps; built?: StudioDef; lights?: StageLights; song?: Song }
+export interface Project { v: 1; bpm: number; swing: number; space: number; squash: number; master?: number; eq: EqDoc; eqAuto?: Lane[]; eqLinear?: boolean; bars: number; tracks: TrackDoc[]; instruments?: Instrument[]; desk?: SeshDesk; studio?: string; rig?: SystemId; tops?: Tops; crossover?: Amps; built?: StudioDef; lights?: StageLights; song?: Song; added?: Added[] }
 /** The PA's amp channels as set, and which boxes' they are. */
 export type Amps = { rig: string; bands: ChannelDsp[] };
 
@@ -115,6 +116,8 @@ export type Op =
   | { t: "setup"; tops: Tops }
   /** The room's light desk as it's set now (src/studio/stage-lights.ts): for whoever holds the lights grant. */
   | { t: "lights"; lights: StageLights }
+  /** What the room has added to it (studio/addables.ts) as it is now: a thing put in, or one taken away. */
+  | { t: "added"; added: Added[] }
   /** The PA's amp channels (an amp's DSP moved, mix), or null to put them back to the preset. */
   | { t: "crossover"; amps: Amps | null }
   /** Song mode: the patterns each slot plays (the first time, the loop as it is becomes pattern A), or null to leave it (the notes stay). */
@@ -225,13 +228,14 @@ const bad = (why: string): never => { throw new Bad(why); };
 const CHANNELS = (v: unknown): ChannelDsp[] => readChannels(v) ?? bad("amp channels");
 const AMPS = obj({ rig: str(200), bands: CHANNELS });
 const ampsOf = (v: unknown): { crossover?: Amps } => { const a = check(AMPS, v); return a ? { crossover: a } : {}; };
-const PROJECT = obj({ crossover: raw, tracks: arr(raw, TRACKS, { min: 1 }), bars: raw, bpm: num(40, 240, 120), swing: num(0, 0.6, 0), space: num(0, 1, 0), squash: num(0, 1, 0), master: num(MASTER_MIN, 0, 0), eq: raw, eqAuto: raw, eqLinear: bool(false), instruments: raw, desk: raw, studio: raw, rig: raw, tops: raw, built: raw, lights: raw, song: raw });
+const PROJECT = obj({ crossover: raw, tracks: arr(raw, TRACKS, { min: 1 }), bars: raw, bpm: num(40, 240, 120), swing: num(0, 0.6, 0), space: num(0, 1, 0), squash: num(0, 1, 0), master: num(MASTER_MIN, 0, 0), eq: raw, eqAuto: raw, eqLinear: bool(false), instruments: raw, desk: raw, studio: raw, rig: raw, tops: raw, built: raw, lights: raw, song: raw, added: raw });
 /** A studio's id, as the rooms name them. */
 const STUDIO_ID = (v: unknown) => (typeof v === "string" && /^[a-z0-9-]{1,64}$/.test(v) ? v : bad("a studio id"));
 const studioOf = (v: unknown): { studio?: string } => { const id = check(STUDIO_ID, v); return id ? { studio: id } : {}; };
 const builtOf = (v: unknown): { built?: StudioDef } => { const b = check(Studio, v); return b ? { built: b } : {}; };
 const rigOf = (v: unknown): { rig?: SystemId } => { const id = check(oneOf(SYSTEM_IDS), v); return id ? { rig: id } : {}; };
 const lightsOf = (v: unknown): { lights?: StageLights } => { const l = check(StageLights, v); return l ? { lights: l } : {}; };
+const addedOf = (v: unknown): { added?: Added[] } => { const a = check(AddedList, v ?? []); return a?.length ? { added: a } : {}; };
 const setupOf = (v: { tops?: unknown }): { tops?: Tops } => { const t = check(oneOf(TOPS), v.tops); return t ? { tops: t } : {}; };
 
 export function sanitize(x: unknown): Project | null {
@@ -242,7 +246,7 @@ export function sanitize(x: unknown): Project | null {
   const tracks = [...p.tracks, ...Array.from({ length: TRACKS - p.tracks.length }, () => ({ kind: "synth" }))];
   const eq = sanitizeEq(p.eq);
   const song = songOf(p.song, bars).song;
-  const out: Project = { v: 1, bpm: p.bpm, swing: p.swing, space: p.space, squash: p.squash, ...masterOf(p.master), eq, ...eqAutoOf(sanitizeEqAuto(p.eqAuto, beats, eq)), ...linearOf(p.eqLinear), bars, tracks: fitTakes(tracks.map((v, ti) => track(v, ti, beats))), ...madeOf(arr(Instrument, MAX_MADE, { drop: true })(p.instruments ?? [])), ...deskOf(check(SeshDesk, p.desk) ?? emptySeshDesk()), ...studioOf(p.studio), ...rigOf(p.rig), ...setupOf(p), ...ampsOf(p.crossover), ...builtOf(p.built), ...lightsOf(p.lights), ...songOf(p.song, bars) };
+  const out: Project = { v: 1, bpm: p.bpm, swing: p.swing, space: p.space, squash: p.squash, ...masterOf(p.master), eq, ...eqAutoOf(sanitizeEqAuto(p.eqAuto, beats, eq)), ...linearOf(p.eqLinear), bars, tracks: fitTakes(tracks.map((v, ti) => track(v, ti, beats))), ...madeOf(arr(Instrument, MAX_MADE, { drop: true })(p.instruments ?? [])), ...deskOf(check(SeshDesk, p.desk) ?? emptySeshDesk()), ...studioOf(p.studio), ...rigOf(p.rig), ...setupOf(p), ...ampsOf(p.crossover), ...builtOf(p.built), ...lightsOf(p.lights), ...addedOf(p.added), ...songOf(p.song, bars) };
   return song ? laidOut(out, song, song) : out;
 }
 
@@ -382,6 +386,7 @@ const OPS: Guard<Op>[] = [
   obj({ t: tag("rig"), id: oneOf(SYSTEM_IDS) }),
   obj({ t: tag("setup"), tops: oneOf(TOPS) }),
   obj({ t: tag("lights"), lights: StageLights }),
+  obj({ t: tag("added"), added: AddedList }),
   obj({ t: tag("crossover"), amps: nul((v: unknown) => AMPS(v)) }),
   obj({ t: tag("song"), chain: nul(Chain) }),
   obj({ t: tag("replace"), project: PROJ }),
@@ -634,6 +639,10 @@ export function apply(p: Project, op: Op): Project {
     case "lights": {
       return sameLights(p.lights, op.lights) ? p : { ...p, lights: op.lights };
     }
+    case "added": {
+      const { added: _, ...rest } = p;
+      return { ...rest, ...addedOf(op.added) };
+    }
     case "crossover": {
       const { crossover: _, ...rest } = p;
       return { ...rest, ...ampsOf(op.amps) };
@@ -643,8 +652,8 @@ export function apply(p: Project, op: Op): Project {
       const next = sanitize(op.project);
       if (!next) return p;
       // the amps' DSP is the desk's, not the groove's: an undo leaves it too
-      const { studio: _, rig: __, built: ___, tops: _t, crossover: _x, lights: _l, ...rest } = next;
-      return { ...rest, ...studioOf(p.studio), ...rigOf(p.rig), ...setupOf(p), ...ampsOf(p.crossover), ...builtOf(p.built), ...lightsOf(p.lights) };
+      const { studio: _, rig: __, built: ___, tops: _t, crossover: _x, lights: _l, added: _a, ...rest } = next;
+      return { ...rest, ...studioOf(p.studio), ...rigOf(p.rig), ...setupOf(p), ...ampsOf(p.crossover), ...builtOf(p.built), ...lightsOf(p.lights), ...addedOf(p.added) };
     }
     case "song": {
       if (!op.chain) { const { song: _, ...rest } = p; return rest; }

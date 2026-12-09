@@ -1,0 +1,101 @@
+// What the room has added to it (addables.ts), drawn: each thing's 3D model, or a screen on a stand with the app's
+// name on it. Every model is built from the gear the rooms already stand (props, the keys and bass synths, the kit,
+// the decks, the half stack, a club stack), at the thing's place, its front (+z here) turned to whoever added it.
+import * as THREE from "three";
+import { drumKit } from "@rustybuns/models/drums";
+import { gear } from "@rustybuns/models/gear";
+import { ADDABLES, type Added } from "./addables.ts";
+import { bassSynth, keysSynth } from "./gear-models.ts";
+import { surface } from "./look.ts";
+import { clubStack } from "./open-air.ts";
+import { prop } from "./props.ts";
+import type { Prop, Spot } from "./room.ts";
+import { sourceModel } from "./source-models.ts";
+
+/** A screen's panel, metres, and the height of its middle. */
+export const SCREEN = { w: 1.3, h: 0.75, y: 1.45 } as const;
+
+/** A prop with its front toward +z, at the model's middle. */
+const front = (p: Omit<Prop, "at" | "yaw">, x = 0, z = 0): THREE.Group => prop({ ...p, at: [x, z], yaw: Math.PI }, surface);
+/** A seat-shaped spot for the synth models: they stand on its thing with their keys toward +z. */
+const seatOf = (id: string, w: number, h: number): Spot => ({ id, kind: "keys", label: id, at: [0, 0], yaw: 0, thing: { w, d: 0.45, h, ahead: 0, color: "#16191c" } });
+/** A table the small boxes stand on. */
+const table = (w: number) => front({ kind: "table", w, d: 0.6, h: 0.78, color: "#2a2420" });
+
+function model(a: Added): THREE.Group {
+  const g = new THREE.Group(), add = (o: THREE.Object3D, x = 0, y = 0, z = 0) => { o.position.set(x, y, z); g.add(o); return o; };
+  switch (a.id) {
+    case "drum-machine": add(table(0.9)); add(front({ kind: "drumMachine", w: 0.56, d: 0.3, h: 0.08, y: 0.8, color: "#8c8f90", seed: 35 })); break;
+    case "sampler": add(table(0.9)); add(front({ kind: "sampler", w: 0.5, d: 0.35, h: 0.1, y: 0.8, color: "#8a8478", seed: 36 })); break;
+    case "keys": add(keysSynth(seatOf(a.key, 1.2, 0.82)).synth.group); break;
+    case "bass-synth": add(bassSynth(seatOf(a.key, 0.7, 0.9)).synth.group); break;
+    case "kit": add(drumKit({ shell: "#b23a2e", quality: "low", studio: false }).group); break;
+    case "decks": {
+      add(front({ kind: "table", w: 1.5, d: 0.7, h: 0.92, color: "#2a2420" }));
+      add(gear("mixer-club-4"), 0, 0.95, 0.1);
+      for (const side of [-1, 1]) add(gear("deck-cd"), side * 0.35, 0.95, 0.08);
+      break;
+    }
+    case "speaker-stack": add(clubStack([0, 0], 0)); break;
+    case "amp-pedals": add(sourceModel({ id: a.key, kind: "guitar", label: "", at: [0, 0], yaw: 0, thing: { w: 1.2, d: 0.6, h: 1.2, ahead: 0, color: "#1b1c1f" } })); break;
+    case "synth-wall": {
+      add(front({ kind: "rack", w: 1.0, d: 0.5, h: 1.1, color: "#2a2c30", seed: 41 }));
+      add(front({ kind: "modular", w: 0.84, d: 0.16, h: 0.3, y: 1.15, color: "#5a3a22", seed: 37 }));
+      break;
+    }
+    case "mixing-desk": add(front({ kind: "console", w: 1.8, d: 0.8, h: 0.3, y: 0.8, color: "#5a3a22", seed: 31 })); add(table(1.9)); break;
+    case "monitors": for (const side of [-1, 1]) add(front({ kind: "monitor", w: 0.45, d: 0.4, h: 1.3, color: "#1e1f22" }, side * 0.7)); break;
+    case "mic": add(front({ kind: "micStand", w: 0.3, d: 0.6, h: 1.6, color: "#c8c8cc" })); break;
+    case "cameras-lights": {
+      add(front({ kind: "camera", w: 0.8, d: 0.8, h: 1.45, color: "#6a6e74", seed: 7 }, -0.5));
+      add(front({ kind: "lamp", w: 0.4, d: 0.4, h: 1.8, color: "#2a2420" }, 0.6));
+      break;
+    }
+    default: add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), surface("tolex", "#2a2c30")), 0, 0.3, 0);
+  }
+  return g;
+}
+
+/** The app's name on a screen: graphite, the app's name in white, a clay bar and "Click to open" under it. */
+function screenFace(name: string): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 512; c.height = 296;
+  const x = c.getContext("2d");
+  if (x) {
+    x.fillStyle = "#1d1f22"; x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = "#b5774a"; x.fillRect(48, 178, 120, 8);
+    x.fillStyle = "#f4f1ec"; x.font = "700 64px system-ui, sans-serif"; x.textBaseline = "alphabetic";
+    x.fillText(name, 48, 150, c.width - 96);
+    x.fillStyle = "#9aa0a6"; x.font = "500 30px system-ui, sans-serif";
+    x.fillText("Click to open", 48, 236);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function screen(a: Added): THREE.Group {
+  const g = new THREE.Group(), app = ADDABLES[a.id].app, steel = surface("steel", "#1b1c1f");
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.3, 0.04, 24), steel);
+  base.position.y = 0.02;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, SCREEN.y, 10), steel);
+  pole.position.y = SCREEN.y / 2;
+  const bezel = new THREE.Mesh(new THREE.BoxGeometry(SCREEN.w + 0.06, SCREEN.h + 0.06, 0.05), steel);
+  bezel.position.set(0, SCREEN.y, 0);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN.w, SCREEN.h), new THREE.MeshBasicMaterial({ map: screenFace(app?.name ?? ADDABLES[a.id].name), toneMapped: false }));
+  face.position.set(0, SCREEN.y, 0.027);
+  g.add(base, pole, bezel, face);
+  return g;
+}
+
+/** One added thing, standing where it was put. */
+export function addedThing(a: Added): THREE.Group {
+  const g = a.form === "app" ? screen(a) : model(a);
+  g.position.set(a.at[0], 0, a.at[1]);
+  g.rotation.y = a.yaw;
+  g.userData.added = a.key;
+  return g;
+}
+
+/** Where a screen's middle stands in the room, to see whether a tap or the crosshair lands on it. */
+export const screenMiddle = (a: Added): THREE.Vector3 => new THREE.Vector3(a.at[0], SCREEN.y, a.at[1]);
