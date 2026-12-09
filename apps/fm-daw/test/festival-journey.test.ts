@@ -13,7 +13,8 @@ const OTHER = {
   id: "fest", name: "Night Field", host: "host1", grounds: "yours", days: [{ open: 840, close: 1560 }], noiseDb: 100, adds: "open", invited: [],
   stages: [{ index: 0, name: "Pine Stage", crew: "crew2", on: true, slots: [{ start: 870, end: 930, act: "Ada", from: "stage" }] }],
 };
-const SEED = `if (!localStorage.getItem("qollab-studio:festival")) localStorage.setItem("qollab-studio:festival", ${JSON.stringify(JSON.stringify(OTHER))});`;
+// each pass loads the page once; the sizes share Chrome's storage, so the seed puts the festival back and clears stars
+const SEED = `localStorage.setItem("qollab-studio:festival", ${JSON.stringify(JSON.stringify(OTHER))}); localStorage.removeItem("qollab-studio:festival-stars");`;
 
 type Row = { stage: string; index: number; start: number; end: number; starred: boolean; clash: boolean };
 type State = { view: string; step: number; why: string; open: boolean; mine: { index: number; name: string; on: boolean; slots: { start: number; end: number }[] } | null; timetable: Row[] };
