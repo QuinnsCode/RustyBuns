@@ -228,8 +228,8 @@ export function encodeNetlist(net: Netlist): Float64Array {
   const rows: number[][] = [];
   let opamps = 0;
   for (const p of net.parts) {
-    if (p.kind === "VarR" || p.kind === "I" || (p.kind === "Opamp" && p.rail === 0) || (p.kind === "D" && p.bv)) {
-      throw new Error(`the Rust solver has no ${p.kind === "Opamp" ? "rail-less op-amp" : p.kind === "I" ? "current source" : p.kind === "D" ? "Zener" : p.kind} yet`);
+    if (p.kind === "VarR" || p.kind === "I" || (p.kind === "Opamp" && p.rail === 0)) {
+      throw new Error(`the Rust solver has no ${p.kind === "Opamp" ? "rail-less op-amp" : p.kind === "I" ? "current source" : p.kind} yet`);
     }
     if (p.kind === "Triode" && (p.tube ?? "12AX7") !== "12AX7") throw new Error(`the Rust solver has only the 12AX7, not ${p.tube}`);
     const ns = legs(p, opamps).map(node), [kind, vals, flag] = values(p);
