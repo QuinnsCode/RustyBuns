@@ -1012,19 +1012,29 @@ Object.assign(window, {
     bench: (json: unknown, name = "Bench pedal") => ui.bench.load(json, name),
     start,
     /**
-     * The output's lows (80 to 400 Hz) over its highs (2.5 to 8 kHz), in dB, from the analyser over `ms` of playing:
-     * what a tone or tilt knob moves (null before the sound starts). Positive is the lows on top.
+     * How far the output leans to its lows against what goes in: the output's lows (80 to 400 Hz) over its highs (2.5 to
+     * 8 kHz), less the input's, in dB, over `ms` of sound played with the board as it now is (it waits out the analyser's memory first). The input's own balance
+     * comes off, so which notes of the riff fell in the window doesn't count. What a tone or tilt knob moves; positive is
+     * the lows up. Null before the sound starts.
      */
     balance: async (ms = 1500) => {
-      if (!analyser || !ctx) return null;
-      const bins = new Float32Array(analyser.frequencyBinCount), binHz = ctx.sampleRate / analyser.fftSize;
-      const power = (f0: number, f1: number) => { let p = 0; for (let i = Math.ceil(f0 / binHz); i <= f1 / binHz; i++) p += 10 ** ((bins[i] ?? -Infinity) / 10); return p; };
-      let low = 0, high = 0;
-      for (const end = performance.now() + ms; performance.now() < end; await new Promise((r) => setTimeout(r, 50))) {
-        analyser.getFloatFrequencyData(bins);
-        low += power(80, 400); high += power(2500, 8000);
-      }
-      return low > 0 && high > 0 ? +(10 * Math.log10(low / high)).toFixed(2) : null;
+      const an = analyser, inA = inMeter;
+      if (!an || !inA || !ctx) return null;
+      await threads?.heardLatest();
+      const sr = ctx.sampleRate;
+      // sleep: the output analyser smooths over blocks of 16384 samples, so it holds the sound from before a change for about a second
+      await new Promise((r) => setTimeout(r, (4 * an.fftSize * 1000) / sr));
+      const reader = (a: AnalyserNode) => {
+        const bins = new Float32Array(a.frequencyBinCount), binHz = sr / a.fftSize;
+        const power = (f0: number, f1: number) => { let p = 0; for (let i = Math.ceil(f0 / binHz); i <= f1 / binHz; i++) p += 10 ** ((bins[i] ?? -Infinity) / 10); return p; };
+        const sum = { low: 0, high: 0 };
+        return { sum, read: () => { a.getFloatFrequencyData(bins); sum.low += power(80, 400); sum.high += power(2500, 8000); } };
+      };
+      const out = reader(an), dry = reader(inA);
+      for (const end = performance.now() + ms; performance.now() < end; await new Promise((r) => setTimeout(r, 50))) { out.read(); dry.read(); }
+      const lean = (s: { low: number; high: number }) => (s.low > 0 && s.high > 0 ? 10 * Math.log10(s.low / s.high) : NaN);
+      const d = lean(out.sum) - lean(dry.sum);
+      return Number.isFinite(d) ? +d.toFixed(2) : null;
     },
     /** The input meter's peak right now, 0 to 1: what reaches the amp from the guitar (or the riff). */
     inLevel: () => { inMeter?.getFloatTimeDomainData(inWave); return peak(inWave); },

@@ -61,17 +61,18 @@ test.skipIf(!hasChrome)("turn Q Boost's Tilt on the rack while the riff plays: t
     await load(chrome.cdp, tab, `${vite.url}amp.html`, 0);
     await waitFor(tab, "Q Amp", "!!window.qamp && !!qamp.state().amp", 60_000);
     await page("qamp.start()");
+    // Q Clean T with its tremolo off and its gain low: near enough linear that the tilt is what moves the balance
+    await page(`(qamp.setAmp("clean"), __commands.run("rack_knob", { pedal: "amp", knob: "depth", value: 0 }), __commands.run("rack_knob", { pedal: "amp", knob: "gain", value: 2 }))`);
     await click('.bar [aria-label^="Pedal rack"]');
     await click(".rack-add");
     await click('.rack-choice[data-add="boost"]');
     expect(await page<string[]>("[...document.querySelectorAll('.rack-window .pedal.boost [role=slider]')].map((d) => d.getAttribute('aria-label'))")).toEqual(["Gain", "Tilt"]);
 
     const tilt = '.rack-window .pedal.boost [aria-label="Tilt"]';
-    // One whole pass of the riff per reading, so every note is in each.
+    // One whole pass of the riff per reading, so every note is in each (balance waits for the turn to be heard first).
     const pass = Math.ceil((riff(48_000).length / 48_000) * 1000);
     const turn = async (key: "Home" | "End") => {
       await page(`document.querySelector(${JSON.stringify(tilt)}).dispatchEvent(new KeyboardEvent("keydown", { key: ${JSON.stringify(key)}, bubbles: true }))`);
-      await new Promise((r) => setTimeout(r, 500));
       return page<number | null>(`qamp.balance(${pass})`);
     };
     const down = await turn("Home");
@@ -79,6 +80,6 @@ test.skipIf(!hasChrome)("turn Q Boost's Tilt on the rack while the riff plays: t
     const up = await turn("End");
     expect(await page<string | null>(`document.querySelector('.floor .pedal.boost [aria-label="Tilt"]')?.getAttribute("aria-valuenow") ?? null`)).toBe("10.0");
     console.log(`  lows over highs: Tilt 0 ${down} dB, Tilt 10 ${up} dB`);
-    expect((down ?? 0) - (up ?? 0)).toBeGreaterThan(3); // about 6.5 dB through the Lead head
+    expect((down ?? 0) - (up ?? 0)).toBeGreaterThan(6); // about 17 dB through Q Clean T, its tremolo off
   } finally { await tab.close(); }
 });
