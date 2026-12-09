@@ -5,7 +5,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
-setDefaultTimeout(60_000);
+setDefaultTimeout(60_000); // slow: each deck-mix figure makes and scans two 30 s tracks at 48 kHz, in headless Chrome on CI
 useBrowser();
 
 test.skipIf(!hasChrome)("Decks: sync two decks, hear them only after a tap, cue on the beat and cross over", async () => {
