@@ -36,6 +36,8 @@ type Rnd = () => number;
 type V3 = THREE.Vector3Tuple;
 /** A light the app may add: a colour, an intensity and a reach, at a point in the prop's own space. */
 export type LightHint = { color: string; intensity: number; distance: number; at: V3 };
+/** What a prop puts in its `userData`: a light hint, the lantern's ring height, a bell's size and mouth, a banner's colours. */
+export type PropData = { light?: LightHint; hang?: number; bell?: { height: number; mouth: V3 }; colors?: readonly [string, string] };
 
 const between = (r: Rnd, lo: number, hi: number) => lo + r() * (hi - lo);
 const pick = <T>(r: Rnd, xs: readonly T[]): T => xs[Math.floor(r() * xs.length) % xs.length]!;
@@ -147,7 +149,7 @@ function rails(r: Rnd, z0: number, z1: number, gauge = 0.6): Piece[] {
 }
 
 /** The finished prop: its pieces as one object, with `userData` on it. */
-function prop(name: string, pieces: Piece[], data: Record<string, unknown> = {}, palette: Palette = PLACE_PALETTE): THREE.Group {
+function prop(name: string, pieces: Piece[], data: PropData = {}, palette: Palette = PLACE_PALETTE): THREE.Group {
   // whatever dips under the ground (a leg's end, a grain of salt) is cut off flat there, so the prop stands on y = 0
   for (const p of pieces) { const pos = p.geo.attributes.position!; for (let i = 0; i < pos.count; i++) if (pos.getY(i) < 0) pos.setY(i, 0); }
   const g = part(name, pieces, palette);
