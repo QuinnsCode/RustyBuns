@@ -90,9 +90,11 @@ export function mountSurface<Id extends string>(o: { box: HTMLElement; what: str
 
   // ---- the layout onto the face
   const put = (el: HTMLElement, at: Pick<Slot, "x" | "y" | "w" | "h">) => Object.assign(el.style, { left: `${at.x}px`, top: `${at.y}px`, width: `${at.w}px`, height: `${at.h}px` });
+  // a control stacks by its place in the layout (the one moved last on top, #7507), plates always under the controls
+  const lift = (id: Id, z: number) => { slots.get(id)!.style.zIndex = s.kind(id) === "plate" ? "" : String(z); };
   function apply(l: Layout<Id>) {
     const on = new Set(l.map((x) => x.signal));
-    for (const slot of has(l)) { const e = slots.get(slot.signal)!; put(e, slot); if (e.parentElement !== face) face.append(e); }
+    for (const [i, slot] of has(l).entries()) { const e = slots.get(slot.signal)!; put(e, slot); lift(slot.signal, i + 1); if (e.parentElement !== face) face.append(e); }
     for (const [id, e] of slots) if (!on.has(id)) e.remove();
     drawTray(l);
   }
@@ -135,6 +137,7 @@ export function mountSurface<Id extends string>(o: { box: HTMLElement; what: str
     if (!from) return;
     e.preventDefault();
     try { g.setPointerCapture(e.pointerId); } catch { /* gone */ }
+    lift(id, slots.size + 1); // over the rest while it moves; letting go puts it last in the layout, so it stays on top
     const x0 = e.clientX, y0 = e.clientY;
     let to = { ...from };
     const move = (m: PointerEvent) => {

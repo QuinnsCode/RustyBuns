@@ -4,7 +4,7 @@
 import { afterAll, afterEach, beforeAll } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { chromePath, chromeStartMs, launchChrome, openTab as open, startVite, type Tab } from "../../../scripts/chrome.ts";
+import { chromePath, chromeStartMs, launchChrome, load, openTab as open, startVite, waitFor, type Tab } from "../../../scripts/chrome.ts";
 export { waitFor } from "../../../scripts/chrome.ts";
 
 export const hasChrome = !!chromePath();
@@ -28,6 +28,18 @@ export function useBrowser(...flags: string[]) {
   }, startMs); // not the file's test timeout: a Chrome that stalls once on a cold CI runner (#6241) gets its retry and its report
   afterEach(closeTabs);
   afterAll(() => { chrome?.stop(); vite?.stop(); });
+}
+
+/**
+ * `page` (such as "decks.html") loaded once before the file's tests, until `ready` is true in it: vite compiles a page
+ * and its modules on its first load, which on a slow CI runner took most of a 30 s test (#7504). Call after `useBrowser`.
+ */
+export function warmPage(page: string, ready = "true") {
+  beforeAll(async () => {
+    if (!hasChrome) return;
+    const tab = await open(chrome.cdp, { w: 1280, h: 800 });
+    try { await load(chrome.cdp, tab, `${vite.url}${page}`, 0); await waitFor(tab, `${page} up`, ready, 60_000); } finally { await tab.close(); }
+  }, 130_000);
 }
 
 /**
