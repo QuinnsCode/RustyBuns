@@ -5,7 +5,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
-setDefaultTimeout(120_000); // vite serves the page and the worker cold
+setDefaultTimeout(120_000); // slow: vite serves the page and the worker cold, twice (laptop and phone)
 useBrowser();
 
 type Analysed = { open: boolean; pedal: string | null; busy: boolean; why: string; plots: string[]; readouts: Record<string, string> };
