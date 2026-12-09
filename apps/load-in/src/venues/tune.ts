@@ -24,7 +24,7 @@ export const MIC_Y = 1.5;
 /** Pink noise from the desk, dB SPL from one box at 1 m. */
 export const NOISE_DB = 100;
 /** Within this many dB of the best sum at the crossover, the subs and tops are lined up. */
-export const ALIGNED_DB = 0.5;
+export const ALIGNED_DB = 0.2;
 /** The crowd comes in this much happier to a system that was tuned. */
 export const TUNED_CROWD = 5;
 /**
