@@ -14,7 +14,7 @@
 import "./mixer.css";
 import { button, el, svg } from "./dom.ts";
 import { mountSurface, type LayoutKeeper } from "./surface-face.ts";
-import type { MixerSignalId } from "./mixer-surface.ts";
+import { MIXER_SHORT, type MixerSignalId } from "./mixer-surface.ts";
 import { bandDb, CHANNELS, DECK_CHANNEL, filterGain, LFO_BEATS, LFO_FOLLOW, LFO_SHAPES, lfoValue, resQ, sweepHz, trimDb, type Band, type Ch, type FilterType, type LfoFollow, type LfoShape, type Mixer } from "./mixer.ts";
 
 const PHONES_D = '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>';
@@ -265,7 +265,7 @@ export function mountMixer(m: Mixer, o: { layout: LayoutKeeper<MixerSignalId>; f
   curveB.addEventListener("click", () => m.setCurve(m.curve === "smooth" ? "cut" : "smooth"));
   at("xf-curve", curveB);
 
-  const surface = mountSurface({ box: root, what: "the mixer's controls", keeper: o.layout, controls: new Map(placed.map(([id, node]) => [id, node])) });
+  const surface = mountSurface({ box: root, what: "the mixer's controls", keeper: o.layout, short: MIXER_SHORT, controls: new Map(placed.map(([id, node]) => [id, node])) });
   root.append(surface.bar, surface.stage);
 
   return {
