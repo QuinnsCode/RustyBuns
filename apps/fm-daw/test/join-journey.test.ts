@@ -120,7 +120,7 @@ for (const size of SIZES) {
       // the next time in: nothing added twice, and no card
       await enter();
       await pageUntil(tab, `qjam.added().drawn === 2`, "the room as it was", 30_000);
-      await Bun.sleep(1500);
+      await Bun.sleep(1500); // sleep: proving the card stays away, and a card that doesn't come has no moment to wait for
       expect(await tab.eval<{ card: boolean; added: unknown[] }>("qjam.added()")).toMatchObject({ card: false, added: [{}, {}] });
       await tab.eval(`localStorage.removeItem(${JSON.stringify(INTO)}); 1`);
     }
