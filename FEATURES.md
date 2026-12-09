@@ -1571,6 +1571,18 @@ In a studio room, press the logo, then **Add**, or type "add" in Cmd+K. The pane
 
 </details>
 
+### Measure the PA you built: a mic on the floor, pink noise, the subs lined up
+
+On `/rooms.html`, open a Stage Builder build, press **Test it**, then **Measure**. Press or drag on the floor to set the measurement mic down on its tripod, and press **Pink noise** to play it through the build's own PA. **RTA** shows what the mic hears in 1/3-octave bands. **Transfer** shows the desk's send against the mic: level, coherence and phase. **Subs vs tops** shows the two phase traces and where they cross. The sub channel starts at 0 ms, so the subs land early and the low end is thin. Step **Subs later** until the traces meet: the line says "Subs and tops lined up", and the summed level at the crossover comes up.
+
+<details><summary>More</summary>
+
+- The maths is `@rustybuns/gear/measure` (Sound Guy Simulator's tune step uses it too). The panel is `apps/fm-daw/src/studio/stage-measure.ts`. It reads the boxes from where the stacks stand (`paSources`), the amp channels from `roomCrossover`, and the room's critical distance from its volume and reverb time (`acoustics`). Out of doors there is no reverberant field.
+- It measures when the mic or the delay moves, never per frame and never in the audio thread. The pink noise plays through the build's `PaRoom`, with the sub delay as set.
+- `qstage.state().test.measure` reads the mic, the delay and the alignment. `test/stage-page.test.ts` drags the mic out front, steps the sub delay and checks the sum comes up.
+
+</details>
+
 ### The studio room shows one thing at a time; the logo holds the menus
 
 In the studio room, walking around shows only the Qollab logo at the top left, the faces of who is here and your You chip at the top right, and one prompt at the bottom ("E or click: sit at the bass synth"). Press the logo to open one panel with everything else: the apps as candy bars, this room's tools (Add, Sources, Mixer, Decks, Mic, Guitar), Keep that and Record, the room switch, the Green Room and search, then Sound, Settings and Keys. Esc or a click on the room closes it. Sit at an instrument and a small dock comes up at the bottom with the instrument's name, your mic and guitar, the instrument's own button and Keep that / Record. Stand up and it goes.

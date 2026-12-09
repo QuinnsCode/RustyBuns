@@ -3,6 +3,7 @@
 // function or the subs against the tops, [ ] step the sub channel's delay. The plots are drawn from `measure` when
 // something changes, never per frame and never in the audio thread. show-view.ts owns the card and calls these.
 import * as THREE from "three";
+import { pinkNoise as pinkBuffer } from "@rustybuns/gear/crossover-audio";
 import { type Answer, type World } from "../sim.ts";
 import { ALIGNED_DB, MIC_Y, SUB_STEP_MS, VIEWS, type Tune, measure, newTune, placeMic, setNoise, stepSubDelay, tuneState } from "./tune.ts";
 
@@ -18,7 +19,7 @@ const svg = (body: string, label: string) =>
   `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${label}" style="display:block;margin:3px 0;background:rgba(0,0,0,.04)">${grid}${body}</svg>`;
 const line = (d: string, color: string, width = 1.4) => `<path d="${d}" style="fill:none;stroke:${color};stroke-width:${width}"/>`;
 
-/** A loop of pink noise (Paul Kellet's filter on white noise), quiet, from the desk. */
+/** A loop of pink noise (gear's `pinkNoise`), quiet, from the desk. */
 function pinkNoise() {
   let ctx: AudioContext | null = null, src: AudioBufferSourceNode | null = null;
   return {
@@ -26,18 +27,10 @@ function pinkNoise() {
       if (!on) { src?.stop(); src = null; return; }
       if (src || typeof AudioContext === "undefined") return;
       ctx ??= new AudioContext();
-      const buf = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate), d = buf.getChannelData(0);
-      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-      for (let i = 0; i < d.length; i++) {
-        const w = Math.random() * 2 - 1;
-        b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852;
-        b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898;
-        d[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11; b6 = w * 0.115926;
-      }
       const gain = ctx.createGain();
       gain.gain.value = 0.12;
       src = ctx.createBufferSource();
-      src.buffer = buf; src.loop = true;
+      src.buffer = pinkBuffer(ctx); src.loop = true;
       src.connect(gain).connect(ctx.destination);
       src.start();
       void ctx.resume();
