@@ -26,6 +26,8 @@ const IG0: R = 3.917e-8;
 const JUNCTION_IS: R = 1e-14;
 const LED_IS: R = 1e-18;
 const LED_N: R = 2.0;
+// A Zener's breakdown (packages/gear/src/circuit/mna.ts): an ideal junction set to carry 5 mA at `bv`.
+const ZENER_IS: R = 1e-12;
 const LED_FULL: R = 0.01;
 const LAMP_FULL: R = 0.04;
 const LDR_GAMMA: R = 0.75;
@@ -335,7 +337,21 @@ impl Circuit {
                     c.caps.push(Cap { a, b, g: gc, v: 0.0, i: 0.0, ieq: 0.0 });
                 }
                 2 => { let r = source(&mut tr, &mut dc, m, &mut row, a, b); c.supplies.push((r, p[5])); }
-                3 => { diode(&mut c, a, b, 0.0, p[5], p[6]); }
+                3 => {
+                    // v2 = bv: a Zener, its breakdown a second junction turned round and offset by bv less its knee;
+                    // with the flag, two back to back as one pair of offset junctions (n + 1, the Is blended), like mna.ts.
+                    let bv = p[7];
+                    if bv == 0.0 { diode(&mut c, a, b, 0.0, p[5], p[6]); } else {
+                        let off = bv - VT * ((5e-3 as R) / ZENER_IS).ln();
+                        if !flag {
+                            diode(&mut c, a, b, 0.0, p[5], p[6]); diode(&mut c, b, a, off, ZENER_IS, 1.0);
+                        } else {
+                            let n2 = p[6] + 1.0;
+                            let is2 = ((p[6] * p[5].ln() + ZENER_IS.ln()) / n2).exp();
+                            diode(&mut c, a, b, off, is2, n2); diode(&mut c, b, a, off, is2, n2);
+                        }
+                    }
+                }
                 4 => {
                     let (plus, minus, out, hid) = (a, b, g(p[3])?, g(p[4])?);
                     let gm = OPAMP_A0 / OPAMP_R0;

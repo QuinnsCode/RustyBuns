@@ -153,7 +153,7 @@ function values(p: Part): [number, number[], number] {
     case "R": return [0, [p.ohms], p.noisy ? 1 : 0];
     case "C": return [1, [p.farads], 0];
     case "V": return [2, [p.volts], 0];
-    case "D": return [3, [p.is ?? 2.52e-9, p.n ?? 1.752], 0];
+    case "D": return p.bv ? [3, [p.is ?? 2.52e-9, p.n ?? 1.752, p.bv], p.pair ? 1 : 0] : [3, [p.is ?? 2.52e-9, p.n ?? 1.752], 0];
     case "Opamp": return [4, [p.rail ?? OPAMP_RAIL], 0];
     case "Triode": return [5, [], 0];
     case "L": return [6, [p.henries, Math.max(p.ohms ?? 1, 1e-3)], 0];
