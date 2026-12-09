@@ -2,7 +2,7 @@
 // for any time in a cut, so the render script (scripts/zoom-trailer.ts) can step it exactly. The small layers are the
 // electron zoom figure's own (learn/figures/electron-zoom.ts: the electron's cloud, the silicon atom, the crystal, the
 // diode, the board, the pedal), the junction is packages/models' PN junction; the player in the studio (the studio's own
-// figure with a guitar, the apps and the clipped wave behind) and the Desert Gathering (a speaker wall of the gear models
+// figure with a guitar, the apps and the clipped wave behind) and the Desert Gathering (a live stage, line arrays and speaker walls of the gear models
 // and a crowd on the sand, #7562) are built here. A layer grows 9 times while the next
 // comes in, the way the figure zooms; the scale readout says the real width.
 import * as THREE from "three";
@@ -15,6 +15,7 @@ import { defaultAvatar, randomAvatar } from "@rustybuns/util/avatar";
 import { figure } from "../../studio/figure.ts";
 import { board, closeDiode, crystal, electronCloud, fitted, own, pedal, PINE_LIT, siAtom, SKY, VIEW } from "../../learn/figures/electron-zoom.ts";
 import { put, slab, stack } from "../../menu-scene.ts";
+import { BEAMS } from "../../studio/open-air.ts";
 import { CUTS, cutSeconds, frameAt, LAYERS, readout, type Cut, type LayerId } from "./scenes.ts";
 
 /** How much a layer grows while the next one comes in (the figure's own step). */
@@ -107,47 +108,115 @@ function playerLayer(): { g: THREE.Group; tick: (t: number) => void } {
   return { g: fitted(g, VIEW / 6), tick: p.tick };
 }
 
-/** The Desert Gathering: night sand, the stage front at the origin with the same player on it over the same pedal, a
- *  wall of speakers either side (the gear models, subs six high and tops over them), the crowd on the sand in front,
- *  Joshua trees and boulders out in the dark, a moon and the last coral glow low in the sky. Built in metres, fitted so
- *  its 60 m fill the view. */
+/** The big screen behind the band: the clipped wave across it, lit, on a dark field with a glow under it. */
+function ledWall(w: number, h: number): THREE.Mesh {
+  const c = document.createElement("canvas");
+  c.width = 1024; c.height = Math.round((1024 * h) / w);
+  const g = c.getContext("2d");
+  if (g) {
+    const W = c.width, H = c.height, sky = g.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, "#120c1e"); sky.addColorStop(1, "#4a2140");
+    g.fillStyle = sky; g.fillRect(0, 0, W, H);
+    g.strokeStyle = "#2fb79c"; g.lineWidth = 14; g.shadowColor = "#2fb79c"; g.shadowBlur = 30; g.beginPath();
+    for (let x = 0; x <= W; x += 4) { const v = Math.max(-0.45, Math.min(0.45, Math.sin((x / W) * Math.PI * 8))) / 0.45; x ? g.lineTo(x, H / 2 - v * H * 0.28) : g.moveTo(x, H / 2 - v * H * 0.28); }
+    g.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
+}
+
+/** The far crowd, thousands of them: a body and a head each, one instanced mesh for each part, shirts in many colours. */
+function farCrowd(n: number, ground: number, rnd: () => number): THREE.Group {
+  const g = new THREE.Group(), body = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.17, 1.35, 6), std(0xffffff, 0.9), n);
+  const head = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 8, 6), std(0xffffff, 0.8), n);
+  const m = new THREE.Matrix4(), shirt = new THREE.Color(), skin = new THREE.Color();
+  const shirts = [0x2fb79c, 0xb5774a, 0xe7e1d6, 0x30343c, 0x8a5bff, 0xd94f6a, 0x3f7fd9, 0xe0b85a];
+  for (let i = 0; i < n; i++) {
+    const z = 12 + Math.sqrt(rnd()) * 70, half = 14 + z * 0.55, x = (rnd() - 0.5) * 2 * half, up = rnd() * 0.12;
+    m.makeTranslation(x, ground + 0.68 + up, z); body.setMatrixAt(i, m);
+    m.makeTranslation(x, ground + 1.5 + up, z); head.setMatrixAt(i, m);
+    body.setColorAt(i, shirt.set(shirts[Math.floor(rnd() * shirts.length)]!));
+    head.setColorAt(i, skin.setHSL(0.07, 0.35, 0.25 + rnd() * 0.45));
+  }
+  g.add(body, head);
+  return g;
+}
+
+/** A live event at the Desert Gathering, festival size: the same player at the front edge of a 44 m stage over the same
+ *  pedal (the origin), a roof on four truss towers, a line array of the gear models hung each side, the clipped wave
+ *  on a big screen behind, side screens, a wall of subs and tops on the sand each side, beams sweeping the crowd from the
+ *  roof, a front-of-house tent, and thousands of people out across the field to the Joshua trees. Night sand, a moon,
+ *  the last coral glow low in the sky. Built in metres, fitted so its 60 m fill the view. */
 function gatheringLayer(): { g: THREE.Group; tick: (t: number) => void } {
-  const g = new THREE.Group(), deck = 1.4, ground = -deck;
-  g.add(slab(260, 0.05, 260, std(0x6e5a48, 1), 0, ground - 0.05, -60));
-  g.add(slab(14, deck, 7, std(0x1b1d22, 0.8), 0, ground, -3.4));
-  g.add(slab(14, 7, 0.3, std(0x111216, 0.8), 0, 0, -6.8));
+  const g = new THREE.Group(), deck = 2, ground = -deck, roof = 18, black = std(0x15171c, 0.8), truss = std(0x8a8f98, 0.4, 0.6);
+  g.add(slab(400, 0.05, 400, std(0x5e4c3e, 1), 0, ground - 0.05, -60));
+  g.add(slab(44, deck, 17, std(0x1b1d22, 0.8), 0, ground, -8.4));
+  // the roof on its four towers, a lit edge along its front
+  for (const x of [-22.5, 22.5]) for (const z of [-0.4, -16.4]) g.add(slab(0.8, roof + deck, 0.8, truss, x, ground, z));
+  g.add(slab(46, 0.9, 17.2, black, 0, roof, -8.4), slab(46, 0.25, 0.3, std(0x000000, 1), 0, roof - 0.2, 0.3));
+  g.add(slab(46, 0.18, 0.18, new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xb5774a, emissiveIntensity: 1.4 }), 0, roof - 0.35, 0.45));
+  const big = ledWall(28, 12);
+  big.position.set(0, 9, -16.2);
+  g.add(big, slab(46, roof, 0.4, black, 0, 0, -16.9));
+  for (const s of [-1, 1]) {
+    const side = ledWall(10, 6);
+    side.position.set(s * 31, 9, -2); side.rotation.y = -s * 0.25;
+    g.add(side, slab(0.5, 12, 0.5, truss, s * 31, ground, -2.6));
+  }
   g.add(realPedal());
   const p = guitarist("Trailer player", true);
   p.g.position.set(0, 0, -0.42);
   g.add(p.g);
-  // the speaker wall, each side: columns of subs eight high, three rows of tops over them, the gear models
+  // the line array each side: boxes hung from the roof, each tipped a little more down toward the back of the field
+  const box = put("line-array-box", 0, 0), boxH = typeof box.userData.h === "number" ? box.userData.h : 0.33;
+  for (const s of [-1, 1]) {
+    const hang = new THREE.Group();
+    let y = 0, tilt = 0;
+    for (let i = 0; i < 16; i++) { const b = box.clone(); y -= boxH * 1.02; tilt += i < 6 ? 0.01 : 0.035; b.position.set(0, y, Math.sin(tilt) * -0.3 * i); b.rotation.x = tilt; hang.add(b); }
+    hang.position.set(s * 19.5, roof - 1, 0.8); hang.rotation.y = -s * 0.12;
+    g.add(hang);
+  }
+  // the speaker wall on the sand each side: subs twelve high, tops three high over them, the gear models
   const sub = put("sub-18", 0, 0), top = put("top-15-passive", 0, 0);
   const subH = typeof sub.userData.h === "number" ? sub.userData.h : 0.64, topH = typeof top.userData.h === "number" ? top.userData.h : 0.7;
   for (const s of [-1, 1]) {
     const wall = new THREE.Group();
-    for (let c = 0; c < 10; c++) {
-      for (let r = 0; r < 8; r++) { const b = sub.clone(); b.position.set(c * 0.54, r * subH, 0); wall.add(b); }
-      for (let r = 0; r < 3; r++) { const b = top.clone(); b.position.set(c * 0.54, 8 * subH + r * topH, 0.1); wall.add(b); }
+    for (let c = 0; c < 12; c++) {
+      for (let r = 0; r < 12; r++) { const b = sub.clone(); b.position.set(c * 0.54, r * subH, 0); wall.add(b); }
+      for (let r = 0; r < 3; r++) { const b = top.clone(); b.position.set(c * 0.54, 12 * subH + r * topH, 0.1); wall.add(b); }
     }
-    wall.position.set(s * 7.6 - (s < 0 ? 9 * 0.54 : 0), ground, -1.2);
-    wall.rotation.y = -s * 0.12;
+    wall.position.set(s * 24 - (s < 0 ? 11 * 0.54 : 0), ground, 1.5);
+    wall.rotation.y = -s * 0.15;
     g.add(wall);
   }
-  // the crowd, facing the stage
+  // beams from the roof's edge, sweeping the crowd on the clock
+  const beams: THREE.Mesh[] = [];
+  const cone = new THREE.ConeGeometry(2.2, 34, 16, 1, true).translate(0, -17, 0);
+  for (let i = 0; i < 12; i++) {
+    const m = new THREE.Mesh(cone, new THREE.MeshBasicMaterial({ color: BEAMS[i % BEAMS.length], transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    m.position.set(-20 + (i * 40) / 11, roof - 0.4, 0.6);
+    beams.push(m); g.add(m);
+  }
+  // front of house: a tent out in the crowd with the desk under it
+  g.add(slab(6, 0.12, 5, std(0xe7e1d6, 0.9), 0, ground + 3, 32), slab(4, 1, 1.4, black, 0, ground, 32));
+  for (const x of [-2.8, 2.8]) for (const z of [29.8, 34.2]) g.add(slab(0.12, 3, 0.12, truss, x, ground, z));
+  // the crowd: real people up front, thousands more out across the field
   const rnd = mulberry32(23);
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 60; i++) {
     const { build, outfit, palette } = fromAvatar(randomAvatar(rnd));
     const h = human(build, outfit, palette, i + 3);
     h.pose({ speed: 0 }, 0);
-    const x = (rnd() - 0.5) * (16 + i * 0.4), z = 3 + rnd() * 22;
+    const x = (rnd() - 0.5) * 30, z = 2.5 + rnd() * 9;
     h.root.position.set(x, ground, z); h.root.rotation.y = Math.PI + Math.atan2(x, z) * 0.6 + (rnd() - 0.5) * 0.4;
     g.add(h.root);
   }
+  g.add(farCrowd(3500, ground, rnd));
   const tree = std(0x3d4a2e, 0.9), rock = std(0x6b6058, 0.95);
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2 + 0.3, r = 26 + (i % 3) * 7;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + 0.3, r = 70 + (i % 3) * 12;
     const m = new THREE.Mesh(i % 2 ? joshua(i + 1) : boulder(i + 1), i % 2 ? tree : rock);
-    m.position.set(Math.cos(a) * r, ground, Math.sin(a) * r - 12); m.scale.setScalar(i % 2 ? 1.3 : 2.2);
+    m.position.set(Math.cos(a) * r, ground, Math.sin(a) * r - 20); m.scale.setScalar(i % 2 ? 1.6 : 3);
     g.add(m);
   }
   const moon = new THREE.Mesh(new THREE.SphereGeometry(2.4, 24, 16), new THREE.MeshBasicMaterial({ color: 0xf4ecd8 }));
@@ -159,7 +228,11 @@ function gatheringLayer(): { g: THREE.Group; tick: (t: number) => void } {
   const glow = new THREE.Mesh(sky, new THREE.MeshBasicMaterial({ vertexColors: true }));
   glow.position.set(0, ground + 44, -185);
   g.add(moon, glow);
-  return { g: fitted(g, VIEW / 60), tick: p.tick };
+  const tick = (t: number) => {
+    p.tick(t);
+    beams.forEach((b, i) => { b.rotation.set(0.55 + Math.sin(t * 0.9 + i) * 0.3, 0, Math.sin(t * 0.7 + i * 1.3) * 0.5); });
+  };
+  return { g: fitted(g, VIEW / 60), tick };
 }
 
 /** Each layer's model, and how it moves: `turn` spins slowly, `sway` rocks either side of its pose; `tick` poses
