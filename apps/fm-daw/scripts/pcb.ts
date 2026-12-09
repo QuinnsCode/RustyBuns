@@ -99,8 +99,11 @@ async function pcb(id: string): Promise<number> {
   }
   // Alpha 16 mm board-mount pots: the shaft sits about 7.5 mm from the leg row
   // (check your pot's datasheet before drilling). 3PDT bushing 12 mm, jacks 10 mm, DC jack 12 mm.
+  // A three-knob pedal (q-box.tsx's `mid`) has its Level on RV3.
+  const pot = { drill: 7.5, shaft: 7.5 }, Named = obj({ type: str(80), name: str(80) });
+  const third = els.some((e) => { const c = check(Named, e); return c?.type === "source_component" && c.name === "RV3"; });
   const holes = drillHoles(els, {
-    parts: { RV1: { drill: 7.5, shaft: 7.5 }, RV2: { drill: 7.5, shaft: 7.5 }, LED1: { drill: 5 } },
+    parts: { RV1: pot, RV2: pot, ...(third ? { RV3: pot } : {}), LED1: { drill: 5 } },
     extra: [
       { name: "FOOTSWITCH", x: 0, y: -40, drill: 12, face: "top" },
       { name: "IN", x: 30, y: 25, drill: 10, face: "right" },

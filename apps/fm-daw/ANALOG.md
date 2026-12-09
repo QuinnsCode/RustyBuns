@@ -225,6 +225,7 @@ Closing the loop (record a built board, compare it with the sim) waits for board
 - **Q Germ turns its PNPs over:** the sim's ground is 9 V on the board and its V_NEG is ground, so it runs off a normal negative-ground adapter with no op-amp. RV1 is a Fuzz rheostat ahead of C2, and the sim's board is the one with it full up.
 - **Q Phase and Q Vibe are the densest boards (48 parts).** They only fit with their resistors standing up (0.1 in legs) and their film caps on a slim 5 mm outline (`AXIAL_SHORT`, `FILM_SHORT`).
 - **Not done yet:** `test/circuit.test.ts` doesn't read these boards back against their voicings the way it does the first four.
+- **Q Boost, Q Ring and Q Sustain (#7593) are three-knob boards.** `qBox({ mid })` adds RV2 between Drive and Level, 19 mm apart along the top edge, with the LED and DC-jack pads just below the gaps; the Level takes RV3 and the drill template draws all three. Q Ring's TL074 holds the sim's four op-amps, and its carrier is a TL072 triangle `lfo()` whose peaks R10 and two 1N4148s round into a near-sine, lifted ×4.3 by the TL074's third amp. Q Sustain needs `AXIAL_SHORT` and `FILM_SHORT` to fit its 64 parts.
 
 ### How far a build may sound from the sim (#4939)
 
