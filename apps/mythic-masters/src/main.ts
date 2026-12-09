@@ -65,7 +65,7 @@ import { stitchUrl } from "./stitch.ts";
 import { quill } from "./quill.ts";
 import { bleed } from "./bleed.ts";
 import { chatter, CHATTER, type Chatter, type Hold } from "./chatter.ts";
-import { ALL as GUIDE_STEPS, byKey, due, GUIDES, mark as markGuide, seen as guideSeen, type Cue as GuideCue, type Due, type Where as GuideWhere } from "./guides.ts";
+import { ALL as GUIDE_STEPS, byKey, due, GUIDES, mark as markGuide, seen as guideSeen, touchTargets, type Cue as GuideCue, type Due, type Where as GuideWhere } from "./guides.ts";
 import { wearSkin } from "@rustybuns/util/skin";
 import { answer as answerBook, holdOf, lossBeats, momentFor, notesOf, signedOf, spendInk, tally, type Beat, type Ctx, type Moment } from "./book.ts";
 import { bookParty, type Seat } from "./book-party.ts";
@@ -2150,6 +2150,16 @@ function keeperStone() {
 /** Rings a thing on screen for a moment (a concentric outline, never a scale): the corner map, the Book's button, a key cap. */
 function ringIt(el: Element | null) { if (!el) return; el.classList.remove("guide-ring"); void (el as HTMLElement).offsetWidth; el.classList.add("guide-ring"); setTimeout(() => el.classList.remove("guide-ring"), 2600); }
 function closeGuide() { guideUp?.el.remove(); guideUp = null; }
+/** The move stick floats where a thumb lands, so until then it is not on screen: Show me sets it down low on the left,
+ *  where a thumb goes (clear of the Book button on the trail, of the fight buttons in a fight), and rings it. */
+function ringStick(where: GuideWhere) {
+  if (!stickFinger) {
+    stickEl.style.transform = `translate(${where === "world" ? 64 : 16}px, ${innerHeight - STICK_R * 2 - 40}px)`; stickEl.classList.add("on");
+    setTimeout(() => { if (!stickFinger) stickEl.classList.remove("on"); }, 2600);
+  }
+  ringIt(stickEl);
+}
+const TOUCH_IDS = TOUCH_BUTTONS.map((b) => b.id);
 function showGuide(d: Due, where: GuideWhere) {
   closeGuide();
   wearSkin();
@@ -2157,14 +2167,18 @@ function showGuide(d: Due, where: GuideWhere) {
   el.setAttribute("role", "status"); el.setAttribute("aria-live", "polite");
   el.dataset.guide = d.key;
   const kc = caps(...(d.step.keys ?? [])).map((k) => `<kbd>${esc(k)}</kbd>`).join("");
+  // on a phone the key caps hide (the coach's skin), so Show me rings the touch controls instead, or does not show
+  const touch = touchy ? touchTargets(d.step.keys, where, TOUCH_IDS) : null;
+  const canShow = !!d.step.show && (d.step.show !== "keys" || (touch ? touch.length > 0 : !!kc));
   el.innerHTML = `<small>${esc(d.track.title)} · ${d.n} of ${d.of}</small><b>${esc(d.step.title)}</b><p>${kc ? `${kc} ` : ""}${esc(d.step.say)}</p>`
-    + `<span class="mm-guide-acts">${d.step.show && (d.step.show !== "keys" || kc) ? `<button type="button" data-g="show">${icon("binoculars")}Show me</button>` : ""}<button type="button" data-g="ok">Got it</button></span>`;
+    + `<span class="mm-guide-acts">${canShow ? `<button type="button" data-g="show">${icon("binoculars")}Show me</button>` : ""}<button type="button" data-g="ok">Got it</button></span>`;
   el.addEventListener("click", (e) => {
     const g = (e.target as HTMLElement).closest<HTMLElement>("[data-g]")?.dataset.g;
     if (g === "ok") closeGuide();
     if (g !== "show") return;
     const show = d.step.show, stone = show === "keeper" ? keeperStone() : null;
-    if (show === "keys") el.querySelectorAll("kbd").forEach(ringIt);
+    if (show === "keys" && touchy) for (const t of touchTargets(d.step.keys, where, TOUCH_IDS)) { if (t === "stick") ringStick(where); else ringIt(document.querySelector(`#buttons [data-id="${t}"]`)); }
+    else if (show === "keys") el.querySelectorAll("kbd").forEach(ringIt);
     if (show === "map") ringIt(document.querySelector("#worldHud .map"));
     if (show === "book") ringIt(document.querySelector("#openJournal"));
     if (stone) world.face(stone.x, stone.z);

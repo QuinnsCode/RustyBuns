@@ -464,6 +464,7 @@ body:has(#hud[hidden]) .hud-chooser { display: none; }
 .guide-ring { outline: 3px solid #b0301f; outline-offset: 4px; animation: guide-ring 0.9s ease-in-out 3; }
 @keyframes guide-ring { 50% { outline-offset: 9px; outline-color: #b0301f00; } }
 @media (max-width: 600px) { .eq-coach.mm-guide { top: 158px; } }
-/* in a fight the Book's ink scrap (.gapnote) holds the top: the guide sits under it on a phone, at the bottom on a desk */
+/* in a fight the Book's ink scrap (.gapnote) holds the top, and grows as it says more: the guide sits at the bottom on a desk,
+   and just above the touch buttons on a phone */
 .eq-coach.mm-guide.in-fight { top: auto; bottom: 64px; }
-@media (max-width: 600px) { .eq-coach.mm-guide.in-fight { top: 250px; bottom: auto; } }
+@media (max-width: 600px) { .eq-coach.mm-guide.in-fight { top: auto; bottom: calc(236px + env(safe-area-inset-bottom)); } }

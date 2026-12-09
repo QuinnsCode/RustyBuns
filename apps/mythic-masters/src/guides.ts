@@ -43,5 +43,19 @@ export function due(j: Journey, cues: ReadonlySet<Cue>, where: Where, on = true,
   if (!on) return null;
   return ALL(book).find((d) => d.step.where === where && cues.has(d.step.cue) && !seen(j, d.key)) ?? null;
 }
+/** The walking keys: on a phone, the move stick. */
+const MOVE = new Set(["forward", "left", "back", "right"]);
+/** The touch buttons the trail shows (styles.css `.touch.world`): only Run. A fight shows them all. */
+const TRAIL_BUTTONS = new Set(["dash"]);
+/** What Show me rings on a phone, where the key caps hide (#7585): "stick" for the walking keys, else the ids of the
+ *  touch buttons (src/controls.ts TOUCH_BUTTONS) on screen here. Empty: nothing to ring, so no Show me. */
+export function touchTargets(keys: readonly string[] | undefined, where: Where, buttons: readonly string[]): string[] {
+  const out = new Set<string>();
+  for (const k of keys ?? []) {
+    if (MOVE.has(k)) out.add("stick");
+    else if (buttons.includes(k) && (where === "fight" || TRAIL_BUTTONS.has(k))) out.add(k);
+  }
+  return [...out];
+}
 /** A step by its save id, for a replay from the Book's Guides page. */
 export const byKey = (key: string, book: GuideBook = GUIDES) => ALL(book).find((d) => d.key === key) ?? null;

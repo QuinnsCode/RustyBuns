@@ -1519,7 +1519,7 @@ After you have walked a while, the Book speaks unasked, in blood ink that bleeds
 
 ### The Book teaches one thing at a time
 
-The first time something matters, the Book shows one short card about it: walking and running, the corner map, lit fires, the bog-light curtain, water and gorges, then moving and facing in a fight, the attack and the heavy, guarding, binding a worn-down beast, and what happens when your lead falls. Later it explains the line-up, sighting boards and letting a cryptid go. Each card shows once per journey. "Show me" rings the key or button, or turns the camera to the keeper. The Book's Guides chapter lists every step and shows any you have seen again.
+The first time something matters, the Book shows one short card about it: walking and running, the corner map, lit fires, the bog-light curtain, water and gorges, then moving and facing in a fight, the attack and the heavy, guarding, binding a worn-down beast, and what happens when your lead falls. Later it explains the line-up, sighting boards and letting a cryptid go. Each card shows once per journey. "Show me" rings the key or button, or turns the camera to the keeper. On a phone it rings the touch control instead: the move stick or the matching button. A step with nothing on screen to ring shows no "Show me". The Book's Guides chapter lists every step and shows any you have seen again.
 
 <details><summary>More</summary>
 
