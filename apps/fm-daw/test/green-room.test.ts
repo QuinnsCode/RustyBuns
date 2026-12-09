@@ -106,5 +106,8 @@ test.skipIf(!hasChrome)("signed in, the door is the Green Room: star an app, pin
     await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}?map=1`, 0);
     await until(tab, "!!window.qdoor");
     expect(await tab.eval<boolean>("!document.querySelector('#green')")).toBe(true);
+    // each lane's app list rings its card on all four sides, no fingernail under the button (#7364)
+    await until(tab, "document.querySelectorAll('.lane .apps li').length > 0");
+    expect(await tab.eval<string[]>(FINGERNAILS)).toEqual([]);
   } finally { await tab.close(); }
 });
