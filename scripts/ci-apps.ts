@@ -227,6 +227,9 @@ export function reachedApps(app: string, root = join(import.meta.dir, "..")): st
 // changed). Module by module, not by package.json dependencies: nearly every app depends on @rustybuns/util, and few
 // of them import any one of its modules. Every quoted "@rustybuns/..." or "./" "../" string that names a file counts.
 // A file the code finds some other way (a folder read, a built name, a package's bin) slips by: the hourly ring runs it.
+// A root script under scripts/ counts too, but only when an app's test files reach it (#7481: agent-office's checks
+// test imports scripts/ci-test-count.ts, a PR that changed it ran no agent-office lane, and main went red). Its dev
+// tools reaching scripts/remote-ci.ts don't count, or every CI script edit would run a dozen apps' tests for nothing.
 const SPECIFIER = /["'`]((?:\.{1,2}\/|@rustybuns\/)[^"'`\s?#$]*)/g;
 const CODE = /\.(ts|tsx|js|jsx|mjs|cjs|css|html)$/;
 const PackageJson = obj({ exports: opt(rec(str())) });
@@ -247,8 +250,9 @@ export function crateUsers(changed: string[], root = join(import.meta.dir, "..")
 }
 
 export function packageUsers(changed: string[], root = join(import.meta.dir, "..")): string[] {
-  const targets = new Set(changed.filter((f) => f.startsWith("packages/") && sharedCode(f)));
-  if (!targets.size) return [];
+  const packaged = new Set(changed.filter((f) => f.startsWith("packages/") && sharedCode(f)));
+  const scripts = new Set(changed.filter((f) => f.startsWith("scripts/") && CODE.test(f)));
+  if (!packaged.size && !scripts.size) return [];
   const isFile = (f: string) => !!statSync(join(root, f), { throwIfNoEntry: false })?.isFile();
   const exported = new Map<string, Record<string, string>>();
   // "@rustybuns/util/guard" -> the file its package.json exports it as (no install needed: CI's plan job has none).
@@ -275,14 +279,14 @@ export function packageUsers(changed: string[], root = join(import.meta.dir, "..
       const to = spec!.startsWith("@") ? fromPackage(spec!) : join(dirname(file), spec!);
       if (!to) continue;
       // A deleted or renamed module is in `changed` but not on disk: whoever still names it is broken, so it counts.
-      const hit = [to, `${to}.ts`, `${to}.tsx`, `${to}.js`, `${to}/index.ts`, to.replace(/\.js$/, ".ts")].find((c) => targets.has(c) || isFile(c));
+      const hit = [to, `${to}.ts`, `${to}.tsx`, `${to}.js`, `${to}/index.ts`, to.replace(/\.js$/, ".ts")].find((c) => packaged.has(c) || scripts.has(c) || isFile(c));
       if (hit) found.push(hit);
     }
     return found;
   };
-  const reaches = (dir: string) => {
-    const todo = [...new Bun.Glob("**/*").scanSync({ cwd: join(root, dir) })]
-      .filter((f) => CODE.test(f) && !f.includes("node_modules/")).map((f) => `${dir}/${f}`);
+  const reaches = (dir: string, targets: Set<string>, from: string[]) => {
+    if (!targets.size) return false;
+    const todo = from.map((f) => `${dir}/${f}`);
     const walked = new Set(todo);
     for (let file = todo.pop(); file; file = todo.pop()) {
       for (const to of imports(file)) {
@@ -294,7 +298,9 @@ export function packageUsers(changed: string[], root = join(import.meta.dir, "..
     }
     return false;
   };
-  return [...appDirs(root)].filter(([, dir]) => reaches(dir)).map(([id]) => id);
+  const code = (dir: string) => [...new Bun.Glob("**/*").scanSync({ cwd: join(root, dir) })].filter((f) => CODE.test(f) && !f.includes("node_modules/"));
+  return [...appDirs(root)].filter(([, dir]) => reaches(dir, packaged, code(dir)) || reaches(dir, scripts, scripts.size ? testFiles("bun test", join(root, dir)) : []))
+    .map(([id]) => id);
 }
 
 // The app folders a test lane checks out (apps.yml's sparse checkout, #5509): its own, its `with` apps and the ones
