@@ -1,0 +1,27 @@
+{
+  "id": "salt-ember",
+  "n": 1,
+  "name": "The Salt and Ember Society",
+  "want": "To keep whatever walks the pines at night fed, so it never gets hungry enough to come to the front door.",
+  "front": "cellar",
+  "looks": "A boarded root cellar behind where an inn used to stand, three lantern posts round it.",
+  "sign": "Chalked on the cellar boards: a loaf, a salt cellar, an ember. Light the lanterns in that order.",
+  "puzzle": {
+    "things": [
+      { "id": "salt", "name": "the salt lantern", "kind": "lantern", "at": [0, 6] },
+      { "id": "loaf", "name": "the loaf lantern", "kind": "lantern", "at": [-4.5, 3.5] },
+      { "id": "ember", "name": "the ember lantern", "kind": "lantern", "at": [4.5, 3.5] }
+    ],
+    "order": ["loaf", "salt", "ember"],
+    "step": "You light {thing}. It burns low and steady.",
+    "wrong": "{thing} flares and all three lanterns gutter out. Read the boards again.",
+    "open": "The last lantern catches, and the boards on the cellar lift from inside. Steps go down, and it smells of fresh bread."
+  },
+  "members": [
+    { "id": "cook", "who": "Head cook", "line": "Bread, then salt, then the ember to keep it warm. That's how you set a plate for something with hooves. Nobody taught you that. You read it off a board. Good." },
+    { "id": "baker", "who": "Night baker", "line": "Whatever walks the pines at two in the morning, it has never broken a plate. Better manners than the guests." },
+    { "id": "porter", "who": "Pot boy", "line": "We don't feed dogs. Dogs come to the front door. This lot comes to the back." }
+  ],
+  "quest": "Leave a plate by the next campfire you light, and come back in the morning to see what ate it.",
+  "token": { "name": "A salt spoon", "about": "A tin spoon with a hole in the bowl. Show it at any back door in the pines and you'll be fed." }
+}

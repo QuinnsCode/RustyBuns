@@ -1710,6 +1710,16 @@ In Mythic Masters, each playable region has a cave mouth on its open ground. Wal
 
 </details>
 
+### Secret society lodges behind small puzzles
+
+In Mythic Masters, the Pine Barrens and the Appalachian hollows each hide a secret society's lodge. From outside it looks like nothing much: a boarded root cellar, an old well. Light the lanterns or ring the bells round it in the order the society's sign shows, and it opens. Inside, each member has a word for you, and then they give you a task and the society's token, which the compendium keeps on the region's page.
+
+<details><summary>More</summary>
+
+Each society is one file, `content/society-<id>.json` (name, want, members and their lines, the puzzle's things and their order, the task and the token), read through one guard in `src/world/societies.ts`. A new region's lodge is a new file. `src/world/lodges.ts` is the pure logic: where the lodge stands (one landmark slot), the puzzle, and the one-room pocket, which reuses the towns' door and step. `src/world/lodge-view.ts` draws it. Agents use `state().lodges`, `world.enterLodge(id)`, `standLodge(x, z)` and `state().lodge`.
+
+</details>
+
 ## Nerdy things RustyBuns gets you
 
 The parts that a team will be glad to find in the stack. Each has its own entry above:

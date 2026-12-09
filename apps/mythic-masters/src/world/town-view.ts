@@ -34,7 +34,7 @@ const signMat = (id: Room["id"]) => {
 };
 
 /** A wall from (x0, z0) to (x1, z1), `h` tall, facing the side its normal `n` points to (into the room). */
-function wall(x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, n: [number, number]) {
+export function wall(x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, n: [number, number]) {
   const len = Math.hypot(x1 - x0, z1 - z0), g = new THREE.PlaneGeometry(len, y1 - y0);
   g.rotateY(Math.atan2(n[0], n[1]));
   return g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
@@ -56,6 +56,19 @@ function sideWithGaps(x: number, z0: number, z1: number, gaps: [number, number, 
   return parts;
 }
 const box = (p: Prop) => new THREE.BoxGeometry(p.x1 - p.x0, p.h, p.z1 - p.z0).translate((p.x0 + p.x1) / 2, p.h / 2, (p.z0 + p.z1) / 2);
+
+/** Someone standing at (x, z): a body in their work colour and a head (a town's people, a lodge's members). */
+export function person(color: number, x: number, z: number): THREE.Group {
+  const figure = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.9, 4, 10), new THREE.MeshStandardMaterial({ color, roughness: 0.8 }));
+  body.position.y = 0.75;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), new THREE.MeshStandardMaterial({ color: 0xc89a78, roughness: 0.8 }));
+  head.position.y = 1.55;
+  figure.add(body, head);
+  figure.position.set(x, 0, z);
+  for (const o of [body, head]) o.castShadow = true;
+  return figure;
+}
 
 /** The inside of town `t`, in its own local metres (the front door at the origin, the street toward +z), and the tick
  * that hums its lights. */
@@ -109,17 +122,7 @@ export function buildTown(t: Town): { group: THREE.Group; tick: (time: number) =
   for (let i = 0; i < papers.count; i++) papers.setMatrixAt(i, m4.compose(new THREE.Vector3(BOARD.x - 0.8 + i * 0.4, 1.6 + ((i * 37) % 5 - 2) * 0.1, BOARD.z + 0.1), q.setFromEuler(e.set(0, 0, ((i * 53) % 7 - 3) * 0.05)), new THREE.Vector3(1, 1, 1)));
   group.add(board, papers);
   // the people: a body and a head, in their work colours
-  for (const p of t.people) {
-    const color = PERSON[p.id] ?? 0x888888, figure = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.9, 4, 10), new THREE.MeshStandardMaterial({ color, roughness: 0.8 }));
-    body.position.y = 0.75;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), new THREE.MeshStandardMaterial({ color: 0xc89a78, roughness: 0.8 }));
-    head.position.y = 1.55;
-    figure.add(body, head);
-    figure.position.set(p.at.x, 0, p.at.z);
-    for (const o of [body, head]) o.castShadow = true;
-    group.add(figure);
-  }
+  for (const p of t.people) group.add(person(PERSON[p.id] ?? 0x888888, p.at.x, p.at.z));
   return {
     group,
     // the strip lights hum: a flicker you only half see

@@ -6,6 +6,8 @@
 //   board     a sighting board: a cryptid contract (src/world/hunts.ts). Two per region, in place of two landmarks.
 //   cabin     an old cabin, in place of three landmarks down the trail: a shelter after dark, lit or not, where you can sleep (#3779).
 //   cave      a cave mouth, in place of one landmark past the middle of the trail: the way down underground (caves.ts, #7564).
+//   lodge     a secret society's lodge behind a small puzzle, in place of one early landmark, in a region with a society
+//             (societies.ts, lodges.ts, #7566). Outside it looks like nothing much: a boarded cellar, a well.
 // Placement: partly anchored on the trail (one per section, a little off its keeper's stone) and partly one per
 // 600 m square of open ground from the region's hash. Never closer than MIN_GAP to one another, never on a stone.
 // No three.js and no DOM: poi-view.ts draws them, the tests walk to them.
@@ -16,6 +18,7 @@ import { TAPES } from "./tapes.ts";
 import { Story } from "../story/model.ts";
 import story from "../../content/story.json";
 import { GRID } from "./places.ts";
+import { SOCIETIES } from "./societies.ts";
 import { ARENA_R, arenaOf, CELL, dry, onIsland, ownerAt } from "./world.ts";
 import type { Pack } from "../packs.ts";
 import { bandAt, TRAILS, WORLD } from "./trail.ts";
@@ -28,7 +31,7 @@ export const SHELTER_R = 24;    // a lit fire's light: after dark, no wild creat
 const NO_STONE = ARENA_R * 6;   // metres kept clear round a keeper's stone and the arena
 const MARGIN = MIN_GAP / 2;     // hashed places stay this far inside their square, so neighbours are never too close
 
-export type PoiKind = "tape" | "fire" | "landmark" | "board" | "cabin" | "cave";
+export type PoiKind = "tape" | "fire" | "landmark" | "board" | "cabin" | "cave" | "lodge";
 export interface Poi {
   /** Stable: region, then where it stands. Saves keep these. */
   id: string;
@@ -116,6 +119,8 @@ export function tapeOf(p: Poi): Tape {
 }
 
 // --- placement -----------------------------------------------------------------------------------------------------
+/** A lodge's name on the map, by what it looks like from outside. */
+const FRONT_NAME = { cellar: "Boarded root cellar", blind: "Hunting blind", well: "Old well" } as const;
 const KINDS: PoiKind[] = ["tape", "fire", "landmark", "fire", "tape", "landmark", "fire"];
 const NOUNS = ["lookout", "old marker", "ruin", "overlook", "signpost", "standing stone"];
 const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -161,8 +166,11 @@ function place(g: Region): Poi[] {
   const cabins = new Set([2, 4, 6].flatMap((from) => { const i = placed.findIndex((q, at) => q.k >= from && !boards.has(at) && KINDS[at % KINDS.length] === "landmark"); return i < 0 ? [] : [i]; }));
   // One more, past the trail's middle, becomes a cave mouth (caves.ts, #7564): walk in and you go down underground.
   const cave = placed.findIndex((q, at) => q.k >= 3 && !boards.has(at) && !cabins.has(at) && KINDS[at % KINDS.length] === "landmark");
+  // In a region with a secret society, one landmark past the first keeper becomes its lodge (lodges.ts, #7566).
+  const society = SOCIETIES.find((s) => s.n === g.n);
+  const lodge = society ? placed.findIndex((q, at) => q.k >= 1 && !boards.has(at) && !cabins.has(at) && at !== cave && KINDS[at % KINDS.length] === "landmark") : -1;
   return placed.map((q, i) => {
-    const kind = boards.has(i) ? "board" : cabins.has(i) ? "cabin" : i === cave ? "cave" : KINDS[i % KINDS.length]!, x = Math.round(q.x * 10) / 10, z = Math.round(q.z * 10) / 10, s = sections(g)[Math.min(q.k, SECTIONS - 2)]!;
+    const kind = boards.has(i) ? "board" : cabins.has(i) ? "cabin" : i === cave ? "cave" : i === lodge ? "lodge" : KINDS[i % KINDS.length]!, x = Math.round(q.x * 10) / 10, z = Math.round(q.z * 10) / 10, s = sections(g)[Math.min(q.k, SECTIONS - 2)]!;
     const noun = NOUNS[Math.floor(rnd() * NOUNS.length)]!;
     const p: Poi = { id: `${g.n}.${Math.round(x)}.${Math.round(z)}`, n: g.n, kind, x, z, k: q.k, name: "" };
     if (kind === "tape") {
@@ -170,7 +178,7 @@ function place(g: Region): Poi[] {
       const i = told.get(q.k) ?? 0, beat = written(g)[p.tape] ? undefined : TOLD.get(`${g.n}:${q.k}`)?.[i];
       if (beat) { p.play = beat; told.set(q.k, i + 1); }
     }
-    p.name = kind === "fire" ? `Campfire, ${s.name}` : kind === "cabin" ? `Old cabin, ${s.name}` : kind === "cave" ? `Cave mouth, ${s.name}` : kind === "board" ? `Sighting board, ${s.name}` : kind === "landmark" ? `${s.name} ${noun}` : tapeOf(p).title;
+    p.name = kind === "fire" ? `Campfire, ${s.name}` : kind === "cabin" ? `Old cabin, ${s.name}` : kind === "cave" ? `Cave mouth, ${s.name}` : kind === "lodge" ? `${FRONT_NAME[society!.front]}, ${s.name}` : kind === "board" ? `Sighting board, ${s.name}` : kind === "landmark" ? `${s.name} ${noun}` : tapeOf(p).title;
     return p;
   });
 }

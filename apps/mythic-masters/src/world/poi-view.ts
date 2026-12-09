@@ -23,6 +23,8 @@ export interface PlaceHooks {
   travelled?(p: Poi): string | void;
   /** Read the next sign of a contract (already marked in the journey: save it). `last`: its creature now waits at the lair. */
   sign?(h: Hunt, sign: string, last: boolean): void;
+  /** Keep `id` in the journey's `found` and save it: a lodge opened, a society's token (lodges.ts). True the first time. */
+  keep?(id: string): boolean;
 }
 
 /** The places a view draws: `all` of them, those `near` where you stand (walked up to, landmarks seen), and the
@@ -33,7 +35,7 @@ const CONTINENT: PlaceSet = { all: ALL, near: (me) => POIS.get(ownerAt(me.x, me.
 const DRAW_R = 1800; // metres: places farther than this aren't laid out
 const WISP = 0xe8f4ff;
 const DOOR = 0x4e3220, LAMP = 0xffc766, SHED = 0x7a3b30, CORK = 0xc89b5e, LOGS = 0x9a6a44, FLAME = 0xff9a2e, EMBER = 0x4a3a30, STUMP = 0x6b4a2b, ROCK = 0x6a6258, THROAT = 0x050403, TAPE = 0xf2e27a, MAST = 0xc9c2b4, CAP = 0xd0442e;
-/** `door`: walked up to a town's front door (a sighting board's place) or a cave's mouth; the world walks you in. */
+/** `door`: walked up to a town's front door (a sighting board's place), a cave's mouth or a lodge's front; the world walks you in. */
 export function poiView(group: THREE.Group, camera: THREE.Camera, groundY: (x: number, z: number) => number, hooks: PlaceHooks | undefined, door?: (p: Poi) => void, set = CONTINENT) {
   const cap = set.all.length || 1;
   const mesh = (g: THREE.BufferGeometry, color: number, basic = false) => {
@@ -92,6 +94,7 @@ export function poiView(group: THREE.Group, camera: THREE.Camera, groundY: (x: n
           if (on) put(flames, p.x, y + 1.0, p.z, 0, 1 + Math.sin(clock * 9 + yaw) * 0.12, 0.9 + Math.sin(clock * 7 + yaw * 2) * 0.25);
         } else if (p.kind === "board" && !door) { put(sheds, p.x, y, p.z, yaw); put(corks, p.x, y, p.z, yaw); }
         else if (p.kind === "board") { for (const f of fronts) put(f, p.x, y - 0.15, p.z, yaw); }
+        else if (p.kind === "lodge") continue; // lodge-view.ts draws its front and its puzzle
         else if (p.kind === "cave") { put(mouths, p.x, y - 0.4, p.z, yaw); put(throats, p.x, y - 0.4, p.z, yaw); }
         else if (p.kind === "cabin") { put(cabins, p.x, y, p.z, yaw); put(doors, p.x, y, p.z, yaw); put(panes, p.x, y, p.z, yaw); }
         else { put(masts, p.x, y + 13, p.z, yaw); put(caps, p.x, y + 27.7, p.z, yaw); }
@@ -105,7 +108,7 @@ export function poiView(group: THREE.Group, camera: THREE.Camera, groundY: (x: n
       if (!j || still) return out;
       // Walking up to a tape or a fire.
       for (const p of arrive(me, reached, set.near(me))) {
-        if ((p.kind === "board" || p.kind === "cave") && door) { door(p); continue; }
+        if ((p.kind === "board" || p.kind === "cave" || p.kind === "lodge") && door) { door(p); continue; }
         const first = !marked(j, p), line = hooks?.reach(p, first);
         if (line) out.push(`${icon(p.kind === "tape" ? "clapperboard" : p.kind === "cabin" ? "house" : "flame")}${esc(line)}`);
       }
@@ -133,7 +136,7 @@ export function poiView(group: THREE.Group, camera: THREE.Camera, groundY: (x: n
         const on = marked(j, p);
         if (!open.has(p.n) || !(on || (p.kind !== "landmark" && explored(p.x, p.z)))) continue;
         const x = p.x * px, y = p.z * px, r = on ? 3.4 : 1.8;
-        ctx.globalAlpha = on ? 1 : 0.55; ctx.fillStyle = p.kind === "fire" ? "#ff9a2e" : p.kind === "tape" ? "#f2e27a" : p.kind === "board" ? "#c89b5e" : p.kind === "cabin" ? "#b07a4e" : p.kind === "cave" ? "#6a6258" : "#ffffff"; ctx.strokeStyle = "#1d3a52"; ctx.lineWidth = 0.8;
+        ctx.globalAlpha = on ? 1 : 0.55; ctx.fillStyle = p.kind === "fire" ? "#ff9a2e" : p.kind === "tape" ? "#f2e27a" : p.kind === "board" ? "#c89b5e" : p.kind === "cabin" ? "#b07a4e" : p.kind === "cave" ? "#6a6258" : p.kind === "lodge" ? "#8a5a9a" : "#ffffff"; ctx.strokeStyle = "#1d3a52"; ctx.lineWidth = 0.8;
         ctx.beginPath();
         if (p.kind === "fire") ctx.arc(x, y, r, 0, Math.PI * 2);
         else if (p.kind === "tape") ctx.rect(x - r, y - r, r * 2, r * 2);

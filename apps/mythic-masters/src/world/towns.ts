@@ -87,17 +87,19 @@ const MIDDLES = [...TOWNS.values()].map((t) => toWorld(t, { x: 0, z: -DEEP / 2 +
 /** Whether (x, z) on the open ground is on a town's lot, where nothing grows (view.ts's planting asks). */
 export const onLot = (x: number, z: number) => MIDDLES.some((m) => Math.hypot(m.x - x, m.z - z) < LOT);
 
-/** A spot in town `t` (local metres) on the open ground, and back. */
-export function toWorld(t: Town, at: Spot): Spot {
+/** A pocket's door on the open ground and which way it faces: a town's, a lodge's (lodges.ts). */
+export type Doorway = Pick<Town, "door" | "yaw">;
+/** A spot in pocket `t` (local metres) on the open ground, and back. */
+export function toWorld(t: Doorway, at: Spot): Spot {
   const c = Math.cos(t.yaw), s = Math.sin(t.yaw);
   return { x: t.door.x + at.x * c + at.z * s, z: t.door.z - at.x * s + at.z * c };
 }
-export function toLocal(t: Town, at: Spot): Spot {
+export function toLocal(t: Doorway, at: Spot): Spot {
   const c = Math.cos(t.yaw), s = Math.sin(t.yaw), dx = at.x - t.door.x, dz = at.z - t.door.z;
   return { x: dx * c - dz * s, z: dx * s + dz * c };
 }
 
-const inRect = (r: Rect, x: number, z: number, pad = 0) => x > r.x0 - pad && x < r.x1 + pad && z > r.z0 - pad && z < r.z1 + pad;
+export const inRect = (r: Rect, x: number, z: number, pad = 0) => x > r.x0 - pad && x < r.x1 + pad && z > r.z0 - pad && z < r.z1 + pad;
 /** The floor you can stand on: each room short of its walls, the doorways between them, and the front door out to the step. */
 const FLOOR: Rect[] = [
   ...ROOMS.map((r) => ({ x0: r.x0 + BODY, x1: r.x1 - BODY, z0: r.z0 + BODY, z1: r.z1 - BODY })),
@@ -108,11 +110,14 @@ const FLOOR: Rect[] = [
 export function free(t: Town, x: number, z: number): boolean {
   return FLOOR.some((r) => inRect(r, x, z)) && !PROPS.some((p) => inRect(p, x, z, BODY)) && t.people.every((p) => Math.hypot(p.at.x - x, p.at.z - z) > BODY * 2);
 }
-/** A step by (dx, dz) from `at`: straight on if it is clear, else sliding along whatever is in the way, else not at all. */
-export function step(t: Town, at: Spot, dx: number, dz: number): Spot {
-  for (const [x, z] of [[at.x + dx, at.z + dz], [at.x + dx, at.z], [at.x, at.z + dz]] as const) if (free(t, x, z)) return { x, z };
+/** A step by (dx, dz) from `at` in a pocket whose floor is `ok`: straight on if it is clear, else sliding along whatever
+ *  is in the way, else not at all. */
+export function slide(ok: (x: number, z: number) => boolean, at: Spot, dx: number, dz: number): Spot {
+  for (const [x, z] of [[at.x + dx, at.z + dz], [at.x + dx, at.z], [at.x, at.z + dz]] as const) if (ok(x, z)) return { x, z };
   return at;
 }
+/** A step by (dx, dz) from `at` in town `t`. */
+export const step = (t: Town, at: Spot, dx: number, dz: number): Spot => slide((x, z) => free(t, x, z), at, dx, dz);
 /** Out of the front door: past the step, you are back on the open ground. */
 export const outside = (at: Spot) => at.z > OUT_Z;
 /** The room you stand in. */

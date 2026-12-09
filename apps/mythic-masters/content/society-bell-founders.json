@@ -1,0 +1,27 @@
+{
+  "id": "bell-founders",
+  "n": 2,
+  "name": "The Bell-Founders",
+  "want": "To cast a bell for every big beast in the hills: one note to calm it, and they keep one note to wake it.",
+  "front": "well",
+  "looks": "A dry stone well with a crank, and a frame of three bells beside it that nobody seems to ring.",
+  "sign": "Cut in the well's capstone: three rings, the big one first, then the small one, then the middle.",
+  "puzzle": {
+    "things": [
+      { "id": "big", "name": "the big bell", "kind": "bell", "at": [-3.5, 4.5] },
+      { "id": "middle", "name": "the middle bell", "kind": "bell", "at": [0, 5.5] },
+      { "id": "small", "name": "the small bell", "kind": "bell", "at": [3.5, 4.5] }
+    ],
+    "order": ["big", "small", "middle"],
+    "step": "You ring {thing}. The cliffs ring it back twice.",
+    "wrong": "{thing} clangs out of turn and the echoes tangle. Read the capstone again.",
+    "open": "The three echoes land together. Down the well something clanks, the crank turns by itself, and a ladder rolls down the shaft."
+  },
+  "members": [
+    { "id": "founder", "who": "Old founder", "line": "Big, small, middle. Most folk ring them in size order and stand there wondering. You listened to the stone." },
+    { "id": "tuner", "who": "Tuner", "line": "Every bell we cast calms something up on the ridge. We cast one more that wakes it. That one we keep down here." },
+    { "id": "apprentice", "who": "Apprentice", "line": "I've been here three years and I've only ever been let pour the clappers. Don't tell them I talked to you." }
+  ],
+  "quest": "Find the cracked bell on the ridge above the hollow, and listen to what note the wind rings in it.",
+  "token": { "name": "A blank tuning fork", "about": "A bronze fork with no note stamped on it. Strike it near a sleeping beast and it hums back the beast's own note." }
+}
