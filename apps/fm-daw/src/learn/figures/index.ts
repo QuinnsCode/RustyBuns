@@ -85,6 +85,8 @@ export const FIGURES = {
   "green-column": () => import("./green-column.ts"),
   "jam-clock": () => import("./jam-clock.ts"),
   "room-hear": () => import("./room-hear.ts"),
+  // the Tour (#7509): the repo's real history, an agents' floor, a PR going green and the engine, for "Built by a room full of agents"
+  "agent-floor": () => import("./agent-floor.ts"),
   "opamp-seesaw": () => import("./opamp-seesaw.ts"),
   "buffer-load": () => import("./buffer-load.ts"),
   "tone-bend": () => import("./tone-bend.ts"),

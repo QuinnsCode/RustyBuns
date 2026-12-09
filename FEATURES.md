@@ -1221,6 +1221,17 @@ The Tour page "What is a sound?" follows a sound from the air into a computer an
 
 </details>
 
+### The Qollab Studio Tour: Built by a room full of agents
+
+The Tour page "Built by a room full of agents." shows how Qollab Studio is made: AI agents at desks, one pull request each, from the repo's real history. Watch the day the Tour was built on the office floor: a seat is taken when its PR opens, and the desk lights and drops onto main when it merges. Watch one real PR (#7546, the robot page) go green, check by check, until it merges at 9:39. Then see the engine under it all, the app on RustyBuns' packages on Bun and Vite, with real file counts. Drag the clock to any moment, or tap Hear it and the history plays as a tune: a tap for each PR that opens, a note for each check that passes, a chord for each merge. Then play what that PR shipped (the robot drummer) and the amp every room shares. The page ends at the public repo.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/room-of-agents.ts`. Its new Learn figure is `agent-floor` (`src/learn/figures/agent-floor.ts`). It holds a snapshot of the Tour PRs (workers, branches, open and merge times, lines, files) and #7546's check timings, read from GitHub on 2026-12-08, and the stack's file counts from `git ls-files` that day. Refresh them there when they get stale. Two stops are other figures: `bot-jam` and `amp-hear`.
+- Presets: `data-view="floor|checks|stack"` and `data-at` (the clock, 0 to 1). `data-state` reads `<view> <done>/<all>`. The journey test is `test/tour-room-of-agents.test.ts`.
+
+</details>
+
 ### The Qollab Studio Tour: Practice room
 
 The Tour page "Practice room." is four friends in one room from four places for an hour, with the jam room's shared clock shown live. You make the room, so your computer keeps the beat. Three friends walk in from across town, two cities over and over the sea, and each one's computer clock starts seconds off. You watch their pings travel and their error fall to a few milliseconds. Then a bar of clicks counts you in and the band plays. You pick how you hear the others: a loop late (on the beat, one loop behind), at the desk (the whole band lined up 150 ms behind) or as it comes (the far friend late). With the shared clock off, each friend counts from their own computer's time and the count-in lights scatter. The stops go through the invite link, joining, the count-in with and without the clock, the three ways to listen, and the studio's 3D room. The page ends in a practice room of your own, with no sign-in.
