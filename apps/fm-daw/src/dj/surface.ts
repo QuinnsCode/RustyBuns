@@ -17,7 +17,7 @@ export const MIN_SIDE = 6;
 
 /** Where one signal sits on a face, face px. */
 export type Slot<Id extends string = string> = { signal: Id; x: number; y: number; w: number; h: number };
-/** A layout: where each signal on the face sits. A signal not in it is in the tray, off the face. */
+/** A layout: where each signal on the face sits, the first at the bottom and the last on top (#7507). A signal not in it is in the tray, off the face. */
 export type Layout<Id extends string = string> = Slot<Id>[];
 type Box = { x: number; y: number; w: number; h: number };
 
@@ -40,7 +40,7 @@ export interface Surface<Id extends string> {
   layoutOf(v: unknown, fallback?: Layout<Id>): Layout<Id>;
   /** The signals not on the face: the tray's chips, in the list's order. */
   off(l: Layout<Id>): Id[];
-  /** A control moved or pulled to `to`, kept on the face (at least half of it inside) and at least MIN_SIDE a side. */
+  /** A control moved or pulled to `to`, kept on the face (at least half of it inside) and at least MIN_SIDE a side, and on top: last in the list (#7507). */
   place(l: Layout<Id>, signal: Id, to: Box): Layout<Id>;
   /** A control taken off the face (back to the tray). */
   remove(l: Layout<Id>, signal: Id): Layout<Id>;
@@ -79,7 +79,7 @@ export function surface<const S extends SignalSpec>(o: { key: string; signals: S
       const w = Math.round(Math.min(W, Math.max(MIN_SIDE, to.w))), h = Math.round(Math.min(H, Math.max(MIN_SIDE, to.h)));
       const x = Math.round(Math.min(W - w / 2, Math.max(-w / 2, to.x))), y = Math.round(Math.min(H - h / 2, Math.max(-h / 2, to.y)));
       const slot = { signal, x, y, w, h };
-      return l.some((s) => s.signal === signal) ? l.map((s) => (s.signal === signal ? slot : s)) : [...l, slot];
+      return [...l.filter((s) => s.signal !== signal), slot];
     },
     remove: (l, signal) => l.filter((s) => s.signal !== signal),
     home: (signal, fallback = defaults) => { const s = fallback.find((d) => d.signal === signal) ?? defaults.find((d) => d.signal === signal)!; return { x: s.x, y: s.y, w: s.w, h: s.h }; },
