@@ -56,7 +56,7 @@ for (const size of [{ name: "phone", w: 390, h: 844, mobile: true }, { name: "la
     expect(await tab.eval<number>(`document.querySelectorAll("#qfest .list li").length`)).toBe(2);
     await press("#qfest .done");
     expect((await state()).view).toBe("crowd");
-    expect(await tab.eval<string[]>(`[...document.querySelectorAll("#qfest .tt .head")].map((e) => e.textContent)`)).toEqual(["Pine Stage", "Clay Tent"]);
+    expect(await tab.eval<string[]>(`[...document.querySelectorAll("#qfest .tt .head[data-stage]")].map((e) => e.textContent)`)).toEqual(["Pine Stage", "Clay Tent"]);
 
     // the crowd stars the other crew's 14:30 and our 14:00: both clash, our 15:00 doesn't
     await press('#qfest .set[data-set="0-870"]');

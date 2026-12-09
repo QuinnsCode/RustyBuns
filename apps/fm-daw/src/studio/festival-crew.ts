@@ -279,7 +279,7 @@ function timetable(h: HTMLElement, lead: Element, body: HTMLElement, foot: HTMLE
     grid.style.gridTemplateColumns = `48px repeat(${stages.length}, minmax(132px, 1fr))`;
     const tall = `${(d.close - d.open) * PX}px`;
     const corner = document.createElement("div"); corner.className = "head"; grid.append(corner);
-    for (const s of stages) { const th = document.createElement("div"); th.className = "head"; th.textContent = s.name; grid.append(th); }
+    for (const s of stages) { const th = document.createElement("div"); th.className = "head"; th.dataset.stage = String(s.index); th.textContent = s.name; grid.append(th); }
     const times = document.createElement("div"); times.className = "times"; times.style.height = tall;
     for (let m = Math.ceil(d.open / 60) * 60; m < d.close; m += 60) {
       const t = document.createElement("span"); t.style.top = `${(m - d.open) * PX}px`; t.textContent = clock(m).slice(-5); times.append(t);
