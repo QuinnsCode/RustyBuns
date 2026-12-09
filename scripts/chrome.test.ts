@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { Cdp, chromePath, chromeStartMs, launchChrome, load, LoadStalled, NeverTrue, openTab, startVite, until } from "./chrome.ts";
+import { Cdp, chromePath, chromeStartMs, freePort, launchChrome, load, LoadStalled, NeverTrue, openTab, startVite, until } from "./chrome.ts";
 
 setDefaultTimeout(90_000); // a Chrome left running a minute after its parent is killed, and Chrome's own start
 
@@ -59,7 +59,8 @@ test.skipIf(!hasChrome)("a page that never loads names what it waits on, and a w
     const t0 = Date.now();
     const never = await until(tab, "window.n + 1", "n to reach 3", 1000).then(() => null, (e: unknown) => e);
     expect(never).toBeInstanceOf(NeverTrue);
-    expect(String(never)).toMatch(/n to reach 3 never came true in 1\.\d s \(last look: 2\)/);
+    // #7402: and on which page, how far it loaded and what it still waits on
+    expect(String(never)).toMatch(/n to reach 3 never came true in 1\.\d s on \/fine \(complete\), no request open \(last look: 2\)/);
     expect(Date.now() - t0).toBeLessThan(2000);
   } finally { await tab.close(); }
 });
@@ -90,3 +91,23 @@ test("a DevTools socket that never opens fails fast, and Chrome's whole start fi
   } finally { mute.stop(true); }
   expect(chromeStartMs).toBeLessThan(60_000);
 }, 5000);
+
+// #7416: Chrome said its address, but on a busy runner its socket took longer than 3 s to take a connection, and the
+// start was thrown away. A refused connect is tried again within the socket's time, and a live Chrome is waited for.
+test("a DevTools socket that refuses at first, then opens, connects", async () => {
+  const port = await freePort();
+  let up: ReturnType<typeof Bun.serve> | undefined;
+  const later = setTimeout(() => {
+    up = Bun.serve({ hostname: "127.0.0.1", port, fetch: (req, srv) => (srv.upgrade(req) ? undefined : new Response("no", { status: 400 })), websocket: { message() {} } });
+  }, 700);
+  try {
+    const cdp = await Cdp.open(`ws://127.0.0.1:${port}/devtools/browser/x`, 5000);
+    expect(cdp).toBeInstanceOf(Cdp);
+    cdp.close();
+  } finally { clearTimeout(later); up?.stop(true); }
+  // and a Chrome that exits meanwhile ends the wait at once, saying so
+  const t0 = Date.now();
+  const gone = await Cdp.open(`ws://127.0.0.1:${await freePort()}/x`, 5000, () => Date.now() - t0 < 300).then(() => null, (e: unknown) => e);
+  expect(String(gone)).toMatch(/did not open in 5 s \(refused \d+ times\) \(Chrome exited\)/);
+  expect(Date.now() - t0).toBeLessThan(2000);
+}, 10_000);
