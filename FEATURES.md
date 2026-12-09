@@ -1152,6 +1152,17 @@ The Tour page "Stack it" lets you wire a speaker stack and then stand in front o
 
 </details>
 
+### The Qollab Studio Tour: Decks
+
+The Tour page "Decks" shows how a DJ mix works, with two decks you drive on the page. Each deck plays one of the studio decks' demo tracks, and the beat finder hears 124 and 128 BPM. Both tracks scroll past one playhead with their beats marked, so you can see them drift apart. Move B's tempo fader, nudge it, or press Sync B to A, and the middle shows how many milliseconds apart the kicks land. Slide the crossfader (Smooth or Cut), swap the lows and highs between decks, and jump on B's hot cues at bars 1, 5 and 9 without losing the beat. Nothing plays until you tap Play the decks. The page ends in the decks' guided "Mix two tracks" lesson.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/decks.ts`. Every demo is the Learn figure `deck-mix` (`src/learn/figures/deck-mix.ts`), built on the decks' own parts: `demoTrack`, `detectGrid` (scanned at 48 kHz, where its 10 ms hops come out whole), `syncRate`, `phaseJump`, `snap`, `crossfade` and the mixer's `BANDS` and `bandDb` shelves. The tempo fader is a playback rate, so the pitch moves with it, as on a turntable.
+- Presets: `data-show` (all, tempo, match, xf, eq, cue), `data-pitch`, `data-sync`, `data-xf`, `data-curve`, `data-a-low` and `data-b-low`. `data-state` reads them back, and `data-apart` gives B's beat against A's in ms. The journey test is `test/tour-decks.test.ts`.
+
+</details>
+
 ### Tour: Why it sounds like that
 
 A Tour page about an amp's voice: soft and hard clipping, the tone stack, and the tube output stage. For each one you bend a curve with a knob, then hear it on a real tube amp. The amp is Q Amp's own Q Brit 3 or Q Triple head, worked out sample by sample: a guitar riff goes through its tubes, tone stack, power tubes and cabinet. Tap Play, turn Gain, and the held note grows corners and its overtones climb. Turn Bass, Mid or Treble and the bars bend the way the tone curve did. Turn up Master at low gain and the level stops climbing as the power tubes run out of swing. It ends with "Open Q Amp". Open it at `/tour.html?page=why-it-sounds` or from the Tour's index.
@@ -1458,6 +1469,18 @@ The first time a new account opens the Green Room or the studio door, Qollab Stu
 - Which rooms, things to add and lesson each interest leads to is one table, `apps/fm-daw/src/join-picks.ts`: beats to the console room; mix to the mixing room (the console room until #7530 adds it, `MIX_ROOM`); DJ to the desert; band and sing to the live room and the desk concert; guitar to the live room and the gear room; learn to the gear room and lesson 1; host to the desert and the orchestra room; stream to the sound stage. Who with breaks a tie. The things to add are plain ids for now (`drum-machine`, `decks`, `qdaw-screen`...): #7529's catalog (`src/studio/addables.ts`) names them.
 - The answers (`interests`, `who`, and `joined`, when you answered or skipped) are in your You record (`src/you.ts`), on your account. It asks only when your account has answered and says you never have, so a second computer doesn't ask again.
 - The flow is `src/join-flow.ts`; `qjoin.state()` and `qjoin.open()` are its probe handle. `test/join-journey.test.ts` picks, sees the rooms, walks in and skips, at phone, tablet and laptop sizes.
+
+</details>
+
+### Coming back opens on the room you were last in
+
+When you come back to the Green Room, you get no questions. Home opens on one big **Back to** card with the room you were last in, its picture and **Go in**. Under it, at most three short lines say what changed since you were last there: a friend who asked you into a room, or a new ready-made room. The rest of Home stays under it.
+
+<details><summary>More</summary>
+
+- The jam room keeps the room you are in as `last` in your You record (`apps/fm-daw/src/you.ts`), on your account, so the card follows you to another computer. It writes it only after your account has answered, so a fresh browser never overwrites your settings.
+- The lines come from `src/since.ts`: your eqosys friends' invites, and `ROOMS_ADDED` (a new ready-made room goes on top of that list with the day it came). Takes kept by someone and events you RSVPed to need a feed from the account first (#7541).
+- `qgreen.state().back` is the probe handle. `test/back-to-journey.test.ts` makes a first visit, walks into a room, and comes back to the card.
 
 </details>
 
