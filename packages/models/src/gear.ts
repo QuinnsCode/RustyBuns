@@ -1729,9 +1729,9 @@ const BRACE_TURN = (55 * Math.PI) / 180;
 
 /** A brace plate standing at (x, y), its face `front` deep: `w` wide as seen from the front, `h` tall, turned `turn`
  * about its upright axis, holes at `ys` up from its middle: round ones `d` across, or ovals [wide, tall] as seen from
- * the front; 18 mm ply, its edges chamfered `bevel` deep when given. */
-function brace(x: number, y: number, front: number, w: number, h: number, ys: number[], d: number | [number, number], turn: number, bevel = 0): Piece {
-  const [hw, hh] = typeof d === "number" ? [d, d] : [d[0] / Math.cos(turn), d[1]], n = typeof d === "number" ? 20 : 32;
+ * the front; 18 mm ply, its edges chamfered `bevel` deep when given; `n` sides to each hole. */
+function brace(x: number, y: number, front: number, w: number, h: number, ys: number[], d: number | [number, number], turn: number, bevel = 0, n = typeof d === "number" ? 20 : 32): Piece {
+  const [hw, hh] = typeof d === "number" ? [d, d] : [d[0] / Math.cos(turn), d[1]];
   const holes = ys.map((hy) => Array.from({ length: n }, (_, j) => { const q = (j / n) * Math.PI * 2; return [Math.cos(q) * hw / 2, hy + Math.sin(q) * hh / 2]; }));
   const pw = w / Math.cos(turn), p = frontPlate("violet", rect(0, 0, pw, h), holes, 0.009, 0.018, bevel);
   // set back so the edge the turn swings forward stays at `front`, behind the box's face
@@ -2119,7 +2119,7 @@ const POOL = { gain: 1.2, r: 0.042 };
 /** A thin liner on a curved wall, `at(u)` its (x, z) from `u0` to `u1`, from `y0` to `y1`, lit brighter in soft round
  * pools at each `[u, y]` of `spots` (the vertex shade over 1), round as seen from the front, as light falling through a brace's holes. */
 function pools(s: number, at: (u: number) => [number, number], u0: number, u1: number, y0: number, y1: number, spots: number[][], { gain, r }: { gain: number; r: number }): Piece {
-  const nu = 12, ny = 22, pos: number[] = [], col: number[] = [], idx: number[] = [];
+  const nu = 12, ny = 16, pos: number[] = [], col: number[] = [], idx: number[] = [];
   const centres = spots.map(([u, y]) => [at(u!)[0], y!]);
   for (let i = 0; i <= nu; i++) for (let j = 0; j <= ny; j++) {
     const [x, z] = at(u0 + (u1 - u0) * i / nu), y = y0 + (y1 - y0) * j / ny;
@@ -2165,9 +2165,10 @@ function binPieces(id: GearId, bin: BinSheet): Record<string, Build> {
     walls.pieces.push(slab("violet", [...curve, ...[...curve].reverse().map(([x, z]) => [x! + s * t, z!])], t, h - t));
     // the light through the brace's holes lands on the flare as a soft round pool beside each one, as the photo shows
     walls.pieces.push(pools(s, (u) => [xt + (xf - xt) * u * u - s * 0.0008, z0 + (z1 - z0) * u], 0.2, 0.9, t, h - t, ys.map((y) => [0.55, cy + y]), POOL));
-    // the brace: 20 mm back from the front and turned toward the centre, its round holes (the drawing's ovals seen at
-    // the turn), and the fin behind its outer edge to the back
-    braces.pieces.push(brace(bx, cy, f - 0.02, bw, ih, ys, Math.min(mm(bin.holeH), bw / Math.cos(BRACE_TURN) - 0.03), -s * BRACE_TURN));
+    // the brace: 20 mm back from the front and turned toward the centre, its holes tall full ovals as seen from the
+    // front (most of the brace's width, the sheet's height) with a 3 mm chamfer that catches the light all round, as
+    // the photo's lit rims do (16 sides each, to stay in the triangle budget), and the fin behind its outer edge to the back
+    braces.pieces.push(brace(bx, cy, f - 0.02, bw, ih, ys, [bw * 0.78, Math.min(mm(bin.holeH), mm(bin.pitch) - 0.03)], -s * BRACE_TURN, 0.003, 16));
     braces.pieces.push(box("violet", [t, ih, f - 0.038 - zb], [outer - s * t / 2, cy, (f - 0.038 + zb) / 2]));
     // the channel: near black at its back, a strut down it, the throat slot's dark back behind the horn wall
     chans.pieces.push(box("cavity", [Math.abs(inner) - t / 2, ih, 0.004], [(inner + s * t / 2) / 2, cy, zb + 0.003]));
