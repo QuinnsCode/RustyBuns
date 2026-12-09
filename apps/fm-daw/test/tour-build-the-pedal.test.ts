@@ -37,10 +37,12 @@ test.skipIf(!hasChrome)("Build the pedal: stomp Q Dist, hear it after a tap, the
     await page(`${parts}.querySelector('button[data-id="semi"]').click()`);
     expect(await page<string[]>(`[...${parts}.querySelectorAll(".pp-list li")].map((li) => li.querySelector(".pp-refs").textContent)`))
       .toEqual(expect.arrayContaining(["D1 D2", "LED1"]));
-    // the figures above it mount and grow, pushing it just past the screen's edge (#7639): it stays on, not freed
-    await page(`(scrollBy(0, ${parts}.getBoundingClientRect().top - innerHeight - 200), 0)`);
+    // a box above it grows and pushes it 200 px past the screen's edge, in a browser with no scroll anchoring (#7639):
+    // it stays on, not freed under you
+    await page(`(document.documentElement.style.overflowAnchor = "none", document.querySelector('[data-part="parts"]').style.marginTop = (innerHeight + 200 - ${parts}.getBoundingClientRect().top) + "px", 0)`);
     await page(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 100))))`);
-    expect(await page<string>(`${parts}.dataset.figure`)).toBe("on");
+    expect(await page<[string, number]>(`[${parts}.dataset.figure, Math.round(${parts}.getBoundingClientRect().top - innerHeight)]`)).toEqual(["on", 200]);
+    await page(`(document.querySelector('[data-part="parts"]').style.marginTop = "", document.documentElement.style.overflowAnchor = "", 0)`);
 
     expect(await page<string>(`document.querySelector("a[data-try]").getAttribute("href")`)).toBe("/builder.html");
     expect(await page<number>("document.documentElement.scrollWidth - innerWidth")).toBe(0);
