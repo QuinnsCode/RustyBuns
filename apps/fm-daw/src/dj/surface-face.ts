@@ -9,6 +9,9 @@ import { getJson, parseJson } from "@rustybuns/util/http";
 import { button, el, svg } from "./dom.ts";
 import type { Layout, Slot, Surface } from "./surface.ts";
 
+/** The shortest a face drawn to its layout gets, face px: a layout with nearly everything off still has room to drop on. */
+const MIN_FACE = 120;
+
 const ICON = {
   edit: svg('<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/>', 16),
   reset: svg('<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>', 16),
@@ -55,8 +58,12 @@ export function keepLayout<Id extends string>(s: Surface<Id>, o: { token?: () =>
  * A face in `box`: `controls` is what goes in each signal's slot (a signal with no control here never shows, on the
  * face or in the tray). `what` names the controls in Edit layout's tooltip ("deck A's controls").
  */
-export function mountSurface<Id extends string>(o: { box: HTMLElement; what: string; controls: ReadonlyMap<Id, HTMLElement>; keeper: LayoutKeeper<Id> }) {
-  const { box, controls, keeper } = o, s = keeper.surface, noun = s.key, W = s.w, H = s.h;
+export function mountSurface<Id extends string>(o: {
+  box: HTMLElement; what: string; controls: ReadonlyMap<Id, HTMLElement>; keeper: LayoutKeeper<Id>;
+  /** A second default for a short, wide room (the mixer's, #7470): shown in place of the kept default when it draws bigger. */
+  short?: Layout<Id>;
+}) {
+  const { box, controls, keeper, short } = o, s = keeper.surface, noun = s.key, W = s.w, H = s.h;
   const has = (l: Layout<Id>) => l.filter((x) => controls.has(x.signal));
   box.classList.add("dj-surface");
   const bar = el("div", { class: "dj-face-bar" });
@@ -66,7 +73,7 @@ export function mountSurface<Id extends string>(o: { box: HTMLElement; what: str
   bar.append(editB, tray, resetB);
   const stage = el("div", { class: "dj-stage" });
   const face = el("div", { class: "dj-face" });
-  face.style.width = `${W}px`; face.style.height = `${H}px`;
+  face.style.width = `${W}px`;
   stage.append(face);
   const slots = new Map<Id, HTMLElement>();
   for (const [id, node] of controls) {
@@ -75,14 +82,30 @@ export function mountSurface<Id extends string>(o: { box: HTMLElement; what: str
     slots.set(id, slot);
   }
 
+  // ---- what the face shows: the kept layout, but while that is still a default (never moved, or Reset) and the
+  // surface has a short one, whichever of the two draws bigger in this room (#7470). An edit starts from what's shown.
+  const same = (a: Layout<Id>, b: Layout<Id>) => a.length === b.length && a.every((x) => b.some((y) => y.signal === x.signal && y.x === x.x && y.y === x.y && y.w === x.w && y.h === x.h));
+  let wantShort = false;
+  const isDefault = (l: Layout<Id>) => !!short && (same(l, keeper.fallback) || same(l, short));
+  const showsShort = () => !!short && wantShort && isDefault(keeper.now());
+  const shown = () => (showsShort() ? short! : keeper.now());
+  const home = (id: Id) => s.home(id, showsShort() ? short : keeper.fallback);
+  /** The face's height, face px: with a short default, down to its lowest control (a layout made from the short one stays short); else the surface's. */
+  const tall = (l: Layout<Id>) => (short ? Math.min(H, Math.max(MIN_FACE, ...l.map((x) => x.y + x.h))) : H);
+  let fh = H;
+
   // ---- scale: the face as big as its room allows (on a phone, its width; the page scrolls)
   let k = 1;
   const narrow = matchMedia("(max-width: 899px)");
   const fit = () => {
     const w = stage.clientWidth;
     if (!w) return;
-    if (narrow.matches) { k = w / W; stage.style.height = `${Math.round(H * k)}px`; }
-    else { stage.style.height = ""; k = Math.min(w / W, Math.max(1, stage.clientHeight) / H); }
+    const room = Math.max(1, stage.clientHeight);
+    // the short default only where it is clearly bigger: by width alone (a phone, a tall room) the two tie
+    const want = !!short && !narrow.matches && Math.min(w / W, room / tall(short)) > Math.min(w / W, room / tall(keeper.fallback)) * 1.05;
+    if (want !== wantShort) { wantShort = want; apply(); }
+    if (narrow.matches) { k = w / W; stage.style.height = `${Math.round(fh * k)}px`; }
+    else { stage.style.height = ""; k = Math.min(w / W, room / fh); }
     face.style.transform = `translate(${Math.max(0, (w - W * k) / 2)}px, 0) scale(${k})`;
   };
   new ResizeObserver(fit).observe(stage);
@@ -90,11 +113,15 @@ export function mountSurface<Id extends string>(o: { box: HTMLElement; what: str
 
   // ---- the layout onto the face
   const put = (el: HTMLElement, at: Pick<Slot, "x" | "y" | "w" | "h">) => Object.assign(el.style, { left: `${at.x}px`, top: `${at.y}px`, width: `${at.w}px`, height: `${at.h}px` });
-  function apply(l: Layout<Id>) {
+  function apply() {
+    const l = shown();
+    fh = tall(l);
+    face.style.height = `${fh}px`;
     const on = new Set(l.map((x) => x.signal));
     for (const slot of has(l)) { const e = slots.get(slot.signal)!; put(e, slot); if (e.parentElement !== face) face.append(e); }
     for (const [id, e] of slots) if (!on.has(id)) e.remove();
     drawTray(l);
+    fit();
   }
   function drawTray(l: Layout<Id>) {
     tray.replaceChildren(...s.off(l).filter((id) => controls.has(id)).map((id) => {
@@ -115,7 +142,7 @@ export function mountSurface<Id extends string>(o: { box: HTMLElement; what: str
     const size = el("i", { class: "dj-grip-size", "aria-hidden": "true" });
     g.append(x, size);
     x.addEventListener("pointerdown", (e) => e.stopPropagation());
-    x.addEventListener("click", () => keeper.set(s.remove(keeper.now(), id)));
+    x.addEventListener("click", () => keeper.set(s.remove(shown(), id)));
     g.addEventListener("pointerdown", (e) => drag(e, id, slot, g, e.target === size ? "size" : "move"));
     grips.set(id, g);
   }
@@ -131,7 +158,7 @@ export function mountSurface<Id extends string>(o: { box: HTMLElement; what: str
 
   /** A grip dragged: the slot follows the hand (face px), and the layout takes it on letting go. */
   function drag(e: PointerEvent, id: Id, slot: HTMLElement, g: HTMLElement, how: "move" | "size") {
-    const from = keeper.now().find((x) => x.signal === id);
+    const from = shown().find((x) => x.signal === id);
     if (!from) return;
     e.preventDefault();
     try { g.setPointerCapture(e.pointerId); } catch { /* gone */ }
@@ -141,12 +168,12 @@ export function mountSurface<Id extends string>(o: { box: HTMLElement; what: str
       if (m.pointerId !== e.pointerId) return;
       const dx = (m.clientX - x0) / k, dy = (m.clientY - y0) / k;
       to = how === "move" ? { ...from, x: from.x + dx, y: from.y + dy } : { ...from, w: from.w + dx, h: from.h + dy };
-      put(slot, s.place(keeper.now(), id, to).find((x) => x.signal === id)!);
+      put(slot, s.place(shown(), id, to).find((x) => x.signal === id)!);
     };
     const up = (u: PointerEvent) => {
       if (u.pointerId !== e.pointerId) return;
       g.removeEventListener("pointermove", move); g.removeEventListener("pointerup", up); g.removeEventListener("pointercancel", up);
-      keeper.set(s.place(keeper.now(), id, to));
+      keeper.set(s.place(shown(), id, to));
     };
     g.addEventListener("pointermove", move); g.addEventListener("pointerup", up); g.addEventListener("pointercancel", up);
   }
@@ -169,16 +196,16 @@ export function mountSurface<Id extends string>(o: { box: HTMLElement; what: str
       chip.removeEventListener("pointermove", move); chip.removeEventListener("pointerup", up); chip.removeEventListener("pointercancel", up);
       ghost.remove();
       if (u.type === "pointercancel") return;
-      const home = s.home(id, keeper.fallback);
-      if (!moved) { keeper.set(s.place(keeper.now(), id, home)); return; }
+      const at = home(id), l = shown();
+      if (!moved) { keeper.set(s.place(l, id, at)); return; }
       const r = face.getBoundingClientRect();
       if (u.clientX < r.left || u.clientX > r.right || u.clientY < r.top || u.clientY > r.bottom) return;
-      keeper.set(s.place(keeper.now(), id, { x: (u.clientX - r.left) / k - home.w / 2, y: (u.clientY - r.top) / k - home.h / 2, w: home.w, h: home.h }));
+      keeper.set(s.place(l, id, { x: (u.clientX - r.left) / k - at.w / 2, y: (u.clientY - r.top) / k - at.h / 2, w: at.w, h: at.h }));
     };
     chip.addEventListener("pointermove", move); chip.addEventListener("pointerup", up); chip.addEventListener("pointercancel", up);
   }
 
-  apply(keeper.now());
-  keeper.on(apply);
+  apply();
+  keeper.on(() => apply());
   return { bar, stage, edit, editing: () => editing };
 }

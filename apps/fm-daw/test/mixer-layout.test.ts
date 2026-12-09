@@ -79,6 +79,43 @@ test.skipIf(!hasChrome)("move channel 2's fader in Edit layout, reload: it stays
   await until("channel 2 turned down", `qdecks.state().channels[1].fader < ${level - 0.2}`);
 });
 
+// #7470: on a short laptop the mixer's room is about square, and the tall face (486 × 716) drew at 0.62 there. A fresh
+// mixer takes the short default and fills the room; a layout someone saved stays as they left it; Reset is short again.
+test.skipIf(!hasChrome)("on a 1280 × 720 laptop the mixer fills its room, and a saved layout stays as it was", async () => {
+  const tab = await openTab(chrome.cdp, { w: 1280, h: 720 });
+  const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
+  const STEP = 10_000, COLD = 20_000;
+  const open = async (ms = STEP) => {
+    await load(chrome.cdp, tab, `${vite.url}/decks.html`, 0, ms);
+    await waitFor(tab, "the decks", "!!window.qdecks", STEP);
+    await page("qdecks.start()");
+    await waitFor(tab, "the mixer's face", `!!document.querySelector("${FADER}")`, STEP);
+  };
+  /** Screen px per mixer px, and the face's height in mixer px. */
+  const face = () => page<{ k: number; h: number }>(`(() => { const f = document.querySelector(".mx .dj-face"), b = f.getBoundingClientRect(); return { k: b.width / ${MIXER.w}, h: f.offsetHeight }; })()`);
+  const click = (sel: string) => page(`document.querySelector("${sel}").click()`);
+
+  await load(chrome.cdp, tab, `${vite.url}/decks.html`, 0, COLD);
+  await page("localStorage.removeItem('qdj.mixer-layout')");
+  await open();
+  const fresh = await face();
+  expect(fresh.k).toBeGreaterThan(0.85);
+  expect(fresh.h).toBeLessThan(MIXER.h);
+
+  // a layout someone saved from the tall face: it stays the tall face, their fader where they put it
+  const saved = MIXER.place(MIXER.defaults, "ch2-fader", { x: 20, y: 400, w: 24, h: 286 });
+  await page(`localStorage.setItem('qdj.mixer-layout', ${JSON.stringify(JSON.stringify(saved))})`);
+  await open();
+  expect((await face()).h).toBe(MIXER.h);
+  expect(await page<string>(`document.querySelector("${FADER}").style.top`)).toBe("400px");
+
+  // Reset brings the default back, drawn short in this room again
+  await click(".mx .dj-edit");
+  await click(".mx .dj-edit-reset");
+  await waitFor(tab, "the short face back", `document.querySelector(".mx .dj-face").offsetHeight < ${MIXER.h}`, STEP);
+  expect((await face()).k).toBeGreaterThan(0.85);
+});
+
 test("a fader moved on the mixer reads back where it was put, its 8 px meters and all", () => {
   const moved = MIXER.place(MIXER.defaults, "ch2-fader", { x: 226, y: 426, w: 24, h: 286 });
   expect(MIXER.layoutOf(moved).find((s) => s.signal === "ch2-fader")).toEqual({ signal: "ch2-fader", x: 226, y: 426, w: 24, h: 286 });
