@@ -31,6 +31,8 @@ import { loadFont, wearFont } from "./studio/font-pick.ts";
 import { keepScheme } from "./scheme-client.ts";
 import { schemePicker } from "./scheme-picker.ts";
 import { joinOnce } from "./join-flow.ts";
+import { loadYou, onYou, youOnAccount } from "./you-keep.ts";
+import { sinceLines } from "./since.ts";
 
 followTheme();
 wearFont(loadFont(), false);
@@ -80,6 +82,7 @@ root.innerHTML = `
     <div class="gr-panels">
       <div class="gr-panel-head"><h2 class="gr-title"></h2><button class="gr-land" type="button">${svg(FLAG, 16)}<span></span></button></div>
       <section class="gr-panel" id="gr-home" role="tabpanel" data-tab="home">
+        <div class="gr-back" hidden></div>
         <div class="gr-places"></div>
         <div class="gr-row">
           <section class="gr-card gr-lesson" aria-labelledby="gr-lesson"><h3 id="gr-lesson">Next lesson</h3></section>
@@ -512,10 +515,10 @@ function drawLesson() {
   act.className = "act"; act.href = next ? next.href : COURSE_PAGE; act.textContent = next ? (done.length ? "Carry on" : "Start") : "See the course";
   card.append(name, bar, soft, act);
 }
+const hubView = eq.ready.then(() => token() ? hub({ url: eq.eqosysUrl, token, app: APP }).state() : null).catch(() => null);
 async function drawOnNow() {
-  await eq.ready;
-  if (!token()) return;
-  const view = await hub({ url: eq.eqosysUrl, token, app: APP }).state();
+  const view = await hubView;
+  if (!view) return;
   const on = [...(view?.friends ?? []), ...(view?.coworkers ?? [])].filter((f: HubFriend) => f.presence.length);
   if (!on.length) return;
   const ul = $(".gr-on ul");
@@ -529,6 +532,38 @@ async function drawOnNow() {
   }
   $(".gr-on").hidden = false;
 }
+
+// ---- back to where you were (#7532): a returning account's Home opens on the last room it was in, and what's new since ----
+/** Whether the account has answered: a fresh browser on an old account shows the card once it has. */
+let backReady = false;
+let since: string[] = [];
+function drawBack() {
+  const box = $(".gr-back"), y = loadYou(), last = y.last;
+  // a first visit hasn't joined yet (the join asks instead), so only someone coming back sees it
+  box.hidden = !(y.joined && last);
+  if (box.hidden || !last) { box.replaceChildren(); return; }
+  const name = last.name || words(last.studio);
+  const card = placeCard({ href: roomHref(last.room, last.studio, last.name), pic: last.studio || HOME_STUDIO, rune: "playground", kind: "BACK TO", name, place: null, opens: "playground" }, { big: true });
+  card.querySelector("a")!.setAttribute("aria-label", `Back to ${name}: go in`);
+  card.querySelector(".load")!.textContent = "GO IN";
+  box.replaceChildren(card);
+  if (!since.length) return;
+  const sec = document.createElement("section"), h = document.createElement("h3"), ul = document.createElement("ul");
+  sec.className = "gr-card gr-since"; sec.setAttribute("aria-labelledby", "gr-since"); h.id = "gr-since"; h.textContent = "Since you were here";
+  for (const line of since) { const li = document.createElement("li"); li.textContent = line; ul.append(li); }
+  sec.append(h, ul); box.append(sec);
+}
+async function loadBack() {
+  drawBack();
+  backReady = await youOnAccount(token, eq.ready);
+  drawBack();
+  const last = loadYou().last;
+  if (!last) return;
+  const [view, door] = await Promise.all([hubView, import("./studio/door.ts")]);
+  since = sinceLines(last.at, door.invitesIn(view?.notes ?? [], APP, location.origin).filter((i) => i.room !== last.room));
+  drawBack();
+}
+onYou(drawBack);
 
 // ---- the tab rail: the tab in the address (#learn), else the one you land on; "Land here" makes this one it ----
 const fromHash = () => check(oneOf(TABS), location.hash.slice(1));
@@ -585,7 +620,7 @@ const drawChip = () => eq.accountChip(chip, { onSignIn: () => { drawName(); void
 
 drawName(); draw(); drawLearn(); drawEvent(); drawLesson(); drawChip();
 void eq.ready.then(() => { drawName(); if (!eq.login()) location.replace(MAP); });
-void pull(); void loadSaved(); void loadRooms(); void drawOnNow();
+void pull(); void loadSaved(); void loadRooms(); void drawOnNow(); void loadBack();
 // a new account is asked what it's into, and walked into a room that fits, once (src/join-flow.ts)
 void joinOnce({ token, ready: eq.ready });
 
@@ -604,6 +639,7 @@ const harness = {
     shelves: [...root.querySelectorAll<HTMLElement>(".shelf")].map((s) => ({ name: s.querySelector("h3 .lb")?.textContent ?? "", items: s.querySelectorAll(".gr-place").length })),
     trail: [...root.querySelectorAll<HTMLElement>(".stop")].map((a) => a.className.replace("stop", "").trim() || "todo"),
     lesson: root.querySelector<HTMLAnchorElement>(".gr-lesson .act")?.getAttribute("href") ?? null,
+    backReady, back: $(".gr-back").hidden ? null : { name: root.querySelector(".gr-back .gr-place b")?.textContent ?? "", href: root.querySelector(".gr-back a")?.getAttribute("href") ?? "", picture: !!root.querySelector(".gr-back img"), since: [...root.querySelectorAll(".gr-since li")].map((li) => li.textContent ?? "") },
   }),
   tab: (t: TabId) => { show(t); return tab; },
   /** Opens a section's apps from its button (icons mode). */
