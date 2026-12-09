@@ -3,6 +3,7 @@
 // [ ] its fader, ; ' its wedge send, , . its trim, J / K move the notch finder a band, N puts a notch there or takes it
 // out, Enter opens the doors. On stage: F hands up the spare guitar or swaps the bass cable, Q / E turn the wedge. At
 // the guitar amp, before doors (soundcheck): 1 to 5 pick a knob, [ ] turn it; the show's guitar is baked through it.
+// Before doors, tuning the PA (tune-view.ts): O sets the measurement mic down, V at the desk opens its screen.
 // main.ts calls `showView` once per world, then `key`, `tick` each frame, and `hint` for the line under the crosshair.
 import * as THREE from "three";
 import { BANDS } from "@rustybuns/gear";
@@ -19,6 +20,8 @@ import {
 } from "./show.ts";
 import { crowdOf, letIn } from "../crowd/crowd.ts";
 import { crowdView } from "../crowd/crowd-view.ts";
+import { tuneView } from "./tune-view.ts";
+import { TUNED_CROWD, type View } from "./tune.ts";
 
 export type ShowView = {
   /** A key while playing; true when the show used it. */
@@ -27,7 +30,7 @@ export type ShowView = {
   tick(dt: number): void;
   hint(): string | null;
   /** The show as the harness reads it, and how many songs have their guitar baked through the amp. */
-  state(): ReturnType<typeof showState> & { baked: number };
+  state(): ReturnType<typeof showState> & { baked: number; tune: ReturnType<ReturnType<typeof tuneView>["state"]> };
   /** The harness's hands on the desk and the stage (what the keys do, without walking the keys). */
   desk: {
     nudge(ch: Channel, m: Move): void;
@@ -38,6 +41,8 @@ export type ShowView = {
     amp(knob: AmpKnob, by: number): Answer;
     /** Run the set on for `seconds` while you stand where you are. */
     run(seconds: number): void;
+    /** Before doors: the measurement mic set down where you stand, pink noise on or off, the sub delay stepped by `ms`, the screen on a view. */
+    tune: { mic(): Answer; noise(on: boolean): Answer; delay(ms: number): Answer; view(v: View): void };
   };
   dispose(): void;
 };
@@ -79,10 +84,14 @@ export function showView(scene: THREE.Scene, hud: HTMLElement, getWorld: () => W
   const stageFix = () => (show.open.some((c) => c.kind === "broken-string") && nearBand("guitarist") ? "broken-string" : show.open.some((c) => c.kind === "dying-cable") && nearBand("bassist") ? "dying-cable" : null);
   const nearWedge = () => { const w = getWorld(), i = w.items.find((x) => x.key === "wedge-vox"); return !!i && !w.held && Math.hypot(w.you.x - i.x, w.you.z - i.z) <= REACH + 0.4; };
   const audience = crowdView(scene);
+  const tuning = tuneView(scene, getWorld);
+  const live = () => show.on || show.done;
   /** The set starts and the audience comes in. */
   const begin = () => {
     const a = startShow(show), w = getWorld();
     if (a.ok && !crowdOf(w)) letIn(w, AUDIENCE);
+    // A system tuned before doors: the crowd comes in to a fuller low end.
+    if (a.ok) { if (tuning.aligned()) show.crowd += TUNED_CROWD; tuning.doors(); }
     return a;
   };
   const doorsOpen = () => { if (begin().ok) sound.start(); };
@@ -118,6 +127,8 @@ export function showView(scene: THREE.Scene, hud: HTMLElement, getWorld: () => W
       `<b>${sel}</b> ${m.db} dB (wants ${m.target})${m.dead ? " <span class=trip>dead</span>" : m.ok ? "" : " <span class=trip>off</span>"}`,
       `<small>trim ${dbText(strip.trim)}, wedge ${dbText(strip.send)}, notches ${strip.eq.map((b) => hzText(b.hz)).join(" ") || "none"}; finder ${hzText(BANDS[finder]!)}</small>`,
     ];
+    // At the desk before doors with the measurement screen up, it takes the channel strip's place.
+    if (s.atDesk && tuning.open && !live()) lines.splice(-2, 2, ...tuning.lines());
     // At the amp before doors, its panel in place of the channel strip.
     if (s.atAmp && !show.on && !show.done) {
       lines.splice(-2, 2,
@@ -140,6 +151,7 @@ export function showView(scene: THREE.Scene, hud: HTMLElement, getWorld: () => W
   return {
     key(code) {
       const w = getWorld();
+      if (tuning.key(code, atDesk(w), live())) return true;
       if (atDesk(w) && deskKey(code)) return sound.start(), true;
       if (atAmp(w) && !show.on && !show.done && ampKey(code)) return true;
       const fix = stageFix();
@@ -152,11 +164,11 @@ export function showView(scene: THREE.Scene, hud: HTMLElement, getWorld: () => W
       const fix = stageFix();
       if (fix) return fix === "broken-string" ? "F hand up the spare guitar" : "F swap the bass cable";
       if (atAmp(getWorld()) && !show.on && !show.done) return "1-5 amp knob, [ ] turn it";
-      if (atDesk(getWorld())) return "1-5 channel, [ ] fader, ; ' wedge send, , . trim, J / K / N notch, Enter doors";
+      if (atDesk(getWorld())) return tuning.open && !live() ? tuning.hint() : `1-5 channel, [ ] fader, ; ' wedge send, , . trim, J / K / N notch, ${live() ? "" : `${tuning.hint()}, `}Enter doors`;
       if (nearWedge()) return "Q / E turn the wedge";
       return null;
     },
-    state: () => ({ ...showState(getWorld(), desk, show), baked: sound.ready }),
+    state: () => ({ ...showState(getWorld(), desk, show), baked: sound.ready, tune: tuning.state() }),
     desk: {
       nudge: (ch, m) => nudge(desk, ch, m),
       notch: (ch, hz) => notch(desk, ch, hz),
@@ -164,9 +176,11 @@ export function showView(scene: THREE.Scene, hud: HTMLElement, getWorld: () => W
       fix: (kind) => fixOnStage(getWorld(), show, kind),
       amp: (k, by) => turn(k, by),
       run(seconds) { for (let t = 0; t < seconds && show.on; t += 0.1) stepShow(getWorld(), desk, show, 0.1); },
+      tune: { mic: () => tuning.hands.mic(), noise: (on) => tuning.hands.noise(on, live()), delay: (ms) => tuning.hands.delay(ms, live()), view: (v) => tuning.hands.view(v) },
     },
     dispose() {
       sound.close();
+      tuning.dispose();
       audience.dispose();
       document.body.classList.remove("at-show", "show-on");
       scene.remove(group);
