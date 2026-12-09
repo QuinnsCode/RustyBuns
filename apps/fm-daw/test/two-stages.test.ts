@@ -80,12 +80,19 @@ test.skipIf(!hasChrome)("tune in to each stage and hear its set, not the other's
 
     // out of tune the grounds is one sound field (#7574): midway between the stages they share what you hear evenly...
     const mix = (i: number) => `qjam.state().pa.stages[${i}].mix`;
+    type Look = { you: { x: number; z: number }; mix: number[]; gap: number };
+    const look = () => tab.eval<Look>(`({ you: qjam.state().you, mix: qjam.state().pa.stages.map((s) => s.mix), gap: (${level(0)} + ${mix(0)}) - (${level(1)} + ${mix(1)}) })`);
+    // the reading as words when it's wrong, so a red run says where you stood and what the mix was
+    const says = (ok: boolean, l: Look) => (ok ? "ok" : JSON.stringify(l));
     await tab.eval("(qjam.walkTo(0, 0), true)");
-    await until(tab, `Math.abs(${mix(0)} - ${mix(1)}) < 1 && ${mix(0)} < -1`, "an even crossfade midway", 30_000);
+    await until(tab, `Math.abs(${mix(0)} - ${mix(1)}) < 1 && ${mix(0)} < -1`, "an even crossfade midway", 30_000).catch(() => {});
+    const mid = await look();
+    expect(says(Math.abs(mid.mix[0]! - mid.mix[1]!) < 1 && mid.mix[0]! < -1, mid)).toBe("ok");
     // ...and walked up to the main stage's stacks it wins: the second stage is a bleed 12 dB or more under it
     await tab.eval("(qjam.walkTo(0, -6), true)");
-    const gap = `(${level(0)} + ${mix(0)}) - (${level(1)} + ${mix(1)})`;
-    await until(tab, `${mix(0)} > -1 && ${gap} >= 12`, "the main stage wins, the second bleeds under it", 30_000);
+    await until(tab, `${mix(0)} > -1 && ${mix(1)} < -3`, "the main stage wins", 30_000).catch(() => {});
+    const near = await look();
+    expect(says(near.mix[0]! > -1 && near.gap >= 12, near)).toBe("ok");
     expect((await stages()).map((s) => s.muted)).toEqual([false, false]);
   } finally { await tab.close(); }
 });
