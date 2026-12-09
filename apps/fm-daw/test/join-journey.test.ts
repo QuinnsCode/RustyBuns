@@ -1,14 +1,16 @@
-// The first-visit join (src/join-flow.ts, #7528), the way a new account meets it in headless Chrome at phone, tablet and
+// The first-visit join (src/join-flow.ts, #7528, #7531), the way a new account meets it in headless Chrome at phone, tablet and
 // laptop size: the Green Room opens on "What are you into?", two picks and Who with lead to rooms that fit, each with its
-// picture, and the best one walks you into a room of your own there; the answers are on your account, so the next visit
+// picture, the best one opens "Add to your <room>", a checklist ticked from the picks with 3D or App on each, and Done
+// walks you into a room of your own there; at laptop size the room itself opens, the ticked things stand in it, and the
+// "add anything" card shows on that first visit only. The answers are on your account, so the next visit
 // asks nothing and You > Interests shows them. Skip on step 1 closes it for good. The account's /you is played by the
 // page's own fetch (the Worker isn't under vite): a new account's record, then whatever the page put there.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, until as pageUntil } from "../../../scripts/chrome.ts";
-import { chrome, hasChrome, openTab, useBrowser, vite } from "./browser-kit.ts";
+import { chrome, hasChrome, noDraws, openTab, useBrowser, vite } from "./browser-kit.ts";
 import { DOOR } from "../src/paths.ts";
 
-setDefaultTimeout(180_000); // slow: three Green Room visits and a walk into the jam room, in software GL on CI's runners
+setDefaultTimeout(300_000); // slow: three Green Room visits, a walk into the jam room and (at laptop size) two visits to it, in software GL on CI's runners
 useBrowser();
 
 // a token the page reads as fresh for a day (eqosys.ts `fresh` peeks its exp; nothing here checks the signature), so
@@ -17,10 +19,10 @@ const now = Math.floor(Date.now() / 1000);
 const claims = { iss: "http://127.0.0.1:9", aud: "qollab-studio", sub: "ada", email: "ada@b.test", name: "Ada", source: "password", access: [], iat: now, exp: now + 86_400 };
 const TOKEN = `e30.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.x`;
 const LOGIN = JSON.stringify({ name: "Ada", email: "ada@b.test", token: TOKEN });
-const ACCOUNT = "test:you-account", WALKED = "test:walked";
-// before every page: the account's /you (a fresh record until the page puts one), and a walk into the jam room noted, not loaded
+const ACCOUNT = "test:you-account", WALKED = "test:walked", INTO = "test:into-room";
+// before every page: the account's /you (a fresh record until the page puts one), and a walk into the jam room noted, not loaded (unless INTO says go in)
 const FAKE = `(() => {
-  if (location.pathname === "/jam.html") { localStorage.setItem(${JSON.stringify(WALKED)}, location.href); window.stop(); return; }
+  if (location.pathname === "/jam.html" && !localStorage.getItem(${JSON.stringify(INTO)})) { localStorage.setItem(${JSON.stringify(WALKED)}, location.href); window.stop(); return; }
   const real = window.fetch.bind(window);
   window.fetch = (input, init) => {
     const url = String(input instanceof Request ? input.url : input);
@@ -30,7 +32,7 @@ const FAKE = `(() => {
   };
 })();`;
 
-interface Join { decided: boolean; open: boolean; step: number; picked: string[]; who: string; rooms: { id: string; name: string; best: boolean; picture: boolean }[] }
+interface Join { decided: boolean; open: boolean; step: number; picked: string[]; who: string; rooms: { id: string; name: string; best: boolean; picture: boolean }[]; room: string | null; list: { id: string; on: boolean; form: string; forms: string[] }[] }
 const SIZES = [{ name: "phone", w: 390, h: 844, mobile: true }, { name: "tablet", w: 820, h: 1180, mobile: true }, { name: "laptop", w: 1440, h: 900, mobile: false }];
 
 for (const size of SIZES) {
@@ -71,15 +73,57 @@ for (const size of SIZES) {
     await click("#qjoin .see-all");
     expect((await state()).rooms.length).toBe(8);
     await click("#qjoin .see-all");
-    // walk into the best one: a room of your own in the live room, and the answers on the account
+    // the best one: "Add to your live room", every thing the picks name ticked, each in its first form
     await click("#qjoin .room.best");
+    const list = await state();
+    expect(list).toMatchObject({ step: 4, room: "live" });
+    expect(list.list.map((x) => [x.id, x.on, x.form])).toEqual([["drum-machine", true, "3d"], ["sampler", true, "3d"], ["qdaw-screen", true, "app"], ["amp-pedals", true, "3d"], ["qamps-screen", true, "app"]]);
+    expect(await tab.eval<boolean>("document.querySelector('#qjoin .box').getBoundingClientRect().right <= innerWidth && document.querySelector('#qjoin .done').getBoundingClientRect().right <= innerWidth")).toBe(true);
+    // untick the sampler and two of the screens, put the amp in as its app: two things left, the Done button says so
+    await click('#qjoin [data-add="sampler"] .tick');
+    await click('#qjoin [data-add="qdaw-screen"] .tick');
+    await click('#qjoin [data-add="qamps-screen"] .tick');
+    await click('#qjoin [data-add="amp-pedals"] [data-form="app"]');
+    expect((await state()).list.filter((x) => x.on).map((x) => [x.id, x.form])).toEqual([["drum-machine", "3d"], ["amp-pedals", "app"]]);
+    expect(await tab.eval<string>("document.querySelector('#qjoin .done').textContent.trim()")).toBe("Add 2 and walk in");
+    // Done: a room of your own in the live room, and the answers and your gear list on the account
+    await click("#qjoin .done");
     await pageUntil(tab, `!!localStorage.getItem(${JSON.stringify(WALKED)})`, "walked into the jam room", 30_000);
     const walked = new URL(await tab.eval<string>(`localStorage.getItem(${JSON.stringify(WALKED)})`));
     expect(walked.searchParams.get("studio")).toBe("live-room");
     expect(walked.searchParams.get("room")).toBeTruthy();
     const kept = JSON.parse(await tab.eval<string>(`localStorage.getItem(${JSON.stringify(ACCOUNT)})`));
-    expect(kept).toMatchObject({ interests: ["beats", "guitar"], who: "friends" });
+    expect(kept).toMatchObject({ interests: ["beats", "guitar"], who: "friends", gear: ["drum-machine", "amp-pedals"], addSeen: 0 });
     expect(kept.joined).toBeGreaterThan(0);
+
+    if (!size.mobile) {
+      // the room itself: on Enter the two ticked things stand in it, and the card says you can add anything
+      const into = `localStorage.setItem(${JSON.stringify(INTO)}, "1"); localStorage.setItem("qs-keystrip-seen", "1"); localStorage.setItem("qs-help-seen", "1"); 1`;
+      await tab.eval(into);
+      await noDraws(tab); // nothing here reads pixels
+      const enter = async () => {
+        await load(chrome.cdp, tab, walked.href, 0);
+        await pageUntil(tab, `!!window.qjam && qjam.state().net === "online" && !!document.getElementById("play")`, "the room, online", 90_000);
+        await tab.eval(`document.getElementById("play").click(), 1`);
+      };
+      await enter();
+      await pageUntil(tab, `qjam.added().drawn === 2`, "the ticked things in the room", 30_000);
+      const inRoom = await tab.eval<{ added: { id: string; form: string }[]; card: boolean }>("qjam.added()");
+      expect(inRoom.added.map((a) => [a.id, a.form])).toEqual([["drum-machine", "3d"], ["amp-pedals", "app"]]);
+      await pageUntil(tab, "qjam.added().card", "the add-anything card", 20_000);
+      expect(await tab.eval<string>("document.getElementById('qs-add-tip').textContent")).toContain("Logo menu > Add, or Cmd+K add");
+      // its Open Add opens the Add panel, your list first
+      await tab.eval(`document.exitPointerLock?.(); document.querySelector("#qs-add-tip .qs-add-tip-go").click(), 1`);
+      expect(await tab.eval<{ panel: boolean; card: boolean }>("qjam.added()")).toMatchObject({ panel: true, card: false });
+      expect(await tab.eval<string[]>(`[...document.querySelectorAll("#qs-add .qs-add-card")].slice(0, 3).map((c) => c.dataset.add + (c.hasAttribute("data-mine") ? "*" : ""))`)).toEqual(["drum-machine*", "amp-pedals*", "sampler"]);
+      await pageUntil(tab, `JSON.parse(localStorage.getItem(${JSON.stringify(ACCOUNT)}) ?? "{}").addSeen > 0`, "the card kept as shown on the account", 10_000);
+      // the next time in: nothing added twice, and no card
+      await enter();
+      await pageUntil(tab, `qjam.added().drawn === 2`, "the room as it was", 30_000);
+      await Bun.sleep(1500);
+      expect(await tab.eval<{ card: boolean; added: unknown[] }>("qjam.added()")).toMatchObject({ card: false, added: [{}, {}] });
+      await tab.eval(`localStorage.removeItem(${JSON.stringify(INTO)}); 1`);
+    }
 
     // the next visit, even from a fresh browser on the same account: no questions; You > Interests shows the picks
     await tab.eval(`(() => { const a = localStorage.getItem(${JSON.stringify(ACCOUNT)}); localStorage.clear(); localStorage.setItem(${JSON.stringify(ACCOUNT)}, a); return 1; })()`);

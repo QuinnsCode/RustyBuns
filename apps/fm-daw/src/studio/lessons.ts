@@ -18,6 +18,7 @@ import { CONNECTORS } from "@rustybuns/util/connectors";
 import { type Answer, type GearDef, type Room, type Vec3, bringKit, gearOf, hand, heldId, inCase, item, knobValue, listen, placedNow, toWorld } from "../room/room.ts";
 import { GEAR_ROOM, type Bounds } from "../room/frame.ts";
 import type { Patch } from "../studio.ts";
+import type { AddableId } from "./addables.ts";
 import type { GearHands } from "./gear-hands.ts";
 import type { Jam } from "./jam.ts";
 
@@ -36,6 +37,11 @@ export const LESSONS = [
 export type LessonId = (typeof LESSONS)[number]["id"];
 /** The lessons on the gear room's own guitar rig: no kit to bring, so the signed-out gear room (/studio.html) takes them too. */
 export const RIG_LESSONS: readonly LessonId[] = ["guitar", "signal", "gain", "safe"];
+/** The catalog thing (addables.ts) each lesson is about: finishing one puts it on your gear list (#7531). */
+export const LESSON_GEAR: Record<LessonId, AddableId> = {
+  guitar: "amp-pedals", signal: "amp-pedals", gain: "amp-pedals", safe: "amp-pedals", pa: "speaker-stack", plugs: "mic",
+  rack: "speaker-stack", subs: "speaker-stack", voice: "synth-wall", crossover: "speaker-stack",
+};
 const isLesson = (id: string): id is LessonId => LESSONS.some((l) => l.id === id);
 
 /** What a step reads: the sesh's patch, the box in your hands, the room's walls, and the PA's switch flicks in order. */

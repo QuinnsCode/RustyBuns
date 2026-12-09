@@ -63,6 +63,9 @@
 .qs-add-one { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 84px; padding: 8px; border-radius: 12px; background: none; }
 .qs-add-one:is(:hover, :focus-visible), .qs-add-form:is(:hover, :focus-visible), .qs-add-close:is(:hover, :focus-visible), .qs-add-rm:is(:hover, :focus-visible) { box-shadow: inset 0 0 0 2px var(--qs-main); outline: none; }
 .qs-add-name { font-weight: 600; font-size: 13px; line-height: 1.2; }
+.qs-add-card[data-mine] { box-shadow: inset 0 0 0 2px var(--qs-main); }
+.qs-add-card[data-mine]::before { content: "Your list"; font: 700 11px var(--q-thin, sans-serif); letter-spacing: .04em; text-transform: uppercase; color: var(--qs-main-text, var(--qs-main)); }
+.qs-add-card[data-mine]:has(.qs-add-one)::before { margin-top: 6px; }
 .qs-add-forms { display: flex; gap: 6px; }
 .qs-add-form { min-width: 48px; height: 30px; padding: 0 10px; border-radius: 999px; background: var(--qs-main); color: var(--qs-on-main) !important; font-weight: 700 !important; }
 .qs-add-form[data-form="app"] { background: var(--qs-accent); color: var(--qs-on-accent) !important; }
@@ -71,4 +74,15 @@
 .qs-add ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .qs-add li { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 10px; border-radius: 12px; background: var(--qs-bg); box-shadow: inset 0 0 0 1px var(--qs-line); }
 .qs-add li span { flex: 1; }
+/* the one-time "add anything" card (#7531): low in the middle, clear of the dock */
+.qs-add-tip { position: fixed; z-index: 35; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); box-sizing: border-box; width: min(520px, calc(100vw - 32px)); display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 16px; border-radius: 16px; background: var(--qs-panel); color: var(--qs-text); box-shadow: inset 0 0 0 1px var(--qs-line), 0 18px 48px rgb(0 0 0 / .35); font: 500 14px var(--q-thin, sans-serif); }
+.qs-add-tip[hidden] { display: none; }
+.qs-add-tip > svg { flex: none; color: var(--qs-main); }
+.qs-add-tip-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; line-height: 1.3; }
+.qs-add-tip-text span { color: var(--qs-soft); }
+.qs-add-tip button { cursor: pointer; font: inherit; color: inherit; border: 0; flex: none; }
+.qs-add-tip-go { min-height: 36px; padding: 0 14px; border-radius: 999px; background: var(--qs-accent) !important; color: var(--qs-on-accent) !important; font-weight: 700 !important; }
+.qs-add-tip .qs-add-close:is(:hover, :focus-visible), .qs-add-tip-go:focus-visible { box-shadow: inset 0 0 0 2px var(--qs-main); outline: none; }
+@media (pointer: coarse) { .qs-add-tip { bottom: calc(160px + env(safe-area-inset-bottom, 0px)); } }
+@media (max-width: 420px) { .qs-add-tip { flex-wrap: wrap; } .qs-add-tip-text { flex-basis: calc(100% - 80px); } .qs-add-tip-go { margin-left: 30px; } }
 @media (max-width: 520px) { .qs-add { padding: 12px; } .qs-add-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
