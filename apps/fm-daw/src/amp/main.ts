@@ -573,7 +573,7 @@ function build() {
   }));
   const knobs: Record<string, KnobEl> = {};
   const knobRow = h("div", "knobs", ...KNOB_NAMES.map(({ key, label }) => {
-    const k = knob(label, (S.knobs[S.amp] ?? ampOf(S.amp).knobs)[key], ampOf(S.amp).knobs[key], (v) => { (S.knobs[S.amp] ??= { ...ampOf(S.amp).knobs })[key] = v; send(); });
+    const k = knob(label, (S.knobs[S.amp] ?? ampOf(S.amp).knobs)[key], ampOf(S.amp).knobs[key], (v) => { (S.knobs[S.amp] ??= { ...ampOf(S.amp).knobs })[key] = v; send(); reanalyse(AMP_SLOT); });
     knobs[key] = k;
     return k.el;
   }));
@@ -624,7 +624,7 @@ function build() {
   const ampName = h("span", "pedal-name");
   const ampTile = h("div", "pedal wide amp-slot", icon("cpu", 22), ampName, h("span", "bench-hint", "loop after it"));
   ampTile.title = "The amp: pedals in front of it go into its input; whatever sits after it runs in its effects loop, at line level, before the power tubes";
-  slot(AMP_SLOT, "the amp", ampTile);
+  slot(AMP_SLOT, "the amp", ampTile, analyseBtn(AMP_SLOT, "the amp's tone stack"));
 
   const board = new BoardView((socket, choice) => swapPart(socket, choice), (key) => clickTrace(key));
   // The pedal's build sheet: its parts with your swaps, the board files, and the kit as a zip (../kit/sheet.ts).
@@ -784,6 +784,12 @@ async function openAnalyse(id: string): Promise<boolean> {
     await ui.analyse.open({ pedal: "bench", drive: 0, bench: { board, knobs: b.knobs } }, b.name, turns || "every knob at 5");
     return true;
   }
+  if (id === AMP_SLOT) {
+    // The head's tone stack alone (#7582): passive, so its transfer is a line and its THD next to nothing.
+    const amp = ampOf(S.amp), { bass, mid, treble } = S.knobs[amp.id] ?? amp.knobs;
+    await ui.analyse.open({ pedal: AMP_SLOT, drive: 0, amp: { head: amp.id, bass, mid, treble } }, `${amp.name}'s tone stack`, `Bass ${bass}, Mid ${mid}, Treble ${treble}`);
+    return true;
+  }
   const def = PEDALS.find((p) => p.id === id);
   if (!def) return false;
   const drive = S.drive[id] ?? 5, swaps = S.swaps[id] ?? {}, mine = Object.keys(swaps).length + (edits[id]?.length ?? 0);
@@ -848,6 +854,7 @@ function setAmp(id: string) {
     ...Array.from({ length: amp.powerTubes }, (_, i) => tube("power", `P${i + 1}`)),
   );
   send();
+  reanalyse(AMP_SLOT);
 }
 setAmp(S.amp);
 void showStage();
@@ -923,6 +930,9 @@ if (asked !== null) {
   if (asked === "guitar") S.source = "guitar";
   rack.open();
 }
+// A Learn lesson's link straight to a pedal's (or the amp's) Analyse panel: /amp.html?analyse=dist (#7582).
+const askedAnalyse = new URLSearchParams(location.search).get("analyse");
+if (askedAnalyse) void openAnalyse(askedAnalyse);
 
 // ---- every frame: screens, tube glow, cones ----
 /** A stage's swing as a glow, 0 to 1 (log scale, 150 V is full). */

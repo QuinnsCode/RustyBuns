@@ -21,6 +21,18 @@ test("the tone stack at noon scoops the mids: its quietest point sits between 30
   expect(band[band.length - 1]!.db - low.db).toBeGreaterThan(3);
 });
 
+test("the amp tile's ask, Q Brit 3 at noon, is its tone stack: the dip sits between 300 Hz and 1 kHz", () => {
+  const a = check(AnalyseAsk, { id: 1, pedal: "amp", drive: 0, amp: { head: "brit", bass: 5, mid: 5, treble: 5 }, level: 0.5 });
+  if (!a) throw new Error("the amp ask was turned away");
+  const r = response(askedNet(a));
+  const band = r.hz.map((f, i) => ({ f, db: r.db[i]! })).filter((p) => p.f >= 100 && p.f <= 4000);
+  const low = band.reduce((x, y) => (y.db < x.db ? y : x));
+  expect(low.f).toBeGreaterThan(300);
+  expect(low.f).toBeLessThan(1000);
+  expect(check(AnalyseAsk, { ...a, amp: { ...a.amp, head: "stack" } })).toBeNull();
+  expect(askKey(a)).not.toBe(askKey({ ...a, amp: { head: "brit", bass: 5, mid: 0, treble: 5 } }));
+});
+
 test("Q Dist with silicon diodes clips near ±0.6 V, and germanium ones lower", () => {
   const dist = PEDALS.find((p) => p.id === "dist")!;
   const tops = (swaps = {}) => {

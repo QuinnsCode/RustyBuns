@@ -1188,13 +1188,15 @@ The Tour page "Build the pedal you played" starts with Q Dist as a pedal on the 
 
 ### Q Amp: Analyse any pedal
 
-Every pedal on Q Amp's floor, and the bench pedal, has an Analyse button above it. It opens four plots of that pedal, with its knob as you set it and your part changes in. The frequency response shows the gain and phase from 20 Hz to 20 kHz. The transfer curve plots the output against the input for a 5 V swing, so you can see where it clips and how hard. The harmonics plot shows the first ten harmonics of a 1 kHz tone at a level you pick, and its THD. The last plot shows THD against input level, so you can see where the pedal starts to break up. Turn the pedal's knob while the panel is open and the plots update.
+Every pedal on Q Amp's floor, and the bench pedal, has an Analyse button above it. It opens four plots of that pedal, with its knob as you set it and your part changes in. The frequency response shows the gain and phase from 20 Hz to 20 kHz. The transfer curve plots the output against the input for a 5 V swing, so you can see where it clips and how hard. The harmonics plot shows the first ten harmonics of a 1 kHz tone at a level you pick, and its THD. The last plot shows THD against input level, so you can see where the pedal starts to break up. Turn the pedal's knob while the panel is open and the plots update. The amp's tile has the button too: it plots the head's tone stack at its Bass, Mid and Treble, so you can see the mid scoop move as you turn them. The Learn lessons on the tone stack and on clipping link straight to the panel.
 
 <details><summary>More</summary>
 
 - The numbers are Q Amp's own circuit solver (`Circuit`, `@rustybuns/gear/circuit`), run on the pedal's netlist in a worker, never on the audio thread: `apps/fm-daw/src/circuit/analyse.ts`. The panel is `src/amp/analyse-panel.ts`, and the worker is `src/amp/analyse-worker.ts`. The messages are read through the guards in `src/amp/analyse-ask.ts`, and runs are cached by pedal, knob, parts and level.
 - The response comes from a tiny click and the one second of echo after it. The transfer curve uses a slow sine in the pedal's passband, not a DC ramp, because every pedal is AC coupled. The input is read at the output's phase, so the curve is a line and not a loop. Pedals with an LFO or envelope (phase, vibe, trem, envelope, squeeze) are analysed with it held at rest.
-- Probe handle: `qamp.analyse("dist")` opens the panel and returns what it drew. `qamp.analysed()` reads the panel. The tests are `test/analyse.test.ts` (the tone stack's mid scoop, Q Dist's ±0.6 V clipping, and the guards) and `test/amp-analyse-journey.test.ts`.
+- The amp tile's ask (`pedal: "amp"`) carries the head and its three tone knobs, and the worker builds `toneStack` with that head's caps and slope resistor. The rest of the head (tubes, power stage, cab) isn't in it.
+- Deep link: `/amp.html?analyse=<id>` opens the panel on load, for a pedal id, `bench` or `amp` (#7582).
+- Probe handle: `qamp.analyse("dist")` (or `"amp"`) opens the panel and returns what it drew. `qamp.analysed()` reads the panel. The tests are `test/analyse.test.ts` (the tone stack's mid scoop, the amp tile's ask, Q Dist's ±0.6 V clipping, and the guards) and `test/amp-analyse-journey.test.ts`.
 
 </details>
 
