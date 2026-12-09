@@ -33,6 +33,10 @@ for (const [name, w, h] of [["phone", 390, 844], ["tablet", 820, 1180], ["laptop
       await page(`document.querySelector('.qs-tile[data-tile="add"]').click()`);
       await until(tab, `qjam.added().panel && !qjam.screen().menu`, "the Add panel");
       expect(await page<boolean>(`document.getElementById("qs-add").getBoundingClientRect().right <= innerWidth`)).toBe(true);
+      // the panel follows the look (#7616): paper in the light, graphite in the dark
+      const panelIn = (theme: string) => page<string>(`(() => { document.documentElement.dataset.theme = "${theme}"; return getComputedStyle(document.getElementById("qs-add")).backgroundColor; })()`);
+      expect(await panelIn("light")).toBe("rgb(251, 250, 248)");
+      expect(await panelIn("dark")).toBe("rgb(25, 28, 31)");
 
       // a drum machine in 3D: it stands in the room
       await page(`document.querySelector('[data-add="drum-machine"] button').click()`);

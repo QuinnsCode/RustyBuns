@@ -20,13 +20,28 @@ export class Cdp {
     // Chrome crashed or was stopped: every call still waiting fails now, not at its 60 s
     ws.onclose = () => { this.gone = true; for (const w of this.waiting.values()) w({ gone: true }); this.waiting.clear(); };
   }
-  /** Its DevTools socket, or a clear error within `ms`: a socket that never opens would otherwise wait out the test's whole limit (#7168). */
-  static open = (url: string, ms = openMs) => new Promise<Cdp>((ok, no) => {
-    const ws = new WebSocket(url);
-    const t = setTimeout(() => (ws.close(), no(new Error(`Chrome's DevTools socket ${url} did not open in ${ms / 1000} s`))), ms);
-    ws.onopen = () => (clearTimeout(t), ok(new Cdp(ws)));
-    ws.onerror = () => (clearTimeout(t), no(new Error("cannot reach Chrome")));
-  });
+  /** Its DevTools socket, or a clear error within `ms`: a socket that never opens would otherwise wait out the test's whole
+   *  limit (#7168). A refused connection is tried again until then, while `alive` says Chrome is still running: Chrome can
+   *  say its address before its socket takes connections, and its browser thread can be held seconds past that on a busy
+   *  runner (#7416: a start that came up in 6.2 s, while the socket used to get 3 s). */
+  static async open(url: string, ms = openMs, alive = () => true): Promise<Cdp> {
+    const end = Date.now() + ms;
+    let refused = 0;
+    while (alive() && Date.now() < end) {
+      const ws = new WebSocket(url);
+      const got = await new Promise<"open" | "refused" | "late">((ok) => {
+        const t = setTimeout(() => ok("late"), end - Date.now());
+        ws.onopen = () => (clearTimeout(t), ok("open"));
+        ws.onerror = () => (clearTimeout(t), ok("refused"));
+      });
+      if (got === "open") return new Cdp(ws);
+      ws.close();
+      if (got === "late") break;
+      refused++;
+      await Bun.sleep(Math.min(200, Math.max(0, end - Date.now())));
+    }
+    throw new Error(`Chrome's DevTools socket ${url} did not open in ${ms / 1000} s${refused ? ` (refused ${refused} times)` : ""}${alive() ? "" : " (Chrome exited)"}`);
+  }
   send(method: string, params: object = {}, sessionId?: string): Promise<any> {
     const id = ++this.id;
     return new Promise((ok, no) => {
@@ -63,7 +78,8 @@ export interface Chrome { cdp: Cdp; dir: string; stop: () => void }
 const startWaits = [15_000, 22_000];
 /** The longest the cold-disk warm-up (`warmDisk`) holds a start back; past it Chrome starts anyway. */
 const warmMs = 8_000;
-/** The longest Chrome's DevTools socket gets to open once it has said its address. */
+/** The least time Chrome's DevTools socket gets to open once it has said its address; it gets the rest of that start's
+ *  wait when that is longer (#7416). */
 const openMs = 3_000;
 /** The longest `launchChrome` takes to start or to throw why it couldn't (each wait, the socket's open and the clean-up after a
  *  stall). It stays under a 60 s test hook, so a stall is reported, not cut off by bun's timeout (#4915, #7168). */
@@ -122,7 +138,9 @@ async function startChrome(bin: string, wait: number, flags: string[]): Promise<
   const ready = () => wsUrl || fromFile();
   while (!ready() && proc.exitCode === null && Date.now() - t0 < wait) await Bun.sleep(100);
   // Up, but its socket may still never open (#7168): that is a stall too, and gets the retry.
-  const cdp = ready() ? await Cdp.open(ready()).catch((e: unknown) => String(e)) : "";
+  // The socket gets what is left of this start's wait, so one that is slow to open isn't thrown away for a fresh Chrome
+  // that has to start over from nothing (#7416); `chromeStartMs` already counts `openMs` past the wait.
+  const cdp = ready() ? await Cdp.open(ready(), Math.max(openMs, t0 + wait - Date.now()), () => proc.exitCode === null).catch((e: unknown) => String(e)) : "";
   if (!(cdp instanceof Cdp)) {
     const exited = proc.exitCode !== null;
     const blocked = exited ? "" : await blockedOn(dir);
@@ -254,11 +272,12 @@ export class LoadFailed extends Error {
   readonly _tag = "LoadFailed";
   constructor(readonly url: string, readonly why: string) { super(`${short(url)} did not load: ${why}`); }
 }
-/** `until` looked and looked, and the expression never came out true. */
+/** `until` looked and looked, and the expression never came out true. `page`: where the tab was then, its readyState and
+ *  the requests still open, so the error says which page and whether it was the network (#7402). */
 export class NeverTrue extends Error {
   readonly _tag = "NeverTrue";
-  constructor(readonly what: string, readonly waitedMs: number, readonly lastValue: unknown) {
-    super(`${what} never came true in ${secs(waitedMs)} (last look: ${JSON.stringify(lastValue)?.slice(0, 120) ?? "undefined"})`);
+  constructor(readonly what: string, readonly waitedMs: number, readonly lastValue: unknown, readonly page = "") {
+    super(`${what} never came true in ${secs(waitedMs)}${page ? ` on ${page}` : ""} (last look: ${JSON.stringify(lastValue)?.slice(0, 120) ?? "undefined"})`);
   }
 }
 /** A look into the page got no answer: its main thread was held the whole time. */
@@ -283,6 +302,8 @@ export async function load(cdp: Cdp, tab: Tab, url: string, settle = 2000, waitM
   const t0 = Date.now();
   let fired = false;
   const loaded = new Promise<void>((ok) => cdp.on((m) => m.sessionId === tab.sessionId && m.method === "Page.loadEventFired" && !fired && ((fired = true), ok())));
+  // the page being left takes its open requests with it, and Chrome doesn't always say they failed (#7402)
+  tab.pending.clear();
   const nav = await tab.call("Page.navigate", { url });
   if (nav.errorText) throw new LoadFailed(url, nav.errorText);
   await within(loaded, waitMs);
@@ -303,7 +324,12 @@ export async function until(tab: Tab, expr: string, what = expr, waitMs = 30_000
     const left = end - Date.now();
     const look = await within(tab.eval(expr).then((v) => ({ v }), (e: Error) => ({ v: `threw: ${e.message.split("\n")[0]}` })), Math.max(1, left));
     if (look) { answered = true; last = look.v; if (look.v === true) return; }
-    if (Date.now() >= end) throw answered ? new NeverTrue(what, Date.now() - t0, last) : new MainThreadBusy(what, Date.now() - t0);
+    if (Date.now() >= end) {
+      if (!answered) throw new MainThreadBusy(what, Date.now() - t0);
+      const at = await within(tab.eval<string>("location.pathname + location.search + ' (' + document.readyState + ')'").catch(() => undefined), 1000);
+      const open = [...tab.pending.values()].slice(0, 6).map(short);
+      throw new NeverTrue(what, Date.now() - t0, last, [at ?? "a page that didn't answer", open.length ? `still waiting on ${open.join(", ")}` : "no request open"].join(", "));
+    }
     await Bun.sleep(everyMs);
   }
 }

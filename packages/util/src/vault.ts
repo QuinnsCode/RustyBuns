@@ -80,17 +80,39 @@ export function memoryVault(): Vault {
  * IndexedDB database `eqosys`, one entry per `name` (the client's prefix); null where the page has no IndexedDB.
  * An open that hasn't answered in `wait` ms fails (#7443: a page left while it was creating the database can leave the
  * next page's open hanging), so the sign-in goes on from memory for this page and the next call tries again.
+ * That hang's cause: a page kept in the back/forward cache keeps its connection, and its creation of the database if it
+ * left mid-way, so every later open waits behind a page that never runs again (#7372, #7373: the Green Room, then the
+ * phone remote). The page lets go as it hides (`pagehide`): a creation half done is called off for the next page to
+ * redo, an open connection closes, and a page that comes back opens again on its next call.
  */
 export function idbVault(name: string, { wait = 3_000 }: { wait?: number } = {}): Vault | null {
   if (typeof indexedDB === "undefined") return null;
   let db: Promise<IDBDatabase> | null = null;
+  let opening: IDBOpenDBRequest | null = null, held: IDBDatabase | null = null, hidden = false;
+  const letGo = () => {
+    db = null;
+    try { opening?.transaction?.abort(); } catch { /* the creation already ended */ }
+    held?.close();
+    opening = held = null;
+  };
+  if (typeof addEventListener === "function") {
+    addEventListener("pagehide", () => { hidden = true; letGo(); });
+    addEventListener("pageshow", () => { hidden = false; });
+  }
   const open = () => db ??= new Promise((ok, no) => {
-    const r = indexedDB.open("eqosys", 1);
+    const r = opening = indexedDB.open("eqosys", 1);
     let gaveUp = false;
     const late = setTimeout(() => { gaveUp = true; db = null; no(new Error(`IndexedDB did not answer in ${wait} ms`)); }, wait);
     r.onupgradeneeded = () => r.result.createObjectStore("kept");
-    r.onsuccess = () => { clearTimeout(late); if (gaveUp) r.result.close(); else ok(r.result); };
-    r.onerror = () => { clearTimeout(late); db = null; no(r.error); };
+    r.onsuccess = () => {
+      clearTimeout(late);
+      if (opening === r) opening = null;
+      if (gaveUp || hidden) { r.result.close(); no(new Error("the page was hidden while IndexedDB opened")); return; }
+      held = r.result;
+      held.onversionchange = letGo; // another page needs the database changed: never stand in its way
+      ok(r.result);
+    };
+    r.onerror = () => { clearTimeout(late); if (opening === r) opening = null; db = null; no(r.error); };
   });
   const run = <T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>) => open().then((d) => new Promise<T>((ok, no) => {
     const q = f(d.transaction("kept", mode).objectStore("kept"));

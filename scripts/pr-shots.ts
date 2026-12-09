@@ -10,8 +10,9 @@ import { MANUAL_REPO } from "./manual-runs-lib.ts";
 const BRANCH = "shots";
 
 /** Commit `files` into `folder` on the `shots` branch of `remote` and push, starting the branch if there is none.
- *  Each try is a fresh copy of the tip, so two agents pushing at once both land. */
-export function pushShots(files: string[], folder: string, remote = `https://github.com/${MANUAL_REPO}.git`, tries = 3) {
+ *  Several agents push at once (#7450): a push that loses the race fetches the new tip, puts the folder on top of
+ *  it and tries again after a short random wait that grows, so everyone lands. Never a force-push. */
+export function pushShots(files: string[], folder: string, remote = `https://github.com/${MANUAL_REPO}.git`, tries = 12) {
   const dir = mkdtempSync(join(tmpdir(), "shots-"));
   const git = (...args: string[]) => {
     const run = Bun.spawnSync(["git", "-C", dir, "-c", "user.name=probe", "-c", "user.email=probe@localhost", "-c", "commit.gpgsign=false", ...args],
@@ -20,15 +21,22 @@ export function pushShots(files: string[], folder: string, remote = `https://git
   };
   try {
     git("init", "-q");
-    if (git("fetch", "-q", "--depth", "1", remote, BRANCH).ok) git("checkout", "-q", "FETCH_HEAD");
-    mkdirSync(join(dir, folder), { recursive: true });
-    for (const f of files) copyFileSync(f, join(dir, folder, basename(f)));
-    git("add", "--", folder);
-    git("commit", "-q", "-m", folder);
-    const push = git("push", "-q", remote, `HEAD:refs/heads/${BRANCH}`);
-    if (push.ok) return;
-    if (tries <= 1) throw new Error(`could not push the shots to ${remote}: ${push.said}`);
-    pushShots(files, folder, remote, tries - 1);
+    for (let left = tries; ; left--) {
+      // Start from the remote's tip as it is now (or a fresh branch), then lay our folder on top.
+      const tip = git("fetch", "-q", "--depth", "1", remote, BRANCH).ok;
+      if (tip) git("checkout", "-qf", "--detach", "FETCH_HEAD");
+      else { git("checkout", "-qf", "--orphan", `start-${left}`); git("read-tree", "--empty"); }
+      git("clean", "-fdqx");
+      mkdirSync(join(dir, folder), { recursive: true });
+      for (const f of files) copyFileSync(f, join(dir, folder, basename(f)));
+      git("add", "--", folder);
+      git("commit", "-q", "-m", folder);
+      const push = git("push", "-q", remote, `HEAD:refs/heads/${BRANCH}`);
+      if (push.ok) return;
+      const lostRace = /fetch first|non-fast-forward|rejected|cannot lock ref|failed to update ref/i.test(push.said);
+      if (!lostRace || left <= 1) throw new Error(`could not push the shots to ${remote}: ${push.said}`);
+      Bun.sleepSync(100 + Math.random() * 300 * (tries - left + 1));
+    }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
