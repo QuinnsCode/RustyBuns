@@ -39,7 +39,7 @@ test.skipIf(!hasChrome)("Decks: sync two decks, hear them only after a tap, cue 
     await page(`${hero}.querySelector("[data-play]").click()`);
     await until("the decks stopped", `${hero}.dataset.sound === "off"`);
 
-    await page(`(document.querySelector('[data-part="eq"]').scrollIntoView({ block: "center" }), 0)`);
+    await page(`(${at("eq")}.scrollIntoView({ block: "center" }), 0)`); // the figure itself: on a phone the stop's words push it below the fold
     await until("the EQ stop", `${at("eq")}?.dataset.figure === "on"`);
     expect(await read(at("eq"), "Lows ")).toBe("A 0 dB · B killed");
     expect(await page<string>(`document.querySelector("a[data-try]").getAttribute("href")`)).toBe("/decks.html?lesson=mix");
