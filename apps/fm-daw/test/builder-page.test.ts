@@ -2,13 +2,24 @@
 // ground clip (R3 · D3 · D4 · R4). Swap those diodes for germanium and the wave clips lower and flatter; click a trace
 // on the schematic and the scope moves to that net; remake and retest, and the remake plays the riff as your board does.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { load, openTab } from "../../../scripts/chrome.ts";
+import { load, openTab, type Tab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
 import { PARTS_KEY } from "../src/amp/parts-store.ts";
 import { PEDALS } from "../src/circuit/amps.ts";
 import { riff } from "../src/circuit/riff.ts";
 setDefaultTimeout(120_000); // vite serves the page cold, then the riff runs through the fuzz a few times
 useBrowser("--autoplay-policy=no-user-gesture-required"); // Q Amp plays the riff in the last tests
+
+/** Runs `write` (in any tab), then waits for `reader`'s next whole look at the parts store and returns what `write`
+ *  gave. A headless tab is hidden, and Chrome holds a hidden tab's timers and `storage` events back on a busy runner,
+ *  so a wait for a time can run out first (#7442, #7513, #7519). A look that came and missed the write is the bug. */
+async function afterLook<T>(reader: Tab, api: "qamp" | "qbuilder", write: () => Promise<T>): Promise<T> {
+  const before = await reader.eval<number>(`${api}.partsLooks()`);
+  const out = await write();
+  // > before + 1: a look under way as the write landed may have read the store just before it
+  await waitFor(reader, `${api}'s look at the parts store after the write`, `${api}.partsLooks() > ${before + 1}`, 60_000);
+  return out;
+}
 
 type Swing = { hi: number; lo: number; flat: number; top: number };
 type State = {
@@ -128,8 +139,8 @@ test.skipIf(!hasChrome)("a capacitor added on Q Builder is on Q Amp's fuzz as it
     const stock = await swing();
 
     expect(await page<boolean>("qbuilder.probe('R3 · D3 · D4 · R4')")).toBe(true);
-    expect(await page<string>("qbuilder.add('cap', '1u', 'R3 · D3 · D4 · R4', 'GND')")).toBe("");
-    await waitFor(amp, "the added capacitor on Q Amp", "qamp.state().edits.length === 1", 10_000);
+    expect(await afterLook(amp, "qamp", () => page<string>("qbuilder.add('cap', '1u', 'R3 · D3 · D4 · R4', 'GND')"))).toBe("");
+    expect(await onAmp<number>("qamp.state().edits.length")).toBe(1);
     expect(await swing()).toBeLessThan(stock * 0.7);
     expect(await onAmp<string>("document.body.textContent")).toContain("rewired in Q Builder");
     await waitFor(amp, "C5 on Q Amp's board view", "!!document.querySelector('.board-view [data-part=C5]')", 10_000);
@@ -144,18 +155,15 @@ test.skipIf(!hasChrome)("a capacitor added on Q Builder is on Q Amp's fuzz as it
     // a knob saved on Q Amp keeps Q Builder's edit; back to stock there, and Q Amp's board fits again
     await onAmp("qamp.footswitch('drive', true)");
     expect(await page<number>("qbuilder.state().edits.length")).toBe(1);
-    expect(await page<string>("qbuilder.unedit(null)")).toBe("");
-    await waitFor(amp, "the stock circuit back on Q Amp", "qamp.state().edits.length === 0", 10_000);
+    expect(await afterLook(amp, "qamp", () => page<string>("qbuilder.unedit(null)"))).toBe("");
+    expect(await onAmp<number>("qamp.state().edits.length")).toBe(0);
     expect((await onAmp<{ fits: boolean }>("qamp.sheet()")).fits).toBe(true);
 
     // #7172: a change in Q Amp's copy of the store that no `storage` event brought (Chrome drops one now and then on a
     // busy machine; a page's own write never fires one, so this tab writes it) is on its fuzz all the same
     const key = JSON.stringify(PARTS_KEY);
     await onAmp("qamp.pedal('fuzz')"); // the footswitch above put Q Drive on: state() shows the playing pedal's swaps
-    // A headless tab is hidden, and Chrome holds a hidden tab's timers back on a busy runner: wait for the page's next
-    // whole look at the store after the write, not for a time (#7442). A look that came and missed it is the bug.
-    const before = await onAmp<number>(`(localStorage.setItem(${key}, JSON.stringify({ ...JSON.parse(localStorage.getItem(${key})), swaps: { fuzz: { D3: "germanium" } } })), qamp.partsLooks())`);
-    await waitFor(amp, "Q Amp's look at the store after the write", `qamp.partsLooks() > ${before + 1}`, 60_000);
+    await afterLook(amp, "qamp", () => onAmp(`localStorage.setItem(${key}, JSON.stringify({ ...JSON.parse(localStorage.getItem(${key})), swaps: { fuzz: { D3: "germanium" } } }))`));
     expect(await onAmp<string | undefined>("qamp.state().swaps.D3")).toBe("germanium");
   } finally { await builder.eval("window.qbuilder?.unedit(null)"); await builder.close(); await amp.close(); }
 });
@@ -184,28 +192,24 @@ test.skipIf(!hasChrome)("Q Phase: the scope on GATE moves with the Rate knob, an
     await load(chrome.cdp, amp, `${vite.url}/amp.html`, 0);
     await waitFor(amp, "Q Amp", "!!window.qamp", 60_000);
     await amp.eval("qamp.pedal('phase')");
-    // Q Amp's tab is hidden, and Chrome holds its timers back on a busy runner: wait for its next whole look at the
-    // store after the swap, not for a time (#7513, as #7442). A look that came and missed it is the bug.
-    const before = await amp.eval<number>("qamp.partsLooks()");
-    expect(await page<string>("qbuilder.swap('R1', '2.2')")).toBe("");
-    await waitFor(amp, "Q Amp's look at the store after the swap", `qamp.partsLooks() > ${before + 1}`, 60_000);
+    expect(await afterLook(amp, "qamp", () => page<string>("qbuilder.swap('R1', '2.2')"))).toBe("");
     expect(await amp.eval<string | undefined>("qamp.state().swaps.R1")).toBe("2.2");
     expect(await page<string | undefined>("qbuilder.state().swaps.R1")).toBe("2.2");
 
     // another tab's swap kept, but not yet heard of here, when Q Amp saves its own store (a footswitch): Q Amp's
     // older copy doesn't undo it (#6459)
-    const kept = await amp.eval<string>(`(() => {
+    const kept = await afterLook(builder, "qbuilder", () => amp.eval<string>(`(() => {
       const k = ${JSON.stringify(PARTS_KEY)}, p = JSON.parse(localStorage.getItem(k));
       localStorage.setItem(k, JSON.stringify({ ...p, swaps: { ...p.swaps, phase: { R1: "4.7" } } }));
       qamp.pedal("phase");
       return JSON.parse(localStorage.getItem(k)).swaps.phase.R1;
-    })()`);
+    })()`));
     expect(kept).toBe("4.7");
-    await waitFor(builder, "the other tab's swap on Q Builder", "qbuilder.state().swaps.R1 === '4.7'", 10_000);
+    expect(await page<string | undefined>("qbuilder.state().swaps.R1")).toBe("4.7");
     expect(await amp.eval<number>("qamp.state().drive")).toBe(0);
 
-    expect(await amp.eval<string[]>("qamp.swap('R1', null)")).toEqual([]);
-    await waitFor(builder, "the stock part back on Q Builder", "!('R1' in qbuilder.state().swaps)", 10_000);
+    expect(await afterLook(builder, "qbuilder", () => amp.eval<string[]>("qamp.swap('R1', null)"))).toEqual([]);
+    expect(await page<boolean>("'R1' in qbuilder.state().swaps")).toBe(false);
     expect((await state()).retest).toBeNull();
   } finally { await builder.close(); await amp.close(); }
 });

@@ -31,6 +31,9 @@ export default defineConfig({
     DAILY_CALLS: { type: "var", value: "1000" },
     // The pen's MCP door (/api/mcp): no model calls, only an R2 read and write a drawing call. 30 calls a minute an address.
     MCP_LIMIT: { type: "ratelimit", namespaceId: "8209", simple: { limit: 30, period: 60 } },
+    // Replays live forever; MCP pen drawings (pens/) are deleted by the hourly cron 7 days after their last write
+    // (src/mcp.ts sweepPens), even when that hour's fight fails. The sweep costs one list and at most one delete an hour,
+    // ~1,500 class A operations a month, well inside R2's free million, so $0.
     ARCHIVE: { type: "r2", bucketName: "excalibrawl-replays", protect: true },
   },
   targets: {

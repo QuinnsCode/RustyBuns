@@ -135,3 +135,15 @@ export async function sweepPens(store: PenSweepStore, now: number, pages = 5): P
   }
   return gone;
 }
+
+/**
+ * The cron's hour: the fight and the pen sweep, each on its own. A fight that throws (eqosys down, the arena busy)
+ * must not stop old pens expiring, and a sweep that throws must not stop the fight. A failure is rethrown after both
+ * have run, so the cron still logs it.
+ */
+export async function onTheHour(fight: () => Promise<unknown>, store: PenSweepStore | undefined, now: number): Promise<void> {
+  const [ran, swept] = await Promise.allSettled([fight(), store ? sweepPens(store, now) : Promise.resolve(0)]);
+  if (swept.status === "fulfilled") console.log("old pens deleted", swept.value);
+  if (ran.status === "rejected") throw ran.reason;
+  if (swept.status === "rejected") throw swept.reason;
+}

@@ -721,7 +721,8 @@ async function land(env: Env, owner: string, repo: string, p: Plan, tip: string,
  * back over it. repos.git_seen is main's tip as the app last knew it (set when
  * the repo's made, see seeGit; its own commits move it, see archive.ts, and so
  * do syncs and this): the commits since came in from outside, and land in open
- * files as line edits by `by`: the pusher, the owner unless the ssh door says (#7096),
+ * files as line edits by `by`: the pusher the ssh door's notice names (#7096), else the one its pre-receive
+ * refusals let in with that tip (notePusher, #7321), else the owner,
  * merged into any live edits. Where those touch the same lines (or lines right
  * beside them) it's a clash (#788): the edits here stay as they are, the file
  * goes in repos.git_clash with the pushed commit, and its commit here waits for
@@ -730,7 +731,7 @@ async function land(env: Env, owner: string, repo: string, p: Plan, tip: string,
  * empty git's baseline. Not for a repo with private lines: no push back is offered there.
  * Its other branches open codeSplitter branches (landBranches, #7068).
  */
-export function landPushes(env: Env, owner: string, repo: string, by = owner): Promise<void> {
+export function landPushes(env: Env, owner: string, repo: string, by?: string): Promise<void> {
   return inTurn(owner, repo, () => landNow(env, owner, repo, by).finally(() => landBranches(env, owner, repo)));
 }
 /**
@@ -753,14 +754,16 @@ function inTurn(owner: string, repo: string, run: () => Promise<void>): Promise<
   next.finally(() => { if (landing.get(key) === next) landing.delete(key); }).catch(() => {});
   return next;
 }
-async function landNow(env: Env, owner: string, repo: string, by: string) {
-  const r = await repoRow<{ artifact: string | null; branch: string | null; crew_artifact: string | null; git_seen: string | null; git_clash: string | null }>(env, owner, repo, "artifact, branch, crew_artifact, git_seen, git_clash");
+async function landNow(env: Env, owner: string, repo: string, named: string | undefined) {
+  const r = await repoRow<{ artifact: string | null; branch: string | null; crew_artifact: string | null; git_seen: string | null; git_clash: string | null; git_pusher: string | null }>(env, owner, repo, "artifact, branch, crew_artifact, git_seen, git_clash, git_pusher");
   if (!r?.artifact || r.crew_artifact) return;
   const g = await gitRead(env, owner, repo, r.artifact), tip = g && await g.tip(r.branch ?? "main");
   if (!g || !tip || tip === r.git_seen) return;
   // null: from an empty git; undefined: nothing seen to build on, so the tip is the new baseline.
   const seen = r.git_seen === "" ? null : r.git_seen && await g.descends(r.git_seen, tip) ? r.git_seen : undefined;
   const clashes = clashesOf(r.git_clash);
+  const [pushedTip, pusher] = (r.git_pusher ?? "").split(" ");
+  const by = named ?? (pushedTip === tip && pusher ? pusher : owner);
   if (seen !== undefined) {
     const changes = await liveChanges(env, owner, repo, g, seen, tip);
     const message = (await g.subject(tip)) || `pushed ${tip.slice(0, 7)}`;
@@ -777,6 +780,15 @@ async function landNow(env: Env, owner: string, repo: string, by: string) {
   // Pages open on a newly clashed file show it now, not on their next load.
   const was = clashesOf(r.git_clash);
   if (set.meta?.changes) for (const path of Object.keys(clashes)) if (!was[path]) await pingClash(env, owner, repo, path);
+}
+
+/**
+ * Who pushed `tip` to main over ssh, as the gate's pre-receive refusals let it in (#7321): a push whose notice
+ * goes missing lands later (landNow) as theirs, not the owner's. Only the latest is kept: the next push's write
+ * lookup lands this one first.
+ */
+export async function notePusher(env: Env, owner: string, repo: string, tip: string, user: string) {
+  await env.DB.prepare("UPDATE repos SET git_pusher = ? WHERE owner = ? AND name = ?").bind(`${tip} ${user}`, owner, repo).run();
 }
 
 const pingClash = (env: Env, owner: string, repo: string, path: string) =>

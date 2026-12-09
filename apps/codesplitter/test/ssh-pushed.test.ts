@@ -58,12 +58,16 @@ async function edit(dir: string, text: string, who = "Ana") {
   await sh(["git", "-c", `user.name=${who}`, "-c", `user.email=${who.toLowerCase()}@example.com`, "commit", "-qam", text], dir);
 }
 
-/** The ssh door on this machine: git-serve.sh as sshd's forced command for `user`, its lookup the app served over HTTP. */
-async function sshDoor(call: Awaited<ReturnType<typeof local>>, user = "ana") {
+/**
+ * The ssh door on this machine: git-serve.sh as sshd's forced command for `user`, its lookup the app served over HTTP.
+ * `lose`: the gate's POST /api/ssh/pushed notice never reaches the app.
+ */
+async function sshDoor(call: Awaited<ReturnType<typeof local>>, user = "ana", lose = false) {
   const site = Bun.serve({
     hostname: "127.0.0.1", port: 0,
     fetch: async (req) => {
       const u = new URL(req.url);
+      if (lose && u.pathname === "/api/ssh/pushed") return new Response("lost", { status: 502 });
       return call(null, u.pathname + u.search, { method: req.method, headers: req.headers, ...req.method !== "GET" && { body: await req.arrayBuffer() } });
     },
   });
@@ -125,6 +129,24 @@ describe("a push over ssh:// on Cloudflare", () => {
       await sh(["git", "checkout", "-q", "main"], dir);
       await edit(dir, "bo on a protected main", "Bo");
       await expect(sh(["git", "push", "-q", "origin", "main"], dir, door.env)).rejects.toThrow(/main is protected/);
+      expect(await cloud.lines()).toEqual([["hello from bo", "bo"]]);
+    } finally { door.stop(); }
+  });
+
+  test("a crew push whose notice went missing lands at the next write lookup as theirs, not the owner's (#7321)", async () => {
+    const cloud = await app(true);
+    await post(cloud.call, "bo", "/api/login", { name: "bo" });
+    await post(cloud.call, "ana", "/api/repos/ana/lab/collaborators", { name: "bo" });
+    const door = await sshDoor(cloud.call, "bo", true);
+    try {
+      const dir = mkdtempSync(join(tmpdir(), "cs-ssh-bo-"));
+      await sh(["git", "clone", "-q", door.url, dir], tmpdir(), door.env);
+      await edit(dir, "hello from bo", "Bo");
+      await sh(["git", "push", "-q", "origin", "main"], dir, door.env);
+      expect(await cloud.lines()).toEqual([["hello", "ana"]]);
+
+      // The owner's next push over ssh asks the write lookup first, which lands bo's.
+      expect((await cloud.call(null, "/api/ssh/remote?user=ana&repo=ana/lab&mode=write", { headers: { authorization: `Bearer ${SECRET}` } })).status).toBe(200);
       expect(await cloud.lines()).toEqual([["hello from bo", "bo"]]);
     } finally { door.stop(); }
   });
