@@ -90,6 +90,10 @@ test.skipIf(!hasChrome)("build a show: field, stage, two stacks, test it, move o
     const lined = (await state()).test!.measure!;
     expect(lined.aligned).toBe(true);
     expect(lined.sumDb!).toBeGreaterThan(placed.sumDb! + 1);
+    // the transfer function's coherence trace draws inside the plot, not along its edge where it is cut off
+    await press('.sb-test [data-act="m-view"][data-view="transfer"]');
+    const cohY = await tab.eval<number[]>(`[...(document.querySelector(".sb-test .sm-coh")?.getAttribute("d") ?? "").matchAll(/[ML][\\d.-]+ ([\\d.-]+)/g)].map((p) => +p[1])`);
+    expect(cohY.filter((y) => y >= 1 && y <= 119).length).toBeGreaterThan(cohY.length / 2);
     await press('.sb-test [data-act="m-view"][data-view="rta"]');
     expect(await tab.eval<number>(`document.querySelectorAll(".sb-test .sm-bar").length`)).toBe(30);
     await press('.sb-bar [data-act="test"]');

@@ -62,7 +62,7 @@ export function measureRig(def: StudioDef, subMs: number | null = null): { rig: 
   return { rig: { bands: set, boxes }, preset, split: bands.length > 1 };
 }
 
-const W = 260, H = 120;
+const W = 260, H = 120, COH_TOP = 2;
 /** A log frequency axis from `lo` to `hi` Hz across the plot, its grid lines at `marks`. */
 function axis(lo: number, hi: number, marks: readonly number[]) {
   const x = (hz: number) => (Math.log(hz / lo) / Math.log(hi / lo)) * W;
@@ -186,7 +186,10 @@ export function stageMeasure(def: StudioDef) {
       says = "What the mic hears, 25 Hz to 20 kHz, 1/3 octave";
     } else if (view === "transfer" || !m.align || !m.subs || !m.tops) {
       const top = Math.max(...m.all.magDb), mag = (v: number) => Math.min(H / 2, ((top + 3 - v) / 40) * (H / 2)), ph = (v: number) => H / 2 + ((180 - v) / 360) * (H / 2);
-      plot = FULL.svg(line(FULL.path(m.all.hz, m.all.coherence, (c) => (1 - c) * (H / 2)), "sm-coh") + line(FULL.path(m.all.hz, m.all.magDb, mag), "sm-mag") + line(FULL.path(m.all.hz, m.all.phaseDeg, ph), "sm-phase"), "Transfer function: level, coherence, phase");
+      // coherence on its own 0 to 1 scale over the top half, 1 just inside the edge: out of doors it is 1 nearly
+      // everywhere, and a trace on y = 0 is cut in half by the plot's edge and lost
+      const coh = (c: number) => COH_TOP + (1 - c) * (H / 2 - COH_TOP);
+      plot = FULL.svg(line(FULL.path(m.all.hz, m.all.coherence, coh), "sm-coh") + line(FULL.path(m.all.hz, m.all.magDb, mag), "sm-mag") + line(FULL.path(m.all.hz, m.all.phaseDeg, ph), "sm-phase"), "Transfer function: level, coherence, phase");
       says = `<span class="sm-k sm-mag-k">level</span> <span class="sm-k sm-coh-k">coherence</span> <span class="sm-k sm-phase-k">phase</span>`;
     } else {
       // the subs and the tops on their own, phase, two octaves either side of where they cross and where each is within

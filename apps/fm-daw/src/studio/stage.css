@@ -90,10 +90,11 @@ body.sb-open > :not(#stagebuild):not(#sb-menu):not(#sb-dialog) { visibility: hid
 .sb-measure .sm-xo { stroke: var(--words); stroke-width: 0.8; stroke-dasharray: 3 2; }
 .sb-measure .sm-subs, .sb-measure .sm-mag { stroke: var(--clay); }
 .sb-measure .sm-tops, .sb-measure .sm-phase { stroke: var(--glow); }
-.sb-measure .sm-coh { stroke: var(--quiet); stroke-width: 0.8; }
+.sb-measure .sm-coh { stroke: var(--words); stroke-width: 1; stroke-dasharray: 4 2; }
 .sb-measure small { color: var(--quiet); }
 .sb-measure .sm-k::before { content: ""; display: inline-block; width: 10px; height: 2px; margin: 0 4px 3px 0; background: var(--quiet); }
 .sb-measure .sm-subs-k::before, .sb-measure .sm-mag-k::before { background: var(--clay); }
+.sb-measure .sm-coh-k::before { background: var(--words); }
 .sb-measure .sm-tops-k::before, .sb-measure .sm-phase-k::before { background: var(--glow); }
 .sb-measure .sm-delay { display: flex; align-items: center; gap: 8px; }
 .sb-measure .sm-delay > span { display: grid; flex: 1; text-align: center; }
