@@ -52,6 +52,7 @@
     "./mail-in": "./src/mail-in.ts",
     "./spaces": "./src/spaces.ts",
     "./matchmaker": "./src/matchmaker.ts",
+    "./mcp": "./src/mcp.ts",
     "./memories": "./src/memories.ts",
     "./ntfy": "./src/ntfy.ts",
     "./overlap": "./src/overlap.ts",
