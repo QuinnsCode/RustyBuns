@@ -22,6 +22,10 @@ export const SHOW_MIN = 3, SHOW_MAX = 8;
 const unit = (dflt: number) => num(0, 1, dflt);
 // a knob set this record can't read (an older build's) reads as none, rather than losing the rest
 const graphics: Guard<Graphics | null> = (v) => check(Graphics, v);
+/** The last jam room you were in: the Green Room's "Back to" card (#7532). `at` is when you were there (ms). */
+export const LastRoom = obj({ room: str(64), studio: str(64), name: str(60, { min: 0, dflt: "" }), at: num(0, Number.MAX_SAFE_INTEGER, 0) });
+export type LastRoom = Of<typeof LastRoom>;
+const last: Guard<LastRoom | null> = (v) => check(LastRoom, v);
 export const You = obj({
   /** The name on the chip, SHOW_MIN to SHOW_MAX characters, or "" until you pick one (then your name's first SHOW_MAX). */
   show: str(SHOW_MAX, { min: 0, dflt: "" }),
@@ -38,6 +42,8 @@ export const You = obj({
   who: oneOf(["", ...WHO], ""),
   /** When you answered (or skipped) the join (ms): 0 means it hasn't asked yet, so it asks once. */
   joined: num(0, Number.MAX_SAFE_INTEGER, 0),
+  /** The last room you were in (the jam room sets it), or null before your first. */
+  last,
   /** When this was last changed (ms): the newer of this browser's and the account's wins. 0: never. */
   at: num(0, Number.MAX_SAFE_INTEGER, 0),
 });
@@ -45,7 +51,7 @@ export type You = Of<typeof You>;
 
 /** Characters a saved record may take on the way in. */
 export const YOU_MAX = 2048;
-export const defaultYou = (): You => ({ show: "", theme: "system", font: DEFAULT_FONT, music: 1, crowd: 1, ceiling: PEER_DEFAULT, graphics: null, interests: [], who: "", joined: 0, at: 0 });
+export const defaultYou = (): You => ({ show: "", theme: "system", font: DEFAULT_FONT, music: 1, crowd: 1, ceiling: PEER_DEFAULT, graphics: null, interests: [], who: "", joined: 0, last: null, at: 0 });
 /** Whatever was stored or sent, whole: a missing or wrong field takes its default. */
 export const youOf = (v: unknown): You => check(You, v) ?? defaultYou();
 
