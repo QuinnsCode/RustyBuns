@@ -88,11 +88,11 @@ const MIDDLES = [...TOWNS.values()].map((t) => toWorld(t, { x: 0, z: -DEEP / 2 +
 export const onLot = (x: number, z: number) => MIDDLES.some((m) => Math.hypot(m.x - x, m.z - z) < LOT);
 
 /** A spot in town `t` (local metres) on the open ground, and back. */
-export function toWorld(t: Town, at: Spot): Spot {
+export function toWorld(t: Pick<Town, "door" | "yaw">, at: Spot): Spot {
   const c = Math.cos(t.yaw), s = Math.sin(t.yaw);
   return { x: t.door.x + at.x * c + at.z * s, z: t.door.z - at.x * s + at.z * c };
 }
-export function toLocal(t: Town, at: Spot): Spot {
+export function toLocal(t: Pick<Town, "door" | "yaw">, at: Spot): Spot {
   const c = Math.cos(t.yaw), s = Math.sin(t.yaw), dx = at.x - t.door.x, dz = at.z - t.door.z;
   return { x: dx * c - dz * s, z: dx * s + dz * c };
 }
