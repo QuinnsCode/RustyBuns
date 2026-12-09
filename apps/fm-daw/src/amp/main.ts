@@ -15,7 +15,7 @@ import { arr, check, num, nul, obj, oneOf, opt, or, rec, str } from "@rustybuns/
 import { AMPS, PEDALS, boardLinks, type AmpDef, type Knobs } from "../circuit/amps.ts";
 import { SCOPE_SAMPLES, nodeNumbers, type LoopSpec } from "@rustybuns/gear/circuit";
 import { GEAR, STAGE, audibleChains, compile, heard, type Cable, type End, type Patch } from "../circuit/patch.ts";
-import { FEEDBACK, cabledChain, cabledOrder, relay } from "./cabled.ts";
+import { FEEDBACK, cabledChain, cabledOrder, relay, spliceIn } from "./cabled.ts";
 import { BoardKit, SPECS, autoRoute, freshKit, limits, wontFit, type Kit } from "./board-plan.ts";
 import { boardPanel } from "./board-panel.ts";
 import { patchView } from "./patch-view.ts";
@@ -392,9 +392,14 @@ function footswitch(id: string, isOn = isMachine(id) ? !loopOf()[id].on : !S.lit
     if (isOn) S.pedal = id; else if (S.pedal === id) S.pedal = S.lit[S.lit.length - 1] ?? null;
   }
   showPedals();
-  // #7613: a preset cables only the tiles it has on, so one switched on that no cable reaches is cabled in, in its place
-  if (isOn && !audibleChains(patch(), compiled).some((c) => c.includes(id))) relayBoard();
-  else send();
+  // #7613: a preset cables only the tiles it has on, so one switched on that no cable reaches is spliced in at its
+  // place on the board, every other cable (a hand-made split or feedback loop too) left as it is.
+  const chains = audibleChains(patch(), compiled);
+  if (!isOn || chains.some((c) => c.includes(id))) { send(); return; }
+  const spliced = spliceIn(id, S.order, chains, S.cables);
+  // No one cable to cut (the amp unheard, the tile's jacks cabled elsewhere, a split right before its slot): the
+  // board is laid out in a row, as the board plan's Put does, which pulls any hand-made board cables.
+  if (spliced) setCables(spliced); else relayBoard();
 }
 
 /** A tile moves to place `to` on the board: after the amp is in its loop, before it in front. The board is cabled again in that row. */
