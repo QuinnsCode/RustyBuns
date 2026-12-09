@@ -22,7 +22,7 @@ import { swapWontPlay } from "../circuit/bench.ts";
 import { BUILDER_PEDALS, INPUT_VOLTS, SR, WINDOW, builderPedal, changes, editLine, editNets, editParts, isBuilderPedal, nextName, parseValue, remakeJson, remakeTsx, restAt, scopeNets, swing, theRiff, type BuilderPedal, type Retest, type ScopeNet } from "../circuit/builder.ts";
 import type { Swaps } from "../circuit/circuits.ts";
 import { changedJson, type AddKind, type Edit } from "../circuit/edits.ts";
-import { onParts, readParts, writeEdits, writeParts } from "../amp/parts-store.ts";
+import { onParts, partsLooks, readParts, writeEdits, writeParts } from "../amp/parts-store.ts";
 import type { BenchReply, Unsent } from "./messages.ts";
 
 /** The page's own: the pedal open and the net the scope sits on. The knobs, swaps and edits are parts-store's. */
@@ -501,6 +501,8 @@ const idle = async () => { await kitLoad; while (busy || retesting) await new Pr
 
 Object.assign(window, {
   qbuilder: {
+    /** How many times the page has looked at the parts store for a change no event brought (parts-store.ts). */
+    partsLooks,
     /** The pedal, its knob and parts, the nets, the scope's net and how it swings, and the last retest. */
     state: () => ({
       pedal, drive: drive(), swaps: swaps(), edits: edits(), changes: changes(def().board, swaps(), edits()), busy: busy > 0 || retesting, playing: !!src, why,
