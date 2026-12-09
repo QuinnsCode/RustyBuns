@@ -40,9 +40,10 @@ test.skipIf(!hasChrome)("picking input 2 of a multi-input interface hears input 
 
   await page(`document.querySelector(".qs-shell .qs-card-btn").click()`);
   await until(tab, "qsound.state().open && document.querySelectorAll('.qs-card-chs button').length === 4", "a meter per input");
-  const levels = await page<number[]>("(async () => { await new Promise((r) => setTimeout(r, 300)); return qsound.state().levels; })()"); // sleep: the meters fill with a few blocks of sound
-  expect(levels[1]).toBeGreaterThan(0.05); // the jack that's live shows
-  expect(levels[0]).toBeLessThan(0.01);
+  // the picker opens its own audio and the card's stream again: on a loaded runner its first sound reaches the meters
+  // well after the buttons are drawn, so wait for the live jack's meter rather than read it once (#7407)
+  await until(tab, "qsound.state().levels[1] > 0.05", "input 2's meter moving"); // the jack that's live shows
+  expect(await loudest("qsound.state().levels[0]")).toBeLessThan(0.01);
 
   await page(`document.querySelector('.qs-card-chs button[data-ch="1"]').click()`);
   await until(tab, "qamp.inLevel() > 0.05", "the amp hearing input 2");
