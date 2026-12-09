@@ -58,8 +58,12 @@ test.skipIf(!hasChrome)("turn Q Boost's Tilt on the rack while the riff plays: t
   try {
     const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
     const click = (selector: string) => page(`(document.querySelector(${JSON.stringify(selector)}).click(), 1)`);
+    // A fresh board: the test above leaves its Ambient preset (comp, chorus, tape echo, spring) in this browser.
+    await load(chrome.cdp, tab, `${vite.url}amp.html`, 0);
+    await page("(localStorage.clear(), 1)");
     await load(chrome.cdp, tab, `${vite.url}amp.html`, 0);
     await waitFor(tab, "Q Amp", "!!window.qamp && !!qamp.state().amp", 60_000);
+    expect(await page<string[]>("qamp.rack().tiles.map((t) => t.id)")).toEqual(["amp"]);
     await page("qamp.start()");
     // Q Clean T with its tremolo off and its gain low: near enough linear that the tilt is what moves the balance
     await page(`(qamp.setAmp("clean"), __commands.run("rack_knob", { pedal: "amp", knob: "depth", value: 0 }), __commands.run("rack_knob", { pedal: "amp", knob: "gain", value: 2 }))`);
