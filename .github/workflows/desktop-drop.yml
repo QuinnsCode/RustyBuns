@@ -150,24 +150,27 @@ jobs:
       signed: ${{ steps.sign.outputs.signed }}   # the release notes say whether the Mac binaries are signed
     permissions:
       contents: read    # a PR's drop.ts and sign.sh run here, so nothing in this job can write; the release is its own job
-      actions: read     # the artifact count below
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }   # a PR's drop.ts and sign.sh run here; the write token stays out of .git/config
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with: { bun-version: "1.4.3" }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { path: bins, pattern: "${{ matrix.app }}-*", merge-multiple: true }
+        with: { path: parts, pattern: "${{ matrix.app }}-*" }   # one folder per artifact: parts/<app>-<target>/
       - name: Every target built?
         run: |
-          # A half-built app (say, Windows failed) isn't dropped; its artifacts are still on the run.
+          # A half-built app (say, Windows failed) isn't dropped. The downloaded folders are the count:
+          # no API call, so a rate-limited token can't fail a run whose binaries all built (#7638).
+          ls -laR parts
+          mkdir -p bins
+          missing=""
+          for t in $(bun -e 'for(const e of JSON.parse(process.argv[1]).include)if(e.app===process.argv[2])console.log(e.target)' "$BUILD" "$APP"); do
+            d="parts/$APP-$t"
+            if [ -n "$(ls -A "$d" 2>/dev/null)" ]; then cp -R "$d/." bins/; else missing="$missing $t"; fi
+          done
+          [ -z "$missing" ] || { echo "not built:$missing"; exit 1; }
           ls -la bins
-          want=$(bun -e 'const m=JSON.parse(process.argv[1]).include.filter(e=>e.app===process.argv[2]);console.log(m.length)' "$BUILD" "$APP")
-          got=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" --jq "[.artifacts[].name | select(startswith(\"$APP-\"))] | length")
-          echo "artifacts: $got of $want"
-          [ "$got" = "$want" ]
         env:
-          GH_TOKEN: "${{ github.token }}"
           BUILD: ${{ needs.plan.outputs.build }}   # through env, not pasted into the script: a PR writes this table
           APP: ${{ matrix.app }}
       - name: Sign and notarize the Mac binaries
