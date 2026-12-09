@@ -227,7 +227,7 @@ const PLANS: Plan[] = [
       { what: "bench", x0: 7, x1: 10.6, z0: -1.4, z1: -0.8, h: 0.5 },
     ],
     board: { x: 4.2, z: D, read: { x: 4.2, z: -7.9 } },
-    staff: { clerk: { at: { x: -7, z: -3.3 }, coat: 0x4a6a3a }, cook: { at: { x: -2.2, z: -7.8 }, coat: 0xe8e0d0 }, manager: { at: { x: 13.5, z: -4.4 }, coat: 0x9a2a4a } },
+    staff: { clerk: { at: { x: -7, z: -3.3 }, coat: 0x4a6a3a }, cook: { at: { x: -3, z: -7.8 }, coat: 0xe8e0d0 }, manager: { at: { x: 13.5, z: -4.4 }, coat: 0x9a2a4a } },
     byBoard: { x: 1.8, z: -5.6 },
     extras: [{ kind: "porch", room: 2 }, { kind: "dock", room: 0 }],
   },
