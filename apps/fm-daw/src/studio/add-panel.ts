@@ -1,5 +1,5 @@
 // The logo menu's Add (#7529): the catalog (addables.ts) as cards, each with 3D and App when it has both (one press
-// adds it otherwise), and under them what's in the room now, each with a remove. main.ts does the adding.
+// adds it otherwise), your gear list first (#7531), and under them what's in the room now, each with a remove. main.ts does the adding.
 import { ADDABLE_IDS, ADDABLES, formsOf, type Added, type AddableId, type Form } from "./addables.ts";
 import { icon } from "../amp/icons.ts";
 
@@ -8,6 +8,8 @@ export interface AddDeps {
   added(): readonly Added[];
   /** Put a thing in front of you, as this form: null when it went in, else why not. */
   add(id: AddableId, form: Form): string | null;
+  /** Your gear list (the join's checklist and the lessons you finished, #7531): those cards come first, marked. */
+  mine?(): readonly AddableId[];
   /** Take one away by its key: null when it went, else why not. */
   remove(key: string): string | null;
   /** The panel opened or shut (the room lets go of the mouse while it's up). */
@@ -34,6 +36,7 @@ export function mountAddPanel(d: AddDeps) {
   panel.append(head, grid, said, inRoom);
   document.body.append(panel);
 
+  const cards = new Map<AddableId, HTMLElement>();
   const tell = (why: string | null, done: string) => { said.textContent = why ?? done; said.classList.toggle("bad", !!why); };
   for (const id of ADDABLE_IDS) {
     const a = ADDABLES[id], forms = formsOf(a), card = el("div", "qs-add-card");
@@ -57,10 +60,14 @@ export function mountAddPanel(d: AddDeps) {
       b.addEventListener("click", () => press(forms[0]!));
       card.append(b);
     }
+    cards.set(id, card);
     grid.append(card);
   }
 
   function draw() {
+    const mine = new Set(d.mine?.() ?? []);
+    for (const [id, c] of cards) c.toggleAttribute("data-mine", mine.has(id));
+    grid.replaceChildren(...ADDABLE_IDS.filter((id) => mine.has(id)).map((id) => cards.get(id)!), ...ADDABLE_IDS.filter((id) => !mine.has(id)).map((id) => cards.get(id)!));
     const now = d.added();
     inRoom.replaceChildren();
     if (!now.length) return;
@@ -94,3 +101,19 @@ export function mountAddPanel(d: AddDeps) {
   };
 }
 export type AddPanel = ReturnType<typeof mountAddPanel>;
+
+/** The one-time card after joining (#7531): you can add anything, any time, and where. Open Add opens the panel; it stays
+ *  until you shut it. main.ts shows it once (the You record keeps that it did). */
+export function mountAddCard(o: { open(): void }) {
+  const card = el("aside", "qs-add-tip"); card.id = "qs-add-tip"; card.hidden = true;
+  card.setAttribute("role", "status");
+  const text = el("div", "qs-add-tip-text");
+  text.append(el("b", undefined, "Add anything, any time."), el("span", undefined, "Logo menu > Add, or Cmd+K add. 3D or as an app."));
+  const go = el("button", "qs-add-tip-go", "Open Add"); go.type = "button";
+  const shut = el("button", "qs-add-close"); shut.type = "button"; shut.setAttribute("aria-label", "Got it"); shut.append(icon("x"));
+  card.append(icon("plus"), text, go, shut);
+  document.body.append(card);
+  go.addEventListener("click", () => { card.hidden = true; o.open(); });
+  shut.addEventListener("click", () => { card.hidden = true; });
+  return { show: () => { card.hidden = false; }, isOpen: () => !card.hidden };
+}
