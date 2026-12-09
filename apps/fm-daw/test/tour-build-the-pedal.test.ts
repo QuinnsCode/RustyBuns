@@ -31,12 +31,16 @@ test.skipIf(!hasChrome)("Build the pedal: stomp Q Dist, hear it after a tap, the
     await page(`${hero}.querySelector("[data-play]").click()`);
     await until("the riff stopped", `${hero}.dataset.sound === "off"`);
 
-    await page(`(document.querySelector('[data-part="parts"]').scrollIntoView({ block: "center" }), 0)`);
     const parts = `document.querySelector('[data-part="parts"] [data-figure-id="pedal-parts"]')`;
+    await page(`(${parts}.scrollIntoView({ block: "center" }), 0)`); // the figure itself: on a phone the stop's words push it below the fold
     await until("the parts list", `${parts}.dataset.figure === "on" && ${parts}.dataset.kind === "res"`);
     await page(`${parts}.querySelector('button[data-id="semi"]').click()`);
     expect(await page<string[]>(`[...${parts}.querySelectorAll(".pp-list li")].map((li) => li.querySelector(".pp-refs").textContent)`))
       .toEqual(expect.arrayContaining(["D1 D2", "LED1"]));
+    // the figures above it mount and grow, pushing it just past the screen's edge (#7639): it stays on, not freed
+    await page(`(scrollBy(0, ${parts}.getBoundingClientRect().top - innerHeight - 200), 0)`);
+    await page(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 100))))`);
+    expect(await page<string>(`${parts}.dataset.figure`)).toBe("on");
 
     expect(await page<string>(`document.querySelector("a[data-try]").getAttribute("href")`)).toBe("/builder.html");
     expect(await page<number>("document.documentElement.scrollWidth - innerWidth")).toBe(0);
