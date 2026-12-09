@@ -86,6 +86,8 @@ export const FIGURES = {
   "amp-hear": () => import("./amp-hear.ts"),
   // the Tour (#7509): two decks and a mixer on QDJs' own parts, for "Decks"
   "deck-mix": () => import("./deck-mix.ts"),
+  // the Tour (#7509): an electron at a wall, each one through a click, for "Quantum, honestly."
+  "tunnel-hear": () => import("./tunnel-hear.ts"),
   "pedal-flow": () => import("./pedal-flow.ts"),
   "solder-joint": () => import("./solder-joint.ts"),
   "board-probe": () => import("./board-probe.ts"),

@@ -1197,6 +1197,18 @@ The Tour page "Wait, is that your robot?" is a jam with a robot drummer, a frien
 
 </details>
 
+### The Qollab Studio Tour: Quantum, honestly.
+
+The Tour page "Quantum, honestly." is for the curious: the quantum rules under every pedal, each with a live picture and an honest "okay, but why?" answer. The hero is an electron at a wall it can't climb. Tap Listen and 400 electrons a second hit the wall, and each one that tunnels through is a click. Make the wall 0.5 nm thicker and the crackle drops to almost nothing, because the chance falls exponentially. The stops cover levels splitting into bands, the gap in a metal, silicon and diamond, why chips are silicon and not copper, tunnelling, and a Zener diode breaking down. The page ends at the energy bands lesson. Open it at `/tour.html?page=quantum-honestly` or from the Tour's index.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/quantum-honestly.ts`. The stops are Learn figures that already exist: `level-splitting`, `band-diagram` (materials), `toy-conduct` and `avalanche`.
+- The new figure is `tunnel-hear` (`src/learn/figures/tunnel-hear.ts`). It uses the exact chance for a square barrier, T = 1 / (1 + V₀² sinh²(κa) / (4E(V₀ − E))), for an electron with 1 eV. The wave is drawn by its size, which shrinks exponentially inside the wall. The picture fires five electrons a second, slowed down, and the note under it says so. The sound is a Poisson stream of short clicks at 400 × T a second, through `toySound`, so nothing plays before the tap.
+- Presets: `data-width` (nm, 0.1 to 2) and `data-height` (eV above the electron, 0.2 to 5, default 1.12). `data-state` reads back `<width> <height> <chance>`. The journey test is `test/tour-quantum-honestly.test.ts`.
+
+</details>
+
 ### Learn Explore: What's inside a part
 
 Learn's first Explore track, for kids to high school: five short lessons, each built round one toy you play with. Push electrons round a loop of wire and light a lamp. Put copper, silicon or plastic between a battery's ends and see which lets electrons through. Warm silicon, or swap in phosphorus or boron, and watch electrons and holes get loose. Light an LED the right way round, then turn it round and it stays dark. Turn up a drive pedal's diodes on a guitar-like wave and hear it distort. Short words, no formulas, every picture that is not to scale says so, and each lesson ends with "Want the real version?", a link to the full lesson it is the young twin of. No account needed.
