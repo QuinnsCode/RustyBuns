@@ -9,7 +9,7 @@ import { chrome, hasChrome, noDraws, openTab, useBrowser, vite } from "./browser
 import worker from "../src/worker.ts";
 import World from "../packages/desktop/world.ts";
 
-setDefaultTimeout(240_000); // two jam rooms in software GL
+setDefaultTimeout(240_000); // slow: two jam rooms on the real worker, in software GL on CI
 useBrowser("--disable-audio-output");
 
 const BEEN = `localStorage.setItem("qs-keystrip-seen", "1"); localStorage.setItem("qs-help-seen", "1")`;
