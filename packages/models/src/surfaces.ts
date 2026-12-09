@@ -48,8 +48,9 @@ type Spec = {
  * `fleck` how far those granules' colour stands off the coat (1, the default, for a black shell's salt-and-pepper;
  * a painted panel's grains are near its own colour, and its 2.5 mm clumps fade faster than its grains), `clump` the
  * size in metres of a rolled cabinet paint's coarse pebbles (pale crowns and dark pits, as a bump), big enough to
- * read from across a room, where the finer grains have gone under a pixel. */
-export type Wear = { chip: number; metal?: number; stipple?: number; scuff?: number; matte?: number; speck?: number; fleck?: number; clump?: number };
+ * read from across a room, where the finer grains have gone under a pixel, `crown` how far the grain's crowns lift the
+ * coat's colour from across a room: every grain catches the light at once, a broad pale lift over each face (no glints). */
+export type Wear = { chip: number; metal?: number; stipple?: number; scuff?: number; matte?: number; speck?: number; fleck?: number; clump?: number; crown?: number };
 
 /** Each surface's folder under textures/ and how it is laid on. */
 export const SURFACES = {
@@ -97,7 +98,7 @@ export const SURFACES = {
   grime: { dir: "plastic", tile: 0.35, tint: 0x403f37, roughness: 0.9, metalness: 0, normalScale: 0.3, wear: { chip: 0x3e3b33, stipple: 0.8, scuff: 0.4, matte: 0.7, speck: 1 } },
   /** A dance stack's cabinets: a deep red-leaning violet over birch in a coarse textured coat (the strong pebble a
    * rolled or sprayed cabinet paint has, its grains near the coat's own colour) with a satin sheen, rubbed pale at the edges. */
-  violet: { dir: "plastic", tile: 0.35, tint: 0x0f0933, roughness: 0.62, metalness: 0, normalScale: 0.9, env: 0.6, wear: { chip: 0x8a7656, stipple: 3, scuff: 0.5, matte: 0.74, speck: 1, fleck: 0.8, clump: 0.006 } },
+  violet: { dir: "plastic", tile: 0.35, tint: 0x0f0933, roughness: 0.62, metalness: 0, normalScale: 0.9, env: 0.6, wear: { chip: 0x8a7656, stipple: 3, scuff: 0.5, matte: 0.74, speck: 1, fleck: 0.8, clump: 0.006, crown: 0.45 } },
   /** The Res2 top's own coat: a smooth near-black navy with a satin sheen (as its photo shows it), a fine even
    * texture with no granules, so soft highlights roll along its rounded edges and top, rubbed paler at the edges. */
   satin: { dir: "plastic", tile: 0.35, tint: 0x17152e, roughness: 0.32, metalness: 0, normalScale: 0.7, wear: { chip: 0x2c2a44, stipple: 1.8, scuff: 0.45, matte: 0.3, speck: 0.5, fleck: 0.6 } },
@@ -257,7 +258,7 @@ export function wornShader(shader: Shader, backing: number, wear?: Wear, env = 1
   radiance *= ${glsl(env)};
   #endif`);
   if (wear) {
-    const { chip, metal, stipple = 0, scuff = 0, matte = 0, speck = 0, fleck = 1, clump = 0 } = wear;
+    const { chip, metal, stipple = 0, scuff = 0, matte = 0, speck = 0, fleck = 1, clump = 0, crown = 0 } = wear;
     v = put(put(v, "#include <common>", "#include <common>\nvarying vec3 vWearPos;"), "#include <begin_vertex>", "#include <begin_vertex>\nvWearPos = transformed;");
     // the coarse pebbles' height: crowns and pits about `clump` across
     const pebble = clump ? `(smoothstep(0.3, 0.7, wNoise(p * ${glsl(1 / clump)} + 13.0)) - 0.5) * 1.4` : "0.0";
@@ -291,6 +292,9 @@ export function wornShader(shader: Shader, backing: number, wear?: Wear, env = 1
   float wDark = (1.0 - smoothstep(0.22, 0.32, wNoise(vWearPos * 1000.0 + 37.0))) * wGrit + (1.0 - smoothstep(0.2, 0.32, wNoise(vWearPos * 400.0 + 83.0))) * wFleck * 0.7;
   diffuseColor.rgb *= 1.0 + wPatch * 0.1 + wGrain * ${glsl(stipple * 0.3)} - wDark * ${glsl(0.45 * fleck)};
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 2.4 + 0.035, clamp(wLite, 0.0, 1.0) * ${glsl(0.6 * fleck)});
+  // from across a room, where the grains are under a pixel: their crowns, 3 mm patches over most of the face, lift it pale
+  float wCrown = (0.25 + 0.75 * smoothstep(0.45, 0.7, wNoise(vWearPos * 330.0 + 47.0))) * smoothstep(0.0012, 0.0025, wPx) * ${glsl(crown)};
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.4, 0.4, 0.2))) * 1.5 + vec3(0.034, 0.03, 0.04), clamp(wCrown, 0.0, 1.0));
   diffuseColor.rgb = mix(diffuseColor.rgb, ${rgb(chip)}, clamp(wChip + wScratch * 0.07, 0.0, 1.0));`);
     f = put(f, "#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
   roughnessFactor = clamp(max(roughnessFactor, ${glsl(matte)}) * (1.0 + wPatch * 0.2) - wChip * 0.25 - wScratch * 0.15 - wSmear * 0.06, 0.08, 1.0);`);
