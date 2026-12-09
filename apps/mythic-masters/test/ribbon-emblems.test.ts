@@ -36,9 +36,11 @@ test.skipIf(!chromePath())("on a phone each closed ribbon shows its own sewn emb
     const x0 = Math.min(...boxes.map((b) => b.x)), y0 = Math.min(...boxes.map((b) => b.y));
     const all = { x: x0, y: y0, width: Math.max(...boxes.map((b) => b.x + b.w)) - x0, height: Math.max(...boxes.map((b) => b.y + b.h)) - y0, scale: 4 };
     const { data } = await tab.call("Page.captureScreenshot", { format: "png", clip: all });
-    const cuts = JSON.stringify(boxes.map((b) => [(b.x - x0) * 4, (b.y - y0) * 4, b.w * 4, b.h * 4]));
+    // in CSS pixels: the shot comes back at the clip's scale times the phone's pixel ratio, so the page scales the cuts
+    const cuts = JSON.stringify(boxes.map((b) => [b.x - x0, b.y - y0, b.w, b.h]));
     const looks = await tab.eval<{ pale: number; picture: number[] }[]>(`new Promise((ok) => { const img = new Image(); img.onload = () => {
-      ok(${cuts}.map(([sx, sy, sw, sh]) => {
+      const k = img.width / ${all.width};
+      ok(${cuts}.map(([x, y, w, h]) => { const sx = x * k, sy = y * k, sw = w * k, sh = h * k;
         const c = document.createElement('canvas'); c.width = Math.round(sw); c.height = Math.round(sh); const g = c.getContext('2d'); g.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
         const px = g.getImageData(0, 0, c.width, c.height).data, luma = (i) => 0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2];
         let pale = 0; const picture = new Array(16).fill(0);
