@@ -1232,6 +1232,21 @@ The Tour page "Practice room." is four friends in one room from four places for 
 
 </details>
 
+### The Qollab Studio Tour: Bedroom to the big stage
+
+The Tour page "Bedroom to the big stage" plays one song in four of the studio's rooms: a small carpeted room for a bedroom, the live room, the TV sound stage and an open-air festival field. Tap Play the song and switch rooms while it plays. You see the room from above with the band, the speakers, the crowd and you, plus bars for how long the room keeps ringing. Slide where you stand and how many people are in. Indoors the walls hold the level up wherever you stand. Outside there are no walls, so you hear only the stacks, and the level falls 6 dB each time you double the distance. A crowd soaks up sound, so a full room rings shorter, and you hear them talk. The live room, sound stage and festival stops each link into that room in the studio. The last stop is "Stack it"'s stage, for how loud it is at the back. The page ends in the studio builder.
+
+<details><summary>More</summary>
+
+- The page is `apps/fm-daw/src/tour/pages/bedroom-to-stage.ts`. Every room stop is the new Learn figure `room-hear` (`src/learn/figures/room-hear.ts`).
+- The song is `bot-jam`'s band: the desk's drum machine and the demo bass line, rendered by the desk's engine in `bot-jam-worker.ts`. The rooms are `src/studio/rooms` (desk concert, live room, sound stage, Desert Gathering). How each one rings is `studio/sound.ts` (`acoustics`, `impulse`), the same impulse response the jam room plays.
+- The speakers are the gear list's (`fill-8-powered`, `top-12-powered`, `top-15-passive`, the horn stack's `stack-mid-high` over `horn-sub-21`). Their sensitivity and watts set the level; their low and high cut set the band you hear.
+- The direct sound from each box is mixed against the room's sound, which is level everywhere (the room constant). Outdoors only the ground's share of the surface sends any sound back. People add the gear package's `PERSON_SABINS`, which shortens the ring. A crowd's talk is shaped noise at about 60 dB a person.
+- Level steps play at half size (each real 2 dB as 1 dB), so the bedroom is still audible on a laptop.
+- Presets: `data-room` (bedroom, live, stage, field), `data-stand`, `data-crowd` and `data-rooms`. `data-state` on the host reads back the room, where you stand and the crowd; `data-db`, `data-share` and `data-rt` read back the level, the room's share and the ring time. The journey test is `test/tour-bedroom-to-stage.test.ts`.
+
+</details>
+
 ### The Qollab Studio Tour: Quantum, honestly.
 
 The Tour page "Quantum, honestly." is for the curious: the quantum rules under every pedal, each with a live picture and an honest "okay, but why?" answer. The hero is an electron at a wall it can't climb. Tap Listen and 400 electrons a second hit the wall, and each one that tunnels through is a click. Make the wall 0.5 nm thicker and the crackle drops to almost nothing, because the chance falls exponentially. The stops cover levels splitting into bands, the gap in a metal, silicon and diamond, why chips are silicon and not copper, tunnelling, and a Zener diode breaking down. The page ends at the energy bands lesson. Open it at `/tour.html?page=quantum-honestly` or from the Tour's index.
