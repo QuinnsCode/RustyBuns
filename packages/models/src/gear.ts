@@ -2110,11 +2110,11 @@ function f215Pieces(): Record<string, Build> {
     braces.pieces.push({ geo: slot.geo, slot: "cavity" });
     braces.pieces.push(fade(sheet([t, ch, f - 0.038 - zb], [bx - bw / 2 + t / 2, cy, (f - 0.038 + zb) / 2]), mouth, zb, 0.05, 4));
     // the driver channel: near black at its back, a fixing block in its outer corner by the shelf
-    chans.pieces.push(box("cavity", [w / 2 - t - cx0, ch, 0.004], [(w / 2 - t + cx0) / 2, cy, zb + 0.003]));
-    chans.pieces.push(box("cavity", [bx - bw / 2 - xt, ch, 0.004], [(bx - bw / 2 + xt) / 2, cy, zb + 0.003]));
+    chans.pieces.push(fade(box("violet", [w / 2 - t - cx0, ch, 0.004], [(w / 2 - t + cx0) / 2, cy, zb + 0.003]), f, zb - 0.01, 0.18));
+    chans.pieces.push(fade(box("violet", [bx - bw / 2 - xt, ch, 0.004], [(bx - bw / 2 + xt) / 2, cy, zb + 0.003]), f, zb - 0.01, 0.18));
     // the channel's walls, floor and roof lit only at its mouth, falling to near black a fifth of a metre in, as the
     // photo shows it behind the brace
-    const fin = bx - bw / 2 + t, cw = w / 2 - t - fin, dim = (p: Piece) => fade(p, f - 0.03, f - 0.22, 0.1);
+    const fin = bx - bw / 2 + t, cw = w / 2 - t - fin, dim = (p: Piece) => fade(p, f - 0.03, zb, 0.18, 2.5);
     chans.pieces.push(dim(sheet([0.002, ch, deepL], [w / 2 - t - 0.001, cy, deepZ])), dim(sheet([0.002, ch, deepL], [fin + 0.001, cy, deepZ])));
     for (const y of [y0 + 0.001, y1 - 0.001]) chans.pieces.push(dim(sheet([cw - 0.004, 0.002, deepL], [fin + cw / 2, y, deepZ])));
     const by = y0 === t ? y0 + 0.02 : y1 - 0.02;
