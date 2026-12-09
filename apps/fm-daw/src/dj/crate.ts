@@ -18,6 +18,12 @@ function db(): Promise<IDBDatabase> {
   return opened;
 }
 const store = async (mode: IDBTransactionMode) => (await db()).transaction(STORE, mode).objectStore(STORE);
+/** A change, answered once it's saved: a request succeeds before its transaction commits, and a page left in between
+ * (the decks page, then straight to the event) loses the change (#7348). */
+async function write(change: (s: IDBObjectStore) => IDBRequest): Promise<void> {
+  const s = await store("readwrite"), t = s.transaction;
+  await new Promise<void>((ok, no) => { t.oncomplete = () => ok(); t.onabort = () => no(t.error); change(s); });
+}
 
 /** The tracks this browser keeps, by name; none in a private window. */
 export async function keptTracks(): Promise<File[]> {
@@ -31,10 +37,10 @@ export async function keepTrack(f: File): Promise<boolean> {
   try {
     const names = await done((await store("readonly")).getAllKeys());
     if (!names.includes(f.name) && names.length >= CRATE_MAX) return false;
-    await done((await store("readwrite")).put(f, f.name));
+    await write((s) => s.put(f, f.name));
     return true;
   } catch { return false; }
 }
 export async function forgetTrack(name: string): Promise<void> {
-  try { await done((await store("readwrite")).delete(name)); } catch { /* nothing kept to forget */ }
+  try { await write((s) => s.delete(name)); } catch { /* nothing kept to forget */ }
 }
