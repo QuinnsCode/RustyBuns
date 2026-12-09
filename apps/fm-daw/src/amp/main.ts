@@ -26,6 +26,7 @@ import { BuildSheet } from "../kit/sheet.ts";
 import { icon } from "./icons.ts";
 import { h, iconButton } from "./dom.ts";
 import { benchSlot } from "./bench-slot.ts";
+import { analysePanel } from "./analyse-panel.ts";
 import { swapWontPlay } from "../circuit/bench.ts";
 import { changedJson } from "../circuit/edits.ts";
 import { DEFAULT_DRIVE, keepParts, onParts, partsLooks, readParts } from "./parts-store.ts";
@@ -592,30 +593,33 @@ function build() {
   const floor = h("div", "floor");
   floor.title = "The pedalboard: the signal runs left to right. Tiles after the amp are in its effects loop, between the preamp and the power tubes";
   const loadEls = new Map<string, HTMLSpanElement>();
-  const slot = (id: string, name: string, tile: HTMLElement) => {
+  const analyse = analysePanel();
+  // Analyse, on each pedal and the bench: its four plots at its knob as it is now (analyse-panel.ts).
+  const analyseBtn = (id: string, name: string) => { const b = iconButton("activity", `Analyse ${name}: frequency response, transfer curve, harmonics and THD`, () => void openAnalyse(id)); b.classList.add("analyse-btn"); return b; };
+  const slot = (id: string, name: string, tile: HTMLElement, tool?: HTMLElement) => {
     const chip = loadChip();
     loadEls.set(id, chip);
-    const el = h("div", "slot", h("div", "slot-top", grip(id, name, floor, () => S.order, (to) => moveSlot(id, to)), chip), tile);
+    const el = h("div", "slot", h("div", "slot-top", grip(id, name, floor, () => S.order, (to) => moveSlot(id, to)), ...(tool ? [tool] : []), chip), tile);
     el.dataset.slot = id;
     floor.append(el);
   };
   const pedalEls = PEDALS.map((p) => {
     const led = h("span", "pedal-led");
-    const drive = knob(p.knob ?? "Drive", S.drive[p.id] ?? 5, 5, (v) => { S.drive[p.id] = v; if (S.lit.includes(p.id)) send(); else save(); }, "small");
+    const drive = knob(p.knob ?? "Drive", S.drive[p.id] ?? 5, 5, (v) => { S.drive[p.id] = v; if (S.lit.includes(p.id)) send(); else save(); reanalyse(p.id); }, "small");
     const sw = h("button", "footswitch");
     sw.type = "button"; sw.title = `${p.name} on or off`; sw.setAttribute("aria-label", `${p.name} on or off`);
     const el = h("div", `pedal ${p.id}`, led, drive.el, h("span", "pedal-name", p.name), sw);
     el.title = p.blurb;
     sw.addEventListener("click", () => footswitch(p.id));
-    slot(p.id, p.name, el);
+    slot(p.id, p.name, el, analyseBtn(p.id, p.name));
     return { id: p.id, el, knob: drive };
   });
   // The bench: a board you drew becomes the fourth pedal (src/circuit/bench.ts).
   const bench = benchSlot(floor, {
     toggle: () => footswitch("bench"),
-    changed: (ok) => { if (!ok && S.lit.includes("bench")) footswitch("bench", false); else send(); },
+    changed: (ok) => { if (!ok && S.lit.includes("bench")) footswitch("bench", false); else send(); reanalyse("bench"); },
   });
-  slot("bench", "Bench", bench.el);
+  slot("bench", "Bench", bench.el, analyseBtn("bench", "the bench pedal"));
   // The amp's own tile: it plays what is in front of it, and runs what is after it in its loop.
   const ampName = h("span", "pedal-name");
   const ampTile = h("div", "pedal wide amp-slot", icon("cpu", 22), ampName, h("span", "bench-hint", "loop after it"));
@@ -686,9 +690,9 @@ function build() {
     for (const { key } of KNOB_NAMES) knobs[key].set((S.knobs[S.amp] ?? ampOf(S.amp).knobs)[key]);
     level.value = String(S.level);
   };
-  root.append(bar, note, screensEl, stageEl, rig, floor, plan.el, patchUi.el, board.el, sheet.el, startCard);
+  root.append(bar, note, screensEl, stageEl, rig, floor, plan.el, patchUi.el, board.el, sheet.el, analyse.el, startCard);
   document.body.append(root);
-  return { root, bar, stageBtn, stageEl, boardBtn, board, sheet, sheetBtn, patch: patchUi, plan, screens, screensEl, tubes, modelName, modelBlurb, models, knobs, cones, pedalEls, bench, loopEls, floor, loadEls, ampName, sourceButtons, devices, load, hop, latency, note, startCard, syncKnobs };
+  return { root, bar, stageBtn, stageEl, boardBtn, board, sheet, sheetBtn, analyse, patch: patchUi, plan, screens, screensEl, tubes, modelName, modelBlurb, models, knobs, cones, pedalEls, bench, loopEls, floor, loadEls, ampName, sourceButtons, devices, load, hop, latency, note, startCard, syncKnobs };
 }
 
 const ui = build();
@@ -769,6 +773,28 @@ function showBoard() {
   else if (l.tape.on) ui.board.show("tape", "Q Tape · the record amp", null);
   else ui.board.show("triode", `${ampOf(S.amp).name} · V1, the first tube stage`, null);
   ui.board.probe(scoped?.key ?? null);
+}
+
+/** Pedal `id`'s (or the bench's) Analyse panel, at its knob and with its parts as they are now. False if there's nothing to analyse. */
+async function openAnalyse(id: string): Promise<boolean> {
+  if (id === "bench") {
+    const b = ui.bench.state(), board = ui.bench.board();
+    if (!b?.ok || board === null) return false;
+    const turns = Object.entries(b.knobs).map(([k, v]) => `${k} ${v}`).join(", ");
+    await ui.analyse.open({ pedal: "bench", drive: 0, bench: { board, knobs: b.knobs } }, b.name, turns || "every knob at 5");
+    return true;
+  }
+  const def = PEDALS.find((p) => p.id === id);
+  if (!def) return false;
+  const drive = S.drive[id] ?? 5, swaps = S.swaps[id] ?? {}, mine = Object.keys(swaps).length + (edits[id]?.length ?? 0);
+  const held = def.mods ? ", its LFO or envelope held at rest" : "";
+  await ui.analyse.open({ pedal: id, drive, swaps, edits: edits[id] }, def.name, `${def.knob ?? "Drive"} ${drive}${mine ? `, your ${mine} part change${mine > 1 ? "s" : ""}` : ", stock parts"}${held}`);
+  return true;
+}
+/** A knob turned on the pedal the panel is open on: run it again there. */
+function reanalyse(id: string): void {
+  const a = ui.analyse.state();
+  if (a.open && a.pedal === id) void openAnalyse(id);
 }
 
 /** The playing pedal's build sheet, with your swaps on it. */
@@ -1051,6 +1077,10 @@ Object.assign(window, {
     board: (open: boolean) => { S.board = open ? 1 : 0; showBoard(); save(); },
     /** The playing pedal's build sheet open: what it shows once its kit has loaded (null: no pedal with a board on). */
     sheet: async () => (await openSheet(), ui.sheet.state()),
+    /** Pedal `id`'s (or "bench") Analyse panel open, once its plots are solved and drawn: which pedal, the plots drawn, their readouts. */
+    analyse: async (id: string) => (await openAnalyse(id), ui.analyse.state()),
+    /** The Analyse panel as it is now (closed, solving, or its plots). */
+    analysed: () => ui.analyse.state(),
     /** The open sheet's Download button: the zip's file name and size. */
     sheetDownload: () => ui.sheet.download(),
     /** The open sheet's tolerance band, run (a few seconds) and returned: dB per frequency for the sim and the builds. */
