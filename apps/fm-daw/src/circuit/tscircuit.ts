@@ -59,8 +59,8 @@ export interface Board { parts: BoardPart[]; nets: string[]; mm: { w: number; h:
 /** A pot on the board: its name (the knob's) and its full resistance. */
 export interface BoardPot { name: string; ohms: number }
 
-/** A diode's junction: saturation current and ideality (`Part` "D"). */
-export interface Junction { is: number; n: number }
+/** A diode's junction: saturation current and ideality, and a Zener's breakdown and back-to-back pairing (`Part` "D"). */
+export interface Junction { is: number; n: number; bv?: number; pair?: boolean }
 
 /** What reading a board needs to know: the box's parts to leave out, and the nets that are ground to the signal. */
 export interface ReadOptions {
@@ -120,6 +120,9 @@ export const DIODE_PARTS: Partial<Record<string, Junction>> = {
   "LED-RED-3MM": LED_JUNCTION,
   BS170: { is: 2e-10, n: 3 },
   B5819W: SCHOTTKY_JUNCTION,
+  // A dual 2.7 V Zener, back to back (SOT-23, anodes joined on the third pin, left free): about 3.2 V either way. A 4.7 V
+  // pair would cut past the op-amp's ±4 V swing and sound like an empty socket.
+  "BZB84-C2V7": { is: 2.52e-9, n: 1.752, bv: 2.7, pair: true },
 };
 
 /** The units a multi-amp package's pin labels end in. */
@@ -256,7 +259,7 @@ export function netlistOf(board: Board, o: BoardOptions = {}): Netlist {
     } else if (p.kind === "D") {
       const j = o.diodes?.[name];
       if (j === null) continue;
-      parts.push(j ? { ...p, is: j.is, n: j.n } : p);
+      parts.push(j ? { kind: "D", a: p.a, k: p.k, ...j } : p);
     } else if (p.kind === "Opamp") parts.push({ ...p, rail: o.linear?.includes(name) ? 0 : o.rail });
     else if (p.kind === "BJT") parts.push({ ...p, ge: o.germanium?.includes(name) ?? false, ...o.bjt?.[name] });
     else if (p.kind === "JFET") parts.push({ ...p, p: o.pChannel?.includes(name) ?? false });

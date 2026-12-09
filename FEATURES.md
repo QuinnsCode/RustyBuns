@@ -1118,14 +1118,14 @@ Qollab Studio's Learn shows paths: Set up the gear (the 13-lesson course), Elect
 
 ### The Qollab Studio Tour: Quantum to stage
 
-The Tour is a set of pages that show Qollab Studio to someone new, one page for each thing it offers, with live demos inside. The first page, "Quantum to stage", goes from one electron to a band in a room in one scroll: the zoom from a pedal down to one electron, an electron drifting in a wire, an atom's shells, doped silicon, a PN junction you bias, a transistor that amplifies, a gain stage you turn up until it clips (Play to hear it), Q Dist block by block, and a speaker cone pushing air. Each stop says what you see and why it matters, and links to its lesson. The page ends with who it's for and "Walk in and play" into the studio. Open it from "Take the Tour" on the Learn board or Cmd+K on the front door. Under the hero, a trailer zooms from one electron out to a full Event, scored with Qollab Studio's own instruments: tap Play to hear it.
+The Tour is a set of pages that show Qollab Studio to someone new, one page for each thing it offers, with live demos inside. The first page, "Quantum to stage", goes from one electron to a band in a room in one scroll: the zoom from a pedal down to one electron, an electron drifting in a wire, an atom's shells, doped silicon, a PN junction you bias, a transistor that amplifies, a gain stage you turn up until it clips (Play to hear it), Q Dist block by block, and a speaker cone pushing air. Each stop says what you see and why it matters, and links to its lesson. The page ends with who it's for and "Walk in and play" into the studio. Open it from "Take the Tour" on the Learn board or Cmd+K on the front door. Under the hero, a trailer zooms from one electron out to a player in the studio and on to a speaker wall at the Desert Gathering, scored with Qollab Studio's own instruments: tap Play to hear it.
 
 <details><summary>More</summary>
 
 - A Tour page is data, one file in `apps/fm-daw/src/tour/pages/<id>.ts` exporting `page: TourPage` (`src/tour/tour.ts`). The index finds the files with `import.meta.glob`, so a new page adds only its own file. One script (`src/tour/page.ts`) draws `/tour.html` (the index) and `/tour.html?page=<id>`.
 - The demos are Learn's figures, placed by `src/learn/figure-host.ts` (shared with the lesson page): each loads when it comes on screen and is freed when it goes off. Sound plays only after a tap on a figure's Play.
-- The trailer has two cuts: Zoom out (electron, atom, crystal, PN junction, diode, board, pedal, stage, a Studio room, an Event) and Zoom in (stage down to the electron). A readout shows the view's real width, 100 pm to 40 m. The music adds one voice per layer over drones, swells at the Studio and turns to a major key at the Event. Nothing loads or sounds until Play is tapped.
-- The trailer is code: one scene list (`src/tour/trailer/scenes.ts`) holds the layers, their widths, captions, lengths in beats and music cues. `src/tour/trailer/zoom.ts` draws any moment of a cut from it with the real models (the electron zoom figure's, packages/models' PN junction and gear, the door's Studio and Event dioramas), and `src/tour/trailer/score.ts` writes the music from the same cues as a project that fm-daw's own engine renders offline. `bun scripts/zoom-trailer.ts` renders both cuts to `public/tour/trailer/quantum-{out,in}.mp4` with posters (`--audio-only` writes just the scores to listen to first), stepping `/trailer.html?cut=out` (dev only) frame by frame in headless Chrome. Change a layer, rerun it: the picture and the music move together.
+- The trailer has two cuts: Zoom out (electron, atom, crystal, PN junction, diode, board, pedal, a guitarist in the studio with the apps and the clipped wave behind them, the Desert Gathering with its speaker wall) and Zoom in (the guitarist down to the electron). A readout shows the view's real width, 100 pm to 60 m, in feet and inches too from the pedal up. The music adds one voice per layer over drones, swells at the studio and turns to a major key at the Desert Gathering. Zoom out's words are the owner's script. Nothing loads or sounds until Play is tapped.
+- The trailer is code: one scene list (`src/tour/trailer/scenes.ts`) holds the layers, their widths, captions, lengths in beats and music cues. `src/tour/trailer/zoom.ts` draws any moment of a cut from it with the real models (the electron zoom figure's, packages/models' PN junction and gear, the studio's own figure with a guitar), and `src/tour/trailer/score.ts` writes the music from the same cues as a project that fm-daw's own engine renders offline. `bun scripts/zoom-trailer.ts` renders both cuts to `public/tour/trailer/quantum-{out,in}.mp4` with posters (`--audio-only` writes just the scores to listen to first), stepping `/trailer.html?cut=out` (dev only) frame by frame in headless Chrome. Change a layer, rerun it: the picture and the music move together.
 - The share card is `public/tour/share.png` (1200 × 630, the page's own hero). Each page sets its title and description when it loads. `window.qtour` (`bun run probe fm-daw /tour.html`) gives the page, its parts and figures. The journey test is `test/tour-journey.test.ts`.
 
 </details>
@@ -1469,6 +1469,18 @@ The clipping diodes of Q Dist and Q Drive take a Schottky now, next to silicon, 
 
 </details>
 
+### Hear a Zener's breakdown in Q Dist and Q Drive
+
+The clipping diodes of Q Dist and Q Drive take a Zener pair too: two 2.7 V Zeners back to back in each socket. One breaks down while the other conducts forward, so the cut sits at about 3.2 V with 4 V in, just under the op-amp's own 4 V. It is the breakdown lesson's Zener, in a pedal you can play.
+
+<details><summary>More</summary>
+
+- The circuit solver (`packages/gear/src/circuit/mna.ts`) has a Zener now: a "D" part with `bv` (and `pair` for two back to back). It is built from the solver's offset diode, so the Newton loop has no new code and a board without a Zener plays and costs the same as before. A pair is two ports, not four: two junctions in series with the same current are one junction. The costs are on #7403.
+- The part is a BZB84-C2V7 dual Zener (`DIODE_PARTS` in `apps/fm-daw/src/circuit/tscircuit.ts`), `zener` in `CLIPPERS`. `qamp.swap("D1", "zener")` does it from a probe. The Rust solver has no Zener yet: `encodeNetlist` says so.
+- `packages/gear/test/zener.test.ts` clamps a Zener and a pair in a divider; `test/clipper-swaps.test.ts` checks the swap's cut and that stock Q Dist and Q Drive play as they did.
+
+</details>
+
 ### Learn how it works: op-amps, buffers, tone stacks, clipping and the pedal floor
 
 The Electrical engineering path reaches the gear you play, with five lessons: what an op-amp does, why pedals have buffers and how gain adds up, how a tone stack shapes the sound, where a pedal clips and why it sounds the way it does, and why the order of pedals matters. Each opens on a picture you can play with. An op-amp is a seesaw with a huge lever: its feedback holds the two inputs level while the output wave grows. A pickup sags under a load and goes dull on a long cable, then stands back up behind a buffer. Q Brit 3's tone stack bends under its real Bass, Mid and Treble knobs. One sine rises into Q Dist's diodes and Q Drive's, hard against soft, with the harmonics beside each. And Q Dist's blocks light up in turn, with the wave after each. The worked examples use our own boards' part values: Q Dist's gain of 100, its diodes' 0.64 V, the tone stack's 11.7 dB scoop, and 3.32 mA for each of our pedals.
@@ -1561,7 +1573,7 @@ When you come back to the Green Room, you get no questions. Home opens on one bi
 
 ### Add anything to a studio room, as 3D gear or as its app on a screen
 
-In a studio room, press the logo, then **Add**, or type "add" in Cmd+K. The panel lists everything you can put in the room: a drum machine, sampler, keys, bass synth, drum kit, decks, speaker stack, guitar amp and pedals, synth wall, mixing desk, monitors, mic, cameras and lights, and screens for QDAW, Q Amps, QDJs and the Event Planner. Press the thing (or **3D** or **App** when it comes both ways) and it stands on the floor in front of you, facing you. A screen opens that app's full page when you click or tap it. Everyone in the room sees what you add, and it stays with the room. Take something away with its bin under **In this room**. Everything is open to everyone for now.
+In a studio room, press the logo, then **Add**, or type "add" in Cmd+K. The panel lists everything you can put in the room: a drum machine, sampler, keys, bass synth, drum kit, decks, speaker stack, guitar amp and pedals, synth wall, mixing desk, monitors, mic, cameras and lights, screens for QDAW, Q Amps, QDJs and the Event Planner, and a video screen or wall. Press the thing (or **3D** or **App** when it comes both ways) and it stands on the floor in front of you, facing you. A screen opens that app's full page when you click or tap it. Everyone in the room sees what you add, and it stays with the room. Take something away with its bin under **In this room**. Everything is open to everyone for now.
 
 <details><summary>More</summary>
 
@@ -1580,6 +1592,18 @@ On `/rooms.html`, open a Stage Builder build, press **Test it**, then **Measure*
 - The maths is `@rustybuns/gear/measure` (Sound Guy Simulator's tune step uses it too). The panel is `apps/fm-daw/src/studio/stage-measure.ts`. It reads the boxes from where the stacks stand (`paSources`), the amp channels from `roomCrossover`, and the room's critical distance from its volume and reverb time (`acoustics`). Out of doors there is no reverberant field.
 - It measures when the mic or the delay moves, never per frame and never in the audio thread. The pink noise plays through the build's `PaRoom`, with the sub delay as set.
 - `qstage.state().test.measure` reads the mic, the delay and the alignment. `test/stage-page.test.ts` drags the mic out front, steps the sub delay and checks the sum comes up.
+
+</details>
+
+### A Video screen in a studio room plays the same video for everyone
+
+In a studio room, add a **Video screen** (on a stand) or a **Video wall** (wall-size) from **Add**. Click or tap it, paste a YouTube link or a video file's address, and press **Show it**. Everyone in the room sees the same video at the same second, and someone who comes in later starts at the right spot. **Pause for everyone** stops it for the whole room, and **Play for everyone** starts it again from there. The sound comes from the screen and gets quieter as you walk away. Nothing makes a sound until you have clicked or pressed a key on the page.
+
+<details><summary>More</summary>
+
+- `src/studio/video-screen.ts`. What a screen plays rides the `added` list (`Added.video` in `src/studio/addables.ts`): the source, the room's clock (ms) at the video's second 0, and the second it stopped at when paused. Each page works out the second from the shared clock (`band.clock`) and seeks when it drifts more than 0.35 s.
+- A YouTube frame cannot be a WebGL texture, so its player (`src/dj/youtube.ts`) is laid over the screen with three.js's `CSS3DRenderer` and hidden when the screen faces away, is out of view or is blocked. A video file (.mp4, .webm, https or this site's own path) plays as a `VideoTexture` on the screen and loops. It plays muted until your first press. YouTube waits for that press. Volume is full within 3 m and falls to nothing at 20 m.
+- Agents use `studio_video` (`key`, `link`, `playing`). `qjam.videos()` gives each screen's source, the room's second and the player's. `test/video-screen-journey.test.ts` adds a screen at a laptop's size, puts the fixture clip on it, and checks that a phone-sized page that comes in later plays it at the same second, and that pause stops it on both.
 
 </details>
 
@@ -1697,6 +1721,16 @@ You can use the docs site with only a screen reader and a keyboard. It has readi
 <details><summary>More</summary>
 
 Our aim is WCAG 2.2 AA. The reading settings and the theme are also WebMCP tools, and thus an agent can change them for you. [ACCESSIBILITY.md](ACCESSIBILITY.md) tells you what is covered and how to report a barrier.
+
+</details>
+
+### Caves you walk down into, on real underground ground
+
+In Mythic Masters, each playable region has a cave mouth on its open ground. Walk in and you go down through 3 to 6 chambers. You wade a pool, push through a squeeze and drop off a ledge into the deepest chamber, where the region's wild ones wait a level or two higher beside a cache. A long slope takes you back up.
+
+<details><summary>More</summary>
+
+`src/world/caves.ts` is a pure layout, seeded from the region's number. Chambers are discs and tunnels are lines, and each has its own floor height. A step climbs no more than 45 cm and drops any distance, so a ledge goes one way only. Each region has its own theme: a bog-iron mine, a coal seam with rails and carts, a talus cave, a lava tube with a skylight, a sea cave with a wreck, a slot canyon mine, a drowned sinkhole and a show cave. `src/world/cave-view.ts` draws it. Agents use `world.enterCave(id)`, `standCave(x, z)` and `state().cave`.
 
 </details>
 

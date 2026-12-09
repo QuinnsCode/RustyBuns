@@ -318,6 +318,8 @@ const stage = mountStage({
   },
 });
 $("stage-plus").addEventListener("click", (e) => { if (e.currentTarget instanceof HTMLElement) stage.plus(e.currentTarget); });
+// a festival's stage crew and timetable (#7573): only with ?festival in the link, never on a public page till launch
+if (new URLSearchParams(location.search).has("festival")) void import("./festival-crew.ts").then((m) => m.mountFestival({ look: () => $("stage-plus").click() }));
 
 /** Walls snap to a 25 cm grid, seats and booths to 10 cm. */
 const quarter = (v: number) => Math.round(v * 4) / 4;

@@ -63,7 +63,7 @@ export function readBom(text: string): BomRow[] {
 export interface Part { ref: string; part: string; value: string; footprint: string; socketed: boolean; swapped: boolean; maker: string; mpn: string }
 
 /** What each clipper choice is as a part you can buy. */
-const DIODE: Record<keyof typeof CLIPPERS, string> = { silicon: "1N4148", germanium: "1N34A", schottky: "B5819W Schottky", led: "3 mm red LED", mosfet: "BS170 wired as a diode", none: "none: leave the socket empty" };
+const DIODE: Record<keyof typeof CLIPPERS, string> = { silicon: "1N4148", germanium: "1N34A", schottky: "B5819W Schottky", led: "3 mm red LED", mosfet: "BS170 wired as a diode", zener: "BZB84-C2V7 dual 2.7 V Zener (back to back: its two cathodes in the socket, the common anode pin left free)", none: "none: leave the socket empty" };
 
 const kindOf = (ref: string, footprint: string, comment: string): string => {
   const p = ref.replace(/\d.*$/, "");
