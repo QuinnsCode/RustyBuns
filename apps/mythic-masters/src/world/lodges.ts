@@ -20,6 +20,12 @@ import { dry, ownerAt } from "./world.ts";
 import { WORLD } from "./trail.ts";
 import saltAndEmber from "../../content/society-salt-and-ember.json";
 import bellFounders from "../../content/society-bell-founders.json";
+import iceCutters from "../../content/society-ice-cutters.json";
+import wildComb from "../../content/society-wild-comb.json";
+import shipGraveyards from "../../content/society-ship-graveyards.json";
+import longShadow from "../../content/society-long-shadow.json";
+import lampOil from "../../content/society-lamp-oil.json";
+import unmarkedTrains from "../../content/society-unmarked-trains.json";
 
 const ID = /^[a-z0-9-]{2,40}$/, HEX = /^#[0-9a-f]{6}$/;
 /** No faiths, temples or priests (the 100-groups page's rule): a society is a club, a guild, a trade. */
@@ -39,11 +45,11 @@ const Shape = obj({
   section: int(0, SECTIONS - 1),
   name: text(80), want: text(240),
   /** What the lodge looks like from outside. */
-  disguise: obj({ kind: oneOf(["cellar", "well", "blind"] as const), name: text(60) }),
+  disguise: obj({ kind: oneOf(["cellar", "well", "blind", "icehouse", "stump", "boathouse", "sundial", "shack", "switchstand"] as const), name: text(60) }),
   /** What is cut into it: the order, told so you can work it out. */
   sign: text(200),
   /** The things to use round it, in the lodge's metres (the door at 0, 0, the open ground toward +z). */
-  pieces: arr(obj({ id: str(40, { re: ID }), kind: oneOf(["crock", "brazier", "plate", "bell", "crank", "lantern"] as const), name: text(60), at: At, says: text(160) }), 4, { min: 2 }),
+  pieces: arr(obj({ id: str(40, { re: ID }), kind: oneOf(["crock", "brazier", "plate", "bell", "crank", "lantern", "block", "wheel", "mirror", "lamp", "lever"] as const), name: text(60), at: At, says: text(160) }), 4, { min: 2 }),
   /** The order they must be used in: every piece, once each. */
   order: arr(str(40, { re: ID }), 4, { min: 2 }),
   /** What you hear when you use one out of turn (you start again), and when the last one opens the lodge. */
@@ -84,8 +90,8 @@ const FLOOR: Rect[] = [
   { x0: FRONT.x0 + BODY, x1: FRONT.x1 - BODY, z0: -BODY - 0.3, z1: OUT_Z + 1 },
 ];
 
-/** Every society with a lodge so far, one per region: regions 3 to 8 come next (#7566's follow-up). */
-export const SOCIETIES: readonly Society[] = [saltAndEmber, bellFounders].map((f) => Society(f));
+/** Every society with a lodge, one per region, 1 to 8 (#7566, #7589). Each quest step points to the next one. */
+export const SOCIETIES: readonly Society[] = [saltAndEmber, bellFounders, iceCutters, wildComb, shipGraveyards, longShadow, lampOil, unmarkedTrains].map((f) => Society(f));
 
 // --- where each lodge stands ------------------------------------------------------------------------------------------
 export interface Lodge {

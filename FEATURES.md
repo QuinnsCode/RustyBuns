@@ -1511,7 +1511,7 @@ An ape-like beast walks like an ape: low on bent knees, pitched forward, rolling
 
 ### Secret society lodges behind small puzzles
 
-In Mythic Masters, a secret society keeps a hidden lodge beside a landmark in the first two regions. From outside it looks like nothing much: a boarded root cellar in the Pine Barrens, an old well in the Appalachian hollows. Use the things around it in the order its carved sign shows, and it opens. Inside, the members each say a line. The first one you talk to gives you the society's token and a quest step. The Compendium keeps both in its Factions chapter.
+In Mythic Masters, a secret society keeps a hidden lodge beside a landmark in every region. From outside it looks like nothing much: a boarded root cellar in the Pine Barrens, an old well in the hollows, an ice house on a north woods lake, a hollow stump in the rainforest, a boathouse on stilts by Niagara, a sundial in the desert, a tin-roofed oil shack in the bayou, a rail switch stand in the Ozarks. Each quest step points to the next region's lodge. Use the things around it in the order its carved sign shows, and it opens. Inside, the members each say a line. The first one you talk to gives you the society's token and a quest step. The Compendium keeps both in its Factions chapter.
 
 <details><summary>More</summary>
 

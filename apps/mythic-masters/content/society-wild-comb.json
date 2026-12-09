@@ -1,0 +1,26 @@
+{
+  "id": "wild-comb",
+  "n": 4,
+  "section": 0,
+  "name": "Beekeepers of the Wild Comb",
+  "want": "They keep the wild bees whose honey makes big things sleepy. They want the wild combs left alone, and a little honey left out where the big things walk.",
+  "disguise": { "kind": "stump", "name": "A hollow stump with a comb in it" },
+  "sign": "Pressed into the wax: the cells fill from the root up. Root, then moss, then fern, then the cedar bough at the top.",
+  "pieces": [
+    { "id": "root", "kind": "lantern", "name": "The lantern on the root", "at": { "x": -5, "z": 3 }, "says": "You light the lantern on the root. The bottom cells of the comb glow gold." },
+    { "id": "moss", "kind": "lantern", "name": "The lantern in the moss", "at": { "x": -2.5, "z": 5.5 }, "says": "The lantern in the moss catches. The glow climbs a row." },
+    { "id": "fern", "kind": "lantern", "name": "The lantern in the ferns", "at": { "x": 2.5, "z": 5.5 }, "says": "You light the lantern in the ferns. The bees hum one note, low and steady." },
+    { "id": "cedar", "kind": "lantern", "name": "The lantern on the cedar bough", "at": { "x": 5, "z": 3 }, "says": "The cedar lantern flares. The whole comb is lit, top to bottom." }
+  ],
+  "order": ["root", "moss", "fern", "cedar"],
+  "wrong": "The bees boil out in a cloud and every lantern gutters. Start again, from the root.",
+  "opened": "The comb swings aside like a door. Behind it the stump is hollow all the way down, and it smells of honey and smoke.",
+  "room": { "floor": "#4a3a22", "wall": "#7a5a2a", "light": "#ffc040" },
+  "members": [
+    { "id": "keeper", "who": "Head keeper Marigold Ash", "at": { "x": -2.4, "z": -5.4 }, "line": "A spoon of wild honey on a stump and a big thing sleeps the night through. We have kept the coast quiet that way for a long time." },
+    { "id": "smoker", "who": "Smoker Fen", "at": { "x": 0, "z": -6.2 }, "line": "The bees have been humming one note since autumn. The same note, all of them. I don't like it." },
+    { "id": "waxer", "who": "Waxer June Halloran", "at": { "x": 2.4, "z": -5.4 }, "line": "You lit them root first, so you know how a comb grows. Take the key. Wild bees let anyone who carries it walk past." }
+  ],
+  "token": { "name": "The Comb Key", "says": "A lump of yellow wax pressed with six sides. Wild bees let you walk past, and a sleepy beast stays sleepy." },
+  "quest": { "title": "The honey that hums", "step": "The ice block thawed in our hive, and its honey hums the wake-bell's note. The barrels went east on a lake schooner that never came in. Ask the wreck-keepers at their boathouse on stilts by Niagara." }
+}

@@ -1,0 +1,25 @@
+{
+  "id": "lamp-oil",
+  "n": 7,
+  "section": 0,
+  "name": "The Lamp-Oil Merchants",
+  "want": "They sell the oil that keeps swamp lamps burning, and every swamp thing stays at the edge of a lamp's light. They want every lamp in the bayou full, and to know whose oil is in each one.",
+  "disguise": { "kind": "shack", "name": "A tin-roofed oil shack" },
+  "sign": "Chalked on the tin door: a fish, a pine cone, a cane stalk. Fill the lamps with those oils, in that order.",
+  "pieces": [
+    { "id": "fish-oil", "kind": "lamp", "name": "The fish-oil lamp", "at": { "x": -5, "z": 4 }, "says": "You fill the first lamp with fish oil. It burns low and blue, and it stinks." },
+    { "id": "pine-tar", "kind": "lamp", "name": "The pine-tar lamp", "at": { "x": 0, "z": 5.5 }, "says": "Pine tar goes in thick. The second lamp burns orange and smokes." },
+    { "id": "cane-oil", "kind": "lamp", "name": "The cane-oil lamp", "at": { "x": 5, "z": 4 }, "says": "You pour in the sweet cane oil. The third lamp burns bright yellow, and the frogs go quiet." }
+  ],
+  "order": ["fish-oil", "pine-tar", "cane-oil"],
+  "wrong": "The lamps sputter out and the frogs start up again. Start again, fish oil first.",
+  "opened": "All three lamps burn steady. A bar lifts inside the shack, and the tin door rattles open.",
+  "room": { "floor": "#3a3020", "wall": "#5a5040", "light": "#ffa040" },
+  "members": [
+    { "id": "merchant", "who": "Merchant Delphine Boudreaux", "at": { "x": -2.4, "z": -5.4 }, "line": "A full lamp keeps a swamp thing out of the light. An empty one is an invitation. I know every lamp on this lake, and whose oil is in it." },
+    { "id": "barrel-man", "who": "Barrel man Theo", "at": { "x": 0, "z": -6.2 }, "line": "We bought six barrels off a desert man last month. The oil was good. But when it burns, the flame hums." },
+    { "id": "lamplighter", "who": "Lamplighter Rosalie Guidry", "at": { "x": 2.4, "z": -5.4 }, "line": "You filled them in order, so you know oil. Take the can. It never runs dry, and its light keeps the swamp at arm's length." }
+  ],
+  "token": { "name": "The Bottomless Oil Can", "says": "A dented tin can that never runs dry. Its light keeps swamp things at the edge of it." },
+  "quest": { "title": "The barrels on the night train", "step": "We sold the humming oil to the railroad by the barrel. It rode north on a train that isn't on any timetable. The switchmen of the Unmarked Trains keep a switch stand up on the Ozark plateau." }
+}

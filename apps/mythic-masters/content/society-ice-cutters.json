@@ -1,0 +1,25 @@
+{
+  "id": "ice-cutters",
+  "n": 3,
+  "section": 0,
+  "name": "The Ice-Cutters' Union",
+  "want": "They saw the lakes into blocks every winter, and some blocks come up with something frozen inside. They want those blocks kept cold, counted, and never sold by mistake.",
+  "disguise": { "kind": "icehouse", "name": "An ice house on the lake shore" },
+  "sign": "Scratched in the ice-house door: three blocks in a row under a low sun. The small one goes on its mark first, then the middle, then the big one.",
+  "pieces": [
+    { "id": "small-block", "kind": "block", "name": "The small clear block", "at": { "x": -5, "z": 4 }, "says": "You shove the small block onto its mark. The low sun comes through it, green." },
+    { "id": "middle-block", "kind": "block", "name": "The middle clear block", "at": { "x": 0, "z": 5.5 }, "says": "The middle block grinds onto its mark. The green light gets brighter." },
+    { "id": "big-block", "kind": "block", "name": "The big clear block", "at": { "x": 5, "z": 4 }, "says": "You lean on the big block till it sits on its mark. A bar of sun lands on the door." }
+  ],
+  "order": ["small-block", "middle-block", "big-block"],
+  "wrong": "The blocks skid off their marks and the light goes grey. Start again, smallest first.",
+  "opened": "The sun bar warms the latch. Frost drops off it, and the ice-house door swings in on a cold room full of lamplight.",
+  "room": { "floor": "#3c4a52", "wall": "#7a8a90", "light": "#cfe8ff" },
+  "members": [
+    { "id": "boss", "who": "Union boss Gunnar Lind", "at": { "x": -2.4, "z": -5.4 }, "line": "Every block gets a number before it leaves the lake. Last winter one came up humming, and somebody sold it before I could write it down." },
+    { "id": "sawyer", "who": "Sawyer Ida Moe", "at": { "x": 0, "z": -6.2 }, "line": "You cut along the grain of the ice, not across. Cut across and the lake remembers your face." },
+    { "id": "teamster", "who": "Teamster Ole, who drives the horses", "at": { "x": 2.4, "z": -5.4 }, "line": "You set the blocks right, so you know cold. Take the tongs. Anything frozen you grab with them stays frozen." }
+  ],
+  "token": { "name": "The Union Tongs", "says": "Iron ice tongs, rimed with frost that never melts. Anything you grip with them stays cold and still." },
+  "quest": { "title": "The humming block", "step": "The block with the wake-bell's note was sold west, packed in sawdust, to beekeepers in the rainforest. Find a hollow stump with a comb in it by the Hoh, and ask for the Wild Comb." }
+}

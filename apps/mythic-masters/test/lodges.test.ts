@@ -73,6 +73,26 @@ describe("secret society lodges (#7566)", () => {
     expect(new Set(l.s.order)).toEqual(new Set(l.s.pieces.map((p) => p.id)));
   });
 
+  test("regions 3 to 8 each have a lodge by one of their landmarks, and its sign's order opens it (#7589)", () => {
+    const names: string[] = [];
+    for (let n = 3; n <= 8; n++) {
+      const l = lodgeIn(n), j = newJourney(["hodag", "squonk", "jackalope"])!;
+      expect(l).toBeDefined();
+      if (!l) continue;
+      names.push(l.s.name);
+      expect(poiById(l.mark)?.n).toBe(n);
+      let done: string[] = [], opened = false;
+      for (const id of l.s.order) {
+        const p = l.s.pieces.find((q) => q.id === id)!;
+        expect(reachAt(l, j, toWorld(l, p.at))).toEqual({ piece: p });
+        const r = press(l.s, done, id);
+        done = r.done; opened = r.open;
+      }
+      expect(opened).toBe(true);
+    }
+    expect(new Set(names).size).toBe(6);
+  });
+
   test("a society file of the wrong shape is refused, saying why", () => {
     const good = structuredClone(saltAndEmber);
     expect(Society(good).id).toBe("salt-and-ember");

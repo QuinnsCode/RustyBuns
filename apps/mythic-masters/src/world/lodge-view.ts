@@ -8,7 +8,7 @@ import { FRONT } from "./towns.ts";
 
 const mat = (color: THREE.ColorRepresentation, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...o });
 const WOOD = 0x6a4a2c, STONE = 0x8a8478, IRON = 0x3a3a3e, BRONZE = 0xb08a3e;
-const GLOW: Record<Piece["kind"], number> = { crock: 0xfff4e0, brazier: 0xff6a20, plate: 0xffd890, bell: 0xffe0a0, crank: 0xffe0a0, lantern: 0xffc060 };
+const GLOW: Record<Piece["kind"], number> = { crock: 0xfff4e0, brazier: 0xff6a20, plate: 0xffd890, bell: 0xffe0a0, crank: 0xffe0a0, lantern: 0xffc060, block: 0x9af0c0, wheel: 0xa0e0d0, mirror: 0xfff0b0, lamp: 0xffb040, lever: 0xffe0a0 };
 
 function dispose(group: THREE.Object3D) {
   group.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) m.dispose(); } });
@@ -27,6 +27,35 @@ function disguise(l: Lodge): THREE.Group {
   } else if (l.s.disguise.kind === "blind") {
     for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.4, 0.14), mat(WOOD)), x!, 1.2, z!));
     g.add(at(new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.4, 2.4), mat(0x5a5a3a)), 0, 3.1, 0));
+  } else if (l.s.disguise.kind === "icehouse" || l.s.disguise.kind === "shack") {
+    // a squat plank house with a big door on the front: grey boards and a sawdust-pale roof for ice, a tin roof for oil
+    const ice = l.s.disguise.kind === "icehouse";
+    g.add(at(new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.4, 3), mat(ice ? 0x8a8a84 : 0x7a5a3a)), 0, 1.2, -1.6));
+    g.add(at(new THREE.Mesh(new THREE.ConeGeometry(2.7, 1.1, 4).rotateY(Math.PI / 4).scale(1, 1, 0.85), mat(ice ? 0xd8d0b8 : 0x9aa0a4, { metalness: ice ? 0 : 0.5, roughness: 0.6 })), 0, 2.95, -1.6));
+    g.add(at(new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.9, 0.1), mat(WOOD)), 0, 0.95, -0.08));
+  } else if (l.s.disguise.kind === "stump") {
+    // a huge hollow cedar stump, its comb hanging in the opening
+    g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.9, 2.6, 12), mat(0x5a3a24)), 0, 1.3, -1.6));
+    g.add(at(new THREE.Mesh(new THREE.CircleGeometry(0.7, 6), mat(0x1a120a)), 0, 1, -0.05));
+    g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.35, 0.9, 6), mat(0xe0a830, { emissive: 0x7a4a00, emissiveIntensity: 0.3 })), 0, 1, -0.2));
+  } else if (l.s.disguise.kind === "boathouse") {
+    // a plank boathouse up on four stilts, a ladder down the front
+    for (const [x, z] of [[-1.4, -0.2], [1.4, -0.2], [-1.4, -3], [1.4, -3]]) g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 1.6, 8), mat(WOOD)), x!, 0.8, z!));
+    g.add(at(new THREE.Mesh(new THREE.BoxGeometry(3.4, 2, 3.2), mat(0x4a5a5a)), 0, 2.6, -1.6));
+    g.add(at(new THREE.Mesh(new THREE.ConeGeometry(2.7, 0.9, 4).rotateY(Math.PI / 4).scale(1, 1, 0.9), mat(0x5a3a2a)), 0, 4.05, -1.6));
+    for (const x of [-0.3, 0.3]) g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.7, 0.08), mat(WOOD)), x, 0.85, 0.1));
+  } else if (l.s.disguise.kind === "sundial") {
+    // a stepped stone base with a bronze dial and its gnomon on top
+    g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.7, 0.5, 16), mat(0xc8a878)), 0, 0.25, -0.6));
+    g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 0.8, 16), mat(0xc8a878)), 0, 0.9, -0.6));
+    g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.06, 24), mat(BRONZE, { metalness: 0.6, roughness: 0.4 })), 0, 1.33, -0.6));
+    g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.6, 0.7).translate(0, 0.3, 0), mat(BRONZE, { metalness: 0.6, roughness: 0.4 })), 0, 1.36, -0.6));
+  } else if (l.s.disguise.kind === "switchstand") {
+    // a short length of track and an iron switch stand with its target disc on top
+    for (const x of [-0.7, 0.7]) g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 8), mat(IRON, { metalness: 0.5 })), x, 0.16, -2));
+    for (let i = 0; i < 6; i++) g.add(at(new THREE.Mesh(new THREE.BoxGeometry(2, 0.1, 0.3), mat(WOOD)), 0, 0.05, -5.5 + i * 1.4));
+    g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.4, 0.5), mat(IRON)), 1.6, 0.7, -0.6));
+    g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.06, 16).rotateX(Math.PI / 2), mat(0xc84a30)), 1.6, 1.75, -0.6));
   } else {
     // a root cellar: a mound of earth with a slanted pair of doors in it, boarded across
     g.add(at(new THREE.Mesh(new THREE.SphereGeometry(2.4, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.45, 1), mat(0x5a4a32)), 0, -0.1, -0.6));
@@ -48,6 +77,11 @@ function piece(p: Piece): { g: THREE.Group; glow: THREE.MeshStandardMaterial } {
   else if (p.kind === "crank") { g.add(at(new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.05, 6, 16), mat(IRON)), 0, 1.2, 0.12)); g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), glow), 0.4, 1.2, 0.2)); }
   else if (p.kind === "brazier") { g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.25, 0.8, 12), mat(IRON)), 0, 0.4, 0)); g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.08, 12), glow), 0, 0.82, 0)); }
   else if (p.kind === "plate") { g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.4, 0.6, 10), mat(WOOD)), 0, 0.3, 0)); glow.color.setHex(0xe8e0d0); g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.24, 0.05, 16), glow), 0, 0.63, 0)); }
+  else if (p.kind === "block") { glow.color.setHex(0xcfe8f0); glow.transparent = true; glow.opacity = 0.75; g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.8, 0.9), glow), 0, 0.4, 0)); }
+  else if (p.kind === "wheel") { g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.1, 0.2), mat(WOOD)), 0, 0.55, 0)); glow.color.setHex(0x8a8070); g.add(at(new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.07, 6, 16), glow), 0, 1.2, 0.14)); for (const r of [0, Math.PI / 2]) { const s = at(new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.05, 0.05), mat(IRON)), 0, 1.2, 0.14); s.rotation.z = r; g.add(s); } }
+  else if (p.kind === "mirror") { g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 1.3, 10), mat(0xc8a878)), 0, 0.65, 0)); glow.color.setHex(0xe8f0f8); glow.metalness = 0.2; glow.roughness = 0.3; g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.06), glow), 0, 1.7, 0)); }
+  else if (p.kind === "lamp") { g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.9, 0.5), mat(WOOD)), 0, 0.45, 0)); g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.2, 10), mat(BRONZE)), 0, 1, 0)); glow.color.setHex(0xe8d8b0); glow.transparent = true; glow.opacity = 0.85; g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10).scale(1, 1.4, 1), glow), 0, 1.3, 0)); }
+  else if (p.kind === "lever") { glow.color.setHex(0x9a8a70); g.add(at(new THREE.Mesh(new THREE.DodecahedronGeometry(0.45).scale(1, 0.8, 1), glow), -0.6, 0.35, 0)); g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.3), mat(IRON)), 0.3, 0.15, 0)); const h = at(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.2, 6), mat(IRON)), 0.45, 0.75, 0); h.rotation.z = -0.3; g.add(h); g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), mat(0xc84a30)), 0.63, 1.33, 0)); }
   else { glow.color.setHex(0xd8d0c0); g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.6, 12), glow), 0, 0.3, 0)); }
   g.position.set(p.at.x, 0, p.at.z);
   return { g, glow };
