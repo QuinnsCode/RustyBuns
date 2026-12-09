@@ -85,6 +85,7 @@ import "./app.css";
 import COPY from "../../content/first-screen.json";
 import { backToRoom } from "../studio/jam-take.ts";
 import { openInput as openCardInput, type CardInput } from "../sound-card.ts";
+import { GUITAR_NAME, QUICK_STARTS, quickAsked, quickTrack, type QuickKind } from "../quick-start.ts";
 
 const UNDO_LIMIT = 100;
 /** A song (past 32 bars) bounces once; a loop four times. */
@@ -194,6 +195,12 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   // Someone new, once sound is on: one thing to try first, until they have played the groove once in this browser.
   const [tried, setTried] = useState(() => { try { return localStorage.getItem("fm-daw.tried") === "1"; } catch { return false; } });
   const markTried = () => { setTried(true); try { localStorage.setItem("fm-daw.tried", "1"); } catch {} };
+  // the quick start (../quick-start.ts): what you play, picked on the Start card; `?play=` puts one first
+  const [quickFirst] = useState(() => quickAsked(location.search));
+  const [quick, setQuick] = useState<QuickKind | null>(null);
+  const quickRef = useRef(quick);
+  quickRef.current = quick;
+  const [copied, setCopied] = useState(false);
   const [masterDb, setMasterDb] = useState(START_DB);
   const [engine, setEngine] = useState<"ts" | "rust">("ts");
   const [engineNote, setEngineNote] = useState<string | null>(null);
@@ -533,6 +540,23 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
     } catch (e) { setStartError((e as Error).message); }
   }
 
+  /** One press on the Start card: the sound on, a free track picked, and for a guitar its input open and heard. */
+  async function quickStart(kind: QuickKind) {
+    if (!audioRef.current) await startAudio();
+    const a = audioRef.current;
+    if (!a) return;
+    markTried();
+    const track = quickTrack(proj.current, kind, live.current.selected);
+    setSelected(track);
+    if (kind === "guitar") {
+      if (live.current.allowed.edit && proj.current.tracks[track]?.name !== GUITAR_NAME) commit({ t: "track", track, name: GUITAR_NAME });
+      if (await openInput(track)) { setMonitor(true); a.send({ t: "monitor", on: true }); }
+    } else if (input.current || armed !== null) closeInput();
+    setQuick(kind);
+  }
+  const quickNow = useRef(quickStart);
+  quickNow.current = quickStart;
+
   useEffect(() => () => { void audioRef.current?.ctx.close(); }, []);
   // the open Shape's channel copied out of the mix for its spectrum (the master's is the mix itself)
   const [deskShape, setDeskShape] = useState<ShapeAt | null>(null);
@@ -579,13 +603,15 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
         view: viewRef.current, editAs: editAsRef.current,
         audio: audioRef.current?.ctx.state ?? null, playing: live.current.transportOn, selected: live.current.selected, peak: Math.max(lastTick().peakL, lastTick().peakR), out: out(), sides: sides(),
         line: Object.fromEntries(linePeaks.current),
-        bars: proj.current.bars, song: proj.current.song ?? null, bpm: proj.current.bpm, recording: live.current.recording, armed: armedRef.current, perfArmed: live.current.perfArmed,
+        quick: quickRef.current, bars: proj.current.bars, song: proj.current.song ?? null, bpm: proj.current.bpm, recording: live.current.recording, armed: armedRef.current, perfArmed: live.current.perfArmed,
         tracks: proj.current.tracks.map((tr, i) => {
           const shown = (p: TrackPlugin, s: PluginShown | undefined) => ({ name: p.name, path: p.path, web: !!p.web, starting: s?.starting ?? true, error: s?.error ?? null, site: s?.site ?? null, sliders: (s?.params ?? []).map((q) => ({ name: q.name, value: q.value })) });
           return { name: tr.name, mute: tr.mute, level: tr.params[P.GAIN], notes: tr.notes.length, moves: (tr.auto ?? []).map((l) => ({ i: l.i, pts: l.pts.length })),take: clipsOf(tr)[0] ? { beat: clipsOf(tr)[0].beat, seconds: clipsOf(tr)[0].frames / TAKE_RATE } : null, clips: clipsOf(tr), plays: tr.voiceless ? "none" : tr.plugin ? shown(tr.plugin, pump.current?.state.get(i)) : "fm", insert: tr.insert ? shown(tr.insert, fxPump.current?.state.get(i)) : null };
         }),
       }),
       start: startAudio,
+      // the Start card's quick start (../quick-start.ts): "guitar", "synth" or "midi", as its buttons press it
+      quick: (kind: QuickKind) => quickNow.current(kind),
       // the editors' view window, as the zoom and scroll set it (clamped to the loop)
       view: (from: number, span: number) => changeView(() => ({ from, span })),
       plays: (track: number, plugin: TrackPlugin | null) => commit({ t: "plugin", track, plugin }),
@@ -1505,7 +1531,19 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
         <FullCard why={netStatus.full ?? "rooms"} room={roomName()} onSolo={goSolo}
           onRetry={() => { setSolo(false); setAttempt((a) => a + 1); }} />
       )}
-      {audio && !tried && (
+      {audio && quick && (() => {
+        const q = QUICK_STARTS.find((x) => x.kind === quick)!, room = roomName();
+        return (
+          <div className="first-try quick-ready" role="status">
+            <p><strong>{q.say} on {project.tracks[selected]?.name}.</strong> {q.ready}</p>
+            {quick === "midi" && <p className="dim">{midiDevices.length ? `Heard: ${midiDevices.join(", ")}` : "No keyboard found yet. Plug it in: it is picked up as soon as it is."}</p>}
+            {quick === "guitar" && <p className="dim">On a mic, wear headphones so the speakers don't feed back.</p>}
+            {room && !solo && <button className="ghost" onClick={() => { void navigator.clipboard?.writeText(location.href).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); }); }}>{copied ? "Copied" : "Copy the link: friends play along live"}</button>}
+            <button className="ghost close" onClick={() => setQuick(null)} aria-label="Close" title="Close">×</button>
+          </div>
+        );
+      })()}
+      {audio && !tried && !quick && (
         <div className="first-try" role="status">
           <p><strong>{COPY.tryBold}</strong> {COPY.try}</p>
           <button className="play big" onClick={() => { play(); markTried(); }}>{COPY.playGroove}</button>
@@ -1519,7 +1557,16 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
             <h2 id="gate-title">{COPY.heading}</h2>
             <p>{COPY.pitch}</p>
             <p><strong>{COPY.speakersBold}</strong> {COPY.speakers}</p>
-            <button className="play big" onClick={startAudio} autoFocus>{COPY.start}</button>
+            <button className="play big" onClick={startAudio} autoFocus={!quickFirst}>{COPY.start}</button>
+            <p className="dim">{COPY.orPlay}</p>
+            <div className="quick-picks" role="group" aria-label={COPY.orPlay}>
+              {QUICK_STARTS.map((q) => (
+                <button key={q.kind} className={`quick-pick${q.kind === quickFirst ? " first" : ""}`} onClick={() => void quickStart(q.kind)} autoFocus={q.kind === quickFirst} title={q.line}>
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: q.icon }} />
+                  <b>{q.say}</b><span>{q.line}</span>
+                </button>
+              ))}
+            </div>
             {startError && <p className="err">{startError}</p>}
           </div>
         </div>
