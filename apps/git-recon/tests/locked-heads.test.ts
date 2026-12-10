@@ -18,11 +18,16 @@ test.skipIf(!chromePath())("a locked head shows the wins still to go, and a win 
     expect(fresh.slice(0, 3)).toEqual(["1 WIN", "2 WINS", "3 WINS"]);
     // Only the next one shows; the rest fold into one strip.
     expect(await tab.eval<string>(`document.querySelector("#heads .sealed")?.textContent ?? ""`)).toBe(`+${fresh.length - 1} sealed`);
-    // Each open head is a mugshot: your soldier wearing it, the black clay chest along the tile's bottom middle.
-    const chests = await tab.eval<number[]>(`[...document.querySelectorAll("#heads button:not(:disabled) canvas")].map(c => {
+    // Each open head is a mugshot: your soldier wearing it, the black clay neck at the tile's bottom middle.
+    const necks = await tab.eval<number[]>(`[...document.querySelectorAll("#heads button:not(:disabled) canvas")].map(c => {
       const [r, g, b] = c.getContext("2d").getImageData(c.width / 2, c.height - 4, 1, 1).data; return r + g + b; })`);
-    expect(chests.length).toBeGreaterThan(2);
-    for (const ink of chests) expect(ink).toBeLessThan(200);
+    expect(necks.length).toBeGreaterThan(2);
+    for (const ink of necks) expect(ink).toBeLessThan(200);
+    // Head and neck only: the plain ball head (the first tile) spans over 70% of the tile just above its middle (the chest-up crop had it near 60%).
+    const ball = await tab.eval<number>(`(() => { const c = document.querySelector("#heads button:not(:disabled) canvas"), y = Math.round(c.height * 0.45);
+      const d = c.getContext("2d").getImageData(0, y, c.width, 1).data; let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] < 300) n++; return n / c.width; })()`);
+    expect(ball).toBeGreaterThan(0.7);
 
     await tab.eval(`localStorage.setItem("git-recon:wins", JSON.stringify(["kitchen:rustybuns"])), 1`);
     await load(chrome.cdp, tab, `${vite.url}?screen=loadout`, 1500);
