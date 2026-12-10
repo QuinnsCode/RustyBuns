@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { mulberry32 } from "@rustybuns/util";
 import { randomAvatar } from "@rustybuns/util/avatar";
 import { gear, gearLook, type GearId } from "@rustybuns/models/gear";
-import { fromAvatar, human, type Human } from "@rustybuns/models/human";
+import { fromAvatar, human, paintedLook, type Human } from "@rustybuns/models/human";
 import type { SectorId } from "./paths.ts";
 
 const look = gearLook();
@@ -93,6 +93,7 @@ export function event(tone: THREE.Color): Built {
   for (const [i, [x, z]] of ([[-1.1, 0.75], [-0.35, 1.0], [0.4, 0.8], [1.15, 1.05], [0.05, 1.6], [-0.8, 1.55]] as const).entries()) {
     const { build, outfit, palette } = fromAvatar(randomAvatar(rnd));
     const h = human(build, outfit, palette, i + 1);
+    paintedLook(h);
     h.pose({ speed: 0 }, 0);
     h.root.position.set(x, 0, z); h.root.rotation.y = Math.PI + (rnd() - 0.5) * 0.5; // toward the stage
     g.add(h.root); crowd.push(h);

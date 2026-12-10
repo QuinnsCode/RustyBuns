@@ -1129,6 +1129,17 @@ For someone who wants only the DAW. QDAW's Start card asks what you play: **Guit
 
 </details>
 
+### Qollab people are painted, and never stand still
+
+The people in Qollab Studio's rooms, the trailer and the menu are drawn like a comic over their real shapes: flat bands of light, cool violet shade, a warm line on skin where light turns, halftone in the dark and an ink line round them. Standing about, they breathe, look around and shift their weight.
+
+<details><summary>More</summary>
+
+- `paintedLook(h)` in `packages/models/src/human.ts` swaps in the painted material and adds the ink line (a second skinned mesh on the same bones). The bands go by how much of the light comes straight from a lamp, so they hold in a dim room and a bright one. Other apps' people (park hide and seek) keep the plain look unless they call it.
+- The idle life is in the walk (`Gait`) for every human: it fades out as the figure walks, crouches or sits, and it is seeded, so a still for a picture is the same each time. The test is `packages/models/test/human-alive.test.ts`.
+
+</details>
+
 ### The Qollab Studio Tour: Quantum to stage
 
 The Tour is a set of pages that show Qollab Studio to someone new, one page for each thing it offers, with live demos inside. The first page, "Quantum to stage", goes from one electron to a band in a room in one scroll: the zoom from a pedal down to one electron, an electron drifting in a wire, an atom's shells, doped silicon, a PN junction you bias, a transistor that amplifies, a gain stage you turn up until it clips (Play to hear it), Q Dist block by block, and a speaker cone pushing air. Each stop says what you see and why it matters, and links to its lesson. The page ends with who it's for and "Walk in and play" into the studio. Open it from "Take the Tour" on the Learn board or Cmd+K on the front door. Under the hero, a trailer zooms from one electron out to a player in the studio and on to a festival-size live stage at the Desert Gathering, scored with Qollab Studio's own instruments: tap Play to hear it.
