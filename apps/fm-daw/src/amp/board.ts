@@ -6,7 +6,7 @@
 // part, and hear it while you play (once the bench has found it still plays).
 import type { Edit } from "../circuit/edits.ts";
 import { redraw } from "../circuit/redraw.ts";
-import { BOARDS, STEPS, CLIPPERS, isClipper, stepValue, farads, ohms, sockets, type BoardId, type Socket, type Swaps } from "../circuit/circuits.ts";
+import { BOARDS, STEPS, CLIPPERS, chipChoices, chipPick, isClipper, stepValue, farads, ohms, sockets, type BoardId, type Socket, type Swaps } from "../circuit/circuits.ts";
 import "./board.css";
 import { h } from "./dom.ts";
 import { icon } from "./icons.ts";
@@ -32,11 +32,12 @@ const isBoard = (b: string): b is BoardId => Object.hasOwn(BOARDS, b);
 export function holding(s: Socket, swaps: Swaps): string {
   const v = swaps[s.id];
   if (s.kind === "clipper") return isClipper(v) ? CLIPPERS[v].label : CLIPPERS.silicon.label;
+  if (s.kind === "opamp") return chipPick(s, v)?.chip ?? s.chip;
   return valueAt(s, STEPS.some((x) => x === v) ? Number(v) : 1);
 }
 
 /** A capacitor's or resistor's printed value at one of `STEPS`. */
-const valueAt = (s: Exclude<Socket, { kind: "clipper" }>, step: number): string =>
+const valueAt = (s: Extract<Socket, { kind: "cap" | "res" }>, step: number): string =>
   s.kind === "cap" ? farads(stepValue(s.farads, step)) : `${ohms(stepValue(s.ohms, step))}Ω`;
 
 /** Crops an SVG to what's drawn on it (tscircuit leaves a wide margin), less its background. */
@@ -202,8 +203,11 @@ export class BoardView {
     };
     const items = s.kind === "clipper"
       ? Object.entries(CLIPPERS).map(([id, c]) => item(c.label, c.note, id, (now ?? "silicon") === id))
-      : STEPS.map((step) => item(valueAt(s, Number(step)), step === "1" ? "stock" : Number(step) < 1 ? "smaller" : "bigger", step, (now ?? "1") === step));
-    this.menu.replaceChildren(h("div", "socket-head", s.kind === "clipper" ? `Clipper ${s.parts.join(" ")}` : `${s.kind === "cap" ? "Capacitor" : "Resistor"} ${s.id}`), ...items);
+      : s.kind === "opamp"
+        ? chipChoices(s).map((c) => item(c.chip, c.chip === s.chip ? `stock: ${c.note}` : c.note, c.chip, (chipPick(s, now)?.chip ?? s.chip) === c.chip))
+        : STEPS.map((step) => item(valueAt(s, Number(step)), step === "1" ? "stock" : Number(step) < 1 ? "smaller" : "bigger", step, (now ?? "1") === step));
+    const head = s.kind === "clipper" ? `Clipper ${s.parts.join(" ")}` : s.kind === "opamp" ? `Op-amp ${s.id}` : `${s.kind === "cap" ? "Capacitor" : "Resistor"} ${s.id}`;
+    this.menu.replaceChildren(h("div", "socket-head", head), ...items);
     // Under the part, inside the view.
     const box = g.getBoundingClientRect(), view = this.el.getBoundingClientRect();
     this.menu.hidden = false;

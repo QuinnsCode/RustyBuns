@@ -30,7 +30,7 @@
 // ground: name them in `acGround`. A part left with both ends on one node
 // (the bias divider, the supply caps) carries no signal and is dropped.
 import { arr, bool, check, int, num, obj, oneOf, opt, raw, str } from "@rustybuns/util/guard";
-import { isOpampChip, type Netlist, type Part, type TubeName } from "@rustybuns/gear/circuit";
+import { isOpampChip, type Netlist, type OpampChip, type Part, type TubeName } from "@rustybuns/gear/circuit";
 
 export const Kind = obj({ type: str(80) });
 export const Component = obj({
@@ -94,6 +94,8 @@ export interface BoardOptions extends ReadOptions {
   noisy?: string[];
   /** Parts a control moves, by name: each becomes a `VarR` across its channel, `hi` ohms at control 0 to `lo` at 1. */
   moved?: Record<string, Moved>;
+  /** Op-amps (by name, U1 or U1A) in another chip than the board names: `{ U1: "LM308" }` (gear's `OPAMPS`). */
+  chips?: Record<string, OpampChip>;
   /** Op-amps (by name) that never clip: no rails, so they cost no Newton (`Part` "Opamp" `rail: 0`). */
   linear?: string[];
   /** Transistors' own constants by name (saturation current, gains, leakage), over the silicon or germanium defaults. */
@@ -241,7 +243,7 @@ export const boardToNetlist = (json: unknown, o: BoardOptions = {}): Netlist => 
 /** A board already read (`readBoard`) as a netlist: the bench turns its knobs without reading the JSON again. */
 export function netlistOf(board: Board, o: BoardOptions = {}): Netlist {
   const named = new Set(board.parts.map((p) => p.name));
-  const lists = [o.values, o.diodes, o.moved, o.bjt, o.tubes].flatMap((r) => Object.keys(r ?? {}));
+  const lists = [o.values, o.diodes, o.moved, o.bjt, o.tubes, o.chips].flatMap((r) => Object.keys(r ?? {}));
   for (const n of [...lists, ...(o.noisy ?? []), ...(o.linear ?? [])]) {
     if (!named.has(n)) throw new Error(`no part ${n} on this board (${[...named].join(", ")})`);
   }
@@ -262,7 +264,10 @@ export function netlistOf(board: Board, o: BoardOptions = {}): Netlist {
       const j = o.diodes?.[name];
       if (j === null) continue;
       parts.push(j ? { kind: "D", a: p.a, k: p.k, ...j } : p);
-    } else if (p.kind === "Opamp") parts.push({ ...p, rail: o.linear?.includes(name) ? 0 : o.rail });
+    } else if (p.kind === "Opamp") {
+      const chip = o.chips?.[name];
+      parts.push({ ...p, rail: o.linear?.includes(name) ? 0 : o.rail, ...(chip ? { chip } : {}) });
+    }
     else if (p.kind === "BJT") parts.push({ ...p, ge: o.germanium?.includes(name) ?? false, ...o.bjt?.[name] });
     else if (p.kind === "JFET") parts.push({ ...p, p: o.pChannel?.includes(name) ?? false });
     else if (p.kind === "Triode" && o.tubes?.[name]) parts.push({ ...p, tube: o.tubes[name] });

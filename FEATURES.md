@@ -1553,6 +1553,18 @@ The clipping diodes of Q Dist and Q Drive take a Zener pair too: two 2.7 V Zener
 
 </details>
 
+### Swap the op-amp in Q Dist, Q Drive, Q Fuzz and Q Boost
+
+The op-amp on these pedals' boards is a socket now, like the clipping diodes. Pick a TL071 (stock), TL072, JRC4558, LM308, NE5532 or OPA2134, and the pedal plays that chip's gain and bandwidth. An LM308 at full Drive in Q Dist is darker: about 1.6 dB down at 3.6 kHz. Your chip goes into the kit's parts list and Q Builder's remade board.
+
+<details><summary>More</summary>
+
+- `CHIPS`, `chipChoices` and `chipPick` are in `apps/fm-daw/src/circuit/circuits.ts`. `swapOptions` returns `chips`, and `BoardOptions.chips` in `src/circuit/tscircuit.ts` gives an op-amp its chip. The chips' numbers are gear's `OPAMPS`.
+- The pedals' socket is a single (TL071 pinout), so the LM308 goes in as it is. A dual goes in on a dual-to-single DIP-8 adapter, and the kit's `bom.csv` says so. A board that uses both units of a dual is never offered a single. The effects' boards have no op-amp socket: their kits use one TL074 quad.
+- The DIP-8 parts you order are `DIP8` in `src/kit/parts.ts`. `qamp.swap("U1", "LM308")` puts one in. `test/kit.test.ts` checks the sound, the remake and the kit.
+
+</details>
+
 ### Learn how it works: op-amps, buffers, tone stacks, clipping and the pedal floor
 
 The Electrical engineering path reaches the gear you play, with five lessons: what an op-amp does, why pedals have buffers and how gain adds up, how a tone stack shapes the sound, where a pedal clips and why it sounds the way it does, and why the order of pedals matters. Each opens on a picture you can play with. An op-amp is a seesaw with a huge lever: its feedback holds the two inputs level while the output wave grows. A pickup sags under a load and goes dull on a long cable, then stands back up behind a buffer. Q Brit 3's tone stack bends under its real Bass, Mid and Treble knobs. One sine rises into Q Dist's diodes and Q Drive's, hard against soft, with the harmonics beside each. And Q Dist's blocks light up in turn, with the wave after each. The worked examples use our own boards' part values: Q Dist's gain of 100, its diodes' 0.64 V, the tone stack's 11.7 dB scoop, and 3.32 mA for each of our pedals.
@@ -1731,6 +1743,18 @@ In the studio room, walking around shows only the Qollab logo at the top left, t
 - The room clock is hidden until the last 15 minutes, then shows at the top in clay. The key hints show on your first visit only; after that they are behind `?`. A status line fades 4 seconds after it changes. The account is in You > Character, sign-out too, so your name shows once.
 - The candy bar is one shared card (`apps/fm-daw/src/candy-bar.ts`): the app's name, its rune and three dots in its colour, what it does, a mini picture, and a graphite to clay or pine teal wipe that slides on hover.
 - The logo menu is `mountShell({ menu })` in `src/shell.ts`; other pages keep their bar. `src/studio/curate.ts` moves the room's own buttons into the menu and the dock. `qjam.screen()` reads it; `test/studio-screen.test.ts` walks, opens the menu, sits and stands at a phone's, a tablet's and a laptop's size.
+
+</details>
+
+### Qollab's logo is the Q Builder chip again, exactly as it was
+
+The Qollab logo is back to the Q Builder's gold circuit-board icon, line for line: gold lines on a clear background, with no tile and no Q. It is the brand's main mark, in the browser tab and the top bar of every Qollab Studio page. The circuit Q is gone. The snare Q is kept for the apps side.
+
+<details><summary>How it works</summary>
+
+- `apps/fm-daw/public/favicon.svg` and `public/brand/qollab-mark.svg` are the exact SVG from `builder.html`'s tab icon; `favicon-32.png` and `favicon-16.png` are rendered from it with `rsvg-convert`.
+- The bar's logo button drops its gold fill (`.qs-logo` in `src/shell.css`) so the gold lines show.
+- The snare Q is `public/brand/qollab-snare-q.svg`.
 
 </details>
 

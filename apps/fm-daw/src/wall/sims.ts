@@ -12,7 +12,7 @@
 //     the sound follows. Q Keys' microcontroller is its firmware's logic (notes, the MIDI clock) into the board's gains.
 // Volts in and volts out, Eurorack's levels: audio +-5 V, 1 V an octave, gates 0 to 10 V.
 import { clamp, mulberry32 } from "@rustybuns/util";
-import { BBD_CHIPS, Biquad, Brigade, Circuit, fixPots, gains, potShare, type Gains, type Netlist, type Part } from "@rustybuns/gear/circuit";
+import { astable555, BBD_CHIPS, Biquad, Brigade, Circuit, Clock, Decade, Edge, fixPots, gains, potShare, type Gains, type Netlist, type Part } from "@rustybuns/gear/circuit";
 import { SCHOTTKY_JUNCTION, netlistOf, readBoard, type Board, type BoardOptions, type BoardPart } from "../circuit/tscircuit.ts";
 import { panel } from "../../circuits/wall-panels.ts";
 import seqBoard from "../../circuits/wall-seq.circuit.json";
@@ -294,13 +294,12 @@ class Seq implements Sim {
   readonly ins = ["clock"];
   readonly outs = ["gate", "cv"];
   private readonly b = board("seq");
-  private hz = 1;
-  private duty = 0.5;
-  private phase = 0;
-  private at = 0;
+  /** U1, the 555 clock, and U2, the 4017, reset by Q8: eight steps. */
+  private readonly clock = new Clock();
+  private readonly counter = new Decade(8);
+  private readonly edge: Edge;
   private cvs: number[] = [];
   private external = false;
-  private high = false;
   /** The sesh's tempo while it follows the band's beat, else 0 (its own 555); the beat it is on, and its steps a beat. */
   private bpm = 0;
   private beat = 0;
@@ -309,14 +308,14 @@ class Seq implements Sim {
   constructor(private readonly sampleRate: number, k: Record<string, number>) {
     const r = (n: string) => value(this.b, n);
     this.threshold = (VBE * (r("R8") + r("R9"))) / r("R9");
+    // Q1 has some hysteresis in practice; a tenth of a volt keeps a slow edge from counting twice.
+    this.edge = new Edge(this.threshold, 0.1);
     this.knobs(k);
   }
   plugged(ins: boolean[]) { this.external = ins[0]; }
   knobs(k: Record<string, number>) {
     const b = turned("seq", this.b, { ...knobsOf("seq"), ...k }), r = (n: string) => value(b, n);
-    const rb = r("R2") + rheostat(b, "RV9"), ra = r("R1");
-    this.hz = 1.44 / ((ra + 2 * rb) * r("C1"));
-    this.duty = (ra + rb) / (ra + 2 * rb);
+    Object.assign(this.clock, astable555(r("R1"), r("R2") + rheostat(b, "RV9"), r("C1")));
     this.divide();
     const down = r("R5") / (r("R4") + r("R5"));
     this.cvs = Array.from({ length: 8 }, (_, i) => {
@@ -326,26 +325,20 @@ class Seq implements Sim {
   }
   step(x: Float64Array, y: Float64Array) {
     if (this.external) {
-      // Q1 has some hysteresis in practice; a tenth of a volt keeps a slow edge from counting twice.
-      const v = x[0], high = this.high ? v > this.threshold - 0.1 : v > this.threshold;
-      if (high && !this.high) this.at = (this.at + 1) % 8;
-      this.high = high;
-      y[0] = v;
+      if (this.edge.rise(x[0])) this.counter.clock();
+      y[0] = x[0];
     } else {
       if (this.bpm) {
         this.beat += this.bpm / 60 / this.sampleRate;
         const t = this.beat * this.perBeat, w = Math.floor(t);
-        this.at = ((w % 8) + 8) % 8; this.phase = t - w;
-      } else {
-        this.phase += this.hz / this.sampleRate;
-        if (this.phase >= 1) { this.phase -= 1; this.at = (this.at + 1) % 8; }
-      }
-      y[0] = this.phase < this.duty ? GATE_HIGH : 0;
+        this.counter.set(w); this.clock.phase = t - w;
+      } else if (this.clock.tick(1 / this.sampleRate)) this.counter.clock();
+      y[0] = this.clock.high ? GATE_HIGH : 0;
     }
-    y[1] = this.cvs[this.at];
+    y[1] = this.cvs[this.counter.at];
   }
   /** Steps a beat: the 555's rate to the nearest power of two of the sesh's beats, an eighth to 16. */
-  private divide() { if (this.bpm) this.perBeat = 2 ** clamp(Math.round(Math.log2((this.hz * 60) / this.bpm)), -3, 4); }
+  private divide() { if (this.bpm) this.perBeat = 2 ** clamp(Math.round(Math.log2((this.clock.hz * 60) / this.bpm)), -3, 4); }
   tempo(bpm: number, beat: number | null) {
     if (beat === null || !(bpm > 0)) { this.bpm = 0; return; }
     this.bpm = bpm;
@@ -353,7 +346,7 @@ class Seq implements Sim {
     // onto the band's beat only when it is off by more than a fiftieth of one, so a message's jitter never moves a gate
     if (Math.abs(beat - this.beat) > 0.02) this.beat = beat;
   }
-  read() { return { hz: this.external ? 0 : this.bpm ? (this.perBeat * this.bpm) / 60 : this.hz, step: this.at + 1, cv: this.cvs[this.at], threshold: this.threshold }; }
+  read() { return { hz: this.external ? 0 : this.bpm ? (this.perBeat * this.bpm) / 60 : this.clock.hz, step: this.counter.at + 1, cv: this.cvs[this.counter.at], threshold: this.threshold }; }
 }
 
 /** A module whose board runs in the solver: built again (carrying its state on) when a knob on its signal path moves. */
