@@ -41,6 +41,10 @@ export const ANCHORS: { [name: string]: Place } = {
   "pit.sensors.screen": at(3.2, 0, -4.1),
   "pit.helm.screen": at(-3.2, 0, 0.9),
   "pit.comms.screen": at(3.2, 0, 0.9),
+  // The story by system: the flag captain at the Commander's right hand by the table, and you at the table's other side
+  // while Fleet Admiral Brann has the Commander's place.
+  "bridge.flag": at(1.5, 0, -5.2),
+  "bridge.aside": at(-1.5, 0, -5.2),
 
   // The launch: our hangar's mouth at z 0 facing +z, their carrier off to one side facing back.
   "hangar.floor": at(0, 0, -20),
