@@ -222,6 +222,14 @@ the back out), a line (**-** deep, **=** high), press triggers (**4** bombers in
 launch off their carrier: a wing chases it a few seconds, then goes back) and **D** the danger man, one wing on their
 bombers all the time. Zone (**U**) puts it out; a card you keep carries it, and calling the card sets it.
 
+**The huddle** (#7707): at each turn of a battle (a Chase phase opening, the hunt's first wave off their deck, their
+first capital ship's shields down) a small sheet over the deck shows three plays the officers suggest from the read:
+their temper, what is flying, the ship you go for. Each is its play card and one line. Click one or press **1 2 3**
+and it goes out at once on the picked wings (`firePlay`); **Esc** waves it off, and it burns down by itself after 6 s.
+The battle never stops under it, and the lessons have none. The read is one pure function, `suggest(world, side)` in
+`src/sim/huddle.ts`, which a captain AI can ask too; it offers only plays you have opened.
+`fleetCommander.huddle(why)` opens it for a probe. Tests: `test/huddle.test.ts`, `test/huddle-journey.test.ts`.
+
 **Earned plays:** a new save has torpedo run, screen, zone and recall, and the plain ring. Each level won opens what it
 taught: Hold the Zone the `2-1` shape, Shadow man and hunt, Drive First hammer and anvil, Cornered Cat `1-2`, The Press
 `1-1-1` and the press triggers, Split Shields the pincer, Into the Rift the feint (`EARNS` in `src/sim/earned.ts`). A level

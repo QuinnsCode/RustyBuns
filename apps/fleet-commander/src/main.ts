@@ -24,12 +24,13 @@ import { control, dress, icon, label, mountTips, put, retip, tip } from "./view/
 import { goalLine } from "./view/goal.ts";
 import { arranged, lifted, moveRow, mountRoster } from "./view/roster.ts";
 import { brainsFor, drawOver, mountChase, type Chasing } from "./chase/page.ts";
-import { phaseOf } from "./chase/phases.ts";
+import { PHASE, phaseOf } from "./chase/phases.ts";
 import { HAND_KEYS, MAX_ARMS, Card, armsFrom, callCard, fresh, handCards, routesOn, thinRoute, trimToTarget, type Arm } from "./sim/playbook.ts";
 import { ARM_COLOR, keepCard, loadBook, showTable, sketchList, tableState, testCard, thumb } from "./view/table.ts";
 import { CANCEL_PX, HOLD_MS, alongLine, crossedWings, endOf, orderGoal, type Pt } from "./view/drag.ts";
 import { PLAY_ICON, allOpen, clearLevel, cleared, earnCard, openNow, opener, playKey, setAllOpen } from "./view/earned.ts";
 import { newOn, type Open } from "./sim/earned.ts";
+import { suggest, turns, type Call, type Turn } from "./sim/huddle.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const params = new URLSearchParams(location.search);
@@ -86,6 +87,11 @@ const ui = {
   aim: null as { k: "play"; id: PlayId; name: string } | { k: "card"; id: string; name: string } | null,
   /** How hard the next order goes at it (#6866): every order you give carries it. */
   push: "steady" as Push,
+  /** The huddle (#7707): the play-call sheet open now (its three calls, why it opened, when it closes), the turns
+   *  waiting for it (a story scene holds them), and the turns this battle has had. */
+  huddle: null as { calls: Call[]; why: string; until: number } | null,
+  huddleWaits: [] as string[],
+  huddleSeen: new Set<Turn>(),
 };
 
 // ---------------------------------------------------------------- battles
@@ -97,6 +103,7 @@ const rideHome = (w: World) => ({ dx: (innerHeight > innerWidth ? 350 : 700) * b
 
 function startBattle(w: World, kind: typeof ui.kind) {
   ui.w = w; ui.kind = kind; ui.sel.clear(); ui.target = 0; ui.paused = false; ui.acc = 0; ui.aim = null; gesture = null;
+  closeHuddle(); ui.huddleWaits = []; ui.huddleSeen = new Set();
   // The lessons are flat: their Lumidian keeps every wing level. Everywhere else it flies the layers as you can.
   if (kind !== "level") w.layers = true;
   const book = loadBook();
@@ -136,6 +143,39 @@ function startBattle(w: World, kind: typeof ui.kind) {
   // The bridge at its orders (scenes/orders-*.json): the Chase's line opens on what a line is for, and a battle no
   // other scene opened on opens at battle stations. A lesson stays on its lesson.
   if (kind !== "level") { if (phaseOf(w)?.id === "line") story.beat("orders-line"); story.beat("orders-open"); }
+  // A Chase phase opens on the huddle, once its scenes have played.
+  const ph = kind === "campaign" ? phaseOf(w) : undefined;
+  if (ph) ui.huddleWaits.push(`${PHASE[ph.id].name} opens.`);
+}
+
+// ---------------------------------------------------------------- the huddle (#7707)
+
+const TURN_WHY: Record<Turn, string> = { launch: "Their wave is off the deck.", shields: "Their shields are down." };
+/** How long the sheet stays up: the battle runs on under it (taste call T2, no pause). */
+const HUDDLE_MS = 6000;
+
+/** Open the play-call sheet: three plays the officers suggest from the read, each its card and one line. */
+function openHuddle(why: string) {
+  const w = ui.w; if (!w) return;
+  const calls = suggest(w, "navy", (id) => ui.open.plays.has(id));
+  if (!calls.length) return;
+  ui.huddle = { calls, why, until: performance.now() + HUDDLE_MS };
+  const el = $("huddle");
+  el.innerHTML = `<p class="why">${esc(why)}</p>` + calls.map((c, i) => {
+    const p = playById(c.play);
+    return `<button type="button" class="call" data-call="${i}" ${tip(p.name, p.steps, String(i + 1))}>${icon(PLAY_ICON[c.play], 30)}<b>${esc(p.name)}</b><span>${esc(c.line)}</span><kbd aria-hidden="true">${i + 1}</kbd></button>`;
+  }).join("") + '<i class="fuse" aria-hidden="true"></i>';
+  el.style.setProperty("--fuse", `${HUDDLE_MS}ms`);
+  el.hidden = false;
+}
+
+function closeHuddle() { ui.huddle = null; const el = document.getElementById("huddle"); if (el) el.hidden = true; }
+
+/** A call picked (its card, or 1 2 3): the play goes out at once on the picked wings, on the ship it names. */
+function callHuddle(i: number) {
+  const c = ui.huddle?.calls[i]; if (!c) return;
+  closeHuddle();
+  firePlay(c.play, c.target || ui.target);
 }
 
 // ---------------------------------------------------------------- the story's beats in a battle
@@ -168,6 +208,7 @@ function battleBeats(w: World): boolean {
     if (w.ships.some((s) => s.side === "rim" && s.core && !s.dead && s.shieldMax > 0 && s.shield <= 0)) started = story.beat("orders-shields") || started;
     if (fl && fl.hull <= fl.hullMax / 2) started = story.beat("orders-hurt") || started;
     if (w.wings.some((g) => g.side === "navy" && g.wipedAt > 0)) started = story.beat("orders-wing-lost") || started;
+    for (const t of turns(w, ui.huddleSeen)) ui.huddleWaits.push(TURN_WHY[t]);
   }
   return started;
 }
@@ -787,6 +828,9 @@ document.addEventListener("keydown", (e) => {
   if (VIEW_KEYS.has(e.code)) { held.add(e.code); return; }
   if (e.code.startsWith("Arrow")) held.add(e.code);
   const n = Number(e.key);
+  // The huddle's sheet takes 1 2 3 and Esc while it is up; the rest of the keys work as ever under it.
+  if (ui.huddle && n >= 1 && n <= ui.huddle.calls.length) { callHuddle(n - 1); return; }
+  if (ui.huddle && key === "escape") { e.preventDefault(); closeHuddle(); return; }
   // 7 8 9 0 call the cards in your hand; an empty place leaves the key picking, as before.
   const card = ui.w?.hand?.[HAND_KEYS.indexOf(key)];
   if (card) { pickCard(card.id); return; }
@@ -1174,6 +1218,9 @@ function frame(now: number) {
     const fl = flagship(w);
     if (ui.ride.on && fl) { const k = Math.min(1, real * 3); bridge.view.x += (fl.x + ui.ride.dx - bridge.view.x) * k; bridge.view.z += (fl.z + ui.ride.dz - bridge.view.z) * k; }
     if (now - ui.hudAt > 120) { ui.hudAt = now; drawHud(w); chase.hud(w); }
+    // The huddle opens when no scene is up, and closes on its own (the harness's pause holds it, for a shot).
+    if (ui.huddle && !ui.paused && now > ui.huddle.until) closeHuddle();
+    if (!ui.huddle && ui.huddleWaits.length && !story.busy && !w.outcome) openHuddle(ui.huddleWaits.shift()!);
     if (w.outcome && !ui.paused) { ui.paused = true; setTimeout(() => w.outcome && ui.screen === "battle" && endBattle(w), 2500); }
   }
   // Behind the menu, a battle plays itself under a slow drifting camera.
@@ -1232,7 +1279,8 @@ const harness = {
         rim: { temper: w.rimTemper, doctrine: w.rimDoctrine, intent: w.rimIntent },
         selected: [...ui.sel], target: ui.target,
         // A play or card waiting for its target, and what the drag in hand would order if let go now.
-        aim: ui.aim?.name ?? null, drag: gesture ? previewWords(w, previewOf(w, gesture)) || null : null,
+        aim: ui.aim?.name ?? null,
+        huddle: ui.huddle ? { why: ui.huddle.why, calls: ui.huddle.calls.map((c) => ({ play: c.play, line: c.line, target: c.target })) } : null, drag: gesture ? previewWords(w, previewOf(w, gesture)) || null : null,
         ships: w.ships.map((s) => shipState(w, s)), wings: w.wings.map((g) => wingState(w, g)),
         torps: w.torps.length, stats: w.stats, comms: w.comms.slice(-5),
         field: w.field ? {
@@ -1330,6 +1378,8 @@ const harness = {
   scenes: (on?: boolean) => { if (on !== undefined) story.on = on; return story.state(); },
   look: (l: Look) => bridge.setLook(l),
   pause: (on = true) => { ui.paused = on; },
+  /** Open the huddle's sheet now, as a turn of the battle does (#7707). Answers its calls. */
+  huddle: (why = "The bridge reads the battle.") => { openHuddle(why); return harness.state().battle?.huddle ?? null; },
   /** Point the camera at a sim point, `dist` out. */
   camera: (x: number, z: number, dist?: number, yaw?: number) => { ui.ride.on = false; bridge.view.x = x; bridge.view.z = z; if (yaw !== undefined) bridge.view.yaw = yaw; if (dist) bridge.view.dist = clampDist(dist); return { ...bridge.view }; },
 };
@@ -1415,6 +1465,7 @@ async function boot() {
   $("open-table").addEventListener("click", () => openTable("menu"));
   $("hand").addEventListener("pointerover", (e) => { const b = e.pointerType === "mouse" && e.target instanceof Element ? e.target.closest<HTMLElement>("[data-card]") : null; if (b) ghost(b.dataset.card!); });
   $("hand").addEventListener("pointerout", (e) => { if (e.pointerType === "mouse") ghost(ui.aim?.k === "card" ? ui.aim.id : ""); });
+  $("huddle").addEventListener("click", (e) => { const b = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-call]") : null; if (b) callHuddle(Number(b.dataset.call)); });
   $("levels-back").addEventListener("click", () => show("menu"));
   $("level-rows").addEventListener("click", (e) => { const b = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-level]") : null; if (b) playLevel(Number(b.dataset.level), 1); });
   $("again").addEventListener("click", () => openTable("report"));
