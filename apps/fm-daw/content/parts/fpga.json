@@ -19,7 +19,7 @@
     { "what": "iCE40UP5K", "value": "5,280 LUTs, 8 DSP blocks", "note": "1 Mbit single-port RAM + 120 Kbit block RAM" },
     { "what": "iCE40HX1K", "value": "1,280 LUTs", "note": "on the iCEstick" },
     { "what": "AMD Artix-7 XC7A35T", "value": "20,800 6-input LUTs, 90 DSP slices" },
-    { "what": "Gowin GW1NR-9", "value": "about 8,640 LUTs", "note": "on the Tang Nano 9K" },
+    { "what": "Gowin GW1NR-9", "value": "8,640 LUTs, 20 multipliers (18 x 18)", "note": "on the Tang Nano 9K" },
     { "what": "Configuration load time", "value": "milliseconds", "note": "from external SPI flash at power-up" }
   ],
   "maths": [
