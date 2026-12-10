@@ -246,7 +246,7 @@ test.skipIf(!hasChrome)("Build it: the fuzz's board from its Gerbers, the print 
 });
 
 // The modes (Signal, Circuit, Edit, PCB) in a rail on the left: a click shows only that one, across the width beside
-// the rail, and the page opens on it again next time. The arrow keys walk the rail.
+// the rail, and the page opens on it again next time. The arrow keys walk the rail. Edit shows the schematic under its card.
 test.skipIf(!hasChrome)("the mode rail: PCB alone fills the page, it is kept over a reload, and the arrows move", async () => {
   const tab = await openTab(chrome.cdp, { w: 1280, h: 860 });
   try {
@@ -269,5 +269,7 @@ test.skipIf(!hasChrome)("the mode rail: PCB alone fills the page, it is kept ove
     await page("(document.querySelector('.qb-mode[data-mode=pcb]').focus(), document.querySelector('.qb-rail').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })))");
     expect(await shown()).toEqual(["qb-panel-edit"]);
     expect(await page<string>("document.activeElement.dataset.mode")).toBe("edit");
+    // Edit floats its card over the schematic, so what is being changed stays in view.
+    expect(await page<boolean>("document.querySelector('#qb-panel-edit .board-art svg')?.checkVisibility() ?? false")).toBe(true);
   } finally { await tab.close(); }
 });
