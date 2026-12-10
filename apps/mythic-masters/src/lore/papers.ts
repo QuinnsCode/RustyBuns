@@ -81,7 +81,7 @@ export function papersOf(l: Lore, seen: boolean, sealed?: string): string {
   const groups = [...new Set(rest.map((d) => d.from))];
   const fate = `<p class="fate"><b>Where it is now:</b> ${esc(FATE[l.fate])}${l.cave ? ` <span class="cave">${esc(l.cave.how)}</span>` : ""}</p>`;
   const ties = `<ul class="ties">${l.ties.map((t) => `<li><b>${esc(ORG_NAME[t.org])}</b> ${esc(t.how)}</li>`).join("")}</ul>`;
-  const told = tale.map(paper).join("");
+  const told = tale.map((d, i) => paper(d, i)).join("");
   if (seen) return `<section class="papers inks"><h3>Papers</h3><div class="told">${told}</div><p class="dim where">${rest.length} more papers from ${groups.length} hands are on file. Bind it and the Book reads them.</p></section>`;
   const [l1, r1] = leaves(rest, l.photos.length);
   const pins = l.photos.length ? `<h3>Pictures</h3><div class="pins">${l.photos.map(picture).join("")}</div>` : "";
