@@ -33,10 +33,18 @@ Press **3** to pick your scouts and right-click into the black to send them (the
 ship, or thermal sensors, sees into the star's heat). Drag a box round your ships and right-click to move or attack, or
 right-drag a route that curves round a planet or the star: a hull going round a gravity well low down moves faster, so the
 long way round a planet's rim is the quick way. **K** pings with the sensor ship: everything near shows for a few seconds,
-mines too, but the Liberation hears it. Park hulls on a strongpoint to take it; each one you hold pays supply, which buys
-wings and thermal sensors (the buttons at the right of the bar). Hold all four for a minute, burn the base on Hollow,
+mines too, but the Liberation hears it. Park hulls on a strongpoint to take it; each one you hold pays supply, which builds
+wings on your flagship's yard and buys thermal sensors (the button at the right of the bar). Hold all four for a minute, burn the base on Hollow,
 or break every Lumidian hull to win. Watch for mines round what the Liberation holds, and for ambushers that wait in the
 dark and give themselves away when they fire.
+
+**The yards:** your flagship and carriers (and the Liberation's carriers and stations) build wings from supply: a
+Dart 4 supply and 25 s, a Maul 6 and 35 s, a Warden 5 and 30 s, a Kite 3 and 20 s (Theater only). Pick the ship and its
+card grows a row: the queue (up to 5) as craft in progress rings, tap one to take it off with its supply back, and a
+button per wing. A finished wing waits on deck until you launch it. A quick battle, the Armada and every Chase battle
+start each side with 12 supply; the lessons start with none. Supply only comes in: held strongpoints, and (next)
+tenders. Code adds it through one door, `addSupply(w, side, n)` in `src/sim/world.ts`; a yard spends it with
+`queueWing` and gives it back with `cancelWing`. Hangar spares (`reserve`) still rebuild a wiped wing on top of that.
 
 **Chase to the Core (the campaign):** the Liberation is running down a chain of five systems to its Core. Each system is one
 battle in three phases: the **picket** (their scouts; leave them alive and the last phase knows you're coming), **the
@@ -243,8 +251,9 @@ for what it is doing. "Fleet Commander" alone is the battle system: drawing play
 **Menu keys:** **1-6** pick a mode, **?** how to play. In the level list **1-9, 0**, then **R T Y U I O P** and on along the letters (skipping the battle's Q W E, A S D and Z X C) start a level and **Esc**
 goes back. On the chase screen **Enter** is the big button (Engage, Jump, New chase), **← →** set the wait and **Esc**
 goes to the menu. At the debrief **Enter** goes to the Table and **Esc** to the menu. At the Table **1-3** pick who draws, **P**
-pen, **Backspace** take back, **C** wipe, **Enter** keep, **T** test, **G** fight. In battle **Esc** twice leaves; in the
-Theater **[ ] ; '** requisition a wing and **J** buys thermal sensors.
+pen, **Backspace** take back, **C** wipe, **Enter** keep, **T** test, **G** fight. In battle **Esc** twice leaves; with the
+flagship or a carrier picked on its own, **1 2 3** queue a Dart, Maul or Warden wing on its yard (**4** a Kite, in the Theater),
+and in the Theater **J** buys thermal sensors.
 
 **Account:** not needed.
 
@@ -318,7 +327,7 @@ character, set and ship is a placeholder until a GLB named after its id lands in
 | `src/sim/ai.ts` | the Liberation admiral and its tempers, the captains that run a ship and its wings (the Liberation's in their temper's shape), and `autoCommander` (a by-the-book player for tests, the menu and an empty seat) |
 | `src/sim/earned.ts`, `src/view/earned.ts` | earned plays: what each level opens and lends, the save, and each play as a card (open, locked, new) |
 | `src/sim/levels.ts` | the levels: each one a battle built as data, the line it teaches, and its intended play as a brain (the test plays it to a win, and a fleet with no orders to a loss) |
-| `src/sim/theater.ts` | the Theater: sensors and the fog (rifts, heat shear, pings, firing gives you away outside a rift), mines, strongpoints and supply, requisitions, the Pyre system. Gravity wells are `wellAt` in `world.ts`. |
+| `src/sim/theater.ts` | the Theater: sensors and the fog (rifts, heat shear, pings, firing gives you away outside a rift), mines, strongpoints paying supply, thermal sensors, the Pyre system. Gravity wells are `wellAt` in `world.ts`. |
 | `src/view/fog.ts`, `minimap.ts` | the fog of war over the table (explored, seen, the veils) and the minimap |
 | `src/sim/scenarios.ts` | the battles: the assault on a base, a picket, a strike on a half-built base, the Armada |
 | `src/chase/campaign.ts` | Chase to the Core between battles: the chain of systems, caught, crippled and escaped, what carries over, and the race (`refitAt`, `rallyAt`, `mark`). Plain data |
@@ -338,9 +347,9 @@ character, set and ship is a placeholder until a GLB named after its id lands in
 
 `window.fleetCommander.state()` returns the screen, the battle (time, outcome, focus, the base, every ship and wing
 with its order, the Liberation admiral's temper and doctrine) and the campaign chase. `quick(seed)`, `armada(seed)`, `campaign(seed)`,
-`engage()` (fight the phase), `jump(watches)` (between systems) and `pass('obey' | 'cover' | 'refuse')` (the Director's order at the Core) start things, and `theater(seed)` the Theater (`ping()`, `buy(what)`, `box(x1, y1, x2, y2)` there; its state
-has `field`: supply, strongpoints, what you see and last saw); `select(...ids)`, `mark(id)`, `play(id)`, `push(p)`, `formation(f)`,
+`engage()` (fight the phase), `jump(watches)` (between systems) and `pass('obey' | 'cover' | 'refuse')` (the Director's order at the Core) start things, and `theater(seed)` the Theater (`ping()`, `buy()` (thermal sensors), `box(x1, y1, x2, y2)` there; its state
+has `field`: strongpoints, what you see and last saw); `select(...ids)`, `mark(id)`, `play(id)`, `push(p)`, `formation(f)`,
 `flagship('broadside' | 'rake' | 'hold')`, `board(id)` (the shuttles, at a ship dead in the water), `lane()`, `orderAt(x, z)`, `power(p)` command; for cards, `table()`, `cards()`,
 `save(name, arms)` (arms: `{role, pts: [toBow, toStarboard][]}`), `call(card, target?)` and `test(card)`; `earned()` and `unlockAll(on)` for earned plays (`play(id)` is never
-refused); `launch()` presses Launch, `run(seconds, plan?)` plays the battle ahead at once, with a level's own plan flying it when `plan` is true. In the Rusty Buns repo, `bun run probe fleet-commander "/?battle=quick"` reads it from headless
+refused); `queue(role, id?)` and `unqueue(id?, i?)` work a yard (the flagship's by default; the battle's `supply` and each ship's `queue` are in its state), `launch()` presses Launch, `run(seconds, plan?)` plays the battle ahead at once, with a level's own plan flying it when `plan` is true. In the Rusty Buns repo, `bun run probe fleet-commander "/?battle=quick"` reads it from headless
 Chrome.

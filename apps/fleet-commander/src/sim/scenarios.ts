@@ -3,7 +3,7 @@
 // through. The quick battle is the assault on a Lumidian base; the Armada puts you a level up, on a dreadnought whose
 // destroyers each run their own wings.
 import type { Role } from "../names.ts";
-import { BIG, ON_DECK, addShip, addWing, emptyWorld, nextCall, rand, say, spool, type Wave, type World } from "./world.ts";
+import { BIG, ON_DECK, START_SUPPLY, addShip, addWing, emptyWorld, nextCall, rand, say, spool, type Wave, type World } from "./world.ts";
 
 /** The battles' charts, laid out on the big map (#6823). */
 const K = BIG.spread;
@@ -48,6 +48,7 @@ export function battle(spec: BattleSpec): World {
   w.rimTemper = spec.temper ?? TEMPERS[Math.floor(rand(w) * 3)];
   // A cagey captain probes and falls back here, and not yet in the Chase (#6892).
   w.cageyProbes = true;
+  w.supply = { navy: START_SUPPLY, rim: START_SUPPLY };
   w.planet = { name: spec.planet ?? "Vael", x: 1400 * K, z: 0, r: 420, base: 2600 * (spec.kind === "strike" ? 0.45 : spec.kind === "seize" ? 0.6 : 1) * (0.7 + spec.strength * 0.15), baseMax: 0 };
   w.planet.baseMax = w.planet.base;
   w.lane = { x: -150 * K, z: 1250 * K };
@@ -96,6 +97,7 @@ export const quick = (seed: number) => battle({ seed, kind: "assault", strength:
  *  doctrine, they call plays for their own wings. */
 export function armada(seed: number): World {
   const w = emptyWorld(seed, "armada");
+  w.supply = { navy: START_SUPPLY, rim: START_SUPPLY };
   w.scale = BIG;
   w.hunt = true;
   w.rimTemper = TEMPERS[Math.floor(rand(w) * 3)];

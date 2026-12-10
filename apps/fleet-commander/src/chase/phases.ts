@@ -7,7 +7,7 @@ import type { Role, ShipKind } from "../names.ts";
 import { brains, sharpMicro, strikeIn } from "../sim/ai.ts";
 import { runPlay, wingsOf, type PlayId } from "../sim/plays.ts";
 import type { Fleet } from "../sim/scenarios.ts";
-import { CHASE_MAP, HULL, addShip, addWing, alive, boardable, emptyWorld, flagship, fx, hitCraft, hitShip, nextCall, say, ship, spool, step, type Brain, type Ship, type Wave, type World } from "../sim/world.ts";
+import { CHASE_MAP, HULL, START_SUPPLY, addShip, addWing, alive, boardable, emptyWorld, flagship, fx, hitCraft, hitShip, nextCall, say, ship, spool, step, type Brain, type Ship, type Wave, type World } from "../sim/world.ts";
 import { CORE, CHAIN, finishPhase, phasesAt, type Chase, type PhaseId, type PhaseReport, type Prize, type Quarry } from "./campaign.ts";
 import { coreRules, directorPhase, passOf, type CoreState } from "./core.ts";
 import { missionReport, missionRules, missionSetup, type MissionState } from "./mission.ts";
@@ -92,6 +92,7 @@ export function phaseWorld(c: Chase): World {
   // The hunt (#6901): decks hold until launched and open space wears a wave, as on every big-map battle.
   w.hunt = true;
   w.limit = spec.limit + 60;
+  w.supply = { navy: START_SUPPLY, rim: START_SUPPLY };
   const redoubt = { x: 2100, z: -150 };
   // The planet is only scenery here, and the point their captains fall back round: it has no base worth raking.
   w.planet = { name: CHAIN[c.system], x: 2900 * K, z: -300 * K, r: 420, base: 1e9, baseMax: 1e9 };

@@ -3,9 +3,10 @@
 // doctrines from its temper and what you are doing: rake its world and a zealot throws hulls in the way, a
 // pragmatist turns every gun on your flagship. Foresight shows you its next call before it makes it.
 import * as dm from "@rustybuns/util/dmath";
-import { CRAFT, HOLD, alive, phase, coverage, flagship, gunRange, launchWings, nearestShip, onDeck, say, sees, setLayer, ship, type Doctrine, type Layer, type Push, type Ship, type Wing, type World } from "./world.ts";
+import { CRAFT, HOLD, alive, builds, phase, coverage, queueWing, flagship, gunRange, launchWings, nearestShip, onDeck, say, sees, setLayer, ship, type Doctrine, type Layer, type Push, type Ship, type Wing, type World } from "./world.ts";
 import { courier, holding, runPlay, wingsOf, zones, type PlayId } from "./plays.ts";
 import { captainDefense } from "./shape.ts";
+import type { Role } from "../names.ts";
 
 declare module "./world.ts" {
   interface World {
@@ -223,8 +224,22 @@ export function rimCaptains(w: World) {
   for (const s of w.ships) if (s.side === "rim" && !s.dead) captain(w, s);
 }
 
+/** What a Liberation yard builds, by its admiral's temper: a zealot strikes, a pragmatist mixes, a cagey one screens. */
+export const TEMPER_YARD: Record<World["rimTemper"], Role[]> = {
+  zealot: ["bomber", "bomber", "interceptor"], pragmatist: ["interceptor", "bomber", "escort"], cagey: ["escort", "interceptor", "interceptor"],
+};
+
+/** The Liberation's yards: every 2 s each idle yard queues a wing by temper while it can pay, up to a dozen wings. */
+export function rimYards(w: World) {
+  if (w.supply.rim <= 0 || Math.round(w.t * 10) % 20 !== 0) return;
+  const flying = w.wings.filter((g) => g.side === "rim" && (alive(g).length || !g.craft.length)).length;
+  if (flying >= 12) return;
+  const pick = TEMPER_YARD[w.rimTemper];
+  for (const s of w.ships) if (s.side === "rim" && !s.queue.length && builds(w, s)) queueWing(w, s, pick[(s.id + flying) % pick.length]);
+}
+
 /** The brains a battle runs every tick: the Liberation side, and your captains when you have any. */
-export const brains = [courier, rimAdmiral, rimCaptains, navyCaptains];
+export const brains = [courier, rimAdmiral, rimYards, rimCaptains, navyCaptains];
 
 
 /** A plain commander for your side, played by the book: the interdictor to the lane, a play on the carrier (then the

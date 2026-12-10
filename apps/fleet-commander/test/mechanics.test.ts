@@ -53,7 +53,7 @@ test("man defense shadows its wing, and holds a zone where it is once it loses s
 });
 
 const field = (): Field => ({
-  wide: 4500, deep: 3000, wells: [], veils: [], mines: [], points: [], supply: { navy: 0, rim: 0 }, sees: { navy: new Set(), rim: new Set() },
+  wide: 4500, deep: 3000, wells: [], veils: [], mines: [], points: [], sees: { navy: new Set(), rim: new Set() },
   tier: { navy: 0, rim: 0 }, ping: { x: 0, z: 0, until: 0, ready: 0 }, heldSince: 0, known: { navy: new Map(), rim: new Map() },
 });
 function world(seed: number, limit: number) {
