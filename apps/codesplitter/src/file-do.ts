@@ -39,7 +39,7 @@ import { DocStore } from "./doc-store.ts";
 import { sha256 as sha } from "./util.ts";
 import { apply, empty, MAX_OPS, MERGE_ASK, mergeWords, parseOps, PROTOCOL, replay, text, type Applied, type Doc, type Line, FileGitAsk, type FileCommit, type FileCommitted, type FileTexts, type MergeReply, type Op } from "./lines.ts";
 import type { Live } from "./policy.ts";
-import { pad10 } from "./util.ts";
+import { pad10, type Alarms, type Storage } from "./util.ts";
 import { Sockets, type RoomCtx, type RoomSocket } from "@rustybuns/util/room";
 import { FileLine, FileReply } from "./reply-shapes.ts";
 export { FileLine, FileReply };
@@ -55,7 +55,7 @@ type Commit = FileCommit;
 interface Who { user: string; write: boolean; live?: Live; limitAs: string | null; stepAs: string | null }
 
 /** The object's state as the file uses it: its sockets, plus storage and the startup lock. */
-type FileCtx = RoomCtx & { storage: any; blockConcurrencyWhile<T>(f: () => Promise<T>): Promise<T> };
+type FileCtx = RoomCtx & { storage: Storage & Alarms; blockConcurrencyWhile<T>(f: () => Promise<T>): Promise<T> };
 
 /** One read of the log takes this many ops at most, so no read holds the whole log in memory. */
 /** Texts of deleted private lines a file remembers, newest kept. */
@@ -224,27 +224,27 @@ export class FileDurableObject {
     this.bases = new DocStore(ctx.storage, "base");
     ctx.blockConcurrencyWhile(async () => {
       this.doc = (await this.docs.load()) ?? empty();
-      this.commits = (await ctx.storage.get("commits")) ?? 0;
+      this.commits = (await ctx.storage.get<number>("commits")) ?? 0;
       this.base = await this.bases.load();
-      this.secret = new Set((await ctx.storage.get("private")) ?? []);
-      this.gone = (await ctx.storage.get("private-gone")) ?? [];
-      this.where = (await ctx.storage.get("where")) ?? null;
-      this.onBranch = (await ctx.storage.get("branch")) ?? null;
-      this.snaps = (await ctx.storage.get("snaps")) ?? [];
-      this.trimmed = (await ctx.storage.get("trimmed")) ?? 0;
-      const authors: string[] | undefined = await ctx.storage.get("authors");
+      this.secret = new Set((await ctx.storage.get<string[]>("private")) ?? []);
+      this.gone = (await ctx.storage.get<string[]>("private-gone")) ?? [];
+      this.where = (await ctx.storage.get<[string, string, string]>("where")) ?? null;
+      this.onBranch = (await ctx.storage.get<[string, string, string]>("branch")) ?? null;
+      this.snaps = (await ctx.storage.get<number[]>("snaps")) ?? [];
+      this.trimmed = (await ctx.storage.get<number>("trimmed")) ?? 0;
+      const authors = await ctx.storage.get<string[]>("authors");
       this.authors = authors ? new Set(authors) : null;
       // A sweep the object was evicted in the middle of picks up where it stopped.
       if (this.trimmed) this.sweeping = this.sweep().catch(() => {});
-      for (const c of ((await ctx.storage.list({ prefix: "claim:" })) as Map<string, Claim>).values()) {
+      for (const c of (await ctx.storage.list<Claim>({ prefix: "claim:" })).values()) {
         // A grant window the restart cut short starts again: the waiter never had its turn to take the lines.
         if (c.grant && c.until !== null && c.until < Date.now() + GRANT_MS) { c.until = Date.now() + GRANT_MS; await ctx.storage.put("claim:" + c.id, c); }
         this.index(c);
       }
-      this.rests = new Map([...((await ctx.storage.list({ prefix: "rest:" })) as Map<string, Rest>)].map(([k, r]) => [k.slice(5), r]));
+      this.rests = new Map([...await ctx.storage.list<Rest>({ prefix: "rest:" })].map(([k, r]) => [k.slice(5), r]));
       // Each waiter gets WAIT_KEEP_MS from now to ask again; it's been asking all along, as far as it knows.
       const now = Date.now();
-      this.waits = [...((await ctx.storage.list({ prefix: "wait:" })) as Map<string, Waiter>).values()].sort((a, b) => a.at - b.at).map((w) => ({ ...w, seen: now }));
+      this.waits = [...(await ctx.storage.list<Waiter>({ prefix: "wait:" })).values()].sort((a, b) => a.at - b.at).map((w) => ({ ...w, seen: now }));
       // Cloudflare keeps an alarm through eviction; the desktop and a box lose theirs on restart (a
       // setTimeout), so it's set again from the claims themselves.
       this.alarmAt = (await ctx.storage.getAlarm?.()) ?? null;
@@ -352,7 +352,7 @@ export class FileDurableObject {
       // of that commit with them blank (null when there is nothing to take out).
       const { lines } = (await req.json().catch(() => ({}))) as { lines?: unknown };
       if (!isIds(lines) || !this.commits) return json(null);
-      const last: Commit | undefined = await this.ctx.storage.get("commit:" + pad10(this.commits));
+      const last = await this.ctx.storage.get<Commit>("commit:" + pad10(this.commits));
       if (!last) return json(null);
       const doc = await this.at(last.rev), ids = new Set(lines);
       if (!doc.lines.some((l) => ids.has(l.id) && l.text)) return json(null);
@@ -412,7 +412,7 @@ export class FileDurableObject {
     }
     if (req.method === "POST" && route === "wipe") {
       // Its repo was evicted: forget everything.
-      const all: Map<string, unknown> = await this.ctx.storage.list();
+      const all = await this.ctx.storage.list<unknown>();
       await Promise.all([...all.keys()].map((k) => this.ctx.storage.delete(k)));
       [this.doc, this.base, this.commits, this.secret, this.where, this.onBranch, this.snaps, this.trimmed, this.authors] = [empty(), null, 0, new Set(), null, null, [], 0, new Set()];
       this.gone = [];
@@ -486,7 +486,7 @@ export class FileDurableObject {
       return json({ ok: await done });
     }
     if (req.method === "GET" && route === "commits") {
-      const m: Map<string, Commit> = await this.ctx.storage.list({ prefix: "commit:" });
+      const m = await this.ctx.storage.list<Commit>({ prefix: "commit:" });
       return json([...m.values()].reverse());
     }
     return fail("NoSuchRoute", "not found");
@@ -495,7 +495,7 @@ export class FileDurableObject {
   /** Mark the commit with codeSplitter's id `sha` (or, without one, the newest still waiting) as carried by git's `git`. */
   async learnGit(git: string, sha?: string) {
     for (let n = this.commits; n > 0; n--) {
-      const key = "commit:" + pad10(n), c: Commit | undefined = await this.ctx.storage.get(key);
+      const key = "commit:" + pad10(n), c = await this.ctx.storage.get<Commit>(key);
       if (!c || (!sha && c.git)) return false;
       if (sha && c.sha !== sha) continue;
       await this.ctx.storage.put(key, { ...c, git } satisfies Commit);
@@ -507,7 +507,7 @@ export class FileDurableObject {
 
   async commit(by: string, message?: string) {
     const content = text(this.doc);
-    const prev: Commit | undefined = this.commits ? await this.ctx.storage.get("commit:" + pad10(this.commits)) : undefined;
+    const prev = this.commits ? await this.ctx.storage.get<Commit>("commit:" + pad10(this.commits)) : undefined;
     const commit: Commit = {
       n: this.commits + 1, sha: await sha((prev?.sha ?? "") + "\n" + content), parent: prev?.sha ?? null,
       rev: this.doc.rev, by, at: Date.now(), message: message || "commit",
@@ -591,7 +591,7 @@ export class FileDurableObject {
     };
     let changed = 0, start: string | undefined;
     for (;;) {
-      const m: Map<string, unknown> = await this.ctx.storage.list({ start, limit: OP_PAGE });
+      const m = await this.ctx.storage.list<unknown>({ start, limit: OP_PAGE });
       const hits = [...m].filter(([, v]) => swap(v));
       await Promise.all(hits.map(([k, v]) => this.ctx.storage.put(k, v)));
       changed += hits.length;
@@ -606,7 +606,7 @@ export class FileDurableObject {
     this.doc = (await this.docs.load()) ?? empty();
     this.base = await this.bases.load();
     this.claims.clear(); this.claimOf.clear();
-    for (const c of ((await this.ctx.storage.list({ prefix: "claim:" })) as Map<string, Claim>).values()) this.index(c);
+    for (const c of (await this.ctx.storage.list<Claim>({ prefix: "claim:" })).values()) this.index(c);
     for (const w of this.waits) if (w.who === from) w.who = to;
     return changed;
   }
@@ -1088,7 +1088,7 @@ export class FileDurableObject {
     const out = new Map<string, string>();
     for (const op of ops) {
       if (op.kind !== "set" || this.doc.lines.find((l) => l.id === op.line)?.rev === op.base) continue;
-      const a: Applied | undefined = op.base > this.trimmed ? await this.ctx.storage.get("op:" + pad10(op.base)) : undefined;
+      const a = op.base > this.trimmed ? await this.ctx.storage.get<Applied>("op:" + pad10(op.base)) : undefined;
       const was = a?.line === op.line && a.op.kind !== "delete" ? a.op.text : this.base?.lines.find((l) => l.id === op.line && l.rev === op.base)?.text;
       if (was !== undefined) out.set(`${op.line}@${op.base}`, was);
     }
