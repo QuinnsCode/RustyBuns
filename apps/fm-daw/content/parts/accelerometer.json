@@ -1,0 +1,47 @@
+{
+  "id": "accelerometer",
+  "name": "Accelerometer",
+  "kind": "component",
+  "unit": "transducers",
+  "level": "core",
+  "nephew": "An accelerometer is a tiny weight hanging on springs inside a chip. When you shake or tilt your phone, the weight lags behind or slides to one side, like your body leaning back when a car speeds off, and the chip measures how far it moved.",
+  "pitch": "The accelerometer puts Newton's second law and Hooke's law on a chip students carry in their pockets. It shows how MEMS, mechanical parts carved in silicon, are made and read through capacitance, and it's an easy sensor for real projects: tilt control, gesture instruments, step counting and vibration measurement.",
+  "how": [
+    "Inside, a small block of silicon, the proof mass, is held by thin silicon springs over a fixed frame. When the chip accelerates, the springs must push the mass along with it. By Newton's second law that takes a force, F = m a, and by Hooke's law the springs only push when stretched, x = F / k. So the mass shifts by an amount proportional to the acceleration.",
+    "Gravity looks the same as acceleration to the mass, because both pull it the same way. That's why a resting accelerometer reads 1 g straight up, and why tilting it moves gravity between its axes: the angle can be worked out from how 1 g splits among x, y and z. It's also why a falling phone reads nearly zero.",
+    "The movement is tiny: around ten nanometres per g for a sensor that resonates near 5 kHz. To read it, the mass carries rows of fingers interleaved with fixed fingers, like two combs, forming capacitors. When the mass shifts, one set of gaps narrows and the other widens: a differential capacitor whose change is in femtofarads. An on-chip circuit drives the fingers with a fast square wave and demodulates the imbalance into a voltage.",
+    "The structure is made like a chip, by MEMS processing: layers of silicon are patterned with photolithography and a sacrificial layer underneath is etched away to free the mass and springs. That's why accelerometers cost under a dollar and come with three axes, an ADC and a digital interface in one package.",
+    "The mass and springs have a resonance, typically a few kilohertz, so accelerometers measure well below that. Range is chosen in g: plus or minus 2 g for tilt and gestures, 16 g or more for impacts. Piezoelectric accelerometers, a different type, sense vibration at higher frequencies but can't measure steady tilt."
+  ],
+  "numbers": [
+    { "what": "1 g", "value": "9.81 m/s^2" },
+    { "what": "ADXL335 range", "value": "plus or minus 3 g", "note": "analogue, three axes" },
+    { "what": "ADXL335 sensitivity", "value": "about 300 mV per g at 3 V supply", "note": "ratiometric" },
+    { "what": "ADXL345 ranges", "value": "plus or minus 2, 4, 8 or 16 g", "note": "digital, I2C or SPI" },
+    { "what": "MEMS capacitance changes", "value": "femtofarads" },
+    { "what": "Typical MEMS resonance", "value": "a few kHz" }
+  ],
+  "maths": [
+    { "name": "Spring-mass sensing", "formula": "x = m a / k = a / omega0^2", "means": "m is the proof mass, k the spring stiffness, omega0 = sqrt(k/m) the resonance in radians per second. A higher resonance means less movement per g and a smaller signal." },
+    { "name": "Tilt from gravity", "formula": "angle = atan2(ax, sqrt(ay^2 + az^2))", "means": "When still, the readings are just gravity's components; their ratios give the tilt." },
+    { "name": "Analogue reading to g", "formula": "a = (Vout - V0g) / S", "means": "V0g is the output at zero g, about half the supply; S the sensitivity in volts per g." }
+  ],
+  "sound": "Accelerometers turn motion into music control: tilt a controller to sweep a filter, shake it for a tremolo, map a dancer's gestures to MIDI. Phone instrument apps use them constantly. In audio engineering, accelerometers on a speaker cabinet or a guitar body measure vibration, and a contact accelerometer is a cousin of the piezo pickup.",
+  "lab": "Wire an ADXL335 or ADXL345 breakout to a microcontroller and print the three axes. Lay it flat and read about 1 g on z; turn it on each side and watch 1 g move to x and y. Drop it a few centimetres onto a cushion and catch the near-zero reading as it falls. Then map the tilt to a MIDI control change and sweep a synth's cutoff by tilting your hand.",
+  "mistakes": [
+    "An accelerometer at rest doesn't read zero; it reads 1 g from gravity.",
+    "It can't tell gravity from acceleration; that's why phones combine it with a gyroscope.",
+    "It doesn't measure speed or position directly; integrating its noise twice makes position drift quickly.",
+    "More range isn't better for gentle motion: a plus or minus 16 g setting gives coarser steps for tilt.",
+    "A piezo vibration sensor is not a tilt sensor: it can't sense steady acceleration."
+  ],
+  "examples": ["ADXL335", "ADXL345", "LIS3DH", "MPU-6050 (with gyro)", "BMI160", "MMA8452Q"],
+  "needs": ["capacitor", "integrated-circuit"],
+  "lessons": ["capacitors-rc", "adc-dac", "microcontroller", "firmware", "midi"],
+  "sources": [
+    { "title": "SparkFun: Accelerometer Basics", "href": "https://learn.sparkfun.com/tutorials/accelerometer-basics" },
+    { "title": "SparkFun: ADXL345 Hookup Guide", "href": "https://learn.sparkfun.com/tutorials/adxl345-hookup-guide" },
+    { "title": "Wikipedia: Accelerometer", "href": "https://en.wikipedia.org/wiki/Accelerometer" },
+    { "title": "Wikipedia: Microelectromechanical systems", "href": "https://en.wikipedia.org/wiki/Microelectromechanical_systems" }
+  ]
+}

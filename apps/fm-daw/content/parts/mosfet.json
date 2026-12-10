@@ -1,0 +1,49 @@
+{
+  "id": "mosfet",
+  "name": "MOSFET",
+  "kind": "component",
+  "unit": "semis",
+  "level": "core",
+  "nephew": "A MOSFET is a light switch you flip with static electricity. Bring a charge near the gate, like a balloon rubbed on your hair near a wall, and it pulls a path for electrons open in the silicon underneath. Take the charge away and the path disappears. No current goes into the switch to hold it.",
+  "pitch": "The MOSFET is the most manufactured device in history: every phone, computer and digital audio chip is billions of them. Students who understand its insulated gate, its threshold and its on-resistance understand logic, memory, class-D amplifiers and power switching. It's also where the capacitor and the semiconductor meet.",
+  "how": [
+    "Take p-type silicon and put two islands of heavily doped n-type in it, the source and the drain. Between them, cover the silicon with a very thin layer of silicon dioxide, glass, and put a conducting gate on top. Metal-oxide-semiconductor: that's the name. With no gate voltage, there are two back-to-back pn junctions between source and drain, and almost no current flows.",
+    "Make the gate positive. It is one plate of a capacitor, and the silicon is the other. The field pushes holes away from the surface, then, past a threshold voltage, pulls enough electrons to the surface to make a thin layer that behaves like n-type silicon: an inversion layer. That layer connects source to drain, and current flows. This is an enhancement-mode n-channel MOSFET, off at zero gate volts.",
+    "Because the gate is insulated by glass, it draws no steady current at all, only a brief pulse to charge its capacitance. That's the big win over the BJT. In a chip, gates are tiny and charge in picoseconds; in a power MOSFET the gate holds nanocoulombs, and a dedicated driver chip pushes amps for nanoseconds to switch it fast.",
+    "Below the threshold, current is tiny and falls exponentially. Just above it, with a small drain voltage, the channel is a resistor whose value the gate sets. With a larger drain voltage, the channel pinches off near the drain and the current saturates, following roughly a square law of how far the gate is above threshold. In short modern transistors, this square law is only a first approximation.",
+    "Power MOSFETs are built vertically, with many thousands of cells in parallel, to reach on-resistances of milliohms. Their structure includes a body diode from source to drain that conducts in reverse, which is useful in bridges and motor drives. Heat raises their on-resistance, so parallel MOSFETs tend to share current, unlike BJTs.",
+    "The thin gate oxide is fragile. A static spark of a few thousand volts from a finger, harmless to you, can punch through it. Chips include protection diodes on every pin; discrete MOSFETs often don't, so handle them on an antistatic mat. Exceeding the rated gate-to-source voltage, often 20 V, kills the part even with no current flowing."
+  ],
+  "numbers": [
+    { "what": "BS170 threshold", "value": "0.8 to 3 V" },
+    { "what": "BS170 limits", "value": "60 V, 500 mA" },
+    { "what": "2N7000 on-resistance", "value": "5 ohms max", "note": "at 10 V gate" },
+    { "what": "IRLZ44N on-resistance", "value": "about 25 milliohms at 5 V gate", "note": "logic-level, 55 V" },
+    { "what": "Typical gate voltage limit", "value": "plus or minus 20 V" },
+    { "what": "Steady gate current", "value": "essentially zero", "note": "picoamps to nanoamps of leakage" }
+  ],
+  "maths": [
+    { "name": "Saturation current (long channel)", "formula": "ID = (1/2) k (VGS - Vt)^2", "means": "k depends on the oxide, the carrier mobility and the channel's width over length. Twice as far above threshold gives four times the current." },
+    { "name": "On-state loss", "formula": "P = I^2 RDS(on)", "means": "10 A through 25 milliohms is 2.5 W: on-resistance matters more than anything in a power switch." },
+    { "name": "Gate charging", "formula": "t = Qg / Igate", "means": "A gate needing 40 nC, driven with 1 A, switches in about 40 ns; driven from a 10 mA logic pin, it takes 4 us." },
+    { "name": "Transconductance (saturation)", "formula": "gm = k (VGS - Vt) = 2 ID / (VGS - Vt)", "means": "Lower than a BJT's IC / VT at the same current, which is why MOSFET gain stages need more current for the same gain." }
+  ],
+  "sound": "MOSFETs are the switches in class-D amplifiers, which run at hundreds of kilohertz and filter the result into a speaker; nearly every powered speaker and phone uses one. Lateral MOSFETs drive some high-end analog power amps. In pedals, small MOSFETs act as soft clippers and gain stages, and as the reverse-polarity protection on power inputs. Every DSP, codec and microcontroller in a modern rig is built from billions of them.",
+  "lab": "Wire a 2N7000 or BS170 as a switch on 9 V: an LED with a 1 kilohm resistor from 9 V to the drain, source to ground, and the gate through 10 kilohms to a pot wiper across 9 V. Turn slowly and note where the LED starts to glow: that is near the threshold. Then take the pot away, touch the gate wire with one finger and a 9 V terminal with another, and see it switch from the tiny charge alone; a 1 megohm gate-to-ground resistor stops it floating.",
+  "mistakes": [
+    "A MOSFET's gate takes no steady current, but it is a capacitor, and fast switching needs large brief currents.",
+    "The threshold voltage is where it starts to conduct, not where it is fully on; check RDS(on) at your actual gate voltage.",
+    "A 5 V or 3.3 V logic pin won't fully turn on a standard MOSFET rated at 10 V gate; use a logic-level part.",
+    "Floating gates are dangerous: an unconnected gate can drift on, and a static zap can destroy the oxide.",
+    "The body diode means a MOSFET conducts backwards whatever the gate does."
+  ],
+  "examples": ["2N7000", "BS170", "BS250 (P-channel)", "IRLZ44N (logic level)", "IRF540N", "IRF9540N (P-channel)", "AO3400 (SMD)", "IRFZ44N"],
+  "needs": ["jfet", "capacitor", "diode"],
+  "lessons": ["fet", "pn-junction", "power-amp-classes", "rails-heat"],
+  "sources": [
+    { "title": "onsemi BS170 datasheet", "href": "https://www.onsemi.com/pdf/datasheet/bs170-d.pdf" },
+    { "title": "onsemi 2N7000 datasheet", "href": "https://www.onsemi.com/pdf/datasheet/2n7000-d.pdf" },
+    { "title": "MIT OCW 6.012 Microelectronic Devices and Circuits", "href": "https://ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2005/" },
+    { "title": "Wikipedia: MOSFET", "href": "https://en.wikipedia.org/wiki/MOSFET" }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "id": "jfet",
+  "name": "JFET (junction field-effect transistor)",
+  "kind": "component",
+  "unit": "semis",
+  "level": "core",
+  "nephew": "A JFET is a garden hose you squeeze shut with a voltage instead of your hand. Water flows freely when you leave it alone, and the harder you press, the narrower the hose gets, until the flow stops. Pressing takes no water at all, only force.",
+  "pitch": "The JFET introduces the field effect: controlling current with an electric field rather than a current, which leads straight to the MOSFET and every chip. It is also an audio workhorse, buffering guitars and microphones with almost no load, and its gentle square-law curve is why JFET stages are often described as sounding tube-like.",
+  "how": [
+    "An n-channel JFET is a bar of n-type silicon, the channel, with a contact at each end called the source and the drain. Along the sides is p-type silicon, the gate, forming a pn junction with the channel. Current flows from drain to source through the channel, carried by electrons, so the JFET uses only one kind of carrier.",
+    "The gate junction is always kept reverse biased: the gate is held at or below the source voltage. A reverse-biased junction grows a depletion region with no free carriers, and that region eats into the channel from the sides. The more negative the gate, the wider the depletion region and the narrower the conducting channel, so the resistance from drain to source rises.",
+    "With the gate at the same voltage as the source the channel is widest, and the current is called IDSS, the most it will normally pass. At a gate voltage called the pinch-off or cutoff voltage, VP or VGS(off), the depletion regions meet and the current falls to almost zero. In between, the drain current follows a square law of the gate voltage.",
+    "Because the gate is a reverse-biased junction, it draws almost no current: picoamps to nanoamps. That gives a JFET an input resistance of hundreds of megohms or more, which is why it is used to buffer high-impedance sources like piezo pickups, guitar pickups and condenser microphone capsules.",
+    "JFETs are depletion-mode parts: they are on with zero gate voltage and you turn them off. That makes the simplest self-biased amplifier possible: a source resistor raises the source above the grounded gate, which turns the gate negative relative to the source automatically. It also makes the JFET a handy voltage-controlled resistor at small drain voltages, used in phasers, compressors and oscillator level control.",
+    "The catch is spread. IDSS and VP vary several times over between parts of the same type: the 2N5457 lists IDSS from 1 to 5 mA and a cutoff from about -0.5 to -6 V. Pedal builders sort or trim each JFET's bias by hand, and many classic parts like the 2N5457 and J201 are now made only in surface-mount packages."
+  ],
+  "numbers": [
+    { "what": "2N5457 IDSS", "value": "1 to 5 mA" },
+    { "what": "2N5457 cutoff voltage", "value": "-0.5 to -6 V" },
+    { "what": "J201 IDSS", "value": "0.2 to 1 mA", "note": "low-current part loved by pedal builders" },
+    { "what": "Gate leakage", "value": "picoamps to a few nanoamps" },
+    { "what": "Input resistance", "value": "hundreds of megohms and up" }
+  ],
+  "maths": [
+    { "name": "Square law", "formula": "ID = IDSS (1 - VGS / VP)^2", "means": "ID is drain current, VGS the gate-to-source voltage, VP the pinch-off voltage (negative for an n-channel). At VGS = VP/2, the current is a quarter of IDSS." },
+    { "name": "Transconductance", "formula": "gm = gm0 (1 - VGS / VP), with gm0 = 2 IDSS / |VP|", "means": "How much drain current changes per volt at the gate; typically a few mA per volt, well below a BJT at the same current." },
+    { "name": "Self-bias", "formula": "VGS = -ID RS", "means": "A source resistor sets its own negative gate voltage; solve with the square law for the operating point." },
+    { "name": "Common-source gain", "formula": "Av = -gm RD", "means": "With RD = 4.7 kilohms and gm = 3 mA/V, the gain is about 14." }
+  ],
+  "sound": "Many pedal buffers and boosters are one JFET: it presents a guitar with a megohm-level load so the treble survives a long cable. Inside nearly every electret and many studio condenser mics a JFET turns the capsule's tiny charge signal into something a cable can carry. Phasers have used JFETs as the voltage-controlled resistors in their all-pass stages, and the TL072 op-amp found in countless pedals and synths has JFET inputs.",
+  "lab": "Build a JFET source follower on 9 V: 2N5457 or J201 drain to 9 V, source through a 4.7 kilohm resistor to ground, gate to ground through 1 megohm, 100 nF in and out. Measure the source voltage: that number tells you this particular JFET's bias. Try three parts from the same bag and compare. Then turn it into a booster with a 4.7 kilohm drain resistor and a 10 uF cap across the source resistor, and play a guitar through it.",
+  "mistakes": [
+    "A JFET is on with zero gate voltage; you need a negative gate (n-channel) to turn it down.",
+    "Forward biasing the gate junction ruins the high input resistance and can damage the part; keep the gate below the source.",
+    "Two JFETs with the same part number are not interchangeable without checking their bias; the spread is several times over.",
+    "A JFET is not a MOSFET: its gate is a pn junction, not an insulated plate.",
+    "Source and drain are often nearly symmetric, but the datasheet pinout still matters, and pinouts differ between packages."
+  ],
+  "examples": ["2N5457", "J201", "2N5458", "MPF102", "J113", "2SK170 (low noise)", "LSK170", "MMBF5457 (SMD)", "BF245"],
+  "needs": ["diode", "bjt"],
+  "lessons": ["fet", "pn-junction", "buffers-gain", "pedal-floor"],
+  "sources": [
+    { "title": "onsemi MMBF5457 JFET datasheet", "href": "https://www.onsemi.com/pdf/datasheet/mmbf5457-d.pdf" },
+    { "title": "Wikipedia: JFET", "href": "https://en.wikipedia.org/wiki/JFET" },
+    { "title": "MIT OCW 6.012 Microelectronic Devices and Circuits", "href": "https://ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2005/" },
+    { "title": "SparkFun: Transistors", "href": "https://learn.sparkfun.com/tutorials/transistors" }
+  ]
+}

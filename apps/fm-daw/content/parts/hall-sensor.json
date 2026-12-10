@@ -1,0 +1,46 @@
+{
+  "id": "hall-sensor",
+  "name": "Hall-effect sensor",
+  "kind": "component",
+  "unit": "transducers",
+  "level": "core",
+  "nephew": "A Hall sensor feels magnets without touching them. Electrons running through a thin chip get shoved sideways by a magnet, like swimmers drifting across a river in a current, and they pile up on one side. That pile-up is a voltage that tells you a magnet is near.",
+  "pitch": "The Hall effect is the Lorentz force made measurable, and it famously proves that the carriers in p-type silicon behave as positive charges. The same physics makes a cheap, contactless sensor used in motors, current meters, phones, keyboards and pedals, a part students can wire up in minutes and reason about from first principles.",
+  "how": [
+    "Pass a current along a thin, flat strip of conductor and put a magnetic field through its face. Each moving charge feels the Lorentz force, F = q v B, sideways across the strip. Charges drift to one edge until the electric field from their own pile-up pushes back just as hard. The voltage across the strip's width at that balance is the Hall voltage.",
+    "The Hall voltage is V = I B / (n q t), where n is the density of carriers and t the strip's thickness. In metals n is enormous, so the voltage is nanovolts. Semiconductors have far fewer carriers, so the same current makes a far bigger voltage. That's why Hall sensors are made of doped silicon, or of gallium arsenide and indium antimonide for high sensitivity.",
+    "The sign of the Hall voltage shows the sign of the carriers. In p-type material it comes out reversed, as if positive charges were moving. This was historic evidence that holes behave like real positive carriers, and Hall measurements are still how labs measure doping and mobility in new semiconductors.",
+    "Even in silicon the raw signal is small, microvolts to millivolts, and it drifts with temperature and stress. So a Hall sensor chip includes the plate, a current source, an amplifier, often chopper stabilisation to cancel offset, and then either an analogue output proportional to the field or a comparator that gives a clean on or off.",
+    "Switch types come as unipolar (on near one magnetic pole), omnipolar (either pole) and latches (on with one pole, off only with the other). Latches sense the rotor magnets in brushless motors, which is how a computer fan knows when to switch its coils. Linear types measure fields and, wrapped around a current-carrying conductor, measure current without touching it."
+  ],
+  "numbers": [
+    { "what": "Earth's magnetic field", "value": "about 25 to 65 uT" },
+    { "what": "Small neodymium magnet at its surface", "value": "a few hundred mT" },
+    { "what": "Gauss to tesla", "value": "1 mT = 10 gauss" },
+    { "what": "ACS712 sensitivity (5 A version)", "value": "185 mV/A" },
+    { "what": "Switch trip point, typical", "value": "a few mT to tens of mT" }
+  ],
+  "maths": [
+    { "name": "Hall voltage", "formula": "VH = I B / (n q t)", "means": "I is the current, B the field, n the carrier density, q the electron charge, t the thickness. Fewer carriers and a thinner plate give more voltage." },
+    { "name": "Lorentz force", "formula": "F = q (E + v x B)", "means": "The magnetic part pushes moving charges sideways; at balance the Hall field E exactly cancels it." },
+    { "name": "Linear sensor output", "formula": "Vout = Vq + S B", "means": "Vq is the output at zero field, often half the supply, S the sensitivity in mV per mT." }
+  ],
+  "sound": "Hall sensors are the contactless way to turn motion into a control signal: some expression pedals, pitch and mod wheels, and joysticks use a magnet and a Hall chip so there's no pot wiper to wear out and crackle. They also commutate the brushless motors in turntables and fans, and current sensors built on them protect amplifiers and power supplies.",
+  "lab": "Power a TI DRV5053 or an SS49E linear Hall sensor from 5 V and read its output with a meter or a microcontroller's ADC: about half the supply with no magnet. Bring a fridge magnet close, flip it, and see the voltage rise or fall. Measure the output versus distance and plot it. Then map the reading to a MIDI control change and you have a contactless expression control.",
+  "mistakes": [
+    "A Hall sensor measures magnetic field, not distance; the reading depends on the magnet as much as on where it is.",
+    "Hall sensors don't need a moving magnet; they read steady fields, unlike a coil pickup, which only senses changes.",
+    "A unipolar switch ignores the other pole; turn the magnet around if it doesn't trigger.",
+    "Metals do show a Hall effect, just millions of times weaker than doped semiconductors.",
+    "A phone's compass isn't always a Hall sensor; many use magnetoresistive sensors."
+  ],
+  "examples": ["DRV5053 (linear)", "DRV5055 (linear, ratiometric)", "SS49E (linear)", "DRV5032 (low-power switch)", "A3144 (switch)", "US1881 (latch)", "ACS712 (current sensor)"],
+  "needs": ["charge-and-field", "conductors-insulators", "diode"],
+  "lessons": ["doping", "voltage-current", "adc-dac", "microcontroller", "midi"],
+  "sources": [
+    { "title": "Wikipedia: Hall effect", "href": "https://en.wikipedia.org/wiki/Hall_effect" },
+    { "title": "Texas Instruments DRV5053 analog Hall sensor datasheet", "href": "https://www.ti.com/lit/ds/symlink/drv5053.pdf" },
+    { "title": "OpenStax University Physics 2, 11.6 The Hall Effect", "href": "https://openstax.org/books/university-physics-volume-2/pages/11-6-the-hall-effect" },
+    { "title": "Wikipedia: Hall effect sensor", "href": "https://en.wikipedia.org/wiki/Hall_effect_sensor" }
+  ]
+}
