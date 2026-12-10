@@ -41,10 +41,11 @@ const KEY = "qbuilder:v1";
 const Saved = obj({
   pedal: or(str(12), "fuzz"),
   probe: or(rec(str(400), 16), {}),
+  mode: or(str(12), "circuit"),
 });
 const S = (() => {
   try { return check(Saved, JSON.parse(localStorage.getItem(KEY) ?? "{}")) ?? check(Saved, {}); } catch { return check(Saved, {}); }
-})() ?? { pedal: "fuzz", probe: {} };
+})() ?? { pedal: "fuzz", probe: {}, mode: "circuit" };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* not kept, fine */ } };
 
 const TSX = import.meta.glob<string>("../../circuits/*.tsx", { query: "?raw", import: "default" });
@@ -90,7 +91,7 @@ const scopeRead = h("p", "qb-read");
 const netList = h("div", "qb-nets");
 netList.setAttribute("role", "radiogroup"); netList.setAttribute("aria-label", "The net the scope is on");
 const scope = h("section", "qb-card", h("div", "qb-card-top", icon("activity", 16), h("span", "qb-card-title", "Scope"), scopeTitle), canvas, scopeRead,
-  h("p", "qb-hint", "Click a trace on the schematic, or a net here:"), netList);
+  h("p", "qb-hint", "Pick a net here, or click a trace on the Circuit tab:"), netList);
 
 const retestBtn = h("button", "qb-btn", icon("repeat", 16), "Remake and retest");
 retestBtn.type = "button";
@@ -122,7 +123,7 @@ const undoAll = h("button", "qb-btn", icon("rotate-ccw", 16), "Stock circuit");
 undoAll.type = "button";
 undoAll.addEventListener("click", () => showEditWhy(setEdits([])));
 const circuit = h("section", "qb-card", h("div", "qb-card-top", icon("split", 16), h("span", "qb-card-title", "Change the circuit")),
-  h("p", "qb-hint", "Add a part between two nets (From starts on the scope's net: click a trace), take one off, or move an end. The schematic is redrawn with your changes, which are also listed here."),
+  h("p", "qb-hint", "Add a part between two nets (From starts on the scope's net: pick one on Signal, or click a trace on Circuit), take one off, or move an end. The schematic is redrawn with your changes, which are also listed here."),
   h("div", "qb-add", addKind, addValue, addFrom, h("span", "qb-dim", "to"), addTo, addBtn), editWhy, editList, undoAll,
   h("details", "qb-wiring", h("summary", "", "Parts and wiring"), partList));
 
@@ -152,7 +153,46 @@ const build = h("section", "qb-card", h("div", "qb-card-top", icon("circuit-boar
 const sheetEl = h("section", "qb-print");
 sheetEl.setAttribute("aria-hidden", "true");
 
-app.append(head, h("div", "qb-body", board.el, h("aside", "qb-side", scope, circuit, remake, build)));
+// The modes: a rail of tabs on the left, and only the picked one on the right, so it has the whole width (a row of
+// tabs above it on a phone). Remake sits with the PCB: a changed circuit is remade, then routed and ordered.
+const MODES = [
+  { id: "signal", label: "Signal", icon: "activity", panels: [scope] },
+  { id: "circuit", label: "Circuit", icon: "workflow", panels: [board.el] },
+  { id: "edit", label: "Edit", icon: "split", panels: [circuit] },
+  { id: "pcb", label: "PCB", icon: "circuit-board", panels: [build, remake] },
+] as const;
+type Mode = (typeof MODES)[number]["id"];
+const isMode = (m: string): m is Mode => MODES.some((x) => x.id === m);
+let mode: Mode = isMode(S.mode) ? S.mode : "circuit";
+const modeTabs = MODES.map((m) => {
+  const b = h("button", "qb-mode", icon(m.icon, 18), h("span", "", m.label));
+  b.type = "button"; b.dataset.mode = m.id; b.id = `qb-tab-${m.id}`;
+  b.setAttribute("role", "tab"); b.setAttribute("aria-controls", `qb-panel-${m.id}`);
+  b.addEventListener("click", () => setMode(m.id));
+  return b;
+});
+const rail = h("nav", "qb-rail", ...modeTabs);
+rail.setAttribute("role", "tablist"); rail.setAttribute("aria-label", "Mode"); rail.setAttribute("aria-orientation", "vertical");
+const modePanels = MODES.map((m) => {
+  const p = h("div", `qb-panel qb-panel-${m.id}`, ...m.panels);
+  p.id = `qb-panel-${m.id}`; p.setAttribute("role", "tabpanel"); p.setAttribute("aria-labelledby", `qb-tab-${m.id}`);
+  return p;
+});
+function setMode(m: Mode): void {
+  mode = m; S.mode = m; save();
+  modeTabs.forEach((b, i) => { const on = MODES[i]!.id === m; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
+  modePanels.forEach((p, i) => { p.hidden = MODES[i]!.id !== m; });
+  if (m === "signal") draw();
+}
+rail.addEventListener("keydown", (e) => {
+  const step = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
+  if (!step) return;
+  e.preventDefault();
+  const i = (MODES.findIndex((x) => x.id === mode) + step + MODES.length) % MODES.length;
+  setMode(MODES[i]!.id); modeTabs[i]!.focus();
+});
+
+app.append(head, h("div", "qb-body", rail, h("div", "qb-stage", ...modePanels)));
 document.body.append(app, sheetEl);
 
 // ---- the bench thread ----
@@ -493,6 +533,7 @@ function paint(): void {
 }
 
 addEventListener("resize", () => draw());
+setMode(mode);
 pick(pedal);
 
 // A part swapped or a knob turned on Q Amp, or the circuit changed on another Q Builder: this pedal's board and scope follow. Q Amp saves its whole
@@ -516,7 +557,7 @@ Object.assign(window, {
     partsLooks,
     /** The pedal, its knob and parts, the nets, the scope's net and how it swings, and the last retest. */
     state: () => ({
-      pedal, drive: drive(), swaps: swaps(), edits: edits(), changes: changes(def().board, swaps(), edits()), busy: busy > 0 || retesting, playing: !!src, why,
+      pedal, mode, drive: drive(), swaps: swaps(), edits: edits(), changes: changes(def().board, swaps(), edits()), busy: busy > 0 || retesting, playing: !!src, why,
       nets: nets.map((n) => ({ key: n.key, label: n.label, node: n.node })),
       probe: probe && { key: probe.key, label: probe.label, node: probe.node },
       swing: wave?.swing ?? null, retest: result, files: [...files.querySelectorAll("a")].map((a) => a.download),
@@ -530,6 +571,8 @@ Object.assign(window, {
     /** The Gerbers zip the button saves: its name and the files in it. */
     gerbers: () => { const z = gerberZip(); return { name: z.name, files: gerbers(kit) }; },
     pick: (id: string) => { if (isBuilderPedal(id)) pick(id); return isBuilderPedal(id); },
+    /** Shows one mode: "signal", "circuit", "edit" or "pcb". False for any other. */
+    mode: (m: string) => { if (isMode(m)) setMode(m); return isMode(m); },
     drive: setDrive,
     /** A socket's part: a clipper (silicon, germanium, led, mosfet, none) or a step ("0.47", "2.2"); null puts the stock part back. "" when it took. */
     swap: (socket: string | null, choice: string | null) => swap(socket, choice),
