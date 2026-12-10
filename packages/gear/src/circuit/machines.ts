@@ -348,6 +348,54 @@ const BBD_MODES: Record<BbdMode, { stages: number; ms: [number, number]; lfoHz: 
   delay: { stages: 4096, ms: [60, 330], lfoHz: [0.3, 0.3], feedback: 0, wet: 0.6, filterHz: 3200 },
 };
 
+/** One bucket-brigade chip off its datasheet. */
+export type BbdChip = {
+  /** Its stages: the delay is stages / (2 · clock). */
+  stages: number;
+  /** The clock it is rated for, Hz: [least, most]. */
+  clockHz: [number, number];
+  /** The input, V rms, at which the datasheet quotes its distortion, and that distortion (0.025 is 2.5%). */
+  swing: [number, number];
+  /** Where it runs out of swing, V: the knee of a tanh, `knee · tanh(v / knee)`, with that distortion at that input. */
+  knee: number;
+  /** Its output noise, V rms (A-weighted, at a 100 kHz clock where the sheet says). */
+  noise: number;
+};
+
+/** A tanh's knee from one datasheet point: a sine of `rms` volts comes out with `thd` (third harmonic ≈ (peak / knee)² / 12). */
+export const bbdKnee = (rms: number, thd: number) => (rms * Math.SQRT2) / Math.sqrt(12 * thd);
+
+const chip = (stages: number, clockHz: [number, number], swing: [number, number], knee: number, noise: number): BbdChip =>
+  ({ stages, clockHz, swing, knee, noise });
+/** The 5 to 9 V chips: 2.5% at 0.36 V rms (Coolaudio's sheets, and Panasonic's for the MN32xx they copy). */
+const LOW: [number, number] = [0.36, 0.025];
+/** The 15 V chips: 0.5% at 0.78 V rms (Panasonic's MN3005, MN3007, MN3008). */
+const HIGH: [number, number] = [0.78, 0.005];
+
+/**
+ * Bucket-brigade chips by part number, from their datasheets. A board's chip part number picks the row
+ * (`bbdChip`). Knees are `bbdKnee` of the swing, rounded to the hundredth.
+ */
+export const BBD_CHIPS = {
+  MN3204: chip(512, [10e3, 200e3], LOW, 0.93, 0.25e-3),
+  MN3007: chip(1024, [10e3, 100e3], HIGH, 4.5, 0.078e-3),
+  MN3207: chip(1024, [10e3, 200e3], LOW, 0.93, 0.25e-3),
+  V3207D: chip(1024, [10e3, 200e3], LOW, 0.93, 0.25e-3),
+  MN3008: chip(2048, [10e3, 100e3], HIGH, 4.5, 0.078e-3),
+  V3208D: chip(2048, [10e3, 100e3], LOW, 0.93, 0.25e-3),
+  MN3005: chip(4096, [10e3, 100e3], HIGH, 4.5, 0.025e-3),
+  MN3205: chip(4096, [10e3, 100e3], LOW, 0.93, 0.35e-3),
+  V3205D: chip(4096, [10e3, 100e3], LOW, 0.93, 0.35e-3),
+} satisfies Record<string, BbdChip>;
+export type BbdPart = keyof typeof BBD_CHIPS;
+
+const isBbdPart = (p: string): p is BbdPart => Object.hasOwn(BBD_CHIPS, p);
+/** The chip on a board by its part number ("V3207D", "mn3207"), or undefined if the table hasn't got it. */
+export function bbdChip(part: string): BbdChip | undefined {
+  const p = part.trim().toUpperCase();
+  return isBbdPart(p) ? BBD_CHIPS[p] : undefined;
+}
+
 /**
  * The chip itself: `n` buckets (half its stages: each clock period moves a
  * sample two stages), one step down per clock tick. Each tick samples the input
@@ -364,6 +412,8 @@ export class Brigade {
   private prevIn = 0;
   private readonly rand = mulberry32(7);
   constructor(private n: number, most = n) { this.buckets = new Float64Array(most); }
+  /** A chip from the table (`BBD_CHIPS`): half its stages as buckets. */
+  static of(chip: BbdChip): Brigade { return new Brigade(chip.stages / 2); }
   /** Another chip's length, emptied (what it held is gone). */
   resize(n: number) { this.n = n; this.buckets.fill(0); }
   /** One output sample: `u` in, `ticks` clock ticks in this sample's time (the clock over the sample rate). */
