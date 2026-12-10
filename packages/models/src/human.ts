@@ -233,8 +233,8 @@ interface TubeOptions {
   ownGrain?: number;
   /** 0 to 1: crowds the points toward the front, for a face. */
   front?: number;
-  /** Over `from`, rings every `step` instead: a neck, whose muscles are finer than a chest. */
-  fine?: { from: number; step: number };
+  /** Over `from`, rings every `step` of `seg` points instead: a neck, whose muscles are finer than a chest. */
+  fine?: { from: number; step: number; seg: number };
 }
 
 class Builder {
@@ -275,17 +275,17 @@ class Builder {
     }
     for (const c of cuts) at.push([c, c - 1e-5], [c, c + 1e-5]);
     at.sort((a, b) => a[1] - b[1]);
-    const rings: { y: number; r: Ring; scale: number }[] = at.map(([y, s]) => {
+    const rings: { y: number; r: Ring; scale: number; n: number }[] = at.map(([y, s]) => {
       const r = sample(ctl, y);
       o.shape?.(r, s);
-      return { y, r, scale: 1 };
+      return { y, r, scale: 1, n: o.fine && y >= mid ? o.fine.seg : o.seg };
     });
-    const dome = (end: { y: number; r: Ring }, tall: number, dir: number) => {
+    const dome = (end: { y: number; r: Ring; n: number }, tall: number, dir: number) => {
       const out: typeof rings = [];
       const n = clamp(Math.round(tall / o.step), 3, 9);
       for (let i = 1; i <= n; i++) {
         const a = (i / (n + 1)) * (Math.PI / 2);
-        out.push({ y: end.y + dir * tall * Math.sin(a), r: end.r, scale: Math.cos(a) });
+        out.push({ y: end.y + dir * tall * Math.sin(a), r: end.r, scale: Math.cos(a), n: end.n });
       }
       return out;
     };
@@ -293,29 +293,32 @@ class Builder {
     const all = [...(o.capBottom ? dome(first, o.capBottom, -1).reverse() : []), ...rings, ...(o.capTop ? dome(last, o.capTop, 1) : [])];
     const p = new THREE.Vector3(), start: number[] = [];
     const k = o.front ?? 0;
-    for (const { y, r, scale } of all) {
+    for (const { y, r, scale, n } of all) {
       start.push(this.pos.length / 3);
       const zc = (r.f + r.b) / 2, zd = ((r.f - r.b) / 2) * scale, e = 2 / r.p;
-      for (let j = 0; j < o.seg; j++) {
-        const u = (j / o.seg) * Math.PI * 2, t = u + k * Math.cos(u);
+      for (let j = 0; j < n; j++) {
+        const u = (j / n) * Math.PI * 2, t = u + k * Math.cos(u);
         const c = Math.cos(t), s = Math.sin(t);
         p.set(r.x + r.w * scale * Math.sign(c) * Math.abs(c) ** e, y, zc + zd * Math.sign(s) * Math.abs(s) ** e);
         this.add(p, y, t, o);
       }
     }
+    // Two rings of as many points are joined in quads; where the count changes, whichever ring's next point comes
+    // first round the tube steps on, in a triangle.
     for (let i = 0; i + 1 < all.length; i++) {
-      for (let j = 0; j < o.seg; j++) {
-        const a = start[i]! + j, c = start[i]! + ((j + 1) % o.seg), b2 = start[i + 1]! + j, d = start[i + 1]! + ((j + 1) % o.seg);
-        this.idx.push(a, b2, c, c, b2, d);
+      const na = all[i]!.n, nb = all[i + 1]!.n, A = (j: number) => start[i]! + (j % na), B = (j: number) => start[i + 1]! + (j % nb);
+      for (let ja = 0, jb = 0; ja < na || jb < nb;) {
+        if (jb >= nb || (ja < na && (ja + 1) / na <= (jb + 1) / nb)) { this.idx.push(A(ja), B(jb), A(ja + 1)); ja++; }
+        else { this.idx.push(A(ja), B(jb), B(jb + 1)); jb++; }
       }
     }
     // The ends: a point in the middle, fanned to the last ring.
     for (const [ring, dir, tall] of [[all[0]!, -1, o.capBottom ?? 0], [all.at(-1)!, 1, o.capTop ?? 0]] as const) {
-      const s = ring === all[0] ? start[0]! : start.at(-1)!;
+      const s = ring === all[0] ? start[0]! : start.at(-1)!, n = ring.n;
       const y = ring.scale < 1 ? (dir < 0 ? first.y - tall : last.y + tall) : ring.y;
       const c = this.add(p.set(ring.r.x, y, (ring.r.f + ring.r.b) / 2), y, Math.PI / 2, o);
-      for (let j = 0; j < o.seg; j++) {
-        const a = s + j, b2 = s + ((j + 1) % o.seg);
+      for (let j = 0; j < n; j++) {
+        const a = s + j, b2 = s + ((j + 1) % n);
         if (dir < 0) this.idx.push(c, a, b2); else this.idx.push(c, b2, a);
       }
     }
@@ -453,7 +456,7 @@ function buildMesh(d: Dims, b: Build, o: Outfit, face: Face): THREE.BufferGeomet
     p.set(r.x + (r.w + out) * Math.sign(c) * Math.abs(c) ** e, y, (f + bk) / 2 + ((f - bk) / 2) * Math.sign(sn) * Math.abs(sn) ** e);
   };
   m.tube(torsoCtl, {
-    seg: fur ? 20 : 32, step: 0.022 * k, capBottom: 0.05 * k, fine: fur ? undefined : { from: collar - dip - 0.02 * k, step: 0.006 * k },
+    seg: 20, step: 0.022 * k, capBottom: 0.05 * k, fine: fur ? undefined : { from: collar - dip - 0.02 * k, step: 0.006 * k, seg: 32 },
     cuts: fur ? [] : [hem, collar, collarTop, ...(tucked ? [beltLo, beltHi] : []), ...(o.stripe ? [stripeLo, stripeHi] : [])],
     shape: (r, y) => {
       if (fur) return pad(r, y < t.neckTop.y - 0.02 ? top.thick : 0.012);

@@ -17,8 +17,9 @@ still: the figures look about since #7660, so without it BEFORE and NOW caught t
   neck's muscle.
 - **A neckline that dips.** A tee's collar sits 6 cm lower at the front than at the nape (a shirt's 5, a puffer's 1.2),
   so the throat shows. The collar's rings stay whole and are slid down, so its edge stays crisp.
-- **Finer rings on the neck.** The neck has rings every 6 mm, not 2.2 cm, and the body has 32 points round it, not 20.
-  This adds 2,016 triangles (25,148 to 27,164 on the shot figure).
+- **Finer rings on the neck.** The neck has rings every 6 mm, not 2.2 cm, and 32 points round it, not 20. The torso
+  under it keeps its 20 points, and the tube joins the two counts. This adds 1,200 triangles (25,148 to 26,348 on the
+  shot figure).
 
 A fresh blind judge (A/B, told to be harsh): BEFORE 2.7, NOW 3.0. Half the gain is +0.15, so the score goes from 3.4
 to 3.5 (rounded down). NOW's neck "flows down into a wide scoop neckline … a trapezius-like slope into the shoulders".

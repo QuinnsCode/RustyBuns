@@ -7,8 +7,8 @@ import { defaultAvatar, PARTS } from "@rustybuns/util/avatar";
 import { fromAvatar, HEAD_CM, human, NECK_CM, playArms, seatOf, sit, wearsAsIs } from "../src/human.ts";
 
 // The triangles of the figure the people climb (#6405) shoots. Detail rounds move points and add none; round 15 gave the
-// neck finer rings (25,148 before it).
-const SHOT_TRIS = 27164;
+// neck finer rings of more points, the torso under it keeping its 20 (25,148 before it).
+const SHOT_TRIS = 26348;
 const at = (o: THREE.Object3D) => o.getWorldPosition(new THREE.Vector3());
 
 test("sat on its seat with its feet down, then hands up and forward for the keys", () => {
