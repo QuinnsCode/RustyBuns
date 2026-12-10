@@ -425,6 +425,12 @@ body > .gc-dialog[data-menu=guard] .dr-hw::after { content: "DEFAULTS" / ""; pos
   body > .gc-dialog .gc-head::before { content: ""; position: absolute; inset: 6px 6px 4px; z-index: -1; border: 1px solid #000; border-radius: 10px 10px 6px 6px;
     background: var(--head-plate); box-shadow: inset 0 1px 0 #ffffff24, inset 0 -1px 0 #0008, 0 2px 0 #0006; }
   body > .gc-dialog .gc-head .gc-close { margin-right: 12px; }
+  /* Seated: the cabinet runs the screen's full height on a black case, so nothing of the menu shows under it, and its foot
+     is a rail of the bezel's metal (a lit lip over a shadow line) that carries the two bottom corner screws, so the maker
+     plate's screws stand clear above it. */
+  body > .gc-dialog.ui-house { padding-bottom: env(safe-area-inset-bottom); background: #000; }
+  body > .gc-dialog .gc-card { align-self: stretch; gap: 5px; padding-top: 19px; padding-bottom: 26px; border-radius: 16px 16px 12px 12px; background: var(--foot-rail), var(--ui-panel); }
+  body > .gc-dialog .dr-maker { padding-top: 7px; padding-bottom: 6px; }
 }
 /* The maker plate: stamped aluminium riveted to the front, the set's name, model and band pressed in, the four lanes' colours
    as its badge. On a phone held upright it closes the sheet; on a phone on its side it sits over Reset beside Music; on a
