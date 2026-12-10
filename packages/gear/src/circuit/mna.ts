@@ -102,7 +102,19 @@ export const OPAMPS = {
   // With the 30 pF compensation cap distortion pedals give it (the datasheet's open-loop curve).
   LM308: { a0: 3e5, gbw: 1e6 },
   LM358: { a0: 1e5, gbw: 1e6 },
+  LM324: { a0: 1e5, gbw: 1e6 },
   OPA2134: { a0: 1e6, gbw: 8e6 },
+  TL071: { a0: OPAMP_A0, gbw: OPAMP_GBW },
+  LF353: { a0: 1e5, gbw: 4e6 },
+  // A dual 741.
+  MC1458: { a0: 2e5, gbw: 1e6 },
+  NE5534: { a0: 1e5, gbw: 10e6 },
+  NJM2068: { a0: 3e5, gbw: 27e6 },
+  OPA2604: { a0: 1e5, gbw: 20e6 },
+  // Precision, slow: 0.6 MHz.
+  OP07: { a0: 4e5, gbw: 0.6e6 },
+  // CMOS-input, uncompensated as pedals run it.
+  CA3130: { a0: 3e5, gbw: 15e6 },
 } satisfies Record<string, { a0: number; gbw: number }>;
 export type OpampChip = keyof typeof OPAMPS;
 /** An op-amp part number the solver has a model for. */
