@@ -3,7 +3,8 @@
 // plus your orders as lines. Two looks: "cinema" (lit hulls in black space) and "holo" (the tactical table).
 import * as THREE from "three";
 import type { Role, Side } from "../names.ts";
-import { HULL, alive, type Fx, type Ship, type World } from "../sim/world.ts";
+import { HULL, LINE, alive, gunRange, pdRange, type Fx, type Ship, type World } from "../sim/world.ts";
+import { SENSOR } from "../sim/theater.ts";
 import { craftGeometry, craftMaterial } from "./craft.ts";
 import { ENGINE, dotTexture, planetTexture } from "./models.ts";
 import { sheetModel } from "./ships.ts";
@@ -42,7 +43,8 @@ export interface Overlay {
   target: number;
   /** Lines from a thing to where it is going, in sim coordinates, with a colour. */
   lines: { x1: number; z1: number; x2: number; z2: number; color: number }[];
-  rings: { x: number; z: number; r: number; color: number }[];
+  /** Rings on the table; `fade` dims one (1, or unset, is full). */
+  rings: { x: number; z: number; r: number; color: number; fade?: number }[];
   /** Soft ovals on the table with no edge (a zone's field): half-lengths `along` and `across` the heading `axis`. */
   glows: { x: number; z: number; along: number; across: number; axis: number; side: Side; alt: number }[];
   /** In the theater: the Liberation ships, wings and mines your side sees. The rest are not drawn. */
@@ -526,10 +528,10 @@ export class Bridge {
 
     const op: number[] = [], oc: number[] = [];
     const tc = new THREE.Color();
-    const line = (x1: number, z1: number, x2: number, z2: number, c: number, y = 3) => { tc.set(c); op.push(x1, y, z1, x2, y, z2); oc.push(tc.r, tc.g, tc.b, tc.r, tc.g, tc.b); };
-    const ring = (x: number, z: number, r: number, c: number) => { for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2, b = ((i + 1) / 40) * Math.PI * 2; line(x + Math.cos(a) * r, z + Math.sin(a) * r, x + Math.cos(b) * r, z + Math.sin(b) * r, c); } };
+    const line = (x1: number, z1: number, x2: number, z2: number, c: number, y = 3, k = 1) => { tc.set(c).multiplyScalar(k); op.push(x1, y, z1, x2, y, z2); oc.push(tc.r, tc.g, tc.b, tc.r, tc.g, tc.b); };
+    const ring = (x: number, z: number, r: number, c: number, k = 1) => { for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2, b = ((i + 1) / 40) * Math.PI * 2; line(x + Math.cos(a) * r, z + Math.sin(a) * r, x + Math.cos(b) * r, z + Math.sin(b) * r, c, 3, k); } };
     for (const l of o.lines) line(l.x1, l.z1, l.x2, l.z2, l.color);
-    for (const r of o.rings) ring(r.x, r.z, r.r, r.color);
+    for (const r of o.rings) ring(r.x, r.z, r.r, r.color, r.fade);
     // The marked target: a ring that breathes.
     const t = w.ships.find((s) => s.id === o.target && !s.dead);
     if (t) ring(t.x, t.z, HULL[t.kind].r * (1.35 + Math.sin(now * 5) * 0.05), 0xff5a4a);
@@ -573,3 +575,21 @@ export class Bridge {
 
 export const shipAt = (w: World, x: number, z: number, slop: number): Ship | undefined =>
   w.ships.filter((s) => !s.dead && Math.hypot(s.x - x, s.z - z) < HULL[s.kind].r + slop).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+
+/** How bright a reach ring is: faint on every hull, bright on the picked. */
+export const REACH_FADE = { all: 0.22, picked: 0.85 };
+/** Every hull's reach on the table (#7704): its guns (`gunRange`, refit tiers and all), point defence and (in the fog)
+ *  sensors, as thin concentric rings in its side's fire colour, faint for all and bright for the picked. A picked
+ *  wing shows its guns' reach. Hulls hidden in the fog (`sees`) show nothing. */
+export function reachRings(w: World, picked: Set<number>, sees?: Set<number>): Overlay["rings"] {
+  const out: Overlay["rings"] = [];
+  for (const s of w.ships) {
+    if (s.dead || (sees && s.side === "rim" && !sees.has(s.id))) continue;
+    const k = picked.has(s.id) ? REACH_FADE.picked : REACH_FADE.all, color = FIRE[s.side].gun;
+    out.push({ x: s.x, z: s.z, r: gunRange(w, s), color, fade: k }, { x: s.x, z: s.z, r: pdRange(w, s.kind), color, fade: k * 0.8 });
+    // Sensors only limit what you see in the fog (the theater); elsewhere everything is in sight, so no ring.
+    if (w.field) out.push({ x: s.x, z: s.z, r: SENSOR[s.kind].range, color, fade: k * 0.5 });
+  }
+  for (const g of w.wings) if (picked.has(g.id) && g.state === "out" && alive(g).length) out.push({ x: g.x, z: g.z, r: LINE.gun * w.scale.craft, color: FIRE[g.side].gun, fade: REACH_FADE.picked });
+  return out;
+}

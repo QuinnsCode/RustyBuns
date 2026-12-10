@@ -39,8 +39,9 @@ big-RTS way. Built so far, and what comes next:
   asks the obvious thing; the Commander answers with the cold one; the order goes out on a console card. The voice:
   never raised, never thanks anyone mid-battle, reads the enemy's next move out loud, spends losses as openings, and
   keeps the log by name afterwards.
-- **Reach (next).** Every hull shows its reach on the table: gun, point defence, torpedo and sensor rings, faint for
-  all, bright for the picked. Reach is the refit path between systems: each tier grows a ring you can see.
+- **Reach (built).** Every hull shows its reach on the table: gun, point defence and (in the fog) sensor rings, faint
+  for all, bright for the picked. Reach is the refit path between systems: each tier (I, II, III) grows the gun ring
+  12% and costs a watch of their rally. A torpedo ring is still to come.
 - **The supply line (next).** A tender comes in through the lane when called, docks beside a hull, restocks
   torpedoes, rearms wings on the spot and patches shields; it carries supply. It is slow and soft, so guarding it is a
   play (escort), and killing theirs is one too.

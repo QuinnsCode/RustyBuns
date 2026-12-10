@@ -15,7 +15,7 @@ import { autoCommander, brains } from "./sim/ai.ts";
 import { armada, quick } from "./sim/scenarios.ts";
 import { LEVELS, startLevel } from "./sim/levels.ts";
 import { PING, SENSORS_COST, eyes, fitSensors, ping, theater, theaterBrains } from "./sim/theater.ts";
-import { Bridge, shipAt as anyShipAt, type Look, type Overlay } from "./view/scene.ts";
+import { Bridge, reachRings, shipAt as anyShipAt, type Look, type Overlay } from "./view/scene.ts";
 import { Minimap, mapBounds } from "./view/minimap.ts";
 import { mountStory } from "./story/mount.ts";
 import { dressOf, personOf, wardrobe } from "./story/wardrobe.ts";
@@ -1101,6 +1101,8 @@ function dragLines(w: World, g: Gesture, pv: Preview, o: Overlay, path: (pts: Pt
 
 function overlay(w: World): Overlay {
   const o: Overlay = { selected: ui.sel, target: visible(w, "rim", ui.target) ? ui.target : 0, lines: [], rings: [], glows: [], sees: w.field?.sees.navy };
+  // Every hull's reach: gun, point defence and sensor rings, faint, and bright on what you have picked.
+  o.rings.push(...reachRings(w, ui.sel, o.sees));
   // Every zone as a faint glow on the table, no edge to it: yours blue, the Liberation's orange where your sensors see them.
   for (const g of w.wings) if (g.state === "out" && g.order.k === "zone" && alive(g).length && visible(w, g.side, g.id)) o.glows.push({ ...zoneGlow(w, g, g.order), side: g.side });
   const pushC: Record<Push, number> = { allin: 0xff6a4a, steady: 0x9fd8ff, probe: 0x7dffb0 };
@@ -1118,7 +1120,6 @@ function overlay(w: World): Overlay {
     const s = ship(w, id);
     if (s) {
       o.rings.push({ x: s.x, z: s.z, r: HULL[s.kind].r * 1.3, color: 0x9fd8ff });
-      o.rings.push({ x: s.x, z: s.z, r: HULL[s.kind].range, color: 0x1f3f55 });
       const t = s.order.k === "engage" || s.order.k === "flank" ? ship(w, s.order.target) : null;
       if (t) o.lines.push({ x1: s.x, z1: s.z, x2: t.x, z2: t.z, color: 0xffb070 });
       if (s.order.k === "flank" && !s.order.reached) o.lines.push({ x1: s.x, z1: s.z, x2: s.order.wx, z2: s.order.wz, color: 0x9fd8ff });
