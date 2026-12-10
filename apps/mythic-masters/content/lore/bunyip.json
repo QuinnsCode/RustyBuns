@@ -1,0 +1,90 @@
+{
+  "id": "bunyip",
+  "fate": "free",
+  "cave": {
+    "region": "australia",
+    "how": "Deepcut pumped a drowned sinkhole near Mount Gambier to reach the seam under it. The pumps failed one by one. The water came back up and the booming stayed."
+  },
+  "docs": [
+    {
+      "id": "billabong-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Aboriginal tellers and colonial reporters",
+      "title": "The booming in the billabong",
+      "when": "Told for a very long time; reported in print from the 1840s",
+      "text": "Many Aboriginal peoples of south-eastern Australia tell of a creature that lives in billabongs, swamps, creeks and waterholes and is heard booming at night. It can take people or animals that come to the water, so children are told to keep away from deep water after dark. The accounts differ from people to people and place to place. Settlers took up the word in the 1840s. In 1845 a Geelong newspaper reported bones found by a river and said Aboriginal people named them as a bunyip's. In 1846 a skull from the Murrumbidgee was shown in Sydney as a bunyip skull. Settler descriptions give it a dog-like or seal-like face, flippers, tusks and a dark coat. Many of them later turned out to be seals that had come up the rivers.",
+      "sources": [
+        "Geelong Advertiser, July 1845",
+        "Robert Holden, Bunyips: Australia's Folklore of Fear (2001)"
+      ]
+    },
+    {
+      "id": "pump-report",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Site office, Mount Gambier works",
+      "title": "Dewatering report, sinkhole 3",
+      "when": "The first summer of the lease",
+      "text": "Sinkhole 3 dewatering: stopped. Pump 1 intake fouled with reed. Pump 2 intake fouled with reed. Pump 3 lifted off its mount at night. Booming heard at 0200 on six nights. The boom is at the hum's own pitch. Overburden: not seen. CAUTION: Local landholders say the water belongs to people who were here first. The Site Director says the lease is in order. The water is back at the old level."
+    },
+    {
+      "id": "deep-water",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Mossback Ode",
+      "title": "Not ours to count",
+      "when": "Sung on the bank, not in the water",
+      "text": "The water down south has its own people and its own songs.\nThey are older than ours. We listen. We do not sing over them.\nThe company pumped and the water would not go.\nThe booming was not for us. It was not for the company.\nWe give it no house name. It has names already.\nCount nothing here. Keep the children up the bank."
+    },
+    {
+      "id": "seal-cutting",
+      "kind": "clipping",
+      "from": "ship-graveyards",
+      "by": "Kept by the wreck-keepers of the Murray mouth",
+      "title": "Strange beast seen in the river",
+      "when": "An old cutting, undated",
+      "text": "A cutting pinned up in the wreck-keepers' hut: a beast with a dog's face and whiskers was seen far up the river, far from the sea. Under it, in pencil: a seal, lost. We walked it back down. Under that, in another hand: the seal was a seal. The booming in the swamp upstream was not, and that one did not need walking anywhere."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Bunyip 1890.jpg",
+      "what": "A bunyip as drawn by J. Macfarlane in 1890",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Bunyip_1890.jpg",
+      "artist": "Macfarlane, J.",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Billabong at Tahbilk.jpg",
+      "what": "A billabong at Tahbilk in Victoria, the still water where the booming is heard",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Billabong_at_Tahbilk.jpg",
+      "artist": "Peterdownunder",
+      "license": "CC BY 4.0"
+    },
+    {
+      "file": "File:Mulgildie Bunyip statue, 2014.jpg",
+      "what": "The bunyip statue at Mulgildie in Queensland",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Mulgildie_Bunyip_statue,_2014.jpg",
+      "artist": "Kerry Raymond",
+      "license": "CC BY 4.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Its pumps failed one by one at the Mount Gambier sinkhole, and the booming matched the hum's pitch."
+    },
+    {
+      "org": "underkin",
+      "how": "They give it no house name and do not sing over the songs of the people whose water it is."
+    },
+    {
+      "org": "ship-graveyards",
+      "how": "The Murray mouth wreck-keepers keep a cutting about a lost seal, and a note that the booming was something else."
+    }
+  ]
+}

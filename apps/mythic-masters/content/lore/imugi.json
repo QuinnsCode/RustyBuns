@@ -1,0 +1,82 @@
+{
+  "id": "imugi",
+  "fate": "hidden",
+  "cave": {
+    "region": "korea",
+    "how": "It waits in the flooded lower level of a lava tube on Jeju. Deepcut wants the pearl-light at the bottom for the Assay. The Underkin keep the water dark and the stairs broken."
+  },
+  "docs": [
+    {
+      "id": "pearl-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Korean tellers",
+      "title": "The serpent that waits a thousand years",
+      "when": "Told in Korea; dragons written down from the 1280s",
+      "text": "An imugi is a great serpent that is not yet a dragon. It must live a thousand years in a pool or a river, and then it may rise into the sky as a true dragon, the yong, that brings the rain. Some tellings say it needs the yeouiju, the wish-granting pearl that falls from heaven, held under its chin. A common telling says a serpent rising out of a pool fell back and stayed an imugi forever because a person saw it go up and said aloud that it was only a snake. So the people who see one should keep quiet. Dragons of the sea, of wells and of ponds fill the oldest Korean histories. The imugi of the thousand years and the pearl is mostly kept in spoken tales.",
+      "sources": [
+        "Iryeon, Samguk yusa (c. 1281), for the dragons of the sea, the wells and the ponds",
+        "Oral tradition for the imugi and the pearl; no early written source found for this telling"
+      ]
+    },
+    {
+      "id": "pool-order",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Dr. Hesper Lusk",
+      "title": "Assay request, Jeju lower tube",
+      "when": "The third winter of the lease",
+      "text": "Request: one light source, recovered from the lower pool. The source is round. The source is under a unit. The unit is serpent-type, length 11 metres. Pool temperature rises 2 degrees near the source. The bright seam runs under the pool. Question for the file: does the seam warm the source or does the source warm the seam. I know the answer. I want it on paper. NOTE: Crews must not speak in the lower tube. Two crews spoke. Both crews report the unit sank and did not rise."
+    },
+    {
+      "id": "quiet-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Mossback Ode",
+      "title": "Say nothing at the pool",
+      "when": "Sung without sound, by hands",
+      "text": "Nine hundred years in the pool and some change.\nIf you see it climb, bite your tongue.\nIf you say snake, it stays a snake.\nThe company men talk, so it stays down. Good.\nWe call it Long Waiting. We bring it rain in buckets.\nCount it hidden. Count it one. Do not say anything at all."
+    },
+    {
+      "id": "rain-reading",
+      "kind": "letter",
+      "from": "long-shadow",
+      "by": "The Long Shadow, Jeju watch",
+      "title": "To the Bell-Founders, on the rain",
+      "when": "The wrong-way hour after a dry month",
+      "text": "Every time the company crews go into the lower tube, the island goes dry for a month. Every time they come out with nothing, it rains in the wrong-way hour. We have kept this count for three years. We do not say what is in the pool. We say that something is waiting there and does not want to be spoken to."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Korean ink and color painting of dragon, 18th century, Chosôn dynasty, Honolulu Academy of Arts.jpg",
+      "what": "An 18th-century Joseon ink painting of a dragon in cloud, the shape an imugi waits to take",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Korean_ink_and_color_painting_of_dragon,_18th_century,_Chos%C3%B4n_dynasty,_Honolulu_Academy_of_Arts.jpg",
+      "artist": "Unknown",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Brooklyn Museum - Dragon in Clouds.jpg",
+      "what": "A Korean painting of a dragon in clouds",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Brooklyn_Museum_-_Dragon_in_Clouds.jpg",
+      "artist": "Anonymous ( Korea ) Unknown author",
+      "license": "Public domain"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Dr. Lusk wants the round light under it in the Jeju lower tube, where the bright seam runs under the pool."
+    },
+    {
+      "org": "underkin",
+      "how": "Kept in the dark water with the stairs broken. House name: Long Waiting. They bring it rain in buckets."
+    },
+    {
+      "org": "long-shadow",
+      "how": "They keep the count of dry months and wrong-way rain on Jeju."
+    }
+  ]
+}

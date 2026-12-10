@@ -1,0 +1,91 @@
+{
+  "id": "qilin",
+  "fate": "free",
+  "cave": {
+    "region": "yellow-river-and-the-yangtze",
+    "how": "It walks the loess terraces above the cave houses of the Yellow River, where the Underkin have old doors. It does not go under the ground, and nobody tries to take it there."
+  },
+  "docs": [
+    {
+      "id": "lu-hunt-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Chinese chroniclers and tellers",
+      "title": "The lin caught in the western hunt",
+      "when": "481 BC, and told ever since",
+      "text": "The qilin is the gentle beast of Chinese tradition, a sign of a wise ruler or a sage. It walks without crushing the grass and will not tread on a living insect. The Spring and Autumn Annals of the state of Lu end with one line: in the spring of the fourteenth year of Duke Ai, in the western hunt, a lin was caught. The commentaries tell what followed. No one knew the animal. Confucius was sent for, knew it, and wept, because a beast of good omen had come in a bad age and been taken. The tradition says he stopped writing the Annals there. Later, in 1414, envoys brought a giraffe from the coast of Africa to the court of the Yongle Emperor, and the court called it a qilin.",
+      "sources": [
+        "The Spring and Autumn Annals (Chunqiu), Duke Ai, year 14",
+        "The Zuo Commentary (Zuo zhuan) and the Gongyang Commentary on that entry",
+        "Shen Du's poem and painting of the tribute giraffe, 1414"
+      ]
+    },
+    {
+      "id": "struck-item",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Site Director Orrin Slake",
+      "title": "Assay list, Yellow River works, item 4 struck",
+      "when": "The spring of the second lease",
+      "text": "Item 4 is struck from the Assay list. Item 4 is not overburden. Item 4 is not to be approached, darted, penned or followed. No reason is given. No reason will be given. Crews who saw item 4 cross the seam will take two days of leave. Dr. Lusk will not raise item 4 again. The grass on the east terrace is not to be cut."
+    },
+    {
+      "id": "no-hiding",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Granny Tallow",
+      "title": "The one we do not count",
+      "when": "Sung on the cave-house steps",
+      "text": "We hide what needs hiding. This one does not.\nIt walks on the grass and the grass stands up after.\nThe company man saw it and took his hat off.\nWe did not give it a house name. It has a name.\nDo not count it. It is not ours to count.\nCount us lucky, if you like. Count the grass."
+    },
+    {
+      "id": "giraffe-letter",
+      "kind": "letter",
+      "from": "ship-graveyards",
+      "by": "The wreck-keepers of the Yangtze mouth",
+      "title": "On the treasure ships",
+      "when": "Written in the old count of tides",
+      "text": "Our grandfathers' grandfathers kept the hulls of the great treasure ships when they came home. One of them carried a tall spotted beast from Africa, and the court named it for the gentle one. The crew knew better and said nothing. They said the gentle one had walked down to the docks to see its namesake, and looked a long time, and went away pleased."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Qilin in sancai tuhui.jpg",
+      "what": "A qilin in the Sancai Tuhui, a Ming encyclopedia of 1609",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Qilin_in_sancai_tuhui.jpg",
+      "artist": "Unknown",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Yiheyuan Bronze Qilin September 1984.jpg",
+      "what": "The bronze qilin at the Summer Palace in Beijing",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Yiheyuan_Bronze_Qilin_September_1984.jpg",
+      "artist": "BabelStone",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:Confucius identifying a qilin during a hunt (18th-19th century) - 'Anedoctes from the life of Confucius', after Qiu Ying (1494-1554) and Wen Zhengming (1470-1559).jpg",
+      "what": "Confucius knows the qilin taken in the western hunt, an 18th or 19th-century album leaf",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Confucius_identifying_a_qilin_during_a_hunt_(18th-19th_century)_-_%27Anedoctes_from_the_life_of_Confucius%27,_after_Qiu_Ying_(1494-1554)_and_Wen_Zhengming_(1470-1559).jpg",
+      "artist": "Unknown illustrator; after originals of Qiu Ying (1494-1554) and Wen Zhengming",
+      "license": "Public domain"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "The Site Director struck it from the Assay list himself and gave no reason. Its terrace is not to be mown."
+    },
+    {
+      "org": "underkin",
+      "how": "They do not hide it or count it. It walks above their cave houses on the Yellow River."
+    },
+    {
+      "org": "ship-graveyards",
+      "how": "The Yangtze wreck-keepers tell of it going to the docks to see the giraffe named for it."
+    }
+  ]
+}
