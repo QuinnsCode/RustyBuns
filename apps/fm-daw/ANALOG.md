@@ -14,6 +14,7 @@ The solver knew R, C, V, diode, op-amp and 12AX7. Almost every classic pedal and
 |---|---|---|
 | **BJT** (silicon and germanium) | Ebers-Moll, with leakage for germanium | Transistor fuzzes, boosts, treble boosters, the wah's gain stages, ladder filters |
 | **JFET** | Square-law with a triode region | Phaser stages (a JFET as a voltage-controlled resistor), clean boosts, "amp in a box" drives |
+| **MOSFET** (N and P; BS170, 2N7000, BS250) | Square law with λ and a triode region, gate draws nothing (#7677). A CD4069UB or CD4049UB gate is a P + N pair | MOSFET boosts, CMOS-inverter fuzzes and overdrives |
 | **Inductor** | Companion model like the capacitor, with its wire resistance | The wah (a 500 mH inductor sets its peak), passive tone filters, the output transformer later |
 | **Pot** | Two resistors with a wiper and a taper (linear, log, reverse log) | Every knob becomes a real part on the board, and an expression pedal is a pot |
 | **LDR + lamp or LED** | Resistance that follows light, with slow, lopsided timing | Optical tremolo, the "throbbing" four-stage vibe, optical compressors |
