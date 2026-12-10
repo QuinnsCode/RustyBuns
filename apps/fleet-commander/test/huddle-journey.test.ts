@@ -42,10 +42,12 @@ test("the huddle: pick with a key, wave off with Esc, or let it burn down", asyn
   expect(await tab.eval<number>("fleetCommander.state().battle.radio")).toBe(radio + 1);
   expect(await tab.eval<string>("fleetCommander.state().screen")).toBe("battle");
 
-  // Left alone, it burns down while the battle runs on under it (no pause).
-  await tab.eval("(fleetCommander.pause(false), fleetCommander.huddle(), 0)");
+  // Left alone, it burns down while the battle runs on under it (no pause). The battle running on can reach a turn of
+  // its own and open the next sheet right after, so watch this sheet (its own why), not the sheet element.
+  const why = "The bridge reads the burn-down.";
+  await tab.eval(`(fleetCommander.pause(false), fleetCommander.huddle(${JSON.stringify(why)}), 0)`);
   const t0 = await tab.eval<number>("fleetCommander.state().battle.t");
   await waitFor(tab, "the sheet open", shown, 2_000);
-  await waitFor(tab, "the sheet to burn down", "document.getElementById('huddle').hidden", 12_000);
+  await waitFor(tab, "the sheet to burn down", `fleetCommander.state().battle?.huddle?.why !== ${JSON.stringify(why)}`, 20_000);
   expect(await tab.eval<number>("fleetCommander.state().battle.t")).toBeGreaterThan(t0 + 3);
 });
