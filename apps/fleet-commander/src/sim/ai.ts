@@ -229,13 +229,18 @@ export const TEMPER_YARD: Record<World["rimTemper"], Role[]> = {
   zealot: ["bomber", "bomber", "interceptor"], pragmatist: ["interceptor", "bomber", "escort"], cagey: ["escort", "interceptor", "interceptor"],
 };
 
-/** The Liberation's yards: every 2 s each idle yard queues a wing by temper while it can pay, up to a dozen wings.
- *  A carrier spooling its jump drive builds nothing: the drive takes the power, so a cagey admiral can't screen its
- *  escape with fresh wings bought out of the starting stock (#7728). */
+/** The wings the Liberation started each battle with: its yards build back up to that many, no more. */
+const rimDeck = new WeakMap<World, number>();
+
+/** The Liberation's yards: every 2 s each idle yard queues a wing by temper while it can pay, to replace what it has
+ *  lost (it has the supply, not the pilots: never more wings than it started with, nor a dozen). A carrier spooling
+ *  its jump drive builds nothing, the drive takes the power. Without both, a cagey admiral spent its starting stock on
+ *  a screen round its escape and the plain commander could not win (#7728). */
 export function rimYards(w: World) {
-  if (w.supply.rim <= 0 || Math.round(w.t * 10) % 20 !== 0) return;
   const flying = w.wings.filter((g) => g.side === "rim" && (alive(g).length || !g.craft.length)).length;
-  if (flying >= 12) return;
+  const deck = rimDeck.get(w) ?? rimDeck.set(w, flying).get(w)!;
+  if (w.supply.rim <= 0 || Math.round(w.t * 10) % 20 !== 0) return;
+  if (flying >= Math.min(12, deck)) return;
   const pick = TEMPER_YARD[w.rimTemper];
   for (const s of w.ships) if (s.side === "rim" && !s.queue.length && builds(w, s) && !s.core?.spool) queueWing(w, s, pick[(s.id + flying) % pick.length]);
 }
