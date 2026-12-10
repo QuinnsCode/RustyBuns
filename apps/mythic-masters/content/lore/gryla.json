@@ -1,0 +1,92 @@
+{
+  "id": "gryla",
+  "fate": "free",
+  "cave": {
+    "region": "iceland",
+    "how": "The lava castles at Dimmuborgir are her house above ground. Under them a cracked tube reaches the warm. Deepcut wants the tube. The Underkin say nobody hides Grýla, and nobody leases her house."
+  },
+  "docs": [
+    {
+      "id": "gryla-kvaedi",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Icelandic tellers",
+      "title": "The ogress who comes down at Yule",
+      "when": "Named in the 1200s; the rhymes are from the 1600s on",
+      "text": "Grýla lives in the mountains with her lazy husband Leppalúði and her thirteen sons, the Yule Lads, and her black cat. She is a troll woman with fifteen tails and a hundred bags on each tail, hooves for feet and ears that hang down to her shoulders. Every Yule she comes down to the farms with her sack for the children who were bad. She takes them home to her pot. In the old rhymes she is always hungry, and the good children are always safe. In 1746 the bishops' decree told parents to stop frightening children with the Yule Lads. The rhymes went on anyway.",
+      "sources": [
+        "Snorri Sturluson, Prose Edda, Skáldskaparmál, the þulur list of troll women, where Grýla is named",
+        "Stefán Ólafsson, Grýlukvæði (17th century)",
+        "Jón Árnason, Íslenzkar þjóðsögur og æfintýri (1862 to 1864)",
+        "Árni Björnsson, Saga daganna (1993)"
+      ]
+    },
+    {
+      "id": "lease-refused",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Site Director Orrin Slake",
+      "title": "Lease notice, Dimmuborgir tube",
+      "when": "The dark months, after the solstice",
+      "text": "Surface. Lease notice for the tube under the lava field. Status: not served. Notice was posted on the largest rock column on 20 December. On 21 December the notice was found in the post office in the village. It had been folded thirteen times. Each fold had a different smell. Surveyor reports a large tenant on site with many dependants. Tenant does not accept post. ACTION: None until 7 January. Crews will not go up before the thirteenth son goes home."
+    },
+    {
+      "id": "the-old-mother",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Mossback Ode",
+      "title": "Knock three times for the Old Mother",
+      "when": "A Yule road song for the north",
+      "text": "Old Mother's house has no lease on it,\nfifteen tails and a hundred bags.\nWe knock three times and leave the smoked lamb,\nand say we were good, and mostly we were.\nThirteen sons go out to the farms,\none a night, and one a night home.\nShe was never ours to hide.\nCount her free. Count fourteen, with the boys."
+    },
+    {
+      "id": "pot-borrowed",
+      "kind": "letter",
+      "from": "salt-and-ember",
+      "by": "The cook at the lake hotel",
+      "title": "About the big pot",
+      "when": "Twelfth Night",
+      "text": "To the kitchens on the ring road. Our big soup pot went missing on 23 December. It came back on 6 January, clean, with a sack of dried fish in it and a note in a very large hand. The note said thank you for the loan. It said the soup was for the boys. We think we know who borrowed it. We have bought a second pot. The first one we leave by the back door each Yule now, with the lid off."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Grýla.JPG",
+      "what": "A figure of Grýla with her sack, in Iceland",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Gr%C3%BDla.JPG",
+      "artist": "Bromr",
+      "license": "CC BY-SA 3.0"
+    },
+    {
+      "file": "File:Dimmuborgir lava structure.jpg",
+      "what": "The lava castles of Dimmuborgir, where the Yule Lads and their mother are said to live",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Dimmuborgir_lava_structure.jpg",
+      "artist": "Tord Dellsen",
+      "license": "CC0"
+    },
+    {
+      "file": "File:Walking path in Dimmuborgir, Iceland, 20240716 1303 1431.jpg",
+      "what": "A path through the lava field at Dimmuborgir in north Iceland",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Walking_path_in_Dimmuborgir,_Iceland,_20240716_1303_1431.jpg",
+      "artist": "Jakub Hałun",
+      "license": "CC BY 4.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Slake's lease on the tube under Dimmuborgir was never served. It came back from the village post office folded thirteen times."
+    },
+    {
+      "org": "underkin",
+      "how": "House name: the Old Mother. Nobody hides her. They knock three times at Yule and leave smoked lamb, and count her sons home one a night."
+    },
+    {
+      "org": "salt-and-ember",
+      "how": "The lake hotel's soup pot goes to her for Yule and comes back with dried fish in it. The cooks leave it by the back door now."
+    }
+  ]
+}
