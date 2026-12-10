@@ -1,0 +1,48 @@
+{
+  "id": "esd",
+  "name": "Electrostatic discharge (ESD)",
+  "kind": "idea",
+  "unit": "making",
+  "level": "intro",
+  "nephew": "When you shuffle across a carpet and zap a door handle, that little spark is thousands of volts. It doesn't hurt you much, but to a tiny chip it is like a lightning strike hitting a sandcastle. That is why people handling chips wear a wrist strap that slowly drains the static away.",
+  "pitch": "ESD silently kills or weakens parts, often in ways that only show up later, and students handle bare chips and MOSFETs from their first projects. Teaching it ties static charge, capacitance and gate oxides together and gives simple, cheap habits that save parts and debugging time.",
+  "how": [
+    "Rubbing or separating two materials moves electrons from one to the other, leaving one side charged. Your body is a capacitor of roughly 100 to 200 picofarads against the room. Walking on carpet in dry winter air can charge it to many kilovolts, and because Q = C V, only a tiny charge is needed for a big voltage.",
+    "When you touch a conductor, that charge flows out in a few nanoseconds. You only feel it above roughly 3 kV, so many zaps that could damage a part are below what you notice. The energy is small, a fraction of a millijoule, but it is all delivered in a burst with peak currents of amps, into structures a few nanometres thick.",
+    "The most vulnerable place is a MOS transistor's gate. Its insulating oxide is very thin, so it breaks down at modest voltages and the damage is permanent. Junctions can also be melted in tiny spots. Sometimes the part dies at once; sometimes it is only weakened and has extra leakage or fails months later, which is called a latent defect.",
+    "Chips include protection diodes and clamps on each pin that steer a zap into the supply rails. Datasheets rate them with test models: the human body model (100 pF discharged through 1.5 kilohms) is the common one, and ratings of 1 to 2 kV HBM are typical. Product-level tests such as IEC 61000-4-2 are harsher (150 pF through 330 ohms, up to 8 kV contact), which is why input jacks on finished gear get extra protection parts.",
+    "Prevention is about giving charge a slow, safe path. A wrist strap connects you to ground through a 1 megohm resistor, which drains charge gently and keeps you safe if you touch something live. Antistatic mats do the same for the bench. Keep parts in their antistatic bags or foam until use, touch a grounded metal object before handling them, and avoid synthetic clothes and plastic packaging near the work.",
+    "Humidity helps a lot: moist air makes surfaces slightly conductive, so charge leaks away before it builds. The same carpet walk that gives over 10 kV in dry winter air may give only a kilovolt or two in humid summer. That is why ESD problems cluster in winter and in heated, dry rooms."
+  ],
+  "numbers": [
+    { "what": "Human body capacitance", "value": "about 100 to 200 pF" },
+    { "what": "Walking on carpet, dry air", "value": "up to about 35 kV", "note": "much lower in humid air" },
+    { "what": "Threshold to feel a zap", "value": "about 3 kV" },
+    { "what": "Human body model", "value": "100 pF through 1.5 kilohms" },
+    { "what": "Typical chip HBM rating", "value": "1 to 2 kV" },
+    { "what": "IEC 61000-4-2 test network", "value": "150 pF through 330 ohms", "note": "contact levels 2 to 8 kV" },
+    { "what": "Wrist strap resistor", "value": "1 megohm" }
+  ],
+  "maths": [
+    { "name": "Body voltage", "formula": "V = Q / C", "means": "With C about 150 pF, just 1.5 microcoulombs of charge gives 10 kV." },
+    { "name": "Energy in a zap", "formula": "E = 1/2 C V^2", "means": "100 pF at 2 kV is 0.2 mJ: tiny for you, huge for a nanometre-thin gate." },
+    { "name": "Peak current (HBM)", "formula": "I peak = V / 1500 ohms", "means": "A 2 kV human body model zap peaks around 1.3 A." },
+    { "name": "Wrist strap drain time", "formula": "tau = R C", "means": "1 megohm times 150 pF is 0.15 ms: the charge drains almost instantly, but gently." }
+  ],
+  "sound": "ESD is why a guitar amp's input and a synth's control inputs have protection diodes and series resistors, why MOSFET-based pedals and JFET buffers sometimes die after being handled, and why a dead op-amp in a mixer channel isn't always a design fault. Every jack that a cable touches is an ESD entry point.",
+  "lab": "On a dry day, rub a balloon on your hair and bring it near a small neon bulb (NE-2) held by one lead: it flashes, showing the kilovolts involved. Then compare the time constant of a wrist strap (1 megohm with 150 pF) with a direct short. If you have a strap and mat, set up an ESD-safe corner of the bench and practice moving a MOSFET such as a 2N7000 from its bag to a breadboard without ever being ungrounded.",
+  "mistakes": [
+    "If you didn't feel a zap, the part isn't necessarily safe; damage can start well below the 3 kV you can feel.",
+    "A wrist strap isn't a plain wire to ground; its 1 megohm resistor is there for your safety.",
+    "A part that works after a zap isn't always fine; ESD can leave latent damage that fails later.",
+    "Ordinary plastic bags aren't antistatic; they can generate charge as you pull parts out."
+  ],
+  "examples": ["Antistatic wrist strap", "ESD mat", "2N7000 MOSFET", "TPD1E10B06 TVS diode"],
+  "needs": ["charge-and-field"],
+  "lessons": ["fet", "board-test"],
+  "sources": [
+    { "title": "Wikipedia: Electrostatic discharge", "href": "https://en.wikipedia.org/wiki/Electrostatic_discharge" },
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 1: Static electricity", "href": "https://www.allaboutcircuits.com/textbook/direct-current/chpt-1/static-electricity/" },
+    { "title": "OpenStax University Physics 2, chapter 5: Electric Charges and Fields", "href": "https://openstax.org/books/university-physics-volume-2/pages/5-introduction" }
+  ]
+}

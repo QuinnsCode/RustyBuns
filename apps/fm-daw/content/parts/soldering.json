@@ -1,0 +1,42 @@
+{
+  "id": "soldering",
+  "name": "Soldering",
+  "kind": "idea",
+  "unit": "making",
+  "level": "intro",
+  "nephew": "Soldering is gluing with melted metal. You heat the two metal bits you want to join, touch a special soft metal wire to them, and it melts and flows into the gap like hot butter, then sets hard in a second. Now the parts are joined for good, and electricity can flow between them.",
+  "pitch": "Soldering is the skill that turns a breadboard idea into something that lasts, and every pedal kit, synth module and repair needs it. Teaching it as a bit of metallurgy (wetting, flux, alloys) rather than a knack gives students reliable joints sooner and makes safety rules make sense.",
+  "how": [
+    "Solder is a metal alloy that melts at a lower temperature than the copper and tin-plated leads it joins. Classic electronics solder is tin and lead: 63/37 tin-lead melts at exactly 183 C, and 60/40 melts over a small range just above that. Lead-free solders, mostly tin with a little silver and copper such as SAC305, melt around 217 to 220 C and are required in most commercial products sold in the EU and elsewhere.",
+    "Solder doesn't stick like glue. At the joint, tin reacts with the copper to form a thin layer of intermetallic compound, a true metallic bond. For that to happen the surfaces must be clean and hot enough. When molten solder spreads out and hugs the metal, that is called wetting; when it beads up like water on a waxed car, it hasn't wetted.",
+    "Copper oxidises in air, and hot copper oxidises fast. Flux, usually a rosin core inside the solder wire, melts first, cleans off the oxide and keeps air away while the solder flows. Once the flux has boiled off, the solder can't wet any more, which is why you can't fix a bad joint by just poking it with the iron: add a touch of fresh solder or flux.",
+    "The method: clean, tinned tip, set to about 330 to 370 C. Touch the tip so it heats both the pad and the lead together for a second or two, then feed solder into the joint (not onto the iron). Let it flow, take the solder away, then the iron. Don't move the parts while it cools. The whole joint takes two to four seconds.",
+    "A good through-hole joint is a smooth, concave cone, like a little volcano, with the lead outline visible and the pad fully covered. A cold joint, from too little heat or movement while cooling, looks lumpy or grainy and can crack later, causing faults that come and go. Too much heat for too long can lift pads off the board or cook parts. Lead-free joints look duller than leaded ones even when they're good.",
+    "Safety: the iron's tip is hot enough to burn instantly, so always return it to the stand. The smoke is mostly from burning flux, and rosin fumes can cause asthma over time, so use a fan or extractor that pulls fumes away. The iron isn't hot enough to vaporise lead, but lead on your hands is a risk, so wash them and don't eat at the bench. Wear safety glasses: clipped leads and spitting flux fly."
+  ],
+  "numbers": [
+    { "what": "63/37 tin-lead melting point", "value": "183 C", "note": "eutectic: melts at one temperature" },
+    { "what": "SAC305 lead-free melting range", "value": "about 217 to 220 C", "note": "96.5 % tin, 3 % silver, 0.5 % copper" },
+    { "what": "Typical iron tip temperature", "value": "about 330 to 370 C", "note": "a little hotter for lead-free" },
+    { "what": "Time per through-hole joint", "value": "about 2 to 4 seconds" },
+    { "what": "Common solder wire diameters", "value": "0.5 to 1 mm" }
+  ],
+  "maths": [],
+  "sound": "Almost every pedal kit, amp repair, cable and synth DIY project ends at the soldering iron. A cold joint on a jack or a footswitch is one of the most common causes of crackles and signal that cuts in and out, so good joints are part of good sound.",
+  "lab": "On a practice board, solder ten 1/4 W resistors. Look at each joint with a magnifier and sort them into good (shiny cone), cold (lumpy or grainy) and too little solder. Desolder a bad one with braid and redo it. Then solder a 1/4 inch jack to a short length of guitar cable and check it with a meter in continuity mode: tip to tip, sleeve to sleeve, and no beep between tip and sleeve. Finally build a small kit, such as a one-knob boost pedal, from a Q Builder layout.",
+  "mistakes": [
+    "Melting solder onto the iron tip and dabbing it on the joint makes cold joints; heat the joint and let the joint melt the solder.",
+    "More solder isn't stronger; a big blob can hide a joint that never wetted the pad.",
+    "Solder smoke isn't lead vapour; it is flux fumes, which still deserve ventilation, while the lead risk comes from your hands.",
+    "A hotter iron isn't always faster; too much heat burns off the flux and damages pads, while good tip contact and the right tip size do more.",
+    "Solder isn't meant to hold heavy parts on its own; big jacks and pots should be held by their nut or bracket, not only by the joint."
+  ],
+  "examples": ["Sn63Pb37 rosin-core solder", "SAC305 lead-free solder", "Hakko FX-888D", "Pinecil", "Desoldering braid"],
+  "needs": ["pcb"],
+  "lessons": ["soldering", "board-test"],
+  "sources": [
+    { "title": "SparkFun: How to Solder: Through-Hole Soldering", "href": "https://learn.sparkfun.com/tutorials/how-to-solder-through-hole-soldering" },
+    { "title": "Wikipedia: Soldering", "href": "https://en.wikipedia.org/wiki/Soldering" },
+    { "title": "Wikipedia: Restriction of Hazardous Substances Directive", "href": "https://en.wikipedia.org/wiki/Restriction_of_Hazardous_Substances_Directive" }
+  ]
+}

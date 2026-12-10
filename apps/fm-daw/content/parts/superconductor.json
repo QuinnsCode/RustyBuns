@@ -1,0 +1,48 @@
+{
+  "id": "superconductor",
+  "name": "Superconductor",
+  "kind": "idea",
+  "unit": "physics",
+  "level": "core",
+  "nephew": "Some metals, when you make them colder than anything on Earth outside a lab, suddenly lose all their resistance. A current started in a loop of it keeps going round for years with no battery, like a bike wheel that never slows down. They even push magnets away so hard that the magnet floats.",
+  "pitch": "Superconductivity is the clearest case of quantum behaviour at a size you can hold, and it powers MRI scanners, particle accelerators and many quantum computers. It is a useful contrast to ordinary resistance: it shows why electrons normally lose energy, by showing a state where they don't.",
+  "how": [
+    "In an ordinary metal, electrons scatter off vibrating atoms and impurities, so resistance falls as you cool it but levels off at some small value. In 1911 Heike Kamerlingh Onnes cooled mercury with liquid helium and found its resistance dropped to zero, not just small, below 4.2 K. Each superconductor has its own critical temperature, Tc.",
+    "Zero resistance has been tested by setting up a current in a superconducting ring and watching it. Experiments have run for years with no measurable decay. With no resistance, there is no I^2 R heating, so huge currents can flow in thin wire.",
+    "A superconductor is more than a perfect conductor. Cool it in a magnetic field and it pushes the field out of its interior: the Meissner effect. That is what makes a magnet float above a cooled superconductor. Too strong a field, too much current, or too high a temperature destroys the state, so each material has a critical field and current as well as Tc.",
+    "The usual explanation, BCS theory (1957), says that at low temperature electrons pair up through a slight attraction carried by the crystal's vibrations. These Cooper pairs behave quite differently from single electrons: they can all share one quantum state and move together, and a small scattering event can't knock one pair out of step without breaking the pair. That is a simplification, and the higher-temperature cuprate superconductors are not fully explained by it.",
+    "In 1986 and 1987 ceramic copper oxides were found that superconduct far higher, above 90 K for YBCO. That is warmer than liquid nitrogen at 77 K, which is cheap. They are brittle and hard to make into wire, so most magnets still use niobium-titanium alloy cooled with liquid helium to about 4 K.",
+    "Superconductors also tunnel. In a Josephson junction two superconductors are separated by a barrier about a nanometre thick, and pairs tunnel across. Such junctions make SQUIDs, the most sensitive magnetic sensors known, the international volt standard, and the qubits in many quantum computers."
+  ],
+  "numbers": [
+    { "what": "Mercury Tc", "value": "4.2 K", "note": "the first superconductor found, 1911" },
+    { "what": "Niobium Tc", "value": "9.2 K" },
+    { "what": "Niobium-titanium Tc", "value": "about 9 to 10 K", "note": "the usual MRI magnet wire" },
+    { "what": "YBCO Tc", "value": "about 92 K" },
+    { "what": "Liquid nitrogen boils at", "value": "77 K (-196 C)" },
+    { "what": "Liquid helium boils at", "value": "4.2 K (-269 C)" },
+    { "what": "Typical MRI field", "value": "1.5 or 3 T" }
+  ],
+  "maths": [
+    { "name": "Power loss", "formula": "P = I^2 R = 0 when R = 0", "means": "With no resistance, current flows with no heat, so a superconducting magnet can carry hundreds of amps continuously." },
+    { "name": "Flux quantum", "formula": "Phi0 = h / (2 e)", "means": "Magnetic flux through a superconducting ring comes in steps of about 2.07 x 10^-15 webers. The 2 e is the charge of a Cooper pair." },
+    { "name": "Josephson frequency", "formula": "f = 2 e V / h", "means": "A voltage V across a Josephson junction makes it oscillate at about 483.6 GHz per millivolt. This links volts to frequency, which is how the volt is defined in practice." }
+  ],
+  "sound": "Superconductors are not in pedals or amps, and no one needs them for audio. They matter as the far end of the resistance story: every speaker cable, voice coil and transformer winding wastes power as heat because it isn't superconducting. The volt your meter is calibrated against is ultimately set by Josephson junctions.",
+  "lab": "Schools can buy a YBCO levitation kit: a small ceramic disc, a strong neodymium magnet and a foam cup. With safety glasses and gloves, and an adult handling the liquid nitrogen, pour nitrogen over the disc, wait for the boiling to settle, then set the magnet above it: it floats and stays pinned. As the disc warms past about 92 K the magnet drops. For a no-cryogen comparison, drop the same magnet down a copper pipe: it falls slowly from induced currents, which stop as soon as it stops moving.",
+  "mistakes": [
+    "A superconductor is not just a very good conductor; its resistance is exactly zero and it expels magnetic fields, which a perfect ordinary conductor wouldn't do.",
+    "High-temperature superconductors are still very cold; 'high' means about 90 K, or -180 C.",
+    "Levitation over a superconductor isn't ordinary magnetic repulsion; flux pinning in many materials holds the magnet in place, even hanging underneath.",
+    "Room-temperature superconductors at normal pressure have not been confirmed; several claimed ones have failed to replicate."
+  ],
+  "examples": ["YBCO ceramic", "Niobium-titanium wire", "SQUID magnetometer"],
+  "needs": ["conductors-insulators", "electromagnetic-induction", "quantum-tunnelling"],
+  "lessons": [],
+  "sources": [
+    { "title": "OpenStax University Physics 3, 9.8: Superconductivity", "href": "https://openstax.org/books/university-physics-volume-3/pages/9-8-superconductivity" },
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 1: Superconductivity", "href": "https://www.allaboutcircuits.com/textbook/direct-current/chpt-12/superconductivity/" },
+    { "title": "Wikipedia: Superconductivity", "href": "https://en.wikipedia.org/wiki/Superconductivity" },
+    { "title": "Wikipedia: Meissner effect", "href": "https://en.wikipedia.org/wiki/Meissner_effect" }
+  ]
+}
