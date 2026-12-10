@@ -12,7 +12,7 @@
 //     the sound follows. Q Keys' microcontroller is its firmware's logic (notes, the MIDI clock) into the board's gains.
 // Volts in and volts out, Eurorack's levels: audio +-5 V, 1 V an octave, gates 0 to 10 V.
 import { clamp, mulberry32 } from "@rustybuns/util";
-import { Biquad, Brigade, Circuit, fixPots, gains, potShare, type Gains, type Netlist, type Part } from "@rustybuns/gear/circuit";
+import { BBD_CHIPS, Biquad, Brigade, Circuit, fixPots, gains, potShare, type Gains, type Netlist, type Part } from "@rustybuns/gear/circuit";
 import { SCHOTTKY_JUNCTION, netlistOf, readBoard, type Board, type BoardOptions, type BoardPart } from "../circuit/tscircuit.ts";
 import { panel } from "../../circuits/wall-panels.ts";
 import seqBoard from "../../circuits/wall-seq.circuit.json";
@@ -583,8 +583,8 @@ const COMPANDER_UNITY = (SA571.r1 * SA571.r2 * SA571.ib) / (2 * SA571.r3);
 const RECT_FLOOR = 0.1e-6 * SA571.r1;
 /** Its output's swing about where it rests (5.8 V and 3 V on 12 V): from a volt over ground to a volt under 12. */
 const COMP_SWING = 4.8, EXP_LOW = -2, EXP_HIGH = 8;
-/** The V3208D (Coolaudio's datasheet): 2048 stages; 2.5% distortion at 0.36 V rms, which is a tanh knee at 0.93 V. */
-const BBD_STAGES = 2048, BBD_KNEE = 0.93;
+/** Q Brigade's chip, the V3208D: its stages and its tanh knee from gear's chip table (2.5% distortion at 0.36 V rms). */
+const BBD_CHIP = BBD_CHIPS.V3208D, BBD_STAGES = BBD_CHIP.stages, BBD_KNEE = BBD_CHIP.knee;
 /** Q Brigade's own rail (U5, an LM78L09) and the CD4046 VCO's stray capacitance, which adds to C20. */
 const V9 = 9, VCO_STRAY = 32e-12;
 
@@ -609,7 +609,7 @@ class Bbd implements Sim {
   readonly ins = ["in", "cv"];
   readonly outs = ["out"];
   private readonly b = board("bbd");
-  private readonly chip = new Brigade(BBD_STAGES / 2);
+  private readonly chip = Brigade.of(BBD_CHIP);
   private readonly aa: Biquad;
   private readonly recon: Biquad;
   private readonly dcBlock: number;
