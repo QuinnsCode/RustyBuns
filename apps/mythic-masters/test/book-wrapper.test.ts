@@ -60,6 +60,11 @@ test.skipIf(!chromePath())("pause, the field chart and the line-up all open in t
       await onPage("the line-up", "journal");
       expect(await tab.eval<boolean>("!!document.querySelector('#journalBody .lineup')")).toBe(true);
 
+      // a bound beast's folio on the same leaf: its column is the paper's width, not its longest line's (#7814)
+      await tab.eval("mythicMasters.journey.tab('bestiary'); mythicMasters.journey.folio('hodag')");
+      await sees("the hodag's folio", "!!document.querySelector('#journalBody .folio')");
+      await onPage("the hodag's folio", "journal");
+
       // back to play: Tab closes the Book on the walk
       await tabKey();
       await sees("back to play", "!mythicMasters.overflow().pages.length && !document.querySelector('#worldHud')?.hidden");
