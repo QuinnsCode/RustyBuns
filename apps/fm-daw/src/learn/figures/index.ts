@@ -88,6 +88,8 @@ export const FIGURES = {
   // the Tour (#7509): the repo's real history, an agents' floor, a PR going green and the engine, for "Built by a room full of agents"
   "agent-floor": () => import("./agent-floor.ts"),
   "opamp-seesaw": () => import("./opamp-seesaw.ts"),
+  // the chip catalog (#7685): one op-amp stage on 9 V and on a doubled 18 V rail
+  headroom: () => import("./headroom.ts"),
   "buffer-load": () => import("./buffer-load.ts"),
   "tone-bend": () => import("./tone-bend.ts"),
   "clip-hard-soft": () => import("./clip-hard-soft.ts"),

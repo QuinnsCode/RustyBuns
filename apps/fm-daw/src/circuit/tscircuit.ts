@@ -74,7 +74,7 @@ export interface BoardOptions extends ReadOptions {
   /** The net the guitar drives (default "IN") and the net read out (default "OUT"). */
   input?: string;
   output?: string;
-  /** DC supplies by net name, in volts: `{ B_PLUS: 300 }`. */
+  /** DC supplies by net name, in volts: `{ B_PLUS: 300 }`. A pedal's power chip gives these and `rail` (gear's `boardSupply`). */
   supplies?: Record<string, number>;
   /** Op-amp output swing, ± volts (default 4). */
   rail?: number;
