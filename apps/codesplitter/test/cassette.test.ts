@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from "bun:test";
+import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,6 +6,10 @@ import { text, type Doc } from "../src/lines.ts";
 import { local as boot } from "../src/local.ts";
 import { runAgent, type Exec } from "../src/agent-run.ts";
 import { cassette } from "./cassette.ts";
+
+// Two recorded turns, run in parallel with the other files, land just past bun's 5 s default (#7858); a
+// timed-out run leaves its last request writing into a temp repo that afterAll has already removed.
+setDefaultTimeout(20_000);
 
 // The agent path on a recorded model answer (test/cassette.ts): no CLI, no login, no tokens.
 const opened: { close(): void }[] = [], scratch = mkdtempSync(join(tmpdir(), "cassette-"));
