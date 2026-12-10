@@ -1530,6 +1530,17 @@ The clipping diodes of Q Dist and Q Drive take a Schottky now, next to silicon, 
 
 </details>
 
+### Slow op-amps slew like their datasheets
+
+An op-amp chip now has a top speed, its slew rate, from the maker's datasheet: an LM308 swings 0.3 V a microsecond, a JRC4558 1, a TL072 13. Pushed harder than that, a slow chip's output ramps instead of following: a loud 10 kHz sine through an LM308 comes out a triangle, the edge that makes its distortion sound the way it does. A TL072 or NE5532 is too fast to slew in the audio band, so they sound as they did.
+
+<details><summary>More</summary>
+
+- `OPAMPS` in `packages/gear/src/circuit/mna.ts` has `slew` (V/µs) for every chip. Under `SLEW_AUDIBLE` (2 V/µs) the op-amp's input stage is `Imax·tanh(gm·vd/Imax)`, `Imax = SR·C0`, as a Newton port beside the linear stamp; the Rust solver (`apps/fm-daw/native/crates/q_amp/src/solver.rs`) does the same.
+- `apps/fm-daw/test/opamp-chips.test.ts` puts the 10 kHz sine through each; the rust/ts parity test in `test/circuit.test.ts` plays an LM308 driven into its rails.
+
+</details>
+
 ### Hear a Zener's breakdown in Q Dist and Q Drive
 
 The clipping diodes of Q Dist and Q Drive take a Zener pair too: two 2.7 V Zeners back to back in each socket. One breaks down while the other conducts forward, so the cut sits at about 3.2 V with 4 V in, just under the op-amp's own 4 V. It is the breakdown lesson's Zener, in a pedal you can play.

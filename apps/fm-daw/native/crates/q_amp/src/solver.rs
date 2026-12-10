@@ -13,6 +13,8 @@ const GMIN: R = 1e-12;
 const OPAMP_A0: R = 2e5;
 const OPAMP_GBW: R = 3e6;
 const OPAMP_R0: R = 1e6;
+/// Slew rates (V/µs) at or above this aren't modelled (mna.ts `SLEW_AUDIBLE`).
+const SLEW_AUDIBLE: R = 2.0;
 const MU: R = 100.0;
 // f64 in both builds: the tube tables are made from them in f64.
 const EX: f64 = 1.4;
@@ -208,13 +210,14 @@ struct Inductor { a: usize, b: usize, gl: R, rw: R, g: R, v: R, i: R, ieq: R }
 struct Bjt { be: usize, bc: usize, is: R, bf: R, br: R, leak: R }
 struct Jfet { ds: usize, gs: usize, beta: R, vp: R, lambda: R }
 struct Ota { vd: usize, abc: usize, out: usize }
+struct Slew { vd: usize, out: usize, gm: R, imax: R }
 struct VRes { port: usize, g0: R, g: R }
 struct Pot { r1: usize, r2: usize, ohms: R, taper: R, at: R, to: R }
 struct Ldr { r: usize, led: Option<usize>, la: usize, lk: usize, lamp: R, dark: R, lit: R, up: R, down: R, light: R }
 
 /// The parts with ports, for `currents` (split from `Circuit` so the solver's buffers can be borrowed beside them).
 #[derive(Default)]
-struct Ports { diodes: Vec<Diode>, triodes: Vec<Triode>, bjts: Vec<Bjt>, jfets: Vec<Jfet>, otas: Vec<Ota>, vres: Vec<VRes> }
+struct Ports { diodes: Vec<Diode>, triodes: Vec<Triode>, bjts: Vec<Bjt>, jfets: Vec<Jfet>, otas: Vec<Ota>, slews: Vec<Slew>, vres: Vec<VRes> }
 
 pub struct Circuit {
     size: usize,
@@ -360,6 +363,13 @@ impl Circuit {
                     let gm = a0 / OPAMP_R0;
                     let c0 = a0 / (2.0 * PI * gbw * OPAMP_R0);
                     both(&mut tr, &mut dc, m, hid, plus, -gm); both(&mut tr, &mut dc, m, hid, minus, gm);
+                    // v3: slew rate (V/µs); 0 is a TL072's, too fast to model. Under SLEW_AUDIBLE the input stage is
+                    // Imax·tanh(gm·vd/Imax), Imax = SR·C0: the stamp above is its linear part, a port adds the rest.
+                    if p[8] > 0.0 && p[8] < SLEW_AUDIBLE {
+                        let vd = port(&mut c, plus, minus, 0.0);
+                        let out = port(&mut c, n, hid, 0.0);
+                        c.ports.slews.push(Slew { vd, out, gm, imax: p[8] * 1e6 * c0 });
+                    }
                     conductance(&mut tr, m, hid, n, 1.0 / OPAMP_R0 + (2.0 * c0) / t); conductance(&mut dc, m, hid, n, 1.0 / OPAMP_R0);
                     c.caps.push(Cap { a: hid, b: n, g: (2.0 * c0) / t, v: 0.0, i: 0.0, ieq: 0.0 });
                     let vr = p[5] - 0.5;
@@ -533,6 +543,12 @@ impl Circuit {
             i[o.out] = iabc * th;
             jm[o.out * kk + o.vd] = (iabc * (1.0 - th * th)) / (2.0 * VT);
             jm[o.out * kk + o.abc] = if ib > 0.0 { jm[o.abc * kk + o.abc] * th } else { 0.0 };
+        }
+        for o in &ps.slews {
+            let th = ((o.gm * v[o.vd]) / o.imax).tanh();
+            i[o.vd] = 0.0;
+            i[o.out] = o.imax * th - o.gm * v[o.vd];
+            jm[o.out * kk + o.vd] = -o.gm * th * th;
         }
         for r in &ps.vres {
             let dg = r.g - r.g0;
