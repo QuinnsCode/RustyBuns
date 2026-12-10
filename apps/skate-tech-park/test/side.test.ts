@@ -1,4 +1,4 @@
-// Meeting the side of a kit piece: coming down beside it rolls on along it (#6114 round 6); flying square into it fast throws the rider (round 7).
+// Meeting the side of a kit piece: coming down beside it rolls on along it (#6114 round 6); flying square into it fast throws the rider (round 7); a stair set rolled up is a step, not a vert lip (#7760 round 8).
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { holdOf } from "../src/agent.ts";
 import { DT, IDLE, start, step } from "../src/sim.ts";
@@ -31,4 +31,19 @@ test("Half Dome's dome run, flying square into a block's side at 120 km/h, throw
   expect(thrown).toContain("Bail: hit the wall"); // main caught it as a wallride and kept the 7 m/s along the face
   expect(kept).toBeGreaterThan(5); // knocked back off the face, not stopped dead against it
   expect(drop).toBeLessThan(1); // falls under gravity, never snapped down to the ground in one step
+});
+
+test("Half Dome's flat line rolls up a stair set at 120 km/h and stays near the ground, not thrown 30 m up as off a vert lip", async () => {
+  const lv = await level("half-dome"), sp = lv.spawns.find((p) => p.name === "flat line")!;
+  const s = start(sp.x, sp.z, sp.yaw, lv, true);
+  for (let i = 0; i < 4 / DT; i++) step(s, IDLE, lv);
+  let climb = 0;
+  for (const m of LINE) {
+    const h = holdOf(m);
+    for (let k = 0; k < h.steps; k++) {
+      step(s, { ...IDLE, ...h.input, ...(k >= 2 ? { jump: false, flick: null } : {}) }, lv);
+      if (s.air) climb = Math.max(climb, s.vy);
+    }
+  }
+  expect(climb).toBeLessThan(10); // main read a 26 cm riser as a 69 degree wall and left its flat tread at 35 m/s upward
 });

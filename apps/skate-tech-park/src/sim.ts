@@ -202,6 +202,7 @@ const VERT = 1.35; // radians: a wall this steep is vertical
 const LEAN = 0.2; // m/s a board leaves a vertical wall drifting back toward it: whatever the air, it comes down on the face just under the coping
 const SHEER = 1.25; // radians: a face this steep (a vertical ramp, a cliff) stops a board in the air; anything gentler it lands on and climbs
 const STEP = 0.2; // a kerb or stair this low is always rideable
+const FLAT = 0.2; // radians (11 degrees): rolling no steeper than this, a riser the wheels roll up is a step, not the foot of a wall
 const RISER = 0.3; // a stair riser this low the wheels roll up at speed (a stride's `sharp`), so to the deck it is no face
 const CURVED = 0.02; // 1/m: ground curving up this tightly along the heading is a transition, where a foot can't push (a plain slope is no curve)
 const COYOTE = 0.12; // seconds after the wheels leave the ground that an ollie still pops
@@ -795,7 +796,10 @@ function advance(s: State, inp: Input, level: Level): State {
       const dh = h - s.y, v2 = v0 * v0 - 2 * G * dh;
       if (v2 > 0 && v0 !== 0) s.speed = Math.sign(v0) * Math.sqrt(v2);
       else { const [gx, gz] = gradient(level, px, pz), a = gx * sx + gz * sz; s.speed = v0 - G * (a / Math.sqrt(1 + a * a)) * dt; } // at rest or turning back: the slope pulls it downhill
-      if (Math.abs(run) > 1e-4) slope = dh / Math.abs(run);
+      // A stair or kerb rolled up from the flat is a bump, not the start of a wall: read as a slope it is a 70 degree face, and the
+      // flat tread after it would throw the board off it like a vert lip, every bit of its speed turned upward (30 m at 120 km/h).
+      const step = Math.atan(Math.abs(slope)) < FLAT && Math.atan(dh / Math.max(1e-6, Math.abs(run))) >= WALL;
+      if (Math.abs(run) > 1e-4 && !step) slope = dh / Math.abs(run);
       s.x = px; s.z = pz; s.y = h;
     }
     if (s.revert > 0 && !s.air) { // the pivot takes REVERT_TIME on the wheels, then the board is round and the rider rolls on the way they were going: fakie
