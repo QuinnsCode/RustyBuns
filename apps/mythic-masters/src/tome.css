@@ -1779,47 +1779,50 @@ body.still #hud.bind-ready .bind { animation: none; filter: brightness(1.3) drop
 /* Round 130 (#7775): the hand is uneven. Each word of a line-up entry and of the Book's rules is its own span (`scrawl`
    in src/main.ts): it sits a hair above or below the line and leans a little, on a cycle of 3 words. Under the writing run the scribe's faint ruled
    guidelines, one per line, drawn in brown ink that has mostly faded. */
-.journal .tome :is(ol.lineup .entry, .book-says) .w { display: inline-block; text-indent: 0; }
-.journal .tome :is(ol.lineup .entry, .book-says) .w:nth-child(3n+1) { transform: translateY(var(--ly, 0px)) skewX(var(--lk, 0deg)) translateY(0.05em) rotate(-0.6deg); }
-.journal .tome :is(ol.lineup .entry, .book-says) .w:nth-child(3n+2) { transform: translateY(var(--ly, 0px)) skewX(var(--lk, 0deg)) translateY(-0.04em) rotate(0.5deg); }
-.journal .tome :is(ol.lineup .entry, .book-says) .w:nth-child(3n) { transform: translateY(var(--ly, 0px)) skewX(var(--lk, 0deg)) translateY(0.015em) rotate(-0.2deg); }
+.journal .tome :is(ol.lineup .entry, .book-says, p.jot) .w { display: inline-block; text-indent: 0; }
+.journal .tome :is(ol.lineup .entry, .book-says, p.jot) .w:nth-child(3n+1) { transform: translateY(var(--ly, 0px)) skewX(var(--lk, 0deg)) translateY(0.05em) rotate(-0.6deg); }
+.journal .tome :is(ol.lineup .entry, .book-says, p.jot) .w:nth-child(3n+2) { transform: translateY(var(--ly, 0px)) skewX(var(--lk, 0deg)) translateY(-0.04em) rotate(0.5deg); }
+.journal .tome :is(ol.lineup .entry, .book-says, p.jot) .w:nth-child(3n) { transform: translateY(var(--ly, 0px)) skewX(var(--lk, 0deg)) translateY(0.015em) rotate(-0.2deg); }
 /* Round 131 (#7789): the ink fades in runs between dips, not word by word at random. `scrawl` sets `--ink` per word. */
 /* Round 132 (#7796): the fade is in the ink colour, not opacity, so every letter edge stays crisp, and the word just after
    a dip carries a hair of bleed. */
-.journal .tome :is(ol.lineup .entry, .book-says) .w { filter: none !important; }
-.journal .tome :is(ol.lineup .entry, .book-says) .w.dip { text-shadow: 0 0 0.3px color-mix(in srgb, currentColor 45%, transparent); }
+.journal .tome :is(ol.lineup .entry, .book-says, p.jot) .w { filter: none !important; }
+.journal .tome :is(ol.lineup .entry, .book-says, p.jot) .w.dip { text-shadow: 0 0 0.3px color-mix(in srgb, currentColor 45%, transparent); }
 /* Round 133 (#7811): a flat tone per word made each dark word read as random bold type. `scrawl` now gives every
    letter its own `--ink`, so a run dries smoothly along its letters from the dip, toward a brown-grey rather than paper. */
-.journal .tome :is(ol.lineup .entry, .book-says) .w > span {
+.journal .tome :is(ol.lineup .entry, .book-says, p.jot) .w > span {
   color: color-mix(in srgb, currentColor calc((1 - var(--ink, 0)) * 100%), rgb(126 106 86 / 0.6));
 }
 /* Round 134 (#7823): a freshly dipped nib lays its first stroke down heavy, so the first letter after a dip carries a
    little pooled ink: a hair of stroke, and a drop gathered at its foot. `hands` in main.ts sets each line's drift and lean. */
 /* Round 135 (#7839): the stroke and pooled drop read as random bold, so the dipped letter is only darker ink, no heavier. */
-.journal .tome :is(ol.lineup .entry, .book-says) .w.dip > span:first-child { color: color-mix(in srgb, currentColor 78%, rgb(20 10 4)); }
+.journal .tome :is(ol.lineup .entry, .book-says, p.jot) .w.dip > span:first-child { color: color-mix(in srgb, currentColor 78%, rgb(20 10 4)); }
 /* Round 135 (#7839): repeated letters are never the same glyph. `scrawl` marks the 2nd and 3rd time a common letter
    comes up in a passage `.f1` / `.f2`: one sits narrower and leans back, the other taller with a forward slant. */
-.journal .tome :is(ol.lineup .entry, .book-says) .w > span:is(.f1, .f2) { display: inline-block; }
-.journal .tome :is(ol.lineup .entry, .book-says) .w > span.f1 { transform: scale(0.93, 1.04) skewX(-6deg) translateY(0.02em); }
+.journal .tome :is(ol.lineup .entry, .book-says, p.jot) .w > span:is(.f1, .f2) { display: inline-block; }
+.journal .tome :is(ol.lineup .entry, .book-says, p.jot) .w > span.f1 { transform: scale(0.93, 1.04) skewX(-6deg) translateY(0.02em); }
 /* Round 136 (#7849): a transform of one glyph is still one glyph. The middle form is drawn from the other hand on the
    page: in the Book's hand (use lines, its rules) it is the scribe's Fell italic, a touch larger to meet its x-height;
    in the scribe's prose it is the Book's broad nib. Each word's letters also sit looser or tighter by `--ls` (scrawl). */
-.journal .tome :is(ol.lineup .entry, .book-says) .w { letter-spacing: var(--ls, 0em); }
+.journal .tome :is(ol.lineup .entry, .book-says, p.jot) .w { letter-spacing: var(--ls, 0em); }
 .journal .tome :is(ol.lineup .entry .use, .book-says) .w > span.f1 { font-family: var(--f-book); font-style: italic; font-size: 1.12em; line-height: 0; transform: skewX(-3deg); }
 .journal .tome ol.lineup .entry .prose > .w > span.f1 { font-family: var(--f-hand); font-style: normal; font-size: 0.92em; line-height: 0; transform: skewX(3deg) translateY(-0.02em); }
-.journal .tome :is(ol.lineup .entry, .book-says) .w > span.f2 { transform: scale(1.05, 0.95) skewX(5deg) rotate(-2deg) translateY(-0.03em); }
+.journal .tome :is(ol.lineup .entry, .book-says, p.jot) .w > span.f2 { transform: scale(1.05, 0.95) skewX(5deg) rotate(-2deg) translateY(-0.03em); }
 /* Round 137 (#7855): a borrowed letter sits tight in its word: its own font's side bearings are pulled in. */
-.journal .tome :is(ol.lineup .entry, .book-says) .w > span.f1 { margin-inline: -0.045em -0.03em; }
-.journal .tome :is(ol.lineup .entry, .book-says) .w > span.f2 { margin-inline: -0.015em; }
+.journal .tome :is(ol.lineup .entry, .book-says, p.jot) .w > span.f1 { margin-inline: -0.045em -0.03em; }
+.journal .tome :is(ol.lineup .entry, .book-says, p.jot) .w > span.f2 { margin-inline: -0.015em; }
 /* Round 138 (#7861): words ran together ("teachesthe", "theyturn", "I hitagain"). Tight spacing stays inside a word only:
    a word's last letter keeps its side, every word carries a gap the squeeze, borrowed bearings and lean can't eat, and the
    no-break space after a one-letter word is a full gap too. */
-.journal .tome :is(ol.lineup .entry, .book-says) .w > span:last-child { margin-inline-end: 0 !important; }
-.journal .tome :is(ol.lineup .entry, .book-says) .w { margin-inline-end: 0.14em; }
-.journal .tome :is(ol.lineup .entry, .book-says) .w > span.sp { letter-spacing: 0; margin-inline: 0.06em 0.1em; }
+.journal .tome :is(ol.lineup .entry, .book-says, p.jot) .w > span:last-child { margin-inline-end: 0 !important; }
+.journal .tome :is(ol.lineup .entry, .book-says, p.jot) .w { margin-inline-end: 0.14em; }
+.journal .tome :is(ol.lineup .entry, .book-says, p.jot) .w > span.sp { letter-spacing: 0; margin-inline: 0.06em 0.1em; }
 /* A pen doesn't justify: the Book's rules end ragged, so a short line keeps its word gaps instead of stretching them. */
 .journal .tome .book-says p { text-align: start !important; }
-.journal .tome :is(ol.lineup .entry .prose, ol.lineup .entry .use, .book-says p) {
+.journal .tome :is(ol.lineup .entry .prose, ol.lineup .entry .use, .book-says p, p.jot) {
   background-image: repeating-linear-gradient(to bottom, transparent 0 calc(1lh - 0.3em), rgb(122 84 52 / 0.2) calc(1lh - 0.3em) calc(1lh - 0.3em + 1px), transparent calc(1lh - 0.3em + 1px) 1lh);
   background-repeat: repeat-y;
 }
+/* Round 139 (#7869): the facing leaf's notes ("Nothing resting yet…", the campfire line) were clean print next to the
+   handwriting. The scribe jots them in the same hand as the line-up prose: italic, faded, word by word (`scrawl`). */
+.journal .tome p.jot { font-style: italic; filter: url(#quill2); text-align: start; }

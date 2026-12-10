@@ -936,7 +936,7 @@ const scrawl = (s: string) => {
  *  line gets that line's `--ly` (drift plus slope at its distance along) and `--lk` (lean), read by src/tome.css `.w`. */
 const wob = (n: number) => { const s = Math.sin(n * 12.9898) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; };
 function hands(root: Element) {
-  root.querySelectorAll<HTMLElement>("ol.lineup .entry .prose, .book-says p").forEach((p, pi) => {
+  root.querySelectorAll<HTMLElement>("ol.lineup .entry .prose, .book-says p, p.jot").forEach((p, pi) => {
     let top = NaN, n = -1, x0 = 0, drift = 0, slope = 0, lean = 0;
     for (const w of p.querySelectorAll<HTMLElement>(".w")) {
       if (!(Math.abs(w.offsetTop - top) < 4)) {
@@ -1407,11 +1407,11 @@ function drawJournal(edit = true) {
     body.innerHTML = spread(`<h2>Line-up · ${j.party.length} of ${slots(j)}</h2><ol class="lineup">${j.party.map(row).join("")}</ol><div class="book-says">${cryptidLines(j).map((l) => `<p>${scrawl(l)}</p>`).join("")}</div><p class="catch" aria-hidden="true">Drawn</p>`,
       // the line-up drawn from life across the facing leaf (#3671 round 90): each in its thorn ring, one that is down struck through
       `<h2>Drawn from life</h2><div class="drawn">${j.party.map((mm) => `<div>${notePlate(creature(mm.id), hpOf(mm) <= 0)}<p>${esc(creature(mm.id).name)}</p></div>`).join("")}</div>`
-      + `<h2>Resting in these pages · ${j.journal.length}</h2>${j.journal.length && !fire ? `<p class="dim">Sit at a lit campfire to call one up or let one go.</p>` : ""}`
+      + `<h2>Resting in these pages · ${j.journal.length}</h2>${j.journal.length && !fire ? `<p class="dim jot">${scrawl("Sit at a lit campfire to call one up or let one go.")}</p>` : ""}`
       + (j.journal.length ? `<ul class="resting">${j.journal.map((mm, e) => { const c = creature(mm.id); return `<li><span class="who">${dots(c)}<b>${esc(c.name)}</b><small>Lv ${mm.level}</small><small class="use">${esc(usesOf(c))}</small></span>
         <button data-act="call" data-e="${e}" title="${!fire ? "Only at a lit campfire" : j.party.length < slots(j) ? "Call it into the line-up" : `Swap it with ${esc(creature(j.party[picked >= 0 ? picked : j.party.length - 1]!.id).name)}`}" aria-label="Call it into the line-up"${fire ? "" : " disabled"}>${icon("arrow-left-right")}</button>
         ${letGo("journal", e, fire)}</li>`; }).join("")}</ul>`
-        : `<p class="dim">Nothing resting yet. Bind one when the line-up is full and the compendium keeps it.</p>`)
+        : `<p class="dim jot">${scrawl("Nothing resting yet. Bind one when the line-up is full and the compendium keeps it.")}</p>`)
       // the letter you carry between the believers' fires (believers.ts `carrying`)
       + (carrying(j) ? `<h2 class="of-you">In your pack</h2><p class="spoken">${esc(carrying(j)!)}</p>` : "")
       // the Book's ledger on you, every note it has kept, newest first, in its own hand
