@@ -8,6 +8,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { Stack } from "./fit.ts";
 import { webpackHint } from "./webpack-hint.ts";
+import { isRecord } from "@rustybuns/shell-bun/guard";
+import { depsOf, manifestOf } from "../manifest.ts";
 
 /** What the port writes (package.json included), what it removes after, and what's left to port by hand. */
 export interface Port {
@@ -200,7 +202,8 @@ export function planPort(root: string, stack: Stack): Port | string {
   if (stack !== "cra" && stack !== "vue-cli") return stack === "webpack" ? webpackHint(root) : `this is a ${stack} app, not Create React App or Vue CLI; --port-vite has nothing to port.`;
   const cra = stack === "cra";
   const raw = readFileSync(join(root, "package.json"), "utf8");
-  const pkg = JSON.parse(raw);
+  const whole: unknown = JSON.parse(raw);
+  const pkg = manifestOf(whole);
   const entry = (cra ? CRA_ENTRIES : VUE_ENTRIES).find((f) => existsSync(join(root, f)));
   if (!entry) return `no ${(cra ? CRA_ENTRIES : VUE_ENTRIES).join(", ")}: --port-vite needs the app's entry where ${cra ? "CRA" : "Vue CLI"} keeps it.`;
   if (!existsSync(join(root, "public/index.html"))) return `no public/index.html: --port-vite moves it to the root as Vite's entry page.`;
@@ -213,13 +216,15 @@ export function planPort(root: string, stack: Stack): Port | string {
   const requires = code.filter((f) => !f.endsWith("setupProxy.js") && /\brequire\(/.test(text(f)));
   if (requires.length) notes.push(`require() in ${list(requires)}: the build bundles it (commonjsOptions), but moving to import is safer.`);
 
-  const deps: Record<string, string> = { ...pkg.dependencies, ...pkg.devDependencies };
+  const deps = depsOf(pkg);
   const vueMajor = Number(String(deps.vue ?? "").replace(/^[^0-9]*/, "").split(".")[0]);
   const vue2 = !cra && vueMajor === 2;
-  const devDependencies = { ...pkg.devDependencies, vite: vue2 ? VITE_7 : PORT_DEPS.vite };
+  const devDependencies: Record<string, string> = { ...pkg.devDependencies, vite: vue2 ? VITE_7 : PORT_DEPS.vite };
   const plugin = cra ? "@vitejs/plugin-react" : vue2 ? "@vitejs/plugin-vue2" : "@vitejs/plugin-vue";
   devDependencies[plugin] = PORT_DEPS[plugin];
-  const next = { ...pkg, devDependencies };
+  // Written back whole: every field the app had stays, not only the ones the guard reads.
+  const next: { [k: string]: unknown; dependencies?: Record<string, string>; devDependencies?: Record<string, string>; scripts?: Record<string, string> } =
+    { ...(isRecord(whole) ? whole : {}), dependencies: pkg.dependencies, devDependencies };
   // @vitejs/plugin-vue2 needs Vue 2.7, which compiles templates itself.
   if (vue2 && !/^[\^~]?2\.(7|[89]|\d\d)/.test(String(deps.vue))) {
     for (const k of ["dependencies", "devDependencies"] as const) if (next[k]?.vue) next[k] = { ...next[k], vue: "^2.7.16" };

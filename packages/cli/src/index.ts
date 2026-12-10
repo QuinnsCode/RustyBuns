@@ -65,7 +65,8 @@ import { jekyllPlan, type JekyllEnv } from "./glue/jekyll.ts";
 import { sourceLayout, caseCollisions } from "./glue/source.ts";
 import { analyze, report } from "./glue/boundary.ts";
 import { generateBoundaryFiles, scaffoldDesktopPackage, wireBoundaryPlugin } from "./glue/desktop-scaffold.ts";
-import { installCommand, applyOverrides, workspaceRoot, deployDeps, ownDeploySet, pkgDeps, DEPLOY_DEPS } from "./glue/deploy-deps.ts";
+import { installCommand, applyOverrides, workspaceRoot, deployDeps, ownDeploySet, DEPLOY_DEPS } from "./glue/deploy-deps.ts";
+import { depsOf, manifestOf, readManifest } from "./manifest.ts";
 import { alchemyPackage, ensureDeployTools, toolsCommand } from "./deploy-tools.ts";
 import { workspacePrebuild } from "./glue/workspace-build.ts";
 import { Profiler } from "./profile.ts";
@@ -186,7 +187,7 @@ async function addDeploy(dryRun: boolean) {
   if (!isRecord(pkg)) throw new Error(`${pkgPath} isn't a JSON object`);
   const own: unknown = root ? await Bun.file("package.json").json() : pkg;
   if (!isRecord(own)) throw new Error("package.json isn't a JSON object");
-  const deps = pkgDeps(own);
+  const deps = depsOf(manifestOf(own));
   // An app with its own Alchemy + Effect pins (a Rat Stack app) keeps them: no overrides, only what it lacks.
   const brought = ownDeploySet(deps);
   const want = deployDeps(deps);
@@ -373,8 +374,7 @@ async function init() {
   // Built worker entry: rwsdk 1.x emits dist/worker/index.js; 0.x and the 1.0.0 alphas emitted
   // dist/worker/worker.js. The build's own dist/worker/wrangler.json settles it at build time.
   {
-    const pkg = JSON.parse(readFileSync("package.json", "utf8"));
-    const rw = String({ ...pkg.dependencies, ...pkg.devDependencies }["rwsdk"] ?? "");
+    const rw = depsOf(readManifest(".") ?? {})["rwsdk"] ?? "";
     const major = Number(rw.replace(/^[^0-9]*/, "").split(".")[0]);
     if (major >= 1 && !/^[^0-9]*1\.0\.0-alpha/.test(rw)) cfg.worker!.builtMain = "dist/worker/index.js";
   }
@@ -839,9 +839,8 @@ function installAlchemyHint(): string {
 
 /** The Alchemy version this app pins itself, with its own Effect (a Rat Stack app): it runs that one. */
 function ownAlchemy(): string | undefined {
-  let pkg: unknown;
-  try { pkg = JSON.parse(readFileSync("package.json", "utf8")); } catch { return undefined; }
-  return ownDeploySet(pkgDeps(pkg))?.alchemy;
+  const pkg = readManifest(".");
+  return pkg ? ownDeploySet(depsOf(pkg))?.alchemy : undefined;
 }
 
 function alchemyCli(): string[] {
@@ -866,8 +865,7 @@ function checkNode() {
   const r = Bun.which("node") ? Bun.spawnSync(["node", "--version"]) : null;
   const version = r?.success ? r.stdout.toString().trim() : "";
   if (!version) return;
-  const engines = JSON.parse(readFileSync(pkg, "utf8"))?.engines?.node;
-  const floors = nodeFloors(typeof engines === "string" ? engines : undefined);
+  const floors = nodeFloors(readManifest(dirname(pkg))?.engines?.node);
   if (nodeSupported(version, floors)) return;
   let nvm: string[] = [];
   try { nvm = readdirSync(join(process.env.NVM_DIR ?? join(homedir(), ".nvm"), "versions", "node")); } catch { /* no nvm */ }

@@ -8,6 +8,7 @@
 // A bare executable can't have a ticket stapled; Gatekeeper looks it up online on first run.
 
 import { $ } from "bun";
+import { field } from "@rustybuns/shell-bun/guard";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -44,8 +45,8 @@ export function codesignArgs(file: string, identity: string, entitlements: strin
 }
 
 export function notaryResult(json: string): { id: string; status: string } {
-  const j = JSON.parse(json);
-  return { id: String(j.id ?? "?"), status: String(j.status ?? "unknown") };
+  const j: unknown = JSON.parse(json);
+  return { id: String(field(j, "id") ?? "?"), status: String(field(j, "status") ?? "unknown") };
 }
 
 /** Sign (and notarize) each darwin binary in place. Returns the zips sent to Apple. */

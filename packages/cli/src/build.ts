@@ -5,7 +5,8 @@
 // Targets: current OS by default. Cross-OS is a CI matrix, not one machine.
 
 import { needDocker } from "./containers.ts";
-import { isRecord } from "@rustybuns/shell-bun/guard";
+import { field, isRecord } from "@rustybuns/shell-bun/guard";
+import { readManifest } from "./manifest.ts";
 import { $ } from "bun";
 import { mkdir } from "node:fs/promises";
 import { existsSync, statSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -26,14 +27,12 @@ export function resolveFileOrDir(base: string): string | null {
   for (const e of EXTS) if (isFile(base + e)) return base + e;
   try {
     if (statSync(base).isDirectory()) {
-      const pkg = join(base, "package.json");
-      if (isFile(pkg)) {
-        try {
-          const j = JSON.parse(readFileSync(pkg, "utf8"));
-          const main = typeof j.exports === "string" ? j.exports
-            : j.exports?.["."]?.import ?? j.exports?.["."]?.default ?? j.exports?.["."] ?? j.module ?? j.main;
-          if (typeof main === "string") { const m = resolveFileOrDir(join(base, main)); if (m) return m; }
-        } catch {}
+      const j = isFile(join(base, "package.json")) ? readManifest(base) : null;
+      if (j) {
+        const dot = field(j.exports, ".");
+        const main = typeof j.exports === "string" ? j.exports
+          : field(dot, "import") ?? field(dot, "default") ?? dot ?? j.module ?? j.main;
+        if (typeof main === "string") { const m = resolveFileOrDir(join(base, main)); if (m) return m; }
       }
       for (const e of EXTS) if (isFile(join(base, "index" + e))) return join(base, "index" + e);
       // Prisma 6 "prisma-client" generator emits client.ts; older ones index.js (handled above)
