@@ -59,15 +59,21 @@ async function sh(p: ReturnType<typeof git>): Promise<{ code: number; out: strin
   return { code: await p.exited, out: out + err };
 }
 
-/** A slot on the job's SHA, clean, with its packages: cloned the first time, fetched and checked out after. */
-export async function checkout(o: Pick<JoinOptions, "source" | "remote">, slot: string, sha: string): Promise<{ code: number; out: string }> {
+/** A slot on the job's SHA, clean, with its packages: cloned the first time, fetched and checked out after. Only the
+ *  job's branch is fetched, and the SHA must be on it: a fork PR's head is fetchable by SHA from the base repo, and
+ *  this Mac runs its install scripts with the owner's HOME. */
+export async function checkout(o: Pick<JoinOptions, "source" | "remote">, slot: string, sha: string, branch: string): Promise<{ code: number; out: string }> {
   if (!existsSync(path(slot, ".git"))) {
     mkdirSync(slot, { recursive: true });
     const c = await sh(git(slot, "clone", "-q", "--no-checkout", o.source, "."));
     if (c.code) return c;
     await sh(git(slot, "remote", "set-url", "origin", o.remote));
   }
-  for (const args of [["fetch", "-q", "origin", sha], ["checkout", "-q", "-f", "--detach", sha], ["clean", "-fdq"]]) {
+  const ref = `refs/swarm/${branch}`;
+  const f = await sh(git(slot, "fetch", "-q", "origin", `+refs/heads/${branch}:${ref}`));
+  if (f.code) return f;
+  if ((await sh(git(slot, "merge-base", "--is-ancestor", sha, ref))).code) return { code: 1, out: `${sha} isn't on the branch ${branch}, so it isn't run` };
+  for (const args of [["checkout", "-q", "-f", "--detach", sha], ["clean", "-fdq"]]) {
     const r = await sh(git(slot, ...args));
     if (r.code) return r;
   }
@@ -90,7 +96,7 @@ export async function work(o: JoinOptions, slot: string, job: Job): Promise<"pas
   o.signal?.addEventListener("abort", stop);
   try {
     let out = "", ok = false, cut: string | undefined;
-    const co = await checkout(o, slot, job.sha);
+    const co = await checkout(o, slot, job.sha, job.branch);
     if (co.code) out = `checkout of ${job.sha} failed:\n${co.out}`;
     else {
       const r = await o.resolve(slot, job.suite);

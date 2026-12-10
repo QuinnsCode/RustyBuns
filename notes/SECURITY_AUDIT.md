@@ -901,3 +901,85 @@ Nothing: no hole was found.
 ### Still open
 
 Nothing new from this round.
+
+## Round 23, December 9: the rest of #6244
+
+What round 20 left on #6244: the Worker Loader's wall, the CLI's prebuilt tarballs, and the coverage critic's eight
+units, read by four helper agents (source only, nothing networked, no secret read) and each finding checked against
+the code before it was fixed. Nothing deployed was touched.
+
+### Fixed in this round
+
+Each with a test of the wrong case, except where it says not.
+
+- **Ester's board check could run a fork's PR on the office Mac** (medium, agent tooling). `mervin-board.ts`,
+  `mervin-merge.ts` and `mervin-live.ts` listed every open PR, forks included. The live board fetched each PR's head
+  (`pull/N/head`) into the shared `.git`, and `mervin-board --check` then ran that head's `bun install`, typecheck and
+  tests with only HOME and the environment swapped: the owner's files, Keychain session and network were all there.
+  Now all three keep a PR from this repository's own branches only (`ownPrs`, `isCrossRepository`), unless it's named
+  on the command line; a list without the field counts as a fork's (`mervin-board.test.ts`).
+- **The test swarm ran any commit a token holder named** (medium). `/enqueue` took any 40-hex SHA and a runner did
+  `git fetch origin <sha>`, which GitHub answers for a fork PR's head too, then ran its install and tests with the Mac
+  user's HOME. A runner now fetches only `refs/heads/<branch>` and refuses a SHA that isn't on it; the branch is checked
+  as a ref name at both ends (`Branch`; `runner.test.ts`).
+- **The desktop Worker Loader's wall is an OS wall now** (round 18a's lasting fix). A `globalOutbound: null` call runs in
+  a fresh `bun` behind Seatbelt (deny by default: the runtime, the system's libraries and the load's own folder are
+  readable; nothing is written; no network, no other process, no Keychain lookup) or, on Linux, bwrap with every
+  namespace unshared. The environment is empty. The name filter and the thread's lockdown still run inside it. The
+  jail is tried once on a probe script; inside another Seatbelt sandbox (they don't nest), without bwrap, or with
+  `RB_LOADER_JAIL=0`, calls run in a thread as before. A call costs about 17 ms more on an M-series Mac
+  (`edge-twins.test.ts`: the jail can't read a file outside its folder or open a socket).
+- **The CLI's addon tarballs had no integrity check** (medium, build). An npm tarball (sharp's other platforms) must
+  now hash to bun.lock's integrity for that version, or else the registry's own record; a prebuild-install release
+  (GitHub or a package's `binary.host`) is pinned on its first fetch in `rustybuns-addons.lock.json` beside the app
+  (commit it, like a lockfile), and a changed release is refused before tar reads it (`addons.test.ts`).
+- **The Agent Office shell built from unlocked crates while holding the signing keys** (medium, release). The shell's
+  `Cargo.lock` was gitignored, so each release tag resolved every crate fresh, and every crate's `build.rs` ran in the
+  step that holds the updater's minisign key and the Developer ID certificate. `Cargo.lock` is committed now and the
+  build runs with `--locked`. Not tested here: the PR's own `agent-office-shell` run builds with it.
+- **A box took forged inbound email from anyone** (medium, framework; no app sets `worker.email` today). A box has no
+  host token, so `POST /__rb/email` handed the Worker's `email()` any envelope from anyone online; on the edge only
+  Email Routing can. On a box it now needs `Authorization: Bearer $RB_EMAIL_SECRET` (16+ characters) and isn't there
+  without it (`email.test.ts`).
+- **A stored eqosys address outlived one script injection** (low). `<prefix>.eqosys` in localStorage, a local-dev
+  setting, was honoured on any page: one script run on a game's site could point every later sign-in, and the
+  refresh-token renewal, at its own server. It's taken now only when it points at this machine.
+- **The office's codeSplitter route took `..` as a repo part** (low). `REPO` let `../x` and `x/..` through into an
+  API path signed with the owner's token; a dot part is refused now.
+- **A fork's PR could hold up hires** (low). The office's file-overlap check counted fork PRs, so a stranger's PR
+  touching a busy file turned hires away and put its branch name in front of agents. Forks are left out
+  (`overlap.ts`). Not tested.
+
+### Read and kept
+
+- Office-held credentials (`connect/`, `secrets.ts`, codeSplitter's hint): tokens go only to their fixed hosts, never
+  into a reply, a log or argv; Keychain values go in as hex on stdin.
+- Remote content (brawl, Ester, screens, queue, external, GitHub webhooks): text into pages as text, `gh` as argv,
+  webhooks HMAC-checked, the forwarder on loopback.
+- The builder (`remote-ci.ts`, `builder-setup.sh`, the board): ssh-key trust, every shell value quoted or a local SHA.
+  The swarm's statuses can't satisfy the ruleset, which wants GitHub Actions' own checks.
+- Client sign-in (`eqosys.ts`, `vault.ts`, `ios-kit`): PKCE S256 with state, DPoP-bound refresh tokens in IndexedDB,
+  the access token in memory only, sign-out revokes; iOS keeps its token this-device-only and checks `aud`.
+- Multiplayer panels: every act is decided on the server's own id and ranks; peer text goes in as text; lists capped.
+- Command surfaces and code mode: the palette escapes; a program runs in its own isolated Worker with counted calls;
+  the office's commands go over its signed-in socket with guarded input; triage needs its header or a hook token.
+- Release: the Tauri updater trusts one minisign key and one endpoint; `update-manifest.ts` refuses an unsigned
+  bundle; workflows pin actions by SHA, and `pull_request_target`/`workflow_run` run main's code only. The office's
+  npm packages ship with a shrinkwrap. `bunx @tauri-apps/cli@2.9.0` is an exact npm version, which npm never lets be
+  republished.
+- CLI generators and the box: generated config goes through `JSON.stringify`; box secrets are read from the
+  environment at deploy time, never written as literals; no keys in user-data.
+
+### Leads, not findings
+
+- A Qlave voice room makes a peer connection for any `from` id in an offer; whether the relay stamps `from` is
+  outside this repo (with #6229, the relayed `server-mute`).
+- A command marked `agent: false` is kept off WebMCP but `window.__commands.run` reaches it. Only script already on the
+  page can call that, so it's no boundary, just a comment that says more than it should.
+- A box's `/__rb/mem` and `/__rb/usage` stay open: binding names and memory figures, which the CLI reads.
+
+### Still open
+
+- The Keychain under `run desktop --sandbox` (round 20): a manual run for the owner, since the guard refuses agents
+  the `security` command, rightly. The desktop's eqosys sign-in keeps its login in the Keychain, so closing
+  `securityd` to every host would be the owner's call either way.
