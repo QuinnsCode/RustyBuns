@@ -30,6 +30,14 @@ export interface ScreensOptions {
   shots: string;
   /** Takes both pictures of one screen again, into `shots`. Left out: no retake button. */
   shoot?: (s: Screen) => Promise<string | null>;
+  /** Where the words come from and go to. Left out: the screen's own file on disk. `save` answers a link to show
+   *  (a pull request), or null. */
+  store?: ScreenStore;
+}
+
+export interface ScreenStore {
+  read: (s: Screen) => Promise<unknown>;
+  save: (s: Screen, json: unknown) => Promise<string | null>;
 }
 
 const CSS = `.wrap{max-width:1240px}
@@ -47,6 +55,11 @@ const CSS = `.wrap{max-width:1240px}
 .err{color:#c0392b;font-weight:600}
 @media(max-width:860px){.split{grid-template-columns:1fr}.shots{position:static}}`;
 
+/** After a save: a link (http only) is where the words went, a pull request. */
+const savedNote = (saved: string | null) => saved === null ? ""
+  : /^https?:\/\//.test(saved) ? `<span class="ok">Saved to <a href="${esc(saved)}">${esc(saved.replace(/^https?:\/\/(www\.)?/, ""))}</a>. It reaches the app when it merges.</span>`
+  : `<span class="ok">Saved. Take new pictures to see it.</span>`;
+
 const SHOT = /^[\w-]+-(desktop|phone)\.png$/;
 
 /** Only the keys this screen owns, so a file with several screens shows the right boxes on each. */
@@ -54,8 +67,9 @@ const pick = (json: unknown, keys?: string[]) =>
   keys && json !== null && typeof json === "object" && !Array.isArray(json)
     ? Object.fromEntries(Object.entries(json).filter(([k]) => keys.includes(k))) : json;
 
-export function screens({ title, screens: list, shots, shoot }: ScreensOptions): (req: Request) => Promise<Response> {
-  const read = async (s: Screen): Promise<unknown> => JSON.parse(await Bun.file(s.file).text());
+export function screens({ title, screens: list, shots, shoot, store }: ScreensOptions): (req: Request) => Promise<Response> {
+  const read = store?.read ?? (async (s: Screen): Promise<unknown> => JSON.parse(await Bun.file(s.file).text()));
+  const save = store?.save ?? (async (s: Screen, json: unknown) => { await writeJson(dirname(s.file), basename(s.file), json); return null; });
   const pic = async (id: string, kind: "desktop" | "phone", cls: string) => {
     const f = Bun.file(join(shots, `${id}-${kind}.png`));
     return (await f.exists())
@@ -76,7 +90,7 @@ export function screens({ title, screens: list, shots, shoot }: ScreensOptions):
 
     if (url.pathname === "/") {
       const cards = await Promise.all(list.map(async (s, i) => `<li><a href="/${s.id}"><span class="n">${i + 1}</span>${await pic(s.id, "desktop", "pic")}<b>${esc(s.name)}</b><small>${esc(s.why)}</small></a></li>`));
-      return page(title, `${head}<h1>${esc(title)}</h1><p class="lede">The first ${list.length} screens a new person is likely to see, in about the order they meet them. Open one, change the words, save. Each save writes the app's own file, and the app shows it on its next load.</p><ul class="grid">${cards.join("")}</ul>`, CSS);
+      return page(title, `${head}<h1>${esc(title)}</h1><p class="lede">The first ${list.length} screens a new person is likely to see, in about the order they meet them. Open one, change the words, save. ${store ? "Each save goes to one pull request for this session, and the apps show it once it merges." : "Each save writes the app's own file, and the app shows it on its next load."}</p><ul class="grid">${cards.join("")}</ul>`, CSS);
     }
 
     const at = list.findIndex((s) => s.id === parts[0]);
@@ -91,8 +105,8 @@ export function screens({ title, screens: list, shots, shoot }: ScreensOptions):
     if (req.method === "POST") {
       const form = new Map<string, string>();
       for (const [k, v] of await req.formData()) if (typeof v === "string") form.set(k, v);
-      await writeJson(dirname(s.file), basename(s.file), applyForm(await read(s), form));
-      return new Response(null, { status: 303, headers: { location: `${here}?saved=1` } });
+      const link = await save(s, applyForm(await read(s), form));
+      return new Response(null, { status: 303, headers: { location: `${here}?saved=${link ? encodeURIComponent(link) : "1"}` } });
     }
 
     const prev = list[at - 1], next = list[at + 1];
@@ -103,6 +117,6 @@ export function screens({ title, screens: list, shots, shoot }: ScreensOptions):
     const file = s.file.split("/apps/")[1] ?? s.file;
     return page(`${at + 1}. ${s.name} · ${title}`, `${head}<h1><em>${at + 1}</em> ${esc(s.name)}</h1><p class="why">${esc(s.why)} <span class="hint">apps/${esc(file)}</span></p>`
       + `<div class="split"><div class="shots">${await pic(s.id, "desktop", "desktop")}${await pic(s.id, "phone", "phone")}${retake}</div>`
-      + `<form method="post"><div class="file">${fields}</div><div class="bar"><button>Save</button>${url.searchParams.has("saved") ? `<span class="ok">Saved. Take new pictures to see it.</span>` : ""}</div></form></div>${pager}`, CSS);
+      + `<form method="post"><div class="file">${fields}</div><div class="bar"><button>Save</button>${savedNote(url.searchParams.get("saved"))}</div></form></div>${pager}`, CSS);
   };
 }

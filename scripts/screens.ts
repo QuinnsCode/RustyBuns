@@ -1,7 +1,8 @@
 // The words on the first 20 screens a new person is likely to see, on one local page: `bun run screens` opens
 // http://localhost:4706 with each screen's picture (a computer and a phone) beside a box for every line on it.
-// Save writes the app's own JSON (`apps/<app>/content/first-screen.json`, or the file the app already keeps its
-// words in), and the app shows it on its next load; "Take new pictures" starts that app headless and looks again.
+// Save changes the app's own JSON (`apps/<app>/content/first-screen.json`, or the file the app already keeps its
+// words in) on a pull request, never in this checkout: the session's first save opens it from origin/main, later ones
+// add to it, and the page links it (scripts/screens-save.ts). "Take new pictures" starts that app headless and looks again.
 // The list (SCREENS) runs in about the order a newcomer meets them: eqosys's front door and sign-in, the games it
 // opens, then the tools. A new first screen gets a row here and its words in a content file (see
 // packages/util/src/copy.ts for index.html, or import the JSON where the page's script writes the words).
@@ -18,6 +19,7 @@ import { screens, type Screen } from "../packages/cms/src/screens.ts";
 import { portArg } from "../packages/util/src/ports.ts";
 import { launchChrome, load, openTab, startVite } from "./chrome.ts";
 import { help } from "./help.ts";
+import { prStore } from "./screens-save.ts";
 
 const root = resolve(import.meta.dir, "..");
 const own = (app: string, file = "first-screen.json") => join(root, "apps", app, "content", file);
@@ -112,6 +114,6 @@ if (import.meta.main) {
     }
   }
   const port = portArg(flag("--port"), "screens");
-  const server = Bun.serve({ hostname: "127.0.0.1", port, idleTimeout: 120, fetch: localOnly(screens({ title: "First screens", screens: SCREENS, shots: out, shoot: (s) => shoot(SCREENS.find((r) => r.id === s.id)!, out) })) });
+  const server = Bun.serve({ hostname: "127.0.0.1", port, idleTimeout: 120, fetch: localOnly(screens({ title: "First screens", screens: SCREENS, shots: out, store: prStore({ root }), shoot: (s) => shoot(SCREENS.find((r) => r.id === s.id)!, out) })) });
   console.log(`First screens: http://localhost:${server.port} (pictures in ${out})`);
 }
