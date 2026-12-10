@@ -1,0 +1,103 @@
+{
+  "id": "jersey-devil",
+  "fate": "free",
+  "cave": {
+    "region": "pine-barrens",
+    "how": "Its old roost is the deepest room of the bog-iron mine. The Underkin keep it swept and empty, and say it still comes back to sleep when the furnaces would have been lit."
+  },
+  "docs": [
+    {
+      "id": "leeds-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "South Jersey tellers",
+      "title": "The thirteenth child",
+      "when": "1735, and every winter since",
+      "text": "Mother Leeds of Leeds Point already had twelve children. When she found she was carrying a thirteenth she said, so the story goes, that this one could be the devil. It was born a plain baby, then changed in front of the midwives: a horse's head, bat wings, hooves and a forked tail. It beat its way up the chimney and into the pines. In one week of January 1909 people across South Jersey and Philadelphia found hoof tracks on snowy roofs, closed schools and mills, and sat up with shotguns.",
+      "sources": [
+        "James F. McCloy and Ray Miller Jr., The Jersey Devil (1976)",
+        "Philadelphia and South Jersey newspapers, January 1909"
+      ]
+    },
+    {
+      "id": "office-1909",
+      "kind": "file",
+      "from": "office",
+      "by": "Agent Pell",
+      "title": "Asset file 13, opened late",
+      "when": "January 1909, reopened this year",
+      "text": "Asset 13. Category: winged. First report: 1735. Office response: 1909. Delay: 174 years. NOTE: The delay is within limits for a Category W asset. In January 1909 the Office sent one agent to Camden. He found tracks on a roof. He wrote, quote, tracks on a roof. The file then closed for lack of staff. Agent Quist reopened it this year. Agent Quist added a drawing. The drawing is not standard. The drawing stays in the file."
+    },
+    {
+      "id": "tallow-roost",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Granny Tallow",
+      "title": "Sweeping the roost",
+      "when": "Every first frost",
+      "text": "We sweep the roost on the first frost,\nwe leave the iron warm.\nThe Leeds child comes when the fires are lit,\nthough the fires went out in eighteen-forty-some.\nWe never saw it. We hear it land.\nIt folds itself like wet washing\nand it cries like a kettle left on.\nCount it safe. Count it one.\nThe company man put a stake at the door.\nBurr pulled it up and we burned it for light."
+    },
+    {
+      "id": "seam-1-survey",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Pruitt, surveyor",
+      "title": "Survey note, Seam 1 (Batsto)",
+      "when": "Spring, the first year of the lease",
+      "text": "Seam 1 is thin and shallow. Bog iron above, bright seam below at nine metres. The seam is warm to the hand. Overburden: one unit, winged, large, not present at survey. Squatters: one family, candles, uncooperative. Stake set at the mouth. Recommendation: low value, defer clearance. Second map attached for my own records. Do not file the second map."
+    },
+    {
+      "id": "gary-roof",
+      "kind": "tape",
+      "from": "gary",
+      "by": "Gary",
+      "title": "Tape 1, side B: the roof",
+      "when": "The week before you came",
+      "text": "Gary here. Okay. Leeds Point, night three. I found a barn with the tracks on the roof, just like the 1909 papers. Hooves, but in a line, like it walked up the slope. No ladder. No snow, so that is new. I am going up. I am... the shingles are warm. Why are they warm? Something just landed on the other side of the ridge. It is breathing like a kettle. Camera is rolling. Camera is... [tape runs on, hiss, then a long scream a long way off]"
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Jersey Devil Philadelphia Post 1909.jpg",
+      "what": "The Philadelphia Post's drawing from the week of the sightings, January 1909",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Jersey_Devil_Philadelphia_Post_1909.jpg",
+      "artist": "Philadelphia Newspaper",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Japhet Leeds House, Moss Mill Road, Leeds Point, Atlantic County, NJ HABS NJ,1-LEEPO,1- (sheet 6 of 10).png",
+      "what": "A survey drawing of the Leeds house at Leeds Point",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Japhet_Leeds_House,_Moss_Mill_Road,_Leeds_Point,_Atlantic_County,_NJ_HABS_NJ,1-LEEPO,1-_(sheet_6_of_10).png",
+      "artist": "Unknown",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:The Batsto Village Lake.jpg",
+      "what": "Batsto, where the bog-iron furnace stood: the lake the iron was dug from",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:The_Batsto_Village_Lake.jpg",
+      "artist": "Secretgem527",
+      "license": "CC BY-SA 3.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "underkin",
+      "how": "They keep its roost in the bog-iron mine swept, and count it safe every frost."
+    },
+    {
+      "org": "deepcut",
+      "how": "Seam 1 lies under its roost. Pruitt put off its clearance and kept a second map."
+    },
+    {
+      "org": "office",
+      "how": "Asset 13, opened in 1909 and closed for lack of staff until Agent Quist reopened it."
+    },
+    {
+      "org": "gary",
+      "how": "Gary's first tapes are on its roofs at Leeds Point."
+    }
+  ]
+}
