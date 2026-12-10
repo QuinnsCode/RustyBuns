@@ -1,0 +1,90 @@
+{
+  "id": "ushi-oni",
+  "fate": "penned",
+  "cave": {
+    "region": "kyushu",
+    "how": "A sea cave on the west coast of Kyūshū that Deepcut fenced off for a tidal seam. The ushi-oni is in the pen at the back of the cave. The Underkin go in at low tide with the wreck-keepers to feed it."
+  },
+  "docs": [
+    {
+      "id": "shore-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Fishing villages of western Japan",
+      "title": "The ox-demon of the shore",
+      "when": "Told along the coasts, drawn in the 18th century",
+      "text": "On the shores and river mouths of western Japan, from Shimane to Kyūshū and Shikoku, people told of the ushi-oni, the ox-demon: a beast with the horned head of an ox and the body of a huge spider or crab, or in some places of an oni. It came out of the sea to attack fishermen and could poison people with its breath. In some tellings it hunted with the nure-onna, a wet woman who asked a passer-by to hold her baby, and the baby grew too heavy to put down. At Uwajima on Shikoku it was turned around: at the Warei shrine festival, men carry huge ushi-oni floats through the streets, and the ox-demon drives bad luck away.",
+      "sources": [
+        "Toriyama Sekien, Gazu Hyakki Yagyō (1776), the ushi-oni",
+        "Sawaki Sūshi, Hyakkai Zukan (1737), the ushi-oni"
+      ]
+    },
+    {
+      "id": "pen-sheet",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Foreman Ancel Grist",
+      "title": "Pen sheet, Kyūshū tidal cave",
+      "when": "Week 6 of the lease",
+      "text": "Kyūshū tidal cave. Pen 1: one unit, horned, eight legs. Unit was cleared from the seam on day 2. Unit is held for the Assay. Unit does not eat company feed. Unit is not losing weight. Fish heads are found in pen 1 each low tide. The fence is not cut. Pen 1 water is salt and warm. The seam is under pen 1. CAUTION: Do not stand in front of the unit when it breathes out. Transfer to the Assay is held until the tide allows."
+    },
+    {
+      "id": "low-tide-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Mossback Ode",
+      "title": "Low tide, back of the cave",
+      "when": "Sung wading",
+      "text": "Wait for the moon to pull the water out,\nthen walk in where the boats cannot.\nThe wreck-keepers carry the nets and we carry the fish.\nHorned Gran is in the fence, she is tired, she is not beaten.\nShe ate the town's bad luck for three hundred festivals.\nShe can eat the company's.\nCount her penned. Count one. Count the tides till she is out."
+    },
+    {
+      "id": "wreck-keeper",
+      "kind": "letter",
+      "from": "ship-graveyards",
+      "by": "A wreck-keeper at Nagasaki",
+      "title": "The fish heads",
+      "when": "Week 6",
+      "text": "To the keepers at the sea cave. Yes, it is us with the fish heads. We go in through the old wreck that sits under the back of the cave, the one the company did not chart. The ox lady knows us by the lamp. Her pen sits right on top of the warm place in the rock, and she is getting stronger, not weaker, which the company has noticed and does not like. The Underkin want her out by the spring tide. So do we. Bring the long nets."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:SekienUshioni.jpg",
+      "what": "The ushi-oni drawn by Toriyama Sekien in 1776",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:SekienUshioni.jpg",
+      "artist": "Toriyama Sekien",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:National Museum of Ethnology, Osaka - Ushioni float - Uwajima City, Ehime Pref. - Made in 1978.jpg",
+      "what": "An ushi-oni festival float from Uwajima, Ehime, now in the National Museum of Ethnology in Osaka",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:National_Museum_of_Ethnology,_Osaka_-_Ushioni_float_-_Uwajima_City,_Ehime_Pref._-_Made_in_1978.jpg",
+      "artist": "Yanajin33",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:Suushi Ushioni.jpg",
+      "what": "The ushi-oni in Sawaki Sūshi's scroll of 1737",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Suushi_Ushioni.jpg",
+      "artist": "Sawaki Sūshi",
+      "license": "Public domain"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Grist cleared it off the tidal seam and holds it in pen 1 for the Assay. It eats nothing the company gives it."
+    },
+    {
+      "org": "underkin",
+      "how": "They wade in at low tide with fish and mean to have it out by the spring tide. House name: Horned Gran."
+    },
+    {
+      "org": "ship-graveyards",
+      "how": "The Nagasaki wreck-keepers feed it through an uncharted wreck under the back of the cave."
+    }
+  ]
+}

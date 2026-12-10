@@ -1,0 +1,82 @@
+{
+  "id": "nue",
+  "fate": "hidden",
+  "cave": {
+    "region": "kyoto-and-kansai",
+    "how": "A storm drain under old Kyoto that meets a limestone crack below the palace grounds. Deepcut's survey heard a thrush calling at night. The Underkin keep the nue in the crack, where the call echoes like water."
+  },
+  "docs": [
+    {
+      "id": "yorimasa-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "The tellers of the Heike",
+      "title": "Yorimasa and the black cloud",
+      "when": "Late 12th century, written down in the 13th and 14th",
+      "text": "Every night at the hour of the ox a black cloud came over the palace in Kyoto from the east, and the emperor fell sick with fear. The court called on Minamoto no Yorimasa, a famous archer. He waited on the palace roof with one retainer, saw a shape in the cloud and brought it down with one arrow. It had the head of a monkey, the body of a tanuki, the legs of a tiger and a snake for a tail, and its cry was like the call of the tora-tsugumi, the scaly thrush. The emperor recovered and gave Yorimasa a sword. Some tellings say the body was set adrift on the river and washed up downstream, and that a mound was raised for it.",
+      "sources": [
+        "Heike Monogatari (The Tale of the Heike), book 4, 'Nue'",
+        "Toriyama Sekien, Konjaku Gazu Zoku Hyakki (1779), the nue"
+      ]
+    },
+    {
+      "id": "night-call",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Pruitt, surveyor",
+      "title": "Acoustic survey, Kyoto drain 7",
+      "when": "The second night of the survey",
+      "text": "Drain 7 meets a crack at 30 metres. Seam hum is faint at this depth. At 0200 the microphone recorded a bird call. The call is a thrush. Thrushes do not live in drains. The call came from four places at once. Crew lead reports a shape with a long tail. Crew lead asked to leave. NOTE: The tape is filed as bird. The second map shows the crack as a house."
+    },
+    {
+      "id": "four-voices",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Mossback Ode",
+      "title": "Four voices",
+      "when": "Sung in the drain, very low",
+      "text": "Monkey face, sleepy body, tiger feet, a tail that talks.\nShe is four of us in one coat, she does not know which to be.\nWhen the company comes she sings like a thrush,\nand the thrush goes round the crack four times.\nWe call her Patchwork and we keep her dry.\nShe is not a bad night. She is the night that was blamed.\nCount her hidden. Count one. Count her four times."
+    },
+    {
+      "id": "wrong-hour",
+      "kind": "letter",
+      "from": "long-shadow",
+      "by": "A watcher of the wrong-way hours in Kyoto",
+      "title": "The hour of the ox",
+      "when": "Midwinter",
+      "text": "To the circle. The cloud over the old palace is back at the hour of the ox, the same hour as in the Heike. Nobody is sick this time. I think it never made anyone sick. I think it was frightened of the city and the city was frightened of it. The mining company's men hear it now and take notes. I wrote to tell you that I left my lamp off. A thing that is blamed for every bad night deserves one quiet one."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:SekienNue.jpg",
+      "what": "The nue in a black cloud, drawn by Toriyama Sekien in 1779",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:SekienNue.jpg",
+      "artist": "Toriyama Sekien",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Yorimasa Awaiting the Nue LACMA M.84.31.343.jpg",
+      "what": "Yorimasa waiting for the nue on the palace roof, a print by Tsukioka Yoshitoshi",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Yorimasa_Awaiting_the_Nue_LACMA_M.84.31.343.jpg",
+      "artist": "Tsukioka Yoshitoshi",
+      "license": "Public domain"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Pruitt recorded its thrush call in Kyoto drain 7, filed it as a bird and marked the crack as a house on his second map."
+    },
+    {
+      "org": "underkin",
+      "how": "They keep it dry in the limestone crack under the palace grounds. House name: Patchwork."
+    },
+    {
+      "org": "long-shadow",
+      "how": "A Kyoto watcher sees its cloud at the hour of the ox again and leaves the lamp off."
+    }
+  ]
+}

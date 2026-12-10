@@ -1,0 +1,90 @@
+{
+  "id": "puca",
+  "fate": "free",
+  "cave": {
+    "region": "ireland",
+    "how": "Poll an Phúca, the púca's hole, was a waterfall pool in the Wicklow hills until a reservoir drowned it in the 1940s. Deepcut leases the old pipe tunnel under the dam. The púca comes and goes by it as it likes."
+  },
+  "docs": [
+    {
+      "id": "piper-ride",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Irish country tellers, written down by Douglas Hyde",
+      "title": "The piper and the púca",
+      "when": "Told in Connacht, printed 1888",
+      "text": "There was a piper who knew only one tune, and coming home late from a wake he played it at the bridge. The púca came up behind him and flung him onto its back, and away they went over hills and bogs, the piper told to keep playing. It carried him to the top of Croagh Patrick, to a great house full of old women who danced all night to his pipes and filled his bag with gold. At dawn the púca threw him down at his own door. When he opened the bag in the morning it was full of withered leaves, but from that night on he could play any tune at all. People also said the púca spoils the blackberries after Samhain, so none should be picked in November.",
+      "sources": [
+        "Douglas Hyde, The Piper and the Púca, in W. B. Yeats, Fairy and Folk Tales of the Irish Peasantry (1888)",
+        "Thomas Crofton Croker, Fairy Legends and Traditions of the South of Ireland (1825)"
+      ]
+    },
+    {
+      "id": "dam-tunnel",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Foreman Ancel Grist",
+      "title": "Shift report, dam pipe tunnel",
+      "when": "The first week of November",
+      "text": "Dam pipe tunnel. Overburden reported: one unit. The unit was a goat at the tunnel mouth. The unit was a horse at the first bend. The unit was a man in a coat at the seam face. The unit spoke. The unit asked the crew for a tune. Three crew members left the tunnel on the unit's back. They came back at dawn, 40 kilometres away. They are not hurt. They will not work nights. Clearance is not possible. A unit with no fixed shape cannot be penned."
+    },
+    {
+      "id": "one-tune",
+      "kind": "song",
+      "from": "underkin",
+      "by": "The Wicks",
+      "title": "Play it one tune",
+      "when": "Sung on the night after Samhain",
+      "text": "Leave the blackberries, they are his after the first.\nIf a goat asks you for a song, give it the one you know.\nThe Night Rider owes us nothing and we owe him less.\nHe goes up the pipe and down the drowned fall,\nhe takes the company men for a ride and brings them home.\nHe is nobody's and he likes it.\nCount him free. Count one. Do not try to count him twice."
+    },
+    {
+      "id": "wrong-way-nights",
+      "kind": "letter",
+      "from": "long-shadow",
+      "by": "The dial-keeper at the Wicklow lodge",
+      "title": "The nights after Samhain",
+      "when": "November",
+      "text": "To the Lodge. The shadow on our dial fell toward the sun for nine nights running after Samhain. That is the longest run in our book. Each night the reservoir road was crossed by something that changed its shape between the lamp posts. Each night the company's crew came out of the tunnel at a run. I have written it down as our rules say. I add one line the rules do not ask for. Nobody was hurt, and the crew came home playing whistles."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Colum-KOIS(Holt1916)-Pogany-illustr-p283-the-pooka-and-horse.jpg",
+      "what": "The púca and the horse, drawn by Willy Pogány for Padraic Colum's King of Ireland's Son (1916)",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Colum-KOIS(Holt1916)-Pogany-illustr-p283-the-pooka-and-horse.jpg",
+      "artist": "Willy Pogány",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Pwca Wirt Sikes British Goblins 1880.png",
+      "what": "The pwca, the Welsh cousin of the púca, from Wirt Sikes' British Goblins (1880)",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Pwca_Wirt_Sikes_British_Goblins_1880.png",
+      "artist": "Wirt Sikes",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:The Dry Bridge at Poulaphouca, County Wicklow, Ireland.jpg",
+      "what": "The bridge at Poulaphouca, the púca's hole, in County Wicklow",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:The_Dry_Bridge_at_Poulaphouca,_County_Wicklow,_Ireland.jpg",
+      "artist": "Ridiculopathy",
+      "license": "CC BY-SA 4.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Grist's crews met it in the dam pipe tunnel and gave up: a unit with no fixed shape cannot be penned."
+    },
+    {
+      "org": "underkin",
+      "how": "Not theirs to hide. House name: the Night Rider. They keep its blackberries and its one tune."
+    },
+    {
+      "org": "long-shadow",
+      "how": "Its nine wrong-way nights after Samhain are the longest run in the Wicklow lodge's book."
+    }
+  ]
+}

@@ -1714,11 +1714,13 @@ body.still #hud.bind-ready .bind { animation: none; filter: brightness(1.3) drop
    ink dropped from the nib beside the second entry, its spatter running toward the margin (paper/blot.svg); on one
    leaf (tablet and phone, no spread) the paper is mottled (paper/mottle.svg), shaded into the spine on its bound left
    edge, and browned in a fixed band along every other edge however long the page scrolls. The li carries the ink-soak
-   filter, so the blot is drawn in its own ink, not blended. */
+   filter, so the blot is drawn in its own ink, not blended.
+   #7746 round 127: the blot soaked in. A paler wash wicks out into the fibres past a tide line, the ink pools dark at
+   its rim and thins in the middle, and it fell in the margin under the portrait, off the raise and rest marks. */
 .journal .tome ol.lineup > li { position: relative; }
-.journal .tome ol.lineup > li:nth-child(2)::after { content: ""; position: absolute; right: 21%; top: 6px; width: 96px; height: 72px; pointer-events: none; z-index: 0;
-  background: url("/paper/blot.svg") center / contain no-repeat; transform: rotate(-14deg); opacity: 0.82; }
-@media (max-width: 640px) { .journal .tome ol.lineup > li:nth-child(2)::after { right: 30%; top: 2px; width: 70px; height: 53px; } }
+.journal .tome ol.lineup > li:nth-child(2)::after { content: ""; position: absolute; left: -22px; top: 60px; width: 108px; height: 81px; pointer-events: none; z-index: 0;
+  background: url("/paper/blot.svg") center / contain no-repeat; transform: rotate(18deg); }
+@media (max-width: 640px) { .journal .tome ol.lineup > li:nth-child(2)::after { left: -20px; top: 56px; width: 84px; height: 63px; } }
 @media (max-width: 959px) {
   :is(.journal, .title) .tome::before { background:
     linear-gradient(90deg, rgba(40, 20, 4, 0.62), rgba(70, 40, 12, 0.3) 26px, rgba(70, 40, 12, 0.08) 70px, transparent 110px) left / 100% 100% no-repeat,

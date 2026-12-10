@@ -1,7 +1,7 @@
-// Coming down beside the side of a kit piece: the board rolls on along it instead of stopping dead (#6114 round 6).
+// Meeting the side of a kit piece: coming down beside it rolls on along it (#6114 round 6); flying square into it fast throws the rider (round 7).
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { holdOf } from "../src/agent.ts";
-import { DT, IDLE, kmh, start, step } from "../src/sim.ts";
+import { DT, IDLE, start, step } from "../src/sim.ts";
 import { level } from "./parks.ts";
 
 setDefaultTimeout(60_000);
@@ -13,18 +13,22 @@ const LINE = [
   { seconds: 1.5, push: 0, steer: 0.6 }, { seconds: 1, push: -1 },
 ];
 
-test("Half Dome's dome run comes down off its wallride beside the face still rolling, not stopped dead", async () => {
+test("Half Dome's dome run, flying square into a block's side at 120 km/h, throws the rider, who falls the rest of the way and slides", async () => {
   const lv = await level("half-dome"), sp = lv.spawns.find((p) => p.name === "dome run")!;
   const s = start(sp.x, sp.z, sp.yaw, lv, true);
   for (let i = 0; i < 4 / DT; i++) step(s, IDLE, lv);
-  let worst = 1;
+  const thrown: string[] = [];
+  let drop = 0, kept = 0;
   for (const m of LINE) {
     const h = holdOf(m);
     for (let k = 0; k < h.steps; k++) {
-      const flying = s.air, before = kmh(s);
+      const y = s.y, bailing = s.bail > 0;
       step(s, { ...IDLE, ...h.input, ...(k >= 2 ? { jump: false, flick: null } : {}) }, lv);
-      if (flying && !s.air && s.bail <= 0 && before > 40) worst = Math.min(worst, kmh(s) / before); // a fast landing that wasn't a bail
+      if (s.bail > 0 && !bailing) { thrown.push(s.last?.name ?? ""); kept = Math.hypot(s.vx, s.vz); }
+      if (s.bail > 0) drop = Math.max(drop, y - s.y);
     }
   }
-  expect(worst).toBeGreaterThan(0.3); // main kept 11 of 80 km/h coming off the wall
+  expect(thrown).toContain("Bail: hit the wall"); // main caught it as a wallride and kept the 7 m/s along the face
+  expect(kept).toBeGreaterThan(5); // knocked back off the face, not stopped dead against it
+  expect(drop).toBeLessThan(1); // falls under gravity, never snapped down to the ground in one step
 });

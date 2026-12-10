@@ -1,0 +1,82 @@
+{
+  "id": "raiju",
+  "fate": "missing",
+  "cave": {
+    "region": "the-japan-alps",
+    "how": "A high adit in the Hida mountains where Deepcut set a steel lamp tower over the seam. The tower draws every storm. One night the lightning came down it and something came down with it, and nobody has seen where it went."
+  },
+  "docs": [
+    {
+      "id": "thunder-beast-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Country people of Edo-period Japan",
+      "title": "The beast that falls with the lightning",
+      "when": "Told and drawn in the 18th and 19th centuries",
+      "text": "In a thunderstorm the raijū, the thunder beast, comes down from the sky with the lightning. People who saw it described a small animal like a cat, a weasel or a badger, wrapped in fire or blue light, and said the claw marks on a struck tree were its tracks. After a storm it might be found in a field or under a roof, and broadsheets of the Edo period printed pictures of ones said to have been caught. Some said it liked to sleep curled in a person's navel, so people who slept outside in a storm lay on their stomachs. It was the creature of Raijin, the thunder god.",
+      "sources": [
+        "Kyokutei Bakin, Gendō Hōgen (1818), with a drawing of a raijū",
+        "Edo-period broadsheets (kawaraban) reporting raijū caught after storms"
+      ]
+    },
+    {
+      "id": "tower-report",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Dr. Hesper Lusk",
+      "title": "Incident sheet, Hida tower 1",
+      "when": "The night of the big storm",
+      "text": "Hida tower 1 took 14 strikes in one hour. On strike 9 the tower camera shows an animal on the rail. The animal is the size of a cat. The animal gives off blue light. Seam hum rose to 82 cycles a second on strike 9. The animal went down the tower into the adit. Pen 3 was open for it. It did not go into pen 3. It went into the rock. Question: did the seam take it in, or did it go home? I already know my answer. I want yours."
+    },
+    {
+      "id": "storm-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Granny Tallow",
+      "title": "Lie on your belly",
+      "when": "Sung in storms",
+      "text": "When the sky cracks, lie on your belly, little ones,\nSparkcat is coming down to look for a warm place.\nNot your middle, Sparkcat. Not tonight.\nThe company built it a ladder of steel,\nit ran down the ladder and into the warm.\nWe put our ears to the rock and the rock was laughing.\nCount it missing. Count one. Count the thunder after."
+    },
+    {
+      "id": "bell-shake",
+      "kind": "letter",
+      "from": "bell-founders",
+      "by": "A temple bell-keeper in Hida",
+      "title": "The bell in the storm",
+      "when": "The morning after",
+      "text": "To the founders. In the storm last night our bell rang once with nobody at the rope. The sound was low and long and it was not thunder. In the morning there were small scorched paw prints on the bell house roof, going toward the company's tower on the far ridge. The tower is black at the top now. I have rung the bell every hour since, slowly, so whatever came down knows which way the temple is."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Raijyu-kuniyoshi-676x1024.jpg",
+      "what": "A raijū, the thunder beast, in a print by Utagawa Kuniyoshi",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Raijyu-kuniyoshi-676x1024.jpg",
+      "artist": "Utagawa Kuniyoshi",
+      "license": "CC0"
+    },
+    {
+      "file": "File:Gendo-Hogen Raiju.jpg",
+      "what": "A raijū drawn for Kyokutei Bakin's Gendō Hōgen (1818)",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Gendo-Hogen_Raiju.jpg",
+      "artist": "Unknown",
+      "license": "Public domain"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "It came down Hida tower 1 on the ninth strike, past Dr. Lusk's open pen and into the rock."
+    },
+    {
+      "org": "underkin",
+      "how": "They sing the little ones onto their bellies when it storms. House name: Sparkcat."
+    },
+    {
+      "org": "bell-founders",
+      "how": "A Hida bell rang once in the storm and the keeper found scorched paw prints on the roof."
+    }
+  ]
+}
