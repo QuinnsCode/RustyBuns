@@ -4,6 +4,7 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { check, raw, rec } from "../packages/util/src/guard.ts";
 
 /** Just enough of the protocol to load a page, run a script and take a picture. */
 export class Cdp {
@@ -13,8 +14,9 @@ export class Cdp {
   private gone = false;
   private constructor(private ws: WebSocket) {
     ws.onmessage = (e) => {
-      const m = JSON.parse(String(e.data));
-      if (m.id) this.waiting.get(m.id)?.(m), this.waiting.delete(m.id);
+      const m = check(rec(raw), JSON.parse(String(e.data)));
+      if (!m) return;
+      if (typeof m.id === "number") this.waiting.get(m.id)?.(m), this.waiting.delete(m.id);
       else for (const s of this.subs) s(m);
     };
     // Chrome crashed or was stopped: every call still waiting fails now, not at its 60 s
