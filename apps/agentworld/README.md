@@ -212,8 +212,10 @@ your script, or an agent run headless):
 0 3 * * *  cd ~/my-world && ./make-world.sh && curl -sS --fail --data-binary @world.js "$(cat room)/build"
 ```
 
-An agent or a computer-use bot can use any door the same way: MCP, `curl` or the tools by name. With no page, one
-Undo takes back the last build made that way, a status line is shown to nobody, and a room takes 20 changes in a row,
+An agent or a computer-use bot can use any door the same way: MCP, `curl` or the tools by name. With no page, Undo
+reads the world before back from the room's Artifacts repo, which keeps every version, so each Undo goes one more
+back, up to 60 commits (`keptBefore`, `src/keep.ts`; #6758). Without a repo it takes back only the last build made with
+no page. A status line is shown to nobody, and a room takes 20 changes in a row,
 then one every two seconds. A page that is open but not answering (a laptop asleep) is let go after 20 s: a
 `world_build` is then built without it, and anything else says to send it again.
 
@@ -501,7 +503,8 @@ The Worker runs for `/` and `/r/*` too, to write the link preview into the page.
   `src/galaxyView.ts`: walking and the players in the page. `src/land3d.ts`: the one 3D scene (three.js, loaded when
   the galaxy opens), and `src/air.ts` its sky, light, bloom, weather, smoke and cars. `src/land.ts`: a plot's land and
   mood as data, and what is left out of it.
-- `test/keep.test.ts`: a world and a model pushed to a local Artifacts repo and read back, and the storage limits.
+- `test/keep.test.ts`: a world and a model pushed to a local Artifacts repo and read back, Undo with the page closed
+  walking back through its versions, and the storage limits.
 - `test/galaxy.test.ts`: two people walking the galaxy in headless Chrome against the dev server.
   `test/land.test.ts`: what a world's frame may put in the shared space.
 
