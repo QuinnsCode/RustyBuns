@@ -1,10 +1,10 @@
 // The campaign's screen and its strip over the battle: the chain of systems to the Core, the three phases of the one
 // you're at, the two clocks, and between systems the race (your refit against their rally) with the mark to jump by.
-import { Ban, CircleAlert, Clock, Crown, Flame, Gavel, Hourglass, Info, LifeBuoy, Menu, Package, Play, Radio, Rocket, RotateCcw, Shield, Ship, SkipForward, Sun, Swords, TrendingUp, Wrench, type IconNode } from "lucide";
-import { flagship, type Brain, type World } from "../sim/world.ts";
+import { Ban, CircleAlert, Clock, Crosshair, Crown, Flame, Gavel, Hourglass, Info, LifeBuoy, Menu, Package, Play, Radio, Rocket, RotateCcw, Shield, Ship, SkipForward, Sun, Swords, TrendingUp, Wrench, type IconNode } from "lucide";
+import { REACH, flagship, type Brain, type World } from "../sim/world.ts";
 import { control, icon, keycap, tip } from "../view/hud.ts";
 import type { Overlay } from "../view/scene.ts";
-import { CHAIN, CORE, MISSIONS, PASSES, WAIT_MAX, finishPhase, phasesAt, jump, mark, newChase, next, offered, rallyAt, refitAt, retreat, skipMission, takeMission, type Chase, type MissionId } from "./campaign.ts";
+import { CHAIN, CORE, MISSIONS, PASSES, WAIT_MAX, buyReach, finishPhase, reachTier, refitHulls, phasesAt, jump, mark, newChase, next, offered, rallyAt, refitAt, retreat, skipMission, takeMission, type Chase, type MissionId } from "./campaign.ts";
 import { PATCH_EVERY, PHASE, chaseBrains, phaseOf, phaseSpec, phaseWorld, report, waveAt } from "./phases.ts";
 import { COVER, COVER_AT, SHEAR, STAR, asking, choose, endingCard, type Mark } from "./core.ts";
 import { STRAY } from "./mission.ts";
@@ -80,6 +80,17 @@ function missions() {
   return `<div class="chase-missions" role="group" aria-label="Bonus mission">${cards.join("")}${control({ glyph: SkipForward, name: "Skip it", more: "Jump with no detour: no extra watch for them.", key: "0", cls: "ib", attrs: 'data-chase="skip"', size: 22 })}</div>`;
 }
 
+/** Reach, the refit path (#7704): a sight per hull with its tiers as pips; pressing it buys the next tier. */
+function reachRefit(c: Chase) {
+  const hulls = refitHulls(c).map((h, i) => {
+    const tier = reachTier(c, h.name), top = tier >= REACH.top;
+    const pips = Array.from({ length: REACH.top }, (_, k) => `<i class="${k < tier ? "on" : ""}"></i>`).join("");
+    const more = top ? "Her guns reach as far as a refit takes them." : `Her guns reach ${Math.round(REACH.step * 100)}% further next battle. Costs a watch: they rally.`;
+    return `<span class="hull">${control({ glyph: Crosshair, name: `${h.name}: reach ${"I".repeat(tier) || "0"}`, more, cls: "ib", attrs: `data-chase="reach" data-hull="${i}"${top ? " disabled" : ""}`, size: 22 })}<span class="pips" aria-hidden="true">${pips}</span></span>`;
+  });
+  return `<div class="chase-reach" role="group" aria-label="Reach refit">${hulls.join("")}</div>`;
+}
+
 const OUTCOME = { caught: "They were caught: the chase is shorter.", crippled: "They jumped hurt, and repair as you wait.", escaped: "They jumped whole: rally forces, dug in." };
 
 export interface Chasing {
@@ -123,7 +134,7 @@ export function mountChase(screen: HTMLElement, hud: HTMLElement, deps: { fight:
     const body = c.outcome
       ? `${c.ending ? ending(c) : `<h3>${c.outcome === "won" ? "The Core is yours" : "The chase is over"}</h3>`}<div class="chase-acts">${button("new", RotateCcw, "New chase", "↵")}</div>`
       : c.between
-        ? `<h3 class="${c.last}">${c.last!.toUpperCase()}</h3><p>${OUTCOME[c.last!]}</p>${offered(c) ? missions() : ""}${race(c, wait)}${fleet}`
+        ? `<h3 class="${c.last}">${c.last!.toUpperCase()}</h3><p>${OUTCOME[c.last!]}</p>${offered(c) ? missions() : ""}${race(c, wait)}${fleet}${reachRefit(c)}`
           + `<div class="chase-acts"><span class="chase-wait" ${tip("Wait", "Watches before jumping.", "← →")}>${keycap("←")}<input id="chase-wait" type="range" min="0" max="${WAIT_MAX}" step="0.1" value="${wait}" aria-label="Watches to wait before jumping">${keycap("→")}</span>`
           + `<output>${readout(c, wait)}</output>${button("jump", Play, "Jump", "↵", `After them, to ${CHAIN[next(c)]}.`)}</div>`
         : `<ol class="chase-phases">${phases}</ol><p>${spec.goal}</p>${fleet}`
@@ -205,6 +216,7 @@ export function mountChase(screen: HTMLElement, hud: HTMLElement, deps: { fight:
     else if (act === "jump") self.wait();
     else if (act === "new") { self.open(); draw(); }
     else if (act === "skip") self.mission(null);
+    else if (act === "reach") { const h = c && refitHulls(c)[Number(e.target instanceof Element ? e.target.closest<HTMLElement>("[data-hull]")?.dataset.hull : -1)]; if (c && h && buyReach(c, h.name)) draw(); }
     else { const id = MISSIONS.find((m) => m === act); if (id) self.mission(id); }
   });
   screen.addEventListener("input", (e) => {

@@ -74,3 +74,10 @@
 .chase-missions { display: flex; align-items: center; justify-content: center; gap: 14px; }
 .chase-missions .mission { width: 76px; height: 76px; border-radius: 14px; border: 1px solid var(--edge); }
 .chase-missions .mission:hover, .chase-missions .mission:focus-visible { border-color: var(--accent, #ff9443); }
+/* Reach, the refit path: a sight per hull, its tiers as pips under it (#7704). */
+.chase-reach { display: flex; justify-content: center; gap: 14px; margin: 8px 0; }
+.chase-reach .hull { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.chase-reach .pips { display: flex; gap: 4px; }
+.chase-reach .pips i { width: 6px; height: 6px; border-radius: 50%; border: 1px solid var(--edge); }
+.chase-reach .pips i.on { background: #bfe0ff; border-color: #bfe0ff; }
+.chase-reach button[disabled] { opacity: 0.5; cursor: default; }

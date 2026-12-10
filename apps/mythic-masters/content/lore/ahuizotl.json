@@ -1,0 +1,103 @@
+{
+  "id": "ahuizotl",
+  "fate": "moved",
+  "cave": {
+    "region": "valley-of-mexico",
+    "how": "The under-road under the drained bed of Lake Texcoco, where the old springs still rise. Deepcut sank a test shaft in the dry lake; the Underkin walked the ahuizotls out north through the flooded tunnels."
+  },
+  "docs": [
+    {
+      "id": "codex-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Nahua elders, written down for Bernardino de Sahagún",
+      "title": "The thorny one of the water",
+      "when": "Before 1521, set down in the 1570s",
+      "text": "The ahuizotl lived in the springs and deep places of the lake. It was the size of a small dog, with sleek black fur that shed water, small pointed ears and hands like a monkey's, and at the end of its tail one more hand. When a person came to the water's edge, it cried like a child, and the tail-hand caught them and pulled them under. Three days later the body came up, whole, but without its eyes, teeth and nails. People said the rain gods had wanted that person and sent the ahuizotl for them, and only the priests could lift the body out.",
+      "sources": [
+        "Bernardino de Sahagún, Florentine Codex, Book 11, Earthly Things (c. 1577)",
+        "Arthur J. O. Anderson and Charles E. Dibble, translators, Florentine Codex Book 11 (1963)"
+      ]
+    },
+    {
+      "id": "asset-101",
+      "kind": "file",
+      "from": "office",
+      "by": "Agent Pell",
+      "title": "Form 9-C, Asset 101",
+      "when": "Week 12 of Protocol QUIET",
+      "text": "Asset 101. Class: aquatic, small, five hands. Source: Texcoco, dry lake bed, test shaft 3. Seized from a second party on a lease dispute. NOTE: The second party had a crate ready. Crate label: Overburden, T-1. Asset 101 is quiet in the tank. Asset 101 cries at night like an infant. Night staff request a transfer. Request filed. Agent Quist asks who the second party is. That question is not on Form 9-C."
+    },
+    {
+      "id": "texcoco-memo",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Pruitt, surveyor",
+      "title": "Survey note, Texcoco test shaft 3",
+      "when": "The dry season of the lease",
+      "text": "Lake bed is dry at the surface. Lake bed is wet at 30 metres. The springs still rise under the salt. The seam runs under the old lake, wide and bright. Overburden on the seam: eleven units, aquatic, small. Units T-1 to T-11. One unit crated. One unit lost to a tenant. Nine units not found. NOTE: There are candle stubs in the spring tunnels. I put them on the second map only."
+    },
+    {
+      "id": "agnes-log",
+      "kind": "log",
+      "from": "lamplighters",
+      "by": "Wren Ashby",
+      "title": "Night-boat manifest, the drowned sinkhole",
+      "when": "The week of the high water",
+      "text": "Wren, manifest. One passenger, small, wet, five hands. Came up the flood tunnel in a candle-folk pirogue. Name on the tag: Agnes. Who named her: Granny Tallow, by post. She cries when the boat leaves the bank. She stops when you sing. Passed her a fish. She passed it back without the bones. Signed for one. She stays with us now."
+    },
+    {
+      "id": "spring-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Burr",
+      "title": "Under the dry lake",
+      "when": "Sung in the spring tunnels",
+      "text": "The lake went away up top but it did not go away down here,\nit is in the rock, it is cold, it is ours.\nCrying Babies, eleven, every one with a hand in its tail,\nthey hold the rope and we walk the water north.\nOne in a company crate, one in a suit's tank.\nOne in the lamp boat, called Agnes now.\nEight in the springs past the place nobody leases.\nCount them moved. Count nine. Count the tank one too."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Neotropical otter (Lontra longicaudis) Rio Negro.jpg",
+      "what": "A Neotropical otter, the sleek water animal the ahuizotl is most often likened to",
+      "kind": "kin",
+      "page": "https://commons.wikimedia.org/wiki/File:Neotropical_otter_(Lontra_longicaudis)_Rio_Negro.jpg",
+      "artist": "Charles J. Sharp",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:Lake Texcoco (Lago de Texcoco) December 1855 map from Harper's New Monthly Magazine Volume 12 December 1855 to May 1856 (IA harpersnew12harper) (page 34 crop).jpg",
+      "what": "Lake Texcoco on an 1855 map, before it was drained",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Lake_Texcoco_(Lago_de_Texcoco)_December_1855_map_from_Harper%27s_New_Monthly_Magazine_Volume_12_December_1855_to_May_1856_(IA_harpersnew12harper)_(page_34_crop).jpg",
+      "artist": "Unknown",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Xochimilco Isla la Llorona 20220219.jpg",
+      "what": "The canals of Xochimilco, what is left of the old lakes of the Valley of Mexico",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Xochimilco_Isla_la_Llorona_20220219.jpg",
+      "artist": "Carlos Valenzuela",
+      "license": "CC BY-SA 4.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "The seam runs under the drained lake. Pruitt counted eleven units on it and crated one."
+    },
+    {
+      "org": "underkin",
+      "how": "Walked eight north through the spring tunnels. House name: the Crying Babies."
+    },
+    {
+      "org": "office",
+      "how": "Asset 101, taken off a Deepcut crate in a lease dispute and kept in a tank."
+    },
+    {
+      "org": "lamplighters",
+      "how": "Agnes rides the night boats out of the drowned sinkhole and stays with Wren's crew."
+    }
+  ]
+}
