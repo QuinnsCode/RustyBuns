@@ -1746,6 +1746,18 @@ In the studio room, walking around shows only the Qollab logo at the top left, t
 
 </details>
 
+### Qollab's logo is the Q Builder chip again, exactly as it was
+
+The Qollab logo is back to the Q Builder's gold circuit-board icon, line for line: gold lines on a clear background, with no tile and no Q. It is the brand's main mark, in the browser tab and the top bar of every Qollab Studio page. The circuit Q is gone. The snare Q is kept for the apps side.
+
+<details><summary>How it works</summary>
+
+- `apps/fm-daw/public/favicon.svg` and `public/brand/qollab-mark.svg` are the exact SVG from `builder.html`'s tab icon; `favicon-32.png` and `favicon-16.png` are rendered from it with `rsvg-convert`.
+- The bar's logo button drops its gold fill (`.qs-logo` in `src/shell.css`) so the gold lines show.
+- The snare Q is `public/brand/qollab-snare-q.svg`.
+
+</details>
+
 ### Qollab Studio wears gold: the circuit Q logo, Golden starberry colours and the studio lair
 
 Qollab Studio's logo is now the circuit Q: a small circuit board drawn in graphite on a gold tile, one trace running from pad to pad and out past the corner as the Q's tail. It's in the top bar and the browser tab. Gold is the main colour on every page (the logo, the tab you're on, progress, the main button), and berry red is the small accent for the one thing to press. The new default colour scheme, **Golden starberry**, runs gold, ember orange and berry red across the tracks; Clay and the other presets are still there to pick.
