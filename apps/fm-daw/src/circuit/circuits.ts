@@ -4,7 +4,7 @@
 // says which part each knob turns, and which parts a player can swap.
 // Pedals run on a split supply (op-amp rails ±4 V around ground) instead of a
 // 9 V battery and a 4.5 V bias divider: the same circuit, minus the bias parts.
-import type { MachineCircuits, Netlist, StageSpec, ToneSpec } from "@rustybuns/gear/circuit";
+import type { MachineCircuits, Netlist, OpampChip, StageSpec, ToneSpec } from "@rustybuns/gear/circuit";
 import { DIODE_PARTS, boardToNetlist, readBoard, type BoardOptions, type Junction } from "./tscircuit.ts";
 import dist from "../../circuits/dist.circuit.json";
 import drive from "../../circuits/drive.circuit.json";
@@ -50,6 +50,21 @@ export const CLIPPERS = {
 } satisfies Record<string, { label: string; note: string; part: string; junction: Junction | null }>;
 export type Clipper = keyof typeof CLIPPERS;
 
+/**
+ * What can sit in an op-amp socket, by part number (gear's `OPAMPS` gives each its gain and bandwidth). `units` is the
+ * package: 1 a single (TL071 pinout: INN 2, INP 3, OUT 6), 2 a dual (OUT 1, INN 2, INP 3, then unit B on 5 to 7).
+ */
+export const CHIPS = {
+  TL071: { units: 1, note: "single JFET op-amp: quick and clean, the bright stock sound" },
+  TL072: { units: 2, note: "the TL071 doubled: the same sound" },
+  JRC4558: { units: 2, note: "slower, softer highs, a warm mid push" },
+  LM308: { units: 1, note: "1 MHz with its 30 pF: high Drive goes dark and thick" },
+  NE5532: { units: 2, note: "low noise and quick: open and hi-fi" },
+  OPA2134: { units: 2, note: "very open and quiet: the most top end" },
+} satisfies Partial<Record<OpampChip, { units: 1 | 2; note: string }>>;
+export type Chip = keyof typeof CHIPS;
+const isChip = (v: string | undefined): v is Chip => v !== undefined && Object.hasOwn(CHIPS, v);
+
 /** A capacitor socket or a resistor takes the stock value times one of these, as the nearest part you can buy (`stepValue`). */
 export const STEPS = ["0.22", "0.47", "1", "2.2", "4.7"] as const;
 
@@ -81,16 +96,27 @@ export function ohms(r: number): string {
  */
 export type Socket =
   | { id: string; kind: "clipper"; parts: string[] }
+  /** An op-amp in a DIP-8 socket: its stock chip, its package's `units`, and the op-amps the solver sees (U1, or U1A U1B). */
+  | { id: string; kind: "opamp"; parts: [string]; chip: OpampChip; units: 1 | 2; amps: string[] }
   | { id: string; kind: "cap"; parts: [string]; farads: number }
   | { id: string; kind: "res"; parts: [string]; ohms: number };
 
-/** A player's version of a board: socket id → a `Clipper` or a `STEPS` entry. Anything else is stock. */
+/** A player's version of a board: socket id → a `Clipper`, a `Chip` or a `STEPS` entry. Anything else is stock. */
 export type Swaps = Record<string, string>;
 
 /** The swappable sockets on a board, in board order. */
 export function sockets(board: BoardId): Socket[] {
-  const out: Socket[] = [], pairs = new Map<string, string[]>();
+  const out: Socket[] = [], pairs = new Map<string, string[]>(), chips = new Map<string, string[]>();
   for (const p of readBoard(BOARDS[board]).parts) {
+    if (p.kind === "Opamp") {
+      // A dual's units read as U1A and U1B; a single's as U1.
+      const id = /^(.*\d)[A-D]$/.exec(p.name)?.[1] ?? p.name, amps = chips.get(id);
+      if (amps) { amps.push(p.name); continue; }
+      const mine = [p.name];
+      chips.set(id, mine);
+      const units = id === p.name ? 1 : 2;
+      out.push({ id, kind: "opamp", parts: [id], chip: p.chip ?? (units === 1 ? "TL071" : "TL072"), units, amps: mine });
+    }
     if (p.kind === "C") out.push({ id: p.name, kind: "cap", parts: [p.name], farads: p.farads });
     else if (p.kind === "R" && !p.name.startsWith("RV")) out.push({ id: p.name, kind: "res", parts: [p.name], ohms: p.ohms });
     else if (p.kind === "D") {
@@ -100,8 +126,34 @@ export function sockets(board: BoardId): Socket[] {
       else { const parts = [p.name]; pairs.set(key, parts); out.push({ id: p.name, kind: "clipper", parts }); }
     }
   }
-  return out;
+  // The op-amp is a socket on a board with one chip (the drive pedals). The effects' several op-amps are one quad
+  // TL074 in their kits, which has nothing to swap in.
+  const chipped = out.filter((s) => s.kind === "opamp").length;
+  return out.filter((s) => s.kind !== "opamp" || (chipped === 1 && s.amps.length <= 2));
 }
+
+/**
+ * The chips an op-amp socket takes: its own package's, and when the board uses one unit, the other package's on an
+ * adapter (a dual on a dual-to-single board, or a single on a single-to-dual one). A dual with both units used takes duals only.
+ */
+export function chipChoices(s: Extract<Socket, { kind: "opamp" }>): { chip: OpampChip; adapter: boolean; note: string }[] {
+  const own = isChip(s.chip) ? [] : [{ chip: s.chip, adapter: false, note: "the board's own chip" }];
+  return [...own, ...Object.entries(CHIPS).flatMap(([chip, c]) => {
+    if (!isChip(chip)) return [];
+    const adapter = c.units !== s.units;
+    return adapter && s.amps.length > 1 ? [] : [{ chip, adapter, note: adapter ? `${c.note} (on a ${c.units === 2 ? "dual-to-single" : "single-to-dual"} adapter)` : c.note }];
+  })];
+}
+
+/** The chip a player put in an op-amp socket, or null for the stock one (or one the socket doesn't take). */
+export function chipPick(s: Extract<Socket, { kind: "opamp" }>, v: string | undefined): { chip: OpampChip; adapter: boolean } | null {
+  if (v === undefined || v === s.chip) return null;
+  return chipChoices(s).find((c) => c.chip === v) ?? null;
+}
+
+/** Whether `choice` is the chip an op-amp socket came with (picking it again puts the board back to stock). */
+export const isStockChip = (board: BoardId | undefined, socket: string, choice: string): boolean =>
+  !!board && sockets(board).some((s) => s.id === socket && s.kind === "opamp" && s.chip === choice);
 
 /** A clipper choice by its id. */
 export const isClipper = (v: string | undefined): v is Clipper => v !== undefined && Object.hasOwn(CLIPPERS, v);
@@ -111,24 +163,26 @@ const isStep = (v: string | undefined): v is (typeof STEPS)[number] => STEPS.som
  * The board options a set of swaps comes to. Unknown sockets and choices are ignored, and so is a swapped part that
  * isn't on `json` (a changed circuit in Q Builder that took it off).
  */
-export function swapOptions(board: BoardId, swaps: Swaps = {}, json?: unknown): Pick<BoardOptions, "values" | "diodes"> {
-  const values: Record<string, number> = {}, diodes: Record<string, Junction | null> = {};
+export function swapOptions(board: BoardId, swaps: Swaps = {}, json?: unknown): Required<Pick<BoardOptions, "values" | "diodes" | "chips">> {
+  const values: Record<string, number> = {}, diodes: Record<string, Junction | null> = {}, chips: Record<string, OpampChip> = {};
   for (const s of sockets(board)) {
     const v = swaps[s.id];
     if (s.kind === "clipper" && isClipper(v)) for (const d of s.parts) diodes[d] = CLIPPERS[v].junction;
     if (s.kind === "cap" && isStep(v)) values[s.id] = stepValue(s.farads, Number(v));
     if (s.kind === "res" && isStep(v)) values[s.id] = stepValue(s.ohms, Number(v));
+    const pick = s.kind === "opamp" ? chipPick(s, v) : null;
+    if (s.kind === "opamp" && pick) for (const a of s.amps) chips[a] = pick.chip;
   }
-  if (json === undefined || json === BOARDS[board]) return { values, diodes };
+  if (json === undefined || json === BOARDS[board]) return { values, diodes, chips };
   const on = new Set(readBoard(json).parts.map((p) => p.name));
   const kept = <T>(r: Record<string, T>) => Object.fromEntries(Object.entries(r).filter(([k]) => on.has(k)));
-  return { values: kept(values), diodes: kept(diodes) };
+  return { values: kept(values), diodes: kept(diodes), chips: kept(chips) };
 }
 
 /** `json` reads another copy of the board in place of `BOARDS[board]`: a remake of it (Q Builder's retest). */
 const pedal = (board: BoardId, pot: number, swaps?: Swaps, o: BoardOptions = {}, json: unknown = BOARDS[board]): Netlist => {
   const s = swapOptions(board, swaps, json);
-  return boardToNetlist(json, { ...o, diodes: s.diodes, values: { ...s.values, RV1: pot } });
+  return boardToNetlist(json, { ...o, diodes: s.diodes, chips: s.chips, values: { ...s.values, RV1: pot } });
 };
 
 // ---- the circuits ----

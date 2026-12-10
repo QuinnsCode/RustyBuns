@@ -29,6 +29,7 @@ import { benchSlot } from "./bench-slot.ts";
 import { analysePanel } from "./analyse-panel.ts";
 import { swapWontPlay } from "../circuit/bench.ts";
 import { changedJson } from "../circuit/edits.ts";
+import { isStockChip } from "../circuit/circuits.ts";
 import { DEFAULT_DRIVE, keepParts, onParts, partsLooks, readParts } from "./parts-store.ts";
 import { knob, type KnobEl } from "./knob.ts";
 import { startMidi } from "../ui/input.ts";
@@ -840,7 +841,7 @@ function swapPart(socket: string | null, choice: string | null): string[] {
   if (!S.pedal || !def) return [];
   const mine = { ...S.swaps[S.pedal] };
   if (socket === null) for (const k of Object.keys(mine)) delete mine[k];
-  else if (choice === null || choice === "silicon" || choice === "1") delete mine[socket];
+  else if (choice === null || choice === "silicon" || choice === "1" || isStockChip(def.board, socket, choice)) delete mine[socket];
   else mine[socket] = choice;
   const why = swapWontPlay(def, mine, changedJson(def.board, edits[def.id]));
   refused = why.join("; ");

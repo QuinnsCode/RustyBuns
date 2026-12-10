@@ -6,8 +6,10 @@ import { Glob } from "bun";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { PEDALS } from "../src/circuit/amps.ts";
+import { remakeJson } from "../src/circuit/builder.ts";
+import { readBoard } from "../src/circuit/tscircuit.ts";
 import { swapWontPlay } from "../src/circuit/bench.ts";
-import { farads, ohms, sockets, type Swaps } from "../src/circuit/circuits.ts";
+import { chipChoices, farads, ohms, sockets, type Swaps } from "../src/circuit/circuits.ts";
 import { PANELS } from "../circuits/wall-panels.ts";
 import { KIT_REFS, csvRows, kitId, kitZip, moduleSheetOf, readBom, sheetOf, type KitFiles } from "../src/kit/kit.ts";
 import { ohmsCode } from "../src/kit/parts.ts";
@@ -85,6 +87,34 @@ test("change Q Drive's gain resistor in Q Amp: it still plays, you hear more gai
   expect(sheetOf(drive, kit, { R3: "4.7" }).parts.filter((p) => p.swapped).map((p) => [p.ref, p.value])).toEqual([["R4", "4.7k"]]);
 });
 
+test("put an LM308 in Q Dist's op-amp socket: full Drive goes darker, and the kit's bom.csv and order.csv name the LM308", async () => {
+  const dist = PEDALS.find((p) => p.id === "dist")!;
+  const u1 = sockets("dist").find((s) => s.id === "U1");
+  expect(u1).toMatchObject({ kind: "opamp", chip: "TL071", units: 1 });
+  if (u1?.kind !== "opamp") throw new Error("no op-amp socket");
+  // A single socket takes the LM308 as it is and the duals on an adapter.
+  expect(chipChoices(u1).map((c) => [c.chip, c.adapter])).toEqual([["TL071", false], ["TL072", true], ["JRC4558", true], ["LM308", false], ["NE5532", true], ["OPA2134", true]]);
+  const mine: Swaps = { U1: "LM308" };
+  expect(swapWontPlay(dist, mine)).toEqual([]);
+  // At ×211 the LM308's 1 MHz runs out near 5 kHz, where a TL071's 3 MHz still has room.
+  const top = async (s?: Swaps) => { const b = await toleranceBand(dist.net(10, s), { runs: 0 }); return b.sim[b.hz.indexOf(3620)]!; };
+  const darker = (await top()) - (await top(mine));
+  expect(darker).toBeGreaterThan(1);
+  expect(darker).toBeLessThan(4);
+  // Q Builder's remake carries the chip, and plays as the board you swapped on.
+  expect(readBoard(remakeJson("dist", mine)).parts.find((p) => p.name === "U1")).toMatchObject({ kind: "Opamp", chip: "LM308" });
+
+  const kit = await kitOnDisk("q-dist"), sheet = sheetOf(dist, kit, mine);
+  expect(sheet.parts.find((p) => p.ref === "U1")).toMatchObject({ value: "LM308", swapped: true, socketed: true, mpn: "LM308N/NOPB" });
+  const files = unzip(kitZip(kit, sheet.text, "<svg/>", sheet.parts));
+  expect(csvRows(text(files["bom.csv"])).find((r) => r[0] === "U1")).toEqual(["U1", "Op-amp", "LM308", "dip8", "yes, your swap", "Texas Instruments", "LM308N/NOPB"]);
+  expect(csvRows(text(files["order.csv"])).find((r) => r[4] === "U1")?.slice(0, 3)).toEqual(["1", "Texas Instruments", "LM308N/NOPB"]);
+  // A dual rides an adapter, and the kit says so.
+  expect(sheetOf(dist, kit, { U1: "JRC4558" }).parts.find((p) => p.ref === "U1")).toMatchObject({ value: "JRC4558 on a dual-to-single DIP-8 adapter", mpn: "NJM4558D" });
+  // A dual socket with both units used never offers a single.
+  expect(chipChoices({ ...u1, chip: "TL072", units: 2, amps: ["U1A", "U1B"] }).map((c) => c.chip)).toEqual(["TL072", "JRC4558", "NE5532", "OPA2134"]);
+});
+
 test("every pedal kit holds its sim board's changeable parts at their stock values, so a change lands on the right part", async () => {
   const unit = (v: string) => v.replace("µF", "u").replace("nF", "n").replace("pF", "p");
   for (const def of PEDALS.filter((p) => p.board)) {
@@ -93,6 +123,8 @@ test("every pedal kit holds its sim board's changeable parts at their stock valu
     for (const s of sockets(def.board!)) {
       if (s.kind === "clipper") continue;
       const ref = refs[s.id] ?? s.id;
+      // An op-amp socket's stock chip is the one the kit orders.
+      if (s.kind === "opamp") { expect([def.id, ref, bom.find((r) => r.Designator === ref)?.Comment]).toEqual([def.id, ref, s.chip]); continue; }
       expect([def.id, ref, bom.find((r) => r.Designator === ref)?.Value]).toEqual([def.id, ref, s.kind === "cap" ? unit(farads(s.farads)) : ohms(s.ohms)]);
     }
   }
