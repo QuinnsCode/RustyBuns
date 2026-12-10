@@ -185,7 +185,7 @@ export async function evict(env: Env, owner: string, name: string) {
   const { threadFetch } = await import("./thread-do.ts");
   await inBatches(runs, (r) => threadFetch(env, owner, name, r.id, "/wipe", { method: "POST" }).catch(() => null));
   // Its git, the crew's copy, any it moved off with a fresh start, and one still being copied.
-  const fresh = await env.DB.prepare("SELECT artifact, state FROM fresh_starts WHERE owner = ? AND repo = ?").bind(owner, name).first();
+  const fresh = await env.DB.prepare("SELECT artifact, state FROM fresh_starts WHERE owner = ? AND repo = ?").bind(owner, name).first<{ artifact: string; state: string }>();
   await env.DB.batch([...REPO_TABLES.map((t) => {
     const [table, where = "owner = ? AND repo = ?"] = t.split("|");
     return env.DB.prepare(`DELETE FROM ${table} WHERE ${where}`).bind(owner, name);

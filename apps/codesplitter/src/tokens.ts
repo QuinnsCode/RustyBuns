@@ -135,8 +135,8 @@ export async function tokenRoutes(req: Request, env: Env, p: string[], user: str
       const [o, r, ...rest] = repo.split("/");
       if (!o || !r || rest.length || !(await repoRow(env, o, r, "1"))) return fail("BadInput", "repo: owner/name of one that exists");
     }
-    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM api_tokens WHERE name = ? AND grant_id IS NULL AND expires_at > ?").bind(user, Date.now()).first();
-    if ((n?.n as number ?? 0) >= MAX_TOKENS) return fail("TooManyTokens", `at most ${MAX_TOKENS} live tokens: revoke one first`);
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM api_tokens WHERE name = ? AND grant_id IS NULL AND expires_at > ?").bind(user, Date.now()).first<{ n: number }>();
+    if ((n?.n ?? 0) >= MAX_TOKENS) return fail("TooManyTokens", `at most ${MAX_TOKENS} live tokens: revoke one first`);
     const t = await mint(env, user, label, scope, days, repo);
     await audit(env, req, { actor: user, action: "token.create", target: t.id, detail: `${t.scope}${repo ? ` on ${repo}` : ""}: ${label}` });
     return json(t, 201);

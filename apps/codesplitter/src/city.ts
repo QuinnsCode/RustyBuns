@@ -187,7 +187,7 @@ const KEEP_MS = 60_000;
 
 /** The person `name`, if `viewer` may see their city (it's public, or it's theirs). */
 async function visible(env: Env, name: string, viewer: string | null) {
-  const u = await env.DB.prepare("SELECT name, city_public FROM users WHERE name = ?").bind(name).first();
+  const u = await env.DB.prepare("SELECT name, city_public FROM users WHERE name = ?").bind(name).first<{ name: string; city_public: number }>();
   return !u || (!u.city_public && viewer !== name) ? null : { public: !!u.city_public };
 }
 

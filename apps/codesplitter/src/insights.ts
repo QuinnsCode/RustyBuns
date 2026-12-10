@@ -243,7 +243,7 @@ export async function insightRoutes(req: Request, env: Env, p: string[], url: UR
   });
   // How many of everyone reached each step.
   const funnel = await all("SELECT step, COUNT(*) AS people FROM user_steps GROUP BY step");
-  const total = n((await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first())?.n);
+  const total = n((await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first<{ n: number }>())?.n);
 
   return json({
     generated_at: now, days, from,

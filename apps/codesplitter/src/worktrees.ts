@@ -128,9 +128,9 @@ export async function worktreeRoute(req: Request, env: Env, p: string[], owner: 
 
   if (req.method === "GET" && !p[5]) return json(await list());
   if (req.method === "DELETE" && p[5]) {
-    const w = await env.DB.prepare("SELECT path FROM worktrees WHERE owner = ? AND repo = ? AND name = ?").bind(owner, repo, p[5]).first();
+    const w = await env.DB.prepare("SELECT path FROM worktrees WHERE owner = ? AND repo = ? AND name = ?").bind(owner, repo, p[5]).first<{ path: string }>();
     if (!w) return fail("NoSuchWorktree", "no worktree by that name");
-    await removeWorktree(bare, w.path as string);
+    await removeWorktree(bare, w.path);
     await env.DB.prepare("DELETE FROM worktrees WHERE owner = ? AND repo = ? AND name = ?").bind(owner, repo, p[5]).run();
     return json({ removed: p[5] });
   }

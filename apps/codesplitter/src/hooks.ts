@@ -277,14 +277,14 @@ export async function hookRoutes(req: Request, env: Env, p: string[], user: stri
     return json(hook, 201);
   }
 
-  const hook = id && await env.DB.prepare("SELECT id, url, secret FROM webhooks WHERE id = ? AND owner = ? AND repo = ?").bind(id, owner, repo).first();
+  const hook = id && await env.DB.prepare("SELECT id, url, secret FROM webhooks WHERE id = ? AND owner = ? AND repo = ?").bind(id, owner, repo).first<{ id: string; url: string; secret: string }>();
   if (!hook) return fail("NoSuchWebhook", "no such webhook");
   if (!p[6] && req.method === "DELETE") {
     await env.DB.batch([
       env.DB.prepare("DELETE FROM webhooks WHERE id = ?").bind(id),
       env.DB.prepare("DELETE FROM webhook_deliveries WHERE hook = ?").bind(id),
     ]);
-    await audit(env, req, { actor: user, action: "hook.delete", owner, repo, target: id, detail: new URL(hook.url as string).host });
+    await audit(env, req, { actor: user, action: "hook.delete", owner, repo, target: id, detail: new URL(hook.url).host });
     return json({ ok: true });
   }
   if (p[6] === "deliveries" && !p[7] && req.method === "GET") {
@@ -292,11 +292,11 @@ export async function hookRoutes(req: Request, env: Env, p: string[], user: stri
     return json(results);
   }
   if (p[6] === "deliveries" && p[7] && p[8] === "redeliver" && req.method === "POST") {
-    const d = await env.DB.prepare("SELECT id FROM webhook_deliveries WHERE id = ? AND hook = ?").bind(p[7], id).first();
+    const d = await env.DB.prepare("SELECT id FROM webhook_deliveries WHERE id = ? AND hook = ?").bind(p[7], id).first<{ id: string }>();
     if (!d) return fail("NoSuchDelivery", "no such delivery");
     // A fresh run of tries, starting now; messages left from the last run are stale.
     await env.DB.prepare("UPDATE webhook_deliveries SET status = 'pending', attempts = 0, next_at = ? WHERE id = ?").bind(Date.now(), d.id).run();
-    await env.HOOKS.send({ id: d.id as string, n: 0 } satisfies HookMessage);
+    await env.HOOKS.send({ id: d.id, n: 0 } satisfies HookMessage);
     return json({ ok: true }, 202);
   }
   return null;

@@ -97,8 +97,8 @@ export async function repoFit(env: Env, self: Self, origin: string, owner: strin
   // The crew's verdict is kept apart: read through private lines, it isn't for a reader who sees them blank.
   const key = t.commit && FIT_V + t.commit.hash + (crew ? ":crew" : "");
   if (key) {
-    const hit = await env.DB.prepare("SELECT data FROM fit_cache WHERE owner = ? AND repo = ? AND dir = ? AND commit_hash = ?").bind(owner, repo, dir, key).first();
-    if (hit) return json(JSON.parse(hit.data as string));
+    const hit = await env.DB.prepare("SELECT data FROM fit_cache WHERE owner = ? AND repo = ? AND dir = ? AND commit_hash = ?").bind(owner, repo, dir, key).first<{ data: string }>();
+    if (hit) return json(JSON.parse(hit.data));
   }
   const verdict = await judge(t.entries);
   if (key) await env.DB.prepare("INSERT OR REPLACE INTO fit_cache (owner, repo, dir, commit_hash, data) VALUES (?, ?, ?, ?, ?)").bind(owner, repo, dir, key, JSON.stringify(verdict)).run();

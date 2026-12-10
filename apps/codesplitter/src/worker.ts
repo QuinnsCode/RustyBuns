@@ -570,18 +570,18 @@ async function route(req: Request, env: Env): Promise<Response> {
   // GET /api/users/:name  profile, the repos you may see, playlists, how many it follows and are following it, the stamps it gave and got;
   // an agent's (agent-…) also says who runs it, where, and its runs (actors.ts)
   if (p[1] === "users" && p[2]) {
-    const row = await env.DB.prepare("SELECT name, bio, theme_html, pulse, city_public, tier, avatar, hidden, top8 FROM users WHERE name = ?").bind(p[2]).first();
+    const row = await env.DB.prepare("SELECT name, bio, theme_html, pulse, city_public, tier, avatar, hidden, top8 FROM users WHERE name = ?").bind(p[2]).first<{ name: string; bio: string | null; theme_html: string | null; pulse: unknown; city_public: number; tier: string | null; avatar: string | null; hidden: string | null; top8: string | null }>();
     if (!row) return fail("NoSuchUser", "no such user");
     // Top 8: Mervin holds slot 1 (the client draws him); the owner's picks fill the rest, else the people they follow, newest first.
-    const top8 = (row.top8 ? parseJson<string[]>(row.top8 as string, []) : (await listFollows(env.DB, p[2], null)).flatMap((f) => f.kind === "user" ? [f.name] : [])).slice(0, TOP_FRIENDS);
-    const u = { ...row, tier: tierById(row.tier), hidden: parseJson<string[]>(row.hidden as string, []), top8 };
+    const top8 = (row.top8 ? parseJson<string[]>(row.top8, []) : (await listFollows(env.DB, p[2], null)).flatMap((f) => f.kind === "user" ? [f.name] : [])).slice(0, TOP_FRIENDS);
+    const u = { ...row, tier: tierById(row.tier), hidden: parseJson<string[]>(row.hidden, []), top8 };
     const { results: repos } = await env.DB.prepare(
       `SELECT owner, name, visibility, level, created_at, expires_at FROM repos WHERE owner = ? AND (visibility = 'public' OR owner = ?) AND ${live()} ORDER BY created_at DESC`).bind(p[2], user, Date.now()).all();
     const { results: playlists } = await env.DB.prepare("SELECT * FROM playlists WHERE owner = ? ORDER BY id DESC").bind(p[2]).all();
     const [given, got, agent] = await Promise.all([recentStamps(env, user, p[2], "by"), recentStamps(env, user, p[2], "author"),
       isAgentHandle(p[2]) ? agentProfile(env, p[2], user) : null]);
     // What it follows in a private repo counts only for that repo's crew.
-    return json({ user: u, page: await hasPage(env, p[2], row.theme_html as string | null), repos, playlists, following: (await listFollows(env.DB, p[2], user)).length, followers: await followers(env.DB, p[2]), stamps: { given, got }, ...(agent && { agent }) });
+    return json({ user: u, page: await hasPage(env, p[2], row.theme_html), repos, playlists, following: (await listFollows(env.DB, p[2], user)).length, followers: await followers(env.DB, p[2]), stamps: { given, got }, ...(agent && { agent }) });
   }
 
   // POST /api/repos {name, visibility}
@@ -1029,7 +1029,7 @@ async function route(req: Request, env: Env): Promise<Response> {
   }
   // POST /api/playlists/:id/tracks {owner, repo, path, from, to, note}
   if (p[1] === "playlists" && p[2] && p[3] === "tracks" && req.method === "POST") {
-    const pl = await env.DB.prepare("SELECT * FROM playlists WHERE id = ?").bind(Number(p[2])).first();
+    const pl = await env.DB.prepare("SELECT * FROM playlists WHERE id = ?").bind(Number(p[2])).first<{ id: number; owner: string; title: string }>();
     if (!pl || pl.owner !== user) return fail("NotYourCollection", "not your playlist");
     const t = await body<"owner" | "repo" | "path" | "from" | "to" | "note">();
     if (typeof t.owner !== "string" || typeof t.repo !== "string" || typeof t.path !== "string" || typeof t.from !== "number" || typeof t.to !== "number"
@@ -1047,7 +1047,7 @@ async function route(req: Request, env: Env): Promise<Response> {
   }
   // GET /api/playlists/:id  each track with its lines as they are now
   if (p[1] === "playlists" && p[2] && req.method === "GET") {
-    const pl = await env.DB.prepare("SELECT * FROM playlists WHERE id = ?").bind(Number(p[2])).first();
+    const pl = await env.DB.prepare("SELECT * FROM playlists WHERE id = ?").bind(Number(p[2])).first<{ id: number; owner: string; title: string }>();
     if (!pl) return fail("NoSuchCollection", "not found");
     const { results } = await env.DB.prepare("SELECT * FROM tracks WHERE playlist = ? ORDER BY id").bind(pl.id).all();
     const tracks = await Promise.all(results.map(async (t: any) => {

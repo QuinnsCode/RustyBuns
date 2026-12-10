@@ -50,11 +50,11 @@ export function healUnavailable(env: Env, owner: string): string | null {
 
 /** An open branch's fix tasks so far, oldest first: those started since it was made. */
 async function attempts(env: Env, owner: string, repo: string, branch: string) {
-  const open = await env.DB.prepare("SELECT created_at FROM branches WHERE owner = ? AND repo = ? AND name = ? AND status = 'open'").bind(owner, repo, branch).first();
+  const open = await env.DB.prepare("SELECT created_at FROM branches WHERE owner = ? AND repo = ? AND name = ? AND status = 'open'").bind(owner, repo, branch).first<{ created_at: number }>();
   if (!open) return null;
   const { results } = await env.DB.prepare("SELECT id, path, harness, task, status, started, result FROM agent_runs WHERE owner = ? AND repo = ? AND branch = ? AND started >= ? ORDER BY id")
-    .bind(owner, repo, branch, open.created_at as number).all<{ id: number; path: string; harness: string; task: string; status: string; started: number; result: string | null }>();
-  return { since: open.created_at as number, runs: results };
+    .bind(owner, repo, branch, open.created_at).all<{ id: number; path: string; harness: string; task: string; status: string; started: number; result: string | null }>();
+  return { since: open.created_at, runs: results };
 }
 
 /** What self-healing has done for `branch`, for its checks: the attempts, and whether it's a person's turn now. */
@@ -109,9 +109,9 @@ export async function openFix(env: Env, owner: string, repo: string, branch: str
   const row = await env.DB.prepare(`INSERT INTO agent_runs (owner, repo, path, harness, task, agent, status, started, branch, result)
     SELECT ?, ?, ?, ?, ?, ?, 'running', ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM agent_runs WHERE owner = ? AND repo = ? AND branch = ? AND status = 'running')
     AND (SELECT COUNT(*) FROM agent_runs WHERE owner = ? AND repo = ? AND branch = ? AND started >= ?) < ? RETURNING id`)
-    .bind(owner, repo, path, harness, task.slice(0, 4000), `agent-${harness}`, Date.now(), branch, also.length || o.rebuild ? JSON.stringify({ ...(also.length && { also }), ...(o.rebuild && { rebuild: o.rebuild }) }) : null, owner, repo, branch, owner, repo, branch, a.since, MAX_ATTEMPTS).first();
+    .bind(owner, repo, path, harness, task.slice(0, 4000), `agent-${harness}`, Date.now(), branch, also.length || o.rebuild ? JSON.stringify({ ...(also.length && { also }), ...(o.rebuild && { rebuild: o.rebuild }) }) : null, owner, repo, branch, owner, repo, branch, a.since, MAX_ATTEMPTS).first<{ id: number }>();
   if (!row) return { skipped: "another fix task got there first" };
-  const id = row.id as number;
+  const id = row.id;
   try { await o.before?.(); }
   catch (e) {
     const error = String((e as Error)?.message ?? e);
