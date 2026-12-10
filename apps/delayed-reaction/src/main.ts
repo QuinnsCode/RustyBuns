@@ -278,13 +278,6 @@ const sheet = document.querySelector<HTMLElement>("body > .gc-dialog")!;
   monitor.innerHTML = `<div class="display tuner">${tuningScale(60, 16)}${tuningScale(80, 17)}</div><figure class="live">${vuMeter("MUSIC")}</figure>`;
   monitor.style.setProperty("--grille", grille);
   sheet.querySelector(".gc-head")?.after(monitor);
-  // On a touch screen there is no keyboard to learn, so the Keyboard section starts folded and the faders come first,
-  // until the player folds or opens sections themselves (the panel remembers that).
-  if (matchMedia("(pointer: coarse)").matches && localStorage.getItem("delayed-reaction.controls.fold") === null) {
-    const keys = sheet.querySelector<HTMLElement>('.gc-sec[data-sec="keys"]');
-    keys?.classList.add("shut");
-    keys?.querySelector(".gc-sec-h")?.setAttribute("aria-expanded", "false");
-  }
   // The rows' hardware: the faders' printed scale, the bat-handle toggle, and the brushed plate each section's rows sit on.
   sheet.style.setProperty("--scale-x", swayScale());
   sheet.style.setProperty("--scale-x-lg", swayScale(11));
