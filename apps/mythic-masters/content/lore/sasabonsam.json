@@ -1,0 +1,90 @@
+{
+  "id": "sasabonsam",
+  "fate": "hidden",
+  "cave": {
+    "region": "gold-coast-forests",
+    "how": "An old gold adit runs into a forested ridge, under the tallest trees. Deepcut wants the seam behind the gold. The Underkin keep the sasabonsam in the high gallery, where roots come through the roof."
+  },
+  "docs": [
+    {
+      "id": "iroko-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Asante tellers",
+      "title": "The thing in the high branches",
+      "when": "Told in the Asante forests; written down in the 1920s",
+      "text": "Deep in the forest lives the sasabonsam. It sits high in the branches of a great tree, an odum or an iroko, with its very long legs hanging down to the ground. Its feet are hooks, turned both ways. A hunter who walks under the tree at dusk is caught up by the feet and lifted into the branches. It has iron teeth, red eyes and long hair, and some say wings like a great bat. The tellers say it works with witches and with the little forest folk, the mmoatia. The only safe way through its forest is to look up before you walk under a tree.",
+      "sources": [
+        "R. S. Rattray, Religion and Art in Ashanti (1927)",
+        "R. S. Rattray, Ashanti Proverbs (1916)"
+      ]
+    },
+    {
+      "id": "adit-clearance",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Foreman Ancel Grist",
+      "title": "Clearance order, ridge adit",
+      "when": "The rains, week two",
+      "text": "Ridge adit. Seam signal is behind the old gold face. Overburden: one unit, long-limbed, in the roof gallery. The unit hangs from the roots. The unit lifts crew by the hard hat. Three hard hats were lifted. The crew under them were not hurt. The hats were not returned. ACTION: Crews will look up before each step. CAUTION: The crews now look up all shift. Output is down."
+    },
+    {
+      "id": "hook-feet",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Burr",
+      "title": "Look up for Long Legs",
+      "when": "A road song for the ridge",
+      "text": "Under the big trees, look up first.\nLong Legs hangs in the roots of the roof,\nher feet go one way, then the other.\nShe takes the hats, she keeps the hats,\nshe has eleven in her nest now.\nWe bring her plantain, we knock twice.\nShe lifts us up to look at us\nand puts us down. Count her hidden. Count one."
+    },
+    {
+      "id": "plates-back",
+      "kind": "letter",
+      "from": "salt-and-ember",
+      "by": "A cook at the forest road chop bar",
+      "title": "The plates came back full",
+      "when": "End of the rains",
+      "text": "To the kitchens up the road. You told us to watch the back-door plates, so we did. All the dry season the plantain on the high plate went, every night, and the plate came back licked clean and hung on a branch. Since the company trucks came to the ridge the plate comes back full. Someone is keeping her from coming down. We now send the plate up the hill with the little pale ones who knock twice. It comes back empty again."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Forests and Woodlands, Ashanti region, South Ghana.jpg",
+      "what": "Forest in the Ashanti region of southern Ghana",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Forests_and_Woodlands,_Ashanti_region,_South_Ghana.jpg",
+      "artist": "Joachim Huber",
+      "license": "CC BY-SA 2.0"
+    },
+    {
+      "file": "File:Kakum National Park, Jukwa (P1100159-Pano).jpg",
+      "what": "The forest canopy at Kakum National Park, Ghana",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Kakum_National_Park,_Jukwa_(P1100159-Pano).jpg",
+      "artist": "Matti Blume",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:Hypsignathus monstrosus head sketch.png",
+      "what": "The hammer-headed bat of the West African forest, the big bat with a long face",
+      "kind": "kin",
+      "page": "https://commons.wikimedia.org/wiki/File:Hypsignathus_monstrosus_head_sketch.png",
+      "artist": "Allen, J. A. (Joel Asaph), 1838-1921 Chapin, James P. (James Paul) 1889-1964 Lang, Herbert, 1879-1957",
+      "license": "Public domain"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "The ridge adit's seam lies behind the old gold face. Grist's clearance order stalls because the unit keeps lifting the crews' hard hats."
+    },
+    {
+      "org": "underkin",
+      "how": "Hidden in the roof gallery where the roots come through. House name: Long Legs. They bring her plantain and knock twice."
+    },
+    {
+      "org": "salt-and-ember",
+      "how": "The chop bar's back-door plate fed her until the company came. Now the Underkin carry it up the ridge for the cooks."
+    }
+  ]
+}
