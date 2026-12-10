@@ -96,6 +96,12 @@ export interface Frame {
 
 const smooth = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
 
+/** The view's width, metres, with the camera at `zoom` on the zoom: in log between the two layers either side. */
+export function acrossAt(zoom: number): number {
+  const lo = Math.max(0, Math.min(LAYERS.length - 2, Math.floor(zoom))), f = Math.min(1, Math.max(0, zoom - lo));
+  return Math.exp(Math.log(LAYERS[lo]!.across) * (1 - f) + Math.log(LAYERS[lo + 1]!.across) * f);
+}
+
 /** The cut at `t` seconds: the zoom moves steadily from each layer to the next across the layer's beats, so it never
  *  stops and never jumps; the readout's width moves in log between the two layers' widths. */
 export function frameAt(cut: Cut, t: number): Frame {
@@ -112,8 +118,7 @@ export function frameAt(cut: Cut, t: number): Frame {
     const dir = n > 1 ? Math.sign(here - place(cut.layers[n - 2]!)) : 1, f = Math.min(1, (b - starts[k]!) / (last - starts[k]! + cut.outro));
     zoom = here + dir * 0.35 * (1 - (1 - f) * (1 - f));
   }
-  const lo = Math.max(0, Math.min(LAYERS.length - 2, Math.floor(zoom))), f = Math.min(1, Math.max(0, zoom - lo));
-  const across = Math.exp(Math.log(LAYERS[lo]!.across) * (1 - f) + Math.log(LAYERS[lo + 1]!.across) * f);
+  const across = acrossAt(zoom);
   // the caption is the layer the camera is nearest, from half a layer before it arrives
   let near = 0;
   while (near + 1 < n && b >= (starts[near]! + starts[near + 1]!) / 2) near++;
