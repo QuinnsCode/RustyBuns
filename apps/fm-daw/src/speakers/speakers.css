@@ -10,7 +10,7 @@ html, body { margin: 0; min-height: 100%; background: var(--qs-bg); color: var(-
 button, select, input { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--warn); outline-offset: 2px; }
 
-.sp { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(320px, 1fr); grid-template-rows: auto 1fr; align-items: start; gap: 14px; padding: 60px 16px 24px; max-width: 1400px; margin: 0 auto; }
+.sp { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(320px, 1fr); grid-template-rows: auto 1fr; align-items: start; gap: 14px; padding: var(--qs-content) var(--qs-inset) 24px; max-width: 1400px; margin: 0 auto; }
 .sp-tabs { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .sp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .sp-row-label { flex: none; width: 3.6em; font: 600 12px/1 var(--silk); letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }

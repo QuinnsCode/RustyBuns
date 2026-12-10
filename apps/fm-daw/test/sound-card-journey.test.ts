@@ -3,7 +3,7 @@
 // input 2's moving; pressing it, the amp hears the guitar, and the choice is still there after a reload.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, until } from "../../../scripts/chrome.ts";
-import { chrome, hasChrome, openTab, useBrowser, vite } from "./browser-kit.ts";
+import { chrome, hasChrome, noDraws, openTab, useBrowser, vite } from "./browser-kit.ts";
 
 setDefaultTimeout(120_000); // slow: vite serves the page cold
 useBrowser("--autoplay-policy=no-user-gesture-required");
@@ -26,6 +26,7 @@ const FAKE_CARD = `(() => {
 
 test.skipIf(!hasChrome)("picking input 2 of a multi-input interface hears input 2, and the choice is kept", async () => {
   const tab = await openTab(chrome.cdp, { w: 1280, h: 800 });
+  await noDraws(tab); // Q Amp's 3D stage in software GL kept a loaded runner's page too busy to answer while the meter waited (#7407)
   await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: FAKE_CARD });
   const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
   const loudest = (expr: string) => page<number>(`(async () => { let m = 0; for (let i = 0; i < 10; i++) { m = Math.max(m, ${expr}); await new Promise((r) => setTimeout(r, 50)); } return m; })()`); // sleep: the loudest of ten readings half a second apart, a meter over time

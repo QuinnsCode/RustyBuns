@@ -2,7 +2,7 @@
 // Q Amp, the speaker plans, the FM DAW desk, the remote). Each page draws the same row of doors (`mountWay`), and a door carries the room you came from
 // (?room, ?studio, ?name), so the jam room's door brings you back into the same sesh. Pure up to `mountWay`.
 import { EQOSYS } from "./account.ts";
-import { DOOR, DOOR_OPEN, iconSvg } from "./paths.ts";
+import { DOOR } from "./paths.ts";
 import { followTheme } from "./ui/theme.ts";
 import { mountYou } from "./you-menu.ts";
 
@@ -44,8 +44,6 @@ const WAY_CSS = `#qs-way{--w-bg:rgba(21,23,27,.82);--w-list:rgba(21,23,27,.96);-
 #qs-way.open>div{display:flex}
 #qs-way>div>a{white-space:nowrap;padding:9px 12px;border-radius:8px;text-decoration:none;color:var(--w-ink)}
 #qs-way>div>a:hover,#qs-way>div>a:focus-visible{background:var(--w-hover);outline:none}`;
-/** The round door button's light look (mountBack); the pill's is in WAY_CSS. */
-const BACK_CSS = `:root[data-theme="light"] #qs-back{--w-bg:rgba(240,241,243,.9);--w-ink:#17191c}`;
 const CHEVRON = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
 
 /** Draws the way to the other rooms, once: one pill naming the place you're in, which opens a list of the others
@@ -105,33 +103,3 @@ export function mountWay(here: Here, o: { character?: () => void; right?: number
   return { fold };
 }
 
-/** The way back to the front door alone, for a page with no row of doors (the decks, the studio builder): a round
- * door button in a corner, out of the way of the page's own header (`corner`: bottom-left, or top-left while the
- * decks' start button is all there is). Given `into`, it moves to the front of that element once the page draws it
- * (the decks' header), so it never sits over a control. */
-export function mountBack(o: { corner?: "top" | "bottom"; into?: string } = {}) {
-  followTheme();
-  if (document.getElementById("qs-back")) return;
-  const style = document.createElement("style");
-  style.textContent = BACK_CSS;
-  document.head.append(style);
-  const a = document.createElement("a");
-  a.id = "qs-back"; a.href = DOOR; a.title = PLACES.paths.title; a.setAttribute("aria-label", PLACES.paths.title);
-  a.innerHTML = iconSvg(DOOR_OPEN, 18);
-  const look = "display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:999px;background:var(--w-bg,rgba(21,23,27,.82));color:var(--w-ink,#f4f1ea);";
-  const y = o.corner === "top" ? "top:calc(10px + env(safe-area-inset-top))" : "bottom:calc(10px + env(safe-area-inset-bottom))";
-  a.style.cssText = `position:fixed;left:calc(10px + env(safe-area-inset-left));${y};z-index:60;box-shadow:0 2px 8px rgba(0,0,0,.35);${look}`;
-  document.body.append(a);
-  const sel = o.into;
-  if (!sel) return;
-  const settle = () => {
-    const host = document.querySelector(sel);
-    if (!host) return false;
-    a.style.cssText = look;
-    host.prepend(a);
-    return true;
-  };
-  if (settle()) return;
-  const watch = new MutationObserver(() => { if (settle()) watch.disconnect(); });
-  watch.observe(document.body, { childList: true, subtree: true });
-}

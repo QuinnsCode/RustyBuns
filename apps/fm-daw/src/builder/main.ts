@@ -24,6 +24,17 @@ import type { Swaps } from "../circuit/circuits.ts";
 import { changedJson, type AddKind, type Edit } from "../circuit/edits.ts";
 import { onParts, partsLooks, readParts, writeEdits, writeParts } from "../amp/parts-store.ts";
 import type { BenchReply, Unsent } from "./messages.ts";
+import { mountShell, settingsMenu } from "../shell.ts";
+import { mountWay } from "../way.ts";
+import { mountScope } from "../scope-button.ts";
+import { LOOKS } from "../ui/theme.ts";
+
+// The shared bar (shell.ts), so Q Builder's corners are the Green Room's: the room pill in its name slot, the scope in
+// tools, the light or dark look in settings. Its search is the page's Cmd+K.
+const qs = mountShell({ search: "Pick a pedal, scope a net…" });
+mountWay("builder", { into: ".qs-name" });
+mountScope({ into: ".qs-tools" });
+settingsMenu(qs, LOOKS);
 
 /** The page's own: the pedal open and the net the scope sits on. The knobs, swaps and edits are parts-store's. */
 const KEY = "qbuilder:v1";
