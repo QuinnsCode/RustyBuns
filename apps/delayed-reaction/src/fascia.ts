@@ -160,7 +160,7 @@ export const faderScale = (min: number, max: number, step: number, marks: [numbe
     return `<line x1="${x(at(v))}" x2="${x(at(v))}" y1="0" y2="${big ? 6 : 3.5}" stroke="${INK}" stroke-opacity="${big ? 0.75 : 0.4}" stroke-width="1"/>`;
   });
   // The end numbers hang inward, so neither is cut at the slot's edge.
-  const nums = marks.map(([v, t]) => `<text x="${x(at(v))}" y="${7 + size}" text-anchor="${at(v) <= 0 ? "start" : at(v) >= 1 ? "end" : "middle"}" font-size="${size}" fill="${INK}" fill-opacity=".68" font-family="${MONO}">${t}</text>`);
+  const nums = marks.map(([v, t]) => `<text x="${x(at(v))}" y="${7 + size}" text-anchor="${at(v) <= 0 ? "start" : at(v) >= 1 ? "end" : "middle"}" font-size="${size}" fill="${INK}" fill-opacity="${size >= 12 ? 0.9 : 0.68}" font-family="${MONO}">${t}</text>`);
   return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" overflow="visible">${ticks.join("")}${nums.join("")}</svg>`)}")`;
 };
 /** Side and Up run 0.25x to 3x; Volume 0 to 100%. */
