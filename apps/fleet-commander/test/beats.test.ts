@@ -4,6 +4,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
 import { launchChrome, load, openTab, startVite, waitFor } from "../../../scripts/chrome.ts";
+import { huddleOff } from "./huddle-off.ts";
 
 setDefaultTimeout(120_000);
 
@@ -95,7 +96,7 @@ test("the story by system: at Corvanth the flag captain's first question comes t
     await waitFor(tab, `${name} skipped`, "!window.__scenes.state().scene", 3000);
   };
   /** Retreat from the battle at once: Esc to the menu of the battle, Esc again to the debrief. */
-  const retreat = async () => { await esc(); await esc(); };
+  const retreat = async () => { await huddleOff(tab); await esc(); await esc(); };
 
   // Two systems on, retreating from each battle at once, so no system's own beat plays before Corvanth's.
   await tab.eval("(fleetCommander.campaign(1), 0)");
