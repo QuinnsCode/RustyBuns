@@ -1,7 +1,7 @@
 {
   "home": {
-    "heading": "One account for every Q game.",
-    "lead": "Keep your games, friends and saves in one place. Play first: these games need no account.",
+    "heading": "One account for every app!",
+    "lead": "Keep your QNTBR apps, friends and saves in one place. These example games need no account if you want to try things out!",
     "playNow": "Play now",
     "makeAccount": "Make your account"
   },
@@ -13,12 +13,12 @@
     "notYou": "Not you? Sign out",
     "signInFor": "Sign in to go on to {app}.",
     "signInFriend": "Sign in to be friends with {friend}.",
-    "oneAccount": "One account for every Q app.",
+    "oneAccount": "One account for every QNTBR app.",
     "makeHeading": "Make your account.",
     "makeToPlay": "Sign up to play {app}.",
     "cameFor": "The game you came for: {app}",
-    "makeFor": "One account for every Q app, starting with {app}.",
-    "makeFriend": "{friend} invited you. One account for every Q app, and your friends in all of them.",
+    "makeFor": "One account for every QNTBR app, starting with {app}.",
+    "makeFriend": "{friend} invited you. One account for every QNTBR app, and your friends in all of them.",
     "orEmail": "or with email",
     "or": "or",
     "email": "Email",

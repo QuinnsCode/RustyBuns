@@ -1,15 +1,15 @@
 {
   "title": "HIPPO TYCOON",
-  "tag": "Four angry oil barons. One geyser. Eat the money.",
-  "solo": "Solo",
+  "tag": "Four angry oil baron hippos fight over one oil geyser.\nGobble up the money first and most to win.",
+  "solo": "Solo Play",
   "soloSub": "You against 3 bots",
-  "couch": "Couch",
+  "couch": "Local Single Screen",
   "couchSub": "2 to 4 players on one screen",
   "hostLan": "Host LAN",
   "hostLanSub": "Friends on your home network join you",
   "joinLan": "Join LAN",
   "joinLanSub": "A game on your home network",
-  "online": "Online",
+  "online": "Online Play",
   "onlineSub": "Play friends over the internet",
   "options": "Options"
 }

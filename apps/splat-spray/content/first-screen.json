@@ -1,14 +1,14 @@
 {
   "fileNo": "File SS-01 · Eyes only",
-  "logo": "Super Spy",
-  "logoUnder": "Splat Shot",
-  "pitch": "The intel is hidden in one thing in a pitch-dark room. Light it up with your scanner, pick the right thing, and beat the other agents to it.",
+  "logo": "Super Spy Splat Shot",
+  "logoUnder": "The Mario Party of iSpy games",
+  "pitch": "The intel is hidden in one thing in a pitch-dark room. You light it up with your scanner, pick the right thing, and beat the other agents to it.",
   "codename": "Codename",
   "codenamePlaceholder": "Agent",
   "quickPlay": "Quick play",
-  "withFriends": "With friends",
-  "roomCode": "Room code",
+  "withFriends": "Play with friends",
+  "roomCode": "Enter room code",
   "join": "Join",
-  "newRoom": "New room",
-  "solo": "Solo training"
+  "newRoom": "Create",
+  "solo": "Solo practice mode"
 }
