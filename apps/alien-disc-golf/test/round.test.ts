@@ -108,7 +108,7 @@ describe("a round of Alien Disc Golf", () => {
     await tab.page(`golf.guess(${JSON.stringify(hole1.teeCountry)})`);
     await tab.until("aiming", `golf.state().phase === "aim"`);
     expect((await tab.state()).source).toBe("synthetic");
-    await tab.until("the coach on the aim", `golf.state().tutorial.title === "Turn the aim"`);
+    await tab.until("the coach on the aim", `golf.state().tutorial.title === "Turn aim"`);
 
     // Into the sea on purpose: the swim starts, the clock runs, paddling moves the disc, and it ends back in aim.
     const sea = seaThrow();
