@@ -630,8 +630,10 @@ test("jam room: whoever sits at the keys has their palms on the keys, short arms
 test("jam room: people are the realistic human body, a head about an eighth of their height on a real neck, sat on the stool and standing to their full height", () => {
   for (const seed of [1, 2, 3]) {
     const fig = figure(randomAvatar(mulberry32(seed)), null), head = new THREE.Vector3();
-    // one skinned body with a head bone (the real hands are skinned meshes of their own)
-    const bodies = fig.group.getObjectsByProperty("type", "SkinnedMesh").filter((m) => m instanceof THREE.SkinnedMesh && m.skeleton.getBoneByName("head"));
+    // one skinned body with a head bone (the real hands are skinned meshes of their own, and the painted look's ink line
+    // is the body again on the same bones)
+    const bodies = fig.group.getObjectsByProperty("type", "SkinnedMesh").filter((m) => m instanceof THREE.SkinnedMesh && m.name !== "ink" && m.skeleton.getBoneByName("head"));
+    expect(fig.group.getObjectByName("ink")).toBeInstanceOf(THREE.SkinnedMesh);
     expect(bodies.length).toBe(1);
     const top = () => { fig.group.updateMatrixWorld(true); return new THREE.Box3().setFromObject(bodies[0]!, true); };
     fig.pose({ speed: 0, seated: false, play: null, note: false, t: 1 });
