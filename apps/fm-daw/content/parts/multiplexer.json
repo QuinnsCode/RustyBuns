@@ -1,0 +1,47 @@
+{
+  "id": "multiplexer",
+  "name": "Multiplexer",
+  "kind": "circuit",
+  "unit": "digital",
+  "level": "core",
+  "nephew": "A multiplexer is a railway junction. Lots of tracks come in and one goes out, and a couple of levers decide which train gets through.",
+  "pitch": "The multiplexer is selection as a circuit: a few address bits pick one of many inputs. It's the building block behind CPU datapaths and FPGA lookup tables and the knob-scanning in nearly every synth, and its analog cousin, the 74HC4051, shows students that digital control can route real audio and control voltages.",
+  "how": [
+    "A 2-to-1 mux has two data inputs, one select input and one output. When select is 0 the output copies A; when it's 1 it copies B. In gates: Y = A S' + B S. Wider muxes use more select bits: 2 bits pick one of 4 inputs, 3 bits one of 8. In general n select bits choose among 2^n inputs, with a decoder enabling exactly one path.",
+    "Inside CMOS chips a mux is often made from transmission gates: an N-channel and a P-channel transistor in parallel, switched on together. The pair passes both 0 and 1 cleanly, because the N one passes lows well and the P one passes highs well. The same switch passes in-between analog voltages too, which is what makes analog multiplexers possible.",
+    "The 74HC4051 is eight such switches plus a 3-to-8 decoder: three address pins connect one of eight pins to a common pin, in either direction. It isn't a perfect wire. Each closed switch has an on-resistance of the order of 100 ohms that changes with the signal voltage, and the signal must stay between the chip's supply rails. For control voltages that's fine; for audio, keep the load impedance high so the switch resistance and its variation don't add distortion.",
+    "A mux can compute any logic function. Wire the function's inputs to the select lines and put the truth table's output column, as fixed 0s and 1s, on the data inputs: an 8-to-1 mux becomes any 3-input function. That's how an FPGA works. Its basic cell is a tiny memory feeding a mux tree, a lookup table, and loading new bits rewires the hardware.",
+    "Muxes also share one wire or one converter among many signals in turn. A microcontroller with one ADC reads 64 knobs by stepping a few 4051s through their channels, waiting a moment for each to settle, and reading each in turn. The same idea, time-division multiplexing, puts many audio channels on one digital link: a TDM bus between converters and a DSP carries 8 or 16 channels of samples in time slots.",
+    "In a CPU, muxes are everywhere: choosing which register feeds the ALU, whether the next address comes from the program counter or a jump target, which result is written back. A datapath does three things, compute, store and select, and muxes do the selecting."
+  ],
+  "numbers": [
+    { "what": "Inputs selected by n address bits", "value": "2^n" },
+    { "what": "74HC4051 channels", "value": "8", "note": "analog, bidirectional, 3 address pins" },
+    { "what": "74HC4051 on-resistance", "value": "of the order of 100 ohms at 5 V", "note": "varies with signal voltage and supply; check the datasheet curve" },
+    { "what": "74HC151", "value": "8-to-1 digital data selector" },
+    { "what": "FPGA lookup table inputs", "value": "typically 4 to 6" }
+  ],
+  "maths": [
+    { "name": "2-to-1 mux", "formula": "Y = A S' + B S", "means": "When S is 0 the A term passes; when S is 1 the B term passes." },
+    { "name": "Size", "formula": "inputs = 2^n", "means": "n select lines choose among 2^n inputs." },
+    { "name": "Settling before reading", "formula": "wait about 5 R C", "means": "R is the source plus switch resistance, C the capacitance on the common line or the ADC's sample capacitor. After five time constants the new channel is within 1 % of its value." },
+    { "name": "Scan rate", "formula": "rate per channel = total rate / channels", "means": "One ADC shared by 64 knobs at 6,400 reads a second checks each knob 100 times a second." }
+  ],
+  "sound": "Analog muxes scan the knobs and sliders of almost every modern synth and MIDI controller into one ADC, and in hybrid synths one DAC plus a mux and sample-and-hold capacitors makes many control voltages. Digital audio gear uses time-division multiplexing to carry 8 or more channels on one TDM or ADAT stream.",
+  "lab": "Wire a 74HC4051 with eight potentiometers on its inputs, its common pin to an Arduino analog input, and three digital pins to its A, B and C address pins (with /E and VEE grounded). In a loop, set the address, wait a few microseconds, read the ADC and print all eight values: one analog pin now reads eight knobs. Then feed eight different tones into it, step the address from a CD4017 or a 74HC161, and listen to the common pin through an amp: a mux playing a sequence.",
+  "mistakes": [
+    "A multiplexer doesn't mix signals; at any moment only one input is connected to the output.",
+    "An analog mux isn't a perfect wire; its on-resistance, and the charge it injects when switching, can add errors and clicks.",
+    "Signals through a 74HC4051 must stay between its supply rails; a bipolar audio signal needs a split supply or a DC bias.",
+    "Reading a muxed knob right after switching can return the previous channel's value; give it time to settle."
+  ],
+  "examples": ["74HC151", "74HC153", "74HC157", "74HC4051", "74HC4052", "CD4053", "CD74HC4067"],
+  "needs": ["logic-gates", "decoder"],
+  "lessons": ["microcontroller", "adc-dac"],
+  "sources": [
+    { "title": "TI CD74HC4051 8-channel analog multiplexer", "href": "https://www.ti.com/product/CD74HC4051" },
+    { "title": "TI SN74HC151 8-line to 1-line data selector", "href": "https://www.ti.com/product/SN74HC151" },
+    { "title": "Wikipedia: Multiplexer", "href": "https://en.wikipedia.org/wiki/Multiplexer" },
+    { "title": "MIT OCW 6.004 Computation Structures", "href": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/" }
+  ]
+}
