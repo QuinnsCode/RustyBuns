@@ -11,7 +11,8 @@ import "./menu.css";
 import { mulberry32 } from "@rustybuns/util";
 import { eqosys } from "@rustybuns/util/eqosys";
 import { addCommands } from "@rustybuns/util/commands";
-import { mountPalette } from "@rustybuns/util/palette";
+import { mountShell, settingsMenu } from "./shell.ts";
+import { LOOKS } from "./ui/theme.ts";
 import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { SKIN } from "./guest-list.ts";
 import { DOOR_OPEN, FLOWS, HOW_IT_WORKS, iconSvg, LESSON_GROUPS, PATHS, pathLessons, pathOf, SECTORS, stepHref, TONES, type LearnPath, type Path, type Sector, type SectorId, type Subject } from "./paths.ts";
@@ -52,9 +53,6 @@ for (const [cls, n] of [["far", 260], ["mid", 90], ["near", 24]] as const) sky.q
 
 const root = el("div");
 root.id = "menu";
-const account = el("div", "account");
-const corner = el("div", "corner");
-corner.append(account);
 const prev = el("button", "nav prev", iconSvg(CHEVRON_LEFT, 34)), next = el("button", "nav next", iconSvg(CHEVRON_RIGHT, 34));
 prev.type = next.type = "button"; prev.setAttribute("aria-label", "Previous level"); next.setAttribute("aria-label", "Next level");
 const track = el("div", "track");
@@ -65,7 +63,7 @@ title.setAttribute("aria-live", "polite");
 levels.append(prev, track, next);
 const landing = el("section", "landing");
 landing.id = "landing"; landing.hidden = true;
-root.append(sky, corner, levels, title, landing);
+root.append(sky, levels, title, landing);
 document.body.append(root);
 
 /** A level's art: a canvas for the picture and one under it for its glow, or the flat picture without WebGL. */
@@ -140,11 +138,15 @@ levels.addEventListener("click", (e) => { if (swiped) { swiped = false; e.stopPr
 // --- the landings --------------------------------------------------------------------------------------------------
 
 const eq = eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-studio", skin: SKIN });
+// the shared bar (shell.ts), see-through over the sky: the logo home, the look in settings, You and the account top
+// right where every page has them; the account chip is this page's own (it redraws on sign-in), in the bar's slot
+const qs = mountShell({ see: true, eq, account: false, search: "Learn, Studio, Event…" });
+settingsMenu(qs, LOOKS);
+const account = qs.slot("account");
 const join = joinDialog();
 const token = () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; };
-// your own settings (you-menu.ts, #7385): the chip in the corner beside your account, and the landings' You button
+// your own settings (you-menu.ts, #7385): the bar's chip beside your account, and the landings' You button
 const you = mountYou({ token, ready: eq.ready, name: () => eq.login()?.name || "" });
-corner.prepend(you.chip);
 
 /** A tile: an icon, a name and what it does, a link to it. */
 function tile(href: string, icon: string, name: string, does: string, data: Record<string, string> = {}) {
@@ -233,7 +235,7 @@ async function open(id: SectorId = cards[at]!.s.id, push = true) {
     j.addEventListener("click", () => join.ask());
     go_.append(j);
   }
-  // your own settings: the You menu, the same one the corner chip opens
+  // your own settings: the You menu, the same one the bar's chip opens
   const set = el("button", "settings", iconSvg(USER, 22));
   set.type = "button"; set.setAttribute("aria-haspopup", "dialog"); set.append("You");
   set.addEventListener("click", (e) => { e.stopPropagation(); you.open("look"); });
@@ -263,7 +265,7 @@ addEventListener("popstate", () => {
   if (isSector(want)) void open(want, false); else close(true);
 });
 
-// who you are, in the corner: the door's own eqosys client, so one sign-in is the same session everywhere
+// who you are, in the bar: the door's own eqosys client, so one sign-in is the same session everywhere
 const chips = [account];
 const drawChips = (note?: string) => { for (const c of chips) eq.accountChip(c, { ...(note ? { note } : {}), onSignIn: () => drawChips(), onSignOut: () => drawChips() }); };
 drawChips();
@@ -280,7 +282,6 @@ document.addEventListener("keydown", (e) => {
 
 addCommands(SECTORS.map((s) => ({ name: `qmenu_${s.id}`, title: s.word, group: "Levels", description: `${s.word}'s landing: ${s.tag}`, execute: () => { void open(s.id); return { ok: true, level: s.id }; } })));
 addCommands(HOW_IT_WORKS.map((p) => ({ name: `qmenu_learn_${p.id.replace(/-/g, "_")}`, title: pathName(p), group: "How it works", description: `Opens ${pathName(p)}'s first lesson: ${p.why}`, answers: false, execute: () => { location.href = pathLessons(p)[0]!.href; return { ok: true, path: p.id }; } })));
-mountPalette({ button: true, placeholder: "Learn, Studio, Event…" });
 
 show();
 if (scenes) {

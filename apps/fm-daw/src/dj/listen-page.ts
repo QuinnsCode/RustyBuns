@@ -6,12 +6,18 @@ import "../brand.css";
 import { check } from "@rustybuns/util/guard";
 import { LIVE_TYPE, SetSays, listenSocket, setFromPath } from "./live-wire.ts";
 import { stamp, type Cue } from "./record.ts";
-import { followTheme } from "../ui/theme.ts";
+import { followTheme, LOOKS } from "../ui/theme.ts";
+import { mountShell, settingsMenu } from "../shell.ts";
+import { mountScope } from "../scope-button.ts";
 import { keepScheme } from "../scheme-client.ts";
 import { waitlistCard } from "./waitlist.ts";
 
+// the shared bar (shell.ts), as on every Qollab Studio page: the logo home, the scope in tools, the look in settings
 followTheme();
-keepScheme({ token: () => null }); // the scheme picked on this browser: the page has no sign-in (#7370)
+const qs = mountShell({ name: "QDJs, live" });
+mountScope({ into: ".qs-tools" });
+settingsMenu(qs, LOOKS);
+keepScheme({ token: () => null }); // the scheme picked on this browser (#7370)
 const id = setFromPath(location.pathname);
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 const nameEl = $("#name"), statusEl = $("#status"), list = $<HTMLOListElement>("#cues"), playB = $<HTMLButtonElement>("#play");

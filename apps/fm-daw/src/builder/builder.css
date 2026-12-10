@@ -13,7 +13,7 @@ button { font: inherit; color: inherit; }
 .icon-btn:disabled { opacity: 0.4; cursor: default; }
 .icon-btn[aria-pressed="true"] { color: var(--warn); border-color: rgba(255, 176, 0, 0.5); }
 
-.qb { display: grid; gap: 14px; padding: calc(56px + env(safe-area-inset-top, 0px)) 16px 24px; max-width: 1400px; margin: 0 auto; }
+.qb { display: grid; gap: 14px; padding: var(--qs-content) var(--qs-inset) 24px; max-width: 1400px; margin: 0 auto; }
 .qb-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
 .qb-head h1 { display: inline-flex; align-items: center; gap: 8px; margin: 0; font: 600 1.35rem/1 var(--q-thick); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
 /* Eleven pedals: they wrap onto a second row rather than push the page sideways. */
@@ -51,7 +51,6 @@ button { font: inherit; color: inherit; }
   .qb-play { margin-left: 0; }
 }
 @media (max-width: 480px) {
-  .qb { padding-left: 10px; padding-right: 10px; }
   .qb-drive { width: 110px; }
 }
 /* The board is the page here: let the schematic take the height. */

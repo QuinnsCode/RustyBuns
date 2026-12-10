@@ -30,8 +30,8 @@ test.skipIf(!hasChrome)("each lane on the field scrolls to its shelf and becomes
       await load(chrome.cdp, tab, `${vite.url}${DOOR.slice(1)}`, 0);
       await until(tab, "!!window.qdoor && qdoor.state().account.some((c) => c.shown && c.text.includes('Sign in'))");
       const door = await tab.eval<Door>("qdoor.state()");
-      // top right over the sky
-      const sky = chipAt(door, "field");
+      // top right in the shared bar, over the sky
+      const sky = chipAt(door, "bar");
       expect(sky.text).toContain("Sign in");
       expect(sky.right).toBeGreaterThan(w - 40);
       expect(sky.top).toBeLessThan(80);
@@ -51,11 +51,10 @@ test.skipIf(!hasChrome)("each lane on the field scrolls to its shelf and becomes
         // lane's shelf need peek onto a phone's screen under it
         await until(tab, s.id === "learn" ? `document.body.classList.contains("scrolled")` : `document.body.classList.contains("scrolled") && qdoor.shelf().items.some((t) => t.seen && t.drawn)`);
         expect(await tab.eval<string | null>(`document.querySelector('#tabs [aria-selected="true"]')?.dataset.tab ?? null`)).toBe(s.id);
-        // the chip has moved to the right end of the tabs
-        const tabsChip = chipAt(await tab.eval<Door>("qdoor.state()"), "tabs");
-        expect(tabsChip.text).toContain("Sign in");
-        expect(tabsChip.right).toBeGreaterThan(w - 40);
-        expect(tabsChip.right).toBeLessThanOrEqual(w);
+        // the chip stays where it was, top right in the bar, as on every page
+        const barChip = chipAt(await tab.eval<Door>("qdoor.state()"), "bar");
+        expect(barChip.text).toContain("Sign in");
+        expect([barChip.left, barChip.right, barChip.top]).toEqual([sky.left, sky.right, sky.top]);
       }
       await tab.eval(`document.getElementById('field-back').click()`);
       await until(tab, "qdoor.state().lane === null && scrollY < 2");

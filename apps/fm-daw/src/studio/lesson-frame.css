@@ -1,5 +1,5 @@
 /* Lesson mode (lesson-frame.ts): a teal frame round the whole view, and its tab standing on the bottom edge, between
-   the front door's round link in the bottom left corner (#qs-back, 36px) and Cmd+K in the right. The tools keep their
+   the bottom left corner and Cmd+K in the right. The tools keep their
    own controls along the top, so the tab stays off it. Only the tab's Leave takes a click; a page that scrolls gets
    the tab's height at its foot, so nothing stays under it. */
 .lesson-frame { position: fixed; inset: 0; z-index: 900; pointer-events: none; border: 4px solid #2dd4bf; box-shadow: inset 0 0 0 1px #0f101399, inset 0 0 28px #2dd4bf40; }

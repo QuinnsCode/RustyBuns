@@ -15,8 +15,8 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
 <style>
-  /* the level select (?menu=1, src/menu.ts) builds its own page: the door's own pieces stand aside, its dialogs stay */
-  html.menu body > :not(#menu, dialog, script, #qs-you-panel) { display: none !important; }
+  /* the level select (?menu=1, src/menu.ts) builds its own page under the shared bar: the door's own pieces stand aside */
+  html.menu body > :is(#hero, .lanes, #cover, #tabs, #lane-view, main) { display: none !important; }
   /* the Green Room (src/green-room.ts) builds its own page too: the door's pieces stand aside */
   html.green :is(#hero, #cover, #tabs, #lane-view, body > main) { display: none !important; }
   html, body { margin: 0; min-height: 100%; background: var(--qs-bg); color: var(--qs-text); font: 400 15px/1.45 var(--qs-body), system-ui, sans-serif; }
@@ -178,18 +178,15 @@
   #join .why:empty { display: none; }
   #join .back { display: block; margin: 10px auto 0; padding: 8px 12px; border: 0; background: none; color: var(--qs-soft); font: inherit; text-decoration: underline; cursor: pointer; }
   /* the tabs: the bar fades in as you scroll, and its tabs show once the lane buttons have slid into them */
-  #tabs { position: fixed; z-index: 5; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 12px; box-sizing: border-box; padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left)); background: rgb(15 16 19 / calc(var(--p, 0) * .8)); border-bottom: 1px solid rgb(255 255 255 / calc(var(--p, 0) * .07)); backdrop-filter: blur(calc(var(--p, 0) * 10px)); pointer-events: none; }
+  #tabs { position: fixed; z-index: 5; top: var(--qs-under); left: 0; right: 0; display: flex; align-items: center; gap: 12px; box-sizing: border-box; padding: 10px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left)); background: rgb(15 16 19 / calc(var(--p, 0) * .8)); border-bottom: 1px solid rgb(255 255 255 / calc(var(--p, 0) * .07)); backdrop-filter: blur(calc(var(--p, 0) * 10px)); pointer-events: none; }
   body.scrolled #tabs { pointer-events: auto; }
   #tabs #field-back { opacity: var(--p, 0); }
   #tabs .tablist button { opacity: 0; }
   body.scrolled #tabs .tablist button { opacity: 1; }
   #hero .words { opacity: calc(1 - var(--p, 0) * 1.6); transform: translateY(calc(var(--p, 0) * -48px)); }
   body.scrolled #hero .words, body.scrolled #air-egg, body.scrolled .panel { visibility: hidden; }
-  /* the eqosys account chip (#6440): top right over the sky on the field, at the right end of the tabs once you scroll off it */
-  #hero .account { position: absolute; z-index: 3; top: max(18px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); }
-  body.scrolled #hero .account { display: none; }
-  #tabs .account { flex: none; display: none; }
-  body.scrolled #tabs .account { display: block; }
+  /* the shared bar (shell.ts) is see-through over the field and solid once you have scrolled off it, the tabs under it */
+  body.scrolled .qs-shell.see { background: var(--qs-bg); border-bottom-color: var(--qs-line); }
   #field-back { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; border-radius: 10px; border: 1px solid transparent; background: none; color: var(--qs-text); font: 600 20px/1 var(--qs-head), sans-serif; letter-spacing: .02em; cursor: pointer; white-space: nowrap; }
   #field-back span { color: var(--qs-main); }
   #field-back svg { color: var(--qs-soft); }
@@ -203,7 +200,7 @@
   .tablist button[aria-selected="true"]::after { transform: scaleX(1); box-shadow: 0 0 12px var(--tone); }
   #lane-view { position: relative; z-index: 1; box-sizing: border-box; max-width: 1080px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-right)) 120px max(16px, env(safe-area-inset-left)); }
   #paths { display: grid; gap: clamp(96px, 18vh, 200px); }
-  .sector { scroll-margin-top: 84px; }
+  .sector { scroll-margin-top: calc(var(--qs-under) + 84px); }
   main { position: relative; z-index: 1; max-width: none; padding: 48px max(16px, calc((100% - 1080px) / 2 + 16px)) 32px; background: var(--qs-bg); border-radius: 28px 28px 0 0; box-shadow: 0 -30px 60px var(--qs-bg); }
   /* the shelf: one row per path, the thing turning on a pool of its lane's light, its words beside it */
   .sector { --tone: var(--qs-main); display: grid; gap: 8px; justify-items: center; text-align: center; }
@@ -255,9 +252,6 @@
   .path:hover .open, .path:focus-visible .open { background: var(--tone); color: var(--qs-bg); }
   @media (max-width: 720px) {
     #tabs #field-back b { display: none; }
-    /* a phone's tabs have room for the chip's button alone: Sign in (or out) as its icon, its word the tooltip */
-    #tabs .account .eq-who, #tabs .account [data-part="badge"]:not(.eq-fold) { display: none; }
-    #tabs .account .eq-btn { font-size: 0; gap: 0; padding: 0; }
     .tablist button { padding: 10px 8px 12px; font-size: 13px; letter-spacing: .08em; }
     .tablist button::after { left: 10px; right: 10px; }
     #lane-view { padding-top: 92px; }
@@ -331,7 +325,6 @@
     <p class="lede">Learn it, build it in the studio, hear it at the event.</p>
     <button id="demo-ask" type="button" aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>Not sure? Try a demo</button>
   </div>
-  <div class="account" data-at="field"></div>
   <button id="air-egg" type="button" aria-expanded="false" aria-controls="air" title="The night's air"></button>
   <div class="panel" id="air" aria-label="The night on the field" hidden>
     <div class="row">
@@ -351,7 +344,6 @@
 <nav id="tabs" aria-label="Lanes">
   <button id="field-back" type="button" title="Back to the field (Esc)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg><b>Qollab <span>Studio</span></b></button>
   <div class="tablist" role="tablist"></div>
-  <div class="account" data-at="tabs"></div>
 </nav>
 <section id="lane-view">
   <nav id="paths" aria-label="Learn, Studio and Event"></nav>

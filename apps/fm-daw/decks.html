@@ -3,10 +3,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#0f1013" />
 <title>Qollab Studio decks</title>
-<style>html, body { margin: 0; height: 100%; background: var(--qs-bg); font-family: var(--q-thin); } :root[data-theme="light"] body { background: #d9dcdf; } #start { position: fixed; inset: 0; display: grid; place-items: center; } #start button { font: 600 22px var(--q-thick); padding: 14px 26px; border-radius: 12px; border: 0; background: var(--qs-accent); color: var(--qs-on-accent); cursor: pointer; }</style>
+<style>html, body { margin: 0; height: 100%; background: var(--qs-bg); font-family: var(--q-thin); } :root[data-theme="light"] body { background: #d9dcdf; } /* under the shared bar (shell.ts): the decks start on its bottom edge, and its menus drop down over them */ .qs-shell ~ #dj { top: var(--qs-under); z-index: 39; } #start { position: fixed; inset: var(--qs-under) 0 0; display: grid; place-items: center; } #start button { font: 600 22px var(--q-thick); padding: 14px 26px; border-radius: 12px; border: 0; background: var(--qs-accent); color: var(--qs-on-accent); cursor: pointer; }</style>
 </head><body>
 <div id="start"><button type="button">Open the decks</button></div>
 <script type="module" src="/src/dj/main.ts"></script>
-<script type="module">import { mountBack } from "/src/way.ts"; mountBack({ corner: "top", into: "#dj header" });</script>
-<script type="module">import { mountScope } from "/src/scope-button.ts"; mountScope();</script>
 </body></html>
