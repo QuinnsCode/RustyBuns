@@ -64,8 +64,8 @@ export function mountPortrait(canvas: HTMLCanvasElement, showing: () => boolean)
   };
 }
 
-/** The open heads' tiles as mugshots (round 30): your clay soldier from the chest up, each head on its neck, turned a
- *  little off the lens, against a booking room's height lines. One offscreen renderer draws them all, once. */
+/** The open heads' tiles as mugshots (round 30): your clay soldier's head on its neck (round 31 cropped the chest),
+ *  turned a little off the lens, against a booking room's height lines. One offscreen renderer draws them all, once. */
 export function mugshots(heads: HeadDef[], px = 112): Map<string, HTMLCanvasElement> {
   const out = new Map<string, HTMLCanvasElement>();
   const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -89,10 +89,11 @@ export function mugshots(heads: HeadDef[], px = 112): Map<string, HTMLCanvasElem
     pose(fig, { pose: "stand", speed: 0, dt: 0, roll: 0, pitch: 0 });
     scene.updateMatrixWorld(true);
     crowd.update();
-    // Frame the head itself (toy heads are bigger than the ball) with a strip of chest under it.
-    const box = new THREE.Box3().setFromObject(fig.head), at = box.getCenter(new THREE.Vector3()), tall = box.max.y - box.min.y;
-    const span = tall * 1.7, aim = at.y - tall * 0.28;
-    cam.position.set(at.x, aim + tall * 0.15, at.z - span / 2 / Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)));
+    // Head and neck only (round 31): at 46px a chest blurs into one smudge, so the head's bigger side fills most of
+    // the tile (toy and logo heads are wider than the ball) and the neck runs out of its foot.
+    const box = new THREE.Box3().setFromObject(fig.head), at = box.getCenter(new THREE.Vector3()), dim = box.getSize(new THREE.Vector3());
+    const tall = dim.y, span = Math.max(tall, dim.x, dim.z) * 1.16, aim = at.y - tall * 0.05;
+    cam.position.set(at.x, aim + tall * 0.06, at.z - span / 2 / Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)));
     cam.lookAt(at.x, aim, at.z);
     r.render(scene, cam);
     out.set(h.id, booking(r.domElement, px));
