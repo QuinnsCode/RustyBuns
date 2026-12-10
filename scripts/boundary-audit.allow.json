@@ -1,9 +1,4 @@
 {
-  "apps/agent-office/bench/bench.ts": 1,
-  "apps/agent-office/codesplitter/hint.ts": 1,
-  "apps/agent-office/queue/match.ts": 1,
-  "apps/agent-office/scripts/rustybunsify.ts": 1,
-  "apps/agent-office/triage/server.ts": 1,
   "apps/borg/edge.ts": 1,
   "apps/borg/fatty.ts": 1,
   "apps/codesplitter/src/page.ts": 1,

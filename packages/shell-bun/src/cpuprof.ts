@@ -11,7 +11,7 @@ import { basename, join } from "node:path";
 import { timingSafeEqual } from "node:crypto";
 import { HistoryReply, formatHistory, historyRuns, type History } from "./history.ts";
 import type { Of } from "./guard.ts";
-import { formatProfileSummary, summarizeProfile } from "./profsummary.ts";
+import { formatProfileSummary, summarizeProfile, type CpuProfile } from "./profsummary.ts";
 
 export interface CpuProfileOptions {
   /** Where the .cpuprofile goes. */
@@ -36,8 +36,8 @@ let busy = false;
 /** True while a profile is being taken: one at a time per process. */
 export const profiling = () => busy;
 
-/** Samples the CPU for `ms`, writes `<dir>/<name>-<time>.cpuprofile` and returns its path and JSON. */
-export async function cpuProfile(o: CpuProfileOptions): Promise<{ file: string; json: string }> {
+/** Samples the CPU for `ms`, writes `<dir>/<name>-<time>.cpuprofile` and returns its path, its JSON and the profile itself. */
+export async function cpuProfile(o: CpuProfileOptions): Promise<{ file: string; json: string; profile: CpuProfile }> {
   if (busy) throw new Error("a profile is already running");
   busy = true;
   const s = new Session();
@@ -53,7 +53,7 @@ export async function cpuProfile(o: CpuProfileOptions): Promise<{ file: string; 
     await post("Profiler.start");
     o.onStart?.();
     await Bun.sleep(Math.min(Math.max(o.ms ?? 10_000, 1), PROF_MAX_MS));
-    const { profile } = await post("Profiler.stop");
+    const { profile }: { profile: CpuProfile } = await post("Profiler.stop");
     const json = JSON.stringify(profile);
     mkdirSync(o.dir, { recursive: true });
     const name = o.name ?? "cpu";
@@ -61,7 +61,7 @@ export async function cpuProfile(o: CpuProfileOptions): Promise<{ file: string; 
     writeFileSync(file, json);
     const old = readdirSync(o.dir).filter((f) => f.endsWith(".cpuprofile")).sort().reverse().slice(o.keep ?? 10);
     for (const f of old) rmSync(join(o.dir, f), { force: true });
-    return { file, json };
+    return { file, json, profile };
   } finally {
     try { s.disconnect(); } catch {}
     busy = false;
@@ -106,9 +106,9 @@ export function profRoute(o: { secret?: string; dir: string; log?: (l: string) =
     if (busy) return text("a profile is already running", 409);
     const ms = Math.round((Number(url.searchParams.get("s")) || 10) * 1000);
     log(`[prof] sampling ${Math.min(ms, PROF_MAX_MS) / 1000}s`);
-    const { file, json } = await cpuProfile({ dir: o.dir, ms });
+    const { file, json, profile } = await cpuProfile({ dir: o.dir, ms });
     log(`[prof] cpu profile ${file}`);
-    const id = basename(file), profile = JSON.parse(json);
+    const id = basename(file);
     o.history?.profile(id, summarizeProfile(profile));
     if (asText) return text(`${id} (sampled ${Math.min(ms, PROF_MAX_MS) / 1000}s)\n${formatProfileSummary(summarizeProfile(profile, n("top", 10)))}\n\n` +
       `saved on the box at ${file}; for a flame graph, \`rustybuns prof\` takes one and saves the .cpuprofile on your machine`);
