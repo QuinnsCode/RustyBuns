@@ -20,6 +20,9 @@ import { hostVault, idbVault, memoryVault, type Kept, type Vault } from "./vault
 import { PartyRules } from "./party-rules.ts";
 import { board } from "./board.ts";
 
+/** A hostname on this machine. */
+const LOOPBACK = /^(localhost|127(\.\d{1,3}){3}|\[::1\]|[\w-]+\.localhost)$/;
+
 export type { Skin } from "./skin.ts";
 
 /** What the page keeps of a sign-in (declared in ./token so a desktop app's Bun side keeps the same shape). */
@@ -118,10 +121,18 @@ export function eqosys({ app, url, from, prefix, skin, vault: given }: EqosysCon
     return send(true).catch(() => (proof ? send(false) : null)).catch(() => null);
   };
 
-  /** Where eqosys is for this page: the live one, or the `<prefix>.eqosys` setting (a local eqosys, `bun run dev` there with loopback returns on). */
-  const eqosysUrl = () => (kept.get("eqosys") || url).replace(/\/$/, "");
+  /** The `<prefix>.eqosys` setting, a local eqosys: taken only on a page served from this machine and only when it
+   *  points at this machine too. Anywhere else, one script run on the game's site could leave it set, and every later
+   *  sign-in (and the refresh token) would go to that script's server. */
+  const localEqosys = () => {
+    const v = kept.get("eqosys");
+    if (!v || !LOOPBACK.test(location.hostname)) return null;
+    try { return LOOPBACK.test(new URL(v).hostname) ? v : null; } catch { return null; }
+  };
+  /** Where eqosys is for this page: the live one, or a local eqosys (`bun run dev` there with loopback returns on). */
+  const eqosysUrl = () => (localEqosys() || url).replace(/\/$/, "");
   /** Whether eqosys would send a player back here: the online game, or a local eqosys for a page on this machine. */
-  const canSignIn = () => from.includes(location.origin) || !!kept.get("eqosys");
+  const canSignIn = () => from.includes(location.origin) || !!localEqosys();
   /** The page without its query, where eqosys sends the player back. It must be one of the app's `returns` in eqosys's APPS
    * (each origin's root unless it says otherwise), so sign in from that page. Its query and hash are kept here and put back. */
   const here = () => `${location.origin}${location.pathname}`;

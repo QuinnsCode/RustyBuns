@@ -1,13 +1,13 @@
 // The smaller twins: Vectorize, Analytics Engine, Workers AI and the Worker Loader.
 import { expect, test } from "bun:test";
-import { existsSync, mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { LocalVectorize } from "../src/bindings/vectorize.ts";
 import { LocalAnalyticsEngine } from "../src/bindings/analytics.ts";
 import { LocalAi } from "../src/bindings/ai.ts";
 import { LocalBrowser } from "../src/bindings/browser.ts";
-import { LocalWorkerLoader, walled } from "../src/bindings/worker-loader.ts";
+import { jail, LocalWorkerLoader, walled } from "../src/bindings/worker-loader.ts";
 
 test("vectorize: upsert, query by cosine with metadata filters, getByIds, deleteByIds", async () => {
   const v = new LocalVectorize(":memory:", "idx", { dimensions: 3 });
@@ -103,4 +103,27 @@ export class Math2 extends WorkerEntrypoint { twice(n) { return double(n) + this
   expect(await loader.get("w1", code).getEntrypoint("Math2").twice!(4)).toBe(9);
   expect(made).toBe(1);
   await expect(loader.load({ mainModule: "x.js", modules: {} }).getEntrypoint().fetch!("http://x/")).rejects.toThrow(/mainModule/);
+});
+
+test("worker loader: an isolated call runs its modules, fetch and RPC; behind the OS wall it can't read past its folder or reach the network", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "rb-loader-iso-"));
+  const kv = { async get(k: string) { return `v:${k}`; } };
+  const ep = new LocalWorkerLoader(dir).load({ mainModule: "m.js", globalOutbound: null, env: { KV: kv, N: 3 }, modules: {
+    "m.js": `import { two } from "./b.js"; export default { async fetch(req, env) { return new Response(two() + " " + await env.KV.get("a") + " " + env.N); }, async sum(a, b) { return a + b; } };`,
+    "b.js": `export const two = () => 2;`,
+  } }).getEntrypoint();
+  expect(await (await ep.fetch("http://x/")).text()).toBe("2 v:a 3");
+  expect(await ep.sum(2, 5)).toBe(7);
+
+  // The wall itself, on a script the name filter never saw: Seatbelt on macOS, bwrap on Linux (where installed).
+  const j = await jail();
+  if (!j) return;
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "rb-jail-test-"))), outside = join(realpathSync(dir), "secret.txt");
+  writeFileSync(outside, "key");
+  writeFileSync(join(root, "s.mjs"), `const fs = require("fs"); let read = "no", net = "no";
+try { fs.readFileSync(${JSON.stringify(outside)}); read = "yes"; } catch {}
+try { await fetch("http://1.1.1.1/", { signal: AbortSignal.timeout(2000) }); net = "yes"; } catch {}
+process.send({ read, net, env: Object.keys(process.env).length }); process.exit(0);`);
+  const said = await new Promise((done) => { Bun.spawn(j(root, join(root, "s.mjs")), { env: {}, ipc: done, stdio: ["ignore", "ignore", "ignore"] }); });
+  expect(said).toEqual({ read: "no", net: "no", env: 0 });
 });

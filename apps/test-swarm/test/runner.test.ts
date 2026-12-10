@@ -8,7 +8,7 @@ import { durableObject } from "@rustybuns/shell-bun";
 import { readJson } from "@rustybuns/util/http";
 import worker, { Queue, type Env } from "../src/worker.ts";
 import { JobsReply } from "../src/api.ts";
-import { enqueue, join, type Swarm } from "../src/runner.ts";
+import { checkout, enqueue, join, type Swarm } from "../src/runner.ts";
 
 setDefaultTimeout(30_000);
 const TOKEN = "swarm-test-token";
@@ -60,4 +60,20 @@ test("a Mac with two slots takes a SHA's suites, keeps a long one's lease, and r
   expect(by.cut!.log).toContain("without bun test's closing line");
   expect(new Set(jobs!.jobs.map((j) => j.runner))).toEqual(new Set(["mac/1", "mac/2"]));
   expect(lines[0]).toContain("with 2 slots");
+});
+
+test("a runner checks out only a commit on the job's branch: a fork PR's head, fetchable by SHA, isn't run", async () => {
+  // GitHub serves a fork PR's head from the base repo under refs/pull/N/head, never under refs/heads/.
+  await git("checkout", "-q", "--detach");
+  writeFileSync(path(origin, "evil.txt"), "postinstall\n");
+  await git("add", ".");
+  await git("commit", "-qm", "fork");
+  const fork = (await git("rev-parse", "HEAD")).trim();
+  await git("update-ref", "refs/pull/1/head", fork);
+  await git("checkout", "-q", "office/x");
+  const o = { source: origin, remote: origin };
+  const refused = await checkout(o, path(tmp, "slot-fork"), fork, "office/x");
+  expect(refused.code).not.toBe(0);
+  expect(refused.out).toContain("isn't on the branch office/x");
+  expect((await checkout(o, path(tmp, "slot-own"), sha, "office/x")).code).toBe(0);
 });

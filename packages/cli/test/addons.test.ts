@@ -332,3 +332,26 @@ test("better-sqlite3's own loader gets each target's prebuild by a static path",
   const { getBinding } = await import(join(outdir, "server-0.js"));
   expect(getBinding({ mine: true })).toEqual({ mine: true });
 });
+
+test("a fetched prebuild is pinned on first fetch, and a changed release isn't unpacked", async () => {
+  const { fetchTarball, pinned, lockedIntegrity, sri } = await import("../src/addons.ts");
+  const dir = join(root, "fetch"), src = join(dir, "src");
+  mkdirSync(join(src, "build/Release"), { recursive: true });
+  writeFileSync(join(src, "build/Release/a.node"), "one");
+  const tgz = (into: string) => { Bun.spawnSync(["tar", "-czf", into, "-C", src, "build"]); return new Uint8Array(readFileSync(into)); };
+  let body = tgz(join(dir, "1.tgz"));
+  const server = Bun.serve({ port: 0, fetch: () => new Response(body) });
+  try {
+    const url = `http://localhost:${server.port}/x-v1.tar.gz`, pins = join(dir, "pins.json");
+    expect(await fetchTarball(url, join(dir, "c1"), 0, (h) => pinned(pins, url, h))).toBe(join(dir, "c1"));
+    expect(JSON.parse(readFileSync(pins, "utf8"))[url]).toBe(sri(body));
+    writeFileSync(join(src, "build/Release/a.node"), "swapped");
+    body = tgz(join(dir, "2.tgz"));
+    await expect(fetchTarball(url, join(dir, "c2"), 0, (h) => pinned(pins, url, h))).rejects.toThrow(/isn't sha512-/);
+    expect(readdirSync(dir)).not.toContain("c2");
+    await expect(fetchTarball(url, join(dir, "c3"), 0, sri(new Uint8Array([1])))).rejects.toThrow(/isn't sha512-/);
+  } finally { server.stop(true); }
+  writeFileSync(join(dir, "bun.lock"), `{\n  "packages": {\n    "@img/sharp-x": ["@img/sharp-x@1.2.3", "", { "os": "linux" }, "sha512-AbC+/="],\n  }\n}\n`);
+  expect(lockedIntegrity(join(dir, "src"), "@img/sharp-x", "1.2.3")).toBe("sha512-AbC+/=");
+  expect(lockedIntegrity(join(dir, "src"), "@img/sharp-x", "1.2.4")).toBeNull();
+});

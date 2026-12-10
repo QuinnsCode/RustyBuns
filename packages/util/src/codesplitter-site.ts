@@ -14,7 +14,9 @@ import path from "node:path";
 import { check, int, obj, opt, str, type Guard } from "./guard.ts";
 
 export const LIVE = "https://codesplitter.notryanquinn.workers.dev";
-export const REPO = /^[\w.-]+\/[\w.-]+$/;
+/** owner/name. Neither part is `.` or `..`: the repo goes into an API path signed with the owner's token, and a dot
+ *  part would climb out of `/repos/` to another route. */
+export const REPO = /^(?!\.\.?\/)[\w.-]+\/(?!\.\.?$)[\w.-]+$/;
 
 export interface Site { url: string; token?: string; cookie?: string }
 type Env = Record<string, string | undefined>;

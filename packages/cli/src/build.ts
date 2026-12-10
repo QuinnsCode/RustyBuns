@@ -608,7 +608,8 @@ export function desktopEntry(c: RustyBunsConfig, host: HostKind = "desktop"): st
   bind.push(...turnstileTestKeys(c, h.box).map(([n, v]) => `  ${n}: ${JSON.stringify(v)},`));
   const crons = c.worker!.crons ?? [];
   // worker.email: Email Routing off the edge, POST /__rb/email?from=&to= with the raw message (behind the host token).
-  const emailDoor = c.worker!.email ? `p === "/__rb/email" ? within("email", () => inboundEmail(req, (worker as any).email?.bind(worker), env)) : ` : "";
+  // A box has no host token, so there it takes Authorization: Bearer $RB_EMAIL_SECRET, and isn't there without one.
+  const emailDoor = c.worker!.email ? `p === "/__rb/email" ? within("email", () => inboundEmail(req, (worker as any).email?.bind(worker), env${h.box ? ", { secret: process.env.RB_EMAIL_SECRET ?? null }" : ""})) : ` : "";
   const entry = builtEntry(c);
   if (!entry) throw new Error("worker-mode desktop needs worker.main: an assets-only Worker has no code to run on the desktop. Use desktop mode \"spa\".");
   return `// GENERATED ${host} entry. The RWSDK worker runs here, outside Cloudflare,

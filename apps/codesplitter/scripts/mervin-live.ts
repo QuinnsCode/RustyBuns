@@ -158,7 +158,7 @@ if (import.meta.main) {
   const stalled = new Map<string, string>(); // "pr:head" marked for missing checks, its worker told once (#5838)
   const pass = async () => {
     sh(["git", "fetch", "origin", "main", "--quiet"], top);
-    const prs = BoardPrs(JSON.parse(sh(["gh", "pr", "list", "--state", "open", "--limit", "200", "--json", "number,title,headRefOid,headRefName,baseRefName,statusCheckRollup"], top) || "[]"));
+    const prs = BoardPrs(JSON.parse(sh(["gh", "pr", "list", "--state", "open", "--limit", "200", "--json", "number,title,headRefOid,headRefName,baseRefName,statusCheckRollup,isCrossRepository"], top) || "[]")).filter((p) => p.isCrossRepository === false);
     for (const p of prs) if (sh(["git", "cat-file", "-e", `${p.headRefOid}^{commit}`], top) === null) sh(["git", "fetch", "origin", `pull/${p.number}/head`, "--quiet"], top);
     const main = sh(["git", "rev-parse", mainRef], top)!.trim();
     const workers = arg("workers") ? JSON.parse(await Bun.file(arg("workers")!).text()) : JSON.parse(sh(["office-workers", "list", "--json"]) || "[]");
