@@ -1,5 +1,5 @@
-/* A Tour page (page.ts), on Learn's page.css for the figure boxes. The house look (brand.css): graphite, clay the main
-   colour, pine teal only on the one thing to press (Try it). Rounded boxes wear a full ring, never a one-sided border. */
+/* A Tour page (page.ts), on Learn's page.css for the figure boxes. The house look (brand.css): graphite, gold the main
+   colour, berry red only on the one thing to press (Try it). Rounded boxes wear a full ring, never a one-sided border. */
 .tr { max-width: 1120px; margin: 0 auto; padding: 12px 16px 72px; }
 .tr h1, .tr h2, .tr-go, .tr-card b { font-family: var(--q-thick); font-weight: 400; }
 .tr a { color: var(--qs-main-text); }

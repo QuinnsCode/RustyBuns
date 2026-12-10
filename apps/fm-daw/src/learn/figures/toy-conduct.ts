@@ -1,8 +1,8 @@
 // Explore toy `toy-conduct` (#7361, "Metal lets it through, plastic doesn't"): a block of stuff between a battery's
 // two ends. Copper: each atom has let go of an outer electron, so a crowd of free electrons (teal) roams between the
-// atoms (clay, each now a + ion), and with the battery on they all drift toward its + end. Plastic: long chains of
+// atoms (gold, each now a + ion), and with the battery on they all drift toward its + end. Plastic: long chains of
 // atoms, every electron held in a bond along a chain, so the battery moves none of them. Silicon sits in between: its
-// electrons are in bonds too, but a few shake loose, each leaving a hole (a clay ring), so a trickle flows. Flat and not
+// electrons are in bonds too, but a few shake loose, each leaving a hole (a gold ring), so a trickle flows. Flat and not
 // to scale, and the picture says so. Preset: data-stuff="copper|silicon|plastic" (default copper), data-on="0|1".
 import { choice, dataPick, ELECTRON, HOLE, legendItem, LOOK, note, palette, ring, setReadout } from "./figure-ui.ts";
 import { say, seeded, toyFrame, toyHeight } from "./toy-kit.ts";

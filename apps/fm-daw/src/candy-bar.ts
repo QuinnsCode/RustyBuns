@@ -7,10 +7,11 @@ import "./candy-bar.css";
 import { PATHS, type PathId } from "./paths.ts";
 import { RUNES } from "./runes.ts";
 
-/** Each app's colour: clay or pine teal (brand.css), in turn, so two side by side never match. */
+/** Each app's colour from the Golden starberry sunrise (brand.css), in turn, so two side by side never match: deep gold,
+ *  ember, berry red. Deeper than the logo's gold, as the card's white words sit on them. */
 export const CANDY_TONE: Record<PathId, string> = {
-  amps: "#b5774a", builder: "#0b7d68", daw: "#b5774a", instruments: "#0b7d68", speakers: "#b5774a",
-  planner: "#0b7d68", playground: "#b5774a", event: "#0b7d68", learn: "#b5774a",
+  amps: "#a87400", builder: "#c8461f", daw: "#d92d5a", instruments: "#a87400", speakers: "#c8461f",
+  planner: "#d92d5a", playground: "#a87400", event: "#c8461f", learn: "#d92d5a",
 };
 
 /** The short names the studio's menu prints (PATHS' names are the front door's, some longer). */

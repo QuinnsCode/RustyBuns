@@ -59,7 +59,7 @@ export const mount: MountFigure = (el, { still }) => {
         font(g, 11); g.fillStyle = pal.soft; g.textAlign = "center";
         g.fillText(i === 0 ? "start" : i === 9 ? "stop" : `bit ${i - 1}`, x + cell / 2, lo + 16);
       }
-      // the top bit's cell: a box round it, clay for a status byte, teal for data
+      // the top bit's cell: a box round it, gold for a status byte, teal for data
       if (byte !== undefined) { g.strokeStyle = isStatus(byte) ? HOLE : ELECTRON; g.lineWidth = 1.5; g.strokeRect(xs + 8 * cell + 2, hi - 6, cell - 4, lo - hi + 12); }
       // the line, drawn up to the playhead (rest rows are always drawn: the line is high before and after)
       const upTo = byte === undefined ? FRAME_BITS : Math.max(0, Math.min(FRAME_BITS, shown - r * FRAME_BITS));

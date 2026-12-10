@@ -27,7 +27,7 @@ export const mount: MountFigure = (el, { still }) => {
   const f = figureFrame(el, "A speaker's impedance against frequency, swept from 20 Hz to 20 kHz, one speaker or two in series or parallel");
   const pal = palette();
   let id: (typeof WOOFERS)[number] = "whizzer-full-8", wiring: Wiring = dataPick(el, "wiring", WIRINGS) ?? "one", sweep = still ? 1 : 0, at = 0.46;
-  legendItem(f, pal.hole, "line", "|Z|, the impedance the amp sees (clay)");
+  legendItem(f, pal.hole, "line", "|Z|, the impedance the amp sees (gold)");
   legendItem(f, pal.electron, "dash", "the voice coil's DC resistance, Re (teal)");
   legendItem(f, pal.text, "dot", "the frequency you picked");
 

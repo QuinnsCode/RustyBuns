@@ -80,7 +80,7 @@ root.innerHTML = `
 <main class="gr-main">
   <div class="gr-body">
     <div class="gr-panels">
-      <div class="gr-panel-head"><h2 class="gr-title"></h2><button class="gr-land" type="button">${svg(FLAG, 16)}<span></span></button></div>
+      <div class="gr-panel-head qs-ruler"><h2 class="gr-title"></h2><time class="qs-readout gr-clock"></time><button class="gr-land" type="button">${svg(FLAG, 16)}<span></span></button></div>
       <section class="gr-panel" id="gr-home" role="tabpanel" data-tab="home">
         <div class="gr-back" hidden></div>
         <div class="gr-places"></div>
@@ -599,6 +599,10 @@ $(".gr-tabs").addEventListener("keydown", (e) => {
   root.querySelector<HTMLButtonElement>(`#gr-tab-${tab}`)?.focus();
 });
 $(".gr-land").addEventListener("click", () => { arrange({ ...layout, land: tab }); show(tab); });
+// the lair's console clock (brand.css .qs-readout) in the panel head, to the minute
+const clock = $<HTMLTimeElement>(".gr-clock");
+const tick = () => { const d = new Date(), hm = d.toTimeString().slice(0, 5); clock.dateTime = hm; clock.textContent = `Local ${hm}`; };
+tick(); setInterval(tick, 15_000);
 addEventListener("hashchange", () => { const t = fromHash(); if (t && t !== tab) { tab = t; drawTabs(); } });
 
 function draw() { drawColumn(); drawTabs(); drawHome(); drawBuild(); if (pick.open) drawPicker(); }

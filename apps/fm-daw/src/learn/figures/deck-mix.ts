@@ -177,22 +177,22 @@ export const mount: MountFigure = (el, opts) => {
     tick: (dt) => { sec += dt; },
     draw: ({ ctx: g, w, h }) => {
       const sh = Math.max(42, Math.min(60, h * 0.15)), x0 = 12, sw = w - 24;
-      strip(g, A, LOOK.clayLit, x0, 10, sw, sh, `A  ${A.demo.name.replace(/ \(\d+\)$/, "")}`);
+      strip(g, A, LOOK.goldLit, x0, 10, sw, sh, `A  ${A.demo.name.replace(/ \(\d+\)$/, "")}`);
       strip(g, B, LOOK.pine, x0, 16 + sh, sw, sh, `B  ${B.demo.name.replace(/ \(\d+\)$/, "")}`);
       const top = 26 + sh * 2, fy = h - 30, r = Math.max(30, Math.min(84, (fy - top - 28) / 2, w * 0.17)), py = top + 10 + r;
       const [ga, gb] = crossfade(xf, curve);
-      platter(g, A, LOOK.clayLit, w * 0.22, py, r, ga, "A");
+      platter(g, A, LOOK.goldLit, w * 0.22, py, r, ga, "A");
       platter(g, B, LOOK.pine, w * 0.78, py, r, gb, "B");
       // between the platters: how far apart the beats are, and which way it's going
       const ms = apartMs(pos(A), A.grid, pos(B), B.grid), inStep = Math.abs(ms) <= IN_STEP_MS, drift = bpm(B) - bpm(A);
-      say(g, inStep ? "in step" : `${Math.abs(Math.round(ms))} ms ${ms > 0 ? "late" : "early"}`, w / 2, py - 6, { px: w < 560 ? 15 : 19, weight: 800, color: inStep ? LOOK.pine : LOOK.clayLit });
+      say(g, inStep ? "in step" : `${Math.abs(Math.round(ms))} ms ${ms > 0 ? "late" : "early"}`, w / 2, py - 6, { px: w < 560 ? 15 : 19, weight: 800, color: inStep ? LOOK.pine : LOOK.goldLit });
       say(g, Math.abs(drift) <= SAME_BPM ? "same tempo" : `B ${drift > 0 ? "+" : "−"}${Math.abs(drift).toFixed(1)} BPM`, w / 2, py + 16, { px: 12, color: pal.soft });
       // the crossfader
       const fx = w * 0.25, fw = w * 0.5;
       g.fillStyle = LOOK.line; g.beginPath(); g.roundRect(fx, fy - 3, fw, 6, 3); g.fill();
       const kx = fx + ((xf + 1) / 2) * fw;
       g.fillStyle = LOOK.ink; g.beginPath(); g.roundRect(kx - 9, fy - 12, 18, 24, 4); g.fill();
-      say(g, "A", fx - 14, fy, { px: 12, weight: 800, color: LOOK.clayLit });
+      say(g, "A", fx - 14, fy, { px: 12, weight: 800, color: LOOK.goldLit });
       say(g, "B", fx + fw + 14, fy, { px: 12, weight: 800, color: LOOK.pine });
     },
   });
@@ -266,7 +266,7 @@ export const mount: MountFigure = (el, opts) => {
     knob("high", "A high", high.a, (v) => { high.a = v; });
     knob("high", "B high", high.b, (v) => { high.b = v; });
   }
-  legendItem(f, LOOK.clayLit, "line", "deck A");
+  legendItem(f, LOOK.goldLit, "line", "deck A");
   legendItem(f, LOOK.pine, "line", "deck B");
   legendItem(f, LOOK.ink, "line", "a beat (taller: a bar)");
 

@@ -112,7 +112,7 @@ function logoMenu(bar: HTMLElement, slot: (s: Slot) => HTMLElement, palette: Pal
   button.setAttribute("aria-label", `Menu: ${o.word}, ${o.room}`);
 
   const panel = document.createElement("div");
-  panel.className = "qs-panel"; panel.hidden = true;
+  panel.className = "qs-panel qs-lock"; panel.hidden = true;
   panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", "Menu");
   const body = document.createElement("div"); body.className = "qs-pm-body";
   // the room line: the room switch (the name slot, where way.ts docks), the Green Room, then Cmd+K

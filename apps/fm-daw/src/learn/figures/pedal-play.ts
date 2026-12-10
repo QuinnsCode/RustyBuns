@@ -41,15 +41,15 @@ export const mount: MountFigure = (el, opts) => {
     tick: (dt) => { t = clock ? clock() : t + dt; },
     draw: ({ ctx: g, w, h }) => {
       const wide = w >= 560;
-      // the pedal: a clay box, knobs up top, the LED, the footswitch low, jacks on its sides (in on the right)
+      // the pedal: a gold box, knobs up top, the LED, the footswitch low, jacks on its sides (in on the right)
       const bw = wide ? Math.min(220, w * 0.36) : Math.min(210, w * 0.56), bh = wide ? Math.min(h - 40, bw * 1.45) : Math.min(h * 0.55, bw * 1.4);
       const bx = wide ? 34 : (w - bw) / 2, by = wide ? (h - bh) / 2 : 16;
       g.fillStyle = "#2a3038";
       g.fillRect(bx - 18, by + bh * 0.22, 18, 12); g.fillRect(bx + bw, by + bh * 0.22, 18, 12);
       say(g, "out", bx - 9, by + bh * 0.22 - 8, { px: 10, color: pal.soft });
       say(g, "in", bx + bw + 9, by + bh * 0.22 - 8, { px: 10, color: pal.soft });
-      g.fillStyle = LOOK.clay; g.beginPath(); g.roundRect(bx, by, bw, bh, 12); g.fill();
-      g.strokeStyle = LOOK.clayLit; g.lineWidth = 2; g.stroke();
+      g.fillStyle = LOOK.gold; g.beginPath(); g.roundRect(bx, by, bw, bh, 12); g.fill();
+      g.strokeStyle = LOOK.goldLit; g.lineWidth = 2; g.stroke();
       const kr = Math.max(14, bw * 0.13), ky = by + bh * 0.2;
       knob(g, bx + bw * 0.28, ky, kr, drive, "DRIVE");
       knob(g, bx + bw * 0.72, ky, kr, level, "LEVEL");
@@ -76,7 +76,7 @@ export const mount: MountFigure = (el, opts) => {
       };
       const vin = (p: number) => PICKUP * lv * guitarAt(p);
       trace(vin, SCOPE_IN, [5, 4]);
-      trace((p) => (on ? clipped(Math.max(-RAIL, Math.min(RAIL, G * vin(p)))) * share : vin(p)), on ? LOOK.clayLit : LOOK.pine, []);
+      trace((p) => (on ? clipped(Math.max(-RAIL, Math.min(RAIL, G * vin(p)))) * share : vin(p)), on ? LOOK.goldLit : LOOK.pine, []);
       say(g, on ? "on: the riff clipped by two diodes" : "bypass: the guitar straight through", sx + 12, sy + 14, { px: 12, weight: 700, color: pal.text, align: "left" });
       say(g, `±${top.toFixed(2)} V`, sx + sw - 10, sy + 14, { px: 10, color: pal.soft, align: "right" });
     },
@@ -127,7 +127,7 @@ export const mount: MountFigure = (el, opts) => {
   slider(f, { label: "Drive", min: 0, max: 10, step: 0.5, value: drive, show: (v) => v.toFixed(1), onInput: (v) => { drive = v; read(); tune(); redraw(); } });
   slider(f, { label: "Level", min: 0, max: 10, step: 0.5, value: level, show: (v) => v.toFixed(1), onInput: (v) => { level = v; read(); tune(); redraw(); } });
   legendItem(f, SCOPE_IN, "dash", "the guitar going in");
-  legendItem(f, LOOK.clayLit, "line", "out of the pedal, on");
+  legendItem(f, LOOK.goldLit, "line", "out of the pedal, on");
   legendItem(f, LOOK.pine, "line", "out, in bypass");
 
   // the riff, as riff-five plays it: each note an oscillator with its own pluck, scheduled a little ahead

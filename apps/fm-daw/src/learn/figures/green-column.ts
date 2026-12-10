@@ -29,11 +29,11 @@ const CSS = `
 .gc-row em { font-size: 12px; color: var(--qs-soft, #99a2a7); }
 .gc .gc-app { position: relative; width: 30px; height: 30px; padding: 0; justify-content: center; border-radius: 9px; background: #0b0d0f; }
 .gc .gc-app svg { width: 16px; height: 16px; fill: none; stroke: var(--tone); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.gc .gc-app.gc-new::after { content: ""; position: absolute; inset: -4px; border-radius: 13px; border: 2px solid var(--qs-main, #b5774a); animation: gc-halo .6s ease-out forwards; pointer-events: none; }
+.gc .gc-app.gc-new::after { content: ""; position: absolute; inset: -4px; border-radius: 13px; border: 2px solid var(--qs-main, #ffb000); animation: gc-halo .6s ease-out forwards; pointer-events: none; }
 @keyframes gc-halo { from { opacity: 1; } to { opacity: 0; } }
 .gc-hop { display: grid; justify-items: center; gap: 4px; font-size: 11px; color: var(--qs-soft, #99a2a7); text-align: center; max-width: 78px; }
 .gc-hop i { width: 12px; height: 12px; border-radius: 50%; background: var(--qs-line, #2a2f33); transition: background .2s; }
-.gc-hop[data-busy="1"] i { background: var(--qs-main, #b5774a); }
+.gc-hop[data-busy="1"] i { background: var(--qs-main, #ffb000); }
 @media (max-width: 520px) { .gc-screens { grid-template-columns: 1fr; } .gc-hop { max-width: none; grid-auto-flow: column; justify-content: center; align-items: center; } }
 @media (pointer: coarse) { .gc .gc-app { width: 44px; height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .gc .gc-app.gc-new::after { animation: none; opacity: 0; } }

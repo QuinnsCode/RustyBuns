@@ -37,7 +37,7 @@
      its apps, each with its features */
   .lanes { position: fixed; inset: 0; z-index: 6; box-sizing: border-box; pointer-events: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; column-gap: 2vw; padding: clamp(140px, 24svh, 260px) 1vw 0; }
   body:has(#air:not([hidden])) .lanes { visibility: hidden; }
-  .lane { --tone: var(--qs-main); pointer-events: auto; display: grid; grid-template-rows: auto 1fr; color: var(--qs-text); cursor: pointer; }
+  .lane { --tone: var(--qs-main); --lock: var(--tone); position: relative; pointer-events: auto; display: grid; grid-template-rows: auto 1fr; color: var(--qs-text); cursor: pointer; }
   .lane button, .lane .apps { border: 1px solid color-mix(in srgb, var(--tone) 70%, transparent); background: color-mix(in srgb, var(--qs-bg) 85%, transparent); backdrop-filter: blur(4px); }
   .lane button { padding: 14px 18px; border-radius: 18px 18px 0 0; color: inherit; cursor: pointer; white-space: nowrap; transition: background .15s, box-shadow .15s; }
   .lane b { font: var(--wt, 600) calc(34px * var(--st, 1))/1.1 var(--ft, var(--qs-head)), sans-serif; letter-spacing: var(--tt, .14em); text-transform: uppercase; color: var(--tone); }

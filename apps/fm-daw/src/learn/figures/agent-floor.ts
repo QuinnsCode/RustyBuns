@@ -94,7 +94,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     TOUR_PRS.forEach((p, i) => {
       const x = 12 + (i % cols) * cw + 6, y = top + Math.floor(i / cols) * ch + 4, dw = cw - 12, dh = ch - 10;
       const seated = p.open <= hr, merged = p.merged !== null && p.merged <= hr;
-      const tone = merged ? LOOK.pine : seated ? LOOK.clay : LOOK.line;
+      const tone = merged ? LOOK.pine : seated ? LOOK.gold : LOOK.line;
       // the desk: a raised ring all round when lit, never one side
       g.fillStyle = "#1a1e24"; g.strokeStyle = tone; g.lineWidth = merged ? 2.5 : 1.5;
       g.beginPath(); g.roundRect(x, y, dw, dh, 12); g.fill(); g.stroke();
@@ -104,7 +104,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
       if (seated && !merged) {
         for (let k = 0; k < 5; k++) {
           const len = ((Math.sin(i * 7 + k * 3 + Math.floor(sec * 3 + k)) + 1) / 2) * 0.7 + 0.2;
-          g.fillStyle = k % 2 ? LOOK.clayLit : LOOK.dim; g.fillRect(mx + 6, my + 6 + k * (mh - 10) / 5, (mw - 12) * len, 3);
+          g.fillStyle = k % 2 ? LOOK.goldLit : LOOK.dim; g.fillRect(mx + 6, my + 6 + k * (mh - 10) / 5, (mw - 12) * len, 3);
         }
       } else if (merged) {
         g.strokeStyle = LOOK.pine; g.lineWidth = 3; g.beginPath();
@@ -128,7 +128,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
       const x = lx0 + (p.merged / FLOOR_HOURS) * (lx1 - lx0), fresh = Math.max(0, 1 - (hr - p.merged) * 2);
       g.fillStyle = LOOK.pine; g.beginPath(); g.arc(x, ly, 6 + fresh * 6, 0, 6.283); g.fill();
     }
-    g.fillStyle = LOOK.clay; g.fillRect(lx0 + t * (lx1 - lx0) - 1, ly - 12, 2, 24);
+    g.fillStyle = LOOK.gold; g.fillRect(lx0 + t * (lx1 - lx0) - 1, ly - 12, 2, 24);
   };
 
   const drawChecks = (g: CanvasRenderingContext2D, w: number, hgt: number) => {
@@ -139,8 +139,8 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
       const y = top + i * lane + lane / 2, done = c.to <= s, running = c.from <= s && !done;
       say(g, c.name, 12, y, { px: 11, weight: 600, color: done ? pal.text : pal.soft, align: "left" });
       g.fillStyle = LOOK.line; g.fillRect(X(c.from), y - 4, X(c.to) - X(c.from), 8);
-      if (c.from <= s) { g.fillStyle = done ? LOOK.pine : LOOK.clay; g.fillRect(X(c.from), y - 4, X(Math.min(s, c.to)) - X(c.from), 8); }
-      if (running) { g.fillStyle = LOOK.clayLit; g.beginPath(); g.arc(X(s), y, 4, 0, 6.283); g.fill(); }
+      if (c.from <= s) { g.fillStyle = done ? LOOK.pine : LOOK.gold; g.fillRect(X(c.from), y - 4, X(Math.min(s, c.to)) - X(c.from), 8); }
+      if (running) { g.fillStyle = LOOK.goldLit; g.beginPath(); g.arc(X(s), y, 4, 0, 6.283); g.fill(); }
     });
     const my = top + CHECKS_7546.length * lane + lane / 2, merged = s >= MERGED_7546;
     say(g, "merge to main", 12, my, { px: 11, weight: 700, color: merged ? LOOK.pine : pal.soft, align: "left" });
@@ -148,7 +148,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     g.fillStyle = LOOK.pine; g.beginPath(); g.arc(X(MERGED_7546), my, merged ? 8 : 6, 0, 6.283);
     if (merged) g.fill(); else g.stroke();
     for (let m = 0; m <= 10; m += narrow ? 5 : 2) say(g, `${m} min`, X(m * 60), hgt - 14, { px: 10, weight: 400, color: pal.soft });
-    g.fillStyle = LOOK.clay; g.fillRect(X(s) - 1, top, 2, hgt - top - 30);
+    g.fillStyle = LOOK.gold; g.fillRect(X(s) - 1, top, 2, hgt - top - 30);
   };
 
   const drawStack = (g: CanvasRenderingContext2D, w: number, hgt: number) => {
@@ -207,7 +207,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
   const legendFor = () => {
     f.legend.replaceChildren();
     if (view === "stack") { legendItem(f, LOOK.pine, "box", "a layer this page runs on, and its size in files"); return; }
-    legendItem(f, LOOK.clay, "band", view === "floor" ? "a worker writing its page" : "a check running");
+    legendItem(f, LOOK.gold, "band", view === "floor" ? "a worker writing its page" : "a check running");
     legendItem(f, LOOK.pine, "band", view === "floor" ? "merged: the page is on main" : "a check passed");
   };
   choice(f, "Show", [{ id: "floor", words: "The floor" }, { id: "checks", words: "A PR going green" }, { id: "stack", words: "The engine" }], view, (id) => {

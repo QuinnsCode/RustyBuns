@@ -244,3 +244,30 @@ test.skipIf(!hasChrome)("Build it: the fuzz's board from its Gerbers, the print 
     expect(await page<string[]>("qbuilder.printSheet()")).toEqual(["Q Phase", "Schematic", "Circuit board", "Parts"]);
   } finally { await tab.close(); }
 });
+
+// The modes (Signal, Circuit, Edit, PCB) in a rail on the left: a click shows only that one, across the width beside
+// the rail, and the page opens on it again next time. The arrow keys walk the rail.
+test.skipIf(!hasChrome)("the mode rail: PCB alone fills the page, it is kept over a reload, and the arrows move", async () => {
+  const tab = await openTab(chrome.cdp, { w: 1280, h: 860 });
+  try {
+    await load(chrome.cdp, tab, `${vite.url}/builder.html`, 0);
+    const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
+    const shown = () => page<string[]>("[...document.querySelectorAll('.qb-panel')].filter((p) => p.checkVisibility()).map((p) => p.id)");
+    await waitFor(tab, "Q Builder", "!!window.qbuilder && !!qbuilder.state().probe", 60_000);
+    await page("(localStorage.clear(), qbuilder.pick('fuzz'))");
+
+    await page("document.querySelector('.qb-mode[data-mode=pcb]').click()");
+    expect(await shown()).toEqual(["qb-panel-pcb"]);
+    // The old side column was at most 400 px wide; beside the rail the board has the room.
+    expect(await page<number>("document.querySelector('#qb-panel-pcb .qb-card').getBoundingClientRect().width")).toBeGreaterThan(900);
+
+    await load(chrome.cdp, tab, `${vite.url}/builder.html`, 0);
+    await waitFor(tab, "Q Builder again", "!!window.qbuilder && !!qbuilder.state().probe", 60_000);
+    expect(await page<string>("qbuilder.state().mode")).toBe("pcb");
+    expect(await shown()).toEqual(["qb-panel-pcb"]);
+
+    await page("(document.querySelector('.qb-mode[data-mode=pcb]').focus(), document.querySelector('.qb-rail').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })))");
+    expect(await shown()).toEqual(["qb-panel-edit"]);
+    expect(await page<string>("document.activeElement.dataset.mode")).toBe("edit");
+  } finally { await tab.close(); }
+});

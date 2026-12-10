@@ -16,6 +16,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { mulberry32 } from "@rustybuns/util";
+import { stompReflections } from "./gear.ts";
 
 export type PedalFamily = "drive" | "fuzz" | "modulation" | "delay" | "reverb" | "filter" | "utility";
 export const PEDAL_FAMILIES: readonly PedalFamily[] = ["drive", "fuzz", "modulation", "delay", "reverb", "filter", "utility"];
@@ -205,7 +206,9 @@ export function pedalShelves(o: ShelfOptions): PedalShelves {
   }
 
   // ---- one InstancedMesh per part, each set once ----
-  const paint = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.15 });
+  // painted die-cast under a clear coat and polished chrome, giving back a bench's softboxes (gear.ts) in any room
+  const env = stompReflections();
+  const paint = new THREE.MeshPhysicalMaterial({ roughness: 0.42, metalness: 0.12, clearcoat: 0.7, clearcoatRoughness: 0.12, envMap: env, envMapIntensity: 0.5 });
   const inst = (geo: THREE.BufferGeometry, mat: THREE.Material, list: { m: THREE.Matrix4; c?: number }[], name: string) => {
     if (!list.length) return;
     const im = new THREE.InstancedMesh(geo, mat, list.length);
@@ -220,10 +223,10 @@ export function pedalShelves(o: ShelfOptions): PedalShelves {
   };
   for (const out of ["box", "arch", "taper"] as const) inst(outlineGeo(out), paint, bodies[out], `bodies-${out}`);
   const seg = low ? 8 : 14;
-  inst(new THREE.CylinderGeometry(1, 0.92, 0.011, seg).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.25 }), knobs, "knobs");
-  inst(new THREE.CylinderGeometry(0.0062, 0.0068, 0.012, low ? 6 : 10).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd4d7db, roughness: 0.2, metalness: 1 }), switches.map((m) => ({ m })), "switches");
+  inst(new THREE.CylinderGeometry(1, 0.92, 0.011, seg).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.25, envMap: env, envMapIntensity: 0.4 }), knobs, "knobs");
+  inst(new THREE.CylinderGeometry(0.0062, 0.0068, 0.012, low ? 6 : 10).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xe8eaee, roughness: 0.08, metalness: 1, envMap: env }), switches.map((m) => ({ m })), "switches");
   inst(new THREE.SphereGeometry(0.0026, 6, 4), new THREE.MeshBasicMaterial({ toneMapped: false }), leds, "leds");
-  inst(new THREE.CylinderGeometry(0.0055, 0.0055, 0.006, 8), new THREE.MeshStandardMaterial({ color: 0x8d9096, roughness: 0.35, metalness: 0.9 }), jacks.map((m) => ({ m })), "jacks");
+  inst(new THREE.CylinderGeometry(0.0055, 0.0055, 0.006, 8), new THREE.MeshStandardMaterial({ color: 0xb4b7bb, roughness: 0.25, metalness: 1, envMap: env, envMapIntensity: 0.8 }), jacks.map((m) => ({ m })), "jacks");
   inst(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.8 }), trims, "trims");
   const atlas = faceAtlas();
   if (atlas && faces.length) {

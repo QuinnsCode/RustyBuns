@@ -73,7 +73,7 @@ export const mount: MountFigure = (el, { still }) => {
       g.fillStyle = LOOK.board; g.beginPath(); g.roundRect(x0, y0, x1 - x0, y1 - y0, 6); g.fill();
       board.traces.forEach((tr, i) => {
         const on = traceNet[i] === pick.i;
-        g.strokeStyle = on ? LOOK.clayLit : tr.layer === "top" ? "rgba(201,138,75,.45)" : "rgba(91,143,214,.4)";
+        g.strokeStyle = on ? LOOK.goldLit : tr.layer === "top" ? "rgba(201,138,75,.45)" : "rgba(91,143,214,.4)";
         g.lineWidth = Math.max(on ? 2.2 : 1, tr.w * bf.s); g.lineCap = "round";
         g.beginPath(); tr.pts.forEach(([x, y], j) => { const [px, py] = brd(x, y); if (j) g.lineTo(px, py); else g.moveTo(px, py); }); g.stroke();
       });
@@ -103,10 +103,10 @@ export const mount: MountFigure = (el, { still }) => {
       for (const { n, i } of shown) {
         const ps = n.pins.filter((p) => SCH[p]).map((p) => sch(SCH[p]));
         const on = i === pick.i;
-        g.strokeStyle = on ? LOOK.clayLit : LOOK.dim; g.lineWidth = on ? 2.5 : 1.2;
+        g.strokeStyle = on ? LOOK.goldLit : LOOK.dim; g.lineWidth = on ? 2.5 : 1.2;
         if (!n.named) { g.beginPath(); ps.forEach(([x, y], j) => { if (j) { const [px] = ps[j - 1]; g.lineTo(px, y); g.lineTo(x, y); } else g.moveTo(x, y); }); g.stroke(); }
         else {
-          g.fillStyle = on ? LOOK.clayLit : LOOK.dim; font(g, Math.max(11, 2.2 * ss), 700);
+          g.fillStyle = on ? LOOK.goldLit : LOOK.dim; font(g, Math.max(11, 2.2 * ss), 700);
           // at phone size one label serves two pins of a net whose labels would sit on each other
           const lw = g.measureText(n.name).width, put: number[][] = [];
           for (const p of n.pins.filter((q) => SCH[q])) {
@@ -127,7 +127,7 @@ export const mount: MountFigure = (el, { still }) => {
       g.globalAlpha = listA; g.textAlign = "right"; font(g, Math.max(11, Math.min(12, rowH * 0.75)), 600);
       nets.forEach((n, row) => {
         const y = area.y + (row + 0.5) * rowH, on = row === pick.i;
-        g.fillStyle = on ? LOOK.clayLit : LOOK.dim;
+        g.fillStyle = on ? LOOK.goldLit : LOOK.dim;
         const label = n.named ? n.name : `N${row + 1}`;
         g.fillText(label, area.x + labW, y + 4);
       });
@@ -140,7 +140,7 @@ export const mount: MountFigure = (el, { still }) => {
       if (t <= 1) { at = s ? lerp(sch(s), l, a) : l; alpha = s ? 1 : a; } else at = lerp(l, d, b);
       const on = p.row === pick.i, r = on ? 4 : 2.6;
       g.globalAlpha = alpha;
-      g.fillStyle = on ? LOOK.clayLit : t > 1 ? LOOK.top : LOOK.ink;
+      g.fillStyle = on ? LOOK.goldLit : t > 1 ? LOOK.top : LOOK.ink;
       if (p.pad?.square && t > 1.5) g.fillRect(at[0] - r, at[1] - r, r * 2, r * 2);
       else { g.beginPath(); g.arc(at[0], at[1], r, 0, 6.283); g.fill(); }
       if (on) { g.strokeStyle = "rgba(224,164,118,.45)"; g.lineWidth = 6; g.beginPath(); g.arc(at[0], at[1], r + 3, 0, 6.283); g.stroke(); }
@@ -150,7 +150,7 @@ export const mount: MountFigure = (el, { still }) => {
     g.textAlign = "left"; g.fillStyle = LOOK.ink; font(g, 14, 700);
     const stage = STAGES[Math.min(2, Math.round(t))];
     g.fillText(stage, 12, 16);
-    g.fillStyle = LOOK.clayLit; font(g, 12, 600);
+    g.fillStyle = LOOK.goldLit; font(g, 12, 600);
     const line = `${pick.n.named ? pick.n.name : `N${pick.i + 1}`}: ${pick.n.pins.join(", ")}`;
     g.fillText(line.length * 6.4 > w - 24 ? `${line.slice(0, Math.max(10, Math.floor((w - 40) / 6.4)))}…` : line, 12, 30);
     if (t > 1.5) { g.textAlign = "right"; g.fillStyle = LOOK.dim; font(g, 11, 500); g.fillText(`${board.box[2] - board.box[0]} × ${board.box[3] - board.box[1]} mm`, w - 12, 16); }
@@ -163,7 +163,7 @@ export const mount: MountFigure = (el, { still }) => {
       { label: "Net", min: 0, max: shown.length - 1, step: 1, value: Math.max(0, shown.findIndex((s) => s.n.name === "VREF")), show: (v) => { const s = shown[Math.round(v)]; return s ? (s.n.named ? s.n.name : `N${s.i + 1}`) : ""; } },
     ],
     legend: [
-      { color: LOOK.clayLit, text: "the net you picked", mark: "band" },
+      { color: LOOK.goldLit, text: "the net you picked", mark: "band" },
       { color: LOOK.ink, text: "a pin", mark: "band" },
       { color: "rgba(201,138,75,.8)", text: "top copper", mark: "line" },
       { color: "rgba(91,143,214,.8)", text: "bottom copper", mark: "line" },

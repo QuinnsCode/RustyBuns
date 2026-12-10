@@ -1,6 +1,6 @@
 // The house colour tokens (brand.css, a person's scheme on top: src/scheme-client.ts) for what can't say var(): a canvas,
 // WebGL, an SVG attribute. Always a #rrggbb, so a drawing can add an alpha. Kept until <html>'s style changes (a scheme
-// put on), so a per-frame draw reads a cached string. Off a page (a test, the Worker) it answers the Clay defaults.
+// put on), so a per-frame draw reads a cached string. Off a page (a test, the Worker) it answers the Golden starberry defaults.
 import { ACCENT, FRESH_SCHEME, GRAPHITE, mainOf, onColor, shade } from "./scheme.ts";
 
 const AT_START = {
