@@ -122,8 +122,16 @@ const editList = h("ol", "qb-edits");
 const undoAll = h("button", "qb-btn", icon("rotate-ccw", 16), "Stock circuit");
 undoAll.type = "button";
 undoAll.addEventListener("click", () => showEditWhy(setEdits([])));
-const circuit = h("section", "qb-card", h("div", "qb-card-top", icon("split", 16), h("span", "qb-card-title", "Change the circuit")),
-  h("p", "qb-hint", "Add a part between two nets (From starts on the scope's net: pick one on Signal, or click a trace on Circuit), take one off, or move an end. The schematic is redrawn with your changes, which are also listed here."),
+// In Edit it floats over the schematic, so the circuit being changed stays in view; fold it to its title to see under it.
+const foldBtn = iconButton("minus", "Fold the card to its title", () => {
+  const folded = circuit.classList.toggle("qb-folded");
+  foldBtn.replaceChildren(icon(folded ? "plus" : "minus"));
+  foldBtn.title = folded ? "Open the card" : "Fold the card to its title"; foldBtn.setAttribute("aria-label", foldBtn.title);
+  foldBtn.setAttribute("aria-expanded", String(!folded));
+});
+foldBtn.classList.add("qb-fold");
+const circuit = h("section", "qb-card", h("div", "qb-card-top", icon("split", 16), h("span", "qb-card-title", "Change the circuit"), foldBtn),
+  h("p", "qb-hint", "Add a part between two nets (From starts on the scope's net: click a trace), take one off, or move an end. The schematic under this card is redrawn with your changes, which are also listed here."),
   h("div", "qb-add", addKind, addValue, addFrom, h("span", "qb-dim", "to"), addTo, addBtn), editWhy, editList, undoAll,
   h("details", "qb-wiring", h("summary", "", "Parts and wiring"), partList));
 
@@ -154,11 +162,12 @@ const sheetEl = h("section", "qb-print");
 sheetEl.setAttribute("aria-hidden", "true");
 
 // The modes: a rail of tabs on the left, and only the picked one on the right, so it has the whole width (a row of
-// tabs above it on a phone). Remake sits with the PCB: a changed circuit is remade, then routed and ordered.
+// tabs above it on a phone). Edit lays its card over the schematic (one board, moved in on a switch). Remake sits with
+// the PCB: a changed circuit is remade, then routed and ordered.
 const MODES = [
   { id: "signal", label: "Signal", icon: "activity", panels: [scope] },
   { id: "circuit", label: "Circuit", icon: "workflow", panels: [board.el] },
-  { id: "edit", label: "Edit", icon: "split", panels: [circuit] },
+  { id: "edit", label: "Edit", icon: "split", panels: [board.el, circuit] },
   { id: "pcb", label: "PCB", icon: "circuit-board", panels: [build, remake] },
 ] as const;
 type Mode = (typeof MODES)[number]["id"];
@@ -181,7 +190,7 @@ const modePanels = MODES.map((m) => {
 function setMode(m: Mode): void {
   mode = m; S.mode = m; save();
   modeTabs.forEach((b, i) => { const on = MODES[i]!.id === m; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
-  modePanels.forEach((p, i) => { p.hidden = MODES[i]!.id !== m; });
+  modePanels.forEach((p, i) => { p.hidden = MODES[i]!.id !== m; if (!p.hidden) p.replaceChildren(...MODES[i]!.panels); });
   if (m === "signal") draw();
 }
 rail.addEventListener("keydown", (e) => {
