@@ -21,7 +21,7 @@ test("every body and hat a look can pick builds, stands on its feet, and a range
   const all = [...BODIES.map((_, body) => makeCharacter("camper", look({ body, hat: HATS[body % HATS.length]! }), "c")), makeCharacter("ranger", look({ body: 4 }), "r"), makeBigfoot()];
   const heights = new Set<number>();
   for (const ch of all) {
-    expect(ch.body.mesh.geometry.index!.count / 3).toBeLessThan(27500);       // the heaviest, a beanie, the fine mouth mesh (#6277), the 22 x 96 hair sheet (#6386), the brows lying on the skin (#7092, two 11 x 48 sheets, about 1,650 more than the old tubes) and the neck's 32-point rings every 6 mm (people round 15, about 1,200 more; the torso under it kept at 20 points): 27,248 in CI
+    expect(ch.body.mesh.geometry.index!.count / 3).toBeLessThan(32000);       // the heaviest, a beanie, the fine mouth mesh (#6277), the 22 x 96 hair sheet (#6386), the brows lying on the skin (#7092, two 11 x 48 sheets, about 1,650 more than the old tubes) and the neck's 32-point rings every 6 mm (people round 15, about 1,200 more; the torso under it kept at 20 points): 27,248 in CI; people round 21 made each ear a 28 x 44 sheet with a rim, a ridge and a bowl (#7809, about 4,340 more): about 31,600
     walk(ch, 0.5, 0);
     // standing: both ankles a boot's height off the ground, the head near the top of the body
     for (const foot of ["footR", "footL"] as const) expect(at(ch, foot).y).toBeCloseTo(0.09 * (ch.body.height / 1.75), 2);
