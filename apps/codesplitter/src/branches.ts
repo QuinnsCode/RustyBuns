@@ -93,7 +93,7 @@ export async function ancestors(env: Env, owner: string, repo: string, branch: s
 /** Where `branch`'s copy of `path` forks from: the nearest open branch under it with a copy of its own (deleted or binary there, maybe), or null for main. */
 async function forkSource(env: Env, owner: string, repo: string, branch: string, path: string) {
   for (const from of await ancestors(env, owner, repo, branch)) {
-    const row = await env.DB.prepare("SELECT deleted, blob FROM branch_files WHERE owner = ? AND repo = ? AND branch = ? AND path = ? AND merged = 0").bind(owner, repo, from, path).first();
+    const row = await env.DB.prepare("SELECT deleted, blob FROM branch_files WHERE owner = ? AND repo = ? AND branch = ? AND path = ? AND merged = 0").bind(owner, repo, from, path).first<{ deleted: number; blob: string | null }>();
     if (row) return { from, deleted: !!row.deleted, blob: !!row.blob };
   }
   return null;
@@ -101,7 +101,7 @@ async function forkSource(env: Env, owner: string, repo: string, branch: string,
 
 /** Make sure `path` has a copy on `branch`, forked the first time it's opened from the copy of the branch it's stacked on, or else main's. */
 export async function materializeOn(env: Env, owner: string, repo: string, branch: string, path: string): Promise<{ ok: true } | { error: string; status: number }> {
-  const row = await env.DB.prepare("SELECT deleted, blob FROM branch_files WHERE owner = ? AND repo = ? AND branch = ? AND path = ?").bind(owner, repo, branch, path).first();
+  const row = await env.DB.prepare("SELECT deleted, blob FROM branch_files WHERE owner = ? AND repo = ? AND branch = ? AND path = ?").bind(owner, repo, branch, path).first<{ deleted: number; blob: string | null }>();
   if (row?.blob) return { error: "binary file", status: 415 };
   if (row) return row.deleted ? { error: "deleted on this branch", status: 404 } : { ok: true };
   const src = await forkSource(env, owner, repo, branch, path);
@@ -149,7 +149,7 @@ export async function createOn(env: Env, owner: string, repo: string, branch: st
  * the merge deletes it from main.
  */
 export async function deleteOn(env: Env, owner: string, repo: string, branch: string, path: string, by = "upstream") {
-  const row = await env.DB.prepare("SELECT deleted, blob FROM branch_files WHERE owner = ? AND repo = ? AND branch = ? AND path = ?").bind(owner, repo, branch, path).first();
+  const row = await env.DB.prepare("SELECT deleted, blob FROM branch_files WHERE owner = ? AND repo = ? AND branch = ? AND path = ?").bind(owner, repo, branch, path).first<{ deleted: number; blob: string | null }>();
   if (row?.deleted) return fail("NoSuchFile", "no such file");
   // "Main" here is what the branch sees under its own copies: the branch it's stacked on, or main.
   const src = await forkSource(env, owner, repo, branch, path);
@@ -296,8 +296,8 @@ async function deleteOnMain(env: Env, owner: string, repo: string, path: string,
  */
 export async function blobOn(env: Env, owner: string, repo: string, branch: string, path: string): Promise<string | null | "text" | undefined> {
   for (const [i, b] of [branch, ...await ancestors(env, owner, repo, branch)].entries()) {
-    const row = await env.DB.prepare(`SELECT deleted, blob FROM branch_files WHERE owner = ? AND repo = ? AND branch = ? AND path = ?${i ? " AND merged = 0" : ""}`).bind(owner, repo, b, path).first();
-    if (row) return row.deleted ? null : (row.blob as string | null) ?? "text";
+    const row = await env.DB.prepare(`SELECT deleted, blob FROM branch_files WHERE owner = ? AND repo = ? AND branch = ? AND path = ?${i ? " AND merged = 0" : ""}`).bind(owner, repo, b, path).first<{ deleted: number; blob: string | null }>();
+    if (row) return row.deleted ? null : row.blob ?? "text";
   }
 }
 
@@ -427,7 +427,7 @@ async function reasons(env: Env, owner: string, repo: string, branch: BranchRow,
   const said = log.filter((x) => x.at >= Number(branch.created_at) && x.message !== "commit").map((x) => x.message).slice(0, 10);
   // Why the branch changed it: the task of the agent run that made it (agent-routes.ts runBranch), if one did.
   const run = /^agent-run-(\d+)$/.exec(branch.name);
-  const task = run ? (await env.DB.prepare("SELECT task FROM agent_runs WHERE owner = ? AND repo = ? AND id = ?").bind(owner, repo, Number(run[1])).first())?.task : undefined;
+  const task = run ? (await env.DB.prepare("SELECT task FROM agent_runs WHERE owner = ? AND repo = ? AND id = ?").bind(owner, repo, Number(run[1])).first<{ task: string }>())?.task : undefined;
   const meant = typeof task === "string" ? task : undefined;
   // Or, for one that follows a branch upstream, that branch's commit messages to the file (#990).
   const ref = branch.upstream_ref as string | null | undefined;
@@ -506,7 +506,7 @@ async function askLeftovers(env: Env, owner: string, repo: string, branch: Branc
   const off = healUnavailable(env, owner), cheap = off ? null : cheapest(installedHarnesses(env));
   const on = [owner, repo, branch.name] as const;
   let asked = 0, why: string | null = null, counted = false;
-  let rounds = Number((await env.DB.prepare("SELECT conflict_rounds FROM branches WHERE owner = ? AND repo = ? AND name = ?").bind(...on).first())?.conflict_rounds ?? 0);
+  let rounds = Number((await env.DB.prepare("SELECT conflict_rounds FROM branches WHERE owner = ? AND repo = ? AND name = ?").bind(...on).first<{ conflict_rounds: number | null }>())?.conflict_rounds ?? 0);
   for (const f of leftovers) for (const c of f.conflicts) {
     if (!explain(c).choices.includes("text")) continue;
     const id = `${f.path}\n${c.line}`, had = await answerFor(kept, f.path, c);
@@ -523,7 +523,7 @@ async function askLeftovers(env: Env, owner: string, repo: string, branch: Branc
     if (spent) { why = await errorIn(spent, why); continue; }
     if (round > rounds) {
       counted = true;
-      rounds = Number((await env.DB.prepare("UPDATE branches SET conflict_rounds = conflict_rounds + 1 WHERE owner = ? AND repo = ? AND name = ? RETURNING conflict_rounds").bind(...on).first())?.conflict_rounds ?? round);
+      rounds = Number((await env.DB.prepare("UPDATE branches SET conflict_rounds = conflict_rounds + 1 WHERE owner = ? AND repo = ? AND name = ? RETURNING conflict_rounds").bind(...on).first<{ conflict_rounds: number }>())?.conflict_rounds ?? round);
     }
     asked++;
     // Fresh eyes under `handoff`: the same CLI on its own default model, not the cheapest that missed twice.

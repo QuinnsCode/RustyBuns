@@ -14,7 +14,7 @@ export async function seenRoutes(req: Request, env: Env, p: string[], url: URL, 
   if (!user) return fail("SignInFirst", "sign in first");
   if (req.method === "GET") {
     const key = url.searchParams.get("key") ?? "";
-    const r = key ? await env.DB.prepare("SELECT rev FROM last_seen WHERE name = ? AND key = ?").bind(user, key).first() : null;
+    const r = key ? await env.DB.prepare("SELECT rev FROM last_seen WHERE name = ? AND key = ?").bind(user, key).first<{ rev: number }>() : null;
     return json({ rev: r ? Number(r.rev) : null });
   }
   const b = need(await readBody(req), obj({ key: str(1024), rev: int(0, Infinity) }));

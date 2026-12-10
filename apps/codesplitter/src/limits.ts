@@ -152,8 +152,8 @@ export async function usage(env: Env, user: string) {
   const now = Date.now(), mult = await multOf(env, `@${user}`);
   return Promise.all([...(await rules(env)).values()].filter((r) => r.per === "user").map(async (r) => {
     const span = r.window_s * 1000, win = Math.floor(now / span) * span;
-    const row = await env.DB.prepare("SELECT count FROM limit_hits WHERE rule = ? AND who = ? AND win = ?").bind(r.name, `@${user}`, win).first();
-    return { name: r.name, label: r.label, what: r.what, max: r.max * mult, window_s: r.window_s, on: r.enabled, used: (row?.count as number) ?? 0, resets_at: win + span };
+    const row = await env.DB.prepare("SELECT count FROM limit_hits WHERE rule = ? AND who = ? AND win = ?").bind(r.name, `@${user}`, win).first<{ count: number }>();
+    return { name: r.name, label: r.label, what: r.what, max: r.max * mult, window_s: r.window_s, on: r.enabled, used: row?.count ?? 0, resets_at: win + span };
   }));
 }
 
@@ -177,8 +177,8 @@ async function hit(env: Env, rule: string, who: string, queue: boolean, n = 1): 
   const span = r.window_s * 1000, win = Math.floor(Date.now() / span) * span;
   const row = await env.DB.prepare(
     "INSERT INTO limit_hits (rule, who, win, count) VALUES (?, ?, ?, ?) ON CONFLICT (rule, who, win) DO UPDATE SET count = count + excluded.count RETURNING count")
-    .bind(rule, who, win, n).first();
-  const count = row?.count as number, max = r.max * (r.per === "user" ? await multOf(env, who) : 1);
+    .bind(rule, who, win, n).first<{ count: number }>();
+  const count = row!.count, max = r.max * (r.per === "user" ? await multOf(env, who) : 1);
   if (count <= max) return null;
   // The first time over in a window goes in the log, whatever the rule does about it.
   if (count - n <= max)
@@ -253,8 +253,8 @@ export class Tally {
       try {
         const row = await this.env.DB.prepare(
           "INSERT INTO limit_hits (rule, who, win, count) VALUES (?, ?, ?, ?) ON CONFLICT (rule, who, win) DO UPDATE SET count = count + excluded.count RETURNING count")
-          .bind(this.rule, s.who, s.win, n).first();
-        const count = row?.count as number;
+          .bind(this.rule, s.who, s.win, n).first<{ count: number }>();
+        const count = row!.count;
         s.known = count;
         if (r && count > s.max && count - n <= s.max)
           await this.env.DB.prepare("INSERT INTO limit_events (rule, who, win, action, at) VALUES (?, ?, ?, ?, ?)").bind(this.rule, s.who, s.win, r.on_fail, Date.now()).run();
@@ -284,8 +284,8 @@ export async function limit(req: Request, env: Env, rule: string | null, user: s
   }
   const url = new URL(req.url), body = req.method === "GET" ? null : await req.clone().text();
   const row = await env.DB.prepare("INSERT INTO limit_jobs (rule, who, user, method, path, body, state, at, token) VALUES (?, ?, ?, ?, ?, ?, 'waiting', ?, ?) RETURNING id")
-    .bind(r.name, who, user, req.method, url.pathname + url.search, body, Date.now(), tokenId ?? null).first();
-  const queued = await place(env, row!.id as number);
+    .bind(r.name, who, user, req.method, url.pathname + url.search, body, Date.now(), tokenId ?? null).first<{ id: number }>();
+  const queued = await place(env, row!.id);
   await book(env, queued);
   return json({ queued }, 202);
 }

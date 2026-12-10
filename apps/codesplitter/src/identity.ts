@@ -120,7 +120,7 @@ const aliasOf = (req: Request, env: Env) => {
 };
 
 const retired = async (env: Env, name: string) =>
-  String((await env.DB.prepare("SELECT email FROM handle_grants WHERE handle = ?").bind(name).first())?.email ?? "").startsWith("retired:");
+  String((await env.DB.prepare("SELECT email FROM handle_grants WHERE handle = ?").bind(name).first<{ email: string }>())?.email ?? "").startsWith("retired:");
 
 /**
  * The alias the page shows as signed in, made a user here on first sight: cookies ignore
@@ -157,8 +157,8 @@ type AuthUser = { id: string; name?: string; email?: string; emailVerified?: boo
  * account whose (verified) email an admin granted a handle, or ADMIN_EMAIL, gets it on first sight.
  */
 async function handleFor(env: Env, u: AuthUser) {
-  const linked = await env.DB.prepare("SELECT name FROM users WHERE auth_id = ?").bind(u.id).first();
-  if (linked) return linked.name as string;
+  const linked = await env.DB.prepare("SELECT name FROM users WHERE auth_id = ?").bind(u.id).first<{ name: string }>();
+  if (linked) return linked.name;
   // Anyone can type an email at signup, so a grant goes to a verified one (GitHub, Google, or a link we mailed).
   if (!u.email || !u.emailVerified) return null;
   const email = u.email.toLowerCase();

@@ -26,7 +26,7 @@ export function parseTiers(v: unknown): Record<string, string> | string {
 }
 
 async function lastComment(db: Env["DB"], user: string): Promise<number> {
-  const r = await db.prepare("SELECT MAX(at) AS at FROM feature_comments WHERE user = ?").bind(user).first();
+  const r = await db.prepare("SELECT MAX(at) AS at FROM feature_comments WHERE user = ?").bind(user).first<{ at: number | null }>();
   return Number(r?.at ?? 0);
 }
 

@@ -94,7 +94,7 @@
 //   PUT  /api/repos/:o/:r/deps        any of the settings in FIELDS
 //   POST /api/repos/:o/:r/deps/run    check now; {rank} ranks the packages for this run only
 
-import { arr, bool, int, maybe, nul, num, obj, opt, rec, str, type Guard, type Of } from "@rustybuns/util/guard";
+import { arr, bool, int, isRecord, maybe, nul, num, obj, opt, rec, str, type Guard, type Of } from "@rustybuns/util/guard";
 import { readJson } from "@rustybuns/util/http";
 import { fill } from "@rustybuns/util";
 import type { Doc } from "./lines.ts";
@@ -1042,8 +1042,8 @@ export async function runDoctor(env: Env, call: Call, owner: string, repo: strin
   await env.DB.prepare("UPDATE dep_watches SET last_run = ?, last_report = ?, running_since = NULL WHERE owner = ? AND repo = ?").bind(now, keep(report), owner, repo).run();
   // A failed run knows nothing new, so it neither alerts nor forgets what was told.
   if (!report.note?.startsWith("failed:")) {
-    const row = await env.DB.prepare("SELECT alerted FROM dep_watches WHERE owner = ? AND repo = ?").bind(owner, repo).first();
-    const news = whatsNew(row?.alerted ? String(row.alerted).split("\n") : [], report);
+    const row = await env.DB.prepare("SELECT alerted FROM dep_watches WHERE owner = ? AND repo = ?").bind(owner, repo).first<{ alerted: string | null }>();
+    const news = whatsNew(row?.alerted ? row.alerted.split("\n") : [], report);
     await env.DB.prepare("UPDATE dep_watches SET alerted = ? WHERE owner = ? AND repo = ?").bind(news.seen.join("\n"), owner, repo).run();
     if (news.exposed.length || news.fixes.length || news.broke.length || news.dug.length) await alert(env, owner, repo, report, news).catch((e) => console.error("codeSplitter: dependency alert failed", String((e as Error)?.message ?? e)));
   }
@@ -1670,7 +1670,7 @@ export const DEFAULTS = fill<Settings>(FIELDS, (k) => FIELDS[k].default);
 
 export async function settings(env: Env, owner: string, repo: string): Promise<Settings> {
   const r = await env.DB.prepare("SELECT * FROM dep_watches WHERE owner = ? AND repo = ?").bind(owner, repo).first();
-  if (!r) return { ...DEFAULTS };
+  if (!isRecord(r)) return { ...DEFAULTS };
   return fill<Settings>(FIELDS, (k) => FIELDS[k].read(r[FIELDS[k].column ?? k]));
 }
 
@@ -1740,8 +1740,8 @@ export async function depRoutes(req: Request, env: Env, p: string[], url: URL, u
       set.push([f.column ?? k, w.value]);
     }
     if (s.on) {
-      const others = await env.DB.prepare("SELECT COUNT(*) AS n FROM dep_watches WHERE owner = ? AND repo != ? AND enabled = 1").bind(owner, repo).first();
-      if ((others?.n as number) >= MAX_WATCHED) return fail("TooManyWatched", `the doctor watches ${MAX_WATCHED} of your repos at most: turn it off on one first`);
+      const others = await env.DB.prepare("SELECT COUNT(*) AS n FROM dep_watches WHERE owner = ? AND repo != ? AND enabled = 1").bind(owner, repo).first<{ n: number }>();
+      if ((others?.n ?? 0) >= MAX_WATCHED) return fail("TooManyWatched", `the doctor watches ${MAX_WATCHED} of your repos at most: turn it off on one first`);
     }
     await env.DB.prepare(`UPDATE dep_watches SET ${set.map(([c]) => `${c} = ?`).join(", ")} WHERE owner = ? AND repo = ?`)
       .bind(...set.map(([, v]) => v), owner, repo).run();
