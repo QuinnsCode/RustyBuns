@@ -8,8 +8,9 @@ import { fromAvatar, HEAD_CM, human, NECK_CM, playArms, seatOf, sit, wearsAsIs }
 
 // The triangles of the figure the people climb (#6405) shoots. Detail rounds move points and add none; round 15 gave the
 // neck finer rings of more points, the torso under it keeping its 20 (25,148 before it); round 21 made each ear a sheet
-// of 28 rows by 44 (26,348 before it); round 22 laid the hair in locks on twice the columns, 192 (30,684 before it).
-const SHOT_TRIS = 34716;
+// of 28 rows by 44 (26,348 before it); round 22 laid the hair in locks on twice the columns, 192 (30,684 before it);
+// round 24 took the two rings of skin off each brow's edge (34,716 before it).
+const SHOT_TRIS = 34332;
 const at = (o: THREE.Object3D) => o.getWorldPosition(new THREE.Vector3());
 
 test("sat on its seat with its feet down, then hands up and forward for the keys", () => {
