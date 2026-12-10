@@ -1,0 +1,90 @@
+{
+  "id": "red-dragon",
+  "fate": "free",
+  "cave": {
+    "region": "wales",
+    "how": "Under the hill fort of Dinas Emrys there is a pool, as the old story says. Deepcut asked for a lease on the hill three times and never got one. The red dragon sleeps under it, and nobody digs there."
+  },
+  "docs": [
+    {
+      "id": "two-dragons",
+      "kind": "tale",
+      "from": "folk",
+      "by": "The British History, written down by Nennius",
+      "title": "The two dragons under Dinas Emrys",
+      "when": "Written about 829",
+      "text": "King Vortigern tried to build a fortress in the mountains of Snowdonia, but each night the stones of the day's work vanished. His wise men told him to find a boy with no father. The boy they found, Ambrosius, told the king there was a pool under the hill, and in it two vessels, and between them a folded cloth, and in the cloth two sleeping serpents. They dug, and it was so. One serpent was red and one was white. They woke and fought, and three times the white one drove the red to the edge of the cloth, and in the end the red one drove the white away. The boy said the red was the people of the island and the white the people coming over the sea. In another old tale, Lludd buries the two dragons in a stone chest at the same hill. The red dragon is the dragon on the flag of Wales today.",
+      "sources": [
+        "Historia Brittonum, attributed to Nennius (about 829), chapters 40 to 42",
+        "Lludd and Llefelys, in the Mabinogion (Lady Charlotte Guest's translation, 1849)"
+      ]
+    },
+    {
+      "id": "lease-refused",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Site Director Orrin Slake",
+      "title": "Lease file, Dinas Emrys",
+      "when": "The third application",
+      "text": "Dinas Emrys. Application for a mineral lease: refused. Refused again. Refused a third time. Seam signal under the hill is the strongest on the island. Surveyor Pruitt reports a pool under the fort, as the old story says. Surveyor Pruitt reports a sound like breathing. ACTION: None. A lease on this hill cannot be bought. The whole valley will not sell. The file is closed. Do not reopen the file."
+    },
+    {
+      "id": "under-the-hill",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Granny Tallow",
+      "title": "Who sleeps under the hill",
+      "when": "Sung softly, at the hill's foot",
+      "text": "We do not hide him. Nobody could.\nHe is not ours, he is the valley's,\nhe is on every flag and every door.\nWe leave a candle at the pool and go back down the road.\nThe company asked three times and the hill said no three times.\nThe Old Flag sleeps and the stones stay up.\nCount him free. Count one. Count him first."
+    },
+    {
+      "id": "hill-hum",
+      "kind": "letter",
+      "from": "bell-founders",
+      "by": "The founder at the Beddgelert well",
+      "title": "The note under the hill",
+      "when": "Spring",
+      "text": "To the Foundry. You asked if any hill still hums at the waking note. Dinas Emrys does, and it has always done so, under its breath. It does not rise. It never has. I put my ear to the rock with our tuning fork and the hill answered it, then went quiet, the way a sleeper turns over. The company's surveyor was on the slope with his own fork. He saw me and put his away. We did not speak. I do not think he will be back."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Welsh dragon red banner.png",
+      "what": "Y Ddraig Goch, the red dragon of Wales, on a banner",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Welsh_dragon_red_banner.png",
+      "artist": "Llywelyn2000",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:Dinas Emrys Spring 2016.jpg",
+      "what": "Dinas Emrys, the wooded hill near Beddgelert where the two dragons were found",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Dinas_Emrys_Spring_2016.jpg",
+      "artist": "Martinvl",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:Dinas Emrys 02480.jpg",
+      "what": "Dinas Emrys as Thomas Pennant's tour of Wales drew it in the 18th century",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Dinas_Emrys_02480.jpg",
+      "artist": "Thomas Pennant",
+      "license": "Public domain"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "The strongest seam signal on the island lies under its hill. Three lease applications were refused, and Slake closed the file."
+    },
+    {
+      "org": "underkin",
+      "how": "Not hidden by anyone: it belongs to the valley. House name: the Old Flag. They leave a candle at the pool."
+    },
+    {
+      "org": "bell-founders",
+      "how": "The hill answers their tuning fork at the waking note and goes back to sleep."
+    }
+  ]
+}

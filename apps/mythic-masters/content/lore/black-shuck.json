@@ -1,0 +1,90 @@
+{
+  "id": "black-shuck",
+  "fate": "free",
+  "cave": {
+    "region": "england-and-cornwall",
+    "how": "The East Anglian coast has no caves, only crumbling cliffs and churches. Deepcut bought a lease on a drowned village's crypts under the sand. Shuck runs the coast road above them at night, and their crews will not go out after dark."
+  },
+  "docs": [
+    {
+      "id": "bungay-storm",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Abraham Fleming",
+      "title": "A strange and terrible wonder",
+      "when": "Sunday 4 August 1577",
+      "text": "During morning service a great storm broke over Bungay in Suffolk, with thunder so loud and lightning so bright that the church went dark and then blazed. A black dog, or the devil in the shape of one, ran down the inside of the church between the people kneeling there. Two worshippers died that morning and a third was badly burned. The same day the dog appeared at Blythburgh church a few miles off, where the steeple fell through the roof, and it left black marks on the north door that people still show visitors. Fleming printed the story as a pamphlet the same year. Along that coast the black dog is called Shuck, and to meet him on a dark road was a warning.",
+      "sources": [
+        "Abraham Fleming, A Straunge and Terrible Wunder (1577)",
+        "W. A. Dutt, Highways and Byways in East Anglia (1901)"
+      ]
+    },
+    {
+      "id": "night-ban",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Site office, Dunwich crypts",
+      "title": "Standing order 3, coast road",
+      "when": "The winter of the storms",
+      "text": "STANDING ORDER 3. No crew on the coast road after dark. Reason: Eleven reports of one dog. The dog is black. The dog is the size of a calf. The dog has one eye. The dog walks beside the vehicle. The dog does not chase. The dog is not overburden. The dog is not on any seam. Dr. Lusk asked for the unit. Request refused. Crews refused the night shift. ACTION: Day shifts only. The crypt work is behind schedule."
+    },
+    {
+      "id": "walks-you-home",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Mossback Ode",
+      "title": "He walks you home",
+      "when": "Sung on the coast road at night",
+      "text": "Upstairs is afraid of the Old Lantern.\nWe are not. He walks beside us on the cliff path\nand the path does not fall while he walks it.\nThe company pulled its trucks off the road at dark,\nso the dark is ours again.\nHe has one eye and it is enough for both of us.\nNobody hides him. Nobody could.\nCount him free. Count one. Count him on our side."
+    },
+    {
+      "id": "bungay-bell",
+      "kind": "letter",
+      "from": "bell-founders",
+      "by": "The founder at Bungay",
+      "title": "The bell in the 1577 storm",
+      "when": "August",
+      "text": "To the Foundry. Our old record says the bells of Bungay rang by themselves in the storm of 1577 before the dog came in. Every August since, someone in the Foundry has stood in the tower on the fourth day. This year the bells were quiet, but the company was blasting in the crypts on the shore. I felt it through the bell frame. Then a black dog sat by the tower door until dawn, facing the sea, and the blasting stopped."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Street light detail - geograph.org.uk - 900288.jpg",
+      "what": "A street light in Bungay, with the black dog and the lightning on it",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Bungay_town_sign_-_geograph.org.uk_-_6746584.jpg",
+      "artist": "Adrian S Pye",
+      "license": "CC BY-SA 2.0"
+    },
+    {
+      "file": "File:The 15th C. north door with scorch marks, some say left by the Devil's hand, Holy Trinity Church, Blythburgh, Suffolk, England (12970944634).jpg",
+      "what": "The north door of Blythburgh church, with the scorch marks said to be the black dog's",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:The_15th_C._north_door_with_scorch_marks,_some_say_left_by_the_Devil%27s_hand,_Holy_Trinity_Church,_Blythburgh,_Suffolk,_England_(12970944634).jpg",
+      "artist": "Spencer Means from New York City, USA",
+      "license": "CC BY-SA 2.0"
+    },
+    {
+      "file": "File:Bungay - Church of St Mary.jpg",
+      "what": "St Mary's church at Bungay, where the dog ran in during the 1577 storm",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Bungay_-_Church_of_St_Mary.jpg",
+      "artist": "Trish Steel",
+      "license": "CC BY-SA 2.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Standing order 3 takes every crew off the coast road after dark. Dr. Lusk's request for it was refused."
+    },
+    {
+      "org": "underkin",
+      "how": "Walks them home on the cliff path. House name: the Old Lantern. Nobody hides him."
+    },
+    {
+      "org": "bell-founders",
+      "how": "The Bungay founder watched it sit by the tower door the night the company blasted the crypts."
+    }
+  ]
+}
