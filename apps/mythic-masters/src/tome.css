@@ -496,7 +496,7 @@
 /* --- the folio: a beast's own page over the bestiary (src/compendium.ts folio) ------------------------------------ */
 .leaf.folio-on { grid-template-columns: 1fr; }
 .leaf.folio-on::before { display: none; }
-.folio { position: relative; display: grid; gap: 14px; min-width: 0; padding-left: 56px; }
+.folio { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); /* one leaf: the column is the paper's width, never its widest line's (#7814) */ gap: 14px; min-width: 0; padding-left: 56px; }
 /* the scribe's marginalia down the ruled margin: a pointing hand, a figure for each field, a thorn sprig */
 .folio .marginalia { position: absolute; left: 4px; top: 60px; width: 40px; display: grid; gap: 30px; color: var(--ink-faded); opacity: 0.9; pointer-events: none; }
 .folio .marginalia .engraving { width: 40px; height: 40px; }
