@@ -16,7 +16,8 @@ test("an entry with no nephew line, or a link to nowhere, is refused", () => {
   const good: unknown = JSON.parse(readFileSync(join(import.meta.dir, "../content/parts/capacitor.json"), "utf8"));
   const p = Part(good);
   expect(() => Part({ ...p, nephew: undefined })).toThrow(/nephew/);
-  expect(() => Part({ ...p, sources: [{ title: "a page", href: "http://insecure.example" }] })).toThrow(/href/);
+  const [, ...rest] = p.sources;
+  expect(() => Part({ ...p, sources: [{ title: "a page", href: "http://insecure.example" }, ...rest] })).toThrow(/href/);
   expect(partProblems({ ...p, needs: ["flux-capacitor"] }, "capacitor.json", new Set(["capacitor"]), new Set()))
     .toContain('capacitor.json: needs "flux-capacitor", which isn\'t written or planned');
   expect(partProblems(p, "capacitor.json", new Set(), new Set()).join("\n")).toMatch(/lesson "capacitors-rc"/);
