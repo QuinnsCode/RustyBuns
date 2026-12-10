@@ -893,12 +893,13 @@ function retitle() {
  *  one flat tone per word. Letters, not a text-clipped gradient: Chromium drops that under the rotated `.w`.
  *  Escapes the text. */
 const STEP = 0.05, DRY = 0.36;
-/** A pen never makes the same letter twice (#7839 round 135): the common letters (e, a, t, s, o, n, r) take one of three
- *  forms by how many times they have come up in the passage, `.f1` or `.f2` in src/tome.css (the first stays plain). */
-const FORMS = /^[eatsonr]$/i;
-/** Only the open letters borrow the other hand (#7855 round 137): a borrowed s, o, n or r brought its own side bearings and
+/** A pen never makes the same letter twice (#7839 round 135): the common letters (e, a, s, o, n, r) take one of three
+ *  forms by how many times they have come up in the passage, `.f1` or `.f2` in src/tome.css (the first stays plain).
+ *  Never t, whose altered forms read as a mark over it, nor an r before an n, which bent into "m" ("tum") (#7861 round 138). */
+const FORMS = /^[easonr]$/i;
+/** Only the open letters (e, a) borrow the other hand (#7855 round 137): a borrowed s, o, n or r brought its own side bearings and
  *  split words ("s tone", "skirmishe r"), so those keep their own font and take only the bent third form. */
-const BORROW = /^[eat]$/i;
+const BORROW = /^[ea]$/i;
 let words = 0;
 const scrawl = (s: string) => {
   let i = 0;
@@ -914,7 +915,9 @@ const scrawl = (s: string) => {
     const inked = letters.map((ch, j) => {
       const ink = Math.min(DRY, STEP * (i + j / letters.length));
       let form = "";
-      if (FORMS.test(ch)) {
+      // The no-break space joining a one-letter word keeps a full word gap (round 138: "I hit" had none).
+      if (ch === "\u00a0") return `<span class="sp">\u00a0</span>`;
+      if (FORMS.test(ch) && !(/r/i.test(ch) && /n/i.test(letters[j + 1] ?? ""))) {
         const k = ch.toLowerCase(), n = seen.get(k) ?? 0;
         seen.set(k, n + 1);
         if (n % 3 === 2 || (n % 3 === 1 && BORROW.test(ch))) form = ` class="f${n % 3}"`;
