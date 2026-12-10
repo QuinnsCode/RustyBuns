@@ -5,8 +5,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { folio } from "../src/compendium.ts";
 import { Lore } from "../src/lore/corpus.ts";
-import { papersOf } from "../src/lore/papers.ts";
+import { esc } from "@rustybuns/util";
+import { papersOf, sealedBy } from "../src/lore/papers.ts";
 import { creature } from "../src/roster.ts";
+import { CAVES } from "../src/world/caves.ts";
 
 const hodag = Lore(JSON.parse(readFileSync(join(import.meta.dir, "../content/lore/hodag.json"), "utf8")));
 
@@ -28,4 +30,19 @@ test("the slips go over both leaves: the hodag's song and pictures stand on the 
   expect(left).toContain('data-doc="grist-frame"');
   expect(right).toContain('data-doc="frame-song"');
   expect(right).toContain("<img");
+});
+
+test("a bound mothman's Deepcut memo stays sealed until the bearer has been down cave 2, the tale open all along", () => {
+  const mothman = Lore(JSON.parse(readFileSync(join(import.meta.dir, "../content/lore/mothman.json"), "utf8")));
+  const cave = [...CAVES.values()].find((c) => c.n === 2)!;
+  const memo = mothman.docs.find((d) => d.from === "deepcut")!, tale = mothman.docs.find((d) => d.kind === "tale")!;
+  const before = folio(creature("mothman"), "bound", { tier: "common", member: null, item: 1, rests: "in these pages", papers: papersOf(mothman, false, sealedBy(mothman, [])) });
+  expect(before).toContain(`data-doc="${tale.id}"`);
+  expect(before).toContain(`data-doc="${memo.id}" data-sealed`);
+  expect(before).toContain(cave.name.replace(/^The /, "the "));
+  expect(before).not.toContain(esc(memo.text.split("\n")[0]!));
+  expect(sealedBy(mothman, [cave.id])).toBeUndefined();
+  const after = papersOf(mothman, false, sealedBy(mothman, [cave.id]));
+  expect(after).not.toContain("data-sealed");
+  expect(after).toContain(esc(memo.text.split("\n")[0]!));
 });

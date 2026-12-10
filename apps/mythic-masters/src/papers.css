@@ -96,3 +96,6 @@
   .folio .papers .stack > .doc:nth-of-type(n):nth-of-type(n) { translate: none; }
   .folio .papers .stack.r > .doc + h3 { margin-top: 10px; }
 }
+/* an Underkin or Deepcut paper before you have been down its region's cave (#7700): folded shut, its head showing */
+.folio .papers .doc.sealed { filter: saturate(0.6); opacity: 0.82; }
+.folio .papers .doc.sealed .lock { margin: 4px 0 0; font-family: var(--f-hand); font-size: 16px; color: var(--ink-faded); }
