@@ -706,7 +706,8 @@ export interface RustyBunsConfig {
      * (read it with `onEmail` from `@rustybuns/util/mail-in`). The stack makes one Email Routing rule
      * per address on `zone` (the addresses' own domain when left out), its action this Worker. The
      * zone needs Email Routing on first: that onboarding is the owner's step, outside the stack.
-     * The desktop and box hosts take `POST /__rb/email?from=&to=` with the raw message as its body.
+     * The desktop and box hosts take `POST /__rb/email?from=&to=` with the raw message as its body (a box only
+     * with `Authorization: Bearer $RB_EMAIL_SECRET`, a 16+ character secret binding).
      */
     email?: { to: string[]; zone?: string };
     /**

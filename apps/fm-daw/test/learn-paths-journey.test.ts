@@ -48,6 +48,15 @@ test.skipIf(!hasChrome)("the tune-your-view quiz puts the chosen path on top, an
     await load(chrome.cdp, tab, `${vite.url}door.html`, 0);
     await until("the board again", "!!document.querySelector('.lb .lb-path')");
     expect(await shown()).toEqual(all);
+    // the book: every lesson of a path finished takes it off the shelf and into Finished; a spine opens its path
+    const physics = LEARN_PATHS.find((p) => p.id === "physics")!.groups.flatMap((g) => g.lessons.map((l) => l.id));
+    await tab.eval(`localStorage.setItem("qollab-studio:lessons-done", ${JSON.stringify(JSON.stringify(physics))})`);
+    await load(chrome.cdp, tab, `${vite.url}door.html`, 0);
+    await until("the shelf", "!!document.querySelector('.lb .lb-spine')");
+    expect(await page<string[]>(`[...document.querySelectorAll(".lb-finished .lb-path")].map((p) => p.dataset.path)`)).toEqual(["physics"]);
+    expect(await page<boolean>(`!!document.querySelector('.lb-spine[data-spine="physics"]')`)).toBe(false);
+    await page(`document.querySelector('.lb-spine[data-spine="boards"]').click()`);
+    expect(await page<boolean>(`document.querySelector('details.lb-path[data-path="boards"]').open`)).toBe(true);
     // and asked again on request
     await page(`document.querySelector(".lb-tune").click()`);
     expect(await page<string>(`document.querySelector(".lb-step").textContent`)).toContain("1 of 3");

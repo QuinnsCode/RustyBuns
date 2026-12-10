@@ -25,15 +25,15 @@ export interface Layer {
 
 /** Every layer, smallest first. A layer's place in this list is its place on the zoom. */
 export const LAYERS: readonly Layer[] = [
-  { id: "electron", name: "Here we are. One electron.", line: "A probability cloud of where it may be.", across: 1e-10, drawn: "Nucleus far bigger than life", beats: 8 },
-  { id: "atom", name: "One silicon atom", line: "Having fourteen electrons, but only outer four do the work.", across: 2e-10, drawn: "Nucleus far bigger than life", beats: 8 },
-  { id: "lattice", name: "Silicon crystal", line: "Each atom holds four neighbours. Swap one, and a charge gets free.", across: 2e-9, beats: 8 },
-  { id: "junction", name: "A PN junction", line: "N meets P. A thin empty strip decides which way current may go.", across: 1.4e-5, beats: 8 },
-  { id: "diode", name: "One diode", line: "That PN junction is sealed in glass.", across: 3e-3, drawn: "Die drawn 3 times its size", beats: 8 },
-  { id: "board", name: "A Pedal's circuit board", line: "2 diodes in a circuit clip the sound wave distorting it tastefully.", across: 3e-2, drawn: "Copper drawn 6 times thicker", beats: 8 },
-  { id: "pedal", name: "A Distortion pedal", line: "All inside one stomp box; the whole circuit underneath wakes it up.", across: 0.1, beats: 8 },
-  { id: "player", name: "In the studio", line: "Your guitar, your pedal, Qollab apps, your live signal clipping right behind you.", across: 6, beats: 8, music: "swell" },
-  { id: "gathering", name: "Your Live Event", line: "From that electron. That distortion. That same pedal. A wall of speakers you setup, where a live crowd feels it.", across: 60, beats: 8, music: "wide" },
+  { id: "electron", name: "Here we are. One electron.", line: "A probability cloud of where it may be.", across: 1e-10, drawn: "Nucleus far bigger than life", beats: 12 },
+  { id: "atom", name: "One silicon atom", line: "Having fourteen electrons, but only outer four do the work.", across: 2e-10, drawn: "Nucleus far bigger than life", beats: 12 },
+  { id: "lattice", name: "Silicon crystal", line: "Each atom holds four neighbours. Swap one, and a charge gets free.", across: 2e-9, beats: 12 },
+  { id: "junction", name: "A PN junction", line: "N meets P. A thin empty strip decides which way current may go.", across: 1.4e-5, beats: 12 },
+  { id: "diode", name: "One diode", line: "That PN junction is sealed in glass.", across: 3e-3, drawn: "Die drawn 3 times its size", beats: 12 },
+  { id: "board", name: "A Pedal's circuit board", line: "2 diodes in a circuit clip the sound wave distorting it tastefully.", across: 3e-2, drawn: "Copper drawn 6 times thicker", beats: 12 },
+  { id: "pedal", name: "A Distortion pedal", line: "All inside one stomp box; the whole circuit underneath wakes it up.", across: 0.1, beats: 12 },
+  { id: "player", name: "In the studio", line: "Your guitar, your pedal, Qollab apps, your live signal clipping right behind you.", across: 6, beats: 12, music: "swell" },
+  { id: "gathering", name: "Your Live Event", line: "From that electron. That distortion. That same pedal. A wall of speakers you setup, where a live crowd feels it.", across: 60, beats: 12, music: "wide" },
 ];
 
 export interface Cut {
@@ -96,6 +96,12 @@ export interface Frame {
 
 const smooth = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
 
+/** The view's width, metres, with the camera at `zoom` on the zoom: in log between the two layers either side. */
+export function acrossAt(zoom: number): number {
+  const lo = Math.max(0, Math.min(LAYERS.length - 2, Math.floor(zoom))), f = Math.min(1, Math.max(0, zoom - lo));
+  return Math.exp(Math.log(LAYERS[lo]!.across) * (1 - f) + Math.log(LAYERS[lo + 1]!.across) * f);
+}
+
 /** The cut at `t` seconds: the zoom moves steadily from each layer to the next across the layer's beats, so it never
  *  stops and never jumps; the readout's width moves in log between the two layers' widths. */
 export function frameAt(cut: Cut, t: number): Frame {
@@ -112,8 +118,7 @@ export function frameAt(cut: Cut, t: number): Frame {
     const dir = n > 1 ? Math.sign(here - place(cut.layers[n - 2]!)) : 1, f = Math.min(1, (b - starts[k]!) / (last - starts[k]! + cut.outro));
     zoom = here + dir * 0.35 * (1 - (1 - f) * (1 - f));
   }
-  const lo = Math.max(0, Math.min(LAYERS.length - 2, Math.floor(zoom))), f = Math.min(1, Math.max(0, zoom - lo));
-  const across = Math.exp(Math.log(LAYERS[lo]!.across) * (1 - f) + Math.log(LAYERS[lo + 1]!.across) * f);
+  const across = acrossAt(zoom);
   // the caption is the layer the camera is nearest, from half a layer before it arrives
   let near = 0;
   while (near + 1 < n && b >= (starts[near]! + starts[near + 1]!) / 2) near++;
