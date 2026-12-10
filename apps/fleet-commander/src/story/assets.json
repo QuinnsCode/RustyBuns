@@ -10,6 +10,7 @@
   "cast.captain": {"glb":"assets/cast.captain.glb","placeholder":{"shape":"figure","size":[0.7,1.8,0.5],"color":"#ffb36b"},"fit":"y","look":"hologram"},
   "cast.director": {"glb":"assets/cast.director.glb","placeholder":{"shape":"figure","size":[0.9,2.1,0.6]},"fit":"y"},
   "cast.admiral": {"glb":"assets/cast.admiral.glb","placeholder":{"shape":"figure","size":[0.7,1.8,0.5]},"fit":"y"},
+  "cast.flagcaptain": {"glb":"assets/cast.flagcaptain.glb","placeholder":{"shape":"figure","size":[0.7,1.8,0.5]},"fit":"y"},
   "cast.officer.tactical": {"glb":"assets/cast.officer.tactical.glb","placeholder":{"shape":"figure","size":[0.7,1.8,0.5]},"fit":"y"},
   "cast.officer.comms": {"glb":"assets/cast.officer.comms.glb","placeholder":{"shape":"figure","size":[0.7,1.8,0.5]},"fit":"y"},
   "cast.officer.helm": {"glb":"assets/cast.officer.helm.glb","placeholder":{"shape":"figure","size":[0.7,1.8,0.5]},"fit":"y"},

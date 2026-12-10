@@ -63,3 +63,61 @@ export function mountPortrait(canvas: HTMLCanvasElement, showing: () => boolean)
     },
   };
 }
+
+/** The open heads' tiles as mugshots (round 30): your clay soldier from the chest up, each head on its neck, turned a
+ *  little off the lens, against a booking room's height lines. One offscreen renderer draws them all, once. */
+export function mugshots(heads: HeadDef[], px = 112): Map<string, HTMLCanvasElement> {
+  const out = new Map<string, HTMLCanvasElement>();
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  r.setPixelRatio(1);
+  r.setSize(px, px, false);
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xfff6dc, 0x3d4229, 1.6));
+  const key = new THREE.DirectionalLight(0xffffff, 2.6);
+  key.position.set(2, 3, -4); // the figure faces -z: light it from the lens's side
+  scene.add(key);
+  const cam = new THREE.PerspectiveCamera(24, 1, 0.1, 30);
+  const crowd = createCrowd();
+  scene.add(crowd.root);
+  for (const h of heads) {
+    const fig = buildFigure(INK, GLOSS, "average");
+    fig.joints.hand!.clear(); // no gun in a mugshot (setHead below recounts the parts)
+    setHead(fig, buildHead(h, fig.root.userData.mat, fig.head.userData.size));
+    fig.root.rotation.y = 0.35;
+    scene.add(fig.root);
+    crowd.add(fig);
+    pose(fig, { pose: "stand", speed: 0, dt: 0, roll: 0, pitch: 0 });
+    scene.updateMatrixWorld(true);
+    crowd.update();
+    // Frame the head itself (toy heads are bigger than the ball) with a strip of chest under it.
+    const box = new THREE.Box3().setFromObject(fig.head), at = box.getCenter(new THREE.Vector3()), tall = box.max.y - box.min.y;
+    const span = tall * 1.7, aim = at.y - tall * 0.28;
+    cam.position.set(at.x, aim + tall * 0.15, at.z - span / 2 / Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)));
+    cam.lookAt(at.x, aim, at.z);
+    r.render(scene, cam);
+    out.set(h.id, booking(r.domElement, px));
+    scene.remove(fig.root), crowd.remove(fig);
+  }
+  r.dispose();
+  return out;
+}
+
+/** The booking wall behind a mugshot: paper, a height line every eighth of the tile with a heavier one each fourth. */
+function booking(shot: HTMLCanvasElement, px: number): HTMLCanvasElement {
+  const c = document.createElement("canvas");
+  c.width = c.height = px;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#f4f2ec";
+  g.fillRect(0, 0, px, px);
+  for (let i = 1; i < 8; i++) {
+    const y = Math.round((i * px) / 8) + 0.5, major = i % 4 === 0;
+    g.strokeStyle = major ? "#9a988f" : "#cfccc2";
+    g.lineWidth = major ? 1.5 : 1;
+    g.beginPath();
+    g.moveTo(0, y), g.lineTo(major ? px : px * 0.2, y);
+    if (!major) g.moveTo(px * 0.8, y), g.lineTo(px, y);
+    g.stroke();
+  }
+  g.drawImage(shot, 0, 0);
+  return c;
+}

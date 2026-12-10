@@ -25,6 +25,7 @@ import { goalLine } from "./view/goal.ts";
 import { arranged, lifted, moveRow, mountRoster } from "./view/roster.ts";
 import { brainsFor, drawOver, mountChase, type Chasing } from "./chase/page.ts";
 import { phaseOf } from "./chase/phases.ts";
+import { CORE } from "./chase/campaign.ts";
 import { HAND_KEYS, MAX_ARMS, Card, armsFrom, callCard, fresh, handCards, routesOn, thinRoute, trimToTarget, type Arm } from "./sim/playbook.ts";
 import { ARM_COLOR, keepCard, loadBook, showTable, sketchList, tableState, testCard, thumb } from "./view/table.ts";
 import { CANCEL_PX, HOLD_MS, alongLine, crossedWings, endOf, orderGoal, type Pt } from "./view/drag.ts";
@@ -169,6 +170,15 @@ function battleBeats(w: World): boolean {
     if (fl && fl.hull <= fl.hullMax / 2) started = story.beat("orders-hurt") || started;
     if (w.wings.some((g) => g.side === "navy" && g.wipedAt > 0)) started = story.beat("orders-wing-lost") || started;
   }
+  // The story by system (DESIGN.md "The owner's turn (2026-12-09)"), in the chase only: the second system's first
+  // destroyer lost by Brann's book, Corvanth's flag captain asking ten seconds in, and the fourth system's first
+  // Liberation wing down, when the flag captain makes the right call.
+  if (ui.kind === "campaign") {
+    const at = chase.state()?.system;
+    if (at === 1 && w.ships.some((s) => s.side === "navy" && s.dead)) started = story.beat("byrne-book") || started;
+    if (at === 2 && w.t >= 10) started = story.beat("corvanth-question") || started;
+    if (at === 3 && w.wings.some((g) => g.side === "rim" && g.wipedAt > 0)) started = story.beat("datrino-right-call") || started;
+  }
   return started;
 }
 
@@ -214,7 +224,9 @@ function flash(text: string, ms = 4500) { ui.banner = { text, until: performance
 function endBattle(w: World) {
   const o = w.outcome!;
   // After the battle, the Commander's next order, over the debrief (a lesson has its own).
-  if (ui.kind !== "level" && o !== "draw") story.beat(o === "win" ? "debrief-won" : "debrief-lost");
+  // The Core's end is the chase's: the last order, once a run, over the debrief's own.
+  const last = ui.kind === "campaign" && chase.state()?.system === CORE && story.beat("last-order");
+  if (!last && ui.kind !== "level" && o !== "draw") story.beat(o === "win" ? "debrief-won" : "debrief-lost");
   $("report-title").textContent = o === "win" ? "Victory" : o === "loss" ? "Defeat" : "No decision";
   $("report-why").textContent = w.why;
   // A chase's debrief says where your career stands: the rank, and the uniform it wears.
@@ -1405,8 +1417,8 @@ async function boot() {
     show: () => show("sector"),
     // A new chase is a new run: every scene may play once more, the bridge first.
     opened: () => { story.newRun(); story.dressed = { "cast.commander": careerAt(0).person }; story.beat("bridge-establish"); },
-    // The Director calls you in between the second system and the third.
-    jumped: (from, to) => { story.dressed = { "cast.commander": careerAt(to).person }; if (from < 2 && to >= 2) story.beat("director-audience"); },
+    // The Director calls you in between the second system and the third; the Vox of Lumaria hails the fourth.
+    jumped: (from, to) => { story.dressed = { "cast.commander": careerAt(to).person }; if (from < 2 && to >= 2) story.beat("director-audience"); if (from < 3 && to === 3) story.beat("datrino-broadcast", {}, { "cast.captain": "cast.speaker" }); },
   });
   $("play").addEventListener("click", () => startQuick(Date.now() >>> 0));
   $("armada").addEventListener("click", () => startArmada(Date.now() >>> 0));
