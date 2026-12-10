@@ -49,6 +49,7 @@
   "people": [
     { "id": "cast.director", "name": "The Director", "side": "navy", "wears": "uni.navy.state", "look": "a tall, lean, imperious leader with swept silver hair, a sharp pale face and a raised chin" },
     { "id": "cast.admiral", "name": "Fleet Admiral Brann", "side": "navy", "wears": "uni.navy.flag", "look": "a heavyset older admiral with a short grey beard, a broken nose, big boxer's hands and a stern stare" },
+    { "id": "cast.flagcaptain", "name": "Captain Ilse Marrow, flag captain", "side": "navy", "wears": "uni.navy.flag", "look": "a lean, upright veteran in their fifties with cropped iron-grey hair, a lined, unreadable face and three faded service bars over the heart" },
     { "id": "cast.recruit", "name": "Sen Arvale (you), recruit", "side": "navy", "wears": "uni.navy.recruit", "look": "a slim, calm young recruit with close-cut dark hair, attentive eyes, standing at attention" },
     { "id": "cast.engineer", "name": "Sen Arvale (you), instructor in training", "side": "navy", "wears": "uni.navy.engineer", "look": "a slim, calm officer with close-cut dark hair, attentive eyes, a fresh scar over one eyebrow" },
     { "id": "cast.strategist", "name": "Sen Arvale (you), Blackwing strategist", "side": "navy", "wears": "uni.navy.blackwing", "look": "a slim, calm officer with close-cut dark hair going grey at the temples, attentive eyes, hands clasped behind the back" },

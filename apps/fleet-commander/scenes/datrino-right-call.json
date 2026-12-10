@@ -1,0 +1,20 @@
+{
+  "id": "datrino-right-call",
+  "about": "Their first wing down in the fourth system. The flag captain reads the carrier's next move out loud before the Commander does, and the Commander sends it as given.",
+  "seconds": 13,
+  "order": 33,
+  "cast": { "commander": "bridge.commander", "captain": "bridge.flag", "sensors": "pit.sensors", "table": "bridge.table" },
+  "assets": { "set.bridge": "bridge.floor", "prop.holotable": "bridge.table", "cast.commander": "bridge.commander", "cast.flagcaptain": "bridge.flag", "cast.officer.sensors": "pit.sensors", "prop.console": "pit.sensors.screen" },
+  "takes": [
+    { "shot": "push", "seconds": 3, "subject": "sensors", "far": 3, "near": 2.2, "toward": 2.6, "height": 1.7, "look": 1.4, "lens": 38 },
+    { "shot": "push", "seconds": 4.6, "subject": "captain", "far": 2.8, "near": 1.6, "toward": 0.3, "height": 1.7, "look": 1.6, "lens": [ 38, 32 ], "slow": 0.8 },
+    { "shot": "overShoulder", "seconds": 2.4, "subject": "captain", "look": "commander" },
+    { "shot": "still", "seconds": 3, "from": [ 0, 3.4, 9 ], "at": "table", "lens": 34 }
+  ],
+  "events": [
+    { "at": 0.5, "line": { "who": "Sensors", "text": "Their wing is down. The carrier is coming about." }, "seconds": 2.4 },
+    { "at": 3.2, "line": { "who": "Captain Marrow", "text": "She isn't running. She's turning her deck to the rift to launch where we can't see. Mauls astern of her before she finishes the turn." }, "seconds": 4.4 },
+    { "at": 7.8, "line": { "who": "Commander", "text": "Send it as the captain gave it." }, "seconds": 2 },
+    { "at": 10, "card": { "text": "Order 09", "sub": "Mauls astern of the carrier before she turns. The flag captain's call.", "kind": "order" }, "seconds": 3 }
+  ]
+}
