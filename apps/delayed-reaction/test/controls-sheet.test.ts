@@ -131,3 +131,17 @@ test("on a phone on its side the maker plate sits beside Music, over Reset, all 
   expect(m.reset[1]).toBeLessThanOrEqual(m.vh);
   await s.close();
 });
+
+test("on a phone held upright each channel is one plate, and the sheet shows down to the maker plate without a scroll", async () => {
+  const s = await sheet(390, 844, true);
+  const m = await s.read<{ head: number[]; plate: number[]; bottom: number; vh: number }>(`(() => {
+    const sec = document.querySelector('.gc-dialog .gc-sec[data-sec="lookX"]');
+    const h = sec.querySelector(".gc-sec-h"), b = sec.querySelector(".gc-sec-b");
+    return { head: [getComputedStyle(h).borderTopWidth, getComputedStyle(b).borderTopWidth].map(parseFloat), plate: [parseFloat(getComputedStyle(sec).borderTopWidth)],
+      bottom: document.querySelector(".gc-dialog .dr-maker").getBoundingClientRect().bottom, vh: innerHeight };
+  })()`);
+  expect(m.head).toEqual([0, 0]); // the strip and the rows have no plates of their own
+  expect(m.plate[0]).toBeGreaterThan(0); // the channel is the plate
+  expect(m.bottom).toBeLessThanOrEqual(m.vh);
+  await s.close();
+});
