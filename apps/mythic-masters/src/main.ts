@@ -1411,7 +1411,9 @@ function drawJournal(edit = true) {
       + (j.journal.length ? `<ul class="resting">${j.journal.map((mm, e) => { const c = creature(mm.id); return `<li><span class="who">${dots(c)}<b>${esc(c.name)}</b><small>Lv ${mm.level}</small><small class="use">${esc(usesOf(c))}</small></span>
         <button data-act="call" data-e="${e}" title="${!fire ? "Only at a lit campfire" : j.party.length < slots(j) ? "Call it into the line-up" : `Swap it with ${esc(creature(j.party[picked >= 0 ? picked : j.party.length - 1]!.id).name)}`}" aria-label="Call it into the line-up"${fire ? "" : " disabled"}>${icon("arrow-left-right")}</button>
         ${letGo("journal", e, fire)}</li>`; }).join("")}</ul>`
-        : `<p class="dim jot">${scrawl("Nothing resting yet. Bind one when the line-up is full and the compendium keeps it.")}</p>`)
+        : `<p class="dim jot">${scrawl("Nothing resting yet. Bind one when the line-up is full and the compendium keeps it.")}</p>`
+          // the scribe ruled the blanks ahead of time (#7875 round 140), so the bare lower leaf reads as a page kept waiting
+          + `<ol class="blanks" aria-hidden="true">${["j", "ij", "iij", "iv"].map((n) => `<li><i>${n}.</i></li>`).join("")}</ol>`)
       // the letter you carry between the believers' fires (believers.ts `carrying`)
       + (carrying(j) ? `<h2 class="of-you">In your pack</h2><p class="spoken">${esc(carrying(j)!)}</p>` : "")
       // the Book's ledger on you, every note it has kept, newest first, in its own hand
