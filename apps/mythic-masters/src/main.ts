@@ -896,11 +896,20 @@ const STEP = 0.05, DRY = 0.36;
 /** A pen never makes the same letter twice (#7839 round 135): the common letters (e, a, t, s, o, n, r) take one of three
  *  forms by how many times they have come up in the passage, `.f1` or `.f2` in src/tome.css (the first stays plain). */
 const FORMS = /^[eatsonr]$/i;
+/** Only the open letters borrow the other hand (#7855 round 137): a borrowed s, o, n or r brought its own side bearings and
+ *  split words ("s tone", "skirmishe r"), so those keep their own font and take only the bent third form. */
+const BORROW = /^[eat]$/i;
 let words = 0;
 const scrawl = (s: string) => {
   let i = 0;
   const seen = new Map<string, number>();
-  return s.split(" ").map((w) => {
+  // A pen never leaves a lone "I" or "a" at the end of a line (#7855 round 137): a one-letter word is written in one
+  // span with the next, joined by a no-break space (the browser breaks between the inline-block words whatever the space).
+  return s.split(" ").reduce<string[]>((all, w) => {
+    const last = all.at(-1);
+    if (last?.length === 1) all[all.length - 1] = `${last}\u00a0${w}`; else all.push(w);
+    return all;
+  }, []).map((w) => {
     const dip = i === 0, letters = [...w];
     const inked = letters.map((ch, j) => {
       const ink = Math.min(DRY, STEP * (i + j / letters.length));
@@ -908,7 +917,7 @@ const scrawl = (s: string) => {
       if (FORMS.test(ch)) {
         const k = ch.toLowerCase(), n = seen.get(k) ?? 0;
         seen.set(k, n + 1);
-        if (n % 3) form = ` class="f${n % 3}"`;
+        if (n % 3 === 2 || (n % 3 === 1 && BORROW.test(ch))) form = ` class="f${n % 3}"`;
       }
       return `<span${form} style="--ink:${ink.toFixed(3)}">${esc(ch)}</span>`;
     }).join("");
