@@ -1811,6 +1811,14 @@ body.still #hud.bind-ready .bind { animation: none; filter: brightness(1.3) drop
 /* Round 137 (#7855): a borrowed letter sits tight in its word: its own font's side bearings are pulled in. */
 .journal .tome :is(ol.lineup .entry, .book-says) .w > span.f1 { margin-inline: -0.045em -0.03em; }
 .journal .tome :is(ol.lineup .entry, .book-says) .w > span.f2 { margin-inline: -0.015em; }
+/* Round 138 (#7861): words ran together ("teachesthe", "theyturn", "I hitagain"). Tight spacing stays inside a word only:
+   a word's last letter keeps its side, every word carries a gap the squeeze, borrowed bearings and lean can't eat, and the
+   no-break space after a one-letter word is a full gap too. */
+.journal .tome :is(ol.lineup .entry, .book-says) .w > span:last-child { margin-inline-end: 0 !important; }
+.journal .tome :is(ol.lineup .entry, .book-says) .w { margin-inline-end: 0.14em; }
+.journal .tome :is(ol.lineup .entry, .book-says) .w > span.sp { letter-spacing: 0; margin-inline: 0.06em 0.1em; }
+/* A pen doesn't justify: the Book's rules end ragged, so a short line keeps its word gaps instead of stretching them. */
+.journal .tome .book-says p { text-align: start !important; }
 .journal .tome :is(ol.lineup .entry .prose, ol.lineup .entry .use, .book-says p) {
   background-image: repeating-linear-gradient(to bottom, transparent 0 calc(1lh - 0.3em), rgb(122 84 52 / 0.2) calc(1lh - 0.3em) calc(1lh - 0.3em + 1px), transparent calc(1lh - 0.3em + 1px) 1lh);
   background-repeat: repeat-y;
