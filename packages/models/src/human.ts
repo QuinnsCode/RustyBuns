@@ -897,8 +897,7 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
     });
     // an ear, and a brow that sits on the ridge
     const ear = new THREE.Matrix4().makeTranslation(X(0.0705) * s, Y(-0.012), z0 + X(HEAD_CM.tragionZ / 100) - FX(0.013)).multiply(new THREE.Matrix4().makeRotationY(-0.35 * s)).multiply(new THREE.Matrix4().makeRotationZ(-0.12 * s)).multiply(new THREE.Matrix4().makeRotationX(-0.26));
-    if (!fur) m.tube([{ y: FX(-0.026), w: FX(0.004), f: FX(0.006), b: FX(-0.006) }, { y: FX(-0.008), w: FX(0.007), f: FX(0.012), b: FX(-0.014) }, { y: FX(0.016), w: FX(0.008), f: FX(0.014), b: FX(-0.018) }, { y: FX(0.03), w: FX(0.005), f: FX(0.008), b: FX(-0.012) }],
-      { seg: 8, step: FX(0.01), capTop: FX(0.004), capBottom: FX(0.004), m: ear, slot: "skin", skin: B.head, tone: () => [0.6, 0.1] });
+    auricle(m, FX, s, ear);
     if (!fur) brows(m, FX, FY, fs, s, d.g, ex, r / fs, nw, wing, surf, faceTone);
   }
   if (fur) return;
@@ -965,6 +964,55 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
     (i, j, g) => { const { u, lo } = cols[j]!; g.set(0.075 * hs * Math.cos(u), Y(lerp(lo, TOP, rowT(i))), 0.075 * hs * Math.sin(u)); });
   }
   hat(m, d, o.hat, ctl);
+}
+
+/**
+ * An ear, side `s`, at `at` (x out from the head, y up, z forward; face units through `X`). One sheet, its rows from
+ * the bowl (the concha) out to the rim, over the rim and back to the head; its columns round the ear's outline, `th` 0
+ * at the front, up over the top and down the back to the lobe. The rim (the helix) rolls over from the front of the
+ * top, round the top and down the back, and fades into the soft lobe; inside it a groove (the scapha), then a ridge
+ * (the antihelix) beside it, then the bowl going in toward the canal, with the tragus a flap in front of the bowl and
+ * the helix's root crossing into it from the front. Blood shows in the rim and the lobe; the bowl and groove sit in shade.
+ */
+function auricle(m: Builder, X: (v: number) => number, s: number, at: THREE.Matrix4) {
+  const FRONT = 16, RIM = 8, BACK = 4, COLS = 44, TAU = Math.PI * 2;
+  const A = 0.0175, H = 0.031, CZ = -0.002, CY = 0.002, BZ = CZ + 0.006, BY = CY - 0.007;   // the outline; the bowl
+  const ang = (a: number, b: number) => { const d = (((a - b) % TAU) + TAU) % TAU; return d > Math.PI ? d - TAU : d; };
+  // column j's angle: decreasing on the right, so the faces wind outward on both sides
+  const thOf = (j: number) => ((((s > 0 ? -j : j) / COLS) * TAU) % TAU + TAU) % TAU;
+  const rimK = (th: number) => smooth(0.3, 0.8, th) * smooth(4.5, 4.0, th);                  // the helix's run
+  const lobeK = (th: number) => gauss(ang(th, 4.62), 0.5), frontK = (th: number) => gauss(ang(th, 0.1), 0.5);
+  const outline = (th: number): [z: number, y: number] => {
+    const c = Math.cos(th), sn = Math.sin(th), low = Math.max(0, -sn) ** 2;
+    return [CZ + A * Math.sign(c) * Math.abs(c) ** (c > 0 ? 0.6 : 1) * (1 - 0.3 * low) + 0.003 * low, CY + H * sn];
+  };
+  // How far out of the head the front of the ear stands at (z, y), `t` out along its row (0 the bowl, 1 the rim)
+  const face = (z: number, y: number, t: number, th: number) => {
+    const bowl = Math.hypot(z - BZ, (y - BY) * 0.8), rk = rimK(th);
+    return 0.0025 + 0.0035 * smooth(BZ + 0.008, CZ - A, z)                                          // further out toward the back
+      - 0.0075 * (1 - smooth(0.004, 0.0115, bowl))                                                   // the bowl
+      + 0.0022 * rk * gauss(t - 0.66, 0.1) - 0.0022 * rk * gauss(t - 0.88, 0.05)                      // the antihelix, the scapha
+      + 0.0028 * gauss(ang(th, 0.7), 0.2) * smooth(0.25, 0.6, t)                                     // the helix's root
+      + 0.0045 * gauss(Math.hypot(z - BZ - 0.0105, y - BY - 0.001), 0.0028)                           // the tragus
+      + 0.0022 * gauss(Math.hypot(z - BZ + 0.004, y - BY + 0.0095), 0.0028)                           // the antitragus
+      + 0.002 * lobeK(th) * smooth(0.2, 0.8, t) - 0.004 * frontK(th) * smooth(0.6, 1, t);            // a full lobe; flush in front
+  };
+  const point = (i: number, j: number, out: THREE.Vector3) => {
+    const th = thOf(j), [oz, oy] = outline(th), dz = oz - BZ, dy = oy - BY, R = Math.hypot(dz, dy), uz = dz / R, uy = dy / R;
+    const rr = 0.0014 + 0.0014 * rimK(th) + 0.0012 * lobeK(th), rim = R - 2 * rr, hc = face(BZ + uz * rim, BY + uy * rim, 1, th);
+    let rad: number, lat: number;
+    if (i < FRONT) { const t = 0.05 + (0.95 * i) / (FRONT - 1); rad = t * rim; lat = face(BZ + uz * rad, BY + uy * rad, t, th); }
+    else if (i < FRONT + RIM) { const a = -Math.PI / 2 + ((i - FRONT + 1) / RIM) * 1.5 * Math.PI; rad = rim + rr + rr * Math.sin(a); lat = hc + rr * Math.cos(a) * (1 + 0.4 * rimK(th)); }
+    else { const t = (i - FRONT - RIM + 1) / BACK; rad = lerp(rim + rr, 0.55 * R, t); lat = lerp(hc - rr, -0.004, t ** 0.7); }
+    out.set(s * X(lat), X(BY + uy * rad), X(BZ + uz * rad)).applyMatrix4(at);
+  };
+  m.sheet(FRONT + RIM + BACK, COLS, point, "skin", () => [B.head, B.head, 0], (i, j) => {
+    const th = thOf(j), [oz, oy] = outline(th), t = i < FRONT ? 0.05 + (0.95 * i) / (FRONT - 1) : 1;
+    const bowl = Math.hypot(t * (oz - BZ), t * (oy - BY) * 0.8), rk = rimK(th), under = i >= FRONT + RIM / 2;
+    const flush = 0.25 + 0.35 * (i >= FRONT ? 1 : smooth(0.8, 1, t)) * (rk + lobeK(th)) + 0.3 * lobeK(th);
+    const shade = 0.75 * (1 - smooth(0.003, 0.012, bowl)) * (i < FRONT ? 1 : 0) + 0.4 * rk * gauss(t - 0.88, 0.06) * (i < FRONT ? 1 : 0) + (under ? 0.35 : 0) + 0.1;
+    return [flush, shade];
+  });
 }
 
 /**
