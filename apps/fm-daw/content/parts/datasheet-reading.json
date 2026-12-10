@@ -1,0 +1,46 @@
+{
+  "id": "datasheet-reading",
+  "name": "Reading a datasheet",
+  "kind": "idea",
+  "unit": "making",
+  "level": "core",
+  "nephew": "A datasheet is the instruction book and nutrition label for a part, written by the people who made it. It tells you what the part does, how much it can take before it breaks, and how it behaves when you use it right. Before you use a new chip, you read its label.",
+  "pitch": "Datasheets are where real engineering numbers come from, and students who can read them stop guessing. Learning the difference between absolute maximum and recommended conditions, typical and guaranteed values, and how to read the graphs, is what separates a design that works on one bench from one that works in every unit built.",
+  "how": [
+    "A datasheet usually opens with a one-page summary: features, a short description, typical applications and a simple circuit. It is a sales page as much as a technical one, and the headline numbers are often the best case. The truth is in the tables further down.",
+    "The absolute maximum ratings table lists the limits that will damage the part if exceeded, even briefly: supply voltage, input voltage, current, temperature. They are not operating targets. Stay well inside them. The recommended operating conditions table is the range the maker designed the part to work in, and the specifications only hold inside it.",
+    "The electrical characteristics table gives each specification with its test conditions and min, typ and max columns. Min and max are guaranteed, often by testing every part or by design and sampling. Typ is what a middle-of-the-road part does at 25 C, and nothing is promised. A careful design uses the worst-case min or max, not the typical value.",
+    "Always read the test conditions. An op-amp's noise figure might be given at 1 kHz, its gain at a particular load, and its output swing with a 10 kilohm load on plus and minus 15 V supplies. Your circuit may run on 9 V into 2 kilohms and get much less. Footnotes often hold the important exceptions.",
+    "The graphs (typical performance curves) show how things change with frequency, temperature, supply voltage and load: open-loop gain falling with frequency, noise rising at low frequency, output swing shrinking into heavy loads. They're typical, not guaranteed, but they show the shape of the behaviour better than any table.",
+    "Near the back are the pinout, the application section with layout advice and example circuits, and the package drawings with exact dimensions for the PCB footprint. Pin numbers are counted from the dot or notch, going anticlockwise seen from above for DIP and SOIC packages. Many dead first builds are a chip plugged in the wrong way round or a footprint drawn mirrored.",
+    "Take the NE5532 dual op-amp as a worked example. Its datasheet gives input noise of about 5 nV per root hertz typical at 1 kHz, a unity-gain bandwidth around 10 MHz typical, a slew rate of 9 V/us typical in older revisions (5 in TI's current sheet, a reminder to check the revision), an absolute maximum supply of plus and minus 22 V, and a recommended supply of plus and minus 5 to 15 V. From those you can tell it is quiet, fast enough for audio, and that a 9 V single supply leaves little headroom."
+  ],
+  "numbers": [
+    { "what": "NE5532 input noise", "value": "about 5 nV per root Hz", "note": "typical, at 1 kHz" },
+    { "what": "NE5532 unity-gain bandwidth", "value": "about 10 MHz typical" },
+    { "what": "NE5532 slew rate", "value": "about 9 V/us typical", "note": "older revisions; TI's current sheet says 5" },
+    { "what": "NE5532 supply", "value": "+/-22 V absolute max; +/-5 to +/-15 V recommended" },
+    { "what": "Typical spec temperature", "value": "25 C", "note": "unless a column says full temperature range" }
+  ],
+  "maths": [
+    { "name": "Full-power bandwidth", "formula": "f max = SR / (2 pi V peak)", "means": "The highest frequency a full-size sine can reach before the slew rate limits it. 9 V/us and 10 V peak gives about 143 kHz." },
+    { "name": "Power dissipation", "formula": "P = (V supply - V out) x I out + V supply x I quiescent", "means": "Roughly what the chip turns into heat. Compare with the package's thermal limits." },
+    { "name": "Junction temperature", "formula": "Tj = T ambient + P x theta JA", "means": "theta JA is the thermal resistance in C per watt from the datasheet. Keep Tj under the stated maximum." }
+  ],
+  "sound": "Every audio chip choice comes down to datasheet lines: noise for a mic preamp, slew rate and output drive for a line driver, supply range for a 9 V pedal, power and distortion graphs for a power amp chip. Comparing an NE5532 and a TL072 side by side shows why one is chosen for mixers and the other for high-impedance pedal inputs.",
+  "lab": "Download the NE5532 and TL072 datasheets from ti.com. For each, find and write down: absolute max supply, recommended supply, input noise at 1 kHz, input bias current, slew rate and gain-bandwidth, with the test conditions. Then decide which suits a guitar input (1 megohm, high impedance) and which suits a mic preamp (low impedance). Finally find the pinout and draw how each fits an 8-pin socket on your breadboard.",
+  "mistakes": [
+    "Absolute maximum ratings are not operating limits to design to; parts are only specified inside the recommended operating conditions.",
+    "Typical values are not promises; design with min and max, especially when building more than one unit.",
+    "A spec without its test conditions can mislead; output swing, noise and gain all depend on load, supply and frequency.",
+    "Pin 1 isn't always top-left in a drawing; find the dot or notch and check whether the view is from the top or the bottom."
+  ],
+  "examples": ["NE5532 datasheet", "TL072 datasheet", "LM386 datasheet", "1N4148 datasheet"],
+  "needs": ["schematic-reading"],
+  "lessons": ["op-amp", "rails-heat", "buffers-gain"],
+  "sources": [
+    { "title": "Texas Instruments NE5532 datasheet", "href": "https://www.ti.com/lit/ds/symlink/ne5532.pdf" },
+    { "title": "Texas Instruments TL072 datasheet", "href": "https://www.ti.com/lit/ds/symlink/tl072.pdf" },
+    { "title": "Wikipedia: Datasheet", "href": "https://en.wikipedia.org/wiki/Datasheet" }
+  ]
+}

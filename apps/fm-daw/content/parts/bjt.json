@@ -1,0 +1,49 @@
+{
+  "id": "bjt",
+  "name": "Bipolar junction transistor (BJT)",
+  "kind": "component",
+  "unit": "semis",
+  "level": "core",
+  "nephew": "A transistor is a garden tap where a tiny twist of the handle controls a big flow of water. In a bipolar transistor, a small trickle of current into one leg lets a current about a hundred times bigger flow through the other two.",
+  "pitch": "The BJT is where electronics starts to amplify: a small signal controls a large one, which is the whole idea behind radios, amplifiers and computers. Its physics follows from the diode, its maths is the cleanest exponential in the course, and it's the part in classic fuzz pedals, mixer preamps and power amp output stages.",
+  "how": [
+    "A BJT is two pn junctions back to back in one crystal: n, p, n for an NPN (or p, n, p for a PNP). The three layers are the emitter, the base and the collector. The trick that makes it more than two diodes is that the base is extremely thin and lightly doped, while the emitter is heavily doped.",
+    "Forward bias the base-emitter junction with about 0.65 V. As in a diode, electrons flood from the emitter into the base, and their number grows exponentially with that voltage. But the base is so thin that almost all of them reach the far side before they can find a hole to recombine with. There, the reverse-biased collector junction's field sweeps them straight into the collector.",
+    "So the collector current is set by the base-emitter voltage, and the base current is just the small fraction of electrons that do recombine in the base (plus holes injected back into the emitter). The ratio, beta or hFE, is typically 100 to 300 for a small-signal part like the 2N3904, and it varies a lot from part to part and with temperature. Good designs don't depend on its exact value.",
+    "Because the collector current follows the same exponential as a diode, a BJT's transconductance, how much collector current changes per volt at the base, is simply gm = IC / VT, about 40 mA per volt for every milliamp of bias. That one formula sets the gain of a common-emitter amplifier: roughly gm times the collector resistor.",
+    "The collector acts like a current source as long as the collector-emitter voltage stays above about 0.2 V. Below that the transistor saturates: both junctions are forward biased and it acts as a closed switch. Fully off, with no base current, it is an open switch. Digital and switching circuits use these two states; amplifiers live in the active region between them.",
+    "The simple model hides real limits: beta falls at high and low currents, the collector current creeps up with VCE (the Early effect), and heat raises current at a fixed VBE, which can lead to thermal runaway in power stages without emitter resistors. Germanium BJTs, from the 1950s and 60s, leak much more and are what gives vintage fuzz pedals their temperature-sensitive voice."
+  ],
+  "numbers": [
+    { "what": "Base-emitter voltage when on", "value": "about 0.6 to 0.7 V", "note": "silicon, falls about 2 mV per C" },
+    { "what": "2N3904 hFE", "value": "100 to 300", "note": "at 10 mA, 1 V" },
+    { "what": "2N3904 limits", "value": "40 V, 200 mA, 625 mW" },
+    { "what": "2N3904 transition frequency", "value": "300 MHz minimum" },
+    { "what": "Saturation voltage", "value": "about 0.1 to 0.3 V" },
+    { "what": "Transconductance at 1 mA", "value": "about 38 mA/V", "note": "re about 26 ohms" }
+  ],
+  "maths": [
+    { "name": "Collector current", "formula": "IC = Is e^(VBE / VT)", "means": "The diode law again: about 60 mV more VBE gives ten times the collector current at room temperature." },
+    { "name": "Current gain", "formula": "IC = beta IB, IE = IC + IB", "means": "Beta is usually 100 or more, so the emitter and collector currents are nearly equal." },
+    { "name": "Transconductance", "formula": "gm = IC / VT", "means": "Amps of collector change per volt of base change. Doubles when you double the bias current." },
+    { "name": "Common-emitter gain", "formula": "Av = -gm RC, or about -RC / RE with an emitter resistor", "means": "The output is inverted. An emitter resistor trades gain for a value that no longer depends on the transistor." }
+  ],
+  "sound": "BJTs are everywhere in audio: the two-transistor fuzz face, the input of many mixer mic preamps (often as a low-noise differential pair), the inside of almost every op-amp like the NE5532, and the push-pull output stage of a solid-state power amplifier driving the speaker. Driven hard into saturation and cutoff they clip, and their asymmetric clipping is a big part of a fuzz's sound.",
+  "lab": "Build a common-emitter amp from a 2N3904 on 9 V: 4.7 kilohm collector resistor, 1 kilohm emitter resistor, base bias from a 100 kilohm and 22 kilohm divider, and 1 uF in and out. Measure the DC first: base near 1.6 V, emitter about 0.65 V lower, collector near 4.4 V. Feed in a small sine from a phone and compare on a scope: about 4.7 times bigger, then far more with 10 uF across the emitter resistor. Turn it up until it clips, and listen. Q Builder has the same stage to compare against.",
+  "mistakes": [
+    "The base current doesn't 'control' the collector at the physics level; the base-emitter voltage does, and base current is the side effect.",
+    "Beta is not a fixed number; two 2N3904s from the same bag can differ by a factor of two.",
+    "Emitter and collector are not interchangeable; the transistor works backwards with a much lower gain.",
+    "A BJT isn't two diodes in a package: two discrete diodes have no thin shared base, so they can't amplify.",
+    "The arrow on the symbol points the way conventional current flows out of the emitter on an NPN, in on a PNP."
+  ],
+  "examples": ["2N3904 (NPN)", "2N3906 (PNP)", "BC547 / BC549C", "2N5088 (high gain)", "2N2222A", "BD139 / BD140", "TIP31C", "MJ15003 (power)", "AC128 (germanium PNP)"],
+  "needs": ["diode", "energy-bands"],
+  "lessons": ["bjt", "pn-junction", "buffers-gain", "clipping", "power-amp-classes"],
+  "sources": [
+    { "title": "SparkFun: Transistors", "href": "https://learn.sparkfun.com/tutorials/transistors" },
+    { "title": "onsemi 2N3903, 2N3904 datasheet", "href": "https://www.onsemi.com/pdf/datasheet/2n3903-d.pdf" },
+    { "title": "MIT OCW 6.012 Microelectronic Devices and Circuits", "href": "https://ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2005/" },
+    { "title": "Wikipedia: Bipolar junction transistor", "href": "https://en.wikipedia.org/wiki/Bipolar_junction_transistor" }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "id": "headphones",
+  "name": "Headphones",
+  "kind": "component",
+  "unit": "transducers",
+  "level": "intro",
+  "nephew": "Headphones are two tiny speakers that whisper right into your ears. Because they're so close, and the cup traps the air like a sealed jar, they only need to push a tiny puff of air to sound loud, so they run on the trickle of power a phone can give.",
+  "pitch": "Headphones are the transducer students use most, and they make the speaker's physics personal: impedance, sensitivity, power, decibels and hearing safety. They explain why some headphones need an amp, how a sealed cup makes bass, and how in-ear monitors work on stage. It is also where to teach that sound levels add up to real damage.",
+  "how": [
+    "Most headphones use dynamic drivers: a voice coil in a magnet pushing a light diaphragm, 20 to 50 mm across, exactly like a small loudspeaker. Others use different motors. Planar magnetic headphones spread a flat conductor over a thin film between magnets. Electrostatic ones swing a charged film between perforated plates. Balanced armature drivers, used in many in-ear monitors and hearing aids, rock a tiny steel reed between magnet poles.",
+    "Being close changes everything. A speaker across a room has to fill the room; a headphone only has to change the pressure in the few cubic centimetres between driver and eardrum. A sealed cup or an in-ear tip makes that a closed chamber, so at low frequencies the driver simply squeezes the trapped air, and bass comes through even from a tiny driver. Break the seal and the bass leaks away.",
+    "Impedance ranges from about 16 to 600 ohms. Low-impedance headphones need little voltage but more current; high-impedance ones need more voltage but little current. A phone output that swings about 1 V can drive a 32 ohm headphone loud but may run out of voltage on a 300 ohm studio model, which is why those sound quiet without a headphone amp.",
+    "Sensitivity is given as sound level per milliwatt or per volt. Most headphones reach about 95 to 110 dB SPL from 1 mW, so a few milliwatts is plenty. That's the danger: loud listening is easy and the damage builds over time. Noise-cancelling headphones add mics and a DSP that plays an inverted copy of outside noise, which cancels mainly low, steady sounds like engines.",
+    "The headphone amp's output impedance matters too. It forms a divider with the headphone's impedance, which changes with frequency, so a high output impedance tilts the frequency response. A common rule of thumb is to keep the amp's output impedance under about one eighth of the headphone's."
+  ],
+  "numbers": [
+    { "what": "Typical impedance range", "value": "16 to 600 ohms" },
+    { "what": "Typical sensitivity", "value": "about 95 to 110 dB SPL per mW" },
+    { "what": "1 mW into 32 ohms", "value": "0.18 V RMS" },
+    { "what": "1 mW into 300 ohms", "value": "0.55 V RMS" },
+    { "what": "Safe exposure guideline", "value": "85 dBA for 8 hours", "note": "NIOSH; halve the time for each +3 dB" },
+    { "what": "Sennheiser HD 600 impedance", "value": "300 ohms" }
+  ],
+  "maths": [
+    { "name": "Power into the headphone", "formula": "P = V^2 / Z", "means": "V is the RMS voltage, Z the impedance. 1 V into 32 ohms is 31 mW; into 300 ohms, 3.3 mW." },
+    { "name": "Loudness from power", "formula": "SPL = S + 10 log10(P / 1 mW)", "means": "S is the sensitivity in dB per mW. A 100 dB/mW headphone at 10 mW plays 110 dB, too loud for long." },
+    { "name": "Safe listening time", "formula": "T = 8 hours / 2^((L - 85) / 3)", "means": "L is the level in dBA. At 94 dBA the guideline is 1 hour; at 100 dBA, 15 minutes." },
+    { "name": "Amp-headphone divider", "formula": "Vhp = Vamp Z / (Z + Zout)", "means": "When Z swings with frequency, a high Zout makes the level swing too." }
+  ],
+  "sound": "Headphones are the end of the chain for practice amps, DJ mixers, audio interfaces and phones; in-ear monitors carry the band's mix on stage. They expose a DAC and headphone amp's noise and distortion more than speakers do, and they let you hear a room-free version of a mix, which is why studios check mixes on both.",
+  "lab": "Measure a pair of headphones' DC resistance at the plug (tip to sleeve, then ring to sleeve). Play a 1 kHz tone from a phone at a comfortable level and measure the AC voltage at the plug with a meter; use P = V^2 / Z to work out the milliwatts you're listening at. Then compare a 32 ohm and a 250 ohm pair on the same phone at the same volume setting. A free sound-level app can show how loud a sealed cup gets.",
+  "mistakes": [
+    "Higher impedance doesn't mean better sound; it means more voltage and less current needed.",
+    "Bass in headphones doesn't need a big driver; it needs a good seal.",
+    "Noise cancelling doesn't block all sound equally; it works best on steady low rumble, not voices.",
+    "Hearing damage isn't only from very loud bursts; long hours at moderate levels add up and don't heal.",
+    "Volume percentage on a phone tells you nothing about dB at your ear; it depends on the headphone's sensitivity."
+  ],
+  "examples": ["Sennheiser HD 600 (300 ohm)", "Beyerdynamic DT 770 Pro (32, 80 or 250 ohm)", "Sony MDR-7506", "Audio-Technica ATH-M50x", "Shure SE215 (in-ear)", "Knowles balanced armature driver"],
+  "needs": ["speaker-driver"],
+  "lessons": ["decibels", "speaker-load", "adc-dac", "ohms-law"],
+  "sources": [
+    { "title": "Wikipedia: Headphones", "href": "https://en.wikipedia.org/wiki/Headphones" },
+    { "title": "OpenStax University Physics 1, chapter 17: Sound", "href": "https://openstax.org/books/university-physics-volume-1/pages/17-introduction" },
+    { "title": "Wikipedia: Noise-induced hearing loss", "href": "https://en.wikipedia.org/wiki/Noise-induced_hearing_loss" }
+  ]
+}

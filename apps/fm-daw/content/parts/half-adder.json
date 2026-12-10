@@ -1,0 +1,45 @@
+{
+  "id": "half-adder",
+  "name": "Half adder",
+  "kind": "circuit",
+  "unit": "computer",
+  "level": "intro",
+  "nephew": "Adding in binary is like adding on your fingers when you only have one finger per column. One plus nothing is one. One plus one is too many for one finger, so you put the finger down and carry it to the next column. A half adder is two tiny switches that do exactly that for one column.",
+  "pitch": "The half adder is the moment logic gates start doing arithmetic: two gates, one XOR and one AND, and a machine can add. It is small enough to build on a breadboard in ten minutes and it leads straight to the full adder, the ALU and the whole CPU, so it is the first step of the computer unit.",
+  "how": [
+    "Add two single bits, A and B, and there are only four cases. 0 + 0 = 0. 0 + 1 = 1. 1 + 0 = 1. 1 + 1 = 2, which in binary is written 10: a 0 in this column and a 1 carried into the next. So the answer needs two output wires: the sum bit S and the carry bit C.",
+    "Look at the sum column of that table: it is 1 when exactly one input is 1. That is the exclusive-OR function, so S = A XOR B. The carry column is 1 only when both inputs are 1. That is AND, so C = A AND B. Two gates and you have a circuit that does arithmetic, not just logic.",
+    "One level down, each gate is a handful of transistors. In CMOS an AND gate is a four-transistor NAND followed by a two-transistor inverter. An XOR is bigger, because it is not a simple series-or-parallel switch network: its output depends on whether the inputs differ, so it needs the inputs and their inverses. A static CMOS XOR usually takes 8 to 12 transistors.",
+    "NAND gates alone can do it too, which is why NAND is called universal. Call N = A NAND B. Then A NAND N and B NAND N, NANDed together, give A XOR B: four NANDs. The carry is just N inverted, a fifth NAND with both inputs tied together. Five NAND gates make a half adder, and this is exactly the puzzle a browser game like nandgame sets.",
+    "Why 'half'? It has nowhere to accept a carry coming in from the column to its right. That is fine for the lowest bit of a number, but every other column has three things to add: A, B and the carry in. Two half adders plus an OR gate handle that, and that combination is the full adder, the real building block of every adder in a computer.",
+    "The gates take time to switch. A 74HC gate at 5 V settles in roughly 10 ns, and the XOR path is usually the slower one. For one bit it hardly matters, but once you chain many columns, the time for a carry to ripple from one end to the other becomes the speed limit of the whole adder."
+  ],
+  "numbers": [
+    { "what": "Gates in a half adder", "value": "2", "note": "one XOR for the sum, one AND for the carry" },
+    { "what": "NAND-only half adder", "value": "5 NAND gates" },
+    { "what": "Input cases", "value": "4", "note": "only 1 + 1 makes a carry" },
+    { "what": "74HC gate delay at 5 V", "value": "about 10 ns", "note": "typical; slower at 2 V, and slower with more load" }
+  ],
+  "maths": [
+    { "name": "Sum bit", "formula": "S = A XOR B", "means": "The sum is 1 when exactly one input is 1. In arithmetic terms, S = (A + B) mod 2." },
+    { "name": "Carry bit", "formula": "C = A AND B", "means": "The carry is 1 only when both inputs are 1, because 1 + 1 = 2 overflows a single column." },
+    { "name": "Value of the result", "formula": "A + B = 2 C + S", "means": "The two outputs together are a two-bit number: the carry is worth two, the sum is worth one." }
+  ],
+  "sound": "Every digital sound is a stream of numbers, and mixing two of them, adding an offset or stepping an oscillator's phase all come down to adding binary numbers. The half adder is the very bottom of that: the one-column adding cell inside the adders of a DSP chip, a digital pedal's microcontroller or an FPGA synth's phase accumulator.",
+  "lab": "On a breadboard with a 5 V supply, put a 74HC86 (quad XOR) and a 74HC08 (quad AND). Wire two switches as A and B, each with a 10 kilohm pull-down so the input is never left floating. Feed both to one XOR and one AND, and drive an LED through a 1 kilohm resistor from each output. Walk through the four cases and fill in the truth table. Then try it with only a 74HC00: five NAND gates, same lights. If you have no parts, build it in nandgame in a browser.",
+  "mistakes": [
+    "The sum of 1 + 1 is not 1 (that is OR); it is 0 with a carry of 1, which is why the sum gate is XOR.",
+    "A half adder can't be chained to add multi-bit numbers on its own: it has no carry input, so every column above the first needs a full adder.",
+    "Binary 10 means two, not ten; the carry output is worth twice the sum output.",
+    "Unused CMOS inputs must not float: tie spare 74HC gate inputs to ground or 5 V, or they can oscillate and draw current."
+  ],
+  "examples": ["74HC86 quad XOR", "74HC08 quad AND", "74HC00 quad NAND", "CD4070 quad XOR", "CD4081 quad AND", "74HC283 (full adders built from this idea)"],
+  "needs": ["binary", "logic-gates", "nand-universal", "cmos"],
+  "lessons": ["fet", "voltage-current"],
+  "sources": [
+    { "title": "Wikipedia: Adder (electronics)", "href": "https://en.wikipedia.org/wiki/Adder_(electronics)" },
+    { "title": "NandGame: build a computer from NAND gates", "href": "https://nandgame.com/" },
+    { "title": "MIT OCW 6.004 Computation Structures", "href": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/" },
+    { "title": "Computation Structures course site", "href": "https://computationstructures.org/" }
+  ]
+}

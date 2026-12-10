@@ -1,0 +1,51 @@
+{
+  "id": "fourier",
+  "name": "Fourier analysis",
+  "kind": "idea",
+  "unit": "signals",
+  "level": "core",
+  "nephew": "Fourier's idea is that any sound, however messy, is a stack of pure whistles played together, each at its own pitch and loudness. It's like a smoothie: you can't see the fruit any more, but a clever enough machine can tell you exactly how much banana, strawberry and mango went in.",
+  "pitch": "Fourier analysis is the most powerful idea in signal processing: it moves problems from time, where they're hard, to frequency, where filters, spectra and sampling become simple. It explains timbre, EQ, filters and aliasing, and it bridges physics (vibrating strings, the ear's cochlea) to every spectrum analyser and audio codec students will meet.",
+  "how": [
+    "Joseph Fourier claimed in the early 1800s that any repeating signal can be written as a sum of sine waves at whole-number multiples of its fundamental frequency, each with its own amplitude and phase. That's the Fourier series. Mathematicians later tightened the conditions, but for any waveform an audio engineer will meet, it holds.",
+    "A square wave is the classic example: 4 / pi times the sum of the fundamental, a third of the 3rd harmonic, a fifth of the 5th, and so on. Only odd harmonics, falling as 1/n. Add the first term and you have a sine; add three and the shape squares up; add fifty and it's nearly square, except for an overshoot of about 9 % of the jump at each edge that never goes away however many terms you add: the Gibbs phenomenon. It's why steep filters ring.",
+    "To find how much of a given frequency is in a signal, multiply the signal by a sine (and by a cosine) at that frequency and average. A component at that frequency lines up and adds up; components at other harmonics average out to zero, because sines at different harmonics are orthogonal. That 'multiply and average' is all a Fourier transform does, one frequency at a time.",
+    "Signals that don't repeat, such as a drum hit, have a continuous spectrum instead of a row of harmonics: that's the Fourier transform. For sampled audio, the discrete Fourier transform (DFT) takes N samples and gives N frequency bins, and the FFT computes it quickly. They are the same idea at different levels of the maths.",
+    "Why it matters so much: sines are special for linear, time-invariant systems such as filters, EQs, cables, and (to a first approximation) rooms and loudspeakers. Put a sine in and the same frequency comes out, only scaled and delayed. So a filter is completely described by its frequency response, and convolution in time becomes simple multiplication in frequency. Distortion is exactly what breaks this: a clipping stage creates frequencies that weren't in the input.",
+    "There's a basic trade-off: a short burst has a wide spectrum, and a narrow spectrum needs a long signal. Roughly, duration times bandwidth can't be much smaller than 1. A 10 ms click can't have a precise pitch, and a spectrum analyser needs a long window to separate two close notes. This is the same mathematics as Heisenberg's uncertainty principle, the quantum link in a course that runs from quantum to sound.",
+    "Your ear does a mechanical frequency analysis. The basilar membrane in the cochlea is narrow and stiff at one end and wide and floppy at the other, so each place along it resonates at a different frequency, and nerves report which places are moving. It isn't a perfect Fourier transform, but it's why we can pick out notes in a chord and hear timbre as a recipe of harmonics."
+  ],
+  "numbers": [
+    { "what": "Square wave", "value": "odd harmonics, amplitude 1/n" },
+    { "what": "Sawtooth", "value": "all harmonics, amplitude 1/n" },
+    { "what": "Triangle", "value": "odd harmonics, amplitude 1/n^2" },
+    { "what": "Gibbs overshoot", "value": "about 9 % of the jump", "note": "does not shrink as more harmonics are added" },
+    { "what": "Time-bandwidth trade-off", "value": "duration x bandwidth of about 1 or more", "note": "a 10 ms event spreads over roughly 100 Hz" },
+    { "what": "Fourier's heat treatise", "value": "1822" }
+  ],
+  "maths": [
+    { "name": "Fourier series", "formula": "x(t) = a0 + sum over n of (a_n cos(2 pi n f t) + b_n sin(2 pi n f t))", "means": "A repeating signal at fundamental f is a constant plus sines and cosines at whole multiples of f." },
+    { "name": "Square wave", "formula": "x(t) = (4 / pi) (sin w t + sin 3 w t / 3 + sin 5 w t / 5 + ...)", "means": "w = 2 pi f. Odd harmonics only, each weaker by 1/n." },
+    { "name": "Discrete Fourier transform", "formula": "X[k] = sum from n = 0 to N-1 of x[n] e^(-i 2 pi k n / N)", "means": "Correlates N samples against a complex sine at bin k. Bin k is at frequency k fs / N." },
+    { "name": "Convolution theorem", "formula": "x convolved with h in time = X times H in frequency", "means": "Running a signal through a filter multiplies its spectrum by the filter's frequency response." },
+    { "name": "Uncertainty", "formula": "delta t x delta f is at least about 1", "means": "You can't pin down both when a sound happens and its exact frequency beyond this limit." }
+  ],
+  "sound": "Fourier thinking is behind every tool that shapes sound by frequency: EQs, synth filters, crossovers, spectrum analysers, tuners and pitch detectors. Additive synths build sounds directly from sine partials, lossy codecs such as MP3 and AAC store sound as frequency components, and a DAW's spectrum view is a Fourier transform running live.",
+  "lab": "In a browser, build a square wave from sines: Web Audio OscillatorNodes at 220, 660, 1100 and 1540 Hz with GainNodes of 1, 1/3, 1/5 and 1/7, added one at a time, and listen to the hollow square-wave sound appear. Connect an AnalyserNode and draw getFloatTimeDomainData on a canvas to see the shape and the Gibbs wiggles at its edges. Then use createPeriodicWave with the same coefficients and compare it with the built-in 'square' oscillator type.",
+  "mistakes": [
+    "Fourier analysis doesn't claim sounds are physically made of sines; it's a way to describe any signal as a sum of them.",
+    "The Gibbs overshoot doesn't shrink with more harmonics; it only gets narrower.",
+    "A magnitude spectrum isn't the whole story; without the phases you can't rebuild the waveform, though for steady tones the ear is fairly forgiving of phase.",
+    "Not every sound has harmonics at exact whole multiples; bells, drums and even piano strings have inharmonic or stretched partials.",
+    "A frequency response only describes linear systems; a distortion pedal adds new frequencies that no response curve can capture."
+  ],
+  "examples": ["Web Audio createPeriodicWave", "Web Audio AnalyserNode", "XR2206 function generator chip"],
+  "needs": ["frequency-and-spectrum"],
+  "lessons": ["decibels", "clipping", "tone-stack"],
+  "sources": [
+    { "title": "MIT OCW 6.003 Signals and Systems", "href": "https://ocw.mit.edu/courses/6-003-signals-and-systems-fall-2011/" },
+    { "title": "The Scientist and Engineer's Guide to DSP, chapter 8: The discrete Fourier transform", "href": "https://www.dspguide.com/ch8.htm" },
+    { "title": "Wikipedia: Fourier series", "href": "https://en.wikipedia.org/wiki/Fourier_series" },
+    { "title": "Wikipedia: Gibbs phenomenon", "href": "https://en.wikipedia.org/wiki/Gibbs_phenomenon" }
+  ]
+}

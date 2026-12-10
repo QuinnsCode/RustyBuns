@@ -1,0 +1,47 @@
+{
+  "id": "buck-converter",
+  "name": "Buck converter",
+  "kind": "circuit",
+  "unit": "power",
+  "level": "core",
+  "nephew": "A buck converter lowers voltage like tapping a heavy bike's pedals: push, coast, push, coast. The bike's weight smooths the taps into one steady speed, and how long you push each time sets how fast you go.",
+  "pitch": "The buck converter is how nearly every modern device powers its chips: phones, laptops, USB gear and digital pedals. It shows how switching, an inductor and a capacitor can step voltage down at 90 % efficiency where a linear regulator would burn the rest as heat, and it brings duty cycle, ripple, layout and EMI together.",
+  "how": [
+    "Four parts: a fast switch (a MOSFET), an inductor, a capacitor on the output, and a diode or second MOSFET. The switch connects the inductor's input end to Vin for part of each cycle and lets it fall to ground for the rest. The fraction of time the switch is on is the duty cycle, D.",
+    "While the switch is on, the inductor has Vin - Vout across it and its current ramps up, storing energy in its field. When the switch turns off, the inductor refuses to let its current stop: it pulls current up through the diode (or the lower MOSFET) from ground, and the current ramps down. The output capacitor smooths the triangle of current into a steady voltage.",
+    "In steady state the inductor's current must end each cycle where it started, so the average voltage across it is zero. That gives the simple result Vout = D Vin, when the current never stops flowing (continuous mode) and losses are ignored. A control loop measures the output and adjusts D to hold it, just as a linear regulator adjusts its transistor.",
+    "Because the switch is either fully on (little voltage across it) or fully off (no current through it), it wastes little power. Efficiency of 85 to 95 % is normal. Power in is about power out, so a buck converter draws less current from its input than it delivers: 12 V to 5 V at 2 A takes under 1 A from the 12 V supply.",
+    "The costs are noise and care. The switch slams current on and off hundreds of thousands of times a second, which radiates and conducts interference. The loop through the input capacitor, switch and diode carries sharp edges and must be kept tiny on the board, with a solid ground plane. The output keeps a small ripple at the switching frequency; at light loads, some converters skip pulses to save power and that can drop into the audio band.",
+    "Choosing parts is a balance. A higher switching frequency allows a smaller inductor and capacitor but raises switching losses. The inductor must not saturate at the peak current. Replacing the diode with a second MOSFET (synchronous rectification) cuts the loss of a diode drop, which matters most at low output voltages."
+  ],
+  "numbers": [
+    { "what": "Efficiency", "value": "about 85 to 95 %" },
+    { "what": "Switching frequency", "value": "about 100 kHz to a few MHz", "note": "LM2596: 150 kHz" },
+    { "what": "LM2596", "value": "3 A, up to 40 V in" },
+    { "what": "Typical inductor", "value": "about 1 to 100 uH" },
+    { "what": "Ripple current target", "value": "about 20 to 40 % of the load current", "note": "a common design starting point" }
+  ],
+  "maths": [
+    { "name": "Duty cycle", "formula": "D = Vout / Vin", "means": "Ideal, in continuous conduction. 12 V to 3.3 V is about 28 % on time." },
+    { "name": "Inductor ripple", "formula": "dI = (Vin - Vout) D / (L f)", "means": "Peak-to-peak ripple current for inductor L at switching frequency f. Bigger L or faster f, smaller ripple." },
+    { "name": "Input current", "formula": "Iin = Vout Iout / (Vin eta)", "means": "eta is efficiency. 5 V at 2 A from 12 V at 90 % draws about 0.93 A." },
+    { "name": "Output ripple", "formula": "dV is about dI / (8 f C)", "means": "For an ideal output cap; real caps add their ESR times dI, which often dominates." }
+  ],
+  "sound": "Buck converters power the digital side of modern audio: DSP pedals, USB interfaces, laptop-powered synths and class-D amp boards turn a higher rail into 3.3 V or 1.2 V with one. They're also a classic source of whine and hash if their switching leaks into an audio ground, which is why careful designs follow a buck with a quiet linear regulator for the analog parts and keep switching frequencies far above 20 kHz.",
+  "lab": "Buy a cheap LM2596 module. Feed it 12 V from a bench supply or two 9 V batteries in series (18 V), turn its trimmer for 5 V out, and load it with a 47 ohm, 1 W resistor (about 0.1 A). Measure input and output voltage and current with a meter and work out the efficiency. Compare with a 7805 at the same load. Hold a cheap AM radio tuned between stations near it and hear the switching noise.",
+  "mistakes": [
+    "A buck converter doesn't burn off the extra voltage as heat; it trades voltage for current and wastes only a little.",
+    "The input current isn't the same as the output current; for a buck it's lower.",
+    "Vout = D Vin is ideal; losses and light-load operation push the real duty cycle away from it.",
+    "A switching supply's output isn't clean DC: there's ripple and spikes at the switching frequency on top.",
+    "The board layout isn't cosmetic: a big switching loop turns a good chip into a noisy, unstable supply."
+  ],
+  "examples": ["TI LM2596", "MPS MP1584", "TI LMR33630", "TI TPS62130", "Diodes Inc AP63203"],
+  "needs": ["inductor", "mosfet", "schottky-diode", "capacitor", "pwm"],
+  "lessons": ["inductors-impedance", "rails-heat", "layout-routing", "ground-planes"],
+  "sources": [
+    { "title": "Wikipedia: Buck converter", "href": "https://en.wikipedia.org/wiki/Buck_converter" },
+    { "title": "Texas Instruments LM2596 product page", "href": "https://www.ti.com/product/LM2596" },
+    { "title": "MIT OCW 6.334 Power Electronics", "href": "https://ocw.mit.edu/courses/6-334-power-electronics-spring-2007/" }
+  ]
+}

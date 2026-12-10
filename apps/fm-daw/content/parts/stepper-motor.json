@@ -1,0 +1,48 @@
+{
+  "id": "stepper-motor",
+  "name": "Stepper motor",
+  "kind": "component",
+  "unit": "transducers",
+  "level": "core",
+  "nephew": "A stepper motor turns like the second hand of a clock: tick, tick, tick. Inside, a ring of electromagnets switch on one after another, and the toothed iron rotor jumps to line up with whichever is on. Count the ticks and you know exactly where it is, without looking.",
+  "pitch": "The stepper connects magnetism to digital control: each pulse from a microcontroller is one exact step, so position comes from counting rather than measuring. It teaches coil sequencing, H-bridges, inductance limiting speed and microstepping, and it drives the 3D printers, CNC machines and plotters many classrooms already use.",
+  "how": [
+    "A stepper has several coils, or phases, around the stator, and a rotor made of a toothed iron core, often with a permanent magnet. Energise one coil and its poles pull the nearest rotor teeth into line. Switch to the next coil and the rotor jumps to line up with that one. Run through the coils in order and the rotor turns in steps; reverse the order and it turns the other way.",
+    "The common hybrid stepper has 50 teeth on its rotor and slightly differently spaced teeth on the stator, so each switch moves the rotor only a fraction of a tooth: 1.8 degrees, 200 steps per turn. Because position is set by which coil is on, a stepper holds its place firmly while powered, the holding torque, without any sensor. This is open-loop control.",
+    "Bipolar steppers have two coils, each driven in both directions, so they need two H-bridges. Unipolar ones have centre-tapped coils, so simple transistors can switch each half; the cheap 28BYJ-48 is unipolar and runs from a ULN2003 driver. Bipolar motors give more torque from the same copper.",
+    "Speed is limited by inductance. Each coil's current can only rise at a rate set by voltage over inductance, and at high step rates it doesn't reach full value before the next step, so torque falls. Chopper drivers like the A4988 apply a higher voltage and switch it on and off to hold the current at a set limit, letting the motor step much faster.",
+    "Microstepping feeds the two coils with stepped sine and cosine currents instead of on-off, so the rotor settles at points between full steps, up to 1/16 or 1/32 of a step or finer. Motion becomes smoother and quieter, though the real accuracy between full steps is lower than the numbers suggest.",
+    "If the load is too heavy or the steps come too fast, the rotor can't keep up and skips steps, and the controller doesn't know. Machines usually home against a switch at power-up. Steppers also have a mid-speed resonance where they vibrate and lose torque, which drivers and microstepping help smooth."
+  ],
+  "numbers": [
+    { "what": "Standard hybrid step angle", "value": "1.8 degrees, 200 steps per turn" },
+    { "what": "NEMA 17 faceplate", "value": "about 42 mm square", "note": "1.7 inches" },
+    { "what": "28BYJ-48 full steps per output turn", "value": "about 2048", "note": "32 steps times about 64:1 gearbox; 5 V unipolar" },
+    { "what": "A4988 limits", "value": "35 V, up to 2 A, 1/16 microstep", "note": "needs cooling near 2 A" },
+    { "what": "DRV8825 limits", "value": "45 V, up to 2.5 A, 1/32 microstep" }
+  ],
+  "maths": [
+    { "name": "Steps per revolution", "formula": "N = 360 / step angle", "means": "1.8 degrees gives 200; with 1/16 microstepping, 3200 microsteps per turn." },
+    { "name": "Speed from step rate", "formula": "rpm = 60 f / N", "means": "f is steps per second. 1000 full steps per second on a 200-step motor is 300 rpm." },
+    { "name": "Current rise time", "formula": "tau = L / R", "means": "A coil of 4 mH and 2 ohms reaches 63 % of its current in 2 ms, too slow for fast steps without a higher voltage chopper drive." },
+    { "name": "Travel per step on a screw", "formula": "d = lead / N", "means": "An 8 mm lead screw with 200 steps moves 0.04 mm per full step." }
+  ],
+  "sound": "Steppers sing: each step rate is a pitch, and the whine of a 3D printer or a CNC machine is a stepper playing its step frequency. Old floppy-drive steppers have famously been driven as musical instruments by controlling step rates from MIDI notes. Quiet drivers like the TMC2209 shape the coil currents to remove most of that noise.",
+  "lab": "Wire a 28BYJ-48 to its ULN2003 board and a microcontroller on 5 V and step it through its four coils in order; count how many steps give one full turn. Change the delay between steps and hear the pitch rise until the motor stalls and buzzes. Then map MIDI note numbers to step rates and play a scale on it. For a bipolar NEMA 17, use an A4988 and set its current limit before connecting the motor.",
+  "mistakes": [
+    "A stepper doesn't know where it is; if it skips steps, the count is wrong until it homes again.",
+    "Microstepping doesn't multiply accuracy; it smooths motion, but positions between full steps are soft under load.",
+    "A stepper's rated voltage isn't what you drive it at with a chopper driver; you set current, not voltage.",
+    "Unplugging a stepper from a powered driver can destroy the driver.",
+    "Steppers draw current even standing still, so they run warm at rest."
+  ],
+  "examples": ["NEMA 17 hybrid stepper (1.8 degrees)", "28BYJ-48 (5 V unipolar)", "ULN2003A (unipolar driver)", "A4988 (bipolar driver)", "DRV8825 (bipolar driver)", "TMC2209 (quiet driver)"],
+  "needs": ["dc-motor", "inductor", "darlington"],
+  "lessons": ["inductors-impedance", "microcontroller", "firmware", "midi"],
+  "sources": [
+    { "title": "Wikipedia: Stepper motor", "href": "https://en.wikipedia.org/wiki/Stepper_motor" },
+    { "title": "All About Circuits, AC: Stepper Motors", "href": "https://www.allaboutcircuits.com/textbook/alternating-current/chpt-13/stepper-motors/" },
+    { "title": "Texas Instruments DRV8825 datasheet", "href": "https://www.ti.com/lit/ds/symlink/drv8825.pdf" },
+    { "title": "Allegro A4988 datasheet", "href": "https://www.allegromicro.com/-/media/files/datasheets/a4988-datasheet.pdf" }
+  ]
+}

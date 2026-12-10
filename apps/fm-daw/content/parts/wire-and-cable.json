@@ -1,0 +1,49 @@
+{
+  "id": "wire-and-cable",
+  "name": "Wire and cable",
+  "kind": "component",
+  "unit": "passive",
+  "level": "intro",
+  "nephew": "A wire is a road for electrons. A wide road carries lots of traffic without getting hot, a thin one doesn't, and a cable is a bundle of roads, sometimes wrapped in a metal fence to keep out radio noise.",
+  "pitch": "Wires are the part everyone assumes is perfect, which is exactly why they teach so much: resistance, voltage drop and heating, capacitance that eats a guitar's treble, magnetic pickup and hum, and why balanced lines work. Getting cables right is half of making a real rig sound good.",
+  "how": [
+    "Copper is used because its outer electrons are almost completely free, giving it one of the lowest resistivities of any material at room temperature (only silver is lower). Even so, a wire has resistance, set by R = rho L / A. Long thin wires drop voltage and turn current into heat. That heat, not the copper's melting point, sets how much current a wire can carry: the insulation softens first.",
+    "Wire size is often given as a gauge, like AWG in North America. Smaller numbers are thicker. Every 3 gauges roughly doubles or halves the copper area and so the resistance; every 6 gauges doubles or halves the diameter. Elsewhere it's given directly as square millimetres.",
+    "Solid wire holds its shape and pushes into a breadboard; stranded wire is made of many thin strands so it can bend thousands of times without cracking, which is what you want in a cable that moves. Insulation is rated for a voltage and a temperature.",
+    "Two conductors side by side form a capacitor along their whole length. A guitar cable might have about 100 pF per metre between its core and shield. That doesn't matter for low-impedance sources, but a guitar pickup is a large inductor, and the cable's capacitance resonates with it and rolls off treble. A long cable genuinely makes a passive guitar sound darker.",
+    "Cables also pick up noise. A changing magnetic field through the loop formed by a wire and its return induces a voltage, so keeping go and return wires close or twisted shrinks the loop and cancels pickup. A braided or foil shield tied to ground blocks electric-field noise like radio and buzz from dimmers.",
+    "Balanced lines, like a mic cable, take this further: two conductors carry the signal in opposite polarity inside a shield, twisted together. Any noise that hits both wires equally is cancelled when the receiver takes the difference. That's how a mic signal of a few millivolts can travel tens of metres. At audio frequencies cables are short compared with the wavelength, so transmission-line effects are negligible; they only matter for radio and fast digital signals."
+  ],
+  "numbers": [
+    { "what": "Copper resistivity", "value": "1.68e-8 ohm m" },
+    { "what": "18 AWG copper", "value": "about 21 ohm per km", "note": "about 0.82 mm^2" },
+    { "what": "12 AWG copper (heavy speaker wire)", "value": "about 5.2 ohm per km", "note": "about 3.3 mm^2" },
+    { "what": "24 AWG copper", "value": "about 84 ohm per km" },
+    { "what": "Instrument cable capacitance", "value": "about 60 to 150 pF per metre" },
+    { "what": "Electron drift speed", "value": "well under 1 mm per second", "note": "the signal itself travels at about two thirds of light speed" }
+  ],
+  "maths": [
+    { "name": "Wire resistance", "formula": "R = rho L / A", "means": "rho the resistivity, L the length, A the cross-section. 10 m of 18 AWG is about 0.21 ohm." },
+    { "name": "Speaker cable loss", "formula": "loss dB = 20 log10(Rspk / (Rspk + Rcable))", "means": "With 0.4 ohm of cable to an 8 ohm speaker you lose about 0.4 dB, plus some damping." },
+    { "name": "Pickup and cable resonance", "formula": "f = 1 / (2 pi sqrt(L C))", "means": "A 2.5 H pickup into 6 m of 100 pF per metre cable (600 pF) peaks near 4.1 kHz and rolls off above." },
+    { "name": "Induced hum", "formula": "V = A dB/dt", "means": "The voltage from a changing magnetic field grows with the loop area A; twisting the pair shrinks A." }
+  ],
+  "sound": "Between every two boxes in a rig there's a cable, and each kind has a job: shielded instrument cable for high-impedance guitars, twisted-pair shielded cable for balanced mic and line signals, and thick unshielded pairs for speakers, where only resistance matters. Guitar cable capacitance is part of the guitar's tone, and good cable layout is half of a quiet stage.",
+  "lab": "Measure the resistance of a long extension lead's conductors (unplugged) or a 10 m reel of hookup wire, and compare with the formula. If your meter has a capacitance range, measure a guitar cable from tip to sleeve and work out its pF per metre, then predict where a pickup's treble peak lands. Wind a loop of wire to a headphone input and walk it near a phone charger or a wall wart: you'll hear the hum, and it drops when you twist the wires.",
+  "mistakes": [
+    "Electrons don't race down the wire at light speed; they drift slowly, while the push (the signal) travels fast.",
+    "Instrument and speaker cables aren't interchangeable: instrument cable is too thin for speaker current, and speaker cable has no shield against hum.",
+    "Thicker isn't always noticeably better: once cable resistance is tiny next to the speaker's, more copper doesn't change the sound.",
+    "A shield isn't a second signal conductor in a balanced line; the two inner wires carry the signal and the shield only blocks noise.",
+    "A cable's resistance isn't the whole story for guitars: its capacitance shapes the treble more."
+  ],
+  "examples": ["22 AWG solid hookup wire", "Mogami 2524 instrument cable", "Canare L-4E6S star-quad mic cable", "Belden 8412 audio cable", "12 AWG speaker cable", "RG-58 coax"],
+  "needs": ["resistor", "conductors-insulators"],
+  "lessons": ["ohms-law", "ground-hum", "wire-a-stack", "speaker-load"],
+  "sources": [
+    { "title": "All About Circuits, vol. 1: Conductor size", "href": "https://www.allaboutcircuits.com/textbook/direct-current/chpt-12/conductor-size/" },
+    { "title": "Wikipedia: American wire gauge", "href": "https://en.wikipedia.org/wiki/American_wire_gauge" },
+    { "title": "Wikipedia: Balanced audio", "href": "https://en.wikipedia.org/wiki/Balanced_audio" },
+    { "title": "OpenStax University Physics 2, 9.3: Resistivity and Resistance", "href": "https://openstax.org/books/university-physics-volume-2/pages/9-3-resistivity-and-resistance" }
+  ]
+}

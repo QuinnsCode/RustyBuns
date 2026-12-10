@@ -1,0 +1,45 @@
+{
+  "id": "connector-jack",
+  "name": "Connectors and jacks",
+  "kind": "component",
+  "unit": "passive",
+  "level": "intro",
+  "nephew": "A jack is a plug-in handshake for electricity: the tip and rings on a headphone plug each press against their own little spring inside the socket, so several wires connect in one push.",
+  "pitch": "Connectors are where a circuit meets the world and where most real-world faults live. Knowing TS from TRS, which XLR pin is hot, and how a switched jack works lets students wire, debug and design pedals, interfaces and stage rigs, and it ties back to balanced lines, grounding and contact resistance.",
+  "how": [
+    "A connector is two sets of metal contacts that press together with a spring. The spring force and the plating keep the contact resistance low and stable, and a little wiping action as they slide scrapes through surface oxide. Gold plating doesn't oxidise, so it stays reliable for tiny signals; nickel and tin are cheaper and fine for most uses.",
+    "The quarter-inch phone plug (6.35 mm) is music's standard. A TS plug (tip, sleeve) carries one unbalanced signal: tip is signal, sleeve is ground. A TRS plug (tip, ring, sleeve) has three contacts: either stereo (tip left, ring right) or balanced mono (tip hot, ring cold). The 3.5 mm plug is the same idea, smaller; phone headsets add a fourth contact for the mic (TRRS).",
+    "Many jacks are switched: inserting a plug moves a spring and breaks or makes an extra contact. Pedals use a stereo jack at the input with a mono plug: the plug's sleeve shorts the jack's ring and sleeve, which connects the battery's negative lead, so pulling the cable switches the battery off. Mixers use switched jacks for insert points and to normal a signal through until something is plugged in.",
+    "XLR connectors carry balanced mic and line signals: pin 1 is the shield, pin 2 hot, pin 3 cold, a convention now written into standards. They latch, and the ground pin makes contact first, so plugging in is quieter. Speaker connectors like Speakon are built for high current and lock in; they have no exposed contacts, so you can't touch speaker voltage or short the amp with them.",
+    "Plugging a TS cable into a live amp briefly connects the tip to the jack's ground contact and to your hand's noise, which is why it pops and buzzes. Turning the volume down first, or using connectors that ground first, avoids it. The DC power jack on most pedals is a 5.5 x 2.1 mm barrel with the centre pin negative, which surprises people used to centre-positive gear."
+  ],
+  "numbers": [
+    { "what": "Instrument plug", "value": "6.35 mm (1/4 inch)" },
+    { "what": "Headphone mini plug", "value": "3.5 mm" },
+    { "what": "XLR pinout", "value": "1 shield, 2 hot, 3 cold" },
+    { "what": "Pedal power jack", "value": "5.5 x 2.1 mm barrel, centre negative, 9 V" },
+    { "what": "Contact resistance of a good jack", "value": "milliohms to tens of milliohms" },
+    { "what": "MIDI DIN signal pins", "value": "4 and 5", "note": "a 5 mA current loop; pin 2 is the shield" }
+  ],
+  "maths": [
+    { "name": "Contact loss", "formula": "P = I^2 R", "means": "Negligible for line signals, but at 10 A of speaker current 20 milliohm of contact makes 2 W of heat." },
+    { "name": "Voltage across a dirty contact", "formula": "V = I R", "means": "A corroded jack adding a few ohms in a low-impedance speaker line steals power; in a high-impedance line it crackles." }
+  ],
+  "sound": "Every sound in a rig passes through a few dozen contacts: guitar jack, pedal jacks, patch cables, XLRs into a mixer, insert points, Speakons to the cabinets. Most crackles and intermittent dropouts at a gig are a worn spring or a dirty contact. A pedal's input jack is also its power switch, and a patchbay's switched jacks decide where a signal goes when nothing is plugged in.",
+  "lab": "With a meter on continuity, find which tag on a stereo 1/4 inch jack connects to tip, ring and sleeve; then push in a mono plug and find the ring-to-sleeve short that a pedal uses to switch its battery. Check a cable end to end, then wiggle it while beeping to find an intermittent fault. Wire a TRS plug to two TS plugs to make an insert cable, and check it before you use it.",
+  "mistakes": [
+    "TRS doesn't always mean stereo: the same plug carries balanced mono, and the gear decides which it is.",
+    "An instrument cable isn't a speaker cable; they use the same plug but the cable inside is wrong for speaker current.",
+    "Not every DC barrel is centre-negative; plugging a centre-positive supply into a pedal can damage it.",
+    "Phone headsets don't all agree on the TRRS order: one standard swaps mic and ground, so adapters exist.",
+    "Hot-plugging a TS cable into a live amp isn't harmless: the pop can hurt tweeters and ears."
+  ],
+  "examples": ["Switchcraft 11 mono 1/4 inch jack", "Switchcraft 12B stereo jack", "Neutrik NC3MXX XLR", "Neutrik NL4FC Speakon", "CUI PJ-102A DC jack", "5-pin DIN MIDI socket"],
+  "needs": ["wire-and-cable", "switch"],
+  "lessons": ["pedal-floor", "wire-a-stack", "ground-hum", "midi"],
+  "sources": [
+    { "title": "Wikipedia: Phone connector (audio)", "href": "https://en.wikipedia.org/wiki/Phone_connector_(audio)" },
+    { "title": "Wikipedia: XLR connector", "href": "https://en.wikipedia.org/wiki/XLR_connector" },
+    { "title": "SparkFun: Connector Basics", "href": "https://learn.sparkfun.com/tutorials/connector-basics" }
+  ]
+}

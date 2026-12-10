@@ -1,0 +1,50 @@
+{
+  "id": "iir-filter",
+  "name": "IIR filter (biquad)",
+  "kind": "circuit",
+  "unit": "signals",
+  "level": "advanced",
+  "nephew": "An IIR filter remembers its own past answers. It's like a mug of hot cocoa cooling down: each minute's temperature depends on the last minute's, so one hot splash fades away slowly for ever instead of stopping all at once.",
+  "pitch": "The infinite impulse response filter is how digital audio copies analog filters: a few multiplies with feedback give the same tone controls, resonant synth filters and EQ bands as capacitors and inductors, at tiny cost. It teaches feedback, poles and zeros, stability and the z-transform, and every DAW EQ and Web Audio BiquadFilterNode is built on it.",
+  "how": [
+    "The simplest IIR filter is one line: y[n] = y[n-1] + a (x[n] - y[n-1]). Each output moves a fraction a of the way from the previous output toward the new input. It's the digital twin of an RC low-pass, a capacitor charging toward the input voltage through a resistor. With a = 1 - e^(-2 pi fc / fs), its cutoff is close to fc for frequencies well below Nyquist.",
+    "Because the output feeds back, an impulse never fully dies: it decays as (1 - a)^n, smaller and smaller but in ideal maths never exactly zero. That's the 'infinite' in the name. Feedback is also what makes IIR filters efficient: a one-pole low-pass costs one multiply and two adds per sample, where an FIR with a similar gentle slope would need dozens of taps.",
+    "The workhorse is the biquad, a second-order section: y[n] = b0 x[n] + b1 x[n-1] + b2 x[n-2] - a1 y[n-1] - a2 y[n-2]. Five coefficients make a low-pass, high-pass, band-pass, notch, peaking EQ or shelf, with a cutoff frequency and a Q that sets the resonance. Robert Bristow-Johnson's Audio EQ Cookbook gives the formulas, and Web Audio's BiquadFilterNode follows them. Higher-order filters are cascades of biquads, which keeps the numbers well behaved.",
+    "Feedback means stability isn't guaranteed. On the z-plane, the filter's poles, set by the feedback coefficients, must lie inside the unit circle. A pole close to the circle at some angle makes a sharp resonance at the matching frequency; one outside the circle makes the output grow without limit. A synth filter pushed into self-oscillation has its poles sitting right on the circle, ringing as a sine.",
+    "To copy an analog filter, the bilinear transform maps the analog design onto the z-plane. It keeps stability and the overall shape, but squeezes the whole analog frequency axis into 0 to Nyquist, so high frequencies get warped. Designers pre-warp the cutoff so it lands in the right place, but filters near Nyquist still behave differently from their analog originals, which is one reason plugins oversample.",
+    "IIR filters have nonlinear phase, like analog filters: different frequencies are delayed by different amounts, mostly near the cutoff. For EQ that's usually fine, even familiar. They're also sensitive to rounding: in fixed point, a low-frequency, high-Q biquad can hum with limit cycles or drift, so audio DSP code uses 32-bit float or wider accumulators, and structures such as transposed direct form II."
+  ],
+  "numbers": [
+    { "what": "Coefficients in a biquad", "value": "5", "note": "b0, b1, b2, a1, a2 after normalising a0 to 1" },
+    { "what": "One-pole low-pass cost", "value": "1 multiply, 2 adds per sample" },
+    { "what": "Slope per pole", "value": "6 dB per octave", "note": "a 2-pole biquad low-pass falls 12 dB per octave" },
+    { "what": "Butterworth Q (2nd order)", "value": "0.707", "note": "flattest passband with no peak" },
+    { "what": "Stability rule", "value": "all poles inside the unit circle" }
+  ],
+  "maths": [
+    { "name": "One-pole low-pass", "formula": "y[n] = y[n-1] + a (x[n] - y[n-1])", "means": "The output chases the input by a fraction a each sample, like an RC circuit." },
+    { "name": "One-pole coefficient", "formula": "a = 1 - e^(-2 pi fc / fs)", "means": "Sets the cutoff fc at sample rate fs. Small a means a low cutoff." },
+    { "name": "Biquad", "formula": "y[n] = b0 x[n] + b1 x[n-1] + b2 x[n-2] - a1 y[n-1] - a2 y[n-2]", "means": "Two past inputs and two past outputs: one second-order section." },
+    { "name": "Transfer function", "formula": "H(z) = (b0 + b1 z^-1 + b2 z^-2) / (1 + a1 z^-1 + a2 z^-2)", "means": "Roots of the top are the zeros, roots of the bottom the poles. Poles must lie inside the unit circle." },
+    { "name": "Pre-warping", "formula": "w_a = 2 fs tan(pi fc / fs)", "means": "The analog frequency, in radians per second, to design for so the digital filter's cutoff lands at fc after the bilinear transform." }
+  ],
+  "sound": "IIR filters are the sound of digital tone shaping: the bands of a DAW's parametric EQ, a digital pedal's tone knob, the resonant low-pass in a virtual-analog synth, the DC-blocking filter at the start of nearly every audio chain. Analog-modelling plugins are often networks of them with nonlinearities between.",
+  "lab": "In a browser, connect a 110 Hz sawtooth OscillatorNode through a BiquadFilterNode of type 'lowpass'. Sweep its frequency from 200 Hz to 5 kHz, then raise Q from 1 to 20: the filter starts to sing at the cutoff as its poles near the unit circle. Plot the curve with getFrequencyResponse. Then write the one-pole low-pass yourself in an AudioWorklet and compare it with an RC low-pass on a breadboard (10 kilohm and 10 nF, about 1.6 kHz).",
+  "mistakes": [
+    "IIR doesn't mean the filter rings audibly for ever; the response decays and soon falls below the smallest value the format can hold.",
+    "A digital copy of an analog filter isn't identical near Nyquist; the bilinear transform warps the frequency axis there.",
+    "A high-order IIR filter shouldn't be written as one big equation; rounding can make it unstable, so it is split into biquads.",
+    "IIR filters aren't 'worse' than FIR; they're far cheaper for the same slope, and their phase shift is the kind analog filters have.",
+    "Resonance isn't an effect added on top of a filter; it is what happens as the poles move toward the unit circle."
+  ],
+  "examples": ["Web Audio BiquadFilterNode", "ADAU1701 SigmaDSP", "Spin FV-1", "CMSIS-DSP arm_biquad_cascade_df1_f32"],
+  "needs": ["fir-filter", "rc-filter", "active-filter", "fourier"],
+  "lessons": ["capacitors-rc", "tone-stack", "firmware"],
+  "sources": [
+    { "title": "W3C: Audio EQ Cookbook (Bristow-Johnson biquad formulas)", "href": "https://www.w3.org/TR/audio-eq-cookbook/" },
+    { "title": "The Scientist and Engineer's Guide to DSP, chapter 19: Recursive filters", "href": "https://www.dspguide.com/ch19.htm" },
+    { "title": "Wikipedia: Infinite impulse response", "href": "https://en.wikipedia.org/wiki/Infinite_impulse_response" },
+    { "title": "Wikipedia: Bilinear transform", "href": "https://en.wikipedia.org/wiki/Bilinear_transform" },
+    { "title": "MDN: BiquadFilterNode", "href": "https://developer.mozilla.org/en-US/docs/Web/API/BiquadFilterNode" }
+  ]
+}

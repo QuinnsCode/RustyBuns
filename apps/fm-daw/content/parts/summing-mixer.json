@@ -1,0 +1,48 @@
+{
+  "id": "summing-mixer",
+  "name": "Summing mixer",
+  "kind": "circuit",
+  "unit": "analog",
+  "level": "core",
+  "nephew": "Several garden hoses all pour into one bucket that has a drain kept at exactly the same level. Each hose fills the bucket without pushing water back up the others. The output is the total of everything poured in, which is exactly what mixing sounds is: adding them up.",
+  "pitch": "The summing amplifier is how analog mixing works, and it is a direct use of the virtual ground: inputs add without interfering. It shows students superposition in action, introduces noise gain as channels grow, and is the same circuit as a weighted DAC, so it links audio mixers to digital-to-analog conversion.",
+  "how": [
+    "Start with an inverting amplifier, then add more input resistors, all meeting at the minus input. Each input has its own resistor R1, R2, R3 and so on; there is one feedback resistor Rf.",
+    "The minus input is a virtual ground, held at the reference by feedback. So the current through each input resistor depends only on its own input: V1 / R1, V2 / R2, and so on. None of those currents can enter the op-amp, so they add and all flow through Rf.",
+    "The output must pull that total current through Rf: Vout = minus Rf (V1 / R1 + V2 / R2 + V3 / R3). With all resistors equal, it is simply minus the sum of the inputs. Change one input's resistor and you change its level in the mix: that is a channel gain.",
+    "The virtual ground is what makes it a good mixer. Because the summing point does not move, one input's signal never appears at another input's resistor, so the sources do not load or leak into each other. A passive mix, just resistors joined together, loses level as you add channels and lets every source see every other.",
+    "The cost is noise gain. The op-amp's own noise is amplified by 1 + Rf / (R1 || R2 || ...), and every channel added lowers that parallel resistance. Eight 10 kilohm inputs with a 10 kilohm Rf give a noise gain of 9, about 19 dB, even though each channel's gain is one. That is why big consoles use low-noise op-amps on the mix bus.",
+    "The output is inverted. A mixer usually follows the summing stage with a second inverting stage, which flips the signal back and often carries the master fader.",
+    "A digital-to-analog converter can be the same circuit: give each bit an input resistor of R, 2R, 4R, 8R, so each bit's current is weighted by its place value, and the op-amp adds them into a voltage."
+  ],
+  "numbers": [
+    { "what": "Equal resistors", "value": "Vout = minus (V1 + V2 + ...)" },
+    { "what": "Noise gain, 8 inputs of 10 kilohm, Rf 10 kilohm", "value": "9", "note": "about 19 dB" },
+    { "what": "Noise gain, 2 inputs, same values", "value": "3", "note": "about 9.5 dB" },
+    { "what": "Two equal sines in phase", "value": "plus 6 dB", "note": "double the voltage" },
+    { "what": "Two unrelated signals of equal level", "value": "about plus 3 dB", "note": "their powers add" }
+  ],
+  "maths": [
+    { "name": "Sum", "formula": "Vout = - Rf (V1 / R1 + V2 / R2 + V3 / R3)", "means": "Each input is scaled by Rf over its own resistor, then they all add." },
+    { "name": "Channel gain", "formula": "Gn = - Rf / Rn", "means": "Each channel acts like its own inverting amp into the shared output." },
+    { "name": "Noise gain", "formula": "NG = 1 + Rf / (R1 || R2 || ... )", "means": "Grows as channels are added; it sets the op-amp's noise at the output and its bandwidth." },
+    { "name": "Weighted DAC", "formula": "Vout = - Rf Vref (b3 / R + b2 / 2R + b1 / 4R + b0 / 8R)", "means": "Each bit b is 0 or 1; the resistor doubling gives each bit its place value." }
+  ],
+  "sound": "The mix bus of every analog mixing console is a summing amplifier: each channel's fader sets how much current it puts into the virtual ground. Synth mixers that combine oscillators, effect loops that blend wet and dry, and the output of a resistor-ladder DAC are all the same circuit.",
+  "lab": "On a TL072 with 9 V and VREF on the plus input, join three 10 kilohm resistors at the minus input, each from its own source through a 1 uF cap, with 10 kilohm feedback. Feed two phones playing different music, or a signal generator and a phone. Both come through at equal level, and unplugging one does not change the other's level. Then join the same sources with plain resistors and no op-amp, and hear the level drop and change as you plug and unplug. Add a 10 kilohm pot as a fader on one input to set its share of the mix.",
+  "mistakes": [
+    "Joining outputs with plain wire is not mixing; it shorts the sources into each other. Each needs its own resistor.",
+    "Adding channels at unity gain still raises the noise floor, because the noise gain grows with every input.",
+    "Two equal signals do not always add to double: in phase they add 6 dB, unrelated they add about 3 dB, opposite in phase they cancel.",
+    "The summing amp's output is inverted; a second inverting stage, not a wiring trick, puts it right way up."
+  ],
+  "examples": ["Console mix bus", "NE5532 summing amp", "TL074 synth oscillator mixer", "Binary-weighted resistor DAC", "Wet and dry blend in a pedal"],
+  "needs": ["inverting-amp", "op-amp"],
+  "lessons": ["op-amp", "buffers-gain", "decibels", "adc-dac"],
+  "sources": [
+    { "title": "Wikipedia: Summing amplifier", "href": "https://en.wikipedia.org/wiki/Summing_amplifier" },
+    { "title": "Wikipedia: Mixing console", "href": "https://en.wikipedia.org/wiki/Mixing_console" },
+    { "title": "Texas Instruments: NE5532 dual low-noise op-amp datasheet", "href": "https://www.ti.com/lit/ds/symlink/ne5532.pdf" },
+    { "title": "Wikipedia: Operational amplifier applications", "href": "https://en.wikipedia.org/wiki/Operational_amplifier_applications" }
+  ]
+}

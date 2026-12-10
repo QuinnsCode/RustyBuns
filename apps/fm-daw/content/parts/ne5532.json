@@ -1,0 +1,51 @@
+{
+  "id": "ne5532",
+  "name": "NE5532 dual low-noise op-amp",
+  "kind": "chip",
+  "unit": "audio-chips",
+  "level": "core",
+  "nephew": "The NE5532 is the quiet, strong kid of op-amps. It makes very little hiss of its own, like a fridge you can't hear humming, and it can push hard enough to drive long cables across a stage without getting tired.",
+  "pitch": "The NE5532 has been the default op-amp in mixing consoles and studio gear for decades, so it shows students why there is no single best op-amp: it trades the TL072's tiny input current for much lower voltage noise and much more output drive. Comparing the two datasheets teaches noise, source impedance and loading in one sitting.",
+  "how": [
+    "Inside are two op-amps built entirely from bipolar transistors. The input pair runs at a fairly high current, which is what makes them quiet: a bipolar transistor's voltage noise falls as its collector current rises. The price is input bias current of a few hundred nanoamps, thousands of times a JFET op-amp's.",
+    "The output stage is beefy. It is specified driving 600 ohm loads, the old studio line standard, with about plus or minus 10 V on plus or minus 15 V rails. That is why one 5532 can drive a balanced line, a long cable or a pair of headphones directly.",
+    "The pinout is the industry-standard dual: pin 8 positive supply, pin 4 negative, amplifier A on pins 1 (out), 2 (-) and 3 (+), amplifier B on pins 7, 6 and 5. So it drops into a TL072 socket electrically, though not always sonically, as the next paragraphs explain.",
+    "Between its two inputs sit back-to-back protection diodes. TI warns that more than about 0.6 V between the inputs makes large current flow unless there is a resistor in series. In a normal feedback circuit the inputs stay within microvolts of each other, so this only bites in comparator circuits or when a stage is driven hard into clipping.",
+    "Noise depends on the source. The 5532's voltage noise is about 5 nV per root hertz, but its current noise flows through whatever resistance drives it. From a low-impedance source like a mixer bus or a dynamic mic transformer it is very quiet. From a guitar pickup of tens of kilohms, the current noise and bias current make a JFET part like the TL072 the better choice.",
+    "It sounds clean and solid because it has high gain to spare at audio frequencies (about 100 dB at DC, a gain-bandwidth near 10 MHz) and low distortion into real loads. Its relative the NE5534 is a single op-amp that is only stable at higher gains unless you add a compensation capacitor, which makes it even faster where gain is high.",
+    "Its limits: it draws several milliamps, so a 9 V battery drains faster; its inputs and output don't go near the rails, so on a single 9 V supply it has little headroom; and its bias current through large resistors creates DC offsets. It is happiest on plus or minus 15 V, which is what consoles give it."
+  ],
+  "numbers": [
+    { "what": "Input voltage noise", "value": "5 nV per root Hz at 1 kHz", "note": "8 at 30 Hz" },
+    { "what": "Input current noise", "value": "0.7 pA per root Hz at 1 kHz" },
+    { "what": "Unity-gain bandwidth", "value": "10 to 12 MHz", "note": "TI's 2025 sheet says 12; older sheets and Q Amp's solver use 10" },
+    { "what": "Open-loop gain", "value": "100 V/mV typ (2 kilohm load)", "note": "50 V/mV into 600 ohms" },
+    { "what": "Slew rate", "value": "5 to 9 V/us", "note": "older sheets 9, TI's current sheet 5 typical" },
+    { "what": "Supply", "value": "plus or minus 5 to 15 V recommended", "note": "plus or minus 22 V absolute maximum" },
+    { "what": "Input bias current", "value": "200 nA typ, 800 nA max" },
+    { "what": "Output swing", "value": "about plus or minus 12 to 13 V on 15 V rails" },
+    { "what": "Supply current", "value": "about 8 mA typ for both, 16 mA max" }
+  ],
+  "maths": [
+    { "name": "Noise of a resistor", "formula": "en = square root of (4 k T R)", "means": "k is Boltzmann's constant, T the temperature in kelvin, R in ohms. A 1 kilohm resistor makes about 4 nV per root hertz: about as much as the 5532 itself." },
+    { "name": "Current noise into a source", "formula": "e = in x Rs", "means": "The op-amp's noise current in, flowing through the source resistance Rs. 0.7 pA x 100 kilohms = 70 nV per root hertz, far worse than the 5 nV voltage noise." },
+    { "name": "Total input noise", "formula": "e total = square root of (en^2 + (in Rs)^2 + 4 k T Rs)", "means": "Noises that are unrelated add as squares. Whichever term is biggest wins; that is how you choose between a bipolar and a JFET op-amp for a given source." },
+    { "name": "Offset from bias current", "formula": "Vos = Ib x R", "means": "200 nA through a 100 kilohm bias resistor is 20 mV of DC: one reason 5532 circuits use small resistors." }
+  ],
+  "sound": "The NE5532 lives in mixing desks (mic preamp follow-up stages, EQs, summing buses, line drivers), studio outboard, active crossovers, headphone amps and many audio interfaces' analog stages. In pedals it is used where a low-impedance, high-headroom line stage is needed rather than at a high-impedance guitar input.",
+  "lab": "Build two identical gain-of-100 non-inverting stages on plus or minus 9 V from two batteries: one with a TL072, one with an NE5532 (same pinout). Short the inputs to ground through 100 ohms and listen to each output through a small amp: the 5532 should hiss less. Then raise the input resistor to 1 megohm and measure the DC at each output with a meter: the 5532's bias current makes far more offset. In Q Amp you can switch an op-amp's part number and hear the gain-bandwidth change.",
+  "mistakes": [
+    "Low voltage noise doesn't mean low noise everywhere: with a high source impedance, current noise dominates and a JFET op-amp is quieter.",
+    "Same pinout is not same behaviour: dropping a 5532 into a pedal's TL072 socket can load the input, add offset and drain the battery faster.",
+    "The input diodes don't make it a good comparator; driving the inputs far apart pulls current through them.",
+    "The NE5534 is not just a single 5532: it needs a compensation capacitor to be stable at low gains."
+  ],
+  "examples": ["NE5532", "NE5532A", "SA5532", "NE5534", "NJM2068", "LM4562", "OPA2134", "TL072"],
+  "needs": ["op-amp", "bjt", "thermal-noise", "tl072"],
+  "lessons": ["op-amp", "buffers-gain", "bjt", "decibels"],
+  "sources": [
+    { "title": "Texas Instruments: NE5532 product page and datasheet", "href": "https://www.ti.com/product/NE5532" },
+    { "title": "Wikipedia: Johnson-Nyquist noise", "href": "https://en.wikipedia.org/wiki/Johnson%E2%80%93Nyquist_noise" },
+    { "title": "Wikipedia: Operational amplifier", "href": "https://en.wikipedia.org/wiki/Operational_amplifier" }
+  ]
+}

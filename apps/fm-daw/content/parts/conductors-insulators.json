@@ -1,0 +1,47 @@
+{
+  "id": "conductors-insulators",
+  "name": "Conductors, insulators and resistivity",
+  "kind": "idea",
+  "unit": "physics",
+  "level": "intro",
+  "nephew": "A copper wire is like a hallway full of loose marbles: push one end and they all shuffle along. Plastic is like a hallway where every marble is glued to the floor. Electricity flows easily where the electrons are loose and barely at all where they are stuck.",
+  "pitch": "Resistivity spans a wider range than almost any other property in nature, more than 25 powers of ten from copper to PTFE, and band theory explains it. This entry turns that into practical numbers: how thick a wire must be, why insulation works, and why metals and semiconductors react oppositely to heat.",
+  "how": [
+    "Resistance depends on the shape of a piece and on what it is made of. The material part is the resistivity, rho, in ohm metres. A wire of length L and cross-section A has R = rho L / A: twice as long, twice the resistance; twice as thick in area, half.",
+    "In a metal, about one electron per atom is free to roam, which for copper means about 8.5 x 10^28 free electrons per cubic metre. An electric field nudges them all in one direction. They keep bumping into vibrating atoms and impurities, which turns some of their energy into heat. That bumping is resistance.",
+    "Heat a metal and its atoms vibrate harder, so electrons bump more often and resistance rises. For copper it rises about 0.39 percent per degree Celsius. That is why a lamp filament draws a big surge when cold and why a speaker's voice coil resistance climbs as it heats up under loud music, a loss called power compression.",
+    "In an insulator every electron is held in a full band with a large gap above it, so there are essentially no free carriers. Resistivities of 10^12 ohm metres or more are normal; PTFE and good glass go much higher. Insulators do still fail: give them a strong enough field and electrons are torn loose in an avalanche, which is breakdown. That sets every cable and capacitor's voltage rating.",
+    "Semiconductors sit in between and behave the other way round with heat: warmth lifts more electrons across their small gap, so resistance falls. A thermistor uses this on purpose. Pure silicon is a poor conductor, but adding one dopant atom per million or so cuts its resistivity by many orders of magnitude, which is what makes it useful.",
+    "Conductance is the reverse of resistance, G = 1 / R, measured in siemens, and conductivity is the reverse of resistivity. Silver is the best ordinary conductor, copper close behind, aluminium about 1.6 times worse than copper but lighter and cheaper. Gold is used on connectors because it doesn't tarnish, not because it conducts better."
+  ],
+  "numbers": [
+    { "what": "Copper resistivity", "value": "1.68 x 10^-8 ohm m", "note": "at 20 C" },
+    { "what": "Silver resistivity", "value": "1.59 x 10^-8 ohm m" },
+    { "what": "Aluminium resistivity", "value": "2.65 x 10^-8 ohm m" },
+    { "what": "Copper temperature coefficient", "value": "+0.39 % per C" },
+    { "what": "Pure silicon resistivity", "value": "about 2.3 x 10^3 ohm m", "note": "at room temperature; doping lowers it hugely" },
+    { "what": "Glass resistivity", "value": "about 10^10 to 10^14 ohm m" },
+    { "what": "1 m of 1 mm^2 copper wire", "value": "about 17 milliohms" }
+  ],
+  "maths": [
+    { "name": "Resistance of a wire", "formula": "R = rho L / A", "means": "rho is resistivity in ohm metres, L length in metres, A cross-section area in square metres. 10 m of 1 mm^2 copper is about 0.17 ohms." },
+    { "name": "Temperature change", "formula": "R = R0 (1 + alpha (T - T0))", "means": "For a metal, resistance R at temperature T, from R0 at T0. alpha for copper is about 0.0039 per degree." },
+    { "name": "Conductance", "formula": "G = 1 / R", "means": "How easily current flows, in siemens. Parallel conductances simply add." }
+  ],
+  "sound": "Speaker cables, voice coils and transformer windings are copper because of its low resistivity; thin cable on a long run wastes power and loosens the amp's grip on the cone. Insulation sets how close the high-voltage parts of a tube amp can sit, and the same warming that raises a voice coil's resistance under heavy playing is why loud speakers compress.",
+  "lab": "With a multimeter on ohms, measure a 1 m length of thin hook-up wire (you'll likely read near zero: the meter's lead resistance is bigger, so short the leads first and subtract). Draw a thick pencil line on paper and measure it, then make it twice as long and twice as wide and compare with R = rho L / A. Measure a 10 kilohm NTC thermistor, warm it in your hand and watch it fall, then do the same with a small lamp bulb and watch it rise.",
+  "mistakes": [
+    "Electricity doesn't flow on the surface of a wire at DC; current uses the whole cross-section (only at high frequency does it crowd to the surface).",
+    "Insulators are not perfect; they leak a tiny current and fail by breakdown above their rated field.",
+    "Water itself is a poor conductor; it is the dissolved salts in tap water and sweat that make it dangerous.",
+    "Gold plating isn't there for better conduction; gold is a worse conductor than copper or silver but it doesn't corrode."
+  ],
+  "examples": ["Enamelled copper magnet wire", "PTFE-insulated hook-up wire", "10 kilohm NTC thermistor"],
+  "needs": ["energy-bands", "charge-and-field"],
+  "lessons": ["bands", "ohms-law", "voltage-current"],
+  "sources": [
+    { "title": "OpenStax University Physics 2, chapter 9: Current and Resistance", "href": "https://openstax.org/books/university-physics-volume-2/pages/9-introduction" },
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 1: Conductor size", "href": "https://www.allaboutcircuits.com/textbook/direct-current/chpt-12/conductor-size/" },
+    { "title": "Wikipedia: Electrical resistivity and conductivity", "href": "https://en.wikipedia.org/wiki/Electrical_resistivity_and_conductivity" }
+  ]
+}
