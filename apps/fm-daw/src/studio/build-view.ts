@@ -54,6 +54,7 @@ function crowdModel(crowd: Crowd, half: number): THREE.Group {
   const mid = crowd.points.reduce((t, p) => [t[0] + p[0] / crowd.points.length, t[1] + p[1] / crowd.points.length], [0, 0]);
   label.position.set(mid[0]!, 0.5, mid[1]!); label.scale.set(half, half / 8, 1); label.renderOrder = 2;
   g.add(wash, edge, label);
+  g.userData.overlay = true;
   return g;
 }
 /** A wall in what it's made of: drywall and plaster are painted (the sound table's drywall colour is the board's own grey). */
@@ -249,7 +250,7 @@ export class BuildView {
     if (this.heatMap) {
       const tex = this.heatTex = new THREE.CanvasTexture(this.heatMap); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.LinearFilter;
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.8, depthWrite: false }));
-      m.position.y = 0.012; m.renderOrder = 1; this.root.add(m);
+      m.position.y = 0.012; m.renderOrder = 1; m.userData.overlay = true; this.root.add(m);
     }
     // out of doors there are no walls: the rugs stand on the sand instead
     if (room.outdoor) {
@@ -457,6 +458,21 @@ export class BuildView {
     this.renderer.setSize(prev.x, prev.y, false);
     this.draw();
     return url;
+  }
+
+  /** What is built, as GLB bytes, for Blender, a CAD tool, a game engine or a VR viewer: the floor, walls, stage, stacks and
+   *  gear, without the builder's own marks (the grid, outlines, the crowd's floor, the coverage map). */
+  async glb(): Promise<ArrayBuffer> {
+    const hidden: THREE.Object3D[] = [];
+    this.root.traverse((o) => {
+      const mark = o.userData.overlay === true || (o as THREE.Line).isLine === true || (o as THREE.Sprite).isSprite === true;
+      if (mark && o.visible) { o.visible = false; hidden.push(o); }
+    });
+    try {
+      return await (await import("@rustybuns/models/glb")).toGlb(this.root);
+    } finally {
+      for (const o of hidden) o.visible = true;
+    }
   }
 
   private resize() {

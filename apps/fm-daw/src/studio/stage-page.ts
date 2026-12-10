@@ -8,6 +8,7 @@
 // builder's edits (builder.ts). `window.qstage` is the harness: state() and screen(x, z).
 import "./stage.css";
 import { esc } from "@rustybuns/util";
+import { arr, check, num, obj, or } from "@rustybuns/util/guard";
 import { floorStats, gear, stackRows, SYSTEMS, type Row } from "@rustybuns/gear";
 import * as THREE from "three";
 import { Edit, edit } from "./builder.ts";
@@ -45,6 +46,7 @@ const ICON = {
   history: icon(`<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>`),
   test: icon(`<path d="M11 4.7 6.9 8.4H4a1 1 0 0 0-1 1v5.2a1 1 0 0 0 1 1h2.9l4.1 3.7z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 5.6a10 10 0 0 1 0 12.8"/>`),
   lock: icon(`<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>`),
+  download: icon(`<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>`),
   x: icon(`<path d="M18 6 6 18"/><path d="m6 6 12 12"/>`),
   left: icon(`<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>`),
   right: icon(`<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>`),
@@ -55,6 +57,8 @@ const ICON = {
 };
 const button = (act: string, words: string, glyph = "", cls = "", off = false) =>
   `<button type="button" class="sb-btn ${cls}" data-act="${act}" aria-label="${esc(words)}" title="${esc(words)}"${off ? " disabled" : ""}>${glyph}<span>${esc(words)}</span></button>`;
+/** The parts of a GLB the harness counts: its meshes, and how many of their primitives draw lines (glTF modes 1 to 3). */
+const GlbParts = obj({ meshes: or(arr(obj({ primitives: arr(obj({ mode: or(num(0, 6), 4) }), 100_000) }), 100_000), []) });
 const boxName = (id: string) => { const w = gear(id).what; return w[0]!.toUpperCase() + w.slice(1); };
 const when = (at: number) => new Date(at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const rowsOf = (def: StudioDef, i = 0): Row[] => { const st = stacksOf(def)[i]; return st ? stackRows(roomRig(def), st).map((r) => ({ ...r })) : []; };
@@ -176,7 +180,7 @@ export function mountStage(deps: StageDeps) {
     const b = openBuild(store)!, stacks = stacksOf(def).length, crowd = crowdZone(def);
     const ready = !!def.stage && stacks > 0;
     q(".sb-bar").innerHTML = `${button("menu", "New or old", ICON.plus, "sb-plus")}<strong>${esc(arenaWords(def).replace(/^./, (c) => c.toUpperCase()))}</strong><span class="sb-gap"></span>
-      ${button("undo", "Undo", ICON.undo, "", b.saves.length < 2)}${button("history", "History", ICON.history)}${button("test", "Test it", ICON.test, test ? "sb-on" : "", !ready)}${button("lock", "Lock in", ICON.lock, "sb-go", !ready)}${button("close", "Close", ICON.x, "sb-icon")}`;
+      ${button("undo", "Undo", ICON.undo, "", b.saves.length < 2)}${button("history", "History", ICON.history)}${button("glb", "GLB", ICON.download)}${button("test", "Test it", ICON.test, test ? "sb-on" : "", !ready)}${button("lock", "Lock in", ICON.lock, "sb-go", !ready)}${button("close", "Close", ICON.x, "sb-icon")}`;
     const place = q(".sb-place");
     place.hidden = !placing;
     if (placing) {
@@ -373,6 +377,15 @@ export function mountStage(deps: StageDeps) {
     show();
   }
 
+  /** The build as it stands, as a GLB named after it, saved unless `save` is false. */
+  async function saveBuild(save = true): Promise<{ name: string; bytes: ArrayBuffer } | null> {
+    const view = deps.view(), b = openBuild(store);
+    if (!view || !b) return null;
+    const bytes = await view.glb(), name = `${(b.name || "stage-build").replace(/[^\w-]+/g, "-").toLowerCase()}.glb`;
+    if (save) await (await import("@rustybuns/models/glb")).saveGlb(bytes, name);
+    return { name, bytes };
+  }
+
   function history() {
     const saves = openBuild(store)!.saves;
     open(`<h2>History</h2><ul class="sb-list">${saves.map((s, i) => [s, i] as const).reverse().map(([s, i]) => `<li><div><b>${esc(s.note)}</b><span>${esc(when(s.at))}</span></div>${i === saves.length - 1 ? `<span class="sb-now">now</span>` : `<button type="button" class="sb-btn" data-roll="${i}">Back to this</button>`}</li>`).join("")}</ul>`);
@@ -415,6 +428,7 @@ export function mountStage(deps: StageDeps) {
       case "drop": if (order) { store = { ...store, orders: store.orders.filter((o) => o !== order) }; persist(); old(); } return;
       case "undo": undo(); return;
       case "history": history(); return;
+      case "glb": void saveBuild(); return;
       case "test": {
         if (test) { endTest(); show(); return; }
         const map = floorMap(def!);
@@ -593,6 +607,14 @@ export function mountStage(deps: StageDeps) {
           test: test ? { ref: +test.map.ref.toFixed(1), spot: test.spot, listening: !!sound, heard: sound?.pa.state() ?? null, measure: measure?.state() ?? null } : null,
           orders: store.orders.map((o) => ({ name: o.name, stacks: stacksOf(o.def).length })),
         };
+      },
+      /** The build as the GLB button saves it, without the download. */
+      glb: async () => {
+        const out = await saveBuild(false);
+        if (!out) return null;
+        const head = new DataView(out.bytes), json = new TextDecoder().decode(new Uint8Array(out.bytes, 20, head.getUint32(12, true)));
+        const parts = check(GlbParts, JSON.parse(json)), prims = parts?.meshes.flatMap((m) => m.primitives) ?? [];
+        return { name: out.name, magic: new TextDecoder().decode(new Uint8Array(out.bytes, 0, 4)), meshes: parts?.meshes.length ?? 0, lines: prims.filter((p) => p.mode >= 1 && p.mode <= 3).length };
       },
       /** Where on the page the floor point (x, z) is, for a press there. */
       screen: (x: number, z: number): [number, number] => {
