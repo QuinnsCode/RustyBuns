@@ -19,7 +19,7 @@
     { "what": "Supply range", "value": "10 to 30 V total (classic); 4.5 to 40 V (TL072H)", "note": "pedals run it on 9 V, just below the classic die's recommended minimum" },
     { "what": "Gain-bandwidth product", "value": "3 MHz", "note": "classic die; 5.25 MHz on TL072H. Q Amp's solver uses 3 MHz" },
     { "what": "Open-loop gain", "value": "200 V/mV typ (about 106 dB)", "note": "Q Amp's solver uses 2 x 10^5" },
-    { "what": "Slew rate", "value": "about 13 to 20 V/us", "note": "older sheets say 13, TI's 2025 sheet 20 typical" },
+    { "what": "Slew rate", "value": "about 13 to 20 V/us", "note": "13 on classic sheets, 20 typical on TI's current sheet" },
     { "what": "Input noise", "value": "18 nV per root Hz at 1 kHz", "note": "classic die" },
     { "what": "Input bias current", "value": "about 65 pA typ", "note": "JFET gates, at room temperature" },
     { "what": "Input resistance", "value": "about 10^12 ohms" },

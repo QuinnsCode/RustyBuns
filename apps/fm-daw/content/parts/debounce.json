@@ -19,11 +19,11 @@
     { "what": "Example RC", "value": "10 kilohm x 1 uF = 10 ms" },
     { "what": "Firmware sampling period", "value": "1 to 5 ms" },
     { "what": "Lockout after a detected press", "value": "20 to 50 ms" },
-    { "what": "74HC14 hysteresis", "value": "about 1 V at 5 V", "note": "upper threshold near 2.7 V, lower near 1.8 V at 4.5 V" }
+    { "what": "74HC14 hysteresis", "value": "about 0.9 V at 4.5 V", "note": "upper threshold about 2.5 V, lower about 1.6 V, typical" }
   ],
   "maths": [
     { "name": "Time constant", "formula": "tau = R C", "means": "Choose tau longer than the worst bounce so the capacitor voltage can't follow the chatter." },
-    { "name": "Time to reach a threshold", "formula": "t = R C ln(Vcc / (Vcc - V_T))", "means": "How long a capacitor charging from 0 V toward Vcc takes to reach threshold V_T. With tau = 10 ms, Vcc = 5 V and V_T = 2.7 V, about 7.8 ms." },
+    { "name": "Time to reach a threshold", "formula": "t = R C ln(Vcc / (Vcc - V_T))", "means": "How long a capacitor charging from 0 V toward Vcc takes to reach threshold V_T. With tau = 10 ms, Vcc = 5 V and V_T = 2.5 V, about 6.9 ms." },
     { "name": "Matching samples needed", "formula": "N = settle time / sample period", "means": "With 2 ms sampling and up to 10 ms of bounce, insist on about five equal readings in a row." }
   ],
   "sound": "Every button between a musician and a sound needs debouncing: a drum machine's step keys, tap-tempo and preset footswitches on pedals, the pads of a MIDI controller and the encoders on a synth. Poor debouncing shows up as double triggers and jumpy parameters; too much shows up as lag, which drummers feel immediately.",

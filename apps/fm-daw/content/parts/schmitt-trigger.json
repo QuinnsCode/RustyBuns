@@ -17,7 +17,7 @@
   ],
   "numbers": [
     { "what": "Thresholds, Vsat 4 V, R1 100 kilohm, R2 10 kilohm", "value": "about plus and minus 0.36 V", "note": "inverting, split supply" },
-    { "what": "74HC14 hysteresis at 4.5 V supply", "value": "roughly 0.4 to 1.4 V", "note": "varies from chip to chip" },
+    { "what": "74HC14 hysteresis at 4.5 V supply", "value": "about 0.9 V typical", "note": "0.4 to 2.1 V from chip to chip; thresholds about 2.5 V rising, 1.6 V falling" },
     { "what": "Inverters in a 74HC14 or CD40106", "value": "6" },
     { "what": "Typical switch bounce", "value": "a millisecond or so", "note": "some switches longer" }
   ],

@@ -24,7 +24,7 @@
     { "what": "Supply", "value": "plus or minus 5 to 15 V recommended", "note": "plus or minus 22 V absolute maximum" },
     { "what": "Input bias current", "value": "200 nA typ, 800 nA max" },
     { "what": "Output swing", "value": "about plus or minus 12 to 13 V on 15 V rails" },
-    { "what": "Supply current", "value": "about 8 mA typ for both, 16 mA max" }
+    { "what": "Supply current", "value": "about 6 to 8 mA typ for both, 16 mA max", "note": "TI's current sheet 6, older sheets 8" }
   ],
   "maths": [
     { "name": "Noise of a resistor", "formula": "en = square root of (4 k T R)", "means": "k is Boltzmann's constant, T the temperature in kelvin, R in ohms. A 1 kilohm resistor makes about 4 nV per root hertz: about as much as the 5532 itself." },
