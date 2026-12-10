@@ -1,7 +1,7 @@
 // Meeting the side of a kit piece: coming down beside it rolls on along it (#6114 round 6); flying square into it fast throws the rider (round 7).
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { holdOf } from "../src/agent.ts";
-import { DT, IDLE, kmh, start, step } from "../src/sim.ts";
+import { DT, IDLE, start, step } from "../src/sim.ts";
 import { level } from "./parks.ts";
 
 setDefaultTimeout(60_000);
