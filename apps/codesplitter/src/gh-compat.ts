@@ -57,8 +57,8 @@ export async function ciTokenRoutes(req: Request, env: Env, p: string[], owner: 
     if (!label) return tagged("BadInput", "label: which CI it's for, like jenkins");
     const days = b.days ?? CI_TOKEN_DAYS;
     if (typeof days !== "number" || !Number.isInteger(days) || days < 1 || days > MAX_DAYS) return tagged("BadInput", `days: 1 to ${MAX_DAYS}`);
-    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM ci_tokens WHERE owner = ? AND repo = ?").bind(owner, repo).first();
-    if ((n?.n as number ?? 0) >= MAX_TOKENS) return tagged("TooManyCiTokens", `at most ${MAX_TOKENS} CI tokens a repo: revoke one first`);
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM ci_tokens WHERE owner = ? AND repo = ?").bind(owner, repo).first<{ n: number }>();
+    if ((n?.n ?? 0) >= MAX_TOKENS) return tagged("TooManyCiTokens", `at most ${MAX_TOKENS} CI tokens a repo: revoke one first`);
     const secret = "csci_" + b64url(crypto.getRandomValues(new Uint8Array(32)));
     const now = Date.now();
     const t = { id: crypto.randomUUID().slice(0, 8), label, last4: secret.slice(-4), created_by: user, created_at: now, expires_at: now + days * DAY };
@@ -88,9 +88,9 @@ async function ciToken(req: Request, env: Env, owner: string, repo: string) {
 
 /** The ref a sha belongs to: the one its runs are on, or it went upstream from, else main. */
 async function refOf(env: Env, owner: string, repo: string, sha: string) {
-  const run = await env.DB.prepare("SELECT ref FROM check_runs WHERE owner = ? AND repo = ? AND sha = ? ORDER BY id DESC LIMIT 1").bind(owner, repo, sha).first();
-  const watch = run ? null : await env.DB.prepare("SELECT ref FROM check_watches WHERE owner = ? AND repo = ? AND sha = ?").bind(owner, repo, sha).first();
-  if (run || watch) return (run?.ref ?? watch?.ref) as string;
+  const run = await env.DB.prepare("SELECT ref FROM check_runs WHERE owner = ? AND repo = ? AND sha = ? ORDER BY id DESC LIMIT 1").bind(owner, repo, sha).first<{ ref: string }>();
+  const hit = run ?? await env.DB.prepare("SELECT ref FROM check_watches WHERE owner = ? AND repo = ? AND sha = ?").bind(owner, repo, sha).first<{ ref: string }>();
+  if (hit) return hit.ref;
   // Main's tip is main's. A sha the repo has never shown is filed under itself, so it can't pass for main's newest commit
   // and hide the real one's runs; `commits/:sha/status` still reads it back.
   return sha === await headOf(env, owner, repo, "main") ? "main" : sha;

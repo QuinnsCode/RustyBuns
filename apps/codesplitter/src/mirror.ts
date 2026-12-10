@@ -245,7 +245,7 @@ export type Truth = typeof TRUTHS[number];
 
 /** Where `owner` says git truth lives (users.git_truth): whose side a sync takes when nobody picked. */
 async function truthOf(env: Env, owner: string): Promise<Truth> {
-  const u = await env.DB.prepare("SELECT git_truth FROM users WHERE name = ?").bind(owner).first();
+  const u = await env.DB.prepare("SELECT git_truth FROM users WHERE name = ?").bind(owner).first<{ git_truth: string | null }>();
   const t = u?.git_truth;
   return TRUTHS.includes(t as Truth) ? t as Truth : "ask";
 }

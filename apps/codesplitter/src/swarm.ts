@@ -73,8 +73,8 @@ export async function planSwarm(env: Env & { LEVEL_DIGS: NonNullable<Env["LEVEL_
 
 /** Is the level still being dug at `sha`? A part from an older dig has nothing left to do. */
 async function current(env: Env, slug: string, sha: string) {
-  const row = await env.DB.prepare("SELECT status, commit_hash, parts FROM levels WHERE slug = ?").bind(slug).first();
-  return row && row.commit_hash === sha && (row.status === "importing" || row.status === "assembling") ? (row.parts as number) : null;
+  const row = await env.DB.prepare("SELECT status, commit_hash, parts FROM levels WHERE slug = ?").bind(slug).first<{ status: string; commit_hash: string | null; parts: number }>();
+  return row && row.commit_hash === sha && (row.status === "importing" || row.status === "assembling") ? row.parts : null;
 }
 
 /** Fetch one part's files, write its chunk and its entries; the last part in assembles the level. */
@@ -104,8 +104,8 @@ export async function digPart(env: Env, bucket: R2Like, slug: string, repo: stri
   if (offset) await bucket.put(chunkKey(slug, part.sha, part.n), new Blob(kept as BlobPart[]));
   await env.DB.prepare("INSERT OR REPLACE INTO level_parts (slug, sha, n, files) VALUES (?, ?, ?, ?)").bind(slug, part.sha, part.n, JSON.stringify(files)).run();
 
-  const done = await env.DB.prepare("SELECT count(*) AS n FROM level_parts WHERE slug = ? AND sha = ? AND n >= 0").bind(slug, part.sha).first();
-  if ((done?.n as number) >= parts) await assemble(env, slug, part.sha);
+  const done = await env.DB.prepare("SELECT count(*) AS n FROM level_parts WHERE slug = ? AND sha = ? AND n >= 0").bind(slug, part.sha).first<{ n: number }>();
+  if ((done?.n ?? 0) >= parts) await assemble(env, slug, part.sha);
 }
 
 /** Every part is in: write the level's trees and open it. Safe to run twice. */
@@ -118,6 +118,6 @@ async function assemble(env: Env, slug: string, sha: string) {
 
 /** How far along a swarm dig is: parts in, of how many. */
 export async function progress(env: Env, slug: string, sha: string, parts: number) {
-  const done = await env.DB.prepare("SELECT count(*) AS n FROM level_parts WHERE slug = ? AND sha = ? AND n >= 0").bind(slug, sha).first();
-  return { done: (done?.n as number) ?? 0, of: parts };
+  const done = await env.DB.prepare("SELECT count(*) AS n FROM level_parts WHERE slug = ? AND sha = ? AND n >= 0").bind(slug, sha).first<{ n: number }>();
+  return { done: done?.n ?? 0, of: parts };
 }
