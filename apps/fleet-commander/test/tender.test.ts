@@ -6,7 +6,7 @@ import { brains } from "../src/sim/ai.ts";
 import { quick } from "../src/sim/scenarios.ts";
 import { CRAFT, HULL, TENDER, addWing, alive, callTender, flagship, step, type World } from "../src/sim/world.ts";
 
-setDefaultTimeout(60_000);
+setDefaultTimeout(30_000);
 
 const run = (w: World, seconds: number, until: () => boolean = () => false) => {
   for (let i = 0; i < seconds * 10 && !w.outcome && !until(); i++) step(w, brains);
