@@ -55,6 +55,13 @@ watch off their rally on the next wait) or **rescue the Steadfast** (a destroyer
 engines out, and four Lumidian corvettes closing; break them and she sails with you from the next system on, at the hull
 she has left). About two minutes each, seeded. `src/chase/mission.ts`; test: `test/mission.test.ts`.
 
+**Reach:** every hull wears its reach on the table as thin rings in its side's fire colour: its guns (`gunRange`), its
+point defence and, in the fog, its sensors; faint on every hull, bright on the ones you pick, and a picked wing shows
+its guns' reach (`reachRings` in `src/view/scene.ts`). Between systems the refit screen has a sight per hull (the
+Relentless, the Anchor and every prize) with three pips: each press buys a reach tier, 12% more gun range from the next
+battle on (`REACH`, `Ship.reach`, `buyReach` in `src/chase/campaign.ts`), and costs a watch on their clock (they rally
+and patch the carrier, as if you had waited one more). Test: `test/reach.test.ts`.
+
 **The Core** is the last system, and its own three phases: **the line** (thrown up in a hurry, with no picket to warn
 it), **the Speaker** (the Speaker's flagship in an anchorage: not caught, the chase is lost) and **the Director**. Mid
 battle the Director drops in by the star in the *Sovereign* dreadnought and orders a close pass, for the show. The
