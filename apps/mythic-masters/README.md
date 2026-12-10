@@ -166,6 +166,8 @@ The same sheet holds the fighter, written by hand from the legend: its archetype
 
 **Dossiers.** [`docs/dossiers/`](docs/dossiers/README.md) holds one page per cryptid: who it is, where you meet it, its stats and moves, every file it owns (sheet, model, rig, card art, references, shots) and what it still lacks. `bun run dossier` writes them all from the roster and the files; `bun run dossier --check` fails if any beast doesn't start up (sheet guard, GLB opens, rig finds its feet, two of it fight two seconds without a NaN).
 
+**Lore corpus.** `content/lore/<id>.json` holds each cryptid's papers: the real tale with its sources, and documents in the voices of the people who chase it (Office files, Institute notes, Lamplighter logs, Underkin songs, Deepcut memos, society letters, Gary's tapes), with Wikimedia Commons pictures under free licences, credited. The shape is `src/lore/corpus.ts`. Two groups live under the ground in each region's cave: the Underkin, friendly cave folk who hide cryptids, and the Deepcut Company, a mining outfit clearing them off a humming seam. Their bible is [docs/UNDERGROUND.md](docs/UNDERGROUND.md), and their thread is the `under-roads` arc in `content/story.json`. `bun scripts/lore.ts` checks every file and writes the scorecard [docs/LORE.md](docs/LORE.md) (`--photos` fills credits from Commons, `--find "<words>"` lists free pictures, `--fetch <dir>` saves them to look at; never commit them).
+
 ## The name
 
 No game and no US trademark, live or dead, is called Mythic Master, Mythic Masters or Wildclash (checked 2026-11-04 on

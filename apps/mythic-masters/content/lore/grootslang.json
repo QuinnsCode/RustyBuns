@@ -1,0 +1,77 @@
+{
+  "id": "grootslang",
+  "fate": "tested",
+  "cave": {
+    "region": "southern-africa",
+    "how": "Its hole in the Richtersveld is Deepcut's biggest works over the sea. The longest under-road from the Ozark show cave comes up near it."
+  },
+  "docs": [
+    {
+      "id": "wonder-hole-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Richtersveld tellers",
+      "title": "The great snake in the diamond hole",
+      "when": "Told in the Richtersveld; written down in the 20th century",
+      "text": "Long ago, the tale goes, the first great beasts were made too strong: elephants with the bodies of snakes. The makers split them into elephants and snakes, and one escaped whole. That one is the grootslang, the great snake, and it lives in a deep hole or cave in the Richtersveld of the far Northern Cape, sometimes called the Wonder Hole. The hole is said to be full of diamonds, and the grootslang lures greedy people in with them. We found no early written source; the tale is told and retold in travel writing.",
+      "sources": [
+        "Richtersveld oral tradition, as retold in 20th-century South African travel writing; no early written source found"
+      ]
+    },
+    {
+      "id": "seam-27",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Dr. Hesper Lusk",
+      "title": "Assay sheet, unit G-1",
+      "when": "Southern works, year four",
+      "text": "Unit G-1. Length: not measured. Unit does not leave the seam. The seam here is not thin. The seam here is the floor of the hole. Diamonds are a by-product. Test: crews remove one diamond a day. Unit takes one crew member a week. CAUTION: Rate is not acceptable. Revised test: crews remove no diamonds. Unit takes no crews. Conclusion: unit is not guarding the diamonds. Unit is guarding the seam."
+    },
+    {
+      "id": "long-road",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Mossback Ode",
+      "title": "The long road's end",
+      "when": "Sung only by the oldest",
+      "text": "Behind the howl and under the sea,\nthe road gets warm and the walls get bright.\nAt the end of it, the great snake lies\nwith its trunk on the warm and its tail in the light.\nThe company digs at its door every day.\nThe snake does not move. The snake does not need to.\nWe do not count it. It counts us."
+    },
+    {
+      "id": "pruitt-second-map",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Pruitt, surveyor",
+      "title": "Second map, sheet 27",
+      "when": "Not filed",
+      "text": "Sheet 27. Every seam I have surveyed runs this way. Seam 1, Seam 2, Seam 4, Seam 7, the show cave. They all slope down to here. If I lay the sheets end to end the seams are one seam. The company calls this the southern works. The snake is lying across the widest part. I am not filing this sheet. I am giving it to the candle kid."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Wildflowers-Richtersveld-PICT2449.jpg",
+      "what": "Spring flowers in the Richtersveld, Northern Cape",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Wildflowers-Richtersveld-PICT2449.jpg",
+      "artist": "Winfried Bruenken",
+      "license": "CC BY-SA 2.5"
+    },
+    {
+      "file": "File:Pachypodium namaquanum PICT2653.jpg",
+      "what": "Halfmens trees on a rocky slope in the Richtersveld",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Pachypodium_namaquanum_PICT2653.jpg",
+      "artist": "Winfried Bruenken",
+      "license": "CC BY-SA 2.5"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "The southern works dig at its hole; Dr. Lusk finds it guards the seam, not the diamonds."
+    },
+    {
+      "org": "underkin",
+      "how": "The end of their longest road. They do not count it."
+    }
+  ]
+}

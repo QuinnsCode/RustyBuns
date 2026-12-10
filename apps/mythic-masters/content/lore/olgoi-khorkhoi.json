@@ -1,0 +1,68 @@
+{
+  "id": "olgoi-khorkhoi",
+  "fate": "unknown",
+  "cave": {
+    "region": "mongolia-and-siberia",
+    "how": "Deepcut's dune works in the Gobi lose a drill rig a season. Nobody under the ground goes there; the Underkin say the sand is a road that eats roads."
+  },
+  "docs": [
+    {
+      "id": "andrews-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Gobi herders",
+      "title": "The intestine worm",
+      "when": "Told in the Gobi; written down in 1926",
+      "text": "Herders in the southern Gobi tell of the olgoi-khorkhoi, the intestine worm: a fat red worm about as long as a man's arm that lives under the sand and comes up in the hottest months, after rain. It is said to kill at a distance, by spitting poison or by something like lightning. The American explorer Roy Chapman Andrews wrote that Mongolian officials asked him to catch one on his expeditions of the 1920s. He never saw one.",
+      "sources": [
+        "Roy Chapman Andrews, On the Trail of Ancient Man (1926)"
+      ]
+    },
+    {
+      "id": "rig-loss",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Site office, dune works",
+      "title": "Equipment loss, rig 3",
+      "when": "June, after rain",
+      "text": "Rig 3 lost at 1400. Crew report: the sand moved toward the rig in a line. The line was red at one end. A flash came from the line. Rig 3 electrics failed. Crew withdrew on foot. Overburden: not seen, not counted, not cleared. CAUTION: Dune works stop in June and July from this year. Dr. Lusk requests a live unit. Request denied by the Site Director."
+    },
+    {
+      "id": "sand-road",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Granny Tallow",
+      "title": "The road that eats roads",
+      "when": "A warning, sung to children",
+      "text": "Under the rock there are roads, and we walk them.\nUnder the sand there is a road, and it walks.\nIt goes where it likes and it eats what it meets,\nrigs and rails and company men.\nIt does not hate the company. It does not know them.\nDo not go there. Do not count it. It is not ours."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Khongoryn Els 05.jpg",
+      "what": "The singing dunes of Khongoryn Els in the southern Gobi",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Khongoryn_Els_05.jpg",
+      "artist": "Bernard Gagnon",
+      "license": "CC0"
+    },
+    {
+      "file": "File:Camels at Khongoryn Els 01.jpg",
+      "what": "Camels below the Khongoryn Els dunes",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Camels_at_Khongoryn_Els_01.jpg",
+      "artist": "Bernard Gagnon",
+      "license": "CC0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Loses a rig a season at the dune works and stops work in June and July."
+    },
+    {
+      "org": "underkin",
+      "how": "A road that eats roads: the one place they warn their children off."
+    }
+  ]
+}
