@@ -573,3 +573,30 @@ test("the ushi-oni walks on tripods; a serpent waves and a worm pushes; a roc be
   for (const id of SHEETS.keys()) if (!quadOf(id) && !bipedOf(id) && !wingedOf(id) && !leglessOf(id) && id !== "ushi-oni") left.push(id);
   expect(left.sort()).toEqual(["agropelter", "fur-bearing-trout", "jackalope", "sasquatch"]);
 }, 30_000);
+
+// #7222: feet were planted further ahead and behind than the leg reaches, so the solver dragged them along the ground.
+// The jackalope's legs all hang from one joint and hold a foot down in far less room than their bones' length says.
+test("a walking jackalope's feet stay put on the ground while they bear weight", async () => {
+  const c = ROSTER.find((x) => x.id === "jackalope")!;
+  const p = new Puppet(await beast(c.id), body(c), c.archetype);
+  const f = newMatch(c, c).f[0], h = body(c).height, v = f.b.topSpeed * 0.35;
+  f.pos = { x: 0, y: 0, z: 0 }; f.vel = { x: 0, y: 0, z: 0 }; f.yaw = 0; f.onGround = true;
+  for (let i = 0; i < 30; i++) p.update(f, 1 / 60, i);
+  f.vel = { x: v, y: 0, z: 0 };
+  // how far each foot travels along the ground from the frame after it touches down until it lifts
+  let worst = 0;
+  const down: (THREE.Vector3 | null)[] = p.feetWorld().map(() => null);
+  for (let i = 30; i < 330; i++) {
+    f.pos.x += v / 60;
+    p.update(f, 1 / 60, i);
+    if (i < 90) continue;
+    for (const [k, q] of p.feetWorld().entries()) {
+      if (q.y > 0.03 * h) { down[k] = null; continue; }
+      const at = down[k];
+      if (at) worst = Math.max(worst, Math.hypot(q.x - at.x, q.z - at.z));
+      else down[k] = q.clone();
+    }
+  }
+  // it was half its height; a little catch-up as a quick foot lands is left
+  expect(worst / h).toBeLessThan(0.25);
+}, 30_000);
