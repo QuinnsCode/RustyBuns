@@ -37,7 +37,7 @@ type App = {
 };
 
 import { shard } from "../apps/codesplitter/scripts/ester.ts";
-import { check, num, obj, opt, rec, str } from "../packages/util/src/guard.ts";
+import { check, num, obj, opt, raw, rec, str } from "../packages/util/src/guard.ts";
 import { readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { appDir, appDirs, appOf, upFrom } from "./app-dirs.ts";
@@ -377,7 +377,7 @@ async function rowChanges(base: string): Promise<Set<string> | "all"> {
 // Root package.json edits to its scripts or version can't break an app; anything else (dependencies,
 // overrides, patches, workspaces) can.
 async function rootDepsChanged(base: string): Promise<boolean> {
-  const strip = (txt: string) => { try { const { scripts, version, ...rest } = JSON.parse(txt); return JSON.stringify(rest); } catch { return txt; } };
+  const strip = (txt: string) => { try { const { scripts, version, ...rest } = check(rec(raw), JSON.parse(txt)) ?? {}; return JSON.stringify(rest); } catch { return txt; } };
   const mb = (await Bun.$`git merge-base ${base} HEAD`.quiet().nothrow().text()).trim() || base;
   const before = await Bun.$`git show ${mb}:package.json`.quiet().nothrow().text();
   return strip(before) !== strip(await Bun.file("package.json").text());

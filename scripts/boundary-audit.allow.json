@@ -23,10 +23,5 @@
   "packages/cms/src/locale.ts": 3,
   "packages/ports/src/index.ts": 1,
   "packages/shell-bun/src/bindings/kv.ts": 1,
-  "packages/shell-bun/src/bindings/storage.ts": 1,
-  "scripts/chrome.ts": 1,
-  "scripts/ci-apps.ts": 1,
-  "scripts/trial-flags.ts": 1,
-  "scripts/trial-github-cache.ts": 1,
-  "scripts/trial-github.ts": 2
+  "packages/shell-bun/src/bindings/storage.ts": 1
 }

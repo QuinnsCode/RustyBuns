@@ -43,7 +43,8 @@ import { $ } from "bun";
 import { existsSync, mkdirSync, appendFileSync, writeFileSync, rmSync, symlinkSync, readFileSync } from "node:fs";
 import { join, resolve, dirname } from "node:path";
 import { parseArgs } from "node:util";
-import { arr, bool, check, int, obj, str } from "../packages/util/src/guard.ts";
+import { arr, bool, check, int, nul, obj, raw, rec, str, type Of } from "../packages/util/src/guard.ts";
+import { Manifest, manifestOf } from "../packages/cli/src/manifest.ts";
 import { Cache, cacheKey, DAY, overBudget, parseRate, rateLine } from "./trial-github-cache.ts";
 import { scheduler, lowPriorityCommand, PERSONAS, type Persona } from "../packages/shell-bun/src/priority.ts";
 import { staticBuild, staticTool, toolchainError } from "./trial-static.ts";
@@ -86,12 +87,15 @@ export const isMajor = (range: string, major: string) => new RegExp(`^[\\^~=v]?$
 
 const rate = async () => parseRate(await $`gh api rate_limit`.quiet().nothrow().text()); // free: rate_limit doesn't count
 
-type Meta = { stars: number; archived: boolean; pushed: string; pushedAt: string };
+const Meta = obj({ stars: int(0, Number.MAX_SAFE_INTEGER), archived: bool(), pushed: str(10, { min: 0 }), pushedAt: str(Infinity, { min: 0 }) });
+type Meta = Of<typeof Meta>;
 // What the two gh calls answer, as far as a trial reads: code search hits, and a repo's stars, archived flag and last push.
 const ghText = str(Infinity, { min: 0 });
+const Hits = arr(obj({ path: ghText, repo: ghText, fork: bool() }), 100);
 const CodeSearch = obj({ items: arr(obj({ path: ghText, repository: obj({ full_name: ghText, fork: bool() }) }), 100) });
 const RepoMeta = obj({ stars: int(0, Number.MAX_SAFE_INTEGER), archived: bool(), pushedAt: ghText });
-type Deps = { dependencies?: Record<string, string>; devDependencies?: Record<string, string> } | null;
+/** A repo's package.json as cached: only its dependency maps, null when it isn't JSON. */
+const Deps = nul(Manifest);
 
 /** Repos depending on <dep>. Everything it asks GitHub is cached under <out>/gh-cache (see trial-github-cache.ts),
  *  so a rerun costs a few calls, not thousands; --fresh asks again. */
@@ -102,7 +106,7 @@ async function search(dep: string): Promise<App[]> {
   const hits = new Map<string, App>();
   for (let page = 1; page <= 10; page++) {
     const key = cacheKey("search", q, page);
-    let items = cache.get<{ path: string; repo: string; fork: boolean }[]>(key, DAY);
+    let items = cache.get(key, Hits, DAY);
     if (!items) {
       const r = await $`gh api -X GET search/code -f q=${q} -f per_page=100 -f page=${page}`.quiet().nothrow();
       if (r.exitCode) { console.error(`search page ${page}: ${r.stderr.toString().trim().split("\n").at(-1)}`); break; }
@@ -121,8 +125,8 @@ async function search(dep: string): Promise<App[]> {
   const pkgKey = (a: App, m: Meta) => cacheKey("pkg", a.repo, a.sub, m.pushedAt);
   // Before spending any: what the uncached lookups cost, against what's left for everyone else.
   const repos = new Set([...hits.values()].map((a) => a.repo));
-  let needed = [...repos].filter((r) => !cache.get(metaKey(r), DAY)).length;
-  for (const a of hits.values()) { const m = cache.get<Meta>(metaKey(a.repo), DAY); if (!m || (!m.archived && cache.get(pkgKey(a, m)) === undefined)) needed++; }
+  let needed = [...repos].filter((r) => !cache.get(metaKey(r), Meta, DAY)).length;
+  for (const a of hits.values()) { const m = cache.get(metaKey(a.repo), Meta, DAY); if (!m || (!m.archived && cache.get(pkgKey(a, m), Deps) === undefined)) needed++; }
   console.log(`${hits.size} hits in ${repos.size} repos, ${needed} uncached GitHub calls`);
   if (before && needed) {
     const over = overBudget(before.core, needed);
@@ -130,7 +134,7 @@ async function search(dep: string): Promise<App[]> {
   }
   const meta = new Map<string, Promise<Meta>>();
   const repoMeta = (repo: string) => meta.get(repo) ?? meta.set(repo, (async () => {
-    const hit = cache.get<Meta>(metaKey(repo), DAY);
+    const hit = cache.get(metaKey(repo), Meta, DAY);
     if (hit) return hit;
     const r = await $`gh api repos/${repo} --jq ${"{stars:.stargazers_count,archived:.archived,pushedAt:.pushed_at}"}`.quiet().nothrow();
     let got = null;
@@ -146,11 +150,11 @@ async function search(dep: string): Promise<App[]> {
   await Promise.all(Array.from({ length: 8 }, async () => { for (let a; (a = queue.shift()); ) await (async (a: App) => {
     const m = await repoMeta(a.repo);
     if (m.archived || (o.since && m.pushed < o.since)) return;
-    let pkg = cache.get<Deps>(pkgKey(a, m));
+    let pkg = cache.get(pkgKey(a, m), Deps);
     if (pkg === undefined) {
       const r = await $`gh api repos/${a.repo}/contents/${a.sub ? `${a.sub}/` : ""}package.json -H ${"Accept: application/vnd.github.raw"}`.quiet().nothrow();
       if (r.exitCode) return; // a 404 or a rate-limit answer: not cached, ask again next run
-      try { const j = JSON.parse(r.stdout.toString()); pkg = { dependencies: j.dependencies, devDependencies: j.devDependencies }; } catch { pkg = null; }
+      try { const j = manifestOf(JSON.parse(r.stdout.toString())); pkg = { dependencies: j.dependencies, devDependencies: j.devDependencies }; } catch { pkg = null; }
       cache.set(pkgKey(a, m), pkg);
     }
     const v = pkg ? depVersion(pkg, dep) : undefined;
@@ -368,8 +372,9 @@ async function trialSteps(app: App, slug: string, log: string, tag: string): Pro
     initOut = s.out;
     if (o.local) {
       // this checkout's packages may be ahead of npm: they're linked below instead
-      const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
-      for (const p of ["cli", "shell-bun"]) delete pkg.devDependencies?.[`@rustybuns/${p}`];
+      const pkg = check(rec(raw), JSON.parse(readFileSync(join(dir, "package.json"), "utf8"))) ?? {};
+      const dev = check(rec(raw), pkg.devDependencies);
+      if (dev) { for (const p of ["cli", "shell-bun"]) delete dev[`@rustybuns/${p}`]; pkg.devDependencies = dev; }
       writeFileSync(join(dir, "package.json"), JSON.stringify(pkg, null, 2) + "\n");
     }
   }
