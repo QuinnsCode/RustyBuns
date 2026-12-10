@@ -55,7 +55,8 @@ for (const [w, h] of [[1280, 720], [1024, 768], [768, 1024]]) {
 }
 
 test("on a phone held upright the header stays pinned at the top while the sheet scrolls", async () => {
-  const s = await sheet(390, 844, true);
+  // A small phone: on a 390 x 844 one the sheet now fits whole (a touch screen has no Keyboard channel), so nothing scrolls.
+  const s = await sheet(360, 640, true);
   const m = await s.read<{ scrolled: number; top: number }>(`(async () => {
     const card = document.querySelector(".gc-dialog .gc-card");
     card.scrollTop = 1e5;
@@ -94,6 +95,17 @@ for (const [w, h] of [[390, 844], [844, 390], [1280, 720]]) {
     await s.close();
   });
 }
+
+test("on a touch screen there is no Keyboard channel, and on a phone on its side both columns end level", async () => {
+  const s = await sheet(844, 390, true);
+  const m = await s.read<{ keys: number; left: number; right: number }>(`(() => {
+    const at = (q) => document.querySelector(".gc-dialog " + q).getBoundingClientRect();
+    return { keys: at('.gc-sec[data-sec="keys"]').height, left: Math.round(at('.gc-sec[data-sec="music"]').bottom), right: Math.round(at(".gc-reset").bottom) };
+  })()`);
+  expect(m.keys).toBe(0);
+  expect(Math.abs(m.left - m.right)).toBeLessThanOrEqual(1);
+  await s.close();
+});
 
 test("on a phone on its side the sheet shows down to Reset without a scroll", async () => {
   const s = await sheet(844, 390, true);

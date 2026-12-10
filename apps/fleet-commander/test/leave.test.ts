@@ -3,6 +3,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
 import { launchChrome, load, openTab, startVite, waitFor } from "../../../scripts/chrome.ts";
+import { huddleOff } from "./huddle-off.ts";
 
 setDefaultTimeout(120_000);
 
@@ -26,6 +27,7 @@ test("Esc twice in a chase battle shows the debrief, and the chase has the retre
 
   await tab.eval("(fleetCommander.campaign(1), fleetCommander.engage(), 0)");
   expect(await screen()).toBe("battle");
+  await huddleOff(tab);
   await press("Escape", "Escape", 27);
   await press("Escape", "Escape", 27);
   expect(await screen()).toBe("report");

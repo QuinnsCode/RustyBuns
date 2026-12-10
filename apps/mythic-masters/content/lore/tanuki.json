@@ -1,0 +1,90 @@
+{
+  "id": "tanuki",
+  "fate": "free",
+  "cave": {
+    "region": "shikoku",
+    "how": "The lava caves in the flat-topped hill of Yashima, over the sea at Takamatsu. Deepcut leased the hill's old quarry. The tanuki took the lease office instead, and the Underkin are still laughing."
+  },
+  "docs": [
+    {
+      "id": "yashima-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "The tellers of Shikoku and the temple at Yashima",
+      "title": "Tasaburō of Yashima",
+      "when": "Told for centuries, still told at the temple",
+      "text": "On Shikoku people say there are no foxes, because the monk Kōbō Daishi sent them all away, and so the tanuki rule the island's tricks. The most famous is Tasaburō of Yashima. When Kōbō Daishi climbed the hill of Yashima, mist came down and he lost the path, and an old man appeared and guided him to the top. The old man was Tasaburō, a tanuki. Later Tasaburō became the guardian of the temple at Yashima, and a pair of tanuki statues stand by its gate. Across Japan tanuki are shape-changers who turn leaves into money, pass as monks or kettles, and drum on their bellies on moonlit nights. Tasaburō is counted one of the three great tanuki of Japan.",
+      "sources": [
+        "The temple tradition of Yashima-ji, Takamatsu, Kagawa",
+        "That Kōbō Daishi drove the foxes from Shikoku: oral tradition; no early written source found"
+      ]
+    },
+    {
+      "id": "lease-office",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Site office, Yashima quarry",
+      "title": "Lease office, monthly report",
+      "when": "The month the money was leaves",
+      "text": "Yashima quarry. The site office paid 40 local workers in cash on Friday. On Monday the cash was 40 bundles of leaves. The bank says the cash was real on Friday. The 40 workers are not on any list. A monk asked for a tour of the seam. The monk had a tail. The quarry gate was found locked from the inside. ACTION: All pay is by company scrip. NOTE: The scrip is also now leaves."
+    },
+    {
+      "id": "belly-drum",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Burr",
+      "title": "The belly drum",
+      "when": "Sung at the full moon",
+      "text": "Pon, pon, the drum is a belly and the belly is full.\nOld Guide took the company's money and gave it back as autumn.\nHe wore the foreman's hat to dinner and the foreman ate outside.\nWe do not hide him, he hides us.\nWhen the company comes up the hill he turns into the hill.\nPon, pon, the quarry is ours by moonlight.\nCount him free. Count one. Count him twice, he will be someone else."
+    },
+    {
+      "id": "kettle-cook",
+      "kind": "letter",
+      "from": "salt-and-ember",
+      "by": "Cook Marta Vey",
+      "title": "About the kettle",
+      "when": "A late note",
+      "text": "To the Takamatsu kitchen. The kettle you sent me pours more tea than it holds. I have filled forty cups from it. I asked who made it and you said an old monk left it. The kettle has a small brown tail on the handle when nobody looks. I am keeping it, I will feed it, and I will not tell the men in the clean hats who keep asking after a missing kettle with the company's stamp on the bottom."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Yashima tasaburo tanuki (6493325221).jpg",
+      "what": "Tasaburō, the tanuki of Yashima, at the temple on the hill above Takamatsu",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Yashima_tasaburo_tanuki_(6493325221).jpg",
+      "artist": "KimonBerlin",
+      "license": "CC BY-SA 2.0"
+    },
+    {
+      "file": "File:Japanese Raccoon Dog（Nyctereutes viverrinus）ホンドタヌキ.jpg",
+      "what": "A Japanese raccoon dog, the real animal behind the tanuki",
+      "kind": "kin",
+      "page": "https://commons.wikimedia.org/wiki/File:Japanese_Raccoon_Dog%EF%BC%88Nyctereutes_viverrinus%EF%BC%89%E3%83%9B%E3%83%B3%E3%83%89%E3%82%BF%E3%83%8C%E3%82%AD.jpg",
+      "artist": "Ken Ishigaki",
+      "license": "CC BY 2.0"
+    },
+    {
+      "file": "File:Yashima (6480383945).jpg",
+      "what": "The flat-topped hill of Yashima, Kagawa, on Shikoku",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Yashima_(6480383945).jpg",
+      "artist": "KimonBerlin",
+      "license": "CC BY-SA 2.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "The Yashima quarry's pay turned to leaves, then its scrip did. A monk with a tail asked to tour the seam."
+    },
+    {
+      "org": "underkin",
+      "how": "They do not hide him, he hides them, turning into the hill when the company climbs it. House name: Old Guide."
+    },
+    {
+      "org": "salt-and-ember",
+      "how": "Cook Marta Vey keeps a kettle that pours more than it holds and has the company's stamp on the bottom."
+    }
+  ]
+}

@@ -4,6 +4,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
 import { launchChrome, load, openTab, startVite, waitFor } from "../../../scripts/chrome.ts";
+import { huddleOff } from "./huddle-off.ts";
 
 setDefaultTimeout(120_000);
 
@@ -31,6 +32,7 @@ test("the chase opens your career on the drill lesson, and two systems on you le
   };
   /** Fight the chase's next battle, retreat at once, and read the debrief's rank line. */
   const retreat = async () => {
+    await huddleOff(tab);
     await esc();
     await esc();
     expect(await tab.eval<string>("fleetCommander.state().screen")).toBe("report");

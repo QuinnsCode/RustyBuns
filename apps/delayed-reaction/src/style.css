@@ -361,6 +361,18 @@ body > .gc-dialog[data-menu=guard] .dr-hw::after { content: "DEFAULTS" / ""; pos
   /* Here DEFAULTS sits beside the guard, so the strip stays one row high. */
   body > .gc-dialog[data-menu=guard] .dr-hw::after { top: 50%; left: auto; right: 100%; margin: 0 10px 0 0; transform: translateY(-50%); }
 }
+/* A touch screen has no keys to learn, so the Keyboard channel is left off the sheet: on a phone held upright Reset comes
+   up a row sooner. On a phone on its side the channels pair up level, Sway beside Tilt, then Music beside Reset, the
+   guard in the middle of its plate, so neither column ends short. */
+@media (pointer: coarse) {
+  body > .gc-dialog .gc-sec[data-sec="keys"] { display: none; }
+}
+@media (pointer: coarse) and (max-height: 480px) and (min-width: 700px) {
+  body > .gc-dialog .gc-card { grid-template-areas: "head head" "pre mon" "sway tilt" "music reset"; }
+  body > .gc-dialog .gc-sec[data-sec="lookX"], body > .gc-dialog .gc-sec[data-sec="lookY"] { display: flex; flex-direction: column; align-self: stretch; }
+  body > .gc-dialog .gc-sec[data-sec="lookX"] .gc-sec-b, body > .gc-dialog .gc-sec[data-sec="lookY"] .gc-sec-b { flex: 1; align-content: center; }
+  body > .gc-dialog .gc-reset { align-self: stretch; justify-content: center; }
+}
 /* Desktop and tablet: the sheet goes two columns as on a phone on its side, so it shows down to Reset without a scroll.
    The station display and VU run across the top like a radio's dial window with the preset keys beside it; then the
    channels read like a page, CH 01 Keyboard and CH 02 Sway, then CH 03 Tilt and CH 04 Music, each pair of plates ending
