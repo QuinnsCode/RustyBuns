@@ -25,10 +25,11 @@ function watch(w: World, helm: (w: World) => void, minds: Brain[]) {
 test("a quick battle's cagey captain probes and falls back, the same battle on every machine", () => {
   const quick = watch(battle({ seed: 2, kind: "assault", strength: 2, temper: "cagey" }), autoCommander, brains);
   expect(quick.pushes).toEqual(["probe"]);
-  // Pinned on the deterministic sim: the first wave breaks off at 31.3 s, and by the book wins at 249.5 s.
+  // Pinned on the deterministic sim: the first wave breaks off at 31.3 s, and by the book wins at 292.7 s (249.5 s
+  // before the Liberation called its own tenders, #7706: it calls two, the first at 80 s).
   expect(quick.first).toBeCloseTo(31.3, 6);
   expect(quick.outcome).toBe("win");
-  expect(quick.t).toBeCloseTo(249.5, 6);
+  expect(quick.t).toBeCloseTo(292.7, 6);
 });
 
 test("a cagey captain in the Chase never breaks off a wave", () => {
