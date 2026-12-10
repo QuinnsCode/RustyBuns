@@ -601,11 +601,12 @@ export const HEAD_CM = { vGn: 23.0, euEu: 15.0, gOp: 19.2, zyZy: 13.6, goGo: 10.
  * superellipse power, egg]. They are laid out from `HEAD_CM`: the chin's bottom on the face canon's menton, the backs
  * of the lowest rings along the jaw's lower edge from there up to its angle, and the fronts stepping back from the
  * mouth to the chin. `egg` narrows a ring toward its front and widens it toward its back: a skull is wider behind the
- * ears than at the temples, and from under the chin a jaw is a V, narrow at the chin and wide at its angles. Over the
- * top ring the dome (`CROWN` tall) rounds to the vertex, and the forehead reclines into it (`RECLINE`).
+ * ears than at the temples, and from under the chin a jaw is a V, narrow at the chin and wide at its angles. The
+ * chin's bottom is broad (its lowest ring had been 4 cm across, a knob hanging under the jaw that read as a double
+ * chin). Over the top ring the dome (`CROWN` tall) rounds to the vertex, and the forehead reclines into it (`RECLINE`).
  */
 const SKULL: [y: number, w: number, f: number, b: number, p: number, egg: number][] = [
-  [-0.11, 0.02, 0.067, 0.05, 2, 0.2], [-0.103, 0.033, 0.079, 0.036, 2.15, 0.28],
+  [-0.11, 0.029, 0.068, 0.046, 2.3, 0.24], [-0.103, 0.037, 0.079, 0.034, 2.25, 0.3],
   [-0.092, 0.042, 0.086, 0.02, 2.3, 0.3], [-0.08, 0.046, 0.088, 0.006, 2.4, 0.26], [-0.066, 0.054, 0.089, -0.018, 2.4, 0.2],
   [-0.05, 0.0595, 0.093, -0.043, 2.4, 0.13], [-0.032, 0.0645, 0.097, -0.064, 2.3, 0.09], [-0.015, 0.068, 0.096, -0.076, 2.2, 0.06],
   [0, 0.071, 0.095, -0.083, 2.2, 0.06], [0.015, 0.073, 0.097, -0.087, 2.1, 0.06], [0.03, 0.0748, 0.096, -0.088, 2.1, 0.07],
@@ -665,6 +666,8 @@ const CM = (hairline(0) - MENTON) / (CANON_CM.trN + CANON_CM.nSn + CANON_CM.snGn
 const FS = 0.01 / CM;
 /** The root of the nose (between the eyes), its base, and the line where the lips meet: head scale 1, from the eye line. */
 const NASION = hairline(0) - CANON_CM.trN * CM, SUBNASALE = NASION - CANON_CM.nSn * CM, STOMION = SUBNASALE - CANON_CM.snSto * CM;
+/** The chin's point (pogonion), a centimetre over its bottom, and the groove over the chin, just under the lower lip's red. */
+const CHIN_PT = MENTON + CM, GROOVE = STOMION - (CANON_CM.stoLi + 0.45) * CM;
 /** How far the nose stands out, over what its rings were drawn for (a tip 0.0235 off the face). */
 const NOSE_OUT = (CANON_CM.snPrn * CM) / 0.0235;
 
@@ -757,7 +760,8 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
     const fold = segDist(ax, y, 0.0215 * nw, wing - 0.002, MW + 0.0085, MY - 0.011);
     dz -= 0.0011 * gauss(fold, 0.0035) * smooth(wing + 0.004, wing - 0.004, y);
     dz -= mouthDent(x, y - MY);                                                                // under the mouth, its own mesh (below)
-    dz += 0.0065 * (1 + 0.5 * fc.chin) * gauss(x, 0.017 * (1 + 0.15 * fc.jaw)) * gauss(y + 0.1, 0.01); // chin
+    // the chin's swell, on its point (pogonion) and gone by its bottom, so the underside stays one plane back to the neck
+    dz += 0.0065 * (1 + 0.5 * fc.chin) * gauss(x, 0.017 * (1 + 0.15 * fc.jaw)) * gauss(y - CHIN_PT, 0.009) * smooth(MENTON, MENTON + 0.008, y);
     dz += (0.004 + 0.004 * full + 0.0022 * fc.cheeks) * gauss(ax - 0.046, 0.018) * gauss(y + 0.03 - 0.006 * fc.cheeks, 0.02); // cheeks
     p.z += dz * fs * smooth(0.03, 0.055, (p.z - z0) / hs);
   };
@@ -765,8 +769,8 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
   const faceTone = (p: THREE.Vector3): [number, number] => {
     const x = p.x / fs, y = (p.y - eyeY) / fs, ax = Math.abs(x), front = smooth(0.02, 0.06, (p.z - z0) / hs);
     const flush = front * (0.9 * gauss(ax - 0.044, 0.017) * gauss(y + 0.03, 0.018) + 0.8 * gauss(x, 0.012) * gauss(y + 0.04, 0.011) + 0.35 * gauss(x, 0.02) * gauss(y + 0.1, 0.012));
-    const shade = front * (0.6 * gauss(ax - ex, 0.013) * gauss(y - 0.004, 0.008) + 0.45 * gauss(ax - 0.0075 * nw, 0.003) * gauss(y - tip - 0.0055, 0.0024) + 0.12 * gauss(x, 0.014) * gauss(y + 0.084, 0.004))
-      + 0.4 * smooth(-0.095, -0.115, y);
+    const shade = front * (0.6 * gauss(ax - ex, 0.013) * gauss(y - 0.004, 0.008) + 0.45 * gauss(ax - 0.0075 * nw, 0.003) * gauss(y - tip - 0.0055, 0.0024) + 0.12 * gauss(x, 0.014) * gauss(y - GROOVE, 0.004))
+      + 0.4 * smooth(MENTON + 0.002, MENTON - 0.012, y);   // under the jaw, from the chin's bottom (from 0.9 cm over it, the chin's front went dark under a line)
     return [flush, shade];
   };
   // The bones under the sides of the face: the cheekbone under the eye's outer corner and its arch back toward the ear,
