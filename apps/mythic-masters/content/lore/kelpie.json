@@ -1,0 +1,82 @@
+{
+  "id": "kelpie",
+  "fate": "hidden",
+  "cave": {
+    "region": "scottish-highlands",
+    "how": "An old lead level runs under a Highland river ford, flooded to the roof. Deepcut wants it drained for the seam. The Underkin keep the kelpie in the drowned end, where the river comes in."
+  },
+  "docs": [
+    {
+      "id": "seven-children",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Highland and north-east tellers",
+      "title": "The children and the water horse",
+      "when": "Told in the 1800s and long before",
+      "text": "Seven children played by a loch and found a fine pony grazing on the bank, gentle and sleek, its mane wet. One by one six of them climbed on its back, and its back grew longer to take them all. The seventh child only touched its nose, and his finger stuck fast. He took out his knife and cut himself free, and the horse ran into the loch with the six on its back. They were never seen again. In other tellings a man catches a kelpie with a bridle and makes it carry stones for his house, and it curses his family when it is let go. The kelpie is always by water, always wet, and always friendly until it is too late.",
+      "sources": [
+        "Walter Gregor, Notes on the Folk-Lore of the North-East of Scotland (1881)",
+        "J. F. Campbell, Popular Tales of the West Highlands (1860 to 1862)"
+      ]
+    },
+    {
+      "id": "level-drain",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Pruitt, surveyor",
+      "title": "Drainage survey, ford level",
+      "when": "The wet spring",
+      "text": "Ford level. Water stands to the roof for 300 metres. Seam signal is strong at the far end. Overburden: one unit, equine, black. The unit stands on the bank at dusk. The unit invites crew to mount. CAUTION: Do not touch the unit. Two crew members touched the unit. Their gloves stayed on its hide. They walked away without gloves. ACTION: Drain the level before clearance. NOTE: Pump lines were cut twice. The cuts are clean. A knot was left on each cut."
+    },
+    {
+      "id": "wet-mane",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Burr",
+      "title": "Do not ride the Wet Mane",
+      "when": "Sung at the ford, for the little ones",
+      "text": "Pat her nose, never her back.\nHer back gets long when the children climb.\nThe Wet Mane stands in the drowned end,\nshe drinks the river and she gives it back.\nThe company cut a pipe to her room,\nwe tied it shut with a sheepshank.\nShe likes knots. She likes the dark.\nCount her hidden. Count one. Keep your fingers."
+    },
+    {
+      "id": "slipped-mooring",
+      "kind": "letter",
+      "from": "ship-graveyards",
+      "by": "A wreck-keeper at the sea loch",
+      "title": "The horse on the slipway",
+      "when": "Late autumn",
+      "text": "To the keepers on the lakes. We have a black horse on our slipway every night this month. It stands with its feet in the water and does not graze. Old Dougal says it is the water horse, put out of its house by the pumping upriver, and that we leave it be. The company men came down to ask if we had seen a horse. We said the only horses here are the white ones on the waves. They wrote that down. Keep your boats tied tight."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Thomas Millie Dow - The Kelpie 1895.jpg",
+      "what": "The Kelpie, painted by Thomas Millie Dow in 1895",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Thomas_Millie_Dow_-_The_Kelpie_1895.jpg",
+      "artist": "Thomas Millie Dow",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:The Kelpies at The Helix in Falkirk, Scotland, June 2014.jpg",
+      "what": "The Kelpies, the steel horse heads by the canal at Falkirk",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:The_Kelpies_at_The_Helix_in_Falkirk,_Scotland,_June_2014.jpg",
+      "artist": "Steven Straiton",
+      "license": "CC BY 2.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Its drowned lead level sits on a strong seam signal. Pruitt's survey wants it drained before clearance."
+    },
+    {
+      "org": "underkin",
+      "how": "Hidden in the drowned end of the ford level. House name: the Wet Mane. They tie the company's pump lines shut."
+    },
+    {
+      "org": "ship-graveyards",
+      "how": "It stands on the sea-loch wreck-keepers' slipway when the pumps run, and they lie to the company about it."
+    }
+  ]
+}
