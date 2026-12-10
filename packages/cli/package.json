@@ -21,6 +21,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./blender": "./src/blender.ts",
+    "./cargo": "./src/cargo.ts",
     "./config": "./src/config.ts",
     "./installable": "./src/installable.ts",
     "./pg-do": "./src/pg-do.ts",

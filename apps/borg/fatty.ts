@@ -6,7 +6,7 @@
 // It costs money: run it on demand or weekly, never per PR.
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { overCap, sweep } from "./src/edge.ts";
+import { overCap, sweep, workerUrl } from "./src/edge.ts";
 import { APPS, builtPaths, deployBlocker, fattyStage, formatRun, runOf, type FattyApp, type Measure, type Run } from "./src/fatty.ts";
 
 const argv = process.argv.slice(2);
@@ -65,7 +65,8 @@ async function runApp(app: FattyApp): Promise<Measure[]> {
         good = await time(s.label, async () => ({ ok: (await sh(cwd, [...s.cmd!, "--stage", stage])).code === 0 }));
       } else if (s.kind === "smoke") {
         good = await time(s.label, async () => {
-          const url = JSON.parse(readFileSync(resolve(cwd, `.alchemy/state/${app.name}/${stage}/Worker.json`), "utf8"))?.attr?.url;
+          const url = workerUrl(resolve(cwd, `.alchemy/state/${app.name}/${stage}/Worker.json`));
+          if (!url) { console.error(`${app.name}: no Worker URL in the Alchemy state for stage ${stage}`); return { ok: false }; }
           for (let i = 0; i < 30; i++) { const r = await fetch(url).catch(() => null); if (r && r.status < 500) return { ok: true }; await Bun.sleep(2000); }
           return { ok: false };
         });

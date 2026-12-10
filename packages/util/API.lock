@@ -12,7 +12,7 @@ const unb64url = (s: string): Uint8Array<ArrayBuffer> =>
 
 ## guard
 class Bad extends Error
-  constructor(readonly why: string, readonly path: (string | number)[] = [])
+  constructor(why: string, path: (string | number)[] = [])
 type Guard<T> = (v: unknown) => T
 type Of<G> = G extends Guard<infer T> ? T : never
 const isRecord = (v: unknown): v is Record<string, unknown> =>

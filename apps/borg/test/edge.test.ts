@@ -3,7 +3,10 @@
 import { describe, expect, test } from "bun:test";
 import { costReport } from "../../../packages/cli/src/costs.ts";
 import config from "../rustybuns.config.ts";
-import { billablesFromPlan, overCap, sweep, stageName, stageStarted, stale } from "../src/edge.ts";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { billablesFromPlan, overCap, sweep, stageName, stageStarted, stale, workerUrl } from "../src/edge.ts";
 
 // What `rustybuns plan` prints first for slim borg (packages/cli/src/costs.ts costReport).
 const PLAN = `billable resources in this stack:
@@ -86,5 +89,16 @@ describe("the sweeper", () => {
     expect(own.map((s) => s.name)).toContain(`borg-slim-jobs-${fresh}-bbbb`);
     expect(own.length).toBe(6);
     expect(calls.some((c) => c.startsWith("DELETE"))).toBe(false);
+  });
+});
+
+describe("workerUrl", () => {
+  const dir = mkdtempSync(join(tmpdir(), "borg-url-"));
+  const at = (name: string, text: string) => { const p = join(dir, name); writeFileSync(p, text); return p; };
+  test("reads the URL Alchemy recorded", () => expect(workerUrl(at("ok.json", '{"attr":{"url":"https://w.dev"}}'))).toBe("https://w.dev"));
+  test("a missing file, bad JSON or another shape is no URL", () => {
+    expect(workerUrl(join(dir, "none.json"))).toBeNull();
+    expect(workerUrl(at("bad.json", "{"))).toBeNull();
+    expect(workerUrl(at("num.json", '{"attr":{"url":3}}'))).toBeNull();
   });
 });

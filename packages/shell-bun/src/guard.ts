@@ -11,9 +11,17 @@
 //   type Note = Of<typeof Note>;      // { s: number; l: number; m: number }
 //   const n = Note(raw);               // throws Bad("s: a number from 0 to 16") when s isn't one
 
+// Fields spelled out, not `constructor(readonly ...)`: Node's type stripping can't load parameter
+// properties, and vite configs run under Node import guards through desktop licenses scripts.
 /** What a guard found wrong, with the field it was in: "name: text up to 100 characters". */
 export class Bad extends Error {
-  constructor(readonly why: string, readonly path: (string | number)[] = []) { super(path.length ? `${path.join(".")}: ${why}` : why); }
+  readonly why: string;
+  readonly path: (string | number)[];
+  constructor(why: string, path: (string | number)[] = []) {
+    super(path.length ? `${path.join(".")}: ${why}` : why);
+    this.why = why;
+    this.path = path;
+  }
 }
 
 export type Guard<T> = (v: unknown) => T;

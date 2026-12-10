@@ -1,6 +1,18 @@
 // Tier 2's guard rails (#866): the nightly edge run deploys slim borg for real, so it has to
 // stay cheap and leave nothing behind. Pure functions here; edge.ts at the app root runs them.
 
+import { readFileSync } from "node:fs";
+import { field } from "@rustybuns/util/guard";
+import { parseJson } from "@rustybuns/util/http";
+
+/** The deployed Worker's URL from Alchemy's state file for it, or null when the file is missing or holds none. */
+export function workerUrl(stateFile: string): string | null {
+  let text: string;
+  try { text = readFileSync(stateFile, "utf8"); } catch { return null; }
+  const url = field(field(parseJson(text), "attr"), "url");
+  return typeof url === "string" ? url : null;
+}
+
 /** Every edge run deploys under its own stage, `borg<unix seconds>`, so its resources carry their start time. */
 export const stageName = (now = Date.now()) => `borg${Math.floor(now / 1000)}`;
 
