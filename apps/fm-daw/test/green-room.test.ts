@@ -14,6 +14,7 @@ useBrowser();
 type Tab = Awaited<ReturnType<typeof openTab>>;
 const until = (tab: Tab, ready: string) => pageUntil(tab, ready, ready, 60_000);
 interface Green { column: string[]; sections: { id: string; folded: boolean; apps: string[] }[]; masters: string[]; fly: { section: string; apps: string[] } | null; favorites: string[]; icons: boolean; arranging: boolean;
+  destinations: { id: string; word: string; line: string }[]; here: string | null; next: string[]; featured: string[]; tools: string[];
   tab: string; land: string; shown: string[]; places: { kind: string; id: string; name: string }[]; home: { name: string; href: string; suggest: boolean; pinned: boolean; picture: boolean }[] }
 /** A fresh account that has opened Lessons and QDAW. */
 const OPENED = { favorites: [], recent: ["learn", "daw"], order: ["favorites", "recent", "learn", "studio", "event"], folded: [], icons: false, places: [], land: "home" };
@@ -38,6 +39,20 @@ test.skipIf(!hasChrome)("signed in, the door is the Green Room: star an app, pin
     expect(g.column).toEqual(["learn", "studio", "event"]);
     expect(await tab.eval<string[]>("[...document.querySelectorAll('.gr-head .fold')].map((b) => b.textContent.trim())")).toEqual(["Learn", "Studio", "Event"]);
     expect(await tab.eval<string>("getComputedStyle(document.querySelector('.gr-sec .star')).opacity")).toBe("0");
+    // the whole world along the top, each with its line, "You are here" on Home, Where next pointing at the rest;
+    // Home opens on Featured, above your own feed
+    expect(g.destinations.map((d) => d.word)).toEqual(["Home", "Learn", "Studio", "Build", "Event"]);
+    expect(g.destinations.every((d) => d.line.length > 0)).toBe(true);
+    expect([g.here, g.next]).toEqual(["home", ["learn", "studio", "build", "event"]]);
+    expect(g.featured.length).toBeGreaterThanOrEqual(3);
+    expect(await tab.eval<boolean>("document.querySelector('.gr-featured').getBoundingClientRect().top < document.querySelector('.gr-places').getBoundingClientRect().top")).toBe(true);
+    // Studio lists every studio tool; Where next takes you there
+    await tab.eval(`document.querySelector('.gr-next [data-tab="studio"]').click()`);
+    g = await tab.eval<Green>("qgreen.state()");
+    expect([g.tab, g.here, g.shown]).toEqual(["studio", "studio", ["studio"]]);
+    expect(g.tools.length).toBe(PATHS.filter((p) => p.sector === "studio" && p.id !== "playground").length + 1);
+    await tab.eval("qgreen.tab('home')");
+    g = await tab.eval<Green>("qgreen.state()");
     // Home: your studio first, with its picture, then a few places to pin (nothing pinned yet)
     expect(g.tab).toBe("home");
     expect(g.home[0]).toMatchObject({ name: "My studio", picture: true });
