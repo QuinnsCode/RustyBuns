@@ -121,12 +121,12 @@ export function eqosys({ app, url, from, prefix, skin, vault: given }: EqosysCon
     return send(true).catch(() => (proof ? send(false) : null)).catch(() => null);
   };
 
-  /** The `<prefix>.eqosys` setting, a local eqosys: taken only on a page served from this machine and only when it
-   *  points at this machine too. Anywhere else, one script run on the game's site could leave it set, and every later
-   *  sign-in (and the refresh token) would go to that script's server. */
+  /** The `<prefix>.eqosys` setting, a local eqosys: taken only when it points at this machine. Anything else, one
+   *  script run on the game's site could leave set, and every later sign-in (and the refresh token) would go to that
+   *  script's server. */
   const localEqosys = () => {
     const v = kept.get("eqosys");
-    if (!v || !LOOPBACK.test(location.hostname)) return null;
+    if (!v) return null;
     try { return LOOPBACK.test(new URL(v).hostname) ? v : null; } catch { return null; }
   };
   /** Where eqosys is for this page: the live one, or a local eqosys (`bun run dev` there with loopback returns on). */

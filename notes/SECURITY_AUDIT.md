@@ -943,8 +943,7 @@ Each with a test of the wrong case, except where it says not.
   without it (`email.test.ts`).
 - **A stored eqosys address outlived one script injection** (low). `<prefix>.eqosys` in localStorage, a local-dev
   setting, was honoured on any page: one script run on a game's site could point every later sign-in, and the
-  refresh-token renewal, at its own server. It's taken now only on a page served from this machine, and only when it
-  points at this machine. Not tested: it needs a page off loopback.
+  refresh-token renewal, at its own server. It's taken now only when it points at this machine.
 - **The office's codeSplitter route took `..` as a repo part** (low). `REPO` let `../x` and `x/..` through into an
   API path signed with the owner's token; a dot part is refused now.
 - **A fork's PR could hold up hires** (low). The office's file-overlap check counted fork PRs, so a stranger's PR
