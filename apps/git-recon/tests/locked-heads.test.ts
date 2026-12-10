@@ -18,6 +18,11 @@ test.skipIf(!chromePath())("a locked head shows the wins still to go, and a win 
     expect(fresh.slice(0, 3)).toEqual(["1 WIN", "2 WINS", "3 WINS"]);
     // Only the next one shows; the rest fold into one strip.
     expect(await tab.eval<string>(`document.querySelector("#heads .sealed")?.textContent ?? ""`)).toBe(`+${fresh.length - 1} sealed`);
+    // Each open head is a mugshot: your soldier wearing it, the black clay chest along the tile's bottom middle.
+    const chests = await tab.eval<number[]>(`[...document.querySelectorAll("#heads button:not(:disabled) canvas")].map(c => {
+      const [r, g, b] = c.getContext("2d").getImageData(c.width / 2, c.height - 4, 1, 1).data; return r + g + b; })`);
+    expect(chests.length).toBeGreaterThan(2);
+    for (const ink of chests) expect(ink).toBeLessThan(200);
 
     await tab.eval(`localStorage.setItem("git-recon:wins", JSON.stringify(["kitchen:rustybuns"])), 1`);
     await load(chrome.cdp, tab, `${vite.url}?screen=loadout`, 1500);

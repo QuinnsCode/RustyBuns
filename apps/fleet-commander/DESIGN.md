@@ -54,7 +54,9 @@ Fleet Admiral Brann fights by the book; Byrne, his book loses a ship and your re
 Director gives you the flag destroyer and a flag captain who has served under three commanders and trusts none of
 them; Datrino, the Vox of Lumaria speaks to every ship in the system and you answer with a battle, not a speech, and
 the flag captain starts reading the enemy the way you do; Evercore, the Sovereign, the pass, and the order that ends
-the chase. Each system adds its own `orders-*` scenes over the shared ones.
+the chase. Each system adds its own `orders-*` scenes over the shared ones. Built (#7708): `byrne-book`, `corvanth-question`,
+`datrino-broadcast`, `datrino-right-call` and `last-order`; the flag captain is Captain Ilse Marrow (`cast.flagcaptain`),
+a name the owner may change.
 
 ## Pillars
 

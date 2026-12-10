@@ -1,0 +1,23 @@
+{
+  "id": "corvanth-question",
+  "about": "Corvanth, the flag destroyer is yours. Its flag captain, who has served under three commanders and trusts none of them, asks the first question.",
+  "seconds": 16,
+  "order": 31,
+  "cast": { "commander": "bridge.commander", "captain": "bridge.flag", "table": "bridge.table" },
+  "assets": { "set.bridge": "bridge.floor", "prop.holotable": "bridge.table", "cast.commander": "bridge.commander", "cast.flagcaptain": "bridge.flag" },
+  "takes": [
+    { "shot": "push", "seconds": 3.4, "subject": "captain", "far": 3, "near": 2, "toward": 0.3, "height": 1.7, "look": 1.6, "lens": 40 },
+    { "shot": "overShoulder", "seconds": 3.6, "subject": "commander", "look": "captain" },
+    { "shot": "push", "seconds": 3.8, "subject": "commander", "far": 2.6, "near": 1.3, "toward": 0, "height": 1.66, "look": 1.6, "lens": [ 36, 30 ], "slow": 0.8 },
+    { "shot": "overShoulder", "seconds": 2.6, "subject": "commander", "look": "captain" },
+    { "shot": "still", "seconds": 2.6, "from": [ 0, 3.4, 9 ], "at": "table", "lens": 34 }
+  ],
+  "events": [
+    { "at": 0.3, "card": { "text": "Captain Ilse Marrow", "sub": "Flag captain · three commanders before you" }, "seconds": 3 },
+    { "at": 0.8, "line": { "who": "Captain Marrow", "text": "Three commanders gave me orders from that table. Not one of them said why." }, "seconds": 3 },
+    { "at": 3.8, "line": { "who": "Captain Marrow", "text": "So I'll ask once. What are you seeing, Commander?" }, "seconds": 3 },
+    { "at": 7.2, "line": { "who": "Commander", "text": "Their carrier is keeping her wings behind the planet. She wants us looking at the cruisers." }, "seconds": 3.6 },
+    { "at": 11, "line": { "who": "Captain Marrow", "text": "Then I'll watch the planet." }, "seconds": 2.4 },
+    { "at": 13.4, "card": { "text": "Order 08", "sub": "Kites round the planet's far side. The line keeps the cruisers.", "kind": "order" }, "seconds": 2.6 }
+  ]
+}

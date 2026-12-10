@@ -1,0 +1,20 @@
+{
+  "id": "last-order",
+  "about": "The Core falls quiet and the chase ends. The flag captain asks what the Commander is thinking; the last order is to log what it cost.",
+  "seconds": 15,
+  "order": 34,
+  "cast": { "commander": "bridge.commander", "captain": "bridge.flag", "tactical": "pit.tactical", "table": "bridge.table" },
+  "assets": { "set.bridge": "bridge.floor", "prop.holotable": "bridge.table", "cast.commander": "bridge.commander", "cast.flagcaptain": "bridge.flag", "cast.officer.tactical": "pit.tactical", "prop.console": "pit.tactical.screen" },
+  "takes": [
+    { "shot": "still", "seconds": 3, "from": [ 0, 3.2, 9 ], "at": "table", "lens": 32 },
+    { "shot": "overShoulder", "seconds": 4, "subject": "commander", "look": "captain" },
+    { "shot": "push", "seconds": 4.4, "subject": "commander", "far": 2.6, "near": 1.3, "toward": 0, "height": 1.66, "look": 1.6, "lens": [ 34, 28 ], "slow": 0.7 },
+    { "shot": "still", "seconds": 3.6, "from": [ 0, 4.2, 12 ], "at": "table", "lens": 30 }
+  ],
+  "events": [
+    { "at": 0.5, "line": { "who": "Tactical", "text": "No contacts, Commander. The Core is quiet." }, "seconds": 2.4 },
+    { "at": 3.2, "line": { "who": "Captain Marrow", "text": "Three commanders, and none of them got this far. What are you thinking?" }, "seconds": 3.6 },
+    { "at": 7.2, "line": { "who": "Commander", "text": "That someone will call this a victory by morning. Write down what it cost before they do." }, "seconds": 4 },
+    { "at": 11.4, "card": { "text": "Last order", "sub": "Stand down. Every name in the log before the speeches.", "kind": "order" }, "seconds": 3.4 }
+  ]
+}

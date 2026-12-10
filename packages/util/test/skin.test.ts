@@ -336,3 +336,20 @@ test.skipIf(!chromePath())("no Two Fronts corner bolt sits on a plate's content 
     expect({ w, hits }).toEqual({ w, hits: [] });
   }
 });
+
+// #6128 round 20: the report form's head (Tell the developer, the eqosys badge, Close) sat 4 px apart in Two Fronts on a tablet
+// and a desktop. In every look the three keep at least 8 px between them (the house sets 10, a tilted Skate sticker reads a pixel or two less).
+test.skipIf(!chromePath())("the report form's title, badge and Close keep 8 px apart on a tablet and a desktop, in every look", async () => {
+  for (const [w, h] of [[820, 1180], [1024, 700]] as const) for (const look of ["?house", "?game=two-fronts", "?game=mythic-masters", "?game=skate-tech-park"]) {
+    const tab = await openTab(chrome!.cdp, { w, h }, w < 1000);
+    await load(chrome!.cdp, tab, `http://127.0.0.1:${server.port}/${look}`, 300);
+    const gaps = await tab.eval<number[]>(`(() => {
+      const [title, badge, close] = [...document.querySelector(".rb-report .eq-head").children], words = document.createRange();
+      words.selectNodeContents(title);
+      const t = words.getBoundingClientRect(), b = badge.getBoundingClientRect(), c = close.getBoundingClientRect();
+      return [Math.round(b.left - t.right), Math.round(c.left - b.right)];
+    })()`);
+    await tab.close();
+    expect({ w, look, gaps, roomy: gaps.every((g) => g >= 8) }).toEqual({ w, look, gaps, roomy: true });
+  }
+});

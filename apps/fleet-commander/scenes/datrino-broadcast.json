@@ -1,0 +1,23 @@
+{
+  "id": "datrino-broadcast",
+  "about": "The jump into the fourth system. The Vox of Lumaria speaks to every ship in it; the Commander answers with battle stations, not a speech.",
+  "seconds": 15,
+  "order": 32,
+  "cast": { "commander": "bridge.commander", "vox": "hail.captain", "ring": "hail.ring", "captain": "bridge.flag" },
+  "assets": { "set.bridge": "bridge.floor", "prop.holotable": "bridge.table", "cast.commander": "bridge.commander", "cast.captain": "hail.captain", "prop.hailring": "hail.ring", "cast.flagcaptain": "bridge.flag" },
+  "takes": [
+    { "shot": "push", "seconds": 2.5, "subject": "ring", "far": 5, "near": 3.8, "toward": -0.8, "height": 2.1, "look": 0.9 },
+    { "shot": "overShoulder", "seconds": 4, "subject": "commander", "look": "vox" },
+    { "shot": "push", "seconds": 3.6, "subject": "vox", "far": 3.2, "near": 2.2, "toward": 0, "height": 1.6, "look": 1.6, "lens": 40, "slow": 0.8 },
+    { "shot": "overShoulder", "seconds": 2.2, "subject": "commander", "look": "captain" },
+    { "shot": "push", "seconds": 2.7, "subject": "commander", "far": 2.4, "near": 1.3, "toward": 0, "height": 1.66, "look": 1.6, "lens": [ 34, 30 ] }
+  ],
+  "events": [
+    { "at": 0.4, "cue": "hail.open" },
+    { "at": 0.6, "card": { "text": "Every channel", "sub": "The Vox of Lumaria, to every ship in the system" }, "seconds": 2.6 },
+    { "at": 2.8, "line": { "who": "The Vox of Lumaria", "text": "Crews of the Duskwing Fleet. You were told we are a rabble. Count us." }, "seconds": 3.4 },
+    { "at": 6.4, "line": { "who": "The Vox of Lumaria", "text": "Every world you burned on the way here sent a ship. Turn round, and they will let you." }, "seconds": 3.6 },
+    { "at": 10.2, "line": { "who": "Captain Marrow", "text": "Do we answer her, Commander?" }, "seconds": 2 },
+    { "at": 12.3, "line": { "who": "Commander", "text": "She is talking because her decks aren't ready. Battle stations." }, "seconds": 2.6 }
+  ]
+}
