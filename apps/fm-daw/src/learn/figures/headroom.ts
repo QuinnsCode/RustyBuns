@@ -38,7 +38,7 @@ export const mount: MountFigure = (el, { still }) => {
     height: (w) => Math.max(200, Math.min(320, w * 0.5)),
     draw: ({ g, w, h, values }, sec) => {
       const peak = values[0] ?? 0.6;
-      if (peak !== at) { at = peak; waves = SIDES.map((s) => cycle(s, peak)); }
+      if (peak !== at) { at = peak; waves = SIDES.map((s) => cycle(s.supply, peak)); }
       g.clearRect(0, 0, w, h);
       const pad = 44, top = 14, bottom = h - 46, mid = (top + bottom) / 2, y = (v: number) => mid - (v / 10) * ((bottom - top) / 2);
       font(g, 11);
