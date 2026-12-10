@@ -194,6 +194,10 @@ test("the skull has a real head's sizes, a profile that leans back from the brow
   // the jaw's lower edge climbs from the chin to its angle: halfway back to the ear it is a few cm over the chin's bottom
   const under = pts.filter(([x, , z]) => Math.abs(x) > 0.03 && Math.abs(z - 0.03) < 0.005);
   expect(cm(Math.min(...under.map(([, y]) => y)) - chin)).toBeGreaterThan(2);
+  // the chin's bottom is broad: half a centimetre over it, the chin is over 5.5 cm across (it was a 4 cm knob hanging
+  // under the jaw, a double chin)
+  const low = pts.filter(([, y, z]) => Math.abs(y - chin - 0.005) < 0.0015 && z > 0.04);
+  expect(cm(2 * Math.max(...low.map(([x]) => Math.abs(x))))).toBeGreaterThan(5.5);
   body.dispose();
 });
 
