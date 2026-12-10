@@ -912,7 +912,18 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
   if (o.hair !== "bald") {
     const under = o.hat !== "none", long = o.hair === "long";
     const thick = o.hair === "curly" ? 0.022 : long ? 0.012 : 0.008;
-    const ROWS = 22, COLS = 96, TOP = 0.05 + CROWN, FALL = -0.25;
+    const ROWS = 22, COLS = 192, TOP = 0.05 + CROWN, FALL = -0.25;
+    // Hair lies in locks, not a shell: clumps a centimetre or two across that swell in the middle and part in a
+    // shaded crease. They sweep round a little as they rise (combed back and over, not spokes from the crown), each a
+    // little fuller or flatter than its neighbours, and each ends in its own rounded tip at the hairline.
+    const LOCKS = o.hair === "curly" ? 30 : 22, lockDepth = o.hair === "curly" ? 0.008 : long ? 0.006 : 0.0075;
+    /** Where a point is in its lock, 0 in the crease to 1 at its middle, and how full that lock is. */
+    const lock = (u: number, yy: number): [mid: number, full: number] => {
+      const ph = (u / (Math.PI * 2)) * LOCKS + 1.6 * Math.sin(u) * smooth(0, TOP, yy) + 0.25 * Math.sin(yy * 60 + u * 3);
+      const id = Math.floor(ph), v = ph - id;
+      return [Math.sin(Math.PI * v) ** 0.7, 0.6 + 0.8 * hash(((id % LOCKS) + LOCKS) % LOCKS, 0.7, 5)];
+    };
+    const crease = new Float32Array(ROWS * COLS);
     const edgeAt = (a: number) => (long && a > 1.72 ? FALL : hairline(a) * FS);
     /** How far (x, head scale 1) a point at this turn and height is above the hairline, across it. */
     const fromEdge = (a: number, yy: number) => {
@@ -941,7 +952,9 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
       const a = Math.abs(Math.atan2(tmp.x, tmp.z - z0));
       // a hairline is never a clean line: each column starts a little higher or lower than its neighbours, and all of
       // them a few millimetres under the line, where only stray hairs are
-      return { u, a, lo: edgeAt(a) - 0.0025 + 0.0012 * (hash(j * 1.7, 0.3, 3) - 0.5) };
+      // the line is made of the locks' tips, each a soft round reaching a little further down in its middle
+      const [mid, full] = lock(u, edgeAt(a));
+      return { u, a, lo: edgeAt(a) - 0.0025 - 0.0035 * (mid * full - 0.5) * (long && a > 1.72 ? 0 : 1) + 0.0005 * (hash(j * 1.7, 0.3, 3) - 0.5) };
     });
     m.sheet(ROWS, COLS, (i, j, p) => {
       const { u, a, lo } = cols[j]!, yy = lerp(lo, TOP, rowT(i));
@@ -950,16 +963,21 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
       near[i * COLS + j] = edge + 0.0018 * (hash(i * 5.1, j * 2.3, 4) - 0.5);
       // the edge of the hair: on the skin, then full a few millimetres in; over the ears and down the sideburns it stays
       // short, as hair cut close there does
-      const rise = smooth(0, 0.016, edge), sides = long ? 1 : lerp(0.12, 1, smooth(0, 0.055, yy));
+      const rise = smooth(0, 0.026, edge), sides = long ? 1 : lerp(0.12, 1, smooth(0, 0.055, yy));
       let grow = 0.0004 + 0.0008 * smooth(0, 0.003, edge) + thick * rise * sides;
       if (o.hair === "curly") grow += rise * 0.016 * hash(i * 7.3, j * 3.1, 1);
-      if (o.hair === "short") grow += rise * 0.007 * smooth(0.03, 0.09, yy) * smooth(1.7, 0.5, a);   // more on top, swept up at the front
+      // more on top, swept up at the front; at the crown the same for every column, or the pole they meet at tears
+      if (o.hair === "short") grow += rise * 0.007 * smooth(0.03, 0.09, yy) * lerp(smooth(1.7, 0.5, a), 0.5, smooth(TOP - 0.03, TOP, yy));
+      // the locks: fuller in their middles, down into a crease between, all of it smoothed out at the crown
+      const [mid, full] = lock(u, yy), atCrown = smooth(TOP - 0.025, TOP, yy);
+      grow += rise * sides * lockDepth * (mid * full - 0.55) * (1 - atCrown);
+      crease[i * COLS + j] = rise * (1 - mid) * (1 - atCrown);
       if (long) grow += rise * 0.006 * smooth(0.02, -0.1, yy);
       if (under && yy > 0.024) grow = Math.min(grow, 0.003);
       p.add(out.set(p.x, (p.y - eyeY) * 0.6, p.z - z0 + 0.005 * hs).setLength(grow * hs));
     }, "hair", (p) => (p.y < d.chin ? blend(B.chest, B.head, d.chin - 0.12 * hs, d.chin, p.y) : [B.head, B.head, 0]),
     // hair's tone is how thin it is (1 under the line, 0 full a few millimetres in) and how deep in shadow
-    (i, j) => [1 - smooth(-0.002, 0.009, near[i * COLS + j]!), 0],
+    (i, j) => [1 - smooth(-0.002, 0.014, near[i * COLS + j]!), crease[i * COLS + j]!],
     // its grain runs up each column, from the hairline over the top of the head (and down the back for long hair)
     (i, j, g) => { const { u, lo } = cols[j]!; g.set(0.075 * hs * Math.cos(u), Y(lerp(lo, TOP, rowT(i))), 0.075 * hs * Math.sin(u)); });
   }
@@ -1382,7 +1400,7 @@ float hSpeck = smoothstep(0.74, 0.84, hNoise(vRest * 610.0) * hNoise(vRest.zxy *
 diffuseColor.rgb *= mix(vec3(1.0), vec3(1.0 + (hBlotch - 0.5) * 0.12, 1.0 + (hBlotch - 0.5) * 0.4, 1.0 + (hBlotch - 0.5) * 0.46) * (0.96 + hMicro * 0.06 * hFine - hPit * 0.05 * hFine) * (1.0 - 0.1 * hSpeck), hSkin);
 // hair: strands, long the way it grows (its grain is round the head in x and z, and up from the hairline in y)
 float hStrand = mix(0.5, hNoise(vGrain * vec3(520.0, 28.0, 520.0)), hMid) * 0.65 + hNoise(vGrain * vec3(160.0, 9.0, 160.0)) * 0.35;
-diffuseColor.rgb *= mix(1.0, 0.62 + hStrand * 0.8, hHair);
+diffuseColor.rgb *= mix(1.0, 0.78 + hStrand * 0.45, hHair);
 // where hair thins (vZone.x on hair, 1 at its edge) it is single strands, under a millimetre across and of every length,
 // with skin between: keep a strand only where it is thick enough to have one there. Far off it is a soft line.
 float hCover = mix(0.5, hNoise(vGrain * vec3(3200.0, 80.0, 3200.0)) * 0.6 + hNoise(vGrain * vec3(1100.0, 30.0, 1100.0)) * 0.4, hMid);
@@ -1514,7 +1532,8 @@ export function human(build: Build | BuildName, outfit: Outfit, palette: Palette
       // flushed skin (and the lips, which are skin and always flushed: their own red over any palette) keeps its red and loses green and blue; shaded skin goes darker and a little warmer
       if (slots[i] === skin || slots[i] === lips) col.setXYZ(i, r * lerp(1, 1.06, flush) * lit, g * lerp(1, 0.66, flush) * lit * lit, bl * lerp(1, 0.64, flush) * lit * lit);
       // thin hair is single strands (the shader cuts out the rest), a little paler where the light gets through them
-      else if (slots[i] === hair) { const th = tone[i * 2]! * 0.3; col.setXYZ(i, lerp(r, sr * 0.9, th), lerp(g, sg * 0.88, th), lerp(bl, sb * 0.88, th)); }
+      // and darker down in the crease between two locks, where the light doesn't reach
+      else if (slots[i] === hair) { const th = tone[i * 2]! * 0.3, sh = 1 - 0.6 * tone[i * 2 + 1]!; col.setXYZ(i, lerp(r, sr * 0.9, th) * sh, lerp(g, sg * 0.88, th) * sh, lerp(bl, sb * 0.88, th) * sh); }
       // a thin brow is the skin under it, in the face's shade, so it has no outline (the lashes are solid: tone 0)
       else if (slots[i] === brow) { const th = tone[i * 2]!; col.setXYZ(i, lerp(r, sr * lit, th), lerp(g, sg * lit * lit, th), lerp(bl, sb * lit * lit, th)); }
       else col.setXYZ(i, r, g, bl);
