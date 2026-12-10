@@ -3,7 +3,9 @@
 // typed and stamped, an Underkin song, a Deepcut memo, a believer's letter); then the credited pictures from Commons.
 // Pure: a string of HTML from a Lore, so a test reads it without a page.
 import { esc } from "@rustybuns/util";
-import { Lore, type Doc, type Org, type Photo } from "./corpus.ts";
+import { REGIONS } from "../regions.ts";
+import { CAVES } from "../world/caves.ts";
+import { Lore, UNDERGROUND, type Doc, type Org, type Photo } from "./corpus.ts";
 
 /** Who signs for each group, as the Book names them. */
 export const ORG_NAME: Record<Org, string> = {
@@ -28,7 +30,17 @@ const paras = (t: string) => t.split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/
 export const thumb = (p: Photo, width = 360) =>
   `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(p.file.replace(/^File:/, "").replace(/ /g, "_"))}?width=${width}`;
 
-function paper(d: Doc, i: number): string {
+/** The cave whose papers are still sealed for this cryptid (#7700): its region's cave, by name, until the bearer has been
+ *  down it (`been`: the journey's sights, where a cave mouth is marked on the way in). Undefined once it is open, or when
+ *  its region has no cave to go down yet, so nothing is sealed for good. */
+export function sealedBy(l: Lore, been: readonly string[]): string | undefined {
+  const n = REGIONS.find((g) => g.id === l.cave?.region)?.n;
+  const c = n === undefined ? undefined : [...CAVES.values()].find((k) => k.n === n);
+  return c && !been.includes(c.id) ? c.name : undefined;
+}
+
+function paper(d: Doc, i: number, sealed?: string): string {
+  if (sealed && UNDERGROUND.includes(d.from)) return `<article class="doc k-${d.kind} o-${d.from} sealed" style="--tilt:${((i * 37) % 7) - 3}" data-doc="${esc(d.id)}" data-sealed><header><span class="org">${esc(ORG_NAME[d.from])}</span><span class="when">${esc(d.when)}</span></header><h4>${esc(d.title)}</h4><p class="lock">Sealed. It opens once you have been down ${esc(sealed.replace(/^The /, "the "))}.</p></article>`;
   const head = d.kind === "tale"
     ? `<h4>${esc(d.title)}</h4><p class="by">${esc(d.by)}. ${esc(d.when)}.</p>`
     : `<header><span class="org">${esc(ORG_NAME[d.from])}</span><span class="when">${esc(d.when)}</span></header><h4>${esc(d.title)}</h4><p class="by">${esc(d.by)}</p>`;
@@ -62,8 +74,9 @@ export function leaves(rest: Doc[], photos: number): [Doc[], Doc[]] {
   return [order.slice(0, best), order.slice(best)];
 }
 
-/** The Papers section of a folio. A beast only seen shows its tale and that more is on file; a bound one shows all. */
-export function papersOf(l: Lore, seen: boolean): string {
+/** The Papers section of a folio. A beast only seen shows its tale and that more is on file; a bound one shows all,
+ *  but the Underkin's and Deepcut's stay sealed while `sealed` names the cave not yet gone down (sealedBy). */
+export function papersOf(l: Lore, seen: boolean, sealed?: string): string {
   const tale = l.docs.filter((d) => d.kind === "tale"), rest = l.docs.filter((d) => d.kind !== "tale");
   const groups = [...new Set(rest.map((d) => d.from))];
   const fate = `<p class="fate"><b>Where it is now:</b> ${esc(FATE[l.fate])}${l.cave ? ` <span class="cave">${esc(l.cave.how)}</span>` : ""}</p>`;
@@ -74,6 +87,6 @@ export function papersOf(l: Lore, seen: boolean): string {
   const pins = l.photos.length ? `<h3>Pictures</h3><div class="pins">${l.photos.map(picture).join("")}</div>` : "";
   return `<section class="papers inks"><h3>Papers</h3><div class="told">${told}</div><div class="where">${fate}<h4>Who wants it</h4>${ties}</div>`
     + `<p class="filed">On file from ${groups.map((g) => esc(ORG_NAME[g])).join(", ")}:</p>`
-    + `<div class="docs"><div class="stack l">${l1.map((d, i) => paper(d, i + 1)).join("")}</div><div class="stack r">${r1.map((d, i) => paper(d, l1.length + i + 1)).join("")}${pins}</div></div>`
+    + `<div class="docs"><div class="stack l">${l1.map((d, i) => paper(d, i + 1, sealed)).join("")}</div><div class="stack r">${r1.map((d, i) => paper(d, l1.length + i + 1, sealed)).join("")}${pins}</div></div>`
     + `</section>`;
 }

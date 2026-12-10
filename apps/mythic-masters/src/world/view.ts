@@ -1149,6 +1149,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     room.group.position.set(c.door.x, y, c.door.z); room.group.rotation.y = c.yaw;
     if (marked(hooks.places?.log() ?? null, c.cache.tape)) room.took();
     scene.add(room.group);
+    const mouth = poiById(id);
+    if (mouth) hooks.places?.down?.(mouth);
     down = { c, at: { ...CAVE_MOUTH }, facing: -Math.PI / 2, y, room, you: new Bearer(bearer?.id ?? NO_ID, room.group, () => 0, colour) };
     group.visible = false;
     scene.background = new THREE.Color(c.theme.fog.color); scene.fog = new THREE.Fog(c.theme.fog.color, c.theme.fog.near, c.theme.fog.far);

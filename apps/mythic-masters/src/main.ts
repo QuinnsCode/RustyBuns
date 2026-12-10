@@ -56,7 +56,7 @@ import { accountChip, achieve, achievements, canSignIn, finishSignIn, fresh, log
 import { asCreature, atLevel, bind, boundLine, PARTY_MAX, downed, heal, hpOf, wound, bindBelow, bindChance, clearSection, cleared, shareXp, INK, loadJourney, moveUp, mythicOf, newJourney, nextUp, call, owns, OWN_MAX, PICKS, release, rest, roomLeft, SAVE_KEY, SECTIONS, sections, see, slots, STARTERS, TRAIL_REGIONS, toNext, bookSays, type Journey, mend, maul, contacted } from "./journey.ts";
 import { LORE } from "./lore.ts";
 import { Lore as LoreGuard, type Lore as LoreFile } from "./lore/corpus.ts";
-import { papersOf } from "./lore/papers.ts";
+import { papersOf, sealedBy } from "./lore/papers.ts";
 import { Bout, circleLineOf, handOf, knownOf, PAGE_INK, poolOf, ribbonsOf, summon, type Summoned } from "./grimoire.ts";
 import { deckDemandOf, demandOf, menuLineOf, pageLineOf, reactionOf, settingsLineOf, SIGNATURE, thumbAt, worldLineOf, type Back, type MenuWord, type Outcome } from "./demand.ts";
 import { tierOf } from "./tiers.ts";
@@ -807,6 +807,8 @@ const world = worldView(scene, camera, {
       if (!director.beat) { const view = { x: p.x, y: world.groundAt(p.x, p.z) + 6, z: p.z }, k = journey.sights.length;
         director.play(memories.mark(lookout(p.name, world.here(), view, k), { id: `lookout:${p.id}`, scene: "lookout", title: p.name, sub: "Landmark", args: { name: p.name, k, vx: view.x, vy: view.y, vz: view.z } })); }
     },
+    // Down a cave: its mouth goes in the journey's sights, which opens that region's cave papers (lore/papers.ts sealedBy).
+    down: (p) => { if (journey && sight(journey, p)) saveJourney(); },
     // Travelling to a believers' camp sits you down with them too.
     travelled: (p) => { if (sitAtCamp(p.id)) return p.name; },
     sign: (h) => { saveJourney(); const s = journey && stageOf(journey, h.id); if (s != null) online?.hunt(h.id, s); },
@@ -1502,7 +1504,7 @@ const LORE_FILES = import.meta.glob<unknown>("../content/lore/*.json", { import:
 const loreRead = new Map<string, LoreFile | null>();
 function papersFor(id: string, seen: boolean): string | undefined {
   const l = loreRead.get(id);
-  if (l !== undefined) return l ? papersOf(l, seen) : undefined;
+  if (l !== undefined) return l ? papersOf(l, seen, sealedBy(l, journey?.sights ?? [])) : undefined;
   const load = LORE_FILES[`../content/lore/${id}.json`];
   if (!load) { loreRead.set(id, null); return undefined; }
   load().then((raw) => LoreGuard(raw), () => null).catch(() => null).then((got) => {
