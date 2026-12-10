@@ -1,0 +1,46 @@
+{
+  "id": "debounce",
+  "name": "Switch debouncing",
+  "kind": "circuit",
+  "unit": "digital",
+  "level": "intro",
+  "nephew": "When you press a button, the metal inside bounces like a dropped ball, touching and lifting several times in a few thousandths of a second. A chip is fast enough to count every bounce, so debouncing means telling it: wait until the ball stops bouncing, then count one press.",
+  "pitch": "Debouncing is where clean digital theory meets a messy mechanical world. It's a small, motivating problem that pulls together RC timing, Schmitt triggers, latches, sampling and firmware state machines, and every student who builds a button, footswitch or MIDI controller will run into it.",
+  "how": [
+    "A mechanical switch closes when two springy metal contacts hit each other. They don't stop dead: they rebound, touch again and chatter for a short time before settling. Most switches settle within a few milliseconds, but tests across many switch types find some that bounce for ten milliseconds or more, and bounce gets worse as contacts wear or tarnish. Releasing a switch can bounce too.",
+    "To a person it's one press. To a counter, or a microcontroller reading the pin millions of times a second, it can be anything from two to dozens of edges. A step sequencer jumps several steps, a tap-tempo footswitch reads a wild tempo, a toggle switches on and straight back off. Something has to turn the burst into one clean edge.",
+    "The classic hardware fix is an RC filter followed by a Schmitt trigger. The resistor and capacitor smooth the chatter into a slow ramp. The Schmitt trigger, for example one gate of a 74HC14, has two thresholds about a volt apart at 5 V, so a slow, wobbly input gives one clean transition rather than a buzz of them. Make the time constant longer than the bounce: 10 kilohm and 1 uF give 10 ms.",
+    "For a changeover (SPDT) switch there's a neater trick: wire its two contacts to the set and reset inputs of an SR latch made from two NAND gates. The first touch flips the latch, and bouncing on that same contact only repeats the same command. The moving contact never bounces far enough to reach the other side, so the output is clean with no added delay.",
+    "Most modern gear debounces in firmware. One approach samples the pin every 1 to 5 ms and accepts a new state only after reading the same value several times in a row. Another reacts to the first edge immediately and then ignores the pin for 20 to 50 ms, which feels snappier for drum pads and footswitches. Both are cheap state machines. The wrong way is a blocking delay() that freezes the rest of the program, including MIDI and audio.",
+    "The same problem turns up with rotary encoders, which are two bouncing switches whose order gives direction; with reed switches and relays; and with any slow or noisy edge going into a clock input. A Schmitt-trigger input plus a sensible sampling rate cures most of them."
+  ],
+  "numbers": [
+    { "what": "Typical bounce time", "value": "under 5 ms", "note": "some switches 10 ms or more; worn contacts get worse" },
+    { "what": "Example RC", "value": "10 kilohm x 1 uF = 10 ms" },
+    { "what": "Firmware sampling period", "value": "1 to 5 ms" },
+    { "what": "Lockout after a detected press", "value": "20 to 50 ms" },
+    { "what": "74HC14 hysteresis", "value": "about 1 V at 5 V", "note": "upper threshold near 2.7 V, lower near 1.8 V at 4.5 V" }
+  ],
+  "maths": [
+    { "name": "Time constant", "formula": "tau = R C", "means": "Choose tau longer than the worst bounce so the capacitor voltage can't follow the chatter." },
+    { "name": "Time to reach a threshold", "formula": "t = R C ln(Vcc / (Vcc - V_T))", "means": "How long a capacitor charging from 0 V toward Vcc takes to reach threshold V_T. With tau = 10 ms, Vcc = 5 V and V_T = 2.7 V, about 7.8 ms." },
+    { "name": "Matching samples needed", "formula": "N = settle time / sample period", "means": "With 2 ms sampling and up to 10 ms of bounce, insist on about five equal readings in a row." }
+  ],
+  "sound": "Every button between a musician and a sound needs debouncing: a drum machine's step keys, tap-tempo and preset footswitches on pedals, the pads of a MIDI controller and the encoders on a synth. Poor debouncing shows up as double triggers and jumpy parameters; too much shows up as lag, which drummers feel immediately.",
+  "lab": "Wire a pushbutton with a 10 kilohm pull-up into the clock input of a CD4017 with LEDs on its outputs. Press it ten times: the count jumps by more than ten. Now put a 10 kilohm and 1 uF RC and one 74HC14 inverter between the button and the clock, and try again: one press, one step. If you have an oscilloscope, catch the raw switch in single-shot mode to see the bounce. Finally do it in firmware: read the pin every 2 ms and only accept a change after five equal readings.",
+  "mistakes": [
+    "Bounce isn't a fault in a cheap switch; every mechanical contact bounces, good ones just for less time.",
+    "A plain RC into an ordinary logic input isn't enough; a slow ramp through the threshold can chatter, so a Schmitt trigger follows it.",
+    "Debouncing with a long blocking delay() isn't harmless; it freezes everything else, including MIDI and audio timing.",
+    "More debounce time isn't always safer; past a few tens of milliseconds players feel the lag and quick double taps get lost.",
+    "Releases bounce too; a debouncer that only cleans the press can still see a phantom second press on release."
+  ],
+  "examples": ["74HC14 hex Schmitt inverter", "CD40106 hex Schmitt inverter", "MAX6816 switch debouncer", "MC14490 contact bounce eliminator", "EC11 rotary encoder"],
+  "needs": ["switch", "rc-filter", "schmitt-trigger", "flip-flop"],
+  "lessons": ["firmware", "microcontroller", "capacitors-rc"],
+  "sources": [
+    { "title": "Jack Ganssle: A Guide to Debouncing", "href": "https://www.ganssle.com/debouncing.htm" },
+    { "title": "TI SN74HC14 hex Schmitt-trigger inverter", "href": "https://www.ti.com/product/SN74HC14" },
+    { "title": "Wikipedia: Switch (contact bounce)", "href": "https://en.wikipedia.org/wiki/Switch#Contact_bounce" }
+  ]
+}

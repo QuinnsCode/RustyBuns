@@ -1,0 +1,48 @@
+{
+  "id": "binary",
+  "name": "Binary numbers",
+  "kind": "idea",
+  "unit": "digital",
+  "level": "intro",
+  "nephew": "Binary is counting with light switches. Each switch is only off or on, 0 or 1. Line up eight of them and you can show any number from 0 to 255, like a car's odometer whose wheels only have 0 and 1 printed on them.",
+  "pitch": "Binary is the bridge between a voltage and a number. Once students see that a wire is either high or low and that a row of wires is a number, every gate, memory, converter and audio file in the rest of the course is arithmetic on those rows. It also explains everyday audio words such as 16-bit, 24-bit and MIDI's 0 to 127.",
+  "how": [
+    "In decimal each column is worth ten times the one to its right: ones, tens, hundreds. Binary works the same way with two: ones, twos, fours, eights. So 1011 in binary is 8 + 0 + 2 + 1 = 11. Each digit is a bit, and eight bits make a byte.",
+    "Why only two digits? Because a circuit can tell two states apart very reliably. A 74HC chip on 5 V reads anything above about 3.5 V as 1 and anything below about 1.5 V as 0. Noise, a warm room or a long wire can nudge a voltage by a few hundred millivolts and the answer still comes out the same. With ten levels squeezed onto one wire, neighbouring levels would sit only half a volt apart and a little noise would flip digits. Two levels trade density for certainty.",
+    "N bits give 2^N different patterns. Eight bits give 256, sixteen give 65,536, twenty-four give 16,777,216. That count is what an audio file's bit depth means: a 16-bit sample picks one of 65,536 levels for where the speaker cone should be at that instant.",
+    "Negative numbers use two's complement. To negate a number, flip every bit and add one. In 8 bits, 0000 0001 is +1 and 1111 1111 is -1, and the top bit works as the sign. The trick is that the same adder circuit handles positive and negative numbers with no special case. A 16-bit audio sample runs from -32,768 to +32,767: the cone pushed out or pulled in.",
+    "Long rows of bits are hard to read, so engineers group them in fours and write each group as one hexadecimal digit, 0 to 9 then A to F. The byte 1111 0000 is F0 in hex. MIDI messages, memory addresses and colour codes on web pages are written this way.",
+    "Every fixed width has an edge. Add 1 to 0111 1111 (+127 in 8-bit two's complement) and you get 1000 0000, which is -128. In audio that is the nastiest kind of clipping: a loud peak doesn't flatten, it wraps to the opposite extreme and cracks. Careful DSP code saturates (clamps at the limit) instead, and DAWs mix in 32-bit or 64-bit floating point to keep huge headroom."
+  ],
+  "numbers": [
+    { "what": "Bits in a byte", "value": "8" },
+    { "what": "Patterns from 8 bits", "value": "256", "note": "0 to 255 unsigned, -128 to +127 signed" },
+    { "what": "16-bit signed range", "value": "-32,768 to +32,767", "note": "CD audio samples" },
+    { "what": "Levels in 24 bits", "value": "16,777,216" },
+    { "what": "MIDI data byte", "value": "7 bits, 0 to 127", "note": "the top bit is kept to mark status bytes" },
+    { "what": "74HC input thresholds at 5 V", "value": "1 above 3.5 V, 0 below 1.5 V", "note": "70 % and 30 % of the supply; between is undefined" }
+  ],
+  "maths": [
+    { "name": "Place value", "formula": "value = sum of b_i x 2^i", "means": "Each bit b_i (0 or 1) is worth 2 to the power of its position, counting from 0 on the right. 1011 = 8 + 2 + 1 = 11." },
+    { "name": "How many patterns", "formula": "patterns = 2^N", "means": "N bits can show 2^N different values. Each extra bit doubles the count." },
+    { "name": "Two's complement negation", "formula": "-x = (NOT x) + 1", "means": "Flip every bit, then add one. The same adder then works for signed and unsigned numbers." }
+  ],
+  "sound": "Every digital audio path is binary. The ADC in an audio interface turns each instant of voltage into a 24-bit number, the DAW stores and mixes those numbers, MIDI sends notes as bytes, and the DAC turns numbers back into a voltage for the speaker. Bit depth sets how quiet the quietest detail can be before it drowns in rounding.",
+  "lab": "Wire four switches to four LEDs (each through a 1 kilohm resistor) and label them 8, 4, 2, 1. Count from 0 to 15 by flipping switches and notice that the 1s switch flips on every count, the 2s every other count, the 4s every fourth. Then open a browser console and try (200).toString(2), parseInt('11001000', 2) and (-1 >>> 0).toString(2) to see a negative number's bits as 32 ones.",
+  "mistakes": [
+    "Binary isn't a different kind of number; 1011 in binary and 11 in decimal are the same quantity written in a different base.",
+    "A 0 isn't always 'no voltage'; it is a voltage below a threshold, and some systems (active-low pins, RS-232) use the opposite sense.",
+    "24-bit audio isn't 'half as good again' as 16-bit; 8 more bits mean 256 times more levels and about 48 dB more dynamic range.",
+    "Two's complement doesn't store a sign bit plus a size; -1 is all ones, not a 1 followed by zeros and a final 1.",
+    "A kilobyte of memory is often 1024 bytes, not 1000; the strict name for 1024 bytes is a kibibyte (KiB)."
+  ],
+  "examples": ["74HC161 4-bit binary counter", "74HC595 8-bit register", "DIP switch bank", "16-bit WAV sample", "MIDI note-on message (3 bytes)"],
+  "needs": ["switch"],
+  "lessons": ["microcontroller", "adc-dac", "midi"],
+  "sources": [
+    { "title": "Wikipedia: Binary number", "href": "https://en.wikipedia.org/wiki/Binary_number" },
+    { "title": "Wikipedia: Two's complement", "href": "https://en.wikipedia.org/wiki/Two%27s_complement" },
+    { "title": "SparkFun: Binary", "href": "https://learn.sparkfun.com/tutorials/binary" },
+    { "title": "NandGame: build a computer from NAND gates in the browser", "href": "https://nandgame.com/" }
+  ]
+}

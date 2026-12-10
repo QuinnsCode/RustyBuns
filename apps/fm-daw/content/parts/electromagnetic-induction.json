@@ -1,0 +1,46 @@
+{
+  "id": "electromagnetic-induction",
+  "name": "Electromagnetic induction",
+  "kind": "idea",
+  "unit": "physics",
+  "level": "intro",
+  "nephew": "Wave a magnet past a coil of wire and electricity appears in the wire, as if the moving magnet were stirring the electrons along. It only works while something is changing: hold the magnet still and the push stops. Guitar pickups, microphones and power stations all work this way.",
+  "pitch": "Induction links electricity and magnetism and underpins transformers, inductors, generators, pickups, dynamic mics, speakers and tape heads. It is the physics behind half of the audio chain, and it introduces the idea that a changing quantity, not a steady one, is what drives the effect.",
+  "how": [
+    "A current makes a magnetic field around it; Oersted saw a compass needle twitch next to a wire in 1820. Faraday found the reverse in 1831, with a twist: a steady magnetic field does nothing to a wire, but a changing one pushes current around a loop.",
+    "The thing that matters is the magnetic flux through the loop: the field strength times the area it passes through, counting only the part that goes straight through. Change the flux by moving a magnet, moving the coil, changing the current in a nearby coil, or turning the loop, and a voltage appears around the loop.",
+    "Faraday's law says the induced voltage is emf = -N dPhi/dt: the number of turns N times how fast the flux changes. Faster changes or more turns give more voltage. This is why a guitar pickup uses thousands of turns of hair-thin wire, and why a transformer's voltage ratio equals its turns ratio.",
+    "The minus sign is Lenz's law: the induced current flows in the direction that fights the change that caused it. Drop a strong magnet down a copper pipe and it falls slowly, because the currents it induces in the pipe make a field that pushes back. Energy is conserved: the work you do pushing against that opposition is what becomes electrical energy.",
+    "A coil also induces a voltage in itself when its own current changes. That is self-inductance, V = L dI/dt. It is why an inductor resists changes in current, why a relay coil kicks back a high voltage spike when switched off, and why speaker cones moving in their magnets push a back-voltage into the amplifier.",
+    "Induction is a two-way street, which is why the same part can be a sensor or a driver. A speaker is a coil in a magnet: drive it and it moves air, shout into it and it makes a small voltage. A dynamic microphone is the same idea built small and light. Transformers move energy from one coil to another with no wire between them, only a changing field."
+  ],
+  "numbers": [
+    { "what": "Mains frequency", "value": "50 Hz (Europe, UK, most of Asia) or 60 Hz (Americas)" },
+    { "what": "Single-coil guitar pickup", "value": "several thousand turns of about 42 AWG wire", "note": "DC resistance typically 5 to 15 kilohms" },
+    { "what": "Dynamic mic output", "value": "about 1 to 3 mV/Pa", "note": "Shure SM58 is about 1.85 mV/Pa (-54.5 dBV/Pa)" },
+    { "what": "Transformer rule", "value": "Vs / Vp = Ns / Np", "note": "for an ideal transformer" }
+  ],
+  "maths": [
+    { "name": "Faraday's law", "formula": "emf = -N dPhi/dt", "means": "emf in volts, N turns, Phi the flux in webers through one turn. The voltage depends on how fast the flux changes, not on how big it is." },
+    { "name": "Flux", "formula": "Phi = B A cos(theta)", "means": "B is field strength in teslas, A the loop area, theta the angle between the field and the loop's normal." },
+    { "name": "Moving wire", "formula": "emf = B L v", "means": "A wire of length L moving at speed v across a field B. This is the voice coil and the generator in one line." },
+    { "name": "Self-inductance", "formula": "V = L dI/dt", "means": "L in henries. Switching off 0.1 A in 1 us through a 10 mH relay coil would try to make 1000 V." }
+  ],
+  "sound": "Induction is how sound enters and leaves electronics: a string vibrating over a pickup changes the flux in its coil, a dynamic mic's diaphragm moves its coil in a magnet, a power transformer feeds the amp and an output transformer couples a tube amp to the speaker, whose voice coil turns current back into motion. It is also how mains hum leaks in when a cable runs past a transformer.",
+  "lab": "Wind 200 or more turns of thin enamelled wire round a cardboard tube, scrape the ends and connect them to a multimeter on its lowest AC millivolt range (or to an oscilloscope). Push a strong magnet in and pull it out: the reading jumps each way, and faster movement gives a bigger reading. Next, plug a guitar into an amp and tap the pickup with a screwdriver: the amp makes a sound with no string moving. Finally, connect a small speaker to the scope and talk into it.",
+  "mistakes": [
+    "A magnet sitting still inside a coil makes no voltage; only a change in flux induces one.",
+    "Transformers don't work on DC; a steady current makes a steady field, which induces nothing in the other winding.",
+    "Lenz's law is not a separate rule; it is energy conservation, and without it a magnet near a coil would be a free-energy machine.",
+    "Guitar pickups don't 'hear' the string; they sense a steel string moving in their magnetic field, which is why nylon strings make no signal."
+  ],
+  "examples": ["Shure SM58 dynamic mic", "Single-coil guitar pickup", "Hammond 125 series output transformer", "12 V mains transformer"],
+  "needs": ["charge-and-field"],
+  "lessons": ["inductors-impedance", "ground-hum", "tube-output-stage"],
+  "sources": [
+    { "title": "OpenStax University Physics 2, chapter 13: Electromagnetic Induction", "href": "https://openstax.org/books/university-physics-volume-2/pages/13-introduction" },
+    { "title": "MIT OCW 8.02 Physics II: Electricity and Magnetism", "href": "https://ocw.mit.edu/courses/8-02-physics-ii-electricity-and-magnetism-spring-2007/" },
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 1: Electromagnetic induction", "href": "https://www.allaboutcircuits.com/textbook/direct-current/chpt-14/electromagnetic-induction/" },
+    { "title": "Wikipedia: Faraday's law of induction", "href": "https://en.wikipedia.org/wiki/Faraday%27s_law_of_induction" }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "id": "transformer",
+  "name": "Transformer",
+  "kind": "component",
+  "unit": "passive",
+  "level": "core",
+  "nephew": "A transformer is two coils that talk through magnetism without ever touching. Wiggle current in one and the magnetism wiggles the other, and giving the second coil more or fewer loops makes the voltage come out bigger or smaller.",
+  "pitch": "The transformer makes Faraday's law useful: it's why mains power can be stepped down safely, why a tube amp can drive a speaker, and why a DI box kills hum. It teaches turns ratio, impedance matching and isolation, three ideas that come back in power supplies, audio interfaces and switching converters.",
+  "how": [
+    "Two coils, the primary and the secondary, are wound on one iron or ferrite core. An alternating current in the primary makes an alternating magnetic flux, and the core carries nearly all of it through the secondary too. Faraday's law says each turn of wire that the changing flux passes through gets the same voltage. So the voltages are in the ratio of the turns: Vs / Vp = Ns / Np.",
+    "Energy isn't created. In an ideal transformer the power in equals the power out, so if the voltage goes up ten times the current goes down ten times. Step-down transformers have thick secondary wire for the bigger current.",
+    "Because voltage scales by the turns ratio and current by its inverse, a load on the secondary looks, from the primary, like a different load: bigger by the turns ratio squared. That's impedance matching. A tube amp's output tubes want to see several thousand ohms; an output transformer with about 29 turns to one makes an 8 ohm speaker look like about 6.6 kilohm to them.",
+    "It only works for changing currents. DC makes a steady flux, which induces nothing, and it pushes the core towards saturation. So a transformer also blocks DC, and the two windings can be completely isolated from each other. That isolation is the safety barrier between mains and a power supply's low-voltage side, and in audio it breaks ground loops.",
+    "Real ones lose energy: resistance in the windings, hysteresis and eddy currents in the core (iron cores are stacked thin laminations to cut eddy currents), and a little flux that misses the other winding (leakage inductance), which limits the high frequencies an audio transformer can pass. The primary also draws a small magnetising current even with no load.",
+    "Frequency sets the size. The voltage a winding can take before the core saturates rises with frequency, so at 50 or 60 Hz you need a lot of iron, while a switching supply at 100 kHz gets the same power through a ferrite core the size of a sugar cube. That's why old power bricks are heavy and phone chargers are tiny."
+  ],
+  "numbers": [
+    { "what": "Mains voltage", "value": "230 V at 50 Hz or 120 V at 60 Hz", "note": "UK, Europe, Australia vs North America; never touch it in a lab" },
+    { "what": "Tube amp output transformer", "value": "about 2 to 8 kilohm primary to 4, 8 or 16 ohm" },
+    { "what": "Turns ratio for 6.6 kilohm to 8 ohm", "value": "about 29 : 1", "note": "the square root of the impedance ratio" },
+    { "what": "Passive DI box ratio", "value": "about 10 : 1 to 12 : 1" },
+    { "what": "Efficiency of a good power transformer", "value": "about 90 to 98 %", "note": "small ones at the lower end" }
+  ],
+  "maths": [
+    { "name": "Voltage ratio", "formula": "Vs / Vp = Ns / Np", "means": "Secondary over primary voltage equals secondary over primary turns." },
+    { "name": "Current ratio", "formula": "Is / Ip = Np / Ns", "means": "Power is conserved, so the current goes the other way to the voltage." },
+    { "name": "Reflected impedance", "formula": "Zp = Zs (Np / Ns)^2", "means": "The secondary load seen from the primary, scaled by the turns ratio squared." },
+    { "name": "Transformer equation", "formula": "Vrms = 4.44 f N A Bpeak", "means": "f the frequency, N turns, A the core area, Bpeak the peak flux density. Halve the frequency and you need twice the iron for the same voltage." }
+  ],
+  "sound": "Every mains-powered amp, mixer and synth starts with a power transformer. Tube amps end with an output transformer, and its quality shapes the bass and the way the amp distorts. A passive DI box uses one to turn a high-impedance guitar into a low-impedance balanced mic line, and to break the ground loop that would otherwise hum. Classic mic preamps use input transformers for gain and colour.",
+  "lab": "Low voltage only: no mains wiring. Get a small audio transformer (1 kilohm to 8 ohm). With nothing connected, measure each winding's resistance with a meter: the 1 kilohm side has many more turns of thinner wire. Drive the 1 kilohm side from a phone's headphone output and put a small speaker on the 8 ohm side; then swap ends and hear the difference. Feed it a 9 V battery and see that a steady DC gives no lasting output.",
+  "mistakes": [
+    "A step-up transformer doesn't make power: voltage goes up, current goes down, and a little is lost as heat.",
+    "Transformers don't work on steady DC; at best they pass a blip as it's switched on or off.",
+    "The turns ratio isn't the impedance ratio: the impedances scale with the turns ratio squared.",
+    "A transformer's ohms printed on an output transformer aren't its winding resistance; they're the load it's designed to reflect.",
+    "Isolation doesn't make a circuit safe to touch: an isolated secondary can still carry dangerous voltages."
+  ],
+  "examples": ["Hammond 125E universal output transformer", "Jensen JT-DB-E DI transformer", "Triad VPS power transformer", "Toroidal mains transformer", "Ferrite flyback transformer in a phone charger", "Xicon 42TL013 (1 kilohm to 8 ohm)"],
+  "needs": ["inductor", "electromagnetic-induction"],
+  "lessons": ["inductors-impedance", "tube-output-stage", "speaker-load", "ground-hum"],
+  "sources": [
+    { "title": "OpenStax University Physics 2, 15.6: Transformers", "href": "https://openstax.org/books/university-physics-volume-2/pages/15-6-transformers" },
+    { "title": "All About Circuits, vol. 2: Mutual inductance and basic operation", "href": "https://www.allaboutcircuits.com/textbook/alternating-current/chpt-9/mutual-inductance-and-basic-operation/" },
+    { "title": "Wikipedia: Transformer", "href": "https://en.wikipedia.org/wiki/Transformer" }
+  ]
+}

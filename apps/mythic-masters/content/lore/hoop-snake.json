@@ -1,0 +1,90 @@
+{
+  "id": "hoop-snake",
+  "fate": "missing",
+  "cave": {
+    "region": "ozarks-and-the-southern-plains",
+    "how": "A pen at the foot of the tour stairs in the show cave. It left through a drain in the night and rolled out into the hills."
+  },
+  "docs": [
+    {
+      "id": "hoop-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Farmers and hill people of the eastern and central states",
+      "title": "The snake that rolls like a wheel",
+      "when": "Told for more than two hundred years",
+      "text": "The tale says a snake takes its tail in its mouth and rolls downhill like a hoop, faster than a horse can run. At the end of the roll it strikes with a stinger in its tail. A tree struck by the stinger is said to swell up and die by morning. Tellers say the only way to escape is to dodge behind a tree. A real snake, the mud snake, has a pointed tail and a bright belly, and was likely behind some of the tales.",
+      "sources": [
+        "Henry H. Tryon, Fearsome Critters (1939)",
+        "Vance Randolph, Ozark Magic and Folklore (1947)"
+      ]
+    },
+    {
+      "id": "tour-notice",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Site Director Orrin Slake",
+      "title": "Notice to staff, tour stairs",
+      "when": "The morning after the drain",
+      "text": "Surface. Unit H-1 is not in Pen 3. Pen 3 is locked. The drain in Pen 3 is 20 centimetres wide. Unit H-1 is longer than the drain. Tour groups continue on the normal schedule. Do not say loose. Say in transfer. Tour guides will say the rolling sound on the stairs is the plumbing. NOTE: Guide 6 found a loop of shed skin on the stairs. Guide 6 has been thanked."
+    },
+    {
+      "id": "pell-hill",
+      "kind": "file",
+      "from": "office",
+      "by": "Agent Quist",
+      "title": "Form 15-H, tree damage",
+      "when": "Two days after the tour notice",
+      "text": "Report: one oak, 60 centimetres across, swollen and grey. Cause: unknown. Local farmer says a hoop snake. I asked if he saw it. He said he saw a wheel. I asked if the wheel had a stinger. He said I should ask the tree. NOTE: The track at the foot of the hill is a ring, not a line. It is 1 metre across. I stood in the ring. I did not feel brave. I did not feel safe."
+    },
+    {
+      "id": "wheel-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Burr",
+      "title": "Roundabout, out through the drain",
+      "when": "Counted at the show cave drain",
+      "text": "Roundabout went out through the drain,\nhe made himself small and he made himself round.\nWe did not open the pen, we only left the drain wide.\nHe rolls on the hill road when there is no one to see.\nWe do not know where he sleeps. We hope it is warm.\nCount him missing. Count him one. Roll on, Roundabout."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Hoop snake.jpg",
+      "what": "A hoop snake, as drawn for a 1939 book of fearsome critters",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Hoop_snake.jpg",
+      "artist": "Fearsome Critters, Written by Henry H. Tryon • Illustrated by Margaret R. Tryon",
+      "license": "CC0"
+    },
+    {
+      "file": "File:Marvel Cave Entrance.png",
+      "what": "The entrance to Marvel Cave in the Missouri Ozarks",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Marvel_Cave_Entrance.png",
+      "artist": "Mr.Pikachu The Madman",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:Western Mud Snake (Farancia abacura reinwardtii).jpg",
+      "what": "A western mud snake, a real snake with a pointed tail that may lie behind the tale",
+      "kind": "kin",
+      "page": "https://commons.wikimedia.org/wiki/File:Western_Mud_Snake_(Farancia_abacura_reinwardtii).jpg",
+      "artist": "Peter Paplanus",
+      "license": "CC BY 2.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Pen 3 under the tour stairs is empty. Site Director Slake tells the guides to say in transfer, not loose."
+    },
+    {
+      "org": "underkin",
+      "how": "Burr's house name is Roundabout. The Underkin left the drain wide and do not say where it went."
+    },
+    {
+      "org": "office",
+      "how": "Agent Quist stands in a one metre ring track at the foot of the hill and does not say what he felt."
+    }
+  ]
+}

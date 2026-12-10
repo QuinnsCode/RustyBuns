@@ -29,8 +29,14 @@
   --wear: radial-gradient(ellipse at 0% 0%, rgba(70, 40, 10, 0.22), transparent 28%), radial-gradient(ellipse at 100% 100%, rgba(70, 40, 10, 0.2), transparent 30%),
     radial-gradient(ellipse at 100% 0%, rgba(70, 40, 10, 0.12), transparent 22%), radial-gradient(ellipse at 0% 100%, rgba(70, 40, 10, 0.14), transparent 24%),
     linear-gradient(178deg, transparent 38%, rgba(90, 55, 20, 0.07) 38.4%, transparent 38.9%), linear-gradient(94deg, transparent 71%, rgba(90, 55, 20, 0.06) 71.3%, transparent 71.8%);
-  --parchment:
+  /* age (#6117 round 124): one sheet's own history, stretched over the whole page, not tiled: tide lines where it got
+   * wet once and an edge burnt unevenly (age.svg); and the writing on the back of the leaf showing through, mirrored
+   * (back.svg). Both from scripts/paper.ts. --sheet is the paper without the show-through, for the bound spread, which
+   * lays one back.svg on each leaf */
+  --back: url("/paper/back.svg") 0 0 / 100% 100% no-repeat;
+  --sheet:
     var(--foxing),
+    url("/paper/age.svg") 0 0 / 100% 100% no-repeat,
     var(--wear),
     radial-gradient(ellipse at 50% 45%, transparent 52%, rgba(105, 58, 18, 0.32) 88%, rgba(60, 30, 8, 0.6) 100%),
     radial-gradient(circle at 18% 22%, rgba(140, 90, 30, 0.13), transparent 18%),
@@ -39,6 +45,7 @@
     var(--grain),
     /* the sheet itself: rendered vellum (scripts/paper.ts), tiled, under everything */
     url("/paper/vellum.png") 0 0 / 640px 640px repeat;
+  --parchment: var(--back), var(--sheet);
 }
 .defs { position: absolute; width: 0; height: 0; }
 
@@ -237,7 +244,7 @@
   /* the binding: the two leaves curving into the spine from the head of the book to its tail, the thread in the
    * crease (gutter.png, baked in scripts/paper.ts), laid on the book's own paper so it runs its whole height; and a
    * running head over each leaf, the book's name on the left and the chapter on the right */
-  :is(.journal, .title) .tome::before { background: url("/paper/gutter.png") 50% 0 / 320px 384px repeat-y, var(--parchment); }
+  :is(.journal, .title) .tome::before { background: url("/paper/gutter.png") 50% 0 / 320px 384px repeat-y, url("/paper/ring.svg") 91% 86% / 190px 190px no-repeat, url("/paper/back.svg") 0 0 / 50% 100% repeat-x, var(--sheet); } /* round 124: a cup set down on the right leaf once, its ring dried in */
   .journal header h1 { flex: 1; display: grid; grid-template-columns: 1fr 1fr; column-gap: 72px; font-size: 26px; letter-spacing: 0.04em; color: var(--ink-faded); }
   .journal header h1 .rh { display: block; text-align: center; }
 }
@@ -1695,3 +1702,10 @@ body.still #hud.bind-ready .bind { animation: none; filter: brightness(1.3) drop
 .journal ol.guides li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
 .journal ol.guides li.dim small { opacity: .7; font-style: italic; }
 .journal ol.guides button { inline-size: 32px; block-size: 32px; display: grid; place-items: center; }
+
+/* #7716 round 125: the body is written with a quill, not typeset. The red "use me for" lines and the small italic prose
+   drift off their baseline, run thick and thin as the nib empties, and bleed a little into the fibres (index.html
+   #quill, a second seed on every other row so neighbours don't wobble alike). */
+.journal .tome ol.lineup > li .entry .prose, .paper .resting .use { filter: url(#quill); }
+.journal .tome ol.lineup > li:nth-child(even) .entry .prose { filter: url(#quill2); }
+.journal .tome ol.lineup .entry .use { opacity: 1; margin-top: 4px; letter-spacing: 0.005em; }

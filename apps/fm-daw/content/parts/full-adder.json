@@ -1,0 +1,49 @@
+{
+  "id": "full-adder",
+  "name": "Full adder",
+  "kind": "circuit",
+  "unit": "computer",
+  "level": "intro",
+  "nephew": "Remember long addition at school, where you add a column and carry the 1 to the next? A full adder is one column of that, done with switches: it adds two digits plus the carry coming in, writes down one digit and passes a carry along. Line up eight of them and you can add numbers up to 255.",
+  "pitch": "The full adder is where a chain of gates becomes a real calculator: line them up and carries ripple across a number exactly as in pencil-and-paper addition. It introduces the first real speed problem in digital design, the carry chain, and its cure, carry lookahead, and with one XOR per bit it also subtracts, so it is the heart of every ALU.",
+  "how": [
+    "Every column of an addition except the first has three bits to add: A, B and the carry in from the column to the right, Cin. Three bits can total 0, 1, 2 or 3, which needs two output bits: the sum S (worth one) and the carry out Cout (worth two, so it goes to the next column).",
+    "The sum is 1 when an odd number of inputs are 1: S = A XOR B XOR Cin. The carry out is 1 when at least two of the three inputs are 1, the 'majority' function: Cout = (A AND B) OR (Cin AND (A XOR B)). You can read that second form as: this column makes a carry by itself, or it passes along the one that came in.",
+    "That reading shows how to build it from what you already have: two half adders and an OR gate. The first half adder adds A and B. The second adds that sum to Cin. If either half adder made a carry, the column carries. Built from NAND gates only it takes nine. A transistor-level CMOS 'mirror adder' does it in 28 transistors, and that cell is repeated across every adder in a chip.",
+    "Chain n full adders, each Cout into the next Cin, and you get an n-bit ripple-carry adder. It is small and simple, but slow in the worst case: adding 1 to 0111 1111 makes a carry that must ripple through every column before the top bit is right. The delay grows in step with the number of bits, so a 64-bit ripple adder would be 64 carry delays long.",
+    "Carry lookahead fixes that by working out the carries in parallel. For each bit, generate G = A AND B (this column makes a carry no matter what) and propagate P = A XOR B (this column passes a carry along). Then C1 = G0 + P0 C0, C2 = G1 + P1 G0 + P1 P0 C0, and so on: wide AND-OR logic that finds every carry at once. Built as a tree, the delay grows with log of the number of bits instead. The 74HC283 4-bit adder uses lookahead inside.",
+    "The same adder subtracts. In two's complement, minus B is (NOT B) + 1. Put an XOR gate on each B input with a shared 'subtract' wire: when it is 1 the XORs invert B, and the same wire goes into the first Cin to add the 1. So A - B = A + NOT B + 1, with no separate subtractor. The carry out and the carries into the top bit also tell you if the result overflowed."
+  ],
+  "numbers": [
+    { "what": "Inputs and outputs", "value": "3 in, 2 out", "note": "A, B, Cin; S and Cout" },
+    { "what": "NAND-only full adder", "value": "9 NAND gates" },
+    { "what": "CMOS mirror adder", "value": "28 transistors" },
+    { "what": "74HC283", "value": "4-bit adder, 16 pins", "note": "two cascade to 8 bits via C4 to C0" },
+    { "what": "8-bit unsigned range", "value": "0 to 255" },
+    { "what": "8-bit two's complement range", "value": "-128 to 127" }
+  ],
+  "maths": [
+    { "name": "Sum", "formula": "S = A XOR B XOR Cin", "means": "The sum is 1 when an odd number of the three inputs are 1." },
+    { "name": "Carry out", "formula": "Cout = A B + Cin (A XOR B)", "means": "Plus means OR, juxtaposition means AND. A carry comes out when this column makes one or passes the incoming one along." },
+    { "name": "Ripple delay", "formula": "t_add = n x t_carry", "means": "For an n-bit ripple-carry adder the worst case waits for a carry to cross every bit, so twice the bits takes twice as long." },
+    { "name": "Generate and propagate", "formula": "C(i+1) = G(i) + P(i) C(i), with G = A B and P = A XOR B", "means": "Lookahead logic expands this rule so every carry is computed directly from the inputs, without waiting for the bit below." },
+    { "name": "Subtraction", "formula": "A - B = A + NOT B + 1", "means": "Two's complement: invert every bit of B and add one through the carry in, so one adder does both jobs." }
+  ],
+  "sound": "Digital audio is numbers, and adders do most of the work on them. A mixer adds the samples of each track; a filter adds up weighted past samples; an oscillator adds a step to its phase every sample. Inside a DSP or an FPGA synth that is a wide adder made of full adders, with saturation logic so a loud mix clips instead of wrapping around into a loud click.",
+  "lab": "Build a 4-bit adder with one 74HC283 on a breadboard at 5 V. Put two 4-way DIP switches with 10 kilohm pull-downs on A1 to A4 and B1 to B4, tie C0 low, and light five LEDs (through 1 kilohm resistors) from S1 to S4 and C4. Try 7 + 9 = 16: all sums off, carry on. Then add four 74HC86 XORs on the B inputs and a subtract switch wired to the XORs and to C0, and watch 9 - 3 = 6 appear. A logic analyser on C4 shows the result settling.",
+  "mistakes": [
+    "The carry chain, not the sum gates, usually sets how fast an adder is; the slowest case is a carry rippling through every bit.",
+    "A computer doesn't need a separate subtractor: inverting B and setting the carry in to 1 turns the adder into one.",
+    "Carry out and overflow are different flags: carry out means an unsigned result didn't fit, overflow means a signed one didn't.",
+    "Adding two n-bit numbers can need n + 1 bits; ignoring the carry out silently wraps the answer around."
+  ],
+  "examples": ["74HC283 4-bit adder", "74LS283", "CD4008 4-bit adder", "74LS182 lookahead carry generator", "74HC86 quad XOR (for subtract)"],
+  "needs": ["half-adder", "binary", "logic-gates"],
+  "lessons": ["fet"],
+  "sources": [
+    { "title": "Wikipedia: Adder (electronics)", "href": "https://en.wikipedia.org/wiki/Adder_(electronics)" },
+    { "title": "Wikipedia: Carry-lookahead adder", "href": "https://en.wikipedia.org/wiki/Carry-lookahead_adder" },
+    { "title": "MIT OCW 6.004 Computation Structures", "href": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/" },
+    { "title": "NandGame: build a computer from NAND gates", "href": "https://nandgame.com/" }
+  ]
+}

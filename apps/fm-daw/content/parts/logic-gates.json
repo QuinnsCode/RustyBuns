@@ -1,0 +1,50 @@
+{
+  "id": "logic-gates",
+  "name": "Logic gates",
+  "kind": "component",
+  "unit": "digital",
+  "level": "intro",
+  "nephew": "A logic gate is a tiny yes-or-no decider. An AND gate is a door that needs two keys turned at the same time; an OR gate opens with either key; a NOT gate always says the opposite of what you tell it.",
+  "pitch": "Gates are where transistors stop being amplifiers and become decisions. Building AND, OR and NOT from CMOS switches shows why chips draw almost nothing when idle, why they heat up when clocked fast, and why every computer is billions of the same few shapes. A quad NAND chip on a breadboard makes the idea real for under a dollar.",
+  "how": [
+    "A gate takes one or more inputs, each 0 or 1, and gives one output. NOT flips its input. AND gives 1 only when all its inputs are 1. OR gives 1 when any input is 1. NAND and NOR are AND and OR followed by NOT. XOR gives 1 when its two inputs differ, which makes it the heart of an adder. A truth table lists the output for every input combination; a two-input gate has four rows.",
+    "Inside a modern chip each gate is built from MOSFETs used as switches. The CMOS inverter has a P-channel transistor from the supply to the output and an N-channel transistor from the output to ground, with both gates joined to the input. Input high: the N one turns on and the P one off, so the output is pulled to ground. Input low: the reverse, and the output is pulled to the supply. One of the two is always off, so in a steady state almost no current flows from supply to ground.",
+    "A two-input NAND puts two N-channel transistors in series to ground and two P-channel transistors in parallel to the supply. The output is pulled low only when both inputs are high, so both series switches are on. If either input is low, one of the parallel P switches pulls the output high. That's four transistors. An AND gate is a NAND plus an inverter, six transistors, which is why CMOS designers think in NAND and NOR first: the inverting gates are the natural, cheaper shape.",
+    "A gate is really a very high-gain amplifier driven into its rails. Its transfer curve is flat near 0, drops steeply in the middle, and is flat again near the supply. So a slightly noisy input still gives a clean output, and each gate restores the signal for the next one. This regeneration is why millions of gates can be chained without the signal smearing, unlike a chain of analog stages where noise adds up stage after stage.",
+    "CMOS draws current mainly when it switches. Each output drives a small capacitance (the wires and the next gates' inputs), and charging and discharging it costs energy every cycle. Dynamic power is about P = a C V^2 f, where a is the fraction of gates switching each cycle. Halving the supply voltage cuts this power by four, which is why processors moved from 5 V down to around 1 V. There's also a brief shoot-through current while both transistors are partly on during a slow edge.",
+    "The 7400 family put gates into small packages: the 74HC00 has four 2-input NANDs, the 74HC04 six inverters, the 74HC08 four ANDs, the 74HC32 four ORs and the 74HC86 four XORs. The HC family runs from 2 V to 6 V, switches in roughly ten nanoseconds at 5 V, and its outputs can source or sink a few milliamps while staying near the rails. The older CD4000 series (the CD4011 is its quad NAND) runs on 3 V to 18 V but is much slower, which made it popular in 9 V pedal and synth circuits.",
+    "A CMOS input is just the gate of a MOSFET: a tiny capacitor that draws almost no current. Left unconnected, it floats, picks up hum from your hand and can sit halfway, turning both transistors partly on, wasting current and making the output chatter. Every unused input must be tied to the supply or to ground."
+  ],
+  "numbers": [
+    { "what": "Transistors in a CMOS inverter", "value": "2" },
+    { "what": "Transistors in a CMOS 2-input NAND", "value": "4", "note": "AND needs 6: a NAND plus an inverter" },
+    { "what": "74HC supply range", "value": "2 to 6 V" },
+    { "what": "74HC gate delay", "value": "roughly 10 ns at 5 V", "note": "more at lower supply and with more load capacitance" },
+    { "what": "74HC output drive", "value": "4 mA within about 0.5 V of the rail", "note": "at 4.5 V; the absolute maximum per pin is 25 mA" },
+    { "what": "CD4000 series supply", "value": "3 to 18 V" }
+  ],
+  "maths": [
+    { "name": "NAND", "formula": "Y = NOT (A AND B)", "means": "The output is 0 only when both inputs are 1. Every other gate can be built from it." },
+    { "name": "Truth table size", "formula": "rows = 2^n", "means": "A gate with n inputs has 2^n input combinations to list." },
+    { "name": "Dynamic power", "formula": "P = a C V^2 f", "means": "a is the fraction of nodes switching per cycle, C the switched capacitance, V the supply, f the clock. Power grows with the square of the supply voltage." }
+  ],
+  "sound": "Gates turn up in sound more than you'd think. A CD4049 or 74HC04 inverter biased into its linear region makes a crunchy overdrive (the classic CMOS fuzz trick), XOR gates make ring-modulator-like sounds from two square waves, and every drum machine's sequencer, clock divider and MIDI decoder is gates. Further down the line, the DSP in an audio interface or pedal is billions of gate switchings each second.",
+  "lab": "Put a 74HC00 on a breadboard with 5 V on pin 14 and ground on pin 7. Wire inputs 1 and 2 to switches with 10 kilohm pull-down resistors, and output pin 3 to an LED through 1 kilohm. Walk through the four rows of the truth table. Then join pins 1 and 2: you've made a NOT gate. Finally leave one input floating and touch it: the LED may flicker, which is why unused inputs must be tied. NandGame in a browser lets you keep going from NAND to a whole computer.",
+  "mistakes": [
+    "AND is not adding; 1 AND 1 is 1, and an adder needs XOR for the sum and AND for the carry.",
+    "An unconnected CMOS input isn't a 0; it floats and can read either way, or sit in between and waste current.",
+    "Gates aren't instant; each one adds nanoseconds of delay, and the longest chain of delays sets how fast the clock can run.",
+    "CMOS doesn't draw zero power; idle current is tiny, but every switching edge costs energy, so power rises with clock speed.",
+    "In CMOS the inverting gates (NAND, NOR, NOT) are the simple ones; AND and OR need an extra inverter stage."
+  ],
+  "examples": ["74HC00 quad NAND", "74HC02 quad NOR", "74HC04 hex inverter", "74HC08 quad AND", "74HC32 quad OR", "74HC86 quad XOR", "CD4011 quad NAND", "CD4049 hex inverter"],
+  "needs": ["binary", "mosfet", "cmos"],
+  "lessons": ["fet", "voltage-current"],
+  "sources": [
+    { "title": "TI SN74HC00 quad 2-input NAND: datasheet and product page", "href": "https://www.ti.com/product/SN74HC00" },
+    { "title": "MIT OCW 6.004 Computation Structures (CMOS and combinational logic)", "href": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/" },
+    { "title": "Wikipedia: Logic gate", "href": "https://en.wikipedia.org/wiki/Logic_gate" },
+    { "title": "Wikipedia: CMOS", "href": "https://en.wikipedia.org/wiki/CMOS" },
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 4: Digital", "href": "https://www.allaboutcircuits.com/textbook/digital/" }
+  ]
+}

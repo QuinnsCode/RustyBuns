@@ -1,0 +1,48 @@
+{
+  "id": "vacuum-tube",
+  "name": "Vacuum tube (valve)",
+  "kind": "component",
+  "unit": "semis",
+  "level": "core",
+  "nephew": "A vacuum tube is a glowing hot wire that boils electrons off into empty space, like steam off a kettle. A positive plate across the gap catches them, and a fine metal screen in between can let them through or push them back, so a small voltage on the screen controls a big flow.",
+  "pitch": "The tube was the first amplifier and is still the heart of guitar amps and some hi-fi, so students meet it whether we teach it or not. It shows amplification with no semiconductor at all, makes the triode's field control easy to picture, and its soft clipping explains a lot about the sound musicians chase. It also teaches high-voltage respect.",
+  "how": [
+    "Heat a metal hot enough and some of its electrons gain enough energy to escape the surface, overcoming the work function that holds them in. This is thermionic emission. Tube cathodes are coated with barium and strontium oxides, which have a low work function, so a dull orange glow, about 750 to 850 C, is enough. A separate heater wire inside the cathode supplies the heat.",
+    "In a vacuum the escaped electrons form a cloud around the cathode. Put a positive metal plate, the anode, nearby and they fly to it: current flows. Make the plate negative and nothing flows, because the plate is cold and emits nothing. That two-element tube, the diode, is a rectifier, and it was the first electronic one-way valve, which is where the British name comes from.",
+    "The triode adds a wire mesh, the grid, between cathode and plate, much closer to the cathode. Its field acts on the electron cloud far more strongly than the plate's does. Hold the grid a little negative and it repels some electrons back toward the cathode; make it less negative and more get through. Because the grid is negative, it collects almost no electrons itself, so it draws almost no current, much like a FET's gate.",
+    "The plate current follows the Child-Langmuir three-halves power law: current rises with the effective voltage to the power 1.5. That curve bends gently, and when a tube is overdriven, the grid starts to draw current and the plate current hits cutoff or saturates gradually. The result is softer clipping, rich in low-order harmonics, which is a large part of the tube amp sound.",
+    "Tubes need high voltages, typically 150 to 450 V on the plate, to move useful currents across a vacuum, and they have high output impedance, so power tubes need an output transformer to drive a low-impedance speaker. More grids were added for power stages: a screen grid in the tetrode and a suppressor in the pentode, giving more gain and power. The EL84, EL34 and 6L6 in guitar amps are pentodes or beam tetrodes.",
+    "Tubes are fragile, hot and power-hungry, and the transistor replaced them almost everywhere by the 1970s. They survive in guitar amps, studio gear, some hi-fi, and high-power radio and microwave transmitters. Modern low-voltage tubes built with display technology, like the Korg Nutube, let pedals use real triodes at battery voltages."
+  ],
+  "numbers": [
+    { "what": "12AX7 amplification factor (mu)", "value": "100" },
+    { "what": "12AX7 transconductance", "value": "about 1.6 mA/V", "note": "plate resistance about 62.5 kilohms" },
+    { "what": "12AX7 heater", "value": "12.6 V at 150 mA or 6.3 V at 300 mA" },
+    { "what": "Typical plate voltage", "value": "150 to 450 V", "note": "lethal; demonstration only" },
+    { "what": "Oxide cathode temperature", "value": "about 750 to 850 C" },
+    { "what": "12AU7 mu", "value": "about 17 to 20", "note": "12AT7 is about 60" }
+  ],
+  "maths": [
+    { "name": "Child-Langmuir law", "formula": "Ia = K (Va + mu Vg)^(3/2)", "means": "Ia is plate current, Va plate voltage, Vg grid voltage (negative), mu the amplification factor, K the perveance set by the geometry. Current grows as the 1.5 power of the effective voltage." },
+    { "name": "Tube triangle", "formula": "mu = gm rp", "means": "Amplification factor equals transconductance times plate resistance: 1.6 mA/V times 62.5 kilohms is 100 for a 12AX7." },
+    { "name": "Common-cathode gain", "formula": "Av = -mu RL / (RL + rp)", "means": "With RL = 100 kilohms and a 12AX7, about -62, before cathode feedback." },
+    { "name": "Richardson emission", "formula": "J = A T^2 e^(-W / (k T))", "means": "Emitted current density grows steeply with temperature T and falls with work function W; low-W oxide coatings work at lower T." }
+  ],
+  "sound": "A guitar amp is mostly tubes: 12AX7 preamp stages give the gain and the overdrive, a phase inverter splits the signal, and a pair of EL84s, EL34s or 6L6s drives an output transformer into the speaker. Sag in a tube rectifier like the 5AR4 adds compression when you dig in. Studio compressors and microphone preamps use tubes for their colour, and some pedals now carry low-voltage triodes.",
+  "lab": "Demonstration only: never open a mains tube amp, whose capacitors can hold lethal charge after it's unplugged. Safe ways in: watch a teacher show a 12AX7's heater glow and measure its plate voltage on a powered amp from outside, or build a low-voltage 'starved plate' stage with a 12AU7 or a Korg Nutube kit on a 12 V or lower supply and hear it clip. In Q Amp, compare a 12AX7 preamp clipping with a transistor stage at the same gain.",
+  "mistakes": [
+    "Tubes don't amplify by 'adding warmth'; they amplify like any transistor, and the difference in sound comes from their curves and their transformers.",
+    "The glow is the heater, not the electron flow; a tube that lights up can still be dead.",
+    "Turning off a tube amp does not make it safe: the filter capacitors can hold hundreds of volts for minutes or more.",
+    "Running a tube amp with no speaker load can destroy the output transformer and tubes.",
+    "Pentode and triode don't mean better or worse; they trade gain, linearity and power."
+  ],
+  "examples": ["12AX7 / ECC83", "12AT7 / ECC81", "12AU7 / ECC82", "EL84 / 6BQ5", "EL34", "6L6GC", "6V6GT", "5AR4 / GZ34 (rectifier)", "Korg Nutube 6P1"],
+  "needs": ["charge-and-field", "diode", "jfet"],
+  "lessons": ["tube", "tube-output-stage", "soft-hard-clipping", "power-amp-classes", "speaker-load"],
+  "sources": [
+    { "title": "Wikipedia: Vacuum tube", "href": "https://en.wikipedia.org/wiki/Vacuum_tube" },
+    { "title": "MIT OCW 6.002 Circuits and Electronics", "href": "https://ocw.mit.edu/courses/6-002-circuits-and-electronics-spring-2007/" },
+    { "title": "OpenStax University Physics 3, 6.2 Photoelectric Effect (work function)", "href": "https://openstax.org/books/university-physics-volume-3/pages/6-2-photoelectric-effect" }
+  ]
+}

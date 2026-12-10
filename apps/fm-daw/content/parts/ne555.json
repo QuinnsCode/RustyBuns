@@ -1,0 +1,51 @@
+{
+  "id": "ne555",
+  "name": "555 timer (NE555)",
+  "kind": "chip",
+  "unit": "digital",
+  "level": "intro",
+  "nephew": "The 555 is a kitchen timer on a chip. A capacitor fills up like a bucket under a tap; when it's two-thirds full the chip flips a switch and starts emptying it, and when it's down to one-third it flips back. Flip, flip, flip makes a beat you can see on an LED or hear as a tone.",
+  "pitch": "The 555 is one of the most-made chips ever and the friendliest way to meet an integrated circuit: two comparators, a flip-flop and a transistor that tie RC timing, analog thresholds and digital state into one 8-pin part. Students build a blinker, then a tone, then a little synth voice in an afternoon, and the timing formulas follow straight from the capacitor's charging curve.",
+  "how": [
+    "Inside the 555 are three equal resistors in series across the supply, making reference voltages at 1/3 and 2/3 of Vcc. Two comparators watch the timing capacitor against those references. One sets a flip-flop when the trigger pin falls below 1/3 Vcc; the other resets it when the threshold pin rises above 2/3 Vcc. The flip-flop drives the output pin and a discharge transistor that can short the capacitor's charging point to ground.",
+    "In the astable (free-running) circuit, R1 runs from Vcc to the discharge pin, R2 from the discharge pin to the capacitor, and trigger and threshold are both tied to the capacitor. The capacitor charges through R1 + R2 from 1/3 to 2/3 Vcc while the output is high. Then the discharge transistor turns on and it drains through R2 alone back to 1/3 Vcc while the output is low. Each half takes ln 2, about 0.693, time constants, because each time it covers half the remaining gap to where it's heading.",
+    "So the high time is 0.693 (R1 + R2) C, the low time is 0.693 R2 C, and the frequency is 1.44 / ((R1 + 2 R2) C). With R1 = 1 kilohm, R2 = 10 kilohm and C = 100 nF that's about 686 Hz, close to F5. The timing doesn't depend on the supply voltage, because both thresholds scale with Vcc, which is why a 555 holds its pitch well as a battery sags.",
+    "The capacitor charges through both resistors but discharges through only one, so in the basic circuit the high time is always longer than the low time: the duty cycle is above 50 %. A diode across R2 lets the charge current bypass it, so the two halves can be set separately.",
+    "In monostable mode the 555 makes one pulse each time the trigger pin is pulled below 1/3 Vcc. The capacitor charges from near zero to 2/3 Vcc through R, which takes ln 3, about 1.1, time constants: t = 1.1 R C. That makes it a pulse stretcher, a button debouncer, or a trigger-to-gate converter in a drum module.",
+    "Pin 5, control voltage, sits on the 2/3 Vcc reference. Push a voltage into it and the thresholds move: raise it and the capacitor has further to travel, so the frequency falls. Feed it a slow wave and the tone wobbles; feed it another 555 and you get sirens and wild FM sounds. When pin 5 isn't used, put about 10 nF from it to ground so noise doesn't jitter the timing.",
+    "The original NE555 is bipolar. It needs 4.5 V to 16 V, draws a few milliamps even when idle, and its output can source or sink up to about 200 mA. It also pulls a current spike from the supply on every transition, so it needs good decoupling and can tick into nearby audio. CMOS versions such as the TLC555, ICM7555 and LMC555 run from about 2 V, draw microamps and switch more cleanly, but drive far less current. The 556 is two 555s in one package."
+  ],
+  "numbers": [
+    { "what": "NE555 supply", "value": "4.5 to 16 V" },
+    { "what": "Thresholds", "value": "1/3 and 2/3 of Vcc", "note": "set by the ratio of three equal internal resistors" },
+    { "what": "Output current", "value": "up to about 200 mA", "note": "NE555; CMOS versions much less" },
+    { "what": "Example astable", "value": "about 686 Hz", "note": "R1 = 1 kilohm, R2 = 10 kilohm, C = 100 nF" },
+    { "what": "Example monostable", "value": "1.1 s", "note": "R = 100 kilohm, C = 10 uF" },
+    { "what": "CMOS 555 minimum supply", "value": "about 2 V", "note": "TLC555, ICM7555" },
+    { "what": "Designed", "value": "1971, by Hans Camenzind at Signetics" }
+  ],
+  "maths": [
+    { "name": "Astable frequency", "formula": "f = 1.44 / ((R1 + 2 R2) C)", "means": "1.44 is 1 / ln 2. R in ohms, C in farads, f in hertz." },
+    { "name": "High time", "formula": "t_high = 0.693 (R1 + R2) C", "means": "The capacitor charges through both resistors from 1/3 to 2/3 Vcc." },
+    { "name": "Low time", "formula": "t_low = 0.693 R2 C", "means": "The capacitor discharges through R2 alone from 2/3 to 1/3 Vcc." },
+    { "name": "Duty cycle", "formula": "D = (R1 + R2) / (R1 + 2 R2)", "means": "Always above 50 % in the basic circuit; make R1 small compared with R2 to get close to a square wave." },
+    { "name": "Monostable pulse", "formula": "t = 1.1 R C", "means": "1.1 is ln 3: the capacitor charges from 0 to 2/3 Vcc." }
+  ],
+  "sound": "The 555 is the classic first noisemaker: a square-wave oscillator for a toy keyboard, a siren or a stepped-tone synth when two are chained, the clock for a step sequencer, and the trigger-to-gate pulse in DIY drum modules. In serious studio gear it's more likely to blink an LED or time a relay than make the sound itself, but its square wave is a perfectly good synth oscillator.",
+  "lab": "Build the astable: pins 8 and 4 to 9 V, pin 1 to ground, R1 = 1 kilohm from 9 V to pin 7, a 100 kilohm pot in series with 1 kilohm as R2 from pin 7 to pins 6 and 2, C = 100 nF from pins 6 and 2 to ground, 10 nF from pin 5 to ground. Take pin 3 through 1 kilohm and a 10 uF cap to a small amp. Turn the pot and check the pitch against the formula with a tuner app. Then swap C for 10 uF and add an LED: same circuit, a hundred times slower.",
+  "mistakes": [
+    "The internal resistors only set the thresholds' ratio, not the timing; the frequency comes from your own R and C.",
+    "The basic astable can't make an exact 50 % square wave; the high time is always longer unless you add a diode across R2.",
+    "Leaving the reset pin (4) floating can stop the oscillator at random; tie it to Vcc.",
+    "The supply voltage doesn't set the frequency; the thresholds track Vcc, so to first order only R and C matter.",
+    "A bipolar NE555 isn't quiet on its supply; it pulls a big spike each edge, so decouple it with 100 nF plus a larger cap."
+  ],
+  "examples": ["NE555", "LM555", "TLC555", "ICM7555", "LMC555", "NE556 dual"],
+  "needs": ["capacitor", "rc-filter", "comparator", "flip-flop"],
+  "lessons": ["capacitors-rc"],
+  "sources": [
+    { "title": "TI NE555 precision timer: datasheet and product page", "href": "https://www.ti.com/product/NE555" },
+    { "title": "TI TLC555 LinCMOS timer", "href": "https://www.ti.com/product/TLC555" },
+    { "title": "Wikipedia: 555 timer IC", "href": "https://en.wikipedia.org/wiki/555_timer_IC" }
+  ]
+}

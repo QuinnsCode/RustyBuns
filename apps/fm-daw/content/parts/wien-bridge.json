@@ -1,0 +1,48 @@
+{
+  "id": "wien-bridge",
+  "name": "Wien bridge oscillator",
+  "kind": "circuit",
+  "unit": "analog",
+  "level": "core",
+  "nephew": "Keeping a swing going with gentle pushes at exactly the right moment, never too hard. A filter lets only one rhythm come back in step, and an amplifier pushes just hard enough to replace what each swing loses. The result is a pure, smooth whistle: a sine wave.",
+  "pitch": "The Wien bridge is the classic low-distortion sine oscillator and the cleanest lesson in the Barkhausen criterion: the loop gain must be exactly one, not more, not less. It shows why sine oscillators need amplitude control, and it is the circuit that began the test-and-measurement industry and still sits in audio test oscillators.",
+  "how": [
+    "The frequency-selecting network has two halves. A resistor and capacitor in series feed the output back toward the op-amp's plus input; a resistor and capacitor in parallel go from there to ground. It is a band-pass divider: low frequencies are blocked by the series capacitor, high frequencies are shorted by the parallel one.",
+    "With equal R and equal C, at exactly f0 = 1 / (2 pi R C) the network passes one third of the output and shifts its phase by zero. Above f0 it leads, below it lags. So only at f0 does the signal come back in step.",
+    "The op-amp is a non-inverting amplifier, which adds no phase shift. For the loop gain to be one at f0, the amplifier must make up the factor of 3: a gain of 3, so Rf = 2 Rg. That meets the Barkhausen criterion at one frequency only, and that is the tone you get.",
+    "The catch is that the gain must be exactly 3. Slightly less and the oscillation dies away. Slightly more and it grows until the op-amp clips, which ruins the pure sine. Resistor tolerances alone are more than enough to miss, so a real Wien oscillator needs automatic gain control.",
+    "The classic trick is a small incandescent lamp as part of Rg. As the output grows, the lamp warms, its resistance rises, and the gain falls; the circuit settles where the gain is exactly 3. A slow thermal control like this adds very little distortion. Hewlett-Packard's first product, the 200A audio oscillator of 1939, used it.",
+    "Cheaper versions start with the gain a little over 3 and put two diodes, back to back, across part of Rf. As the amplitude grows, the diodes start to conduct and lower Rf, pulling the gain back. It is simple and reliable but adds some distortion. Better versions use a JFET as a voltage-controlled resistor driven by a rectified sample of the output.",
+    "To tune it, both resistors (or both capacitors) must change together, usually with a dual-gang pot, so that the network stays balanced and the one-third loss holds. Changing only one shifts f0 and changes the loss, and the gain control has to work harder."
+  ],
+  "numbers": [
+    { "what": "R 10 kilohm, C 10 nF", "value": "about 1.6 kHz" },
+    { "what": "Network loss at f0", "value": "1/3", "note": "with equal Rs and equal Cs" },
+    { "what": "Amplifier gain needed", "value": "exactly 3", "note": "Rf = 2 Rg" },
+    { "what": "Phase shift of the network at f0", "value": "0 degrees" },
+    { "what": "Distortion of a lamp-stabilised design", "value": "well under 0.1 %" },
+    { "what": "First Hewlett-Packard product", "value": "200A audio oscillator, 1939" }
+  ],
+  "maths": [
+    { "name": "Frequency", "formula": "f0 = 1 / (2 pi R C)", "means": "With both resistors equal to R and both capacitors equal to C." },
+    { "name": "General frequency", "formula": "f0 = 1 / (2 pi sqrt(R1 R2 C1 C2))", "means": "When the two halves are not equal; the loss is then no longer exactly one third." },
+    { "name": "Network gain at f0", "formula": "beta = 1/3", "means": "One third of the output returns to the plus input, in phase." },
+    { "name": "Amplifier gain", "formula": "1 + Rf / Rg = 3, so Rf = 2 Rg", "means": "The loop gain A beta is then exactly 1." }
+  ],
+  "sound": "A Wien bridge is the clean test tone on an audio bench: you feed its sine through a pedal or amp and see what distortion the device adds. In effects it shows up less often than RC relaxation LFOs, but sine LFOs and some vintage tremolos use Wien or phase-shift oscillators for a smooth wobble.",
+  "lab": "On a TL072 with plus and minus rails, or on 9 V with VREF as the ground of the network, build the network with two 10 kilohm resistors and two 10 nF capacitors. Use Rg = 10 kilohm to VREF and Rf = 15 kilohm in series with 10 kilohm, with two 1N4148s back to back across the 10 kilohm. Scope the output: about 1.6 kHz, a clean sine a few volts across. Pull out the diodes and the gain stays at 3.5, so it grows until it flat-tops on the rails; short the 10 kilohm part instead and the gain is 2.5, so it dies. Listen through a small amp: a pure, slightly dull whistle.",
+  "mistakes": [
+    "A gain of 3 on paper is not enough; with tolerances it either dies or clips, so a Wien oscillator needs amplitude control.",
+    "More gain does not give more level cleanly; it gives clipping, the opposite of the point of a sine oscillator.",
+    "Tuning only one resistor does not just change the pitch; it unbalances the network and changes the loss too.",
+    "The diodes limit the amplitude by lowering the gain; they are not clipping the output directly."
+  ],
+  "examples": ["Hewlett-Packard 200A", "TL072 Wien oscillator with diode limiting", "Lamp-stabilised Wien oscillator", "JFET-controlled Wien oscillator"],
+  "needs": ["rc-filter", "non-inverting-amp", "negative-feedback", "rc-oscillator"],
+  "lessons": ["op-amp", "capacitors-rc"],
+  "sources": [
+    { "title": "Wikipedia: Wien bridge oscillator", "href": "https://en.wikipedia.org/wiki/Wien_bridge_oscillator" },
+    { "title": "Wikipedia: Barkhausen stability criterion", "href": "https://en.wikipedia.org/wiki/Barkhausen_stability_criterion" },
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 3: Oscillator circuits", "href": "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-9/oscillator-circuits/" }
+  ]
+}

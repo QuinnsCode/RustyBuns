@@ -1,0 +1,47 @@
+{
+  "id": "fpga",
+  "name": "FPGA",
+  "kind": "chip",
+  "unit": "computer",
+  "level": "advanced",
+  "nephew": "An FPGA is a giant box of building bricks that snap themselves together. Send it a plan and it rebuilds itself into whatever circuit you drew: a clock, a robot brain, a synth. Switch it off and the bricks fall apart until you send the plan again.",
+  "pitch": "The FPGA lets students build real digital hardware, adders, CPUs, synth voices, without a chip factory, and see that hardware runs in parallel where software runs in steps. It closes the computer unit by showing that every block so far is just logic and memory wired together, and that the wiring itself can be memory.",
+  "how": [
+    "Any logic function of k inputs is just a truth table with 2^k rows. Store that table in 2^k memory bits and use the k inputs as the address into it: the bit you read out is the answer. That's a lookup table (LUT): a small SRAM plus a multiplexer. A 4-input LUT has 16 bits and can be any of the 65,536 possible 4-input functions. Change the bits and you've changed the gate.",
+    "A logic cell pairs a LUT with a D flip-flop and a mux to choose whether the output is registered. A small fast carry chain links neighbouring cells so adders don't waste LUTs. Thousands to millions of these cells sit in a grid, and they are the 'gates' of the FPGA.",
+    "Between them runs a mesh of routing wires with programmable switches at the crossings. Each switch is a pass transistor whose gate is controlled by another memory bit. So the wiring, too, is set by memory. Routing usually takes most of an FPGA's area and sets much of its delay, which is why FPGA designs run slower than the same logic on a custom chip.",
+    "Beside the logic cells are hard blocks that would be wasteful to build from LUTs: block RAM for buffers and delay lines, DSP blocks that multiply and accumulate in one cycle, PLLs to make clocks, and I/O cells that speak many voltage standards. Bigger parts add hardened CPU cores, high-speed serial links and memory controllers.",
+    "All those memory bits make the configuration, the bitstream. In most FPGAs it lives in SRAM cells, so it's lost at power-off; at power-up the FPGA loads it from a small SPI flash chip, in milliseconds. You don't write the bitstream by hand: you describe the circuit in a hardware language (Verilog or VHDL), a synthesis tool turns it into LUTs and flip-flops, and place-and-route picks locations and wires and checks the timing.",
+    "Programming an FPGA is not like programming a CPU. A CPU runs one instruction after another; an FPGA design is a circuit, and every part of it works on every clock edge at once. Sixty-four oscillators cost sixty-four sets of logic, not sixty-four times the time. For the small Lattice iCE40 family there is a complete open-source toolchain (Yosys, nextpnr, IceStorm), so a student can go from Verilog to blinking LED for free."
+  ],
+  "numbers": [
+    { "what": "4-input LUT", "value": "16 configuration bits", "note": "any of 65,536 functions" },
+    { "what": "iCE40UP5K", "value": "5,280 LUTs, 8 DSP blocks", "note": "1 Mbit single-port RAM + 120 Kbit block RAM" },
+    { "what": "iCE40HX1K", "value": "1,280 LUTs", "note": "on the iCEstick" },
+    { "what": "AMD Artix-7 XC7A35T", "value": "20,800 6-input LUTs, 90 DSP slices" },
+    { "what": "Gowin GW1NR-9", "value": "about 8,640 LUTs", "note": "on the Tang Nano 9K" },
+    { "what": "Configuration load time", "value": "milliseconds", "note": "from external SPI flash at power-up" }
+  ],
+  "maths": [
+    { "name": "Functions of a k-input LUT", "formula": "count = 2^(2^k)", "means": "A k-input truth table has 2^k rows, each 0 or 1, so there are 2 to the power 2^k possible functions: 16 for k = 2, 65,536 for k = 4." },
+    { "name": "Phase accumulator oscillator", "formula": "f_out = f_clk x M / 2^N", "means": "An N-bit counter adding M every clock wraps f_out times a second. With a 48 kHz update and N = 32, the pitch resolution is about 0.00001 Hz." },
+    { "name": "Parallel throughput", "formula": "operations per second = units x f_clk", "means": "Eight DSP blocks at 48 MHz can do 384 million multiply-accumulates a second, all at once, while a CPU would do them in turn." }
+  ],
+  "sound": "An FPGA can be a whole synth: dozens of phase-accumulator oscillators, filters in DSP blocks, delay lines in block RAM, every voice running in parallel and in lockstep with the sample clock, sent to a DAC over I2S it generates itself. Some boutique synths and audio interfaces use FPGAs for exactly this, and for very low, very fixed latency.",
+  "lab": "With an iCE40 board (iCEstick, iCEBreaker or similar) and the open-source Yosys and nextpnr tools, write a Verilog counter that blinks an LED, then a 24-bit phase accumulator whose top bit drives a pin: a square-wave oscillator. Feed the pin through a 1 kilohm resistor and a 100 nF capacitor into a small amp to hear it, and add a second accumulator for a two-voice chord. Compare: on a microcontroller each extra voice costs time; here it costs LUTs.",
+  "mistakes": [
+    "An FPGA doesn't run your Verilog like a program; the code describes a circuit, and all of it works at the same time.",
+    "Most FPGAs don't keep their design with the power off; they reload it from a separate flash chip at every power-up.",
+    "An FPGA isn't automatically faster than a CPU; it wins on parallel and fixed-latency work, but runs at a lower clock than a custom chip.",
+    "A CPLD and an FPGA aren't the same: CPLDs are smaller, built from wide AND-OR blocks, and usually keep their configuration in flash."
+  ],
+  "examples": ["Lattice iCE40UP5K", "Lattice iCE40HX1K", "Lattice iCE40HX8K", "Lattice ECP5 LFE5U-25F", "AMD Artix-7 XC7A35T", "Gowin GW1NR-9", "Intel Cyclone IV EP4CE6"],
+  "needs": ["logic-gates", "flip-flop", "multiplexer", "sram", "flash-memory", "clock-and-timing"],
+  "lessons": ["firmware", "adc-dac"],
+  "sources": [
+    { "title": "Wikipedia: Field-programmable gate array", "href": "https://en.wikipedia.org/wiki/Field-programmable_gate_array" },
+    { "title": "Lattice iCE40 UltraPlus family", "href": "https://www.latticesemi.com/en/Products/FPGAandCPLD/iCE40UltraPlus" },
+    { "title": "Project IceStorm (open iCE40 toolchain)", "href": "https://clifford.at/icestorm/" },
+    { "title": "MIT OCW 6.004 Computation Structures", "href": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/" }
+  ]
+}

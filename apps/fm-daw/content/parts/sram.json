@@ -1,0 +1,46 @@
+{
+  "id": "sram",
+  "name": "SRAM (static RAM)",
+  "kind": "circuit",
+  "unit": "computer",
+  "level": "core",
+  "nephew": "Each bit of SRAM is two kids pushing on a door from opposite sides, each one shoving harder because the other is shoving. Whoever is winning keeps winning, so the door stays put on its own. To change it you shove from outside harder than they can. Turn off the power and they both let go.",
+  "pitch": "SRAM is the first real memory students build from parts they understand: two inverters that hold each other up, plus two switches to reach them. It is the fast memory in every cache and microcontroller and the natural home of an audio delay line, and it makes clear the trade between speed, size and cost that shapes every computer.",
+  "how": [
+    "Wire two inverters in a ring, the output of each into the input of the other. If the left output is 1, the right one is 0, which keeps the left at 1: the loop is stable. The opposite state is stable too. So the loop holds one bit, forever, as long as it has power. Nothing needs refreshing, which is what 'static' means.",
+    "In CMOS each inverter is two transistors, so the ring takes four. Two more, called access transistors, connect the two sides of the ring to a pair of wires, the bit line and its complement. Their gates are tied to a word line. This six-transistor (6T) cell is the standard SRAM bit, and a chip is a grid of millions of them: word lines run across, bit lines run down.",
+    "To read, both bit lines are first charged high (precharged). Then one word line goes high, opening the access transistors of a whole row. In each cell, the side holding 0 slowly pulls its bit line down a little. A sense amplifier at the bottom of each column notices the small difference between the two lines and snaps it to a full 0 or 1. Sensing a small difference is faster than waiting for a full swing.",
+    "To write, strong drivers force one bit line low and the other high, then the word line opens the cell. The access transistors are sized stronger than the cell's pull-up transistors, so the drivers win the shove, flip the ring, and it then holds the new value by itself. Getting those transistor strengths right, so reads don't flip a cell but writes always do, is the core of SRAM cell design.",
+    "Around the grid sit a row decoder (address bits pick one word line), column multiplexers (pick which bit lines reach the output) and the sense amps. A 62256 chip arranges 262,144 cells to look like 32,768 bytes: 15 address pins, 8 data pins and three control pins, chip enable, output enable and write enable.",
+    "Six transistors per bit makes SRAM fast but bulky. A DRAM bit is one transistor and one capacitor, so DRAM packs far more per square millimetre. That is why SRAM is used where speed matters and amounts are small: CPU caches, register files, a microcontroller's working memory. And it is volatile: lose power and the rings settle at random."
+  ],
+  "numbers": [
+    { "what": "Transistors per bit", "value": "6", "note": "two cross-coupled inverters plus two access transistors" },
+    { "what": "62256 organisation", "value": "32K x 8 (256 Kbit)", "note": "15 address lines, 28-pin package" },
+    { "what": "62256 access time", "value": "55 to 150 ns", "note": "depends on maker and speed grade" },
+    { "what": "6T cell area, 5 nm and 3 nm class", "value": "about 0.02 square micrometres" },
+    { "what": "RP2040 on-chip SRAM", "value": "264 KB", "note": "in six banks" },
+    { "what": "ATmega328P on-chip SRAM", "value": "2 KB" }
+  ],
+  "maths": [
+    { "name": "Address lines", "formula": "words = 2^n", "means": "n address pins pick one of 2 to the n words: the 62256's 15 pins give 32,768 bytes." },
+    { "name": "Delay memory size", "formula": "bytes = fs x seconds x bytes per sample x channels", "means": "One second of mono 16-bit audio at 48 kHz needs 96,000 bytes, so a 128 KB SRAM holds about 1.36 seconds." },
+    { "name": "Circular buffer read", "formula": "read = (write - delay) mod N", "means": "A delay line writes each new sample at the next slot in an N-slot ring and reads the sample 'delay' slots behind it, wrapping around." }
+  ],
+  "sound": "A digital delay or reverb is mostly SRAM: each sample from the ADC is written into a ring buffer and read back later, so the delay time is just how far behind the write pointer you read. Small pedals use the microcontroller's own SRAM or a serial SRAM on SPI; DSP chips have a block of SRAM set aside as delay memory, and an FPGA synth uses its block RAM the same way.",
+  "lab": "With an Arduino Uno and a 23LC1024 serial SRAM (1 Mbit over SPI), write a counting pattern into all 128 KB and read it back, timing it with micros(). Then wire a 62256 on a breadboard with address switches (or two 74HC595s from the Arduino), write a byte with WE low, set WE high and OE low, and see it on eight LEDs. Pull the power and plug it back in: the data is gone, which is what volatile means.",
+  "mistakes": [
+    "Static doesn't mean the data survives power loss; SRAM is volatile and only 'static' because it needs no refresh while powered.",
+    "Reading an SRAM cell doesn't destroy it, unlike DRAM, so no write-back is needed after a read.",
+    "SRAM isn't used everywhere because it is fast; it is about six times the transistors per bit, so it costs far more per megabyte than DRAM.",
+    "Leaving the 62256's chip-enable floating doesn't save power; tie unused control pins to a defined level."
+  ],
+  "examples": ["62256 32K x 8 SRAM", "AS6C62256", "CY62256", "AS6C4008 512K x 8", "23LC1024 SPI SRAM", "IS61WV51216 fast SRAM"],
+  "needs": ["mosfet", "cmos", "flip-flop", "decoder", "binary"],
+  "lessons": ["fet", "microcontroller"],
+  "sources": [
+    { "title": "Wikipedia: Static random-access memory", "href": "https://en.wikipedia.org/wiki/Static_random-access_memory" },
+    { "title": "MIT OCW 6.004 Computation Structures", "href": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/" },
+    { "title": "Microchip 23LC1024 serial SRAM", "href": "https://www.microchip.com/en-us/product/23LC1024" }
+  ]
+}

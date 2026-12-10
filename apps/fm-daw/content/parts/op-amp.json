@@ -1,0 +1,53 @@
+{
+  "id": "op-amp",
+  "name": "Operational amplifier (op-amp)",
+  "kind": "component",
+  "unit": "analog",
+  "level": "core",
+  "nephew": "An op-amp is a super-jumpy referee watching two kids on a seesaw. The moment one side is a hair higher, it shoves the output as hard as it can. Wire the output back to push the seesaw level and it calmly keeps both sides exactly even, and that is how it does useful work.",
+  "pitch": "The op-amp is the building block of analog design: a whole amplifier in one chip that turns circuit design into choosing a few resistors and capacitors. It is where students learn negative feedback, the two golden rules, gain-bandwidth trade-offs and single-supply biasing, and it sits in almost every pedal, mixer, synth and audio interface.",
+  "how": [
+    "An op-amp has two inputs, plus (non-inverting) and minus (inverting), and one output. It amplifies the difference: Vout = A (V+ - V-). The open-loop gain A is enormous: about 2 x 10^5 for a TL071 at low frequency. One millivolt between the inputs would ask for 200 V.",
+    "Inside are three stages: a differential pair at the input (JFETs in a TL07x, bipolar in an NE5532), a high-gain middle stage, and a push-pull output that can drive a load. A small capacitor inside sets one dominant pole so the gain falls steadily with frequency, which keeps it stable when feedback is added.",
+    "The output cannot go past the supply. A TL071 on 9 V stops about 1.5 V short of each rail, so with nothing round it the op-amp just slams into one end or the other. That alone makes it a comparator.",
+    "With negative feedback, part of the output goes back to the minus input. Now the output moves until the inputs are almost equal, because any difference is amplified enormously and corrected. This gives the two golden rules for an ideal op-amp in a feedback circuit: no current flows into the inputs, and the output does whatever it takes to make the two inputs equal.",
+    "The rules are nearly true. A TL071's inputs draw picoamps. The inputs sit Vout / A apart: for 2 V out at low frequency that is 10 uV. The resistors round the chip, not the chip, now set the gain: 1 + Rf / Rg non-inverting, minus Rf / Rin inverting.",
+    "Gain costs bandwidth. Above about 15 Hz a TL071's open-loop gain falls in proportion to frequency, so gain times bandwidth stays about 3 MHz. A stage with a gain of 100 holds it up to about 30 kHz. A second speed limit is slew rate, how fast the output can move at all: about 13 V per microsecond for a TL072, which matters for big, fast swings.",
+    "A pedal has one 9 V supply and no negative rail, yet audio swings both ways. So the inputs and output are biased to half the supply, VREF = 4.5 V, made by two equal resistors and a capacitor. The wave swings round 4.5 V. Coupling capacitors in and out remove that DC.",
+    "Simplification named: real op-amps also have input offset voltage (millivolts), noise, limited output current, and inputs that only work over part of the supply range. Datasheets list each; choosing an op-amp is choosing which of these matter for the job."
+  ],
+  "numbers": [
+    { "what": "Open-loop gain, TL071", "value": "about 2 x 10^5", "note": "at low frequency" },
+    { "what": "Gain-bandwidth, TL071 or TL072", "value": "3 MHz" },
+    { "what": "Slew rate, TL072", "value": "about 13 V/us" },
+    { "what": "Input bias current, TL072", "value": "tens of picoamps", "note": "JFET inputs" },
+    { "what": "Output swing, TL07x", "value": "about 1.5 V short of each rail" },
+    { "what": "VREF in a 9 V pedal", "value": "4.5 V" },
+    { "what": "Input noise, TL072 / NE5532", "value": "about 18 / 5 nV per root hertz", "note": "at 1 kHz" }
+  ],
+  "maths": [
+    { "name": "The op-amp", "formula": "Vout = A (V+ - V-)", "means": "A is the open-loop gain, huge at low frequency and falling with frequency." },
+    { "name": "Closed-loop gain", "formula": "G = A / (1 + A beta), about 1 / beta", "means": "beta is the fraction of the output fed back. When A beta is much more than 1, the resistors alone set the gain." },
+    { "name": "Input difference", "formula": "V+ - V- = Vout / A", "means": "For 2 V out and A = 2 x 10^5, 10 uV: close enough to zero for the golden rule." },
+    { "name": "Bandwidth", "formula": "f-3dB = GBW / G", "means": "A 3 MHz part at a gain of 100 holds its gain to about 30 kHz." },
+    { "name": "Full-power bandwidth", "formula": "fmax = SR / (2 pi Vpeak)", "means": "The highest frequency a full-size sine can reach before slew limiting: 13 V/us at 10 V peak is about 200 kHz." }
+  ],
+  "sound": "Op-amps are the gain stages, buffers, tone controls, mixers and filters of pedals, mixers and synths. A classic two-diode overdrive is one op-amp stage with diodes in its feedback; a mixer channel is a chain of them; a synth's filters and envelope generators are built from them. Their noise and headroom set how clean the chain is.",
+  "lab": "Put a TL072 on a breadboard with a 9 V battery. Make VREF from two 10 kilohm resistors and a 47 uF cap. Wire one half as a voltage follower (output to minus input, plus input to VREF through 1 megohm, signal in through 100 nF) and check the output copies the input. Then add Rg = 1 kilohm (with a 10 uF cap to VREF) and Rf = 100 kilohm for a gain of about 100, feed in 20 mV, and see 2 V out. Turn the input up until the output flattens about 1.5 V from each rail. In Q Amp, raise the gain and watch the bandwidth fall.",
+  "mistakes": [
+    "The golden rules only hold with negative feedback; with no feedback or positive feedback the inputs are not equal at all.",
+    "The output cannot reach the supply rails unless the part is rail-to-rail; a TL072 on 9 V has only about 6 V of swing.",
+    "Gain is not free: a 3 MHz op-amp at a gain of 1000 is down 3 dB by 3 kHz.",
+    "A single-supply op-amp circuit needs a half-supply reference; biasing the plus input at 0 V cuts off half the wave.",
+    "An op-amp is not a power amplifier; most can only supply tens of milliamps, not drive a speaker."
+  ],
+  "examples": ["TL071 / TL072 / TL074", "NE5532", "LM358", "LM741", "OPA2134", "LM4562", "MCP6002 (rail-to-rail)"],
+  "needs": ["differential-pair", "current-mirror", "push-pull-output", "negative-feedback", "voltage-divider"],
+  "lessons": ["op-amp", "buffers-gain", "clipping", "pedal-floor"],
+  "sources": [
+    { "title": "Texas Instruments: TL07x low-noise JFET-input op-amp datasheet", "href": "https://www.ti.com/lit/ds/symlink/tl072.pdf" },
+    { "title": "Texas Instruments: Understanding basic analog, ideal op amps (SLOA011)", "href": "https://www.ti.com/lit/an/sloa011b/sloa011b.pdf" },
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 3: Operational amplifiers", "href": "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-8/" },
+    { "title": "Wikipedia: Operational amplifier", "href": "https://en.wikipedia.org/wiki/Operational_amplifier" }
+  ]
+}

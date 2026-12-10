@@ -1,0 +1,47 @@
+{
+  "id": "decoder",
+  "name": "Decoder",
+  "kind": "circuit",
+  "unit": "digital",
+  "level": "core",
+  "nephew": "A decoder is a hotel key-card reader for a whole corridor. Show it a room number written in binary and exactly one door unlocks while every other door stays shut.",
+  "pitch": "Decoders turn a compact binary number into one active line out of many, which is how a computer selects one memory chip, how a keypad is scanned and how a digit lights up on a display. They follow naturally from gates and are a clear first example of the one-hot code, chip selects and active-low logic that every datasheet assumes.",
+  "how": [
+    "An n-to-2^n decoder has n inputs and 2^n outputs, and exactly one output is active for each input pattern. A 2-to-4 decoder is four AND gates, each fed the two inputs or their inverses: output 0 wants A' B', output 3 wants A B. The output pattern, all off but one, is called one-hot.",
+    "The 74HC138 is a 3-to-8 decoder. Its outputs are active-low: the chosen output goes to 0 and the other seven sit at 1. That's because the chip-select pins it usually drives are active-low themselves, a habit from older TTL logic, where pulling low was the stronger direction. It also has three enable inputs, one active-high and two active-low, so several 138s can be combined to decode a bigger range.",
+    "In a computer, a decoder watches the top address bits and picks which chip answers. With a 64 KB address space and eight 8 KB chips, the top three of the sixteen address lines go into a 74HC138 and each output enables one chip, while the lower 13 lines go to every chip. Inside every memory chip a much larger decoder picks one row of cells out of thousands, for the same reason.",
+    "A display decoder turns a number into a picture. The CD4511 takes a 4-bit BCD digit and lights the right segments of a seven-segment display: 1 lights two segments, 8 lights all seven. Strictly it is a code converter rather than a one-of-n decoder, but it's built the same way, from AND-OR logic.",
+    "Each decoder output is one row of a truth table (a minterm), so OR-ing the right outputs together makes any function of those inputs. A ROM is exactly this: a decoder selecting one row, and stored bits saying what that row outputs. Memory and logic turn out to be two views of the same structure.",
+    "Keyboards and button grids use decoders to save pins. Drive one column low at a time from a decoder, read the rows, and you know which keys are down. An 8 by 8 matrix reads 64 keys from 3 address pins and 8 inputs. A diode at each key stops phantom 'ghost' presses when several keys are held, which matters on a music keyboard where chords are the whole point."
+  ],
+  "numbers": [
+    { "what": "74HC138", "value": "3 inputs, 8 active-low outputs", "note": "plus three enable inputs" },
+    { "what": "74HC154", "value": "4 inputs, 16 outputs" },
+    { "what": "Outputs active at once", "value": "1 (one-hot)" },
+    { "what": "8 x 8 key matrix", "value": "64 keys from 11 pins", "note": "3 decoder address pins plus 8 row inputs" },
+    { "what": "CD4511", "value": "BCD in, 7 segment drives out" }
+  ],
+  "maths": [
+    { "name": "Outputs", "formula": "outputs = 2^n", "means": "n input bits can pick one of 2^n lines." },
+    { "name": "Which output", "formula": "output k is active when the input equals k", "means": "Input 101 (five) activates output 5 and no other." },
+    { "name": "Memory map", "formula": "chip size = address space / number of chips", "means": "64 KB shared by eight chips gives 8 KB each, addressed by the lower 13 bits." },
+    { "name": "Key matrix", "formula": "keys = rows x columns", "means": "A grid reads many more keys than it has pins: 8 x 8 = 64 from 16 lines, or 11 with a 3-to-8 decoder." }
+  ],
+  "sound": "Decoders sit on the control side of instruments: scanning a synth's keyboard matrix (a 61-key board fits in an 8 by 8 grid), selecting which memory chip holds a drum machine's samples, and lighting the digits of a tempo display. In modern MIDI controllers a microcontroller usually does the same job in firmware, but the logic is identical.",
+  "lab": "Put a 74HC138 on a breadboard with 5 V on pin 16, ground on pin 8, G1 (pin 6) tied high and /G2A and /G2B (pins 4 and 5) to ground. Wire three switches to A, B and C, and eight LEDs from 5 V through 1 kilohm resistors to the outputs: an LED lights when its output goes low. Count 0 to 7 in binary on the switches and watch one light move. Then add a CD4511 (fourth input tied low) and a common-cathode seven-segment display to see the same number as a digit.",
+  "mistakes": [
+    "A decoder isn't a multiplexer; it has no data inputs, it just turns a number into one active line.",
+    "On a 74HC138 the selected output goes low, not high; the bar over the pin name means active-low.",
+    "If any enable pin is in the wrong state, every output stays inactive, which looks like a dead chip.",
+    "A key matrix without diodes can report keys that aren't pressed when three or more are held down."
+  ],
+  "examples": ["74HC138", "74HC139 dual 2-to-4", "74HC154", "CD4511 BCD to 7-segment", "74HC4511", "CD4514 4-to-16"],
+  "needs": ["logic-gates", "binary"],
+  "lessons": ["microcontroller"],
+  "sources": [
+    { "title": "TI SN74HC138 3-line to 8-line decoder", "href": "https://www.ti.com/product/SN74HC138" },
+    { "title": "TI CD4511B BCD to 7-segment latch decoder driver", "href": "https://www.ti.com/product/CD4511B" },
+    { "title": "Wikipedia: Binary decoder", "href": "https://en.wikipedia.org/wiki/Binary_decoder" },
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 4: Digital", "href": "https://www.allaboutcircuits.com/textbook/digital/" }
+  ]
+}

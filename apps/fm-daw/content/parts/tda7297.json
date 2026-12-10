@@ -1,0 +1,53 @@
+{
+  "id": "tda7297",
+  "name": "TDA7297 dual bridge power amplifier",
+  "kind": "chip",
+  "unit": "audio-chips",
+  "level": "core",
+  "nephew": "The TDA7297 is like two people on either end of a jump rope. Instead of one end tied to a post, both ends move, opposite ways, so the rope (your speaker) swings twice as far from the same small battery-sized power.",
+  "pitch": "The TDA7297 shows the bridge idea, the trick that gets four times the power from the same supply, in a chip that needs barely five parts. It is in countless computer speakers, TV sets and cheap amplifier boards, so students can open real gear and find it, and it leads naturally into heat sinks, protection and pop-free switching.",
+  "how": [
+    "The chip holds four power amplifiers, two per channel. In each channel one amplifier copies the signal and the other copies it upside down. The speaker is wired between the two outputs, never to ground. When one output goes up the other goes down, so the speaker sees twice the voltage swing that one amplifier alone could give.",
+    "Twice the voltage across the same load means four times the power, because power goes as voltage squared. And because both outputs rest at the same half-supply voltage, there is no DC across the speaker, so no big output capacitor is needed, unlike a single-ended chip such as the LM386.",
+    "The output stages are class AB: a pair of power transistors that each handle one half of the wave, with a little bias current so the hand-over at zero is smooth. The supply ripple rejection, bootstrap and stability parts that older amplifier chips needed outside are built in. ST lists no SVR capacitor, no bootstrap and no Boucherot cells.",
+    "The pins that matter, on its 15-pin Multiwatt package: inputs on pins 4 and 12 (each through a 0.22 uF coupling cap), the supply on pins 3 and 13, signal and power ground on 9 and 8, standby on 7 and mute on 6, and the outputs on 1 and 2 (channel 1) and 14 and 15 (channel 2). The gain is fixed inside at 32 dB, about 40 times, with about 30 kilohms input resistance.",
+    "Standby and mute are there to stop the thump. The datasheet's sequence: lift standby first so the bias comes up slowly, then lift mute 100 to 200 ms later, once the input capacitors have charged. Tie both to the supply through an RC and it does this on its own at power-up.",
+    "It sounds clean at normal levels: about 0.1 % distortion at 1 W. Pushed to its rated 15 W per channel, it is at 10 % distortion, which is heavy clipping, so the honest clean power is lower. The tab must be bolted to a heat sink: a class AB stage turns a large share of its supply power into heat, and the chip shuts itself down at about 150 C.",
+    "The bridge has a catch: neither speaker terminal is ground. Connecting a scope ground or a headphone sleeve to either output shorts one amplifier. The chip's current limit and thermal protection usually save it, but the measurement is wrong and the sound is not."
+  ],
+  "numbers": [
+    { "what": "Supply range", "value": "6.5 to 18 V", "note": "20 V absolute maximum" },
+    { "what": "Output power", "value": "15 W per channel typ", "note": "16.5 V, 8 ohms, 1 kHz, at 10 % THD" },
+    { "what": "Closed-loop gain", "value": "32 dB (31 to 33)", "note": "fixed inside" },
+    { "what": "Distortion", "value": "0.1 % typ at 1 W" },
+    { "what": "Quiescent current", "value": "50 mA typ, 65 mA max" },
+    { "what": "Input resistance", "value": "30 kilohms typ" },
+    { "what": "Output noise", "value": "150 uV A-weighted typ" },
+    { "what": "Peak output current", "value": "2 A, limited inside" },
+    { "what": "Thermal shutdown", "value": "about 150 C" },
+    { "what": "Package", "value": "Multiwatt15, tab to heat sink", "note": "about 2 C/W junction to case" }
+  ],
+  "maths": [
+    { "name": "Bridge power", "formula": "P bridge = (2 Vpeak)^2 / (2 R) = 4 x P single", "means": "Two outputs swinging opposite double the voltage across the speaker R, so the power is four times that of one output into the same load." },
+    { "name": "Rough most power from a bridge", "formula": "P = Vs^2 / (2 R)", "means": "If each output could swing rail to rail: 16.5 V into 8 ohms gives about 17 W. Real output stages lose a volt or two each side, which brings it to the rated 15 W at clipping." },
+    { "name": "Gain", "formula": "G = 10^(32 / 20) = 40", "means": "32 dB is a voltage gain of about 40: 0.25 V rms in gives 10 V rms across the speaker, about 12.5 W into 8 ohms, close to clipping on 16.5 V." },
+    { "name": "Heat", "formula": "P heat = Vs x I supply - P out", "means": "Whatever power the supply gives that doesn't reach the speaker becomes heat in the chip; class AB wastes the most at middle volumes." }
+  ],
+  "sound": "The TDA7297 is the power amp in many computer speakers, TV sound, small powered speakers and the ready-made 2 x 15 W amplifier boards hobbyists buy. In a guitar or keyboard practice amp of a few watts, a chip of this kind is what turns the preamp's line-level signal into speaker motion, bridged so that a 12 to 18 V adapter is enough.",
+  "lab": "Use a 12 V, 2 A adapter (a 9 V battery is too weak here). Bolt the chip to a heat sink. Wire the datasheet's low-cost circuit: 470 uF and 100 nF on the supply, 0.22 uF into each input, standby and mute tied together to the supply through 47 kilohms with 10 uF to ground. Connect an 8 ohm speaker between pins 1 and 2, never to ground. Play a phone into it and note how loud 12 V gets. Measure the DC at each output with a meter: both near 6 V. In Q Amp, compare a single-ended stage with a bridged one.",
+  "mistakes": [
+    "A speaker on a bridge chip doesn't go to ground: both of its wires are live outputs.",
+    "15 W at 10 % distortion is not 15 W of clean sound; the clean figure at 1 % is noticeably lower.",
+    "A bridge doesn't double the power, it quadruples it, because power goes with the square of voltage.",
+    "Fixed gain doesn't mean fixed volume: you still need a volume pot before the input.",
+    "The heat sink isn't optional: without it the chip will go into thermal shutdown and cut out."
+  ],
+  "examples": ["TDA7297", "TDA7266", "TDA7265 (dual, split supply)", "TDA2003", "TDA2030", "TDA2822", "LM1877", "TPA3116 (class D)"],
+  "needs": ["push-pull-output", "speaker-driver", "lm386"],
+  "lessons": ["power-amp-classes", "rails-heat", "speaker-load", "decibels"],
+  "sources": [
+    { "title": "STMicroelectronics: TDA7297 product page and datasheet", "href": "https://www.st.com/en/audio-ics/tda7297.html" },
+    { "title": "Wikipedia: Bridged and paralleled amplifiers", "href": "https://en.wikipedia.org/wiki/Bridged_and_paralleled_amplifiers" },
+    { "title": "Wikipedia: Power amplifier classes", "href": "https://en.wikipedia.org/wiki/Power_amplifier_classes" }
+  ]
+}

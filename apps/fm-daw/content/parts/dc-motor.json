@@ -1,0 +1,48 @@
+{
+  "id": "dc-motor",
+  "name": "DC motor",
+  "kind": "component",
+  "unit": "transducers",
+  "level": "intro",
+  "nephew": "A DC motor is a magnet chasing a magnet it can never catch. Current turns a coil into a magnet that gets pulled toward the fixed magnets around it, and just as it arrives, a sliding switch flips the current so the pull jumps ahead again, keeping it spinning round and round.",
+  "pitch": "The DC motor is the speaker's force law, F = B l i, bent into a circle, and the same machine is a generator when you spin it. It teaches back EMF, torque and speed with two simple equations, and it explains flyback diodes, PWM speed control and H-bridges that students will need for any project that moves.",
+  "how": [
+    "Current in a wire in a magnetic field feels a sideways force. Wind the wire into a coil on a shaft, the rotor or armature, and place it between fixed magnets, the stator. The forces on the two sides of the coil point opposite ways, making a twist: torque. The rotor turns until the coil lines up with the field, where the twist falls to zero.",
+    "To keep it turning, the current must reverse every half turn. A brushed DC motor does this mechanically: a commutator, a split copper ring on the shaft, rubs against two fixed carbon or metal brushes, so the current flips at just the right moment. Real motors have three or more coils so the torque never drops to zero.",
+    "As soon as the rotor spins, its coils move through the magnetic field and make a voltage, exactly like a generator. This back EMF opposes the supply and rises in proportion to speed. The motor speeds up until back EMF plus the drop across the coil's resistance equals the supply. That's why a motor's no-load speed is roughly proportional to voltage.",
+    "Torque is proportional to current, and current is set by what the back EMF leaves for the coil resistance. At stall, with no back EMF, the current is just V / R, which is large: that's why a jammed motor gets hot and why start-up draws a surge. With load, the motor slows, back EMF falls, current rises, and torque rises to meet the load.",
+    "Speed is controlled with PWM: switching full voltage on and off quickly, so the average sets the speed while the switch wastes little power. Reversing needs an H-bridge, four switches that can apply the supply either way round. And because the coils are inductors, switching off makes a voltage spike, so every motor driver needs flyback diodes.",
+    "Brushes spark and wear and make electrical noise. Brushless DC motors move the switching into electronics: magnets on the rotor, coils on the stator, and a controller switching the coils in turn, often using Hall sensors to know where the rotor is. Fans, drones and direct-drive turntables use them."
+  ],
+  "numbers": [
+    { "what": "Small hobby motor voltage", "value": "1.5 to 6 V", "note": "130-size, a few thousand rpm" },
+    { "what": "Stall current", "value": "V / R", "note": "often 5 to 10 times the running current" },
+    { "what": "Turntable speeds", "value": "33 1/3 and 45 rpm" },
+    { "what": "L293D per channel", "value": "600 mA, up to 36 V" },
+    { "what": "DRV8833 per channel", "value": "about 1.5 A RMS, 2.7 to 10.8 V" }
+  ],
+  "maths": [
+    { "name": "Back EMF", "formula": "E = k omega", "means": "omega is speed in radians per second, k the motor constant. Spin it twice as fast, get twice the voltage." },
+    { "name": "Torque", "formula": "T = k I", "means": "In SI units the same k links torque to current. Double the current, double the torque." },
+    { "name": "Running current", "formula": "I = (V - k omega) / R", "means": "R is the winding resistance. At stall omega = 0 and I = V / R." },
+    { "name": "No-load speed", "formula": "omega0 = V / k", "means": "Ideal speed with no load and no friction; real motors run a little below it." }
+  ],
+  "sound": "Motors move the mechanics of music: tape transports, turntables, cassette decks, the fans that cool power amps and the motorised faders on a mixing desk. Their brushes and PWM drivers are also a classic source of noise that leaks into audio, so they need filtering and separate grounds. And a DC motor is a speaker turned into a circle: same force, same back EMF.",
+  "lab": "Spin a small hobby motor with your fingers while it's connected to a meter: it's a generator making a fraction of a volt. Then run it from 3 V and measure the current free-running, then hold the shaft gently and watch the current climb toward stall. Drive it from a microcontroller through an L293D or DRV8833 with PWM, adding a 100 nF cap across its terminals, and listen to the PWM whine change with frequency.",
+  "mistakes": [
+    "A motor's current isn't fixed by its label; it depends on the load, and stall current can be many times higher.",
+    "Never drive a motor straight from a microcontroller pin; use a transistor or driver with flyback diodes.",
+    "Reversing a spinning motor instantly isn't gentle: for a moment the back EMF adds to the supply and the current can reach nearly twice the stall current.",
+    "Back EMF isn't a fault; it's what limits a motor's speed and current.",
+    "PWM doesn't lower the voltage the motor sees in each pulse; it varies the average."
+  ],
+  "examples": ["130-size hobby motor", "Mabuchi FA-130", "N20 gear motor", "L293D (driver)", "DRV8833 (driver)", "TB6612FNG (driver)", "Technics SL-1200 direct drive (brushless)"],
+  "needs": ["electromagnetic-induction", "inductor", "speaker-driver"],
+  "lessons": ["inductors-impedance", "voltage-current", "microcontroller", "firmware", "ground-planes"],
+  "sources": [
+    { "title": "Wikipedia: DC motor", "href": "https://en.wikipedia.org/wiki/DC_motor" },
+    { "title": "SparkFun: Motors and Selecting the Right One", "href": "https://learn.sparkfun.com/tutorials/motors-and-selecting-the-right-one" },
+    { "title": "OpenStax University Physics 2, 13.7 Applications of Electromagnetic Induction", "href": "https://openstax.org/books/university-physics-volume-2/pages/13-7-applications-of-electromagnetic-induction" },
+    { "title": "Texas Instruments DRV8833 datasheet", "href": "https://www.ti.com/lit/ds/symlink/drv8833.pdf" }
+  ]
+}
