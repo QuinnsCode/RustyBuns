@@ -7,7 +7,7 @@ bun scripts/judge/score.ts [checkout] [--json]   # run from apps/skate-tech-park
 bun scripts/judge/play.ts <app dir>              # raw rides: pumping, wall rides, pipe energy
 ```
 
-- `score.ts` is v2 (with a `pushGrade` guard). `score.v1.ts` and `reference.v1.json` are the first scorecard, kept for comparing old scores.
+- `score.ts` is v2 (with a `pushGrade` guard) and reads `reference.json`. `score.v1.ts` reads `reference.v1.json`: the first scorecard, kept for comparing old scores. Both read their targets through the `Reference` guard in `reference.ts`.
 - `reference.json` holds the targets. Each world is Froude-scaled by its own board length and gravity, so a kid-sized rider in the clips maps onto the giant board. Each metric says whether it is measured, cited or an estimate.
 - `clips.txt` names the CC BY-SA Wikimedia Commons clips the targets were read from (links in `reference.json`).
 - Tighten the scorecard when a gap shows up; never loosen it to raise a score.
