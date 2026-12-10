@@ -5,7 +5,7 @@ import { rigFromWire } from "@rustybuns/rig";
 import { int, obj, opt } from "@rustybuns/util/guard";
 import { loadGlb } from "@rustybuns/rig/model";
 import * as THREE from "three";
-import { BeastRig, bipedOf, feetPaired, headAndTail, Puppet, quadOf, wingsOf, type Beast } from "../src/beasts.ts";
+import { BeastRig, bipedOf, feetPaired, headAndTail, leglessOf, Puppet, quadOf, wingedOf, wingsOf, type Beast } from "../src/beasts.ts";
 import { body, ROSTER } from "../src/roster.ts";
 import { frames, newMatch, type Fighter } from "../src/sim.ts";
 
@@ -510,4 +510,66 @@ test("a frogman hops on both feet and an oni steps; a lizard man strides pitched
     if (e.feet === 2 && !e.wings && !flyers.has(id) && !bipedOf(id)) left.push(id);
   }
   expect(left.sort()).toEqual(["agropelter", "sasquatch"]);
+}, 30_000);
+
+// #7352: the last families. The ushi-oni walks on two tripods (front and hind of one side with the middle of the other),
+// never both front feet at once; a serpent crawls in waves, yawing side to side, where a worm stretches long and bunches
+// short and never yaws; a roc beats its wings slower than a kongamato; and every beast but the apes, the trout and the
+// jackalope has a kind.
+test("the ushi-oni walks on tripods; a serpent waves and a worm pushes; a roc beats slower than a kongamato; every beast has a kind", async () => {
+  const setup = async (id: string) => {
+    const c = ROSTER.find((x) => x.id === id)!;
+    const p = new Puppet(await beast(c.id), body(c), c.archetype), f = newMatch(c, c).f[0];
+    f.pos = { x: 0, y: 0, z: 0 }; f.vel = { x: 0, y: 0, z: 0 }; f.yaw = 0; f.onGround = true;
+    for (let i = 0; i < 60; i++) p.update(f, 1 / 60, i);
+    return { p, f };
+  };
+  const crawl = async (id: string) => {
+    const { p, f } = await setup(id), v = 0.8 * p.tall, pivot = p.group.children[0]!;
+    const yaw: number[] = [], len: number[] = [], air = new Map<number, boolean>(), lifts: [number, number][] = [];
+    for (let i = 0; i < 240; i++) {
+      f.vel = { x: v, y: 0, z: 0 }; f.pos.x += v / 60;
+      p.update(f, 1 / 60, 60 + i);
+      if (i < 60) continue;
+      yaw.push(pivot.rotation.y); len.push(pivot.scale.x);
+      p.feetWorld().forEach((w, k) => { const up = w.y > 0.02 * p.tall; if (up && !air.get(k)) lifts.push([k, i]); air.set(k, up); });
+    }
+    const span = (a: number[]) => Math.max(...a) - Math.min(...a);
+    return { p, yaw: span(yaw), len: span(len), lifts };
+  };
+  const [six, snake, worm] = await Promise.all([crawl("ushi-oni"), crawl("imugi"), crawl("olgoi-khorkhoi")]);
+  // the two front feet (the furthest forward on each side) never lift within 3 frames of each other
+  const oni = await beast("ushi-oni");
+  const at = oni.sheet.feet.map((tip, k) => ({ k, x: oni.rig.joints[tip * 3]!, z: oni.rig.joints[tip * 3 + 2]! }));
+  const mid = at.reduce((a, o) => a + o.z, 0) / at.length;
+  const front = (side: boolean) => at.filter((o) => (o.z > mid) === side).sort((a, b) => b.x - a.x)[0]!.k;
+  const [fa, fb] = [front(true), front(false)];
+  const fronts = six.lifts.filter(([k]) => k === fa || k === fb);
+  expect(fronts.length).toBeGreaterThan(3);
+  expect(fronts.some(([k, t]) => fronts.some(([m, u]) => m !== k && Math.abs(t - u) <= 3))).toBe(false);
+  expect(snake.yaw).toBeGreaterThan(0.15);   // the body yaws with its waves
+  expect(worm.yaw).toBeLessThan(0.02);
+  expect(worm.len).toBeGreaterThan(0.15);    // long and thin, then short and fat
+  expect(snake.len).toBeLessThan(0.08);
+
+  // flying, the body heaves with each downstroke: count the strokes in four seconds
+  const beats = async (id: string) => {
+    const { p, f } = await setup(id), pivot = p.group.children[0]!;
+    f.onGround = false; f.flying = true; f.pos.y = 2;
+    let n = 0, last = 0, rising = false;
+    for (let i = 0; i < 240; i++) {
+      p.update(f, 1 / 60, 60 + i);
+      const y = pivot.rotation.z, up = y > last;
+      if (rising && !up && i > 30) n++;
+      rising = up; last = y;
+    }
+    return n;
+  };
+  const [roc, bat] = await Promise.all([beats("roc"), beats("kongamato")]);
+  expect(roc).toBeGreaterThan(3);
+  expect(bat).toBeGreaterThan(roc * 1.6);
+
+  const left: string[] = [];
+  for (const id of SHEETS.keys()) if (!quadOf(id) && !bipedOf(id) && !wingedOf(id) && !leglessOf(id) && id !== "ushi-oni") left.push(id);
+  expect(left.sort()).toEqual(["agropelter", "fur-bearing-trout", "jackalope", "sasquatch"]);
 }, 30_000);
