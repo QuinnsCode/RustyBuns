@@ -293,6 +293,11 @@ People are dressed from `src/story/wardrobe.json`, one uniform per rank per side
 | `drill-lesson` | your first battle as a Recruit (systems 1 and 2): Chief Dane, your drill instructor |
 | `leapfrog` | your first battle as an Instructor in training (systems 3 and 4): you outrank Chief Dane now |
 | `blackwing` | your first battle at the Core: Fleet Admiral Brann makes you a Blackwing strategist |
+| `byrne-book` | the second system: your first destroyer lost, Fleet Admiral Brann fighting by the book |
+| `corvanth-question` | Corvanth, ten seconds into your first battle there: Captain Ilse Marrow, your flag captain, asks what you see |
+| `datrino-broadcast` | the jump into the fourth system: the Vox of Lumaria (the Speaker's wardrobe) to every ship |
+| `datrino-right-call` | the fourth system, their first wing down: the flag captain calls the carrier's next move |
+| `last-order` | the end of the battle at the Core, in place of the debrief: the order that ends the chase |
 
 **Your career:** one step per stretch of the chase (`CAREER` in `src/names.ts`): Recruit, Instructor in training
 (combat engineer school), Blackwing strategist. Each step is a person in the wardrobe (`cast.recruit`, `cast.engineer`,

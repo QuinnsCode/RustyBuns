@@ -80,3 +80,43 @@ test("a quick battle runs on the bridge's orders: battle stations once the launc
   expect(tab.noise.filter((n) => !n.startsWith("HTTP "))).toEqual([]);
   await tab.close();
 });
+
+test("the story by system: at Corvanth the flag captain's first question comes ten seconds into the battle, and holds it", async () => {
+  const tab = await openTab(chrome.cdp, { w: 1000, h: 700 });
+  await load(chrome.cdp, tab, `${vite.url}?scenes=on`, 0);
+  await waitFor(tab, "the game", "!!window.fleetCommander?.state().battle", 60_000);
+  const esc = async () => {
+    await tab.call("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    await tab.call("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  };
+  const skip = async (name: string) => {
+    await waitFor(tab, name, `window.__scenes.state().scene === "${name}"`);
+    await esc();
+    await waitFor(tab, `${name} skipped`, "!window.__scenes.state().scene", 3000);
+  };
+  /** Retreat from the battle at once: Esc to the menu of the battle, Esc again to the debrief. */
+  const retreat = async () => { await esc(); await esc(); };
+
+  // Two systems on, retreating from each battle at once, so no system's own beat plays before Corvanth's.
+  await tab.eval("(fleetCommander.campaign(1), 0)");
+  await skip("bridge-establish");
+  await tab.eval("(fleetCommander.engage(), 0)");
+  await skip("drill-lesson");
+  await retreat();
+  await skip("debrief-lost");
+  await tab.eval("(fleetCommander.jump(), fleetCommander.engage(), 0)");
+  await skip("orders-open");
+  await retreat();
+  await tab.eval("(fleetCommander.jump(), 0)");
+  await skip("director-audience");
+  await tab.eval("(fleetCommander.engage(), 0)");
+  await skip("leapfrog");
+
+  const t = await tab.eval<number>("fleetCommander.run(30).t");
+  expect(t).toBeGreaterThanOrEqual(10);
+  expect(t).toBeLessThan(11);
+  await waitFor(tab, "the flag captain's question", `window.__scenes.state().scene === "corvanth-question"`);
+  expect((await tab.eval<{ played: string[] }>("fleetCommander.scenes()")).played).not.toContain("byrne-book");
+  expect(tab.noise.filter((n) => !n.startsWith("HTTP "))).toEqual([]);
+  await tab.close();
+});

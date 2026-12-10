@@ -42,7 +42,7 @@ import { DEFAULTS, mountControls, volumeOf } from "@rustybuns/game-controls";
 import { addCommands, howToPlay, wordsOf } from "@rustybuns/util/commands";
 import { mountPalette } from "@rustybuns/util/palette";
 import { drawTally } from "./tally.ts";
-import { mountPortrait } from "./portrait.ts";
+import { mountPortrait, mugshots } from "./portrait.ts";
 import { Director as Film, mountScenes, playNamed, sceneLink, type Scene } from "@rustybuns/util/director";
 import { Memories, type Memory } from "@rustybuns/util/memories";
 import { credits, SCENES as FILM, type Setup } from "../sim/credits.ts";
@@ -233,12 +233,19 @@ function radios<T>(box: HTMLElement, items: T[], label: (t: T) => string, fill: 
 const portrait = mountPortrait($("portrait") as HTMLCanvasElement, () => !$("menu").hidden);
 portrait.show(me.build, me.head);
 radios($("builds"), Object.keys(BUILDS) as BuildId[], (id) => BUILDS[id].name, (b, id) => (b.textContent = BUILDS[id].name), (id) => id === me.build, (id) => (me.build = id, save("build", id), portrait.show(me.build, me.head)));
+/** Each open head as a mugshot of your soldier wearing it; drawn once per head, the first time it's open. */
+const shots = new Map<string, HTMLCanvasElement>();
+const tileOf = (h: (typeof HEADS)[number]) => {
+  if (!isOpen(h, wins.length)) return headCanvas(h);
+  if (!shots.has(h.id)) for (const [id, c] of mugshots(HEADS.filter((x) => isOpen(x, wins.length) && !shots.has(x.id)))) shots.set(id, c);
+  return shots.get(h.id) ?? headCanvas(h);
+};
 /** The heads, toy ones greyed out until you've won enough levels; redrawn after a win. */
 function showHeads() {
   const box = $("heads");
   box.innerHTML = "";
   radios(box, HEADS, (h) => isOpen(h, wins.length) ? (h.nod ? `${h.name}: a nod to ${h.nod}` : h.name) : `Locked: win ${h.wins! - wins.length} more ${h.wins! - wins.length === 1 ? "level" : "levels"}`,
-    (b, h) => (b.append(headCanvas(h)), (b.disabled = !isOpen(h, wins.length)), b.disabled && (b.dataset.need = `${h.wins! - wins.length} ${h.wins! - wins.length === 1 ? "WIN" : "WINS"}`)), (h) => h.id === me.head.id, (h) => (me.head = h, save("head", h.id), portrait.show(me.build, me.head)));
+    (b, h) => (b.append(tileOf(h)), (b.disabled = !isOpen(h, wins.length)), b.disabled && (b.dataset.need = `${h.wins! - wins.length} ${h.wins! - wins.length === 1 ? "WIN" : "WINS"}`)), (h) => h.id === me.head.id, (h) => (me.head = h, save("head", h.id), portrait.show(me.build, me.head)));
   // Only the next head to open shows; the rest fold into one sealed strip behind it.
   const sealed = HEADS.filter((h) => !isOpen(h, wins.length)).length - 1;
   if (sealed > 0) box.append(Object.assign(document.createElement("span"), { className: "sealed", textContent: `+${sealed} sealed` }));
