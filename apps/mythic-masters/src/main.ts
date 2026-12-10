@@ -896,6 +896,7 @@ const STEP = 0.05, DRY = 0.36;
 /** A pen never makes the same letter twice (#7839 round 135): the common letters (e, a, t, s, o, n, r) take one of three
  *  forms by how many times they have come up in the passage, `.f1` or `.f2` in src/tome.css (the first stays plain). */
 const FORMS = /^[eatsonr]$/i;
+let words = 0;
 const scrawl = (s: string) => {
   let i = 0;
   const seen = new Map<string, number>();
@@ -912,7 +913,9 @@ const scrawl = (s: string) => {
       return `<span${form} style="--ink:${ink.toFixed(3)}">${esc(ch)}</span>`;
     }).join("");
     i = /[.,:;!?—-]$/.test(w) ? 0 : i + 1;
-    return `<span class="w${dip ? " dip" : ""}">${inked}</span>`;
+    // The pen never spaces two words alike (#7849 round 136): each word's letters sit up to 0.04em looser or tighter.
+    const ls = 0.04 * wob(++words * 3.7);
+    return `<span class="w${dip ? " dip" : ""}" style="--ls:${ls.toFixed(3)}em">${inked}</span>`;
   }).join(" ");
 };
 /** Each written line keeps its own hand (#7823 round 134): the scribe's wrist sits a little differently on every line, so
