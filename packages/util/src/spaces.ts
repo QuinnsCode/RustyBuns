@@ -16,7 +16,7 @@ export type VoiceCall = Omit<VoiceHandle, "call">;
 /** The icons the panel asks for, by lucide name. */
 export type SpaceIcon = "arrow-left" | "arrow-up" | "plus" | "log-in" | "send" | "copy" | "hash" | "mic-off" | "mic" | "user-x" | "flag" | "log-out"
   | "volume-2" | "phone-off" | "trash-2" | "lock" | "user-plus" | "user-minus" | "shield" | "reply" | "search" | "paperclip" | "download"
-  | "message-circle" | "history" | "clock";
+  | "message-circle" | "history" | "clock" | "ban";
 
 export interface SpacesPanel {
   box: HTMLElement;
@@ -348,7 +348,7 @@ export function spacesPanel({ box, space: sp, name, icon, say, join = joinVoice,
     const tag = (m: SpaceMember) => m.role && m.role !== "member" ? [el("small", { className: "rb-spaces-role" }, m.role)] : [];
     return el("ul", { className: "rb-spaces-online", ariaLabel: "Online" }, el("li", { className: "rb-spaces-mine" }, mine), ...online.map((m) => el("li", {}, m.name, ...tag(m), ...(m.status ? [el("small", { className: "rb-spaces-status" }, m.status)] : []), ...(m.voice ? [el("span", { className: "rb-spaces-in-voice", title: `In ${voiceName(m.voice) ?? "voice"}` }, icon("volume-2"))] : []), ...(isMe(m.id, m.name) ? [] : owner
       ? [btn(muted.has(m.id) ? "mic" : "mic-off", muted.has(m.id) ? `Unmute ${m.name}` : `Mute ${m.name}`, () => { const on = !muted.has(m.id); if (on) muted.add(m.id); else muted.delete(m.id); sp.mute(m.id, on); draw(); }),
-        btn("user-x", `Kick ${m.name}`, () => sp.kick(m.id)), btn("user-x", `Remove ${m.name} from every space you run`, () => sp.kick(m.id, true), false, "rb-spaces-everywhere"),
+        btn("user-x", `Kick ${m.name}`, () => sp.kick(m.id)), btn("ban", `Remove ${m.name} from every space you run`, () => sp.kick(m.id, true), false, "rb-spaces-everywhere"),
         btn("message-circle", `Message ${m.name}`, () => sp.dm(m.id)), ...gate(m), ...ranks(m)]
       : [btn("message-circle", `Message ${m.name}`, () => sp.dm(m.id)), btn("flag", `Report ${m.name}`, () => { sp.report(m.id); note = `Reported ${m.name}`; draw(); })]))));
   }
