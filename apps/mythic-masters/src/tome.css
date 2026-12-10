@@ -1826,3 +1826,12 @@ body.still #hud.bind-ready .bind { animation: none; filter: brightness(1.3) drop
 /* Round 139 (#7869): the facing leaf's notes ("Nothing resting yet…", the campfire line) were clean print next to the
    handwriting. The scribe jots them in the same hand as the line-up prose: italic, faded, word by word (`scrawl`). */
 .journal .tome p.jot { font-style: italic; filter: url(#quill2); text-align: start; }
+/* Round 140 (#7875): with nothing resting, the lower facing leaf was a third bare paper. The scribe ruled four numbered
+   blanks there ahead of time, by hand: each rule a little crooked and of its own length, in faded ink roughened by the quill. */
+.journal .tome ol.blanks { list-style: none; margin: 10px 0 0; padding: 0 8px 0 4px; filter: url(#quill2); pointer-events: none; }
+.journal .tome ol.blanks li { display: flex; align-items: baseline; gap: 10px; height: 1.85em; border: 0 !important; padding: 0 !important; }
+.journal .tome ol.blanks i { font-family: var(--f-hand); font-size: 17px; color: color-mix(in srgb, #6b4423 62%, transparent); min-width: 2.2em; text-align: end; }
+.journal .tome ol.blanks li::after { content: ""; flex: 0 1 var(--rw, 86%); align-self: flex-end; margin-bottom: 0.45em; border-bottom: 1px solid color-mix(in srgb, #6b4423 48%, transparent); transform: rotate(var(--rr, -0.3deg)); transform-origin: left; }
+.journal .tome ol.blanks li:nth-child(2) { --rw: 80%; --rr: 0.25deg; }
+.journal .tome ol.blanks li:nth-child(3) { --rw: 88%; --rr: -0.45deg; }
+.journal .tome ol.blanks li:nth-child(4) { --rw: 62%; --rr: 0.15deg; }
