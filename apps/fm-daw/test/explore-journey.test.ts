@@ -67,6 +67,14 @@ test.skipIf(!hasChrome)("open an Explore lesson from the Learn board, play its t
     expect(await page<string>(`${meter}.querySelector(".lf-read").textContent`)).toContain("13.6 mA");
     await page(`${meter}.querySelector('.lf-seg button[data-id="1000"]').click()`);
     expect(await page<string>(`${meter}.querySelector(".lf-read").textContent`)).toContain("4.5 mA");
+    // the stripes step: each band said in words, the chart's rows for them marked; 4.7 Ω needs a gold multiplier
+    const stripes = `document.querySelector('[data-figure-id="colour-code"]')`;
+    await page(`(${stripes}.scrollIntoView(), 0)`);
+    await until("the colour code chart", `${stripes}.dataset.figure === "on"`);
+    expect(await page<string>(`${stripes}.querySelector(".lf-cc-words").textContent`)).toBe("brown · black · orange · gold");
+    expect(await page<string[]>(`[...${stripes}.querySelectorAll('.lf-cc tr[aria-current="true"]')].map((r) => r.dataset.colour)`)).toEqual(["black", "brown", "orange", "gold"]);
+    await page(`(() => { const s = ${stripes}.querySelector('input[type=range]'); s.value = "16"; s.dispatchEvent(new Event("input")); return 0; })()`);
+    expect(await page<string>(`${stripes}.querySelector(".lf-cc-words").textContent`)).toBe("yellow · violet · gold · gold");
     expect(await page<number>("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
     await page(`(setTimeout(() => document.querySelector(".lc-real a[data-real]").click(), 0), 0)`);
     await until("the resistor's real version", "!!window.qlearn?.state().ready && window.qlearn.state().lesson === 'ohms-law'");
