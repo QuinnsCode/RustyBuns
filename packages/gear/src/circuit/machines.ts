@@ -9,7 +9,7 @@
 // effect"; Chowdhury (2019), "Real-time physical modelling for analog tape
 // machines" (Jiles-Atherton hysteresis, head losses); Holters & Parker (2018),
 // "A combined model for a bucket brigade device and its input and output filters".
-import { Biquad, chain } from "./filters.ts";
+import { Biquad, butter8, chain } from "./filters.ts";
 import { Circuit, type Netlist, type Part } from "./mna.ts";
 
 // @rustybuns/gear has no dependencies, so @rustybuns/util's seeded mulberry32 is copied here, not imported.
@@ -500,4 +500,217 @@ export class Bbd implements Machine {
     return this.mode === "delay" ? x + m.wet * y : (1 - m.wet * 0.5) * x + m.wet * y;
   }
   readonly misses = 0;
+}
+
+// ---- DSP chips ----
+//
+// Chips that run a program instead of a circuit: a 3-pot DSP (FV-1 style: 32 kHz, 24-bit, 128 instructions a
+// sample, 32k words of delay memory) and a digital reverb brick (short, medium and long). The audio goes in
+// through the chip's converter and out through another, so everything that comes out, the dry part too, is
+// band-limited below its Nyquist, 16 kHz. The program runs at the chip's own rate inside the host's.
+
+/** One program in a chip's memory. Pots run 0 to 1. A fixed `rt60` (seconds) is a brick's mode: no decay pot. */
+export type DspProgram =
+  | { kind: "reverb"; name: string; rt60?: number; damp?: number }
+  | { kind: "chorus"; name: string }
+  | { kind: "pitch"; name: string };
+
+/** One DSP chip off its datasheet: its rate, word size, instructions a sample, delay memory and the programs it carries. */
+export type DspChip = { sampleRate: number; bits: number; instructions: number; memory: number; programs: DspProgram[] };
+
+/**
+ * DSP chips by part number. A board picks one by part number and program number (`dspBlock`).
+ * The brick's three modes are its decay times.
+ */
+export const DSP_CHIPS = {
+  "FV-1": {
+    sampleRate: 32000, bits: 24, instructions: 128, memory: 32768,
+    programs: [{ kind: "reverb", name: "Reverb" }, { kind: "chorus", name: "Chorus" }, { kind: "pitch", name: "Pitch" }],
+  },
+  "BTDR-1": {
+    sampleRate: 32000, bits: 24, instructions: 128, memory: 32768,
+    programs: [
+      { kind: "reverb", name: "Short", rt60: 1.2, damp: 0.25 },
+      { kind: "reverb", name: "Medium", rt60: 2, damp: 0.25 },
+      { kind: "reverb", name: "Long", rt60: 2.9, damp: 0.25 },
+    ],
+  },
+} satisfies Record<string, DspChip>;
+export type DspPart = keyof typeof DSP_CHIPS;
+
+const isDspPart = (p: string): p is DspPart => Object.hasOwn(DSP_CHIPS, p);
+/** The chip on a board by its part number ("FV-1", "fv1"), or undefined if the table hasn't got it. */
+export function dspChip(part: string): DspChip | undefined {
+  const p = part.trim().toUpperCase().replace(/^FV1$/, "FV-1");
+  return isDspPart(p) ? DSP_CHIPS[p] : undefined;
+}
+
+/** A program as the chip runs it: one sample at the chip's rate, the instructions and delay words it takes. */
+interface Firmware { instructions: number; memory: number; run(x: number, pots: [number, number, number]): number }
+
+/** A circular delay in the chip's memory. */
+class Line {
+  private buf: Float64Array;
+  private at = 0;
+  constructor(readonly length: number) { this.buf = new Float64Array(length); }
+  /** What went in `d` samples ago (1 to length), between samples when `d` isn't whole. */
+  read(d: number): number {
+    const n = this.length, i = Math.floor(d), f = d - i;
+    const a = this.buf[(this.at - i + n * 2) % n], b = this.buf[(this.at - i - 1 + n * 2) % n];
+    return a + (b - a) * f;
+  }
+  write(x: number) { this.at = (this.at + 1) % this.length; this.buf[this.at] = x; }
+}
+
+/** An all-pass on a delay line: two instructions, its length in words. */
+class Allpass {
+  private line: Line;
+  constructor(length: number, private g: number) { this.line = new Line(length); }
+  get length() { return this.line.length; }
+  run(x: number): number {
+    const d = this.line.read(this.line.length - 1);
+    const w = x + this.g * d;
+    this.line.write(w);
+    return d - this.g * w;
+  }
+}
+
+/** The decay pot's reverb time, seconds: 0.5 s at 0, 8 s at full, even steps on a log scale. */
+export const dspReverbRt60 = (pot: number) => 0.5 * 16 ** Math.min(1, Math.max(0, pot));
+
+/**
+ * A reverb program: four all-passes to diffuse the input, then a tank of two all-pass-and-delay arms in a ring.
+ * Each arm loses 60 dB over the reverb time for its own length, so the tail falls at the rate the decay pot asks
+ * (pot 1), or the brick's mode fixes. Pot 2 darkens the tail (a low-pass in each arm), pot 3 is the mix.
+ */
+function reverb(fs: number, fixed?: number, fixedDamp?: number): Firmware & { rt60(pots: [number, number, number]): number } {
+  const scale = fs / 32000;
+  const ins = [156, 223, 332, 548].map((n) => new Allpass(Math.round(n * scale), 0.5));
+  const arms = [[1251, 3720], [1443, 4453]].map(([ap, d]) => ({ ap: new Allpass(Math.round(ap * scale), 0.6), line: new Line(Math.round(d * scale)), lp: 0 }));
+  const rt60 = (pots: [number, number, number]) => fixed ?? dspReverbRt60(pots[0]);
+  let back = 0;
+  return {
+    // 2 per all-pass; per arm read, write, gain and the damping filter's two.
+    instructions: ins.length * 2 + arms.length * (2 + 5) + 6,
+    memory: [...ins, ...arms.map((a) => a.ap)].reduce((s, a) => s + a.length, 0) + arms.reduce((s, a) => s + a.line.length, 0),
+    rt60,
+    run(x, pots) {
+      const t = rt60(pots), damp = (fixedDamp ?? pots[1]) * 0.7;
+      let u = x;
+      for (const a of ins) u = a.run(u);
+      let v = u + back;
+      for (const arm of arms) {
+        const trip = arm.ap.length + arm.line.length;
+        v = arm.ap.run(v);
+        const out = arm.line.read(arm.line.length - 1);
+        arm.line.write(v);
+        v = out;
+        arm.lp += (v - arm.lp) * (1 - damp);
+        v = arm.lp * 10 ** ((-3 * trip) / (fs * t));
+        if (arm === arms[0]) v += u;
+      }
+      back = v;
+      const mix = fixed === undefined ? pots[2] : 1;
+      return (1 - mix) * x + mix * 0.6 * v;
+    },
+  };
+}
+
+/** A chorus program: one tap sweeping 5 to 15 ms on a sine. Pot 1 is the rate (0.1 to 5 Hz), pot 2 the depth, pot 3 the mix. */
+function chorus(fs: number): Firmware {
+  const line = new Line(Math.ceil(0.02 * fs));
+  let lfo = 0;
+  return {
+    instructions: 12, memory: line.length,
+    run(x, [rate, depth, mix]) {
+      lfo = (lfo + (2 * Math.PI * (0.1 * 50 ** rate)) / fs) % (2 * Math.PI);
+      line.write(x);
+      const wet = line.read(fs * (0.01 + 0.005 * depth * Math.sin(lfo)));
+      return (1 - mix * 0.5) * x + mix * 0.5 * wet;
+    },
+  };
+}
+
+/**
+ * A pitch program, the way these chips shift: two taps ramping through a 4096-word buffer half a ramp apart, each
+ * faded in and out on a triangle so the jump back is silent. Pot 1 is the shift, an octave down to an octave up
+ * (half way is none), pot 2 is unused, pot 3 the mix.
+ */
+function pitch(fs: number): Firmware {
+  const size = 4096, line = new Line(size);
+  let ramp = 0;
+  return {
+    instructions: 20, memory: size,
+    run(x, [shift, , mix]) {
+      const ratio = 2 ** (Math.round((shift * 2 - 1) * 12) / 12);
+      line.write(x);
+      const span = size - 8;
+      ramp = (((ramp + (1 - ratio)) % span) + span) % span;
+      let wet = 0;
+      for (const off of [0, span / 2]) {
+        const p = (ramp + off) % span;
+        wet += line.read(4 + p) * (1 - Math.abs((2 * p) / span - 1));
+      }
+      return (1 - mix) * x + mix * wet;
+    },
+  };
+}
+
+/**
+ * A DSP chip running one of its programs, as a block at the host's sample rate: an anti-aliasing filter and the
+ * chip's converter in (24-bit, at its own rate), the program on each of the chip's samples, the converter and a
+ * reconstruction filter out. `pots` turns its three pots (0 to 1); a brick's mode ignores them.
+ */
+export class DspBlock {
+  readonly chip: DspChip;
+  readonly program: DspProgram;
+  readonly instructions: number;
+  readonly memory: number;
+  private fw: Firmware & { rt60?(pots: [number, number, number]): number };
+  private aa: Biquad[];
+  private recon: Biquad[];
+  private phase = 0;
+  private held = 0;
+  private prev = 0;
+  private knobs: [number, number, number] = [0.5, 0, 0.5];
+  private readonly lsb: number;
+  constructor(chip: DspChip, program: number, private sr: number) {
+    const p = chip.programs[program];
+    if (!p) throw new Error(`no program ${program} on this chip (it has ${chip.programs.length})`);
+    this.chip = chip;
+    this.program = p;
+    const fs = chip.sampleRate;
+    this.fw = p.kind === "reverb" ? reverb(fs, p.rt60, p.damp) : p.kind === "chorus" ? chorus(fs) : pitch(fs);
+    if (this.fw.instructions > chip.instructions) throw new Error(`${p.name} takes ${this.fw.instructions} instructions; the chip runs ${chip.instructions}`);
+    if (this.fw.memory > chip.memory) throw new Error(`${p.name} takes ${this.fw.memory} words; the chip has ${chip.memory}`);
+    this.instructions = this.fw.instructions;
+    this.memory = this.fw.memory;
+    this.lsb = 2 ** (1 - chip.bits);
+    // Converters a little under the chip's Nyquist, steep (16th order) the way a sigma-delta's decimator is.
+    const edge = Math.min(fs, sr) * 0.45;
+    this.aa = [...butter8(edge, sr), ...butter8(edge, sr)];
+    this.recon = [...butter8(edge, sr), ...butter8(edge, sr)];
+  }
+  pots(p1: number, p2: number, p3: number) { const c = (p: number) => Math.min(1, Math.max(0, p)); this.knobs = [c(p1), c(p2), c(p3)]; }
+  /** The reverb time the program aims for now, seconds (reverb programs only). */
+  rt60(): number | undefined { return this.fw.rt60?.(this.knobs); }
+  private word(x: number): number { return Math.round(Math.min(1 - this.lsb, Math.max(-1, x)) / this.lsb) * this.lsb; }
+  run(x: number): number {
+    const u = chain(this.aa, x);
+    this.phase += this.chip.sampleRate / this.sr;
+    while (this.phase >= 1) {
+      this.phase -= 1;
+      // The converter samples where its clock falls between this host sample and the last.
+      const f = 1 - this.phase / (this.chip.sampleRate / this.sr);
+      this.held = this.word(this.fw.run(this.word(this.prev + (u - this.prev) * Math.min(1, Math.max(0, f))), this.knobs));
+    }
+    this.prev = u;
+    return chain(this.recon, this.held);
+  }
+}
+
+/** The DSP block on a board: its chip's part number and program number. Undefined if the table hasn't got the chip. */
+export function dspBlock(part: string, program: number, sampleRate: number): DspBlock | undefined {
+  const c = dspChip(part);
+  return c ? new DspBlock(c, program, sampleRate) : undefined;
 }

@@ -26,6 +26,8 @@ Sound and power math for live-sound gear, with no dependencies. It runs the numb
 
 Power chips set a board's rails (`power-chips.ts`): `supplyRail` gives what a 78L05, 78L09 or LM317 (Vout = 1.25 × (1 + R2/R1)) makes from an adapter, with dropout and the ripple it lets through, and what an ICL7660, TC1044 or LT1054 charge pump makes doubling it or inverting it, sagging through its output resistance under load. `boardSupply` turns one into a board reader's `supplies` and op-amp `rail`: a TL072 swings about 7 V peak to peak on 9 V and about 16 V on a doubled rail.
 
+DSP chips run programs, not circuits (`machines.ts`): `DSP_CHIPS` has an FV-1-style 3-pot chip (32 kHz, 24-bit, 128 instructions a sample, 32k words; reverb, chorus and pitch programs) and a digital reverb brick (`BTDR-1`: short, medium and long). `dspBlock(part, program, sampleRate)` picks one by a board's part number and program number; `pots` turns its three pots, and the reverb's decay pot sets its RT60 (`dspReverbRt60`, 0.5 to 8 s). Everything out, the dry part too, goes through the chip's converters, so nothing above 16 kHz comes out. A program that takes more instructions or memory than its chip has is refused.
+
 ## Where the numbers come from
 
 The rigs' boxes are generic, named by what they are, with our own looks; their numbers are from the published spec sheets of the family each one stands for, or typical of the class where a sheet is long out of print.
