@@ -893,20 +893,30 @@ function retitle() {
  *  one flat tone per word. Letters, not a text-clipped gradient: Chromium drops that under the rotated `.w`.
  *  Escapes the text. */
 const STEP = 0.05, DRY = 0.36;
+/** A pen never makes the same letter twice (#7839 round 135): the common letters (e, a, t, s, o, n, r) take one of three
+ *  forms by how many times they have come up in the passage, `.f1` or `.f2` in src/tome.css (the first stays plain). */
+const FORMS = /^[eatsonr]$/i;
 const scrawl = (s: string) => {
   let i = 0;
+  const seen = new Map<string, number>();
   return s.split(" ").map((w) => {
     const dip = i === 0, letters = [...w];
     const inked = letters.map((ch, j) => {
       const ink = Math.min(DRY, STEP * (i + j / letters.length));
-      return `<span style="--ink:${ink.toFixed(3)}">${esc(ch)}</span>`;
+      let form = "";
+      if (FORMS.test(ch)) {
+        const k = ch.toLowerCase(), n = seen.get(k) ?? 0;
+        seen.set(k, n + 1);
+        if (n % 3) form = ` class="f${n % 3}"`;
+      }
+      return `<span${form} style="--ink:${ink.toFixed(3)}">${esc(ch)}</span>`;
     }).join("");
     i = /[.,:;!?—-]$/.test(w) ? 0 : i + 1;
     return `<span class="w${dip ? " dip" : ""}">${inked}</span>`;
   }).join(" ");
 };
 /** Each written line keeps its own hand (#7823 round 134): the scribe's wrist sits a little differently on every line, so
- *  a whole line rides a hair high or low (up to about 0.6px), climbs or sinks a little along its length (about 0.3°) and
+ *  a whole line rides a hair high or low (up to about 1.2px), climbs or sinks a little along its length (about 0.6°) and
  *  leans its own way. Measured after layout, since only the browser knows where a line wraps: every `.w` word on the same
  *  line gets that line's `--ly` (drift plus slope at its distance along) and `--lk` (lean), read by src/tome.css `.w`. */
 const wob = (n: number) => { const s = Math.sin(n * 12.9898) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; };
@@ -917,7 +927,7 @@ function hands(root: Element) {
       if (!(Math.abs(w.offsetTop - top) < 4)) {
         top = w.offsetTop; x0 = w.offsetLeft; n++;
         const k = pi * 31 + n * 7 + 1;
-        drift = 0.6 * wob(k); slope = Math.tan((0.3 * wob(k + 0.5) * Math.PI) / 180); lean = 1.2 * wob(k + 0.25);
+        drift = 1.2 * wob(k); slope = Math.tan((0.6 * wob(k + 0.5) * Math.PI) / 180); lean = 1.2 * wob(k + 0.25);
       }
       w.style.setProperty("--ly", `${(drift + (w.offsetLeft - x0) * slope).toFixed(2)}px`);
       w.style.setProperty("--lk", `${lean.toFixed(2)}deg`);

@@ -1795,10 +1795,13 @@ body.still #hud.bind-ready .bind { animation: none; filter: brightness(1.3) drop
 }
 /* Round 134 (#7823): a freshly dipped nib lays its first stroke down heavy, so the first letter after a dip carries a
    little pooled ink: a hair of stroke, and a drop gathered at its foot. `hands` in main.ts sets each line's drift and lean. */
-.journal .tome :is(ol.lineup .entry, .book-says) .w.dip > span:first-child {
-  -webkit-text-stroke: 0.35px currentColor;
-  text-shadow: 0.02em 0.05em 0.6px rgb(46 26 14 / 0.55), 0 0 0.4px currentColor;
-}
+/* Round 135 (#7839): the stroke and pooled drop read as random bold, so the dipped letter is only darker ink, no heavier. */
+.journal .tome :is(ol.lineup .entry, .book-says) .w.dip > span:first-child { color: color-mix(in srgb, currentColor 78%, rgb(20 10 4)); }
+/* Round 135 (#7839): repeated letters are never the same glyph. `scrawl` marks the 2nd and 3rd time a common letter
+   comes up in a passage `.f1` / `.f2`: one sits narrower and leans back, the other taller with a forward slant. */
+.journal .tome :is(ol.lineup .entry, .book-says) .w > span:is(.f1, .f2) { display: inline-block; }
+.journal .tome :is(ol.lineup .entry, .book-says) .w > span.f1 { transform: scale(0.93, 1.04) skewX(-6deg) translateY(0.02em); }
+.journal .tome :is(ol.lineup .entry, .book-says) .w > span.f2 { transform: scale(1.05, 0.95) skewX(5deg) rotate(-2deg) translateY(-0.03em); }
 .journal .tome :is(ol.lineup .entry .prose, ol.lineup .entry .use, .book-says p) {
   background-image: repeating-linear-gradient(to bottom, transparent 0 calc(1lh - 0.3em), rgb(122 84 52 / 0.2) calc(1lh - 0.3em) calc(1lh - 0.3em + 1px), transparent calc(1lh - 0.3em + 1px) 1lh);
   background-repeat: repeat-y;
