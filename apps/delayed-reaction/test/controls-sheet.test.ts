@@ -55,7 +55,8 @@ for (const [w, h] of [[1280, 720], [1024, 768], [768, 1024]]) {
 }
 
 test("on a phone held upright the header stays pinned at the top while the sheet scrolls", async () => {
-  const s = await sheet(390, 844, true);
+  // A small phone: on a 390 x 844 one the sheet now fits whole (a touch screen has no Keyboard channel), so nothing scrolls.
+  const s = await sheet(360, 640, true);
   const m = await s.read<{ scrolled: number; top: number }>(`(async () => {
     const card = document.querySelector(".gc-dialog .gc-card");
     card.scrollTop = 1e5;
