@@ -96,10 +96,10 @@ export const SURFACES = {
   horn: { dir: "plastic", tile: 0.35, tint: 0xaaadb0, roughness: 0.3, metalness: 0.58, normalScale: 0.18, wear: { chip: 0x7d786d, stipple: 0.35, scuff: 0.7, matte: 0.45 } },
   /** The same lining deep in a horn's throat, where no rag reaches: greyed and browned with road dust, matte. */
   grime: { dir: "plastic", tile: 0.35, tint: 0x403f37, roughness: 0.9, metalness: 0, normalScale: 0.3, wear: { chip: 0x3e3b33, stipple: 0.8, scuff: 0.4, matte: 0.7, speck: 1 } },
-  /** A dance stack's cabinets: a deep red-leaning violet over birch in a coarse textured coat (the strong pebble a
+  /** A dance stack's cabinets: a deep, near-black blue-violet (greyed, not a saturated purple) over birch in a coarse textured coat (the strong pebble a
    * rolled or sprayed cabinet paint has, its grains near the coat's own colour) with a satin sheen, rubbed pale at the edges;
    * only faint pale crowns from across a room, so the coat stays an even dark violet, not a blotchy felt. */
-  violet: { dir: "plastic", tile: 0.35, tint: 0x160732, roughness: 0.62, metalness: 0, normalScale: 0.9, env: 0.6, wear: { chip: 0x8a7656, stipple: 3, scuff: 0.5, matte: 0.74, speck: 1, fleck: 0.8, clump: 0.006, crown: 0.12 } },
+  violet: { dir: "plastic", tile: 0.35, tint: 0x131030, roughness: 0.62, metalness: 0, normalScale: 0.9, env: 0.6, wear: { chip: 0x8a7656, stipple: 3, scuff: 0.5, matte: 0.74, speck: 1, fleck: 0.8, clump: 0.006, crown: 0.12 } },
   /** The Res2 top's own coat: a smooth near-black navy with a satin sheen (as its photo shows it), a fine even
    * texture with no granules, so soft highlights roll along its rounded edges and top, rubbed paler at the edges. */
   satin: { dir: "plastic", tile: 0.35, tint: 0x17152e, roughness: 0.32, metalness: 0, normalScale: 0.7, wear: { chip: 0x2c2a44, stipple: 1.8, scuff: 0.45, matte: 0.3, speck: 0.5, fleck: 0.6 } },
