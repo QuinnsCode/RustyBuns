@@ -16,7 +16,7 @@ import { HULL, LAYER, addShip, addSupply, addWing, alive, emptyWorld, fx, hitCra
 export const SENSOR: Record<ShipKind, { range: number; tier: number }> = {
   dreadnought: { range: 2200, tier: 0 }, destroyer: { range: 1800, tier: 0 }, frigate: { range: 1500, tier: 0 }, sensor: { range: 3400, tier: 2 },
   corvette: { range: 2000, tier: 0 }, cruiser: { range: 1600, tier: 0 }, carrier: { range: 1500, tier: 0 }, station: { range: 2200, tier: 0 },
-  bulwark: { range: 1600, tier: 0 }, minelayer: { range: 1300, tier: 0 },
+  bulwark: { range: 1600, tier: 0 }, minelayer: { range: 1300, tier: 0 }, tender: { range: 1200, tier: 0 },
 };
 export const CRAFT_SENSOR: Record<Role, { range: number; tier: number }> = {
   interceptor: { range: 700, tier: 0 }, bomber: { range: 600, tier: 0 }, escort: { range: 700, tier: 0 }, scout: { range: 1700, tier: 1 },
