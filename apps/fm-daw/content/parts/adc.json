@@ -1,0 +1,51 @@
+{
+  "id": "adc",
+  "name": "Analog-to-digital converter (ADC)",
+  "kind": "circuit",
+  "unit": "signals",
+  "level": "core",
+  "nephew": "An ADC is a super-fast measurer. Thousands of times a second it holds a ruler up to a wobbly voltage, reads off a number and writes it down, so a computer gets a long list of numbers instead of a wiggle.",
+  "pitch": "The analog-to-digital converter is where the physical world enters the computer: every mic recording, guitar plugin, sensor reading and synth knob passes through one. Comparing flash, successive-approximation and sigma-delta designs teaches comparators, binary search, sample-and-hold and the speed-versus-resolution trade-offs at the heart of mixed-signal engineering.",
+  "how": [
+    "An ADC takes a voltage and outputs a number: code = Vin / Vref x 2^N, rounded and held within 0 to 2^N - 1. Before converting, most ADCs grab the input with a sample-and-hold, a switch and a small capacitor, so the voltage stays still while it's measured. In front of that sits an anti-aliasing low-pass filter, because anything above half the sample rate would fold back into the band.",
+    "The fastest design is the flash ADC: 2^N - 1 comparators, each wired to a different tap on a resistor ladder, all deciding at once. Their row of yes and no answers, a thermometer code, is turned into binary in one step. It's very fast and used in oscilloscopes and radios, but an 8-bit flash needs 255 comparators and every extra bit doubles that, so flash ADCs rarely go past 8 bits.",
+    "The successive-approximation (SAR) ADC plays a guessing game. It sets an internal DAC to half scale and asks one comparator: is the input higher or lower? It keeps the top bit if higher, then tries the next bit, halving the range each time. After N comparisons it has N bits: a binary search in hardware, one comparator, N steps. Microcontroller ADCs are almost all SARs: 10 bits in an ATmega328P, 12 bits in an RP2040 or most STM32s.",
+    "Audio ADCs are sigma-delta. They use a very coarse quantiser, 1 bit or a few bits, running at 64 or 128 times the audio rate inside a feedback loop that pushes the quantisation noise up to frequencies far above hearing. A digital decimation filter removes that noise and brings the rate down to, say, 48 kHz, leaving 24-bit samples with more than 100 dB of dynamic range. The trade is latency: the filters add a fraction of a millisecond.",
+    "Real ADCs fall short of their bit count. Thermal noise, clock jitter and nonlinearity add errors, so datasheets quote SNR, THD+N and effective number of bits (ENOB). A good 24-bit audio ADC measures roughly 100 to 120 dB of dynamic range, about 16 to 20 effective bits. That is usually still quieter than the mic preamp and the room in front of it.",
+    "The input stage matters as much as the converter. Audio ADCs often want a differential input at a set full-scale level, so an interface has a preamp and a driver op-amp that set the gain and keep the switched sampling capacitor's kickback out of the signal. A microcontroller ADC wants a low source impedance too: a pot of a few kilohms is fine, a 1 megohm divider is not, because the sampling capacitor can't charge fully in the time allowed."
+  ],
+  "numbers": [
+    { "what": "ATmega328P ADC", "value": "10-bit SAR", "note": "4.88 mV per step with a 5 V reference" },
+    { "what": "RP2040 ADC", "value": "12-bit SAR, 500 ksps" },
+    { "what": "Comparators in a flash ADC", "value": "2^N - 1", "note": "255 for 8 bits" },
+    { "what": "Steps in a SAR conversion", "value": "N, one per bit" },
+    { "what": "Good audio ADC dynamic range", "value": "about 100 to 120 dB" },
+    { "what": "PCM1808", "value": "24-bit stereo, up to 96 kHz, 99 dB SNR", "note": "TI datasheet figure" },
+    { "what": "Sigma-delta oversampling", "value": "64x to 128x the output rate" }
+  ],
+  "maths": [
+    { "name": "Ideal code", "formula": "code = round(Vin / Vref x 2^N)", "means": "Held within 0 to 2^N - 1. Vref is the full-scale reference voltage." },
+    { "name": "Step size (LSB)", "formula": "LSB = Vref / 2^N", "means": "The smallest change the converter can show: 5 V / 1024 = 4.88 mV for 10 bits." },
+    { "name": "SAR conversion time", "formula": "t = N x t_bit", "means": "One comparison per bit, plus the time to acquire the sample." },
+    { "name": "Effective bits", "formula": "ENOB = (SINAD - 1.76) / 6.02", "means": "SINAD is the measured signal to noise-and-distortion ratio in dB." }
+  ],
+  "sound": "Every recorded sound passes through an ADC: in an audio interface after the mic preamp, in a digital pedal or multi-effects unit just after the input buffer, in a sampler, in a drum module's pad inputs, and in a phone's microphone. In synths and MIDI controllers, a microcontroller's SAR ADC reads the knobs and sliders.",
+  "lab": "On an Arduino Uno, wire a 10 kilohm pot between 5 V and ground with its wiper on A0, and print analogRead(A0): turn it and watch 0 to 1023, with the last digit flickering from noise and rounding. Convert to volts as reading x 5 / 1024. Then in a browser, call navigator.mediaDevices.getUserMedia({ audio: true }) and connect the stream to a Web Audio AnalyserNode: you're looking at numbers from your laptop's audio ADC, tens of thousands every second.",
+  "mistakes": [
+    "An ADC's bit count isn't its accuracy; noise and nonlinearity mean real converters deliver fewer effective bits.",
+    "Without an anti-aliasing filter, frequencies above half the sample rate don't vanish; they fold down into the band.",
+    "A high source impedance makes a microcontroller ADC read wrong, especially when switching channels, because the sampling capacitor doesn't fully charge.",
+    "Audio interfaces don't use flash ADCs; they use sigma-delta converters, which are slower but far more precise.",
+    "Overloading an ADC isn't like overdriving a valve amp; above full scale it hard-clips to the top code, which sounds harsh."
+  ],
+  "examples": ["PCM1808", "PCM1863", "CS5381", "CS4272 codec", "ADS1115", "MCP3008", "ATmega328P ADC", "RP2040 ADC"],
+  "needs": ["sampling-nyquist", "quantisation", "comparator", "binary"],
+  "lessons": ["adc-dac", "microcontroller", "firmware"],
+  "sources": [
+    { "title": "The Scientist and Engineer's Guide to DSP, chapter 3: ADC and DAC", "href": "https://www.dspguide.com/ch3.htm" },
+    { "title": "TI PCM1808 24-bit stereo audio ADC", "href": "https://www.ti.com/product/PCM1808" },
+    { "title": "Analog Devices MT-021: Successive approximation ADCs", "href": "https://www.analog.com/media/en/training-seminars/tutorials/MT-021.pdf" },
+    { "title": "Wikipedia: Analog-to-digital converter", "href": "https://en.wikipedia.org/wiki/Analog-to-digital_converter" },
+    { "title": "SparkFun: Analog to digital conversion", "href": "https://learn.sparkfun.com/tutorials/analog-to-digital-conversion" }
+  ]
+}

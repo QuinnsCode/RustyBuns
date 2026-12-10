@@ -1,0 +1,53 @@
+{
+  "id": "tl072",
+  "name": "TL072 dual JFET-input op-amp",
+  "kind": "chip",
+  "unit": "audio-chips",
+  "level": "core",
+  "nephew": "A TL072 is two tiny copy-and-enlarge machines in one bug-shaped chip. It listens so gently that it barely touches the signal, like a nurse taking a pulse with a feather, then makes a bigger, stronger copy of whatever it heard.",
+  "pitch": "The TL072 is the op-amp students will meet most in real pedals, synth modules and mixers, so it is the natural first real part after the ideal op-amp. Its datasheet is a clean lesson in what 'ideal' leaves out: input current, bandwidth, slew rate, noise and how close the output gets to the rails.",
+  "how": [
+    "Inside the 8-pin package are two complete op-amps that share only the supply pins. Each one starts with a pair of JFETs at its inputs. A JFET's gate is a reverse-biased junction, so almost no current flows into it: tens of picoamps. That is why the TL072 can sit behind a high-value resistor, or straight on a guitar pickup, without loading it.",
+    "After the JFET pair come bipolar stages: a gain stage with a small internal capacitor across it, and a push-pull output. That capacitor makes the gain fall steadily with frequency so the amplifier stays stable with feedback. It also fixes the gain-bandwidth product near 3 MHz on the classic die and limits how fast the output can move, the slew rate.",
+    "The pins that matter on the dual: pin 8 is the positive supply, pin 4 the negative (or 0 V in a pedal). Amplifier A uses pin 3 (+ input), pin 2 (- input) and pin 1 (output); amplifier B uses pins 5, 6 and 7. The quad TL074 puts four in a 14-pin package, with the supply on pins 4 and 11; the single TL071 adds offset-trim pins.",
+    "The usual circuit is a non-inverting stage: the signal into +, a resistor Rf from the output to -, and a resistor Rg from - to the reference. The gain is 1 + Rf/Rg. In a 9 V pedal the reference is a 4.5 V point made by two equal resistors and a capacitor, because the chip has no negative supply to swing toward.",
+    "It sounds clean because, inside its limits, it is very linear: TI quotes about 0.003 % distortion. A pedal built on it gets its character from what is wrapped round it, such as diodes in the feedback loop or across the output, a tone filter, or deliberately running into the rails. That is why the same chip appears in clean boosts, overdrives, filters and phasers.",
+    "Its limits show on a 9 V battery. The classic die wants about 10 V or more and its output stops a volt or two short of each rail, so it can only swing a few volts peak to peak. If an input is pushed close to the negative rail, the old die can flip its output to the other rail, called phase reversal. TI's newer TL072H die runs from 4.5 V and avoids this.",
+    "Two more limits matter for audio. Noise is moderate, about 18 nV per root hertz on the classic die, fine for guitar levels but not for a microphone preamp. And with a gain of 100 it only holds that gain to about 30 kHz, because the gain-bandwidth product is shared between gain and bandwidth."
+  ],
+  "numbers": [
+    { "what": "Supply range", "value": "10 to 30 V total (classic); 4.5 to 40 V (TL072H)", "note": "pedals run it on 9 V, just below the classic die's recommended minimum" },
+    { "what": "Gain-bandwidth product", "value": "3 MHz", "note": "classic die; 5.25 MHz on TL072H. Q Amp's solver uses 3 MHz" },
+    { "what": "Open-loop gain", "value": "200 V/mV typ (about 106 dB)", "note": "Q Amp's solver uses 2 x 10^5" },
+    { "what": "Slew rate", "value": "about 13 to 20 V/us", "note": "older sheets say 13, TI's 2025 sheet 20 typical" },
+    { "what": "Input noise", "value": "18 nV per root Hz at 1 kHz", "note": "classic die" },
+    { "what": "Input bias current", "value": "about 65 pA typ", "note": "JFET gates, at room temperature" },
+    { "what": "Input resistance", "value": "about 10^12 ohms" },
+    { "what": "Supply current", "value": "1.4 mA per amplifier typ" },
+    { "what": "Distortion", "value": "0.003 % typ", "note": "6 V rms out, 1 kHz, gain of 1" }
+  ],
+  "maths": [
+    { "name": "Non-inverting gain", "formula": "G = 1 + Rf / Rg", "means": "Rf from output to the - input, Rg from the - input to the reference. 100 kilohms over 10 kilohms gives 11." },
+    { "name": "Inverting gain", "formula": "G = - Rf / Rin", "means": "Signal into the - input through Rin; the minus sign means the wave comes out upside down." },
+    { "name": "Bandwidth at a gain", "formula": "f = GBW / G", "means": "With GBW of 3 MHz, a gain of 100 holds to about 30 kHz and a gain of 1000 to about 3 kHz." },
+    { "name": "Slew limit", "formula": "f max = SR / (2 pi Vpeak)", "means": "The highest frequency a sine of peak Vpeak can have before the output can't keep up. 13 V/us and 10 V peak gives about 200 kHz: no problem for audio." },
+    { "name": "Half-supply reference", "formula": "Vref = V x R2 / (R1 + R2)", "means": "Two equal resistors across 9 V give 4.5 V, the signal's ground in a single-supply pedal." }
+  ],
+  "sound": "The TL072 and TL074 are the workhorse op-amps of guitar pedals (boosts, overdrives with diodes in the feedback, phasers built from all-pass stages, filters), of modular synth modules (buffers, mixers, filter cores, CV processing) and of many small mixers and active guitar preamps. It usually sits right after the input jack as a buffer, or in the middle as a gain or filter stage.",
+  "lab": "On a breadboard, power a TL072 from a 9 V battery: pin 8 to +9 V, pin 4 to 0 V. Make 4.5 V with two 10 kilohm resistors and a 10 uF capacitor. Bias pin 3 to 4.5 V through 1 megohm and couple a phone's headphone signal in through 100 nF. Put 10 kilohms from pin 1 to pin 2 and 1 kilohm from pin 2 to 4.5 V through a 10 uF capacitor: a gain of 11. Listen through a small amp, then raise the 10 kilohm until it clips. Q Builder's Q Dist is this same stage.",
+  "mistakes": [
+    "The output can't reach the rails: on 9 V a classic TL072 swings only a few volts, so 'rail to rail' it is not.",
+    "Picoamp inputs don't mean no resistor is needed: a + input still needs a DC path to the reference or it drifts to a rail.",
+    "Swapping a TL072 for a 'better' op-amp won't always help: a bipolar part loads a high-impedance source more and may hiss more there.",
+    "Gain-bandwidth isn't a fixed bandwidth: it is shared, so more gain means less top end.",
+    "The two halves are independent amplifiers; an unused half should be wired as a follower to the reference, not left floating."
+  ],
+  "examples": ["TL072", "TL071", "TL074", "TL072H", "TL062 (low power)", "TL082", "LF353", "OPA2134", "NJM4558"],
+  "needs": ["op-amp", "jfet", "negative-feedback", "non-inverting-amp"],
+  "lessons": ["op-amp", "buffers-gain", "fet", "clipping", "pedal-floor"],
+  "sources": [
+    { "title": "Texas Instruments: TL072 product page and datasheet (TL07xx family)", "href": "https://www.ti.com/product/TL072" },
+    { "title": "Texas Instruments: TL07xx datasheet (PDF)", "href": "https://www.ti.com/lit/ds/symlink/tl072.pdf" },
+    { "title": "Wikipedia: Operational amplifier", "href": "https://en.wikipedia.org/wiki/Operational_amplifier" }
+  ]
+}

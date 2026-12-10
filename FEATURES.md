@@ -1118,6 +1118,17 @@ Qollab Studio's Learn shows paths: Set up the gear (the 13-lesson course), Elect
 
 </details>
 
+### The parts library: a course from quantum to sound
+
+Behind the Learn lessons is a library of electronics and computer engineering: one entry per part, chip, circuit or idea, from the electron up to a CPU and a speaker, in 11 units a school could teach in order. Each entry starts with how you'd explain it to a 12-year-old. Then comes why it belongs in a course, and then the deep dive: how it works, the numbers to know, the maths, where it sits on the way to a sound, a hands-on lab, common mistakes, real part numbers and free sources. The catalogue is `apps/fm-daw/docs/PARTS.md`.
+
+<details><summary>More</summary>
+
+- One file per entry, `apps/fm-daw/content/parts/<id>.json`. The shape and the plan of the whole course (every id, by unit) are in `apps/fm-daw/src/learn/parts/corpus.ts`. `bun apps/fm-daw/scripts/parts.ts` checks every file (shape, file name, links to other entries and to concept lessons) and writes the catalogue. `test/parts-library.test.ts` fails when the catalogue is out of date.
+- It's reading, not pages yet: new concept lessons are written from it.
+
+</details>
+
 ### QDAW: just record
 
 For someone who wants only the DAW. QDAW's Start card asks what you play: **Guitar or mic**, **Synth** or **MIDI keyboard**. One press turns the sound on and puts you on a free track, ready to record. A guitar's input opens and you hear it through the track's amp. A synth plays on the letter keys, and a MIDI keyboard plays as soon as it is plugged in. R records. Every desk is a shared sesh, so **Copy the link** brings friends in to play along live. The front door's **Just record** row (and the Studio level's) opens a new sesh with that pick ready.

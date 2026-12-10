@@ -1,0 +1,51 @@
+{
+  "id": "that2180-vca",
+  "name": "THAT 2180 Blackmer VCA",
+  "kind": "chip",
+  "unit": "audio-chips",
+  "level": "advanced",
+  "nephew": "The THAT 2180 is a volume knob that a voltage turns instead of a hand, and it is so smooth and quiet you can't hear it working. A compressor uses one to turn a drum down the instant it gets loud, faster than any person could.",
+  "pitch": "The Blackmer VCA is the studio's precision gain cell, inside compressors, automated mixing desks and noise reduction, and it is a beautiful piece of physics: it uses the transistor's exponential law on purpose, so a voltage sets gain directly in decibels. Comparing it with the OTA teaches why log-domain circuits can be both very quiet and very linear.",
+  "how": [
+    "The idea is log, add, antilog. A bipolar transistor's voltage grows with the logarithm of its current. So turn the signal current into a voltage with one transistor (a log), add a control voltage, and feed that into a second transistor, whose current grows as the exponential of its voltage (an antilog). Adding in the log world is multiplying in the real world, so the control voltage multiplies the signal: a gain.",
+    "The THAT 2180 does this with matched NPN and PNP transistors so that it handles both halves of the wave, in class AB like a power amp's output stage. Because the gain law comes from the exponential, equal steps of control voltage give equal steps in decibels: about 6.1 mV per dB. Twenty decibels quieter is about 122 mV.",
+    "It works in currents, not voltages. The input pin sits at a virtual ground: the signal goes in through a resistor, typically 20 kilohms, which turns volts into a current. The output is also a current, fed into an op-amp's inverting input with a 20 kilohm feedback resistor, which turns it back into volts. With equal resistors, 0 V of control is unity gain.",
+    "Two control pins work in opposite senses, EC+ and EC-: raise one and the gain rises, raise the other and it falls. That makes it easy to add an envelope, a fader and a sidechain signal by just summing voltages. The 2180 is trimmed at the factory for low distortion and graded A, B or C by how well that trim held; its sister the 2181 has a pin for trimming it yourself.",
+    "In a compressor, a detector measures the signal's level in decibels (often with a matching THAT RMS detector), a little maths sets how far over the threshold it is, and that voltage goes to the VCA's control pin. Because the VCA speaks decibels too, ratios and thresholds become simple voltage sums. In an automated mixer, each channel's fader is a VCA, so many channels can follow one control.",
+    "It sounds clean because it is: at unity gain the best grade has about 0.005 % distortion, a 120 dB dynamic range and about -98 dBV output noise. Any colour a compressor has comes from its detector and timing, not from this chip. Its limits: the control constant drifts with temperature, about 0.33 % of the dB setting per degree; it needs a split supply; the class AB bias adds a little noise at high gain; and THAT has flagged several of its ICs, this series included, as end of life."
+  ],
+  "numbers": [
+    { "what": "Control constant", "value": "6.1 mV per dB", "note": "6.0 to 6.2; positive sense on EC+, negative on EC-" },
+    { "what": "Gain range", "value": "below -100 dB to above +40 dB" },
+    { "what": "Distortion at 0 dB, 1 V", "value": "0.005 % (2180A), 0.01 % (B), 0.03 % (C) typ" },
+    { "what": "Dynamic range", "value": "120 dB" },
+    { "what": "Output noise at 0 dB", "value": "-98 dBV" },
+    { "what": "Supply", "value": "plus or minus 4 to 18 V", "note": "2.4 mA" },
+    { "what": "Gain drift", "value": "about 0.33 % of the dB setting per degree C" },
+    { "what": "Package", "value": "8-pin single in-line (SIP)" }
+  ],
+  "maths": [
+    { "name": "Gain from control voltage", "formula": "gain in dB = - Ec / 6.1 mV", "means": "Ec on the negative-sense pin: +61 mV gives -10 dB, -122 mV gives +20 dB, at room temperature." },
+    { "name": "Log-add-antilog", "formula": "Iout = Iin x e^(-Ec / k)", "means": "The exponential law turns an added voltage into a multiplied current; k is set by the thermal voltage, which is why the gain drifts with temperature." },
+    { "name": "Current in, current out", "formula": "Vout = - Vin x (Rout / Rin) x gain", "means": "Rin turns volts into the input current, Rout on an op-amp turns the output current back to volts. With 20 kilohms each, the circuit gain is just the VCA's gain, inverted." },
+    { "name": "Compressor control", "formula": "gain reduction dB = (level dB - threshold dB) x (1 - 1 / ratio)", "means": "A 4:1 compressor with the signal 12 dB over threshold turns it down by 9 dB; that becomes 9 x 6.1 = 55 mV on the control pin." }
+  ],
+  "sound": "Blackmer VCAs are the gain cells in many studio and broadcast compressors and limiters, in console channel and bus compressors, in fader automation on large mixing desks, in tape noise-reduction systems and in some high-end synth VCAs and compressor pedals. In each, the VCA is the part the signal passes through, while a separate detector circuit decides what voltage to give it.",
+  "lab": "On plus or minus 9 V from two batteries: signal through 20 kilohms into the 2180's input, its output into a TL072 inverting stage with 20 kilohms of feedback, and EC+ grounded. Feed EC- from a 10 kilohm pot across the batteries through a divider that gives about plus or minus 200 mV. Play a phone's audio in and turn the pot: the volume moves about 3 dB for every 18 mV, smooth and silent. Measure the control voltage at a few points and plot dB against mV: it should be a straight line.",
+  "mistakes": [
+    "A VCA's control is not linear in volume: each millivolt is a fixed number of decibels, which is what ears and compressors want.",
+    "The input isn't a voltage input: it is a virtual ground and needs a series resistor to make a current.",
+    "The 2180 doesn't compress anything by itself; it only obeys its control pin, and the detector does the deciding.",
+    "Blackmer VCAs and OTAs are not the same: both use the exponential law, but the Blackmer cell handles large signals cleanly without input attenuation.",
+    "The 6.1 mV per dB isn't fixed: it moves with temperature, so precise designs compensate it."
+  ],
+  "examples": ["THAT 2180A", "THAT 2180B", "THAT 2180C", "THAT 2181 (trimmable)", "THAT 2162 (dual)", "THAT 4301 (VCA plus RMS detector)", "SSI2164 (quad VCA)", "V2164 (quad VCA)", "LM13700 (OTA alternative)"],
+  "needs": ["bjt", "op-amp", "current-mirror", "lm13700-ota", "envelope-follower"],
+  "lessons": ["bjt", "decibels", "op-amp", "buffers-gain"],
+  "sources": [
+    { "title": "THAT Corporation: 2180 Series pre-trimmed Blackmer VCA product page and datasheet", "href": "https://thatcorp.com/that-2180-series-pre-trimmed-blackmer-voltage-controlled-amplifier-ics/" },
+    { "title": "THAT Corporation: 2181 Series trimmable Blackmer VCA product page", "href": "https://thatcorp.com/that-2181-series-trimmable-blackmer-voltage-controlled-amplifier-ics/" },
+    { "title": "Wikipedia: Voltage-controlled amplifier", "href": "https://en.wikipedia.org/wiki/Voltage-controlled_amplifier" },
+    { "title": "Wikipedia: Dynamic range compression", "href": "https://en.wikipedia.org/wiki/Dynamic_range_compression" }
+  ]
+}

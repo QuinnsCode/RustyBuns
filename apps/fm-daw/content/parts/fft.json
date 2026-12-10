@@ -1,0 +1,52 @@
+{
+  "id": "fft",
+  "name": "Fast Fourier transform (FFT)",
+  "kind": "idea",
+  "unit": "signals",
+  "level": "advanced",
+  "nephew": "The FFT is a lightning-fast way to work out which notes are inside a sound. Instead of testing every possible pitch one at a time, it splits the job in half, then in half again, like finding a word in a dictionary by opening it in the middle instead of reading every page.",
+  "pitch": "The fast Fourier transform turned frequency analysis from theory into something every phone does thousands of times a second. It's a showcase of algorithm design (divide and conquer, N log N), and it powers spectrum analysers, pitch detection, fast convolution, audio codecs and spectral effects. Students also meet resolution, windowing and leakage, which every real measurement involves.",
+  "how": [
+    "The discrete Fourier transform takes N samples and gives N frequency bins. Done directly, each bin needs N multiply-adds, so the whole thing costs about N^2. For N = 4096 that's about 16.8 million operations per block, far too slow for live audio on early hardware.",
+    "The FFT computes exactly the same result in about N log2 N steps. The radix-2 Cooley-Tukey version splits the samples into even and odd ones, takes a half-size DFT of each, and combines them with N/2 'butterflies', each a multiply by a twiddle factor plus an add and a subtract. Apply the split again and again until the pieces are single samples. For N = 4096, log2 N is 12, so about 49,000 operations instead of 16.8 million, over 300 times faster. Cooley and Tukey published it in 1965; Gauss had used the trick around 1805.",
+    "Each bin covers fs / N hertz. At 48 kHz with N = 1024, bins are 46.9 Hz wide and the block lasts 21.3 ms. Double N and the bins halve, but the block doubles in length. That's the time-frequency trade-off: you can't get fine pitch detail and fine timing from the same window. A real-valued input gives N / 2 + 1 useful bins from DC to Nyquist; the rest mirror them.",
+    "The FFT treats the block as if it repeated for ever. If a frequency doesn't fit a whole number of cycles into the block, the ends don't join up, and that jump smears energy into every bin: spectral leakage. Multiplying the block by a window that tapers to zero at both ends, such as Hann, cuts leakage sharply at the cost of slightly wider peaks. Choosing a window means choosing between sharp peaks and a clean floor.",
+    "For sound that changes, analysers slide the window along with overlap (often 50 or 75 %) and FFT each block: the short-time Fourier transform. Stack the results as a picture, time across, frequency up, brightness for level, and you have a spectrogram. Phase vocoders, pitch shifters, noise reduction and spectral editors change these blocks and turn them back into sound with an inverse FFT, which is the same algorithm run the other way.",
+    "The FFT also makes long filters cheap. Convolution in time is multiplication in frequency, so a long FIR filter such as a reverb impulse response can be applied by transforming a block of audio, multiplying by the transform of the impulse response, and transforming back, using overlap-add to join the blocks. For thousands of taps this is far cheaper than direct convolution, and partitioned versions keep the latency low enough to play live."
+  ],
+  "numbers": [
+    { "what": "Bin width", "value": "fs / N", "note": "46.9 Hz at 48 kHz with N = 1024" },
+    { "what": "Block length", "value": "N / fs", "note": "21.3 ms at 48 kHz with N = 1024" },
+    { "what": "Work for N = 4096", "value": "about 16.8 M (DFT) vs about 49 k (FFT)" },
+    { "what": "Useful bins for a real input", "value": "N / 2 + 1" },
+    { "what": "Web Audio AnalyserNode fftSize", "value": "2048 by default", "note": "powers of two from 32 to 32768" },
+    { "what": "Hann window first sidelobe", "value": "about -31 dB", "note": "a rectangular window's is about -13 dB" },
+    { "what": "Cooley-Tukey paper", "value": "1965" }
+  ],
+  "maths": [
+    { "name": "DFT", "formula": "X[k] = sum from n = 0 to N-1 of x[n] e^(-i 2 pi k n / N)", "means": "The FFT computes exactly this, only faster." },
+    { "name": "Bin frequency", "formula": "f_k = k fs / N", "means": "Bin k sits at k times the bin width. A 1 kHz tone at 48 kHz with N = 2048 lands near bin 42.7." },
+    { "name": "Cost", "formula": "DFT about N^2, FFT about N log2 N", "means": "For N = 1024, about a million operations against about ten thousand." },
+    { "name": "Hann window", "formula": "w[n] = 0.5 - 0.5 cos(2 pi n / (N - 1))", "means": "Tapers the block to zero at both ends to reduce leakage." },
+    { "name": "Resolution trade-off", "formula": "bin width x block length = 1", "means": "Finer frequency bins always mean a longer, blurrier slice of time." }
+  ],
+  "sound": "FFTs run behind every spectrum display in a DAW, in tuners and pitch correction, in noise reduction and spectral repair tools, in convolution reverbs and cabinet simulators, and next door to codecs like MP3 and AAC, which use a close relative, the MDCT. A phone runs them constantly for calls and music.",
+  "lab": "In a browser, connect a microphone (getUserMedia) or an OscillatorNode to a Web Audio AnalyserNode with fftSize 2048, call getFloatFrequencyData every frame and draw the bins as bars on a canvas. Play a 1 kHz sine and find its bin: 1000 / (48000 / 2048) is about 42.7, so it straddles bins 42 and 43. Change fftSize to 256 and to 16384 and watch the peaks widen or sharpen while the display reacts faster or slower. Whistle and watch your pitch as a moving spike.",
+  "mistakes": [
+    "The FFT isn't an approximation of the DFT; it gives the same answer, only much faster.",
+    "A bigger FFT isn't better in every way; finer frequency bins come with blurrier timing.",
+    "A peak spread over several bins doesn't mean several tones; it's usually leakage or the window's own width.",
+    "Zero-padding doesn't add real resolution; it only interpolates between bins of the same underlying spectrum.",
+    "An FFT 'without a window' still has one: the rectangular window, which leaks the most."
+  ],
+  "examples": ["Web Audio AnalyserNode", "FFTW library", "KISS FFT", "CMSIS-DSP arm_rfft_fast_f32"],
+  "needs": ["fourier", "sampling-nyquist", "fir-filter"],
+  "lessons": ["firmware", "decibels"],
+  "sources": [
+    { "title": "The Scientist and Engineer's Guide to DSP, chapter 12: The fast Fourier transform", "href": "https://www.dspguide.com/ch12.htm" },
+    { "title": "Wikipedia: Fast Fourier transform", "href": "https://en.wikipedia.org/wiki/Fast_Fourier_transform" },
+    { "title": "Wikipedia: Cooley-Tukey FFT algorithm", "href": "https://en.wikipedia.org/wiki/Cooley%E2%80%93Tukey_FFT_algorithm" },
+    { "title": "MDN: AnalyserNode", "href": "https://developer.mozilla.org/en-US/docs/Web/API/AnalyserNode" },
+    { "title": "MIT OCW 6.003 Signals and Systems", "href": "https://ocw.mit.edu/courses/6-003-signals-and-systems-fall-2011/" }
+  ]
+}

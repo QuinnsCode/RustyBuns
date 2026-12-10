@@ -42,6 +42,11 @@ browser (`src/lessons-done.ts`, read through a guard). Learn's card ends on the 
 `/course.html` (`src/course-page.ts`): every lesson, its minutes, what it teaches, to print. The crossover lesson, out
 of doors, is not in the course.
 
+**The parts library** (`content/parts/<id>.json`, catalogue `docs/PARTS.md`): the reading behind the How it works
+lessons, one entry per component, chip, circuit or idea, each opening on the line for a 12-year-old. Write a new
+concept lesson from its entry. Add an id to `PLAN` in `src/learn/parts/corpus.ts` before its file, then run
+`bun scripts/parts.ts` (checks every entry, rewrites the catalogue).
+
 **The cards' backing is gig gear, drawn in CSS and inline SVG** (`door.html`, `.lane .apps`; nothing downloaded, nothing moves): worn-ink grain and grille cloth on all three, a haze rising in the lane's colour, and each lane's own motif faint behind its list: Learn a fretboard (its top frets only on a phone), Studio a speaker cone, Event a cymbal's lathing and a flight case's riveted corners. Strokes stay under a quarter opacity so the list keeps its contrast.
 
 **A lesson on is framed:** whichever page a lesson runs on (the gear room, a jam room lesson, `?lesson=beat`, `mix`, `amp`, `build`, `plan`), a teal frame runs round the view with a tab saying which lesson and step, and **Leave**; done or left, the frame goes (`src/studio/lesson-frame.ts`, through the lesson card).

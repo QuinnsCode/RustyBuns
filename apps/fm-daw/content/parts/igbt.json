@@ -1,0 +1,45 @@
+{
+  "id": "igbt",
+  "name": "IGBT (insulated-gate bipolar transistor)",
+  "kind": "component",
+  "unit": "semis",
+  "level": "advanced",
+  "nephew": "An IGBT is a giant floodgate with an easy-to-turn handle. The handle is a MOSFET, which you can work with almost no effort, and it opens a huge bipolar gate behind it that lets a river of current through. It's the switch inside electric trains, electric cars and induction cooktops.",
+  "pitch": "The IGBT shows how device designers combine two transistors in one piece of silicon to get the best of both: a MOSFET's easy gate and a bipolar transistor's ability to carry big currents at high voltage. It teaches conductivity modulation, tail current and latch-up, and it's the workhorse of high-power converters that students will meet in any power or energy course.",
+  "how": [
+    "A power MOSFET that blocks hundreds of volts needs a thick, lightly doped drift layer to hold that voltage. Lightly doped silicon has few carriers, so that layer is resistive, and the on-resistance of high-voltage MOSFETs climbs steeply with their voltage rating. At 600 V and above, a MOSFET of reasonable size wastes a lot of power when on.",
+    "An IGBT is built like a vertical power MOSFET, but with an extra p-type layer added on the back, under the drift layer. When the MOSFET part turns on, electrons flow through its channel into the drift layer. The extra p layer then injects holes from the back into the drift layer too. With both electrons and holes flooding it, the drift layer conducts far better than its doping alone allows. This is conductivity modulation.",
+    "The result behaves like a MOSFET driving a wide-base PNP transistor. The gate is insulated and voltage-driven, usually with +15 V to turn on and 0 V or a negative voltage to turn off. The collector-to-emitter voltage when on is roughly a diode drop plus a little more, typically 1.5 to 2.5 V, nearly independent of the voltage rating, which is why IGBTs win at high voltage and high current.",
+    "The cost is speed. When the gate turns off, the electron flow stops at once, but the holes stored in the drift layer still have to recombine or be swept out. That gives a 'tail current' that lingers for a fraction of a microsecond while the voltage is already high, wasting energy on every switch. So IGBTs typically switch at a few kilohertz to tens of kilohertz, while MOSFETs run at hundreds.",
+    "Hidden in the four-layer structure is a parasitic thyristor. If too much current flows, it can latch on, and the gate loses control. Modern designs make latch-up very hard, but it's why IGBTs have short-circuit ratings and why drivers include desaturation detection to shut off quickly in a fault.",
+    "IGBTs are made for 600 V up to 6500 V and are packed into modules carrying hundreds or thousands of amps. Silicon carbide MOSFETs, with a wider band gap that holds high voltage in a thin layer, now compete with them in electric cars because they switch faster with lower loss."
+  ],
+  "numbers": [
+    { "what": "Voltage ratings", "value": "600 V to 6500 V" },
+    { "what": "On-state voltage", "value": "about 1.5 to 2.5 V" },
+    { "what": "Typical switching frequency", "value": "a few kHz to about 50 kHz" },
+    { "what": "Gate drive", "value": "+15 V on, 0 to -15 V off" },
+    { "what": "Invented", "value": "early 1980s", "note": "commercial parts from the mid 1980s" }
+  ],
+  "maths": [
+    { "name": "Conduction loss", "formula": "P = VCE(sat) I", "means": "At 100 A and 2 V, 200 W of heat; compare a MOSFET's I^2 R, which grows with the square of current." },
+    { "name": "Switching loss", "formula": "P = (Eon + Eoff) f", "means": "Each switching event costs millijoules; at 20 kHz, 2 mJ per cycle is 40 W. This is why IGBTs stay at lower frequencies." },
+    { "name": "Which wins", "formula": "I^2 RDS(on) compared with VCE(sat) I", "means": "Below a crossover current a MOSFET wastes less; above it the IGBT's near-constant drop wins." }
+  ],
+  "sound": "IGBTs are mostly far from the signal path, but you can hear them: the rising whine of an electric train pulling away, the buzz of an induction hob and the tone of a welder come from their inverters switching in the audio band. Big touring power systems and stage lighting dimmers draw on them, and their switching noise is something a sound engineer must keep off audio lines.",
+  "lab": "Demonstration only at low voltage: switch a 12 V lamp with an IGBT such as an IRG4BC20UD (gate driven from a 12 V battery through 100 ohms, with a 10 kilohm resistor gate to emitter) and measure the voltage across it when on, about 1 to 1.5 V. Repeat with a MOSFET like an IRF540N and see its drop of tens of millivolts. Discuss why, at 600 V and 50 A, the answer flips. Never build a mains or high-voltage inverter as a student project.",
+  "mistakes": [
+    "An IGBT is not just a MOSFET with a bigger rating; its output conducts with both carriers and has a diode-like drop.",
+    "It can't be paralleled as freely as a MOSFET without checking how its drop changes with temperature.",
+    "IGBTs usually have no body diode; modules add a separate anti-parallel diode for inductive loads.",
+    "The gate isn't 'no current': like a MOSFET's, it is a capacitor that needs big brief currents to switch fast."
+  ],
+  "examples": ["IRG4BC20UD (600 V)", "IKW40N120H3 (1200 V, 40 A)", "FGH40N60SMD (600 V, 40 A)", "FF450R12ME4 module (1200 V, 450 A)"],
+  "needs": ["mosfet", "bjt", "thyristor"],
+  "lessons": ["bjt", "fet", "rails-heat"],
+  "sources": [
+    { "title": "Wikipedia: Insulated-gate bipolar transistor", "href": "https://en.wikipedia.org/wiki/Insulated-gate_bipolar_transistor" },
+    { "title": "MIT OCW 6.012 Microelectronic Devices and Circuits", "href": "https://ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2005/" },
+    { "title": "OpenStax University Physics 3, 9.7 Semiconductor Devices", "href": "https://openstax.org/books/university-physics-volume-3/pages/9-7-semiconductor-devices" }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "id": "emitter-follower",
+  "name": "Emitter follower",
+  "kind": "circuit",
+  "unit": "analog",
+  "level": "core",
+  "nephew": "It's like power steering in a car. You turn the wheel with one finger, and a strong motor turns the heavy wheels exactly as far as you did. The output copies the input, no bigger, but now it can push a heavy load without the input feeling it.",
+  "pitch": "The emitter follower (common collector) is the buffer: gain of about one, high input impedance, low output impedance. It teaches why impedance matters as much as gain, shows negative feedback in its simplest form, and leads straight to push-pull output stages, buffered pedals and the output of every op-amp.",
+  "how": [
+    "The input drives the base, the collector goes straight to the supply, and the output is taken from the emitter, which has a resistor RE to ground. The emitter always sits one base-emitter drop, about 0.65 V, below the base. Move the base up 1 V and the emitter moves up very nearly 1 V.",
+    "Why does it follow so closely? If the emitter lagged behind, Vbe would grow, and because the current depends on Vbe exponentially, a small increase would pour in much more current and drag the emitter back up. The transistor is in full negative feedback with itself: its output is its own input's reference.",
+    "So the voltage gain is a little under one: RE / (RE + re), where re = 26 mV / Ic. At 1 mA with 4.7 kilohms that is 0.995. The voltage gain is not the point. The current gain is: the load current comes from the supply through the collector, while the input only supplies the base current, about one beta-th of it.",
+    "That gives the two numbers that matter. Looking in, the base sees the emitter load multiplied by about beta: 4.7 kilohms times 200 looks like nearly a megohm (before the bias resistors, which often set the real input impedance). Looking back from the output, the source's resistance is divided by beta, plus re: a 10 kilohm source looks like about 76 ohms.",
+    "That is a buffer. A guitar pickup is a weak, high-impedance source that loses treble into a long cable; a follower right after it presents a light load to the pickup and drives the cable from a low impedance, so the treble survives. Buffered bypass pedals do exactly this.",
+    "The single follower has a limit. It can push current up through the transistor, but it can only pull down through RE. Into a heavy load, the negative half of the wave runs out of pull and flattens. The cure is a second transistor of the opposite type to pull down: the push-pull output stage.",
+    "The same idea exists in every device family. A JFET or MOSFET version is the source follower, a tube version is the cathode follower, and an op-amp wired with its output to its minus input is the voltage follower. All trade a little voltage for a lot of drive."
+  ],
+  "numbers": [
+    { "what": "Output below input", "value": "0.6 to 0.7 V", "note": "one Vbe, silicon" },
+    { "what": "Voltage gain, 4.7 kilohm RE at 1 mA", "value": "about 0.995" },
+    { "what": "Input impedance multiplier", "value": "about beta", "note": "beta of 100 to 800" },
+    { "what": "Output impedance from a 10 kilohm source, beta 200, 1 mA", "value": "about 76 ohms" },
+    { "what": "re at 1 mA", "value": "about 26 ohms" }
+  ],
+  "maths": [
+    { "name": "Following", "formula": "Ve = Vb - Vbe, Vbe about 0.65 V", "means": "The DC level drops by one diode; the AC wave is copied almost exactly." },
+    { "name": "Voltage gain", "formula": "Av = RE / (RE + re), re = VT / Ic", "means": "Just under 1. Bigger RE or more current brings it closer to 1." },
+    { "name": "Input impedance", "formula": "Zin = (beta + 1)(re + RE || RL)", "means": "Seen at the base, before the bias divider is put in parallel." },
+    { "name": "Output impedance", "formula": "Zout = re + Rs / (beta + 1)", "means": "Rs is the source resistance driving the base. The follower divides it by beta." }
+  ],
+  "sound": "The buffer in a buffered-bypass pedal, the stage that drives the tone stack in many amps, and the cathode follower that feeds a valve amp's tone controls are all followers. In a power amplifier the output devices are emitter followers in push-pull, delivering amps of current to the speaker from a few milliamps of drive.",
+  "lab": "On a 9 V battery, bias a 2N3904 with two 100 kilohm resistors as a base divider (about 4.5 V) and a 4.7 kilohm emitter resistor to ground. Measure: the emitter sits around 3.6 to 3.8 V, a bit under 4.5 minus 0.65 because the base current loads the divider. Feed in a 1 V peak sine through a 1 uF cap: the emitter copies it. Now load the output with 1 kilohm through a 10 uF cap and turn up the input: the bottom of the wave flattens first, because RE cannot pull the load down hard enough. Compare a guitar into a 6 m cable with and without the follower in front.",
+  "mistakes": [
+    "A follower does not amplify voltage; it amplifies current and transforms impedance, which is often what a circuit actually needs.",
+    "The output is not at the same DC level as the input; it is a diode drop lower, which matters when stages are DC coupled.",
+    "The input impedance is not always huge: the bias resistors are in parallel with it and often set the real figure.",
+    "A single follower with a resistor to ground cannot sink much current; heavy loads clip its negative half first."
+  ],
+  "examples": ["2N5088 buffer", "2N3904 follower", "J201 source follower", "12AX7 cathode follower", "TL072 voltage follower"],
+  "needs": ["bjt", "common-emitter"],
+  "lessons": ["bjt", "buffers-gain", "pedal-floor", "tube"],
+  "sources": [
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 3: The common-collector amplifier", "href": "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-4/common-collector-amplifier/" },
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 3: Input and output impedance", "href": "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-4/amplifier-impedances/" },
+    { "title": "Wikipedia: Common collector", "href": "https://en.wikipedia.org/wiki/Common_collector" }
+  ]
+}

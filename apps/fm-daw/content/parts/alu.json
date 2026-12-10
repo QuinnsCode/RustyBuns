@@ -1,0 +1,45 @@
+{
+  "id": "alu",
+  "name": "Arithmetic logic unit (ALU)",
+  "kind": "circuit",
+  "unit": "computer",
+  "level": "core",
+  "nephew": "An ALU is like a calculator where every button is pressed at once, all the time. It works out add, subtract, AND, OR and the rest together, and a little selector, like a TV remote's channel button, picks which answer goes out the door.",
+  "pitch": "The ALU is where students see that a CPU's 'thinking' is a block of combinational logic plus a selector: adders, gates and shifters side by side, with an opcode choosing one result. It ties together adders, multiplexers and two's complement, and introduces the status flags that make if-statements possible.",
+  "how": [
+    "An ALU takes two numbers, A and B, and a small control code, and produces one result plus a few flag bits. Inside, it is just the circuits you already know side by side: an adder that also subtracts, a row of AND gates, a row of OR gates, a row of XORs, often a shifter. All of them compute their answer at the same time, from the same inputs.",
+    "A multiplexer at the output picks which answer to keep. The control code, which comes from the instruction being run, drives the mux's select lines. So 'add' and 'AND' cost the same time: the work is done in parallel and the selector just chooses. This is a pattern you will see over and over: compute everything, select one.",
+    "The flags are a few extra gates watching the result. Zero (Z) is a NOR of every result bit. Negative (N) is the top bit. Carry (C) is the adder's carry out, which means the unsigned answer didn't fit. Overflow (V) is the carry into the top bit XOR the carry out of it, which means a signed answer didn't fit. A branch instruction reads these flags, so 'if a equals b' becomes 'subtract, then jump if Z'.",
+    "Comparison is subtraction with the answer thrown away. A - B sets Z if they are equal, and the carry or the N and V flags tell which is bigger, for unsigned or signed numbers. That is why most processors have a compare instruction that is just a subtract that only writes the flags.",
+    "Shifts move every bit left or right by some places; a left shift by one doubles a number. A barrel shifter does any shift amount in one go with log2(n) stages of muxes: shift by 1 or not, by 2 or not, by 4 or not, and so on. Multiplication is a bigger job, done either as repeated shift-and-add over many cycles or by a separate array of adders, which is why small chips sometimes multiply slowly or not at all.",
+    "The 74LS181 put a whole 4-bit ALU on one chip in 1970: four select lines and a mode pin pick one of 16 logic functions or 16 arithmetic ones, and its generate and propagate outputs feed a 74LS182 for fast carries across many chips. Chips like it formed the arithmetic core of many 1970s minicomputers. Today the same block, 32 or 64 bits wide, sits inside every processor core."
+  ],
+  "numbers": [
+    { "what": "74LS181 functions", "value": "16 logic + 16 arithmetic", "note": "4-bit slices; chain them for wider words" },
+    { "what": "Common flags", "value": "Z, N, C, V", "note": "zero, negative, carry, overflow" },
+    { "what": "Barrel shifter stages", "value": "log2(n)", "note": "5 stages of muxes for a 32-bit word" },
+    { "what": "Cortex-M4 32 x 32 multiply", "value": "1 cycle", "note": "Cortex-M0+ cores have a 1-cycle or 32-cycle option, chosen by the chip maker" }
+  ],
+  "maths": [
+    { "name": "Overflow flag", "formula": "V = C(n-1) XOR C(n)", "means": "Signed overflow happened if the carry into the top bit differs from the carry out of it, for example two positives that add up to a negative." },
+    { "name": "Zero flag", "formula": "Z = NOT (R0 OR R1 OR ... OR R(n-1))", "means": "Z is 1 only when every result bit is 0." },
+    { "name": "Select bits needed", "formula": "s = ceiling(log2(k))", "means": "To choose between k operations you need s select bits: 8 operations need 3 bits of opcode." }
+  ],
+  "sound": "Every sample a digital pedal or synth makes passes through an ALU many times: multiply by a gain, add to a mix, shift to scale, compare against a threshold to clip. DSP chips build their ALU around a fast multiply-accumulate, because a filter is mostly 'multiply and add' repeated, and an FPGA synth may give each voice its own small ALU.",
+  "lab": "Build a 4-bit ALU slice on a breadboard: a 74HC283 adder, a 74HC08 AND and a 74HC32 OR fed from the same two DIP-switch inputs, and a pair of 74HC153 dual 4-to-1 muxes to pick which result reaches four LEDs. Two select switches choose add, AND or OR. Add a 74HC02 NOR tree for a zero flag LED. In nandgame, the ALU level does the same job in the browser.",
+  "mistakes": [
+    "An ALU doesn't do one operation at a time internally; it usually computes several in parallel and a multiplexer picks one.",
+    "Carry and overflow aren't the same: carry is about unsigned numbers and overflow about signed, and the hardware doesn't know which you meant.",
+    "Comparing two numbers needs no special circuit; it is a subtraction that keeps only the flags.",
+    "Not every ALU multiplies or divides; on small chips those can be slow sequences or software routines."
+  ],
+  "examples": ["74LS181 4-bit ALU", "74F181", "74LS182 carry lookahead", "Am2901 bit-slice", "74HC283 adder", "74HC153 dual 4-to-1 mux", "6502 CPU ALU"],
+  "needs": ["full-adder", "multiplexer", "logic-gates", "binary"],
+  "lessons": ["microcontroller"],
+  "sources": [
+    { "title": "Wikipedia: Arithmetic logic unit", "href": "https://en.wikipedia.org/wiki/Arithmetic_logic_unit" },
+    { "title": "Wikipedia: 74181", "href": "https://en.wikipedia.org/wiki/74181" },
+    { "title": "MIT OCW 6.004 Computation Structures", "href": "https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/" },
+    { "title": "NandGame: build a computer from NAND gates", "href": "https://nandgame.com/" }
+  ]
+}

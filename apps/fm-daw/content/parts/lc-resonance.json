@@ -1,0 +1,52 @@
+{
+  "id": "lc-resonance",
+  "name": "LC resonance",
+  "kind": "circuit",
+  "unit": "analog",
+  "level": "core",
+  "nephew": "An inductor and a capacitor together are a playground swing. The energy goes back and forth between the capacitor (the swing held up high) and the inductor (the swing rushing through the bottom). Each pair has one natural rhythm, and if you push in time with it, it swings bigger and bigger.",
+  "pitch": "LC resonance is where electronics meets the physics of oscillators: the same mathematics as a mass on a spring. It explains radio tuning, the peak in a wah, the voice of a guitar pickup, speaker crossovers and why stray wiring rings, and it introduces the quality factor Q that runs through filters, crystals and tuned circuits.",
+  "how": [
+    "Charge a capacitor and connect it across an inductor. Current starts to flow, but the inductor resists any change in current, so it builds up slowly. By the time the capacitor is empty, the current is at its biggest and the energy sits in the inductor's magnetic field.",
+    "The inductor will not let the current stop suddenly, so it keeps pushing charge onward and fills the capacitor the other way round. Then the whole thing runs backwards. Energy sloshes between the electric field (1/2 C V^2) and the magnetic field (1/2 L I^2), exactly like a pendulum trading height for speed.",
+    "The rhythm is set by L and C: f0 = 1 / (2 pi sqrt(L C)). A bigger capacitor holds more charge, a bigger inductor is more sluggish; both slow the swing. At f0 the two reactances are equal: 2 pi f L = 1 / (2 pi f C).",
+    "In series, the inductor's and capacitor's reactances cancel at f0, so the pair looks like a short circuit there (only the wire resistance remains). In parallel, they cancel the other way and the pair looks like a very high impedance. A series LC is a trap that sucks one frequency to ground; a parallel LC is a tank that picks one frequency out.",
+    "Real parts have resistance, mostly in the inductor's wire. Each cycle loses a little energy as heat, so free ringing dies away. The quality factor Q says how sharp and long-ringing the resonance is: roughly how many radians of swing before the energy has dropped by a factor of e. The bandwidth between the minus 3 dB points is f0 / Q.",
+    "For a series RLC, Q = (1 / R) sqrt(L / C). Low resistance and a large L to C ratio give a sharp, ringing peak. A radio's tuned circuit wants a high Q to reject neighbouring stations; a guitar pickup has a low Q, a broad bump that gives it its voice.",
+    "A magnetic guitar pickup is an inductor of a few henries, and the cable to the amp adds a few hundred picofarads. Together they resonate somewhere around 2 to 6 kHz, which puts a presence peak in the sound. A longer cable adds capacitance and moves the peak down, which is why long cables sound darker.",
+    "Simplification named: real inductors also have capacitance between their turns, and real capacitors have some inductance in their leads. Every part therefore has its own self-resonance, usually far above audio, which is why a 100 nF bypass capacitor stops working as a capacitor somewhere in the tens of megahertz."
+  ],
+  "numbers": [
+    { "what": "10 mH with 100 nF", "value": "about 5.0 kHz" },
+    { "what": "250 uH with 100 pF", "value": "about 1.0 MHz", "note": "the AM radio band" },
+    { "what": "Pickup about 2.5 H with 700 pF of cable", "value": "about 3.8 kHz", "note": "simplified: the pickup also has loss and its own capacitance" },
+    { "what": "Wah inductor", "value": "around 0.5 H" },
+    { "what": "Bandwidth", "value": "f0 / Q", "note": "Q of 10 at 1 kHz: 100 Hz wide" }
+  ],
+  "maths": [
+    { "name": "Resonant frequency", "formula": "f0 = 1 / (2 pi sqrt(L C))", "means": "L in henries, C in farads. Four times the capacitance halves the frequency." },
+    { "name": "Inductive reactance", "formula": "XL = 2 pi f L", "means": "The inductor's AC opposition in ohms. It rises with frequency, the opposite of a capacitor." },
+    { "name": "Capacitive reactance", "formula": "Xc = 1 / (2 pi f C)", "means": "At f0 this equals XL, which is another way to find f0." },
+    { "name": "Quality factor, series", "formula": "Q = (1 / R) sqrt(L / C)", "means": "R is the total series resistance. Higher Q means a sharper, taller, longer-ringing peak." },
+    { "name": "Bandwidth", "formula": "BW = f0 / Q", "means": "The width between the two minus 3 dB points around the peak." },
+    { "name": "Energy", "formula": "E = 1/2 C V^2 = 1/2 L I^2", "means": "At the top of the swing it is all in C, at the bottom all in L; losses make it shrink each cycle." }
+  ],
+  "sound": "A classic wah pedal is an active filter built round an inductor, and the rocking pot sweeps its peak through the vowel range. A passive speaker crossover uses inductors and capacitors to send bass to the woofer and treble to the tweeter. Pickups plus cable resonate in the upper mids, which is a large part of an electric guitar's voice.",
+  "lab": "Wire a 10 mH inductor and a 100 nF capacitor in parallel, feed it from a signal generator through a 10 kilohm resistor, and put a scope across the pair. Sweep from 1 kHz to 10 kHz: the voltage peaks near 5 kHz. Now hit it with a square wave at 100 Hz and watch each edge ring and die away; count the cycles to estimate Q. Add a 100 ohm resistor in series with the inductor and see the ringing die faster. With a guitar, compare a 1 m and a 6 m cable into the same amp and listen for the top end moving.",
+  "mistakes": [
+    "Resonance does not create energy; the big voltage at the peak is energy saved up over many cycles from a small drive.",
+    "A series LC at resonance is a near short circuit, a parallel LC is a near open circuit; mixing them up turns a trap into a pass.",
+    "Resonance does not need two big parts: any wire has some L and some C, so stray resonances ring at high frequencies whether you meant them or not.",
+    "Q is not a part's tolerance; it is a ratio of stored energy to energy lost per cycle, and loss in the inductor's wire usually sets it.",
+    "Doubling C does not halve f0; it divides it by the square root of 2."
+  ],
+  "examples": ["Wah pedal inductor (about 500 mH)", "Passive speaker crossover", "AM radio tuning coil and variable capacitor", "Guitar pickup plus cable", "Power-supply LC filter"],
+  "needs": ["inductor", "capacitor", "rc-filter"],
+  "lessons": ["inductors-impedance", "capacitors-rc", "speaker-load"],
+  "sources": [
+    { "title": "OpenStax University Physics 2, 14.5: Oscillations in an LC circuit", "href": "https://openstax.org/books/university-physics-volume-2/pages/14-5-oscillations-in-an-lc-circuit" },
+    { "title": "OpenStax University Physics 2, 15.5: Resonance in an AC circuit", "href": "https://openstax.org/books/university-physics-volume-2/pages/15-5-resonance-in-an-ac-circuit" },
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 2: Resonance", "href": "https://www.allaboutcircuits.com/textbook/alternating-current/chpt-6/" },
+    { "title": "Wikipedia: LC circuit", "href": "https://en.wikipedia.org/wiki/LC_circuit" }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "id": "resistor",
+  "name": "Resistor",
+  "kind": "component",
+  "unit": "passive",
+  "level": "intro",
+  "nephew": "A resistor is a narrow bit of pipe for electricity. The narrower it is, the harder you have to push to get electrons through, and the push it takes away turns into a little bit of warmth.",
+  "pitch": "The resistor is where Ohm's law stops being a formula and becomes something you can hold, measure and warm up with your fingers. Every later circuit sets its currents, gains and time constants with resistors, so dividers, series and parallel, and power rating are the grammar of the whole course.",
+  "how": [
+    "In a metal, the outer electrons of each atom are free to wander through the whole lump. Push them with an electric field and they drift along, but they keep bumping into atoms that are jiggling with heat and into flaws in the crystal. Each bump hands some of their energy to the atoms. That steady friction is resistance, and the energy handed over is the heat you feel.",
+    "How much a piece of material resists depends on what it is and its shape: R = rho L / A. Rho, the resistivity, is a property of the material; L is the length the current has to travel; A is the cross-section it can spread out in. Twice as long means twice the resistance; twice as thick means half. Copper has a tiny rho, carbon a much larger one, and glass a vast one.",
+    "For most resistors at a steady temperature, current is proportional to voltage: V = I R. That's Ohm's law. It is a property of the material, not a law of nature: diodes, lamps and transistors don't obey it, and even a resistor drifts a little as it warms (metal film by about 50 to 100 parts per million per degree, carbon film more and in the other direction).",
+    "Every volt dropped across a resistor at some current turns into heat: P = V I, which is also I^2 R or V^2 / R. A common through-hole resistor is rated 1/4 W, meaning it can shed that much in still air without cooking. Run it near its rating and it gets too hot to touch; designers usually keep it to half. Bigger bodies, metal-oxide and wirewound types handle watts.",
+    "Real parts come in a few builds. Carbon composition (old, noisy, drifts) is a pressed slug of carbon and binder. Carbon and metal film resistors are a thin coating on a ceramic rod with a spiral cut into it to set the value. Surface-mount chips are a thick film printed on ceramic. Values follow the E-series (E12, E24, E96), spaced so each tolerance band just touches the next, and are marked with colour bands or a printed code.",
+    "Two in series add: the current must get through both. Two in parallel give the current two paths, so the total is less than either: 1/R = 1/R1 + 1/R2. Two in series across a supply make a voltage divider, the most common little circuit in electronics: Vout = Vin R2 / (R1 + R2). It's how a pedal sets a transistor's bias and how a volume knob works.",
+    "Every resistor also hisses. The same thermal jiggling that makes resistance makes a tiny random voltage, Johnson-Nyquist noise, whose size grows with resistance, temperature and bandwidth. It is the floor under every quiet preamp, and the reason low-noise mic preamps use small resistor values at their inputs."
+  ],
+  "numbers": [
+    { "what": "Copper resistivity", "value": "1.7e-8 ohm m", "note": "at 20 C; carbon is roughly a thousand times higher" },
+    { "what": "Common through-hole power rating", "value": "1/4 W", "note": "keep the real dissipation to about half" },
+    { "what": "Common tolerances", "value": "5 % and 1 %", "note": "gold band is 5 %, brown band is 1 %" },
+    { "what": "E12 values in each decade", "value": "10 12 15 18 22 27 33 39 47 56 68 82" },
+    { "what": "Johnson noise of 10 kilohm, 20 kHz bandwidth", "value": "about 1.8 uV rms", "note": "at room temperature" },
+    { "what": "Pedal input pull-down", "value": "1 to 2.2 megohm", "note": "bleeds DC off the input cap so the switch doesn't pop" }
+  ],
+  "maths": [
+    { "name": "Ohm's law", "formula": "V = I R", "means": "Volts equal amps times ohms. Know any two and you have the third." },
+    { "name": "Power", "formula": "P = V I = I^2 R = V^2 / R", "means": "Watts turned to heat. Doubling the current through a resistor quadruples the heat." },
+    { "name": "Resistance from shape", "formula": "R = rho L / A", "means": "rho is the material's resistivity, L the length, A the cross-section area. Longer means more, thicker means less." },
+    { "name": "Series and parallel", "formula": "R = R1 + R2;  1/R = 1/R1 + 1/R2", "means": "Series adds; parallel always ends up below the smallest one. Two equal resistors in parallel give half of one." },
+    { "name": "Voltage divider", "formula": "Vout = Vin R2 / (R1 + R2)", "means": "The fraction of Vin across R2, with nothing loading the output. 10 kilohm over 10 kilohm gives half." },
+    { "name": "Johnson noise", "formula": "Vn = sqrt(4 k T R B)", "means": "k is Boltzmann's constant, T the temperature in kelvin, R ohms, B the bandwidth in hertz. Quadruple R to double the noise." }
+  ],
+  "sound": "Resistors set almost every number in an audio circuit: the gain of an op-amp stage is a ratio of two of them, the bias of a fuzz transistor comes from a divider, the input impedance a guitar sees is mostly one resistor, and the hiss floor of a quiet preamp starts with their thermal noise. A speaker, seen from the amp, is close to an 8 ohm resistor at many frequencies.",
+  "lab": "Pick five resistors, read their colour bands, then check each with a meter on the ohms range (hold one lead, not both, or your body adds a parallel path). Put two 10 kilohm in series, then in parallel, and measure 20 k and 5 k. Build a divider from a 9 V battery with 10 k and 4.7 k and predict the middle voltage before measuring (about 2.9 V). Then put a 47 ohm 1/4 W resistor across two AA cells: it burns about 0.19 W and you can feel it warm.",
+  "mistakes": [
+    "A resistor doesn't use up current: the same current goes out as comes in. What it uses up is voltage, and that energy becomes heat.",
+    "A higher wattage rating doesn't change the value; a 1 W 10 kilohm is still 10 kilohm, just bigger and able to shed more heat.",
+    "Measuring a resistor still soldered in a circuit often reads low, because the meter also sees the other parts in parallel with it.",
+    "Ohm's law isn't true of everything: it describes resistors at a steady temperature, not diodes, lamps or transistors.",
+    "Reading the colour code from the wrong end gives nonsense values; the tolerance band (gold, silver, brown with a gap) goes on the right."
+  ],
+  "examples": ["Vishay MRS25 metal film 1 %", "Yageo CFR-25 carbon film 5 %", "0805 thick-film chip resistor", "5 W wirewound cement resistor", "Carbon composition (vintage amps)"],
+  "needs": ["charge-and-field", "conductors-insulators"],
+  "lessons": ["voltage-current", "ohms-law", "series-parallel"],
+  "sources": [
+    { "title": "OpenStax University Physics 2, chapter 9: Current and Resistance", "href": "https://openstax.org/books/university-physics-volume-2/pages/9-introduction" },
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 1: DC", "href": "https://www.allaboutcircuits.com/textbook/direct-current/" },
+    { "title": "SparkFun: Resistors", "href": "https://learn.sparkfun.com/tutorials/resistors" },
+    { "title": "Wikipedia: Johnson-Nyquist noise", "href": "https://en.wikipedia.org/wiki/Johnson%E2%80%93Nyquist_noise" }
+  ]
+}

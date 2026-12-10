@@ -1,0 +1,48 @@
+{
+  "id": "integrator",
+  "name": "Integrator",
+  "kind": "circuit",
+  "unit": "analog",
+  "level": "core",
+  "nephew": "An integrator is a bath tub with the tap set by your input. A steady trickle makes the water level rise at a steady rate; turn the tap off and the level stays put; pull the plug (a negative input) and it falls. The output is how much has poured in so far.",
+  "pitch": "The integrator turns calculus into a circuit: its output is the running total of its input. It makes ramps and triangle waves, sets slew and glide, builds state-variable filters and dual-slope converters, and is the cleanest way to show what a capacitor does with current. It also teaches the practical lesson that ideal circuits drift.",
+  "how": [
+    "Take an inverting amplifier and replace Rf with a capacitor C. The input goes through R into the virtual ground, so the input current is Vin / R, set only by the input.",
+    "That current cannot enter the op-amp, so it all flows into the capacitor. A capacitor fed a current charges: its voltage changes at I / C volts per second. The output, on the far side of the capacitor from the virtual ground, moves at minus Vin / (R C) volts per second.",
+    "So a steady input gives a steady ramp. 1 V in with 10 kilohm and 10 nF ramps the output at 10 000 V per second, 10 V per millisecond, until it hits a rail. A square wave in gives a triangle out. The output is the running total of the input over time, scaled by minus 1 / (R C).",
+    "In frequency terms, the capacitor's reactance falls with frequency, so the gain, minus Xc / R, does too: 1 / (2 pi f R C), falling 6 dB per octave, with a 90 degree phase shift at every frequency. The gain is one at f = 1 / (2 pi R C).",
+    "The ideal integrator has infinite gain at DC. Any tiny offset voltage or bias current at the input integrates forever, and the output creeps until it sticks at a rail. A practical audio integrator puts a large resistor across the capacitor. That caps the DC gain at minus Rf / R and turns it into a low-pass filter with a corner at 1 / (2 pi Rf C). Circuits that need a true integrator, like a VCO core, reset the capacitor regularly instead.",
+    "Integrators are the active heart of many synth circuits. A VCO can be an integrator fed a control current, with a comparator that resets or reverses it at a threshold, giving sawtooth or triangle. Two integrators in a loop with a summing stage make the state-variable filter, which gives low-pass, band-pass and high-pass at once.",
+    "A multimeter's dual-slope ADC integrates the unknown input for a fixed time, then integrates a known reference the other way and times how long the output takes to return to zero. The ratio of the times is the ratio of the voltages, and the capacitor's value cancels out."
+  ],
+  "numbers": [
+    { "what": "Ramp rate, 1 V in, 10 kilohm, 10 nF", "value": "10 V per ms", "note": "10 000 V/s" },
+    { "what": "Unity-gain frequency, 10 kilohm and 10 nF", "value": "about 1.6 kHz" },
+    { "what": "Slope of the gain", "value": "minus 6 dB per octave" },
+    { "what": "Phase shift", "value": "90 degrees", "note": "plus the inversion" },
+    { "what": "Leak resistor for a stable audio integrator", "value": "about 10 to 100 x R" }
+  ],
+  "maths": [
+    { "name": "Integration", "formula": "Vout(t) = - (1 / (R C)) x integral of Vin dt", "means": "The output is the running total of the input, scaled by 1 over R C and flipped." },
+    { "name": "Ramp rate", "formula": "dVout / dt = - Vin / (R C)", "means": "A steady input gives a steady slope, in volts per second." },
+    { "name": "Gain versus frequency", "formula": "|G| = 1 / (2 pi f R C)", "means": "Halves every time the frequency doubles." },
+    { "name": "Unity-gain frequency", "formula": "fu = 1 / (2 pi R C)", "means": "Where the integrator neither boosts nor cuts." },
+    { "name": "Lossy integrator", "formula": "G(DC) = - Rf / R, fc = 1 / (2 pi Rf C)", "means": "A resistor Rf across C stops the drift; it integrates above fc and is a plain inverting amp below." }
+  ],
+  "sound": "Glide (portamento) and slew limiters in synths smooth steps into slides; triangle and sawtooth VCO cores ramp a capacitor; the state-variable filter in many synths is two integrators in a loop. Envelope generators charge and discharge capacitors in the same way, and the meter on the bench may be a dual-slope integrator.",
+  "lab": "On a TL072 with 9 V, VREF on the plus input, wire R = 100 kilohm into the minus input and C = 100 nF from output to minus, with a 1 megohm resistor across C. Feed a 2 V peak square wave at 100 Hz through a 1 uF cap: the output is a triangle (R C is 10 ms, so 2 V in ramps the output about 1 V in each 5 ms half period). Raise the frequency and the triangle shrinks by half per octave. Remove the 1 megohm resistor and watch the output slowly wander off to a rail. In Q Builder, try it as a glide on a control voltage.",
+  "mistakes": [
+    "An integrator is not a low-pass filter with a corner; its gain keeps rising toward DC until something limits it.",
+    "An ideal integrator does not sit still with no input; offsets and bias currents make it drift to a rail unless it is leaked or reset.",
+    "The output is the total so far, not the input delayed; a constant input keeps it moving.",
+    "Swapping R and C makes a differentiator, which amplifies noise and is touchy about stability; it is not simply the integrator backwards in practice."
+  ],
+  "examples": ["Triangle-core synth VCO", "State-variable filter", "Glide and slew limiter", "Dual-slope ADC (ICL7106)", "TL072 integrator"],
+  "needs": ["op-amp", "inverting-amp", "capacitor", "rc-filter"],
+  "lessons": ["op-amp", "capacitors-rc", "adc-dac"],
+  "sources": [
+    { "title": "Wikipedia: Op amp integrator", "href": "https://en.wikipedia.org/wiki/Op_amp_integrator" },
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 3: Operational amplifiers", "href": "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-8/" },
+    { "title": "MIT OCW 6.002 Circuits and Electronics", "href": "https://ocw.mit.edu/courses/6-002-circuits-and-electronics-spring-2007/" }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "id": "counter",
+  "name": "Counter",
+  "kind": "circuit",
+  "unit": "digital",
+  "level": "core",
+  "nephew": "A counter is a chain of flip-flops that counts beats, like the clicker a teacher uses to count kids onto a bus, or a car's odometer where each wheel nudges the next one along every time it rolls past its top number.",
+  "pitch": "Counters are the first useful machine students build from flip-flops: they divide clocks, time events, step through sequences and address memory. They expose the trade-off between simple ripple designs and synchronous ones, the core of clocked design. A CD4017 chasing ten LEDs is one of the most motivating first circuits in electronics.",
+  "how": [
+    "A binary counter outputs a number that goes up by one on every clock pulse. Watch the bits as it counts 000, 001, 010, 011, 100: the lowest bit flips on every pulse, the next on every second pulse, the next on every fourth. Each bit is a divide-by-two of the bit below. With n bits it counts from 0 to 2^n - 1 and then wraps round to 0.",
+    "The simplest build chains toggle flip-flops so each stage's output clocks the next. This ripple counter needs no extra gates, but the bits don't change together. When 0111 goes to 1000 the change ripples down the chain, one flip-flop delay per stage, and for a few nanoseconds the outputs show wrong values such as 0110 and 0100. Logic that decodes those outputs can glitch. The 74HC393 and CD4040 are ripple counters, fine for dividing a clock.",
+    "A synchronous counter clocks every flip-flop from the same clock and uses gates to decide which bits flip: a bit toggles only when all the bits below it are 1. All outputs change together, one delay after the edge. The 74HC161 and 74HC163 are 4-bit synchronous counters with load and enable inputs, and their carry outputs let you chain them to 8, 12 or 16 bits.",
+    "To count to something other than a power of two, detect the last wanted state and go back to zero. A decade counter counts 0 to 9; a clock's minutes counter is a mod-60 made from a mod-10 and a mod-6. The 74HC163 has a synchronous clear that does this cleanly at the next edge. Doing it with an asynchronous clear makes a brief, glitchy extra state, a classic source of bugs.",
+    "The CD4017 is a 5-stage Johnson counter: a shift register whose inverted last output is fed back to its start, which walks through 10 states with only one bit changing per step. Built-in gates decode each state to its own pin, so exactly one of ten outputs is high at a time and it moves along with each clock. Ten LEDs make a chaser; ten pots through diodes make a step sequencer.",
+    "Inside every microcontroller is a hardware counter clocked from the system clock, with compare registers: when the count matches, an output pin flips or an interrupt fires. That's how firmware makes exact delays, PWM, audio sample clocks and MIDI timing without counting in software."
+  ],
+  "numbers": [
+    { "what": "Range of an n-bit counter", "value": "0 to 2^n - 1", "note": "a 4-bit counter has 16 states, 0 to 15" },
+    { "what": "Bits in a 74HC161", "value": "4", "note": "synchronous, chainable with its carry output" },
+    { "what": "CD4017 outputs", "value": "10", "note": "one high at a time" },
+    { "what": "CD4040 stages", "value": "12", "note": "divides by up to 4096" },
+    { "what": "CD4000 series supply", "value": "3 to 18 V" },
+    { "what": "MIDI clock", "value": "24 pulses per quarter note" },
+    { "what": "Classic step-sequencer pattern", "value": "16 steps" }
+  ],
+  "maths": [
+    { "name": "Top count", "formula": "max = 2^n - 1", "means": "n bits count from 0 up to 2^n - 1 before wrapping to 0." },
+    { "name": "Bit frequencies", "formula": "f_bit_k = f_clock / 2^(k + 1)", "means": "Bit 0 runs at half the clock, bit 1 at a quarter, and so on: each output is a divider." },
+    { "name": "Ripple settling time", "formula": "t_settle = n x t_pd", "means": "In a ripple counter the last bit can change up to n flip-flop delays after the clock edge." },
+    { "name": "MIDI clock rate", "formula": "f = BPM x 24 / 60", "means": "Pulses per second for a tempo. At 120 BPM that's 48 pulses a second." }
+  ],
+  "sound": "Counters are the timekeepers of rhythm. A drum machine's step sequencer is a counter stepping through 16 positions, an arpeggiator counts through held notes, and a MIDI clock receiver counts 24 pulses per beat to stay in time with a DAW. In older organs and string synths, counters divided a high master clock down into the pitches of a whole keyboard.",
+  "lab": "Run a CD4017 (16 to 9 V, 8 to ground) from a 555 astable at about 4 Hz into pin 14, with pins 13 and 15 grounded and ten LEDs on its outputs through 1 kilohm resistors. Then connect output Q4 (pin 10) to reset (pin 15): it now counts 0 to 3, a four-step loop. For sound, take three outputs through diodes and different resistors into a second 555's control pin to make a tiny melody sequencer. Swap in a 74HC161 with four LEDs to watch it count in binary.",
+  "mistakes": [
+    "A 4-bit counter counts to 15, not 16; it has 16 states including zero.",
+    "Ripple counter outputs aren't valid all at once; decode them only after they settle, or use a synchronous counter.",
+    "The CD4017 isn't a binary counter; it has ten one-hot outputs, so it can't show the count as a binary number.",
+    "Resetting a counter asynchronously at the last count leaves a brief wrong state that can glitch other logic."
+  ],
+  "examples": ["74HC161", "74HC163", "74HC393", "CD4017", "CD4040", "CD4020", "74HC4060"],
+  "needs": ["flip-flop", "binary"],
+  "lessons": ["microcontroller", "midi", "firmware"],
+  "sources": [
+    { "title": "TI CD4017B decade counter: datasheet and product page", "href": "https://www.ti.com/product/CD4017B" },
+    { "title": "TI SN74HC161 4-bit synchronous counter", "href": "https://www.ti.com/product/SN74HC161" },
+    { "title": "Wikipedia: Counter (digital)", "href": "https://en.wikipedia.org/wiki/Counter_(digital)" },
+    { "title": "Wikipedia: MIDI beat clock", "href": "https://en.wikipedia.org/wiki/MIDI_beat_clock" }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "id": "condenser-mic",
+  "name": "Condenser microphone",
+  "kind": "component",
+  "unit": "transducers",
+  "level": "core",
+  "nephew": "A condenser mic is a capacitor with one wall made of a skin thinner than cling film. Sound pushes that skin closer to and further from a metal plate behind it, and because the plates hold a fixed charge, their voltage goes up and down with every push, copying the sound.",
+  "pitch": "The condenser mic puts the capacitor equation to work on sound: Q = C V with Q held constant, so changing the gap changes the voltage. It explains phantom power, why every condenser contains an amplifier, and why the electret and MEMS mics in every phone and laptop work. It's a direct line from passive parts to transducers.",
+  "how": [
+    "The capsule is a parallel-plate capacitor: a gold-coated plastic diaphragm a few micrometres thick, stretched a few tens of micrometres in front of a solid metal backplate full of small holes. Its capacitance is small, tens of picofarads, and set by C = eps0 A / d, where d is the gap.",
+    "The plates are charged and the charge is held nearly constant by a very large resistor, often a gigaohm, so it can't flow in or out at audio frequencies. With Q fixed, V = Q / C = Q d / (eps0 A): the voltage is proportional to the gap. As sound moves the diaphragm, the gap changes and the voltage follows it exactly.",
+    "There are two ways to get the charge. A true condenser uses a polarising voltage, often 40 to 60 V, derived from phantom power. An electret mic instead uses a material that holds a permanent electric charge, like a magnet holds magnetism, baked onto the diaphragm or backplate, so it needs no polarising voltage.",
+    "The capsule is a very high impedance source: at 100 Hz, 50 pF has a reactance of about 30 megohms, so even a short cable would load it and drain the signal. Every condenser mic therefore has an impedance converter right behind the capsule: a JFET, a tube, or a small chip. In an electret capsule it's a single JFET inside the can, powered by a few volts through a resistor.",
+    "Phantom power feeds studio condensers over the same balanced cable that carries the audio: +48 V through two matched 6.8 kilohm resistors, one on each signal wire, returning through the shield. The audio sits on the wires as a difference, the power as a common voltage, so they don't disturb each other.",
+    "The diaphragm is light, so condensers respond quickly, reach past 20 kHz and capture detail. They are also more sensitive than dynamics, about ten times, and their self-noise is low. They're more fragile, need power, and can overload on very loud sources. The MEMS mics in phones are the same idea etched in silicon, often with an ADC built in."
+  ],
+  "numbers": [
+    { "what": "Phantom power", "value": "+48 V through 6.8 kilohms per leg", "note": "P48, up to about 10 mA" },
+    { "what": "Studio condenser sensitivity", "value": "about 10 to 30 mV/Pa" },
+    { "what": "Neumann U 87 Ai, cardioid", "value": "about 28 mV/Pa" },
+    { "what": "Capsule capacitance", "value": "tens of picofarads" },
+    { "what": "Electret capsule bias", "value": "about 2 to 10 V through 2.2 kilohms" },
+    { "what": "Diaphragm gap", "value": "tens of micrometres" }
+  ],
+  "maths": [
+    { "name": "Parallel-plate capacitance", "formula": "C = eps0 A / d", "means": "eps0 is the permittivity of free space, A the diaphragm area, d the gap. Halving the gap doubles C." },
+    { "name": "Constant-charge output", "formula": "V = Q d / (eps0 A)", "means": "With Q held fixed, the voltage follows the gap directly, so the output tracks diaphragm motion." },
+    { "name": "Capsule reactance", "formula": "Xc = 1 / (2 pi f C)", "means": "50 pF at 100 Hz is about 32 megohms, which is why a buffer must sit right at the capsule." },
+    { "name": "Phantom supply available", "formula": "I = (48 - Vmic) / (6800 / 2)", "means": "The two 6.8 kilohm resistors act in parallel as 3.4 kilohms, so a mic using 10 mA sees about 14 V." }
+  ],
+  "sound": "Condensers catch vocals in the studio, overhead cymbals, acoustic guitars and rooms. Electrets sit in lavalier mics, laptops and cheap recorders, and MEMS mics in phones send digital audio straight to the processor. The JFET buffer at the capsule and the phantom-powered preamp are where sound first meets an active circuit.",
+  "lab": "Wire an electret capsule on 5 V or 9 V: the drain pin to the supply through a 2.2 kilohm resistor (10 kilohms on 9 V), the other pin to ground, and take the signal through a 1 uF cap from the drain to a computer line input or a scope. Speak and see tens of millivolts, far more than a dynamic gives. Try a few supply voltages and resistors. Measure the DC on the drain to see the JFET's bias.",
+  "mistakes": [
+    "Phantom power isn't 'for the speaker'; it powers the mic's internal amplifier and, in true condensers, polarises the capsule.",
+    "Electret mics are condenser mics; the electret just supplies the charge.",
+    "A condenser isn't automatically better; dynamics handle loud sources and stage spill better.",
+    "Turning phantom on or off with the channel up makes a loud pop that can damage speakers; mute first.",
+    "Plugging an unbalanced cable with phantom on can push 48 V where it shouldn't go; switch it off for non-mic sources."
+  ],
+  "examples": ["Neumann U 87 Ai", "AKG C414", "Rode NT1", "Audio-Technica AT2020", "Shure SM81", "CMA-4544PF-W (electret capsule)", "ICS-43434 (MEMS, digital I2S)"],
+  "needs": ["capacitor", "jfet", "dynamic-mic"],
+  "lessons": ["capacitors-rc", "fet", "buffers-gain", "decibels", "ground-hum"],
+  "sources": [
+    { "title": "Wikipedia: Microphone", "href": "https://en.wikipedia.org/wiki/Microphone" },
+    { "title": "Wikipedia: Electret microphone", "href": "https://en.wikipedia.org/wiki/Electret_microphone" },
+    { "title": "OpenStax University Physics 2, chapter 8: Capacitance", "href": "https://openstax.org/books/university-physics-volume-2/pages/8-introduction" }
+  ]
+}

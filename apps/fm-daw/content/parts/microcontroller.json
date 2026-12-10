@@ -1,0 +1,47 @@
+{
+  "id": "microcontroller",
+  "name": "Microcontroller",
+  "kind": "chip",
+  "unit": "computer",
+  "level": "intro",
+  "nephew": "A microcontroller is a whole tiny computer on one chip the size of a fingernail: a brain, a notebook it never forgets, scratch paper, and lots of little hands (its pins) that read buttons and knobs and flash lights. It's the brain inside a microwave, a TV remote or a MIDI keyboard.",
+  "pitch": "The microcontroller is where everything in the computer unit becomes a part you can buy for a few dollars and program in an afternoon. It joins the CPU, SRAM, flash, clocks, timers, ADCs and serial ports into one chip, so students can go from 'this is a register' to a working instrument controller in one course.",
+  "how": [
+    "A desktop processor needs separate chips for memory, storage and input-output. A microcontroller puts them all on one die: a CPU core, flash memory for the program, SRAM for working data, a clock system, and a ring of peripherals. Add power and maybe a crystal, and it runs. That is why one sits inside nearly every gadget with a button.",
+    "The CPU core runs the same fetch-execute cycle as any processor, usually a small and efficient one: an 8-bit AVR in the ATmega328P, a 32-bit ARM Cortex-M0+ in the RP2040, a Cortex-M4 with floating point and DSP instructions in the STM32F4. Many use a Harvard layout, with program flash and data SRAM on separate buses, so fetching the next instruction doesn't block a data access.",
+    "Peripherals are small dedicated circuits the CPU controls by reading and writing special addresses, called registers, in its memory map. Writing a 1 to a bit in a port register switches a pin's output transistors so the pin drives high. Timers are counters that tick with the clock and can toggle pins for PWM. The ADC turns a voltage into a number. UART, SPI and I2C blocks shift bytes in and out on their own.",
+    "A GPIO pin is a CMOS output stage (a PMOS to the supply, an NMOS to ground) plus an input buffer and optional pull-up resistor. As an input it draws almost no current, so it must never be left floating. As an output it can light an LED through a resistor, but a motor or relay needs a transistor, because a pin can only safely give tens of milliamps.",
+    "At power-up the chip holds itself in reset until the supply is steady, then the CPU fetches its first instruction from a fixed address, the reset vector, in flash. From there your firmware sets up the clock, the pins and the peripherals, and usually enters an endless loop. A bootloader is a small program kept in flash that can rewrite the rest, which is how an Arduino accepts code over USB.",
+    "Microcontrollers are built for control and low power rather than raw speed. They run tens to hundreds of megahertz, have kilobytes to a few megabytes of memory, react to an input in microseconds through interrupts, and can sleep on a few microamps for years on a coin cell. That predictability is why they, not a full computer, sit behind an instrument's knobs."
+  ],
+  "numbers": [
+    { "what": "ATmega328P", "value": "8-bit, 20 MHz max, 32 KB flash, 2 KB SRAM, 1 KB EEPROM", "note": "16 MHz on the Arduino Uno" },
+    { "what": "RP2040", "value": "2 x Cortex-M0+, 133 MHz, 264 KB SRAM", "note": "no internal flash; 30 GPIO" },
+    { "what": "STM32F407", "value": "Cortex-M4F, 168 MHz, 1 MB flash, 192 KB SRAM" },
+    { "what": "ATmega328P pin current", "value": "40 mA absolute max per pin", "note": "design for 20 mA or less" },
+    { "what": "ATmega328P ADC", "value": "10-bit", "note": "6 inputs on the DIP, 8 on surface-mount packages" },
+    { "what": "RP2040 ADC", "value": "12-bit, 500 ksps", "note": "4 external inputs" }
+  ],
+  "maths": [
+    { "name": "LED resistor", "formula": "R = (Vpin - Vled) / I", "means": "A 5 V pin, a 2 V red LED and 10 mA need (5 - 2) / 0.01 = 300 ohms; use 330." },
+    { "name": "ADC reading to volts", "formula": "V = code x Vref / 2^n", "means": "A 10-bit ADC with a 5 V reference: code 512 is about 2.5 V, and one step is about 4.9 mV." },
+    { "name": "Cycles per sample", "formula": "cycles = f_clk / fs", "means": "A 16 MHz chip running audio at 16 kHz has 1,000 clock cycles to make each sample, which bounds what an effect can do." }
+  ],
+  "sound": "A MIDI controller is a microcontroller reading keys and knobs through its pins and ADC and sending notes over a UART or USB. A digital pedal is a microcontroller talking to an audio codec: it sets the codec up over I2C, streams samples over I2S with DMA, and runs the effect in between. Even amps with analog sound often have one handling presets, footswitches and relays.",
+  "lab": "On an Arduino Uno or a Raspberry Pi Pico, read a 10 kilohm pot on an analog input and print the number, then map it to an LED's PWM brightness. Next, send a MIDI control change for the pot (over USB-MIDI on the Pico, or through a 220 ohm resistor pair to a 5-pin DIN on the Uno's TX pin) and twist it to move a filter in a synth. In Q Builder, drop a microcontroller block between a knob and a sound.",
+  "mistakes": [
+    "A microcontroller pin isn't a power supply; drive motors, relays and long LED strips through a transistor.",
+    "An unconnected input doesn't read 0; it floats and picks up noise, so use the internal pull-up or an external resistor.",
+    "A 3.3 V chip like the RP2040 is not 5 V tolerant on its pins; feeding it 5 V logic can damage it.",
+    "A microcontroller and a microprocessor aren't the same: the microcontroller has its memory and peripherals on the chip, the microprocessor needs them outside."
+  ],
+  "examples": ["ATmega328P", "ATtiny85", "ATmega32U4", "RP2040", "RP2350", "STM32F407", "STM32F411", "ESP32"],
+  "needs": ["cpu-fetch-execute", "flash-memory", "sram", "clock-and-timing", "bus"],
+  "lessons": ["microcontroller", "firmware", "adc-dac", "midi"],
+  "sources": [
+    { "title": "Microchip ATmega328P product page and datasheet", "href": "https://www.microchip.com/en-us/product/ATmega328P" },
+    { "title": "Raspberry Pi RP2040 datasheet", "href": "https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf" },
+    { "title": "ST STM32F407/417 product line", "href": "https://www.st.com/en/microcontrollers-microprocessors/stm32f407-417.html" },
+    { "title": "Wikipedia: Microcontroller", "href": "https://en.wikipedia.org/wiki/Microcontroller" }
+  ]
+}

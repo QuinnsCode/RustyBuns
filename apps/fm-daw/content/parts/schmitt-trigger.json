@@ -1,0 +1,47 @@
+{
+  "id": "schmitt-trigger",
+  "name": "Schmitt trigger",
+  "kind": "circuit",
+  "unit": "analog",
+  "level": "core",
+  "nephew": "A home heater that turns on at 19 degrees and off at 21 instead of switching at exactly 20. If it switched at one temperature it would click on and off every few seconds as the room wobbled. Two switch points, with a gap between them, give one clean click each way.",
+  "pitch": "The Schmitt trigger is a comparator with memory: positive feedback creates two thresholds, so noisy or slow signals give one clean edge. It is the first circuit with hysteresis, the cure for chatter and bouncing switches, and with one resistor and one capacitor it becomes the simplest oscillator in electronics.",
+  "how": [
+    "Start with a comparator. Add a resistor from the output back to the plus input, and feed that input from the reference through a second resistor. Now the output's own state moves the threshold.",
+    "When the output is high, a little of it is fed back and lifts the threshold. When it is low, the threshold drops. This is positive feedback: a change in the output pushes the threshold away from the input, which makes the change stick.",
+    "So there are two thresholds. A rising input must pass the upper one to switch the output low (in the inverting form), and once it has switched, the threshold jumps to the lower one. Noise smaller than the gap between them cannot switch it back. That gap is the hysteresis.",
+    "For an inverting Schmitt trigger on a split supply, with the output swinging to plus or minus Vsat, R1 from output to plus input and R2 from plus input to ground, the thresholds are plus and minus Vsat R2 / (R1 + R2). The gap is twice that. With Vsat = 4 V, R1 = 100 kilohm and R2 = 10 kilohm the thresholds are about plus and minus 0.36 V. On a single supply the same idea works around VREF instead of ground.",
+    "Positive feedback also speeds up the edge. Once the output starts to move, it pushes the threshold further away, so the output races to the rail rather than creeping through the middle. That is why logic chips put Schmitt inputs where slow or noisy signals arrive.",
+    "Logic families include ready-made Schmitt inverters, such as the 74HC14 and CD40106. Put a resistor from output to input and a capacitor from input to ground and it oscillates: the capacitor charges toward the high output until it hits the upper threshold, the output flips, and it discharges to the lower threshold. That is a relaxation oscillator in two parts.",
+    "Debouncing a button is the classic job. A mechanical contact bounces for a millisecond or so; an RC slows the edges, and the Schmitt turns the slow curve into one clean step."
+  ],
+  "numbers": [
+    { "what": "Thresholds, Vsat 4 V, R1 100 kilohm, R2 10 kilohm", "value": "about plus and minus 0.36 V", "note": "inverting, split supply" },
+    { "what": "74HC14 hysteresis at 4.5 V supply", "value": "roughly 0.4 to 1.4 V", "note": "varies from chip to chip" },
+    { "what": "Inverters in a 74HC14 or CD40106", "value": "6" },
+    { "what": "Typical switch bounce", "value": "a millisecond or so", "note": "some switches longer" }
+  ],
+  "maths": [
+    { "name": "Feedback fraction", "formula": "beta = R2 / (R1 + R2)", "means": "R1 from output to the plus input, R2 from the plus input to the reference." },
+    { "name": "Thresholds", "formula": "Vth = plus or minus beta x Vsat", "means": "Around the reference, for an inverting Schmitt with a symmetric output swing." },
+    { "name": "Hysteresis", "formula": "Vhys = 2 beta Vsat", "means": "The gap between the two thresholds. Noise smaller than this cannot cause chatter." },
+    { "name": "Op-amp relaxation oscillator", "formula": "T = 2 R C ln((1 + beta) / (1 - beta))", "means": "R and C from output to minus input and minus input to ground. With beta = 0.5, T is about 2.2 R C." }
+  ],
+  "sound": "Synth gate and trigger inputs use Schmitt triggers so a sloppy control voltage gives one clean note-on. A hex Schmitt chip is the classic first noise-maker: six square-wave oscillators from six resistors and capacitors. In pedals, a Schmitt squares up a guitar wave for octave and synth effects without chatter as the note dies.",
+  "lab": "On a CD40106 with 9 V (pin 14 to 9 V, pin 7 to ground, unused inputs to ground), take one inverter: 100 kilohm from its output back to its input and 10 nF from input to ground. Feed the output through a 10 kilohm resistor and a 100 nF cap to a small amp: a square-wave tone of roughly a few hundred hertz to a kilohertz (it depends on the supply and the chip). Swap the resistor for a 100 kilohm pot plus a 10 kilohm resistor and play it. Then put a pushbutton into an LED counter with and without the Schmitt and see the extra counts from bounce.",
+  "mistakes": [
+    "Hysteresis is not a delay; it is two different thresholds depending on which way the output last went.",
+    "The feedback in a Schmitt trigger is positive, to the plus input; feeding back to the minus input makes an amplifier instead.",
+    "A 74HC14's thresholds are not exact numbers; they vary between chips and with supply, so do not design oscillators that need a precise frequency from one.",
+    "Too much hysteresis can miss small real signals; size the gap just above the noise."
+  ],
+  "examples": ["74HC14", "CD40106", "TL072 Schmitt with positive feedback", "Switch debouncer", "Hex Schmitt square-wave oscillator"],
+  "needs": ["comparator", "op-amp", "voltage-divider"],
+  "lessons": ["op-amp", "microcontroller"],
+  "sources": [
+    { "title": "Wikipedia: Schmitt trigger", "href": "https://en.wikipedia.org/wiki/Schmitt_trigger" },
+    { "title": "Texas Instruments: SN74HC14 hex Schmitt-trigger inverter datasheet", "href": "https://www.ti.com/lit/ds/symlink/sn74hc14.pdf" },
+    { "title": "Texas Instruments: CD40106B CMOS hex Schmitt trigger datasheet", "href": "https://www.ti.com/lit/ds/symlink/cd40106b.pdf" },
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 3: Positive feedback", "href": "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-8/positive-feedback/" }
+  ]
+}
