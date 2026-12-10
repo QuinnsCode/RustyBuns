@@ -1778,9 +1778,9 @@ body.still #hud.bind-ready .bind { animation: none; filter: brightness(1.3) drop
    in src/main.ts): it sits a hair above or below the line and leans a little, on a cycle of 3 words. Under the writing run the scribe's faint ruled
    guidelines, one per line, drawn in brown ink that has mostly faded. */
 .journal .tome :is(ol.lineup .entry, .book-says) .w { display: inline-block; text-indent: 0; }
-.journal .tome :is(ol.lineup .entry, .book-says) .w:nth-child(3n+1) { transform: translateY(0.05em) rotate(-0.6deg); }
-.journal .tome :is(ol.lineup .entry, .book-says) .w:nth-child(3n+2) { transform: translateY(-0.04em) rotate(0.5deg); }
-.journal .tome :is(ol.lineup .entry, .book-says) .w:nth-child(3n) { transform: translateY(0.015em) rotate(-0.2deg); }
+.journal .tome :is(ol.lineup .entry, .book-says) .w:nth-child(3n+1) { transform: translateY(var(--ly, 0px)) skewX(var(--lk, 0deg)) translateY(0.05em) rotate(-0.6deg); }
+.journal .tome :is(ol.lineup .entry, .book-says) .w:nth-child(3n+2) { transform: translateY(var(--ly, 0px)) skewX(var(--lk, 0deg)) translateY(-0.04em) rotate(0.5deg); }
+.journal .tome :is(ol.lineup .entry, .book-says) .w:nth-child(3n) { transform: translateY(var(--ly, 0px)) skewX(var(--lk, 0deg)) translateY(0.015em) rotate(-0.2deg); }
 /* Round 131 (#7789): the ink fades in runs between dips, not word by word at random. `scrawl` sets `--ink` per word. */
 /* Round 132 (#7796): the fade is in the ink colour, not opacity, so every letter edge stays crisp, and the word just after
    a dip carries a hair of bleed. */
@@ -1790,6 +1790,12 @@ body.still #hud.bind-ready .bind { animation: none; filter: brightness(1.3) drop
    letter its own `--ink`, so a run dries smoothly along its letters from the dip, toward a brown-grey rather than paper. */
 .journal .tome :is(ol.lineup .entry, .book-says) .w > span {
   color: color-mix(in srgb, currentColor calc((1 - var(--ink, 0)) * 100%), rgb(126 106 86 / 0.6));
+}
+/* Round 134 (#7823): a freshly dipped nib lays its first stroke down heavy, so the first letter after a dip carries a
+   little pooled ink: a hair of stroke, and a drop gathered at its foot. `hands` in main.ts sets each line's drift and lean. */
+.journal .tome :is(ol.lineup .entry, .book-says) .w.dip > span:first-child {
+  -webkit-text-stroke: 0.35px currentColor;
+  text-shadow: 0.02em 0.05em 0.6px rgb(46 26 14 / 0.55), 0 0 0.4px currentColor;
 }
 .journal .tome :is(ol.lineup .entry .prose, ol.lineup .entry .use, .book-says p) {
   background-image: repeating-linear-gradient(to bottom, transparent 0 calc(1lh - 0.3em), rgb(122 84 52 / 0.2) calc(1lh - 0.3em) calc(1lh - 0.3em + 1px), transparent calc(1lh - 0.3em + 1px) 1lh);

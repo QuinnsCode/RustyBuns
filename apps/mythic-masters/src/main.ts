@@ -905,6 +905,32 @@ const scrawl = (s: string) => {
     return `<span class="w${dip ? " dip" : ""}">${inked}</span>`;
   }).join(" ");
 };
+/** Each written line keeps its own hand (#7823 round 134): the scribe's wrist sits a little differently on every line, so
+ *  a whole line rides a hair high or low (up to about 0.6px), climbs or sinks a little along its length (about 0.3°) and
+ *  leans its own way. Measured after layout, since only the browser knows where a line wraps: every `.w` word on the same
+ *  line gets that line's `--ly` (drift plus slope at its distance along) and `--lk` (lean), read by src/tome.css `.w`. */
+const wob = (n: number) => { const s = Math.sin(n * 12.9898) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; };
+function hands(root: Element) {
+  root.querySelectorAll<HTMLElement>("ol.lineup .entry .prose, .book-says p").forEach((p, pi) => {
+    let top = NaN, n = -1, x0 = 0, drift = 0, slope = 0, lean = 0;
+    for (const w of p.querySelectorAll<HTMLElement>(".w")) {
+      if (!(Math.abs(w.offsetTop - top) < 4)) {
+        top = w.offsetTop; x0 = w.offsetLeft; n++;
+        const k = pi * 31 + n * 7 + 1;
+        drift = 0.6 * wob(k); slope = Math.tan((0.3 * wob(k + 0.5) * Math.PI) / 180); lean = 1.2 * wob(k + 0.25);
+      }
+      w.style.setProperty("--ly", `${(drift + (w.offsetLeft - x0) * slope).toFixed(2)}px`);
+      w.style.setProperty("--lk", `${lean.toFixed(2)}deg`);
+    }
+  });
+}
+/** Lines only wrap once the page is laid out (and again when it is resized), so the hand is set then. */
+let handsOn: ResizeObserver | null = null;
+const handsLater = (root: Element) => {
+  handsOn ??= new ResizeObserver((all) => all.forEach((e) => hands(e.target)));
+  handsOn.observe(root);
+  requestAnimationFrame(() => hands(root));
+};
 function hand(ask: string, signed: boolean) { return `<span class="ask">${esc(ask)}</span>${signed ? `<span class="sig">${esc(SIGNATURE)}</span>` : ""}`; }
 /** The book's line on a result note, under its heading (src/demand.ts reactionOf). */
 const reaction = (o: Outcome) => { const r = reactionOf(o, journey); return `<p class="demand">${hand(r.ask, r.signed)}</p>`; };
@@ -1438,6 +1464,7 @@ function drawJournal(edit = true) {
   for (const p of body.querySelectorAll("[data-page]")) p.innerHTML = hand(said.ask, said.signed);
   drawDemand();
   soak(body, edit);
+  handsLater(body);
 }
 
 // --- the bestiary's folio, and a quill the d-pad walks over the entries (src/compendium.ts) ------------------------------
