@@ -11,3 +11,4 @@ export * from "./machines.ts";
 export * from "./linear.ts";
 export * from "./heads.ts";
 export * from "./power-chips.ts";
+export * from "./logic.ts";
