@@ -1,0 +1,82 @@
+{
+  "id": "drop-bear",
+  "fate": "unknown",
+  "cave": {
+    "region": "australia",
+    "how": "Deepcut leased the far galleries of a limestone cave system in the Blue Mountains. The gum forest above the entrance has been a problem for the company ever since."
+  },
+  "docs": [
+    {
+      "id": "visitor-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Australian bush tellers",
+      "title": "The thing in the gum tree",
+      "when": "Told to visitors through the twentieth century",
+      "text": "Australians tell visitors about the drop bear: a large, heavy relative of the koala with long claws and teeth that waits on a branch over a bush track and drops onto the head of whoever walks under it. The advice is to keep your eyes up, speak in an Australian accent, or put Vegemite or toothpaste behind your ears. It is a tall tale, kept going for the fun of watching a visitor look up. The Australian Museum gives it a page among its animals. In 2012 a survey scientist published a paper in the journal Australian Geographer about tracking drop bears with satellite positioning, written to teach students to read a source closely.",
+      "sources": [
+        "Volker Janssen, 'Indirect tracking of drop bears using GNSS technology', Australian Geographer 43 (2012)",
+        "The Australian Museum, its web page on the drop bear"
+      ]
+    },
+    {
+      "id": "head-injury",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Site office, Blue Mountains works",
+      "title": "Incident report, entrance track",
+      "when": "The first summer of the lease",
+      "text": "Incident: surveyor struck on the hard hat at the entrance track. Object: not found. Object weight, from the dent: about 30 kilograms. Local guides advised the crew to put spread behind their ears. The Site Director refused the advice. A second incident followed. Spread is now on the stores list. Overburden in the canopy: not counted. Crews do not look up long enough to count."
+    },
+    {
+      "id": "laughing-note",
+      "kind": "note",
+      "from": "institute",
+      "by": "Toby Reyes",
+      "title": "Field note, the gum track",
+      "when": "A hot afternoon",
+      "text": "I walked the entrance track three times. Nothing fell on me. I have an Ohio accent. The guides say that should have been the end of me. On the third walk I looked up and saw a koala asleep. I wrote koala. Then I saw the dent in the company man's hat. I did not write anything else. NOTE: The guides were laughing. The company man was not."
+    },
+    {
+      "id": "branch-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Burr",
+      "title": "Look up, upstairs",
+      "when": "Sung to tourists who will not listen",
+      "text": "Is there one? We do not know. Nobody up top knows.\nThat is the fun of it. The company does not get the fun.\nThey wrote it on a form, so now it is real to them.\nWe call it Maybe. We left it a jar of spread on a branch.\nThe jar was empty in the morning. Possums, probably.\nCount it unknown. Count it nought, or one. Look up."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Koala climbing tree.jpg",
+      "what": "A koala climbing a tree, the real animal the tall tale is built on",
+      "kind": "kin",
+      "page": "https://commons.wikimedia.org/wiki/File:Koala_climbing_tree.jpg",
+      "artist": "Diliff",
+      "license": "CC BY-SA 3.0"
+    },
+    {
+      "file": "File:Blue Mountains National Park (AU), Jamison Valley -- 2019 -- 1874.jpg",
+      "what": "The gum forest of the Jamison Valley in the Blue Mountains",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Blue_Mountains_National_Park_(AU),_Jamison_Valley_--_2019_--_1874.jpg",
+      "artist": "Dietmar Rabich",
+      "license": "CC BY-SA 4.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Two hard-hat incidents on its Blue Mountains entrance track. Spread is now on the stores list."
+    },
+    {
+      "org": "underkin",
+      "how": "They do not know if there is one. House name: Maybe. The jar of spread was empty in the morning."
+    },
+    {
+      "org": "institute",
+      "how": "Toby Reyes walked the track three times, saw a koala and wrote koala."
+    }
+  ]
+}
