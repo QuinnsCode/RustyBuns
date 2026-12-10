@@ -177,9 +177,11 @@ test("a full run puts every sub-minute suite with nothing to build or boot in a 
   const grouped = groups.flatMap((g) => g.app.split("+")), alone = new Set(rows.filter((r) => !r.app.includes("+")).map((r) => r.app));
   expect(new Set(grouped).size).toBe(grouped.length);
   for (const a of Object.keys(APPS).filter((n) => APPS[n]!.test || APPS[n]!.boot)) expect([a, grouped.includes(a) !== alone.has(a)]).toEqual([a, true]);
-  // Past the job ceiling a long suite gets a lane per ~7.5 min of tests (#6770); a tiny one with a native build gets one job, not three builds.
+  // Past the job ceiling a long suite gets a lane per QUEUE_MS of its recorded tests, up to its own shards (#6770); a tiny one
+  // with a native build gets one job, not three builds. How many of fm-daw's ten it fills follows its test-times.json
+  // (#7645's refresh fills all ten), so only the bounds are fixed here; wideLanes' own test has the arithmetic.
   const fm = rows.filter((r) => r.app === "fm-daw").length;
-  expect([fm > 1, fm < APPS["fm-daw"]!.shards!]).toEqual([true, true]);
+  expect([fm > 1, fm <= APPS["fm-daw"]!.shards!]).toEqual([true, true]);
   expect(rows.filter((r) => r.app === "auto-rig").length).toBe(1);
 });
 
