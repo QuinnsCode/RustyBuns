@@ -1,0 +1,90 @@
+{
+  "id": "boitata",
+  "fate": "free",
+  "cave": {
+    "region": "amazon-basin",
+    "how": "It runs along the river banks and the grass over Deepcut's southern works, and goes down the vent shafts when the crews burn the fields to clear a lease."
+  },
+  "docs": [
+    {
+      "id": "fire-snake-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Tupi speakers, then farmers across Brazil",
+      "title": "The thing of fire",
+      "when": "Written down in 1560, told to now",
+      "text": "In 1560 the Jesuit José de Anchieta wrote of the baetatá, which the Tupi said meant a thing of fire: a burning light seen at night by the sea and the rivers that rushed at people. Later the name became boitatá, a fire snake, from mboi, snake, and tatá, fire. In the south of Brazil they tell that after a great flood a snake ate the eyes of the drowned animals and glowed with all their light. It guards the fields and the grass, and it goes after those who set them on fire.",
+      "sources": [
+        "José de Anchieta, letter from São Vicente, 1560",
+        "João Simões Lopes Neto, Lendas do Sul (1913), 'O Boitatá'"
+      ]
+    },
+    {
+      "id": "burn-order",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Foreman Ancel Grist",
+      "title": "Clearance order, field burn 7",
+      "when": "End of the dry season",
+      "text": "Field burn 7 over the southern works. Purpose: clear the grass from the vent shafts. Start time: 0200. At 0215 a light came along the river. The light was long. The light went into the fire. The fire went out. The light went down vent shaft 2. Vent shaft 2 now reads warm. CAUTION: Do not burn above the works again. This order is withdrawn. Write it as weather."
+    },
+    {
+      "id": "boat-light",
+      "kind": "log",
+      "from": "lamp-oil",
+      "by": "A Lamp-Oil Merchant on the river trade",
+      "title": "Ledger, a night with no oil sold",
+      "when": "The night of the field burn",
+      "text": "No oil sold tonight, and none wanted. A light came down the bank brighter than any of ours, long as a boat, and it went the way the smoke came from. The company men on the landing put their lamps out to hide from it. It did not look at them. It went into their fire like a man into a river and the fire stopped. I write it here because it is the only light I have ever seen I could not sell."
+    },
+    {
+      "id": "eyes-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "The Wicks",
+      "title": "The lamp we did not trim",
+      "when": "Sung at the vent shafts",
+      "text": "We are the Wicks and we trim every lamp on the road,\nbut there is one lamp nobody trims.\nAll Eyes came down the vent shaft warm and long,\nit lay on the seam and the seam hummed louder.\nWe did not touch it. You do not touch a thing like that.\nIn the morning it went up to the grass again.\nCount it free. Count one. Count every eye."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Will-o-the-wisp and snake by Hermann Hendrich 1823.jpg",
+      "what": "A will-o'-the-wisp and a snake in a marsh, an old painting of the kind of night light the boitatá is told as",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Will-o-the-wisp_and_snake_by_Hermann_Hendrich_1823.jpg",
+      "artist": "Hermann Hendrich",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:BOITATA NO FESTIVAL DE PARINTINS NO AMAZONAS, BRASIL.jpg",
+      "what": "A boitatá in the Parintins Festival, Amazonas, Brazil",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:BOITATA_NO_FESTIVAL_DE_PARINTINS_NO_AMAZONAS,_BRASIL.jpg",
+      "artist": "Leandrosnascimento",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:Amazon Rainforest (Rio Negro) Black River in Manaus City - panoramio.jpg",
+      "what": "The Rio Negro at Manaus, Brazil",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Amazon_Rainforest_(Rio_Negro)_Black_River_in_Manaus_City_-_panoramio.jpg",
+      "artist": "James Martins",
+      "license": "CC BY 3.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Put out field burn 7 over the southern works; Grist wrote the order off as weather."
+    },
+    {
+      "org": "underkin",
+      "how": "The Wicks watch it lie on the seam and leave it untrimmed. House name: All Eyes."
+    },
+    {
+      "org": "lamp-oil",
+      "how": "The one light a river merchant could not sell."
+    }
+  ]
+}
