@@ -26,7 +26,7 @@ export function readCorpus(dir = DIR): Read[] {
   return files.map((f) => {
     const id = f.replace(/\.json$/, ""), problems: string[] = [];
     let lore: LoreT | null = null;
-    try { lore = Lore(JSON.parse(readFileSync(join(dir, f), "utf8"))); } catch (e) { problems.push((e as Error).message); }
+    try { lore = Lore(JSON.parse(readFileSync(join(dir, f), "utf8"))); } catch (e) { problems.push((e instanceof Error ? e.message : String(e))); }
     if (!roster.has(id)) problems.push(`${id} is not in the roster`);
     if (lore) {
       if (lore.id !== id) problems.push(`the file says id "${lore.id}"`);
@@ -105,7 +105,7 @@ async function photos(ids: string[]) {
         if (!freeLicense(c.license)) { console.log(`${r.id}: dropped ${p.file} (${c.license})`); continue; }
         kept.push({ ...p, page: c.page, artist: c.artist, license: c.license });
         console.log(`${r.id}: ${p.file}: ${c.artist}, ${c.license}`);
-      } catch (e) { console.log(`${r.id}: dropped ${p.file} (${(e as Error).message})`); }
+      } catch (e) { console.log(`${r.id}: dropped ${p.file} (${(e instanceof Error ? e.message : String(e))})`); }
     }
     writeFileSync(join(DIR, `${r.id}.json`), `${JSON.stringify({ ...r.lore, photos: kept }, null, 2)}\n`);
   }
