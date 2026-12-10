@@ -40,13 +40,22 @@ import { sha256 as sha } from "./util.ts";
 import { apply, empty, MAX_OPS, MERGE_ASK, mergeWords, parseOps, PROTOCOL, replay, text, type Applied, type Doc, type Line, FileGitAsk, type FileCommit, type FileCommitted, type FileTexts, type MergeReply, type Op } from "./lines.ts";
 import type { Live } from "./policy.ts";
 import { pad10 } from "./util.ts";
+import { Sockets, type RoomCtx, type RoomSocket } from "@rustybuns/util/room";
 import { FileLine, FileReply } from "./reply-shapes.ts";
 export { FileLine, FileReply };
 
 /** `writers`: everyone whose edits since the file's last commit this one carries (a hosted deploy asks about others', deploy.ts). */
 type Commit = FileCommit;
 
-declare const WebSocketPair: { new (): Record<0 | 1, unknown> };
+/**
+ * What a socket carries across hibernation, from the upgrade: who this is and whether they may write,
+ * how the path takes live edits, who its edits count as under the edit limit (if they're counted),
+ * and whose "wrote code" step its first edit is (insights.ts), if anyone's.
+ */
+interface Who { user: string; write: boolean; live?: Live; limitAs: string | null; stepAs: string | null }
+
+/** The object's state as the file uses it: its sockets, plus storage and the startup lock. */
+type FileCtx = RoomCtx & { storage: any; blockConcurrencyWhile<T>(f: () => Promise<T>): Promise<T> };
 
 /** One read of the log takes this many ops at most, so no read holds the whole log in memory. */
 /** Texts of deleted private lines a file remembers, newest kept. */
@@ -182,7 +191,7 @@ export class FileDurableObject {
   /** When the alarm that lets lapsed claims go is set for, as far as this instance knows. */
   alarmAt: number | null = null;
   presenceTimer: ReturnType<typeof setTimeout> | null = null;
-  leaving = new Set<unknown>();
+  leaving = new Set<RoomSocket>();
   /** Main's copy knows where it lives (the Worker says so), so its edits go into the feed's line events. */
   where: [string, string, string] | null = null;
   /** A branch's copy knows which branch it is, so an edit marks the branch changed since its checks. */
@@ -205,7 +214,10 @@ export class FileDurableObject {
   /** Handles D1's authors has for this file's repo; null until this copy has noted its lines' (#748). */
   authors: Set<string> | null = null;
 
-  constructor(private ctx: any, private env: Env) {
+  private room: Sockets<Who>;
+
+  constructor(private ctx: FileCtx, private env: Env) {
+    this.room = new Sockets<Who>(ctx);
     this.edits = new Tally(env, "edit");
     this.saved = new ConflictSavedCounter(env);
     this.docs = new DocStore(ctx.storage, "doc");
@@ -286,15 +298,10 @@ export class FileDurableObject {
     if (!this.authors) this.noteAuthors([...this.doc.lines, ...this.base?.lines ?? []].map((l) => l.by));
 
     if (req.headers.get("upgrade")?.toLowerCase() === "websocket") {
-      // The Worker vouches for who this is and whether they may write; the
-      // socket carries that across hibernation.
-      const [client, server] = Object.values(new WebSocketPair()) as [unknown, any];
-      this.ctx.acceptWebSocket(server);
-      // and who its edits count as under the edit limit, if they're counted at all,
-      // and whose "wrote code" step its first edit is (insights.ts), if anyone's.
-      server.serializeAttachment({ user: by, write: req.headers.get("x-codesplitter-write") === "1", live, limitAs: req.headers.get("x-codesplitter-limit-as"), stepAs: req.headers.get("x-codesplitter-step-as") });
+      // The Worker vouches for who this is and whether they may write; the socket carries it (Who).
+      const { response } = this.room.upgrade({ user: by, write: req.headers.get("x-codesplitter-write") === "1", live, limitAs: req.headers.get("x-codesplitter-limit-as"), stepAs: req.headers.get("x-codesplitter-step-as") });
       this.presence();
-      return new Response(null, { status: 101, webSocket: client } as ResponseInit);
+      return response;
     }
     if (req.method === "GET" && route === "file") return json(window(this.shown(this.doc, crew), url.searchParams.get("from"), url.searchParams.get("limit")));
     if (req.method === "POST" && route === "ops") {
@@ -391,7 +398,7 @@ export class FileDurableObject {
       const user = url.searchParams.get("user"), keep = new Set((url.searchParams.get("keep") ?? "").split(",").filter(Boolean));
       let closed = 0;
       for (const ws of this.ctx.getWebSockets()) {
-        const who = ws.deserializeAttachment?.()?.user ?? "anon";
+        const who = this.room.who(ws)?.user ?? "anon";
         if (user !== null ? who !== user : keep.has(who)) continue;
         try { ws.close(1008, "access removed"); closed++; } catch {}
         this.presence(ws);
@@ -549,9 +556,9 @@ export class FileDurableObject {
     this.noteAuthors(r.applied.map((a) => a.by));
     await Promise.all([...this.docs.save(this.doc, r.applied.map((a) => a.line)), ...r.applied.map((a) => this.ctx.storage.put("op:" + pad10(a.rev), a))]);
     if (this.doc.rev - (this.snaps.at(-1) ?? this.base?.rev ?? 0) >= SNAP_EVERY) await this.snapshot();
-    const msg = (crew: boolean) => JSON.stringify({ type: "ops", rev: this.doc.rev, applied: this.hide(r.applied, crew) });
-    const [toCrew, toOthers] = [msg(true), msg(false)];
-    for (const ws of this.ctx.getWebSockets()) try { ws.send(ws.deserializeAttachment?.()?.write ? toCrew : toOthers); } catch {}
+    const msg = (crew: boolean) => ({ type: "ops", rev: this.doc.rev, applied: this.hide(r.applied, crew) });
+    this.room.broadcast(msg(true), undefined, (w) => w.write);
+    this.room.broadcast(msg(false), undefined, (w) => !w.write);
     this.saved.add("do-save", rebased);
     // Into the feed, after the edit has landed and gone out: an edit never waits on it, and a failed write loses an event, not the edit.
     if (this.where) {
@@ -742,35 +749,32 @@ export class FileDurableObject {
     return log.map((a) => this.secret.has(a.line) && a.op.kind !== "delete" ? { ...a, op: { ...a.op, text: "" } } : a);
   }
 
-  broadcast(msg: unknown) {
-    const s = JSON.stringify(msg);
-    for (const ws of this.ctx.getWebSockets()) try { ws.send(s); } catch {}
-  }
+  broadcast(msg: unknown) { this.room.broadcast(msg); }
 
   /**
    * Edits over the socket: {type:"ops", id, ops, ifRev?} -> {type:"ack"|"nack", id, ...}.
    * Every ops message gets one or the other, even when something throws, so a page never
    * waits on an edit that went nowhere (#659).
    */
-  async webSocketMessage(ws: any, raw: string | ArrayBuffer) {
+  async webSocketMessage(ws: RoomSocket, raw: string | ArrayBuffer) {
     let msg: { type?: unknown; id?: unknown; ops?: unknown; ifRev?: unknown; claim?: unknown; proto?: unknown };
     try { msg = JSON.parse(typeof raw === "string" ? raw : new TextDecoder().decode(raw)); } catch { return; }
     if (!msg || msg.type !== "ops") return;
-    const answer = <M extends { type: "ack" | "nack" }>(m: M) => { try { ws.send(JSON.stringify({ ...m, id: msg.id })); } catch {} };
+    const answer = <M extends { type: "ack" | "nack" }>(m: M) => this.room.send(ws, { ...m, id: msg.id });
     if (msg.proto !== undefined && msg.proto !== PROTOCOL) return answer({ type: "nack", rev: this.doc.rev, ...this.stale() });
     const ops = parseOps(msg.ops);
     if (typeof ops === "string") return answer({ type: "nack", rev: this.doc.rev, error: ops });
     const ifRev = Number.isInteger(msg.ifRev) ? (msg.ifRev as number) : undefined, claim = typeof msg.claim === "string" ? msg.claim : undefined;
     try {
-      const who = (ws.deserializeAttachment() ?? {}) as { user?: string; write?: boolean; live?: Live; limitAs?: string | null; stepAs?: string | null };
-      if (!who.write) return answer({ type: "nack", error: "no write access" });
+      const who = this.room.who(ws);
+      if (!who?.write) return answer({ type: "nack", error: "no write access" });
       // The limit reads its rules from D1: if that fails, the edit goes through rather than nowhere.
       const over = who.limitAs ? await this.edits.hit(who.limitAs).catch(() => null) : null;
       if (over) return answer({ type: "nack", error: over.error, retryAfter: over.wait });
-      const r = await this.edit(who.user ?? "anon", ops, ifRev, claim, who.live);
+      const r = await this.edit(who.user, ops, ifRev, claim, who.live);
       answer(r.ok ? { type: "ack", rev: r.rev } : { type: "nack", ...refused(r) });
       if (r.ok && who.stepAs) {
-        ws.serializeAttachment({ ...who, stepAs: null });
+        this.room.attach(ws, { ...who, stepAs: null });
         await noteStep(this.env, who.stepAs, "code");
       }
     } catch (e) {
@@ -778,11 +782,11 @@ export class FileDurableObject {
       answer({ type: "nack", rev: this.doc.rev, error: `the file couldn't take it: ${(e as Error)?.message ?? e}` });
     }
   }
-  webSocketClose(ws: any) { try { ws.close(); } catch {} this.presence(ws); }
-  webSocketError(ws: any) { this.presence(ws); }
+  webSocketClose(ws: RoomSocket) { try { ws.close(); } catch {} this.presence(ws); }
+  webSocketError(ws: RoomSocket) { this.presence(ws); }
 
   /** Who has this file open, sent to everyone in it, at most every PRESENCE_MS. */
-  presence(leaving?: unknown) {
+  presence(leaving?: RoomSocket) {
     if (leaving) this.leaving.add(leaving);
     if (this.presenceTimer) return;
     this.presenceTimer = setTimeout(() => {
@@ -800,7 +804,7 @@ export class FileDurableObject {
   /** Who has this file open, sorted, leaving out sockets that are closing. */
   here(): string[] {
     const who = new Set<string>();
-    for (const ws of this.ctx.getWebSockets()) if (!this.leaving.has(ws)) who.add((ws.deserializeAttachment?.() ?? {}).user ?? "anon");
+    for (const ws of this.ctx.getWebSockets()) if (!this.leaving.has(ws)) who.add(this.room.who(ws)?.user ?? "anon");
     return [...who].sort();
   }
 
