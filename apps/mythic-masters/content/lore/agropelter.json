@@ -1,0 +1,82 @@
+{
+  "id": "agropelter",
+  "fate": "hidden",
+  "cave": {
+    "region": "great-north-woods",
+    "how": "In a hollow trunk at the mouth of the talus cave. The Underkin trim the dead limbs to keep it company."
+  },
+  "docs": [
+    {
+      "id": "cox-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Lumberjacks of the northern woods",
+      "title": "The branch-thrower",
+      "when": "Told in camps, written down in 1910",
+      "text": "Lumberjacks told of the agropelter, a creature that lived in hollow dead trees and hurled branches at men who walked below. In the tale it was an ape-like thing with long arms and no love for loggers. A real branch fall in a high wind was a good reason to believe in it. William Cox put it in his 1910 list of fearsome creatures of the lumber camps, and Henry Tryon added a drawing in 1939.",
+      "sources": [
+        "William T. Cox, Fearsome Creatures of the Lumberwoods (1910)",
+        "Henry H. Tryon, Fearsome Critters (1939)"
+      ]
+    },
+    {
+      "id": "reyes-limbs",
+      "kind": "note",
+      "from": "institute",
+      "by": "Toby Reyes",
+      "title": "Field note, falling limbs",
+      "when": "A calm day in the north woods",
+      "text": "Four dead limbs fell on the trail today. There was no wind. All four landed ahead of us, not on us. Dr. Vale says that is physics. I note that each limb was a good stick for a person who wished to warn. I left a biscuit on the stump. The biscuit was gone when we came back."
+    },
+    {
+      "id": "grist-hardhat",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Foreman Ancel Grist",
+      "title": "Incident log, cave mouth",
+      "when": "Shift 9",
+      "text": "Three hard hats struck at the cave mouth. No injuries. Hats were dented from above. Source: hollow trunk, 12 metres. Request: remove trunk. Crews report the limbs miss the person and hit the hat. Pattern is deliberate. Trunk removal refused by the forest office. Crews now wear two hats."
+    },
+    {
+      "id": "trunk-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Burr",
+      "title": "The one in the trunk",
+      "when": "Whistled up at the high hollow",
+      "text": "It lives in a trunk and it drops its sticks to say go home.\nIt does not throw to hurt, it throws to say you are loud.\nWe walk quiet and we trim the dead limbs for it.\nIt leaves us a feather and a knot, we leave it a biscuit.\nWe gave it the house name Long Arms.\nCount it hidden. Count it one. Keep the trunk standing."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Agropelter.jpg",
+      "what": "The agropelter, from Fearsome Critters by Henry H. Tryon and Margaret R. Tryon",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Agropelter.jpg",
+      "artist": "Fearsome Critters, Written by Henry H. Tryon • Illustrated by Margaret R. Tryon",
+      "license": "CC0"
+    },
+    {
+      "file": "File:Dryocopus pileatus MP2.jpg",
+      "what": "A pileated woodpecker, a real tree-hole bird that drops wood chips on walkers",
+      "kind": "kin",
+      "page": "https://commons.wikimedia.org/wiki/File:Dryocopus_pileatus_MP2.jpg",
+      "artist": "Cephas",
+      "license": "CC BY-SA 3.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "underkin",
+      "how": "House name Long Arms. They keep its trunk standing and leave it biscuits."
+    },
+    {
+      "org": "deepcut",
+      "how": "Struck three hard hats at the cave mouth. The forest office refused to remove the trunk."
+    },
+    {
+      "org": "institute",
+      "how": "Toby Reyes feeds it biscuits and counts what lands in front of him."
+    }
+  ]
+}

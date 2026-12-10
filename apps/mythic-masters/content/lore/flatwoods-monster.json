@@ -1,0 +1,82 @@
+{
+  "id": "flatwoods-monster",
+  "fate": "free",
+  "cave": {
+    "region": "appalachian-hollows",
+    "how": "The Flatwoods glow is a Deepcut lamp tower on the Fisher farm hill. The being itself comes and goes by its own road."
+  },
+  "docs": [
+    {
+      "id": "braxton-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Kathleen May, Gene Lemon and the Flatwoods boys",
+      "title": "The visitor on the hill",
+      "when": "12 September 1952",
+      "text": "On the evening of 12 September 1952 some boys in Flatwoods in Braxton County saw a bright light fall behind a hill. A group went up, led by Kathleen May, with Gene Lemon and others. At the top they smelled a sour mist and saw a figure about ten feet tall with a round dark face, glowing eyes and a hood like a spade. One said it hissed and glided. They ran. Skeptics suggest a meteor and a barn owl on a branch.",
+      "sources": [
+        "Gray Barker, The Monster and the Saucer, Fate magazine (January 1953)",
+        "Joe Nickell, The Flatwoods UFO Monster, Skeptical Inquirer (2000)"
+      ]
+    },
+    {
+      "id": "quist-hill",
+      "kind": "file",
+      "from": "office",
+      "by": "Agent Quist",
+      "title": "Form 55-F, the Fisher hill",
+      "when": "Seventy years after",
+      "text": "Form 55-F. Site: the Fisher farm hill. The hill is leased. The lease holder is not named on the form. There is a lamp tower on the top. The lamp is green and lit all night. The farmers say the lamp is new. The lamp tower is the same age as the lease. The visitor from the story is not on the form."
+    },
+    {
+      "id": "pruitt-tower",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Pruitt, surveyor",
+      "title": "Lamp tower, Fisher hill",
+      "when": "Week 3 of the lease",
+      "text": "Tower is up on the hill. Lamp is on. Lamp draws units to the seam line. Visitors from town are an unwanted side effect. Remark: a unit came to the lamp and stood by the tower for one hour. Unit was tall, hooded, silent. Crew did not approach. Seam line unaffected. Tower stays on."
+    },
+    {
+      "id": "hill-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Granny Tallow",
+      "title": "Tall Hood",
+      "when": "Sung when the green lamp is lit",
+      "text": "The green lamp lights on the hill and the tall one comes to look.\nIt does not hiss for hate. It hisses like a kettle for the cold.\nWe do not go near and we do not ask it in.\nWe leave a candle at the fence and it is gone by morning.\nWe gave it the house name Tall Hood.\nCount it free. Count it one. Count the lamp a lie."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Flatwoods West Virginia.jpg",
+      "what": "Flatwoods, West Virginia, in Braxton County",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Flatwoods_West_Virginia.jpg",
+      "artist": "Don Woods",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:Tyto alba 1 Luc Viatour.jpg",
+      "what": "A barn owl, the bird some think the boys saw in the dark",
+      "kind": "kin",
+      "page": "https://commons.wikimedia.org/wiki/File:Tyto_alba_1_Luc_Viatour.jpg",
+      "artist": "Luc Viatour",
+      "license": "CC BY-SA 3.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Built the lamp tower on the Fisher farm hill. The lamp draws units to the seam line."
+    },
+    {
+      "org": "underkin",
+      "how": "House name Tall Hood. They leave a candle at the fence and call the lamp a lie."
+    },
+    {
+      "org": "office",
+      "how": "Agent Quist could not find who holds the lease on the hill."
+    }
+  ]
+}

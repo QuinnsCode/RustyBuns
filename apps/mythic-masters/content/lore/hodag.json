@@ -1,0 +1,82 @@
+{
+  "id": "hodag",
+  "fate": "hidden",
+  "cave": {
+    "region": "great-north-woods",
+    "how": "In the Weeping House under Rhinelander, behind the wooden frame Shepard built. The Underkin keep the frame on top of it."
+  },
+  "docs": [
+    {
+      "id": "shepard-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Eugene Shepard, Rhinelander",
+      "title": "The hodag of Rhinelander",
+      "when": "1893 and 1896",
+      "text": "In 1893 Eugene Shepard, a Rhinelander timber cruiser, said he had found a horned beast with spines down its back and a spear-tipped tail. In 1896 he showed it at the Oneida County Fair. People paid to look, and then he let the press in to see the wires. It was a frame of wood and hair. Shepard went on telling the tale for the rest of his life, and Rhinelander made the hodag its town mascot.",
+      "sources": [
+        "William T. Cox, Fearsome Creatures of the Lumberwoods (1910)",
+        "Oneida County Fair, Rhinelander, 1896; no further written source named"
+      ]
+    },
+    {
+      "id": "quist-frame",
+      "kind": "file",
+      "from": "office",
+      "by": "Agent Quist",
+      "title": "Form 77-H, the town mascot",
+      "when": "At the Rhinelander museum",
+      "text": "Form 77-H. The hodag on display is a frame of wood and hair. I tapped it. It rang hollow. Agent Pell said the case was closed in 1896. I looked under the frame. The floor under it is warm. The tiles are stone, not wood. They are worn in the shape of four feet. The feet are large."
+    },
+    {
+      "id": "grist-frame",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Foreman Ancel Grist",
+      "title": "Lease notice, Rhinelander",
+      "when": "The week of the festival",
+      "text": "Surface lease, museum lot. Unit H-1 claimed. Prior inspection: wooden frame, hair, wire. Result: not a unit. Second inspection: floor warm. Stone plates below the frame. Horn marks on the plates. Request: remove frame. Request refused by the town. The frame is a mascot. Lease terms stand."
+    },
+    {
+      "id": "frame-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Burr",
+      "title": "Under the wooden one",
+      "when": "Whispered, never sung loud",
+      "text": "The man made a monster of wood to hide a real one.\nHe took the coin and laughed and the real one slept below.\nHorned and spined and slow and good with children's voices.\nWe feed it buzzard-meat in jest and apples in earnest.\nWe gave it the house name Old Horns.\nCount it hidden. Count it one. Let the town keep its frame."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Hodag commemorative medallion, Rhinelander, Wisconsin, 1932 - Wisconsin Historical Museum - DSC03197.JPG",
+      "what": "A hodag medallion from Rhinelander, 1932, in the Wisconsin Historical Museum",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Hodag_commemorative_medallion,_Rhinelander,_Wisconsin,_1932_-_Wisconsin_Historical_Museum_-_DSC03197.JPG",
+      "artist": "Daderot",
+      "license": "CC0"
+    },
+    {
+      "file": "File:Rhinelander Wisconsin Downtown Looking East.jpg",
+      "what": "Downtown Rhinelander, Wisconsin, home of the hodag",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Rhinelander_Wisconsin_Downtown_Looking_East.jpg",
+      "artist": "Royalbroil",
+      "license": "CC BY-SA 3.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "underkin",
+      "how": "House name Old Horns. Hidden under the town museum, behind the wooden frame."
+    },
+    {
+      "org": "deepcut",
+      "how": "Has claimed the museum lot as unit H-1 and been refused by the town."
+    },
+    {
+      "org": "office",
+      "how": "Agent Quist found worn stone plates under the display frame."
+    }
+  ]
+}

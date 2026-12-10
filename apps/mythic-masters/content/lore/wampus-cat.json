@@ -1,0 +1,95 @@
+{
+  "id": "wampus-cat",
+  "fate": "hidden",
+  "cave": {
+    "region": "appalachian-hollows",
+    "how": "Hidden in the laurel above the played-out coal seam. The Underkin keep it out of the carts that go down to Seam 2."
+  },
+  "docs": [
+    {
+      "id": "laurel-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Appalachian settlers, told by the fire",
+      "title": "The cat that was a woman",
+      "when": "Told for generations, written down in the twentieth century",
+      "text": "In the hills of Tennessee, the Carolinas and the Ozarks people tell of a great lean cat that slinks through the laurel at night with yellow-green eyes. In the best known telling it was a woman who put on a cougar skin to spy on a men's ceremony, and the skin would not come off. The tale is often called Cherokee. We found no early written source that says so, and it reads as settler folklore. The name also served as a joke word for a person who was a bit wild.",
+      "sources": [
+        "Oral tradition; no early written source found",
+        "No early written source credits the Cherokee"
+      ]
+    },
+    {
+      "id": "quist-laurel",
+      "kind": "file",
+      "from": "office",
+      "by": "Agent Quist",
+      "title": "Form 12-B, large cat report",
+      "when": "A wet October",
+      "text": "Form 12-B. A farmer on Cheat Mountain reports a large cat in his laurel. The cat is the size of a calf. Agent Pell says it is a cougar and that cougars are gone from the state. I asked how he knew. He said the forms say so. I walked the ridge. I found no tracks. I found a candle stub in a rock, and a saucer of milk beside it."
+    },
+    {
+      "id": "vale-cat",
+      "kind": "note",
+      "from": "institute",
+      "by": "Dr. Imogen Vale",
+      "title": "Field note, big cat claims",
+      "when": "Second season",
+      "text": "Cougar claims in the hollows are common and nearly all of them fail. Tracks are dogs or bobcats. Toby set six cameras. One shows a long low shape at 0300. It stops and turns its head to the camera. Then it looks at the rock beside the camera, as if it were reading. The next frame is empty."
+    },
+    {
+      "id": "seam-2-cat",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Foreman Ancel Grist",
+      "title": "Shift report, Seam 2 approach",
+      "when": "The week of the first carts",
+      "text": "Seam 2 approach road. Dogs refused the laurel on the east slope. Two dogs were lost to the crews for one night. One unit sighted. Cat form, low, eyes lit. Pen not set. Darts not fired. Reason: the unit watched the crew load the carts. Then the carts ran down and the unit was not seen again. Report closed."
+    },
+    {
+      "id": "laurel-sister",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Burr",
+      "title": "Laurel Sister",
+      "when": "Sung low, on the east slope",
+      "text": "She was a woman once, and the laurel remembers.\nShe walks at the edge of the firelight and keeps her face turned.\nShe will not go in the carts, she will not go in the pen.\nWe leave a saucer, a candle, a knot at the gate.\nWe gave her the house name Laurel Sister.\nCount her hidden. Count her one. Say it to the east slope."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Wampus cat.jpg",
+      "what": "The wampus cat, from Fearsome Critters by Henry H. Tryon and Margaret R. Tryon",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Wampus_cat.jpg",
+      "artist": "Fearsome Critters, Written by Henry H. Tryon • Illustrated by Margaret R. Tryon",
+      "license": "CC0"
+    },
+    {
+      "file": "File:Puma (Puma concolor concolor) female Leona Amarga.jpg",
+      "what": "A real mountain lion, the animal most people think they saw",
+      "kind": "kin",
+      "page": "https://commons.wikimedia.org/wiki/File:Puma_(Puma_concolor_concolor)_female_Leona_Amarga.jpg",
+      "artist": "Charles J. Sharp",
+      "license": "CC BY-SA 4.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "underkin",
+      "how": "Hide it above the played-out coal seam and call it Laurel Sister. It will not go in a cart."
+    },
+    {
+      "org": "deepcut",
+      "how": "Its east slope is the approach road to Seam 2. Grist's dogs will not enter the laurel."
+    },
+    {
+      "org": "office",
+      "how": "Agent Quist filed a cat report and found a candle stub and a saucer of milk."
+    },
+    {
+      "org": "institute",
+      "how": "Dr. Vale's camera caught it reading the rock beside the camera."
+    }
+  ]
+}
