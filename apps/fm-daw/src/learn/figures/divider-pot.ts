@@ -13,7 +13,7 @@ export const loadOhms = (s: number) => 10 ** (4 + (2 * s) / 100);
 export const mount: MountFigure = (el, { still }) => mountFrame(el, {
   still,
   label: "A 500 kΩ pot drawn as two resistors split by the wiper, with the next stage's input as a load. Beside it the input wave and the smaller output wave.",
-  legend: [{ color: COLOR.dim, text: "input wave, 1 V peak" }, { color: COLOR.pine, text: "output wave at the wiper" }, { color: COLOR.clay, text: "R1 (top) and R2 (bottom)" }],
+  legend: [{ color: COLOR.dim, text: "input wave, 1 V peak" }, { color: COLOR.pine, text: "output wave at the wiper" }, { color: COLOR.gold, text: "R1 (top) and R2 (bottom)" }],
   controls: [
     { name: "Knob", min: 0, max: 10, step: 0.1, value: 6, show: (x) => x.toFixed(1) },
     { name: "Next input", min: 0, max: 100, step: 1, value: 100, show: (x) => si(loadOhms(x), "Ω") },
@@ -26,7 +26,7 @@ export const mount: MountFigure = (el, { still }) => mountFrame(el, {
     // the pot: a tall resistor from Vin (top) to ground (bottom), the wiper an arrow from the right
     const narrow = w < 520, px = Math.min(110, w * 0.26), top = 34, bot = h - (narrow ? 56 : 34), len = bot - top, wy = bot - (knob / 10) * len;
     g.lineWidth = 10; g.lineCap = "butt";
-    g.strokeStyle = COLOR.clay; g.beginPath(); g.moveTo(px, top); g.lineTo(px, wy); g.stroke();
+    g.strokeStyle = COLOR.gold; g.beginPath(); g.moveTo(px, top); g.lineTo(px, wy); g.stroke();
     g.strokeStyle = "#7b5132"; g.beginPath(); g.moveTo(px, wy); g.lineTo(px, bot); g.stroke();
     g.lineWidth = 2; g.strokeStyle = COLOR.ink;
     g.beginPath(); g.moveTo(px - 14, bot + 6); g.lineTo(px + 14, bot + 6); g.moveTo(px - 8, bot + 11); g.lineTo(px + 8, bot + 11); g.stroke();

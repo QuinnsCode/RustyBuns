@@ -39,7 +39,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
       g.beginPath(); g.roundRect(mx, cy - mh / 2, mw, mh / 2 - 10, 6); g.fill();
       g.beginPath(); g.roundRect(mx, cy + 10, mw, mh / 2 - 10, 6); g.fill();
       say(g, "magnet", mx + mw / 2, cy - mh / 2 - 12, { color: pal.text });
-      // the coil: wire wound on a tube, glued to the cone; clay while the push is one way, teal while it's the other
+      // the coil: wire wound on a tube, glued to the cone; gold while the push is one way, teal while it's the other
       const push = swing ? Math.sin(phase) : 1, wire = push >= 0 ? HOLE : ELECTRON;
       g.fillStyle = pal.panel; g.fillRect(cx - mw * 0.7, cy - 8, mw * 0.7 + 6, 16);
       g.strokeStyle = wire; g.lineWidth = 2;

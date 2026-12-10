@@ -1,4 +1,4 @@
-/* The studio screen, curated (curate.ts, #7512). House colours: graphite, clay, pine teal. Rings all the way round. */
+/* The studio screen, curated (curate.ts, #7512). House colours: graphite, gold, berry red. Rings all the way round. */
 .qs-candies { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .qs-tiles { display: flex; flex-wrap: wrap; gap: 8px; }
 /* the room's own buttons (Sources, Mixer, Decks) as tiles: out of their fixed corners, into the menu */
@@ -43,7 +43,7 @@
 /* the prompt alone at the bottom centre; the status line fades once it has said its piece */
 #heard { transition: opacity .6s ease; }
 #heard.qs-faded { opacity: 0; }
-/* the room clock: hidden until the last 15 minutes (main.ts), then top centre in clay */
+/* the room clock: hidden until the last 15 minutes (main.ts), then top centre in gold */
 #room-clock { top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); color: var(--qs-main-text); box-shadow: inset 0 0 0 1px var(--qs-main); }
 @media (max-width: 640px) { #room-clock { top: calc(70px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); } }
 @media (max-width: 520px) { .qs-panel { padding: 12px; } .qs-panel .qs-tile, .qs-panel #sources-open.qs-tile, .qs-panel #desk-open.qs-tile, .qs-panel #decks-open.qs-tile { width: 60px; height: 56px; } }

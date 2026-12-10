@@ -40,7 +40,7 @@ const CHEVRON = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" str
 const CLOSE = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>`;
 const icon = (s: Section, size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[s]}</svg>`;
 
-// the chip wears the room pill's colours (way.ts WAY_CSS); the panel is Qollab's graphite and clay
+// the chip wears the room pill's colours (way.ts WAY_CSS); the panel is Qollab's graphite and gold
 const CSS = `#qs-you,#qs-way>#qs-you{display:inline-flex;width:auto;height:auto;flex:none;align-items:center;gap:6px;max-width:160px;padding:3px 10px 3px 3px;border-radius:999px;border:1px solid var(--w-line,rgba(244,241,234,.14));background:var(--w-bg,rgba(21,23,27,.82));color:var(--w-ink,#f4f1ea);font:600 13px/1 system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
 #qs-you:hover,#qs-you:focus-visible,#qs-you[aria-expanded="true"],#qs-way>#qs-you:hover,#qs-way>#qs-you:focus-visible{background:var(--qs-main,#ffb000);border-color:var(--qs-main,#ffb000);color:var(--qs-on-main,#111315);outline:none}
 #qs-you[aria-expanded="true"]>svg{transform:rotate(180deg)}
@@ -54,16 +54,16 @@ const CSS = `#qs-you,#qs-way>#qs-you{display:inline-flex;width:auto;height:auto;
 #qs-you .ini{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--qs-main,#ffb000);color:var(--qs-on-main,#111315);font:700 13px/1 var(--qs-head,system-ui),sans-serif}
 #qs-you .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:600px){#qs-you,#qs-way>#qs-you,.qs-right>#qs-you{padding:3px}.qs-right>#qs-you{padding:4px}#qs-you .nm,#qs-you>svg{display:none}}
-#qs-you-panel{--y-bg:#1e2124;--y-rail:#191b1d;--y-ink:#ece8e3;--y-mute:#a5a09a;--y-line:#2d3134;--y-hover:#26292c;--y-on:#3a2c22;--y-on-ink:#f0c9a8;--y-clay:#b5774a;position:fixed;z-index:70;top:calc(56px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px));width:min(560px,calc(100vw - 16px));max-height:calc(100dvh - 72px);display:grid;grid-template-columns:auto minmax(0,1fr);border-radius:16px;overflow:hidden;background:var(--y-bg);color:var(--y-ink);box-shadow:0 0 0 1px var(--y-line),0 24px 50px -10px rgba(0,0,0,.6);font:14px/1.45 system-ui,sans-serif}
-:root[data-theme="light"] #qs-you-panel{--y-bg:#fbfaf8;--y-rail:#f1eee9;--y-ink:#1f2326;--y-mute:#5d646a;--y-line:#ddd6ce;--y-hover:#e9e4dd;--y-on:#f3e4d7;--y-on-ink:#7a4a28}
+#qs-you-panel{--y-bg:#1e2124;--y-rail:#191b1d;--y-ink:#ece8e3;--y-mute:#a5a09a;--y-line:#2d3134;--y-hover:#26292c;--y-on:color-mix(in srgb,var(--qs-main,#ffb000) 20%,#1e2124);--y-on-ink:color-mix(in srgb,var(--qs-main,#ffb000) 65%,#fff);--y-gold:var(--qs-main,#ffb000);position:fixed;z-index:70;top:calc(56px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px));width:min(560px,calc(100vw - 16px));max-height:calc(100dvh - 72px);display:grid;grid-template-columns:auto minmax(0,1fr);border-radius:16px;overflow:hidden;background:var(--y-bg);color:var(--y-ink);box-shadow:0 0 0 1px var(--y-line),0 24px 50px -10px rgba(0,0,0,.6);font:14px/1.45 system-ui,sans-serif}
+:root[data-theme="light"] #qs-you-panel{--y-bg:#fbfaf8;--y-rail:#f1eee9;--y-ink:#1f2326;--y-mute:#5d646a;--y-line:#ddd6ce;--y-hover:#e9e4dd;--y-on:color-mix(in srgb,var(--qs-main,#ffb000) 18%,#fbfaf8);--y-on-ink:color-mix(in srgb,var(--qs-main,#ffb000) 40%,#1f2326)}
 #qs-you-panel[hidden]{display:none}
 #qs-you-panel .rail{display:flex;flex-direction:column;gap:2px;padding:8px;background:var(--y-rail);overflow-y:auto}
 #qs-you-panel .who{display:flex;align-items:center;gap:8px;padding:6px 6px 10px;margin-bottom:4px;border-bottom:1px solid var(--y-line);font-weight:600}
-#qs-you-panel .who .ini{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--y-clay);color:#fff;font:700 14px/1 var(--qs-head,system-ui),sans-serif}
+#qs-you-panel .who .ini{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--y-gold);color:var(--qs-on-main,#111315);font:700 14px/1 var(--qs-head,system-ui),sans-serif}
 #qs-you-panel .tab{display:flex;align-items:center;gap:8px;min-height:40px;padding:8px 10px;border:0;border-radius:10px;background:none;color:var(--y-ink);font:500 14px system-ui,sans-serif;text-align:left;cursor:pointer}
 #qs-you-panel .tab:hover{background:var(--y-hover)}
 #qs-you-panel .tab[aria-selected="true"]{background:var(--y-on);color:var(--y-on-ink)}
-#qs-you-panel button:focus-visible,#qs-you-panel input:focus-visible,#qs-you-panel select:focus-visible{outline:2px solid #2f7f78;outline-offset:2px}
+#qs-you-panel button:focus-visible,#qs-you-panel input:focus-visible,#qs-you-panel select:focus-visible{outline:2px solid var(--qs-main-text,#ffc94d);outline-offset:2px}
 #qs-you-panel .pane{position:relative;padding:14px 16px 18px;overflow-y:auto;min-height:260px}
 #qs-you-panel .pane h3{margin:0 40px 12px 0;font:400 22px/1.1 var(--qs-head,system-ui),sans-serif}
 #qs-you-panel .x{position:absolute;top:10px;right:10px;width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--y-mute);cursor:pointer}
@@ -72,13 +72,13 @@ const CSS = `#qs-you,#qs-way>#qs-you{display:inline-flex;width:auto;height:auto;
 #qs-you-panel h4{margin:14px 0 6px;font-size:13px;font-weight:600;color:var(--y-mute)}
 #qs-you-panel .seg{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:var(--y-hover)}
 #qs-you-panel .seg button{min-height:34px;padding:4px 14px;border:0;border-radius:8px;background:none;color:var(--y-ink);font:500 14px system-ui,sans-serif;cursor:pointer}
-#qs-you-panel .seg button[aria-checked="true"]{background:var(--y-clay);color:#fff}
+#qs-you-panel .seg button[aria-checked="true"]{background:var(--y-gold);color:var(--qs-on-main,#111315)}
 #qs-you-panel .fonts{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:4px;max-height:240px;overflow-y:auto}
 #qs-you-panel .fonts button{min-height:38px;padding:6px 10px;border:0;border-radius:8px;background:var(--y-hover);color:var(--y-ink);font-size:15px;text-align:left;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#qs-you-panel .fonts button[aria-pressed="true"]{background:var(--y-clay);color:#fff}
+#qs-you-panel .fonts button[aria-pressed="true"]{background:var(--y-gold);color:var(--qs-on-main,#111315)}
 #qs-you-panel .chips{display:flex;flex-wrap:wrap;gap:6px}
 #qs-you-panel .chips button{min-height:38px;padding:6px 12px;border:0;border-radius:999px;background:var(--y-hover);color:var(--y-ink);font:500 14px system-ui,sans-serif;cursor:pointer}
-#qs-you-panel .chips button[aria-pressed="true"]{background:var(--y-clay);color:#fff}
+#qs-you-panel .chips button[aria-pressed="true"]{background:var(--y-gold);color:var(--qs-on-main,#111315)}
 #qs-you-panel .row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 #qs-you-panel input.show{width:9em;min-height:38px;padding:6px 10px;border:1px solid var(--y-line);border-radius:8px;background:var(--y-rail);color:var(--y-ink);font:600 16px system-ui,sans-serif}
 #qs-you-panel .count{color:var(--y-mute);font-size:13px}

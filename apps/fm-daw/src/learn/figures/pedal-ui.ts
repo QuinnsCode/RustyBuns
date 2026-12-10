@@ -1,5 +1,5 @@
 // What the Circuits advanced A figures (#7358, slice 5) draw alike, on top of figure-ui.ts: a wave whose part above
-// zero is clay (positive) and below zero teal (negative), a block with a full border, harmonics as bars, and a log
+// zero is gold (positive) and below zero teal (negative), a block with a full border, harmonics as bars, and a log
 // frequency axis. Each figure keeps its own layout.
 import { ELECTRON, HOLE, font, type Palette } from "./figure-ui.ts";
 
@@ -18,7 +18,7 @@ export function wave(ctx: CanvasRenderingContext2D, o: { x0: number; x1: number;
     ctx.setLineDash([]);
     return;
   }
-  // clip the same path twice: clay above the zero line, teal below
+  // clip the same path twice: gold above the zero line, teal below
   for (const [color, top, bottom] of [[HOLE, mid - half * 1.3, mid], [ELECTRON, mid, mid + half * 1.3]] as const) {
     ctx.save();
     ctx.beginPath();
@@ -62,7 +62,7 @@ export function bars(ctx: CanvasRenderingContext2D, pal: Palette, dbs: readonly 
   ctx.textAlign = "center";
   dbs.forEach((d, i) => {
     const level = Math.max(0, 1 - Math.max(d, floor) / floor), x = x0 + i * slot + slot * 0.2;
-    ctx.fillStyle = i % 2 === 0 ? HOLE : pal.soft; // odd harmonics clay, even grey
+    ctx.fillStyle = i % 2 === 0 ? HOLE : pal.soft; // odd harmonics gold, even grey
     ctx.fillRect(x, y0 + h * (1 - level), slot * 0.6, h * level);
     ctx.fillStyle = pal.soft;
     ctx.fillText(String(i + 1), x + slot * 0.3, y0 + h + 13);

@@ -12,7 +12,7 @@ import { ICON, iconSvg } from "../../paths.ts";
 import { ELECTRON } from "./figure-ui.ts";
 import type { MountFigure } from "./index.ts";
 
-export const CLAY = 0xb5774a, PINE_LIT = 0x2fb79c, SKY = 0x0b0e14;
+export const GOLD = 0xffb000, PINE_LIT = 0x2fb79c, SKY = 0x0b0e14;
 /** The stops, in the order the zoom reaches them: what is on screen, how wide the view is there, and (`drawn`) what
  *  is not drawn to that scale, so the label never claims more than the picture shows. */
 export const STOPS: readonly { name: string; scale: string; drawn?: string }[] = [
@@ -32,7 +32,7 @@ const std = (color: number, roughness = 0.6, metalness = 0) => new THREE.MeshSta
 
 export function pedal(): THREE.Group {
   const look = gearLook();
-  look.paint = std(CLAY, 0.5, 0.2);
+  look.paint = std(GOLD, 0.5, 0.2);
   const g = new THREE.Group(), p = stompbox(STOMP_SIZE, { look }), k = 1 / STOMP_SIZE[2];
   p.scale.setScalar(k);
   p.position.y = -STOMP_SIZE[1] * k * 0.5;
@@ -182,7 +182,7 @@ export function siAtom(): THREE.Group {
  *  likely to be found, never a path. One Bohr radius is 0.11 units; the cloud is cut off 0.8 units out, at the view's edge. */
 export function electronCloud(): THREE.Group {
   const k = 0.11 / BOHR, g = new THREE.Group();
-  g.add(new THREE.Mesh(new THREE.SphereGeometry(0.012 / k, 12, 8), std(CLAY, 0.4)));
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(0.012 / k, 12, 8), std(GOLD, 0.4)));
   g.add(orbital({ n: 2, l: 1, m: 0, zeff: 1, seed: 11, points: 7000, reach: 0.8 / k, pointSize: 0.014, color: PINE_LIT, opacity: 0.8 }));
   return fitted(g, k);
 }

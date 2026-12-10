@@ -16,7 +16,7 @@ const CSS = `
 .qs-card-sheet h2 { margin: 0; font-size: 18px; display: flex; justify-content: space-between; align-items: center; }
 .qs-card-sheet label { display: grid; gap: 4px; font-weight: 600; }
 .qs-card-sheet select, .qs-card-sheet button { font: inherit; min-height: 36px; border-radius: 10px; border: 1px solid var(--qs-line, #444); background: var(--qs-bg, #111); color: inherit; padding: 0 10px; }
-.qs-card-sheet button[aria-pressed="true"] { background: var(--qs-main, #b5774a); color: var(--qs-on-main, #fff); }
+.qs-card-sheet button[aria-pressed="true"] { background: var(--qs-main, #ffb000); color: var(--qs-on-main, #111315); }
 .qs-card-chs { display: flex; flex-wrap: wrap; gap: 6px; }
 .qs-card-chs button { width: 44px; height: 64px; padding: 4px; display: grid; grid-template-rows: 1fr auto; gap: 4px; justify-items: center; }
 .qs-card-bar { width: 8px; height: 100%; border-radius: 4px; background: var(--qs-line, #333); position: relative; overflow: hidden; }
