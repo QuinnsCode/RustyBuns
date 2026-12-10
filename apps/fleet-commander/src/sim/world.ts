@@ -8,7 +8,7 @@
 import * as dm from "@rustybuns/util/dmath";
 import { clamp, len, nextRandom } from "@rustybuns/util";
 import type { Pending } from "./plays.ts";
-import { WING_CALLS, type Role, type ShipKind, type Side } from "../names.ts";
+import { TENDER_NAMES, WING_CALLS, type Role, type ShipKind, type Side } from "../names.ts";
 
 /** How hard a wing goes at what it is told to: the one place eagerness lives (#6866). Every order carries one.
  *  - `probe`: in, feel them out, and fall back early, with few losses;
@@ -110,6 +110,8 @@ export interface Ship {
   most?: number;
   /** Its guns reach this many times its hull's `range`: a Chase refit buys tiers of it (`REACH`). Unset is 1. */
   reach?: number;
+  /** A tender's supply still aboard, and whether it lies docked beside its hull (`boss`) now. See `stepTenders`. */
+  load?: number; docked?: boolean;
   /** A Lumidian capital ship's drive and engines, the stages under its shields; null on every other hull. */
   core: Core | null;
 }
@@ -234,6 +236,8 @@ export interface World {
   hunt: boolean;
   /** Each side's supply: held strongpoints (and tenders) pay it, the yards spend it (`queueWing`). Zero in the lessons. */
   supply: Record<Side, number>;
+  /** When each side's called tender comes out of the lane (0: none on the way). See `callTender`. */
+  tender: Record<Side, number>;
 }
 
 /** A boarding shuttle full of marines: slow, thin-skinned, and docked once it reaches its ship. */
@@ -261,6 +265,8 @@ export const HULL: Record<ShipKind, { r: number; hull: number; shield: number; s
   /** The Liberation's answer to the firepower it lacks: a round hull with deep shields and a thick point-defence screen. */
   bulwark: { r: 95, hull: 3600, shield: 5200, speed: 11, turn: 0.1, guns: 34, range: 800, pd: 12, pdRange: 210 },
   minelayer: { r: 50, hull: 1300, shield: 900, speed: 18, turn: 0.3, guns: 6, range: 450, pd: 5, pdRange: 140 },
+  /** The supply line (#7706): slow and soft, no guns at all, a heavy point-defence screen round its cargo. */
+  tender: { r: 60, hull: 1100, shield: 500, speed: 8, turn: 0.1, guns: 0, range: 0, pd: 13, pdRange: 210 },
 };
 
 /** A craft's numbers by role: speed, hit points, gun damage a second, and what it is good against. */
@@ -373,7 +379,7 @@ export function emptyWorld(seed: number, mode: World["mode"] = "flagship"): Worl
     rimTemper: "zealot", rimDoctrine: "steady", rimIntent: "", rimNext: 0,
     flagship: 0, limit: 480,
     stats: { navyCraftLost: 0, rimCraftLost: 0, torpsShot: 0, torpsHit: 0, splits: 0, shipsLost: { navy: 0, rim: 0 }, dealt: { navy: { guns: 0, torps: 0, craft: 0, rake: 0, mines: 0 }, rim: { guns: 0, torps: 0, craft: 0, rake: 0, mines: 0 } } },
-    groupN: 0, field: null, goal: null, shuttles: BOARD.shuttles, boarders: [], capture: null, taken: [], layers: false, scale: SMALL, hunt: false, supply: { navy: 0, rim: 0 },
+    groupN: 0, field: null, goal: null, shuttles: BOARD.shuttles, boarders: [], capture: null, taken: [], layers: false, scale: SMALL, hunt: false, supply: { navy: 0, rim: 0 }, tender: { navy: 0, rim: 0 },
   };
 }
 
@@ -569,6 +575,78 @@ function yards(w: World, dt: number) {
     const g = addWing(w, s, b.role, nextCall(w, s.side), WING_SIZE[b.role], relaunch(w, w.t + 2));
     if (b.role === "scout") g.formation = "loose";
     if (s.side === "navy") say(w, "navy", "Deck", `${g.name} wing is built and on the deck of the ${s.name}.`);
+  }
+}
+
+// ---------------------------------------------------------------- the supply line (#7706)
+
+/** A tender: called in, it comes out of the lane `lead` s later with `load` supply aboard. Docked beside a hull
+ *  (within `dock` of its side, times the map's spread, the hull making less than `slow` of its way) it pays the load
+ *  out at `pay` a second, patches the hull's shields at `patch` of them a second, fills the racks of that hull's
+ *  bombers within `reach` (times the spread), and a wing coming home to it is back up in `rearm` s, not the usual 6. */
+export const TENDER = { lead: 30, load: 10, dock: 300, slow: 0.4, pay: 1, patch: 0.02, reach: 500, rearm: 1 };
+
+/** Call a tender to `side`. It costs nothing, but only one is on the way at a time. Answers why not, or "". */
+export function callTender(w: World, side: Side): string {
+  if (w.tender[side]) return `A tender is already on its way: ${Math.ceil(w.tender[side] - w.t)} s out.`;
+  if (!w.ships.some((s) => !s.dead && s.side === side && s.kind !== "tender")) return "No hull left to tend.";
+  w.tender[side] = w.t + TENDER.lead;
+  if (side === "navy") say(w, "navy", "Logistics", `Tender called. Out of the lane in ${TENDER.lead} s.`);
+  return "";
+}
+
+/** The ship a docked tender of `side` is tending at `s` (the one it lies beside), if any. */
+export const tendedBy = (w: World, s: Ship) => w.ships.find((t) => !t.dead && t.kind === "tender" && t.docked && t.boss === s.id);
+
+/** A called tender out of the lane: in the theater, or for the Liberation, at the lane's mouth; elsewhere the navy's
+ *  drops in astern of the flagship, like the Liberation's reinforcements. */
+function tenderIn(w: World, side: Side) {
+  w.tender[side] = 0;
+  const fl = side === "navy" ? flagship(w) : null, k = w.scale.spread;
+  const at = !fl || w.field ? w.lane : { x: fl.x - dm.cos(fl.a) * 900 * k, z: fl.z - dm.sin(fl.a) * 900 * k };
+  const n = w.ships.filter((s) => s.kind === "tender" && s.side === side).length;
+  const name = side === "navy" ? TENDER_NAMES[n % TENDER_NAMES.length] : rimShipName(w);
+  const s = addShip(w, side, "tender", name, at.x, at.z, fl ? fl.a : 0, true);
+  s.load = TENDER.load;
+  fx(w, "jump", side, s.x, s.z, s.x - dm.cos(s.a) * 600, s.z - dm.sin(s.a) * 600);
+  const to = tenderHull(w, s);
+  if (side === "navy") say(w, "navy", "Logistics", `The tender ${s.name} is out of the lane${to ? `, making for the ${to.name}` : ""}. Keep her covered.`);
+  else say(w, "navy", "Sensors", `A Liberation tender out of the lane${to ? `, making for the ${to.name}` : ""}. Kill it before it docks.`);
+}
+
+/** The hull a tender serves: the one it was making for while that lives, else its side's nearest yard, else the nearest hull. */
+function tenderHull(w: World, s: Ship): Ship | undefined {
+  const had = ship(w, s.boss);
+  if (had && had.kind !== "tender") return had;
+  const mine = w.ships.filter((o) => !o.dead && o.side === s.side && o.kind !== "tender");
+  const near = (a: Ship, b: Ship) => dist(a.x, a.z, s.x, s.z) - dist(b.x, b.z, s.x, s.z);
+  return mine.filter((o) => builds(w, o)).sort(near)[0] ?? mine.sort(near)[0];
+}
+
+/** The called tenders arrive, and each tender makes for its hull, docks beside it and serves it. A tender never
+ *  fights: this sets its order every tick, over any captain's. */
+function stepTenders(w: World, dt: number) {
+  for (const side of ["navy", "rim"] as const) if (w.tender[side] && w.t >= w.tender[side]) tenderIn(w, side);
+  const k = w.scale.spread;
+  for (const s of w.ships) {
+    if (s.dead || s.kind !== "tender") continue;
+    const t = tenderHull(w, s);
+    if (!t) { s.order = { k: "hold" }; s.docked = false; continue; }
+    s.boss = t.id;
+    const off = HULL[t.kind].r + HULL.tender.r + 80 * k, beam = t.a + Math.PI / 2;
+    s.order = { k: "move", x: t.x + dm.cos(beam) * off, z: t.z + dm.sin(beam) * off };
+    const gap = dist(s.x, s.z, t.x, t.z) - HULL[t.kind].r - HULL.tender.r;
+    const docked = gap < TENDER.dock * k && t.v <= TENDER.slow * Math.max(1, hullSpeed(w, t));
+    if (docked && !s.docked && s.side === "navy") say(w, "navy", "Logistics", `${s.name} docked beside the ${t.name}: ${Math.round(s.load ?? 0)} supply coming over.`);
+    s.docked = docked;
+    if (!docked) continue;
+    const pay = Math.min(s.load ?? 0, TENDER.pay * dt);
+    if (pay > 0) { s.load = (s.load ?? 0) - pay; addSupply(w, s.side, pay); if (s.load <= 1e-6 && s.side === "navy") say(w, "navy", "Logistics", `${s.name}'s load is all over. She stays to rearm.`); }
+    t.shield = Math.min(t.shieldMax, t.shield + t.shieldMax * TENDER.patch * dt);
+    for (const g of w.wings) {
+      if (g.home !== t.id || g.role !== "bomber") continue;
+      for (const c of alive(g)) if (dist(c.x, c.z, s.x, s.z) < TENDER.reach * k) c.torps = CRAFT.bomber.torps;
+    }
   }
 }
 
@@ -779,7 +857,7 @@ function sink(w: World, s: Ship) {
   s.dead = true; s.hull = 0;
   w.stats.shipsLost[s.side]++;
   fx(w, "bigboom", s.side, s.x, s.z, HULL[s.kind].r, 0);
-  if (s.side === "rim") { w.focus = Math.min(100, w.focus + 15); say(w, "navy", "Tactical", `${s.name} is breaking up.`); }
+  if (s.side === "rim") { w.focus = Math.min(100, w.focus + 15); say(w, "navy", "Tactical", s.kind === "tender" && !s.docked ? `Their tender ${s.name} is gone before it docked: no resupply for them.` : `${s.name} is breaking up.`); }
   else say(w, "navy", "Comms", `We've lost the ${s.name}.`);
   // Its wings have no deck to land on: they fight on.
   for (const g of w.wings) if (g.home === s.id && g.state !== "out") g.state = "out";
@@ -896,6 +974,7 @@ function shipGuns(w: World, s: Ship, dt: number) {
   // Shields come back after three quiet seconds.
   if (w.t - s.lastHit > 3) s.shield = Math.min(s.shieldMax, s.shield + s.shieldMax * 0.03 * dt);
   pointDefence(w, s, dt);
+  if (!h.guns) return;
   s.gunCd -= dt;
   if (s.gunCd > 0) return;
   s.gunCd = 2;
@@ -1201,7 +1280,8 @@ function stepWing(w: World, g: Wing, dt: number) {
     if (g.state === "returning" && d < 60 * P) {
       const home = ship(w, g.home);
       // A ship dead in the water throws her flights straight back up; any other deck holds them in the hunt.
-      g.state = "launching"; g.launchAt = home && boardable(home) ? w.t + 2 : relaunch(w, w.t + 6);
+      // A tender docked beside her rearms them on the spot.
+      g.state = "launching"; g.launchAt = home && boardable(home) ? w.t + 2 : relaunch(w, w.t + (home && tendedBy(w, home) ? TENDER.rearm : 6));
       g.order = { k: "escort", target: g.home, targetIs: "ship" }; g.waypoint = null; g.route = [];
       for (const c of live) { c.torps = st.torps; c.hp = st.hp; }
       return;
@@ -1343,6 +1423,7 @@ export function step(w: World, brains: Brain[] = []) {
   w.t = Math.round((w.t + dt) * 1000) / 1000;
   w.focus = Math.min(100, w.focus + 1.2 * dt);
   for (const b of brains) b(w);
+  stepTenders(w, dt);
   yards(w, dt);
   releaseGroups(w);
   for (const wave of w.waves) if (!wave.done && w.t >= wave.at) arrive(w, wave);
@@ -1402,7 +1483,7 @@ function judge(w: World) {
     if (dist(s.x, s.z, e.x, e.z) < e.r) { w.outcome = "win"; w.why = e.why; return; }
   }
   if (w.planet.base <= 0) { w.outcome = "win"; w.why = `The Liberation base on ${w.planet.name} burns.`; return; }
-  const rimLeft = w.ships.some((s) => !s.dead && s.side === "rim") || w.waves.some((v) => !v.done);
+  const rimLeft = w.ships.some((s) => !s.dead && s.side === "rim" && s.kind !== "tender") || w.waves.some((v) => !v.done);
   const away = w.ships.find((s) => s.core?.jumped);
   if (away && w.goal) { w.outcome = "loss"; w.why = w.goal.why; return; }
   // The hunt: their quarry away is the hunt lost, whatever else of theirs is left.

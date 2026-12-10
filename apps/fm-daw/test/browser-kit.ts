@@ -52,11 +52,11 @@ export const noDraws = (tab: Tab) =>
 
 /**
  * The shared bar's corner boxes, [left, top, width, height] for the logo, settings, the account and the bar, once the
- * names in the account chip and the You chip are drawn in their own font (a fallback draws them a few px off, #7502).
+ * words in the account chip (the name, Sign out) and the You chip are drawn in their own font (a fallback draws them a few px off, #7502, #7872).
  */
-export const SHELL_BOXES = `(async () => { for (const q of [".qs-account .eq-who", "#qs-you .nm"]) { const e = document.querySelector(q); if (e?.textContent) await document.fonts.load(getComputedStyle(e).font, e.textContent); } await document.fonts.ready; return [".qs-logo", ".qs-settings", ".qs-account", ".qs-shell"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); }); })()`;
-/** Whether both names are in a font the app ships and has loaded, not whatever `system-ui` is on this machine (#7606). */
-export const NAMES_SHIPPED = `[".qs-account .eq-who", "#qs-you .nm"].every((q) => { const e = document.querySelector(q); if (!e) return true; const family = getComputedStyle(e).fontFamily.split(",")[0].trim().replace(/^["']|["']$/g, ""); return [...document.fonts].some((f) => f.family.replace(/^["']|["']$/g, "") === family && f.status === "loaded"); })`;
+export const SHELL_BOXES = `(async () => { for (const q of [".qs-account .eq-who", ".qs-account .eq-btn", "#qs-you .nm"]) { const e = document.querySelector(q); if (e?.textContent) await document.fonts.load(getComputedStyle(e).font, e.textContent); } await document.fonts.ready; return [".qs-logo", ".qs-settings", ".qs-account", ".qs-shell"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); }); })()`;
+/** Whether the names and the chip's Sign out are in a font the app ships and has loaded, not whatever `system-ui` is on this machine (#7606, #7872). */
+export const NAMES_SHIPPED = `[".qs-account .eq-who", ".qs-account .eq-btn", "#qs-you .nm"].every((q) => { const e = document.querySelector(q); if (!e) return true; const family = getComputedStyle(e).fontFamily.split(",")[0].trim().replace(/^["']|["']$/g, ""); return [...document.fonts].some((f) => f.family.replace(/^["']|["']$/g, "") === family && f.status === "loaded"); })`;
 
 const opened: Tab[] = [];
 /** scripts/chrome.ts's `openTab`, kept on a list that `closeTabs` empties: a failed test leaves no tab drawing into the next. */

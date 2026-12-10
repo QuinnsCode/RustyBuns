@@ -8,7 +8,7 @@ import { clamp, mulberry32 } from "@rustybuns/util";
 import type { ShipKind } from "../names.ts";
 import { Piece, V, beam, rod } from "./piece.ts";
 import { bulwarkPieces, corvettePieces, girderPieces, hivePieces, minelayerPieces, stationPieces } from "./rim-ships.ts";
-import { ARGUS, BASTION, CORVETTE, HIVE, LANCE, ORBITAL, SHEETS, SOVEREIGN, SOWER, TIDEWALL, WARDEN, type Antennae, type DreadnoughtSheet, type Fin, type Hangar, type InterdictorSheet, type LanceSheet, type Plan, type SensorSheet, type Spinal, type WedgeSheet } from "./sheets.ts";
+import { ARGUS, BASTION, PROVENDER, CORVETTE, HIVE, LANCE, ORBITAL, SHEETS, SOVEREIGN, SOWER, TIDEWALL, WARDEN, type Antennae, type DreadnoughtSheet, type Fin, type Hangar, type InterdictorSheet, type LanceSheet, type Plan, type SensorSheet, type Spinal, type WedgeSheet } from "./sheets.ts";
 
 /** A wedge hull's shape, read off its sheet: how wide it is at x, and where its deck and keel are at (x, z). */
 export function wedgeForm(s: WedgeSheet) {
@@ -333,6 +333,7 @@ const FAR: Record<ShipKind, string[]> = {
   station: ["spindle", "ring", "spokes", "docks"],
   bulwark: ["body", "belly", "belts", "drives"],
   minelayer: ["spine", "prow", "ribs", "drive"],
+  tender: ["hull", "booms", "drives"],
 };
 const BUILD: Record<ShipKind, () => Record<string, Piece>> = {
   dreadnought: () => dreadnoughtPieces(SOVEREIGN),
@@ -345,6 +346,8 @@ const BUILD: Record<ShipKind, () => Record<string, Piece>> = {
   station: () => stationPieces(ORBITAL),
   bulwark: () => bulwarkPieces(TIDEWALL),
   minelayer: () => minelayerPieces(SOWER),
+  /** A placeholder (#7706): the sensor ship's build read off the tender's own sheet, cargo arms for booms. */
+  tender: () => sensorPieces(PROVENDER),
 };
 
 export const isShip = (kind: string): kind is ShipKind => Object.hasOwn(SHEETS, kind);

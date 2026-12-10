@@ -21,8 +21,8 @@ const APPS = APP_SECTORS.map(([id]) => id);
 const apps = (max: number) => or(arr(oneOf(APPS), max, { drop: true }), []);
 const sections = or(arr(oneOf(SECTIONS), SECTIONS.length, { drop: true }), []);
 
-/** The Green Room's tabs: Home (your places) first, then a dashboard per lane. */
-export const TABS = ["home", "learn", "build", "event"] as const;
+/** The Green Room's tabs, the big destinations along the top: Home (featured, then your places) first, then one per part of the world. */
+export const TABS = ["home", "learn", "studio", "build", "event"] as const;
 export type TabId = (typeof TABS)[number];
 /** How many places Home keeps pinned. */
 export const PLACES_MAX = 12;

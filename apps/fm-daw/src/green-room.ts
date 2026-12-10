@@ -2,10 +2,11 @@
 // still there signed out and as "Full map", ?map=1). On the left every app in a column, each a black button with its
 // rune (src/runes.ts): Favorites (star any app), Recent (the last ten opened), then Learn, Studio and Event. Each
 // section folds; Arrange (top of the column) lets them move (drag a head, or its arrows), and Done locks them again. Folded down to icons, the column is one coloured button per
-// section that opens that section's apps. In the middle, a tab per part of the game, picked on the rail at the right:
-// Home (your places: your studio, then the apps, rooms and saved things you pinned, each with a small picture of it),
-// Learn (the course as a trail), Build (your saved things on shelves) and Event (host a night or join one). Any tab
-// can be the one you land on. All of it is kept on the account (/layout, src/green-room-layout.ts), so it follows the
+// section that opens that section's apps. In the middle, the whole world as big destinations along the top, each with a
+// line on what you do there and "You are here" on the one you're in: Home (Featured first, then your feed: back to,
+// your studio and pinned places, next lesson, who's on), Learn (the course as a trail), Studio (every tool), Build (your
+// saved things on shelves) and Event (host a night or join one). Where next, under every tab, points at the others. Any
+// tab can be the one you land on. All of it is kept on the account (/layout, src/green-room-layout.ts), so it follows the
 // person to any device. `qgreen` is the harness (test/green-room.test.ts).
 import "./brand.css";
 import "./studio/fonts.css";
@@ -44,7 +45,7 @@ const MAP = `${DOOR}?map=1`;
 /** The studio a new account walks into (src/studio/door.ts FIRST_STUDIO), and the picture of "My studio". */
 const HOME_STUDIO = "desert-gathering";
 
-// lucide (ISC): grip-vertical, chevron-down, chevron-up, star, cloud, panel-left, pin, plus, flag, x, palette
+// lucide (ISC): grip-vertical, chevron-down, chevron-up, star, cloud, panel-left, pin, plus, flag, x, palette, map-pin, arrow-right
 const svg = (inner: string, size = 14) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
 const GRIP = '<circle cx="9" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="18" r="1"/>';
 const DOWN = '<path d="m6 9 6 6 6-6"/>', UP = '<path d="m18 15-6-6-6 6"/>';
@@ -56,13 +57,17 @@ const PLUS = '<path d="M5 12h14"/><path d="M12 5v14"/>';
 const FLAG = '<path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/>';
 const X = '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>';
 const SORT = '<path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/>', CHECK = '<path d="M20 6 9 17l-5-5"/>';
+const HERE = '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>';
+const ARROW = '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>';
 const PALETTE = '<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>';
 
-const TAB_SAY: Record<TabId, { word: string; rune: RuneId; title: string }> = {
-  home: { word: "Home", rune: "favorites", title: "Your places" },
-  learn: { word: "Learn", rune: "learn", title: "The course" },
-  build: { word: "Build", rune: "builder", title: "Your workbench" },
-  event: { word: "Event", rune: "event", title: "Tonight" },
+/** Each destination: its word, rune, the panel's title, and the one line on what you do there. */
+const TAB_SAY: Record<TabId, { word: string; rune: RuneId; title: string; line: string }> = {
+  home: { word: "Home", rune: "favorites", title: "Featured and yours", line: "What's new, and your places." },
+  learn: { word: SECTORS[0]!.word, rune: "learn", title: "The course", line: SECTORS[0]!.tag },
+  studio: { word: SECTORS[1]!.word, rune: "studio", title: "Your tools", line: "Decks, amps, a DAW, speakers: play them all." },
+  build: { word: "Build", rune: "builder", title: "Your workbench", line: "Everything you've made, on shelves." },
+  event: { word: SECTORS[2]!.word, rune: "event", title: "Tonight", line: SECTORS[2]!.tag },
 };
 
 const root = document.createElement("div");
@@ -79,9 +84,13 @@ root.innerHTML = `
 </nav>
 <main class="gr-main">
   <div class="gr-body">
+    <div class="gr-tabs" role="tablist" aria-label="Where to go"></div>
     <div class="gr-panels">
-      <div class="gr-panel-head qs-ruler"><h2 class="gr-title"></h2><time class="qs-readout gr-clock"></time><button class="gr-land" type="button">${svg(FLAG, 16)}<span></span></button></div>
+      <div class="gr-panel-head qs-ruler"><div class="gr-where"><p class="gr-crumb">GREEN ROOM <span>/</span> <b></b></p><h2 class="gr-title"></h2></div><time class="qs-readout gr-clock"></time><button class="gr-land" type="button">${svg(FLAG, 16)}<span></span></button></div>
       <section class="gr-panel" id="gr-home" role="tabpanel" data-tab="home">
+        <h3 class="gr-feed-h">Featured</h3>
+        <div class="gr-featured"></div>
+        <h3 class="gr-feed-h">Your feed</h3>
         <div class="gr-back" hidden></div>
         <div class="gr-places"></div>
         <div class="gr-row">
@@ -90,13 +99,14 @@ root.innerHTML = `
         </div>
       </section>
       <section class="gr-panel" id="gr-learn" role="tabpanel" data-tab="learn" hidden><div class="gr-trail"></div></section>
+      <section class="gr-panel" id="gr-studio" role="tabpanel" data-tab="studio" hidden><div class="gr-kit"></div></section>
       <section class="gr-panel" id="gr-build" role="tabpanel" data-tab="build" hidden><div class="gr-shelves"></div></section>
       <section class="gr-panel" id="gr-event" role="tabpanel" data-tab="event" hidden>
         <form class="gr-join" novalidate><label for="gr-code">Got a code?</label><input id="gr-code" type="text" placeholder="Code or link" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button type="submit">Join</button><p class="why" role="alert"></p></form>
         <div class="gr-flyers"></div>
       </section>
+      <nav class="gr-next" aria-label="Where next"><h3 class="gr-feed-h">Where next</h3><div class="row"></div></nav>
     </div>
-    <div class="gr-tabs" role="tablist" aria-label="Green Room" aria-orientation="vertical"></div>
   </div>
 </main>
 <dialog class="gr-fly" aria-labelledby="gr-fly-h"><header><h2 id="gr-fly-h"></h2><button class="x" type="button" aria-label="Close">${svg(X, 18)}</button></header><ul></ul></dialog>
@@ -352,6 +362,23 @@ function drawHome() {
   box.append(add);
 }
 
+// ---- Featured, over your feed on Home: a night out first, then a few corners of the world worth a look ----
+const FEATURED: { path: PathId; kind: string; name: string }[] = [
+  { path: "event", kind: "FEATURED · THE EVENT", name: "Host a night: take a planned party live" },
+  { path: "amps", kind: "FEATURED · Q AMPS", name: "Amps and pedals, solved as real circuits" },
+  { path: "speakers", kind: "FEATURED · SPEAKERS", name: "Stack boxes from the makers' drawings" },
+  { path: "instruments", kind: "FEATURED · Q INSTRUMENTS", name: "Two decks and a mixer, ready to spin" },
+];
+function drawFeatured() {
+  $(".gr-featured").replaceChildren(...FEATURED.map((x, i) => placeCard({ ...cardOf(appPlace(x.path)), kind: x.kind, name: x.name, place: null }, { big: i === 0 })));
+}
+
+// ---- Studio: every tool in the studio lane, with what it has in it, and your studio first ----
+function drawStudio() {
+  $(".gr-kit").replaceChildren(placeCard(MY_STUDIO, { big: true }), ...PATHS.filter((p) => p.sector === "studio" && p.id !== "playground")
+    .map((p) => placeCard({ ...cardOf(appPlace(p.id)), kind: p.features.toUpperCase() })));
+}
+
 // the picker: every place you could pin, by kind
 const pick = $<HTMLDialogElement>(".gr-pick");
 let studioList: { id: string; name: string }[] = [];
@@ -573,19 +600,30 @@ function show(t: TabId) {
   history.replaceState(null, "", t === layout.land ? location.pathname + location.search : `#${t}`);
   drawTabs();
 }
+// Each destination is a big tile: its rune, its word, its line; the one you're in says "You are here"
 function drawTabs() {
   const rail = $(".gr-tabs");
   rail.replaceChildren(...TABS.map((t) => {
-    const say = TAB_SAY[t], b = document.createElement("button");
+    const say = TAB_SAY[t], b = document.createElement("button"), on = t === tab;
     b.type = "button"; b.className = "gr-tab"; b.id = `gr-tab-${t}`; b.dataset.tab = t;
-    b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(t === tab)); b.setAttribute("aria-controls", `gr-${t}`); b.tabIndex = t === tab ? 0 : -1;
-    b.innerHTML = `${runeButton(say.rune, 34, true)}<span class="lb"></span>${t === layout.land ? `<i class="lands" title="You land here">${svg(FLAG, 11)}</i>` : ""}`;
-    b.querySelector(".lb")!.textContent = say.word;
+    b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(on)); b.setAttribute("aria-controls", `gr-${t}`); b.tabIndex = on ? 0 : -1;
+    b.innerHTML = `${runeButton(say.rune, 40, true)}<span class="txt"><span class="lb"></span><span class="ln"></span></span>${on ? `<span class="here">${svg(HERE, 12)}You are here</span>` : ""}${t === layout.land ? `<i class="lands" title="You land here">${svg(FLAG, 11)}</i>` : ""}`;
+    b.querySelector(".lb")!.textContent = say.word; b.querySelector(".ln")!.textContent = say.line;
     b.addEventListener("click", () => show(t));
     return b;
   }));
   for (const p of root.querySelectorAll<HTMLElement>(".gr-panel")) { p.hidden = p.dataset.tab !== tab; p.setAttribute("aria-labelledby", `gr-tab-${p.dataset.tab}`); }
   $(".gr-title").textContent = TAB_SAY[tab].title;
+  $(".gr-crumb b").textContent = TAB_SAY[tab].word.toUpperCase();
+  // Where next: every other destination, under whichever tab you're in
+  $(".gr-next .row").replaceChildren(...TABS.filter((t) => t !== tab).map((t) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.dataset.tab = t;
+    b.innerHTML = `${runeButton(TAB_SAY[t].rune, 28, true)}<span class="txt"><b></b><span></span></span>${svg(ARROW, 16)}`;
+    b.querySelector("b")!.textContent = TAB_SAY[t].word; b.querySelector(".txt span")!.textContent = TAB_SAY[t].line;
+    b.addEventListener("click", () => { show(t); scrollTo({ top: 0, behavior: "smooth" }); root.querySelector<HTMLButtonElement>(`#gr-tab-${t}`)?.focus({ preventScroll: true }); });
+    return b;
+  }));
   const land = $<HTMLButtonElement>(".gr-land"), here = tab === layout.land;
   land.setAttribute("aria-pressed", String(here)); land.disabled = here;
   land.querySelector("span")!.textContent = here ? "You land here" : "Land here";
@@ -605,7 +643,7 @@ const tick = () => { const d = new Date(), hm = d.toTimeString().slice(0, 5); cl
 tick(); setInterval(tick, 15_000);
 addEventListener("hashchange", () => { const t = fromHash(); if (t && t !== tab) { tab = t; drawTabs(); } });
 
-function draw() { drawColumn(); drawTabs(); drawHome(); drawBuild(); if (pick.open) drawPicker(); }
+function draw() { drawColumn(); drawTabs(); drawHome(); drawStudio(); drawBuild(); if (pick.open) drawPicker(); }
 
 // ---- who you are, Cmd+K, and the account chip (signing out goes back to the front door) ----
 function drawName() { $(".gr-name").textContent = eq.login()?.name || "there"; }
@@ -622,7 +660,7 @@ addCommands([
 const chip = shell.slot("account");
 const drawChip = () => eq.accountChip(chip, { onSignIn: () => { drawName(); void pull(); }, onSignOut: () => location.replace(DOOR) });
 
-drawName(); draw(); drawLearn(); drawEvent(); drawLesson(); drawChip();
+drawName(); draw(); drawFeatured(); drawLearn(); drawEvent(); drawLesson(); drawChip();
 void eq.ready.then(() => { drawName(); if (!eq.login()) location.replace(MAP); });
 void pull(); void loadSaved(); void loadRooms(); void drawOnNow(); void loadBack();
 // a new account is asked what it's into, and walked into a room that fits, once (src/join-flow.ts)
@@ -637,6 +675,11 @@ const harness = {
     masters: [...root.querySelectorAll<HTMLElement>(".gr-master")].map((b) => b.dataset.sec ?? ""),
     fly: fly.open ? { section: flying, apps: [...fly.querySelectorAll<HTMLElement>(".app")].map((a) => a.dataset.app ?? "") } : null,
     favorites: [...layout.favorites], recent: [...layout.recent],
+    destinations: TABS.map((t) => ({ id: t, word: TAB_SAY[t].word, line: TAB_SAY[t].line })),
+    here: root.querySelector<HTMLElement>(".gr-tab .here")?.closest<HTMLElement>(".gr-tab")?.dataset.tab ?? null,
+    next: [...root.querySelectorAll<HTMLElement>(".gr-next [data-tab]")].map((b) => b.dataset.tab ?? ""),
+    featured: [...root.querySelectorAll<HTMLElement>(".gr-featured .gr-place")].map((el) => el.querySelector("b")?.textContent ?? ""),
+    tools: [...root.querySelectorAll<HTMLElement>(".gr-kit .gr-place a")].map((a) => a.getAttribute("href") ?? ""),
     tab, land: layout.land, shown: [...root.querySelectorAll<HTMLElement>(".gr-panel")].filter((p) => !p.hidden).map((p) => p.dataset.tab),
     places: layout.places.map((p) => ({ kind: p.kind, id: p.id, name: p.name })),
     home: [...root.querySelectorAll<HTMLElement>(".gr-places .gr-place")].map((el) => ({ name: el.querySelector("b")?.textContent ?? "", href: el.querySelector("a")?.getAttribute("href") ?? "", suggest: el.classList.contains("suggest"), pinned: el.querySelector(".pin")?.getAttribute("aria-pressed") === "true", picture: !!el.querySelector("img") })),

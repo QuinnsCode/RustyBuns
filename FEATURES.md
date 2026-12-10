@@ -1160,7 +1160,7 @@ The Tour is a set of pages that show Qollab Studio to someone new, one page for 
 - A Tour page is data, one file in `apps/fm-daw/src/tour/pages/<id>.ts` exporting `page: TourPage` (`src/tour/tour.ts`). The index finds the files with `import.meta.glob`, so a new page adds only its own file. One script (`src/tour/page.ts`) draws `/tour.html` (the index) and `/tour.html?page=<id>`.
 - The demos are Learn's figures, placed by `src/learn/figure-host.ts` (shared with the lesson page): each loads when it comes on screen and is freed when it goes off. Sound plays only after a tap on a figure's Play.
 - The trailer has two cuts: Zoom out (electron, atom, crystal, PN junction, diode, board, pedal, a guitarist in the studio with the apps and the clipped wave behind them, a festival-size live stage at the Desert Gathering: a roofed stage, line arrays, a big screen, beams, speaker walls and thousands in the crowd) and Zoom in (the guitarist down to the electron). A readout shows the view's real width, 100 pm to 60 m, in feet and inches too from the pedal up. The music adds one voice per layer over drones, swells at the studio and turns to a major key at the Desert Gathering. In Zoom out the camera lifts off the stage like a drone with a small wobble as the studio pulls away, hovers over the crowd on the drop, then flies over the crowd toward the stage; fireworks go off over the stage on the drop and on the closing chord. Zoom out's words are the owner's script. Nothing loads or sounds until Play is tapped.
-- The trailer is code: one scene list (`src/tour/trailer/scenes.ts`) holds the layers, their widths, captions, lengths in beats and music cues. `src/tour/trailer/zoom.ts` draws any moment of a cut from it with the real models (the electron zoom figure's, packages/models' PN junction and gear, the studio's own figure with a guitar), and `src/tour/trailer/score.ts` writes the music from the same cues as a project that fm-daw's own engine renders offline. `bun scripts/zoom-trailer.ts` renders both cuts to `public/tour/trailer/quantum-{out,in}.mp4` with posters (`--audio-only` writes just the scores to listen to first), stepping `/trailer.html?cut=out` (dev only) frame by frame in headless Chrome. Change a layer, rerun it: the picture and the music move together.
+- The trailer is code: one scene list (`src/tour/trailer/scenes.ts`) holds the layers, their widths, captions, lengths in beats and music cues. `src/tour/trailer/zoom.ts` draws any moment of a cut from it with the real models (the electron zoom figure's, packages/models' PN junction and gear, the studio's own figure with a guitar), and `src/tour/trailer/score.ts` writes the music from the same cues as a project that fm-daw's own engine renders offline. The score is minimal half-time dub that builds down: instruments come and go by layer (`PLAN`), and the sound gets deeper, wider and stranger, with two slow growls sweeping across the stereo field. `bun scripts/zoom-trailer.ts` renders both cuts to `public/tour/trailer/quantum-{out,in}.mp4` with posters (`--audio-only` writes just the scores to listen to first), stepping `/trailer.html?cut=out` (dev only) frame by frame in headless Chrome. Change a layer, rerun it: the picture and the music move together.
 - The share card is `public/tour/share.png` (1200 × 630, the page's own hero). Each page sets its title and description when it loads. `window.qtour` (`bun run probe fm-daw /tour.html`) gives the page, its parts and figures. The journey test is `test/tour-journey.test.ts`.
 
 </details>
@@ -1678,13 +1678,25 @@ The first time a new account opens the Green Room or the studio door, Qollab Stu
 
 ### Coming back opens on the room you were last in
 
-When you come back to the Green Room, you get no questions. Home opens on one big **Back to** card with the room you were last in, its picture and **Go in**. Under it, at most three short lines say what changed since you were last there: a friend who asked you into a room, or a new ready-made room. The rest of Home stays under it.
+When you come back to the Green Room, you get no questions. Under Featured, your feed on Home opens on one big **Back to** card with the room you were last in, its picture and **Go in**. Under it, at most three short lines say what changed since you were last there: a friend who asked you into a room, or a new ready-made room. The rest of Home stays under it.
 
 <details><summary>More</summary>
 
 - The jam room keeps the room you are in as `last` in your You record (`apps/fm-daw/src/you.ts`), on your account, so the card follows you to another computer. It writes it only after your account has answered, so a fresh browser never overwrites your settings.
 - The lines come from `src/since.ts`: your eqosys friends' invites, and `ROOMS_ADDED` (a new ready-made room goes on top of that list with the day it came). Takes kept by someone and events you RSVPed to need a feed from the account first (#7541).
 - `qgreen.state().back` is the probe handle. `test/back-to-journey.test.ts` makes a first visit, walks into a room, and comes back to the card.
+
+</details>
+
+### The Green Room shows the whole sound world at a glance
+
+The Green Room now opens like a console home screen. Along the top are five big destinations: **Home**, **Learn**, **Studio**, **Build** and **Event**. Each says in one line what you do there. The one you are in is lit and says **You are here**, and the title under it reads Green Room / where you are. Home shows **Featured** first (a night out, Q Amps, Speakers, the decks), then **Your feed**: back to your last room, your studio and pinned places, the next lesson and who's on. The new **Studio** tab lists every studio tool with what it has in it. **Where next**, under every tab, points at the other four.
+
+<details><summary>More</summary>
+
+- `apps/fm-daw/src/green-room.ts`: `TAB_SAY` holds each destination's word, rune, title and line; `FEATURED` is the Featured list. `TABS` in `src/green-room-layout.ts` gained `studio`, so Studio can be the tab you land on.
+- On a phone the five stay in one row as icons and words, and the lines hide.
+- `qgreen.state()` gives `destinations`, `here`, `next`, `featured` and `tools`. `test/green-room.test.ts` checks them.
 
 </details>
 
