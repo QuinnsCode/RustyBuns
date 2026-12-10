@@ -1,0 +1,82 @@
+{
+  "id": "lobizon",
+  "fate": "hidden",
+  "cave": {
+    "region": "pampas",
+    "how": "The sinkholes under the Iberá marshes, on the under-road between the Amazon works and the south. A lobizón is a person six nights a week, so the Underkin hide it in plain sight, as one of their own."
+  },
+  "docs": [
+    {
+      "id": "seventh-son-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Guaraní tellers, then country people of Argentina, Paraguay and Uruguay",
+      "title": "The seventh son",
+      "when": "Told from before the colonies to now",
+      "text": "In Guaraní tradition the spirit Tau and the woman Kerana had seven sons, all monsters, and the seventh was the luisõ, a creature of death and the night. Among country people it became the lobizón: the seventh son born in a row to one family turns, on Friday nights under a full moon, into a big dog or a wolf-like beast that roams the farms and the graveyards. Families feared it, and some abandoned or gave away seventh sons. To stop that, from 1907 the President of Argentina stood godfather to seventh sons, and a 1974 decree made it law.",
+      "sources": [
+        "Oral tradition, Guaraní and gaucho; the Tau and Kerana cycle as told in Paraguayan folklore collections",
+        "Argentina, Decree 848 of 1974, on the presidential godparenthood of seventh sons"
+      ]
+    },
+    {
+      "id": "headcount",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Dr. Hesper Lusk",
+      "title": "Assay request, marsh station",
+      "when": "The second full moon of the lease",
+      "text": "Request: one unit, canid, large, from the marsh station. The unit appears on Fridays only. The unit is not present on other days. Squatter headcount on Fridays: one less. Squatter headcount on other days: complete. Question: which squatter is the unit? I already know the answer. Request a headcount on a Friday, at the pens, with the doors shut. Request refused by Site Director Slake. Reason: the unit has a godfather."
+    },
+    {
+      "id": "padrino-clipping",
+      "kind": "clipping",
+      "from": "believers",
+      "by": "Pasted on the board at the marsh campfire",
+      "title": "The President will stand godfather",
+      "when": "A country paper, cut out years ago",
+      "text": "A family in the north of the province has brought its seventh son to be baptised, and the President has agreed to stand godfather, as the custom has been since 1907. The family thanks the government. Underneath, in pencil: Our Tomás. He works the boats Monday to Thursday. Saturday he sleeps all day. Do not ask about Friday. Somebody wrote under that: We do not."
+    },
+    {
+      "id": "friday-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Granny Tallow",
+      "title": "Six and one",
+      "when": "Sung at the marsh sinkhole on a Friday",
+      "text": "Six days he trims the candles and he knots the nets like us.\nOne night he is the Godson and he runs the marsh alone.\nWe leave the back door open and a bowl beside the step.\nThe company counts us on Friday and comes up one short.\nLet them count. Let them come up short.\nHe has a godfather up top. He has all of us down here.\nCount him hidden. Count one. Count him twice on Friday."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Flying Over Esteros del Iberá The kingdom of water, North-eastern Argentina.jpg",
+      "what": "The Iberá marshes of north-eastern Argentina, where the lobizón is told most",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Flying_Over_Esteros_del_Iber%C3%A1_The_kingdom_of_water,_North-eastern_Argentina.jpg",
+      "artist": "Evelyn Proimos",
+      "license": "CC BY 2.0"
+    },
+    {
+      "file": "File:Esteros del Ibera Laguna.JPG",
+      "what": "A lagoon in the Esteros del Iberá",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Esteros_del_Ibera_Laguna.JPG",
+      "artist": "Joshua Stone",
+      "license": "CC BY-SA 3.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Dr. Lusk wants it from the marsh station; Slake refuses because the unit has a godfather."
+    },
+    {
+      "org": "underkin",
+      "how": "Lives among them as one of their own six days a week. House name: the Godson."
+    },
+    {
+      "org": "believers",
+      "how": "The marsh campfire keeps a clipping of his baptism and does not ask about Friday."
+    }
+  ]
+}

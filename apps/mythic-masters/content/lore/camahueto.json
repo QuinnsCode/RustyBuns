@@ -1,0 +1,81 @@
+{
+  "id": "camahueto",
+  "fate": "moved",
+  "cave": {
+    "region": "chiloe-and-the-southern-fjords",
+    "how": "The wet ground under the hills of Chiloé, at the end of the under-roads. Deepcut's lease ran to the beach. The Underkin and the ship-graveyard folk took the camahuetos out the other way, to the sea."
+  },
+  "docs": [
+    {
+      "id": "horned-calf-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Chilote farmers and fishers",
+      "title": "The calf that breaks out of the ground",
+      "when": "Told in the archipelago to now",
+      "text": "The camahueto is a calf with one shining horn in its forehead. People say it is born where a piece of an old camahueto's horn is buried in damp ground, and it grows there in secret for years. When it is grown it bursts out and runs for the sea, and on the way it tears open the hills and the fields and brings down landslides. Only a machi, a healer, or a wise one can calm it, tying it with a rope of kelp and leading it gently to the water. Scrapings of its horn are said to be strong medicine.",
+      "sources": [
+        "Oral tradition of Chiloé, collected by Chilote folklorists such as Renato Cárdenas Álvarez; we did not check a single page"
+      ]
+    },
+    {
+      "id": "slip-report",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Pruitt, surveyor",
+      "title": "Ground report, Chiloé lease",
+      "when": "The wet winter",
+      "text": "Lease ground: soft. Water table: high. Seam depth: shallow, under the farm fields. Four ground swells were found on the seam. Each swell is warm. Each swell grows weekly. Swell 3 broke open on Tuesday. A slip ran 300 metres to the beach. One unit, bovine, horned, went into the sea. ACTION: Pen the other swells before they break. Kelp rope is missing from all three stores."
+    },
+    {
+      "id": "kelp-letter",
+      "kind": "letter",
+      "from": "ship-graveyards",
+      "by": "A wreck-keeper at Castro",
+      "title": "To the candle folk, about the rope",
+      "when": "After the slip",
+      "text": "The rope is yours to keep. We had more kelp than we needed and you had more calves than you could hold. Three went past the stilt houses at the turn of the tide, and the old woman walked in front with a candle and we kept the boats out of their way. The company men came down the slip looking for them. We told them the sea takes what comes to it. That is the truth. We did not say the sea gives some back."
+    },
+    {
+      "id": "kelp-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Granny Tallow",
+      "title": "To the water",
+      "when": "Sung walking down the slip",
+      "text": "The ground is warm where the Bright Calves grow,\nwarm from the seam, warm from the waiting.\nThe company stakes out the swells and waits too.\nWe go first with the kelp and the candle and a soft word,\none horn shining, one step slow, the hill coming down behind.\nThree to the water past the stilt houses, one before us.\nCount them moved. Count four. Count the sea."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Palafitos de Castro.jpg",
+      "what": "The stilt houses of Castro, on Chiloé",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Palafitos_de_Castro.jpg",
+      "artist": "Christian Córdova",
+      "license": "CC BY 2.0"
+    },
+    {
+      "file": "File:Bahía de Caulín. Isla Grande de Chiloé. Chile.jpg",
+      "what": "Caulín Bay on the Isla Grande de Chiloé, Chile",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Bah%C3%ADa_de_Caul%C3%ADn._Isla_Grande_de_Chilo%C3%A9._Chile.jpg",
+      "artist": "CARLOS TEIXIDOR CADENAS",
+      "license": "CC BY 4.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Four warm swells on the shallow seam under the Chiloé fields; Pruitt wants them penned before they break."
+    },
+    {
+      "org": "underkin",
+      "how": "Lead the calves down to the sea with kelp rope and a candle. House name: the Bright Calves."
+    },
+    {
+      "org": "ship-graveyards",
+      "how": "The wreck-keepers of Castro give the kelp rope and keep the boats clear."
+    }
+  ]
+}

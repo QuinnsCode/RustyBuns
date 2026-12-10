@@ -1,0 +1,82 @@
+{
+  "id": "curupira",
+  "fate": "free",
+  "cave": {
+    "region": "amazon-basin",
+    "how": "The forest over the southern works. Every survey line Deepcut cuts to the caves turns round on itself, and the Underkin come and go by the paths it leaves open."
+  },
+  "docs": [
+    {
+      "id": "backward-feet-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Tupi peoples, then hunters and tappers across Brazil",
+      "title": "The feet that point the wrong way",
+      "when": "Written down in 1560, told to now",
+      "text": "The curupira is the keeper of the forest: a small man, often with bright red hair, whose feet point backward, so anyone who follows his tracks walks away from him. He whistles in the trees, knocks on trunks and leads hunters in circles until they are lost. He punishes those who kill more than they need, or kill a mother with young, and he can be kind to those who leave him tobacco. In 1560 José de Anchieta wrote that the people left offerings on the forest paths to the curupira.",
+      "sources": [
+        "José de Anchieta, letter from São Vicente, 1560",
+        "Luís da Câmara Cascudo, Geografia dos Mitos Brasileiros (1947)"
+      ]
+    },
+    {
+      "id": "survey-line",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Pruitt, surveyor",
+      "title": "Survey note, line 12",
+      "when": "Week 2 in the forest",
+      "text": "Line 12 from the river to cave mouth C. Distance: 4 kilometres. Days walked: 6. On day 3 we found our own stakes. On day 5 we found our own stakes again. The tracks ahead of us go toward the river. We followed them. They went away from the cave. A whistle came from the trees each time we stopped. NOTE: The second map shows the line as a circle. The first map shows it as complete."
+    },
+    {
+      "id": "tobacco-letter",
+      "kind": "letter",
+      "from": "salt-and-ember",
+      "by": "A cook at the river landing",
+      "title": "Back-door plate, forest side",
+      "when": "The tapping season",
+      "text": "We put out two plates at the forest door now. One for the cave folk's frightened ones, like always. One with a twist of tobacco and nothing else. The tobacco goes. The company surveyors come back to eat with their boots on backward from walking, they say, in a circle. They ask for second helpings. We give them. Hungry men take less from the forest."
+    },
+    {
+      "id": "keeper-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Burr",
+      "title": "Follow the toes",
+      "when": "Taught to new runners at the forest door",
+      "text": "Up top in the green you follow the heels, not the toes.\nThe Keeper walks one way and points the other.\nHe takes the company round and round to their own sticks.\nHe takes us straight because we leave the tobacco.\nWe do not hide him. Nobody hides the forest.\nHe hides us, and the little ones in the roots.\nCount him free. Count one. Count yourself, if you got home."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Amazon Rainforest - Manaus.jpg",
+      "what": "Inside the rainforest near Manaus, Brazil",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Amazon_Rainforest_-_Manaus.jpg",
+      "artist": "Chris Parker",
+      "license": "CC BY-SA 2.0"
+    },
+    {
+      "file": "File:Amazon rainforest manaus APA Margem Esquerda do Rio Negro - panoramio.jpg",
+      "what": "Forest on the left bank of the Rio Negro, near Manaus",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Amazon_rainforest_manaus_APA_Margem_Esquerda_do_Rio_Negro_-_panoramio.jpg",
+      "artist": "James Martins",
+      "license": "CC BY 3.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Walks Pruitt's survey line 12 round in a circle; the second map shows it, the first does not."
+    },
+    {
+      "org": "underkin",
+      "how": "Takes their runners straight through the forest for tobacco. House name: the Keeper."
+    },
+    {
+      "org": "salt-and-ember",
+      "how": "The cooks leave a second plate of tobacco at the forest door, and it goes."
+    }
+  ]
+}
