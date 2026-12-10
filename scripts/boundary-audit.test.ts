@@ -18,6 +18,14 @@ test("a parsed value asserted to a shape, any or never is found", () => {
 test("a value kept as unknown until it is checked is not", () => {
   expect(why("const b = (await req.json().catch(() => ({}))) as { ops?: unknown; claim?: unknown };")).toEqual([]);
   expect(why("const v: unknown = await req.json().catch(() => null);")).toEqual([]);
+  expect(why("const v: unknown = JSON.parse(raw);")).toEqual([]);
+  expect(why("const v = JSON.parse(raw) as unknown;")).toEqual([]);
+});
+
+test("a JSON.parse kept as any is found, a code patch that mentions one is not", () => {
+  expect(why("const { echo, joined } = JSON.parse(String(m.data));")).toEqual(["`JSON.parse` kept as `any`"]);
+  expect(why("const url = JSON.parse(readFileSync(f, \"utf8\"))?.attr?.url;")).toEqual(["`JSON.parse` kept as `any`"]);
+  expect(why("patch(\"a.js\", \"const token = JSON.parse(s).token;\");")).toEqual([]);
 });
 
 test("a hand-rolled isRecord or a Record<string, unknown> is found; a typed map is not", () => {
@@ -29,7 +37,7 @@ test("a hand-rolled isRecord or a Record<string, unknown> is found; a typed map 
 });
 
 test("a cast on what goes into the parse, or a response being built, is not a parsed value", () => {
-  expect(why("const last = JSON.parse(row.last_report as string);")).toEqual([]);
+  expect(why("const last: unknown = JSON.parse(row.last_report as string);")).toEqual([]);
   expect(why("return Response.json({ ok: true } as Reply);")).toEqual([]);
   expect(why("const x = 1; // await req.json() as { a: string }")).toEqual([]);
 });
