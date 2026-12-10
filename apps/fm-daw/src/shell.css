@@ -33,8 +33,7 @@
 .qs-shell .qs-slot .gc-cog { width: var(--qs-ctl); height: var(--qs-ctl); border-radius: var(--qs-r); border: 1px solid var(--qs-line); background: var(--qs-panel); color: var(--qs-text); }
 .qs-shell .qs-slot .gc-cog:hover { border-color: var(--qs-soft); background: var(--qs-panel); }
 .qs-shell :focus-visible { outline: 2px solid var(--qs-main-text); outline-offset: 2px; }
-.qs-logo { background: var(--qs-main); border-color: var(--qs-main); }
-/* the logo: the chip (public/brand/qollab-mark.svg, owner 2026-12-09), graphite on the gold tile */
+/* the logo: the Q Builder chip, gold lines with no tile of their own (public/brand/qollab-mark.svg, owner 2026-12-10) */
 .qs-logo img { display: block; width: 34px; height: 34px; }
 
 .qs-name { font: 400 18px/1.1 var(--qs-head), sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; line-height: var(--qs-ctl); }
