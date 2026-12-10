@@ -553,13 +553,15 @@ function gradient(level: Level, x: number, z: number): [number, number] {
   return [(level.height(x + e, z) - level.height(x - e, z)) / (2 * e), (level.height(x, z + e) - level.height(x, z - e)) / (2 * e)];
 }
 
-/** The slide of a fall: carry on along the old heading, bleeding speed, stopping dead at a wall or a tree. */
+/** The slide of a fall: carry on along the old heading, bleeding speed, stopping dead at a wall or a tree. Thrown in the
+ * air (off the side of something), the rider drops to the ground first and slides once there. */
 function skid(s: State, level: Level) {
   const k = Math.exp(-SKID * DT);
-  s.vx *= k; s.vz *= k; s.vy = 0;
+  if (s.y > level.height(s.x, s.z) + STEP) { s.vy -= G * DT; s.y += s.vy * DT; } else { s.vx *= k; s.vz *= k; s.vy = 0; }
   const nx = s.x + s.vx * DT, nz = s.z + s.vz * DT, b = level.bounds, h = level.height(nx, nz);
   if (hitObstacle(level, nx, nz, s.y) || h - s.y > STEP || nx < b.minX || nx > b.maxX || nz < b.minZ || nz > b.maxZ) { s.vx = s.vz = 0; return; }
-  s.x = nx; s.z = nz; s.y = h;
+  s.x = nx; s.z = nz;
+  if (s.y <= h + STEP) { s.y = h; s.vy = 0; s.air = false; }
 }
 
 /** One fixed step on `level` (the plaza unless told otherwise). Mutates and returns `s`. */
@@ -876,10 +878,12 @@ function advance(s: State, inp: Input, level: Level): State {
     } else if (face) {
       // the deck (nose, tail, edges or middle) met a face: the board stops against it, never inside it. The collision is
       // inelastic: the part of the velocity into the face is lost, the rest carries on, and going along the face fast
-      // enough it rides it, the deck turned to lie on the wall
+      // enough it rides it, the deck turned to lie on the wall. Square into it faster than SLAM (as on the ground) the rider is
+      // thrown instead, knocked back off it, and falls the rest of the way
       s.x = x0; s.z = z0;
       const [nx, nz] = face.n, va = s.vx * -nz + s.vz * nx; // along the face
-      if (Math.abs(va) >= WALL_MIN && s.y > level.height(s.x, s.z) + STEP) {
+      const slam = -(s.vx * nx + s.vz * nz) > SLAM;
+      if (!slam && Math.abs(va) >= WALL_MIN && s.y > level.height(s.x, s.z) + STEP) {
         const ax = -nz, az = nx, d = (s.x - face.x) * nx + (s.z - face.z) * nz;
         s.x += nx * (WALL_GAP - d); s.z += nz * (WALL_GAP - d); // the wheels against the wall
         s.vx = ax * va; s.vz = az * va; s.speed = 0;
@@ -894,6 +898,7 @@ function advance(s: State, inp: Input, level: Level): State {
           if (!f) break;
           s.x += f.n[0] * 0.1; s.z += f.n[1] * 0.1;
         }
+        if (slam) { bail(s, "Bail: hit the wall"); return s; }
       }
     } else if (s.wall >= 0) {
       const [nx, nz] = s.wallN, reach = WALL_GAP + 0.3;
