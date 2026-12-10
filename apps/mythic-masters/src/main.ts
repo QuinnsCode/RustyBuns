@@ -888,14 +888,15 @@ function retitle() {
 /** A line in the scribe's own hand, word by word (#7775 round 130): each word is its own span, so the pen can wander off
  *  the baseline (src/tome.css `.w`). The ink runs in dips (#7789 round 131): a word just after the pen is dipped is
  *  darkest, each word after is a little paler as the quill runs dry, and the next dip (every 5 to 9 words) is dark
- *  again. `--ink` is how much the word has faded. Escapes the text. */
+ *  again. `--ink` is how much the word has faded; the word right after a dip is `.dip`, heavy with ink (#7796 round 132).
+ *  Escapes the text. */
 const DIPS = [7, 5, 9, 6, 8];
 const scrawl = (s: string) => {
   let d = s.length % DIPS.length, run = 0, left = 0;
   return esc(s).split(" ").map((w) => {
     if (left === 0) { run = DIPS[d++ % DIPS.length]; left = run; }
-    const fade = (0.36 * (run - left--)) / (run - 1);
-    return `<span class="w" style="--ink:${fade.toFixed(2)}">${w}</span>`;
+    const dip = left === run, fade = (0.36 * (run - left--)) / (run - 1);
+    return `<span class="w${dip ? " dip" : ""}" style="--ink:${fade.toFixed(2)}">${w}</span>`;
   }).join(" ");
 };
 function hand(ask: string, signed: boolean) { return `<span class="ask">${esc(ask)}</span>${signed ? `<span class="sig">${esc(SIGNATURE)}</span>` : ""}`; }

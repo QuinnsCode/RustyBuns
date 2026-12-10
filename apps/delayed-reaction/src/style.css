@@ -412,6 +412,19 @@ body > .gc-dialog[data-menu=guard] .dr-hw::after { content: "DEFAULTS" / ""; pos
   body > .gc-dialog[data-menu=guard] .dr-hw { width: calc(var(--hw-w) * 0.8); height: calc(var(--hw-h) * 0.8); }
   body > .gc-dialog .gc-reset { padding-top: 4px; padding-bottom: 4px; }
   body > .gc-dialog .gc-sec-b { margin: 0; border: 0; border-radius: 0 0 6px 6px; background: none; box-shadow: none; }
+  /* The chassis: the sheet stands clear of the screen's edges as one cabinet, a raised bezel of darker metal round it (a
+     ridge, its lit lip and a shadow line) with a screw in each corner, as the fascia and the phone-side sheet have. */
+  body > .gc-dialog.ui-house { padding: max(4px, env(safe-area-inset-top)) 5px max(4px, env(safe-area-inset-bottom)); }
+  body > .gc-dialog .gc-card { gap: 6px; padding: 20px 16px 13px; border: 1px solid #e9ecf238; border-radius: 16px;
+    box-shadow: inset 0 0 0 5px #1a1d23, inset 0 0 0 6px #000, inset 0 1px 0 6px #ffffff14, 0 0 0 1px #000, 0 0 24px #cfe6ff14; }
+  /* The CONTROLS header on its own plate: a screwed strip of brushed metal set in the bezel's top, the tape and the close
+     key on it, still pinned while the rows scroll under. The header's own fill is the bezel, so its top corners carry on
+     the sheet's rim. */
+  body > .gc-dialog .gc-head { margin: -20px -16px 0; padding: 12px 22px 8px 36px; border-radius: 15px 15px 0 0; background: #1a1d23;
+    box-shadow: inset 0 0 0 5px #1a1d23, inset 0 -1px 0 #000, 0 1px 0 #ffffff12, 0 8px 12px -6px #000e; border-bottom: 0; }
+  body > .gc-dialog .gc-head::before { content: ""; position: absolute; inset: 6px 6px 4px; z-index: -1; border: 1px solid #000; border-radius: 10px 10px 6px 6px;
+    background: var(--head-plate); box-shadow: inset 0 1px 0 #ffffff24, inset 0 -1px 0 #0008, 0 2px 0 #0006; }
+  body > .gc-dialog .gc-head .gc-close { margin-right: 12px; }
 }
 /* The maker plate: stamped aluminium riveted to the front, the set's name, model and band pressed in, the four lanes' colours
    as its badge. On a phone held upright it closes the sheet; on a phone on its side it sits over Reset beside Music; on a
