@@ -1687,14 +1687,21 @@ In the studio room, walking around shows only the Qollab logo at the top left, t
 
 </details>
 
-### Qollab Studio wears gold: the chip logo and the Golden starberry colours
+### Qollab Studio wears gold: the circuit Q logo, Golden starberry colours and the studio lair
 
-Qollab Studio's logo is now a gold chip: a circuit board drawn in graphite on a gold tile, in the top bar and as the tab icon. Gold is the main colour on every page (the logo, the tab you're on, progress, the main button), and berry red is the small accent for the one thing to press. The new default colour scheme, **Golden starberry**, runs gold, ember orange and berry red across the tracks. Clay and the other presets are still there to pick. The pages carry a quiet "studio lair" layer: a starberry hairline along the foot of the top bar, a blinking block caret in the search box, and a faint gold wire grid under the Green Room. App cards and the record icons of Learn and the Tour take their colours from the same sunrise.
+Qollab Studio's logo is now the circuit Q: a small circuit board drawn in graphite on a gold tile, one trace running from pad to pad and out past the corner as the Q's tail. It's in the top bar and the browser tab. Gold is the main colour on every page (the logo, the tab you're on, progress, the main button), and berry red is the small accent for the one thing to press. The new default colour scheme, **Golden starberry**, runs gold, ember orange and berry red across the tracks; Clay and the other presets are still there to pick.
+
+<details><summary>More</summary>
+
+Every dialog, panel, lesson figure, DJ waveform and app card now draws in the same gold and berry. The pages carry a quiet "studio lair" layer of wireframe detail: a starberry hairline along the foot of the top bar, a blinking block caret in the search box, a graphite pointer with a gold edge, a faint gold wire grid under the Green Room with tick marks and a console clock under its panel title, and gold corner brackets that lock onto the logo menu and onto each door lane you point at.
+
+</details>
 
 <details><summary>How it works</summary>
 
-- The colours are `--qs-*` tokens in `apps/fm-daw/src/brand.css`; the preset is `starberry` in `src/scheme.ts` (now `DEFAULT_PRESET`, with the berry `ACCENT`). The lair layer is three tokens there: `--qs-fire` (the hairline gradient), `--qs-wire` and `--qs-grid` (lay it under a page's background as `var(--qs-grid), var(--qs-bg)`).
-- The logo is `public/brand/qollab-mark.svg`; the tab icon is `public/favicon.svg` with `favicon-32.png` and `favicon-16.png` (the 16 px one drops a pad so it stays crisp). The mockups are on the owner's canvas "Qollab: the Q Builder chip as the logo, gold sunrise".
+- The colours are `--qs-*` tokens in `apps/fm-daw/src/brand.css`; the preset is `starberry` in `src/scheme.ts` (now `DEFAULT_PRESET`, with the berry `ACCENT`). Hard-coded clay and pine teal are gone from `src/`: dialogs use `var(--qs-main)` with `--qs-on-main` words, and drawings use gold constants (`GOLD`, `COLOR.gold`, `LOOK.goldLit`).
+- The lair kit is in `brand.css`: `--qs-fire`, `--qs-wire` and `--qs-grid` (lay it under a page's background as `var(--qs-grid), var(--qs-bg)`), `.qs-lock` and `.qs-lock-hover` (corner brackets; the host is positioned and `--lock` recolours them), `.qs-ruler`, `.qs-readout`, and the `html` pointer (`public/brand/pointer.svg`). Use at most one of each per page.
+- The logo is `public/brand/qollab-mark.svg`; the tab icon is `public/favicon.svg` with `favicon-32.png` and `favicon-16.png` (the 16 px one drops the pads). The mockups and logo riffs are on the owner's canvas "Qollab: the Q Builder chip as the logo, gold sunrise".
 
 </details>
 

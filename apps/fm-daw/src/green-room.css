@@ -255,3 +255,6 @@
 .gr-since h3 { font-size: 15px; }
 .gr-since ul { padding-left: 18px; }
 .gr-since li { display: list-item; list-style: disc outside; font-size: 14px; color: var(--soft); }
+/* the lair's console clock (green-room.ts) in the panel head; on a phone the title needs the room */
+.gr-clock { flex: none; }
+@media (max-width: 600px) { .gr-clock { display: none; } }
