@@ -509,19 +509,29 @@ function ground(renderer: THREE.WebGLRenderer, scene: THREE.Scene, group: THREE.
   scene.background = null; scene.overrideMaterial = depth; renderer.shadowMap.autoUpdate = false;
   renderer.setClearColor(0x000000, 0);
   renderer.setRenderTarget(a); renderer.clear(); renderer.render(scene, cam);
+  // round 27: the footprint, what lies within 2 cm of the boards, at twice the size (a tripod's foot is a few millimetres)
+  const feet = footOf(location.search), fn = n * 2;
+  const foot = feet === "off" ? null : new THREE.WebGLRenderTarget(fn, fn, { type: THREE.HalfFloatType });
+  if (foot) {
+    const solid = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide });
+    cam.far = 0.04; cam.updateProjectionMatrix(); // from 2 cm under the floor to 2 cm over it
+    scene.overrideMaterial = solid;
+    renderer.setRenderTarget(foot); renderer.clear(); renderer.render(scene, cam);
+    cam.far = reach + 0.02; cam.updateProjectionMatrix(); solid.dispose();
+  }
   scene.overrideMaterial = was.over;
   // blur, ping-ponging the two targets: `px` texels each way, horizontally then vertically
   const blurH = new ShaderPass(HorizontalBlurShader), blurV = new ShaderPass(VerticalBlurShader);
   const quad = new FullScreenQuad();
-  const blur = (px: number) => {
-    for (const [pass, from, to, key] of [[blurH, a, b, "h"], [blurV, b, a, "v"]] as const) {
-      pass.uniforms.tDiffuse.value = from.texture; pass.uniforms[key].value = px / n;
+  const blur = (px: number, x = a, y = b, size = n) => {
+    for (const [pass, from, to, key] of [[blurH, x, y, "h"], [blurV, y, x, "v"]] as const) {
+      pass.uniforms.tDiffuse.value = from.texture; pass.uniforms[key].value = px / size;
       quad.material = pass.material; renderer.setRenderTarget(to); renderer.clear(); quad.render(renderer);
     }
   };
   // a copy whose shade is pushed toward full, 1 - (1 - a)^gain (round 19: a stand's 7 mm leg blurred to a faint line, so its feet left no mark)
-  const copy = (src: THREE.WebGLRenderTarget, gain: number) => {
-    const c = target();
+  const copy = (src: THREE.WebGLRenderTarget, gain: number, size = n) => {
+    const c = size === n ? target() : new THREE.WebGLRenderTarget(size, size, { type: THREE.HalfFloatType });
     quad.material = new THREE.ShaderMaterial({
       uniforms: { map: { value: src.texture }, gain: { value: gain } }, blending: THREE.NoBlending,
       vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
@@ -537,6 +547,14 @@ function ground(renderer: THREE.WebGLRenderer, scene: THREE.Scene, group: THREE.
   blur(2.5 * k); blur(3.5 * k);
   const near = copy(a, 2);
   for (let i = 0; i < 4; i++) blur((3 + i) * k);
+  // the footprint grown a centimetre or two and kept hard: the dark line where a case's edge or a tripod's foot meets the boards
+  let line: THREE.WebGLRenderTarget | null = null;
+  if (foot) {
+    const spare = new THREE.WebGLRenderTarget(fn, fn, { type: THREE.HalfFloatType }), cm = 2 * k, edge = feet === "edge";
+    blur((edge ? 2.4 : 1.2) * cm, foot, spare, fn); blur((edge ? 1.6 : 0.9) * cm, foot, spare, fn);
+    line = copy(foot, edge ? 5 : 3, fn);
+    spare.dispose(); foot.dispose();
+  }
   renderer.setRenderTarget(was.target); renderer.setClearColor(was.color, was.alpha);
   scene.background = was.bg; renderer.shadowMap.autoUpdate = was.shadows;
   for (const o of hidden) o.visible = true;
@@ -547,7 +565,53 @@ function ground(renderer: THREE.WebGLRenderer, scene: THREE.Scene, group: THREE.
     m.rotation.x = -Math.PI / 2; m.scale.y = -1; m.position.y = 0.002; m.name = "ground";
     group.add(m);
   }
+  if (line) {
+    // over a rug (1.4 cm) too, where the kit stands; under a case it is inside the case and never seen
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), shade(line.texture, feet === "edge" ? 1 : 0.8));
+    m.rotation.x = -Math.PI / 2; m.scale.y = -1; m.position.y = 0.016; m.name = "foot";
+    group.add(m);
+  }
   return n;
+}
+
+/** Round 27 (#7713): the footprint line under every foot, leg and case edge. `?feet=` picks a take: `off` is as before. */
+export const FEET = ["edge", "sink", "line", "off"] as const; // the first is the default
+export type Feet = (typeof FEET)[number];
+export const footOf = (search: string): Feet => FEET.find((f) => f === new URLSearchParams(search).get("feet")) ?? FEET[0];
+
+/**
+ * Round 27 (#7713): what stands on the floor darkens into it. The underside of a case's bevel, a tripod's foot, a stool's
+ * leg and a drum's hoop meet the boards in shade, since the floor itself hides the light from below; here they were lit
+ * evenly to the floor, and that bright rim is what made them float. Every lit surface that doesn't face up takes up to
+ * 85% less light over its lowest 8 cm, most at the floor. Up-facing surfaces (the boards, a rug, a page) are untouched.
+ * Chained onto any hook a material already has, its own program key kept.
+ */
+const sunk = new WeakSet<THREE.Material>();
+function sink(scene: THREE.Scene) {
+  const patch = (m: THREE.Material) => {
+    if (!(m instanceof THREE.MeshStandardMaterial) || m.transparent || sunk.has(m)) return;
+    sunk.add(m);
+    const was = m.onBeforeCompile, key = m.customProgramCacheKey === THREE.Material.prototype.customProgramCacheKey ? was.toString() : m.customProgramCacheKey();
+    m.onBeforeCompile = (sh, r) => {
+      was.call(m, sh, r);
+      sh.vertexShader = sh.vertexShader
+        .replace("#include <common>", "#include <common>\nvarying float vFloorY;")
+        .replace("#include <project_vertex>", `#include <project_vertex>
+vec4 qFloor = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+qFloor = instanceMatrix * qFloor;
+#endif
+vFloorY = (modelMatrix * qFloor).y;`);
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying float vFloorY;")
+        .replace("#include <opaque_fragment>", `float qUp = clamp(dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)), 0.0, 1.0);
+outgoingLight *= mix(1.0, 0.15 + 0.85 * pow(smoothstep(0.0, 0.08, vFloorY), 0.6), 1.0 - qUp);
+#include <opaque_fragment>`);
+    };
+    m.customProgramCacheKey = () => `${key}|sunk`;
+    m.needsUpdate = true;
+  };
+  scene.traverse((o) => { if (o instanceof THREE.Mesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) patch(m); });
 }
 
 /**
@@ -1842,7 +1906,9 @@ function strewn(def: StudioDef, group: THREE.Group): [number, number, number][] 
     const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.022, bevelSize: 0.018, bevelSegments: 3, curveSegments: 4 });
     geo.rotateX(-Math.PI / 2); geo.translate(0, 0.022, 0);
     const g = new THREE.Group(); g.position.set(gc[0], 0, gc[1]); g.rotation.y = Math.PI / 2 + 0.35 + (rnd() - 0.5) * 0.4;
-    g.add(new THREE.Mesh(metreUV(geo), surface("tolex", "#111214")));
+    const shell = surface("tolex", "#111214");
+    // round 27: a case's tolex is a dull grain, not lacquer (its glossy rim read as a toy's)
+    g.add(new THREE.Mesh(metreUV(geo), footOf(location.search) === "edge" ? Object.assign(shell.clone(), { roughness: 0.92, envMapIntensity: 0.35 }) : shell));
     // the seam where lid meets base, and the latches and handle on the treble side
     const seam = new THREE.ExtrudeGeometry(shape, { depth: 0.006, bevelEnabled: true, bevelThickness: 0, bevelSize: 0.021, bevelSegments: 1, curveSegments: 4 });
     seam.rotateX(-Math.PI / 2); g.add(at(new THREE.Mesh(seam, surface("rubber", "#050506")), 0, 0.072, 0));
@@ -2206,6 +2272,8 @@ export function dress(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera:
   // floor and the glass show the walls, the lights and the gear in front of them rather than a white box
   const bake = g.shadows === "off" ? 0 : ground(renderer, scene, group, def, high);
   const contact = contactOf(location.search), touched = g.shadows === "off" ? 0 : contacts(scene, group, def, spots, contact, high);
+  const feet = g.shadows === "off" ? "off" : footOf(location.search);
+  if (feet === "sink" || feet === "edge") sink(scene);
   // on low the generated room stays the reflection: baking this one renders the room six times and, at another size,
   // compiles every material a second time
   if (high) {
@@ -2302,7 +2370,7 @@ export function dress(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera:
       renderer.setSize(wpx, hpx, false);
       if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(wpx, hpx); }
     },
-    state: () => ({ quality, lights: lights.length + lamps.length + lampLights.length + 1, shadows: shadowers.length, post, tone: g.tone ? "aces" : "none", exposure: renderer.toneMappingExposure, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, fps, ground: bake, contact: { take: contact, spots: touched }, env: high ? "room" : "generated" }),
+    state: () => ({ quality, lights: lights.length + lamps.length + lampLights.length + 1, shadows: shadowers.length, post, tone: g.tone ? "aces" : "none", exposure: renderer.toneMappingExposure, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, fps, ground: bake, contact: { take: contact, spots: touched }, feet, env: high ? "room" : "generated" }),
   };
 }
 
