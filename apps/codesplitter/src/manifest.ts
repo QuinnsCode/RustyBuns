@@ -1,4 +1,4 @@
-// The manifest step: a package.json both sides changed merges by key, not by line. Imports only the guards.
+// The manifest step: a package.json both sides changed merges by key, not by line. Imports only the guards, by path.
 //
 // A line merge asks whenever two branches bump neighbouring dependencies or add scripts at one spot, though
 // the edits are independent keys. This reads the three files as JSON and merges each key on its own:
@@ -8,7 +8,8 @@
 //   - anything else both changed (a script, a field, an array) is not settled here, and the lines merge asks.
 // Null means "not mine to settle": unparseable, or a key it would have to guess on.
 
-import { arr, check, field, maybe, obj, rec, str, type Of } from "@rustybuns/util/guard";
+// By path, not the package name: scripts/ci-apps.ts reaches this through ester.ts before anything is installed.
+import { arr, check, field, maybe, obj, rec, str, type Of } from "../../../packages/util/src/guard.ts";
 
 const DEPS = new Set(["dependencies", "devDependencies", "peerDependencies", "optionalDependencies", "overrides", "resolutions"]);
 type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
