@@ -2,6 +2,8 @@
 // says whether it behaved like Cloudflare documents it. The same file runs on the edge and
 // on the local twins; src/suite.ts calls it from outside and compares.
 
+import { Sockets, type RoomCtx, type RoomSocket } from "@rustybuns/util/room";
+
 interface Stmt { bind(...v: unknown[]): Stmt; all(): Promise<{ results: unknown[] }>; first(col?: string): Promise<unknown>; run(): Promise<unknown> }
 interface Env {
   DB: { prepare(sql: string): Stmt; batch(s: Stmt[]): Promise<unknown[]>; exec(sql: string): Promise<unknown> };
@@ -10,12 +12,11 @@ interface Env {
   PROBE: { idFromName(n: string): unknown; get(id: unknown): { fetch(r: Request | string): Promise<Response> } };
   JOBS: { send(body: unknown): Promise<void> };
 }
-interface Socket { send(m: string): void; serializeAttachment(v: unknown): void; deserializeAttachment(): any }
-interface State {
+interface State extends RoomCtx {
   storage: { get<T>(k: string): Promise<T | undefined>; put(k: string, v: unknown): Promise<void>; delete(k: string): Promise<boolean> };
-  acceptWebSocket(ws: Socket): void;
 }
-declare const WebSocketPair: { new (): { 0: unknown; 1: Socket } };
+/** What the probe's socket keeps across messages: the n it joined with. */
+type Joined = { joined: string | null };
 
 export type Verdict = { ok: boolean; detail: string };
 /** A verdict read back from outside (src/suite.ts): anything else is a failed one that says what came. */
@@ -27,13 +28,11 @@ const nonce = () => crypto.randomUUID().slice(0, 8);
 
 /** One object per id: a counter, and a socket that keeps an attachment across messages. */
 export class Probe {
-  constructor(private ctx: State, private env: Env) {}
+  private sockets: Sockets<Joined>;
+  constructor(private ctx: State, private env: Env) { this.sockets = new Sockets(ctx); }
   async fetch(req: Request): Promise<Response> {
     if (req.headers.get("Upgrade") === "websocket") {
-      const pair = new WebSocketPair();
-      this.ctx.acceptWebSocket(pair[1]);
-      pair[1].serializeAttachment({ joined: new URL(req.url).searchParams.get("n") });
-      return new Response(null, { status: 101, webSocket: pair[0] } as ResponseInit);
+      return this.sockets.upgrade({ joined: new URL(req.url).searchParams.get("n") }).response;
     }
     if (new URL(req.url).pathname === "/big") {
       // Over the 2 MB value limit of a SQLite-backed object.
@@ -46,8 +45,8 @@ export class Probe {
     await this.ctx.storage.put("n", n);
     return Response.json({ n });
   }
-  webSocketMessage(ws: Socket, m: string | ArrayBuffer) {
-    ws.send(JSON.stringify({ echo: m, joined: ws.deserializeAttachment()?.joined }));
+  webSocketMessage(ws: RoomSocket, m: string | ArrayBuffer) {
+    this.sockets.send(ws, { echo: m, joined: this.sockets.who(ws)?.joined });
   }
   webSocketClose() {}
 }
