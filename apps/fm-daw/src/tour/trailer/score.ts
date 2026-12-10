@@ -38,28 +38,32 @@ if (NAMES.length > TRACKS) throw new Error(`trailer score: ${NAMES.length} track
 const KICK = NAMES.indexOf("kick") + 1;
 /** The growls' wub when it runs free, in the swell (LFO_SYNC 0): about one every seven seconds. */
 const FREE_WUB = 0.14;
+// Every part keeps to its own band (LOCUT and HICUT: 20 Hz * 2^(10 * x) from the bottom, the same from the top for
+// 1 - x), so nothing sits on top of anything else: the sub alone under 190 Hz, the growls 160 Hz to 4 kHz, the
+// pad, the stars and the stabs thinned to their tops, the rest left to the delay.
 const SOURCES: Record<TrackName, { sound?: string; kit?: string; gain: number; pan?: number; send?: number; set?: [number, number][] }> = {
-  kick: { kit: "Kick", gain: 0.78, send: 0 },
+  kick: { kit: "Kick", gain: 0.78, send: 0, set: [[P.HICUT, 0.3]] },
   // the rim: a clap tuned up and tight, thrown into the tape delay (its send jumps for the throws, SEND below)
-  rim: { kit: "Clap", gain: 0.3, pan: 0.05, send: 0.55 },
-  // the sub: a sine an octave down through the ladder, ducking under the kick
-  sub: { sound: "Sub", gain: 0.62, set: [[P.DUCK_FROM, KICK], [P.DUCK, 0.55]] },
-  // the growls: one wobble bass, one talking (vowel) growl, their LFOs slow and tempo-locked (a bar a wub at most),
-  // swept left and right by PAN lanes in opposite directions, folding harder as the cut goes on
-  growlL: { sound: "Wobble bass", gain: 0.3, send: 0.35, set: [[P.LFO_SYNC, 1], [P.LFO_RATE, FREE_WUB], [P.LFO_RETRIG, 0], [P.LFO_SHAPE, 0], [P.LFO_CUT, 0.2], [P.RES, 0.45], [P.CUTOFF, 0.3], [P.DRIVE, 0.2], [P.DUCK_FROM, KICK], [P.DUCK, 0.3]] },
-  growlR: { sound: "Talking growl", gain: 0.24, send: 0.4, set: [[P.LFO_SYNC, 1], [P.LFO_RATE, FREE_WUB], [P.LFO_RETRIG, 0], [P.LFO_SHAPE, 0], [P.LFO_CUT, 0.35], [P.DRIVE, 0.45], [P.DUCK_FROM, KICK], [P.DUCK, 0.3]] },
-  // the dub chord: one short stab now and then, nearly all of it in the delay
-  dub: { sound: "Dub chord", gain: 0.3, pan: -0.15, send: 0.9 },
-  // the cosmos: a flanged pad, held, its top end opening slowly
-  cosmos: { sound: "Jet pad", gain: 0.26, send: 0.75 },
+  rim: { kit: "Clap", gain: 0.3, pan: 0.05, send: 0.7, set: [[P.LOCUT, 0.35]] },
+  // the sub: a sine an octave down through the ladder, nothing above 190 Hz, ducking under the kick
+  sub: { sound: "Sub", gain: 0.62, set: [[P.HICUT, 0.68], [P.DUCK_FROM, KICK], [P.DUCK, 0.55]] },
+  // the growls: both through the vowel filter, so they talk, with high resonance, hard drive and a wavefolder for
+  // grit; their LFOs slow (a bar a wub at most) sweep the vowel "oo" to "ah"; swept left and right by PAN lanes in
+  // opposite directions, folding harder as the cut goes on, the low end left to the sub
+  growlL: { sound: "Wobble bass", gain: 0.3, send: 0.35, set: [[P.FILTER, 2], [P.LFO_SYNC, 1], [P.LFO_RATE, FREE_WUB], [P.LFO_RETRIG, 0], [P.LFO_SHAPE, 0], [P.LFO_CUT, 0.2], [P.RES, 0.7], [P.CUTOFF, 0.42], [P.DRIVE, 0.75], [P.SUB, 0], [P.LOCUT, 0.3], [P.HICUT, 0.22], [P.DUCK_FROM, KICK], [P.DUCK, 0.3]] },
+  growlR: { sound: "Talking growl", gain: 0.26, send: 0.4, set: [[P.LFO_SYNC, 1], [P.LFO_RATE, FREE_WUB], [P.LFO_RETRIG, 0], [P.LFO_SHAPE, 0], [P.LFO_CUT, 0.35], [P.RES, 0.78], [P.DRIVE, 0.9], [P.SUB, 0], [P.LOCUT, 0.35], [P.HICUT, 0.18], [P.DUCK_FROM, KICK], [P.DUCK, 0.3]] },
+  // the dub chord: one short stab now and then, a thin mid band, all of it in the delay
+  dub: { sound: "Dub chord", gain: 0.3, pan: -0.15, send: 1, set: [[P.LOCUT, 0.42], [P.HICUT, 0.3]] },
+  // the cosmos: a flanged pad, held, high up and thin, its top end opening slowly
+  cosmos: { sound: "Jet pad", gain: 0.42, send: 0.8, set: [[P.LOCUT, 0.45]] },
   // the stars: single bell notes, far apart, each somewhere else in the field
-  stars: { sound: "Tine piano", gain: 0.2, send: 0.9 },
+  stars: { sound: "Tine piano", gain: 0.3, send: 0.95, set: [[P.LOCUT, 0.55]] },
   // hand drums, a little left, in the room
-  bongo: { kit: "Tom", gain: 0.3, pan: -0.35, send: 0.5 },
+  bongo: { kit: "Tom", gain: 0.3, pan: -0.35, send: 0.6, set: [[P.LOCUT, 0.38]] },
   // white noise: an oscillator too low to hear under a full noise source, swept by the whooshes (WHOOSH below)
   noise: { sound: "Supersaw pad", gain: 0.24, send: 0.85, set: [[P.NOISE, 1], [P.NOISE_TONE, 1], [P.SUPER, 0], [P.LOCUT, 0.3], [P.LFO_CUT, 0], [P.CUTOFF, 0.3]] },
   // the cut-up voice rides here, as clips, deep in the delay
-  voice: { sound: "Supersaw pad", gain: 0.5, send: 0.8 },
+  voice: { sound: "Supersaw pad", gain: 0.5, send: 0.9, set: [[P.LOCUT, 0.4]] },
 };
 
 /**
@@ -164,14 +168,15 @@ export function score(cut: Cut): Project {
 
   for (let s = 0; s < end; s += 4) {
     const c = chordAt(s), bar = s / 4, d = depth(s);
-    // the cosmos: the chord held a bar, and over the title before anything else; wide over three octaves at the Event
-    if (s < (at[0]?.at ?? 0) || plays("cosmos", s)) {
-      const voicing = isWide(s) ? [c[0] - 12, c[0], c[2], c[1] + 12, c[0] + 24] : [c[0], c[1], c[2], c[0] + 12];
-      notes.cosmos.push(...voicing.map((m) => n(s, 3.95, m, 0.6)));
+    // the cosmos: three open notes held two bars (a bar at the Event, where the chords move faster), over the title
+    // before anything else; wider at the Event
+    if ((s < (at[0]?.at ?? 0) || plays("cosmos", s)) && (s % 8 === 0 || isWide(s))) {
+      const voicing = isWide(s) ? [c[0], c[2], c[1] + 12, c[0] + 24] : [c[0], c[2], c[1] + 12];
+      notes.cosmos.push(...voicing.map((m) => n(s, isWide(s) ? 3.95 : 7.9, m, 0.6)));
     }
-    // the stars: one or two a bar, somewhere in it, high, never on the grid
-    if (s < (at[0]?.at ?? 0) || plays("stars", s)) {
-      for (let k = 0; k < (jit(bar, 3) > 0.55 ? 2 : 1); k++) notes.stars.push(n(s + Math.floor(jit(bar, 11 + k) * 8) / 2 + 0.25 * k, 1.5, STARS[Math.floor(jit(bar, 5 + k) * STARS.length)]!, 0.5));
+    // the stars: one every other bar, somewhere in it, high, never on the grid, the delay doing the rest
+    if ((s < (at[0]?.at ?? 0) || plays("stars", s)) && bar % 2 === 0) {
+      notes.stars.push(n(s + Math.floor(jit(bar, 11) * 8) / 2, 1.5, STARS[Math.floor(jit(bar, 5) * STARS.length)]!, 0.5));
     }
     // the kick: a heartbeat on the one, half-time; every fourth bar a skip on the and of two; the swell has none
     if (plays("kick", s)) {
@@ -179,22 +184,22 @@ export function score(cut: Cut): Project {
       if (bar % 4 === 3) notes.kick.push(n(s + 1.5, 0.6, 33, 0.55));
       if (isWide(s) && s === wide!.at) notes.kick.push(n(s, 1.5, 26, 1));
     }
-    // the rim on the three: every other bar at first, every bar from the junction on
-    if (plays("rim", s) && (layerAt(s) >= 3 || bar % 2 === 1)) notes.rim.push(n(s + 2, 0.25, 66, 0.8));
-    // the sub: held at first, then a slow dub line (the one, a push before the three, the three), always the root
+    // the rim on the three: every other bar, every bar only at the Event; the delay fills the bar between
+    if (plays("rim", s) && (isWide(s) || bar % 2 === 1)) notes.rim.push(n(s + 2, 0.25, 66, 0.8));
+    // the sub: held at first, then a slow dub line (the one, the three), always the root
     if (plays("sub", s)) {
       const r = low(c);
       if (layerAt(s) < 3 || inSwell(s)) notes.sub.push(n(s, 3.9, r, 0.8));
-      else notes.sub.push(n(s, 1.4, r, 0.9), n(s + 1.75, 0.5, r, 0.6), n(s + 2.5, 1.3, bar % 2 ? r + 7 : r, 0.8));
+      else notes.sub.push(n(s, 1.6, r, 0.9), n(s + 2.5, 1.3, bar % 2 ? r + 7 : r, 0.8));
     }
     // the growls: call and answer across the field, each two bars on and two off, together in the swell and at the Event
     const half = Math.floor(bar / 2) % 2;
     if (plays("growlL", s) && (half === 0 || inSwell(s) || isWide(s) || !plays("growlR", s))) notes.growlL.push(n(s, 3.9, c[0] - 12, 0.85));
     if (plays("growlR", s) && (half === 1 || inSwell(s) || isWide(s))) notes.growlR.push(n(s, 3.9, c[0] - 12 + (inSwell(s) ? 7 : 0), 0.85));
-    // the dub chord: one stab every other bar on the and of two, the delay answering it
-    if (plays("dub", s) && bar % 2 === 0) notes.dub.push(...[c[0] + 12, c[1] + 12, c[2] + 12].map((m) => n(s + 1.5, 0.3, m, 0.75)));
-    // hand drums, from the pedal
-    if (plays("bongo", s)) notes.bongo.push(...BONGO(s, bar, 0.6 + 0.3 * d));
+    // the dub chord: one stab every four bars on the and of two, the delay answering it the whole way
+    if (plays("dub", s) && bar % 4 === 0) notes.dub.push(...[c[0] + 12, c[1] + 12, c[2] + 12].map((m) => n(s + 1.5, 0.3, m, 0.75)));
+    // hand drums, from the pedal, every other bar
+    if (plays("bongo", s) && bar % 2 === 0) notes.bongo.push(...BONGO(s, bar / 2, 0.6 + 0.3 * d));
   }
 
   // the end: one held D major in the cosmos, one star, a last kick and sub, and the growls falling away (bend below)
@@ -260,8 +265,8 @@ export function score(cut: Cut): Project {
       const f = through(b), dd = inSwell(b) ? 0.55 : isWide(b) ? 0.5 : 0.15 + 0.3 * f + 0.1 * depth(b);
       growlDepth.push([b, dd]);
       if (b % 8 === 0) jump(growlRate, b, inSwell(b) ? 0 : 1);
-      // the fold: none at first, harder down the cut, the most in the swell
-      fold.push([b, inSwell(b) ? 0.55 : 0.4 * depth(b)]);
+      // the fold: some grit from the start, harder down the cut, the most in the swell
+      fold.push([b, inSwell(b) ? 0.7 : 0.2 + 0.45 * depth(b)]);
       sendL.push([b, Math.min(0.85, SOURCES.growlL.send! + 0.45 * depth(b))]); sendR.push([b, Math.min(0.9, SOURCES.growlR.send! + 0.45 * depth(b))]);
     }
   }
@@ -320,5 +325,5 @@ export function score(cut: Cut): Project {
   });
   // a tail past the cut so the last chord rings out; a little swing so the groove sits back; deep in the space
   const bars = Math.ceil(beats / 4) + 2;
-  return { ...base, bpm: BPM, swing: 0.18, space: 0.82, squash: 0.1, bars, tracks };
+  return { ...base, bpm: BPM, swing: 0.18, space: 0.9, squash: 0.1, bars, tracks };
 }
