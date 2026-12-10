@@ -191,7 +191,9 @@ const DRIFT = 0.8; // rad/s the board falls toward downhill per unit of cross sl
 // curve's radius (2 x stroke / R) at any speed: a real mini ramp gives about a quarter per wall, a wide shallow bowl much less.
 const STROKE = 0.56 * 2 * BOARD.halfLen; // metres the legs straighten from a crouch (0.45 m on a 0.8 m board)
 const STROKE_RATE = STROKE / (1.4 * Math.sqrt((2 * BOARD.halfLen) / G)); // m/s: a stroke takes 0.4 s on a real board
-const LEG_PRESS = 2.5 * G; // m/s²: the most the legs can hold on top of the rider's own weight; the harder the floor presses, the slower they straighten (a muscle's force against its speed), down to not at all
+// (3 g on top of body weight is about 4 body weights in all: what a trained rider's legs push flat out in a squat. At 2.5 g a vert
+// ramp's bottom, where the curve's load also slows the wheels, pressed past it and no air was ever held)
+const LEG_PRESS = 3 * G; // m/s²: the most the legs can hold on top of the rider's own weight; the harder the floor presses, the slower they straighten (a muscle's force against its speed), down to not at all
 const LIGHT = 0.1 * G; // m/s²: with the floor pressing back less than this (flat ground, the top of a wall) the legs fold back into the crouch
 const PUMP = 0.6; // board: speed gained per radian the ground curves up ahead, as a share of speed, while pumping
 const WALL = 0.8; // radians: a rider this far up a curve who meets a sharper rise is on a wall, and flies off it
@@ -234,7 +236,10 @@ const LINK = 1.5; // a trick of a different kind from the last in the chain (gri
 export { grindKind, type GrindKind } from "./grinds.ts";
 // what slows a coasting board (Kogelbauer et al. 2024, the judge's coastDistance): rolling 0.016 g, and air 0.004 v² per metre for a
 // 0.8 m deck, Froude-scaled to this board (a bigger board's drag per metre is smaller by the length ratio), so a hill gives back what it would
-const ROLL = 0.016 * G; // m/s² the wheels lose rolling
+const ROLL = 0.016 * G; // m/s² the wheels lose rolling on flat ground; rolling resistance goes with the wheels' load, so it is this times the load in g
+// the most load a curve puts on the wheels, in g: dropping in from the coping of a round wall gives 3 g at the bottom (g + v²/R with v² = 2gR),
+// so a sharper reading is the height stencil straddling a kerb or a step's edge, not a curve the wheels ride
+const LOAD_MAX = 3;
 const DRAG = (0.004 * 0.8) / (2 * BOARD.halfLen); // per metre: the air's share, growing with the square of speed
 const MANUAL_MIN = 2; // m/s: slower than this and the board just drops back onto its wheels
 const MANUAL_POINTS = 150; // a second
@@ -699,8 +704,10 @@ function advance(s: State, inp: Input, level: Level): State {
     } else if (inp.throttle < 0 && s.speed > 0) s.speed += inp.throttle * tune.brake * DT;
     else if (foot && (inp.throttle > 0 ? s.speed < push : inp.throttle < 0 && s.speed > -push * 0.5)) s.speed += inp.throttle * (tune.accel + uphill(Math.sign(inp.throttle))) * DT;
     if (boosting) s.speed += BOOST * jetsOnFace(s.pitch * Math.sign(s.speed || 1)) * DT; // up a face the jets bleed off and let go, rather than fire it up into the sky
-    // past what pushing reaches (a downhill, or the jets let go) only the wheels and the air slow it, as when coasting
-    if (!boosting && (!inp.throttle || Math.abs(s.speed) > push)) s.speed -= Math.sign(s.speed) * Math.min(Math.abs(s.speed), (ROLL + DRAG * s.speed * s.speed) * DT);
+    // past what pushing reaches (a downhill, or the jets let go) only the wheels and the air slow it, as when coasting. The wheels lose
+    // more the harder they are pressed: the floor's tilt (cos) plus a curve's v²/R, 2 g at the bottom of a mini ramp, less over a crest
+    const tilt = Math.tan(s.pitch), load = clamp(1 / Math.sqrt(1 + tilt * tilt) + (s.speed * s.speed * curve) / (1 + tilt * tilt) ** 1.5 / G, 0, LOAD_MAX);
+    if (!boosting && (!inp.throttle || Math.abs(s.speed) > push)) s.speed -= Math.sign(s.speed) * Math.min(Math.abs(s.speed), (ROLL * load + DRAG * s.speed * s.speed) * DT);
     s.speed = clamp(s.speed, -top, top); // rolling back down a wall fakie is as fast as rolling down it forwards
     const dir = Math.sign(s.speed || 1);
     const [gx, gz] = gradient(level, s.x, s.z);

@@ -150,12 +150,12 @@
       "license": "citation"
     },
     "pipeDecay": {
-      "target": 0.83,
+      "target": 0.82,
       "tol": 0.06,
-      "unit": "peak height ratio, wall to next wall, no input, from half wall height",
+      "unit": "peak height ratio, wall to next wall over the first four walls, no input, from half wall height, in a round mini ramp with a transition radius of 3 board lengths",
       "weight": 6,
       "kind": "derived from cited mu",
-      "source": "mu 0.02 (Kogelbauer et al.) over the ~4.7 m real path between walls of the game's own pipe scaled to L: dh 0.094 m on a 0.55 m peak.",
+      "source": "mu 0.02 (Kogelbauer et al.: rolling 0.016 g + air 0.004 v^2 per m) integrated by scripts/judge/decay-target.ts for a point mass in a real mini ramp (2.4 m transition and wall, 2.5 m flat, 0.8 m board), the rolling share pressed by the wheel load (g cos + v^2/R, 2 g at the bottom from half a wall): 0.82 a wall. Without the curve's load 0.86; mu 0.012-0.025 gives 0.88-0.71. Since round 10 the ride is in the round mini ramp and not the game's wide shallow creek pipe, whose curves hardly load the wheels.",
       "license": "arXiv CC BY 4.0"
     },
     "pumpGain": {
