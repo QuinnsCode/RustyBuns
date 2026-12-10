@@ -266,12 +266,13 @@ test("transistors, JFETs, inductors, OTAs, LDRs and pots land on the textbook nu
   }
 });
 
+/** A tscircuit board's schematic: each component with its pins as [name, net] ("" for a pin left open). */
+const board = (comps: { name: string; ftype: string; pins: [string, string][]; [k: string]: unknown }[]): unknown[] => [...comps.flatMap(({ pins, ...c }, i) => [
+  { type: "source_component", source_component_id: `c${i}`, ...c },
+  ...pins.map(([name, net], k) => ({ type: "source_port", source_port_id: `c${i}p${k}`, source_component_id: `c${i}`, name, pin_number: k + 1, ...(net ? { subcircuit_connectivity_map_key: net } : {}) })),
+]), ...["IN", "OUT", "VCC", "B", "E", "gnd"].map((n) => ({ type: "source_net", name: n, is_ground: n === "gnd", subcircuit_connectivity_map_key: n }))];
+
 test("a board with a transistor, a coil, a pot and chips becomes those parts", () => {
-  // A tscircuit board's schematic: each component with its pins as [name, net].
-  const board = (comps: { name: string; ftype: string; pins: [string, string][]; [k: string]: unknown }[]): unknown[] => [...comps.flatMap(({ pins, ...c }, i) => [
-    { type: "source_component", source_component_id: `c${i}`, ...c },
-    ...pins.map(([name, net], k) => ({ type: "source_port", source_port_id: `c${i}p${k}`, source_component_id: `c${i}`, name, pin_number: k + 1, subcircuit_connectivity_map_key: net })),
-  ]), ...["IN", "OUT", "VCC", "B", "E", "gnd"].map((n) => ({ type: "source_net", name: n, is_ground: n === "gnd", subcircuit_connectivity_map_key: n }))];
   const r = (name: string, a: string, b: string, resistance: number) => ({ name, ftype: "simple_resistor", resistance, pins: [["pin1", a], ["pin2", b]] as [string, string][] });
   const drawn = boardToNetlist(board([
     { name: "C1", ftype: "simple_capacitor", capacitance: 1e-6, pins: [["pin1", "IN"], ["pin2", "B"]] },
@@ -295,6 +296,45 @@ test("a board with a transistor, a coil, a pot and chips becomes those parts", (
     { kind: "OTA", plus: "IN", minus: "gnd", out: "OUT", abc: "B" },
     { kind: "LDR", a: "OUT", b: "gnd", la: "B", lk: "gnd" },
   ]);
+});
+
+/** A BS170 common-source boost: 9 V, a 1M/470k gate divider, 2.2k drain, 470 Ω source bypassed by 100 µF. */
+const mosfetBoost: Netlist = { input: "in", output: "d", parts: [
+  { kind: "V", a: "vdd", b: "gnd", volts: 9 }, { kind: "C", a: "in", b: "g", farads: 1e-6 },
+  { kind: "R", a: "vdd", b: "g", ohms: 1e6 }, { kind: "R", a: "g", b: "gnd", ohms: 470e3 },
+  { kind: "R", a: "vdd", b: "d", ohms: 2.2e3 }, { kind: "R", a: "s", b: "gnd", ohms: 470 }, { kind: "C", a: "s", b: "gnd", farads: 100e-6 },
+  { kind: "MOSFET", d: "d", g: "g", s: "s", chip: "BS170" },
+] };
+
+/** One gate of a CD4069UB (or CD4049UB) drawn on a board: 9 V, 1 µF in, 1M from output back to input, the other five gates open. */
+const cmosGate = (part: string) => board([
+  { name: "C1", ftype: "simple_capacitor", capacitance: 1e-6, pins: [["pin1", "IN"], ["pin2", "G"]] },
+  { name: "R1", ftype: "simple_resistor", resistance: 1e6, pins: [["pin1", "G"], ["pin2", "OUT"]] },
+  { name: "U1", ftype: "simple_chip", manufacturer_part_number: part, pins: [["VDD", "VCC"], ["VSS", "gnd"], ["INA", "G"], ["OUTA", "OUT"], ...["B", "C", "D", "E", "F"].flatMap((u): [string, string][] => [[`IN${u}`, ""], [`OUT${u}`, ""]])] },
+]);
+
+test("a CMOS inverter drawn on a board plays as an amp, and a MOSFET boost lands on gm·Rd", () => {
+  const gate = boardToNetlist(cmosGate("CD4069UB"), { supplies: { VCC: 9 } });
+  expect(gate.parts.filter((p) => p.kind === "MOSFET").map((p) => p.kind === "MOSFET" && [p.d, p.g, p.s, p.p])).toEqual([["OUT", "G", "VCC", true], ["OUT", "G", "gnd", false]]);
+  const c = new Circuit(gate, 192000);
+  inRange("4069UB gate with 1M feedback on 9 V rests near half", c.settle(0), 4.3, 4.7);
+  inRange("and gains ×20 to ×30 at 1 kHz", gainDb(gate, 1000, 192000, 0.005), 20 * Math.log10(20), 20 * Math.log10(30));
+  // The 4049UB sinks far more than it sources, so it rests lower.
+  inRange("4049UB rests below half", new Circuit(boardToNetlist(cmosGate("CD4049UB"), { supplies: { VCC: 9 } }), 48000).settle(0), 2.5, 4);
+  expect(() => boardToNetlist(cmosGate("CD4069"), { supplies: { VCC: 9 } })).toThrow(/logic/);
+
+  // Common source: gm·(Rd ∥ ro), gm = 2√(β·Id), from where it rests (Id through the source resistor).
+  const b = new Circuit(mosfetBoost, 192000);
+  b.settle(0);
+  const id = b.volts("s") / 470, l = 1 + 0.01 * (b.volts("d") - b.volts("s")), gm = 2 * Math.sqrt(0.128 * id * l), ro = l / (0.01 * id);
+  inRange("BS170 biased past its 2.1 V threshold", b.volts("g") - b.volts("s"), 2.1, 3), inRange("and saturated", b.volts("d") - b.volts("s"), 2, 7);
+  const want = 20 * Math.log10(gm * ((2.2e3 * ro) / (2.2e3 + ro)));
+  inRange("BS170 boost: gm·(Rd ∥ ro)", gainDb(mosfetBoost, 1000), want - 0.1, want + 0.1);
+  // A P-channel BS250, the mirror image, conducts with its gate below its source.
+  const pch: Netlist = { input: "in", output: "d", parts: [{ kind: "R", a: "in", b: "d", ohms: 100 }, { kind: "V", a: "gnd", b: "g", volts: 5 }, { kind: "MOSFET", d: "d", g: "g", s: "gnd", chip: "BS250" }] };
+  const pc = new Circuit(pch, 48000);
+  pc.settle(-0.5);
+  inRange("BS250 on with vgs −5 V: a 6 Ω channel, 1/(2β·(5 − 2)), under the 100 Ω", (-0.5 - pc.volts("d")) / -100, 4.6e-3, 4.8e-3);
 });
 
 test("every rig stays finite, bounded and converged on a hot input", () => {
@@ -398,6 +438,7 @@ test("rust (wasm) plays every rig like ts, while the knobs turn, and scopes the 
     "brit with nothing on the jack": buildRig(AMPS[0], AMPS[0].knobs, undefined, { ...DEFAULT_ROOM, load: 0 }),
     "every new part": { inputVolts: 1, power: 0, cab: null, links: [{ net: everyPart(false) }] },
     "every new part, mirrored": { inputVolts: 1, power: 0, cab: null, links: [{ net: everyPart(true) }] },
+    "a 4069UB gate and a BS170 boost": { inputVolts: 1, power: 0, cab: null, links: [{ net: boardToNetlist(cmosGate("CD4069UB"), { supplies: { VCC: 9 } }) }, { net: mosfetBoost }] },
     // Driven into its rails, an LM308 slews (its input stage's tanh, a port only slow chips get).
     "an LM308 at ×101, slewing": { inputVolts: 1, power: 0, cab: null, links: [{ net: { input: "in", output: "out", parts: [
       { kind: "Opamp", plus: "in", minus: "fb", out: "out", chip: "LM308" },

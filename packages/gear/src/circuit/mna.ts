@@ -18,7 +18,7 @@
 // Sources: Ho, Ruehli & Brennan (1975) for MNA; Nagel's SPICE2 thesis (1975)
 // for the junction limiting (pnjlim); Koren (1996) for the triode plate
 // current; Cohen & Helie (2010) for the triode grid current; Ebers & Moll (1954)
-// for the BJT; Shichman & Hodges (1968) for the JFET; the OTA is the bipolar
+// for the BJT; Shichman & Hodges (1968) for the JFET and the MOSFET; the OTA is the bipolar
 // differential pair's textbook law, Iabc·tanh(vd/2VT).
 
 /** One part. Node names are free text; "gnd" (or "GND", "0") is ground. */
@@ -63,6 +63,12 @@ export type Part =
    * pinch-off voltage (default 2 V), `idss` the drain current at vgs = 0 (3 mA).
    */
   | { kind: "JFET"; d: string; g: string; s: string; p?: boolean; idss?: number; vp?: number; lambda?: number }
+  /**
+   * An enhancement MOSFET (square law with λ and a triode region): N-channel unless `p`. Its gate draws no current.
+   * Past the overdrive it carries `beta`·(vgs − `vth`)²·(1 + λ·vds). `chip` (`MOSFETS`) gives the defaults
+   * and the channel; with none it is a BS170, or a BS250 with `p`. No body diode.
+   */
+  | { kind: "MOSFET"; d: string; g: string; s: string; p?: boolean; chip?: MosfetChip; beta?: number; vth?: number; lambda?: number }
   /** A pot, `a` to wiper `w` to `b`: `at` (0 to 1, default 0.5) is the wiper's travel from `a`. `Circuit.setPot` turns it. */
   | { kind: "Pot"; a: string; w: string; b: string; ohms: number; at?: number; taper?: Taper }
   /**
@@ -125,6 +131,39 @@ export type OpampChip = keyof typeof OPAMPS;
 /** An op-amp part number the solver has a model for. */
 export const isOpampChip = (mpn: string | undefined): mpn is OpampChip => mpn !== undefined && Object.hasOwn(OPAMPS, mpn);
 const OPAMP_R0 = 1e6;
+/**
+ * MOSFETs by part number: `beta` (A/V², Id = beta·(vgs − vth)² in saturation) from the datasheet's typical forward
+ * transconductance (gfs² = 4·beta·Id), `vth` its typical threshold (a size; a P-channel's is negative on the sheet).
+ * BS170 and 2N7000: gfs 320 mS at 200 mA, vth 2.1 V. BS250: gfs 150 mS at 200 mA, vth 2 V (1 to 3.5).
+ */
+export const MOSFETS = {
+  BS170: { beta: 0.128, vth: 2.1, lambda: 0.01, p: false },
+  "2N7000": { beta: 0.128, vth: 2.1, lambda: 0.01, p: false },
+  BS250: { beta: 0.028, vth: 2, lambda: 0.01, p: true },
+} satisfies Record<string, { beta: number; vth: number; lambda: number; p: boolean }>;
+export type MosfetChip = keyof typeof MOSFETS;
+/** A MOSFET part number the solver has a model for. */
+export const isMosfetChip = (mpn: string | undefined): mpn is MosfetChip => mpn !== undefined && Object.hasOwn(MOSFETS, mpn);
+/** A MOSFET's constants, half of a CMOS inverter. */
+export interface MosfetModel { beta: number; vth: number; lambda: number }
+/**
+ * Unbuffered CMOS hex inverters (CD4069UB, CD4049UB) as linear amps: each gate is one P and one N MOSFET between VDD
+ * and VSS, drains on the output. `beta` comes from the datasheet's typical output current at VDD = 10 V with the
+ * output 0.5 V off its rail (4069UB: 2.6 mA either way; 4049UB: about 10 mA sinking, 1.3 mA sourcing, so it rests
+ * below half the supply); `vth` 1.5 V; λ is fitted so a gate with 1M feedback on 9 V gains about ×25 at its rest,
+ * the open-loop gain the CMOS-amp application notes give. A buffered CD4049 or CD4069 (three stages) is logic.
+ */
+export const CMOS_INVERTERS = {
+  CD4069UB: { n: { beta: 3.1e-4, vth: 1.5, lambda: 0.027 }, p: { beta: 3.1e-4, vth: 1.5, lambda: 0.027 } },
+  CD4049UB: { n: { beta: 1.2e-3, vth: 1.5, lambda: 0.027 }, p: { beta: 1.6e-4, vth: 1.5, lambda: 0.027 } },
+} satisfies Record<string, { n: MosfetModel; p: MosfetModel }>;
+export type CmosInverterChip = keyof typeof CMOS_INVERTERS;
+export const isCmosInverterChip = (mpn: string | undefined): mpn is CmosInverterChip => mpn !== undefined && Object.hasOwn(CMOS_INVERTERS, mpn);
+/** A MOSFET part's constants and channel, defaults filled in. */
+function mosfet(p: Extract<Part, { kind: "MOSFET" }>): MosfetModel & { p: boolean } {
+  const d = MOSFETS[p.chip ?? (p.p ? "BS250" : "BS170")];
+  return { beta: p.beta ?? d.beta, vth: Math.abs(p.vth ?? d.vth), lambda: p.lambda ?? d.lambda, p: p.p ?? d.p };
+}
 // 12AX7 (Koren): amplification, exponent, and fitted constants.
 /** Koren's constants for each tube: amplification, exponent, and the fitted kg1, kp, kvb. */
 export const TUBES = {
@@ -179,7 +218,7 @@ function legs(p: Part, opamp: number): string[] {
     case "Opamp": return [p.plus, p.minus, p.out, `~${opamp}`];
     case "Triode": return [p.p, p.g, p.k];
     case "BJT": return [p.c, p.b, p.e];
-    case "JFET": return [p.d, p.g, p.s];
+    case "JFET": case "MOSFET": return [p.d, p.g, p.s];
     case "Pot": return [p.a, p.w, p.b];
     case "LDR": return [p.a, p.b, p.la, p.lk];
     case "OTA": return [p.plus, p.minus, p.out, p.abc];
@@ -203,6 +242,7 @@ function values(p: Part): [number, number[], number] {
     case "OTA": return [11, [], 0];
     case "VarR": return [12, [p.hi, p.lo], 0];
     case "I": return [13, [p.amps], 0];
+    case "MOSFET": { const q = mosfet(p); return [14, [q.beta, q.vth, q.lambda], q.p ? 1 : 0]; }
   }
 }
 
@@ -338,6 +378,8 @@ export class Circuit {
   private bjts: { be: number; bc: number; is: number; bf: number; br: number; leak: number }[] = [];
   /** JFETs, N-wise: \`ds\` carries the drain current, \`gs\` is the gate junction (and reads vgs). */
   private jfets: { ds: number; gs: number; beta: number; vp: number; lambda: number }[] = [];
+  /** MOSFETs ride on `jfets` (the same square law, with vp = −vth); their gate ports carry nothing. */
+  private gates: number[] = [];
   /** OTAs: \`vd\` reads the inputs, \`abc\` is the bias junction, \`out\` pushes the output current. */
   private otas: { vd: number; abc: number; out: number }[] = [];
   private slews: { vd: number; out: number; gm: number; imax: number }[] = [];
@@ -484,6 +526,11 @@ export class Circuit {
         const gs = pch ? diode(src, gate, 0, JUNCTION_IS, 1) : diode(gate, src, 0, JUNCTION_IS, 1);
         const ds = pch ? port(src, dr, 0) : port(dr, src, 0);
         this.jfets.push({ ds, gs, beta: v[0] / (v[1] * v[1]), vp: v[1], lambda: v[2] });
+      } else if (p.kind === "MOSFET") {
+        const [dr, gate, src] = [a, b, c], pch = values(p)[2] === 1;
+        const gs = pch ? port(src, gate, 0) : port(gate, src, 0), ds = pch ? port(src, dr, 0) : port(dr, src, 0);
+        this.gates.push(gs);
+        this.jfets.push({ ds, gs, beta: v[0], vp: -v[1], lambda: v[2] });
       } else if (p.kind === "Pot") {
         const [ohms, at, tp] = v, t = taper(tp, at);
         const r1 = moving(a, b, 1 / Math.max(ohms * t, 1)), r2 = moving(b, c, 1 / Math.max(ohms * (1 - t), 1));
@@ -634,6 +681,7 @@ export class Circuit {
       J[f.ds * K + f.ds] = (rev ? dg + dd : dd) + GMIN;
       J[f.ds * K + f.gs] = rev ? -dg : dg;
     }
+    for (const g of this.gates) i[g] = 0;
     for (const o of this.otas) {
       // The bias junction's current (computed with the diodes above) sets the transconductance.
       const ib = i[o.abc], iabc = ib > 0 ? ib : 0, th = Math.tanh(v[o.vd] / (2 * VT));

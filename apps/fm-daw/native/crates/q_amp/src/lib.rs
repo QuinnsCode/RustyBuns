@@ -18,6 +18,7 @@
 //!   6 L: a b, henries wire-ohms     7 BJT: c b e, is bf br leak, flag pnp
 //!   8 JFET: d g s, idss vp lambda, flag p-channel    9 Pot: a w b, ohms at taper
 //!   10 LDR: a b la lk, dark lit rise fall lamp       11 OTA: plus minus out abc
+//!   14 MOSFET: d g s, beta vth lambda, flag p-channel (12 VarR and 13 I are TypeScript's only)
 //!
 //! Without the `std` feature it is `no_std` (with `libm`): it still needs `alloc`, as a circuit's
 //! size is only known from its netlist.
