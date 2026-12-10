@@ -486,7 +486,84 @@ const TWOS: Record<string, Biped> = {
   "lizard-man": "birdleg", rougarou: "birdleg", tikbalang: "birdleg", krampus: "birdleg", kallikantzaros: "birdleg",
 };
 export function bipedOf(id: string): Biped | null { return TWOS[id] ?? null; }
-function kindOf(id: string) { const q = quadOf(id), b = bipedOf(id); return q ? QUADS[q] : b ? BIPEDS[b] : null; }
+/** The winged kinds (#7352), each after a public-domain motion study: how its wings beat in flight, and how it walks,
+ * stands, strikes and falls on the ground. `Flap`: `beat`, the stroke's rate, times the plain one; `sweep`, how far the
+ * tips travel up and down, times the plain; `fold`, how far the wings draw in on the upstroke (of their span); `heave`,
+ * how far each downstroke lifts the body, times the plain.
+ * - bat (the bat and the pterosaur; Muybridge shot no bat, so his pigeon, plate 755, is the nearest): quick, deep strokes,
+ *   the membrane folded close on the way up; on the ground it crawls hunched on folded wings.
+ * - bird (Muybridge's pigeon and cockatoo, plates 755 to 762): a long, strong downstroke, the wing half folded coming up;
+ *   on the ground it strides pitched forward, the head carried level, and rears up to kick or peck.
+ * - soarer (Muybridge's vulture, plates 765 to 768): slow, wide beats that hardly fold, a heavy heave each stroke; on the ground it
+ *   lumbers, rolling onto each foot. */
+export interface Flap { beat: number; sweep: number; fold: number; heave: number }
+const FLAP: Flap = { beat: 1, sweep: 1, fold: 0.22, heave: 1 };
+export type Winged = "bat" | "bird" | "soarer";
+export const WINGED: Record<Winged, { flap: Flap; gait: Gait; idle: Idle; strike: Strike; hit: Hit }> = {
+  // a bat drops on its prey off a short rise and is knocked about like any light body
+  bat: { flap: { beat: 1.2, sweep: 1.1, fold: 0.45, heave: 0.9 },
+    gait: { ...GAIT, bob: 0.025, roll: 0.08, stride: 0.75, hunch: 0.16, crouch: 0.06, shoulder: 0.05, arms: 0.1, reach: 0.2 }, idle: { breath: 1.3, shift: 0.006, crouch: 0.05 },
+    strike: { coil: 1.3, rear: 0.2, reach: 1.2, twist: 0.8, follow: 1.1, tail: 0.06 }, hit: { flinch: 1.2, shove: 1.3, sink: 1, land: 1.2, rise: 0.2 } },
+  // a bird rears back on its legs and kicks or pecks forward, the tail fanning to balance it
+  bird: { flap: { beat: 1, sweep: 1, fold: 0.3, heave: 1 },
+    gait: { ...GAIT, bob: 0.02, roll: 0.03, stride: 1.1, hunch: 0.1, crouch: 0.03, shoulder: 0.02 }, idle: { breath: 1.1, shift: 0.004, crouch: 0.02 },
+    strike: { coil: 0.9, rear: 0.25, reach: 1.15, twist: 0.6, follow: 1.1, tail: 0.07 }, hit: { flinch: 1.2, shove: 1.1, sink: 0.8, land: 1, rise: 0.22 } },
+  // a great bird gathers slow and comes down with its whole weight behind the blow; a blow hardly shifts it
+  soarer: { flap: { beat: 0.55, sweep: 0.85, fold: 0.12, heave: 1.3 },
+    gait: { ...GAIT, bob: 0.02, roll: 0.1, stride: 0.85, hunch: 0.08, crouch: 0.03, shoulder: 0.03 }, idle: { breath: 1.4, shift: 0.015, crouch: 0.02 },
+    strike: { coil: 1.2, rear: 0.3, reach: 1, twist: 0.6, follow: 1.3, tail: 0.05 }, hit: { flinch: 0.7, shove: 0.6, sink: 0.8, land: 1.4, rise: 0.4 } },
+};
+/** Each winged beast's kind, by the wings its legend gives it. The wolpertinger bounds like a hare on the ground. */
+const WINGS: Record<string, Winged> = {
+  kongamato: "bat", ropen: "bat", sasabonsam: "bat", "jersey-devil": "bat", mothman: "bat",
+  tengu: "bird", snallygaster: "bird", wolpertinger: "bird",
+  roc: "soarer",
+};
+export function wingedOf(id: string): Winged | null { return WINGS[id] ?? null; }
+export function flapOf(id: string): Flap { const w = wingedOf(id); return w ? WINGED[w].flap : FLAP; }
+/** The legless kinds (#7352): with no feet to step, the body itself travels, on a clock run by the ground it covers.
+ * `Crawl`: `length`, the ground one wave covers (of the height); `wave`, how far the head and tail swing side to side
+ * against each other (of the height); `twist`, how far the body yaws with the wave (radians); `surge`, how far it
+ * stretches long and bunches short (of its length); `lift`, how far the bunched part humps up (of the height).
+ * - serpentine (a grass snake's lateral undulation): waves run back down the body, head and tail swinging across
+ *   each other, never bunching.
+ * - concertina (a snake in a narrow run): the body draws up into folds behind the head, then the head reaches out ahead
+ *   while the folds hold; little sway.
+ * - worm (an earthworm's push): rings of the body squeeze long and thin, then bunch short and fat, one after another;
+ *   no sway at all. */
+export interface Crawl { length: number; wave: number; twist: number; surge: number; lift: number }
+export type Legless = "serpentine" | "concertina" | "worm";
+export const LEGLESS: Record<Legless, { crawl: Crawl; gait: Gait; idle: Idle; strike: Strike; hit: Hit }> = {
+  // a snake draws its head back into an S and shoots it out, long, then gathers again
+  serpentine: { crawl: { length: 0.9, wave: 0.12, twist: 0.14, surge: 0, lift: 0 },
+    gait: { ...GAIT, bob: 0, roll: 0.02, sink: 0, stride: 1, crouch: 0.02 }, idle: { breath: 0.8, shift: 0.01, crouch: 0.02 },
+    strike: { coil: 1.6, rear: 0.18, reach: 1.5, twist: 1.4, follow: 1, tail: 0.12 }, hit: { flinch: 0.8, shove: 1, sink: 1.2, land: 1.2, rise: 0.3 } },
+  // a heavy serpent bunches and throws its front forward with the folds behind it
+  concertina: { crawl: { length: 0.6, wave: 0.04, twist: 0.04, surge: 0.1, lift: 0.025 },
+    gait: { ...GAIT, bob: 0, roll: 0.02, sink: 0, stride: 1, crouch: 0.02 }, idle: { breath: 1, shift: 0.006, crouch: 0.02 },
+    strike: { coil: 1.4, rear: 0.12, reach: 1.3, twist: 0.8, follow: 1.2, tail: 0.1 }, hit: { flinch: 0.7, shove: 0.8, sink: 1.2, land: 1.3, rise: 0.4 } },
+  // a worm squeezes itself short and drives its whole length at the blow; struck, it bunches up
+  worm: { crawl: { length: 0.5, wave: 0, twist: 0, surge: 0.14, lift: 0.03 },
+    gait: { ...GAIT, bob: 0, roll: 0, sink: 0, stride: 1 }, idle: { breath: 1.4, shift: 0, crouch: 0 },
+    strike: { coil: 1.8, rear: 0.05, reach: 1.2, twist: 0.3, follow: 1.1, tail: 0.04 }, hit: { flinch: 0.6, shove: 0.9, sink: 1.4, land: 1.5, rise: 0.35 } },
+};
+/** Each legless beast's kind. The Flatwoods monster glides in its skirt, swelling long and drawing in the way a worm pushes, with no sway. */
+const NOLEGS: Record<string, Legless> = {
+  "hoop-snake": "serpentine", imugi: "serpentine", boitata: "serpentine",
+  "lambton-worm": "concertina",
+  "olgoi-khorkhoi": "worm", "flatwoods-monster": "worm",
+};
+export function leglessOf(id: string): Legless | null { return NOLEGS[id] ?? null; }
+export function crawlOf(id: string): Crawl | null { const l = leglessOf(id); return l ? LEGLESS[l].crawl : null; }
+/** The six-legged kind (#7352), after an insect's walk: three feet down at a time (the front and hind on one side, the
+ * middle on the other; a spider's legs go in the same alternating sets), the body carried level and low, hardly bobbing; it rears up on its hind feet to strike. */
+const SIX = { gait: { ...GAIT, bob: 0.01, roll: 0.02, sink: 0.04, stride: 0.9, hunch: 0.02, crouch: 0.04 }, idle: { breath: 0.9, shift: 0, crouch: 0.03 },
+  strike: { coil: 1.2, rear: 0.22, reach: 1.1, twist: 0.7, follow: 1.1, tail: 0.04 }, hit: { flinch: 0.8, shove: 0.8, sink: 1.1, land: 1.1, rise: 0.3 } };
+const SIXES = new Set(["ushi-oni"]);
+function kindOf(id: string) {
+  const q = quadOf(id), b = bipedOf(id), w = wingedOf(id), l = leglessOf(id);
+  return q ? QUADS[q] : b ? BIPEDS[b] : w ? WINGED[w] : l ? LEGLESS[l] : SIXES.has(id) ? SIX : null;
+}
 /** Who walks their own way; the rest walk the plain way. The agropelter's arms are rubber hoses on purpose (the owner, #7198). */
 /** A hare's bound (#7291, Muybridge's rabbit): each step a hop, the back arched over the hinds, the body hardly rolling. */
 const HARE: Gait = { ...GAIT, bob: 0.08, roll: 0.02, sink: 0.05, stride: 1.2, hunch: 0.06, crouch: 0.04 };
@@ -587,6 +664,12 @@ export class Puppet {
   private readonly strike: Strike;
   private readonly hit: Hit;
   private readonly bound: boolean;
+  /** How its wings beat in flight; how a legless body crawls (null on legs), the crawl's clock (0 to 1, run by the ground
+   * covered) and how far the body is stretched long by it this frame. */
+  private readonly flap: Flap;
+  private readonly crawl: Crawl | null;
+  private crawlT = 0;
+  private stretch = 0;
   /** The tail's follow-through: a loose spring chasing the strike (less the wind-up), so it lags, overshoots, swings back. */
   private tailS = 0;
   private tailV = 0;
@@ -670,6 +753,8 @@ export class Puppet {
     this.strike = strikeOf(model.name);
     this.hit = hitOf(model.name);
     this.bound = bounds(model.name);
+    this.flap = flapOf(model.name);
+    this.crawl = crawlOf(model.name);
     // Fit the hurtbox: as tall as the body says, and no wider than the ring it fights in.
     this.radius = b.radius;
     this.scale = Math.min(b.height / sheet.height, (b.radius * 4) / sheet.extent);
@@ -794,7 +879,13 @@ export class Puppet {
       const right = ft.home.z > midZ ? 2 : 0;
       if (this.feet.length === 4) ft.place = right + (byX.indexOf(ft) < 2 ? 1 : 0);
       else if (this.feet.length === 2) ft.place = right;
-      else ft.place = (byX.indexOf(ft) + (right ? 1 : 0)) % 2 ? -2 : -1;
+      else {
+        // any other number: two alternating sets, by each foot's row along its own side, the rows alternating down the
+        // side and the sides across each row (#7352), so six feet go as an insect's two tripods, front and hind on one
+        // side with the middle on the other. Ranked over all the feet, both of a front pair could fall in one set.
+        const row = byX.filter((o) => (o.home.z > midZ) === (ft.home.z > midZ)).indexOf(ft);
+        ft.place = (row + (right ? 1 : 0)) % 2 ? -2 : -1;
+      }
     }
   }
 
@@ -943,7 +1034,7 @@ export class Puppet {
       sway -= Math.sign(ft.home.z - this.rest.z) * lift;
     }
     const pace = Math.min(1, speed / 3);
-    const G = this.gait;
+    const G = this.gait, F = this.flap;
     sway = Math.max(-1, Math.min(1, sway));
     roll += sway * G.roll * pace * (0.4 + 0.6 * this.upright);
     // an ape's walk: pitched forward over its arms, the shoulders rolling against the hips with each step
@@ -956,6 +1047,19 @@ export class Puppet {
     this.idleT = (this.idleT + dt) % SHIFT_PERIOD;
     roll += Math.sin((this.idleT / SHIFT_PERIOD) * Math.PI * 2) * this.idle.shift * still;
     dip += this.idle.crouch * still;
+    // a legless body crawls (#7352): no feet to step, so the body itself moves on a clock run by the ground it covers, a
+    // wave swinging the head and tail across each other and yawing the body, or the length stretching and bunching with
+    // the bunched part humped up
+    const C = this.crawl;
+    const crawling = C ? Math.min(1, speed / (0.6 * h * s)) : 0;
+    this.stretch = 0;
+    if (C && grounded) {
+      this.crawlT = (this.crawlT + (speed * dt) / (C.length * h * s)) % 1;
+      const w = Math.sin(this.crawlT * Math.PI * 2);
+      twist += w * C.twist * crawling;
+      this.stretch = w * C.surge * crawling;
+      dip -= Math.max(0, -w) * C.lift * crawling;
+    }
     this.walk = walking; this.sway = sway;
     if (stunK) roll += Math.sin(tick * 1.7) * 0.07 * stunK;
     // landing: the harder the fall, the deeper the squash, springing back up
@@ -973,7 +1077,7 @@ export class Puppet {
       // the torso follows the flight path: a climb lifts the chest, a dive drops it, and each stroke rocks the
       // body (the heave below is its bob), so it dips at the bottom of the stroke and rises over the top
       pitch += Math.max(-1, Math.min(1, f.vel.y / 8)) * 0.16;
-      pitch -= Math.sin(tick * 0.32) * (0.05 + 0.05 * this.upright);
+      pitch -= Math.sin(this.stroke(tick)) * (0.05 + 0.05 * this.upright) * F.heave;
     }
     // contact: a fresh hit (stun jumps up) squashes the body along the blow, then it springs back past rest
     if (f.stun > this.prevStun + 1) { this.joltV = -9; this.blowV = -(3 + 5 * Math.min(1, (f.stun - this.prevStun) / 22)); this.snapV = 30 + 20 * Math.min(1, (f.stun - this.prevStun) / 22); }
@@ -1032,7 +1136,8 @@ export class Puppet {
     this.sec.step(dt);
     const br = this.sec.breath() * this.sec.depth * this.idle.breath;   // the chest swells and settles
     const bl = this.blow * 0.3;
-    this.pivot.scale.set(1 + sq * 0.5 + br * 0.5 + bl, 1 - sq + br - bl * 0.5, 1 + sq * 0.5 + br * 0.5 - bl * 0.5);
+    const st = this.stretch;   // a crawl's stretch: long and thin, then short and fat
+    this.pivot.scale.set(1 + sq * 0.5 + br * 0.5 + bl + st, 1 - sq + br - bl * 0.5 - st * 0.5, 1 + sq * 0.5 + br * 0.5 - bl * 0.5 - st * 0.5);
     // the curl: the same blow folds the spine around where it struck, hips punched back, chest hunched over it, head
     // and tail whipped forward into a C; the rebound's stretch then uncurls it. It rides the blow's spring directly
     // (not the lean's), so it lands on the hit's frame instead of easing in behind the flash. When the spring swings
@@ -1187,7 +1292,7 @@ export class Puppet {
       for (const ft of this.feet) {
         // rising off a jump the legs tuck up under the body; falling, they reach down for the ground
         const tuck = f.vel.y > 0 ? Math.min(1, f.vel.y / 6) : 0, reach = f.vel.y < 0 ? Math.min(1, -f.vel.y / 8) : 0;
-        this.tmp.copy(ft.home).setY(-0.03 * h + (upward ? k * 0.08 * h : 0) + (f.flying ? 0.05 * h - Math.sin(tick * 0.32 - 1.1) * 0.035 * h : tuck * 0.14 * h - reach * 0.04 * h));
+        this.tmp.copy(ft.home).setY(-0.03 * h + (upward ? k * 0.08 * h : 0) + (f.flying ? 0.05 * h - Math.sin(this.stroke(tick) - 1.1) * 0.035 * F.heave * h : tuck * 0.14 * h - reach * 0.04 * h));
         this.tmp.x += (this.rest.x - ft.home.x) * tuck * 0.3;
         if (f.flying) this.tmp.x -= this.upright * 0.1 * h;   // the legs trail the lean
         this.tmp2.set(f.vel.x, 0, f.vel.z).applyMatrix4(this.inv.clone().setPosition(0, 0, 0)).multiplyScalar(-0.02 * h * s);
@@ -1203,13 +1308,14 @@ export class Puppet {
     const bodyY = Math.sin(tick * 0.08) * 0.012 * h, airborne = !f.onGround && !hanging;
     // flying, each downstroke lifts the body and it sinks on the upstroke (the wings stroke from the shoulders, so
     // they ride it); the hanging legs trail the heave a beat late, set just above
-    const heave = f.flying ? -Math.sin(tick * 0.32) * 0.05 * h : 0;
+    const heave = f.flying ? -Math.sin(this.stroke(tick)) * 0.05 * F.heave * h : 0;
     if (hold) for (const [wi, w] of this.wings.entries()) {
       // flying: a full stroke, fast and wide going down, folded in on the way up, sweeping forward with the
       // downstroke; in a jump, spread to glide with a lazy flap; on the ground, folded in and breathing
-      const ph = tick * 0.32, down = Math.sin(ph);
+      const ph = this.stroke(tick), down = Math.sin(ph);
       let y: number, spread: number, x = 0;
-      if (f.flying) { y = (down * 0.3 + 0.06) * h; spread = 1 - Math.max(0, Math.cos(ph)) * 0.22; x = -Math.cos(ph) * 0.06 * h; }
+      // its kind's stroke (#7352): how fast, how far the tips travel, how far the wings draw in coming up
+      if (f.flying) { y = (down * 0.3 * F.sweep + 0.06) * h; spread = 1 - Math.max(0, Math.cos(ph)) * F.fold; x = -Math.cos(ph) * 0.06 * F.sweep * h; }
       else if (airborne) { y = (0.1 + Math.sin(tick * 0.14) * 0.08) * h; spread = 1.08; }
       else { y = 0.04 * h + bodyY; spread = 0.78 + Math.sin(tick * 0.05) * 0.02; }
       if (forward) y += (wind * 0.25 - k * 0.3) * h;
@@ -1309,7 +1415,7 @@ export class Puppet {
     // the head's thrust stops at the contact line too, past whatever the hips already took of it
     if (room < Infinity) this.look.x = Math.min(this.look.x, Math.max(0, room - rx));
     // moving, the body swings side to side through the stride: head one way, tail the other
-    const snake = grounded ? Math.sin(tick * (0.11 + run * 0.08)) * Math.min(1, speed / 2) : 0;
+    const snake = !grounded ? 0 : C ? Math.sin(this.crawlT * Math.PI * 2 + 1.2) * crawling * (C.wave / 0.07) : Math.sin(tick * (0.11 + run * 0.08)) * Math.min(1, speed / 2);
     // the head steadies against the stride, and standing it glances about now and then
     this.look.y -= bob * 0.6;
     if (grounded && !pose && f.state === "free") { this.look.z += Math.sin(tick * 0.019) * Math.sin(tick * 0.007) * 0.06 * h * (1 - run); this.look.y += Math.sin(tick * 0.027) * 0.015 * h; }
@@ -1513,6 +1619,8 @@ export class Puppet {
   rootWorld(): THREE.Vector3 { return new THREE.Vector3(...this.ik.worldPosition(0)).applyMatrix4(this.inner.matrixWorld); }
 
   /** How far a foot is left behind before it steps, in the world: a sprint lengthens the stride, like a gallop. */
+  /** The wingbeat's phase at a tick, at its kind's rate. */
+  private stroke(tick: number) { return tick * 0.32 * this.flap.beat; }
   stride(speed = 0) { return STEP * this.gait.stride * this.beast.sheet.height * this.scale * Math.min(2.5, 1 + speed / 3); }
   /** How tall it is drawn, in metres. */
   get tall() { return this.beast.sheet.height * this.scale; }
