@@ -110,6 +110,7 @@ import { execCommand, fromDisk, toDisk, type Exec } from "./agent-run.ts";
 import { CLAUDE_TOOLS, FIX_HARNESSES, harnessCommand, type Command, type Harness } from "./harness.ts";
 import { hitsFor } from "./watch.ts";
 import { isLockfile, LOCK_PM } from "./lockfiles.ts";
+import { manifestOf } from "./manifest.ts";
 import { deployUpdates, settings as deploySettings, type AutoDeploy } from "./deploy.ts";
 import { hostedWhy, keysInfo } from "./deploy-keys.ts";
 import { previewAnswer } from "./preview.ts";
@@ -703,13 +704,13 @@ async function inClone<T>(remote: string, files: Record<string, string>, depth: 
 async function runTests(run: Run, repo: string, files: Record<string, string>, pm: PM, installed: string, only?: string[]) {
   const { existsSync, readFileSync } = await import("node:fs");
   const { join } = await import("node:path");
-  const pkg = JSON.parse(files["package.json"] ?? readFileSync(join(repo, "package.json"), "utf8"));
+  const scripts = manifestOf(files["package.json"] ?? readFileSync(join(repo, "package.json"), "utf8"))?.scripts, test = scripts?.test;
   // A merge's try (`only`) falls back to the build script where there are no tests (#1401).
-  const script = pkg.scripts?.test ? "test" : only?.length && pkg.scripts?.build ? "build" : null;
+  const script = test ? "test" : only?.length && scripts?.build ? "build" : null;
   if (!script) return { ok: true, out: installed + "\n(no test script)" };
   if (script === "build") { const b = await run([pm, "run", "build"]); return { ok: b.code === 0, out: b.out }; }
   const tracked = only?.length ? (await run(["git", "ls-files"])).out.split("\n").slice(1).filter(Boolean) : [];
-  const scoped = scopedTest(pkg.scripts.test, only, tracked);
+  const scoped = test ? scopedTest(test, only, tracked) : null;
   if (scoped && (scoped[0] === "bun" || existsSync(join(repo, scoped[0]!)))) {
     const t = await run(scoped);
     return { ok: t.code === 0, out: t.out };
