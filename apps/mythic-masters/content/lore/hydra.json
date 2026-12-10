@@ -1,0 +1,91 @@
+{
+  "id": "hydra",
+  "fate": "hidden",
+  "cave": {
+    "region": "greece-and-the-aegean",
+    "how": "The springs of Lerna rise from under the limestone, and the Alcyonian pool there was said to have no bottom. The Underkin keep the Hydra in the flooded passages under the spring, where no lease reaches."
+  },
+  "docs": [
+    {
+      "id": "second-labour",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Greek tellers, written down by Hesiod and Apollodorus",
+      "title": "The second labour at Lerna",
+      "when": "Told from the 700s BC; in full by the 100s AD",
+      "text": "Echidna and Typhon had a daughter, the water serpent of Lerna, and Hera raised her to trouble Herakles. She lived in the marsh by the springs of Lerna, near Argos, and came out to take the cattle. She had many heads, and one of them could not die. Herakles drove her out of her den with burning arrows and held her. Each time he struck off a head, two grew back. A giant crab came to help her and bit his foot. His nephew Iolaos set fire to a wood nearby and burned each neck as Herakles cut it, so that no new heads grew. Herakles buried the last head under a heavy rock by the road, and dipped his arrows in her poison. Pausanias says the Hydra grew up under a plane tree by the spring of Amymone.",
+      "sources": [
+        "Hesiod, Theogony, lines 313 to 318",
+        "Apollodorus, Bibliotheca (The Library), book 2, 5.2",
+        "Pausanias, Description of Greece, book 2, chapter 37"
+      ]
+    },
+    {
+      "id": "spring-count",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Mossback Ode",
+      "title": "Many Mouths at the spring",
+      "when": "Sung at the pool with no bottom",
+      "text": "Under the plane tree the water comes up cold,\nand Many Mouths comes up with it, nine heads and a sulk.\nShe does not like the rock on her old head.\nWe moved the rock. She sleeps better now.\nThe crab is gone. We keep a crab for her anyway.\nNo bottom in the pool, so no bottom to the lease.\nCount her one. Count her heads if you like.\nWe stop at nine and say it is one."
+    },
+    {
+      "id": "sounding",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Pruitt",
+      "title": "Survey note, Lerna springs",
+      "when": "First season in the south",
+      "text": "Site: Lerna springs. Task: sound the Alcyonian pool for a lease line. Line paid out: 300 metres. No bottom found. Line came back cut clean. Cut is not rock. Cut is not wear. Hum in the line at the 200 metre mark. Recommendation to Director Slake: no lease. NOTE: This is the second map. The first map says the survey is not finished."
+    },
+    {
+      "id": "boat-log",
+      "kind": "log",
+      "from": "lamplighters",
+      "by": "Wren Ashby",
+      "title": "Night water, Argolic Gulf",
+      "when": "A calm night in late spring",
+      "text": "23:40. Lamp on the jetty at Myloi. Fresh water rising in the salt, we can taste it from the boat.\n00:15. Something big turning under the springs. Many wakes, one body.\n00:30. Candle on the far bank. The quiet ones are there. We dim our lamp and go round.\n01:10. Company boat at anchor off the point, no lights. Nobody aboard we could see."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Class of Athens 581 - Herakles and Iolaos fighting the Lernaean Hydra - Walters 48227.jpg",
+      "what": "Herakles and Iolaos fight the Hydra on a black-figure lekythos",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Class_of_Athens_581_-_Herakles_and_Iolaos_fighting_the_Lernaean_Hydra_-_Walters_48227.jpg",
+      "artist": "Class of Athens 581",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Labrum con le fatiche di ercole, su piede che fa ruotare la tazza, dalla via appia, poi villa albani, 50-25 ac ca., MT383, 05 idra di lerna e cerva di cerinea.jpg",
+      "what": "The Hydra of Lerna on a Roman marble basin carved with the labours",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Labrum_con_le_fatiche_di_ercole,_su_piede_che_fa_ruotare_la_tazza,_dalla_via_appia,_poi_villa_albani,_50-25_ac_ca.,_MT383,_05_idra_di_lerna_e_cerva_di_cerinea.jpg",
+      "artist": "Sailko",
+      "license": "CC BY 3.0"
+    },
+    {
+      "file": "File:Lerna SE fortification wall.jpg",
+      "what": "The old walls at Lerna, by the springs on the Argolic Gulf",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Lerna_SE_fortification_wall.jpg",
+      "artist": "Mark Landon",
+      "license": "CC BY-SA 4.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "underkin",
+      "how": "Hidden in the flooded passages under the Lerna springs. House name: Many Mouths. They moved the rock off her last head."
+    },
+    {
+      "org": "deepcut",
+      "how": "Pruitt sounded the bottomless pool for a lease line. The line came back cut, and his second map says no lease."
+    },
+    {
+      "org": "lamplighters",
+      "how": "Wren Ashby's night boat saw her turn under the springs, and a dark company boat off the point."
+    }
+  ]
+}

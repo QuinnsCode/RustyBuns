@@ -1,0 +1,91 @@
+{
+  "id": "chimera",
+  "fate": "missing",
+  "cave": {
+    "region": "greece-and-the-aegean",
+    "how": "On Mount Chimaera in old Lycia, now Yanartaş in Turkey, flames come out of the rock and have burned for thousands of years. Deepcut drilled under the flames for the seam, and the Chimera has not been seen since."
+  },
+  "docs": [
+    {
+      "id": "bellerophon",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Greek tellers, written down by Homer and Hesiod",
+      "title": "The fire-breather of Lycia",
+      "when": "Told from the 700s BC",
+      "text": "The Chimera was born to Echidna and Typhon. Homer says she was a lion in front, a serpent behind and a she-goat in the middle, and she breathed out fierce fire. She burned the land of Lycia and took its herds. The king of Lycia sent the hero Bellerophon to kill her, hoping she would kill him. Athena helped him tame the winged horse Pegasus, and he flew above the Chimera, out of reach of her fire, and shot her down. Later writers said the tale came from a mountain in Lycia where fire comes out of the ground. Pliny calls that mountain Chimaera and says it burns day and night.",
+      "sources": [
+        "Homer, Iliad, book 6, lines 179 to 183",
+        "Hesiod, Theogony, lines 319 to 325",
+        "Pliny the Elder, Natural History, book 2"
+      ]
+    },
+    {
+      "id": "flare-report",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Foreman Ancel Grist",
+      "title": "Shift report, Yanartaş bore 3",
+      "when": "The night the flames went out",
+      "text": "Bore 3. Drilled to 60 metres below the vents. Hum at 50 metres. At 0310 all surface flames went out. Overburden on the slope: one unit, three heads. The unit was at the vents before the flames went out. The unit was not at the vents after. Search: four hours. Result: not found. Flames came back at 0730. Bore 3 is capped. Director Slake asks why the flames came back. I do not know."
+    },
+    {
+      "id": "three-in-one",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Granny Tallow",
+      "title": "Three Tempers goes walking",
+      "when": "A counting song, the last verse not finished",
+      "text": "The lion eats, the goat thinks, the snake keeps watch.\nThree Tempers lived at the fires on the hill.\nThe company put out the fires to find her.\nWe did not take her. She was not there to take.\nThe fires came back. She did not.\nWe left a candle lit on the slope for her.\nCount her missing. Do not count her lost.\nShe knows where every fire is."
+    },
+    {
+      "id": "bronze-note",
+      "kind": "note",
+      "from": "institute",
+      "by": "Toby Reyes",
+      "title": "Field note, Arezzo bronze",
+      "when": "A day off in Florence",
+      "text": "The Chimera of Arezzo is in the museum in Florence. The bronze was dug up at Arezzo in 1553. The goat head on its back is wounded. The serpent tail was put back later. I looked at it for one hour. A woman next to me held a candle stub. She said the bronze was a good likeness. She said the tail is wrong. I asked her how she knows. She was gone."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Chimera d'arezzo, fi, 04.JPG",
+      "what": "The Chimera of Arezzo, an Etruscan bronze of about 400 BC, in Florence",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Chimera_d%27arezzo,_fi,_04.JPG",
+      "artist": "sailko",
+      "license": "CC BY-SA 3.0"
+    },
+    {
+      "file": "File:Chimaera-Yanartas, SW Turkey, 8 Aug 2005.jpg",
+      "what": "The flames of Yanartaş on old Mount Chimaera in Lycia",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Chimaera-Yanartas,_SW_Turkey,_8_Aug_2005.jpg",
+      "artist": "en:user:TobyJ",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:The eternal fires of Chimera in Lycia where the myth of the Chimera takes place, Mount Chimaera, Yanartaş, Turkey (12834951845).jpg",
+      "what": "The burning vents on the slope of Mount Chimaera",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:The_eternal_fires_of_Chimera_in_Lycia_where_the_myth_of_the_Chimera_takes_place,_Mount_Chimaera,_Yanarta%C5%9F,_Turkey_(12834951845).jpg",
+      "artist": "Carole Raddato from FRANKFURT, Germany",
+      "license": "CC BY-SA 2.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Grist's bore 3 under the Yanartaş vents put the flames out for four hours. She was gone when they came back."
+    },
+    {
+      "org": "underkin",
+      "how": "They did not take her and do not know where she went. House name: Three Tempers. A candle stays lit on the slope."
+    },
+    {
+      "org": "institute",
+      "how": "Toby Reyes met a woman with a candle stub at the Arezzo bronze, who said the tail is wrong."
+    }
+  ]
+}
