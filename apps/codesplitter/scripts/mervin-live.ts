@@ -24,6 +24,7 @@ import { writeTree } from "./shadow.ts";
 import { needless, roundOf, type BoardRow, type EsterVerdict, type Hits, type Round } from "../src/board.ts";
 import { sortRed } from "../src/ester-sort.ts";
 import { arr, check, nul, obj, opt, str } from "@rustybuns/util/guard";
+import { depsOf, manifestOf } from "../src/manifest.ts";
 import { help } from "../../../scripts/help.ts";
 
 help(import.meta.path);
@@ -200,13 +201,13 @@ if (import.meta.main) {
     const apps = (sh(["git", "ls-tree", "--name-only", main, "apps/"], top) ?? "").split("\n").filter(Boolean).map((a) => a.replace(/^apps\//, ""));
     const names = new Map<string, string>(); // package folder to its name
     for (const d of (sh(["git", "ls-tree", "--name-only", main, "packages/"], top) ?? "").split("\n").filter(Boolean)) {
-      const name = JSON.parse(sh(["git", "show", `${main}:${d}/package.json`], top) || "{}").name;
+      const name = manifestOf(sh(["git", "show", `${main}:${d}/package.json`], top))?.name;
       if (name) names.set(d.replace(/^packages\//, ""), name);
     }
     const uses: Record<string, string[]> = {};
     for (const a of apps) {
-      const pj = JSON.parse(sh(["git", "show", `${main}:apps/${a}/package.json`], top) || "{}");
-      const deps = Object.keys({ ...pj.dependencies, ...pj.devDependencies });
+      const pj = manifestOf(sh(["git", "show", `${main}:apps/${a}/package.json`], top));
+      const deps = Object.keys(depsOf(pj, ["dependencies", "devDependencies"]));
       for (const [d, n] of names) if (deps.includes(n)) (uses[d] ??= []).push(a);
     }
     // Ester sorts each red check against main's own run of it (read only; none when no PR is red).

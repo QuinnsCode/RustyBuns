@@ -62,7 +62,7 @@ import { describeBlast, load, rank } from "./blast.ts";
 import { debtLines, hold, hurtLines, insight, keep, kept, packagesChanged, report, rows, slowChecks, triage, waitLines } from "./ester.ts";
 import { fromJunit, hot, recall, recallLines, remember, resolve as resolveTest, withJunit } from "./ester-memory.ts";
 import { heal, layout } from "../layout.ts";
-import { arr, bool, check, int, nul, obj, oneOf, opt, raw, str, type Of } from "@rustybuns/util/guard";
+import { arr, bool, check, int, isRecord, nul, obj, oneOf, opt, raw, str, type Of } from "@rustybuns/util/guard";
 import { PIPELINE_FILE, Pipeline } from "../src/pipeline.ts";
 import type { Lane, LaneStep, Line } from "../src/mervin-replay.ts";
 import { sandbox, shadow, testRuns, testTree, writeTree } from "./shadow.ts";
@@ -589,7 +589,7 @@ if (import.meta.main) {
       board.lanes = lanesOf(r.runs);
       writeFileSync(join(out, "board.json"), JSON.stringify(board, null, 2));
       const round = arg("round");
-      if (round) { const rec = JSON.parse(readFileSync(round, "utf8")); writeFileSync(round, JSON.stringify({ ...rec, lanes: board.lanes }, null, 2)); }
+      if (round) { const rec: unknown = JSON.parse(readFileSync(round, "utf8")); writeFileSync(round, JSON.stringify({ ...(isRecord(rec) ? rec : {}), lanes: board.lanes }, null, 2)); }
       for (const x of r.runs) console.log(`${x.ok ? "pass" : "FAIL"}  ${x.dir}: ${x.cmd}  ${(x.ms / 1000).toFixed(1)}s`);
       console.log(`${recallLines(recall(memory))[0]}  (bun scripts/ester-memory.ts recall)`);
       if (r.failed.length) {

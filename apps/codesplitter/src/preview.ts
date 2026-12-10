@@ -21,7 +21,7 @@
 //   GET  /api/repos/:o/:r/preview     the current or last run, and the last 20 logged (owner only)
 //   POST /api/repos/:o/:r/preview     start one
 
-import { arr, Bad, bool, check, int, nul, num, obj, oneOf, opt, raw, str, type Guard, type Of } from "@rustybuns/util/guard";
+import { arr, Bad, bool, check, int, nul, num, obj, oneOf, opt, or, raw, str, type Guard, type Of } from "@rustybuns/util/guard";
 import { access as artifactAccess, handleFor } from "./archive.ts";
 import { settings } from "./deploy.ts";
 import { isCleared, review, waitingNote } from "./deploy-review.ts";
@@ -244,6 +244,12 @@ if (b && b.provider !== "railway" && n !== false && fs.existsSync("native/Cargo.
 }
 console.log("RB " + JSON.stringify({ adopt: !!c.targets?.edge?.adopt, edge: !!c.targets?.edge, box: !!b, native }));`;
 
+/** The `RB {…}` line CONFIG_READ prints. A target it leaves out reads as none. */
+const ConfigRead = obj({
+  adopt: or(bool(), false), edge: or(bool(), false), box: or(bool(), false),
+  native: opt(obj({ arch: str(), crates: arr(str(), Infinity) })),
+});
+
 /**
  * Clone, install, deploy and check `run.stage`; then destroy it, unless this is
  * a real deploy (`keep`, see deploy.ts), whose run has no destroy step. A real
@@ -352,7 +358,7 @@ export async function preview(runner: Runner, remote: string, run: Run, opts: { 
       else run.note = `bun install failed in ${where}: open Details for a developer under the install step, fix what it names (often package.json or the lockfile), save it and try again`;
       return skip("deploy", "check", "destroy");
     }
-    const cfg = JSON.parse(/RB (\{.*\})/.exec(step("install").out)?.[1] ?? "{}");
+    const cfg = check(ConfigRead, JSON.parse(/RB (\{.*\})/.exec(step("install").out)?.[1] ?? "{}")) ?? ConfigRead({});
     if (!cfg.edge && !cfg.box) { run.note = "no edge or box target to deploy to"; return skip("deploy", "check", "destroy"); }
     if (opts.only) {
       // A plan changes nothing, so adopt can't hurt it; a teardown of an adopting stack is the owner's Real call.
@@ -380,7 +386,7 @@ export async function preview(runner: Runner, remote: string, run: Run, opts: { 
       return skip("check", "destroy");
     }
     if (cfg.native && runner.nativeArches && !runner.nativeArches.includes(cfg.native.arch)) {
-      const { arch, crates } = cfg.native as { arch: string; crates: string[] };
+      const { arch, crates } = cfg.native;
       step("deploy").status = "failed";
       step("deploy").out = `refused: targets.box would compile native/ crates (${crates.join(", ")}) for ${arch}, and the hosted deploy container builds them for ${runner.nativeArches.join(", ")} only (it has no Docker).\n`
         + `Commit their native/dist/<crate>/${arch}/ builds, pick an x86 server type, or deploy this one from the desktop app.\n`;

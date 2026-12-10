@@ -16,6 +16,7 @@
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { field } from "@rustybuns/util/guard";
 import { help } from "../../../scripts/help.ts";
 
 help(import.meta.path);
@@ -42,7 +43,7 @@ export function parseArgs(argv: string[]): Mode {
 export function parseAuthToken(out: string): string | null {
   const json = out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1);
   try {
-    const t = JSON.parse(json)?.token;
+    const t = field(JSON.parse(json), "token");
     if (typeof t === "string" && t.length >= 20) return t;
   } catch { /* not JSON: an older wrangler */ }
   const last = out.trim().split("\n").at(-1)?.trim() ?? "";

@@ -5,6 +5,10 @@ import { homedir, release } from "node:os";
 import { join } from "node:path";
 import { probe } from "@rustybuns/cli/triage";
 import { tool, toRequest } from "../src/mcp.ts";
+import { check, num, obj, opt, str } from "@rustybuns/util/guard";
+
+/** /api/session's answer (openapi.ts "whoami"), as far as this note reads it: who, and the token's label, scope and expiry. */
+const WhoAmI = obj({ user: opt(str()), token: opt(obj({ label: opt(str()), scope: opt(str()), expires_at: opt(num(0, Infinity)) })) });
 
 export interface SplittersContextInput {
   /** The site, and where it came from. */
@@ -38,7 +42,7 @@ export async function splittersContext(o: SplittersContextInput): Promise<string
     let who = me.line;
     if (me.ok) {
       try {
-        const s = JSON.parse(me.text);
+        const s = check(WhoAmI, JSON.parse(me.text));
         who = !s?.user ? "not signed in: the site sees no session for these credentials" : `${s.user}${s.token ? `, token "${s.token.label}" scope ${s.token.scope}${s.token.expires_at ? `, expires ${new Date(s.token.expires_at).toISOString()}` : ""}` : ""}`;
       } catch {}
     }

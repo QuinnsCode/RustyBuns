@@ -21,6 +21,7 @@ import type { CheckTime, Stage } from "./mervin-board.ts";
 import type { Lane, Pipeline } from "../src/pipeline.ts";
 // The sort itself is shared with the app's own check runs (src/ester-checks.ts); it imports nothing, so CI's plan step still loads.
 import { sortRed, type Owner, type Verdict as SortedVerdict } from "../src/ester-sort.ts";
+import { depsOf, manifestOf } from "../src/manifest.ts";
 import { help } from "../../../scripts/help.ts";
 
 help(import.meta.path);
@@ -120,12 +121,7 @@ export const hold = (vs: Verdict[]) => [...new Set(vs.filter((v) => v.owner !== 
 
 /** The packages whose version range differs between two package.json texts (null for a file that doesn't exist). */
 export function packagesChanged(before: string | null, after: string | null): string[] {
-  const deps = (text: string | null) => {
-    try {
-      const j = JSON.parse(text ?? "{}");
-      return Object.assign({}, ...["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"].map((k) => j[k] ?? {})) as Record<string, string>;
-    } catch { return {}; }
-  };
+  const deps = (text: string | null) => depsOf(manifestOf(text), ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]);
   const a = deps(before), b = deps(after);
   return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((p) => a[p] !== b[p]).sort();
 }

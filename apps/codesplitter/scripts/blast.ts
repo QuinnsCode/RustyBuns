@@ -5,6 +5,7 @@
 // and `flags` names a major bump with no migration notes and a bump two PRs make to different versions.
 //
 // The core is pure (`blast`, `rank`, `flags`); `load` is the only part that reads git.
+import { depsOf, manifestOf } from "../src/manifest.ts";
 import { help } from "../../../scripts/help.ts";
 
 help(import.meta.path);
@@ -90,10 +91,8 @@ export const describeBlast = (b: Blast): string =>
 
 type Git = (...a: string[]) => string | null;
 const pkgAt = (git: Git, ref: string, dir: string): Pkg | null => {
-  try {
-    const j = JSON.parse(git("show", `${ref}:${dir === ROOT ? "" : `${dir}/`}package.json`) ?? "");
-    return { dir, name: j.name ?? dir, deps: { ...j.devDependencies, ...j.dependencies } };
-  } catch { return null; }
+  const j = manifestOf(git("show", `${ref}:${dir === ROOT ? "" : `${dir}/`}package.json`));
+  return j && { dir, name: j.name ?? dir, deps: depsOf(j, ["devDependencies", "dependencies"]) };
 };
 
 /** Reads git only: main's workspaces and paths, and each PR's changed files and package.json before and after. */

@@ -49,6 +49,7 @@
 import { fail, json, type Body, type Env, readBody } from "./env.ts";
 import { actingAs, queuedByToken } from "./identity.ts";
 import { TIERS, forgetTiers, multOf, tierById } from "./tiers.ts";
+import { field } from "@rustybuns/util/guard";
 
 export const ACTIONS = ["reject", "log", "flag", "queue"] as const;
 export type Action = (typeof ACTIONS)[number];
@@ -378,7 +379,7 @@ function what(j: Pick<Job, "path" | "body">) {
   if (fork) return `fork of ${decodeURIComponent(fork[1])}`;
   const run = repoRun(j.path);
   if (run) return `${run[3] === "preview" ? "preview of" : "dependency check of"} ${decodeURIComponent(run[1])}/${decodeURIComponent(run[2])}`;
-  try { const b = JSON.parse(j.body ?? "{}"); if (typeof b.repo === "string") return b.repo; } catch {}
+  try { const repo = field(JSON.parse(j.body ?? "{}"), "repo"); if (typeof repo === "string") return repo; } catch {}
   return j.path.replace(/^\/api/, "");
 }
 
