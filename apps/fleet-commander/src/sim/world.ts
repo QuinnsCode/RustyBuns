@@ -108,6 +108,8 @@ export interface Ship {
   post: { x: number; z: number } | null;
   /** The most it makes way, if less than its hull can: a laden hauler, a sensor ship towing its array. */
   most?: number;
+  /** Its guns reach this many times its hull's `range`: a Chase refit buys tiers of it (`REACH`). Unset is 1. */
+  reach?: number;
   /** A Lumidian capital ship's drive and engines, the stages under its shields; null on every other hull. */
   core: Core | null;
 }
@@ -287,7 +289,12 @@ export const BIG: Scale = { spread: 8, craft: 3, lines: true };
 export const CHASE_MAP: Scale = BIG;
 /** A ship's speed and gun range on this map. */
 export const hullSpeed = (w: World, s: Ship) => Math.min(HULL[s.kind].speed * w.scale.spread, s.most ?? Infinity);
-export const gunRange = (w: World, k: ShipKind) => HULL[k].range * w.scale.spread;
+/** Reach tiers, the Chase's refit path (#7704): each tier adds `step` of a hull's gun range, up to `top` tiers. */
+export const REACH = { step: 0.12, top: 3 };
+/** A hull's gun range multiplier at reach tier `tier` (0: none bought). */
+export const reachAt = (tier: number) => 1 + REACH.step * Math.max(0, Math.min(REACH.top, tier));
+/** A ship's gun range on this map, its reach tier (`Ship.reach`) and all. */
+export const gunRange = (w: World, s: Pick<Ship, "kind" | "reach">) => HULL[s.kind].range * (s.reach ?? 1) * w.scale.spread;
 export const pdRange = (w: World, k: ShipKind) => HULL[k].pdRange * w.scale.craft;
 export const craftSpeed = (w: World, r: Role) => CRAFT[r].speed * w.scale.craft;
 /** Wings fight in lines (#6823): two wings that meet stand off `stand` apart, each craft holding its slot, and every
@@ -867,7 +874,7 @@ function moveShip(w: World, s: Ship, dt: number) {
     return steerShip(w, s, o.wx, o.wz, null, dt);
   }
   // Engage: sit at 70% of gun range, side on.
-  const range = gunRange(w, s.kind) * 0.7, d = Math.max(1, dist(s.x, s.z, t.x, t.z));
+  const range = gunRange(w, s) * 0.7, d = Math.max(1, dist(s.x, s.z, t.x, t.z));
   const toT = dm.atan2(t.z - s.z, t.x - s.x);
   const side = wrap(s.a - toT) > 0 ? 1 : -1;
   const face = wrap(toT + (side * Math.PI) / 2);
@@ -901,7 +908,7 @@ function shipGuns(w: World, s: Ship, dt: number) {
   const o = s.order;
   // You can't shoot what you can't see (the theater's fog); firing gives you away for four seconds.
   const want = o.k === "engage" || o.k === "flank" ? ship(w, o.target) : s.focus ? ship(w, s.focus) : undefined;
-  const range = gunRange(w, s.kind);
+  const range = gunRange(w, s);
   const target = want && dist(s.x, s.z, want.x, want.z) <= range && sees(w, s.side, want.id) ? want : nearestShip(w, foeSide, s.x, s.z, (t) => dist(s.x, s.z, t.x, t.z) <= range && sees(w, s.side, t.id));
   if (target) {
     let f = bearFactor(s, target.x, target.z);
@@ -918,7 +925,7 @@ function shipGuns(w: World, s: Ship, dt: number) {
     return;
   }
   // No ship in range: the batteries walk onto a wing (they are poor at it, and only at a craft's range).
-  const g = w.wings.find((g) => g.side === foeSide && g.state === "out" && alive(g).length && dist(s.x, s.z, g.x, g.z) < h.range * 0.6 * w.scale.craft && sees(w, s.side, g.id));
+  const g = w.wings.find((g) => g.side === foeSide && g.state === "out" && alive(g).length && dist(s.x, s.z, g.x, g.z) < h.range * (s.reach ?? 1) * 0.6 * w.scale.craft && sees(w, s.side, g.id));
   if (g) {
     const c = alive(g)[Math.floor(rand(w) * alive(g).length)];
     if (rand(w) < 0.12) hitCraft(w, g, c, 30);

@@ -121,11 +121,11 @@ export function captain(w: World, s: Ship) {
   // its wings: guns don't take a quarry, strikes do.
   const quarry = w.hunt && s.side === "rim" && !!s.core?.spool && s.core.drive > 0;
   if (quarry) {
-    const keep = gunRange(w, focus.kind) * KEEP, d = Math.max(1, dm.hypot(s.x - focus.x, s.z - focus.z));
+    const keep = gunRange(w, focus) * KEEP, d = Math.max(1, dm.hypot(s.x - focus.x, s.z - focus.z));
     s.order = d < keep ? { k: "move", x: focus.x + ((s.x - focus.x) / d) * keep * 1.2, z: focus.z + ((s.z - focus.z) / d) * keep * 1.2 } : { k: "hold" };
   }
   else if (w.hunt && s.side === "navy" && !!focus.core?.spool && focus.core.drive > 0) {
-    const stand = gunRange(w, s.kind) * KEEP * 1.1, d = Math.max(1, dm.hypot(s.x - focus.x, s.z - focus.z));
+    const stand = gunRange(w, s) * KEEP * 1.1, d = Math.max(1, dm.hypot(s.x - focus.x, s.z - focus.z));
     s.order = { k: "move", x: focus.x + ((s.x - focus.x) / d) * stand, z: focus.z + ((s.z - focus.z) / d) * stand };
   }
   else if (s.kind !== "station") {
