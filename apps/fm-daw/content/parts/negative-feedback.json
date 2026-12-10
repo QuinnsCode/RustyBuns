@@ -1,0 +1,51 @@
+{
+  "id": "negative-feedback",
+  "name": "Negative feedback",
+  "kind": "idea",
+  "unit": "analog",
+  "level": "core",
+  "nephew": "Riding a bike in a straight line: you notice you are drifting left and steer a little right. The bigger the drift, the bigger the fix. You never ride perfectly, but you go straight even on a bumpy road. Negative feedback is a circuit doing that thousands of times a second.",
+  "pitch": "Negative feedback is the single most important idea in analog design: it trades a large, unreliable gain for a smaller, precise one, and in return lowers distortion, widens bandwidth and sets impedances. It explains op-amp circuits, power amps, regulators and control systems, and its failure mode, oscillation, introduces stability and phase margin.",
+  "how": [
+    "Take an amplifier with a large gain A. Feed a fraction beta of its output back and subtract it from the input. The amplifier now amplifies the error, the difference between what you asked for and what a scaled copy of the output says you got.",
+    "Solve the loop: Vout = A (Vin - beta Vout), so Vout / Vin = A / (1 + A beta). When the loop gain A beta is much bigger than one, this is very nearly 1 / beta. The gain is set by beta, usually a ratio of two resistors, and hardly depends on A at all.",
+    "That is the bargain. Give up most of a huge, wandering gain and get back a smaller one that is accurate and steady. With A = 2 x 10^5 and beta = 0.01, a 10 % change in A changes the closed-loop gain by only about 0.005 %. The sensitivity is divided by 1 + A beta, the amount of feedback.",
+    "The same factor works on the faults. Distortion made inside the loop is divided by 1 + A beta (for the same output level). Bandwidth is extended by about the same factor, which is where the constant gain-bandwidth product comes from. Output impedance, when the output voltage is sampled, is divided by it too, which is why a feedback amplifier holds its voltage into a changing speaker load.",
+    "Harold Black worked this out in 1927 at Bell Labs, looking for telephone repeater amplifiers that would not drift and distort over long lines. The idea was so unexpected that his patent took years to be granted.",
+    "The danger is delay. Every real amplifier shifts the phase more and more at high frequencies. If the signal returning round the loop is delayed by 180 degrees while the loop gain is still one or more, the subtraction becomes addition, and the loop oscillates. The margin of safety at the frequency where the loop gain falls to one is the phase margin; op-amps are compensated so that a follower still has enough of it.",
+    "Feedback can only correct what it sees in time. A fast transient, or an output already clipped against a rail, is outside its reach: with no gain left to spend, the loop opens and the distortion comes straight through. That is why heavily fed-back amps can clip abruptly, while those with little feedback clip more gradually.",
+    "Feedback is everywhere beyond electronics: a thermostat, cruise control, the centrifugal governor on a steam engine, your own balance. The same loop maths runs all of them."
+  ],
+  "numbers": [
+    { "what": "Closed-loop gain with A 2 x 10^5, beta 0.01", "value": "about 99.95" },
+    { "what": "Amount of feedback in that case", "value": "about 2001", "note": "1 + A beta, about 66 dB" },
+    { "what": "Effect of a 10 % change in A", "value": "about 0.005 %" },
+    { "what": "Phase shift that turns feedback positive", "value": "180 degrees" },
+    { "what": "Typical phase margin target", "value": "about 45 to 60 degrees" },
+    { "what": "Year of Black's feedback amplifier", "value": "1927" }
+  ],
+  "maths": [
+    { "name": "Closed-loop gain", "formula": "G = A / (1 + A beta)", "means": "A is the forward gain, beta the fraction fed back, A beta the loop gain." },
+    { "name": "Large loop gain", "formula": "G is about 1 / beta when A beta is much more than 1", "means": "The feedback network, not the amplifier, sets the gain." },
+    { "name": "Sensitivity", "formula": "dG / G = (dA / A) / (1 + A beta)", "means": "Changes in the amplifier are divided by the amount of feedback." },
+    { "name": "Distortion and bandwidth", "formula": "D' = D / (1 + A beta), f' = f (1 + A beta)", "means": "Distortion falls and bandwidth grows by the same factor (simplified, single-pole amplifier)." },
+    { "name": "Output impedance", "formula": "Zout' = Zout / (1 + A beta)", "means": "When the output voltage is what is fed back." }
+  ],
+  "sound": "Every op-amp gain stage in a pedal, every mixer channel and nearly every hi-fi power amp runs on negative feedback. Valve guitar amps often use little or none around the output stage, or a knob for it (presence and resonance controls act on the feedback), which is part of why they sound looser and clip more gradually. Damping factor, how tightly an amp controls a woofer, comes from feedback lowering the output impedance.",
+  "lab": "On a TL072 with 9 V and VREF, try the op-amp open loop as a comparator first: a pot into the plus input, minus on VREF, and the output snaps from rail to rail. Then close the loop as a follower and turn the pot: the output tracks it smoothly. Build a gain of 11 (Rf 100 kilohm, Rg 10 kilohm) and swap the TL072 for an LM358, a different op-amp with different open-loop gain: the gain hardly changes. Finally, add 100 nF across a long cable at the output: on the scope the square-wave edges ring, a hint of feedback losing its phase margin.",
+  "mistakes": [
+    "Negative feedback does not waste gain for nothing; it trades it for accuracy, lower distortion, wider bandwidth and better impedances.",
+    "Feedback does not fix clipping; once the output hits a rail, the loop has no gain left to correct anything.",
+    "Negative feedback can become positive at high frequency when phase shift reaches 180 degrees, and then the amplifier oscillates.",
+    "Feedback amplifiers are not inherently harsh; the sound depends on how much feedback there is, how it is compensated and how the amp clips."
+  ],
+  "examples": ["Op-amp non-inverting stage", "Black's feedback amplifier (Bell Labs, 1927)", "Power amp global feedback loop", "Linear voltage regulator", "Thermostat", "Centrifugal governor"],
+  "needs": ["voltage-divider", "common-emitter"],
+  "lessons": ["op-amp", "buffers-gain", "power-amp-classes", "tube-output-stage"],
+  "sources": [
+    { "title": "Wikipedia: Negative-feedback amplifier", "href": "https://en.wikipedia.org/wiki/Negative-feedback_amplifier" },
+    { "title": "Wikipedia: Harold Stephen Black", "href": "https://en.wikipedia.org/wiki/Harold_Stephen_Black" },
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 3: Negative feedback", "href": "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-8/negative-feedback/" },
+    { "title": "MIT OCW 6.002 Circuits and Electronics", "href": "https://ocw.mit.edu/courses/6-002-circuits-and-electronics-spring-2007/" }
+  ]
+}

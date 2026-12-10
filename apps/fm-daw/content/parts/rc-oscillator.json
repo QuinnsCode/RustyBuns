@@ -1,0 +1,50 @@
+{
+  "id": "rc-oscillator",
+  "name": "RC oscillator",
+  "kind": "circuit",
+  "unit": "analog",
+  "level": "core",
+  "nephew": "Think of a bucket under a tap that tips itself over when it's full, then starts filling again. The capacitor is the bucket, the resistor is how far the tap is open, and the tipping is a switch. Fill, tip, fill, tip: that steady rhythm is a tone, or a slow wobble if the bucket is big.",
+  "pitch": "RC oscillators make a repeating wave from nothing but resistors, capacitors and an amplifier. They are the source of LFOs, synth VCOs, 555 timers and clock signals, and they teach the two ways anything oscillates: relaxation (charge to a threshold and reset) and phase shift (feedback that comes back in step), with the Barkhausen criterion behind both.",
+  "how": [
+    "There are two families. A relaxation oscillator charges a capacitor through a resistor until the voltage hits a threshold, then a switch flips and it discharges (or charges the other way) to a second threshold. It makes squares, triangles or sawtooths, not sines.",
+    "The simplest relaxation oscillator is a Schmitt trigger with a resistor from output to input and a capacitor from input to ground. The capacitor chases the output, crosses a threshold, the output flips, and it chases back. The period is set by R C and by how far apart the thresholds are.",
+    "The 555 timer is the classic packaged version: two comparators watching the capacitor at one third and two thirds of the supply, a flip-flop, and a discharge transistor. In its usual astable circuit the frequency is about 1.44 / ((R1 + 2 R2) C), and it barely changes with supply voltage because both thresholds scale with it.",
+    "The other family feeds an amplifier's output back to its input through RC networks that shift the phase. Any loop oscillates at the frequency where the signal comes back exactly in step (a total phase of 0 or 360 degrees) with a loop gain of at least one. That is the Barkhausen criterion.",
+    "The RC phase-shift oscillator uses three RC sections, each shifting part of the way, to make 180 degrees at one frequency, and an inverting amplifier for the other 180. With three equal sections the frequency is 1 / (2 pi R C sqrt(6)), and the network loses a factor of 29 there, so the amplifier needs a gain of at least 29.",
+    "Nothing has to start it. Any loop with gain above one at the right phase grows from its own noise, a few microvolts, until something limits it: the supply rails in a relaxation oscillator, or clipping or a gain control in a sine oscillator.",
+    "A synth VCO is usually a relaxation oscillator where a control current, not a resistor, charges the capacitor. Double the current and the ramp is twice as fast, so the pitch doubles: an octave. A comparator resets the capacitor at the top of each ramp to make a sawtooth.",
+    "Simplification named: RC oscillators are only as stable as their parts. Resistors and capacitors drift with temperature by tens to hundreds of parts per million per degree, and thresholds drift too, so an RC oscillator is good for audio and LFOs but not for keeping time. That needs a crystal."
+  ],
+  "numbers": [
+    { "what": "Tremolo LFO, op-amp relaxation, R 100 kilohm, C 1 uF, beta 0.5", "value": "about 4.5 Hz" },
+    { "what": "555 astable, R1 1 kilohm, R2 10 kilohm, C 100 nF", "value": "about 690 Hz" },
+    { "what": "555 thresholds", "value": "1/3 and 2/3 of the supply" },
+    { "what": "Phase-shift oscillator gain needed", "value": "29", "note": "three equal RC sections" },
+    { "what": "Loop condition to oscillate", "value": "gain at least 1, phase 0 or 360 degrees" }
+  ],
+  "maths": [
+    { "name": "Op-amp relaxation oscillator", "formula": "T = 2 R C ln((1 + beta) / (1 - beta))", "means": "beta is the Schmitt feedback fraction. With beta = 0.5, f is about 1 / (2.2 R C)." },
+    { "name": "555 astable", "formula": "f = 1.44 / ((R1 + 2 R2) C)", "means": "R1 from supply to discharge pin, R2 from discharge to the capacitor." },
+    { "name": "Phase-shift oscillator", "formula": "f = 1 / (2 pi R C sqrt(6))", "means": "Three equal RC sections; the amplifier needs a gain of at least 29." },
+    { "name": "Barkhausen criterion", "formula": "A beta = 1 at an angle of 0 degrees", "means": "Loop gain of one, exactly in step, at the frequency that oscillates." },
+    { "name": "Capacitor charging", "formula": "V(t) = Vfinal - (Vfinal - Vstart) exp(- t / (R C))", "means": "Every relaxation period is worked out from this curve between two thresholds." }
+  ],
+  "sound": "The wobble in a tremolo, phaser, chorus or vibrato pedal is an RC oscillator running at a few hertz, the LFO. A synth's oscillators are relaxation oscillators run at audio rates and controlled by voltage. Toy keyboards, alarms and the first square-wave noise boxes are 555 timers or Schmitt inverters.",
+  "lab": "Build an NE555 astable on 9 V: R1 = 1 kilohm from 9 V to pin 7, R2 = 10 kilohm from pin 7 to pins 6 and 2, C = 100 nF from there to ground, pins 4 and 8 to 9 V, pin 1 to ground. Take pin 3 through 10 kilohm and 100 nF to a small amp: about 690 Hz. Swap C to 100 uF and drive an LED with 1 kilohm from pin 3: it blinks about once every 1.5 seconds. Scope pin 6 to see the capacitor sawing between 3 V and 6 V. Replace R2 with a pot to make a crude tone that you can play.",
+  "mistakes": [
+    "An oscillator does not need an input to start; it grows from noise when its loop gain is above one.",
+    "More loop gain is not better for a sine oscillator; above one it clips, which is why sine oscillators need gain control.",
+    "An RC oscillator is not a clock you can set your watch by; parts drift with temperature, so it can be off by a percent or more.",
+    "The 555's frequency does not depend on the supply voltage in the ideal formula, because both thresholds scale with it."
+  ],
+  "examples": ["NE555 astable", "CD40106 hex oscillator", "Op-amp triangle and square LFO (TL072)", "Transistor phase-shift tremolo LFO", "Synth sawtooth VCO core"],
+  "needs": ["rc-filter", "schmitt-trigger", "integrator", "inverting-amp"],
+  "lessons": ["capacitors-rc", "op-amp"],
+  "sources": [
+    { "title": "Wikipedia: RC oscillator", "href": "https://en.wikipedia.org/wiki/RC_oscillator" },
+    { "title": "Wikipedia: Relaxation oscillator", "href": "https://en.wikipedia.org/wiki/Relaxation_oscillator" },
+    { "title": "Texas Instruments: NE555 precision timer datasheet", "href": "https://www.ti.com/lit/ds/symlink/ne555.pdf" },
+    { "title": "All About Circuits, Lessons in Electric Circuits vol. 3: Oscillator circuits", "href": "https://www.allaboutcircuits.com/textbook/semiconductors/chpt-9/oscillator-circuits/" }
+  ]
+}
