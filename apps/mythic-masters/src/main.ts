@@ -884,8 +884,18 @@ function retitle() {
   btn?.setAttribute("title", `${t} (Tab)`); btn?.setAttribute("aria-label", t);
 }
 /** A line in the scribe's own hand, word by word (#7775 round 130): each word is its own span, so the pen can wander off
- *  the baseline and press harder or lighter from word to word (src/tome.css `.w`). Escapes the text. */
-const scrawl = (s: string) => esc(s).split(" ").map((w) => `<span class="w">${w}</span>`).join(" ");
+ *  the baseline (src/tome.css `.w`). The ink runs in dips (#7789 round 131): a word just after the pen is dipped is
+ *  darkest, each word after is a little paler as the quill runs dry, and the next dip (every 5 to 9 words) is dark
+ *  again. `--ink` is how much the word has faded. Escapes the text. */
+const DIPS = [7, 5, 9, 6, 8];
+const scrawl = (s: string) => {
+  let d = s.length % DIPS.length, run = 0, left = 0;
+  return esc(s).split(" ").map((w) => {
+    if (left === 0) { run = DIPS[d++ % DIPS.length]; left = run; }
+    const fade = (0.36 * (run - left--)) / (run - 1);
+    return `<span class="w" style="--ink:${fade.toFixed(2)}">${w}</span>`;
+  }).join(" ");
+};
 function hand(ask: string, signed: boolean) { return `<span class="ask">${esc(ask)}</span>${signed ? `<span class="sig">${esc(SIGNATURE)}</span>` : ""}`; }
 /** The book's line on a result note, under its heading (src/demand.ts reactionOf). */
 const reaction = (o: Outcome) => { const r = reactionOf(o, journey); return `<p class="demand">${hand(r.ask, r.signed)}</p>`; };
