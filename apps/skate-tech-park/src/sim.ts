@@ -351,7 +351,7 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** How far the board's nose is up over its path from an ollie's pop: up fast as the tail snaps, then eased level. A nollie is the same pop the other way: the tail kicks up (negative). */
 /** The board's speed in km/h: along its wheels on the ground, its whole flight in the air (rising, it slows; falling, it speeds up). */
-export const kmh = (s: Pick<State, "air" | "speed" | "vx" | "vy" | "vz">): number => Math.round(Math.abs(s.air ? Math.hypot(s.vx, s.vy, s.vz) : s.speed) * 3.6);
+export const kmh = (s: Pick<State, "air" | "bail" | "speed" | "vx" | "vy" | "vz">): number => Math.round(Math.abs(s.air || s.bail > 0 ? Math.hypot(s.vx, s.vy, s.vz) : s.speed) * 3.6); // a fall's slide lives in vx/vz
 
 export function noseUp(s: Pick<State, "popT" | "nollie">): number {
   if (s.popT < 0) return 0;
@@ -447,7 +447,12 @@ function meetFace(s: State, f: Face, ux: number, uz: number, dir: number, level:
     s.vx = Math.sin(s.yaw) * s.speed; s.vz = Math.cos(s.yaw) * s.speed;
     return s;
   }
-  if (Math.abs(s.speed) * into > SLAM) { bail(s, "Bail: hit the wall"); s.vx = s.vz = 0; return s; }
+  if (Math.abs(s.speed) * into > SLAM) { // thrown: the board knocks back off the face, as off a piece's side in the air, and the fall slides on (`skid` bleeds it off)
+    const v = Math.abs(s.speed);
+    s.vx = ux * v; s.vz = uz * v; s.vy = 0; offSide(s, f.n);
+    bail(s, "Bail: hit the wall");
+    return s;
+  }
   s.speed = 0; s.vx = s.vz = 0; s.vy = 0;
   return s;
 }
@@ -794,6 +799,13 @@ function advance(s: State, inp: Input, level: Level): State {
         return offTheLip(Math.abs(v0), Math.max(Math.atan(slope), Math.atan((h - s.y) / Math.max(1e-6, Math.abs(run)))));
       }
       const dh = h - s.y, v2 = v0 * v0 - 2 * G * dh;
+      if (Math.atan(dh / Math.max(1e-6, Math.abs(run))) >= WALL && dh > STEP / 2) { // wall-steep with the back wheels still on the flat, and still rising past a riser: the side of a slab, a face, not a ramp
+        const bx = px - ux * 2 * FOOT.halfLen, bz = pz - uz * 2 * FOOT.halfLen, back = (level.height(bx, bz) - level.height(bx - ux * 0.1, bz - uz * 0.1)) / 0.1;
+        if (Math.atan(Math.abs(back)) < FLAT && level.height(px + ux * 0.3, pz + uz * 0.3) - h > Math.max(kerb, RISER)) {
+          const [gx, gz] = gradient(level, px, pz), g = Math.hypot(gx, gz);
+          return meetFace(s, { a: gone, x: px, z: pz, n: g > 0.5 ? [-gx / g, -gz / g] : [-ux, -uz] }, ux, uz, dir, level);
+        }
+      }
       if (v2 > 0 && v0 !== 0) s.speed = Math.sign(v0) * Math.sqrt(v2);
       else { const [gx, gz] = gradient(level, px, pz), a = gx * sx + gz * sz; s.speed = v0 - G * (a / Math.sqrt(1 + a * a)) * dt; } // at rest or turning back: the slope pulls it downhill
       // A stair or kerb rolled up from the flat is a bump, not the start of a wall: read as a slope it is a 70 degree face, and the
