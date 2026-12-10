@@ -733,10 +733,19 @@ class FloorMirror extends Pass {
  * A tap only lends its colour if it is itself blurred that far, so a sharp thing never smears over what is behind it.
  * Reads the scene's depth from the composer's own target, so it costs one pass and no second render of the room.
  */
+/**
+ * Round 28 (#7727): both of round 27's judges read the blur and the colour fringe as a game's filter, not a lens.
+ * So the lens is sharp: no depth of field and no fringe, the vignette and grain kept. `?lens=` picks a take: `half` is half
+ * the blur and no fringe, `full` is as before. A blind judge scored crisp 4.8, half 4.4, full 4.1.
+ */
+export const LENSES = ["crisp", "half", "full"] as const; // the first is the default: the judge's pick in round 28
+export type Lens = (typeof LENSES)[number];
+export const lensOf = (search: string): Lens => LENSES.find((l) => l === new URLSearchParams(search).get("lens")) ?? LENSES[0];
+
 class Focus extends Pass {
   readonly mat: THREE.ShaderMaterial;
   readonly quad: FullScreenQuad;
-  constructor(readonly camera: THREE.PerspectiveCamera, readonly depth: () => THREE.Texture | null) {
+  constructor(readonly camera: THREE.PerspectiveCamera, readonly depth: () => THREE.Texture | null, readonly scale = 1) {
     super();
     this.mat = new THREE.ShaderMaterial({
       uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, near: { value: 0.1 }, far: { value: 100 }, px: { value: new THREE.Vector2(1, 1) }, size: { value: 4 } },
@@ -771,7 +780,7 @@ class Focus extends Pass {
     u.tDiffuse!.value = readBuffer.texture; u.tDepth!.value = this.depth(); // the room's depth, wherever an earlier pass left the colour
     u.near!.value = this.camera.near; u.far!.value = this.camera.far;
     u.px!.value.set(1 / readBuffer.width, 1 / readBuffer.height);
-    u.size!.value = readBuffer.height / 360; // about 2 px of blur at 720 for something twice as far as the focus
+    u.size!.value = (readBuffer.height / 360) * this.scale; // about 2 px of blur at 720 for something twice as far as the focus
     renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
     this.quad.render(renderer);
   }
@@ -2221,7 +2230,7 @@ export function dress(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera:
   }
 
   // the post: a little bloom on the lights, the lens's vignette and grain
-  const post: string[] = [], mirror = mirrorOf(location.search);
+  const post: string[] = [], mirror = mirrorOf(location.search), lens = lensOf(location.search);
   // (no screen-space AO: its depth pass takes the glass for a wall and fogs the view through it, and it costs the most)
   let composer: EffectComposer | null = null, film: ShaderPass | null = null;
   if (g.bloom || g.lens) {
@@ -2235,28 +2244,28 @@ export function dress(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera:
       composer.addPass(new FloorMirror(camera, depth, mirror === "strong" ? 0.55 : 0.3)); // before the focus, so the copy blurs with its floor
       post.push("mirror");
     }
-    if (g.lens) composer.addPass(new Focus(camera, depth)); // before the bloom, so a blurred lamp still blooms round its blur
+    if (g.lens && lens !== "crisp") composer.addPass(new Focus(camera, depth, lens === "half" ? 0.5 : 1)); // before the bloom, so a blurred lamp still blooms round its blur
     // only light sources bloom (the cans glow at 6): a lit surface under a can, like white keys, stays crisp
     if (g.bloom) composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.18, 0.35, 4));
     composer.addPass(new OutputPass());
     film = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, t: { value: 0 } },
+      uniforms: { tDiffuse: { value: null }, t: { value: 0 }, fringe: { value: lens === "full" ? 0.0025 : 0 } },
       vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-      fragmentShader: `uniform sampler2D tDiffuse; uniform float t; varying vec2 vUv;
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float t; uniform float fringe; varying vec2 vUv;
         float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + t) * 43758.5453); }
         void main() {
           vec2 q = vUv - 0.5;
           vec4 c = texture2D(tDiffuse, vUv);
           // a real lens fringes a little toward its edges: red and blue land a hair apart, nothing at the middle
-          c.r = texture2D(tDiffuse, vUv + q * 0.0025).r;
-          c.b = texture2D(tDiffuse, vUv - q * 0.0025).b;
+          c.r = texture2D(tDiffuse, vUv + q * fringe).r;
+          c.b = texture2D(tDiffuse, vUv - q * fringe).b;
           c.rgb *= 1.0 - dot(q, q) * 0.55;            // the lens darkens toward its corners
           c.rgb += (hash(vUv * 977.0) - 0.5) * 0.025; // film grain
           gl_FragColor = c;
         }`,
     });
     if (g.lens) composer.addPass(film);
-    post.push(...(g.lens ? ["focus"] : []), ...(g.bloom ? ["bloom"] : []), ...(g.lens ? ["fringe", "vignette", "grain"] : []));
+    post.push(...(g.lens && lens !== "crisp" ? ["focus"] : []), ...(g.bloom ? ["bloom"] : []), ...(g.lens && lens === "full" ? ["fringe"] : []), ...(g.lens ? ["vignette", "grain"] : []));
   }
 
   // every mesh casts and takes shadows, glowing ones get their light: checked now and then, as people come and go
