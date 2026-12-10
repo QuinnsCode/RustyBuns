@@ -1,8 +1,5 @@
 {
   "apps/codesplitter/src/page.ts": 1,
-  "apps/geoboxq/src/engine.ts": 1,
-  "apps/geoboxq/src/main.ts": 1,
-  "apps/hippo-tycoon/src/client/settings.ts": 1,
   "apps/hippo-tycoon/src/engine/wire.ts": 1,
   "apps/mythic-masters/proposals/compendium/board/board.ts": 1,
   "apps/qcrm/src/crm.ts": 1,
