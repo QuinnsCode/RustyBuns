@@ -1701,7 +1701,7 @@ Every dialog, panel, lesson figure, DJ waveform and app card now draws in the sa
 
 - The colours are `--qs-*` tokens in `apps/fm-daw/src/brand.css`; the preset is `starberry` in `src/scheme.ts` (now `DEFAULT_PRESET`, with the berry `ACCENT`). Hard-coded clay and pine teal are gone from `src/`: dialogs use `var(--qs-main)` with `--qs-on-main` words, and drawings use gold constants (`GOLD`, `COLOR.gold`, `LOOK.goldLit`).
 - The lair kit is in `brand.css`: `--qs-fire`, `--qs-wire` and `--qs-grid` (lay it under a page's background as `var(--qs-grid), var(--qs-bg)`), `.qs-lock` and `.qs-lock-hover` (corner brackets; the host is positioned and `--lock` recolours them), `.qs-ruler`, `.qs-readout`, and the `html` pointer (`public/brand/pointer.svg`). Use at most one of each per page.
-- The logo is `public/brand/qollab-mark.svg`; the tab icon is `public/favicon.svg` with `favicon-32.png` and `favicon-16.png` (the 16 px one drops the pads). The mockups and logo riffs are on the owner's canvas "Qollab: the Q Builder chip as the logo, gold sunrise".
+- The logo is `public/brand/qollab-mark.svg`; the tab icon is `public/favicon.svg` with `favicon-32.png` and `favicon-16.png` (the 16 px one drops the pads). The colour mockups are on the owner's canvas "Qollab: the Q Builder chip as the logo, gold sunrise".
 
 </details>
 
