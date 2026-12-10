@@ -45,6 +45,16 @@ test("minutesBy counts every workflow's job-minutes, skipped jobs left out, most
   expect(out).toEqual([{ wf: "desktop-drop.yml", runs: 1, min: 30, share: 0.6 }, { wf: "apps.yml", runs: 2, min: 20, share: 0.4 }]);
 });
 
+test("blacksmithMonth rounds each Linux job up, keeps Windows and macOS apart, and charges only past the free minutes", async () => {
+  const { blacksmithMonth } = await import("./ci-report.ts");
+  const at = (s: number) => new Date(Date.UTC(2026, 11, 1, 0, 0, s)).toISOString();
+  const job = (secs: number, labels: string[], conclusion = "success") => ({ id: 1, run_id: 1, name: "j", status: "completed", conclusion, created_at: at(0), started_at: at(0), completed_at: at(secs), steps: [], labels });
+  // 3 days of: 2,000 Linux jobs of 61 s (2 billed min each), one 10 s Windows job, one skipped job
+  const jobs = [...Array.from({ length: 2000 }, () => job(61, ["ubuntu-latest"])), job(10, ["windows-11-arm"]), job(600, ["ubuntu-latest"], "skipped")];
+  expect(blacksmithMonth(jobs, 3)).toEqual({ linuxMin: 40000, otherMin: 10, usd: (40000 - 3000) * 0.004 });
+  expect(blacksmithMonth([job(30, ["ubuntu-latest"])], 30).usd).toBe(0);
+});
+
 test("a test failing on 3+ PRs in a day opens one issue, and not again while it is open or for that day", async () => {
   const { blockersOf, issuesFor } = await import("./ci-report.ts");
   const shelf = "test/shelf.test.ts › shelf lists the apps";
