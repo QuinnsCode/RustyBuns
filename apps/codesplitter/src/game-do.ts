@@ -26,9 +26,11 @@
 //   {t:"note", text}                 why a start or ready did nothing
 // Players live on their sockets (attachments survive hibernation); the stored keys are the round and the setup.
 
+import { Sockets, type RoomCtx, type RoomSocket } from "@rustybuns/util/room";
 import { fail, json } from "./env.ts";
 
-declare const WebSocketPair: { new (): Record<0 | 1, unknown> };
+/** The part of the object's storage the room uses: the round and the setup. */
+interface Store { get<T>(k: string): Promise<T | undefined>; put(k: string, v: unknown): Promise<void> }
 
 interface Player { id: string; user: string; ready: boolean; alive: boolean; score: number; wave: number; seen: number }
 type Mode = "horde" | "wreck" | "removed";
@@ -56,17 +58,19 @@ export class GameRoom {
   /** A player alive in a round who hasn't moved for this long (a background tab, a dropped
    *  laptop) no longer holds the round open. */
   static IDLE_MS = 20_000;
-  constructor(private ctx: any, _env: unknown) {}
+  private room: Sockets<Player>;
+  constructor(private ctx: RoomCtx & { storage: Store }, _env: unknown) { this.room = new Sockets<Player>(ctx); }
 
-  sockets(): any[] { return this.ctx.getWebSockets(); }
-  me(ws: any): Player { return ws.deserializeAttachment() as Player; }
-  save(ws: any, p: Player) { ws.serializeAttachment(p); }
+  sockets(): RoomSocket[] { return this.room.open(); }
+  /** Every socket is upgraded with its player on it; one without counts as out. */
+  me(ws: RoomSocket): Player { return this.room.who(ws) ?? { id: "", user: "", ready: true, alive: false, score: 0, wave: 0, seen: 0 }; }
+  save(ws: RoomSocket, p: Player) { this.room.attach(ws, p); }
 
   /** Whether a round is on, and its seed. */
-  async round(): Promise<Round> { return ((await this.ctx.storage.get("round")) as Round) ?? { state: "waiting" }; }
+  async round(): Promise<Round> { return (await this.ctx.storage.get<Round>("round")) ?? { state: "waiting" }; }
   async setRound(r: Round) { await this.ctx.storage.put("round", r); }
   /** The mode the next round will be. */
-  async setup(): Promise<Setup> { return ((await this.ctx.storage.get("setup")) as Setup) ?? { mode: "horde" }; }
+  async setup(): Promise<Setup> { return (await this.ctx.storage.get<Setup>("setup")) ?? { mode: "horde" }; }
 
   async fetch(req: Request): Promise<Response> {
     const user = req.headers.get("x-codesplitter-user") ?? "guest";
@@ -75,13 +79,11 @@ export class GameRoom {
       return json({ state: r.state, players: this.sockets().map((ws) => this.me(ws).user) });
     }
     if (this.sockets().length >= MAX_PLAYERS) return fail("RoomFull", "room is full");
-    const [client, server] = Object.values(new WebSocketPair()) as [unknown, any];
-    this.ctx.acceptWebSocket(server);
     const r = await this.round();
     // Joining a round in progress: you're in it, from wave 1.
-    this.save(server, { id: crypto.randomUUID().slice(0, 8), user, ready: false, alive: true, score: 0, wave: 0, seen: Date.now() });
+    const { response } = this.room.upgrade({ id: crypto.randomUUID().slice(0, 8), user, ready: false, alive: true, score: 0, wave: 0, seen: Date.now() });
     await this.lobby(r);
-    return new Response(null, { status: 101, webSocket: client } as ResponseInit);
+    return response;
   }
 
   async lobby(r?: Round) {
@@ -94,8 +96,8 @@ export class GameRoom {
     return { mode: s.mode, diff: s.diff };
   }
 
-  send(ws: any, msg: unknown) { try { ws.send(JSON.stringify(msg)); } catch {} }
-  others(ws: any, msg: unknown) { for (const o of this.sockets()) if (o !== ws) this.send(o, msg); }
+  send(ws: RoomSocket, msg: unknown) { this.room.send(ws, msg); }
+  others(ws: RoomSocket, msg: unknown) { this.room.broadcast(msg, ws); }
 
   async start() {
     const s = await this.setup();
@@ -106,7 +108,7 @@ export class GameRoom {
     await this.lobby(r);
   }
 
-  async webSocketMessage(ws: any, raw: string | ArrayBuffer) {
+  async webSocketMessage(ws: RoomSocket, raw: string | ArrayBuffer) {
     let m: any;
     try { m = JSON.parse(typeof raw === "string" ? raw : new TextDecoder().decode(raw)); } catch { return; }
     const p = this.me(ws);
@@ -162,7 +164,7 @@ export class GameRoom {
     }
   }
 
-  async maybeOver(r: Round, leaving?: any) {
+  async maybeOver(r: Round, leaving?: RoomSocket) {
     const left = this.sockets().filter((o) => o !== leaving);
     if (r.state === "playing" && left.every((o) => !this.me(o).alive)) {
       const players = left.map((o) => this.me(o));
@@ -173,16 +175,16 @@ export class GameRoom {
     return this.lobbyExcept(leaving);
   }
 
-  async lobbyExcept(leaving?: any, r?: Round) {
+  async lobbyExcept(leaving?: RoomSocket, r?: Round) {
     r ??= await this.round();
     const live = this.sockets().filter((o) => o !== leaving);
     const players = live.map((o) => this.me(o)), mode = await this.modeOf(r);
     for (const ws of live) this.send(ws, { t: "lobby", you: this.me(ws).id, state: r.state, ...mode, players, seed: r.seed, startAt: r.startAt });
   }
 
-  async webSocketClose(ws: any) { try { ws.close(); } catch {} await this.gone(ws); }
-  async webSocketError(ws: any) { await this.gone(ws); }
-  async gone(ws: any) {
+  async webSocketClose(ws: RoomSocket) { try { ws.close(); } catch {} await this.gone(ws); }
+  async webSocketError(ws: RoomSocket) { await this.gone(ws); }
+  async gone(ws: RoomSocket) {
     const r = await this.round();
     if (this.sockets().filter((o) => o !== ws).length === 0) return this.setRound({ state: "waiting" });
     return this.maybeOver(r, ws);
