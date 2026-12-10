@@ -9,7 +9,7 @@
 // skipped and counted as a duplicate.
 
 import { createRow, ENTITIES, type Entity } from "./crm.ts";
-import { error, json, type Row } from "./env.ts";
+import { error, json } from "./env.ts";
 import type { Ctx } from "./orgs.ts";
 import { can } from "./rbac.ts";
 
