@@ -6,7 +6,7 @@ import { advance, commander, phaseWorld } from "../src/chase/phases.ts";
 import { HULL, REACH, addShip, flagship, gunRange, step } from "../src/sim/world.ts";
 import { reachRings } from "../src/view/scene.ts";
 
-setDefaultTimeout(60_000);
+setDefaultTimeout(60_000); // slow: plays a whole system battle to its end before each refit check
 
 /** Fight the first system to its end, then jump after them, buying `tiers` of reach for the flagship first. */
 function nextBattle(tiers: number) {
