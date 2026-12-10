@@ -304,14 +304,14 @@ const sheet = document.querySelector<HTMLElement>("body > .gc-dialog")!;
   makerPlate(sheet);
 }
 
-/** The radio's maker plate, stamped aluminium riveted to the sheet's front, so the plates read as one set's faceplate: the
- * name, the model and its band. Art only (hidden from screen readers); where it sits is up to the layout (`.dr-maker`). */
+/** The radio's maker plate, smoked anodised metal riveted to the sheet's front, so the plates read as one set's faceplate: the
+ * name, the model and its band, engraved low so it sits back behind the controls. Art only (hidden from screen readers); where it sits is up to the layout (`.dr-maker`). */
 function makerPlate(sheet: HTMLElement) {
   const plate = Object.assign(document.createElement("div"), { className: "dr-maker", ariaHidden: "true" });
   plate.innerHTML = `<i class="mark">${LANE_COLOURS.map((c) => `<b style="background:${c}"></b>`).join("")}</i>`
     + `<strong>Delayed Reaction</strong><span>Dub radio receiver · Model DR-4</span><span>4 band · ${LO}–${HI} BPM · No. 0724</span>`;
   plate.style.setProperty("--maker-plate", [screwAt("left 6px top 6px", 60), screwAt("right 6px top 6px", 140), screwAt("left 6px bottom 6px", 100), screwAt("right 6px bottom 6px", 20),
-    `${brushed} 0 0 / 240px 60px`, "linear-gradient(#c3c8d0, #8e949e)"].join(", "));
+    "linear-gradient(115deg, #fff0 25%, #ffffff0c 42%, #fff0 58%)", `${brushed} 0 0 / 240px 60px`, "linear-gradient(#2a2e36, #16181d)"].join(", "));
   sheet.querySelector(".gc-reset")?.after(plate);
 }
 
