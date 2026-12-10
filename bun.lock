@@ -530,6 +530,7 @@
       "dependencies": {
         "@rustybuns/cli": "^0.1.12",
         "@rustybuns/shell-bun": "^0.1.12",
+        "@rustybuns/util": "^0.1.12",
         "react": "19.2.8",
         "react-dom": "19.2.8",
       },
