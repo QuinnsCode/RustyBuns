@@ -12,7 +12,8 @@
 
 import { importRoute } from "./csv-import.ts";
 import { demoRows, isDemo, isTable, materialize, snapshotRow } from "./demo-snapshot.ts";
-import { b64url, error, json, parseJson, readBody, Strings, type Env, type Row } from "./env.ts";
+import { isRecord } from "@rustybuns/util/guard";
+import { b64url, error, json, parseJson, readBody, Strings, type Env, type Row, type Shown } from "./env.ts";
 import type { Ctx } from "./orgs.ts";
 import { can, type Action } from "./rbac.ts";
 import { emit, type Event } from "./webhooks.ts";
@@ -45,7 +46,8 @@ const MAX_STR = 2000;
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** `data` cut to the entity's columns and checked; `partial` for an update. A string says what is wrong. */
-export function validate(entity: Entity, data: Row, partial: boolean): Row | string {
+export function validate(entity: Entity, data: unknown, partial: boolean): Row | string {
+  if (!isRecord(data)) return "send a JSON object";
   const out: Row = {};
   for (const [col, f] of Object.entries(ENTITIES[entity]!.fields)) {
     const v = data[col];
@@ -54,9 +56,9 @@ export function validate(entity: Entity, data: Row, partial: boolean): Row | str
     switch (f.kind) {
       case "str": if (typeof v !== "string" || v.length > MAX_STR) return `${col}: a string of at most ${MAX_STR} characters`; if (f.required && !v.trim()) return `${col} is required`; out[col] = v; break;
       case "email": if (typeof v !== "string" || v.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) return `${col}: an email address`; out[col] = v.toLowerCase(); break;
-      case "int": if (!Number.isInteger(v) || (v as number) < 0) return `${col}: a whole number, 0 or more`; out[col] = v; break;
-      case "ts": if (!Number.isInteger(v)) return `${col}: a time in ms since the epoch`; out[col] = v; break;
-      case "enum": if (!f.values!.includes(v as string)) return `${col}: one of ${f.values!.join(", ")}`; out[col] = v; break;
+      case "int": if (typeof v !== "number" || !Number.isInteger(v) || v < 0) return `${col}: a whole number, 0 or more`; out[col] = v; break;
+      case "ts": if (typeof v !== "number" || !Number.isInteger(v)) return `${col}: a time in ms since the epoch`; out[col] = v; break;
+      case "enum": if (typeof v !== "string" || !f.values!.includes(v)) return `${col}: one of ${f.values!.join(", ")}`; out[col] = v; break;
       case "tags": if (!Array.isArray(v) || v.length > 50 || v.some((t) => typeof t !== "string" || t.length > 100)) return `${col}: a list of short strings`; out[col] = JSON.stringify(v); break;
     }
   }
@@ -64,7 +66,7 @@ export function validate(entity: Entity, data: Row, partial: boolean): Row | str
 }
 
 /** A stored row as the API shows it. */
-export const shape = (entity: Entity, r: Row) => ("tags" in ENTITIES[entity]!.fields ? { ...r, tags: parseJson(r.tags, [], Strings) } : r);
+export const shape = (entity: Entity, r: Row): Shown => ("tags" in ENTITIES[entity]!.fields ? { ...r, tags: parseJson(r.tags, [], Strings) } : r);
 
 /** One row; a demo org's comes from the snapshot until the visitor has changed it (demo-snapshot.ts). */
 export async function getRow(env: Env, org: string, entity: Entity, id: string, includeDeleted = false) {
@@ -114,14 +116,14 @@ export async function listRows(env: Env, org: string, entity: Entity, q: URLSear
 }
 
 /** The change log entry and the webhook for one write. */
-export async function record(env: Env, org: string, entity: Entity, id: string, op: "upsert" | "delete", data: Row, actor: string | null, at = Date.now()) {
+export async function record(env: Env, org: string, entity: Entity, id: string, op: "upsert" | "delete", data: Shown, actor: string | null, at = Date.now()) {
   await env.DB.prepare("INSERT INTO changes (org_id, entity, entity_id, op, actor_user_id, at, data) VALUES (?, ?, ?, ?, ?, ?, ?)")
     .bind(org, entity, id, op, actor, at, JSON.stringify(data)).run();
 }
 
 type WriteOpts = { id?: string; updated_at?: number };
 
-export async function createRow(env: Env, org: string, entity: Entity, data: Row, actor: string | null, opts: WriteOpts = {}) {
+export async function createRow(env: Env, org: string, entity: Entity, data: unknown, actor: string | null, opts: WriteOpts = {}) {
   const v = validate(entity, data, false);
   if (typeof v === "string") return v;
   if (opts.id !== undefined && !ID.test(opts.id)) return "id: up to 64 letters, digits, - or _";
@@ -138,7 +140,7 @@ export async function createRow(env: Env, org: string, entity: Entity, data: Row
   return out;
 }
 
-export async function updateRow(env: Env, org: string, entity: Entity, id: string, data: Row, actor: string | null, opts: WriteOpts = {}) {
+export async function updateRow(env: Env, org: string, entity: Entity, id: string, data: unknown, actor: string | null, opts: WriteOpts = {}) {
   const v = validate(entity, data, true);
   if (typeof v === "string") return v;
   await materialize(env, org, entity, id);

@@ -92,7 +92,7 @@ function fetcher(env: Env, c: Caller, dispatch: (r: Request) => Promise<Response
 // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- cloudflare:workers has no types in this app; only the class it uses is named
 const rpcBase = import("cloudflare:workers").then((m) => (m as unknown as { RpcTarget: new () => object }).RpcTarget, () => undefined);
 
-const shown = (s: Row) => ({ ...s, enabled: !!s.enabled });
+const shown = <S extends { enabled?: unknown }>(s: S) => ({ ...s, enabled: !!s.enabled });
 const scriptRow = (env: Env, org: string, id: string) =>
   env.DB.prepare("SELECT id, org_id, name, body, lang, created_by, created_at, updated_at, enabled FROM scripts WHERE org_id = ? AND id = ? AND deleted_at IS NULL").bind(org, id).first();
 

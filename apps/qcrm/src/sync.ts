@@ -11,8 +11,8 @@
 // matching HTTP call would be.
 
 import { createAction, createRow, deleteRow, getRow, isEntity, shape, updateRow, type Entity } from "./crm.ts";
-import { arr, Bad, check, int, isRecord, maybe, obj, oneOf, raw, said, str, type Guard } from "@rustybuns/util/guard";
-import { json, need, parseJson, type Row } from "./env.ts";
+import { arr, Bad, check, int, isRecord, maybe, obj, oneOf, raw, rec, said, str, type Guard } from "@rustybuns/util/guard";
+import { json, need, parseJson, type Shown } from "./env.ts";
 import type { Ctx } from "./orgs.ts";
 import { can } from "./rbac.ts";
 
@@ -22,7 +22,7 @@ const EntityName: Guard<Entity> = (v) => { if (!isEntity(v)) throw new Bad("an e
 /** One pushed op. `data` that isn't an object is no fields; a `baseSeq` that isn't a whole number is none. */
 export const SyncOp = obj({
   entity: EntityName, id: str(200), op: oneOf(["upsert", "delete"]),
-  baseSeq: maybe(int(0, Number.MAX_SAFE_INTEGER)), data: (v: unknown): Row => (isRecord(v) ? v : {}),
+  baseSeq: maybe(int(0, Number.MAX_SAFE_INTEGER)), data: (v: unknown) => rec(raw)(isRecord(v) ? v : {}),
 });
 
 /** POST /api/orgs/:org/sync: the ops, each checked on its own so one bad op is rejected, not the push. */
@@ -33,15 +33,16 @@ export async function syncRoutes({ req, env, url, user, org, role, p }: Ctx): Pr
   if (req.method === "GET") {
     const since = Math.max(0, Number(url.searchParams.get("since")) || 0);
     const limit = Math.min(1000, Math.max(1, Number(url.searchParams.get("limit")) || 200));
-    const { results } = await env.DB.prepare("SELECT seq, entity, entity_id AS id, op, actor_user_id, at, data FROM changes WHERE org_id = ? AND seq > ? ORDER BY seq LIMIT ?").bind(org, since, limit + 1).all();
-    const page: Row[] = results.slice(0, limit).map((c) => ({ ...c, data: parseJson(c.data, null) }));
+    const { results } = await env.DB.prepare("SELECT seq, entity, entity_id AS id, op, actor_user_id, at, data FROM changes WHERE org_id = ? AND seq > ? ORDER BY seq LIMIT ?").bind(org, since, limit + 1)
+      .all<{ seq: number; entity: string; id: string; op: string; actor_user_id: string | null; at: number; data: string }>();
+    const page = results.slice(0, limit).map((c) => ({ ...c, data: parseJson(c.data, null) }));
     return json({ changes: page, next: page.length ? page[page.length - 1]!.seq : since, done: results.length <= limit });
   }
   if (req.method !== "POST") return null;
   const b = await need(req, SyncBody);
   if (b instanceof Response) return b;
   let applied = 0;
-  const conflicts: { id: string; server: Row | null; reason?: string }[] = [];
+  const conflicts: { id: string; server: Shown | null; reason?: string }[] = [];
   const rejected: { id: string; error: string }[] = [];
   for (const sent of b.ops) {
     const o = check(SyncOp, sent);
@@ -60,7 +61,7 @@ export async function syncRoutes({ req, env, url, user, org, role, p }: Ctx): Pr
       }
     }
     const { updated_at, id: _id, org_id: _o, created_at: _c, deleted_at: _d, ...fields } = data;
-    const stamp = Number.isInteger(updated_at) ? { updated_at: updated_at as number } : {};
+    const stamp = typeof updated_at === "number" && Number.isInteger(updated_at) ? { updated_at } : {};
     const r = op === "delete"
       ? (server?.deleted_at ? {} : await deleteRow(env, org, entity, id, user.id))
       : server

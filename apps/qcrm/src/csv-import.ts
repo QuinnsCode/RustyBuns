@@ -53,8 +53,9 @@ export function mapHeaders(entity: Entity, headers: string[], map: Record<string
   });
 }
 
-const dupeKey = (entity: Entity, r: Row) =>
-  entity === "contacts" ? (r.email as string | undefined)?.toLowerCase() : ((r.domain as string | undefined) || (r.name as string | undefined))?.trim().toLowerCase();
+const text = (v: unknown) => (typeof v === "string" ? v : undefined);
+const dupeKey = (entity: Entity, r: { email?: unknown; domain?: unknown; name?: unknown }) =>
+  entity === "contacts" ? text(r.email)?.toLowerCase() : (text(r.domain) || text(r.name))?.trim().toLowerCase();
 
 export interface ImportResult { created: number; duplicates: number; failed: number; errors: { row: number; error: string }[] }
 
@@ -81,13 +82,13 @@ export async function importCsv({ env, org, user }: Ctx, entity: Entity, text: s
 
   const out: ImportResult = { created: 0, duplicates: 0, failed: 0, errors: [] };
   for (let i = 0; i < body.length; i++) {
-    const data: Row = {};
+    const data: { [col: string]: string | string[] } = {};
     fields.forEach((f, j) => {
       const v = (body[i]![j] ?? "").trim();
       if (!f || !v) return;
       data[f] = f === "tags" ? v.split(/[;|]/).map((t) => t.trim()).filter(Boolean) : v;
     });
-    const key = dupeKey(entity, { ...data, email: typeof data.email === "string" ? data.email : undefined });
+    const key = dupeKey(entity, data);
     if (key && seen.has(key)) { out.duplicates++; continue; }
     const made = await createRow(env, org, entity, data, user.id);
     if (typeof made === "string") { out.failed++; if (out.errors.length < 50) out.errors.push({ row: i + 2, error: made }); continue; }

@@ -39,7 +39,7 @@ export function* seedRows(n: number, seed = 1, per = 100, id: (table: keyof Batc
   const r = rng(seed);
   const pick = <T>(xs: readonly T[]) => xs[Math.floor(r() * xs.length)]!;
   const now = Date.now(), day = 86_400_000;
-  let company: Row | null = null;
+  let company: (Row & { id: string }) | null = null;
   for (let start = 0; start < n; start += per) {
     const b: Batch = { companies: [], contacts: [], deals: [], activities: [] };
     for (let i = start; i < Math.min(n, start + per); i++) {
@@ -53,7 +53,7 @@ export function* seedRows(n: number, seed = 1, per = 100, id: (table: keyof Batc
       const first = pick(FIRST), last = pick(LAST);
       const created_at = now - Math.floor(r() * 540) * day;
       const tags = r() < 0.5 ? [pick(TAGS)] : r() < 0.3 ? [pick(TAGS), pick(TAGS)] : [];
-      const contact: Row = {
+      const contact = {
         id: id("contacts"), first_name: first, last_name: last, email: `${first}.${last}.${i}@${company.domain}`.toLowerCase(),
         phone: `+1 555 ${String(1000 + Math.floor(r() * 9000))} ${String(1000 + Math.floor(r() * 9000))}`, title: pick(TITLES), company_id: company.id,
         tags: JSON.stringify([...new Set(tags)]), notes: r() < 0.3 ? pick(NOTES) : null, created_at, updated_at: created_at + Math.floor(r() * Math.min(30 * day, now - created_at)),
