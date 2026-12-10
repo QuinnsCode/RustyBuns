@@ -13,7 +13,7 @@ export const page: TourPage = {
   description: "Air pushed by a speaker cone, caught by your ear, turned into numbers and back. Drag the sample rate and the bits down and hear a guitar riff fall apart.",
   hero: {
     figure: "sample-hear", set: { knobs: "rate,bits" },
-    say: "Tap Play the riff. You're hearing a guitar stored as 48,000 numbers a second, each one of 65,536 levels. Now drag Sample rate and Bits down and listen to it turn harsh and out of tune, then gritty. The clay line is what comes out.",
+    say: "Tap Play the riff. You're hearing a guitar stored as 48,000 numbers a second, each one of 65,536 levels. Now drag Sample rate and Bits down and listen to it turn harsh and out of tune, then gritty. The gold line is what comes out.",
   },
   sections: [
     {
@@ -47,7 +47,7 @@ export const page: TourPage = {
       id: "numbers", kicker: "Into numbers", title: "Measure it, again and again", figure: "sample-steps",
       say: [
         "A converter (an ADC) measures the voltage many times a second and writes down each measurement as a number. Each dot is one.",
-        "Each number is rounded to the nearest of a set of levels: the clay staircase. Push the tone above half the sample rate and watch the dots describe a different, lower tone: the dashed line.",
+        "Each number is rounded to the nearest of a set of levels: the gold staircase. Push the tone above half the sample rate and watch the dots describe a different, lower tone: the dashed line.",
       ],
       why: "Half the sample rate is the highest pitch the numbers can hold. That's why music is stored at 44,100 or 48,000 a second: just over twice the highest pitch most people can hear, about 20,000 a second.",
       more: { name: "Sound into numbers and back", href: conceptHref("adc-dac") },

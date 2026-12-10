@@ -9,8 +9,12 @@
   padding: env(safe-area-inset-top, 0px) calc(var(--qs-inset) + env(safe-area-inset-right, 0px)) 0 calc(var(--qs-inset) + env(safe-area-inset-left, 0px));
   display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, 480px) minmax(max-content, 1fr); align-items: center; gap: var(--qs-gap);
   background: var(--qs-bg); border-bottom: 1px solid var(--qs-line); color: var(--qs-text); font: 600 14px/1.2 var(--qs-body), system-ui, sans-serif; }
+/* the lair's edge (brand.css): one starberry hairline along the bar's foot, brightest in the middle */
+.qs-shell::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; pointer-events: none;
+  background: var(--qs-fire); -webkit-mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent); mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent); opacity: .8; }
 /* over a 3D room: no bar, only its controls, and clicks between them reach the room */
 .qs-shell.see { background: none; border-bottom-color: transparent; pointer-events: none; }
+.qs-shell.see::after { display: none; }
 .qs-shell.see :is(.qs-left, .qs-search, .qs-right) > * { pointer-events: auto; }
 
 .qs-left, .qs-right, .qs-slot { display: flex; align-items: center; gap: var(--qs-gap); min-width: 0; height: var(--qs-ctl); }
@@ -30,7 +34,7 @@
 .qs-shell .qs-slot .gc-cog:hover { border-color: var(--qs-soft); background: var(--qs-panel); }
 .qs-shell :focus-visible { outline: 2px solid var(--qs-main-text); outline-offset: 2px; }
 .qs-logo { background: var(--qs-main); border-color: var(--qs-main); }
-/* the logo: the snare Q (public/brand/qollab-mark.svg), graphite on the clay tile */
+/* the logo: the chip (public/brand/qollab-mark.svg, owner 2026-12-09), graphite on the gold tile */
 .qs-logo img { display: block; width: 34px; height: 34px; }
 
 .qs-name { font: 400 18px/1.1 var(--qs-head), sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; line-height: var(--qs-ctl); }
@@ -40,6 +44,10 @@
 .qs-where { box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; height: var(--qs-ctl); padding: 0 14px; border-radius: var(--qs-r);
   border: 1px solid var(--qs-line); background: var(--qs-panel); color: var(--qs-soft); font: 400 14px var(--qs-body), system-ui, sans-serif; text-align: left; cursor: pointer; }
 .qs-where span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* the lair's cursor: a block caret blinking after the words, like a terminal waiting (still for reduced motion) */
+.qs-where span::after { content: ""; display: inline-block; width: 7px; height: 14px; margin-left: 4px; vertical-align: -2px; background: var(--qs-main); animation: qs-caret 1.1s steps(1) infinite; }
+@keyframes qs-caret { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .qs-where span::after { animation: none; opacity: .7; } }
 .qs-where kbd { font: inherit; font-size: 12px; border: 1px solid var(--qs-line); border-radius: 6px; padding: 1px 6px; }
 .qs-where:hover { border-color: var(--qs-soft); color: var(--qs-text); }
 

@@ -24,7 +24,7 @@ export const mount: MountFigure = (el, { still }) => mountFrame(el, {
   still,
   height: (w) => (w < 520 ? 380 : 440),
   label: "A ladder of sound levels from 30 to 120 dB SPL. Beside it, the sound power on a straight scale and the level in decibels.",
-  legend: [{ color: COLOR.clay, text: "level in dB: even steps" }, { color: COLOR.pine, text: "power on a straight scale" }],
+  legend: [{ color: COLOR.gold, text: "level in dB: even steps" }, { color: COLOR.pine, text: "power on a straight scale" }],
   controls: [{ name: "Sound level", min: LOW, max: HIGH, step: 1, value: 90, show: (x) => `${x} dB SPL` }],
   draw: ({ g, w, h, values }, sec) => {
     const [level = 90] = values;
@@ -33,14 +33,14 @@ export const mount: MountFigure = (el, { still }) => mountFrame(el, {
     // the rungs
     for (const r of RUNGS) {
       const ry = y(r.db), on = level >= r.db;
-      g.strokeStyle = on ? COLOR.clay : COLOR.line; g.lineWidth = on ? 3 : 1.5;
+      g.strokeStyle = on ? COLOR.gold : COLOR.line; g.lineWidth = on ? 3 : 1.5;
       g.beginPath(); g.moveTo(lx, ry); g.lineTo(bx - 14, ry); g.stroke();
       text(g, `${r.db}`, lx, ry - 5, { align: "left", size: 12, color: on ? COLOR.ink : COLOR.dim });
       text(g, r.what, lx + 30, ry - 5, { align: "left", size: narrow ? 11 : 13, weight: on ? 600 : 400, color: on ? COLOR.ink : COLOR.dim });
     }
     // the climber: a dot on the current level, breathing a little when it moves
     const cy = y(level), pulse = still ? 0 : Math.sin(sec * 4) * 1.5;
-    g.fillStyle = COLOR.clay; g.beginPath(); g.arc(bx - 14, cy, 7 + pulse, 0, 6.283); g.fill();
+    g.fillStyle = COLOR.gold; g.beginPath(); g.arc(bx - 14, cy, 7 + pulse, 0, 6.283); g.fill();
     // two bars: dB (even steps) and the power on a straight scale, 120 dB SPL full height
     const bar = (x: number, frac: number, color: string, name: string) => {
       g.fillStyle = "#151a22"; g.fillRect(x, top, bw, span);
@@ -48,7 +48,7 @@ export const mount: MountFigure = (el, { still }) => mountFrame(el, {
       text(g, name, x + bw / 2, bot + 16, { size: 11, color: COLOR.dim });
     };
     const power = 10 ** ((level - HIGH) / 10);
-    bar(bx, (level - LOW) / (HIGH - LOW), COLOR.clay, "dB");
+    bar(bx, (level - LOW) / (HIGH - LOW), COLOR.gold, "dB");
     bar(bx + bw + (narrow ? 12 : 30), power, COLOR.pine, "power");
     // what this level means
     const steps = (level - LOW) / 10, times = 10 ** steps;

@@ -1,5 +1,5 @@
 /* The remote: one column under the shared bar (shell.ts), phone first, every target at least 48 px. Colours are the
-   role tokens (brand.css): graphite for the page, clay (--qs-main) for what is on, pine teal (--qs-accent) for "online". */
+   role tokens (brand.css): graphite for the page, gold (--qs-main) for what is on, berry red (--qs-accent) for "online". */
 :root {
   --bg: var(--qs-bg); --soft: var(--qs-panel); --line: var(--qs-line); --ink: var(--qs-text); --dim: var(--qs-soft); --accent: var(--qs-main);
   color-scheme: dark;

@@ -39,7 +39,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     draw: ({ ctx: g, w, h }, sec) => {
       const mw = Math.min(84, w * 0.22), v = boardView(board, 12, 28, w - mw - 30, h - 72, 1);
       g.fillStyle = LOOK.board; g.fillRect(v.rect.x, v.rect.y, v.rect.w, v.rect.h);
-      const e = ends(), colorOf = (net: number) => (group(net) === e.r ? LOOK.clayLit : group(net) === e.b ? LOOK.pine : null);
+      const e = ends(), colorOf = (net: number) => (group(net) === e.r ? LOOK.goldLit : group(net) === e.b ? LOOK.pine : null);
       // the copper of the nets the probes touch: the path the meter's small current would take
       board.traces.forEach((tr, i) => { const c = colorOf(traceNet[i] ?? -1); if (c) v.trace(g, tr, c); });
       for (const p of board.pads) v.pad(g, p, colorOf(netOf(p.name)) ?? LOOK.dim, LOOK.hole);
@@ -83,7 +83,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
       sayWrap(g, on ? (pair === "short" ? "a short: 9 V joined to ground. Don't power it" : "copper joins the two pads: one net") : "no copper joins them: two nets", w / 2, h - 10, w - 24, { px: 12, color: pal.soft });
     },
   });
-  legendItem(f, RED, "line", "red probe, and its net in clay");
+  legendItem(f, RED, "line", "red probe, and its net in gold");
   legendItem(f, BLACK, "line", "black probe, and its net in teal");
   legendItem(f, SOLDER, "dot", "a solder bridge");
   const read = () => {

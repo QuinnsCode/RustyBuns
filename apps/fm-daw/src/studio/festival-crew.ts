@@ -42,40 +42,40 @@ const ICON = {
 } as const;
 const svg = (k: keyof typeof ICON, size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 
-// the join's graphite and clay (join-flow.ts); pine teal only on the one thing to press. Rings, never a one-sided border.
-const CSS = `#qfest{--j-bg:#1e2124;--j-card:#26292c;--j-ink:#ece8e3;--j-mute:#a5a09a;--j-line:#33373b;--j-clay:#b5774a;--j-clay-ink:#8f5a35;--j-teal:#2f7f78;--j-clash:#e07a6a;position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:16px;background:rgba(12,13,15,.72);backdrop-filter:blur(6px);overflow-y:auto;font:15px/1.45 system-ui,sans-serif;color:var(--j-ink)}
+// the join's graphite and gold (join-flow.ts); berry red only on the one thing to press. Rings, never a one-sided border.
+const CSS = `#qfest{--j-bg:#1e2124;--j-card:#26292c;--j-ink:#ece8e3;--j-mute:#a5a09a;--j-line:#33373b;--j-gold:var(--qs-main,#ffb000);--j-on:var(--qs-on-main,#111315);--j-gold-ink:color-mix(in srgb,var(--qs-main,#ffb000) 55%,#111315);--j-accent:var(--qs-accent,#d92d5a);--j-clash:#e07a6a;position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:16px;background:rgba(12,13,15,.72);backdrop-filter:blur(6px);overflow-y:auto;font:15px/1.45 system-ui,sans-serif;color:var(--j-ink)}
 :root[data-theme="light"] #qfest{--j-bg:#fbfaf8;--j-card:#f1eee9;--j-ink:#1f2326;--j-mute:#5d646a;--j-line:#ddd6ce;--j-clash:#b3412f;background:rgba(40,36,32,.45)}
 #qfest,#qfest *{box-sizing:border-box}
 #qfest[hidden],#qfest-back[hidden]{display:none}
 #qfest .box{width:min(720px,100%);min-width:0;background:var(--j-bg);border-radius:20px;padding:24px;box-shadow:0 0 0 1px var(--j-line),0 30px 60px -12px rgba(0,0,0,.6)}
 #qfest .box.wide{width:min(1100px,100%)}
-#qfest .dots{display:flex;gap:6px;margin-bottom:14px}#qfest .dots i{width:28px;height:4px;border-radius:2px;background:var(--j-line)}#qfest .dots i.on{background:var(--j-clay)}
+#qfest .dots{display:flex;gap:6px;margin-bottom:14px}#qfest .dots i{width:28px;height:4px;border-radius:2px;background:var(--j-line)}#qfest .dots i.on{background:var(--j-gold)}
 #qfest h2{margin:0 0 4px;font:400 clamp(24px,4vw,32px)/1.1 var(--qs-head,system-ui),sans-serif}
 #qfest .lead{margin:0 0 18px;color:var(--j-mute)}
 #qfest .why{margin:12px 0 0;color:var(--j-clash);font-weight:600}
 #qfest label.name{display:flex;flex-direction:column;gap:6px;color:var(--j-mute);font-size:13px}
 #qfest input{min-height:44px;padding:8px 14px;border:0;border-radius:12px;background:var(--j-card);color:var(--j-ink);font:500 16px system-ui,sans-serif;box-shadow:inset 0 0 0 1px var(--j-line)}
-#qfest input:focus{outline:none;box-shadow:inset 0 0 0 2px var(--j-clay)}
+#qfest input:focus{outline:none;box-shadow:inset 0 0 0 2px var(--j-gold)}
 #qfest .chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border:0;border-radius:999px;background:var(--j-card);color:var(--j-ink);font:500 15px system-ui,sans-serif;cursor:pointer;box-shadow:inset 0 0 0 1px var(--j-line)}
-#qfest .chip:hover{box-shadow:inset 0 0 0 1px var(--j-clay)}
+#qfest .chip:hover{box-shadow:inset 0 0 0 1px var(--j-gold)}
 #qfest .row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px}
 #qfest .places{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
 #qfest .place{padding:4px 10px;border-radius:999px;background:var(--j-card);color:var(--j-mute);font:600 12px system-ui,sans-serif;box-shadow:inset 0 0 0 1px var(--j-line)}
-#qfest .place.mine{background:var(--j-clay-ink);color:#fff;box-shadow:none}
+#qfest .place.mine{background:var(--j-gold-ink);color:#fff;box-shadow:none}
 #qfest .day{margin-top:10px}#qfest .day b{display:block;margin-bottom:6px;font:600 13px system-ui,sans-serif;color:var(--j-mute)}
 #qfest .track{position:relative;height:64px;border-radius:12px;background:var(--j-card);box-shadow:inset 0 0 0 1px var(--j-line);touch-action:none;cursor:crosshair;overflow:hidden}
 #qfest .track .hr{position:absolute;top:0;bottom:0;width:1px;background:var(--j-line)}
 #qfest .track .hr span{position:absolute;bottom:2px;left:3px;font:500 10px system-ui,sans-serif;color:var(--j-mute)}
 #qfest .slot,#qfest .ghost-slot{position:absolute;top:6px;height:34px;border-radius:9px;pointer-events:none}
-#qfest .slot{background:var(--j-clay);box-shadow:inset 0 0 0 1px var(--j-bg)}
-#qfest .ghost-slot{box-shadow:inset 0 0 0 2px var(--j-clay);color:var(--j-ink);font:600 12px/34px system-ui,sans-serif;padding:0 8px;white-space:nowrap;overflow:hidden}
+#qfest .slot{background:var(--j-gold);box-shadow:inset 0 0 0 1px var(--j-bg)}
+#qfest .ghost-slot{box-shadow:inset 0 0 0 2px var(--j-gold);color:var(--j-ink);font:600 12px/34px system-ui,sans-serif;padding:0 8px;white-space:nowrap;overflow:hidden}
 #qfest .list.sets{margin-top:10px}#qfest .list.sets .ghost{min-height:40px;padding:8px}
 #qfest .list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 #qfest .list li{border:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 6px 6px 14px;border-radius:14px;background:var(--j-card);box-shadow:inset 0 0 0 1px var(--j-line)}
 #qfest .foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:22px;flex-wrap:wrap}
 #qfest .ghost{min-height:44px;padding:8px 14px;border:0;border-radius:999px;background:none;color:var(--j-mute);font:500 15px system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 #qfest .ghost:hover{color:var(--j-ink);background:var(--j-card)}
-#qfest .next{min-height:44px;padding:8px 20px;border:0;border-radius:999px;background:var(--j-teal);color:#fff;font:600 15px system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+#qfest .next{min-height:44px;padding:8px 20px;border:0;border-radius:999px;background:var(--j-accent);color:#fff;font:600 15px system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
 #qfest .next:disabled{background:var(--j-line);color:var(--j-mute);cursor:default}
 #qfest .tt-scroll{overflow-x:auto;max-width:100%;border-radius:14px;box-shadow:inset 0 0 0 1px var(--j-line)}
 #qfest .tt{display:grid;min-width:min-content}
@@ -87,30 +87,30 @@ const CSS = `#qfest{--j-bg:#1e2124;--j-card:#26292c;--j-ink:#ece8e3;--j-mute:#a5
 #qfest .set{position:absolute;left:4px;right:4px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:6px 8px;border:0;border-radius:10px;background:var(--j-card);color:var(--j-ink);text-align:left;font:500 13px/1.2 system-ui,sans-serif;cursor:pointer;overflow:hidden;box-shadow:inset 0 0 0 1px var(--j-line)}
 #qfest .set small{color:var(--j-mute);font-size:11px}
 #qfest .set .st{position:absolute;right:6px;top:6px;color:var(--j-mute)}
-#qfest .set[aria-pressed="true"]{background:var(--j-clay-ink);color:#fff;box-shadow:none}
+#qfest .set[aria-pressed="true"]{background:var(--j-gold-ink);color:#fff;box-shadow:none}
 #qfest .set[aria-pressed="true"] small,#qfest .set[aria-pressed="true"] .st{color:#fff}
 #qfest .set[aria-pressed="true"] .st svg{fill:currentColor}
 #qfest .set.clash{box-shadow:0 0 0 2px var(--j-clash)}
 #qfest .mark{display:inline-flex;align-items:center;gap:4px;margin-top:auto;padding:1px 7px;border-radius:999px;background:var(--j-bg);color:var(--j-clash);font:700 11px system-ui,sans-serif}
 #qfest .day-name{margin:14px 0 6px;font:600 13px system-ui,sans-serif;color:var(--j-mute)}
-#qfest .chip[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--j-clay)}
+#qfest .chip[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--j-gold)}
 #qfest .opts{display:flex;flex-direction:column;gap:8px}
 #qfest .opt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;padding:12px 16px;border:0;border-radius:14px;background:var(--j-card);color:var(--j-ink);text-align:left;font:600 15px system-ui,sans-serif;cursor:pointer;box-shadow:inset 0 0 0 1px var(--j-line)}
 #qfest .asks li{flex-wrap:wrap;padding-top:6px;padding-bottom:6px}#qfest .asks .row{margin:0 0 0 auto;flex-wrap:nowrap;gap:4px}
 #qfest .opt small{color:var(--j-mute);font:400 13px system-ui,sans-serif}
 #qfest .invites{margin-top:14px}#qfest .note{margin:10px 0 0;color:var(--j-mute);font-size:13px}
-#qfest .opt[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--j-clay)}
+#qfest .opt[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--j-gold)}
 #qfest .list li.dayrow{flex-wrap:wrap;justify-content:flex-start;gap:0 16px;padding:4px 6px 4px 14px}#qfest .dayrow .drop{margin-left:auto}
 #qfest .dayrow>b{min-width:52px;font:600 14px system-ui,sans-serif}
 #qfest .edge{display:inline-flex;align-items:center;gap:2px;color:var(--j-mute);font-size:13px}
 #qfest .edge output{min-width:44px;text-align:center;color:var(--j-ink);font:600 15px system-ui,sans-serif}
 #qfest .edge .ghost{padding:8px 12px}
 #qfest .loud{display:flex;align-items:baseline;gap:12px;margin-bottom:8px}
-#qfest .loud b{font:400 40px/1 var(--qs-head,system-ui),sans-serif}#qfest .loud span{color:var(--j-clay);font-weight:600}
-#qfest input[type=range],#qfest input[type=range]:focus{width:100%;min-height:44px;padding:0;background:none;box-shadow:none;accent-color:var(--j-clay)}
+#qfest .loud b{font:400 40px/1 var(--qs-head,system-ui),sans-serif}#qfest .loud span{color:var(--j-gold);font-weight:600}
+#qfest input[type=range],#qfest input[type=range]:focus{width:100%;min-height:44px;padding:0;background:none;box-shadow:none;accent-color:var(--j-gold)}
 #qfest .bands{display:flex;justify-content:space-between;color:var(--j-mute);font-size:12px}
-#qfest button:focus-visible{outline:2px solid var(--j-teal);outline-offset:2px}
-#qfest-back{position:fixed;left:16px;bottom:16px;z-index:89;min-height:44px;padding:8px 16px;border:0;border-radius:999px;background:#b5774a;color:#fff;font:600 15px system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px;box-shadow:0 10px 30px -8px rgba(0,0,0,.6)}
+#qfest button:focus-visible{outline:2px solid var(--j-accent);outline-offset:2px}
+#qfest-back{position:fixed;left:16px;bottom:16px;z-index:89;min-height:44px;padding:8px 16px;border:0;border-radius:999px;background:var(--qs-main,#ffb000);color:var(--qs-on-main,#111315);font:600 15px system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px;box-shadow:0 10px 30px -8px rgba(0,0,0,.6)}
 @media (max-width:600px){#qfest{padding:8px;place-items:start center}#qfest .box{padding:18px 16px;border-radius:16px}}`;
 
 type View = "crew" | "crowd" | "host";
@@ -185,7 +185,7 @@ function draw() {
     } else {
       lead.textContent = `${invitedNow ? `You're invited to ${f.name}. ` : ""}Name it. It takes the next free place on the grounds.`;
       const label = document.createElement("label"); label.className = "name"; label.textContent = "Stage name";
-      const input = document.createElement("input"); input.maxLength = 60; input.value = name; input.placeholder = "The Clay Tent";
+      const input = document.createElement("input"); input.maxLength = 60; input.value = name; input.placeholder = "The Gold Tent";
       input.addEventListener("input", () => { name = input.value; next.disabled = !name.trim(); });
       label.append(input); body.append(label);
     }

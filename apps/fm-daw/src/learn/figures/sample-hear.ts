@@ -5,7 +5,7 @@
 // of 2^bits levels (boards-b-maths `quantise`, the adc-dac lesson's own), and the rounding is heard as hiss and grit.
 // Smoothing: three one-resistor, one-capacitor stages after the DAC (figure-maths `rcIir`), corner at 0.4 × the rate,
 // round off the steps' corners. The picture is a few milliseconds of the riff: the wave that went in (thin), the
-// samples (dots, when few enough to see), and what comes out (clay). Play loops the riff out of the converter after a
+// samples (dots, when few enough to see), and what comes out (gold). Play loops the riff out of the converter after a
 // tap; a change crossfades in where the loop was. Presets: data-rate (one of RATES, default 48000), data-bits (one of
 // BITS, default 16), data-smooth="on|off" (default off), data-knobs: a comma list of rate, bits, smooth (default
 // "rate,bits"), the controls on show.

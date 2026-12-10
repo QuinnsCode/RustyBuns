@@ -15,7 +15,7 @@ export const mount: MountFigure = (el, { still }) => {
   return mountFrame(el, {
     still,
     label: "A nichrome wire across a bench supply. Its length, thickness and temperature set its resistance; the current, the power and the glow change with them.",
-    legend: [{ color: COLOR.pine, text: "electrons" }, { color: "#e8743b", text: "glow: power turned to heat" }, { color: COLOR.clay, text: "the wire" }],
+    legend: [{ color: COLOR.pine, text: "electrons" }, { color: "#e8743b", text: "glow: power turned to heat" }, { color: COLOR.gold, text: "the wire" }],
     controls: [
       { name: "Voltage", min: 0, max: 9, step: 0.1, value: 6, show: (x) => `${x.toFixed(1)} V` },
       { name: "Length", min: 0.5, max: 3, step: 0.05, value: 1, show: (x) => `${x.toFixed(2)} m` },
@@ -45,7 +45,7 @@ export const mount: MountFigure = (el, { still }) => {
         g.save(); g.shadowColor = `rgba(232,116,59,${hot})`; g.shadowBlur = 8 + 30 * hot;
         g.fillStyle = `rgba(232,116,59,${0.25 + 0.6 * hot})`; g.fillRect(xa, cy - th / 2, wl, th); g.restore();
       }
-      g.fillStyle = COLOR.clay; g.globalAlpha = 1 - 0.55 * hot; g.fillRect(xa, cy - th / 2, wl, th); g.globalAlpha = 1;
+      g.fillStyle = COLOR.gold; g.globalAlpha = 1 - 0.55 * hot; g.fillRect(xa, cy - th / 2, wl, th); g.globalAlpha = 1;
       // electrons: from − (left) to + (right), at a speed that follows the current
       g.fillStyle = COLOR.pine;
       for (const d of dots) {

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BoardPrs, ciOf, order, run, score, type BoardPr, type StageCache } from "../scripts/mervin-board.ts";
+import { BoardPrs, ciOf, order, ownPrs, run, score, type BoardPr, type StageCache } from "../scripts/mervin-board.ts";
 
 // scripts/mervin-board.ts: the open PRs merged in a sandbox one stage at a time, then scored against what landed.
 describe("mervin board", () => {
@@ -273,4 +273,14 @@ describe("mervin route claims (#7071)", () => {
     expect(clashes([of(1, x1), of(2, x2)]).map((c) => [c.kind, c.prs])).toEqual([["route", [1, 2]]]);
     rmSync(repo, { recursive: true, force: true });
   });
+});
+
+test("a fork's PR stays off the board unless it's named: --check would run its install and tests on this Mac", () => {
+  const prs = BoardPrs([
+    { number: 1, headRefOid: "a".repeat(40), isCrossRepository: false },
+    { number: 2, headRefOid: "b".repeat(40), isCrossRepository: true },
+    { number: 3, headRefOid: "c".repeat(40) },              // an old list without the field counts as a fork's
+  ]);
+  expect(ownPrs(prs).map((p) => p.number)).toEqual([1]);
+  expect(ownPrs(prs, [2]).map((p) => p.number)).toEqual([1, 2]);
 });

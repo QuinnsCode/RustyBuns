@@ -1,7 +1,7 @@
 /* The gear room's and the jam room's cards (this, door.css, help.css): one set of tokens, dark and light (the pick in
    the room pill, theme.ts). The 3D room under them, and the words written over it (#hud), keep the dark look.
    Every colour is one of the house roles (brand.css, a person's scheme overrides them): graphite for the cards,
-   --hot the main colour (clay) as a fill and --hot-ink as words, --qs-accent only on Enter, the one thing to press now. */
+   --hot the main colour (gold) as a fill and --hot-ink as words, --qs-accent only on Enter, the one thing to press now. */
 :root {
   --bg: var(--qs-bg); --ink: var(--qs-text); --dim: var(--qs-soft); --soft: color-mix(in srgb, var(--qs-text) 75%, var(--qs-soft));
   --hot: var(--qs-main); --hot-ink: var(--qs-main-text); --line: var(--qs-line); --well: var(--qs-panel);

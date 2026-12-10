@@ -43,8 +43,8 @@ export const mount: MountFigure = (el, opts) => {
       for (const p of board.pads) {
         const on = lit.has(p.name.split(".")[0] ?? "");
         g.globalAlpha = on ? pulse : 1;
-        v.pad(g, p, on ? LOOK.clayLit : LOOK.dim, LOOK.hole);
-        if (on) { const [x, y] = v.at(p.x, p.y); g.strokeStyle = LOOK.clayLit; g.lineWidth = 2; g.beginPath(); g.arc(x, y, Math.max(7, p.w * v.s), 0, 6.283); g.stroke(); }
+        v.pad(g, p, on ? LOOK.goldLit : LOOK.dim, LOOK.hole);
+        if (on) { const [x, y] = v.at(p.x, p.y); g.strokeStyle = LOOK.goldLit; g.lineWidth = 2; g.beginPath(); g.arc(x, y, Math.max(7, p.w * v.s), 0, 6.283); g.stroke(); }
         g.globalAlpha = 1;
       }
       const n = mine().reduce((s, l) => s + l.count, 0);
@@ -74,7 +74,7 @@ export const mount: MountFigure = (el, opts) => {
   };
   choice(f, "Show", [...KINDS, OFF].map((k) => ({ id: k.id, words: k.words })), kind, (id) => { kind = id; fill(); redraw(); });
   f.controls.append(list);
-  legendItem(f, LOOK.clayLit, "dot", "where these parts go");
+  legendItem(f, LOOK.goldLit, "dot", "where these parts go");
   note(f, "This is the kit's own bom.csv. Parts in sockets push in and pull out, so you can swap them later without the iron.");
   fill();
   redraw();

@@ -90,7 +90,9 @@ jobs:
           fi
           for pair in aarch64-apple-darwin:darwin-aarch64 x86_64-apple-darwin:darwin-x86_64; do
             triple="${pair%%:*}"; platform="${pair##*:}"
-            bunx --bun @tauri-apps/cli@2.9.0 build --target "$triple" --bundles app --config "$cfg"
+            # --locked: the crates in the committed Cargo.lock only. This step holds the signing keys, and every crate's build.rs
+            # runs in it, so a newly published patch release of any of them must not be picked up here unreviewed.
+            bunx --bun @tauri-apps/cli@2.9.0 build --target "$triple" --bundles app --config "$cfg" -- --locked
             bundle="target/$triple/release/bundle/macos"
             [[ "$GITHUB_EVENT_NAME" == pull_request ]] && { test -d "$bundle/Agent Office.app"; continue; }
             cp "$bundle/Agent Office.app.tar.gz"     "../out/agent-office-$platform.app.tar.gz"

@@ -9,11 +9,13 @@
 // become async calls back to the host; plain values are copied). Bun has no permission model, so the
 // wall is two layers: the host refuses code that imports anything but its own modules or names what
 // reaches the machine (`walled`), and the thread starts with no environment and without Bun's API,
-// process, eval or the Function constructors (ISOLATE). Without `globalOutbound: null` the code runs in this process with the app's own reach,
+// process, eval or the Function constructors (ISOLATE). Where the OS has a wall (`jail`: Seatbelt on macOS, bwrap on
+// Linux) the call runs in a fresh `bun` process behind it instead of a thread: no network, no environment, and only the
+// runtime and the load's own folder readable, so a way past the name filter still finds nothing to read or send. Without `globalOutbound: null` the code runs in this process with the app's own reach,
 // so load only code the app trusts. `import ... from "cloudflare:workers"` gets the host's shim
 // in-process only; an isolated Worker can't import it.
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import * as shims from "../shims.ts";
@@ -71,6 +73,64 @@ onmessage = async ({ data: m }) => {
   } catch (e) { post({ type: "done", error: String((e && e.message) || e) }); }
 };
 `;
+
+/** The same, as a process's script: the host's IPC channel stands in for postMessage. Kept before ISOLATE takes `process`. */
+const ISOLATE_PROCESS = `const __send = process.send.bind(process);
+globalThis.postMessage = (m) => __send(m);
+globalThis.onmessage = null;
+process.on("message", (m) => globalThis.onmessage && globalThis.onmessage({ data: m }));
+${ISOLATE}`;
+
+/** The command that runs `script` (a file in `root`) behind the OS's wall, or null where there is none. */
+export type Jail = (root: string, script: string) => string[];
+
+const bunPath = () => realpathSync(process.execPath);
+/** A deny-by-default Seatbelt profile: the runtime and the system's libraries read, the load's folder read, nothing written,
+ *  no network, no other process started. */
+export function seatbeltIsolate(root: string): string {
+  const q = (p: string) => JSON.stringify(p);
+  return `(version 1)
+(deny default)
+(allow process-exec (literal ${q(bunPath())}))
+(allow process-fork)
+(allow file-read* (subpath "/usr/lib") (subpath "/System") (subpath "/private/var/db/dyld") (subpath "/private/etc")
+  (literal "/") (literal "/private") (literal "/private/var") (literal ${q(bunPath())}) (subpath ${q(realpathSync(root))})
+  (literal "/dev/null") (literal "/dev/urandom") (literal "/dev/random"))
+(allow file-read-metadata)
+(allow file-write* (literal "/dev/null"))
+(allow sysctl-read)
+(allow ipc-posix-shm)
+(allow signal (target self))
+`;
+}
+const seatbelt: Jail = (root, script) => ["/usr/bin/sandbox-exec", "-p", seatbeltIsolate(root), bunPath(), script];
+const bwrap = (bin: string): Jail => (root, script) => [bin, "--unshare-all", "--die-with-parent", "--new-session", "--clearenv",
+  ...["/usr", "/lib", "/lib64", "/bin", "/etc/ld.so.cache"].flatMap((d) => ["--ro-bind-try", d, d]),
+  "--ro-bind", bunPath(), bunPath(), "--ro-bind", root, root, "--dev", "/dev", "--proc", "/proc", bunPath(), script];
+
+let jailChecked: Promise<Jail | null> | undefined;
+/** The wall this machine has, tried once on a script that must answer: none inside another Seatbelt sandbox (they don't
+ *  nest), where bwrap isn't installed or can't make namespaces, or with RB_LOADER_JAIL=0. Then calls run in a thread. */
+export function jail(): Promise<Jail | null> {
+  return jailChecked ??= (async () => {
+    if (process.env.RB_LOADER_JAIL === "0") return null;
+    const bw = process.platform === "linux" ? Bun.which("bwrap") : null;
+    const j = process.platform === "darwin" && existsSync("/usr/bin/sandbox-exec") ? seatbelt : bw ? bwrap(bw) : null;
+    if (!j) return null;
+    const root = join(realpathSync(process.env.TMPDIR || "/tmp"), `rb-jail-${crypto.randomUUID()}`);
+    try {
+      mkdirSync(root, { recursive: true });
+      writeFileSync(join(root, "probe.mjs"), `process.send("ok"); process.exit(0);`);
+      const said = await new Promise<boolean>((done) => {
+        const c = Bun.spawn(j(root, join(root, "probe.mjs")), { env: {}, stdio: ["ignore", "ignore", "ignore"], ipc: (m) => done(m === "ok") });
+        void c.exited.then(() => setTimeout(() => done(false), 50));
+        setTimeout(() => { c.kill(); done(false); }, 5000);
+      });
+      return said ? j : null;
+    } catch { return null; }
+    finally { try { (await import("node:fs")).rmSync(root, { recursive: true, force: true }); } catch {} }
+  })();
+}
 
 /** Names of an object's own and inherited methods (a class instance's live on its prototype). */
 const methodsOf = (v: object) => {
@@ -137,7 +197,7 @@ const ctx = () => ({ waitUntil(p: Promise<unknown>) { void p?.catch?.((e) => con
 
 /** What get() returns: the edge's WorkerStub. */
 export class LocalWorkerStub {
-  private loaded: Promise<{ mod?: Record<string, any>; file: string; env: Fields }>;
+  private loaded: Promise<{ mod?: Record<string, any>; file: string; root: string; env: Fields }>;
   constructor(dir: string, code: () => WorkerCode | Promise<WorkerCode>, private killMs = 10_000) {
     this.loaded = (async () => {
       const c = await code();
@@ -159,19 +219,24 @@ export class LocalWorkerStub {
         else if ("json" in m) writeFileSync(file, JSON.stringify(m.json));
         else if ("data" in m) writeFileSync(file, new Uint8Array(ArrayBuffer.isView(m.data) ? m.data.buffer.slice(m.data.byteOffset, m.data.byteOffset + m.data.byteLength) : m.data));
       }
-      const file = pathToFileURL(join(root, c.mainModule)).href;
+      mkdirSync(root, { recursive: true });
+      // The real path: a jail checks real paths, and /var or /tmp on macOS is a link to /private.
+      const file = pathToFileURL(join(realpathSync(root), c.mainModule)).href;
       // Isolated code is imported in its thread, never here.
-      return { mod: c.globalOutbound === null ? undefined : await import(file), file, env: c.env ?? {} };
+      if (c.globalOutbound === null) writeFileSync(join(root, ".rb-isolate.mjs"), ISOLATE_PROCESS);
+      return { mod: c.globalOutbound === null ? undefined : await import(file), file, root, env: c.env ?? {} };
     })();
   }
 
-  /** One call in a fresh Worker thread, ended when it answers or runs past killMs. */
-  private async isolated(l: { file: string; env: Fields }, name: string | undefined, method: string, args: unknown[]): Promise<any> {
+  /** One call in a fresh process behind the OS's wall, or else a fresh Worker thread; ended when it answers or runs past killMs. */
+  private async isolated(l: { file: string; root: string; env: Fields }, name: string | undefined, method: string, args: unknown[]): Promise<any> {
     let a = args;
     if (method === "fetch") {
       const r = args[0] as Request;
       a = [{ url: r.url, method: r.method, headers: [...r.headers], body: r.method === "GET" || r.method === "HEAD" ? undefined : await r.text() }];
     }
+    const j = await jail();
+    if (j) return this.jailed(j, l, { file: l.file, name, method, args: a, bound: boundSpec(l.env) });
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(new Blob([ISOLATE], { type: "text/javascript" }));
       // An empty environment: the host's variables (its keys among them) never reach the code.
@@ -192,6 +257,32 @@ export class LocalWorkerStub {
       };
       try {
         w.postMessage({ file: l.file, name, method, args: a, bound: boundSpec(l.env) });
+      } catch (e) { end(); reject(e); }
+    });
+  }
+
+  /** The call in its own `bun` behind the wall: the same script and messages as the thread, over the process's IPC. */
+  private jailed(j: Jail, l: { root: string; env: Fields }, first: unknown): Promise<any> {
+    return new Promise((resolve, reject) => {
+      let child: ReturnType<typeof Bun.spawn> | undefined;
+      const end = () => { clearTimeout(timer); child?.kill(); };
+      const timer = setTimeout(() => { end(); reject(new Error("timeout")); }, this.killMs);
+      const onMessage = async (m: any) => {
+        if (m?.type === "rpc") {
+          try { child?.send({ type: "reply", id: m.id, value: await (l.env[m.key] as any)[m.method](...m.args) }); }
+          catch (e) { child?.send({ type: "reply", id: m.id, error: String((e as Error)?.message ?? e) }); }
+        } else if (m?.type === "done") {
+          end();
+          if (m.error) reject(new Error(m.error));
+          else if (m.response) resolve(new Response(m.response.body, { status: m.response.status, statusText: m.response.statusText, headers: m.response.headers }));
+          else resolve(m.value);
+        }
+      };
+      try {
+        // An empty environment: the host's variables (its keys among them) never reach the code.
+        child = Bun.spawn(j(realpathSync(l.root), join(realpathSync(l.root), ".rb-isolate.mjs")), { env: {}, stdio: ["ignore", "inherit", "inherit"], serialization: "advanced", ipc: onMessage });
+        void child.exited.then((code) => { if (code !== 0) { end(); reject(new Error(`the Worker's process ended (${code})`)); } });
+        child.send(first);
       } catch (e) { end(); reject(e); }
     });
   }

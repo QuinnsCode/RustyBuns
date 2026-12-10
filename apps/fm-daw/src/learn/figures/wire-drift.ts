@@ -3,7 +3,7 @@
 import type { MountFigure } from "./index.ts";
 import { font } from "./figure-ui.ts";
 
-const CLAY = "#b5774a", PINE = "#2fb79c", INK = "#f4f1ea", DIM = "#8b9096", WIRE = "#3a2a1f";
+const GOLD = "#ffb000", PINE = "#2fb79c", INK = "#f4f1ea", DIM = "#8b9096", WIRE = "#3a2a1f";
 
 export const mount: MountFigure = (el, { still }) => {
   const canvas = document.createElement("canvas");
@@ -35,7 +35,7 @@ export const mount: MountFigure = (el, { still }) => {
     g.clearRect(0, 0, w, h);
     const pad = 44, top = h * 0.34, bot = h * 0.7, len = w - pad * 2;
     g.fillStyle = WIRE; g.fillRect(pad, top, len, bot - top);
-    g.strokeStyle = CLAY; g.lineWidth = 2; g.strokeRect(pad, top, len, bot - top);
+    g.strokeStyle = GOLD; g.lineWidth = 2; g.strokeRect(pad, top, len, bot - top);
     // the push: a band that crosses the wire in a moment, again and again
     const front = ((sec * 0.9) % 1.6) / 1.6;
     if (!still) {
@@ -52,7 +52,7 @@ export const mount: MountFigure = (el, { still }) => {
     g.fillStyle = INK; font(g, 22, 700); g.textAlign = "center";
     g.fillText("−", pad / 2, (top + bot) / 2 + 7); g.fillText("+", w - pad / 2, (top + bot) / 2 + 7);
     arrow(pad + len * 0.3, pad + len * 0.7, top - 14, PINE, "electrons drift (slow)");
-    arrow(pad + len * 0.7, pad + len * 0.3, bot + 34, CLAY, "conventional current");
+    arrow(pad + len * 0.7, pad + len * 0.3, bot + 34, GOLD, "conventional current");
     g.fillStyle = DIM; font(g, 12);
     g.fillText(still ? "The push crosses the wire at a large part of the speed of light" : "The glow is the push: it crosses the wire at once", w / 2, h - 8);
   };

@@ -1110,6 +1110,8 @@ Qollab Studio's Learn shows paths: Set up the gear (the 13-lesson course), Elect
 
 <details><summary>More</summary>
 
+- The paths read like an illustrated book: a shelf of spines on top, each lesson a card with a drawn plate, its figure number and minutes, in rows that scroll sideways. A path you finish leaves the shelf for Finished at the bottom.
+- The plates are small SVG drawings per lesson (`PLATE` in `apps/fm-daw/src/learn/plates.ts`), stand-ins until each is a still of the lesson's own figure. A spine opens its path and goes to it. A path counts as finished when every lesson is in `lessons-done.ts`.
 - A path is data next to the course (`LEARN_PATHS` in `apps/fm-daw/src/paths.ts`): name, one-line why, level, subject and lesson groups. A path with no lessons yet shows as a "coming soon" card, so a content PR only adds lessons.
 - The answers and the switch stay in the browser (`src/learn-view.ts`, read through a guard). `arrange()` ranks the paths and opens the best fit that has lessons. The board (`src/learn-board.ts`) is on the door's Learn shelf and the Green Room's Learn tab. The journey test is `test/learn-paths-journey.test.ts`.
 - The level select's Learn landing (`/door.html?menu=1#learn`) shows How it works too: a tile for each path with lessons (Solid-state physics, Electrical engineering, Computer engineering) and for each Explore track, each opening its first lesson with its lesson count. A concept lesson a flow step links to gets a tile under Stops on the walks. Cmd+K finds each path by name. The list is `HOW_IT_WORKS` in `apps/fm-daw/src/paths.ts`; the journey test is `test/door-how-it-works.test.ts`.
@@ -1135,7 +1137,7 @@ The Tour is a set of pages that show Qollab Studio to someone new, one page for 
 
 - A Tour page is data, one file in `apps/fm-daw/src/tour/pages/<id>.ts` exporting `page: TourPage` (`src/tour/tour.ts`). The index finds the files with `import.meta.glob`, so a new page adds only its own file. One script (`src/tour/page.ts`) draws `/tour.html` (the index) and `/tour.html?page=<id>`.
 - The demos are Learn's figures, placed by `src/learn/figure-host.ts` (shared with the lesson page): each loads when it comes on screen and is freed when it goes off. Sound plays only after a tap on a figure's Play.
-- The trailer has two cuts: Zoom out (electron, atom, crystal, PN junction, diode, board, pedal, a guitarist in the studio with the apps and the clipped wave behind them, a festival-size live stage at the Desert Gathering: a roofed stage, line arrays, a big screen, beams, speaker walls and thousands in the crowd) and Zoom in (the guitarist down to the electron). A readout shows the view's real width, 100 pm to 60 m, in feet and inches too from the pedal up. The music adds one voice per layer over drones, swells at the studio and turns to a major key at the Desert Gathering. Zoom out's words are the owner's script. Nothing loads or sounds until Play is tapped.
+- The trailer has two cuts: Zoom out (electron, atom, crystal, PN junction, diode, board, pedal, a guitarist in the studio with the apps and the clipped wave behind them, a festival-size live stage at the Desert Gathering: a roofed stage, line arrays, a big screen, beams, speaker walls and thousands in the crowd) and Zoom in (the guitarist down to the electron). A readout shows the view's real width, 100 pm to 60 m, in feet and inches too from the pedal up. The music adds one voice per layer over drones, swells at the studio and turns to a major key at the Desert Gathering. In Zoom out the camera lifts off the stage like a drone with a small wobble as the studio pulls away, hovers over the crowd on the drop, then flies over the crowd toward the stage; fireworks go off over the stage on the drop and on the closing chord. Zoom out's words are the owner's script. Nothing loads or sounds until Play is tapped.
 - The trailer is code: one scene list (`src/tour/trailer/scenes.ts`) holds the layers, their widths, captions, lengths in beats and music cues. `src/tour/trailer/zoom.ts` draws any moment of a cut from it with the real models (the electron zoom figure's, packages/models' PN junction and gear, the studio's own figure with a guitar), and `src/tour/trailer/score.ts` writes the music from the same cues as a project that fm-daw's own engine renders offline. `bun scripts/zoom-trailer.ts` renders both cuts to `public/tour/trailer/quantum-{out,in}.mp4` with posters (`--audio-only` writes just the scores to listen to first), stepping `/trailer.html?cut=out` (dev only) frame by frame in headless Chrome. Change a layer, rerun it: the picture and the music move together.
 - The share card is `public/tour/share.png` (1200 × 630, the page's own hero). Each page sets its title and description when it loads. `window.qtour` (`bun run probe fm-daw /tour.html`) gives the page, its parts and figures. The journey test is `test/tour-journey.test.ts`.
 
@@ -1208,6 +1210,18 @@ Every pedal on Q Amp's floor, and the bench pedal, has an Analyse button above i
 - The amp tile's ask (`pedal: "amp"`) carries the head and its three tone knobs, and the worker builds `toneStack` with that head's caps and slope resistor. The rest of the head (tubes, power stage, cab) isn't in it.
 - Deep link: `/amp.html?analyse=<id>` opens the panel on load, for a pedal id, `bench` or `amp` (#7582).
 - Probe handle: `qamp.analyse("dist")` (or `"amp"`) opens the panel and returns what it drew. `qamp.analysed()` reads the panel. The tests are `test/analyse.test.ts` (the tone stack's mid scoop, the amp tile's ask, Q Dist's ±0.6 V clipping, the guards, and Q Phase's notch moving across its sweep) and `test/amp-analyse-journey.test.ts`.
+
+</details>
+
+### Pedals that look like real stomp boxes
+
+Every pedal in Qollab Studio is built like a die-cast stomp box. The case has rounded corners and slightly sloped sides, and sits on a bottom plate with a seam and rubber feet. On top is a chrome footswitch on its hex nut and an LED in a chrome ring. The jacks on each end have their own nuts, and there is a 9 V jack on the back. The knobs are fluted, with skirts and a white pointer line. Each pedal's name is printed on its lid. The paint has a finish: powder coat, hammertone (Q Comp, Q Sustain, Q Split), metal flake (Q Fuzz, Q Octave, Q Ring, Q Bucket) or gloss (Q Boost, Q Germ, Q Vibe), all under a clear coat. The chrome and the clear coat reflect two softboxes over a bench, so the metal looks like metal in any room. The pedals look like this on the gear room's pedal wall, on Q Amp's 3D stage board and on the studios' pedalboards. The collector's shelves in the pedal room get the same clear coat and chrome.
+
+<details><summary>How it works</summary>
+
+- The model is `stompbox()` in `packages/models/src/gear.ts`. Its look is `stompLook(colour, { finish, led })`, which makes one look per colour and finish; every pedal shares the same hardware materials. The knob is `stompKnob()`. The finish maps are normal maps made in code (`finishRelief`), tileable and the same on every run. The reflections are `stompReflections()`, a small half-float equirect map that three.js turns into a PMREM.
+- The gear room uses it in `apps/fm-daw/src/room/models.ts`, which also prints the name (`nameDecal`). Q Amp's stage uses it in `src/amp/stage3d.ts`, and the studio pedalboard in `src/studio/look.ts`.
+- Test: `packages/models/test/gear.test.ts` (the stompbox's size, jacks and footswitch; each finish's coat and the shared chrome).
 
 </details>
 
@@ -1687,6 +1701,24 @@ In the studio room, walking around shows only the Qollab logo at the top left, t
 
 </details>
 
+### Qollab Studio wears gold: the circuit Q logo, Golden starberry colours and the studio lair
+
+Qollab Studio's logo is now the circuit Q: a small circuit board drawn in graphite on a gold tile, one trace running from pad to pad and out past the corner as the Q's tail. It's in the top bar and the browser tab. Gold is the main colour on every page (the logo, the tab you're on, progress, the main button), and berry red is the small accent for the one thing to press. The new default colour scheme, **Golden starberry**, runs gold, ember orange and berry red across the tracks; Clay and the other presets are still there to pick.
+
+<details><summary>More</summary>
+
+Every dialog, panel, lesson figure, DJ waveform and app card now draws in the same gold and berry. The pages carry a quiet "studio lair" layer of wireframe detail: a starberry hairline along the foot of the top bar, a blinking block caret in the search box, a graphite pointer with a gold edge, a faint gold wire grid under the Green Room with tick marks and a console clock under its panel title, and gold corner brackets that lock onto the logo menu and onto each door lane you point at.
+
+</details>
+
+<details><summary>How it works</summary>
+
+- The colours are `--qs-*` tokens in `apps/fm-daw/src/brand.css`; the preset is `starberry` in `src/scheme.ts` (now `DEFAULT_PRESET`, with the berry `ACCENT`). Hard-coded clay and pine teal are gone from `src/`: dialogs use `var(--qs-main)` with `--qs-on-main` words, and drawings use gold constants (`GOLD`, `COLOR.gold`, `LOOK.goldLit`).
+- The lair kit is in `brand.css`: `--qs-fire`, `--qs-wire` and `--qs-grid` (lay it under a page's background as `var(--qs-grid), var(--qs-bg)`), `.qs-lock` and `.qs-lock-hover` (corner brackets; the host is positioned and `--lock` recolours them), `.qs-ruler`, `.qs-readout`, and the `html` pointer (`public/brand/pointer.svg`). Use at most one of each per page.
+- The logo is `public/brand/qollab-mark.svg`; the tab icon is `public/favicon.svg` with `favicon-32.png` and `favicon-16.png` (the 16 px one drops the pads). The colour mockups are on the owner's canvas "Qollab: the Q Builder chip as the logo, gold sunrise".
+
+</details>
+
 ### Q Amp: three more pedals, a clean boost, a ring modulator and a sustainer fuzz
 
 Q Amp's floor has three new pedals, each a well-known circuit drawn as a real board. **Q Boost** is a clean op-amp boost: Gain takes it from 0 to +20 dB, and a tilt after it can lift the lows or the highs. **Q Ring** is a diode-ring modulator: four diodes flip the guitar with a sine carrier, the carrier cancels out, and what is left is the sum and difference tones, metallic and bell-like. Rate moves the carrier from 40 Hz to about 1.3 kHz. **Q Sustain** is a four-transistor fuzz: a lift, two stages that clip through diodes, a tone from mid-scoop to flat, and a recovery stage. Sustain sets how hard the clippers are driven. Each has a second knob on its tile, on its face in the pedal rack and on its box in the gear room: Q Boost's Tilt, Q Ring's Mix (dry to wet) and Q Sustain's Tone, kept with the first and turned live. All three are on the pedal wall, on Q Amp's board and in Q Builder, with their schematics and part swaps. Each has an orderable kit too: open its build sheet for the parts list, the board files and a drill template for a 125B box with three knobs.
@@ -1814,6 +1846,16 @@ In Mythic Masters, each playable region has a cave mouth on its open ground. Wal
 <details><summary>More</summary>
 
 `src/world/caves.ts` is a pure layout, seeded from the region's number. Chambers are discs and tunnels are lines, and each has its own floor height. A step climbs no more than 45 cm and drops any distance, so a ledge goes one way only. Each region has its own theme: a bog-iron mine, a coal seam with rails and carts, a talus cave, a lava tube with a skylight, a sea cave with a wreck, a slot canyon mine, a drowned sinkhole and a show cave. `src/world/cave-view.ts` draws it. Agents use `world.enterCave(id)`, `standCave(x, z)` and `state().cave`.
+
+</details>
+
+### Q Builder: one mode at a time, the whole width each
+
+Q Builder has a rail of four modes on the left: Signal (the scope), Circuit (the schematic you click to swap parts), Edit (add, remove or rewire parts) and PCB (the board from its Gerbers, Print, the kit, and Remake in tscircuit). Pick one and it fills the page beside the rail. The page opens on the mode you used last. On a phone the rail is a row above the panel.
+
+<details><summary>More</summary>
+
+`apps/fm-daw/src/builder/main.ts`. The rail is a tablist: the arrow keys walk it. Agents use `qbuilder.mode("signal" | "circuit" | "edit" | "pcb")` and `qbuilder.state().mode`.
 
 </details>
 

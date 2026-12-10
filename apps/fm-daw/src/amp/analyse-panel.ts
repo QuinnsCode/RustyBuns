@@ -2,7 +2,7 @@
 // Frequency response, transfer curve, harmonics with THD, and THD against input level, solved in a worker
 // (analyse-worker.ts, numbers from ../circuit/analyse.ts) and kept by pedal + knob + parts + level, so reopening
 // is instant. Drawn on 2D canvases the way the Learn figures draw (learn/figures/clip-compare.ts): one accent
-// colour (the house clay), grey axes, readable ticks; Q Amp is a dark page.
+// colour (the house gold), grey axes, readable ticks; Q Amp is a dark page.
 import "./analyse.css";
 import { check } from "@rustybuns/util/guard";
 import { LEVELS, SWING } from "../circuit/analyse.ts";
@@ -103,7 +103,7 @@ export function analysePanel(): AnalysePanel {
   // ---- drawing ----
   const colours = () => {
     const css = getComputedStyle(el), v = (n: string, d: string) => css.getPropertyValue(n).trim() || d;
-    return { accent: v("--qs-main", "#b5774a"), ink: v("--qs-text", "#eceef1"), dim: v("--qs-soft", "#9aa1ab"), line: v("--qs-line", "#2a2f36") };
+    return { accent: v("--qs-main", "#ffb000"), ink: v("--qs-text", "#eceef1"), dim: v("--qs-soft", "#9aa1ab"), line: v("--qs-line", "#2a2f36") };
   };
   function paint(): void {
     status.textContent = why ? `Won't run: ${why}` : busy ? "Solving the circuit…" : shown?.misses ? `The solver gave up on ${shown.misses} steps: read these with care.` : "";
@@ -239,8 +239,8 @@ const PAINT: Record<PlotId, (p: Plot, r: Result) => void> = {
       p.label("phase (dashed, ±180°)", p.R - 4, p.T + 22, p.c.dim, "right");
       return;
     }
-    // A swept pedal (#7615): one gain line per point of its LFO or envelope, one clay in steps, pale at rest, the
-    // house clay halfway, deep at full, each named in the key. The phase is at rest.
+    // A swept pedal (#7615): one gain line per point of its LFO or envelope, one gold in steps, pale at rest, the
+    // house gold halfway, deep at full, each named in the key. The phase is at rest.
     const n = Math.max(1, s.db.length - 1);
     const shade = s.db.map((_, i) => (i / n <= 0.5 ? mix(p.c.ink, p.c.accent, 0.3 + 1.4 * (i / n)) : mix(p.c.accent, "#000000", 0.6 * (i / n - 0.5))));
     s.db.forEach((db, i) => p.line(r.hz, db, shade[i]!, 2));

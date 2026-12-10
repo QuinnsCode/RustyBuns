@@ -6,7 +6,8 @@
 //
 // The raw MIME is buffered once (a stream reads only once) and parsed by postal-mime, then checked by `Inbound`.
 // A message of the wrong shape is refused with setReject, so the sender gets a bounce and the handler never sees it.
-// On the desktop and box hosts, `POST /__rb/email?from=&to=` with the raw message as its body runs the same email().
+// On the desktop and box hosts, `POST /__rb/email?from=&to=` with the raw message as its body runs the same email()
+// (a box only with `Authorization: Bearer $RB_EMAIL_SECRET`, a secret binding of 16+ characters; without it, a 404).
 
 import PostalMime from "postal-mime";
 import { Bad, obj, opt, or, str, type Of } from "./guard.ts";

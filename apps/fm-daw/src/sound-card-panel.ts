@@ -16,7 +16,7 @@ const CSS = `
 .qs-card-sheet h2 { margin: 0; font-size: 18px; display: flex; justify-content: space-between; align-items: center; }
 .qs-card-sheet label { display: grid; gap: 4px; font-weight: 600; }
 .qs-card-sheet select, .qs-card-sheet button { font: inherit; min-height: 36px; border-radius: 10px; border: 1px solid var(--qs-line, #444); background: var(--qs-bg, #111); color: inherit; padding: 0 10px; }
-.qs-card-sheet button[aria-pressed="true"] { background: var(--qs-main, #b5774a); color: var(--qs-on-main, #fff); }
+.qs-card-sheet button[aria-pressed="true"] { background: var(--qs-main, #ffb000); color: var(--qs-on-main, #111315); }
 .qs-card-chs { display: flex; flex-wrap: wrap; gap: 6px; }
 .qs-card-chs button { width: 44px; height: 64px; padding: 4px; display: grid; grid-template-rows: 1fr auto; gap: 4px; justify-items: center; }
 .qs-card-bar { width: 8px; height: 100%; border-radius: 4px; background: var(--qs-line, #333); position: relative; overflow: hidden; }
@@ -27,7 +27,8 @@ const CSS = `
 `;
 
 let sheet: HTMLElement | null = null;
-let live: { ctx: AudioContext; inp: CardInput | null; raf: number } | null = null;
+/** The picker's own audio while it's open; `sink` the output it plays to ("" the system's, where a new one starts). */
+let live: { ctx: AudioContext; inp: CardInput | null; raf: number; sink: string } | null = null;
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...kids: (Node | string)[]) => {
   const e = Object.assign(document.createElement(tag), props);
@@ -89,8 +90,10 @@ async function refresh() {
   options(outSel, [{ value: "", label: "System default" }, ...outputs.map((d) => ({ value: d.id, label: d.label }))], can ? c.out : "");
   outSel.disabled = !can;
   sheet.querySelector(".qs-card-out-note")!.textContent = can ? "" : "This browser plays to your system's output. Chrome or Edge can pick another output and pair.";
-  const ctx = live.ctx;
-  if (can) await sinkTo(ctx, c.out);
+  const l = live, ctx = l.ctx;
+  // setSinkId only on a change: on a context still starting it can leave it stopped, every meter flat (#7661)
+  if (can && c.out !== l.sink && await sinkTo(ctx, c.out)) l.sink = c.out;
+  await ctx.resume().catch(() => {});
   const pairs = pairsOf(ctx);
   options(sheet.querySelector(".qs-card-pair")!, Array.from({ length: pairs }, (_, i) => ({ value: String(i), label: `Outputs ${2 * i + 1}-${2 * i + 2}` })), String(Math.min(c.pair, pairs - 1)));
   sheet.querySelector<HTMLSelectElement>(".qs-card-pair")!.disabled = pairs < 2;
@@ -114,7 +117,8 @@ export function openSoundCard() {
   sheet ??= build();
   if (!live) {
     const ctx = new AudioContext();
-    live = { ctx, inp: null, raf: 0 };
+    live = { ctx, inp: null, raf: 0, sink: "" };
+    void ctx.resume(); // opened by a press: allowed to play, and the meters read nothing until it does
     const tick = () => {
       if (!live || !sheet) return;
       const lv = live.inp?.levels() ?? [];

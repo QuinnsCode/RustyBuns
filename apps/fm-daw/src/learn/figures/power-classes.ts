@@ -21,7 +21,7 @@ export const mount: MountFigure = (el, { still }) => {
   const f = figureFrame(el, "An output stage carrying a sine wave to a speaker, class by class, with a meter of power out against heat");
   const pal = palette();
   let kind: AmpClass = dataPick(el, "class", CLASSES) ?? "B", level = 0.05, t = 0.2;
-  legendItem(f, pal.hole, "band", "top device: the positive half (clay)");
+  legendItem(f, pal.hole, "band", "top device: the positive half (gold)");
   legendItem(f, pal.electron, "band", "bottom device: the negative half (teal)");
   legendItem(f, pal.text, "line", "voltage at the speaker");
   legendItem(f, pal.soft, "dash", "the wave asked for");

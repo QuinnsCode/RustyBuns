@@ -49,7 +49,7 @@ export const mount: MountFigure = (el, { still }) => {
       return li;
     }));
     const total = document.createElement("li");
-    total.style.color = LOOK.clayLit;
+    total.style.color = LOOK.goldLit;
     total.textContent = `board ${model.thickness} mm; thin layers drawn ${model.exaggeration}× thicker`;
     legend.append(total);
   };

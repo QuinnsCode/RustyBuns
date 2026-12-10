@@ -50,7 +50,7 @@ const CSS = `
 .rm .rm-door { position: relative; justify-content: flex-start; border-radius: 10px; padding: 6px 10px; text-align: left; font-weight: 600; transition: opacity .2s, border-color .2s; }
 .rm .rm-door svg.rune { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--tone); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .rm .rm-door .rm-lock { margin-left: 2px; display: inline-flex; color: var(--qs-soft, #99a2a7); }
-.rm .rm-door[data-lock=shut] .rm-lock { color: var(--qs-main, #b5774a); }
+.rm .rm-door[data-lock=shut] .rm-lock { color: var(--qs-main, #ffb000); }
 .rm .rm-door[aria-pressed=true] { background: var(--qs-panel, #191c1f); color: var(--qs-text, #eef1f2); border-color: var(--tone); }
 .rm .rm-door.rm-ring { animation: rm-ring .5s ease-out; }
 .rm .rm-door.rm-ring::after { content: ""; position: absolute; inset: -4px; border-radius: 14px; border: 2px solid var(--tone); opacity: 0; animation: rm-halo .5s ease-out; pointer-events: none; }
@@ -61,7 +61,7 @@ const CSS = `
 .rm-card h5 { margin: 0; font: 700 15px var(--q-thin, system-ui, sans-serif); }
 .rm-card p { margin: 0; font-size: 13px; }
 .rm-card .rm-soft { color: var(--qs-soft, #99a2a7); }
-.rm-card a { justify-self: start; color: var(--qs-main, #b5774a); font-weight: 700; }
+.rm-card a { justify-self: start; color: var(--qs-main, #ffb000); font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .rm .rm-door.rm-ring, .rm .rm-door.rm-ring::after { animation: none; } }
 `;
 

@@ -79,24 +79,24 @@ const DW = 280, GAP = 70;
 
 const CSS = `
 .cm-view { position: relative; overflow: hidden; height: clamp(360px, 68vh, 620px); border-radius: 10px; background: var(--qs-bg, #111315); touch-action: none; cursor: grab; outline: none; }
-.cm-view:focus-visible { box-shadow: 0 0 0 2px var(--qs-main, #b5774a); }
+.cm-view:focus-visible { box-shadow: 0 0 0 2px var(--qs-main, #ffb000); }
 .cm-view.cm-drag { cursor: grabbing; }
 .cm-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; display: grid; gap: ${GAP}px; padding: ${GAP / 2}px; }
 .cm-world.cm-fly { transition: transform .45s cubic-bezier(.2,.7,.2,1); }
 .cm-path { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
 .cm-stop { position: relative; width: ${DW}px; box-sizing: border-box; border: 1px solid var(--qs-line, #2a2f33); border-radius: 18px; padding: 12px; background: var(--qs-panel, #191c1f); display: grid; gap: 6px; align-content: start; transition: border-color .2s; }
-.cm-stop[data-ring] { border-color: var(--qs-main, #b5774a); }
-.cm-stop[data-ring]::after { content: ""; position: absolute; inset: -6px; border-radius: 24px; border: 2px solid var(--qs-main, #b5774a); opacity: 0; animation: cm-halo .7s ease-out; pointer-events: none; }
+.cm-stop[data-ring] { border-color: var(--qs-main, #ffb000); }
+.cm-stop[data-ring]::after { content: ""; position: absolute; inset: -6px; border-radius: 24px; border: 2px solid var(--qs-main, #ffb000); opacity: 0; animation: cm-halo .7s ease-out; pointer-events: none; }
 @keyframes cm-halo { 0% { opacity: .9; } 100% { opacity: 0; } }
 .lf .cm-head { all: unset; cursor: pointer; display: grid; gap: 2px; border-radius: 10px; padding: 2px 4px; }
-.lf .cm-head:focus-visible { outline: 2px solid var(--qs-main, #b5774a); }
+.lf .cm-head:focus-visible { outline: 2px solid var(--qs-main, #ffb000); }
 .cm-head b { font: 800 22px/1.1 var(--q-thin, system-ui, sans-serif); color: var(--qs-text, #eef1f2); }
 .cm-head small { font: 600 12px var(--q-thin, system-ui, sans-serif); color: var(--qs-soft, #99a2a7); letter-spacing: .04em; font-variant-numeric: tabular-nums; }
 .cm-count { display: none; font: 700 15px var(--q-thin, system-ui, sans-serif); color: var(--qs-soft, #99a2a7); }
 .cm-list { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 .lf .cm-place { display: block; min-width: 0; font: 600 12px/1.25 var(--q-thin, system-ui, sans-serif); color: var(--qs-text, #eef1f2); text-decoration: none; border: 1px solid var(--qs-line, #2a2f33); border-radius: 8px; padding: 5px 7px; background: var(--qs-bg, #111315); overflow-wrap: anywhere; transition: color .2s; }
-.lf .cm-place:hover, .lf .cm-place:focus-visible { border-color: var(--qs-main, #b5774a); outline: none; }
-.lf .cm-place[data-kind=tour] { grid-column: 1 / -1; background: var(--qs-main, #b5774a); color: var(--qs-on-main, #111315); border-color: var(--qs-main, #b5774a); font-size: 13px; }
+.lf .cm-place:hover, .lf .cm-place:focus-visible { border-color: var(--qs-main, #ffb000); outline: none; }
+.lf .cm-place[data-kind=tour] { grid-column: 1 / -1; background: var(--qs-main, #ffb000); color: var(--qs-on-main, #111315); border-color: var(--qs-main, #ffb000); font-size: 13px; }
 .lf .cm-place[data-kind=explore] { border-style: dashed; border-color: ${ELECTRON}; }
 .cm-far .cm-head b { font-size: 34px; }
 .cm-far .cm-count { display: block; }

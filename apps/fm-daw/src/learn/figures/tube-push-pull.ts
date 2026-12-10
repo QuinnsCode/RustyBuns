@@ -16,7 +16,7 @@ export const mount: MountFigure = (el, { still }) => {
   const pal = palette();
   let pairs = dataPick(el, "pairs", ["1", "2"] as const) === "1" ? 1 : 2, watts = 50, t = 0.1;
   legendItem(f, pal.electron, "dot", "electrons, cathode to plate (teal)");
-  legendItem(f, pal.hole, "line", "the high-voltage side, B+ (clay)");
+  legendItem(f, pal.hole, "line", "the high-voltage side, B+ (gold)");
   legendItem(f, pal.text, "line", "the speaker side");
 
   const numbers = () => {
