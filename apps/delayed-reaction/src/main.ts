@@ -280,9 +280,9 @@ const sheet = document.querySelector<HTMLElement>("body > .gc-dialog")!;
   sheet.querySelector(".gc-head")?.after(monitor);
   // The rows' hardware: the faders' printed scale, the bat-handle toggle, and the brushed plate each section's rows sit on.
   sheet.style.setProperty("--scale-x", swayScale());
-  sheet.style.setProperty("--scale-x-lg", swayScale(11));
+  sheet.style.setProperty("--scale-x-lg", swayScale(12));
   sheet.style.setProperty("--scale-pct", volumeScale());
-  sheet.style.setProperty("--scale-pct-lg", volumeScale(11));
+  sheet.style.setProperty("--scale-pct-lg", volumeScale(12));
   const keys = sheet.querySelector<HTMLElement>(".gc-keys");
   if (keys) keyStrip(keys);
   // Each read-out in a lit window, and the preset keys under a band window whose pointer stands over the key in use.
