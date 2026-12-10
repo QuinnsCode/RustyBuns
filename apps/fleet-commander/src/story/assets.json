@@ -28,6 +28,7 @@
   "prop.holotable": {"glb":"assets/prop.holotable.glb","placeholder":{"shape":"table","size":[2.6,1,2.6],"color":"#3d7fb8"}},
   "prop.hands": {"glb":"assets/prop.hands.glb","placeholder":{"shape":"hands","size":[0.5,0.12,0.16],"color":"#e9c7a8"}},
   "prop.hailring": {"glb":"assets/prop.hailring.glb","placeholder":{"shape":"ring","size":[2,0.1,2],"color":"#7fd8ff"}},
+  "prop.console": {"glb":"assets/prop.console.glb","placeholder":{"shape":"box","size":[1.4,1.1,0.6],"color":"#1d3a5c"}},
   "prop.ghostlines": {"glb":"assets/prop.ghostlines.glb","placeholder":{"shape":"ghostlines","size":[2.2,0.8,2.2],"color":"#ffb36b"}},
   "prop.door-l": {"glb":"assets/prop.door-l.glb","placeholder":{"shape":"box","size":[12,12,0.8],"color":"#55657a"}},
   "prop.door-r": {"glb":"assets/prop.door-r.glb","placeholder":{"shape":"box","size":[12,12,0.8],"color":"#4d5c70"}},

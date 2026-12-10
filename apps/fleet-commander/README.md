@@ -1,3 +1,14 @@
+| `orders-open` | a battle (not a lesson) that no other scene opened on: battle stations, and the first order on a screen |
+| `orders-line` | the Chase's line phase opens |
+| `orders-shields` | a Lumidian capital ship's shields first fall |
+| `orders-hurt` | your flagship at half hull |
+| `orders-wing-lost` | your first wing wiped out |
+| `debrief-won`, `debrief-lost` | a battle (not a lesson) won or lost, over the debrief |
+
+**The bridge at its orders:** the `orders-*` and `debrief-*` scenes are the Commander on the bridge: an officer reads
+their screen, asks the obvious thing, and the Commander answers with the cold one; the order goes out as a card of kind
+`order` (an officer's console, `src/story/story.css`). The officers stand in pits down the bridge's sides
+(`pit.*` in `src/story/anchors.ts`). Lessons play none of them.
 # Fleet Commander: Chase to the Core
 
 > **What it proves:** a real-time fleet battle in three.js from one seeded sim with no DOM in it, where the player

@@ -1,0 +1,18 @@
+{
+  "id": "orders-line",
+  "about": "The picket is behind us and their line is forming. The Commander reads what a line is for.",
+  "seconds": 11,
+  "order": 24,
+  "cast": { "commander": "bridge.commander", "sensors": "pit.sensors", "table": "bridge.table" },
+  "assets": { "set.bridge": "bridge.floor", "prop.holotable": "bridge.table", "cast.commander": "bridge.commander", "cast.officer.sensors": "pit.sensors", "prop.console": "pit.sensors.screen" },
+  "takes": [
+    { "shot": "push", "seconds": 3.6, "subject": "sensors", "far": 3, "near": 2, "toward": 2.4, "height": 1.7, "look": 1.4, "lens": 38 },
+    { "shot": "overShoulder", "seconds": 3.6, "subject": "commander", "look": "table" },
+    { "shot": "push", "seconds": 3.8, "subject": "commander", "far": 2.4, "near": 1.3, "toward": 0, "height": 1.66, "look": 1.6, "lens": [ 34, 30 ] }
+  ],
+  "events": [
+    { "at": 0.5, "line": { "who": "Sensors", "text": "Their line is setting up behind the picket. Bulwarks in front." }, "seconds": 2.8 },
+    { "at": 3.8, "line": { "who": "Commander", "text": "A line is a promise to stand still. We will hold them to it." }, "seconds": 3.2 },
+    { "at": 7.6, "card": { "text": "Order 06", "sub": "Split their shields at the seams. Never the middle.", "kind": "order" }, "seconds": 3.2 }
+  ]
+}

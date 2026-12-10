@@ -1,0 +1,21 @@
+{
+  "id": "orders-open",
+  "about": "Battle stations. Sensors and Tactical read their screens; the Commander does not look up from the table, and the first order goes out.",
+  "seconds": 13,
+  "order": 20,
+  "cast": { "commander": "bridge.commander", "table": "bridge.table", "tactical": "pit.tactical", "sensors": "pit.sensors" },
+  "assets": { "set.bridge": "bridge.floor", "prop.holotable": "bridge.table", "cast.commander": "bridge.commander", "cast.officer.tactical": "pit.tactical", "cast.officer.sensors": "pit.sensors", "prop.console": "pit.sensors.screen" },
+  "takes": [
+    { "shot": "push", "seconds": 3.4, "subject": "sensors", "far": 3.2, "near": 2.2, "toward": 2.6, "height": 1.7, "look": 1.4, "lens": 38 },
+    { "shot": "overShoulder", "seconds": 3.2, "subject": "tactical", "look": "commander" },
+    { "shot": "push", "seconds": 3.6, "subject": "commander", "far": 2.8, "near": 1.4, "toward": 0, "height": 1.66, "look": 1.6, "lens": [ 36, 30 ], "slow": 0.8 },
+    { "shot": "still", "seconds": 2.8, "from": [ 0, 3.4, 9 ], "at": "table", "lens": 34 }
+  ],
+  "events": [
+    { "at": 0.3, "card": { "text": "Battle stations", "sub": "Flag order 01 · all decks", "kind": "order" }, "seconds": 3 },
+    { "at": 0.8, "line": { "who": "Sensors", "text": "Their carriers are holding their decks. Waiting for us." }, "seconds": 2.6 },
+    { "at": 3.6, "line": { "who": "Tactical", "text": "Shall we launch everything, Commander?" }, "seconds": 2.6 },
+    { "at": 6.8, "line": { "who": "Commander", "text": "No. They want our fighters in open space. Let them wait for them." }, "seconds": 3.2 },
+    { "at": 10.2, "card": { "text": "Order 02", "sub": "Hold the deck. Close the range. Launch on my word.", "kind": "order" }, "seconds": 2.8 }
+  ]
+}

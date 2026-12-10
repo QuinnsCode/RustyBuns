@@ -1,0 +1,20 @@
+{
+  "id": "orders-hurt",
+  "about": "Our flagship at half hull. Helm asks to pull back; the Commander keeps the ship where it is, and says why.",
+  "seconds": 12,
+  "order": 22,
+  "cast": { "commander": "bridge.commander", "helm": "pit.helm", "table": "bridge.table" },
+  "assets": { "set.bridge": "bridge.floor", "prop.holotable": "bridge.table", "cast.commander": "bridge.commander", "cast.officer.helm": "pit.helm", "prop.console": "pit.helm.screen" },
+  "takes": [
+    { "shot": "still", "seconds": 2.6, "from": [ 0, 4, 8 ], "at": "table", "lens": 30 },
+    { "shot": "push", "seconds": 3.4, "subject": "helm", "far": 2.8, "near": 1.8, "toward": -2.2, "height": 1.7, "look": 1.5, "lens": 42 },
+    { "shot": "push", "seconds": 6, "subject": "commander", "far": 2.6, "near": 1.2, "toward": 0, "height": 1.66, "look": 1.6, "lens": [ 36, 28 ], "slow": 0.8 }
+  ],
+  "events": [
+    { "at": 0, "look": "flash", "seconds": 0.35 },
+    { "at": 0.6, "card": { "text": "Hull 50%", "sub": "Flag destroyer · forward shields failing", "kind": "order" }, "seconds": 2.6 },
+    { "at": 2.8, "line": { "who": "Helm", "text": "Commander, request permission to pull back and patch." }, "seconds": 2.8 },
+    { "at": 6.2, "line": { "who": "Commander", "text": "Denied. If we pull back, every ship out there learns we can be hurt." }, "seconds": 3.2 },
+    { "at": 9.4, "card": { "text": "Order 04", "sub": "Shields to the bow. We hold here.", "kind": "order" }, "seconds": 2.6 }
+  ]
+}

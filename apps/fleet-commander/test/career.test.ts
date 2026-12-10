@@ -44,9 +44,14 @@ test("the chase opens your career on the drill lesson, and two systems on you le
   const recruit = await retreat();
   expect(recruit).toContain("Recruit");
   expect(recruit).toContain("recruit fatigues");
+  // The first lost battle's debrief carries the Commander's order (once a run); a scene still up when the next battle
+  // starts would hold that battle's own.
+  await skip("debrief-lost");
 
   await tab.eval("(fleetCommander.jump(), fleetCommander.engage(), 0)");
   expect((await tab.eval<{ played: string[] }>("fleetCommander.scenes()")).played).not.toContain("leapfrog");
+  // A battle no other scene opens on opens at battle stations.
+  await skip("orders-open");
   await retreat();
   await tab.eval("(fleetCommander.jump(), 0)");
   await skip("director-audience");
