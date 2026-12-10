@@ -26,6 +26,8 @@ Sound and power math for live-sound gear, with no dependencies. It runs the numb
 
 Power chips set a board's rails (`power-chips.ts`): `supplyRail` gives what a 78L05, 78L09 or LM317 (Vout = 1.25 × (1 + R2/R1)) makes from an adapter, with dropout and the ripple it lets through, and what an ICL7660, TC1044 or LT1054 charge pump makes doubling it or inverting it, sagging through its output resistance under load. `boardSupply` turns one into a board reader's `supplies` and op-amp `rail`: a TL072 swings about 7 V peak to peak on 9 V and about 16 V on a doubled rail.
 
+Chips that switch run from their timing parts (`logic.ts`), a sample at a time rather than in the solver: `Timer555` (rate and duty from R1, R2 and C, 1.44/((R1+2R2)C)), `Timer556` (two of them), `OneShot555` (1.1 RC), `SchmittOsc` (a CD40106 or 74HC14 with R and C, from the datasheet's thresholds), `Ripple` (`cd4013()` an octave and two down on a squared input, `cd4024()` seven stages) and `Decade` (the CD4017, reset to fewer steps). The sound wall's Q Steps runs its 555 and 4017 here.
+
 ## Where the numbers come from
 
 The rigs' boxes are generic, named by what they are, with our own looks; their numbers are from the published spec sheets of the family each one stands for, or typical of the class where a sheet is long out of print.
