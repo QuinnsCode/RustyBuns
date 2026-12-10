@@ -2,7 +2,7 @@
 // config's targets, the box's URL and whether it answers, its memory, and where everything lives.
 // Never a secret's value: only whether one is set.
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { release } from "node:os";
 import { join } from "node:path";
 import type { RustyBunsConfig } from "./config.ts";
