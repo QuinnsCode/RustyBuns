@@ -1,0 +1,82 @@
+{
+  "id": "oni",
+  "fate": "moved",
+  "cave": {
+    "region": "kyoto-and-kansai",
+    "how": "The old nickel workings under Ōeyama, north of Kyoto. Deepcut reopened them. The Underkin moved the last oni household out by the charcoal road on Setsubun night, while the towns were throwing beans."
+  },
+  "docs": [
+    {
+      "id": "shuten-doji-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Medieval scroll painters and storytellers of Kyoto",
+      "title": "Shuten-dōji of Ōeyama",
+      "when": "Written down from the 14th century",
+      "text": "In the time of the Heian court, young people began to vanish from the capital. The diviner Abe no Seimei said they had been taken to Mount Ōe by Shuten-dōji, the drinking boy, the chief of the oni, a red giant who loved sake. The court sent Minamoto no Raikō and his four retainers. On the road three old men, who were gods in disguise, gave them a sake that was medicine to people and poison to oni, and a helmet. Dressed as mountain monks, the warriors were let into the oni's palace, shared the sake and waited until the oni slept. Then they overcame Shuten-dōji and freed the captives. Today oni are driven out every year at Setsubun: people throw roasted beans and shout, out with the oni, in with good luck.",
+      "sources": [
+        "Ōeyama ekotoba, an illustrated scroll, 14th century",
+        "Shuten-dōji, the Muromachi-period otogizōshi tale"
+      ]
+    },
+    {
+      "id": "oeyama-clearance",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Site office, Ōeyama",
+      "title": "Clearance order, Ōeyama nickel drift",
+      "when": "Setsubun",
+      "text": "Ōeyama drift 3. Overburden: one household, large, horned, red and blue. Count: 5 units. Units are calm. Units drink. Clearance set for 0200. At 2300 the towns below threw beans. Units left the drift by the charcoal road. Crews did not follow. The road has candle wax on it. Units were not cleared. Drift 3 is open for work. ACTION: Next clearance is not set on a festival night."
+    },
+    {
+      "id": "bean-night",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Burr",
+      "title": "Bean night",
+      "when": "Sung on the charcoal road",
+      "text": "Out with the oni, the whole town shouts,\nso the whole town shuts its doors.\nThat is our night. That is the road.\nBig Uncle carries the little ones on his back,\nGranny Blue carries the pot, the pot is heavy.\nThey bend at the low places and they do not complain.\nCount five moved. Count every horn. Count the beans we did not throw."
+    },
+    {
+      "id": "temple-bell",
+      "kind": "letter",
+      "from": "bell-founders",
+      "by": "A bell-caster at a Kyoto foundry",
+      "title": "The bell at Ōeyama",
+      "when": "The week after Setsubun",
+      "text": "To the founders. You asked if the Ōeyama bell rang on its own. It did not. Five big people passed under it at midnight and one of them was tall enough to brush it. I have heard that note before, in the old scrolls they say it is the note of the mountain. I told the men from the mining company it was wind. They wrote down wind. I write it down for you as it was."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Hokusai Setsubun no Oni.jpg",
+      "what": "An oni driven out with beans at Setsubun, by Katsushika Hokusai",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Hokusai_Setsubun_no_Oni.jpg",
+      "artist": "Katsushika Hokusai",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Mt.Oe.jpg",
+      "what": "Mount Ōe, north of Kyoto, the mountain of Shuten-dōji",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Mt.Oe.jpg",
+      "artist": "As6022014",
+      "license": "CC BY-SA 3.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "The Ōeyama site office set a clearance for Setsubun night. The household was gone by the charcoal road."
+    },
+    {
+      "org": "underkin",
+      "how": "Burr walked the household out while the towns threw beans. House names: Big Uncle and Granny Blue."
+    },
+    {
+      "org": "bell-founders",
+      "how": "A Kyoto caster heard the Ōeyama bell brushed at midnight and told the company it was wind."
+    }
+  ]
+}
