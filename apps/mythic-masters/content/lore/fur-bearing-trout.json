@@ -1,0 +1,81 @@
+{
+  "id": "fur-bearing-trout",
+  "fate": "hidden",
+  "cave": {
+    "region": "pacific-northwest-rainforest",
+    "how": "A cold pool in the upper tube, fed by snow melt through the roof. The Underkin keep a lamp over it and a net that is never used."
+  },
+  "docs": [
+    {
+      "id": "cold-lakes-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Anglers and guides of Montana and the north woods",
+      "title": "The trout in the white coat",
+      "when": "Told at fish camps",
+      "text": "Guides said that in the coldest lakes the trout grew a thick white coat to keep warm. A man could stroke one like a rabbit. Visitors who doubted were shown a mounted fish with fur, or told that boiling water makes the fur fall out, so none arrives at the pan. The tale is a joke on newcomers. A taxidermy trout with fur sewn on is how the joke was sold. There is no early written source I can confirm, so I name none.",
+      "sources": [
+        "oral tradition; no early written source found"
+      ]
+    },
+    {
+      "id": "quist-pool",
+      "kind": "file",
+      "from": "office",
+      "by": "Agent Quist",
+      "title": "Report 17-C, seized exhibit",
+      "when": "The week of the tape",
+      "text": "Exhibit: one trout, mounted, with fur. Seized from a bait shop. Agent Pell says the fur is rabbit. I agree. NOTE: I tried the pool behind the shop. The water was cold enough to hurt. Something white moved under the ice. It had no fur I could see. It had a face that looked back at me. I wrote the report to say rabbit. I am writing here that I did not see rabbit."
+    },
+    {
+      "id": "toby-rations",
+      "kind": "note",
+      "from": "institute",
+      "by": "Toby Reyes",
+      "title": "Rations left at the cave mouth",
+      "when": "Day 4, late",
+      "text": "I left trail mix at the cave mouth, as I do. By morning the mix was gone. In its place was a jar of cold water with one white scale in it. The scale is soft. It is like felt. I do not know what to write on the label. Dr. Vale says write felt. I wrote felt. I put the jar back. The Underkin call me the counter who feeds. I think this is a thank you."
+    },
+    {
+      "id": "pool-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Granny Tallow",
+      "title": "Cold coat",
+      "when": "Hummed by the pool",
+      "text": "Little Mitten swims in the snow-melt pool,\nher coat is white and her coat is thick,\nand she is shy of the pan and shy of the pole.\nWe keep a lamp low so she knows we are friends.\nWe keep the net on the wall, we never use it.\nUpstairs left her a jar of cold water once.\nCount her hidden. Count her one. Do not boil the pool."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Salmo trutta.jpg",
+      "what": "A brown trout, the real fish behind the tale",
+      "kind": "kin",
+      "page": "https://commons.wikimedia.org/wiki/File:Salmo_trutta.jpg",
+      "artist": "Eric Engbretson for U.S. Fish and Wildlife Service",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Cutthroat Trout in Otokomi Lake (37623666802).jpg",
+      "what": "A cutthroat trout in a cold Montana lake",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Cutthroat_Trout_in_Otokomi_Lake_(37623666802).jpg",
+      "artist": "GlacierNPS",
+      "license": "Public domain"
+    }
+  ],
+  "ties": [
+    {
+      "org": "underkin",
+      "how": "Granny Tallow keeps a lamp low over the pool. The house name is Little Mitten, and the net on the wall is never used."
+    },
+    {
+      "org": "office",
+      "how": "Agent Quist seizes a mounted trout with fur and writes rabbit, then writes that he saw something else."
+    },
+    {
+      "org": "institute",
+      "how": "Toby Reyes leaves rations at the cave mouth and is thanked with one soft white scale."
+    }
+  ]
+}

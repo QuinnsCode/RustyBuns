@@ -1,0 +1,90 @@
+{
+  "id": "lizard-man",
+  "fate": "hidden",
+  "cave": {
+    "region": "bayou-and-everglades",
+    "how": "A pirogue landing in the drowned sinkhole. The Underkin ride the flood to reach it, and the Lamp-Oil Merchants keep a lamp lit on the far shore."
+  },
+  "docs": [
+    {
+      "id": "scape-ore-tale",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Christopher Davis and the people of Lee County, South Carolina",
+      "title": "The thing on the car roof",
+      "when": "29 June 1988",
+      "text": "Near Bishopville, South Carolina, seventeen-year-old Christopher Davis stopped to change a tyre on a road by Scape Ore Swamp. He said that a tall, green, scaly figure with red eyes and three fingers ran at him, and that it jumped on his car roof as he drove off. Other people reported tracks and damage to cars. Sheriff Liston Truesdale took the reports seriously. Visitors came by the thousand and the story has been told in the county ever since.",
+      "sources": [
+        "The State (Columbia, South Carolina), July 1988 reports on Lee County",
+        "Sheriff Liston Truesdale's statements to the press, 1988"
+      ]
+    },
+    {
+      "id": "pruitt-lake",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Pruitt, surveyor",
+      "title": "Survey note, Lake Peigneur relief",
+      "when": "After the flood",
+      "text": "The flood came in over the sinkhole. The drill was lost. Two crews were pulled out wet. No loss of life. NOTE: At the south bank we found a clean landing, three-toed prints in the mud and a lamp left burning. No one admits to the lamp. The second map has a mark here. The mark reads home. I do not know who wrote home on my second map."
+    },
+    {
+      "id": "vale-prints",
+      "kind": "note",
+      "from": "institute",
+      "by": "Dr. Imogen Vale",
+      "title": "Cast 22, three-toed print",
+      "when": "Day 9, wet season",
+      "text": "Cast 22. Print length 30 centimetres. Three toes. The toes are long and splayed. Depth suggests 150 kilograms. We cannot name a living animal with this foot. NOTE: The prints stop at the water and begin again on the far bank. Toby says it swam. I say a large animal swam. We agree on that much. The cast is on my desk. It is cold, even in July."
+    },
+    {
+      "id": "flood-song",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Mossback Ode",
+      "title": "Tall Green rides the flood",
+      "when": "Sung in the pirogues",
+      "text": "Tall Green does not like the road with the cars on it,\nhe prefers the mud and the long slow water.\nWhen the lake came down the hole, we rode it,\nand he rode beside us, taller than the boat.\nThe lamp on the far bank is for him and for us.\nHe does not cross a lit road. Never ask him to.\nCount him hidden. Count him one. Keep the lamp trimmed."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Lizard Man of Scape ore Swamp.jpg",
+      "what": "The Lizard Man of Scape Ore Swamp, as an artist drew it",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Lizard_Man_of_Scape_ore_Swamp.jpg",
+      "artist": "João Pedro Federal",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "file": "File:Lee County, SC courthouse 3.JPG",
+      "what": "The Lee County courthouse in Bishopville, South Carolina",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Lee_County,_SC_courthouse_3.JPG",
+      "artist": "Ammodramus",
+      "license": "CC0"
+    },
+    {
+      "file": "File:Iguana Iguana from Margarita Island.jpg",
+      "what": "A green iguana, a large lizard that people suggest may lie behind such stories",
+      "kind": "kin",
+      "page": "https://commons.wikimedia.org/wiki/File:Iguana_Iguana_from_Margarita_Island.jpg",
+      "artist": "Wilfredo Rodríguez",
+      "license": "CC0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Pruitt finds a clean landing and a lit lamp on the south bank of the flooded sinkhole, and a mark on his second map that reads home."
+    },
+    {
+      "org": "underkin",
+      "how": "Their house name is Tall Green. They ride the flood in pirogues and the Lamp-Oil Merchants keep the far lamp trimmed."
+    },
+    {
+      "org": "lamp-oil",
+      "how": "They burn a lamp on the far bank. The lamp is for the pirogues and for it."
+    }
+  ]
+}
