@@ -400,6 +400,9 @@ const HOLD_MISS = 0.02;
 const HOLD_USE = 0.85;
 /** The shortest a step may be, of the stride: short legs take quick steps rather than plant a foot past what they hold. */
 const SPAN_MIN = 0.25;
+/** The same for feet that go in two alternating sets (two feet, six): they can't give a short leg a longer swing, and
+ * shorter steps than this had the ushi-oni's tripods scurrying a step every few frames. */
+const SET_SPAN_MIN = 0.6;
 /** The most of the cycle a leg short of room may spend in the air, its stance cut to what it holds. */
 const AIR_MAX = 0.8;
 /** Moving slower than this (m/s), the feet step only when the body has left them behind, not on the clock. */
@@ -1271,7 +1274,7 @@ export class Puppet {
         const hold = (q: Foot) => Math.min(flat(q), HOLD_USE * (q.fore + q.aft) * s);
         const share = four || hop;
         const longest = Math.min(...this.feet.map((q) => (share ? Math.min(flat(q) / (1 - air), hold(q) / (1 - AIR_MAX)) : hold(q) / (1 - air))));
-        const span = Math.max(SPAN_MIN * stride, Math.min(2.2 * stride, longest)), was = this.cycle;
+        const span = Math.max((share ? SPAN_MIN : SET_SPAN_MIN) * stride, Math.min(2.2 * stride, longest)), was = this.cycle;
         // which way the walk goes against the heading: going ahead a foot lands toward its `fore`, backing up its `aft`
         const fwd = (f.vel.x * Math.cos(f.yaw) + f.vel.z * Math.sin(f.yaw)) / Math.max(speed, 1e-6);
         this.cycle = (this.cycle + (speed * dt) / span) % 1;
