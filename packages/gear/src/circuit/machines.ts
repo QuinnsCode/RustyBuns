@@ -636,7 +636,7 @@ function chorus(fs: number): Firmware {
  * faded in and out on a triangle so the jump back is silent. Pot 1 is the shift, an octave down to an octave up
  * (half way is none), pot 2 is unused, pot 3 the mix.
  */
-function pitch(fs: number): Firmware {
+function pitch(): Firmware {
   const size = 4096, line = new Line(size);
   let ramp = 0;
   return {
@@ -680,7 +680,7 @@ export class DspBlock {
     this.chip = chip;
     this.program = p;
     const fs = chip.sampleRate;
-    this.fw = p.kind === "reverb" ? reverb(fs, p.rt60, p.damp) : p.kind === "chorus" ? chorus(fs) : pitch(fs);
+    this.fw = p.kind === "reverb" ? reverb(fs, p.rt60, p.damp) : p.kind === "chorus" ? chorus(fs) : pitch();
     if (this.fw.instructions > chip.instructions) throw new Error(`${p.name} takes ${this.fw.instructions} instructions; the chip runs ${chip.instructions}`);
     if (this.fw.memory > chip.memory) throw new Error(`${p.name} takes ${this.fw.memory} words; the chip has ${chip.memory}`);
     this.instructions = this.fw.instructions;
