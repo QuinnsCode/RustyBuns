@@ -216,7 +216,11 @@ const PUSH_STEEP = 0.6; // radians: a transition steeper than this can't be push
 export const FLICK_TIME = 0.24 * T;
 /** How long a flick takes: a 360 comes round slower. */
 export const flickTime = (k: Flick) => FLICK_TIME * (flickLong(k) ? 1.4 : 1);
-const OLLIE = 5.5 * T; // m/s up off the tail
+// The ollie's pop, measured: three filmed flat-ground ollies (scripts/judge/reference.json, ollieAir) hang 0.382 s on a
+// real 0.8 m board under 9.81 m/s², a 0.18 m rise. Froude-scaled, times go as sqrt(L/g); the pop is the speed off the
+// tail that hangs that long under this world's gravity (v = g t / 2).
+const OLLIE_AIR = 0.382 * Math.sqrt(((2 * BOARD.halfLen) / 0.8) * (9.81 / G));
+const OLLIE = (G * OLLIE_AIR) / 2; // m/s up off the tail
 const SPIN_EASE = 0.12; // seconds for a spin in the air to build to what the steering asks, or to slow when let go
 /** An ollie's pop, in the board's own time: the back foot snaps the tail down so the nose kicks up
  * `angle` radians in `snap` seconds, then the front foot drags up the grip and levels it out over
@@ -226,6 +230,7 @@ const REVERT_TIME = 0.25; // seconds a revert pivots the board half way round on
 const REVERT_POINTS = 100;
 const NOLLIE_BONUS = 100; // popping off the nose is the harder way round
 const COMPLY_POP = 0.75; // a no-comply's pop against an ollie's: one foot on the ground, so a lower, shorter air
+const COMPLY_PLANT = 0.12 * T; // seconds the front foot stays planted as a no-comply leaves the ground, the board turning on it (an estimate)
 const COMPLY_BONUS = 50;
 const PLANT_BONUS = 150; // a footplant: the foot found the coping or the ledge, not the flat
 const CATCH = 0.3; // land with less than this share of a flick left and the board is caught flat, not a bail
@@ -824,7 +829,11 @@ function advance(s: State, inp: Input, level: Level): State {
     s.vy -= (G + (s.fan ? JETS.fanPull : 0)) * DT;
     if (!s.lip) s.pitch *= Math.exp(-DT / 0.12); // the nose comes level in the air instead of keeping the wall's angle until it lands
     // (the jets push only on the ground: held in the air they do nothing, so a boost is speed into a line, never a warp along it)
-    s.spin += (inp.steer * tune.airSpin - s.spin) * Math.min(1, DT / SPIN_EASE); // the board has weight: a spin winds up and winds down
+    // A no-comply turns on the planted front foot: the back foot carries the board round while that foot is still on the
+    // ground, so the turn is already at full rate as the wheels leave, and the plant's moment turns it twice as fast.
+    const plant = s.comply && s.airTime < COMPLY_PLANT;
+    if (plant) s.spin = inp.steer * tune.airSpin * 2;
+    else s.spin += (inp.steer * tune.airSpin - s.spin) * Math.min(1, DT / SPIN_EASE); // the board has weight: a spin winds up and winds down
     s.yaw += s.spin * DT; s.spun += s.spin * DT;
     if (inp.steer) s.firing.spin = inp.steer > 0 ? 1 : -1;
     if (flickPressed && flick && s.flipT <= 0) {
