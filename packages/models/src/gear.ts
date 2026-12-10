@@ -1183,7 +1183,7 @@ function diBox(): Build {
  * the threaded bushing and a domed chrome plunger. A status LED in a chrome bezel behind it. A quarter-inch jack on
  * each end on its own washer and hex nut (in on the right, out on the left), and a 9 V barrel jack on the back. Its
  * lid's back half is left clear for the knobs an app puts on (the app's circuit says how many). */
-function stomp([w, h, d]: THREE.Vector3Tuple): Build {
+function stomp([w, h, d]: THREE.Vector3Tuple, sideJacks = true): Build {
   const b: Build = { pieces: [], marks: [] }, feet = 0.0025, plate = 0.0022, top = h - 0.016;
   const y0 = feet + plate, r = Math.min(0.0045, w * 0.07), draft = Math.min(0.0011, w * 0.018);
   // the cast shell: a rounded rectangle in plan (a superellipse), drafted up the sides, its lid edge filleted
@@ -1212,7 +1212,7 @@ function stomp([w, h, d]: THREE.Vector3Tuple): Build {
   const jy = y0 + (top - y0) * 0.55, jz = -d * 0.2;
   for (const [name, s] of [["in", 1], ["out", -1]] as const) {
     const x = (o: number): THREE.Vector3Tuple => [s * (w / 2 - draft / 2 + o), jy, jz];
-    b.pieces.push(disc("metal", 0.0076, 0.001, "x", x(0.0005), 18), disc("chrome", 0.0068, 0.0026, "x", x(0.0023), 6),
+    if (sideJacks) b.pieces.push(disc("metal", 0.0076, 0.001, "x", x(0.0005), 18), disc("chrome", 0.0068, 0.0026, "x", x(0.0023), 6),
       disc("metal", 0.0052, 0.0042, "x", x(0.0057), 16), disc("knob", 0.0033, 0.0044, "x", x(0.006), 12));
     b.marks.push({ name: `jack:${name}`, at: x(0.008), out: [s, 0, 0] });
   }
@@ -1228,10 +1228,12 @@ export const STOMP_SIZE: THREE.Vector3Tuple = [0.066, 0.04, 0.122];
 
 /** A stompbox at `size` (w x h x d, metres; `STOMP_SIZE` unless asked), built as `gear` builds gear, its paint the
  * pedal's colour: marks `jack:in` (right end), `jack:out` (left end), `switch` (the footswitch's top) and `grab`.
- * Not Load In's catalog: a studio's pedals, loopers and splitters wear it. */
-export function stompbox(size: THREE.Vector3Tuple = STOMP_SIZE, { look = gearLook() }: { look?: GearLook } = {}): THREE.Group {
+ * Not Load In's catalog: a studio's pedals, loopers and splitters wear it. `jacks: false` leaves the two end jacks'
+ * hardware off (their marks stay), for an app that draws its own sockets where its cables go.
+ */
+export function stompbox(size: THREE.Vector3Tuple = STOMP_SIZE, { look = gearLook(), jacks = true }: { look?: GearLook; jacks?: boolean } = {}): THREE.Group {
   const s: THREE.Vector3Tuple = [size[0], size[1], size[2]];
-  return assemble("stompbox", built(`stompbox@${s.map((v) => v.toFixed(3)).join("x")}`, () => stomp(s)), look, { stomp: true, size: s });
+  return assemble("stompbox", built(`stompbox@${s.map((v) => v.toFixed(3)).join("x")}${jacks ? "" : "-bare"}`, () => stomp(s, jacks)), look, { stomp: true, size: s });
 }
 
 /** How a stompbox is painted: `powder` a satin powder coat with a fine orange peel, `hammer` hammertone (a metallic

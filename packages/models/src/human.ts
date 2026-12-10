@@ -1314,6 +1314,51 @@ float hGlint = pow(saturate(dot(reflect(-geometryViewDir, normal), normalize(vec
 reflectedLight.directSpecular += hEye * (hGlint * 2.2 + 0.12 * pow(1.0 - saturate(dot(normal, geometryViewDir)), 3.0)) * vec3(1.0, 0.98, 0.95);`);
 };
 
+/**
+ * The painted look: real shapes drawn like a comic, so a figure reads as a character and not a shop dummy. The same
+ * surfaces as above (pores, eyes, hair, weave), then:
+ * - the light falls in three flat bands, shade, middle and lit, by how much of it comes straight from a lamp, so the
+ *   bands are the same in a dim room and a bright one; their edges are brushed, not ruled;
+ * - shade goes cool violet, never black or grey, and lit goes a little warm;
+ * - on skin, a warm red line where the light turns to shade (light that went into the skin and came back out);
+ * - a halftone of dots in the deepest shade, fixed to the screen like print;
+ * - an ink line round the figure (`ink`, below).
+ * The eyes keep their wet glint and the T-zone a little shine.
+ */
+const painted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
+painted.onBeforeCompile = (shader, renderer) => {
+  material.onBeforeCompile(shader, renderer);
+  shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", `
+const vec3 pY = vec3(0.299, 0.587, 0.114);
+vec3 pBase = diffuseColor.rgb;
+float pD = dot(reflectedLight.directDiffuse, pY), pI = dot(reflectedLight.indirectDiffuse, pY);
+float pS = pD / (pD + pI + 0.0001) + hNoise(vRest * vec3(70.0, 240.0, 70.0)) * 0.16 - 0.08;
+float pT = sqrt((pD + pI) / (dot(pBase, pY) + 0.001));
+vec3 pCol = mix(pBase * vec3(0.44, 0.38, 0.66), pBase * 0.97, smoothstep(0.17, 0.23, pS));
+pCol = mix(pCol, pBase * vec3(1.2, 1.13, 1.02), smoothstep(0.52, 0.58, pS));
+pCol = mix(pCol, pBase * vec3(1.12, 0.62, 0.52), hSkin * (smoothstep(0.12, 0.19, pS) - smoothstep(0.24, 0.34, pS)) * 0.8);
+vec2 pC = mat2(0.7071, -0.7071, 0.7071, 0.7071) * gl_FragCoord.xy / 5.0;
+pCol *= 1.0 - 0.3 * step(length(fract(pC) - 0.5), (1.0 - smoothstep(0.0, 0.2, pS)) * 0.45);
+outgoingLight = pCol * pT + reflectedLight.directSpecular * (hEye + 0.3 * hSkin * hOil);
+#include <opaque_fragment>`);
+};
+painted.customProgramCacheKey = () => "human-painted";
+/** The ink line: the figure again, pushed out along its normals by a couple of millimetres and drawn from behind. */
+const ink = new THREE.MeshBasicMaterial({ color: "#1b1410", side: THREE.BackSide });
+ink.onBeforeCompile = (shader) => {
+  shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed += objectNormal * 0.0022;");
+};
+
+/** Wears the painted look (see `painted`). Once per figure; its shape, bones, colours and walk stay its own. */
+export function paintedLook(h: Human): void {
+  h.mesh.material = painted;
+  const line = new THREE.SkinnedMesh(h.mesh.geometry, ink);
+  line.name = "ink";
+  line.frustumCulled = false;
+  line.bind(h.mesh.skeleton, h.mesh.bindMatrix);
+  h.root.add(line);
+}
+
 /** A figure of this build in this outfit, standing at the origin. */
 export function human(build: Build | BuildName, outfit: Outfit, palette: Palette = {}, seed = 1, face: Partial<Face> = {}): Human {
   const b = typeof build === "string" ? BUILDS[build] : build;
@@ -1393,6 +1438,9 @@ class Gait {
   phase: number;
   private speed = 0; private crouch = 0; private run = 0; private down = 0; private aim = 0; private t: number;
   private hx = 0; private hz = 1;
+  // where the eyes are going, standing about: the head turns there fast, overshoots a little and settles
+  private look = { yaw: 0, pitch: 0, vy: 0, vp: 0, toYaw: 0, toPitch: 0, next: 1 };
+  private rng: () => number;
   private pelvisY: number;
   private foot = [new THREE.Vector3(), new THREE.Vector3()];
   private legLen: number;
@@ -1401,6 +1449,7 @@ class Gait {
   constructor(private d: Dims, private bones: Record<BoneName, THREE.Bone>, seed: number) {
     const r = mulberry32(seed);
     this.phase = r(); this.t = r() * 20;
+    this.rng = r;
     this.pelvisY = d.hipY;
     this.legLen = d.thigh + d.shin;
   }
@@ -1464,8 +1513,10 @@ class Gait {
     const drop = (0.44 * c + 0.2 * sit) * this.legLen;
     let py = d.hipY - 0.001 * k - drop + run * 0.035 * k * Math.sin(this.phase * Math.PI * 4 + 2.45);
     const lean = 0.03 + 0.1 * run + 0.42 * c - 0.2 * sit + 0.02 * go;
-    const px = -sway * 0.022 * k * go * (1 - run), pz = (0.02 + 0.1 * c - 0.14 * sit) * k;
-    const yaw = lead * 0.07 * go * fwd * (1 + run), roll = -sway * 0.035 * go * (1 - c);
+    // Standing, nobody is still: the weight drifts from foot to foot, slowly, the hips tipping over the foot that takes it.
+    const still = (1 - go) * (1 - c), shift = Math.sin(this.t * 0.33) * still;
+    const px = -sway * 0.022 * k * go * (1 - run) + shift * 0.018 * k, pz = (0.02 + 0.1 * c - 0.14 * sit) * k;
+    const yaw = lead * 0.07 * go * fwd * (1 + run), roll = -sway * 0.035 * go * (1 - c) + shift * 0.025;
     // as high as both legs allow, a little short of straight (a soft minimum, so the two arcs meet without a corner)
     const max = this.legLen * 0.9985;
     let soft = 0, hard = Infinity;
@@ -1508,10 +1559,19 @@ class Gait {
     }
 
     // ---- spine, arms, head ----
-    const breathe = Math.sin(this.t * 1.5) * 0.008 * (1 - go);
+    // A breath you can see: the chest lifts on each one, and every half minute or so a deeper one, a sigh.
+    const air = Math.sin(this.t * 1.25) * 0.5 + 0.5, sigh = Math.max(0, Math.sin(this.t * 0.21)) ** 8;
+    const breathe = -0.012 * air * (1 - go), inhale = -(0.03 * air + 0.03 * sigh) * still;
+    const lk = this.look, h = Math.min(dt, 0.05);
+    if ((lk.next -= dt) <= 0) {
+      lk.next = 0.8 + this.rng() * 2.6;
+      lk.toYaw = this.rng() < 0.35 ? 0 : (this.rng() - 0.5) * 0.7; lk.toPitch = (this.rng() - 0.6) * 0.22;
+    }
+    lk.vy += (140 * (lk.toYaw - lk.yaw) - 17 * lk.vy) * h; lk.yaw += lk.vy * h;
+    lk.vp += (140 * (lk.toPitch - lk.pitch) - 17 * lk.vp) * h; lk.pitch += lk.vp * h;
     q1.setFromEuler(e1.set(lean * 0.3 + 0.12 * c + breathe, -yaw * 0.9, -roll * 0.8, "YXZ"));
     bn.spine.quaternion.copy(q1);
-    q2.setFromEuler(e1.set(lean * 0.25 + 0.1 * c + 0.25 * sit, -yaw * 1.1 * (1 + 0.4 * run), -roll * 0.5, "YXZ"));
+    q2.setFromEuler(e1.set(lean * 0.25 + 0.1 * c + 0.25 * sit + inhale, -yaw * 1.1 * (1 + 0.4 * run), -roll * 0.5 - shift * 0.03, "YXZ"));
     bn.chest.quaternion.copy(q2);
     const tip = lean + 0.22 * c + 0.25 * sit;              // how far the chest leans forward, all told
     const swing = go * lerp(0.5, 0.9, run) * (1 - 0.5 * c) * Math.min(1, stride / (d.height * 0.8) + 0.3);
@@ -1537,7 +1597,7 @@ class Gait {
     this.headAt.add(t1.copy(bn.neck.position).applyQuaternion(q3)).add(t1.copy(bn.chest.position).applyQuaternion(q2.copy(hips.quaternion).multiply(bn.spine.quaternion)));
     this.headAt.add(t1.copy(bn.spine.position).applyQuaternion(hips.quaternion)).add(hips.position);
     q3.multiply(bn.neck.quaternion).invert();
-    bn.head.quaternion.copy(q3).multiply(q2.setFromEuler(e1.set(-(mv.pitch ?? 0) * 0.8 + 0.25 * c * (1 - sit), 0, 0)));
+    bn.head.quaternion.copy(q3).multiply(q2.setFromEuler(e1.set(-(mv.pitch ?? 0) * 0.8 + 0.25 * c * (1 - sit) + lk.pitch * still, lk.yaw * still, -shift * 0.02, "YXZ")));
   }
 }
 
