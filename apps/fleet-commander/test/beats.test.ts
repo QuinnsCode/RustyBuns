@@ -50,3 +50,33 @@ test("the chase opens on the bridge scene, Esc skips it, and the first drive kil
   expect(tab.noise.filter((n) => !n.startsWith("HTTP "))).toEqual([]);
   await tab.close();
 });
+
+test("a quick battle runs on the bridge's orders: battle stations once the launch has played, and the next turn of the battle holds it", async () => {
+  const tab = await openTab(chrome.cdp, { w: 1000, h: 700 });
+  await load(chrome.cdp, tab, `${vite.url}?scenes=on`, 0);
+  await waitFor(tab, "the game", "!!window.fleetCommander?.state().battle", 60_000);
+  const playing = () => tab.eval<string | null>("fleetCommander.scenes().playing");
+  const skip = async (name: string) => {
+    await waitFor(tab, name, `window.__scenes.state().scene === "${name}"`);
+    await tab.eval(`(document.getElementById("story").click(), 0)`);
+    await waitFor(tab, `${name} skipped`, "!window.__scenes.state().scene", 3000);
+  };
+
+  // The first quick battle opens on the carrier's launch; the next one, with that seen, at battle stations.
+  await tab.eval("(fleetCommander.quick(1), 0)");
+  await skip("launch-reveal");
+  await tab.eval("(fleetCommander.quick(2), 0)");
+  await skip("orders-open");
+
+  // Launch and go at their first capital ship: the first turn of the battle (shields down, our hull at half or a wing
+  // lost) stops the run on its order, and the battle waits under it.
+  const rim = await tab.eval<number>(`fleetCommander.launch(), fleetCommander.state().battle.ships.find((s) => s.side === "rim" && s.kind === "carrier").id`);
+  await tab.eval(`(fleetCommander.play("torpedo-run", ${rim}), 0)`);
+  const t = await tab.eval<number>("fleetCommander.run(400).t");
+  await waitFor(tab, "an order scene", `/^orders-(shields|hurt|wing-lost)$/.test(window.__scenes.state().scene ?? "")`);
+  expect(await playing()).toMatch(/^orders-(shields|hurt|wing-lost)$/);
+  await Bun.sleep(1000);
+  expect(await tab.eval<number>("fleetCommander.state().battle.t")).toBe(t);
+  expect(tab.noise.filter((n) => !n.startsWith("HTTP "))).toEqual([]);
+  await tab.close();
+});

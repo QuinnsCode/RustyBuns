@@ -133,6 +133,9 @@ function startBattle(w: World, kind: typeof ui.kind) {
   // Before an anchorage, its captain hails you; a battle with a carrier in it opens on her launch.
   if (phaseOf(w)?.id === "anchorage") story.beat("hail", { "Lumidian captain": RIVAL_CAPTAIN[chase.state()?.system ?? 0] }, { "cast.captain": `cast.${w.rimTemper}` });
   if (w.ships.some((s) => s.side === "rim" && s.kind === "carrier")) story.beat("launch-reveal");
+  // The bridge at its orders (scenes/orders-*.json): the Chase's line opens on what a line is for, and a battle no
+  // other scene opened on opens at battle stations. A lesson stays on its lesson.
+  if (kind !== "level") { if (phaseOf(w)?.id === "line") story.beat("orders-line"); story.beat("orders-open"); }
 }
 
 // ---------------------------------------------------------------- the story's beats in a battle
@@ -158,6 +161,14 @@ function battleBeats(w: World): boolean {
   if (k?.arrived && !coreSeen.arrived) started = story.beat("core-arrival") || started;
   if (k?.lostAt && !coreSeen.lost) started = story.beat("the-pass") || started;
   coreSeen = { arrived: !!k?.arrived, lost: !!k?.lostAt };
+  // The bridge at its orders, outside the lessons: their first shields down, our flagship at half hull, our first
+  // wing gone. Each plays once a run (a scene already up holds the next until it ends).
+  if (ui.kind !== "level") {
+    const fl = w.ships.find((s) => s.id === w.flagship && s.side === "navy" && !s.dead);
+    if (w.ships.some((s) => s.side === "rim" && s.core && !s.dead && s.shieldMax > 0 && s.shield <= 0)) started = story.beat("orders-shields") || started;
+    if (fl && fl.hull <= fl.hullMax / 2) started = story.beat("orders-hurt") || started;
+    if (w.wings.some((g) => g.side === "navy" && g.wipedAt > 0)) started = story.beat("orders-wing-lost") || started;
+  }
   return started;
 }
 
@@ -202,6 +213,8 @@ function flash(text: string, ms = 4500) { ui.banner = { text, until: performance
 
 function endBattle(w: World) {
   const o = w.outcome!;
+  // After the battle, the Commander's next order, over the debrief (a lesson has its own).
+  if (ui.kind !== "level" && o !== "draw") story.beat(o === "win" ? "debrief-won" : "debrief-lost");
   $("report-title").textContent = o === "win" ? "Victory" : o === "loss" ? "Defeat" : "No decision";
   $("report-why").textContent = w.why;
   // A chase's debrief says where your career stands: the rank, and the uniform it wears.

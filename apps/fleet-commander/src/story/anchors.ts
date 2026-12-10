@@ -31,6 +31,16 @@ export const ANCHORS: { [name: string]: Place } = {
   // The hail: the ring on the deck, the captain standing in it.
   "hail.ring": at(0, 0, -2.6),
   "hail.captain": at(0, 0.1, -2.6),
+  // The bridge at its orders: an officer in each pit down the sides, a console in front of each, the Commander behind
+  // the table. Tactical and sensors nearest the table, helm and comms toward the door.
+  "pit.tactical": at(-3.2, 0, -3),
+  "pit.sensors": at(3.2, 0, -3),
+  "pit.helm": at(-3.2, 0, 2),
+  "pit.comms": at(3.2, 0, 2),
+  "pit.tactical.screen": at(-3.2, 0, -4.1),
+  "pit.sensors.screen": at(3.2, 0, -4.1),
+  "pit.helm.screen": at(-3.2, 0, 0.9),
+  "pit.comms.screen": at(3.2, 0, 0.9),
 
   // The launch: our hangar's mouth at z 0 facing +z, their carrier off to one side facing back.
   "hangar.floor": at(0, 0, -20),
