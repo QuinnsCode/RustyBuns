@@ -293,6 +293,10 @@ const sheet = document.querySelector<HTMLElement>("body > .gc-dialog")!;
   sheet.style.setProperty("--toggle-on", toggleOn);
   sheet.style.setProperty("--plate", [screwAt("left 5px top 5px", 30), screwAt("right 5px top 5px", 110), screwAt("left 5px bottom 5px", 70), screwAt("right 5px bottom 5px", 150),
     `${brushed} 0 0 / 240px 60px`, "linear-gradient(#1b1e24, #101216)"].join(", "));
+  // The cabinet's foot rail on a phone held upright: a strip of the bezel's metal with a screw at each end, a lit lip over a
+  // shadow line on its top edge. It lies over the backplate's own bottom screws.
+  sheet.style.setProperty("--foot-rail", [screwAt("left 16px bottom 8px", 45), screwAt("right 16px bottom 8px", 125),
+    "linear-gradient(#ffffff1c 0 1px, #000 1px 2px, #1a1d23 2px) left bottom / 100% 24px no-repeat"].join(", "));
   // Each section's header is its own screwed strip of the same metal, the tape on it and a flight-case latch at its end.
   sheet.style.setProperty("--head-plate", [screwAt("left 6px center", 20), screwAt("right 6px center", 95), `${brushed} 0 0 / 240px 60px`, "linear-gradient(#20232a, #121419)"].join(", "));
   sheet.style.setProperty("--latch-open", latchOpen);
