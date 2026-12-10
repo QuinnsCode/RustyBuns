@@ -16,6 +16,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { linkedCrates } from "@rustybuns/cli/cargo";
+import { parseJson } from "@rustybuns/util/http";
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -160,29 +162,7 @@ async function rustEntries(): Promise<Entry[]> {
   if (!existsSync(manifest)) return [];
   const raw = run("cargo", ["metadata", "--format-version", "1", "--manifest-path", manifest]);
   if (!raw) return [];   // no cargo: the binary has no native engine either
-  const meta = JSON.parse(raw);
-  const byId = new Map<string, any>(meta.packages.map((p: any) => [p.id, p]));
-  const nodes = new Map<string, any>(meta.resolve.nodes.map((n: any) => [n.id, n]));
-  const out = new Map<string, Entry>();
-  const queue: string[] = [...meta.workspace_members];
-  const visited = new Set<string>();
-  while (queue.length) {
-    const id = queue.shift()!;
-    if (visited.has(id)) continue;
-    visited.add(id);
-    const pkg = byId.get(id);
-    // proc-macros run at compile time; they and their deps are not in the library
-    if (!pkg || pkg.targets.some((t: any) => t.kind.includes("proc-macro"))) continue;
-    if (!meta.workspace_members.includes(id)) {
-      out.set(id, {
-        name: pkg.name, version: pkg.version, where: new Set(["native"]),
-        license: pkg.license ?? "UNKNOWN", source: pkg.repository ?? "",
-        texts: licenseTexts(dirname(pkg.manifest_path)),
-      });
-    }
-    for (const dep of nodes.get(id)?.deps ?? []) if (dep.dep_kinds.some((k: any) => k.kind === null)) queue.push(dep.pkg);
-  }
-  return [...out.values()];
+  return linkedCrates(parseJson(raw)).map(({ dir, ...c }) => ({ ...c, where: new Set(["native"]), texts: licenseTexts(dir) }));
 }
 
 /** Every AND term needs at least one permissive choice: "(MIT OR Apache-2.0) AND Unicode-3.0". */

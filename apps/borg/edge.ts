@@ -6,7 +6,7 @@
 //                     delete borg resources older than an hour, and stage S's whatever their age
 //                     (CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID)
 import { readFileSync } from "node:fs";
-import { DEFAULT_CAP, overCap, stageName, sweep } from "./src/edge.ts";
+import { DEFAULT_CAP, overCap, stageName, sweep, workerUrl } from "./src/edge.ts";
 
 const [cmd, arg, ...rest] = process.argv.slice(2);
 if (cmd === "stage") console.log(stageName());
@@ -18,8 +18,8 @@ else if (cmd === "cap" && arg) {
   if (problems.length) { console.error(`over the cost cap, so no deploy:\n  ${problems.join("\n  ")}`); process.exit(1); }
   console.log("inside the cost cap: every resource bills by usage, none needs Workers Paid");
 } else if (cmd === "url" && arg) {
-  const url = JSON.parse(readFileSync(`.alchemy/state/borg-slim/${arg}/Worker.json`, "utf8"))?.attr?.url;
-  if (typeof url !== "string") { console.error(`no Worker URL in the Alchemy state for stage ${arg}`); process.exit(1); }
+  const url = workerUrl(`.alchemy/state/borg-slim/${arg}/Worker.json`);
+  if (!url) { console.error(`no Worker URL in the Alchemy state for stage ${arg}`); process.exit(1); }
   console.log(url);
 } else if (cmd === "sweep") {
   const { CLOUDFLARE_API_TOKEN: token, CLOUDFLARE_ACCOUNT_ID: accountId } = process.env;
