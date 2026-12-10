@@ -40,11 +40,11 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
       // this net's copper, fading in or out
       if (shown > 0.01) {
         g.globalAlpha = shown;
-        board.traces.forEach((tr, i) => { if (traceNet[i] === netIx()) v.trace(g, tr, LOOK.clayLit); });
+        board.traces.forEach((tr, i) => { if (traceNet[i] === netIx()) v.trace(g, tr, LOOK.goldLit); });
         g.globalAlpha = 1;
       }
-      for (const p of board.pads) v.pad(g, p, on.has(p.name) ? LOOK.clayLit : LOOK.dim, LOOK.hole);
-      g.strokeStyle = LOOK.clayLit; g.lineWidth = 2;
+      for (const p of board.pads) v.pad(g, p, on.has(p.name) ? LOOK.goldLit : LOOK.dim, LOOK.hole);
+      g.strokeStyle = LOOK.goldLit; g.lineWidth = 2;
       for (const p of board.pads) if (on.has(p.name)) { const [x, y] = v.at(p.x, p.y); g.beginPath(); g.arc(x, y, 7, 0, 6.283); g.stroke(); }
       // each lit part named once, by its first pin on the net (a net of many pins is left to the count)
       if (on.size <= 6) {
@@ -60,7 +60,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
           g.fillStyle = "rgba(11,14,20,.8)";
           const ty = y - 18 < 30 ? y + 18 : y - 18;
           g.fillRect(lx - tw / 2, ty - 9, tw, 17);
-          say(g, tag, lx, ty, { px: 12, weight: 700, color: LOOK.clayLit });
+          say(g, tag, lx, ty, { px: 12, weight: 700, color: LOOK.goldLit });
         }
       }
       // straight lines: which pads are joined, drawn in as the pick comes in
@@ -75,9 +75,9 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
       sayWrap(g, shown > 0.5 ? "copper: the way this net really runs" : "straight lines: which pins are joined, not where the copper goes", w / 2, h - 10, w - 24, { px: 12, color: pal.soft });
     },
   });
-  legendItem(f, LOOK.clayLit, "dot", "a pad on the net you picked");
+  legendItem(f, LOOK.goldLit, "dot", "a pad on the net you picked");
   legendItem(f, pal.text, "dash", "joined (a straight line, not copper)");
-  legendItem(f, LOOK.clayLit, "line", "that net's copper");
+  legendItem(f, LOOK.goldLit, "line", "that net's copper");
   const read = () => setReadout(f, [["Net", pick], ["It carries", words().what], ["Pins on it", String(nets[netIx()]?.pins.length ?? 0)], ["Nets on the board", String(nets.length)]]);
   choice(f, "Net", NETS.map((n) => ({ id: n.id, words: n.words })), pick, (id) => { pick = id; lit = opts.still ? 1 : 0; read(); redraw(); });
   choice(f, "Copper", [{ id: "0", words: "Hide" }, { id: "1", words: "Show" }], copper ? "1" : "0", (id) => { copper = id === "1"; if (opts.still) shown = copper ? 1 : 0; redraw(); });

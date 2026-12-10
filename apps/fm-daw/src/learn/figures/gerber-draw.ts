@@ -79,7 +79,7 @@ export const mount: MountFigure = (el, { still }) => {
       const k = upto - 1 - mid + r;
       if (k < 0 || k >= all) continue;
       const s = WORDS[fi][k].text, max = Math.floor((textW - 16) / 6.7);
-      g.fillStyle = r === mid ? LOOK.clayLit : LOOK.dim;
+      g.fillStyle = r === mid ? LOOK.goldLit : LOOK.dim;
       g.fillText(s.length > max ? `${s.slice(0, max - 1)}…` : s, tx + 8, ty + 16 + r * lh);
     }
     g.textAlign = "right"; g.fillStyle = LOOK.dim; font(g, 11, 500);

@@ -61,14 +61,14 @@ function model(a: Added): THREE.Group {
   return g;
 }
 
-/** The app's name on a screen: graphite, the app's name in white, a clay bar and "Click to open" (or `sub`) under it. */
+/** The app's name on a screen: graphite, the app's name in white, a gold bar and "Click to open" (or `sub`) under it. */
 function screenFace(name: string, sub = "Click to open"): THREE.CanvasTexture {
   const c = document.createElement("canvas");
   c.width = 512; c.height = 296;
   const x = c.getContext("2d");
   if (x) {
     x.fillStyle = "#1d1f22"; x.fillRect(0, 0, c.width, c.height);
-    x.fillStyle = "#b5774a"; x.fillRect(48, 178, 120, 8);
+    x.fillStyle = "#ffb000"; x.fillRect(48, 178, 120, 8);
     x.fillStyle = "#f4f1ec"; x.font = "700 64px system-ui, sans-serif"; x.textBaseline = "alphabetic";
     x.fillText(name, 48, 150, c.width - 96);
     x.fillStyle = "#9aa0a6"; x.font = "500 30px system-ui, sans-serif";

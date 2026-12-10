@@ -1,6 +1,6 @@
 // Explore toy `toy-silicon` (#7361, "Silicon, the in-between stuff"): a flat picture of silicon, every atom joined to
 // four neighbours by bonds of two shared electrons (teal). Pure and very cold, no electron is loose; warm it and a few
-// bonds shake loose, each freeing an electron and leaving a hole (a clay ring). Swap in phosphorus: it brings a fifth
+// bonds shake loose, each freeing an electron and leaving a hole (a gold ring). Swap in phosphorus: it brings a fifth
 // electron that no bond needs, which wanders off once the silicon is warm (the atom left behind is a + ion): N type.
 // Swap in boron: it brings only three, so one bond is short an electron, a hole that hops from bond to bond as
 // neighbours fill it (the boron is left a − ion): P type. Flat, not to scale, and far more swapped atoms than a real

@@ -54,16 +54,16 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
       say(g, "leg", cx + leg / 2 + 8, h * 0.16, { px: 12, color: pal.text, align: "left" });
       say(g, "pad", cx - hole / 2 - padW / 2, surf + core + 16, { px: 12, color: pal.text });
       say(g, "board", 20, surf + core / 2, { px: 12, color: pal.text, align: "left" });
-      say(g, `${Math.round(temp)} °C`, cx, h - 44, { px: 15, weight: 700, color: molten() ? LOOK.clayLit : pal.text });
+      say(g, `${Math.round(temp)} °C`, cx, h - 44, { px: 15, weight: 700, color: molten() ? LOOK.goldLit : pal.text });
       // the thermometer, on the right
       const tx = jw + 20, ty0 = h * 0.08, ty1 = h * 0.8, ty = (c: number) => ty1 - ((c - LO) / (HI - LO)) * (ty1 - ty0);
       g.fillStyle = pal.panel; g.strokeStyle = pal.line; g.lineWidth = 1;
       g.beginPath(); g.roundRect(tx - 6, ty0 - 4, 12, ty1 - ty0 + 8, 6); g.fill(); g.stroke();
-      g.fillStyle = LOOK.clay; g.beginPath(); g.roundRect(tx - 3, ty(temp), 6, ty1 - ty(temp) + 2, 3); g.fill();
+      g.fillStyle = LOOK.gold; g.beginPath(); g.roundRect(tx - 3, ty(temp), 6, ty1 - ty(temp) + 2, 3); g.fill();
       const marks: [number, string][] = [[350, "iron tip: about"], [MELT[alloy], "solder melts"], [100, "water boils"]];
       for (const [c, words] of marks) {
         g.strokeStyle = pal.soft; g.beginPath(); g.moveTo(tx + 7, ty(c)); g.lineTo(tx + 14, ty(c)); g.stroke();
-        sayWrap(g, `${words} ${c}\u00a0°C`, tx + 18, ty(c) + 4, w - tx - 22, { px: 11, color: c === MELT[alloy] ? LOOK.clayLit : pal.soft, align: "left" });
+        sayWrap(g, `${words} ${c}\u00a0°C`, tx + 18, ty(c) + 4, w - tx - 22, { px: 11, color: c === MELT[alloy] ? LOOK.goldLit : pal.soft, align: "left" });
       }
       sayWrap(g, state(), w / 2, h - 8, w - 24, { px: 12, color: pal.soft });
     },

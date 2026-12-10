@@ -33,44 +33,44 @@ const ICON: Record<Interest | Who | "next" | "back" | "check", string> = {
 };
 const svg = (k: keyof typeof ICON, size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 
-// graphite and clay; pine teal only on the one thing to press on each step. Rings, never a one-sided border.
-const CSS = `#qjoin{--j-bg:#1e2124;--j-card:#26292c;--j-ink:#ece8e3;--j-mute:#a5a09a;--j-line:#33373b;--j-clay:#b5774a;--j-teal:#2f7f78;position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:16px;background:rgba(12,13,15,.72);backdrop-filter:blur(6px);overflow-y:auto;font:15px/1.45 system-ui,sans-serif;color:var(--j-ink)}
+// graphite and gold; berry red only on the one thing to press on each step. Rings, never a one-sided border.
+const CSS = `#qjoin{--j-bg:#1e2124;--j-card:#26292c;--j-ink:#ece8e3;--j-mute:#a5a09a;--j-line:#33373b;--j-gold:var(--qs-main,#ffb000);--j-on:var(--qs-on-main,#111315);--j-accent:var(--qs-accent,#d92d5a);position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:16px;background:rgba(12,13,15,.72);backdrop-filter:blur(6px);overflow-y:auto;font:15px/1.45 system-ui,sans-serif;color:var(--j-ink)}
 :root[data-theme="light"] #qjoin{--j-bg:#fbfaf8;--j-card:#f1eee9;--j-ink:#1f2326;--j-mute:#5d646a;--j-line:#ddd6ce;background:rgba(40,36,32,.45)}
 #qjoin,#qjoin *{box-sizing:border-box}
 #qjoin[hidden]{display:none}
 #qjoin .box{width:min(720px,100%);min-width:0;background:var(--j-bg);border-radius:20px;padding:24px;box-shadow:0 0 0 1px var(--j-line),0 30px 60px -12px rgba(0,0,0,.6)}
-#qjoin .dots{display:flex;gap:6px;margin-bottom:14px}#qjoin .dots i{width:28px;height:4px;border-radius:2px;background:var(--j-line)}#qjoin .dots i.on{background:var(--j-clay)}
+#qjoin .dots{display:flex;gap:6px;margin-bottom:14px}#qjoin .dots i{width:28px;height:4px;border-radius:2px;background:var(--j-line)}#qjoin .dots i.on{background:var(--j-gold)}
 #qjoin h2{margin:0 0 4px;font:400 clamp(24px,4vw,32px)/1.1 var(--qs-head,system-ui),sans-serif}
 #qjoin .lead{margin:0 0 18px;color:var(--j-mute)}
 #qjoin .chips{display:flex;flex-wrap:wrap;gap:8px}
 #qjoin .chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border:0;border-radius:999px;background:var(--j-card);color:var(--j-ink);font:500 15px system-ui,sans-serif;cursor:pointer;box-shadow:inset 0 0 0 1px var(--j-line)}
-#qjoin .chip:hover{box-shadow:inset 0 0 0 1px var(--j-clay)}
-#qjoin .chip[aria-pressed="true"],#qjoin .chip[aria-checked="true"]{background:var(--j-clay);color:#fff;box-shadow:none}
+#qjoin .chip:hover{box-shadow:inset 0 0 0 1px var(--j-gold)}
+#qjoin .chip[aria-pressed="true"],#qjoin .chip[aria-checked="true"]{background:var(--j-gold);color:var(--j-on);box-shadow:none}
 #qjoin .rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
 #qjoin .room{display:flex;flex-direction:column;padding:0;border:0;border-radius:14px;overflow:hidden;background:var(--j-card);color:var(--j-ink);text-align:left;cursor:pointer;box-shadow:inset 0 0 0 1px var(--j-line);font:inherit}
-#qjoin .room:hover{box-shadow:inset 0 0 0 2px var(--j-clay)}
+#qjoin .room:hover{box-shadow:inset 0 0 0 2px var(--j-gold)}
 #qjoin .room .pic{aspect-ratio:16/10;background:#15171a;overflow:hidden}#qjoin .room img{width:100%;height:100%;object-fit:cover;display:block}
 #qjoin .room .txt{display:flex;flex-direction:column;gap:4px;padding:10px 12px 12px;flex:1}
 #qjoin .room b{font:400 18px/1.15 var(--qs-head,system-ui),sans-serif}#qjoin .room small{color:var(--j-mute);font-size:13px}
 #qjoin .room .go{align-self:flex-start;margin-top:auto;display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--j-line);font:600 13px system-ui,sans-serif}
-#qjoin .room.best .go{background:var(--j-teal);color:#fff}
+#qjoin .room.best .go{background:var(--j-accent);color:#fff}
 #qjoin .foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:22px}
 #qjoin .ghost{min-height:44px;padding:8px 14px;border:0;border-radius:999px;background:none;color:var(--j-mute);font:500 15px system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 #qjoin .ghost:hover{color:var(--j-ink);background:var(--j-card)}
-#qjoin .next{min-height:44px;padding:8px 20px;border:0;border-radius:999px;background:var(--j-teal);color:#fff;font:600 15px system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+#qjoin .next{min-height:44px;padding:8px 20px;border:0;border-radius:999px;background:var(--j-accent);color:#fff;font:600 15px system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
 #qjoin .next:disabled{background:var(--j-line);color:var(--j-mute);cursor:default}
 #qjoin .list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 #qjoin .list li{display:flex;align-items:center;gap:8px;padding:4px 6px 4px 4px;border-radius:14px;background:var(--j-card);box-shadow:inset 0 0 0 1px var(--j-line)}
 #qjoin .tick{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 8px;border:0;border-radius:10px;background:none;color:var(--j-ink);font:500 15px system-ui,sans-serif;text-align:left;cursor:pointer}
 #qjoin .tick .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #qjoin .box-tick{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:7px;box-shadow:inset 0 0 0 2px var(--j-line);color:transparent}
-#qjoin .tick[aria-checked="true"] .box-tick{background:var(--j-clay);box-shadow:none;color:#fff}
+#qjoin .tick[aria-checked="true"] .box-tick{background:var(--j-gold);box-shadow:none;color:var(--j-on)}
 #qjoin .tick[aria-checked="false"] .name{color:var(--j-mute)}
 #qjoin .forms{display:flex;flex:none;padding:3px;border-radius:999px;background:var(--j-bg);box-shadow:inset 0 0 0 1px var(--j-line)}
 #qjoin .form{min-width:48px;min-height:36px;padding:0 10px;border:0;border-radius:999px;background:none;color:var(--j-mute);font:600 13px system-ui,sans-serif;cursor:pointer}
-#qjoin .form[aria-checked="true"]{background:var(--j-clay);color:#fff}
+#qjoin .form[aria-checked="true"]{background:var(--j-gold);color:var(--j-on)}
 #qjoin .only{flex:none;min-width:54px;text-align:center;color:var(--j-mute);font:600 13px system-ui,sans-serif}
-#qjoin button:focus-visible{outline:2px solid var(--j-teal);outline-offset:2px}
+#qjoin button:focus-visible{outline:2px solid var(--j-accent);outline-offset:2px}
 @media (max-width:600px){#qjoin{padding:8px;place-items:start center}#qjoin .box{padding:18px 16px;border-radius:16px}#qjoin .rooms{grid-template-columns:1fr}#qjoin .room{flex-direction:row}#qjoin .room .pic{width:38%;aspect-ratio:auto;flex:none}}`;
 
 type Step = 1 | 2 | 3 | 4;

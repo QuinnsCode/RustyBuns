@@ -23,7 +23,7 @@ export function mount(el: HTMLElement, opts: { still: boolean }): () => void {
     tick: (dt) => { shown += (db - shown) * Math.min(1, dt * 4); },
     draw: ({ ctx: g, w, h }) => {
       const wide = w >= 560, side = Math.min(h - 40, wide ? w * 0.5 : w - 40), cx = wide ? 20 + side / 2 : w / 2, cy = 14 + side / 2;
-      // the outer square (clay) is the level now; inside it, one square for each 10 dB step below, each a tenth of the
+      // the outer square (gold) is the level now; inside it, one square for each 10 dB step below, each a tenth of the
       // area of the one around it, shrinking smoothly as the level climbs
       const box = (s: number, fill: string, words: string, ink: string) => {
         g.fillStyle = fill; g.strokeStyle = pal.soft; g.lineWidth = 1;

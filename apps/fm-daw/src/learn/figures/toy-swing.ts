@@ -1,7 +1,7 @@
 // Explore toy `toy-swing` (#7421, "Push and flow"): a loop with a source of push and a lamp. A steady push (like a
 // battery) drives the electrons (teal) one way round, the lamp glowing steadily; a swinging push (like the signal from
 // a guitar) rocks them back and forth, the lamp flickering at each peak. Two arrows show the way current is counted
-// (clay, + to −) and the way the electrons really go (teal, the other way), flipping when the push does, and a trace
+// (gold, + to −) and the way the electrons really go (teal, the other way), flipping when the push does, and a trace
 // under it draws the push over the last few seconds. The swing is slowed right down and the note says so. Presets:
 // data-kind="steady|swing" (default steady), data-push (volts, 0 to 9, default 4.5).
 import { choice, dataNumber, dataPick, ELECTRON, HOLE, legendItem, note, palette, setReadout, slider } from "./figure-ui.ts";

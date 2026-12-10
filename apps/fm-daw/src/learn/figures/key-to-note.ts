@@ -98,7 +98,7 @@ export const mount: MountFigure = (el, { still }) => {
       g.fillStyle = pal.text; g.textAlign = "left"; g.fillText(words, tx, gy + 17);
     }
   });
-  legendItem(f, HOLE, "band", "clay: closed, a 1 bit, high");
+  legendItem(f, HOLE, "band", "gold: closed, a 1 bit, high");
   legendItem(f, ELECTRON, "band", "teal: a 0 bit (the line pulled low)");
   legendItem(f, HOLE, "dot", "a look that found the key down");
   const show = () => {

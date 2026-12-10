@@ -30,7 +30,7 @@ function screen(kind: "daw" | "amp", w: number, h: number): THREE.Mesh {
   c.width = 512; c.height = Math.round((512 * h) / w);
   const g = c.getContext("2d");
   if (g) {
-    const W = c.width, H = c.height, clay = "#b5774a", pine = "#2fb79c";
+    const W = c.width, H = c.height, gold = "#ffb000", pine = "#2fb79c";
     g.fillStyle = "#15171d"; g.fillRect(0, 0, W, H);
     g.fillStyle = "#22252d"; g.fillRect(0, 0, W, 26);
     for (let i = 0; i < 3; i++) { g.fillStyle = ["#e0645a", "#e0b85a", "#5ac46b"][i]!; g.beginPath(); g.arc(14 + i * 16, 13, 5, 0, Math.PI * 2); g.fill(); }
@@ -38,7 +38,7 @@ function screen(kind: "daw" | "amp", w: number, h: number): THREE.Mesh {
       const rows = 6, top = 36, rh = (H - top - 10) / rows;
       for (let r = 0; r < rows; r++) {
         g.fillStyle = "#1d2027"; g.fillRect(8, top + r * rh + 2, 70, rh - 4);
-        g.fillStyle = r % 2 ? clay : pine;
+        g.fillStyle = r % 2 ? gold : pine;
         for (let x = 86 + ((r * 37) % 60); x < W - 20; x += 120 + ((r * 53) % 70)) g.fillRect(x, top + r * rh + 4, 70 + ((r * 29) % 50), rh - 8);
       }
       g.fillStyle = "#f3efe8"; g.fillRect(W * 0.58, top, 2, H - top - 6);
@@ -46,7 +46,7 @@ function screen(kind: "daw" | "amp", w: number, h: number): THREE.Mesh {
       for (let i = 0; i < 4; i++) {
         const x = 50 + i * 60, y = 70;
         g.strokeStyle = "#3a3e48"; g.lineWidth = 8; g.beginPath(); g.arc(x, y, 20, 0.75 * Math.PI, 2.25 * Math.PI); g.stroke();
-        g.strokeStyle = clay; g.beginPath(); g.arc(x, y, 20, 0.75 * Math.PI, (0.75 + 0.4 + i * 0.3) * Math.PI); g.stroke();
+        g.strokeStyle = gold; g.beginPath(); g.arc(x, y, 20, 0.75 * Math.PI, (0.75 + 0.4 + i * 0.3) * Math.PI); g.stroke();
       }
       const mid = H * 0.68, amp = H * 0.2;
       const wave = (clip: number, color: string, x0: number, x1: number) => {
@@ -75,7 +75,7 @@ function clippedWave(across: number, high: number, color: number): THREE.Mesh {
   return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 480, high * 0.035, 6), m);
 }
 
-/** Someone with a guitar, standing behind the clay pedal and facing the camera: the studio's own figure (figure.ts),
+/** Someone with a guitar, standing behind the gold pedal and facing the camera: the studio's own figure (figure.ts),
  *  strumming. Its `pose` is the clock's. */
 function guitarist(seed: string, far: boolean): { g: THREE.Group; tick: (t: number) => void } {
   const f = figure(defaultAvatar(seed), null, far);
@@ -83,10 +83,10 @@ function guitarist(seed: string, far: boolean): { g: THREE.Group; tick: (t: numb
   return { g: f.group, tick: (t) => f.pose({ speed: 0, seated: false, play: "strings", note: true, t, guitar: 0.8 }) };
 }
 
-/** The pedal at real size (metres), the same clay pedal as the layer below, its middle at the origin. */
+/** The pedal at real size (metres), the same gold pedal as the layer below, its middle at the origin. */
 const realPedal = () => fitted(pedal(), STOMP_SIZE[2]);
 
-/** In the studio: the clay pedal on the floor at the origin (the zoom comes straight out of it), the player standing
+/** In the studio: the gold pedal on the floor at the origin (the zoom comes straight out of it), the player standing
  *  over it with a guitar, an amp on its cab beside them, and behind them the apps on two screens and the clipped wave
  *  lit in the air. Built in metres, then fitted so its 6 m fill the view. */
 function playerLayer(): { g: THREE.Group; tick: (t: number) => void } {
@@ -131,7 +131,7 @@ function farCrowd(n: number, ground: number, rnd: () => number): THREE.Group {
   const g = new THREE.Group(), body = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.17, 1.35, 6), std(0xffffff, 0.9), n);
   const head = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 8, 6), std(0xffffff, 0.8), n);
   const m = new THREE.Matrix4(), shirt = new THREE.Color(), skin = new THREE.Color();
-  const shirts = [0x2fb79c, 0xb5774a, 0xe7e1d6, 0x30343c, 0x8a5bff, 0xd94f6a, 0x3f7fd9, 0xe0b85a];
+  const shirts = [0x2fb79c, 0xffb000, 0xe7e1d6, 0x30343c, 0x8a5bff, 0xd94f6a, 0x3f7fd9, 0xe0b85a];
   for (let i = 0; i < n; i++) {
     const z = 12 + Math.sqrt(rnd()) * 70, half = 14 + z * 0.55, x = (rnd() - 0.5) * 2 * half, up = rnd() * 0.12;
     m.makeTranslation(x, ground + 0.68 + up, z); body.setMatrixAt(i, m);
@@ -229,7 +229,7 @@ function gatheringLayer(cut: Cut): { g: THREE.Group; tick: (t: number) => void }
   // the roof on its four towers, a lit edge along its front
   for (const x of [-22.5, 22.5]) for (const z of [-0.4, -16.4]) g.add(slab(0.8, roof + deck, 0.8, truss, x, ground, z));
   g.add(slab(46, 0.9, 17.2, black, 0, roof, -8.4), slab(46, 0.25, 0.3, std(0x000000, 1), 0, roof - 0.2, 0.3));
-  g.add(slab(46, 0.18, 0.18, new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xb5774a, emissiveIntensity: 1.4 }), 0, roof - 0.35, 0.45));
+  g.add(slab(46, 0.18, 0.18, new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffb000, emissiveIntensity: 1.4 }), 0, roof - 0.35, 0.45));
   const big = ledWall(28, 12);
   big.position.set(0, 9, -16.2);
   g.add(big, slab(46, roof, 0.4, black, 0, 0, -16.9));

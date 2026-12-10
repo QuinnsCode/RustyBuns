@@ -1,9 +1,9 @@
 /* The Green Room (src/green-room.ts): the app column on the left, folding down to a button per section, your
    places and the lanes' dashboards in the middle, their tabs on a rail at the right. Graphite, 80/15/5 (brand.css): the main colour only on the logo, the tab you are on,
-   progress and the main button; the accent only on Load in. --dim is the quiet marks, --hover a row pointed at. */
+   progress and the main button; the accent only on Load in; the lair's wire grid under it all. --dim is the quiet marks, --hover a row pointed at. */
 #green { --gr-row: 40px; --bg: var(--qs-bg); --panel: var(--qs-panel); --line: var(--qs-line); --soft: var(--qs-soft); --text: var(--qs-text);
   --dim: color-mix(in srgb, var(--qs-soft) 55%, var(--qs-bg)); --hover: color-mix(in srgb, var(--qs-line) 55%, var(--qs-panel));
-  box-sizing: border-box; padding-top: var(--qs-under); display: flex; min-height: 100vh; min-height: 100svh; background: var(--bg); color: var(--text); font: 400 15px/1.45 var(--qs-body), system-ui, sans-serif; }
+  box-sizing: border-box; padding-top: var(--qs-under); display: flex; min-height: 100vh; min-height: 100svh; background: var(--qs-grid), var(--bg); color: var(--text); font: 400 15px/1.45 var(--qs-body), system-ui, sans-serif; }
 #green a { color: inherit; text-decoration: none; }
 #green button { font: inherit; color: inherit; cursor: pointer; }
 #green :focus-visible { outline: 2px solid var(--qs-main-text); outline-offset: 2px; }
@@ -255,3 +255,6 @@
 .gr-since h3 { font-size: 15px; }
 .gr-since ul { padding-left: 18px; }
 .gr-since li { display: list-item; list-style: disc outside; font-size: 14px; color: var(--soft); }
+/* the lair's console clock (green-room.ts) in the panel head; on a phone the title needs the room */
+.gr-clock { flex: none; }
+@media (max-width: 600px) { .gr-clock { display: none; } }

@@ -1,5 +1,5 @@
 /* Q Amp's Analyse panel (analyse-panel.ts): a dark sheet over the page like the build sheet, four plots in a 2 × 2 grid
-   (one column on a phone). The house roles from brand.css: --qs-main (clay) is the one accent, the plots' lines. */
+   (one column on a phone). The house roles from brand.css: --qs-main (gold) is the one accent, the plots' lines. */
 .analyse {
   position: fixed; z-index: 21; left: 50%; top: 68px; transform: translateX(-50%);
   width: min(1040px, calc(100% - 32px)); max-height: calc(100% - 84px); overflow: auto; display: flex; flex-direction: column;
@@ -30,6 +30,6 @@
 /* the light look (theme.ts): the sheet turns over with the page, warm paper and graphite words; the plots read these
    same roles (colours() in analyse-panel.ts) and repaint when the look changes. */
 :root[data-theme="light"] .analyse {
-  --qs-bg: #fbfaf8; --qs-panel: #f1eee9; --qs-line: #ddd6ce; --qs-text: #1f2326; --qs-soft: #5d646a; --qs-main-text: #7a4a28;
+  --qs-bg: #fbfaf8; --qs-panel: #f1eee9; --qs-line: #ddd6ce; --qs-text: #1f2326; --qs-soft: #5d646a; --qs-main-text: #8a5a00;
   box-shadow: 0 24px 60px rgba(40, 36, 32, 0.28);
 }
