@@ -1,8 +1,9 @@
 // Physics judge for Skate Tech Park: runs fixed headless rides and scores them against reference.json.
 // bun scripts/judge/score.ts [path to a RustyBuns checkout or to apps/skate-tech-park] [--json]
 // Froude scaling: lengths in board lengths L, times in sqrt(L/g), speeds in sqrt(gL), accelerations in g.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { readReference } from "./reference.ts";
 
 const DEFAULT = resolve(import.meta.dir, "../..");
 const arg = process.argv.slice(2).find((a) => !a.startsWith("--")) ?? DEFAULT;
@@ -10,7 +11,7 @@ const app = existsSync(join(arg, "src/sim.ts")) ? resolve(arg) : resolve(arg, "a
 const sim = await import(join(app, "src/sim.ts"));
 const lv = await import(join(app, "src/level.ts"));
 const pcs = await import(join(app, "src/levels/pieces.ts"));
-const ref = JSON.parse(readFileSync(join(import.meta.dir, "reference.json"), "utf8"));
+const metrics = readReference("reference.json");
 
 const { DT, IDLE, start, step } = sim;
 type S = ReturnType<typeof start>;
@@ -152,7 +153,7 @@ function halfpipe() {
 
 const game: Record<string, number | number[]> = { ...ollie(), ...flip(), ...coast(), ...push(), ...pushGrade(), ...hillRoll(), ...carve(), ...grind(), ...halfpipe() };
 const score = (x: number, t: number, tol: number) => (!Number.isFinite(x) ? 0 : Math.max(0, Math.min(100, 100 * (1 - (Math.abs(x - t) - tol) / (2 * tol)))));
-const rows = Object.entries(ref.metrics as Record<string, { target: number; tol: number; unit: string; weight: number; kind: string }>).map(([k, m]) => {
+const rows = Object.entries(metrics).map(([k, m]) => {
   const x = game[k] as number;
   return { metric: k, target: m.target, tol: m.tol, game: Number.isFinite(x) ? +x.toFixed(3) : null, score: Math.round(score(x, m.target, m.tol)), weight: m.weight, kind: m.kind, unit: m.unit };
 });
