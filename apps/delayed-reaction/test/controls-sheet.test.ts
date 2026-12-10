@@ -117,3 +117,17 @@ test("on a phone on its side the sheet shows down to Reset without a scroll", as
   expect(m.scroll).toBe(0);
   await s.close();
 });
+
+test("on a phone on its side the maker plate sits beside Music, over Reset, all on the first screen", async () => {
+  const s = await sheet(844, 390, true);
+  const m = await s.read<{ plate: number[]; music: number[]; reset: number[]; vh: number }>(`(() => {
+    const at = (q) => { const r = document.querySelector(".gc-dialog " + q).getBoundingClientRect(); return [r.top, r.bottom, r.left, r.width]; };
+    return { plate: at(".dr-maker"), music: at('.gc-sec[data-sec="music"]'), reset: at(".gc-reset"), vh: innerHeight };
+  })()`);
+  expect(m.plate[3]).toBeGreaterThan(0);
+  expect(m.plate[2]).toBeGreaterThan(m.music[2]); // the right column
+  expect(m.plate[0]).toBeGreaterThanOrEqual(m.music[0] - 1); // level with Music's top
+  expect(m.plate[1]).toBeLessThanOrEqual(m.reset[0]); // over Reset
+  expect(m.reset[1]).toBeLessThanOrEqual(m.vh);
+  await s.close();
+});
