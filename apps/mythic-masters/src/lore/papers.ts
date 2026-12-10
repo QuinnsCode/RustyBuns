@@ -1,0 +1,58 @@
+// A cryptid's papers on its folio (#7798 round 10): the lore corpus (corpus.ts) laid into the Book as the world wrote
+// it. The tale first, as people told it, with its sources; then each group's paper in its own hand (an Office file
+// typed and stamped, an Underkin song, a Deepcut memo, a believer's letter); then the credited pictures from Commons.
+// Pure: a string of HTML from a Lore, so a test reads it without a page.
+import { esc } from "@rustybuns/util";
+import { Lore, type Doc, type Org, type Photo } from "./corpus.ts";
+
+/** Who signs for each group, as the Book names them. */
+export const ORG_NAME: Record<Org, string> = {
+  office: "Office of Unlisted Fauna", institute: "Halloway Institute", lamplighters: "The Lamplighters",
+  underkin: "The Underkin", deepcut: "The Deepcut Company",
+  "salt-and-ember": "The Salt and Ember Society", "bell-founders": "The Bell-Founders", "ice-cutters": "The Ice-Cutters' Union",
+  "wild-comb": "Beekeepers of the Wild Comb", "ship-graveyards": "The Ship Graveyards", "long-shadow": "The Lodge of the Long Shadow",
+  "lamp-oil": "The Lamp-Oil Merchants", "unmarked-trains": "The Unmarked Trains",
+  believers: "The campfire believers", gary: "Gary, on tape", folk: "As it was told",
+};
+
+/** Where it is now, in the Book's words. */
+const FATE: Record<Lore["fate"], string> = {
+  free: "Free. Nobody holds it.", hidden: "Hidden by the Underkin.", moved: "Moved on. Somebody walked it somewhere safer.",
+  penned: "Penned by the Deepcut Company.", tested: "In a Deepcut test pen.", missing: "Missing. The papers lose it here.",
+  unknown: "Nobody knows.",
+};
+
+const paras = (t: string) => t.split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, "<br/>")}</p>`).join("");
+
+/** A Commons picture at a small width, straight from Commons (nothing is committed). */
+export const thumb = (p: Photo, width = 360) =>
+  `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(p.file.replace(/^File:/, "").replace(/ /g, "_"))}?width=${width}`;
+
+function paper(d: Doc, i: number): string {
+  const head = d.kind === "tale"
+    ? `<h4>${esc(d.title)}</h4><p class="by">${esc(d.by)}. ${esc(d.when)}.</p>`
+    : `<header><span class="org">${esc(ORG_NAME[d.from])}</span><span class="when">${esc(d.when)}</span></header><h4>${esc(d.title)}</h4><p class="by">${esc(d.by)}</p>`;
+  const src = d.sources?.length ? `<p class="sources">Written down in: ${d.sources.map(esc).join("; ")}.</p>` : "";
+  return `<article class="doc k-${d.kind} o-${d.from}" style="--tilt:${((i * 37) % 7) - 3}" data-doc="${esc(d.id)}">${head}<div class="text">${paras(d.text)}</div>${src}</article>`;
+}
+
+function picture(p: Photo): string {
+  const credit = p.artist && p.license ? `${esc(p.artist)}, ${esc(p.license)}` : "credit not filled in";
+  const link = p.page ? `<a href="${esc(p.page)}" target="_blank" rel="noopener">Wikimedia Commons</a>` : "Wikimedia Commons";
+  return `<figure class="pin k-${p.kind}"><img src="${esc(thumb(p))}" alt="${esc(p.what)}" loading="lazy" decoding="async" referrerpolicy="no-referrer"/><figcaption>${esc(p.what)}<small>${credit}, ${link}</small></figcaption></figure>`;
+}
+
+/** The Papers section of a folio. A beast only seen shows its tale and that more is on file; a bound one shows all. */
+export function papersOf(l: Lore, seen: boolean): string {
+  const tale = l.docs.filter((d) => d.kind === "tale"), rest = l.docs.filter((d) => d.kind !== "tale");
+  const groups = [...new Set(rest.map((d) => d.from))];
+  const fate = `<p class="fate"><b>Where it is now:</b> ${esc(FATE[l.fate])}${l.cave ? ` <span class="cave">${esc(l.cave.how)}</span>` : ""}</p>`;
+  const ties = `<ul class="ties">${l.ties.map((t) => `<li><b>${esc(ORG_NAME[t.org])}</b> ${esc(t.how)}</li>`).join("")}</ul>`;
+  const told = tale.map(paper).join("");
+  if (seen) return `<section class="papers inks"><h3>Papers</h3><div class="told">${told}</div><p class="dim where">${rest.length} more papers from ${groups.length} hands are on file. Bind it and the Book reads them.</p></section>`;
+  return `<section class="papers inks"><h3>Papers</h3><div class="told">${told}</div><div class="where">${fate}<h4>Who wants it</h4>${ties}</div>`
+    + `<p class="filed">On file from ${groups.map((g) => esc(ORG_NAME[g])).join(", ")}:</p><div class="docs">${rest.map((d, i) => paper(d, i + 1)).join("")}</div>`
+    + (l.photos.length ? `<h3>Pictures</h3><div class="pins">${l.photos.map(picture).join("")}</div>` : "")
+    + `</section>`;
+}
+
