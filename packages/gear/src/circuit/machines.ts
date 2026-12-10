@@ -502,6 +502,102 @@ export class Bbd implements Machine {
   readonly misses = 0;
 }
 
+// ---- Compander chips ----
+//
+// A compressor squeezes a level's decibels by a ratio before a noisy stage (a bucket brigade, tape, a radio link)
+// and an expander stretches them back out after it, so the hiss added between drops with the quiet parts.
+// Two kinds by part number: the SA571 and the NE570 (one die, two grades), whose gain cell sits in an op-amp's
+// feedback and is set by a full-wave rectifier's average; and the THAT4301, a decibel-law VCA driven by an
+// RMS detector through the board's own divider, with op-amps around them.
+
+/** The SA571/NE570 die (onsemi's datasheet): R1 into the rectifier, R2 into the gain cell, R3, the cell's bias, the rectifier's least bias current. */
+export type GainCellChip = { kind: "cell"; r1: number; r2: number; r3: number; ib: number; leak: number };
+/**
+ * The THAT4301 (THAT's datasheet): its VCA's gain law and its detector's output, both volts a decibel (6.1 mV at 25 °C),
+ * and its RMS detector's time constant, τ = VT · CT / IT, from the timing cap CT and current IT on the board.
+ */
+export type VcaChip = { kind: "vca"; voltsPerDb: number; vt: number };
+export type CompanderChip = GainCellChip | VcaChip;
+
+const SA571_DIE: GainCellChip = { kind: "cell", r1: 10e3, r2: 20e3, r3: 20e3, ib: 140e-6, leak: 0.1e-6 };
+/** Compander chips by part number. A board names its chip (`companderChip`). */
+export const COMPANDER_CHIPS = {
+  SA571: SA571_DIE,
+  NE570: SA571_DIE,
+  THAT4301: { kind: "vca", voltsPerDb: 6.1e-3, vt: 0.0257 },
+} satisfies Record<string, CompanderChip>;
+export type CompanderPart = keyof typeof COMPANDER_CHIPS;
+
+const isCompanderPart = (p: string): p is CompanderPart => Object.hasOwn(COMPANDER_CHIPS, p);
+/** The chip on a board by its part number ("SA571", "ne570n", "THAT4301P16-U"), or undefined if the table hasn't got it. */
+export function companderChip(part: string): CompanderChip | undefined {
+  const p = part.trim().toUpperCase().replace(/^(SA571|NE570|THAT4301).*$/, "$1");
+  return isCompanderPart(p) ? COMPANDER_CHIPS[p] : undefined;
+}
+
+/** A gain-cell chip's unity level: the rectified average at which its compressor and expander pass a signal as it is. */
+export const cellUnity = (c: GainCellChip) => (c.r1 * c.r2 * c.ib) / (2 * c.r3);
+
+const onePole = (tau: number, sampleRate: number) => 1 - Math.exp(-1 / (tau * sampleRate));
+
+/**
+ * One half of a gain-cell compander, `compress` or `expand`, a sample at a time, inverting as on the chip.
+ * The compressor's cell is in its op-amp's feedback, so out = −in · unity / average(out): 2:1. The expander's cell
+ * is in its input, so out = −in · average(in) / unity: 1:2. The average is the rectifier's, through R1 into `cap`,
+ * never below its bias current through R1. The output stops at `swing` about where it rests (the board's rails).
+ */
+export class CellHalf {
+  private readonly a: number;
+  private readonly unity: number;
+  private readonly floor: number;
+  /** The rectified average now. */
+  env: number;
+  constructor(chip: GainCellChip, readonly mode: "compress" | "expand", cap: number, sampleRate: number, private readonly swing: [number, number]) {
+    this.a = onePole(chip.r1 * cap, sampleRate);
+    this.unity = cellUnity(chip);
+    this.floor = chip.leak * chip.r1;
+    this.env = this.floor;
+  }
+  run(u: number): number {
+    const [lo, hi] = this.swing;
+    if (this.mode === "compress") {
+      const c = Math.min(hi, Math.max(lo, (-u * this.unity) / Math.max(this.env, this.floor)));
+      this.env += this.a * (Math.abs(c) - this.env);
+      return c;
+    }
+    this.env += this.a * (Math.abs(u) - this.env);
+    return Math.min(hi, Math.max(lo, (-u * Math.max(this.env, this.floor)) / this.unity));
+  }
+}
+
+/**
+ * A THAT4301 wired as a compressor or an expander, feed-forward: the RMS detector reads the input (log of its mean
+ * square, `voltsPerDb` a decibel above `ref` volts rms), the board's divider scales that by `slope`, and the VCA's gain
+ * is that control over `voltsPerDb`, in decibels. A slope of −1/2 is 2:1 compression; +1 is its mirror, 1:2 expansion.
+ * The detector averages the square with τ = VT · CT / IT.
+ */
+export class VcaCompander {
+  private readonly a: number;
+  private readonly ref2: number;
+  private ms: number;
+  constructor(private readonly chip: VcaChip, private readonly slope: number, opts: { ct: number; it: number; ref: number }, sampleRate: number) {
+    this.a = onePole((chip.vt * opts.ct) / opts.it, sampleRate);
+    this.ref2 = opts.ref * opts.ref;
+    this.ms = this.ref2;
+  }
+  /** The detector's output now, volts: `voltsPerDb` a decibel of RMS level over the reference. */
+  detector(): number { return this.chip.voltsPerDb * 10 * Math.log10(Math.max(this.ms, 1e-20) / this.ref2); }
+  run(u: number): number {
+    this.ms += this.a * (u * u - this.ms);
+    const db = (this.slope * this.detector()) / this.chip.voltsPerDb;
+    return u * 10 ** (db / 20);
+  }
+}
+
+/** A compression ratio as the slope a feed-forward compander's divider sets: 2 (2:1) is −1/2; its mirror expander is `ratio − 1`. */
+export const compressSlope = (ratio: number) => 1 / ratio - 1;
+export const expandSlope = (ratio: number) => ratio - 1;
+
 // ---- DSP chips ----
 //
 // Chips that run a program instead of a circuit: a 3-pot DSP (FV-1 style: 32 kHz, 24-bit, 128 instructions a

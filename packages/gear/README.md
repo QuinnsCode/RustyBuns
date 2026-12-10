@@ -28,6 +28,8 @@ Power chips set a board's rails (`power-chips.ts`): `supplyRail` gives what a 78
 
 DSP chips run programs, not circuits (`machines.ts`): `DSP_CHIPS` has an FV-1-style 3-pot chip (32 kHz, 24-bit, 128 instructions a sample, 32k words; reverb, chorus and pitch programs) and a digital reverb brick (`BTDR-1`: short, medium and long). `dspBlock(part, program, sampleRate)` picks one by a board's part number and program number; `pots` turns its three pots, and the reverb's decay pot sets its RT60 (`dspReverbRt60`, 0.5 to 8 s). Everything out, the dry part too, goes through the chip's converters, so nothing above 16 kHz comes out. A program that takes more instructions or memory than its chip has is refused.
 
+Compander chips (`machines.ts`): `COMPANDER_CHIPS` has the SA571 and the NE570 (one die: a gain cell set by a rectifier's average) and the THAT4301 (a decibel-law VCA, 6.1 mV a dB, and an RMS detector, τ = VT · CT / IT). `companderChip(part)` picks one by a board's part number. `CellHalf` runs half a gain-cell chip as a 2:1 compressor or a 1:2 expander; `VcaCompander` runs a THAT4301 feed-forward at a divider's slope (`compressSlope(2)` is 2:1, `expandSlope(2)` its mirror). The sound wall's Q Brigade uses the SA571's.
+
 Chips that switch run from their timing parts (`logic.ts`), a sample at a time rather than in the solver: `Timer555` (rate and duty from R1, R2 and C, 1.44/((R1+2R2)C)), `Timer556` (two of them), `OneShot555` (1.1 RC), `SchmittOsc` (a CD40106 or 74HC14 with R and C, from the datasheet's thresholds), `Ripple` (`cd4013()` an octave and two down on a squared input, `cd4024()` seven stages) and `Decade` (the CD4017, reset to fewer steps). The sound wall's Q Steps runs its 555 and 4017 here.
 
 ## Where the numbers come from
