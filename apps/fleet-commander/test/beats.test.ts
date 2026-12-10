@@ -75,7 +75,7 @@ test("a quick battle runs on the bridge's orders: battle stations once the launc
   const t = await tab.eval<number>("fleetCommander.run(400).t");
   await waitFor(tab, "an order scene", `/^orders-(shields|hurt|wing-lost)$/.test(window.__scenes.state().scene ?? "")`);
   expect(await playing()).toMatch(/^orders-(shields|hurt|wing-lost)$/);
-  await Bun.sleep(1000);
+  await Bun.sleep(1000); // sleep: proving the battle clock stays frozen under the order scene; nothing happens to wait on
   expect(await tab.eval<number>("fleetCommander.state().battle.t")).toBe(t);
   expect(tab.noise.filter((n) => !n.startsWith("HTTP "))).toEqual([]);
   await tab.close();
