@@ -95,6 +95,17 @@ for (const [w, h] of [[390, 844], [844, 390], [1280, 720]]) {
   });
 }
 
+test("on a touch screen there is no Keyboard channel, and on a phone on its side both columns end level", async () => {
+  const s = await sheet(844, 390, true);
+  const m = await s.read<{ keys: number; left: number; right: number }>(`(() => {
+    const at = (q) => document.querySelector(".gc-dialog " + q).getBoundingClientRect();
+    return { keys: at('.gc-sec[data-sec="keys"]').height, left: Math.round(at('.gc-sec[data-sec="music"]').bottom), right: Math.round(at(".gc-reset").bottom) };
+  })()`);
+  expect(m.keys).toBe(0);
+  expect(Math.abs(m.left - m.right)).toBeLessThanOrEqual(1);
+  await s.close();
+});
+
 test("on a phone on its side the sheet shows down to Reset without a scroll", async () => {
   const s = await sheet(844, 390, true);
   const m = await s.read<{ bottom: number; vh: number; scroll: number }>(`(() => {
