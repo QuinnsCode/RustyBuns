@@ -3,8 +3,9 @@
 // paths.ts's LESSON_GROUPS, the one the door's Learn card and each lesson's card read, so they never disagree.
 import "./brand.css";
 import { addCommands } from "@rustybuns/util/commands";
-import { mountPalette } from "@rustybuns/util/palette";
-import { COURSE_MINUTES, DOOR, ICON, iconSvg, LESSON_GROUPS, LESSONS, pathOf } from "./paths.ts";
+import { mountShell, settingsMenu } from "./shell.ts";
+import { LOOKS } from "./ui/theme.ts";
+import { COURSE_MINUTES, ICON, iconSvg, LESSON_GROUPS, LESSONS, pathOf } from "./paths.ts";
 import { lessonsDone } from "./lessons-done.ts";
 
 // lucide (ISC): printer
@@ -12,7 +13,7 @@ const PRINTER = '<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 
 const CSS = `
 :root { color-scheme: dark; --ink: #f4f1ea; --dim: #a3a7ad; --line: rgba(244,241,234,.16); --tone: #2dd4bf; --bg: #15171b; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 var(--q-thin); }
-main { max-width: 860px; margin: 0 auto; padding: 24px 16px 48px; }
+main { max-width: 860px; margin: 0 auto; padding: var(--qs-content) var(--qs-inset) 48px; }
 header { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; justify-content: space-between; border-bottom: 2px solid var(--tone); padding-bottom: 12px; }
 h1, h2, .n, .name, .tools button { font-family: var(--q-thick); }
 h1 { margin: 0; font-weight: 400; font-size: clamp(26px, 5vw, 38px); }
@@ -36,7 +37,7 @@ li { display: grid; grid-template-columns: 2.2em 1fr auto; gap: 4px 12px; paddin
 .where { font-size: 13px; color: var(--dim); }
 @media print {
   :root { color-scheme: light; --ink: #000; --dim: #333; --line: #bbb; --tone: #0f766e; --bg: #fff; }
-  .tools, #rb-palette-button { display: none !important; }
+  .tools, .qs-shell, #qs-you-panel { display: none !important; }
   main { padding: 0; max-width: none; }
   .name a { text-decoration: none; }
 }`;
@@ -55,7 +56,7 @@ const groups = LESSON_GROUPS.map((g) => `<h2>${esc(g.say)}</h2><ol>${g.lessons.m
 }).join("")}</ol>`).join("");
 
 document.getElementById("course")!.innerHTML = `<header><h1><small>Qollab Studio · Learn</small>The course, for teachers</h1>
-<div class="tools"><a href="${DOOR}">Front door</a><button type="button" id="print">${iconSvg(PRINTER, 18)}Print</button></div></header>
+<div class="tools"><button type="button" id="print">${iconSvg(PRINTER, 18)}Print</button></div></header>
 <p class="how">${LESSONS.length} lessons, about ${Math.round(COURSE_MINUTES / 6) / 10} hours in all. Take them in order: each one uses what the one before taught. Every step is checked on the gear as students go, and says why when something is wrong. Each lesson starts with what students will learn, and ends with what they can now do. Nobody needs an account. A tick shows a lesson finished in this browser.</p>
 ${groups}`;
 document.getElementById("print")!.addEventListener("click", () => print());
@@ -64,4 +65,5 @@ addCommands([
   { name: "qcourse_lessons", title: "The course's lessons", group: "Qollab Studio", description: "Every Learn lesson in course order: its number, id, name, minutes, what it teaches and its address, and whether this browser finished it.", execute: () => ({ minutes: COURSE_MINUTES, lessons: LESSONS.map((l, i) => ({ n: i + 1, id: l.id, name: l.name, minutes: l.minutes, learn: l.learn, href: l.href, done: done.has(l.id) })) }) },
   { name: "qcourse_print", title: "Print the course", group: "Qollab Studio", description: "Opens the browser's print dialog for this page.", agent: false, execute: () => print() },
 ]);
-mountPalette({ button: true, placeholder: "Course…" });
+// the shared bar (shell.ts): the logo home (the old Front door link), the page's name, the look in settings; its search is Cmd+K
+settingsMenu(mountShell({ name: "The course", search: "Course…" }), LOOKS);

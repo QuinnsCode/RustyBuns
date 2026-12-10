@@ -48,3 +48,10 @@ export function onThemeChange(fn: () => void): () => void {
   mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   return () => mo.disconnect();
 }
+
+/** The light or dark pick as the shared bar's settings list (shell.ts `settingsMenu`), for a page with no settings of its own. */
+export const LOOKS: { label: string; run: () => void }[] = [
+  { label: "Look: follow the system", run: () => saveTheme("system") },
+  { label: "Look: light", run: () => saveTheme("light") },
+  { label: "Look: dark", run: () => saveTheme("dark") },
+];

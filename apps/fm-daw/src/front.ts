@@ -24,9 +24,9 @@ import { keptClient } from "./kept-client.ts";
 import { newestOf, PedalsReply, SetsReply, StacksReply } from "./kept.ts";
 import { joinDialog } from "./join-dialog.ts";
 import { addCommands } from "@rustybuns/util/commands";
-import { mountPalette } from "@rustybuns/util/palette";
+import { mountShell, settingsMenu } from "./shell.ts";
 import { check, obj, str } from "@rustybuns/util/guard";
-import { followTheme } from "./ui/theme.ts";
+import { followTheme, LOOKS } from "./ui/theme.ts";
 import { loadFont, wearFont } from "./studio/font-pick.ts";
 
 // Event's Join (join-dialog.ts): a code or a link in, that room or listen page out; a bad entry says why and stays here
@@ -245,10 +245,14 @@ for (const s of SECTORS) {
   col.append(word, row); live.append(col);
 }
 
-// sign in with eqosys, top right on the field and at the end of the tabs: the jam room's own client (studio/page.ts), so
-// one sign-in here is the same session there. Sign in opens eqosys beside the page; both chips redraw on the way back.
+// sign in with eqosys, top right in the shared bar: the jam room's own client (studio/page.ts), so one sign-in here is the
+// same session there. Sign in opens eqosys beside the page; the chip redraws on the way back.
 const eq = eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-studio", skin: SKIN });
-const chips = [...document.querySelectorAll<HTMLElement>(".account")];
+// the shared bar (shell.ts): see-through over the field, solid once you have scrolled off it (door.html), the logo,
+// the look in settings, You and the account where every page has them; the chip is the door's own, in the bar's slot
+const qs = mountShell({ see: true, eq, account: false, search: "Learn, Studio, Event…" });
+settingsMenu(qs, LOOKS);
+const chips = [qs.slot("account")];
 // once signed in, the door is the Green Room (src/green-room.ts); the full map (?map=1) stays where it is
 const toGreenRoom = () => { if (eq.login() && new URLSearchParams(location.search).get("map") !== "1") location.replace(DOOR); };
 const drawChips = (note?: string) => { for (const c of chips) eq.accountChip(c, { ...(note ? { note } : {}), onSignIn: toGreenRoom, onSignOut: () => drawChips() }); };
@@ -309,7 +313,6 @@ addCommands([
   { name: "qdoor_tour", title: "Take the Tour", group: "Start", description: "The Tour: marketing pages for someone new, one per thing Qollab Studio offers, from an electron to a band in a room, with live demos inside.", execute: () => { location.assign(TOUR_PAGE); return { ok: true, href: TOUR_PAGE }; } },
   ...SECTORS.map((s) => ({ name: `qdoor_${s.id}`, title: `${s.word}: ${s.start.say.toLowerCase()}`, group: "Start", description: `${s.word}'s way in.`, agent: false, execute: () => location.assign(s.start.href) })),
 ]);
-mountPalette({ button: true, placeholder: "Learn, Studio, Event…" });
 
 declare global { interface Window { qdoor: typeof harness } }
 const harness = {
@@ -332,10 +335,10 @@ const harness = {
     /** The lane that is open on the field, or null. */
     lane: hero.state().lane,
     overflowX: document.documentElement.scrollWidth > innerWidth,
-    /** The account chips, where each sits (field or tabs), whether it is on the screen, its words, and its box. */
+    /** The account chip (in the shared bar), whether it is on the screen, its words, and its box. */
     account: chips.map((c) => {
       const r = c.getBoundingClientRect();
-      return { at: c.dataset.at, shown: c.getClientRects().length > 0 && r.width > 0, text: c.textContent?.trim() ?? "", left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top) };
+      return { at: "bar", shown: c.getClientRects().length > 0 && r.width > 0, text: c.textContent?.trim() ?? "", left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top) };
     }),
   }),
   /** Scrolls to a lane's shelf (learn, studio or event), or back up to the field with null, as its button or tab does. */
