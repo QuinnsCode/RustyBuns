@@ -16,7 +16,7 @@ afterAll(() => { chrome?.stop(); vite?.stop(); });
 
 type Wing = { id: number; side: string; state: string; x: number; z: number; push: string; attacks: number; approach: string };
 type Ship = { id: number; side: string; kind: string; name: string; x: number; z: number; dead: boolean };
-type Battle = { wings: Wing[]; ships: Ship[]; selected: number[]; aim: string | null };
+type Battle = { wings: Wing[]; ships: Ship[]; selected: number[]; aim: string | null; huddle: unknown };
 
 test("pick two wings, all in, a pincer, their carrier: both wings run the pincer on it", async () => {
   const tab = await openTab(chrome.cdp, { w: 1100, h: 760 });
@@ -35,7 +35,15 @@ test("pick two wings, all in, a pincer, their carrier: both wings run the pincer
 
   // A quick battle with every play open, the wings out of the hangar, held still.
   await tab.eval("(fleetCommander.unlockAll(true), fleetCommander.quick(1), fleetCommander.pause(true), fleetCommander.launch(), fleetCommander.run(15), 0)");
+  // Their first wave off the deck opens the huddle (#7707) on the next drawn frame, and while it is up it takes 1 2 3
+  // as its calls: wave it off with Esc first, so the keys below pick wings.
+  const up = await tab.eval<boolean>(`new Promise((done) => { const t0 = performance.now(); const look = () => { const open = !document.getElementById("huddle").hidden; if (open || performance.now() - t0 > 3000) done(open); else setTimeout(look, 50); }; look(); })`);
+  if (up) {
+    await tab.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" });
+    await tab.call("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape" });
+  }
   let b = await battle();
+  expect(b.huddle).toBe(null);
   const carrier = b.ships.find((s) => s.side === "rim" && s.kind === "carrier" && !s.dead)!;
 
   // Two wings: 1, then Shift+2 adds the second.
