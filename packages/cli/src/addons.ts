@@ -148,12 +148,14 @@ export function lockedIntegrity(from: string, name: string, version: string): st
  *  matches bun.lock's, or else the registry's own record of it. */
 async function fetchNpm(name: string, version: string, cache: string, from: string) {
   const registry = (process.env.npm_config_registry || "https://registry.npmjs.org").replace(/\/$/, "");
+  const dest = join(cache, "npm", `${name}@${version}`);
+  if (existsSync(join(dest, ".rb-fetched"))) return dest;     // checked when it was fetched: no registry call
   let want = lockedIntegrity(from, name, version);
   if (!want) {
     const meta: unknown = await fetch(`${registry}/${name.replace("/", "%2f")}/${version}`).then((r) => r.ok ? r.json() : null, () => null);
     want = check(NPM_VERSION, meta)?.dist.integrity ?? null;
   }
-  return fetchTarball(`${registry}/${name}/-/${name.split("/").pop()}-${version}.tgz`, join(cache, "npm", `${name}@${version}`), 1, want ?? undefined);
+  return fetchTarball(`${registry}/${name}/-/${name.split("/").pop()}-${version}.tgz`, dest, 1, want ?? undefined);
 }
 
 /** Where a build pins the hash of each prebuilt it fetched, beside the app like a lockfile: commit it. */
