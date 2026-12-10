@@ -173,7 +173,7 @@
       "unit": "air above coping / wall height that a held push settles at (tenth wall), dropped in from 1.5 walls, in a round vert ramp 4.25 board lengths tall",
       "weight": 6,
       "kind": "measured (height only, slow motion clips)",
-      "source": "vert360flat and vert720: at the peak the board is roughly 1-1.5 m above a ~3.4 m vert coping (about 0.35 of the wall), judged against the rider's height (1.75 m); camera pans, so +/-0.15. Since round 8 the ride is in a ramp as tall as the clips' (3.4 m under a 0.8 m board, 4.25 L) and the score is the air the ride settles at, not the best one after a fast entry: real legs hold an air where they can still straighten against the curve (about 2.5 g on top of body weight; Hill 1938 for a muscle's force against its speed).",
+      "source": "vert360flat and vert720: at the peak the board is roughly 1-1.5 m above a ~3.4 m vert coping (about 0.35 of the wall), judged against the rider's height (1.75 m); camera pans, so +/-0.15. Since round 8 the ride is in a ramp as tall as the clips' (3.4 m under a 0.8 m board, 4.25 L) and the score is the air the ride settles at, not the best one after a fast entry: real legs hold an air where they can still straighten against the curve (about 3 g on top of body weight, some 4 body weights in all, since round 11 when the curves also press the wheels harder; Hill 1938 for a muscle's force against its speed).",
       "license": "CC BY-SA 3.0"
     }
   }
