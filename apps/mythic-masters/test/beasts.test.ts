@@ -366,6 +366,27 @@ test("the sasquatch and the agropelter walk like apes, low and hunched, the arms
   expect(yeti!.lean).toBeGreaterThan(-0.06);
 }, 30_000);
 
+// #7198: the agropelter throws with its rubber-hose arm: the wind-up loops it up and back over the shoulder (the
+// owner's drawing), the strike whips it through to the front. Before, the arm only hung and trailed the body's coil.
+test("the agropelter winds its branch arm up behind its shoulder and whips it through", async () => {
+  const c = ROSTER.find((x) => x.id === "agropelter")!;
+  const p = new Puppet(await beast(c.id), body(c), c.archetype), f = newMatch(c, c).f[0];
+  f.pos = { x: 0, y: 0, z: 0 }; f.vel = { x: 0, y: 0, z: 0 }; f.yaw = 0; f.onGround = true;
+  let tick = 0;
+  for (let i = 0; i < 60; i++) p.update(f, 1 / 60, tick++);
+  const hand = () => p.limbsWorld().reduce((a, l) => (l.drawn.y > a.y ? l.drawn : a), new THREE.Vector3(0, -Infinity, 0)).clone();
+  const ahead = () => p.limbsWorld().reduce((a, l) => (l.drawn.x > a.x ? l.drawn : a), new THREE.Vector3(-Infinity, 0, 0)).clone();
+  const rest = hand(), front = ahead(), fr = frames(f.moves.heavy);
+  f.state = "attack"; f.act = { move: f.moves.heavy, hit: false, dive: false };
+  let up = rest;
+  for (let t = 0; t < Math.round(fr.startup * 0.7); t++) { f.t = t; p.update(f, 1 / 60, tick++); up = hand(); }
+  for (let t = Math.round(fr.startup * 0.7); t < fr.startup + fr.active; t++) { f.t = t; p.update(f, 1 / 60, tick++); }
+  const through = ahead();
+  expect(up.y - rest.y).toBeGreaterThan(0.5 * p.tall);    // the hand comes up off the ground to over the shoulder
+  expect(up.x).toBeLessThan(rest.x);                       // and back behind where it hung
+  expect(through.x - front.x).toBeGreaterThan(0.2 * p.tall); // the strike flings it out ahead
+}, 30_000);
+
 // #7224: four feet keep time. A walk lifts one foot at a time, the hind before the front on each side (left hind,
 // left front, right hind, right front, a quarter apart); a trot lifts the diagonal pairs together. The old stepping
 // moved both hinds, then both fronts, a hop at every pace.

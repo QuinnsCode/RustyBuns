@@ -596,6 +596,10 @@ export function hitOf(id: string): Hit { return kindOf(id)?.hit ?? HIT; }
 const HOSE = { soft: 0.45, swing: 0.9, curl: 1.2 } as const;
 /** In full stride, how much of the way an ape's arm is drawn to where the walk aims it (the rest is its own pose and swing). */
 const ARM_PULL = 0.75;
+/** A rubber-hose throw (the owner, #7198): the wind-up loops the throwing arm up and back over the shoulder (`back`,
+ * a direction in the body's frame, +x ahead, +y up), the strike whips it through to forward and down (`through`);
+ * `swing` is how much further than a bone it may turn, `curl` how much more of that the bones below take again. */
+const THROW = { back: [-0.55, 0.85, 0.2], through: [0.95, -0.2, 0.1], swing: Math.PI, curl: 0.8 } as const;
 /** Giving ground off the other body: the most (in the body's own radii) and how fast it eases (per second). */
 const GIVE = { most: 1.2, rate: 10 } as const;
 const SWING = 0.14;      // seconds a step takes at a walk; a sprint's steps are quicker
@@ -693,6 +697,10 @@ export class Puppet {
   private wasStun = false;
   private walk = 0;
   private sway = 0;
+  /** A hose-armed beast's throw: how far into the wind-up (0 to 1) and the strike, and which hanging limb throws. */
+  private throwWind = 0;
+  private throwK = 0;
+  private readonly thrower: number;
   /** Where the feet are in their cycle (0 to 1), run by the ground covered. */
   private cycle = 0;
   /** Feet whose turn on the clock came while they couldn't lift yet. */
@@ -869,6 +877,8 @@ export class Puppet {
     this.armSide = this.limbs.map((l) => rig.joints[l.top * 3 + 1]! > 0.35 * sheet.height && Math.abs(rig.joints[l.top * 3 + 2]!) > 0.02 * sheet.height ? Math.sign(rig.joints[l.top * 3 + 2]!) : 0);
     this.sec = new Secondary(archetype, head.length, rig.parents.length, this.limbs.length);
     this.hose = this.limbs.map((l) => { const c: number[] = []; for (let j = rig.parents[l.tip]!; j > l.top && j >= 0; j = rig.parents[j]!) c.unshift(j); return c; });
+    // the throwing arm: the longest arm chain, the one that runs on into what it holds (the agropelter's branch)
+    this.thrower = this.limbs.reduce((b, _, i) => (this.armSide[i] && (b < 0 || this.hose[i]!.length > this.hose[b]!.length) ? i : b), -1);
     for (const t of [...head, ...(tail === null ? [] : [tail])]) this.ik.setPinned(t, true);
     this.feet = sheet.feet.map((tip) => {
       const [x, , z] = this.ik.worldPosition(tip);
@@ -1094,6 +1104,7 @@ export class Puppet {
       dip -= Math.max(0, -w) * C.lift * crawling;
     }
     this.walk = walking; this.sway = sway;
+    this.throwWind = this.gait.hose ? wind : 0; this.throwK = this.gait.hose ? mk : 0;
     if (stunK) roll += Math.sin(tick * 1.7) * 0.07 * stunK;
     // landing: the harder the fall, the deeper the squash, springing back up
     if (grounded && !this.landed) this.squash = Math.min(1.6, (Math.max(0, -this.vy) / 9) * H.land);
@@ -1567,7 +1578,14 @@ export class Puppet {
         const r = G.reach + G.arms * this.sway * side, len = to.length();
         to.lerp(this.trail.set(Math.sin(r), -Math.cos(r), side * 0.15).normalize().multiplyScalar(len), pull);
       }
-      const angle = Math.min(LIMB_SWING * (1 + HOSE.swing * hose) + tk * FLY_TUCK.reach + pull * Math.PI / 2, tip.angleTo(to));
+      // throwing, the arm loops up behind the shoulder through the wind-up and whips through on the strike
+      const thr = i === this.thrower ? Math.max(this.throwWind, this.throwK) : 0;
+      if (thr > 1e-4) {
+        const T = THROW, k = this.throwK / thr, len = to.length();
+        this.trail.set(T.back[0] + (T.through[0] - T.back[0]) * k, T.back[1] + (T.through[1] - T.back[1]) * k, side * (T.back[2] + (T.through[2] - T.back[2]) * k));
+        to.lerp(this.trail.normalize().multiplyScalar(len), thr);
+      }
+      const angle = Math.min(LIMB_SWING * (1 + HOSE.swing * hose) + tk * FLY_TUCK.reach + pull * Math.PI / 2 + thr * THROW.swing, tip.angleTo(to));
       if (angle < 1e-4) return;
       // turn about the axis between them, seen from inside the top bone
       top.crossVectors(tip, to).normalize();
@@ -1581,7 +1599,7 @@ export class Puppet {
       for (const j of this.hose[i]!) {
         this.m.fromArray(this.ik.matrixWorld(j) as number[]);
         top.copy(this.trail).applyQuaternion(this.qw.setFromRotationMatrix(this.m).invert());
-        this.bones[j]!.quaternion.multiply(this.q.setFromAxisAngle(top, (Math.min(lag, angle) * HOSE.curl * hose) / this.hose[i]!.length));
+        this.bones[j]!.quaternion.multiply(this.q.setFromAxisAngle(top, ((Math.min(lag, angle) * HOSE.curl + thr * angle * THROW.curl) * hose) / this.hose[i]!.length));
       }
     });
   }
