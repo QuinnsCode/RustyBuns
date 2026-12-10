@@ -10,7 +10,7 @@
 import * as dm from "@rustybuns/util/dmath";
 import type { Role, ShipKind, Side } from "../names.ts";
 import { brains } from "./ai.ts";
-import { HULL, LAYER, addShip, addWing, alive, emptyWorld, flagship, fx, hitCraft, hitShip, nextCall, rand, say, sees, type Brain, type Field, type World } from "./world.ts";
+import { HULL, LAYER, addShip, addSupply, addWing, alive, emptyWorld, fx, hitCraft, hitShip, nextCall, rand, say, sees, type Brain, type Field, type World } from "./world.ts";
 
 /** How far each hull sees, and how deep into the veils (0: open space only, 1: into rifts, 2: into the shear). */
 export const SENSOR: Record<ShipKind, { range: number; tier: number }> = {
@@ -25,9 +25,8 @@ export const CRAFT_SENSOR: Record<Role, { range: number; tier: number }> = {
 export const POINT_BLANK = 320;
 export const MINE = { dmg: 520, bypass: 0.45, trigger: 70, see: 450, lay: 18, most: 40 };
 export const PING = { reach: 4200, lasts: 8, every: 35, loud: 15 };
-/** What supply buys: a wing from the flagship's hangar, or thermal sensors for the whole fleet. */
-export const BUY = { scout: 4, interceptor: 6, bomber: 8, escort: 6, sensors: 18 } as const;
-export type Buy = keyof typeof BUY;
+/** Thermal sensors for the whole fleet, in supply. Wings come from the yards (`queueWing` in world.ts). */
+export const SENSORS_COST = 18;
 /** Supply a second from each strongpoint held, and how long holding all of them takes to win. */
 export const HOLD = { pay: 0.25, take: 20, win: 60 };
 
@@ -126,7 +125,7 @@ function strongpoints(w: World, f: Field, dt: number) {
       else if (p.owner === "rim") say(w, "navy", "Tactical", `We've lost ${p.name}.`);
       else if (was === "rim") say(w, "navy", "Tactical", `The Liberation's hold on ${p.name} is broken.`);
     }
-    if (p.owner) f.supply[p.owner] += HOLD.pay * dt;
+    if (p.owner) addSupply(w, p.owner, HOLD.pay * dt);
   }
   if (f.points.length && f.points.every((p) => p.owner === "navy")) {
     if (!f.heldSince) { f.heldSince = w.t; say(w, "navy", "Tactical", `Every strongpoint is ours. Hold them ${HOLD.win} seconds and the system falls.`); }
@@ -134,25 +133,15 @@ function strongpoints(w: World, f: Field, dt: number) {
   } else f.heldSince = 0;
 }
 
-/** Spend supply: a wing launched from the flagship (or a Lumidian carrier), or thermal sensors. Returns why not, or "". */
-export function requisition(w: World, side: Side, what: Buy): string {
+/** Spend supply on thermal sensors: +1 to every sensor of the side. Returns why not, or "". */
+export function fitSensors(w: World, side: Side): string {
   const f = w.field;
-  if (!f) return "Nothing to requisition here.";
-  const cost = BUY[what];
-  if (f.supply[side] < cost) return `Needs ${cost} supply; you have ${Math.floor(f.supply[side])}.`;
-  if (what === "sensors") {
-    if (f.tier[side] >= 1) return "Thermal sensors are already fitted.";
-    f.tier[side] = 1;
-    f.supply[side] -= cost;
-    if (side === "navy") say(w, "navy", "Sensors", "Thermal sensors online. Every ship sees into the rifts now, and the scouts into the shear.");
-    return "";
-  }
-  const home = side === "navy" ? flagship(w) : w.ships.find((s) => !s.dead && s.side === "rim" && (s.kind === "carrier" || s.kind === "station"));
-  if (!home) return "No hangar to launch from.";
-  const g = addWing(w, home, what, nextCall(w, side), what === "scout" ? 3 : what === "bomber" ? 4 : 5, w.t + 3);
-  if (what === "scout") g.formation = "loose";
-  f.supply[side] -= cost;
-  if (side === "navy") say(w, "navy", "Deck", `${g.name} wing is fuelled and on the deck.`);
+  if (!f) return "No sensors to fit here.";
+  if (f.tier[side] >= 1) return "Thermal sensors are already fitted.";
+  if (w.supply[side] < SENSORS_COST) return `Needs ${SENSORS_COST} supply; you have ${Math.floor(w.supply[side])}.`;
+  f.tier[side] = 1;
+  addSupply(w, side, -SENSORS_COST);
+  if (side === "navy") say(w, "navy", "Sensors", "Thermal sensors online. Every ship sees into the rifts now, and the scouts into the shear.");
   return "";
 }
 
@@ -170,11 +159,8 @@ export function ping(w: World): string {
   return "";
 }
 
-/** The Liberation's side of the theater: buys wings with its supply, and its minelayers sow round what it holds. */
+/** The Liberation's side of the theater: its minelayers sow round what it holds. */
 function rimField(w: World, f: Field) {
-  // A wing now and then while it can pay, up to a dozen in the air: the Liberation has the supply, not the pilots.
-  const flying = w.wings.filter((g) => g.side === "rim" && (alive(g).length || !g.craft.length)).length;
-  if (f.supply.rim >= 8 && flying < 12 && rand(w) < 0.005) requisition(w, "rim", rand(w) < 0.5 ? "interceptor" : "bomber");
   for (const s of w.ships) {
     if (s.dead || s.side !== "rim" || s.kind !== "minelayer") continue;
     // The minelayer works round the strongpoints the Liberation holds, then goes back to hide.
@@ -201,11 +187,11 @@ export const fieldBrain: Brain = (w) => {
 /** Every brain a theater battle runs. */
 export const theaterBrains: Brain[] = [fieldBrain, ...brains];
 
-/** An empty board in the fog, `wide` by `deep` each way from the middle, each side starting with `supply`. */
-export function newField(wide: number, deep: number, supply: number): Field {
+/** An empty board in the fog, `wide` by `deep` each way from the middle. */
+export function newField(wide: number, deep: number): Field {
   return {
     wide, deep, wells: [], veils: [], mines: [], points: [],
-    supply: { navy: supply, rim: supply }, sees: { navy: new Set(), rim: new Set() }, tier: { navy: 0, rim: 0 },
+    sees: { navy: new Set(), rim: new Set() }, tier: { navy: 0, rim: 0 },
     ping: { x: 0, z: 0, until: 0, ready: 0 }, heldSince: 0, known: { navy: new Map(), rim: new Map() },
   };
 }
@@ -216,7 +202,8 @@ export function theater(seed: number): World {
   const w = emptyWorld(seed);
   w.rimTemper = (["zealot", "pragmatist", "cagey"] as const)[Math.floor(rand(w) * 3)];
   w.limit = 900;
-  const f = (w.field = newField(8000, 5000, 6));
+  const f = (w.field = newField(8000, 5000));
+  w.supply = { navy: 6, rim: 6 };
   w.planet = { name: "Hollow", x: 6000, z: 300, r: 520, base: 3200, baseMax: 3200 };
   f.wells.push(
     { kind: "star", name: "Pyre", x: 0, z: 400, core: 650, r: 3000, pull: 14 },
