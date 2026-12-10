@@ -883,6 +883,9 @@ function retitle() {
   if (head) head.textContent = t;
   btn?.setAttribute("title", `${t} (Tab)`); btn?.setAttribute("aria-label", t);
 }
+/** A line in the scribe's own hand, word by word (#7775 round 130): each word is its own span, so the pen can wander off
+ *  the baseline and press harder or lighter from word to word (src/tome.css `.w`). Escapes the text. */
+const scrawl = (s: string) => esc(s).split(" ").map((w) => `<span class="w">${w}</span>`).join(" ");
 function hand(ask: string, signed: boolean) { return `<span class="ask">${esc(ask)}</span>${signed ? `<span class="sig">${esc(SIGNATURE)}</span>` : ""}`; }
 /** The book's line on a result note, under its heading (src/demand.ts reactionOf). */
 const reaction = (o: Outcome) => { const r = reactionOf(o, journey); return `<p class="demand">${hand(r.ask, r.signed)}</p>`; };
@@ -1325,13 +1328,13 @@ function drawJournal(edit = true) {
       // it is, the ink still owed underlined in that sentence; raising and resting it are small marks in the margin
       const hp = hpOf(mm), health = hp >= 1 ? "" : hp > 0 ? `, wounded (${Math.round(hp * 100)}% of its health)` : ", down, and waiting to be woken";
       return `<li class="${picked === i ? "on" : ""}" data-pick="${i}"><span class="mini" aria-hidden="true">${notePlate(c, hp <= 0)}</span><p class="entry"><b>${esc(c.name)}</b>${i ? "" : `<span class="gloss">it leads</span>`}
-        <span class="prose">${aOrAn(c.archetype)} ${esc(c.archetype)} of ${c.fields.map(esc).join(" and ")}, at its ${ordinal(mm.level)} level${health}; <span class="xp" title="${mm.xp} / ${toNext(mm.level)} to the next level"><i style="width:${((mm.xp / toNext(mm.level)) * 100).toFixed(0)}%"></i><em>${mm.xp} of ${toNext(mm.level)}</em></span> drops of ink toward the ${ordinal(mm.level + 1)}.<span class="use">${esc(usesOf(c))}</span></span></p>
+        <span class="prose">${scrawl(`${aOrAn(c.archetype)} ${c.archetype} of ${c.fields.join(" and ")}, at its ${ordinal(mm.level)} level${health};`)} <span class="xp" title="${mm.xp} / ${toNext(mm.level)} to the next level"><i style="width:${((mm.xp / toNext(mm.level)) * 100).toFixed(0)}%"></i><em>${mm.xp} of ${toNext(mm.level)}</em></span> ${scrawl(`drops of ink toward the ${ordinal(mm.level + 1)}.`)}<span class="use">${scrawl(usesOf(c))}</span></span></p>
         <span class="marks"><button data-act="up" data-i="${i}" title="Move up (the top one leads)" aria-label="Move up"${i ? "" : " disabled"}>${icon("arrow-up")}</button>
         <button data-act="rest" data-i="${i}" title="Rest it in the compendium" aria-label="Rest it in the compendium"${j.party.length > 1 ? "" : " disabled"}>${icon("book-open")}</button>
         ${letGo("party", i, j.party.length > 1)}</span></li>`;
     };
     const fire = atFire();
-    body.innerHTML = spread(`<h2>Line-up · ${j.party.length} of ${slots(j)}</h2><ol class="lineup">${j.party.map(row).join("")}</ol><div class="book-says">${cryptidLines(j).map((l) => `<p>${esc(l)}</p>`).join("")}</div><p class="catch" aria-hidden="true">Drawn</p>`,
+    body.innerHTML = spread(`<h2>Line-up · ${j.party.length} of ${slots(j)}</h2><ol class="lineup">${j.party.map(row).join("")}</ol><div class="book-says">${cryptidLines(j).map((l) => `<p>${scrawl(l)}</p>`).join("")}</div><p class="catch" aria-hidden="true">Drawn</p>`,
       // the line-up drawn from life across the facing leaf (#3671 round 90): each in its thorn ring, one that is down struck through
       `<h2>Drawn from life</h2><div class="drawn">${j.party.map((mm) => `<div>${notePlate(creature(mm.id), hpOf(mm) <= 0)}<p>${esc(creature(mm.id).name)}</p></div>`).join("")}</div>`
       + `<h2>Resting in these pages · ${j.journal.length}</h2>${j.journal.length && !fire ? `<p class="dim">Sit at a lit campfire to call one up or let one go.</p>` : ""}`
