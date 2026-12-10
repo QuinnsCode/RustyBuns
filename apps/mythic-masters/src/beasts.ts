@@ -599,7 +599,7 @@ const ARM_PULL = 0.75;
 /** A rubber-hose throw (the owner, #7198): the wind-up loops the throwing arm up and back over the shoulder (`back`,
  * a direction in the body's frame, +x ahead, +y up), the strike whips it through to forward and down (`through`);
  * `swing` is how much further than a bone it may turn, `curl` how much more of that the bones below take again. */
-const THROW = { back: [-0.55, 0.85, 0.2], through: [0.95, -0.2, 0.1], swing: Math.PI, curl: 0.8 } as const;
+const THROW = { back: [-0.55, 0.85, 0.2], through: [0.95, -0.2, 0.1], swing: Math.PI, curl: 0.25 } as const;
 /** Giving ground off the other body: the most (in the body's own radii) and how fast it eases (per second). */
 const GIVE = { most: 1.2, rate: 10 } as const;
 const SWING = 0.14;      // seconds a step takes at a walk; a sprint's steps are quicker
