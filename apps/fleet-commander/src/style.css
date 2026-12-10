@@ -301,6 +301,19 @@ body.mapped #deck { left: 268px; }
 #roster .card[data-slot] { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 #roster .card.lift { cursor: grabbing; border-color: var(--navy); background: rgba(40, 70, 100, 0.85); }
 
+/* The yards (#7705): under a carrier's or the flagship's card, its queue as craft in progress rings (the first fills as
+   it builds; tap one to take it off) and, while it is picked, a button per wing it builds with its supply cost. */
+.yard { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: -2px 0 2px 10px; }
+.yard .ys { display: flex; gap: 3px; margin-left: auto; }
+.yard .yq { position: relative; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; color: var(--navy);
+  background: conic-gradient(var(--good) calc(var(--p, 0) * 1turn), rgba(159, 216, 255, 0.22) 0); }
+.yard .yq::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: #07111c; }
+.yard .yq > svg { position: relative; }
+.yard .yq:hover::before { background: #1a0d0a; }
+.yard .ya { display: inline-flex; align-items: center; gap: 1px; padding: 2px 5px; border-radius: 6px; border: 1px solid var(--edge); background: var(--glass); color: var(--navy); }
+.yard .ya small { font-size: 11px; color: var(--good); margin-left: 2px; }
+.yard .ya:disabled { opacity: 0.4; cursor: default; }
+
 /* ---- the huddle (#7707): three suggested plays over the deck while the battle runs on; a fuse burns down its 6 s */
 #huddle { position: absolute; bottom: 150px; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: repeat(3, 168px); gap: 6px; padding: 8px 8px 10px; border-radius: 12px; background: var(--glass); border: 1px solid var(--edge); backdrop-filter: blur(6px); box-shadow: 0 0 0 1px rgba(159, 216, 255, 0.12), 0 8px 24px rgba(0, 0, 0, 0.45); overflow: hidden; }
 #huddle[hidden] { display: none; }
@@ -314,16 +327,3 @@ body.mapped #deck { left: 268px; }
 #huddle .fuse { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--navy); transform-origin: left; animation: huddle-fuse var(--fuse, 6s) linear forwards; }
 @keyframes huddle-fuse { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @media (max-width: 700px) { #huddle { grid-template-columns: 1fr; width: min(320px, 92vw); bottom: 170px; } }
-
-/* The yards (#7705): under a carrier's or the flagship's card, its queue as craft in progress rings (the first fills as
-   it builds; tap one to take it off) and, while it is picked, a button per wing it builds with its supply cost. */
-.yard { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: -2px 0 2px 10px; }
-.yard .ys { display: flex; gap: 3px; margin-left: auto; }
-.yard .yq { position: relative; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; color: var(--navy);
-  background: conic-gradient(var(--good) calc(var(--p, 0) * 1turn), rgba(159, 216, 255, 0.22) 0); }
-.yard .yq::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: #07111c; }
-.yard .yq > svg { position: relative; }
-.yard .yq:hover::before { background: #1a0d0a; }
-.yard .ya { display: inline-flex; align-items: center; gap: 1px; padding: 2px 5px; border-radius: 6px; border: 1px solid var(--edge); background: var(--glass); color: var(--navy); }
-.yard .ya small { font-size: 11px; color: var(--good); margin-left: 2px; }
-.yard .ya:disabled { opacity: 0.4; cursor: default; }
