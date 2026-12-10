@@ -123,27 +123,59 @@
 .gr-main h2 { margin: 0 0 12px; font: 400 21px var(--qs-head); }
 .gr-main h2 small { margin-left: 10px; font: 400 14px var(--qs-body); color: var(--soft); }
 
-/* the middle: the panel, and the tab rail at its right (along the top on a narrow screen) */
-.gr-body { display: flex; gap: 24px; align-items: flex-start; }
+/* the middle: the whole world as big destinations along the top, then the panel you're in */
+.gr-body { display: flex; flex-direction: column; gap: 22px; }
 .gr-panels { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 .gr-panel { display: flex; flex-direction: column; gap: 22px; }
 .gr-panel[hidden] { display: none; }
 .gr-panel-head { display: flex; align-items: center; gap: 12px; min-height: var(--qs-ctl); }
-.gr-panel-head h2 { margin: 0 auto 0 0; font: 400 26px var(--qs-head); }
+.gr-where { margin-right: auto; min-width: 0; }
+.gr-crumb { margin: 0 0 2px; font: 700 10px var(--qs-body); letter-spacing: .24em; color: var(--soft); }
+.gr-crumb span { color: var(--dim); }
+.gr-crumb b { color: var(--qs-main-text); }
+.gr-panel-head h2 { margin: 0; font: 400 26px var(--qs-head); }
+.gr-feed-h { margin: 0 0 -8px; font: 700 11px var(--qs-body); letter-spacing: .2em; text-transform: uppercase; color: var(--soft); }
+.gr-featured { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
+.gr-kit { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
 .gr-land { box-sizing: border-box; display: flex; align-items: center; gap: 7px; white-space: nowrap; flex: 0 0 auto; height: var(--qs-ctl); padding: 0 16px; border-radius: 999px; background: transparent; border: 1px solid var(--line); color: var(--soft); font-size: 13px !important; }
 .gr-land:hover:not(:disabled) { border-color: var(--soft); color: var(--text); }
 .gr-land:disabled { cursor: default; border-color: transparent; color: var(--qs-main-text); }
-.gr-tabs { box-sizing: border-box; width: 88px; position: sticky; top: var(--qs-content); flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 20px; background: var(--panel); border: 1px solid var(--line); }
-.gr-tab { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 70px; padding: 10px 4px 8px; border-radius: 14px; background: none; border: 1px solid transparent; color: var(--soft); }
-.gr-tab .lb { font: 700 11px var(--qs-body); letter-spacing: .14em; text-transform: uppercase; }
-.gr-tab:hover { background: var(--hover); color: var(--text); }
-.gr-tab[aria-selected="true"] { background: color-mix(in srgb, var(--qs-main) 14%, var(--panel)); border-color: color-mix(in srgb, var(--qs-main) 60%, transparent); color: var(--qs-main-text); }
-.gr-tab .lands { position: absolute; top: 5px; right: 6px; line-height: 0; color: var(--soft); }
-@media (max-width: 900px) {
-  .gr-body { flex-direction: column-reverse; align-items: stretch; }
-  .gr-tabs { position: static; flex-direction: row; justify-content: space-between; width: auto; }
-  .gr-tab { flex: 1; width: auto; }
+/* a destination: a raised tile, ringed on all four sides; the one you're in lit in the main colour */
+.gr-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.gr-tab { position: relative; display: flex; align-items: flex-start; gap: 12px; min-height: 104px; padding: 16px 14px 14px; border-radius: 18px; text-align: left;
+  background: linear-gradient(160deg, var(--hover), var(--panel) 70%); border: 1px solid var(--line); color: var(--text); box-shadow: 0 1px 0 1px #000, 0 6px 16px #0000006b; transition: transform .15s, border-color .15s; }
+.gr-tab:hover { transform: translateY(-2px); border-color: var(--soft); }
+.gr-tab .txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.gr-tab .lb { font: 400 22px/1 var(--qs-head); }
+.gr-tab .ln { font-size: 13px; line-height: 1.3; color: var(--soft); }
+.gr-tab[aria-selected="true"] { background: linear-gradient(160deg, color-mix(in srgb, var(--qs-main) 30%, var(--panel)), color-mix(in srgb, var(--qs-main) 10%, var(--panel)) 75%); border-color: var(--qs-main); }
+.gr-tab[aria-selected="true"] .lb { color: var(--qs-main-text); }
+.gr-tab[aria-selected="true"] .ln { color: var(--text); }
+.gr-tab .here { position: absolute; left: 50%; bottom: -10px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; white-space: nowrap;
+  background: var(--qs-main); color: var(--qs-on-main); font: 700 10px var(--qs-body); letter-spacing: .14em; text-transform: uppercase; box-shadow: 0 2px 6px #0008; }
+.gr-tab .lands { position: absolute; top: 10px; right: 10px; line-height: 0; color: var(--soft); }
+@media (max-width: 1180px) {
+  .gr-tab { flex-direction: column; gap: 8px; }
+  .gr-tab .lb { font-size: 19px; }
 }
+/* a phone: the five stay in one row, as icons and words; the line you're in is the panel's title under them */
+@media (max-width: 700px) {
+  .gr-tabs { gap: 6px; }
+  .gr-tab { align-items: center; min-height: 0; padding: 10px 2px 14px; border-radius: 14px; text-align: center; }
+  .gr-tab .rune { transform: scale(.8); margin: -4px 0; }
+  .gr-tab .lb { font: 700 10px var(--qs-body); letter-spacing: .1em; text-transform: uppercase; }
+  .gr-tab .ln, .gr-tab .lands { display: none; }
+  .gr-tab .here { font-size: 0; gap: 0; padding: 3px 6px; bottom: -9px; }
+}
+
+/* where next: the other destinations, under every tab */
+.gr-next { margin-top: 18px; display: flex; flex-direction: column; gap: 16px; }
+.gr-next .row { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.gr-next button { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px; text-align: left; background: var(--panel); border: 1px solid var(--line); color: var(--text); }
+.gr-next button:hover { border-color: var(--soft); }
+.gr-next .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.gr-next .txt span { font-size: 13px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gr-next button > svg { color: var(--soft); flex: 0 0 auto; }
 
 /* a place: a small picture of where it goes, what it is, and Load in, like a level on a select screen */
 .gr-places { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }

@@ -1677,13 +1677,25 @@ The first time a new account opens the Green Room or the studio door, Qollab Stu
 
 ### Coming back opens on the room you were last in
 
-When you come back to the Green Room, you get no questions. Home opens on one big **Back to** card with the room you were last in, its picture and **Go in**. Under it, at most three short lines say what changed since you were last there: a friend who asked you into a room, or a new ready-made room. The rest of Home stays under it.
+When you come back to the Green Room, you get no questions. Under Featured, your feed on Home opens on one big **Back to** card with the room you were last in, its picture and **Go in**. Under it, at most three short lines say what changed since you were last there: a friend who asked you into a room, or a new ready-made room. The rest of Home stays under it.
 
 <details><summary>More</summary>
 
 - The jam room keeps the room you are in as `last` in your You record (`apps/fm-daw/src/you.ts`), on your account, so the card follows you to another computer. It writes it only after your account has answered, so a fresh browser never overwrites your settings.
 - The lines come from `src/since.ts`: your eqosys friends' invites, and `ROOMS_ADDED` (a new ready-made room goes on top of that list with the day it came). Takes kept by someone and events you RSVPed to need a feed from the account first (#7541).
 - `qgreen.state().back` is the probe handle. `test/back-to-journey.test.ts` makes a first visit, walks into a room, and comes back to the card.
+
+</details>
+
+### The Green Room shows the whole sound world at a glance
+
+The Green Room now opens like a console home screen. Along the top are five big destinations: **Home**, **Learn**, **Studio**, **Build** and **Event**. Each says in one line what you do there. The one you are in is lit and says **You are here**, and the title under it reads Green Room / where you are. Home shows **Featured** first (a night out, Q Amps, Speakers, the decks), then **Your feed**: back to your last room, your studio and pinned places, the next lesson and who's on. The new **Studio** tab lists every studio tool with what it has in it. **Where next**, under every tab, points at the other four.
+
+<details><summary>More</summary>
+
+- `apps/fm-daw/src/green-room.ts`: `TAB_SAY` holds each destination's word, rune, title and line; `FEATURED` is the Featured list. `TABS` in `src/green-room-layout.ts` gained `studio`, so Studio can be the tab you land on.
+- On a phone the five stay in one row as icons and words, and the lines hide.
+- `qgreen.state()` gives `destinations`, `here`, `next`, `featured` and `tools`. `test/green-room.test.ts` checks them.
 
 </details>
 
