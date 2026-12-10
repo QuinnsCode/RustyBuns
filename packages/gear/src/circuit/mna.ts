@@ -89,33 +89,38 @@ export const OPAMP_A0 = 2e5, OPAMP_GBW = 3e6, OPAMP_RAIL = 4;
 /**
  * The op-amps pedals use, by part number: open-loop gain `a0` and gain-bandwidth `gbw` (Hz), typical values from each
  * maker's datasheet. A high-gain stage's top end is the chip's: 1000 times on an LM308 rolls off near 1 kHz, on a
- * TL072 near 3 kHz. Slew rate (the LM308's 0.3 V/µs) isn't modelled yet.
+ * TL072 near 3 kHz. `slew` is the slew rate (V/µs): an LM308 at 0.3 turns a loud 10 kHz sine into a triangle.
  */
 export const OPAMPS = {
-  TL072: { a0: OPAMP_A0, gbw: OPAMP_GBW },
-  TL074: { a0: OPAMP_A0, gbw: OPAMP_GBW },
+  TL072: { a0: OPAMP_A0, gbw: OPAMP_GBW, slew: 13 },
+  TL074: { a0: OPAMP_A0, gbw: OPAMP_GBW, slew: 13 },
   // NJM4558 (JRC): 100 dB, 3 MHz. The RC4558 is the same die.
-  JRC4558: { a0: 1e5, gbw: 3e6 },
-  RC4558: { a0: 1e5, gbw: 3e6 },
-  NE5532: { a0: 1e5, gbw: 10e6 },
-  LM741: { a0: 2e5, gbw: 1e6 },
+  JRC4558: { a0: 1e5, gbw: 3e6, slew: 1 },
+  RC4558: { a0: 1e5, gbw: 3e6, slew: 1 },
+  NE5532: { a0: 1e5, gbw: 10e6, slew: 9 },
+  LM741: { a0: 2e5, gbw: 1e6, slew: 0.5 },
   // With the 30 pF compensation cap distortion pedals give it (the datasheet's open-loop curve).
-  LM308: { a0: 3e5, gbw: 1e6 },
-  LM358: { a0: 1e5, gbw: 1e6 },
-  LM324: { a0: 1e5, gbw: 1e6 },
-  OPA2134: { a0: 1e6, gbw: 8e6 },
-  TL071: { a0: OPAMP_A0, gbw: OPAMP_GBW },
-  LF353: { a0: 1e5, gbw: 4e6 },
+  LM308: { a0: 3e5, gbw: 1e6, slew: 0.3 },
+  LM358: { a0: 1e5, gbw: 1e6, slew: 0.3 },
+  LM324: { a0: 1e5, gbw: 1e6, slew: 0.5 },
+  OPA2134: { a0: 1e6, gbw: 8e6, slew: 20 },
+  TL071: { a0: OPAMP_A0, gbw: OPAMP_GBW, slew: 13 },
+  LF353: { a0: 1e5, gbw: 4e6, slew: 13 },
   // A dual 741.
-  MC1458: { a0: 2e5, gbw: 1e6 },
-  NE5534: { a0: 1e5, gbw: 10e6 },
-  NJM2068: { a0: 3e5, gbw: 27e6 },
-  OPA2604: { a0: 1e5, gbw: 20e6 },
+  MC1458: { a0: 2e5, gbw: 1e6, slew: 0.5 },
+  NE5534: { a0: 1e5, gbw: 10e6, slew: 13 },
+  NJM2068: { a0: 3e5, gbw: 27e6, slew: 6 },
+  OPA2604: { a0: 1e5, gbw: 20e6, slew: 25 },
   // Precision, slow: 0.6 MHz.
-  OP07: { a0: 4e5, gbw: 0.6e6 },
+  OP07: { a0: 4e5, gbw: 0.6e6, slew: 0.3 },
   // CMOS-input, uncompensated as pedals run it.
-  CA3130: { a0: 3e5, gbw: 15e6 },
-} satisfies Record<string, { a0: number; gbw: number }>;
+  CA3130: { a0: 3e5, gbw: 15e6, slew: 10 },
+} satisfies Record<string, { a0: number; gbw: number; slew: number }>;
+/**
+ * Slew rates (V/µs) at or above this one aren't modelled: a 20 kHz swing to ±9 V needs 1.1 V/µs, so a faster chip
+ * never slews in the audio band, and its op-amp stays linear (no Newton port, the sound it always had).
+ */
+export const SLEW_AUDIBLE = 2;
 export type OpampChip = keyof typeof OPAMPS;
 /** An op-amp part number the solver has a model for. */
 export const isOpampChip = (mpn: string | undefined): mpn is OpampChip => mpn !== undefined && Object.hasOwn(OPAMPS, mpn);
@@ -188,7 +193,7 @@ function values(p: Part): [number, number[], number] {
     case "C": return [1, [p.farads], 0];
     case "V": return [2, [p.volts], 0];
     case "D": return p.bv ? [3, [p.is ?? 2.52e-9, p.n ?? 1.752, p.bv], p.pair ? 1 : 0] : [3, [p.is ?? 2.52e-9, p.n ?? 1.752], 0];
-    case "Opamp": { const o = OPAMPS[p.chip ?? "TL072"]; return [4, [p.rail ?? OPAMP_RAIL, o.a0, o.gbw], 0]; }
+    case "Opamp": { const o = OPAMPS[p.chip ?? "TL072"]; return [4, [p.rail ?? OPAMP_RAIL, o.a0, o.gbw, o.slew], 0]; }
     case "Triode": return [5, [], 0];
     case "L": return [6, [p.henries, Math.max(p.ohms ?? 1, 1e-3)], 0];
     case "BJT": { const d = p.ge ? GE : SI; return [7, [p.is ?? d.is, p.bf ?? d.bf, p.br ?? d.br, p.leak ?? d.leak], p.pnp ? 1 : 0]; }
@@ -335,6 +340,7 @@ export class Circuit {
   private jfets: { ds: number; gs: number; beta: number; vp: number; lambda: number }[] = [];
   /** OTAs: \`vd\` reads the inputs, \`abc\` is the bias junction, \`out\` pushes the output current. */
   private otas: { vd: number; abc: number; out: number }[] = [];
+  private slews: { vd: number; out: number; gm: number; imax: number }[] = [];
   /** Resistances that move: \`g0\` sits in the inverted matrix, the port carries (g − g0)·v. */
   private vres: { port: number; g0: number; g: number }[] = [];
   private pots: { r1: number; r2: number; ohms: number; taper: number; at: number; to: number }[] = [];
@@ -448,8 +454,11 @@ export class Circuit {
         // is also what keeps Newton calm: an ideal op-amp with a hard rail bounces.
         opamps++;
         const [plus, minus, out, hid] = [a, b, c, d];
-        const [, a0, gbw] = v, gm = a0 / OPAMP_R0, c0 = a0 / (2 * Math.PI * gbw * OPAMP_R0);
+        const [, a0, gbw, slew] = v, gm = a0 / OPAMP_R0, c0 = a0 / (2 * Math.PI * gbw * OPAMP_R0);
         both(hid, plus, -gm); both(hid, minus, gm);
+        // Slew: the input stage tops out at Imax = SR·C0, so it is Imax·tanh(gm·vd/Imax). The stamp above is its
+        // linear part; a port adds the rest (zero for a small vd). Fast chips skip it (`SLEW_AUDIBLE`).
+        if (slew < SLEW_AUDIBLE) this.slews.push({ vd: port(plus, minus, 0), out: port(n, hid, 0), gm, imax: slew * 1e6 * c0 });
         conductance(tr, hid, n, 1 / OPAMP_R0 + (2 * c0) / T); conductance(dc, hid, n, 1 / OPAMP_R0);
         this.caps.push({ a: hid, b: n, g: (2 * c0) / T, v: 0, i: 0, ieq: 0 });
         if (p.rail !== 0) {
@@ -632,6 +641,12 @@ export class Circuit {
       i[o.out] = iabc * th;
       J[o.out * K + o.vd] = (iabc * (1 - th * th)) / (2 * VT);
       J[o.out * K + o.abc] = ib > 0 ? J[o.abc * K + o.abc] * th : 0;
+    }
+    for (const o of this.slews) {
+      const th = Math.tanh((o.gm * v[o.vd]) / o.imax);
+      i[o.vd] = 0;
+      i[o.out] = o.imax * th - o.gm * v[o.vd];
+      J[o.out * K + o.vd] = -o.gm * th * th;
     }
     for (const r of this.vres) {
       const dg = r.g - r.g0;

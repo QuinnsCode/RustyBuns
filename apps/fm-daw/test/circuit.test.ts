@@ -398,6 +398,11 @@ test("rust (wasm) plays every rig like ts, while the knobs turn, and scopes the 
     "brit with nothing on the jack": buildRig(AMPS[0], AMPS[0].knobs, undefined, { ...DEFAULT_ROOM, load: 0 }),
     "every new part": { inputVolts: 1, power: 0, cab: null, links: [{ net: everyPart(false) }] },
     "every new part, mirrored": { inputVolts: 1, power: 0, cab: null, links: [{ net: everyPart(true) }] },
+    // Driven into its rails, an LM308 slews (its input stage's tanh, a port only slow chips get).
+    "an LM308 at ×101, slewing": { inputVolts: 1, power: 0, cab: null, links: [{ net: { input: "in", output: "out", parts: [
+      { kind: "Opamp", plus: "in", minus: "fb", out: "out", chip: "LM308" },
+      { kind: "R", a: "out", b: "fb", ohms: 100e3 }, { kind: "R", a: "fb", b: "gnd", ohms: 1e3 },
+    ] } }] },
   };
   for (const [name, spec] of Object.entries(rigs)) {
     const ts = new Rig(spec, SR), rust = new WasmRig(x, spec, SR);
