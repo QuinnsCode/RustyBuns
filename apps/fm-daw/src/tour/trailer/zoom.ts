@@ -16,7 +16,7 @@ import { figure } from "../../studio/figure.ts";
 import { board, closeDiode, crystal, electronCloud, fitted, own, pedal, PINE_LIT, siAtom, SKY, VIEW } from "../../learn/figures/electron-zoom.ts";
 import { put, slab, stack } from "../../menu-scene.ts";
 import { BEAMS } from "../../studio/open-air.ts";
-import { CUTS, cutSeconds, frameAt, LAYERS, readout, type Cut, type LayerId } from "./scenes.ts";
+import { acrossAt, BPM, cues, CUTS, cutSeconds, frameAt, LAYERS, readout, seconds, timeline, type Cut, type LayerId } from "./scenes.ts";
 
 /** How much a layer grows while the next one comes in (the figure's own step). */
 const GROW = 9;
@@ -143,12 +143,86 @@ function farCrowd(n: number, ground: number, rnd: () => number): THREE.Group {
   return g;
 }
 
+/** One firework: a shell goes up from `from` and bursts at `at` (seconds into the cut) at `to`, metres, in `color`. */
+interface Burst { at: number; from: THREE.Vector3; to: THREE.Vector3; color: THREE.Color }
+
+const SHELL = 0.8, LIFE = 2.8, SPARKS = 150, TAIL = 3, TRAIL = 5;
+
+/** Fireworks as one cloud of points, posed by `tick(t)` for the moment drawn and never by themselves: each shell climbs
+ *  for SHELL seconds with a short trail, then throws SPARKS sparks out on a sphere, each with a short tail, that slow in
+ *  the air, fall a little and fade. Drawn additive, so a dark point is no point. */
+function fireworks(bursts: Burst[]): { g: THREE.Points; tick: (t: number) => void } {
+  const per = TRAIL + SPARKS * TAIL, n = bursts.length * per, rnd = mulberry32(7656);
+  const pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+  // each spark's way out and speed, fixed once so every frame draws the same burst
+  const dirs = bursts.map(() => Array.from({ length: SPARKS }, () => {
+    const z = rnd() * 2 - 1, a = rnd() * Math.PI * 2, r = Math.sqrt(1 - z * z), v = 11 * (0.8 + rnd() * 0.4);
+    return { x: r * Math.cos(a) * v, y: z * v, z: r * Math.sin(a) * v, flicker: rnd() * 40 };
+  }));
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.03, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  pts.frustumCulled = false;
+  const set = (i: number, x: number, y: number, z: number, c: THREE.Color, k: number) => {
+    pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
+    col[i * 3] = c.r * k; col[i * 3 + 1] = c.g * k; col[i * 3 + 2] = c.b * k;
+  };
+  const tick = (t: number) => {
+    col.fill(0);
+    bursts.forEach((b, j) => {
+      const base = j * per, up = t - (b.at - SHELL), age = t - b.at;
+      // the shell going up, slowing as it climbs, its trail a little behind it
+      if (up >= 0 && age < 0) {
+        for (let k = 0; k < TRAIL; k++) {
+          const a = Math.max(0, up - k * 0.05) / SHELL, e = 1 - (1 - a) * (1 - a);
+          set(base + k, b.from.x + (b.to.x - b.from.x) * e, b.from.y + (b.to.y - b.from.y) * e, b.from.z + (b.to.z - b.from.z) * e, b.color, (1 - k / TRAIL) * 0.9);
+        }
+      }
+      if (age < 0 || age > LIFE) return;
+      // the sparks: out fast, slowed by the air (drag 2.2 a second), falling, fading, each tail point a moment behind
+      dirs[j]!.forEach((d, s) => {
+        for (let k = 0; k < TAIL; k++) {
+          const a = Math.max(0, age - k * 0.07), out = (1 - Math.exp(-2.2 * a)) / 2.2, fall = 2.2 * a * a;
+          const fade = (1 - age / LIFE) ** 1.6 * (1 - k / TAIL) * (age > 1.2 ? 0.7 + 0.3 * Math.sin(age * d.flicker) : 1);
+          set(base + TRAIL + s * TAIL + k, b.to.x + d.x * out, b.to.y + d.y * out - fall, b.to.z + d.z * out, b.color, 1.6 * fade + (age < 0.12 ? 2 : 0));
+        }
+      });
+    });
+    geo.attributes.position!.needsUpdate = true;
+    geo.attributes.color!.needsUpdate = true;
+  };
+  return { g: pts, tick };
+}
+
+/** Where the cut's fireworks go off, seconds: a volley on the drop (the cue the music opens out `wide` on) and a
+ *  bigger one on the overture chord at the end, which the score holds from four beats before the cut's end (or from
+ *  the last layer's end, if that is later). From the cut's cues, so a re-timed cut moves them too. */
+function fireworkBursts(cut: Cut, ground: number): Burst[] {
+  const drop = cues(cut).find((c) => c.layer.music === "wide");
+  if (!drop) return [];
+  const { beats } = timeline(cut), chord = Math.max(beats - cut.outro, beats - 4), rnd = mulberry32(100);
+  const colors = [...BEAMS, "#2fb79c", "#b5774a", "#ffe2a8"].map((c) => new THREE.Color(c));
+  const shot = (beat: number, x: number, y: number, z: number): Burst => ({
+    at: seconds(beat), from: new THREE.Vector3(x * 0.8, ground + 2, z), to: new THREE.Vector3(x, y, z),
+    color: colors[Math.floor(rnd() * colors.length)]!,
+  });
+  return [
+    // the drop: one over the middle on the beat, then a pair either side on each of the next beats
+    shot(drop.at, 0, 27, -10),
+    ...[1, 2, 3].flatMap((k) => [shot(drop.at + k, -8 - k * 3, 22 + k * 2, -9), shot(drop.at + k + 0.5, 8 + k * 3, 23 + k * 2, -11)]),
+    // the overture chord: five at once across the stage, then two higher ones as it rings
+    ...[-16, -8, 0, 8, 16].map((x) => shot(chord, x, 29 + Math.abs(x) * 0.25, -12)),
+    shot(chord + 1, -5, 35, -13), shot(chord + 1.5, 6, 36, -13),
+  ];
+}
+
 /** A live event at the Desert Gathering, festival size: the same player at the front edge of a 44 m stage over the same
  *  pedal (the origin), a roof on four truss towers, a line array of the gear models hung each side, the clipped wave
  *  on a big screen behind, side screens, a wall of subs and tops on the sand each side, beams sweeping the crowd from the
  *  roof, a front-of-house tent, and thousands of people out across the field to the Joshua trees. Night sand, a moon,
  *  the last coral glow low in the sky. Built in metres, fitted so its 60 m fill the view. */
-function gatheringLayer(): { g: THREE.Group; tick: (t: number) => void } {
+function gatheringLayer(cut: Cut): { g: THREE.Group; tick: (t: number) => void } {
   const g = new THREE.Group(), deck = 2, ground = -deck, roof = 18, black = std(0x15171c, 0.8), truss = std(0x8a8f98, 0.4, 0.6);
   g.add(slab(400, 0.05, 400, std(0x5e4c3e, 1), 0, ground - 0.05, -60));
   g.add(slab(44, deck, 17, std(0x1b1d22, 0.8), 0, ground, -8.4));
@@ -228,8 +302,13 @@ function gatheringLayer(): { g: THREE.Group; tick: (t: number) => void } {
   const glow = new THREE.Mesh(sky, new THREE.MeshBasicMaterial({ vertexColors: true }));
   glow.position.set(0, ground + 44, -185);
   g.add(moon, glow);
+  const fw = fireworks(fireworkBursts(cut, ground));
+  g.add(fw.g);
   const tick = (t: number) => {
     p.tick(t);
+    fw.tick(t);
+    // the fireworks stay bright over the end card, where the rest of the stage dims under it
+    for (const m of Array.isArray(fw.g.material) ? fw.g.material : [fw.g.material]) m.opacity = 1;
     beams.forEach((b, i) => { b.rotation.set(0.55 + Math.sin(t * 0.9 + i) * 0.3, 0, Math.sin(t * 0.7 + i * 1.3) * 0.5); });
   };
   return { g: fitted(g, VIEW / 60), tick };
@@ -237,7 +316,7 @@ function gatheringLayer(): { g: THREE.Group; tick: (t: number) => void } {
 
 /** Each layer's model, and how it moves: `turn` spins slowly, `sway` rocks either side of its pose; `tick` poses
  *  what moves inside it (the player's strum) for the moment drawn. */
-const BUILD: Record<LayerId, () => { g: THREE.Group; move: "turn" | "sway"; tick?: (t: number) => void }> = {
+const BUILD: Record<LayerId, (cut: Cut) => { g: THREE.Group; move: "turn" | "sway"; tick?: (t: number) => void }> = {
   electron: () => ({ g: electronCloud(), move: "turn" }),
   atom: () => ({ g: siAtom(), move: "turn" }),
   lattice: () => ({ g: crystal([{ kind: "P" }, { kind: "B" }]), move: "turn" }),
@@ -246,7 +325,7 @@ const BUILD: Record<LayerId, () => { g: THREE.Group; move: "turn" | "sway"; tick
   board: () => ({ g: board(), move: "turn" }),
   pedal: () => ({ g: pedal(), move: "turn" }),
   player: () => ({ ...playerLayer(), move: "sway" }),
-  gathering: () => ({ ...gatheringLayer(), move: "sway" }),
+  gathering: (cut) => ({ ...gatheringLayer(cut), move: "sway" }),
 };
 
 const smooth = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
@@ -256,6 +335,45 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: s
   if (text !== undefined) e.textContent = text;
   return e;
 };
+
+/** A wobble that never repeats inside a few seconds: three sines, -1 to 1, a different one for each `k`. */
+const wob = (t: number, k: number) => Math.sin(t * 13.1 + k * 1.7) * 0.5 + Math.sin(t * 7.3 + k * 2.9) * 0.35 + Math.sin(t * 23.7 + k * 4.1) * 0.15;
+
+/** The drone shot, on a cut that opens out from the player to the Desert Gathering: as the zoom pulls out of the
+ *  studio the camera lifts off the stage (a few beats of a drone's wobble, world units), slows to a hover over the
+ *  crowd on the drop while it tilts up to the sky over the stage, then flies forward over the crowd toward the stage
+ *  on a curve, banking into it, to the end of the cut. All of it from the beat `b`, so a frame is the same every time. */
+function droneShot(cut: Cut) {
+  const at = LAYERS.findIndex((l) => l.id === "gathering"), n = cut.layers.length, c = cues(cut);
+  if (cut.layers[n - 1] !== "gathering" || n < 2) return null;
+  const from = c[n - 2]!.at, drop = c[n - 1]!.at, span = drop - from, last = timeline(cut).beats, prev = at - 1;
+  const lift = [from + span * 0.12, from + span * 0.5] as const;
+  // in the stage's metres: the hover looks up over the stage, the curve swings out left, the flight ends over the front of the crowd
+  const hover = new THREE.Vector3(0, 8, -4), side = new THREE.Vector3(-30, 30, 46), end = new THREE.Vector3(-12, 18, 40), sky = new THREE.Vector3(0, 17, -12);
+  const v = new THREE.Vector3(), w = new THREE.Vector3(), x = new THREE.Vector3(), shake = new THREE.Vector3(), lookAt = new THREE.Vector3();
+  return {
+    at,
+    /** Where the zoom is: the pull-out from the player eases to a stop on the drop and holds there (no drift on). */
+    zoom(b: number, z: number): number {
+      if (b < from) return z;
+      const p = Math.min(1, (b - from) / span);
+      return prev + p + p * p - p * p * p;
+    },
+    pose(b: number, t: number, start: THREE.Vector3) {
+      const u = (b - lift[0]) / (lift[1] - lift[0]), e = u > 0 && u < 1 ? smooth(u / 0.15) * (1 - smooth((u - 0.25) / 0.75)) : 0;
+      shake.set(wob(t, 1) * 0.012, wob(t, 2) * 0.01 + e * 0.006, wob(t, 3) * 0.008).multiplyScalar(e);
+      const fly = b > drop ? smooth((b - drop) / (last - drop)) : 0;
+      lookAt.copy(hover).multiplyScalar(smooth((b - (drop - 5)) / 5)).lerp(sky, fly);
+      let pos: THREE.Vector3 | null = null;
+      if (fly > 0) {
+        // a curve from where the camera hovers, out past `side`, to `end`
+        const k = 1 - fly;
+        pos = v.copy(start).multiplyScalar(k * k).add(w.copy(side).multiplyScalar(2 * fly * k)).add(x.copy(end).multiplyScalar(fly * fly));
+      }
+      return { from: pos, look: lookAt, shake, roll: wob(t, 4) * 0.025 * e + Math.sin(Math.PI * fly) * 0.06 };
+    },
+  };
+}
 
 export interface Trailer { cut: Cut; seconds: number; frame: (t: number) => void; dispose: () => void }
 
@@ -277,7 +395,7 @@ export function mountTrailer(host: HTMLElement, cut: Cut = CUTS.out): Trailer {
   const used = new Set(cut.layers);
   const layers = LAYERS.map((l, i) => {
     if (!used.has(l.id)) return null;
-    const { g, move, tick } = BUILD[l.id](), holder = new THREE.Group(), mats = own(g), rest = g.rotation.y + (typeof g.userData.rock === "number" ? g.userData.rock : 0);
+    const { g, move, tick } = BUILD[l.id](cut), holder = new THREE.Group(), mats = own(g), rest = g.rotation.y + (typeof g.userData.rock === "number" ? g.userData.rock : 0);
     holder.add(g);
     scene.add(holder);
     return { i, holder, inner: g, mats, move, rest, tick };
@@ -295,22 +413,26 @@ export function mountTrailer(host: HTMLElement, cut: Cut = CUTS.out): Trailer {
   // the ruler runs from the smallest layer's width to the biggest's, in log
   const lo = Math.log10(LAYERS[0]!.across), hi = Math.log10(LAYERS[LAYERS.length - 1]!.across);
 
+  // where the camera sits for the zoom: the layers grow past it, it never moves, except on the drone shot
+  const base = new THREE.Vector3();
   const size = () => {
     const w = Math.max(1, host.clientWidth), h = Math.max(1, host.clientHeight);
     renderer.setSize(w, h);
     camera.aspect = w / h;
-    camera.position.set(0, 0.95, 1.9).multiplyScalar(Math.max(1, 1.1 / camera.aspect));
+    base.set(0, 0.95, 1.9).multiplyScalar(Math.max(1, 1.1 / camera.aspect));
+    camera.position.copy(base);
     camera.lookAt(0, 0, 0);
     camera.updateProjectionMatrix();
   };
   size();
   let shown = -2;
+  const drone = droneShot(cut), look = new THREE.Vector3(), at = new THREE.Vector3();
 
   const frame = (t: number) => {
-    const f = frameAt(cut, t);
+    const f = frameAt(cut, t), b = (t * BPM) / 60, zoom = drone ? drone.zoom(b, f.zoom) : f.zoom, across = drone ? acrossAt(zoom) : f.across;
     for (const l of layers) {
       if (!l) continue;
-      const d = l.i - f.zoom, alpha = smooth((0.85 - Math.abs(d)) / 0.5) * (1 - f.end * 0.65);
+      const d = l.i - zoom, alpha = smooth((0.85 - Math.abs(d)) / 0.5) * (1 - f.end * 0.65);
       l.holder.visible = alpha > 0.01;
       l.holder.scale.setScalar(Math.max(1e-4, GROW ** d));
       for (const m of l.mats) m.opacity = alpha * (typeof m.userData.full === "number" ? m.userData.full : 1);
@@ -319,6 +441,18 @@ export function mountTrailer(host: HTMLElement, cut: Cut = CUTS.out): Trailer {
     // what moves inside a layer is posed after the layer is placed: the player's hands are placed in the world
     scene.updateMatrixWorld(true);
     for (const l of layers) if (l?.holder.visible) l.tick?.(t);
+    camera.position.copy(base);
+    look.set(0, 0, 0);
+    const stage = drone ? layers[drone.at]?.inner : undefined;
+    if (drone && stage) {
+      // the drone's way is in the stage's own metres, from wherever the zoom left the camera
+      const shot = drone.pose(b, t, stage.worldToLocal(at.copy(base)));
+      if (shot.from) camera.position.copy(stage.localToWorld(shot.from));
+      camera.position.add(shot.shake);
+      stage.localToWorld(look.copy(shot.look));
+      camera.lookAt(look);
+      camera.rotateZ(shot.roll);
+    } else camera.lookAt(look);
     if (f.shown !== shown) {
       shown = f.shown;
       const layer = shown >= 0 ? LAYERS.find((x) => x.id === cut.layers[shown]) : undefined;
@@ -329,9 +463,9 @@ export function mountTrailer(host: HTMLElement, cut: Cut = CUTS.out): Trailer {
     }
     cap.style.opacity = String(shown >= 0 ? f.caption : 0);
     cap.style.transform = `translateY(${(1 - f.caption) * 10}px)`;
-    width.textContent = readout(f.across);
+    width.textContent = readout(across);
     scale.style.opacity = String(1 - Math.max(f.card, f.end));
-    mark.style.left = `${(100 * (Math.log10(f.across) - lo)) / (hi - lo)}%`;
+    mark.style.left = `${(100 * (Math.log10(across) - lo)) / (hi - lo)}%`;
     card.style.opacity = String(f.card);
     end.style.opacity = String(f.end);
     renderer.render(scene, camera);
