@@ -5,7 +5,7 @@
 // pedal wall and the sound wall's case and modules (each panel labelled as its drill template is) are drawn here. Each model is built at its STUDIO_GEAR size, its own frame as room.ts has it (bottom
 // centre at the origin, front +z), and the jack rings and knob caps go where room.ts aims.
 import * as THREE from "three";
-import { GEAR_SIZES, gear, gearLook, type GearId, type GearLook, type StompFinish, stompbox, stompKnob, stompLook } from "@rustybuns/models/gear";
+import { GEAR_SIZES, gear, gearLook, type GearId, type GearLook, type StompFinish, stompbox, stompKnob, stompLook, stompReflections } from "@rustybuns/models/gear";
 
 const isModel = (id: string | undefined): id is GearId => !!id && Object.hasOwn(GEAR_SIZES, id);
 import type { Face, GearDef, Vec3 } from "./room.ts";
@@ -65,12 +65,24 @@ function box(w: number, h: number, d: number, m: THREE.Material, y = h / 2) {
 }
 
 /** A cylinder whose axis points out of `face`, centred at `at`. */
-function onFace(radius: number, length: number, face: Face, at: Vec3, m: THREE.Material) {
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, 20), m);
+function onFace(radius: number, length: number, face: Face, at: Vec3, m: THREE.Material, seg = 20) {
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, seg), m);
   const n = NORMAL[face];
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...n));
   mesh.position.set(at[0], at[1], at[2]);
   return mesh;
+}
+
+/** Hardware for a pedal's jacks: nickel and chrome giving back the bench's softboxes, the hole near black. */
+const JACK = { washer: new THREE.MeshStandardMaterial({ color: 0xc4c7cb, metalness: 1, roughness: 0.3, envMap: stompReflections() }), nut: new THREE.MeshStandardMaterial({ color: 0xeef0f3, metalness: 1, roughness: 0.1, envMap: stompReflections() }), hole: new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.9 }) };
+/** A quarter-inch jack on a pedal's `face` at `at`, standing 8 mm out: a washer, a hex nut, the threaded sleeve in
+ * `sleeve` (returned: the part that glows) and the dark hole down it. */
+function quarterInch(group: THREE.Group, face: Face, at: Vec3, sleeve: THREE.MeshStandardMaterial): THREE.Mesh {
+  const n = NORMAL[face], out = (k: number): Vec3 => [at[0] + n[0] * k, at[1] + n[1] * k, at[2] + n[2] * k];
+  sleeve.color.set(0xc4c7cb); sleeve.metalness = 1; sleeve.roughness = 0.22; sleeve.envMap = stompReflections();
+  const ring = onFace(0.0052, 0.0042, face, out(0.0057), sleeve, 16);
+  group.add(onFace(0.0076, 0.0022, face, out(-0.0001), JACK.washer, 18), onFace(0.0068, 0.0026, face, out(0.0023), JACK.nut, 6), ring, onFace(0.0033, 0.0044, face, out(0.006), JACK.hole, 12));
+  return ring;
 }
 
 /** An amp's or a module's knob: a black cap with a white pointer toward +z, its foot at the origin. */
@@ -267,7 +279,7 @@ export function gearModel(g: GearDef): GearModel {
     // the shared stompbox at this box's size: a pedal in its colour and finish, Q Split hammertone steel, Q Bucket purple flake
     const look = g.kind === "split" ? stompLook(0x9aa1ab, { finish: "hammer" }) : g.loop === "bbd" ? stompLook(MACHINE_COLOR.bbd!, { finish: "sparkle" })
       : stompLook(PEDAL_COLOR[g.circuit ?? ""] ?? 0x777777, { finish: PEDAL_FINISH[g.circuit ?? ""] ?? "powder" });
-    group.add(stompbox(g.size, { look }));
+    group.add(stompbox(g.size, { look, jacks: false })); // its jacks are drawn below, where room.ts puts the cables
     const label = g.kind === "pedal" ? nameDecal(g.name, look.paint, w * 0.75) : null;
     if (label) { label.position.set(0, h - 0.016 + 0.0004, -0.004); group.add(label); }
   } else if (g.kind === "machine") {
@@ -293,8 +305,10 @@ export function gearModel(g: GearDef): GearModel {
   const small = g.kind === "module";
   const stomp = g.circuit !== "bench" && (g.kind === "pedal" || g.kind === "split" || g.loop === "bbd");
   for (const j of g.jacks) {
-    const ring = onFace(small ? 0.0042 : 0.011, small ? 0.006 : 0.014, j.face, j.at, new THREE.MeshStandardMaterial({ color: 0xb8bcc2, metalness: 0.9, roughness: 0.25, emissive: 0xff6b4a, emissiveIntensity: 0 }));
-    group.add(ring);
+    const glow = new THREE.MeshStandardMaterial({ color: 0xb8bcc2, metalness: 0.9, roughness: 0.25, emissive: 0xff6b4a, emissiveIntensity: 0 });
+    // a pedal's jack is a real quarter-inch one: washer, hex nut, the threaded sleeve (it glows when you look at it), the dark hole
+    const ring = stomp ? quarterInch(group, j.face, j.at, glow) : onFace(small ? 0.0042 : 0.011, small ? 0.006 : 0.014, j.face, j.at, glow);
+    if (!stomp) group.add(ring);
     m.jacks.set(j.name, ring);
   }
   for (const k of g.knobs) {
