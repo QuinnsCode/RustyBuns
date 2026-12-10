@@ -17,6 +17,7 @@
 // The office is retold as the Druids Curse forest (druids/), with models fetched from the live game
 // (DRUIDS_CURSE_URL overrides it). AGENT_OFFICE_SKIN=office keeps Agent Office as it ships.
 import { $ } from "bun";
+import { isRecord } from "@rustybuns/util/guard";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { checksBarClient, checkTallyServer, SERVER_IMPORT } from "../checks/patch.ts";
@@ -120,7 +121,8 @@ async function prepare(tag: string) {
   // 4. Node loads xterm's CJS "main"; Bun's bundler would pick the ESM "module", which has no default export
   for (const p of ["@xterm/headless", "@xterm/addon-serialize"]) {
     const f = path.join(office, "node_modules", p, "package.json");
-    const pkg = JSON.parse(readFileSync(f, "utf8"));
+    const pkg: unknown = JSON.parse(readFileSync(f, "utf8"));
+    if (!isRecord(pkg)) throw new Error(`${f} isn't a package.json object`);
     delete pkg.module;
     writeFileSync(f, JSON.stringify(pkg, null, 2));
   }
