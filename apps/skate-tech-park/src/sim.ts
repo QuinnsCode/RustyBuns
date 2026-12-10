@@ -200,6 +200,9 @@ const WALL = 0.8; // radians: a rider this far up a curve who meets a sharper ri
 const LIP_PUSH = 0.3; // share of its speed a pushing board keeps toward the deck as it leaves a vertical wall, so it clears the coping instead of climbing the face
 const VERT = 1.35; // radians: a wall this steep is vertical
 const LEAN = 0.2; // m/s a board leaves a vertical wall drifting back toward it: whatever the air, it comes down on the face just under the coping
+// metres: the highest a vert air rises over the lip. Up a vertical face at the jets' top speed the legs cannot hold the curve's
+// press (several g), so the rider sinks into it and the wheels scrub off what would throw the board 30 m up; a big vert air, not a launch
+const VERT_AIR = 3 * SCALE;
 const SHEER = 1.25; // radians: a face this steep (a vertical ramp, a cliff) stops a board in the air; anything gentler it lands on and climbs
 const STEP = 0.2; // a kerb or stair this low is always rideable
 const FLAT = 0.2; // radians (11 degrees): rolling no steeper than this, a riser the wheels roll up is a step, not the foot of a wall
@@ -755,7 +758,9 @@ function advance(s: State, inp: Input, level: Level): State {
     const offTheLip = (v: number, steep0: number) => { // up the face and out over the coping: it keeps a share of its speed toward the deck, so it clears the lip instead of climbing the face
       const face = faceAngle(level, s.x, s.z, sx * dir, sz * dir, 0.3), steep = Math.max(steep0, face); // vert is the face it rode, not a riser it met
       const roll = inp.throttle > 0 && (v * Math.sin(steep)) ** 2 / (2 * G) <= ROLL_OVER; // only just reaching the coping, a push rolls it over onto the deck
-      const c = face > VERT && !roll ? -LEAN / Math.max(v, 1) : Math.max(Math.cos(steep), LIP_PUSH); // a true vert wall throws it straight up and a hair back over the face so it drops back in
+      const vert = face > VERT && !roll;
+      if (vert) v = Math.min(v, Math.sqrt(2 * G * VERT_AIR)); // no higher than a big vert air
+      const c = vert ? -LEAN / Math.max(v, 1) : Math.max(Math.cos(steep), LIP_PUSH); // a true vert wall throws it straight up and a hair back over the face so it drops back in
       s.vx = sx * v * c * dir; s.vz = sz * v * c * dir; s.vy = v * Math.sqrt(1 - c * c);
       takeOff(s);
       s.lip = Math.min(steep, 1.4) * dir;

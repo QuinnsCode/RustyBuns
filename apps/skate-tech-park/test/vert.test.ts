@@ -72,3 +72,18 @@ test("legs pump with one stroke per curve: a mini ramp of real proportions goes 
   expect(vert[9]!).toBeLessThan(1.5);
   expect(Math.abs(vert[9]! - vert[8]!)).toBeLessThan(0.01);
 });
+
+test("at the jets' top speed a vert wall throws a big air, not a launch: it rises no more than VERT_AIR over the lip and lands back on the face", () => {
+  const hp = halfpipe({ x: 0, z: 0 }, { w: 20, d: 40, h: 3 });
+  const level = flat(hp.pieces), lip = Math.max(...hp.rails.map((r) => r.y));
+  const s = Object.assign(start(0, 0, Math.PI / 2, level), { speed: 34 }); // 122 km/h
+  let peak = 0, landed = false, flew = false;
+  for (let i = 0; i < 6 / DT && !landed; i++) {
+    step(s, IDLE, level);
+    if (s.air) { flew = true; peak = Math.max(peak, s.y - lip); } else if (flew) landed = true;
+  }
+  expect(flew).toBe(true);
+  expect(peak).toBeGreaterThan(3); // still a big air
+  expect(peak).toBeLessThan(7); // not the 29 m every bit of 34 m/s straight up would give
+  expect(s.bail).toBeLessThanOrEqual(0);
+});
