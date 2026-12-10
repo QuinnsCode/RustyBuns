@@ -12,7 +12,7 @@
 // A doc stored the old way (one key, lines and all) loads as it is and is rewritten in chunks.
 
 import type { Doc, Line } from "./lines.ts";
-import { pad10 } from "./util.ts";
+import { pad10, type Storage } from "./util.ts";
 
 /** A chunk is filled to about this many lines, or this many characters of JSON, and splits at twice either. */
 export const CHUNK_LINES = 500;
@@ -43,16 +43,16 @@ export class DocStore {
   chunks: number[] = [];
   next = 0;
 
-  constructor(private storage: any, readonly key: string) {}
+  constructor(private storage: Storage, readonly key: string) {}
 
   chunkKey(n: number) { return `${this.key}:${pad10(n)}`; }
 
   /** The stored doc, or null if there is none. One stored the old way is rewritten in chunks. */
   async load(): Promise<Doc | null> {
-    const m = (await this.storage.get(this.key)) as (Manifest | Doc | undefined);
+    const m = await this.storage.get<Manifest | Doc>(this.key);
     if (!m) return null;
     if ("lines" in m) { await Promise.all(this.replace(m)); return m; }
-    const stored = (await this.storage.list({ prefix: this.key + ":" })) as Map<string, Line[]>;
+    const stored = await this.storage.list<Line[]>({ prefix: this.key + ":" });
     const lines: Line[] = [];
     for (const n of m.chunks) {
       const run = stored.get(this.chunkKey(n)) ?? [];

@@ -1,6 +1,7 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { FileDurableObject, SNAP_EVERY } from "../src/file-do.ts";
+import { memory } from "./memory-storage.ts";
 
 // Guards on stored data, for agents landing commits fast: a PR that would strand or destroy what's
 // already live fails here, in seconds, with the line to change if the change is on purpose.
@@ -64,23 +65,6 @@ test("a D1 migration that drops or deletes says why the data is safe to lose", (
 // Its storage is a key/value layout written on every edit and read back on every wake (file-do.ts,
 // top comment), with no schema version. So the layout is pinned two ways: the shapes of the keys it
 // writes, and dumps of real storage that every later version must still load.
-function memory(seed?: [string, unknown][]) {
-  const m = new Map<string, unknown>(seed);
-  return {
-    m,
-    async get(k: string) { return structuredClone(m.get(k)); },
-    async put(k: string, v: unknown) { m.set(k, structuredClone(v)); },
-    async delete(k: string) { return m.delete(k); },
-    async getAlarm() { return null; },
-    async setAlarm() {},
-    async deleteAlarm() {},
-    async list(o: { prefix?: string; start?: string; end?: string; limit?: number } = {}) {
-      const rows = [...m].filter(([k]) => k.startsWith(o.prefix ?? "") && (o.start === undefined || k >= o.start) && (o.end === undefined || k < o.end)).sort(([a], [b]) => (a < b ? -1 : 1));
-      return new Map(rows.slice(0, o.limit).map(([k, v]) => [k, structuredClone(v)]));
-    },
-  };
-}
-
 function open(storage: ReturnType<typeof memory>) {
   let ready: Promise<void> = Promise.resolve();
   const ctx = { storage, blockConcurrencyWhile: <T>(f: () => Promise<T>) => { const p = f(); ready = p.then(() => {}); return p; }, acceptWebSocket: () => {}, getWebSockets: () => [] };
