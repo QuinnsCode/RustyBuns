@@ -1,0 +1,91 @@
+{
+  "id": "yule-cat",
+  "fate": "free",
+  "cave": {
+    "region": "iceland",
+    "how": "A lava tube runs under the farms of the north. Deepcut surveyed it in autumn. The Yule Cat walks the tube's roof on Christmas night and the Underkin leave the skylights open for her."
+  },
+  "docs": [
+    {
+      "id": "jolakotturinn",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Icelandic tellers",
+      "title": "The cat who comes for the ones with no new clothes",
+      "when": "Told in Iceland; written down in the 1800s and 1900s",
+      "text": "On the farms the autumn wool had to be spun and knitted before Christmas. Everyone who worked got a new piece of clothing for the holy night, even if it was only a pair of socks. Anyone who got nothing new was taken by the Yule Cat. She is a huge black cat, taller than the farmhouses, with whiskers sharp as bristles and eyes that glow. She walks over the snow and looks in at every window. If she sees a child with new clothes, she walks on. In some tellings she eats only the food of the ones with nothing new. In others she eats them. Later tellers make her Grýla's house cat.",
+      "sources": [
+        "Jóhannes úr Kötlum, Jólakötturinn, in Jólin koma (1932)",
+        "Árni Björnsson, Saga daganna (1993)",
+        "Oral tradition, Icelandic, older than the written sources"
+      ]
+    },
+    {
+      "id": "tube-survey",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Survey crew, north tube",
+      "title": "Survey notice, north lava tube",
+      "when": "Late autumn, before the dark",
+      "text": "North tube. Seam signal is weak but steady. Overburden: one unit, feline, very large. The unit is seen only one night a year. Night of sighting: 24 December. Crew on shift that night: four. Crew with new work clothes issued: two. Crew who finished the shift: two. The other two are well. They were found in the canteen. They will not say why they left. ACTION: Issue new clothing to all crew before 24 December. Cost code: safety."
+    },
+    {
+      "id": "big-black",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Granny Tallow",
+      "title": "New socks for Big Black",
+      "when": "A knitting song, sung through Advent",
+      "text": "Knit, knit, every needle in the house,\none sock, two socks, a hat for little Burr.\nBig Black walks the roof on the holy night,\nshe looks down every skylight in the tube.\nShe likes us warm. She likes us new.\nWe leave the skylights open for her\nand a bowl of cream by the warm.\nShe was never ours to hide. Count her free. Count one."
+    },
+    {
+      "id": "wool-blocks",
+      "kind": "letter",
+      "from": "ice-cutters",
+      "by": "The ice-cutters of the north fjord",
+      "title": "A paw print in the cold store",
+      "when": "Christmas week",
+      "text": "To the cave folk. You asked us to keep wool in the cold store, so the moth would not get it before the knitting. We did. On Christmas night something opened the store and walked through it. It took nothing but it left one print in the frost on the floor, round and as wide as a cart wheel. Every bale of wool was gone the next morning. Every bale was found at the tube's mouth, knitted. We do not ask how. We send more wool."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Gato de Yule em Reykjavík.jpg",
+      "what": "The Yule Cat of lights put up in Reykjavík at Christmas",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Gato_de_Yule_em_Reykjav%C3%ADk.jpg",
+      "artist": "Christine Rondeau",
+      "license": "CC BY 2.0"
+    },
+    {
+      "file": "File:Turf houses in Glaumbær open-air museum, Iceland, 20240715 1416 0882.jpg",
+      "what": "The turf farmhouses at Glaumbær, the kind of farm the Yule Cat looks into",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Turf_houses_in_Glaumb%C3%A6r_open-air_museum,_Iceland,_20240715_1416_0882.jpg",
+      "artist": "Jakub Hałun",
+      "license": "CC BY 4.0"
+    },
+    {
+      "file": "File:Raufarhólshellir, Iceland, 20230502 1203 4152.jpg",
+      "what": "Raufarhólshellir, a lava tube in the south of Iceland",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Raufarh%C3%B3lshellir,_Iceland,_20230502_1203_4152.jpg",
+      "artist": "Jakub Hałun",
+      "license": "CC BY-SA 4.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "The north tube survey stalled on Christmas night. Now every Deepcut crew in Iceland gets new work clothes before 24 December, on the safety budget."
+    },
+    {
+      "org": "underkin",
+      "how": "House name: Big Black. They do not hide her. They knit through Advent and leave the skylights open and a bowl of cream by the warm."
+    },
+    {
+      "org": "ice-cutters",
+      "how": "The fjord ice-cutters keep the Underkin's wool cold through the autumn. On Christmas night the cat walked through their store and the wool came back knitted."
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "id": "wolpertinger",
+  "fate": "moved",
+  "cave": {
+    "region": "black-forest-and-the-rhine",
+    "how": "Old silver galleries run under the Black Forest. Deepcut reopened one for the seam. The Underkin walked the wolpertingers out through a charcoal-burners' tunnel to a valley with no lease."
+  },
+  "docs": [
+    {
+      "id": "moonlight-sack",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Bavarian tellers",
+      "title": "The hare with the antlers",
+      "when": "Bavaria; stuffed ones in the inns since the 1800s",
+      "text": "In the Bavarian woods lives the wolpertinger, a little beast of many parts. It has the body of a hare, the small antlers of a roebuck, the wings of a duck and the sharp teeth of a polecat. Nobody sees it by day. On a night of the full moon, a pretty young woman can see one, if she goes into the woods with a handsome hunter. To catch one, you hold an open sack by a lantern and wait. Visitors from the towns are sent out with the sack, and the locals at the inn wait for them to come back with nothing. Every old inn has a stuffed one on the wall, made of a real hare and real antlers.",
+      "sources": [
+        "Oral tradition, Bavarian; no early written tale found",
+        "The stuffed wolpertingers on show at the Deutsches Jagd- und Fischereimuseum, Munich",
+        "A wolpertinger print published in 1836, on Wikimedia Commons"
+      ]
+    },
+    {
+      "id": "gallery-count",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Dr. Hesper Lusk",
+      "title": "Assay request, Black Forest gallery",
+      "when": "The thaw",
+      "text": "Gallery 3. Seam signal is good. Overburden: many small units. Each unit is a composite. Hare body. Antlers. Wings. Teeth. Request: send six units to the Assay for a full test. Status: zero units sent. The crew set sacks by lanterns, as the local people advised. The sacks stayed empty for eleven nights. The local people laughed at the crew in the inn each night. On night twelve the gallery was empty. A charcoal tunnel was found open behind it."
+    },
+    {
+      "id": "the-small-patchworks",
+      "kind": "song",
+      "from": "underkin",
+      "by": "Burr",
+      "title": "Walk the Patchworks out",
+      "when": "A road song for the charcoal tunnel",
+      "text": "Hold no sack and swing no lamp,\nthe Patchworks do not like a lamp.\nHare in front and antlers up,\nduck wings folded, little teeth shut.\nWe walked them out by the charcoal road\nwhile the company sat in the inn with the sacks.\nNine went up the valley with no lease on it.\nCount them moved. Count nine."
+    },
+    {
+      "id": "inn-wall",
+      "kind": "letter",
+      "from": "believers",
+      "by": "A believer at the inn by the gallery",
+      "title": "The one on the wall blinked",
+      "when": "The night of the full moon",
+      "text": "To the campfire. You all laugh about the stuffed one over the bar. I laughed too. On the full moon the company men were in again, with their sacks, and the landlord sent them out as usual. When the door shut, the one on the wall looked at me. It blinked. Then it was a stuffed hare with antlers glued on again. I went out after the company men. Nobody caught anything. But all night I heard small wings going up the valley."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Wolpertinger 1836.jpg",
+      "what": "A wolpertinger print published in 1836",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Wolpertinger_1836.jpg",
+      "artist": "gemeinfrei. anonym, aber 1836 veröffentlicht, Urheber MUSS also mehr als 70 Jahre verstorben sein.",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Wolpertinger-praeparat.jpg",
+      "what": "A stuffed wolpertinger, the kind on every old Bavarian inn wall",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Wolpertinger-praeparat.jpg",
+      "artist": "User:Gerhard Elsner",
+      "license": "CC BY-SA 3.0"
+    },
+    {
+      "file": "File:Winter im Schwarzwald - Hermann Dischler - Augustiner M Freiburg.png",
+      "what": "Hermann Dischler's winter in the Black Forest",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:Winter_im_Schwarzwald_-_Hermann_Dischler_-_Augustiner_M_Freiburg.png",
+      "artist": "Hermann Dischler",
+      "license": "CC BY 4.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Lusk asked for six for the Assay. The crew sat by lanterns with sacks, as the locals told them to, and caught nothing in eleven nights."
+    },
+    {
+      "org": "underkin",
+      "how": "House name: the Patchworks. They walked nine out by the charcoal-burners' tunnel to a valley with no lease while the company waited with sacks."
+    },
+    {
+      "org": "believers",
+      "how": "A believer at the gallery inn saw the stuffed one over the bar blink on the night of the full moon."
+    }
+  ]
+}

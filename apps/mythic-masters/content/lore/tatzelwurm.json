@@ -1,0 +1,90 @@
+{
+  "id": "tatzelwurm",
+  "fate": "penned",
+  "cave": {
+    "region": "the-alps",
+    "how": "An old salt gallery runs deep into an Alpine mountain. The miners there always called the tatzelwurm the Stollenwurm, the gallery worm. Deepcut holds the gallery now, and two of the worms are in its pens."
+  },
+  "docs": [
+    {
+      "id": "stollenwurm",
+      "kind": "tale",
+      "from": "folk",
+      "by": "Alpine tellers",
+      "title": "The worm with the cat's face",
+      "when": "Told in the Alps; written down by Scheuchzer in 1723",
+      "text": "In the high Alps of Switzerland, Austria and Bavaria, herdsmen and miners told of a short thick worm that lives in the rocks and the old mine galleries. It has a head like a cat's, two or four short legs with claws, and a stubby tail. It comes out before a storm and in the heat of summer. It hisses, it springs at people, and its breath or spit is poison. The Swiss naturalist Johann Jakob Scheuchzer collected the reports of these 'dragons' and drew them in his book of Alpine journeys.",
+      "sources": [
+        "Johann Jakob Scheuchzer, Ouresiphoites Helveticus, sive Itinera per Helvetiae alpinas regiones (1723)",
+        "Oral tradition, Alpine herdsmen and miners"
+      ]
+    },
+    {
+      "id": "pen-sheet",
+      "kind": "memo",
+      "from": "deepcut",
+      "by": "Dr. Hesper Lusk",
+      "title": "Assay sheet, Alpine units 1 and 2",
+      "when": "Late summer, before the storms",
+      "text": "Units: 2. Origin: salt gallery, level 4. Condition: cold, slow, alive. Units are kept at four degrees to keep them calm. Hiss rate falls as the temperature falls. Below two degrees the units do not hiss. They do not move. Test 1: exposure to seam sample. Result: both units turn toward the sample and press against the glass. Test 2 is held. The pens are warmer than the order allows. Someone has been putting salt lamps in the pen room."
+    },
+    {
+      "id": "gallery-cats",
+      "kind": "song",
+      "from": "underkin",
+      "by": "The Wicks",
+      "title": "Two Gallery Cats in the cold",
+      "when": "A count kept on the fourth level",
+      "text": "Gallery Cats hiss at the storm,\nthey come up warm and go down quiet.\nTwo are in the company pens,\nkept cold so they will not hiss.\nWe light the salt lamps in the pen room\nand Grist does not blow them out.\nWe do not know why. We do not ask.\nCount two penned. Count them warm."
+    },
+    {
+      "id": "storm-warning",
+      "kind": "letter",
+      "from": "long-shadow",
+      "by": "The Long Shadow watch on the pass",
+      "title": "No hiss before the storm",
+      "when": "The first autumn storm",
+      "text": "To the watchers in the valleys. For three hundred years the herdsmen on this pass knew a storm was coming when they heard the worms hiss in the rocks. This year the storm came at the wrong-way hour and nobody heard a hiss. The cows were out on the high grass. We brought them down in time, but only just. Someone has taken the worms out of the rocks. Ask the miners. The miners are not the old miners any more."
+    }
+  ],
+  "photos": [
+    {
+      "file": "File:Scheuchzer(1723)-vol2-p378a-catheaded-serpent.jpg",
+      "what": "Scheuchzer's cat-headed serpent of the Alps, 1723",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Scheuchzer(1723)-vol2-p378a-catheaded-serpent.jpg",
+      "artist": "Johann Jakob Scheuchzer",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:Houghton Swi 607.23 - Ouresiphoítes helveticus, fig X (cropped).jpg",
+      "what": "Another Alpine dragon from Scheuchzer's Ouresiphoites Helveticus",
+      "kind": "art",
+      "page": "https://commons.wikimedia.org/wiki/File:Houghton_Swi_607.23_-_Ouresipho%C3%ADtes_helveticus,_fig_X_(cropped).jpg",
+      "artist": "Johann Jakob Scheuchzer",
+      "license": "Public domain"
+    },
+    {
+      "file": "File:A-Hallstatt-salzw-eingang-stollen.jpg",
+      "what": "The mouth of a gallery in the old salt mine at Hallstatt, Austria",
+      "kind": "place",
+      "page": "https://commons.wikimedia.org/wiki/File:A-Hallstatt-salzw-eingang-stollen.jpg",
+      "artist": "Balou46",
+      "license": "CC BY-SA 4.0"
+    }
+  ],
+  "ties": [
+    {
+      "org": "deepcut",
+      "how": "Two are in the pens from the salt gallery, kept cold so they will not hiss. Lusk's second test is held because the pen room keeps getting warmer."
+    },
+    {
+      "org": "underkin",
+      "how": "House name: the Gallery Cats. The Wicks light salt lamps in the pen room to keep the two warm, and Grist has not put them out."
+    },
+    {
+      "org": "long-shadow",
+      "how": "The pass watchers lost their storm warning when the worms stopped hissing in the rocks, and the first storm nearly caught the herds."
+    }
+  ]
+}
