@@ -13,7 +13,7 @@ import { json } from "@rustybuns/util/http";
 import { TokenBucket } from "@rustybuns/util/limits";
 import { Option, Schema } from "effect";
 import type { Spend } from "./budget.ts";
-import { keepWorld, keptWorld, type Repos } from "./keep.ts";
+import { keepWorld, keptBefore, keptWorld, type Repos } from "./keep.ts";
 import { FILES_MAX, Page, WORLD_MAX } from "./page.ts";
 import type { Kv } from "./galaxy.ts";
 import { fromPage } from "./relay.ts";
@@ -71,6 +71,18 @@ export class Saved {
       }
     }
     return this.stored();
+  }
+
+  /** The world before this one, read back from the room's repo (every version is there), with the commit it came
+   *  from; from `from` back when given (the commit an Undo already went back to). Null with no repo, or none older. */
+  async older(room: string, from: string | null): Promise<{ page: Page; commit: string } | null> {
+    if (!this.keeper) return null;
+    const s = await this.kv.get([REV, KEPT]);
+    const kept = await keptBefore(this.keeper.repos, room, from, from === null && s.get(REV) !== s.get(KEPT))
+      .catch((e: unknown) => { console.warn(`agentworld: reading ${room}'s history: ${e}`); return null; });
+    // Checked like a write: someone with a repo's token could have pushed anything.
+    const page = kept && Option.getOrNull(Schema.decodeUnknownOption(Page)(kept.page));
+    return kept && page ? { page, commit: kept.commit } : null;
   }
 
   private async stored(): Promise<Page | null> {

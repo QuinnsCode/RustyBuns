@@ -12,8 +12,9 @@ export interface Repo extends TreeReader {
   info(): Promise<{ remote: string }>;
   createToken(scope: "read" | "write", ttl: number): Promise<{ id: string; plaintext: string }>;
   revokeToken(tokenOrId: string): Promise<unknown>;
-  log(opts: { ref: string; limit: number }): Promise<{ treeHash: string }[]>;
+  log(opts: { ref: string; limit: number }): Promise<{ hash: string; treeHash: string }[]>;
   readFile(args: { ref: string; path: string }): Promise<Blob | null>;
+  readBlob(hash: string): Promise<Blob | null>;
 }
 export interface Repos {
   create(name: string, opts: { description: string; setDefaultBranch: string }): Promise<unknown>;
@@ -26,17 +27,50 @@ const gone = (e: unknown) => /NOT_FOUND|not found/i.test(String(e));
 /** The room's repo, or null when it was never made. */
 const find = (repos: Repos, room: string) => repos.get(room).catch((e: unknown) => { if (gone(e)) return null; throw e; });
 
+/** Every file under `dir` in the commit tree `treeHash`, by its path inside `dir`, with its blob. */
+async function filesIn(repo: Repo, treeHash: string, dir: string): Promise<[path: string, blob: string][]> {
+  const walk = async (hash: string, prefix: string): Promise<[string, string][]> => {
+    const out: [string, string][] = [];
+    for (const e of (await repo.readTree(hash)) ?? []) out.push(...e.type === "tree" ? await walk(e.hash, `${prefix}${e.name}/`) : [[prefix + e.name, e.hash] as [string, string]]);
+    return out;
+  };
+  const top = (await repo.readTree(treeHash))?.find((e) => e.name === dir && e.type === "tree");
+  return top ? walk(top.hash, "") : [];
+}
+
 /** Every file under `dir` at the branch's tip, by its path inside `dir`. */
 async function under(repo: Repo, dir: string): Promise<string[]> {
   const tip = (await repo.log({ ref: "main", limit: 1 }))[0];
-  const root = tip ? await repo.readTree(tip.treeHash) : null;
-  const walk = async (hash: string, prefix: string): Promise<string[]> => {
-    const out: string[] = [];
-    for (const e of (await repo.readTree(hash)) ?? []) out.push(...e.type === "tree" ? await walk(e.hash, `${prefix}${e.name}/`) : [prefix + e.name]);
-    return out;
-  };
-  const top = root?.find((e) => e.name === dir && e.type === "tree");
-  return top ? walk(top.hash, "") : [];
+  return tip ? (await filesIn(repo, tip.treeHash, dir)).map(([path]) => path) : [];
+}
+
+/** How far back an Undo with no page open looks for an older world: a page keeps 20 (HISTORY, run.ts), and each Undo
+ *  made here is pushed as a commit of its own, so 20 Undos in a row still reach 20 worlds back. */
+export const LOOK_BACK = 60;
+
+/** The world kept before commit `from`, or before the tip when `from` is null: the newest older commit whose world
+ *  (`world/` and `world.json`) is not the same, with that commit, for the Undo after it. With `tipIsOlder` (the world
+ *  has a change the repo doesn't have yet) the tip is already the world before. Null when the repo holds none. */
+export async function keptBefore(repos: Repos, room: string, from: string | null, tipIsOlder = false): Promise<{ page: unknown; commit: string } | null> {
+  const repo = await find(repos, room);
+  if (!repo) return null;
+  const log = await repo.log({ ref: "main", limit: LOOK_BACK });
+  const start = from === null ? 0 : log.findIndex((c) => c.hash === from);
+  if (start < 0) return null;
+  const worldOf = async (treeHash: string) => (await repo.readTree(treeHash))?.filter((e) => e.name === "world" || e.name === "world.json").map((e) => e.hash).join(" ") ?? "";
+  let found = from === null && tipIsOlder ? log[0] : undefined;
+  if (!found && log[start]) {
+    const now = await worldOf(log[start].treeHash);
+    for (const c of log.slice(start + 1)) if (await worldOf(c.treeHash) !== now) { found = c; break; }
+  }
+  if (!found) return null;
+  const paths = await filesIn(repo, found.treeHash, "world");
+  if (!paths.length) return null;
+  const files: Record<string, string> = {};
+  for (const [path, text] of await Promise.all(paths.map(async ([p, blob]) => [p, await (await repo.readBlob(blob))?.text()] as const))) if (text !== undefined) files[path] = text;
+  const json = (await repo.readTree(found.treeHash))?.find((e) => e.name === "world.json");
+  const meta = check(Meta, parseJson((json && (await (await repo.readBlob(json.hash))?.text())) || "{}"));
+  return { page: { files, ...(meta?.backdrop ? { backdrop: meta.backdrop } : {}) }, commit: found.hash };
 }
 
 /** One commit of `changes`, making the repo first when it has none (the agent folder's too: folder.ts). */
