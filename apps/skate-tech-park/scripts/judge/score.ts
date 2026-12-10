@@ -137,7 +137,8 @@ function pipe(rider: (s: S, h: number) => object, secs: number, from = 0.5, radi
 }
 
 function halfpipe() {
-  const idle = pipe(() => ({}), 12).peaks.slice(0, 4);
+  // no input, in the same round mini ramp as the pump (3 board length transition): what four walls of coasting keep
+  const idle = pipe(() => ({}), 20, 0.5, 3).peaks.slice(0, 4);
   const decay = idle.length > 1 ? (idle[idle.length - 1]! / idle[0]!) ** (1 / (idle.length - 1)) : NaN;
   // a rider pumping the walls only, in a mini ramp of real proportions (a 2.4 m transition under a 0.8 m board): legs held on the transitions (where the game's push turns into a pump), never on the flat bottom, and let go near the coping
   const pumped = pipe((s, h) => ({ throttle: Math.abs(s.x) > 4 && s.y < 0.85 * h ? 1 : 0 }), 30, 0.5, 3);
