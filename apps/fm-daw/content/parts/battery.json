@@ -1,0 +1,49 @@
+{
+  "id": "battery",
+  "name": "Battery",
+  "kind": "component",
+  "unit": "power",
+  "level": "intro",
+  "nephew": "A battery is a chemical waterfall for electrons: two materials that want electrons by different amounts are kept apart inside, so the only way for electrons to get from one to the other is the long way round, through your circuit.",
+  "pitch": "The battery is the first power source students hold, and it makes voltage, energy and internal resistance concrete. Understanding why a cell is 1.5 V or 3.7 V, what mAh really measures and why a dying battery sags under load prepares them for every power supply, regulator and portable instrument later on.",
+  "how": [
+    "A cell has two electrodes in an electrolyte. At the negative electrode (the anode while discharging) a material gives up electrons; at the positive one (the cathode) another material takes them. The electrolyte lets charged atoms (ions) move between them inside, but not electrons. So electrons can only make the trip through the outside wire, and that flow is your current.",
+    "The voltage comes from the chemistry: how strongly the two materials hold electrons. Zinc and manganese dioxide in an alkaline cell give about 1.5 V; nickel metal hydride about 1.2 V; lead-acid about 2.1 V; lithium-ion about 3.6 to 3.7 V nominal, 4.2 V full. You can't make one cell higher; you stack cells in series. A 9 V battery is six small 1.5 V cells in a box.",
+    "A battery isn't a perfect voltage source. The chemistry and the electrolyte have internal resistance, so the terminal voltage drops when you draw current: V = EMF - I r. A fresh alkaline AA might have a few tenths of an ohm; as it empties that rises. That's why a battery can read fine on a meter and still fail under load.",
+    "Capacity is given in milliamp-hours: how much current for how long. It isn't fixed: draw harder and the same cell delivers less, and cold makes it worse. Energy in watt-hours is the voltage times the amp-hours, which is the fair way to compare a 9 V battery with an AA (the AA usually holds more energy).",
+    "Rechargeable cells run the reaction backwards when you push current in. Lithium-ion stores the most energy for its weight but must stay between about 3.0 and 4.2 V and within a temperature range: overcharge, short or puncture it and it can overheat and catch fire. That's why packs have protection circuits and why chargers follow a careful constant-current, then constant-voltage pattern.",
+    "Cells in series add voltage; in parallel they add capacity. Mixing old and new cells in series is a bad idea: the weak one empties first and can be driven backwards by the others."
+  ],
+  "numbers": [
+    { "what": "Alkaline cell", "value": "1.5 V nominal", "note": "about 1.6 V fresh, considered empty near 0.9 to 1.0 V" },
+    { "what": "Lithium-ion cell", "value": "3.6 to 3.7 V nominal, 4.2 V full", "note": "about 3.0 V empty" },
+    { "what": "NiMH cell", "value": "1.2 V nominal" },
+    { "what": "Alkaline AA capacity", "value": "about 2000 to 3000 mAh", "note": "at light loads; much less at high current" },
+    { "what": "Alkaline 9 V capacity", "value": "about 500 to 600 mAh" },
+    { "what": "Lead-acid", "value": "about 2.1 V per cell", "note": "a 12 V car battery is six cells" }
+  ],
+  "maths": [
+    { "name": "Terminal voltage", "formula": "V = EMF - I r", "means": "EMF is the chemistry's voltage, r the internal resistance. 1.5 V with 0.2 ohm at 1 A gives 1.3 V." },
+    { "name": "Runtime", "formula": "hours = capacity (mAh) / current (mA)", "means": "A 550 mAh 9 V battery in a 5 mA fuzz lasts about 110 hours; in a 100 mA digital pedal, under 6." },
+    { "name": "Energy", "formula": "Wh = V x Ah", "means": "An AA at 1.5 V and 2.5 Ah holds about 3.75 Wh; a 9 V at 0.55 Ah about 5 Wh, in a box twice the size." },
+    { "name": "Internal resistance from two readings", "formula": "r = (Vopen - Vload) / I", "means": "Measure with no load and with a known load current; the drop over the current is r." }
+  ],
+  "sound": "The 9 V battery is the classic pedal supply: a fuzz or overdrive draws a few milliamps and runs for days, while digital pedals drain one in hours. As an old battery sags, its rising internal resistance makes a fuzz sputter and gate, a sound some players chase on purpose. Wireless packs, portable speakers and battery synths all run on lithium-ion now.",
+  "lab": "Measure a fresh AA with nothing connected, then across a 10 ohm resistor (about 0.15 A), and work out its internal resistance; repeat with a nearly flat one. Put a meter on its milliamps range in series with a pedal's battery clip and read its current, then estimate how long a 9 V battery would last. Push a zinc-plated nail and a copper coin into a lemon and measure about 0.9 V: a real cell.",
+  "mistakes": [
+    "A battery doesn't store charge or electrons; it stores chemical energy and pumps electrons round the circuit.",
+    "Voltage isn't constant: it drops with load and as the battery empties.",
+    "A 9 V battery doesn't hold more energy than an AA just because its voltage is higher; often it holds less.",
+    "mAh isn't energy: comparing 3000 mAh at 1.2 V with 3000 mAh at 3.7 V needs watt-hours.",
+    "Lithium-ion cells aren't safe to short, puncture or charge without a proper charger; they can catch fire."
+  ],
+  "examples": ["Duracell MN1604 9 V alkaline", "Energizer L91 lithium AA", "Panasonic Eneloop NiMH", "Samsung INR18650-25R Li-ion cell", "CR2032 coin cell"],
+  "needs": ["charge-and-field", "resistor"],
+  "lessons": ["voltage-current", "ohms-law", "series-parallel", "pedal-floor"],
+  "sources": [
+    { "title": "OpenStax University Physics 2, 10.1: Electromotive Force", "href": "https://openstax.org/books/university-physics-volume-2/pages/10-1-electromotive-force" },
+    { "title": "OpenStax Chemistry 2e, 17.5: Batteries and Fuel Cells", "href": "https://openstax.org/books/chemistry-2e/pages/17-5-batteries-and-fuel-cells" },
+    { "title": "SparkFun: Battery Technologies", "href": "https://learn.sparkfun.com/tutorials/battery-technologies" },
+    { "title": "Wikipedia: Battery (electricity)", "href": "https://en.wikipedia.org/wiki/Battery_(electricity)" }
+  ]
+}

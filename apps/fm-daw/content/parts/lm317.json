@@ -1,0 +1,49 @@
+{
+  "id": "lm317",
+  "name": "LM317 adjustable regulator",
+  "kind": "chip",
+  "unit": "power",
+  "level": "core",
+  "nephew": "The LM317 is a power tap with a dial: it always keeps 1.25 volts between two of its legs, so by picking two resistors you pick the output, anywhere from 1.25 V up to about 37 V.",
+  "pitch": "The LM317 is one of the most used regulator chips ever made, and it's a perfect teaching part: one formula, two resistors, and students have built their own adjustable bench supply. It also doubles as a constant-current source, which shows how one idea (hold a fixed voltage across a resistor) gives a fixed current.",
+  "how": [
+    "The LM317 has three legs: input, output and adjust. It has no ground pin. Inside, an error amplifier and a pass transistor work to keep the output exactly 1.25 V above the adjust pin, whatever the input or load does, as long as there's enough headroom.",
+    "Put a resistor R1 from output to adjust. It has 1.25 V across it, so a fixed current flows through it: 1.25 / R1. With R1 = 240 ohm that's about 5.2 mA. That current flows on through R2 from adjust to ground, raising the adjust pin by I R2. The output is the adjust pin plus 1.25 V, so Vout = 1.25 (1 + R2 / R1). A small current also leaves the adjust pin itself, about 50 uA, which adds a little more; for careful work include it.",
+    "The chip's own working current flows out of the output pin, so the output needs some minimum load to stay in regulation: a few milliamps, up to 10 mA worst case. That's one reason R1 is small (120 to 240 ohm): the divider itself provides the minimum load.",
+    "It needs headroom: the input should be about 3 V or more above the output at full current (the datasheet allows 3 to 40 V of input-to-output difference). Everything dropped across it turns to heat, so at 1 A a TO-220 needs a heatsink. It has current limiting and thermal shutdown built in, which make it hard, though not impossible, to destroy.",
+    "A 10 uF capacitor from the adjust pin to ground improves ripple rejection, typically to about 80 dB, because it stops ripple getting amplified by the divider. With that capacitor, and with large output caps, protection diodes are recommended so the caps can't discharge back through the chip when the input is shorted.",
+    "Drop R2 and connect the load from the adjust pin instead, with just a resistor R between output and adjust, and the chip holds 1.25 V across R. Now the current through R and the load is 1.25 / R whatever the load is: a constant-current source for LEDs or for charging cells. The LM337 is the negative-voltage twin."
+  ],
+  "numbers": [
+    { "what": "Reference voltage", "value": "1.25 V typical", "note": "between output and adjust, about 1.2 to 1.3 V across parts" },
+    { "what": "Output range", "value": "1.25 to 37 V" },
+    { "what": "Output current", "value": "up to 1.5 A", "note": "TO-220, with heat permitting" },
+    { "what": "Adjust pin current", "value": "about 50 uA typical, 100 uA max" },
+    { "what": "Minimum load current", "value": "about 3.5 mA typical, 10 mA max" },
+    { "what": "Ripple rejection with 10 uF on adjust", "value": "about 80 dB typical" }
+  ],
+  "maths": [
+    { "name": "Output voltage", "formula": "Vout = 1.25 (1 + R2 / R1) + Iadj R2", "means": "R1 from output to adjust, R2 from adjust to ground. Iadj (about 50 uA) is often small enough to ignore." },
+    { "name": "Choosing R2", "formula": "R2 = R1 (Vout / 1.25 - 1)", "means": "For 9 V with R1 = 240 ohm: R2 = 240 x 6.2 = 1488 ohm, so 1.5 kilohm gives about 9.1 V." },
+    { "name": "Constant current", "formula": "I = 1.25 / R", "means": "A 62 ohm resistor between output and adjust gives about 20 mA through the load." },
+    { "name": "Heat", "formula": "P = (Vin - Vout) Iout", "means": "18 V in, 9 V out, 0.5 A gives 4.5 W: a heatsink is a must." }
+  ],
+  "sound": "The LM317 makes the adjustable rails of countless DIY pedal supplies and bench supplies, including 18 V rails for extra headroom. Some fuzzes use one behind a 'voltage' or 'sag' knob to starve the circuit and mimic a dying battery. Tube amp builders use it to make smooth DC heater supplies so the preamp tubes don't pick up hum.",
+  "lab": "From two 9 V batteries in series (18 V), build an LM317 with R1 = 240 ohm and R2 = a 5 kilohm pot in series with 240 ohm, and 0.1 uF in, 1 uF out. Turn the pot and measure 2.5 V to about 15 V, then compare with the formula at a few settings. Next, wire it as a current source with 62 ohm between output and adjust and an LED as the load: measure about 20 mA, and see it stay put when you change the LED's colour.",
+  "mistakes": [
+    "The LM317's pins aren't in the 7805 order: on the TO-220 they're adjust, output, input from the left as you face the label.",
+    "The metal tab isn't ground: it's connected to the output, so it must be insulated from a grounded heatsink.",
+    "Leaving out a minimum load lets the output drift up; the R1 divider current normally covers it.",
+    "It can't regulate without about 3 V of headroom at full load; a 9 V battery can't give you a solid 9 V out.",
+    "It isn't a heatsink-free part: dropping volts at amps makes watts of heat."
+  ],
+  "examples": ["LM317T (TO-220)", "LM317LZ (TO-92, 100 mA)", "LM337 negative regulator", "LM350 (3 A)", "LM338 (5 A)", "Analog Devices LT3080"],
+  "needs": ["linear-regulator", "resistor", "voltage-divider"],
+  "lessons": ["rails-heat", "ohms-law", "pedal-floor"],
+  "sources": [
+    { "title": "Texas Instruments LM317 product page and datasheet", "href": "https://www.ti.com/product/LM317" },
+    { "title": "Texas Instruments LM317 datasheet (PDF)", "href": "https://www.ti.com/lit/ds/symlink/lm317.pdf" },
+    { "title": "onsemi LM317 datasheet", "href": "https://www.onsemi.com/pdf/datasheet/lm317-d.pdf" },
+    { "title": "Wikipedia: LM317", "href": "https://en.wikipedia.org/wiki/LM317" }
+  ]
+}

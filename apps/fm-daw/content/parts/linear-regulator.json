@@ -1,0 +1,48 @@
+{
+  "id": "linear-regulator",
+  "name": "Linear regulator",
+  "kind": "circuit",
+  "unit": "power",
+  "level": "core",
+  "nephew": "A linear regulator is a smart tap that keeps the water pressure steady: it watches the output and opens or closes just enough, and it burns off the extra pressure as heat.",
+  "pitch": "The linear regulator is negative feedback doing a job students can measure: a reference, an error amplifier and a transistor holding a rail steady while the input and load wander. It's also an honest lesson in efficiency and heat, and the quiet supply behind most analog audio.",
+  "how": [
+    "Three pieces work together. A reference makes a fixed, temperature-stable voltage, usually a bandgap circuit giving about 1.2 V. An error amplifier compares that reference with a fraction of the output, taken from a divider. A pass transistor between input and output is driven by the amplifier.",
+    "If the output sags because the load draws more, the divided output falls below the reference, the amplifier turns the pass transistor on harder, and the output comes back up. If the input rises, the same loop turns the transistor down. It's a closed loop that keeps correcting, many thousands of times faster than the ripple it's removing.",
+    "The pass transistor works like a variable resistor that drops whatever voltage is left over. All of that difference times the current becomes heat: P = (Vin - Vout) I. Dropping 9 V to 5 V at 100 mA wastes 0.4 W and the efficiency can never beat Vout / Vin, here 56 %. At higher currents that heat needs a heatsink, and thermal resistance figures tell you how hot the chip will get.",
+    "The regulator needs some headroom to work: the dropout voltage. A classic 7805 needs about 2 V more in than out; a low-dropout (LDO) regulator with a PNP or P-channel pass device can manage a few hundred millivolts or less. When the input falls below output plus dropout, the regulator just passes the input through, ripple and all.",
+    "In return for the heat, linear regulators are quiet: no switching, just a smooth correction. They reject input ripple, often 60 dB or more at 100 to 120 Hz, which is why mixers and preamps make their rails this way. They need small capacitors on input and output to stay stable; some LDOs are fussy about the output capacitor's ESR, so follow the datasheet.",
+    "The simplest regulator is a zener diode with a resistor: the zener conducts just enough to hold its voltage. It's crude and wastes current, but it's the idea in miniature. Good regulators also protect themselves: current limiting and thermal shutdown turn them down before they cook."
+  ],
+  "numbers": [
+    { "what": "Bandgap reference", "value": "about 1.2 V" },
+    { "what": "78xx dropout", "value": "about 2 V" },
+    { "what": "LDO dropout", "value": "about 0.05 to 0.5 V", "note": "MCP1700: about 178 mV at 250 mA, typical" },
+    { "what": "Ripple rejection at 120 Hz", "value": "about 60 to 80 dB", "note": "for a 7805-class part" },
+    { "what": "7805 recommended caps", "value": "0.33 uF in, 0.1 uF out" },
+    { "what": "TO-220 with no heatsink", "value": "about 50 to 65 C per W", "note": "junction to air" }
+  ],
+  "maths": [
+    { "name": "Heat", "formula": "P = (Vin - Vout) I", "means": "Every volt dropped at the load current becomes heat in the regulator." },
+    { "name": "Best efficiency", "formula": "eta = Vout / Vin", "means": "Ignoring the small quiescent current: 12 V down to 5 V can't beat 42 %." },
+    { "name": "Chip temperature", "formula": "Tj = Ta + P theta_ja", "means": "With 1 W and 50 C per W in 25 C air, the junction sits near 75 C; most parts shut down near 150 C." },
+    { "name": "Ripple out", "formula": "Vripple_out = Vripple_in / 10^(PSRR / 20)", "means": "60 dB of rejection turns 1 V of input ripple into 1 mV." }
+  ],
+  "sound": "Mixers and studio gear typically use a positive and a negative linear regulator to make clean plus and minus 15 V rails for their op-amps; digital pedals regulate 9 V down to 5 or 3.3 V. Ripple a regulator lets through is hum; noise it adds is hiss in a quiet preamp. That's why audio designers often put a quiet LDO after a noisy switching supply.",
+  "lab": "Build a 7805 on a breadboard with 0.33 uF in and 0.1 uF out, fed from a 9 V battery, and measure 5.0 V out. Load it with 100 ohm (50 mA) and see the output hold. Now feed it from four AA cells (about 6 V): it's in dropout and the output follows the input down. Estimate the heat at 50 mA from 9 V and feel the tab: warm but safe. Then try a 5 V low-dropout regulator rated for your input and see it hold 5 V from 6 V.",
+  "mistakes": [
+    "The extra voltage doesn't disappear: a linear regulator turns it into heat, every volt times every amp.",
+    "A regulator can't make more voltage than it's given; below dropout it stops regulating.",
+    "The output caps aren't optional; without the right ones some regulators oscillate.",
+    "A higher datasheet current doesn't mean you can use it: heat usually limits the current long before the rating.",
+    "A regulated rail isn't noise-free; regulators add their own noise and only reduce ripple by a finite amount."
+  ],
+  "examples": ["LM7805 / L7805", "LM7815 and LM7915 pair", "LM1117-3.3", "Microchip MCP1700", "AMS1117", "Analog Devices LT3045 low-noise LDO"],
+  "needs": ["zener-diode", "bjt", "op-amp", "rectifier"],
+  "lessons": ["rails-heat", "op-amp", "pedal-floor", "decibels"],
+  "sources": [
+    { "title": "Wikipedia: Linear regulator", "href": "https://en.wikipedia.org/wiki/Linear_regulator" },
+    { "title": "TI LM340 / LM7805 product page", "href": "https://www.ti.com/product/LM340" },
+    { "title": "TI: Linear and switching voltage regulator fundamentals (SNVA558)", "href": "https://www.ti.com/lit/an/snva558/snva558.pdf" }
+  ]
+}
