@@ -1862,7 +1862,7 @@ In Mythic Masters, each playable region has a cave mouth on its open ground. Wal
 
 ### Q Builder: one mode at a time, the whole width each
 
-Q Builder has a rail of four modes on the left: Signal (the scope), Circuit (the schematic you click to swap parts), Edit (add, remove or rewire parts) and PCB (the board from its Gerbers, Print, the kit, and Remake in tscircuit). Pick one and it fills the page beside the rail. The page opens on the mode you used last. On a phone the rail is a row above the panel.
+Q Builder has a rail of four modes on the left: Signal (the scope), Circuit (the schematic you click to swap parts), Edit (add, remove or rewire parts, on a card that floats over the schematic so you see what you change; fold it to its title) and PCB (the board from its Gerbers, Print, the kit, and Remake in tscircuit). Pick one and it fills the page beside the rail. The page opens on the mode you used last. On a phone the rail is a row above the panel.
 
 <details><summary>More</summary>
 

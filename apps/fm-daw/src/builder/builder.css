@@ -33,6 +33,17 @@ button { font: inherit; color: inherit; }
 .qb-mode:focus-visible { outline: 2px solid var(--warn); outline-offset: 2px; }
 .qb-stage, .qb-panel { display: grid; gap: 14px; min-width: 0; }
 .qb-stage .board-view { width: 100%; }
+/* Edit: the change-the-circuit card floats over the schematic's right side, under the board's own bar; it folds to its title. */
+.qb-panel-edit { position: relative; }
+.qb-panel-edit > .qb-card { position: absolute; top: 64px; right: 12px; width: min(460px, 46%); max-height: calc(100% - 76px); overflow: auto; z-index: 2;
+  background: rgba(5, 8, 10, 0.9); backdrop-filter: blur(6px); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5); }
+.qb-panel-edit .qb-parts { grid-template-columns: minmax(0, 1fr); max-height: none; }
+.qb-fold { display: none; margin-left: auto; width: 28px; height: 28px; border-radius: 8px; }
+.qb-panel-edit .qb-fold { display: inline-grid; }
+.qb-card.qb-folded > :not(.qb-card-top) { display: none; }
+/* The schematic steps left of the card, so none of it hides under it; folded, it has the width again. */
+.qb-panel-edit .board-art { padding-right: calc(min(460px, 46%) + 18px); }
+.qb-panel-edit:has(.qb-folded) .board-art { padding-right: 6px; }
 .qb-card { display: grid; gap: 8px; padding: 10px 12px 12px; border-radius: 12px; background: #05080a; border: 1px solid rgba(255, 255, 255, 0.1); }
 .qb-card-top { display: flex; align-items: center; gap: 8px; color: var(--dim); min-width: 0; }
 .qb-card-title { font: 600 0.82rem/1 var(--silk); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink); white-space: nowrap; }
@@ -56,6 +67,9 @@ button { font: inherit; color: inherit; }
   .qb-rail { position: static; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .qb-mode { width: auto; grid-auto-flow: column; justify-content: center; align-items: center; gap: 6px; padding: 9px 4px; }
   .qb-scope { height: clamp(180px, 36vh, 320px); }
+  .qb-panel-edit > .qb-card { position: static; width: auto; max-height: none; box-shadow: none; }
+  .qb-panel-edit .qb-fold { display: none; }
+  .qb-panel-edit .board-art { padding-right: 6px; }
   .qb-play { margin-left: 0; }
 }
 @media (max-width: 480px) {
@@ -124,5 +138,6 @@ button { font: inherit; color: inherit; }
 :root[data-theme="light"] .icon-btn:hover:not(:disabled), :root[data-theme="light"] .qb-file:hover { background: rgba(0, 0, 0, 0.08); }
 :root[data-theme="light"] .qb-pedals, :root[data-theme="light"] .qb-rail, :root[data-theme="light"] .qb-sides, :root[data-theme="light"] .qb-file { background: rgba(0, 0, 0, 0.06); }
 :root[data-theme="light"] .qb-card { background: #f4f5f6; border-color: rgba(0, 0, 0, 0.1); }
+:root[data-theme="light"] .qb-panel-edit > .qb-card { background: rgba(244, 245, 246, 0.92); }
 :root[data-theme="light"] .qb-scope-title { color: var(--probe); }
 :root[data-theme="light"] .qb-sel, :root[data-theme="light"] .qb-val { border-color: rgba(0, 0, 0, 0.14); background: #fff; }
