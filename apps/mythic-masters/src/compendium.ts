@@ -74,6 +74,8 @@ export interface FolioOpts {
   fol?: number;
   /** Who it was friends with, once the Book reads as its Contacts (#3279): written in the margin under its item. */
   friends?: readonly string[];
+  /** Its papers from the lore corpus (src/lore/papers.ts), laid in under the Background once they are read. */
+  papers?: string;
 }
 
 /** Who a beast was friends with, up to three (#3279): a trail's mythic knows the mythics either side of it on the
@@ -165,7 +167,7 @@ export function folio(c: Creature, known: Known, o: FolioOpts): string {
     <aside class="marginalia" aria-hidden="true">${marginalia(c.fields)}</aside>
     <header class="folio-head"><figure class="plate big">${img}${seen ? haze(c.id) : frame()}</figure>
       <div class="naming inks"><h1>${esc(c.name)}</h1><p class="aka">${aka}</p><p class="kinds">${kinds}</p></div></header>
-    <section class="ground inks">${ground}</section>
+    <section class="ground inks">${ground}</section>${o.papers ?? ""}
     <section class="ledger">${ledger}${kit}</section>
     <p class="demand margin"><span class="ask">${esc(marginOf(known, o.item, drying))}</span>${o.friends?.length ? `<span class="ask friends">Friends: ${esc(o.friends.join(", "))}.</span>` : ""}</p>
   </article>`;

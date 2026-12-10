@@ -55,6 +55,8 @@ import { tutorial } from "@rustybuns/util/tutorial";
 import { accountChip, achieve, achievements, canSignIn, finishSignIn, fresh, login, ready, reportButton } from "./account.ts";
 import { asCreature, atLevel, bind, boundLine, PARTY_MAX, downed, heal, hpOf, wound, bindBelow, bindChance, clearSection, cleared, shareXp, INK, loadJourney, moveUp, mythicOf, newJourney, nextUp, call, owns, OWN_MAX, PICKS, release, rest, roomLeft, SAVE_KEY, SECTIONS, sections, see, slots, STARTERS, TRAIL_REGIONS, toNext, bookSays, type Journey, mend, maul, contacted } from "./journey.ts";
 import { LORE } from "./lore.ts";
+import { Lore as LoreGuard, type Lore as LoreFile } from "./lore/corpus.ts";
+import { papersOf } from "./lore/papers.ts";
 import { Bout, circleLineOf, handOf, knownOf, PAGE_INK, poolOf, ribbonsOf, summon, type Summoned } from "./grimoire.ts";
 import { deckDemandOf, demandOf, menuLineOf, pageLineOf, reactionOf, settingsLineOf, SIGNATURE, thumbAt, worldLineOf, type Back, type MenuWord, type Outcome } from "./demand.ts";
 import { tierOf } from "./tiers.ts";
@@ -1326,7 +1328,7 @@ function drawJournal(edit = true) {
     front = null;
     const id = openFolio, known: Known = knownOf(j, id, tierOf(id)), c = creature(id);
     const owned = [...j.party, ...j.journal], at = owned.findIndex((mm) => mm.id === id), slot = j.party.findIndex((mm) => mm.id === id);
-    body.innerHTML = folio(c, known, { tier: tierOf(id), member: owned[at] ?? null, item: at + 1, rests: slot >= 0 ? `in the line-up, slot ${slot + 1}${slot ? "" : " (it leads)"}` : "in these pages", fol: ROSTER.indexOf(c) + 1, friends: contacted(j) ? friendsOf(c) : undefined });
+    body.innerHTML = folio(c, known, { tier: tierOf(id), member: owned[at] ?? null, item: at + 1, rests: slot >= 0 ? `in the line-up, slot ${slot + 1}${slot ? "" : " (it leads)"}` : "in these pages", fol: ROSTER.indexOf(c) + 1, friends: contacted(j) ? friendsOf(c) : undefined, papers: papersFor(id, known === "seen") });
     soak(body, edit);
     return;
   }
@@ -1434,6 +1436,20 @@ function drawJournal(edit = true) {
 // --- the bestiary's folio, and a quill the d-pad walks over the entries (src/compendium.ts) ------------------------------
 /** The beast whose folio is open, and the entry the quill rests on. */
 let openFolio: string | null = null, cursor: string | null = null;
+// A cryptid's papers (content/lore, #7798 round 10), read when its folio first opens so the 79 files stay out of the first load.
+const LORE_FILES = import.meta.glob<unknown>("../content/lore/*.json", { import: "default" });
+const loreRead = new Map<string, LoreFile | null>();
+function papersFor(id: string, seen: boolean): string | undefined {
+  const l = loreRead.get(id);
+  if (l !== undefined) return l ? papersOf(l, seen) : undefined;
+  const load = LORE_FILES[`../content/lore/${id}.json`];
+  if (!load) { loreRead.set(id, null); return undefined; }
+  load().then((raw) => LoreGuard(raw), () => null).catch(() => null).then((got) => {
+    loreRead.set(id, got);
+    if (got && openFolio === id && journalOpen) drawJournal();
+  });
+  return undefined;
+}
 /** The entries you can open, in the book's order. */
 const knownIds = () => (journey ? ROSTER.filter((c) => knownOf(journey!, c.id, tierOf(c.id)) !== "unknown").map((c) => c.id) : []);
 function markCursor() {
