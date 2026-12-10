@@ -157,7 +157,7 @@ const HUDDLE_MS = 6000;
 /** Open the play-call sheet: three plays the officers suggest from the read, each its card and one line. */
 function openHuddle(why: string) {
   const w = ui.w; if (!w) return;
-  const calls = suggest(w, "navy", (id) => ui.open.plays.has(id));
+  const calls = suggest(w, "navy", { can: (id) => ui.open.plays.has(id), mark: ui.target });
   if (!calls.length) return;
   ui.huddle = { calls, why, until: performance.now() + HUDDLE_MS };
   const el = $("huddle");

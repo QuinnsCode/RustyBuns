@@ -26,12 +26,16 @@ export function aimFor(w: World, side: Side): Ship | undefined {
   return near(live.filter((s) => s.core && !s.core.jumped)) ?? near(live.filter((s) => s.kind === "carrier")) ?? near(live.filter((s) => s.kind !== "station")) ?? near(live);
 }
 
-/** Three plays the officers suggest for `side` now, best first, each with one line. `can` leaves out what the player
- *  hasn't opened (sim/earned.ts); a captain AI passes nothing and hears every play. */
-export function suggest(w: World, side: Side, can: (id: PlayId) => boolean = () => true): Call[] {
+/** What the page tells the officers: `can` leaves out what the player hasn't opened (sim/earned.ts), and `mark` is
+ *  the ship the player has marked, which they read first. A captain AI passes nothing and hears every play. */
+export interface Ask { can?: (id: PlayId) => boolean; mark?: number }
+
+/** Three plays the officers suggest for `side` now, best first, each with one line. */
+export function suggest(w: World, side: Side, { can = () => true, mark = 0 }: Ask = {}): Call[] {
   const foe: Side = side === "navy" ? "rim" : "navy";
   const k = w.scale.spread;
-  const t = aimFor(w, side);
+  const marked = w.ships.find((s) => s.id === mark && s.side === foe && !s.dead);
+  const t = marked ?? aimFor(w, side);
   // The hull their wave goes for: our flagship, or for the Liberation its own marked capital.
   const ours = side === "navy" ? flagship(w) : aimFor(w, "navy");
   const out = (s: Side) => w.wings.filter((g) => g.side === s && g.state === "out" && alive(g).length > 0);
@@ -40,8 +44,9 @@ export function suggest(w: World, side: Side, can: (id: PlayId) => boolean = () 
   const near = (x: number, z: number, o: { x: number; z: number }, r: number) => dm.hypot(x - o.x, z - o.z) < r * k;
   const guards = t ? fighters.filter((g) => near(g.x, g.z, t, GUARD)).length : 0;
   const onUs = ours ? theirs.filter((g) => near(g.x, g.z, ours, ON_US)).length : 0;
-  const mine = w.wings.filter((g) => g.side === side && g.craft.length);
-  const left = mine.reduce((n, g) => n + alive(g).length, 0) / Math.max(1, mine.reduce((n, g) => n + g.craft.length, 0));
+  // How much of what we have flying is left: a wing on deck isn't thin, it's home.
+  const up = w.wings.filter((g) => g.side === side && (g.state === "out" || g.state === "returning") && g.size > 0);
+  const left = up.length ? up.reduce((n, g) => n + alive(g).length, 0) / up.reduce((n, g) => n + g.size, 0) : 1;
   // Their temper is the Liberation's; ours, read from their side, is a plain steady one.
   const temper = side === "navy" ? w.rimTemper : "pragmatist";
   const down = !!t && t.shieldMax > 0 && t.shield <= 0;

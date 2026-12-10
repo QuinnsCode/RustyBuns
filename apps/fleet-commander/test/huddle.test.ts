@@ -16,5 +16,5 @@ test("their bombers out: Hunt is offered first, and only open plays are", () => 
   expect(calls).toHaveLength(3);
   expect(calls[0].play).toBe("hunt");
   expect(calls.every((c) => c.line.length > 0 && c.line.length <= 60)).toBe(true);
-  expect(suggest(w, "navy", (id) => id !== "hunt").map((c) => c.play)).not.toContain("hunt");
+  expect(suggest(w, "navy", { can: (id) => id !== "hunt" }).map((c) => c.play)).not.toContain("hunt");
 });
